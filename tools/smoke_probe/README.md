@@ -57,10 +57,23 @@ reads the property). Nuclear scenes are `heavy`: one per sandbox start with `INC
   live-vs-live floor). Each `real` strike lands at a fresh place with its own random dust, so two live takes already
   differ by 10-16 % of pixels; the gate catches a lost or misplaced cloud, not small detail. Taken at 20 s and again at
   80 s.
-- **Far**: the cap's opacity FWHM in the frame (zoom 4, 1280 × 720, 70°), horizontal and full vertical, and the cap
-  box's integrated contrast, against the 3.15.2 frame of the same instant (the picture reference; the young cloud draws
-  its cap as a plateau, 1.3-1.5× the Gaussian's width for the same matter, so the exact closed form is reported beside,
-  not judged). ±10 %.
+- **Far (shown):** the Grad cap's opacity FWHM at 20 s from 500 m (zoom 4, 1280 × 720, 70°), horizontal and full
+  vertical, and the cap box's integrated contrast, against the 3.15.2 frame of the same instant, exact closed form
+  beside. Round 3 judges the look by footage, not by 3.15.2's shapes: shown, not gated.
+- **Footage proportions** (`reference/footage.json`, each number with its source; `footage measure`, a cruise missile
+  from 400 m at zoom 2): the silhouette at contrast ≥ 0.05 against each row's median, traced up from the ground through
+  the strike's column; stem ratio (width at 0.1 of the top over the widest row above 0.2 of the top) 0.50-0.70 at 2 s
+  and 0.38-0.55 at 10 s (Mk-82 footage 0.60, 0.45-0.48), skirt radius 2 m over the ground, full width at half the
+  row's peak contrast (the thin wave layer is its own law), 3.8·W^⅓ ± 25 %. Top and widest width per age are shown:
+  the reports' cap and stem numbers by age are not in the repository. Frames from 25 m, 90 m, 500 m and 1 km at
+  2/5/10/20/60/120 s beside 3.15.2 as still sheets (`clips.py --sheet`).
+- **Life**: a Grad rocket (6.4 kg, no fuel at the ground, so no crater fire outlives its cloud) drifting away along the
+  view in light air; the last frame with 20 or more pixels at contrast ≥ 0.05 in the middle columns, against the
+  footage's 56-119·W^⅓ s (104-221 s; footage charges are 50-450 kg, so the scaling is est.).
+- **Distance switch**: light air carries a cruise missile cloud east, away from a camera 40 m (and 150 m) west of it,
+  across the grid's reach; the column level per frame as for the handoff, the crossing window where the probe's own
+  `nearShare` falls from 0.9 to 0.1 of its peak. Worst off-trend step and level jump each ±5 %. 3.15.2 has no grid:
+  its step is shown.
 - **Walls**: indoor τ from the far wall's relative luma change against the same camera without the strike, < 0.02.
   Open door: indoor contrast reaches half the outdoor contrast at the doorway within ±25 % of the box-model
   t½ = ln 2 · V / Q, Q = max(0.025 · A · U, 0.05 · A) (Warren & Parkins 1985 single-opening wind-driven exchange, the law the probe design uses), U at the room mid-height 3.5 m from 6.6 m/s at 10 m by the neutral profile (exponent 0.15): 280 m³, 4 m², 5.64 m/s → 344 s.

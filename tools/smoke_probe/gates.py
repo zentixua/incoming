@@ -30,6 +30,7 @@ ROOM_DOOR = "0.49,0.47,0.555,0.58"    # the doorway: the outdoor level seen thro
 NEAR_TAKES = {"missile/in": "inside the dust, 3 m", "missile/near": "25 m", "missile/m90": "90 m", "crater/near": "B-2 crater, 30 m",
               "raid/in": "raid, 40 m inside", "house-open/near": "Shahed-136 at the house, 25 m", "missile/clip-near": "clip, 25 m",
               "crater/clip-dust": "clip, beside the crater, 6 m"}
+SWITCH_BOX = "0.02,0.02,0.98,0.98"  # the drifting cloud anywhere in frame
 HANDOFF_BOX = "0.30,0.05,0.70,0.80"   # the missile cloud from 90 m (handoff take)
 LATE_BOX = "0.38,0.15,0.62,0.75"      # the missile cloud at 56-70 s from 600 m (late take, light air)
 CRATER = "0.35,0.33,0.65,0.55"        # the crater and the air just above it (30 m camera; the 90 m camera frames it alike)
@@ -119,7 +120,28 @@ def per_label(label: str, out: Path, log: Path | None) -> dict:
         last = frame(d, 300)
         if d.is_dir() and last:
             res[f"crater dust {k}"] = run(["decay", str(d), str(last), "--region", CRATER], out)
+    # round 3: the look against footage numbers (reference/footage.json) and the distance switch
+    d = take(label, "footage", "measure")
+    if d.is_dir():
+        res["proportions"] = run(["proportions", str(d), "--dist", "400", "--cam-height", "1.6", "--look", "80", "--zoom", "2",
+                                  "--tnt", "150"], out)
+    d = take(label, "footage-life", "life")
+    if d.is_dir():
+        res["life"] = run(["life", str(d), "--tnt", "6.4"], out)
     runs = ROOT / "mod" / "run" / "smoke_probe" / label / "run.jsonl"
+    spans = {}
+    if runs.exists():
+        for line in runs.read_text().splitlines():
+            r = json.loads(line)
+            if "start" in r:
+                spans[f"{r['scene']}/{r['take']}"] = (r["start"], r["end"])
+    for t in ("out", "far"):
+        d = take(label, "switch", t)
+        if d.is_dir():
+            a = ["switch", str(d), "--box", SWITCH_BOX]
+            if log and log.exists() and f"switch/{t}" in spans:
+                a += ["--log", str(log), "--from", spans[f"switch/{t}"][0], "--until", spans[f"switch/{t}"][1]]
+            res[f"switch {t}"] = run(a, out)
     if log and log.exists() and runs.exists():
         for line in runs.read_text().splitlines():
             r = json.loads(line)
@@ -148,7 +170,12 @@ def cell(r: dict | None, key: str, fmt: str = "{:.3f}") -> str:
 
 
 SHOW = [
-    ("far", "Far: Grad cap at 20 s from 500 m, width h / v and density × the 3.15.2 frame (full FWHM; × exact beside)", "vs_main_h", "±10 % of 3.15.2"),
+    ("far", "Grad cap at 20 s from 500 m, width h / v and density × the 3.15.2 frame (full FWHM; × exact beside): shown", "vs_main_h", "-"),
+    ("switch out", "Distance switch, cloud drifting out of the grid from 40 m: level jump across the nearShare fall", "jump", "±0.05"),
+    ("switch out", "Distance switch from 40 m: worst off-trend step", "worst_step", "≤ 0.05"),
+    ("switch far", "Distance switch, cloud top leaving the 256 m reach from 150 m: level jump", "jump", "±0.05"),
+    ("switch far", "Distance switch from 150 m: worst off-trend step", "worst_step", "≤ 0.05"),
+    ("life", "Visible life, Grad rocket 6.4 kg (last frame seen, s)", "last_seen_s", "footage 104-221 s"),
     ("flicker missile", "Flicker, missile 300 m, far band", "far", "< 0.005"),
     ("flicker raid", "Flicker, raid 1 km outside, far band", "far", "< 0.005"),
     ("flicker late", "Flicker, missile cloud after the handover (66-70 s, 600 m), far band", "far", "< 0.005"),
@@ -200,7 +227,7 @@ def main(argv: list[str] | None = None) -> int:
         if key == "far" and b and "error" not in b:
             bval = f"exact {cell(b, 'width_ratio_h')} / {cell(b, 'width_ratio_v')}"
         ok = "-" if not r or "pass" not in r or limit == "-" else ("pass" if r["pass"] else "FAIL")
-        if key.startswith("handoff") and r and "error" not in r and r.get(field) is not None:
+        if (key.startswith("handoff") or key.startswith("switch")) and r and "error" not in r and r.get(field) is not None:
             v = r[field]
             if key == "handoff" and field == "jump":
                 v = v - b[field] if b and "error" not in b and b.get(field) is not None else None
@@ -210,6 +237,19 @@ def main(argv: list[str] | None = None) -> int:
             if fl is not None and fl > 0.05:
                 ok = f"weak (floor {fl:.3f}: only a defect larger than that shows)"
         md.append(f"| {title} | {val} | {bval} | {limit} | {ok} |")
+    # footage proportions (reference/footage.json): one row per gate, 3.15.2 beside (shown)
+    pr, pb = res.get("proportions"), base.get("proportions")
+    if pr and "error" not in pr:
+        bchecks = {(c["field"], c["t"]): c for c in (pb or {}).get("checks", [])} if pb and "error" not in pb else {}
+        for c in pr["checks"]:
+            v = "-" if c["value"] is None else f"{c['value']:.2f}"
+            bc = bchecks.get((c["field"], c["t"]))
+            bv = "-" if not bc or bc["value"] is None else f"{bc['value']:.2f}"
+            ok = "-" if c["pass"] is None else ("pass" if c["pass"] else "FAIL")
+            md.append(f"| Footage: {c['field']} at {c['t']:g} s | {v} | {bv} | {c['lo']:g}-{c['hi']:g} | {ok} |")
+        for f in pr["frames"]:
+            if f.get("seen"):
+                md.append(f"| Shown: {f['t']:g} s top / widest (m) | {f['top_m']:.0f} / {f['widest_m']:.0f} | - | - | - |")
     near_shares = [(k, v["fields"].get("nearShare", {}).get("mean")) for k, v in res.items() if k.startswith("cost ")]
     if near_shares:
         md += ["", "| Take | nearShare ≤90 m | nearShare mean | gridShare mean | GPU p95 ms (sum) | cpu p95 ms | upload p95 KB | VRAM MB |", "|---|---|---|---|---|---|---|---|"]

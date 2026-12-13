@@ -5,6 +5,9 @@
 """Side-by-side comparison clips (3.15.2 / probe; pass Russian labels with --right-label) from two takes of the same scene and camera (run.py dense takes).
 
   uv run tools/smoke_probe/clips.py <left_take_dir> <right_take_dir> <out.mp4> [--title "…"] [--fps 10] [--crf 14]
+  uv run tools/smoke_probe/clips.py <left_take_dir> <right_take_dir> <out.jpg> --sheet 2,5,10,20,60,120 [--scale 0.5]
+
+--sheet: a still sheet instead of a clip, one pair per listed second (rows), at --scale of the frame size.
 
 Frames are paired by effect second (file suffix `_<age>s.png`, ±0.03 s); a second missing on either side is skipped.
 Each half carries its label at the top left and the effect second at the bottom right; the title line goes under the
@@ -60,6 +63,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--left-label", default="3.15.2")
     ap.add_argument("--right-label", default="probe")
     ap.add_argument("--title", default="")
+    ap.add_argument("--sheet", help="seconds for a still sheet (out .jpg) instead of a clip")
+    ap.add_argument("--scale", type=float, default=0.5)
     ap.add_argument("--seconds-unit", default="s", help="unit after the effect second in the corner (Russian clips: с)")
     ap.add_argument("--fps", type=float, default=10)
     ap.add_argument("--crf", type=int, default=14)
@@ -68,6 +73,8 @@ def main(argv: list[str] | None = None) -> int:
     seconds = sorted(s for s in left if any(abs(s - r) <= 0.03 for r in right))
     if not seconds:
         raise SystemExit("no common seconds")
+    if a.sheet:
+        return sheet(a, left, right)
     f, fs = font(26), font(22)
     with tempfile.TemporaryDirectory() as tmp:
         for i, s in enumerate(seconds):
@@ -90,6 +97,38 @@ def main(argv: list[str] | None = None) -> int:
                "-preset", "slow", "-crf", str(a.crf), "-pix_fmt", "yuv420p", "-movflags", "+faststart", a.out]
         subprocess.run(cmd, check=True)
     print(f"{a.out}: {len(seconds)} frames, {seconds[0]}-{seconds[-1]} s at {a.fps} fps")
+    return 0
+
+
+def sheet(a, left: dict[float, Path], right: dict[float, Path]) -> int:
+    want = [float(x) for x in a.sheet.split(",")]
+    rows = []
+    for s in want:
+        lk = min(left, key=lambda x: abs(x - s), default=None)
+        rk = min(right, key=lambda x: abs(x - s), default=None)
+        if lk is None or rk is None or abs(lk - s) > 0.06 or abs(rk - s) > 0.06:
+            continue
+        li, ri = Image.open(left[lk]).convert("RGB"), Image.open(right[rk]).convert("RGB")
+        size = (int(li.width * a.scale), int(li.height * a.scale))
+        li, ri = li.resize(size), ri.resize(size)
+        f = font(max(12, int(26 * a.scale * 1.4)))
+        label(li, a.left_label, "tl", f)
+        label(ri, a.right_label, "tl", f)
+        label(ri, f"{s:g} {a.seconds_unit}", "br", f)
+        rows.append((li, ri))
+    if not rows:
+        print("no pairs for the sheet", file=sys.stderr)
+        return 1
+    w, h = rows[0][0].size
+    bar = 36 if a.title else 0
+    out = Image.new("RGB", (2 * w + 6, len(rows) * (h + 6) + bar), (0, 0, 0))
+    for i, (li, ri) in enumerate(rows):
+        out.paste(li, (0, bar + i * (h + 6)))
+        out.paste(ri, (w + 6, bar + i * (h + 6)))
+    if a.title:
+        ImageDraw.Draw(out).text((10, 8), a.title, fill=(255, 255, 255), font=font(20))
+    out.save(a.out, quality=88)
+    print(f"{a.out}: {len(rows)} pairs")
     return 0
 
 

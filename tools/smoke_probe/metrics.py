@@ -53,6 +53,23 @@ Regions and bands are fractions of the frame (x0,y0,x1,y1 / y0,y1). Each command
         Crater dust life: |Δ| against the clean frame (the take's last frame, minutes later) in the region per frame; the
         peak from `after` seconds on (the fireball and flash before it are not dust); the seconds where it falls below
         half and below `floor` of that peak for good. The claim to check: "crater dust gone in 15-30 s".
+  switch TAKE_DIR --box R [--log LOG --from HH:MM:SS --until HH:MM:SS] [--window A,B]
+        Distance switch (grid near, froxels far, the same puffs): a take where the wind carries one cloud across the
+        grid's reach. The column level per frame as `handoff` measures it; the crossing window is where the probe's own
+        `nearShare` (log lines in the take's time span, effect age `t=`) falls from 0.9 to 0.1 of its peak, or --window.
+        Gate: worst off-trend step and the level jump across the window each within ±5 %. Without a crossing (3.15.2,
+        no probe lines) only the step is reported.
+  proportions TAKE_DIR --dist D --cam-height E --look L --tnt W [--zoom K] [--ref footage.json]
+        The cloud's silhouette against its footage numbers (reference/footage.json, each number with its source): pixels
+        whose contrast against their row's median is at least 0.05 (the visible-edge contrast of the life law), the run
+        of such pixels through the strike's column traced up from the ground; rows and widths to metres from the camera
+        (eye E m over the ground at D m from the strike, looking at L m over it; 70° vertical view × zoom). Per frame:
+        top height, widest width, stem ratio (width at 0.1 of the top over the widest), skirt radius (full width at half
+        the row's peak contrast 2 m over the ground, so the thin wide wave layer is not the skirt). Gates where footage numbers exist: stem ratio and skirt radius at their ages; the rest shown.
+  life TAKE_DIR --tnt W [--ref footage.json] [--min-px 20]
+        Visible life: the last frame that still holds the cloud (at least min-px pixels at contrast ≥ 0.05 against their
+        row's median in the frame's middle 40 % of columns) and the first frame without it, against the footage's
+        a·W^⅓ range. Take it with the wind along the view (the cloud stays in frame while it drifts).
   cost LOG [--from HH:MM:SS] [--until HH:MM:SS]
         The core's `[smoke-probe]` stats line (once a second): mean / p95 / max of every field, and the gate limits for the
         GPU numbers. On llvmpipe GPU times are not frame costs: the line says so when the log shows the CPU renderer.
@@ -292,12 +309,14 @@ def cmd_gradcap(a, out: Out):
     out.emit("gradcap", r, ok, text + " (gate +-10 %)")
 
 
-def cmd_handoff(a, out: Out):
-    fr = [f for f in frames(Path(a.take)) if (a.since is None or f[0] >= a.since - 1e-6) and (a.until is None or f[0] <= a.until + 1e-6)]
-    box = fractions(a.box, 4)
+def column_series(fr, box) -> list[tuple[float, float]]:
     first = crop(luma(fr[0][1]), box)
     sky = float(np.median(first[: max(1, first.shape[0] // 20)]))
-    series = [(t, float(np.abs(crop(luma(p), box) - sky).sum())) for t, p in fr]
+    return [(t, float(np.abs(crop(luma(p), box) - sky).sum())) for t, p in fr]
+
+
+def level_steps(series, window):
+    """Worst off-trend step and the level jump across a window (cmd_handoff's doc)."""
     v = np.array([s for _, s in series])
     steps = np.diff(v)
     worst, worst_t = 0.0, None
@@ -308,22 +327,239 @@ def cmd_handoff(a, out: Out):
         if rel > worst:
             worst, worst_t = rel, series[i + 1][0]
     ts = np.array([t for t, _ in series])
+    jump = None
+    if window is not None:
+        wa, wb = window
+        pre, post = ts < wa, ts > wb
+        if pre.sum() >= 2 and post.sum() >= 2:
+            mid = (wa + wb) / 2
+            lo = np.polyval(np.polyfit(ts[pre], v[pre], 1), mid)
+            hi = np.polyval(np.polyfit(ts[post], v[post], 1), mid)
+            jump = float((hi - lo) / max(abs(lo), 1e-9))
+    return worst, worst_t, jump
+
+
+def cmd_handoff(a, out: Out):
+    fr = [f for f in frames(Path(a.take)) if (a.since is None or f[0] >= a.since - 1e-6) and (a.until is None or f[0] <= a.until + 1e-6)]
+    series = column_series(fr, fractions(a.box, 4))
+    ts = [t for t, _ in series]
     if a.window:
         wa, wb = fractions(a.window, 2)
     else:
         wa, wb = ts[0] + (ts[-1] - ts[0]) / 3, ts[0] + 2 * (ts[-1] - ts[0]) / 3
-    pre, post = ts < wa, ts > wb
-    jump = None
-    if pre.sum() >= 2 and post.sum() >= 2:
-        mid = (wa + wb) / 2
-        lo = np.polyval(np.polyfit(ts[pre], v[pre], 1), mid)
-        hi = np.polyval(np.polyfit(ts[post], v[post], 1), mid)
-        jump = float((hi - lo) / max(abs(lo), 1e-9))
+    worst, worst_t, jump = level_steps(series, (wa, wb))
     ok = worst <= GATE["handoff"] and (jump is None or abs(jump) <= GATE["handoff"])
-    out.emit("handoff", {"take": a.take, "frames": len(v), "worst_step": worst, "at": worst_t, "jump": jump,
+    out.emit("handoff", {"take": a.take, "frames": len(series), "worst_step": worst, "at": worst_t, "jump": jump,
                          "window": [float(wa), float(wb)], "series": [[t, s] for t, s in series]}, ok,
-             f"{len(v)} frames, worst off-trend step {worst * 100:.1f} % at {worst_t} s, level jump across "
+             f"{len(series)} frames, worst off-trend step {worst * 100:.1f} % at {worst_t} s, level jump across "
              f"{wa:.1f}-{wb:.1f} s {'-' if jump is None else f'{jump * 100:+.1f} %'} (gate +-5 % each)")
+
+
+def probe_rows(log: str, since: str | None, until: str | None) -> list[dict]:
+    rows = []
+    for line in Path(log).read_text(errors="replace").splitlines():
+        m = STATS.search(line)
+        if not m:
+            continue
+        tm = TIME.search(line)
+        if tm and ((since and tm.group(1) < since) or (until and tm.group(1) > until)):
+            continue
+        row = {}
+        for kv in m.group(1).replace("(", " ").replace(")", " ").split():
+            k, _, v = kv.partition("=")
+            try:
+                row[k] = float(v)
+            except ValueError:
+                pass
+        rows.append(row)
+    return rows
+
+
+def crossing(rows: list[dict]):
+    """Effect ages where the probe's nearShare falls from 0.9 to 0.1 of its peak: the cloud leaving the grid."""
+    pts = [(r["t"], r["nearShare"]) for r in rows if "t" in r and r.get("nearShare", -1) >= 0]
+    if not pts:
+        return None
+    peak = max(v for _, v in pts)
+    if peak <= 0:
+        return None
+    a = next((i for i, (_, v) in enumerate(pts) if v >= 0.9 * peak), None)
+    if a is None:
+        return None
+    b = next((i for i in range(a, len(pts)) if pts[i][1] < 0.9 * peak), None)
+    if b is None:
+        return None
+    c = next((i for i in range(b, len(pts)) if pts[i][1] < 0.1 * peak), None)
+    if c is None:
+        return None
+    return pts[b - 1][0], pts[c][0]
+
+
+def cmd_switch(a, out: Out):
+    fr = frames(Path(a.take))
+    series = column_series(fr, fractions(a.box, 4))
+    window = fractions(a.window, 2) if a.window else None
+    if window is None and a.log:
+        window = crossing(probe_rows(a.log, a.since, a.until))
+    worst, worst_t, jump = level_steps(series, window)
+    ok = worst <= GATE["handoff"] and (window is None or (jump is not None and abs(jump) <= GATE["handoff"]))
+    out.emit("switch", {"take": a.take, "frames": len(series), "worst_step": worst, "at": worst_t, "jump": jump,
+                        "window": None if window is None else [float(window[0]), float(window[1])],
+                        "series": [[t, s] for t, s in series]}, ok,
+             f"{len(series)} frames, worst off-trend step {worst * 100:.1f} % at {worst_t} s; grid to froxels "
+             + ("not crossed (no probe nearShare fall)" if window is None else
+                f"{window[0]:.1f}-{window[1]:.1f} s, level jump {'-' if jump is None else f'{jump * 100:+.1f} %'}") + " (gate +-5 % each)")
+
+
+SKIRT_ROW_M = 2.0  # the skirt is measured 2 m over the ground: within its 4·W^1/3 top for every weapon, rows off the horizon
+VISIBLE = 0.05  # contrast of the visible edge (CloudModel life law: end at contrast 0.05)
+
+
+def contrast(path: Path) -> np.ndarray:
+    """Contrast of every pixel against its row's median luma (the row's sky or ground)."""
+    f = luma(path)
+    med = np.median(f, axis=1, keepdims=True)
+    return np.abs(f - med) / np.maximum(med, 1.0)
+
+
+def silhouette(path: Path) -> np.ndarray:
+    """Visible-matter mask: contrast against the row's median luma at least VISIBLE, closed over 3 px gaps."""
+    m = contrast(path) >= VISIBLE
+    k = np.ones(7)
+    closed = np.apply_along_axis(lambda r: np.convolve(r, k, mode="same") > 0, 1, m.astype(float))
+    return closed
+
+
+def runs(row: np.ndarray, near: float):
+    """The run of True through the column nearest `near` (or None): (left, right)."""
+    idx = np.flatnonzero(row)
+    if idx.size == 0:
+        return None
+    c = int(idx[np.argmin(np.abs(idx - near))])
+    if abs(c - near) > row.size * 0.05 and not row[int(near)]:
+        return None
+    lft, rgt = c, c
+    while lft > 0 and row[lft - 1]:
+        lft -= 1
+    while rgt < row.size - 1 and row[rgt + 1]:
+        rgt += 1
+    return lft, rgt
+
+
+def trace(mask: np.ndarray, start_row: int):
+    """Runs from the ground row upward, each through the previous run's centre: {row: (left, right)}."""
+    h, w = mask.shape
+    centre, out = w / 2, {}
+    for r in range(min(start_row, h - 1), -1, -1):
+        rr = runs(mask[r], centre)
+        if rr is None:
+            if out:
+                break
+            continue
+        out[r] = rr
+        centre = (rr[0] + rr[1]) / 2
+    return out
+
+
+class Camera:
+    def __init__(self, rows: int, dist: float, eye: float, look: float, zoom: float):
+        self.rows, self.dist, self.eye = rows, dist, eye
+        self.f = rows / 2 / math.tan(math.radians(35)) * zoom
+        self.pitch = math.atan2(look - eye, dist)
+
+    def height(self, row: float) -> float:
+        dy = self.rows / 2 - row
+        return self.eye + self.dist * math.tan(self.pitch + math.atan2(dy, self.f))
+
+    def row(self, height: float) -> float:
+        return self.rows / 2 - self.f * math.tan(math.atan2(height - self.eye, self.dist) - self.pitch)
+
+    def metres(self, px: float) -> float:
+        return px * self.dist / self.f
+
+
+def load_ref(path: str | None) -> dict:
+    return json.loads(Path(path or Path(__file__).with_name("reference") / "footage.json").read_text())
+
+
+def cmd_proportions(a, out: Out):
+    ref = load_ref(a.ref)
+    w3 = a.tnt ** (1 / 3)
+    per = []
+    for t, p in frames(Path(a.take)):
+        c = contrast(p)
+        m = silhouette(p)
+        cam = Camera(m.shape[0], a.dist, a.cam_height, a.look, a.zoom)
+        rr = trace(m, int(round(cam.row(0.5))))
+        if not rr:
+            per.append({"t": t, "seen": False})
+            continue
+        top_row = min(rr)
+        top = cam.height(top_row)
+        widths = {r: cam.metres(b - l + 1) for r, (l, b) in rr.items()}
+        # the widest row of the cloud above its low dust (from 0.2 of the top), as footage measures the cap
+        upper = [w for r, w in widths.items() if cam.height(r) >= 0.2 * top]
+        widest = max(upper) if upper else max(widths.values())
+        r01 = int(round(cam.row(0.1 * top)))
+        stem = widths.get(r01)
+        # skirt: the dense low dust SKIRT_ROW_M over the ground, its full width at half the row's peak contrast near the strike's
+        # column, so the thin wide wave layer (its own law, a see-through haze) does not count as skirt
+        r1 = int(round(cam.row(SKIRT_ROW_M)))
+        skirt = None
+        if r1 in rr:
+            l, b = rr[r1]
+            row = c[r1, l:b + 1]
+            half = row.max() / 2
+            idx = np.flatnonzero(row >= half)
+            skirt = cam.metres(idx[-1] - idx[0] + 1)
+        per.append({"t": t, "seen": True, "top_m": top, "widest_m": widest,
+                    "stem_ratio": None if stem is None else stem / widest,
+                    "low_width_m": widths.get(r1),
+                    "skirt_radius_m": None if skirt is None else skirt / 2,
+                    "skirt_radius_w3": None if skirt is None else skirt / 2 / w3,
+                    "top_clipped": top_row == 0})
+    checks = []
+    for g in ref.get("gates", []):
+        row = min((r for r in per if r.get("seen")), key=lambda r: abs(r["t"] - g["t"]), default=None)
+        if row is None or abs(row["t"] - g["t"]) > 0.6:
+            checks.append({**g, "value": None, "pass": None})
+            continue
+        v = row.get(g["field"])
+        ok = None if v is None else g["lo"] <= v <= g["hi"]
+        checks.append({**g, "value": v, "pass": ok})
+    judged = [c["pass"] for c in checks if c["pass"] is not None]
+    ok = all(judged) if judged else None
+    def show(c):
+        v = "-" if c["value"] is None else f"{c['value']:.2f}"
+        return f"{c['field']} at {c['t']:g} s {v} [{c['lo']:g}-{c['hi']:g}]"
+
+    out.emit("proportions", {"take": a.take, "tnt_kg": a.tnt, "frames": per, "checks": checks}, ok,
+             "; ".join(show(c) for c in checks) or "no footage gates")
+
+
+def cmd_life(a, out: Out):
+    ref = load_ref(a.ref)["life"]
+    w3 = a.tnt ** (1 / 3)
+    last_seen, first_gone, series = None, None, []
+    for t, p in frames(Path(a.take)):
+        m = silhouette(p)
+        w = m.shape[1]
+        px = int(m[:, int(0.3 * w):int(0.7 * w)].sum())  # the middle band: the cloud recedes along the view
+        series.append([t, px])
+        if px >= a.min_px:
+            last_seen, first_gone = t, None
+        elif first_gone is None and last_seen is not None:
+            first_gone = t
+    lo, hi = ref["lo"] * w3, ref["hi"] * w3
+    # pass: still seen at lo (or later) and gone by hi; a take that ends before hi with the cloud still seen is a lower bound
+    ended_seen = first_gone is None and series and last_seen == series[-1][0]
+    if last_seen is None or (ended_seen and last_seen < lo):
+        ok = None  # never seen, or the take ended before the footage's earliest end with the cloud still there
+    else:
+        ok = last_seen >= lo - 1e-6 and (first_gone is None or first_gone <= hi + 1e-6)
+    out.emit("life", {"take": a.take, "tnt_kg": a.tnt, "last_seen_s": last_seen, "first_gone_s": first_gone,
+                      "footage_s": [lo, hi], "source": ref["source"], "series": series}, ok,
+             f"seen to {last_seen} s, gone at {first_gone} s; footage {lo:.0f}-{hi:.0f} s ({ref['lo']:g}-{ref['hi']:g}·W^1/3, W {a.tnt:g} kg)")
 
 
 def cmd_wall(a, out: Out):
@@ -399,24 +635,9 @@ TIME = re.compile(r"^\[(?:\d\d[A-Za-z]{3}\d{4} )?(\d\d:\d\d:\d\d)")
 
 
 def cmd_cost(a, out: Out):
-    rows, cpu_renderer = [], False
-    for line in Path(a.log).read_text(errors="replace").splitlines():
-        if "renderer: CPU" in line or "llvmpipe" in line:
-            cpu_renderer = True
-        m = STATS.search(line)
-        if not m:
-            continue
-        tm = TIME.search(line)
-        if tm and ((a.since and tm.group(1) < a.since) or (a.until and tm.group(1) > a.until)):
-            continue
-        row = {}
-        for kv in m.group(1).replace("(", " ").replace(")", " ").split():
-            k, _, v = kv.partition("=")
-            try:
-                row[k] = float(v)
-            except ValueError:
-                pass
-        rows.append(row)
+    text = Path(a.log).read_text(errors="replace")
+    cpu_renderer = "renderer: CPU" in text or "llvmpipe" in text
+    rows = probe_rows(a.log, a.since, a.until)
     if not rows:
         raise SystemExit("no [smoke-probe] stats lines")
     keys = sorted({k for r in rows for k in r})
@@ -465,12 +686,19 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--out", required=True); p.add_argument("--clean-room"); p.add_argument("--clean-out"); p.add_argument("--half", type=float, required=True)
     p = sub.add_parser("decay"); p.add_argument("take"); p.add_argument("clean"); p.add_argument("--region", required=True)
     p.add_argument("--floor", type=float, default=0.1); p.add_argument("--after", type=float, default=5)
+    p = sub.add_parser("switch"); p.add_argument("take"); p.add_argument("--box", required=True); p.add_argument("--window")
+    p.add_argument("--log"); p.add_argument("--from", dest="since"); p.add_argument("--until")
+    p = sub.add_parser("proportions"); p.add_argument("take"); p.add_argument("--dist", type=float, required=True)
+    p.add_argument("--cam-height", type=float, default=1.6); p.add_argument("--look", type=float, required=True)
+    p.add_argument("--tnt", type=float, required=True); p.add_argument("--zoom", type=float, default=1); p.add_argument("--ref")
+    p = sub.add_parser("life"); p.add_argument("take"); p.add_argument("--tnt", type=float, required=True); p.add_argument("--ref")
+    p.add_argument("--min-px", type=int, default=20)
     p = sub.add_parser("cost"); p.add_argument("log"); p.add_argument("--from", dest="since"); p.add_argument("--until")
     a = ap.parse_args(argv)
     out = Out(a.json)
     {"pair": cmd_pair, "flicker": cmd_flicker, "converge": cmd_converge, "same": cmd_same, "gradcap": cmd_gradcap,
      "handoff": cmd_handoff, "wall": cmd_wall, "boxmodel": cmd_boxmodel, "fill": cmd_fill, "decay": cmd_decay,
-     "cost": cmd_cost}[a.cmd](a, out)
+     "switch": cmd_switch, "proportions": cmd_proportions, "life": cmd_life, "cost": cmd_cost}[a.cmd](a, out)
     return 1 if out.failed else 0
 
 
