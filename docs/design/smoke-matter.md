@@ -1,0 +1,186 @@
+# Smoke and dust as matter: design and the probe (stages 1-2)
+
+Status: agreed design v3 (Artem, 13.12.2026), interim; this document maps it onto the published architecture and
+fixes what the probe builds. The probe sits behind the client switch `-Dincoming.smokeProbe=true` (default off: the
+game is exactly main) on branch `claude/smoke-probe-core`, never merged. After the probe Artem decides yes or no.
+The player-facing text of the design (Russian) is the lead's Appendix A; the review that shaped it is review-2
+(project files `reports/smoke-design-1213`). This document is the engineering contract.
+
+## 1. The model in one paragraph
+
+Lagrangian puffs are the only time-integrated state. Everything a frame draws is a pure function of
+(puffs, blocks now, time): a near-eye clipmap of low-frequency mass (1/2/4 m cells, +-64/128/256 m) filled on the GPU,
+block-resolution gas occupancy and closed-form box-model rooms, a camera froxel volume for puffs beyond the clipmap
+with exact per-slice integrals, and a closed-form ground-bound haze for the widest puffs. One march reads all of them
+with one light model and one temporal resolve. The young cloud of a conventional strike stays the shaped volume it is
+today (with today's wall mask) and hands its matter to the puffs by resolvability over 2-5 s, conserving extinction.
+
+## 2. Published architecture, layer by layer
+
+| Layer | Published precedent | What we take | What we change and why |
+|---|---|---|---|
+| Puff ledger | HYSPLIT puff mode (Draxler and Hess 1998; Stein et al. 2015, BAMS): Gaussian puffs advected by the wind field, sigma growth by turbulence, horizontal split into four when sigma exceeds the met grid, merge of old coincident puffs | Gaussian puffs with separate sigma_h and sigma_v; split into four at (+-sigma/2, +-sigma/2) with child sigma = sigma*sqrt(3)/2 (second moments conserved exactly); merge by moments; per-bin dry deposition | No met grid: the split size is set by what the near grid resolves (24 m). Wind is the mod's world wind law (`util/Wind`), never a met field. Puffs of different strikes never interact (no cross-seed merge), so each strike's state is a function of its own seed and time |
+| Gas occupancy | Counter-Strike 2 smoke fill (community reverse engineering: geometry-bounded flood fill on a voxel grid); rooms-and-portals topology (Wwise Spatial Audio rooms and portals) | Block faces that hold gas, found from collision faces plus block tags | Minecraft blocks are the voxels; no flood of matter, only topology |
+| Rooms | NIST CFAST (zone model of compartments joined by vents; Peacock et al., NIST TN 1889) | One well-mixed zone per room, inflow through openings; indoor concentration = outdoor concentration at the openings convolved with exp(-t Q/V) | One zone, not two: the probe's matter is settled dust and cold smoke; the hot upper layer of a burning room is out of scope (fire is vanilla's). Exchange rate Q from single-sided wind ventilation (Warren and Parkins 1985: Q = 0.025 A U), est. |
+| Near clipmap | GPU Gems 3 ch. 30 (Crane, Llamas, Tariq: fluid in a 3D texture, slices filled by rendering with `gl_Layer`); clipmaps (Tanner et al. 1998; Losasso and Hoppe 2004 geometry clipmaps) | Three nested levels of the same texel count; filled by rasterizing puff footprints into 3D texture slices with additive blending | Filled from scratch every frame (no persistent cells, so no second state and no toroidal update). The fill writes the exact cell average of each Gaussian (erf in x, y, z), never point samples |
+| Far froxels | Wronski 2014 (AC4 volumetric fog), Hillaire 2015 (Frostbite: physically based unified volumetrics), UE4/5 Volumetric Fog | Camera-frustum volume, exponential depth slices, inject once per frame, march reads textures only | Injection stores optical depth per slice integrated exactly along the froxel's centre ray (erf along depth), not density at the slice centre: a 40 m cap in one 300 m deep slice keeps its depth (the 29.11 grid failure was this blur) |
+| Haze | Closed-form height fog (Hillaire 2015; UE exponential height fog); Gaussian plume with ground reflection (Pasquill-Gifford, Turner workbook) | A ray integral of a Gaussian puff with its image below ground is an erf in closed form | Only the widest puffs (sigma_h >= 48 m, at most 32): noise-free, no steps, no flicker |
+| Young cloud | Smolder (SIGGRAPH 2026, IO Interactive): baked volumes for young explosions | Today's shaped cloud (`HeroShape`, `CloudModel`) keeps drawing the first seconds | Hands over by resolvability, not age (section 7) |
+| Temporal resolve | Karis 2014 (UE4 TAA), Hillaire 2015 (temporal reprojection of froxels) | Jittered march, reprojection with the previous view, neighbourhood clamp, history rejection by depth | History weight capped so a 180 degree turn is clean within 0.25 s (gate) |
+
+## 3. State ownership and determinism
+
+- **The ledger is the only state.** It lives on a client worker, steps at a fixed 0.25 s (5 ticks) on the
+  conventional air's motion age M (`docs/design/time.md` 8.3 rule 2, `BlastTime`), and is seeded from server strike
+  events (`S2C.Blast`, live and resent). Its inputs are observer-independent only: the world wind law at game time and
+  height (`util/Wind.at(gameTime)`, neutral profile), time, and each strike's server-measured ground height
+  (`S2C.Blast.surfaceY`). It never reads client chunks, loaded terrain or block collision.
+- **Per-seed independence.** Puffs of one strike never interact with another strike's, so the state of seed s at time t
+  is f(s, t). A late joiner, a Flashback seek or a player arriving later re-integrates each seed from its birth with
+  the same arithmetic in the same order and gets bit-identical floats (`PuffLedgerTest.reintegrationIsBitIdentical`).
+  Keyframes every 10 s (last 64 kept) make a seek within ten minutes a restore plus at most 40 steps.
+- **Everything else is derived, never integrated:** clipmap and froxels from the current puffs; rooms from the blocks
+  now; the room concentration in closed form from the ledger's keyframed history (section 6); haze from the current
+  widest puffs. Nothing derived carries a value from one frame to the next except the screen-space temporal history,
+  which is presentation and converges in 0.25 s.
+- **Re-integration budget:** 300 strikes x 64 puffs x 10 minutes (2400 steps) = 46 M puff-steps, about 0.5-1 s on
+  one core in Java; the worker spreads it over frames and the client draws the young-cloud path meanwhile. Gate:
+  seek and late join show the live picture within 0.5 s for the probe's slice scenes (tens of strikes).
+- **Known simplification in the probe:** the ground under a puff is the strike's own server-measured surface (a plane
+  per strike). The full design takes terrain at a fixed resolution from the server (the nuclear material tiles' 64 m
+  cells already exist server-side); a puff drifting over a valley in the probe keeps its strike's floor.
+
+## 4. Puff law (probe numbers)
+
+Units: block = metre, seconds. Each puff: centre (x, y, z), sigma_h, sigma_v, extinction cross-section per bin
+(m^2: soot, fine dust, coarse dust), age, rise speed. Extinction is what the screen sees, so it is what the ledger
+conserves; mass follows by the bins' mass extinction efficiencies.
+
+| Term | Law | Number |
+|---|---|---|
+| Wind | `Wind.at(gameTime).at(h, alpha_D)` x direction | neutral D profile (the stability class needs historical rain and sun: not observer-independent on a seek) |
+| Rise | w = w0 exp(-age / t_r), from the young cloud's rise at seed age | w0 = `CloudModel.rise(t_s)`, t_r = 20 s (est.) |
+| Spread | d sigma_h / dt = a_h, d sigma_v / dt = a_v (puff growth linear in time: Gifford 1982, intermediate range) | a_h 0.5 m/s, a_v 0.15 m/s (est.), sigma_v <= 400 m |
+| Settling | per bin Stokes speed | soot 0, fine (10 um) 0.003 m/s, coarse (100 um) 0.30 m/s |
+| Deposition | flux v_s C at the ground with the image puff: d m / dt = -m v_s 2 g(z0) | g = Gaussian density of the centre height above the floor |
+| Floor | centre >= floor + 0 (ground reflection handles the rest) | strike surface |
+| Split | sigma_h > 24 m and the seed has < 64 puffs: four children, sigma x sqrt(3)/2, offsets +-sigma/2 | moments conserved exactly |
+| Merge | age > 60 s and centres closer than half the smaller sigma, or the seed over budget (closest pair) | moments conserved |
+| End | total extinction of a puff < 0.5 m^2 (a Gaussian of that cross-section has centre tau < 0.02 at sigma 2 m): removed | thinning, never a cut on screen |
+
+Seeding (young cloud at seed age t_s = the cloud's apex time, at least 2 s): cap = 7 puffs (centre and six around at
+0.7 sigma) with the model's sigma_h, sigma_v, centre `height(t_s)` and drift, cap extinction
+`SOOT_K soot + K_MIX capDust(t_s)` split into soot and fine dust; crater skirt = 9 puffs at the ground carrying the
+skirt's coarse and fine dust. Before t_s a seed has no puffs; the young cloud draws alone.
+
+## 5. Gas occupancy
+
+Per block, three bits: gas cannot cross along X, Y, Z. A block blocks an axis when its collision shape covers the
+full face projection along that axis (stone, glass, a closed door across a doorway, a full trapdoor flat), unless it
+carries tag `incoming:gas_passes` (leaves, fences, walls of bars, carpets, scaffolding); tag `incoming:gas_holds`
+forces all three (mods with odd collision). An open door, a fence gate open, an opening without glass pass. A block
+blocking all three axes holds no matter (the march reads zero inside it). The window is block resolution, +-64 m
+around the eye (the 1 m level), uploaded per 16^3 section like `Solids`; sections not yet read are open air (as
+`OpenAir`), changed sections reread nearest first.
+
+## 6. Rooms (box model, closed form)
+
+- A block is **outdoors** when no gas-holding block lies above it in its column within the window (heightmap
+  `MOTION_BLOCKING` first, then the column read). Air blocks not outdoors form **rooms**: face-connected components
+  through faces gas can cross. Openings are the room faces shared with outdoor air; their count is the opening area A
+  in m^2. A component touching the window edge or larger than 8192 blocks counts as outdoors (unknown is open, as
+  `OpenAir`).
+- Q = max(0.025 A U, 0.05 A) m^3/s (Warren and Parkins 1985 single-sided, est. floor 0.05 m/s), U the wind at the
+  room's height; V = block count. Room rate k = Q / V.
+- Indoor concentration C_in(t) = integral over tau of C_out(t - tau) k exp(-k tau), C_out the puff concentration at the
+  openings' centroid. The ledger's keyframes give C_out at 2 s nodes back to 10 / k (at most 600 s); the integral is
+  exact for C_out piecewise linear between nodes. No room carries a value between frames: a room appearing (a wall
+  broken, a late join) has the indoor concentration it would have had.
+- A sealed room (A = 0: closed door, glass) has C_in = 0: the gate's tau < 0.02 across it. An open door: half the
+  outdoor concentration after ln 2 / k (a 75 m^3 room, a 2 m^2 door, 5 m/s wind: 208 s).
+- Rooms are found at block resolution in a +-32 x +-16 x +-32 window (the probe's scenes; the design extends it to every
+  clipmap level so a 1-block door inside a 4 m cell still counts). The march reads room ids from the occupancy texture
+  and the rooms' concentrations from a uniform table.
+
+## 7. Young cloud handover
+
+- Resolvability: the receiving layer resolves a puff when its sigma_h is at least two of that layer's cells at the
+  cloud's distance (clipmap level 1/2/4 m inside +-64/128/256 m; beyond, the froxel's lateral size). The young cloud
+  hands over from t_0 = max(t_s, the age at which the seeded puffs are resolvable), over T = clamp(0.25 t_s, 2, 5) s by
+  smoothstep h(t). Drawn = (1 - h) young + h puffs; both carry the same extinction at t_s (seeding takes the young
+  model's numbers), so the drawn extinction is conserved (`HandoverTest`).
+- Handover is presentation of one state: the ledger's puffs exist from t_s whatever the observer; h only chooses which
+  carrier draws them. h never returns (latched per event; a seek rebuilds events and the latch with them).
+- Until handover the young cloud keeps today's wall mask (`OpenAir`, `heroOpen`): it does not pour into a room.
+- The young cloud's fade multiplies everything its event emits (volume slot share and matter rows) by 1 - h, through
+  one sink wrapper in `FarBlasts`, only with the probe on.
+
+## 8. The fill path: GL facts (re-checked 13.12)
+
+The claim "GL 3.2 has no 3D targets" (`client-pall.md`) is wrong for rendering into slices:
+- `glFramebufferTextureLayer` (core since GL 3.0) attaches one slice of a 3D texture as a colour attachment;
+  `glFramebufferTexture` with `gl_Layer` from a geometry shader (core 3.2) attaches all slices layered. R16F, RG16F and
+  RGBA16F are required colour-renderable formats since GL 3.0, with blending.
+- Mesa llvmpipe 25.2 (cloud): GL 3.2 core context, RGBA16F/RG16F/R16F 3D textures, slice attachment complete, additive
+  blending into slice 5 correct and slice 4 untouched (check script in the PR). `GL_MAX_TEXTURE_IMAGE_UNITS` 32.
+- macOS (GL 4.1 core) and Intel (Windows GL 4.6, Mesa iris) support both entry points by conformance; the probe uses
+  only `glFramebufferTextureLayer` (no geometry shader: Minecraft's shader loader has none, and a per-slice draw is
+  enough). Real Intel, AMD and macOS runs: "Needs the laptop / hardware" in the probe report.
+- Sampler packing: the probe has its own programs, not the pall composite (which is at 15-16 of GL's 16). The march
+  binds 7: the three clipmap levels in one RG16F texture stacked along z (128 x 128 x 3 x 130 with one guard slice per
+  side), froxels RGBA16F, occupancy RG8, 3D detail noise, scene depth, history, blue noise. The composite binds 3.
+
+## 9. Renderer
+
+- **Clipmap fill.** Each level's 128 z-slices take one instanced draw of the puffs assigned to that level whose 3 sigma
+  box crosses the slice (puffs bucketed by 16-slice slabs on the CPU; one VBO per frame). A puff goes to the finest
+  level whose cell is at least sigma / 8 and whose box holds its 3 sigma box; else to froxels (splat-size cap: a 300
+  strike raid's old puffs never dominate the fill). The fragment writes the cell average: product of three erf
+  differences. Channels: R extinction (1/m), G soot extinction.
+- **Froxels.** 160 x 90 x 64, depth slices exponential from 1 m to 4096 m (Frostbite's distribution). Each slice takes
+  the puffs not in the clipmap and not in the haze; the fragment writes the slice's optical depth along the froxel
+  centre ray (erf along depth), with the lateral Gaussian widened by the froxel's footprint (sigma^2 += w^2 / 12), plus
+  tau x sun transmittance (puff self-shadow from its own column toward the sun) and tau x soot share.
+- **Haze.** At most 32 widest puffs (sigma_h >= 48 m), each with its image below its floor: exact ray integral from the
+  eye to the scene depth, one erf pair per puff per pixel; in-scattering by the same light as the march, noise-free.
+- **March.** Half resolution, one ray per pixel: steps through the clipmap span (step = the level's cell, jittered by
+  blue noise rotated per frame), the froxel slices beyond, the haze in closed form; occupancy and rooms applied to the
+  clipmap samples. Detail: world-space noise advected with the wind (two phases crossfaded, flow-map style), modulating
+  density only where the clipmap's smooth field is above zero, amplitude fading with distance; the clipmap is read with
+  a smooth (B-spline via 8 bilinear taps) fetch within 30 m. Light: sun x HG phase (g 0.6 dust, 0.3 soot) x sun
+  transmittance (6 steps on the 4 m level toward the sun) + sky ambient; soot albedo 0.3, dust 0.9.
+- **Temporal resolve.** Reproject by the previous view-projection at the march depth, clamp to the 3x3 neighbourhood,
+  blend 0.85 history; history from off-screen or a depth jump is dropped. Composite upsamples by depth-aware 2x2.
+- **No hard caps that change the look:** puffs over the budget merge (the look keeps its mass); haze over 32 merges the
+  smallest pair; frame cost scales steps and resolution, never which matter is drawn.
+
+## 10. Budgets and the stats line
+
+Targets (RTX 4060 laptop, 2560x1600; decided only on real GPUs): 1 strike <= 2 ms, 300-strike raid inside <= 10 ms,
+1 Mt from 20 km <= 6 ms, idle <= 0.3 ms, haze <= 2 ms, client CPU <= 1 ms, VRAM <= 200 MB (clipmap 3 x 128^3 x RG16F
+= 25 MB, froxels 160 x 90 x 64 x RGBA16F = 7 MB, occupancy 128^3 RG8 = 4 MB, history and march targets ~45 MB at
+2560x1600 half resolution). LOW (1080p, iGPU): raid <= 16 ms, strike <= 4 ms. AMD register and scratch via
+`tools/amd_shader_check.py`.
+
+With the probe on, once a second:
+`[smoke-probe] t=<s> puffs=<n> nearShare=<0..1> clipmapFillMs=<gpu> froxelMs=<gpu> marchMs=<gpu> hazeMs=<gpu> cpuMs=<worker> uploadKB=<per frame> vramMB=<n>`
+GPU times from `GL_TIMESTAMP` pairs (never `GL_TIME_ELAPSED`); nearShare is the frame mean over pixels with any matter
+of clipmap tau / total tau along the pixel's ray (the march writes both; a 1/16-resolution reduction is read back
+asynchronously a few frames late). hazeMs is the haze's share inside the march (the haze is evaluated in the same pass;
+its time is measured by a frame with the march's clipmap and froxel reads skipped, once a second, `-Dincoming.smokeProbe.split=true`).
+
+## 11. Gates (v3), and how the probe answers them
+
+Handoff (+-5 % column tau), far (Grad cap at 20 s from 500 m within 10 % of the exact), share in grid (number fixed
+by the harness at stage 0), close (no squares, no grey noise from 2-30 m), walls (tau < 0.02 behind a closed door or
+glass; open door half in box-model time; no matter in blocks; crater filled), flicker (< 0.5 % far-band pixels > 8
+levels per second; clean 0.25 s after 180 degrees), one state (seek and join within 0.5 s), cost (above). The harness
+(`claude/smoke-probe-harness`) owns scenes, cameras, metrics and the 3.15.2 baseline; the core owns the function and
+the stats line. Kill rule: cost, far look or share in grid failing after one revision stops the probe with the data.
+
+## 12. Files
+
+`client/fx/probe/`: `SmokeProbe` (switch, frame hook, stats line), `PuffLedger` (pure Java), `ProbeMath` (erf and
+integrals shared with GLSL), `Rooms` and `BoxModel` (pure Java), `GasCells` (occupancy window), `ProbeRenderer`
+(GL passes), `Handover`. Shaders under `assets/incoming/shaders/probe/` (own GL programs, not `core`: Veil does not
+touch them and the pall's sampler count is not shared). Rule: `.claude/rules/smoke-probe.md`.
