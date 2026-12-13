@@ -388,15 +388,15 @@ public final class FarBlasts {
             if (!alive || level != Minecraft.getInstance().level) return false;
             double t = sourceAge(seconds);
             // smoke matter probe (off: the sink itself): the young cloud's share while the puffs take its matter
-            SmokeGrid.Sink out = ua.zentix.incoming.client.fx.probe.SmokeProbe.ON
-                    ? ua.zentix.incoming.client.fx.smoke.ProbeSeeds.faded(sink, ua.zentix.incoming.client.fx.probe.SmokeProbe.keep(seed))
-                    : sink;
+            double keep = ua.zentix.incoming.client.fx.probe.SmokeProbe.ON ? ua.zentix.incoming.client.fx.probe.SmokeProbe.keep(seed) : 1;
+            SmokeGrid.Sink out = keep < 1 ? ua.zentix.incoming.client.fx.smoke.ProbeSeeds.faded(sink, keep) : sink;
             boolean ready = model.ready();
             if (ready && t >= Math.max(model.life(), water == null ? 0 : water.mistLife())) return false;
             // a land cloud wholly drawn by its volume (hero.glsl) emits no cap, stem, skirt or ground clumps; otherwise they go to the
             // matter rows at the share it leaves (heroShare: a slot fading, a cloud past the slot cap), so the cloud is drawn for its
             // whole life. Curtain, condensation and water, and a water strike's cloud, go to the matter rows (MatterRows)
-            if (ready && t < model.life() && !(water == null && slot.volumeShare >= 1 - 1e-4)) {
+            // (with the probe drawing this strike its puffs carry the cloud: no clumps to emit at zero share)
+            if (ready && keep > 0 && t < model.life() && !(water == null && slot.volumeShare >= 1 - 1e-4)) {
                 double share = model.capMatterShare(t);
                 float cr = mix(matterR, dustR, share), cg = mix(matterG, dustG, share), cb = mix(matterB, dustB, share);
                 LowGround.Surface under = model.buoyancy > 0 ? null : FarTerrain.dust(level)::at;

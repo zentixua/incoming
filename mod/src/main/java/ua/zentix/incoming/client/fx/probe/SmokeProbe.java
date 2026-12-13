@@ -223,8 +223,13 @@ public final class SmokeProbe {
                 && (s.seen && now - s.born > Math.round((ProbeSeeds.START + 30) * 20) || s.missed >= 2));
     }
 
-    /** Guide sampling budget per client tick, ns (a sample costs 0.05-0.1 ms warm). */
-    static final long SAMPLE_NANOS = 500_000;
+    /**
+     * Guide sampling budget per client tick, ns. A sample costs 0.18-0.55 ms warm (64 clumps, kept ground-dust paths), 45
+     * samples a strike to 60 s: a 300-strike raid asks about 1.2 ms a tick, so 1.5 ms keeps its strikes guided (a strike
+     * behind falls back to the young cloud). The young cloud's own emit of a strike the probe draws is skipped, which pays
+     * for most of it.
+     */
+    static final long SAMPLE_NANOS = 1_500_000;
 
     /**
      * Guide samples due (one sample ahead of each strike's cloud age), most behind first, within {@link #SAMPLE_NANOS}: the

@@ -82,8 +82,8 @@ dust; heatless clumps on the strike's floor at `HEATLESS_FINE`; wave dust whole 
 split 0.4 fine / 0.6 coarse (heavy puffs); the stem's tube pieces as Gaussians spaced by sigma, each with its soot
 and dust. Water, condensation and the ejecta curtain stay with the young cloud's path and are never faded. Samples are
 taken from 0 s, 0.1 s apart while the cloud is small and fast and a quarter of its age apart after (2 s at most: 45
-samples to 60 s), on the client thread (the model is client-thread state; 0.5 ms a tick, one sample ahead of
-now, the most behind first) with the sampler's own ground-dust clump paths (`GroundDust.swapPaths`: sampling ahead of
+samples to 60 s), on the client thread (the model is client-thread state; a sample 0.18-0.55 ms, 1.5 ms a tick, one sample
+ahead of now, the most behind first) with the sampler's own ground-dust clump paths (`GroundDust.swapPaths`: sampling ahead of
 the frames sent their paths back to the start at every sample); between samples a clump known in both moves linearly
 (matched by slot and ordinal) and one known in only one fades linearly, so the drawn extinction never pops; a step at
 a sample's age reads the interval ending there, whether or not a later sample exists yet. A sample is a pure function
