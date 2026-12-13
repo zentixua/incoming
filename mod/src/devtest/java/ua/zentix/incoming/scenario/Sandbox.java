@@ -201,6 +201,10 @@ final class Sandbox {
      * Effects and {@code clear} keep it; the start yaw is the view's at the effect's first frame.
      */
     private double turn, turnFrom, turnUntil = Double.POSITIVE_INFINITY;
+    /** {@code rejoin}: kind (null — off), effect second, and the effect it already ran for. */
+    private String rejoin;
+    private double rejoinAt;
+    private int rejoinDone = -1;
     /** {@code trace}: per-frame state lines from {@code traceStart} until {@code traceUntil} (System.nanoTime). */
     private long traceStart, traceUntil;
     private float turnYaw = Float.NaN;
@@ -375,6 +379,7 @@ final class Sandbox {
             write(dir.resolve("ready"), String.format(Locale.ROOT, "%.1f", up));
         }
         try {
+            rejoinDue();
             ArrivalScene.tick();
             raidNext(mc);
             advance(mc);
@@ -561,6 +566,7 @@ final class Sandbox {
                     server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", x0, GROUND + 1, s.getZ() - 1, x0, GROUND + 2, s.getZ()));
                     server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", x0, GROUND + 3, s.getZ() - 5, x0, GROUND + 4, s.getZ() - 4));
                     server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", x0, GROUND + 3, s.getZ() + 1, x0, GROUND + 4, s.getZ() + 1));
+                    if (c.args().size() > 1) houseVariant(c.args().get(1), s, x0);
                 }
                 if (kind.equals("hill")) {
                     // a ridge across the view south of the point: 20 m high, slopes of one block per block
@@ -640,6 +646,12 @@ final class Sandbox {
                 turnFrom = c.number(1, 0);
                 turnUntil = c.number(2, Double.POSITIVE_INFINITY);
                 turnYaw = Float.NaN;
+                finish("ok");
+            }
+            case REJOIN -> {
+                rejoin = c.args().getFirst().equals("off") ? null : c.args().getFirst();
+                rejoinAt = rejoin == null ? 0 : c.number(1);
+                rejoinDone = -1;
                 finish("ok");
             }
             case TRACE -> {
@@ -1856,6 +1868,65 @@ final class Sandbox {
      * Camera — at {@link #camDist} from the point at bearing {@link #camBearing}, at {@link #camHeight} above the
      * ground, looking at the point.
      */
+    /**
+     * The smoke probe's wall variants of {@code scenery house} ({@link SandboxCommand#HOUSE_VARIANTS}): the doorway (2 blocks,
+     * z −1..0) and the windows (z −5..−4 and z +1) in the house's west wall at {@code x0}. The room inside is 10 × 7 × 5 blocks
+     * (350 m³); the doorway is 2 wide × 2 high (a double door, 4 m²).
+     */
+    private void houseVariant(String variant, BlockPos s, int x0) {
+        String glass = "minecraft:glass";
+        server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d %s", x0, GROUND + 3, s.getZ() - 5, x0, GROUND + 4, s.getZ() - 4, glass));
+        server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d %s", x0, GROUND + 3, s.getZ() + 1, x0, GROUND + 4, s.getZ() + 1, glass));
+        if (variant.equals("glass")) {
+            server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:stone_bricks", x0, GROUND + 1, s.getZ() - 1, x0, GROUND + 2, s.getZ()));
+            return;
+        }
+        // a door per column: lower half, then upper half (setblock of a lower half alone leaves no top)
+        String open = variant.equals("open") ? "true" : "false";
+        for (int z = s.getZ() - 1; z <= s.getZ(); z++) {
+            String hinge = z == s.getZ() ? "right" : "left";
+            server(String.format(Locale.ROOT, "setblock %d %d %d minecraft:oak_door[facing=west,half=lower,hinge=%s,open=%s]", x0, GROUND + 1, z, hinge, open));
+            server(String.format(Locale.ROOT, "setblock %d %d %d minecraft:oak_door[facing=west,half=upper,hinge=%s,open=%s]", x0, GROUND + 2, z, hinge, open));
+        }
+        if (variant.equals("broken")) {
+            // a breach toward the point, between the door and the north window: 3 wide (z −4..−2), 3 high
+            server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", x0, GROUND + 1, s.getZ() - 4, x0, GROUND + 3, s.getZ() - 2));
+        }
+    }
+
+    /**
+     * {@code rejoin seek|join <s>}: once per effect, at its second {@code s}, the client loses its live smoke state the way a
+     * Flashback seek ({@code IncomingClient.rewound}) or a late join ({@code IncomingClient.resetSession}, then the server's
+     * cloud list sent again: {@code StrikeClouds.sync(player, true)}) loses it. Both are private game entries, reached by
+     * reflection: devtest only.
+     */
+    private void rejoinDue() {
+        if (rejoin == null || effectTick < 0 || rejoinDone == effectTick || (tick - effectTick) / 20.0 < rejoinAt) return;
+        rejoinDone = effectTick;
+        try {
+            if (rejoin.equals("seek")) {
+                var m = ua.zentix.incoming.client.IncomingClient.class.getDeclaredMethod("rewound");
+                m.setAccessible(true);
+                m.invoke(null);
+            } else {
+                ua.zentix.incoming.client.IncomingClient.resetSession();
+                java.util.UUID id = Minecraft.getInstance().player.getUUID();
+                onServer(false, server -> {
+                    try {
+                        var sync = ua.zentix.incoming.strike.StrikeClouds.class.getDeclaredMethod("sync", net.minecraft.server.level.ServerPlayer.class, boolean.class);
+                        sync.setAccessible(true);
+                        sync.invoke(null, server.getPlayerList().getPlayer(id), true);
+                    } catch (ReflectiveOperationException ex) {
+                        Incoming.LOG.warn("SANDBOX rejoin: no server cloud list", ex);
+                    }
+                });
+            }
+            Incoming.LOG.info("SANDBOX rejoin {} at effect second {}", rejoin, String.format(Locale.ROOT, "%.2f", (tick - effectTick) / 20.0));
+        } catch (ReflectiveOperationException ex) {
+            Incoming.LOG.warn("SANDBOX rejoin failed", ex);
+        }
+    }
+
     private void placeCamera() {
         double a = Math.toRadians(camBearing);
         // bearing — as the player's turn: 0 — south (+Z), 90 — west (−X)

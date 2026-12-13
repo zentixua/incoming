@@ -18,7 +18,7 @@ import java.util.Locale;
  *       client, the ground in the packet — water; {@code clear} returns the grass);</li>
  *   <li>{@code scenery grass|paved|forest|roof|house|hill} — the surface and the same forest for comparing dust (first remove the house);
  *   house — a stone brick house beside the point (12 × 9 m, 6 m high, plank roof, a doorway and two window holes toward the
- *   point, its near wall 10 m east of it): strike smoke stays outside its walls and rooms (camera in its room:
+ *   point, its near wall 10 m east of it; {@code house open|door|glass|broken}: the probe's wall variants, {@link #HOUSE_VARIANTS}): strike smoke stays outside its walls and rooms (camera in its room:
  *   {@code cam 16 1.6 270 1.6 180}); hill — a stone ridge 20 m high across the view 28–44 m south of the point (camera
  *   {@code cam 80 4 0 8}): smoke behind it is hidden by it; roof —
  *   a plank roof a meter above an empty room 21×21 and 3 m high (walls and floor of stone brick): a strike {@code blast <weapon> 1 5} — on the roof,
@@ -78,6 +78,11 @@ import java.util.Locale;
  *       who follows it with zoom);</li>
  *   <li>{@code turn <deg/s> [from s] [until s]} — the view turns at this rate from that effect second, by the effect clock, and
  *       holds from {@code until} on (camera-turn clips, a quick turn that stops; {@code turn 0} stops);</li>
+ *   <li>{@code rejoin seek|join <s>} — at that effect second of every following effect (until {@code rejoin off}) the client
+ *       forgets its live state as a Flashback seek does ({@code seek}: {@code IncomingClient.rewound}, the server's cloud list
+ *       built again at its ages) or as a player joining late ({@code join}: {@code IncomingClient.resetSession}, then the
+ *       server sends the cloud list anew): the smoke probe's one-state gate compares its frames with a live take; only
+ *       server strikes ({@code real}) are on the server's list;</li>
  *   <li>{@code trace <s>} — every frame for that many seconds of the clock, a {@code SANDBOX trace} log line: the view's
  *       yaw, the pall's rung and histories, its last GPU time and each cloud's volume slot ({@code trace 0} stops);</li>
  *   <li>{@code zoom <k>} — zoom ×k (1–256; 1 — no zoom): the field of view k times narrower (tangent of the half-angle), as in Ok Zoomer, —
@@ -107,10 +112,17 @@ record SandboxCommand(Verb verb, List<String> args) {
     static final int APPROACH_LEG = 512;
     /** {@code blast … water}: side and depth of the pond, blocks (the pond is wider than the Shahed's column and spray ring). */
     static final int POND = 64, POND_DEPTH = 4;
+    /**
+     * {@code scenery house <variant>}: the smoke probe's wall scenes (tools/smoke_probe): {@code open} an open oak door in the
+     * doorway and glass in both windows; {@code door} the door closed, glass in both windows (a sealed room); {@code glass} the
+     * doorway walled up, glass in both windows; {@code broken} as {@code door} plus a 3 × 3 hole in the wall toward the point (it takes one glass block of the north window).
+     * Without a variant the doorway and windows are plain holes.
+     */
+    static final List<String> HOUSE_VARIANTS = List.of("open", "door", "glass", "broken");
     /** {@code pane}: the wall's distance in front of the camera by default, blocks. */
     static final double PANE_DISTANCE = 4;
 
-    enum Verb { ICBM, ARRIVAL, BLAST, REAL, NUKE, AIRBURST, LAUNCH, FLIGHT, APPROACH, FIRE, SPENT, CAM, STANCE, WEATHER, AIR, TIME, HUD, OVERLAY, ZOOM, TRACK, SHOTS, AGAIN, CLEAR, RELOAD, WAIT, RAID, SAM, HOUSE, SCENERY, SURFACE, TURN, TRACE, UI, COLLAPSE, PANE, MOB, GRAPHICS, DW, VANILLA, INBOUND }
+    enum Verb { ICBM, ARRIVAL, BLAST, REAL, NUKE, AIRBURST, LAUNCH, FLIGHT, APPROACH, FIRE, SPENT, CAM, STANCE, WEATHER, AIR, TIME, HUD, OVERLAY, ZOOM, TRACK, SHOTS, AGAIN, CLEAR, RELOAD, WAIT, RAID, SAM, HOUSE, SCENERY, SURFACE, TURN, TRACE, UI, COLLAPSE, PANE, MOB, GRAPHICS, DW, VANILLA, INBOUND, REJOIN }
 
     /** An effect (repeated by {@code again} and captured by {@code shots}). */
     boolean effect() {
@@ -292,6 +304,11 @@ record SandboxCommand(Verb verb, List<String> args) {
                 if (args.size() > 1 && number(1) < 0) throw new IllegalArgumentException("turn start >= 0 s");
                 if (args.size() > 2 && number(2) < number(1)) throw new IllegalArgumentException("turn end >= its start");
             }
+            case REJOIN -> {
+                need(1, 2);
+                if (!List.of("seek", "join", "off").contains(args.getFirst())) throw new IllegalArgumentException("rejoin seek|join <s> | off");
+                if (!args.getFirst().equals("off") && (args.size() < 2 || number(1) <= 0)) throw new IllegalArgumentException("rejoin seek|join <effect second > 0>");
+            }
             case TRACE -> {
                 need(1, 1);
                 if (number(0) < 0 || number(0) > 600) throw new IllegalArgumentException("trace 0–600 s");
@@ -314,9 +331,11 @@ record SandboxCommand(Verb verb, List<String> args) {
                 if (number(1, 10) < 1 || number(1, 10) > 12) throw new IllegalArgumentException("half-width 1–12");
             }
             case SCENERY -> {
-                need(1, 1);
+                need(1, 2);
                 if (!List.of("grass", "paved", "forest", "roof", "house", "hill").contains(args.getFirst()))
                     throw new IllegalArgumentException("scenery grass|paved|forest|roof|house|hill");
+                if (args.size() > 1 && !(args.getFirst().equals("house") && HOUSE_VARIANTS.contains(args.get(1))))
+                    throw new IllegalArgumentException("scenery house [" + String.join("|", HOUSE_VARIANTS) + "]");
             }
             case PANE -> {
                 need(1, 2);
