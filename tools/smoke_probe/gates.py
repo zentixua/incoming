@@ -122,7 +122,7 @@ def cell(r: dict | None, key: str, fmt: str = "{:.3f}") -> str:
     if "error" in r:
         return "error"
     v = r
-    for k in key.split("."):
+    for k in key.split("|"):
         v = v.get(k) if isinstance(v, dict) else None
     if v is None:
         return "-"
@@ -136,7 +136,7 @@ SHOW = [
     ("far", "Far: cap width h / v (x exact), density (x 3.15.2)", "width_ratio_h", "±10 %"),
     ("flicker missile", "Flicker, missile 300 m, far band", "far", "< 0.005"),
     ("flicker raid", "Flicker, raid 1 km outside, far band", "far", "< 0.005"),
-    ("turn", "180° turn: share > 8 levels at +0.25 s", "after.0.25.share_gt8", "≤ max(0.005, 2× +1 s)"),
+    ("turn", "180° turn: share > 8 levels at +0.25 s", "after|0.25|share_gt8", "≤ max(0.005, 2× +1 s)"),
     ("live floor", "Live = live again at +0.5 s (floor of the next two)", "share_gt8", "-"),
     ("seek", "Seek = live at +0.5 s (share > 8)", "share_gt8", "≤ max(0.005, 2× floor)"),
     ("join", "Late join = live at +0.5 s (share > 8)", "share_gt8", "≤ max(0.005, 2× floor)"),
@@ -170,7 +170,7 @@ def main(argv: list[str] | None = None) -> int:
         bval = cell(b, field)
         if key == "far" and b and "error" not in b:
             bval = f"{cell(b, 'width_ratio_h')} / {cell(b, 'width_ratio_v')}"
-        ok = "-" if not r or "pass" not in r else ("pass" if r["pass"] else "FAIL")
+        ok = "-" if not r or "pass" not in r or limit == "-" else ("pass" if r["pass"] else "FAIL")
         md.append(f"| {title} | {val} | {bval} | {limit} | {ok} |")
     near_shares = [(k, v["fields"].get("nearShare", {}).get("mean")) for k, v in res.items() if k.startswith("cost ")]
     if near_shares:

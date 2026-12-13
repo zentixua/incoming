@@ -142,10 +142,10 @@ class Out:
         if passed is not None:
             result["pass"] = bool(passed)
             self.failed |= not passed
-        print(f"{kind}: {text or json.dumps(result)}" + ("" if passed is None else (" PASS" if passed else " FAIL")))
+        print(f"{kind}: {text or json.dumps(result, default=float)}" + ("" if passed is None else (" PASS" if passed else " FAIL")))
         if self.path:
             with open(self.path, "a") as f:
-                f.write(json.dumps(result) + "\n")
+                f.write(json.dumps(result, default=float) + "\n")
 
 
 def cmd_pair(a, out: Out):
