@@ -11,6 +11,7 @@ import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.client.map.LssTerrain;
 import ua.zentix.incoming.client.replay.Replay;
 import ua.zentix.incoming.client.lod.LodRefreshHints;
 import ua.zentix.incoming.compat.LodSections;
@@ -22,6 +23,7 @@ import ua.zentix.incoming.net.S2C;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.util.List;
 
 /**
  * Chunks absent on the client go into Voxy LODs ({@link S2C.VoxyChunk} from {@code compat/VoxyLods}: distant ruins,
@@ -153,11 +155,13 @@ public final class VoxyIngest {
         try {
             Object world = of.invoke((Level) level);
             if (world == null) return;
-            for (LodSections.Section s : LodSections.read(p.sections(), level.registryAccess().registryOrThrow(Registries.BIOME))) {
+            List<LodSections.Section> sections = LodSections.read(p.sections(), level.registryAccess().registryOrThrow(Registries.BIOME));
+            for (LodSections.Section s : sections) {
                 boolean ok = (boolean) raw.invoke(world, s.blocks(), p.x(), s.y(), p.z(), s.blockLight(), s.skyLight());
                 if (!ok) return;
             }
             HINTS.remember(level, ChunkPos.asLong(p.x(), p.z()));
+            if (ModList.get().isLoaded("lss")) LssTerrain.update(level, p.x(), p.z(), sections);
             if (LodDiag.ON) {
                 diagBytes += p.sections().length;
                 diagIngestNanos += System.nanoTime() - diagStart;
