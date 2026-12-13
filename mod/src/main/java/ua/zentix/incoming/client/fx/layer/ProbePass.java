@@ -391,7 +391,8 @@ public final class ProbePass {
             double qx = x - f.origin[k][0], qy = y - f.origin[k][1], qz = z - f.origin[k][2];
             if (qx - 3 * sh >= lo && qx + 3 * sh <= hi && qz - 3 * sh >= lo && qz + 3 * sh <= hi && qy - 3 * sv >= lo && qy + 3 * sv <= hi) level = k;
         }
-        double w = level < 0 ? 0 : level < LEVELS - 1 ? 1 : clipShare(f.origin[level], CELL[level], x, y, z, sh, sv);
+        double w = level < 0 ? 0 : Math.min(clipNear(x, y, z, sh, sv),
+                level < LEVELS - 1 ? 1 : clipShare(f.origin[level], CELL[level], x, y, z, sh, sv));
         if (w > 0) {
             double c = CELL[level];
             double qx = x - f.origin[level][0], qy = y - f.origin[level][1], qz = z - f.origin[level][2];
@@ -409,6 +410,21 @@ public final class ProbePass {
             return;
         }
         froxel(f, fwd, new double[] {x, y, z, sh}, new double[] {sv, e * rest, noise, soot / e});
+    }
+
+    /** Distance, m, from the eye to a puff's near edge (2 sigma) within which the clipmap draws it whole, and the band beyond. */
+    static final double CLIP_SHARP = 40, CLIP_BAND = 30;
+
+    /**
+     * The share of a puff the clipmap draws by distance: whole while its near edge (2 sigma) is within {@link #CLIP_SHARP}
+     * m of the eye, none past {@link #CLIP_BAND} m more. The clipmap's cells are many pixels wide farther out (a 1 m cell is
+     * 9 px at 57 m in a 70 degree, 720-row view; the young cloud's cap drawn in 2 m cells at 90 m was a smooth blurred ball)
+     * while a froxel is about two pixels at any distance: near matter, walls and rooms take the grid, the rest the froxels.
+     * Puffs around the eye stay in the grid however large.
+     */
+    static double clipNear(double x, double y, double z, double sh, double sv) {
+        double near = Math.sqrt(x * x + y * y + z * z) - 2 * Math.max(sh, sv);
+        return 1 - ProbeMath.smoothstep((near - CLIP_SHARP) / CLIP_BAND);
     }
 
     /** Width of the band a puff crosses from the outer clipmap level to the far layers, in that level's extent. */

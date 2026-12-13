@@ -137,8 +137,11 @@ around the eye (the 1 m level), uploaded per 16^3 section like `Solids`; section
 - The glowing ball is the fire body: it melts the cap's drawn smoke by its glow share (`SmokeProbe.capSmoke`, 1 -
   `CloudModel.glowShare(kelvin, sky)`, as the young cloud's volume does); the ledger's matter is kept.
 - Each puff keeps one kernel and one law for its whole life. The only switch is by distance: the clipmap near, the
-  froxels and the haze far, the same puffs. A puff leaving the outer clipmap level moves its matter to the far layers
-  smoothly (`ProbePass.clipShare`): whole deep inside, none where its 3 sigma box meets the level's edge (a band of 0.12
+  froxels and the haze far, the same puffs. The clipmap draws a puff whole while its near edge (2 sigma) is within 40 m
+  of the eye and hands it to the froxels over the next 30 m (`ProbePass.clipNear`): a clipmap cell is many pixels wide
+  farther out (1 m is 9 px at 57 m; the cap drawn in 2 m cells at 90 m was a smooth blurred ball), a froxel about two
+  pixels at any distance; puffs around the eye stay in the grid however large. A puff leaving the outer clipmap level
+  moves its matter to the far layers smoothly too (`ProbePass.clipShare`): whole deep inside, none where its 3 sigma box meets the level's edge (a band of 0.12
   of the extent, 61 m) or its fill reaches the splat cap (by its share of it); the rest draws in the froxels or the haze,
   which the march reads inside the clipmap span too. No step above 5 % of its matter for a metre's move or a 1 %
   growth (`ProbeGridTest.distanceSwitchHasNoStep`). Between clipmap levels a puff moves whole (both draw its exact

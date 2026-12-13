@@ -48,4 +48,18 @@ class ProbeGridTest {
             prev = w;
         }
     }
+
+    /** The clipmap draws near matter and matter around the eye; a puff moving away hands its matter to the froxels smoothly. */
+    @Test
+    void nearMatterStaysInTheGridFarMatterGoesToTheFroxels() {
+        assertEquals(1, ProbePass.clipNear(20, 0, 0, 3, 3), 1e-12);
+        assertEquals(0, ProbePass.clipNear(90, 5, 0, 5, 5), 1e-12, "a cap at 90 m draws in the froxels");
+        assertEquals(1, ProbePass.clipNear(100, 0, 0, 40, 10), 1e-12, "a wide puff reaching the eye stays in the grid");
+        double prev = 1;
+        for (double d = 0; d < 200; d += 1) {
+            double w = ProbePass.clipNear(d, 0, 0, 4, 4);
+            assertTrue(Math.abs(w - prev) <= 0.05 && w <= prev, "step at " + d);
+            prev = w;
+        }
+    }
 }
