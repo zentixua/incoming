@@ -83,6 +83,8 @@ import java.util.Locale;
  *       built again at its ages) or as a player joining late ({@code join}: {@code IncomingClient.resetSession}, then the
  *       server sends the cloud list anew): the smoke probe's one-state gate compares its frames with a live take; only
  *       server strikes ({@code real}) are on the server's list;</li>
+ *   <li>{@code occupancy <name> house|crater} — the reference gas occupancy ({@code GasOccupancyReference}) of the
+ *       {@code scenery house} block or of the last {@code real} strike's crater, into {@code fx/out/<name>/occupancy.json};</li>
  *   <li>{@code trace <s>} — every frame for that many seconds of the clock, a {@code SANDBOX trace} log line: the view's
  *       yaw, the pall's rung and histories, its last GPU time and each cloud's volume slot ({@code trace 0} stops);</li>
  *   <li>{@code zoom <k>} — zoom ×k (1–256; 1 — no zoom): the field of view k times narrower (tangent of the half-angle), as in Ok Zoomer, —
@@ -122,7 +124,7 @@ record SandboxCommand(Verb verb, List<String> args) {
     /** {@code pane}: the wall's distance in front of the camera by default, blocks. */
     static final double PANE_DISTANCE = 4;
 
-    enum Verb { ICBM, ARRIVAL, BLAST, REAL, NUKE, AIRBURST, LAUNCH, FLIGHT, APPROACH, FIRE, SPENT, CAM, STANCE, WEATHER, AIR, TIME, HUD, OVERLAY, ZOOM, TRACK, SHOTS, AGAIN, CLEAR, RELOAD, WAIT, RAID, SAM, HOUSE, SCENERY, SURFACE, TURN, TRACE, UI, COLLAPSE, PANE, MOB, GRAPHICS, DW, VANILLA, INBOUND, REJOIN }
+    enum Verb { ICBM, ARRIVAL, BLAST, REAL, NUKE, AIRBURST, LAUNCH, FLIGHT, APPROACH, FIRE, SPENT, CAM, STANCE, WEATHER, AIR, TIME, HUD, OVERLAY, ZOOM, TRACK, SHOTS, AGAIN, CLEAR, RELOAD, WAIT, RAID, SAM, HOUSE, SCENERY, SURFACE, TURN, TRACE, UI, COLLAPSE, PANE, MOB, GRAPHICS, DW, VANILLA, INBOUND, REJOIN, OCCUPANCY }
 
     /** An effect (repeated by {@code again} and captured by {@code shots}). */
     boolean effect() {
@@ -303,6 +305,11 @@ record SandboxCommand(Verb verb, List<String> args) {
                 if (Math.abs(number(0)) > 720) throw new IllegalArgumentException("turn rate -720..720 degrees per second");
                 if (args.size() > 1 && number(1) < 0) throw new IllegalArgumentException("turn start >= 0 s");
                 if (args.size() > 2 && number(2) < number(1)) throw new IllegalArgumentException("turn end >= its start");
+            }
+            case OCCUPANCY -> {
+                need(2, 2);
+                if (!args.getFirst().matches("[A-Za-z0-9_][A-Za-z0-9_.-]*")) throw new IllegalArgumentException("name — letters, digits, _ . -");
+                if (!List.of("house", "crater").contains(args.get(1))) throw new IllegalArgumentException("occupancy <name> house|crater");
             }
             case REJOIN -> {
                 need(1, 2);

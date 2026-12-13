@@ -648,6 +648,21 @@ final class Sandbox {
                 turnYaw = Float.NaN;
                 finish("ok");
             }
+            case OCCUPANCY -> {
+                boolean crater = c.args().get(1).equals("crater");
+                java.nio.file.Path file = dir.resolve("out").resolve(c.args().getFirst()).resolve("occupancy.json");
+                BlockPos centre = crater ? BlockPos.containing(site.x, GROUND, site.z) : BlockPos.containing(HOME).offset(15, GROUND - BlockPos.containing(HOME).getY(), -2);
+                onServer(false, server -> {
+                    try {
+                        String r = GasOccupancyReference.dump(server.overworld(), centre, crater ? 16 : 9, crater ? 24 : 2, crater ? 6 : 8,
+                                crater ? 16 : 7, GROUND, file);
+                        Incoming.LOG.info("SANDBOX occupancy {}: {}", c.args().getFirst(), r);
+                        Minecraft.getInstance().execute(() -> finish("ok " + r));
+                    } catch (java.io.IOException | RuntimeException ex) {
+                        Minecraft.getInstance().execute(() -> finish("error " + ex));
+                    }
+                });
+            }
             case REJOIN -> {
                 rejoin = c.args().getFirst().equals("off") ? null : c.args().getFirst();
                 rejoinAt = rejoin == null ? 0 : c.number(1);

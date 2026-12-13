@@ -1,0 +1,186 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["numpy", "pillow"]
+# ///
+"""Gate table of the smoke probe: runs metrics.py over the takes of a label (run.py) and of the baseline label, writes
+mod/run/smoke_probe/<label>/gates.jsonl and gates.md (a Markdown table: gate, probe number, 3.15.2 number, pass/fail).
+
+  uv run tools/smoke_probe/gates.py <label> [--base main] [--log mod/run/sandbox/logs/latest.log]
+
+A gate whose takes are missing is listed as "not run". Cost and share in grid come from the `[smoke-probe]` lines of the
+sandbox log during each take (run.jsonl start/end); the baseline has no such lines.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+HERE = Path(__file__).parent
+METRICS = [sys.executable, str(HERE / "metrics.py")]
+
+# regions of the fixed cameras (fractions of the 1280 x 720 frame), chosen once on the 3.15.2 frames
+ROOM_WALL = "0.05,0.30,0.25,0.70"     # doorway wall between the north window and the frame edge, seen across the room
+ROOM_DOOR = "0.45,0.45,0.60,0.80"     # the doorway: the outdoor level at the opening
+HANDOFF_BOX = "0.30,0.05,0.70,0.80"   # the missile cloud from 90 m
+CRATER = "0.30,0.45,0.70,0.85"        # the crater from 30 m / 90 m, looking down
+
+
+def take(label: str, scene: str, name: str) -> Path:
+    return ROOT / "mod" / "run" / "smoke_probe" / label / scene / name
+
+
+def frame(d: Path, second: float) -> Path | None:
+    if not d.is_dir():
+        return None
+    best = None
+    for p in d.glob("*.png"):
+        try:
+            t = float(p.stem.rsplit("_", 1)[1].rstrip("s"))
+        except (IndexError, ValueError):
+            continue
+        if abs(t - second) <= 0.06 and (best is None or abs(t - second) < best[0]):
+            best = (abs(t - second), p)
+    return best[1] if best else None
+
+
+def run(args: list[str], out: Path) -> dict | None:
+    before = out.read_text().count("\n") if out.exists() else 0
+    r = subprocess.run(METRICS + ["--json", str(out)] + args, capture_output=True, text=True)
+    lines = out.read_text().splitlines() if out.exists() else []
+    if len(lines) <= before:
+        return {"error": (r.stdout + r.stderr).strip()[-300:]}
+    return json.loads(lines[-1])
+
+
+def per_label(label: str, out: Path, log: Path | None) -> dict:
+    res: dict[str, dict | None] = {}
+    ref = HERE / "reference" / "grad_cap_20s_500m.json"
+    cap, sky = frame(take(label, "gradcap", "cap"), 20), frame(take(label, "gradcap", "sky"), 1)
+    base_cap = frame(take("main", "gradcap", "cap"), 20)
+    if cap and sky:
+        a = ["gradcap", str(cap), str(sky), "--ref", str(ref), "--zoom", "4"]
+        if base_cap and label != "main":
+            a += ["--main", str(base_cap)]
+        res["far"] = run(a, out)
+    for sc in ("missile", "raid"):
+        d = take(label, sc, "flicker")
+        if d.is_dir():
+            res[f"flicker {sc}"] = run(["flicker", str(d)], out)
+    t, s = take(label, "missile", "turn"), take(label, "missile", "turn-static")
+    if t.is_dir() and s.is_dir():
+        res["turn"] = run(["converge", str(t), str(s), "--stop", "10.5"], out)
+    live = take(label, "crater", "live")
+    for k in ("seek", "join"):
+        d = take(label, "crater", k)
+        if d.is_dir() and live.is_dir():
+            res[k] = run(["same", str(live), str(d), "--at", "20.5"], out)
+    d = take(label, "missile", "handoff")
+    if d.is_dir():
+        res["handoff"] = run(["handoff", str(d), "--box", HANDOFF_BOX], out)
+    for v in ("door", "glass"):
+        clean = frame(take(label, f"house-{v}", "clean"), 1)
+        for sec in (15, 60, 120):
+            sm = frame(take(label, f"house-{v}", "room"), sec)
+            if clean and sm:
+                res[f"wall {v} {sec}s"] = run(["wall", str(sm), str(clean), "--region", ROOM_WALL], out)
+    room = take(label, "house-open", "room")
+    clean = frame(take(label, "house-open", "clean"), 1)
+    if room.is_dir() and clean:
+        half = run(["boxmodel"], out)
+        res["fill"] = run(["fill", str(room), str(room), "--room", ROOM_WALL, "--out", ROOM_DOOR, "--clean-room", str(clean),
+                           "--clean-out", str(clean), "--half", str(half["t_half_s"])], out)
+    for k in ("near", "m90"):
+        d = take(label, "crater", k)
+        last = frame(d, 300)
+        if d.is_dir() and last:
+            res[f"crater dust {k}"] = run(["decay", str(d), str(last), "--region", CRATER], out)
+    runs = ROOT / "mod" / "run" / "smoke_probe" / label / "run.jsonl"
+    if log and log.exists() and runs.exists():
+        for line in runs.read_text().splitlines():
+            r = json.loads(line)
+            if "start" not in r:
+                continue
+            c = run(["cost", str(log), "--from", r["start"], "--until", r["end"]], out)
+            if c and "error" not in c:
+                res[f"cost {r['scene']}/{r['take']}"] = c
+    return res
+
+
+def cell(r: dict | None, key: str, fmt: str = "{:.3f}") -> str:
+    if not r:
+        return "not run"
+    if "error" in r:
+        return "error"
+    v = r
+    for k in key.split("."):
+        v = v.get(k) if isinstance(v, dict) else None
+    if v is None:
+        return "-"
+    try:
+        return fmt.format(v)
+    except (ValueError, TypeError):
+        return str(v)
+
+
+SHOW = [
+    ("far", "Far: cap width h / v (x exact), density (x 3.15.2)", "width_ratio_h", "±10 %"),
+    ("flicker missile", "Flicker, missile 300 m, far band", "far", "< 0.005"),
+    ("flicker raid", "Flicker, raid 1.6 km, far band", "far", "< 0.005"),
+    ("turn", "180° turn: share > 8 levels at +0.25 s", "after.0.25.share_gt8", "≤ max(0.005, 2× +1 s)"),
+    ("seek", "Seek = live at +0.5 s (share > 8)", "share_gt8", "≤ 0.005"),
+    ("join", "Late join = live at +0.5 s (share > 8)", "share_gt8", "≤ 0.005"),
+    ("handoff", "Handoff: worst off-trend column step", "worst_step", "≤ 0.05"),
+    ("wall door 60s", "Closed door: indoor τ at 60 s", "tau", "< 0.02"),
+    ("wall glass 60s", "Glass: indoor τ at 60 s", "tau", "< 0.02"),
+    ("fill", "Open door: half outdoor level (s)", "half_s", "box model ±25 %"),
+    ("crater dust near", "Crater dust below 10 % of peak (s), 30 m", "gone_s", "claim 15-30 s"),
+    ("crater dust m90", "Crater dust below 10 % of peak (s), 90 m", "gone_s", "claim 15-30 s"),
+]
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("label")
+    ap.add_argument("--base", default="main")
+    ap.add_argument("--log", default=str(ROOT / "mod" / "run" / "sandbox" / "logs" / "latest.log"))
+    a = ap.parse_args(argv)
+    d = ROOT / "mod" / "run" / "smoke_probe" / a.label
+    out = d / "gates.jsonl"
+    if out.exists():
+        out.unlink()
+    res = per_label(a.label, out, Path(a.log))
+    base = per_label(a.base, d / f"gates-{a.base}.jsonl", None) if a.base != a.label else {}
+    md = [f"| Gate | {a.label} | {a.base} | limit | pass |", "|---|---|---|---|---|"]
+    for key, title, field, limit in SHOW:
+        r, b = res.get(key), base.get(key)
+        val = cell(r, field)
+        if key == "far" and r and "error" not in r:
+            val = f"{cell(r, 'width_ratio_h')} / {cell(r, 'width_ratio_v')}, {cell(r, 'density_ratio')}"
+        bval = cell(b, field)
+        if key == "far" and b and "error" not in b:
+            bval = f"{cell(b, 'width_ratio_h')} / {cell(b, 'width_ratio_v')}"
+        ok = "-" if not r or "pass" not in r else ("pass" if r["pass"] else "FAIL")
+        md.append(f"| {title} | {val} | {bval} | {limit} | {ok} |")
+    near_shares = [(k, v["fields"].get("nearShare", {}).get("mean")) for k, v in res.items() if k.startswith("cost ")]
+    if near_shares:
+        md += ["", "| Take | nearShare mean | GPU p95 ms (sum) | cpu p95 ms | upload p95 KB | VRAM MB |", "|---|---|---|---|---|---|"]
+        for k, v in res.items():
+            if not k.startswith("cost "):
+                continue
+            f = v["fields"]
+            g = lambda n, s="p95": f.get(n, {}).get(s, float("nan"))
+            md.append(f"| {k[5:]} | {g('nearShare', 'mean'):.3f} | {v['gpu_p95_ms']:.2f} | {g('cpuMs'):.2f} | {g('uploadKB'):.0f} | {g('vramMB', 'max'):.0f} |")
+        if any(v.get("cpu_renderer") for k, v in res.items() if k.startswith("cost ")):
+            md.append("\nGPU times above are llvmpipe (CPU renderer): not frame costs.")
+    (d / "gates.md").write_text("\n".join(md) + "\n")
+    print("\n".join(md))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,61 @@
+# Smoke probe harness
+
+Measurement for the smoke and dust matter probe (design v3, stages 0-2): fixed scenes and cameras, gate metrics, the
+3.15.2 baseline on the same scenes, the gas-occupancy reference. The probe itself (the renderer) lives on its own branch
+behind the client switch `-Dincoming.smokeProbe=true`; with the switch off the game is main.
+
+## Files
+- `scenes.json`: scenes × camera classes (inside the dust / 2-30 m, 90 m, 300 m, 1 km, 180° turn with its static pair),
+  the frames of each take, dense frame runs for flicker and handoff, seek / late-join takes.
+- `run.py <label>`: plays them in the running sandbox, files takes under `mod/run/smoke_probe/<label>/<scene>/<take>/`.
+- `metrics.py`: every gate number from the takes and logs (its header lists the commands and their gates).
+- `gates.py <label> [--base main]`: runs the metrics over a label's takes (and the baseline's), writes `gates.jsonl` and
+  the gate table `gates.md` beside them.
+- `reference/grad_cap_20s_500m.json`: exact closed-form Grad cap at 20 s from 500 m (`GradCapReferenceTest`, re-record
+  with `INCOMING_RECORD=1 ./gradlew test --tests '*GradCapReferenceTest'` and the reason in the PR).
+
+## Running
+```sh
+tools/fetch_runtime_mods.py                                   # cloud: mods for runs
+export ORG_GRADLE_PROJECT_mcModsDir=run/ci-mods INCOMING_SOFT_HEAP=3g
+tools/sandbox.sh start                                        # baseline (switch off)
+uv run tools/smoke_probe/run.py main
+tools/sandbox.sh stop
+JAVA_TOOL_OPTIONS="$JAVA_TOOL_OPTIONS -Dincoming.smokeProbe=true" tools/sandbox.sh start   # the probe tree
+uv run tools/smoke_probe/run.py probe
+uv run tools/smoke_probe/gates.py probe --base main
+```
+The switch reaches the client JVM through `JAVA_TOOL_OPTIONS` (every JVM the run starts inherits it; only the client
+reads the property). Nuclear scenes are `heavy`: one per sandbox start with `INCOMING_SOFT_HEAP=4g`.
+
+## Sandbox commands added for the probe
+- `scenery house open|door|glass|broken`: the house beside the point with an open double door and glass windows, the door
+  closed (sealed room), the doorway walled up (glass only), or the door closed plus a 3 × 3 breach toward the point. Room
+  10 × 7 × 5 blocks = 350 m³, doorway 2 × 2 = 4 m². Room camera `cam 19.5 1.6 270 1.6` (east wall, looking at the doorway
+  wall across the room).
+- `rejoin seek|join <s>`: at that second of every following effect the client loses its live state like a Flashback seek
+  (`IncomingClient.rewound`) or a late joiner (`IncomingClient.resetSession`, then the server's cloud list sent again);
+  only server strikes (`real`) are on that list. `rejoin off` ends it.
+- `occupancy <name> house|crater`: the reference occupancy of the house block or of the last `real` strike's crater
+  (`GasOccupancyReference`) into `fx/out/<name>/occupancy.json`.
+
+## Fixed choices
+- **Share in grid ≥ 0.5** of the visible optical depth in the near takes (in, near, room, m90). The 25.10 grid carried
+  about none and was deleted unseen; below one half the near picture is still decided by the per-pixel puffs, so walls and
+  rooms would not come from the grid and the gate would not test the architecture. 300 m and beyond: reported only.
+- **Flicker**: share of pixels whose luma (Rec. 709, 0-255) changes by more than 8 levels between frames 1 s apart, static
+  camera on smoke older than 40 s; far band = rows 0.30-0.50 of a level camera (the distant smoke above the horizon). Gate
+  < 0.5 % far band; the 07.12 numbers (1.4 % whole, 3.9-4.8 % far band) were the same measure.
+- **Turn**: frames 0.1 / 0.25 / 0.5 / 1 s after a 180° turn (360°/s for 0.5 s) stops, against a take whose camera stood at
+  the final yaw; clean = share > 8 levels at +0.25 s ≤ max(0.5 %, twice the share at +1 s).
+- **Seek / late join**: the rejoin take against the live take 0.5 s after the rejoin second; same threshold as the turn
+  against the live-vs-live floor.
+- **Far**: the cap's opacity FWHM in the frame (zoom 4, 1280 × 720, 70°) against the exact opacity FWHM; density as the
+  cap box's integrated contrast against the 3.15.2 frame (whose width is checked against the exact too). ±10 %.
+- **Walls**: indoor τ from the far wall's relative luma change against the same camera without the strike, < 0.02.
+  Open door: indoor contrast reaches half the outdoor contrast at the doorway within ±25 % of the box-model
+  t½ = ln 2 · V / Q, Q = 0.025 · A · U (BS 5925 single-opening wind-driven exchange): 350 m³, 4 m², 6.6 m/s → 368 s.
+- **Handoff**: the cloud box's integrated contrast per frame (every 0.2 s through 1-9 s) as the column-depth proxy; no
+  frame-to-frame step off the local trend by more than 5 %.
+- **Cost**: only the `[smoke-probe]` stats line on a real GPU (RTX 4060 laptop); cloud llvmpipe runs give function and
+  look numbers only.
