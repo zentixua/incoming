@@ -66,7 +66,7 @@ reads the property). Nuclear scenes are `heavy`: one per sandbox start with `INC
   and 0.38-0.55 at 10 s (Mk-82 footage 0.60, 0.45-0.48), skirt radius 2 m over the ground, full width at half the
   row's peak contrast (the thin wave layer is its own law), 3.8·W^⅓ ± 25 %. Top and widest width per age are shown:
   the reports' cap and stem numbers by age are not in the repository. Frames from 25 m, 90 m, 500 m and 1 km at
-  2/5/10/20/60/120 s beside 3.15.2 as still sheets (`clips.py --sheet`).
+  2/5/10/20/60/120 s beside 3.15.2 as still sheets (`clips.py --sheet`; any number of takes side by side, e.g. 3.15.2 / P2 / P1).
 - **Life**: a Grad rocket (6.4 kg, no fuel at the ground, so no crater fire outlives its cloud) drifting away along the
   view in light air; the last frame with 20 or more pixels at contrast ≥ 0.05 in the middle columns, against the
   footage's 56-119·W^⅓ s (104-221 s; footage charges are 50-450 kg, so the scaling is est.).
