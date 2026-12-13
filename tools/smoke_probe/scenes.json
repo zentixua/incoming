@@ -200,6 +200,16 @@
           "at": [
             1
           ]
+        },
+        "clip-room": {
+          "what": "clip: the room with the open door as the Shahed-136 smoke passes, every 2.5 s",
+          "clip": true,
+          "cam": "19.5 1.6 270 1.6",
+          "dense": [
+            2.5,
+            300,
+            2.5
+          ]
         }
       }
     },
@@ -237,6 +247,16 @@
           "effect": "vanilla tnt",
           "at": [
             1
+          ]
+        },
+        "clip-room": {
+          "what": "clip: the room with the door closed as the Shahed-136 smoke passes, every 2.5 s",
+          "clip": true,
+          "cam": "19.5 1.6 270 1.6",
+          "dense": [
+            2.5,
+            300,
+            2.5
           ]
         }
       }
@@ -467,6 +487,16 @@
           "what": "clip: close range inside the B-2 crater dust",
           "clip": true,
           "cam": "6 1.6 0 2",
+          "dense": [
+            1,
+            60,
+            0.5
+          ]
+        },
+        "clip-near": {
+          "what": "clip: the B-2 crater dust from 30 m",
+          "clip": true,
+          "cam": "30 12 0 -4",
           "dense": [
             1,
             60,
