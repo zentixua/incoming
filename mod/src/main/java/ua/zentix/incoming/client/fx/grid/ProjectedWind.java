@@ -20,8 +20,12 @@ public final class ProjectedWind implements Flow {
     final double[] ux, uy, uz;
     final boolean[] solid;
     final StrikeFlow.Wind wind;
+    /** The whole prescribed flow among blocks when set ({@link #of}), else only the wind. */
+    Flow base;
+    /** The last solution's potential: the next solve starts from it (deterministic for the same update times). */
+    double[] phi;
     /** Divergence left in the field: max |div u| c over open cells, before and after (m/s). */
-    public final double divBefore, divAfter;
+    public double divBefore, divAfter;
 
     public ProjectedWind(double cell, double x0, double y0, double z0, double x1, double y1, double z1, MatterGrid.Blocks blocks, StrikeFlow.Wind wind) {
         this.c = cell;
@@ -41,6 +45,7 @@ public final class ProjectedWind implements Flow {
         ux = new double[(nx + 1) * ny * nz];
         uy = new double[nx * (ny + 1) * nz];
         uz = new double[nx * ny * (nz + 1)];
+        phi = new double[nx * ny * nz];
         double[] w = new double[2];
         for (int k = 0; k < nz; k++)
             for (int j = 0; j < ny; j++) {
@@ -52,6 +57,42 @@ public final class ProjectedWind implements Flow {
                 wind.at((iy0 + j + 0.5) * c, w);
                 for (int i = 0; i < nx; i++) uz[fz(i, j, k)] = blockedZ(i, j, k) ? 0 : w[1];
             }
+        divBefore = maxDiv();
+        project();
+        divAfter = maxDiv();
+    }
+
+    /**
+     * Projects the whole flow {@code base} (wind, thermals, outflows) at time t instead of the wind alone: the strike's own
+     * flow must not pass walls either. Call {@link #update} on a fixed schedule; between updates the last field holds.
+     */
+    public ProjectedWind of(Flow base, double t) {
+        this.base = base;
+        update(t);
+        return this;
+    }
+
+    /** Re-solves the projection of {@link #base} at time t, starting from the last potential. */
+    public void update(double t) {
+        double[] v = new double[3];
+        for (int k = 0; k < nz; k++)
+            for (int j = 0; j < ny; j++)
+                for (int i = 0; i <= nx; i++) {
+                    base.velocity((ix0 + i) * c, (iy0 + j + 0.5) * c, (iz0 + k + 0.5) * c, t, v);
+                    ux[fx(i, j, k)] = blockedX(i, j, k) ? 0 : v[0];
+                }
+        for (int k = 0; k < nz; k++)
+            for (int j = 0; j <= ny; j++)
+                for (int i = 0; i < nx; i++) {
+                    base.velocity((ix0 + i + 0.5) * c, (iy0 + j) * c, (iz0 + k + 0.5) * c, t, v);
+                    uy[fy(i, j, k)] = blockedY(i, j, k) ? 0 : v[1];
+                }
+        for (int k = 0; k <= nz; k++)
+            for (int j = 0; j < ny; j++)
+                for (int i = 0; i < nx; i++) {
+                    base.velocity((ix0 + i + 0.5) * c, (iy0 + j + 0.5) * c, (iz0 + k) * c, t, v);
+                    uz[fz(i, j, k)] = blockedZ(i, j, k) ? 0 : v[2];
+                }
         divBefore = maxDiv();
         project();
         divAfter = maxDiv();
@@ -134,11 +175,13 @@ public final class ProjectedWind implements Flow {
 
     private void project() {
         int n = nx * ny * nz;
-        double[] b = new double[n], x = new double[n], r = new double[n], p = new double[n], ap = new double[n];
+        double[] b = new double[n], x = phi, r = new double[n], p = new double[n], ap = new double[n];
         // u = u* - (phi_R - phi_L) on open faces, so div u = div u* + (A phi): A phi = -div u*
         for (int k = 0; k < nz; k++) for (int j = 0; j < ny; j++) for (int i = 0; i < nx; i++) if (!solid[id(i, j, k)]) b[id(i, j, k)] = -div(i, j, k);
-        System.arraycopy(b, 0, r, 0, n);
-        System.arraycopy(b, 0, p, 0, n);
+        // warm start: r = b - A x0
+        apply(x, ap);
+        for (int q = 0; q < n; q++) r[q] = b[q] - ap[q];
+        System.arraycopy(r, 0, p, 0, n);
         double rr = dot(r, r);
         for (int it = 0; it < ITERATIONS && rr > 0; it++) {
             apply(p, ap);
@@ -181,11 +224,14 @@ public final class ProjectedWind implements Flow {
 
     @Override
     public void velocity(double x, double y, double z, double t, double[] out) {
-        double[] w = new double[2];
-        wind.at(y, w);
-        out[0] = w[0];
-        out[1] = 0;
-        out[2] = w[1];
+        if (base != null) base.velocity(x, y, z, t, out);
+        else {
+            double[] w = new double[2];
+            wind.at(y, w);
+            out[0] = w[0];
+            out[1] = 0;
+            out[2] = w[1];
+        }
         int ci = (int) Math.floor(x / c) - ix0, cj = (int) Math.floor(y / c) - iy0, ck = (int) Math.floor(z / c) - iz0;
         int fi = (int) Math.round(x / c) - ix0, fj = (int) Math.round(y / c) - iy0, fk = (int) Math.round(z / c) - iz0;
         if (fi >= 0 && fi <= nx && cj >= 0 && cj < ny && ck >= 0 && ck < nz) out[0] = ux[fx(fi, cj, ck)];
@@ -195,12 +241,13 @@ public final class ProjectedWind implements Flow {
 
     @Override
     public void diffusivity(double x, double y, double z, double t, double cell, double[] out) {
-        out[0] = out[1] = 0;
+        if (base != null) base.diffusivity(x, y, z, t, cell, out);
+        else out[0] = out[1] = 0;
     }
 
     @Override
     public double maxSpeed(double t) {
-        double m = 0;
+        double m = base != null ? base.maxSpeed(t) : 0;
         for (double v : ux) m = Math.max(m, Math.abs(v));
         for (double v : uy) m = Math.max(m, Math.abs(v));
         for (double v : uz) m = Math.max(m, Math.abs(v));
@@ -209,6 +256,6 @@ public final class ProjectedWind implements Flow {
 
     @Override
     public double maxDiffusivity(double t, double cell) {
-        return 0;
+        return base != null ? base.maxDiffusivity(t, cell) : 0;
     }
 }

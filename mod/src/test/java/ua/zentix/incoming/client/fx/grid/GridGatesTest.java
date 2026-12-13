@@ -222,8 +222,9 @@ class GridGatesTest {
 
     /**
      * A Shahed-136 15 m upwind of a house, wind 5 m/s (at 10 m, neutral profile) toward its wall, 1 m cells: the face
-     * layer's mean density against the same cells without the house, with the wind among blocks by slip only and by the
-     * mass-consistent projection.
+     * layer's mean density against the same cells without the house, while the free stream still carries matter there
+     * (at least 0.1 of its own peak). Three laws at blocks: slip only; the wind projected; the whole flow (wind, thermal,
+     * outflow) projected every {@link #PROJECT_EVERY} s.
      */
     @Test
     void gate2NoPilingAtAnUpwindWall() {
@@ -235,35 +236,52 @@ class GridGatesTest {
         };
         StringBuilder out = new StringBuilder("GATE2 Shahed-136 at x=100, house x 115-122 (upwind face x=115), wind 5 m/s +x\n");
         double worst = 0;
-        for (boolean projected : new boolean[] {false, true}) {
+        double[] times = new double[80];
+        for (int i = 0; i < times.length; i++) times[i] = (i + 1) * PROJECT_EVERY;
+        for (int mode = 0; mode < 3; mode++) {
             GridStrike free = window(new GridStrike(m, LOOK, X, Y, Z, 0, wind, house(false), 0, 1).atMost(1));
             GridStrike with = window(new GridStrike(m, LOOK, X, Y, Z, 0, wind, house(true), 0, 1).atMost(1));
-            if (projected) {
-                ProjectedWind pw = new ProjectedWind(1, X - 40, Y, Z - 40, X + 80, Y + 30, Z + 40, house(true), wind);
-                with.flow.among(pw);
-                out.append(String.format(java.util.Locale.ROOT, " projection: max |div| %.3f -> %.2e m/s per cell%n", pw.divBefore, pw.divAfter));
+            ProjectedWind pw = null;
+            if (mode > 0) {
+                pw = new ProjectedWind(1, X - 30, Y, Z - 35, X + 40, Y + 40, Z + 35, house(true), wind);
+                if (mode == 1) with.flow.among(pw);
+                else with.grid.drive(pw.of(with.flow, 0));
             }
-            for (double t : new double[] {3, 5, 10, 15, 20}) {
+            String name = mode == 0 ? "slip      " : mode == 1 ? "wind proj " : "flow proj ";
+            double[] fa = new double[times.length], fb = new double[times.length], pk = new double[times.length];
+            double freePeak = 0;
+            for (int i = 0; i < times.length; i++) {
+                double t = times[i];
                 free.live(t);
                 with.live(t);
-                double a = 0, b = 0, peak = 0;
+                if (mode == 2) pw.update(t);
                 for (int y = (int) Y; y <= HTOP; y++)
                     for (int z = HZ0; z <= HZ1; z++) {
                         double qa = dust(with.grid, HX0 - 1 + .5, y + .5, z + .5), qb = dust(free.grid, HX0 - 1 + .5, y + .5, z + .5);
-                        a += qa;
-                        b += qb;
-                        if (qb > 1e-4) peak = Math.max(peak, qa / qb);
+                        fa[i] += qa;
+                        fb[i] += qb;
+                        if (qb > 1e-4) pk[i] = Math.max(pk[i], qa / qb);
                     }
-                double r = a / Math.max(b, 1e-12);
-                if (projected) worst = Math.max(worst, r);
-                out.append(String.format(java.util.Locale.ROOT, " %s t=%4.1f face mean x%.2f (max cell x%.2f)  inside the house %.2e  deposited %.0f/%.0f%n",
-                        projected ? "projected" : "slip     ", t, r, peak, inside(with.grid), with.grid.deposited, free.grid.deposited));
+                freePeak = Math.max(freePeak, fb[i]);
             }
+            double modeWorst = 0;
+            for (int i = 0; i < times.length; i++) {
+                double r = fa[i] / Math.max(fb[i], 1e-12);
+                boolean carried = fb[i] >= 0.1 * freePeak;
+                if (carried) modeWorst = Math.max(modeWorst, r);
+                if ((i + 1) % 8 == 0 || i == 3) out.append(String.format(java.util.Locale.ROOT, " %s t=%4.1f face mean x%.2f (max cell x%.2f)  face %.2e free %.2e /m %s%n",
+                        name, times[i], r, pk[i], fa[i] / ((HTOP - Y + 1) * (HZ1 - HZ0 + 1)), fb[i] / ((HTOP - Y + 1) * (HZ1 - HZ0 + 1)), carried ? "" : "(free stream < 0.1 of its peak)"));
+            }
+            out.append(String.format(java.util.Locale.ROOT, " %s worst while the free stream carries matter: x%.2f  inside the house %.2e%s%n", name, modeWorst, inside(with.grid),
+                    pw == null ? "" : String.format(java.util.Locale.ROOT, "  (projection |div| %.2f -> %.1e)", pw.divBefore, pw.divAfter)));
+            if (mode == 2) worst = modeWorst;
         }
-        out.append(String.format(java.util.Locale.ROOT, " worst face ratio with projection %.2f (gate <= 1.5)%n", worst));
+        out.append(String.format(java.util.Locale.ROOT, " gate (whole flow projected) x%.2f <= 1.5%n", worst));
         System.out.print(out);
         assertTrue(worst <= 1.5, out.toString());
     }
+
+    static final double PROJECT_EVERY = 0.25;
 
     /** The wall scene's window: 70 m around the strike and the house, 40 m up; matter leaving it is gone (both runs alike). */
     static GridStrike window(GridStrike s) {

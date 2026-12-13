@@ -73,7 +73,7 @@ public final class MatterGrid {
 
     public final double cell;
     final Blocks blocks;
-    final Flow flow;
+    Flow flow;
     final Map<Long, Brick> bricks = new HashMap<>();
     /** Fixed steps taken: the rounding hash's step input. */
     long steps;
@@ -95,6 +95,12 @@ public final class MatterGrid {
         double s = B * cell;
         return (bx + 1) * s <= domain[0] || bx * s >= domain[3] || (by + 1) * s <= domain[1] || by * s >= domain[4] || (bz + 1) * s <= domain[2]
                 || bz * s >= domain[5];
+    }
+
+    /** Drives this grid with {@code f} from the next step (the same law, e.g. a flow projected among blocks). */
+    public MatterGrid drive(Flow f) {
+        flow = f;
+        return this;
     }
 
     public MatterGrid(double cell, Blocks blocks, Flow flow) {
