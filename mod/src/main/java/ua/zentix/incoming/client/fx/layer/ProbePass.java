@@ -50,6 +50,8 @@ public final class ProbePass {
     static final double[] CELL = {1, 2, 4};
     /** A puff goes to a level whose cell is at least sigma / this (the splat-size cap). */
     static final double SPLAT_CELLS = 8;
+    /** Diagnosis switches ({@code -Dincoming.smokeProbe.diag=flatNear,flatFar}): smooth puffs in the clipmap or froxels. */
+    static final String DIAG = System.getProperty("incoming.smokeProbe.diag", "");
     static final int FX = 512, FY = Handover.FROXEL_ROWS, FZ = 64;
     static final float FROXEL_NEAR = 1, FROXEL_FAR = 4096;
     /** Haze: puffs at least this wide go to the closed form, at most {@link #HAZE} of them. */
@@ -371,7 +373,7 @@ public final class ProbePass {
         GlStateManager._clearColor(0, 0, 0, 0);
         GL20.glUniform1f(GL20.glGetUniformLocation(fill, "Cells"), CELLS);
         GL20.glUniform1f(GL20.glGetUniformLocation(fill, "Keep"), keep);
-        GL20.glUniform1f(GL20.glGetUniformLocation(fill, "Billows"), 1);
+        GL20.glUniform1f(GL20.glGetUniformLocation(fill, "Billows"), DIAG.contains("flatNear") ? 0 : 1);
         bind3D(14, noise, "Noise", fill);
         for (int k = 0; k < LEVELS; k++) {
             int[] at = upload(f.slabs[k], f.slabCount[k]);
@@ -425,7 +427,7 @@ public final class ProbePass {
         GL20.glUniform1f(GL20.glGetUniformLocation(froxel, "PixelAngle"), (float) SmokeProbe.froxelPerM);
         GL20.glUniform3f(GL20.glGetUniformLocation(froxel, "SunDir"), sun.x(), sun.y(), sun.z());
         GL20.glUniform1f(GL20.glGetUniformLocation(froxel, "Keep"), keepDisc);
-        GL20.glUniform1f(GL20.glGetUniformLocation(froxel, "Billows"), 1);
+        GL20.glUniform1f(GL20.glGetUniformLocation(froxel, "Billows"), DIAG.contains("flatFar") ? 0 : 1);
         bind3D(14, noise, "Noise", froxel);
         int depths = GL20.glGetUniformLocation(froxel, "Depths");
         for (int s = 0; s < FZ; s++) {
