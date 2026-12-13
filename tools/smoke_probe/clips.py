@@ -80,6 +80,7 @@ def main(argv: list[str] | None = None) -> int:
     seconds = sorted(s for s in takes[0] if all(any(abs(s - r) <= 0.03 for r in t) for t in takes[1:]))
     if not seconds:
         raise SystemExit("no common seconds")
+    report = check(takes, labels, seconds)
     with tempfile.TemporaryDirectory() as tmp:
         for i, s in enumerate(seconds):
             row = panes(a, takes, labels, s)
@@ -97,7 +98,38 @@ def main(argv: list[str] | None = None) -> int:
                "-preset", "slow", "-crf", str(a.crf), "-pix_fmt", "yuv420p", "-movflags", "+faststart", a.out]
         subprocess.run(cmd, check=True)
     print(f"{a.out}: {len(seconds)} frames, {seconds[0]}-{seconds[-1]} s at {a.fps} fps")
+    print(report)
     return 0
+
+
+def check(takes: list[dict[float, Path]], labels: list[str], seconds: list[float]) -> str:
+    """Old defects before a clip is cut: frame holes (a second missing in one take, so the clip skips it), and jumps
+    (a step whose mean |difference| per pane is over 3 times the median of its 8 neighbours and over 4 levels: jitter, a held or
+    stalled frame, a pop). Returned as one line per finding; review the frames it names before uploading."""
+    import numpy as np
+    lines = []
+    allsec = sorted(set().union(*[set(t) for t in takes]))
+    for t, lab in zip(takes, labels):
+        miss = [x for x in allsec if not any(abs(x - k) <= 0.03 for k in t)]
+        if miss:
+            lines.append(f"{lab}: {len(miss)} seconds missing ({', '.join(f'{x:g}' for x in miss[:8])}{'…' if len(miss) > 8 else ''})")
+    for t, lab in zip(takes, labels):
+        steps, prev = [], None
+        for x in seconds:
+            k = min(t, key=lambda y: abs(y - x))
+            im = np.asarray(Image.open(t[k]).convert("L").resize((160, 90)), dtype=np.float32)
+            if prev is not None:
+                steps.append((x, float(np.abs(im - prev).mean())))
+            prev = im
+        if len(steps) >= 5:
+            med = float(np.median([v for _, v in steps]))
+            jumps = []
+            for i, (x, v) in enumerate(steps):
+                near = [w for j, (_, w) in enumerate(steps[max(0, i - 4):i + 5], max(0, i - 4)) if j != i]
+                if v > 4 and v > 3 * max(float(np.median(near)), 0.3):
+                    jumps.append((x, v))
+            lines.append(f"{lab}: median step {med:.2f}, jumps " + (", ".join(f"{x:g} s {v:.1f}" for x, v in jumps[:8]) or "none"))
+    return "\n".join(lines) or "no holes"
 
 
 def panes(a, takes: list[dict[float, Path]], labels: list[str], s: float, tol: float = 0.03) -> list[Image.Image] | None:
