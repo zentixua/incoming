@@ -98,9 +98,10 @@ around the eye (the 1 m level), uploaded per 16^3 section like `Solids`; section
   broken, a late join) has the indoor concentration it would have had.
 - A sealed room (A = 0: closed door, glass) has C_in = 0: the gate's tau < 0.02 across it. An open door: half the
   outdoor concentration after ln 2 / k (a 75 m^3 room, a 2 m^2 door, 5 m/s wind: 208 s).
-- Rooms are found at block resolution in a +-32 x +-16 x +-32 window (the probe's scenes; the design extends it to every
-  clipmap level so a 1-block door inside a 4 m cell still counts). The march reads room ids from the occupancy texture
-  and the rooms' concentrations from a uniform table.
+- Rooms are found at block resolution in a +-32 x +-16 x +-32 window around the eye, recomputed on the worker every
+  20 ticks from a copy of the occupancy flags (the probe's scenes; the design extends it to every clipmap level so a
+  1-block door inside a 4 m cell still counts). The march reads room ids from an R8 texture over that window and the
+  rooms' concentrations from a uniform table of 64.
 
 ## 7. Young cloud handover
 
@@ -128,20 +129,22 @@ The claim "GL 3.2 has no 3D targets" (`client-pall.md`) is wrong for rendering i
   enough). Real Intel, AMD and macOS runs: "Needs the laptop / hardware" in the probe report.
 - Sampler packing: the probe has its own programs, not the pall composite (which is at 15-16 of GL's 16). The march
   binds 7: the three clipmap levels in one RG16F texture stacked along z (128 x 128 x 3 x 130 with one guard slice per
-  side), froxels RGBA16F, occupancy RG8, 3D detail noise, scene depth, history, blue noise. The composite binds 3.
+  side), froxels RGBA16F, occupancy R8, room ids R8, 3D detail noise, scene depth (6; jitter is interleaved gradient
+  noise, no texture). Resolve binds 3 (current, stats, history), the composite 1.
 
 ## 9. Renderer
 
 - **Clipmap fill.** Each level's 128 z-slices take one instanced draw of the puffs assigned to that level whose 3 sigma
-  box crosses the slice (puffs bucketed by 16-slice slabs on the CPU; one VBO per frame). A puff goes to the finest
-  level whose cell is at least sigma / 8 and whose box holds its 3 sigma box; else to froxels (splat-size cap: a 300
+  footprint crosses the slice (puffs bucketed by 16-slice slabs on the CPU over 4 sigma plus a cell; one VBO per frame;
+  a 3 sigma footprint lost 0.7 % of the mass, 4 sigma loses none at half precision). A puff goes to the finest level
+  whose cell is at least sigma / 8 and whose box holds its 3 sigma box; else to froxels (splat-size cap: a 300
   strike raid's old puffs never dominate the fill). The fragment writes the cell average: product of three erf
   differences. Channels: R extinction (1/m), G soot extinction.
 - **Froxels.** 160 x 90 x 64, depth slices exponential from 1 m to 4096 m (Frostbite's distribution). Each slice takes
   the puffs not in the clipmap and not in the haze; the fragment writes the slice's optical depth along the froxel
   centre ray (erf along depth), with the lateral Gaussian widened by the froxel's footprint (sigma^2 += w^2 / 12), plus
   tau x sun transmittance (puff self-shadow from its own column toward the sun) and tau x soot share.
-- **Haze.** At most 32 widest puffs (sigma_h >= 48 m), each with its image below its floor: exact ray integral from the
+- **Haze.** Puffs with sigma_h >= 48 m, at most 32 (the 32 with the most extinction; the rest go to froxels), each with its image below its floor: exact ray integral from the
   eye to the scene depth, one erf pair per puff per pixel; in-scattering by the same light as the march, noise-free.
 - **March.** Half resolution, one ray per pixel: steps through the clipmap span (step = the level's cell, jittered by
   blue noise rotated per frame), the froxel slices beyond, the haze in closed form; occupancy and rooms applied to the
@@ -150,7 +153,9 @@ The claim "GL 3.2 has no 3D targets" (`client-pall.md`) is wrong for rendering i
   a smooth (B-spline via 8 bilinear taps) fetch within 30 m. Light: sun x HG phase (g 0.6 dust, 0.3 soot) x sun
   transmittance (6 steps on the 4 m level toward the sun) + sky ambient; soot albedo 0.3, dust 0.9.
 - **Temporal resolve.** Reproject by the previous view-projection at the march depth, clamp to the 3x3 neighbourhood,
-  blend 0.85 history; history from off-screen or a depth jump is dropped. Composite upsamples by depth-aware 2x2.
+  blend 0.85 history; history from off-screen or a depth jump is dropped. The composite upsamples bilinearly (a
+  depth-aware upsample is a stage 3 item if the close gate shows edge halos) and draws after the heat pass, before the
+  layer's quads, premultiplied (ONE, SRC_ALPHA), alpha writes masked.
 - **No hard caps that change the look:** puffs over the budget merge (the look keeps its mass); haze over 32 merges the
   smallest pair; frame cost scales steps and resolution, never which matter is drawn.
 
@@ -158,7 +163,7 @@ The claim "GL 3.2 has no 3D targets" (`client-pall.md`) is wrong for rendering i
 
 Targets (RTX 4060 laptop, 2560x1600; decided only on real GPUs): 1 strike <= 2 ms, 300-strike raid inside <= 10 ms,
 1 Mt from 20 km <= 6 ms, idle <= 0.3 ms, haze <= 2 ms, client CPU <= 1 ms, VRAM <= 200 MB (clipmap 3 x 128^3 x RG16F
-= 25 MB, froxels 160 x 90 x 64 x RGBA16F = 7 MB, occupancy 128^3 RG8 = 4 MB, history and march targets ~45 MB at
+= 25 MB, froxels 160 x 90 x 64 x RGBA16F = 7 MB, occupancy 128^3 R8 = 2 MB, history and march targets ~45 MB at
 2560x1600 half resolution). LOW (1080p, iGPU): raid <= 16 ms, strike <= 4 ms. AMD register and scratch via
 `tools/amd_shader_check.py`.
 
@@ -166,8 +171,10 @@ With the probe on, once a second:
 `[smoke-probe] t=<s> puffs=<n> nearShare=<0..1> clipmapFillMs=<gpu> froxelMs=<gpu> marchMs=<gpu> hazeMs=<gpu> cpuMs=<worker> uploadKB=<per frame> vramMB=<n>`
 GPU times from `GL_TIMESTAMP` pairs (never `GL_TIME_ELAPSED`); nearShare is the frame mean over pixels with any matter
 of clipmap tau / total tau along the pixel's ray (the march writes both; a 1/16-resolution reduction is read back
-asynchronously a few frames late). hazeMs is the haze's share inside the march (the haze is evaluated in the same pass;
-its time is measured by a frame with the march's clipmap and froxel reads skipped, once a second, `-Dincoming.smokeProbe.split=true`).
+asynchronously a few frames late). hazeMs is the haze's share inside the march: once a second the march runs once more
+with its clipmap and froxel loops skipped (Mode 1), timed, then the full march again so the frame is unchanged; the
+extra pass is not counted in marchMs. The line also carries counts (clip, froxel, haze puffs), ledger steps, compose ms
+and fps.
 
 ## 11. Gates (v3), and how the probe answers them
 
@@ -181,6 +188,8 @@ the stats line. Kill rule: cost, far look or share in grid failing after one rev
 ## 12. Files
 
 `client/fx/probe/`: `SmokeProbe` (switch, frame hook, stats line), `PuffLedger` (pure Java), `ProbeMath` (erf and
-integrals shared with GLSL), `Rooms` and `BoxModel` (pure Java), `GasCells` (occupancy window), `ProbeRenderer`
-(GL passes), `Handover`. Shaders under `assets/incoming/shaders/probe/` (own GL programs, not `core`: Veil does not
+integrals shared with GLSL), `Rooms` and `BoxModel` (pure Java), `GasCells` (occupancy window), `Handover`;
+`client/fx/layer/ProbePass` (GL passes, timers, stats line); `client/fx/smoke/ProbeSeeds` (seeding from the young
+cloud's numbers, the 1 - h sink); hooks in `SmokeGrid`, `FarBlasts`, `FxLayer` that do nothing with the switch off.
+Check script: `docs/design/smoke-matter/core_gl_check.py`. Shaders under `assets/incoming/shaders/probe/` (own GL programs, not `core`: Veil does not
 touch them and the pall's sampler count is not shared). Rule: `.claude/rules/smoke-probe.md`.

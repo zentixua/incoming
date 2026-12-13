@@ -1,0 +1,31 @@
+---
+paths:
+  - "mod/src/main/java/ua/zentix/incoming/client/fx/probe/**"
+  - "mod/src/main/java/ua/zentix/incoming/client/fx/layer/ProbePass.java"
+  - "mod/src/main/java/ua/zentix/incoming/client/fx/smoke/ProbeSeeds.java"
+  - "mod/src/main/resources/assets/incoming/shaders/probe/**"
+  - "mod/src/main/resources/data/incoming/tags/block/gas_*.json"
+  - "mod/src/test/java/ua/zentix/incoming/client/fx/probe/**"
+---
+# Smoke matter probe (`client/fx/probe`)
+
+Design, sources and gates: `docs/design/smoke-matter.md`. Off unless `-Dincoming.smokeProbe=true`
+(`SmokeProbe.ON`); with it off every hook (`SmokeGrid`, `FarBlasts`, `FxLayer`) returns before doing anything, and the
+game must stay identical to main.
+
+## Pitfalls
+- The ledger's state is a pure function of (seed, motion age): no input may depend on the observer (eye, loaded
+  chunks, stability from the player's surroundings, frame rate). Wind is the server-synced profile at neutral
+  stability; the floor is the strike's server-measured surface. Strikes never interact (that is what makes seek and
+  late join exact: `PuffLedgerTest`). Splitting and merging conserve extinction and second moments; a new removal
+  rule needs a conservation test.
+- The ledger runs only on its worker thread; the render thread reads published snapshots. GL objects and `Level`
+  reads stay on the render thread (`GasCells` reads chunk sections there within its budget; `Rooms` gets a copy).
+- Probe shaders are raw GL programs (`ProbePass`), not Veil or `ShaderInstance`: globals start with a value
+  (`client-fx.md`), and the GLSL math mirrors `ProbeMath` (erf, ray integrals): change both and run
+  `uv run docs/design/smoke-matter/core_gl_check.py` (llvmpipe, EGL surfaceless).
+- 3D textures bind on units 10-14 through raw GL and are unbound after the pass: `GlStateManager` tracks only 2D.
+  Float 3D textures are created with a null buffer and cleared through an FBO (a sized zero buffer is wrong for half
+  floats).
+- Clipmap footprints are 4 sigma (3 sigma lost 0.7 % of the mass); the CPU slab range must match `fill.vsh`.
+- GPU times use `GL_TIMESTAMP` pairs read back a few frames late, never `GL_TIME_ELAPSED` or a sync readback.
