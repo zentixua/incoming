@@ -99,6 +99,8 @@ public final class SmokeProbe {
         final float[] albedo = new float[3];
         /** A snapshot listed it once: only then can its absence mean its puffs are gone (render thread). */
         boolean seen;
+        /** Prunes in a row that found its guide done and no track listed (render thread). */
+        int missed;
 
         Strike(long id, long born, CloudModel model, ProbeSeeds.Look look, Guide guide, double floor) {
             this.id = id;
@@ -229,7 +231,11 @@ public final class SmokeProbe {
         for (Strike s : STRIKES.values()) if (listed.contains(s.id)) s.seen = true;
         // a strike behind the clock is listed without its id: prune another time
         if (behind) return;
-        STRIKES.values().removeIf(s -> s.seen && s.guide == null && now - s.born > Math.round((ProbeSeeds.START + 30) * 20) && !listed.contains(s.id));
+        for (Strike s : STRIKES.values()) s.missed = s.guide == null && !listed.contains(s.id) ? s.missed + 1 : 0;
+        // every track is listed (by id or behind): a strike never listed whose guide is done and that two snapshots in a
+        // row lack had its track end between prunes
+        STRIKES.values().removeIf(s -> s.guide == null && !listed.contains(s.id)
+                && (s.seen && now - s.born > Math.round((ProbeSeeds.START + 30) * 20) || s.missed >= 2));
     }
 
     /** Guide sampling budget per client tick, ns (a sample costs 0.05-0.1 ms warm). */

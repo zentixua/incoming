@@ -175,7 +175,8 @@ The claim "GL 3.2 has no 3D targets" (`client-pall.md`) is wrong for rendering i
   a 3 sigma footprint lost 0.7 % of the mass, 4 sigma loses none at half precision). A puff goes to the finest level
   whose box holds its 3 sigma box and where its 4 sigma footprint touches no more cells than a ball of 8 cells' sigma;
   else to froxels (splat-size cap on the fill's cost: a 300 strike raid's old puffs never dominate the fill, while a flat
-  ground-dust ring, 40 m wide and 1.2 m tall, costs a tenth of that ball and stays in the grid with its walls and rooms). The fragment writes the cell average: product of three erf
+  ground-dust ring of sigma_h 40 m, sigma_v 1.2 m costs a tenth of that ball and stays in the grid with its walls and rooms;
+  read back from 4 m cells it draws about 2.4 m sigma tall, where the froxels drew it thinner within ~250 m). The fragment writes the cell average: product of three erf
   differences, times the puff's billows at the cell's centre (below). Channels: R extinction (1/m), G soot extinction.
 - **Billows.** Each puff draws as the young cloud draws its matter rows (`hero.glsl` `matterAt`): its Gaussian
   profile eroded by noise (Schneider 2015 remap, erosion 0.5), the noise tile 4 sigma (about eight billows across a
@@ -238,7 +239,8 @@ With the probe on, once a second:
 GPU times from `GL_TIMESTAMP` pairs (never `GL_TIME_ELAPSED`); nearShare is the frame mean over pixels with any matter
 of clipmap tau / total tau along the pixel's ray (the march writes both; a 1x1 reduction over every 8th half-res
 pixel, once a second, read back through a PBO when the next one is due; -1 until the first readback or with no
-matter on screen). gridShare is the share of the frame's drawn extinction whose puffs are in the clipmap (-1: none drawn). hazeMs is the haze's share inside the march: once a second the march runs once more
+matter on screen). gridShare is the share of the frame's drawn extinction whose puffs are in the clipmap (-1: none drawn).
+`-Dincoming.smokeProbe.diag=flatNear,flatFar` draws the clipmap or froxel puffs without billows (diagnosis). hazeMs is the haze's share inside the march: once a second the march runs once more
 with its clipmap and froxel loops skipped (Mode 1), timed, then the full march again so the frame is unchanged; the
 extra pass is not counted in marchMs. The line also carries, in brackets: puffs in the clipmap, froxels and haze,
 ledger steps, compose ms, fps, the largest handover share (hMax), the nearest drawn puff (dMin, m) and the strikes known

@@ -45,5 +45,6 @@ game must stay identical to main.
 - 3D textures bind on units 10-14 through raw GL and are unbound after the pass: `GlStateManager` tracks only 2D.
   Float 3D textures are created with a null buffer and cleared through an FBO (a sized zero buffer is wrong for half
   floats).
-- Clipmap footprints are 4 sigma (3 sigma lost 0.7 % of the mass); the CPU slab range must match `fill.vsh`.
+- Clipmap footprints are 4 sigma (3 sigma lost 0.7 % of the mass); the CPU slab range and `ProbePass.fillCells`
+  (the splat cap's cost) must match `fill.vsh`.
 - GPU times use `GL_TIMESTAMP` pairs read back a few frames late, never `GL_TIME_ELAPSED` or a sync readback.

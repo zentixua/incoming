@@ -279,7 +279,8 @@ public final class PuffLedger {
         }
 
         /**
-         * Freed guided puffs beyond the budget merge, nearest pair of one bin family first, by extinction-weighted moments
+         * Freed guided puffs beyond the budget merge, nearest pair of one bin family and kind (ground or cloud) first, by
+         * extinction-weighted moments
          * (conserved): the young cloud's clumps are many and small; the free ledger keeps {@link #BUDGET} per strike.
          */
         private void reduce() {
@@ -411,7 +412,10 @@ public final class PuffLedger {
             }
         }
 
-        /** Old coincident puffs of one bin family merge; moments conserved (a seed at its budget stops splitting instead). */
+        /**
+         * Old coincident puffs of one bin family and kind (ground or cloud) merge; moments conserved (a seed at its budget
+         * stops splitting instead).
+         */
         private void merge() {
             for (int i = 0; i < count; i++) {
                 for (int j = i + 1; j < count; j++) {
@@ -458,8 +462,6 @@ public final class PuffLedger {
             rows[a + RISE] = wa * rows[a + RISE] + wb * rows[b + RISE];
             rows[a + GH] = wa * rows[a + GH] + wb * rows[b + GH];
             rows[a + GV] = wa * rows[a + GV] + wb * rows[b + GV];
-            // a merge joins one bin family; ground and cloud clumps of one family can meet: the heavier's law
-            if (wb > wa) rows[a + GROUND] = rows[b + GROUND];
             // the merged puff shows the heavier one's billows
             if (wb > wa) rows[a + NOISE] = rows[b + NOISE];
         }

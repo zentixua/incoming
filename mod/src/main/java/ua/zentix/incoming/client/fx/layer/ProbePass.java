@@ -50,10 +50,12 @@ public final class ProbePass {
     static final double[] CELL = {1, 2, 4};
     /**
      * The splat-size cap: a puff goes to a level only if its 4 sigma footprint touches no more cells than a ball of this
-     * many cells' sigma (fill cost is cells touched: a flat ground-dust ring 40 m wide and 1.2 m tall costs a tenth of that
-     * ball and stays in the grid, where walls and rooms hold it).
+     * many cells' sigma (fill cost is cells touched: a flat ground-dust ring of sigma_h 40 m, sigma_v 1.2 m costs a tenth of
+     * that ball and stays in the grid, where walls and rooms hold it; read back in 4 m cells it draws about 2.4 m sigma tall).
      */
     static final double SPLAT_CELLS = 8;
+    /** The cap's cell count: {@link #fillCells} of a ball of {@link #SPLAT_CELLS} cells' sigma (the same for every level). */
+    static final double SPLAT_COST = fillCells(SPLAT_CELLS, SPLAT_CELLS, 1);
     /** Diagnosis switches ({@code -Dincoming.smokeProbe.diag=flatNear,flatFar}): smooth puffs in the clipmap or froxels. */
     static final String DIAG = System.getProperty("incoming.smokeProbe.diag", "");
     static final int FX = 512, FY = Handover.FROXEL_ROWS, FZ = 64;
@@ -93,7 +95,7 @@ public final class ProbePass {
     private static Vec3 prevEye = Vec3.ZERO;
     private static final Timer FILL = new Timer(), FROXEL = new Timer(), MARCH = new Timer(), HAZE_T = new Timer(), COMPOSITE = new Timer();
     private static float nearShare = -1;
-    private static long lastReduce;
+    private static long lastReduce = Long.MIN_VALUE / 2;
     private static int lastPuffs, lastRoomsVersion = -1;
     private static byte[] lastRooms;
 
@@ -138,6 +140,8 @@ public final class ProbePass {
             restoreTarget(prevFbo, prevRead, viewport);
             SmokeProbe.drawing(true);
             historyValid = false;
+            nearShare = -1;
+            pboPending = false;
             second(snap, f);
             PREV.set(viewProjection);
             prevEye = eye;
@@ -170,7 +174,7 @@ public final class ProbePass {
         GlStateManager._viewport(viewport[0], viewport[1], viewport[2], viewport[3]);
         compositePass();
         COMPOSITE.end(t);
-        // once a second (a slow software renderer draws a frame every few seconds: 60 frames never came within a take)
+        // once a second of wall time, whatever the frame rate
         long nowNs = System.nanoTime();
         if (nowNs - lastReduce >= 1_000_000_000L) {
             lastReduce = nowNs;
@@ -268,7 +272,7 @@ public final class ProbePass {
             int level = -1;
             for (int k = 0; k < LEVELS && level < 0; k++) {
                 double c = CELL[k], lo = 0, hi = CELLS * c;
-                if (fillCells(sh, sv, c) > fillCells(SPLAT_CELLS * c, SPLAT_CELLS * c, c)) continue;
+                if (fillCells(sh, sv, c) > SPLAT_COST) continue;
                 double qx = x - f.origin[k][0], qy = y - f.origin[k][1], qz = z - f.origin[k][2];
                 if (qx - 3 * sh >= lo && qx + 3 * sh <= hi && qz - 3 * sh >= lo && qz + 3 * sh <= hi && qy - 3 * sv >= lo && qy + 3 * sv <= hi) level = k;
             }
@@ -308,7 +312,7 @@ public final class ProbePass {
 
 
 
-    /** Cells a puff's 4 sigma footprint touches in a level of cell {@code c}, m (the fill's cost, clipped to the level's box). */
+    /** Cells a puff's 4 sigma footprint touches in a level of cell {@code c} (the fill's cost, clipped to the level's box). */
     static double fillCells(double sh, double sv, double c) {
         double across = Math.min(CELLS, 8 * sh / c + 1), up = Math.min(CELLS, (8 * sv + 2 * c) / c);
         return across * across * up;
