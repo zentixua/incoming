@@ -666,7 +666,8 @@ final class Sandbox {
             case REJOIN -> {
                 rejoin = c.args().getFirst().equals("off") ? null : c.args().getFirst();
                 rejoinAt = rejoin == null ? 0 : c.number(1);
-                rejoinDone = -1;
+                // armed for the following effects, not for one still on the clock
+                rejoinDone = effectTick;
                 finish("ok");
             }
             case TRACE -> {
