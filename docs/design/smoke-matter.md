@@ -128,17 +128,21 @@ around the eye (the 1 m level), uploaded per 16^3 section like `Solids`; section
 ## 7. Young cloud handover
 
 - Resolvability: the receiving layer resolves the puffs when the cap's extinction-weighted sigma_h (per guide sample;
-  without a cap, all light clumps') is at least 1.56 of that layer's cells at the cloud's distance (clipmap level
-  1/2/4 m inside 0.9 x 64/128/256 m; beyond, the froxel's lateral size, the frame's 2 tan(fov/2) / 288 x distance:
-  0.0049 at Minecraft's 70 degrees, more with a wider field of view, less with zoom). 1.56: a layer widens a Gaussian by
-  its cell average (w^2 / 12) and its linear read (w^2 / 6), so 1.56 cells draw it 5 % wider, half the far gate. The
-  young cloud hands over from that age t_0 (linear between samples) over T = clamp(0.25 t_0, 2, 5) s by smoothstep
-  h(t). Drawn = (1 - h) young + h puffs; while guided the puffs are the young cloud's own clumps and matter, so the
-  drawn extinction and column tau are conserved (`ProbeSeedsTest.guidedPuffsAreTheYoungCloudsClumpsBetweenSamples`:
-  within 5 % between samples). Measured (standard air, 70 degrees): Grad from 500 m 12.0-15.0 s, from 250-300 m
-  3-6.5 s, from 60-115 m 8.3-10.3 s; Shahed-136 and the cruise missile 2-4 s from every distance to 500 m (Shahed-136
-  at 1 km 5.3-7.3 s). Limit: inside the clipmap's 4 m level (115-230 m) a Grad cap needs 6.2 m and hands over at
-  30-35 s, as that level is coarser than the froxels beyond it.
+  without a cap, all light clumps') reaches what that layer needs at the cloud's distance (`Handover.need`). Froxels
+  (beyond 0.9 x 256 m): 1.56 of their lateral size, the frame's 2 tan(fov/2) / 288 x distance (0.0049 at Minecraft's
+  70 degrees, more with a wider field of view, less with zoom; the larger of a row and a column). 1.56: a layer widens a
+  Gaussian by its cell average (w^2 / 12) and its linear read (w^2 / 6), so 1.56 cells draw it 5 % wider, half the far
+  gate. Clipmap (1/2/4 m inside 0.9 x 64/128/256 m): 3 cells, where the puffs' billows are drawn in full (section 9);
+  a clipmap cell is many pixels wide there (2 m at 90 m: 13 px of 720), and puffs handed over sooner drew a smooth
+  blurred ball where the young cloud drew billows. The young cloud hands over from that age t_0 (linear between samples)
+  over T = clamp(0.25 t_0, 2, 5) s by smoothstep h(t). Drawn = (1 - h) young + h puffs; while guided the puffs are the
+  young cloud's own clumps and matter, so the drawn extinction and column tau are conserved
+  (`ProbeSeedsTest.guidedPuffsAreTheYoungCloudsClumpsBetweenSamples`: within 5 % between samples). Measured (standard
+  air, 70 degrees, `ProbeSeedsTest.handoverStartsWellBeforeTwentySeconds`): the cruise missile at 2 s from every distance
+  (4.3 s from 115-230 m); Shahed-136 2-3.2 s (13.4 s from 115-230 m, 5.3 s from 1 km); the B-2 2-8 s at 2-5 m deep;
+  Grad from 500 m 12 s, from 240-300 m 2.9-4.5 s, 1 km 41.7 s. Near the eye the Grad's small clumps (sigma 1.5-5 m to
+  20 s) keep the young cloud: 7.7 s within 57 m, 27.8 s from 57-115 m, 86 s from 115-230 m (the 4 m level); a B-2
+  20 m deep likewise (6.7, 24.7, 80 s).
 - Handover is presentation of one state: the ledger's puffs exist from t_s whatever the observer; h only chooses which
   carrier draws them. h never returns (latched per event; a seek rebuilds events and the latch with them).
 - Until handover the young cloud keeps today's wall mask (`OpenAir`, `heroOpen`): it does not pour into a room.

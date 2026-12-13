@@ -24,9 +24,10 @@ game must stay identical to main.
   in the same PR, or the handoff stops conserving column tau (`ProbeSeedsTest`). Samples use the model only on the
   client thread with the probe's own `GroundDust` clump paths (`swapPaths`: sampling ahead must not rebuild the frame's
   paths); the model's own terrain reads are its observer dependence, the same as the young cloud's.
-- The handover starts when the cap's sigma is 1.56 cells of the receiving layer (`Handover.RESOLVED`); the froxel cell
-  comes from the frame's real field of view (`SmokeProbe.froxelPerM`, 288 rows): a fixed cell handed over too early
-  under zoom and too late in a wide view.
+- The handover starts when the cap's sigma reaches what the receiving layer needs (`Handover.need`): 1.56 froxels
+  (from the frame's real field of view, `SmokeProbe.froxelPerM`, set every frame) or 3 clipmap cells (the billows'
+  threshold in `fill.fsh`: change both together). A fixed cell handed over too early under zoom and too late in a wide
+  view; fewer clipmap cells drew a smooth blurred ball.
 - The light is the young cloud's law (`probeLight` in `common.glsl`; `probeDiffuse` is `pallDiffuse` renamed,
   `ProbeShaderTest`): change the hero's light law and the probe's together, or the crossfade changes brightness.
 - Billows are per puff (`probeBillow` in the fill and froxels, the young cloud's matter-row erosion), riding with the

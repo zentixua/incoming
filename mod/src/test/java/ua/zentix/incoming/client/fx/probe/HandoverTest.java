@@ -23,11 +23,13 @@ class HandoverTest {
     void handoverTakesTwoToFiveSecondsAndStartsWhenResolved() {
         assertEquals(2, Handover.length(1));
         assertEquals(5, Handover.length(60));
-        // near: 1 m cells, a 4.8 m cap is resolved at its first sample; at 1 km froxels (~4.9 m) need more growth, linear
+        // near: 1 m cells, a 4.8 m cap draws its billows (3 cells) at its first sample; at 1 km froxels (~4.9 m) need more growth, linear
         // between samples, then at the free growth rate
         double[] ages = {2, 4, 6}, sigma = {4.8, 6, 7};
         assertEquals(2, Handover.start(ages, sigma, 3, 30, Handover.FROXEL_PER_M));
+        assertEquals(6, Handover.need(90, Handover.FROXEL_PER_M), 1e-12, "the clipmap's 2 m level waits for three cells a sigma: the billows");
         double need = Handover.RESOLVED * Handover.cell(1000, Handover.FROXEL_PER_M);
+        assertEquals(need, Handover.need(1000, Handover.FROXEL_PER_M), 1e-12);
         assertEquals(1000 * 2 * Math.tan(Math.toRadians(35)) / 288, Handover.cell(1000, Handover.FROXEL_PER_M), 1e-9, "froxel rows over a 70 degree height");
         assertTrue(need > 7, "a 1 km froxel needs a wider cap than the samples: " + need);
         assertEquals(6 + (need - 7) / 0.5, Handover.start(ages, sigma, 3, 1000, Handover.FROXEL_PER_M), 1e-9);

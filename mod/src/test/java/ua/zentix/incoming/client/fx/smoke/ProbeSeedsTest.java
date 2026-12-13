@@ -219,11 +219,20 @@ class ProbeSeedsTest {
         return (GroundDust.PathState) held;
     }
 
-    /** Resolvability inside the gate window: the cap's sigma per sample reaches two cells early. */
+    /**
+     * Resolvability inside the gate window: the cruise missile, Shahed-136 and the B-2 hand over before 20 s from every
+     * distance, the Grad from 500 m (its small clumps keep the young cloud near the eye until the clipmap draws their
+     * billows).
+     */
     @Test
     void handoverStartsWellBeforeTwentySeconds() {
-        for (WeaponType w : new WeaponType[] {WeaponType.ROCKET, WeaponType.MISSILE, WeaponType.DRONE}) {
-            CloudModel m = model(w);
+        record Case(String name, BlastSource source, double[] distances) {}
+        double[] all = {30, 90, 150, 300, 500, 1000};
+        for (Case c : new Case[] {new Case("missile", BlastSource.of(WeaponType.MISSILE, false), all),
+                new Case("Shahed-136", BlastSource.of(WeaponType.DRONE, false), all),
+                new Case("B-2 5 m deep", BlastSource.buried(Y - 5, (float) Y), all),
+                new Case("Grad", BlastSource.of(WeaponType.ROCKET, false), new double[] {500})}) {
+            CloudModel m = new CloudModel(c.source(), CloudModel.Air.STANDARD);
             Guide g = ProbeSeeds.guide(m, X, Y, Z);
             double[] ages = new double[64], sigma = new double[64];
             int k = 0;
@@ -234,9 +243,9 @@ class ProbeSeedsTest {
                 ages[k] = a;
                 sigma[k++] = ProbeSeeds.capSigma(rows);
             }
-            for (double d : new double[] {100, 300, 500}) {
+            for (double d : c.distances()) {
                 double start = Handover.start(ages, sigma, k, d, Handover.FROXEL_PER_M);
-                assertTrue(start + Handover.length(start) <= 20, w + " at " + d + " m: handover " + start + " s");
+                assertTrue(start + Handover.length(start) <= 20, c.name() + " at " + d + " m: handover " + start + " s");
             }
         }
     }
