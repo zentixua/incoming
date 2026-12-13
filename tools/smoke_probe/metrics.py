@@ -35,11 +35,12 @@ Regions and bands are fractions of the frame (x0,y0,x1,y1 / y0,y1). Each command
   wall SMOKE.png CLEAN.png --region R
         Indoor visibility: the room's far wall seen through the room, smoke take against the same camera without the
         strike: relative luma change |C − C0| / C0 bounds the visibility drop; τ = −ln(1 − drop). Gate: τ < 0.02.
-  boxmodel [--volume 280] [--area 4] [--wind 6.6] [--coef 0.025]
-        Box-model reference of the open-door room: single-opening wind-driven exchange Q = coef · A · U (BS 5925 /
-        Warren & Parkins 1985, coef 0.025), indoor C(t)/C_out = 1 − exp(−t Q / V) under a steady outdoor level; prints Q
-        and the time to half the outdoor concentration t½ = ln 2 · V / Q. The sandbox house: V 280 m³, door 4 m²,
-        standard air 6.6 m/s at 10 m.
+  boxmodel [--volume 280] [--area 4] [--wind 6.6] [--height 3.5] [--alpha 0.15] [--coef 0.025]
+        Box-model reference of the open-door room: single-opening wind-driven exchange Q = max(coef · A · U, 0.05 · A)
+        (Warren & Parkins 1985, coef 0.025; the floor as the probe's design states it), U the wind at the room's height
+        from the 10 m wind by the neutral (class D) power profile u ∝ z^0.15 (util/Wind, util/Stability); indoor
+        C(t)/C_out = 1 − exp(−t Q / V) under a steady outdoor level; prints Q and t½ = ln 2 · V / Q. The sandbox house:
+        V 280 m³, door 4 m², room mid-height 3.5 m, standard air 6.6 m/s at 10 m.
   fill ROOM_DIR OUT_DIR --room R --out R [--clean-room PNG --clean-out PNG] --half T
         Open-door fill: indoor contrast relative to the outdoor contrast at the doorway over the take's frames, the first
         second where it reaches 0.5, against the box-model t½ (T). Gate: within ±25 % of T (the box model's exchange
@@ -285,15 +286,16 @@ def cmd_wall(a, out: Out):
              f"visibility change {drop * 100:.2f} %, tau {tau:.4f} (gate < 0.02)")
 
 
-def box_model(volume: float, area: float, wind: float, coef: float) -> tuple[float, float]:
-    q = coef * area * wind
-    return q, math.log(2) * volume / q
+def box_model(volume: float, area: float, wind10: float, height: float, alpha: float, coef: float) -> tuple[float, float, float]:
+    u = wind10 * (max(height, 1.0) / 10.0) ** alpha
+    q = max(coef * area * u, 0.05 * area)
+    return u, q, math.log(2) * volume / q
 
 
 def cmd_boxmodel(a, out: Out):
-    q, half = box_model(a.volume, a.area, a.wind, a.coef)
-    out.emit("boxmodel", {"volume_m3": a.volume, "area_m2": a.area, "wind_ms": a.wind, "coef": a.coef, "q_m3s": q, "t_half_s": half},
-             None, f"Q {q:.3f} m3/s, t_half {half:.0f} s ({half / 60:.1f} min)")
+    u, q, half = box_model(a.volume, a.area, a.wind, a.height, a.alpha, a.coef)
+    out.emit("boxmodel", {"volume_m3": a.volume, "area_m2": a.area, "wind10_ms": a.wind, "u_room_ms": u, "coef": a.coef, "q_m3s": q,
+                          "t_half_s": half}, None, f"U {u:.2f} m/s, Q {q:.3f} m3/s, t_half {half:.0f} s ({half / 60:.1f} min)")
 
 
 def cmd_fill(a, out: Out):
@@ -388,6 +390,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("wall"); p.add_argument("smoke"); p.add_argument("clean"); p.add_argument("--region", required=True)
     p = sub.add_parser("boxmodel"); p.add_argument("--volume", type=float, default=280); p.add_argument("--area", type=float, default=4)
     p.add_argument("--wind", type=float, default=6.6); p.add_argument("--coef", type=float, default=0.025)
+    p.add_argument("--height", type=float, default=3.5); p.add_argument("--alpha", type=float, default=0.15)
     p = sub.add_parser("fill"); p.add_argument("room_take"); p.add_argument("out_take"); p.add_argument("--room", required=True)
     p.add_argument("--out", required=True); p.add_argument("--clean-room"); p.add_argument("--clean-out"); p.add_argument("--half", type=float, required=True)
     p = sub.add_parser("decay"); p.add_argument("take"); p.add_argument("clean"); p.add_argument("--region", required=True)

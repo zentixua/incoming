@@ -54,7 +54,7 @@ reads the property). Nuclear scenes are `heavy`: one per sandbox start with `INC
   cap box's integrated contrast against the 3.15.2 frame (whose width is checked against the exact too). ±10 %.
 - **Walls**: indoor τ from the far wall's relative luma change against the same camera without the strike, < 0.02.
   Open door: indoor contrast reaches half the outdoor contrast at the doorway within ±25 % of the box-model
-  t½ = ln 2 · V / Q, Q = 0.025 · A · U (BS 5925 single-opening wind-driven exchange): 280 m³, 4 m², 6.6 m/s → 294 s.
+  t½ = ln 2 · V / Q, Q = max(0.025 · A · U, 0.05 · A) (Warren & Parkins 1985 single-opening wind-driven exchange, the law the probe design uses), U at the room mid-height 3.5 m from 6.6 m/s at 10 m by the neutral profile (exponent 0.15): 280 m³, 4 m², 5.64 m/s → 344 s.
 - **Handoff**: the cloud box's integrated contrast per frame (every 0.2 s through 1-9 s) as the column-depth proxy; no
   frame-to-frame step off the local trend by more than 5 %.
 - **Cost**: only the `[smoke-probe]` stats line on a real GPU (RTX 4060 laptop); cloud llvmpipe runs give function and

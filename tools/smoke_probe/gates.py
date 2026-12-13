@@ -24,8 +24,8 @@ HERE = Path(__file__).parent
 METRICS = [sys.executable, str(HERE / "metrics.py")]
 
 # regions of the fixed cameras (fractions of the 1280 x 720 frame), chosen once on the 3.15.2 frames
-ROOM_WALL = "0.05,0.30,0.25,0.70"     # doorway wall between the north window and the frame edge, seen across the room
-ROOM_DOOR = "0.45,0.45,0.60,0.80"     # the doorway: the outdoor level at the opening
+ROOM_WALL = "0.47,0.33,0.70,0.39"     # far wall band under the ceiling, across the 9 m room (room camera)
+ROOM_DOOR = "0.49,0.47,0.555,0.58"    # the doorway: the outdoor level seen through the opening
 HANDOFF_BOX = "0.30,0.05,0.70,0.80"   # the missile cloud from 90 m
 CRATER = "0.30,0.45,0.70,0.85"        # the crater from 30 m / 90 m, looking down
 
