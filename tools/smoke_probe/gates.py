@@ -177,6 +177,8 @@ def main(argv: list[str] | None = None) -> int:
         if key == "far" and b and "error" not in b:
             bval = f"{cell(b, 'width_ratio_h')} / {cell(b, 'width_ratio_v')}"
         ok = "-" if not r or "pass" not in r or limit == "-" else ("pass" if r["pass"] else "FAIL")
+        if key == "handoff" and r and "error" not in r and r.get(field) is not None:
+            ok = "pass" if abs(r[field]) <= 0.05 else "FAIL"
         md.append(f"| {title} | {val} | {bval} | {limit} | {ok} |")
     near_shares = [(k, v["fields"].get("nearShare", {}).get("mean")) for k, v in res.items() if k.startswith("cost ")]
     if near_shares:

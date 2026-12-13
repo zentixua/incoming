@@ -369,7 +369,7 @@ def cmd_decay(a, out: Out):
 
 
 STATS = re.compile(r"\[smoke-probe\] (.*)$")
-TIME = re.compile(r"^\[(\d\d:\d\d:\d\d)")
+TIME = re.compile(r"^\[(?:\d\d[A-Za-z]{3}\d{4} )?(\d\d:\d\d:\d\d)")
 
 
 def cmd_cost(a, out: Out):
@@ -396,7 +396,10 @@ def cmd_cost(a, out: Out):
     keys = sorted({k for r in rows for k in r})
     summary = {}
     for k in keys:
-        v = np.array([r[k] for r in rows if k in r])
+        # nearShare is -1 until the probe's reductions have run: not a measured share
+        v = np.array([r[k] for r in rows if k in r and not (k == "nearShare" and r[k] < 0)])
+        if v.size == 0:
+            continue
         summary[k] = {"mean": float(v.mean()), "p95": float(np.percentile(v, 95)), "max": float(v.max())}
     gpu = sum(summary.get(k, {}).get("p95", 0) for k in ("clipmapFillMs", "froxelMs", "marchMs", "hazeMs"))
     r = {"log": a.log, "lines": len(rows), "fields": summary, "gpu_p95_ms": gpu, "cpu_renderer": cpu_renderer}
