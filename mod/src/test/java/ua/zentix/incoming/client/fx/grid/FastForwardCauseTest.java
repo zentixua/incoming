@@ -1,10 +1,12 @@
 package ua.zentix.incoming.client.fx.grid;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.strike.WeaponType;
 
 /** Gate 3's cause: which of the fast-forward's two changes (coarser young level, long steps) moves the column field. */
+@EnabledIfEnvironmentVariable(named = "INCOMING_GRID_GATES", matches = "1", disabledReason = "minutes of CPU: run with INCOMING_GRID_GATES=1")
 class FastForwardCauseTest {
     @Test
     void cause() {

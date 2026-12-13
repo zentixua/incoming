@@ -1,6 +1,7 @@
 package ua.zentix.incoming.client.fx.grid;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import ua.zentix.incoming.client.fx.BlastSource;
 import ua.zentix.incoming.client.fx.probe.Guide;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
@@ -14,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * The P1 kill gates on density-field metrics ({@code docs/design/smoke-options.md} section 9): column optical depth
  * along z (an orthographic tau integral, no renderer). Numbers are printed for the PR's gate table.
  */
+@EnabledIfEnvironmentVariable(named = "INCOMING_GRID_GATES", matches = "1", disabledReason = "minutes of CPU: run with INCOMING_GRID_GATES=1")
 class GridGatesTest {
     static final float A = SmokeGrid.dustAlbedo(0.6f);
     static final ProbeSeeds.Look LOOK = new ProbeSeeds.Look(A, A, A, A, A, A);
