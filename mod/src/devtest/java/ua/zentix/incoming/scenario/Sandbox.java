@@ -126,6 +126,9 @@ final class Sandbox {
     static final long LIGHT_GAME_TIME = 468_000;
     /** Game time {@code blast}, {@code raid}, {@code fire} and {@code sam} take their air at ({@code air}). */
     private long airTime = NEAR_GAME_TIME;
+    /** {@code air <which> real}: {@code real} strikes take {@link #airTime} too (set once per strike, {@link #airSetFor}). */
+    private boolean airReal;
+    private int airSetFor = Integer.MIN_VALUE;
 
     private final Path dir = FMLPaths.GAMEDIR.get().resolve("fx");
     private final Path inbox = dir.resolve("inbox");
@@ -520,7 +523,8 @@ final class Sandbox {
             case AIR -> {
                 String a = c.args().getFirst();
                 airTime = a.equals("standard") ? NEAR_GAME_TIME : a.equals("light") ? LIGHT_GAME_TIME : (long) c.number(0);
-                finish("ok air at game time " + airTime);
+                airReal = c.args().size() > 1;
+                finish("ok air at game time " + airTime + (airReal ? ", real strikes too" : ""));
             }
             case TIME -> {
                 String t = c.args().getFirst();
@@ -1283,6 +1287,12 @@ final class Sandbox {
         BlockPos s = BlockPos.containing(site);
         if (mc.player.position().distanceTo(site) < mc.options.getEffectiveRenderDistance() * 16 - 32 && !loaded(mc, s)) return;
         SandboxCommand c = pendingCmd;
+        if (airReal && c.verb() == SandboxCommand.Verb.REAL && airSetFor != pendingSince) {
+            // {@code air … real}: the server strike in the same air in every run and on every branch (the smoke probe's
+            // seek / late-join takes compare with a live take of another run)
+            airSetFor = pendingSince;
+            sameAir(mc);
+        }
         if (c.flashCamera()) {
             if (paved < 0) {
                 paved = tick;

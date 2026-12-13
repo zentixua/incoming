@@ -29,6 +29,8 @@ The switch reaches the client JVM through `JAVA_TOOL_OPTIONS` (every JVM the run
 reads the property). Nuclear scenes are `heavy`: one per sandbox start with `INCOMING_SOFT_HEAP=4g`.
 
 ## Sandbox commands added for the probe
+- `air <standard|light|tick> real`: `real` server strikes also take that air (world game time set when the strike
+  goes off), so a seek or late-join take compares with a live take of another run.
 - `scenery house open|door|glass|broken`: the house beside the point with an open double door and glass windows, the door
   closed (sealed room), the doorway walled up (glass only), or the door closed plus a 3 × 3 breach toward the point. Room
   10 × 7 × 4 blocks = 280 m³, doorway 2 × 2 = 4 m². Room camera `cam 19.5 1.6 270 1.6` (east wall, looking at the doorway

@@ -296,7 +296,7 @@
       "what": "B-2 bunker-buster crater on fresh ground: dust fills the crater to the bottom; how long it stays (claim: gone in 15-30 s)",
       "setup": [
         "scenery grass",
-        "air standard"
+        "air standard real"
       ],
       "effect": "real bunker",
       "takes": {
@@ -396,7 +396,7 @@
       "what": "Cruise missile on fresh ground (server strike): crater fuel fire plume that burns for minutes",
       "setup": [
         "scenery grass",
-        "air standard"
+        "air standard real"
       ],
       "effect": "real missile",
       "takes": {

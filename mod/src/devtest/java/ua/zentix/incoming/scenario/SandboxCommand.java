@@ -271,7 +271,8 @@ record SandboxCommand(Verb verb, List<String> args) {
                 if (!List.of("stand", "fly").contains(args.getFirst())) throw new IllegalArgumentException("stand or fly");
             }
             case AIR -> {
-                need(1, 1);
+                need(1, 2);
+                if (args.size() > 1 && !args.get(1).equals("real")) throw new IllegalArgumentException("air standard|light|<game tick> [real]");
                 // the world's wind is a function of game time: standard (6.6 m/s at 10 m), light (2.9 m/s) or a tick
                 if (!List.of("standard", "light").contains(args.getFirst()) && (number(0) < 0 || number(0) != Math.rint(number(0))))
                     throw new IllegalArgumentException("air standard|light|<game tick>");
