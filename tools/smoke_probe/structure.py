@@ -10,9 +10,11 @@
 Contrast c = (luma - row median) / row median (Rec. 709 luma of the 8-bit frame). Numbers per frame:
 - energy: band-pass energy of c, sum over the sky rows of (G1.5 c - G6 c)^2 (Gaussian blurs of 1.5 and 6 px): structure
   from 3 to about 20 px, above the march's per-pixel grain (a grainy frame does not pass on noise alone);
-- silhouette: the largest connected region of |c| >= 0.05 (the harness's VISIBLE); its aspect (major / minor axis of
-  the moment ellipse); roughness = its boundary length over the boundary of the moment-equivalent ellipse (an ellipse
-  about 1.0, billowed edges well above); misfit = area of (silhouette XOR moment ellipse) / silhouette area.
+- silhouette: the largest connected region of |c| >= 0.05 (the harness's VISIBLE) with c blurred by 3 px first (the
+  structure scale: 3.15.2's young cloud dithers its march, and a 1 px contour follows that grain); its aspect (major /
+  minor axis of the moment ellipse); roughness = its boundary length over the boundary of the moment-equivalent
+  ellipse (an ellipse about 1.0, billowed edges well above); misfit = area of (silhouette XOR moment ellipse) /
+  silhouette area. roughness1 is the same at a 1 px blur, for the record.
 Gate: energy >= main's and roughness >= main's (the old smoke carries at least the structure 3.15.2 shows, and is not an
 ellipse). Exit 1 on a failed gate.
 """
@@ -79,13 +81,22 @@ def largest(mask: np.ndarray) -> np.ndarray:
     return out
 
 
+JUDGE_BLUR = 3.0
+
+
 def numbers(path: Path, rows: int) -> dict:
+    """energy, area and the silhouette at the judge's blur, plus roughness1 at 1 px."""
+    out = shape(path, rows, JUDGE_BLUR)
+    return out | {"roughness1": shape(path, rows, 1.0)["roughness"]}
+
+
+def shape(path: Path, rows: int, mask_blur: float) -> dict:
     f = luma(path)[:rows]
     med = np.median(f, axis=1, keepdims=True)
     c = (f - med) / np.maximum(med, 1.0)
     band = blur(c, 1.5) - blur(c, 6.0)
     energy = float((band ** 2).sum())
-    m = largest(np.abs(blur(c, 1.0)) >= VISIBLE)
+    m = largest(np.abs(blur(c, mask_blur)) >= VISIBLE)
     area = int(m.sum())
     out = {"energy": energy, "area": area}
     if area < 50:
@@ -121,7 +132,8 @@ def main(argv: list[str] | None = None) -> int:
     res = {"probe": x.probe, "main": x.main, "rows": rows, "p2": p, "main3152": m, "pass": bool(ok)}
     def fmt(d):
         r = lambda k: "-" if d[k] is None else f"{d[k]:.3f}"
-        return f"energy {d['energy']:.1f} area {d['area']} aspect {r('aspect')} roughness {r('roughness')} misfit {r('misfit')}"
+        return (f"energy {d['energy']:.1f} area {d['area']} aspect {r('aspect')} roughness {r('roughness')} (1 px {r('roughness1')})"
+                f" misfit {r('misfit')}")
     print(f"{Path(x.probe).name}: P2 {fmt(p)} | main {fmt(m)} -> {'PASS' if ok else 'FAIL'}")
     if x.json:
         with open(x.json, "a") as fh:

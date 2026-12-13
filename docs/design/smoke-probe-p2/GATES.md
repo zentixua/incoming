@@ -137,3 +137,23 @@ following:
   design change.
 
 Both remaining options belong in the design.
+
+# Round 3: structure-scale edge (lead's decision on PR #964)
+The judge is now roughness with the contrast blurred by 3 px (`structure.py`). The 1 px number is kept for the record.
+
+The one attempt: an erosion octave at the young cloud's billow scale. Its wavelength was the strike's cap domes (half
+the cap radius), the noise was anchored in the world and keyed per strike through the brick meta, and it joined the
+transmittance factor as a fifth octave (take `p2h`). Roughness at the 3 px judge, with the 1 px value in brackets:
+
+| View | P2 before (`p2g`) | P2 with the edge octave (`p2h`) | main | Energy, `p2h` / main |
+|---|---|---|---|---|
+| 90 m, 60 s | 1.005 (1.116) | 0.996 (1.136) | 1.075 (1.447) | 18.8 / 18.8 |
+| 90 m, 120 s | 1.077 (1.129) | 1.051 (1.084) | 1.179 (1.741) | 9.9 / 11.4 |
+| 1 km, 60 s | 0.923 (0.974) | 0.933 (0.954) | 0.943 (1.059) | 8.0 / 6.0 |
+| 1 km, 120 s | 0.950 (1.028) | 0.941 (0.967) | 1.015 (1.213) | 3.6 / 3.6 |
+
+- The octave gave no measured gain, cost one read per sample, and lowered energy at 90 m and 120 s. It is not kept.
+- The structure-scale gap stays as `p2g` measured it: P2 trails main by 0.02-0.10.
+- Main's edge wisps are finer than the cap domes: they come from the per-row billows of its matter rows. In P2 that
+  scale is each puff's own cell octave, which fades below the footprint.
+- As the lead decided, the look goes to Artem in the clips.
