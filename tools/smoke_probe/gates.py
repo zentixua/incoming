@@ -130,7 +130,7 @@ def cell(r: dict | None, key: str, fmt: str = "{:.3f}") -> str:
 SHOW = [
     ("far", "Far: cap width h / v (x exact), density (x 3.15.2)", "width_ratio_h", "±10 %"),
     ("flicker missile", "Flicker, missile 300 m, far band", "far", "< 0.005"),
-    ("flicker raid", "Flicker, raid 1.6 km, far band", "far", "< 0.005"),
+    ("flicker raid", "Flicker, raid 1 km outside, far band", "far", "< 0.005"),
     ("turn", "180° turn: share > 8 levels at +0.25 s", "after.0.25.share_gt8", "≤ max(0.005, 2× +1 s)"),
     ("seek", "Seek = live at +0.5 s (share > 8)", "share_gt8", "≤ 0.005"),
     ("join", "Late join = live at +0.5 s (share > 8)", "share_gt8", "≤ 0.005"),

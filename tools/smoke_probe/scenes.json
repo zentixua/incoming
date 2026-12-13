@@ -429,12 +429,12 @@
       }
     },
     "raid": {
-      "what": "300-strike raid (Shahed-136, 0.1 s apart within 600 m): from inside, 500 m and 1 km",
+      "what": "300-strike raid (Shahed-136, 0.1 s apart within 400 m, the sandbox's largest radius): from inside, 500 m and 1 km outside its edge",
       "setup": [
         "scenery grass",
         "air standard"
       ],
-      "effect": "raid 300 600 0.1 drone",
+      "effect": "raid 300 400 0.1 drone",
       "takes": {
         "in": {
           "cam": "40 1.6 0 10",
@@ -445,7 +445,7 @@
           ]
         },
         "m500": {
-          "cam": "1100 1.6 0 30",
+          "cam": "900 1.6 0 30",
           "at": [
             35,
             60,
@@ -453,7 +453,7 @@
           ]
         },
         "km1": {
-          "cam": "1600 1.6 0 40",
+          "cam": "1400 1.6 0 40",
           "at": [
             35,
             60,
@@ -461,7 +461,7 @@
           ]
         },
         "flicker": {
-          "cam": "1600 1.6 0 40",
+          "cam": "1400 1.6 0 40",
           "dense": [
             90.0,
             96.0,
@@ -478,7 +478,7 @@
           "clip": true
         },
         "clip-km1": {
-          "cam": "1600 1.6 0 40",
+          "cam": "1400 1.6 0 40",
           "dense": [
             30.0,
             50.0,

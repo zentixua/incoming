@@ -1923,7 +1923,7 @@ final class Sandbox {
     /**
      * {@code rejoin seek|join <s>}: once per effect, at its second {@code s}, the client loses its live smoke state the way a
      * Flashback seek ({@code IncomingClient.rewound}) or a late join ({@code IncomingClient.resetSession}, then the server's
-     * cloud list sent again: {@code StrikeClouds.sync(player, true)}) loses it. Both are private game entries, reached by
+     * cloud list sent as at login: {@code StrikeClouds.fresh(player)}) loses it. Both are private game entries, reached by
      * reflection: devtest only.
      */
     private void rejoinDue() {
@@ -1939,9 +1939,9 @@ final class Sandbox {
                 java.util.UUID id = Minecraft.getInstance().player.getUUID();
                 onServer(false, server -> {
                     try {
-                        var sync = ua.zentix.incoming.strike.StrikeClouds.class.getDeclaredMethod("sync", net.minecraft.server.level.ServerPlayer.class, boolean.class);
+                        var sync = ua.zentix.incoming.strike.StrikeClouds.class.getDeclaredMethod("fresh", net.minecraft.server.level.ServerPlayer.class);
                         sync.setAccessible(true);
-                        sync.invoke(null, server.getPlayerList().getPlayer(id), true);
+                        sync.invoke(null, server.getPlayerList().getPlayer(id));
                     } catch (ReflectiveOperationException ex) {
                         Incoming.LOG.warn("SANDBOX rejoin: no server cloud list", ex);
                     }
