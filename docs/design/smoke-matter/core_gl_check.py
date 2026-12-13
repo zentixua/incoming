@@ -362,8 +362,10 @@ billows(progs["froxel"], True)
 carved = inject(caps)
 billows(progs["froxel"], False)
 check("billows: froxel clumps keep their extinction", abs(carved[..., 0].sum() - smooth_sum) / smooth_sum < 0.05, f"{carved[..., 0].sum():.1f} vs smooth {smooth_sum:.1f}")
-# ---------- 2b. a strike's cap: the young cloud's plateau kernel (ProbeMath.CAP_R, capVolume, capKeepBall, capKeepDisc) ----------
+# ---------- 2b. a strike's cap: the young cloud's cap kernel (ProbeMath.CAP_*, capDistance, capVolume, capKeep) ----------
 CAP_R, CAP_EDGE, CAP_LOBES, CAP_TAG = 2.29, 0.05, 0.32, 2.0
+CAP_RING, CAP_DOME_Y, CAP_DOME_R, CAP_DOME_H = 0.5, 0.35, 0.8, 0.65
+TORUS = 0.8  # SmokeProbe.TORUS_ROLLED
 
 
 def cap_profile(d):
@@ -371,9 +373,26 @@ def cap_profile(d):
     return 1 - t * t * (3 - 2 * t)
 
 
-dr_ = 1e-4
-rr_ = np.arange(dr_ / 2, 1, dr_)
-CAP_VOLUME = float((cap_profile(rr_) * 4 * np.pi * rr_ * rr_ * dr_).sum())
+def cap_d(rho, y, torus):
+    a = CAP_RING * torus
+    ring = np.hypot(rho - a, y) / (1 - a)
+    dome = np.hypot(rho / CAP_DOME_R, (y - CAP_DOME_Y * torus) / CAP_DOME_H)
+    k = 0.15 * torus + 1e-3
+    h = np.maximum(k - np.abs(ring - dome), 0) / k
+    return np.minimum(ring, dome) - h * h * k * 0.25
+
+
+def cap_tag(phase, torus):
+    return CAP_TAG + round(torus * 100) + 0.999 * phase
+
+
+cg_ = (np.arange(160) + 0.5) / 160 * 3.2 - 1.6
+CX, CY, CZ = np.meshgrid(cg_, cg_, cg_, indexing="ij")
+CRHO = np.hypot(CX, CZ)
+
+
+def cap_volume(torus, prof=cap_profile):
+    return float(prof(cap_d(CRHO, CY, torus)).sum() * (3.2 / 160) ** 3)
 
 
 def trilinear(nz, q):
@@ -395,28 +414,29 @@ def cap_lobes(nz):
 
 
 LOBES = cap_lobes(real_noise_data)
-rk = np.arange(0.001, 2, 0.002)
-CAP_KEEP = float((cap_profile(rk[:, None] - 2 * CAP_LOBES * LOBES[None, :]).mean(axis=1) * rk * rk).sum() / (cap_profile(rk) * rk * rk).sum())
-CAP_KEEP_DISC = float((np.maximum(1 + 2 * CAP_LOBES * LOBES, 0) ** 3).mean())
+dk_ = np.linspace(0, 2.4, 1201)
+mean_ = cap_profile(dk_[:, None] - 2 * CAP_LOBES * LOBES[None, :]).mean(axis=1)
+VOL = cap_volume(TORUS)
+CAP_KEEP = cap_volume(TORUS, lambda d: np.interp(d, dk_, mean_)) / VOL
 
 
 def cap_uniforms(p, on):
     billows(p, on)
-    g.glUniform1f(u(p, "CapVolume"), CAP_VOLUME)
-    g.glUniform1f(u(p, "CapKeep"), (CAP_KEEP_DISC if p == progs["froxel"] else CAP_KEEP) if on else 1.0)
+    g.glUniform1f(u(p, "CapKeep"), CAP_KEEP if on else 1.0)
 
 
-cap0 = [[64.2, 60.7, 63.9, 6.0, 5.0, 2000.0, 400.0, 0.37 + CAP_TAG]]
+# matter is per unit cap volume (ProbePass.place): 2000 m^2 of extinction over the unit ring and dome
+cap0 = [[64.2, 60.7, 63.9, 6.0, 5.0, 2000.0 / VOL, 400.0 / VOL, cap_tag(0.37, TORUS)]]
 cap_uniforms(progs["fill"], False)
 fill_level(0, 1.0, cap0)
 g.glBindTexture(g.GL_TEXTURE_3D, clip)
 g.glGetTexImage(g.GL_TEXTURE_3D, 0, g.GL_RG, g.GL_FLOAT, vs)
 smooth_cap = vs[1:129, :, :, 0].sum()
-check("cap: the plateau holds its extinction in the cells", abs(smooth_cap - 2000) / 2000 < 0.01, f"sum {smooth_cap:.1f} vs 2000 m^2")
+check("cap: the ring and dome hold their extinction in the cells", abs(smooth_cap - 2000) / 2000 < 0.02, f"sum {smooth_cap:.1f} vs 2000 m^2")
 inside_ = vs[1:129, :, :, 0][vs[1:129, :, :, 0] > 0.05 * vs[1:129, :, :, 0].max()]
 flat = float(np.percentile(inside_, 75) / max(inside_.max(), 1e-9))
 check("cap: a plateau, not a Gaussian (even matter inside)", flat > 0.9, f"75th percentile {flat:.2f} of the peak")
-caps3 = [[24 + 40 * i, 60.0, 64.0, 5.0, 4.0, 1000.0, 0.0, (i * 0.6180339887) % 1 + CAP_TAG] for i in range(3)]
+caps3 = [[24 + 40 * i, 60.0, 64.0, 5.0, 4.0, 1000.0 / VOL, 0.0, cap_tag((i * 0.6180339887) % 1, TORUS)] for i in range(3)]
 cap_uniforms(progs["fill"], False)
 fill_level(0, 1.0, caps3)
 g.glGetTexImage(g.GL_TEXTURE_3D, 0, g.GL_RG, g.GL_FLOAT, vs)
@@ -426,24 +446,23 @@ g.glGetTexImage(g.GL_TEXTURE_3D, 0, g.GL_RG, g.GL_FLOAT, vb)
 cap_uniforms(progs["fill"], False)
 check("cap: billows shift its edge and keep its extinction", abs(vb[1:129, :, :, 0].sum() - vs[1:129, :, :, 0].sum()) / vs[1:129, :, :, 0].sum() < 0.03,
       f"{vb[1:129, :, :, 0].sum():.1f} vs smooth {vs[1:129, :, :, 0].sum():.1f} (keep {CAP_KEEP:.4f})")
-# froxels: the centre column is the plateau's chord, the columns over the screen hold the matter with billows on
-capf = [0.0, 0.0, 500.0, 15.0, 12.0, 3.0e3, 5.0e2, 0.21 + CAP_TAG]
+# froxels: the centre column is the kernel's integral along the ray, the columns over the screen hold the matter with
+# billows on
+capf = [0.0, 0.0, 500.0, 15.0, 12.0, 3.0e3 / VOL, 5.0e2 / VOL, cap_tag(0.21, TORUS)]
 cap_uniforms(progs["froxel"], False)
 got_c = inject([capf])[:, iy, ix, 0].sum()
-req = (CAP_VOLUME / (4 / 3 * math.pi)) ** (1 / 3)
 dc_ = froxel_dir(ix, iy)
-qn = dc_ / np.array([capf[3], capf[4], capf[3]]) / (CAP_R * req)
-pn = -np.array(capf[:3]) / np.array([capf[3], capf[4], capf[3]]) / (CAP_R * req)
-a_, b_, c_ = qn @ qn, pn @ qn, pn @ pn - 1
-chord = 2 * math.sqrt(max(b_ * b_ - a_ * c_, 0)) / a_
-want_c = capf[5] / ((CAP_R * capf[3]) ** 2 * CAP_R * capf[4] * CAP_VOLUME) * chord
-check("cap: froxel column is the plateau's chord", abs(got_c - want_c) / want_c < 0.01, f"{got_c:.4f} vs {want_c:.4f}")
-capsf = [[(-60 + 40 * i), 0.0, 500.0, 6.0, 5.0, 3.0e3, 5.0e2, (i * 0.6180339887) % 1 + CAP_TAG] for i in range(4)]
+rr3 = np.array([capf[3], capf[4], capf[3]]) * CAP_R
+ts_ = np.linspace(400, 600, 40001)
+un_ = (ts_[:, None] * dc_[None, :] - np.array(capf[:3])[None, :]) / rr3[None, :]
+want_c = float(cap_profile(cap_d(np.hypot(un_[:, 0], un_[:, 2]), un_[:, 1], TORUS)).sum() * (ts_[1] - ts_[0])) * capf[5] / rr3.prod()
+check("cap: froxel column is the kernel's integral along the ray", abs(got_c - want_c) / want_c < 0.02, f"{got_c:.4f} vs {want_c:.4f}")
+capsf = [[(-60 + 40 * i), 0.0, 500.0, 6.0, 5.0, 3.0e3 / VOL, 5.0e2 / VOL, cap_tag((i * 0.6180339887) % 1, TORUS)] for i in range(4)]
 smooth_f = inject(capsf)[..., 0].sum()
 cap_uniforms(progs["froxel"], True)
 carved_f = inject(capsf)[..., 0].sum()
 cap_uniforms(progs["froxel"], False)
-check("cap: froxel billows keep the columns' matter", abs(carved_f - smooth_f) / smooth_f < 0.05, f"{carved_f:.1f} vs smooth {smooth_f:.1f} (keep {CAP_KEEP_DISC:.4f})")
+check("cap: froxel billows keep the columns' matter", abs(carved_f - smooth_f) / smooth_f < 0.05, f"{carved_f:.1f} vs smooth {smooth_f:.1f} (keep {CAP_KEEP:.4f})")
 fr = inject([grad])  # the far march below reads the Grad cap
 
 # ---------- 3. march: transmittance against exp(-tau) ----------

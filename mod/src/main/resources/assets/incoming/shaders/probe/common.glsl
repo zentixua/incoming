@@ -117,28 +117,51 @@ float probeBillow(sampler3D noise, vec3 u, float phase, float sharp, float keep)
     return mix(1.0, e / (max(g, 1e-6) * keep), sharp);
 }
 
-// ---- the cap's drawn kernel: the young cloud's (hero.glsl heroCapProfile, HERO_LOBES; ProbeMath.CAP_R, CAP_EDGE,
-// CAP_LOBES). A strike's cap layers draw as one plateau ellipsoid of radii PROBE_CAP_R times their joint sigmas (the same
-// second moment), its edge shifted by dome noise riding with the cap (presentation: billows; the matter is the ledger's).
-// A cap instance carries its billow phase plus PROBE_CAP_TAG.
+// ---- the cap's drawn kernel: the young cloud's (hero.glsl heroCapProfile, heroCapD, HERO_LOBES; ProbeMath.CAP_*). A
+// strike's cap layers draw together in cap radii PROBE_CAP_R times their joint sigmas: a ring under a dome by the cap's torus
+// share, a plateau with a smooth edge, its edge shifted by dome noise riding with the cap (presentation: billows; the matter
+// is the ledger's). A cap instance's billow phase (times 0.999) and torus share (hundredths) ride on PROBE_CAP_TAG; its
+// extinction and soot are per unit cap volume (ProbePass.place).
 const float PROBE_CAP_R = 2.29;
 const float PROBE_CAP_EDGE = 0.05;
 const float PROBE_CAP_LOBES = 0.32;
 const float PROBE_CAP_TAG = 2.0;
+const float PROBE_CAP_RING = 0.5;
+const float PROBE_CAP_DOME_Y = 0.35;
+const float PROBE_CAP_DOME_R = 0.8;
+const float PROBE_CAP_DOME_H = 0.65;
+
+// billow phase (x) and torus share (y) of a cap instance's tag
+vec2 probeCapTag(float w) {
+    float k = w - PROBE_CAP_TAG;
+    return vec2(fract(k) / 0.999, floor(k) / 100.0);
+}
 
 float probeCapProfile(float d) {
     return 1.0 - smoothstep(1.0 - PROBE_CAP_EDGE, 1.0, d);
 }
 
+float probeSmin(float a, float b, float k) {
+    float h = max(k - abs(a - b), 0.0) / k;
+    return min(a, b) - h * h * k * 0.25;
+}
+
+float probeCapD(float rho, float y, float torus) {
+    float a = PROBE_CAP_RING * torus, b = 1.0 - a;
+    float ring = length(vec2(rho - a, y)) / b;
+    float dome = length(vec2(rho / PROBE_CAP_DOME_R, (y - PROBE_CAP_DOME_Y * torus) / PROBE_CAP_DOME_H));
+    return probeSmin(ring, dome, 0.15 * torus + 1e-3);
+}
+
 // dome noise at un (offset in cap radii; two domes per cap radius) with a half-weight octave (hero.glsl heroDomes; the
-// mean keep it gives is ProbeMath.capKeepBall and capKeepDisc)
+// mean keep it gives is ProbeMath.capKeep)
 float probeCapLobes(sampler3D noise, vec3 un, float phase) {
     vec3 c = un * 0.25 + phase * vec3(7.31, 3.17, 5.71);
     return texture(noise, c).r - 0.5 + 0.5 * (texture(noise, c * 2.0 + vec3(0.41, 0.17, 0.83)).r - 0.5);
 }
 
-// the ray's parameter interval inside the cap's hard ellipsoid of radii (rh, rv, rh) about c, from o along d; empty: x > y
-vec2 probeCapChord(vec3 o, vec3 d, vec3 c, float rh, float rv) {
+// the ray's parameter interval inside the ellipsoid of radii (rh, rv, rh) about c, from o along d; empty: x > y
+vec2 probeEllipsoid(vec3 o, vec3 d, vec3 c, float rh, float rv) {
     vec3 p = (o - c) / vec3(rh, rv, rh);
     vec3 q = d / vec3(rh, rv, rh);
     float a = dot(q, q), b = dot(p, q), cc = dot(p, p) - 1.0;

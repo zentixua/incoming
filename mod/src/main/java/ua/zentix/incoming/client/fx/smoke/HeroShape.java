@@ -135,6 +135,11 @@ public final class HeroShape {
         return Math.min(a, b) - h * h * k * 0.25;
     }
 
+    /** The cap's torus share at cloud age {@code t} ({@link #torus}), for the smoke matter probe's cap kernel. */
+    public static double capTorus(CloudModel m, double t) {
+        return torus(m, t);
+    }
+
     /** Cap distance in normalised units (1 at the edge): ρ, y in cap radii (R, Rv). Same as {@code heroCapD}. */
     static double capDistance(double rho, double y, double torus) {
         double a = RING * torus, b = 1 - a;

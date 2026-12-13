@@ -188,16 +188,22 @@ The claim "GL 3.2 has no 3D targets" (`client-pall.md`) is wrong for rendering i
   (`keepDisc`): a column's profile across the screen is the eroded two-dimensional Gaussian (1.7 % under the smooth
   sum in `core_gl_check`). Smooth Gaussians with a coarse shared detail noise draw a blurred ball.
 - **The cap kernel.** A strike's cap layers (`PuffLedger.KIND` CAP, the young cloud's `SLOT_CAP` clumps; kinds never
-  join) draw together each frame as the young cloud draws its cap (`HeroShape`, `hero.glsl` `heroCapProfile`): one
-  plateau ellipsoid of radii 2.29 times the layers' joint sigmas (own sigma squared plus the spread of their centres per
-  axis: the same second moment), edge band 0.05, its edge shifted in and out by dome noise of amplitude 0.32 cap radii
-  (two domes per cap radius plus a half-weight octave, riding with the cap at its first layer's phase), divided by the
-  shift's mean keep (`ProbeMath.capKeepBall` in the cells, `capKeepDisc` on the screen: one shift per ray, where it
-  passes nearest the centre). The cells take the plateau's mean over eight sub-cell points; the froxels the exact chord
-  of the hard ellipsoid of the plateau's volume in each slice, lit by its chords toward and across the sun. A cap is
-  never haze. Measured on the Grad ledger at 20 s, the layers' own Gaussians drew the cap 0.73 as wide as 3.15.2 and
-  stacked it as a tall column over the stem; a plateau on each layer alone widens it only 1.10x (the width is the
-  layers' spread). Stem, wave dust and ground puffs keep the Gaussian kernel and its erosion.
+  join) draw together each frame as the young cloud draws its cap (`HeroShape`, `hero.glsl` `heroCapProfile`,
+  `heroCapD`): one plateau of radii 2.29 times the layers' joint sigmas (own sigma squared plus the spread of their
+  centres per axis: the same second moment), shaped as a ring of radius 0.5 times the torus share under a dome, the
+  share the young cloud's own roll-up (`HeroShape.capTorus`, 0.8 once rolled), edge band 0.05, its edge shifted in and
+  out by dome noise of amplitude 0.32 cap radii (two domes per cap radius plus a half-weight octave, riding with the cap
+  at its first layer's phase). Its matter is per unit cap volume (`ProbeMath.capVolume`), divided by the shift's mean
+  keep (`ProbeMath.capKeep`: the cells shift each point, the froxels each ray where it passes nearest the centre; both
+  keep a distance's mean over the shift). The cells take the kernel's mean over eight sub-cell points; the froxels
+  sixteen samples along the ray in each slice, lit by eight-sample depths toward and across the sun. A cap is never
+  haze. Measured on the Grad ledger at 20 s, the layers' own Gaussians drew the cap 0.73 as wide as 3.15.2 and stacked
+  it as a tall column over the stem; a plateau on each layer alone widens it only 1.10x (the width is the layers'
+  spread).
+- **The stem's top.** Stem clumps (`PuffLedger.KIND` CLOUD) keep the Gaussian kernel and its erosion, drawn with the
+  young cloud's stem top fade (`hero.glsl`: 1 - smoothstep(0.85, 1, h) along the stem) by their centre's share of the
+  strike's stem clump span (`ProbePass.stemFade`, presentation, as the young cloud). Without it the stem joined the cap
+  in one dark column where 3.15.2 shows a gap under the cap. Wave dust and ground puffs keep the Gaussian kernel.
 - **Froxels.** 512 x 288 x 64 (a 2.4 m column at 500 m in a 70 degree view: the Grad cap, sigma 3.8 m at 12 s, is
   1.56 of them; the handover takes the larger of a row and a column, every frame), depth slices exponential from 1 m to 4096 m (Frostbite's distribution). Each slice takes
   the puffs not in the clipmap and not in the haze; the fragment writes the slice's optical depth along the froxel

@@ -101,6 +101,8 @@ public final class SmokeProbe {
         boolean seen;
         /** Prunes in a row that found its guide done and no track listed (render thread). */
         int missed;
+        /** The cap's torus share at the latest sample (its drawn shape: {@code HeroShape.capTorus}); rolled up before the guide ends. */
+        double torus = TORUS_ROLLED;
 
         Strike(long id, long born, CloudModel model, ProbeSeeds.Look look, Guide guide, double floor) {
             this.id = id;
@@ -131,6 +133,7 @@ public final class SmokeProbe {
                 y = guide.y0 + c[1];
                 z = guide.z0 + c[2];
             }
+            torus = ua.zentix.incoming.client.fx.smoke.HeroShape.capTorus(model, a);
             double m = model.capMatterShare(a);
             albedo[0] = (float) (look.dustR() + (look.matterR() - look.dustR()) * Math.clamp(m, 0, 1));
             albedo[1] = (float) (look.dustG() + (look.matterG() - look.dustG()) * Math.clamp(m, 0, 1));
@@ -401,6 +404,15 @@ public final class SmokeProbe {
     }
 
     private static final float[] NO_ALBEDO = {0.7f, 0.7f, 0.7f};
+
+    /** A rolled-up cap's torus share ({@code HeroShape.TORUS_MAX}): a strike's cap shape when unknown. */
+    public static final double TORUS_ROLLED = 0.8;
+
+    /** Strike {@code id}'s cap torus share at its latest sample (the young cloud's cap shape). */
+    public static double torus(long id) {
+        Strike s = STRIKES.get(id);
+        return s == null ? TORUS_ROLLED : s.torus;
+    }
 
     /** The floor under strike {@code id} (its server-measured surface), or the eye's sea level when unknown. */
     public static double floor(long id) {

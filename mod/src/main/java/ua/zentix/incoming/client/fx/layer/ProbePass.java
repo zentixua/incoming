@@ -82,9 +82,20 @@ public final class ProbePass {
     private static float keep = 1;
     /** The same over a Gaussian disc, for the froxels ({@link ProbeMath#keepDisc}). */
     private static float keepDisc = 1;
-    /** The cap kernel's edge shift: its mean keep in the cells and on the screen ({@link ProbeMath#capKeepBall}, {@link ProbeMath#capKeepDisc}). */
-    private static float capKeep = 1, capKeepDisc = 1;
-    private static final float CAP_VOLUME = (float) ProbeMath.capVolume();
+    /** The cap kernel's edge shift: its mean keep at full roll-up ({@link ProbeMath#capKeep}). */
+    private static float capKeep = 1;
+    /** The unit cap's volume by torus share 0, 0.1 ... 1 ({@link ProbeMath#capVolume}). */
+    private static final double[] CAP_VOLUME = new double[11];
+
+    static {
+        for (int i = 0; i < CAP_VOLUME.length; i++) CAP_VOLUME[i] = ProbeMath.capVolume(i / 10.0);
+    }
+
+    static double capVolume(double torus) {
+        double f = Math.clamp(torus, 0, 1) * 10;
+        int i = (int) Math.min(9, Math.floor(f));
+        return CAP_VOLUME[i] + (CAP_VOLUME[i + 1] - CAP_VOLUME[i]) * (f - i);
+    }
     /** This frame's air ({@code NukePall.air}): air (4), airlight sky (3), fog and render distance (4). */
     private static final float[] AIR = new float[11];
     private static int fillFbo, marchFbo, resolveFbo, reduceFbo;
@@ -258,6 +269,17 @@ public final class ProbePass {
         java.util.List<double[]> wide = new java.util.ArrayList<>();
         double[][] caps = new double[share.length][];
         float[] p = s.puffs();
+        // a strike's stem clumps span its stem from foot to top: the heights of their centres
+        double[] stemLo = new double[share.length], stemHi = new double[share.length];
+        java.util.Arrays.fill(stemLo, Double.POSITIVE_INFINITY);
+        java.util.Arrays.fill(stemHi, Double.NEGATIVE_INFINITY);
+        for (int i = 0; i < s.count(); i++) {
+            int o = i * PuffLedger.STRIDE, seed = (int) p[o + PuffLedger.HEAVY];
+            if (p[o + PuffLedger.KIND] != PuffLedger.CLOUD || seed >= share.length) continue;
+            double y = p[o + PuffLedger.Y] + p[o + PuffLedger.VY] * dtS;
+            stemLo[seed] = Math.min(stemLo[seed], y);
+            stemHi[seed] = Math.max(stemHi[seed], y);
+        }
         for (int i = 0; i < s.count(); i++) {
             int o = i * PuffLedger.STRIDE;
             int seed = (int) p[o + PuffLedger.HEAVY];
@@ -294,7 +316,15 @@ public final class ProbePass {
                 c[9] += e * sv * sv;
                 continue;
             }
-            place(f, fwd, wide, s, eye.y, seed, x, y, z, sh, sv, e, soot, noise);
+            if (p[o + PuffLedger.KIND] == PuffLedger.CLOUD && seed < share.length) {
+                // presentation: the young cloud's stem fades over the top 15 % of its length under the cap (hero.glsl
+                // heroStemAt: 1 - smoothstep(0.85, 1, h)); the probe's stem clumps draw by the same share of their span
+                double fade = stemFade(y + eye.y, stemLo[seed], stemHi[seed]);
+                if (fade <= 0) continue;
+                e *= fade;
+                soot *= fade;
+            }
+            place(f, fwd, wide, s, eye.y, seed, x, y, z, sh, sv, e, soot, noise, e);
         }
         for (int seed = 0; seed < caps.length; seed++) {
             double[] c = caps[seed];
@@ -304,7 +334,9 @@ public final class ProbePass {
             // second moment)
             double vx = Math.max(c[5] / w - x * x, 0), vy = Math.max(c[6] / w - y * y, 0), vz = Math.max(c[7] / w - z * z, 0);
             double sh = Math.sqrt(c[8] / w + 0.5 * (vx + vz)), sv = Math.sqrt(c[9] / w + vy);
-            place(f, fwd, wide, s, eye.y, seed, x, y, z, sh, sv, w, c[1], c[10] + CAP_TAG);
+            // the young cloud's cap shape: its torus share in the tag's whole part (hundredths), the matter per unit cap volume
+            double torus = SmokeProbe.torus(s.ids()[seed]), v = capVolume(torus);
+            place(f, fwd, wide, s, eye.y, seed, x, y, z, sh, sv, w / v, c[1] / v, CAP_TAG + Math.round(torus * 100) + 0.999 * c[10], w);
         }
         wide.sort((a, b) -> Double.compare(b[5], a[5]));
         for (int i = 0; i < wide.size(); i++) {
@@ -326,9 +358,19 @@ public final class ProbePass {
 
 
 
+    /** The young cloud's stem top fade at height {@code y} of a stem whose clumps span {@code lo} to {@code hi}. */
+    static double stemFade(double y, double lo, double hi) {
+        if (!(hi - lo > 1e-6)) return 1;
+        double t = Math.clamp(((y - lo) / (hi - lo) - 0.85) / 0.15, 0, 1);
+        return 1 - t * t * (3 - 2 * t);
+    }
+
     /** Sums per strike's cap: extinction, soot, first and second moments of the centres, sigma moments, billow phase. */
     private static final int CAP_SUMS = 11;
-    /** Added to a cap instance's billow phase: the shaders draw it with the cap kernel ({@code common.glsl} PROBE_CAP_TAG). */
+    /**
+     * Added to a cap instance's billow phase (times 0.999) with its torus share in hundredths: the shaders draw it with the
+     * cap kernel ({@code common.glsl} PROBE_CAP_TAG, probeCapTag); its extinction and soot are per unit cap volume.
+     */
     static final double CAP_TAG = 2;
 
     /**
@@ -336,7 +378,7 @@ public final class ProbePass {
      * Gaussians only: a cap keeps its kernel in the froxels), else the froxels.
      */
     private static void place(Frame f, Vector3f fwd, java.util.List<double[]> wide, SmokeProbe.Snapshot s, double eyeY, int seed, double x, double y,
-                              double z, double sh, double sv, double e, double soot, double noise) {
+                              double z, double sh, double sv, double e, double soot, double noise, double whole) {
         int level = -1;
         for (int k = 0; k < LEVELS && level < 0; k++) {
             double c = CELL[k], lo = 0, hi = CELLS * c;
@@ -350,7 +392,7 @@ public final class ProbePass {
             int s0 = (int) Math.max(0, Math.floor((qy - 4 * sv - c) / c)), s1 = (int) Math.min(CELLS - 1, Math.floor((qy + 4 * sv + c) / c));
             for (int b = s0 / SLAB; b <= s1 / SLAB; b++) put(f.slabs[level], f.slabCount[level], b, qx, qy, qz, sh, sv, e, soot, noise);
             f.inClip++;
-            f.eClip += e;
+            f.eClip += whole;
             f.outer = Math.max(f.outer, level);
             return;
         }
@@ -449,7 +491,6 @@ public final class ProbePass {
         GL20.glUniform1f(GL20.glGetUniformLocation(fill, "Keep"), keep);
         boolean flatNear = DIAG.contains("flatNear");
         GL20.glUniform1f(GL20.glGetUniformLocation(fill, "Billows"), flatNear ? 0 : 1);
-        GL20.glUniform1f(GL20.glGetUniformLocation(fill, "CapVolume"), CAP_VOLUME);
         GL20.glUniform1f(GL20.glGetUniformLocation(fill, "CapKeep"), flatNear ? 1 : capKeep);
         bind3D(14, noise, "Noise", fill);
         for (int k = 0; k < LEVELS; k++) {
@@ -506,8 +547,7 @@ public final class ProbePass {
         GL20.glUniform1f(GL20.glGetUniformLocation(froxel, "Keep"), keepDisc);
         boolean flatFar = DIAG.contains("flatFar");
         GL20.glUniform1f(GL20.glGetUniformLocation(froxel, "Billows"), flatFar ? 0 : 1);
-        GL20.glUniform1f(GL20.glGetUniformLocation(froxel, "CapVolume"), CAP_VOLUME);
-        GL20.glUniform1f(GL20.glGetUniformLocation(froxel, "CapKeep"), flatFar ? 1 : capKeepDisc);
+        GL20.glUniform1f(GL20.glGetUniformLocation(froxel, "CapKeep"), flatFar ? 1 : capKeep);
         bind3D(14, noise, "Noise", froxel);
         int depths = GL20.glGetUniformLocation(froxel, "Depths");
         for (int s = 0; s < FZ; s++) {
@@ -786,8 +826,7 @@ public final class ProbePass {
             noise = noiseTexture(nz);
             keep = (float) ProbeMath.keepBall(nz);
             keepDisc = (float) ProbeMath.keepDisc(nz);
-            capKeep = (float) ProbeMath.capKeepBall(nz);
-            capKeepDisc = (float) ProbeMath.capKeepDisc(nz);
+            capKeep = (float) ProbeMath.capKeep(nz, SmokeProbe.TORUS_ROLLED);
             fillFbo = GL30.glGenFramebuffers();
             GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, fillFbo);
             // every slice zero once: guard slices stay zero, filled slices are cleared when written

@@ -56,8 +56,9 @@ class ProbeMathTest {
      * extinction at any phase: the integral over the ball stays the Gaussian's within 3 %.
      */
     /**
-     * The cap kernel is the young cloud's (HeroShape.BALL_SIGMAS, EDGE, LOBES): its plateau at CAP_R sigmas holds a Gaussian's
-     * second moment per axis, and the edge shift's mean keep stays near 1 (a shift, not a thinning).
+     * The cap kernel is the young cloud's (HeroShape.BALL_SIGMAS, EDGE, LOBES): its ball plateau at CAP_R sigmas holds a
+     * Gaussian's second moment per axis, the unit ball's volume is 4/3 pi less the edge band, and the edge shift's mean keep
+     * stays near 1 (a shift, not a thinning) for the ball and the rolled-up ring.
      */
     @Test
     void capKernelHoldsTheGaussiansSecondMoment() {
@@ -68,11 +69,12 @@ class ProbeMathTest {
             m2 += w * d * d / 3;
         }
         assertEquals(1, ProbeMath.CAP_R * ProbeMath.CAP_R * m2 / m0, 0.01, "<x^2> / sigma^2");
-        assertEquals(4 * Math.PI * m0, ProbeMath.capVolume(), 1e-6);
+        assertEquals(4 * Math.PI * m0, ProbeMath.capVolume(0), 0.02 * 4 * Math.PI * m0);
         byte[] noise = ProbeMath.noise();
-        double ball = ProbeMath.capKeepBall(noise), disc = ProbeMath.capKeepDisc(noise);
-        assertTrue(ball > 0.97 && ball < 1.08, "keep in the cells " + ball);
-        assertTrue(disc > 0.97 && disc < 1.08, "keep on the screen " + disc);
+        for (double torus : new double[] {0, 0.8}) {
+            double keep = ProbeMath.capKeep(noise, torus);
+            assertTrue(keep > 0.95 && keep < 1.1, "keep at torus " + torus + ": " + keep);
+        }
     }
 
     @Test

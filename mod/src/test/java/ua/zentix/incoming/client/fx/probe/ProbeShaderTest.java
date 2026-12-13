@@ -37,6 +37,21 @@ class ProbeShaderTest {
         for (String c : new String[] {"LUMA", "CROSS", "AIR_HEIGHTS"}) assertEquals(constant(pall, "PALL_" + c), constant(probe, "PROBE_" + c), c);
     }
 
+    /** The probe's cap shape is the young cloud's (hero.glsl heroSmin, heroCapD, heroCapProfile renamed). */
+    @Test
+    void probeCapShapeIsTheYoungClouds() throws IOException {
+        String hero = read("include/hero.glsl"), probe = read("probe/common.glsl");
+        String[][] pairs = {{"heroSmin", "probeSmin"}, {"heroCapD", "probeCapD"}};
+        for (String[] p : pairs) {
+            String expected = function(hero, p[0]);
+            for (String[] r : pairs) expected = expected.replaceAll("\\b" + r[0] + "\\(", r[1] + "(");
+            expected = expected.replace("HERO_RING", "PROBE_CAP_RING").replace("HERO_DOME_", "PROBE_CAP_DOME_");
+            assertEquals(expected, function(probe, p[1]), p[1]);
+        }
+        for (String c : new String[] {"RING", "DOME_Y", "DOME_R", "DOME_H"})
+            assertEquals(constant(hero, "HERO_" + c), constant(probe, "PROBE_CAP_" + c), c);
+    }
+
     private static String constant(String src, String name) {
         int at = src.indexOf(name + " = ");
         assertTrue(at >= 0, name);

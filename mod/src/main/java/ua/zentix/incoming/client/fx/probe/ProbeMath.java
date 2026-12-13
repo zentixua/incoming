@@ -151,12 +151,15 @@ public final class ProbeMath {
     }
 
     /**
-     * The cap's drawn kernel: the young cloud's ({@code HeroShape.capProfile}, {@code hero.glsl} heroCapProfile and
-     * HERO_LOBES). A strike's cap layers are drawn together as one plateau ellipsoid of radii {@link #CAP_R} times their
-     * joint sigmas (the Gaussian's second moment per axis), its edge band {@link #CAP_EDGE} of the radius, the edge shifted
-     * in and out by dome noise of amplitude {@link #CAP_LOBES} radii (presentation: billows; the matter is the ledger's).
+     * The cap's drawn kernel: the young cloud's ({@code HeroShape.capProfile}, {@code capDistance}, {@code hero.glsl}
+     * heroCapProfile, heroCapD and HERO_LOBES). A strike's cap layers are drawn together in cap radii {@link #CAP_R} times
+     * their joint sigmas: a ring under a dome by the cap's torus share (a ball at 0), its edge band {@link #CAP_EDGE} of the
+     * radius, the edge shifted in and out by dome noise of amplitude {@link #CAP_LOBES} radii (presentation: billows; the
+     * matter is the ledger's).
      */
     public static final double CAP_R = 2.29, CAP_EDGE = 0.05, CAP_LOBES = 0.32;
+    /** The ring's radius at full roll-up and the dome over it, in cap radii ({@code HeroShape.RING}, {@code DOME_*}). */
+    public static final double CAP_RING = 0.5, CAP_DOME_Y = 0.35, CAP_DOME_R = 0.8, CAP_DOME_H = 0.65;
 
     /** Plateau profile at normalised distance d: 1 inside, a smoothstep over the edge band to 0 at 1. */
     public static double capProfile(double d) {
@@ -164,15 +167,35 @@ public final class ProbeMath {
         return 1 - u * u * (3 - 2 * u);
     }
 
-    /** Volume of the unit plateau: the integral of {@link #capProfile} over the unit ball's space. */
-    public static double capVolume() {
-        double v = 0, dr = 1e-4;
-        for (double d = dr / 2; d < 1; d += dr) v += capProfile(d) * 4 * Math.PI * d * d * dr;
-        return v;
+    /** Cap distance (1 at the edge) at rho, y in cap radii for torus share {@code torus}: the ring and the dome, smoothly joined. */
+    public static double capDistance(double rho, double y, double torus) {
+        double a = CAP_RING * torus, b = 1 - a;
+        double ring = Math.hypot(rho - a, y) / b;
+        double dome = Math.hypot(rho / CAP_DOME_R, (y - CAP_DOME_Y * torus) / CAP_DOME_H);
+        double k = 0.15 * torus + 1e-3, h = Math.max(k - Math.abs(ring - dome), 0) / k;
+        return Math.min(ring, dome) - h * h * k * 0.25;
+    }
+
+    private static final int GRID = 64;
+    private static final double SPAN = 1.6;
+
+    /** Volume of the unit cap (in R^2 Rv) at torus share {@code torus}, with the profile read at {@code d - shift(d)}. */
+    private static double capIntegral(double torus, java.util.function.DoubleUnaryOperator profile) {
+        double sum = 0, h = 2 * SPAN / GRID;
+        for (int i = 0; i < GRID; i++) for (int j = 0; j < GRID; j++) for (int l = 0; l < GRID; l++) {
+            double x = -SPAN + (i + 0.5) * h, y = -SPAN + (j + 0.5) * h, z = -SPAN + (l + 0.5) * h;
+            sum += profile.applyAsDouble(capDistance(Math.hypot(x, z), y, torus));
+        }
+        return sum * h * h * h;
+    }
+
+    /** Volume of the unit cap at torus share {@code torus} (in R^2 Rv). */
+    public static double capVolume(double torus) {
+        return capIntegral(torus, ProbeMath::capProfile);
     }
 
     /**
-     * Dome noise samples ({@code common.glsl} probeCapLobes: a tap and a half-weight octave at twice the frequency), the
+     * Dome noise samples ({@code common.glsl} probeCapLobes: a tap and a half-weight octave at twice the frequency); the
      * edge moves out by {@code 2 * CAP_LOBES * lobes} cap radii (the profile is read at {@code d - 2 * CAP_LOBES * lobes}).
      */
     static double[] lobes(byte[] noise) {
@@ -186,28 +209,27 @@ public final class ProbeMath {
         return v;
     }
 
-    /** The edge-shifted plateau's mean matter over its own (the fill shifts each point's distance by its local noise). */
-    public static double capKeepBall(byte[] noise) {
-        double[] l = lobes(noise);
-        double kept = 0, all = 0, dr = 0.002;
-        for (double d = dr / 2; d < 2; d += dr) {
-            double e = 0;
-            for (double v : l) e += capProfile(d - 2 * CAP_LOBES * v);
-            kept += e / l.length * d * d * dr;
-            all += capProfile(d) * d * d * dr;
-        }
-        return kept / all;
-    }
-
     /**
-     * The same for the froxels: one shift per ray (the noise where the ray passes nearest the centre) scales the radius
-     * the ray crosses by {@code s = 1 + 2 * CAP_LOBES * lobes}, so the screen's mean column holds the mean of s^3.
+     * The edge-shifted cap's mean matter over its own at torus share {@code torus}: the cells shift each point's distance
+     * by the noise there, the froxels each ray's by the noise where it passes nearest the centre; either way a distance d
+     * keeps the profile's mean over the shift's distribution.
      */
-    public static double capKeepDisc(byte[] noise) {
+    public static double capKeep(byte[] noise, double torus) {
         double[] l = lobes(noise);
-        double e = 0;
-        for (double v : l) e += Math.pow(Math.max(1 + 2 * CAP_LOBES * v, 0), 3);
-        return e / l.length;
+        int n = 1200;
+        double step = 2.0 / n;
+        double[] mean = new double[n + 1];
+        for (int i = 0; i <= n; i++) {
+            double d = i * step, e = 0;
+            for (double v : l) e += capProfile(d - 2 * CAP_LOBES * v);
+            mean[i] = e / l.length;
+        }
+        double kept = capIntegral(torus, d -> {
+            double f = Math.min(d / step, n - 1e-9);
+            int i = (int) f;
+            return mean[i] + (mean[i + 1] - mean[i]) * (f - i);
+        });
+        return kept / capVolume(torus);
     }
 
     private static double trilinear(byte[] t, int n, double x, double y, double z) {

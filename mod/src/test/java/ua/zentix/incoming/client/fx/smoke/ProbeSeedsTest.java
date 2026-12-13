@@ -298,11 +298,27 @@ class ProbeSeedsTest {
         }
     }
 
-    /** The probe draws a strike's cap with the young cloud's cap kernel: the same plateau radius, edge band and billow amplitude. */
+    /**
+     * The probe draws a strike's cap with the young cloud's cap kernel: the same plateau radius, edge band, billow amplitude,
+     * ring under a dome and torus share.
+     */
     @Test
     void probeCapKernelIsTheYoungClouds() {
         assertEquals(HeroShape.BALL_SIGMAS, ua.zentix.incoming.client.fx.probe.ProbeMath.CAP_R);
         assertEquals(HeroShape.EDGE, ua.zentix.incoming.client.fx.probe.ProbeMath.CAP_EDGE);
         assertEquals(HeroShape.LOBES, ua.zentix.incoming.client.fx.probe.ProbeMath.CAP_LOBES);
+        assertEquals(HeroShape.RING, ua.zentix.incoming.client.fx.probe.ProbeMath.CAP_RING);
+        assertEquals(HeroShape.DOME_Y, ua.zentix.incoming.client.fx.probe.ProbeMath.CAP_DOME_Y);
+        assertEquals(HeroShape.DOME_R, ua.zentix.incoming.client.fx.probe.ProbeMath.CAP_DOME_R);
+        assertEquals(HeroShape.DOME_H, ua.zentix.incoming.client.fx.probe.ProbeMath.CAP_DOME_H);
+        assertEquals(HeroShape.TORUS_MAX, ua.zentix.incoming.client.fx.probe.SmokeProbe.TORUS_ROLLED);
+        for (double torus : new double[] {0, 0.4, 0.8})
+            for (double rho = 0; rho < 1.3; rho += 0.07)
+                for (double y = -1.2; y < 1.2; y += 0.09)
+                    assertEquals(HeroShape.capDistance(rho, y, torus),
+                            ua.zentix.incoming.client.fx.probe.ProbeMath.capDistance(rho, y, torus), 1e-12);
+        for (double torus : new double[] {0, 0.8})
+            assertEquals(HeroShape.capVolume(torus), ua.zentix.incoming.client.fx.probe.ProbeMath.capVolume(torus),
+                    0.02 * HeroShape.capVolume(torus));
     }
 }
