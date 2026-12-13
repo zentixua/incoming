@@ -140,7 +140,7 @@ public final class ProbeMath {
         double[] v = new double[samples];
         java.util.Random r = new java.util.Random(7);
         for (int i = 0; i < samples; i++) v[i] = trilinear(noise, n, r.nextDouble() * n, r.nextDouble() * n, r.nextDouble() * n);
-        double kept = 0, all = 0, dr = 0.01;
+        double kept = 0, all = 0, dr = 0.02;
         for (double x = dr / 2; x < 6; x += dr) {
             double g = Math.exp(-0.5 * x * x), w = Math.pow(x, dims - 1) * dr, e = 0;
             for (double nv : v) e += erode(g, nv, ERODE);

@@ -97,6 +97,8 @@ public final class SmokeProbe {
         double x, y, z, share;
         /** The cap dust's albedo w' at the latest sample (its colour mixes target matter and lifted dust by the model's share). */
         final float[] albedo = new float[3];
+        /** A snapshot listed it once: only then can its absence mean its puffs are gone (render thread). */
+        boolean seen;
 
         Strike(long id, long born, CloudModel model, ProbeSeeds.Look look, Guide guide, double floor) {
             this.id = id;
@@ -219,12 +221,15 @@ public final class SmokeProbe {
         Snapshot snap = LATEST.get();
         if (snap.gen() != gen) return;
         java.util.Set<Long> listed = new java.util.HashSet<>();
+        boolean behind = false;
         for (long id : snap.ids()) {
-            // a strike behind the clock is listed without its id: prune another time
-            if (id == PuffLedger.BEHIND) return;
-            listed.add(id);
+            if (id == PuffLedger.BEHIND) behind = true;
+            else listed.add(id);
         }
-        STRIKES.values().removeIf(s -> s.guide == null && now - s.born > Math.round((ProbeSeeds.START + 30) * 20) && !listed.contains(s.id));
+        for (Strike s : STRIKES.values()) if (listed.contains(s.id)) s.seen = true;
+        // a strike behind the clock is listed without its id: prune another time
+        if (behind) return;
+        STRIKES.values().removeIf(s -> s.seen && s.guide == null && now - s.born > Math.round((ProbeSeeds.START + 30) * 20) && !listed.contains(s.id));
     }
 
     /** Guide sampling budget per client tick, ns (a sample costs 0.05-0.1 ms warm). */

@@ -221,7 +221,7 @@ def keep_ball(nz, dims=3):
         w = np.prod(np.where(d == 1, f, 1 - f), axis=1)
         j = (i + d) % 32
         vals += w * nz[j[:, 2], j[:, 1], j[:, 0]] / 255.0
-    r = np.arange(0.005, 6, 0.01)
+    r = np.arange(0.01, 6, 0.02)
     gg = np.exp(-0.5 * r * r)
     cut = 0.5 * (1 - vals)
     e = np.clip((gg[:, None] - cut[None, :]) / np.maximum(1 - cut[None, :], 1e-3), 0, 1).mean(axis=1)

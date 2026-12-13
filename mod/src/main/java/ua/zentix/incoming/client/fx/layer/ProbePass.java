@@ -421,7 +421,8 @@ public final class ProbePass {
         float sx = (float) Math.sqrt(viewProjection.m00() * viewProjection.m00() + viewProjection.m10() * viewProjection.m10() + viewProjection.m20() * viewProjection.m20());
         float sy = (float) Math.sqrt(viewProjection.m01() * viewProjection.m01() + viewProjection.m11() * viewProjection.m11() + viewProjection.m21() * viewProjection.m21());
         GL20.glUniform2f(GL20.glGetUniformLocation(froxel, "ProjScale"), sx, sy);
-        GL20.glUniform1f(GL20.glGetUniformLocation(froxel, "PixelAngle"), 2f / (sy * FY));
+        // the handover's froxel size: the larger of a row and a column
+        GL20.glUniform1f(GL20.glGetUniformLocation(froxel, "PixelAngle"), (float) SmokeProbe.froxelPerM);
         GL20.glUniform3f(GL20.glGetUniformLocation(froxel, "SunDir"), sun.x(), sun.y(), sun.z());
         GL20.glUniform1f(GL20.glGetUniformLocation(froxel, "Keep"), keepDisc);
         GL20.glUniform1f(GL20.glGetUniformLocation(froxel, "Billows"), 1);
@@ -694,9 +695,10 @@ public final class ProbePass {
             clip = texture3D(CELLS, CELLS, STACK, GL30.GL_RG16F, GL30.GL_RG, GL11.GL_LINEAR, GL12.GL_CLAMP_TO_EDGE);
             froxels = texture3D(FX, FY, FZ, GL30.GL_RGBA16F, GL11.GL_RGBA, GL11.GL_LINEAR, GL12.GL_CLAMP_TO_EDGE);
             roomTex = texture3D(SmokeProbe.ROOM_X, SmokeProbe.ROOM_Z, SmokeProbe.ROOM_Y, GL30.GL_R8, GL11.GL_RED, GL11.GL_NEAREST, GL12.GL_CLAMP_TO_EDGE);
-            noise = noiseTexture();
-            keep = (float) ProbeMath.keepBall(ProbeMath.noise());
-            keepDisc = (float) ProbeMath.keepDisc(ProbeMath.noise());
+            byte[] nz = ProbeMath.noise();
+            noise = noiseTexture(nz);
+            keep = (float) ProbeMath.keepBall(nz);
+            keepDisc = (float) ProbeMath.keepDisc(nz);
             fillFbo = GL30.glGenFramebuffers();
             GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, fillFbo);
             // every slice zero once: guard slices stay zero, filled slices are cleared when written
@@ -781,9 +783,8 @@ public final class ProbePass {
     }
 
     /** The probe's tiling value noise ({@link ProbeMath#noise}), R8. */
-    private static int noiseTexture() {
+    private static int noiseTexture(byte[] v) {
         int n = ProbeMath.NOISE_N;
-        byte[] v = ProbeMath.noise();
         ByteBuffer b = MemoryUtil.memAlloc(v.length);
         b.put(v).flip();
         int t = GL11.glGenTextures();

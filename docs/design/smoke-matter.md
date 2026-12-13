@@ -63,7 +63,7 @@ conserves; mass follows by the bins' mass extinction efficiencies.
 |---|---|---|
 | Wind | `Wind.at(gameTime).at(h, alpha_D)` x direction | neutral D profile (the stability class needs historical rain and sun: not observer-independent on a seek) |
 | Guided phase | from 2 s to t_e = min(60 s, model life): the puffs are the young cloud's clumps (below) | samples every 2 s, linear between |
-| Rise | free: a cloud clump rises at its young cloud's thermal rise (`CloudModel.height` slope, carried in the guide every 2 s); ground dust and heavy puffs do not rise | a seed without a guide: w0 exp(-age / 20 s) (est.); with the 20 s decay freed puffs hung 60 m under the young cloud at 120 s |
+| Rise | free: a cloud clump rises at its young cloud's thermal rise (`CloudModel.height` slope, carried in the guide every 2 s); ground dust and heavy puffs do not rise | a seed without a guide: w0 exp(-age / 20 s) (est.); a fixed decay leaves freed puffs far under the young cloud by 120 s |
 | Thinning | free: each puff's matter keeps the young cloud's shown share (`CloudModel.shown`: the measured exp(-L u^n) thinning toward the visible end, cap law for cloud clumps, ground law for ground dust) | without it the puffs held twice the young cloud's extinction at 120 s (`ProbeSeedsTest.freedPuffsFollowTheYoungCloudsThinningAndRise`: extinction, height, spread within 5-10 % at 90 and 120 s; spread 16 % wide at 180 s, the free growth stays linear) |
 | Spread | free: d sigma / dt per puff = its clump's growth over the last guided interval (the young cloud's own rate continues) | a puff without one: a_h 0.5 m/s, a_v 0.15 m/s (Gifford 1982, est.); sigma_v <= 400 m |
 | Settling | per bin Stokes speed | soot 0, fine (10 um) 0.003 m/s, coarse (100 um) 0.30 m/s |
@@ -134,9 +134,11 @@ around the eye (the 1 m level), uploaded per 16^3 section like `Solids`; section
   70 degrees, more with a wider field of view, less with zoom; the larger of a row and a column). 1.56: a layer widens a
   Gaussian by its cell average (w^2 / 12) and its linear read (w^2 / 6), so 1.56 cells draw it 5 % wider, half the far
   gate. Clipmap (1/2/4 m inside 0.9 x 64/128/256 m): 3 cells, where the puffs' billows are drawn in full (section 9);
-  a clipmap cell is many pixels wide there (2 m at 90 m: 13 px of 720), and puffs handed over sooner drew a smooth
-  blurred ball where the young cloud drew billows. The young cloud hands over from that age t_0 (linear between samples)
-  over T = clamp(0.25 t_0, 2, 5) s by smoothstep h(t). Drawn = (1 - h) young + h puffs; while guided the puffs are the
+  a clipmap cell is many pixels wide there (2 m at 90 m: 13 px of 720), and puffs handed over sooner draw a smooth
+  blurred ball where the young cloud draws billows. The young cloud hands over from that age t_0 (linear between samples)
+  over T = clamp(0.25 t_0, 2, 5) s by smoothstep h(t). The layer is chosen here by distance, while the frame's collect
+  chooses it by whether the box fits the clipmap: a cloud near a level's edge can start the handover a little early or late.
+  Drawn = (1 - h) young + h puffs; while guided the puffs are the
   young cloud's own clumps and matter, so the drawn extinction and column tau are conserved
   (`ProbeSeedsTest.guidedPuffsAreTheYoungCloudsClumpsBetweenSamples`: within 5 % between samples). Measured (standard
   air, 70 degrees, `ProbeSeedsTest.handoverStartsWellBeforeTwentySeconds`): the cruise missile at 2 s from every distance
@@ -182,7 +184,7 @@ The claim "GL 3.2 has no 3D targets" (`client-pall.md`) is wrong for rendering i
   sixteen clumps 1594 vs 1599 m^2; `ProbeMathTest` within 3 % at any phase). Billows fade in from 1.5 to 3 cells per
   sigma; below that the cell mean stays exact. The froxels erode at the ray's densest point with the disc keep
   (`keepDisc`): a column's profile across the screen is the eroded two-dimensional Gaussian (1.7 % under the smooth
-  sum in `core_gl_check`). Smooth Gaussians with a 32 m detail noise drew a blurred ball (harness, a81917b).
+  sum in `core_gl_check`). Smooth Gaussians with a coarse shared detail noise draw a blurred ball.
 - **Froxels.** 512 x 288 x 64 (a 2.4 m column at 500 m in a 70 degree view: the Grad cap, sigma 3.8 m at 12 s, is
   1.56 of them; the handover takes the larger of a row and a column, every frame), depth slices exponential from 1 m to 4096 m (Frostbite's distribution). Each slice takes
   the puffs not in the clipmap and not in the haze; the fragment writes the slice's optical depth along the froxel
@@ -202,7 +204,7 @@ The claim "GL 3.2 has no 3D targets" (`client-pall.md`) is wrong for rendering i
   the drawn strikes' cap dust albedo. Depths: clipmap taps toward the sun (4 to 50 m), away from it, up and down (2 to
   20 m); froxels their slice sums (vertical paths take the sun's slab); haze half its depth each way. Checked against
   the law in `core_gl_check.py` (a thick Grad cap from 500 m: radiance 0.256 vs 0.255, sunlit top over underside 1.34
-  vs 1.37). Single scattering with a flat ambient drew the puffs dark grey (harness, 146228c). Room interiors draw their box-model extinction; a block holding gas on all three axes holds none.
+  vs 1.37). Single scattering with a flat ambient draws the puffs dark grey. Room interiors draw their box-model extinction; a block holding gas on all three axes holds none.
 - **Temporal resolve.** Reproject by the previous view-projection at the march depth, clamp to the 3x3 neighbourhood,
   blend 0.85 history; history from off-screen is dropped (no depth rejection in the probe: the 3x3 clamp limits ghosts). The composite upsamples bilinearly (a
   depth-aware upsample is a stage 3 item if the close gate shows edge halos) and draws after the heat pass, before the

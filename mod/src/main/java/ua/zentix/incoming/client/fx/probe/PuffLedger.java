@@ -294,7 +294,7 @@ public final class PuffLedger {
                     int a = i * STRIDE;
                     for (int j = 0; j < count; j++) {
                         int b = j * STRIDE;
-                        if (j == i || rows[a + HEAVY] != rows[b + HEAVY]) continue;
+                        if (j == i || rows[a + HEAVY] != rows[b + HEAVY] || rows[a + GROUND] != rows[b + GROUND]) continue;
                         double d = (sq(rows[a + X] - rows[b + X]) + sq(rows[a + Y] - rows[b + Y]) + sq(rows[a + Z] - rows[b + Z])) / sq(rows[a + SH] + rows[b + SH]);
                         if (d < dist[i]) {
                             dist[i] = d;
@@ -416,7 +416,8 @@ public final class PuffLedger {
             for (int i = 0; i < count; i++) {
                 for (int j = i + 1; j < count; j++) {
                     int a = i * STRIDE, b = j * STRIDE;
-                    if (rows[a + AGE] < MERGE_AGE || rows[b + AGE] < MERGE_AGE || rows[a + HEAVY] != rows[b + HEAVY]) continue;
+                    if (rows[a + AGE] < MERGE_AGE || rows[b + AGE] < MERGE_AGE || rows[a + HEAVY] != rows[b + HEAVY]
+                            || rows[a + GROUND] != rows[b + GROUND]) continue;
                     double dx = rows[a + X] - rows[b + X], dy = rows[a + Y] - rows[b + Y], dz = rows[a + Z] - rows[b + Z];
                     double near = MERGE_NEAR * Math.min(rows[a + SH], rows[b + SH]);
                     if (dx * dx + dy * dy + dz * dz < near * near) {
