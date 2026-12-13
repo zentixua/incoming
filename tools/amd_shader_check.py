@@ -211,10 +211,9 @@ def expand(source, dirs, seen=None):
 
 
 # Raw GL programs outside Minecraft's shader JSON (the smoke probe's ProbePass): name -> (vertex, fragment) in probe/,
-# with "#include common" replaced by probe/common.glsl, exactly as ProbePass.init builds them
+# with "#include common" and "#include bricks" replaced by probe/common.glsl and probe/bricks.glsl, exactly as
+# ProbePass.source builds them
 RAW = {
-    "probe/fill": ("fill.vsh", "fill.fsh"),
-    "probe/froxel": ("froxel.vsh", "froxel.fsh"),
     "probe/march": ("quad.vsh", "march.fsh"),
     "probe/resolve": ("quad.vsh", "resolve.fsh"),
     "probe/composite": ("quad.vsh", "composite.fsh"),
@@ -234,8 +233,11 @@ def programs(tree):
 def sources(tree, mc, name, kind):
     """(vertex, fragment) text of a program."""
     if kind == "raw":
-        common = (tree / "probe" / "common.glsl").read_text() if (tree / "probe" / "common.glsl").exists() else ""
-        return [(tree / "probe" / f).read_text().replace("#include common", common) for f in RAW[name]]
+        def part(f):
+            return (tree / "probe" / f).read_text() if (tree / "probe" / f).exists() else ""
+
+        common, bricks = part("common.glsl"), part("bricks.glsl")
+        return [part(f).replace("#include common", common).replace("#include bricks", bricks) for f in RAW[name]]
     dirs = roots(tree, mc)
     setup = json.loads((tree / kind / (name.split("/")[-1] + ".json")).read_text())
     texts = []

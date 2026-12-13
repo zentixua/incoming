@@ -105,6 +105,12 @@ class Expand(unittest.TestCase):
         self.assertEqual([("probe/march", "raw")], programs(t))
         self.assertEqual(["Q\n", "#version 150\nC\n\nM\n"], sources(t, None, "probe/march", "raw"))
 
+    def test_raw_probe_programs_take_bricks(self):
+        # "#include bricks" is replaced by probe/bricks.glsl, as ProbePass.source does
+        t = tree({"probe/common.glsl": "C\n", "probe/bricks.glsl": "B\n", "probe/quad.vsh": "Q\n",
+                  "probe/march.fsh": "#version 430\n#include common\n#include bricks\nM\n"})
+        self.assertEqual(["Q\n", "#version 430\nC\n\nB\n\nM\n"], sources(t, None, "probe/march", "raw"))
+
     def test_included_version_line_is_dropped(self):
         # vanilla light.glsl starts with #version 150; GlslPreprocessor keeps only the importing file's (glc rejects two)
         t = tree({"include/light.glsl": "#version 150\nL\n"})
