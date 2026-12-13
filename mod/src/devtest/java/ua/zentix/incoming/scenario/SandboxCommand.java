@@ -83,6 +83,9 @@ import java.util.Locale;
  *       built again at its ages) or as a player joining late ({@code join}: {@code IncomingClient.resetSession}, then the
  *       server sends the cloud list anew): the smoke probe's one-state gate compares its frames with a live take; only
  *       server strikes ({@code real}) are on the server's list;</li>
+ *   <li>{@code probe} — the smoke probe's strike state (with {@code -Dincoming.smokeProbe=true}): per strike its age, seed
+ *       age, seed sigma, distance from the eye and handover share; whether the renderer reports drawing; into the log
+ *       and the reply;</li>
  *   <li>{@code occupancy <name> house|crater} — the reference gas occupancy ({@code GasOccupancyReference}) of the
  *       {@code scenery house} block or of the last {@code real} strike's crater, into {@code fx/out/<name>/occupancy.json};</li>
  *   <li>{@code trace <s>} — every frame for that many seconds of the clock, a {@code SANDBOX trace} log line: the view's
@@ -124,7 +127,7 @@ record SandboxCommand(Verb verb, List<String> args) {
     /** {@code pane}: the wall's distance in front of the camera by default, blocks. */
     static final double PANE_DISTANCE = 4;
 
-    enum Verb { ICBM, ARRIVAL, BLAST, REAL, NUKE, AIRBURST, LAUNCH, FLIGHT, APPROACH, FIRE, SPENT, CAM, STANCE, WEATHER, AIR, TIME, HUD, OVERLAY, ZOOM, TRACK, SHOTS, AGAIN, CLEAR, RELOAD, WAIT, RAID, SAM, HOUSE, SCENERY, SURFACE, TURN, TRACE, UI, COLLAPSE, PANE, MOB, GRAPHICS, DW, VANILLA, INBOUND, REJOIN, OCCUPANCY }
+    enum Verb { ICBM, ARRIVAL, BLAST, REAL, NUKE, AIRBURST, LAUNCH, FLIGHT, APPROACH, FIRE, SPENT, CAM, STANCE, WEATHER, AIR, TIME, HUD, OVERLAY, ZOOM, TRACK, SHOTS, AGAIN, CLEAR, RELOAD, WAIT, RAID, SAM, HOUSE, SCENERY, SURFACE, TURN, TRACE, UI, COLLAPSE, PANE, MOB, GRAPHICS, DW, VANILLA, INBOUND, REJOIN, OCCUPANCY, PROBE }
 
     /** An effect (repeated by {@code again} and captured by {@code shots}). */
     boolean effect() {
@@ -308,6 +311,7 @@ record SandboxCommand(Verb verb, List<String> args) {
                 if (args.size() > 1 && number(1) < 0) throw new IllegalArgumentException("turn start >= 0 s");
                 if (args.size() > 2 && number(2) < number(1)) throw new IllegalArgumentException("turn end >= its start");
             }
+            case PROBE -> need(0, 0);
             case OCCUPANCY -> {
                 need(2, 2);
                 if (!args.getFirst().matches("[A-Za-z0-9_][A-Za-z0-9_.-]*")) throw new IllegalArgumentException("name — letters, digits, _ . -");

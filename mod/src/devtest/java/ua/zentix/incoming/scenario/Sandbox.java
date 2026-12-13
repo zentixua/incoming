@@ -652,6 +652,11 @@ final class Sandbox {
                 turnYaw = Float.NaN;
                 finish("ok");
             }
+            case PROBE -> {
+                String r = probeState();
+                Incoming.LOG.info("SANDBOX probe: {}", r);
+                finish("ok " + r);
+            }
             case OCCUPANCY -> {
                 boolean crater = c.args().get(1).equals("crater");
                 java.nio.file.Path file = dir.resolve("out").resolve(c.args().getFirst()).resolve("occupancy.json");
@@ -1926,6 +1931,43 @@ final class Sandbox {
      * cloud list sent as at login: {@code StrikeClouds.fresh(player)}) loses it. Both are private game entries, reached by
      * reflection: devtest only.
      */
+    /** {@code probe}: the smoke probe's private strike state, by reflection (devtest only; the probe is the core's code). */
+    private static String probeState() {
+        try {
+            Class<?> sp = Class.forName("ua.zentix.incoming.client.fx.probe.SmokeProbe");
+            if (!sp.getField("ON").getBoolean(null)) return "probe off";
+            java.lang.reflect.Field drawing = sp.getDeclaredField("drawing"), strikes = sp.getDeclaredField("STRIKES"),
+                    latest = sp.getDeclaredField("LATEST");
+            drawing.setAccessible(true);
+            strikes.setAccessible(true);
+            latest.setAccessible(true);
+            Object snap = ((java.util.concurrent.atomic.AtomicReference<?>) latest.get(null)).get();
+            java.lang.reflect.Method count = snap.getClass().getDeclaredMethod("count");
+            count.setAccessible(true);
+            long now = ua.zentix.incoming.client.fx.BlastTime.ticks();
+            Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+            StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "drawing=%s snapshotPuffs=%s now=%d", drawing.get(null), count.invoke(snap), now));
+            for (Object st : ((java.util.Map<?, ?>) strikes.get(null)).values()) {
+                java.util.function.Function<String, Object> f = n -> {
+                    try {
+                        java.lang.reflect.Field x = st.getClass().getDeclaredField(n);
+                        x.setAccessible(true);
+                        return x.get(st);
+                    } catch (ReflectiveOperationException ex) {
+                        return "?";
+                    }
+                };
+                double x = (double) f.apply("x"), y = (double) f.apply("y"), z = (double) f.apply("z");
+                b.append(String.format(Locale.ROOT, " | id=%s born=%s age=%.2f seedAge=%.2f sigma=%.2f at=(%.0f,%.0f,%.0f) d=%.1f share=%.3f",
+                        f.apply("id"), f.apply("born"), (now - (long) f.apply("born")) / 20.0, (double) f.apply("seedAge"), (double) f.apply("sigma"),
+                        x, y, z, eye.distanceTo(new Vec3(x, y, z)), (double) f.apply("share")));
+            }
+            return b.toString();
+        } catch (ReflectiveOperationException | RuntimeException ex) {
+            return "probe state unreadable: " + ex;
+        }
+    }
+
     private void rejoinDue() {
         if (rejoin == null || effectTick < 0 || rejoinDone == effectTick || (tick - effectTick) / 20.0 < rejoinAt) return;
         rejoinDone = effectTick;
