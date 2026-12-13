@@ -290,6 +290,11 @@ public final class SmokeProbe {
         return s == null ? sea : s.floor;
     }
 
+    /** Strikes with seeds known on the render thread (stats line). */
+    public static int strikes() {
+        return STRIKES.size();
+    }
+
     /** Worker ms since the last call, and steps (stats line). */
     public static double takeWorkerMs() {
         return WORKER_NANOS.getAndSet(0) / 1e6;

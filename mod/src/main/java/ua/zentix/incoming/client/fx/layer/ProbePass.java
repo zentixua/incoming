@@ -115,7 +115,8 @@ public final class ProbePass {
         frameSnap = snap;
         uploadRooms(snap);
         Frame f = collect(snap, eye, partial);
-        boolean any = f.count > 0 || f.hazeCount > 0 || hasRooms(snap);
+        // rooms hold the puffs' matter: none drawn before any strike's handover (the young cloud keeps its wall mask)
+        boolean any = f.count > 0 || f.hazeCount > 0 || f.hMax > 0 && hasRooms(snap);
         if (!any) {
             restoreTarget(prevFbo, prevRead, viewport);
             SmokeProbe.drawing(true);
@@ -193,6 +194,8 @@ public final class ProbePass {
         final int[] fslabCount = new int[FZ / FSLAB];
         final float[] hazeA = new float[HAZE * 4], hazeB = new float[HAZE * 4];
         int inClip, inFroxel;
+        /** Largest handover share this frame and the nearest drawn puff's distance, m (stats line). */
+        double hMax, dMin = Double.POSITIVE_INFINITY;
     }
 
     private static Frame collect(SmokeProbe.Snapshot s, Vec3 eye, float partial) {
@@ -205,7 +208,10 @@ public final class ProbePass {
         }
         double dtS = Math.clamp((TickTime.at(BlastTime.ticks(), partial) - s.tick()) / 20.0, 0, 0.5);
         double[] share = new double[s.ids().length];
-        for (int i = 0; i < share.length; i++) share[i] = SmokeProbe.share(s.ids()[i], eye.x, eye.y, eye.z);
+        for (int i = 0; i < share.length; i++) {
+            share[i] = SmokeProbe.share(s.ids()[i], eye.x, eye.y, eye.z);
+            f.hMax = Math.max(f.hMax, share[i]);
+        }
         Minecraft mc = Minecraft.getInstance();
         Vector3f fwd = mc.gameRenderer.getMainCamera().getLookVector();
         // wide puffs outside the clipmap: the HAZE heaviest go to the closed form, the rest to froxels
@@ -223,6 +229,7 @@ public final class ProbePass {
             double z = p[o + PuffLedger.Z] + p[o + PuffLedger.RISE] * dtS - eye.z;
             double sh = p[o + PuffLedger.SH] + 0.5 * dtS, sv = p[o + PuffLedger.SV] + 0.15 * dtS;
             f.count++;
+            f.dMin = Math.min(f.dMin, Math.sqrt(x * x + y * y + z * z));
             int level = -1;
             for (int k = 0; k < LEVELS && level < 0; k++) {
                 double c = CELL[k], lo = 0, hi = CELLS * c;
@@ -418,7 +425,10 @@ public final class ProbePass {
         SmokeProbe.Snapshot s = frameSnap;
         GL20.glUniform3f(loc(march, "RoomOrigin"), (float) (s.roomX() - eye.x), (float) (s.roomY() - eye.y), (float) (s.roomZ() - eye.z));
         GL20.glUniform3f(loc(march, "RoomSize"), s.roomIds() != null ? SmokeProbe.ROOM_X : 0, SmokeProbe.ROOM_Y, SmokeProbe.ROOM_Z);
-        GL20.glUniform1fv(loc(march, "RoomExt"), s.roomExt());
+        // presentation of one state: indoor matter at the largest drawn share (rooms are not split by strike in the probe)
+        float[] ext = s.roomExt().clone();
+        for (int i = 0; i < ext.length; i++) ext[i] *= (float) f.hMax;
+        GL20.glUniform1fv(loc(march, "RoomExt"), ext);
         GL20.glUniform3f(loc(march, "FroxelSize"), FX, FY, FZ);
         GL20.glUniform3f(loc(march, "FroxelDepth"), FROXEL_NEAR, FROXEL_FAR, (float) Math.log(FROXEL_FAR / FROXEL_NEAR));
         GL20.glUniform1i(loc(march, "HazeCount"), f.hazeCount);
@@ -533,9 +543,9 @@ public final class ProbePass {
         lastPuffs = snap.count();
         Incoming.LOG.info(String.format(Locale.ROOT,
                 "[smoke-probe] t=%.1f puffs=%d nearShare=%.3f clipmapFillMs=%.3f froxelMs=%.3f marchMs=%.3f hazeMs=%.3f cpuMs=%.3f uploadKB=%.1f vramMB=%.1f"
-                        + " (clip=%d froxel=%d haze=%d steps=%d composeMs=%.3f fps=%.0f)",
+                        + " (clip=%d froxel=%d haze=%d steps=%d composeMs=%.3f fps=%.0f hMax=%.2f dMin=%.0f strikes=%d)",
                 BlastTime.ticks() / 20.0, snap.count(), nearShare, FILL.mean, FROXEL.mean, MARCH.mean, HAZE_T.mean, cpu, upload, vramMB(), f.inClip,
-                f.inFroxel, f.hazeCount, steps, COMPOSITE.mean, fr / secs));
+                f.inFroxel, f.hazeCount, steps, COMPOSITE.mean, fr / secs, f.hMax, f.dMin, SmokeProbe.strikes()));
     }
 
     private static long framesAtSecond;
