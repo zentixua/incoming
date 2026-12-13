@@ -875,10 +875,11 @@ def cmd_pit(a, out: Out):
     first = after[0][3] if after else None
     peak = max((s[3] for s in after), default=None)
     ok = None
-    if first is not None:
+    dusty = any(s[2] >= 0.5 for s in after)  # no dust over the rim either: nothing to fill the pit with
+    if first is not None and dusty:
         ok = first <= 0.1 and peak > first + 0.05
-    out.emit("pit", {"series": series, "first_excess": first, "peak_excess": peak, "dug": a.dug}, ok,
-             f"excess right after {a.dug:g} s {'-' if first is None else f'{first:+.2f}'} (gate ≤ 0.1), largest later "
+    out.emit("pit", {"series": series, "first_excess": first, "peak_excess": peak, "dug": a.dug, "dusty": dusty}, ok,
+             ("no dust over the ground beside the pit after the dig; " if after and not dusty else "") + f"excess right after {a.dug:g} s {'-' if first is None else f'{first:+.2f}'} (gate ≤ 0.1), largest later "
              f"{'-' if peak is None else f'{peak:+.2f}'} (must rise)")
 
 

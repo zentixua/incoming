@@ -296,6 +296,10 @@ def main(argv: list[str] | None = None) -> int:
             fl = (res.get("live floor") or {}).get("share_gt8")
             if fl is not None and fl > 0.05:
                 ok = f"weak (floor {fl:.3f}: only a defect larger than that shows)"
+        if key.startswith("sync") and key != "sync floor" and ok in ("pass", "FAIL"):
+            fm = (res.get("sync floor") or {}).get("mean_abs")
+            if fm is not None and fm > 4:
+                ok = f"not judged (two live strikes already differ by {fm:.1f})"
         md.append(f"| {title} | {val} | {bval} | {limit} | {ok} |")
     # footage proportions (reference/footage.json): one row per gate, 3.15.2 beside (shown)
     pr, pb = res.get("proportions"), base.get("proportions")
