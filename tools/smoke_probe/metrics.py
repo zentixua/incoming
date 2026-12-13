@@ -45,9 +45,10 @@ Regions and bands are fractions of the frame (x0,y0,x1,y1 / y0,y1). Each command
         Open-door fill: indoor contrast relative to the outdoor contrast at the doorway over the take's frames, the first
         second where it reaches 0.5, against the box-model t½ (T). Gate: within ±25 % of T (the box model's exchange
         coefficient is itself a ±25 % engineering number).
-  decay TAKE_DIR CLEAN.png --region R [--floor 0.1]
-        Crater dust life: |Δ| against the clean frame in the region per frame; the second where it falls below `floor` of
-        its peak for good. The claim to check: "crater dust gone in 15-30 s".
+  decay TAKE_DIR CLEAN.png --region R [--floor 0.1] [--after 5]
+        Crater dust life: |Δ| against the clean frame (the take's last frame, minutes later) in the region per frame; the
+        peak from `after` seconds on (the fireball and flash before it are not dust); the seconds where it falls below
+        half and below `floor` of that peak for good. The claim to check: "crater dust gone in 15-30 s".
   cost LOG [--from HH:MM:SS] [--until HH:MM:SS]
         The core's `[smoke-probe]` stats line (once a second): mean / p95 / max of every field, and the gate limits for the
         GPU numbers. On llvmpipe GPU times are not frame costs: the line says so when the log shows the CPU renderer.
@@ -325,14 +326,17 @@ def cmd_decay(a, out: Out):
     region = fractions(a.region, 4)
     clean = crop(luma(Path(a.clean)), region)
     series = [(t, float(np.abs(crop(luma(p), region) - clean).mean())) for t, p in frames(Path(a.take))]
-    peak = max(s for _, s in series)
-    gone = None
-    for i, (t, s) in enumerate(series):
-        if all(x < a.floor * peak for _, x in series[i:]):
-            gone = t
-            break
-    out.emit("decay", {"take": a.take, "peak": peak, "gone_s": gone, "floor": a.floor, "series": series}, None,
-             f"peak |d| {peak:.1f}; below {a.floor * 100:.0f} % of it from {gone} s on")
+    peak = max(s for t, s in series if t >= a.after)
+
+    def below(f):
+        for i, (t, _) in enumerate(series):
+            if t >= a.after and all(x < f * peak for _, x in series[i:]):
+                return t
+        return None
+
+    half, gone = below(0.5), below(a.floor)
+    out.emit("decay", {"take": a.take, "peak": peak, "after": a.after, "half_s": half, "gone_s": gone, "floor": a.floor, "series": series},
+             None, f"peak |d| {peak:.1f} from {a.after:g} s; below half from {half} s, below {a.floor * 100:.0f} % from {gone} s on")
 
 
 STATS = re.compile(r"\[smoke-probe\] (.*)$")
@@ -394,7 +398,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("fill"); p.add_argument("room_take"); p.add_argument("out_take"); p.add_argument("--room", required=True)
     p.add_argument("--out", required=True); p.add_argument("--clean-room"); p.add_argument("--clean-out"); p.add_argument("--half", type=float, required=True)
     p = sub.add_parser("decay"); p.add_argument("take"); p.add_argument("clean"); p.add_argument("--region", required=True)
-    p.add_argument("--floor", type=float, default=0.1)
+    p.add_argument("--floor", type=float, default=0.1); p.add_argument("--after", type=float, default=5)
     p = sub.add_parser("cost"); p.add_argument("log"); p.add_argument("--from", dest="since"); p.add_argument("--until")
     a = ap.parse_args(argv)
     out = Out(a.json)

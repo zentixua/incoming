@@ -27,7 +27,7 @@ METRICS = [sys.executable, str(HERE / "metrics.py")]
 ROOM_WALL = "0.47,0.33,0.70,0.39"     # far wall band under the ceiling, across the 9 m room (room camera)
 ROOM_DOOR = "0.49,0.47,0.555,0.58"    # the doorway: the outdoor level seen through the opening
 HANDOFF_BOX = "0.30,0.05,0.70,0.80"   # the missile cloud from 90 m
-CRATER = "0.30,0.45,0.70,0.85"        # the crater from 30 m / 90 m, looking down
+CRATER = "0.35,0.33,0.65,0.55"        # the crater and the air just above it (30 m camera; the 90 m camera frames it alike)
 
 
 def take(label: str, scene: str, name: str) -> Path:
