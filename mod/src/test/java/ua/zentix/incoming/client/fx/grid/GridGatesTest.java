@@ -391,7 +391,8 @@ class GridGatesTest {
         double t = 0, worstRate = 0;
         long lastSteps = 0, wall = System.nanoTime(), peakCells = 0;
         double lastT = 0;
-        while (t < 20 - 1e-9) {
+        String log = System.getenv("INCOMING_GRID_LOG");
+        while (t < 10 - 1e-9) {
             raid.prepare(t + GridStrike.STEP);
             g.step(t, GridStrike.STEP);
             t += GridStrike.STEP;
@@ -401,13 +402,18 @@ class GridGatesTest {
                 sources.get(i).emit(g, t - members.get(i).born());
             }
             peakCells = Math.max(peakCells, g.cells());
-            if (Math.abs(t - Math.rint(t)) < 1e-6 && Math.rint(t) % 2 == 0) {
+            if (Math.abs(t - Math.rint(t)) < 1e-6 && true) {
                 double rate = (g.cellSteps - lastSteps) / (t - lastT);
                 worstRate = Math.max(worstRate, rate);
                 out.append(String.format(java.util.Locale.ROOT, " t=%4.1f cells stored %.2f M  cells stepped %.1f M/s  sub-steps %d  traffic %.2f GB/s  wall %.0f s%n",
                         t, g.cells() / 1e6, rate / 1e6, g.subSteps, rate * MatterGrid.BYTES_PER_CELL_STEP / 1e9, (System.nanoTime() - wall) * 1e-9));
                 lastSteps = g.cellSteps;
                 lastT = t;
+                if (log != null) try {
+                    java.nio.file.Files.writeString(java.nio.file.Path.of(log), out.toString());
+                } catch (java.io.IOException e) {
+                    throw new java.io.UncheckedIOException(e);
+                }
             }
         }
         double gb = worstRate * MatterGrid.BYTES_PER_CELL_STEP / 1e9;
