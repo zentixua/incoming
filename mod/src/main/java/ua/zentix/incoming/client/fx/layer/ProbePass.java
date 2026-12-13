@@ -27,6 +27,7 @@ import ua.zentix.incoming.client.fx.BlastTime;
 import ua.zentix.incoming.client.fx.probe.BrickNoise;
 import ua.zentix.incoming.client.fx.probe.Bricks;
 import ua.zentix.incoming.client.fx.probe.GasCells;
+import ua.zentix.incoming.client.fx.probe.ProbeMath;
 import ua.zentix.incoming.client.fx.probe.PuffLedger;
 import ua.zentix.incoming.client.fx.probe.SmokeProbe;
 import ua.zentix.incoming.util.Stability;
@@ -216,7 +217,8 @@ public final class ProbePass {
     private static void upload(SmokeProbe.Built b, float partial) {
         Bricks.Set s = b.set();
         long[] ids = b.ids();
-        double[] share = new double[ids.length], cap = new double[ids.length];
+        double[] share = new double[ids.length], cap = new double[ids.length], tag = new double[ids.length], kernel = new double[ids.length];
+        boolean[] guided = new boolean[ids.length];
         float[][] albedo = new float[ids.length][];
         ClientLevel level = Minecraft.getInstance().level;
         double sky = level == null ? 1 : ua.zentix.incoming.client.far.FarView.skyLuminance(level, partial);
@@ -224,24 +226,49 @@ public final class ProbePass {
             share[i] = SmokeProbe.known(ids[i]) ? 1 : 0;
             cap[i] = SmokeProbe.capSmoke(ids[i], sky, partial);
             albedo[i] = SmokeProbe.albedo(ids[i]);
+            guided[i] = SmokeProbe.guided(ids[i]);
+            // the young cloud's cap kernel: its torus share in the tag's whole part (hundredths), its billow phase in the
+            // fraction; matter per unit kernel volume over the domes' mean keep
+            double torus = SmokeProbe.torus(ids[i]);
+            tag[i] = CAP_TAG + Math.round(torus * 100) + 0.999 * SmokeProbe.phase(ids[i]);
+            kernel[i] = 1 / (capVolume(torus) * capKeep);
         }
         float[] p = b.puffs();
         int n = b.count();
+        // a guided strike's stem clumps span its stem from foot to top: the heights of their ends
+        double[] stemLo = new double[ids.length], stemHi = new double[ids.length];
+        java.util.Arrays.fill(stemLo, Double.POSITIVE_INFINITY);
+        java.util.Arrays.fill(stemHi, Double.NEGATIVE_INFINITY);
+        for (int i = 0; i < n; i++) {
+            int o = i * PuffLedger.STRIDE, seed = (int) p[o + PuffLedger.HEAVY];
+            if (p[o + PuffLedger.KIND] != PuffLedger.CLOUD || seed >= ids.length) continue;
+            double y = p[o + PuffLedger.Y], half = 0.5 * p[o + PuffLedger.SV];
+            stemLo[seed] = Math.min(stemLo[seed], y - half);
+            stemHi[seed] = Math.max(stemHi[seed], y + half);
+        }
         FloatBuffer pf = MemoryUtil.memAllocFloat(Math.max(1, n * 8));
         FloatBuffer sf = MemoryUtil.memAllocFloat(Math.max(1, n));
+        float[] alb = new float[n];
+        double[] dustOf = new double[n];
         double[] dust = new double[4];
         for (int i = 0; i < n; i++) {
             int o = i * PuffLedger.STRIDE, seed = (int) p[o + PuffLedger.HEAVY];
             double h = seed < share.length ? share[seed] : 1;
-            if (p[o + PuffLedger.KIND] == PuffLedger.CAP && seed < cap.length) h *= cap[seed];
+            boolean isCap = p[o + PuffLedger.KIND] == PuffLedger.CAP && seed < cap.length;
+            if (isCap) h *= cap[seed] * kernel[seed];
+            if (p[o + PuffLedger.KIND] == PuffLedger.CLOUD && seed < guided.length && guided[seed])
+                // presentation: the young cloud's stem fades over the top 15 % of its length under the cap (hero.glsl
+                // heroStemAt) while it rises; the stem clumps draw by the same share of the stem
+                h *= stemFade(p[o + PuffLedger.Y], stemLo[seed], stemHi[seed]);
             float[] a = seed < albedo.length ? albedo[seed] : null;
             double dustE = (p[o + PuffLedger.FINE] + p[o + PuffLedger.COARSE]) * h;
-            float alb = a == null ? DUST_W : (a[0] + a[1] + a[2]) / 3;
+            alb[i] = a == null ? DUST_W : (a[0] + a[1] + a[2]) / 3;
+            dustOf[i] = dustE;
             if (a != null) for (int c = 0; c < 3; c++) dust[c] += a[c] * dustE;
             dust[3] += dustE;
             pf.put((float) (p[o + PuffLedger.X] - s.ox())).put((float) (p[o + PuffLedger.Y] - s.oy())).put((float) (p[o + PuffLedger.Z] - s.oz()))
                     .put(p[o + PuffLedger.SH]);
-            pf.put(p[o + PuffLedger.SV]).put((float) (p[o + PuffLedger.SOOT] * h)).put((float) dustE).put(alb);
+            pf.put(p[o + PuffLedger.SV]).put((float) (p[o + PuffLedger.SOOT] * h)).put((float) dustE).put(isCap ? (float) tag[seed] : 0f);
             sf.put(scale(p[o + PuffLedger.SH], p[o + PuffLedger.SV]));
         }
         for (int c = 0; c < 3; c++) DUST[c] = dust[3] > 0 ? (float) (dust[c] / dust[3]) : DUST_W;
@@ -273,11 +300,53 @@ public final class ProbePass {
         si.put(s.slots()).flip();
         uploadBytes += ssbo(slotBuf, si);
         MemoryUtil.memFree(si);
-        FloatBuffer mf = MemoryUtil.memAllocFloat(s.count() * 4);
-        mf.put(s.drift(), 0, s.count() * 4).flip();
+        // per brick: drift and finest level, then its dust's albedo (scalar, dust-weighted over the puffs listed for it)
+        FloatBuffer mf = MemoryUtil.memAllocFloat(s.count() * 8);
+        float[] drift = s.drift();
+        int[] list = s.list();
+        for (int k = 0; k < s.count(); k++) {
+            mf.put(drift, k * 4, 4);
+            int start = br[k * Bricks.BI + 4], len = br[k * Bricks.BI + 5];
+            double da = 0, dw = 0;
+            for (int j = start; j < start + len; j++) {
+                int q = list[j];
+                da += dustOf[q] * alb[q];
+                dw += dustOf[q];
+            }
+            mf.put(dw > 0 ? (float) (da / dw) : dustScalarFrame).put(0f).put(0f).put(0f);
+        }
+        mf.flip();
         uploadBytes += ssbo(metaBuf, mf);
         MemoryUtil.memFree(mf);
         ensureAtlas(s.count());
+    }
+
+    /** Added to a cap instance's billow phase (times 0.999) with its torus share in hundredths ({@code common.glsl} PROBE_CAP_TAG). */
+    static final double CAP_TAG = 2;
+    /** The dome noise's mean keep on the cap edge ({@link BrickNoise#capKeep} at the rolled-up torus). */
+    private static float capKeep = 1;
+
+    /** The unit cap's volume by torus share 0, 0.1 ... 1 ({@link ProbeMath#capVolume}): a holder the probe-on path loads. */
+    private static final class CapVolumes {
+        static final double[] TABLE = new double[11];
+
+        static {
+            for (int i = 0; i < TABLE.length; i++) TABLE[i] = ProbeMath.capVolume(i / 10.0);
+        }
+    }
+
+    static double capVolume(double torus) {
+        double[] t = CapVolumes.TABLE;
+        double f = Math.clamp(torus, 0, 1) * 10;
+        int i = Math.min((int) f, 9);
+        return t[i] + (t[i + 1] - t[i]) * (f - i);
+    }
+
+    /** The young cloud's stem top fade at height {@code y} of a stem whose clumps span {@code lo} to {@code hi}. */
+    static double stemFade(double y, double lo, double hi) {
+        if (!(hi - lo > 1e-6)) return 1;
+        double t = Math.clamp(((y - lo) / (hi - lo) - 0.85) / 0.15, 0, 1);
+        return 1 - t * t * (3 - 2 * t);
     }
 
     private static long ssbo(int buf, FloatBuffer data) {
@@ -316,6 +385,7 @@ public final class ProbePass {
         GlStateManager._glUseProgram(splat);
         bindBuffers();
         GL42.glBindImageTexture(0, atlas, 0, true, 0, GL15.GL_READ_WRITE, GL30.GL_RGBA16F);
+        bind3D(11, noise, "Noise", splat);
         GL20.glUniform1i(loc(splat, "Cap"), s.capacity());
         GL20.glUniform3i(loc(splat, "AtlasBricks"), AX, AY, atlasZ);
         int[] start = s.levelStart();
@@ -329,6 +399,7 @@ public final class ProbePass {
         }
         GL42.glMemoryBarrier(GL42.GL_TEXTURE_FETCH_BARRIER_BIT);
         GL42.glBindImageTexture(0, 0, 0, true, 0, GL15.GL_READ_WRITE, GL30.GL_RGBA16F);
+        unbind3D(11);
         splats++;
     }
 
@@ -361,11 +432,11 @@ public final class ProbePass {
         GlStateManager._disableBlend();
         bindBuffers();
         bind2D(0, scene, "Depth", march);
-        bind2D(1, keepTex, "Keep", march);
         bind3D(10, atlas, "Atlas", march);
         bind3D(11, noise, "Noise", march);
         bind3D(12, GasCells.texture() > 0 ? GasCells.texture() : Empty3D.texture(), "Occ", march);
         bind3D(13, roomTex, "RoomIds", march);
+        bind3D(14, keepTex, "Keep", march);
         setMat(march, "InvViewProj", inv);
         Vector3f fwd = Minecraft.getInstance().gameRenderer.getMainCamera().getLookVector();
         GL20.glUniform3f(loc(march, "Forward"), fwd.x(), fwd.y(), fwd.z());
@@ -406,7 +477,7 @@ public final class ProbePass {
         GL20.glUniform4f(loc(march, "AirFog"), AIR[7], AIR[8], AIR[9], AIR[10]);
         GL20.glUniform1f(loc(march, "Shown"), 1);
         drawQuad();
-        unbind3D(10, 11, 12, 13);
+        unbind3D(10, 11, 12, 13, 14);
         unbindBuffers();
     }
 
@@ -614,7 +685,8 @@ public final class ProbePass {
             roomTex = texture3D(SmokeProbe.ROOM_X, SmokeProbe.ROOM_Z, SmokeProbe.ROOM_Y);
             byte[] nz = BrickNoise.volume();
             noise = noiseTexture(nz);
-            keepTex = keepTexture(BrickNoise.keep(nz));
+            keepTex = keepTexture(BrickNoise.factor(nz));
+            capKeep = (float) BrickNoise.capKeep(nz, SmokeProbe.TORUS_ROLLED);
             marchFbo = GL30.glGenFramebuffers();
             resolveFbo = GL30.glGenFramebuffers();
             reduceFbo = GL30.glGenFramebuffers();
@@ -683,7 +755,7 @@ public final class ProbePass {
         return t;
     }
 
-    /** The brick noise ({@link BrickNoise#volume}), RG8, tiling, trilinear. */
+    /** The brick noise ({@link BrickNoise#volume}), RGBA8, tiling, trilinear. */
     private static int noiseTexture(byte[] v) {
         int n = BrickNoise.N;
         ByteBuffer b = MemoryUtil.memAlloc(v.length);
@@ -695,25 +767,27 @@ public final class ProbePass {
         for (int p : new int[] {GL11.GL_TEXTURE_WRAP_S, GL11.GL_TEXTURE_WRAP_T, GL12.GL_TEXTURE_WRAP_R}) GL11.glTexParameteri(GL12.GL_TEXTURE_3D, p, GL11.GL_REPEAT);
         GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL12.GL_TEXTURE_MAX_LEVEL, 0);
         GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 1);
-        GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL30.GL_RG8, n, n, n, 0, GL30.GL_RG, GL11.GL_UNSIGNED_BYTE, b);
+        GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL11.GL_RGBA8, n, n, n, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, b);
         GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 4);
         GL11.glBindTexture(GL12.GL_TEXTURE_3D, 0);
         MemoryUtil.memFree(b);
         return t;
     }
 
-    /** The erosion's keep table ({@link BrickNoise#keep}), R32F, density along x, octave spread along y. */
+    /** The erosion's factor table ({@link BrickNoise#factor}), R32F 3D: density along x, octave spread y, optical depth z. */
     private static int keepTexture(float[] k) {
         FloatBuffer b = MemoryUtil.memAllocFloat(k.length);
         b.put(k).flip();
-        int t = GlStateManager._genTexture();
-        GlStateManager._bindTexture(t);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_R32F, BrickNoise.KEEP_V, BrickNoise.KEEP_S, 0, GL11.GL_RED, GL11.GL_FLOAT, b);
-        GlStateManager._bindTexture(0);
+        int t = GL11.glGenTextures();
+        GL11.glBindTexture(GL12.GL_TEXTURE_3D, t);
+        GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+        GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+        for (int p : new int[] {GL11.GL_TEXTURE_WRAP_S, GL11.GL_TEXTURE_WRAP_T, GL12.GL_TEXTURE_WRAP_R})
+            GL11.glTexParameteri(GL12.GL_TEXTURE_3D, p, GL12.GL_CLAMP_TO_EDGE);
+        GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL12.GL_TEXTURE_MAX_LEVEL, 0);
+        GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL30.GL_R32F, BrickNoise.KEEP_V, BrickNoise.KEEP_S, BrickNoise.KEEP_T, 0, GL11.GL_RED,
+                GL11.GL_FLOAT, b);
+        GL11.glBindTexture(GL12.GL_TEXTURE_3D, 0);
         MemoryUtil.memFree(b);
         return t;
     }

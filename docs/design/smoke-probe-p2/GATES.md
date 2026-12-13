@@ -63,3 +63,77 @@ The extra reads over the design's five:
 - two noise fetches instead of one packed RGBA8;
 - three light taps instead of one shadow read and the powder tap;
 - the brick re-find for drift.
+
+# Round 2 (lead's decision on PR #964)
+The lead allowed one more round with three fixes, one for each measured cause. The fourth item, guide sampling, is not
+done; see the end of this section. Frames: `gate1-round2.jpg`; silhouettes with their contours: `gate1-round2-edges.png`
+(main on the left, P2 on the right, for 90 m at 60 s, 1 km at 60 s and 1 km at 120 s).
+
+What changed:
+1. **Erosion keeps transmittance, not mean extinction.** `BrickNoise.factor` is a table K(v, spread, τ): over the noise,
+   mean exp(−τ·K·e/v) = exp(−τ), capped at 16 (`BrickNoiseTest`). The erosion's density share v is now the puffs' own
+   profile, read from the atlas (`splat.csh` writes ext × density over peak), so the k+3 coarse read is gone.
+2. **Guided cap splats with the young cloud's cap kernel.** P2's first splat had dropped it, so caps were bare Gaussians.
+   - Each strike's cap layers join into one instance (`Bricks.joinCaps`, which keeps matter and moments: `BricksTest`).
+   - The instance draws the young cloud's ring and dome plateau, with its dome-shifted edge, as in P1.
+   - The stem fade is back as well.
+3. **About 5 reads per sample:**
+   - one packed RGBA8 noise fetch (octaves of 32, 16, 4 and 1 cells);
+   - one light tap between the sun and the zenith, plus the sample's own eroded matter as the billows' shadow;
+   - dust albedo per brick in the brick meta instead of an atlas channel.
+
+## Gate 1 after round 2: FAIL (roughness)
+The `p2g` take uses everything above, with the cap one level finer.
+
+| View | Energy, P2 vs main | Roughness, P2 vs main | Result |
+|---|---|---|---|
+| 90 m, 60 s | 20.5 vs 18.8 (pass) | 1.12 vs 1.45 | FAIL |
+| 90 m, 120 s | 11.2 vs 11.4 (98 %) | 1.13 vs 1.74 | FAIL |
+| 1 km, 60 s | 7.8 vs 6.0 (pass) | 0.97 vs 1.06 | FAIL |
+| 1 km, 120 s | 4.3 vs 3.6 (pass) | 1.03 vs 1.21 | FAIL |
+
+- Summed contrast now matches main: 90 m at 60 s went from 16.7k to 20.9k against main's 24.5k. At 1 km and 120 s the
+  visible area went from 9.3k to 14.8k px against 19.9k.
+- The old cloud's thin edge is continuous instead of specks.
+
+Measured cause of the roughness miss:
+- **Not the transmittance factor.** Take `p2f-meankeep` forces the factor to its thin-matter (mean-extinction) value
+  and gives roughness 1.10, 1.15, 0.97 and 1.00.
+- **Not the cap's brick resolution.** Take `p2g`, with cap instances one level finer so that 4.6–9 cells span a dome
+  instead of 2.3–4.6, gives 1.12, 1.13, 0.97 and 1.03.
+- **Main's roughness is mostly pixel grain on its edge.** Blurring the contrast before thresholding, roughness changes
+  like this:
+
+| Mask blur | 90 m, 60 s (P2 / main) | 90 m, 120 s | 1 km, 60 s | 1 km, 120 s |
+|---|---|---|---|---|
+| 1 px (the gate) | 1.12 / 1.45 | 1.13 / 1.74 | 0.97 / 1.06 | 1.03 / 1.21 |
+| 1.5 px | 1.06 / 1.23 | 1.10 / 1.44 | 0.95 / 0.99 | 0.99 / 1.13 |
+| 3 px | 1.00 / 1.07 | 1.08 / 1.18 | 0.92 / 0.94 | 0.95 / 1.01 |
+
+  Main's young cloud dithers its march, which leaves a speckled fringe that the 1 px contour follows. Most of the gap at
+  the gate's scale is that grain.
+- **A residual gap remains at structure scale.** At 3 px, P2's silhouette is smoother than main's in every view, by
+  0.02–0.10. Main's edge carries wisps from per-row billows at the young cloud's own scale. P2's erosion works at each
+  puff's cell scale, fades its octaves below the pixel footprint, and keeps the profile's cut, so the silhouette follows
+  the smooth envelope.
+
+## Gate 3 after round 2: PASS
+Limits: 72 samples per ray and 7.5 reads per sample.
+
+| View | samples/ray mean | samples/ray max | reads/sample |
+|---|---|---|---|
+| 90 m, 60 s | 15.8 | 20 | 5.72 |
+| 90 m, 120 s | 10.5 | 15 | 5.25 |
+| 1 km, 60 s | 3.6 | 5 | 3.86 |
+| 1 km, 120 s | 4.0 | 7 | 4.16 |
+
+## Guide sampling: not done
+The raid needs up to 5.3 ms per tick against the 1.5 ms cap, and there is no honest way to bound it without one of the
+following:
+- **Thinning or deferring samples under load.** This is not allowed: the ledger must stay a pure function of (seed, age),
+  so the sample schedule cannot depend on load.
+- **A cheaper sample.** This needs a profile of `Strike.sample` (the cloud model's clumps and ground-dust paths).
+- **A copy of the model off the client thread.** The probe rule keeps the model on the client thread, so this is a
+  design change.
+
+Both remaining options belong in the design.

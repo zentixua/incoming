@@ -87,6 +87,9 @@ public final class Bricks {
             int o = i * PuffLedger.STRIDE;
             double sh = p[o + PuffLedger.SH], sv = p[o + PuffLedger.SV];
             int ls = levelOf(sh, sv, bias);
+            // a cap instance draws the young cloud's domes (two per cap radius, ProbeMath.CAP_R sigmas): one level finer
+            // puts 4.6 to 9 cells across a dome, where its own level's 2.3 to 4.6 blurred them to a smooth plateau
+            if (p[o + PuffLedger.KIND] == PuffLedger.CAP) ls = Math.max((ls & 15) - CAP_FINER, 0) | (ls & 16);
             level[i] = ls;
             int l = ls & 15, shape = ls >> 4;
             double bh = N * cell(l), bv = shape == 1 ? bh / FLAT : bh;
@@ -306,4 +309,81 @@ public final class Bricks {
             return (int) k;
         }
     }
+    /**
+     * The drawn puffs: each strike's cap layers joined into one cap instance (the young cloud's cap kernel draws a strike's
+     * cap whole, {@code ProbePass.upload} gives it the kernel's torus and billow phase): its matter the layers' sum, its
+     * centre and velocities their extinction-weighted means, its sigmas per axis the layers' own sigma squared plus the
+     * spread of their centres (HeroShape's cap: a layer stack's second moment). The kernel reaches one cap radius
+     * ({@code ProbeMath.CAP_R} sigmas) plus its edge and domes, inside the bricks' {@link #REACH}. Other puffs as they
+     * are, caps after them.
+     */
+    public static float[] joinCaps(float[] p, int count) {
+        int caps = 0, strikes = 0;
+        for (int i = 0; i < count; i++) {
+            int o = i * PuffLedger.STRIDE;
+            if (p[o + PuffLedger.KIND] == PuffLedger.CAP) caps++;
+            strikes = Math.max(strikes, (int) p[o + PuffLedger.HEAVY] + 1);
+        }
+        if (caps == 0) return p;
+        double[][] m = new double[strikes][];
+        float[] out = new float[(count - caps + strikes) * PuffLedger.STRIDE];
+        int n = 0;
+        for (int i = 0; i < count; i++) {
+            int o = i * PuffLedger.STRIDE, seed = (int) p[o + PuffLedger.HEAVY];
+            if (p[o + PuffLedger.KIND] != PuffLedger.CAP) {
+                System.arraycopy(p, o, out, n++ * PuffLedger.STRIDE, PuffLedger.STRIDE);
+                continue;
+            }
+            double e = p[o + PuffLedger.SOOT] + p[o + PuffLedger.FINE] + p[o + PuffLedger.COARSE];
+            if (!(e > 0)) continue;
+            double[] c = m[seed];
+            if (c == null) c = m[seed] = new double[CAP_SUMS];
+            double x = p[o + PuffLedger.X], y = p[o + PuffLedger.Y], z = p[o + PuffLedger.Z];
+            double sh = p[o + PuffLedger.SH], sv = p[o + PuffLedger.SV];
+            c[0] += e;
+            c[1] += p[o + PuffLedger.SOOT];
+            c[2] += p[o + PuffLedger.FINE];
+            c[3] += p[o + PuffLedger.COARSE];
+            c[4] += e * x;
+            c[5] += e * y;
+            c[6] += e * z;
+            c[7] += e * x * x;
+            c[8] += e * y * y;
+            c[9] += e * z * z;
+            c[10] += e * sh * sh;
+            c[11] += e * sv * sv;
+            c[12] += e * p[o + PuffLedger.AGE];
+            c[13] += e * p[o + PuffLedger.RISE];
+            c[14] += e * p[o + PuffLedger.VY];
+            c[15] += e * p[o + PuffLedger.GH];
+            c[16] += e * p[o + PuffLedger.GV];
+        }
+        for (int seed = 0; seed < strikes; seed++) {
+            double[] c = m[seed];
+            if (c == null) continue;
+            double w = c[0], x = c[4] / w, y = c[5] / w, z = c[6] / w;
+            double vx = Math.max(c[7] / w - x * x, 0), vy = Math.max(c[8] / w - y * y, 0), vz = Math.max(c[9] / w - z * z, 0);
+            int o = n++ * PuffLedger.STRIDE;
+            out[o + PuffLedger.X] = (float) x;
+            out[o + PuffLedger.Y] = (float) y;
+            out[o + PuffLedger.Z] = (float) z;
+            out[o + PuffLedger.SH] = (float) Math.sqrt(c[10] / w + 0.5 * (vx + vz));
+            out[o + PuffLedger.SV] = (float) Math.sqrt(c[11] / w + vy);
+            out[o + PuffLedger.SOOT] = (float) c[1];
+            out[o + PuffLedger.FINE] = (float) c[2];
+            out[o + PuffLedger.COARSE] = (float) c[3];
+            out[o + PuffLedger.AGE] = (float) (c[12] / w);
+            out[o + PuffLedger.RISE] = (float) (c[13] / w);
+            out[o + PuffLedger.VY] = (float) (c[14] / w);
+            out[o + PuffLedger.HEAVY] = seed;
+            out[o + PuffLedger.GH] = (float) (c[15] / w);
+            out[o + PuffLedger.GV] = (float) (c[16] / w);
+            out[o + PuffLedger.KIND] = PuffLedger.CAP;
+        }
+        return n * PuffLedger.STRIDE == out.length ? out : java.util.Arrays.copyOf(out, n * PuffLedger.STRIDE);
+    }
+
+    private static final int CAP_SUMS = 17;
+    /** Levels a cap instance draws finer than its sigmas' own ({@link #build}). */
+    static final int CAP_FINER = 1;
 }

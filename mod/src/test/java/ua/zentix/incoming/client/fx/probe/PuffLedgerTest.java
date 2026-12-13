@@ -84,9 +84,11 @@ class PuffLedgerTest {
         l.advanceTo(PuffLedger.STEP_TICKS);
         double[] r = l.rows(1);
         assertEquals(4, r.length / PuffLedger.STRIDE);
-        double sh = 24.4 + PuffLedger.GROW_H * PuffLedger.STEP, m2 = 0;
+        // about the children's centre: the parent moved by its meander before it split
+        double sh = 24.4 + PuffLedger.GROW_H * PuffLedger.STEP, m2 = 0, cx = 0;
+        for (int i = 0; i < 4; i++) cx += r[i * PuffLedger.STRIDE + PuffLedger.X] / 4;
         for (int i = 0; i < 4; i++) {
-            double c = r[i * PuffLedger.STRIDE + PuffLedger.SH], x = r[i * PuffLedger.STRIDE + PuffLedger.X];
+            double c = r[i * PuffLedger.STRIDE + PuffLedger.SH], x = r[i * PuffLedger.STRIDE + PuffLedger.X] - cx;
             m2 += (c * c + x * x) / 4;
         }
         assertEquals(sh * sh, m2, 1e-6);
@@ -98,6 +100,9 @@ class PuffLedgerTest {
         // in its own ledger gives the rows they had on that step
         PuffLedger.Air still = (g, y, o) -> { o[0] = 0; o[1] = 0; };
         double[] p1 = PuffLedger.row(0, 2000, 0, 3, 3, 4, 0, 0, 0, false), p2 = PuffLedger.row(1, 2000.5, 0, 3, 3, 2, 0, 0, 0, false);
+        // not growing: they stay under the split floor until the merge age
+        p1[PuffLedger.GH] = 0;
+        p2[PuffLedger.GH] = 0;
         double[] both = new double[2 * PuffLedger.STRIDE];
         System.arraycopy(p1, 0, both, 0, PuffLedger.STRIDE);
         System.arraycopy(p2, 0, both, PuffLedger.STRIDE, PuffLedger.STRIDE);

@@ -123,4 +123,50 @@ class BricksTest {
     static double share(double a, double b, double c, double s) {
         return 0.5 * (ProbeMath.erf((b - c) / (Math.sqrt(2) * s)) - ProbeMath.erf((a - c) / (Math.sqrt(2) * s)));
     }
+
+    /**
+     * A strike's cap layers join into one cap instance (the young cloud's cap kernel draws its cap whole): the matter of
+     * each kind is kept, its centre is the layers' extinction-weighted mean and its sigmas the layers' second moments; other
+     * puffs and other strikes' caps are untouched.
+     */
+    @Test
+    void capLayersJoinKeepingMatterAndMoments() {
+        int n = 4;
+        float[] p = new float[n * PuffLedger.STRIDE];
+        // strike 0: two cap layers 20 m apart, one cloud clump; strike 1: one cap layer
+        float[][] rows = {{0, 100, 0, 10, 5, 1, 2, 0, PuffLedger.CAP, 0}, {20, 100, 0, 10, 5, 1, 2, 0, PuffLedger.CAP, 0},
+                {0, 50, 0, 4, 4, 1, 0, 0, PuffLedger.CLOUD, 0}, {500, 80, 0, 8, 4, 0, 3, 0, PuffLedger.CAP, 1}};
+        for (int i = 0; i < n; i++) {
+            int o = i * PuffLedger.STRIDE;
+            p[o + PuffLedger.X] = rows[i][0];
+            p[o + PuffLedger.Y] = rows[i][1];
+            p[o + PuffLedger.Z] = rows[i][2];
+            p[o + PuffLedger.SH] = rows[i][3];
+            p[o + PuffLedger.SV] = rows[i][4];
+            p[o + PuffLedger.SOOT] = rows[i][5];
+            p[o + PuffLedger.FINE] = rows[i][6];
+            p[o + PuffLedger.COARSE] = rows[i][7];
+            p[o + PuffLedger.KIND] = rows[i][8];
+            p[o + PuffLedger.HEAVY] = rows[i][9];
+        }
+        float[] j = Bricks.joinCaps(p, n);
+        assertEquals(3 * PuffLedger.STRIDE, j.length);
+        // the clump first, as it was
+        assertEquals(PuffLedger.CLOUD, j[PuffLedger.KIND]);
+        assertEquals(50, j[PuffLedger.Y]);
+        int o = PuffLedger.STRIDE;
+        assertEquals(PuffLedger.CAP, j[o + PuffLedger.KIND]);
+        assertEquals(0, j[o + PuffLedger.HEAVY]);
+        assertEquals(10, j[o + PuffLedger.X], 1e-4);
+        assertEquals(2, j[o + PuffLedger.SOOT], 1e-5);
+        assertEquals(4, j[o + PuffLedger.FINE], 1e-5);
+        // sigma_h^2 = 10^2 + (spread in x: 10^2 + spread in z: 0) / 2
+        assertEquals(Math.sqrt(100 + 50), j[o + PuffLedger.SH], 1e-3);
+        assertEquals(5, j[o + PuffLedger.SV], 1e-4);
+        o = 2 * PuffLedger.STRIDE;
+        assertEquals(1, j[o + PuffLedger.HEAVY]);
+        assertEquals(500, j[o + PuffLedger.X], 1e-3);
+        assertEquals(3, j[o + PuffLedger.FINE], 1e-5);
+        assertEquals(8, j[o + PuffLedger.SH], 1e-4);
+    }
 }

@@ -355,10 +355,12 @@ public final class SmokeProbe {
                     && lastBuilt.count() > 0 == count > 0 ? lastBuilt : null;
             if (built == null) {
                 long b0 = System.nanoTime();
-                Bricks.Set set = Bricks.build(puffs, count);
+                float[] drawn = Bricks.joinCaps(puffs, count);
+                int drawnCount = drawn.length / PuffLedger.STRIDE;
+                Bricks.Set set = Bricks.build(drawn, drawnCount);
                 long b1 = System.nanoTime();
                 BUILD_NANOS.addAndGet(b1 - b0);
-                built = new Built(set, puffs, count, seedIds, now, (b1 - b0) / 1e6);
+                built = new Built(set, drawn, drawnCount, seedIds, now, (b1 - b0) / 1e6);
                 lastBuilt = built;
             }
             Snapshot next = new Snapshot(gen, puffs, count, seedIds, now, ids, rx, ry, rz, ext, built);
