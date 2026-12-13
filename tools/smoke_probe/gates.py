@@ -26,7 +26,7 @@ METRICS = [sys.executable, str(HERE / "metrics.py")]
 # regions of the fixed cameras (fractions of the 1280 x 720 frame), chosen once on the 3.15.2 frames
 ROOM_WALL = "0.47,0.33,0.70,0.39"     # far wall band under the ceiling, across the 9 m room (room camera)
 ROOM_DOOR = "0.49,0.47,0.555,0.58"    # the doorway: the outdoor level seen through the opening
-HANDOFF_BOX = "0.30,0.05,0.70,0.80"   # the missile cloud from 90 m
+LATE_BOX = "0.38,0.15,0.62,0.75"      # the missile cloud at 56-70 s from 600 m (late take, light air)
 CRATER = "0.35,0.33,0.65,0.55"        # the crater and the air just above it (30 m camera; the 90 m camera frames it alike)
 
 
@@ -71,6 +71,9 @@ def per_label(label: str, out: Path, log: Path | None) -> dict:
         d = take(label, sc, "flicker")
         if d.is_dir():
             res[f"flicker {sc}"] = run(["flicker", str(d)], out)
+    d = take(label, "late", "handover")
+    if d.is_dir():
+        res["flicker late"] = run(["flicker", str(d), "--since", "66"], out)
     t, s = take(label, "missile", "turn"), take(label, "missile", "turn-static")
     if t.is_dir() and s.is_dir():
         res["turn"] = run(["converge", str(t), str(s), "--stop", "10.5"], out)
@@ -84,9 +87,10 @@ def per_label(label: str, out: Path, log: Path | None) -> dict:
         d = take(label, "crater", k)
         if d.is_dir() and live.is_dir():
             res[k] = run(["same", str(live), str(d), "--at", "20.5", *floor], out)
-    d = take(label, "missile", "handoff")
+    # the handover is at the seed (the cloud's apex, 60 s in sandbox air): the late take frames it (light air)
+    d = take(label, "late", "handover")
     if d.is_dir():
-        res["handoff"] = run(["handoff", str(d), "--box", HANDOFF_BOX], out)
+        res["handoff"] = run(["handoff", str(d), "--box", LATE_BOX, "--window", "60,65"], out)
     for v in ("door", "glass"):
         clean = frame(take(label, f"house-{v}", "clean"), 1)
         for sec in (15, 60, 120):
@@ -136,11 +140,13 @@ SHOW = [
     ("far", "Far: cap width h / v (x exact), density (x 3.15.2)", "width_ratio_h", "±10 %"),
     ("flicker missile", "Flicker, missile 300 m, far band", "far", "< 0.005"),
     ("flicker raid", "Flicker, raid 1 km outside, far band", "far", "< 0.005"),
+    ("flicker late", "Flicker, missile cloud after the handover (66-70 s, 600 m), far band", "far", "< 0.005"),
     ("turn", "180° turn: share > 8 levels at +0.25 s", "after|0.25|share_gt8", "≤ max(0.005, 2× +1 s)"),
     ("live floor", "Live = live again at +0.5 s (floor of the next two)", "share_gt8", "-"),
     ("seek", "Seek = live at +0.5 s (share > 8)", "share_gt8", "≤ max(0.005, 2× floor)"),
     ("join", "Late join = live at +0.5 s (share > 8)", "share_gt8", "≤ max(0.005, 2× floor)"),
-    ("handoff", "Handoff: worst off-trend column step", "worst_step", "≤ 0.05"),
+    ("handoff", "Handoff at the seed (60-65 s): level jump of the column", "jump", "±0.05"),
+    ("handoff", "Handoff at the seed (60-65 s): worst off-trend step", "worst_step", "≤ 0.05"),
     ("wall door 60s", "Closed door: indoor τ at 60 s", "tau", "< 0.02"),
     ("wall glass 60s", "Glass: indoor τ at 60 s", "tau", "< 0.02"),
     ("fill", "Open door: half outdoor level (s)", "half_s", "box model ±25 %"),

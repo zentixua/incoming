@@ -35,11 +35,13 @@ def fx(*commands: str) -> None:
 
 
 def frames_of(take: dict) -> list[float]:
+    """Frame seconds of a take: `dense` [from, to, step] and `at`, both when given."""
+    out = set(take.get("at", []))
     if "dense" in take:
         a, b, s = take["dense"]
         n = int(round((b - a) / s))
-        return [round(a + i * s, 3) for i in range(n + 1)]
-    return list(take["at"])
+        out |= {round(a + i * s, 3) for i in range(n + 1)}
+    return sorted(out)
 
 
 def main(argv: list[str] | None = None) -> int:

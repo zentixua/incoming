@@ -10,7 +10,7 @@ Regions and bands are fractions of the frame (x0,y0,x1,y1 / y0,y1). Each command
   pair A.png B.png [--region R]
         Two frames of the same camera and effect second (a turn, seek or join take against its live take, or two live
         takes for the noise floor): share of pixels whose luma differs by more than 8 levels, mean |Δ| and p99 |Δ|.
-  flicker TAKE_DIR [--band y0,y1] [--region R]
+  flicker TAKE_DIR [--band y0,y1] [--region R] [--since S] [--until S]
         Static camera: for every pair of frames exactly 1 s apart (ages from file names, ±0.05 s), the share of pixels
         whose luma changes by more than 8 levels; median over pairs for the whole frame and for the far band (default
         rows 0.30-0.50: the distant smoke above the horizon of a level camera; scenes state their own). Gate: far band
@@ -29,10 +29,13 @@ Regions and bands are fractions of the frame (x0,y0,x1,y1 / y0,y1). Each command
         twice the upper half-width (the stem and ground dust below are not in the cap reference). Density: integrated |Δ|
         over the upper half of the cap box against MAIN (the 3.15.2 frame of the same instant, whose per-pixel analytic ray is checked against the
         exact width here too). Gate: width and density within ±10 %.
-  handoff TAKE_DIR --box R
+  handoff TAKE_DIR --box R [--window A,B]
         Column optical depth through the young-to-puff handover: per frame the box's integrated contrast against the
-        first frame's sky rows (top 5 % of the box) as a column-depth proxy; the largest frame-to-frame step relative to
-        the local trend (median of the five neighbouring steps). Gate: no step beyond ±5 % of the column value.
+        first frame's sky rows (top 5 % of the box) as a column-depth proxy. Two numbers: the largest frame-to-frame step
+        relative to the local trend (median of the five neighbouring steps), and the level jump across the handover
+        window A..B s (default: the middle third of the take): straight lines fitted to the frames before A and after B,
+        compared at the window's middle, relative to the line before. A crossfade spreads a level change over many small
+        steps, so the step alone passes a doubled cloud; the jump does not. Gate: both within ±5 %.
   wall SMOKE.png CLEAN.png --region R
         Indoor visibility: the room's far wall seen through the room, smoke take against the same camera without the
         strike: relative luma change |C − C0| / C0 bounds the visibility drop; τ = −ln(1 − drop). Gate: τ < 0.02.
@@ -155,7 +158,7 @@ def cmd_pair(a, out: Out):
 
 
 def cmd_flicker(a, out: Out):
-    fr = frames(Path(a.take))
+    fr = [f for f in frames(Path(a.take)) if (a.since is None or f[0] >= a.since - 1e-6) and (a.until is None or f[0] <= a.until + 1e-6)]
     region, rows = fractions(a.region, 4), fractions(a.band, 2)
     whole, far = [], []
     for t, p in fr:
@@ -285,9 +288,23 @@ def cmd_handoff(a, out: Out):
         rel = abs(s - trend) / max(v[i], 1e-9)
         if rel > worst:
             worst, worst_t = rel, series[i + 1][0]
-    out.emit("handoff", {"take": a.take, "frames": len(v), "worst_step": worst, "at": worst_t,
-                         "series": [[t, s] for t, s in series]}, worst <= GATE["handoff"],
-             f"{len(v)} frames, worst off-trend step {worst * 100:.1f} % at {worst_t} s (gate +-5 %)")
+    ts = np.array([t for t, _ in series])
+    if a.window:
+        wa, wb = fractions(a.window, 2)
+    else:
+        wa, wb = ts[0] + (ts[-1] - ts[0]) / 3, ts[0] + 2 * (ts[-1] - ts[0]) / 3
+    pre, post = ts < wa, ts > wb
+    jump = None
+    if pre.sum() >= 2 and post.sum() >= 2:
+        mid = (wa + wb) / 2
+        lo = np.polyval(np.polyfit(ts[pre], v[pre], 1), mid)
+        hi = np.polyval(np.polyfit(ts[post], v[post], 1), mid)
+        jump = float((hi - lo) / max(abs(lo), 1e-9))
+    ok = worst <= GATE["handoff"] and (jump is None or abs(jump) <= GATE["handoff"])
+    out.emit("handoff", {"take": a.take, "frames": len(v), "worst_step": worst, "at": worst_t, "jump": jump,
+                         "window": [float(wa), float(wb)], "series": [[t, s] for t, s in series]}, ok,
+             f"{len(v)} frames, worst off-trend step {worst * 100:.1f} % at {worst_t} s, level jump across "
+             f"{wa:.1f}-{wb:.1f} s {'-' if jump is None else f'{jump * 100:+.1f} %'} (gate +-5 % each)")
 
 
 def cmd_wall(a, out: Out):
@@ -397,12 +414,13 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("pair"); p.add_argument("a"); p.add_argument("b"); p.add_argument("--region")
     p = sub.add_parser("flicker"); p.add_argument("take"); p.add_argument("--band", default="0.30,0.50"); p.add_argument("--region")
+    p.add_argument("--since", type=float); p.add_argument("--until", type=float)
     p = sub.add_parser("converge"); p.add_argument("turn"); p.add_argument("static"); p.add_argument("--stop", type=float, required=True); p.add_argument("--region")
     p = sub.add_parser("same"); p.add_argument("live"); p.add_argument("other"); p.add_argument("--at", type=float, required=True)
     p.add_argument("--floor", type=float); p.add_argument("--region")
     p = sub.add_parser("gradcap"); p.add_argument("frame"); p.add_argument("sky"); p.add_argument("--ref", required=True)
     p.add_argument("--zoom", type=float, default=1); p.add_argument("--main"); p.add_argument("--frame-height", type=int, default=720)
-    p = sub.add_parser("handoff"); p.add_argument("take"); p.add_argument("--box", required=True)
+    p = sub.add_parser("handoff"); p.add_argument("take"); p.add_argument("--box", required=True); p.add_argument("--window")
     p = sub.add_parser("wall"); p.add_argument("smoke"); p.add_argument("clean"); p.add_argument("--region", required=True)
     p = sub.add_parser("boxmodel"); p.add_argument("--volume", type=float, default=280); p.add_argument("--area", type=float, default=4)
     p.add_argument("--wind", type=float, default=6.6); p.add_argument("--coef", type=float, default=0.025)
