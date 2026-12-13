@@ -23,10 +23,11 @@ Regions and bands are fractions of the frame (x0,y0,x1,y1 / y0,y1). Each command
         Seek / late join: the other take (`rejoin seek|join`) against the live take at the effect second S (rejoin second +
         0.5 s); gate: share > 8 levels ≤ max(0.5 %, 2 × the live-vs-live floor given by --floor).
   gradcap FRAME SKY --ref REF.json [--zoom K] [--main MAIN_FRAME] [--frame-height H]
-        Far gate: the Grad cap at 20 s from 500 m. Opacity profile o = |frame − sky| / |sat − sky| through the darkest
-        column/row of the cap (sat: the cap's most opaque luma, 95th percentile of |Δ|), FWHM in px against the exact
-        closed form's opacity FWHM (REF, px of a 70° vertical view at H rows × zoom). Density: integrated |Δ| over the
-        cap box against MAIN (the 3.15.2 frame of the same instant, whose per-pixel analytic ray is checked against the
+        Far gate: the Grad cap at 20 s from 500 m. Opacity profile o = |frame − sky| / |sat − sky| (sat: the cap's most
+        opaque luma, 95th percentile of |Δ|) through the frame centre, where the camera aims at the cap centre; FWHM in px
+        against the exact closed form's opacity FWHM (REF, px of a 70° vertical view at H rows × zoom), the vertical one as
+        twice the upper half-width (the stem and ground dust below are not in the cap reference). Density: integrated |Δ|
+        over the upper half of the cap box against MAIN (the 3.15.2 frame of the same instant, whose per-pixel analytic ray is checked against the
         exact width here too). Gate: width and density within ±10 %.
   handoff TAKE_DIR --box R
         Column optical depth through the young-to-puff handover: per frame the box's integrated contrast against the
@@ -235,11 +236,22 @@ def cmd_gradcap(a, out: Out):
         p = cap_profiles(f, sky)
         if p is None:
             raise SystemExit(f"{path}: no cap against the sky frame")
-        o, d, cy, cx = p
-        wh, wv = fwhm_px(o[cy, :]), fwhm_px(o[:, cx])
-        hb, wb = int(3 * max(exact["vertical"], 4)), int(3 * max(exact["horizontal"], 4))
-        box = d[max(cy - hb, 0):cy + hb, max(cx - wb, 0):cx + wb]
-        return {"fwhm_h_px": wh, "fwhm_v_px": wv, "integral": float(box.sum()), "centre": [cx, cy]}
+        o, d, _, _ = p
+        # the camera looks at the reference's cap centre (scenes.json: look height = centre height), so the profiles
+        # go through the frame centre; below the cap hang the stem and the ground dust (not in the cap reference), so
+        # the vertical width is twice the upper half-width
+        cy, cx = o.shape[0] // 2, o.shape[1] // 2
+        wh = fwhm_px(o[cy, :])
+        col = o[:, cx]
+        peak = float(col[max(cy - 3, 0):cy + 4].max())
+        up = cy
+        while up > 0 and col[up] >= 0.5 * peak:
+            up -= 1
+        frac = (col[up + 1] - 0.5 * peak) / max(col[up + 1] - col[up], 1e-9) if up + 1 < len(col) else 0.0
+        wv = 2 * (cy - (up + 1) + frac)
+        hb, wb = int(1.5 * max(exact["vertical"], 4)), int(1.5 * max(exact["horizontal"], 4))
+        box = d[max(cy - hb, 0):cy, max(cx - wb, 0):cx + wb]
+        return {"fwhm_h_px": wh, "fwhm_v_px": wv, "integral_upper": float(box.sum()), "centre": [cx, cy], "peak_opacity_rel": peak}
 
     m = measure(a.frame)
     r = {"frame": a.frame, "exact_fwhm_h_px": exact["horizontal"], "exact_fwhm_v_px": exact["vertical"], **m,
@@ -249,7 +261,7 @@ def cmd_gradcap(a, out: Out):
     if a.main:
         mm = measure(a.main)
         r["main"] = mm
-        r["density_ratio"] = m["integral"] / max(mm["integral"], 1e-9)
+        r["density_ratio"] = m["integral_upper"] / max(mm["integral_upper"], 1e-9)
         r["main_width_ratio_h"] = mm["fwhm_h_px"] / exact["horizontal"]
         r["main_width_ratio_v"] = mm["fwhm_v_px"] / exact["vertical"]
         ok = ok and abs(r["density_ratio"] - 1) <= GATE["gradcap"]
