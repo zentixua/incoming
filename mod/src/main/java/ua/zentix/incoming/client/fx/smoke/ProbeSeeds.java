@@ -38,7 +38,8 @@ public final class ProbeSeeds {
         double life = Math.min(m.life(), CloudModel.LIFE_MAX);
         double[] heights = new double[(int) Math.ceil(life / Guide.RISE_STEP) + 1];
         for (int i = 0; i < heights.length; i++) heights[i] = m.height(i * Guide.RISE_STEP);
-        return new Guide(x, y, z, START, end(m), m.thinning(), CloudModel.SLOT_GROUND * (double) KEYS, heights);
+        return new Guide(x, y, z, START, end(m), m.thinning(), CloudModel.SLOT_GROUND * (double) KEYS,
+                CloudModel.SLOT_STEM * (double) KEYS, heights);
     }
 
     /**

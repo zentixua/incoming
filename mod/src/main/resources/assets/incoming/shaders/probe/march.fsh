@@ -1,7 +1,8 @@
 #version 150
 // Smoke matter probe: one march. Near: the clipmap (three levels in one texture, z stacked), gas occupancy and rooms,
 // each puff's billows (filled with it), smooth B-spline reconstruction within 30 m. Beyond the clipmap: the froxel slices, each
-// an exact optical depth. Everywhere: the widest puffs in closed form (haze). One light model. Half resolution.
+// an exact optical depth. Everywhere: the widest puffs in closed form (haze). One light model, the air between the eye and the
+// matter as the young cloud's, display values out. Half resolution.
 #include common
 uniform sampler2D Depth;      // world distance along the view axis, m (sky 1e9)
 uniform sampler3D Clip;       // RG16F: extinction, soot extinction (1/m); 128 x 128 x 390 (x, z, y)
@@ -33,6 +34,10 @@ uniform vec4 ClipOuter;  // origin and cell of the outermost level holding matte
 uniform float ClipOn;          // 0: no clipmap matter, the near loop is skipped
 uniform float FroxelOn;        // 0: no froxel matter, the froxel loop is skipped
 uniform float Mode;           // 0 the whole march, 1 the haze alone (its GPU time)
+uniform vec4 Air;              // the frame's air (pall.glsl PallAir: haze, clean, weather at the eye, 1/m; 1 / haze height, 1/m)
+uniform vec3 AirSky;           // the air's own light (pallAirLightOf): sky colour on screen
+uniform vec4 AirFog;           // fog colour on screen, render distance
+uniform float Shown;           // 1: display values through the air (the young cloud's composite); 0: linear light, no air (core_gl_check)
 in vec2 uv;
 out vec4 fragColor;
 out vec4 fragStats;
@@ -158,6 +163,8 @@ void main() {
     float jitter = fract(ign(gl_FragCoord.xy) + Frame * 0.618034);
     float T = 1.0;
     vec3 L = vec3(0.0);
+    // the share of the pixel the air in front of the matter covers with its own light (fx_pall.glsl passMatter)
+    float H = 0.0;
     float tauNear = 0.0;
     float tauAll = 0.0;
     float tw = 0.0;
@@ -206,7 +213,9 @@ void main() {
             if (fx.x > 0.0) light += fx.x * dt * froxelLight(fx, dir);
             light /= tau;
             float a = 1.0 - exp(-tau);
-            L += T * a * light;
+            float air = Shown > 0.5 ? probeAir(Air, ts, dir.y) : 1.0;
+            L += T * a * air * light;
+            H += T * a * (1.0 - air);
             T *= 1.0 - a;
             tauNear += near;
             tauAll += tau;
@@ -230,7 +239,9 @@ void main() {
         float ts = 0.5 * (a0 + a1) / along;
         vec3 light = froxelLight(fx, dir);
         float a = 1.0 - exp(-fx.x);
-        L += T * a * light;
+        float air = Shown > 0.5 ? probeAir(Air, ts, dir.y) : 1.0;
+        L += T * a * air * light;
+        H += T * a * (1.0 - air);
         T *= 1.0 - a;
         tauAll += fx.x;
         tw += 0.5 * (a0 + a1) / along * fx.x;
@@ -238,6 +249,7 @@ void main() {
     // the widest puffs in closed form, each with its image under its floor (behind the near matter)
     float hazeTau = 0.0;
     float hazeSoot = 0.0;
+    float hazeAt = 0.0;
     for (int i = 0; i < 32; i++) {
         if (i >= HazeCount) break;
         vec4 a = HazeA[i];
@@ -246,16 +258,22 @@ void main() {
         tau += probeRayTau(b.y, vec3(0.0), dir, vec3(a.x, 2.0 * b.z - a.y, a.z), a.w, b.x, 0.0, tScene);
         hazeTau += tau;
         hazeSoot += tau * b.w;
+        hazeAt += tau * max(dot(a.xyz, dir), 0.0);
     }
     if (hazeTau > 0.0) {
         // the widest puffs are thin: lit through half their own depth each way
         float hh = 0.5 * hazeTau;
         vec3 light = probeLight(hazeSoot / hazeTau, DustAlbedo, hh, hh, hh, hh, dir, SunDir, SunLight, SkyLight);
         float a = 1.0 - exp(-hazeTau);
-        L += T * a * light;
+        float air = Shown > 0.5 ? probeAir(Air, hazeAt / hazeTau, dir.y) : 1.0;
+        L += T * a * air * light;
+        H += T * a * (1.0 - air);
         T *= 1.0 - a;
         tauAll += hazeTau;
     }
+    // to the screen as the young cloud: the matter's own light through the pall's display law over the share the air does
+    // not cover, the air's own light over the rest (fx_pall.glsl: pallShown + haze * pallAirLight)
+    if (Shown > 0.5) L = probeShown(L, max(1.0 - T - H, 0.0)) + H * probeAirLightOf(dir, AirSky, AirFog);
     fragColor = vec4(L, T);
     fragStats = vec4(tauNear, tauAll, tauAll > 0.0 ? tw / tauAll : 0.0, 1.0);
 }

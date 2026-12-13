@@ -55,6 +55,26 @@ class ProbeMathTest {
      * A puff's billows (probeBillow: the profile eroded by the noise at u / 4 plus its phase, divided by the keep) carry its
      * extinction at any phase: the integral over the ball stays the Gaussian's within 3 %.
      */
+    /**
+     * The cap kernel is the young cloud's (HeroShape.BALL_SIGMAS, EDGE, LOBES): its plateau at CAP_R sigmas holds a Gaussian's
+     * second moment per axis, and the edge shift's mean keep stays near 1 (a shift, not a thinning).
+     */
+    @Test
+    void capKernelHoldsTheGaussiansSecondMoment() {
+        double m2 = 0, m0 = 0, dr = 1e-4;
+        for (double d = dr / 2; d < 1; d += dr) {
+            double w = ProbeMath.capProfile(d) * d * d * dr;
+            m0 += w;
+            m2 += w * d * d / 3;
+        }
+        assertEquals(1, ProbeMath.CAP_R * ProbeMath.CAP_R * m2 / m0, 0.01, "<x^2> / sigma^2");
+        assertEquals(4 * Math.PI * m0, ProbeMath.capVolume(), 1e-6);
+        byte[] noise = ProbeMath.noise();
+        double ball = ProbeMath.capKeepBall(noise), disc = ProbeMath.capKeepDisc(noise);
+        assertTrue(ball > 0.97 && ball < 1.08, "keep in the cells " + ball);
+        assertTrue(disc > 0.97 && disc < 1.08, "keep on the screen " + disc);
+    }
+
     @Test
     void erodedPuffsKeepTheirExtinction() {
         byte[] noise = ProbeMath.noise();

@@ -82,6 +82,11 @@ public final class ProbePass {
     private static float keep = 1;
     /** The same over a Gaussian disc, for the froxels ({@link ProbeMath#keepDisc}). */
     private static float keepDisc = 1;
+    /** The cap kernel's edge shift: its mean keep in the cells and on the screen ({@link ProbeMath#capKeepBall}, {@link ProbeMath#capKeepDisc}). */
+    private static float capKeep = 1, capKeepDisc = 1;
+    private static final float CAP_VOLUME = (float) ProbeMath.capVolume();
+    /** This frame's air ({@code NukePall.air}): air (4), airlight sky (3), fog and render distance (4). */
+    private static final float[] AIR = new float[11];
     private static int fillFbo, marchFbo, resolveFbo, reduceFbo;
     private static int marchColor, marchStats, reduceTex, pbo;
     private static final int[] history = new int[2];
@@ -251,6 +256,7 @@ public final class ProbePass {
         Vector3f fwd = mc.gameRenderer.getMainCamera().getLookVector();
         // wide puffs outside the clipmap: the HAZE heaviest go to the closed form, the rest to froxels
         java.util.List<double[]> wide = new java.util.ArrayList<>();
+        double[][] caps = new double[share.length][];
         float[] p = s.puffs();
         for (int i = 0; i < s.count(); i++) {
             int o = i * PuffLedger.STRIDE;
@@ -269,28 +275,36 @@ public final class ProbePass {
             f.count++;
             f.eAll += e;
             f.dMin = Math.min(f.dMin, Math.sqrt(x * x + y * y + z * z));
-            int level = -1;
-            for (int k = 0; k < LEVELS && level < 0; k++) {
-                double c = CELL[k], lo = 0, hi = CELLS * c;
-                if (fillCells(sh, sv, c) > SPLAT_COST) continue;
-                double qx = x - f.origin[k][0], qy = y - f.origin[k][1], qz = z - f.origin[k][2];
-                if (qx - 3 * sh >= lo && qx + 3 * sh <= hi && qz - 3 * sh >= lo && qz + 3 * sh <= hi && qy - 3 * sv >= lo && qy + 3 * sv <= hi) level = k;
-            }
-            if (level >= 0) {
-                double c = CELL[level];
-                double qx = x - f.origin[level][0], qy = y - f.origin[level][1], qz = z - f.origin[level][2];
-                int s0 = (int) Math.max(0, Math.floor((qy - 4 * sv - c) / c)), s1 = (int) Math.min(CELLS - 1, Math.floor((qy + 4 * sv + c) / c));
-                for (int b = s0 / SLAB; b <= s1 / SLAB; b++) put(f.slabs[level], f.slabCount[level], b, qx, qy, qz, sh, sv, e, soot, noise);
-                f.inClip++;
-                f.eClip += e;
-                f.outer = Math.max(f.outer, level);
+            if (p[o + PuffLedger.KIND] == PuffLedger.CAP && seed < share.length) {
+                // a strike's cap layers draw together (the young cloud's cap kernel): their joint moments
+                double[] c = caps[seed];
+                if (c == null) {
+                    c = caps[seed] = new double[CAP_SUMS];
+                    c[10] = noise;
+                }
+                c[0] += e;
+                c[1] += soot;
+                c[2] += e * x;
+                c[3] += e * y;
+                c[4] += e * z;
+                c[5] += e * x * x;
+                c[6] += e * y * y;
+                c[7] += e * z * z;
+                c[8] += e * sh * sh;
+                c[9] += e * sv * sv;
                 continue;
             }
-            if (sh >= HAZE_SIGMA) {
-                wide.add(new double[] {x, y, z, sh, sv, e, floorOf(s, seed) - eye.y, soot / e, noise});
-                continue;
-            }
-            froxel(f, fwd, new double[] {x, y, z, sh}, new double[] {sv, e, noise, soot / e});
+            place(f, fwd, wide, s, eye.y, seed, x, y, z, sh, sv, e, soot, noise);
+        }
+        for (int seed = 0; seed < caps.length; seed++) {
+            double[] c = caps[seed];
+            if (c == null || c[0] <= 0) continue;
+            double w = c[0], x = c[2] / w, y = c[3] / w, z = c[4] / w;
+            // per axis: the layers' own sigma squared plus the spread of their centres (HeroShape's cap: a layer stack's
+            // second moment)
+            double vx = Math.max(c[5] / w - x * x, 0), vy = Math.max(c[6] / w - y * y, 0), vz = Math.max(c[7] / w - z * z, 0);
+            double sh = Math.sqrt(c[8] / w + 0.5 * (vx + vz)), sv = Math.sqrt(c[9] / w + vy);
+            place(f, fwd, wide, s, eye.y, seed, x, y, z, sh, sv, w, c[1], c[10] + CAP_TAG);
         }
         wide.sort((a, b) -> Double.compare(b[5], a[5]));
         for (int i = 0; i < wide.size(); i++) {
@@ -312,6 +326,41 @@ public final class ProbePass {
 
 
 
+    /** Sums per strike's cap: extinction, soot, first and second moments of the centres, sigma moments, billow phase. */
+    private static final int CAP_SUMS = 11;
+    /** Added to a cap instance's billow phase: the shaders draw it with the cap kernel ({@code common.glsl} PROBE_CAP_TAG). */
+    static final double CAP_TAG = 2;
+
+    /**
+     * One drawn puff (eye-relative centre) into the finest clipmap level that holds it, else the closed-form haze (wide
+     * Gaussians only: a cap keeps its kernel in the froxels), else the froxels.
+     */
+    private static void place(Frame f, Vector3f fwd, java.util.List<double[]> wide, SmokeProbe.Snapshot s, double eyeY, int seed, double x, double y,
+                              double z, double sh, double sv, double e, double soot, double noise) {
+        int level = -1;
+        for (int k = 0; k < LEVELS && level < 0; k++) {
+            double c = CELL[k], lo = 0, hi = CELLS * c;
+            if (fillCells(sh, sv, c) > SPLAT_COST) continue;
+            double qx = x - f.origin[k][0], qy = y - f.origin[k][1], qz = z - f.origin[k][2];
+            if (qx - 3 * sh >= lo && qx + 3 * sh <= hi && qz - 3 * sh >= lo && qz + 3 * sh <= hi && qy - 3 * sv >= lo && qy + 3 * sv <= hi) level = k;
+        }
+        if (level >= 0) {
+            double c = CELL[level];
+            double qx = x - f.origin[level][0], qy = y - f.origin[level][1], qz = z - f.origin[level][2];
+            int s0 = (int) Math.max(0, Math.floor((qy - 4 * sv - c) / c)), s1 = (int) Math.min(CELLS - 1, Math.floor((qy + 4 * sv + c) / c));
+            for (int b = s0 / SLAB; b <= s1 / SLAB; b++) put(f.slabs[level], f.slabCount[level], b, qx, qy, qz, sh, sv, e, soot, noise);
+            f.inClip++;
+            f.eClip += e;
+            f.outer = Math.max(f.outer, level);
+            return;
+        }
+        if (sh >= HAZE_SIGMA && noise < CAP_TAG) {
+            wide.add(new double[] {x, y, z, sh, sv, e, floorOf(s, seed) - eyeY, soot / e, noise});
+            return;
+        }
+        froxel(f, fwd, new double[] {x, y, z, sh}, new double[] {sv, e, noise, soot / e});
+    }
+
     /** Cells a puff's 4 sigma footprint touches in a level of cell {@code c} (the fill's cost, clipped to the level's box). */
     static double fillCells(double sh, double sv, double c) {
         double across = Math.min(CELLS, 8 * sh / c + 1), up = Math.min(CELLS, (8 * sv + 2 * c) / c);
@@ -325,7 +374,8 @@ public final class ProbePass {
 
     private static void froxel(Frame f, Vector3f fwd, double[] a, double[] b) {
         double x = a[0], y = a[1], z = a[2], sh = a[3], sv = b[0], e = b[1], soot = b[3] * e, noise = b[2];
-        double r = 3 * Math.max(sh, sv), depth = x * fwd.x() + y * fwd.y() + z * fwd.z();
+        // a cap's plateau with its billows reaches 3.4 sigma (froxel.vsh)
+        double r = (noise >= CAP_TAG ? 3.5 : 3) * Math.max(sh, sv), depth = x * fwd.x() + y * fwd.y() + z * fwd.z();
         if (depth + r < FROXEL_NEAR) return;
         int s0 = (int) Math.max(0, Math.floor(slice(depth - r))), s1 = (int) Math.min(FZ - 1, Math.floor(slice(depth + r)));
         if (s0 > FZ - 1) return;
@@ -397,7 +447,10 @@ public final class ProbePass {
         GlStateManager._clearColor(0, 0, 0, 0);
         GL20.glUniform1f(GL20.glGetUniformLocation(fill, "Cells"), CELLS);
         GL20.glUniform1f(GL20.glGetUniformLocation(fill, "Keep"), keep);
-        GL20.glUniform1f(GL20.glGetUniformLocation(fill, "Billows"), DIAG.contains("flatNear") ? 0 : 1);
+        boolean flatNear = DIAG.contains("flatNear");
+        GL20.glUniform1f(GL20.glGetUniformLocation(fill, "Billows"), flatNear ? 0 : 1);
+        GL20.glUniform1f(GL20.glGetUniformLocation(fill, "CapVolume"), CAP_VOLUME);
+        GL20.glUniform1f(GL20.glGetUniformLocation(fill, "CapKeep"), flatNear ? 1 : capKeep);
         bind3D(14, noise, "Noise", fill);
         for (int k = 0; k < LEVELS; k++) {
             int[] at = upload(f.slabs[k], f.slabCount[k]);
@@ -451,7 +504,10 @@ public final class ProbePass {
         GL20.glUniform1f(GL20.glGetUniformLocation(froxel, "PixelAngle"), (float) SmokeProbe.froxelPerM);
         GL20.glUniform3f(GL20.glGetUniformLocation(froxel, "SunDir"), sun.x(), sun.y(), sun.z());
         GL20.glUniform1f(GL20.glGetUniformLocation(froxel, "Keep"), keepDisc);
-        GL20.glUniform1f(GL20.glGetUniformLocation(froxel, "Billows"), DIAG.contains("flatFar") ? 0 : 1);
+        boolean flatFar = DIAG.contains("flatFar");
+        GL20.glUniform1f(GL20.glGetUniformLocation(froxel, "Billows"), flatFar ? 0 : 1);
+        GL20.glUniform1f(GL20.glGetUniformLocation(froxel, "CapVolume"), CAP_VOLUME);
+        GL20.glUniform1f(GL20.glGetUniformLocation(froxel, "CapKeep"), flatFar ? 1 : capKeepDisc);
         bind3D(14, noise, "Noise", froxel);
         int depths = GL20.glGetUniformLocation(froxel, "Depths");
         for (int s = 0; s < FZ; s++) {
@@ -515,6 +571,10 @@ public final class ProbePass {
         GL20.glUniform3f(loc(march, "DustAlbedo"), f.dustW[0], f.dustW[1], f.dustW[2]);
         GL20.glUniform1f(loc(march, "Frame"), (float) (frames % 1024));
         GL20.glUniform1f(loc(march, "Mode"), mode);
+        GL20.glUniform4f(loc(march, "Air"), AIR[0], AIR[1], AIR[2], AIR[3]);
+        GL20.glUniform3f(loc(march, "AirSky"), AIR[4], AIR[5], AIR[6]);
+        GL20.glUniform4f(loc(march, "AirFog"), AIR[7], AIR[8], AIR[9], AIR[10]);
+        GL20.glUniform1f(loc(march, "Shown"), 1);
         drawQuad();
         unbind3D(10, 11, 12, 13);
     }
@@ -682,6 +742,7 @@ public final class ProbePass {
         float[] sun = new float[6];
         ua.zentix.incoming.client.nuclear.NukePall.sun(level, eye, partial, sun);
         System.arraycopy(sun, 0, LIGHT, 0, 6);
+        ua.zentix.incoming.client.nuclear.NukePall.air(level, eye, partial, AIR);
         Vector3f sky = ua.zentix.incoming.client.far.FarView.sky(Minecraft.getInstance().gameRenderer.lightTexture(), level, partial, new Vector3f());
         float up = Math.max(sun[1], 0);
         for (int c = 0; c < 3; c++) {
@@ -725,6 +786,8 @@ public final class ProbePass {
             noise = noiseTexture(nz);
             keep = (float) ProbeMath.keepBall(nz);
             keepDisc = (float) ProbeMath.keepDisc(nz);
+            capKeep = (float) ProbeMath.capKeepBall(nz);
+            capKeepDisc = (float) ProbeMath.capKeepDisc(nz);
             fillFbo = GL30.glGenFramebuffers();
             GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, fillFbo);
             // every slice zero once: guard slices stay zero, filled slices are cleared when written

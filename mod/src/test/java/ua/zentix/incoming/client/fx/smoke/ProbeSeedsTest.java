@@ -297,4 +297,12 @@ class ProbeSeedsTest {
             }
         }
     }
+
+    /** The probe draws a strike's cap with the young cloud's cap kernel: the same plateau radius, edge band and billow amplitude. */
+    @Test
+    void probeCapKernelIsTheYoungClouds() {
+        assertEquals(HeroShape.BALL_SIGMAS, ua.zentix.incoming.client.fx.probe.ProbeMath.CAP_R);
+        assertEquals(HeroShape.EDGE, ua.zentix.incoming.client.fx.probe.ProbeMath.CAP_EDGE);
+        assertEquals(HeroShape.LOBES, ua.zentix.incoming.client.fx.probe.ProbeMath.CAP_LOBES);
+    }
 }

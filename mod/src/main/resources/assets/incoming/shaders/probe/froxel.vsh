@@ -12,7 +12,8 @@ out vec4 vMatter;
 void main() {
     vPuff = Puff;
     vMatter = Matter;
-    float r = 3.0 * max(Puff.w, Matter.x);
+    // a cap's plateau reaches 2.29 sigma, 3.4 with its billows pushed out (common.glsl)
+    float r = mix(3.0, 3.5, step(2.0, Matter.w)) * max(Puff.w, Matter.x);
     float depth = dot(Puff.xyz, Forward);
     vec2 lo = vec2(-1.0);
     vec2 hi = vec2(1.0);

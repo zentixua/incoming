@@ -19,8 +19,34 @@ class ProbeShaderTest {
         }
     }
 
+    /**
+     * The probe's matter reaches the screen as the young cloud's: through the frame's air (its own light over the share the
+     * air covers) and the pall's display law, pall.glsl's functions renamed.
+     */
+    @Test
+    void probeDisplayAndAirArePalls() throws IOException {
+        String pall = read("include/pall.glsl"), probe = read("probe/common.glsl");
+        String[][] pairs = {{"pallDisplay", "probeDisplay"}, {"shoulder", "probeShoulder"}, {"pallShown", "probeShown"}, {"pallAlong", "probeAlong"},
+                {"pallAirDepth", "probeAirDepth"}, {"pallAir", "probeAir"}, {"pallAirLightOf", "probeAirLightOf"}};
+        for (String[] p : pairs) {
+            String expected = function(pall, p[0]);
+            for (String[] r : pairs) expected = expected.replaceAll("\\b" + r[0] + "\\(", r[1] + "(");
+            expected = expected.replace("PALL_LUMA", "PROBE_LUMA").replace("PALL_CROSS", "PROBE_CROSS").replace("PALL_AIR_HEIGHTS", "PROBE_AIR_HEIGHTS");
+            assertEquals(expected, function(probe, p[1]), p[1]);
+        }
+        for (String c : new String[] {"LUMA", "CROSS", "AIR_HEIGHTS"}) assertEquals(constant(pall, "PALL_" + c), constant(probe, "PROBE_" + c), c);
+    }
+
+    private static String constant(String src, String name) {
+        int at = src.indexOf(name + " = ");
+        assertTrue(at >= 0, name);
+        return src.substring(at + name.length(), src.indexOf(';', at));
+    }
+
     private static String function(String src, String name) {
-        int at = src.indexOf("float " + name + "(");
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\b(float|vec3) " + name + "\\(").matcher(src);
+        assertTrue(m.find(), name);
+        int at = m.start();
         assertTrue(at >= 0, name);
         int depth = 0;
         for (int i = src.indexOf('{', at); i < src.length(); i++) {

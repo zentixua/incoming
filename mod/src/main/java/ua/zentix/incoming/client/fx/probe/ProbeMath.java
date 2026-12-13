@@ -150,6 +150,66 @@ public final class ProbeMath {
         return kept / all;
     }
 
+    /**
+     * The cap's drawn kernel: the young cloud's ({@code HeroShape.capProfile}, {@code hero.glsl} heroCapProfile and
+     * HERO_LOBES). A strike's cap layers are drawn together as one plateau ellipsoid of radii {@link #CAP_R} times their
+     * joint sigmas (the Gaussian's second moment per axis), its edge band {@link #CAP_EDGE} of the radius, the edge shifted
+     * in and out by dome noise of amplitude {@link #CAP_LOBES} radii (presentation: billows; the matter is the ledger's).
+     */
+    public static final double CAP_R = 2.29, CAP_EDGE = 0.05, CAP_LOBES = 0.32;
+
+    /** Plateau profile at normalised distance d: 1 inside, a smoothstep over the edge band to 0 at 1. */
+    public static double capProfile(double d) {
+        double u = Math.max(0, Math.min(1, (d - (1 - CAP_EDGE)) / CAP_EDGE));
+        return 1 - u * u * (3 - 2 * u);
+    }
+
+    /** Volume of the unit plateau: the integral of {@link #capProfile} over the unit ball's space. */
+    public static double capVolume() {
+        double v = 0, dr = 1e-4;
+        for (double d = dr / 2; d < 1; d += dr) v += capProfile(d) * 4 * Math.PI * d * d * dr;
+        return v;
+    }
+
+    /**
+     * Dome noise samples ({@code common.glsl} probeCapLobes: a tap and a half-weight octave at twice the frequency), the
+     * edge moves out by {@code 2 * CAP_LOBES * lobes} cap radii (the profile is read at {@code d - 2 * CAP_LOBES * lobes}).
+     */
+    static double[] lobes(byte[] noise) {
+        int n = NOISE_N, samples = 4096;
+        double[] v = new double[samples];
+        java.util.Random r = new java.util.Random(11);
+        for (int i = 0; i < samples; i++) {
+            double x = r.nextDouble() * n, y = r.nextDouble() * n, z = r.nextDouble() * n;
+            v[i] = trilinear(noise, n, x, y, z) - 0.5 + 0.5 * (trilinear(noise, n, 2 * x + 0.41 * n, 2 * y + 0.17 * n, 2 * z + 0.83 * n) - 0.5);
+        }
+        return v;
+    }
+
+    /** The edge-shifted plateau's mean matter over its own (the fill shifts each point's distance by its local noise). */
+    public static double capKeepBall(byte[] noise) {
+        double[] l = lobes(noise);
+        double kept = 0, all = 0, dr = 0.002;
+        for (double d = dr / 2; d < 2; d += dr) {
+            double e = 0;
+            for (double v : l) e += capProfile(d - 2 * CAP_LOBES * v);
+            kept += e / l.length * d * d * dr;
+            all += capProfile(d) * d * d * dr;
+        }
+        return kept / all;
+    }
+
+    /**
+     * The same for the froxels: one shift per ray (the noise where the ray passes nearest the centre) scales the radius
+     * the ray crosses by {@code s = 1 + 2 * CAP_LOBES * lobes}, so the screen's mean column holds the mean of s^3.
+     */
+    public static double capKeepDisc(byte[] noise) {
+        double[] l = lobes(noise);
+        double e = 0;
+        for (double v : l) e += Math.pow(Math.max(1 + 2 * CAP_LOBES * v, 0), 3);
+        return e / l.length;
+    }
+
     private static double trilinear(byte[] t, int n, double x, double y, double z) {
         // GL texel centres at i + 0.5
         x -= 0.5;

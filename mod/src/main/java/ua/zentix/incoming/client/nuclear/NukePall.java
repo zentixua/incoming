@@ -477,6 +477,29 @@ public final class NukePall {
     }
 
     /**
+     * The frame air of {@link #lightFrame} for the smoke matter probe (its matter fades into the air as the young cloud's):
+     * into {@code out} the air (haze, clean air, weather at the eye, 1/block; 1 / haze height scale), the airlight's sky
+     * colour on screen (3) and its fog colour on screen with the render distance (4). Changes no frame.
+     */
+    public static void air(ClientLevel level, Vec3 eye, float partial, float[] out) {
+        double range = Sight.range(level.getRainLevel(partial), level.getThunderLevel(partial));
+        Sight.Air a = Sight.Air.at(eye.y - ua.zentix.incoming.client.fx.ClientAir.now().sea(), range);
+        out[0] = (float) a.haze();
+        out[1] = (float) a.clean();
+        out[2] = (float) a.weather();
+        out[3] = (float) (1 / Sight.HAZE_HEIGHT);
+        Sky s = new Sky();
+        sky(level, eye, partial, litTop(partial), s);
+        float[] fog = ua.zentix.incoming.client.fx.layer.FxLayer.fogColor();
+        float shownDay = (float) PallLight.display(NukeLight.daylight());
+        for (int c = 0; c < 3; c++) {
+            out[4 + c] = s.shown[c] * shownDay;
+            out[7 + c] = fog[c] * shownDay;
+        }
+        out[10] = Minecraft.getInstance().gameRenderer.getRenderDistance();
+    }
+
+    /**
      * Frame sun, sky and fires. Sun and sky light are linear ({@link PallLight}); a white horizontal wall under
      * noon sun and sky is 1, like the top of a white block by day. Sky is Minecraft's drawn sky in linear space
      * ({@link PallLight#SKY}: about a fifth of daylight at noon); sun supplies the rest to white: scattering removes sky blue

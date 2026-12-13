@@ -23,10 +23,16 @@ public final class PuffLedger {
     public static final int STRIDE = 16;
     /**
      * Row fields; GH and GV are the puff's sigma growth, m/s (a freed puff keeps its young cloud's rates); NOISE is its own
-     * billow pattern's phase (0..1), fixed for its life; GROUND 1 for ground dust (its thinning law is the ground's).
+     * billow pattern's phase (0..1), fixed for its life; KIND the part of the young cloud it came from ({@link #CLOUD},
+     * {@link #GROUND}, {@link #CAP}).
      */
     public static final int X = 0, Y = 1, Z = 2, SH = 3, SV = 4, SOOT = 5, FINE = 6, COARSE = 7, AGE = 8, RISE = 9, VY = 10, HEAVY = 11, GH = 12,
-            GV = 13, NOISE = 14, GROUND = 15;
+            GV = 13, NOISE = 14, KIND = 15;
+    /**
+     * Kinds: the cloud's body (stem, wave dust), ground dust (its thinning law is the ground's), the cap's layers (drawn
+     * together with the young cloud's cap kernel, {@code ProbePass}). Puffs of different kinds never join.
+     */
+    public static final float CLOUD = 0, GROUND = 1, CAP = 2;
     /** Settling speeds per bin, m/s: soot, fine dust (10 um), coarse dust (100 um), Stokes. */
     static final double[] SETTLE = {0, 0.003, 0.30};
     /** Rise decay, s (est.). */
@@ -295,7 +301,7 @@ public final class PuffLedger {
                     int a = i * STRIDE;
                     for (int j = 0; j < count; j++) {
                         int b = j * STRIDE;
-                        if (j == i || rows[a + HEAVY] != rows[b + HEAVY] || rows[a + GROUND] != rows[b + GROUND]) continue;
+                        if (j == i || rows[a + HEAVY] != rows[b + HEAVY] || rows[a + KIND] != rows[b + KIND]) continue;
                         double d = (sq(rows[a + X] - rows[b + X]) + sq(rows[a + Y] - rows[b + Y]) + sq(rows[a + Z] - rows[b + Z])) / sq(rows[a + SH] + rows[b + SH]);
                         if (d < dist[i]) {
                             dist[i] = d;
@@ -346,7 +352,7 @@ public final class PuffLedger {
                 boolean heavy = rows[o + HEAVY] > 0.5;
                 double vs = heavy ? SETTLE[2] : rows[o + FINE] > 0 ? SETTLE[1] : 0;
                 // a freed cloud clump rises with its young cloud's thermal; ground dust and heavy puffs never did
-                double rise = !Double.isNaN(cloudRise) ? (heavy || rows[o + GROUND] > 0.5 || rows[o + RISE] <= 0 ? 0 : cloudRise)
+                double rise = !Double.isNaN(cloudRise) ? (heavy || rows[o + KIND] == GROUND || rows[o + RISE] <= 0 ? 0 : cloudRise)
                         : rows[o + RISE] * Math.exp(-rows[o + AGE] / RISE_DECAY);
                 double vy = rise - vs;
                 rows[o + X] += wind[0] * dt;
@@ -359,7 +365,7 @@ public final class PuffLedger {
                 // dry deposition with the ground image: flux v_s C(floor) = m v_s 2 g(h)
                 double sv = rows[o + SV], h = rows[o + Y] - floor;
                 double g = 2 * Math.exp(-h * h / (2 * sv * sv)) / (Math.sqrt(2 * Math.PI) * sv);
-                double thin = rows[o + GROUND] > 0.5 ? groundThin : capThin;
+                double thin = rows[o + KIND] == GROUND ? groundThin : capThin;
                 for (int b = 0; b < 3; b++) {
                     double v = b == 2 ? SETTLE[2] : SETTLE[b];
                     if (v > 0) rows[o + SOOT + b] *= Math.exp(-v * g * dt);
@@ -421,7 +427,7 @@ public final class PuffLedger {
                 for (int j = i + 1; j < count; j++) {
                     int a = i * STRIDE, b = j * STRIDE;
                     if (rows[a + AGE] < MERGE_AGE || rows[b + AGE] < MERGE_AGE || rows[a + HEAVY] != rows[b + HEAVY]
-                            || rows[a + GROUND] != rows[b + GROUND]) continue;
+                            || rows[a + KIND] != rows[b + KIND]) continue;
                     double dx = rows[a + X] - rows[b + X], dy = rows[a + Y] - rows[b + Y], dz = rows[a + Z] - rows[b + Z];
                     double near = MERGE_NEAR * Math.min(rows[a + SH], rows[b + SH]);
                     if (dx * dx + dy * dy + dz * dz < near * near) {

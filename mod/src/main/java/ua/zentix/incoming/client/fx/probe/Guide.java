@@ -28,10 +28,11 @@ public final class Guide {
     public final double x0, y0, z0, start, end;
     /**
      * The young cloud's thinning laws (cap end, depth, life, then ground end, depth, life: {@code CloudModel.shown}), which
-     * its freed puffs keep; null: no thinning. Clumps whose key is at least {@link #groundKey} are ground dust.
+     * its freed puffs keep; null: no thinning. Clumps whose key is at least {@link #groundKey} are ground dust, below
+     * {@link #capKey} the cap's layers.
      */
     public final double[] thinning;
-    public final double groundKey;
+    public final double groundKey, capKey;
     /** The young cloud's centre height every {@link #RISE_STEP} s of cloud age from 0, m; null: freed puffs keep their own rise law. */
     public final double[] heights;
     /** Spacing of {@link #heights}, s. */
@@ -41,12 +42,13 @@ public final class Guide {
     private final double[] scratch = new double[FIELDS];
 
     public Guide(double x0, double y0, double z0, double start, double end) {
-        this(x0, y0, z0, start, end, null, Double.POSITIVE_INFINITY, null);
+        this(x0, y0, z0, start, end, null, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, null);
     }
 
-    public Guide(double x0, double y0, double z0, double start, double end, double[] thinning, double groundKey, double[] heights) {
+    public Guide(double x0, double y0, double z0, double start, double end, double[] thinning, double groundKey, double capKey, double[] heights) {
         this.thinning = thinning;
         this.groundKey = groundKey;
+        this.capKey = capKey;
         this.heights = heights;
         this.x0 = x0;
         this.y0 = y0;
@@ -163,7 +165,7 @@ public final class Guide {
         r[o + PuffLedger.GH] = gh;
         r[o + PuffLedger.GV] = gv;
         r[o + PuffLedger.NOISE] = PuffLedger.phase(key, x0, z0);
-        r[o + PuffLedger.GROUND] = key >= groundKey ? 1 : 0;
+        r[o + PuffLedger.KIND] = key >= groundKey ? PuffLedger.GROUND : key < capKey ? PuffLedger.CAP : PuffLedger.CLOUD;
         return n + 1;
     }
 }

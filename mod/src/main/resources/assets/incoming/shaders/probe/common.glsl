@@ -116,3 +116,89 @@ float probeBillow(sampler3D noise, vec3 u, float phase, float sharp, float keep)
     float e = clamp((g - cut) / max(1.0 - cut, 1e-3), 0.0, 1.0);
     return mix(1.0, e / (max(g, 1e-6) * keep), sharp);
 }
+
+// ---- the cap's drawn kernel: the young cloud's (hero.glsl heroCapProfile, HERO_LOBES; ProbeMath.CAP_R, CAP_EDGE,
+// CAP_LOBES). A strike's cap layers draw as one plateau ellipsoid of radii PROBE_CAP_R times their joint sigmas (the same
+// second moment), its edge shifted by dome noise riding with the cap (presentation: billows; the matter is the ledger's).
+// A cap instance carries its billow phase plus PROBE_CAP_TAG.
+const float PROBE_CAP_R = 2.29;
+const float PROBE_CAP_EDGE = 0.05;
+const float PROBE_CAP_LOBES = 0.32;
+const float PROBE_CAP_TAG = 2.0;
+
+float probeCapProfile(float d) {
+    return 1.0 - smoothstep(1.0 - PROBE_CAP_EDGE, 1.0, d);
+}
+
+// dome noise at un (offset in cap radii; two domes per cap radius) with a half-weight octave (hero.glsl heroDomes; the
+// mean keep it gives is ProbeMath.capKeepBall and capKeepDisc)
+float probeCapLobes(sampler3D noise, vec3 un, float phase) {
+    vec3 c = un * 0.25 + phase * vec3(7.31, 3.17, 5.71);
+    return texture(noise, c).r - 0.5 + 0.5 * (texture(noise, c * 2.0 + vec3(0.41, 0.17, 0.83)).r - 0.5);
+}
+
+// the ray's parameter interval inside the cap's hard ellipsoid of radii (rh, rv, rh) about c, from o along d; empty: x > y
+vec2 probeCapChord(vec3 o, vec3 d, vec3 c, float rh, float rv) {
+    vec3 p = (o - c) / vec3(rh, rv, rh);
+    vec3 q = d / vec3(rh, rv, rh);
+    float a = dot(q, q), b = dot(p, q), cc = dot(p, p) - 1.0;
+    float disc = b * b - a * cc;
+    if (disc <= 0.0) return vec2(1.0, 0.0);
+    float r = sqrt(disc);
+    return vec2((-b - r) / a, (-b + r) / a);
+}
+
+// ---- display: pall.glsl pallShown with pallDisplay, shoulder, PALL_CROSS (ProbeShaderTest keeps them equal), the young
+// cloud's way to the screen
+const vec3 PROBE_LUMA = vec3(0.2126, 0.7152, 0.0722);
+const float PROBE_CROSS = 0.15;
+
+float probeDisplay(float v) {
+    return pow(max(v, 0.0), 0.4545455);
+}
+
+vec3 probeShoulder(vec3 c) {
+    float m = max(max(c.r, c.g), c.b);
+    if (m <= 0.6) return c;
+    return c * ((0.6 + 0.4 * (1.0 - exp(-(m - 0.6) / 0.4))) / m);
+}
+
+vec3 probeShown(vec3 light, float cover) {
+    float shownCover = cover;
+    vec3 medium = light / max(cover, 1e-4);
+    float lum = dot(medium, PROBE_LUMA);
+    if (lum > 1.0 && cover > 1e-4) {
+        shownCover = min(cover * lum, 1.0);
+        medium *= cover / shownCover;
+    }
+    medium += vec3(PROBE_CROSS * max(dot(medium, PROBE_LUMA) - 1.0, 0.0));
+    return probeShoulder(vec3(probeDisplay(medium.r), probeDisplay(medium.g), probeDisplay(medium.b))) * shownCover;
+}
+
+// ---- air between the eye and the matter: pall.glsl pallAlong, pallAirDepth, pallAir, pallAirLightOf (ProbeShaderTest)
+const float PROBE_AIR_HEIGHTS = 0.15;
+
+float probeAlong(float x) {
+    if (abs(x) < 1e-3) return 1.0 - 0.5 * x;
+    float y = max(x, -80.0);
+    return (1.0 - exp(-y)) / y;
+}
+
+float probeAirDepth(float t, float dy, float haze, float clean, float weather, float kh) {
+    float d = max(t, 0.0), rise = dy * d * kh;
+    return d * (haze * probeAlong(rise) + clean * probeAlong(rise * PROBE_AIR_HEIGHTS) + weather);
+}
+
+// share of a point's light at t m along a ray of vertical share dy that reaches the eye through the frame's air (haze,
+// clean air, weather at the eye, 1/m; 1 / haze height scale, 1/m); the rest of its opacity shows the air's own light
+float probeAir(vec4 air, float t, float dy) {
+    return exp(-probeAirDepth(t, dy, air.x, air.y, air.z, air.w));
+}
+
+// the air's own light along dir, on screen: vanilla's sky without sun, moon and stars (pall.glsl pallAirLightOf)
+vec3 probeAirLightOf(vec3 dir, vec3 sky, vec4 fog) {
+    float across = length(dir.xz);
+    if (dir.y <= 0.0 || across * 16.0 >= 512.0 * dir.y) return fog.rgb;
+    float d = 16.0 + (512.0 - 16.0) * (16.0 * across / dir.y) / 512.0;
+    return mix(sky, fog.rgb, d < fog.w ? smoothstep(0.0, fog.w, d) : 1.0);
+}
