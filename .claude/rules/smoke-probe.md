@@ -30,6 +30,12 @@ game must stay identical to main.
   view; fewer clipmap cells drew a smooth blurred ball.
 - The light is the young cloud's law (`probeLight` in `common.glsl`; `probeDiffuse` is `pallDiffuse` renamed,
   `ProbeShaderTest`): change the hero's light law and the probe's together, or the crossfade changes brightness.
+- A strike's cap layers (`PuffLedger.KIND` CAP) draw together with the young cloud's cap kernel (`ProbePass.collect`
+  joint moments, `common.glsl` probeCapProfile, `ProbeMath.CAP_*` = `HeroShape.BALL_SIGMAS`, `EDGE`, `LOBES`,
+  `ProbeSeedsTest`): change the hero's cap profile or billow law and the probe's together, and a new kind of puff
+  states whether it joins the cap.
+- The march writes display values through the frame's air (`pallShown`, `pallAir`, `pallAirLightOf` copied verbatim,
+  `ProbeShaderTest`): change the young cloud's composite and the probe's together.
 - Billows are per puff (`probeBillow` in the fill and froxels, the young cloud's matter-row erosion), riding with the
   puff at its own `PuffLedger.NOISE` phase and divided by the erosion's mean keep (`ProbeMath.keepBall`, `keepDisc`):
   a new noise or erosion changes the keep in the same change (`ProbeMathTest`, `core_gl_check`), or puffs lose or gain

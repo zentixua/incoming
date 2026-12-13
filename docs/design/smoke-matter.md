@@ -187,6 +187,17 @@ The claim "GL 3.2 has no 3D targets" (`client-pall.md`) is wrong for rendering i
   sigma; below that the cell mean stays exact. The froxels erode at the ray's densest point with the disc keep
   (`keepDisc`): a column's profile across the screen is the eroded two-dimensional Gaussian (1.7 % under the smooth
   sum in `core_gl_check`). Smooth Gaussians with a coarse shared detail noise draw a blurred ball.
+- **The cap kernel.** A strike's cap layers (`PuffLedger.KIND` CAP, the young cloud's `SLOT_CAP` clumps; kinds never
+  join) draw together each frame as the young cloud draws its cap (`HeroShape`, `hero.glsl` `heroCapProfile`): one
+  plateau ellipsoid of radii 2.29 times the layers' joint sigmas (own sigma squared plus the spread of their centres per
+  axis: the same second moment), edge band 0.05, its edge shifted in and out by dome noise of amplitude 0.32 cap radii
+  (two domes per cap radius plus a half-weight octave, riding with the cap at its first layer's phase), divided by the
+  shift's mean keep (`ProbeMath.capKeepBall` in the cells, `capKeepDisc` on the screen: one shift per ray, where it
+  passes nearest the centre). The cells take the plateau's mean over eight sub-cell points; the froxels the exact chord
+  of the hard ellipsoid of the plateau's volume in each slice, lit by its chords toward and across the sun. A cap is
+  never haze. Measured on the Grad ledger at 20 s, the layers' own Gaussians drew the cap 0.73 as wide as 3.15.2 and
+  stacked it as a tall column over the stem; a plateau on each layer alone widens it only 1.10x (the width is the
+  layers' spread). Stem, wave dust and ground puffs keep the Gaussian kernel and its erosion.
 - **Froxels.** 512 x 288 x 64 (a 2.4 m column at 500 m in a 70 degree view: the Grad cap, sigma 3.8 m at 12 s, is
   1.56 of them; the handover takes the larger of a row and a column, every frame), depth slices exponential from 1 m to 4096 m (Frostbite's distribution). Each slice takes
   the puffs not in the clipmap and not in the haze; the fragment writes the slice's optical depth along the froxel
@@ -206,7 +217,12 @@ The claim "GL 3.2 has no 3D targets" (`client-pall.md`) is wrong for rendering i
   the drawn strikes' cap dust albedo. Depths: clipmap taps toward the sun (4 to 50 m), away from it, up and down (2 to
   20 m); froxels their slice sums (vertical paths take the sun's slab); haze half its depth each way. Checked against
   the law in `core_gl_check.py` (a thick Grad cap from 500 m: radiance 0.256 vs 0.255, sunlit top over underside 1.34
-  vs 1.37). Single scattering with a flat ambient draws the puffs dark grey. Room interiors draw their box-model extinction; a block holding gas on all three axes holds none.
+  vs 1.37). Single scattering with a flat ambient draws the puffs dark grey. To the screen as the young cloud
+  (`fx_pall.glsl` `passMatter` and its composite): each crossing's light reaches the eye through the frame's air
+  (`pallAir`; the air of `NukePall.lightFrame`, `NukePall.air`), the rest of its opacity shows the airlight
+  (`pallAirLightOf`), and the march writes display values (`pallShown` over the share the air does not cover, plus the
+  airlight's share); every function a verbatim copy (`ProbeShaderTest`). Without the air a cloud at 1 km read 18 %
+  more contrast than 3.15.2's, browner. The resolve blends display values; the composite passes them through. Room interiors draw their box-model extinction; a block holding gas on all three axes holds none.
 - **Temporal resolve.** Reproject by the previous view-projection at the march depth, clamp to the 3x3 neighbourhood,
   blend 0.85 history; history from off-screen is dropped (no depth rejection in the probe: the 3x3 clamp limits ghosts). The composite upsamples bilinearly (a
   depth-aware upsample is a stage 3 item if the close gate shows edge halos) and draws after the heat pass, before the
