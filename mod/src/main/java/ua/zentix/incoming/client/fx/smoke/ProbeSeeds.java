@@ -41,7 +41,8 @@ public final class ProbeSeeds {
     }
 
     /**
-     * {@code out} with every soot, dust and water amount times {@code keep}: the young cloud's share while the probe's
+     * {@code out} with every soot and dust amount times {@code keep} (water, condensation and spray stay: the seed
+     * carries none of them): the young cloud's share while the probe's
      * puffs take its matter ({@code Handover}); {@code out} itself at keep 1 (always with the probe off).
      */
     public static SmokeGrid.Sink faded(SmokeGrid.Sink out, double keep) {
@@ -66,13 +67,13 @@ public final class ProbeSeeds {
             @Override
             public void segment(double x, double y, double z, double ax, double ay, double az, double sh, double sv, double soot, double dust,
                                 double water, float dustR, float dustG, float dustB, double kelvin, double rise) {
-                out.segment(x, y, z, ax, ay, az, sh, sv, soot * k, dust * k, water * k, dustR, dustG, dustB, kelvin, rise);
+                out.segment(x, y, z, ax, ay, az, sh, sv, soot * k, dust * k, water, dustR, dustG, dustB, kelvin, rise);
             }
 
             @Override
             public void segment(double x, double y, double z, double ax, double ay, double az, double sh, double sv, double taper, double soot,
                                 double dust, double water, float dustR, float dustG, float dustB, double kelvin, double rise) {
-                out.segment(x, y, z, ax, ay, az, sh, sv, taper, soot * k, dust * k, water * k, dustR, dustG, dustB, kelvin, rise);
+                out.segment(x, y, z, ax, ay, az, sh, sv, taper, soot * k, dust * k, water, dustR, dustG, dustB, kelvin, rise);
             }
 
             @Override
@@ -86,7 +87,7 @@ public final class ProbeSeeds {
             @Override
             public void blob(double x, double y, double z, double sh, double sv, double soot, double dust, double water, float dustR, float dustG,
                              float dustB, double kelvin, double rise) {
-                out.blob(x, y, z, sh, sv, soot * k, dust * k, water * k, dustR, dustG, dustB, kelvin, rise);
+                out.blob(x, y, z, sh, sv, soot * k, dust * k, water, dustR, dustG, dustB, kelvin, rise);
             }
         };
     }

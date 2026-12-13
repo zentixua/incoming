@@ -271,7 +271,7 @@ public final class PuffLedger {
             }
         }
 
-        /** Old coincident puffs merge, and over budget the closest pair merges; moments conserved. */
+        /** Old coincident puffs of one bin family merge; moments conserved (a seed at its budget stops splitting instead). */
         private void merge() {
             for (int i = 0; i < count; i++) {
                 for (int j = i + 1; j < count; j++) {

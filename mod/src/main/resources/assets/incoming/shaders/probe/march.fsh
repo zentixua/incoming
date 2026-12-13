@@ -80,7 +80,8 @@ vec2 levelSmooth(vec3 p) {
     vec2 sum = vec2(0.0);
     for (int c = 0; c < 8; c++) {
         vec3 h = vec3((c & 1) == 0 ? h0.x : h1.x, (c & 2) == 0 ? h0.y : h1.y, (c & 4) == 0 ? h0.z : h1.z);
-        float w = ((c & 1) == 0 ? g0.x : g1.x) * ((c & 2) == 0 ? g0.y : g1.y) * ((c & 4) == 0 ? g0.z : g1.z);
+        vec3 g = vec3((c & 1) == 0 ? g0.x : g1.x, (c & 2) == 0 ? g0.y : g1.y, (c & 4) == 0 ? g0.z : g1.z);
+        float w = g.x * g.y * g.z;
         vec3 tc = vec3(h.x / CELLS, h.z / CELLS, (1.0 + h.y) / STACK);
         sum += w * texture(Clip, tc).rg;
     }
@@ -99,7 +100,9 @@ float openAt(vec3 p) {
 int roomAt(vec3 p) {
     vec3 q = p - RoomOrigin;
     if (any(lessThan(q, vec3(0.0))) || any(greaterThanEqual(q, RoomSize))) return 0;
-    return int(texelFetch(RoomIds, ivec3(floor(q)), 0).r * 255.0 + 0.5);
+    ivec3 c = ivec3(floor(q));
+    // ids in Rooms order (y * nz + z) * nx + x: the texture is x, z, y
+    return int(texelFetch(RoomIds, ivec3(c.x, c.z, c.y), 0).r * 255.0 + 0.5);
 }
 
 float noiseAt(vec3 p) {
@@ -164,14 +167,19 @@ void main() {
     float tw = 0.0;
     float t = 0.0;
     if (Mode > 0.5) tNear = 0.0;
-    for (int i = 0; i < 192; i++) {
+    // 256 steps hold the longest path through the three boxes (1, 2 and 4 m steps to the corner of the 4 m box: 221)
+    for (int i = 0; i < 256; i++) {
         if (t >= tNear || T < 0.003) break;
         vec3 p0 = dir * t;
-        float cell = inside(Level0, p0) ? Level0.w : (inside(Level1, p0) ? Level1.w : Level2.w);
+        float cell = Level2.w;
+        if (inside(Level1, p0)) cell = Level1.w;
+        if (inside(Level0, p0)) cell = Level0.w;
         float dt = min(cell, tNear - t);
         float ts = t + dt * jitter;
         vec3 p = dir * ts;
-        vec2 m = ts < 30.0 && inside(Level0, p) ? levelSmooth(p) : clipAt(p);
+        // each puff lives in one level: near the eye level 0 is read smooth, the coarser levels as they are
+        vec2 m = clipAt(p);
+        if (ts < 30.0 && inside(Level0, p)) m = levelSmooth(p) + levelAt(1, p) + levelAt(2, p);
         int room = roomAt(p);
         float open = openAt(p);
         float ext = m.x * open;
@@ -214,7 +222,8 @@ void main() {
         }
         t += dt;
     }
-    // beyond the clipmap: froxel slices, exact optical depths
+    // beyond the clipmap: froxel slices, exact optical depths (from where the clipmap loop stopped)
+    if (T >= 0.003) tNear = min(tNear, t);
     float s0 = froxelSlice(tNear * along);
     float s1 = Mode > 0.5 ? s0 : min(froxelSlice(tScene * along), FroxelSize.z);
     for (int i = 0; i < 64; i++) {

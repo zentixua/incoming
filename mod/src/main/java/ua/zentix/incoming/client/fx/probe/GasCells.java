@@ -27,7 +27,7 @@ import java.util.List;
  * Gas occupancy at block resolution around the eye ({@code docs/design/smoke-matter.md} section 5): per block, whether gas
  * can cross it along x, y and z, from its collision shape's face projections and two block tags. A toroidal 128^3 window of
  * 16^3 sections (no rereading when the eye moves, only the sections that enter), read nearest first within a frame budget;
- * an unread section is open air. The march reads the gas-open share (R8: 255 open, 0 where any axis is held); rooms take
+ * an unread section is open air. The march reads the gas-open share (R8: 255 open, 0 where all three axes are held); rooms take
  * the flags ({@link Rooms}). Render thread only.
  */
 public final class GasCells {
@@ -201,9 +201,11 @@ public final class GasCells {
     private static void send(int sx, int sy, int sz) {
         ByteBuffer b = upload;
         b.clear();
-        for (int y = 0; y < 16; y++)
-            for (int z = 0; z < 16; z++)
-                for (int x = 0; x < 16; x++) b.put(FLAGS[index(sx * 16 + x, sy * 16 + y, sz * 16 + z)] == 0 ? (byte) 255 : 0);
+        // GL order: x fastest, then y (rows), then z (images), as the march samples (x, y, z); a block holds no matter
+        // only when it holds gas along all three axes (design section 5)
+        for (int z = 0; z < 16; z++)
+            for (int y = 0; y < 16; y++)
+                for (int x = 0; x < 16; x++) b.put(FLAGS[index(sx * 16 + x, sy * 16 + y, sz * 16 + z)] == Rooms.SOLID ? 0 : (byte) 255);
         b.flip();
         GL12.glTexSubImage3D(GL12.GL_TEXTURE_3D, 0, (sx & 7) * 16, (sy & 7) * 16, (sz & 7) * 16, 16, 16, 16, GL11.GL_RED, GL11.GL_UNSIGNED_BYTE, b);
         uploadBytes += 4096;

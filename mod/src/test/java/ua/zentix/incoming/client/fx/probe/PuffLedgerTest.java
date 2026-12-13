@@ -93,6 +93,45 @@ class PuffLedgerTest {
     }
 
     @Test
+    void mergeConservesExtinctionAndMoments() {
+        // two thin old puffs 1 m apart (too thin to split): they merge on the step both reach the merge age; each alone
+        // in its own ledger gives the rows they had on that step
+        PuffLedger.Air still = (g, y, o) -> { o[0] = 0; o[1] = 0; };
+        double[] p1 = PuffLedger.row(0, 2000, 0, 3, 3, 4, 0, 0, 0, false), p2 = PuffLedger.row(1, 2000.5, 0, 3, 3, 2, 0, 0, 0, false);
+        double[] both = new double[2 * PuffLedger.STRIDE];
+        System.arraycopy(p1, 0, both, 0, PuffLedger.STRIDE);
+        System.arraycopy(p2, 0, both, PuffLedger.STRIDE, PuffLedger.STRIDE);
+        PuffLedger a = new PuffLedger(still), b = new PuffLedger(still), c = new PuffLedger(still);
+        a.add(new PuffLedger.Seed(1, 0, 0, 0, p1));
+        b.add(new PuffLedger.Seed(1, 0, 0, 0, p2));
+        c.add(new PuffLedger.Seed(1, 0, 0, 0, both));
+        long t = Math.round(PuffLedger.MERGE_AGE / PuffLedger.STEP) * PuffLedger.STEP_TICKS;
+        a.advanceTo(t - PuffLedger.STEP_TICKS);
+        c.advanceTo(t - PuffLedger.STEP_TICKS);
+        assertEquals(2, c.puffs(), "no merge before the merge age");
+        a.advanceTo(t);
+        b.advanceTo(t);
+        c.advanceTo(t);
+        assertEquals(1, c.puffs(), "merged at the merge age");
+        double[] ra = a.rows(1), rb = b.rows(1), rc = c.rows(1);
+        double ea = ra[PuffLedger.SOOT], eb = rb[PuffLedger.SOOT];
+        assertEquals(ea + eb, rc[PuffLedger.SOOT], 1e-12);
+        double wa = ea / (ea + eb), wb = 1 - wa;
+        double cx = wa * ra[PuffLedger.X] + wb * rb[PuffLedger.X], cy = wa * ra[PuffLedger.Y] + wb * rb[PuffLedger.Y];
+        assertEquals(cx, rc[PuffLedger.X], 1e-9);
+        assertEquals(cy, rc[PuffLedger.Y], 1e-9);
+        // horizontal second moment per axis and vertical second moment about the merged centre
+        double h2 = wa * (sq(ra[PuffLedger.SH]) + 0.5 * sq(ra[PuffLedger.X] - cx)) + wb * (sq(rb[PuffLedger.SH]) + 0.5 * sq(rb[PuffLedger.X] - cx));
+        double v2 = wa * (sq(ra[PuffLedger.SV]) + sq(ra[PuffLedger.Y] - cy)) + wb * (sq(rb[PuffLedger.SV]) + sq(rb[PuffLedger.Y] - cy));
+        assertEquals(h2, sq(rc[PuffLedger.SH]), 1e-9);
+        assertEquals(v2, sq(rc[PuffLedger.SV]), 1e-9);
+    }
+
+    private static double sq(double v) {
+        return v * v;
+    }
+
+    @Test
     void coarseDustSettlesInAboutTwoMinutesFineStays() {
         PuffLedger l = new PuffLedger(AIR);
         l.add(PuffLedger.conventional(1, 0, 0, 64, 0, 64, 0, 6, 4, 0, 0, 0, 1000, 1000, 10));

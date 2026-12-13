@@ -18,6 +18,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -35,8 +36,15 @@ public final class SmokeProbe {
     public static final boolean ON = Boolean.getBoolean("incoming.smokeProbe");
 
     /** What the worker publishes: puffs ({@link PuffLedger#STRIDE} floats; AGE holds vx, RISE vz), rooms. */
-    public record Snapshot(float[] puffs, int count, long[] ids, long tick, byte[] roomIds, int roomX, int roomY, int roomZ, float[] roomExt) {
-        static final Snapshot EMPTY = new Snapshot(new float[0], 0, new long[0], 0, null, 0, 0, 0, new float[64]);
+    public record Snapshot(int gen, float[] puffs, int count, long[] ids, long tick, byte[] roomIds, int roomX, int roomY, int roomZ, float[] roomExt) {
+        static Snapshot empty(int gen) {
+            return new Snapshot(gen, new float[0], 0, new long[0], 0, null, 0, 0, 0, new float[64]);
+        }
+
+        boolean has(long id) {
+            for (long i : ids) if (i == id) return true;
+            return false;
+        }
     }
 
     /** Rooms window, blocks (the eye at its centre). */
@@ -50,9 +58,19 @@ public final class SmokeProbe {
         t.setPriority(Thread.NORM_PRIORITY - 1);
         return t;
     }) : null;
-    private static final ConcurrentLinkedQueue<PuffLedger.Seed> ADD = new ConcurrentLinkedQueue<>();
-    private static final AtomicBoolean BUSY = new AtomicBoolean(), CLEAR = new AtomicBoolean();
-    private static final AtomicReference<Snapshot> LATEST = new AtomicReference<>(Snapshot.EMPTY);
+    /** A seed stamped with the generation it belongs to: a reset (world change, seek) starts a new generation. */
+    private record Add(int gen, PuffLedger.Seed seed) {}
+
+    private static final ConcurrentLinkedQueue<Add> ADD = new ConcurrentLinkedQueue<>();
+    private static final AtomicBoolean BUSY = new AtomicBoolean();
+    private static final AtomicInteger GEN = new AtomicInteger();
+    private static final AtomicReference<Snapshot> LATEST = new AtomicReference<>(Snapshot.empty(0));
+    /** Whether the renderer drew the last frame (set by {@code ProbePass}); the young cloud fades only then. */
+    private static volatile boolean drawing;
+    /** Worker only: the ledger's generation, its sea level (captured with its first seed), a seed of a newer generation. */
+    private static int ledgerGen = -1;
+    private static double ledgerSea = Terrain.VANILLA_SEA;
+    private static Add carry;
     private static final AtomicLong WORKER_NANOS = new AtomicLong(), WORKER_STEPS = new AtomicLong();
     private static volatile int sea = Terrain.VANILLA_SEA;
     private static PuffLedger ledger;
@@ -95,9 +113,14 @@ public final class SmokeProbe {
         if (!ON) return;
         PENDING.clear();
         STRIKES.clear();
-        ADD.clear();
-        CLEAR.set(true);
-        LATEST.set(Snapshot.EMPTY);
+        // the worker drops every seed and snapshot of an older generation (one in flight included)
+        int gen = GEN.incrementAndGet();
+        LATEST.set(Snapshot.empty(gen));
+    }
+
+    /** The renderer's frame result: true when it drew the probe this frame. */
+    public static void drawing(boolean drew) {
+        drawing = drew;
     }
 
     /** Client tick (unpaused): seeds whose models are ready go to the worker, and the worker steps to now. */
@@ -108,15 +131,18 @@ public final class SmokeProbe {
         if (level == null) return;
         sea = Terrain.sea(level);
         long now = BlastTime.ticks();
+        int gen = GEN.get();
         for (int i = PENDING.size() - 1; i >= 0; i--) {
             Pending p = PENDING.get(i);
+            // a model cancelled before its ground dust (evicted) never gets ready
+            if (!p.model().ready() && now - p.born() > PENDING_TICKS) PENDING.remove(i);
             if (!p.model().ready()) continue;
             PENDING.remove(i);
             double ts = ProbeSeeds.seedAge(p.model());
             long seedTick = p.born() + Math.round(ts * 20);
             long gameAtSeed = level.getGameTime() - (now - seedTick);
             PuffLedger.Seed seed = ProbeSeeds.seed(p.id(), p.model(), p.born(), gameAtSeed, p.x(), p.y(), p.z(), p.floor());
-            ADD.add(seed);
+            ADD.add(new Add(gen, seed));
             double[] r = seed.rows();
             STRIKES.put(p.id(), new Strike(p.id(), p.born(), ts, ProbeSeeds.capSigma(p.model()) * PuffLedger.CAP_PUFF, r[PuffLedger.X], r[PuffLedger.Y],
                     r[PuffLedger.Z], p.floor()));
@@ -133,16 +159,38 @@ public final class SmokeProbe {
             roomAsk = f;
         }
         long game = level.getGameTime();
-        if (BUSY.compareAndSet(false, true)) WORKER.execute(() -> work(now, game));
+        if (BUSY.compareAndSet(false, true)) WORKER.execute(() -> work(now, game, gen));
     }
 
+    /** A strike whose model is not ready this long after its birth is dropped, ticks. */
+    static final long PENDING_TICKS = 20 * 60 * 20;
+
     /** The worker's turn: add seeds, step to {@code now}, rooms if asked, publish. */
-    private static void work(long now, long game) {
+    private static void work(long now, long game, int gen) {
         long start = System.nanoTime();
         try {
             if (ledger == null) ledger = new PuffLedger(SmokeProbe::air);
-            if (CLEAR.getAndSet(false)) ledger.clear();
-            for (PuffLedger.Seed s; (s = ADD.poll()) != null; ) ledger.add(s);
+            if (ledgerGen != gen) {
+                ledger.clear();
+                ledgerGen = gen;
+                ledgerSea = sea;
+                lastRooms = null;
+                lastRoomOrigin = null;
+            }
+            // seeds of older generations are dropped; one of a newer generation waits for its turn
+            if (carry != null && carry.gen() <= gen) {
+                if (carry.gen() == gen) ledger.add(carry.seed());
+                carry = null;
+            }
+            if (carry == null) {
+                for (Add a; (a = ADD.poll()) != null; ) {
+                    if (a.gen() > gen) {
+                        carry = a;
+                        break;
+                    }
+                    if (a.gen() == gen) ledger.add(a.seed());
+                }
+            }
             WORKER_STEPS.addAndGet(ledger.advanceTo(now));
             Snapshot last = LATEST.get();
             byte[] ids = last.roomIds();
@@ -162,7 +210,9 @@ public final class SmokeProbe {
                 lastRoomOrigin = new int[] {rx, ry, rz};
             }
             rooms = lastRooms;
-            if (rooms != null && lastRoomOrigin != null) {
+            // indoor matter changes over minutes: recomputed with the rooms (every ROOM_EVERY ticks), else kept
+            if (ask == null) ext = last.gen() == gen ? last.roomExt() : ext;
+            else if (rooms != null && lastRoomOrigin != null) {
                 double[] wind = new double[2];
                 for (Rooms.Room room : rooms.rooms) {
                     if (room.openings() == 0 || room.id() >= 64) continue;
@@ -184,7 +234,10 @@ public final class SmokeProbe {
                 puffs[o + PuffLedger.AGE] = (float) wind[0];
                 puffs[o + PuffLedger.RISE] = (float) wind[1];
             }
-            LATEST.set(new Snapshot(puffs, count, seedIds, now, ids, rx, ry, rz, ext));
+            Snapshot next = new Snapshot(gen, puffs, count, seedIds, now, ids, rx, ry, rz, ext);
+            // a reset since this turn began wins: its empty snapshot stays
+            Snapshot was = LATEST.get();
+            if (was.gen() == gen) LATEST.compareAndSet(was, next);
         } catch (RuntimeException e) {
             Incoming.LOG.error("[smoke-probe] worker failed", e);
         } finally {
@@ -199,7 +252,7 @@ public final class SmokeProbe {
     /** World wind at game time and world height, m/s (neutral profile: the stability class is not observer-independent). */
     static void air(long game, double y, double[] out) {
         Wind w = Wind.at(game);
-        double s = w.at(y - sea, Stability.alpha(Stability.D));
+        double s = w.at(y - ledgerSea, Stability.alpha(Stability.D));
         out[0] = s * w.x();
         out[1] = s * w.z();
     }
@@ -215,7 +268,8 @@ public final class SmokeProbe {
     public static double keep(long id, double age, double ex, double ey, double ez) {
         if (!ON) return 1;
         Strike s = STRIKES.get(id);
-        if (s == null) return 1;
+        // the young cloud stays whole until the probe draws this strike's puffs (renderer failed, seek re-integrating)
+        if (s == null || !drawing || !LATEST.get().has(id)) return 1;
         double d = Math.sqrt((s.x - ex) * (s.x - ex) + (s.y - ey) * (s.y - ey) + (s.z - ez) * (s.z - ez));
         double h = Handover.share(age, Handover.start(s.seedAge, s.sigma, PuffLedger.GROW_H, d), Handover.length(s.seedAge));
         s.share = Math.max(s.share, h);
@@ -225,7 +279,7 @@ public final class SmokeProbe {
     /** The puffs' drawn share h of strike {@code id} now (the latch {@link #keep} keeps; updated by the frame). */
     public static double share(long id, double ex, double ey, double ez) {
         Strike s = STRIKES.get(id);
-        if (s == null) return 1;
+        if (s == null) return 0;
         double age = Math.max(0, BlastTime.ticks() - s.born) / 20.0;
         return 1 - keep(id, age, ex, ey, ez);
     }

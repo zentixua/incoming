@@ -38,13 +38,16 @@ today (with today's wall mask) and hands its matter to the puffs by resolvabilit
 - **Per-seed independence.** Puffs of one strike never interact with another strike's, so the state of seed s at time t
   is f(s, t). A late joiner, a Flashback seek or a player arriving later re-integrates each seed from its birth with
   the same arithmetic in the same order and gets bit-identical floats (`PuffLedgerTest.reintegrationIsBitIdentical`).
-  Keyframes every 10 s (last 64 kept) make a seek within ten minutes a restore plus at most 40 steps.
+  Keyframes every 10 s (last 64 kept) serve the room history (section 6) and a backward step of a live track; a
+  Flashback seek or world change resets the probe (a new generation: the worker drops seeds and snapshots of the old
+  one) and the resent strikes re-integrate from their seeds.
 - **Everything else is derived, never integrated:** clipmap and froxels from the current puffs; rooms from the blocks
   now; the room concentration in closed form from the ledger's keyframed history (section 6); haze from the current
   widest puffs. Nothing derived carries a value from one frame to the next except the screen-space temporal history,
   which is presentation and converges in 0.25 s.
 - **Re-integration budget:** 300 strikes x 64 puffs x 10 minutes (2400 steps) = 46 M puff-steps, about 0.5-1 s on
-  one core in Java; the worker spreads it over frames and the client draws the young-cloud path meanwhile. Gate:
+  one core in Java, in one worker turn; the young cloud stays whole until the snapshot holds a strike's puffs and the
+  renderer drew the frame (`SmokeProbe.keep`), so nothing fades into an empty sky meanwhile. Gate:
   seek and late join show the live picture within 0.5 s for the probe's slice scenes (tens of strikes).
 - **Known simplification in the probe:** the ground under a puff is the strike's own server-measured surface (a plane
   per strike). The full design takes terrain at a fixed resolution from the server (the nuclear material tiles' 64 m
@@ -65,11 +68,13 @@ conserves; mass follows by the bins' mass extinction efficiencies.
 | Deposition | flux v_s C at the ground with the image puff: d m / dt = -m v_s 2 g(z0) | g = Gaussian density of the centre height above the floor |
 | Floor | centre >= floor + 0 (ground reflection handles the rest) | strike surface |
 | Split | sigma_h > 24 m and the seed has < 64 puffs: four children, sigma x sqrt(3)/2, offsets +-sigma/2 | moments conserved exactly |
-| Merge | age > 60 s and centres closer than half the smaller sigma, or the seed over budget (closest pair) | moments conserved |
-| End | total extinction of a puff < 0.5 m^2 (a Gaussian of that cross-section has centre tau < 0.02 at sigma 2 m): removed | thinning, never a cut on screen |
+| Merge | age > 60 s and centres closer than half the smaller sigma (same bin family) | moments conserved (`PuffLedgerTest.mergeConservesExtinctionAndMoments`) |
+| Budget | a seed at 64 puffs stops splitting; its puffs keep growing whole (no over-budget merge in the probe) | |
+| End | centre horizontal column tau e / (2 pi sigma_h sigma_v) < 1e-4: removed; a split never makes children under ten times that | thinning, never a cut on screen |
 
-Seeding (young cloud at seed age t_s = the cloud's apex time, at least 2 s): cap = 7 puffs (centre and six around at
-0.7 sigma) with the model's sigma_h, sigma_v, centre `height(t_s)` and drift, cap extinction
+Seeding (young cloud at seed age t_s = the cloud's apex time, at least 2 s): cap = 7 puffs (centre and six on a ring of
+radius sigma_h sqrt(2 (7/6)(1 - 0.36)) = 1.22 sigma_h, each puff 0.6 sigma_h, so the seven keep the cap's second
+moment) with the model's sigma_v, centre `height(t_s)` and drift, cap extinction
 `SOOT_K soot + K_MIX capDust(t_s)` split into soot and fine dust; crater skirt = 9 puffs at the ground carrying the
 skirt's coarse and fine dust. Before t_s a seed has no puffs; the young cloud draws alone.
 
@@ -93,7 +98,7 @@ around the eye (the 1 m level), uploaded per 16^3 section like `Solids`; section
 - Q = max(0.025 A U, 0.05 A) m^3/s (Warren and Parkins 1985 single-sided, est. floor 0.05 m/s), U the wind at the
   room's height; V = block count. Room rate k = Q / V.
 - Indoor concentration C_in(t) = integral over tau of C_out(t - tau) k exp(-k tau), C_out the puff concentration at the
-  openings' centroid. The ledger's keyframes give C_out at 2 s nodes back to 10 / k (at most 600 s); the integral is
+  openings' centroid. The ledger's keyframes give C_out at 2 s nodes back to 7 / k (at least 2 s, at most 600 s); the integral is
   exact for C_out piecewise linear between nodes. No room carries a value between frames: a room appearing (a wall
   broken, a late join) has the indoor concentration it would have had.
 - A sealed room (A = 0: closed door, glass) has C_in = 0: the gate's tau < 0.02 across it. An open door: half the
@@ -134,7 +139,7 @@ The claim "GL 3.2 has no 3D targets" (`client-pall.md`) is wrong for rendering i
 
 ## 9. Renderer
 
-- **Clipmap fill.** Each level's 128 z-slices take one instanced draw of the puffs assigned to that level whose 3 sigma
+- **Clipmap fill.** Each level's 128 z-slices take one instanced draw of the puffs assigned to that level whose 4 sigma
   footprint crosses the slice (puffs bucketed by 16-slice slabs on the CPU over 4 sigma plus a cell; one VBO per frame;
   a 3 sigma footprint lost 0.7 % of the mass, 4 sigma loses none at half precision). A puff goes to the finest level
   whose cell is at least sigma / 8 and whose box holds its 3 sigma box; else to froxels (splat-size cap: a 300
@@ -151,13 +156,16 @@ The claim "GL 3.2 has no 3D targets" (`client-pall.md`) is wrong for rendering i
   clipmap samples. Detail: world-space noise advected with the wind (two phases crossfaded, flow-map style), modulating
   density only where the clipmap's smooth field is above zero, amplitude fading with distance; the clipmap is read with
   a smooth (B-spline via 8 bilinear taps) fetch within 30 m. Light: sun x HG phase (g 0.6 dust, 0.3 soot) x sun
-  transmittance (6 steps on the 4 m level toward the sun) + sky ambient; soot albedo 0.3, dust 0.9.
+  transmittance (4 taps of the summed clipmap toward the sun) + sky ambient; soot albedo 0.25, dust (0.80, 0.72,
+  0.62) (est.). Room interiors draw their box-model extinction; a block holding gas on all three axes holds none.
 - **Temporal resolve.** Reproject by the previous view-projection at the march depth, clamp to the 3x3 neighbourhood,
-  blend 0.85 history; history from off-screen or a depth jump is dropped. The composite upsamples bilinearly (a
+  blend 0.85 history; history from off-screen is dropped (no depth rejection in the probe: the 3x3 clamp limits ghosts). The composite upsamples bilinearly (a
   depth-aware upsample is a stage 3 item if the close gate shows edge halos) and draws after the heat pass, before the
   layer's quads, premultiplied (ONE, SRC_ALPHA), alpha writes masked.
-- **No hard caps that change the look:** puffs over the budget merge (the look keeps its mass); haze over 32 merges the
-  smallest pair; frame cost scales steps and resolution, never which matter is drawn.
+- **No hard caps that change the look:** a seed at its puff budget stops splitting (the look keeps its mass); haze over
+  32 sends the rest to froxels; the near march's 256 steps hold the longest path through the clipmap boxes, so frame
+  cost scales steps and resolution, never which matter is drawn. Known gap: the ground image puff (reflection) is in
+  the ledger's deposition and the haze only; clipmap and froxel puffs near the floor draw without it.
 
 ## 10. Budgets and the stats line
 
@@ -170,8 +178,8 @@ Targets (RTX 4060 laptop, 2560x1600; decided only on real GPUs): 1 strike <= 2 m
 With the probe on, once a second:
 `[smoke-probe] t=<s> puffs=<n> nearShare=<0..1> clipmapFillMs=<gpu> froxelMs=<gpu> marchMs=<gpu> hazeMs=<gpu> cpuMs=<worker> uploadKB=<per frame> vramMB=<n>`
 GPU times from `GL_TIMESTAMP` pairs (never `GL_TIME_ELAPSED`); nearShare is the frame mean over pixels with any matter
-of clipmap tau / total tau along the pixel's ray (the march writes both; a 1/16-resolution reduction is read back
-asynchronously a few frames late). hazeMs is the haze's share inside the march: once a second the march runs once more
+of clipmap tau / total tau along the pixel's ray (the march writes both; a 1x1 reduction over every 8th half-res
+pixel, every 60 frames, read back through a PBO when the next one is due). hazeMs is the haze's share inside the march: once a second the march runs once more
 with its clipmap and froxel loops skipped (Mode 1), timed, then the full march again so the frame is unchanged; the
 extra pass is not counted in marchMs. The line also carries counts (clip, froxel, haze puffs), ledger steps, compose ms
 and fps.

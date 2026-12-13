@@ -19,6 +19,7 @@ import org.lwjgl.opengl.GL30;
 import org.lwjgl.opengl.GL31;
 import org.lwjgl.opengl.GL33;
 import org.lwjgl.system.MemoryUtil;
+import ua.zentix.incoming.client.TickTime;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.fx.BlastTime;
 import ua.zentix.incoming.client.fx.probe.GasCells;
@@ -90,8 +91,20 @@ public final class ProbePass {
 
     /** Draws the probe's matter over the frame; {@code scene} is the world-distance texture ({@link SceneDepth}). */
     static void draw(ClientLevel level, int scene, Matrix4f viewProjection, Vec3 eye, float partial) {
-        if (!SmokeProbe.ON || failed || scene < 0) return;
-        if (!ready && !init()) return;
+        if (!SmokeProbe.ON || failed || scene < 0) {
+            SmokeProbe.drawing(false);
+            return;
+        }
+        // the layer's own target and viewport, restored after every pass (init and target creation bind FBOs too)
+        int prevFbo = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+        int prevRead = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+        int[] viewport = new int[4];
+        GL11.glGetIntegerv(GL11.GL_VIEWPORT, viewport);
+        if (!ready && !init()) {
+            restoreTarget(prevFbo, prevRead, viewport);
+            SmokeProbe.drawing(false);
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         int w = mc.getMainRenderTarget().width, h = mc.getMainRenderTarget().height;
         ensureTargets(Math.max(1, w / 2), Math.max(1, h / 2));
@@ -99,19 +112,19 @@ public final class ProbePass {
         GasCells.update(level, ex, ey, ez);
         uploadBytes += GasCells.takeUpload();
         SmokeProbe.Snapshot snap = SmokeProbe.snapshot();
+        frameSnap = snap;
         uploadRooms(snap);
         Frame f = collect(snap, eye, partial);
         boolean any = f.count > 0 || f.hazeCount > 0 || hasRooms(snap);
         if (!any) {
+            restoreTarget(prevFbo, prevRead, viewport);
+            SmokeProbe.drawing(true);
             historyValid = false;
             second(snap, f);
             PREV.set(viewProjection);
             prevEye = eye;
             return;
         }
-        int prevFbo = GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING);
-        int[] viewport = new int[4];
-        GL11.glGetIntegerv(GL11.GL_VIEWPORT, viewport);
         GlStateManager._disableDepthTest();
         GlStateManager._depthMask(false);
         GlStateManager._disableCull();
@@ -140,8 +153,7 @@ public final class ProbePass {
         compositePass();
         COMPOSITE.end(t);
         if (frames % 60 == 0) reducePass();
-        GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, prevFbo);
-        GlStateManager._viewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+        restoreTarget(prevFbo, prevRead, viewport);
         GlStateManager._glBindVertexArray(0);
         BufferUploader.invalidate();
         GlStateManager._glUseProgram(0);
@@ -152,7 +164,17 @@ public final class ProbePass {
         prevEye = eye;
         historyValid = true;
         frames++;
+        SmokeProbe.drawing(true);
         second(snap, f);
+    }
+
+    /** The snapshot this frame draws (rooms, ids and their indoor matter from one publication). */
+    private static SmokeProbe.Snapshot frameSnap;
+
+    private static void restoreTarget(int drawFbo, int readFbo, int[] viewport) {
+        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, drawFbo);
+        GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, readFbo);
+        GlStateManager._viewport(viewport[0], viewport[1], viewport[2], viewport[3]);
     }
 
     private static boolean hasRooms(SmokeProbe.Snapshot s) {
@@ -181,7 +203,7 @@ public final class ProbePass {
             f.origin[k][1] = Math.floor(eye.y / c) * c - CELLS / 2.0 * c - eye.y;
             f.origin[k][2] = Math.floor(eye.z / c) * c - CELLS / 2.0 * c - eye.z;
         }
-        double dtS = Math.clamp((BlastTime.ticks() + partial - s.tick()) / 20.0, 0, 0.5);
+        double dtS = Math.clamp((TickTime.at(BlastTime.ticks(), partial) - s.tick()) / 20.0, 0, 0.5);
         double[] share = new double[s.ids().length];
         for (int i = 0; i < share.length; i++) share[i] = SmokeProbe.share(s.ids()[i], eye.x, eye.y, eye.z);
         Minecraft mc = Minecraft.getInstance();
@@ -350,7 +372,12 @@ public final class ProbePass {
         setMat(froxel, "InvViewProj", new Matrix4f(viewProjection).invert());
         GL20.glUniform3f(GL20.glGetUniformLocation(froxel, "Forward"), fwd.x(), fwd.y(), fwd.z());
         GL20.glUniform2f(GL20.glGetUniformLocation(froxel, "Size"), FX, FY);
-        GL20.glUniform1f(GL20.glGetUniformLocation(froxel, "PixelAngle"), 2f / (viewProjection.m11() * FY));
+        // the view-projection carries the camera rotation: projection scales are the lengths of its first two rows
+        // (a rotation's rows are unit vectors), never its diagonal (zero when facing east or west, or looking up)
+        float sx = (float) Math.sqrt(viewProjection.m00() * viewProjection.m00() + viewProjection.m10() * viewProjection.m10() + viewProjection.m20() * viewProjection.m20());
+        float sy = (float) Math.sqrt(viewProjection.m01() * viewProjection.m01() + viewProjection.m11() * viewProjection.m11() + viewProjection.m21() * viewProjection.m21());
+        GL20.glUniform2f(GL20.glGetUniformLocation(froxel, "ProjScale"), sx, sy);
+        GL20.glUniform1f(GL20.glGetUniformLocation(froxel, "PixelAngle"), 2f / (sy * FY));
         GL20.glUniform3f(GL20.glGetUniformLocation(froxel, "SunDir"), sun.x(), sun.y(), sun.z());
         int depths = GL20.glGetUniformLocation(froxel, "Depths");
         for (int s = 0; s < FZ; s++) {
@@ -388,7 +415,7 @@ public final class ProbePass {
         GL20.glUniform3f(loc(march, "OccMin"), (float) (GasCells.minX() - eye.x), (float) (GasCells.minY() - eye.y), (float) (GasCells.minZ() - eye.z));
         GL20.glUniform3f(loc(march, "OccMax"), (float) (GasCells.minX() + GasCells.SIZE - eye.x), (float) (GasCells.minY() + GasCells.SIZE - eye.y),
                 (float) (GasCells.minZ() + GasCells.SIZE - eye.z));
-        SmokeProbe.Snapshot s = SmokeProbe.snapshot();
+        SmokeProbe.Snapshot s = frameSnap;
         GL20.glUniform3f(loc(march, "RoomOrigin"), (float) (s.roomX() - eye.x), (float) (s.roomY() - eye.y), (float) (s.roomZ() - eye.z));
         GL20.glUniform3f(loc(march, "RoomSize"), s.roomIds() != null ? SmokeProbe.ROOM_X : 0, SmokeProbe.ROOM_Y, SmokeProbe.ROOM_Z);
         GL20.glUniform1fv(loc(march, "RoomExt"), s.roomExt());
@@ -483,7 +510,7 @@ public final class ProbePass {
         b.put(ids).flip();
         GL11.glBindTexture(GL12.GL_TEXTURE_3D, roomTex);
         GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 1);
-        GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL30.GL_R8, SmokeProbe.ROOM_X, SmokeProbe.ROOM_Y, SmokeProbe.ROOM_Z, 0, GL11.GL_RED, GL11.GL_UNSIGNED_BYTE, b);
+        GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL30.GL_R8, SmokeProbe.ROOM_X, SmokeProbe.ROOM_Z, SmokeProbe.ROOM_Y, 0, GL11.GL_RED, GL11.GL_UNSIGNED_BYTE, b);
         GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 4);
         GL11.glBindTexture(GL12.GL_TEXTURE_3D, 0);
         MemoryUtil.memFree(b);
@@ -613,7 +640,7 @@ public final class ProbePass {
             BufferUploader.invalidate();
             clip = texture3D(CELLS, CELLS, STACK, GL30.GL_RG16F, GL30.GL_RG, GL11.GL_LINEAR, GL12.GL_CLAMP_TO_EDGE);
             froxels = texture3D(FX, FY, FZ, GL30.GL_RGBA16F, GL11.GL_RGBA, GL11.GL_LINEAR, GL12.GL_CLAMP_TO_EDGE);
-            roomTex = texture3D(SmokeProbe.ROOM_X, SmokeProbe.ROOM_Y, SmokeProbe.ROOM_Z, GL30.GL_R8, GL11.GL_RED, GL11.GL_NEAREST, GL12.GL_CLAMP_TO_EDGE);
+            roomTex = texture3D(SmokeProbe.ROOM_X, SmokeProbe.ROOM_Z, SmokeProbe.ROOM_Y, GL30.GL_R8, GL11.GL_RED, GL11.GL_NEAREST, GL12.GL_CLAMP_TO_EDGE);
             noise = noiseTexture();
             fillFbo = GL30.glGenFramebuffers();
             GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, fillFbo);
@@ -639,14 +666,12 @@ public final class ProbePass {
             GlStateManager._glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, pbo);
             GL15.glBufferData(GL21.GL_PIXEL_PACK_BUFFER, 16, GL15.GL_STREAM_READ);
             GlStateManager._glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, 0);
-            Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
             ready = true;
             Incoming.LOG.info("[smoke-probe] renderer ready: {} {}", GL11.glGetString(GL11.GL_RENDERER), GL11.glGetString(GL11.GL_VERSION));
             return true;
         } catch (RuntimeException | IOException e) {
             failed = true;
             Incoming.LOG.error("[smoke-probe] renderer failed, probe drawing off", e);
-            Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
             return false;
         }
     }

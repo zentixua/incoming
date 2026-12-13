@@ -198,8 +198,9 @@ def edge(s):
     return NEAR * math.exp(s / FZ * math.log(FAR / NEAR))
 
 
-def inject(rows, sun=(0.3, 0.9, 0.1)):
+def inject(rows, sun=(0.3, 0.9, 0.1), vp=vp, fwd=fwd):
     p = progs["froxel"]
+    inv = np.linalg.inv(vp)
     g.glUseProgram(p)
     g.glViewport(0, 0, FX, FY)
     g.glEnable(g.GL_BLEND)
@@ -208,7 +209,10 @@ def inject(rows, sun=(0.3, 0.9, 0.1)):
     g.glUniformMatrix4fv(u(p, "InvViewProj"), 1, True, inv.astype(np.float32))
     g.glUniform3f(u(p, "Forward"), *fwd)
     g.glUniform2f(u(p, "Size"), FX, FY)
-    g.glUniform1f(u(p, "PixelAngle"), 2 / (vp[1, 1] * FY))
+    # projection scales from the rows of the rotated view-projection, as ProbePass does
+    sx, sy = np.linalg.norm(vp[0, :3]), np.linalg.norm(vp[1, :3])
+    g.glUniform2f(u(p, "ProjScale"), sx, sy)
+    g.glUniform1f(u(p, "PixelAngle"), 2 / (sy * FY))
     sn = np.array(sun) / np.linalg.norm(sun)
     g.glUniform3f(u(p, "SunDir"), *sn)
     n = instances(rows)
@@ -246,6 +250,20 @@ got = fr[:, iy, ix, 0].sum()
 check("froxel slices add to the exact depth", abs(got - exact) / exact < 5e-3, f"{got:.4f} vs {exact:.4f}")
 whole = ray_tau(grad[5], (0, 0, 0), d, grad[:3], grad[3], grad[4], 0, 1e5)
 check("froxel widening changes the centre depth little at 500 m", abs(got - whole) / whole < 0.05, f"{got:.4f} vs unwidened {whole:.4f}")
+# the same cap with the view turned to face east (+x) and pitched up 30 degrees: the diagonal of the rotated
+# view-projection is near zero there, the injection must not depend on it
+yaw, pitch = math.radians(90), math.radians(30)
+ry = np.array([[math.cos(yaw), 0, math.sin(yaw), 0], [0, 1, 0, 0], [-math.sin(yaw), 0, math.cos(yaw), 0], [0, 0, 0, 1]])
+rx = np.array([[1, 0, 0, 0], [0, math.cos(pitch), -math.sin(pitch), 0], [0, math.sin(pitch), math.cos(pitch), 0], [0, 0, 0, 1]])
+turn = ry @ rx  # world from the old world frame
+fwd_t = (turn @ np.array([0, 0, 1.0, 0]))[:3]
+vp_t = proj @ view @ np.linalg.inv(turn)
+ball = [0.0, 0.0, 500.0, 15.0, 15.0, 3.0e3, 5.0e2, 0]  # isotropic: the ray through it does not depend on the tilt
+got_b = inject([ball])[:, iy, ix, 0].sum()
+ball_t = list((turn @ np.array([0, 0, 500.0, 1]))[:3]) + ball[3:]
+got_t = inject([ball_t], vp=vp_t, fwd=fwd_t)[:, iy, ix, 0].sum()
+check("froxel injection does not depend on the view's heading and pitch", abs(got_t - got_b) / got_b < 5e-3, f"facing east, 30 deg up {got_t:.4f} vs {got_b:.4f}")
+fr = inject([grad])  # the far march below reads the Grad cap
 
 # ---------- 3. march: transmittance against exp(-tau) ----------
 MW, MH = 640, 360

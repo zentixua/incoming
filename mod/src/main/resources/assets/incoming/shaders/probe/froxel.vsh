@@ -5,6 +5,7 @@ in vec4 Puff;   // centre relative to the eye (m), sigma_h
 in vec4 Matter; // sigma_v, extinction, soot extinction, unused
 uniform mat4 ViewProj;
 uniform vec3 Forward;
+uniform vec2 ProjScale; // projection x and y scales (cot of the half angles)
 out vec4 vPuff;
 out vec4 vMatter;
 
@@ -19,7 +20,7 @@ void main() {
         vec4 c = ViewProj * vec4(Puff.xyz, 1.0);
         vec2 ndc = c.xy / c.w;
         // conservative radius: the sphere seen at its nearest depth, padded for the view's edges
-        vec2 rad = 1.3 * r * vec2(ViewProj[0][0], ViewProj[1][1]) / max(depth - r, 0.05);
+        vec2 rad = 1.3 * r * ProjScale / max(depth - r, 0.05);
         lo = max(ndc - abs(rad), vec2(-1.0));
         hi = min(ndc + abs(rad), vec2(1.0));
     }
