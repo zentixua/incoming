@@ -90,7 +90,7 @@ def per_label(label: str, out: Path, log: Path | None) -> dict:
     # the handover is at the seed (the cloud's apex, 60 s in sandbox air): the late take frames it (light air)
     d = take(label, "late", "handover")
     if d.is_dir():
-        res["handoff"] = run(["handoff", str(d), "--box", LATE_BOX, "--window", "60,65"], out)
+        res["handoff"] = run(["handoff", str(d), "--box", LATE_BOX, "--window", "60,65", "--until", "70"], out)
     for v in ("door", "glass"):
         clean = frame(take(label, f"house-{v}", "clean"), 1)
         for sec in (15, 60, 120):

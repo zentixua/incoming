@@ -29,7 +29,7 @@ Regions and bands are fractions of the frame (x0,y0,x1,y1 / y0,y1). Each command
         twice the upper half-width (the stem and ground dust below are not in the cap reference). Density: integrated |Δ|
         over the upper half of the cap box against MAIN (the 3.15.2 frame of the same instant, whose per-pixel analytic ray is checked against the
         exact width here too). Gate: width and density within ±10 %.
-  handoff TAKE_DIR --box R [--window A,B]
+  handoff TAKE_DIR --box R [--window A,B] [--since S] [--until S]
         Column optical depth through the young-to-puff handover: per frame the box's integrated contrast against the
         first frame's sky rows (top 5 % of the box) as a column-depth proxy. Two numbers: the largest frame-to-frame step
         relative to the local trend (median of the five neighbouring steps), and the level jump across the handover
@@ -274,7 +274,7 @@ def cmd_gradcap(a, out: Out):
 
 
 def cmd_handoff(a, out: Out):
-    fr = frames(Path(a.take))
+    fr = [f for f in frames(Path(a.take)) if (a.since is None or f[0] >= a.since - 1e-6) and (a.until is None or f[0] <= a.until + 1e-6)]
     box = fractions(a.box, 4)
     first = crop(luma(fr[0][1]), box)
     sky = float(np.median(first[: max(1, first.shape[0] // 20)]))
@@ -424,6 +424,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("gradcap"); p.add_argument("frame"); p.add_argument("sky"); p.add_argument("--ref", required=True)
     p.add_argument("--zoom", type=float, default=1); p.add_argument("--main"); p.add_argument("--frame-height", type=int, default=720)
     p = sub.add_parser("handoff"); p.add_argument("take"); p.add_argument("--box", required=True); p.add_argument("--window")
+    p.add_argument("--since", type=float); p.add_argument("--until", type=float)
     p = sub.add_parser("wall"); p.add_argument("smoke"); p.add_argument("clean"); p.add_argument("--region", required=True)
     p = sub.add_parser("boxmodel"); p.add_argument("--volume", type=float, default=280); p.add_argument("--area", type=float, default=4)
     p.add_argument("--wind", type=float, default=6.6); p.add_argument("--coef", type=float, default=0.025)
