@@ -181,7 +181,7 @@ check("fill holds the soot", abs(vol[1:129, :, :, 1].sum() - 310) / 310 < 2e-3, 
 check("guard slices stay empty", vol[0].sum() == 0 and vol[129].sum() == 0, "slices 0 and 129")
 
 # ---------- 2. froxel injection: slices add to the exact ray depth ----------
-FX, FY, FZ, NEAR, FAR = 320, 180, 64, 1.0, 4096.0
+FX, FY, FZ, NEAR, FAR = 512, 288, 64, 1.0, 4096.0
 fov = math.radians(70)
 aspect = 16 / 9
 f_ = 1 / math.tan(fov / 2)
@@ -198,7 +198,10 @@ def edge(s):
     return NEAR * math.exp(s / FZ * math.log(FAR / NEAR))
 
 
-def inject(rows, sun=(0.3, 0.9, 0.1), vp=vp, fwd=fwd):
+SUN = (0.3 / 0.9539, 0.9 / 0.9539, 0.0)  # toward the sun (NukePall: x, y, z = 0)
+
+
+def inject(rows, sun=SUN, vp=vp, fwd=fwd):
     p = progs["froxel"]
     inv = np.linalg.inv(vp)
     g.glUseProgram(p)
@@ -311,11 +314,10 @@ def march(haze=(), clip_on=True, froxel_on=True):
     g.glUniform1i(u(p, "HazeCount"), len(haze))
     g.glUniform4fv(u(p, "HazeA"), 32, ha)
     g.glUniform4fv(u(p, "HazeB"), 32, hb)
-    g.glUniform3f(u(p, "SunDir"), 0.3, 0.9, 0.1)
-    g.glUniform3f(u(p, "SunLight"), 1, 1, 1)
-    g.glUniform3f(u(p, "SkyLight"), 0.4, 0.4, 0.4)
-    g.glUniform3f(u(p, "DustAlbedo"), 0.8, 0.72, 0.62)
-    g.glUniform1f(u(p, "SootAlbedo"), 0.25)
+    g.glUniform4f(u(p, "SunDir"), *SUN, 1.0)
+    g.glUniform3f(u(p, "SunLight"), 0.8, 0.78, 0.74)
+    g.glUniform3f(u(p, "SkyLight"), 0.2, 0.22, 0.26)
+    g.glUniform3f(u(p, "DustAlbedo"), 0.93, 0.93, 0.93)
     g.glUniform1f(u(p, "Detail"), 0)
     g.glUniform1f(u(p, "Mode"), 0)
     # empty-space skipping: the whole level-2 box by default (as ProbePass with matter in level 2)
@@ -364,6 +366,57 @@ we, pe = width(exact_row)
 check("far: Grad cap at 500 m, width within 10 %", abs(wg - we) / max(we, 1) <= 0.10, f"{wg} px vs exact {we} px")
 check("far: Grad cap at 500 m, peak depth within 10 %", abs(pg - pe) / pe <= 0.10, f"tau {pg:.3f} vs exact {pe:.3f}")
 check("far: froxel puff is not in the near grid", s[..., 0].max() == 0, f"max near tau {s[..., 0].max()}")
+# light: the young cloud's law (hero.glsl heroShade, pall.glsl pallDiffuse, ported below), evaluated where each pixel's ray
+# meets the cap's centre plane with exact depths toward and across the sun: the march's froxel light within 15 %, and its
+# sunlit top over shaded underside within 15 % of the law's contrast (the dark grey of single scattering failed both)
+import math
+def law_beam(k,mu):
+    d=k*k*mu*mu-1
+    if abs(d)>=0.05: return mu
+    return 0.9746794/k if d<0 else 1.0246951/k
+def law_diffuse(w,g,tau,tc,ground,mu1,f1,mu2,f2,top,bottom,c):
+    q=1-w*g;k=math.sqrt(max(3*(1-w)*q,1e-6));p=0.6666667*k/q;e=math.exp(-k*tc)
+    m1=law_beam(k,mu1);m2=law_beam(k,mu2)
+    a1=0.75*w*m1*m1*f1*(1+g*(1-w))/(k*k*m1*m1-1);b1=0.75*w*m1*f1-3*m1*(1-w)*a1
+    a2=0.75*w*m2*m2*f2*(1+g*(1-w))/(k*k*m2*m2-1);b2=0.75*w*m2*f2-3*m2*(1-w)*a2
+    e1=math.exp(-tc/m1);e2=math.exp(-tc/m2)
+    r1=top-a1-a2+0.6666667*(b1+b2)
+    r2=bottom+ground*(m1*f1*e1+m2*f2*e2)-((1-ground)*a1+0.6666667*(1+ground)*b1)*e1-((1-ground)*a2+0.6666667*(1+ground)*b2)*e2
+    m11=1+p;m12=e*(1-p);m21=e*(1-ground-(1+ground)*p);m22=1-ground+(1+ground)*p
+    det=m11*m22-m12*m21;c1=(r1*m22-m12*r2)/det;c2=(m11*r2-m21*r1)/det
+    x=math.exp(-k*tau);y=math.exp(-k*(tc-tau));t1=math.exp(-tau/m1);t2=math.exp(-tau/m2)
+    i0=c1*x+c2*y+a1*t1+a2*t2;i1=k/q*(c2*y-c1*x)+b1*t1+b2*t2
+    return i0+c*i1
+def law_hg(g,c):
+    k=1+g*g-2*g*c; return (1-g*g)/(k*math.sqrt(k))
+def law_light(w,g,toSun,away,up,down,view,sun,sl,sky):
+    cs=g*-(view[0]*sun[0]+view[1]*sun[1]+view[2]*sun[2])
+    L=law_diffuse(w,g,toSun,toSun+away,0,1,sl,1,0,0,0,cs)+sl*0.25*law_hg(g,sum(a*b for a,b in zip(view,sun)))*math.exp(-min(toSun,30))
+    bottom=sl*0.2*max(sun[1],0)*math.exp(-min(toSun+away,30))
+    L+=max(law_diffuse(w,g,up,up+down,0.2,1,0,1,0,sky,bottom,g*-view[1]),0)
+    return w*L
+
+
+cx = MW // 2
+col = tau_px[:, cx]
+inside = np.where(col >= 0.5 * col.max())[0]
+own = c[:, cx, :3].mean(axis=1) / np.clip(1 - c[:, cx, 3], 1e-6, 1)
+want = []
+for iy in inside:
+    d = pixel_dir(cx, iy)
+    q = d * (grad[2] / d[2])
+    to_sun = ray_tau(grad[5], q, SUN, grad[:3], grad[3], grad[4], 0, 1e5)
+    across = ray_tau(grad[5], q - np.array(SUN) * 1e4, SUN, grad[:3], grad[3], grad[4], 0, 2e4)
+    away = max(across - to_sun, 0)
+    soot = grad[6] / grad[5]
+    want.append(np.mean([law_light(0.93 + (0.31034483 - 0.93) * soot, 0.375 + (0.33333334 - 0.375) * soot, to_sun, away, to_sun, away, d, SUN, sl, sk) for sl, sk in ((0.8, 0.2), (0.78, 0.22), (0.74, 0.26))]))
+want = np.array(want)
+got = own[inside]
+q4 = max(1, len(inside) // 4)
+check("light: the cap is lit by the young cloud's law", abs(got.mean() - want.mean()) <= 0.15 * want.mean(),
+      f"mean radiance {got.mean():.3f} vs law {want.mean():.3f} (linear)")
+rg, rw = got[-q4:].mean() / got[:q4].mean(), want[-q4:].mean() / want[:q4].mean()
+check("light: sunlit top over shaded underside as the law", abs(rg - rw) <= 0.15 * rw, f"{rg:.2f} vs law {rw:.2f}")
 
 # (b) a near clipmap puff 40 m ahead (level 0), froxels empty
 g.glBindFramebuffer(g.GL_FRAMEBUFFER, fbo)

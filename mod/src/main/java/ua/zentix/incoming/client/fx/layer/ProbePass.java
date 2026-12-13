@@ -23,6 +23,7 @@ import ua.zentix.incoming.client.TickTime;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.fx.BlastTime;
 import ua.zentix.incoming.client.fx.probe.GasCells;
+import ua.zentix.incoming.client.fx.probe.Handover;
 import ua.zentix.incoming.client.fx.probe.PuffLedger;
 import ua.zentix.incoming.client.fx.probe.SmokeProbe;
 
@@ -48,7 +49,7 @@ public final class ProbePass {
     static final double[] CELL = {1, 2, 4};
     /** A puff goes to a level whose cell is at least sigma / this (the splat-size cap). */
     static final double SPLAT_CELLS = 8;
-    static final int FX = 320, FY = 180, FZ = 64;
+    static final int FX = 512, FY = Handover.FROXEL_ROWS, FZ = 64;
     static final float FROXEL_NEAR = 1, FROXEL_FAR = 4096;
     /** Haze: puffs at least this wide go to the closed form, at most {@link #HAZE} of them. */
     static final double HAZE_SIGMA = 48;
@@ -59,8 +60,10 @@ public final class ProbePass {
     /** Resolve: weight of the current frame (history 0.85: a 180 degree turn is clean in ~15 frames). */
     static final float BLEND = 0.15f;
     /** Presentation: albedos (dust beige, soot dark) and light scale, est. */
-    static final float[] DUST_ALBEDO = {0.80f, 0.72f, 0.62f};
-    static final float SOOT_ALBEDO = 0.25f;
+    /** Dust albedo w' without drawn dust: a mid soil (display 0.6). */
+    private static final float DUST_W = ua.zentix.incoming.client.fx.smoke.SmokeGrid.dustAlbedo(0.6f);
+    /** This frame's light (the young cloud's: {@code NukePall.sun}, {@code SmokeFrame}'s hero sky): sun x, y, daylight, sun rgb, sky rgb. */
+    private static final float[] LIGHT = new float[9];
 
     private static boolean failed, ready;
     private static int fill, froxel, march, resolve, composite, reduce;
@@ -115,6 +118,7 @@ public final class ProbePass {
         frameSnap = snap;
         uploadRooms(snap);
         Frame f = collect(snap, eye, partial);
+        light(level, eye, partial);
         // rooms hold the puffs' matter: none drawn before any strike's handover (the young cloud keeps its wall mask)
         boolean any = f.count > 0 || f.hazeCount > 0 || f.hMax > 0 && hasRooms(snap);
         if (!any) {
@@ -194,6 +198,8 @@ public final class ProbePass {
         final int[] fslabCount = new int[FZ / FSLAB];
         final float[] hazeA = new float[HAZE * 4], hazeB = new float[HAZE * 4];
         int inClip, inFroxel;
+        /** Dust albedo w' of the drawn matter: its strikes' cap dust, weighted by drawn extinction (one dust a frame). */
+        final float[] dustW = new float[3];
         /** Largest handover share this frame and the nearest drawn puff's distance, m (stats line). */
         double hMax, dMin = Double.POSITIVE_INFINITY;
         /** Outermost clipmap level holding matter (-1: none; the march skips empty space beyond it). */
@@ -210,10 +216,13 @@ public final class ProbePass {
         }
         double dtS = Math.clamp((TickTime.at(BlastTime.ticks(), partial) - s.tick()) / 20.0, 0, 0.5);
         double[] share = new double[s.ids().length];
+        float[][] albedo = new float[share.length][];
         for (int i = 0; i < share.length; i++) {
-            share[i] = SmokeProbe.share(s.ids()[i], eye.x, eye.y, eye.z);
+            share[i] = SmokeProbe.share(s.ids()[i], eye.x, eye.y, eye.z, s);
             f.hMax = Math.max(f.hMax, share[i]);
+            albedo[i] = SmokeProbe.albedo(s.ids()[i]);
         }
+        double[] dust = new double[4];
         Minecraft mc = Minecraft.getInstance();
         Vector3f fwd = mc.gameRenderer.getMainCamera().getLookVector();
         // wide puffs outside the clipmap: the HAZE heaviest go to the closed form, the rest to froxels
@@ -226,6 +235,8 @@ public final class ProbePass {
             double e = (p[o + PuffLedger.SOOT] + p[o + PuffLedger.FINE] + p[o + PuffLedger.COARSE]) * h;
             if (e <= 0) continue;
             double soot = p[o + PuffLedger.SOOT] * h;
+            if (seed < albedo.length) for (int c = 0; c < 3; c++) dust[c] += albedo[seed][c] * (e - soot);
+            dust[3] += e - soot;
             double x = p[o + PuffLedger.X] + p[o + PuffLedger.AGE] * dtS - eye.x;
             double y = p[o + PuffLedger.Y] + p[o + PuffLedger.VY] * dtS - eye.y;
             double z = p[o + PuffLedger.Z] + p[o + PuffLedger.RISE] * dtS - eye.z;
@@ -267,6 +278,7 @@ public final class ProbePass {
             }
             f.hazeCount++;
         }
+        for (int c = 0; c < 3; c++) f.dustW[c] = dust[3] > 0 ? (float) (dust[c] / dust[3]) : DUST_W;
         return f;
     }
 
@@ -377,7 +389,7 @@ public final class ProbePass {
         int[] at = upload(f.fslabs, f.fslabCount);
         Minecraft mc = Minecraft.getInstance();
         Vector3f fwd = mc.gameRenderer.getMainCamera().getLookVector();
-        Vector3f sun = sunDir(mc);
+        Vector3f sun = sunDir();
         setMat(froxel, "ViewProj", viewProjection);
         setMat(froxel, "InvViewProj", new Matrix4f(viewProjection).invert());
         GL20.glUniform3f(GL20.glGetUniformLocation(froxel, "Forward"), fwd.x(), fwd.y(), fwd.z());
@@ -388,6 +400,8 @@ public final class ProbePass {
         float sy = (float) Math.sqrt(viewProjection.m01() * viewProjection.m01() + viewProjection.m11() * viewProjection.m11() + viewProjection.m21() * viewProjection.m21());
         GL20.glUniform2f(GL20.glGetUniformLocation(froxel, "ProjScale"), sx, sy);
         GL20.glUniform1f(GL20.glGetUniformLocation(froxel, "PixelAngle"), 2f / (sy * FY));
+        // the handover's resolvability takes this frame's froxel size (field of view, zoom)
+        SmokeProbe.froxelPerM = 2.0 / (sy * FY);
         GL20.glUniform3f(GL20.glGetUniformLocation(froxel, "SunDir"), sun.x(), sun.y(), sun.z());
         int depths = GL20.glGetUniformLocation(froxel, "Depths");
         for (int s = 0; s < FZ; s++) {
@@ -444,16 +458,11 @@ public final class ProbePass {
         GL20.glUniform1i(loc(march, "HazeCount"), f.hazeCount);
         GL20.glUniform4fv(loc(march, "HazeA"), f.hazeA);
         GL20.glUniform4fv(loc(march, "HazeB"), f.hazeB);
-        Vector3f sun = sunDir(mc);
-        float[] sl = FxLayer.sunLight(level, partial, new float[4]);
-        float sky = skyLight(level, partial);
-        // presentation: sun and sky light on matter, scaled to Minecraft's open-air block light (est.)
-        float direct = sl[3] * sky * 1.6f;
-        GL20.glUniform3f(loc(march, "SunDir"), sun.x(), sun.y(), sun.z());
-        GL20.glUniform3f(loc(march, "SunLight"), direct, direct * 0.97f, direct * 0.92f);
-        GL20.glUniform3f(loc(march, "SkyLight"), 0.42f * sky, 0.45f * sky, 0.50f * sky);
-        GL20.glUniform3f(loc(march, "DustAlbedo"), DUST_ALBEDO[0], DUST_ALBEDO[1], DUST_ALBEDO[2]);
-        GL20.glUniform1f(loc(march, "SootAlbedo"), SOOT_ALBEDO);
+        Vector3f sun = sunDir();
+        GL20.glUniform4f(loc(march, "SunDir"), sun.x(), sun.y(), sun.z(), LIGHT[2]);
+        GL20.glUniform3f(loc(march, "SunLight"), LIGHT[3], LIGHT[4], LIGHT[5]);
+        GL20.glUniform3f(loc(march, "SkyLight"), LIGHT[6], LIGHT[7], LIGHT[8]);
+        GL20.glUniform3f(loc(march, "DustAlbedo"), f.dustW[0], f.dustW[1], f.dustW[2]);
         GL20.glUniform3f(loc(march, "NoiseEye"), (float) floorMod(eye.x, 32), (float) floorMod(eye.y, 32), (float) floorMod(eye.z, 32));
         double[] wind = new double[2];
         ua.zentix.incoming.util.Wind wl = ua.zentix.incoming.util.Wind.at(level.getGameTime());
@@ -619,15 +628,25 @@ public final class ProbePass {
         return v - Math.floor(v / m) * m;
     }
 
-    private static Vector3f sunDir(Minecraft mc) {
-        float[] s = FxLayer.sunLight(mc.level, 0, new float[4]);
-        return new Vector3f(s[0], s[1], s[2]).normalize();
+    private static Vector3f sunDir() {
+        return new Vector3f(LIGHT[0], LIGHT[1], 0).normalize();
     }
 
-    private static float skyLight(ClientLevel level, float partial) {
-        // daylight share of open-air light: 1 by day, ~0.2 at night (Minecraft's sky darkening)
-        float d = level.getSkyDarken(partial);
-        return Math.max(0.15f, 1 - d);
+    /**
+     * The frame's sun and sky as the young cloud's volume takes them, so the crossfade changes no light: sun from
+     * {@code NukePall.sun}; sky on matter in the open as {@code SmokeFrame} sets the hero's (the open-sky light map, linear,
+     * less the sun on a white horizontal wall, at least a tenth of it).
+     */
+    private static void light(ClientLevel level, Vec3 eye, float partial) {
+        float[] sun = new float[6];
+        ua.zentix.incoming.client.nuclear.NukePall.sun(level, eye, partial, sun);
+        System.arraycopy(sun, 0, LIGHT, 0, 6);
+        Vector3f sky = ua.zentix.incoming.client.far.FarView.sky(Minecraft.getInstance().gameRenderer.lightTexture(), level, partial, new Vector3f());
+        float up = Math.max(sun[1], 0);
+        for (int c = 0; c < 3; c++) {
+            float lin = (float) Math.pow(Math.max(sky.get(c), 0), 2.2);
+            LIGHT[6 + c] = Math.max(lin - sun[3 + c] * up, 0.1f * lin);
+        }
     }
 
     private static boolean init() {

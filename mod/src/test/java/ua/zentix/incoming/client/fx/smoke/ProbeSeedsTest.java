@@ -176,6 +176,30 @@ class ProbeSeedsTest {
         return new double[] {e, x, y, z, h / e, v / e};
     }
 
+    /** Sampling ahead with the sampler's own paths leaves the young cloud's ground-dust paths where its frames put them. */
+    @Test
+    void samplingAheadKeepsTheFramesGroundDustPaths() {
+        CloudModel m = model(WeaponType.DRONE);
+        CloudModel.Blobs none = (x, y, z, sh, sv, soot, dust, water, kelvin, rise) -> {};
+        m.blobs(6, none);
+        Object[][] frames = (Object[][]) peek(m.ground());
+        Object[] row = frames[0].clone();
+        Object[] own = new Object[2];
+        float[] a = ProbeSeeds.sample(m, 8, LOOK, -m.hob, own);
+        assertSame(frames, peek(m.ground()), "the frames' paths stay the model's");
+        assertArrayEquals(row, frames[0], "no path of the frames' was rebuilt");
+        assertNotNull(own[0], "the sampler keeps its own paths");
+        m.blobs(6.05, none);
+        assertArrayEquals(a, ProbeSeeds.sample(m, 8, LOOK, -m.hob, own), "a sample is the same whatever the frames did");
+        assertArrayEquals(a, ProbeSeeds.sample(m, 8, LOOK, -m.hob), "and the same with fresh paths");
+    }
+
+    static Object peek(GroundDust g) {
+        Object held = g.swapPaths(null);
+        g.swapPaths(held);
+        return held;
+    }
+
     /** Resolvability inside the gate window: the cap's sigma per sample reaches two cells early. */
     @Test
     void handoverStartsWellBeforeTwentySeconds() {
@@ -192,7 +216,7 @@ class ProbeSeedsTest {
                 sigma[k++] = ProbeSeeds.capSigma(rows);
             }
             for (double d : new double[] {100, 300, 500}) {
-                double start = Handover.start(ages, sigma, k, d);
+                double start = Handover.start(ages, sigma, k, d, Handover.FROXEL_PER_M);
                 assertTrue(start + Handover.length(start) <= 20, w + " at " + d + " m: handover " + start + " s");
             }
         }

@@ -455,13 +455,14 @@ public final class FarBlasts {
             }
             out.hero(false);
             // each group keeps its own numbers ({@link SmokeGrid.Sink#slot}): the cloud's changing count must not renumber them
-            if (curtain != null && t < curtain.life) curtainClubs(curtain, t, seed, x, y, z, curtainK, dustR, dustG, dustB, out);
-            out.slot(SLOT_CONDENSATION);
-            if (t < model.condensationSeconds()) condensation(t, out);
+            // (curtain, condensation and water go to the sink itself: the probe's puffs carry only the model's clumps)
+            if (curtain != null && t < curtain.life) curtainClubs(curtain, t, seed, x, y, z, curtainK, dustR, dustG, dustB, sink);
+            sink.slot(SLOT_CONDENSATION);
+            if (t < model.condensationSeconds()) condensation(t, sink);
             // Jets come out of the surface, even when the charge itself is under it.
             // each jet drawn by the strike's seed (WaterBlast.jetLook, band): a crown, not a box
             // the quenched ball's soot rides the column and its surge (CloudModel.waterSoot)
-            if (water != null) water.blobs(t, out, x, y + water.depth, z, seed, SLOT_WATER, model.waterSoot(t));
+            if (water != null) water.blobs(t, sink, x, y + water.depth, z, seed, SLOT_WATER, model.waterSoot(t));
             return true;
         }
 

@@ -27,6 +27,8 @@ public final class Guide {
     /** The blast point (world), and the guided ages, s of cloud age: from the seed to the free puffs. */
     public final double x0, y0, z0, start, end;
     private volatile Sample[] samples = new Sample[0];
+    /** One clump's fields while it is written ({@link #at}: one reader, the ledger's owner). */
+    private final double[] scratch = new double[FIELDS];
 
     public Guide(double x0, double y0, double z0, double start, double end) {
         this.x0 = x0;
@@ -81,12 +83,13 @@ public final class Guide {
      */
     public int at(double age, double[][] out) {
         Sample[] s = samples;
-        int i = 0;
-        while (i + 1 < s.length && s[i + 1].age <= age) i++;
-        Sample a = s[i], b = i + 1 < s.length ? s[i + 1] : null;
-        // at or past the last sample: its clumps, with the growth of the interval that led to it
-        if (b == null) return i > 0 ? write(s[i - 1], a, 1, out) : write(a, null, 0, out);
-        return write(a, b, Math.max(0, (age - a.age) / (b.age - a.age)), out);
+        // the interval that ends at or after age: a step at a sample's age reads the same rows (and growth) whether or not
+        // a later sample exists yet, so a waiting worker publishes what a re-integration would
+        int j = 0;
+        while (j < s.length - 1 && s[j].age < age) j++;
+        if (j == 0) return write(s[0], null, 0, out);
+        Sample a = s[j - 1], b = s[j];
+        return write(a, b, Math.clamp((age - a.age) / (b.age - a.age), 0, 1), out);
     }
 
     private int write(Sample a, Sample b, double f, double[][] out) {
@@ -106,7 +109,7 @@ public final class Guide {
      * them), extinction times {@code w}, as one or two rows; none when it carries nothing.
      */
     private int put(float[] ra, int pa, float[] rb, int pb, double f, double w, double dt, double[][] out, int n) {
-        double[] v = new double[FIELDS];
+        double[] v = scratch;
         for (int k = 1; k < FIELDS; k++) v[k] = rb == null ? ra[pa + k] : ra[pa + k] + (rb[pb + k] - ra[pa + k]) * f;
         double gh = rb == null || dt <= 0 ? PuffLedger.GROW_H : Math.max(0, (rb[pb + GSH] - ra[pa + GSH]) / dt);
         double gv = rb == null || dt <= 0 ? PuffLedger.GROW_V : Math.max(0, (rb[pb + GSV] - ra[pa + GSV]) / dt);

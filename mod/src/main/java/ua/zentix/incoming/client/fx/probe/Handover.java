@@ -2,7 +2,7 @@ package ua.zentix.incoming.client.fx.probe;
 
 /**
  * Young cloud to puffs by resolvability ({@code docs/design/smoke-matter.md} section 7): the receiving layer resolves the
- * puffs once the cap's sigma is two of its cells at the cloud's distance; from that age t_s the young cloud fades and the
+ * puffs once the cap's sigma is {@link #RESOLVED} of its cells at the cloud's distance; from that age t_s the young cloud fades and the
  * puffs appear over T = clamp(0.25 t_s, 2, 5) s. Drawn = (1 − h) young + h puffs; while guided the puffs are the young
  * cloud's own clumps with the extinction it draws, so the drawn extinction is conserved. Minecraft-free.
  */
@@ -11,16 +11,31 @@ public final class Handover {
 
     /** Near clipmap levels: cell, m, and half extent, m. */
     public static final double[] CELL = {1, 2, 4}, REACH = {64, 128, 256};
-    /** Froxel lateral size per metre of distance (320 columns over a 70 degree view). */
-    public static final double FROXEL_PER_M = 2 * Math.tan(Math.toRadians(35)) / 320;
+    /** Froxel rows over the view's height (its columns cover the width at the same size). */
+    public static final int FROXEL_ROWS = 288;
+    /** Froxel lateral size per metre of distance before the renderer's first frame: a 70 degree vertical field of view. */
+    public static final double FROXEL_PER_M = froxelPerM(70);
+
+    /**
+     * Cells a sigma needs to be drawn at most 5 % wider (half the far gate's 10 %): a layer widens a Gaussian by its cell
+     * average (variance w^2 / 12) and the linear filter it is read with (w^2 / 6), so sigma' = sigma sqrt(1 + (w / sigma)^2 / 4)
+     * and 1.05 needs sigma >= 1.56 w.
+     */
+    public static final double RESOLVED = 1.56;
+
+    /** Froxel lateral size per metre of distance for a vertical field of view of {@code fovDegrees}. */
+    public static double froxelPerM(double fovDegrees) {
+        return 2 * Math.tan(Math.toRadians(fovDegrees / 2)) / FROXEL_ROWS;
+    }
 
     /**
      * Cell of the layer that receives matter at {@code distance} m: the clipmap level holding it, else the froxel's lateral
-     * size (what sets the drawn width; its exponential depth slices smear along the ray, which keeps the column's tau).
+     * size, {@code froxelPerM} per metre (the frame's field of view and zoom; its exponential depth slices smear along the
+     * ray, which keeps the column's tau).
      */
-    public static double cell(double distance) {
+    public static double cell(double distance, double froxelPerM) {
         for (int k = 0; k < CELL.length; k++) if (distance < REACH[k] * 0.9) return CELL[k];
-        return distance * FROXEL_PER_M;
+        return distance * froxelPerM;
     }
 
     /** Fade length, s, for a handover starting at cloud age {@code start}. */
@@ -30,12 +45,13 @@ public final class Handover {
 
     /**
      * Age at which the handover starts for a cap whose sigma is {@code sigma[i]} at cloud age {@code ages[i]} (ascending),
-     * growing at the last interval's rate after the last, seen at {@code distance}: the first age it reaches two cells, linear
+     * growing at the last interval's rate after the last, seen at {@code distance} ({@link #cell}): the first age it reaches
+     * {@link #RESOLVED} cells, linear
      * between entries; the first age when already resolved; infinity with no entries.
      */
-    public static double start(double[] ages, double[] sigma, int count, double distance) {
+    public static double start(double[] ages, double[] sigma, int count, double distance, double froxelPerM) {
         if (count == 0) return Double.POSITIVE_INFINITY;
-        double need = 2 * cell(distance);
+        double need = RESOLVED * cell(distance, froxelPerM);
         if (sigma[0] >= need) return ages[0];
         for (int i = 1; i < count; i++) {
             if (sigma[i] >= need) return ages[i - 1] + (ages[i] - ages[i - 1]) * (need - sigma[i - 1]) / (sigma[i] - sigma[i - 1]);

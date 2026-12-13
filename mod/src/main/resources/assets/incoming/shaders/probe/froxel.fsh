@@ -1,6 +1,7 @@
 #version 150
 // Froxel injection: the slice's optical depth along the froxel's centre ray, exact in depth (erf), the lateral Gaussian
-// widened by the froxel's footprint; plus that depth times the puff's own sun transmittance and times its soot share.
+// widened by the froxel's footprint; plus that depth times the puff's own sun transmittance, times its soot share and times
+// its whole optical depth along the sun's line through the slice (the slab the sun crosses: the light's "away" part).
 #include common
 in vec4 vPuff;
 in vec4 vMatter;
@@ -23,8 +24,14 @@ void main() {
     float sh = sqrt(vPuff.w * vPuff.w + w * w / 12.0);
     float sv = sqrt(vMatter.x * vMatter.x + w * w / 12.0);
     float tau = probeRayTau(vMatter.y, vec3(0.0), dir, vPuff.xyz, sh, sv, t0, t1);
-    vec3 mid = dir * 0.5 * (t0 + t1);
+    // light depths where this puff is densest on the ray within the slice (the slice's middle can miss the puff)
+    vec3 rel = -vPuff.xyz;
+    float ih = 1.0 / (vPuff.w * vPuff.w), iv = 1.0 / (vMatter.x * vMatter.x);
+    float qa = (dir.x * dir.x + dir.z * dir.z) * ih + dir.y * dir.y * iv;
+    float qb = -((rel.x * dir.x + rel.z * dir.z) * ih + rel.y * dir.y * iv);
+    vec3 mid = dir * clamp(qb / qa, t0, t1);
     float toSun = probeRayTau(vMatter.y, mid, SunDir, vPuff.xyz, vPuff.w, vMatter.x, 0.0, 1.0e5);
+    float across = probeRayTau(vMatter.y, mid - SunDir * 1.0e4, SunDir, vPuff.xyz, vPuff.w, vMatter.x, 0.0, 2.0e4);
     float soot = vMatter.y > 0.0 ? vMatter.z / vMatter.y : 0.0;
-    fragColor = vec4(tau, tau * exp(-toSun), tau * soot, 0.0);
+    fragColor = vec4(tau, tau * exp(-toSun), tau * soot, tau * across);
 }

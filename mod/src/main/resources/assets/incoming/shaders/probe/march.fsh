@@ -5,7 +5,7 @@
 #include common
 uniform sampler2D Depth;      // world distance along the view axis, m (sky 1e9)
 uniform sampler3D Clip;       // RG16F: extinction, soot extinction (1/m); 128 x 128 x 390 (x, z, y)
-uniform sampler3D Froxel;     // RGBA16F: tau, tau * sun transmittance, tau * soot share
+uniform sampler3D Froxel;     // RGBA16F: tau, tau * sun transmittance, tau * soot share, tau * depth across along the sun
 uniform sampler3D Occ;        // R8: gas-open share per block, toroidal 128^3
 uniform sampler3D RoomIds;    // R8: room id per block (0 outdoors)
 uniform sampler3D Noise;      // R8: tiling value noise, 32^3
@@ -25,11 +25,10 @@ uniform vec3 FroxelDepth;     // near, far, log(far / near)
 uniform int HazeCount;
 uniform vec4 HazeA[32];       // centre relative to the eye, sigma_h
 uniform vec4 HazeB[32];       // sigma_v, extinction (m^2), floor relative to the eye, soot share
-uniform vec3 SunDir;
-uniform vec3 SunLight;
-uniform vec3 SkyLight;
-uniform vec3 DustAlbedo;
-uniform float SootAlbedo;
+uniform vec4 SunDir;           // toward the sun, daylight (NukePall's sun: the young cloud's)
+uniform vec3 SunLight;         // linear sun light on a white wall facing it (PallSunLight)
+uniform vec3 SkyLight;         // linear sky light on matter in the open (HeroSky)
+uniform vec3 DustAlbedo;       // dust albedo w' of the drawn strikes (their young clouds' cap dust)
 uniform vec3 NoiseEye;        // eye position modulo the noise period
 uniform vec3 Wind;            // m/s, for the detail's advection
 uniform float Time;           // s
@@ -120,23 +119,43 @@ float noiseAt(vec3 p) {
     return mix(nb, na, wa);
 }
 
-float sunDepth(vec3 p) {
+// optical depth from p along d: four samples to 50 m (toward the sun), or two to 20 m (the other light paths)
+float depthAlong(vec3 p, vec3 d) {
     float tau = 0.0;
-    tau += clipAt(p + SunDir * 2.0).x * 4.0;
-    tau += clipAt(p + SunDir * 7.0).x * 6.0;
-    tau += clipAt(p + SunDir * 16.0).x * 12.0;
-    tau += clipAt(p + SunDir * 36.0).x * 28.0;
+    tau += clipAt(p + d * 2.0).x * 4.0;
+    tau += clipAt(p + d * 7.0).x * 6.0;
+    tau += clipAt(p + d * 16.0).x * 12.0;
+    tau += clipAt(p + d * 36.0).x * 28.0;
     return tau;
 }
 
-float phase(float g, float c) {
-    float d = 1.0 + g * g - 2.0 * g * c;
-    return (1.0 - g * g) / (d * sqrt(d));
+float depthNear(vec3 p, vec3 d) {
+    return clipAt(p + d * 3.0).x * 6.0 + clipAt(p + d * 12.0).x * 14.0;
+}
+
+// detail: value noise riding the wind, 32 m tiles near, 128 m tiles from 160 m on (presentation: billow-scale texture)
+float detailAt(vec3 p, float ts) {
+    float n = noiseAt(p);
+    float far = smoothstep(40.0, 160.0, ts);
+    if (far > 0.0) n = mix(n, noiseAt(p * 0.25), far);
+    return n;
 }
 
 float ign(vec2 px) {
     return fract(52.9829189 * fract(dot(px, vec2(0.06711056, 0.00583715))));
 }
+
+// light of froxel matter fx (one slice's sums): its tau-weighted sun transmittance and depth across along the sun give the
+// depths toward and away from the sun; the vertical paths take the same slab (no vertical depth in the froxels)
+vec3 froxelLight(vec4 fx, vec3 dir) {
+    float toSun = -log(clamp(fx.y / fx.x, 1e-6, 1.0));
+    float across = fx.w / fx.x;
+    float away = max(across - toSun, 0.0);
+    return probeLight(fx.z / fx.x, DustAlbedo, toSun, away, toSun, away, dir, SunDir, SunLight, SkyLight);
+}
+
+// detail strength: extinction times 1 + DETAIL_AMP (2 n - 1), n the noise (presentation)
+const float DETAIL_AMP = 0.7;
 
 float froxelSlice(float depth) {
     return log(max(depth, FroxelDepth.x) / FroxelDepth.x) / FroxelDepth.z * FroxelSize.z;
@@ -152,7 +171,6 @@ void main() {
     float along = max(dot(dir, Forward), 0.02);
     float sceneZ = texture(Depth, uv).r;
     float tScene = sceneZ > 1.0e8 ? 1.0e6 : sceneZ / along;
-    float cosSun = dot(dir, SunDir);
     // the outermost level with matter, from inside
     vec3 lo = ClipOuter.xyz;
     vec3 hi = ClipOuter.xyz + ClipOuter.w * CELLS;
@@ -191,9 +209,8 @@ void main() {
             ext = RoomExt[room];
             soot = 0.0;
         } else if (Detail > 0.5 && ext > 0.0) {
-            float amp = 0.7 * clamp((80.0 - ts) / 60.0, 0.0, 1.0);
-            float n = noiseAt(p);
-            float k = max(0.0, 1.0 + amp * (2.0 * n - 1.0));
+            float n = detailAt(p, ts);
+            float k = max(0.0, 1.0 + DETAIL_AMP * (2.0 * n - 1.0));
             ext *= k;
             soot *= k;
         }
@@ -210,12 +227,14 @@ void main() {
         float tau = near + fx.x * dt;
         if (tau > 0.0) {
             float sootShare = (soot * dt + fx.z * dt) / tau;
-            float sunT = exp(-sunDepth(p));
-            float fxSun = fx.x > 0.0 ? fx.y / fx.x : 1.0;
-            float sunAll = (near * sunT + fx.x * dt * fxSun) / tau;
-            vec3 albedo = mix(DustAlbedo, vec3(SootAlbedo), sootShare);
-            float g = mix(0.6, 0.3, sootShare);
-            vec3 light = albedo * (SunLight * sunAll * phase(g, cosSun) * 0.5 + SkyLight);
+            vec3 light = vec3(0.0);
+            if (near > 0.0) {
+                float toSun = depthAlong(p, SunDir.xyz);
+                light += near * probeLight(m.x > 0.0 ? m.y / m.x : 0.0, DustAlbedo, toSun, depthNear(p, -SunDir.xyz),
+                        depthNear(p, vec3(0.0, 1.0, 0.0)), depthNear(p, vec3(0.0, -1.0, 0.0)), dir, SunDir, SunLight, SkyLight);
+            }
+            if (fx.x > 0.0) light += fx.x * dt * froxelLight(fx, dir);
+            light /= tau;
             float a = 1.0 - exp(-tau);
             L += T * a * light;
             T *= 1.0 - a;
@@ -238,10 +257,9 @@ void main() {
         float share = clamp((a1 - a0) / max(froxelEdge(si + 1.0) - froxelEdge(si), 1e-3), 0.0, 1.0);
         vec4 fx = texture(Froxel, vec3(uv, (si + 0.5) / FroxelSize.z)) * share;
         if (fx.x <= 0.0) continue;
-        float sootShare = fx.z / fx.x;
-        vec3 albedo = mix(DustAlbedo, vec3(SootAlbedo), sootShare);
-        float g = mix(0.6, 0.3, sootShare);
-        vec3 light = albedo * (SunLight * (fx.y / fx.x) * phase(g, cosSun) * 0.5 + SkyLight);
+        float ts = 0.5 * (a0 + a1) / along;
+        if (Detail > 0.5) fx *= max(0.0, 1.0 + DETAIL_AMP * (2.0 * detailAt(dir * ts, ts) - 1.0));
+        vec3 light = froxelLight(fx, dir);
         float a = 1.0 - exp(-fx.x);
         L += T * a * light;
         T *= 1.0 - a;
@@ -261,9 +279,9 @@ void main() {
         hazeSoot += tau * b.w;
     }
     if (hazeTau > 0.0) {
-        float sootShare = hazeSoot / hazeTau;
-        vec3 albedo = mix(DustAlbedo, vec3(SootAlbedo), sootShare);
-        vec3 light = albedo * (SunLight * phase(mix(0.6, 0.3, sootShare), cosSun) * 0.5 + SkyLight);
+        // the widest puffs are thin: lit through half their own depth each way
+        float hh = 0.5 * hazeTau;
+        vec3 light = probeLight(hazeSoot / hazeTau, DustAlbedo, hh, hh, hh, hh, dir, SunDir, SunLight, SkyLight);
         float a = 1.0 - exp(-hazeTau);
         L += T * a * light;
         T *= 1.0 - a;

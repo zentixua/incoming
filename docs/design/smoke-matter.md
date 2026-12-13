@@ -78,14 +78,19 @@ already has its structure (cap layers, stem, wave dust, crater skirt), as that s
 (`CloudModel.blobs`) becomes a puff with the matter the young cloud draws (`FarBlasts` event emit): cap soot
 `SOOT_K seenSoot`, the rest of the cap's soot as cap dust of the same extinction, `dustK` of its albedo for every
 dust; heatless clumps on the strike's floor at `HEATLESS_FINE`; wave dust whole and the skirt at `SKIRT_FINE`, both
-split 0.4 fine / 0.6 coarse (heavy puffs); the stem's tube pieces as Gaussians spaced by sigma. Water stays with the
-young cloud. Samples are taken every 2 s of cloud age on the client thread (the model is client-thread state; 0.5 ms
-a tick, one sample ahead of now, the most behind first); between samples a clump known in both moves linearly (matched
-by slot and ordinal) and one known in only one fades linearly, so the drawn extinction never pops. A sample is a pure
-function of the model and the age (`CloudBuildTest` holds out-of-order queries), and the floor is the
-server-measured surface, so the guided state is observer-independent and re-integrates bit-identically
-(`ProbeSeedsTest.guidedReintegrationIsBitIdenticalAndRewinds`). The worker waits for samples it does not have yet; a
-strike more than a second behind the clock is published as behind, and its young cloud keeps its matter. At t_e the
+split 0.4 fine / 0.6 coarse (heavy puffs); the stem's tube pieces as Gaussians spaced by sigma, each with its soot
+and dust. Water, condensation and the ejecta curtain stay with the young cloud and are never faded. Samples are taken
+every 2 s of cloud age on the client thread (the model is client-thread state; 0.5 ms a tick, one sample ahead of
+now, the most behind first) with the sampler's own ground-dust clump paths (`GroundDust.swapPaths`: sampling ahead of
+the frames sent their paths back to the start every 2 s); between samples a clump known in both moves linearly
+(matched by slot and ordinal) and one known in only one fades linearly, so the drawn extinction never pops; a step at
+a sample's age reads the interval ending there, whether or not a later sample exists yet. A sample is a pure function
+of the model and the age (`CloudBuildTest` holds out-of-order queries) and re-integrates bit-identically
+(`ProbeSeedsTest.guidedReintegrationIsBitIdenticalAndRewinds`). Limit: the model itself reads the client's terrain
+(wave dust and skirt clumps follow `GroundDust` relief, ground cells from loaded chunks), so two players with
+different chunks around the target get different guided puffs, as they get different young clouds today; the server
+does not send that ground (a later stage). The worker waits for samples it does not have yet; a
+strike more than half a second behind the clock is published as behind, and its young cloud keeps its matter. At t_e the
 puffs become free (age 0, their clump's rise and growth) and follow the ledger's laws. Why 60 s: the conventional caps
 still climb through the first minute (Grad 0.5 m/s at 60 s, Shahed-136 1.6 m/s); a free law from the apex (Grad
 17 s) parted from the young cloud by 7-11 % column tau at 20 s (its own cap loses dust and grows 0.14 m/s, not 0.5).
@@ -122,15 +127,18 @@ around the eye (the 1 m level), uploaded per 16^3 section like `Solids`; section
 
 ## 7. Young cloud handover
 
-- Resolvability: the receiving layer resolves the puffs when the cap's extinction-weighted sigma_h (per guide sample)
-  is at least two of that layer's cells at the cloud's distance (clipmap level 1/2/4 m inside 0.9 x 64/128/256 m;
-  beyond, the froxel's lateral size, 0.0044 x distance). The young cloud hands over from that age t_0 (linear between
-  samples) over T = clamp(0.25 t_0, 2, 5) s by smoothstep h(t). Drawn = (1 - h) young + h puffs; while guided the
-  puffs are the young cloud's own clumps and matter, so the drawn extinction and column tau are conserved
-  (`ProbeSeedsTest.guidedPuffsAreTheYoungCloudsClumpsBetweenSamples`: within 5 % between samples). Measured
-  (standard air): Grad from 500 m starts at about 15.5 s and is whole by 19.4 s; Shahed-136 and the cruise missile
-  start at their first sample from every distance up to 500 m. Inside the clipmap's 4 m level (115-230 m) a Grad
-  cap needs 8 m and hands over at about 45 s: that level is coarser than the froxels just beyond it.
+- Resolvability: the receiving layer resolves the puffs when the cap's extinction-weighted sigma_h (per guide sample;
+  without a cap, all light clumps') is at least 1.56 of that layer's cells at the cloud's distance (clipmap level
+  1/2/4 m inside 0.9 x 64/128/256 m; beyond, the froxel's lateral size, the frame's 2 tan(fov/2) / 288 x distance:
+  0.0049 at Minecraft's 70 degrees, more with a wider field of view, less with zoom). 1.56: a layer widens a Gaussian by
+  its cell average (w^2 / 12) and its linear read (w^2 / 6), so 1.56 cells draw it 5 % wider, half the far gate. The
+  young cloud hands over from that age t_0 (linear between samples) over T = clamp(0.25 t_0, 2, 5) s by smoothstep
+  h(t). Drawn = (1 - h) young + h puffs; while guided the puffs are the young cloud's own clumps and matter, so the
+  drawn extinction and column tau are conserved (`ProbeSeedsTest.guidedPuffsAreTheYoungCloudsClumpsBetweenSamples`:
+  within 5 % between samples). Measured (standard air, 70 degrees): Grad from 500 m 12.0-15.0 s, from 250-300 m
+  3-6.5 s, from 60-115 m 8.3-10.3 s; Shahed-136 and the cruise missile 2-4 s from every distance to 500 m (Shahed-136
+  at 1 km 5.3-7.3 s). Limit: inside the clipmap's 4 m level (115-230 m) a Grad cap needs 6.2 m and hands over at
+  30-35 s, as that level is coarser than the froxels beyond it.
 - Handover is presentation of one state: the ledger's puffs exist from t_s whatever the observer; h only chooses which
   carrier draws them. h never returns (latched per event; a seek rebuilds events and the latch with them).
 - Until handover the young cloud keeps today's wall mask (`OpenAir`, `heroOpen`): it does not pour into a room.
@@ -161,19 +169,28 @@ The claim "GL 3.2 has no 3D targets" (`client-pall.md`) is wrong for rendering i
   whose cell is at least sigma / 8 and whose box holds its 3 sigma box; else to froxels (splat-size cap: a 300
   strike raid's old puffs never dominate the fill). The fragment writes the cell average: product of three erf
   differences. Channels: R extinction (1/m), G soot extinction.
-- **Froxels.** 320 x 180 x 64 (a 4.4 m column at 500 m: the Grad cap at 20 s, sigma 5 m, is two of them), depth slices exponential from 1 m to 4096 m (Frostbite's distribution). Each slice takes
+- **Froxels.** 512 x 288 x 64 (a 2.4 m column at 500 m in a 70 degree view: the Grad cap, sigma 3.8 m at 12 s, is
+  1.56 of them), depth slices exponential from 1 m to 4096 m (Frostbite's distribution). Each slice takes
   the puffs not in the clipmap and not in the haze; the fragment writes the slice's optical depth along the froxel
   centre ray (erf along depth), with the lateral Gaussian widened by the froxel's footprint (sigma^2 += w^2 / 12), plus
-  tau x sun transmittance (puff self-shadow from its own column toward the sun) and tau x soot share.
+  tau x sun transmittance (puff self-shadow from its own column toward the sun), tau x soot share and tau x the puff's
+  whole depth along the sun's line, both light depths taken where the puff is densest on the ray in the slice.
 - **Haze.** Puffs with sigma_h >= 48 m, at most 32 (the 32 with the most extinction; the rest go to froxels), each with its image below its floor: exact ray integral from the
   eye to the scene depth, one erf pair per puff per pixel; in-scattering by the same light as the march, noise-free.
 - **March.** Half resolution, one ray per pixel: steps through the clipmap span (step = the level's cell, jittered by
   blue noise rotated per frame), the froxel slices beyond, the haze in closed form; occupancy and rooms applied to the
   clipmap samples. Detail: world-space noise advected with the wind (two phases crossfaded, flow-map style), modulating
   density only where the clipmap's smooth field is above zero, amplitude fading with distance; the clipmap is read with
-  a smooth (B-spline via 8 bilinear taps) fetch within 30 m. Light: sun x HG phase (g 0.6 dust, 0.3 soot) x sun
-  transmittance (4 taps of the summed clipmap toward the sun) + sky ambient; soot albedo 0.25, dust (0.80, 0.72,
-  0.62) (est.). Room interiors draw their box-model extinction; a block holding gas on all three axes holds none.
+  a smooth (B-spline via 8 bilinear taps) fetch within 30 m; froxel matter takes the same noise at the slice's place
+  (32 m tiles near, 128 m from 160 m on), so the puffs keep the young cloud's texture past the clipmap. Light: the
+  young cloud's law (`hero.glsl` `heroShade`), so the crossfade changes no light: the sun by the two-stream slab
+  (`pallDiffuse`, copied verbatim as `probeDiffuse`) through the depth toward the sun and beyond it, plus its
+  single-scattered peak; sky and the sunlit ground below by the vertical slab; sun and sky from `NukePall.sun` and the
+  hero's sky (open-sky light map, linear, less the sun); delta-Eddington soot (w 0.31, g 0.33) and dust (g 0.375) with
+  the drawn strikes' cap dust albedo. Depths: clipmap taps toward the sun (4 to 50 m), away from it, up and down (2 to
+  20 m); froxels their slice sums (vertical paths take the sun's slab); haze half its depth each way. Checked against
+  the law in `core_gl_check.py` (a thick Grad cap from 500 m: radiance 0.256 vs 0.255, sunlit top over underside 1.34
+  vs 1.37). Single scattering with a flat ambient drew the puffs dark grey (harness, 146228c). Room interiors draw their box-model extinction; a block holding gas on all three axes holds none.
 - **Temporal resolve.** Reproject by the previous view-projection at the march depth, clamp to the 3x3 neighbourhood,
   blend 0.85 history; history from off-screen is dropped (no depth rejection in the probe: the 3x3 clamp limits ghosts). The composite upsamples bilinearly (a
   depth-aware upsample is a stage 3 item if the close gate shows edge halos) and draws after the heat pass, before the
@@ -193,7 +210,7 @@ The claim "GL 3.2 has no 3D targets" (`client-pall.md`) is wrong for rendering i
 
 Targets (RTX 4060 laptop, 2560x1600; decided only on real GPUs): 1 strike <= 2 ms, 300-strike raid inside <= 10 ms,
 1 Mt from 20 km <= 6 ms, idle <= 0.3 ms, haze <= 2 ms, client CPU <= 1 ms, VRAM <= 200 MB (clipmap 3 x 128^3 x RG16F
-= 25 MB, froxels 320 x 180 x 64 x RGBA16F = 30 MB, occupancy 128^3 R8 = 2 MB, history and march targets ~45 MB at
+= 25 MB, froxels 512 x 288 x 64 x RGBA16F = 76 MB, occupancy 128^3 R8 = 2 MB, history and march targets ~45 MB at
 2560x1600 half resolution). LOW (1080p, iGPU): raid <= 16 ms, strike <= 4 ms. AMD register and scratch via
 `tools/amd_shader_check.py`.
 

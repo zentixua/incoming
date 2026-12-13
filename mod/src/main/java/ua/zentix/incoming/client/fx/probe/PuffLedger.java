@@ -122,8 +122,8 @@ public final class PuffLedger {
 
     /** Id written by {@link #snapshot} for a strike whose puffs are not at the asked tick (a guided strike waiting for samples). */
     public static final long BEHIND = Long.MIN_VALUE;
-    /** A strike this many ticks behind the snapshot's tick is {@link #BEHIND}. */
-    static final long LAG = 20;
+    /** A strike this many ticks behind the snapshot's tick is {@link #BEHIND} (a step is 5; the guide runs a sample ahead). */
+    static final long LAG = 10;
 
     /** Copy of strike {@code id}'s rows at its current step (tests, snapshots); null when unknown. */
     public double[] rows(long id) {

@@ -470,6 +470,19 @@ public final class NukePall {
      * from its beam, together they make white daylight. Sun light is its illumination of a white wall facing the sun; sky light
      * is its illumination of a white wall under the whole sky.
      */
+    /**
+     * The sun of {@link #light} for the smoke matter probe (its matter is lit as the conventional volumes'): into {@code out}
+     * sun x, y (z = 0), daylight, then sun light r, g, b (linear, white wall facing the sun). Changes no frame.
+     */
+    public static void sun(ClientLevel level, Vec3 eye, float partial, float[] out) {
+        Sky s = new Sky();
+        sky(level, eye, partial, litTop(partial), s);
+        out[0] = s.sx;
+        out[1] = s.sy;
+        out[2] = s.day;
+        System.arraycopy(s.sun, 0, out, 3, 3);
+    }
+
     private static void light(ClientLevel level, Vec3 eye, float partial, PallPass.Frame f) {
         sky(level, eye, partial, litTop(partial), SKY);
         f.sun.set(SKY.sx, SKY.sy, 0, SKY.day);

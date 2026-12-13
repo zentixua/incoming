@@ -46,6 +46,26 @@ public final class ProbeSeeds {
      * ({@code floorRel}, relative to the blast point), never loaded terrain.
      */
     public static float[] sample(CloudModel m, double t, Look look, double floorRel) {
+        return sample(m, t, look, floorRel, new Object[2]);
+    }
+
+    /**
+     * {@link #sample} with the sampler's own ground-dust clump paths {@code paths} (wave dust, skirt; null at first, kept
+     * by the caller between samples): the young cloud's frames keep theirs, so sampling ahead of them never restarts them.
+     */
+    public static float[] sample(CloudModel m, double t, Look look, double floorRel, Object[] paths) {
+        GroundDust ground = m.ground(), crushed = m.crushed();
+        paths[0] = ground.swapPaths(paths[0]);
+        paths[1] = crushed.swapPaths(paths[1]);
+        try {
+            return sampled(m, t, look, floorRel);
+        } finally {
+            paths[0] = ground.swapPaths(paths[0]);
+            paths[1] = crushed.swapPaths(paths[1]);
+        }
+    }
+
+    private static float[] sampled(CloudModel m, double t, Look look, double floorRel) {
         double share = m.capMatterShare(t);
         float cr = mix(look.matterR(), look.dustR(), share), cg = mix(look.matterG(), look.dustG(), share), cb = mix(look.matterB(), look.dustB(), share);
         double capK = SmokeGrid.dustK(cr, cg, cb), groundK = SmokeGrid.dustK(look.dustR(), look.dustG(), look.dustB()),
@@ -53,8 +73,6 @@ public final class ProbeSeeds {
         boolean heatless = m.buoyancy <= 0;
         Rows out = new Rows();
         m.blobs(t, new CloudModel.Blobs() {
-            boolean stemPiece;
-
             @Override
             public void slot(int id) {
                 out.slot(id);
@@ -62,8 +80,7 @@ public final class ProbeSeeds {
 
             @Override
             public void blob(double x, double y, double z, double sh, double sv, double soot, double dust, double water, double kelvin, double rise) {
-                if (stemPiece) out.add(x, y, z, sh, sv, SmokeGrid.SOOT_K * soot, groundK * dust, 0, rise);
-                else if (heatless) out.add(x, floorRel + 0.8 * sv, z, sh, sv, SmokeGrid.SOOT_K * soot, groundK * dust * HeroShape.HEATLESS_FINE, 0, 0);
+                if (heatless) out.add(x, floorRel + 0.8 * sv, z, sh, sv, SmokeGrid.SOOT_K * soot, groundK * dust * HeroShape.HEATLESS_FINE, 0, 0);
                 else out.add(x, y, z, sh, sv, SmokeGrid.SOOT_K * CloudModel.seenSoot(soot), capK * (dust + CloudModel.sootAsDust(soot, capK)), 0, rise);
             }
 
@@ -82,33 +99,51 @@ public final class ProbeSeeds {
             @Override
             public void stem(double ax, double ay, double az, double sa, double sootA, double dustA, double bx, double by, double bz, double sb,
                              double sootB, double dustB, double kelvin, double rise) {
-                stemPiece = true;
-                CloudModel.Blobs.super.stem(ax, ay, az, sa, sootA, dustA, bx, by, bz, sb, sootB, dustB, kelvin, rise);
-                stemPiece = false;
+                pieces(ax, ay, az, sa, sootA, dustA, bx, by, bz, sb, sootB, dustB, rise);
             }
 
             @Override
             public void tube(double ax, double ay, double az, double sa, double dustA, double bx, double by, double bz, double sb, double dustB,
                              double kelvin, double rise) {
-                boolean was = stemPiece;
-                stemPiece = true;
-                CloudModel.Blobs.super.tube(ax, ay, az, sa, dustA, bx, by, bz, sb, dustB, kelvin, rise);
-                stemPiece = was;
+                pieces(ax, ay, az, sa, 0, dustA, bx, by, bz, sb, 0, dustB, rise);
+            }
+
+            /**
+             * A stem piece as Gaussians spaced by sigma along its axis (the sink default), each with the piece's soot and dust
+             * at its place: one clump per place keeps one identity per place between samples.
+             */
+            private void pieces(double ax, double ay, double az, double sa, double sootA, double dustA, double bx, double by, double bz, double sb,
+                                double sootB, double dustB, double rise) {
+                double tx = bx - ax, ty = by - ay, tz = bz - az, len = Math.sqrt(tx * tx + ty * ty + tz * tz);
+                int n = (int) Math.max(1, Math.ceil(len / Math.max(Math.min(sa, sb), 1e-3)));
+                for (int i = 0; i < n; i++) {
+                    double f = (i + 0.5) / n, sg = sa + (sb - sa) * f;
+                    double soot = (sootA + (sootB - sootA) * f) * len / n, dust = (dustA + (dustB - dustA) * f) * len / n;
+                    out.add(ax + tx * f, ay + ty * f, az + tz * f, sg, sg, SmokeGrid.SOOT_K * soot, groundK * dust, 0, rise);
+                }
             }
         });
         return out.sorted();
     }
 
-    /** Extinction-weighted sigma_h of the cap's clumps in guide rows (handover resolvability); 0 without a cap. */
+    /**
+     * Extinction-weighted sigma_h of the cap's clumps in guide rows (handover resolvability); without a cap (faded, or a
+     * heatless cloud), of all the light clumps; 0 with none.
+     */
     public static double capSigma(float[] rows) {
+        double[] cap = sigma(rows, true);
+        return cap[0] > 0 ? cap[1] / cap[0] : sigma(rows, false)[0] > 0 ? sigma(rows, false)[1] / sigma(rows, false)[0] : 0;
+    }
+
+    private static double[] sigma(float[] rows, boolean capOnly) {
         double w = 0, s = 0;
         for (int o = 0; o < rows.length; o += Guide.FIELDS) {
-            if (rows[o + Guide.KEY] >= CloudModel.SLOT_STEM * (float) KEYS) continue;
+            if (capOnly && rows[o + Guide.KEY] >= CloudModel.SLOT_STEM * (float) KEYS) continue;
             double e = rows[o + Guide.GSOOT] + rows[o + Guide.GFINE];
             w += e;
             s += e * rows[o + Guide.GSH];
         }
-        return w > 0 ? s / w : 0;
+        return new double[] {w, s};
     }
 
     /** Extinction-weighted centre of the cap's clumps (relative to the blast point), null without a cap. */
@@ -159,7 +194,7 @@ public final class ProbeSeeds {
             r[o + Guide.GRISE] = (float) rise;
         }
 
-        /** Rows sorted by identity (a slot may come twice: the stem's pieces after its tube). */
+        /** Rows sorted by identity. */
         float[] sorted() {
             Integer[] idx = new Integer[n];
             for (int i = 0; i < n; i++) idx[i] = i;

@@ -22,7 +22,13 @@ game must stay identical to main.
 - The guided phase (2-60 s) is the young cloud's clumps with the matter `FarBlasts` emit draws (`ProbeSeeds.sample`):
   a change to that emit's presentation shares (`seenSoot`, `HEATLESS_FINE`, `SKIRT_FINE`, albedos) changes the sample
   in the same PR, or the handoff stops conserving column tau (`ProbeSeedsTest`). Samples use the model only on the
-  client thread and never read terrain (the floor is the strike's surface).
+  client thread with the probe's own `GroundDust` clump paths (`swapPaths`: sampling ahead must not rebuild the frame's
+  paths); the model's own terrain reads are its observer dependence, the same as the young cloud's.
+- The handover starts when the cap's sigma is 1.56 cells of the receiving layer (`Handover.RESOLVED`); the froxel cell
+  comes from the frame's real field of view (`SmokeProbe.froxelPerM`, 288 rows): a fixed cell handed over too early
+  under zoom and too late in a wide view.
+- The light is the young cloud's law (`probeLight` in `common.glsl`; `probeDiffuse` is `pallDiffuse` renamed,
+  `ProbeShaderTest`): change the hero's light law and the probe's together, or the crossfade changes brightness.
 - The ledger runs only on its worker thread; the render thread reads published snapshots. GL objects and `Level`
   reads stay on the render thread (`GasCells` reads chunk sections there within its budget; `Rooms` gets a copy).
 - Probe shaders are raw GL programs (`ProbePass`), not Veil or `ShaderInstance`: globals start with a value

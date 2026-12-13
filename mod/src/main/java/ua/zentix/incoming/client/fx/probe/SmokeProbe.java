@@ -42,7 +42,7 @@ public final class SmokeProbe {
             return new Snapshot(gen, new float[0], 0, new long[0], 0, null, 0, 0, 0, new float[64]);
         }
 
-        boolean has(long id) {
+        public boolean has(long id) {
             for (long i : ids) if (i == id) return true;
             return false;
         }
@@ -89,9 +89,13 @@ public final class SmokeProbe {
         final Guide guide;
         final ProbeSeeds.Look look;
         CloudModel model;
+        /** The sampler's own ground-dust clump paths ({@code ProbeSeeds.sample}). */
+        final Object[] paths = new Object[2];
         double[] ages = new double[8], sigma = new double[8];
         int samples;
         double x, y, z, share;
+        /** The cap dust's albedo w' at the latest sample (its colour mixes target matter and lifted dust by the model's share). */
+        final float[] albedo = new float[3];
 
         Strike(long id, long born, CloudModel model, ProbeSeeds.Look look, Guide guide, double floor) {
             this.id = id;
@@ -108,7 +112,7 @@ public final class SmokeProbe {
         /** Takes the guide's next sample. */
         void sample() {
             double a = guide.nextAge();
-            float[] rows = ProbeSeeds.sample(model, a, look, floor - guide.y0);
+            float[] rows = ProbeSeeds.sample(model, a, look, floor - guide.y0, paths);
             guide.add(a, rows);
             if (samples == ages.length) {
                 ages = java.util.Arrays.copyOf(ages, samples * 2);
@@ -122,7 +126,14 @@ public final class SmokeProbe {
                 y = guide.y0 + c[1];
                 z = guide.z0 + c[2];
             }
-            if (guide.complete()) model = null;
+            double m = model.capMatterShare(a);
+            albedo[0] = (float) (look.dustR() + (look.matterR() - look.dustR()) * Math.clamp(m, 0, 1));
+            albedo[1] = (float) (look.dustG() + (look.matterG() - look.dustG()) * Math.clamp(m, 0, 1));
+            albedo[2] = (float) (look.dustB() + (look.matterB() - look.dustB()) * Math.clamp(m, 0, 1));
+            if (guide.complete()) {
+                model = null;
+                paths[0] = paths[1] = null;
+            }
         }
     }
 
@@ -310,6 +321,9 @@ public final class SmokeProbe {
         out[1] = s * w.z();
     }
 
+    /** Froxel lateral size per metre of distance in the last drawn frame (set by {@code ProbePass}). */
+    public static volatile double froxelPerM = Handover.FROXEL_PER_M;
+
     public static Snapshot snapshot() {
         return LATEST.get();
     }
@@ -319,24 +333,36 @@ public final class SmokeProbe {
      * the eye at (ex, ey, ez); 1 with the probe off or before its seed. Latched: never returns.
      */
     public static double keep(long id, double age, double ex, double ey, double ez) {
+        return keep(id, age, ex, ey, ez, LATEST.get());
+    }
+
+    private static double keep(long id, double age, double ex, double ey, double ez, Snapshot snap) {
         if (!ON) return 1;
         Strike s = STRIKES.get(id);
         // the young cloud stays whole until the probe draws this strike's puffs (renderer failed, seek re-integrating)
-        if (s == null || !drawing || !LATEST.get().has(id)) return 1;
+        if (s == null || !drawing || !snap.has(id)) return 1;
         double d = Math.sqrt((s.x - ex) * (s.x - ex) + (s.y - ey) * (s.y - ey) + (s.z - ez) * (s.z - ez));
-        double start = Handover.start(s.ages, s.sigma, s.samples, d);
+        double start = Handover.start(s.ages, s.sigma, s.samples, d, froxelPerM);
         double h = Handover.share(age, start, Handover.length(start));
         s.share = Math.max(s.share, h);
         return 1 - s.share;
     }
 
-    /** The puffs' drawn share h of strike {@code id} now (the latch {@link #keep} keeps; updated by the frame). */
-    public static double share(long id, double ex, double ey, double ez) {
+    /** The puffs' drawn share h of strike {@code id} in snapshot {@code snap} now (the latch {@link #keep} keeps). */
+    public static double share(long id, double ex, double ey, double ez, Snapshot snap) {
         Strike s = STRIKES.get(id);
         if (s == null) return 0;
         double age = Math.max(0, BlastTime.ticks() - s.born) / 20.0;
-        return 1 - keep(id, age, ex, ey, ez);
+        return 1 - keep(id, age, ex, ey, ez, snap);
     }
+
+    /** Dust albedo w' of strike {@code id}'s cap at its latest sample (the drawn dust's colour); a mid soil when unknown. */
+    public static float[] albedo(long id) {
+        Strike s = STRIKES.get(id);
+        return s == null || s.samples == 0 ? NO_ALBEDO : s.albedo;
+    }
+
+    private static final float[] NO_ALBEDO = {0.7f, 0.7f, 0.7f};
 
     /** The floor under strike {@code id} (its server-measured surface), or the eye's sea level when unknown. */
     public static double floor(long id) {
