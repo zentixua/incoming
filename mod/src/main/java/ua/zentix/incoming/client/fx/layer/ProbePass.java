@@ -48,7 +48,7 @@ public final class ProbePass {
     static final double[] CELL = {1, 2, 4};
     /** A puff goes to a level whose cell is at least sigma / this (the splat-size cap). */
     static final double SPLAT_CELLS = 8;
-    static final int FX = 160, FY = 90, FZ = 64;
+    static final int FX = 320, FY = 180, FZ = 64;
     static final float FROXEL_NEAR = 1, FROXEL_FAR = 4096;
     /** Haze: puffs at least this wide go to the closed form, at most {@link #HAZE} of them. */
     static final double HAZE_SIGMA = 48;
@@ -229,7 +229,7 @@ public final class ProbePass {
             double x = p[o + PuffLedger.X] + p[o + PuffLedger.AGE] * dtS - eye.x;
             double y = p[o + PuffLedger.Y] + p[o + PuffLedger.VY] * dtS - eye.y;
             double z = p[o + PuffLedger.Z] + p[o + PuffLedger.RISE] * dtS - eye.z;
-            double sh = p[o + PuffLedger.SH] + 0.5 * dtS, sv = p[o + PuffLedger.SV] + 0.15 * dtS;
+            double sh = p[o + PuffLedger.SH] + p[o + PuffLedger.GH] * dtS, sv = p[o + PuffLedger.SV] + p[o + PuffLedger.GV] * dtS;
             f.count++;
             f.dMin = Math.min(f.dMin, Math.sqrt(x * x + y * y + z * z));
             int level = -1;

@@ -755,7 +755,9 @@ public final class FarBlasts {
         });
         SmokeGrid.add(e);
         // smoke matter probe (off by default): the strike seeds its puffs once the model's ground dust is built
-        ua.zentix.incoming.client.fx.probe.SmokeProbe.strike(e.seed, model, e.born, at.x, at.y, at.z, at.y - model.hob);
+        if (ua.zentix.incoming.client.fx.probe.SmokeProbe.ON) ua.zentix.incoming.client.fx.probe.SmokeProbe.strike(e.seed, model,
+                new ua.zentix.incoming.client.fx.smoke.ProbeSeeds.Look(e.dustR, e.dustG, e.dustB, e.matterR, e.matterG, e.matterB), e.born, at.x, at.y,
+                at.z, at.y - model.hob);
         return model;
     }
 

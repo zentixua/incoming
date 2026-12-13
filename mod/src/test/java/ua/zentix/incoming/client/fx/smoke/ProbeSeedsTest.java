@@ -1,0 +1,200 @@
+package ua.zentix.incoming.client.fx.smoke;
+
+import org.junit.jupiter.api.Test;
+import ua.zentix.incoming.client.fx.BlastSource;
+import ua.zentix.incoming.client.fx.probe.Guide;
+import ua.zentix.incoming.client.fx.probe.Handover;
+import ua.zentix.incoming.client.fx.probe.ProbeMath;
+import ua.zentix.incoming.client.fx.probe.PuffLedger;
+import ua.zentix.incoming.strike.WeaponType;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** The probe's guided phase: the young cloud's clumps enter the ledger at 2 s, resolvable well inside the gate window. */
+class ProbeSeedsTest {
+    static final PuffLedger.Air AIR = (game, y, out) -> {
+        out[0] = 3 + 0.01 * Math.max(0, y - 63);
+        out[1] = 1;
+    };
+    /** The world wind the model's standard air has: calm (the free puffs and the model then share their air). */
+    static final PuffLedger.Air CALM = (game, y, out) -> {
+        out[0] = 0;
+        out[1] = 0;
+    };
+    static final float A = SmokeGrid.dustAlbedo(0.6f);
+    static final ProbeSeeds.Look LOOK = new ProbeSeeds.Look(A, A, A, A, A, A);
+    static final double X = 100, Y = 64, Z = -40;
+
+    static CloudModel model(WeaponType w) {
+        return new CloudModel(BlastSource.of(w, false), CloudModel.Air.STANDARD);
+    }
+
+    /** A guide filled with every sample (what the client thread does over the strike's first ticks). */
+    static Guide filled(CloudModel m) {
+        Guide g = ProbeSeeds.guide(m, X, Y, Z);
+        while (!g.complete()) g.add(g.nextAge(), ProbeSeeds.sample(m, g.nextAge(), LOOK, -m.hob));
+        return g;
+    }
+
+    static PuffLedger.Seed seed(long id, Guide g) {
+        return new PuffLedger.Seed(id, 40, 6040, Y, new double[0], g);
+    }
+
+    /** Ledger tick of cloud age {@code age} for a seed born at tick 40 (age 2 s): blast at tick 0. */
+    static long tick(double age) {
+        return Math.round(age * 20);
+    }
+
+    static double tau(double[] rows, double ox, double oy, double oz, double dx, double dy, double dz) {
+        double t = 0;
+        for (int o = 0; o < rows.length; o += PuffLedger.STRIDE) {
+            double e = rows[o + PuffLedger.SOOT] + rows[o + PuffLedger.FINE] + rows[o + PuffLedger.COARSE];
+            t += ProbeMath.rayTau(e, ox, oy, oz, dx, dy, dz, rows[o], rows[o + 1], rows[o + 2], rows[o + PuffLedger.SH], rows[o + PuffLedger.SV], 0, 4000);
+        }
+        return t;
+    }
+
+    static double extinction(double[] rows) {
+        double e = 0;
+        for (int o = 0; o < rows.length; o += PuffLedger.STRIDE) e += rows[o + PuffLedger.SOOT] + rows[o + PuffLedger.FINE] + rows[o + PuffLedger.COARSE];
+        return e;
+    }
+
+    @Test
+    void guidedPuffsAreTheYoungCloudsClumpsBetweenSamples() {
+        CloudModel m = model(WeaponType.ROCKET);
+        Guide g = filled(m);
+        PuffLedger l = new PuffLedger(CALM);
+        l.add(seed(1, g));
+        for (double age : new double[] {3.25, 9, 15.5, 19, 20, 25}) {
+            l.advanceTo(tick(age));
+            double[] probe = l.rows(1);
+            // the model's own clumps at that age, unpaired
+            Guide exact = new Guide(X, Y, Z, age, age);
+            exact.add(age, ProbeSeeds.sample(m, age, LOOK, -m.hob));
+            double[][] out = {new double[0]};
+            int n = exact.at(age, out);
+            double[] want = java.util.Arrays.copyOf(out[0], n * PuffLedger.STRIDE);
+            double[] c = ProbeSeeds.capCentre(ProbeSeeds.sample(m, age, LOOK, -m.hob));
+            assertNotNull(c);
+            // a horizontal line of sight through the cap's centre from 500 m: column optical depth within the handoff's 5 %
+            double tp = tau(probe, X + c[0] - 500, Y + c[1], Z + c[2], 1, 0, 0), tw = tau(want, X + c[0] - 500, Y + c[1], Z + c[2], 1, 0, 0);
+            assertTrue(tw > 0.05, "a visible cap at " + age + " s: " + tw);
+            assertEquals(tw, tp, 0.05 * tw, "column tau at " + age + " s");
+            // while guided the matter is the model's (free puffs settle and deposit by the ledger's own law)
+            if (age <= g.end) assertEquals(extinction(want), extinction(probe), 0.05 * extinction(want), "extinction at " + age + " s");
+        }
+    }
+
+    @Test
+    void guidedReintegrationIsBitIdenticalAndRewinds() {
+        CloudModel m = model(WeaponType.MISSILE);
+        Guide g = filled(m);
+        PuffLedger live = new PuffLedger(AIR), late = new PuffLedger(AIR);
+        live.add(seed(7, g));
+        long t = 0;
+        while (t < tick(120)) live.advanceTo(t += 13);
+        late.add(seed(7, g));
+        late.advanceTo(t);
+        assertArrayEquals(live.rows(7), late.rows(7));
+        // back into the guided phase and forward again
+        live.advanceTo(tick(10));
+        late.advanceTo(tick(10));
+        assertArrayEquals(late.rows(7), live.rows(7));
+        live.advanceTo(t);
+        late.advanceTo(t);
+        assertArrayEquals(late.rows(7), live.rows(7));
+    }
+
+    @Test
+    void aGuidedStrikeWaitsForItsSamples() {
+        CloudModel m = model(WeaponType.DRONE);
+        Guide g = ProbeSeeds.guide(m, X, Y, Z);
+        PuffLedger l = new PuffLedger(AIR);
+        l.add(seed(3, g));
+        l.advanceTo(tick(30));
+        float[] out = new float[4096];
+        long[] ids = new long[1];
+        assertEquals(0, l.snapshot(out, ids, tick(30)));
+        assertEquals(PuffLedger.BEHIND, ids[0]);
+        g.add(g.nextAge(), ProbeSeeds.sample(m, g.nextAge(), LOOK, -m.hob));
+        g.add(g.nextAge(), ProbeSeeds.sample(m, g.nextAge(), LOOK, -m.hob));
+        l.advanceTo(tick(30));
+        assertEquals(8, l.step(3), "two samples (2 s, 4 s) carry it to 4 s");
+        assertTrue(l.snapshot(out, ids, tick(30)) > 0);
+        assertEquals(PuffLedger.BEHIND, ids[0], "still behind the clock: the young cloud keeps its matter");
+        assertTrue(l.snapshot(out, ids, tick(4)) > 0);
+        assertEquals(3, ids[0]);
+    }
+
+    @Test
+    void freedPuffsKeepTheirExtinction() {
+        CloudModel m = model(WeaponType.ROCKET);
+        Guide g = filled(m);
+        PuffLedger l = new PuffLedger(AIR);
+        l.add(seed(5, g));
+        long free = seed(5, g).freeStep();
+        l.advanceTo(40 + (free - 1) * PuffLedger.STEP_TICKS);
+        double[] before = l.rows(5);
+        double[][] at = {new double[0]};
+        int n = g.at(g.end, at);
+        assertTrue(n > PuffLedger.BUDGET, "the young cloud has more clumps than the free budget: " + n);
+        l.advanceTo(40 + free * PuffLedger.STEP_TICKS);
+        double[] freed = l.rows(5);
+        assertTrue(freed.length / PuffLedger.STRIDE <= PuffLedger.BUDGET);
+        double[] young = java.util.Arrays.copyOf(at[0], n * PuffLedger.STRIDE);
+        assertEquals(extinction(young), extinction(freed), 1e-9 * extinction(freed));
+        // per bin family (light, heavy): centre and second moments kept by the merges
+        for (int heavy = 0; heavy < 2; heavy++) {
+            double[] a = moments(young, heavy), b = moments(freed, heavy);
+            for (int k = 0; k < a.length; k++) assertEquals(a[k], b[k], 1e-6 * Math.max(1, Math.abs(a[k])), "family " + heavy + " moment " + k);
+        }
+        assertTrue(extinction(before) > 0);
+    }
+
+    /** Extinction, centre (x, y, z) and second moments (horizontal per axis, vertical) of one bin family. */
+    static double[] moments(double[] rows, int heavy) {
+        double e = 0, x = 0, y = 0, z = 0;
+        for (int o = 0; o < rows.length; o += PuffLedger.STRIDE) {
+            if (rows[o + PuffLedger.HEAVY] != heavy) continue;
+            double w = rows[o + PuffLedger.SOOT] + rows[o + PuffLedger.FINE] + rows[o + PuffLedger.COARSE];
+            e += w;
+            x += w * rows[o];
+            y += w * rows[o + 1];
+            z += w * rows[o + 2];
+        }
+        x /= e;
+        y /= e;
+        z /= e;
+        double h = 0, v = 0;
+        for (int o = 0; o < rows.length; o += PuffLedger.STRIDE) {
+            if (rows[o + PuffLedger.HEAVY] != heavy) continue;
+            double w = rows[o + PuffLedger.SOOT] + rows[o + PuffLedger.FINE] + rows[o + PuffLedger.COARSE], sh = rows[o + PuffLedger.SH];
+            h += w * (sh * sh + 0.5 * ((rows[o] - x) * (rows[o] - x) + (rows[o + 2] - z) * (rows[o + 2] - z)));
+            v += w * (rows[o + PuffLedger.SV] * rows[o + PuffLedger.SV] + (rows[o + 1] - y) * (rows[o + 1] - y));
+        }
+        return new double[] {e, x, y, z, h / e, v / e};
+    }
+
+    /** Resolvability inside the gate window: the cap's sigma per sample reaches two cells early. */
+    @Test
+    void handoverStartsWellBeforeTwentySeconds() {
+        for (WeaponType w : new WeaponType[] {WeaponType.ROCKET, WeaponType.MISSILE, WeaponType.DRONE}) {
+            CloudModel m = model(w);
+            Guide g = ProbeSeeds.guide(m, X, Y, Z);
+            double[] ages = new double[64], sigma = new double[64];
+            int k = 0;
+            while (!g.complete() && k < 64) {
+                double a = g.nextAge();
+                float[] rows = ProbeSeeds.sample(m, a, LOOK, -m.hob);
+                g.add(a, rows);
+                ages[k] = a;
+                sigma[k++] = ProbeSeeds.capSigma(rows);
+            }
+            for (double d : new double[] {100, 300, 500}) {
+                double start = Handover.start(ages, sigma, k, d);
+                assertTrue(start + Handover.length(start) <= 20, w + " at " + d + " m: handover " + start + " s");
+            }
+        }
+    }
+}

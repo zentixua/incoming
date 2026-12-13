@@ -18,15 +18,19 @@ public final class PuffLedger {
     public static final double STEP = 0.25;
     public static final int STEP_TICKS = 5;
     /** Floats per puff in state rows and snapshots. */
-    public static final int STRIDE = 12;
-    /** Row fields. */
-    public static final int X = 0, Y = 1, Z = 2, SH = 3, SV = 4, SOOT = 5, FINE = 6, COARSE = 7, AGE = 8, RISE = 9, VY = 10, HEAVY = 11;
+    public static final int STRIDE = 14;
+    /** Row fields; GH and GV are the puff's sigma growth, m/s (a freed puff keeps its young cloud's rates). */
+    public static final int X = 0, Y = 1, Z = 2, SH = 3, SV = 4, SOOT = 5, FINE = 6, COARSE = 7, AGE = 8, RISE = 9, VY = 10, HEAVY = 11, GH = 12,
+            GV = 13;
     /** Settling speeds per bin, m/s: soot, fine dust (10 um), coarse dust (100 um), Stokes. */
     static final double[] SETTLE = {0, 0.003, 0.30};
     /** Rise decay, s (est.). */
     static final double RISE_DECAY = 20;
-    /** Puff growth, m/s: sigma_h and sigma_v linear in time (Gifford 1982, intermediate range; est.), sigma_v cap, m. */
-    static final double GROW_H = 0.5, GROW_V = 0.15, SV_MAX = 400;
+    /**
+     * Puff growth of a seed without a guide and of a freed clump the young cloud had not yet paired over its last interval,
+     * m/s: sigma_h and sigma_v linear in time (Gifford 1982, intermediate range; est.), sigma_v cap, m.
+     */
+    public static final double GROW_H = 0.5, GROW_V = 0.15, SV_MAX = 400;
     /** Split size, m (what the near grid resolves), and the per-strike puff budget. */
     public static final double SPLIT = 24;
     public static final int BUDGET = 64;
@@ -46,12 +50,30 @@ public final class PuffLedger {
     }
 
     /**
-     * A strike's seed: its puffs at motion tick {@code born} (the young cloud's apex), the game time at that tick and its
-     * floor (server-measured surface). Rows {@link #STRIDE} floats each, fields as {@link #X}...
+     * A strike's seed: motion tick {@code born} of its first step, the game time at that tick and its floor (server-measured
+     * surface). Either its puffs at {@code born} (rows {@link #STRIDE} floats each, fields as {@link #X}...) or, with a
+     * {@link Guide}, puffs that are the young cloud's clumps until the guide's end (step {@code k} at cloud age
+     * {@code guide.start + k STEP}) and free after it.
      */
-    public record Seed(long id, long born, long gameAtBorn, double floor, double[] rows) {
+    public record Seed(long id, long born, long gameAtBorn, double floor, double[] rows, Guide guide) {
+        public Seed(long id, long born, long gameAtBorn, double floor, double[] rows) {
+            this(id, born, gameAtBorn, floor, rows, null);
+        }
+
         public int count() {
             return rows.length / STRIDE;
+        }
+
+        /** Step at which the guided puffs become free (0 without a guide). */
+        public long freeStep() {
+            return guide == null ? 0 : Math.round((guide.end - guide.start) / STEP);
+        }
+
+        /** Last step the guide's samples allow (Long.MAX_VALUE once complete or without a guide); −1 before its first sample. */
+        long availableStep() {
+            if (guide == null || guide.complete()) return Long.MAX_VALUE;
+            if (guide.samples() == 0) return -1;
+            return (long) Math.floor((guide.age(guide.samples() - 1) - guide.start) / STEP + 1e-9);
         }
     }
 
@@ -86,7 +108,7 @@ public final class PuffLedger {
         while (it.hasNext()) {
             Track t = it.next();
             steps += t.advanceTo(tick, air);
-            if (t.n > 0 && t.count == 0) it.remove();
+            if (t.loaded && t.n > t.seed.freeStep() && t.count == 0) it.remove();
         }
         return steps;
     }
@@ -97,6 +119,11 @@ public final class PuffLedger {
         for (Track t : tracks.values()) n += t.count;
         return n;
     }
+
+    /** Id written by {@link #snapshot} for a strike whose puffs are not at the asked tick (a guided strike waiting for samples). */
+    public static final long BEHIND = Long.MIN_VALUE;
+    /** A strike this many ticks behind the snapshot's tick is {@link #BEHIND}. */
+    static final long LAG = 20;
 
     /** Copy of strike {@code id}'s rows at its current step (tests, snapshots); null when unknown. */
     public double[] rows(long id) {
@@ -132,12 +159,19 @@ public final class PuffLedger {
 
     /**
      * Writes every puff into {@code out} ({@link #STRIDE} floats each, {@link #HEAVY} replaced by the strike's index in
-     * {@code ids}) and the strikes' ids; returns the puff count. Grows nothing: callers size {@code out} by {@link #puffs}.
+     * {@code ids}) and the strikes' ids ({@link #BEHIND} for one more than {@link #LAG} ticks behind {@code tick}: its puffs
+     * are written, but the young cloud keeps its matter); returns the puff count. Grows nothing: callers size {@code out} by
+     * {@link #puffs}.
      */
-    public int snapshot(float[] out, long[] ids) {
+    public int snapshot(float[] out, long[] ids, long tick) {
         int n = 0, s = 0;
         for (Track t : tracks.values()) {
-            if (s < ids.length) ids[s] = t.seed.id();
+            boolean behind = !t.loaded || t.count > 0 && t.seed.born() + t.n * STEP_TICKS < tick - LAG;
+            if (s < ids.length) ids[s] = behind ? BEHIND : t.seed.id();
+            if (!t.loaded) {
+                s++;
+                continue;
+            }
             for (int i = 0; i < t.count && (n + 1) * STRIDE <= out.length; i++, n++) {
                 for (int f = 0; f < STRIDE; f++) out[n * STRIDE + f] = (float) t.rows[i * STRIDE + f];
                 out[n * STRIDE + HEAVY] = s;
@@ -159,39 +193,72 @@ public final class PuffLedger {
         final ArrayList<Long> keySteps = new ArrayList<>();
         private final double[] wind = new double[2];
 
+        /** Whether rows hold a state (a guided strike before its first sample holds none). */
+        boolean loaded;
+        private final double[][] guided = new double[1][];
+
         Track(Seed seed) {
             this.seed = seed;
             restart();
         }
 
         private void restart() {
-            rows = Arrays.copyOf(seed.rows(), Math.max(seed.rows().length, BUDGET * STRIDE));
-            count = seed.count();
             n = 0;
+            loaded = false;
+            if (seed.guide() == null) {
+                rows = Arrays.copyOf(seed.rows(), Math.max(seed.rows().length, BUDGET * STRIDE));
+                count = seed.count();
+                loaded = true;
+            } else if (seed.availableStep() >= 0) load(0);
+        }
+
+        /** Rows of guided step {@code k} (at most the free step: there the puffs are freed: age 0, the clumps' own rise). */
+        private void load(long k) {
+            Guide g = seed.guide();
+            guided[0] = rows != null ? rows : new double[BUDGET * STRIDE];
+            count = g.at(g.start + k * STEP, guided);
+            rows = guided[0];
+            if (rows.length < BUDGET * STRIDE) rows = Arrays.copyOf(rows, BUDGET * STRIDE);
+            n = k;
+            loaded = true;
+            if (k == seed.freeStep()) reduce();
         }
 
         long advanceTo(long tick, Air air) {
             long want = Math.floorDiv(tick - seed.born(), STEP_TICKS);
             if (want < 0) want = 0;
+            long free = seed.freeStep(), avail = seed.availableStep();
+            // a guided strike moves no farther than its samples (the client thread adds them)
+            if (want > avail) want = avail;
+            if (want < 0) return 0;
+            if (!loaded) restart();
+            if (!loaded) return 0;
             if (want < n) {
-                // backward: the latest keyframe at or before want, else the seed
-                int k = keySteps.size() - 1;
-                while (k >= 0 && keySteps.get(k) > want) k--;
-                if (k >= 0) {
-                    double[] key = keys.get(k);
-                    rows = Arrays.copyOf(key, Math.max(key.length, BUDGET * STRIDE));
-                    count = key.length / STRIDE;
-                    n = keySteps.get(k);
-                } else restart();
+                if (want <= free && seed.guide() != null) load(want);
+                else {
+                    // backward: the latest keyframe at or before want, else the seed
+                    int k = keySteps.size() - 1;
+                    while (k >= 0 && keySteps.get(k) > want) k--;
+                    if (k >= 0 && keySteps.get(k) >= free) {
+                        double[] key = keys.get(k);
+                        rows = Arrays.copyOf(key, Math.max(key.length, BUDGET * STRIDE));
+                        count = key.length / STRIDE;
+                        n = keySteps.get(k);
+                    } else if (seed.guide() != null) load(free);
+                    else restart();
+                }
                 while (!keySteps.isEmpty() && keySteps.getLast() > n) {
                     keySteps.removeLast();
                     keys.removeLast();
                 }
             }
             long done = 0;
-            while (n < want && count > 0) {
-                step(air);
-                n++;
+            while (n < want && (count > 0 || n < free)) {
+                if (n + 1 <= free) load(n + 1);
+                else {
+                    step(air);
+                    n++;
+                }
                 done++;
                 if (n % KEY == 0) {
                     keys.add(Arrays.copyOf(rows, count * STRIDE));
@@ -202,8 +269,56 @@ public final class PuffLedger {
                     }
                 }
             }
-            if (count == 0) n = Math.max(n, want);
+            if (count == 0 && n >= free) n = Math.max(n, want);
             return done;
+        }
+
+        /**
+         * Freed guided puffs beyond the budget merge, nearest pair of one bin family first, by extinction-weighted moments
+         * (conserved): the young cloud's clumps are many and small; the free ledger keeps {@link #BUDGET} per strike.
+         */
+        private void reduce() {
+            for (int i = 0; i < count; i++) rows[i * STRIDE + AGE] = 0;
+            // rounds of disjoint nearest pairs (distance over the summed sigmas): O(n^2) a round, a few rounds
+            while (count > BUDGET) {
+                int[] near = new int[count];
+                double[] dist = new double[count];
+                for (int i = 0; i < count; i++) {
+                    near[i] = -1;
+                    dist[i] = Double.POSITIVE_INFINITY;
+                    int a = i * STRIDE;
+                    for (int j = 0; j < count; j++) {
+                        int b = j * STRIDE;
+                        if (j == i || rows[a + HEAVY] != rows[b + HEAVY]) continue;
+                        double d = (sq(rows[a + X] - rows[b + X]) + sq(rows[a + Y] - rows[b + Y]) + sq(rows[a + Z] - rows[b + Z])) / sq(rows[a + SH] + rows[b + SH]);
+                        if (d < dist[i]) {
+                            dist[i] = d;
+                            near[i] = j;
+                        }
+                    }
+                }
+                Integer[] order = new Integer[count];
+                for (int i = 0; i < count; i++) order[i] = i;
+                Arrays.sort(order, (p, q) -> Double.compare(dist[p], dist[q]));
+                boolean[] used = new boolean[count];
+                int want = count - BUDGET, merged = 0;
+                int[] gone = new int[count];
+                for (int idx = 0; idx < count && merged < want; idx++) {
+                    int i = order[idx], j = near[i];
+                    if (j < 0 || used[i] || used[j]) continue;
+                    used[i] = used[j] = true;
+                    gone[merged++] = Math.max(i, j);
+                    joinInto(Math.min(i, j), Math.max(i, j));
+                }
+                if (merged == 0) break;
+                // drop the joined rows, highest index first (order kept)
+                Arrays.sort(gone, 0, merged);
+                for (int g = merged - 1; g >= 0; g--) {
+                    int j = gone[g];
+                    System.arraycopy(rows, (j + 1) * STRIDE, rows, j * STRIDE, (count - j - 1) * STRIDE);
+                    count--;
+                }
+            }
         }
 
         /** One fixed step of every puff: wind, rise, settling, growth, deposition, then split and merge. */
@@ -221,8 +336,8 @@ public final class PuffLedger {
                 rows[o + Z] += wind[1] * dt;
                 rows[o + Y] = Math.max(floor, rows[o + Y] + vy * dt);
                 rows[o + VY] = vy;
-                rows[o + SH] += GROW_H * dt;
-                rows[o + SV] = Math.min(SV_MAX, rows[o + SV] + GROW_V * dt);
+                rows[o + SH] += rows[o + GH] * dt;
+                rows[o + SV] = Math.min(SV_MAX, rows[o + SV] + rows[o + GV] * dt);
                 rows[o + AGE] += dt;
                 // dry deposition with the ground image: flux v_s C(floor) = m v_s 2 g(h)
                 double sv = rows[o + SV], h = rows[o + Y] - floor;
@@ -289,6 +404,14 @@ public final class PuffLedger {
 
         /** Puff j joins puff i by extinction-weighted moments; j leaves (order kept). */
         private void join(int i, int j) {
+            joinInto(i, j);
+            int b = j * STRIDE;
+            System.arraycopy(rows, b + STRIDE, rows, b, (count - j - 1) * STRIDE);
+            count--;
+        }
+
+        /** Puff j's matter and moments into puff i; j stays (the caller removes it). */
+        private void joinInto(int i, int j) {
             int a = i * STRIDE, b = j * STRIDE;
             double ma = rows[a + SOOT] + rows[a + FINE] + rows[a + COARSE], mb = rows[b + SOOT] + rows[b + FINE] + rows[b + COARSE];
             double wa = ma / (ma + mb), wb = 1 - wa;
@@ -307,8 +430,8 @@ public final class PuffLedger {
             for (int k = 0; k < 3; k++) rows[a + SOOT + k] += rows[b + SOOT + k];
             rows[a + AGE] = wa * rows[a + AGE] + wb * rows[b + AGE];
             rows[a + RISE] = wa * rows[a + RISE] + wb * rows[b + RISE];
-            System.arraycopy(rows, b + STRIDE, rows, b, (count - j - 1) * STRIDE);
-            count--;
+            rows[a + GH] = wa * rows[a + GH] + wb * rows[b + GH];
+            rows[a + GV] = wa * rows[a + GV] + wb * rows[b + GV];
         }
 
         private static double sq(double v) {
@@ -317,7 +440,7 @@ public final class PuffLedger {
 
         double density(double x, double y, double z, long tick) {
             double s = (double) (tick - seed.born()) / STEP_TICKS;
-            if (s < 0) return 0;
+            if (s < 0 || !loaded) return 0;
             if (s >= n) return sum(rows, count, x, y, z);
             // between keyframes (or the last keyframe and now): linear in time
             double prevStep = -1, nextStep = n;
@@ -335,7 +458,11 @@ public final class PuffLedger {
             if (prev == null) {
                 // before the first kept keyframe: from the seed, unless older keyframes were dropped
                 if (!keySteps.isEmpty() && keySteps.getFirst() > KEY) return 0;
-                prev = seed.rows();
+                if (seed.guide() != null) {
+                    double[][] g = {new double[STRIDE * 16]};
+                    int c = seed.guide().at(seed.guide().start, g);
+                    prev = Arrays.copyOf(g[0], c * STRIDE);
+                } else prev = seed.rows();
                 prevStep = 0;
             }
             double a = sum(prev, prev.length / STRIDE, x, y, z);
@@ -397,6 +524,8 @@ public final class PuffLedger {
         r[COARSE] = coarse;
         r[RISE] = rise;
         r[HEAVY] = heavy ? 1 : 0;
+        r[GH] = GROW_H;
+        r[GV] = GROW_V;
         return r;
     }
 }

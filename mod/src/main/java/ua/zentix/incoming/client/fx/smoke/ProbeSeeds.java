@@ -1,43 +1,173 @@
 package ua.zentix.incoming.client.fx.smoke;
 
-import ua.zentix.incoming.client.fx.probe.PuffLedger;
-import ua.zentix.incoming.nuclear.model.DustModel;
+import ua.zentix.incoming.client.fx.probe.Guide;
 
 /**
- * Read-only bridge from a conventional cloud model to the smoke matter probe's seed ({@code docs/design/smoke-matter.md}
- * section 4): the cap's extinction at the seed age, its place and spread, and the skirt's dust. Used only with the probe
- * switch on; changes nothing in the model.
+ * Read-only bridge from a conventional cloud model to the smoke matter probe ({@code docs/design/smoke-matter.md} section 4):
+ * the young cloud's clumps as guide samples while it rises. Used only with the probe switch on; changes nothing in the
+ * model.
  */
 public final class ProbeSeeds {
     private ProbeSeeds() {}
 
-    /** Share of the skirt's dust extinction that is fine (stays aloft for minutes), the rest coarse (settles in 1-2 min); est. */
+    /** Share of the skirt's and wave dust's extinction that is fine (stays aloft for minutes), the rest coarse (settles in 1-2 min); est. */
     static final double SKIRT_FINE = 0.4;
+    /** Cloud age at which a strike enters the ledger, s: its first guide sample (the young cloud's structure from 2 s on). */
+    public static final double START = 2;
 
-    /** Seed age, s: the cloud's apex (its rise below 1 m/s), at least 2 s, at most 60 s. */
-    public static double seedAge(CloudModel m) {
-        double t = 2;
-        while (t < 60 && m.rise(t) > 1) t += 0.25;
-        return t;
+    /** The dusts' albedos of a strike as the young cloud draws them (the {@code FarBlasts} event's): wave dust, target matter. */
+    public record Look(float dustR, float dustG, float dustB, float matterR, float matterG, float matterB) {}
+
+    /**
+     * End of the guided phase, s of cloud age: the young cloud's first minute (its rise and spread are the model's while a
+     * cap still climbs: 60 s is past every conventional cap's fast rise), at most the model's life, on the 0.25 s step;
+     * never before {@link #START}.
+     */
+    public static double end(CloudModel m) {
+        return Math.max(START, Math.min(GUIDED, Math.floor(m.life() * 4) / 4));
+    }
+
+    /** Longest guided phase, s. */
+    static final double GUIDED = 60;
+
+    /**
+     * The guide of model {@code m} (ready) for a strike at blast point (x, y, z): samples come from {@link #sample}.
+     */
+    public static Guide guide(CloudModel m, double x, double y, double z) {
+        return new Guide(x, y, z, START, end(m));
     }
 
     /**
-     * The probe seed of model {@code m} (ready) born at motion tick {@code born} + seed age, at blast point (x, y, z) over
-     * floor {@code floor}; game time at the seed tick {@code gameAtSeed}.
+     * The young cloud's clumps at age {@code t} as guide rows ({@link Guide#FIELDS}, sorted by identity), with the matter
+     * the young cloud draws ({@code FarBlasts} event emit): the cap's soot at its seen share with the rest as cap dust of the
+     * same extinction, heatless clumps on the floor at their seen share, wave dust whole, the skirt at its seen share, the
+     * stem's soot and dust; extinction in m^2 (soot {@code SmokeGrid.SOOT_K}, dust {@code SmokeGrid.dustK} of its albedo).
+     * Water stays with the young cloud. A pure function of the model and the age: the floor is the server-measured surface
+     * ({@code floorRel}, relative to the blast point), never loaded terrain.
      */
-    public static PuffLedger.Seed seed(long id, CloudModel m, long born, long gameAtSeed, double x, double y, double z, double floor) {
-        double ts = seedAge(m);
-        long seedTick = born + Math.round(ts * 20);
-        double capSoot = CloudModel.SOOT_K * m.soot, capFine = DustModel.K_MIX * m.capDust(ts);
-        double skirt = DustModel.K_MIX * (m.ground().total + m.crushed().total);
-        double radius = Math.max(4, m.radius(Math.min(ts, 1)));
-        return PuffLedger.conventional(id, seedTick, gameAtSeed, floor, x + m.driftX(ts), y + m.height(ts), z + m.driftZ(ts), m.sigmaH(ts),
-                m.sigmaV(ts), m.rise(ts), capSoot, capFine, skirt * SKIRT_FINE, skirt * (1 - SKIRT_FINE), radius);
+    public static float[] sample(CloudModel m, double t, Look look, double floorRel) {
+        double share = m.capMatterShare(t);
+        float cr = mix(look.matterR(), look.dustR(), share), cg = mix(look.matterG(), look.dustG(), share), cb = mix(look.matterB(), look.dustB(), share);
+        double capK = SmokeGrid.dustK(cr, cg, cb), groundK = SmokeGrid.dustK(look.dustR(), look.dustG(), look.dustB()),
+                matterK = SmokeGrid.dustK(look.matterR(), look.matterG(), look.matterB());
+        boolean heatless = m.buoyancy <= 0;
+        Rows out = new Rows();
+        m.blobs(t, new CloudModel.Blobs() {
+            boolean stemPiece;
+
+            @Override
+            public void slot(int id) {
+                out.slot(id);
+            }
+
+            @Override
+            public void blob(double x, double y, double z, double sh, double sv, double soot, double dust, double water, double kelvin, double rise) {
+                if (stemPiece) out.add(x, y, z, sh, sv, SmokeGrid.SOOT_K * soot, groundK * dust, 0, rise);
+                else if (heatless) out.add(x, floorRel + 0.8 * sv, z, sh, sv, SmokeGrid.SOOT_K * soot, groundK * dust * HeroShape.HEATLESS_FINE, 0, 0);
+                else out.add(x, y, z, sh, sv, SmokeGrid.SOOT_K * CloudModel.seenSoot(soot), capK * (dust + CloudModel.sootAsDust(soot, capK)), 0, rise);
+            }
+
+            @Override
+            public void ground(double x, double y, double z, double sh, double sv, double dust, double kelvin) {
+                double k = groundK * dust;
+                out.add(x, y, z, sh, sv, 0, k * SKIRT_FINE, k * (1 - SKIRT_FINE), 0);
+            }
+
+            @Override
+            public void crushed(double x, double y, double z, double sh, double sv, double dust, double kelvin) {
+                double k = matterK * dust * HeroShape.SKIRT_FINE;
+                out.add(x, y, z, sh, sv, 0, k * SKIRT_FINE, k * (1 - SKIRT_FINE), 0);
+            }
+
+            @Override
+            public void stem(double ax, double ay, double az, double sa, double sootA, double dustA, double bx, double by, double bz, double sb,
+                             double sootB, double dustB, double kelvin, double rise) {
+                stemPiece = true;
+                CloudModel.Blobs.super.stem(ax, ay, az, sa, sootA, dustA, bx, by, bz, sb, sootB, dustB, kelvin, rise);
+                stemPiece = false;
+            }
+
+            @Override
+            public void tube(double ax, double ay, double az, double sa, double dustA, double bx, double by, double bz, double sb, double dustB,
+                             double kelvin, double rise) {
+                boolean was = stemPiece;
+                stemPiece = true;
+                CloudModel.Blobs.super.tube(ax, ay, az, sa, dustA, bx, by, bz, sb, dustB, kelvin, rise);
+                stemPiece = was;
+            }
+        });
+        return out.sorted();
     }
 
-    /** The cap's sigma_h at the seed age (handover resolvability). */
-    public static double capSigma(CloudModel m) {
-        return m.sigmaH(seedAge(m));
+    /** Extinction-weighted sigma_h of the cap's clumps in guide rows (handover resolvability); 0 without a cap. */
+    public static double capSigma(float[] rows) {
+        double w = 0, s = 0;
+        for (int o = 0; o < rows.length; o += Guide.FIELDS) {
+            if (rows[o + Guide.KEY] >= CloudModel.SLOT_STEM * (float) KEYS) continue;
+            double e = rows[o + Guide.GSOOT] + rows[o + Guide.GFINE];
+            w += e;
+            s += e * rows[o + Guide.GSH];
+        }
+        return w > 0 ? s / w : 0;
+    }
+
+    /** Extinction-weighted centre of the cap's clumps (relative to the blast point), null without a cap. */
+    public static double[] capCentre(float[] rows) {
+        double w = 0, x = 0, y = 0, z = 0;
+        for (int o = 0; o < rows.length; o += Guide.FIELDS) {
+            if (rows[o + Guide.KEY] >= CloudModel.SLOT_STEM * (float) KEYS) continue;
+            double e = rows[o + Guide.GSOOT] + rows[o + Guide.GFINE];
+            w += e;
+            x += e * rows[o + Guide.GX];
+            y += e * rows[o + Guide.GY];
+            z += e * rows[o + Guide.GZ];
+        }
+        return w > 0 ? new double[] {x / w, y / w, z / w} : null;
+    }
+
+    /** Clump identities per slot (key = slot * KEYS + ordinal). */
+    static final int KEYS = 1024;
+
+    private static float mix(float a, float b, double share) {
+        return (float) (b + (a - b) * Math.clamp(share, 0, 1));
+    }
+
+    /** Guide rows in emission order with their identities: slot and ordinal within it. */
+    private static final class Rows {
+        float[] r = new float[64 * Guide.FIELDS];
+        int n, slot, ordinal;
+
+        void slot(int id) {
+            slot = id;
+            ordinal = 0;
+        }
+
+        void add(double x, double y, double z, double sh, double sv, double soot, double fine, double coarse, double rise) {
+            int k = ordinal++;
+            if (!(soot + fine + coarse > 0) || k >= KEYS) return;
+            if ((n + 1) * Guide.FIELDS > r.length) r = java.util.Arrays.copyOf(r, r.length * 2);
+            int o = n++ * Guide.FIELDS;
+            r[o + Guide.KEY] = slot * KEYS + k;
+            r[o + Guide.GX] = (float) x;
+            r[o + Guide.GY] = (float) y;
+            r[o + Guide.GZ] = (float) z;
+            r[o + Guide.GSH] = (float) sh;
+            r[o + Guide.GSV] = (float) sv;
+            r[o + Guide.GSOOT] = (float) soot;
+            r[o + Guide.GFINE] = (float) fine;
+            r[o + Guide.GCOARSE] = (float) coarse;
+            r[o + Guide.GRISE] = (float) rise;
+        }
+
+        /** Rows sorted by identity (a slot may come twice: the stem's pieces after its tube). */
+        float[] sorted() {
+            Integer[] idx = new Integer[n];
+            for (int i = 0; i < n; i++) idx[i] = i;
+            java.util.Arrays.sort(idx, (a, b) -> Float.compare(r[a * Guide.FIELDS], r[b * Guide.FIELDS]));
+            float[] s = new float[n * Guide.FIELDS];
+            for (int i = 0; i < n; i++) System.arraycopy(r, idx[i] * Guide.FIELDS, s, i * Guide.FIELDS, Guide.FIELDS);
+            return s;
+        }
     }
 
     /**

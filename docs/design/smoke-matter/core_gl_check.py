@@ -181,7 +181,7 @@ check("fill holds the soot", abs(vol[1:129, :, :, 1].sum() - 310) / 310 < 2e-3, 
 check("guard slices stay empty", vol[0].sum() == 0 and vol[129].sum() == 0, "slices 0 and 129")
 
 # ---------- 2. froxel injection: slices add to the exact ray depth ----------
-FX, FY, FZ, NEAR, FAR = 160, 90, 64, 1.0, 4096.0
+FX, FY, FZ, NEAR, FAR = 320, 180, 64, 1.0, 4096.0
 fov = math.radians(70)
 aspect = 16 / 9
 f_ = 1 / math.tan(fov / 2)

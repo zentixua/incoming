@@ -19,6 +19,10 @@ game must stay identical to main.
   stability; the floor is the strike's server-measured surface. Strikes never interact (that is what makes seek and
   late join exact: `PuffLedgerTest`). Splitting and merging conserve extinction and second moments; a new removal
   rule needs a conservation test.
+- The guided phase (2-60 s) is the young cloud's clumps with the matter `FarBlasts` emit draws (`ProbeSeeds.sample`):
+  a change to that emit's presentation shares (`seenSoot`, `HEATLESS_FINE`, `SKIRT_FINE`, albedos) changes the sample
+  in the same PR, or the handoff stops conserving column tau (`ProbeSeedsTest`). Samples use the model only on the
+  client thread and never read terrain (the floor is the strike's surface).
 - The ledger runs only on its worker thread; the render thread reads published snapshots. GL objects and `Level`
   reads stay on the render thread (`GasCells` reads chunk sections there within its budget; `Rooms` gets a copy).
 - Probe shaders are raw GL programs (`ProbePass`), not Veil or `ShaderInstance`: globals start with a value

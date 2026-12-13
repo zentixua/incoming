@@ -1,0 +1,139 @@
+package ua.zentix.incoming.client.fx.probe;
+
+import java.util.Arrays;
+
+/**
+ * A strike's young phase in the ledger ({@code docs/design/smoke-matter.md} section 4, "Guided phase"): while its cloud
+ * still rises, the ledger's puffs are the producing model's own clumps (cap layers, stem, wave dust, skirt), sampled every
+ * {@link #SAMPLE} s of cloud age and interpolated between samples by clump identity. A sample is a pure function of the
+ * model and the age, so the guided state is observer-independent and re-integrates bit-identically; after {@link #end}
+ * the puffs are free and follow the ledger's laws. Samples are appended by the client thread and read by the worker (the
+ * array is republished whole). Minecraft-free.
+ */
+public final class Guide {
+    /** Sample spacing, s of cloud age. */
+    public static final double SAMPLE = 2;
+    /** Floats per clump in a sample: identity, place relative to the blast point, spreads, extinction per bin (m^2), rise. */
+    public static final int FIELDS = 10;
+    public static final int KEY = 0, GX = 1, GY = 2, GZ = 3, GSH = 4, GSV = 5, GSOOT = 6, GFINE = 7, GCOARSE = 8, GRISE = 9;
+
+    /** One sample: cloud age, s, and its clumps sorted by identity. */
+    record Sample(double age, float[] rows) {
+        int count() {
+            return rows.length / FIELDS;
+        }
+    }
+
+    /** The blast point (world), and the guided ages, s of cloud age: from the seed to the free puffs. */
+    public final double x0, y0, z0, start, end;
+    private volatile Sample[] samples = new Sample[0];
+
+    public Guide(double x0, double y0, double z0, double start, double end) {
+        this.x0 = x0;
+        this.y0 = y0;
+        this.z0 = z0;
+        this.start = start;
+        this.end = Math.max(start, end);
+    }
+
+    /** Appends the sample at {@code age} (after every earlier one); its rows sorted by {@link #KEY}. */
+    public synchronized void add(double age, float[] rows) {
+        Sample[] s = samples;
+        if (s.length > 0 && !(age > s[s.length - 1].age)) throw new IllegalArgumentException("samples go forward: " + age);
+        Sample[] next = Arrays.copyOf(s, s.length + 1);
+        next[s.length] = new Sample(age, rows);
+        samples = next;
+    }
+
+    /** Age of the next sample due: {@link #start}, then every {@link #SAMPLE} s, the last at {@link #end}; NaN when complete. */
+    public double nextAge() {
+        Sample[] s = samples;
+        if (s.length == 0) return start;
+        double last = s[s.length - 1].age;
+        if (last >= end) return Double.NaN;
+        return Math.min(end, last + SAMPLE);
+    }
+
+    /** Whether the state at {@code age} can be built (a sample at or after it, or the last one at {@link #end}). */
+    public boolean has(double age) {
+        Sample[] s = samples;
+        return s.length > 0 && (s[s.length - 1].age >= Math.min(age, end));
+    }
+
+    public boolean complete() {
+        return Double.isNaN(nextAge());
+    }
+
+    public int samples() {
+        return samples.length;
+    }
+
+    /** Age of sample {@code i}, s. */
+    public double age(int i) {
+        return samples[i].age;
+    }
+
+    /**
+     * The puffs at cloud {@code age} (needs {@link #has}) into {@code out} as ledger rows ({@link PuffLedger#STRIDE}), from
+     * row 0; returns the row count. Between two samples a clump in both moves linearly; one only in the earlier fades out
+     * and one only in the later fades in (extinction linear in time, so nothing pops). Dust of a clump with coarse
+     * extinction becomes two rows: fine (light) and coarse (heavy).
+     */
+    public int at(double age, double[][] out) {
+        Sample[] s = samples;
+        int i = 0;
+        while (i + 1 < s.length && s[i + 1].age <= age) i++;
+        Sample a = s[i], b = i + 1 < s.length ? s[i + 1] : null;
+        // at or past the last sample: its clumps, with the growth of the interval that led to it
+        if (b == null) return i > 0 ? write(s[i - 1], a, 1, out) : write(a, null, 0, out);
+        return write(a, b, Math.max(0, (age - a.age) / (b.age - a.age)), out);
+    }
+
+    private int write(Sample a, Sample b, double f, double[][] out) {
+        int n = 0, ia = 0, ib = 0, na = a.count(), nb = b == null ? 0 : b.count();
+        while (ia < na || ib < nb) {
+            float ka = ia < na ? a.rows[ia * FIELDS + KEY] : Float.MAX_VALUE, kb = ib < nb ? b.rows[ib * FIELDS + KEY] : Float.MAX_VALUE;
+            double dt = b == null ? 0 : b.age - a.age;
+            if (b != null && ka == kb) n = put(a.rows, ia++ * FIELDS, b.rows, ib++ * FIELDS, f, 1, dt, out, n);
+            else if (ka < kb) n = put(a.rows, ia++ * FIELDS, null, 0, 0, 1 - f, 0, out, n);
+            else n = put(b.rows, ib++ * FIELDS, null, 0, 0, f, 0, out, n);
+        }
+        return n;
+    }
+
+    /**
+     * Clump {@code pa} (moved toward {@code pb} by {@code f} when given, its sigma growth over the {@code dt} s between
+     * them), extinction times {@code w}, as one or two rows; none when it carries nothing.
+     */
+    private int put(float[] ra, int pa, float[] rb, int pb, double f, double w, double dt, double[][] out, int n) {
+        double[] v = new double[FIELDS];
+        for (int k = 1; k < FIELDS; k++) v[k] = rb == null ? ra[pa + k] : ra[pa + k] + (rb[pb + k] - ra[pa + k]) * f;
+        double gh = rb == null || dt <= 0 ? PuffLedger.GROW_H : Math.max(0, (rb[pb + GSH] - ra[pa + GSH]) / dt);
+        double gv = rb == null || dt <= 0 ? PuffLedger.GROW_V : Math.max(0, (rb[pb + GSV] - ra[pa + GSV]) / dt);
+        double soot = v[GSOOT] * w, fine = v[GFINE] * w, coarse = v[GCOARSE] * w;
+        if (soot + fine > 0) n = row(out, n, v, soot, fine, 0, false, gh, gv);
+        if (coarse > 0) n = row(out, n, v, 0, 0, coarse, true, gh, gv);
+        return n;
+    }
+
+    private int row(double[][] out, int n, double[] v, double soot, double fine, double coarse, boolean heavy, double gh, double gv) {
+        double[] r = out[0];
+        if ((n + 1) * PuffLedger.STRIDE > r.length) r = out[0] = Arrays.copyOf(r, Math.max(r.length * 2, (n + 1) * PuffLedger.STRIDE));
+        int o = n * PuffLedger.STRIDE;
+        Arrays.fill(r, o, o + PuffLedger.STRIDE, 0);
+        r[o + PuffLedger.X] = x0 + v[GX];
+        r[o + PuffLedger.Y] = y0 + v[GY];
+        r[o + PuffLedger.Z] = z0 + v[GZ];
+        r[o + PuffLedger.SH] = Math.max(0.25, v[GSH]);
+        r[o + PuffLedger.SV] = Math.max(0.25, v[GSV]);
+        r[o + PuffLedger.SOOT] = soot;
+        r[o + PuffLedger.FINE] = fine;
+        r[o + PuffLedger.COARSE] = coarse;
+        r[o + PuffLedger.RISE] = heavy ? 0 : v[GRISE];
+        r[o + PuffLedger.VY] = heavy ? 0 : v[GRISE];
+        r[o + PuffLedger.HEAVY] = heavy ? 1 : 0;
+        r[o + PuffLedger.GH] = gh;
+        r[o + PuffLedger.GV] = gv;
+        return n + 1;
+    }
+}

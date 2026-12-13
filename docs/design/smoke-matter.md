@@ -62,21 +62,33 @@ conserves; mass follows by the bins' mass extinction efficiencies.
 | Term | Law | Number |
 |---|---|---|
 | Wind | `Wind.at(gameTime).at(h, alpha_D)` x direction | neutral D profile (the stability class needs historical rain and sun: not observer-independent on a seek) |
-| Rise | w = w0 exp(-age / t_r), from the young cloud's rise at seed age | w0 = `CloudModel.rise(t_s)`, t_r = 20 s (est.) |
-| Spread | d sigma_h / dt = a_h, d sigma_v / dt = a_v (puff growth linear in time: Gifford 1982, intermediate range) | a_h 0.5 m/s, a_v 0.15 m/s (est.), sigma_v <= 400 m |
+| Guided phase | from 2 s to t_e = min(60 s, model life): the puffs are the young cloud's clumps (below) | samples every 2 s, linear between |
+| Rise | free: w = w0 exp(-age_free / t_r), w0 the clump's rise at t_e | t_r = 20 s (est.) |
+| Spread | free: d sigma / dt per puff = its clump's growth over the last guided interval (the young cloud's own rate continues) | a puff without one: a_h 0.5 m/s, a_v 0.15 m/s (Gifford 1982, est.); sigma_v <= 400 m |
 | Settling | per bin Stokes speed | soot 0, fine (10 um) 0.003 m/s, coarse (100 um) 0.30 m/s |
 | Deposition | flux v_s C at the ground with the image puff: d m / dt = -m v_s 2 g(z0) | g = Gaussian density of the centre height above the floor |
 | Floor | centre >= floor + 0 (ground reflection handles the rest) | strike surface |
 | Split | sigma_h > 24 m and the seed has < 64 puffs: four children, sigma x sqrt(3)/2, offsets +-sigma/2 | moments conserved exactly |
-| Merge | age > 60 s and centres closer than half the smaller sigma (same bin family) | moments conserved (`PuffLedgerTest.mergeConservesExtinctionAndMoments`) |
-| Budget | a seed at 64 puffs stops splitting; its puffs keep growing whole (no over-budget merge in the probe) | |
+| Merge | free age > 60 s and centres closer than half the smaller sigma (same bin family) | moments conserved (`PuffLedgerTest.mergeConservesExtinctionAndMoments`) |
+| Budget | at t_e the clumps beyond 64 merge, nearest pairs of one family first (rounds of disjoint pairs); a seed at 64 puffs stops splitting | moments conserved (`ProbeSeedsTest.freedPuffsKeepTheirExtinction`) |
 | End | centre horizontal column tau e / (2 pi sigma_h sigma_v) < 1e-4: removed; a split never makes children under ten times that | thinning, never a cut on screen |
 
-Seeding (young cloud at seed age t_s = the cloud's apex time, at least 2 s): cap = 7 puffs (centre and six on a ring of
-radius sigma_h sqrt(2 (7/6)(1 - 0.36)) = 1.22 sigma_h, each puff 0.6 sigma_h, so the seven keep the cap's second
-moment) with the model's sigma_v, centre `height(t_s)` and drift, cap extinction
-`SOOT_K soot + K_MIX capDust(t_s)` split into soot and fine dust; crater skirt = 9 puffs at the ground carrying the
-skirt's coarse and fine dust. Before t_s a seed has no puffs; the young cloud draws alone.
+Guided phase (`Guide`, `ProbeSeeds.sample`): a strike enters the ledger at 2 s of cloud age, when the young cloud
+already has its structure (cap layers, stem, wave dust, crater skirt), as that structure: every clump the model emits
+(`CloudModel.blobs`) becomes a puff with the matter the young cloud draws (`FarBlasts` event emit): cap soot
+`SOOT_K seenSoot`, the rest of the cap's soot as cap dust of the same extinction, `dustK` of its albedo for every
+dust; heatless clumps on the strike's floor at `HEATLESS_FINE`; wave dust whole and the skirt at `SKIRT_FINE`, both
+split 0.4 fine / 0.6 coarse (heavy puffs); the stem's tube pieces as Gaussians spaced by sigma. Water stays with the
+young cloud. Samples are taken every 2 s of cloud age on the client thread (the model is client-thread state; 0.5 ms
+a tick, one sample ahead of now, the most behind first); between samples a clump known in both moves linearly (matched
+by slot and ordinal) and one known in only one fades linearly, so the drawn extinction never pops. A sample is a pure
+function of the model and the age (`CloudBuildTest` holds out-of-order queries), and the floor is the
+server-measured surface, so the guided state is observer-independent and re-integrates bit-identically
+(`ProbeSeedsTest.guidedReintegrationIsBitIdenticalAndRewinds`). The worker waits for samples it does not have yet; a
+strike more than a second behind the clock is published as behind, and its young cloud keeps its matter. At t_e the
+puffs become free (age 0, their clump's rise and growth) and follow the ledger's laws. Why 60 s: the conventional caps
+still climb through the first minute (Grad 0.5 m/s at 60 s, Shahed-136 1.6 m/s); a free law from the apex (Grad
+17 s) parted from the young cloud by 7-11 % column tau at 20 s (its own cap loses dust and grows 0.14 m/s, not 0.5).
 
 ## 5. Gas occupancy
 
@@ -110,11 +122,15 @@ around the eye (the 1 m level), uploaded per 16^3 section like `Solids`; section
 
 ## 7. Young cloud handover
 
-- Resolvability: the receiving layer resolves a puff when its sigma_h is at least two of that layer's cells at the
-  cloud's distance (clipmap level 1/2/4 m inside +-64/128/256 m; beyond, the froxel's lateral size). The young cloud
-  hands over from t_0 = max(t_s, the age at which the seeded puffs are resolvable), over T = clamp(0.25 t_s, 2, 5) s by
-  smoothstep h(t). Drawn = (1 - h) young + h puffs; both carry the same extinction at t_s (seeding takes the young
-  model's numbers), so the drawn extinction is conserved (`HandoverTest`).
+- Resolvability: the receiving layer resolves the puffs when the cap's extinction-weighted sigma_h (per guide sample)
+  is at least two of that layer's cells at the cloud's distance (clipmap level 1/2/4 m inside 0.9 x 64/128/256 m;
+  beyond, the froxel's lateral size, 0.0044 x distance). The young cloud hands over from that age t_0 (linear between
+  samples) over T = clamp(0.25 t_0, 2, 5) s by smoothstep h(t). Drawn = (1 - h) young + h puffs; while guided the
+  puffs are the young cloud's own clumps and matter, so the drawn extinction and column tau are conserved
+  (`ProbeSeedsTest.guidedPuffsAreTheYoungCloudsClumpsBetweenSamples`: within 5 % between samples). Measured
+  (standard air): Grad from 500 m starts at about 15.5 s and is whole by 19.4 s; Shahed-136 and the cruise missile
+  start at their first sample from every distance up to 500 m. Inside the clipmap's 4 m level (115-230 m) a Grad
+  cap needs 8 m and hands over at about 45 s: that level is coarser than the froxels just beyond it.
 - Handover is presentation of one state: the ledger's puffs exist from t_s whatever the observer; h only chooses which
   carrier draws them. h never returns (latched per event; a seek rebuilds events and the latch with them).
 - Until handover the young cloud keeps today's wall mask (`OpenAir`, `heroOpen`): it does not pour into a room.
@@ -145,7 +161,7 @@ The claim "GL 3.2 has no 3D targets" (`client-pall.md`) is wrong for rendering i
   whose cell is at least sigma / 8 and whose box holds its 3 sigma box; else to froxels (splat-size cap: a 300
   strike raid's old puffs never dominate the fill). The fragment writes the cell average: product of three erf
   differences. Channels: R extinction (1/m), G soot extinction.
-- **Froxels.** 160 x 90 x 64, depth slices exponential from 1 m to 4096 m (Frostbite's distribution). Each slice takes
+- **Froxels.** 320 x 180 x 64 (a 4.4 m column at 500 m: the Grad cap at 20 s, sigma 5 m, is two of them), depth slices exponential from 1 m to 4096 m (Frostbite's distribution). Each slice takes
   the puffs not in the clipmap and not in the haze; the fragment writes the slice's optical depth along the froxel
   centre ray (erf along depth), with the lateral Gaussian widened by the froxel's footprint (sigma^2 += w^2 / 12), plus
   tau x sun transmittance (puff self-shadow from its own column toward the sun) and tau x soot share.
@@ -177,7 +193,7 @@ The claim "GL 3.2 has no 3D targets" (`client-pall.md`) is wrong for rendering i
 
 Targets (RTX 4060 laptop, 2560x1600; decided only on real GPUs): 1 strike <= 2 ms, 300-strike raid inside <= 10 ms,
 1 Mt from 20 km <= 6 ms, idle <= 0.3 ms, haze <= 2 ms, client CPU <= 1 ms, VRAM <= 200 MB (clipmap 3 x 128^3 x RG16F
-= 25 MB, froxels 160 x 90 x 64 x RGBA16F = 7 MB, occupancy 128^3 R8 = 2 MB, history and march targets ~45 MB at
+= 25 MB, froxels 320 x 180 x 64 x RGBA16F = 30 MB, occupancy 128^3 R8 = 2 MB, history and march targets ~45 MB at
 2560x1600 half resolution). LOW (1080p, iGPU): raid <= 16 ms, strike <= 4 ms. AMD register and scratch via
 `tools/amd_shader_check.py`.
 
@@ -204,7 +220,7 @@ the stats line. Kill rule: cost, far look or share in grid failing after one rev
 
 `client/fx/probe/`: `SmokeProbe` (switch, frame hook, stats line), `PuffLedger` (pure Java), `ProbeMath` (erf and
 integrals shared with GLSL), `Rooms` and `BoxModel` (pure Java), `GasCells` (occupancy window), `Handover`;
-`client/fx/layer/ProbePass` (GL passes, timers, stats line); `client/fx/smoke/ProbeSeeds` (seeding from the young
-cloud's numbers, the 1 - h sink); hooks in `SmokeGrid`, `FarBlasts`, `FxLayer` that do nothing with the switch off.
+`client/fx/layer/ProbePass` (GL passes, timers, stats line); `Guide` (the guided phase's samples);
+`client/fx/smoke/ProbeSeeds` (guide samples from the young cloud's clumps, the 1 - h sink); hooks in `SmokeGrid`, `FarBlasts`, `FxLayer` that do nothing with the switch off.
 Check script: `docs/design/smoke-matter/core_gl_check.py`. Shaders under `assets/incoming/shaders/probe/` (own GL programs, not `core`: Veil does not
 touch them and the pall's sampler count is not shared). Rule: `.claude/rules/smoke-probe.md`.

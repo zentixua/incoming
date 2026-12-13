@@ -25,9 +25,10 @@ import java.util.concurrent.atomic.AtomicReference;
 /**
  * The smoke matter probe's switch and glue ({@code docs/design/smoke-matter.md}): client-only, off by default
  * ({@code -Dincoming.smokeProbe=true}). With it off nothing here runs and every hook returns the identity. With it on:
- * strikes seed the {@link PuffLedger} on a worker thread at the young cloud's apex; each client tick the worker steps the
- * ledger to the motion clock, refreshes rooms when asked and publishes an immutable {@link Snapshot}; the renderer
- * ({@code fx/layer/ProbePass}) draws it; the young cloud fades by {@link #keep} as the puffs appear.
+ * strikes enter the {@link PuffLedger} at 2 s of cloud age as their young cloud's clumps ({@link Guide}: samples taken on
+ * the client thread within a budget, free puffs after the apex); each client tick the worker steps the ledger to the
+ * motion clock, refreshes rooms when asked and publishes an immutable {@link Snapshot}; the renderer
+ * ({@code fx/layer/ProbePass}) draws it; the young cloud fades by {@link #keep} once the puffs are resolved.
  */
 public final class SmokeProbe {
     private SmokeProbe() {}
@@ -76,23 +77,52 @@ public final class SmokeProbe {
     private static PuffLedger ledger;
 
     /** A strike waiting for its model's ground dust ({@code CloudModel.ready}). */
-    private record Pending(long id, CloudModel model, long born, double x, double y, double z, double floor) {}
+    private record Pending(long id, CloudModel model, ProbeSeeds.Look look, long born, double x, double y, double z, double floor) {}
 
-    /** Per strike on the render thread: seed age, cap sigma, cap centre at the seed, handover latch. */
+    /**
+     * Per strike on the client thread: its model (until its guide is complete), the guide, the cap's sigma and centre per
+     * sample (handover resolvability), the handover latch.
+     */
     private static final class Strike {
         final long id, born;
-        final double seedAge, sigma, x, y, z, floor;
-        double share;
+        final double floor;
+        final Guide guide;
+        final ProbeSeeds.Look look;
+        CloudModel model;
+        double[] ages = new double[8], sigma = new double[8];
+        int samples;
+        double x, y, z, share;
 
-        Strike(long id, long born, double seedAge, double sigma, double x, double y, double z, double floor) {
-            this.floor = floor;
+        Strike(long id, long born, CloudModel model, ProbeSeeds.Look look, Guide guide, double floor) {
             this.id = id;
             this.born = born;
-            this.seedAge = seedAge;
-            this.sigma = sigma;
-            this.x = x;
-            this.y = y;
-            this.z = z;
+            this.model = model;
+            this.look = look;
+            this.guide = guide;
+            this.floor = floor;
+            x = guide.x0;
+            y = guide.y0;
+            z = guide.z0;
+        }
+
+        /** Takes the guide's next sample. */
+        void sample() {
+            double a = guide.nextAge();
+            float[] rows = ProbeSeeds.sample(model, a, look, floor - guide.y0);
+            guide.add(a, rows);
+            if (samples == ages.length) {
+                ages = java.util.Arrays.copyOf(ages, samples * 2);
+                sigma = java.util.Arrays.copyOf(sigma, samples * 2);
+            }
+            ages[samples] = a;
+            sigma[samples++] = ProbeSeeds.capSigma(rows);
+            double[] c = ProbeSeeds.capCentre(rows);
+            if (c != null) {
+                x = guide.x0 + c[0];
+                y = guide.y0 + c[1];
+                z = guide.z0 + c[2];
+            }
+            if (guide.complete()) model = null;
         }
     }
 
@@ -103,9 +133,9 @@ public final class SmokeProbe {
     private static int roomTick;
 
     /** A strike's cloud was built (live or resent): its seed waits for the model's ground dust. */
-    public static void strike(long id, CloudModel model, long born, double x, double y, double z, double floor) {
+    public static void strike(long id, CloudModel model, ProbeSeeds.Look look, long born, double x, double y, double z, double floor) {
         if (!ON) return;
-        PENDING.add(new Pending(id, model, born, x, y, z, floor));
+        PENDING.add(new Pending(id, model, look, born, x, y, z, floor));
     }
 
     /** World change or replay seek: no strikes; resent ones come again at their ages. */
@@ -138,15 +168,13 @@ public final class SmokeProbe {
             if (!p.model().ready() && now - p.born() > PENDING_TICKS) PENDING.remove(i);
             if (!p.model().ready()) continue;
             PENDING.remove(i);
-            double ts = ProbeSeeds.seedAge(p.model());
-            long seedTick = p.born() + Math.round(ts * 20);
+            long seedTick = p.born() + Math.round(ProbeSeeds.START * 20);
             long gameAtSeed = level.getGameTime() - (now - seedTick);
-            PuffLedger.Seed seed = ProbeSeeds.seed(p.id(), p.model(), p.born(), gameAtSeed, p.x(), p.y(), p.z(), p.floor());
-            ADD.add(new Add(gen, seed));
-            double[] r = seed.rows();
-            STRIKES.put(p.id(), new Strike(p.id(), p.born(), ts, ProbeSeeds.capSigma(p.model()) * PuffLedger.CAP_PUFF, r[PuffLedger.X], r[PuffLedger.Y],
-                    r[PuffLedger.Z], p.floor()));
+            Guide guide = ProbeSeeds.guide(p.model(), p.x(), p.y(), p.z());
+            ADD.add(new Add(gen, new PuffLedger.Seed(p.id(), seedTick, gameAtSeed, p.floor(), new double[0], guide)));
+            STRIKES.put(p.id(), new Strike(p.id(), p.born(), p.model(), p.look(), guide, p.floor()));
         }
+        sampleGuides(now);
         if (++roomTick >= ROOM_EVERY && mc.gameRenderer != null) {
             roomTick = 0;
             var eye = mc.gameRenderer.getMainCamera().getPosition();
@@ -160,6 +188,31 @@ public final class SmokeProbe {
         }
         long game = level.getGameTime();
         if (BUSY.compareAndSet(false, true)) WORKER.execute(() -> work(now, game, gen));
+    }
+
+    /** Guide sampling budget per client tick, ns (a sample costs 0.05-0.1 ms warm). */
+    static final long SAMPLE_NANOS = 500_000;
+
+    /**
+     * Guide samples due (one sample ahead of each strike's cloud age), most behind first, within {@link #SAMPLE_NANOS}: the
+     * model is client-thread state, so samples are taken here; the worker waits for them.
+     */
+    private static void sampleGuides(long now) {
+        long until = System.nanoTime() + SAMPLE_NANOS;
+        while (System.nanoTime() < until) {
+            Strike due = null;
+            double lag = Double.NEGATIVE_INFINITY;
+            for (Strike s : STRIKES.values()) {
+                if (s.model == null) continue;
+                double age = (now - s.born) / 20.0, l = age + Guide.SAMPLE - s.guide.nextAge();
+                if (l >= 0 && l > lag) {
+                    lag = l;
+                    due = s;
+                }
+            }
+            if (due == null) return;
+            due.sample();
+        }
     }
 
     /** A strike whose model is not ready this long after its birth is dropped, ticks. */
@@ -226,7 +279,7 @@ public final class SmokeProbe {
             int n = ledger.puffs();
             float[] puffs = new float[n * PuffLedger.STRIDE];
             long[] seedIds = new long[ledger.strikes()];
-            int count = ledger.snapshot(puffs, seedIds);
+            int count = ledger.snapshot(puffs, seedIds, now);
             double[] wind = new double[2];
             for (int i = 0; i < count; i++) {
                 int o = i * PuffLedger.STRIDE;
@@ -271,7 +324,8 @@ public final class SmokeProbe {
         // the young cloud stays whole until the probe draws this strike's puffs (renderer failed, seek re-integrating)
         if (s == null || !drawing || !LATEST.get().has(id)) return 1;
         double d = Math.sqrt((s.x - ex) * (s.x - ex) + (s.y - ey) * (s.y - ey) + (s.z - ez) * (s.z - ez));
-        double h = Handover.share(age, Handover.start(s.seedAge, s.sigma, PuffLedger.GROW_H, d), Handover.length(s.seedAge));
+        double start = Handover.start(s.ages, s.sigma, s.samples, d);
+        double h = Handover.share(age, start, Handover.length(start));
         s.share = Math.max(s.share, h);
         return 1 - s.share;
     }
