@@ -281,7 +281,7 @@ noise = tex3d(32, 32, 32, g.GL_R8, g.GL_RED, g.GL_UNSIGNED_BYTE, np.full(32 ** 3
 origins = [(-64.0, -64.0, -64.0), (-128.0, -128.0, -128.0), (-256.0, -256.0, -256.0)]
 
 
-def march(haze=()):
+def march(haze=(), clip_on=True, froxel_on=True):
     p = progs["march"]
     g.glUseProgram(p)
     g.glBindFramebuffer(g.GL_FRAMEBUFFER, mfbo)
@@ -318,6 +318,10 @@ def march(haze=()):
     g.glUniform1f(u(p, "SootAlbedo"), 0.25)
     g.glUniform1f(u(p, "Detail"), 0)
     g.glUniform1f(u(p, "Mode"), 0)
+    # empty-space skipping: the whole level-2 box by default (as ProbePass with matter in level 2)
+    g.glUniform4f(u(p, "ClipOuter"), *origins[2], 4)
+    g.glUniform1f(u(p, "ClipOn"), 1 if clip_on else 0)
+    g.glUniform1f(u(p, "FroxelOn"), 1 if froxel_on else 0)
     g.glDisableVertexAttribArray(1)
     g.glDisableVertexAttribArray(2)
     g.glDrawArrays(g.GL_TRIANGLE_STRIP, 0, 4)
@@ -391,6 +395,9 @@ check("haze: closed form with its ground image", abs(gh - ex_h) / ex_h < 0.01, f
 # noiseless: a still haze gives the same value every frame (no jitter in the closed form)
 c2, _ = march(haze=[hz])
 check("haze: no frame-to-frame change", np.abs(c2[..., 3] - c[..., 3]).max() == 0, "two frames identical")
+# empty-space skipping: with the clipmap and froxels empty, skipping both loops leaves the haze-only frame unchanged
+c3, _ = march(haze=[hz], clip_on=False, froxel_on=False)
+check("skipping empty clipmap and froxels changes nothing", np.abs(c3[..., 3] - c[..., 3]).max() < 1e-3, f"max diff {np.abs(c3[..., 3] - c[..., 3]).max():.2e}")
 
 print("FAILED: " + ", ".join(fails) if fails else "all checks pass")
 sys.exit(1 if fails else 0)

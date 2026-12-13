@@ -196,6 +196,8 @@ public final class ProbePass {
         int inClip, inFroxel;
         /** Largest handover share this frame and the nearest drawn puff's distance, m (stats line). */
         double hMax, dMin = Double.POSITIVE_INFINITY;
+        /** Outermost clipmap level holding matter (-1: none; the march skips empty space beyond it). */
+        int outer = -1;
     }
 
     private static Frame collect(SmokeProbe.Snapshot s, Vec3 eye, float partial) {
@@ -243,6 +245,7 @@ public final class ProbePass {
                 int s0 = (int) Math.max(0, Math.floor((qy - 4 * sv - c) / c)), s1 = (int) Math.min(CELLS - 1, Math.floor((qy + 4 * sv + c) / c));
                 for (int b = s0 / SLAB; b <= s1 / SLAB; b++) put(f.slabs[level], f.slabCount[level], b, qx, qy, qz, sh, sv, e, soot);
                 f.inClip++;
+                f.outer = Math.max(f.outer, level);
                 continue;
             }
             if (sh >= HAZE_SIGMA) {
@@ -418,6 +421,13 @@ public final class ProbePass {
         GL20.glUniform3f(loc(march, "Forward"), fwd.x(), fwd.y(), fwd.z());
         for (int k = 0; k < LEVELS; k++)
             GL20.glUniform4f(loc(march, "Level" + k), (float) f.origin[k][0], (float) f.origin[k][1], (float) f.origin[k][2], (float) CELL[k]);
+        // empty-space skipping: the near loop runs to the outermost level with matter (rooms live in level 0's box),
+        // the froxel loop only when froxels hold some
+        int outer = f.hMax > 0 && hasRooms(frameSnap) ? Math.max(f.outer, 0) : f.outer;
+        int ok = Math.max(outer, 0);
+        GL20.glUniform4f(loc(march, "ClipOuter"), (float) f.origin[ok][0], (float) f.origin[ok][1], (float) f.origin[ok][2], (float) CELL[ok]);
+        GL20.glUniform1f(loc(march, "ClipOn"), outer >= 0 ? 1 : 0);
+        GL20.glUniform1f(loc(march, "FroxelOn"), f.inFroxel > 0 ? 1 : 0);
         GL20.glUniform3f(loc(march, "OccEye"), (float) floorMod(eye.x, 128), (float) floorMod(eye.y, 128), (float) floorMod(eye.z, 128));
         GL20.glUniform3f(loc(march, "OccMin"), (float) (GasCells.minX() - eye.x), (float) (GasCells.minY() - eye.y), (float) (GasCells.minZ() - eye.z));
         GL20.glUniform3f(loc(march, "OccMax"), (float) (GasCells.minX() + GasCells.SIZE - eye.x), (float) (GasCells.minY() + GasCells.SIZE - eye.y),
@@ -494,7 +504,7 @@ public final class ProbePass {
             GlStateManager._glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, pbo);
             ByteBuffer b = GL15.glMapBuffer(GL21.GL_PIXEL_PACK_BUFFER, GL15.GL_READ_ONLY);
             if (b != null) {
-                FloatBuffer v = b.asFloatBuffer();
+                FloatBuffer v = b.order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer();
                 float sumShare = v.get(0), count = v.get(1);
                 nearShare = count > 0 ? sumShare / count : -1;
                 GL15.glUnmapBuffer(GL21.GL_PIXEL_PACK_BUFFER);

@@ -35,6 +35,9 @@ uniform vec3 Wind;            // m/s, for the detail's advection
 uniform float Time;           // s
 uniform float Frame;
 uniform float Detail;         // 0 off, 1 on
+uniform vec4 ClipOuter;  // origin and cell of the outermost level holding matter
+uniform float ClipOn;          // 0: no clipmap matter, the near loop is skipped
+uniform float FroxelOn;        // 0: no froxel matter, the froxel loop is skipped
 uniform float Mode;           // 0 the whole march, 1 the haze alone (its GPU time)
 in vec2 uv;
 out vec4 fragColor;
@@ -150,9 +153,9 @@ void main() {
     float sceneZ = texture(Depth, uv).r;
     float tScene = sceneZ > 1.0e8 ? 1.0e6 : sceneZ / along;
     float cosSun = dot(dir, SunDir);
-    // the outer level's box, from inside
-    vec3 lo = Level2.xyz;
-    vec3 hi = Level2.xyz + Level2.w * CELLS;
+    // the outermost level with matter, from inside
+    vec3 lo = ClipOuter.xyz;
+    vec3 hi = ClipOuter.xyz + ClipOuter.w * CELLS;
     vec3 inv = 1.0 / dir;
     vec3 ta = (lo - vec3(0.0)) * inv;
     vec3 tb = (hi - vec3(0.0)) * inv;
@@ -166,7 +169,7 @@ void main() {
     float tauAll = 0.0;
     float tw = 0.0;
     float t = 0.0;
-    if (Mode > 0.5) tNear = 0.0;
+    if (Mode > 0.5 || ClipOn < 0.5) tNear = 0.0;
     // 256 steps hold the longest path through the three boxes (1, 2 and 4 m steps to the corner of the 4 m box: 221)
     for (int i = 0; i < 256; i++) {
         if (t >= tNear || T < 0.003) break;
@@ -225,7 +228,8 @@ void main() {
     // beyond the clipmap: froxel slices, exact optical depths (from where the clipmap loop stopped)
     if (T >= 0.003) tNear = min(tNear, t);
     float s0 = froxelSlice(tNear * along);
-    float s1 = Mode > 0.5 ? s0 : min(froxelSlice(tScene * along), FroxelSize.z);
+    float s1 = min(froxelSlice(tScene * along), FroxelSize.z);
+    if (Mode > 0.5 || FroxelOn < 0.5) s1 = s0;
     for (int i = 0; i < 64; i++) {
         float si = floor(s0) + float(i);
         if (si >= s1 || T < 0.003) break;

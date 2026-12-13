@@ -164,7 +164,13 @@ The claim "GL 3.2 has no 3D targets" (`client-pall.md`) is wrong for rendering i
   layer's quads, premultiplied (ONE, SRC_ALPHA), alpha writes masked.
 - **No hard caps that change the look:** a seed at its puff budget stops splitting (the look keeps its mass); haze over
   32 sends the rest to froxels; the near march's 256 steps hold the longest path through the clipmap boxes, so frame
-  cost scales steps and resolution, never which matter is drawn. Known gap: the ground image puff (reflection) is in
+  cost scales steps and resolution, never which matter is drawn.
+- **Empty-space skipping:** the near loop runs only to the box of the outermost clipmap level holding matter (none when
+  the clipmap is empty), the froxel loop only when froxels hold matter (measured on llvmpipe in the `fx-late` scene
+  before skipping: a frame with all matter in the haze spent 1.2 s marching empty boxes against 0.1-0.6 ms for the
+  haze).
+- **Rooms** draw their box-model extinction times the largest handover share of the frame: before handover the young
+  cloud keeps its wall mask and no room holds probe matter (per-strike room shares are a stage 3 item). Known gap: the ground image puff (reflection) is in
   the ledger's deposition and the haze only; clipmap and froxel puffs near the floor draw without it.
 
 ## 10. Budgets and the stats line
@@ -181,8 +187,9 @@ GPU times from `GL_TIMESTAMP` pairs (never `GL_TIME_ELAPSED`); nearShare is the 
 of clipmap tau / total tau along the pixel's ray (the march writes both; a 1x1 reduction over every 8th half-res
 pixel, every 60 frames, read back through a PBO when the next one is due). hazeMs is the haze's share inside the march: once a second the march runs once more
 with its clipmap and froxel loops skipped (Mode 1), timed, then the full march again so the frame is unchanged; the
-extra pass is not counted in marchMs. The line also carries counts (clip, froxel, haze puffs), ledger steps, compose ms
-and fps.
+extra pass is not counted in marchMs. The line also carries, in brackets: puffs in the clipmap, froxels and haze,
+ledger steps, compose ms, fps, the largest handover share (hMax), the nearest drawn puff (dMin, m) and the strikes known
+on the render thread.
 
 ## 11. Gates (v3), and how the probe answers them
 
