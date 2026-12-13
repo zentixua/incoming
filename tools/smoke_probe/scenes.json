@@ -1,0 +1,786 @@
+{
+  "what": "Fixed scenes and cameras of the smoke and dust matter probe (README.md). Each take is one sandbox shot: setup commands, then the effect with frames at `at` seconds. `cam` is the sandbox camera: distance from the point, height above the ground, azimuth (0 south, 90 west, 270 east, as player yaw), look height, yaw turn after facing the point. Client-only `blast`/`raid` packets repeat exactly by seed; `real` strikes are server strikes on fresh ground (they also exercise seek and late join). Air: `standard` (6.6 m/s at 10 m) for every take. Takes marked `clip` are dense frame runs for the comparison clips (clips.py); run.py plays them only with --clips.",
+  "classes": {
+    "in": "inside the dust, 2-5 m from the column",
+    "near": "2-30 m",
+    "m90": "90 m",
+    "m300": "300 m",
+    "km1": "1 km",
+    "turn": "180 degree turn that stops; paired with a static take at the final yaw"
+  },
+  "scenes": {
+    "missile": {
+      "what": "Cruise missile handoff: young shaped cloud to puffs over 2-5 s; column optical depth continuous",
+      "setup": [
+        "scenery grass",
+        "air standard"
+      ],
+      "effect": "blast missile 1",
+      "takes": {
+        "in": {
+          "cam": "3 2 0 3",
+          "at": [
+            1,
+            3,
+            5,
+            8,
+            15,
+            30
+          ]
+        },
+        "near": {
+          "cam": "25 1.6 0 10",
+          "at": [
+            1,
+            3,
+            5,
+            8,
+            15,
+            30
+          ]
+        },
+        "m90": {
+          "cam": "90 1.6 0 15",
+          "at": [
+            1,
+            3,
+            5,
+            8,
+            15,
+            30,
+            60
+          ]
+        },
+        "m300": {
+          "cam": "300 1.6 0 20",
+          "at": [
+            3,
+            8,
+            15,
+            30,
+            60
+          ]
+        },
+        "km1": {
+          "cam": "1000 1.6 0 30",
+          "at": [
+            8,
+            30,
+            60,
+            120
+          ]
+        },
+        "handoff": {
+          "cam": "90 1.6 0 15",
+          "dense": [
+            1.0,
+            9.0,
+            0.2
+          ]
+        },
+        "flicker": {
+          "cam": "300 1.6 0 20",
+          "dense": [
+            40.0,
+            46.0,
+            0.5
+          ]
+        },
+        "turn": {
+          "cam": "90 1.6 0 15 180",
+          "turn": "360 10 10.5",
+          "at": [
+            10.6,
+            10.75,
+            11,
+            11.5
+          ]
+        },
+        "turn-static": {
+          "cam": "90 1.6 0 15",
+          "at": [
+            10.6,
+            10.75,
+            11,
+            11.5
+          ]
+        },
+        "clip-near": {
+          "what": "clip: cruise missile from 25 m, first 30 s",
+          "clip": true,
+          "cam": "25 1.6 0 10",
+          "dense": [
+            0.5,
+            30,
+            0.25
+          ]
+        },
+        "clip-km1": {
+          "what": "clip: cruise missile from 1 km, 2-120 s",
+          "clip": true,
+          "cam": "1000 1.6 0 30",
+          "dense": [
+            2,
+            120,
+            1
+          ]
+        }
+      }
+    },
+    "late": {
+      "what": "the probe's own state: every conventional seed comes at the cloud's apex, 60 s in sandbox air (ProbeSeeds.seedAge cap), so handover, far flicker and look of the puffs are taken over 56-120 s. Light air keeps the drifted cloud (seed 207 m east, 282 m up) in one fixed frame",
+      "setup": [
+        "scenery grass",
+        "air light"
+      ],
+      "effect": "blast missile 1",
+      "takes": {
+        "handover": {
+          "cam": "600 1.6 254 346",
+          "dense": [
+            56,
+            70,
+            0.5
+          ],
+          "at": [
+            75,
+            90,
+            120
+          ]
+        }
+      }
+    },
+    "house-open": {
+      "what": "Shahed-136 beside the house, open door, glass windows: the room fills through the door then airs out",
+      "setup": [
+        "scenery house open",
+        "air standard"
+      ],
+      "effect": "blast drone 1",
+      "takes": {
+        "room": {
+          "cam": "19.5 1.6 270 1.6",
+          "at": [
+            1,
+            5,
+            15,
+            30,
+            60,
+            120,
+            180,
+            240,
+            294,
+            360,
+            480,
+            720
+          ]
+        },
+        "near": {
+          "cam": "25 1.6 0 6",
+          "at": [
+            1,
+            5,
+            15,
+            30,
+            60
+          ]
+        },
+        "m90": {
+          "cam": "90 1.6 0 10",
+          "at": [
+            5,
+            15,
+            30,
+            60
+          ]
+        },
+        "clean": {
+          "cam": "19.5 1.6 270 1.6",
+          "effect": "vanilla tnt",
+          "at": [
+            1
+          ]
+        },
+        "clip-room": {
+          "what": "clip: the room with the open door as the Shahed-136 smoke passes, every 2.5 s",
+          "clip": true,
+          "cam": "19.5 1.6 270 1.6",
+          "dense": [
+            2.5,
+            300,
+            2.5
+          ]
+        }
+      }
+    },
+    "house-door": {
+      "what": "The same strike, door closed, glass windows: indoor tau across the room < 0.02",
+      "setup": [
+        "scenery house door",
+        "air standard"
+      ],
+      "effect": "blast drone 1",
+      "takes": {
+        "room": {
+          "cam": "19.5 1.6 270 1.6",
+          "at": [
+            1,
+            5,
+            15,
+            30,
+            60,
+            120
+          ]
+        },
+        "near": {
+          "cam": "25 1.6 0 6",
+          "at": [
+            1,
+            5,
+            15,
+            30,
+            60
+          ]
+        },
+        "clean": {
+          "cam": "19.5 1.6 270 1.6",
+          "effect": "vanilla tnt",
+          "at": [
+            1
+          ]
+        },
+        "clip-room": {
+          "what": "clip: the room with the door closed as the Shahed-136 smoke passes, every 2.5 s",
+          "clip": true,
+          "cam": "19.5 1.6 270 1.6",
+          "dense": [
+            2.5,
+            300,
+            2.5
+          ]
+        }
+      }
+    },
+    "house-glass": {
+      "what": "Doorway walled up, glass windows only",
+      "setup": [
+        "scenery house glass",
+        "air standard"
+      ],
+      "effect": "blast drone 1",
+      "takes": {
+        "room": {
+          "cam": "19.5 1.6 270 1.6",
+          "at": [
+            1,
+            5,
+            15,
+            30,
+            60,
+            120
+          ]
+        },
+        "clean": {
+          "cam": "19.5 1.6 270 1.6",
+          "effect": "vanilla tnt",
+          "at": [
+            1
+          ]
+        }
+      }
+    },
+    "house-broken": {
+      "what": "Door closed plus a 3 x 3 breach in the wall toward the point: the path opens",
+      "setup": [
+        "scenery house broken",
+        "air standard"
+      ],
+      "effect": "blast drone 1",
+      "takes": {
+        "room": {
+          "cam": "19.5 1.6 270 1.6",
+          "at": [
+            1,
+            5,
+            15,
+            30,
+            60,
+            120,
+            294
+          ]
+        },
+        "near": {
+          "cam": "25 1.6 0 6",
+          "at": [
+            1,
+            5,
+            15,
+            30,
+            60
+          ]
+        },
+        "clean": {
+          "cam": "19.5 1.6 270 1.6",
+          "effect": "vanilla tnt",
+          "at": [
+            1
+          ]
+        },
+        "clip-room": {
+          "what": "clip: the room with the broken wall as the Shahed-136 smoke passes, every 2.5 s",
+          "clip": true,
+          "cam": "19.5 1.6 270 1.6",
+          "dense": [
+            2.5,
+            300,
+            2.5
+          ]
+        }
+      }
+    },
+    "crater": {
+      "what": "B-2 bunker-buster crater on fresh ground: dust fills the crater to the bottom; how long it stays (claim: gone in 15-30 s)",
+      "setup": [
+        "scenery grass",
+        "air standard real"
+      ],
+      "effect": "real bunker",
+      "takes": {
+        "near": {
+          "cam": "30 12 0 -4",
+          "at": [
+            2,
+            5,
+            10,
+            15,
+            20,
+            25,
+            30,
+            40,
+            50,
+            60,
+            75,
+            90,
+            105,
+            120,
+            150,
+            180,
+            240,
+            300
+          ]
+        },
+        "m90": {
+          "cam": "90 20 0 0",
+          "at": [
+            2,
+            5,
+            10,
+            15,
+            20,
+            25,
+            30,
+            40,
+            50,
+            60,
+            75,
+            90,
+            105,
+            120,
+            150,
+            180,
+            240,
+            300
+          ]
+        },
+        "m300": {
+          "cam": "300 1.6 0 20",
+          "at": [
+            5,
+            30,
+            60,
+            120
+          ]
+        },
+        "km1": {
+          "cam": "1000 1.6 0 30",
+          "at": [
+            5,
+            30,
+            60,
+            120
+          ]
+        },
+        "seek": {
+          "cam": "90 20 0 0",
+          "rejoin": "seek 20",
+          "at": [
+            20.5,
+            30,
+            60
+          ]
+        },
+        "join": {
+          "cam": "90 20 0 0",
+          "rejoin": "join 20",
+          "at": [
+            20.5,
+            30,
+            60
+          ]
+        },
+        "live": {
+          "cam": "90 20 0 0",
+          "at": [
+            20.5,
+            30,
+            60
+          ]
+        },
+        "live2": {
+          "what": "the same live take again: the live-vs-live floor of the seek and join gates (each real strike lands at a fresh place)",
+          "cam": "90 20 0 0",
+          "at": [
+            20.5,
+            30,
+            60
+          ]
+        },
+        "seek-late": {
+          "cam": "90 20 0 0",
+          "rejoin": "seek 80",
+          "at": [
+            80.5,
+            90,
+            120
+          ],
+          "what": "seek after the probe's handover (seed at 60 s)"
+        },
+        "join-late": {
+          "cam": "90 20 0 0",
+          "rejoin": "join 80",
+          "at": [
+            80.5,
+            90,
+            120
+          ],
+          "what": "join after the probe's handover (seed at 60 s)"
+        },
+        "live-late": {
+          "cam": "90 20 0 0",
+          "at": [
+            80.5,
+            90,
+            120
+          ],
+          "what": "live after the probe's handover (seed at 60 s)"
+        },
+        "live2-late": {
+          "what": "live2 after the probe's handover (seed at 60 s)",
+          "cam": "90 20 0 0",
+          "at": [
+            80.5,
+            90,
+            120
+          ]
+        },
+        "clip-dust": {
+          "what": "clip: close range inside the B-2 crater dust",
+          "clip": true,
+          "cam": "6 1.6 0 2",
+          "dense": [
+            1,
+            60,
+            0.5
+          ]
+        },
+        "clip-near": {
+          "what": "clip: the B-2 crater dust from 30 m",
+          "clip": true,
+          "cam": "30 12 0 -4",
+          "dense": [
+            1,
+            60,
+            0.5
+          ]
+        }
+      }
+    },
+    "fuel": {
+      "what": "Cruise missile on fresh ground (server strike): crater fuel fire plume that burns for minutes",
+      "setup": [
+        "scenery grass",
+        "air standard real"
+      ],
+      "effect": "real missile",
+      "takes": {
+        "near": {
+          "cam": "25 1.6 0 10",
+          "at": [
+            5,
+            30,
+            60,
+            120
+          ]
+        },
+        "m300": {
+          "cam": "300 1.6 0 30",
+          "at": [
+            10,
+            60,
+            120,
+            180,
+            240
+          ]
+        },
+        "km1": {
+          "cam": "1000 1.6 0 40",
+          "at": [
+            60,
+            180
+          ]
+        }
+      }
+    },
+    "raid": {
+      "what": "300-strike raid (Shahed-136, 0.1 s apart within 400 m, the sandbox's largest radius): from inside, 500 m and 1 km outside its edge",
+      "setup": [
+        "scenery grass",
+        "air standard"
+      ],
+      "effect": "raid 300 400 0.1 drone",
+      "takes": {
+        "in": {
+          "cam": "40 1.6 0 10",
+          "at": [
+            35,
+            60,
+            120
+          ]
+        },
+        "m500": {
+          "cam": "900 1.6 0 30",
+          "at": [
+            35,
+            60,
+            120
+          ]
+        },
+        "km1": {
+          "cam": "1400 1.6 0 40",
+          "at": [
+            35,
+            60,
+            120
+          ]
+        },
+        "flicker": {
+          "cam": "1400 1.6 0 40",
+          "dense": [
+            90.0,
+            96.0,
+            0.5
+          ]
+        },
+        "clip-in": {
+          "what": "clip: raid of 300 Shahed-136 from 40 m inside the circle",
+          "clip": true,
+          "cam": "40 1.6 0 10",
+          "dense": [
+            5,
+            90,
+            0.5
+          ]
+        },
+        "clip-km1": {
+          "what": "clip: raid of 300 Shahed-136 from 1.4 km",
+          "clip": true,
+          "cam": "1400 1.6 0 40",
+          "dense": [
+            5,
+            90,
+            0.5
+          ]
+        }
+      }
+    },
+    "gradcap": {
+      "what": "Far gate: Grad cap at 20 s from 500 m against the exact closed form (reference/grad_cap_20s_500m.json); zoom 4 so the cap spans ~66 x 115 px",
+      "setup": [
+        "scenery grass",
+        "air 20842100"
+      ],
+      "effect": "blast rocket 1",
+      "zoom": 4,
+      "takes": {
+        "cap": {
+          "cam": "500 1.6 0 28",
+          "at": [
+            20
+          ]
+        },
+        "sky": {
+          "cam": "500 1.6 0 28",
+          "effect": "vanilla tnt",
+          "at": [
+            1
+          ]
+        },
+        "clip-cap": {
+          "what": "clip: Grad rocket cap from 500 m (zoom 4), 1-30 s",
+          "clip": true,
+          "cam": "500 1.6 0 28",
+          "dense": [
+            1,
+            30,
+            0.25
+          ]
+        }
+      }
+    },
+    "nuke15": {
+      "what": "15 kt haze, sandbox burst 6 km from the point (4 and 20 km cameras need the mushroom client scenario)",
+      "setup": [
+        "scenery grass",
+        "air standard"
+      ],
+      "effect": "nuke 15",
+      "heavy": true,
+      "takes": {
+        "far": {
+          "cam": "0 30 180 300",
+          "at": [
+            30,
+            90,
+            180
+          ]
+        }
+      }
+    },
+    "footage": {
+      "what": "Round 3 look against footage: one cruise missile (150 kg TNT) on grass in standard air, frames at 2/5/10/20/60/120 s from 25 m to 1 km beside the 3.15.2 frame (shown), and the silhouette measured from 400 m at zoom 2 (proportions: stem ratio, skirt radius, top, widest)",
+      "setup": [
+        "scenery grass",
+        "air standard"
+      ],
+      "effect": "blast missile 1",
+      "tnt_kg": 150,
+      "takes": {
+        "near": {
+          "cam": "25 1.6 0 10",
+          "at": [
+            2,
+            5,
+            10,
+            20,
+            60,
+            120
+          ]
+        },
+        "m90": {
+          "cam": "90 1.6 0 15",
+          "at": [
+            2,
+            5,
+            10,
+            20,
+            60,
+            120
+          ]
+        },
+        "m500": {
+          "cam": "500 1.6 0 40",
+          "at": [
+            2,
+            5,
+            10,
+            20,
+            60,
+            120
+          ]
+        },
+        "km1": {
+          "cam": "1000 1.6 0 60",
+          "at": [
+            2,
+            5,
+            10,
+            20,
+            60,
+            120
+          ]
+        },
+        "measure": {
+          "what": "silhouette for metrics.py proportions: 400 m, eye 1.6 m, looking at 80 m, zoom 2",
+          "cam": "400 1.6 0 80",
+          "zoom": 2,
+          "at": [
+            2,
+            5,
+            10,
+            20,
+            60,
+            120
+          ]
+        }
+      }
+    },
+    "footage-life": {
+      "what": "Visible life of one Grad rocket cloud (6.4 kg TNT; footage 56-119·W^1/3 = 104-221 s): a rocket carries no fuel to the ground, so no crater fire plume outlives the cloud (a cruise missile's or Shahed-136's would). Light air carries it east; the camera stands 600 m west looking east at zoom 2, so the cloud recedes along the view and stays in frame",
+      "setup": [
+        "scenery grass",
+        "air light"
+      ],
+      "effect": "blast rocket 1",
+      "tnt_kg": 6.4,
+      "takes": {
+        "life": {
+          "cam": "600 1.6 90 60",
+          "zoom": 2,
+          "at": [
+            20,
+            40,
+            60,
+            80,
+            100,
+            120,
+            140,
+            160,
+            180,
+            200,
+            220,
+            240,
+            270,
+            300
+          ]
+        }
+      }
+    },
+    "switch": {
+      "what": "Distance switch: light air carries one cruise missile cloud east, away from a camera 40 m west of it, across the grid's reach (clipmap half extents 64/128/256 m); the probe's nearShare marks the crossing (metrics.py switch)",
+      "setup": [
+        "scenery grass",
+        "air light"
+      ],
+      "effect": "blast missile 1",
+      "takes": {
+        "out": {
+          "cam": "40 1.6 90 40",
+          "dense": [
+            2,
+            120,
+            0.5
+          ]
+        },
+        "far": {
+          "what": "the same drift from 150 m west looking higher: the cloud's top leaves the 256 m reach",
+          "cam": "150 1.6 90 150",
+          "dense": [
+            2,
+            120,
+            0.5
+          ]
+        }
+      }
+    }
+  }
+}
