@@ -24,7 +24,6 @@ import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.fx.BlastTime;
 import ua.zentix.incoming.client.fx.probe.ProbeMath;
 import ua.zentix.incoming.client.fx.probe.GasCells;
-import ua.zentix.incoming.client.fx.probe.Handover;
 import ua.zentix.incoming.client.fx.probe.PuffLedger;
 import ua.zentix.incoming.client.fx.probe.SmokeProbe;
 
@@ -58,7 +57,7 @@ public final class ProbePass {
     static final double SPLAT_COST = fillCells(SPLAT_CELLS, SPLAT_CELLS, 1);
     /** Diagnosis switches ({@code -Dincoming.smokeProbe.diag=flatNear,flatFar}): smooth puffs in the clipmap or froxels. */
     static final String DIAG = System.getProperty("incoming.smokeProbe.diag", "");
-    static final int FX = 512, FY = Handover.FROXEL_ROWS, FZ = 64;
+    static final int FX = 512, FY = 288, FZ = 64;
     static final float FROXEL_NEAR = 1, FROXEL_FAR = 4096;
     /** Haze: puffs at least this wide go to the closed form, at most {@link #HAZE} of them. */
     static final double HAZE_SIGMA = 48;
@@ -238,7 +237,7 @@ public final class ProbePass {
         int inClip, inFroxel;
         /** Dust albedo w' of the drawn matter: its strikes' cap dust, weighted by drawn extinction (one dust a frame). */
         final float[] dustW = new float[3];
-        /** Largest handover share this frame and the nearest drawn puff's distance, m (stats line). */
+        /** Largest drawn strike share this frame (1 with any strike listed) and the nearest drawn puff's distance, m (stats line). */
         double hMax, dMin = Double.POSITIVE_INFINITY;
         /** Drawn extinction in the clipmap and in all (stats line: the grid's share of the matter). */
         double eClip, eAll;
@@ -255,10 +254,14 @@ public final class ProbePass {
             f.origin[k][2] = Math.floor(eye.z / c) * c - CELLS / 2.0 * c - eye.z;
         }
         double dtS = Math.clamp((TickTime.at(BlastTime.ticks(), partial) - s.tick()) / 20.0, 0, 0.5);
-        double[] share = new double[s.ids().length];
+        double[] share = new double[s.ids().length], capShown = new double[share.length];
         float[][] albedo = new float[share.length][];
+        net.minecraft.client.multiplayer.ClientLevel level = Minecraft.getInstance().level;
+        double sky = level == null ? 1 : ua.zentix.incoming.client.far.FarView.skyLuminance(level, partial);
         for (int i = 0; i < share.length; i++) {
-            share[i] = SmokeProbe.share(s.ids()[i], eye.x, eye.y, eye.z, s);
+            // every strike the ledger lists draws whole from its blast (no handover); its cap's smoke by the glowing ball's share
+            share[i] = SmokeProbe.known(s.ids()[i]) ? 1 : 0;
+            capShown[i] = SmokeProbe.capSmoke(s.ids()[i], sky);
             f.hMax = Math.max(f.hMax, share[i]);
             albedo[i] = SmokeProbe.albedo(s.ids()[i]);
         }
@@ -284,6 +287,8 @@ public final class ProbePass {
             int o = i * PuffLedger.STRIDE;
             int seed = (int) p[o + PuffLedger.HEAVY];
             double h = seed < share.length ? share[seed] : 1;
+            // the glowing ball is the fire body (its own path): it melts the cap's drawn smoke, the ledger's matter is kept
+            if (p[o + PuffLedger.KIND] == PuffLedger.CAP && seed < share.length) h *= capShown[seed];
             double e = (p[o + PuffLedger.SOOT] + p[o + PuffLedger.FINE] + p[o + PuffLedger.COARSE]) * h;
             if (e <= 0) continue;
             double soot = p[o + PuffLedger.SOOT] * h;
@@ -386,21 +391,42 @@ public final class ProbePass {
             double qx = x - f.origin[k][0], qy = y - f.origin[k][1], qz = z - f.origin[k][2];
             if (qx - 3 * sh >= lo && qx + 3 * sh <= hi && qz - 3 * sh >= lo && qz + 3 * sh <= hi && qy - 3 * sv >= lo && qy + 3 * sv <= hi) level = k;
         }
-        if (level >= 0) {
+        double w = level < 0 ? 0 : level < LEVELS - 1 ? 1 : clipShare(f.origin[level], CELL[level], x, y, z, sh, sv);
+        if (w > 0) {
             double c = CELL[level];
             double qx = x - f.origin[level][0], qy = y - f.origin[level][1], qz = z - f.origin[level][2];
             int s0 = (int) Math.max(0, Math.floor((qy - 4 * sv - c) / c)), s1 = (int) Math.min(CELLS - 1, Math.floor((qy + 4 * sv + c) / c));
-            for (int b = s0 / SLAB; b <= s1 / SLAB; b++) put(f.slabs[level], f.slabCount[level], b, qx, qy, qz, sh, sv, e, soot, noise);
+            for (int b = s0 / SLAB; b <= s1 / SLAB; b++) put(f.slabs[level], f.slabCount[level], b, qx, qy, qz, sh, sv, e * w, soot * w, noise);
             f.inClip++;
-            f.eClip += whole;
+            f.eClip += whole * w;
             f.outer = Math.max(f.outer, level);
-            return;
+            if (w >= 1) return;
         }
+        // the rest of a puff leaving the clipmap draws in the far layers: one puff, its matter split, never a step
+        double rest = 1 - w;
         if (sh >= HAZE_SIGMA && noise < CAP_TAG) {
-            wide.add(new double[] {x, y, z, sh, sv, e, floorOf(s, seed) - eyeY, soot / e, noise});
+            wide.add(new double[] {x, y, z, sh, sv, e * rest, floorOf(s, seed) - eyeY, soot / e, noise});
             return;
         }
-        froxel(f, fwd, new double[] {x, y, z, sh}, new double[] {sv, e, noise, soot / e});
+        froxel(f, fwd, new double[] {x, y, z, sh}, new double[] {sv, e * rest, noise, soot / e});
+    }
+
+    /** Width of the band a puff crosses from the outer clipmap level to the far layers, in that level's extent. */
+    static final double SWITCH_BAND = 0.12;
+
+    /**
+     * The share of a puff the outer clipmap level (origin {@code o}, cell {@code c}) draws: whole well inside, falling
+     * smoothly to none as its 3 sigma box nears the level's edge (a band of {@link #SWITCH_BAND} of the extent) or its
+     * fill grows to {@link #SPLAT_COST} (by its share of it); the rest draws in the froxels or the haze. A puff crossing the
+     * distance switch moves its matter between layers over seconds instead of at once.
+     */
+    static double clipShare(double[] o, double c, double x, double y, double z, double sh, double sv) {
+        double hi = CELLS * c, band = SWITCH_BAND * hi;
+        double qx = x - o[0], qy = y - o[1], qz = z - o[2];
+        double margin = Math.min(Math.min(Math.min(qx - 3 * sh, hi - qx - 3 * sh), Math.min(qz - 3 * sh, hi - qz - 3 * sh)),
+                Math.min(qy - 3 * sv, hi - qy - 3 * sv));
+        double cost = 1 - fillCells(sh, sv, c) / SPLAT_COST;
+        return ProbeMath.smoothstep(Math.min(margin / band, cost));
     }
 
     /** Cells a puff's 4 sigma footprint touches in a level of cell {@code c} (the fill's cost, clipped to the level's box). */

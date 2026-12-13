@@ -4,15 +4,25 @@ import java.util.Arrays;
 
 /**
  * A strike's young phase in the ledger ({@code docs/design/smoke-matter.md} section 4, "Guided phase"): while its cloud
- * still rises, the ledger's puffs are the producing model's own clumps (cap layers, stem, wave dust, skirt), sampled every
- * {@link #SAMPLE} s of cloud age and interpolated between samples by clump identity. A sample is a pure function of the
+ * still rises, the ledger's puffs are the producing model's own clumps (cap layers, stem, wave dust, skirt), sampled from
+ * the blast by {@link #step} and interpolated between samples by clump identity. A sample is a pure function of the
  * model and the age, so the guided state is observer-independent and re-integrates bit-identically; after {@link #end}
  * the puffs are free and follow the ledger's laws. Samples are appended by the client thread and read by the worker (the
  * array is republished whole). Minecraft-free.
  */
 public final class Guide {
-    /** Sample spacing, s of cloud age. */
+    /** Longest sample spacing, s of cloud age. */
     public static final double SAMPLE = 2;
+    /** Shortest sample spacing, s: the first seconds' cloud is small and fast (a 0.1 s step follows the ball's rise). */
+    public static final double FIRST = 0.1;
+
+    /**
+     * Spacing after a sample at cloud age {@code age}, s: a quarter of the age between {@link #FIRST} and {@link #SAMPLE}
+     * (the cloud's motion slows as it ages: positions interpolate linearly between samples).
+     */
+    public static double step(double age) {
+        return Math.clamp(0.25 * age, FIRST, SAMPLE);
+    }
     /** Floats per clump in a sample: identity, place relative to the blast point, spreads, extinction per bin (m^2), rise. */
     public static final int FIELDS = 10;
     public static final int KEY = 0, GX = 1, GY = 2, GZ = 3, GSH = 4, GSV = 5, GSOOT = 6, GFINE = 7, GCOARSE = 8, GRISE = 9;
@@ -73,13 +83,13 @@ public final class Guide {
         samples = next;
     }
 
-    /** Age of the next sample due: {@link #start}, then every {@link #SAMPLE} s, the last at {@link #end}; NaN when complete. */
+    /** Age of the next sample due: {@link #start}, then by {@link #step}, the last at {@link #end}; NaN when complete. */
     public double nextAge() {
         Sample[] s = samples;
         if (s.length == 0) return start;
         double last = s[s.length - 1].age;
         if (last >= end) return Double.NaN;
-        return Math.min(end, last + SAMPLE);
+        return Math.min(end, last + step(last));
     }
 
     /** Whether the state at {@code age} can be built (a sample at or after it, or the last one at {@link #end}). */

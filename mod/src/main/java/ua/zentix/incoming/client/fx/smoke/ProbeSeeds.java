@@ -12,8 +12,8 @@ public final class ProbeSeeds {
 
     /** Share of the skirt's and wave dust's extinction that is fine (stays aloft for minutes), the rest coarse (settles in 1-2 min); est. */
     static final double SKIRT_FINE = 0.4;
-    /** Cloud age at which a strike enters the ledger, s: its first guide sample (the young cloud's structure from 2 s on). */
-    public static final double START = 2;
+    /** Cloud age at which a strike enters the ledger, s: its first guide sample, at the blast (one method from birth). */
+    public static final double START = 0;
 
     /** The dusts' albedos of a strike as the young cloud draws them (the {@code FarBlasts} event's): wave dust, target matter. */
     public record Look(float dustR, float dustG, float dustB, float matterR, float matterG, float matterB) {}
@@ -131,26 +131,6 @@ public final class ProbeSeeds {
         return out.sorted();
     }
 
-    /**
-     * Extinction-weighted sigma_h of the cap's clumps in guide rows (handover resolvability); without a cap (faded, or a
-     * heatless cloud), of all the light clumps; 0 with none.
-     */
-    public static double capSigma(float[] rows) {
-        double[] cap = sigma(rows, true);
-        return cap[0] > 0 ? cap[1] / cap[0] : sigma(rows, false)[0] > 0 ? sigma(rows, false)[1] / sigma(rows, false)[0] : 0;
-    }
-
-    private static double[] sigma(float[] rows, boolean capOnly) {
-        double w = 0, s = 0;
-        for (int o = 0; o < rows.length; o += Guide.FIELDS) {
-            if (capOnly && rows[o + Guide.KEY] >= CloudModel.SLOT_STEM * (float) KEYS) continue;
-            double e = rows[o + Guide.GSOOT] + rows[o + Guide.GFINE];
-            w += e;
-            s += e * rows[o + Guide.GSH];
-        }
-        return new double[] {w, s};
-    }
-
     /** Extinction-weighted centre of the cap's clumps (relative to the blast point), null without a cap. */
     public static double[] capCentre(float[] rows) {
         double w = 0, x = 0, y = 0, z = 0;
@@ -213,7 +193,7 @@ public final class ProbeSeeds {
     /**
      * {@code out} with every soot and dust amount times {@code keep} (water, condensation and spray stay: the seed
      * carries none of them): the young cloud's share while the probe's
-     * puffs take its matter ({@code Handover}); {@code out} itself at keep 1 (always with the probe off).
+     * puffs draw it ({@code SmokeProbe.keep}: none while they draw); {@code out} itself at keep 1 (always with the probe off).
      */
     public static SmokeGrid.Sink faded(SmokeGrid.Sink out, double keep) {
         if (keep >= 1) return out;

@@ -25,10 +25,11 @@ import java.util.concurrent.atomic.AtomicReference;
 /**
  * The smoke matter probe's switch and glue ({@code docs/design/smoke-matter.md}): client-only, off by default
  * ({@code -Dincoming.smokeProbe=true}). With it off nothing here runs and every hook returns the identity. With it on:
- * strikes enter the {@link PuffLedger} at 2 s of cloud age as their young cloud's clumps ({@link Guide}: samples taken on
- * the client thread within a budget, free puffs after the apex); each client tick the worker steps the ledger to the
+ * strikes enter the {@link PuffLedger} at the blast as their cloud model's clumps ({@link Guide}: samples taken on the
+ * client thread within a budget, free puffs after the guided minute); each client tick the worker steps the ledger to the
  * motion clock, refreshes rooms when asked and publishes an immutable {@link Snapshot}; the renderer
- * ({@code fx/layer/ProbePass}) draws it; the young cloud fades by {@link #keep} once the puffs are resolved.
+ * ({@code fx/layer/ProbePass}) draws it from the first frame to the end. One method from birth: while the renderer draws,
+ * the young cloud's own smoke and dust (its volume and matter rows) are not drawn at all ({@link #keep}).
  */
 public final class SmokeProbe {
     private SmokeProbe() {}
@@ -79,10 +80,7 @@ public final class SmokeProbe {
     /** A strike waiting for its model's ground dust ({@code CloudModel.ready}). */
     private record Pending(long id, CloudModel model, ProbeSeeds.Look look, long born, double x, double y, double z, double floor) {}
 
-    /**
-     * Per strike on the client thread: its model (until its guide is complete), the guide, the cap's sigma and centre per
-     * sample (handover resolvability), the handover latch.
-     */
+    /** Per strike on the client thread: its model (until its guide is complete), the guide, the cap's look at the latest sample. */
     private static final class Strike {
         final long id, born;
         final double floor;
@@ -92,9 +90,7 @@ public final class SmokeProbe {
         CloudModel model;
         /** The sampler's own ground-dust clump paths ({@code ProbeSeeds.sample}). */
         final Object[] paths = new Object[2];
-        double[] ages = new double[8], sigma = new double[8];
         int samples;
-        double x, y, z, share;
         /** The cap dust's albedo w' at the latest sample (its colour mixes target matter and lifted dust by the model's share). */
         final float[] albedo = new float[3];
         /** A snapshot listed it once: only then can its absence mean its puffs are gone (render thread). */
@@ -111,9 +107,6 @@ public final class SmokeProbe {
             this.look = look;
             this.guide = guide;
             this.floor = floor;
-            x = guide.x0;
-            y = guide.y0;
-            z = guide.z0;
         }
 
         /** Takes the guide's next sample. */
@@ -121,18 +114,7 @@ public final class SmokeProbe {
             double a = guide.nextAge();
             float[] rows = ProbeSeeds.sample(model, a, look, floor - guide.y0, paths);
             guide.add(a, rows);
-            if (samples == ages.length) {
-                ages = java.util.Arrays.copyOf(ages, samples * 2);
-                sigma = java.util.Arrays.copyOf(sigma, samples * 2);
-            }
-            ages[samples] = a;
-            sigma[samples++] = ProbeSeeds.capSigma(rows);
-            double[] c = ProbeSeeds.capCentre(rows);
-            if (c != null) {
-                x = guide.x0 + c[0];
-                y = guide.y0 + c[1];
-                z = guide.z0 + c[2];
-            }
+            samples++;
             torus = ua.zentix.incoming.client.fx.smoke.HeroShape.capTorus(model, a);
             double m = model.capMatterShare(a);
             albedo[0] = (float) (look.dustR() + (look.matterR() - look.dustR()) * Math.clamp(m, 0, 1));
@@ -255,7 +237,7 @@ public final class SmokeProbe {
             double lag = Double.NEGATIVE_INFINITY;
             for (Strike s : STRIKES.values()) {
                 if (s.model == null) continue;
-                double age = (now - s.born) / 20.0, l = age + Guide.SAMPLE - s.guide.nextAge();
+                double age = (now - s.born) / 20.0, l = age + Guide.step(age) - s.guide.nextAge();
                 // (a strike's model and guide are dropped together when the guide is complete)
                 if (l >= 0 && l > lag) {
                     lag = l;
@@ -362,39 +344,36 @@ public final class SmokeProbe {
         out[1] = s * w.z();
     }
 
-    /** Froxel lateral size per metre of distance in the last drawn frame (set by {@code ProbePass}). */
-    public static volatile double froxelPerM = Handover.FROXEL_PER_M;
+    /** Froxel lateral size per metre of distance in the last drawn frame (set by {@code ProbePass}): a 70 degree view before it. */
+    public static volatile double froxelPerM = 2 * Math.tan(Math.toRadians(35)) / 288;
 
     public static Snapshot snapshot() {
         return LATEST.get();
     }
 
     /**
-     * The young cloud's drawn share (1 − h, {@link Handover}) for strike {@code id} at cloud age {@code age} s seen from
-     * the eye at (ex, ey, ez); 1 with the probe off or before its seed. Latched: never returns.
+     * The young cloud's drawn share of its own smoke and dust (its volume and matter rows): 0 while the renderer draws (the
+     * puffs draw every strike from its blast), 1 with the probe off or its renderer failed.
      */
-    public static double keep(long id, double age, double ex, double ey, double ez) {
-        return keep(id, age, ex, ey, ez, LATEST.get());
+    public static double keep() {
+        return ON && drawing ? 0 : 1;
     }
 
-    private static double keep(long id, double age, double ex, double ey, double ez, Snapshot snap) {
-        if (!ON) return 1;
+    /**
+     * The share of strike {@code id}'s cap smoke shown now, seen in sky light {@code sky} (white wall at noon 1): the glowing
+     * ball is the fire body, drawn by its own path, and melts the cap's smoke by its glow share, as the young cloud does
+     * ({@code FarBlasts.heroes}: 1 − {@code CloudModel.glowShare}); 1 once the ball has cooled or the model is gone.
+     */
+    public static double capSmoke(long id, double sky) {
         Strike s = STRIKES.get(id);
-        // the young cloud stays whole until the probe draws this strike's puffs (renderer failed, seek re-integrating)
-        if (s == null || !drawing || !snap.has(id)) return 1;
-        double d = Math.sqrt((s.x - ex) * (s.x - ex) + (s.y - ey) * (s.y - ey) + (s.z - ez) * (s.z - ez));
-        double start = Handover.start(s.ages, s.sigma, s.samples, d, froxelPerM);
-        double h = Handover.share(age, start, Handover.length(start));
-        s.share = Math.max(s.share, h);
-        return 1 - s.share;
-    }
-
-    /** The puffs' drawn share h of strike {@code id} in snapshot {@code snap} now (the latch {@link #keep} keeps). */
-    public static double share(long id, double ex, double ey, double ez, Snapshot snap) {
-        Strike s = STRIKES.get(id);
-        if (s == null) return 0;
+        if (s == null || s.model == null) return 1;
         double age = Math.max(0, BlastTime.ticks() - s.born) / 20.0;
-        return 1 - keep(id, age, ex, ey, ez, snap);
+        return 1 - CloudModel.glowShare(s.model.kelvin(age), sky);
+    }
+
+    /** Whether strike {@code id} is known on the render thread (its puffs draw whole from the blast). */
+    public static boolean known(long id) {
+        return STRIKES.containsKey(id);
     }
 
     /** Dust albedo w' of strike {@code id}'s cap at its latest sample (the drawn dust's colour); a mid soil when unknown. */

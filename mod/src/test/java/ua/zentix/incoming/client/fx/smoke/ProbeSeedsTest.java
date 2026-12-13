@@ -3,7 +3,6 @@ package ua.zentix.incoming.client.fx.smoke;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.BlastSource;
 import ua.zentix.incoming.client.fx.probe.Guide;
-import ua.zentix.incoming.client.fx.probe.Handover;
 import ua.zentix.incoming.client.fx.probe.ProbeMath;
 import ua.zentix.incoming.client.fx.probe.PuffLedger;
 import ua.zentix.incoming.strike.WeaponType;
@@ -37,10 +36,10 @@ class ProbeSeedsTest {
     }
 
     static PuffLedger.Seed seed(long id, Guide g) {
-        return new PuffLedger.Seed(id, 40, 6040, Y, new double[0], g);
+        return new PuffLedger.Seed(id, 0, 6000, Y, new double[0], g);
     }
 
-    /** Ledger tick of cloud age {@code age} for a seed born at tick 40 (age 2 s): blast at tick 0. */
+    /** Ledger tick of cloud age {@code age}: the seed is born with the blast, at tick 0. */
     static long tick(double age) {
         return Math.round(age * 20);
     }
@@ -117,10 +116,10 @@ class ProbeSeedsTest {
         long[] ids = new long[1];
         assertEquals(0, l.snapshot(out, ids, tick(30)));
         assertEquals(PuffLedger.BEHIND, ids[0]);
-        g.add(g.nextAge(), ProbeSeeds.sample(m, g.nextAge(), LOOK, -m.hob));
-        g.add(g.nextAge(), ProbeSeeds.sample(m, g.nextAge(), LOOK, -m.hob));
+        while (!g.has(4)) g.add(g.nextAge(), ProbeSeeds.sample(m, g.nextAge(), LOOK, -m.hob));
+        double last = g.age(g.samples() - 1);
         l.advanceTo(tick(30));
-        assertEquals(8, l.step(3), "two samples (2 s, 4 s) carry it to 4 s");
+        assertEquals(Math.round(last * 20) / PuffLedger.STEP_TICKS, l.step(3), "the samples carry it to the last one, " + last + " s");
         assertTrue(l.snapshot(out, ids, tick(30)) > 0);
         assertEquals(PuffLedger.BEHIND, ids[0], "still behind the clock: the young cloud keeps its matter");
         assertTrue(l.snapshot(out, ids, tick(4)) > 0);
@@ -201,12 +200,12 @@ class ProbeSeedsTest {
         PuffLedger l = new PuffLedger(AIR);
         l.add(seed(5, g));
         long free = seed(5, g).freeStep();
-        l.advanceTo(40 + (free - 1) * PuffLedger.STEP_TICKS);
+        l.advanceTo((free - 1) * PuffLedger.STEP_TICKS);
         double[] before = l.rows(5);
         double[][] at = {new double[0]};
         int n = g.at(g.end, at);
         assertTrue(n > PuffLedger.BUDGET, "the young cloud has more clumps than the free budget: " + n);
-        l.advanceTo(40 + free * PuffLedger.STEP_TICKS);
+        l.advanceTo(free * PuffLedger.STEP_TICKS);
         double[] freed = l.rows(5);
         assertTrue(freed.length / PuffLedger.STRIDE <= PuffLedger.BUDGET);
         double[] young = java.util.Arrays.copyOf(at[0], n * PuffLedger.STRIDE);
@@ -268,33 +267,29 @@ class ProbeSeedsTest {
     }
 
     /**
-     * Resolvability inside the gate window: the cruise missile, Shahed-136 and the B-2 hand over before 20 s from every
-     * distance, the Grad from 500 m (its small clumps keep the young cloud near the eye until the clipmap draws their
-     * billows).
+     * One method from the blast: the guide's first sample is the young cloud's matter at age 0, its first seconds sampled
+     * densely (0.1 s steps widening to {@link Guide#SAMPLE}) so the small fast cloud is followed, every sample finite.
      */
     @Test
-    void handoverStartsWellBeforeTwentySeconds() {
-        record Case(String name, BlastSource source, double[] distances) {}
-        double[] all = {30, 90, 150, 300, 500, 1000};
-        for (Case c : new Case[] {new Case("missile", BlastSource.of(WeaponType.MISSILE, false), all),
-                new Case("Shahed-136", BlastSource.of(WeaponType.DRONE, false), all),
-                new Case("B-2 5 m deep", BlastSource.buried(Y - 5, (float) Y), all),
-                new Case("Grad", BlastSource.of(WeaponType.ROCKET, false), new double[] {500})}) {
-            CloudModel m = new CloudModel(c.source(), CloudModel.Air.STANDARD);
+    void guideStartsAtTheBlastAndFollowsTheFirstSeconds() {
+        for (BlastSource source : new BlastSource[] {BlastSource.of(WeaponType.MISSILE, false), BlastSource.of(WeaponType.ROCKET, false),
+                BlastSource.of(WeaponType.DRONE, false), BlastSource.buried(Y - 5, (float) Y)}) {
+            CloudModel m = new CloudModel(source, CloudModel.Air.STANDARD);
             Guide g = ProbeSeeds.guide(m, X, Y, Z);
-            double[] ages = new double[64], sigma = new double[64];
-            int k = 0;
-            while (!g.complete() && k < 64) {
+            assertEquals(0, g.nextAge(), "seeded at the blast");
+            int early = 0;
+            double last = -1;
+            while (!g.complete()) {
                 double a = g.nextAge();
+                if (last >= 0) assertTrue(a - last <= Guide.step(last) + 1e-9, "step at " + last);
                 float[] rows = ProbeSeeds.sample(m, a, LOOK, -m.hob);
+                for (float v : rows) assertTrue(Float.isFinite(v), "finite rows at " + a);
                 g.add(a, rows);
-                ages[k] = a;
-                sigma[k++] = ProbeSeeds.capSigma(rows);
+                if (a < 2) early++;
+                last = a;
             }
-            for (double d : c.distances()) {
-                double start = Handover.start(ages, sigma, k, d, Handover.FROXEL_PER_M);
-                assertTrue(start + Handover.length(start) <= 20, c.name() + " at " + d + " m: handover " + start + " s");
-            }
+            assertTrue(early >= 8, "samples in the first 2 s: " + early);
+            assertTrue(g.samples() < 80, "samples " + g.samples());
         }
     }
 

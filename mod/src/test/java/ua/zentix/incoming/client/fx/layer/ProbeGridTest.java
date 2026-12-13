@@ -21,4 +21,31 @@ class ProbeGridTest {
         assertTrue(fits(32, 32, 4));
         assertFalse(fits(33, 33, 4));
     }
+
+    /**
+     * The distance switch moves a puff between the outer clipmap level and the far layers smoothly: whole deep inside,
+     * none at the level's edge or the splat cap, and no step larger than 5 % of its matter for a metre's move or a 1 %
+     * growth.
+     */
+    @Test
+    void distanceSwitchHasNoStep() {
+        double c = 4, hi = ProbePass.CELLS * c;
+        double[] o = {0, 0, 0};
+        assertEquals(1, ProbePass.clipShare(o, c, hi / 2, hi / 2, hi / 2, 5, 5), 1e-3);
+        assertEquals(0, ProbePass.clipShare(o, c, hi - 15, hi / 2, hi / 2, 5, 5), 1e-12, "3 sigma box at the edge");
+        assertEquals(0, ProbePass.clipShare(o, c, hi / 2, hi / 2, hi / 2, ProbePass.SPLAT_CELLS * c, ProbePass.SPLAT_CELLS * c), 1e-9, "at the splat cap");
+        double prev = ProbePass.clipShare(o, c, hi / 2, hi / 2, hi / 2, 5, 5);
+        for (double x = hi / 2; x <= hi; x += 1) {
+            double w = ProbePass.clipShare(o, c, x, hi / 2, hi / 2, 5, 5);
+            assertTrue(Math.abs(w - prev) <= 0.05, "step " + (w - prev) + " at " + x);
+            assertTrue(w <= prev + 1e-12, "falls toward the edge");
+            prev = w;
+        }
+        prev = 1;
+        for (double sg = 5; sg <= ProbePass.SPLAT_CELLS * c; sg *= 1.01) {
+            double w = ProbePass.clipShare(o, c, hi / 2, hi / 2, hi / 2, sg, sg);
+            assertTrue(Math.abs(w - prev) <= 0.05, "step " + (w - prev) + " at sigma " + sg);
+            prev = w;
+        }
+    }
 }
