@@ -39,4 +39,55 @@ public final class ProbeSeeds {
     public static double capSigma(CloudModel m) {
         return m.sigmaH(seedAge(m));
     }
+
+    /**
+     * {@code out} with every soot, dust and water amount times {@code keep}: the young cloud's share while the probe's
+     * puffs take its matter ({@code Handover}); {@code out} itself at keep 1 (always with the probe off).
+     */
+    public static SmokeGrid.Sink faded(SmokeGrid.Sink out, double keep) {
+        if (keep >= 1) return out;
+        double k = Math.max(0, keep);
+        return new SmokeGrid.Sink() {
+            @Override
+            public void slot(int id) {
+                out.slot(id);
+            }
+
+            @Override
+            public void part() {
+                out.part();
+            }
+
+            @Override
+            public void hero(boolean part) {
+                out.hero(part);
+            }
+
+            @Override
+            public void segment(double x, double y, double z, double ax, double ay, double az, double sh, double sv, double soot, double dust,
+                                double water, float dustR, float dustG, float dustB, double kelvin, double rise) {
+                out.segment(x, y, z, ax, ay, az, sh, sv, soot * k, dust * k, water * k, dustR, dustG, dustB, kelvin, rise);
+            }
+
+            @Override
+            public void segment(double x, double y, double z, double ax, double ay, double az, double sh, double sv, double taper, double soot,
+                                double dust, double water, float dustR, float dustG, float dustB, double kelvin, double rise) {
+                out.segment(x, y, z, ax, ay, az, sh, sv, taper, soot * k, dust * k, water * k, dustR, dustG, dustB, kelvin, rise);
+            }
+
+            @Override
+            public void strip(double ax, double ay, double az, double sha, double sva, double sootA, double dustA, double bx, double by, double bz,
+                              double shb, double svb, double sootB, double dustB, float albedoR, float albedoG, float albedoB, double kelvin,
+                              double rise, double alongA, double alongB, double ageA, double ageB) {
+                out.strip(ax, ay, az, sha, sva, sootA * k, dustA * k, bx, by, bz, shb, svb, sootB * k, dustB * k, albedoR, albedoG, albedoB, kelvin, rise,
+                        alongA, alongB, ageA, ageB);
+            }
+
+            @Override
+            public void blob(double x, double y, double z, double sh, double sv, double soot, double dust, double water, float dustR, float dustG,
+                             float dustB, double kelvin, double rise) {
+                out.blob(x, y, z, sh, sv, soot * k, dust * k, water * k, dustR, dustG, dustB, kelvin, rise);
+            }
+        };
+    }
 }

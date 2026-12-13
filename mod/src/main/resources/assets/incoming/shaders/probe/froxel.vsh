@@ -1,0 +1,27 @@
+#version 150
+// Froxel injection: one quad per puff over its screen footprint, for one depth slice.
+in vec2 Corner;
+in vec4 Puff;   // centre relative to the eye (m), sigma_h
+in vec4 Matter; // sigma_v, extinction, soot extinction, unused
+uniform mat4 ViewProj;
+uniform vec3 Forward;
+out vec4 vPuff;
+out vec4 vMatter;
+
+void main() {
+    vPuff = Puff;
+    vMatter = Matter;
+    float r = 3.0 * max(Puff.w, Matter.x);
+    float depth = dot(Puff.xyz, Forward);
+    vec2 lo = vec2(-1.0);
+    vec2 hi = vec2(1.0);
+    if (length(Puff.xyz) > 1.2 * r && depth > r) {
+        vec4 c = ViewProj * vec4(Puff.xyz, 1.0);
+        vec2 ndc = c.xy / c.w;
+        // conservative radius: the sphere seen at its nearest depth, padded for the view's edges
+        vec2 rad = 1.3 * r * vec2(ViewProj[0][0], ViewProj[1][1]) / max(depth - r, 0.05);
+        lo = max(ndc - abs(rad), vec2(-1.0));
+        hi = min(ndc + abs(rad), vec2(1.0));
+    }
+    gl_Position = vec4(mix(lo, hi, Corner), 0.0, 1.0);
+}

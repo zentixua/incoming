@@ -384,9 +384,13 @@ public final class FarBlasts {
 
         /** Cloud source: the model's clumps in the world, the condensation cloud and the explosion's spray on water. */
         @Override
-        public boolean emit(double seconds, SmokeGrid.Sink out) {
+        public boolean emit(double seconds, SmokeGrid.Sink sink) {
             if (!alive || level != Minecraft.getInstance().level) return false;
             double t = sourceAge(seconds);
+            // smoke matter probe (off: the sink itself): the young cloud's share while the puffs take its matter
+            SmokeGrid.Sink out = ua.zentix.incoming.client.fx.probe.SmokeProbe.ON
+                    ? ua.zentix.incoming.client.fx.smoke.ProbeSeeds.faded(sink, ua.zentix.incoming.client.fx.probe.SmokeProbe.keep(seed, t, camera().x, camera().y, camera().z))
+                    : sink;
             boolean ready = model.ready();
             if (ready && t >= Math.max(model.life(), water == null ? 0 : water.mistLife())) return false;
             // a land cloud wholly drawn by its volume (hero.glsl) emits no cap, stem, skirt or ground clumps; otherwise they go to the
@@ -750,6 +754,8 @@ public final class FarBlasts {
             if (old.soundPending) SOUNDS.addLast(old);
         });
         SmokeGrid.add(e);
+        // smoke matter probe (off by default): the strike seeds its puffs once the model's ground dust is built
+        ua.zentix.incoming.client.fx.probe.SmokeProbe.strike(e.seed, model, e.born, at.x, at.y, at.z, at.y - model.hob);
         return model;
     }
 
@@ -1385,7 +1391,7 @@ public final class FarBlasts {
             // the glowing ball is the fire body: the cap's smoke shows by the share the body melts
             double smoke = 1 - CloudModel.glowShare(e.model.kelvin(t), sky);
             // the slot's share weighs the whole cloud, the glowing ball melts only the cap's smoke
-            table[at + 7 * 4 + 3] = (float) e.slot.volumeShare;
+            table[at + 7 * 4 + 3] = (float) (e.slot.volumeShare * ua.zentix.incoming.client.fx.probe.SmokeProbe.keep(e.seed, t, eye.x, eye.y, eye.z));
             table[at + 14 * 4 + 2] = (float) smoke;
             count++;
         }

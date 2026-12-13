@@ -1,0 +1,261 @@
+#version 150
+// Smoke matter probe: one march. Near: the clipmap (three levels in one texture, z stacked), gas occupancy and rooms,
+// world-space advected detail, smooth B-spline reconstruction within 30 m. Beyond the clipmap: the froxel slices, each
+// an exact optical depth. Everywhere: the widest puffs in closed form (haze). One light model. Half resolution.
+#include common
+uniform sampler2D Depth;      // world distance along the view axis, m (sky 1e9)
+uniform sampler3D Clip;       // RG16F: extinction, soot extinction (1/m); 128 x 128 x 390 (x, z, y)
+uniform sampler3D Froxel;     // RGBA16F: tau, tau * sun transmittance, tau * soot share
+uniform sampler3D Occ;        // R8: gas-open share per block, toroidal 128^3
+uniform sampler3D RoomIds;    // R8: room id per block (0 outdoors)
+uniform sampler3D Noise;      // R8: tiling value noise, 32^3
+uniform mat4 InvViewProj;
+uniform vec3 Forward;
+uniform vec4 Level0;          // origin relative to the eye (m), cell (m)
+uniform vec4 Level1;
+uniform vec4 Level2;
+uniform vec3 OccEye;          // eye position modulo 128 (toroidal occupancy)
+uniform vec3 OccMin;          // read occupancy window relative to the eye
+uniform vec3 OccMax;
+uniform vec3 RoomOrigin;      // rooms window min corner relative to the eye
+uniform vec3 RoomSize;
+uniform float RoomExt[64];    // indoor extinction per room, 1/m
+uniform vec3 FroxelSize;
+uniform vec3 FroxelDepth;     // near, far, log(far / near)
+uniform int HazeCount;
+uniform vec4 HazeA[32];       // centre relative to the eye, sigma_h
+uniform vec4 HazeB[32];       // sigma_v, extinction (m^2), floor relative to the eye, soot share
+uniform vec3 SunDir;
+uniform vec3 SunLight;
+uniform vec3 SkyLight;
+uniform vec3 DustAlbedo;
+uniform float SootAlbedo;
+uniform vec3 NoiseEye;        // eye position modulo the noise period
+uniform vec3 Wind;            // m/s, for the detail's advection
+uniform float Time;           // s
+uniform float Frame;
+uniform float Detail;         // 0 off, 1 on
+uniform float Mode;           // 0 the whole march, 1 the haze alone (its GPU time)
+in vec2 uv;
+out vec4 fragColor;
+out vec4 fragStats;
+
+const float CELLS = 128.0;
+const float STACK = 390.0;
+
+vec4 levelOf(int k) {
+    if (k == 0) return Level0;
+    if (k == 1) return Level1;
+    return Level2;
+}
+
+bool inside(vec4 lv, vec3 p) {
+    vec3 q = (p - lv.xyz) / lv.w;
+    return all(greaterThanEqual(q, vec3(0.5))) && all(lessThanEqual(q, vec3(CELLS - 0.5)));
+}
+
+vec2 levelAt(int k, vec3 p) {
+    vec4 lv = levelOf(k);
+    vec3 q = (p - lv.xyz) / lv.w;
+    if (any(lessThan(q, vec3(0.0))) || any(greaterThan(q, vec3(CELLS)))) return vec2(0.0);
+    vec3 tc = vec3(q.x / CELLS, q.z / CELLS, (float(k) * 130.0 + 1.0 + q.y) / STACK);
+    return texture(Clip, tc).rg;
+}
+
+// cubic B-spline of level 0 by eight trilinear taps (Sigg and Hadwiger, GPU Gems 2 ch. 20)
+vec2 levelSmooth(vec3 p) {
+    vec3 q = (p - Level0.xyz) / Level0.w - 0.5;
+    vec3 i = floor(q);
+    vec3 f = q - i;
+    vec3 f2 = f * f;
+    vec3 f3 = f2 * f;
+    vec3 w0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) / 6.0;
+    vec3 w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0;
+    vec3 w2 = (1.0 + 3.0 * f + 3.0 * f2 - 3.0 * f3) / 6.0;
+    vec3 w3 = f3 / 6.0;
+    vec3 g0 = w0 + w1;
+    vec3 g1 = w2 + w3;
+    vec3 h0 = i - 0.5 + w1 / g0;
+    vec3 h1 = i + 1.5 + w3 / g1;
+    vec2 sum = vec2(0.0);
+    for (int c = 0; c < 8; c++) {
+        vec3 h = vec3((c & 1) == 0 ? h0.x : h1.x, (c & 2) == 0 ? h0.y : h1.y, (c & 4) == 0 ? h0.z : h1.z);
+        float w = ((c & 1) == 0 ? g0.x : g1.x) * ((c & 2) == 0 ? g0.y : g1.y) * ((c & 4) == 0 ? g0.z : g1.z);
+        vec3 tc = vec3(h.x / CELLS, h.z / CELLS, (1.0 + h.y) / STACK);
+        sum += w * texture(Clip, tc).rg;
+    }
+    return sum;
+}
+
+vec2 clipAt(vec3 p) {
+    return levelAt(0, p) + levelAt(1, p) + levelAt(2, p);
+}
+
+float openAt(vec3 p) {
+    if (any(lessThan(p, OccMin)) || any(greaterThan(p, OccMax))) return 1.0;
+    return texture(Occ, (OccEye + p) / CELLS).r;
+}
+
+int roomAt(vec3 p) {
+    vec3 q = p - RoomOrigin;
+    if (any(lessThan(q, vec3(0.0))) || any(greaterThanEqual(q, RoomSize))) return 0;
+    return int(texelFetch(RoomIds, ivec3(floor(q)), 0).r * 255.0 + 0.5);
+}
+
+float noiseAt(vec3 p) {
+    // two phases of advection crossfaded (flow-map style): the pattern moves with the wind and never stretches
+    float period = 8.0;
+    float a = fract(Time / period);
+    float b = fract(Time / period + 0.5);
+    vec3 w = NoiseEye + p;
+    float na = texture(Noise, (w - Wind * a * period) / 32.0).r;
+    float nb = texture(Noise, (w - Wind * b * period + vec3(13.7, 5.1, 7.3)) / 32.0).r;
+    float wa = 1.0 - abs(2.0 * a - 1.0);
+    return mix(nb, na, wa);
+}
+
+float sunDepth(vec3 p) {
+    float tau = 0.0;
+    tau += clipAt(p + SunDir * 2.0).x * 4.0;
+    tau += clipAt(p + SunDir * 7.0).x * 6.0;
+    tau += clipAt(p + SunDir * 16.0).x * 12.0;
+    tau += clipAt(p + SunDir * 36.0).x * 28.0;
+    return tau;
+}
+
+float phase(float g, float c) {
+    float d = 1.0 + g * g - 2.0 * g * c;
+    return (1.0 - g * g) / (d * sqrt(d));
+}
+
+float ign(vec2 px) {
+    return fract(52.9829189 * fract(dot(px, vec2(0.06711056, 0.00583715))));
+}
+
+float froxelSlice(float depth) {
+    return log(max(depth, FroxelDepth.x) / FroxelDepth.x) / FroxelDepth.z * FroxelSize.z;
+}
+
+float froxelEdge(float slice) {
+    return FroxelDepth.x * exp(slice / FroxelSize.z * FroxelDepth.z);
+}
+
+void main() {
+    vec4 far = InvViewProj * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
+    vec3 dir = normalize(far.xyz / far.w);
+    float along = max(dot(dir, Forward), 0.02);
+    float sceneZ = texture(Depth, uv).r;
+    float tScene = sceneZ > 1.0e8 ? 1.0e6 : sceneZ / along;
+    float cosSun = dot(dir, SunDir);
+    // the outer level's box, from inside
+    vec3 lo = Level2.xyz;
+    vec3 hi = Level2.xyz + Level2.w * CELLS;
+    vec3 inv = 1.0 / dir;
+    vec3 ta = (lo - vec3(0.0)) * inv;
+    vec3 tb = (hi - vec3(0.0)) * inv;
+    vec3 tmax = max(ta, tb);
+    float tExit = max(0.0, min(min(tmax.x, tmax.y), tmax.z));
+    float tNear = min(tScene, tExit);
+    float jitter = fract(ign(gl_FragCoord.xy) + Frame * 0.618034);
+    float T = 1.0;
+    vec3 L = vec3(0.0);
+    float tauNear = 0.0;
+    float tauAll = 0.0;
+    float tw = 0.0;
+    float t = 0.0;
+    if (Mode > 0.5) tNear = 0.0;
+    for (int i = 0; i < 192; i++) {
+        if (t >= tNear || T < 0.003) break;
+        vec3 p0 = dir * t;
+        float cell = inside(Level0, p0) ? Level0.w : (inside(Level1, p0) ? Level1.w : Level2.w);
+        float dt = min(cell, tNear - t);
+        float ts = t + dt * jitter;
+        vec3 p = dir * ts;
+        vec2 m = ts < 30.0 && inside(Level0, p) ? levelSmooth(p) : clipAt(p);
+        int room = roomAt(p);
+        float open = openAt(p);
+        float ext = m.x * open;
+        float soot = m.y * open;
+        if (room > 0) {
+            ext = RoomExt[room];
+            soot = 0.0;
+        } else if (Detail > 0.5 && ext > 0.0) {
+            float amp = 0.7 * clamp((80.0 - ts) / 60.0, 0.0, 1.0);
+            float n = noiseAt(p);
+            float k = max(0.0, 1.0 + amp * (2.0 * n - 1.0));
+            ext *= k;
+            soot *= k;
+        }
+        // froxel matter in front of the clipmap's end (big puffs near the eye)
+        float s = froxelSlice(ts * along);
+        float si = floor(s);
+        vec4 fx = vec4(0.0);
+        if (si < FroxelSize.z) {
+            fx = texture(Froxel, vec3(uv, (si + 0.5) / FroxelSize.z));
+            float len = (froxelEdge(si + 1.0) - froxelEdge(si)) / along;
+            fx /= max(len, 1e-3);
+        }
+        float near = ext * dt;
+        float tau = near + fx.x * dt;
+        if (tau > 0.0) {
+            float sootShare = (soot * dt + fx.z * dt) / tau;
+            float sunT = exp(-sunDepth(p));
+            float fxSun = fx.x > 0.0 ? fx.y / fx.x : 1.0;
+            float sunAll = (near * sunT + fx.x * dt * fxSun) / tau;
+            vec3 albedo = mix(DustAlbedo, vec3(SootAlbedo), sootShare);
+            float g = mix(0.6, 0.3, sootShare);
+            vec3 light = albedo * (SunLight * sunAll * phase(g, cosSun) * 0.5 + SkyLight);
+            float a = 1.0 - exp(-tau);
+            L += T * a * light;
+            T *= 1.0 - a;
+            tauNear += near;
+            tauAll += tau;
+            tw += ts * tau;
+        }
+        t += dt;
+    }
+    // beyond the clipmap: froxel slices, exact optical depths
+    float s0 = froxelSlice(tNear * along);
+    float s1 = Mode > 0.5 ? s0 : min(froxelSlice(tScene * along), FroxelSize.z);
+    for (int i = 0; i < 64; i++) {
+        float si = floor(s0) + float(i);
+        if (si >= s1 || T < 0.003) break;
+        float a0 = max(froxelEdge(si), tNear * along);
+        float a1 = min(froxelEdge(si + 1.0), tScene * along);
+        float share = clamp((a1 - a0) / max(froxelEdge(si + 1.0) - froxelEdge(si), 1e-3), 0.0, 1.0);
+        vec4 fx = texture(Froxel, vec3(uv, (si + 0.5) / FroxelSize.z)) * share;
+        if (fx.x <= 0.0) continue;
+        float sootShare = fx.z / fx.x;
+        vec3 albedo = mix(DustAlbedo, vec3(SootAlbedo), sootShare);
+        float g = mix(0.6, 0.3, sootShare);
+        vec3 light = albedo * (SunLight * (fx.y / fx.x) * phase(g, cosSun) * 0.5 + SkyLight);
+        float a = 1.0 - exp(-fx.x);
+        L += T * a * light;
+        T *= 1.0 - a;
+        tauAll += fx.x;
+        tw += 0.5 * (a0 + a1) / along * fx.x;
+    }
+    // the widest puffs in closed form, each with its image under its floor (behind the near matter)
+    float hazeTau = 0.0;
+    float hazeSoot = 0.0;
+    for (int i = 0; i < 32; i++) {
+        if (i >= HazeCount) break;
+        vec4 a = HazeA[i];
+        vec4 b = HazeB[i];
+        float tau = probeRayTau(b.y, vec3(0.0), dir, a.xyz, a.w, b.x, 0.0, tScene);
+        tau += probeRayTau(b.y, vec3(0.0), dir, vec3(a.x, 2.0 * b.z - a.y, a.z), a.w, b.x, 0.0, tScene);
+        hazeTau += tau;
+        hazeSoot += tau * b.w;
+    }
+    if (hazeTau > 0.0) {
+        float sootShare = hazeSoot / hazeTau;
+        vec3 albedo = mix(DustAlbedo, vec3(SootAlbedo), sootShare);
+        vec3 light = albedo * (SunLight * phase(mix(0.6, 0.3, sootShare), cosSun) * 0.5 + SkyLight);
+        float a = 1.0 - exp(-hazeTau);
+        L += T * a * light;
+        T *= 1.0 - a;
+        tauAll += hazeTau;
+    }
+    fragColor = vec4(L, T);
+    fragStats = vec4(tauNear, tauAll, tauAll > 0.0 ? tw / tauAll : 0.0, 1.0);
+}
