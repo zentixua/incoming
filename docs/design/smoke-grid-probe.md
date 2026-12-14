@@ -116,7 +116,8 @@ Gate 4 was stopped at 2 s again (over an hour of CPU per further second); it was
   cloud draws), then crossfades to the grid over 1 s once the model's ball is gone and its gas no longer glows (`GridProbe.keep`/`handoff`). Only grids
   the march takes (the nearest 32) hand the cloud over; a grid that falls behind its clock by over 0.5 s hands it back.
 - The grid carries matter in the cloud model's own air (`CloudModel.air`), so the matter and the model's thermal drift
-  together.
+  together (sandbox missile, standard air: matter centroid 22.0 m downwind at 4 s, thermal centre 21.9 m). The grid's
+  cloud fills the thermal's sphere (radius 26 m at 4 s), so after the handoff it reads larger than the young cloud's cap.
 - presentation: billows. The march multiplies the grid's smooth matter by flow noise anchored to the grid's own cell (two
   octaves, features 4 c and c, faded below the pixel footprint), riding with the thermal's translation and, near the cap,
   its rise; two phases restart in turn (period 3 s + age / 2) and crossfade. Nothing is stored or advected.
@@ -124,9 +125,11 @@ Gate 4 was stopped at 2 s again (over an hour of CPU per further second); it was
 ### Known limits of the port
 The GPU stores fp16 between passes and rounds stochastically on every pass, the CPU reference once a step (both
 unbiased); deposit and coarsening do not renormalise around solid cells (coarsening can write into a solid coarse cell,
-which the next pass clears without counting); a coarse cell takes the block at its centre; sampling stays inside a brick,
-so brick faces are not interpolated across; the flag readback stalls each step; the local wind box's high faces use the
+which the next pass clears without counting); a coarse cell takes the block at its centre; the flag readback stalls each step; the local wind box's high faces use the
 unprojected wind on the GPU; the march loops over every drawn grid per sample with no per-ray list (a raid's frame cost is
 unbounded: laptop check); the temporal history is shared between camera feeds; the local wind box is read from blocks on
 the render thread (131k reads per strike); the burst raid (one shared grid) is not ported: a raid in game runs one grid
-per strike.
+per strike. A grid that falls behind its clock fast-forwards at a coarser level and stays coarse (on llvmpipe at full
+world rate a missile's grid reached 16 m cells by 6 s, against 2 m when stepped with the frames). The march reads one
+hardware trilinear inside a brick and eight fetches within half a cell of a brick face (a clamped read there drew the
+step between two bricks as a line when the eye stood by a face).
