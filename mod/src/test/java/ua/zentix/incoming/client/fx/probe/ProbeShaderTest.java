@@ -55,15 +55,24 @@ class ProbeShaderTest {
     /**
      * A read moved by the drift since the build never comes back empty for want of a brick at its level: where only coarser
      * bricks hold the moved place it reads the coarser one (empty, a gap of the drift's width ran along each such face and a
-     * rising stem drew it edge-on as a bright line), and the drift is the grid's, continuous across bricks.
+     * rising stem drew it edge-on as a bright line).
      */
     @Test
     void driftedReadsFallBackToCoarserBricks() throws IOException {
         String march = read("probe/march.fsh");
-        String moved = march.substring(march.indexOf("vec3 q = P - drift * Dt;"), march.indexOf("vec3 local = clamp((q"));
+        String moved = march.substring(march.indexOf("vec3 q = P - brickMeta[2 * slot].xyz * Dt;"), march.indexOf("vec3 local = clamp((q"));
         assertTrue(moved.contains("for (int l = k; l <= BRICK_TOP && slot < 0; l++)"), moved);
-        assertFalse(march.contains("brickMeta[2 * slot].xyz * Dt"), "per-brick drift is discontinuous at faces");
-        assertTrue(read("probe/sweep.csh").contains("void drift()"));
+    }
+
+    /**
+     * A found brick with no finer brick under it answers every place inside it without a new search (exact: bricks hold their
+     * ancestors to the top), and its leaf test reads the finest level the brick set writes ({@code Bricks}, index 6).
+     */
+    @Test
+    void leafBricksAnswerWithoutANewSearch() throws IOException {
+        String march = read("probe/march.fsh");
+        assertTrue(march.contains("leaf = brickMeta[2 * slot].w > float(k) - 0.5;"), "leaf from the brick's finest level");
+        assertTrue(march.contains("if (!hit && cacheLeaf[shape] && r <= cacheK[shape])"), "a leaf serves read levels up to its own");
     }
 
     /**

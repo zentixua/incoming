@@ -244,3 +244,45 @@ they were.
 
 Deviation from section 9: the section says to delete the cap kernel and the stem fade. Round 2's fix 2 (the lead's
 decision) restored them for the young cloud's billow reach, so they stay.
+
+# Round 4: the look round (smoke-probe-p2-finish)
+What changed since round 3, each for a defect seen in frames:
+- **The lump.** The summed noise octaves spanned 0.39-0.62, so the erosion's cut held a hard silhouette over a flat
+  interior. They are stretched to span the cut (`BrickNoise.CONTRAST` 3.9) and the cut is soft (`SOFT` 0.2): a hard cut
+  amplified sparse survivors into dark beads.
+- **Billows' own shadow toward the sun** (`ownSun`): a dome facing the sun lights, the fold behind it does not.
+- **Fire plumes are probe matter** (`ProbePlumes`, kind `FIRE`): the crater's fuel smoke and the blast cloud are one
+  matter.
+- **Checker on a near cap:** each octave fades once a quarter of its wavelength is under the pixel.
+- **Rings around the eye:** every per-sample choice comes from a hash of pixel, frame and sample, not from the ray's
+  jitter; the history is about 16 frames (`BLEND` 0.06).
+- **A bright vertical line beside the stem:** a drifted read with no brick at its level read nothing. It now reads the
+  coarser brick.
+- **Reads per sample** rose to 8.9-9.3 at 90 m with those changes. Each step through old smoke searched five levels per
+  shape. A found brick with no finer brick under it now answers every place in it without a search; this is exact,
+  since bricks hold their ancestors. The billows' shadow skips its noise fetch where its path is thin.
+
+## Gate 3 after round 4: PASS
+Limits: 72 samples per ray and 7.5 reads per sample. Each row is the stats lines (once a second, llvmpipe) within 5 s
+of the take's moment. The design's 48 samples per ray for one strike from 90 m is exceeded: the matter step, at most
+two cells of the matter met, takes 42-48 samples on average.
+
+| View | samples/ray mean | samples/ray max | reads/sample mean | reads/sample max |
+|---|---|---|---|---|
+| 90 m, 60 s | 47.6 | 53 | 3.93 | 4.15 |
+| 90 m, 120 s | 42.5 | 50 | 3.85 | 3.95 |
+| 1 km, 60 s | 18.1 | 36 | 3.24 | 3.38 |
+| 1 km, 120 s | 13.5 | 47 | 3.35 | 3.52 |
+
+Over a whole take the highest reads per sample is 7.42, in young smoke under 30 s. The highest samples per ray is 61.
+Worker CPU for one strike is at most 56 ms/s, against a limit of 250.
+
+## Open after round 4
+- **Look limits.** Faint arcs and straight-edged facets show in a sunlit dense stem near the eye. They come from the
+  sun sweep's light; the cause is not found. A dense cap's underside is dark with the sun high, as in the young cloud.
+  There is some pixel grain at thin edges.
+- **Needs the laptop:**
+  - the burst and paced raid takes and clips;
+  - GPU ms of splat, sweep and march;
+  - frame time against 3.15.2.
+- **Guide sampling in raids** is unchanged: 5.3 ms per tick against a 1.5 ms cap.

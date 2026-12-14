@@ -54,6 +54,40 @@ class BricksTest {
         for (int i = 1; i < s.count(); i++) assertTrue((b[i * 8 + 3] & 15) >= (b[(i - 1) * 8 + 3] & 15));
     }
 
+    /**
+     * Each brick's finest level under it (drift .w, the march's leaf test): a brick with none finer is a leaf, and the march
+     * answers every place in it without a new search, so a finer brick anywhere inside must lower it.
+     */
+    @Test
+    void finestLevelUnderEachBrickMarksItsLeaves() {
+        Bricks.Set s = Bricks.build(puffs(new double[] {100, 70, -40, 0.6, 0.6, 10}, new double[] {130, 90, -20, 12, 10, 50},
+                new double[] {-60, 20, 15, 3, 3, 20}), 3);
+        int[] b = s.bricks();
+        int[] finest = new int[s.count()];
+        Map<String, Integer> at = new HashMap<>();
+        for (int i = 0; i < s.count(); i++) {
+            at.put(b[i * 8] + "," + b[i * 8 + 1] + "," + b[i * 8 + 2] + "," + b[i * 8 + 3], i);
+            finest[i] = b[i * 8 + 3] & 15;
+        }
+        for (int i = 0; i < s.count(); i++) {
+            int x = b[i * 8], y = b[i * 8 + 1], z = b[i * 8 + 2], ls = b[i * 8 + 3], l = ls & 15;
+            for (int k = l + 1; k <= Bricks.TOP; k++) {
+                x = Math.floorDiv(x, 2);
+                y = Math.floorDiv(y, 2);
+                z = Math.floorDiv(z, 2);
+                int a = at.get(x + "," + y + "," + z + "," + (k | (ls & 16)));
+                finest[a] = Math.min(finest[a], l);
+            }
+        }
+        boolean leaf = false, inner = false;
+        for (int i = 0; i < s.count(); i++) {
+            assertEquals(finest[i], s.drift()[i * Bricks.BF + 3], 0f, "brick " + i);
+            if (finest[i] == (b[i * 8 + 3] & 15)) leaf = true;
+            else inner = true;
+        }
+        assertTrue(leaf && inner);
+    }
+
     @Test
     void everyBrickIsFoundWithinTheGpusProbeLimit() {
         // a raid's worth of small puffs on a regular grid (correlated keys, the weak hash's worst case)

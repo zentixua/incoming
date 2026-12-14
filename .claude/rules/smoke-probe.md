@@ -61,9 +61,15 @@ game must stay identical to main.
 - Every random choice per sample (noise octave and phase, the sweeps' one-cell dither) comes from `rnd` (pixel, frame,
   sample), never from the ray's jitter, which places the sample: a choice from it is a function of the depth and drew
   rings around the eye. History about 16 frames (`ProbePass.BLEND`): at six the step shells stayed as rings.
-- Reads move by the drift since the build from the drift grid (`sweep.csh` Mode 1, `ProbePass.DRIFT_N`), continuous
-  across bricks, and a moved read with no brick at its level reads the coarser one: per-brick drift and an empty read
-  opened a gap of the drift's width along brick faces, drawn edge-on as a bright vertical line (`ProbeShaderTest`).
+- Reads move by their brick's drift since the build, and a moved read with no brick at its level reads the coarser one:
+  an empty read opened a gap of the drift's width along brick faces, drawn edge-on as a bright vertical line
+  (`ProbeShaderTest`). A drift grid read per sample (continuous across bricks) cost 1-2 reads a sample and the line was
+  gone without it.
+- A family's brick search starts at the pixel's read level (level 0 at 90 m) and climbs to the first brick: a found brick
+  with no finer brick under it (`brickMeta` .w, its finest level, equals its own) answers every place in it without a new
+  search, exactly, since every brick holds its ancestors to the top. Without it each 16-32 m step through old smoke climbed
+  five levels per shape (9 reads a sample at 90 m against the 7.5 gate). The billows' own shadow toward the sun skips its
+  noise fetch where that path is thin (`OWN_SUN_THIN`, optical depth 0.1: their mean, factor 1).
 - Fire plumes (`FireSmoke`, kind `FIRE`) are probe matter laid on the plume's own law each build (`ProbePlumes`: puffs
   along the axis at 0.8σ, extinction per metre of path kept, `ProbePlumesTest`); `SmokeProbe.keepPlume` hands a plume
   from the young cloud's rows to the probe only while the published snapshot holds it, so no plume draws twice or never.

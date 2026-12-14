@@ -22,7 +22,6 @@ uniform sampler3D Occ;        // R8: gas-open share per block, toroidal 128^3
 uniform sampler3D RoomIds;    // R8: room id per block (0 outdoors)
 uniform sampler3D SunSweep;   // RG32F: smooth optical depth from the sun's side to the cell, and beyond it (sweep.csh)
 uniform sampler3D SkySweep;   // the same along the vertical: from above, and below
-uniform sampler3D Drift;      // drift (m/s) over the box, cubic bricks then flat in z halves (ProbePass.DRIFT_N, sweep.csh)
 uniform mat3 SunBasis;        // columns u, v, w (w toward the sun); the grid's low corner and extent in that basis
 uniform vec3 SunLo;
 uniform vec3 SunSize;
@@ -66,6 +65,7 @@ const int MAX_SAMPLES = 96;
 const float PHASE_T = 30.0;   // noise phase period, s (old matter: below half a vortex turn)
 const float NOISE_CONTRAST = 3.9;   // BrickNoise.CONTRAST: the summed octaves stretched to span the cut
 const float NOISE_SOFT = 0.2;   // BrickNoise.SOFT: the cut's soft half width in density share
+const float OWN_SUN_THIN = 0.1;   // optical depth toward the sun under which its billows are taken at their mean
 int reads = 0;
 float albW = 0.0;              // dust albedo times dust extinction of the last fieldAt
 
@@ -75,15 +75,21 @@ ivec3 cacheB[2] = ivec3[2](ivec3(0), ivec3(0));
 int cacheSlot[2] = int[2](-1, -1);
 int cacheK[2] = int[2](0, 0);
 ivec3 cacheBk[2] = ivec3[2](ivec3(0), ivec3(0));
+// the found brick has no finer brick under it (its finest level, brickMeta .w, is its own): every brick holds its ancestors to
+// the top, so a finer brick at any place in it would make it an ancestor; any read level up to k at any place in it finds it
+bool cacheLeaf[2] = bool[2](false, false);
 
 // the field of one shape at P (origin-relative), read at level r or the first coarser level holding a brick; k: the level
 // read (TOP + 1: empty to the top)
-vec4 famRead(vec3 P, int shape, int r, vec3 drift, out int k) {
+vec4 famRead(vec3 P, int shape, int r, out int k) {
     vec3 cr = brickCell(r, shape) * float(BRICK_N);
     ivec3 br = ivec3(floor(P / cr));
     int slot = -1;
     ivec3 bk = br;
-    if (cacheR[shape] == r && cacheB[shape] == br) {
+    bool hit = cacheR[shape] == r && cacheB[shape] == br;
+    if (!hit && cacheLeaf[shape] && r <= cacheK[shape])
+        hit = ivec3(floor(P / (brickCell(cacheK[shape], shape) * float(BRICK_N)))) == cacheBk[shape];
+    if (hit) {
         slot = cacheSlot[shape];
         k = cacheK[shape];
         bk = cacheBk[shape];
@@ -100,6 +106,12 @@ vec4 famRead(vec3 P, int shape, int r, vec3 drift, out int k) {
                 break;
             }
         }
+        bool leaf = false;
+        if (slot >= 0) {
+            reads += 1;
+            leaf = brickMeta[2 * slot].w > float(k) - 0.5;
+        }
+        cacheLeaf[shape] = leaf;
         cacheR[shape] = r;
         cacheB[shape] = br;
         cacheSlot[shape] = slot;
@@ -109,7 +121,7 @@ vec4 famRead(vec3 P, int shape, int r, vec3 drift, out int k) {
     if (slot < 0) return vec4(0.0);
     vec3 cell = brickCell(k, shape);
     // the matter moved since the build: read where it was, in the brick that held that place then
-    vec3 q = P - drift * Dt;
+    vec3 q = P - brickMeta[2 * slot].xyz * Dt;
     ivec3 bq = ivec3(floor(q / (cell * float(BRICK_N))));
     if (bq != bk) {
         // the place lies in another brick: at this level, else the coarser one holding it (empty at k there meant the gap
@@ -135,15 +147,11 @@ vec4 famRead(vec3 P, int shape, int r, vec3 drift, out int k) {
 vec4 fieldAt(vec3 P, int r, out int k) {
     albW = 0.0;
     int kc;
-    // the drift grid's cell centres span the box: a read clamped inside each shape's half
-    vec3 g = clamp((P - BoxLo) / max(BoxHi - BoxLo, vec3(1e-3)), vec3(0.5 / 32.0), vec3(1.0 - 0.5 / 32.0));
-    reads += 1;
-    vec4 v = famRead(P, 0, r, texture(Drift, vec3(g.xy, 0.5 * g.z)).xyz, kc);
+    vec4 v = famRead(P, 0, r, kc);
     k = kc;
     if (P.y <= FlatTop) {
         int kf;
-        reads += 1;
-        v += famRead(P, 1, r, texture(Drift, vec3(g.xy, 0.5 + 0.5 * g.z)).xyz, kf);
+        v += famRead(P, 1, r, kf);
         k = min(k, kf);
     }
     return v;
@@ -336,10 +344,14 @@ void main() {
         // point a near path toward the sun, so a dome facing the sun lights and the fold behind it does not
         float h1 = near / 3.0;
         float ownSun = e * min(h1, 1.0 / max(e, 1e-4));
+        // (thin over that path, as old smoke, the billows change the light by under a tenth: their mean, the factor 1 the
+        // erosion keeps, without a fetch)
         if (room == 0 && SunDir.w > 0.0) {
             float es = (m.x + m.y) * open;
-            ownSun += es * (near - h1) * erosion(P + SunDir.xyz * near, ext > 0.0 ? m.w / ext : 0.0, ca, w, es * (near - h1),
-                    rnd(i, 2u));
+            float sunTau = es * (near - h1);
+            float fs = 1.0;
+            if (sunTau > OWN_SUN_THIN) fs = erosion(P + SunDir.xyz * near, ext > 0.0 ? m.w / ext : 0.0, ca, w, sunTau, rnd(i, 2u));
+            ownSun += sunTau * fs;
         }
         // each read dithered over a sweep cell by numbers of its own (the history averages it): the sweeps are trilinear in
         // cells of several metres, and read at the sample's place alone their creases, met at the same depths by neighbouring
