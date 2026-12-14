@@ -33,6 +33,8 @@ public final class PuffLedger {
      * together with the young cloud's cap kernel, {@code ProbePass}). Puffs of different kinds never join.
      */
     public static final float CLOUD = 0, GROUND = 1, CAP = 2;
+    /** A fire plume's puff ({@link ProbePlumes}): laid from the plume law at each build, never in a track; never joins the cap. */
+    public static final float FIRE = 3;
     /** Settling speeds per bin, m/s: soot, fine dust (10 um), coarse dust (100 um), Stokes. */
     static final double[] SETTLE = {0, 0.003, 0.30};
     /** Rise decay, s (est.). */

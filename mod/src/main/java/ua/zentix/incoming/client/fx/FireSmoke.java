@@ -412,6 +412,8 @@ public final class FireSmoke {
         int written = 0;
         for (FireSmoke f : ORDER) {
             if (written >= max) break;
+            // a plume the smoke probe draws as matter (its puffs published) is not drawn twice
+            if (ua.zentix.incoming.client.fx.probe.SmokeProbe.ON && !ua.zentix.incoming.client.fx.probe.SmokeProbe.keepPlume(f.seed())) continue;
             if (f.row(eye, seconds, table, row + (from + written) * ua.zentix.incoming.client.fx.smoke.HeroShape.TEXELS * 4)) written++;
         }
         ORDER.clear();
@@ -419,6 +421,28 @@ public final class FireSmoke {
     }
 
     private double score;
+
+    /**
+     * Every plume as its law holds it at grid clock {@code seconds}, for the smoke probe's matter ({@code ProbePlumes}): the
+     * row's origin, wind, path window and knots, copied (the worker reads them off the client thread). Client thread.
+     */
+    public static java.util.List<ua.zentix.incoming.client.fx.probe.ProbePlumes.Plume> probePlumes(double seconds) {
+        PLUMES.removeIf(f -> f.gone || f.ended(seconds));
+        if (PLUMES.isEmpty()) return java.util.List.of();
+        var out = new java.util.ArrayList<ua.zentix.incoming.client.fx.probe.ProbePlumes.Plume>(PLUMES.size());
+        for (FireSmoke f : PLUMES) {
+            double u = f.plume.wind;
+            if (!f.knots(seconds)) continue;
+            double to = Math.min(f.knotsFar, Math.min(f.visible, u * (seconds - f.start)));
+            double from = Double.isNaN(f.end) ? 0 : u * (seconds - f.end);
+            if (!(to > from)) continue;
+            double[] o = f.burn != null ? origin(f.own, f.x, f.y, f.z, f.wx, f.wz, CELL_FLAME, f.downwind)
+                    : origin(f.own, f.x, f.y, f.z, f.wx, f.wz, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY);
+            out.add(new ua.zentix.incoming.client.fx.probe.ProbePlumes.Plume(f.seed(), o[0], o[1], o[2], f.wx, f.wz, f.knotsFar, from, to,
+                    f.rise.clone(), f.sy.clone(), f.sz.clone(), f.lambda.clone()));
+        }
+        return out;
+    }
 
     /** Screen priority: the plume's reach over its distance from the eye, a tenth when wholly behind the eye. */
     private double score(Vec3 eye, Vec3 forward) {

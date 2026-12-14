@@ -39,9 +39,15 @@ public final class SmokeProbe {
 
     /** What the worker publishes: puffs ({@link PuffLedger#STRIDE} floats; AGE holds vx, RISE vz), rooms. */
     public record Snapshot(int gen, float[] puffs, int count, long[] ids, long tick, byte[] roomIds, int roomX, int roomY, int roomZ, float[] roomExt,
-                           Built built) {
+                           Built built, long[] plumes) {
         static Snapshot empty(int gen) {
-            return new Snapshot(gen, new float[0], 0, new long[0], 0, null, 0, 0, 0, new float[64], Built.NONE);
+            return new Snapshot(gen, new float[0], 0, new long[0], 0, null, 0, 0, 0, new float[64], Built.NONE, new long[0]);
+        }
+
+        /** Whether fire plume {@code id}'s puffs are in this snapshot ({@link ProbePlumes}). */
+        public boolean hasPlume(long id) {
+            for (long i : plumes) if (i == id) return true;
+            return false;
         }
 
         public boolean has(long id) {
@@ -83,6 +89,8 @@ public final class SmokeProbe {
     private static final AtomicReference<Snapshot> LATEST = new AtomicReference<>(Snapshot.empty(0));
     /** Whether the renderer drew the last frame (set by {@code ProbePass}); the young cloud fades only then. */
     private static volatile boolean drawing;
+    /** The fire plumes as their law holds them at the last client tick ({@code FireSmoke.probePlumes}), for the worker. */
+    private static volatile java.util.List<ProbePlumes.Plume> plumes = java.util.List.of();
     /** Worker only: the ledger's generation, its sea level (captured with its first seed), a seed of a newer generation. */
     private static int ledgerGen = -1;
     private static double ledgerSea = Terrain.VANILLA_SEA;
@@ -191,6 +199,7 @@ public final class SmokeProbe {
             STRIKES.put(p.id(), new Strike(p.id(), p.born(), p.model(), p.look(), guide, p.floor()));
         }
         sampleGuides(now);
+        plumes = ua.zentix.incoming.client.fx.FireSmoke.probePlumes(ua.zentix.incoming.client.fx.smoke.SmokeGrid.seconds(0));
         if (++pruneTick >= PRUNE_EVERY) {
             pruneTick = 0;
             prune(now, gen);
@@ -351,6 +360,17 @@ public final class SmokeProbe {
                 puffs[o + PuffLedger.SH] += (float) (puffs[o + PuffLedger.GH] * dt);
                 puffs[o + PuffLedger.SV] += (float) (puffs[o + PuffLedger.GV] * dt);
             }
+            // fire plumes laid from their law (ProbePlumes): they stand in place, the wind moves only their billows
+            java.util.List<ProbePlumes.Plume> fires = plumes;
+            long[] plumeIds = new long[fires.size()];
+            if (!fires.isEmpty()) {
+                float[] all = java.util.Arrays.copyOf(puffs, (count + fires.size() * ProbePlumes.MOST) * PuffLedger.STRIDE);
+                for (int i = 0; i < plumeIds.length; i++) {
+                    plumeIds[i] = fires.get(i).id();
+                    count = ProbePlumes.write(fires.get(i), all, count, seedIds.length);
+                }
+                puffs = all;
+            }
             Built built = lastBuilt.set().count() > 0 && last.gen() == gen && now - lastBuilt.tick() < BUILD_EVERY && now >= lastBuilt.tick()
                     && lastBuilt.count() > 0 == count > 0 ? lastBuilt : null;
             if (built == null) {
@@ -363,7 +383,7 @@ public final class SmokeProbe {
                 built = new Built(set, drawn, drawnCount, seedIds, now, (b1 - b0) / 1e6);
                 lastBuilt = built;
             }
-            Snapshot next = new Snapshot(gen, puffs, count, seedIds, now, ids, rx, ry, rz, ext, built);
+            Snapshot next = new Snapshot(gen, puffs, count, seedIds, now, ids, rx, ry, rz, ext, built, plumeIds);
             // a reset since this turn began wins: its empty snapshot stays
             Snapshot was = LATEST.get();
             if (was.gen() == gen) LATEST.compareAndSet(was, next);
@@ -401,6 +421,15 @@ public final class SmokeProbe {
         // cloud whole, so no strike is ever drawn by neither
         Snapshot snap = LATEST.get();
         return STRIKES.containsKey(id) && snap.has(id) ? 0 : 1;
+    }
+
+    /**
+     * Whether fire plume {@code id} keeps the young cloud's plume row: false only while the renderer draws and the published
+     * snapshot holds the plume's puffs, so no plume is ever drawn by neither or by both.
+     */
+    public static boolean keepPlume(long id) {
+        if (!ON || !drawing) return true;
+        return !LATEST.get().hasPlume(id);
     }
 
     /**
