@@ -14,13 +14,14 @@ layout(std430, binding = 3) readonly buffer Solid { uint solid[]; };          //
 layout(std430, binding = 4) readonly buffer FlagsPrev { uint flagsPrev[]; };  // the previous pass's flags per slot
 layout(std430, binding = 5) readonly buffer FlagsPrev2 { uint flagsPrev2[]; };// the pass before it
 layout(std430, binding = 6) buffer FlagsOut { uint flagsOut[]; };
-layout(std430, binding = 7) buffer Counters { uint counters[]; };             // stepped bricks, lost (1e-9 m^2 units), clamped
+layout(std430, binding = 7) buffer Counters { uint counters[]; };             // stepped bricks, lost and clamped (1e-6 m^2 units, rounded up per work item)
 uniform int Axis;
 uniform int Count;            // work items
 uniform float Cell;           // m
 uniform float H;              // sub-step, s
 uniform vec3 Settle;          // Stokes speed per bin, m/s
-uniform int Round;            // 1: the step's last pass rounds to fp16
+uniform int Round;            // 1: round to fp16 stochastically (every pass: the pool stores fp16 between passes)
+uniform int Pass;             // the pass within the step (rounding hash)
 uniform uint Step;            // the grid's step count (rounding hash)
 uniform int Margin;           // cells from a face within which matter flags the neighbour live for the next pass
 uniform int AllocMargin;      // the same for the CPU's brick allocation (a step of latency)
@@ -85,6 +86,7 @@ uint edgeBits(ivec3 c, int m) {
     return e;
 }
 
+// written whole by each work item before any read (no initializer: an array global has no scalar constant form)
 float line0[LEN];
 float line1[LEN];
 float line2[LEN];
@@ -222,7 +224,7 @@ void main() {
             if (Round == 1) {
                 ivec3 wc = brick * B + c;
                 for (int s = 0; s < 3; s++) {
-                    float r = float(hash(wc, Step, uint(s)) >> 8) * (1.0 / 16777216.0);
+                    float r = float(hash(wc, Step * 16u + uint(Pass), uint(s)) >> 8) * (1.0 / 16777216.0);
                     if (q[s] > 0.0) q[s] = toHalf(q[s], r);
                 }
             }
@@ -231,6 +233,6 @@ void main() {
         if (q.x + q.y + q.z > 0.0) flags |= 1u | (edgeBits(c, Margin) << 1) | (edgeBits(c, AllocMargin) << 7);
     }
     if (flags != 0u) atomicOr(flagsOut[slot], flags);
-    if (lost > 0.0) atomicAdd(counters[1], uint(lost * vol * 1e3));
-    if (clamped > 0.0) atomicAdd(counters[2], uint(clamped * vol * 1e3));
+    if (lost > 0.0) atomicAdd(counters[1], uint(ceil(lost * vol * 1e6)));
+    if (clamped > 0.0) atomicAdd(counters[2], uint(ceil(clamped * vol * 1e6)));
 }

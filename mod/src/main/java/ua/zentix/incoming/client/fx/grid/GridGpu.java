@@ -39,7 +39,7 @@ public final class GridGpu {
     static int solidBuf, workBuf, blobBuf, listBuf, mapBuf, counterBuf;
     static final int[] FLAGS = new int[3];
     static final ArrayDeque<Integer> FREE = new ArrayDeque<>();
-    /** Counters read back once a second: stepped bricks, lost and clamped extinction (1e-3 m^2). */
+    /** Counters read back once a second: stepped bricks, lost and clamped extinction (1e-6 m^2, rounded up per work item: 0 means none). */
     static long steppedBricks, lostMilli, clampedMilli;
 
     /** Whether the GPU can run the probe (GL 4.3 compute and storage buffers); initialises once. */

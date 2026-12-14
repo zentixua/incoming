@@ -127,10 +127,10 @@ public final class GridPass {
 
     /** Grid table and brick maps of the nearest grids, eye-relative; returns the count. */
     private static int upload(Vec3 eye) {
-        record G(double d, int parity, double cell, int[] min, int[] size, int[] map, float[] dust, int bricks, double[] detail, double shown) {}
+        record G(long id, double d, int parity, double cell, int[] min, int[] size, int[] map, float[] dust, int bricks, double[] detail, double shown) {}
         List<G> list = new ArrayList<>();
         for (var l : GridProbe.live()) {
-            double shown = 1 - GridProbe.keep(l.id());
+            double shown = 1 - GridProbe.handoff(l.id());
             if (l.bricks().isEmpty() || shown <= 0) continue;
             int[] mn = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE}, mx = {Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
             for (long k : l.bricks().keySet()) {
@@ -149,10 +149,13 @@ public final class GridPass {
             double span = 16 * l.cell();
             double cx = (mn[0] + 0.5 * size[0]) * span - eye.x, cy = (mn[1] + 0.5 * size[1]) * span - eye.y, cz = (mn[2] + 0.5 * size[2]) * span - eye.z;
             float[] dust = {l.look().dustR(), l.look().dustG(), l.look().dustB()};
-            list.add(new G(Math.sqrt(cx * cx + cy * cy + cz * cz), l.parity(), l.cell(), mn, size, map, dust, l.bricks().size(), l.detail(), shown));
+            list.add(new G(l.id(), Math.sqrt(cx * cx + cy * cy + cz * cz), l.parity(), l.cell(), mn, size, map, dust, l.bricks().size(), l.detail(), shown));
         }
         list.sort((a, b) -> Double.compare(a.d, b.d));
         int n = Math.min(MAX_GRIDS, list.size());
+        List<Long> taken = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) taken.add(list.get(i).id);
+        GridProbe.marched(taken);
         if (n == 0) return 0;
         FloatBuffer gb = MemoryUtil.memAllocFloat(n * GRID_FLOATS);
         int total = 0;

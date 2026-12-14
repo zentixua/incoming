@@ -56,6 +56,8 @@ public final class GridProbe {
     static final double LIFE = 900;
     /** Local wind box around a strike among blocks: half width and height, m (1 m cells). */
     static final int LOCAL_HALF = 32, LOCAL_UP = 32;
+    /** Lag (s) past which a drawn grid hands its cloud back to the young cloud. */
+    static final double HOLD = 0.5;
 
     private static final ExecutorService WORKER = ON ? Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "Incoming Smoke Grid wind");
@@ -199,11 +201,21 @@ public final class GridProbe {
         for (Live l : LIVE.values()) drop(l);
         LIVE.clear();
         DRAWN.clear();
+        MARCHED.clear();
     }
 
     /** The renderer's frame result. */
     public static void drawing(boolean drew) {
         drawing = drew;
+    }
+
+    /** Strikes the march drew last frame (the nearest {@code GridPass.MAX_GRIDS}): only these hand the young cloud over. */
+    private static final java.util.Set<Long> MARCHED = new java.util.HashSet<>();
+
+    /** The march's grids this frame ({@code GridPass}). */
+    public static void marched(java.util.Collection<Long> ids) {
+        MARCHED.clear();
+        MARCHED.addAll(ids);
     }
 
     /** Glow share below which the grid takes the cloud over, fading in as the ball's glow falls to zero. */
@@ -222,6 +234,11 @@ public final class GridProbe {
      * 1 - keep).
      */
     public static double keep(long id) {
+        return ON && MARCHED.contains(id) ? handoff(id) : 1;
+    }
+
+    /** {@link #keep} before the march's choice: the young cloud's share were its grid drawn. */
+    public static double handoff(long id) {
         if (!ON || !drawing || !DRAWN.contains(id)) return 1;
         Live l = LIVE.get(id);
         if (l == null) return 1;
@@ -256,10 +273,12 @@ public final class GridProbe {
             startLocalWind(level, l);
             LIVE.put(p.id(), l);
         }
-        int budget = CATCH_UP_STEPS;
+        // each strike its own share of the frame's steps: one strike fast-forwarding must not stall the others' clocks
+        int share = Math.max(2, CATCH_UP_STEPS / Math.max(1, LIVE.size()));
         long t0 = System.nanoTime();
         for (Iterator<Live> it = LIVE.values().iterator(); it.hasNext(); ) {
             Live l = it.next();
+            int budget = share;
             pollLocalWind(l);
             double target = l.target(now);
             if (l.age == 0 && l.steps == 0) {
@@ -273,9 +292,10 @@ public final class GridProbe {
                 step(level, l, dt);
                 budget--;
             }
-            boolean caught = l.age >= target - 2 * GridStrike.STEP;
-            if (caught && !l.bricks.isEmpty()) DRAWN.add(l.id);
-            else if (!caught) DRAWN.remove(l.id);
+            // drawn once within two steps of its clock, kept while within HOLD (a short lag must not hand the cloud back and forth)
+            double behind = target - l.age;
+            if (behind <= 2 * GridStrike.STEP && !l.bricks.isEmpty()) DRAWN.add(l.id);
+            else if (behind > HOLD) DRAWN.remove(l.id);
             if (l.age > LIFE || l.bricks.isEmpty() && l.age > ProbeSeeds.end(l.model)) {
                 drop(l);
                 DRAWN.remove(l.id);
@@ -343,7 +363,8 @@ public final class GridProbe {
                     GL42.glBindImageTexture(1, GridGpu.POOL[1 - l.parity], 0, true, 0, GL15.GL_WRITE_ONLY, GL30.GL_RGBA16F);
                     GL20.glUniform1i(loc(prog, "Axis"), axis);
                     GL20.glUniform1i(loc(prog, "Count"), work[axis].length / 8);
-                    GL20.glUniform1i(loc(prog, "Round"), i == n - 1 && p == 2 ? 1 : 0);
+                    GL20.glUniform1i(loc(prog, "Round"), 1);
+                    GL20.glUniform1i(loc(prog, "Pass"), 3 * i + p);
                     GL43.glDispatchCompute(work[axis].length / 8, 1, 1);
                     GridGpu.barrier();
                     l.parity = 1 - l.parity;
@@ -360,12 +381,13 @@ public final class GridProbe {
         refresh(level, l);
         double want = GridStrike.cellAt(l.flow, l.age, 0, GridStrike.FINEST, Double.POSITIVE_INFINITY);
         // a full pool coarsens the strike early (counted): never silently lose matter
-        if (GridGpu.free() < GridGpu.SLOTS / 16 && l.bricks.size() > 64) {
+        // early enough that the coarse bricks fit beside the old ones (at most half as many in a cloud's shape)
+        if (GridGpu.free() < Math.max(GridGpu.SLOTS / 16, l.bricks.size() / 2) && l.bricks.size() > 64) {
             want = Math.max(want, l.cell * 2);
             forced++;
         }
         while (l.cell < want - 1e-9) {
-            coarsen(level, l);
+            if (!coarsen(level, l)) break;
             refresh(level, l);
         }
     }
@@ -434,7 +456,7 @@ public final class GridProbe {
         boolean on = l.localTex > 0;
         GL20.glUniform3f(loc(prog, "LocalSize"), on ? l.localSize[0] : 0, on ? l.localSize[1] : 0, on ? l.localSize[2] : 0);
         GL13.glActiveTexture(GL13.GL_TEXTURE0 + 9);
-        GL11.glBindTexture(GL12.GL_TEXTURE_3D, on ? l.localTex : 0);
+        GL11.glBindTexture(GL12.GL_TEXTURE_3D, on ? l.localTex : ua.zentix.incoming.client.fx.layer.Empty3D.texture());
         GL20.glUniform1i(loc(prog, "Local"), 9);
         GL13.glActiveTexture(GL13.GL_TEXTURE0);
     }
@@ -604,10 +626,11 @@ public final class GridProbe {
 
     // ---- coarsening
 
-    static void coarsen(ClientLevel level, Live l) {
+    /** One level coarser; false (nothing changed, counted) when the pool cannot hold the coarse bricks beside the old. */
+    static boolean coarsen(ClientLevel level, Live l) {
         if (l.bricks.isEmpty()) {
             l.cell *= 2;
-            return;
+            return true;
         }
         int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
         for (long k : l.bricks.keySet()) {
@@ -624,11 +647,15 @@ public final class GridProbe {
             long k = e.getKey();
             map[bx(k) - minX + sx * (by(k) - minY + sy * (bz(k) - minZ))] = e.getValue() + 1;
         }
+        java.util.TreeSet<Long> coarse = new java.util.TreeSet<>();
+        for (long k : l.bricks.keySet()) coarse.add(MatterGrid.key(Math.floorDiv(bx(k), 2), Math.floorDiv(by(k), 2), Math.floorDiv(bz(k), 2)));
+        if (GridGpu.free() < coarse.size()) {
+            coarsenRefused++;
+            return false;
+        }
         Map<Long, Integer> old = new HashMap<>(l.bricks);
         l.bricks.clear();
         l.cell *= 2;
-        java.util.TreeSet<Long> coarse = new java.util.TreeSet<>();
-        for (long k : old.keySet()) coarse.add(MatterGrid.key(Math.floorDiv(bx(k), 2), Math.floorDiv(by(k), 2), Math.floorDiv(bz(k), 2)));
         IntBuffer work = MemoryUtil.memCallocInt(coarse.size() * 8);
         int i = 0;
         for (long k : coarse) {
@@ -665,6 +692,7 @@ public final class GridProbe {
         int[] oldSlots = old.values().stream().mapToInt(Integer::intValue).toArray();
         GridGpu.release(oldSlots, oldSlots.length);
         coarsenings++;
+        return true;
     }
 
     // ---- local wind among blocks
@@ -718,6 +746,13 @@ public final class GridProbe {
                         b.put(pw.solid[pw.id(i, j, k)] ? -1f : (float) pw.kb[pw.id(i, j, k)]);
                     }
             b.flip();
+            // the frame leaves unpack offsets set (the light map sets a row length every tick): reset them for this upload
+            for (int u : new int[] {GL11.GL_UNPACK_ROW_LENGTH, GL11.GL_UNPACK_SKIP_ROWS, GL11.GL_UNPACK_SKIP_PIXELS, GL12.GL_UNPACK_IMAGE_HEIGHT,
+                    GL12.GL_UNPACK_SKIP_IMAGES})
+                com.mojang.blaze3d.platform.GlStateManager._pixelStore(u, 0);
+            com.mojang.blaze3d.platform.GlStateManager._pixelStore(GL11.GL_UNPACK_ALIGNMENT, 4);
+            GL15.glBindBuffer(org.lwjgl.opengl.GL21.GL_PIXEL_UNPACK_BUFFER, 0);
+            GL13.glActiveTexture(GL13.GL_TEXTURE0 + 9);
             int t = GL11.glGenTextures();
             GL11.glBindTexture(GL12.GL_TEXTURE_3D, t);
             GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
@@ -725,6 +760,7 @@ public final class GridProbe {
             GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL12.GL_TEXTURE_MAX_LEVEL, 0);
             GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL30.GL_RGBA32F, nx, ny, nz, 0, GL11.GL_RGBA, GL11.GL_FLOAT, b);
             GL11.glBindTexture(GL12.GL_TEXTURE_3D, 0);
+            GL13.glActiveTexture(GL13.GL_TEXTURE0);
             MemoryUtil.memFree(b);
             l.localTex = t;
             Incoming.LOG.info(String.format(Locale.ROOT, "[smoke-grid] local wind for strike %d: %d x %d x %d cells, |div| %.2f -> %.1e, front-eddy K max %.2f",
@@ -746,7 +782,7 @@ public final class GridProbe {
 
     // ---- stats
 
-    static long cellSteps, subSteps, lostBlobs, forced, coarsenings, cpuNanos;
+    static long cellSteps, subSteps, lostBlobs, forced, coarsenings, coarsenRefused, cpuNanos;
     private static long lastSecond = System.nanoTime(), lastCellSteps;
 
     private static void second() {
@@ -762,10 +798,10 @@ public final class GridProbe {
         }
         double rate = (cellSteps - lastCellSteps) / dt;
         Incoming.LOG.info(String.format(Locale.ROOT,
-                "[smoke-grid] grids %d bricks %d cells %.2fM finest %.1f m cellSteps %.1fM/s traffic %.2f GB/s subSteps %d steppedBricks %d lost %.3f m2 clamped %.3f m2 poolFull %d forcedCoarsen %d coarsenings %d free %d cpu %.1f ms/s",
+                "[smoke-grid] grids %d bricks %d cells %.2fM finest %.1f m cellSteps %.1fM/s traffic %.2f GB/s subSteps %d steppedBricks %d lost %.3f m2 clamped %.3f m2 poolFull %d forcedCoarsen %d coarsenings %d refused %d free %d cpu %.1f ms/s",
                 LIVE.size(), bricks, bricks * (double) MatterGrid.N / 1e6, Double.isInfinite(finest) ? 0 : finest, rate / 1e6,
-                rate * MatterGrid.BYTES_PER_CELL_STEP / 1e9, subSteps, GridGpu.steppedBricks, GridGpu.lostMilli * 1e-3, GridGpu.clampedMilli * 1e-3, lostBlobs, forced,
-                coarsenings, GridGpu.free(), cpuNanos * 1e-6 / dt));
+                rate * MatterGrid.BYTES_PER_CELL_STEP / 1e9, subSteps, GridGpu.steppedBricks, GridGpu.lostMilli * 1e-6, GridGpu.clampedMilli * 1e-6, lostBlobs, forced,
+                coarsenings, coarsenRefused, GridGpu.free(), cpuNanos * 1e-6 / dt));
         lastSecond = now;
         lastCellSteps = cellSteps;
         cpuNanos = 0;

@@ -181,6 +181,7 @@ public final class ProjectedWind implements Flow {
         divBefore = maxDiv();
         project();
         divAfter = maxDiv();
+        speedMax = strainMax = Double.NaN;
     }
 
     int id(int i, int j, int k) {
@@ -336,23 +337,34 @@ public final class ProjectedWind implements Flow {
     @Override
     public double maxSpeed(double t) {
         double m = base != null ? base.maxSpeed(t) : 0;
-        for (double v : ux) m = Math.max(m, Math.abs(v));
-        for (double v : uy) m = Math.max(m, Math.abs(v));
-        for (double v : uz) m = Math.max(m, Math.abs(v));
-        return m;
+        if (Double.isNaN(speedMax)) {
+            double v0 = 0;
+            for (double v : ux) v0 = Math.max(v0, Math.abs(v));
+            for (double v : uy) v0 = Math.max(v0, Math.abs(v));
+            for (double v : uz) v0 = Math.max(v0, Math.abs(v));
+            speedMax = v0;
+        }
+        return Math.max(m, speedMax);
     }
+
+    /** The solved field's maxima (it never changes after the solve): every step asked for them. */
+    private double speedMax = Double.NaN, strainMax = Double.NaN;
 
     @Override
     public double maxStrain(double t) {
-        double m = base != null ? base.maxStrain(t) : 0, g = 0;
-        for (int k = 0; k < nz; k++)
-            for (int j = 0; j < ny; j++)
-                for (int i = 0; i < nx; i++) {
-                    g = Math.max(g, Math.abs(ux[fx(i + 1, j, k)] - ux[fx(i, j, k)]));
-                    g = Math.max(g, Math.abs(uy[fy(i, j + 1, k)] - uy[fy(i, j, k)]));
-                    g = Math.max(g, Math.abs(uz[fz(i, j, k + 1)] - uz[fz(i, j, k)]));
-                }
-        return m + g / c;
+        double m = base != null ? base.maxStrain(t) : 0;
+        if (Double.isNaN(strainMax)) {
+            double g = 0;
+            for (int k = 0; k < nz; k++)
+                for (int j = 0; j < ny; j++)
+                    for (int i = 0; i < nx; i++) {
+                        g = Math.max(g, Math.abs(ux[fx(i + 1, j, k)] - ux[fx(i, j, k)]));
+                        g = Math.max(g, Math.abs(uy[fy(i, j + 1, k)] - uy[fy(i, j, k)]));
+                        g = Math.max(g, Math.abs(uz[fz(i, j, k + 1)] - uz[fz(i, j, k)]));
+                    }
+            strainMax = g / c;
+        }
+        return m + strainMax;
     }
 
     @Override
