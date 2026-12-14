@@ -1,0 +1,176 @@
+#version 430
+// Smoke probe P1 "matter grid": one half-resolution march through the strikes' sparse bricks (one indirection read and one
+// trilinear read per grid a sample lies in; empty bricks and the space between grids skipped), with the matter probe's light
+// (probeLight: the young cloud's law), the frame's air and display values (probeAir, probeShown, probeAirLightOf). Walls need
+// no rooms here: solid cells hold no matter.
+#include common
+uniform sampler2D Depth;      // world distance along the view axis, m (sky 1e9)
+uniform sampler3D Pool0;      // the pool's two copies: RGBA16F soot, fine, coarse extinction (1/m), 256^3
+uniform sampler3D Pool1;
+struct Grid {
+    vec4 origin;              // the box's first cell corner relative to the eye (m), cell (m)
+    ivec4 box;                // box size in bricks, offset into the map
+    ivec4 info;               // pool copy, 0, 0, 0
+};
+layout(std430, binding = 10) readonly buffer Grids { Grid grids[]; };
+layout(std430, binding = 11) readonly buffer Map { int map[]; };         // slot + 1 per brick of each box (0: none)
+uniform int GridCount;
+uniform mat4 InvViewProj;
+uniform vec3 Forward;
+uniform vec4 SunDir;
+uniform vec3 SunLight;
+uniform vec3 SkyLight;
+uniform vec3 DustAlbedo;
+uniform float Frame;
+uniform vec4 Air;
+uniform vec3 AirSky;
+uniform vec4 AirFog;
+uniform float Shown;
+in vec2 uv;
+out vec4 fragColor;
+out vec4 fragStats;
+
+const float ATLAS = 256.0;
+
+int slotAt(int g, vec3 p, out vec3 local) {
+    Grid gr = grids[g];
+    vec3 q = (p - gr.origin.xyz) / gr.origin.w;
+    vec3 bf = floor(q / 16.0);
+    local = q - bf * 16.0;
+    ivec3 b = ivec3(bf);
+    if (any(lessThan(b, ivec3(0))) || any(greaterThanEqual(b, gr.box.xyz))) return -2;
+    return map[gr.box.w + b.x + gr.box.x * (b.y + gr.box.y * b.z)] - 1;
+}
+
+vec3 sampleSlot(int g, int s, vec3 local) {
+    vec3 base = vec3(float(s % 16), float((s / 16) % 16), float(s / 256)) * 16.0;
+    vec3 tc = (base + clamp(local, vec3(0.5), vec3(15.5))) / ATLAS;
+    if (grids[g].info.x == 0) return texture(Pool0, tc).xyz;
+    return texture(Pool1, tc).xyz;
+}
+
+// matter at p (eye-relative): soot, fine, coarse extinction summed over the grids; finest cell there and the distance along
+// dir to the nearest brick or box edge where nothing holds matter (0 where matter is)
+vec3 matterAt(vec3 p, vec3 dir, out float cell, out float skip) {
+    vec3 m = vec3(0.0);
+    cell = 1.0e9;
+    skip = 1.0e9;
+    for (int g = 0; g < GridCount; g++) {
+        vec3 local;
+        int s = slotAt(g, p, local);
+        if (s == -2) continue;
+        float c = grids[g].origin.w;
+        cell = min(cell, c);
+        if (s >= 0) {
+            m += sampleSlot(g, s, local);
+            skip = 0.0;
+        } else {
+            // out of this brick along dir
+            vec3 inv = 1.0 / dir;
+            vec3 lo = (vec3(0.0) - local) * c * inv;
+            vec3 hi = (vec3(16.0) - local) * c * inv;
+            vec3 tm = max(lo, hi);
+            skip = min(skip, max(min(min(tm.x, tm.y), tm.z), 0.0) + 0.01);
+        }
+    }
+    return m;
+}
+
+float extAt(vec3 p) {
+    float c;
+    float s;
+    vec3 m = matterAt(p, vec3(0.0, 1.0, 0.0), c, s);
+    return m.x + m.y + m.z;
+}
+
+float ign(vec2 px) {
+    return fract(52.9829189 * fract(dot(px, vec2(0.06711056, 0.00583715))));
+}
+
+void main() {
+    vec4 far = InvViewProj * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
+    vec3 dir = normalize(far.xyz / far.w);
+    float along = max(dot(dir, Forward), 0.02);
+    float sceneZ = texture(Depth, uv).r;
+    float tScene = sceneZ > 1.0e8 ? 1.0e6 : sceneZ / along;
+    // the ray's span through the grids' boxes
+    float t0 = 1.0e9;
+    float t1 = 0.0;
+    vec3 inv = 1.0 / dir;
+    for (int g = 0; g < GridCount; g++) {
+        Grid gr = grids[g];
+        vec3 lo = gr.origin.xyz;
+        vec3 hi = lo + vec3(gr.box.xyz) * 16.0 * gr.origin.w;
+        vec3 ta = lo * inv;
+        vec3 tb = hi * inv;
+        float tn = max(max(min(ta.x, tb.x), min(ta.y, tb.y)), min(ta.z, tb.z));
+        float tf = min(min(max(ta.x, tb.x), max(ta.y, tb.y)), max(ta.z, tb.z));
+        if (tf < max(tn, 0.0)) continue;
+        t0 = min(t0, max(tn, 0.0));
+        t1 = max(t1, tf);
+    }
+    t1 = min(t1, tScene);
+    float jitter = fract(ign(gl_FragCoord.xy) + Frame * 0.618034);
+    float T = 1.0;
+    vec3 L = vec3(0.0);
+    float H = 0.0;
+    float tauAll = 0.0;
+    float tw = 0.0;
+    float t = t0;
+    for (int i = 0; i < 384; i++) {
+        if (t >= t1 || T < 0.003) break;
+        float cell;
+        float skip;
+        vec3 probe = matterAt(dir * t, dir, cell, skip);
+        if (cell > 1.0e8) {
+            // between boxes: to the next box entry
+            float next = 1.0e9;
+            for (int g = 0; g < GridCount; g++) {
+                Grid gr = grids[g];
+                vec3 lo = gr.origin.xyz;
+                vec3 hi = lo + vec3(gr.box.xyz) * 16.0 * gr.origin.w;
+                vec3 ta = lo * inv;
+                vec3 tb = hi * inv;
+                float tn = max(max(min(ta.x, tb.x), min(ta.y, tb.y)), min(ta.z, tb.z));
+                float tf = min(min(max(ta.x, tb.x), max(ta.y, tb.y)), max(ta.z, tb.z));
+                if (tf > t && tn > t) next = min(next, tn);
+            }
+            t = next + 0.01;
+            continue;
+        }
+        if (skip > 0.0 && probe.x + probe.y + probe.z <= 0.0) {
+            t += max(skip, 0.25 * cell);
+            continue;
+        }
+        float dt = min(cell, t1 - t);
+        float ts = t + dt * jitter;
+        vec3 p = dir * ts;
+        float c2;
+        float s2;
+        vec3 m = matterAt(p, dir, c2, s2);
+        float ext = m.x + m.y + m.z;
+        float tau = ext * dt;
+        if (tau > 0.0) {
+            // light paths scale with the cells: a coarse grid's cloud is as many cells deep as a fine one's
+            float k = max(1.0, cell * 0.5);
+            vec3 sd = SunDir.xyz;
+            float toSun = extAt(p + sd * 2.0 * k) * 4.0 * k + extAt(p + sd * 7.0 * k) * 6.0 * k + extAt(p + sd * 16.0 * k) * 12.0 * k
+                    + extAt(p + sd * 36.0 * k) * 28.0 * k;
+            float away = extAt(p - sd * 3.0 * k) * 6.0 * k + extAt(p - sd * 12.0 * k) * 14.0 * k;
+            float up = extAt(p + vec3(0.0, 3.0, 0.0) * k) * 6.0 * k + extAt(p + vec3(0.0, 12.0, 0.0) * k) * 14.0 * k;
+            float down = extAt(p - vec3(0.0, 3.0, 0.0) * k) * 6.0 * k + extAt(p - vec3(0.0, 12.0, 0.0) * k) * 14.0 * k;
+            vec3 light = probeLight(m.x / ext, DustAlbedo, toSun, away, up, down, dir, SunDir, SunLight, SkyLight);
+            float a = 1.0 - exp(-tau);
+            float air = Shown > 0.5 ? probeAir(Air, ts, dir.y) : 1.0;
+            L += T * a * air * light;
+            H += T * a * (1.0 - air);
+            T *= 1.0 - a;
+            tauAll += tau;
+            tw += ts * tau;
+        }
+        t += dt;
+    }
+    if (Shown > 0.5) L = probeShown(L, max(1.0 - T - H, 0.0)) + H * probeAirLightOf(dir, AirSky, AirFog);
+    fragColor = vec4(L, T);
+    fragStats = vec4(tauAll, tauAll, tauAll > 0.0 ? tw / tauAll : 0.0, 1.0);
+}

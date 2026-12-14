@@ -149,8 +149,9 @@ class GridGatesTest {
     @Test
     void gate3FastForwardMatchesLive() {
         CloudModel m = model(WeaponType.MISSILE);
-        GridStrike live = strike(m, 0), ff = strike(m, 1);
-        StringBuilder out = new StringBuilder("GATE3 missile, calm: fast-forward (young one level coarser, then 1 s steps) vs live\n");
+        // the fast-forward at the live level (the coarser young minute's 15 % / 25 % error is the level, #963): long steps only
+        GridStrike live = strike(m, 0), ff = strike(m, 0);
+        StringBuilder out = new StringBuilder("GATE3 missile, calm: fast-forward (live level, steps as long as one sub-step allows, then 1 s) vs live\n");
         double worst = 0;
         for (double t : new double[] {20, 120}) {
             long a = System.nanoTime();
@@ -161,8 +162,9 @@ class GridGatesTest {
             double[] cmp = compare(live.grid, ff.grid);
             worst = Math.max(worst, cmp[0]);
             out.append(String.format(java.util.Locale.ROOT,
-                    " t=%5.1f live cell %.1f ff cell %.1f  column tau RMS %.1f %%  mean |dT| %.2f/255  live cellSteps %d (%.1f s)  ff cellSteps %d (%.1f s)%n",
-                    t, live.grid.cell, ff.grid.cell, 100 * cmp[0], 255 * cmp[1], live.grid.cellSteps, (b - a) * 1e-9, ff.grid.cellSteps, (c - b) * 1e-9));
+                    " t=%5.1f live cell %.1f ff cell %.1f  column tau RMS %.1f %%  mean |dT| %.2f/255  live cellSteps %d subSteps %d (%.1f s)  ff cellSteps %d subSteps %d (%.1f s)%n",
+                    t, live.grid.cell, ff.grid.cell, 100 * cmp[0], 255 * cmp[1], live.grid.cellSteps, live.grid.subSteps, (b - a) * 1e-9, ff.grid.cellSteps,
+                    ff.grid.subSteps, (c - b) * 1e-9));
         }
         System.out.print(out);
         assertTrue(worst <= 0.05, out.toString());
@@ -238,16 +240,18 @@ class GridGatesTest {
         double worst = 0;
         double[] times = new double[80];
         for (int i = 0; i < times.length; i++) times[i] = (i + 1) * PROJECT_EVERY;
-        for (int mode = 0; mode < 3; mode++) {
+        int from = Integer.parseInt(System.getenv().getOrDefault("INCOMING_GATE2_FROM", "0"));
+        for (int mode = from; mode < 4; mode++) {
             GridStrike free = window(new GridStrike(m, LOOK, X, Y, Z, 0, wind, house(false), 0, 1).atMost(1));
             GridStrike with = window(new GridStrike(m, LOOK, X, Y, Z, 0, wind, house(true), 0, 1).atMost(1));
             ProjectedWind pw = null;
             if (mode > 0) {
-                pw = new ProjectedWind(1, X - 30, Y, Z - 35, X + 40, Y + 40, Z + 35, house(true), wind);
+                pw = new ProjectedWind(1, X - 30, Y, Z - 35, X + 40, Y + 40, Z + 35, house(true), wind, mode == 3);
                 if (mode == 1) with.flow.among(pw);
-                else with.grid.drive(pw.of(with.flow, 0));
+                else if (mode == 2) with.grid.drive(pw.of(with.flow, 0));
+                else with.flow.among(pw).deflectAt(house(true));
             }
-            String name = mode == 0 ? "slip      " : mode == 1 ? "wind proj " : "flow proj ";
+            String name = mode == 0 ? "slip      " : mode == 1 ? "wind proj " : mode == 2 ? "flow proj " : "local wind";
             double[] fa = new double[times.length], fb = new double[times.length], pk = new double[times.length];
             double freePeak = 0;
             for (int i = 0; i < times.length; i++) {
@@ -274,9 +278,9 @@ class GridGatesTest {
             }
             out.append(String.format(java.util.Locale.ROOT, " %s worst while the free stream carries matter: x%.2f  inside the house %.2e%s%n", name, modeWorst, inside(with.grid),
                     pw == null ? "" : String.format(java.util.Locale.ROOT, "  (projection |div| %.2f -> %.1e)", pw.divBefore, pw.divAfter)));
-            if (mode == 2) worst = modeWorst;
+            if (mode == 3) worst = modeWorst;
         }
-        out.append(String.format(java.util.Locale.ROOT, " gate (whole flow projected) x%.2f <= 1.5%n", worst));
+        out.append(String.format(java.util.Locale.ROOT, " gate (local wind solver: front eddy, projection, outflow turned up the face) x%.2f <= 1.5%n", worst));
         System.out.print(out);
         assertTrue(worst <= 1.5, out.toString());
     }

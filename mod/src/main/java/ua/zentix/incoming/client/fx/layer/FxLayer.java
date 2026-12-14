@@ -387,7 +387,7 @@ public final class FxLayer {
         // In-place recompilation can happen outside a resource reload. Stage it on primary frames as well.
         if (!VolumeReload.active() && PallPass.cold()) pall = PallPass.warmupFrame();
         lastQuads = QUADS.size();
-        if (QUADS.size() == 0 && pall == null && !WaterDecal.active() && !hot && !ProbePass.wants()) {
+        if (QUADS.size() == 0 && pall == null && !WaterDecal.active() && !hot && !ProbePass.wants() && !GridPass.wants()) {
             PallPass.reset();
             DustWallPass.idle();
             SeeThrough.drew(false);
@@ -431,6 +431,8 @@ public final class FxLayer {
             LayerTimes.mark(LayerTimes.Pass.HEAT);
             // smoke matter probe (off by default, ProbePass.wants): its matter over the frame, under the quads
             if (ProbePass.wants()) ProbePass.draw(level, scene, VIEW_PROJECTION, view.camera(), view.partial());
+            // smoke probe P1, the matter grid (off by default, GridPass.wants)
+            if (GridPass.wants()) GridPass.draw(level, scene, VIEW_PROJECTION, view.camera(), view.partial());
             // probes — after the pall: its pass lays down the frame's maps and mushroom table, and the probe takes pall
             // and mushroom transmittance
             int seen = PROBES.update(scene, front, pallDrawn, VIEW, e.getProjectionMatrix(), view.pixel());

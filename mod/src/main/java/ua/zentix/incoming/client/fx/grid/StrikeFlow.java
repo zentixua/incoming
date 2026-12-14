@@ -181,6 +181,19 @@ public final class StrikeFlow implements Flow {
         return c;
     }
 
+    /** Blocks the outflow turns up at ({@link #deflectAt}), else null. */
+    MatterGrid.Blocks deflect;
+
+    /**
+     * The strike's ground outflow turns up a block face it meets instead of pushing into it: within a block of a solid
+     * face the outflow's component into the face becomes upward air of the same speed (a wall jet; the outflow is the
+     * blast's own divergent gust, which a mass-consistent projection would reroute through the whole box).
+     */
+    public StrikeFlow deflectAt(MatterGrid.Blocks blocks) {
+        this.deflect = blocks;
+        return this;
+    }
+
     /** Sets the wind among blocks ({@link ProjectedWind}) over the wind law. */
     public StrikeFlow among(Flow ambient) {
         this.ambient = ambient;
@@ -240,8 +253,20 @@ public final class StrikeFlow implements Flow {
         if (r < 1e-9) return;
         double q = r / g[0], depth = Math.max(OUTFLOW_DEPTH, 2 * g[2]);
         double ur = g[1] * (q < 2 ? q : 8 / (q * q)) * Math.exp(-Math.max(0, y - floor) / depth);
-        out[0] += ur * rx / r;
-        out[2] += ur * rz / r;
+        double ox = ur * rx / r, oz = ur * rz / r;
+        if (deflect != null) {
+            int bx = (int) Math.floor(x), by = (int) Math.floor(y), bz = (int) Math.floor(z);
+            if (ox != 0 && deflect.solid((int) Math.floor(x + Math.signum(ox)), by, bz)) {
+                out[1] += Math.abs(ox);
+                ox = 0;
+            }
+            if (oz != 0 && deflect.solid(bx, by, (int) Math.floor(z + Math.signum(oz)))) {
+                out[1] += Math.abs(oz);
+                oz = 0;
+            }
+        }
+        out[0] += ox;
+        out[2] += oz;
     }
 
     @Override
@@ -255,6 +280,11 @@ public final class StrikeFlow implements Flow {
             double k = BETA * v[6] * v[4] * (r < 1 ? 1 : r < 1.5 ? 1 - smooth((r - 1) / 0.5) : 0);
             out[0] += k;
             out[1] += k;
+        }
+        if (ambient instanceof ProjectedWind pw) {
+            double kz = pw.zoneK(x, y, z);
+            out[0] += kz;
+            out[1] += kz;
         }
     }
 
@@ -281,12 +311,27 @@ public final class StrikeFlow implements Flow {
     }
 
     @Override
+    public double maxStrain(double t) {
+        double s = ambient != null ? ambient.maxStrain(t) : 0;
+        // the Hill vortex: |d u_z / dz| and |d u_r / d r| reach 3 w / a; its outer potential flow less
+        if (thermal && t < riseEnd) {
+            double[] v = vortex(t);
+            s += 3 * Math.abs(v[4]) / v[6];
+        }
+        // the outflow: u_r = r / r_g dr_g/dt inside 2 r_g (strain dr_g/dt / r_g), falling outside
+        double[] g = ground(t), g2 = ground(t + 0.5 * TABLE);
+        double a = g[0] > 0 ? Math.max(g[1], 0) / g[0] : 0, b = g2[0] > 0 ? Math.max(g2[1], 0) / g2[0] : 0;
+        return s + Math.max(a, b);
+    }
+
+    @Override
     public double maxDiffusivity(double t, double cell) {
         double k = GROW_H * SCALE_CELLS * cell;
         if (thermal && t < riseEnd) {
             double[] v = vortex(t);
             k += BETA * v[6] * Math.abs(v[4]);
         }
+        if (ambient instanceof ProjectedWind pw) k += pw.kbMax;
         return k;
     }
 }

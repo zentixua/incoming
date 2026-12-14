@@ -21,15 +21,32 @@ import java.util.stream.IntStream;
  * reads only the previous pass's state, so the result does not depend on the brick order or thread count.
  * Minecraft-free; blocks come through {@link Blocks}.
  */
-public final class MatterGrid {
+public final class MatterGrid implements StrikeSource.Sink {
     /** Cells per brick edge, cells per brick. */
     public static final int B = 16, N = B * B * B;
     /** Bins: soot, fine dust, coarse dust. */
     public static final int SOOT = 0, FINE = 1, COARSE = 2, BINS = 3;
     /** Stokes settling speed per bin, m/s (section 3: soot 0, fine 0.003, coarse 0.30). */
     public static final double[] SETTLE = {0, 0.003, 0.30};
-    /** Largest Courant-plus-diffusion number of a sub-step: below 1 keeps the upwind MUSCL scheme positive. */
+    /** Largest diffusion number (2 K h / c^2) of a sub-step: below 1 keeps the explicit face diffusion positive. */
     public static final double CFL = 0.9;
+    /**
+     * Largest Courant number of a sub-step. The advective flux is flux-form semi-Lagrangian (Lin and Rood 1996; Leonard,
+     * Lock and MacVean 1996): a face passes the whole upwind cells its air crosses in the sub-step plus the MUSCL fraction
+     * of the next one, so it stays conservative past Courant 1 and the 20 Hz step needs one or two sub-steps where the
+     * Courant-1 scheme needed 7-9 (gate 4). Reads {@link #APRON} cells from each neighbour brick along the pass.
+     */
+    public static final double COURANT = 3.5;
+    /**
+     * Largest velocity gradient along a pass's axis times the sub-step: a split pass at Courant past 1 drains a cell whose
+     * downstream face moves faster than its upstream one by more than the cell holds (1D divergence), and the clamp
+     * would create matter; 0.5 keeps the line's compression and stretching within a factor two per pass.
+     */
+    public static final double STRAIN = 0.5;
+    /** Cells a pass reads beyond its brick along the axis: the swept whole cells, the fraction's cell and its slope. */
+    public static final int APRON = (int) Math.ceil(COURANT) + 2;
+    /** Cells from a brick face within which matter makes the neighbour brick live for the next pass (matter moves at most this far). */
+    static final int MARGIN = (int) Math.ceil(COURANT) + 1;
     /**
      * Smallest stored extinction, 1/m: below it a cell holds either this or nothing, chosen stochastically with the
      * value's share (unbiased), so the diffusion tail ends and empty bricks free themselves. 1e-6/m over 1 km is tau 0.001.
@@ -37,9 +54,9 @@ public final class MatterGrid {
     public static final float FLOOR = 1e-6f;
     /**
      * Bytes the GPU kernel moves per cell and sub-step: three split passes, each reading the RGBA16F state with its
-     * one-brick apron (x1.42 for 16^3 sim bricks) and writing it once (section 3's ~50 B estimate, recounted).
+     * apron along the pass axis ({@link #APRON} cells each side of 16) and writing it once.
      */
-    public static final double BYTES_PER_CELL_STEP = 3 * (8 * 1.42 + 8);
+    public static final double BYTES_PER_CELL_STEP = 3 * (8 * (B + 2.0 * APRON) / B + 8);
 
     /** Solid blocks (1 m), shared input; cells of other sizes sample the block at their centre. */
     public interface Blocks {
@@ -80,6 +97,7 @@ public final class MatterGrid {
     /** Counters: cell sub-steps (cells in stepped bricks x sub-steps), sub-steps, deposited and floored extinction (m^2), clamped negatives. */
     public long cellSteps, subSteps;
     public double deposited, clamped;
+    private long passCells, passes;
 
     /** Optional open domain (world box x0, y0, z0, x1, y1, z1): no brick outside it, matter crossing its sides leaves. */
     double[] domain;
@@ -171,6 +189,7 @@ public final class MatterGrid {
      * exactly integrated over each cell to 4 sigma; mass that would land in solid cells is put back on the open cells in
      * proportion (no matter is created or lost at blocks).
      */
+    @Override
     public void deposit(double cx, double cy, double cz, double sh, double sv, double[] e) {
         double tot = 0;
         for (double v : e) tot += v;
@@ -229,13 +248,27 @@ public final class MatterGrid {
      * need for the CFL limit (a function of shared inputs only), then the stochastic fp16 rounding.
      */
     public void step(double t, double dt) {
-        double u = flow.maxSpeed(t + 0.5 * dt), k = flow.maxDiffusivity(t + 0.5 * dt, cell);
-        double need = Math.max(u + SETTLE[COARSE], 1e-9) * dt / cell + 2 * k * dt / (cell * cell);
-        int n = Math.max(1, (int) Math.ceil(need / CFL));
+        int n = subStepsOf(flow, t, dt, cell);
         double h = dt / n;
         for (int i = 0; i < n; i++) subStep(t + i * h, h);
         round();
         steps++;
+    }
+
+    /** Sub-steps of a step of {@code dt} s from {@code t} under {@code flow} (shared inputs only: the same on every client). */
+    public static int subStepsOf(Flow flow, double t, double dt, double cell) {
+        double u = flow.maxSpeed(t + 0.5 * dt), k = flow.maxDiffusivity(t + 0.5 * dt, cell);
+        return Math.max(subSteps(u, k, dt, cell), (int) Math.ceil(flow.maxStrain(t + 0.5 * dt) * dt / STRAIN));
+    }
+
+    /** Sub-steps of a step: the Courant number within {@link #COURANT} and the diffusion number within {@link #CFL}. */
+    public static int subSteps(double u, double k, double dt, double cell) {
+        double courant = (u + SETTLE[COARSE]) * dt / cell, diffusion = 2 * k * dt / (cell * cell);
+        // the large-Courant flux takes whole cells exactly; within a cell (Courant below 1) advection and diffusion share
+        // the positivity bound, as in the Courant-1 scheme: n sub-steps hold min(courant / n, 1) + diffusion / n <= CFL
+        int n = Math.max(1, (int) Math.ceil(courant / COURANT));
+        while (Math.min(courant / n, 1) + diffusion / n > CFL) n++;
+        return n;
     }
 
     private void subStep(double t, double h) {
@@ -284,15 +317,26 @@ public final class MatterGrid {
         return e;
     }
 
-    private static int edgeBits(int x, int y, int z) {
+    static int edgeBits(int x, int y, int z) {
         int e = 0;
-        if (x < 2) e |= 1;
-        if (x >= B - 2) e |= 2;
-        if (y < 2) e |= 4;
-        if (y >= B - 2) e |= 8;
-        if (z < 2) e |= 16;
-        if (z >= B - 2) e |= 32;
+        if (x < MARGIN) e |= 1;
+        if (x >= B - MARGIN) e |= 2;
+        if (y < MARGIN) e |= 4;
+        if (y >= B - MARGIN) e |= 8;
+        if (z < MARGIN) e |= 16;
+        if (z >= B - MARGIN) e |= 32;
         return e;
+    }
+
+    /**
+     * Whether a brick can hold matter after a pass along {@code axis}: it has matter, or its neighbour along the axis has
+     * matter within {@link #MARGIN} cells of the face they share (nothing else can reach it in a split pass).
+     */
+    private boolean live(Brick b, int axis) {
+        if (b.any) return true;
+        Brick lo = brick(b.bx - (axis == 0 ? 1 : 0), b.by - (axis == 1 ? 1 : 0), b.bz - (axis == 2 ? 1 : 0));
+        Brick hi = brick(b.bx + (axis == 0 ? 1 : 0), b.by + (axis == 1 ? 1 : 0), b.bz + (axis == 2 ? 1 : 0));
+        return lo != null && lo.any && (lo.edges & (2 << 2 * axis)) != 0 || hi != null && hi.any && (hi.edges & (1 << 2 * axis)) != 0;
     }
 
     /** Whether any brick could receive matter this pass (it has matter or a neighbour with matter). */
@@ -308,11 +352,16 @@ public final class MatterGrid {
     private void pass(int axis, double t, double h) {
         List<Brick> list = sorted();
         boolean[] active = new boolean[list.size()];
-        for (int i = 0; i < active.length; i++) active[i] = live(list.get(i));
+        for (int i = 0; i < active.length; i++) active[i] = live(list.get(i), axis);
         double[] dep = new double[list.size()], clamp = new double[list.size()];
         long cellsNow = 0;
         for (boolean a : active) if (a) cellsNow += N;
-        if (axis == 0) cellSteps += cellsNow;
+        // cell sub-steps: the mean of the three passes' stepped cells
+        passCells += cellsNow;
+        if (++passes % 3 == 0) {
+            cellSteps += passCells / 3;
+            passCells = 0;
+        }
         IntStream.range(0, list.size()).parallel().forEach(i -> {
             Brick b = list.get(i);
             if (!active[i]) {
@@ -337,8 +386,9 @@ public final class MatterGrid {
     private double[] passBrick(Brick b, int axis, double t, double h) {
         Brick lo = brick(b.bx - (axis == 0 ? 1 : 0), b.by - (axis == 1 ? 1 : 0), b.bz - (axis == 2 ? 1 : 0));
         Brick hi = brick(b.bx + (axis == 0 ? 1 : 0), b.by + (axis == 1 ? 1 : 0), b.bz + (axis == 2 ? 1 : 0));
-        float[] line = new float[B + 4];
-        boolean[] sol = new boolean[B + 4];
+        final int a = APRON, len = B + 2 * a;
+        float[] line = new float[len];
+        boolean[] sol = new boolean[len];
         double[] u = new double[B + 1], k = new double[B + 1], f = new double[B + 1], vel = new double[3], dif = new double[2];
         double c = cell, vol = c * c * c, dep = 0, clamp = 0, span = B * c;
         Flow flow = this.flow.near(b.bx * span - c, b.by * span - c, b.bz * span - c, (b.bx + 1) * span + c, (b.by + 1) * span + c, (b.bz + 1) * span + c, t);
@@ -346,50 +396,38 @@ public final class MatterGrid {
         boolean any = false;
         for (int a1 = 0; a1 < B; a1++)
             for (int a2 = 0; a2 < B; a2++) {
-                // solids along the line (two apron cells from each neighbour; a missing brick is open and empty)
-                for (int j = -2; j < B + 2; j++) sol[j + 2] = solidAt(b, lo, hi, axis, j, a1, a2);
+                // solids along the line (APRON cells from each neighbour; a missing brick is open and empty)
+                for (int j = -a; j < B + a; j++) sol[j + a] = solidAt(b, lo, hi, axis, j, a1, a2);
                 // face velocities and diffusivities: face f lies between cells f-1 and f
                 for (int fc = 0; fc <= B; fc++) {
                     double[] p = facePoint(b, axis, fc, a1, a2);
                     flow.velocity(p[0], p[1], p[2], t, vel);
                     flow.diffusivity(p[0], p[1], p[2], t, c, dif);
-                    boolean wall = sol[fc + 1] || sol[fc + 2];
+                    boolean wall = sol[fc + a - 1] || sol[fc + a];
                     u[fc] = wall ? 0 : vel[axis];
                     k[fc] = wall ? 0 : axis == 1 ? dif[1] : dif[0];
                 }
                 for (int s = 0; s < BINS; s++) {
-                    for (int j = -2; j < B + 2; j++) line[j + 2] = valueAt(b, lo, hi, axis, s, j, a1, a2);
-                    double vs = axis == 1 ? SETTLE[s] : 0;
-                    for (int fc = 0; fc <= B; fc++) {
-                        int l = fc + 1, r = fc + 2;
-                        if (sol[l] && sol[r]) {
-                            f[fc] = 0;
-                            continue;
-                        }
-                        if (sol[l] || sol[r]) {
-                            // settling onto an upward solid face deposits; nothing else crosses a solid face
-                            f[fc] = vs > 0 && sol[l] ? -vs * h / c * line[r] : 0;
-                            continue;
-                        }
-                        double nu = (u[fc] - vs) * h / c, flux;
-                        if (nu > 0) {
-                            double dl = sol[l - 1] ? 0 : line[l] - line[l - 1], dr = line[r] - line[l];
-                            flux = nu * (line[l] + 0.5 * (1 - nu) * vanLeer(dl, dr));
-                        } else if (nu < 0) {
-                            double dl = line[r] - line[l], dr = sol[r + 1] ? 0 : line[r + 1] - line[r];
-                            flux = nu * (line[r] - 0.5 * (1 + nu) * vanLeer(dl, dr));
-                        } else flux = 0;
-                        f[fc] = flux - k[fc] * h / (c * c) * (line[r] - line[l]);
+                    boolean empty = true;
+                    for (int j = -a; j < B + a; j++) {
+                        line[j + a] = valueAt(b, lo, hi, axis, s, j, a1, a2);
+                        empty &= line[j + a] == 0;
                     }
+                    if (empty) {
+                        for (int j = 0; j < B; j++) b.next[s * N + cellIndex(axis, j, a1, a2)] = 0;
+                        continue;
+                    }
+                    double vs = axis == 1 ? SETTLE[s] : 0;
+                    for (int fc = 0; fc <= B; fc++) f[fc] = faceFlux(line, sol, fc + a, (u[fc] - vs) * h / c, k[fc] * h / (c * c), vs * h / c);
                     for (int j = 0; j < B; j++) {
                         int i = cellIndex(axis, j, a1, a2);
-                        if (sol[j + 2]) {
+                        if (sol[j + a]) {
                             b.next[s * N + i] = 0;
                             continue;
                         }
-                        double v = line[j + 2] - (f[j + 1] - f[j]);
+                        double v = line[j + a] - (f[j + 1] - f[j]);
                         // settled matter leaving through this cell's lower face into a solid cell is deposited (counted once, here)
-                        if (axis == 1 && sol[j + 1] && f[j] < 0) dep += -f[j] * vol;
+                        if (axis == 1 && sol[j + a - 1] && f[j] < 0) dep += -f[j] * vol;
                         if (v < 0) {
                             clamp += -v * vol;
                             v = 0;
@@ -406,6 +444,54 @@ public final class MatterGrid {
         b.any = any;
         b.edges = edges;
         return new double[] {dep, clamp};
+    }
+
+    /**
+     * Flux through the face between {@code line[r - 1]} and {@code line[r]} (cell units, positive toward r): flux-form
+     * semi-Lagrangian advection at Courant number {@code nu} (the whole upwind cells the air crosses, stopping at a solid
+     * cell, plus the MUSCL van Leer fraction of the next), minus the diffusion number {@code kd} times the jump. A solid
+     * cell on either side passes nothing but settling ({@code vs}, Courant units) onto an upward solid face, which deposits.
+     * The GPU kernel ({@code grid/transport.comp}) mirrors this line for line.
+     */
+    static double faceFlux(float[] line, boolean[] sol, int r, double nu, double kd, double vs) {
+        int l = r - 1;
+        // the flow's bound sets the sub-steps, so |nu| <= COURANT; the clamp only keeps reads inside the apron
+        nu = Math.max(-(APRON - 2), Math.min(APRON - 2, nu));
+        if (sol[l] && sol[r]) return 0;
+        if (sol[l] || sol[r]) return vs > 0 && sol[l] ? -vs * line[r] : 0;
+        double flux = 0;
+        if (nu > 0) {
+            int n = (int) Math.floor(nu);
+            double fr = nu - n;
+            int cIdx = l;
+            for (int m = 0; m < n; m++, cIdx--) {
+                if (sol[cIdx]) {
+                    fr = 0;
+                    break;
+                }
+                flux += line[cIdx];
+            }
+            if (fr > 0 && !sol[cIdx]) {
+                double dl = sol[cIdx - 1] ? 0 : line[cIdx] - line[cIdx - 1], dr = sol[cIdx + 1] ? 0 : line[cIdx + 1] - line[cIdx];
+                flux += fr * (line[cIdx] + 0.5 * (1 - fr) * vanLeer(dl, dr));
+            }
+        } else if (nu < 0) {
+            int n = (int) Math.floor(-nu);
+            double fr = -nu - n;
+            int cIdx = r;
+            for (int m = 0; m < n; m++, cIdx++) {
+                if (sol[cIdx]) {
+                    fr = 0;
+                    break;
+                }
+                flux -= line[cIdx];
+            }
+            if (fr > 0 && !sol[cIdx]) {
+                double dl = sol[cIdx - 1] ? 0 : line[cIdx] - line[cIdx - 1], dr = sol[cIdx + 1] ? 0 : line[cIdx + 1] - line[cIdx];
+                flux -= fr * (line[cIdx] - 0.5 * (1 - fr) * vanLeer(dl, dr));
+            }
+        }
+        return flux - kd * (line[r] - line[l]);
     }
 
     static double vanLeer(double a, double b) {

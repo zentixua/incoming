@@ -19,6 +19,14 @@ public interface Flow {
     double maxDiffusivity(double t, double cell);
 
     /**
+     * Upper bound of a velocity gradient along its own axis (|du/dx|, 1/s) anywhere at time t: a split pass compresses or
+     * stretches a line by it, so the large-Courant scheme keeps it times the sub-step within {@link MatterGrid#STRAIN}.
+     */
+    default double maxStrain(double t) {
+        return 0;
+    }
+
+    /**
      * This flow restricted to the box [x0, x1] x [y0, y1] x [z0, z1] at time t: the same values inside it, possibly
      * cheaper (a raid's flow keeps only the strikes that reach the box). The grid asks once per brick and pass.
      */

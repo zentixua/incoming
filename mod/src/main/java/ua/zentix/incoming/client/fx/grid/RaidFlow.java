@@ -72,6 +72,20 @@ public final class RaidFlow implements Flow {
     }
 
     @Override
+    public double maxStrain(double t) {
+        double a = 0, b = 0;
+        for (Member m : members) {
+            if (t < m.born) continue;
+            double v = m.flow.maxStrain(t - m.born);
+            if (v > a) {
+                b = a;
+                a = v;
+            } else if (v > b) b = v;
+        }
+        return a + b;
+    }
+
+    @Override
     public double maxDiffusivity(double t, double cell) {
         double k = 0;
         for (Member m : members) if (t >= m.born) k = Math.max(k, m.flow.maxDiffusivity(t - m.born, cell));

@@ -46,6 +46,11 @@ public final class GridStrike {
 
     /** Cell size the level rule gives at age t, m. */
     public double cellAt(double t) {
+        return cellAt(flow, t, young, minCell, maxCell);
+    }
+
+    /** The level rule for a strike's flow at age t (the game's grids use it too: {@link GridProbe}). */
+    public static double cellAt(StrikeFlow flow, double t, int young, double minCell, double maxCell) {
         double c = Math.max(minCell, FINEST);
         while (c * 2 * StrikeFlow.SCALE_CELLS <= flow.scale(t)) c *= 2;
         if (t < ProbeSeeds.end(flow.m)) for (int i = 0; i < young; i++) c *= 2;
@@ -78,7 +83,9 @@ public final class GridStrike {
             if (age < youngEnd) {
                 double u = flow.maxSpeed(age) + MatterGrid.SETTLE[MatterGrid.COARSE], k = flow.maxDiffusivity(age, grid.cell);
                 double c = grid.cell;
-                dt = MatterGrid.CFL / (Math.max(u, 1e-9) / c + 2 * k / (c * c));
+                dt = Math.min(MatterGrid.COURANT * c / Math.max(u, 1e-9), MatterGrid.CFL * c * c / Math.max(2 * k, 1e-9));
+                while (dt > STEP && MatterGrid.subSteps(u, k, dt, c) > 1) dt -= STEP;
+                dt = Math.min(dt, MatterGrid.STRAIN / Math.max(flow.maxStrain(age), 1e-9));
                 dt = Math.max(STEP, Math.floor(dt / STEP) * STEP);
                 dt = Math.min(dt, youngEnd - age);
             } else dt = OLD_STEP;
