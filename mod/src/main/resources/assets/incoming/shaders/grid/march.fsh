@@ -47,11 +47,38 @@ int slotAt(int g, vec3 p, out vec3 local) {
     return map[gr.box.w + b.x + gr.box.x * (b.y + gr.box.y * b.z)] - 1;
 }
 
-vec3 sampleSlot(int g, int s, vec3 local) {
-    vec3 base = vec3(float(s % 16), float((s / 16) % 16), float(s / 256)) * 16.0;
-    vec3 tc = (base + clamp(local, vec3(0.5), vec3(15.5))) / ATLAS;
-    if (grids[g].info.x == 0) return texture(Pool0, tc).xyz;
-    return texture(Pool1, tc).xyz;
+vec3 fetchCell(int g, ivec3 cc) {
+    Grid gr = grids[g];
+    ivec3 b = ivec3(floor(vec3(cc) / 16.0));
+    if (any(lessThan(b, ivec3(0))) || any(greaterThanEqual(b, gr.box.xyz))) return vec3(0.0);
+    int s = map[gr.box.w + b.x + gr.box.x * (b.y + gr.box.y * b.z)] - 1;
+    if (s < 0) return vec3(0.0);
+    ivec3 at = ivec3(s % 16, (s / 16) % 16, s / 256) * 16 + (cc - b * 16);
+    if (gr.info.x == 0) return texelFetch(Pool0, at, 0).xyz;
+    return texelFetch(Pool1, at, 0).xyz;
+}
+
+// trilinear between cell centres; within half a cell of a brick face the neighbour brick's cells take part (8 fetches): a
+// clamped read there stepped between the two bricks' edge cells, and a ray running along a face near the eye drew the step
+// as a line through the cloud
+vec3 sampleSlot(int g, int s, vec3 local, vec3 p) {
+    if (all(greaterThanEqual(local, vec3(0.5))) && all(lessThanEqual(local, vec3(15.5)))) {
+        vec3 base = vec3(float(s % 16), float((s / 16) % 16), float(s / 256)) * 16.0;
+        vec3 tc = (base + local) / ATLAS;
+        if (grids[g].info.x == 0) return texture(Pool0, tc).xyz;
+        return texture(Pool1, tc).xyz;
+    }
+    vec3 q = (p - grids[g].origin.xyz) / grids[g].origin.w - 0.5;
+    vec3 fl = floor(q);
+    vec3 f = q - fl;
+    ivec3 i0 = ivec3(fl);
+    vec3 v = vec3(0.0);
+    for (int n = 0; n < 8; n++) {
+        ivec3 o = ivec3(n & 1, (n >> 1) & 1, (n >> 2) & 1);
+        vec3 w3 = mix(1.0 - f, f, vec3(o));
+        v += w3.x * w3.y * w3.z * fetchCell(g, i0 + o);
+    }
+    return v;
 }
 
 // presentation: billows. The drawn detail on a grid's smooth matter at p (eye-relative), as a factor of mean about one: two
@@ -99,7 +126,7 @@ vec3 matterAt(vec3 p, vec3 dir, out float cell, out float skip) {
         float c = grids[g].origin.w;
         cell = min(cell, c);
         if (s >= 0) {
-            vec3 v = sampleSlot(g, s, local) * grids[g].phase.w;
+            vec3 v = sampleSlot(g, s, local, p) * grids[g].phase.w;
             if (gFoot > 0.0 && v.x + v.y + v.z > 0.0) v *= detail(g, p, gFoot);
             m += v;
             skip = 0.0;
