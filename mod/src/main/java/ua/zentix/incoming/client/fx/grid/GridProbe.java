@@ -110,6 +110,8 @@ public final class GridProbe {
         /** Sub-steps of the last step (the allocation margin of the next). */
         int lastSubs = 1;
         boolean emptyOnce;
+        /** Age at which the ball was first seen dark (NaN while it is there). */
+        double ballGone = Double.NaN;
 
         Live(long id, long born, long gameAtBorn, CloudModel model, ProbeSeeds.Look look, double x, double y, double z, double floor, double sea) {
             this.id = id;
@@ -218,20 +220,13 @@ public final class GridProbe {
         MARCHED.addAll(ids);
     }
 
-    /** Glow share below which the grid takes the cloud over, fading in as the ball's glow falls to zero. */
-    static final double HANDOFF_GLOW = 0.1;
-    private static double sky = 1;
-
-    /** The frame's sky light on a white wall (noon 1), for the glowing ball's share ({@code FarBlasts.heroes}). */
-    public static void sky(double s) {
-        sky = s;
-    }
-
+    /** Crossfade (s) from the young cloud to the grid once the ball has gone dark. */
+    static final double HANDOFF_FADE = 1.0;
     /**
      * The young cloud's drawn share of strike {@code id}'s own smoke and dust: 1 while the grid does not draw it, and while
-     * its ball glows (the glowing ball is the fire body, which only the young cloud draws: the grid's cloud alone dropped
-     * the fireball at 1 s), then down to 0 as the glow share falls under {@link #HANDOFF_GLOW} (a crossfade; the grid draws
-     * 1 - keep).
+     * its ball is there ({@link CloudModel#ballRadius} above zero: the ball is the fire body, which only the young cloud
+     * draws; the grid's cloud alone dropped the fireball at 0.75 s, and a glow-share threshold let go of it too early by
+     * day), then down to 0 over {@link #HANDOFF_FADE} (a crossfade; the grid draws 1 - keep).
      */
     public static double keep(long id) {
         return ON && MARCHED.contains(id) ? handoff(id) : 1;
@@ -242,8 +237,12 @@ public final class GridProbe {
         if (!ON || !drawing || !DRAWN.contains(id)) return 1;
         Live l = LIVE.get(id);
         if (l == null) return 1;
-        double glow = CloudModel.glowShare(l.model.kelvin(l.age), sky);
-        return Math.clamp(glow / HANDOFF_GLOW, 0, 1);
+        if (l.model.ballRadius(l.age) > 0) {
+            l.ballGone = Double.NaN;
+            return 1;
+        }
+        if (Double.isNaN(l.ballGone)) l.ballGone = l.age;
+        return Math.clamp(1 - (l.age - l.ballGone) / HANDOFF_FADE, 0, 1);
     }
 
     public static boolean any() {
