@@ -63,6 +63,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--sheet", help="seconds for a still sheet (out .jpg) instead of a clip")
     ap.add_argument("--scale", type=float, default=None, help="pane size against the frame (default: sheet 0.5, clip 1 for two panes, 0.5 for more)")
     ap.add_argument("--seconds-unit", default="s", help="unit after the effect second in the corner (Russian clips: с)")
+    ap.add_argument("--from", dest="start", type=float, default=None, help="first second of a clip (cut a defective opening frame)")
     ap.add_argument("--fps", type=float, default=10)
     ap.add_argument("--crf", type=int, default=14)
     a = ap.parse_args(argv)
@@ -77,7 +78,8 @@ def main(argv: list[str] | None = None) -> int:
         a.scale = 0.5 if a.sheet or len(dirs) > 2 else 1.0
     if a.sheet:
         return sheet(a, takes, labels)
-    seconds = sorted(s for s in takes[0] if all(any(abs(s - r) <= 0.03 for r in t) for t in takes[1:]))
+    seconds = sorted(s for s in takes[0] if all(any(abs(s - r) <= 0.03 for r in t) for t in takes[1:])
+                     and (a.start is None or s >= a.start - 1e-6))
     if not seconds:
         raise SystemExit("no common seconds")
     report = check(takes, labels, seconds)
