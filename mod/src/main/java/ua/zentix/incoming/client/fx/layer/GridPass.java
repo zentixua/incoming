@@ -19,12 +19,14 @@ import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL20;
+import org.lwjgl.opengl.GL21;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.opengl.GL43;
 import org.lwjgl.system.MemoryUtil;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.fx.grid.GridGpu;
 import ua.zentix.incoming.client.fx.grid.GridProbe;
+import ua.zentix.incoming.client.fx.probe.ProbeMath;
 
 /**
  * Probe P1's renderer, only with {@link GridProbe#ON}: steps the strikes' grids to the frame ({@link GridProbe#advance}),
@@ -37,14 +39,18 @@ public final class GridPass {
 
     /** Grids drawn at most (the nearest). */
     static final int MAX_GRIDS = 32;
+    /** Floats per grid in the march's table ({@code march.fsh} {@code Grid}). */
+    private static final int GRID_FLOATS = 24;
+    /** The detail noise's period divides this: the eye's position modulo it keeps the noise's world anchor in float range. */
+    private static final double NOISE_WRAP = 4096;
     private static boolean failed, ready;
-    private static int march, resolve, composite, vao, quad, gridBuf, mapBuf;
+    private static int march, resolve, composite, vao, quad, gridBuf, mapBuf, noise;
     private static int marchFbo, resolveFbo, marchColor, marchStats, w2, h2;
     private static final int[] history = new int[2];
     private static int historyAt;
     private static boolean historyValid;
     private static final Matrix4f PREV = new Matrix4f();
-    private static Vec3 prevEye = Vec3.ZERO;
+    private static Vec3 prevEye = Vec3.ZERO, drawEye = Vec3.ZERO;
     private static long frames;
     private static final ProbePass.Timer MARCH = new ProbePass.Timer();
     private static long lastSecond;
@@ -70,6 +76,7 @@ public final class GridPass {
             }
             Minecraft mc = Minecraft.getInstance();
             ensureTargets(Math.max(1, mc.getMainRenderTarget().width / 2), Math.max(1, mc.getMainRenderTarget().height / 2));
+            drawEye = eye;
             int count = upload(eye);
             GridProbe.drawing(true);
             if (count == 0) {
@@ -120,7 +127,7 @@ public final class GridPass {
 
     /** Grid table and brick maps of the nearest grids, eye-relative; returns the count. */
     private static int upload(Vec3 eye) {
-        record G(double d, int parity, double cell, int[] min, int[] size, int[] map, float[] dust, int bricks) {}
+        record G(double d, int parity, double cell, int[] min, int[] size, int[] map, float[] dust, int bricks, double[] detail) {}
         List<G> list = new ArrayList<>();
         for (var l : GridProbe.live()) {
             if (l.bricks().isEmpty() || GridProbe.keep(l.id()) > 0) continue;
@@ -141,12 +148,12 @@ public final class GridPass {
             double span = 16 * l.cell();
             double cx = (mn[0] + 0.5 * size[0]) * span - eye.x, cy = (mn[1] + 0.5 * size[1]) * span - eye.y, cz = (mn[2] + 0.5 * size[2]) * span - eye.z;
             float[] dust = {l.look().dustR(), l.look().dustG(), l.look().dustB()};
-            list.add(new G(Math.sqrt(cx * cx + cy * cy + cz * cz), l.parity(), l.cell(), mn, size, map, dust, l.bricks().size()));
+            list.add(new G(Math.sqrt(cx * cx + cy * cy + cz * cz), l.parity(), l.cell(), mn, size, map, dust, l.bricks().size(), l.detail()));
         }
         list.sort((a, b) -> Double.compare(a.d, b.d));
         int n = Math.min(MAX_GRIDS, list.size());
         if (n == 0) return 0;
-        FloatBuffer gb = MemoryUtil.memAllocFloat(n * 12);
+        FloatBuffer gb = MemoryUtil.memAllocFloat(n * GRID_FLOATS);
         int total = 0;
         for (int i = 0; i < n; i++) total += list.get(i).map.length;
         IntBuffer mb = MemoryUtil.memAllocInt(Math.max(1, total));
@@ -159,6 +166,10 @@ public final class GridPass {
             gb.put((float) (g.min[0] * span - eye.x)).put((float) (g.min[1] * span - eye.y)).put((float) (g.min[2] * span - eye.z)).put((float) g.cell);
             gb.put(Float.intBitsToFloat(g.size[0])).put(Float.intBitsToFloat(g.size[1])).put(Float.intBitsToFloat(g.size[2])).put(Float.intBitsToFloat(off));
             gb.put(Float.intBitsToFloat(g.parity)).put(0f).put(0f).put(0f);
+            double[] t = g.detail;
+            gb.put((float) (t[0] - eye.x)).put((float) (t[1] - eye.y)).put((float) (t[2] - eye.z)).put((float) t[3]);
+            gb.put((float) t[4]).put((float) t[5]).put((float) t[6]).put((float) t[7]);
+            gb.put((float) t[8]).put((float) t[9]).put((float) t[10]).put(0f);
             mb.put(g.map);
             off += g.map.length;
             for (int c = 0; c < 3; c++) DUST[c] += g.dust[c] * g.bricks;
@@ -185,6 +196,11 @@ public final class GridPass {
         bind2D(0, scene, "Depth", march);
         bind3D(10, GridGpu.POOL[0], "Pool0", march);
         bind3D(11, GridGpu.POOL[1], "Pool1", march);
+        bind3D(12, noise, "Noise", march);
+        Vec3 e = drawEye;
+        GL20.glUniform3f(loc(march, "EyeWrap"), (float) Math.floorMod((long) Math.floor(e.x), (long) NOISE_WRAP) + (float) (e.x - Math.floor(e.x)),
+                (float) Math.floorMod((long) Math.floor(e.y), (long) NOISE_WRAP) + (float) (e.y - Math.floor(e.y)),
+                (float) Math.floorMod((long) Math.floor(e.z), (long) NOISE_WRAP) + (float) (e.z - Math.floor(e.z)));
         GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, 10, gridBuf);
         GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, 11, mapBuf);
         GL20.glUniform1i(loc(march, "GridCount"), count);
@@ -203,7 +219,7 @@ public final class GridPass {
         GL20.glUniform4f(loc(march, "AirFog"), a[7], a[8], a[9], a[10]);
         GL20.glUniform1f(loc(march, "Shown"), 1);
         drawQuad();
-        unbind3D(10, 11);
+        unbind3D(10, 11, 12);
     }
 
     private static void resolvePass(Matrix4f inv, Vec3 eye) {
@@ -238,6 +254,14 @@ public final class GridPass {
             march = program(ProbePass.text("quad.vsh"), gridText("march.fsh").replace("#include common", common), "march.fsh");
             resolve = program(ProbePass.text("quad.vsh"), ProbePass.text("resolve.fsh"), "resolve.fsh");
             composite = program(ProbePass.text("quad.vsh"), ProbePass.text("composite.fsh"), "composite.fsh");
+            // the frame may leave unpack offsets set (texture uploads set row length and skips): the noise reads from zero
+            for (int u : new int[] {GL11.GL_UNPACK_ROW_LENGTH, GL11.GL_UNPACK_SKIP_ROWS, GL11.GL_UNPACK_SKIP_PIXELS, GL12.GL_UNPACK_IMAGE_HEIGHT,
+                    GL12.GL_UNPACK_SKIP_IMAGES})
+                GlStateManager._pixelStore(u, 0);
+            GL15.glBindBuffer(GL21.GL_PIXEL_UNPACK_BUFFER, 0);
+            noise = ProbePass.noiseTexture(ProbeMath.noise());
+            int err = GL11.glGetError();
+            if (err != 0) Incoming.LOG.warn("[smoke-grid] noise upload: GL error {}", err);
             vao = GL30.glGenVertexArrays();
             GlStateManager._glBindVertexArray(vao);
             quad = GL15.glGenBuffers();

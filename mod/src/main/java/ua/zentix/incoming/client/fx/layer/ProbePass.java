@@ -979,7 +979,7 @@ public final class ProbePass {
     }
 
     /** The probe's tiling value noise ({@link ProbeMath#noise}), R8. */
-    private static int noiseTexture(byte[] v) {
+    static int noiseTexture(byte[] v) {
         int n = ProbeMath.NOISE_N;
         ByteBuffer b = MemoryUtil.memAlloc(v.length);
         b.put(v).flip();

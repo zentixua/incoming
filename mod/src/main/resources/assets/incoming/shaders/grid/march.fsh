@@ -7,10 +7,15 @@
 uniform sampler2D Depth;      // world distance along the view axis, m (sky 1e9)
 uniform sampler3D Pool0;      // the pool's two copies: RGBA16F soot, fine, coarse extinction (1/m), 256^3
 uniform sampler3D Pool1;
+uniform sampler3D Noise;      // the probe's tiling value noise, 32^3 (eight features per tile)
+uniform vec3 EyeWrap;         // the eye's world position modulo 4096 m (every noise period divides it)
 struct Grid {
     vec4 origin;              // the box's first cell corner relative to the eye (m), cell (m)
     ivec4 box;                // box size in bricks, offset into the map
     ivec4 info;               // pool copy, 0, 0, 0
+    vec4 cap;                 // detail frame: the thermal's centre relative to the eye (m), radius (m)
+    vec4 move;                // its translation x, z (m/s), its rise since phase 0 and phase 1 began (m)
+    vec4 phase;               // phase 0 and 1 ages (s), phase 0's weight, 0
 };
 layout(std430, binding = 10) readonly buffer Grids { Grid grids[]; };
 layout(std430, binding = 11) readonly buffer Map { int map[]; };         // slot + 1 per brick of each box (0: none)
@@ -49,6 +54,38 @@ vec3 sampleSlot(int g, int s, vec3 local) {
     return texture(Pool1, tc).xyz;
 }
 
+// presentation: billows. The drawn detail on a grid's smooth matter at p (eye-relative), as a factor of mean about one: two
+// octaves anchored to the grid's own cell c (features 4 c and c, so an old coarse cloud carries structure at its own scale),
+// each faded out where it is finer than the pixel's footprint foot (m). The noise rides with the matter in closed form, the
+// same on every client: the wind drift of the thermal's translation, plus the thermal's rise near the cap, as two phases that
+// restart in turn and crossfade (flow noise: a stored, advected reference winds into spirals). Nothing is stored.
+float detail(int g, vec3 p, float foot) {
+    Grid gr = grids[g];
+    float c = gr.origin.w;
+    float fa = smoothstep(1.0, 2.0, 4.0 * c / max(foot, 1.0e-3));
+    float fb = smoothstep(1.0, 2.0, c / max(foot, 1.0e-3));
+    if (fa <= 0.0) return 1.0;
+    vec3 d = p - gr.cap.xyz;
+    float nearCap = exp(-dot(d, d) / max(2.25 * gr.cap.w * gr.cap.w, 1.0e-3));
+    vec3 world = p + EyeWrap;
+    float v = 0.0;
+    for (int i = 0; i < 2; i++) {
+        float age = i == 0 ? gr.phase.x : gr.phase.y;
+        float rise = i == 0 ? gr.move.z : gr.move.w;
+        float wgt = i == 0 ? gr.phase.z : 1.0 - gr.phase.z;
+        vec3 q = world - vec3(gr.move.x * age, nearCap * rise, gr.move.y * age) + float(i) * vec3(17.3, 5.1, 11.7) * c;
+        float a = texture(Noise, q / (32.0 * c)).r - 0.5;
+        float b = texture(Noise, q / (8.0 * c) + vec3(0.41, 0.17, 0.83)).r - 0.5;
+        v += wgt * (fa * a + 0.5 * fb * b);
+    }
+    // the crossfade halves the variance at mid-blend: restore it (two independent phases, weights w and 1 - w)
+    float w0 = gr.phase.z;
+    v /= sqrt(max(w0 * w0 + (1.0 - w0) * (1.0 - w0), 0.5));
+    return max(1.0 + 2.4 * v, 0.0);
+}
+
+float gFoot = 0.0;            // the pixel footprint at the current sample (m); 0: no detail (light taps)
+
 // matter at p (eye-relative): soot, fine, coarse extinction summed over the grids; finest cell there and the distance along
 // dir to the nearest brick or box edge where nothing holds matter (0 where matter is)
 vec3 matterAt(vec3 p, vec3 dir, out float cell, out float skip) {
@@ -62,7 +99,9 @@ vec3 matterAt(vec3 p, vec3 dir, out float cell, out float skip) {
         float c = grids[g].origin.w;
         cell = min(cell, c);
         if (s >= 0) {
-            m += sampleSlot(g, s, local);
+            vec3 v = sampleSlot(g, s, local);
+            if (gFoot > 0.0 && v.x + v.y + v.z > 0.0) v *= detail(g, p, gFoot);
+            m += v;
             skip = 0.0;
         } else {
             // out of this brick along dir
@@ -111,6 +150,10 @@ void main() {
     }
     t1 = min(t1, tScene);
     float jitter = fract(ign(gl_FragCoord.xy) + Frame * 0.618034);
+    // one half-resolution pixel's angle (rad): the footprint per metre along the ray
+    vec2 px = 2.0 / vec2(textureSize(Depth, 0));
+    vec4 far2 = InvViewProj * vec4((uv + vec2(0.0, px.y)) * 2.0 - 1.0, 1.0, 1.0);
+    float pixelAngle = length(normalize(far2.xyz / far2.w) - dir);
     float T = 1.0;
     vec3 L = vec3(0.0);
     float H = 0.0;
@@ -142,12 +185,15 @@ void main() {
             t += max(skip, 0.25 * cell);
             continue;
         }
-        float dt = min(cell, t1 - t);
+        // steps of 0.6 cell: the detail's finest octave (features of a cell) is read twice a feature with the jitter
+        float dt = min(0.6 * cell, t1 - t);
         float ts = t + dt * jitter;
         vec3 p = dir * ts;
         float c2;
         float s2;
+        gFoot = max(ts * pixelAngle, 1.0e-3);
         vec3 m = matterAt(p, dir, c2, s2);
+        gFoot = 0.0;
         float ext = m.x + m.y + m.z;
         float tau = ext * dt;
         if (tau > 0.0) {

@@ -144,6 +144,30 @@ public final class GridProbe {
             return look;
         }
 
+        /**
+         * The drawn detail's frame (presentation: billows; the grid's matter and where it is stay the transport's): the
+         * thermal's centre (world) and radius, its translation, and for the two flow-noise phases ({@code grid/march.fsh}
+         * {@code detail}) each phase's age and the centre's rise since that phase began, and phase 0's weight: cx, cy, cz,
+         * r, vx, vz, rise0, rise1, age0, age1, weight0. The phase period grows with age, 3 s + age / 2 (3 s young, 30 s
+         * after a minute: below half a vortex turn), through the phase 2 ln(1 + age / 6), so it never jumps.
+         */
+        public double[] detail() {
+            double[] v = flow.vortex(age);
+            double[] out = new double[11];
+            System.arraycopy(v, 0, out, 0, 3);
+            out[3] = v[6];
+            out[4] = v[3];
+            out[5] = v[5];
+            double phase = 2 * Math.log1p(age / 6);
+            for (int i = 0; i < 2; i++) {
+                double u = (phase + 0.5 * i) % 1.0, began = Math.max(0, 6 * (Math.exp((phase - u) / 2) - 1));
+                out[6 + i] = v[1] - flow.vortex(began)[1];
+                out[8 + i] = age - began;
+            }
+            out[10] = 1 - Math.abs(2 * (phase % 1.0) - 1);
+            return out;
+        }
+
         /** Brick key ({@link #brickOf}) to pool slot. */
         public Map<Long, Integer> bricks() {
             return bricks;
