@@ -165,6 +165,14 @@ final class Sandbox {
     private static final double SOFT_START_RATE = 2;
     private double paceRate = 20, paceFrameS;
     /**
+     * CPU renderer within {@link #PACE_LEAD} of a due frame: the world is frozen and stepped one tick per rendered frame,
+     * the next step only once the last one has reached the client ({@link #stepSent}). A rate alone could not hold it:
+     * a matter grid frame took 47 s on llvmpipe, every tick of it ran before the next render, and a frame meant for
+     * 0.75 s landed at 1.42 s.
+     */
+    private boolean stepping;
+    private int stepSent = Integer.MIN_VALUE;
+    /**
      * Sound-only take ({@code shots <name> none… <s>}): nobody looks at its frames, yet llvmpipe drew full 1280×720 frames
      * at 4–5 cores the whole take (a GPU client spends 1.6 cores on unlimited frames). The window shrinks to {@link #QUIET_W}×{@link #QUIET_H} and the
      * frame limit drops to {@link #QUIET_FPS} (standard window and {@code maxFps} options) until the take ends; sound is
@@ -370,6 +378,8 @@ final class Sandbox {
         }
         // effect clocks are world ticks: paused (resource reload, menu), effects stand still and frames wait
         if (mc.isPaused()) return;
+        // a frozen world between steps: effects stand still (ClientTicks), so the effect clock does too
+        if (stepping && !ua.zentix.incoming.client.ClientTicks.runs()) return;
         tick++;
         for (var it = also.iterator(); it.hasNext(); ) {
             Object[] a = it.next();
@@ -790,6 +800,7 @@ final class Sandbox {
                 p.getX() + half, GROUND, p.getZ() + half));
         effectTick = -1;
         capture = null;
+        if (stepping) pace(20);
         // effects that clear first (nuke … near) keep an armed sound-only take quiet
         if (armed == null) quiet(false);
     }
@@ -1788,7 +1799,8 @@ final class Sandbox {
     private void onFrame(RenderFrameEvent.Post e) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || !ready) return;
-        float partial = e.getPartialTick().getGameTimeDeltaPartialTick(true);
+        // stepped frames sit on whole ticks: the live partial keeps cycling while the world is frozen
+        float partial = stepping ? 0 : e.getPartialTick().getGameTimeDeltaPartialTick(true);
         if (overlay) drawOverlay(mc, partial);
         long now = System.nanoTime();
         if (now < traceUntil && mc.player != null) {
@@ -1811,6 +1823,7 @@ final class Sandbox {
             // far from the next frame the world runs at full rate: pacing a whole 130 s take on llvmpipe (1–3 frames/s
             // with a mushroom in view) stretches it to tens of minutes; the last PACE_LEAD seconds settle the rate
             if (effectTick + Math.round(t * 20) - tick > PACE_LEAD * 20) pace(20);
+            else if (Boolean.TRUE.equals(soft)) step();
             else paceFrame();
             return;
         }
@@ -1834,7 +1847,22 @@ final class Sandbox {
                 ua.zentix.incoming.client.nuclear.NukePall.describe(), ua.zentix.incoming.client.fx.smoke.SmokeGrid.describeSources());
         cap.next++;
         if (cap.next >= cap.times.length) pace(20);
+        else if (Boolean.TRUE.equals(soft)) step();
         else paceFrame();
+    }
+
+    /** One world tick for this frame on the CPU renderer ({@link #stepping}); the world freezes on the first call. */
+    private void step() {
+        if (!stepping) {
+            stepping = true;
+            stepSent = Integer.MIN_VALUE;
+            Incoming.LOG.info("SANDBOX world stepped a tick per frame");
+            onServer(false, srv -> srv.tickRateManager().setFrozen(true));
+            return;
+        }
+        if (tick <= stepSent) return;
+        stepSent = tick;
+        onServer(false, srv -> srv.tickRateManager().stepGameIfPaused(1));
     }
 
     /**
@@ -1868,9 +1896,12 @@ final class Sandbox {
     private void pace(double rate) {
         // render thread: the GL context answers only there, and only after the window exists
         if (soft == null) soft = ua.zentix.incoming.client.fx.layer.GpuWatch.software(com.mojang.blaze3d.platform.GlUtil.getRenderer());
-        // down to 0.01 ticks/s: a frame of the matter grid probe on llvmpipe takes tens of seconds, and at 1 tick/s a frame
-        // meant for 0.75 s landed at 1.42 s
-        double r = Math.max(0.01, Math.min(20, rate));
+        double r = Math.max(1, Math.min(20, rate));
+        if (r == 20 && stepping) {
+            stepping = false;
+            Incoming.LOG.info("SANDBOX world runs again");
+            onServer(false, srv -> srv.tickRateManager().setFrozen(false));
+        }
         if (r == 20) {
             // leaving the pacing window: the next due frame measures afresh, not across the idle gap
             paceLast = 0;
@@ -1880,7 +1911,7 @@ final class Sandbox {
         if (r == 20 && paceRate == 20) return;
         paceRate = r;
         // the manager itself, not /tick rate: the command's feedback would print into the frames' chat
-        Incoming.LOG.info("SANDBOX tick rate {}", String.format(Locale.ROOT, "%.2f", r));
+        Incoming.LOG.info("SANDBOX tick rate {}", String.format(Locale.ROOT, "%.1f", r));
         onServer(false, srv -> srv.tickRateManager().setTickRate((float) r));
     }
 
