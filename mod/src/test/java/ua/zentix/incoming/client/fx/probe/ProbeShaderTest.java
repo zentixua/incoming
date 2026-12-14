@@ -52,6 +52,32 @@ class ProbeShaderTest {
             assertEquals(constant(hero, "HERO_" + c), constant(probe, "PROBE_CAP_" + c), c);
     }
 
+    /**
+     * A read moved by the drift since the build never comes back empty for want of a brick at its level: where only coarser
+     * bricks hold the moved place it reads the coarser one (empty, a gap of the drift's width ran along each such face and a
+     * rising stem drew it edge-on as a bright line), and the drift is the grid's, continuous across bricks.
+     */
+    @Test
+    void driftedReadsFallBackToCoarserBricks() throws IOException {
+        String march = read("probe/march.fsh");
+        String moved = march.substring(march.indexOf("vec3 q = P - drift * Dt;"), march.indexOf("vec3 local = clamp((q"));
+        assertTrue(moved.contains("for (int l = k; l <= BRICK_TOP && slot < 0; l++)"), moved);
+        assertFalse(march.contains("brickMeta[2 * slot].xyz * Dt"), "per-brick drift is discontinuous at faces");
+        assertTrue(read("probe/sweep.csh").contains("void drift()"));
+    }
+
+    /**
+     * The march's random choices per sample (noise octave and phase, the sweeps' dither) come from a hash of pixel, frame and
+     * sample, never from the ray's jitter: the jitter places the sample, so a choice drawn from it is a function of the depth,
+     * and its changes drew shells around the eye as rings.
+     */
+    @Test
+    void perSampleChoicesAreIndependentOfTheJitter() throws IOException {
+        String march = read("probe/march.fsh");
+        String loop = march.substring(march.indexOf("float ts = t + dt * jitter;"));
+        assertFalse(loop.matches("(?s).*fract\\(jitter2? \\*.*"), "a per-sample choice from the jitter");
+    }
+
     private static String constant(String src, String name) {
         int at = src.indexOf(name + " = ");
         assertTrue(at >= 0, name);

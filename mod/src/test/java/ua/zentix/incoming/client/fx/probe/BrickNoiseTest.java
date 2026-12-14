@@ -72,15 +72,24 @@ class BrickNoiseTest {
         assertTrue(f[f.length / 20] < 0.15 && f[f.length * 19 / 20] > 0.85, "5-95 % " + f[f.length / 20] + " " + f[f.length * 19 / 20]);
         int tail = 0, holes = 0;
         for (double x : f) {
-            if (BrickNoise.eroded(0.1, x) > 0) tail++;
-            if (BrickNoise.eroded(0.6, x) == 0) holes++;
+            if (BrickNoise.eroded(0.1, x) > 0.05) tail++;
+            if (BrickNoise.eroded(0.5, x) < 0.5) holes++;
         }
-        assertTrue(tail > f.length / 20, "a tail at a tenth of the peak keeps wisps: " + tail);
-        assertTrue(holes > f.length / 20, "a core at 0.6 of the peak takes holes: " + holes);
+        assertTrue(tail > f.length / 5, "a tail at a tenth of the peak keeps wisps: " + tail);
+        assertTrue(holes > f.length / 20, "a core at half the peak takes thin places: " + holes);
+        assertTrue(src(f, 0.1) < 12, "a thin edge's factor stays well under the ceiling (no dark beads): " + src(f, 0.1));
         try (var in = BrickNoiseTest.class.getResourceAsStream("/assets/incoming/shaders/probe/march.fsh")) {
             String src = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
             assertTrue(src.contains("NOISE_CONTRAST = " + BrickNoise.CONTRAST + ";"), "march.fsh NOISE_CONTRAST = BrickNoise.CONTRAST");
+            assertTrue(src.contains("NOISE_SOFT = " + BrickNoise.SOFT + ";"), "march.fsh NOISE_SOFT = BrickNoise.SOFT");
         }
+    }
+
+    /** 1 over the mean eroded share at density share v: the factor a thin sample takes. */
+    private static double src(double[] f, double v) {
+        double m = 0;
+        for (double x : f) m += BrickNoise.eroded(v, x);
+        return f.length / m;
     }
 
     /** The cap's domes shift its edge in and out: their mean keep is near one, as the young cloud's. */

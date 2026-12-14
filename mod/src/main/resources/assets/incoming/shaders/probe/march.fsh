@@ -22,6 +22,7 @@ uniform sampler3D Occ;        // R8: gas-open share per block, toroidal 128^3
 uniform sampler3D RoomIds;    // R8: room id per block (0 outdoors)
 uniform sampler3D SunSweep;   // RG32F: smooth optical depth from the sun's side to the cell, and beyond it (sweep.csh)
 uniform sampler3D SkySweep;   // the same along the vertical: from above, and below
+uniform sampler3D Drift;      // drift (m/s) over the box, cubic bricks then flat in z halves (ProbePass.DRIFT_N, sweep.csh)
 uniform mat3 SunBasis;        // columns u, v, w (w toward the sun); the grid's low corner and extent in that basis
 uniform vec3 SunLo;
 uniform vec3 SunSize;
@@ -64,6 +65,7 @@ out vec4 fragStats;
 const int MAX_SAMPLES = 96;
 const float PHASE_T = 30.0;   // noise phase period, s (old matter: below half a vortex turn)
 const float NOISE_CONTRAST = 3.9;   // BrickNoise.CONTRAST: the summed octaves stretched to span the cut
+const float NOISE_SOFT = 0.2;   // BrickNoise.SOFT: the cut's soft half width in density share
 int reads = 0;
 float albW = 0.0;              // dust albedo times dust extinction of the last fieldAt
 
@@ -76,7 +78,7 @@ ivec3 cacheBk[2] = ivec3[2](ivec3(0), ivec3(0));
 
 // the field of one shape at P (origin-relative), read at level r or the first coarser level holding a brick; k: the level
 // read (TOP + 1: empty to the top)
-vec4 famRead(vec3 P, int shape, int r, out int k) {
+vec4 famRead(vec3 P, int shape, int r, vec3 drift, out int k) {
     vec3 cr = brickCell(r, shape) * float(BRICK_N);
     ivec3 br = ivec3(floor(P / cr));
     int slot = -1;
@@ -107,11 +109,18 @@ vec4 famRead(vec3 P, int shape, int r, out int k) {
     if (slot < 0) return vec4(0.0);
     vec3 cell = brickCell(k, shape);
     // the matter moved since the build: read where it was, in the brick that held that place then
-    vec3 q = P - brickMeta[2 * slot].xyz * Dt;
+    vec3 q = P - drift * Dt;
     ivec3 bq = ivec3(floor(q / (cell * float(BRICK_N))));
     if (bq != bk) {
-        reads += 1;
-        slot = brickFind(ivec4(bq, k | shape << 4));
+        // the place lies in another brick: at this level, else the coarser one holding it (empty at k there meant the gap
+        // of the drift's width along the face, drawn edge-on as a bright line)
+        slot = -1;
+        for (int l = k; l <= BRICK_TOP && slot < 0; l++) {
+            cell = brickCell(l, shape);
+            bq = ivec3(floor(q / (cell * float(BRICK_N))));
+            reads += 1;
+            slot = brickFind(ivec4(bq, l | shape << 4));
+        }
         if (slot < 0) return vec4(0.0);
         bk = bq;
     }
@@ -126,11 +135,15 @@ vec4 famRead(vec3 P, int shape, int r, out int k) {
 vec4 fieldAt(vec3 P, int r, out int k) {
     albW = 0.0;
     int kc;
-    vec4 v = famRead(P, 0, r, kc);
+    // the drift grid's cell centres span the box: a read clamped inside each shape's half
+    vec3 g = clamp((P - BoxLo) / max(BoxHi - BoxLo, vec3(1e-3)), vec3(0.5 / 32.0), vec3(1.0 - 0.5 / 32.0));
+    reads += 1;
+    vec4 v = famRead(P, 0, r, texture(Drift, vec3(g.xy, 0.5 * g.z)).xyz, kc);
     k = kc;
     if (P.y <= FlatTop) {
         int kf;
-        v += famRead(P, 1, r, kf);
+        reads += 1;
+        v += famRead(P, 1, r, texture(Drift, vec3(g.xy, 0.5 + 0.5 * g.z)).xyz, kf);
         k = min(k, kf);
     }
     return v;
@@ -150,6 +163,21 @@ int roomAt(vec3 p) {
 
 float ign(vec2 px) {
     return fract(52.9829189 * fract(dot(px, vec2(0.06711056, 0.00583715))));
+}
+
+// PCG hash (Jarzynski and Olano 2020)
+uint pcg(uint v) {
+    uint st = v * 747796405u + 2891336453u;
+    uint wd = ((st >> ((st >> 28u) + 4u)) ^ st) * 277803737u;
+    return (wd >> 22u) ^ wd;
+}
+
+// a uniform number per pixel, frame, sample and use, independent of the ray's jitter: a choice drawn from the jitter is a
+// function of the sample's depth (the jitter places it), so each choice changed on shells around the eye (rings, the
+// billows' sun shadow, the sweeps' dither)
+float rnd(int i, uint salt) {
+    uvec2 px = uvec2(gl_FragCoord.xy);
+    return float(pcg(px.x + pcg(px.y + pcg(uint(i) * 8u + salt + pcg(uint(Frame)))))) * (1.0 / 4294967296.0);
 }
 
 // wind drift velocity at height P.y (the world wind law, closed form)
@@ -180,18 +208,20 @@ float erosion(vec3 P, float v, float ca, float w, float tau, float pick) {
     reads += 1;
     vec4 lam = vec4(32.0, 16.0, 4.0, 1.0) * ca;
     vec4 amp = vec4(0.25, 0.3, 0.3, 0.15);
-    vec4 fade = smoothstep(vec4(2.0 * w), vec4(4.0 * w), lam);
+    // each channel is itself a Worley fBm down to a quarter of its wavelength (BrickNoise.worleyFbm): it fades by that finest
+    // detail against the footprint, or its sub-pixel detail aliased into a still checker the history could not average
+    vec4 fade = smoothstep(vec4(2.0 * w), vec4(4.0 * w), 0.25 * lam);
     float total = dot(amp, vec4(1.0));
     float spread = dot(amp, fade) / total;
     float raw = dot(amp * fade, n) / max(dot(amp, fade), 1e-4);
     float fbm = clamp(0.5 + spread * NOISE_CONTRAST * (raw - 0.5), 0.0, 1.0);
     float cut = 0.7 * (1.0 - fbm);
     float vv = clamp(v, 1e-3, 1.0);
-    float e = clamp((vv - cut) / max(1.0 - cut, 1e-3), 0.0, 1.0);
+    float e = smoothstep(cut - NOISE_SOFT, cut + NOISE_SOFT, vv);
     // the factor keeping this sample's mean transmittance over its path (speckle of the same mean extinction passes more)
     float ti = clamp(log2(max(tau, 1e-9) / 0.004), 0.0, 15.0);
     float k = texture(Keep, vec3(vv, (spread * 8.0 + 0.5) / 9.0, (ti + 0.5) / 16.0)).r;
-    return e / vv * k;
+    return e * k;
 }
 
 void main() {
@@ -282,9 +312,9 @@ void main() {
         float s = ext > 0.0 ? m.z / ext : 0.0;
         float sLo = floor(s);
         float ca = 0.5 * exp2(sLo);
-        if (fract(jitter2 * 5.0 + float(i) * 0.381966) < s - sLo) ca *= 2.0;
+        if (rnd(i, 0u) < s - sLo) ca *= 2.0;
         if (room == 0) {
-            float f = erosion(P, ext > 0.0 ? m.w / ext : 0.0, ca, w, e * dt, fract(jitter * 7.13 + float(i) * 0.618034));
+            float f = erosion(P, ext > 0.0 ? m.w / ext : 0.0, ca, w, e * dt, rnd(i, 1u));
             soot *= f;
             dust *= f;
             e = soot + dust;
@@ -309,10 +339,16 @@ void main() {
         if (room == 0 && SunDir.w > 0.0) {
             float es = (m.x + m.y) * open;
             ownSun += es * (near - h1) * erosion(P + SunDir.xyz * near, ext > 0.0 ? m.w / ext : 0.0, ca, w, es * (near - h1),
-                    fract(jitter * 3.71 + float(i) * 0.754878));
+                    rnd(i, 2u));
         }
-        vec2 ds = texture(SunSweep, (transpose(SunBasis) * P - SunLo) / SunSize + vec3(0.0, 0.0, max(SunBias, near / SunSize.z))).rg;
-        vec2 dv = texture(SkySweep, (transpose(SkyBasis) * P - SkyLo) / SkySize + vec3(0.0, 0.0, max(SkyBias, near / SkySize.z))).rg;
+        // each read dithered over a sweep cell by numbers of its own (the history averages it): the sweeps are trilinear in
+        // cells of several metres, and read at the sample's place alone their creases, met at the same depths by neighbouring
+        // rays, drew rings around the eye across a dense stem
+        vec3 cellJ = vec3(rnd(i, 3u), rnd(i, 4u), rnd(i, 5u)) - 0.5;
+        vec2 ds = texture(SunSweep, (transpose(SunBasis) * P - SunLo) / SunSize + vec3(0.0, 0.0, max(SunBias, near / SunSize.z))
+                + cellJ / vec3(textureSize(SunSweep, 0))).rg;
+        vec2 dv = texture(SkySweep, (transpose(SkyBasis) * P - SkyLo) / SkySize + vec3(0.0, 0.0, max(SkyBias, near / SkySize.z))
+                + cellJ / vec3(textureSize(SkySweep, 0))).rg;
         reads += 2;
         float toSun = max(ds.x + ownSun, 0.0), up = max(dv.x + own, 0.0);
         vec3 dustW = clamp(DustAlbedo * alb / max(dot(DustAlbedo, vec3(1.0 / 3.0)), 1e-3), 0.0, 0.99);

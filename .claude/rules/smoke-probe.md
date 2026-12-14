@@ -44,7 +44,10 @@ game must stay identical to main.
   their peaks) with `BrickNoise` octaves anchored to the matter's cell in the world and riding with the wind's drift;
   the factor `BrickNoise.factor` keeps each sample's mean transmittance over its path (`BrickNoiseTest`): a new noise
   or erosion recomputes the table in the same change, or matter is lost or gained. Never add screen- or eye-anchored
-  noise (a tile scaled about the eye slid with the camera).
+  noise (a tile scaled about the eye slid with the camera). The summed octaves are stretched to span the cut
+  (`BrickNoise.CONTRAST`; they spanned 0.39-0.62, so the cut held a hard silhouette over a flat interior: the "lump") and
+  the cut is soft (`SOFT`: a hard cut amplified sparse survivors into dark beads); each octave fades once its finest
+  detail (a quarter of its wavelength) is under the pixel (a coarser fade drew a checker on a near cap).
 - Noise cell σ/8 (`ProbePass.scale`, `NOISE_SIGMAS`: octaves 4σ, 2σ, σ/2, σ/8, the hero's 4σ tile); at a cell of σ/2 the
   octaves were 2σ-16σ and every puff drew as a smooth ball. The march picks one of the two whole octaves around the
   scale per sample: a fractional scale slid the pattern as a puff grew.
@@ -55,6 +58,18 @@ game must stay identical to main.
   billows' shadow over 8σ of K-amplified specks drew dark hard rims and a dark lump under the cap. With the sun high a
   dense cap's underside stays dark, as the young cloud's. Limit: for flat puffs the near path along the vertical can
   pass most of a thin layer.
+- Every random choice per sample (noise octave and phase, the sweeps' one-cell dither) comes from `rnd` (pixel, frame,
+  sample), never from the ray's jitter, which places the sample: a choice from it is a function of the depth and drew
+  rings around the eye. History about 16 frames (`ProbePass.BLEND`): at six the step shells stayed as rings.
+- Reads move by the drift since the build from the drift grid (`sweep.csh` Mode 1, `ProbePass.DRIFT_N`), continuous
+  across bricks, and a moved read with no brick at its level reads the coarser one: per-brick drift and an empty read
+  opened a gap of the drift's width along brick faces, drawn edge-on as a bright vertical line (`ProbeShaderTest`).
+- Fire plumes (`FireSmoke`, kind `FIRE`) are probe matter laid on the plume's own law each build (`ProbePlumes`: puffs
+  along the axis at 0.8σ, extinction per metre of path kept, `ProbePlumesTest`); `SmokeProbe.keepPlume` hands a plume
+  from the young cloud's rows to the probe only while the published snapshot holds it, so no plume draws twice or never.
+- Open look limits (near views, seen at doubled contrast): faint arcs and straight-edged facets in a sunlit dense stem
+  come from the sun sweep's light (gone without it, unchanged by blurring or dithering the sweep, by brick level, step
+  size, drift or erosion); cause not found.
 - The march steps finer matter again at its own size (`kMatter`, when the step is over four of its cells): a 45 m step
   through a 10 m Grad cap drew it faint and grainy.
 - Free puffs keep the young cloud's laws through its guide (`CloudModel.shown` thinning, the thermal's height): a change
@@ -65,7 +80,7 @@ game must stay identical to main.
 - Probe shaders are raw GL programs (`ProbePass`), not Veil or `ShaderInstance`: globals start with a value
   (`client-fx.md`), and the GLSL math mirrors `ProbeMath` (erf, ray integrals). Compute passes (`splat.csh`, `sweep.csh`)
   are outside `amd_shader_check.py`'s pairs; the fragment programs are checked there.
-- 3D textures bind on units 8-14 through raw GL and are unbound after the pass: `GlStateManager` tracks only 2D.
+- 3D textures bind on units 8-15 through raw GL and are unbound after the pass: `GlStateManager` tracks only 2D.
   Float 3D textures are created with `glTexStorage3D` and written by compute (a sized zero buffer is wrong for half
   floats).
 - Bricks: cells 0.5·2^L m, 8³ cells plus a one-cell apron, a puff at the level of its size (`Bricks.REACH` sigma

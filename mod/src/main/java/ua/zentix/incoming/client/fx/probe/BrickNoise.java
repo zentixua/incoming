@@ -104,10 +104,18 @@ public final class BrickNoise {
         return Math.clamp(0.5 + s * CONTRAST * (f - 0.5), 0, 1);
     }
 
-    /** The eroded share of matter at density share v and fbm f (spread applied): e / v, e = clamp((v - cut) / (1 - cut)). */
+    /**
+     * Half width of the erosion's soft edge in density share ({@code march.fsh} NOISE_SOFT). A hard cut (Schneider's remap)
+     * left a thin edge a few survivors, which the factor made up to 16 times denser: dark beads under a 30 s cap. Soft, the
+     * edge keeps its places at a modulated density and the factor at a tenth of the peak is 10.7.
+     */
+    public static final double SOFT = 0.2;
+
+    /** The eroded share of matter at density share v and fbm f (spread applied): smoothstep(cut - SOFT, cut + SOFT, v). */
     static double eroded(double v, double f) {
         double cut = ERODE * (1 - f);
-        return Math.clamp((v - cut) / (1 - cut), 0, 1) / v;
+        double t = Math.clamp((v - cut + SOFT) / (2 * SOFT), 0, 1);
+        return t * t * (3 - 2 * t);
     }
 
     /**

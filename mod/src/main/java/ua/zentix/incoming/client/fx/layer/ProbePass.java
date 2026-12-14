@@ -53,8 +53,12 @@ import java.util.Locale;
 public final class ProbePass {
     private ProbePass() {}
 
-    /** Resolve: weight of the current frame. */
-    static final float BLEND = 0.15f;
+    /**
+     * Resolve: weight of the current frame (about 16 frames' history, as volumetric clouds' temporal reprojection). The march
+     * draws each sample's place, noise octave and phase at random, so one frame is a stochastic estimate; at 0.15, about six
+     * frames, the step shells around the eye stayed as rings across a dense stem lit by the sun.
+     */
+    static final float BLEND = 0.06f;
     /** Atlas width and height in bricks. */
     static final int AX = 32, AY = 32;
     /** Dust albedo w' without drawn dust: a mid soil (display 0.6). */
@@ -67,9 +71,16 @@ public final class ProbePass {
     private static boolean failed, ready;
     private static int splat, sweep, march, resolve, composite, reduce;
     private static int vao, quad;
-    private static int atlas, atlasZ, noise, keepTex, roomTex, sunSweep, skySweep;
+    private static int atlas, atlasZ, noise, keepTex, roomTex, sunSweep, skySweep, driftTex;
     /** Light sweep grids (sweep.csh): cells across and along the light; the basis (columns u, v, w), low corner and extent. */
     static final int SWEEP_UV = 64, SWEEP_W = 96;
+    /**
+     * Drift grid (sweep.csh Mode 1): cells per axis over the build's box, cubic bricks' drift in the lower half of its layers and
+     * flat bricks' in the upper. The march moves its reads by this field, smooth across bricks: by each brick's own drift, two
+     * neighbours with different drifts opened a gap (or a double layer) of their difference times the build's age at their
+     * shared face, and a rising stem drew a face edge-on as a straight bright line.
+     */
+    static final int DRIFT_N = 32;
     private static final float[] SUN_BASIS = new float[9], SUN_LO = new float[3], SUN_SIZE = new float[3];
     /** The sweeps' read offsets toward their light ({@link SweepGrid#bias}). */
     private static float sunBias, skyBias;
@@ -451,7 +462,14 @@ public final class ProbePass {
         GL20.glUniform3i(loc(sweep, "Cells"), SWEEP_UV, SWEEP_UV, SWEEP_W);
         sunBias = sweepOne(sunSweep, box, SUN_BASIS, SUN_LO, SUN_SIZE);
         skyBias = sweepOne(skySweep, box, SKY_BASIS, SKY_LO, SKY_SIZE);
+        GL20.glUniform1i(loc(sweep, "Mode"), 1);
+        GL20.glUniform3f(loc(sweep, "BoxLo"), (float) box[0], (float) box[1], (float) box[2]);
+        GL20.glUniform3f(loc(sweep, "BoxHi"), (float) box[3], (float) box[4], (float) box[5]);
+        GL42.glBindImageTexture(2, driftTex, 0, true, 0, GL15.GL_WRITE_ONLY, GL30.GL_RGBA16F);
+        GL43.glDispatchCompute(DRIFT_N / 8, DRIFT_N / 8, 2 * DRIFT_N);
+        GL20.glUniform1i(loc(sweep, "Mode"), 0);
         GL42.glMemoryBarrier(GL42.GL_TEXTURE_FETCH_BARRIER_BIT);
+        GL42.glBindImageTexture(2, 0, 0, true, 0, GL15.GL_WRITE_ONLY, GL30.GL_RGBA16F);
         GL42.glBindImageTexture(1, 0, 0, true, 0, GL15.GL_READ_WRITE, GL30.GL_RG32F);
         unbind3D(10);
         unbindBuffers();
@@ -478,6 +496,19 @@ public final class ProbePass {
             GL11.glTexParameteri(GL12.GL_TEXTURE_3D, p, GL12.GL_CLAMP_TO_EDGE);
         GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL12.GL_TEXTURE_MAX_LEVEL, 0);
         GL42.glTexStorage3D(GL12.GL_TEXTURE_3D, 1, GL30.GL_RG32F, SWEEP_UV, SWEEP_UV, SWEEP_W);
+        GL11.glBindTexture(GL12.GL_TEXTURE_3D, 0);
+        return t;
+    }
+
+    private static int driftTexture() {
+        int t = GL11.glGenTextures();
+        GL11.glBindTexture(GL12.GL_TEXTURE_3D, t);
+        GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+        GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+        for (int p : new int[] {GL11.GL_TEXTURE_WRAP_S, GL11.GL_TEXTURE_WRAP_T, GL12.GL_TEXTURE_WRAP_R})
+            GL11.glTexParameteri(GL12.GL_TEXTURE_3D, p, GL12.GL_CLAMP_TO_EDGE);
+        GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL12.GL_TEXTURE_MAX_LEVEL, 0);
+        GL42.glTexStorage3D(GL12.GL_TEXTURE_3D, 1, GL30.GL_RGBA16F, DRIFT_N, DRIFT_N, 2 * DRIFT_N);
         GL11.glBindTexture(GL12.GL_TEXTURE_3D, 0);
         return t;
     }
@@ -518,6 +549,7 @@ public final class ProbePass {
         bind3D(14, keepTex, "Keep", march);
         bind3D(8, sunSweep, "SunSweep", march);
         bind3D(9, skySweep, "SkySweep", march);
+        bind3D(15, driftTex, "Drift", march);
         GL20.glUniformMatrix3fv(loc(march, "SunBasis"), false, SUN_BASIS);
         GL20.glUniform3fv(loc(march, "SunLo"), SUN_LO);
         GL20.glUniform3fv(loc(march, "SunSize"), SUN_SIZE);
@@ -566,7 +598,7 @@ public final class ProbePass {
         GL20.glUniform4f(loc(march, "AirFog"), AIR[7], AIR[8], AIR[9], AIR[10]);
         GL20.glUniform1f(loc(march, "Shown"), 1);
         drawQuad();
-        unbind3D(8, 9, 10, 11, 12, 13, 14);
+        unbind3D(8, 9, 10, 11, 12, 13, 14, 15);
         unbindBuffers();
     }
 
@@ -778,6 +810,7 @@ public final class ProbePass {
             keepTex = keepTexture(BrickNoise.factor(nz));
             sunSweep = sweepTexture();
             skySweep = sweepTexture();
+            driftTex = driftTexture();
             capKeep = (float) BrickNoise.capKeep(nz, SmokeProbe.TORUS_ROLLED);
             marchFbo = GL30.glGenFramebuffers();
             resolveFbo = GL30.glGenFramebuffers();
