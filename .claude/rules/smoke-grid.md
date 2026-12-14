@@ -12,9 +12,9 @@ Experiment, never merged to main. Design and gate numbers: `docs/design/smoke-gr
 every hook (`FarBlasts`, `SmokeGrid`, `FxLayer`) returns before doing anything.
 
 ## Pitfalls
-- `MatterGrid` is the reference the GPU mirrors line for line: `faceFlux` = `transport.comp` `faceFlux`, `StrikeFlow`
-  = `flow.glsl` `flowAxis`/`mixAt`, `MatterGrid.deposit` = `deposit.comp`, `coarser` = `coarsen.comp`. Change both. The GPU
-  rounds with a 32-bit hash (no 64-bit integers in GL 4.3), not bit-exact with the CPU; both are unbiased.
+- `MatterGrid` is the reference the GPU mirrors line for line: `faceFlux` = `transport.comp` `faceFlux`, `StrikeFlow` =
+  `flow.glsl` `flowAxis`/`mixAt`, `MatterGrid.deposit` = `deposit.comp`, `coarser` = `coarsen.comp`. Change both. The
+  GPU rounds with a 32-bit hash (no 64-bit integers in GL 4.3), not bit-exact with the CPU; both are unbiased.
 - Sub-steps (`MatterGrid.subStepsOf`) bound three things: Courant number by `COURANT` (whole cells are exact), the
   within-cell Courant plus diffusion number by `CFL` together (each alone in bounds went unstable: mass grew 30x in 2 s
   when Courant 0.65 met diffusion 0.9), and the flow's own-axis strain by `STRAIN`. A new flow states `maxStrain`.
@@ -35,9 +35,12 @@ every hook (`FarBlasts`, `SmokeGrid`, `FxLayer`) returns before doing anything.
 - Gates: `INCOMING_GRID_GATES=1 ./gradlew test --tests '*grid.GridGatesTest*'` (minutes each; gate 4 over an hour to
   10 s, `INCOMING_GRID_LOG` writes its per-second lines as it goes).
 - Handoff: the young cloud keeps the strike while its ball or gas glows (`CloudModel.ballRadius`, `glowShare`,
-  `GridProbe.keep`); only grids the march took (`GridProbe.marched`) take the cloud, so a strike past `GridPass.MAX_GRIDS` stays the young
-  cloud's. `keep` and the march's drawn share must add to one.
+  `GridProbe.keep`); only grids the march took (`GridProbe.marched`) take the cloud, so a strike past
+  `GridPass.MAX_GRIDS` stays the young cloud's. `keep` and the march's drawn share must add to one.
 - Any texture upload here resets the unpack state first (the light map leaves `UNPACK_ROW_LENGTH` set every tick:
   the local wind came out scrambled).
 - The pool is fp16: every transport pass rounds stochastically (`Round`, hashed by step and pass); a nearest store
   rounds slow settling and weak diffusion away.
+- A grid that falls behind its clock fast-forwards coarser and stays coarse: sandbox frames of P1 need frames at most
+  `Sandbox.PACE_LEAD` apart from the first second (the world is stepped with the frames only then); an unpaced stretch
+  on llvmpipe left a missile's grid at 16 m cells by 6 s.
