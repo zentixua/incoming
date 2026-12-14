@@ -71,6 +71,8 @@ public final class ProbePass {
     /** Light sweep grids (sweep.csh): cells across and along the light; the basis (columns u, v, w), low corner and extent. */
     static final int SWEEP_UV = 64, SWEEP_W = 96;
     private static final float[] SUN_BASIS = new float[9], SUN_LO = new float[3], SUN_SIZE = new float[3];
+    /** The sweeps' read offsets toward their light ({@link SweepGrid#bias}). */
+    private static float sunBias, skyBias;
     private static final float[] SKY_BASIS = {1, 0, 0, 0, 0, 1, 0, 1, 0}, SKY_LO = new float[3], SKY_SIZE = new float[3];
     private static int puffBuf, scaleBuf, brickBuf, listBuf, keyBuf, slotBuf, metaBuf;
     private static int marchFbo, resolveFbo, reduceFbo;
@@ -210,14 +212,21 @@ public final class ProbePass {
     }
 
     /**
-     * A puff's noise anchor: log2 of the cell its size takes over the finest (continuous {@link Bricks#levelOf}), so the
-     * detail's periods follow each puff's own scale without steps.
+     * A puff's noise anchor: log2 of its noise cell over the finest brick cell. The cell is an eighth of its sigma (the smaller
+     * one; a flat puff's as {@link Bricks#levelOf}), so the octaves' periods (32, 16, 4 and 1 cells) are 4, 2, 1/2 and 1/8
+     * sigma: billows inside each puff at its own size, as the young cloud's (hero.glsl: tile 4 sigma), and a big old puff
+     * breaks into billows at its rim instead of reading as a ball cut at one contour (periods of 2-16 sigma did).
      */
     static float scale(double sh, double sv) {
         boolean flat = sv * 2 <= sh;
-        double c = flat ? Math.min(sh / 2, Bricks.FLAT * sv / 2) : Math.min(sh, sv) / 2;
-        return (float) (Math.log(Math.max(c, Bricks.CELL0) / Bricks.CELL0) / Math.log(2));
+        double c = (flat ? Math.min(sh, Bricks.FLAT * sv) : Math.min(sh, sv)) / NOISE_SIGMAS;
+        return (float) (Math.log(Math.max(c, NOISE_CELL_MIN) / Bricks.CELL0) / Math.log(2));
     }
+
+    /** Sigmas per noise cell ({@link #scale}). */
+    static final double NOISE_SIGMAS = 8;
+    /** Finest noise cell, m (its finest octave is under any footprint the probe draws). */
+    static final double NOISE_CELL_MIN = 1.0 / 32;
 
     /**
      * The build's puffs, bricks, lists and table to the GPU. A strike's drawn share is applied here (render-thread state):
@@ -440,15 +449,16 @@ public final class ProbePass {
         GL20.glUniform3f(loc(sweep, "AtlasTexels"), AX * Bricks.TEX, AY * Bricks.TEX, atlasZ * Bricks.TEX);
         GL20.glUniform1f(loc(sweep, "FlatTop"), (float) flatTop(built));
         GL20.glUniform3i(loc(sweep, "Cells"), SWEEP_UV, SWEEP_UV, SWEEP_W);
-        sweepOne(sunSweep, box, SUN_BASIS, SUN_LO, SUN_SIZE);
-        sweepOne(skySweep, box, SKY_BASIS, SKY_LO, SKY_SIZE);
+        sunBias = sweepOne(sunSweep, box, SUN_BASIS, SUN_LO, SUN_SIZE);
+        skyBias = sweepOne(skySweep, box, SKY_BASIS, SKY_LO, SKY_SIZE);
         GL42.glMemoryBarrier(GL42.GL_TEXTURE_FETCH_BARRIER_BIT);
         GL42.glBindImageTexture(1, 0, 0, true, 0, GL15.GL_READ_WRITE, GL30.GL_RG32F);
         unbind3D(10);
         unbindBuffers();
     }
 
-    private static void sweepOne(int tex, double[] box, float[] basis, float[] lo, float[] size) {
+    /** Sweeps one grid; returns its read offset toward the light ({@link SweepGrid#bias}). */
+    private static float sweepOne(int tex, double[] box, float[] basis, float[] lo, float[] size) {
         SweepGrid.bounds(box, basis, lo, size);
         GL42.glBindImageTexture(1, tex, 0, true, 0, GL15.GL_READ_WRITE, GL30.GL_RG32F);
         GL20.glUniformMatrix3fv(loc(sweep, "Basis"), false, basis);
@@ -456,6 +466,7 @@ public final class ProbePass {
         GL20.glUniform3fv(loc(sweep, "Size"), size);
         GL20.glUniform1i(loc(sweep, "Level"), SweepGrid.level(size, SWEEP_UV, SWEEP_W));
         GL43.glDispatchCompute((SWEEP_UV + 7) / 8, (SWEEP_UV + 7) / 8, 1);
+        return SweepGrid.bias(size, SWEEP_UV, SWEEP_W);
     }
 
     private static int sweepTexture() {
@@ -510,6 +521,8 @@ public final class ProbePass {
         GL20.glUniformMatrix3fv(loc(march, "SunBasis"), false, SUN_BASIS);
         GL20.glUniform3fv(loc(march, "SunLo"), SUN_LO);
         GL20.glUniform3fv(loc(march, "SunSize"), SUN_SIZE);
+        GL20.glUniform1f(loc(march, "SunBias"), sunBias);
+        GL20.glUniform1f(loc(march, "SkyBias"), skyBias);
         GL20.glUniformMatrix3fv(loc(march, "SkyBasis"), false, SKY_BASIS);
         GL20.glUniform3fv(loc(march, "SkyLo"), SKY_LO);
         GL20.glUniform3fv(loc(march, "SkySize"), SKY_SIZE);

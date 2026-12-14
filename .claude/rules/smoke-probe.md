@@ -45,6 +45,16 @@ game must stay identical to main.
   the factor `BrickNoise.factor` keeps each sample's mean transmittance over its path (`BrickNoiseTest`): a new noise
   or erosion recomputes the table in the same change, or matter is lost or gained. Never add screen- or eye-anchored
   noise (a tile scaled about the eye slid with the camera).
+- Noise cell σ/8 (`ProbePass.scale`, `NOISE_SIGMAS`: octaves 4σ, 2σ, σ/2, σ/8, the hero's 4σ tile); at a cell of σ/2 the
+  octaves were 2σ-16σ and every puff drew as a smooth ball. The march picks one of the two whole octaves around the
+  scale per sample: a fractional scale slid the pattern as a puff grew.
+- A sample's own shadow reaches at most one free path (`min(2·cell, 1/e)` in `march.fsh`): over the K-amplified
+  specks 8σ deep it drew dark hard rims and a dark lump under the cap. The march steps finer matter again at its
+  own size (`kMatter`): a 45 m step through a 10 m Grad cap drew it faint and grainy.
+- Sweeps are read toward their light past the near path, as the young cloud's envelope depth starts 0.15 cap radii
+  (~0.34σ) from the point, and at least past their own smear (`SweepGrid.bias`: the read level's cell, 16 m over
+  several strikes, or a cell along the light). Read at the point, a dense cap's lit face lay in its own smooth matter
+  and drew black. With the sun high a dense cap's underside stays dark by the same law as the young cloud's.
 - Free puffs keep the young cloud's laws through its guide (`CloudModel.shown` thinning, the thermal's height): a change
   to the cloud's thinning or rise reaches the puffs by itself; a new free-phase law needs the same comparison with the
   model (`ProbeSeedsTest.freedPuffsFollowTheYoungCloudsThinningAndRise`).

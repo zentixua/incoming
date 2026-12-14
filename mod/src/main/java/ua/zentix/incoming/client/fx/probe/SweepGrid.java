@@ -42,6 +42,17 @@ public final class SweepGrid {
         }
     }
 
+    /**
+     * The march's read offset toward the light, as a share of the grid's extent along it (deep opacity maps' bias): the
+     * larger of one grid cell along the light and the read level's cell. A sweep reads the smooth matter at that level and
+     * between cell centres, so a dense cap's own matter, smeared by that much, lay over its lit face; read this far toward the
+     * light, only the skin within that reach of the lit face is lit and every point deeper keeps the column's depth past it.
+     */
+    public static float bias(float[] size, int across, int along) {
+        double cell = Math.max(Bricks.cell(level(size, across, along)), size[2] / along);
+        return (float) Math.min(cell / size[2], 1);
+    }
+
     /** The bricks' level whose cell is nearest the grid's cell (finer matter arrives there by restriction). */
     public static int level(float[] size, int across, int along) {
         double cell = Math.max(Math.max(size[0], size[1]) / across, size[2] / along);

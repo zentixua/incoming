@@ -42,4 +42,15 @@ class SweepGridTest {
         assertEquals(4, SweepGrid.level(new float[] {512, 512, 300}, 64, 96));
         assertEquals(Bricks.TOP, SweepGrid.level(new float[] {1e6f, 1e6f, 1e6f}, 64, 96));
     }
+
+    @Test
+    void biasReachesPastTheReadLevelsSmear() {
+        // one cloud's box and a box over several strikes (read level's cell 16 m: the smear a cap's lit face sat in)
+        for (float[] size : new float[][] {{120, 120, 288}, {1000, 1000, 300}}) {
+            double cell = Math.max(Bricks.cell(SweepGrid.level(size, 64, 96)), size[2] / 96.0);
+            assertEquals(cell / size[2], SweepGrid.bias(size, 64, 96), 1e-6);
+            assertTrue(SweepGrid.bias(size, 64, 96) * size[2] >= size[2] / 96.0 - 1e-4);
+        }
+        assertTrue(SweepGrid.bias(new float[] {1e6f, 1e6f, 1}, 64, 96) <= 1);
+    }
 }

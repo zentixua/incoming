@@ -27,6 +27,8 @@ uniform vec3 SunSize;
 uniform mat3 SkyBasis;
 uniform vec3 SkyLo;
 uniform vec3 SkySize;
+uniform float SunBias;        // read offsets toward each sweep's light, share of its extent (SweepGrid.bias)
+uniform float SkyBias;
 uniform mat4 InvViewProj;
 uniform vec3 Forward;
 uniform vec3 Eye;             // eye relative to the brick set's origin, m
@@ -154,10 +156,10 @@ vec2 windAt(float y) {
     return Wind.xy * pow(z / 1000.0, Wind.z);
 }
 
-// the erosion factor on extinction at P: matter of density share v (its own profile), scale s (log2 of its cell over
-// 0.5 m) and smooth optical depth tau over this sample, seen with footprint w; pick (0..1) chooses the noise phase
-float erosion(vec3 P, float v, float s, float w, float tau, float pick) {
-    float ca = 0.5 * exp2(s);
+// the erosion factor on extinction at P: matter of density share v (its own profile), noise cell ca (m: an eighth of its
+// puffs' sigma, ProbePass.scale) and smooth optical depth tau over this sample, seen with footprint w; pick (0..1) chooses
+// the noise phase
+float erosion(vec3 P, float v, float ca, float w, float tau, float pick) {
     // noise riding with the wind: two phases of period PHASE_T, one picked per sample by its weight
     float ph = NoiseTime / PHASE_T;
     float fa = fract(ph), fb = fract(ph + 0.5);
@@ -211,12 +213,17 @@ void main() {
     float tw = 0.0;
     int samples = 0;
     float t = t0;
+    // the level of the matter the last sample met (BRICK_TOP + 1: none since the last empty stretch); within matter a step
+    // spans at most two of its cells, so a small far cap (a Grad's from 500 m, ~10 m across against a 45 m distance step)
+    // takes samples across it instead of one random point times its whole chord, whose mean passes too much light (Jensen)
+    int kMatter = BRICK_TOP + 1;
     for (int i = 0; i < 4 * MAX_SAMPLES; i++) {
         if (t >= t1 || T < 0.003 || samples >= MAX_SAMPLES) break;
         float w = t * PixelAngle;
         float base = max(t * mix(0.04, 0.09, smoothstep(50.0, 200.0, t)), w);
         float rf = log2(max(w, 0.5) / 0.5);
         int r = clamp(int(floor(rf + jitter2)), 0, BRICK_TOP);
+        if (kMatter <= BRICK_TOP) base = min(base, 2.0 * brickCell(kMatter, 0).x);
         float dt = max(base, 0.75 * brickCell(r, 0).x);
         // the cap: the samples left cover the rest of the box
         int left = MAX_SAMPLES - samples;
@@ -242,8 +249,15 @@ void main() {
                 exitT = min(exitT, min(min(max(fa.x, fb.x), max(fa.y, fb.y)), max(fa.z, fb.z)));
             }
             t = max(t + dt, exitT + 1e-3);
+            kMatter = BRICK_TOP + 1;
             continue;
         }
+        if (k < kMatter && dt > 2.0 * brickCell(k, 0).x && dt > 0.75 * brickCell(r, 0).x * 1.001) {
+            // entering finer matter on a longer step: step it again from t at the matter's own size
+            kMatter = k;
+            continue;
+        }
+        kMatter = k;
         samples += 1;
         t += dt;
         float ext = m.x + m.y;
@@ -259,22 +273,34 @@ void main() {
         float e = soot + dust;
         if (e <= 1e-7) continue;
         float eSmooth = e;
+        // the noise cell: an eighth of the matter's sigma (atlas .z, log2 over 0.5 m), at one of the two whole octaves around
+        // it picked per sample by its weight, so each octave's pattern stays put in the world while a puff grows (a scale
+        // between them slid the pattern by the distance from the noise origin times the growth)
         float s = ext > 0.0 ? m.z / ext : 0.0;
+        float sLo = floor(s);
+        float ca = 0.5 * exp2(sLo);
+        if (fract(jitter2 * 5.31 + float(i) * 0.381966) < s - sLo) ca *= 2.0;
         if (room == 0) {
-            float f = erosion(P, ext > 0.0 ? m.w / ext : 0.0, s, w, e * dt, fract(jitter * 7.13 + float(i) * 0.618034));
+            float f = erosion(P, ext > 0.0 ? m.w / ext : 0.0, ca, w, e * dt, fract(jitter * 7.13 + float(i) * 0.618034));
             soot *= f;
             dust *= f;
             e = soot + dust;
         }
         float tau = e * dt;
         if (tau <= 0.0) continue;
-        // light: the smooth matter's depths from the sweeps, plus the sample's billows against the smooth matter over a
-        // tap's reach two levels coarser (their own shadow: an eroded edge lights, a kept core shades)
-        int rl = min(max(r, k) + 2, BRICK_TOP);
-        float lc = 4.0 * brickCell(rl, 0).x;
-        float own = (e - eSmooth) * lc;
-        vec2 ds = texture(SunSweep, (transpose(SunBasis) * P - SunLo) / SunSize).rg;
-        vec2 dv = texture(SkySweep, (transpose(SkyBasis) * P - SkyLo) / SkySize).rg;
+        // light: the smooth matter's depths from the sweeps, plus the sample's billows against the smooth matter over half a
+        // billow (their own shadow: an eroded edge lights, a kept core shades; a billow is the noise's B octave, 4 cells), at
+        // most one free path of the billow's matter: in dense matter the light the eye gets comes from within a free path of a
+        // billow's face, and half a dense young billow (~3 m at ~8/m) shaded every face black
+        float own = (e - eSmooth) * min(2.0 * ca, 1.0 / max(e, 1e-4));
+        // each sweep read toward its light past the near path (the young cloud's law: its envelope depth starts 0.15 cap radii,
+        // ~0.34 sigma, from the point and the billows decide the path before it, heroShade), and at least past its own smear
+        // (SweepGrid.bias, deep opacity maps' bias: a sweep holds the smooth matter at a coarse level, read between cell
+        // centres). Read at the point, dense young matter (a cap at ~1/m) put its lit face in the deep shadow of its own
+        // smooth matter and drew it black
+        float near = 1.36 * exp2(s);
+        vec2 ds = texture(SunSweep, (transpose(SunBasis) * P - SunLo) / SunSize + vec3(0.0, 0.0, max(SunBias, near / SunSize.z))).rg;
+        vec2 dv = texture(SkySweep, (transpose(SkyBasis) * P - SkyLo) / SkySize + vec3(0.0, 0.0, max(SkyBias, near / SkySize.z))).rg;
         reads += 2;
         float toSun = max(ds.x + own, 0.0), up = max(dv.x + own, 0.0);
         vec3 dustW = clamp(DustAlbedo * alb / max(dot(DustAlbedo, vec3(1.0 / 3.0)), 1e-3), 0.0, 0.99);
