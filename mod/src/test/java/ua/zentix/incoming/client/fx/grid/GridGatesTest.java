@@ -389,14 +389,17 @@ class GridGatesTest {
             sources.add(new StrikeSource(m, LOOK, x, Y, z, 0));
         }
         RaidFlow raid = new RaidFlow(members, wind);
-        MatterGrid g = new MatterGrid(2, MatterGrid.Blocks.floor(Y), raid);
+        double cellM = Double.parseDouble(System.getenv().getOrDefault("INCOMING_RAID_CELL", "2"));
+        double until = Double.parseDouble(System.getenv().getOrDefault("INCOMING_RAID_UNTIL", "10"));
+        MatterGrid g = new MatterGrid(cellM, MatterGrid.Blocks.floor(Y), raid);
         boolean[] started = new boolean[300];
-        StringBuilder out = new StringBuilder("GATE4 burst raid: 300 strikes (Shahed-136, Grad, cruise missile) in 10 s over 300 m, 2 m cells, wind 6.6 m/s\n");
+        StringBuilder out = new StringBuilder(String.format(java.util.Locale.ROOT,
+                "GATE4 burst raid: 300 strikes (Shahed-136, Grad, cruise missile) in 10 s over 300 m, %.0f m cells, wind 6.6 m/s%n", cellM));
         double t = 0, worstRate = 0;
         long lastSteps = 0, wall = System.nanoTime(), peakCells = 0;
         double lastT = 0;
         String log = System.getenv("INCOMING_GRID_LOG");
-        while (t < 10 - 1e-9) {
+        while (t < until - 1e-9) {
             raid.prepare(t + GridStrike.STEP);
             g.step(t, GridStrike.STEP);
             t += GridStrike.STEP;

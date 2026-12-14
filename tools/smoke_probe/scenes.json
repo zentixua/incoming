@@ -1064,6 +1064,16 @@
           "at": [
             1
           ]
+        },
+        "clip-pile": {
+          "what": "clip: Shahed-136 10 m upwind of the house wall (wall-free: no house), side-on from 40 m, 1-30 s",
+          "clip": true,
+          "cam": "40 1.6 0 3",
+          "dense": [
+            1,
+            30,
+            0.25
+          ]
         }
       }
     },
@@ -1092,6 +1102,16 @@
           "effect": "vanilla tnt",
           "at": [
             1
+          ]
+        },
+        "clip-pile": {
+          "what": "clip: Shahed-136 10 m upwind of the house wall (wall-free: no house), side-on from 40 m, 1-30 s",
+          "clip": true,
+          "cam": "40 1.6 0 3",
+          "dense": [
+            1,
+            30,
+            0.25
           ]
         }
       }
