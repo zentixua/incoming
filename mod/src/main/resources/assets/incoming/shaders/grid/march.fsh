@@ -186,7 +186,7 @@ void main() {
     float H = 0.0;
     float tauAll = 0.0;
     float tw = 0.0;
-    float t = t0;
+    float t = t0 + max(0.01, 1.0e-4 * t0);
     for (int i = 0; i < 384; i++) {
         if (t >= t1 || T < 0.003) break;
         float cell;
@@ -203,9 +203,11 @@ void main() {
                 vec3 tb = hi * inv;
                 float tn = max(max(min(ta.x, tb.x), min(ta.y, tb.y)), min(ta.z, tb.z));
                 float tf = min(min(max(ta.x, tb.x), max(ta.y, tb.y)), max(ta.z, tb.z));
-                if (tf > t && tn > t) next = min(next, tn);
+                // a box whose entry rounded to just behind t still counts: at 1 km the entry point fell outside its own
+                // box and the ray ended there (a speckled, then vanished cloud)
+                if (tf > t) next = min(next, max(tn, t));
             }
-            t = next + 0.01;
+            t = next + max(0.01, 1.0e-4 * next);
             continue;
         }
         if (skip > 0.0 && probe.x + probe.y + probe.z <= 0.0) {
