@@ -63,6 +63,7 @@ out vec4 fragStats;
 
 const int MAX_SAMPLES = 96;
 const float PHASE_T = 30.0;   // noise phase period, s (old matter: below half a vortex turn)
+const float NOISE_CONTRAST = 3.9;   // BrickNoise.CONTRAST: the summed octaves stretched to span the cut
 int reads = 0;
 float albW = 0.0;              // dust albedo times dust extinction of the last fieldAt
 
@@ -183,7 +184,7 @@ float erosion(vec3 P, float v, float ca, float w, float tau, float pick) {
     float total = dot(amp, vec4(1.0));
     float spread = dot(amp, fade) / total;
     float raw = dot(amp * fade, n) / max(dot(amp, fade), 1e-4);
-    float fbm = 0.5 + spread * (raw - 0.5);
+    float fbm = clamp(0.5 + spread * NOISE_CONTRAST * (raw - 0.5), 0.0, 1.0);
     float cut = 0.7 * (1.0 - fbm);
     float vv = clamp(v, 1e-3, 1.0);
     float e = clamp((vv - cut) / max(1.0 - cut, 1e-3), 0.0, 1.0);
@@ -300,10 +301,20 @@ void main() {
         // path: the light the eye gets from dense matter comes from within a free path of a billow's face, and the whole near
         // path of a dense young billow (~3 m at ~8/m) shaded every face black; an eroded hole lights, a kept core shades
         float own = e * min(near, 1.0 / max(e, 1e-4));
+        // the billows' own shadow toward the sun (the young cloud's two cap samples at h1, h2 along the sun, heroShade): the
+        // first third of the near path is the sample's own billowed matter, the rest the same smooth matter eroded at the
+        // point a near path toward the sun, so a dome facing the sun lights and the fold behind it does not
+        float h1 = near / 3.0;
+        float ownSun = e * min(h1, 1.0 / max(e, 1e-4));
+        if (room == 0 && SunDir.w > 0.0) {
+            float es = (m.x + m.y) * open;
+            ownSun += es * (near - h1) * erosion(P + SunDir.xyz * near, ext > 0.0 ? m.w / ext : 0.0, ca, w, es * (near - h1),
+                    fract(jitter * 3.71 + float(i) * 0.754878));
+        }
         vec2 ds = texture(SunSweep, (transpose(SunBasis) * P - SunLo) / SunSize + vec3(0.0, 0.0, max(SunBias, near / SunSize.z))).rg;
         vec2 dv = texture(SkySweep, (transpose(SkyBasis) * P - SkyLo) / SkySize + vec3(0.0, 0.0, max(SkyBias, near / SkySize.z))).rg;
         reads += 2;
-        float toSun = max(ds.x + own, 0.0), up = max(dv.x + own, 0.0);
+        float toSun = max(ds.x + ownSun, 0.0), up = max(dv.x + own, 0.0);
         vec3 dustW = clamp(DustAlbedo * alb / max(dot(DustAlbedo, vec3(1.0 / 3.0)), 1e-3), 0.0, 0.99);
         vec3 light = probeLight(soot / e, dustW, toSun, ds.y, up, dv.y, dir, SunDir, SunLight, SkyLight);
         float a = 1.0 - exp(-tau);

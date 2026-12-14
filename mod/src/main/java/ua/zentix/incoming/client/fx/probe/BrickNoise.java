@@ -20,6 +20,12 @@ public final class BrickNoise {
     /** Erosion strength: cut = ERODE (1 - fbm). */
     public static final double ERODE = 0.7;
     /**
+     * Contrast of the summed octaves about 0.5 (march.fsh NOISE_CONTRAST): four octaves summed span only 0.39-0.62 (5-95 %),
+     * so the cut held to 0.27-0.43 of the density share, erased every puff's tail below it and kept every core above it
+     * whole: a hard silhouette on one smooth isoline and a flat interior. Stretched, 5-95 % span about 0.05-0.95.
+     */
+    public static final double CONTRAST = 3.9;
+    /**
      * Factor table: density share v in [0, 1] by KEEP_V, octave spread in [0, 1] by KEEP_S, the sample's smooth optical
      * depth tau = TAU0 2^i by KEEP_T.
      */
@@ -93,6 +99,11 @@ public final class BrickNoise {
         return fbm;
     }
 
+    /** The fbm as the march takes it: octave spread s and {@link #CONTRAST} about 0.5, clamped to 0..1. */
+    static double spread(double f, double s) {
+        return Math.clamp(0.5 + s * CONTRAST * (f - 0.5), 0, 1);
+    }
+
     /** The eroded share of matter at density share v and fbm f (spread applied): e / v, e = clamp((v - cut) / (1 - cut)). */
     static double eroded(double v, double f) {
         double cut = ERODE * (1 - f);
@@ -114,7 +125,7 @@ public final class BrickNoise {
             double s = si / (double) (KEEP_S - 1);
             // the spread fbm's histogram: a hundred bins stand for the 4096 samples
             java.util.Arrays.fill(w, 0);
-            for (double f : fbm) w[Math.clamp((int) ((0.5 + s * (f - 0.5)) * bins), 0, bins - 1)] += 1.0 / fbm.length;
+            for (double f : fbm) w[Math.clamp((int) (spread(f, s) * bins), 0, bins - 1)] += 1.0 / fbm.length;
             for (int vi = 0; vi < KEEP_V; vi++) {
                 double v = Math.max(1e-3, (vi + 0.5) / KEEP_V);
                 for (int b = 0; b < bins; b++) x[b] = eroded(v, (b + 0.5) / bins);

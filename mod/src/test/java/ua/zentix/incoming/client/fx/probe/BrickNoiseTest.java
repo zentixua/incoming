@@ -36,7 +36,7 @@ class BrickNoiseTest {
                     if (k >= BrickNoise.FACTOR_MAX - 1e-3) continue;
                     double tau = BrickNoise.TAU0 * Math.pow(2, ti), v = (vi + 0.5) / BrickNoise.KEEP_V, s = si / (BrickNoise.KEEP_S - 1.0);
                     double passed = 0;
-                    for (double f : fbm) passed += Math.exp(-tau * k * BrickNoise.eroded(v, 0.5 + s * (f - 0.5)));
+                    for (double f : fbm) passed += Math.exp(-tau * k * BrickNoise.eroded(v, BrickNoise.spread(f, s)));
                     passed /= fbm.length;
                     assertEquals(Math.exp(-tau), passed, 0.01 + 0.02 * Math.exp(-tau),
                             "tau " + tau + " spread " + s + " v " + v + " factor " + k);
@@ -49,13 +49,38 @@ class BrickNoiseTest {
         double[] fbm = BrickNoise.fbmSamples(vol, 4096);
         int si = BrickNoise.KEEP_S - 1, vi = 48;
         double v = (vi + 0.5) / BrickNoise.KEEP_V, mean = 0;
-        for (double f : fbm) mean += BrickNoise.eroded(v, f);
+        for (double f : fbm) mean += BrickNoise.eroded(v, BrickNoise.spread(f, 1));
         mean /= fbm.length;
         assertEquals(1 / mean, at(0, si, vi), 0.03 / mean);
         for (int ti = 1; ti < BrickNoise.KEEP_T; ti++) assertTrue(at(ti, si, vi) >= at(ti - 1, si, vi) - 1e-4, "grows at " + ti);
         // without octaves the noise is flat: the eroded sample is the smooth one wherever the share survives the cut
         double v40 = (40 + 0.5) / BrickNoise.KEEP_V;
         assertEquals(1, at(8, 0, 40) * BrickNoise.eroded(v40, 0.5), 0.02);
+    }
+
+    /**
+     * The stretched octaves span the cut: a puff's thin tail keeps wisps and its core takes holes. Summed raw they spanned
+     * 0.39-0.62, every tail under a share of 0.27 vanished and every core over 0.45 stayed whole (a hard silhouette on one
+     * isoline, a flat interior). The march takes the same contrast.
+     */
+    @Test
+    void theNoiseSpansTheCutFromTailToCore() throws java.io.IOException {
+        double[] fbm = BrickNoise.fbmSamples(vol, 20000);
+        double[] f = new double[fbm.length];
+        for (int i = 0; i < f.length; i++) f[i] = BrickNoise.spread(fbm[i], 1);
+        java.util.Arrays.sort(f);
+        assertTrue(f[f.length / 20] < 0.15 && f[f.length * 19 / 20] > 0.85, "5-95 % " + f[f.length / 20] + " " + f[f.length * 19 / 20]);
+        int tail = 0, holes = 0;
+        for (double x : f) {
+            if (BrickNoise.eroded(0.1, x) > 0) tail++;
+            if (BrickNoise.eroded(0.6, x) == 0) holes++;
+        }
+        assertTrue(tail > f.length / 20, "a tail at a tenth of the peak keeps wisps: " + tail);
+        assertTrue(holes > f.length / 20, "a core at 0.6 of the peak takes holes: " + holes);
+        try (var in = BrickNoiseTest.class.getResourceAsStream("/assets/incoming/shaders/probe/march.fsh")) {
+            String src = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            assertTrue(src.contains("NOISE_CONTRAST = " + BrickNoise.CONTRAST + ";"), "march.fsh NOISE_CONTRAST = BrickNoise.CONTRAST");
+        }
     }
 
     /** The cap's domes shift its edge in and out: their mean keep is near one, as the young cloud's. */
