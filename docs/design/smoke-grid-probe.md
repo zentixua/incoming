@@ -111,8 +111,22 @@ Gate 4 was stopped at 2 s again (over an hour of CPU per further second); it was
 - Sandbox numbers (llvmpipe, CPU): lost 0, clamped 0; a cruise missile peaks at about 1100 bricks (4.4 M cells at
   1 m), coarsening to 8 m by a minute; march ~7 ms at 640 x 360. GPU frame and step cost need the laptop.
 
+### Handoff and look in game
+- The young cloud (3.15.2's) keeps the strike while its ball glows (the ball is the fire body, which only the young
+  cloud draws), then crossfades to the grid as the glow share falls under 0.1 (`GridProbe.keep`/`handoff`). Only grids
+  the march takes (the nearest 32) hand the cloud over; a grid that falls behind its clock by over 0.5 s hands it back.
+- The grid carries matter in the cloud model's own air (`CloudModel.air`), so the matter and the model's thermal drift
+  together.
+- presentation: billows. The march multiplies the grid's smooth matter by flow noise anchored to the grid's own cell (two
+  octaves, features 4 c and c, faded below the pixel footprint), riding with the thermal's translation and, near the cap,
+  its rise; two phases restart in turn (period 3 s + age / 2) and crossfade. Nothing is stored or advected.
+
 ### Known limits of the port
-The GPU rounds with a 32-bit hash (not bit-exact with the CPU, both unbiased); deposit and coarsening do not
-renormalise around solid cells; a coarse cell takes the block at its centre; the flag readback stalls each step;
-only the nearest 32 grids draw; the burst raid (one shared grid) is not ported: a raid in game runs one grid per
-strike.
+The GPU stores fp16 between passes and rounds stochastically on every pass, the CPU reference once a step (both
+unbiased); deposit and coarsening do not renormalise around solid cells (coarsening can write into a solid coarse cell,
+which the next pass clears without counting); a coarse cell takes the block at its centre; sampling stays inside a brick,
+so brick faces are not interpolated across; the flag readback stalls each step; the local wind box's high faces use the
+unprojected wind on the GPU; the march loops over every drawn grid per sample with no per-ray list (a raid's frame cost is
+unbounded: laptop check); the temporal history is shared between camera feeds; the local wind box is read from blocks on
+the render thread (131k reads per strike); the burst raid (one shared grid) is not ported: a raid in game runs one grid
+per strike.
