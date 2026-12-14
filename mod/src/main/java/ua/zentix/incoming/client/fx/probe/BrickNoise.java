@@ -119,10 +119,10 @@ public final class BrickNoise {
     }
 
     /**
-     * The erosion's factor K on the eroded share x = e / v ({@link #eroded}): a sample of smooth optical depth tau eroded to
-     * tau K x passes, on the mean over the noise, the light the smooth sample passes: mean exp(-tau K x) = exp(-tau). At
-     * small tau K is 1 / mean x (the mean extinction kept); at larger tau K grows, since speckled matter of the same mean
-     * extinction passes more light (Jensen). Capped at {@link #FACTOR_MAX}. Indexed [(t KEEP_S + s) KEEP_V + v].
+     * The erosion's factor K on the eroded share x ({@link #eroded}, the soft cut of the density share): a sample of smooth
+     * optical depth tau eroded to tau K x passes, on the mean over the noise, the light the smooth sample passes:
+     * mean exp(-tau K x) = exp(-tau). At small tau K is 1 / mean x (the mean extinction kept); at larger tau K grows, since
+     * speckled matter of the same mean extinction passes more light (Jensen). Capped at {@link #FACTOR_MAX}. Indexed [(t KEEP_S + s) KEEP_V + v].
      */
     public static float[] factor(byte[] vol) {
         double[] fbm = fbmSamples(vol, 4096);

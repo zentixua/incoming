@@ -67,6 +67,8 @@ public final class SmokeProbe {
     /** Bricks are rebuilt every this many ticks (4 Hz: the ledger's step; the march compensates by each brick's drift). */
     static final int BUILD_EVERY = 5;
     private static Built lastBuilt = Built.NONE;
+    /** The fire plumes {@link #lastBuilt} holds: a change rebuilds at once, so the snapshot's plumes are the drawn build's. */
+    private static long[] lastPlumes = new long[0];
     private static final AtomicLong BUILD_NANOS = new AtomicLong();
 
     /** Rooms window, blocks (the eye at its centre). */
@@ -372,7 +374,7 @@ public final class SmokeProbe {
                 puffs = all;
             }
             Built built = lastBuilt.set().count() > 0 && last.gen() == gen && now - lastBuilt.tick() < BUILD_EVERY && now >= lastBuilt.tick()
-                    && lastBuilt.count() > 0 == count > 0 ? lastBuilt : null;
+                    && lastBuilt.count() > 0 == count > 0 && java.util.Arrays.equals(lastPlumes, plumeIds) ? lastBuilt : null;
             if (built == null) {
                 long b0 = System.nanoTime();
                 float[] drawn = Bricks.joinCaps(puffs, count);
@@ -382,6 +384,7 @@ public final class SmokeProbe {
                 BUILD_NANOS.addAndGet(b1 - b0);
                 built = new Built(set, drawn, drawnCount, seedIds, now, (b1 - b0) / 1e6);
                 lastBuilt = built;
+                lastPlumes = plumeIds;
             }
             Snapshot next = new Snapshot(gen, puffs, count, seedIds, now, ids, rx, ry, rz, ext, built, plumeIds);
             // a reset since this turn began wins: its empty snapshot stays
