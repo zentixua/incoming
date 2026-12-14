@@ -224,9 +224,10 @@ public final class GridProbe {
     static final double HANDOFF_FADE = 1.0;
     /**
      * The young cloud's drawn share of strike {@code id}'s own smoke and dust: 1 while the grid does not draw it, and while
-     * its ball is there ({@link CloudModel#ballRadius} above zero: the ball is the fire body, which only the young cloud
-     * draws; the grid's cloud alone dropped the fireball at 0.75 s, and a glow-share threshold let go of it too early by
-     * day), then down to 0 over {@link #HANDOFF_FADE} (a crossfade; the grid draws 1 - keep).
+     * its ball is there or its gas still glows at all ({@link CloudModel#ballRadius}, {@link CloudModel#glowShare(double)}:
+     * the fire body, which only the young cloud draws; the grid alone dropped the fire at 0.75 s, and the ball's radius or a
+     * daylight glow share let go of it too early), then down to 0 over {@link #HANDOFF_FADE} (a crossfade; the grid draws
+     * 1 - keep).
      */
     public static double keep(long id) {
         return ON && MARCHED.contains(id) ? handoff(id) : 1;
@@ -237,7 +238,7 @@ public final class GridProbe {
         if (!ON || !drawing || !DRAWN.contains(id)) return 1;
         Live l = LIVE.get(id);
         if (l == null) return 1;
-        if (l.model.ballRadius(l.age) > 0) {
+        if (l.model.ballRadius(l.age) > 0 || CloudModel.glowShare(l.model.kelvin(l.age)) > 0) {
             l.ballGone = Double.NaN;
             return 1;
         }

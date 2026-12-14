@@ -113,7 +113,7 @@ Gate 4 was stopped at 2 s again (over an hour of CPU per further second); it was
 
 ### Handoff and look in game
 - The young cloud (3.15.2's) keeps the strike while its ball is there (the ball is the fire body, which only the young
-  cloud draws), then crossfades to the grid over 1 s once the model's ball radius is zero (`GridProbe.keep`/`handoff`). Only grids
+  cloud draws), then crossfades to the grid over 1 s once the model's ball is gone and its gas no longer glows (`GridProbe.keep`/`handoff`). Only grids
   the march takes (the nearest 32) hand the cloud over; a grid that falls behind its clock by over 0.5 s hands it back.
 - The grid carries matter in the cloud model's own air (`CloudModel.air`), so the matter and the model's thermal drift
   together.
