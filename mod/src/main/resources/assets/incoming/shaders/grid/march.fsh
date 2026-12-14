@@ -15,7 +15,7 @@ struct Grid {
     ivec4 info;               // pool copy, 0, 0, 0
     vec4 cap;                 // detail frame: the thermal's centre relative to the eye (m), radius (m)
     vec4 move;                // its translation x, z (m/s), its rise since phase 0 and phase 1 began (m)
-    vec4 phase;               // phase 0 and 1 ages (s), phase 0's weight, 0
+    vec4 phase;               // phase 0 and 1 ages (s), phase 0's weight, the grid's drawn share (the handoff from the young cloud)
 };
 layout(std430, binding = 10) readonly buffer Grids { Grid grids[]; };
 layout(std430, binding = 11) readonly buffer Map { int map[]; };         // slot + 1 per brick of each box (0: none)
@@ -99,7 +99,7 @@ vec3 matterAt(vec3 p, vec3 dir, out float cell, out float skip) {
         float c = grids[g].origin.w;
         cell = min(cell, c);
         if (s >= 0) {
-            vec3 v = sampleSlot(g, s, local);
+            vec3 v = sampleSlot(g, s, local) * grids[g].phase.w;
             if (gFoot > 0.0 && v.x + v.y + v.z > 0.0) v *= detail(g, p, gFoot);
             m += v;
             skip = 0.0;

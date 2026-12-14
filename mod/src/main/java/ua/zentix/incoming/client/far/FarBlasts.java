@@ -1367,6 +1367,7 @@ public final class FarBlasts {
      * written.
      */
     public static int heroes(Vec3 eye, float partial, double sky, float[] table, int row) {
+        ua.zentix.incoming.client.fx.grid.GridProbe.sky(sky);
         long now = System.nanoTime();
         int count = 0;
         volSpent = 0;

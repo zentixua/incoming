@@ -32,9 +32,7 @@ import ua.zentix.incoming.client.fx.probe.GasCells;
 import ua.zentix.incoming.client.fx.probe.Rooms;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.client.fx.smoke.ProbeSeeds;
-import ua.zentix.incoming.util.Stability;
 import ua.zentix.incoming.util.Terrain;
-import ua.zentix.incoming.util.Wind;
 
 /**
  * Probe P1 "matter grid" in the game ({@code docs/design/smoke-grid-probe.md}): client-only, off by default
@@ -66,21 +64,25 @@ public final class GridProbe {
         return t;
     }) : null;
 
-    /** A world wind at the strike's game time (the server-synced profile at neutral stability over the strike's sea level). */
-    static final class SyncedWind implements StrikeFlow.Wind {
-        long game;
-        final double sea;
+    /**
+     * The wind the strike's cloud model drifts in ({@link CloudModel#air}: the world's air at the blast, its 10 m wind and
+     * profile over the explosion surface), so the grid carries matter as the model moves the thermal: one phenomenon, one
+     * wind.
+     */
+    static final class ModelWind implements StrikeFlow.Wind {
+        final CloudModel.Air air;
+        final double surface;
 
-        SyncedWind(double sea) {
-            this.sea = sea;
+        ModelWind(CloudModel.Air air, double surface) {
+            this.air = air;
+            this.surface = surface;
         }
 
         @Override
         public void at(double y, double[] out) {
-            Wind w = Wind.at(game);
-            double s = w.at(y - sea, Stability.alpha(Stability.D));
-            out[0] = s * w.x();
-            out[1] = s * w.z();
+            double s = air.wind(y - surface);
+            out[0] = s * air.windX();
+            out[1] = s * air.windZ();
         }
     }
 
@@ -90,7 +92,7 @@ public final class GridProbe {
         final CloudModel model;
         final ProbeSeeds.Look look;
         final double x0, y0, z0, floorRel;
-        final SyncedWind wind;
+        final ModelWind wind;
         final StrikeFlow flow;
         final StrikeSource source;
         double cell, age;
@@ -117,8 +119,7 @@ public final class GridProbe {
             this.y0 = y;
             this.z0 = z;
             this.floorRel = floor - y;
-            this.wind = new SyncedWind(sea);
-            wind.game = gameAtBorn;
+            this.wind = new ModelWind(model.air, y);
             this.flow = new StrikeFlow(model, look, x, y, z, floorRel, wind);
             this.source = new StrikeSource(model, look, x, y, z, floorRel);
             this.cell = GridStrike.cellAt(flow, 0, 0, GridStrike.FINEST, Double.POSITIVE_INFINITY);
@@ -205,10 +206,27 @@ public final class GridProbe {
         drawing = drew;
     }
 
-    /** The young cloud's drawn share of strike {@code id}'s own smoke and dust: 0 while its grid draws. */
+    /** Glow share below which the grid takes the cloud over, fading in as the ball's glow falls to zero. */
+    static final double HANDOFF_GLOW = 0.1;
+    private static double sky = 1;
+
+    /** The frame's sky light on a white wall (noon 1), for the glowing ball's share ({@code FarBlasts.heroes}). */
+    public static void sky(double s) {
+        sky = s;
+    }
+
+    /**
+     * The young cloud's drawn share of strike {@code id}'s own smoke and dust: 1 while the grid does not draw it, and while
+     * its ball glows (the glowing ball is the fire body, which only the young cloud draws: the grid's cloud alone dropped
+     * the fireball at 1 s), then down to 0 as the glow share falls under {@link #HANDOFF_GLOW} (a crossfade; the grid draws
+     * 1 - keep).
+     */
     public static double keep(long id) {
-        if (!ON || !drawing) return 1;
-        return DRAWN.contains(id) ? 0 : 1;
+        if (!ON || !drawing || !DRAWN.contains(id)) return 1;
+        Live l = LIVE.get(id);
+        if (l == null) return 1;
+        double glow = CloudModel.glowShare(l.model.kelvin(l.age), sky);
+        return Math.clamp(glow / HANDOFF_GLOW, 0, 1);
     }
 
     public static boolean any() {
@@ -287,7 +305,6 @@ public final class GridProbe {
     private static final int[] FLAGS = new int[GridGpu.SLOTS];
 
     static void step(ClientLevel level, Live l, double dt) {
-        l.wind.game = l.gameAtBorn + Math.round(l.age * 20);
         l.flow.prepare(l.age + dt);
         int n = MatterGrid.subStepsOf(l.flow, l.age, dt, l.cell);
         double h = dt / n;
@@ -388,7 +405,7 @@ public final class GridProbe {
         return (int) (k << 43 >> 43);
     }
 
-    /** The flow's uniforms at time t (StrikeFlow's thermal and outflow, the wind table at the strike's game time). */
+    /** The flow's uniforms at time t (StrikeFlow's thermal and outflow, the model wind's table). */
     static void flowUniforms(Live l, int prog, double t) {
         float[] wx = new float[48], wz = new float[48];
         double[] w = new double[2];
@@ -672,9 +689,8 @@ public final class GridProbe {
         l.localSize[0] = nx;
         l.localSize[1] = ny;
         l.localSize[2] = nz;
-        // the wind at the blast's game time: the box's steady field (the strike's flow adds its thermal and outflow)
-        SyncedWind w = new SyncedWind(l.wind.sea);
-        w.game = l.gameAtBorn;
+        // the model's wind: the box's steady field (the strike's flow adds its thermal and outflow)
+        ModelWind w = l.wind;
         MatterGrid.Blocks blocks = (x, y, z) -> {
             int i = x - fx, j = y - fy, k = z - fz;
             if (j < 0) return true;
