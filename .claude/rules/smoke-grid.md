@@ -34,9 +34,9 @@ every hook (`FarBlasts`, `SmokeGrid`, `FxLayer`) returns before doing anything.
   or left to raw GL only; `GridPass` restores what `GlStateManager` tracks.
 - Gates: `INCOMING_GRID_GATES=1 ./gradlew test --tests '*grid.GridGatesTest*'` (minutes each; gate 4 over an hour to
   10 s, `INCOMING_GRID_LOG` writes its per-second lines as it goes).
-- Handoff: the young cloud keeps the strike while its ball is there (`CloudModel.ballRadius`, `GridProbe.keep`); only grids the march took
-  (`GridProbe.marched`) take the cloud, so a strike past `GridPass.MAX_GRIDS` stays the young cloud's. `keep` and the
-  march's drawn share must add to one.
+- Handoff: the young cloud keeps the strike while its ball is there (`CloudModel.ballRadius`, `GridProbe.keep`); only
+  grids the march took (`GridProbe.marched`) take the cloud, so a strike past `GridPass.MAX_GRIDS` stays the young
+  cloud's. `keep` and the march's drawn share must add to one.
 - Any texture upload here resets the unpack state first (the light map leaves `UNPACK_ROW_LENGTH` set every tick:
   the local wind came out scrambled).
 - The pool is fp16: every transport pass rounds stochastically (`Round`, hashed by step and pass); a nearest store
