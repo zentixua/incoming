@@ -1,8 +1,9 @@
 # Smoke probe P1 "matter grid": kill-gate results
 
-Status: probe result, 13.12.2026, for the decision in `smoke-options.md` section 9. Never merged. Code:
-`mod/src/main/java/ua/zentix/incoming/client/fx/grid/` (a Minecraft-free Java reference of the transport, the one the
-GL 4.3 kernel would mirror). The tests `MatterGridTest` (unit, in CI) and `GridGatesTest`, `FastForwardCauseTest` (the gates, minutes
+Status: probe result, 13.12.2026, for the decision in `smoke-options.md` section 9, plus the second attempt and the
+game port of 14.12 (section "Second attempt"). Never merged. Code:
+`mod/src/main/java/ua/zentix/incoming/client/fx/grid/` (a Minecraft-free Java reference of the transport, mirrored by
+the GL 4.3 kernels in `assets/incoming/shaders/grid/`; rules in `.claude/rules/smoke-grid.md`). The tests `MatterGridTest` (unit, in CI) and `GridGatesTest`, `FastForwardCauseTest` (the gates, minutes
 of CPU each: `INCOMING_GRID_GATES=1 ./gradlew test --tests '*grid.*'`).
 
 ## What was built
@@ -57,3 +58,80 @@ FAILED on gates 2, 3 and 4 after one honest fix each (gate 2: mass-consistent pr
 projected; gate 3: fast-forward at the live level; gate 4 measured as designed). Gate 1 (no soap in the young cap)
 holds. By section 10's rule P1 is not chosen; P2 with rooms and pits by compartments stays the method. Nothing here
 needs the laptop GPU: the counters already decide.
+
+## Second attempt (14.12)
+The best honest attempt at the three failures, then the game port, so the result can be judged in clips.
+
+### Changes
+- **Large-Courant transport.** Flux-form semi-Lagrangian advection (Lin & Rood 1996; Leonard et al. 1996): a face
+  moves its whole upwind cells exactly and the fraction with the MUSCL van Leer reconstruction, Courant up to
+  `COURANT` = 3.5 per sub-step; a brick reads an apron of `APRON` = 6 cells. Whole cells stop at a solid cell.
+- **One sub-step rule** (`MatterGrid.subStepsOf`): Courant <= `COURANT`; within-cell Courant plus diffusion number <=
+  0.9 together (advection and diffusion each in bounds alone made mass: x30 in 2 s at Courant 0.65 with diffusion
+  0.9, the cause of the old gate 3 drift); the flow's own-axis strain times the sub-step <= 0.5 (`Flow.maxStrain`).
+- **Active bricks per pass axis.** A brick is stepped only when it holds matter or its axis neighbour holds matter
+  within `MARGIN` = 5 cells of the shared face (edge bits written by the previous pass).
+- **Local wind among blocks** (QUIC-URB style, est. constants): the Röckle (1990) front eddy of each upwind face
+  (length 2W/(1+0.8W/H), height 0.6H, near-ground back-flow 0.4 u_H (1 - d/L)), pocket turbulence K = 0.1 u_H min(H, W),
+  then the mass-consistent projection; the strike's divergent outflow is turned upward at a blocked face
+  (`StrikeFlow.deflectAt`) instead of being projected.
+- **Fast-forward** at the live level, its young steps shrunk until one sub-step suffices.
+
+### Gates after the changes
+| Gate | First run | Second attempt | Verdict |
+|---|---|---|---|
+| 1 young cap edge | x1.10 | worst x1.10 (side 1.10/0.76/0.90/1.02 at 2/5/10/20 s; mass 112k/129k/127k/126k vs ledger 118k/132k/125k/113k) | pass |
+| 2 upwind wall | x5.96 (wind projected) | x3.64 while the free stream carries matter (x3.00/2.11/2.22/2.04 at 1/2/4/6 s); rises to x13.8 at 20 s once the free stream is gone (matter held in the front eddy). Nothing inside the house; projected divergence 4.6 -> 1e-13 | fail |
+| 3 fast-forward vs live | 5.8 % / 2.3 per 255 (live level) | 0.0 % at 20 s; 0.5 % RMS, 0.24 per 255 at 120 s; cost 7.0e8 vs live 1.28e9 cell-steps | pass |
+| 4 burst raid traffic (gate 5 GB/s) | 16.5 GB/s at 1 s, 36.4 at 2 s | 10.8 GB/s at 1 s (2.46 M cells, 164 M cell-steps/s), 24.7 GB/s at 2 s (2.92 M cells, 374 M cell-steps/s) | fail (~10x the 2.5 GB/s table) |
+
+Gate 4 was stopped at 2 s again (over an hour of CPU per further second); it was still rising as strikes are born.
+
+### Why two gates still fail
+- **Raid.** Sub-steps stayed 154 at 1 s and 370 at 2 s: they are set by the diffusion number of the young thermals'
+  mixing in 2 m cells and by the vortex strain, not by Courant, so large-Courant steps buy nothing in a raid. The
+  saving (about a third) comes from stepping only active bricks. Cutting further needs an implicit diffusion solve or
+  coarser young cells, both of which change the young cap gate 1 measures.
+- **Wall.** The front eddy and turbulence lift the pile from x5.96 to x3.64, but the stagnation zone of any
+  divergence-free flow in front of a face still slows a passing cloud's matter, and the eddy holds the last of it
+  after the cloud has passed. A gate pass needs a transient wind solver near blocks (a real CFD step), outside the
+  budget of a prescribed flow.
+
+### Game port
+- `-Dincoming.smokeGrid=true` (`GridProbe.ON`, default off; with `incoming.smokeProbe` the matter probe runs instead).
+  A conventional strike takes a grid when `FarBlasts` registers it; it replaces the hero table's share as the probe
+  does (`GridProbe.keep`).
+- GL 4.3 compute: one pool of 4096 bricks in two RGBA16F 256^3 atlases, solid masks and flags in storage buffers,
+  per-strike grids (strikes never interact), one dispatch per pass axis over active bricks, deposit, coarsen. Brick
+  allocation on the CPU from the flags read back once a step (synchronous: a GPU stall on real hardware, to measure).
+- Local wind: solved once per strike on a worker over a 64 x 32 x 64 m box at 1 m when blocks stand there, read by
+  the kernel as a MAC texture.
+- Drawing: its own half-resolution march over the bricks of the nearest 32 grids, lit and composited with the probe's
+  light and resolve passes.
+- Sandbox numbers (llvmpipe, CPU): lost 0, clamped 0; a cruise missile peaks at about 1100 bricks (4.4 M cells at
+  1 m), coarsening to 8 m by a minute; march ~7 ms at 640 x 360. GPU frame and step cost need the laptop.
+
+### Handoff and look in game
+- The young cloud (3.15.2's) keeps the strike while its ball is there (the ball is the fire body, which only the young
+  cloud draws), then crossfades to the grid over 1 s once the model's ball is gone and its gas no longer glows
+  (`GridProbe.keep`/`handoff`). Only grids the march takes (the nearest 32) hand the cloud over; a grid that falls
+  behind its clock by over 0.5 s hands it back.
+- The grid carries matter in the cloud model's own air (`CloudModel.air`), so the matter and the model's thermal drift
+  together (sandbox missile, standard air: matter centroid 22.0 m downwind at 4 s, thermal centre 21.9 m). The grid's
+  cloud fills the thermal's sphere (radius 26 m at 4 s), so after the handoff it reads larger than the young cloud's
+  cap.
+- presentation: billows. The march multiplies the grid's smooth matter by flow noise anchored to the grid's own cell
+  (two octaves, features 4 c and c, faded below the pixel footprint), riding with the thermal's translation and, near
+  the cap, its rise; two phases restart in turn (period 3 s + age / 2) and crossfade. Nothing is stored or advected.
+
+### Known limits of the port
+The GPU stores fp16 between passes and rounds stochastically on every pass, the CPU reference once a step (both
+unbiased); deposit and coarsening do not renormalise around solid cells (coarsening can write into a solid coarse cell,
+which the next pass clears without counting); a coarse cell takes the block at its centre; the flag readback stalls each
+step; the local wind box's high faces use the unprojected wind on the GPU; the march loops over every drawn grid per
+sample with no per-ray list (a raid's frame cost is unbounded: laptop check); the temporal history is shared between
+camera feeds; the local wind box is read from blocks on the render thread (131k reads per strike); the burst raid (one
+shared grid) is not ported: a raid in game runs one grid per strike. A grid that falls behind its clock fast-forwards at
+a coarser level and stays coarse (on llvmpipe at full world rate a missile's grid reached 16 m cells by 6 s, against 2 m
+when stepped with the frames). The march reads one hardware trilinear inside a brick and eight fetches within half a
+cell of a brick face (a clamped read there drew the step between two bricks as a line when the eye stood by a face).

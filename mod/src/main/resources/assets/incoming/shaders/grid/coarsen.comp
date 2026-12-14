@@ -1,0 +1,54 @@
+#version 430
+// Smoke probe P1: a strike's grid into cells twice as large (MatterGrid.coarser): each coarse cell the mean of its eight.
+layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
+layout(binding = 0, rgba16f) uniform readonly image3D Src;
+layout(binding = 1, rgba16f) uniform writeonly image3D Dst;
+layout(std430, binding = 2) readonly buffer Work { ivec4 work[]; };     // per item: new slot, 0, 0, 0; new brick x, y, z, 0
+layout(std430, binding = 6) buffer Flags { uint flags[]; };
+layout(std430, binding = 9) readonly buffer Map { int map[]; };          // the old grid's bricks: slot + 1 (0 none) over its box
+uniform int Count;
+uniform ivec3 OldMin;          // the old box's first brick
+uniform ivec3 OldSize;         // its size in bricks
+uniform int Margin;
+uniform int AllocMargin;
+
+const int B = 16;
+
+uint edgeBits(ivec3 c, int m) {
+    uint e = 0u;
+    if (c.x < m) e |= 1u;
+    if (c.x >= B - m) e |= 2u;
+    if (c.y < m) e |= 4u;
+    if (c.y >= B - m) e |= 8u;
+    if (c.z < m) e |= 16u;
+    if (c.z >= B - m) e |= 32u;
+    return e;
+}
+
+void main() {
+    int item = int(gl_WorkGroupID.x);
+    if (item >= Count) return;
+    int slot = work[item * 2].x;
+    ivec3 brick = work[item * 2 + 1].xyz;
+    ivec3 base = ivec3(slot % 16, (slot / 16) % 16, slot / 256) * B;
+    uint f = 0u;
+    for (int z = 0; z < B; z++) {
+        ivec3 c = ivec3(int(gl_LocalInvocationID.x), int(gl_LocalInvocationID.y), z);
+        ivec3 fine0 = (brick * B + c) * 2;
+        vec3 sum = vec3(0.0);
+        for (int n = 0; n < 8; n++) {
+            ivec3 fc = fine0 + ivec3(n & 1, (n >> 1) & 1, (n >> 2) & 1);
+            ivec3 fb = ivec3(floor(vec3(fc) / 16.0));
+            ivec3 rel = fb - OldMin;
+            if (any(lessThan(rel, ivec3(0))) || any(greaterThanEqual(rel, OldSize))) continue;
+            int s = map[rel.x + OldSize.x * (rel.y + OldSize.y * rel.z)] - 1;
+            if (s < 0) continue;
+            ivec3 o = ivec3(s % 16, (s / 16) % 16, s / 256) * B + (fc - fb * B);
+            sum += imageLoad(Src, o).xyz;
+        }
+        vec3 q = sum / 8.0;
+        imageStore(Dst, base + c, vec4(q, 0.0));
+        if (q.x + q.y + q.z > 0.0) f |= 1u | (edgeBits(c, Margin) << 1) | (edgeBits(c, AllocMargin) << 7);
+    }
+    if (f != 0u) atomicOr(flags[slot], f);
+}

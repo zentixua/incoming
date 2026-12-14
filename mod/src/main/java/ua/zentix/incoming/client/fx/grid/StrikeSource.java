@@ -33,8 +33,13 @@ public final class StrikeSource {
         this.floorRel = floorRel;
     }
 
+    /** Where emitted matter goes: a Gaussian of extinction e[bin] (m^2) at (cx, cy, cz) with deviations sh (x, z), sv (y). */
+    public interface Sink {
+        void deposit(double cx, double cy, double cz, double sh, double sv, double[] e);
+    }
+
     /** Emits what the model created between the last call and cloud age {@code t} (the first call emits everything at t). */
-    public void emit(MatterGrid g, double t) {
+    public void emit(Sink g, double t) {
         if (t > ProbeSeeds.end(m) + 1e-9) return;
         float[] rows = ProbeSeeds.sample(m, t, look, floorRel, paths);
         Map<Integer, float[]> now = new HashMap<>();

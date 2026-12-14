@@ -71,7 +71,7 @@ public final class ProbePass {
     /** Dust albedo w' without drawn dust: a mid soil (display 0.6). */
     private static final float DUST_W = ua.zentix.incoming.client.fx.smoke.SmokeGrid.dustAlbedo(0.6f);
     /** This frame's light (the young cloud's: {@code NukePall.sun}, {@code SmokeFrame}'s hero sky): sun x, y, daylight, sun rgb, sky rgb. */
-    private static final float[] LIGHT = new float[9];
+    static final float[] LIGHT = new float[9];
 
     private static boolean failed, ready;
     private static int fill, froxel, march, resolve, composite, reduce;
@@ -99,7 +99,7 @@ public final class ProbePass {
         return t[i] + (t[i + 1] - t[i]) * (f - i);
     }
     /** This frame's air ({@code NukePall.air}): air (4), airlight sky (3), fog and render distance (4). */
-    private static final float[] AIR = new float[11];
+    static final float[] AIR = new float[11];
     private static int fillFbo, marchFbo, resolveFbo, reduceFbo;
     private static int marchColor, marchStats, reduceTex, pbo;
     private static final int[] history = new int[2];
@@ -837,7 +837,7 @@ public final class ProbePass {
         return v - Math.floor(v / m) * m;
     }
 
-    private static Vector3f sunDir() {
+    static Vector3f sunDir() {
         return new Vector3f(LIGHT[0], LIGHT[1], 0).normalize();
     }
 
@@ -846,7 +846,7 @@ public final class ProbePass {
      * {@code NukePall.sun}; sky on matter in the open as {@code SmokeFrame} sets the hero's (the open-sky light map, linear,
      * less the sun on a white horizontal wall, at least a tenth of it).
      */
-    private static void light(ClientLevel level, Vec3 eye, float partial) {
+    static void light(ClientLevel level, Vec3 eye, float partial) {
         float[] sun = new float[6];
         ua.zentix.incoming.client.nuclear.NukePall.sun(level, eye, partial, sun);
         System.arraycopy(sun, 0, LIGHT, 0, 6);
@@ -947,7 +947,7 @@ public final class ProbePass {
         historyValid = false;
     }
 
-    private static int texture2D(int w, int h, int internal, int filter) {
+    static int texture2D(int w, int h, int internal, int filter) {
         int t = GlStateManager._genTexture();
         GlStateManager._bindTexture(t);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, filter);
@@ -979,7 +979,7 @@ public final class ProbePass {
     }
 
     /** The probe's tiling value noise ({@link ProbeMath#noise}), R8. */
-    private static int noiseTexture(byte[] v) {
+    static int noiseTexture(byte[] v) {
         int n = ProbeMath.NOISE_N;
         ByteBuffer b = MemoryUtil.memAlloc(v.length);
         b.put(v).flip();
@@ -997,7 +997,7 @@ public final class ProbePass {
         return t;
     }
 
-    private static String text(String name) throws IOException {
+    static String text(String name) throws IOException {
         try (InputStream in = ProbePass.class.getResourceAsStream("/assets/incoming/shaders/probe/" + name)) {
             if (in == null) throw new IOException("missing probe shader " + name);
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
@@ -1022,7 +1022,7 @@ public final class ProbePass {
         return p;
     }
 
-    private static int shader(int type, String src, String name) {
+    static int shader(int type, String src, String name) {
         int s = GL20.glCreateShader(type);
         GL20.glShaderSource(s, src);
         GL20.glCompileShader(s);

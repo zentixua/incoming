@@ -212,6 +212,7 @@ public final class SmokeGrid {
         Puffs.forgetTrails();
         PREPARATION.reset();
         ua.zentix.incoming.client.fx.probe.SmokeProbe.reset();
+        ua.zentix.incoming.client.fx.grid.GridProbe.reset();
     }
 
     public static int sources() {

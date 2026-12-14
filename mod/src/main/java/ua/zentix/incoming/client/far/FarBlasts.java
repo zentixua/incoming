@@ -388,7 +388,8 @@ public final class FarBlasts {
             if (!alive || level != Minecraft.getInstance().level) return false;
             double t = sourceAge(seconds);
             // smoke matter probe (off: the sink itself): the young cloud's share while the puffs take its matter
-            double keep = ua.zentix.incoming.client.fx.probe.SmokeProbe.ON ? ua.zentix.incoming.client.fx.probe.SmokeProbe.keep(seed) : 1;
+            double keep = ua.zentix.incoming.client.fx.probe.SmokeProbe.ON ? ua.zentix.incoming.client.fx.probe.SmokeProbe.keep(seed)
+                    : ua.zentix.incoming.client.fx.grid.GridProbe.ON ? ua.zentix.incoming.client.fx.grid.GridProbe.keep(seed) : 1;
             SmokeGrid.Sink out = keep < 1 ? ua.zentix.incoming.client.fx.smoke.ProbeSeeds.faded(sink, keep) : sink;
             boolean ready = model.ready();
             if (ready && t >= Math.max(model.life(), water == null ? 0 : water.mistLife())) return false;
@@ -757,6 +758,10 @@ public final class FarBlasts {
         SmokeGrid.add(e);
         // smoke matter probe (off by default): the strike seeds its puffs once the model's ground dust is built
         if (ua.zentix.incoming.client.fx.probe.SmokeProbe.ON) ua.zentix.incoming.client.fx.probe.SmokeProbe.strike(e.seed, model,
+                new ua.zentix.incoming.client.fx.smoke.ProbeSeeds.Look(e.dustR, e.dustG, e.dustB, e.matterR, e.matterG, e.matterB), e.born, at.x, at.y,
+                at.z, at.y - model.hob);
+        // smoke probe P1, the matter grid (off by default): the strike's grid starts once the model's ground dust is built
+        if (ua.zentix.incoming.client.fx.grid.GridProbe.ON) ua.zentix.incoming.client.fx.grid.GridProbe.strike(e.seed, model,
                 new ua.zentix.incoming.client.fx.smoke.ProbeSeeds.Look(e.dustR, e.dustG, e.dustB, e.matterR, e.matterG, e.matterB), e.born, at.x, at.y,
                 at.z, at.y - model.hob);
         return model;
@@ -1394,7 +1399,8 @@ public final class FarBlasts {
             // the glowing ball is the fire body: the cap's smoke shows by the share the body melts
             double smoke = 1 - CloudModel.glowShare(e.model.kelvin(t), sky);
             // the slot's share weighs the whole cloud, the glowing ball melts only the cap's smoke
-            table[at + 7 * 4 + 3] = (float) (e.slot.volumeShare * ua.zentix.incoming.client.fx.probe.SmokeProbe.keep(e.seed));
+            table[at + 7 * 4 + 3] = (float) (e.slot.volumeShare * ua.zentix.incoming.client.fx.probe.SmokeProbe.keep(e.seed)
+                    * ua.zentix.incoming.client.fx.grid.GridProbe.keep(e.seed));
             table[at + 14 * 4 + 2] = (float) smoke;
             count++;
         }

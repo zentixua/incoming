@@ -1,0 +1,238 @@
+#version 430
+// Smoke probe P1 "matter grid": one split pass of one sub-step over one strike's bricks, line for line the CPU reference
+// (client/fx/grid/MatterGrid.java passBrick and faceFlux): flux-form semi-Lagrangian advection past Courant 1 with the MUSCL
+// van Leer fraction, eddy diffusion in the same face flux, Stokes settling per bin on the vertical pass, no flux through solid
+// faces, settling onto an upward solid face deposits. One work group per brick, one invocation per line along the axis. The
+// last pass of a step rounds to fp16 stochastically (32-bit hash of the world cell, step and bin: the same on every GPU).
+#include flow
+layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
+layout(binding = 0, rgba16f) uniform readonly image3D Src;
+layout(binding = 1, rgba16f) uniform writeonly image3D Dst;
+// per work item: slot, low neighbour slot, high neighbour slot (-1 none), brick x, y, z (brick coordinates of this grid)
+layout(std430, binding = 2) readonly buffer Work { ivec4 work[]; };
+layout(std430, binding = 3) readonly buffer Solid { uint solid[]; };          // 128 words per slot: one bit per cell
+layout(std430, binding = 4) readonly buffer FlagsPrev { uint flagsPrev[]; };  // the previous pass's flags per slot
+layout(std430, binding = 5) readonly buffer FlagsPrev2 { uint flagsPrev2[]; };// the pass before it
+layout(std430, binding = 6) buffer FlagsOut { uint flagsOut[]; };
+layout(std430, binding = 7) buffer Counters { uint counters[]; };             // stepped bricks, lost and clamped (1e-6 m^2 units, rounded up per work item)
+uniform int Axis;
+uniform int Count;            // work items
+uniform float Cell;           // m
+uniform float H;              // sub-step, s
+uniform vec3 Settle;          // Stokes speed per bin, m/s
+uniform int Round;            // 1: round to fp16 stochastically (every pass: the pool stores fp16 between passes)
+uniform int Pass;             // the pass within the step (rounding hash)
+uniform uint Step;            // the grid's step count (rounding hash)
+uniform int Margin;           // cells from a face within which matter flags the neighbour live for the next pass
+uniform int AllocMargin;      // the same for the CPU's brick allocation (a step of latency)
+uniform float Floor;          // smallest stored extinction, 1/m
+
+const int B = 16;
+const int A = 6;              // apron: MatterGrid.APRON
+const int LEN = B + 2 * A;
+const float COURANT_CAP = 4.0; // APRON - 2
+
+ivec3 atlas(int slot) {
+    return ivec3(slot % 16, (slot / 16) % 16, slot / 256) * B;
+}
+
+ivec3 cellOf(int j, int a1, int a2) {
+    if (Axis == 0) return ivec3(j, a1, a2);
+    if (Axis == 1) return ivec3(a1, j, a2);
+    return ivec3(a1, a2, j);
+}
+
+bool solidIn(int slot, ivec3 c) {
+    if (slot < 0) return false;
+    int i = c.x + B * (c.y + B * c.z);
+    return (solid[slot * 128 + (i >> 5)] & (1u << uint(i & 31))) != 0u;
+}
+
+float vanLeer(float a, float b) {
+    return a * b > 0.0 ? 2.0 * a * b / (a + b) : 0.0;
+}
+
+uint hash(ivec3 c, uint step, uint bin) {
+    uint h = uint(c.x) * 0x8da6b343u ^ uint(c.y) * 0xd8163841u ^ uint(c.z) * 0xcb1ab31fu ^ step * 0x9e3779b9u ^ bin * 0x85ebca6bu;
+    h ^= h >> 16;
+    h *= 0x7feb352du;
+    h ^= h >> 15;
+    h *= 0x846ca68bu;
+    h ^= h >> 16;
+    return h;
+}
+
+float toHalf(float v, float r) {
+    if (v < Floor) return r < v / Floor ? Floor : 0.0;
+    uint h = packHalf2x16(vec2(v, 0.0)) & 0xffffu;
+    float near = unpackHalf2x16(h).x;
+    if (near == v) return v;
+    float lo = near;
+    float hi = near;
+    if (near < v) hi = unpackHalf2x16(h + 1u).x;
+    else lo = unpackHalf2x16(h - 1u).x;
+    // the value is stored at one of its two neighbours: up with its share between them (imageStore rounds exactly then)
+    return r < (v - lo) / (hi - lo) ? hi : lo;
+}
+
+uint edgeBits(ivec3 c, int m) {
+    uint e = 0u;
+    if (c.x < m) e |= 1u;
+    if (c.x >= B - m) e |= 2u;
+    if (c.y < m) e |= 4u;
+    if (c.y >= B - m) e |= 8u;
+    if (c.z < m) e |= 16u;
+    if (c.z >= B - m) e |= 32u;
+    return e;
+}
+
+// written whole by each work item before any read (no initializer: an array global has no scalar constant form)
+float line0[LEN];
+float line1[LEN];
+float line2[LEN];
+bool sol[LEN];
+
+float lineAt(int s, int i) {
+    if (s == 0) return line0[i];
+    if (s == 1) return line1[i];
+    return line2[i];
+}
+
+float faceFlux(int s, int r, float nu, float kd, float vs) {
+    int l = r - 1;
+    nu = clamp(nu, -COURANT_CAP, COURANT_CAP);
+    if (sol[l] && sol[r]) return 0.0;
+    if (sol[l] || sol[r]) {
+        if (vs > 0.0 && sol[l]) return -vs * lineAt(s, r);
+        return 0.0;
+    }
+    float flux = 0.0;
+    if (nu > 0.0) {
+        int n = int(floor(nu));
+        float fr = nu - float(n);
+        int c = l;
+        for (int m = 0; m < 4; m++) {
+            if (m >= n) break;
+            if (sol[c]) {
+                fr = 0.0;
+                break;
+            }
+            flux += lineAt(s, c);
+            c -= 1;
+        }
+        if (fr > 0.0 && !sol[c]) {
+            float dl = sol[c - 1] ? 0.0 : lineAt(s, c) - lineAt(s, c - 1);
+            float dr = sol[c + 1] ? 0.0 : lineAt(s, c + 1) - lineAt(s, c);
+            flux += fr * (lineAt(s, c) + 0.5 * (1.0 - fr) * vanLeer(dl, dr));
+        }
+    } else if (nu < 0.0) {
+        int n = int(floor(-nu));
+        float fr = -nu - float(n);
+        int c = r;
+        for (int m = 0; m < 4; m++) {
+            if (m >= n) break;
+            if (sol[c]) {
+                fr = 0.0;
+                break;
+            }
+            flux -= lineAt(s, c);
+            c += 1;
+        }
+        if (fr > 0.0 && !sol[c]) {
+            float dl = sol[c - 1] ? 0.0 : lineAt(s, c) - lineAt(s, c - 1);
+            float dr = sol[c + 1] ? 0.0 : lineAt(s, c + 1) - lineAt(s, c);
+            flux -= fr * (lineAt(s, c) - 0.5 * (1.0 - fr) * vanLeer(dl, dr));
+        }
+    }
+    return flux - kd * (lineAt(s, r) - lineAt(s, l));
+}
+
+void main() {
+    int item = int(gl_WorkGroupID.x);
+    if (item >= Count) return;
+    ivec4 w0 = work[item * 2];
+    ivec4 w1 = work[item * 2 + 1];
+    int slot = w0.x;
+    int lo = w0.y;
+    int hi = w0.z;
+    ivec3 brick = w1.xyz;
+    int a1 = int(gl_LocalInvocationID.x);
+    int a2 = int(gl_LocalInvocationID.y);
+    // this pass's flags of the brick start empty (one work group per slot, so the reset is ordered by the barrier)
+    if (a1 == 0 && a2 == 0) flagsOut[slot] = 0u;
+    memoryBarrierBuffer();
+    barrier();
+    uint loBit = 1u << uint(2 * Axis + 1);
+    uint hiBit = 1u << uint(2 * Axis + 2);
+    // active only where matter can be after this pass: its own, or a neighbour's within Margin of the shared face
+    bool live = (flagsPrev[slot] & 1u) != 0u || lo >= 0 && (flagsPrev[lo] & 1u) != 0u && (flagsPrev[lo] & hiBit) != 0u
+            || hi >= 0 && (flagsPrev[hi] & 1u) != 0u && (flagsPrev[hi] & loBit) != 0u;
+    ivec3 base = atlas(slot);
+    if (!live) {
+        // empty after the pass: the other copy is already empty unless the pass before held matter
+        if ((flagsPrev2[slot] & 1u) != 0u) for (int j = 0; j < B; j++) imageStore(Dst, base + cellOf(j, a1, a2), vec4(0.0));
+        return;
+    }
+    if (a1 == 0 && a2 == 0) atomicAdd(counters[0], 1u);
+    // the line with its apron (a missing neighbour is open and empty)
+    for (int j = -A; j < B + A; j++) {
+        int src = j < 0 ? lo : (j >= B ? hi : slot);
+        int jj = j < 0 ? j + B : (j >= B ? j - B : j);
+        ivec3 c = cellOf(jj, a1, a2);
+        vec4 v = vec4(0.0);
+        if (src >= 0) v = imageLoad(Src, atlas(src) + c);
+        line0[j + A] = v.x;
+        line1[j + A] = v.y;
+        line2[j + A] = v.z;
+        sol[j + A] = solidIn(src, c);
+    }
+    vec3 origin = vec3(brick) * float(B) * Cell;
+    float f0[B + 1];
+    float f1[B + 1];
+    float f2[B + 1];
+    for (int fc = 0; fc <= B; fc++) {
+        vec3 p = origin + (vec3(cellOf(fc, a1, a2)) + 0.5) * Cell;
+        if (Axis == 0) p.x -= 0.5 * Cell;
+        if (Axis == 1) p.y -= 0.5 * Cell;
+        if (Axis == 2) p.z -= 0.5 * Cell;
+        bool wall = sol[fc + A - 1] || sol[fc + A];
+        float u = wall ? 0.0 : flowAxis(p, Axis);
+        float k = wall ? 0.0 : mixAt(p, Axis);
+        float kd = k * H / (Cell * Cell);
+        for (int s = 0; s < 3; s++) {
+            float vs = Axis == 1 ? Settle[s] : 0.0;
+            float f = faceFlux(s, fc + A, (u - vs) * H / Cell, kd, vs * H / Cell);
+            if (s == 0) f0[fc] = f;
+            if (s == 1) f1[fc] = f;
+            if (s == 2) f2[fc] = f;
+        }
+    }
+    // matter leaving into a missing neighbour is lost (the CPU allocates neighbours a step ahead; counted)
+    float lost = 0.0;
+    float vol = Cell * Cell * Cell;
+    if (lo < 0) lost += max(-f0[0], 0.0) + max(-f1[0], 0.0) + max(-f2[0], 0.0);
+    if (hi < 0) lost += max(f0[B], 0.0) + max(f1[B], 0.0) + max(f2[B], 0.0);
+    float clamped = 0.0;
+    uint flags = 0u;
+    for (int j = 0; j < B; j++) {
+        ivec3 c = cellOf(j, a1, a2);
+        vec3 q = vec3(0.0);
+        if (!sol[j + A]) {
+            q = vec3(line0[j + A] - (f0[j + 1] - f0[j]), line1[j + A] - (f1[j + 1] - f1[j]), line2[j + A] - (f2[j + 1] - f2[j]));
+            clamped += max(-q.x, 0.0) + max(-q.y, 0.0) + max(-q.z, 0.0);
+            q = max(q, vec3(0.0));
+            if (Round == 1) {
+                ivec3 wc = brick * B + c;
+                for (int s = 0; s < 3; s++) {
+                    float r = float(hash(wc, Step * 16u + uint(Pass), uint(s)) >> 8) * (1.0 / 16777216.0);
+                    if (q[s] > 0.0) q[s] = toHalf(q[s], r);
+                }
+            }
+        }
+        imageStore(Dst, base + c, vec4(q, 0.0));
+        if (q.x + q.y + q.z > 0.0) flags |= 1u | (edgeBits(c, Margin) << 1) | (edgeBits(c, AllocMargin) << 7);
+    }
+    if (flags != 0u) atomicOr(flagsOut[slot], flags);
+    if (lost > 0.0) atomicAdd(counters[1], uint(ceil(lost * vol * 1e6)));
+    if (clamped > 0.0) atomicAdd(counters[2], uint(ceil(clamped * vol * 1e6)));
+}
