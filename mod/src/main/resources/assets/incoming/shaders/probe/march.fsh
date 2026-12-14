@@ -1,14 +1,15 @@
 #version 430
 // Smoke matter probe P2: one half-resolution march over the world bricks (smoke-options section 2). The step grows with the
-// distance (0.04 d, to 0.09 d from 50 m; never under the pixel's footprint), the read level is the one whose cell is
+// distance (0.04 d, to 0.09 d from 50 m; never under the pixel's footprint; at most two cells of the matter it is in, a step
+// entering finer matter is taken again at that size), the read level is the one whose cell is
 // nearest the pixel's footprint, dithered between neighbours by blue noise; where that level holds no brick the
 // read goes coarser (the matter there is coarser), the eye never sets where matter is. Detail: four octaves of the brick
-// noise anchored to the matter's own cell (periods 32 c, 16 c, 4 c, c; octaves finer than the footprint fade to their
+// noise anchored to the matter's noise cell c = sigma/8 (periods 32 c, 16 c, 4 c, c; octaves finer than the footprint fade to their
 // mean; one packed fetch), riding with the wind's closed-form drift in two phases picked per sample; the erosion carves by
 // the matter's own profile (its puffs' density over their peaks, from the atlas) and its factor keeps the sample's
 // transmittance over its path (BrickNoise.factor). Light: the young cloud's law (probeLight) with the smooth matter's
-// depths toward and away from the sun and up and down read from the light sweeps (sweep.csh), plus the sample's own billows
-// against the smooth matter over a tap's reach (their own shadow: an eroded edge lights, a kept core shades). The air
+// depths toward and away from the sun and up and down read from the light sweeps (sweep.csh) past the near path, and the
+// sample's own billowed matter over that path (their own shadow: an eroded edge lights, a kept core shades). The air
 // between the eye and the matter, display values out, as the young cloud's.
 #include common
 #include bricks
@@ -252,8 +253,10 @@ void main() {
             kMatter = BRICK_TOP + 1;
             continue;
         }
-        if (k < kMatter && dt > 2.0 * brickCell(k, 0).x && dt > 0.75 * brickCell(r, 0).x * 1.001) {
-            // entering finer matter on a longer step: step it again from t at the matter's own size
+        if (k < kMatter && dt > 4.0 * brickCell(k, 0).x && dt > 0.75 * brickCell(r, 0).x * 1.001
+                && 2.0 * brickCell(k, 0).x > (t1 - t) / float(MAX_SAMPLES - samples)) {
+            // entering finer matter on a step over twice its size: step it again from t at the matter's own size (not when the
+            // samples left would take the same step anyway)
             kMatter = k;
             continue;
         }
@@ -272,14 +275,13 @@ void main() {
         }
         float e = soot + dust;
         if (e <= 1e-7) continue;
-        float eSmooth = e;
         // the noise cell: an eighth of the matter's sigma (atlas .z, log2 over 0.5 m), at one of the two whole octaves around
         // it picked per sample by its weight, so each octave's pattern stays put in the world while a puff grows (a scale
         // between them slid the pattern by the distance from the noise origin times the growth)
         float s = ext > 0.0 ? m.z / ext : 0.0;
         float sLo = floor(s);
         float ca = 0.5 * exp2(sLo);
-        if (fract(jitter2 * 5.31 + float(i) * 0.381966) < s - sLo) ca *= 2.0;
+        if (fract(jitter2 * 5.0 + float(i) * 0.381966) < s - sLo) ca *= 2.0;
         if (room == 0) {
             float f = erosion(P, ext > 0.0 ? m.w / ext : 0.0, ca, w, e * dt, fract(jitter * 7.13 + float(i) * 0.618034));
             soot *= f;
@@ -288,17 +290,16 @@ void main() {
         }
         float tau = e * dt;
         if (tau <= 0.0) continue;
-        // light: the smooth matter's depths from the sweeps, plus the sample's billows against the smooth matter over half a
-        // billow (their own shadow: an eroded edge lights, a kept core shades; a billow is the noise's B octave, 4 cells), at
-        // most one free path of the billow's matter: in dense matter the light the eye gets comes from within a free path of a
-        // billow's face, and half a dense young billow (~3 m at ~8/m) shaded every face black
-        float own = (e - eSmooth) * min(2.0 * ca, 1.0 / max(e, 1e-4));
         // each sweep read toward its light past the near path (the young cloud's law: its envelope depth starts 0.15 cap radii,
         // ~0.34 sigma, from the point and the billows decide the path before it, heroShade), and at least past its own smear
         // (SweepGrid.bias, deep opacity maps' bias: a sweep holds the smooth matter at a coarse level, read between cell
         // centres). Read at the point, dense young matter (a cap at ~1/m) put its lit face in the deep shadow of its own
         // smooth matter and drew it black
         float near = 1.36 * exp2(s);
+        // the near path: the sample's own billowed matter over it (the young cloud's billow samples there), at most one free
+        // path: the light the eye gets from dense matter comes from within a free path of a billow's face, and the whole near
+        // path of a dense young billow (~3 m at ~8/m) shaded every face black; an eroded hole lights, a kept core shades
+        float own = e * min(near, 1.0 / max(e, 1e-4));
         vec2 ds = texture(SunSweep, (transpose(SunBasis) * P - SunLo) / SunSize + vec3(0.0, 0.0, max(SunBias, near / SunSize.z))).rg;
         vec2 dv = texture(SkySweep, (transpose(SkyBasis) * P - SkyLo) / SkySize + vec3(0.0, 0.0, max(SkyBias, near / SkySize.z))).rg;
         reads += 2;

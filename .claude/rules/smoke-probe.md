@@ -48,13 +48,15 @@ game must stay identical to main.
 - Noise cell σ/8 (`ProbePass.scale`, `NOISE_SIGMAS`: octaves 4σ, 2σ, σ/2, σ/8, the hero's 4σ tile); at a cell of σ/2 the
   octaves were 2σ-16σ and every puff drew as a smooth ball. The march picks one of the two whole octaves around the
   scale per sample: a fractional scale slid the pattern as a puff grew.
-- A sample's own shadow reaches at most one free path (`min(2·cell, 1/e)` in `march.fsh`): over the K-amplified
-  specks 8σ deep it drew dark hard rims and a dark lump under the cap. The march steps finer matter again at its
-  own size (`kMatter`): a 45 m step through a 10 m Grad cap drew it faint and grainy.
-- Sweeps are read toward their light past the near path, as the young cloud's envelope depth starts 0.15 cap radii
-  (~0.34σ) from the point, and at least past their own smear (`SweepGrid.bias`: the read level's cell, 16 m over
-  several strikes, or a cell along the light). Read at the point, a dense cap's lit face lay in its own smooth matter
-  and drew black. With the sun high a dense cap's underside stays dark by the same law as the young cloud's.
+- Light depths: the sweeps are read past the near path (~0.34σ, as the young cloud's envelope depth starts 0.15 cap
+  radii from the point) and at least past their own smear (`SweepGrid.bias`: the read level's cell, 16 m over several
+  strikes, or a cell along the light); the near path takes the sample's own billowed matter, at most one free path
+  (`own` in `march.fsh`). Read at the point, a dense cap's lit face lay in its own smooth matter and drew black; the
+  billows' shadow over 8σ of K-amplified specks drew dark hard rims and a dark lump under the cap. With the sun high a
+  dense cap's underside stays dark, as the young cloud's. Limit: for flat puffs the near path along the vertical can
+  pass most of a thin layer.
+- The march steps finer matter again at its own size (`kMatter`, when the step is over four of its cells): a 45 m step
+  through a 10 m Grad cap drew it faint and grainy.
 - Free puffs keep the young cloud's laws through its guide (`CloudModel.shown` thinning, the thermal's height): a change
   to the cloud's thinning or rise reaches the puffs by itself; a new free-phase law needs the same comparison with the
   model (`ProbeSeedsTest.freedPuffsFollowTheYoungCloudsThinningAndRise`).

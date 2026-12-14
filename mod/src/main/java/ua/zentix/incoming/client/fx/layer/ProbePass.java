@@ -225,7 +225,7 @@ public final class ProbePass {
 
     /** Sigmas per noise cell ({@link #scale}). */
     static final double NOISE_SIGMAS = 8;
-    /** Finest noise cell, m (its finest octave is under any footprint the probe draws). */
+    /** Finest noise cell, m (its finest octave fades to its mean under the footprint beyond a few metres). */
     static final double NOISE_CELL_MIN = 1.0 / 32;
 
     /**

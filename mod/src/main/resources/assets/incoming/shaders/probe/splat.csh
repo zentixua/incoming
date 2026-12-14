@@ -4,8 +4,8 @@
 // exact cell average of the puffs of this level or coarser listed for its brick (products of erf differences; no
 // atomics). A strike's cap instance (tag at or over PROBE_CAP_TAG) draws the young cloud's cap kernel instead: the mean
 // over the cell's eight sub-cell points of its plateau, the edge shifted by its domes (presentation: billows; the matter
-// is the ledger's). Channels: soot extinction, dust extinction, extinction times its scale (log2 of the cell its puff
-// takes: the noise's anchor), extinction times its profile (the puff's own density over its peak: the erosion's
+// is the ledger's). Channels: soot extinction, dust extinction, extinction times its scale (log2 of its puff's noise cell,
+// sigma/8 over 0.5 m: the noise's anchor), extinction times its profile (the puff's own density over its peak: the erosion's
 // density share, carving billows at its edge and keeping its core).
 layout(local_size_x = 10, local_size_y = 10, local_size_z = 10) in;
 #include common
