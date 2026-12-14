@@ -1868,7 +1868,9 @@ final class Sandbox {
     private void pace(double rate) {
         // render thread: the GL context answers only there, and only after the window exists
         if (soft == null) soft = ua.zentix.incoming.client.fx.layer.GpuWatch.software(com.mojang.blaze3d.platform.GlUtil.getRenderer());
-        double r = Math.max(1, Math.min(20, rate));
+        // down to 0.01 ticks/s: a frame of the matter grid probe on llvmpipe takes tens of seconds, and at 1 tick/s a frame
+        // meant for 0.75 s landed at 1.42 s
+        double r = Math.max(0.01, Math.min(20, rate));
         if (r == 20) {
             // leaving the pacing window: the next due frame measures afresh, not across the idle gap
             paceLast = 0;
@@ -1878,7 +1880,7 @@ final class Sandbox {
         if (r == 20 && paceRate == 20) return;
         paceRate = r;
         // the manager itself, not /tick rate: the command's feedback would print into the frames' chat
-        Incoming.LOG.info("SANDBOX tick rate {}", String.format(Locale.ROOT, "%.1f", r));
+        Incoming.LOG.info("SANDBOX tick rate {}", String.format(Locale.ROOT, "%.2f", r));
         onServer(false, srv -> srv.tickRateManager().setTickRate((float) r));
     }
 
