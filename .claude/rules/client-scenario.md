@@ -59,7 +59,8 @@ in its `scenarios.md`. Laptop jobs, GPU lease, nested KWin: `rigs.md`.
   `tickRateManager()`, not `/tick`, whose feedback prints into the frame); a slowed rate alone let one slow frame run
   many ticks (a 0.75 s frame landed at 1.42 s). Stepped frames land on whole ticks; GPU takes pace the rate
   (`Sandbox.paceFrame`). Pacing a whole nuke made a frame at 130 s take tens of minutes, hence the lead window.
-  Pacing follows the armed take (effects that `clear` first keep it). A slowed take's sound is not real time: `shot` records sound in a second real-time take.
+  Pacing follows the armed take (effects that `clear` first keep it). A slowed take's sound is not real time: `shot`
+  records sound in a second real-time take.
 - A server can lag client ticks during world generation: scenario frames anchor to events, not a counter. llvmpipe
   stalls in the first detonation ticks, so a screenshot can be a frame one or two ticks old; llvmpipe builds chunk
   sections slowly, so entities can be missing for frames after a jump; guide shots wait three rendered frames
