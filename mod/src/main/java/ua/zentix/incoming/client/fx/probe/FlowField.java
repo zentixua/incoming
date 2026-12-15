@@ -24,6 +24,12 @@ public final class FlowField {
     public static final double FOOT = 0.45, TOP = 0.9;
     /** The floor's inflow into the column: its depth in column sigmas and its reach in column sigmas (est.). */
     static final double FEED_DEPTH = 1, FEED_REACH = 6;
+    /**
+     * Share of the ideal flow's rise kept on the rear axis behind the sphere: a buoyant thermal is no solid ball, its
+     * turbulent wake lags it (ideal flow dragged the whole rear stagnation region, so every dust under the ball rose into
+     * the cap and no stem stayed). The share goes from 1 at the equator to this behind by cos^2 (est.).
+     */
+    public static final double WAKE = 0.3;
 
     /**
      * Velocity at (x, y, z) relative to the blast point, with the floor at {@code floorRel}, of thermal {@code th}
@@ -52,6 +58,10 @@ public final class FlowField {
             vz = k * rz;
             double cos = ry / r;
             if (cos < 0) {
+                double keep = 1 - (1 - WAKE) * cos * cos;
+                vx *= keep;
+                vy *= keep;
+                vz *= keep;
                 double in = -2 * adot * a2 / r2 * cos;
                 vx -= in * rx / r;
                 vy -= in * ry / r;

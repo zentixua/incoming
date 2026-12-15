@@ -35,6 +35,30 @@ public final class PuffLedger {
     public static final float CLOUD = 0, GROUND = 1, CAP = 2;
     /** A fire plume's puff ({@link ProbePlumes}): laid from the plume law at each build, never in a track; never joins the cap. */
     public static final float FIRE = 3;
+    /**
+     * A strike's cloud matter moved by its thermal's flow ({@link FlowField}, {@code one-flow.md}): cap and stem are where the
+     * flow puts it; never joins the cap kernel, takes no stem fade.
+     */
+    public static final float FLOW = 4;
+    /** Flow puffs per strike at most (the rest of {@link #BUDGET} holds its ground dust); nearest pairs merge past it. */
+    static final int FLOW_MAX = 160;
+    /** Flow sub-steps per ledger step while the cloud is younger than {@link #FLOW_FINE_AGE} s (the ball moves tens of metres a second). */
+    static final int FLOW_SUB = 5;
+    static final double FLOW_FINE_AGE = 2;
+    /** New matter's puff sigma at the thermal (share of its radius) and its spread about the centre (share of the radius); est. */
+    static final double FLOW_SIGMA = 0.3, FLOW_SPREAD = 0.4;
+    /** Turbulent growth of flow puffs, m/s, horizontal and vertical (est.: the field's strain carries the resolved growth). */
+    static final double FLOW_DIFF_H = 0.15, FLOW_DIFF_V = 0.08;
+    /** Wind profile exponent for the drift's share below and above the thermal's centre (neutral power law; est.). */
+    static final double FLOW_WIND_P = 0.15;
+    /** Largest axis ratio of a flow puff; a stronger stretch is a filament no Gaussian draws (it drew a jet out of the cap). */
+    static final double FLOW_ANISO = 2;
+    /**
+     * Share of the dust a strike raises that lies loose under the ball for the afterwind to lift as the stem: the stem's
+     * observed share of the cloud's extinction (DIRT-I fixed cameras, the stem and cap extinction of {@code CloudModel}:
+     * about 16000 against 80000 m^2 for a cruise missile; est.).
+     */
+    static final double STEM_SHARE = 0.2;
     /** Settling speeds per bin, m/s: soot, fine dust (10 um), coarse dust (100 um), Stokes. */
     static final double[] SETTLE = {0, 0.003, 0.30};
     /** Rise decay, s (est.). */
@@ -228,6 +252,18 @@ public final class PuffLedger {
         /** The strike's split floor, m ({@link #SPLIT}, its freed puffs' width / {@link #SPLIT_SHARE}); set when freed. */
         double split = SPLIT;
         private final double[][] guided = new double[1][];
+        /** Flow puffs ({@link #FLOW}) and the guided step they stand at (-1: none yet). */
+        private final double[] flow = new double[(FLOW_MAX + 8) * STRIDE];
+        private int flowCount;
+        private long flowN = -1;
+        private int flowBorn;
+        /** Ground dust the column has drawn into the flow (per bin, extinction) and the share of the guided ground dust left. */
+        private final double[] drawn = new double[3], remain = {1, 1, 1};
+        /** Loose dust the blast left on the ground under the ball (per bin), for the afterwind to lift as the stem. */
+        private final double[] stock = new double[3];
+        private final double[][] groundRows = {new double[0]};
+        private final double[] th = new double[FlowField.FIELDS], vel = new double[3], vel2 = new double[3], want = new double[3],
+                have = new double[3];
 
         Track(Seed seed) {
             this.seed = seed;
@@ -251,6 +287,16 @@ public final class PuffLedger {
             guided[0] = rows != null ? rows : new double[BUDGET * STRIDE];
             count = g.at(g.start + k * STEP, guided);
             rows = guided[0];
+            if (g.flows()) {
+                advanceFlow(k);
+                for (int i = 0; i < count; i++)
+                    if (rows[i * STRIDE + KIND] == GROUND)
+                        for (int b = 0; b < 3; b++) rows[i * STRIDE + SOOT + b] *= remain[b];
+                if (rows.length < (count + flowCount) * STRIDE) rows = Arrays.copyOf(rows, (count + flowCount) * STRIDE);
+                System.arraycopy(flow, 0, rows, count * STRIDE, flowCount * STRIDE);
+                count += flowCount;
+                guided[0] = rows;
+            }
             if (rows.length < BUDGET * STRIDE) rows = Arrays.copyOf(rows, BUDGET * STRIDE);
             n = k;
             loaded = true;
@@ -354,6 +400,217 @@ public final class PuffLedger {
                     count--;
                 }
             }
+        }
+
+        /** The flow puffs at guided step {@code k}: stepped on from where they stand, or from the blast after a seek back. */
+        private void advanceFlow(long k) {
+            Guide g = seed.guide();
+            if (flowN < 0 || flowN > k) {
+                flowCount = 0;
+                flowBorn = 0;
+                flowN = 0;
+                Arrays.fill(drawn, 0);
+                Arrays.fill(remain, 1);
+                Arrays.fill(stock, 0);
+                feed(g.start, 0);
+            }
+            while (flowN < k) {
+                double t0 = g.start + flowN * STEP;
+                int sub = t0 < FLOW_FINE_AGE ? FLOW_SUB : 1;
+                for (int j = 0; j < sub; j++) flowMove(t0 + j * STEP / sub, STEP / sub);
+                flowN++;
+                feed(g.start + flowN * STEP, STEP);
+            }
+        }
+
+        /** Moves every flow puff by the field over {@code h} s from cloud age {@code t} (midpoint rule), with strain and settling. */
+        private void flowMove(double t, double h) {
+            Guide g = seed.guide();
+            double floorRel = seed.floor() - g.y0;
+            for (int i = 0; i < flowCount; i++) {
+                int o = i * STRIDE;
+                double x = flow[o + X] - g.x0, y = flow[o + Y] - g.y0, z = flow[o + Z] - g.z0;
+                boolean heavy = flow[o + HEAVY] > 0.5;
+                g.thermal(t, th);
+                flowVelocity(x, y, z, floorRel, heavy, vel);
+                double mx = x + 0.5 * h * vel[0], my = y + 0.5 * h * vel[1], mz = z + 0.5 * h * vel[2];
+                g.thermal(t + 0.5 * h, th);
+                flowVelocity(mx, my, mz, floorRel, heavy, vel2);
+                // strain at the midpoint: a puff stretches and squeezes with the flow (its axes stay horizontal and vertical)
+                double d = Math.max(0.25, 0.5 * Math.min(flow[o + SH], flow[o + SV]));
+                FlowField.velocity(mx + d, my, mz, th, floorRel, vel);
+                double ex = vel[0];
+                FlowField.velocity(mx - d, my, mz, th, floorRel, vel);
+                ex = (ex - vel[0]) / (2 * d);
+                FlowField.velocity(mx, my, mz + d, th, floorRel, vel);
+                double ez = vel[2];
+                FlowField.velocity(mx, my, mz - d, th, floorRel, vel);
+                ez = (ez - vel[2]) / (2 * d);
+                FlowField.velocity(mx, my + d, mz, th, floorRel, vel);
+                double ey = vel[1];
+                FlowField.velocity(mx, my - d, mz, th, floorRel, vel);
+                ey = (ey - vel[1]) / (2 * d);
+                flow[o + X] = g.x0 + x + h * vel2[0];
+                flow[o + Y] = Math.max(seed.floor(), g.y0 + y + h * vel2[1]);
+                flow[o + Z] = g.z0 + z + h * vel2[2];
+                flow[o + VY] = vel2[1];
+                // the thermal's self-similar growth widens every puff with it (matter spaced at a share of the radius stays
+                // joined); the rest of the strain changes only its shape, its volume kept
+                double tr = (ex + ey + ez) / 3, grow = th[FlowField.ADOT] / Math.max(th[FlowField.A], 0.5) * h;
+                double sh = Math.max(0.5, flow[o + SH] * Math.exp(Math.clamp((0.5 * (ex + ez) - tr) * h, -0.5, 0.5) + Math.max(grow, 0))
+                        + FLOW_DIFF_H * h);
+                double sv = Math.max(0.5, flow[o + SV] * Math.exp(Math.clamp((ey - tr) * h, -0.5, 0.5) + Math.max(grow, 0)) + FLOW_DIFF_V * h);
+                // a Gaussian cannot draw a filament: past FLOW_ANISO the stretch keeps the puff's volume and its rounder shape
+                double m = Math.cbrt(sh * sh * sv);
+                if (sv > FLOW_ANISO * sh) {
+                    sh = m / Math.cbrt(FLOW_ANISO);
+                    sv = FLOW_ANISO * sh;
+                } else if (sh > FLOW_ANISO * sv) {
+                    sv = m / Math.cbrt(FLOW_ANISO * FLOW_ANISO);
+                    sh = FLOW_ANISO * sv;
+                }
+                flow[o + SH] = sh;
+                flow[o + SV] = sv;
+                flow[o + RISE] = Math.max(th[FlowField.U], 0.01);
+                flow[o + AGE] += h;
+            }
+        }
+
+        /** Field plus the thermal's drift (a share by height: the power law about its centre) minus settling, in {@code out}. */
+        private void flowVelocity(double x, double y, double z, double floorRel, boolean heavy, double[] out) {
+            FlowField.velocity(x, y, z, th, floorRel, out);
+            double hc = Math.max(th[FlowField.CY] - floorRel, 1), hy = Math.max(y - floorRel, 1);
+            double share = Math.min(Math.pow(hy / hc, FLOW_WIND_P), 1.3);
+            out[0] += th[FlowField.VX] * share;
+            out[2] += th[FlowField.VZ] * share;
+            out[1] -= heavy ? SETTLE[2] : 0;
+        }
+
+        /**
+         * The flow puffs' matter at cloud {@code age} equals the cloud's own ({@link Guide#matter}): what it gained enters as new
+         * puffs (soot at the thermal; dust at the thermal while it stands on the floor, at the foot of the column it draws up
+         * once it has lifted off), what it lost (its thinning law) leaves every puff by the same share.
+         */
+        private void feed(double age, double dt) {
+            Guide g = seed.guide();
+            g.matter(age, want);
+            g.thermal(age, th);
+            double floorRel = seed.floor() - g.y0, a = Math.max(th[FlowField.A], 0.5);
+            boolean lifted = th[FlowField.CY] - a > floorRel + 2;
+            double foot = Math.max(FlowField.FOOT * a / Math.sqrt(5), 0.5);
+            if (dt > 0 && lifted) {
+                draw(age, dt, floorRel, a);
+                // the afterwind lifts the loose dust: the column's volume flux over the foot's layer (radius two foot sigmas,
+                // one deep) a second, so the stock empties in a few seconds of a fast thermal and slowly under a slow one
+                double rate = FlowField.STEM_INFLOW * Math.max(th[FlowField.U], 0) * 2 * Math.PI * foot * foot / (Math.PI * 4 * foot * foot * foot);
+                for (int b = 1; b < 3; b++) {
+                    double lift = stock[b] * (1 - Math.exp(-rate * dt));
+                    if (lift <= 1e-6 * Math.max(want[b], 1e-9)) continue;
+                    stock[b] -= lift;
+                    born(g, th[FlowField.CX], floorRel + foot, th[FlowField.CZ], foot, foot, false, b, lift);
+                }
+            }
+            for (int b = 0; b < 3; b++) want[b] += drawn[b];
+            have[0] = have[1] = have[2] = 0;
+            for (int i = 0; i < flowCount; i++)
+                for (int b = 0; b < 3; b++) have[b] += flow[i * STRIDE + SOOT + b];
+            for (int b = 0; b < 3; b++) {
+                have[b] += stock[b];
+                double gain = want[b] - have[b];
+                if (gain > 1e-3 * Math.max(want[b], 1e-9) && gain > 0) {
+                    if (b > 0) {
+                        // dust is raised from the ground: the ball takes what it raises under itself, the rest lies loose
+                        // (the stem's share), and once it has lifted off the column draws it all at its foot
+                        double loose = lifted ? 0 : STEM_SHARE * gain;
+                        stock[b] += loose;
+                        born(g, th[FlowField.CX], floorRel + foot, th[FlowField.CZ], foot, lifted ? foot : FLOW_SPREAD * a, false, b, gain - loose);
+                    } else born(g, th[FlowField.CX], th[FlowField.CY], th[FlowField.CZ], FLOW_SIGMA * a, FLOW_SPREAD * a, true, b, gain);
+                } else if (gain < 0 && have[b] > 0) {
+                    double f = Math.max(want[b], 0) / have[b];
+                    for (int i = 0; i < flowCount; i++) flow[i * STRIDE + SOOT + b] *= f;
+                    drawn[b] *= f;
+                    stock[b] *= f;
+                }
+            }
+        }
+
+        /** A new flow puff of {@code amount} in bin {@code b} about (cx, cy, cz) relative to the blast, spread by {@code spread}. */
+        private void born(Guide g, double cx, double cy, double cz, double sig, double spread, boolean vertical, int b, double amount) {
+            int k = flowBorn++;
+            double ux = gauss(seed.id(), k, 0), uy = gauss(seed.id(), k, 1), uz = gauss(seed.id(), k, 2);
+            double px = cx + spread * Math.clamp(ux, -1.5, 1.5), py = cy + (vertical ? spread * Math.clamp(uy, -1.5, 1.5) : 0),
+                    pz = cz + spread * Math.clamp(uz, -1.5, 1.5);
+            double[] r = row(g.x0 + px, Math.max(seed.floor(), g.y0 + py), g.z0 + pz, sig, sig, b == 0 ? amount : 0, b == 1 ? amount : 0,
+                    b == 2 ? amount : 0, Math.max(th[FlowField.U], 0.01), b == 2);
+            r[KIND] = FLOW;
+            r[NOISE] = phase(k, g.x0, g.z0);
+            System.arraycopy(r, 0, flow, flowCount * STRIDE, STRIDE);
+            flowCount++;
+            if (flowCount > FLOW_MAX) flowMerge();
+        }
+
+        /**
+         * The column's updraft draws the guided ground dust around its foot into the flow over {@code dt} s: its volume flux
+         * (the updraft's Gaussian over the foot, {@link FlowField}) times the ground dust's mean density over the region its
+         * inflow feeds from ({@code FEED_REACH} foot radii out, three up, as {@link FlowField} draws it in). What it draws
+         * leaves the ground dust, so matter is kept; it then rises as the stem.
+         */
+        private void draw(double age, double dt, double floorRel, double a) {
+            Guide g = seed.guide();
+            double sig = Math.max(FlowField.FOOT * a / Math.sqrt(5), 0.5);
+            double q = FlowField.STEM_INFLOW * Math.max(th[FlowField.U], 0) * 2 * Math.PI * sig * sig;
+            double reach = FlowField.FEED_REACH * sig, top = 3 * sig, disc = reach * reach / 2;
+            double px = g.x0 + th[FlowField.CX], pz = g.z0 + th[FlowField.CZ], floor = seed.floor();
+            double vol = Math.PI * reach * reach * top;
+            int n = g.at(age, groundRows);
+            double[] r = groundRows[0];
+            for (int b = 0; b < 3; b++) {
+                double in = 0, total = 0;
+                for (int i = 0; i < n; i++) {
+                    int o = i * STRIDE;
+                    if (r[o + KIND] != GROUND || r[o + SOOT + b] <= 0) continue;
+                    double sh2 = sq(r[o + SH]), sv = r[o + SV], y = r[o + Y];
+                    total += r[o + SOOT + b];
+                    // share of the puff over the feed disc (a Gaussian disc of the same small-puff limit) and under its top
+                    double fr = disc / (sh2 + disc) * Math.exp(-0.5 * (sq(px - r[o + X]) + sq(pz - r[o + Z])) / (sh2 + disc));
+                    double above = 1 - ProbeMath.erf((floor - y) / (Math.sqrt(2) * sv)), under = ProbeMath.erf((floor + top - y) / (Math.sqrt(2) * sv))
+                            - ProbeMath.erf((floor - y) / (Math.sqrt(2) * sv));
+                    in += r[o + SOOT + b] * fr * (above > 1e-9 ? Math.clamp(under / above, 0, 1) : 0);
+                }
+                if (total <= 0) continue;
+                double dm = Math.min(q * in / vol * remain[b] * dt, 0.2 * total * remain[b]);
+                remain[b] -= dm / total;
+                drawn[b] += dm;
+            }
+        }
+
+        /** The nearest pair of flow puffs of one settling class joins (extinction-weighted moments, matter kept). */
+        private void flowMerge() {
+            int bi = -1, bj = -1;
+            double best = Double.POSITIVE_INFINITY;
+            for (int i = 0; i < flowCount; i++) {
+                int a = i * STRIDE;
+                for (int j = i + 1; j < flowCount; j++) {
+                    int b = j * STRIDE;
+                    if (flow[a + HEAVY] != flow[b + HEAVY]) continue;
+                    double d = (sq(flow[a + X] - flow[b + X]) + sq(flow[a + Y] - flow[b + Y]) + sq(flow[a + Z] - flow[b + Z]))
+                            / sq(flow[a + SH] + flow[b + SH]);
+                    if (d < best) {
+                        best = d;
+                        bi = i;
+                        bj = j;
+                    }
+                }
+            }
+            if (bi < 0) return;
+            double[] keep = rows;
+            int keepCount = count;
+            rows = flow;
+            count = flowCount;
+            join(bi, bj);
+            flowCount = count;
+            rows = keep;
+            count = keepCount;
         }
 
         /** One fixed step of every puff: wind, rise, settling, growth, deposition, then split and merge. */

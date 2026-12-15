@@ -137,7 +137,7 @@ public final class SmokeProbe {
         void sample() {
             double a = guide.nextAge();
             float[] rows = ProbeSeeds.sample(model, a, look, floor - guide.y0, paths);
-            guide.add(a, rows);
+            guide.add(a, rows, ua.zentix.incoming.client.fx.smoke.ProbeSeeds.thermal(model, a));
             samples++;
             torus = ua.zentix.incoming.client.fx.smoke.HeroShape.capTorus(model, a);
             double m = model.capMatterShare(a);

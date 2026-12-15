@@ -222,4 +222,21 @@ class BricksTest {
         assertEquals(3, j[o + PuffLedger.FINE], 1e-5);
         assertEquals(8, j[o + PuffLedger.SH], 1e-4);
     }
+
+    @Test
+    void withoutCapsOnlyTheCountedRowsAreDrawn() {
+        // the worker's array has room for plume rows past the count: zero-sized puffs there splatted to NaN (a black box
+        // where a plume stood once a strike drew no cap layers)
+        float[] p = new float[5 * PuffLedger.STRIDE];
+        for (int i = 0; i < 2; i++) {
+            int o = i * PuffLedger.STRIDE;
+            p[o + PuffLedger.SH] = 4;
+            p[o + PuffLedger.SV] = 2;
+            p[o + PuffLedger.FINE] = 10;
+            p[o + PuffLedger.KIND] = PuffLedger.FLOW;
+        }
+        float[] j = Bricks.joinCaps(p, 2);
+        assertEquals(2 * PuffLedger.STRIDE, j.length);
+        for (int o = 0; o < j.length; o += PuffLedger.STRIDE) assertTrue(j[o + PuffLedger.SH] > 0);
+    }
 }

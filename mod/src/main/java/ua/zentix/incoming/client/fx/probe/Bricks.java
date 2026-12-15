@@ -341,7 +341,9 @@ public final class Bricks {
             if (p[o + PuffLedger.KIND] == PuffLedger.CAP) caps++;
             strikes = Math.max(strikes, (int) p[o + PuffLedger.HEAVY] + 1);
         }
-        if (caps == 0) return p;
+        // the first count rows only: the caller's array may hold unused rows past them (the plumes' room), zero-sized puffs
+        // that splat to NaN
+        if (caps == 0) return p.length == count * PuffLedger.STRIDE ? p : java.util.Arrays.copyOf(p, count * PuffLedger.STRIDE);
         double[][] m = new double[strikes][];
         float[] out = new float[(count - caps + strikes) * PuffLedger.STRIDE];
         int n = 0;
