@@ -47,6 +47,8 @@ public final class PuffLedger {
     static final double FLOW_FINE_AGE = 2;
     /** New matter's puff sigma at the thermal (share of its radius) and its spread about the centre (share of the radius); est. */
     static final double FLOW_SIGMA = 0.3, FLOW_SPREAD = 0.4;
+    /** A flow birth enters in pieces of at most 1/{@link #FLOW_PIECES} of the strike's matter, at most this many at once (est.). */
+    static final int FLOW_PIECES = 48, FLOW_PIECES_MAX = 12;
     /** Turbulent growth of flow puffs, m/s, horizontal and vertical (est.: the field's strain carries the resolved growth). */
     static final double FLOW_DIFF_H = 0.15, FLOW_DIFF_V = 0.08;
     /** Wind profile exponent for the drift's share below and above the thermal's centre (neutral power law; est.). */
@@ -556,6 +558,14 @@ public final class PuffLedger {
 
         /** A new flow puff of {@code amount} in bin {@code b} about (cx, cy, cz) relative to the blast, spread by {@code spread}. */
         private void born(Guide g, double cx, double cy, double cz, double sh, double sv, double spread, boolean vertical, int b, double amount) {
+            // a large gain enters as several puffs over its spread: a small strike raises its dust in one step, and as one
+            // puff it drew a hard dense egg on the ground
+            double unit = (want[0] + want[1] + want[2]) / FLOW_PIECES;
+            int n = unit > 0 ? (int) Math.clamp(Math.ceil(amount / unit), 1, FLOW_PIECES_MAX) : 1;
+            for (int i = 0; i < n; i++) bornOne(g, cx, cy, cz, sh, sv, spread, vertical, b, amount / n);
+        }
+
+        private void bornOne(Guide g, double cx, double cy, double cz, double sh, double sv, double spread, boolean vertical, int b, double amount) {
             int k = flowBorn++;
             double ux = gauss(seed.id(), k, 0), uy = gauss(seed.id(), k, 1), uz = gauss(seed.id(), k, 2);
             double px = cx + spread * Math.clamp(ux, -1.5, 1.5), py = cy + (vertical ? spread * Math.clamp(uy, -1.5, 1.5) : 0),
