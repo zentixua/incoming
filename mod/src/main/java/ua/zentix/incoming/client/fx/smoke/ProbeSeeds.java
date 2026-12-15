@@ -72,6 +72,39 @@ public final class ProbeSeeds {
         }
     }
 
+    /**
+     * The thermal that moves the cloud's matter at age {@code t} ({@link ua.zentix.incoming.client.fx.probe.FlowField}),
+     * relative to the blast point: the glowing ball until it cools, the cloud's thermal after, blended by the model's own
+     * handoff as {@code CloudModel.blobs} places the cap (one centre: the matter and its vortex never part). Radius is the
+     * sphere's (sqrt 5 sigma); speeds are central differences over 0.05 s. Null for a heatless cloud (it never rises).
+     */
+    public static float[] thermal(CloudModel m, double t) {
+        if (m.buoyancy <= 0) return null;
+        double[] c = centre(m, t), lo = centre(m, Math.max(0, t - DT)), hi = centre(m, t + DT);
+        double span = t + DT - Math.max(0, t - DT);
+        float[] th = new float[ua.zentix.incoming.client.fx.probe.FlowField.FIELDS];
+        th[ua.zentix.incoming.client.fx.probe.FlowField.CX] = (float) c[0];
+        th[ua.zentix.incoming.client.fx.probe.FlowField.CY] = (float) c[1];
+        th[ua.zentix.incoming.client.fx.probe.FlowField.CZ] = (float) c[2];
+        th[ua.zentix.incoming.client.fx.probe.FlowField.A] = (float) c[3];
+        th[ua.zentix.incoming.client.fx.probe.FlowField.U] = (float) ((hi[1] - lo[1]) / span);
+        th[ua.zentix.incoming.client.fx.probe.FlowField.ADOT] = (float) ((hi[3] - lo[3]) / span);
+        th[ua.zentix.incoming.client.fx.probe.FlowField.VX] = (float) ((hi[0] - lo[0]) / span);
+        th[ua.zentix.incoming.client.fx.probe.FlowField.VZ] = (float) ((hi[2] - lo[2]) / span);
+        return th;
+    }
+
+    /** Central difference half-step for {@link #thermal}, s. */
+    static final double DT = 0.05;
+
+    /** The thermal's centre (x, y, z) and sphere radius at age t: {@code blobs}' blend of ball and cloud. */
+    private static double[] centre(CloudModel m, double t) {
+        double hand = m.handoff(t), ball = m.ballRadius(t) / Math.sqrt(5), by = m.ballHeight(t);
+        double sh = m.sigmaH(t), cy = m.height(t);
+        double s = ball + hand * (sh - ball);
+        return new double[] {m.driftX(t), by + hand * (cy - by), m.driftZ(t), Math.sqrt(5) * s};
+    }
+
     private static float[] sampled(CloudModel m, double t, Look look, double floorRel) {
         double share = m.capMatterShare(t);
         float cr = mix(look.matterR(), look.dustR(), share), cg = mix(look.matterG(), look.dustG(), share), cb = mix(look.matterB(), look.dustB(), share);
