@@ -38,9 +38,16 @@ public final class SmokeProbe {
     public static final boolean ON = Boolean.getBoolean("incoming.smokeProbe");
 
     /** What the worker publishes: puffs ({@link PuffLedger#STRIDE} floats; AGE holds vx, RISE vz), rooms. */
-    public record Snapshot(int gen, float[] puffs, int count, long[] ids, long tick, byte[] roomIds, int roomX, int roomY, int roomZ, float[] roomExt) {
+    public record Snapshot(int gen, float[] puffs, int count, long[] ids, long tick, byte[] roomIds, int roomX, int roomY, int roomZ, float[] roomExt,
+                           Built built, long[] plumes) {
         static Snapshot empty(int gen) {
-            return new Snapshot(gen, new float[0], 0, new long[0], 0, null, 0, 0, 0, new float[64]);
+            return new Snapshot(gen, new float[0], 0, new long[0], 0, null, 0, 0, 0, new float[64], Built.NONE, new long[0]);
+        }
+
+        /** Whether fire plume {@code id}'s puffs are in this snapshot ({@link ProbePlumes}). */
+        public boolean hasPlume(long id) {
+            for (long i : plumes) if (i == id) return true;
+            return false;
         }
 
         public boolean has(long id) {
@@ -48,6 +55,21 @@ public final class SmokeProbe {
             return false;
         }
     }
+
+    /**
+     * A brick build ({@link Bricks}) of the puffs at motion tick {@code tick} (moved to it along their velocities): the puffs
+     * it was built from (their rows index the set's lists) and their strikes' ids; the renderer splats it once.
+     */
+    public record Built(Bricks.Set set, float[] puffs, int count, long[] ids, long tick, double ms) {
+        static final Built NONE = new Built(Bricks.Set.EMPTY, new float[0], 0, new long[0], 0, 0);
+    }
+
+    /** Bricks are rebuilt every this many ticks (4 Hz: the ledger's step; the march compensates by each brick's drift). */
+    static final int BUILD_EVERY = 5;
+    private static Built lastBuilt = Built.NONE;
+    /** The fire plumes {@link #lastBuilt} holds: a change rebuilds at once, so the snapshot's plumes are the drawn build's. */
+    private static long[] lastPlumes = new long[0];
+    private static final AtomicLong BUILD_NANOS = new AtomicLong();
 
     /** Rooms window, blocks (the eye at its centre). */
     public static final int ROOM_X = 64, ROOM_Y = 32, ROOM_Z = 64;
@@ -69,6 +91,8 @@ public final class SmokeProbe {
     private static final AtomicReference<Snapshot> LATEST = new AtomicReference<>(Snapshot.empty(0));
     /** Whether the renderer drew the last frame (set by {@code ProbePass}); the young cloud fades only then. */
     private static volatile boolean drawing;
+    /** The fire plumes as their law holds them at the last client tick ({@code FireSmoke.probePlumes}), for the worker. */
+    private static volatile java.util.List<ProbePlumes.Plume> plumes = java.util.List.of();
     /** Worker only: the ledger's generation, its sea level (captured with its first seed), a seed of a newer generation. */
     private static int ledgerGen = -1;
     private static double ledgerSea = Terrain.VANILLA_SEA;
@@ -113,7 +137,7 @@ public final class SmokeProbe {
         void sample() {
             double a = guide.nextAge();
             float[] rows = ProbeSeeds.sample(model, a, look, floor - guide.y0, paths);
-            guide.add(a, rows);
+            guide.add(a, rows, ua.zentix.incoming.client.fx.smoke.ProbeSeeds.thermal(model, a));
             samples++;
             torus = ua.zentix.incoming.client.fx.smoke.HeroShape.capTorus(model, a);
             double m = model.capMatterShare(a);
@@ -177,6 +201,7 @@ public final class SmokeProbe {
             STRIKES.put(p.id(), new Strike(p.id(), p.born(), p.model(), p.look(), guide, p.floor()));
         }
         sampleGuides(now);
+        plumes = ua.zentix.incoming.client.fx.FireSmoke.probePlumes(ua.zentix.incoming.client.fx.smoke.SmokeGrid.seconds(0));
         if (++pruneTick >= PRUNE_EVERY) {
             pruneTick = 0;
             prune(now, gen);
@@ -264,6 +289,7 @@ public final class SmokeProbe {
             if (ledger == null) ledger = new PuffLedger(SmokeProbe::air);
             if (ledgerGen != gen) {
                 ledger.clear();
+                lastBuilt = Built.NONE;
                 ledgerGen = gen;
                 ledgerSea = sea;
                 lastRooms = null;
@@ -318,15 +344,49 @@ public final class SmokeProbe {
             int n = ledger.puffs();
             float[] puffs = new float[n * PuffLedger.STRIDE];
             long[] seedIds = new long[ledger.strikes()];
-            int count = ledger.snapshot(puffs, seedIds, now);
+            double[] lag = new double[seedIds.length];
+            int count = ledger.snapshot(puffs, seedIds, lag, now);
             double[] wind = new double[2];
             for (int i = 0; i < count; i++) {
                 int o = i * PuffLedger.STRIDE;
                 air(game, puffs[o + PuffLedger.Y], wind);
                 puffs[o + PuffLedger.AGE] = (float) wind[0];
                 puffs[o + PuffLedger.RISE] = (float) wind[1];
+                // each strike's puffs are at its last step: moved to now along their velocities (the bricks of all strikes
+                // are built at one instant)
+                int si = (int) puffs[o + PuffLedger.HEAVY];
+                double dt = si < lag.length ? lag[si] : 0;
+                puffs[o + PuffLedger.X] += (float) (wind[0] * dt);
+                puffs[o + PuffLedger.Z] += (float) (wind[1] * dt);
+                puffs[o + PuffLedger.Y] += (float) (puffs[o + PuffLedger.VY] * dt);
+                puffs[o + PuffLedger.SH] += (float) (puffs[o + PuffLedger.GH] * dt);
+                puffs[o + PuffLedger.SV] += (float) (puffs[o + PuffLedger.GV] * dt);
             }
-            Snapshot next = new Snapshot(gen, puffs, count, seedIds, now, ids, rx, ry, rz, ext);
+            // fire plumes laid from their law (ProbePlumes): they stand in place, the wind moves only their billows
+            java.util.List<ProbePlumes.Plume> fires = plumes;
+            long[] plumeIds = new long[fires.size()];
+            if (!fires.isEmpty()) {
+                float[] all = java.util.Arrays.copyOf(puffs, (count + fires.size() * ProbePlumes.MOST) * PuffLedger.STRIDE);
+                for (int i = 0; i < plumeIds.length; i++) {
+                    plumeIds[i] = fires.get(i).id();
+                    count = ProbePlumes.write(fires.get(i), all, count, seedIds.length);
+                }
+                puffs = all;
+            }
+            Built built = lastBuilt.set().count() > 0 && last.gen() == gen && now - lastBuilt.tick() < BUILD_EVERY && now >= lastBuilt.tick()
+                    && lastBuilt.count() > 0 == count > 0 && java.util.Arrays.equals(lastPlumes, plumeIds) ? lastBuilt : null;
+            if (built == null) {
+                long b0 = System.nanoTime();
+                float[] drawn = Bricks.joinCaps(puffs, count);
+                int drawnCount = drawn.length / PuffLedger.STRIDE;
+                Bricks.Set set = Bricks.build(drawn, drawnCount, view, lastBuilt.set().bias());
+                long b1 = System.nanoTime();
+                BUILD_NANOS.addAndGet(b1 - b0);
+                built = new Built(set, drawn, drawnCount, seedIds, now, (b1 - b0) / 1e6);
+                lastBuilt = built;
+                lastPlumes = plumeIds;
+            }
+            Snapshot next = new Snapshot(gen, puffs, count, seedIds, now, ids, rx, ry, rz, ext, built, plumeIds);
             // a reset since this turn began wins: its empty snapshot stays
             Snapshot was = LATEST.get();
             if (was.gen() == gen) LATEST.compareAndSet(was, next);
@@ -349,9 +409,6 @@ public final class SmokeProbe {
         out[1] = s * w.z();
     }
 
-    /** Froxel lateral size per metre of distance in the last drawn frame (set by {@code ProbePass}): a 70 degree view before it. */
-    public static volatile double froxelPerM = 2 * Math.tan(Math.toRadians(35)) / 288;
-
     public static Snapshot snapshot() {
         return LATEST.get();
     }
@@ -367,6 +424,15 @@ public final class SmokeProbe {
         // cloud whole, so no strike is ever drawn by neither
         Snapshot snap = LATEST.get();
         return STRIKES.containsKey(id) && snap.has(id) ? 0 : 1;
+    }
+
+    /**
+     * Whether fire plume {@code id} keeps the young cloud's plume row: false only while the renderer draws and the published
+     * snapshot holds the plume's puffs, so no plume is ever drawn by neither or by both.
+     */
+    public static boolean keepPlume(long id) {
+        if (!ON || !drawing) return true;
+        return !LATEST.get().hasPlume(id);
     }
 
     /**
@@ -429,6 +495,19 @@ public final class SmokeProbe {
     /** Worker ms since the last call, and steps (stats line). */
     public static double takeWorkerMs() {
         return WORKER_NANOS.getAndSet(0) / 1e6;
+    }
+
+    /** The last frame's eye and footprint per metre (render thread), for the worker's builds; null before the first frame. */
+    private static volatile Bricks.View view;
+
+    /** Render thread: the eye the next builds leave out the levels the march cannot read from ({@link Bricks#viewLevel}). */
+    public static void view(double x, double y, double z, double pixelAngle) {
+        view = new Bricks.View(x, y, z, pixelAngle);
+    }
+
+    /** Brick build ms (worker) since the last call (stats line). */
+    public static double takeBuildMs() {
+        return BUILD_NANOS.getAndSet(0) / 1e6;
     }
 
     public static long takeSteps() {

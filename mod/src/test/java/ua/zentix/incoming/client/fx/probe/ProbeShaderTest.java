@@ -11,6 +11,14 @@ import static org.junit.jupiter.api.Assertions.*;
 class ProbeShaderTest {
     /** The probe lights its puffs by the young cloud's law: its two-stream slab is pall.glsl's, renamed, so the crossfade changes no light. */
     @Test
+    void brickConstantsMatchTheBuild() throws IOException {
+        String bricks = read("probe/bricks.glsl");
+        assertTrue(bricks.contains("const int BRICK_N = " + Bricks.N + ";"), "N");
+        assertTrue(bricks.contains("const int BRICK_TOP = " + Bricks.TOP + ";"), "TOP");
+        assertTrue(bricks.contains("const float BRICK_FLAT = " + Bricks.FLAT + ".0;"), "FLAT");
+    }
+
+    @Test
     void probeDiffuseIsPallDiffuse() throws IOException {
         String pall = read("include/pall.glsl"), probe = read("probe/common.glsl");
         for (String name : new String[] {"BeamMu", "Diffuse"}) {
@@ -50,6 +58,43 @@ class ProbeShaderTest {
         }
         for (String c : new String[] {"RING", "DOME_Y", "DOME_R", "DOME_H"})
             assertEquals(constant(hero, "HERO_" + c), constant(probe, "PROBE_CAP_" + c), c);
+    }
+
+    /**
+     * A read moved by the drift since the build never comes back empty for want of a brick at its level: where only coarser
+     * bricks hold the moved place it reads the coarser one (empty, a gap of the drift's width ran along each such face and a
+     * rising stem drew it edge-on as a bright line).
+     */
+    @Test
+    void driftedReadsFallBackToCoarserBricks() throws IOException {
+        String march = read("probe/march.fsh");
+        String moved = march.substring(march.indexOf("vec3 q = P - brickMeta[2 * slot].xyz * Dt;"), march.indexOf("vec3 local = clamp((q"));
+        assertTrue(moved.contains("for (int l = k; l <= BRICK_TOP && slot < 0; l++)"), moved);
+    }
+
+    /**
+     * A found brick with no finer brick under it answers every place inside it without a new search (exact: bricks hold their
+     * ancestors to the top), and its leaf test reads the finest level the brick set writes ({@code Bricks}, index 6).
+     */
+    @Test
+    void leafBricksAnswerWithoutANewSearch() throws IOException {
+        String march = read("probe/march.fsh");
+        assertTrue(march.contains("leaf = brickMeta[2 * s].w > float(l) - 0.5;"), "leaf from the brick's finest level");
+        assertTrue(march.contains("int l0 = cacheK[shape] > r && cacheK[shape] <= BRICK_TOP ? cacheK[shape] : r;"),
+                "the search starts at the last found level (BricksTest.searchFromTheCachedLevelFindsWhatTheClimbFinds)");
+        assertTrue(march.contains("if (!hit && cacheLeaf[shape] && r <= cacheK[shape])"), "a leaf serves read levels up to its own");
+    }
+
+    /**
+     * The march's random choices per sample (noise octave and phase, the sweeps' dither) come from a hash of pixel, frame and
+     * sample, never from the ray's jitter: the jitter places the sample, so a choice drawn from it is a function of the depth,
+     * and its changes drew shells around the eye as rings.
+     */
+    @Test
+    void perSampleChoicesAreIndependentOfTheJitter() throws IOException {
+        String march = read("probe/march.fsh");
+        String loop = march.substring(march.indexOf("float ts = t + dt * jitter;"));
+        assertFalse(loop.matches("(?s).*fract\\(jitter2? \\*.*"), "a per-sample choice from the jitter");
     }
 
     private static String constant(String src, String name) {

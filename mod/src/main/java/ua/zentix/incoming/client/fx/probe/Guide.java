@@ -27,8 +27,8 @@ public final class Guide {
     public static final int FIELDS = 10;
     public static final int KEY = 0, GX = 1, GY = 2, GZ = 3, GSH = 4, GSV = 5, GSOOT = 6, GFINE = 7, GCOARSE = 8, GRISE = 9;
 
-    /** One sample: cloud age, s, and its clumps sorted by identity. */
-    record Sample(double age, float[] rows) {
+    /** One sample: cloud age, s, its clumps sorted by identity and its thermal ({@link FlowField}; null: none). */
+    record Sample(double age, float[] rows, float[] thermal) {
         int count() {
             return rows.length / FIELDS;
         }
@@ -75,11 +75,20 @@ public final class Guide {
     }
 
     /** Appends the sample at {@code age} (after every earlier one); its rows sorted by {@link #KEY}. */
-    public synchronized void add(double age, float[] rows) {
+    public void add(double age, float[] rows) {
+        add(age, rows, null);
+    }
+
+    /**
+     * Appends the sample at {@code age} with its thermal ({@link FlowField#FIELDS}): with thermals the cloud's own clumps (cap
+     * and stem, keys under {@link #groundKey}) are not the ledger's puffs; their matter is, moved by the thermal's flow
+     * ({@link #flows}).
+     */
+    public synchronized void add(double age, float[] rows, float[] thermal) {
         Sample[] s = samples;
         if (s.length > 0 && !(age > s[s.length - 1].age)) throw new IllegalArgumentException("samples go forward: " + age);
         Sample[] next = Arrays.copyOf(s, s.length + 1);
-        next[s.length] = new Sample(age, rows);
+        next[s.length] = new Sample(age, rows, thermal);
         samples = next;
     }
 
@@ -119,6 +128,7 @@ public final class Guide {
      */
     public int at(double age, double[][] out) {
         Sample[] s = samples;
+        flowRows = s.length > 0 && s[0].thermal != null;
         // the interval that ends at or after age: a step at a sample's age reads the same rows (and growth) whether or not
         // a later sample exists yet, so a waiting worker publishes what a re-integration would
         int j = 0;
@@ -126,6 +136,49 @@ public final class Guide {
         if (j == 0) return write(s[0], null, 0, out);
         Sample a = s[j - 1], b = s[j];
         return write(a, b, Math.clamp((age - a.age) / (b.age - a.age), 0, 1), out);
+    }
+
+    /** Whether {@link #at} leaves out the cloud's own clumps (their matter moves by the flow). */
+    private boolean flowRows;
+
+    /** Whether this guide's cloud matter moves by its thermal's flow ({@link FlowField}): its samples carry thermals. */
+    public boolean flows() {
+        Sample[] s = samples;
+        return s.length > 0 && s[0].thermal != null && groundKey > Double.NEGATIVE_INFINITY;
+    }
+
+    /** The thermal at cloud {@code age} into {@code out} ({@link FlowField#FIELDS}), linear between samples (needs {@link #has}). */
+    public void thermal(double age, double[] out) {
+        Sample[] s = samples;
+        int j = 0;
+        while (j < s.length - 1 && s[j].age < age) j++;
+        Sample a = j == 0 ? s[0] : s[j - 1], b = s[j];
+        double f = j == 0 || b.age <= a.age ? 0 : Math.clamp((age - a.age) / (b.age - a.age), 0, 1);
+        for (int k = 0; k < FlowField.FIELDS; k++) out[k] = a.thermal[k] + (b.thermal[k] - a.thermal[k]) * f;
+    }
+
+    /**
+     * The cloud's own matter at cloud {@code age} (cap and stem clumps, keys under {@link #groundKey}), m^2 of extinction:
+     * soot, fine dust, coarse dust into {@code out}; linear between samples, as {@link #at} moves it.
+     */
+    public void matter(double age, double[] out) {
+        Sample[] s = samples;
+        int j = 0;
+        while (j < s.length - 1 && s[j].age < age) j++;
+        Sample a = j == 0 ? s[0] : s[j - 1], b = s[j];
+        double f = j == 0 || b.age <= a.age ? 0 : Math.clamp((age - a.age) / (b.age - a.age), 0, 1);
+        out[0] = out[1] = out[2] = 0;
+        for (Sample q : new Sample[] {a, b}) {
+            double w = q == a ? 1 - f : f;
+            if (w == 0 || (q == b && a == b)) continue;
+            for (int i = 0; i < q.count(); i++) {
+                int o = i * FIELDS;
+                if (q.rows[o + KEY] >= groundKey) continue;
+                out[0] += w * q.rows[o + GSOOT];
+                out[1] += w * q.rows[o + GFINE];
+                out[2] += w * q.rows[o + GCOARSE];
+            }
+        }
     }
 
     private int write(Sample a, Sample b, double f, double[][] out) {
@@ -151,6 +204,7 @@ public final class Guide {
         double gv = rb == null || dt <= 0 ? PuffLedger.GROW_V : Math.max(0, (rb[pb + GSV] - ra[pa + GSV]) / dt);
         double soot = v[GSOOT] * w, fine = v[GFINE] * w, coarse = v[GCOARSE] * w;
         double key = ra[pa + KEY];
+        if (flowRows && key < groundKey) return n;
         if (soot + fine > 0) n = row(out, n, v, soot, fine, 0, false, gh, gv, key);
         if (coarse > 0) n = row(out, n, v, 0, 0, coarse, true, gh, gv, key + 0.5);
         return n;
