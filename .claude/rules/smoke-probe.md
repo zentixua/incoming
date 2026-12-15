@@ -50,7 +50,8 @@ game must stay identical to main.
   or erosion recomputes the table in the same change, or matter is lost or gained. Never add screen- or eye-anchored
   noise (a tile scaled about the eye slid with the camera). The summed octaves are stretched to span the cut
   (`BrickNoise.CONTRAST`; they spanned 0.39-0.62, so the cut held a hard silhouette over a flat interior: the "lump") and
-  the cut is soft (`SOFT`: a hard cut amplified sparse survivors into dark beads); each octave fades once its finest
+  the cut is soft (`SOFT` 0.35: a hard cut amplified sparse survivors into dark beads, and at 0.2 near edges stayed
+  grainy; that grain is the erosion's, not sampling noise: history length and spatial filtering left it unchanged); each octave fades once its finest
   detail (a quarter of its wavelength) is under the pixel (a coarser fade drew a checker on a near cap).
 - Noise cell σ/8 (`ProbePass.scale`, `NOISE_SIGMAS`: octaves 4σ, 2σ, σ/2, σ/8, the hero's 4σ tile); at a cell of σ/2 the
   octaves were 2σ-16σ and every puff drew as a smooth ball. The march picks one of the two whole octaves around the

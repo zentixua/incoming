@@ -107,9 +107,12 @@ public final class BrickNoise {
     /**
      * Half width of the erosion's soft edge in density share ({@code march.fsh} NOISE_SOFT). A hard cut (Schneider's remap)
      * left a thin edge a few survivors, which the factor made up to 16 times denser: dark beads under a 30 s cap. Soft, the
-     * edge keeps its places at a modulated density and the factor at a tenth of the peak is 10.7.
+     * edge keeps its places at a modulated density and the factor at a tenth of the peak is 10.7. At 0.2 a rising cloud at
+     * 25 m still drew salt-and-pepper grain over its edges in its first seconds (blind review); 0.35 takes a quarter to a
+     * third of that fine contrast away (2-4 s, unchanged later), at the same shapes. The grain is the erosion's, not the
+     * march's sampling: a longer history, a 3 x 3 tent on the march and an earlier octave fade left it unchanged.
      */
-    public static final double SOFT = 0.2;
+    public static final double SOFT = 0.35;
 
     /** The eroded share of matter at density share v and fbm f (spread applied): smoothstep(cut - SOFT, cut + SOFT, v). */
     static double eroded(double v, double f) {

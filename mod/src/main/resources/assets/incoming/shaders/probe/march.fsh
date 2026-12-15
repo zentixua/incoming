@@ -64,7 +64,7 @@ out vec4 fragStats;
 const int MAX_SAMPLES = 96;
 const float PHASE_T = 30.0;   // noise phase period, s (old matter: below half a vortex turn)
 const float NOISE_CONTRAST = 3.9;   // BrickNoise.CONTRAST: the summed octaves stretched to span the cut
-const float NOISE_SOFT = 0.2;   // BrickNoise.SOFT: the cut's soft half width in density share
+const float NOISE_SOFT = 0.35;  // BrickNoise.SOFT: the cut's soft half width in density share
 const float OWN_SUN_THIN = 0.1;   // optical depth toward the sun under which its billows are taken at their mean
 int reads = 0;
 float albW = 0.0;              // dust albedo times dust extinction of the last fieldAt
