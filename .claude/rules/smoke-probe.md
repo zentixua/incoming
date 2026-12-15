@@ -24,6 +24,10 @@ game must stay identical to main.
   in the same PR, or the probe and the young cloud (probe off) draw different matter (`ProbeSeedsTest`). Samples use
   the model only on the client thread with the probe's own `GroundDust` clump paths (`swapPaths`: sampling ahead must
   not rebuild the frame's paths); the model's own terrain reads are its observer dependence, as the young cloud's.
+- With thermal samples (`Guide.flows()`) the cloud's own clumps are left out and its matter moves as `FLOW` puffs by
+  `FlowField` (`docs/design/smoke-probe-p2/one-flow.md`, "As built"). Along the axis the stem's rise must never slow
+  toward the ball and the ball's rear pole must take matter in (`FlowFieldTest`): either broken piles the stem into one
+  lump under the cap. The flow phase is still a pure function of motion age (`ProbeSeedsTest` flowing rewind).
 - One method from birth (`smoke-matter.md` section 7): with the renderer drawing, a strike's cloud smoke and dust are
   the probe's from the blast and the young cloud draws none of them (`SmokeProbe.keep`); never add an age or distance
   switch or a second model for early seconds: the guide samples them densely (`Guide.step`). The cap's smoke under the

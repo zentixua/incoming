@@ -146,3 +146,23 @@ Changes:
    Neyret 2005). It is more faithful and could be shared with the nuclear mushroom's ring, one law for both blast sizes.
    It is a few times costlier, and worse for seeks. Chosen: Hill plus entrainment first, because its centre, radius and
    rise are the existing sourced thermal law. Filaments are the next step if frames show the ring's motion is wrong.
+
+# As built (`FlowField`, `PuffLedger` flow puffs, kind `FLOW`)
+What frames showed and what the field does about it; every number here is est. unless sourced above.
+- **Covariance:** a puff keeps axis-aligned sigmas, not a full covariance. Its strain is the field's deviatoric part
+  (volume kept), clamped to ±0.5 a step; only matter within 1.5 radii grows with the thermal. Unbounded strain shot a
+  jet out of the cap top; strain without volume conservation tore the cap into dark beads. A puff stretched over 1.9
+  times taller than wide splits vertically, only outside the ball (inside, splits used up the 160-puff budget in 3 s).
+- **Wake (`WAKE` 0.3):** outside the ball the ideal flow behind it keeps 0.3 of its speed on the rear axis, from 1 at the
+  equator by cos². The ideal flow dragged the whole rear region into the cap and left no stem.
+- **Floor (`FLOOR_LAYER` 0.25 a):** the ideal flow's rise fades to nothing at the ground over a quarter radius. Without
+  it the flow beside the ball lifted the whole low dust cloud into the cap.
+- **Column:** the updraft under the ring runs from `STEM_INFLOW` of the cap's rise at the floor to the full rise at the
+  ball (by the square of the height share), and takes the faster of itself and the ring's flow. A column faded under
+  the ring slowed the axis there and piled the stem's matter into one lump below the cap.
+- **Rear pole:** the rear entrainment carries on inside the ball, fading to the centre. The ideal vortex's rear pole
+  moves with its boundary, so matter the column brought up sat on it as a lump and never entered.
+- **Ground dust:** dust under a ball that has not yet lifted enters half as a wide low ring (1.6 radii, flat) that stays
+  as ground dust, half at the column's foot. Loose ground gives much, grass little, stone and water none (`GroundDust`).
+- Tests: `FlowFieldTest` (rise never slows toward the ball along the axis, the rear pole takes matter in, no rise at the
+  floor), `ProbeSeedsTest.flowingReintegrationIsBitIdenticalAndRewinds`.
