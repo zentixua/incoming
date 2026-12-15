@@ -551,7 +551,7 @@ final class Sandbox {
                 }
                 String kind = c.args().getFirst();
                 server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:%s", s.getX() - 48, GROUND, s.getZ() - 48,
-                        s.getX() + 48, GROUND, s.getZ() + 48, kind.equals("paved") ? "stone" : "grass_block"));
+                        s.getX() + 48, GROUND, s.getZ() + 48, kind.equals("paved") ? "stone" : kind.equals("sand") ? "sand" : "grass_block"));
                 if (kind.equals("roof")) {
                     // room 21×21: a box of stone brick (in hollow both floor and ceiling are stone), the ceiling
                     // replaced

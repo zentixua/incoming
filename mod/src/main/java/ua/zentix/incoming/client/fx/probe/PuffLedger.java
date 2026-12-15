@@ -57,11 +57,11 @@ public final class PuffLedger {
      */
     static final double FLOW_ANISO = 1.9;
     /**
-     * Share of the dust a strike raises that lies loose under the ball for the afterwind to lift as the stem: the stem's
-     * observed share of the cloud's extinction (DIRT-I fixed cameras, the stem and cap extinction of {@code CloudModel}:
-     * about 16000 against 80000 m^2 for a cruise missile; est.).
+     * Share of the dust a strike raises while its ball stands on the ground that stays low around it instead of entering the
+     * ball (the target picture: most of the mass low, wide and rooted at the ground; est.), as puffs {@code LOW_WIDE} ball
+     * radii wide spread over {@code LOW_RING} radii.
      */
-    static final double STEM_SHARE = 0.2;
+    static final double LOW_SHARE = 0.5, LOW_WIDE = 0.5, LOW_RING = 1.6;
     /** Settling speeds per bin, m/s: soot, fine dust (10 um), coarse dust (100 um), Stokes. */
     static final double[] SETTLE = {0, 0.003, 0.30};
     /** Rise decay, s (est.). */
@@ -262,8 +262,6 @@ public final class PuffLedger {
         private int flowBorn;
         /** Ground dust the column has drawn into the flow (per bin, extinction) and the share of the guided ground dust left. */
         private final double[] drawn = new double[3], remain = {1, 1, 1};
-        /** Loose dust the blast left on the ground under the ball (per bin), for the afterwind to lift as the stem. */
-        private final double[] stock = new double[3];
         private final double[][] groundRows = {new double[0]};
         private final double[] th = new double[FlowField.FIELDS], vel = new double[3], vel2 = new double[3], want = new double[3],
                 have = new double[3];
@@ -414,7 +412,6 @@ public final class PuffLedger {
                 flowN = 0;
                 Arrays.fill(drawn, 0);
                 Arrays.fill(remain, 1);
-                Arrays.fill(stock, 0);
                 feed(g.start, 0);
             }
             while (flowN < k) {
@@ -430,7 +427,7 @@ public final class PuffLedger {
         private void flowMove(double t, double h) {
             Guide g = seed.guide();
             double floorRel = seed.floor() - g.y0;
-            for (int i = 0; i < flowCount; i++) {
+            for (int i = 0, n0 = flowCount; i < n0; i++) {
                 int o = i * STRIDE;
                 double x = flow[o + X] - g.x0, y = flow[o + Y] - g.y0, z = flow[o + Z] - g.z0;
                 boolean heavy = flow[o + HEAVY] > 0.5;
@@ -466,7 +463,28 @@ public final class PuffLedger {
                 double sh = Math.max(0.5, flow[o + SH] * Math.exp(Math.clamp((0.5 * (ex + ez) - tr) * h, -0.5, 0.5) + Math.max(grow, 0))
                         + FLOW_DIFF_H * h);
                 double sv = Math.max(0.5, flow[o + SV] * Math.exp(Math.clamp((ey - tr) * h, -0.5, 0.5) + Math.max(grow, 0)) + FLOW_DIFF_V * h);
-                // a Gaussian cannot draw a filament: past FLOW_ANISO the stretch keeps the puff's volume and its rounder shape
+                // a Gaussian cannot draw a filament: stretched up past FLOW_ANISO outside the thermal (the stem; inside it the
+                // young ball's strain split the whole budget away in three seconds) the puff splits in two along the stretch
+                // (halves at +-0.6 sigma_v, each 0.8 sigma_v tall: matter and second moments kept), so a column forms from
+                // a chain of puffs; otherwise (or at the budget) the stretch keeps its volume and a rounder shape
+                if (sv > FLOW_ANISO * sh && rr > 1 && flowCount < FLOW_MAX) {
+                    int q = flowCount * STRIDE;
+                    System.arraycopy(flow, o, flow, q, STRIDE);
+                    double off = 0.6 * sv;
+                    sv *= 0.8;
+                    for (int b = 0; b < 3; b++) {
+                        flow[o + SOOT + b] *= 0.5;
+                        flow[q + SOOT + b] = flow[o + SOOT + b];
+                    }
+                    flow[q + Y] = Math.max(seed.floor(), flow[o + Y] + off);
+                    flow[o + Y] = Math.max(seed.floor(), flow[o + Y] - off);
+                    flow[q + SH] = sh;
+                    flow[q + SV] = sv;
+                    flow[q + RISE] = Math.max(th[FlowField.U], 0.01);
+                    flow[q + AGE] = flow[o + AGE] + h;
+                    flow[q + NOISE] = phase(flowBorn++, seed.guide().x0, seed.guide().z0);
+                    flowCount++;
+                }
                 double m = Math.cbrt(sh * sh * sv);
                 if (sv > FLOW_ANISO * sh) {
                     sh = m / Math.cbrt(FLOW_ANISO);
@@ -506,50 +524,43 @@ public final class PuffLedger {
             double foot = Math.max(FlowField.FOOT * a / Math.sqrt(5), 0.5);
             if (dt > 0 && lifted) {
                 draw(age, dt, floorRel, a);
-                // the afterwind lifts the loose dust: the column's volume flux over the foot's layer (radius two foot sigmas,
-                // one deep) a second, so the stock empties in a few seconds of a fast thermal and slowly under a slow one
-                double rate = FlowField.STEM_INFLOW * Math.max(th[FlowField.U], 0) * 2 * Math.PI * foot * foot / (Math.PI * 4 * foot * foot * foot);
-                for (int b = 1; b < 3; b++) {
-                    double lift = stock[b] * (1 - Math.exp(-rate * dt));
-                    if (lift <= 1e-6 * Math.max(want[b], 1e-9)) continue;
-                    stock[b] -= lift;
-                    born(g, th[FlowField.CX], floorRel + foot, th[FlowField.CZ], foot, foot, false, b, lift);
-                }
             }
             for (int b = 0; b < 3; b++) want[b] += drawn[b];
             have[0] = have[1] = have[2] = 0;
             for (int i = 0; i < flowCount; i++)
                 for (int b = 0; b < 3; b++) have[b] += flow[i * STRIDE + SOOT + b];
             for (int b = 0; b < 3; b++) {
-                have[b] += stock[b];
                 double gain = want[b] - have[b];
                 if (gain > 1e-3 * Math.max(want[b], 1e-9) && gain > 0) {
                     if (b > 0) {
-                        // dust is raised from the ground: the ball takes what it raises under itself, the rest lies loose
-                        // (the stem's share), and once it has lifted off the column draws it all at its foot
-                        double loose = lifted ? 0 : STEM_SHARE * gain;
-                        stock[b] += loose;
+                        // dust is raised from the ground: the ball takes in what it raises inside itself; the rest stays a
+                        // low, wide cloud around its foot (the target's low dust mass), which the column's inflow then
+                        // draws in and up as the stem. Once the ball has lifted off, the dust enters at the column's foot
+                        double low = lifted ? 0 : LOW_SHARE * gain;
+                        if (low > 0) {
+                            double lh = LOW_WIDE * a, lv = lh / FLOW_ANISO;
+                            born(g, th[FlowField.CX], floorRel + lv, th[FlowField.CZ], lh, lv, LOW_RING * a, false, b, low);
+                        }
                         // under the ball the raised dust mixes over the ball's own scale (as small as the column's foot it
                         // drew fine grains the march stepped through at 96 samples a ray)
                         double sig = lifted ? foot : FLOW_SIGMA * a;
-                        born(g, th[FlowField.CX], floorRel + sig, th[FlowField.CZ], sig, lifted ? foot : FLOW_SPREAD * a, false, b, gain - loose);
-                    } else born(g, th[FlowField.CX], th[FlowField.CY], th[FlowField.CZ], FLOW_SIGMA * a, FLOW_SPREAD * a, true, b, gain);
+                        born(g, th[FlowField.CX], floorRel + sig, th[FlowField.CZ], sig, sig, lifted ? foot : FLOW_SPREAD * a, false, b, gain - low);
+                    } else born(g, th[FlowField.CX], th[FlowField.CY], th[FlowField.CZ], FLOW_SIGMA * a, FLOW_SIGMA * a, FLOW_SPREAD * a, true, b, gain);
                 } else if (gain < 0 && have[b] > 0) {
                     double f = Math.max(want[b], 0) / have[b];
                     for (int i = 0; i < flowCount; i++) flow[i * STRIDE + SOOT + b] *= f;
                     drawn[b] *= f;
-                    stock[b] *= f;
                 }
             }
         }
 
         /** A new flow puff of {@code amount} in bin {@code b} about (cx, cy, cz) relative to the blast, spread by {@code spread}. */
-        private void born(Guide g, double cx, double cy, double cz, double sig, double spread, boolean vertical, int b, double amount) {
+        private void born(Guide g, double cx, double cy, double cz, double sh, double sv, double spread, boolean vertical, int b, double amount) {
             int k = flowBorn++;
             double ux = gauss(seed.id(), k, 0), uy = gauss(seed.id(), k, 1), uz = gauss(seed.id(), k, 2);
             double px = cx + spread * Math.clamp(ux, -1.5, 1.5), py = cy + (vertical ? spread * Math.clamp(uy, -1.5, 1.5) : 0),
                     pz = cz + spread * Math.clamp(uz, -1.5, 1.5);
-            double[] r = row(g.x0 + px, Math.max(seed.floor(), g.y0 + py), g.z0 + pz, sig, sig, b == 0 ? amount : 0, b == 1 ? amount : 0,
+            double[] r = row(g.x0 + px, Math.max(seed.floor(), g.y0 + py), g.z0 + pz, sh, sv, b == 0 ? amount : 0, b == 1 ? amount : 0,
                     b == 2 ? amount : 0, Math.max(th[FlowField.U], 0.01), b == 2);
             r[KIND] = FLOW;
             r[NOISE] = phase(k, g.x0, g.z0);
@@ -593,6 +604,14 @@ public final class PuffLedger {
             }
         }
 
+        /** Whether flow puff at offset {@code o} lies in the current thermal ({@link #th}). */
+        private boolean inThermal(int o) {
+            Guide g = seed.guide();
+            double a = Math.max(th[FlowField.A], 0.5);
+            return sq(flow[o + X] - g.x0 - th[FlowField.CX]) + sq(flow[o + Y] - g.y0 - th[FlowField.CY]) + sq(flow[o + Z] - g.z0 - th[FlowField.CZ])
+                    < a * a;
+        }
+
         /** The nearest pair of flow puffs of one settling class joins (extinction-weighted moments, matter kept). */
         private void flowMerge() {
             int bi = -1, bj = -1;
@@ -602,8 +621,11 @@ public final class PuffLedger {
                 for (int j = i + 1; j < flowCount; j++) {
                     int b = j * STRIDE;
                     if (flow[a + HEAVY] != flow[b + HEAVY]) continue;
-                    double d = (sq(flow[a + X] - flow[b + X]) + sq(flow[a + Y] - flow[b + Y]) + sq(flow[a + Z] - flow[b + Z]))
-                            / sq(flow[a + SH] + flow[b + SH]);
+                    // apart by each axis's own sigmas (a vertical split's halves stay apart by their tall axis); pairs outside
+                    // the thermal (stem, low dust) count four times as far: merged there, the low dust rose as one ball
+                    double d = (sq(flow[a + X] - flow[b + X]) + sq(flow[a + Z] - flow[b + Z])) / sq(flow[a + SH] + flow[b + SH])
+                            + sq(flow[a + Y] - flow[b + Y]) / sq(flow[a + SV] + flow[b + SV]);
+                    if (!inThermal(a) || !inThermal(b)) d *= 4;
                     if (d < best) {
                         best = d;
                         bi = i;

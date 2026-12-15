@@ -35,6 +35,16 @@ class ProbeSeedsTest {
         return g;
     }
 
+    /** A guide filled with every sample and its thermal: the cloud's matter moves by the thermal's flow. */
+    static Guide flowing(CloudModel m) {
+        Guide g = ProbeSeeds.guide(m, X, Y, Z);
+        while (!g.complete()) {
+            double a = g.nextAge();
+            g.add(a, ProbeSeeds.sample(m, a, LOOK, -m.hob), ProbeSeeds.thermal(m, a));
+        }
+        return g;
+    }
+
     static PuffLedger.Seed seed(long id, Guide g) {
         return new PuffLedger.Seed(id, 0, 6000, Y, new double[0], g);
     }
@@ -99,6 +109,28 @@ class ProbeSeedsTest {
         // back into the guided phase and forward again
         live.advanceTo(tick(10));
         late.advanceTo(tick(10));
+        assertArrayEquals(late.rows(7), live.rows(7));
+        live.advanceTo(t);
+        late.advanceTo(t);
+        assertArrayEquals(late.rows(7), live.rows(7));
+    }
+
+    /** The flow phase is a pure function of the motion age too: late join, seek back into it and forward are exact. */
+    @Test
+    void flowingReintegrationIsBitIdenticalAndRewinds() {
+        CloudModel m = model(WeaponType.MISSILE);
+        Guide g = flowing(m);
+        assertTrue(g.flows());
+        PuffLedger live = new PuffLedger(AIR), late = new PuffLedger(AIR);
+        live.add(seed(7, g));
+        long t = 0;
+        while (t < tick(40)) live.advanceTo(t += 7);
+        late.add(seed(7, g));
+        late.advanceTo(t);
+        assertArrayEquals(live.rows(7), late.rows(7));
+        for (double v : live.rows(7)) assertTrue(Double.isFinite(v));
+        live.advanceTo(tick(3));
+        late.advanceTo(tick(3));
         assertArrayEquals(late.rows(7), live.rows(7));
         live.advanceTo(t);
         late.advanceTo(t);

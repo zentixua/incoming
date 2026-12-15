@@ -30,6 +30,8 @@ public final class FlowField {
      * the cap and no stem stayed). The share goes from 1 at the equator to this behind by cos^2 (est.).
      */
     public static final double WAKE = 0.3;
+    /** Depth of the layer over the floor where rise fades to nothing, in sphere radii (est.). */
+    public static final double FLOOR_LAYER = 0.25;
 
     /**
      * Velocity at (x, y, z) relative to the blast point, with the floor at {@code floorRel}, of thermal {@code th}
@@ -47,6 +49,14 @@ public final class FlowField {
             vy = 1.5 * u * (1 - (2 * rho2 + ry * ry) / a2) + u + adot / a * ry;
             vx = k * rx * ry + adot / a * rx;
             vz = k * rz * ry + adot / a * rz;
+            // the rear entrainment carries on inward, fading to the centre: the ideal vortex's rear pole moves with its
+            // boundary, so matter the column brought up sat on it as one lump under the cap and never entered (est.)
+            if (ry < 0 && r > 1e-6) {
+                double in = 2 * adot * (-ry / r) * (r / a);
+                vx -= in * rx / r;
+                vy -= in * ry / r;
+                vz -= in * rz / r;
+            }
         } else {
             // potential flow around the rising sphere (its far field vanishes), plus the rear entrainment: inflow 2 da/dt (a/r)^2
             // |cos| over the rear hemisphere (its integral is the sphere's growth 4 pi a^2 da/dt)
@@ -68,14 +78,17 @@ public final class FlowField {
                 vz -= in * rz / r;
             }
         }
-        // the column the ring draws up from the floor to its bottom, and the floor's inflow feeding it
-        double bottom = th[CY] - a, h = y - floorRel, span = bottom - floorRel;
+        // the ground: no flow through it, so the ideal flow's rise fades to nothing at the floor over a layer a share of the
+        // radius deep (without it the ideal flow beside the ball lifted the whole low dust cloud into the cap; est.)
+        double bottom = th[CY] - a, h = y - floorRel, span = bottom - floorRel, above = Math.max(h, 0);
+        vy *= above / (above + FLOOR_LAYER * a);
+        // the column the ring draws up from the floor to its bottom, and the floor's inflow feeding it. The column's rise and
+        // the ring's own flow do not add: the faster carries the air, so the rise never slows toward the ring along the
+        // axis (a fade of the column under the ring slowed it there and piled the stem's matter into one lump below it)
         if (span > 0 && y < bottom && u > 0) {
             double f = Math.clamp(h / span, 0, 1), sig = Math.max((FOOT + (TOP - FOOT) * f) * a / Math.sqrt(5), 0.5);
             double w = STEM_INFLOW * u, g = Math.exp(-rho2 / (2 * sig * sig));
-            // fades in over the column's last sigma under the ring, where the ring's own flow takes over
-            double top = Math.clamp((bottom - y) / sig, 0, 1);
-            vy += w * g * top;
+            vy = Math.max(vy, u * (STEM_INFLOW + (1 - STEM_INFLOW) * f * f) * g);
             double foot = FOOT * a / Math.sqrt(5), rho = Math.sqrt(rho2);
             if (h < 3 * FEED_DEPTH * foot && rho > 1e-6 && rho < FEED_REACH * foot) {
                 double in = 0.5 * w * Math.min(1, foot / rho) * Math.exp(-Math.max(h, 0) / (FEED_DEPTH * foot));

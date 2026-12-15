@@ -16,7 +16,7 @@ import java.util.Locale;
  *       above the ground, m (a strike on a roof — at the height of the {@code house}, otherwise — a point in the air above the grass); the last word
  *       {@code water} — a strike into a pond {@link #POND}×{@link #POND} blocks, depth {@link #POND_DEPTH} (water on the server and
  *       client, the ground in the packet — water; {@code clear} returns the grass);</li>
- *   <li>{@code scenery grass|paved|forest|roof|house|hill} — the surface and the same forest for comparing dust (first remove the house);
+ *   <li>{@code scenery grass|sand|paved|forest|roof|house|hill} — the surface and the same forest for comparing dust (first remove the house);
  *   house — a stone brick house beside the point (12 × 9 m, 6 m high, plank roof, a doorway and two window holes toward the
  *   point, its near wall 10 m east of it; {@code house open|door|glass|broken}: the probe's wall variants, {@link #HOUSE_VARIANTS}): strike smoke stays outside its walls and rooms (camera in its room:
  *   {@code cam 16 1.6 270 1.6 180}); hill — a stone ridge 20 m high across the view 28–44 m south of the point (camera
@@ -345,8 +345,8 @@ record SandboxCommand(Verb verb, List<String> args) {
             }
             case SCENERY -> {
                 need(1, 2);
-                if (!List.of("grass", "paved", "forest", "roof", "house", "hill").contains(args.getFirst()))
-                    throw new IllegalArgumentException("scenery grass|paved|forest|roof|house|hill");
+                if (!List.of("grass", "sand", "paved", "forest", "roof", "house", "hill").contains(args.getFirst()))
+                    throw new IllegalArgumentException("scenery grass|sand|paved|forest|roof|house|hill");
                 if (args.size() > 1 && !(args.getFirst().equals("house") && HOUSE_VARIANTS.contains(args.get(1))))
                     throw new IllegalArgumentException("scenery house [" + String.join("|", HOUSE_VARIANTS) + "]");
             }
