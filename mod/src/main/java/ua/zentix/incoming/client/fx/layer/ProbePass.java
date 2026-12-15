@@ -217,16 +217,18 @@ public final class ProbePass {
 
     /**
      * A puff's noise anchor: log2 of its noise cell over the finest brick cell. The cell is an eighth of its sigma (the smaller
-     * one; a flat puff's as {@link Bricks#levelOf}), so the octaves' periods (32, 16, 4 and 1 cells) are 4, 2, 1/2 and 1/8
+     * one; a flat puff's from at most {@link #NOISE_FLAT} sigma_v), so the octaves' periods (32, 16, 4 and 1 cells) are 4, 2, 1/2 and 1/8
      * sigma: billows inside each puff at its own size, as the young cloud's (hero.glsl: tile 4 sigma), and a big old puff
      * breaks into billows at its rim instead of reading as a ball cut at one contour (periods of 2-16 sigma did).
      */
     static float scale(double sh, double sv) {
         boolean flat = sv * 2 <= sh;
-        double c = (flat ? Math.min(sh, Bricks.FLAT * sv) : Math.min(sh, sv)) / NOISE_SIGMAS;
+        double c = (flat ? Math.min(sh, NOISE_FLAT * sv) : Math.min(sh, sv)) / NOISE_SIGMAS;
         return (float) (Math.log(Math.max(c, NOISE_CELL_MIN) / Bricks.CELL0) / Math.log(2));
     }
 
+    /** A flat puff's noise cell from at most this many sigma_v (the bricks' anisotropy is storage, not the billows' size). */
+    static final double NOISE_FLAT = 4;
     /** Sigmas per noise cell ({@link #scale}). */
     static final double NOISE_SIGMAS = 8;
     /** Finest noise cell, m (its finest octave fades to its mean under the footprint beyond a few metres). */
@@ -542,7 +544,9 @@ public final class ProbePass {
         GL20.glUniform1i(loc(march, "Cap"), s.capacity());
         double now = TickTime.at(BlastTime.ticks(), partial);
         GL20.glUniform1f(loc(march, "Dt"), (float) Math.clamp((now - onGpu.tick()) / 20.0, 0, 1));
-        GL20.glUniform1f(loc(march, "PixelAngle"), (float) pixelAngle(inv, h2));
+        double pa = pixelAngle(inv, h2);
+        GL20.glUniform1f(loc(march, "PixelAngle"), (float) pa);
+        SmokeProbe.view(eye.x, eye.y, eye.z, pa);
         GL20.glUniform1f(loc(march, "FlatTop"), (float) flatTop(onGpu));
         long game = level.getGameTime();
         Wind wind = Wind.at(game);

@@ -7,7 +7,7 @@ uniform ivec3 AtlasBricks;  // atlas size in bricks (x, y, z)
 const int BRICK_N = 8;
 const int BRICK_TEX = 10;
 const int BRICK_TOP = 9;
-const float BRICK_FLAT = 4.0;
+const float BRICK_FLAT = 16.0;  // Bricks.FLAT
 
 int brickHash(ivec4 k) {
     return (k.x * 73856093) ^ (k.y * 19349663) ^ (k.z * 83492791) ^ (k.w * int(0x9E3779B1u));

@@ -11,6 +11,14 @@ import static org.junit.jupiter.api.Assertions.*;
 class ProbeShaderTest {
     /** The probe lights its puffs by the young cloud's law: its two-stream slab is pall.glsl's, renamed, so the crossfade changes no light. */
     @Test
+    void brickConstantsMatchTheBuild() throws IOException {
+        String bricks = read("probe/bricks.glsl");
+        assertTrue(bricks.contains("const int BRICK_N = " + Bricks.N + ";"), "N");
+        assertTrue(bricks.contains("const int BRICK_TOP = " + Bricks.TOP + ";"), "TOP");
+        assertTrue(bricks.contains("const float BRICK_FLAT = " + Bricks.FLAT + ".0;"), "FLAT");
+    }
+
+    @Test
     void probeDiffuseIsPallDiffuse() throws IOException {
         String pall = read("include/pall.glsl"), probe = read("probe/common.glsl");
         for (String name : new String[] {"BeamMu", "Diffuse"}) {

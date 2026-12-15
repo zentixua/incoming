@@ -379,7 +379,7 @@ public final class SmokeProbe {
                 long b0 = System.nanoTime();
                 float[] drawn = Bricks.joinCaps(puffs, count);
                 int drawnCount = drawn.length / PuffLedger.STRIDE;
-                Bricks.Set set = Bricks.build(drawn, drawnCount);
+                Bricks.Set set = Bricks.build(drawn, drawnCount, view, lastBuilt.set().bias());
                 long b1 = System.nanoTime();
                 BUILD_NANOS.addAndGet(b1 - b0);
                 built = new Built(set, drawn, drawnCount, seedIds, now, (b1 - b0) / 1e6);
@@ -495,6 +495,14 @@ public final class SmokeProbe {
     /** Worker ms since the last call, and steps (stats line). */
     public static double takeWorkerMs() {
         return WORKER_NANOS.getAndSet(0) / 1e6;
+    }
+
+    /** The last frame's eye and footprint per metre (render thread), for the worker's builds; null before the first frame. */
+    private static volatile Bricks.View view;
+
+    /** Render thread: the eye the next builds leave out the levels the march cannot read from ({@link Bricks#viewLevel}). */
+    public static void view(double x, double y, double z, double pixelAngle) {
+        view = new Bricks.View(x, y, z, pixelAngle);
     }
 
     /** Brick build ms (worker) since the last call (stats line). */

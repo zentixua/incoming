@@ -95,4 +95,10 @@ game must stay identical to main.
   floats).
 - Bricks: cells 0.5·2^L m, 8³ cells plus a one-cell apron, a puff at the level of its size (`Bricks.REACH` sigma
   footprints); the splat runs finest level first, so a coarser brick restricts its children: the march reads any level.
+  Flat bricks are 16 times wider than tall, for puffs at least its cube root as wide as tall (`FLAT_FROM`): at 4 a
+  young strike's thin wave dust took nine tenths of its bricks and ten strikes filled the atlas. Builds take the last
+  frame's eye (`Bricks.View`): no puff is built finer than the march reads at its nearest point, and over the atlas the
+  bias coarsens by the footprint, so a raid's far matter goes coarse first (a global bias coarsened the near smoke as
+  much, `BricksTest`). A strike's bricks do not shrink with distance until its puffs are under the pixel: a raid of 300
+  strikes within 1.5 km still needs bias 5-6 (far puffs 3-4 levels over their own, near ones about one).
 - GPU times use `GL_TIMESTAMP` pairs read back a few frames late, never `GL_TIME_ELAPSED` or a sync readback.

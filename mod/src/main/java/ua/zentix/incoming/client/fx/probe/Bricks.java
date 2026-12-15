@@ -17,8 +17,17 @@ public final class Bricks {
     /** Finest cell, m; coarsest level. */
     public static final double CELL0 = 0.5;
     public static final int TOP = 9;
-    /** Flat bricks: vertical cell = horizontal / FLAT. */
-    public static final int FLAT = 4;
+    /**
+     * Flat bricks: vertical cell = horizontal / FLAT. A wave-dust layer (sigma_h 9 m, sigma_v 0.55 m) at FLAT 4 took its
+     * horizontal cell from its height and ~130 bricks a puff, nine tenths of a young strike's bricks, so ten strikes filled
+     * the atlas and every puff went one level coarser; at 16 it takes ~10.
+     */
+    public static final int FLAT = 16;
+    /**
+     * A puff is flat from this width over height on (the cube root of {@link #FLAT}): below it a flat brick column's extra
+     * vertical cells cost more than the cubic bricks' extra horizontal ones.
+     */
+    static final double FLAT_FROM = Math.cbrt(FLAT);
     /** Footprint, sigmas (3.5 sigma per axis keeps all but ~0.15 % of a puff's extinction). */
     public static final double REACH = 3.5;
     /** The origin bricks are counted from snaps to this many metres (every level's brick edge divides it). */
@@ -51,31 +60,73 @@ public final class Bricks {
     }
 
     /**
-     * A puff's level and shape: cubic, cell nearest below sigma/2 (the smaller sigma); flat when it is at least twice as wide
-     * as tall, its horizontal cell min(sigma_h / 2, FLAT sigma_v / 2). Returns level | shape << 4.
+     * A puff's level and shape: cubic, cell nearest below sigma/2 (the smaller sigma); flat when it is at least
+     * {@link #FLAT_FROM} times as wide as tall, its horizontal cell min(sigma_h / 2, FLAT sigma_v / 2), so either axis has a
+     * cell of at most half its sigma. Returns level | shape << 4.
      */
     public static int levelOf(double sh, double sv, int bias) {
-        boolean flat = sv * 2 <= sh;
+        boolean flat = sv * FLAT_FROM <= sh;
         double c = flat ? Math.min(sh / 2, FLAT * sv / 2) : Math.min(sh, sv) / 2;
         int l = (int) Math.floor(Math.log(Math.max(c, CELL0) / CELL0) / Math.log(2) + 1e-9) + bias;
         return Math.clamp(l, 0, TOP) | (flat ? 16 : 0);
     }
 
-    /** Builds the set of {@code count} puffs ({@link PuffLedger#STRIDE} floats each, world coordinates). */
-    public static Set build(float[] p, int count) {
-        if (count == 0) return Set.EMPTY;
-        // a coarser bias until the set fits; at TOP + 1 every puff sits on the top level, the coarsest set there is
-        Set s = null;
-        for (int bias = 0; s == null && bias <= TOP; bias++) s = build(p, count, bias);
-        return s != null ? s : build(p, count, TOP + 1, true);
+    /**
+     * The eye the bricks are built for: world position and the march's footprint per metre of distance
+     * ({@code ProbePass.pixelAngle}). The march reads the level whose cell is nearest the pixel's footprint and never a finer
+     * one, so a puff's bricks finer than that level at its nearest point are never read; {@link #viewLevel} leaves them out.
+     */
+    public record View(double x, double y, double z, double pixelAngle) {}
+
+    /**
+     * The finest level the march can read anywhere in a puff's footprint seen from {@code v}: the level under the footprint
+     * at its nearest point ({@code march.fsh}: floor(log2(w / 0.5)) with a non-negative dither), one level finer for the
+     * eye's motion until the next build (it would have to come twice as near in {@code SmokeProbe.BUILD_EVERY} ticks).
+     */
+    static int viewLevel(View v, double x, double y, double z, double reach) {
+        if (v == null) return 0;
+        double d = Math.max(Math.sqrt((x - v.x) * (x - v.x) + (y - v.y) * (y - v.y) + (z - v.z) * (z - v.z)) - reach, 0);
+        double w = d * v.pixelAngle;
+        // unclamped below zero: over the atlas, near matter takes the bias only after the levels it lies under
+        return (int) Math.floor(Math.log(Math.max(w, 1e-6) / CELL0) / Math.log(2) + 1e-9) - 1;
     }
 
-    private static Set build(float[] p, int count, int bias) {
-        return build(p, count, bias, false);
+    /** Builds the set of {@code count} puffs ({@link PuffLedger#STRIDE} floats each, world coordinates). */
+    public static Set build(float[] p, int count) {
+        return build(p, count, (View) null);
+    }
+
+    /** As {@link #build(float[], int)}, each puff no finer than the march reads it from {@code view} (null: every level). */
+    public static Set build(float[] p, int count, View view) {
+        return build(p, count, view, 0);
+    }
+
+    /**
+     * As {@link #build(float[], int, View)}, trying biases from {@code from - 1} (the last build's bias: a raid's matter
+     * changes little between builds, and each try over the atlas costs a partial build), down to 0 while the set fits.
+     * With a view the bias coarsens by the footprint ({@link #viewLevel}): over the atlas far matter goes coarse first.
+     */
+    public static Set build(float[] p, int count, View view, int from) {
+        if (count == 0) return Set.EMPTY;
+        int bias = Math.clamp(from - 1, 0, TOP);
+        Set s = build(p, count, bias, false, view);
+        if (s != null) {
+            // finer while it fits (a raid's end frees the atlas)
+            while (bias > 0) {
+                Set finer = build(p, count, bias - 1, false, view);
+                if (finer == null) break;
+                s = finer;
+                bias--;
+            }
+            return s;
+        }
+        // a coarser bias until the set fits; at TOP + 1 every puff sits on the top level, the coarsest set there is
+        for (bias++; s == null && bias <= TOP; bias++) s = build(p, count, bias, false, view);
+        return s != null ? s : build(p, count, TOP + 1, true, view);
     }
 
     /** {@code force}: past {@link #MAX} anyway (the top level, which nothing coarser can relieve). */
-    private static Set build(float[] p, int count, int bias, boolean force) {
+    private static Set build(float[] p, int count, int bias, boolean force, View view) {
         double mx = 0, my = 0, mz = 0;
         for (int i = 0; i < count; i++) {
             mx += p[i * PuffLedger.STRIDE + PuffLedger.X];
@@ -95,6 +146,13 @@ public final class Bricks {
             // a cap instance draws the young cloud's domes (two per cap radius, ProbeMath.CAP_R sigmas): one level finer
             // puts 4.6 to 9 cells across a dome, where its own level's 2.3 to 4.6 blurred them to a smooth plateau
             if (p[o + PuffLedger.KIND] == PuffLedger.CAP) ls = Math.max((ls & 15) - CAP_FINER, 0) | (ls & 16);
+            if (view != null) {
+                // over the atlas the bias coarsens by the footprint, not the size: far matter first, near matter last
+                int lv = viewLevel(view, p[o + PuffLedger.X], p[o + PuffLedger.Y], p[o + PuffLedger.Z], REACH * Math.max(sh, sv)) + bias;
+                int own = levelOf(sh, sv, 0);
+                if (p[o + PuffLedger.KIND] == PuffLedger.CAP) own = Math.max((own & 15) - CAP_FINER, 0) | (own & 16);
+                ls = Math.clamp(Math.max(own & 15, lv), 0, TOP) | (own & 16);
+            }
             level[i] = ls;
             int l = ls & 15, shape = ls >> 4;
             double bh = N * cell(l), bv = shape == 1 ? bh / FLAT : bh;

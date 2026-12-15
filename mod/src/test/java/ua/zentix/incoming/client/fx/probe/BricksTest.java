@@ -33,8 +33,10 @@ class BricksTest {
         assertEquals(0, Bricks.levelOf(0.6, 0.6, 0));
         assertEquals(2, Bricks.levelOf(4, 4, 0));
         assertEquals(3, Bricks.levelOf(8, 9, 0));
-        // a flat ground ring: horizontal cell 2 sigma_v (vertical cell a quarter of it)
-        assertEquals(2 | 16, Bricks.levelOf(40, 1.2, 0));
+        // a flat ground ring: horizontal cell 8 sigma_v (vertical cell a sixteenth of it, half its sigma_v)
+        assertEquals(4 | 16, Bricks.levelOf(40, 1.2, 0));
+        // twice as wide as tall stays cubic (a flat column would take more vertical cells than it saves)
+        assertEquals(2, Bricks.levelOf(8, 4, 0));
         assertEquals(Bricks.TOP, Bricks.levelOf(1e5, 1e5, 0));
     }
 
@@ -134,6 +136,69 @@ class BricksTest {
             if (l >= 3 && any[1]) assertEquals(flat, m[1], flat * 0.01, "flat level " + l);
         }
         assertTrue(total > 0);
+    }
+
+    /**
+     * Built for an eye, a puff keeps no bricks finer than the march reads at its nearest point ({@link Bricks#viewLevel}): a
+     * far strike costs a few bricks, every level the march can read there holds the same matter as the full build, and a
+     * near eye changes nothing.
+     */
+    @Test
+    void farMatterKeepsOnlyTheLevelsTheMarchReads() {
+        // a young strike's small clumps (a wide flat ring sits on a coarse level of its own and gains nothing)
+        double[][] rows = {{100, 70, -40, 0.6, 0.6, 10}, {103, 72, -38, 1.5, 1.5, 20}, {110, 80, -30, 4, 3, 50}, {96, 68, -44, 0.8, 0.7, 5}};
+        float[] p = puffs(rows);
+        Bricks.Set full = Bricks.build(p, rows.length);
+        // 2 km at the march's half-resolution footprint of a 70 degree view on 1600 rows (1.5 mrad): a 3 m footprint
+        Bricks.View far = new Bricks.View(2100, 70, -40, 0.0015);
+        Bricks.Set seen = Bricks.build(p, rows.length, far);
+        assertTrue(seen.count() < full.count(), seen.count() + " bricks of " + full.count());
+        int from = Bricks.TOP;
+        for (double[] r : rows) from = Math.min(from, Bricks.viewLevel(far, r[0], r[1], r[2], Bricks.REACH * Math.max(r[3], r[4])));
+        assertTrue(from >= 1, "level " + from);
+        double[] a = levelMass(full, splat(full, p)), b = levelMass(seen, splat(seen, p));
+        for (int l = from; l <= Bricks.TOP; l++) assertEquals(a[l], b[l], Math.max(a[l], 1e-9) * 1e-4, "level " + l);
+        for (int i = 0; i < seen.count(); i++) assertTrue((seen.bricks()[i * 8 + 3] & 15) >= from, "brick " + i);
+        Bricks.Set near = Bricks.build(p, rows.length, new Bricks.View(100, 70, -40, 0.0015));
+        assertEquals(full.count(), near.count());
+        assertArrayEquals(full.bricks(), near.bricks());
+    }
+
+    /**
+     * Over the atlas a raid's far matter goes coarse first: a near puff keeps its own level while thousands of far ones
+     * coarsen (a global bias made a raid's near smoke as coarse as its far smoke), and starting the search from the last
+     * build's bias finds the same set.
+     */
+    @Test
+    void overTheAtlasFarMatterCoarsensFirst() {
+        int n = 4001;
+        double[][] rows = new double[n][];
+        rows[0] = new double[] {110, 70, -40, 1, 1, 10};
+        for (int i = 1; i < n; i++) rows[i] = new double[] {1000 + (i % 40) * 20.0, 70 + (i / 40 % 4) * 10.0, -500 + (i / 160) * 40.0, 1, 1, 1};
+        float[] p = puffs(rows);
+        Bricks.View eye = new Bricks.View(100, 70, -40, 0.0015);
+        Bricks.Set s = Bricks.build(p, n, eye);
+        assertTrue(s.bias() > 0, "over the atlas");
+        assertTrue(s.count() <= Bricks.MAX);
+        assertEquals(Bricks.levelOf(1, 1, 0), s.level()[0], "near puff");
+        for (int i = 1; i < n; i++) assertTrue((s.level()[i] & 15) > (Bricks.levelOf(1, 1, 0) & 15), "far puff " + i);
+        for (int from : new int[] {0, s.bias() - 1, s.bias() + 1, Bricks.TOP}) {
+            Bricks.Set again = Bricks.build(p, n, eye, from);
+            assertEquals(s.bias(), again.bias(), "from " + from);
+            assertArrayEquals(s.bricks(), again.bricks(), "from " + from);
+        }
+    }
+
+    static double[] levelMass(Bricks.Set s, float[][] atlas) {
+        double[] m = new double[Bricks.TOP + 1];
+        for (int i = 0; i < s.count(); i++) {
+            int ls = s.bricks()[i * 8 + 3], l = ls & 15;
+            double c = Bricks.cell(l), vol = c * c * c / ((ls >> 4) == 1 ? Bricks.FLAT : 1);
+            for (int z = 1; z <= 8; z++)
+                for (int y = 1; y <= 8; y++)
+                    for (int x = 1; x <= 8; x++) m[l] += atlas[i][((z * 10 + y) * 10 + x)] * vol;
+        }
+        return m;
     }
 
     /** CPU mirror of splat.csh: dust extinction only. */
