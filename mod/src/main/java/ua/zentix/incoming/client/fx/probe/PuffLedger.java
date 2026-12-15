@@ -51,8 +51,11 @@ public final class PuffLedger {
     static final double FLOW_DIFF_H = 0.15, FLOW_DIFF_V = 0.08;
     /** Wind profile exponent for the drift's share below and above the thermal's centre (neutral power law; est.). */
     static final double FLOW_WIND_P = 0.15;
-    /** Largest axis ratio of a flow puff; a stronger stretch is a filament no Gaussian draws (it drew a jet out of the cap). */
-    static final double FLOW_ANISO = 2;
+    /**
+     * Largest axis ratio of a flow puff; a stronger stretch is a filament no Gaussian draws (it drew a jet out of the cap).
+     * Under the bricks' flat shape (twice as wide as tall): a cloud of both shapes searched both brick families per sample.
+     */
+    static final double FLOW_ANISO = 1.9;
     /**
      * Share of the dust a strike raises that lies loose under the ball for the afterwind to lift as the stem: the stem's
      * observed share of the cloud's extinction (DIRT-I fixed cameras, the stem and cap extinction of {@code CloudModel}:
@@ -456,7 +459,10 @@ public final class PuffLedger {
                 flow[o + VY] = vel2[1];
                 // the thermal's self-similar growth widens every puff with it (matter spaced at a share of the radius stays
                 // joined); the rest of the strain changes only its shape, its volume kept
-                double tr = (ex + ey + ez) / 3, grow = th[FlowField.ADOT] / Math.max(th[FlowField.A], 0.5) * h;
+                double ta = Math.max(th[FlowField.A], 0.5);
+                double rr = Math.sqrt(sq(mx - th[FlowField.CX]) + sq(my - th[FlowField.CY]) + sq(mz - th[FlowField.CZ])) / ta;
+                // only matter in the thermal grows with it (the stem under it keeps its own width)
+                double tr = (ex + ey + ez) / 3, grow = th[FlowField.ADOT] / ta * h * Math.clamp(1.5 - rr, 0, 1);
                 double sh = Math.max(0.5, flow[o + SH] * Math.exp(Math.clamp((0.5 * (ex + ez) - tr) * h, -0.5, 0.5) + Math.max(grow, 0))
                         + FLOW_DIFF_H * h);
                 double sv = Math.max(0.5, flow[o + SV] * Math.exp(Math.clamp((ey - tr) * h, -0.5, 0.5) + Math.max(grow, 0)) + FLOW_DIFF_V * h);
@@ -523,7 +529,10 @@ public final class PuffLedger {
                         // (the stem's share), and once it has lifted off the column draws it all at its foot
                         double loose = lifted ? 0 : STEM_SHARE * gain;
                         stock[b] += loose;
-                        born(g, th[FlowField.CX], floorRel + foot, th[FlowField.CZ], foot, lifted ? foot : FLOW_SPREAD * a, false, b, gain - loose);
+                        // under the ball the raised dust mixes over the ball's own scale (as small as the column's foot it
+                        // drew fine grains the march stepped through at 96 samples a ray)
+                        double sig = lifted ? foot : FLOW_SIGMA * a;
+                        born(g, th[FlowField.CX], floorRel + sig, th[FlowField.CZ], sig, lifted ? foot : FLOW_SPREAD * a, false, b, gain - loose);
                     } else born(g, th[FlowField.CX], th[FlowField.CY], th[FlowField.CZ], FLOW_SIGMA * a, FLOW_SPREAD * a, true, b, gain);
                 } else if (gain < 0 && have[b] > 0) {
                     double f = Math.max(want[b], 0) / have[b];

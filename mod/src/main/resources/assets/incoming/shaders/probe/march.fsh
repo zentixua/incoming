@@ -95,21 +95,47 @@ vec4 famRead(vec3 P, int shape, int r, out int k) {
         bk = cacheBk[shape];
     } else {
         k = BRICK_TOP + 1;
-        for (int l = r; l <= BRICK_TOP; l++) {
-            ivec3 b = ivec3(floor(P / (brickCell(l, shape) * float(BRICK_N))));
+        // the search starts at the level the last search found (the ray's matter changes level slowly): every brick holds
+        // its ancestors to the top, so no brick there means none finer, and the climb goes on from there; a brick there
+        // with finer matter under it (brickMeta .w) is followed down to the first level that holds none. Exact either way;
+        // from the read level each step through a coarse cloud climbed five or six levels a shape
+        int l0 = cacheK[shape] > r && cacheK[shape] <= BRICK_TOP ? cacheK[shape] : r;
+        bool leaf = false;
+        ivec3 b0 = ivec3(floor(P / (brickCell(l0, shape) * float(BRICK_N))));
+        reads += 1;
+        int s0 = brickFind(ivec4(b0, l0 | shape << 4));
+        if (s0 >= 0) {
+            slot = s0;
+            k = l0;
+            bk = b0;
             reads += 1;
-            int s = brickFind(ivec4(b, l | shape << 4));
-            if (s >= 0) {
+            float finest = brickMeta[2 * s0].w;
+            leaf = finest > float(l0) - 0.5;
+            for (int l = l0 - 1; l >= r && !leaf; l--) {
+                ivec3 b = ivec3(floor(P / (brickCell(l, shape) * float(BRICK_N))));
+                reads += 1;
+                int s = brickFind(ivec4(b, l | shape << 4));
+                if (s < 0) break;
                 slot = s;
                 k = l;
                 bk = b;
-                break;
+                reads += 1;
+                leaf = brickMeta[2 * s].w > float(l) - 0.5;
             }
-        }
-        bool leaf = false;
-        if (slot >= 0) {
-            reads += 1;
-            leaf = brickMeta[2 * slot].w > float(k) - 0.5;
+        } else {
+            for (int l = l0 + 1; l <= BRICK_TOP; l++) {
+                ivec3 b = ivec3(floor(P / (brickCell(l, shape) * float(BRICK_N))));
+                reads += 1;
+                int s = brickFind(ivec4(b, l | shape << 4));
+                if (s >= 0) {
+                    slot = s;
+                    k = l;
+                    bk = b;
+                    reads += 1;
+                    leaf = brickMeta[2 * s].w > float(l) - 0.5;
+                    break;
+                }
+            }
         }
         cacheLeaf[shape] = leaf;
         cacheR[shape] = r;

@@ -71,7 +71,9 @@ class ProbeShaderTest {
     @Test
     void leafBricksAnswerWithoutANewSearch() throws IOException {
         String march = read("probe/march.fsh");
-        assertTrue(march.contains("leaf = brickMeta[2 * slot].w > float(k) - 0.5;"), "leaf from the brick's finest level");
+        assertTrue(march.contains("leaf = brickMeta[2 * s].w > float(l) - 0.5;"), "leaf from the brick's finest level");
+        assertTrue(march.contains("int l0 = cacheK[shape] > r && cacheK[shape] <= BRICK_TOP ? cacheK[shape] : r;"),
+                "the search starts at the last found level (BricksTest.searchFromTheCachedLevelFindsWhatTheClimbFinds)");
         assertTrue(march.contains("if (!hit && cacheLeaf[shape] && r <= cacheK[shape])"), "a leaf serves read levels up to its own");
     }
 

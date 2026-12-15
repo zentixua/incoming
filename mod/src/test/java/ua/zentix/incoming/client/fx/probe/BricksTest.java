@@ -239,4 +239,59 @@ class BricksTest {
         assertEquals(2 * PuffLedger.STRIDE, j.length);
         for (int o = 0; o < j.length; o += PuffLedger.STRIDE) assertTrue(j[o + PuffLedger.SH] > 0);
     }
+
+    /**
+     * The march's brick search starting at the level the last search found (march.fsh famRead) answers what the climb from
+     * the read level answers: the finest level at or over the read level holding a brick at the place.
+     */
+    @Test
+    void searchFromTheCachedLevelFindsWhatTheClimbFinds() {
+        java.util.Random rnd = new java.util.Random(5);
+        int n = 80;
+        double[][] rows = new double[n][];
+        for (int i = 0; i < n; i++) {
+            double sg = Math.exp(rnd.nextDouble() * Math.log(60)) + 0.5;
+            rows[i] = new double[] {rnd.nextGaussian() * 80, 60 + rnd.nextDouble() * 150, rnd.nextGaussian() * 80, sg, sg * (0.6 + rnd.nextDouble()), 1};
+        }
+        Bricks.Set s = Bricks.build(puffs(rows), n);
+        int[] b = s.bricks();
+        java.util.Map<java.util.List<Integer>, Integer> at = new java.util.HashMap<>();
+        for (int i = 0; i < s.count(); i++) at.put(java.util.List.of(b[i * Bricks.BI], b[i * Bricks.BI + 1], b[i * Bricks.BI + 2], b[i * Bricks.BI + 3]), i);
+        float[] meta = s.drift();
+        for (int t = 0; t < 20000; t++) {
+            double x = rnd.nextGaussian() * 120 - s.ox(), y = 60 + rnd.nextDouble() * 220 - s.oy(), z = rnd.nextGaussian() * 120 - s.oz();
+            int shape = rnd.nextInt(2), r = rnd.nextInt(5), cached = rnd.nextInt(Bricks.TOP + 2);
+            int climb = Bricks.TOP + 1;
+            for (int l = r; l <= Bricks.TOP; l++)
+                if (find(at, x, y, z, l, shape) >= 0) {
+                    climb = l;
+                    break;
+                }
+            int l0 = cached > r && cached <= Bricks.TOP ? cached : r, k = Bricks.TOP + 1;
+            int s0 = find(at, x, y, z, l0, shape);
+            if (s0 >= 0) {
+                k = l0;
+                boolean leaf = meta[s0 * Bricks.BF + 3] > l0 - 0.5;
+                for (int l = l0 - 1; l >= r && !leaf; l--) {
+                    int q = find(at, x, y, z, l, shape);
+                    if (q < 0) break;
+                    k = l;
+                    leaf = meta[q * Bricks.BF + 3] > l - 0.5;
+                }
+            } else {
+                for (int l = l0 + 1; l <= Bricks.TOP; l++)
+                    if (find(at, x, y, z, l, shape) >= 0) {
+                        k = l;
+                        break;
+                    }
+            }
+            assertEquals(climb, k, "at " + x + " " + y + " " + z + " read " + r + " cached " + cached + " shape " + shape);
+        }
+    }
+
+    private static int find(java.util.Map<java.util.List<Integer>, Integer> at, double x, double y, double z, int l, int shape) {
+        double h = Bricks.cell(l) * Bricks.N, v = shape == 1 ? h / Bricks.FLAT : h;
+        Integer i = at.get(java.util.List.of((int) Math.floor(x / h), (int) Math.floor(y / v), (int) Math.floor(z / h), l | shape << 4));
+        return i == null ? -1 : i;
+    }
 }
