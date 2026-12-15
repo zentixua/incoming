@@ -27,12 +27,17 @@ clips meet it. Its work may then go into a release, with polishing and optimisat
   It never varies at random.
 
 ## The haze the blast wave raises
-- As the blast wave runs out over loose ground, it raises a low haze where it passes, at the wave's own speed. Within a
-  fraction of a second it has reached nearby players.
-- The haze starts very low (about waist height at one second near the blast). It grows taller, wider and thinner second
-  by second, long after the blast itself is over, and drifts with the wind.
+- The haze is ground dust, not smoke: the wind behind the blast front (and, close in, the ground's jolt) lifts loose dust
+  where the wave passes. Its colour is the ground's.
+- As the wave runs out over loose ground, the haze rises where it passes, at the wave's own speed. Within a fraction of a
+  second it has reached nearby players.
+- It starts very low (about waist height at one second near the blast). It grows taller, wider and thinner second by
+  second, long after the blast itself is over, and drifts with the wind.
 - How much the wave raises follows the ground under it: plenty on sand and dry soil, little on grass, none on stone or
-  water.
+  water. Far out, where the wave is weak, it raises nothing.
+- It is part of the same air as the dust mass: where they meet they mix with no seam or layer edge, and each part keeps
+  the colour of what it carries (soot dark, dust the ground's colour). Matter is modelled as clouds of fine dust and
+  soot carried by one air flow, never as single particles.
 
 ## Life and motion
 - Sizes, rise, spread and lifetimes come from real observation and sourced laws. Missing numbers are marked as estimates.
