@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Knowledge hooks of the `incoming` plugin: make every session read and save project knowledge.
 
-Standard library only. Acts only inside git repositories whose `origin` is a github.com/zentixua repository; silent
-elsewhere and never blocks a tool. One file for every event (hooks/hooks.json):
+Standard library only. Acts only inside git repositories whose `origin` is one of Artem's Minecraft repositories on
+github.com (the same set as laptop-agents `hooks/scope.py`); silent elsewhere and never blocks a tool. claude.ai loads
+an account plugin in every project of the account (no per-project switch), so this check is what keeps the hooks out of
+his other projects' sessions (NagaAI, Almighty). One file for every event (hooks/hooks.json):
 
   SessionStart        the checkout is behind origin's default branch in AGENTS.md / CLAUDE.md / .claude/rules:
                       inject what changed there (sessions start in a shared checkout that is often days old).
@@ -34,8 +36,10 @@ import tempfile
 import time
 from pathlib import Path
 
-# Repo scope: an origin on github.com under zentixua (KNOWLEDGE_ORIGIN_RE overrides it for tests).
-DEFAULT_ORIGIN_RE = r"^(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)zentixua/[\w.-]+?(?:\.git)?/?$"
+# Repo scope: an origin on github.com in Artem's Minecraft repositories (KNOWLEDGE_ORIGIN_RE overrides it for tests).
+SCOPE_REPOS = ("incoming", "open-skies", "open-skies-friends", "claude-plugins", "airstrike", "airstrike-pack")
+DEFAULT_ORIGIN_RE = (r"^(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)zentixua/(?:%s)(?:\.git)?/?$"
+                     % "|".join(re.escape(r) for r in SCOPE_REPOS))
 ORIGIN = re.compile(os.environ.get("KNOWLEDGE_ORIGIN_RE", DEFAULT_ORIGIN_RE))
 KNOWLEDGE = ["AGENTS.md", "CLAUDE.md", ".claude/rules"]
 FETCH_EVERY = 600  # s between fetch attempts for one repository
@@ -435,7 +439,8 @@ def main() -> int:
         notes = area_pointers(event, st)
         if event.get("tool_name") in EDIT_TOOLS:
             fp = (event.get("tool_input") or {}).get("file_path")
-            if fp:
+            root = repo_root(cwd)
+            if fp and root and in_scope(root):  # memory of a session in another project is not ours to lint
                 notes += lint_memory(Path(fp))
         if notes:
             emit("PostToolUse", "\n".join(notes), session)

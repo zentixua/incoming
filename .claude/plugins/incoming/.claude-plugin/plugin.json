@@ -1,5 +1,5 @@
 {
   "name": "incoming",
-  "description": "Incoming mod work: knowledge hooks and the deep-debug, look, client-runs and release skills",
+  "description": "Incoming mod work: knowledge hooks (silent outside the Minecraft repositories); the skills live in the repository's .claude/skills",
   "author": {"name": "zentixua"}
 }

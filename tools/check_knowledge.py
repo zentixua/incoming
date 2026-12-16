@@ -41,7 +41,8 @@ RULE_SLACK = 1024  # an oversized rule may sit this far under its ceiling; furth
 HOOK_EVENTS = {"SessionStart", "InstructionsLoaded", "PostToolUse"}
 HOOK_COMMAND = 'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/knowledge.py"'
 POST_TOOLS = {"Read", "Edit", "Write", "MultiEdit", "NotebookEdit", "Bash"}
-PLUGIN = Path(".claude/plugins/incoming")
+PLUGIN = Path(".claude/plugins/incoming")  # hooks only: an account plugin loads in every project
+SKILLS = Path(".claude/skills")  # project skills: threads and sessions load them only for this repository
 # home file -> (anchor regex, the rule it guards)
 ANCHORS = {
     Path("docs/dev-pipeline.md"): [
@@ -167,7 +168,9 @@ def check(root: Path) -> list[str]:
             for event in sorted(HOOK_EVENTS - registered):
                 problems.append(f"hooks.json: {event} does not run hooks/knowledge.py")
 
-    if (root / PLUGIN / "skills").is_dir():
+    if (root / PLUGIN / "skills").exists():
+        problems.append(f"{PLUGIN}/skills: skills live in {SKILLS} (the plugin loads in every project of the account)")
+    if (root / SKILLS).is_dir():
         for home, anchors in ANCHORS.items():
             text = (root / home).read_text(encoding="utf-8") if (root / home).is_file() else ""
             for rx, rule in anchors:
@@ -175,7 +178,8 @@ def check(root: Path) -> list[str]:
                     problems.append(f"{home}: lost the rule \"{rule}\" (anchor `{rx}`): restore it or move the anchor "
                                     "with the rule")
 
-    public = [agents_path, *rules, *[p for p in plugin.rglob("*") if p.is_file() and "__pycache__" not in p.parts]]
+    public = [agents_path, *rules, *[p for d in (plugin, root / SKILLS) for p in d.rglob("*")
+                                     if p.is_file() and "__pycache__" not in p.parts]]
     for f in public:
         try:
             text = f.read_text(encoding="utf-8")

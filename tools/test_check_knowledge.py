@@ -92,11 +92,16 @@ class GateTest(unittest.TestCase):
         # a rewrite that drops an anchored rule fails the gate instead of silently
         text = (ROOT / "docs/dev-pipeline.md").read_text(encoding="utf-8")
         self.repo.write("docs/dev-pipeline.md", text)
-        self.repo.write(str(check_knowledge.PLUGIN / "skills/look/SKILL.md"), "x")
+        self.repo.write(str(check_knowledge.SKILLS / "look/SKILL.md"), "x")
         self.assertEqual(self.problems(), [])
         self.repo.write("docs/dev-pipeline.md", text.replace("--quickPlaySingleplayer", "quick play"))
         lost = [p for p in self.problems() if "lost the rule" in p]
         self.assertEqual(len(lost), 1, self.problems())
+    def test_skills_stay_out_of_the_plugin(self):
+        # the plugin loads in every project of the claude.ai account; skills belong to this repository only
+        self.repo.write(str(check_knowledge.PLUGIN / "skills/look/SKILL.md"), "x")
+        self.assertTrue(any("skills live in" in p for p in self.problems()), self.problems())
+
     def test_claude_md_must_import_agents(self):
         self.repo.write("CLAUDE.md", "# rules here\n")
         self.assertTrue(any("CLAUDE.md" in p for p in self.problems()))
@@ -241,10 +246,14 @@ class HookTest(unittest.TestCase):
         self.assertTrue(knowledge.glob_regex("src/[ab]/x.py").match("src/b/x.py"))
         self.assertFalse(knowledge.glob_regex("src/[!ab]/x.py").match("src/a/x.py"))
 
-    def test_scope_is_github_zentixua_only(self):
+    def test_scope_is_the_minecraft_repositories_only(self):
         rx = __import__("re").compile(knowledge.DEFAULT_ORIGIN_RE)
         self.assertTrue(rx.match("https://github.com/zentixua/incoming.git"))
         self.assertTrue(rx.match("git@github.com:zentixua/open-skies.git"))
+        self.assertTrue(rx.match("https://github.com/zentixua/open-skies-friends"))
+        self.assertFalse(rx.match("https://github.com/zentixua/almighty.git"))  # Artem's other projects: silent
+        self.assertFalse(rx.match("https://github.com/naga-ai-hub/naga-ai"))
+        self.assertFalse(rx.match("https://github.com/zentixua/incoming-fork.git"))
         self.assertFalse(rx.match("https://evil.example/zentixua/incoming.git"))
         self.assertFalse(rx.match("https://github.com/other/zentixua/x.git"))
 
@@ -328,6 +337,18 @@ class HookTest(unittest.TestCase):
         self.assertIn("double quotes", self.context(out))
         (mem / "a.md").write_text('---\nname: a\ndescription: "When x: do y"\nmetadata:\n  type: project\n---\nfact\n')
         self.assertIsNone(self.tool("Write", file_path=str(mem / "a.md")))
+
+    def test_memory_lint_silent_in_another_project(self):
+        mem = Path(self.tmp.name) / "memory"
+        mem.mkdir()
+        (mem / "MEMORY.md").write_text("- [a](a.md)\n")
+        (mem / "a.md").write_text("no frontmatter\n")
+        other = Path(self.tmp.name) / "elsewhere"
+        subprocess.run(["git", "init", "-q", str(other)], check=True)
+        subprocess.run(["git", "-C", str(other), "remote", "add", "origin", "/x/naga-ai-hub/naga-ai"], check=True)
+        self.assertIsNone(self.run_hook({"hook_event_name": "PostToolUse", "tool_name": "Write", "cwd": str(other),
+                                         "tool_input": {"file_path": str(mem / "a.md")}}))
+        self.assertIn("frontmatter", self.context(self.tool("Write", file_path=str(mem / "a.md"))))
 
     def test_hook_never_fails_on_garbage(self):
         r = subprocess.run([sys.executable, str(HOOK)], input="not json", capture_output=True, text=True)
