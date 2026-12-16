@@ -92,11 +92,16 @@ class GateTest(unittest.TestCase):
         # a rewrite that drops an anchored rule fails the gate instead of silently
         text = (ROOT / "docs/dev-pipeline.md").read_text(encoding="utf-8")
         self.repo.write("docs/dev-pipeline.md", text)
-        self.repo.write(str(check_knowledge.PLUGIN / "skills/look/SKILL.md"), "x")
+        self.repo.write(str(check_knowledge.SKILLS / "look/SKILL.md"), "x")
         self.assertEqual(self.problems(), [])
         self.repo.write("docs/dev-pipeline.md", text.replace("--quickPlaySingleplayer", "quick play"))
         lost = [p for p in self.problems() if "lost the rule" in p]
         self.assertEqual(len(lost), 1, self.problems())
+    def test_skills_stay_out_of_the_plugin(self):
+        # the plugin loads in every project of the claude.ai account; skills belong to this repository only
+        self.repo.write(str(check_knowledge.PLUGIN / "skills/look/SKILL.md"), "x")
+        self.assertTrue(any("skills live in" in p for p in self.problems()), self.problems())
+
     def test_claude_md_must_import_agents(self):
         self.repo.write("CLAUDE.md", "# rules here\n")
         self.assertTrue(any("CLAUDE.md" in p for p in self.problems()))

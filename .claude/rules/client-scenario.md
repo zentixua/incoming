@@ -11,7 +11,7 @@ paths:
 
 # Client runs: pitfalls
 
-How to run the dev client, sandbox, scenarios and full-pack client, their catalogs and timings: plugin skill
+How to run the dev client, sandbox, scenarios and full-pack client, their catalogs and timings: skill
 `client-runs`; the design reasons behind `Sandbox`/`SandboxCommand` (time receipt, quiet window, `nuke … near`
 determinism, hot-swap limits) are in its `sandbox.md`, the scenario environment (`INCOMING_EXPORT`, `INCOMING_SIZE`)
 in its `scenarios.md`. Laptop jobs, GPU lease, nested KWin: `rigs.md`.

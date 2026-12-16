@@ -25,7 +25,7 @@ paths:
 
 # Rigs: laptop jobs, GPU lease, isolation, multiplayer, full-pack client
 
-Commands and catalogs: plugin skill `client-runs`.
+Commands and catalogs: skill `client-runs`.
 
 ## Laptop jobs and memory (`tools/laptop_job.sh`)
 - Heavy laptop jobs go through `laptop_job.sh`: its own temporary systemd service (not in the Claude group), the laptop
