@@ -42,8 +42,8 @@ foresee, and skip steps that add nothing. A rule that forces pointless work gets
   wrong behaviour, crash, data loss, tick or frame budget breach; merge only with none open. Minor findings are fixed
   without another round.
 - **Effort:** medium by default; high for unknown-cause diagnosis, physics, rendering, performance, concurrency.
-  A subagent call names its model by the task (team.md "Models"): a built-in `general-purpose` agent without one runs on
-  the session's model; searches and lookups take a cheaper one.
+  A subagent call names its model by the task (team.md, Roles: models by difficulty and cost): a built-in
+  `general-purpose` agent without one runs on the session's model; searches and lookups take a cheaper one.
 - **Ready-made first:** mods, libraries, community tools and the mod's own systems before custom code. Foundations other
   parts build on (rendering paths such as volume smoke, simulation cores, networking) follow the published industry
   architecture at every depth, mapped in a design document and checked by an independent design review before code. A
@@ -135,8 +135,10 @@ like the best real footage, and the world remembers it.
   01:00:26–01:00:37).
 - **Vanilla first:** the look is built without shaders; under a shader pack (Iris) every effect works and looks at
   least as good.
-- **Beautiful and smooth, for everyone:** no fixed FPS target; frame cost buys what is seen, unseen cost is cut, each
-  effect holds a frame-cost limit at any strike count; optimize what is visibly slow, by measurement.
+- **Beautiful and smooth for most players:** no fixed FPS target; frame cost buys what is seen, unseen cost is cut,
+  each effect holds a frame-cost limit at any strike count; optimize what is visibly slow, by measurement. Target the
+  majority of players' hardware, not every machine, where "everyone" would hold the picture back; macOS support is
+  not required.
 - **One phenomenon, one model:** fix the producing model, not its output; no glue or look patches on top of a law. A
   handoff between models is a crossfade; no condition returns to an older model without Artem's agreement.
 - **Every weapon, the nuke included,** has a realistic launch, flight and impact; effects at the target follow the

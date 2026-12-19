@@ -28,7 +28,7 @@ in the cloud VM. Never touch the play servers (25565–25567) or their worlds wi
 - **Always on in every Gradle run and `prod_client.py`** (build.gradle): a JFR ring of the last 30 minutes dumped on
   exit to `<run dir>/run.jfr` and the GC/safepoint log `<run dir>/gc.log` (`prod_client.py`: in its `logs/`); while running, `jcmd <pid> JFR.dump
   name=incoming filename=…` saves the window around an event without stopping. In `prod_client.py` launches the render
-  thread is named `main` in JFR (not `Render thread` as in its log); `jfr print` truncates stacks to 5 frames without
+  thread is named `main` in JFR (see "Gauges that lie"); `jfr print` truncates stacks to 5 frames without
   `--stack-depth`. `INCOMING_JFR=profile` for the profile
   settings: `ExecutionSample` on Server thread, GC and safepoint pauses, `ThreadPark`/`JavaMonitorEnter`/`ThreadSleep`
   > 10 ms, `CPULoad`, `ThreadCPULoad` (thread running or waiting), `ObjectAllocationSample`, file IO. A Crafty server
@@ -88,8 +88,8 @@ measurement (GPU time, shader packs, Voxy), while Artem is not playing (`tools/g
 - **A cloud that pops, vanishes in a step or appears whole**: `-Dincoming.dev.smoke=true` (scenario jar; also a Flashback
   export through `prod_client.py --prop`) or `tools/dev_client.sh smoke on` logs every smoke source twice a second
   (kind, age, bounds, selection, sample age, clumps, masses): the source and the tick it ends, against its law.
-- **Shaders**: the dev client held at the defect (look skill section 4: the burst once, `/tick freeze`, F3+T per
-  change), a probe channel per term.
+- **Shaders**: the dev client held at the defect (look skill, "Iterate in the dev client": the burst once,
+  `/tick freeze`, F3+T per change), a probe channel per term.
 
 Traps: Dynamic FPS caps to 15 FPS exactly after 300 s (`dynamic_fps.json` `{"idle":{"timeout":0}}`); scenarios pin a
 quality ladder step, compare only equal steps (frame time as in the game: `-Dincoming.pall.adaptive=true`);
@@ -108,7 +108,7 @@ client-scenario.md) before it is called the player's.
   chunks.
 - His positions and teleports over time, game mode, distance to the event point.
 - jar sha256 on the server and on his side, pack version.
-- Clocks: MC log and laptop in UTC+2, file mtimes in UTC.
+- Clocks: MC log and laptop in Warsaw time (UTC+1 in winter, UTC+2 in summer), file mtimes in UTC.
 - Then a bot repeat on test server 25571 following his scenario (same coordinates, moments, mode) with the whole
   server checklist at once.
 
@@ -129,10 +129,9 @@ files and the PR. A new gauge trap or probe goes into the area rule or this skil
   and appears in `rtt` (300 ms+ on an LTE rig while LSS streamed). Compare runs only with the other senders' wire rate
   beside it: LSS's traffic in the same phase differed 3× between runs. Mod payload sizes are not wire bytes: Voxy
   chunk sections compress 5.7× on the connection.
-- JFR names the client's render thread `main` (its OS name, in `/proc` schedstat and `top`, is `Render thread`);
-  filtering JFR samples by `Render thread` finds none. Render-thread stall stacks carry Mojang's line numbers: map them
-  with `javap -l -c` on the runtime class (work.md), never on the decompiled sources.
-- Client JFR: the render thread is `main` in `ExecutionSample` (not "Render thread"), and JFR samples only a few
+- JFR names the client's render thread `main` (its OS name, in its log, `/proc` schedstat and `top`, is `Render
+  thread`); filtering JFR samples by `Render thread` finds none. Render-thread stall stacks carry Mojang's line numbers:
+  map them with `javap -l -c` on the runtime class (work.md), never on the decompiled sources. JFR samples only a few
   threads per period, so with the client's dozens of busy threads its render-thread sample count is a small, uneven
   fraction of wall time: use it for shares inside the thread, never for milliseconds. Per-frame cost comes from a
   render-thread sampler and frame log in the scenario client (the `incoming.hitch` probe).
@@ -154,6 +153,6 @@ files and the PR. A new gauge trap or probe goes into the area rule or this skil
   value of the string or pixel he sees).
 - A bug from Artem's game: his Flashback replay (instance `flashback/replays`, copy first) is a data source: the login
   packet gives the game mode, snapshots `set_time`, `move_entities` positions; read where he stood and when.
-- Shader probes: in the dev client (look skill section 4) the cloud ages once, then `/tick freeze` holds it; each edited
-  shader goes in by `tools/dev_client.sh swap` (F3+T); after toggling a mode wait ~80 ticks (temporal history); a
+- Shader probes: in the dev client (look skill, "Iterate in the dev client") the cloud ages once, then `/tick freeze`
+  holds it; each edited shader goes in by `tools/dev_client.sh swap` (F3+T); after toggling a mode wait ~80 ticks (temporal history); a
   probe channel writes one term's value as the pall output with alpha 0 (channel 39 = linear calibration ramp).
