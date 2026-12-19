@@ -42,8 +42,8 @@ foresee, and skip steps that add nothing. A rule that forces pointless work gets
   wrong behaviour, crash, data loss, tick or frame budget breach; merge only with none open. Minor findings are fixed
   without another round.
 - **Effort:** medium by default; high for unknown-cause diagnosis, physics, rendering, performance, concurrency.
-  A subagent call names its model by the task (team.md, Roles: models by difficulty and cost): a built-in `general-purpose` agent without one runs on
-  the session's model; searches and lookups take a cheaper one.
+  A subagent call names its model by the task (team.md, Roles: models by difficulty and cost): a built-in
+  `general-purpose` agent without one runs on the session's model; searches and lookups take a cheaper one.
 - **Ready-made first:** mods, libraries, community tools and the mod's own systems before custom code. Foundations other
   parts build on (rendering paths such as volume smoke, simulation cores, networking) follow the published industry
   architecture at every depth, mapped in a design document and checked by an independent design review before code. A
