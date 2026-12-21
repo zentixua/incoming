@@ -14,7 +14,7 @@ from urllib.request import Request, urlopen
 PROJECT = 1770261
 GRACE_HOURS = 48  # normal moderation takes minutes; past this the file is stuck or rejected
 TITLE = "CurseForge: Incoming {version} is not public"
-LABEL_HINT = ("The upload succeeded but players do not see the file. Check its status in the authors console "
+ISSUE_BODY = ("The upload succeeded but players do not see the file. Check its status in the authors console "
               "(https://authors.curseforge.com/#/projects/{project}/files); a file stuck in Under Manual Review "
               "needs a CurseForge support ticket (Authors support, Moderation, Files). This issue closes by itself "
               "once the version is public.")
@@ -26,7 +26,8 @@ def overdue(published_at, now, grace_hours=GRACE_HOURS):
 
 
 def is_public(version, files):
-    return any(f.get("displayName") == f"Incoming {version}" or f.get("fileName") == f"incoming-{version}.jar"
+    names = (f"Incoming {version}", f"incoming-{version}.jar")
+    return any(f.get("status", 4) == 4 and (f.get("displayName") in names or f.get("fileName") in names)
                for f in files)
 
 
@@ -48,7 +49,11 @@ def main():
     title = TITLE.format(version=version)
     open_issues = [i for i in json.loads(gh("repos/{owner}/{repo}/issues?state=open&per_page=100"))
                    if i["title"].startswith("CurseForge: Incoming ") and "pull_request" not in i]
-    public = is_public(version, curseforge_files())
+    try:
+        files = curseforge_files()
+    except OSError as error:
+        sys.exit(f"CurseForge public file list unavailable ({error}); nothing decided")
+    public = is_public(version, files)
     for issue in open_issues:
         if public or issue["title"] != title:
             gh("-X", "PATCH", f"repos/{{owner}}/{{repo}}/issues/{issue['number']}", "-f", "state=closed")
@@ -59,11 +64,13 @@ def main():
     if not overdue(release["published_at"], datetime.now(timezone.utc)):
         print(f"CurseForge: Incoming {version} not public yet; within {GRACE_HOURS} h of the release")
         return
-    if not any(i["title"] == title for i in open_issues):
-        gh("repos/{owner}/{repo}/issues", "-f", f"title={title}",
-           "-f", f"body={LABEL_HINT.format(project=PROJECT)}")
-        print(f"Opened issue: {title}")
-    sys.exit(f"CurseForge: Incoming {version} is still not public {GRACE_HOURS} h after the release")
+    if any(i["title"] == title for i in open_issues):
+        print(f"CurseForge: Incoming {version} still not public; issue already open")
+        return
+    gh("repos/{owner}/{repo}/issues", "-f", f"title={title}",
+       "-f", f"body={ISSUE_BODY.format(project=PROJECT)}")
+    # The first missing day fails the run once (a notification); later days stay green with the issue open.
+    sys.exit(f"Opened issue: {title}")
 
 
 if __name__ == "__main__":

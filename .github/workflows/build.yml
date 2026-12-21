@@ -115,7 +115,7 @@ jobs:
                 tools/prod_client.py) lookgate=true; rig=true ;;
                 tools/stand/*) stand=true ;;
                 # Store publishing (publish.yml) and the pages and gallery it uploads (guide images too): test_store*.py only.
-                .github/scripts/*|.github/workflows/publish.yml|docs/store/*|docs/media/*|docs/guide/*|README.md|README.ru.md) store=true ;;
+                .github/scripts/*|.github/workflows/publish.yml|.github/workflows/store-listing.yml|docs/store/*|docs/media/*|docs/guide/*|README.md|README.ru.md) store=true ;;
                 .github/*) mod=true; rig=true; sandbox=true; replayscan=true; lookgate=true; stand=true; store=true; amd=true ;;
                 tools/*|docs/*|*.md|.claude/*|.claude-plugin/*|.gitignore) ;;
                 *) mod=true ;;
