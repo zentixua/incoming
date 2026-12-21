@@ -1,0 +1,28 @@
+# Daily: the latest GitHub release must be public on CurseForge within 48 h. An upload only enters moderation;
+# a file held for manual review is invisible to players, so publish.yml's green run cannot tell. The check
+# (.github/scripts/store_listing.py) keeps one open issue per missing version and closes it once public.
+name: store listing
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  curseforge:
+    name: CurseForge listing
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Latest release is public on CurseForge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: python3 .github/scripts/store_listing.py
