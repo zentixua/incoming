@@ -94,3 +94,6 @@ steps: skill `release`. Client runs: skill `client-runs`; rigs, laptop jobs, GPU
   that run's jar; if `main` moved, the full check runs.
 - `publish.yml`: Modrinth and CurseForge; runs by itself after a release build; manual `draft` (hidden Modrinth draft),
   `submit`, `release` (re-send). PR template `.github/PULL_REQUEST_TEMPLATE.md`.
+- `store-listing.yml` (daily): the latest release must be public on CurseForge within 48 h; an upload only enters
+  moderation, and a file held in Under Manual Review is invisible to players. It opens one issue per missing version
+  (what to do is in its body) and closes it once the version is public.
