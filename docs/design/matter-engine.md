@@ -124,6 +124,15 @@ llvmpipe, 1.0-1.25 m cells, no noise added, guessed source numbers:
 - 50 kg beside two houses with a pit: dust climbs over and round the houses, stays in the pit longest (0.15-0.23 1/m
   against 0.03-0.07 outside), and does not grow in the closed house after the wave.
 
+In the game (`INCOMING_MATTER=exact`, 512 bricks, CPU renderer; m² of extinction inside a box, wind of the scene):
+- closed house: soot, dust and mist in the room 0 from 0 to 10 s, with up to 1080 m² at its wall;
+- open door: 20 m² in the room of 384 m³ after 1 s, 60 after 4 s, 56 after 10 s;
+- wall broken at 6 s: 0 before, 0.007 m² at 7 s, 1.2 at 14 s: the smoke comes in only as fast as air passes the hole;
+- hill 20 m high: 77 m² before it after 1 s, no soot behind it at any time;
+- a joiner's cloud 30 s old is the live one; at 45 s its middle is 117.2 m high against 115.5, totals within 0.3 %.
+
+![walls](matter/walls-game.jpg)
+
 Not shown yet, so tested by the probe: nested levels, old smoke at coarse cells, near detail, real GPU time.
 
 **Cost.** 424 texture reads a cell-step were counted in the first lab shaders; the budget of cells follows the measured time of
