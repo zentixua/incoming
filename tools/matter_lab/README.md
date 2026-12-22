@@ -30,9 +30,12 @@ tools/matter_lab/run.sh view /tmp/v state=/tmp/m/strike-2.0.state view=near,mid,
                        # ball=x:y:z:radius:r:g:b: a fire among the matter. States of one call are of one scene
 tools/matter_lab/run.sh film /tmp/f state=… move=turn|walk|still     # frame by frame, how far from a 64-frame picture
 tools/matter_lab/run.sh film /tmp/f state=… live=1                   # 60 frames a second, the matter goes on
-tools/matter_lab/run.sh check /tmp/c state=… count=1                 # texture reads a node and a pixel
+tools/matter_lab/run.sh check /tmp/c state=… count=1                 # texture reads a node and a pixel, samples (taken back, in holes, in clear air); define=A,B_.1
 tools/matter_lab/run.sh check /tmp/c state=…                         # matter with and without the detail, front volume against rays
 tools/matter_lab/run.sh fall /tmp/f                                  # every kind of matter falls through the levels: fails when 1 % is lost or made
 tools/matter_lab/run.sh tunnel /tmp/f                                # blocks that arrive late: smoke still goes into a tunnel, none is lost
+tools/matter_lab/run.sh bench /tmp/b state=/tmp/s/strike-1.0.state view=near march=now,PLAIN,A+B_.1 save=1
+                       # a GPU: the march alone with sets of switches the shader knows (`#ifdef A`, `B` as .1), in turn, twice; ms, how far
+                       # the picture is from the first set's, `save=1` the pictures. PLAIN, no detail, is always there: the detail's share
 tools/matter_lab/bench.sh /tmp/states /tmp/b                 # a GPU: what a frame of the game costs, near, inside, far, raid; the step by pass
 ```

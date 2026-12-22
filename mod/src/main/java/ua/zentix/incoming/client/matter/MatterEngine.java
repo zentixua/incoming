@@ -437,7 +437,7 @@ public final class MatterEngine {
         ByteBuffer b = BufferUtils.createByteBuffer(16 + n * Release.BYTES);
         b.putInt(n).putInt(0).putInt(0).putInt(0);
         for (int i = 0; i < n; i++) { int l = levelFor(now.get(i)); now.get(i).write(b, MatterGrid.ACROSS[l] * MatterGrid.ACROSS[l] * MatterGrid.UP[l]); }
-        b.flip(); touch.sort(grid, now, n); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 6, touch.buffer());
+        b.flip(); touch.sort(grid, now, n); for (int i = 0; i < n; i++) b.putFloat(16 + i * Release.BYTES + Release.CLEAR, touch.clear(i)); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 6, touch.buffer());
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, sources); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, b);
     }
 
@@ -494,9 +494,16 @@ public final class MatterEngine {
         open.clear(); boolean known = blocks.fill(b.level, b.x, b.y, b.z, open); open.clear();
         GL11C.glPixelStorei(GL11C.GL_UNPACK_ALIGNMENT, 1); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, a);
         GL12C.glTexSubImage3D(GL12C.GL_TEXTURE_3D, 0, b.slot % ax * PAD, b.slot / ax % ay * PAD, b.slot / (ax * ay) * PAD, PAD, PAD, PAD, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, open);
-        boolean walls = walls(open); MatterGrid.read(b, known, open); open.clear(); if (walls == b.walls) return;
+        boolean walls = walls(open); MatterGrid.read(b, known, open); b.clear = clear(b, open); open.clear(); if (walls == b.walls) return;
         b.walls = walls; GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, bricks);
         GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, ((long) b.slot * MatterGrid.WORDS + 7) * 4, new int[]{walls ? 1 : 0});
+    }
+
+    /** {@link Brick#clear} of a brick with these cells. */
+    static float clear(Brick b, ByteBuffer open) {
+        for (int y = PAD - 1; y >= 0; y--) for (int z = 0; z < PAD; z++) for (int x = 0; x < PAD; x++)
+            if (open.getInt(4 * (x + PAD * (y + PAD * z))) != -1) return (b.y * 16 + y) * MatterGrid.UP[b.level];
+        return Float.NEGATIVE_INFINITY;
     }
 
     /**

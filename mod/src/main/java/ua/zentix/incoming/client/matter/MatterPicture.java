@@ -153,10 +153,11 @@ public final class MatterPicture {
         looks = MatterGl.volume(MatterGl.RGBA16F, e.ax * MatterEngine.PAD, e.ay * MatterEngine.PAD, e.az * MatterEngine.PAD, true);
         lit = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true);
         glow = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); flow = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true);
-        noise = MatterGl.volume(GL11C.GL_RGBA8, NOISE, NOISE, NOISE, true);
+        noise = MatterGl.volume(GL11C.GL_RGBA8, NOISE, NOISE, NOISE, true, 3);
         for (int w : new int[]{GL11C.GL_TEXTURE_WRAP_S, GL11C.GL_TEXTURE_WRAP_T, GL12C.GL_TEXTURE_WRAP_R}) GL11C.glTexParameteri(GL12C.GL_TEXTURE_3D, w, GL11C.GL_REPEAT);
         MatterGl.Program make = program(8); make.use(); MatterGl.write(0, noise, GL11C.GL_RGBA8);
         GL43C.glDispatchCompute(NOISE / 8, NOISE / 8, NOISE / 8); MatterGl.barrier();
+        GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, noise); GL30C.glGenerateMipmap(GL12C.GL_TEXTURE_3D);
         seen = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, e.grid.slots * 32L, GL15C.GL_DYNAMIC_COPY);
         balls = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, 16 + 64 * 32, GL15C.GL_DYNAMIC_DRAW);
         shadowMap = flat(GL30C.GL_RGBA16F, SHADOW, SHADOW);
@@ -175,9 +176,8 @@ public final class MatterPicture {
     /** Another march, to compare: the shader with these switches. */
     void march(String... switches) {
         march = MatterGl.program("march", switches); String[] f = java.util.Arrays.copyOf(switches, switches.length + 1); f[switches.length] = "FRONT"; front = MatterGl.program("march", f);
-        e.constants(march); e.constants(front); two = List.of(switches).contains("TWO");
+        e.constants(march); e.constants(front);
     }
-    private boolean two;
 
     void close() {
         MatterGl.free(carried[0], carried[1], carried[2], next[0], next[1], next[2], lit, glow, flow, noise, shadowMap, looks); MatterGl.freeBuffers(seen, balls, counts);
@@ -349,7 +349,6 @@ public final class MatterPicture {
             GL20C.glUniform1fv(q.at("AGE"), age); q.i("LIGHTS", ballCount); GL20C.glUniform3fv(q.at("BOX0"), box0); GL20C.glUniform3fv(q.at("BOX1"), box1); GL20C.glUniform3fv(q.at("SUN"), sun); GL20C.glUniform3fv(q.at("SUNC"), v.sunLight); GL20C.glUniform3fv(q.at("SKYC"), v.skyLight);
             GL20C.glUniform4fv(q.at("AIR"), v.air); q.f4("AIRC", v.airLight[0], v.airLight[1], v.airLight[2], 0); q.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
             tex(0, distance); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(3, lit); MatterGl.read(5, carried[0]); MatterGl.read(6, carried[1]); MatterGl.read(7, noise); MatterGl.read(8, glow); MatterGl.read(9, flow);
-            if (two) { MatterGl.read(2, e.m); MatterGl.read(10, e.n); }
             q.f("DETAIL", detail); GL20C.glUniform2f(q.at("LIFE"), e.time / PHASE, 0);
             int[] a = area(v.rays, v.eyeX, v.eyeY, v.eyeZ, box0, box1, w, h, 16);
             if (f) { int[] o = both(a, s.heldFront); s.heldFront = a; a = o; } else part = a;

@@ -35,12 +35,12 @@ final class LabBench {
     }
 
     /**
-     * The march and the front volume with each set of switches of {@code march=now,FLAT,FLAT+HOPS_3}, on one state that stands still, in turn and
+     * The march and the front volume with each set of switches of {@code march=now,BOUND,BOUND+HID_.1}, on one state that stands still, in turn and
      * twice over (a card's clock moves), and how far each picture is from the first one's.
      */
     private static void marches(MatterLab lab, String scene, String name, Map<String, String> set) throws Exception {
-        MatterEngine e = lab.engine; String[] all = set.get("march").split(","); int frames = (int) LabScenes.f(set, "frames", 40);
-        e.picture.shine(lab.light.to[0], lab.light.to[1], lab.light.to[2], List.of());
+        MatterEngine e = lab.engine; String[] all = set.get("march").split(","); int frames = (int) LabScenes.f(set, "frames", 40); float past = LabScenes.f(set, "since", .02f);        // the game draws between two solutions
+        e.picture.shine(lab.light.to[0], lab.light.to[1], lab.light.to[2], List.of()); lab.relight = false; e.picture.since(past);
         for (String v : set.getOrDefault("view", "near").split(",")) {
             float[] c = LabScenes.camera(scene, v, 0); double[][] ms = new double[all.length][4], apart = new double[all.length][]; java.awt.image.BufferedImage first = null; e.eye(c[0], c[1], c[2]);
             for (int round = 0; round < 2; round++) for (int m = 0; m < all.length; m++) {

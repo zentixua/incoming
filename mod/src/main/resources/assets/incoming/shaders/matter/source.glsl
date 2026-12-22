@@ -6,7 +6,7 @@ struct Src {
     vec4 more;      // mist, thrown grains, m2; red and blue of the dust times its m2
     vec4 push;      // m4/s; w: outward
     float inner, high, uneven; int seed;
-    float gas, grain, x0, x1;   // m3; fixed-point scale of the weights; x0: born under a roof
+    float gas, grain, x0, clear;   // m3; fixed-point scale of the weights; x0: born under a roof; clear: over this height nothing stands within its reach
 };
 layout(std430, binding = 2) readonly buffer Srcs { ivec4 nSrc; Src src[]; };
 const int BALL = 0, DISC = 1, RING = 2, COLUMN = 3, JET = 4;
@@ -76,12 +76,17 @@ float form(Src s, int b, ivec3 c, vec3 x, out vec3 dir) {
     }
     return w <= 0. ? 0. : w * max(lumps(s.uneven, s.seed, normalize(x - s.p.xyz + 1e-3)), 0.);
 }
+// sight() to a place of source s: open air over s.clear needs no looking.
+float sees_(Src s, int b, vec3 x, vec3 to) {
+    if (x.y > s.clear) { if (to.y >= s.clear) return 1.; x += (to - x) * max((x.y - s.clear) / (x.y - to.y) - 1e-4, 0.); }
+    return sight(b, x, to);
+}
 float seen(Src s, int b, vec3 x) {
     vec3 mid = s.p.xyz;
     // under a roof the place itself has to see the cell, or what lies on the roof would count
-    if (s.x0 > 0. && s.kind != BALL && s.kind != JET) return sight(b, x, mid + vec3(0, .5, 0));
+    if (s.x0 > 0. && s.kind != BALL && s.kind != JET) return sees_(s, b, x, mid + vec3(0, .5, 0));
     if (s.kind == DISC || s.kind == RING) mid.y = max(x.y, mid.y);
     // a stream is what left its foot: the nearest point of its axis may lie behind a wall or just over a roof
     if (s.kind == COLUMN) mid.y = clamp(x.y, mid.y, mid.y + max(s.ax.y, 0.));
-    return sight(b, x, mid);
+    return sees_(s, b, x, mid);
 }

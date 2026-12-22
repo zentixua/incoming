@@ -15,6 +15,8 @@ import java.nio.ByteBuffer;
  */
 public record Release(float x, float y, float z, Shape shape, Amounts amounts, float uneven, int seed, Ground dust, boolean roofed) {
     static final int BYTES = 112;
+    /** Place in it of the height over which nothing stands in its reach ({@link Touch#clear}): known when the bricks are. */
+    static final int CLEAR = BYTES - 4;
 
     /** What {@code e}, whose event stands at ({@code x}, {@code y}, {@code z}), releases from age {@code from} to {@code until}; null: nothing. */
     public static Release of(Emitter e, double x, double y, double z, double from, double until) {
@@ -112,6 +114,6 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
         b.putFloat((float) amounts.mist()).putFloat((float) amounts.grains()).putFloat((float) (d * dust.red)).putFloat((float) (d * dust.blue));
         b.putFloat((float) amounts.pushX()).putFloat((float) amounts.pushY()).putFloat((float) amounts.pushZ()).putFloat((float) amounts.outward());
         b.putFloat((float) shape.inner()).putFloat((float) shape.height()).putFloat(uneven).putInt(seed);
-        b.putFloat((float) amounts.gas()).putFloat(1e8f / Math.max(volume(Math.cbrt(cell)), 8 * cell)).putFloat(roofed ? 1 : 0).putFloat(0);
+        b.putFloat((float) amounts.gas()).putFloat(1e8f / Math.max(volume(Math.cbrt(cell)), 8 * cell)).putFloat(roofed ? 1 : 0).putFloat(Float.POSITIVE_INFINITY);
     }
 }

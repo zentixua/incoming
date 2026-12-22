@@ -16,6 +16,8 @@ final class Brick {
     int smooth;
     /** A shut face has air on both sides, or some cell's air is apart: the picture has walls to ask about. */
     boolean walls;
+    /** Height, engine metres, over which every cell and face of it and its apron is wholly open air. */
+    float clear = Float.POSITIVE_INFINITY;
     /** Its blocks were read ({@link MatterGrid#read}) and leave no air in it, nor in a finer brick there: it need not be kept. */
     boolean full;
 

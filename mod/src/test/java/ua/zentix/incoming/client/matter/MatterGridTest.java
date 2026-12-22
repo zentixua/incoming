@@ -91,6 +91,18 @@ class MatterGridTest {
         org.junit.jupiter.api.Assertions.assertFalse(MatterEngine.meets(0, 0, -8, 8, 8, ring), "the hole");
     }
 
+    /** Sources look for walls only below the highest cell or face that is not wholly open: the apron counts, a thin door too. */
+    @Test
+    void nothingStandsOverTheClearHeight() {
+        ByteBuffer b = ByteBuffer.allocateDirect(18 * 18 * 18 * 4).order(java.nio.ByteOrder.nativeOrder()); while (b.hasRemaining()) b.put((byte) 255);
+        b.clear(); Brick low = new Brick(0, 0, 0, 2, 0, 0); float up = MatterGrid.UP[0];
+        assertEquals(Float.NEGATIVE_INFINITY, MatterEngine.clear(low, b), "all air");
+        b.put(at(3, -1, 16) + 3, (byte) 0); assertEquals(32 * up, MatterEngine.clear(low, b), "ground in the apron");
+        b.put(at(5, 6, 7), (byte) 254); assertEquals((32 + 7) * up, MatterEngine.clear(low, b), "a face a little shut");
+        b.put(at(-1, 16, 0) + 1, (byte) 0); assertEquals((32 + 17) * up, MatterEngine.clear(low, b), "the top of the apron");
+        assertEquals(Float.POSITIVE_INFINITY, low.clear, "not read yet: look");
+    }
+
     private static int at(int x, int y, int z) { return (((z + 1) * 18 + y + 1) * 18 + x + 1) * 4; }
     private static int air(ByteBuffer b, int x, int y, int z) { return b.get(at(x, y, z) + 3) & 255; }
 

@@ -30,6 +30,16 @@ final class Touch {
     /** Where the lists by brick begin. */
     int byBrick() { return groups * 4; }
 
+    private float[] clear = new float[64];
+    /** Whether cells that no finer ones cover are reached, and how high something stands in the bricks reached, of the level at hand. */
+    private boolean bare; private float stands;
+
+    /**
+     * Height, engine metres, over which source {@code i} of the last {@link #sort} has nothing but open air in the bricks it reaches: what looks at it from above
+     * need not look for walls there. Only levels some of whose cells it fills count: a coarse cell over a slope is not open where the fine ones in it are.
+     */
+    float clear(int i) { return clear[i]; }
+
     private int chain(int head, int of) {
         if (used == source.length) { source = Arrays.copyOf(source, used * 2); next = Arrays.copyOf(next, used * 2); }
         source[used] = of; next[used] = head; return used++;
@@ -38,7 +48,14 @@ final class Touch {
     /** Sorts the first {@code n} sources of a step into the bricks there are. */
     void sort(MatterGrid grid, List<Release> now, int n) {
         Arrays.fill(eighth, -1); Arrays.fill(brick, -1); used = 0;
-        for (int i = n - 1; i >= 0; i--) for (int l = 0; l < MatterGrid.LEVELS; l++) if (!grid.levels.get(l).isEmpty()) reach(grid, now.get(i), i, l);
+        if (clear.length < n) clear = new float[2 * n];
+        for (int i = n - 1; i >= 0; i--) {
+            clear[i] = Float.NEGATIVE_INFINITY;
+            for (int l = 0; l < MatterGrid.LEVELS; l++) {
+                if (grid.levels.get(l).isEmpty()) continue;
+                bare = false; stands = Float.NEGATIVE_INFINITY; reach(grid, now.get(i), i, l); if (bare) clear[i] = Math.max(clear[i], stands);
+            }
+        }
         groups = 0; int lists = 0; for (int g : eighth) if (g >= 0) groups++;
         for (int g : eighth) for (int k = g; k >= 0; k = next[k]) lists++; for (int g : brick) for (int k = g; k >= 0; k = next[k]) lists++;
         IntBuffer b = BufferUtils.createIntBuffer(groups * 4 + 2 * slots + lists); int at = groups * 4 + 2 * slots, e = 0;
@@ -67,10 +84,10 @@ final class Touch {
     }
 
     private void take(Brick b, int i, int x0, int y0, int z0, int x1, int y1, int z1) {
-        brick[b.slot] = chain(brick[b.slot], i);
+        brick[b.slot] = chain(brick[b.slot], i); stands = Math.max(stands, b.clear); int up = b.level == 0 ? 1 : MatterGrid.ratioUp(b.level - 1);
         for (int o = 0; o < 8; o++) {
             int x = 2 * b.x + (o & 1), y = 2 * b.y + (o >> 1 & 1), z = 2 * b.z + (o >> 2);
-            if (x >= x0 && x <= x1 && y >= y0 && y <= y1 && z >= z0 && z <= z1) eighth[b.slot * 8 + o] = chain(eighth[b.slot * 8 + o], i);
+            if (x >= x0 && x <= x1 && y >= y0 && y <= y1 && z >= z0 && z <= z1) { eighth[b.slot * 8 + o] = chain(eighth[b.slot * 8 + o], i); bare |= b.child[up == 1 ? o & 5 : o] == null; }
         }
     }
 

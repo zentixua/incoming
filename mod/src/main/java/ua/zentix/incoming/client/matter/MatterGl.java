@@ -123,12 +123,14 @@ final class MatterGl {
         return id;
     }
 
-    static int volume(int format, int x, int y, int z, boolean linear) {
+    static int volume(int format, int x, int y, int z, boolean linear) { return volume(format, x, y, z, linear, 1); }
+
+    static int volume(int format, int x, int y, int z, boolean linear, int mips) {
         int t = texture(GL11C.glGenTextures(), format, (long) x * y * z);
         GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, t);
-        GL42C.glTexStorage3D(GL12C.GL_TEXTURE_3D, 1, format, x, y, z);
+        GL42C.glTexStorage3D(GL12C.GL_TEXTURE_3D, mips, format, x, y, z);
         int f = linear ? GL11C.GL_LINEAR : GL11C.GL_NEAREST;
-        GL11C.glTexParameteri(GL12C.GL_TEXTURE_3D, GL11C.GL_TEXTURE_MIN_FILTER, f);
+        GL11C.glTexParameteri(GL12C.GL_TEXTURE_3D, GL11C.GL_TEXTURE_MIN_FILTER, mips > 1 ? GL11C.GL_LINEAR_MIPMAP_NEAREST : f);
         GL11C.glTexParameteri(GL12C.GL_TEXTURE_3D, GL11C.GL_TEXTURE_MAG_FILTER, f);
         for (int a : new int[]{GL11C.GL_TEXTURE_WRAP_S, GL11C.GL_TEXTURE_WRAP_T, GL12C.GL_TEXTURE_WRAP_R})
             GL11C.glTexParameteri(GL12C.GL_TEXTURE_3D, a, GL12C.GL_CLAMP_TO_EDGE);
