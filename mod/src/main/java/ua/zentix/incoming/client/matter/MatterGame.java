@@ -207,6 +207,11 @@ public final class MatterGame {
                 ua.zentix.incoming.util.Terrain.height(level, net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(at.x), (int) Math.floor(at.z)), 0, seed);
     }
 
+    /** Hot smoke off a surface the flash has heated: {@code area} m² of white tar smoke and {@code joules} of heat, given at once over a patch of radius {@code r}. */
+    public static void smoulder(Vec3 at, double area, double joules, double r, long seed) {
+        add(new MatterSource(List.of(Emitter.steady(Amounts.matter(0, 0, 0, area).plus(Amounts.heat(joules)), 0, STEP, Shape.disc(0, 0, 0, r, 1), Ground.STONE, .5, seed)), null), at, at.y, 0, seed);
+    }
+
     /** What a motor's jet does to the ground during one tick; {@code v}: of the nozzle, blocks a tick; {@code late}: ticks since. */
     public static void jet(Motor motor, double x, double y, double z, Vec3 v, Vec3 jet, double ground, GroundMaterial material, long late) {
         Vec3 at = new Vec3(x, ground, z);
@@ -288,7 +293,7 @@ public final class MatterGame {
         List<MatterPicture.Ball> out = new ArrayList<>();
         for (Strike s : STRIKES) {
             double age = start + engine.time() - s.born / 20.;
-            if (s.model == null || age < 0 || !s.model.ready()) continue;
+            if (s.model == null || age < 0) continue;
             float r = (float) s.model.ballRadius(age); if (r <= 0) continue;
             s.model.emittedLight(age, LIGHT);
             out.add(new MatterPicture.Ball((float) (s.at.x + s.model.driftX(age) - originX), (float) (s.ground + s.model.ballHeight(age)), (float) (s.at.z + s.model.driftZ(age) - originZ), r, (float) (LIGHT[0] * exposure), (float) (LIGHT[1] * exposure), (float) (LIGHT[2] * exposure)));

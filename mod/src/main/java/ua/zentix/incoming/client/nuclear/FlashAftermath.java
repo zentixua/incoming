@@ -18,9 +18,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.client.fx.Effects;
 import ua.zentix.incoming.client.fx.particle.Fx;
-import ua.zentix.incoming.client.far.FarBlasts;
-import ua.zentix.incoming.client.fx.smoke.Puffs;
-import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
+import ua.zentix.incoming.client.matter.MatterGame;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.grid.Districts;
 import ua.zentix.incoming.grid.GridLights;
@@ -53,8 +51,8 @@ import java.util.function.DoubleUnaryOperator;
  *     <li>smoke wisps from flash-heated surfaces: roofs, grassy ground, foliage and wooden walls facing the ball emit pyrolysis
  *     smoke until the wave reaches them ({@link Smoke}). Locations are fixed points of a world grid around the eye (out to
  *     {@link #SMOKE_RANGE} blocks, every direction); light follows char ({@link FlashChar}): pulse × angle × shadow from client
- *     heightmaps; the amount is bounded by what the surface holds ({@link FlashPyrolysis}); smoke uses cloud-model emissions
- *     ({@link Puffs}).</li>
+ *     heightmaps; the amount is bounded by what the surface holds ({@link FlashPyrolysis}); the smoke is the matter engine's
+ *     ({@link MatterGame#smoulder}).</li>
  * </ul>
  */
 public final class FlashAftermath {
@@ -261,20 +259,20 @@ public final class FlashAftermath {
      * seen rising from houses in Nevada tests before wave arrival (Glasstone and Dolan 1977, §7.27, §7.40–7.45). No flame: the server
      * places fire (flash layer). Probes — one per {@link #SMOKE_CELL}-block cell of a world-anchored grid around the eye, in every
      * direction out to {@link #SMOKE_RANGE} blocks, at a point fixed in the cell by the detonation seed (the same ground smokes
-     * wherever the camera looks); smoking locations emit through the cloud model ({@link Puffs}):
+     * wherever the camera looks); each smoking location gives its smoke to the matter engine at once ({@link MatterGame#smoulder}):
      * <ul>
      * <li>volatiles — what the bed under the probe holds and the light can dry and gasify ({@link FlashPyrolysis}: green turf 0.166 kg/m²
      * at 120 % moisture, cured grass at 6 %, outer canopy, the heated layer of wood), over the cell's area;</li>
      * <li>smoke from them — {@value #SMOKE_YIELD} kg per kg (est.) (smoldering wood aerosol yield 0.01–0.1), extinction
-     * {@value #SMOKE_K} m²/kg (~4.4 m²/g for smoldering smoke, Mulholland, SFPE Handbook; (est.) from memory), gray-brown color;</li>
-     * <li>heat into air — {@value #TO_AIR} of absorbed heat (est.), gas ~{@value #SMOKE_K_GAS} K (wood pyrolysis 500–700 K).</li>
+     * {@value #SMOKE_K} m²/kg (~4.4 m²/g for smoldering smoke, Mulholland, SFPE Handbook; (est.) from memory), whitish;</li>
+     * <li>heat into air — {@value #TO_AIR} of absorbed heat (est.).</li>
      * </ul>
-     * A wisp remains visible until the wave reaches the location (its dust wall sweeps it away).
+     * The wave's wind in the engine's air sweeps the wisps away.
      */
     static final double SMOKE_CELL = 12;
     /** Probes per tick, nearest first: the ~360 cells within range take the first 15 flash ticks. */
     static final int SMOKE_PER_TICK = 24;
-    static final double SMOKE_YIELD = 0.05, SMOKE_K = 4.4e3, TO_AIR = 0.1, SMOKE_K_GAS = 600;
+    static final double SMOKE_YIELD = 0.05, SMOKE_K = 4.4e3, TO_AIR = 0.1;
 
     /** Grid probes: emit pyrolysis smoke where light heated a surface above threshold and the wave has not arrived. */
     private static final class Smoke implements Effects.Effect {
@@ -283,7 +281,6 @@ public final class FlashAftermath {
         private final double reach;
         /** Probe cells (x, z cell indices packed), nearest to the eye first; null until the first tick. */
         private long[] cells;
-        private Puffs smoke;
         private int probed;
 
         Smoke(Detonation d, DoubleUnaryOperator clock) {
@@ -301,18 +298,9 @@ public final class FlashAftermath {
         @Override
         public boolean tick(ClientLevel level, int effectTick) {
             double age = clock.applyAsDouble(0);
-            if (!Double.isFinite(age) || reach <= 0 || cells != null && probed >= cells.length) {
-                if (smoke != null) smoke.close();
-                return false;
-            }
+            if (!Double.isFinite(age) || reach <= 0 || cells != null && probed >= cells.length) return false;
             Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-            if (smoke == null) {
-                // The grid supplies the frame's tick fraction. The front supplies the age at that fraction.
-                smoke = new Puffs(FarBlasts.air(level, cam), 0.71f, 0.68f, 0.65f, d.seed(),
-                        seconds -> clock.applyAsDouble((seconds - SmokeGrid.seconds(0)) * 20) / 20).spread();
-                SmokeGrid.add(smoke);
-                cells = cells(cam);
-            }
+            if (cells == null) cells = cells(cam);
             double area = SMOKE_CELL * SMOKE_CELL, pulse = FireballModel.pulseSeconds(d.yieldKt());
             BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
             // light comes from the fireball, not the burst point (a surface burst's point lies on the ground)
@@ -351,8 +339,7 @@ public final class FlashAftermath {
                 double volatiles = FlashPyrolysis.volatiles(bed, q, pulse) * area;
                 if (volatiles <= 0) continue;
                 double absorbed = FlashPyrolysis.ABSORB * q * FlashPyrolysis.CAL_CM2 * area;
-                smoke.add(at.x, at.y, at.z, age / 20, TO_AIR * absorbed, SMOKE_K_GAS, 0.5 * SMOKE_CELL, 0, SMOKE_YIELD * volatiles, SMOKE_K,
-                        wave / 20);
+                MatterGame.smoulder(at, SMOKE_YIELD * volatiles * SMOKE_K, TO_AIR * absorbed, 0.5 * SMOKE_CELL, d.seed() ^ cell);
                 puffs++;
             }
             return true;

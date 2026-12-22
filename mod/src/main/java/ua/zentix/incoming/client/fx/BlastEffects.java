@@ -347,7 +347,7 @@ public final class BlastEffects {
             double tnt = model.source.chargeKg();
             switch (t.family()) {
                 case WATER -> { }       // the column and its drops are matter
-                case SOIL, HARD -> pieces(level, new Ejecta(CraterModel.chargeRadius(tnt, mat.soil()), 0, 0), pos, UP, t.clodVolume(tnt));
+                case SOIL, HARD -> pieces(level, new Ejecta(CraterModel.chargeRadius(tnt, mat.soil())), pos, UP, t.clodVolume(tnt));
                 case SLAB -> slab(level, t, tnt);
                 case AIR -> {
                 }
@@ -356,7 +356,7 @@ public final class BlastEffects {
 
         /**
          * Ejecta pieces under {@code law}, volume {@code volume} m³, outward {@code up} from the face at {@code origin} ({@link Ejecta#pieces}:
-         * launch position, speed and angle match the effects layer curtain). A particle is a piece or handful: count is volume per clod
+         * launch position, speed and angle). A particle is a piece or handful: count is volume per clod
          * {@link #CLOD_M3} (mass representation count, rather than fragmentation).
          */
         void pieces(ClientLevel level, Ejecta law, Vec3 origin, Vec3 up, double volume) {
@@ -375,7 +375,7 @@ public final class BlastEffects {
          */
         void slab(ClientLevel level, BlastTarget t, double tnt) {
             double half = t.clodVolume(tnt) / 2;
-            pieces(level, new Ejecta(t.hole(), 0, 0), t.face() != null ? t.face() : pos, t.normal().scale(-1), half);
+            pieces(level, new Ejecta(t.hole()), t.face() != null ? t.face() : pos, t.normal().scale(-1), half);
             BlockState piece = mat.particleBlock();
             // spall flies into the void below the slab — to the floor; lifetime with margin (5 s, as before)
             t.spall(tnt, count(half), random::nextDouble, (p, v) -> spawn(level, piece, p, v, 100));
@@ -633,7 +633,7 @@ public final class BlastEffects {
                     // flash above the crater, clods from the law's ejecta crater (dug by the server)
                     flash(level, cloud);
                     CraterModel.Soil soil = mat.soil();
-                    pieces(level, new Ejecta(law.craterRadius(soil), 0, 0), pos, UP, law.craterVolume(soil));
+                    pieces(level, new Ejecta(law.craterRadius(soil)), pos, UP, law.craterVolume(soil));
                 } else {
                     // underground, the flash is visible only inside the cavity and nearby
                     flash(level, charge, 8, 70, 0.8f);
@@ -743,7 +743,7 @@ public final class BlastEffects {
         double d = WeaponType.BUNKER.spec().striker().article().diameter();
         BlastSource none = new BlastSource(WeaponType.BUNKER, 0, 0, true, false);
         ua.zentix.incoming.client.matter.MatterGame.entry(mat, pos, BunkerImpact.entryVolume(d), 2 * d, resent == null ? 0 : resent.ticks(), Double.doubleToLongBits(pos.x * 31 + pos.z));
-        FarBlasts.cloud(world, none, CloudModel.dust(none, FarBlasts.air(world, pos, resent), BunkerImpact.entryVolume(d), 2 * d), pos, mat,
+        FarBlasts.cloud(world, none, CloudModel.cold(none, FarBlasts.air(world, pos, resent)), pos, mat,
                 Double.doubleToLongBits(pos.x * 31 + pos.z), thud(tnt), resent);
     }
 
@@ -827,7 +827,7 @@ public final class BlastEffects {
         BlastSource none = new BlastSource(WeaponType.BUNKER, 0, 0, true, true);
         double r = Math.cbrt(3 * p.volume() / (4 * Math.PI));
         ua.zentix.incoming.client.matter.MatterGame.collapse(mat, pos, p.volume(), p.fall(), resent == null ? 0 : resent.ticks(), Double.doubleToLongBits(pos.x * 13 + pos.z));
-        FarBlasts.cloud(world, none, CloudModel.dust(none, FarBlasts.air(world, pos, resent), p.volume(), r), pos, mat,
+        FarBlasts.cloud(world, none, CloudModel.cold(none, FarBlasts.air(world, pos, resent)), pos, mat,
                 Double.doubleToLongBits(pos.x * 13 + pos.z), thud(BuriedBlast.collapseTnt(p.volume())), resent);
     }
 }
