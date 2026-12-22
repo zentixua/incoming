@@ -9,7 +9,7 @@ uniform vec4 PHASE;                             // share of the second phase, se
 const vec4 PART = vec4(.25, .125, .0625, .03125);
 vec4 weights(float tile, float cell, float foot) {      // spread of each octave at cells and a footprint of these sizes
     vec4 l = tile * PART;
-    return .92 * pow(l / (4. * cell), vec4(.62)) * smoothstep(vec4(6.5), vec4(3.5), l / cell) * smoothstep(vec4(1.), vec4(2.6), l / foot);
+    return 1.05 * pow(l / (4. * cell), vec4(.42)) * smoothstep(vec4(6.5), vec4(3.5), l / cell) * smoothstep(vec4(1.), vec4(2.6), l / foot);
 }
 // Known part of the threshold at a place whose carried coordinates are x0, x1; got adds up its variance.
 float billow(vec3 x0, vec3 x1, float cell, float foot, float least, inout float got) {

@@ -74,14 +74,14 @@ void main() {
                 // the billow's own shade: what the detail adds or takes on the way to the sun
                 vec4 a1 = textureLod(S, atlas(bb, x + to), 0.); float e1 = a1.x + a1.y + a1.z; READ(1);
                 float n1 = billow(x0 + to, x1 + to, cl, foot, cl * .8, got1), more = (broken(e1, li.z, n1, got1, k) - e1) * cell * 1.8;
-                li.x = max(li.x + more, li.x * .25); li.y *= exp(-.25 * max(more, 0.)); a *= e0 / e; e = e0;
+                li.x = max(li.x + more, li.x * .25); float pit = max(-nz, 0.) * k * min(li.z * cell, 1.5); li.x += .55 * pit; li.y *= exp(-.25 * max(more, 0.) - .4 * pit); a *= e0 / e; e = e0;
             }
 #endif
             vec4 ti = textureLod(TINT, lc, 0.); READ(1);
             vec3 al = mix(mix(DUSTC, ti.rgb / max(ti.w, 1e-3), smoothstep(0., .2, ti.w)), vec3(.17, .16, .155), a.x / e), sc = vec3(0), ap = al; float am = 1., ex_ = 1.;
             for (int o = 0; o < 4; o++) { sc += am * ap * ph[o] * exp(-ex_ * li.x); am *= .78; ex_ *= .4; ap *= al; }
             vec3 ms = al / (1.25 - .25 * al);
-            sc = sc * 1.7 * SUNC + ms * (SKYC * li.y * 1.35 + SUNC * SUN.y * vec3(.20, .22, .12) * .22 * li.w + gl.rgb);
+            sc = sc * 1.7 * SUNC + ms * (SKYC * li.y * 1.35 + SUNC * SUN.y * vec3(.20, .19, .14) * .22 * li.w + gl.rgb);
             float air = exp(-s * (AIR.x * along(d.y * s * AIR.w) + AIR.y + AIR.z)); sc = mix(AIRC.rgb, sc, air);
             float w = T * (1. - exp(-e * st)); C += w * sc; T -= w; md += w * s; mw += w; mv += w * v;
         }
