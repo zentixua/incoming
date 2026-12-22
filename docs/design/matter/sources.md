@@ -43,6 +43,8 @@ Fine dust is the 3, 15 and 40 µm bins of `DustModel` (settling at most 0.12 m/s
 | Nuclear wave | `DustModel.column` to where its depth is 0.02, with the flash's heat in the ground given off over 60 s; a town gives debris dust | `DustModel` |
 | Fire-zone haze | depth × 2R × wind × `FireStormLaw.smoke`: what keeps the haze over the zone while the wind carries it away | `SmokeParcels` |
 
+Of what hides light in a Shahed-136's cloud on soil 47 % is soot and 53 % fine dust, in a missile's 40 % and 60 %; on stone six sevenths are soot.
+
 The wave lifts dust from the first surface under open sky only, so none rises inside a closed house; what enters through a door comes with the air.
 
 ## In the engine
@@ -62,14 +64,16 @@ collapses, fires one second at a time (they follow extinguishing and power), and
 stays the trail ribbon: kilometres of a metre-wide trail would take the bricks of every cloud near the eye. An event met
 up to 2 s late gives at once what it has missed. An older one plays its past unseen, its first 30 s in the steps and cells of a live client where the card can keep up, the rest on coarse ones. The past waits until the
 ground of every cloud on the server's list is there (up to 5 s): a cloud that came after it would give only what is left of it. A fire found
-burning gives its last minute (est.) the same way.
+burning gives its last minute (est.) the same way; since when a substation burns comes with its chunk (`S2C.SubstationFire`).
 
 What a strike throws stays on its side of the walls. A ball that rises from its burst stops under a roof (`Release.held`) and goes on once the
 roof is broken; a beam, an eave or the wall above a hole is no roof, the cloud goes round it (2 or 4 m, est.). Of 17 ways looked along from a
 burst, 14 ending at full blocks within 24 m make a building (est.; doors and windows allowed): its streams and skirt are born only where the
 burst's own place sees them, so none lie on the roof, what a skirt would raise beyond the walls is not raised, and the wave lifts nothing in the
 street. All 17 make a closed room: new gas has nowhere to go and waits. The server breaks walls some ticks after the burst; then the wave and
-the gas that waited come at once (`MatterBlocks.walls`, `Release.indoors`). Detonations are left out: their matter is born over kilometres. The
+the gas that waited come at once (`MatterBlocks.walls`, `Release.indoors`). In a building the first 0.3 s go in half steps (`MatterGame.indoors`): in
+a room of 9 m a whole step takes more out of a cell than it holds and the solver makes up the difference (a Shahed-136's soot 26 % over what it
+gave, in halves 0.6 %). Detonations are left out: their matter is born over kilometres. The
 fireball, still drawn as a picture of its own, stays within the walls of a closed room by the same 17 ways (`FarBlasts.room`) until one of them opens.
 
 A bomb held in the ground shakes dust off loose ground above it (`Buried.shaken`); turf and hard ground give none. A Lancet's launch is one puff.

@@ -33,7 +33,6 @@ public final class MatterLab {
         DAY(.45f, .72f, -.53f, new float[]{3.4f, 3.1f, 2.6f}, new float[]{.42f, .52f, .68f}, new float[]{.57f, .62f, .71f}, 1.15f),
         /** The game's own light and display at noon, evening (10 degrees) and by the moon ({@link Daylight}). */
         NOON(.02f, 1, .02f, 1), EVENING(.98f, .1736f, .02f, 1), DARK(.98f, -.17f, .02f, 0),
-        VIOLET(.02f, 1, .02f, new float[]{1.45f, 1.28f, .8f}, new float[]{.095f, .197f, .5f}, new float[]{.57f, .62f, .71f}, 0),
         BACK(.35f, .55f, .75f, new float[]{3.4f, 3.1f, 2.6f}, new float[]{.42f, .52f, .68f}, new float[]{.57f, .62f, .71f}, 1.15f),
         DULL(.1f, .98f, -.1f, new float[]{.2f, .2f, .2f}, new float[]{.8f, .84f, .9f}, new float[]{.9f, .93f, .97f}, 1.1f),
         LOW(.93f, .12f, .25f, new float[]{2.6f, 1.45f, .62f}, new float[]{.25f, .3f, .42f}, new float[]{.62f, .45f, .33f}, 1.5f),

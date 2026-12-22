@@ -49,6 +49,8 @@ picture: `docs/design/matter/picture.md`; amounts and sources: `docs/design/matt
 - With the engine closed or idle nothing runs per frame.
 
 ## Picture
+- Matter is lit by `Daylight` (sun and sky parted by the air), never by the frame's sky colour; dust albedos come from `Ground.red`/`blue`, never from
+  `Matter.r`/`b`, which are screen colours. Either mistake turns clouds violet.
 - Whatever draws after the engine at a distance asks it how much matter is in front (`matter_front.glsl`, `MatterPass.bindFront`).
 - `GlKeep` puts back every binding and switch the pass touches; a new unit, image or buffer goes into its counts. In exact mode anything left
   changed is an ERROR line `[matter] left changed`.
