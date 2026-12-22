@@ -519,7 +519,7 @@ public final class ClientNuclear {
         a.revision = p.material().orElse(null);
         a.seed = p.ground();
         DETONATIONS.put(d.id(), a);
-        MatterGame.nuclear(d, a.ticks(0));
+        MatterGame.nuclear(d);
         if (live) {
             NukeLight.detonation(level);
             NukeFlash.detonation(a);
@@ -529,6 +529,12 @@ public final class ClientNuclear {
                 return current != null && d.equals(current.d) ? current.motionTicksAt(current.clock.at(partial)) : Double.POSITIVE_INFINITY;
             }, p.blackout());
         }
+    }
+
+    /** Seconds since detonation {@code id} as this frame shows it; NaN: unknown here. */
+    public static double age(int id) {
+        Active a = DETONATIONS.get(id);
+        return a == null ? Double.NaN : a.ticks(Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false)) / 20;
     }
 
     /**
@@ -596,7 +602,7 @@ public final class ClientNuclear {
                 a.tiles = null;
             }
             DETONATIONS.put(d.id(), a);
-            MatterGame.nuclear(d, a.ticks(0));
+            MatterGame.nuclear(d);
         }
         // A live sync supersedes the dimension, including recalled sources. Recording snapshots can deliver
         // their batches before the matching detonation and retain them until the seek finishes.
@@ -630,7 +636,7 @@ public final class ClientNuclear {
         DETONATIONS.values().removeIf(a -> a.clock.replayPosition != null
                 ? a.clock.birth.getAsDouble() > Replay.packetPosition() : a.d.gameTime() > now + TIME_SYNC_TICKS);
         DETONATIONS.replaceAll((id, a) -> new Active(a, now));
-        for (Active a : DETONATIONS.values()) MatterGame.nuclear(a.d, a.ticks(0));
+        for (Active a : DETONATIONS.values()) MatterGame.nuclear(a.d);
         WARNINGS.values().removeIf(w -> w.launchTime() > now + TIME_SYNC_TICKS);
         CLOCK.reset();
         APPROACHES.reset();

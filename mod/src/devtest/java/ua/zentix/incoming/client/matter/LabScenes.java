@@ -65,7 +65,7 @@ final class LabScenes {
             for (int k = 0; k < many; k++) {
                 float x = places[3 * k], z = places[3 * k + 1], born = places[3 * k + 2], age = e.time() - born;
                 if (age + dt <= 0 || age > source.end()) continue;
-                if (k > 0 && age < dt && source.wave() != null && f(set, "wave", 1) > 0) e.wave(source.wave(), x, z, born, 5 + k);
+                if (k > 0 && age < dt && source.wave() != null && f(set, "wave", 1) > 0) e.wave(source.wave(), x, z, e.time() - born, 5 + k);
                 for (Emitter m : source.emitters().subList((int) f(set, "e0", 0), (int) Math.min(f(set, "e1", 99), source.emitters().size()))) { Release r = Release.of(m, x, f(set, "hob", 0), z, Math.max(age, 0), age + dt); if (r != null) now.add(r); }
             }
             for (Release r : now) { given[0] += r.amounts().soot(); given[1] += r.amounts().fine(); given[2] += r.amounts().coarse(); given[3] += r.amounts().heat(); given[4] += r.amounts().mist(); given[5] += r.amounts().grains(); }

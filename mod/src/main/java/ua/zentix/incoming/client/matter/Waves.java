@@ -34,12 +34,15 @@ final class Waves {
     private record Piece(int i, int j, double from, double until) {}
 
     private static final class Wave {
-        final GroundWave law; final float x, z, outer, cell, uneven; final double born; final long seed; final int layer, side; final float[] map; final List<Piece> pieces = new ArrayList<>();
+        final GroundWave law; final float x, z, outer, cell, uneven;
+        /** Its age is {@code age} at engine time {@code since} and goes on {@code rate} s a second. */
+        double age, since, rate = 1;
+        final long seed; final int layer, side; final float[] map; final List<Piece> pieces = new ArrayList<>();
         /** Pieces read so far: they are in the front's order. */
         int read;
 
-        Wave(GroundWave law, float x, float z, double born, float uneven, long seed, int layer, int side) {
-            this.law = law; this.x = x; this.z = z; this.born = born; this.uneven = uneven; this.seed = seed; this.layer = layer; this.side = side;
+        Wave(GroundWave law, float x, float z, double since, double age, float uneven, long seed, int layer, int side) {
+            this.law = law; this.x = x; this.z = z; this.since = since; this.age = age; this.uneven = uneven; this.seed = seed; this.layer = layer; this.side = side;
             outer = (float) law.outer(); cell = 2 * outer / side; map = new float[side * side * 4];
             for (int j = 0; j < side; j += PIECE) for (int i = 0; i < side; i += PIECE) {
                 double x0 = i * cell - outer, z0 = j * cell - outer, w = PIECE * cell;
@@ -48,6 +51,8 @@ final class Waves {
             }
             pieces.sort(java.util.Comparator.comparingDouble(Piece::from));
         }
+
+        double ageAt(double time) { return age + (time - since) * rate; }
     }
 
     private final List<Wave> waves = new ArrayList<>();
@@ -67,8 +72,8 @@ final class Waves {
 
     void close() { GL11C.glDeleteTextures(new int[]{map, large, course}); }
 
-    /** A wave whose burst was at engine time {@code born} over ({@code x}, {@code z}). The newest wins where too many run at once. */
-    void add(GroundWave law, float x, float z, double born, float uneven, long seed) {
+    /** A wave of a burst over ({@code x}, {@code z}), {@code age} s old at engine time {@code now}. The newest wins where too many run at once. */
+    Wave add(GroundWave law, float x, float z, double now, double age, float uneven, long seed) {
         boolean wide = law.outer() > WIDE; int from = wide ? MOST : 0, to = wide ? MOST + FEW : MOST, layer = from;
         while (layer < to && taken[layer]) layer++;
         if (layer == to || waves.size() == MOST) {
@@ -79,12 +84,15 @@ final class Waves {
         float[] c = new float[NODES * 4]; double outer = law.outer();
         for (int i = 0; i < NODES; i++) { double r = outer * (i + .5) / NODES; c[4 * i] = (float) at(law, law.arrival(), r); c[4 * i + 1] = (float) Math.max(at(law, law.duration(), r), .01); c[4 * i + 2] = (float) at(law, law.heat(), r); c[4 * i + 3] = (float) DustModel.RISE_S; }
         upload(course, 0, 0, NODES, 1, layer, c);
-        waves.add(new Wave(law, x, z, born, uneven, seed, layer, wide ? LARGE : SIDE));
+        Wave w = new Wave(law, x, z, now, age, uneven, seed, layer, wide ? LARGE : SIDE); waves.add(w); return w;
     }
+
+    /** Sets the pace at which the wave reaches age {@code until} over the {@code dt} s from engine time {@code from}. */
+    void steer(Object wave, double from, float dt, double until) { Wave w = (Wave) wave; w.age = w.ageAt(from); w.since = from; w.rate = Math.max((until - w.age) / dt, 0); }
 
     /** Reads the pieces of ground the fronts reach until {@code until}, engine time. */
     private void read(double until, MatterBlocks ground) {
-        for (Wave w : waves) while (w.read < w.pieces.size() && w.pieces.get(w.read).from < until - w.born + AHEAD) {
+        for (Wave w : waves) while (w.read < w.pieces.size() && w.pieces.get(w.read).from < w.ageAt(until) + AHEAD) {
             Piece p = w.pieces.get(w.read++); float[] m = new float[PIECE * PIECE * 4];
             for (int j = 0; j < PIECE; j++) for (int i = 0; i < PIECE; i++) {
                 float dx = (p.i + i + .5f) * w.cell - w.outer, dz = (p.j + j + .5f) * w.cell - w.outer; int k = (j * PIECE + i) * 4;
@@ -117,16 +125,16 @@ final class Waves {
 
     /** Bricks for the dust lifted from {@code from} to {@code until}, engine time. */
     void room(MatterEngine e, double from, double until, MatterBlocks ground) {
-        waves.removeIf(w -> { boolean over = from - w.born > w.law.end(); if (over) taken[w.layer] = false; return over; });
+        waves.removeIf(w -> { boolean over = w.ageAt(from) > w.law.end(); if (over) taken[w.layer] = false; return over; });
         read(until, ground);
         for (Wave w : waves) for (Piece p : w.pieces) {
-            if (p.from > until - w.born) break;
-            if (p.until < from - w.born) continue;
+            if (p.from > w.ageAt(until)) break;
+            if (p.until < w.ageAt(from)) continue;
             for (int j = p.j; j < p.j + PIECE; j += 2) for (int i = p.i; i < p.i + PIECE; i += 2) {
                 int k = (j * w.side + i) * 4;
                 if (w.map[k + 1] + w.map[k + 2] < SEEN) continue;
                 float dx = (i + .5f) * w.cell - w.outer, dz = (j + .5f) * w.cell - w.outer; double r = Math.hypot(dx, dz), a = at(w.law, w.law.arrival(), r);
-                if (a > until - w.born || a + at(w.law, w.law.duration(), r) < from - w.born) continue;
+                if (a > w.ageAt(until) || a + at(w.law, w.law.duration(), r) < w.ageAt(from)) continue;
                 e.roomAt(w.x + dx, w.map[k], w.z + dz, w.cell, w.map[k + 3] % 1000, w.map[k + 1] + w.map[k + 2]);
             }
         }
@@ -136,7 +144,7 @@ final class Waves {
         int n = 0;
         for (Wave w : waves) {
             place[4 * n] = w.x; place[4 * n + 1] = w.z; place[4 * n + 2] = w.outer; place[4 * n + 3] = w.layer;
-            age[4 * n] = (float) (from - w.born); age[4 * n + 1] = (float) (until - w.born); n++;
+            age[4 * n] = (float) (w.ageAt(from)); age[4 * n + 1] = (float) (w.ageAt(until)); n++;
         }
         for (Ground g : Ground.values()) { kinds[4 * g.ordinal()] = g.matter.r; kinds[4 * g.ordinal() + 1] = g.matter.b; kinds[4 * g.ordinal() + 2] = g == Ground.SNOW || g == Ground.WATER ? 1 : 0; kinds[4 * g.ordinal() + 3] = g == Ground.WATER ? 0 : 1; }
         GL20C.glUniform4fv(q.at("KIND"), kinds);

@@ -191,8 +191,11 @@ public final class MatterEngine {
         room(l, x - side, y + .1f, z - side, x + side, y + top, z + side);
     }
 
-    /** What a blast wave lifts from the ground it meets; the burst was at engine time {@code born}. */
-    public void wave(ua.zentix.incoming.client.matter.source.GroundWave law, float x, float z, double born, long seed) { waves.add(law, x, z, born, .6f, seed); }
+    /** What a blast wave lifts from the ground it meets, from its age {@code age}, s; it goes on with the engine's time, or as {@link #wave(Object, double, float)} says. */
+    public Object wave(ua.zentix.incoming.client.matter.source.GroundWave law, float x, float z, double age, long seed) { return waves.add(law, x, z, time, age, .6f, seed); }
+
+    /** The wave is {@code until} s old at the end of the step of {@code dt} begun next. */
+    public void wave(Object wave, double until, float dt) { waves.steer(wave, end, dt, until); }
 
     /** Keeps bricks of a level over a box for the coming steps. */
     public void room(int level, float x0, float y0, float z0, float x1, float y1, float z1) {
