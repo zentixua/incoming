@@ -153,12 +153,13 @@ public final class ScorchGameTests {
         h.assertTrue(plantsLeft[0] <= plants[0] * 0.1, "the grass near the center did not burn: " + why);
         h.assertTrue(plantsLeft[RINGS - 1] + plantsLeft[RINGS - 2] >= (plants[RINGS - 1] + plants[RINGS - 2]) * 0.75, "the grass at the edge was burnt: " + why);
         h.assertTrue(bushes > 0, "not a single dry bush: " + why);
-        // biome: charred at the center, gradually weaker towards the edge
-        double prevLevel = 4;
-        for (int r = 0; r < RINGS; r++) {
-            if (cells[r] < 16) continue;
-            double mean = levels[r] / (double) cells[r];
-            h.assertTrue(mean <= prevLevel + 0.3, "the biome further from the center is more scorched (ring " + r + "): " + why);
+        // biome: charred at the center, weaker zone by zone towards the edge. The tiers follow smooth world noise with patches of ~12
+        //  blocks (WorldNoise), and the far rings hold only a couple of patches: single rings swap places at 1 in ~2000 positions
+        //  of the site, zones three rings wide always drop by 0.75 or more (100 000 positions)
+        double prevLevel = Double.POSITIVE_INFINITY;
+        for (int r = 0; r < RINGS; r += 3) {
+            double mean = (levels[r] + levels[r + 1] + levels[r + 2]) / (double) (cells[r] + cells[r + 1] + cells[r + 2]);
+            h.assertTrue(mean <= prevLevel - 0.5, "the biome does not fade from zone to zone (rings from " + r + "): " + why);
             prevLevel = mean;
         }
         h.assertTrue(levels[0] >= cells[0] * 2.5, "near the center the biome is not charred: " + why);
