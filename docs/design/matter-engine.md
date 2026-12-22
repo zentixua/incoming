@@ -193,3 +193,21 @@ call in: `Matter.emit(source)`.
 | Air that never calms | no confinement; gate: under 1 m/s five minutes after a strike in still air |
 | Other mods' GL state, weak drivers | one pass owner that saves and restores bindings; time watchdog lowers the cell budget |
 | Chaotic difference between players | sources and seeds shared; small shapes differ, place, size and darkness do not |
+
+## 12. The engine apart from Incoming
+Artem's decision, 22.12: the engine is separate now, not some day. It must do its own work right for any smoke; Incoming only uses it. This parts
+the responsibility (a fault is looked for on one side), keeps the code clean, and lets our other mods, or anybody's, use the engine later.
+
+- **Form.** A source set of its own in `mod/`, compiled against Minecraft and NeoForge without Incoming on its class path, with its own package,
+  shaders, tests and lab. Incoming depends on it, never the other way. Both go into one jar: players install nothing new. A mod or a library of its
+  own is then a matter of packing.
+- **What the engine is given.** Sources: matter, heat, gas and push over a shape and a time, by general quantities; dust lifted from the ground by a front given as
+  numbers over distance and time. Surroundings: wind, blocks and heights, sun, sky, haze, lights inside the matter, other clouds in the frame. Settings:
+  bricks, cell size, time of a frame. A clock for each source.
+- **What stays with Incoming.** Charge, fuel, craters, plumes, fires, detonations and their laws; the choice of settings; the place of the pass in our
+  effects layer.
+- **Proof.** Examples that use nothing but the API (a campfire, a factory chimney, ground fog, a dust storm) stand in the lab as tests; their pictures show that the
+  engine is general. The same strike before and after the split gives the same matter.
+- **Order.** First the faults found on a real card, for they are in files that will move; the API and Incoming's side beside them; then the move; then
+  the last bench and the merge to main.
+- **Not now.** Publishing, a jar of its own, a promise that the API stays, data packs, guides for other authors.

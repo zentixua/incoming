@@ -13,6 +13,15 @@ Smoke, dust and haze as matter carried by a solved flow of air on the GPU. Desig
 picture: `docs/design/matter/picture.md`; amounts and sources: `docs/design/matter/sources.md`; what it reads of blocks:
 `matter-blocks.md`. Not the engine's: flash and fireball, sprites of solids, ordinary block fire, the nuclear mushroom.
 
+## Boundary (Artem, 22.12)
+The engine is a product of its own inside this repository; Incoming is its first user. So a fault has one owner, and other mods can use it later.
+- **Engine:** the flow, the bricks, blocks as walls, time and catch-up, light on matter, the picture, its cost. It takes any source of matter, the
+  air, the light and its settings through its public API, and imports nothing of `ua.zentix.incoming`; it has no weapon, fire or nuclear word.
+- **Incoming:** turns strikes, fires, launches and detonations into sources, and gives wind, light, ground and settings.
+- **Whose fault:** what a plain source shows in the lab, without Incoming, is the engine's; else ours. Fix it on that side; the engine never gets a
+  special case for one of our effects.
+- The compiler holds the boundary, not agreement. How and in which order: `docs/design/matter-engine.md`, section 12.
+
 ## Parts
 - `MatterEngine`: state, bricks, steps. Knows no weapon, block or Minecraft class (the lab runs it without the game). `source/`:
   what an event gives (`MatterSource` = emitters + at most one `GroundWave`), in metres, seconds, kilograms. `MatterGame`: events
