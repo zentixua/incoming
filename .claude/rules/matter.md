@@ -41,7 +41,11 @@ picture: `docs/design/matter/picture.md`; amounts and sources: `docs/design/matt
 
 ## Picture
 - Whatever draws after the engine at a distance asks it how much matter is in front (`matter_front.glsl`, `MatterPass.bindFront`).
-- Texture units, images and buffers it binds are listed in `MatterPass` and restored there; a new sampler goes into those counts.
+- `GlKeep` puts back every binding and switch the pass touches; a new unit, image or buffer goes into its counts. In exact mode anything left
+  changed is an ERROR line `[matter] left changed`.
+- Every texture, buffer and program is made through `MatterGl`, which counts the bytes (`held` in the log line) and frees them after clean air, in
+  another world and when the engine goes off. The bytes per setting are in `picture.md`: change them there with the volumes.
+- What a view keeps between frames is in `MatterPass.ViewState`; a camera feed swaps it and never steps the engine.
 
 ## Checks
 - Lab without the game: `tools/matter_lab/run.sh`. Game on the CPU: `INCOMING_MATTER=exact tools/sandbox.sh start`; every step is then

@@ -62,6 +62,7 @@ sun and in its creases.
 Strike at 1 s, 4 s in low sun, 2 s at night with a fire inside, 6 s: ![strike](m2-strike.jpg)
 House, 50 kg, 2 s, from 40 m and at the pit: ![house](m2-house.jpg)
 A Shahed's burst in the game at 1.2 s, day and night: ![game](m2-game.jpg)
+In the game's views (CPU renderer; Photon with its `SH_SKYLIGHT` off, which that renderer cannot compile): ![views](m3-views.jpg)
 
 ## Cost
 Texture reads, counted by `check count=1` (strike of 150 kg, 210-300 bricks):
@@ -99,7 +100,10 @@ engine), when the player goes to another world or leaves, and when the engine is
 `MatterPass` draws the picture in the effects layer, after the world and after a shader pack's passes, under the layer's quads.
 - **The world's state.** `GlKeep` reads every binding and switch the pass touches and puts it back; a sandbox run (`INCOMING_MATTER=exact`)
   compares after each frame and logs `[matter] left changed` when anything differs.
-- **See-through blocks.** Matter behind glass, ice or water is seen through the pane's tint, matter before it lies over the pane: `SceneDepth.glass()`.
+- **See-through blocks.** Matter behind glass, ice or water is seen through the pane's tint, matter before it lies over the pane: `SceneDepth.glass()`. The
+  front volume says only how the picture divides at the pane (`before` in `composite.csh`), so nothing changes where all matter is before it. Its rows are
+  16 pixels tall: under water, matter close to a surface seen at a slant divides with a blurred edge. With a shader
+  pack and in camera feeds such blocks hide the matter, as every effect of the layer (`client-fx-passes.md`).
 - **The world's fog.** Fog that begins well before the edge of the drawn world (under water, in lava, in the Nether, blindness) hides matter as it hides
   blocks (`FOG` in `march.csh`, `FxFrame.Fog.thick`); and takes its shadow from what is hidden too; fog that only closes the edge does not. A world without a sun has no shadow of the matter.
 - **Time.** The past is found by the time of the matter, not of the clock: with `/tick freeze`, a pause or a slow `/tick rate` the picture stands and
