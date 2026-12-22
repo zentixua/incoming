@@ -18,7 +18,7 @@ Pitfalls: `.claude/rules/client-scenario.md`.
 - GPU mode takes the session's GPU lease before building (`--wait` joins the queue; refusals and queue: `rigs.md`).
   Finish visuals with `stop`, then `tools/gpu_lease.sh release`; otherwise the lease expires after 10 idle minutes. A
   failed startup releases a newly acquired lease.
-- Matter engine: `INCOMING_MATTER=1`, or `exact` (every step is taken before the frame, and GL state left changed after the
+- Matter engine: `INCOMING_MATTER=exact` (every step is taken before the frame, and GL state left changed after the
   pass is an ERROR line); `INCOMING_MATTER_BRICKS=<n>` instead of the setting's, `INCOMING_MATTER_CLEAN=<s>` of clean air before
   its memory goes. A frozen moment (`server tick freeze`, then `cam`, `time`, `pane`, `snap`) gives many frames of one cloud:
   on llvmpipe a step costs 1.5-6 s, a standing frame .2 s.

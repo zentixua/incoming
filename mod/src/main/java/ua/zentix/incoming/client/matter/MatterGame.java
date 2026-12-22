@@ -46,14 +46,12 @@ import java.util.function.DoubleUnaryOperator;
 
 /**
  * The engine in the game: its place in the world, its clock and the events that feed it. It draws the
- * ground dust of a nuclear blast wave, its breaches and the haze of its fire zone; the conventional events only with
- * {@code -Dincoming.matter=true}. Render thread.
+ * smoke and dust of every conventional event, and of a detonation the ground dust of its wave, its breaches and the haze of its fire zone.
+ * Render thread.
  */
 public final class MatterGame {
     private MatterGame() {}
 
-    /** Developer switch: the conventional events go to the engine too, in place of their old models. */
-    public static final boolean ON = Boolean.getBoolean("incoming.matter");
     /** Seconds of one step of the flow. */
     static final float STEP = .05f;
     /** Steps a frame may take before the clock lets the past go. */
@@ -139,7 +137,6 @@ public final class MatterGame {
      * {@code depth}, {@code water}: of the charge under water and of the water, m; {@code model} knows its fireball.
      */
     public static void strike(BlastSource source, CloudModel model, GroundMaterial material, Vec3 at, double ground, @Nullable Vec3 axis, double depth, double water, long late, long seed) {
-        if (!ON) return;
         Ground g = ground(material, at, ground);
         Vec3 v = axis == null || source.weapon() == null || source.fuelKg() <= 0 ? Vec3.ZERO : axis.normalize().scale(source.weapon().spec().airframe().diveSpeed() * 20);
         Charge c = new Charge(source.chargeKg(), source.explosive().freeCarbon(), source.fuel(), source.fuelKg());
@@ -151,7 +148,6 @@ public final class MatterGame {
 
     /** A bomb going off under the ground and breaking out of it at {@code top}. */
     public static void buried(BuriedBlast law, double freeCarbon, GroundMaterial material, Vec3 top, double bore, long late, long seed) {
-        if (!ON) return;
         Ground g = ground(material, top, top.y);
         add(g == Ground.WATER ? column(law.airCharge(bore), freeCarbon, seed) : Buried.of(law, freeCarbon, g, bore, seed), top, top.y, late, seed);
     }
@@ -161,7 +157,6 @@ public final class MatterGame {
 
     /** Gas of a bomb held in the ground leaving through its bore, as strong in the air as {@code airKg} TNT. */
     public static void vent(BuriedBlast law, double airKg, double freeCarbon, GroundMaterial material, Vec3 at, double bore, long late, long seed) {
-        if (!ON) return;
         Ground g = ground(material, at, at.y);
         add(g == Ground.WATER ? column(airKg, freeCarbon, seed) : Buried.vented(law, freeCarbon, g, bore, seed), at, at.y, late, seed);
     }
@@ -169,17 +164,17 @@ public final class MatterGame {
     /** {@code volume} m³ coming down {@code fall} m; 0: the ground sinking into a hollow of that volume. */
     public static void collapse(GroundMaterial material, Vec3 at, double volume, double fall, long late, long seed) {
         double r = Math.cbrt(3 * volume / (4 * Math.PI));
-        if (ON) add(Collapse.of(ground(material, at, at.y), volume, fall > 0 ? fall : r, r, seed), at, at.y, late, seed);
+        add(Collapse.of(ground(material, at, at.y), volume, fall > 0 ? fall : r, r, seed), at, at.y, late, seed);
     }
 
     /** A body entering the ground through a hole of radius {@code r}. */
     public static void entry(GroundMaterial material, Vec3 at, double volume, double r, long late, long seed) {
-        if (ON) add(Burst.thrown(ground(material, at, at.y), volume, r, seed), at, at.y, late, seed);
+        add(Burst.thrown(ground(material, at, at.y), volume, r, seed), at, at.y, late, seed);
     }
 
     /** One second of a fire on the ground. */
     public static void fire(double watts, double sootPerJoule, double radius, double x, double y, double z) {
-        if (ON) add(Fires.burning(watts, sootPerJoule, radius, 1, 7), new Vec3(x, y, z), y, 0, 7);
+        add(Fires.burning(watts, sootPerJoule, radius, 1, 7), new Vec3(x, y, z), y, 0, 7);
     }
 
     /** A nuclear detonation: the haze blanket of its wave and of its fires, by its own clock. The mushroom is not the engine's yet. */
@@ -205,7 +200,7 @@ public final class MatterGame {
     /** A small billow blown out at once: {@code area} m² of white smoke in a ball of radius {@code r}, leaving at {@code v} m/s. */
     public static void puff(Vec3 at, double area, double r, Vec3 v, long seed) {
         ClientLevel level = Minecraft.getInstance().level;
-        if (!ON || level == null) return;
+        if (level == null) return;
         double held = 4 / 3. * Math.PI * r * r * r;
         Amounts a = Amounts.matter(0, 0, 0, area).plus(Amounts.push(held * v.x, held * v.y, held * v.z));
         add(new MatterSource(List.of(Emitter.steady(a, 0, STEP, Shape.ball(0, 0, 0, r), Ground.STONE, .5, seed)), null), at,
@@ -214,7 +209,6 @@ public final class MatterGame {
 
     /** What a motor's jet does to the ground during one tick; {@code v}: of the nozzle, blocks a tick; {@code late}: ticks since. */
     public static void jet(Motor motor, double x, double y, double z, Vec3 v, Vec3 jet, double ground, GroundMaterial material, long late) {
-        if (!ON) return;
         Vec3 at = new Vec3(x, ground, z);
         MatterSource s = Jets.of(motor, List.of(new Jets.Nozzle(0, -v.x, y - v.y - ground, -v.z, jet.x, jet.y, jet.z, 1), new Jets.Nozzle(.05, 0, y - ground, 0, jet.x, jet.y, jet.z, 1)),
                 ground(material, at, ground), 0, motor.exitRadius(), 3);

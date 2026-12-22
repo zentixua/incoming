@@ -368,7 +368,6 @@ public final class FarBlasts {
             // a cloud whose ground dust is still being built ({@link CloudModel#later}): its condensation, curtain and water
             if (model.ready()) model.bounds(t, level.getMinBuildHeight() - y, level.getMaxBuildHeight() - y, out);
             model.condensationBounds(t, out);
-            if (curtain != null && !MatterGame.ON) curtain.bounds(t, out);
             if (water != null) water.bounds(t, out, 0, water.depth, 0);
             out.move(x, y, z);
             return true;
@@ -390,75 +389,8 @@ public final class FarBlasts {
             double t = sourceAge(seconds);
             boolean ready = model.ready();
             if (ready && t >= Math.max(model.life(), water == null ? 0 : water.mistLife())) return false;
-            // a land cloud wholly drawn by its volume (hero.glsl) emits no cap, stem, skirt or ground clumps; otherwise they go to the
-            // matter rows at the share it leaves (heroShare: a slot fading, a cloud past the slot cap), so the cloud is drawn for its
-            // whole life. Curtain, condensation and water, and a water strike's cloud, go to the matter rows (MatterRows)
-            if (ready && !MatterGame.ON && t < model.life() && !(water == null && slot.volumeShare >= 1 - 1e-4)) {
-                double share = model.capMatterShare(t);
-                float cr = mix(matterR, dustR, share), cg = mix(matterG, dustG, share), cb = mix(matterB, dustB, share);
-                LowGround.Surface under = model.buoyancy > 0 ? null : FarTerrain.dust(level)::at;
-                model.blobs(t, new CloudModel.Blobs() {
-                    @Override
-                    public void slot(int id) {
-                        out.slot(id);
-                    }
-
-                    @Override
-                    public void blob(double bx, double by, double bz, double sh, double sv, double soot, double dustKg, double water, double kelvin,
-                                     double rise) {
-                        out.hero(true);
-                        if (under != null) {
-                            // dust raised without heat is ground dust on every path (HeroShape lays it as its low part): its clump
-                            // lies on the ground under it at its seen share (HeroShape.HEATLESS_FINE), never at the height it started
-                            double[] c = HeroShape.cold(under, x + bx, y + by, z + bz, sh, sv, y - model.hob);
-                            out.blob(c[0], c[1], c[2], sh, sv, soot, dustKg * HeroShape.HEATLESS_FINE, water, dustR, dustG, dustB, kelvin, 0);
-                            return;
-                        }
-                        // presentation: the cap's soot drawn in soot's colour by its seen share, the rest as cap dust of the same
-                        // extinction (CloudModel.CAP_SOOT_SEEN), as the volume draws it
-                        out.blob(x + bx, y + by, z + bz, sh, sv, CloudModel.seenSoot(soot), dustKg + CloudModel.sootAsDust(soot, SmokeGrid.dustK(cr, cg, cb)),
-                                water, cr, cg, cb, kelvin, rise);
-                    }
-
-                    @Override
-                    public void ground(double bx, double by, double bz, double sh, double sv, double dustKg, double kelvin) {
-                        out.hero(true);
-                        out.blob(x + bx, y + by, z + bz, sh, sv, 0, dustKg, 0, dustR, dustG, dustB, kelvin, 0);
-                    }
-
-                    @Override
-                    public void crushed(double bx, double by, double bz, double sh, double sv, double dustKg, double kelvin) {
-                        out.hero(true);
-                        // the skirt's seen share (HeroShape.SKIRT_FINE), as the volume draws it: one drawn matter on every path
-                        // (at the model's whole mass the rows drew it 20 times denser than the volume)
-                        out.blob(x + bx, y + by, z + bz, sh, sv, 0, dustKg * HeroShape.SKIRT_FINE, 0, matterR, matterG, matterB, kelvin, 0);
-                    }
-
-                    @Override
-                    public void tube(double ax, double ay, double az, double sa, double massA, double bx, double by, double bz, double sb,
-                                     double massB, double kelvin, double rise) {
-                        stemRow.add(ax, ay, az, sa, 0, massA, bx, by, bz, sb, 0, massB, kelvin, rise);
-                    }
-
-                    // the stem with its soot (CloudModel.STEM_SOOT): one row of both matters ({@link StemRow})
-                    @Override
-                    public void stem(double ax, double ay, double az, double sa, double sootA, double massA, double bx, double by, double bz, double sb,
-                                     double sootB, double massB, double kelvin, double rise) {
-                        stemRow.add(ax, ay, az, sa, sootA, massA, bx, by, bz, sb, sootB, massB, kelvin, rise);
-                    }
-                });
-                out.hero(true);
-                stemRow.flush(out, x, y, z, dustR, dustG, dustB);
-            }
-            out.hero(false);
-            // each group keeps its own numbers ({@link SmokeGrid.Sink#slot}): the cloud's changing count must not renumber them
-            if (curtain != null && !MatterGame.ON && t < curtain.life) curtainClubs(curtain, t, seed, x, y, z, curtainK, dustR, dustG, dustB, out);
             out.slot(SLOT_CONDENSATION);
             if (t < model.condensationSeconds()) condensation(t, out);
-            // Jets come out of the surface, even when the charge itself is under it.
-            // each jet drawn by the strike's seed (WaterBlast.jetLook, band): a crown, not a box
-            // the quenched ball's soot rides the column and its surge (CloudModel.waterSoot)
-            if (water != null && !MatterGame.ON) water.blobs(t, out, x, y + water.depth, z, seed, SLOT_WATER, model.waterSoot(t));
             return true;
         }
 
@@ -759,7 +691,6 @@ public final class FarBlasts {
     /** The matter engine's share of a blast in or over the ground; {@code axis} null unknown. */
     private static void matter(ClientLevel level, BlastSource source, CloudModel model, Vec3 at, GroundMaterial ground, @Nullable Vec3 axis, long seed,
                                @Nullable Resent resent) {
-        if (!MatterGame.ON) return;
         WaterBlast w = ground.isWater() ? water(level, at, source.chargeKg(), model.air) : null;
         MatterGame.strike(source, model, ground, at, w == null ? at.y - model.hob : at.y + w.depth, axis, w == null ? 0 : w.depth, w == null ? 0 : w.waterDepth,
                 resent == null ? 0 : resent.ticks(), seed);
@@ -1399,7 +1330,7 @@ public final class FarBlasts {
             // the glowing ball is the fire body: the cap's smoke shows by the share the body melts
             double smoke = 1 - CloudModel.glowShare(e.model.kelvin(t), sky);
             // the slot's share weighs the whole cloud, the glowing ball melts only the cap's smoke
-            table[at + 7 * 4 + 3] = MatterGame.ON ? 0 : (float) e.slot.volumeShare;
+            table[at + 7 * 4 + 3] = 0;
             table[at + 14 * 4 + 2] = (float) smoke;
             count++;
         }

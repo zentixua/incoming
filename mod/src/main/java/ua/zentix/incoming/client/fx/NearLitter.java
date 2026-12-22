@@ -13,7 +13,6 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.client.far.FarBlasts;
-import ua.zentix.incoming.client.fx.smoke.Wisps;
 import ua.zentix.incoming.nuclear.model.BlastLitter;
 import ua.zentix.incoming.nuclear.model.DustModel;
 import ua.zentix.incoming.nuclear.model.LocalLitter;
@@ -25,23 +24,23 @@ import java.util.Locale;
 /**
  * Litter right by the camera: when a conventional blast front passes the player, all light matter around them (within {@link #REACH} m)
  * shudders at once and flies away from the blast in one breath — grass and turf, canopy leaves, sand, gravel and soil grit,
- * fine dust; then it hangs, settles and follows normal world wind. Whether it detaches and how it launches — the model ({@link LocalLitter}:
+ * then it hangs, settles and follows normal world wind. The fine dust is the matter engine's wave ({@code MatterGame}). Whether it detaches and how it launches — the model ({@link LocalLitter}:
  * detachment by surface threshold, launch over the positive phase, air displacement u·t₊ — decimetres, settling); what to
  * show — actual nearby blocks (their texture and colour: {@link Fragments}); screen piece count — a sample
  * (<b>presentation:</b> {@link #PER_M2}, at most {@link #MAX} per blast). Area-wide turf detachment ring — {@link FrontLitter},
- * area-wide bare-ground dust — {@code GroundDust}; here only the camera foreground, where their samples are sparse.
+ * here only the camera foreground, where its samples are sparse.
  * <p>
  * Sites are upward-exposed surfaces in a sphere of {@link #REACH} around the eye ({@link #exposed}), with skylight (the front travels through
  * outdoor air: it does not touch a cave floor beneath the feet): grass at the feet below a canopy and the canopy itself, rather than a roof twenty
  * metres overhead; nearest first.
  * <p>
  * Site surface: loose soil ({@link DustModel.Surface#FIELD}: sand, gravel, dirt, snow), turf, grass and canopy
- * ({@link DustModel.Surface#COVERED}: holds up to 3 m/s), hard ({@link DustModel.Surface#HARD}: only deposited dust —
- * no pieces, fine dust only); water — nothing. Canopy and material above the blast see the airborne wave — full dynamic pressure, rather than
+ * ({@link DustModel.Surface#COVERED}: holds up to 3 m/s), hard ({@link DustModel.Surface#HARD}: no
+ * pieces); water — nothing. Canopy and material above the blast see the airborne wave — full dynamic pressure, rather than
  * its ground-aligned fraction.
  */
 public final class NearLitter {
-    /** Reach from the camera, m: foreground (beyond it — {@link FrontLitter} and {@code GroundDust} samples). */
+    /** Reach from the camera, m: foreground (beyond it — {@link FrontLitter} samples). */
     static final double REACH = 16;
     /** Site sampling step, m. */
     static final double STEP = 1;
@@ -55,7 +54,7 @@ public final class NearLitter {
     static final float GRAIN_MIN = 0.06f, GRAIN_MAX = 0.12f;
     /**
      * Below this launch speed, a piece moves less than a centimetre per tick — it would simply appear in place (Grad at
-     * 200 m has a loose-soil detachment fraction, but no launch): no pieces; dust follows its own mass. Presentation.
+     * 200 m has a loose-soil detachment fraction, but no launch): no pieces. Presentation.
      */
     static final double MIN_KICK_MPS = 0.2;
     /** Launch elevation relative to ground, tangent (19–35°): presentation, speed magnitude from the model ({@link FrontLitter#launch}). */
@@ -68,16 +67,6 @@ public final class NearLitter {
      * ~50 m/s, and the front barely affects it in milliseconds.
      */
     static final double CRUMB_M = 0.002;
-    /** Fine dust: puff size per site, m, and opacity cap (presentation: thick dust forms a brown wall at the eyes). */
-    static final float PUFF_MIN = 0.6f, PUFF_MAX = 1.2f, PUFF_ALPHA = 0.5f;
-    /**
-     * Fine dust settling, m/s: extinction-weighted, Σ k·fraction·v / Σ k·fraction over {@link DustModel} bins (3–400 μm, k ∝ 1/D) —
-     * 0.027: its fine grains are visible and barely settle; the puff spreads and drifts instead of falling.
-     */
-    static final double DUST_SETTLE_MPS = 0.027;
-    /** Puff area grows fourfold over its life, fades from midlife, disperses over 4–6 s (presentation) (est.). */
-    static final float PUFF_GROWTH = 2f;
-    static final int PUFF_LIFE = 80, PUFF_LIFE_SPREAD = 40;
     /** Last emission near the camera (client scenario line). */
     private static String last = "-";
 
@@ -99,7 +88,7 @@ public final class NearLitter {
 
     /**
      * Site surface from top block {@code cover} and plant above it {@code plant}: grass and flowers — grass tuft;
-     * canopy — foliage tuft; turf — grass tuft; loose soil — its block grit; hard — dust only.
+     * canopy — foliage tuft; turf — grass tuft; loose soil — its block grit; hard — nothing.
      */
     static Cover cover(BlockState cover, BlockState plant) {
         if (!cover.getFluidState().isEmpty()) return null;
@@ -184,7 +173,7 @@ public final class NearLitter {
      */
     static void spawn(ClientLevel level, double charge, boolean surface, Vec3 blast, Vec3 eye, double bodyArrival, RandomSource rnd) {
         if (!(charge > 0) || !visible(charge, surface, Math.max(0.5, eye.distanceTo(blast) - REACH))) return;
-        int budget = Fragments.share(MAX), born = 0, puffs = 0;
+        int budget = Fragments.share(MAX), born = 0;
         java.util.Map<Integer, ShockAtBody> shocks = new java.util.HashMap<>();
         java.util.Map<Long, LocalLitter.Lift> lifts = new java.util.HashMap<>();
         double groundY = blast.y;
@@ -238,10 +227,9 @@ public final class NearLitter {
                                 ox * kick[0], kick[1], oz * kick[0], size, lift.settlingMps(), AIR, delay, crown)) born++;
                     }
                 }
-                if (dust(level, lift, coverState, x, y, z, ox, oz, delay, rnd)) puffs++;
             }
         }
-        last = String.format(Locale.ROOT, "near litter pieces %d puffs %d", born, puffs);
+        last = String.format(Locale.ROOT, "near litter pieces %d", born);
     }
 
     /**
@@ -259,55 +247,17 @@ public final class NearLitter {
     /**
      * Whether the front lifts any visible matter where strongest in the circle — {@code slant} m from the blast (on loose
      * soil and grass): if not, it lifts nothing farther away, so columns are not scanned (Grad at 200 m has detachment
-     * fraction but no launch and no dust).
+     * fraction but no launch).
      */
     static boolean visible(double charge, boolean surface, double slant) {
         ShockAtBody shock = ShockAtBody.chemical(charge, surface, slant);
         LocalLitter.Lift loose = LocalLitter.lift(shock, DustModel.Surface.FIELD, 1, terminal(Fragments.Kind.CHUNK));
         LocalLitter.Lift grass = LocalLitter.lift(shock, DustModel.Surface.COVERED, 1, terminal(Fragments.Kind.LEAF));
-        return pieces(loose) || pieces(grass) || dustAlpha(loose.massKgPerM2(), PUFF_MIN) >= PUFF_SEEN;
-    }
-
-    /** Fine dust puffs below this opacity are not drawn. */
-    static final float PUFF_SEEN = 0.02f;
-
-    /**
-     * Opacity of a fine dust puff of size {@code size} m with lifted mass {@code kgPerM2} from the site cell:
-     * 1 − e^(−τ), τ = {@link DustModel#K_MIX}·m / puff area, at most {@link #PUFF_ALPHA}.
-     */
-    static float dustAlpha(double kgPerM2, float size) {
-        double tau = DustModel.K_MIX * Math.max(0, kgPerM2) * STEP * STEP / (Math.PI * size * size);
-        return (float) Math.min(PUFF_ALPHA, 1 - Math.exp(-tau));
+        return pieces(loose) || pieces(grass);
     }
 
     /** Pieces are visible only if launched ({@link #MIN_KICK_MPS}) and detached. */
     static boolean pieces(LocalLitter.Lift lift) {
         return lift.releaseShare() > 0 && Math.hypot(lift.horizontalMps(), lift.verticalMps()) >= MIN_KICK_MPS;
-    }
-
-    /** The site dust's billows (volume matter, {@link Wisps}: the source's ten capsules in emission order). */
-    private static Wisps dustWisps;
-
-    /**
-     * Site fine dust: a puff shifted away from the blast by phase air over {@link LocalLitter.Lift#airDisplacementM}
-     * (quickly, during the phase); then barely settling ({@link #DUST_SETTLE_MPS}), spreading and drifting. Opacity — optical depth of lifted mass
-     * over puff area ({@link DustModel#K_MIX}), capped at {@link #PUFF_ALPHA} (presentation).
-     */
-    private static boolean dust(ClientLevel level, LocalLitter.Lift lift, BlockState cover, double x, double y, double z, double ox, double oz,
-                                int delay, RandomSource rnd) {
-        // the matter engine's wave lifts this dust
-        if (ua.zentix.incoming.client.matter.MatterGame.ON || !(lift.massKgPerM2() > 0)) return false;
-        float size = PUFF_MIN + (PUFF_MAX - PUFF_MIN) * rnd.nextFloat();
-        float alpha = dustAlpha(lift.massKgPerM2(), size);
-        if (alpha < PUFF_SEEN) return false;
-        float[] c = FarBlasts.dustColour(GroundMaterial.of(cover));
-        // drag halves velocity per tick: millisecond phase displacement is spread over the first ticks as v·(1 + ½ + ¼ …) = 2v, while
-        // terminal speed is g·d/(1 − d) = g — settling at its own speed
-        double shift = lift.airDisplacementM() / 2;
-        dustWisps = Wisps.shared(dustWisps, 0x6E4CL, false).burst();
-        Wisps.spec().vel(ox * shift, lift.verticalMps() / 40, oz * shift).size(size, size * PUFF_GROWTH).life(PUFF_LIFE + rnd.nextInt(PUFF_LIFE_SPREAD))
-                .color(c[0], c[1], c[2]).alpha(alpha).drag(0.5).gravity(DUST_SETTLE_MPS / 20).wind(1).fadeIn(1, delay).fadeFrom(0.5)
-                .add(dustWisps, x, y - 0.6, z, ClientAir.now());
-        return true;
     }
 }

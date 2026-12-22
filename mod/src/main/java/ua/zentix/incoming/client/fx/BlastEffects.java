@@ -338,7 +338,7 @@ public final class BlastEffects {
 
         /**
          * Ejecta by cloud model target ({@link BlastTarget}): soil — crater clods; solid — chips of its (cohesive) bowl;
-         * slab over a void — front and rear breach debris; water — jets; airburst — none (no ground there;
+         * slab over a void — front and rear breach debris; water — none, its column is matter; airburst — none (no ground there;
          * previously clods also flew from a burst above a roof, front F physics.md). Dust is the model cloud, the grain curtain belongs to its event;
          * only the ejecta's clod share flies as pieces ({@link BlastTarget#clods}).
          */
@@ -346,7 +346,7 @@ public final class BlastEffects {
             BlastTarget t = model.target;
             double tnt = model.source.chargeKg();
             switch (t.family()) {
-                case WATER -> splash(level, tnt);
+                case WATER -> { }       // the column and its drops are matter
                 case SOIL, HARD -> pieces(level, new Ejecta(CraterModel.chargeRadius(tnt, mat.soil()), 0, 0), pos, UP, t.clodVolume(tnt));
                 case SLAB -> slab(level, t, tnt);
                 case AIR -> {
@@ -400,36 +400,6 @@ public final class BlastEffects {
 
         /** World up. */
         static final Vec3 UP = new Vec3(0, 1, 0);
-
-        /**
-         * Water blast: spray column and mist are the model cloud ({@link ua.zentix.incoming.client.fx.smoke.WaterBlast}
-         * at the {@code FarBlasts} event); here — jets and water clumps as particles: launch at up to √(2gH) (H — the column top
-         * from the same law), from a cavity of half the column radius, within the law's jet cone, with real gravity. One clump per
-         * {@link #SPLASH_PER_KG} kg of column water (E: jets visible on screen, rather than droplets), at most {@link #MAX_CLODS}: water
-         * drops ({@code Fx.drop}) as loose clusters ({@link #SPLASH_RADIUS}), never smoke and never the bed's blocks.
-         */
-        void splash(ClientLevel level, double tntKg) {
-            if (ua.zentix.incoming.client.matter.MatterGame.ON) return;      // its thrown grains are these drops
-            ua.zentix.incoming.client.fx.smoke.WaterBlast w = FarBlasts.water(level, pos, tntKg, FarBlasts.air(level, pos));
-            if (w.height <= 0) return;
-            int n = (int) Math.min(MAX_CLODS, Math.round(w.water / SPLASH_PER_KG * Fx.density(pos)));
-            double v0 = w.speed / 20;
-            for (int i = 0; i < n; i++) {
-                double u = random.nextDouble(), v = v0 * Math.sqrt(0.1 + 0.9 * u), az = random.nextDouble() * Math.PI * 2;
-                double tilt = w.cone * Math.sqrt(random.nextDouble()), r = 0.5 * w.radius * Math.sqrt(random.nextDouble());
-                Vec3 at = pos.add(Math.cos(az) * r, w.depth + 0.3, Math.sin(az) * r);
-                Fx.drop().vel(Math.cos(az) * Math.sin(tilt) * v, Math.cos(tilt) * v, Math.sin(az) * Math.sin(tilt) * v)
-                        .size(SPLASH_RADIUS, SPLASH_RADIUS * 1.4f).life((int) Math.ceil(2 * v / GRAVITY) + 10).drag(0.995f).spawn(level, at);
-            }
-        }
-
-        /** Column water per clump particle, kg (est.). */
-        static final double SPLASH_PER_KG = 5;
-        /**
-         * Half-size of a clump's drops in flight, m: that water as one ball would be ∛(3m/(4πρ)) ≈ 0.11 m, but a clump thrown out of the
-         * column is a loose cluster of drops spread several times wider (est. 0.3 m; presentation: a 0.1 m ball is under a pixel past 40 m).
-         */
-        static final float SPLASH_RADIUS = 0.3f;
 
         /** Soil fountain at bomb ground entry (the bunker buster uses its own law in S5). */
         void spray(ClientLevel level, int scale) {

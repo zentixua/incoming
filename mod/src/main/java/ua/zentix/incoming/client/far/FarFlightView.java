@@ -447,7 +447,6 @@ public final class FarFlightView {
             f.cloud = new LaunchCloud(FarBlasts.air(lv, pos), ground, mat.porosity, mat.r, mat.g, mat.b, at);
             CLOUDS.removeIf(LaunchCloud::ended);
             CLOUDS.add(f.cloud);
-            if (!MatterGame.ON) SmokeGrid.add(f.cloud);
         }
         f.impinging = f.cloud.feed(motor, 1 / 20.0, at, NOZZLE[0], NOZZLE[1], NOZZLE[2], -fwd.x, -fwd.y, -fwd.z);
         BlockPos under = BlockPos.containing(NOZZLE[0], ground - 0.5, NOZZLE[2]);

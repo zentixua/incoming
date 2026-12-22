@@ -217,7 +217,9 @@ neoForge {
             // start
             if (System.getenv('INCOMING_FX_DRAIN')) systemProperty 'incoming.fx.drain', 'true'
             // smoke-salvo with client-side blasts at fixed places and ticks: frames comparable run to run (ClientScenario.fixedSalvo)
-            if (System.getenv('INCOMING_MATTER')) { systemProperty 'incoming.matter', 'true'; systemProperty 'incoming.matter.exact', String.valueOf(System.getenv('INCOMING_MATTER') == 'exact'); if (System.getenv('INCOMING_MATTER_BRICKS')) systemProperty 'incoming.matter.bricks', System.getenv('INCOMING_MATTER_BRICKS'); if (System.getenv('INCOMING_MATTER_CLEAN')) systemProperty 'incoming.matter.clean', System.getenv('INCOMING_MATTER_CLEAN') }
+            if (System.getenv('INCOMING_MATTER') == 'exact') systemProperty 'incoming.matter.exact', 'true'
+            if (System.getenv('INCOMING_MATTER_BRICKS')) systemProperty 'incoming.matter.bricks', System.getenv('INCOMING_MATTER_BRICKS')
+            if (System.getenv('INCOMING_MATTER_CLEAN')) systemProperty 'incoming.matter.clean', System.getenv('INCOMING_MATTER_CLEAN')
             if (System.getenv('INCOMING_SMOKE_FIXED')) systemProperty 'incoming.smoke.fixed', 'true'
             // arriving blasts' ground dust built inline on the client thread (A/B against the worker, FarBlasts)
             if (System.getenv('INCOMING_DUST_INLINE')) systemProperty 'incoming.dust.inline', 'true'
