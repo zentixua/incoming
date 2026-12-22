@@ -37,6 +37,7 @@ import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.entity.IcbmEntity;
 import ua.zentix.incoming.entity.InterceptorEntity;
 import ua.zentix.incoming.entity.LauncherEntity;
+import ua.zentix.incoming.entity.LoiterEntity;
 import ua.zentix.incoming.entity.RocketEntity;
 import ua.zentix.incoming.entity.SpentBoosterEntity;
 import ua.zentix.incoming.entity.StrikeProjectile;
@@ -90,6 +91,7 @@ public final class Exhaust {
             case DroneEntity d -> drone(level, d, s);
             case RocketEntity rk -> rocket(level, rk, s);
             case BunkerBusterEntity b -> bomb(level, b, s);
+            case LoiterEntity l -> loiter(level, l, s);
             default -> {}
         }
     }
@@ -141,6 +143,15 @@ public final class Exhaust {
     /** Booster launch; afterwards, thin bluish piston-engine exhaust as a ribbon only. */
     private static void drone(ClientLevel level, DroneEntity e, State s) {
         booster(level, e, s);
+    }
+
+    /** The loitering munition's catapult: one small white billow behind it as it is thrown off the rail (4 m² of mist at 4 m/s, est.). */
+    private static void loiter(ClientLevel level, LoiterEntity e, State s) {
+        if (s.started || e.flightPhase() != FlightPhase.IGNITION) return;
+        s.started = true;
+        if (e.phaseAge() >= BURST_TICKS) return;
+        Vec3 back = Local.offset(e.getYRot(), e.getXRot(), 0, 0, -1);
+        MatterGame.puff(e.position().add(back.scale(2)), 4, 0.5, back.scale(4), e.getId());
     }
 
     // ---------------------------------------------------------------- MLRS

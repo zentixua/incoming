@@ -655,7 +655,6 @@ public final class BlastEffects {
         }
 
         private void heave(ClientLevel level, double r) {
-            if (r == 0) Fx.ring().size(1, 36).life(16).alpha(0.4f).color(Explosions.rgb(mat), Explosions.rgb(mat)).spawn(level, surface.add(0, 0.3, 0));
             for (double a = 0; a < 360; a += 15) {
                 Particles.burst(level, FxParticles.block(mat), FxParticles.ground(level, surface, a, r).add(0, 0.2, 0), 0.7, 0.1, 0.7, 0.3, 10);
             }

@@ -69,7 +69,9 @@ burst, 14 ending at full blocks within 24 m make a building (est.; doors and win
 burst's own place sees them, so none lie on the roof, what a skirt would raise beyond the walls is not raised, and the wave lifts nothing in the
 street. All 17 make a closed room: new gas has nowhere to go and waits. The server breaks walls some ticks after the burst; then the wave and
 the gas that waited come at once (`MatterBlocks.walls`, `Release.indoors`). Detonations are left out: their matter is born over kilometres. The
-old fireball does not know rooms and still stands outside.
+fireball, still drawn as a picture of its own, stays within the walls of a closed room by the same 17 ways (`FarBlasts.room`) until one of them opens.
+
+A bomb held in the ground shakes dust off loose ground above it (`Buried.shaken`); turf and hard ground give none. A Lancet's launch is one puff.
 
 In a raid (over 6 strikes in 2 s) and beyond 400 m a crater's soil goes in one stream a class of speed.
 
