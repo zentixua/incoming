@@ -280,6 +280,21 @@ public final class MushroomField {
         return out.append(']').toString();
     }
 
+    /**
+     * Where this frame's mushrooms stand, for what is laid among them by depth: 8 floats each into {@code out}: the axis' x and z from the
+     * eye, radii of the cap and of what is below it, the cap's bottom from the eye, blocks; the first 0-radius one ends them.
+     */
+    public static void places(Vec3 eye, float partial, float[] out) {
+        java.util.Arrays.fill(out, 0); int at = 0;
+        for (ClientNuclear.Active a : ROW) {
+            MushroomModel.Shape s = a == null ? null : shape(a, partial);
+            if (s == null || at == out.length) continue;
+            centre(a, s, CENTRE);
+            out[at] = (float) (CENTRE[0] - eye.x); out[at + 1] = (float) (CENTRE[2] - eye.z); out[at + 2] = (float) a.d.blocks(s.capR());
+            out[at + 3] = (float) a.d.blocks(Math.max(s.stemR(), 1)); out[at + 4] = (float) (a.d.groundY() + a.d.blocks(s.capBottom()) - eye.y); at += 8;
+        }
+    }
+
     private static boolean held(ClientNuclear.Active[] held, ClientNuclear.Active a) {
         for (ClientNuclear.Active h : held) if (h == a) return true;
         return false;

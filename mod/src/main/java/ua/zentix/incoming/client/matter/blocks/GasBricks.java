@@ -23,9 +23,9 @@ import java.util.function.LongSupplier;
  * rebuilds the asked bricks around it.
  * <p>
  * The game thread only copies block palettes, fine and near bricks first within the frame's budget; everything else runs on one
- * worker in the order sent, so a brick is assembled only after the sections it was sent with. What the worker holds is
- * exactly what {@link #sent} lists: a changed section leaves the list, is copied again and replaces the old one, and the
- * old bytes serve until the new ones arrive. The worker's queue is kept short ({@link #BACKLOG}): a broken wall never waits
+ * worker in the order sent, so a brick is assembled only after the sections it was sent with. {@link #sent}
+ * lists what the worker holds as it is now (or need not hold: open air) and {@link #outdated} what it holds as it was: a
+ * changed section is copied again and replaces the old one, and the old bytes serve until the new ones arrive. The worker's queue is kept short ({@link #BACKLOG}): a broken wall never waits
  * behind a town being read for the first time.
  * <p>
  * An absent chunk is solid up to the ground the client knows there and is read again when it arrives; sections read from
@@ -202,11 +202,18 @@ public final class GasBricks {
                 if (u == null) return;
                 held.put(at, column = new GasUnit[max - min]);
             }
-            stats.held(u, column[y(key) - min]);
+            stats.held(own(level, u), own(level, column[y(key) - min]));
             column[y(key) - min] = u;
             if (u != null) return;
             for (GasUnit left : column) if (left != null) return;
             held.remove(at);
+        }
+
+        /** Null for a unit of flat ground: all its sections share it. */
+        @Nullable
+        private GasUnit own(int level, @Nullable GasUnit u) {
+            if (u != null) for (GasUnit f : flat[level]) if (f == u) return null;
+            return u;
         }
 
         private GasUnit unit(int level, int x, int y, int z) {
@@ -401,9 +408,9 @@ public final class GasBricks {
         changedColumns.clear();
         leaving.clear();
         worker.execute(() -> {
-            for (var held : cells.sections) {
-                for (GasUnit[] column : held.values()) for (GasUnit u : column) stats.held(null, u);
-                held.clear();
+            for (int l = 0; l < UNITS; l++) {
+                for (GasUnit[] column : cells.sections.get(l).values()) for (GasUnit u : column) stats.held(null, cells.own(l, u));
+                cells.sections.get(l).clear();
             }
             for (GasUnit[] f : cells.flat) Arrays.fill(f, null);
             cells.shapes = new ShapeTable();

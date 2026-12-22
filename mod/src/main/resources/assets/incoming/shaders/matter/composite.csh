@@ -11,12 +11,15 @@ layout(binding = 2) uniform sampler2D AUX;
 layout(binding = 3) uniform sampler2D SHADOW;
 layout(binding = 4) uniform sampler2D GLASS;                 // light and transmittance of a see-through surface (fx_see)
 layout(binding = 5) uniform sampler2D GLASSD;                // its distance, green
+layout(rgba16f, binding = 2) uniform writeonly image2D OX;      // light of what stands among the matter, in display values: as much as the kept share of the frame lost of it
 layout(binding = 6) uniform sampler2D WORLD;
 layout(binding = 8) uniform sampler3D OPEN;                   // near the eye, a texel a block, wrapped: sky light, light of lamps, whether nothing but leaves is above
 uniform vec4 OPENAT; uniform vec3 OPENWRAP;                  // its low corner, given; where that corner lies in it
 uniform float DAY;                                           // light of the open sky on a surface, lamps' brightest 1
+layout(binding = 9) uniform sampler2D AMONG;                 // clouds not the engine's (the mushroom): light in display values and transmittance, any size
+uniform vec4 PLACES[8];                                      // where they stand, two each: axis xz from the eye, radii of the cap and below | the cap's bottom
 #include front
-uniform vec3 EYE, SUN, SU, SV; uniform mat4 RAYS; uniform vec4 PIX, AT; uniform float SUNSHARE; uniform ivec2 MODE;                   // glass given, frame given
+uniform vec3 EYE, SUN, SU, SV; uniform mat4 RAYS; uniform vec4 PIX, AT; uniform float SUNSHARE; uniform ivec3 MODE;                   // glass given, frame given, clouds given
 vec3 place(ivec2 q, out float e) {
     q = clamp(q, ivec2(0), ivec2(PIX.xy) - 1); e = texelFetch(DIST, q, 0).x;
     vec4 r = RAYS * vec4((vec2(q) + .5) / PIX.xy * 2. - 1., 1., 1.); return normalize(r.xyz / r.w) * e;
@@ -31,6 +34,16 @@ float daylight(ivec2 q, vec3 p, float e) {
     if (any(lessThan(x, vec3(0))) || any(greaterThanEqual(x, z))) return 1.;
     vec4 o = texelFetch(OPEN, ivec3(mod(floor(x) + OPENWRAP, z)), 0);
     float sky = DAY * shine(o.r); return smoothstep(.72, .94, o.b) * sky / max(sky + shine(o.g), 1e-4);
+}
+// Distance of the face of such a cloud along the ray: an upright drum round its axis; past its side, the axis' own.
+float face(vec3 d) {
+    float near = 1e9, w = max(dot(d.xz, d.xz), 1e-6);
+    for (int i = 0; i < 8 && PLACES[i].z > 0.; i += 2) {
+        float t = dot(PLACES[i].xy, d.xz) / w; if (t < 0. && length(PLACES[i].xy) > PLACES[i].z) continue;
+        float r = d.y * t > PLACES[i + 1].x ? PLACES[i].z : PLACES[i].w; vec2 o = d.xz * t - PLACES[i].xy;
+        near = min(near, max(t - sqrt(max(r * r - dot(o, o), 0.) / w), 0.));
+    }
+    return near;
 }
 void main() {
     ivec2 q = ivec2(gl_GlobalInvocationID.xy); if (any(greaterThanEqual(vec2(q), PIX.xy))) return;
@@ -52,18 +65,25 @@ void main() {
             float lost = SUNSHARE * (1. - exp(-.42 * tau)); if (lost > .004) kept = 1. - lost * daylight(q, p + AT.xyz - EYE, e);
         }
     }
+    vec3 others = vec3(0);
+    if (MODE.z == 1) {
+        vec4 x = textureLod(AMONG, uv, 0.);
+        if (x.a >= 0. && x.a < .998) {
+            vec4 r = RAYS * vec4(uv * 2. - 1., 1., 1.); vec4 a = matterBefore(uv, min(face(normalize(r.xyz / r.w)), e)); a.a = max(a.a, c.a); a.rgb = min(a.rgb, c.rgb);
+            c.rgb = a.rgb + x.a * (c.rgb - a.rgb); others = x.rgb * (a.a - c.a);
+        }
+    }
     if (MODE.x == 1) {                                          // the matter behind a pane is seen through it, its own light only by what stands before it
         float g = texelFetch(GLASSD, q, 0).y; vec4 x = texelFetch(GLASS, q, 0);
         if (g < e * .999 && x.a > 0.) {
             vec4 a = matterBefore(uv, g); a.a = max(a.a, c.a); a.rgb = min(a.rgb, c.rgb);
-            vec3 own = x.rgb; if (MODE.y == 1) own = pow(own, vec3(2.2));
-            c.rgb = a.rgb + x.a * (c.rgb - a.rgb) + own * (a.a - c.a);
+            c.rgb = a.rgb + x.a * (c.rgb - a.rgb); others = x.a * others + x.rgb * (a.a - c.a);
         }
     }
     if (MODE.y == 1) {
-        vec3 o = pow(texelFetch(WORLD, q, 0).rgb, vec3(2.2)) * kept * c.a; float top = max(c.r, max(c.g, c.b));
+        vec3 o = pow(texelFetch(WORLD, q, 0).rgb, vec3(2.2)) * kept * c.a; c.rgb += pow(others, vec3(2.2)); float top = max(c.r, max(c.g, c.b));
         o += c.rgb * mix(1., (1. - exp(-(top - .7) / .3) * .3) / max(top, 1e-4), step(.7, top));                // a shoulder on the brightest channel keeps the colour
         c.rgb = pow(min(o, 1.), vec3(1. / 2.2));
     }
-    imageStore(O, q, c); imageStore(OS, q, vec4(kept));
+    imageStore(O, q, c); imageStore(OX, q, vec4(others, 1)); imageStore(OS, q, vec4(kept));
 }

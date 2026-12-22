@@ -3,12 +3,15 @@ package ua.zentix.incoming.client.matter.source;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.client.fx.smoke.GroundDust;
 import ua.zentix.incoming.nuclear.model.BlastLitter;
+import ua.zentix.incoming.nuclear.model.BlastModel;
 import ua.zentix.incoming.nuclear.model.ChemicalFront;
 import ua.zentix.incoming.nuclear.model.DustModel;
 import ua.zentix.incoming.nuclear.model.HobBlast;
+import ua.zentix.incoming.nuclear.model.WaterModel;
 import ua.zentix.incoming.util.StandardAtmosphere;
 
 import java.util.function.DoublePredicate;
+import java.util.function.DoubleUnaryOperator;
 
 /**
  * Dust the blast wave's wind lifts from the ground, by distance and by kind of ground: straight between nodes of distance, so its total
@@ -39,6 +42,10 @@ public record GroundWave(double[] r, double[] arrival, double[] duration, double
      */
     private static final double SHORT = 0.2;
 
+    /** Spray of a nuclear wave's wind over water, 1/m where it stands as a wall: one sees 60 m in it (est.). */
+    private static final double SPRAY = 3.912 / 60;
+    private static final DustModel.Column NO_SOIL = new DustModel.Column(1, 0, 0, 1, 0, 0, 0, 0, 0, 1);
+
     /** Wave of {@code tnt} kg TNT at {@code hob} m above the ground, from {@code inner} m (the crater's edge) out. */
     static GroundWave chemical(double tnt, double hob, double inner) {
         double kt = CloudModel.equivalentKt(tnt), outer = HobBlast.rangeFor(GroundDust.OUTER_PSI, hob, kt);
@@ -58,6 +65,10 @@ public record GroundWave(double[] r, double[] arrival, double[] duration, double
     /** Wave of a nuclear burst of {@code kt} kilotons in air of visibility {@code visibilityM}, out to where its dust is seen. */
     static GroundWave nuclear(double kt, double hob, boolean surfaceBurst, double visibilityM, double inner) {
         return build(hob, kt, Math.max(inner, 1), reach(kt, hob, surfaceBurst, visibilityM), (g, r) -> {
+            if (g == Ground.WATER) {
+                double wind = BlastModel.windSpeed(HobBlast.psi(r, hob, kt) * BlastModel.KPA_PER_PSI) * Math.sqrt(HobBlast.alongGround(r, hob, kt));
+                return new Node(SPRAY * WaterModel.spray(wind) * WaterModel.sprayHeight(wind), NO_SOIL);
+            }
             DustModel.Surface s = g.nuclear();
             if (s == null) return null;
             DustModel.Column c = DustModel.column(r, hob, kt, surfaceBurst, visibilityM, s);
@@ -108,7 +119,8 @@ public record GroundWave(double[] r, double[] arrival, double[] duration, double
             for (Ground g : Ground.values()) {
                 Node n = last ? null : law.at(g, r[i]);
                 if (n == null) continue;
-                Amounts a = g.dust(n.kg * Grains.MIX_FINE, n.kg * Grains.MIX_COARSE);
+                // spray comes as optical depth already
+                Amounts a = g == Ground.WATER ? Amounts.matter(0, 0, 0, n.kg) : g.dust(n.kg * Grains.MIX_FINE, n.kg * Grains.MIX_COARSE);
                 int k = g.ordinal();
                 fine[k][i] = a.fine();
                 coarse[k][i] = a.coarse();
@@ -118,6 +130,18 @@ public record GroundWave(double[] r, double[] arrival, double[] duration, double
             }
         }
         return new GroundWave(r, arrival, duration, top, fine, coarse, mist, heat);
+    }
+
+    /**
+     * The same wave on the game's map scale: {@code scale} blocks to a metre and as many times longer, its front coming when the game's
+     * does, {@code arrival}: s at blocks from the point under the burst. A square metre gives the same dust; the layers are lower with the map.
+     */
+    public GroundWave scaled(double scale, DoubleUnaryOperator arrival) {
+        double[] at = new double[r.length], when = new double[r.length], lasts = new double[r.length], high = new double[r.length], warm = new double[r.length];
+        for (int i = 0; i < r.length; i++) {
+            at[i] = r[i] * scale; when[i] = arrival.applyAsDouble(at[i]); lasts[i] = duration[i] * scale; high[i] = top[i] * scale; warm[i] = heat[i] * scale * scale;
+        }
+        return new GroundWave(at, when, lasts, high, fine, coarse, mist, warm);
     }
 
     public double outer() {

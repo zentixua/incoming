@@ -18,6 +18,7 @@ import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.far.FarView;
 import ua.zentix.incoming.client.far.Sight;
 import ua.zentix.incoming.client.fx.layer.PallPass;
+import ua.zentix.incoming.client.matter.MatterGame;
 import ua.zentix.incoming.client.sound.SoundFilters;
 import ua.zentix.incoming.nuclear.Detonation;
 
@@ -250,8 +251,9 @@ public final class NukePall {
         MushroomField.air(all.get(0).d, eye, range, f.air);
         // frame light before mushrooms: by day include mushrooms whose shadow enters the frame (MushroomField.frame)
         light(level, eye, partial, f);
-        // the dust wave: every detonation's ground dust, independent of the pall's slots (DustSources)
-        boolean dust = DustSources.frame(all, eye, partial, f, frustum, level.getMinBuildHeight(), level.getMaxBuildHeight());
+        // the dust wave: every detonation's ground dust, independent of the pall's slots (DustSources); the matter engine's own where it runs
+        if (MatterGame.ON) f.dustWall.active = false;
+        boolean dust = !MatterGame.ON && DustSources.frame(all, eye, partial, f, frustum, level.getMinBuildHeight(), level.getMaxBuildHeight());
         f.mushroomCount = MushroomField.frame(all, eye, partial, view, frustum, f.sun, f.sunUp(), level.getMinBuildHeight(), level.getMaxBuildHeight(), f.mushrooms);
         // ball light on world from all detonations: a ball behind the viewer lights ground ahead
         openSky(level, f.openSky, f.faceShade);
@@ -378,9 +380,12 @@ public final class NukePall {
      * read the slot) or a firestorm (its fire map is the slot's). Ground dust, spray and the base surge are the dust pass's.
      */
     private static boolean visible(ClientNuclear.Active a, float partial) {
-        return a.pall.hazeVisible(a.ticks(partial)) || a.wall.wilsonReach(a.seconds(partial)) > 0 || MushroomField.shape(a, partial) != null
+        return hazy(a, partial) || a.wall.wilsonReach(a.seconds(partial)) > 0 || MushroomField.shape(a, partial) != null
                 || stormy(a);
     }
+
+    /** The fire zone's haze is the pall's: not where the matter engine has it. */
+    private static boolean hazy(ClientNuclear.Active a, float partial) { return !MatterGame.ON && a.pall.hazeVisible(a.ticks(partial)); }
 
     /** The detonation's firestorm has a fire map ({@code FireStorms}: half-side and a filled version). */
     private static boolean stormy(ClientNuclear.Active a) {
@@ -392,7 +397,7 @@ public final class NukePall {
      * camera stands in takes a slot before matter elsewhere.
      */
     private static double outside(ClientNuclear.Active a, Vec3 eye, float partial) {
-        double r = Math.max(a.pall.hazeExtent(a.ticks(partial)), a.wall.wilsonReach(a.seconds(partial)));
+        double r = Math.max(MatterGame.ON ? 0 : a.pall.hazeExtent(a.ticks(partial)), a.wall.wilsonReach(a.seconds(partial)));
         return Math.max(0, Math.hypot(eye.x - a.d.burst().x, eye.z - a.d.burst().z) - r);
     }
 
@@ -409,7 +414,7 @@ public final class NukePall {
         PallField p = a.pall;
         double ticks = a.ticks(partial);
         boolean water = a.ground.hasWater();
-        p.row(ticks, a.ground.hasLand(), ROW);
+        if (MatterGame.ON) java.util.Arrays.fill(ROW, 0); else p.row(ticks, a.ground.hasLand(), ROW);
         double top = 1;
         boolean shape = false, carried = false;
         for (int i = 0; i < PallField.ROWS * PallPass.WIDTH; i++) {

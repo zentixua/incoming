@@ -176,9 +176,9 @@ public final class PallField {
         DustModel.Surface surface = DustModel.Surface.REFERENCE;
         double dustM = DustModel.reach(hob, y, d.surface(), d.visibility(), surface, GONE_DEPTH);
         // server does not ignite (Detonation.fires) — no fire zone: no haze above it, fire glow or storm
-        double ignite = !d.fires() ? 0 : groundRange(ThermalModel.rangeForFluence(ThermalModel.ignite(y), y, d.surface(), d.visibility()), hob);
+        this.smoke = parcels(d);
+        double ignite = smoke.fireRadiusM();
         this.fireReach = d.blocks(ignite);
-        this.smoke = new SmokeParcels(y, ignite, d.windDir(), d.windSpeed());
         this.reach = Math.max(1, d.blocks(Math.max(dustM, ignite)) * 1.02);
         double last = 0;
         for (int i = 0; i < BINS; i++) {
@@ -200,6 +200,13 @@ public final class PallField {
 
     /** Minimum pall height in blocks (small strike scale): otherwise invisible. */
     static final double MIN_TOP_BLOCKS = 6;
+
+    /** The fire zone's smoke of a detonation, metres and seconds. */
+    public static SmokeParcels parcels(Detonation d) {
+        double y = d.yieldKt(), hob = Math.max(0, d.hobMetres());
+        double ignite = !d.fires() ? 0 : groundRange(ThermalModel.rangeForFluence(ThermalModel.ignite(y), y, d.surface(), d.visibility()), hob);
+        return new SmokeParcels(y, ignite, d.windDir(), d.windSpeed());
+    }
 
     private static double groundRange(double slant, double hob) {
         return Math.sqrt(Math.max(0, slant * slant - hob * hob));
