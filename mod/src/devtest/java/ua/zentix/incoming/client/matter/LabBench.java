@@ -68,6 +68,7 @@ final class LabBench {
         System.out.println(line("step " + name + " bricks=" + e.bricksInUse() + java.util.Arrays.toString(e.bricksByLevel()) + " ms:", all, steps));
         System.out.printf(Locale.ROOT, "step %s median %.2f worst %.2f ms, %.1f parts, calls %.2f ms on the CPU (it waits for the reading)%n", name, sorted.get(steps / 2), sorted.get(steps - 1), (double) parts / steps, cpu / steps);
         lab.log(name);
+        System.out.printf(Locale.ROOT, "memory on the card: %d bricks, %.0f MB%n", e.grid.slots, MatterGl.held() / 1048576.);
         int[] on = new int[8 * e.grid.slots], n = new int[8], held = new int[8], near = new int[8]; org.lwjgl.opengl.GL15C.glBindBuffer(org.lwjgl.opengl.GL43C.GL_SHADER_STORAGE_BUFFER, e.live); org.lwjgl.opengl.GL15C.glGetBufferSubData(org.lwjgl.opengl.GL43C.GL_SHADER_STORAGE_BUFFER, 0, on);
         for (Brick b : e.grid.at) if (b != null) { int s = 8 * b.slot; n[b.level] += Integer.bitCount(on[s + 4]) + Integer.bitCount(on[s + 5]); held[b.level] += Integer.bitCount(on[s]) + Integer.bitCount(on[s + 1]); if (on[s + 3] != 0) near[b.level]++; }
         System.out.println("step " + name + " blocks with matter " + java.util.Arrays.toString(held) + ", awake " + java.util.Arrays.toString(n) + ", bricks near them " + java.util.Arrays.toString(near));

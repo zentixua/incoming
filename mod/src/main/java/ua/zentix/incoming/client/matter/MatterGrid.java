@@ -27,13 +27,22 @@ final class MatterGrid {
     final boolean[] dirty;
     boolean changed;
     private final MatterBlocks blocks;
+    /**
+     * Places whose brick was found full of blocks ({@link MatterBlocks#solid} answers only for the deep), by level: none is made there. Their
+     * blocks stay asked, so a dug one is named by {@link MatterBlocks#reread} and {@link #opened}.
+     */
+    private final List<Long2ObjectOpenHashMap<Full>> full = new ArrayList<>();
+    private record Full(int x, int y, int z, int until) {}
+    private int round;
+    /** Steps such a place is remembered. */
+    static final int REMEMBERED = 200;
 
     MatterGrid(int slots, MatterBlocks blocks) {
         this.slots = slots; this.blocks = blocks;
         at = new Brick[slots]; free = new int[slots]; dirty = new boolean[slots];
         for (int i = 0; i < slots; i++) free[i] = slots - 1 - i;
         freeCount = slots;
-        for (int i = 0; i < LEVELS; i++) { byPlace.add(new Long2ObjectOpenHashMap<>()); levels.add(new ArrayList<>()); }
+        for (int i = 0; i < LEVELS; i++) { byPlace.add(new Long2ObjectOpenHashMap<>()); full.add(new Long2ObjectOpenHashMap<>()); levels.add(new ArrayList<>()); }
     }
 
     static long key(int x, int y, int z) { return (x & 0x3FFFFFL) << 42 | (z & 0x3FFFFFL) << 20 | y & 0xFFFFFL; }
@@ -42,11 +51,25 @@ final class MatterGrid {
     int freeSlots() { return freeCount; }
     Brick get(int level, int x, int y, int z) { return byPlace.get(level).get(key(x, y, z)); }
 
+    private boolean solid(int level, int x, int y, int z) { return full.get(level).containsKey(key(x, y, z)) || blocks.solid(level, x, y, z); }
+
+    /** A step of the engine has gone by. */
+    void pass() {
+        if (++round % 20 != 0) return;
+        for (int l = 0; l < LEVELS; l++) {
+            int level = l;
+            full.get(l).values().removeIf(f -> { if (f.until > round) return false; blocks.release(level, f.x, f.y, f.z); return true; });
+        }
+    }
+
+    /** The blocks at a place without a brick are others now. */
+    void opened(int level, int x, int y, int z) { if (full.get(level).remove(key(x, y, z)) != null) blocks.release(level, x, y, z); }
+
     /** The brick at the place, made with all its parents if missing; null where blocks fill it or no slot is left. */
     Brick make(int level, int x, int y, int z) {
         Brick b = get(level, x, y, z);
         if (b != null) return b;
-        if (blocks.solid(level, x, y, z)) return null;
+        if (solid(level, x, y, z)) return null;
         Brick parent = null;
         if (level + 1 < LEVELS) {
             parent = make(level + 1, x >> 1, ratioUp(level) == 2 ? y >> 1 : y, z >> 1);
@@ -57,7 +80,7 @@ final class MatterGrid {
         if (parent != null && level < 4) for (int a = 0; a < 3; a++) for (int e = -1; e <= 1; e += 2) {
             if (!(a == 1 && ratioUp(level) == 1) && ((a == 0 ? x : a == 1 ? y : z) & 1) != (e < 0 ? 0 : 1)) continue;
             int nx = parent.x + (a == 0 ? e : 0), ny = parent.y + (a == 1 ? e : 0), nz = parent.z + (a == 2 ? e : 0);
-            if (make(level + 1, nx, ny, nz) == null && !blocks.solid(level + 1, nx, ny, nz)) return null;
+            if (make(level + 1, nx, ny, nz) == null && !solid(level + 1, nx, ny, nz)) return null;
         }
         // the last slots are the coarse levels': matter that finds no brick at all would be lost
         if (freeCount <= (level < 4 ? slots / 8 : 0)) return null;
@@ -99,7 +122,7 @@ final class MatterGrid {
         if (b.parent != null) { b.parent.child[b.octant] = null; b.parent.kids--; dirty[b.parent.slot] = true; }
         byPlace.get(b.level).remove(key(b.x, b.y, b.z)); levels.get(b.level).remove(b); fresh.remove(b);
         at[b.slot] = null; free[freeCount++] = b.slot; changed = true;
-        blocks.release(b.level, b.x, b.y, b.z);
+        if (b.full) full.get(b.level).put(key(b.x, b.y, b.z), new Full(b.x, b.y, b.z, round + REMEMBERED)); else blocks.release(b.level, b.x, b.y, b.z);
     }
 
     void settle() { fresh.clear(); changed = false; Arrays.fill(dirty, false); }

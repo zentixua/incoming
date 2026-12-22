@@ -7,6 +7,7 @@ import java.nio.ByteBuffer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 /** Where a strike stands on the ground there are cells of every size, whatever the ground's height. */
 class MatterGridTest {
@@ -32,6 +33,33 @@ class MatterGridTest {
         assertEquals(0, air(out, 10, 4, 2), "the wall"); assertEquals(0, out.get(at(10, 4, 2)) & 255, "nothing passes it");
         assertEquals(0, air(out, 2, 16, 2), "the roof"); assertEquals(0, out.get(at(2, 0, 2) + 1) & 255, "the floor");
         assertEquals(255, air(out, 14, 4, 2), "the street");
+    }
+
+    /** Ground just under the surface gets no fine bricks once it was seen, and gets them again when it is dug. */
+    @Test
+    void aBrickFullOfBlocksIsNotMadeAgainUntilItIsDug() {
+        MatterGrid g = grid(64); Brick b = g.make(0, 0, 7, 0); assertNotNull(b); int free = g.freeSlots();
+        b.full = true; g.drop(b); assertEquals(free + 1, g.freeSlots());
+        assertNull(g.make(0, 0, 7, 0)); assertNotNull(g.make(0, 0, 8, 0), "the air over it");
+        g.opened(0, 0, 7, 0); assertNotNull(g.make(0, 0, 7, 0));
+        b = g.get(0, 0, 7, 0); b.full = true; g.drop(b);
+        for (int i = 0; i < MatterGrid.REMEMBERED + 20; i++) g.pass();
+        assertNotNull(g.make(0, 0, 7, 0), "it is looked at again");
+    }
+
+    /** Every brick with a point of the shape is kept, those in the corners of its box and in a ring's hole are not. */
+    @Test
+    void aRoundShapeTakesTheBricksItMeets() {
+        float[] ball = {3, 10, -5, 20, 1, 0}, ring = {3, 0, -5, 40, 0, 25};
+        java.util.Random r = new java.util.Random(1);
+        for (float[] s : new float[][] {ball, ring}) for (int i = 0; i < 20000; i++) {
+            float x = s[0] + (r.nextFloat() - .5f) * 100, y = s[1] + (r.nextFloat() - .5f) * 60, z = s[2] + (r.nextFloat() - .5f) * 100;
+            double across = Math.hypot(x - s[0], z - s[2]);
+            boolean in = s == ball ? Math.hypot(across, y - s[1]) <= 20 : across <= 40 && across >= 25;
+            if (in) org.junit.jupiter.api.Assertions.assertTrue(MatterEngine.meets((float) Math.floor(x / 8) * 8, (float) Math.floor(y / 8) * 8, (float) Math.floor(z / 8) * 8, 8, 8, s), x + " " + y + " " + z);
+        }
+        org.junit.jupiter.api.Assertions.assertFalse(MatterEngine.meets(16, 24, 8, 8, 8, ball), "a corner of the box");
+        org.junit.jupiter.api.Assertions.assertFalse(MatterEngine.meets(0, 0, -8, 8, 8, ring), "the hole");
     }
 
     private static int at(int x, int y, int z) { return (((z + 1) * 18 + y + 1) * 18 + x + 1) * 4; }

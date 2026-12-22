@@ -18,8 +18,8 @@ final class MatterCost {
         static Level now() {
             return switch (IncomingConfig.CLIENT.effectsQuality.get()) {
                 case OFF, LOW -> new Level(320, .018f, 4);
-                case MEDIUM -> new Level(512, .011f, 7);
-                case HIGH -> new Level(1024, .008f, 12);
+                case MEDIUM -> new Level(448, .011f, 7);
+                case HIGH -> new Level(640, .008f, 12);
             };
         }
     }

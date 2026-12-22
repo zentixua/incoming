@@ -14,9 +14,10 @@ final class Brick {
     int idle;
     /** Steps in a row in which its matter had no detail over the parent. */
     int smooth;
-    int wanted;
     /** A shut face has air on both sides, or some cell's air is apart: the picture has walls to ask about. */
     boolean walls;
+    /** Blocks leave no air in it, nor in a finer brick there: it need not be kept. */
+    boolean full;
 
     Brick(int slot, int level, int x, int y, int z, int born) {
         this.slot = slot; this.level = level; this.x = x; this.y = y; this.z = z; this.born = born;
