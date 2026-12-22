@@ -14,7 +14,7 @@ void main() {
     d += vec3(equal(d, vec3(0))) * 1e-6; vec3 inv = 1. / d; float t = 0., end = 2. * AT.w, tau = 0., m = 0., a = end; int w = -1, L = clamp(int(floor(log2(4. * AT.w / SIZE) + 1.5)), 0, 7);
     for (int n = 0; n < 160 && t < end && tau < 12.; n++) {
         vec3 p = o + d * (t + 1e-3), lo, size; int l; bool any_ = walk(p, L, 1e-4, w, l, lo, size); int b = w;
-        vec3 ex = (lo + step(0., d) * size - o) * inv; float te = min(min(ex.x, min(ex.y, ex.z)), end);
+        float te = min(ahead((lo + step(0., d) * size - o) * inv, t), end);
         if (!any_) { t = max(te, t + 1e-2) + 1e-3; continue; }
         int c = int(ceil((te - t) / CELL[l].x)); float s = (te - t) / float(max(c, 1));
         for (int i = 0; i < c; i++) { float x = t + (float(i) + .5) * s; float e = dense(atlas(b, o + d * x)) * s; if (tau < .02 && tau + e >= .02) a = x; tau += e; m += e * x; }
