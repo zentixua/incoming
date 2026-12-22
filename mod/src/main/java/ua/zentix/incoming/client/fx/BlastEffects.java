@@ -842,7 +842,7 @@ public final class BlastEffects {
         BlastSource gas = new BlastSource(WeaponType.BUNKER, p.airKg(), 0, true, true);
         // the packet carries the gas's charge only: the bore as deep as a bomb goes that its ground holds in
         BuriedBlast held = new BuriedBlast(WeaponType.BUNKER.spec().warheadTnt(), VENT_DEPTH);
-        ua.zentix.incoming.client.matter.MatterGame.vent(held, gas.explosive().freeCarbon(), mat, pos, BlastSource.hole(), resent == null ? 0 : resent.ticks(), Double.doubleToLongBits(pos.x * 17 + pos.z));
+        ua.zentix.incoming.client.matter.MatterGame.vent(held, p.airKg(), gas.explosive().freeCarbon(), mat, pos, BlastSource.hole(), resent == null ? 0 : resent.ticks(), Double.doubleToLongBits(pos.x * 17 + pos.z));
         FarBlasts.cloud(world, gas, new CloudModel(gas, FarBlasts.air(world, pos, resent), mat.isWater()), pos, mat,
                 Double.doubleToLongBits(pos.x * 17 + pos.z), gas, resent);
     }

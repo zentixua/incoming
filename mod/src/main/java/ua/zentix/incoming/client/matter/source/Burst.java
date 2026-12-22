@@ -185,8 +185,11 @@ public final class Burst {
                 double x = Math.cos(az) * Math.cos(el), y = Math.sin(el), z = Math.sin(az) * Math.cos(el);
                 // it rises to the top of its arc; grains of fall speed v slow to the air's motion in v/g, and the air gains what they lose (est.)
                 double rise = v * y / Grains.G, s = Math.clamp(rise, 0.05, SHED_S);
-                double push = thrown * w * v * 2 * rise / (2 * rise + relax) / CloudAir.RHO;
                 double stop = Math.max(stopping(piece, m.grainDensity), together(kg * w, 2 * wide));
+                double run = stop * Math.log(1 + v * s / stop), end = wide + JET_SPREAD * run;
+                // grains and the air of their stream end at one speed at most: the air never outruns them (est.)
+                double air = CloudAir.RHO * Math.PI * run * (wide * wide + wide * end + end * end) / 3, soil = thrown * w;
+                double push = soil * v * 2 * rise / (2 * rise + relax) * air / Math.max(air + soil, 1e-9) / CloudAir.RHO;
                 out.add(Emitter.of(dust.times(w).plus(Amounts.push(push * x, push * y, push * z)), 0, s, 6, new Emitter.Course() {
                     @Override
                     public double share(double f) {

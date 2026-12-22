@@ -203,7 +203,11 @@ public final class MatterEngine {
     /** Moves everything {@code dt} on, with what the causes give meanwhile. Violent moments are cut into shorter steps. */
     public void step(float dt, List<Release> now) {
         double hard = topSpeed * dt / 4;                        // the fastest gas crosses at most about four of the finest cells a step
-        for (Release r : now) hard = Math.max(hard, Math.max(r.amounts().gas() / (.12 * r.volume()), Math.abs(r.amounts().outward()) / r.volume() * dt / 4));
+        for (Release r : now) {
+            ua.zentix.incoming.client.matter.source.Amounts a = r.amounts();
+            double push = Math.max(Math.abs(a.outward()), Math.sqrt(a.pushX() * a.pushX() + a.pushY() * a.pushY() + a.pushZ() * a.pushZ()));
+            hard = Math.max(hard, Math.max(a.gas() / (.12 * r.volume()), push / r.volume() * dt / 4));
+        }
         int n = (int) Math.clamp(Math.ceil(hard), 1, 6);
         if (n > 1) { List<Release> part = new ArrayList<>(); for (Release r : now) part.add(r.times(1. / n)); now = part; }
         for (int i = 0; i < n; i++) advance(dt / n, now);

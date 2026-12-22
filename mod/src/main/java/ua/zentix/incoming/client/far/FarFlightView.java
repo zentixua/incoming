@@ -452,7 +452,7 @@ public final class FarFlightView {
         f.impinging = f.cloud.feed(motor, 1 / 20.0, at, NOZZLE[0], NOZZLE[1], NOZZLE[2], -fwd.x, -fwd.y, -fwd.z);
         BlockPos under = BlockPos.containing(NOZZLE[0], ground - 0.5, NOZZLE[2]);
         GroundMaterial struck = GroundMaterial.of(lv.getBlockState(under));
-        MatterGame.jet(motor, NOZZLE[0], NOZZLE[1], NOZZLE[2], f.track.velocity(t), fwd.scale(-1), ground, struck != null ? struck : GroundMaterial.STONE);
+        MatterGame.jet(motor, NOZZLE[0], NOZZLE[1], NOZZLE[2], f.track.velocity(t), fwd.scale(-1), ground, struck != null ? struck : GroundMaterial.STONE, Math.max(0, FlightTracks.now() - t));
         f.share = f.cloud.share();
         f.cloudMotor = motor;
     }

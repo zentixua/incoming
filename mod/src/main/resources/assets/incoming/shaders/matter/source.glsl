@@ -24,7 +24,7 @@ float unoise(int seed, vec3 p) {
 }
 float lumps(float uneven, int seed, vec3 d) {
     if (uneven <= 0.) return 1.;
-    float s = clamp((.45 * unoise(seed, d * 1.6) + .55 * unoise(seed + 1, d * 4.5) - .2) / .6, 0., 1.);
+    float s = clamp((.35 * unoise(seed, d * 1.6) + .35 * unoise(seed + 1, d * 4.) + .3 * unoise(seed + 2, d * 9.) - .25) / .5, 0., 1.);
     return 1. + uneven * (3. * s * s - 1.);
 }
 float aboveGround(int b, ivec3 c, float h) {

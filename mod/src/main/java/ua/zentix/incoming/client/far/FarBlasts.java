@@ -368,7 +368,7 @@ public final class FarBlasts {
             // a cloud whose ground dust is still being built ({@link CloudModel#later}): its condensation, curtain and water
             if (model.ready()) model.bounds(t, level.getMinBuildHeight() - y, level.getMaxBuildHeight() - y, out);
             model.condensationBounds(t, out);
-            if (curtain != null) curtain.bounds(t, out);
+            if (curtain != null && !MatterGame.ON) curtain.bounds(t, out);
             if (water != null) water.bounds(t, out, 0, water.depth, 0);
             out.move(x, y, z);
             return true;
@@ -452,7 +452,7 @@ public final class FarBlasts {
             }
             out.hero(false);
             // each group keeps its own numbers ({@link SmokeGrid.Sink#slot}): the cloud's changing count must not renumber them
-            if (curtain != null && t < curtain.life) curtainClubs(curtain, t, seed, x, y, z, curtainK, dustR, dustG, dustB, out);
+            if (curtain != null && !MatterGame.ON && t < curtain.life) curtainClubs(curtain, t, seed, x, y, z, curtainK, dustR, dustG, dustB, out);
             out.slot(SLOT_CONDENSATION);
             if (t < model.condensationSeconds()) condensation(t, out);
             // Jets come out of the surface, even when the charge itself is under it.

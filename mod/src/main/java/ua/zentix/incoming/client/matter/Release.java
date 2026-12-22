@@ -35,11 +35,14 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
     }
 
     /** Volume of the shape, m³. */
-    float volume() {
-        double r = Math.max(shape.radius(), .1);
+    float volume() { return volume(.1); }
+
+    /** Volume of cells {@code h} m wide the shape covers at least: it is never born narrower than a cell. */
+    private float volume(double h) {
+        double r = Math.max(shape.radius(), h);
         return (float) switch (shape.kind()) {
             case BALL, JET -> 4.19 * r * r * r;
-            case DISC, RING -> Math.PI * (r * r - shape.inner() * shape.inner()) * Math.max(shape.height(), .1);
+            case DISC, RING -> Math.PI * (r * r - shape.inner() * shape.inner()) * Math.max(shape.height(), h);
             case COLUMN -> Math.PI * r * r * (Math.sqrt(shape.ax() * shape.ax() + shape.ay() * shape.ay() + shape.az() * shape.az()) + r);
         };
     }
@@ -54,6 +57,6 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
         b.putFloat((float) amounts.mist()).putFloat((float) amounts.grains()).putFloat((float) (d * dust.matter.r)).putFloat((float) (d * dust.matter.b));
         b.putFloat((float) amounts.pushX()).putFloat((float) amounts.pushY()).putFloat((float) amounts.pushZ()).putFloat((float) amounts.outward());
         b.putFloat((float) shape.inner()).putFloat((float) shape.height()).putFloat(uneven).putInt(seed);
-        b.putFloat((float) amounts.gas()).putFloat(1e8f / Math.max(volume(), 8 * cell)).putFloat(0).putFloat(0);
+        b.putFloat((float) amounts.gas()).putFloat(1e8f / Math.max(volume(Math.cbrt(cell)), 8 * cell)).putFloat(0).putFloat(0);
     }
 }

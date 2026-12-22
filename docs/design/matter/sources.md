@@ -15,8 +15,8 @@ only: no caps, stems or outlines.
   away from the axis. `Emitter.rate` gives them per second.
 - **GroundWave**: by distance and kind of ground, the dust the blast wind lifts from a square metre, its arrival, duration and layer top.
 - **Unevenness**: a weight by direction (for the wave: by place on the ground) from an integer hash of the seed, the same on every client. Where
-  more is thrown it reaches farther, not denser (radius × weight^⅓, on the ground weight^½): a denser patch inside opaque matter is not seen.
-  presentation.
+  a ball throws more it reaches farther, not denser (radius × weight^⅓): a denser patch inside opaque matter is not seen. On the ground more is
+  denser. presentation.
 
 Fine dust is the 3, 15 and 40 µm bins of `DustModel` (settling at most 0.12 m/s), coarse the 120 and 400 µm bins (0.95 m/s, mean by extinction).
 
@@ -32,9 +32,9 @@ Fine dust is the 3, 15 and 40 µm bins of `DustModel` (settling at most 0.12 m/s
 | Fuel soot | pool-fire yield 0.04 × 0.1 (est.) | held to footage: grey-brown clouds, albedo about 0.6 with the crater's dust |
 | Crater dust | mass × 0.00253 with the hot gas, × 0.00734 with the thrown soil, both small; × 0.0185 coarse along the ground | COMBIC, ARL-TR-1831, table B-9 |
 | Crushed hard ground | fines `Matter.fines`, split in the same proportions; no thrown grains | `BlastTarget.Matter` |
-| Thrown soil | eight jets at 45° ± 10°, uneven shares, each a stream for four classes of speed (ends at 4, 15, 50, 100 % of the mass, est.): thin streaks tens of metres long, half the soil low round the crater; slowed as 5 cm clods where soil is cohesive or as one body until it has swept its mass of air (est.); dust shed on the way up | `EjectaLaw`; drag of a sphere |
+| Thrown soil | jets at 45° ± 10°, uneven shares, by classes of speed ending at 4, 15, 50, 100 % of the mass (est.): eight, eight, four, and the slowest half as one low column over the crater; in a raid or from 400 m away one stream a class: thin streaks tens of metres long, half the soil low round the crater; slowed as 5 cm clods where soil is cohesive or as one body until it has swept its mass of air (est.); the air of a stream takes its push only until both move together (est.); dust shed on the way up | `EjectaLaw`; drag of a sphere |
 | Ground skirt | ring from the crater to 4·W^⅓ m in 0.5 s | ASL-CR-80-32 through `GroundDust` |
-| Wave dust | `DustModel.chemical` by ground: sand threshold 0.28 m/s, bare soil 0.34, snow as soil (white, est.); turf: its settled dust and a third (est.) of the soil torn turf frees, by the excess of the wind's shear over the turf's strength; stone, brick, wood, water: none | Gaj and Small 1991, Kuhl; `GroundDust.TURF_TAU` |
+| Wave dust | `DustModel.chemical` by ground: sand threshold 0.28 m/s, bare soil 0.34, snow as soil (white, est.); turf: a sixth (est.) of the soil torn turf frees, by the excess of the wind's shear over the turf's strength; stone, brick, wood, water: none | Gaj and Small 1991, Kuhl; `GroundDust.TURF_TAU` |
 | Buried burst | crater, heat, soot, skirt and wave by `BuriedBlast`; throw steeper by up to 30° (est.); held in: a choked jet from the bore until the gas is out, then subsidence | `BuriedBlast` |
 | Collapse | 0.32 m²/kg after an 8 m fall, proportional to the fall (est.); air under it leaves sideways at half the fall's speed (est.) | `HeroShape.HEATLESS_FINE`; Rittinger |
 | Crater fuel, substation oil | convective 0.7 of the heat and the soot over the flame's height, course of `FuelPool.share` | Heskestad; NFPA 92 |

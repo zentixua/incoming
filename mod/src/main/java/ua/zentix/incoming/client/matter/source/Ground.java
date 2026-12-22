@@ -15,7 +15,7 @@ public enum Ground {
     SAND(Matter.SAND, CraterModel.Soil.DRY, new DustModel.Surface(0.28, DustModel.Surface.FIELD.supply(), 0)),
     /** Bare dry earth, gravel. */
     SOIL(Matter.DIRT, CraterModel.Soil.DRY, DustModel.Surface.FIELD),
-    /** Earth under grass: the wave gets the dust on the grass, and a little soil where it tears the turf. */
+    /** Earth under grass: the wave gets a little soil where it tears the turf. */
     TURF(Matter.DIRT, CraterModel.Soil.DRY, DustModel.Surface.COVERED),
     /** Rock, concrete, paving: no wave dust (the goal agreement; its settled dust, 0.6 g/m² by AP-42, is an optical depth under 0.07). */
     STONE(Matter.STONE, CraterModel.Soil.ROCK, null),
@@ -54,11 +54,10 @@ public enum Ground {
         return this == SNOW ? Amounts.matter(0, 0, 0, fine + coarse) : Amounts.matter(0, fine, coarse, 0);
     }
 
-    /** Settled dust lying on grass, kg/m²: a quiet surface's inventory. */
-    static final double LYING = DustModel.Surface.HARD.supply();
     /**
-     * Soil the torn turf frees, kg/m² (est.): a third of {@link GroundDust#turfSoil}, whose depth was held to footage from above. Seen along
-     * the ground through a layer a metre or two thick, all of it is an opaque white band, which footage of fields does not show.
+     * Soil the torn turf frees, kg/m² (est.): a sixth of {@link GroundDust#turfSoil}, whose depth was held to footage from above. Seen along
+     * the ground through a layer a metre or two thick, more of it is an opaque bright strip, which footage of fields does not show.
+     * Dust merely lying on the grass is as little as on paving, which gives none.
      */
-    static final double TORN = GroundDust.turfSoil() / 3;
+    static final double TORN = GroundDust.turfSoil() / 6;
 }
