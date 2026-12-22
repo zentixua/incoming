@@ -301,6 +301,14 @@ class TubeEndTest {
         }
         Air air = new Air(new Wind(8, 2), Stability.D, 0.5);
         FarFlightView.air = air;
+        FarFlightView.Launch launch = (f, t, stage) -> {
+            double[] nozzle = new double[3];
+            f.track.at(t, nozzle);
+            f.track.offset(t, f.airframe.nozzle(stage), nozzle);
+            f.jetMotor = stage.flow();
+            f.share = f.jetMotor == null ? 0 : ua.zentix.incoming.client.fx.smoke.LaunchJet.groundShare(f.jetMotor, nozzle[1] - 59, -1);
+            f.impinging = f.share > 0;
+        };
         FlightTrack track = new FlightTrack(id, WeaponType.NUKE, false);
         FarFlightView.Far far = new FarFlightView.Far(track, 1);
         TrailPoints points = new TrailPoints();
@@ -308,8 +316,10 @@ class TubeEndTest {
             if (now % S2C.FarFlights.PERIOD == 0)
                 track.record(now, new S2C.FarFlight(id, WeaponType.NUKE.id(), false, false, true, pos[now], vel[now], 0, -90, 0,
                         FlightPhase.BOOST.ordinal(), now, new Vec3(30_000, 70, 0)));
-            if (track.lastTick() >= 0) FarFlightView.sample(far, Math.min(track.lastTick(), now - 1), points, (x, y, z) -> 0xF000F0, null);
+            if (track.lastTick() >= 0) FarFlightView.sample(far, Math.min(track.lastTick(), now - 1), points, (x, y, z) -> 0xF000F0, launch);
         }
+        // the densest end there is: a column that keeps what the ground takes of it
+        java.util.Arrays.fill(points.ground, 0);
         Vec3 eye = new Vec3(0, 89, 1500);
         Vector3f fwd = new Vec3(0, 75, 0).subtract(eye).toVector3f().normalize();
         Vector3f left = new Vector3f(0, 1, 0).cross(fwd, new Vector3f()).normalize(), up = fwd.cross(left, new Vector3f()).normalize();
@@ -343,6 +353,6 @@ class TubeEndTest {
                 assertTrue(Math.abs((byte) (w >> shift) - (byte) (v >> shift)) <= 1, "light at a node, byte " + shift / 8 + ": " + (byte) (w >> shift)
                         + " against " + (byte) (v >> shift) + " (depths " + p[9] + ", " + n[8] + ")");
         }
-        assertTrue(ends > 0, "the column's end beside its strip: " + pieces.size() + " pieces");
+        assertTrue(ends > 0, "the column's end beside its strip: " + pieces.size() + " pieces pieces");
     }
 }
