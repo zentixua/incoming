@@ -1,37 +1,49 @@
 #include common
-#include cells
 #include vel
 #include live
+// A group takes an eighth of a brick, a call eight cells of it: the sums of a brick are common to all, so the fewer calls add to them the better.
 // Per brick, for the allocator: largest optical depth of a cell, stir and heat, matter near each side, detail over the parent.
+layout(local_size_x = 4, local_size_y = 4, local_size_z = 4) in;
 layout(binding = 2) uniform sampler3D S;
 layout(binding = 4) uniform sampler3D S2;
 struct Stat { uint tau, stir, sides, fine, sum[4], div, speed, x0, x1; };
 layout(std430, binding = 3) buffer Stats { Stat st[]; };
 uniform float FALL;      // of thrown grains, m/s
 uniform vec4 EPS;       // optical depth of a cell that counts, heat that counts, cells of margin
-shared uint gT, gS, gD, gF, gV, gW; shared uint gQ[4]; shared uint gH, gH4, gX;
+shared uint gT, gS, gD, gF, gV, gW, gQ[4], gH, gH4, gX;
+int bi = 0;
+bool covered(ivec3 o) { int L = br[bi].org.w; if (L == 0) return false; if (RAT[L - 1].y < 1.5) o.y = 0; return br[bi].child[o.x + 2 * o.y + 4 * o.z] >= 0; }
 void main() {
     if (gl_LocalInvocationIndex == 0u) { gT = 0u; gS = 0u; gD = 0u; gF = 0u; gV = 0u; gW = 0u; gQ[0] = 0u; gQ[1] = 0u; gQ[2] = 0u; gQ[3] = 0u; gH = 0u; gH4 = 0u; gX = 0u; }
     barrier();
-    cell(); vec3 h = CELL[br[bi].org.w]; vec4 s = texelFetch(S, tex(bi, c), 0), u = texelFetch(U, tex(bi, c), 0), a = texelFetch(A, tex(bi, c), 0);
-    const ivec3 X = ivec3(1, 0, 0), Y = ivec3(0, 1, 0), Z = ivec3(0, 0, 1);
-    vec4 s2 = texelFetch(S2, tex(bi, c), 0); float t = (s.x + s.y + s.z + s2.x + s2.y) * h.x, w = length(u.xyz - wind(pos(bi, vec3(c) + .5)));
-    vec4 m = (texelFetch(S, tex(bi, c + X), 0) + texelFetch(S, tex(bi, c - X), 0) + texelFetch(S, tex(bi, c + Y), 0) + texelFetch(S, tex(bi, c - Y), 0) + texelFetch(S, tex(bi, c + Z), 0) + texelFetch(S, tex(bi, c - Z), 0)) / 6.;
-    if (t > 1e-5 || abs(s.w) > .002) { ivec3 k = ivec3(gl_LocalInvocationID) >> 2; atomicOr(gH4, 1u << (k.x + 2 * k.y + 4 * k.z)); vec3 way = abs(u.xyz) * DT / h; if (max(way.x, max(way.y + FALL * DT / h.y, way.z)) > 2.9) atomicOr(gX, 1u); }
-    atomicMax(gT, uint(min(t * 1e5, 4e9))); atomicMax(gS, uint(min(abs(s.w) * 1e4, 4e9)));
-    atomicMax(gF, uint(min(abs(dot(s.xyz - m.xyz, vec3(1))) * h.x * 1e5, 4e9))); atomicMax(gW, uint(w * 100.)); if (!(dot(s, s) + dot(u, u) < 1e12)) atomicAdd(st[bi].x0, 1u);
-    vec3 a1 = vec3(texelFetch(A, tex(bi, c + X), 0).x, texelFetch(A, tex(bi, c + Y), 0).y, texelFetch(A, tex(bi, c + Z), 0).z), u1 = vec3(texelFetch(U, tex(bi, c + X), 0).x, texelFetch(U, tex(bi, c + Y), 0).y, texelFetch(U, tex(bi, c + Z), 0).z);
-    atomicMax(gV, uint(abs(dot((a1 * u1 - a.xyz * u.xyz) / h, vec3(1)) - u.w * a.w) * 1e4 * step(1e-3, a.w)));
-    if (t > EPS.x || abs(s.w) > EPS.y) {
-        vec3 v = u.xyz * DT / h; vec3 lo = vec3(EPS.z) - 4. * min(v, 0.), hi = vec3(EPS.z) + 4. * max(v, 0.);
-        uint k = 0u;
-        for (int i = 0; i < 3; i++) { if (float(c[i]) < min(lo[i], 12.)) k |= 1u << (2 * i); if (float(15 - c[i]) < min(hi[i], 12.)) k |= 2u << (2 * i); }
-        atomicOr(gD, k);
+    bi = list[OFS + int(gl_WorkGroupID.x >> 3)]; ivec3 o = oct(int(gl_WorkGroupID.x & 7u)); bool counted = !covered(o), matter = live[bi].near != 0u;      // finer bricks hold it: counted there
+    const ivec3 X = ivec3(1, 0, 0), Y = ivec3(0, 1, 0), Z = ivec3(0, 0, 1); vec3 h = CELL[br[bi].org.w];
+    uint lT = 0u, lS = 0u, lD = 0u, lF = 0u, lV = 0u, lW = 0u, lH = 0u, bad = 0u; uvec4 lQ = uvec4(0); bool holds = false, fast = false;
+    for (int i = 0; i < 8; i++) {
+        ivec3 c = 2 * ivec3(gl_LocalInvocationID) + oct(i) + 8 * o, t = tex(bi, c); vec4 s = vec4(0), u = texelFetch(U, t, 0), a = texelFetch(A, t, 0);
+        lW = max(lW, uint(length(u.xyz - wind(pos(bi, vec3(c) + .5))) * 100.));
+        vec3 a1 = vec3(texelFetch(A, t + X, 0).x, texelFetch(A, t + Y, 0).y, texelFetch(A, t + Z, 0).z), u1 = vec3(texelFetch(U, t + X, 0).x, texelFetch(U, t + Y, 0).y, texelFetch(U, t + Z, 0).z);
+        lV = max(lV, uint(abs(dot((a1 * u1 - a.xyz * u.xyz) / h, vec3(1)) - u.w * a.w) * 1e4 * step(1e-3, a.w)));
+        if (matter) {
+            s = texelFetch(S, t, 0); vec4 s2 = texelFetch(S2, t, 0); float d = (s.x + s.y + s.z + s2.x + s2.y) * h.x;
+            vec4 m = (texelFetch(S, t + X, 0) + texelFetch(S, t - X, 0) + texelFetch(S, t + Y, 0) + texelFetch(S, t - Y, 0) + texelFetch(S, t + Z, 0) + texelFetch(S, t - Z, 0)) / 6.;
+            if (d > 1e-5 || abs(s.w) > .002) { holds = true; vec3 way = abs(u.xyz) * DT / h; if (max(way.x, max(way.y + FALL * DT / h.y, way.z)) > 2.9) fast = true; }
+            lT = max(lT, uint(min(d * 1e5, 4e9))); lS = max(lS, uint(min(abs(s.w) * 1e4, 4e9))); lF = max(lF, uint(min(abs(dot(s.xyz - m.xyz, vec3(1))) * h.x * 1e5, 4e9)));
+            if (d > EPS.x || abs(s.w) > EPS.y) {
+                vec3 v = u.xyz * DT / h, lo = vec3(EPS.z) - 4. * min(v, 0.), hi = vec3(EPS.z) + 4. * max(v, 0.);
+                for (int k = 0; k < 3; k++) { if (float(c[k]) < min(lo[k], 12.)) lD |= 1u << (2 * k); if (float(15 - c[k]) < min(hi[k], 12.)) lD |= 2u << (2 * k); }
+            }
+            if (counted) { lH += uint((s.x + s.y) * clamp(pos(bi, vec3(c) + .5).y - WIND.y, 0., 4e3) * 50. + .5); lQ += uvec4(min(abs(s) * 1e5, 1e6) + .5); }      // height of the matter, its sums
+        }
+        if (!(dot(s, s) + dot(u, u) < 1e12)) bad += 1u;
     }
-    ivec3 o = oct(int(gl_WorkGroupID.x & 7u)); int L = br[bi].org.w; if (L > 0 && RAT[L - 1].y < 1.5) o.y = 0;
-    bool covered = L > 0 && br[bi].child[o.x + 2 * o.y + 4 * o.z] >= 0;       // finer bricks hold it: counted there
-    if (!covered) atomicAdd(gH, uint((s.x + s.y) * clamp(pos(bi, vec3(c) + .5).y - WIND.y, 0., 4e3) * 50. + .5));   // height of the matter
-    if (!covered) for (int i = 0; i < 4; i++) atomicAdd(gQ[i], uint(min(abs(s[i]) * 1e5, 1e6) + .5));
+    if (bad > 0u) atomicAdd(st[bi].x0, bad);
+    atomicMax(gW, lW); atomicMax(gV, lV);
+    if (matter) {
+        ivec3 k = ivec3(gl_LocalInvocationID) >> 1; if (holds) atomicOr(gH4, 1u << (k.x + 2 * k.y + 4 * k.z)); if (fast) atomicOr(gX, 1u);
+        atomicMax(gT, lT); atomicMax(gS, lS); atomicMax(gF, lF); if (lD != 0u) atomicOr(gD, lD);
+        if (counted) { atomicAdd(gH, lH); for (int i = 0; i < 4; i++) atomicAdd(gQ[i], lQ[i]); }
+    }
     barrier();
     if (gl_LocalInvocationIndex == 0u) {
         uint k = gH4; uvec2 on = uvec2(0);

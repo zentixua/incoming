@@ -15,7 +15,7 @@ vec3 conf(ivec3 q) {
     return FORCE.x * h.x * cross(g / (length(g) + 1e-4), wF(q).xyz);
 }
 void main() {
-    cell(); h = CELL[br[bi].org.w]; ivec3 t = tex(bi, c); vec4 u = texelFetch(U, t, 0), a4 = texelFetch(A, t, 0); vec3 f = vec3(0); if (FORCE.x > 0.) f = conf(c);
+    cell(); if (covered()) return; h = CELL[br[bi].org.w]; ivec3 t = tex(bi, c); vec4 u = texelFetch(U, t, 0), a4 = texelFetch(A, t, 0); vec3 f = vec3(0); if (FORCE.x > 0.) f = conf(c);
     vec4 s = texelFetch(S, t, 0), s2 = texelFetch(S2, t, 0); u.w = 0.; float m = clamp((s.x + s.y + s.z + s2.x + s2.y) * h.x * 40., 0., 1.);
     for (int a = 0; a < 3; a++) {
         if (a4[a] <= 0.) { u[a] = 0.; continue; }

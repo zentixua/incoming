@@ -5,6 +5,8 @@
 layout(rgba16f, binding = 0) uniform image3D O;
 layout(binding = 0) uniform sampler3D T;
 layout(binding = 1) uniform sampler3D A;
+layout(rgba16f, binding = 1) uniform writeonly image3D O2;      // the matter's other volume goes with it
+layout(binding = 3) uniform sampler3D T2;
 uniform int WHAT;
 int kid(ivec3 q, out ivec3 k, vec3 r) {     // child brick of parent cell q and the first of its cells there
     int b = bi; k = ivec3(0);
@@ -17,15 +19,15 @@ void main() {
     vec3 r = RAT[br[b0].org.w - 1]; ivec3 at = oct(int(gl_WorkGroupID.x & 7u)) * 8, none; bi = b0;
     if (kid(at, none, r) < 0 && (WHAT == 0 || kid(at - ivec3(1, 0, 0), none, r) < 0 && kid(at - ivec3(0, 1, 0), none, r) < 0 && kid(at - ivec3(0, 0, 1), none, r) < 0)) return;   // an eighth has one finer brick or none
     cell(); ivec3 n = ivec3(r), k; int b = kid(c, k, r);
-    vec4 own = imageLoad(O, tex(bi, c)), s = own; bool plain = b >= 0 && br[b].base.w == 0;      // no wall parts its air: one filtered read is the mean
+    bool plain = b >= 0 && br[b].base.w == 0;      // no wall parts its air: one filtered read is the mean
     if (WHAT == 0) {
         if (b < 0) return;
-        if (plain) { imageStore(O, tex(bi, c), textureLod(T, (vec3(tex(b, k)) + .5 * r) / SZ, 0.)); return; }
+        if (plain) { vec3 p = (vec3(tex(b, k)) + .5 * r) / SZ; imageStore(O, tex(bi, c), textureLod(T, p, 0.)); imageStore(O2, tex(bi, c), textureLod(T2, p, 0.)); return; }
         // the matter of a room apart, or of air over a roof, is not in the air this cell keeps: a finer brick made of it later would let it in
-        s = vec4(0); for (int z = 0; z < n.z; z++) for (int y = 0; y < n.y; y++) for (int x = 0; x < n.x; x++) { ivec3 t = tex(b, k + ivec3(x, y, z)); if ((int(texelFetch(A, t, 0).w * 255. + .5) & 1) == 1) s += texelFetch(T, t, 0); }
-        s /= float(n.x * n.y * n.z);
+        vec4 s = vec4(0), s2 = s; for (int z = 0; z < n.z; z++) for (int y = 0; y < n.y; y++) for (int x = 0; x < n.x; x++) { ivec3 t = tex(b, k + ivec3(x, y, z)); if ((int(texelFetch(A, t, 0).w * 255. + .5) & 1) == 1) { s += texelFetch(T, t, 0); s2 += texelFetch(T2, t, 0); } }
+        float w = 1. / float(n.x * n.y * n.z); imageStore(O, tex(bi, c), s * w); imageStore(O2, tex(bi, c), s2 * w);
     } else {
-        vec4 op = texelFetch(A, tex(bi, c), 0); bool any_ = b >= 0;
+        vec4 s = imageLoad(O, tex(bi, c)), op = texelFetch(A, tex(bi, c), 0); bool any_ = b >= 0;
         for (int a = 0; a < 3; a++) {
             int f = b; ivec3 q = k;
             if (f < 0) { ivec3 e = ivec3(0); e[a] = 1; f = kid(c - e, q, r); if (f < 0) continue; any_ = true; q[a] += n[a]; }
@@ -38,6 +40,6 @@ void main() {
         }
         if (!any_) return;
         if (b >= 0) { float v = 0., w = 0.; for (int z = 0; z < n.z; z++) for (int y = 0; y < n.y; y++) for (int x = 0; x < n.x; x++) { ivec3 g = k + ivec3(x, y, z); float o = texelFetch(A, tex(b, g), 0).w; v += o * texelFetch(T, tex(b, g), 0).w; w += o; } s.w = w > 0. ? v / w : 0.; }
+        imageStore(O, tex(bi, c), s);
     }
-    imageStore(O, tex(bi, c), s);
 }

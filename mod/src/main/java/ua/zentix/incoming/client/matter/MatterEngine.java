@@ -56,7 +56,7 @@ public final class MatterEngine {
     final MatterGrid grid;
     private final MatterBlocks blocks;
     final int ax, ay, az;
-    private final MatterGl.Program wake, still, wave, push, advU, advM, srcM, curl, force, weigh, restrict, apron, pInit, smooth, project, birth, stats;
+    private final MatterGl.Program wake, still, wave, push, advU, advM, srcM, curl, force, weigh, restrict, apron, pInit, parted, smooth, project, birth, stats;
     private final MatterGl.Program[] all;
     /** Velocity and two scratch volumes, matter twice, pressure, openness, pages. */
     final int u, u1, phi, p, a, page;
@@ -101,8 +101,8 @@ public final class MatterEngine {
         grid = new MatterGrid(ax * ay * az, blocks);
         wake = MatterGl.program("wake"); still = MatterGl.program("still"); wave = MatterGl.program("wave"); push = MatterGl.program("push"); advU = MatterGl.program("adv_u"); advM = MatterGl.program("adv_m"); srcM = MatterGl.program("src_m"); weigh = MatterGl.program("weigh"); curl = MatterGl.program("curl");
         force = MatterGl.program("force"); restrict = MatterGl.program("restrict"); apron = MatterGl.program("apron"); pInit = MatterGl.program("p_init");
-        smooth = MatterGl.program("smooth"); project = MatterGl.program("project"); birth = MatterGl.program("birth"); stats = MatterGl.program("stats");
-        all = new MatterGl.Program[]{wake, still, wave, push, advU, advM, srcM, weigh, curl, force, restrict, apron, pInit, smooth, project, birth, stats};
+        parted = MatterGl.program("parted"); smooth = MatterGl.program("smooth"); project = MatterGl.program("project"); birth = MatterGl.program("birth"); stats = MatterGl.program("stats");
+        all = new MatterGl.Program[]{wake, still, wave, push, advU, advM, srcM, weigh, curl, force, restrict, apron, pInit, parted, smooth, project, birth, stats};
         int x = ax * PAD, y = ay * PAD, z = az * PAD;
         u = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); u1 = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); phi = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true);
         m = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); m1 = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); n = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); n1 = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true);
@@ -120,7 +120,7 @@ public final class MatterEngine {
         picture = new MatterPicture(this); MatterGl.check("the matter of " + grid.slots + " bricks");
     }
 
-    private static final String[] PROGRAMS = {"wake", "still", "wave", "push", "adv_u", "adv_m", "src_m", "weigh", "curl", "force", "restrict", "apron", "p_init", "smooth", "project", "birth", "stats"};
+    private static final String[] PROGRAMS = {"wake", "still", "wave", "push", "adv_u", "adv_m", "src_m", "weigh", "curl", "force", "restrict", "apron", "p_init", "parted", "smooth", "project", "birth", "stats"};
     private static int prepared;
 
     /** Compiles the next program an engine needs; false: all are there. */
@@ -283,7 +283,7 @@ public final class MatterEngine {
             for (int k = 1; k < 3; k++) { int pass = k; add(.11, () -> transport(pass)); }
             add(.1, () -> give(d));
             work.add(new Work(.16, () -> { if (total > 0) { show(); picture.carry(d, waves); } steps++; time += d; }));       // the light that follows counts here
-            add(.15, this::velocity); add(.17, this::pressure); add(.06, () -> { average(u, 1); aprons(u, 1); measure(); });
+            add(.15, this::velocity); add(.17, this::pressure); add(.06, () -> { average(u, 1); aprons(u, LAST); measure(); });
         }
         taken = planned = 0; for (Work w : work) planned += w.share;
     }
@@ -338,7 +338,7 @@ public final class MatterEngine {
             touched(srcM);
         }
         if (waves.running()) { wave.use(); waves.use(wave, time, time + dt); over(wave, 8); }
-        average(m1, 0); aprons(m1, 0); average(n1, 0); aprons(n1, 0);
+        MatterGl.read(3, n1); MatterGl.write(1, n1, MatterGl.RGBA16F); average(m1, 0); aprons(m1, 0);
     }
 
     /** From here on the step's matter is the one seen. */
@@ -360,12 +360,11 @@ public final class MatterEngine {
         advU.use(); MatterGl.read(0, u); advU.i("MODE", 0); MatterGl.write(0, phi, MatterGl.RGBA16F); over(advU, 8);
         aprons(phi, 1);
         advU.use(); MatterGl.read(0, u); MatterGl.read(2, phi); advU.i("MODE", 1); MatterGl.write(0, u1, MatterGl.RGBA16F); over(advU, 8);
-        aprons(u1, 1);
-        if (law.confinement > 0) { curl.use(); MatterGl.read(0, u1); MatterGl.write(0, phi, MatterGl.RGBA16F); over(curl, 8); aprons(phi, 0); }
+        if (law.confinement > 0) { aprons(u1, 1); curl.use(); MatterGl.read(0, u1); MatterGl.write(0, phi, MatterGl.RGBA16F); over(curl, 8); aprons(phi, 0); }
         force.use(); force.f("LOAD", law.load); force.f4("FORCE", law.confinement, law.dustWeight, law.calmClean, law.calmMatter);
         MatterGl.read(0, u1); MatterGl.read(2, m); MatterGl.read(3, phi); MatterGl.read(4, n); MatterGl.write(0, u, MatterGl.RGBA16F); over(force, 8);
         if (touch.groups() > 0) { GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, sums); touched(push); }
-        average(u, 1); aprons(u, 1);
+        average(u, 1); aprons(u, 3);      // the pressure asks the bricks beside themselves
     }
 
     /** Coarse to fine: each level starts from the pressure of the one above and only has to find its own detail. */
@@ -375,7 +374,8 @@ public final class MatterEngine {
             boolean root = l == MatterGrid.LEVELS - 1;
             pInit.use(); pInit.i("OFS", offset[l]); pInit.i("DETAIL", 1); MatterGl.read(0, p); MatterGl.write(0, p, MatterGl.R32F);
             GL43C.glDispatchCompute(count[l] * 27, 1, 1); MatterGl.barrier(); MatterGl.mark("p_init");
-            smooth.use(); smooth.i("OFS", offset[l]); MatterGl.read(0, u); MatterGl.write(0, p, MatterGl.R32F);
+            parted.use(); parted.i("OFS", offset[l]); MatterGl.read(0, u); MatterGl.write(0, phi, GL30C.GL_RG32F); GL43C.glDispatchCompute(count[l] * 8, 1, 1); MatterGl.barrier(); MatterGl.mark("parted");
+            smooth.use(); smooth.i("OFS", offset[l]); MatterGl.read(0, p); MatterGl.write(0, p, MatterGl.R32F); MatterGl.write(1, phi, GL30C.GL_RG32F);
             int n = root ? 12 : law.sweeps;
             for (int k = 0; k < 2 * n; k++) {
                 smooth.i("COL", k & 1); smooth.f("OM", k < 2 || k >= 2 * n - 2 ? 1 : law.over);
@@ -400,9 +400,12 @@ public final class MatterEngine {
         MatterGl.mark("average");
     }
 
+    /** The velocity after the pressure's last average: the finest cells are no average, so their aprons changed only where their level ends. */
+    private static final int LAST = 4;
+
     private void aprons(int t, int what) {
-        apron.use(); apron.i("WHAT", what); MatterGl.read(0, t); MatterGl.write(0, t, MatterGl.RGBA16F);
-        for (int l = MatterGrid.LEVELS - 1; l >= 0; l--) if (count[l] > 0) { apron.i("OFS", offset[l]); GL43C.glDispatchCompute(count[l] * 31, 1, 1); MatterGl.barrier(); }
+        apron.use(); apron.i("WHAT", what == LAST ? 1 : what); MatterGl.read(0, t); MatterGl.write(0, t, MatterGl.RGBA16F);
+        for (int l = MatterGrid.LEVELS - 1; l >= 0; l--) if (count[l] > 0) { if (l == 0 && what == LAST) apron.i("WHAT", 3); apron.i("OFS", offset[l]); GL43C.glDispatchCompute(count[l] * 31, 1, 1); MatterGl.barrier(); }
         MatterGl.mark("apron");
     }
 
