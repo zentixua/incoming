@@ -10,8 +10,8 @@ void main() {
     cell(); ivec3 t = tex(bi, c); float w = texelFetch(A, t, 0).w; if (w <= 0.) return;
     vec4 s = vec4(0), s2 = vec4(0); vec3 x = pos(bi, vec3(c) + .5), d; bool any_ = false;
     for (int k = 0; k < near; k++) {
-        int i = touch[first + k]; uint n = sum[i]; if (n == 0u) continue; Src a = src[i]; float f = form(a, bi, c, x, d); if (f <= 0.) continue;
-        f *= seen(a, bi, x) * w * a.grain / float(n); s += a.m * f; s2 += a.more * f; any_ = true;
+        int i = touch[first + k]; uint n = sum[i]; if (n == 0u || !reached(k)) continue; Src a = src[i]; float f = form(a, bi, c, x, d);
+        f *= w * a.grain / float(n); s += a.m * f; s2 += a.more * f; any_ = true;
     }
     if (any_) { imageStore(O, t, imageLoad(O, t) + s); imageStore(O2, t, imageLoad(O2, t) + s2); }
 }

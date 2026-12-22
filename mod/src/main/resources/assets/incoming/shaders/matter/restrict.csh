@@ -14,10 +14,13 @@ int kid(ivec3 q, out ivec3 k, vec3 r) {     // child brick of parent cell q and 
 }
 void main() {
     int b0 = list[OFS + int(gl_WorkGroupID.x >> 3)]; if (WHAT == 0 && (br[b0].kids == 0 || live[b0].near == 0u)) return;
-    cell(); int L = br[bi].org.w; vec3 r = RAT[L - 1]; ivec3 n = ivec3(r), k; int b = kid(c, k, r);
-    vec4 own = imageLoad(O, tex(bi, c)), s = own;
+    vec3 r = RAT[br[b0].org.w - 1]; ivec3 at = oct(int(gl_WorkGroupID.x & 7u)) * 8, none; bi = b0;
+    if (kid(at, none, r) < 0 && (WHAT == 0 || kid(at - ivec3(1, 0, 0), none, r) < 0 && kid(at - ivec3(0, 1, 0), none, r) < 0 && kid(at - ivec3(0, 0, 1), none, r) < 0)) return;   // an eighth has one finer brick or none
+    cell(); ivec3 n = ivec3(r), k; int b = kid(c, k, r);
+    vec4 own = imageLoad(O, tex(bi, c)), s = own; bool plain = b >= 0 && br[b].base.w == 0;      // no wall parts its air: one filtered read is the mean
     if (WHAT == 0) {
         if (b < 0) return;
+        if (plain) { imageStore(O, tex(bi, c), textureLod(T, (vec3(tex(b, k)) + .5 * r) / SZ, 0.)); return; }
         // the matter of a room apart, or of air over a roof, is not in the air this cell keeps: a finer brick made of it later would let it in
         s = vec4(0); for (int z = 0; z < n.z; z++) for (int y = 0; y < n.y; y++) for (int x = 0; x < n.x; x++) { ivec3 t = tex(b, k + ivec3(x, y, z)); if ((int(texelFetch(A, t, 0).w * 255. + .5) & 1) == 1) s += texelFetch(T, t, 0); }
         s /= float(n.x * n.y * n.z);

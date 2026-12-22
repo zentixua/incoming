@@ -68,6 +68,7 @@ public final class MatterEngine {
     final int bricks, lists, sources, sums, spare;
     /** What crosses the sides of each brick in a pass of the matter, 16 bytes a face. */
     private final int edges;
+    private long edged;
     /** Which blocks of the bricks have anything to carry ({@code live.glsl}). */
     final int live;
     private final Touch touch;
@@ -113,7 +114,7 @@ public final class MatterEngine {
         spare = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * 4L, GL15C.GL_DYNAMIC_DRAW);
         sources = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, 16 + (long) MOST * Release.BYTES, GL15C.GL_DYNAMIC_DRAW);
         sums = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, MOST * 4L, GL15C.GL_DYNAMIC_DRAW);
-        edges = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * 8192L, GL15C.GL_DYNAMIC_COPY);
+        edges = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, edged = grid.slots * 8192L, GL15C.GL_DYNAMIC_COPY);
         live = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * 32L, GL15C.GL_DYNAMIC_COPY); touch = new Touch(grid.slots);
         for (MatterGl.Program q : all) constants(q);
         picture = new MatterPicture(this); MatterGl.check("the matter of " + grid.slots + " bricks");
@@ -316,6 +317,8 @@ public final class MatterEngine {
         if (touch.groups() > 0) {
             GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, sums); GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, sums);
             GL43C.glClearBufferData(GL43C.GL_SHADER_STORAGE_BUFFER, GL30C.GL_R32UI, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (ByteBuffer) null);
+            // the fluxes at the edges have been read: their place holds the sources' sight until the push
+            if (touch.sight() > edged) { edged = touch.sight(); MatterGl.buffer(edges, GL43C.GL_SHADER_STORAGE_BUFFER, edged, GL15C.GL_DYNAMIC_COPY); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 4, edges); }
             touched(weigh); org.lwjgl.opengl.GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
             touched(srcM);
         }

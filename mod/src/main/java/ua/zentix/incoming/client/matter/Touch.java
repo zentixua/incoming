@@ -12,7 +12,7 @@ import java.util.List;
 /** Which sources reach which eighths of the bricks, so that no cell asks about a source that is not there ({@code touch.glsl}). */
 final class Touch {
     private final int slots; private final int buffer = GL15C.glGenBuffers();
-    private final int[] eighth, brick; private int[] source = new int[4096], next = new int[4096]; private int used, groups;
+    private final int[] eighth, brick; private int[] source = new int[4096], next = new int[4096]; private int used, groups, pairs;
     /** Bytes the buffer has. */
     private long size;
 
@@ -25,6 +25,8 @@ final class Touch {
     int buffer() { return buffer; }
     /** Eighths a source reaches: groups to dispatch. */
     int groups() { return groups; }
+    /** Bytes for what each of these eighths sees of each of its sources. */
+    long sight() { return pairs * 64L; }
     /** Where the lists by brick begin. */
     int byBrick() { return groups * 4; }
 
@@ -43,8 +45,9 @@ final class Touch {
         for (int g = 0; g < eighth.length; g++) {
             if (eighth[g] < 0) continue;
             int from = at; for (int k = eighth[g]; k >= 0; k = next[k]) b.put(at++, source[k]);
-            b.put(e, g).put(e + 1, from).put(e + 2, at - from); e += 4;
+            b.put(e, g).put(e + 1, from).put(e + 2, at - from).put(e + 3, from - groups * 4 - 2 * slots); e += 4;
         }
+        pairs = at - groups * 4 - 2 * slots;
         for (int s = 0; s < slots; s++) { int from = at; for (int k = brick[s]; k >= 0; k = next[k]) b.put(at++, source[k]); b.put(byBrick() + 2 * s, from).put(byBrick() + 2 * s + 1, at - from); }
         if (b.capacity() * 4L > size) grow(b.capacity() * 4L);
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, buffer); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, b);

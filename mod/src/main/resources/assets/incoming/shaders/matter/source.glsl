@@ -68,6 +68,8 @@ float form(Src s, int b, ivec3 c, vec3 x, out vec3 dir) {
         if (s.kind == COLUMN) { float f = clamp(dot(d, s.ax) / max(dot(s.ax, s.ax), 1e-6), 0., 1.); d -= s.ax * f; }
         if (s.kind == BALL && s.high > 0.) d.y *= s.p.w / s.high;
         float r = length(d); dir = d / (r + 1e-3);
+        // the shell its lobes are in: farther out there is nothing, farther in all of it
+        if (s.kind == BALL) { if (r >= max(s.p.w * 1.35, h.x) + .5 * h.x) return 0.; if (r <= max(s.p.w * .5, h.x) - .5 * h.x) return 1.; }
         // a ball that gives more one way reaches farther there: lobes of even density, not a round ball of uneven one
         float far = s.kind == BALL ? clamp(pow(max(lumps(s.uneven, s.seed, dir), 1e-3), .3333), .5, 1.35) : 1.;
         return clamp((max(s.p.w * far, h.x) - r) / h.x + .5, 0., 1.);
