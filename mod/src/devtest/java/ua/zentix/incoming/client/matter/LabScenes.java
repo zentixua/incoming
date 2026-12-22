@@ -43,15 +43,23 @@ final class LabScenes {
         if (source.wave() != null && f(set, "wave", 1) > 0) e.wave(source.wave(), 0, 0, 0, 5);
         if (f(set, "cost", 0) > 0) e.cost = new java.util.TreeMap<>();
         double[] given = new double[4];
+        // a raid: many=300 strikes in over=30 s within radius=250 m, the first in the middle at once
+        int many = (int) f(set, "many", 1); float[] places = new float[3 * many]; java.util.Random random = new java.util.Random(9);
+        for (int k = 1; k < many; k++) { double r = f(set, "radius", 250) * Math.sqrt(random.nextDouble()), turn = random.nextDouble() * 2 * Math.PI; places[3 * k] = (float) (r * Math.cos(turn)); places[3 * k + 1] = (float) (r * Math.sin(turn)); places[3 * k + 2] = f(set, "over", 30) * k / many; }
         float[] shots = {.5f, 1, 2, 4, 6, 9, 15, 25, 40, 60}; int shot = 0, n = 0; long t0 = System.nanoTime();
         while (e.time() < end + 1e-3) {
             List<Release> now = new ArrayList<>();
-            for (Emitter m : source.emitters().subList((int) f(set, "e0", 0), (int) Math.min(f(set, "e1", 99), source.emitters().size()))) { Release r = Release.of(m, 0, f(set, "hob", 0), 0, e.time(), e.time() + dt); if (r != null) now.add(r); }
+            for (int k = 0; k < many; k++) {
+                float x = places[3 * k], z = places[3 * k + 1], born = places[3 * k + 2], age = e.time() - born;
+                if (age + dt <= 0 || age > source.end()) continue;
+                if (k > 0 && age < dt && source.wave() != null && f(set, "wave", 1) > 0) e.wave(source.wave(), x, z, born, 5 + k);
+                for (Emitter m : source.emitters().subList((int) f(set, "e0", 0), (int) Math.min(f(set, "e1", 99), source.emitters().size()))) { Release r = Release.of(m, x, f(set, "hob", 0), z, Math.max(age, 0), age + dt); if (r != null) now.add(r); }
+            }
             for (Release r : now) { given[0] += r.amounts().soot(); given[1] += r.amounts().fine(); given[2] += r.amounts().coarse(); given[3] += r.amounts().heat(); }
             e.step(dt, now); n++;
             if (n % 5 == 0) System.out.println(String.format("given %.0f %.0f %.0f %.0f have %.0f %.0f %.0f %.0f", given[0], given[1], given[2], given[3], e.totals[0], e.totals[1], e.totals[2], e.totals[3]));
             if (n % 10 == 0 && e.cost != null) { StringBuilder b = new StringBuilder("ms a step:"); e.cost.forEach((k, v) -> b.append(String.format(" %s %.0f", k, v / 10))); System.out.println(b); e.cost.clear(); }
-            if (n % 10 == 0) lab.log(String.format("%.0fs", (System.nanoTime() - t0) / 1e9));
+            if (n % 10 == 0) lab.log(String.format("tight=%.2f %.0fs", e.tight(), (System.nanoTime() - t0) / 1e9));
             if (shot < shots.length && e.time() >= shots[shot] - 1e-3) {
                 LabState.save(e, scene, new File(out, String.format("%s-%s.state", scene, shots[shot]))); shot++;
                 for (String v : from) { c = camera(scene, v, f(set, "dist", 0)); lab.shoot(c[0], c[1], c[2], c[3], c[4], c[5], c[6]); }

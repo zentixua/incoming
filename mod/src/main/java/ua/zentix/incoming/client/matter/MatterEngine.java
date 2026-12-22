@@ -134,12 +134,15 @@ public final class MatterEngine {
     /** The eye chooses the finest level kept at a distance; it never changes the flow otherwise. */
     public void eye(float x, float y, float z) { eyeX = x; eyeY = y; eyeZ = z; }
 
-    /** How much coarser than {@link Law#angle} everything is kept, so that the bricks suffice: 1 with room to spare. */
+    /** How much coarser than {@link Law#angle} everything is kept, so that the bricks suffice; finer while a few clouds leave most of them unused. */
     private float tight = 1;
 
     private void budget() {
         float free = (float) grid.freeSlots() / grid.slots;
-        if (free < .25f) tight = Math.min(tight * (free < .15f ? 1.12f : 1.04f), 64); else if (free > .45f) tight = Math.max(tight * .985f, 1);
+        if (free < .25f) tight = Math.min(tight * (free < .15f ? 1.12f : 1.04f), 64);
+        else if (tight > 1) { if (free > .45f) tight = Math.max(tight * .985f, 1); }
+        else if (free > .8f) tight = Math.max(tight * .97f, .4f);
+        else if (free < .65f) tight = Math.min(tight * 1.03f, 1);
     }
 
     public float tight() { return tight; }
@@ -198,7 +201,8 @@ public final class MatterEngine {
 
     /** Moves everything {@code dt} on, with what the causes give meanwhile. Violent moments are cut into shorter steps. */
     public void step(float dt, List<Release> now) {
-        double hard = topSpeed * dt / 4;                        // the fastest gas crosses at most about four of the finest cells a step
+        int fine = 0; while (fine < 4 && grid.levels.get(fine).isEmpty()) fine++;
+        double hard = topSpeed * dt / (4 * Math.max(MatterGrid.ACROSS[fine], 1));   // the fastest gas crosses at most about four of the finest cells a step
         for (Release r : now) hard = Math.max(hard, Math.max(r.amounts().gas() / (.12 * r.volume()), Math.abs(r.amounts().outward()) / r.volume() * dt / 4));
         int n = (int) Math.clamp(Math.ceil(hard), 1, 6);
         if (n > 1) { List<Release> part = new ArrayList<>(); for (Release r : now) part.add(r.times(1. / n)); now = part; }
