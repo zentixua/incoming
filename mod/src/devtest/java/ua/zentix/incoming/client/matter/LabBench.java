@@ -34,6 +34,26 @@ final class LabBench {
         b.append(String.format(Locale.ROOT, " %.2f =", all)); ms.forEach((k, v) -> b.append(String.format(Locale.ROOT, " %s %.2f", k, v / n))); return b.toString();
     }
 
+    /**
+     * The march and the front volume with each set of switches of {@code march=now,FLAT,FLAT+HOPS_3}, on one state that stands still, in turn and
+     * twice over (a card's clock moves), and how far each picture is from the first one's.
+     */
+    private static void marches(MatterLab lab, String scene, String name, Map<String, String> set) throws Exception {
+        MatterEngine e = lab.engine; String[] all = set.get("march").split(","); int frames = (int) LabScenes.f(set, "frames", 40);
+        e.picture.shine(lab.light.to[0], lab.light.to[1], lab.light.to[2], List.of());
+        for (String v : set.getOrDefault("view", "near").split(",")) {
+            float[] c = LabScenes.camera(scene, v, 0); double[][] ms = new double[all.length][4], apart = new double[all.length][]; java.awt.image.BufferedImage first = null; e.eye(c[0], c[1], c[2]);
+            for (int round = 0; round < 2; round++) for (int m = 0; m < all.length; m++) {
+                e.picture.march(all[m].equals("now") ? new String[0] : all[m].split("\\+")); lab.screen().forget();
+                for (int k = 0; k < 16; k++) lab.frame(c, k == 0 ? null : c, k, 0, false);
+                MatterGl.watch.sum(); for (int k = 0; k < frames; k++) lab.frame(c, c, 16 + k, 0, false);
+                Map<String, Double> t = MatterGl.watch.sum(); ms[m][2 * round] = t.get("march") / frames; ms[m][2 * round + 1] = t.get("front") / frames;
+                if (round == 0) { var i = lab.frame(c, c, 16 + frames, 0, true); if (first == null) first = i; apart[m] = new double[]{LabScenes.apart(i, first)}; if (set.containsKey("save")) javax.imageio.ImageIO.write(i, "png", new File(lab.out, name + v + "-" + m + ".png")); }
+            }
+            for (int m = 0; m < all.length; m++) System.out.printf(Locale.ROOT, "MARCH %s%s %-40s march %.3f %.3f front %.3f %.3f ms, picture %.2f of 255 from the first%n", name, v, all[m], ms[m][0], ms[m][2], ms[m][1], ms[m][3], apart[m][0]);
+        }
+    }
+
     static void run(File out, Map<String, String> set) throws Exception {
         File file = new File(set.get("state")); LabState.Head h = LabState.head(file); LabWorld w = LabScenes.world(h.scene());
         MatterLab lab = new MatterLab(w, h.slots(), out); MatterEngine e = lab.engine; String name = file.getName().replace(".state", "") + "-";
@@ -42,6 +62,7 @@ final class LabBench {
         LabStrikes strikes = new LabStrikes(set, w, false); strikes.begin(e);
         e.picture.sparse = (int) LabScenes.f(set, "sparse", e.picture.sparse);
         MatterGl.Watch watch = MatterGl.watch = new MatterGl.Watch();
+        if (set.containsKey("march")) { marches(lab, h.scene(), name, set); return; }
         if (set.containsKey("play")) { play(lab, h.scene(), strikes, name, set); return; }
         for (String v : set.getOrDefault("view", "near").split(",")) {
             float[] c = LabScenes.camera(h.scene(), v, 0); e.eye(c[0], c[1], c[2]); int frames = (int) LabScenes.f(set, "frames", 60);
@@ -92,10 +113,16 @@ final class LabBench {
         }
         List<Map<String, Double>> all = watch.frames().subList(early, frames + early); Map<String, Double> sum = new java.util.TreeMap<>(); List<Double> each = new ArrayList<>(); double picture = 0;
         for (var f : all) { double ms = 0; for (var p : f.entrySet()) { ms += p.getValue(); sum.merge(p.getKey(), p.getValue(), Double::sum); if (List.of("march", "front", "resolve", "composite").contains(p.getKey())) picture += p.getValue(); } each.add(ms); }
+        // what the dearest frames spent it on
+        List<Integer> dear = new ArrayList<>(); for (int i = 0; i < frames; i++) dear.add(i); dear.sort((x, y) -> Double.compare(each.get(y), each.get(x)));
+        StringBuilder worst = new StringBuilder(); for (int i : dear.subList(0, 4)) {
+            worst.append(String.format(Locale.ROOT, "PLAY %s%s dear frame %d: %.2f =", name, v, i, each.get(i)));
+            all.get(i).entrySet().stream().sorted((x, y) -> Double.compare(y.getValue(), x.getValue())).limit(9).forEach(p -> worst.append(String.format(Locale.ROOT, " %s %.2f", p.getKey(), p.getValue()))); worst.append('\n');
+        }
         Collections.sort(each); double mean = each.stream().mapToDouble(Double::doubleValue).sum() / frames;
         System.out.printf(Locale.ROOT, "PLAY %s%s %s | a frame %.2f ms (picture %.2f, step and light %.2f) | half under %.2f, 95 of 100 under %.2f, worst %.2f | bricks %d | calls %.2f ms%n", name, v, move, mean, picture / frames, mean - picture / frames,
                 each.get(frames / 2), each.get(frames * 95 / 100), each.get(frames - 1), bricks / (frames + early), cpu / 1e6 / (frames + early));
-        System.out.println(line("PLAY " + name + v + " by pass:", sum, frames)); lab.log("PLAY " + name);
+        System.out.println(line("PLAY " + name + v + " by pass:", sum, frames)); System.out.print(worst); lab.log("PLAY " + name);
     }
 
     /** By level: bricks, eighths, and of the eighths those finer bricks hold, those without matter or grains over a depth of 1e-6, 1e-5 and 1e-4 a cell, those with no more than that and calm air. */

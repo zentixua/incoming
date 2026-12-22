@@ -313,7 +313,7 @@ final class LabScenes {
                 float[] c = camera(h.scene(), v, 0); String line = new File(st).getName() + " " + v;
                 if (set.containsKey("count")) {
                     int[] n = p.counted(); lab.flat = 0; lab.screen().forget(); lab.frame(c, null, 0, 0, false); n = p.counted();
-                    System.out.printf("%s: bricks %d, light %.0f reads a node (%.1f a cell), march %.1f a pixel of %d, %.0f in matter (%.0f %% of pixels), samples %.1f, eighths %.1f%n", line, lab.engine.bricksInUse(), n[1] / (double) n[0], n[1] / (double) n[0] * 1000 / 4096, n[3] / (double) n[2], n[2], n[5] / (double) Math.max(n[4], 1), 100. * n[4] / n[2], n[6] / (double) n[2], n[7] / (double) n[2]);
+                    System.out.printf("%s: bricks %d, light %.0f reads a node (%.1f a cell), march %.1f a pixel of %d, %.0f in matter (%.0f %% of pixels), samples %.1f (taken back %.1f, bare %.1f, in clear air %.1f), eighths %.1f%n", line, lab.engine.bricksInUse(), n[1] / (double) n[0], n[1] / (double) n[0] * 1000 / 4096, n[3] / (double) n[2], n[2], n[5] / (double) Math.max(n[4], 1), 100. * n[4] / n[2], n[6] / (double) n[2], n[8] / (double) n[2], n[9] / (double) n[2], n[10] / (double) n[2], n[7] / (double) n[2]);
                     continue;
                 }
                 float[][] t = new float[2][];

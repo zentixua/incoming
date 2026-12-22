@@ -110,7 +110,7 @@ public final class MatterPicture {
     public record Open(int texture, float x, float y, float z, float wx, float wy, float wz, float day) {}
 
     private final MatterEngine e;
-    private final MatterGl.Program coords, look, light, march, front, resolve, composite, shade;
+    private final MatterGl.Program coords, look, light, resolve, composite, shade; private MatterGl.Program march, front;
     private final int lit, glow, flow, noise, seen, balls, shadowMap;
     /** The matter as light meets it ({@code look.csh}), in the solver's cells. */
     private final int looks;
@@ -166,11 +166,18 @@ public final class MatterPicture {
 
     /** The lab's counters since the last call: nodes, their reads, rays, their reads, rays in matter, their reads. */
     int[] counted() {
-        int[] n = new int[8];
-        if (counts == 0) counts = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, 32, GL15C.GL_DYNAMIC_COPY);
-        GL11C.glFinish(); GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, counts); GL15C.glGetBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, n); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, new int[8]);
+        int[] n = new int[12];
+        if (counts == 0) counts = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, 48, GL15C.GL_DYNAMIC_COPY);
+        GL11C.glFinish(); GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, counts); GL15C.glGetBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, n); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, new int[12]);
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 7, counts); return n;
     }
+
+    /** Another march, to compare: the shader with these switches. */
+    void march(String... switches) {
+        march = MatterGl.program("march", switches); String[] f = java.util.Arrays.copyOf(switches, switches.length + 1); f[switches.length] = "FRONT"; front = MatterGl.program("march", f);
+        e.constants(march); e.constants(front); two = List.of(switches).contains("TWO");
+    }
+    private boolean two;
 
     void close() {
         MatterGl.free(carried[0], carried[1], carried[2], next[0], next[1], next[2], lit, glow, flow, noise, shadowMap, looks); MatterGl.freeBuffers(seen, balls, counts);
@@ -342,6 +349,7 @@ public final class MatterPicture {
             GL20C.glUniform1fv(q.at("AGE"), age); q.i("LIGHTS", ballCount); GL20C.glUniform3fv(q.at("BOX0"), box0); GL20C.glUniform3fv(q.at("BOX1"), box1); GL20C.glUniform3fv(q.at("SUN"), sun); GL20C.glUniform3fv(q.at("SUNC"), v.sunLight); GL20C.glUniform3fv(q.at("SKYC"), v.skyLight);
             GL20C.glUniform4fv(q.at("AIR"), v.air); q.f4("AIRC", v.airLight[0], v.airLight[1], v.airLight[2], 0); q.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
             tex(0, distance); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(3, lit); MatterGl.read(5, carried[0]); MatterGl.read(6, carried[1]); MatterGl.read(7, noise); MatterGl.read(8, glow); MatterGl.read(9, flow);
+            if (two) { MatterGl.read(2, e.m); MatterGl.read(10, e.n); }
             q.f("DETAIL", detail); GL20C.glUniform2f(q.at("LIFE"), e.time / PHASE, 0);
             int[] a = area(v.rays, v.eyeX, v.eyeY, v.eyeZ, box0, box1, w, h, 16);
             if (f) { int[] o = both(a, s.heldFront); s.heldFront = a; a = o; } else part = a;
