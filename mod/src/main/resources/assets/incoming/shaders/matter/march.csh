@@ -12,6 +12,7 @@ layout(rgba16f, binding = 0) uniform writeonly image2D O;       // light in fron
 layout(rgba16f, binding = 1) uniform writeonly image2D OD;      // distance the matter is seen at, of the scene; how far it moved since last frame (0..1; an offset, a place in half floats is a fifth of a pixel off)
 #endif
 layout(binding = 0) uniform sampler2D DIST;                     // depth of the world behind the pixel (reach.glsl)
+layout(binding = 1) uniform sampler3D A;                        // openness of the low faces; w: air, an even byte: apart from the parent's
 layout(binding = 2) uniform sampler3D S;
 layout(binding = 3) uniform sampler3D LIGHT;
 layout(binding = 8) uniform sampler3D GLOW;
@@ -39,6 +40,19 @@ uint reads = 0u;
 const float WIDE = .7;                  // share of a broken cell's matter spread over its parent's
 const float LONG = .35, SHORT = .08;     // steps in cells
 const float FOLD = 1.2;                    // presentation: deepest shade of a fold of the detail, optical depth
+// A place in the cells of brick b, not nearer than its cell's middle to a side that is shut with air behind it: matter there is
+// not mixed in. Ground and walls behind a side hold nothing, towards them the matter thins as in the open.
+vec3 within(int b, vec3 c, out bool apart) {
+    apart = false; if (br[b].base.w == 0) return c;
+    ivec3 n = clamp(ivec3(floor(c)), ivec3(-1), ivec3(16)); vec3 f = c - vec3(n); vec4 o = texelFetch(A, tex(b, n), 0); READ(1);
+    apart = (int(o.w * 255. + .5) & 1) == 0; if (o.w <= 0.) return c;
+    for (int a = 0; a < 3; a++) {
+        ivec3 e = ivec3(0); e[a] = 1;
+        if (f[a] < .5) { if (o[a] <= 0. && n[a] > -1 && texelFetch(A, tex(b, n - e), 0).w > 0.) c[a] = float(n[a]) + .5; }
+        else if (n[a] < 16) { vec4 q = texelFetch(A, tex(b, n + e), 0); READ(1); if (q[a] <= 0. && q.w > 0.) c[a] = float(n[a]) + .5; }
+    }
+    return c;
+}
 float along(float x) { if (abs(x) < 1e-4) return 1. - .5 * x; return (1. - exp(-x)) / x; }
 void main() {
     ivec2 q = ivec2(gl_GlobalInvocationID.xy);
@@ -77,7 +91,7 @@ void main() {
                 if (any(lessThan(c, vec3(-.5))) || any(greaterThan(c, vec3(16.5)))) { bb = finest(l, x); READ(1); if (bb < 0) continue; c = x / CELL[br[bb].org.w] - vec3(br[bb].org.xyz) * 16.; }
                 lc = nodeAt(bb, c);
             }
-            vec3 at_ = atlas(bb, x); vec4 a = textureLod(S, at_, 0.), a2 = textureLod(S2, at_, 0.); float e = a.x + a.y + a.z + a2.x + a2.y; READ(2);
+            bool apart, far_; vec3 at_ = (vec3(br[bb].base.xyz) + 1. + within(bb, c, apart)) / SZ; vec4 a = textureLod(S, at_, 0.), a2 = textureLod(S2, at_, 0.); float e = a.x + a.y + a.z + a2.x + a2.y; READ(2);
             vec4 li = textureLod(LIGHT, lc, 0.); READ(1);
             // the light is known at places two cells apart: in dense matter the face the ray sees has that of the air before it, not of the dark inside
             if (fl.w * cell > .5 && T > .05) {
@@ -88,8 +102,8 @@ void main() {
             // one phase of the detail a sample, by its share: the past averages them, and only for a moment (two mixed blur)
             vec4 c0; if (fract(j + float(i) * .61803) < smoothstep(.3, .7, li.z)) { c0 = textureLod(C1, lc, 0.); } else { c0 = textureLod(C0, lc, 0.); } READ(1);
             int up_ = br[bb].par; float k = DETAIL * c0.w, g = WIDE * min(k, 1.), dust = a.y + a.z + a2.y; vec3 tint = vec3(a2.zw, dust);      // the dust's red and blue, by its amount
-            if (up_ >= 0 && g > .02) {
-                vec3 ua = atlas(up_, x); vec4 u = textureLod(S, ua, 0.); READ(1);
+            if (up_ >= 0 && g > .02 && !apart) {
+                vec3 ua = (vec3(br[up_].base.xyz) + 1. + within(up_, x / CELL[br[up_].org.w] - vec3(br[up_].org.xyz) * 16., far_)) / SZ; vec4 u = textureLod(S, ua, 0.); READ(1);
                 if (dust < .2 * (u.y + u.z)) { vec4 u2 = textureLod(S2, ua, 0.); tint = vec3(u2.zw, u.y + u.z + u2.y); READ(1); }
                 a = mix(a, u, g); e = a.x + a.y + a.z + a2.x + a2.y;
             }

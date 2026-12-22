@@ -58,7 +58,7 @@ final class LabScenes {
                 double[] h = e.held(); double w = Math.max(h[0] + h[1], 1e-9), y = h[10] / w, x = h[11] / w, z = h[12] / w;
                 System.out.printf(Locale.ROOT, "%s at %s s: soot %.0f fine %.0f coarse %.1f; middle %.1f m high, %.1f/%.1f m off; spread up %.1f across %.1f m; heat %.0f; bricks %d; %.0f s%n", kind == 0 ? "live" : "joiner", age, h[0], h[1], h[2],
                         y, x, z, Math.sqrt(Math.max(h[14] / w - y * y, 0)), Math.sqrt(Math.max(h[13] / w - x * x - z * z, 0)), h[3], e.bricksInUse(), (System.nanoTime() - t0) / 1e9);
-                float d = Math.max(90, (float) y * 2.5f); lab.frames = 8; lab.shoot(0, 6, -d, (float) x, (float) y * .8f, 0, 60); lab.save("late-" + weapon, ages.length);
+                float d = Math.max(90, (float) y * 2.5f); lab.frames = 8; lab.shoot(0, 6, -d, (float) x, (float) y * .8f, 0, 60); lab.save("late-" + weapon + (kind == 0 ? "-live" : "-joiner"), ages.length);
             }
             e.close();
         }
@@ -172,7 +172,7 @@ final class LabScenes {
             case "hill" -> new float[]{0, 60, -2500, 0, 60, 0, 70};
             case "field" -> new float[]{0, 2, -1200, 0, 60, 0, 70};
             case "far" -> new float[]{60, 4, -500, 0, 45, 0, 24};
-            case "inside" -> house ? new float[]{15, 1.6f, 3, 24, 2.5f, 8, 75} : new float[]{5, 1.6f, -9, 40, 8, 30, 75};
+            case "inside" -> scene.equals("shut") ? new float[]{20.5f, 3.6f, 1.2f, 11, 4, -2, 80} : house ? new float[]{15, 1.6f, 3, 24, 2.5f, 8, 75} : new float[]{5, 1.6f, -9, 40, 8, 30, 75};
             case "room" -> new float[]{23.5f, 1.6f, 12.2f, 18, 1.8f, 9, 75};
             case "pit" -> new float[]{4, 4, -7, 12, -4, 1, 60};
             case "top" -> new float[]{30, 70, -40, 6, 0, 0, 60};
