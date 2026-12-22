@@ -67,6 +67,27 @@ final class LabScenes {
         }
     }
 
+    /**
+     * Every kind of matter, a ball of each, falls and drifts for {@code end} s high over the ground, across the edges of levels and with an eye that comes
+     * near and leaves: none may be lost or made. Fails where more than {@code off} of one is.
+     */
+    static void fall(File out, Map<String, String> set) throws Exception {
+        MatterLab lab = new MatterLab(world("strike"), (int) f(set, "slots", 256), out); MatterEngine e = lab.engine; e.law.windX = f(set, "wind", 3); e.law.windZ = 1;
+        String[] kind = {"soot", "fine dust", "coarse dust", "", "mist", "thrown grains"}; double given = 1000, off = f(set, "off", .01f), worst = 0; int steps = Math.round(f(set, "end", 2) / .05f);
+        for (int k = 0; k < steps; k++) {
+            List<Release> now = new ArrayList<>(); float far = Math.abs(2f * k / steps - 1) * 120; e.eye(0, 90, -15 - far);
+            // as a burst throws it: hard, with heat, and all at once
+            if (k == 0) now.add(new Release(0, 90, 0, ua.zentix.incoming.client.matter.source.Shape.ball(0, 0, 0, 4), new ua.zentix.incoming.client.matter.source.Amounts(given, given, given, given, given, 4000, 0, 0, 0, 0, 3000), 0, 7, Ground.TURF, false));
+            e.step(.05f, now);
+            if (k % 5 < 4 && k < steps - 1) continue;
+            double[] h = e.held(); StringBuilder b = new StringBuilder();
+            for (int i = 0; i < 6; i++) if (i != 3) { b.append(String.format(Locale.ROOT, " %s %.4f", kind[i], h[i] / given)); worst = Math.max(worst, Math.abs(h[i] / given - 1)); }
+            System.out.printf(Locale.ROOT, "fall t=%.2f bricks %d %s held of given:%s%n", e.time(), e.bricksInUse(), java.util.Arrays.toString(e.bricksByLevel()), b);
+        }
+        System.out.printf(Locale.ROOT, "fall: %s, at most %.4f of a kind lost or made%n", worst <= off ? "holds" : "FAILS", worst);
+        if (!(worst <= off)) System.exit(1);
+    }
+
     /** Runs a scene; every shot is a picture, and a state to look at again with {@link #view}. */
     static void run(String scene, File out, Map<String, String> set) throws Exception {
         LabWorld w = world(scene); boolean house = scene.equals("house") || scene.equals("shut");
