@@ -35,6 +35,8 @@ public final class MatterEngine {
         public float cooling;
         /** Fall of thrown grains, m/s: millimetre soil and drops (est.; 1 mm falls at 4–7 m/s). */
         public float drop = 5;
+        /** Weight of thrown grains over that of the air, by a metre of their extinction: 0.35 kg/m² of millimetre drops and soil over 1.2 kg/m³ (est.). */
+        public float load = .3f;
         /** Seconds in which clean air, and air with matter, return to the world wind (est.): sooner, the air a cloud carries round itself holds it down. */
         public float calmClean = 60, calmMatter = 60;
         public int sweeps = 5;
@@ -302,7 +304,7 @@ public final class MatterEngine {
         advU.use(); MatterGl.read(0, u); MatterGl.read(2, phi); advU.i("MODE", 1); MatterGl.write(0, u1, MatterGl.RGBA16F); over(advU, 8);
         aprons(u1, 1);
         if (law.confinement > 0) { curl.use(); MatterGl.read(0, u1); MatterGl.write(0, phi, MatterGl.RGBA16F); over(curl, 8); aprons(phi, 0); }
-        force.use(); force.f4("FORCE", law.confinement, law.dustWeight, law.calmClean, law.calmMatter);
+        force.use(); force.f("LOAD", law.load); force.f4("FORCE", law.confinement, law.dustWeight, law.calmClean, law.calmMatter);
         MatterGl.read(0, u1); MatterGl.read(2, m); MatterGl.read(3, phi); MatterGl.read(4, n); MatterGl.write(0, u, MatterGl.RGBA16F); over(force, 8);
         average(u, 1); aprons(u, 1);
     }
