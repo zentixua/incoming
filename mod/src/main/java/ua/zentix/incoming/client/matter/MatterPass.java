@@ -49,6 +49,9 @@ public final class MatterPass {
     /** 3D, buffer and image units the engine binds. */
     private static final int VOLUMES = 11, FLATS = 10, IMAGES = 3, BUFFERS = 7;
 
+    private static MatterCost cost;
+    static MatterCost cost() { return cost == null ? cost = new MatterCost() : cost; }
+
     /** The engine cannot run here. */
     static boolean failed() { return failed; }
 
@@ -107,6 +110,8 @@ public final class MatterPass {
         for (int n : names) GL11.glPixelStorei(n, 0);
         int buffer = GL11.glGetInteger(org.lwjgl.opengl.GL21.GL_PIXEL_UNPACK_BUFFER_BINDING); GL15.glBindBuffer(org.lwjgl.opengl.GL21.GL_PIXEL_UNPACK_BUFFER, 0);
         try {
+            if (cost().off()) { failed = true; MatterGame.reset(); return; }
+            cost().begin();
             // the player's view steps the matter, the others look at it
             if (!FxViews.secondary()) MatterGame.advance(level, eye, partial);
             MatterEngine e = MatterGame.engine;
@@ -140,6 +145,7 @@ public final class MatterPass {
         } catch (RuntimeException x) {
             failed = true; Incoming.LOG.error("[matter] off", x);
         } finally {
+            cost().end();
             for (int i = 0; i < VOLUMES; i++) { GL13.glActiveTexture(GL13.GL_TEXTURE0 + i); GL11.glBindTexture(GL12.GL_TEXTURE_3D, volumes[i]); if (i < FLATS) GL11.glBindTexture(GL11.GL_TEXTURE_2D, flats[i]); }
             for (int i = 0; i < IMAGES; i++) GL42.glBindImageTexture(i, 0, 0, false, 0, GL15.GL_READ_ONLY, GL30.GL_RGBA16F);
             GL13.glActiveTexture(unit);
@@ -166,6 +172,6 @@ public final class MatterPass {
         long now = System.nanoTime();
         if (now - second < 1_000_000_000L) return;
         second = now;
-        Incoming.LOG.info(String.format(Locale.ROOT, "[matter] t=%.2f bricks=%d %s matter=%.0f/%.0f/%.0f top=%.0f divergence=%.2f speed=%.0f broken=%d wind=%.1f/%.1f", e.time(), e.bricksInUse(), Arrays.toString(e.bricksByLevel()), e.totals[0], e.totals[1], e.totals[2], e.top, e.worstDivergence, e.topSpeed, e.broken, e.law.windX, e.law.windZ));
+        Incoming.LOG.info(String.format(Locale.ROOT, "[matter] t=%.2f bricks=%d %s matter=%.0f/%.0f/%.0f top=%.0f divergence=%.2f speed=%.0f broken=%d wind=%.1f/%.1f gpu=%.1f ms cells=%.2f", e.time(), e.bricksInUse(), Arrays.toString(e.bricksByLevel()), e.totals[0], e.totals[1], e.totals[2], e.top, e.worstDivergence, e.topSpeed, e.broken, e.law.windX, e.law.windZ, cost().last, cost().coarser));
     }
 }

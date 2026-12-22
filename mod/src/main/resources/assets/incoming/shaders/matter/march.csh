@@ -77,11 +77,19 @@ void main() {
             }
             vec3 at_ = atlas(bb, x); vec4 a = textureLod(S, at_, 0.), a2 = textureLod(S2, at_, 0.); float e = a.x + a.y + a.z + a2.x + a2.y; READ(2);
             vec4 li = textureLod(LIGHT, lc, 0.); READ(1);
+<<<<<<< HEAD
             // the light is known at places two cells apart: in dense matter the face the ray sees has that of the open air before it, not of the dark inside
             if (fl.w * cell > .5 && T > .05) {
                 vec4 o = textureLod(LIGHT, nodeAt(bb, clamp(c - d * 3. * CELL[br[bb].org.w].x / CELL[br[bb].org.w], -1., 17.)), 0.); READ(1);
                 float in_ = -log(T), w = smoothstep(.5, 1.5, fl.w * cell);
                 li.x = mix(li.x, min(li.x, o.x + in_), w); li.yw = mix(li.yw, max(li.yw, o.yw), w);
+=======
+            // the light is known at places two cells apart: in dense matter the face the ray sees has that of the air before it, not of the dark inside
+            if (fl.w * cell > .5 && T > .05) {
+                vec4 o = textureLod(LIGHT, nodeAt(bb, clamp(c - d * 3. * CELL[br[bb].org.w].x / CELL[br[bb].org.w], -1., 17.)), 0.); READ(1);
+                float in_ = -log(T), k = smoothstep(.5, 1.5, fl.w * cell);
+                li.x = mix(li.x, min(li.x, o.x + in_), k); li.yw = mix(li.yw, max(li.yw, o.yw), k);
+>>>>>>> origin/claude/project-thread-rq987c
             }
             // one phase of the detail a sample, by its share: the past averages them, and only for a moment (two mixed blur)
             vec4 c0; if (fract(j + float(i) * .61803) < smoothstep(.3, .7, li.z)) { c0 = textureLod(C1, lc, 0.); } else { c0 = textureLod(C0, lc, 0.); } READ(1);

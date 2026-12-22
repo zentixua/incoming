@@ -29,6 +29,9 @@ final class ClientBlocks implements BlockSource {
     @Nullable
     private ShapeTable numbered;
 
+    /** Ground where the last event was: the only height known before any chunk came. */
+    static int datum = Integer.MIN_VALUE;
+
     ClientBlocks(ClientLevel level) {
         this.level = level;
         numbers.defaultReturnValue((short) -1);
@@ -111,7 +114,7 @@ final class ClientBlocks implements BlockSource {
         return out;
     }
 
-    /** Surface at the near corner of the first held chunk on the way to the player; sea level when none is. */
+    /** Surface at the near corner of the first held chunk on the way to the player; when none is, the ground of the last event, else sea level. */
     private int nearest(int chunkX, int chunkZ) {
         Minecraft client = Minecraft.getInstance();
         if (client.player != null) {
@@ -123,6 +126,6 @@ final class ClientBlocks implements BlockSource {
                 if (c != null) return c.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, dx > 0 ? 15 : 0, dz > 0 ? 15 : 0) + 1;
             }
         }
-        return Terrain.sea(level);
+        return datum != Integer.MIN_VALUE ? datum : Terrain.sea(level);
     }
 }
