@@ -2032,21 +2032,18 @@ public final class ClientScenario {
     }
 
     /**
-     * Volumetric smoke from ordinary explosions (smoke grid, {@code client/fx/smoke}): {@code smoke-salvo} is a Grad rack
+     * Volumetric smoke from ordinary explosions (the matter engine, {@code client/matter}): {@code smoke-salvo} is a Grad rack
      * (40 projectiles with spread 15) on a plain 30 blocks in front of the viewer by day; frames {@code smoke_salvo_<seconds>s}
      * from first burst to one minute. {@code smoke-salvo-pall} is the same salvo in a live pall of ground 15 kt at 2.5 km
      * (worst GPU-budget case: smoke volume and pall in one frame); {@code SCENARIO smoke} lines give pall GPU pass time
      * (on llvmpipe, for comparison only). {@code smoke-column} is a Shahed on a plain; after 30 s the viewer flies through
      * its cloud (same cloud model: center, wind drift): {@code smoke_column_*} frames outside, entering, inside and above.
-     * Once per second, a {@code SCENARIO smoke} line gives grid sources and billows, and the pall pass.
+     * Once per second, a {@code SCENARIO smoke} line gives the thin-smoke sources and the pall pass.
      */
     private void planSmoke(String mode) {
         // smoke-raid: 150 strikes (Shahed-136, Grad, cruise missile) over a 300 m town-sized area at once, seen from 300 m and 40 m up
         // (INCOMING_RAID_TIME, default day 6000); frames by age, the volume's cost in the per-second lines
         boolean raid = "smoke-raid".equals(mode);
-        // INCOMING_HERO_MAX: volume slots (0: every cloud as the raid's haze)
-        if (raid && System.getenv("INCOMING_HERO_MAX") != null)
-            ua.zentix.incoming.client.far.FarBlasts.scenarioHeroMax(Integer.parseInt(System.getenv("INCOMING_HERO_MAX")));
         boolean fire = "smoke-fire".equals(mode), mass = raid || "smoke-mass".equals(mode), war = mass || "smoke-war".equals(mode);
         boolean salvo = !"smoke-column".equals(mode) && !fire && !war, withPall = "smoke-salvo-pall".equals(mode);
         at(40, () -> {
@@ -2177,11 +2174,9 @@ public final class ClientScenario {
         });
         for (int t = 20; t <= 20000; t += 20) {
             at(t, () -> {
-                Incoming.LOG.info("SCENARIO smoke sources {}, pall {}, layer {}, {}, hero {}, {}, arrival {}", ua.zentix.incoming.client.fx.smoke.SmokeGrid.sources(),
+                Incoming.LOG.info("SCENARIO smoke sources {}, pall {}, layer {}, {}", ua.zentix.incoming.client.fx.smoke.ThinSmoke.sources(),
                         ua.zentix.incoming.client.fx.layer.PallPass.describe(), ua.zentix.incoming.client.fx.layer.FxLayer.describeTiming(),
-                        ua.zentix.incoming.client.fx.FireSmoke.describe(), ua.zentix.incoming.client.far.FarBlasts.heroDescribe(),
-                        ua.zentix.incoming.client.fx.layer.HeroTiles.describe() + ", " + ua.zentix.incoming.client.far.MatterRows.describe(),
-                        ua.zentix.incoming.client.far.FarBlasts.buildDescribe());
+                        ua.zentix.incoming.client.fx.FireSmoke.describe());
             });
         }
         smokeMode = mode;
@@ -2204,11 +2199,6 @@ public final class ClientScenario {
         matterAges = agesEnv == null ? new double[]{2, 5, 10, 20, 40, 60, 120, 300}
                 : java.util.Arrays.stream(agesEnv.split(",")).mapToDouble(Double::parseDouble).toArray();
         String timeEnv = System.getenv().getOrDefault("INCOMING_MATTER_TIME", "6000");
-        // INCOMING_HERO_MAX: the hero volume cap for the whole run (0: puffs only); INCOMING_MATTER_AB=1: each view twice, puffs then hero
-        String heroMax = System.getenv("INCOMING_HERO_MAX");
-        if (heroMax != null) matterHeroMax = Integer.parseInt(heroMax);
-        ua.zentix.incoming.client.far.FarBlasts.scenarioHeroMax(matterHeroMax);
-        matterAB = "1".equals(System.getenv("INCOMING_MATTER_AB"));
         at(40, () -> {
             cmd("time set " + timeEnv);
             cmd("weather clear");
@@ -2312,9 +2302,6 @@ public final class ClientScenario {
         matterOn = true;
     }
 
-    private boolean matterAB;
-    /** Hero cap of the run's frames (INCOMING_HERO_MAX, default 16). */
-    private int matterHeroMax = ua.zentix.incoming.client.far.FarBlasts.VOL_MAX;
     /** Sweep age (s, NaN none), its steps out (2° each) and back, the start yaw, the step done. */
     private final double matterSweepAge = System.getenv("INCOMING_MATTER_SWEEP") == null ? Double.NaN : Double.parseDouble(System.getenv("INCOMING_MATTER_SWEEP"));
     private static final int SWEEP_STEPS = 45;
@@ -2381,51 +2368,10 @@ public final class ClientScenario {
         double pitch = Math.min(0.5 * (foot + crown), foot + 0.85 * half);
         double fx = vx * Math.cos(yaw) + rx * Math.sin(yaw), fz = vz * Math.cos(yaw) + rz * Math.sin(yaw);
         Vec3 c = new Vec3(eye.x + 100 * fx, eye.y + 100 * Math.tan(pitch), eye.z + 100 * fz);
-        if (age > 0) matterStemLog(model, t, vx, vz);
         Incoming.LOG.info("SCENARIO matter look {} m, age {} s: top {} m, pitch {} deg, yaw {} deg, cap drift {} {} m", (int) distance, age, (int) top,
                 String.format(java.util.Locale.ROOT, "%.1f", Math.toDegrees(pitch)), String.format(java.util.Locale.ROOT, "%.1f", Math.toDegrees(yaw)),
                 String.format(java.util.Locale.ROOT, "%.0f", dx), String.format(java.util.Locale.ROOT, "%.0f", dz));
         cmd(String.format(java.util.Locale.ROOT, "tp @s %.1f %.1f %.1f facing %.1f %.1f %.1f", eye.x, eye.y, eye.z, c.x, c.y, c.z));
-    }
-
-    /**
-     * The stem as FarBlasts.StemRow draws it (the pieces' first start to last end, length-weighted mean σ, taper top/foot) and the air
-     * it leans in, for the frame probe: the drawn column's width per image row against the row's own σ (shape-report round 6).
-     */
-    private void matterStemLog(ua.zentix.incoming.client.fx.smoke.CloudModel model, double t, double vx, double vz) {
-        double[] row = {Double.NaN, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-        model.blobs(t, new ua.zentix.incoming.client.fx.smoke.CloudModel.Blobs() {
-            @Override
-            public void blob(double x, double y, double z, double sh, double sv, double soot, double dust, double water, double k, double rise) {}
-
-            @Override
-            public void stem(double ax, double ay, double az, double sa, double sootA, double dustA, double bx, double by, double bz, double sb,
-                             double sootB, double dustB, double k, double rise) {
-                double len = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay) + (bz - az) * (bz - az));
-                if (Double.isNaN(row[0])) { row[0] = ax; row[1] = ay; row[2] = az; row[6] = sa; }
-                row[3] = bx; row[4] = by; row[5] = bz; row[7] = sb;
-                row[8] += 0.5 * (sa + sb) * len;
-                row[9] += len;
-            }
-        });
-        var air = ua.zentix.incoming.client.fx.smoke.CloudModel.Air.of(ua.zentix.incoming.client.fx.ClientAir.now(), 0.5);
-        if (Double.isNaN(row[0])) {
-            Incoming.LOG.info("SCENARIO matter stem age {} s: none; wind {} {} m/s class {}", String.format(java.util.Locale.ROOT, "%.0f", t),
-                    String.format(java.util.Locale.ROOT, "%.2f", air.windX()), String.format(java.util.Locale.ROOT, "%.2f", air.windZ()), air.spread());
-            return;
-        }
-        double dx = row[3] - row[0], dy = row[4] - row[1], dz = row[5] - row[2];
-        // lean across the view (the frame's horizontal) and along it, degrees from vertical
-        double rx = vz, rz = -vx, across = dx * rx + dz * rz, along = dx * vx + dz * vz;
-        double leanAcross = Math.toDegrees(Math.atan2(Math.abs(across), dy)), mean = row[8] / Math.max(row[9], 1e-9);
-        Incoming.LOG.info("SCENARIO matter stem age {} s: foot {} {} {} top {} {} {} m, σ foot {} top {} mean {} (taper {}), lean across the view {} deg, along {} m; cap σh {}; wind {} {} m/s at 10 m factor {}, class {}",
-                String.format(java.util.Locale.ROOT, "%.0f", t), String.format(java.util.Locale.ROOT, "%.1f", row[0]), String.format(java.util.Locale.ROOT, "%.1f", row[1]),
-                String.format(java.util.Locale.ROOT, "%.1f", row[2]), String.format(java.util.Locale.ROOT, "%.1f", row[3]), String.format(java.util.Locale.ROOT, "%.1f", row[4]),
-                String.format(java.util.Locale.ROOT, "%.1f", row[5]), String.format(java.util.Locale.ROOT, "%.2f", row[6]), String.format(java.util.Locale.ROOT, "%.2f", row[7]),
-                String.format(java.util.Locale.ROOT, "%.2f", mean), String.format(java.util.Locale.ROOT, "%.2f", row[7] / Math.max(row[6], 1e-9)),
-                String.format(java.util.Locale.ROOT, "%.1f", leanAcross), String.format(java.util.Locale.ROOT, "%.1f", along),
-                String.format(java.util.Locale.ROOT, "%.2f", model.sigmaH(t)), String.format(java.util.Locale.ROOT, "%.2f", air.windX()),
-                String.format(java.util.Locale.ROOT, "%.2f", air.windZ()), String.format(java.util.Locale.ROOT, "%.2f", air.wind(10)), air.spread());
     }
 
     private void matterEvents() {
@@ -2457,43 +2403,20 @@ public final class ClientScenario {
     private void matterFrame() {
         if (matterStage < 0 || --matterWait > 0) return;
         double age = matterAges[matterNext];
-        int stages = matterAB ? 4 : 3, k = matterStage / stages;
+        int stages = 2, k = matterStage / stages;
         if (k < matterDistances.length) {
             int d = matterDistances[k];
             String name = String.format(java.util.Locale.ROOT, "%s_%ds_%dm", matterName, (int) age, d);
             Minecraft mc = Minecraft.getInstance();
             int stage = matterStage % stages;
-            // A/B: the puffs (hero cap 0) first, then the hero volumes of the same frozen moment and view
-            if (matterAB && stage == 1) {
-                Incoming.LOG.info("SCENARIO matter {}_puffs at tick {} pall {} hero {}", name, tick, ua.zentix.incoming.client.fx.layer.PallPass.describe(),
-                        ua.zentix.incoming.client.far.FarBlasts.heroDescribe());
-                Screenshot.grab(mc.gameDirectory, name + "_puffs.png", mc.getMainRenderTarget(), c -> {});
-                ua.zentix.incoming.client.far.FarBlasts.scenarioHeroMax(matterHeroMax);
-                matterWait = 12;
-                matterStage++;
-                return;
-            }
-            if (matterAB && stage > 1) stage--;
             switch (stage) {
                 case 0 -> {
-                    if (matterAB) ua.zentix.incoming.client.far.FarBlasts.scenarioHeroMax(0);
                     matterLook(d, age);
                     matterWait = 12;
                 }
-                case 1 -> {
-                    Incoming.LOG.info("SCENARIO matter {} at tick {} pall {} hero {}", name, tick, ua.zentix.incoming.client.fx.layer.PallPass.describe(),
-                            ua.zentix.incoming.client.far.FarBlasts.heroDescribe());
-                    Screenshot.grab(mc.gameDirectory, name + (matterAB ? "_hero" : "") + ".png", mc.getMainRenderTarget(), c -> {});
-                    // the same view without distant visuals: the probe's background. The hero volumes draw in the pall pass, which
-                    // that switch does not hide: their cap goes to 0 too, for longer than the slot fade (FarBlasts.HERO_FADE, ≤ 0.25 s a frame)
-                    ua.zentix.incoming.client.far.FarRenderer.scenarioHidden(true);
-                    ua.zentix.incoming.client.far.FarBlasts.scenarioHeroMax(0);
-                    matterWait = 8;
-                }
                 default -> {
-                    Screenshot.grab(mc.gameDirectory, name + "_clean.png", mc.getMainRenderTarget(), c -> {});
-                    ua.zentix.incoming.client.far.FarRenderer.scenarioHidden(false);
-                    ua.zentix.incoming.client.far.FarBlasts.scenarioHeroMax(matterHeroMax);
+                    Incoming.LOG.info("SCENARIO matter {} at tick {} pall {}", name, tick, ua.zentix.incoming.client.fx.layer.PallPass.describe());
+                    Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), c -> {});
                     matterWait = 1;
                 }
             }
@@ -2501,7 +2424,7 @@ public final class ClientScenario {
             return;
         }
         // the sweep (INCOMING_MATTER_SWEEP=<age>): the camera turns from the cloud's left of the frame out past its right edge and
-        // back in, one frame per step, the client's own yaw (no teleport lag): a cloud entering at the screen edge (hero-report E6)
+        // back in, one frame per step, the client's own yaw (no teleport lag): a cloud entering at the screen edge
         if (Math.abs(age - matterSweepAge) < 1e-6 && matterSweep < 2 * SWEEP_STEPS + 1) {
             var player = Minecraft.getInstance().player;
             if (matterSweep == 0) matterSweepYaw = player.getYRot();
@@ -2512,8 +2435,8 @@ public final class ClientScenario {
             if (i > 0) {
                 Minecraft mc = Minecraft.getInstance();
                 String name = String.format(java.util.Locale.ROOT, "%s_sweep_f%02d", matterName, i);
-                Incoming.LOG.info("SCENARIO matter {} yaw {} pall {} hero {}", name, String.format(java.util.Locale.ROOT, "%.1f", yaw),
-                        ua.zentix.incoming.client.fx.layer.PallPass.describe(), ua.zentix.incoming.client.far.FarBlasts.heroDescribe());
+                Incoming.LOG.info("SCENARIO matter {} yaw {} pall {}", name, String.format(java.util.Locale.ROOT, "%.1f", yaw),
+                        ua.zentix.incoming.client.fx.layer.PallPass.describe());
                 // the frame drawn with the previous step's yaw: this event runs after the frame
                 Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), c -> {});
             }
@@ -2566,8 +2489,6 @@ public final class ClientScenario {
             if ("smoke-raid".equals(smokeMode)) {
                 for (int s : System.getenv("INCOMING_RAID_EYE") != null ? new int[]{15, 30, 45, 60, 70, 80, 100, 120, 150}
                         : new int[]{5, 15, 30, 60, 90, 120, 180}) shot(b + 20 * s, "smoke_raid_" + s + "s");
-                // INCOMING_RAID_PUFFS_AT s: from then no cloud holds a volume slot (every cloud is the raid's haze), with shots 2 s
-                // and 8 s after (A/B of the haze against the volumes)
                 // INCOMING_RAID_DIAG_SWEEP "from to": each second a normal shot, one without the pall's world terms (PallDiag 16)
                 // and one without the pall (PallDiag 4), to place a defect in its pass
                 String sweep = System.getenv("INCOMING_RAID_DIAG_SWEEP");
@@ -2584,22 +2505,6 @@ public final class ClientScenario {
                         shot(w0 + 58, "sweep_" + sec + "_d4");
                         at(w0 + 60, () -> ua.zentix.incoming.client.fx.layer.PallDiag.composite = 0);
                     }
-                }
-                // INCOMING_RAID_NOHIST_AT s: two seconds without the pall's history (the raw rays), a shot in the middle
-                String noHist = System.getenv("INCOMING_RAID_NOHIST_AT");
-                if (noHist != null) {
-                    int hs = Integer.parseInt(noHist.trim());
-                    at(b + 20 * hs, () -> ua.zentix.incoming.client.far.FarBlasts.scenarioHeroProbe(
-                            System.getenv("INCOMING_RAID_SEE_OLD") != null ? 32 : 16));
-                    shot(b + 20 * hs + 20, "smoke_raid_" + (hs + 1) + (System.getenv("INCOMING_RAID_SEE_OLD") != null ? "s_seeold" : "s_rays"));
-                    at(b + 20 * (hs + 2), () -> ua.zentix.incoming.client.far.FarBlasts.scenarioHeroProbe(0));
-                }
-                String puffsAt = System.getenv("INCOMING_RAID_PUFFS_AT");
-                if (puffsAt != null) {
-                    int ps = Integer.parseInt(puffsAt.trim());
-                    at(b + 20 * ps, () -> ua.zentix.incoming.client.far.FarBlasts.scenarioHeroMax(0));
-                    shot(b + 20 * (ps + 2), "smoke_raid_" + (ps + 2) + "s_haze");
-                    shot(b + 20 * (ps + 8), "smoke_raid_" + (ps + 8) + "s_haze");
                 }
                 at(b + 20 * 182, () -> {
                     Incoming.LOG.info("SCENARIO done");
@@ -4272,20 +4177,16 @@ public final class ClientScenario {
     }
 
     /**
-     * Frames drawn since the last {@code render:on} (-1: none hidden yet), the frame's start and the volume rebuilds
-     * before it.
+     * Frames drawn since the last {@code render:on} (-1: none hidden yet) and the frame's start.
      */
     private static int afterGap = -1;
     private static long gapFrameFrom;
-    private static int gapVolBuilds;
     private static boolean gapListening;
     private static final int GAP_FRAMES = 12;
 
     /**
      * {@code render:off|on}: a hidden game window (client ticks run, {@code Minecraft.noRender} skips the game
-     * renderer). The first {@link #GAP_FRAMES} frames after it come back each log their render time, the volume shapes
-     * rebuilt in them ({@code FarBlasts.volShape}: count, time) and the matter rows' samples (sources selected, the
-     * oldest sample's age).
+     * renderer). The first {@link #GAP_FRAMES} frames after it come back each log their render time.
      */
     private static void renderSwitch(boolean on) {
         Minecraft.getInstance().noRender = !on;
@@ -4297,36 +4198,14 @@ public final class ClientScenario {
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Pre e) -> {
             if (afterGap < 0 || afterGap >= GAP_FRAMES) return;
             gapFrameFrom = System.nanoTime();
-            gapVolBuilds = (int) farLong("volBuilds");
         });
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Post e) -> {
             if (afterGap < 0 || afterGap >= GAP_FRAMES) return;
             long took = System.nanoTime() - gapFrameFrom;
-            // the matter rows' sources after this frame's preparation: selected, refreshed in it (sample age 0), the
-            // oldest sample drawn
-            String smoke = ua.zentix.incoming.client.fx.smoke.SmokeGrid.describeSources();
-            java.util.regex.Matcher m = java.util.regex.Pattern.compile("sel (true|false) sample ([0-9.]+|none)")
-                    .matcher(smoke);
-            int all = 0, sel = 0, fresh = 0, none = 0;
-            double oldest = 0;
-            while (m.find()) {
-                all++;
-                if (!m.group(1).equals("true")) continue;
-                sel++;
-                if (m.group(2).equals("none")) { none++; continue; }
-                double age = Double.parseDouble(m.group(2));
-                if (age == 0) fresh++;
-                oldest = Math.max(oldest, age);
-            }
-            // volSpent: this frame's volume rebuild time (FarBlasts.heroes resets it each frame)
-            Incoming.LOG.info(String.format(java.util.Locale.ROOT,
-                    "SCENARIO after gap frame %d: render %.1f ms, volume rebuilds %d in %.2f ms; matter sources %d, "
-                            + "selected %d, refreshed %d, without a sample %d, oldest sample drawn %.2f s",
-                    afterGap, took / 1e6, farLong("volBuilds") - gapVolBuilds, farLong("volSpent") / 1e6, all, sel,
-                    fresh, none, oldest));
+            Incoming.LOG.info(String.format(java.util.Locale.ROOT, "SCENARIO after gap frame %d: render %.1f ms", afterGap, took / 1e6));
             afterGap++;
             if (stallServer >= 0) {
-                // how far the effects' clock (blast ages, smoke grid) is behind the server's since the stall began
+                // how far the effects' clock (blast ages) is behind the server's since the stall began
                 long server = serverGameTime() - stallServer, effects = ua.zentix.incoming.client.fx.BlastTime.ticks() - stallBlast;
                 Incoming.LOG.info(String.format(java.util.Locale.ROOT,
                         "SCENARIO after stall: server ran %d ticks, effects %d, behind %.2f s (moved %d)", server, effects,
@@ -4342,16 +4221,6 @@ public final class ClientScenario {
     private static long serverGameTime() {
         var server = Minecraft.getInstance().getSingleplayerServer();
         return server == null ? -1 : server.overworld().getGameTime();
-    }
-
-    private static long farLong(String name) {
-        try {
-            java.lang.reflect.Field f = ua.zentix.incoming.client.far.FarBlasts.class.getDeclaredField(name);
-            f.setAccessible(true);
-            return ((Number) f.get(null)).longValue();
-        } catch (ReflectiveOperationException ex) {
-            return -1;
-        }
     }
 
     /**

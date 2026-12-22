@@ -40,26 +40,14 @@ class CondensationTest {
         int[] count = {0};
         for (double t = 0.001; t <= cloud.life; t += 0.005) {
             double front = f.radiusAt(t);
-            cloud.blobs(t, (x, y, z, sh, sv, soot, dust, water, temp, rise) -> {
-                if (water <= 0) return;
+            cloud.draw(t, 0, 0, 0, 0, 0, 0, 0, (ax, ay, az, sa, ka, da, bx, by, bz, sb, kb, db, r, g, b, la, lb, ta, tb) -> {
+                if (!(da + db > 0)) return;
                 count[0]++;
-                assertTrue(Math.sqrt(x*x + y*y + z*z) + 4*sh <= front + 1e-8);
-                assertTrue(water >= 0 && sh > 0);
+                assertTrue(0.5 * Math.hypot(Math.hypot(ax + bx, ay + by), az + bz) - 2 * sa <= front + 1e-8, "fog ahead of the shock");
+                assertTrue(sa > 0 && ka == 0 && kb == 0, "drops alone");
             });
         }
         assertTrue(count[0] > 100, "rain produces an actual shell");
-    }
-    @Test
-    void cellsKeepTheirEmissionIndicesAsOtherShellsEvaporate() {
-        Condensation cloud = new Condensation(50, true, 1);
-        int previous = -1;
-        for (double t = 0.01; t < cloud.life; t += 0.01) {
-            int[] calls = {0};
-            cloud.blobs(t, (x, y, z, sh, sv, soot, dust, water, temp, rise) -> calls[0]++);
-            if (previous > 0) assertEquals(previous, calls[0], "stable indices prevent texture flicker");
-            previous = calls[0];
-        }
-        assertTrue(previous > 0);
     }
 
     @Test

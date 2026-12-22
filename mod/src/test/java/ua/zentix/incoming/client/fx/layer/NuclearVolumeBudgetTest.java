@@ -184,11 +184,10 @@ class NuclearVolumeBudgetTest {
                     if (bound.equals("march")) gpuNs += marchNs;
                     return null;
                 });
-                for (String name : List.of("march", "heroMarch", "heroLight", "heroFroxel", "froxel", "froxelSum", "footLighting", "mushTaus", "shadow", "resolve", "mix", "composite")) {
+                for (String name : List.of("march", "froxel", "froxelSum", "footLighting", "mushTaus", "shadow", "resolve", "mix", "composite")) {
                     shader(PallPass.class, name, name);
                 }
-                List<String> all = List.of("shadow", "footLighting", "mushTaus", "froxel", "froxelSum", "heroFroxel", "heroLight", "march", "heroMarch",
-                        "resolve", "mix", "composite");
+                List<String> all = List.of("shadow", "footLighting", "mushTaus", "froxel", "froxelSum", "march", "resolve", "mix", "composite");
                 PallPass.beginFrame(PallPass.Quality.HIGH);
                 assertFalse(PallPass.available());
                 assertFalse(PallPass.draw(PallPass.warmupFrame(), 8, new Matrix4f(), new Matrix4f(), Vec3.ZERO, new Vector4f()));

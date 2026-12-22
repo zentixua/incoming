@@ -5,7 +5,6 @@ import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.BlastSource;
 import ua.zentix.incoming.client.fx.layer.HeatPass;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
-import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
 import ua.zentix.incoming.client.fx.smoke.WaterBlast;
 import ua.zentix.incoming.client.fx.layer.WaterDecal;
 import ua.zentix.incoming.net.S2C;
@@ -57,7 +56,7 @@ class FarBlastsTest {
     /** The visible front follows the law from the first frame rather than jumping to the column radius; no dark rim at the edge. */
     @Test
     void waterWaveStartsAtItsOwnFrontWithASoftEdge() {
-        WaterBlast w = new WaterBlast(50, 0, 4, CloudModel.Air.STANDARD);
+        WaterBlast w = new WaterBlast(50, 0, 4);
         float[] dark = new float[WaterDecal.SAMPLES], foam = new float[WaterDecal.SAMPLES];
         for (double t : new double[]{0.1, 1, 4, 10}) {
             double front = FarBlasts.waterProfile(w, t, dark, foam);
@@ -88,25 +87,18 @@ class FarBlastsTest {
      */
     /**
      * The bomb uses the same cloud model: venting at 3 m gives a cloud from the escaped charge share (higher than Grad,
-     * lower than the full charge at the surface), with ejecta-crater soil as dust; deeper, gases from the bore
-     * (bore cross-section share) form a small cloud; entry and collapse dust stays unheated, lives and fades without rising.
+     * lower than the full charge at the surface); deeper, gases from the bore (bore cross-section share) form a small cloud.
      */
     @Test
     void bunkerCloudsComeFromTheModel() {
         ua.zentix.incoming.warhead.BuriedBlast shallow = new ua.zentix.incoming.warhead.BuriedBlast(2423, 3);
         BlastSource breach = new BlastSource(WeaponType.BUNKER, shallow.airCharge(BlastSource.hole()), 0, true, false);
-        CloudModel m = CloudModel.buried(breach, CloudModel.Air.STANDARD, shallow, false);
+        CloudModel m = CloudModel.buried(breach, CloudModel.Air.STANDARD, false);
         CloudModel whole = new CloudModel(new BlastSource(WeaponType.BUNKER, 2423, 0, true, false), CloudModel.Air.STANDARD);
         assertTrue(m.topZ < whole.topZ && m.topZ > model(WeaponType.ROCKET).topZ, "venting: top " + m.topZ + ", full charge " + whole.topZ);
-        assertTrue(m.dust > whole.dust, "venting: ejecta-crater dust exceeds the surface-charge crater");
         ua.zentix.incoming.warhead.BuriedBlast deep = new ua.zentix.incoming.warhead.BuriedBlast(2423, 20);
         CloudModel vent = new CloudModel(new BlastSource(WeaponType.BUNKER, deep.airCharge(BlastSource.hole()), 0, true, true), CloudModel.Air.STANDARD);
         assertTrue(vent.topZ < m.topZ, "bore gases rise less than venting");
-        BlastSource none = new BlastSource(WeaponType.BUNKER, 0, 0, true, true);
-        // wind 3 m/s at the surface: in calm air, a ground cloud does not spread (Briggs follows wind travel)
-        CloudModel dust = CloudModel.dust(none, new CloudModel.Air(CloudModel.N_STANDARD, 3, 0, 0.14, 3, 0.5), 160, 3.4);
-        assertTrue(Double.isFinite(dust.topZ) && dust.topZ < 3.4, "unheated dust does not rise: " + dust.topZ);
-        assertTrue(dust.life() > 10 && dust.tau(600) < 0.5 * dust.tau(10), "collapse dust lives and thins: " + dust.tau(10) + " → " + dust.tau(600));
     }
 
     @Test
@@ -191,23 +183,6 @@ class FarBlastsTest {
         assertTrue(Double.isFinite(p[0] + p[1] + p[2]), "eye directly above the fireball");
     }
 
-
-    /**
-     * Explosion dust takes the color of dry fine dust, not the soil block (F3: a thick layer with wet-soil color formed
-     * a nearly black disc): soil uses the nuke dust-wall color (same ground, {@code DustModel.Surface.REFERENCE}),
-     * and no material has dust darker than its block.
-     */
-    @org.junit.jupiter.api.Test
-    void dustTakesTheColourOfDrySoilDust() {
-        float[] dirt = FarBlasts.dustColour(ua.zentix.incoming.warhead.GroundMaterial.DIRT);
-        for (int i = 0; i < 3; i++)
-            org.junit.jupiter.api.Assertions.assertEquals(ua.zentix.incoming.client.nuclear.NukePall.DUST[i], dirt[i], 1e-6);
-        for (ua.zentix.incoming.warhead.GroundMaterial g : ua.zentix.incoming.warhead.GroundMaterial.values()) {
-            if (g.isWater()) continue; // no dust over water: spray
-            float[] c = FarBlasts.dustColour(g);
-            org.junit.jupiter.api.Assertions.assertTrue(c[0] + c[1] + c[2] >= g.r + g.g + g.b - 1e-6, g + ": dust darker than the block");
-        }
-    }
 
     /**
      * Contact follows what lies beneath the point, not its kind: a roof hit (column top at the point) or wall hit

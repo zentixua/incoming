@@ -301,14 +301,6 @@ class TubeEndTest {
         }
         Air air = new Air(new Wind(8, 2), Stability.D, 0.5);
         FarFlightView.air = air;
-        FarFlightView.Launch launch = (f, t, stage) -> {
-            double[] nozzle = new double[3];
-            f.track.at(t, nozzle);
-            f.track.offset(t, f.airframe.nozzle(stage), nozzle);
-            f.cloudMotor = stage.flow();
-            f.share = f.cloudMotor == null ? 0 : ua.zentix.incoming.client.fx.smoke.LaunchCloud.groundShare(f.cloudMotor, nozzle[1] - 59, -1);
-            f.impinging = f.share > 0;
-        };
         FlightTrack track = new FlightTrack(id, WeaponType.NUKE, false);
         FarFlightView.Far far = new FarFlightView.Far(track, 1);
         TrailPoints points = new TrailPoints();
@@ -316,7 +308,7 @@ class TubeEndTest {
             if (now % S2C.FarFlights.PERIOD == 0)
                 track.record(now, new S2C.FarFlight(id, WeaponType.NUKE.id(), false, false, true, pos[now], vel[now], 0, -90, 0,
                         FlightPhase.BOOST.ordinal(), now, new Vec3(30_000, 70, 0)));
-            if (track.lastTick() >= 0) FarFlightView.sample(far, Math.min(track.lastTick(), now - 1), points, (x, y, z) -> 0xF000F0, launch);
+            if (track.lastTick() >= 0) FarFlightView.sample(far, Math.min(track.lastTick(), now - 1), points, (x, y, z) -> 0xF000F0, null);
         }
         Vec3 eye = new Vec3(0, 89, 1500);
         Vector3f fwd = new Vec3(0, 75, 0).subtract(eye).toVector3f().normalize();

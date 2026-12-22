@@ -164,11 +164,8 @@ class ShaderSourceTest {
                         if (!declared.add(u)) bad.add(name + ": " + file + " declared twice " + u);
                         used.add(u);
                         // the layer binds these itself: 3D textures, the half-resolution tile cuts and quad
-                        // rectangles (FxQuads.CUT_UNIT, RECT_UNIT), see-through surfaces (SceneDepth.GLASS_UNIT), the volumes' light cache
-                        // (PallPass.HERO_LIGHT_UNIT), the screen grid's sums (PallPass.HERO_GRID_UNIT) and the strike smoke
-                        // in front of the layer's quads (PallPass.HERO_FRONT_UNIT)
-                        if (type.equals("sampler3D") || u.equals("HalfCut") || u.equals("HalfRect") || u.equals("FxGlass")
-                                || u.equals("HeroLight") || u.equals("HeroFront")) continue;
+                        // rectangles (FxQuads.CUT_UNIT, RECT_UNIT), see-through surfaces (SceneDepth.GLASS_UNIT)
+                        if (type.equals("sampler3D") || u.equals("HalfCut") || u.equals("HalfRect") || u.equals("FxGlass")) continue;
                         if (!(type.startsWith("sampler") ? samplers : numbers).contains(u)) bad.add(name + ": " + file + " " + type + " " + u);
                     }
                 }
@@ -178,60 +175,6 @@ class ShaderSourceTest {
         }
         assertTrue(programs > 5, "programs " + programs);
         assertTrue(bad.isEmpty(), "uniform without JSON or JSON without uniform: " + bad);
-    }
-
-    /**
-     * The eye inside a strike cloud sees its own crossing by the noise-free envelope as far as the dust at the eye makes it a fog
-     * ({@code heroEyeDepth}): three billowed places over a 100-200 m crossing gave each pixel its own depth, a grey speckle over
-     * trees and sky, and the history's mean transmittance drew dense dust see-through (six bunker-busters at one spot, eye 2 m
-     * up, rung 10: luminance high-pass 8.4 of 255 with history against 1.3 for the cells). Outside a cloud the billows stay; the
-     * blend follows the dust at the eye without a step; the dust at the eye is sampled at the eye, and only where the eye stands
-     * within the crossing.
-     */
-    @Test
-    void theEyesOwnCloudIsAFogNotSpeckle() throws IOException, URISyntaxException {
-        Path include = Path.of(ShaderSourceTest.class.getResource("/assets/incoming/shaders/include").toURI());
-        String hero = Files.readString(include.resolve("hero.glsl"));
-        String source = (Files.readString(include.resolve("hero_list.glsl")) + hero).replaceAll("//[^\\n]*", "");
-        GlslFunction eye = GlslFunction.parse(source, "heroEyeDepth");
-        java.util.function.DoubleUnaryOperator at = sigma -> eye.call(java.util.Map.of("billowed", 3.0, "smoothDepth", 5.0, "eyeSigma", sigma));
-        assertEquals(3.0, at.applyAsDouble(0), 1e-12, "outside a cloud the crossing keeps its billows");
-        assertEquals(5.0, at.applyAsDouble(10), 1e-9, "in dense dust (visibility 0.4 m) the eye's crossing is its envelope");
-        // visibility 3.9/σ: a fog of 40 m mostly smooth, haze of 400 m mostly billowed
-        double fog = (at.applyAsDouble(3.9 / 40) - 3) / 2, haze = (at.applyAsDouble(3.9 / 400) - 3) / 2;
-        assertTrue(fog > 0.5 && fog < 0.75, "40 m visibility: envelope share " + fog);
-        assertTrue(haze > 0.05 && haze < 0.15, "400 m visibility: envelope share " + haze);
-        // the steepest the blend may rise: (smooth − billowed) · HERO_EYE_SMOOTH per unit of σ, 0.02 per 0.001
-        double last = at.applyAsDouble(0);
-        for (int i = 1; i <= 1000; i++) {
-            double v = at.applyAsDouble(i * 1e-3);
-            assertTrue(v >= last && v - last <= 0.0201, "a step in the blend at sigma " + i * 1e-3 + ": " + last + " -> " + v);
-            last = v;
-        }
-        String carve = body(hero, "void heroCarve(").replaceAll("\\s+", " ");
-        assertTrue(carve.contains("int places = a > 0.0 ? 3 : 4;"), "heroCarve: the eye's sample only where the eye is within the crossing");
-        assertTrue(carve.contains("float tq = q == 3 ? 0.0 :"), "heroCarve: the fourth sample is not at the eye");
-        assertTrue(carve.contains("if (q == 3) { atEye = sq; atEyeLow = s3.z; } else { env += sq; envLow += s3.z; }"),
-                "heroCarve: the eye's sample does not enter the envelope's mean, or the low parts' shares are not kept");
-        // each part by the eye's own dust of that part: an eye in a calm strike's ground layer or skirt smoothed the whole crossing,
-        // and the cap past it drew as a smooth dome with a hard rim (sandbox, cruise missile, 50 m, 3-10 s)
-        assertTrue(carve.contains("own = heroEyeDepth(billowedLow, smoothLow, wgt * atEyeLow) + heroEyeDepth(billowed - billowedLow, smoothDepth - smoothLow, wgt * (atEye - atEyeLow));"),
-                "heroCarve: the eye's crossing does not take heroEyeDepth part by part, the low parts by the low dust at the eye and the "
-                        + "cap and stem by theirs");
-        assertTrue(body(hero, "float heroCarveHere(").replaceAll("\\s+", " ").contains("low += (sq.z + sg) * open;"),
-                "heroCarveHere: the low parts' billowed share is not kept");
-        // the eye in a wide thin ground layer: one crossing from the eye to the cap gave the cap a sample or two, and its history
-        // converged on the envelope (a smooth dark dome with a hard rim, sandbox, cruise missile at 50 m)
-        assertTrue(carve.contains("if (part == 1 && gap.y <= gap.x) break;") && carve.contains("if (part == 0) b = gap.x; else a = gap.y;"),
-                "heroCarve: a crossing parted by the low parts' gap is not carved as two");
-        assertTrue(carve.contains("if (part == 0 || !counted) {"), "heroCarve: a crossing carved as two counts twice against GRID_ENVELOPED");
-        // a matter row's billows sampled once a noise cell (its size, heroT(9).y) along the crossing: three places over a launch
-        // cloud six cells deep drew it a flat grey box with straight edges
-        String here = body(hero, "float heroCarveHere(").replaceAll("\\s+", " ");
-        assertTrue(here.contains("if (gMatter && !gPlume) n = int(clamp(ceil((b - a) / max(heroT(9).y, 1.0)), 3.0, float(HERO_CARVE_MOST)));"),
-                "heroCarveHere: a matter row's samples follow its crossing over its billows' cell");
-        assertTrue(here.contains("float tq = mix(a, b, (float(q) + gJitter) / float(n));") && here.contains("return sum / float(n);"),
-                "heroCarveHere: the samples stratified over the crossing, their mean");
     }
 
     /**

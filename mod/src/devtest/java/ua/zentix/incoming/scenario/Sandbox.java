@@ -1868,9 +1868,9 @@ final class Sandbox {
         if (overlay) drawOverlay(mc, partial);
         long now = System.nanoTime();
         if (now < traceUntil && mc.player != null) {
-            Incoming.LOG.info(String.format(Locale.ROOT, "SANDBOX trace %.3f s effect %.2f s yaw %.1f fps %d pall: %s heroes: %s", (now - traceStart) * 1e-9,
+            Incoming.LOG.info(String.format(Locale.ROOT, "SANDBOX trace %.3f s effect %.2f s yaw %.1f fps %d pall: %s", (now - traceStart) * 1e-9,
                     effectTick >= 0 ? (tick - effectTick + partial) / 20.0 : -1, mc.player.getYRot(), mc.getFps(),
-                    ua.zentix.incoming.client.fx.layer.PallPass.trace(), ua.zentix.incoming.client.far.FarBlasts.heroTrace(partial)));
+                    ua.zentix.incoming.client.fx.layer.PallPass.trace()));
         }
         Capture cap = capture;
         if (cap == null || effectTick < 0 || cap.next >= cap.times.length) return;
@@ -1904,11 +1904,11 @@ final class Sandbox {
         }
         cap.frames.add(String.format(Locale.ROOT, "{\"t\": %.2f, \"age\": %.3f, \"lost\": %d, \"file\": \"%s\", \"fps\": %d}", t, age,
                 lost, file, mc.getFps()));
-        Incoming.LOG.info("SANDBOX shot {} age {} s (t = 0 at {}) fps {} day time {}; layer: {}; smoke: {}; flight: {}; air: {}; pall: {}; sources: {}", file, String.format(Locale.ROOT, "%.3f", age), clock, mc.getFps(),
+        Incoming.LOG.info("SANDBOX shot {} age {} s (t = 0 at {}) fps {} day time {}; layer: {}; smoke: {}; flight: {}; air: {}; pall: {}", file, String.format(Locale.ROOT, "%.3f", age), clock, mc.getFps(),
                 mc.level.getDayTime() % 24000,
                 ua.zentix.incoming.client.fx.layer.FxLayer.describeTiming(), ua.zentix.incoming.client.far.FarRenderer.describeSmoke(),
                 ua.zentix.incoming.client.far.FarFlightView.describe(), ua.zentix.incoming.client.fx.ClientAir.now(),
-                ua.zentix.incoming.client.nuclear.NukePall.describe(), ua.zentix.incoming.client.fx.smoke.SmokeGrid.describeSources());
+                ua.zentix.incoming.client.nuclear.NukePall.describe());
         cap.next++;
         if (cap.next >= cap.times.length) pace(20);
         else paceFrame();

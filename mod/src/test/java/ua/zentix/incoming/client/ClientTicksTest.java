@@ -3,7 +3,8 @@ package ua.zentix.incoming.client;
 import net.minecraft.world.TickRateManager;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.BlastTime;
-import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
+import ua.zentix.incoming.client.fx.smoke.SmokeClock;
+import ua.zentix.incoming.client.fx.smoke.ThinSmoke;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -27,7 +28,7 @@ class ClientTicksTest {
         assertEquals(particles, ours, "our clocks and vanilla particles disagree");
         if (ours) {
             BlastTime.advance();
-            SmokeGrid.tick();
+            SmokeClock.tick();
         }
         return ours;
     }
@@ -37,17 +38,17 @@ class ClientTicksTest {
     void freezeHoldsAndStepMovesByTheStep() {
         TickRateManager rates = new TickRateManager();
         long born = BlastTime.ticks();
-        double seconds = SmokeGrid.seconds(0.5f);
+        double seconds = SmokeClock.seconds(0.5f);
         for (int t = 0; t < 20; t++) assertTrue(clientTick(false, rates));
         assertEquals(20, BlastTime.ticks() - born);
-        assertEquals(seconds + 1, SmokeGrid.seconds(0.5f), 1e-9, "20 running ticks are one game second");
+        assertEquals(seconds + 1, SmokeClock.seconds(0.5f), 1e-9, "20 running ticks are one game second");
 
         rates.setFrozen(true);
         long frozen = BlastTime.ticks();
-        double held = SmokeGrid.seconds(1);
+        double held = SmokeClock.seconds(1);
         for (int t = 0; t < 200; t++) assertFalse(clientTick(false, rates));
         assertEquals(frozen, BlastTime.ticks(), "frozen: the blast clock stands");
-        assertEquals(held, SmokeGrid.seconds(1), 0, "frozen: the cloud clock stands");
+        assertEquals(held, SmokeClock.seconds(1), 0, "frozen: the cloud clock stands");
 
         rates.setFrozenTicksToRun(5);
         for (int t = 0; t < 40; t++) clientTick(false, rates);
@@ -75,16 +76,17 @@ class ClientTicksTest {
     void replayPauseHoldsAndSeekClears() {
         TickRateManager rates = new TickRateManager();
         rates.setFrozen(true);
-        double held = SmokeGrid.seconds(1);
+        double held = SmokeClock.seconds(1);
         for (int t = 0; t < 60; t++) clientTick(false, rates);
-        assertEquals(held, SmokeGrid.seconds(1), 0);
-        SmokeGrid.add(new SmokeGrid.Source() {
-            @Override public boolean emit(double seconds, SmokeGrid.Sink out) { return true; }
+        assertEquals(held, SmokeClock.seconds(1), 0);
+        ThinSmoke.add(new ThinSmoke.Source() {
+            @Override public boolean draw(double seconds, ThinSmoke.Strips out) { return true; }
             @Override public boolean ended() { return false; }
+            @Override public long seed() { return 1; }
         });
-        assertEquals(1, SmokeGrid.sources());
-        SmokeGrid.reset();
-        assertEquals(0, SmokeGrid.sources(), "seek: no cloud from before it");
+        assertEquals(1, ThinSmoke.sources());
+        ThinSmoke.reset();
+        assertEquals(0, ThinSmoke.sources(), "seek: no cloud from before it");
         rates.setFrozen(false);
         assertTrue(clientTick(false, rates));
     }
@@ -104,9 +106,9 @@ class ClientTicksTest {
         long wall = 10_000_000_000L;
         int ticks = (int) ClientTicks.ticks(wall, tick);
         assertEquals(100, ticks);
-        double before = SmokeGrid.seconds(0);
+        double before = SmokeClock.seconds(0);
         for (int t = 0; t < ticks; t++) clientTick(false, rates);
-        assertEquals(5, SmokeGrid.seconds(0) - before, 1e-9, "10 real seconds at rate 10 are 5 game seconds");
+        assertEquals(5, SmokeClock.seconds(0) - before, 1e-9, "10 real seconds at rate 10 are 5 game seconds");
         // a replay at 2x: Flashback's timer answers 25 ms
         assertEquals(40, ClientTicks.ticks(1_000_000_000L, ClientTicks.tickNanos(25f)), 1e-9);
         assertEquals(ClientTicks.NOMINAL_NANOS, ClientTicks.tickNanos(0f));
@@ -126,7 +128,7 @@ class ClientTicksTest {
         String src = Files.readString(Path.of("src/main/java/ua/zentix/incoming/client/IncomingClient.java"));
         Matcher rewound = Pattern.compile("private static void rewound\\(\\) \\{([^}]*)}").matcher(src);
         assertTrue(rewound.find(), "rewound()");
-        for (String call : new String[] {"SmokeGrid.reset();", "FireSmoke.reset();", "FxPool.INSTANCE.clear();",
+        for (String call : new String[] {"ThinSmoke.reset();", "FireSmoke.reset();", "FxPool.INSTANCE.clear();",
                 "Effects.clear();", "CameraShake.reset();"})
             assertTrue(rewound.group(1).contains(call), call + " in rewound()");
     }
@@ -140,16 +142,17 @@ class ClientTicksTest {
     void conventionalClocksTickOnlyWhileTheLevelRuns() throws IOException {
         String src = Files.readString(Path.of("src/main/java/ua/zentix/incoming/client/IncomingClient.java"));
         assertTrue(src.contains("if (ClientTicks.runs()) ua.zentix.incoming.client.fx.BlastTime.advance();"), "BlastTime");
-        assertTrue(src.contains("if (runs) ua.zentix.incoming.client.fx.smoke.SmokeGrid.tick();"), "SmokeGrid");
+        assertTrue(Pattern.compile("if \\(runs\\) \\{\\s*ua\\.zentix\\.incoming\\.client\\.fx\\.smoke\\.SmokeClock\\.tick\\(\\);\\s*"
+                + "ua\\.zentix\\.incoming\\.client\\.fx\\.smoke\\.ThinSmoke\\.tick\\(\\);\\s*}").matcher(src).find(), "SmokeClock, ThinSmoke");
         assertTrue(src.contains("ua.zentix.incoming.client.fx.FireSmoke.tick(mc.level, runs);"), "FireSmoke");
         assertTrue(src.contains("CameraShake.tick(CameraShake.standing(mc.player), runs);"), "CameraShake");
-        Matcher block = Pattern.compile("if \\(runs\\) \\{([^}]*)}").matcher(src);
+        Matcher block = Pattern.compile("if \\(runs\\) \\{([^}]*FxPool[^}]*)}").matcher(src);
         assertTrue(block.find(), "the particle block");
         for (String call : new String[] {"FxPool.INSTANCE.tick(mc.level);", "Fragments.tick();", "Effects.tick();"}) {
             assertTrue(block.group(1).contains(call), call + " inside the gate");
             assertEquals(src.indexOf(call), src.lastIndexOf(call), call + " only once");
         }
-        for (String call : new String[] {"BlastTime.advance()", "SmokeGrid.tick()"})
+        for (String call : new String[] {"BlastTime.advance()", "SmokeClock.tick()"})
             assertEquals(src.indexOf(call), src.lastIndexOf(call), call + " only once");
     }
 }
