@@ -364,8 +364,11 @@ public final class MatterGame {
         engine.eye((float) (eye.x - originX), (float) eye.y, (float) (eye.z - originZ));
         // a joiner's past runs unseen, a few steps a frame; a stall of the game is let go instead
         double real = (System.nanoTime() - pastSince) / 1e9, gained = engine.end() - pastFrom;
-        if (past && !EXACT) rough |= !keepsUp(real, gained);
-        if (past && (now - start - engine.end() < 2 * STEP || !EXACT && hopeless(real, gained))) past = false;
+        if (past && !EXACT) {
+            if (!rough && !keepsUp(real, gained)) { rough = true; ua.zentix.incoming.Incoming.LOG.info("[matter] the past of a cloud goes on in coarse cells: {} s of it in {} s", Math.round(gained * 10) / 10., Math.round(real * 10) / 10.); }
+            if (hopeless(real, gained)) { past = false; ua.zentix.incoming.Incoming.LOG.warn("[matter] the past of a cloud is let go: {} s of it in {} s", Math.round(gained), Math.round(real)); }
+        }
+        if (past && now - start - engine.end() < 2 * STEP) past = false;
         else if (!past && now - start - engine.end() > 1 && !EXACT) start = now - engine.end() - STEP;
         engine.law.angle = MatterPass.cost().angle(MatterCost.Level.now()); int most = past ? 10 : MOST; float step;
         shown = past ? 0 : Math.min(1, shown + (float) Math.max(0, now - lastNow)); lastNow = now;

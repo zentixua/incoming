@@ -562,10 +562,21 @@ check() {
     sleep 1; waited=$((waited + 1))
   done
   echo "check: client ready in $(cat "$FX/ready") s (JVM → world); $(grep -m1 '^renderer:' "$RUN/logs/client.out")"
-  ( shot check 'blast drone' --at 1 --wav 0 --no-swap ) || { echo "sandbox check: no frame" >&2; tail -n 30 "$RUN/logs/latest.log" >&2; return 1; }
+  ( FX_LIMIT=${FX_LIMIT:-300}; shot check 'blast drone' --at 1 --wav 0 --no-swap ) || { echo "sandbox check: no frame" >&2; check_stacks >&2; tail -n 30 "$RUN/logs/latest.log" >&2; return 1; }
   png=$(compgen -G "$FX/out/check/*.png" | head -n 1)
   [ -n "$png" ] && [ -s "$png" ] || { echo "sandbox check: frame file missing in $FX/out/check" >&2; return 1; }
   echo "sandbox check: started and took a frame ($png), $(since "$t0") s"
+}
+
+# where the render thread of a client that gives no frame is, three times: a hang stays in one place, a slow one moves
+check_stacks() {
+  local i p
+  for i in 1 2 3; do
+    for p in $(jvms_under "$CHECK_PID"); do
+      echo "render thread, look $i:"; "${JAVA_HOME:+$JAVA_HOME/bin/}jstack" "$p" 2>/dev/null | awk '/^"Render thread"/ { on = 1 } on && /^$/ { exit } on' | head -n 25
+    done
+    sleep 10
+  done
 }
 
 # end of check: the client JVM first (its JFR dump), then its display; a laptop job stops its unit on TERM
