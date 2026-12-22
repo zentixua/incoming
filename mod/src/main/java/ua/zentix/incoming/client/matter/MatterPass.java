@@ -155,7 +155,8 @@ public final class MatterPass {
     private static void off(String why, String line, @Nullable Throwable x) {
         failed = true; MatterGame.reset(); MatterGl.freeAll();
         if (x == null) Incoming.LOG.warn("[matter] off for this session: {}", why); else Incoming.LOG.error("[matter] off for this session: {}", why, x);
-        Minecraft.getInstance().gui.getChat().addMessage(Component.translatable("incoming.matter." + line).withStyle(ChatFormatting.YELLOW));
+        Component what = Component.translatable(MatterGame.ON ? "incoming.matter.what.all" : "incoming.matter.what.nuclear");
+        Minecraft.getInstance().gui.getChat().addMessage(Component.translatable("incoming.matter." + line, what).withStyle(ChatFormatting.YELLOW));
     }
 
     /** Whether the player's view still holds its pictures. */
