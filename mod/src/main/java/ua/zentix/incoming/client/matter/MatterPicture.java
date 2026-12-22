@@ -30,7 +30,9 @@ public final class MatterPicture {
     /** Share of the world's daylight that comes from the sun and is lost in full shadow. */
     public float sunShare = .62f;
     /** Frames a still picture is averaged over; 1 keeps no past. */
-    public int keep = 16;
+    public int keep = 24;
+    /** Every second pixel of the half-resolution picture gets a ray a frame, the past fills the rest. */
+    public boolean sparse = true;
 
     /** A light among the matter: a flash, a fireball, a fire. Brightness as the sun's in {@link View}. */
     public record Ball(float x, float y, float z, float radius, float r, float g, float b) {}
@@ -63,7 +65,7 @@ public final class MatterPicture {
         public Screen(int width, int height) {
             this.width = width; this.height = height; halfW = (width + 1) / 2; halfH = (height + 1) / 2;
             now = flat(GL30C.GL_RGBA16F, halfW, halfH); aux = flat(GL30C.GL_RGBA16F, halfW, halfH);
-            for (int i = 0; i < 2; i++) { past[i] = flat(GL30C.GL_RGBA16F, halfW, halfH); pastAux[i] = flat(GL30C.GL_RG16F, halfW, halfH); }
+            for (int i = 0; i < 2; i++) { past[i] = flat(GL30C.GL_RGBA16F, halfW, halfH); pastAux[i] = flat(GL30C.GL_RGBA16F, halfW, halfH); }
             picture = flat(GL30C.GL_RGBA16F, width, height); shadow = flat(GL30C.GL_R8, width, height); others = flat(GL30C.GL_RGBA16F, width, height);
             front = MatterGl.volume(GL30C.GL_RGBA16F, frontW(), frontH(), FRONT_SLICES, true);
         }
@@ -80,9 +82,9 @@ public final class MatterPicture {
     /**
      * The frame the matter is laid on, 0 for a texture there is not.
      *
-     * @param distance world distance behind each pixel, m (R32F, large in the sky)
+     * @param distance depth of the world behind each pixel along the view's axis, m (R32F, large in the sky)
      * @param glass    light (display values) and transmittance of the nearest see-through surface ({@code SeeThrough.glass})
-     * @param near     texture with that surface's distance in green ({@code fx_depth})
+     * @param near     texture with that surface's depth in green ({@code fx_depth})
      * @param open     light on the blocks near the eye, or null: every surface is in the open
      * @param world    the frame in display values: {@link Screen#picture} is then the finished frame, else light to add
      * @param among    clouds in the frame that are not the engine's (the nuclear mushroom): light in display values and transmittance
@@ -240,23 +242,24 @@ public final class MatterPicture {
             boolean f = q == front; int w = f ? s.frontW() : s.halfW, h = f ? s.frontH() : s.halfH;
             q.use(); pages(q); q.f3("EYE", v.eyeX, v.eyeY, v.eyeZ); GL20C.glUniformMatrix4fv(q.at("RAYS"), false, v.rays);
             if (v.before != null) GL20C.glUniformMatrix4fv(q.at("PREV"), false, v.before);
-            q.f4("PIX", w, h, v.pixel * (f ? 2 : 1), v.frame); int n = v.frame % 16 + 1;
+            q.f4("PIX", w, h, v.pixel * (f ? 2 : 1), v.frame); int n = (sparse ? v.frame / 2 : v.frame) % 16 + 1;
             boolean still = f || keep <= 1; q.f4("JIT", still ? 0 : halton(n, 2), still ? 0 : halton(n, 3), v.seconds, 0);
             GL20C.glUniform1fv(q.at("AGE"), age); q.i("LIGHTS", ballCount); GL20C.glUniform3fv(q.at("BOX0"), box0); GL20C.glUniform3fv(q.at("BOX1"), box1); GL20C.glUniform3fv(q.at("SUN"), sun); GL20C.glUniform3fv(q.at("SUNC"), v.sunLight); GL20C.glUniform3fv(q.at("SKYC"), v.skyLight);
             GL20C.glUniform3fv(q.at("DUSTC"), v.dust); GL20C.glUniform4fv(q.at("AIR"), v.air); q.f4("AIRC", v.airLight[0], v.airLight[1], v.airLight[2], 0);
             tex(0, distance); MatterGl.read(2, e.m); MatterGl.read(3, lit); MatterGl.read(5, carried[0]); MatterGl.read(6, carried[1]); MatterGl.read(7, noise); MatterGl.read(8, glow); MatterGl.read(9, flow); MatterGl.read(10, e.n);
             q.f("DETAIL", detail); GL20C.glUniform2f(q.at("LIFE"), e.time / PHASE, 0);
             if (f) { MatterGl.write(0, s.front, GL30C.GL_RGBA16F); GL43C.glDispatchCompute((w + 3) / 4, (h + 3) / 4, 1); }
-            else { image(0, s.now, GL30C.GL_RGBA16F); image(1, s.aux, GL30C.GL_RGBA16F); GL43C.glDispatchCompute((w + 7) / 8, (h + 7) / 8, 1); }
+            else { image(0, s.now, GL30C.GL_RGBA16F); image(1, s.aux, GL30C.GL_RGBA16F); GL20C.glUniform2i(q.at("HALF"), sparse && keep > 1 ? 1 : 0, v.frame & 1); GL43C.glDispatchCompute((w / (sparse && keep > 1 ? 2 : 1) + 8) / 8, (h + 7) / 8, 1); }
             MatterGl.barrier();
         }
         int was = s.turn, is = s.turn ^= 1;
-        resolve.use(); resolve.f4("PIX", s.halfW, s.halfH, 0, 0); resolve.f("KEEP", s.fresh || v.before == null ? 1 : keep); s.fresh = false;
-        tex(0, s.now); tex(1, s.aux); tex(2, s.past[was]); tex(3, s.pastAux[was]); image(0, s.past[is], GL30C.GL_RGBA16F); image(1, s.pastAux[is], GL30C.GL_RG16F);
+        resolve.use(); GL20C.glUniformMatrix4fv(resolve.at("RAYS"), false, v.rays); resolve.f4("PIX", s.halfW, s.halfH, 0, 0); resolve.f("KEEP", s.fresh || v.before == null ? 1 : keep); s.fresh = false;
+        tex(0, s.now); tex(1, s.aux); tex(2, s.past[was]); tex(3, s.pastAux[was]); image(0, s.past[is], GL30C.GL_RGBA16F); image(1, s.pastAux[is], GL30C.GL_RGBA16F);
+        tex(4, distance); GL20C.glUniform2i(resolve.at("HALF"), sparse && keep > 1 ? 1 : 0, v.frame & 1);
         GL43C.glDispatchCompute((s.halfW + 7) / 8, (s.halfH + 7) / 8, 1); MatterGl.barrier();
         composite.use(); composite.f4("PIX", s.width, s.height, 0, 0); composite.f3("EYE", v.eyeX, v.eyeY, v.eyeZ); GL20C.glUniformMatrix4fv(composite.at("RAYS"), false, v.rays);
         GL20C.glUniform4fv(composite.at("AT"), at); GL20C.glUniform3fv(composite.at("SUN"), sun); GL20C.glUniform3fv(composite.at("SU"), su); GL20C.glUniform3fv(composite.at("SV"), sv); composite.f("SUNSHARE", sunShare);
-        tex(0, distance); tex(1, s.past[is]); tex(2, s.aux); tex(3, shadowMap); tex(4, behind.glass); tex(5, behind.near); tex(6, behind.world); MatterGl.read(7, s.front);
+        tex(0, distance); tex(1, s.past[is]); tex(2, s.pastAux[is]); tex(3, shadowMap); tex(4, behind.glass); tex(5, behind.near); tex(6, behind.world); MatterGl.read(7, s.front);
         Open o = behind.open; composite.f4("OPENAT", o == null ? 0 : o.x, o == null ? 0 : o.y, o == null ? 0 : o.z, o == null ? 0 : 1);
         if (o != null) { composite.f3("OPENWRAP", o.wx, o.wy, o.wz); composite.f("DAY", o.day); MatterGl.read(8, o.texture); }
         composite.i("MatterFront", 7); GL20C.glUniform3i(composite.at("MODE"), behind.glass != 0 && behind.near != 0 ? 1 : 0, behind.world != 0 ? 1 : 0, behind.among != 0 ? 1 : 0); tex(9, behind.among); if (behind.among != 0) GL20C.glUniform4fv(composite.at("PLACES"), behind.places); image(2, s.others, GL30C.GL_RGBA16F); image(0, s.picture, GL30C.GL_RGBA16F); image(1, s.shadow, GL30C.GL_R8);

@@ -4,6 +4,7 @@
 #moj_import <incoming:hero_list.glsl>
 #moj_import <incoming:bloom.glsl>
 #moj_import <incoming:see.glsl>
+#moj_import <incoming:matter_front.glsl>
 
 // Effects layer (client/fx/layer). Blending ONE, ONE_MINUS_SRC_ALPHA: colour — light already multiplied by
 // opacity, alpha — how much of what lies behind the particle is covered (sparks and halos: 0 — light adds up).
@@ -47,6 +48,9 @@ flat in float quadPlace;
 // unit), their distance in the world distance texture (g); FxSee 1 — present this frame
 uniform sampler2D FxGlass;
 uniform float FxSee;
+// the matter engine in front of a depth (MatterPass.bindFront: own texture unit); MatterFrontOn — how far it is shown, 0 none
+uniform sampler3D MatterFront;
+uniform float MatterFrontOn;
 
 in vec2 texCoord0;
 in vec4 vertexColor;
@@ -567,6 +571,12 @@ void main() {
         vec3 before = mix(PallAmbient.rgb, frame.rgb / max(1.0 - frame.a, 1e-3), smoothstep(0.02, 0.15, 1.0 - frame.a));
         color.rgb = color.rgb * front + color.a * before * (1.0 - front);
         glow *= front;
+    }
+    if (MatterFrontOn > 0.0) {
+        vec4 matter = matterFront(MatterFront, frag / ScreenSize, length(eyeAt));
+        float left = mix(1.0, matter.a, MatterFrontOn);
+        color.rgb = color.rgb * left + color.a * matter.rgb * MatterFrontOn;
+        glow *= left;
     }
     // visible share of the square — colour and emission have the same one
     float seen = 1.0;

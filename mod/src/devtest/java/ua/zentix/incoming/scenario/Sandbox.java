@@ -292,14 +292,11 @@ final class Sandbox {
 
     Sandbox() {
         NeoForge.EVENT_BUS.addListener(this::onScreen);
-        // the matter engine takes every step on the CPU: a server that ran on would count the wait as a jump of the clouds' time
+        // the matter engine takes every step on the CPU: the server waits for the client's ticks, which lockstep() counts by frames
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Pre e) -> {
-            if (!ua.zentix.incoming.client.matter.MatterGame.stepping) return;
-            for (int i = 0; i < 60000 && ua.zentix.incoming.client.matter.MatterGame.stepping; i++) java.util.concurrent.locks.LockSupport.parkNanos(10_000_000L);
-            // nor does it catch up afterwards
-            try {
-                var next = net.minecraft.server.MinecraftServer.class.getDeclaredField("nextTickTimeNanos"); next.setAccessible(true); next.setLong(e.getServer(), net.minecraft.Util.getNanos() + 50_000_000L);
-            } catch (ReflectiveOperationException x) { throw new IllegalStateException(x); }
+            if (!EXACT || !ready) { behind = clientTicks; return; }
+            for (int i = 0; i < 60000 && behind >= clientTicks; i++) java.util.concurrent.locks.LockSupport.parkNanos(10_000_000L);
+            behind++;
         });
         NeoForge.EVENT_BUS.addListener(this::onTick);
         NeoForge.EVENT_BUS.addListener(this::onFrame);
@@ -358,7 +355,25 @@ final class Sandbox {
 
     // ---------------------------------------------------------------- tick
 
+    private static final boolean EXACT = ua.zentix.incoming.client.matter.MatterGame.ON && Boolean.getBoolean("incoming.matter.exact");
+    /** Client ticks, and the last of them the server has answered, where the matter engine runs exactly. */
+    private volatile long clientTicks, behind;
+    private static final java.lang.reflect.Field LAST_MS;
+    static {
+        try { LAST_MS = net.minecraft.client.DeltaTracker.Timer.class.getDeclaredField("lastMs"); LAST_MS.setAccessible(true); }
+        catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+    }
+
+    /** A frame with the matter engine's exact steps moves the game by a tick, however long it took to draw. */
+    private static void lockstep(Minecraft mc) {
+        if (!ua.zentix.incoming.client.matter.MatterGame.exact()) return;
+        org.lwjgl.opengl.GL11.glFinish();
+        try { LAST_MS.setLong(mc.getTimer(), net.minecraft.Util.getMillis() - (long) mc.level.tickRateManager().millisecondsPerTick()); }
+        catch (IllegalAccessException e) { throw new IllegalStateException(e); }
+    }
+
     private void onTick(ClientTickEvent.Post e) {
+        clientTicks++;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;
         if (reloading && reloaded && mc.getOverlay() == null && !mc.isPaused()) {
@@ -1723,6 +1738,7 @@ final class Sandbox {
     private void onFrame(RenderFrameEvent.Post e) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || !ready) return;
+        lockstep(mc);
         float partial = e.getPartialTick().getGameTimeDeltaPartialTick(true);
         if (overlay) drawOverlay(mc, partial);
         long now = System.nanoTime();

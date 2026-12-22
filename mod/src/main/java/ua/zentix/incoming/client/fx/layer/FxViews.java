@@ -18,6 +18,7 @@ import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.far.FarRenderer;
 import ua.zentix.incoming.client.far.SmokeRibbons;
 import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
+import ua.zentix.incoming.client.matter.MatterPass;
 import ua.zentix.incoming.client.nuclear.NukeLight;
 import ua.zentix.incoming.client.render.PlumeRenderer;
 
@@ -259,17 +260,18 @@ public final class FxViews {
         final SmokeRibbons.ViewState puffs = new SmokeRibbons.ViewState();
         final PlumeRenderer.ViewState plumes = new PlumeRenderer.ViewState();
         final NukeLight.ViewState light = new NukeLight.ViewState();
+        final MatterPass.ViewState matter = new MatterPass.ViewState();
 
         void swap() {
             timing.swap(); flight.swap(); blasts.swap();
             depth.swap(); pall.swap(); half.swap(); bloom.swap(); heat.swap(); air.swap(); solids.swap();
-            layer.swap(); water.swap(); grid.swap(); far.swap(); puffs.swap(); plumes.swap(); light.swap();
+            layer.swap(); water.swap(); grid.swap(); far.swap(); puffs.swap(); plumes.swap(); light.swap(); matter.swap();
         }
 
         void close() {
             timing.close();
             depth.close(); pall.close(); half.close(); bloom.close(); heat.close(); air.close(); solids.close();
-            layer.close(); water.close();
+            layer.close(); water.close(); matter.close();
         }
     }
 }

@@ -8,8 +8,10 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.TickTime;
 import ua.zentix.incoming.client.fx.BlastSource;
 import ua.zentix.incoming.client.fx.BlastTime;
+import ua.zentix.incoming.client.fx.layer.PallPass;
 import ua.zentix.incoming.client.fx.plume.Motor;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
+import ua.zentix.incoming.client.matter.source.Breach;
 import ua.zentix.incoming.client.matter.source.Buried;
 import ua.zentix.incoming.client.matter.blocks.ClientGas;
 import ua.zentix.incoming.client.matter.source.Burst;
@@ -24,6 +26,7 @@ import ua.zentix.incoming.client.matter.source.NuclearHaze;
 import ua.zentix.incoming.client.matter.source.Shape;
 import ua.zentix.incoming.client.matter.source.WaterBurst;
 import ua.zentix.incoming.client.nuclear.ClientNuclear;
+import ua.zentix.incoming.client.nuclear.NukePall;
 import ua.zentix.incoming.client.nuclear.PallField;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.util.Wind;
@@ -58,9 +61,6 @@ public final class MatterGame {
     /** Checks: every step is taken and waited for, however slow the frame. */
     private static final boolean EXACT = Boolean.getBoolean("incoming.matter.exact");
 
-    /** Checks: steps are being taken; the sandbox's server waits, or its clock runs away from a slow renderer. */
-    public static volatile boolean stepping;
-
     private static final class Strike {
         final MatterSource source; final @Nullable CloudModel model; final Vec3 at; final double ground; final long born, seed; final ClientLevel level = Minecraft.getInstance().level;
         /** Age now, s, where the event has a clock of its own (a detonation's follows the server's); NaN when it has forgotten it. */
@@ -83,6 +83,8 @@ public final class MatterGame {
     /** Detonations the engine has already: a sync names them again. */
     private static final Map<Integer, ClientLevel> NUCLEAR = new HashMap<>();
     static @Nullable MatterEngine engine;
+    /** The setting's when the engine was made; a new one is taken when the air is clean. */
+    private static int bricks;
     private static @Nullable GameBlocks blocks;
     private static @Nullable ClientLevel world;
     static int originX, originZ;
@@ -158,12 +160,20 @@ public final class MatterGame {
     /** A nuclear detonation: the haze blanket of its wave and of its fires, by its own clock. The mushroom is not the engine's yet. */
     public static void nuclear(Detonation d) {
         if (!ON) return;
+        if (NukePall.quality() == PallPass.Quality.OFF) return;
         ClientLevel level = Minecraft.getInstance().level;
         if (level == NUCLEAR.put(d.id(), level)) return;
         Vec3 at = new Vec3(d.burst().x, d.groundY(), d.burst().z); double age = ClientNuclear.age(d.id()); int before = STRIKES.size();
         add(NuclearHaze.wave(d), at, d.groundY(), Math.round(20 * age), d.seed());
         if (d.fires()) add(NuclearHaze.fires(PallField.parcels(d), d.scale()), at, d.groundY(), Math.round(20 * age), d.seed());
         for (Strike s : STRIKES.subList(Math.min(before, STRIKES.size()), STRIKES.size())) s.clock = () -> ClientNuclear.age(d.id());
+    }
+
+    /** Masonry broken by detonation {@code id}'s wave: {@code kg} of dust from a heap of half-size {@code radius}; times are s of the detonation's age, {@code way}: of the air. */
+    public static void breach(int id, net.minecraft.world.level.block.state.BlockState wall, Vec3 at, double kg, double radius, double arrival, double phase, double wayX, double wayZ) {
+        double age = ClientNuclear.age(id); int before = STRIKES.size();
+        if (ON) add(Breach.of(GameBlocks.kind(wall), kg, radius, arrival, phase, wayX, wayZ, at.hashCode()), at, at.y, Math.round(20 * age), at.hashCode());
+        if (STRIKES.size() > before) STRIKES.getLast().clock = () -> ClientNuclear.age(id);
     }
 
     /** What a motor's jet does to the ground during one tick; {@code v}: of the nozzle, blocks a tick; {@code late}: ticks since. */
@@ -182,26 +192,28 @@ public final class MatterGame {
         blocks = null; ClientGas.close();
     }
 
+    /** Checks: matter is there and every step of it is taken, however slow: the sandbox moves the game by frames. */
+    public static boolean exact() { return EXACT && wants(); }
+
     static boolean wants() { return ON && (!STRIKES.isEmpty() || engine != null && engine.bricksInUse() > 0); }
 
     private static final double[] LIGHT = new double[4];
 
     /** Fireballs that light the matter: a white wall at noon is 1. */
-    static List<MatterPicture.Ball> lights() {
+    static List<MatterPicture.Ball> lights(double exposure) {
         List<MatterPicture.Ball> out = new ArrayList<>();
         for (Strike s : STRIKES) {
             double age = start + engine.time() - s.born / 20.;
             if (s.model == null || age < 0 || !s.model.ready()) continue;
             float r = (float) s.model.ballRadius(age); if (r <= 0) continue;
             s.model.emittedLight(age, LIGHT);
-            out.add(new MatterPicture.Ball((float) (s.at.x + s.model.driftX(age) - originX), (float) (s.ground + s.model.ballHeight(age)), (float) (s.at.z + s.model.driftZ(age) - originZ), r, (float) LIGHT[0], (float) LIGHT[1], (float) LIGHT[2]));
+            out.add(new MatterPicture.Ball((float) (s.at.x + s.model.driftX(age) - originX), (float) (s.ground + s.model.ballHeight(age)), (float) (s.at.z + s.model.driftZ(age) - originZ), r, (float) (LIGHT[0] * exposure), (float) (LIGHT[1] * exposure), (float) (LIGHT[2] * exposure)));
         }
         return out;
     }
 
     /** Brings the matter to this frame's moment. */
     static void advance(ClientLevel level, Vec3 eye, float partial) {
-        stepping = EXACT;
         if (world != level) {      // another dimension: its matter stays there
             if (engine != null) { engine.close(); engine = null; }
             blocks = null; world = level; idle = true; STRIKES.removeIf(s -> s.level != level);
@@ -210,8 +222,9 @@ public final class MatterGame {
         double now = TickTime.at(BlastTime.ticks(), partial) / 20;
         // never while an event waits for its first matter (a fall, a delay): it would wait for ever
         if (engine == null || idle) {
+            if (engine != null && bricks != Integer.getInteger("incoming.matter.bricks", MatterCost.Level.now().bricks())) { engine.close(); engine = null; }
             originX = (int) Math.floor(eye.x / 1024) * 1024; originZ = (int) Math.floor(eye.z / 1024) * 1024;
-            if (engine == null) { blocks = new GameBlocks(EXACT); engine = new MatterEngine(Integer.getInteger("incoming.matter.bricks", 512), blocks); engine.wait = EXACT; }
+            if (engine == null) { blocks = new GameBlocks(EXACT); bricks = Integer.getInteger("incoming.matter.bricks", MatterCost.Level.now().bricks()); engine = new MatterEngine(bricks, blocks); engine.wait = EXACT; }
             double first = now;
             for (Strike s : STRIKES) first = Math.min(first, now - s.age(now, now));
             start = Math.max(first, now - PAST) - engine.end(); past = now - first > 1;
@@ -221,7 +234,7 @@ public final class MatterGame {
         // a joiner's past runs on coarse cells, unseen, a few steps a frame; a stall of the game is let go instead
         if (past && now - start - engine.end() < 2 * STEP) past = false;
         else if (!past && now - start - engine.end() > 1 && !EXACT) start = now - engine.end() - STEP;
-        engine.law.finest = past ? 2 : 0; float step = past ? 2 * STEP : STEP; int most = past ? 10 : MOST;
+        engine.law.angle = MatterPass.cost().angle(MatterCost.Level.now()); engine.law.finest = past ? 2 : 0; float step = past ? 2 * STEP : STEP; int most = past ? 10 : MOST;
         shown = past ? 0 : Math.min(1, shown + (float) Math.max(0, now - lastNow)); lastNow = now;
         for (int k = 0; (EXACT || k < most) && start + engine.end() + step <= now + 1e-6; k++) {
             List<Release> in = new ArrayList<>(); double t = start + engine.end();
