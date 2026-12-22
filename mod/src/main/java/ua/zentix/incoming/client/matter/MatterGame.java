@@ -11,6 +11,7 @@ import ua.zentix.incoming.client.fx.BlastTime;
 import ua.zentix.incoming.client.fx.plume.Motor;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.client.matter.source.Breach;
+import ua.zentix.incoming.client.matter.source.Amounts;
 import ua.zentix.incoming.client.matter.source.Buried;
 import ua.zentix.incoming.client.matter.blocks.ClientGas;
 import ua.zentix.incoming.client.matter.source.Burst;
@@ -169,6 +170,16 @@ public final class MatterGame {
         double age = ClientNuclear.age(id); int before = STRIKES.size();
         if (ON) add(Breach.of(GameBlocks.kind(wall), kg, radius, arrival, phase, wayX, wayZ, at.hashCode()), at, at.y, Math.round(20 * age), at.hashCode());
         if (STRIKES.size() > before) STRIKES.getLast().clock = () -> ClientNuclear.age(id);
+    }
+
+    /** A small billow blown out at once: {@code area} m² of white smoke in a ball of radius {@code r}, leaving at {@code v} m/s. */
+    public static void puff(Vec3 at, double area, double r, Vec3 v, long seed) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (!ON || level == null) return;
+        double held = 4 / 3. * Math.PI * r * r * r;
+        Amounts a = Amounts.matter(0, 0, 0, area).plus(Amounts.push(held * v.x, held * v.y, held * v.z));
+        add(new MatterSource(List.of(Emitter.steady(a, 0, STEP, Shape.ball(0, 0, 0, r), Ground.STONE, .5, seed)), null), at,
+                level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(at.x), (int) Math.floor(at.z)), 0, seed);
     }
 
     /** What a motor's jet does to the ground during one tick; {@code v}: of the nozzle, blocks a tick; {@code late}: ticks since. */
