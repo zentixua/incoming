@@ -1,8 +1,10 @@
 package ua.zentix.incoming.client.matter;
 
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -11,6 +13,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import net.minecraft.world.level.material.MapColor;
 import ua.zentix.incoming.client.map.TerrainTiles;
+import ua.zentix.incoming.client.far.GroundChanges;
 import ua.zentix.incoming.client.matter.blocks.ClientGas;
 import ua.zentix.incoming.client.matter.blocks.GasBricks;
 import ua.zentix.incoming.client.matter.source.Ground;
@@ -24,7 +27,7 @@ import java.util.concurrent.locks.LockSupport;
 
 /**
  * The game's blocks for the engine: what {@link GasBricks} read of the client's chunks, moved to the engine's origin. A brick not
- * read yet stands on the first surface of each column until its blocks arrive, a frame or two later. Render thread.
+ * read yet stands on the first surface of each column until a step after its blocks arrived. Render thread.
  */
 final class GameBlocks implements MatterBlocks {
     /** Time a frame gives to reading blocks, ns. */
@@ -35,20 +38,20 @@ final class GameBlocks implements MatterBlocks {
     private GasBricks bricks;
     private int originX, originZ;
     private Vec3 eye = Vec3.ZERO;
-    /** Surface where no chunk is loaded, for estimates: that of the last strike. */
-    int ground;
     private final Set<GasBricks.Brick> read = new LinkedHashSet<>();
     private final BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
     private LevelChunk chunk;
     private int chunkX = Integer.MIN_VALUE, chunkZ;
-    /** Surface of the absent chunk column looked up last. */
-    private int[] far;
+    /** Surfaces of absent chunk columns, 4 × 4 each, as known at {@link #farAt}: a wave asks for thousands at once. */
+    private final Long2ObjectOpenHashMap<int[]> far = new Long2ObjectOpenHashMap<>();
+    private long farAt = -1;
 
     GameBlocks(boolean exact) { this.exact = exact; }
 
     /** A frame begins; the origin moves by whole bricks of every level, and only while the engine holds none. */
     void frame(ClientLevel level, int originX, int originZ, Vec3 eye) {
         this.level = level; this.originX = originX; this.originZ = originZ; this.eye = eye; bricks = ClientGas.open(level); chunkX = Integer.MIN_VALUE;
+        if (farAt != GroundChanges.head()) { far.clear(); farAt = GroundChanges.head(); }
         bricks.take(read::add);
         while (exact && bricks.pending() > 0) await();
     }
@@ -62,21 +65,21 @@ final class GameBlocks implements MatterBlocks {
     private static int shift(int origin, int l) { return origin / (int) (MatterGrid.ACROSS[l] * 16); }
 
     private LevelChunk chunk(int cx, int cz) {
-        if (cx != chunkX || cz != chunkZ) { chunk = level.getChunkSource().getChunkNow(cx, cz); chunkX = cx; chunkZ = cz; far = null; }
+        if (cx != chunkX || cz != chunkZ) { chunk = level.getChunkSource().getChunkNow(cx, cz); chunkX = cx; chunkZ = cz; }
         return chunk;
     }
 
     private int top(int x, int z) {
         LevelChunk c = chunk(x >> 4, z >> 4);
-        return c == null ? ground : c.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x & 15, z & 15) + 1;
+        if (c != null) return c.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x & 15, z & 15) + 1;
+        long at = ChunkPos.asLong(x >> 4, z >> 4); int[] g = far.get(at);
+        if (g == null) far.put(at, g = ClientGas.ground(level, x >> 4, z >> 4));
+        return g[(z & 15) >> 2 << 2 | (x & 15) >> 2];
     }
 
     @Override
     public float height(float x, float z) {
-        int bx = (int) Math.floor(x) + originX, bz = (int) Math.floor(z) + originZ;
-        if (chunk(bx >> 4, bz >> 4) != null) return top(bx, bz);
-        if (far == null) far = ClientGas.ground(level, bx >> 4, bz >> 4);
-        return far[(bz & 15) >> 2 << 2 | (bx & 15) >> 2];
+        return top((int) Math.floor(x) + originX, (int) Math.floor(z) + originZ);
     }
 
     @Override
