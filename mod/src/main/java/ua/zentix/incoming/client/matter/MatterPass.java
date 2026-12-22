@@ -89,6 +89,7 @@ public final class MatterPass {
         } catch (RuntimeException x) {
             failed = true; Incoming.LOG.error("[matter] off", x);
         } finally {
+            if (MatterGame.stepping) { GL11.glFinish(); MatterGame.stepping = false; }
             for (int i = 0; i < VOLUMES; i++) { GL13.glActiveTexture(GL13.GL_TEXTURE0 + i); GL11.glBindTexture(GL12.GL_TEXTURE_3D, volumes[i]); if (i < FLATS) GL11.glBindTexture(GL11.GL_TEXTURE_2D, flats[i]); }
             for (int i = 0; i < IMAGES; i++) GL42.glBindImageTexture(i, 0, 0, false, 0, GL15.GL_READ_ONLY, GL30.GL_RGBA16F);
             GL13.glActiveTexture(unit);
