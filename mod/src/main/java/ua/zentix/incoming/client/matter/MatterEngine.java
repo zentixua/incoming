@@ -30,11 +30,13 @@ public final class MatterEngine {
     public static final class Law {
         /** World wind at {@link #windHeight} above {@link #ground}, m/s. */
         public float windX, windZ, windHeight = 10, ground;
-        public float confinement = 0, dustWeight = .03f, fall = (float) ua.zentix.incoming.client.matter.source.Grains.COARSE_SETTLE, stable = 1.5e-4f, cooling = .02f;
+        public float confinement = 0, dustWeight = .03f, fall = (float) ua.zentix.incoming.client.matter.source.Grains.COARSE_SETTLE, stable = 1.5e-4f;
+        /** Heat radiated by hot matter, by its buoyancy, 1/s per m/s²: none, the sources give what is left after radiation. */
+        public float cooling;
         /** Fall of thrown grains, m/s: millimetre soil and drops (est.; 1 mm falls at 4–7 m/s). */
         public float drop = 5;
-        /** Seconds in which clean air, and air with matter, return to the world wind. */
-        public float calmClean = 6, calmMatter = 60;
+        /** Seconds in which clean air, and air with matter, return to the world wind (est.): sooner, the air a cloud carries round itself holds it down. */
+        public float calmClean = 60, calmMatter = 60;
         public int sweeps = 5;
         public float over = 1.5f;
         /** Optical depth of a cell below which matter is not worth a brick, and buoyancy likewise. */
