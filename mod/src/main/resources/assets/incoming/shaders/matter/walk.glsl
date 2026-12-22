@@ -21,3 +21,6 @@ bool walk(vec3 p, int L, float faint, inout int b, out int l, out vec3 lo, out v
     }
     return true;
 }
+// Where the ray leaves the eighth, by its three far faces and the way t it has come. A face at or behind t is passed already: hundreds
+// of metres from the origin a millimetre along a face rounds back onto it, and the ray would leave the same eighth for ever.
+float ahead(vec3 ex, float t) { ex += vec3(lessThanEqual(ex, vec3(t))) * 1e9; return min(ex.x, min(ex.y, ex.z)); }

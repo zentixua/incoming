@@ -169,6 +169,7 @@ final class LabScenes {
         float[] c = switch (name) {
             case "near" -> house ? new float[]{8, 20, -38, 8, 4, 0, 60} : new float[]{14, 2, -21, 0, 12, 0, 70};
             case "mid" -> house ? new float[]{-20, 12, -86, 10, 6, 0, 45} : new float[]{0, 2, -90, 4, 32, 0, 60};
+            case "axis" -> new float[]{.5f, 14, -90, .5f, 25, 0, 60};      // the middle column looks exactly along an axis
             case "hill" -> new float[]{0, 60, -2500, 0, 60, 0, 70};
             case "field" -> new float[]{0, 2, -1200, 0, 60, 0, 70};
             case "far" -> new float[]{60, 4, -500, 0, 45, 0, 24};
