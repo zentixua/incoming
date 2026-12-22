@@ -1,5 +1,7 @@
 package ua.zentix.incoming.client.fx.smoke;
 
+import net.minecraft.world.phys.Vec3;
+import ua.zentix.incoming.client.matter.MatterGame;
 import ua.zentix.incoming.util.Air;
 
 import java.util.ArrayList;
@@ -142,6 +144,11 @@ public final class Wisps implements SmokeGrid.Source {
 
         /** A wisp of this spec at (x, y, z) in {@code to}, born now, in air {@code air}. */
         public void add(Wisps to, double x, double y, double z, Air air) {
+            if (MatterGame.ON && !water) {      // pressure fog comes and goes with the pressure: it is no matter the air carries
+                double sigma = (size0 + size1) / 2 / HALF_PER_SIGMA;
+                MatterGame.puff(new Vec3(x, y, z), -Math.log(1 - Math.min(alpha, MOST_OPACITY)) * 2 * Math.PI * sigma * sigma, size0, new Vec3(vx, vy, vz).scale(20), to.seed + ++to.nextId);
+                return;
+            }
             double push = wind == 0 || drag >= 1 ? 0 : air.speed(y) / 20 * wind * (1 - drag) / drag;
             double born = SmokeGrid.seconds(0) * 20;
             to.wisps.add(new Wisp(to.nextId++, born, x, y, z, vx, vy, vz, air.wind().x() * push, -gravity, air.wind().z() * push, drag,

@@ -30,7 +30,7 @@ public record Emitter(Amounts total, List<Key> keys, Ground dust, double uneven,
     }
 
     /** Release at an even rate from {@code from} to {@code until}, s, out of a shape that stays. */
-    static Emitter steady(Amounts total, double from, double until, Shape shape, Ground dust, double uneven, long seed) {
+    public static Emitter steady(Amounts total, double from, double until, Shape shape, Ground dust, double uneven, long seed) {
         return new Emitter(total, List.of(new Key(from, 0, shape), new Key(until, 1, shape)), dust, uneven, seed);
     }
 

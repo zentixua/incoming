@@ -295,7 +295,8 @@ public final class NearLitter {
      */
     private static boolean dust(ClientLevel level, LocalLitter.Lift lift, BlockState cover, double x, double y, double z, double ox, double oz,
                                 int delay, RandomSource rnd) {
-        if (!(lift.massKgPerM2() > 0)) return false;
+        // the matter engine's wave lifts this dust
+        if (ua.zentix.incoming.client.matter.MatterGame.ON || !(lift.massKgPerM2() > 0)) return false;
         float size = PUFF_MIN + (PUFF_MAX - PUFF_MIN) * rnd.nextFloat();
         float alpha = dustAlpha(lift.massKgPerM2(), size);
         if (alpha < PUFF_SEEN) return false;
