@@ -3,9 +3,8 @@
 // Shadow of the matter: along the sun through a square of width 2 w across it. First and last matter on the way and its depth.
 layout(local_size_x = 8, local_size_y = 8) in;
 layout(rgba16f, binding = 0) uniform writeonly image2D O;
-layout(binding = 2) uniform sampler3D S;
-layout(binding = 3) uniform sampler3D S2;
-float dense(vec3 at) { vec4 v = textureLod(S, at, 0.), w = textureLod(S2, at, 0.); return v.x + v.y + v.z + w.x + w.y; }
+layout(binding = 2) uniform sampler3D S;    // look.csh
+float dense(vec3 at) { return textureLod(S, at, 0.).w; }
 uniform vec4 AT; uniform vec3 SUN, SU, SV; uniform float SIZE;
 #define READ(n)
 #include walk

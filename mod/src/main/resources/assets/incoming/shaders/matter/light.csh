@@ -9,9 +9,8 @@
 layout(rgba16f, binding = 0) uniform writeonly image3D LIGHT;
 layout(rgba16f, binding = 1) uniform writeonly image3D GLOW;
 layout(rgba16f, binding = 2) uniform writeonly image3D FLOW;
-layout(binding = 2) uniform sampler3D S;
-layout(binding = 3) uniform sampler3D S2;
-float dense(vec3 at) { vec4 v = textureLod(S, at, 0.), w = textureLod(S2, at, 0.); return v.x + v.y + v.z + w.x + w.y; }
+layout(binding = 2) uniform sampler3D S;    // look.csh
+float dense(vec3 at) { return textureLod(S, at, 0.).w; }
 layout(binding = 8) uniform sampler3D LIT;
 layout(binding = 9) uniform sampler3D GLOWN;
 layout(binding = 10) uniform sampler3D FLOWN;
@@ -41,7 +40,7 @@ float depth(vec3 p, vec3 d, int L, int PER, int N, float reach) {
         for (int i = 0; i < PER && t < reach; i++) {
             x = p + d * (t + .5 * s); int b = finest(l, x); t += s; READ(1);
             if (b < 0) { b0 = -1; continue; }
-            o += dense(atlas(b, x)) * s; READ(2);
+            o += dense(atlas(b, x)) * s; READ(1);
             ivec3 g = ivec3(floor(x / CELL[br[b].org.w]));
             if (b0 >= 0 && br[b0].org.w == br[b].org.w) {
                 float w = 1.;
@@ -82,7 +81,7 @@ void main() {
     }
     // the cells that touch the node and those a cell farther: a layer one cell thick is matter too
     for (int i = 0; i < 16; i++) { int b = bi; vec3 x = c + (vec3(oct(i & 7)) * 2. - 1.) * (i < 8 ? .5 : 1.5); if (locate(b, x)) m = max(m, dense((vec3(br[b].base.xyz) + 1. + x) / SZ)); }
-    READ(32);
+    READ(16);
     meet(bi, c, m);
     // a node inside blocks answers for the air beside it
     vec3 p = c;

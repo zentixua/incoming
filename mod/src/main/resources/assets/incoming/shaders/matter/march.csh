@@ -13,12 +13,11 @@ layout(rgba16f, binding = 1) uniform writeonly image2D OD;      // distance the 
 #endif
 layout(binding = 0) uniform sampler2D DIST;                     // depth of the world behind the pixel (reach.glsl)
 layout(binding = 1) uniform sampler3D A;                        // openness of the low faces; w: air, an even byte: apart from the parent's
-layout(binding = 2) uniform sampler3D S;
+layout(binding = 2) uniform sampler3D S;                        // look.csh: scattered back by colour, extinction
 layout(binding = 3) uniform sampler3D LIGHT;
 layout(binding = 8) uniform sampler3D GLOW;
 layout(binding = 9) uniform sampler3D FLOW;
-layout(binding = 10) uniform sampler3D S2;
-uniform vec3 EYE, SUN, SUNC, SKYC, DUSTC; uniform mat4 RAYS, PREV;  // -1..1 square to direction; place from the eye to last frame's
+uniform vec3 EYE, SUN, SUNC, SKYC; uniform mat4 RAYS, PREV;  // -1..1 square to direction; place from the eye to last frame's
 uniform vec4 PIX;                                               // size, angle of a pixel, frame number
 uniform vec4 JIT;                                               // place of the ray in its pixel, seconds since the last frame
 #include rays
@@ -93,16 +92,15 @@ void main() {
                 if (any(lessThan(c, vec3(-.5))) || any(greaterThan(c, vec3(16.5)))) { bb = finest(l, x); READ(1); if (bb < 0) continue; c = x / CELL[br[bb].org.w] - vec3(br[bb].org.xyz) * 16.; }
                 lc = nodeAt(bb, c);
             }
-            bool apart, far_; vec3 at_ = (vec3(br[bb].base.xyz) + 1. + within(bb, c, apart)) / SZ; vec4 a = textureLod(S, at_, 0.), a2 = textureLod(S2, at_, 0.); float e = a.x + a.y + a.z + a2.x + a2.y; READ(2);
+            bool apart, far_; vec3 at_ = (vec3(br[bb].base.xyz) + 1. + within(bb, c, apart)) / SZ; vec4 a = textureLod(S, at_, 0.); READ(1);
             vec4 li = textureLod(LIGHT, lc, 0.); READ(1);
             // one phase of the detail a sample, by its share: the past averages them, and only for a moment (two mixed blur)
             vec4 c0; if (fract(j + float(i) * .61803) < smoothstep(.3, .7, li.z)) { c0 = textureLod(C1, lc, 0.); } else { c0 = textureLod(C0, lc, 0.); } READ(1);
-            int up_ = br[bb].par; float k = DETAIL * c0.w, g = WIDE * min(k, 1.), dust = a.y + a.z + a2.y; vec3 tint = vec3(a2.zw, dust);      // the dust's red and blue, by its amount
+            int up_ = br[bb].par; float k = DETAIL * c0.w, g = WIDE * min(k, 1.);
             if (up_ >= 0 && g > .02 && !apart) {
-                vec3 ua = (vec3(br[up_].base.xyz) + 1. + within(up_, x / CELL[br[up_].org.w] - vec3(br[up_].org.xyz) * 16., far_)) / SZ; vec4 u = textureLod(S, ua, 0.); READ(1);
-                if (dust < .2 * (u.y + u.z)) { vec4 u2 = textureLod(S2, ua, 0.); tint = vec3(u2.zw, u.y + u.z + u2.y); READ(1); }
-                a = mix(a, u, g); e = a.x + a.y + a.z + a2.x + a2.y;
+                vec3 ua = (vec3(br[up_].base.xyz) + 1. + within(up_, x / CELL[br[up_].org.w] - vec3(br[up_].org.xyz) * 16., far_)) / SZ; a = mix(a, textureLod(S, ua, 0.), g); READ(1);
             }
+            float e = a.w;
             if (e * cell < 1e-5) { st = min(st * 1.6, most); continue; }
             // the light is known at places two cells apart: in dense matter the face the ray sees has that of the air before it, not of the dark inside
             if (fl.w * cell > .5 && T > .05) {
@@ -124,12 +122,10 @@ void main() {
                 // the billow's own shade: what the detail adds or takes on the way to the sun, a fold and no deeper however dense it is
                 float more = 0.; if (T * e0 * st > .01) { float n1 = billow(x0 + to, wa); more = min((broken(e, fl.w, n1, got, k) - e) * cell * 1.6, FOLD); }
                 float pit = max(-nz, 0.) * k * min(fl.w * cell, 1.5);
-                li.x = max(li.x + more, li.x * .25) + .9 * pit; li.y *= exp(-.25 * max(more, 0.) - .6 * pit); a *= e0 / e; a2 *= e0 / e; e = e0;
+                li.x = max(li.x + more, li.x * .25) + .9 * pit; li.y *= exp(-.25 * max(more, 0.) - .6 * pit); e = e0;
             }
 #endif
-            // dust by its own colour, green between red and blue; drops white
-            dust = a.y + a.z + a2.y; vec3 own = DUSTC; if (tint.z > 1e-6) { vec2 rb = clamp(tint.xy / tint.z, 0., .97); own = vec3(rb.x, sqrt(rb.x * rb.y), rb.y); }
-            vec3 al = (own * dust + vec3(.17, .16, .155) * a.x + vec3(.93) * a2.x) / e, sc = vec3(0), ap = al, gl = vec3(0); float am = 1., ex_ = 1.;
+            vec3 al = a.rgb / a.w, sc = vec3(0), ap = al, gl = vec3(0); float am = 1., ex_ = 1.;
             if (LIGHTS > 0) { gl = textureLod(GLOW, lc, 0.).rgb; READ(1); }
             for (int o = 0; o < 4; o++) { sc += am * ap * ph[o] * exp(-ex_ * li.x); am *= .78; ex_ *= .4; ap *= al; }
             vec3 ms = al / (1.25 - .25 * al);
