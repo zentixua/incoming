@@ -63,9 +63,13 @@ stays the trail ribbon: kilometres of a metre-wide trail would take the bricks o
 up to 2 s late gives at once what it has missed. An older one plays its past unseen on coarse cells: one that comes while that past still runs
 begins it again, one that comes after it, beside matter already shown, gives only what is left of it.
 
-What a strike throws stays on its side of the walls: a ball that moves away from its burst stops before the first full block on its way
-(`Release.held`), and goes on once that block is broken. A burst with full blocks every way round it within 24 m (est.) is shut in: it raises no
-dust outside and gives no gas, which would have nowhere to go (`MatterBlocks.shut`). The old fireball does not know rooms and still stands outside.
+What a strike throws stays on its side of the walls. A ball that rises from its burst stops under a roof (`Release.held`) and goes on once the
+roof is broken; a beam, an eave or the wall above a hole is no roof, the cloud goes round it (2 or 4 m, est.). Of 17 ways looked along from a
+burst, 14 ending at full blocks within 24 m make a building (est.; doors and windows allowed): its streams and skirt are born only where the
+burst's own place sees them, so none lie on the roof, what a skirt would raise beyond the walls is not raised, and the wave lifts nothing in the
+street. All 17 make a closed room: new gas has nowhere to go and waits. The server breaks walls some ticks after the burst; then the wave and
+the gas that waited come at once (`MatterBlocks.walls`, `Release.indoors`). Detonations are left out: their matter is born over kilometres. The
+old fireball does not know rooms and still stands outside.
 
 In a raid (over 6 strikes in 2 s) and beyond 400 m a crater's soil goes in one stream a class of speed.
 

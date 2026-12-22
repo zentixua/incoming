@@ -7,6 +7,8 @@ import ua.zentix.incoming.client.matter.source.Ground;
 import ua.zentix.incoming.client.matter.source.Shape;
 
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -58,18 +60,39 @@ class MatterBlocksTest {
         assertEquals(r, r.held(blocks((x, y, z) -> false), .5, -.02, .5));
     }
 
-    /** A wall in the way holds the ball only as long as it stands. */
+    /** The wall above a hole, a beam or an eave does not roof a cloud: the street is beside it. */
     @Test
-    void aBrokenWallLetsTheBallGo() {
-        Release r = ball(9, 1, 0);
-        assertTrue(r.held(blocks((x, y, z) -> x == 4), .5, 0, .5).x() < 4);
-        assertEquals(r, r.held(blocks((x, y, z) -> x == 4 && y > 3), .5, 0, .5));
+    void whatStandsAloneAboveHoldsNothing() {
+        Release r = ball(0, 20, 0);
+        assertEquals(r, r.held(blocks((x, y, z) -> z == 0 && y >= 3), .5, 1.5, .5), "a wall with a hole");
+        assertEquals(r, r.held(blocks((x, y, z) -> z == 0 && y == 3), .5, 0, .5), "a beam");
+        assertTrue(r.held(blocks((x, y, z) -> y == 5 && Math.abs(x) < 20 && Math.abs(z) < 20), .5, 0, .5).y() < 5, "a hall");
     }
 
     @Test
-    void onlyAClosedRoomShutsTheWaveIn() {
-        assertTrue(blocks(MatterBlocksTest::room).shut(.5, 0, .5));
-        assertFalse(blocks((x, y, z) -> room(x, y, z) && !(x > 4 && y < 2 && Math.abs(z) < 2)).shut(.5, 0, .5), "a door");
-        assertFalse(blocks((x, y, z) -> false).shut(.5, 0, .5), "open ground");
+    void doorsAndWindowsLeaveItABuilding() {
+        assertEquals(MatterBlocks.WAYS, blocks(MatterBlocksTest::room).walls(.5, 0, .5));
+        assertEquals(0, blocks((x, y, z) -> false).walls(.5, 0, .5));
+        int door = blocks((x, y, z) -> room(x, y, z) && !(x > 4 && y < 2 && Math.abs(z) < 2)).walls(.5, 0, .5);
+        assertTrue(door >= MatterBlocks.INSIDE && door < MatterBlocks.WAYS, "a door: " + door);
+        assertTrue(blocks((x, y, z) -> z == 0).walls(.5, 0, 1.5) < MatterBlocks.INSIDE, "a house front");
+        assertTrue(blocks((x, y, z) -> room(x, y, z) && y < 4).walls(.5, 0, .5) < MatterBlocks.INSIDE, "the roof is gone");
+    }
+
+    /** The place of impact may lie deep in a thin floor. */
+    @Test
+    void aBurstInTheFloorKnowsItsRoom() {
+        for (double y : new double[]{-.02, -.55, -1.2}) assertEquals(MatterBlocks.WAYS, blocks(MatterBlocksTest::room).walls(.5, y, .5), "at " + y);
+    }
+
+    /** Gas waits behind closed walls and leaves whole when they break; nothing else is touched. */
+    @Test
+    void pentGasLeavesWithTheWalls() {
+        Release r = ball(0, 1, 0).vented(30);
+        List<Release> shut = new ArrayList<>(List.of(r)), open = new ArrayList<>(List.of(r));
+        double pent = Release.indoors(shut, blocks(MatterBlocksTest::room), .5, 0, .5, 0);
+        assertEquals(30, pent); assertEquals(0, shut.getFirst().amounts().gas()); assertEquals(10, shut.getFirst().amounts().soot()); assertTrue(shut.getFirst().roofed());
+        assertEquals(0, Release.indoors(open, blocks((x, y, z) -> false), .5, 0, .5, pent));
+        assertEquals(60, open.getFirst().amounts().gas()); assertFalse(open.getFirst().roofed());
     }
 }

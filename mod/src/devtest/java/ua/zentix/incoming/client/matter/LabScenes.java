@@ -80,7 +80,7 @@ final class LabScenes {
         // a cruise missile's charge and fuel by default; the lab's ground is y = 0
         MatterSource source = set.containsKey("nuke") ? ua.zentix.incoming.client.matter.source.NuclearHaze.wave(f(set, "nuke", 15), f(set, "hob", 0), f(set, "hob", 0) == 0, 20000, f(set, "inner", 60)) : weapon != null ? strike(weapon, w.ground) : Burst.of(new Charge(kg, f(set, "carbon", 0), FuelPool.Fuel.JP10, f(set, "fuel", 0)), w.ground, f(set, "hob", 0), f(set, "fly", 0), 0, 0, (long) f(set, "seed", 5));
         { var t = source.total(); System.out.println(String.format("emitters give soot=%.0f fine=%.0f coarse=%.0f heat=%.0f gas=%.0f grains=%.0f", t.soot(), t.fine(), t.coarse(), t.heat(), t.gas(), t.grains())); if (source.wave() != null) { t = source.wave().total(w.ground); System.out.println(String.format("wave gives fine=%.0f coarse=%.0f out to %.0f m", t.fine(), t.coarse(), source.wave().outer())); } }
-        if (source.wave() != null && f(set, "wave", 1) > 0 && !w.shut(0, f(set, "hob", 0), 0)) e.wave(source.wave(), 0, 0, 0, 5);
+        if (source.wave() != null && f(set, "wave", 1) > 0 && w.walls(0, f(set, "hob", 0), 0) < MatterBlocks.INSIDE) e.wave(source.wave(), 0, 0, 0, 5);
         if (f(set, "cost", 0) > 0) e.cost = new java.util.TreeMap<>();
         boolean bench = f(set, "bench", 0) > 0; double[] spent = new double[5]; if (bench) { lab.width = 2560; lab.height = 1440; }
         double[] given = new double[6];
@@ -89,16 +89,18 @@ final class LabScenes {
         for (int k = 1; k < many; k++) { double r = f(set, "radius", 250) * Math.sqrt(random.nextDouble()), turn = random.nextDouble() * 2 * Math.PI; places[3 * k] = (float) (r * Math.cos(turn)); places[3 * k + 1] = (float) (r * Math.sin(turn)); places[3 * k + 2] = f(set, "over", 30) * k / many; }
         float[] shots = weapon != null ? new float[]{.5f, 1, 2, 4, 8, 15, 30, 60} : new float[]{.5f, 1, 2, 4, 6, 9, 15, 25, 40, 60}; int shot = 0, n = 0; long t0 = System.nanoTime();
         boolean again = false;
+        double[] pent = new double[many];
         while (e.time() < end + 1e-3) {
             // the first seconds need the short steps
             float dt = e.time() < calm ? first : 2 * first; List<Release> now = new ArrayList<>();
             for (int k = 0; k < many; k++) {
                 float x = places[3 * k], z = places[3 * k + 1], born = places[3 * k + 2], age = e.time() - born;
                 if (age + dt <= 0 || age > source.end()) continue;
+                List<Release> of = new ArrayList<>();
                 if (k > 0 && age < dt && source.wave() != null && f(set, "wave", 1) > 0) e.wave(source.wave(), x, z, e.time() - born, 5 + k);
-                for (Emitter m : source.emitters().subList((int) f(set, "e0", 0), (int) Math.min(f(set, "e1", 99), source.emitters().size()))) { Release r = Release.of(m, x, f(set, "hob", 0), z, Math.max(age, 0), age + dt); if (r != null) now.add(r.held(w, x, f(set, "hob", 0), z)); }
+                for (Emitter m : source.emitters().subList((int) f(set, "e0", 0), (int) Math.min(f(set, "e1", 99), source.emitters().size()))) { Release r = Release.of(m, x, f(set, "hob", 0), z, Math.max(age, 0), age + dt); if (r != null) of.add(r); }
+                pent[k] = Release.indoors(of, w, x, f(set, "hob", 0), z, pent[k]); now.addAll(of);
             }
-            if (w.shut(0, f(set, "hob", 0), 0)) now.replaceAll(Release::airless);
             for (Release r : now) { given[0] += r.amounts().soot(); given[1] += r.amounts().fine(); given[2] += r.amounts().coarse(); given[3] += r.amounts().heat(); given[4] += r.amounts().mist(); given[5] += r.amounts().grains(); }
             if (bench) org.lwjgl.opengl.GL11C.glFinish();
             long b0 = System.nanoTime(); e.step(dt, now); n++;
@@ -120,7 +122,7 @@ final class LabScenes {
             }
             if (scene.equals("cell") && n % 4 == 0) {
                 double[] h = e.held(new double[]{-4, 0, -4, 5, 4, 5}), k = e.held();
-                System.out.printf(Locale.ROOT, "in the room at %.2f s: soot %.4g of %.4g, given %.4g; fine %.4g of %.4g; heat %.4g of %.4g; its cells to level %.0f%n", e.time(), h[0], k[0], given[0], h[1], k[1], h[3], k[3], h[8]);
+                System.out.printf(Locale.ROOT, "in the room at %.2f s: soot %.4g of %.4g, given %.4g; fine %.4g of %.4g; heat %.4g of %.4g; coarse %.4g of %.4g, given %.4g; grains %.4g of %.4g, given %.4g; its cells to level %.0f%n", e.time(), h[0], k[0], given[0], h[1], k[1], h[3], k[3], h[2], k[2], given[2], h[5], k[5], given[5], h[8]);
             }
             if (!bench && many == 1 && n % 10 == 0) {
                 double[] h = e.held(); var lifted = source.wave() == null ? Amounts.NONE : source.wave().total(w.ground).times(f(set, "wave", 1));

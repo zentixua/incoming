@@ -85,6 +85,8 @@ public final class MatterGame {
         /** Age up to which its matter was given, s; NaN before the first step. */
         double given = Double.NaN;
         @Nullable Object wave;
+        /** Gas shut in by the walls round it, m³. */
+        double pent;
         Strike(MatterSource source, @Nullable CloudModel model, Vec3 at, double ground, long born, long seed) { this.source = source; this.model = model; this.at = at; this.ground = ground; this.born = born; this.seed = seed; }
 
         void by(int id) { detonation = id; clock = () -> ClientNuclear.age(id); }
@@ -234,7 +236,7 @@ public final class MatterGame {
     private static void again() {
         if (engine != null) { engine.close(); engine = null; }
         idle = true; past = false; STRIKES.removeIf(s -> s.clock != null); NUCLEAR.clear();
-        for (Strike s : STRIKES) { s.given = Double.NaN; s.wave = null; }
+        for (Strike s : STRIKES) { s.given = Double.NaN; s.wave = null; s.pent = 0; }
         for (ClientNuclear.Active a : ClientNuclear.detonations()) nuclear(a);
     }
 
@@ -311,6 +313,8 @@ public final class MatterGame {
     }
 
     /** Age from which an event first met at {@code age} gives its matter, s. */
+    private static boolean inside(Strike s) { return blocks.walls(s.at.x - originX, s.at.y, s.at.z - originZ) >= MatterBlocks.INSIDE; }
+
     static double from(double age) { return age > LATE ? age : 0; }
 
     /** Brings the matter to this frame's moment. */
@@ -322,7 +326,7 @@ public final class MatterGame {
         double now = TickTime.at(BlastTime.ticks(), partial) / 20;
         // a joiner's events come over many ticks: one older than the unseen past has got to begins that past again
         if (past && engine != null && STRIKES.stream().anyMatch(s -> Double.isNaN(s.given) && s.age(start + engine.end(), now) > LATE)) {
-            engine.close(); engine = null; for (Strike s : STRIKES) { s.given = Double.NaN; s.wave = null; }
+            engine.close(); engine = null; for (Strike s : STRIKES) { s.given = Double.NaN; s.wave = null; s.pent = 0; }
         }
         // a joiner's events come before the ground round it does
         if (engine == null && STRIKES.stream().anyMatch(s -> s.age(now, now) > 1) && !around(level, eye)) { if (waited == 0) waited = now; if (now - waited < PATIENCE) return; }
@@ -355,18 +359,21 @@ public final class MatterGame {
                     s.given = from(age);
                     GroundWave wave = s.source.wave(); Vec3 way = Vec3.ZERO;
                     if (wave != null && age >= wave.end()) { wave = s.left == null ? null : s.left.apply(age); if (wave != null && !wave.gives(Waves.SEEN)) wave = null; if (wave != null) way = carried(level, age); }
-                    if (wave != null && (s.clock != null || !blocks.shut(s.at.x - originX, s.at.y, s.at.z - originZ))) s.wave = engine.wave(wave, (float) (s.at.x + way.x - originX), (float) (s.at.z + way.z - originZ), s.given, s.seed);
+                    if (wave != null && (s.clock != null || !inside(s))) s.wave = engine.wave(wave, (float) (s.at.x + way.x - originX), (float) (s.at.z + way.z - originZ), s.given, s.seed);
                 }
+                // the server breaks the walls some ticks after the burst: then the wave is out, and what it has missed comes at once
+                else if (s.wave == null && s.clock == null && s.source.wave() != null && age < Math.min(LATE, s.source.wave().end()) && !inside(s)) s.wave = engine.wave(s.source.wave(), (float) (s.at.x - originX), (float) (s.at.z - originZ), 0, s.seed);
                 // neither a clock that waits for the server nor a stall of the game loses or repeats anything
                 if (until <= s.given) { if (s.wave != null) engine.wave(s.wave, s.given, step); continue; }
                 engine.law.ground = (float) s.ground;
                 // a detonation's matter is born over kilometres, by its own laws; what a strike throws stays on its side of the walls
-                double x = s.at.x - originX, z = s.at.z - originZ; int first = in.size();
+                double x = s.at.x - originX, z = s.at.z - originZ; List<Release> of = new ArrayList<>();
                 for (Emitter e : s.source.emitters()) {
                     Release r = s.burning == null ? Release.of(e, x, s.at.y, z, s.given, until) : Release.of(e, x, s.at.y, z, s.burning.applyAsDouble(s.given), s.burning.applyAsDouble(until), until - s.given);
-                    if (r != null) in.add(s.clock != null ? r : r.held(blocks, x, s.at.y, z));
+                    if (r != null) of.add(r);
                 }
-                if (s.clock == null && in.size() > first && blocks.shut(x, s.at.y, z)) in.subList(first, in.size()).replaceAll(Release::airless);
+                if (s.clock == null) s.pent = Release.indoors(of, blocks, x, s.at.y, z, s.pent);
+                in.addAll(of);
                 if (s.wave != null) engine.wave(s.wave, until, step);
                 s.given = until;
             }

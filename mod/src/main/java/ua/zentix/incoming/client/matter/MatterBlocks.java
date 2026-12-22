@@ -38,17 +38,39 @@ public interface MatterBlocks {
     /** Way along one axis to the next block's face. */
     private static double next(double a, double d) { return d == 0 ? Double.POSITIVE_INFINITY : ((d > 0 ? Math.floor(a) + 1 : Math.floor(a)) - a) / d; }
 
-    /** Farthest wall that still shuts a burst in, m (est.): a hall, not a street. */
-    double HALL = 24;
+    /** Farthest wall that still shuts a burst in, m (est.): a hall, not a street. Deepest a burst lies in the floor it hit, m. */
+    double HALL = 24, DEEP = 3;
+    /** Ways looked along from a burst, and how many of them end at a wall in a building with doors and windows (est.). */
+    int WAYS = 17, INSIDE = 14;
 
-    /** Full blocks stand every way from the place: the sides, up and the corners between. What bursts there raises no dust outside. */
-    default boolean shut(double x, double y, double z) {
+    /**
+     * How many of {@link #WAYS} from the place, the sides, up and the corners between, end at a full block: {@link #INSIDE} is a building, whose
+     * burst raises no dust in the street; all of them a closed room.
+     */
+    default int walls(double x, double y, double z) {
+        int bx = (int) Math.floor(x), bz = (int) Math.floor(z), n = 0; double from = y + .5;
+        while (from < y + DEEP && full(bx, (int) Math.floor(from), bz)) from++;
         for (int i = -1; i <= 1; i++) for (int j = 0; j <= 1; j++) for (int k = -1; k <= 1; k++) {
             if (i == 0 && j == 0 && k == 0) continue;
             double s = HALL / Math.sqrt(i * i + j * j + k * k);
-            if (way(x, y + .5, z, x + s * i, y + .5 + s * j, z + s * k) == Double.POSITIVE_INFINITY) return false;
+            if (way(x, from, z, x + s * i, from + s * j, z + s * k) != Double.POSITIVE_INFINITY) n++;
         }
-        return true;
+        return n;
+    }
+
+    /** Way round a beam, an eave or the wall above a hole, m (est.). */
+    double[] ROUND = {2, 4};
+
+    /** From a to the height of b above it the air is open, straight or a step aside: a cloud goes round what does not roof it. */
+    default boolean rises(double ax, double ay, double az, double bx, double by, double bz) {
+        if (way(ax, ay, az, bx, by, bz) == Double.POSITIVE_INFINITY) return true;
+        for (double r : ROUND) for (int i = -1; i <= 1; i++) for (int k = -1; k <= 1; k++) {
+            if (i == 0 && k == 0) continue;
+            double s = r / Math.sqrt(i * i + k * k), x = ax + s * i, z = az + s * k;
+            if (way(ax, ay, az, x, ay, z) == Double.POSITIVE_INFINITY && !full((int) Math.floor(x), (int) Math.floor(ay), (int) Math.floor(z))
+                    && way(x, ay, z, x + bx - ax, by, z + bz - az) == Double.POSITIVE_INFINITY) return true;
+        }
+        return false;
     }
 
     /** Every cell of the brick is closed: the engine keeps no brick there. */
