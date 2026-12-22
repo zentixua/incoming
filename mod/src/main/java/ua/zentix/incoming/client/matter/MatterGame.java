@@ -11,6 +11,7 @@ import ua.zentix.incoming.client.fx.BlastTime;
 import ua.zentix.incoming.client.fx.plume.Motor;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.client.matter.source.Buried;
+import ua.zentix.incoming.client.matter.blocks.ClientGas;
 import ua.zentix.incoming.client.matter.source.Burst;
 import ua.zentix.incoming.client.matter.source.Charge;
 import ua.zentix.incoming.client.matter.source.Collapse;
@@ -151,6 +152,7 @@ public final class MatterGame {
     public static void reset() {
         STRIKES.clear(); shown = 1; idle = true;
         if (engine != null) { engine.close(); engine = null; }
+        blocks = null; ClientGas.close();
     }
 
     static boolean wants() { return ON && (!STRIKES.isEmpty() || engine != null && engine.bricksInUse() > 0); }
@@ -176,12 +178,12 @@ public final class MatterGame {
         // never while an event waits for its first matter (a fall, a delay): it would wait for ever
         if (engine == null || idle) {
             originX = (int) Math.floor(eye.x / 1024) * 1024; originZ = (int) Math.floor(eye.z / 1024) * 1024;
-            if (engine == null) { blocks = new GameBlocks(); blocks.ground = last; engine = new MatterEngine(Integer.getInteger("incoming.matter.bricks", 512), blocks); engine.wait = EXACT; }
+            if (engine == null) { blocks = new GameBlocks(EXACT); blocks.ground = last; engine = new MatterEngine(Integer.getInteger("incoming.matter.bricks", 512), blocks); engine.wait = EXACT; }
             double first = now;
             for (Strike s : STRIKES) first = Math.min(first, s.born / 20.);
             start = Math.max(first, now - PAST) - engine.end(); past = now - first > 1;
         }
-        blocks.level = level; blocks.originX = originX; blocks.originZ = originZ;
+        blocks.frame(level, originX, originZ, eye);
         Wind w = Wind.at(level.getGameTime());
         engine.law.windX = (float) (w.x() * w.speed() * .45); engine.law.windZ = (float) (w.z() * w.speed() * .45);
         engine.eye((float) (eye.x - originX), (float) eye.y, (float) (eye.z - originZ));
@@ -205,6 +207,7 @@ public final class MatterGame {
             engine.begin(step, in); if (EXACT || past) engine.work(1);
             if (EXACT) { org.lwjgl.opengl.GL11.glFinish(); ua.zentix.incoming.Incoming.LOG.info("[matter] step to {} of {}: {} ms, {} bricks", engine.end(), now - start, (System.nanoTime() - before) / 1_000_000, engine.bricksInUse()); }
         }
+        blocks.read();
         stepping = false;
         // the works of a step are shared by the frames until the next one is due; the matter moves on with its velocity meanwhile
         engine.work((now - start - engine.end()) / step);

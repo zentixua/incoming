@@ -99,6 +99,7 @@ final class MatterGrid {
         if (b.parent != null) { b.parent.child[b.octant] = null; b.parent.kids--; dirty[b.parent.slot] = true; }
         byPlace.get(b.level).remove(key(b.x, b.y, b.z)); levels.get(b.level).remove(b); fresh.remove(b);
         at[b.slot] = null; free[freeCount++] = b.slot; changed = true;
+        blocks.release(b.level, b.x, b.y, b.z);
     }
 
     void settle() { fresh.clear(); changed = false; Arrays.fill(dirty, false); }
