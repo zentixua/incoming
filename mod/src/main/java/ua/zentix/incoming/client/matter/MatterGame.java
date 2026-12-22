@@ -10,6 +10,7 @@ import ua.zentix.incoming.client.fx.BlastSource;
 import ua.zentix.incoming.client.fx.BlastTime;
 import ua.zentix.incoming.client.fx.plume.Motor;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
+import ua.zentix.incoming.client.matter.source.Breach;
 import ua.zentix.incoming.client.matter.source.Buried;
 import ua.zentix.incoming.client.matter.blocks.ClientGas;
 import ua.zentix.incoming.client.matter.source.Burst;
@@ -164,6 +165,13 @@ public final class MatterGame {
         add(NuclearHaze.wave(d), at, d.groundY(), Math.round(20 * age), d.seed());
         if (d.fires()) add(NuclearHaze.fires(PallField.parcels(d), d.scale()), at, d.groundY(), Math.round(20 * age), d.seed());
         for (Strike s : STRIKES.subList(Math.min(before, STRIKES.size()), STRIKES.size())) s.clock = () -> ClientNuclear.age(d.id());
+    }
+
+    /** Masonry broken by detonation {@code id}'s wave: {@code kg} of dust from a heap of half-size {@code radius}; times are s of the detonation's age, {@code way}: of the air. */
+    public static void breach(int id, net.minecraft.world.level.block.state.BlockState wall, Vec3 at, double kg, double radius, double arrival, double phase, double wayX, double wayZ) {
+        double age = ClientNuclear.age(id); int before = STRIKES.size();
+        if (ON) add(Breach.of(GameBlocks.kind(wall), kg, radius, arrival, phase, wayX, wayZ, at.hashCode()), at, at.y, Math.round(20 * age), at.hashCode());
+        if (STRIKES.size() > before) STRIKES.getLast().clock = () -> ClientNuclear.age(id);
     }
 
     /** What a motor's jet does to the ground during one tick; {@code v}: of the nozzle, blocks a tick; {@code late}: ticks since. */
