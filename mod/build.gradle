@@ -422,7 +422,7 @@ test {
     // so whichever classes shared its JVM decided an OutOfMemoryError. Four forks of 1 GB fit CI's 16 GB runner.
     maxHeapSize = '1g'
     // files outside the source sets that fixture tests compare, and the switch that rewrites them: without these Gradle calls the task up to date
-    inputs.files('../tools/matter_lab/sources.json', '../tools/fixtures').withPropertyName('fixtures')
+    inputs.files('../tools/fixtures').withPropertyName('fixtures')
     inputs.property('record', System.getenv('INCOMING_RECORD') ?: '')
 }
 

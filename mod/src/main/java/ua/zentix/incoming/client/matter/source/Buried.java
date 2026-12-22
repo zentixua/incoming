@@ -34,7 +34,7 @@ public final class Buried {
         if (b.breaches()) {
             double r = b.craterRadius(ground.soil), kg = b.craterVolume(ground.soil) * ground.matter.density;
             Burst.products(out, air, freeCarbon, 0, Burst.ballDust(ground, kg), ground, seed);
-            Burst.crater(out, kg, r, ground, 0, EjectaLaw.ANGLE_DEG + STEEPER * Math.max(0, b.scaledDepth()), seed + 2);
+            Burst.crater(out, kg, r, ground, 0, EjectaLaw.ANGLE_DEG + STEEPER * Math.max(0, b.scaledDepth()), false, seed + 2);
             Burst.skirt(out, kg, r, air, ground, 0, seed + 3);
             wave = GroundWave.chemical(air, 0, r);
         } else {
@@ -52,6 +52,13 @@ public final class Buried {
             }
         }
         return new MatterSource(out, wave);
+    }
+
+    /** Only the gas of charge {@code b}, held in, leaving through the bore of {@code bore} m². */
+    public static MatterSource vented(BuriedBlast b, double freeCarbon, Ground ground, double bore, long seed) {
+        List<Emitter> out = new ArrayList<>();
+        if (b.tnt() > 0 && bore > 0) vent(out, b, freeCarbon, ground, bore, seed);
+        return MatterSource.of(out);
     }
 
     /** Gas leaving through the bore at the speed of sound (choked) until the cavity's is out; returns when that is, s. */

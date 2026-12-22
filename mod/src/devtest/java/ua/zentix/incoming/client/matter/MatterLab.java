@@ -44,6 +44,8 @@ public final class MatterLab {
     final MatterEngine engine; final LabWorld world; final File out;
     int width = 960, height = 540, program, colour, dist, image, blocks, frames = 8; boolean relight; float flat;
     MatterPicture.Screen screen; Light light = Light.DAY; MatterPicture.Ball ball;
+    /** Albedo of the ground. */
+    float[] turf = {.12f, .19f, .055f};
     final List<BufferedImage> sheet = new ArrayList<>();
 
     MatterLab(LabWorld world, int slots, File out) throws Exception {
@@ -102,7 +104,7 @@ public final class MatterLab {
     }
 
     private void scene(int pass, float ex, float ey, float ez, float[] rays) {
-        GL20C.glUseProgram(program); GL20C.glUniform1i(at("PASS"), pass); GL20C.glUniform3f(at("EYE"), ex, ey, ez); GL20C.glUniform3fv(at("SUN"), light.to); GL20C.glUniform3fv(at("SUNC"), light.sun); GL20C.glUniform3fv(at("SKYC"), light.sky); GL20C.glUniform3fv(at("HOR"), light.horizon); GL20C.glUniform1f(at("EXPO"), light.exposure);
+        GL20C.glUseProgram(program); GL20C.glUniform1i(at("PASS"), pass); GL20C.glUniform3f(at("EYE"), ex, ey, ez); GL20C.glUniform3fv(at("SUN"), light.to); GL20C.glUniform3fv(at("TURF"), turf); GL20C.glUniform3fv(at("SUNC"), light.sun); GL20C.glUniform3fv(at("SKYC"), light.sky); GL20C.glUniform3fv(at("HOR"), light.horizon); GL20C.glUniform1f(at("EXPO"), light.exposure);
         if (ball != null) { GL20C.glUniform4f(at("BALL"), ball.x(), ball.y(), ball.z(), ball.radius()); GL20C.glUniform3f(at("BALLC"), ball.r(), ball.g(), ball.b()); } else GL20C.glUniform4f(at("BALL"), 0, 0, 0, 0);
         GL20C.glUniform3f(at("LO"), world.x0, world.floor, world.z0); GL20C.glUniformMatrix4fv(at("RAYS"), false, rays); GL20C.glUniform4f(at("PIX"), width, height, 0, 0);
         MatterGl.read(0, blocks); GL13C.glActiveTexture(GL13C.GL_TEXTURE1); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, screen.picture); GL13C.glActiveTexture(GL13C.GL_TEXTURE2); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, screen.shadow);

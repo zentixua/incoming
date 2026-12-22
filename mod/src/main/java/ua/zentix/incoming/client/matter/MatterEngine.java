@@ -31,6 +31,8 @@ public final class MatterEngine {
         /** World wind at {@link #windHeight} above {@link #ground}, m/s. */
         public float windX, windZ, windHeight = 10, ground;
         public float confinement = 0, dustWeight = .03f, fall = (float) ua.zentix.incoming.client.matter.source.Grains.COARSE_SETTLE, stable = 1.5e-4f, cooling = .02f;
+        /** Fall of thrown grains, m/s: millimetre soil and drops (est.; 1 mm falls at 4–7 m/s). */
+        public float drop = 5;
         /** Seconds in which clean air, and air with matter, return to the world wind. */
         public float calmClean = 6, calmMatter = 60;
         public int sweeps = 5;
@@ -54,6 +56,8 @@ public final class MatterEngine {
     /** Velocity and two scratch volumes, matter twice, pressure, openness, pages. */
     final int u, u1, phi, p, a, page;
     int m, m1;
+    /** Mist, thrown grains and the dust's colour beside {@link #m}. */
+    int n, n1;
     /** How the state is seen: light, detail, march. */
     public final MatterPicture picture;
     final int bricks, lists, sources, sums, spare;
@@ -88,7 +92,7 @@ public final class MatterEngine {
         all = new MatterGl.Program[]{advU, advM, srcM, weigh, curl, force, restrict, apron, pInit, smooth, project, birth, stats};
         int x = ax * PAD, y = ay * PAD, z = az * PAD;
         u = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); u1 = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); phi = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true);
-        m = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); m1 = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true);
+        m = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); m1 = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); n = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); n1 = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true);
         p = MatterGl.volume(MatterGl.R32F, x, y, z, true); a = MatterGl.volume(GL11C.GL_RGBA8, x, y, z, false);
         page = MatterGl.volume(GL30C.GL_R16UI, PAGE_X, PAGE_Y, PAGE_Z * MatterGrid.LEVELS, false);
         clearPages();
@@ -114,7 +118,7 @@ public final class MatterEngine {
     /** Frees everything on the GPU. */
     public void close() {
         for (MatterGl.Program q : all) GL20C.glDeleteProgram(q.id);
-        GL11C.glDeleteTextures(new int[]{u, u1, phi, p, a, page, m, m1});
+        GL11C.glDeleteTextures(new int[]{u, u1, phi, p, a, page, m, m1, n, n1});
         GL15C.glDeleteBuffers(new int[]{bricks, lists, sources, sums, spare}); waves.close(); picture.close();
         for (Reading r : readings) { GL32C.glDeleteSync(r.fence); GL15C.glDeleteBuffers(r.buffer); }
         for (int b : idleBuffers) GL15C.glDeleteBuffers(b);
@@ -267,10 +271,10 @@ public final class MatterEngine {
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 2, sources);
         MatterGl.read(1, a);
         int[] axes = steps % 2 == 0 ? new int[]{0, 2, 1} : new int[]{2, 0, 1};
-        advM.use(); advM.f4("LAW", law.fall, law.stable, law.cooling, 0);
+        advM.use(); advM.f4("LAW", law.fall, law.stable, law.cooling, law.drop);
         int[] done = new int[3];
         for (int k = 0; k < 3; k++) {
-            MatterGl.read(0, u); MatterGl.read(2, k % 2 == 0 ? m : m1); MatterGl.write(0, k % 2 == 0 ? m1 : m, MatterGl.RGBA16F);
+            MatterGl.read(0, u); MatterGl.read(2, k % 2 == 0 ? m : m1); MatterGl.write(0, k % 2 == 0 ? m1 : m, MatterGl.RGBA16F); MatterGl.read(3, k % 2 == 0 ? n : n1); MatterGl.write(1, k % 2 == 0 ? n1 : n, MatterGl.RGBA16F);
             advM.i("AX", axes[k]); advM.i("SEED", steps * 3 + k); advM.i3("DONE", done[0], done[1], done[2]);
             over(advM, 8); done[axes[k]] = 1;
         }
@@ -280,8 +284,8 @@ public final class MatterEngine {
             GL43C.glClearBufferData(GL43C.GL_SHADER_STORAGE_BUFFER, GL30C.GL_R32UI, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (ByteBuffer) null);
             weigh.use(); over(weigh, 8); org.lwjgl.opengl.GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
         }
-        srcM.use(); waves.use(srcM, time, time + dt); MatterGl.read(2, m1); MatterGl.write(0, m, MatterGl.RGBA16F); over(srcM, 8);
-        average(m, 0); aprons(m, 0);
+        srcM.use(); waves.use(srcM, time, time + dt); MatterGl.read(2, m1); MatterGl.write(0, m, MatterGl.RGBA16F); MatterGl.read(3, n1); MatterGl.write(1, n, MatterGl.RGBA16F); over(srcM, 8);
+        average(m, 0); aprons(m, 0); average(n, 0); aprons(n, 0);
         picture.carry(dt, waves);
         steps++; time += dt;
     }
@@ -293,7 +297,7 @@ public final class MatterEngine {
         aprons(u1, 1);
         if (law.confinement > 0) { curl.use(); MatterGl.read(0, u1); MatterGl.write(0, phi, MatterGl.RGBA16F); over(curl, 8); aprons(phi, 0); }
         force.use(); force.f4("FORCE", law.confinement, law.dustWeight, law.calmClean, law.calmMatter);
-        MatterGl.read(0, u1); MatterGl.read(2, m); MatterGl.read(3, phi); MatterGl.write(0, u, MatterGl.RGBA16F); over(force, 8);
+        MatterGl.read(0, u1); MatterGl.read(2, m); MatterGl.read(3, phi); MatterGl.read(4, n); MatterGl.write(0, u, MatterGl.RGBA16F); over(force, 8);
         average(u, 1); aprons(u, 1);
     }
 
@@ -392,7 +396,7 @@ public final class MatterEngine {
             for (Brick b : grid.fresh) if (b.level == l) list[n++] = b.slot;
             if (n == 0) continue;
             GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, spare); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, java.util.Arrays.copyOf(list, n));
-            birth.use(); MatterGl.read(0, u); MatterGl.read(2, m); MatterGl.write(0, m, MatterGl.RGBA16F); MatterGl.write(1, u, MatterGl.RGBA16F); MatterGl.write(2, p, MatterGl.R32F);
+            birth.use(); MatterGl.read(0, u); MatterGl.read(2, m); MatterGl.write(0, m, MatterGl.RGBA16F); MatterGl.write(1, u, MatterGl.RGBA16F); MatterGl.write(2, p, MatterGl.R32F); MatterGl.read(3, this.n); MatterGl.write(3, this.n, MatterGl.RGBA16F);
             GL43C.glDispatchCompute(n * 27, 1, 1); MatterGl.barrier();
             picture.born(n);
         }
@@ -425,7 +429,7 @@ public final class MatterEngine {
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, b);
         GL43C.glClearBufferData(GL43C.GL_SHADER_STORAGE_BUFFER, GL30C.GL_R32UI, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (ByteBuffer) null);
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, b);
-        stats.use(); stats.f4("EPS", law.faint, law.tepid, 3, 0); MatterGl.read(0, u); MatterGl.read(2, m); over(stats, 8);
+        stats.use(); stats.f4("EPS", law.faint, law.tepid, 3, 0); MatterGl.read(0, u); MatterGl.read(2, m); MatterGl.read(4, n); over(stats, 8);
         org.lwjgl.opengl.GL42C.glMemoryBarrier(org.lwjgl.opengl.GL42C.GL_BUFFER_UPDATE_BARRIER_BIT);
         int[] born = new int[grid.slots];
         for (int i = 0; i < born.length; i++) born[i] = grid.at[i] == null ? 0 : grid.at[i].born;
@@ -443,6 +447,27 @@ public final class MatterEngine {
             idleBuffers.add(r.buffer);
             act(d, r.born);
         }
+    }
+
+    /** For checks: all soot, fine, coarse dust (m²), heat (m⁴/s²), mist and thrown grains (m²) in the finest cells there are; reads the whole volumes back. */
+    double[] held() {
+        java.nio.FloatBuffer all = org.lwjgl.system.MemoryUtil.memAllocFloat(ax * PAD * ay * PAD * az * PAD * 4);
+        double[] sum = new double[8];
+        for (int half = 0; half < 2; half++) {
+            GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, half == 0 ? m : n); GL11C.glGetTexImage(GL12C.GL_TEXTURE_3D, 0, GL11C.GL_RGBA, GL11C.GL_FLOAT, all);
+            for (Brick b : grid.at) {
+                if (b == null) continue;
+                double v = MatterGrid.ACROSS[b.level] * MatterGrid.ACROSS[b.level] * MatterGrid.UP[b.level];
+                int up = b.level == 0 ? 1 : MatterGrid.ratioUp(b.level - 1);
+                for (int z = 0; z < 16; z++) for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) {
+                    if (b.child[(x >> 3) + 2 * (y * up >> 4) + 4 * (z >> 3)] != null) continue;
+                    int k = 4 * (b.slot % ax * PAD + 1 + x + ax * PAD * (b.slot / ax % ay * PAD + 1 + y + ay * PAD * (b.slot / (ax * ay) * PAD + 1 + z)));
+                    for (int i = 0; i < 4; i++) sum[4 * half + i] += all.get(k + i) * v;
+                }
+            }
+        }
+        org.lwjgl.system.MemoryUtil.memFree(all);
+        return sum;
     }
 
     /** Checks run without frames in between: wait for each reading. */

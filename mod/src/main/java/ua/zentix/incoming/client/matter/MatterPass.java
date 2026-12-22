@@ -41,6 +41,9 @@ public final class MatterPass {
     /** 3D, buffer and image units the engine binds. */
     private static final int VOLUMES = 11, FLATS = 7, IMAGES = 3, BUFFERS = 7;
 
+    /** The engine cannot run here. */
+    static boolean failed() { return failed; }
+
     public static boolean wants() { return !failed && MatterGame.wants(); }
 
     /**

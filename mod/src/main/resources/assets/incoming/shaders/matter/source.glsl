@@ -3,12 +3,13 @@ struct Src {
     vec4 p;         // place, radius
     vec3 ax; int kind;
     vec4 m;         // soot, fine, coarse dust, m2; heat m4/s2
+    vec4 more;      // mist, thrown grains, m2; red and blue of the dust times its m2
     vec4 push;      // m4/s; w: outward
     float inner, high, uneven; int seed;
     float gas, grain, x0, x1;   // m3; fixed-point scale of the weights
 };
 layout(std430, binding = 2) readonly buffer Srcs { ivec4 nSrc; Src src[]; };
-const int MOST = 24;
+const int MOST = 48;      // sources one group of cells can meet: a strike is 24 of them
 shared int near[MOST]; shared int nNear;
 const int BALL = 0, DISC = 1, RING = 2, COLUMN = 3, JET = 4;
 // Unevenness.java: the same 32-bit hash
@@ -23,7 +24,7 @@ float unoise(int seed, vec3 p) {
 }
 float lumps(float uneven, int seed, vec3 d) {
     if (uneven <= 0.) return 1.;
-    float s = clamp((.65 * unoise(seed, d * 1.6) + .35 * unoise(seed + 1, d * 3.7) - .2) / .6, 0., 1.);
+    float s = clamp((.35 * unoise(seed, d * 1.6) + .35 * unoise(seed + 1, d * 4.) + .3 * unoise(seed + 2, d * 9.) - .25) / .5, 0., 1.);
     return 1. + uneven * (3. * s * s - 1.);
 }
 float aboveGround(int b, ivec3 c, float h) {
@@ -39,7 +40,7 @@ void gather(float margin) {
     if (gl_LocalInvocationIndex == 0u) {
         int b = list[OFS + int(gl_WorkGroupID.x >> 3)]; vec3 h = CELL[br[b].org.w], lo = pos(b, vec3(8 * oct(int(gl_WorkGroupID.x & 7u)))) - margin * h, hi = lo + (8. + 2. * margin) * h; int n = 0;
         for (int i = 0; i < nSrc.x && n < MOST; i++) {
-            Src s = src[i]; bool lay = s.kind == DISC || s.kind == RING; vec3 r = vec3(max(s.p.w * (s.kind == BALL ? 1.35 : 1.), h.x)), a = s.kind == COLUMN ? s.ax : vec3(0);
+            Src s = src[i]; bool lay = s.kind == DISC || s.kind == RING; float far = s.kind == BALL ? 1.35 : 1.; vec3 r = vec3(max(s.p.w * far, h.x)), a = s.kind == COLUMN ? s.ax : vec3(0);
             if (s.kind == BALL && s.high > 0.) r.y = max(s.high, h.y);
             if (lay) r.y = s.p.w * .5 + s.high;
             if (all(lessThan(s.p.xyz + min(a, vec3(0)) - r, hi)) && all(greaterThan(s.p.xyz + max(a, vec3(0)) + r, lo))) near[n++] = i;

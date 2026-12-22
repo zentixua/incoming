@@ -31,7 +31,7 @@ public final class Burst {
      * no measurement). Held to footage of missile and Shahed-136 strikes, whose clouds are grey-brown (single-scattering albedo about
      * 0.6 with the crater's dust in it, {@link CloudModel#CAP_SOOT_SEEN}), not black.
      */
-    static final double FUEL_SOOT_SURVIVES = 0.15;
+    static final double FUEL_SOOT_SURVIVES = 0.1;
     /**
      * Small dust (up to about 20 µm) a crater puts into the ball and into the column under it, and coarse dust it pushes out along the
      * ground, in shares of the crater's mass: COMBIC, ARL-TR-1831, app. B-2.1, table B-9, dry cohesive soil: 0.00253 and 0.00734, and
@@ -42,12 +42,21 @@ public final class Burst {
     static final double SKIRT_TOP = 4, SKIRT_BORN = 0.25;
     /** Jets a crater throws its soil in: footage and crater rays show six to ten (est.). */
     static final int JETS = 8;
-    /** Jet front: the speed of the soil at this share of the thrown mass from its fastest (est.: the front is its fastest part), and a jet's half-width per metre (est.). */
-    static final double FAST = 0.02, JET_SPREAD = 0.15;
+    /**
+     * Ends of the classes of speed a jet's soil is split into, shares of the thrown mass from its fastest ({@link EjectaLaw#speed} of each
+     * class at its middle): a few per cent fly tens of metres as thin streaks, half stays low round the crater.
+     */
+    static final double[] CLASSES = {0.008, 0.04, 0.15, 0.5, 1};
+    /** Jets of each class: slow soil runs together (est.); the slowest stands over the crater as one. */
+    static final int[] CLASS_JETS = {JETS, JETS, JETS / 2, 1};
+    /** Half-width of a stream of soil per metre of its way (est.: about 4°), and the longest it sheds dust, s (est.). */
+    static final double JET_SPREAD = 0.07, SHED_S = 2;
+    /** Lump of cohesive soil, m (est.: {@code Matter} gives clods 2–30 cm): it flies on after the grains stop, trailing its dust. */
+    static final double CLOD = 0.05;
     /** Piece of crushed hard ground that carries its dust out, m (est.: gravel size). */
     static final double FRAGMENT = 0.01;
     /** Unevenness of balls, of the ground layer and of the jets' shares (presentation: {@link Unevenness}). */
-    static final double BALL_UNEVEN = 0.9, SKIRT_UNEVEN = 0.6, JET_UNEVEN = 0.5;
+    static final double BALL_UNEVEN = 0.9, SKIRT_UNEVEN = 0.9, JET_UNEVEN = 0.5;
 
     private Burst() {}
 
@@ -56,6 +65,11 @@ public final class Burst {
      * went off. The event's point is the charge.
      */
     public static MatterSource of(Charge c, Ground ground, double hob, double vx, double vy, double vz, long seed) {
+        return of(c, ground, hob, vx, vy, vz, false, seed);
+    }
+
+    /** As above; {@code few}: the crater's soil in one stream a class of speed, the same totals, for far strikes and raids. */
+    public static MatterSource of(Charge c, Ground ground, double hob, double vx, double vy, double vz, boolean few, long seed) {
         if (!(c.tnt() > 0) && !(c.fuelKg() > 0)) return MatterSource.NONE;
         List<Emitter> out = new ArrayList<>();
         double h = Math.max(0, hob), crater = CraterModel.chargeRadius(c.tnt(), ground.soil);
@@ -68,11 +82,18 @@ public final class Burst {
         products(out, c.tnt(), c.freeCarbon(), h, dust.times(part), ground, seed);
         fuel(out, c, h, vx, vy, vz, dust.times(1 - part), ground, seed + 1);
         if (digs) {
-            crater(out, kg, crater, ground, -h, EjectaLaw.ANGLE_DEG, seed + 2);
+            crater(out, kg, crater, ground, -h, EjectaLaw.ANGLE_DEG, few, seed + 2);
             skirt(out, kg, crater, c.tnt(), ground, -h, seed + 3);
         }
         GroundWave wave = c.tnt() > 0 ? GroundWave.chemical(c.tnt(), h, digs ? crater : 0) : null;
         return new MatterSource(out, wave);
+    }
+
+    /** Ground {@code volume} m³ thrown out of a hole of radius {@code r}, m, without heat: a body striking it. */
+    public static MatterSource thrown(Ground ground, double volume, double r, long seed) {
+        List<Emitter> out = new ArrayList<>();
+        crater(out, volume * ground.matter.density, r, ground, 0, EjectaLaw.ANGLE_DEG, false, seed);
+        return MatterSource.of(out);
     }
 
     /** Hot products of {@code tnt} kg: heat and gas in a ball that grows as they expand, with their soot and the dust they take along. */
@@ -115,7 +136,8 @@ public final class Burst {
         out.add(Emitter.of(a, 0, s, 10, new Emitter.Course() {
             @Override
             public double share(double f) {
-                return f;
+                // burnt at the surface of what is left: rate ∝ m^⅔, so the rest falls as (1 − f)³
+                return 1 - Math.pow(1 - f, 3);
             }
 
             @Override
@@ -138,42 +160,62 @@ public final class Burst {
     }
 
     /**
-     * Soil thrown out of a crater of radius {@code r}, {@code kg} kg, at {@code angle}° above the ground: a few jets, each with its share
-     * of the column's small dust, of the thrown grains and of the push the grains give the air they fly through ({@link EjectaLaw}).
+     * Soil thrown out of a crater of radius {@code r}, {@code kg} kg, at {@code angle}° above the ground: a few jets, each a stream for
+     * every class of speed, with its share of the column's small dust, of the thrown grains and of the push the grains give the air they
+     * fly through ({@link EjectaLaw}).
      */
-    static void crater(List<Emitter> out, double kg, double r, Ground ground, double floor, double angle, long seed) {
+    static void crater(List<Emitter> out, double kg, double r, Ground ground, double floor, double angle, boolean few, long seed) {
         if (!(kg > 0)) return;
         var m = ground.matter;
-        double thrown = ground.hard() ? 0 : kg * (1 - m.fines) * (1 - m.clods), mean = EjectaLaw.rim(r) * MEAN_SPEED;
-        double vertical = Math.sin(Math.toRadians(angle));
-        // grains of fall speed v slow to the air's motion in v/g; what they lose over their flight, the air gains (est.)
-        double flight = 2 * mean * vertical / Grains.G, relax = fall(m.grain, m.grainDensity) / Grains.G;
-        double push = thrown * mean * flight / (flight + relax) / CloudAir.RHO;
-        Amounts a = small(ground, kg, COLUMN_DUST, CloudModel.STEM_SHARE).plus(Amounts.grains(thrown * m.extinction()));
-        // the slow soil lands, the fast soil is stopped by the air; both shed their dust all along the way
-        double s = Math.max(flight, 0.05), fast = EjectaLaw.speed(r, FAST), stop = stopping(m.grain > 0 ? m.grain : FRAGMENT, m.grainDensity);
-        double[] weight = new double[JETS];
-        double sum = 0;
-        for (int i = 0; i < JETS; i++) sum += weight[i] = 1 + JET_UNEVEN * (2 * Unevenness.hash((int) seed, i, 0, 0) - 1);
-        for (int i = 0; i < JETS; i++) {
-            double w = weight[i] / sum, az = 2 * Math.PI * (i + Unevenness.hash((int) seed, i, 1, 0)) / JETS;
-            double el = Math.toRadians(Math.min(85, angle + EjectaLaw.SPREAD_DEG * (2 * Unevenness.hash((int) seed, i, 2, 0) - 1)));
-            double x = Math.cos(az) * Math.cos(el), y = Math.sin(el), z = Math.sin(az) * Math.cos(el);
-            // fast soil from the middle leaves first: the share out grows as the root of time (est.)
-            out.add(Emitter.of(a.times(w).plus(Amounts.push(push * w * x, push * w * y, push * w * z)), 0, s, 6, new Emitter.Course() {
-                @Override
-                public double share(double f) {
-                    return Math.sqrt(f);
-                }
+        double thrown = ground.hard() ? 0 : kg * (1 - m.fines) * (1 - m.clods), relax = fall(m.grain, m.grainDensity) / Grains.G;
+        Amounts dust = small(ground, kg, COLUMN_DUST, CloudModel.STEM_SHARE).plus(Amounts.grains(thrown * m.extinction()));
+        double piece = ground.hard() ? FRAGMENT : m.clods > 0 ? CLOD : m.grain;
+        for (int c = 1; c < CLASSES.length; c++) {
+            int jets = few ? 1 : CLASS_JETS[c - 1];
+            double[] weight = new double[jets];
+            double sum = 0;
+            for (int i = 0; i < jets; i++) sum += weight[i] = 1 + JET_UNEVEN * (2 * Unevenness.hash((int) seed, i, 0, c) - 1);
+            for (int i = 0; i < jets; i++) {
+                boolean one = jets == 1;
+                double az = 2 * Math.PI * (i + Unevenness.hash((int) seed, i, 1, c)) / jets, foot = one ? 0 : 0.4 * r, wide = one ? 0.7 * r : 0.5 * foot;
+                double part = (CLASSES[c] - CLASSES[c - 1]) / (1 - CLASSES[0]), w = weight[i] / sum * part;
+                double v = EjectaLaw.speed(r, 0.5 * (CLASSES[c] + CLASSES[c - 1]));
+                double el = Math.toRadians(Math.min(85, angle + EjectaLaw.SPREAD_DEG * (2 * Unevenness.hash((int) seed, i, 2, c) - 1)));
+                if (one) el = 0.5 * Math.PI;
+                double x = Math.cos(az) * Math.cos(el), y = Math.sin(el), z = Math.sin(az) * Math.cos(el);
+                // it rises to the top of its arc; grains of fall speed v slow to the air's motion in v/g, and the air gains what they lose (est.)
+                double rise = v * y / Grains.G, s = Math.clamp(rise, 0.05, SHED_S);
+                double stop = Math.max(stopping(piece, m.grainDensity), together(kg * w, 2 * wide));
+                double run = stop * Math.log(1 + v * s / stop), end = wide + JET_SPREAD * run;
+                // grains and the air of their stream end at one speed at most: the air never outruns them (est.)
+                double air = CloudAir.RHO * Math.PI * run * (wide * wide + wide * end + end * end) / 3, soil = thrown * w;
+                double push = soil * v * 2 * rise / (2 * rise + relax) * air / Math.max(air + soil, 1e-9) / CloudAir.RHO;
+                out.add(Emitter.of(dust.times(w).plus(Amounts.push(push * x, push * y, push * z)), 0, s, 6, new Emitter.Course() {
+                    @Override
+                    public double share(double f) {
+                        return f;
+                    }
 
-                @Override
-                public Shape shape(double f) {
-                    // drag ∝ speed²: path = stop·ln(1 + v·t/stop)
-                    double path = Math.max(stop * Math.log1p(fast * f * s / stop), 0.5 * r), from = 0.4 * r;
-                    return Shape.column(Math.cos(az) * from, floor, Math.sin(az) * from, x * path, y * path, z * path, 0.4 * r + JET_SPREAD * path);
-                }
-            }, ground, 0, seed + i));
+                    @Override
+                    public Shape shape(double f) {
+                        // drag ∝ speed²: way = stop·ln(1 + v·t/stop), bent down by the fall
+                        double t = f * s, way = stop * Math.log1p(v * t / stop), up = Math.max(way * y - 0.5 * Grains.G * t * t, 0);
+                        return Shape.column(Math.cos(az) * foot, floor, Math.sin(az) * foot, x * way, Math.max(up, 0.1), z * way, wide + JET_SPREAD * way);
+                    }
+                }, ground, 0, seed + 10 * c + i));
+            }
         }
+    }
+
+    /** Way over which a stream of {@code kg} kg slows as one body: it has swept its own mass of air, {@code from} m wide at first, widening by {@link #JET_SPREAD}. */
+    private static double together(double kg, double from) {
+        double way = 0, step = 0.25, mass = 0;
+        while (mass < kg && way < 200) {
+            double half = 0.5 * from + JET_SPREAD * way;
+            mass += CloudAir.RHO * Math.PI * half * half * step;
+            way += step;
+        }
+        return way;
     }
 
     /** Coarse dust the products push out along the ground: a ring running from the crater to {@link GroundDust#skirtRadius} in half a second. */
@@ -198,14 +240,6 @@ public final class Burst {
                 return Shape.ring(floor, Math.max(0, at - width), at, h * (0.3 + 0.7 * f));
             }
         }, ground, SKIRT_UNEVEN, seed));
-    }
-
-    /** Mean speed of the thrown mass in rim speeds: ∫u^(−1/3μ) du over the thrown volume shares ({@link EjectaLaw#speed}). */
-    static final double MEAN_SPEED;
-
-    static {
-        double p = 1 - 1 / (3 * EjectaLaw.MU), from = Math.pow(EjectaLaw.FROM, 3);
-        MEAN_SPEED = (1 - Math.pow(from, p)) / p / (1 - from);
     }
 
     /** Fall speed of a grain {@code d} m across in air, m/s: Ferguson and Church, J. Sediment. Res. 74 (2004), with air's numbers. */

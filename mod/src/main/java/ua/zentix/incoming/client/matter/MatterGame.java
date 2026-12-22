@@ -8,14 +8,21 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.TickTime;
 import ua.zentix.incoming.client.fx.BlastSource;
 import ua.zentix.incoming.client.fx.BlastTime;
+import ua.zentix.incoming.client.fx.plume.Motor;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
+import ua.zentix.incoming.client.matter.source.Buried;
 import ua.zentix.incoming.client.matter.source.Burst;
 import ua.zentix.incoming.client.matter.source.Charge;
+import ua.zentix.incoming.client.matter.source.Collapse;
 import ua.zentix.incoming.client.matter.source.Emitter;
+import ua.zentix.incoming.client.matter.source.Fires;
 import ua.zentix.incoming.client.matter.source.Ground;
+import ua.zentix.incoming.client.matter.source.Jets;
 import ua.zentix.incoming.client.matter.source.MatterSource;
+import ua.zentix.incoming.client.matter.source.Shape;
 import ua.zentix.incoming.client.matter.source.WaterBurst;
 import ua.zentix.incoming.util.Wind;
+import ua.zentix.incoming.warhead.BuriedBlast;
 import ua.zentix.incoming.warhead.GroundMaterial;
 
 import java.util.ArrayList;
@@ -47,9 +54,14 @@ public final class MatterGame {
     public static volatile boolean stepping;
 
     private static final class Strike {
-        final MatterSource source; final CloudModel model; final Vec3 at; final double ground; final long born, seed; boolean waved;
-        Strike(MatterSource source, CloudModel model, Vec3 at, double ground, long born, long seed) { this.source = source; this.model = model; this.at = at; this.ground = ground; this.born = born; this.seed = seed; }
+        final MatterSource source; final @Nullable CloudModel model; final Vec3 at; final double ground; final long born, seed; boolean waved;
+        Strike(MatterSource source, @Nullable CloudModel model, Vec3 at, double ground, long born, long seed) { this.source = source; this.model = model; this.at = at; this.ground = ground; this.born = born; this.seed = seed; }
     }
+
+    /** From here on, or in a raid, a crater's soil goes in fewer streams: a stream is thinner than a cell there. */
+    private static final double FAR = 400;
+    /** Strikes within the last two seconds that make a raid. */
+    private static final int RAID = 6;
 
     private static final List<Strike> STRIKES = new ArrayList<>();
     static @Nullable MatterEngine engine;
@@ -58,20 +70,86 @@ public final class MatterGame {
     static int originX, originZ;
     /** Air clock at the engine's time 0, s. */
     private static double start;
+    /** Nothing was left to happen after the last step: the clock may start again at the next event. */
+    private static boolean idle = true;
 
-    /** A charge that went off {@code age} ticks ago at the point, the ground under it at {@code ground}; {@code model} knows its fireball. */
-    public static void strike(BlastSource source, CloudModel model, GroundMaterial material, Vec3 at, double ground, long seed, int age) {
-        if (!ON || source.underground()) return;
+    private static void add(MatterSource s, Vec3 at, double ground, long late, long seed) { add(s, null, at, ground, late, seed); }
+
+    /** An event at {@code at} over ground of height {@code ground}, {@code late} ticks old already; {@code model} knows its fireball, null: none. */
+    private static void add(MatterSource s, @Nullable CloudModel model, Vec3 at, double ground, long late, long seed) {
+        if (!ON || MatterPass.failed() || s.emitters().isEmpty() && s.wave() == null) return;
+        // frames may not be drawn for long: what is over by now is not kept for them
+        double now = BlastTime.ticks() / 20.; STRIKES.removeIf(o -> now - o.born / 20. > o.source.end() + PAST);
         last = (int) Math.floor(ground); if (blocks != null) blocks.ground = last;
+        STRIKES.add(new Strike(s, model, at, ground, BlastTime.ticks() - late, seed));
+    }
+
+    /** The ground's kind: turf where the client sees grass on it. */
+    private static Ground ground(GroundMaterial material, Vec3 at, double y) {
         Ground g = GameBlocks.kind(material); ClientLevel level = Minecraft.getInstance().level;
-        if (g == Ground.SOIL && level != null) g = GameBlocks.kind(level.getBlockState(BlockPos.containing(at.x, ground - .5, at.z))) == Ground.TURF ? Ground.TURF : g;
+        return g == Ground.SOIL && level != null && GameBlocks.kind(level.getBlockState(BlockPos.containing(at.x, y - .5, at.z))) == Ground.TURF ? Ground.TURF : g;
+    }
+
+    /**
+     * A charge going off at the point, the ground under it at {@code ground}; {@code axis}: the weapon's way, null unknown;
+     * {@code depth}, {@code water}: of the charge under water and of the water, m; {@code model} knows its fireball.
+     */
+    public static void strike(BlastSource source, CloudModel model, GroundMaterial material, Vec3 at, double ground, @Nullable Vec3 axis, double depth, double water, long late, long seed) {
+        if (!ON) return;
+        Ground g = ground(material, at, ground);
+        Vec3 v = axis == null || source.weapon() == null || source.fuelKg() <= 0 ? Vec3.ZERO : axis.normalize().scale(source.weapon().spec().airframe().diveSpeed() * 20);
         Charge c = new Charge(source.chargeKg(), source.explosive().freeCarbon(), source.fuel(), source.fuelKg());
-        MatterSource s = g == Ground.WATER ? WaterBurst.of(Charge.bare(c.tnt(), c.freeCarbon()), 0, 2, 0, 0, seed) : Burst.of(c, g, at.y - ground, 0, 0, 0, seed);
-        STRIKES.add(new Strike(s, model, at, ground, BlastTime.ticks() - age, seed));
+        long now = BlastTime.ticks(); int raid = 0; for (Strike s : STRIKES) if (s.source.wave() != null && now - s.born < 40) raid++;
+        boolean few = raid >= RAID || at.distanceTo(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()) > FAR;
+        if (g == Ground.WATER) add(WaterBurst.of(c, depth, water, v.x, v.z, seed), model, new Vec3(at.x, ground, at.z), ground, late, seed);
+        else add(Burst.of(c, g, at.y - ground, v.x, v.y, v.z, few, seed), model, at, ground, late, seed);
+    }
+
+    /** A bomb going off under the ground and breaking out of it at {@code top}. */
+    public static void buried(BuriedBlast law, double freeCarbon, GroundMaterial material, Vec3 top, double bore, long late, long seed) {
+        if (!ON) return;
+        Ground g = ground(material, top, top.y);
+        add(g == Ground.WATER ? column(law.airCharge(bore), freeCarbon, seed) : Buried.of(law, freeCarbon, g, bore, seed), top, top.y, late, seed);
+    }
+
+    /** Water thrown by the part {@code kg} TNT of a bomb's charge that reaches it from the ground below. */
+    private static MatterSource column(double kg, double freeCarbon, long seed) { return WaterBurst.of(Charge.bare(kg, freeCarbon), 0, 0, 0, 0, seed); }
+
+    /** Gas of a bomb held in the ground leaving through its bore, as strong in the air as {@code airKg} TNT. */
+    public static void vent(BuriedBlast law, double airKg, double freeCarbon, GroundMaterial material, Vec3 at, double bore, long late, long seed) {
+        if (!ON) return;
+        Ground g = ground(material, at, at.y);
+        add(g == Ground.WATER ? column(airKg, freeCarbon, seed) : Buried.vented(law, freeCarbon, g, bore, seed), at, at.y, late, seed);
+    }
+
+    /** {@code volume} m³ coming down {@code fall} m; 0: the ground sinking into a hollow of that volume. */
+    public static void collapse(GroundMaterial material, Vec3 at, double volume, double fall, long late, long seed) {
+        double r = Math.cbrt(3 * volume / (4 * Math.PI));
+        if (ON) add(Collapse.of(ground(material, at, at.y), volume, fall > 0 ? fall : r, r, seed), at, at.y, late, seed);
+    }
+
+    /** A body entering the ground through a hole of radius {@code r}. */
+    public static void entry(GroundMaterial material, Vec3 at, double volume, double r, long late, long seed) {
+        if (ON) add(Burst.thrown(ground(material, at, at.y), volume, r, seed), at, at.y, late, seed);
+    }
+
+    /** One second of a fire on the ground. */
+    public static void fire(double watts, double sootPerJoule, double radius, double x, double y, double z) {
+        if (ON) add(Fires.burning(watts, sootPerJoule, radius, 1, 7), new Vec3(x, y, z), y, 0, 7);
+    }
+
+    /** What a motor's jet does to the ground during one tick; {@code v}: of the nozzle, blocks a tick; {@code late}: ticks since. */
+    public static void jet(Motor motor, double x, double y, double z, Vec3 v, Vec3 jet, double ground, GroundMaterial material, long late) {
+        if (!ON) return;
+        Vec3 at = new Vec3(x, ground, z);
+        MatterSource s = Jets.of(motor, List.of(new Jets.Nozzle(0, -v.x, y - v.y - ground, -v.z, jet.x, jet.y, jet.z, 1), new Jets.Nozzle(.05, 0, y - ground, 0, jet.x, jet.y, jet.z, 1)),
+                ground(material, at, ground), 0, motor.exitRadius(), 3);
+        // the part in the air stays the trail's
+        add(new MatterSource(s.emitters().stream().filter(e -> e.shape(0).kind() == Shape.Kind.DISC).toList(), null), at, ground, late, 3);
     }
 
     public static void reset() {
-        STRIKES.clear(); shown = 1;
+        STRIKES.clear(); shown = 1; idle = true;
         if (engine != null) { engine.close(); engine = null; }
     }
 
@@ -84,7 +162,7 @@ public final class MatterGame {
         List<MatterPicture.Ball> out = new ArrayList<>();
         for (Strike s : STRIKES) {
             double age = start + engine.time() - s.born / 20.;
-            if (age < 0 || !s.model.ready()) continue;
+            if (s.model == null || age < 0 || !s.model.ready()) continue;
             float r = (float) s.model.ballRadius(age); if (r <= 0) continue;
             s.model.emittedLight(age, LIGHT);
             out.add(new MatterPicture.Ball((float) (s.at.x + s.model.driftX(age) - originX), (float) (s.ground + s.model.ballHeight(age)), (float) (s.at.z + s.model.driftZ(age) - originZ), r, (float) LIGHT[0], (float) LIGHT[1], (float) LIGHT[2]));
@@ -95,7 +173,8 @@ public final class MatterGame {
     /** Brings the matter to this frame's moment. */
     static void advance(ClientLevel level, Vec3 eye, float partial) {
         double now = TickTime.at(BlastTime.ticks(), partial) / 20;
-        if (engine == null || engine.bricksInUse() == 0) {
+        // never while an event waits for its first matter (a fall, a delay): it would wait for ever
+        if (engine == null || idle) {
             originX = (int) Math.floor(eye.x / 1024) * 1024; originZ = (int) Math.floor(eye.z / 1024) * 1024;
             if (engine == null) { blocks = new GameBlocks(); blocks.ground = last; engine = new MatterEngine(Integer.getInteger("incoming.matter.bricks", 512), blocks); engine.wait = EXACT; }
             double first = now;
@@ -119,7 +198,7 @@ public final class MatterGame {
                 if (age + step <= 0) continue;
                 engine.law.ground = (float) s.ground;
                 for (Emitter e : s.source.emitters()) { Release r = Release.of(e, s.at.x - originX, s.at.y, s.at.z - originZ, Math.max(age, 0), age + step); if (r != null) in.add(r); }
-                if (!s.waved && s.source.wave() != null) engine.wave(s.source.wave(), (float) (s.at.x - originX), (float) (s.at.z - originZ), engine.end() - age, s.seed);
+                if (!s.waved && s.source.wave() != null && age < s.source.wave().end()) engine.wave(s.source.wave(), (float) (s.at.x - originX), (float) (s.at.z - originZ), engine.end() - age, s.seed);
                 s.waved = true;
             }
             long before = EXACT ? System.nanoTime() : 0;
@@ -131,5 +210,6 @@ public final class MatterGame {
         engine.work((now - start - engine.end()) / step);
         engine.picture.since(past ? 0 : (float) Math.clamp(now - start - engine.time(), 0, 2 * step));
         STRIKES.removeIf(s -> start + engine.end() - s.born / 20. > s.source.end());
+        idle = STRIKES.isEmpty() && engine.bricksInUse() == 0;
     }
 }

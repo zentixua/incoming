@@ -697,6 +697,7 @@ class ShaderSourceTest {
         return found;
     }
 
+    /** A compute shader's {@code shared} memory may not have an initializer in GLSL: its program sets it before a barrier. */
     private static final Pattern NOT_A_VARIABLE = Pattern.compile(
             "^(const|uniform|shared|in|out|inout|flat|smooth|noperspective|centroid|layout|precision|struct|varying|attribute)\\b");
 

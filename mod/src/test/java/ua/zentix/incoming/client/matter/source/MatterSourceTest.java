@@ -240,6 +240,30 @@ class MatterSourceTest {
     }
 
     @Test
+    void fewStreamsCarryTheSame() {
+        for (Ground g : Ground.values()) {
+            Charge c = new Charge(150, 0, FuelPool.Fuel.JP10, 275);
+            MatterSource all = Burst.of(c, g, 0, 0, 0, 0, false, 3), few = Burst.of(c, g, 0, 0, 0, 0, true, 3);
+            for (var part : List.<ToDoubleFunction<Amounts>>of(Amounts::soot, Amounts::fine, Amounts::coarse, Amounts::mist, Amounts::grains, Amounts::heat, Amounts::gas))
+                assertEquals(part.applyAsDouble(all.total()), part.applyAsDouble(few.total()), 1e-9 * Math.abs(part.applyAsDouble(all.total())), g.name());
+            assertTrue(few.emitters().size() <= 8, "a raid's step stays small: " + few.emitters().size());
+        }
+    }
+
+    @Test
+    void aRaidStaysSmall() {
+        // 300 missiles in 30 s: emitters releasing in any one step
+        MatterSource few = Burst.of(new Charge(150, 0, FuelPool.Fuel.JP10, 275), Ground.SOIL, 0, 0, 0, 0, true, 3);
+        int most = 0;
+        for (double t = 0; t < 40; t += 0.05) {
+            int n = 0;
+            for (int i = 0; i < 300; i++) for (Emitter e : few.emitters()) if (!e.released(t - 0.1 * i, t + 0.05 - 0.1 * i).isNone()) n++;
+            most = Math.max(most, n);
+        }
+        assertTrue(most > 0 && most <= 200, "releases a step: " + most);
+    }
+
+    @Test
     void packageKnowsNoMinecraft() throws IOException {
         try (var files = Files.list(Path.of("src/main/java/ua/zentix/incoming/client/matter/source"))) {
             for (Path p : files.toList()) assertFalse(Files.readString(p).contains("net.minecraft"), p.toString());
