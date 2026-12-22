@@ -73,3 +73,7 @@ old fireball does not know rooms and still stands outside.
 
 In a raid (over 6 strikes in 2 s) and beyond 400 m a crater's soil goes in one stream a class of speed.
 
+
+Frames: [`sources-lab.jpg`](sources-lab.jpg): four weapons on turf, sand and stone and one in water, .5 to 30 s in the lab's daylight; the camera
+stands 2.4 times farther from 8 s on. [`rooms-game.jpg`](rooms-game.jpg): a closed room, a house shut and broken open, concrete, a fuel fire and a
+late joiner in the game.
