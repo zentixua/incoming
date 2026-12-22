@@ -68,6 +68,13 @@ final class MatterGrid {
     /** The blocks at a place without a brick are others now. */
     void opened(int level, int x, int y, int z) { Full f = full.get(level).get(key(x, y, z)); if (f != null) f.open = true; }
 
+    /** The engine goes: every place it asked the blocks of is let go. */
+    void release() {
+        for (Brick b : at) if (b != null) blocks.release(b.level, b.x, b.y, b.z);
+        for (int l = 0; l < LEVELS; l++) for (Full f : full.get(l).values()) blocks.release(l, f.x, f.y, f.z);
+        forget();
+    }
+
     /** The air is clean and the blocks are let go of: nothing names a dug place any more, and the origin may move. */
     void forget() { for (Long2ObjectOpenHashMap<Full> f : full) f.clear(); }
 

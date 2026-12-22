@@ -203,7 +203,7 @@ public final class MatterPicture {
     }
 
     private void bind(int[] into) {
-        MatterGl.read(2, carried[0]); MatterGl.read(5, carried[1]); MatterGl.read(6, carried[2]);
+        MatterGl.read(2, carried[0]); MatterGl.read(8, carried[1]); MatterGl.read(9, carried[2]);
         for (int k = 0; k < 3; k++) MatterGl.write(k, into[k], MatterGl.RGBA16F);
     }
 
@@ -257,7 +257,7 @@ public final class MatterPicture {
     /** Light in bricks made within a step: {@code list} is a buffer for their slots. */
     void lit(List<Brick> made, int list) {
         if (made.isEmpty()) return;
-        int n = made.size(); int[] slots = new int[n], none = new int[8]; GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, seen);
+        int n = made.size(); int[] slots = new int[n], none = new int[8]; GL42C.glMemoryBarrier(GL42C.GL_BUFFER_UPDATE_BARRIER_BIT); GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, seen);
         for (int i = 0; i < n; i++) { slots[i] = made.get(i).slot; GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, slots[i] * 32L, none); }
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, list); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, slots);
         buffers(); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, list); prepareLight(n); light.i("TURN", -1); nodes(light, n);

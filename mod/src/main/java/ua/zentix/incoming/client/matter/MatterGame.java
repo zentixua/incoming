@@ -379,6 +379,12 @@ public final class MatterGame {
     private static double pastSince, pastFrom;
     private static boolean rough, caught;
 
+    /** The last step had no place for some of the strikes. */
+    private static boolean waiting;
+
+    /** Whether a strike that gives {@code more} sources still goes into a step that has {@code taken} of {@code places}. */
+    static boolean fits(int taken, int more, int places) { return more == 0 || taken == 0 && places > 0 || taken + more <= places; }
+
     /** It stands in a building. */
     private static boolean inside(Strike s) { return blocks.walls(s.at.x - originX, s.at.y, s.at.z - originZ) >= MatterBlocks.INSIDE; }
 
@@ -436,7 +442,10 @@ public final class MatterGame {
             // the wind of that moment: a joiner's past had its own
             Wind w = Wind.at(level.getGameTime() - Math.round((now - t) * 20));
             engine.law.windX = (float) (w.x() * w.speed() * WIND); engine.law.windZ = (float) (w.z() * w.speed() * WIND);
-            for (Strike s : STRIKES) {
+            // in a raid the engine may have no place for them all: who had to wait goes first, and gives at once what it owes
+            List<Strike> all = STRIKES; if (waiting) { all = new ArrayList<>(STRIKES); all.sort(java.util.Comparator.comparingDouble(s -> Double.isNaN(s.given) ? 0 : s.given - s.age(t, now))); }
+            int places = engine.places(); waiting = false;
+            for (Strike s : all) {
                 double age = s.age(t, now), until = age + step;
                 if (until <= 0) continue;
                 if (Double.isNaN(s.given)) {
@@ -456,9 +465,10 @@ public final class MatterGame {
                     Release r = s.burning == null ? Release.of(e, x, s.at.y, z, s.given, until) : Release.of(e, x, s.at.y, z, s.burning.applyAsDouble(s.given), s.burning.applyAsDouble(until), until - s.given);
                     if (r != null) of.add(r);
                 }
+                if (s.wave != null) engine.wave(s.wave, until, step);
+                if (!fits(in.size(), of.size(), places)) { waiting = true; continue; }
                 if (s.clock == null) s.pent = Release.indoors(of, blocks, x, s.at.y, z, s.pent);
                 in.addAll(of);
-                if (s.wave != null) engine.wave(s.wave, until, step);
                 s.given = until;
             }
             long before = EXACT ? System.nanoTime() : 0;

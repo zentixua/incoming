@@ -27,6 +27,8 @@ picture: `docs/design/matter/picture.md`; amounts and sources: `docs/design/matt
   clock S but give their smoke per second of M (`Strike.burning`, `Release.of(…, real)`): released by S alone, a fast day floods the sky. `Strike.given` is the age
   up to which its matter was given: a clock that waits or a stalled game neither loses nor repeats matter. A wave is steered to the
   same age (`engine.wave(handle, until, dt)`).
+- A step takes `MatterEngine.MOST` sources. In a raid the strikes it has no place for wait with their `given` where it was and go first in the next
+  one (`MatterGame.fits`); parts of a source the step cannot give are `owed` (`MatterEngine.share`): matter comes later, it is never lost (`MatterRaidTest`).
 - `MatterGame.again` starts anew at the present ages: a counted jump (`CountedJump`), Effects OFF and back. Live detonations are read
   again from `ClientNuclear`; a wave past its end comes back as `GroundWave.left`.
 - A joiner's past runs unseen, then fades in: while a cloud is young (`MatterGame.YOUNG`) in the steps and cells of a live client, for a rise on
@@ -54,6 +56,8 @@ picture: `docs/design/matter/picture.md`; amounts and sources: `docs/design/matt
 - Whatever draws after the engine at a distance asks it how much matter is in front (`matter_front.glsl`, `MatterPass.bindFront`).
 - `GlKeep` puts back every binding and switch the pass touches; a new unit, image or buffer goes into its counts. In exact mode anything left
   changed is an ERROR line `[matter] left changed`.
+- One texture unit takes one kind of sampler in a program, included files counted (`MatterShaderTest`): NVIDIA may let a clash pass, Mesa then reads
+  the wrong texture without a word (the carried detail once read the waves' ground).
 - Every texture and buffer is made through `MatterGl`, which counts the bytes (`held` in the log line) and frees them after clean air, in
   another world and when the engine goes off. The bytes per setting are in `picture.md`: change them there with the volumes.
 - What a view keeps between frames is in `MatterPass.ViewState`; a camera feed swaps it and never steps the engine.
