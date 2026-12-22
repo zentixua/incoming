@@ -252,7 +252,7 @@ public final class MatterEngine {
         pressure();
         if (cost != null) { GL11C.glFinish(); cost.merge("pressure", (System.nanoTime() - t0) / 1e6, Double::sum); }
         average(u, 1); aprons(u, 1);
-        picture.carry(dt);
+        picture.carry(dt, waves);
         measure();
         steps++; time += dt;
     }
@@ -355,6 +355,18 @@ public final class MatterEngine {
             picture.born(n);
         }
         grid.settle();
+    }
+
+    /** The lab's saved bricks; their content is loaded by the caller. */
+    void restore(List<Brick> all) {
+        grid.restore(all); total = 0;
+        for (int l = 0; l < MatterGrid.LEVELS; l++) { offset[l] = total; count[l] = grid.levels.get(l).size(); total += count[l]; }
+        pagesAt = new int[grid.slots]; pagesUsed = 0; java.util.Arrays.fill(pageOld, (short) 0);
+        for (Brick b : all) {
+            int l = b.level, x = b.x - low[3 * l], y = b.y - low[3 * l + 1], z = b.z - low[3 * l + 2];
+            if (x < 0 || y < 0 || z < 0 || x >= PAGE_X || y >= PAGE_Y || z >= PAGE_Z) continue;
+            int at = b.x & 63 | (b.y & 31) << 6 | ((b.z & 63) + 64 * l) << 11; pagesAt[pagesUsed++] = at; pageOld[at] = (short) (b.slot + 1);
+        }
     }
 
     private int[] pagesAt = {};

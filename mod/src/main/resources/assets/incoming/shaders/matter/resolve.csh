@@ -19,7 +19,7 @@ void main() {
         float w = exp(-.7 * float(i * i + j * j)); m += v; m2 += v * v; n += 1.; soft += w * v; sw += w;
     }
     m /= n; vec4 dev = sqrt(max(m2 / n - m * m, 0.)); soft /= sw;
-    vec2 pu = x.zw; float age = 0.; vec4 old = vec4(0);
+    vec2 pu = x.zw + (vec2(q) + .5) / PIX.xy; float age = 0.; vec4 old = vec4(0);
     if (KEEP > 1. && all(greaterThan(pu, vec2(0))) && all(lessThan(pu, vec2(1)))) {
         vec2 f = pu * PIX.xy - .5, b = floor(f); f -= b; float s = 0.;
         for (int k = 0; k < 4; k++) {
@@ -33,7 +33,7 @@ void main() {
     float moved = length((pu - (vec2(q) + .5) / PIX.xy) * PIX.xy), wide = mix(2.6, 1.3, clamp(moved * .5, 0., 1.));
     vec4 lo = m - dev * wide - .004, up = m + dev * wide + .004, kept = clamp(old, lo, up);
     age *= 1. - .75 * clamp(length((old - kept) / (abs(up - lo) + .02)), 0., 1.);
-    age = min(age + 1., KEEP);
+    age = min(age + 1., mix(KEEP, min(KEEP, 8.), clamp(moved * .5, 0., 1.)));   // a moving past is resampled each frame: a shorter one stays sharp
     vec4 now = mix(soft, c, clamp((age - 2.) / 6., 0., 1.));
     imageStore(O, q, mix(kept, now, 1. / age)); imageStore(OA, q, vec4(x.y, age, 0, 0));
 }

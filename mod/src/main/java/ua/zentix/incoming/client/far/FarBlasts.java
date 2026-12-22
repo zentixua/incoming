@@ -751,7 +751,7 @@ public final class FarBlasts {
             if (old.soundPending) SOUNDS.addLast(old);
         });
         SmokeGrid.add(e);
-        MatterGame.strike(source, ground, at, at.y - model.hob, seed, resent == null ? 0 : (int) resent.ticks());
+        MatterGame.strike(source, model, ground, at, at.y - model.hob, seed, resent == null ? 0 : (int) resent.ticks());
         return model;
     }
 
