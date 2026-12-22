@@ -55,8 +55,9 @@ turf 0.93 and 0.90, sand 0.85 and 0.85, stone 1.05 and 0.98 (mostly soot, for st
 albedo turf had 1.10 and a missile's cloud 1.30 in its shade. The display curve keeps the hue. Turf, sand, stone from above, after 1 and 2 s, at noon, in the evening and by
 the moon: ![colours](colour-lab.jpg)
 
-In the game (CPU renderer), a Shahed-136 after 1 and 2 s on turf, on sand, at night; last, in a closed room after 1 s, left with pieces and ball
-passing the roof, right held in: ![game](colour-game.jpg)
+In the game (CPU renderer), a Shahed-136 after 1 and 2 s on turf, sand and stone, at noon, with the sun at 10° and at night: blue over red of the
+cloud's middle after 2 s 0.91, 0.85, 1.05 at noon, 0.87, 0.84, 0.97 in the evening. Below, a closed room: from outside with pieces and ball passing
+the roof, then held in; from inside, the burning pieces fall and go out: ![game](colour-game.jpg)
 
 ## March, past, composite
 - What light meets in a cell (soot, dust, water by their colours and weights) is summed once a step into one volume (`look.csh`); a sample reads it

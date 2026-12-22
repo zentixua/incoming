@@ -257,4 +257,21 @@ class FarBlastsTest {
             assertEquals(1, FarBlasts.held(law, law, way, law + way), 1e-9, "no jump where the room ends");
         }
     }
+
+    /** The walls gone, a ball let go before its room held its way too jumped by up to 11 m in one tick. */
+    @Test
+    void aBallLetOutOfItsRoomComesOutWithoutAJump() {
+        for (CloudModel m : MODELS) for (int broken : new int[]{2, 10, 20, 30}) {
+            double room = 3, before = Double.NaN;
+            for (int tick = 0; tick < 80; tick++) {
+                double t = tick / 20.0, x = m.ballX(t), y = m.ballHeight(t) - FarBlasts.LIFT, z = m.ballZ(t), way = Math.sqrt(x * x + y * y + z * z);
+                double most = Math.max(0.5 * m.fuelBall, m.heBall), law = m.ballRadius(t);
+                if (tick >= broken && room < Double.POSITIVE_INFINITY) room = FarBlasts.letOut(room, most + way);
+                double gone = way * FarBlasts.held(Math.min(law, room), law, way, room);
+                assertTrue(!(Math.abs(gone - before) > 3), "walls broken at tick " + broken + ": from " + before + " to " + gone + " m at tick " + tick);
+                before = gone;
+            }
+            assertEquals(Double.POSITIVE_INFINITY, room, "the walls hold it no longer");
+        }
+    }
 }
