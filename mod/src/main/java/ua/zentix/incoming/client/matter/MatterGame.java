@@ -317,18 +317,20 @@ public final class MatterGame {
 
     static boolean young(double age) { return age > -2 * STEP && age < YOUNG; }
 
-    /** Fine steps of an unseen past must run this many times faster than real time, and no longer than this, s of real time. */
+    /** Fine steps of an unseen past must run this many times faster than the clock, and no longer than this, s. */
     private static final double PACE = 5, LONGEST = 10;
 
-    /** Whether fine steps are worth it after {@code real} s of real time brought the past {@code gained} s on. The first second tells the pace. */
-    static boolean keepsUp(double real, double gained) { return real < 1 || real < LONGEST && gained >= PACE * real; }
+    /** Whether fine steps are worth it after {@code spent} s of the clock brought the past {@code gained} s on. The first second tells the pace. */
+    static boolean keepsUp(double spent, double gained) { return spent < 1 || spent < LONGEST && gained >= PACE * spent; }
 
     /** Whether a past is let go: after half a minute it still comes on hardly faster than the clock, and no cloud would ever be shown. */
-    static boolean hopeless(double real, double gained) { return real > 30 && gained < 2 * real; }
+    static boolean hopeless(double spent, double gained) { return spent > 30 && gained < 2 * spent; }
 
-    /** When the unseen past began, ns of real time, and the engine's time then; {@code rough}: fine steps were given up for it. */
-    private static long pastSince;
-    private static double pastFrom;
+    /** A frame that took this long, ms, takes no second step: on a slow card a frame of ten steps took minutes. */
+    private static final double SLOW = 100;
+
+    /** The clock when the unseen past began, and the engine's time then; {@code rough}: fine steps were given up for it. */
+    private static double pastSince, pastFrom;
     private static boolean rough;
 
     private static boolean inside(Strike s) { return blocks.walls(s.at.x - originX, s.at.y, s.at.z - originZ) >= MatterBlocks.INSIDE; }
@@ -358,23 +360,25 @@ public final class MatterGame {
             double first = now;
             for (Strike s : STRIKES) first = Math.min(first, now - s.age(now, now));
             start = Math.max(first, now - PAST) - engine.end(); past = now - first > 1;
-            pastSince = System.nanoTime(); pastFrom = engine.end(); rough = false;
+            pastSince = now; pastFrom = engine.end(); rough = false;
         }
         blocks.frame(level, originX, originZ, eye);
         engine.eye((float) (eye.x - originX), (float) eye.y, (float) (eye.z - originZ));
         // a joiner's past runs unseen, a few steps a frame; a stall of the game is let go instead
-        double real = (System.nanoTime() - pastSince) / 1e9, gained = engine.end() - pastFrom;
+        double spent = now - pastSince, gained = engine.end() - pastFrom;
         if (past && !EXACT) {
-            if (!rough && !keepsUp(real, gained)) { rough = true; ua.zentix.incoming.Incoming.LOG.info("[matter] the past of a cloud goes on in coarse cells: {} s of it in {} s", Math.round(gained * 10) / 10., Math.round(real * 10) / 10.); }
-            if (hopeless(real, gained)) { past = false; ua.zentix.incoming.Incoming.LOG.warn("[matter] the past of a cloud is let go: {} s of it in {} s", Math.round(gained), Math.round(real)); }
+            if (!rough && !keepsUp(spent, gained)) { rough = true; ua.zentix.incoming.Incoming.LOG.info("[matter] the past of a cloud goes on in coarse cells: {} s of it in {} s", Math.round(gained * 10) / 10., Math.round(spent * 10) / 10.); }
+            if (hopeless(spent, gained)) { past = false; ua.zentix.incoming.Incoming.LOG.warn("[matter] the past of a cloud is let go: {} s of it in {} s", Math.round(gained), Math.round(spent)); }
         }
         if (past && now - start - engine.end() < 2 * STEP) past = false;
         else if (!past && now - start - engine.end() > 1 && !EXACT) start = now - engine.end() - STEP;
         engine.law.angle = MatterPass.cost().angle(MatterCost.Level.now()); int most = past ? 10 : MOST; float step;
         shown = past ? 0 : Math.min(1, shown + (float) Math.max(0, now - lastNow)); lastNow = now;
+        long began = System.nanoTime(); boolean slow = !EXACT && MatterPass.cost().last > SLOW;
         for (int k = 0; ; k++) {
             double t = start + engine.end(); boolean coarse = past && (rough || STRIKES.stream().noneMatch(s -> young(s.age(t, now))));
             engine.law.finest = coarse ? 2 : 0; step = coarse ? 2 * STEP : STEP;
+            if (k > 0 && (slow || !EXACT && System.nanoTime() - began > SLOW * 1e6)) break;
             if (!EXACT && k >= (past && !coarse ? most / 2 : most) || t + step > now + 1e-6) break;
             List<Release> in = new ArrayList<>();
             // the wind of that moment: a joiner's past had its own

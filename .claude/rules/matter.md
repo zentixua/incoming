@@ -31,7 +31,7 @@ picture: `docs/design/matter/picture.md`; amounts and sources: `docs/design/matt
   again from `ClientNuclear`; a wave past its end comes back as `GroundWave.left`.
 - A joiner's past runs unseen, then fades in: while a cloud is young (`MatterGame.YOUNG`) in the steps and cells of a live client, for a rise on
   cells of 2 m ends 18 % higher; the rest on coarse cells in double steps. These frames do not count for the size of the cells (`MatterCost`). One young strike makes the
-  whole step fine. Fine steps go on only while they run `PACE` times faster than real time (`keepsUp`): a step takes 9-33 ms on an RTX 4060
+  whole step fine. Fine steps go on only while they run `PACE` times faster than real time (`keepsUp`), and a frame that took `SLOW` ms takes no second step: a step takes 9-33 ms on an RTX 4060
   laptop, and a card that cannot catch up would never show the cloud; it gets the coarse past, and one that is `hopeless` even so lets it go. The live height itself depends on the eye's distance (300 m against 90: 6 % at 15 s); its first matter waits up to `PATIENCE` for the chunks round the eye.
 - Every random choice comes from the event's seed: clients agree without messages.
 
