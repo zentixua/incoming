@@ -39,6 +39,7 @@ final class LabBench {
         lab.width = (int) LabScenes.f(set, "width", 2560); lab.height = lab.width * 9 / 16; float dt = LabScenes.f(set, "dt", .05f);
         LabState.load(e, file); e.law.windX = LabScenes.f(set, "wind", 3); e.law.windZ = 1; e.law.angle = LabScenes.f(set, "angle", .011f);
         LabStrikes strikes = new LabStrikes(set, w, false); strikes.begin(e);
+        e.picture.sparse = (int) LabScenes.f(set, "sparse", e.picture.sparse);
         MatterGl.Watch watch = MatterGl.watch = new MatterGl.Watch();
         for (String v : set.getOrDefault("view", "near").split(",")) {
             float[] c = LabScenes.camera(h.scene(), v, 0); e.eye(c[0], c[1], c[2]); int frames = (int) LabScenes.f(set, "frames", 60);
@@ -49,6 +50,10 @@ final class LabBench {
             if (frames > 0) picture(lab, c, out, name + v, set);
         }
         if (set.containsKey("facts")) facts(e);
+        if (set.containsKey("binary")) for (String p : set.get("binary").split(",")) {
+            int id = MatterGl.program(p).id, len = org.lwjgl.opengl.GL20C.glGetProgrami(id, org.lwjgl.opengl.GL41C.GL_PROGRAM_BINARY_LENGTH); java.nio.ByteBuffer b = org.lwjgl.BufferUtils.createByteBuffer(len);
+            org.lwjgl.opengl.GL41C.glGetProgramBinary(id, new int[1], new int[1], b); byte[] a = new byte[len]; b.get(0, a); java.nio.file.Files.write(new File(out, p + ".bin").toPath(), a);
+        }
         int steps = (int) LabScenes.f(set, "steps", 20); List<Double> each = new ArrayList<>(); Map<String, Double> all = new java.util.TreeMap<>(); double cpu = 0; int parts = 0;
         for (int k = 0; k < steps; k++) {
             GL11C.glFinish(); long t0 = System.nanoTime(); int was = e.steps;

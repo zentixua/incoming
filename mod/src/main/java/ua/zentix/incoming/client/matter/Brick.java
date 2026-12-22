@@ -15,7 +15,7 @@ final class Brick {
     /** Steps in a row in which its matter had no detail over the parent. */
     int smooth;
     int wanted;
-    /** Some face of its cells is not fully open, or some cell's air is apart: the picture has walls to ask about. */
+    /** A shut face has air on both sides, or some cell's air is apart: the picture has walls to ask about. */
     boolean walls;
 
     Brick(int slot, int level, int x, int y, int z, int born) {

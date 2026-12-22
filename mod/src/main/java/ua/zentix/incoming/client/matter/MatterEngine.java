@@ -448,14 +448,27 @@ public final class MatterEngine {
     }
 
     /** Uploads what the blocks of a brick let through. */
-    private void open(Brick b) {
+    void open(Brick b) {
         open.clear(); blocks.fill(b.level, b.x, b.y, b.z, open); open.clear();
         GL11C.glPixelStorei(GL11C.GL_UNPACK_ALIGNMENT, 1); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, a);
         GL12C.glTexSubImage3D(GL12C.GL_TEXTURE_3D, 0, b.slot % ax * PAD, b.slot / ax % ay * PAD, b.slot / (ax * ay) * PAD, PAD, PAD, PAD, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, open);
-        boolean walls = false; while (!walls && open.hasRemaining()) walls = open.getInt() != -1;
-        open.clear(); if (walls == b.walls) return;
+        boolean walls = walls(open); open.clear(); if (walls == b.walls) return;
         b.walls = walls; GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, bricks);
         GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, ((long) b.slot * MatterGrid.WORDS + 7) * 4, new int[]{walls ? 1 : 0});
+    }
+
+    /**
+     * Whether matter beside a shut face may not be mixed with what is behind it: a shut face with air on both sides, or air that is a room apart.
+     * Bare ground and thick walls hold nothing, so the picture need not ask about them.
+     */
+    static boolean walls(ByteBuffer open) {
+        for (int z = 0; z < PAD; z++) for (int y = 0; y < PAD; y++) for (int x = 0; x < PAD; x++) {
+            int at = 4 * (x + PAD * (y + PAD * z)), v = open.getInt(at); if (v == -1) continue;
+            int air = open.get(at + 3) & 255; if (air == 0) continue;
+            if ((air & 1) == 0) return true;
+            if (x > 0 && open.get(at) == 0 && open.get(at - 1) != 0 || y > 0 && open.get(at + 1) == 0 && open.get(at - 4 * PAD + 3) != 0 || z > 0 && open.get(at + 2) == 0 && open.get(at - 4 * PAD * PAD + 3) != 0) return true;
+        }
+        return false;
     }
 
     /** The lab's saved bricks; their content is loaded by the caller. */
