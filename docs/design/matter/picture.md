@@ -67,6 +67,9 @@ passing the roof, right held in: ![game](colour-game.jpg)
   strokes. So a step that turns out too opaque is taken back and repeated in short ones (down to .08 cell); every ray finds the
   same surface. A faint sample may not stand for a long step either: the limit is an optical depth of .1 at the front, more
   as less is seen. Deep in matter steps grow again.
+- The detail is a third of the march on a card. It is left out behind nine tenths of cover, and its own shade where a sample gives under 3 %:
+  a tenth of a brightness step of 255 near, two tenths in a raid. Measured dearer and not used: noise from coarser levels of the texture, one flat
+  loop of samples, the tilings read by index, a brick's record kept from sample to sample.
 - Between two solutions matter goes on with its velocity (`FLOW`).
 - The past is found by the matter's own motion, so the distance a ray reports is never behind the eye: a step back from a dense front stops where the march
   began, or a view from inside loses its past and shows dots. The motion is stored as an offset: a place in half floats is a fifth of a pixel

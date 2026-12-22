@@ -69,21 +69,6 @@ void lifted(inout vec4 li, Held h, vec3 c, vec3 d, float dense, float T, vec3 no
     vec4 o = textureLod(LIGHT, (h.node + clamp(c - d * 3. * h.cell.x / h.cell, -1., 17.) * .5) * nodes, 0.); READ(1); float k = smoothstep(.5, 1.5, dense);
     li.x = mix(li.x, min(li.x, o.x - log(T)), k); li.yw = mix(li.yw, max(li.yw, o.yw), k);
 }
-#ifndef THIN
-#define THIN 1e-5
-#endif
-#ifndef BACK
-#define BACK SHORT
-#endif
-#ifndef HID
-#define HID 0.
-#endif
-#ifndef SHADE
-#define SHADE .01
-#endif
-#ifndef DEEP
-#define DEEP .025
-#endif
 float along(float x) { if (abs(x) < 1e-4) return 1. - .5 * x; return (1. - exp(-x)) / x; }
 void main() {
     ivec2 q = ivec2(gl_GlobalInvocationID.xy);
@@ -105,7 +90,7 @@ void main() {
     vec4 ph; { float g = .62; for (int o = 0; o < 4; o++) { ph[o] = mix((1. - g * g) / pow(1. + g * g - 2. * g * ct, 1.5), .91 / pow(1.09 + .6 * ct, 1.5), .4) * .25; g *= .5; } }
     vec3 b0 = (BOX0 - EYE) * inv, b1 = (BOX1 - EYE) * inv, bn = min(b0, b1), bx = max(b0, b1); float stop = min(end, min(bx.x, min(bx.y, bx.z))); t = max(max(bn.x, bn.y), max(bn.z, 0.)); float first = t;     // never back behind the eye
     int b = -1, i = 0, nn = 0;
-    for (int n = 0; n < 260 && t < stop && T > DEEP; n++) {
+    for (int n = 0; n < 260 && t < stop && T > .025; n++) {
         nn = n; vec3 p = EYE + d * (t + 1e-3), lo, size; int l, L = clamp(int(floor(log2(max(t * PIX.z, .25) * 4.) + j - .5)), 0, 7); bool any_ = walk(p, L, 2e-5, b, l, lo, size);
         float te = min(ahead((lo + step(0., d) * size - EYE) * inv, t), stop);
         if (!any_) { t = max(te, t + 1e-2) + 1e-3; continue; }
@@ -113,20 +98,15 @@ void main() {
         vec3 per = abs(d) / CELL[l]; float cell = CELL[l].x, across = 1. / max(per.x, max(per.y, per.z)), most = min(cell, across), st = most * fine, s = t + st * carry, wide = st;
         vec3 nodes = 1.8 / SZ;       // nodeAt(b, c) is (node + c / 2) * nodes
 #ifndef FRONT
-        
-#ifdef UNROLL
         float got; Octaves wa = spread(cell, max(t * PIX.z, .02) * 1.2, T < .35 ? cell * .4 : 0., got);
-#else
-        vec4 wa[3]; float got = 0.; spread(cell, max(t * PIX.z, .02) * 1.2, T < .35 ? cell * .4 : 0., wa, got);
 #endif
-#endif
-        for (; s < te && T > DEEP && i < 400; s += st) {
+        for (; s < te && T > .025 && i < 400; s += st) {
 #ifdef FRONT
             for (; slice < 32 && exp2(float(slice) * 12. / 31.) - 1. < s; slice++) imageStore(O, ivec3(q, slice), vec4(C, T));
 #endif
             i += 1; vec3 x = EYE + d * s; Held h = hold(b); vec3 c = x / h.cell - h.org, lc = (h.node + c * .5) * nodes; vec4 fl = textureLod(FLOW, lc, 0.); READ(1);
             vec3 gone = abs(fl.xyz) * AGE[l] / CELL[l]; float room = 2. - max(gone.x, max(gone.y, gone.z));                          // the nodes vouch for two cells around, less what the matter moved since
-            if (fl.w * cell < THIN && room > 1.) { TICK(clear); s += room * across - st; continue; }
+            if (fl.w * cell < 1e-5 && room > 1.) { TICK(clear); s += room * across - st; continue; }
             if (AGE[l] > 0.) {                                  // between two solutions the matter goes on with its velocity
                 x -= fl.xyz * AGE[l]; c = x / h.cell - h.org;
                 if (any(lessThan(c, vec3(-.5))) || any(greaterThan(c, vec3(16.5)))) { int bb = finest(l, x); READ(1); if (bb < 0) continue; h = hold(bb); c = x / h.cell - h.org; }
@@ -147,19 +127,19 @@ void main() {
 #ifdef PLAIN
             k = 0.;
 #endif
-            if (T < HID) k = 0.;
+            if (T < .1) k = 0.;                                 // behind nine tenths of cover nobody sees it
             if (k > .02) {
                 vec3 x0 = x + c0.xyz;
                 vec3 to = SUN * cell * .18;
                 float nz = billow(x0, wa), e0 = broken(e, fl.w, nz, got, k);
                 if (e0 * cell < 1e-5) { TICK(bare); st = min(st * 1.6, wide); continue; }
                 // a front inside the step: back, and on in short steps, so that every ray finds the same surface
-                if (e0 * st > .1 + .8 * (1. - T) && st > cell * BACK) { TICK(backs); s -= st; st = max(st * .35, cell * BACK); 
+                if (e0 * st > .1 + .8 * (1. - T) && st > cell * SHORT) { TICK(backs); s -= st; st = max(st * .35, cell * SHORT); 
                     s = max(s, first - (1. - j) * st);
                     continue; }
                 lifted(li, h, c, d, fl.w * cell, T, nodes);
                 // the billow's own shade: what the detail adds or takes on the way to the sun, a fold and no deeper however dense it is
-                float more = 0.; if (T * e0 * st > SHADE) { float n1 = billow(x0 + to, wa); more = min((broken(e, fl.w, n1, got, k) - e) * cell * 1.6, FOLD); }
+                float more = 0.; if (T * e0 * st > .03) { float n1 = billow(x0 + to, wa); more = min((broken(e, fl.w, n1, got, k) - e) * cell * 1.6, FOLD); }
                 float pit = max(-nz, 0.) * k * min(fl.w * cell, 1.5);
                 li.x = max(li.x + more, li.x * .25) + .9 * pit; li.y *= exp(-.25 * max(more, 0.) - .6 * pit); e = e0;
             } else
@@ -175,7 +155,7 @@ void main() {
         }
         carry = clamp((s - te) / st, 0., 1.); fine = min(st / most, 1.); t = te + 1e-3;
     }
-    if (T < DEEP * 1.4) { C /= 1. - T; T = 0.; }
+    if (T < .025 * 1.4) { C /= 1. - T; T = 0.; }
 #ifdef FRONT
     for (; slice < 32; slice++) imageStore(O, ivec3(q, slice), vec4(C, T));
 #else
