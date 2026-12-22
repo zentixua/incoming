@@ -3,9 +3,10 @@
 #include page
 #include node
 // Light that reaches the nodes. LIGHT: depth of matter and blocks toward the sun, openness to the sky, the densest matter
-// around, light of the sunlit ground. GLOW: light of fires and flashes, and how much the carried detail is squeezed. FLOW: velocity.
+// around, light of the sunlit ground. GLOW: light of fires and flashes. FLOW: velocity,
+// and the share of the detail's second phase.
 layout(local_size_x = 10, local_size_y = 10, local_size_z = 5) in;
-layout(rgba16f, binding = 0) uniform image3D LIGHT;
+layout(rgba16f, binding = 0) uniform writeonly image3D LIGHT;
 layout(rgba16f, binding = 1) uniform writeonly image3D GLOW;
 layout(rgba16f, binding = 2) uniform writeonly image3D FLOW;
 layout(binding = 2) uniform sampler3D S;
@@ -15,6 +16,7 @@ struct Ball { vec4 p, c; };                 // place and radius; brightness
 layout(std430, binding = 5) buffer Seen { uint seen[]; };          // densest matter of each eighth of a brick, as float bits
 layout(std430, binding = 6) readonly buffer Balls { ivec4 nBall; Ball ball[]; };
 uniform vec3 SUN;
+uniform float PHASE2;                       // share of the second phase by its age
 #ifdef COUNT
 layout(std430, binding = 7) buffer Count { uint cnt[8]; };
 uint reads = 0u;
@@ -65,15 +67,14 @@ void main() {
         sky = exp(-.42 * depth(p, vec3(0, 1, 0), L + 1, 2, 4, 1e9)) * .28;
         const vec2 D[4] = vec2[4](vec2(.8, .1), vec2(-.8, -.1), vec2(-.1, .8), vec2(.1, -.8));
         for (int i = 0; i < 4; i++) sky += .18 * exp(-.42 * depth(p, vec3(D[i].x, .592, D[i].y), L + 1, 2, 4, 1e9));
-        // the ground under the node: matter down to it, and the sun it has left (this node's neighbour below, a step old)
-        float down = 0., s = h.y, t = 0.; int last = bi; vec3 x = p;
+        // the ground under the node: matter down to it, and the sun it has left
+        float down = 0., s = h.y, t = 0.; vec3 x = p;
         for (int i = 0; i < 6; i++) {
             x = p - vec3(0, t + .5 * s, 0); int b = finest(min(L + i / 2, 7), x); READ(2); if (b < 0) break;
             vec4 a4 = texelFetch(A, tex(b, ivec3(floor(x / CELL[br[b].org.w])) - br[b].org.xyz * 16), 0); if (a4.w < .5) break;
-            vec4 v = textureLod(S, atlas(b, x), 0.); down += (v.x + v.y + v.z) * s; last = b; t += s; s *= 1.6;
+            vec4 v = textureLod(S, atlas(b, x), 0.); down += (v.x + v.y + v.z) * s; t += s; s *= 1.6;
         }
-        vec3 n = (p - vec3(0, t, 0)) / CELL[br[last].org.w] - vec3(br[last].org.xyz) * 16.;
-        float under = imageLoad(LIGHT, nodeTexel(last, ivec3(clamp((n + 1.) * .5, 0., 9.)))).x; READ(1);
+        float under = depth(p - vec3(0, max(t - .1, 0.), 0), SUN, L + 1, 3, 3, 1e9);
         low = exp(-.42 * down) * exp(-.42 * under);
         for (int i = 0; i < nBall.x; i++) {
             vec3 e = ball[i].p.xyz - p; float r = length(e), R = ball[i].p.w, u = min(R / max(r, 1e-3), 1.), w = .5 * (1. - sqrt(max(1. - u * u, 0.)));
@@ -82,7 +83,8 @@ void main() {
             glow += ball[i].c.rgb * w * exp(-.42 * depth(p, e / max(r, 1e-3), L, 4, 5, max(r - R, 0.)));
         }
     }
-    float k = 1.;
+    // stretched detail reads as fur: the phase the flow has pulled less is seen more
+    float w[2] = float[2](1. - PHASE2, PHASE2);
     for (int f = 0; f < 2; f++) {
         mat3 j = mat3(1.);
         for (int a = 0; a < 3; a++) {
@@ -90,11 +92,11 @@ void main() {
             if (f == 0) { z = texelFetch(C0, nodeTexel(bi, x), 0).xyz - texelFetch(C0, nodeTexel(bi, y), 0).xyz; } else { z = texelFetch(C1, nodeTexel(bi, x), 0).xyz - texelFetch(C1, nodeTexel(bi, y), 0).xyz; }
             j[a] += z / (float(x[a] - y[a]) * 2. * h[a]);
         }
-        k = max(k, sqrt((dot(j[0], j[0]) + dot(j[1], j[1]) + dot(j[2], j[2])) / 3.)); READ(6);
+        float k = max((dot(j[0], j[0]) + dot(j[1], j[1]) + dot(j[2], j[2])) / 3., 1.); w[f] /= k * k; READ(6);
     }
     imageStore(LIGHT, nodeTexel(bi, q), vec4(sun, sky, m, low));
-    imageStore(GLOW, nodeTexel(bi, q), vec4(glow, k));
-    imageStore(FLOW, nodeTexel(bi, q), vec4(velAt(U, bi, c), 0)); READ(3);
+    imageStore(GLOW, nodeTexel(bi, q), vec4(glow, 0));
+    imageStore(FLOW, nodeTexel(bi, q), vec4(velAt(U, bi, c), w[1] / max(w[0] + w[1], 1e-6))); READ(3);
 #ifdef COUNT
     atomicAdd(cnt[0], 1u); atomicAdd(cnt[1], reads);
 #endif
