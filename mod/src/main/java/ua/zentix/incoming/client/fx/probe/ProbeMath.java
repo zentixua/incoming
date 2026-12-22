@@ -215,7 +215,11 @@ public final class ProbeMath {
      * froxels' fine octave, while a froxel resolves a 32nd of the cap, adds under 1 %: {@code core_gl_check}).
      */
     public static double capKeep(byte[] noise, double torus) {
-        double[] l = lobes(noise);
+        return capKeep(lobes(noise), torus);
+    }
+
+    /** {@link #capKeep(byte[], double)} over given dome noise samples {@code l} (centred lobes values). */
+    public static double capKeep(double[] l, double torus) {
         int n = 1200;
         double step = 2.0 / n;
         double[] mean = new double[n + 1];

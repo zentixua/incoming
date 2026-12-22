@@ -175,8 +175,12 @@ public final class GroundDust {
      * sum of squares is expensive {@code Math.hypot}: took one eighth of smoke CPU for a 100-strike raid).
      */
     private final double groundWind;
-    /** Time of computed {@link #nodeAt} grid node (one per frame for all layer tables). */
-    private double nodeT = Double.NaN, nodeAt;
+    /**
+     * Ages of the last computed grid nodes and the nodes (a frame and a path step ask a few ages in turn: one slot missed
+     * on nearly every call, and its logarithm took a third of the guide's sampling in a 300-strike raid).
+     */
+    private final double[] nodeT = {Double.NaN, Double.NaN, Double.NaN, Double.NaN}, nodeAt = new double[4];
+    private int nodeNext;
     /** Calculation rings: center and area (shared by all sectors). */
     private final double[] r, area;
     /**
@@ -850,7 +854,7 @@ public final class GroundDust {
                 double phi = from + 2 * Math.PI / SECTORS * (j + 0.5) / (2 * ARC);
                 double x = r1 * Math.cos(phi), z = r1 * Math.sin(phi);
                 // path step stays open and near previous position: no jump through wall into adjacent street
-                double far = Math.hypot(x - last[1] * Math.cos(last[0]), z - last[1] * Math.sin(last[0]));
+                double far = len(x - last[1] * Math.cos(last[0]), z - last[1] * Math.sin(last[0]));
                 if (far > CHAIN_STEP || relief.at(x, z) > wallFrom) continue;
                 if (Math.abs(phi - last[0]) < gap) {
                     gap = Math.abs(phi - last[0]);
@@ -1055,11 +1059,17 @@ public final class GroundDust {
 
     /** Table a over grid nodes at age t, linear interpolation; one node per age (one logarithm per frame). */
     private double at(double[] a, double t) {
-        if (t != nodeT) {
-            nodeT = t;
-            nodeAt = node(t);
+        double s;
+        if (t == nodeT[0]) s = nodeAt[0];
+        else if (t == nodeT[1]) s = nodeAt[1];
+        else if (t == nodeT[2]) s = nodeAt[2];
+        else if (t == nodeT[3]) s = nodeAt[3];
+        else {
+            int k = nodeNext;
+            nodeNext = (k + 1) & 3;
+            nodeT[k] = t;
+            s = nodeAt[k] = node(t);
         }
-        double s = nodeAt;
         int i = (int) Math.min(a.length - 2, Math.floor(s));
         return a[i] + (a[i + 1] - a[i]) * (s - i);
     }
@@ -1258,13 +1268,13 @@ public final class GroundDust {
         }
         double radial = boundRadius[s] * stretch(t);
         double spread = CloudModel.spreadH(air.spread(), path(t));
-        double width = Math.max(Math.hypot(boundWidth[s] * stretch(t), spread), v);
+        double width = Math.max(len(boundWidth[s] * stretch(t), spread), v);
         // A street chain advances at most CHAIN_STEP per half-metre radius. Held motion can remove either
         // radial or wind increments. Allow both signs, plus the final correction out of a wall.
         double r = (walled ? 2 * CHAIN_STEP / 0.5 : 2) * radial + OUT_MAX + SmokeBounds.PUFF * width;
         double x0, x1, z0, z1;
         if (walled) {
-            double wind = 2 * Math.hypot(air.windX(), air.windZ()) * (windForward[s] + windBackward[s]);
+            double wind = 2 * len(air.windX(), air.windZ()) * (windForward[s] + windBackward[s]);
             x0 = z0 = -wind; x1 = z1 = wind;
         } else {
             double lo = lowWind - windForward[s], hi = highWind + windBackward[s];
@@ -1361,7 +1371,7 @@ public final class GroundDust {
                 double own = Math.max(Math.sqrt(var) * reach[k], Math.PI * source / SECTORS / 1.25 * openArc[k][a]);
                 source *= reach[k];
                 double mean = source * stretch;
-                double[] e = edge(mean, Math.max(Math.hypot(own * stretch, spread), v), own, v, front(k, t));
+                double[] e = edge(mean, Math.max(len(own * stretch, spread), v), own, v, front(k, t));
                 mean = e[0];
                 double sh = e[1];
                 if (!levels) {
@@ -1556,7 +1566,7 @@ public final class GroundDust {
         if (under <= source) return skirt && under < source - DROP ? source : under;
         // skirt starts at impact itself and its height: wall between it and clump (house beside street) holds it below, even if
         // band point is already on roof
-        double x0 = skirt ? 0 : BANDS[show] * ux, z0 = skirt ? 0 : BANDS[show] * uz, len = Math.hypot(at[0] - x0, at[1] - z0);
+        double x0 = skirt ? 0 : BANDS[show] * ux, z0 = skirt ? 0 : BANDS[show] * uz, len = len(at[0] - x0, at[1] - z0);
         int n = (int) Math.max(1, Math.min(32, Math.ceil(len)));
         double step = Math.max(1, len / n), last = skirt ? source : relief.at(x0, z0);
         for (int i = 1; i <= n; i++) {
@@ -1570,7 +1580,7 @@ public final class GroundDust {
 
     /** Display ring {@code show} clump width {@code own} at age t (σh), m. */
     private double width(int show, double t, double own) {
-        return Math.max(Math.hypot(own * stretch(t), CloudModel.spreadH(air.spread(), path(t))), at(sv[show], t));
+        return Math.max(len(own * stretch(t), CloudModel.spreadH(air.spread(), path(t))), at(sv[show], t));
     }
 
     /** Clump path position at age t (x, z relative to explosion). */
@@ -1629,7 +1639,7 @@ public final class GroundDust {
     /** Clump path step from t0 to t1 ({@link #level}). */
     private void step(Track tr, int sector, int show, double t0, double t1, double source, double ux, double uz, double own) {
         double[] p0 = place(sector, show, t0, source, ux, uz, own), p1 = place(sector, show, t1, source, ux, uz, own);
-        double dx = p1[0] - p0[0], dz = p1[1] - p0[1], len = Math.hypot(dx, dz), w = 0.5 * width(show, t1, own);
+        double dx = p1[0] - p0[0], dz = p1[1] - p0[1], len = len(dx, dz), w = 0.5 * width(show, t1, own);
         int n = (int) Math.max(1, Math.min(PROBES, Math.ceil(len / Math.max(1, w))));
         // in street, at least every meter traveled: each sample constrains crosswind drift and wall ({@link #canyon})
         if (walled) n = (int) Math.max(n, Math.min(PROBES, Math.ceil(len)));
@@ -1637,7 +1647,7 @@ public final class GroundDust {
         // slope no steeper than block per meter of travel and footprint half-width growth (growing footprint reaches farther downhill itself,
         // not an edge); beyond edge wind lowers layer by LEE meters per meter of drift
         double grow = Math.max(0, w - 0.5 * width(show, t0, own)) / n;
-        double tol = DROP * Math.max(1, len / n + grow), lee = LEE * Math.hypot(w1[0] - w0[0], w1[1] - w0[1]) / n;
+        double tol = DROP * Math.max(1, len / n + grow), lee = LEE * len(w1[0] - w0[0], w1[1] - w0[1]) / n;
         for (int i = 1; i <= n; i++) {
             double u = (double) i / n, tau = t0 + u * (t1 - t0);
             if (walled) {
@@ -1761,5 +1771,13 @@ public final class GroundDust {
         double last = 0;
         for (int s = 1; s < STEPS && time(s) <= CloudModel.LIFE_MAX; s++) if (tau(time(s)) >= CloudModel.SEEN) last = time(s);
         return last <= 0 ? 0 : Math.min(CloudModel.LIFE_MAX, last * GROW);
+    }
+
+    /**
+     * Length of (a, b): the root of the sum of squares (StrictMath.hypot's overflow-safe path took over a quarter of the
+     * guide's sampling in a 300-strike raid; the layer's lengths are metres).
+     */
+    private static double len(double a, double b) {
+        return Math.sqrt(a * a + b * b);
     }
 }

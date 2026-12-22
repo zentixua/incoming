@@ -131,8 +131,11 @@ around the eye (the 1 m level), uploaded per 16^3 section like `Solids`; section
 
 - With the probe on and its renderer drawing, a conventional strike's smoke and dust (cap, stem, wave dust, skirt, ground
   dust) are drawn only by the probe, from the blast to the end: the young cloud's volume and matter rows are not drawn
-  (`SmokeProbe.keep(id)` = 0, one sink wrapper in `FarBlasts` and the volume slot's share). The fireball and flash, fire,
-  ejecta and solid debris, water, condensation and the curtain keep their own paths (other phenomena). A strike the
+  (`SmokeProbe.keep(id)` = 0, one sink wrapper in `FarBlasts` and the volume slot's share). The fireball and flash, flame,
+  ejecta and solid debris, water, condensation and the curtain keep their own paths (other phenomena). A strike's fire
+  plumes (`FireSmoke`, the crater fuel's smoke) are probe matter too, kind `FIRE`: each build lays puffs along the plume's
+  own law (`ProbePlumes`: centres 0.8 sigma apart along its axis, the extinction per metre of path kept), and
+  `SmokeProbe.keepPlume` takes a plume from the young cloud's rows only while the published snapshot holds it. A strike the
   puffs do not draw yet (its model pending, behind the clock, re-integrating after a seek) and a failed renderer keep
   the young cloud whole (keep 1): no strike is ever drawn by neither.
 - The glowing ball is the fire body: it melts the cap's drawn smoke by its glow share (`SmokeProbe.capSmoke`, 1 -
