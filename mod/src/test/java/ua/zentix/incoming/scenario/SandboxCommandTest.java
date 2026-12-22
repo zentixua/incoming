@@ -11,6 +11,7 @@ import java.util.Locale;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -49,6 +50,30 @@ class SandboxCommandTest {
         assertEquals(WeaponType.DRONE, SandboxCommand.parse("raid 4 30 2 water").raidWeapon());
         assertThrows(IllegalArgumentException.class, () -> SandboxCommand.parse("raid 4 60 2 rocket water"));
         assertThrows(IllegalArgumentException.class, () -> SandboxCommand.parse("raid 4 60 2 tank"));
+    }
+
+    /** A box changed mid-effect, a strike on chosen ground, a rejoin: what the hard smoke scenes are built from. */
+    @Test
+    void parsesSceneChanges() {
+        assertFalse(SandboxCommand.parse("later 20 10 1 -4 10 3 -2 air").effect());
+        assertFalse(SandboxCommand.parse("later now 6 -6 -2 11 -1 2 air").effect());
+        SandboxCommand.parse("later off");
+        SandboxCommand.parse("later 5 10 1 -1 10 1 -1 oak_door[facing=west,half=lower]");
+        for (String bad : List.of("later", "later 5", "later -1 0 0 0 1 1 1 air", "later 5 3 0 0 1 1 1 air", "later 5 0 0 0 0.5 1 1 air",
+                "later 5 -30 0 -30 30 5 30 air", "later 5 0 0 90 1 1 91 air", "later 5 0 0 0 1 1 1 air;stop", "later off 1"))
+            assertThrows(IllegalArgumentException.class, () -> SandboxCommand.parse(bad), bad);
+        assertEquals("sand", SandboxCommand.parse("real missile on sand").on());
+        assertNull(SandboxCommand.parse("real missile").on());
+        assertNull(SandboxCommand.parse("real missile deck 3").on());
+        assertThrows(IllegalArgumentException.class, () -> SandboxCommand.parse("real missile on"));
+        SandboxCommand.parse("scenery house broken");
+        SandboxCommand.parse("scenery sand");
+        assertThrows(IllegalArgumentException.class, () -> SandboxCommand.parse("scenery sand open"));
+        SandboxCommand.parse("rejoin seek 20");
+        assertThrows(IllegalArgumentException.class, () -> SandboxCommand.parse("rejoin seek"));
+        SandboxCommand.parse("air standard real");
+        SandboxCommand.parse("raid 300 400 0.1 drone");
+        assertThrows(IllegalArgumentException.class, () -> SandboxCommand.parse("raid 301 400 0.1 drone"));
     }
 
     /**

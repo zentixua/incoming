@@ -56,6 +56,8 @@ steps: skill `release`. Client runs: skill `client-runs`; rigs, laptop jobs, GPU
 - `look_gate/run.sh <name> <tree> [scenes]`: picture-and-sound gate under Iris with the whole build, for a final check
   only; hearing always without deafening, sampled in the reference's order and in its game-time air; a run's validity is
   `check.py` on the log (CI `Шлагбаум`: `test_check.py`).
+- `matter_scenes/` (README there): the hard scenes for smoke, dust and haze (house, pit, street, sand, afar, inside,
+  night, raid, nuclear haze) played in the sandbox; frame sheets per scene and branch, for the picture only, not cost.
 - `stand/` (README there): the scene bench, a wrapper mod without dependency on Incoming (its own MDG project) playing
   `scenes.json` with any Incoming 3.4.1+ jar. `run.sh` takes the GPU through its own `laptop_job.sh --gpu --wait`:
   never wrap it in another GPU job (the inner one refuses with 75); `INCOMING_*` variables reach the client; `ci:main`

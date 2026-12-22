@@ -1,0 +1,221 @@
+{
+  "what": "The hard scenes for smoke, dust and haze (README.md). Each view is one sandbox shot: `setup` commands, then `effect` with frames `at` these seconds from `cam` (distance, height above ground, azimuth: 0 south, 90 west, 180 north, 270 east, look height, yaw turn). Wind `standard` blows 6.6 m/s at 10 m, mostly east. `day`: time of day (default noon); `zoom`; `core` views are the short set.",
+  "scenes": {
+    "house": {
+      "asks": "Smoke goes round the house, comes in only through the open door, thins inside after the outside clears.",
+      "setup": ["scenery house open"],
+      "effect": "blast drone 1",
+      "views": {
+        "outside": {"core": true, "cam": "32 6 35 5", "at": [1, 3, 6, 12, 25, 60]},
+        "room": {"core": true, "cam": "19.5 1.6 270 1.6", "at": [1, 4, 10, 25, 60, 150]}
+      }
+    },
+    "house-closed": {
+      "asks": "Door shut, windows glazed: the room stays clear while the smoke stands at the wall.",
+      "setup": ["scenery house door"],
+      "effect": "blast drone 1",
+      "views": {
+        "room": {"core": true, "cam": "19.5 1.6 270 1.6", "at": [1, 4, 10, 25, 60]}
+      }
+    },
+    "house-breach": {
+      "asks": "The wall opens at 6 s: from then on smoke enters the room through the hole, not before.",
+      "setup": ["scenery house door", "later 6 10 1 -4 10 3 -2 air"],
+      "effect": "blast drone 1",
+      "views": {
+        "room": {"core": true, "cam": "19.5 1.6 270 1.6", "at": [5, 7, 10, 20, 40, 90]},
+        "outside": {"cam": "32 6 35 5", "at": [5, 7, 10, 20, 40]}
+      }
+    },
+    "house-hit": {
+      "asks": "A server strike into a plank house: dust comes out of the broken house and leaves through the holes it made.",
+      "setup": ["air standard real"],
+      "effect": "real drone houses",
+      "views": {
+        "yard": {"core": true, "cam": "34 6 0 5", "at": [0.5, 2, 5, 12, 30, 60]}
+      }
+    },
+    "street": {
+      "asks": "Dust runs along the street and into the side gaps, walls hold it, roofs do not leak.",
+      "setup": ["scenery street"],
+      "effect": "blast missile 1",
+      "views": {
+        "along": {"core": true, "cam": "45 1.6 270 4", "at": [1, 3, 6, 12, 25, 60]},
+        "above": {"cam": "70 45 0 0", "at": [1, 3, 6, 12, 25, 60]}
+      }
+    },
+    "pit": {
+      "asks": "Ground dust sinks into a pit and a trench downwind and stays there after the field has cleared.",
+      "setup": ["scenery dirt", "later now 9 -7 -4 16 -1 3 air", "later now 22 -4 -12 23 -1 12 air"],
+      "effect": "blast missile 1",
+      "views": {
+        "rim": {"core": true, "cam": "26 12 325 -3", "at": [2, 5, 10, 20, 40, 90]},
+        "bottom": {"core": true, "cam": "12.5 -5.4 270 -1", "at": [2, 5, 10, 20, 40, 90]}
+      }
+    },
+    "pit-dug": {
+      "asks": "A pit dug at 10 s under standing dust is empty at first, then fills.",
+      "setup": ["scenery sand", "later 10 9 -7 -4 16 -1 3 air"],
+      "effect": "blast missile 1",
+      "views": {
+        "rim": {"cam": "26 12 325 -3", "at": [9.5, 10.5, 12, 15, 25, 45]}
+      }
+    },
+    "crater": {
+      "asks": "A B-2 bunker-buster: the crater it digs is full of dust, which settles and drains, not cut off at the rim.",
+      "setup": ["air standard real"],
+      "effect": "real bunker",
+      "views": {
+        "rim": {"core": true, "cam": "30 12 0 -4", "at": [2, 5, 10, 20, 40, 90]},
+        "far": {"cam": "300 1.6 0 40", "at": [2, 10, 30, 90]}
+      }
+    },
+    "ground-sand": {
+      "asks": "The blast wave raises a lot of haze from sand.",
+      "setup": ["scenery sand"],
+      "effect": "blast missile 1",
+      "views": {
+        "side": {"core": true, "cam": "90 1.6 0 15", "at": [0.5, 2, 5, 15, 40, 90]}
+      }
+    },
+    "ground-dirt": {
+      "asks": "Dry earth: much haze, browner than sand.",
+      "setup": ["scenery dirt"],
+      "effect": "blast missile 1",
+      "views": {
+        "side": {"cam": "90 1.6 0 15", "at": [0.5, 2, 5, 15, 40, 90]}
+      }
+    },
+    "ground-grass": {
+      "asks": "Grass: little haze round the same cloud.",
+      "setup": ["scenery grass"],
+      "effect": "blast missile 1",
+      "views": {
+        "side": {"core": true, "cam": "90 1.6 0 15", "at": [0.5, 2, 5, 15, 40, 90]}
+      }
+    },
+    "ground-stone": {
+      "asks": "Bare stone: no haze.",
+      "setup": ["scenery paved"],
+      "effect": "blast missile 1",
+      "views": {
+        "side": {"core": true, "cam": "90 1.6 0 15", "at": [0.5, 2, 5, 15, 40, 90]}
+      }
+    },
+    "ground-water": {
+      "asks": "Water: spray, no dust and no haze.",
+      "setup": ["scenery grass"],
+      "effect": "blast missile 1 water",
+      "views": {
+        "side": {"cam": "90 1.6 0 15", "at": [0.5, 2, 5, 15, 40]}
+      }
+    },
+    "crater-sand": {
+      "asks": "A server missile strike on deep sand: crater, thrown sand and haze as one event.",
+      "setup": ["air standard real"],
+      "effect": "real missile on sand",
+      "views": {
+        "near": {"cam": "40 3 0 8", "at": [0.5, 2, 5, 15, 40, 90]}
+      }
+    },
+    "grad-far": {
+      "asks": "A Grad salvo from afar: separate bursts grow into one bank with no seams, grain or switch at distance.",
+      "setup": ["scenery grass"],
+      "effect": "raid 40 150 0.5 rocket",
+      "views": {
+        "m500": {"core": true, "cam": "500 1.6 0 25", "zoom": 2, "at": [2, 8, 15, 25, 45, 90]},
+        "km1": {"core": true, "cam": "1000 1.6 0 30", "zoom": 2, "at": [8, 25, 45, 90]},
+        "km2": {"cam": "2000 1.6 0 40", "zoom": 4, "at": [8, 25, 45, 90]}
+      }
+    },
+    "inside": {
+      "asks": "The eye stands in the dust: smooth thinning with distance, no grain, cards or bands; it clears gradually.",
+      "setup": ["scenery sand"],
+      "effect": "blast missile 1",
+      "views": {
+        "downwind": {"core": true, "cam": "14 1.6 270 2", "at": [0.5, 1.5, 3, 6, 12, 25, 60]},
+        "away": {"cam": "14 1.6 270 2 180", "at": [1.5, 3, 6, 12, 25]}
+      }
+    },
+    "inside-turn": {
+      "asks": "A quick look round inside the dust (180 degrees from 6 to 6.5 s): the new view is clean at once.",
+      "setup": ["scenery sand", "turn 360 6 6.5"],
+      "effect": "blast missile 1",
+      "views": {
+        "turn": {"cam": "14 1.6 270 2", "at": [5.9, 6.6, 6.75, 7, 7.5]}
+      }
+    },
+    "night": {
+      "asks": "Noon's cloud under the moon: dark, lit from inside only by its own fire, never glowing by itself.",
+      "setup": ["air standard real"],
+      "effect": "real missile",
+      "day": "night",
+      "views": {
+        "near": {"core": true, "cam": "60 1.6 0 12", "at": [0.3, 1, 3, 8, 25, 60]},
+        "far": {"core": true, "cam": "600 1.6 0 40", "zoom": 2, "at": [0.3, 1, 3, 8, 25, 60]}
+      }
+    },
+    "low-sun": {
+      "asks": "Evening sun from the west: one warm lit side, one shaded side, light through the thin edges.",
+      "setup": ["scenery sand"],
+      "effect": "blast missile 1",
+      "day": "12300",
+      "views": {
+        "side": {"core": true, "cam": "90 1.6 0 15", "at": [2, 5, 15, 40]},
+        "against": {"cam": "90 1.6 270 15", "at": [2, 5, 15, 40]}
+      }
+    },
+    "raid": {
+      "asks": "100 Shahed-136 over 400 m in 50 s: clouds merge into one mass; the picture and the frame hold.",
+      "setup": ["scenery grass"],
+      "effect": "raid 100 400 0.5 drone",
+      "views": {
+        "in": {"core": true, "cam": "40 1.6 0 10", "at": [10, 25, 50, 90]},
+        "km1": {"core": true, "cam": "1400 1.6 0 60", "at": [10, 25, 50, 90, 180]}
+      }
+    },
+    "launch": {
+      "asks": "Launch smoke rolls out along the ground from the launcher and drifts off as one matter with its trail.",
+      "setup": ["scenery grass"],
+      "effect": "launch missile",
+      "views": {
+        "side": {"core": true, "cam": "45 2 90 8", "at": [0.3, 1, 3, 8, 20, 45]}
+      }
+    },
+    "crater-fire": {
+      "asks": "Burning fuel in the crater: a dark leaning column fed from below for minutes, joined to the blast cloud without a seam.",
+      "setup": ["air standard real"],
+      "effect": "real missile",
+      "views": {
+        "side": {"core": true, "cam": "150 1.6 0 40", "at": [5, 15, 30, 60, 120, 200]}
+      }
+    },
+    "nuke-front": {
+      "asks": "15 kt air burst 2 km away: the wave raises haze from the ground as it passes the houses; it then hangs, thins and drifts. Second 0: the front at the houses.",
+      "setup": [],
+      "effect": "nuke 15 air near 2000 dry",
+      "heavy": true,
+      "views": {
+        "houses": {"core": true, "cam": "60 15 0 5", "at": [-1, 0.3, 1, 3, 10, 30, 90]}
+      }
+    },
+    "nuke-eye": {
+      "asks": "The same at eye height between the houses: the inside of the haze.",
+      "setup": [],
+      "effect": "nuke 15 air near 2000 dry",
+      "heavy": true,
+      "views": {
+        "eye": {"cam": "20 1.6 0 3", "at": [-1, 0.3, 1, 3, 10, 30, 90]}
+      }
+    },
+    "nuke-far": {
+      "asks": "15 kt ground burst from 6 km: the blanket of haze under the mushroom, one matter to the horizon.",
+      "setup": [],
+      "effect": "nuke 15",
+      "heavy": true,
+      "views": {
+        "km6": {"core": true, "cam": "0 30 180 300", "at": [10, 30, 90, 180]}
+      }
+    }
+  }
+}
