@@ -38,40 +38,6 @@ public record MatterSource(List<Emitter> emitters, @Nullable GroundWave wave) {
         return sum;
     }
 
-    /**
-     * This event met at {@code age}, s, for a client that did not see it begin: what is already out comes at once as one cloud, risen as an
-     * isolated thermal of its heat (Scorer, J. Fluid Mech. 2, 1957: w = 1.2·√(g′·r), volume 3·r³, height 4·r, so z² = 5.5·√B·t),
-     * the rest as it would have been. Fallen grains stay on the ground.
-     */
-    public MatterSource aged(double age) {
-        if (!(age > 0)) return this;
-        Amounts out = released(-1, age);
-        List<Emitter> left = new ArrayList<>();
-        double soot = out.soot(), fine = out.fine(), mist = out.mist(), heat = Math.max(out.heat(), 0);
-        double z = Math.sqrt(5.5 * Math.sqrt(heat) * age), r = Math.max(z / 4, 2), w = z / (2 * age), s = 0.5;
-        Ground dust = emitters.isEmpty() ? Ground.SOIL : emitters.getFirst().dust();
-        double most = 0;
-        for (Emitter e : emitters) {
-            Amounts a = e.released(-1, age);
-            if (a.fine() + a.coarse() > most) {
-                most = a.fine() + a.coarse();
-                dust = e.dust();
-            }
-        }
-        double coarse = out.coarse() * Math.exp(-age * Grains.COARSE_SETTLE / Math.max(z, 2));
-        if (soot + fine + mist + heat > 0) left.add(Emitter.steady(new Amounts(soot, fine, coarse, mist, 0, heat, 0, 0, 3 * r * r * r * w, 0, 0),
-                0, s, Shape.ball(0, z + r, 0, r), dust, 0.6, 1));
-        for (Emitter e : emitters) {
-            if (e.end() <= age + 1e-3) continue;
-            double from = Math.max(e.start(), age), before = e.share(from);
-            List<Emitter.Key> keys = new ArrayList<>();
-            keys.add(new Emitter.Key(from - age, 0, e.shape(from)));
-            for (Emitter.Key k : e.keys()) if (k.age() > from + 1e-6) keys.add(new Emitter.Key(k.age() - age, k == e.keys().getLast() ? 1 : (k.share() - before) / (1 - before), k.shape()));
-            left.add(new Emitter(e.total().times(1 - before), keys, e.dust(), e.uneven(), e.seed()));
-        }
-        return new MatterSource(left, wave);
-    }
-
     /** Age after which nothing more is released, s. */
     public double end() {
         double end = wave == null ? 0 : wave.end();

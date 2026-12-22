@@ -52,7 +52,15 @@ final class MatterGrid {
             parent = make(level + 1, x >> 1, ratioUp(level) == 2 ? y >> 1 : y, z >> 1);
             if (parent == null) return null;
         }
-        if (freeCount == 0) return null;
+        // levels differ by at most one across a face: the parent's neighbours on this brick's outer sides exist too.
+        // The coarsest levels are far from matter and do without
+        if (parent != null && level < 4) for (int a = 0; a < 3; a++) for (int e = -1; e <= 1; e += 2) {
+            if (!(a == 1 && ratioUp(level) == 1) && ((a == 0 ? x : a == 1 ? y : z) & 1) != (e < 0 ? 0 : 1)) continue;
+            int nx = parent.x + (a == 0 ? e : 0), ny = parent.y + (a == 1 ? e : 0), nz = parent.z + (a == 2 ? e : 0);
+            if (make(level + 1, nx, ny, nz) == null && !blocks.solid(level + 1, nx, ny, nz)) return null;
+        }
+        // the last slots are the coarse levels': matter that finds no brick at all would be lost
+        if (freeCount <= (level < 4 ? slots / 8 : 0)) return null;
         b = new Brick(free[--freeCount], level, x, y, z, ++births);
         at[b.slot] = b; b.parent = parent;
         if (parent != null) {
@@ -68,6 +76,21 @@ final class MatterGrid {
         }
         fresh.add(b); dirty[b.slot] = true; changed = true;
         return b;
+    }
+
+    /** Whether nothing finer lies in it or right beside it. */
+    boolean loose(Brick b) {
+        if (b.kids > 0) return false;
+        for (int i : FACES) { Brick n = b.near[i]; if (n != null && n.kids > 0) for (Brick k : n.child) if (k != null && touches(k, b)) return false; }
+        return true;
+    }
+
+    private static final int[] FACES = {12, 14, 10, 16, 4, 22};
+
+    private static boolean touches(Brick k, Brick b) {
+        int up = ratioUp(k.level), x0 = b.x * 2, y0 = b.y * up, z0 = b.z * 2;
+        int dx = Math.max(x0 - k.x, k.x - x0 - 1), dy = Math.max(y0 - k.y, k.y - y0 - (up - 1)), dz = Math.max(z0 - k.z, k.z - z0 - 1);
+        return Math.max(dx, 0) + Math.max(dy, 0) + Math.max(dz, 0) == 1;
     }
 
     void drop(Brick b) {

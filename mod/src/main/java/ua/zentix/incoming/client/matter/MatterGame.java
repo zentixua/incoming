@@ -1,5 +1,4 @@
 package ua.zentix.incoming.client.matter;
-
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -39,12 +38,19 @@ public final class MatterGame {
     static final float STEP = .05f;
     /** Steps a frame may take before the clock lets the past go. */
     private static final int MOST = 3;
+    /** A cloud older than this is not brought back for a joiner, s. */
+    private static final double PAST = 600;
+    /** The past of the events a joiner got is still being run through. */
+    private static boolean past;
+    /** Share of the matter shown: 0 while the past runs, then up over a second. */
+    static float shown;
+    private static double lastNow;
     /** Checks: every step is taken and waited for, however slow the frame. */
     private static final boolean EXACT = Boolean.getBoolean("incoming.matter.exact");
 
     private static final class Strike {
-        final MatterSource source; final Vec3 at; final double ground; final long born, waveBorn, seed; boolean waved;
-        Strike(MatterSource source, Vec3 at, double ground, long born, long waveBorn, long seed) { this.source = source; this.at = at; this.ground = ground; this.born = born; this.waveBorn = waveBorn; this.seed = seed; }
+        final MatterSource source; final Vec3 at; final double ground; final long born, seed; boolean waved;
+        Strike(MatterSource source, Vec3 at, double ground, long born, long seed) { this.source = source; this.at = at; this.ground = ground; this.born = born; this.seed = seed; }
     }
 
     /** From here on, or in a raid, a crater's soil goes in fewer streams: a stream is thinner than a cell there. */
@@ -63,9 +69,8 @@ public final class MatterGame {
     /** An event at {@code at} over ground of height {@code ground}, {@code late} ticks old already. */
     public static void add(MatterSource s, Vec3 at, double ground, long late, long seed) {
         if (!ON || s.emitters().isEmpty() && s.wave() == null) return;
-        long now = BlastTime.ticks();
         last = (int) Math.floor(ground); if (blocks != null) blocks.ground = last;
-        STRIKES.add(new Strike(s.aged(late / 20.), at, ground, now, now - late, seed));
+        STRIKES.add(new Strike(s, at, ground, BlastTime.ticks() - late, seed));
     }
 
     /** The ground's kind: turf where the client sees grass on it. */
@@ -83,7 +88,7 @@ public final class MatterGame {
         Ground g = ground(material, at, ground);
         Vec3 v = axis == null || source.weapon() == null || source.fuelKg() <= 0 ? Vec3.ZERO : axis.normalize().scale(source.weapon().spec().airframe().diveSpeed() * 20);
         Charge c = new Charge(source.chargeKg(), source.explosive().freeCarbon(), source.fuel(), source.fuelKg());
-        long now = BlastTime.ticks(); int raid = 0; for (Strike s : STRIKES) if (now - s.waveBorn < 40) raid++;
+        long now = BlastTime.ticks(); int raid = 0; for (Strike s : STRIKES) if (now - s.born < 40) raid++;
         boolean few = raid >= RAID || at.distanceTo(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()) > FAR;
         if (g == Ground.WATER) add(WaterBurst.of(c, depth, water, v.x, v.z, seed), new Vec3(at.x, ground, at.z), ground, late, seed);
         else add(Burst.of(c, g, at.y - ground, v.x, v.y, v.z, few, seed), at, ground, late, seed);
@@ -126,7 +131,7 @@ public final class MatterGame {
     }
 
     public static void reset() {
-        STRIKES.clear();
+        STRIKES.clear(); shown = 1;
         if (engine != null) { engine.close(); engine = null; }
     }
 
@@ -138,25 +143,31 @@ public final class MatterGame {
         if (engine == null || engine.bricksInUse() == 0) {
             originX = (int) Math.floor(eye.x / 1024) * 1024; originZ = (int) Math.floor(eye.z / 1024) * 1024;
             if (engine == null) { blocks = new GameBlocks(); blocks.ground = last; engine = new MatterEngine(Integer.getInteger("incoming.matter.bricks", 512), blocks); engine.wait = EXACT; }
-            start = STRIKES.isEmpty() ? now : Math.min(now, STRIKES.getFirst().born / 20.) ; start -= engine.time();
+            double first = now;
+            for (Strike s : STRIKES) first = Math.min(first, s.born / 20.);
+            start = Math.max(first, now - PAST) - engine.time(); past = now - first > 1;
         }
         blocks.level = level; blocks.originX = originX; blocks.originZ = originZ;
         Wind w = Wind.at(level.getGameTime());
         engine.law.windX = (float) (w.x() * w.speed() * .45); engine.law.windZ = (float) (w.z() * w.speed() * .45);
         engine.eye((float) (eye.x - originX), (float) eye.y, (float) (eye.z - originZ));
-        if (now - start - engine.time() > 30) start = now - engine.time() - STEP;
-        for (int k = 0; (EXACT || k < MOST) && start + engine.time() + STEP <= now + 1e-6; k++) {
+        // a joiner's past runs on coarse cells, unseen, a few steps a frame; a stall of the game is let go instead
+        if (past && now - start - engine.time() < 2 * STEP) past = false;
+        else if (!past && now - start - engine.time() > 1 && !EXACT) start = now - engine.time() - STEP;
+        engine.law.finest = past ? 2 : 0; float step = past ? 2 * STEP : STEP; int most = past ? 10 : MOST;
+        shown = past ? 0 : Math.min(1, shown + (float) Math.max(0, now - lastNow)); lastNow = now;
+        for (int k = 0; (EXACT || k < most) && start + engine.time() + step <= now + 1e-6; k++) {
             List<Release> in = new ArrayList<>(); double t = start + engine.time();
             for (Strike s : STRIKES) {
                 double age = t - s.born / 20.;
-                if (age + STEP <= 0) continue;
+                if (age + step <= 0) continue;
                 engine.law.ground = (float) s.ground;
-                for (Emitter e : s.source.emitters()) { Release r = Release.of(e, s.at.x - originX, s.at.y, s.at.z - originZ, Math.max(age, 0), age + STEP); if (r != null) in.add(r); }
-                if (!s.waved && s.source.wave() != null) engine.wave(s.source.wave(), (float) (s.at.x - originX), (float) (s.at.z - originZ), s.waveBorn / 20. - start, s.seed);
+                for (Emitter e : s.source.emitters()) { Release r = Release.of(e, s.at.x - originX, s.at.y, s.at.z - originZ, Math.max(age, 0), age + step); if (r != null) in.add(r); }
+                if (!s.waved && s.source.wave() != null) engine.wave(s.source.wave(), (float) (s.at.x - originX), (float) (s.at.z - originZ), engine.time() - age, s.seed);
                 s.waved = true;
             }
-            engine.step(STEP, in);
+            engine.step(step, in);
         }
-        STRIKES.removeIf(s -> start + engine.time() - s.waveBorn / 20. > s.source.end());
+        STRIKES.removeIf(s -> start + engine.time() - s.born / 20. > s.source.end());
     }
 }

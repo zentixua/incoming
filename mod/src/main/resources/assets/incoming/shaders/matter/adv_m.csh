@@ -58,6 +58,24 @@ mat2x4 flux(ivec3 q) {                        // through the low face of q along
     }
     return fl * sg;
 }
+// Flux through the face between this cell and its neighbour on side sd (-1, 1): where the neighbour is held by finer bricks, the
+// sum of what they pass, computed as they compute it, so nothing is lost or made at the edge of a level.
+int kidAt(int b, ivec3 f) { ivec3 o = f >> 4; return br[b].child[o.x + 2 * o.y + 4 * o.z]; }
+bool covered = false;                               // finer bricks hold this cell: it is overwritten by their average after the step
+mat2x4 face(int sd) {
+    ivec3 q = sd < 0 ? c : c + E, n = c + sd * E; int b = bi, L = br[bi].org.w;
+    if (L > 0 && !covered && find(b, n)) {
+        vec3 r = RAT[L - 1]; ivec3 f = n * ivec3(r); int kid = kidAt(b, f);
+        if (kid >= 0) {
+            f &= 15; if (sd < 0) f[AX] += int(r[AX]);
+            int me = bi, i1 = (AX + 1) % 3, i2 = (AX + 2) % 3; vec3 mine = k; mat2x4 sum = mat2x4(0);
+            bi = kid; k = DT / CELL[L - 1];
+            for (int i = 0; i < int(r[i1]); i++) for (int j = 0; j < int(r[i2]); j++) { ivec3 g = f; g[i1] += i; g[i2] += j; sum += flux(g); }
+            bi = me; k = mine; return sum / (r.x * r.y * r.z);
+        }
+    }
+    return flux(q);
+}
 vec4 grain(vec4 x, int more) {                        // stochastic rounding to half floats: plain rounding loses matter
     vec4 e = exp2(floor(log2(max(abs(x), vec4(6.2e-5)))) - 10.);
     return floor(x / e + rnd(uvec3(br[bi].org.xyz * 16 + c + 40000) + uvec3(SEED, SEED * 7, AX + more))) * e;
@@ -66,7 +84,8 @@ void main() {
     cell(); E = ivec3(0); E[AX] = 1; k = DT / CELL[br[bi].org.w];
     vec4 a = texelFetch(A, tex(bi, c), 0);
     if (a.w <= 0.) { imageStore(O, tex(bi, c), vec4(0)); imageStore(O2, tex(bi, c), vec4(0)); return; }
-    mat2x4 own = qAt(c), all_ = own + flux(c) - flux(c + E); vec4 q = all_[0], q2 = all_[1];
+    covered = br[bi].org.w > 0 && kidAt(bi, c * ivec3(RAT[br[bi].org.w - 1])) >= 0;
+    mat2x4 own = qAt(c), all_ = own + face(-1) - face(1); vec4 q = all_[0], q2 = all_[1];
     if (AX == 1) {
         // coarse dust and grains take their share of the colour down; grains reach the ground and stay there
         float w = LAW.x * k.y, g = min(LAW.w * k.y, 1.); mat2x4 up_ = mat2x4(0); if (openAt(c + E, 1) > 0.) up_ = qAt(c + E);

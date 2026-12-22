@@ -192,7 +192,7 @@ public final class FarBlasts {
             this.seed = seed;
             // a resent strike happened before the client knew it: it is that old now; its far rumble is still to come only
             // while its front has not yet reached the ear (FarBlasts.cloud decides)
-            this.born = BlastTime.ticks() - (resent == null ? 0 : resent.ticks());
+            this.born = BlastTime.ticks() - (resent == null ? 0 : (int) resent.ticks());
             this.near = near;
             this.soundPending = !near;
             // Fuel in the crater burns as fire on the server's blocks: its smoke and sound come with it in a packet (BlastEffects.fuelFire)
@@ -746,7 +746,7 @@ public final class FarBlasts {
         // after a hit 3 km away hears it at 8.7 s), never one that has passed
         if (resent != null && e.soundPending) e.soundPending = stillHeard(e.soundFront(), e.blastDistanceTo(camera()), resent.ticks());
         trace(e, FarTerrain.of(level), camera());
-        clear(e, camera(), resent == null ? 0 : resent.ticks());
+        clear(e, camera(), resent == null ? 0 : (int) resent.ticks());
         admit(EVENTS, e, CAP, old -> {
             old.alive = false;
             old.model.cancel();

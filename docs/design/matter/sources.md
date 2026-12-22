@@ -59,6 +59,6 @@ dust and the grains it belongs to.
 
 `MatterGame` turns the game's events into sources: strikes (with the weapon's speed for its fuel), water strikes, buried bombs, bomb entries, vents,
 collapses, fires one second at a time (they follow extinguishing and power), and the share of a launch the ground takes. A motor's trail in the air
-stays the trail ribbon: kilometres of a metre-wide trail would take the bricks of every cloud near the eye. An event met late starts with its past as one
-risen cloud (`MatterSource.aged`). In a raid (over 6 strikes in 2 s) and beyond 400 m a crater's soil goes in one stream a class of speed.
+stays the trail ribbon: kilometres of a metre-wide trail would take the bricks of every cloud near the eye. An event met late
+plays its past unseen on coarse cells. In a raid (over 6 strikes in 2 s) and beyond 400 m a crater's soil goes in one stream a class of speed.
 
