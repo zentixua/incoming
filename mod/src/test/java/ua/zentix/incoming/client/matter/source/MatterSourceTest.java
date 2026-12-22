@@ -251,6 +251,19 @@ class MatterSourceTest {
     }
 
     @Test
+    void aRaidStaysSmall() {
+        // 300 missiles in 30 s: emitters releasing in any one step
+        MatterSource few = Burst.of(new Charge(150, 0, FuelPool.Fuel.JP10, 275), Ground.SOIL, 0, 0, 0, 0, true, 3);
+        int most = 0;
+        for (double t = 0; t < 40; t += 0.05) {
+            int n = 0;
+            for (int i = 0; i < 300; i++) for (Emitter e : few.emitters()) if (!e.released(t - 0.1 * i, t + 0.05 - 0.1 * i).isNone()) n++;
+            most = Math.max(most, n);
+        }
+        assertTrue(most > 0 && most <= 200, "releases a step: " + most);
+    }
+
+    @Test
     void anEventMetLateKeepsWhatHangs() {
         all(7).forEach((name, s) -> {
             for (double age : new double[] {0.3, 4, 40}) {

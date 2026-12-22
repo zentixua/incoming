@@ -52,8 +52,13 @@ cells in sight of the shape's middle, then `src_m.csh` (matter, heat) and `force
 its whole amounts at any cell size and beside any blocks. Gas goes into the divergence the pressure step solves for. `Waves` holds a running wave's
 map: the first surface under open sky and what a square metre of it gives.
 
-## What the solver must provide
+The solver carries six kinds of matter and the dust's colour in two volumes that move in one pass: soot, fine and coarse dust with the heat;
+mist (white: spray, snow), thrown grains (`Amounts.grains`: soil and drops, falling at 5 m/s (est.)), and the red and blue of the dust, each times
+its extinction, so clouds of different ground mix as their matter does (presentation: green is their geometric mean). Colour falls with the coarse
+dust and the grains it belongs to.
 
-1. **Mist**: a fourth, white kind of matter (spray, snow, motor smoke). Until then it goes with fine dust and takes its colour.
-2. **Falling matter** for `Amounts.grains`: soil and water drops fly an arc and fall at metres a second. Left out until then: as coarse dust they would hang.
-3. **Colour of dust by ground** (`Emitter.dust`), carried with the matter where clouds of different ground meet.
+`MatterGame` turns the game's events into sources: strikes (with the weapon's speed for its fuel), water strikes, buried bombs, bomb entries, vents,
+collapses, fires one second at a time (they follow extinguishing and power), and the share of a launch the ground takes. A motor's trail in the air
+stays the trail ribbon: kilometres of a metre-wide trail would take the bricks of every cloud near the eye. An event met late starts with its past as one
+risen cloud (`MatterSource.aged`). In a raid (over 6 strikes in 2 s) and beyond 400 m a crater's soil goes in one stream a class of speed.
+
