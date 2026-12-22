@@ -69,7 +69,6 @@ final class MatterGl {
         Program(String name, String... defines) {
             this.name = name;
             StringBuilder head = new StringBuilder();
-            if (System.getenv("MATTER_DEF") != null) for (String d : System.getenv("MATTER_DEF").split(" ")) head.append("#define ").append(d.replace("_", " ")).append('\n'); // TEMP
             for (String d : defines) head.append("#define ").append(d.replace("_", " ")).append('\n');
             String text = source(name + ".csh");
             int line = text.indexOf('\n', text.indexOf("#version")) + 1;
