@@ -39,7 +39,7 @@ void gather(float margin) {
     if (gl_LocalInvocationIndex == 0u) {
         int b = list[OFS + int(gl_WorkGroupID.x >> 3)]; vec3 h = CELL[br[b].org.w], lo = pos(b, vec3(8 * oct(int(gl_WorkGroupID.x & 7u)))) - margin * h, hi = lo + (8. + 2. * margin) * h; int n = 0;
         for (int i = 0; i < nSrc.x && n < MOST; i++) {
-            Src s = src[i]; bool lay = s.kind == DISC || s.kind == RING; vec3 r = vec3(max(s.p.w, h.x)), a = s.kind == COLUMN ? s.ax : vec3(0);
+            Src s = src[i]; bool lay = s.kind == DISC || s.kind == RING; vec3 r = vec3(max(s.p.w * (s.kind == BALL ? 1.35 : 1.), h.x)), a = s.kind == COLUMN ? s.ax : vec3(0);
             if (s.kind == BALL && s.high > 0.) r.y = max(s.high, h.y);
             if (lay) r.y = s.p.w * .5 + s.high;
             if (all(lessThan(s.p.xyz + min(a, vec3(0)) - r, hi)) && all(greaterThan(s.p.xyz + max(a, vec3(0)) + r, lo))) near[n++] = i;
@@ -72,7 +72,9 @@ float form(Src s, int b, ivec3 c, vec3 x, out vec3 dir) {
         if (s.kind == COLUMN) { float f = clamp(dot(d, s.ax) / max(dot(s.ax, s.ax), 1e-6), 0., 1.); d -= s.ax * f; }
         if (s.kind == BALL && s.high > 0.) d.y *= s.p.w / s.high;
         float r = length(d); dir = d / (r + 1e-3);
-        w = clamp((max(s.p.w, h.x) - r) / h.x + .5, 0., 1.);
+        // a ball that gives more one way reaches farther there: lobes of even density, not a round ball of uneven one
+        float far = s.kind == BALL ? clamp(pow(max(lumps(s.uneven, s.seed, dir), 1e-3), .3333), .5, 1.35) : 1.;
+        return clamp((max(s.p.w * far, h.x) - r) / h.x + .5, 0., 1.);
     }
     return w <= 0. ? 0. : w * max(lumps(s.uneven, s.seed, normalize(x - s.p.xyz + 1e-3)), 0.);
 }

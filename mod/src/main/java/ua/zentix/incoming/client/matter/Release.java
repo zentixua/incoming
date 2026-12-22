@@ -25,7 +25,7 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
 
     /** Farthest the shape reaches from its place: x0 y0 z0 x1 y1 z1. */
     void box(float[] b) {
-        float r = (float) shape.radius(), up = shape.kind() == Shape.Kind.DISC || shape.kind() == Shape.Kind.RING ? (float) shape.height() : shape.height() > 0 ? (float) shape.height() : r;
+        float r = (float) shape.radius() * (shape.kind() == Shape.Kind.BALL ? 1.35f : 1), up = shape.kind() == Shape.Kind.DISC || shape.kind() == Shape.Kind.RING ? (float) shape.height() : shape.height() > 0 ? (float) shape.height() : r;
         float down = shape.kind() == Shape.Kind.DISC || shape.kind() == Shape.Kind.RING ? 0 : up;
         boolean column = shape.kind() == Shape.Kind.COLUMN;
         float ax = column ? (float) shape.ax() : 0, ay = column ? (float) shape.ay() : 0, az = column ? (float) shape.az() : 0;
