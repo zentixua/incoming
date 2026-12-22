@@ -184,7 +184,7 @@ public final class MatterEngine {
 
     /** Bricks for a patch of dust {@code top} m deep, of optical depth {@code depth} from above, on the ground at {@code y}. */
     void roomAt(float x, float y, float z, float side, float top, float depth) {
-        int l = levelFor(x, y, z); while (l < MatterGrid.LEVELS - 1 && MatterGrid.UP[l + 1] <= Math.max(top, 1) * .7f) l++;
+        int l = levelFor(x, y, z); while (l < MatterGrid.LEVELS - 1 && MatterGrid.ACROSS[l + 1] <= .7 * Math.pow(Math.max(top, 1), .8)) l++;
         if (depth < .05f) l = Math.min(Math.max(l + 1, 2), MatterGrid.LEVELS - 1);     // a veil has no detail worth its cells
         room(l, x - side, y + .1f, z - side, x + side, y + top, z + side);
     }
@@ -483,8 +483,8 @@ public final class MatterEngine {
         for (Brick b : now) {
             int i = b.slot * STAT;
             float tau = (d.get(i) & 0xffffffffL) / 1e5f, heat = (d.get(i + 1) & 0xffffffffL) / 1e4f, fine = (d.get(i + 3) & 0xffffffffL) / 1e5f;
-            int sides = d.get(i + 2); broken += d.get(i + 10); height += (d.get(i + 11) & 0xffffffffL) / 10.;
-            for (int k = 0; k < 4; k++) totals[k] += (d.get(i + 4 + k) & 0xffffffffL) / 1000.;
+            int sides = d.get(i + 2); broken += d.get(i + 10); double cell = MatterGrid.ACROSS[b.level] * MatterGrid.ACROSS[b.level] * MatterGrid.UP[b.level]; height += (d.get(i + 11) & 0xffffffffL) / 50. * cell;
+            for (int k = 0; k < 4; k++) totals[k] += (d.get(i + 4 + k) & 0xffffffffL) / 1e5 * cell;
             if (b.kids == 0) {
                 worstDivergence = Math.max(worstDivergence, (d.get(i + 8) & 0xffffffffL) / 1e4); topSpeed = Math.max(topSpeed, (d.get(i + 9) & 0xffffffffL) / 100.);
                 if (tau > .02) top = Math.max(top, (b.y + 1) * MatterGrid.UP[b.level] * 16);

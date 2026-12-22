@@ -2,6 +2,7 @@
 #include vel
 #include node
 #include source
+#include waves
 // What the gas carries for the picture's sake, one volume a dispatch. Where the gas of a point was when its phase of
 // the detail began, less the point itself (m; Max and Becker 1995), two phases renewed in turn; w: how broken the
 // matter is (0..1), made by shear and where matter is given, spent in calm.
@@ -11,9 +12,6 @@ layout(binding = 2) uniform sampler3D C;
 uniform int BIRTH;                          // a new brick takes the parent's
 uniform int RENEW;                          // this phase starts again
 uniform float CALM;                         // seconds in which broken matter smooths
-layout(binding = 5) uniform sampler2DArray GROUND;     // the blast waves' maps (Waves.java)
-layout(binding = 6) uniform sampler2DArray COURSE;
-uniform vec4 WAT[16], WAGE[16]; uniform int WAVES;
 // Matter is given in turmoil: how broken what this step gives at x is.
 float given(vec3 x, vec3 h) {
     float w = 0.;
@@ -24,8 +22,8 @@ float given(vec3 x, vec3 h) {
     }
     for (int k = 0; k < WAVES; k++) {
         vec2 q = x.xz - WAT[k].xy; float r = length(q); if (r >= WAT[k].z) continue;
-        vec4 t = texelFetch(COURSE, ivec3(int(r / WAT[k].z * 64.), 0, int(WAT[k].w)), 0); if (WAGE[k].y < t.x || WAGE[k].x > t.x + t.y) continue;
-        vec4 g = texelFetch(GROUND, ivec3(ivec2((q / WAT[k].z * .5 + .5) * 128.), int(WAT[k].w)), 0);
+        vec4 t = course(k, r); if (WAGE[k].y < t.x || WAGE[k].x > t.x + t.y) continue;
+        int n; vec4 g = ground(k, q, n);
         if (x.y > g.x - 2. * h.y && x.y < g.x + max(g.w, .5) + 2. * h.y) w = max(w, .8);
     }
     return w;

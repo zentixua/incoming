@@ -16,7 +16,7 @@ void main() {
     vec4 s2 = texelFetch(S2, tex(bi, c), 0); float t = (s.x + s.y + s.z + s2.x + s2.y) * h.x, w = length(u.xyz - wind(pos(bi, vec3(c) + .5)));
     vec4 m = (texelFetch(S, tex(bi, c + X), 0) + texelFetch(S, tex(bi, c - X), 0) + texelFetch(S, tex(bi, c + Y), 0) + texelFetch(S, tex(bi, c - Y), 0) + texelFetch(S, tex(bi, c + Z), 0) + texelFetch(S, tex(bi, c - Z), 0)) / 6.;
     atomicMax(gT, uint(min(t * 1e5, 4e9))); atomicMax(gS, uint(min(abs(s.w) * 1e4, 4e9)));
-    atomicMax(gF, uint(abs(dot(s.xyz - m.xyz, vec3(1))) * h.x * 1e5)); atomicMax(gW, uint(w * 100.)); if (!(dot(s, s) + dot(u, u) < 1e12)) atomicAdd(st[bi].x0, 1u);
+    atomicMax(gF, uint(min(abs(dot(s.xyz - m.xyz, vec3(1))) * h.x * 1e5, 4e9))); atomicMax(gW, uint(w * 100.)); if (!(dot(s, s) + dot(u, u) < 1e12)) atomicAdd(st[bi].x0, 1u);
     vec3 a1 = vec3(texelFetch(A, tex(bi, c + X), 0).x, texelFetch(A, tex(bi, c + Y), 0).y, texelFetch(A, tex(bi, c + Z), 0).z), u1 = vec3(texelFetch(U, tex(bi, c + X), 0).x, texelFetch(U, tex(bi, c + Y), 0).y, texelFetch(U, tex(bi, c + Z), 0).z);
     atomicMax(gV, uint(abs(dot((a1 * u1 - a.xyz * u.xyz) / h, vec3(1)) - u.w * a.w) * 1e4 * step(1e-3, a.w)));
     if (t > EPS.x || abs(s.w) > EPS.y) {
@@ -27,8 +27,8 @@ void main() {
     }
     ivec3 o = oct(int(gl_WorkGroupID.x & 7u)); int L = br[bi].org.w; if (L > 0 && RAT[L - 1].y < 1.5) o.y = 0;
     bool covered = L > 0 && br[bi].child[o.x + 2 * o.y + 4 * o.z] >= 0;       // finer bricks hold it: counted there
-    if (!covered) atomicAdd(gH, uint((s.x + s.y) * h.x * h.y * h.z * clamp(pos(bi, vec3(c) + .5).y - WIND.y, 0., 4e3) * 10.));   // height of the matter
-    if (!covered) for (int i = 0; i < 4; i++) atomicAdd(gQ[i], uint(abs(s[i]) * h.x * h.y * h.z * 1000. + .5));
+    if (!covered) atomicAdd(gH, uint((s.x + s.y) * clamp(pos(bi, vec3(c) + .5).y - WIND.y, 0., 4e3) * 50. + .5));   // height of the matter
+    if (!covered) for (int i = 0; i < 4; i++) atomicAdd(gQ[i], uint(min(abs(s[i]) * 1e5, 1e6) + .5));
     barrier();
     if (gl_LocalInvocationIndex == 0u) {
         atomicMax(st[bi].tau, gT); atomicMax(st[bi].stir, gS); atomicOr(st[bi].sides, gD); atomicMax(st[bi].fine, gF); atomicMax(st[bi].div, gV); atomicMax(st[bi].speed, gW); atomicAdd(st[bi].x1, gH);

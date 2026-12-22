@@ -60,7 +60,7 @@ final class Waves {
             m[k + 1] = (float) (a.fine() + a.mist()) * w; m[k + 2] = (float) a.coarse() * w; m[k + 3] = (float) Math.min(law.topAt(r), 999) + 1000 * g.ordinal();
         }
         float[] c = new float[NODES * 4];
-        for (int i = 0; i < NODES; i++) { double r = outer * (i + .5) / NODES; c[4 * i] = (float) at(law, law.arrival(), r); c[4 * i + 1] = (float) Math.max(at(law, law.duration(), r), .01); }
+        for (int i = 0; i < NODES; i++) { double r = outer * (i + .5) / NODES; c[4 * i] = (float) at(law, law.arrival(), r); c[4 * i + 1] = (float) Math.max(at(law, law.duration(), r), .01); c[4 * i + 2] = (float) at(law, law.heat(), r); c[4 * i + 3] = (float) ua.zentix.incoming.nuclear.model.DustModel.RISE_S; }
         GL11C.glPixelStorei(GL11C.GL_UNPACK_ALIGNMENT, 4);
         upload(map, SIDE, SIDE, layer, m); upload(course, NODES, 1, layer, c);
         waves.add(new Wave(law, x, z, outer, born, m, layer));
@@ -102,7 +102,7 @@ final class Waves {
             place[4 * n] = w.x; place[4 * n + 1] = w.z; place[4 * n + 2] = w.outer; place[4 * n + 3] = w.layer;
             age[4 * n] = (float) (from - w.born); age[4 * n + 1] = (float) (until - w.born); n++;
         }
-        for (Ground g : Ground.values()) { kinds[4 * g.ordinal()] = g.matter.r; kinds[4 * g.ordinal() + 1] = g.matter.b; kinds[4 * g.ordinal() + 2] = g == Ground.SNOW ? 1 : 0; }
+        for (Ground g : Ground.values()) { kinds[4 * g.ordinal()] = g.matter.r; kinds[4 * g.ordinal() + 1] = g.matter.b; kinds[4 * g.ordinal() + 2] = g == Ground.SNOW ? 1 : 0; kinds[4 * g.ordinal() + 3] = g == Ground.WATER ? 0 : 1; }
         GL20C.glUniform4fv(q.at("KIND"), kinds);
         GL20C.glUniform4fv(q.at("WAT"), place); GL20C.glUniform4fv(q.at("WAGE"), age); q.i("WAVES", n);
         GL13C.glActiveTexture(GL13C.GL_TEXTURE5); GL11C.glBindTexture(GL30C.GL_TEXTURE_2D_ARRAY, map);
