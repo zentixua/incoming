@@ -30,8 +30,8 @@ picture: `docs/design/matter/picture.md`; amounts and sources: `docs/design/matt
 - `MatterGame.again` starts anew at the present ages: a counted jump (`CountedJump`), Effects OFF and back. Live detonations are read
   again from `ClientNuclear`; a wave past its end comes back as `GroundWave.left`.
 - A joiner's past runs unseen, then fades in: while a cloud is young (`MatterGame.YOUNG`) in the steps and cells of a live client, for a rise on
-  cells of 2 m ends 18 % higher; the rest on coarse cells in double steps. These frames do not count for the size of the cells (`MatterCost`). One young strike makes the
-  whole step fine. Fine steps go on only while they run `PACE` times faster than real time (`keepsUp`), and a frame that took `SLOW` ms takes no second step: a step takes 9-33 ms on an RTX 4060
+  cells of 2 m ends 18 % higher; the rest on coarse cells. These frames do not count for the size of the cells (`MatterCost`). One young strike makes the
+  whole step fine. Fine steps go on only while they run `PACE` times faster than the clock (`keepsUp`), and a frame that took `SLOW` ms takes no second step: a step takes 9-33 ms on an RTX 4060
   laptop, and a card that cannot catch up would never show the cloud; it gets the coarse past, and one that is `hopeless` even so lets it go. The live height itself depends on the eye's distance (300 m against 90: 6 % at 15 s); its first matter waits up to `PATIENCE` for the chunks round the eye.
 - Every random choice comes from the event's seed: clients agree without messages.
 
@@ -53,6 +53,14 @@ picture: `docs/design/matter/picture.md`; amounts and sources: `docs/design/matt
 - Every texture and buffer is made through `MatterGl`, which counts the bytes (`held` in the log line) and frees them after clean air, in
   another world and when the engine goes off. The bytes per setting are in `picture.md`: change them there with the volumes.
 - What a view keeps between frames is in `MatterPass.ViewState`; a camera feed swaps it and never steps the engine.
+
+## Ground and roofs
+- `GameBlocks.solid` leaves out ground 24 m under the surface by its height alone, one depth for every level (`MatterGridTest`): a coarse brick
+  left out sooner refuses all the fine ones in it. Once an event stands deep under a surface (the Nether, a cave, a tower's ground floor), the
+  chunks' sections are asked instead.
+- Matter that finds no open cell at its birth is lost. Bricks not read yet are guessed from the surface; once an event stands under a roof, from
+  its blocks.
+- In a world with a ceiling a wave's ground is the floor nearest to the event's height.
 
 ## Checks
 - Lab without the game: `tools/matter_lab/run.sh`. Game on the CPU: `INCOMING_MATTER=exact tools/sandbox.sh start`; every step is then

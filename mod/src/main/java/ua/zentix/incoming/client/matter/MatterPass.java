@@ -66,7 +66,7 @@ public final class MatterPass {
     }
 
     /** The engine cannot run here. */
-    static boolean failed() { return failed; }
+    public static boolean failed() { return failed; }
 
     /** Texture unit of the matter's front volume in the layer's programs, past the cached ones as {@code OpenAir}'s. */
     private static final int FRONT_UNIT = 19, SEEN_UNIT = 20;
@@ -193,7 +193,11 @@ public final class MatterPass {
         GL20.glUseProgram(composite); GL20.glUniform1f(GL20.glGetUniformLocation(composite, "SHOWN"), MatterGame.shown); GL13.glActiveTexture(GL13.GL_TEXTURE0 + 2); GL11.glBindTexture(GL11.GL_TEXTURE_2D, screen.others); GL13.glActiveTexture(GL13.GL_TEXTURE0 + 1); GL11.glBindTexture(GL11.GL_TEXTURE_2D, screen.shadow); GL13.glActiveTexture(GL13.GL_TEXTURE0); GL11.glBindTexture(GL11.GL_TEXTURE_2D, screen.picture);
         GlStateManager._glBindVertexArray(vao); GlStateManager._disableDepthTest(); GlStateManager._depthMask(false); GlStateManager._disableCull(); GlStateManager._enableBlend();
         GlStateManager._blendFuncSeparate(GL11.GL_ONE, GL11.GL_SRC_ALPHA, GL11.GL_ZERO, GL11.GL_ONE); GlStateManager._colorMask(true, true, true, false); GlStateManager._viewport(0, 0, screen.width, screen.height);
+        // the rest of the frame is as it was
+        int[] a = screen.area; boolean cut = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST); int[] was = new int[4]; GL11.glGetIntegerv(GL11.GL_SCISSOR_BOX, was);
+        if (!cut) GL11.glEnable(GL11.GL_SCISSOR_TEST); GL11.glScissor(a[0], a[1], Math.max(a[2] - a[0], 0), Math.max(a[3] - a[1], 0));
         GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
+        GL11.glScissor(was[0], was[1], was[2], was[3]); if (!cut) GL11.glDisable(GL11.GL_SCISSOR_TEST);
         BufferUploader.invalidate();
     }
 

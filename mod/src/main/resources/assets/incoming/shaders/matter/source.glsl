@@ -9,8 +9,6 @@ struct Src {
     float gas, grain, x0, x1;   // m3; fixed-point scale of the weights; x0: born under a roof
 };
 layout(std430, binding = 2) readonly buffer Srcs { ivec4 nSrc; Src src[]; };
-const int MOST = 48;      // sources one group of cells can meet: a strike is 24 of them
-shared int near[MOST]; shared int nNear;
 const int BALL = 0, DISC = 1, RING = 2, COLUMN = 3, JET = 4;
 // Unevenness.java: the same 32-bit hash
 float uhash(int seed, ivec3 q) {
@@ -34,20 +32,6 @@ float aboveGround(int b, ivec3 c, float h) {
         if (texelFetch(A, tex(n, q), 0).y <= 0.) return (float(i) + .5) * h;
     }
     return 1e3;
-}
-// The sources that reach this group's box of 8^3 cells; call first, all invocations.
-void gather(float margin) {
-    if (gl_LocalInvocationIndex == 0u) {
-        int b = list[OFS + int(gl_WorkGroupID.x >> 3)]; vec3 h = CELL[br[b].org.w], lo = pos(b, vec3(8 * oct(int(gl_WorkGroupID.x & 7u)))) - margin * h, hi = lo + (8. + 2. * margin) * h; int n = 0;
-        for (int i = 0; i < nSrc.x && n < MOST; i++) {
-            Src s = src[i]; bool lay = s.kind == DISC || s.kind == RING; float far = s.kind == BALL ? 1.35 : 1.; vec3 r = vec3(max(s.p.w * far, h.x)), a = s.kind == COLUMN ? s.ax : vec3(0);
-            if (s.kind == BALL && s.high > 0.) r.y = max(s.high, h.y);
-            if (lay) r.y = s.p.w * .5 + s.high;
-            if (all(lessThan(s.p.xyz + min(a, vec3(0)) - r, hi)) && all(greaterThan(s.p.xyz + max(a, vec3(0)) + r, lo))) near[n++] = i;
-        }
-        nNear = n;
-    }
-    barrier();
 }
 // 1 where the straight way between two points crosses open faces only, cell by cell; a cause does not act through a wall, however
 // thin (a shut door is mostly air). A second point inside solid ground, as in a crater's floor, is seen through the last two cells.
@@ -84,6 +68,8 @@ float form(Src s, int b, ivec3 c, vec3 x, out vec3 dir) {
         if (s.kind == COLUMN) { float f = clamp(dot(d, s.ax) / max(dot(s.ax, s.ax), 1e-6), 0., 1.); d -= s.ax * f; }
         if (s.kind == BALL && s.high > 0.) d.y *= s.p.w / s.high;
         float r = length(d); dir = d / (r + 1e-3);
+        // the shell its lobes are in: farther out there is nothing, farther in all of it
+        if (s.kind == BALL) { if (r >= max(s.p.w * 1.35, h.x) + .5 * h.x) return 0.; if (r <= max(s.p.w * .5, h.x) - .5 * h.x) return 1.; }
         // a ball that gives more one way reaches farther there: lobes of even density, not a round ball of uneven one
         float far = s.kind == BALL ? clamp(pow(max(lumps(s.uneven, s.seed, dir), 1e-3), .3333), .5, 1.35) : 1.;
         return clamp((max(s.p.w * far, h.x) - r) / h.x + .5, 0., 1.);

@@ -109,7 +109,7 @@ the pack's own light, not the Minecraft light map, and the block's colour is app
 pack desaturates at night, and the overexposure leaves only the hue of the block's colour. Besides the direct beam, the
 ball's light scattered by the air lands on a face (the light that reaches the impulse both directly and scattered
 together, `ThermalModel.transmittance`, without the direct e^(−σd); from the sky around the ball onto a face — (1 +
-n·v)/2, an estimate), and the light reflected by the ground it lights (the ground's albedo under the pall, `pallOver`:
+n·v)/2, an estimate), and the light reflected by the ground it lights (the ground's albedo under the pall:
 without a pall — always `PALL_LAND`, and over water; onto a face — (1 − n.y)/2; nearer than ~0.05 V the Glasstone
 formula is below the direct, so there is no scattered part): `mushBallFace` in `mushroom.glsl` ↔
 `MushroomField.ballFace` (`MushroomGlslTest`). Without them, a face turned away from the ball at 15 kt, at 4 km in the

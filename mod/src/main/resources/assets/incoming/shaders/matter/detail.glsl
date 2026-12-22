@@ -7,19 +7,22 @@ layout(binding = 6) uniform sampler3D C1;
 layout(binding = 7) uniform sampler3D NOISE;
 uniform float DETAIL;                           // strength
 const vec4 PART = vec4(.25, .125, .0625, .03125);
-vec4 weights(float tile, float cell, float foot) {      // spread of each octave at cells and a footprint of these sizes
-    vec4 l = tile * PART;
-    return .95 * pow(l / (4. * cell), vec4(.42)) * smoothstep(vec4(6.5), vec4(3.5), l / cell) * smoothstep(vec4(1.), vec4(2.6), l / foot);
-}
-// Known part of the threshold at a place whose carried coordinates are x; got adds up its variance.
-float billow(vec3 x, float cell, float foot, float least, inout float got) {
-    float n = 0.;
-    for (float tile = 1024.; tile > 2.; tile *= .0625) {
-        if (tile * .25 < least) break;
-        vec4 a = weights(tile, cell, foot); float s = dot(a, a); if (s < 4e-4) continue;
-        vec4 v = textureLod(NOISE, x / tile + tile * .137, 0.) - .64; READ(1);
-        n += dot(a, v) * 4.6; got += s;
+const vec3 TILE = vec3(1024, 64, 4);
+// Spread of each octave of the three tilings at cells and a footprint of these sizes, zero where a tiling has nothing to say; got: their variance together.
+void spread(float cell, float foot, float least, out vec4 a[3], out float got) {
+    got = 0.; vec4 grow = vec4(.558644, .417544, .312082, .233257) * .95 * pow(4. * cell, -.42);        // PART ^ .42
+    const vec3 UP = vec3(18.379174, 5.735820, 1.790050);                                                 // TILE ^ .42
+    for (int n = 0; n < 3; n++) {
+        a[n] = vec4(0); vec4 l = TILE[n] * PART; if (l.x < least || l.w > 6.5 * cell || l.x < foot) continue;
+        vec4 w = UP[n] * grow * smoothstep(vec4(6.5), vec4(3.5), l / cell) * smoothstep(vec4(1.), vec4(2.6), l / foot);
+        float s = dot(w, w); if (s < 4e-4) continue;
+        a[n] = w; got += s;
     }
+}
+// Known part of the threshold at a place whose carried coordinates are x.
+float billow(vec3 x, vec4 a[3]) {
+    float n = 0.;
+    for (int i = 0; i < 3; i++) { if (a[i] == vec4(0)) continue; n += dot(a[i], textureLod(NOISE, x / TILE[i] + TILE[i] * .137, 0.) - .64) * 4.6; READ(1); }
     return n;
 }
 float broken(float e, float m, float n, float got, float k) {

@@ -98,18 +98,6 @@ public final class DustModel {
         return sum;
     }
 
-    /**
-     * Extinction share of the mixture still airborne at the same ∫dt/h: Σ k·share·e^(−v·∫dt/h) / {@link #K_MIX}.
-     * Coarse bins settle first but contribute little extinction (k ∝ 1/D): after a minute, a meters-tall layer retains half
-     * the mass but nearly all extinction. Dust mass supplied by a billow to an image with {@link #K_MIX} extinction uses
-     * this share, not the mass share.
-     */
-    public static double extinctionAloft(double settled) {
-        double sum = 0;
-        for (int i = 0; i < SHARE.length; i++) sum += K[i] * SHARE[i] * Math.exp(-SETTLE[i] * Math.max(settled, 0));
-        return sum / K_MIX;
-    }
-
     /** Schlichting plate roughness K_s, m (Gaj &amp; Small, eq. 7). */
     static final double ROUGHNESS = 0.05;
     /** Soil enters suspension at u* this many entrainment thresholds (Owen 1964, via Gaj &amp; Small §3.2). */

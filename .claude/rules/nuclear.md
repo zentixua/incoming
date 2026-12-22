@@ -32,7 +32,7 @@ Ground fallout and fields: `fallout.md`. Design and deviations: `docs/DESIGN-nuk
   `NukeAfter.realFire` still draws the model storm. Plans carry fire, writes decide. GameTests
   `nuke_flash_firetick_off`/`_on`, `DetonationBlockFireTest`, `NukeAfterBlockFireTest`.
 - Black rain is the smoke parcels' rain-out (`BlackRainModel`, onset on clock M; `BlackRainDepositSeamTest`; falls only
-  under the drawn haze, `blackRainFallsOnlyUnderTheDrawnHaze`); needs fires and `Detonation.rain` (old saves read on,
+  under the drawn haze, `blackRainFallsOnlyUnderTheHaze`); needs fires and `Detonation.rain` (old saves read on,
   gated by the live rule).
 - Client scenarios seed wind from the detonation ID (`NuclearWarhead.SCENARIO`), not `level.random`. Backdated test
   bursts use `NuclearEvents.add(d, level)`.

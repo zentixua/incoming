@@ -81,6 +81,15 @@ public final class FireSmoke {
         this.start = seconds;
     }
 
+    /** What a fire gave in its last seconds before the client met it, s, and the part of them given with one strength, s (est.): older smoke has gone with the wind. */
+    private static final double COLUMN = 60, COLUMN_PART = 5;
+    private boolean met;
+
+    /** {@code seconds} of the fire at the strength {@code share}, begun {@code ago} s ago, to the engine. */
+    private void smoke(double share, double seconds, double ago) {
+        if (share > 0) ua.zentix.incoming.client.matter.MatterGame.fire(fuel.watts() * share, fuel.sootPerJoule(), Math.sqrt(fuel.area() * Math.max(share, 0.05) / Math.PI), x, y, z, seconds, Math.round(ago * 20));
+    }
+
     /** Flame and hot gas at the source's present strength. */
     private void burn() {
         own = fuel.plume(blocks);
@@ -111,7 +120,13 @@ public final class FireSmoke {
         burning.addAll(POOLS);
         for (FireSmoke f : burning) {
             f.burn();
-            ua.zentix.incoming.client.matter.MatterGame.fire(f.fuel.watts() * f.blocks, f.fuel.sootPerJoule(), Math.sqrt(f.fuel.area() * Math.max(f.blocks, 0.05) / Math.PI), f.x, f.y, f.z);
+            if (!f.met) {
+                f.met = true;
+                // a fire found burning has a column already
+                double age = Math.min(now - f.start - 1, COLUMN);
+                for (double s = age; s > 1; s -= COLUMN_PART) f.smoke(f.burning == null ? 1 : f.burning.applyAsDouble(now - f.start - s), Math.min(COLUMN_PART, s), s);
+            }
+            f.smoke(f.blocks, 1, 0);
         }
     }
 

@@ -6,6 +6,7 @@ import org.lwjgl.opengl.GL13C;
 import org.lwjgl.opengl.GL15C;
 import org.lwjgl.opengl.GL20C;
 import org.lwjgl.opengl.GL30C;
+import org.lwjgl.opengl.GL33C;
 import org.lwjgl.opengl.GL42C;
 import org.lwjgl.opengl.GL43C;
 
@@ -13,7 +14,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /** Compute programs and textures of the engine on raw GL 4.3: Veil and Iris rewrite the game's own shaders, not these. */
@@ -66,7 +69,7 @@ final class MatterGl {
         Program(String name, String... defines) {
             this.name = name;
             StringBuilder head = new StringBuilder();
-            for (String d : defines) head.append("#define ").append(d).append('\n');
+            for (String d : defines) head.append("#define ").append(d.replace("_", " ")).append('\n');
             String text = source(name + ".csh");
             int line = text.indexOf('\n', text.indexOf("#version")) + 1;
             text = text.substring(0, line) + head + text.substring(line);
@@ -164,10 +167,47 @@ final class MatterGl {
     }
 
     static int buffer(int target, long bytes, int usage) {
-        int b = GL15C.glGenBuffers();
-        GL15C.glBindBuffer(target, b); GL15C.glBufferData(target, bytes, usage); BUFFERS.put(b, bytes);
-        return b;
+        int b = GL15C.glGenBuffers(); buffer(b, target, bytes, usage); return b;
     }
 
+    /** Gives a buffer new storage. */
+    static void buffer(int b, int target, long bytes, int usage) { GL15C.glBindBuffer(target, b); GL15C.glBufferData(target, bytes, usage); BUFFERS.put(b, bytes); }
+
     static final int RGBA16F = GL30C.GL_RGBA16F, R32F = GL30C.GL_R32F;
+
+    /** Checks: the card's time by pass, from its own stamps between the passes; nothing waits for the card until {@link #sum}. */
+    static final class Watch {
+        private final List<Integer> stamps = new ArrayList<>(), idle = new ArrayList<>(); private final List<String> names = new ArrayList<>();
+
+        /** What the card did since the last stamp was {@code pass}; null: nobody's, a beginning. */
+        void mark(@org.jetbrains.annotations.Nullable String pass) {
+            int q = idle.isEmpty() ? GL15C.glGenQueries() : idle.removeLast();
+            GL33C.glQueryCounter(q, GL33C.GL_TIMESTAMP); stamps.add(q); names.add(pass);
+        }
+
+        private static final String FRAME = "|";
+
+        /** A frame ends here, for {@link #frames}. */
+        void frame() { mark(FRAME); }
+
+        /** Milliseconds by pass since the last call; waits for the card. */
+        Map<String, Double> sum() { return frames().stream().reduce(new java.util.TreeMap<>(), (a, b) -> { b.forEach((k, v) -> a.merge(k, v, Double::sum)); return a; }); }
+
+        /** The same for each frame ended since. */
+        List<Map<String, Double>> frames() {
+            List<Map<String, Double>> all = new ArrayList<>(); Map<String, Double> r = new java.util.TreeMap<>(); all.add(r); long was = 0;
+            for (int i = 0; i < stamps.size(); i++) {
+                long now = GL33C.glGetQueryObjectui64(stamps.get(i), GL15C.GL_QUERY_RESULT);
+                if (FRAME.equals(names.get(i))) { if (i < stamps.size() - 1) all.add(r = new java.util.TreeMap<>()); was = now; continue; }
+                if (names.get(i) != null) r.merge(names.get(i), (now - was) / 1e6, Double::sum);
+                was = now;
+            }
+            idle.addAll(stamps); stamps.clear(); names.clear(); return all;
+        }
+    }
+
+    /** The watch in force; null in the game. */
+    static @org.jetbrains.annotations.Nullable Watch watch;
+
+    static void mark(@org.jetbrains.annotations.Nullable String pass) { if (watch != null) watch.mark(pass); }
 }

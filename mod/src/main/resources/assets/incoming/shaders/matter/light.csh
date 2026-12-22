@@ -5,19 +5,24 @@
 // Light that reaches the nodes. LIGHT: depth of matter and blocks toward the sun, openness to the sky, the share of the
 // detail's second phase, light of the sunlit ground. GLOW: light of fires and flashes. FLOW: velocity,
 // and the densest matter around.
-layout(local_size_x = 10, local_size_y = 10, local_size_z = 5) in;
+#include rim
 layout(rgba16f, binding = 0) uniform writeonly image3D LIGHT;
 layout(rgba16f, binding = 1) uniform writeonly image3D GLOW;
 layout(rgba16f, binding = 2) uniform writeonly image3D FLOW;
-layout(binding = 2) uniform sampler3D S;
-layout(binding = 3) uniform sampler3D S2;
-float dense(vec3 at) { vec4 v = textureLod(S, at, 0.), w = textureLod(S2, at, 0.); return v.x + v.y + v.z + w.x + w.y; }
+layout(binding = 2) uniform sampler3D S;    // look.csh
+float dense(vec3 at) { return textureLod(S, at, 0.).w; }
+layout(binding = 8) uniform sampler3D LIT;
+layout(binding = 9) uniform sampler3D GLOWN;
+layout(binding = 10) uniform sampler3D FLOWN;
 layout(binding = 5) uniform sampler3D C0;
 layout(binding = 6) uniform sampler3D C1;
 struct Ball { vec4 p, c; };                 // place and radius; brightness
 layout(std430, binding = 5) buffer Seen { uint seen[]; };          // densest matter of each eighth of a brick, as float bits
 layout(std430, binding = 6) readonly buffer Balls { ivec4 nBall; Ball ball[]; };
 uniform vec3 SUN;
+uniform int TURN;                           // whose turn it is to look at the sky and the ground again, 0 to 3; -1: every node's
+#define LIVE 4
+#include live
 #ifdef COUNT
 layout(std430, binding = 7) buffer Count { uint cnt[8]; };
 uint reads = 0u;
@@ -36,7 +41,7 @@ float depth(vec3 p, vec3 d, int L, int PER, int N, float reach) {
         for (int i = 0; i < PER && t < reach; i++) {
             x = p + d * (t + .5 * s); int b = finest(l, x); t += s; READ(1);
             if (b < 0) { b0 = -1; continue; }
-            o += dense(atlas(b, x)) * s; READ(2);
+            o += dense(atlas(b, x)) * s; READ(1);
             ivec3 g = ivec3(floor(x / CELL[br[b].org.w]));
             if (b0 >= 0 && br[b0].org.w == br[b].org.w) {
                 float w = 1.;
@@ -51,21 +56,46 @@ float depth(vec3 p, vec3 d, int L, int PER, int N, float reach) {
     }
     return o;
 }
+void meet(int bi, vec3 c, float m) {        // the eighths this node speaks for
+    for (int i = 0; i < 8; i++) { vec3 o = vec3(oct(i)); if (all(lessThan(c - 2., (o + 1.) * 8.)) && all(greaterThan(c + 2., o * 8.))) atomicMax(seen[bi * 8 + i], floatBitsToUint(m)); }
+}
+// Light at a node of the ring where the level ends: the coarser level's, made before, by its nodes that have any. Both sides of the edge agree.
+bool coarser(int b, vec3 c, out vec4 l, out vec3 g) {
+    l = vec4(0); g = vec3(0); int n = br[b].par; if (n < 0) return false; vec3 p = upf(b, c); if (!locate(n, p) || br[n].org.w != br[b].org.w + 1) return false;
+    vec3 x = clamp((p + 1.) * .5, 0., 8.999), i = floor(x), f = x - i; float sum = 0.;
+    for (int k = 0; k < 8; k++) {
+        vec3 o = vec3(oct(k)), w3 = mix(1. - f, f, o); ivec3 t = nodeTexel(n, ivec3(i + o)); float w = w3.x * w3.y * w3.z; if (texelFetch(FLOWN, t, 0).w <= 1e-6) continue;
+        l += w * texelFetch(LIT, t, 0); g += w * texelFetch(GLOWN, t, 0).rgb; sum += w;
+    }
+    if (sum < .05) return false;
+    l /= sum; g /= sum; return true;
+}
 void main() {
-    int g = int(gl_WorkGroupID.x), bi = list[OFS + g / 2]; ivec3 q = ivec3(gl_LocalInvocationID) + ivec3(0, 0, 5 * (g & 1));
+    int bi = list[OFS + int(gl_WorkGroupID.x)]; ivec3 q; if (!ringed(q)) return;
+    if (live[bi].near == 0u) { imageStore(LIGHT, nodeTexel(bi, q), vec4(20, 0, .5, 0)); imageStore(GLOW, nodeTexel(bi, q), vec4(0)); imageStore(FLOW, nodeTexel(bi, q), vec4(0)); return; }
     int L = br[bi].org.w; vec3 h = CELL[L], c = vec3(q) * 2. - 1.; float m = 0.;
+    if (RIM == 1) {
+        ivec3 t; if (beside(bi, q, t) >= 0) {
+            vec4 f = texelFetch(FLOWN, t, 0); meet(bi, c, f.w);
+            imageStore(LIGHT, nodeTexel(bi, q), texelFetch(LIT, t, 0)); imageStore(GLOW, nodeTexel(bi, q), texelFetch(GLOWN, t, 0)); imageStore(FLOW, nodeTexel(bi, q), f); return;
+        }
+    }
     // the cells that touch the node and those a cell farther: a layer one cell thick is matter too
     for (int i = 0; i < 16; i++) { int b = bi; vec3 x = c + (vec3(oct(i & 7)) * 2. - 1.) * (i < 8 ? .5 : 1.5); if (locate(b, x)) m = max(m, dense((vec3(br[b].base.xyz) + 1. + x) / SZ)); }
-    READ(32);
-    for (int i = 0; i < 8; i++) { vec3 o = vec3(oct(i)); if (all(lessThan(c - 2., (o + 1.) * 8.)) && all(greaterThan(c + 2., o * 8.))) atomicMax(seen[bi * 8 + i], floatBitsToUint(m)); }
+    READ(16);
+    meet(bi, c, m);
     // a node inside blocks answers for the air beside it
     vec3 p = c;
     const vec3 SIDE[7] = vec3[7](vec3(.3), vec3(-.3), vec3(.3, 1.2, .3), vec3(1.3, .3, .3), vec3(-1.3, .3, .3), vec3(.3, .3, 1.3), vec3(.3, .3, -1.3));
     for (int i = 0; i < 7; i++) { READ(1); if (texelFetch(A, tex(bi, ivec3(clamp(floor(c + SIDE[i]), -1., 16.))), 0).w > .3) { p = c + SIDE[i]; break; } }
     p = pos(bi, p);
     float sun = 20., sky = 0., low = 0.; vec3 glow = vec3(0);
-    if (m > 1e-6) {
+    vec4 over; if (RIM == 1 && m > 1e-6 && coarser(bi, c, over, glow)) { sun = over.x; sky = over.y; low = over.w; }
+    else if (m > 1e-6) {
         sun = depth(p, SUN, L, 5, 5, 1e9);
+        // the sky's light is spread wide and changes slowly: three nodes of four keep what they found in the last three steps
+        bool keep = TURN >= 0 && (q.x + 2 * q.y + 3 * q.z + TURN & 3) != 0 && texelFetch(FLOWN, nodeTexel(bi, q), 0).w > 1e-6;
+        if (keep) { vec4 was = texelFetch(LIT, nodeTexel(bi, q), 0); sky = was.y; low = was.w; } else {
         sky = exp(-.42 * depth(p, vec3(0, 1, 0), L + 1, 2, 4, 1e9)) * .28;
         const vec2 D[4] = vec2[4](vec2(.8, .1), vec2(-.8, -.1), vec2(-.1, .8), vec2(.1, -.8));
         for (int i = 0; i < 4; i++) sky += .18 * exp(-.42 * depth(p, vec3(D[i].x, .592, D[i].y), L + 1, 2, 4, 1e9));
@@ -78,6 +108,7 @@ void main() {
         }
         float under = depth(p - vec3(0, max(t - .1, 0.), 0), SUN, L + 1, 3, 3, 1e9);
         low = exp(-.42 * down) * exp(-.42 * under);
+        }
         for (int i = 0; i < nBall.x; i++) {
             vec3 e = ball[i].p.xyz - p; float r = length(e), R = ball[i].p.w, u = min(R / max(r, 1e-3), 1.), w = .5 * (1. - sqrt(max(1. - u * u, 0.)));
             if (r < R) w = 1. - .5 * r / R;

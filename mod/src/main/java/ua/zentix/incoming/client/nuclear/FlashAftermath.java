@@ -267,7 +267,7 @@ public final class FlashAftermath {
      * {@value #SMOKE_K} m²/kg (~4.4 m²/g for smoldering smoke, Mulholland, SFPE Handbook; (est.) from memory), whitish;</li>
      * <li>heat into air — {@value #TO_AIR} of absorbed heat (est.).</li>
      * </ul>
-     * The wave's wind in the engine's air sweeps the wisps away.
+     * The wisps go with the world's wind; the wave's dust covers them.
      */
     static final double SMOKE_CELL = 12;
     /** Probes per tick, nearest first: the ~360 cells within range take the first 15 flash ticks. */

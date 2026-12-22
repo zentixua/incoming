@@ -137,6 +137,6 @@ public final class MatterLab {
         File out = new File(args[1]); out.mkdirs();
         java.util.Map<String, String> set = new java.util.HashMap<>(); for (int i = 2; i < args.length; i++) set.put(args[i].split("=")[0], args[i].split("=")[1]);
         if (set.containsKey("count")) MatterPicture.defines = new String[]{"COUNT"};
-        if (args[0].equals("late")) LabScenes.late(out, set); else if (args[0].equals("view")) LabScenes.view(out, set); else if (args[0].equals("check")) LabScenes.check(set); else if (args[0].equals("film")) LabScenes.film(out, set); else LabScenes.run(args[0], out, set);
+        if (args[0].equals("bench")) LabBench.run(out, set); else if (args[0].equals("fall")) LabScenes.fall(out, set); else if (args[0].equals("late")) LabScenes.late(out, set); else if (args[0].equals("view")) LabScenes.view(out, set); else if (args[0].equals("check")) LabScenes.check(set); else if (args[0].equals("film")) LabScenes.film(out, set); else LabScenes.run(args[0], out, set);
     }
 }

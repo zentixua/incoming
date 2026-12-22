@@ -208,7 +208,6 @@ public final class SmokeRibbons {
 
     /** The frame's pending cloud puffs before {@code Draw.thin}, and the share of their contribution its soft cap faded out. */
     private static int lastHeld;
-    private static double lastLost;
 
     /**
      * The render thread fills one instance with the frame's ribbons ({@link #ribbon}). With a {@link Planner} the other
