@@ -431,7 +431,7 @@ public final class FxLayer {
             }
             LayerTimes.mark(LayerTimes.Pass.HEAT);
             // matter engine (off by default): over the frame, under the quads
-            if (MatterPass.wants()) MatterPass.draw(level, scene, SceneDepth.see() ? SceneDepth.glass() : 0, pallDrawn ? PallPass.frame() : 0, VIEW_PROJECTION, view.camera(), view.partial(), FOG.color);
+            if (MatterPass.wants()) MatterPass.draw(level, scene, SceneDepth.see() ? SceneDepth.glass() : 0, pallDrawn ? PallPass.frame() : 0, VIEW_PROJECTION, view.camera(), view.partial(), view.exposure(), FOG.color);
             // probes — after the pall: its pass lays down the frame's maps and mushroom table, and the probe takes pall
             // and mushroom transmittance
             int seen = PROBES.update(scene, front, pallDrawn, VIEW, e.getProjectionMatrix(), view.pixel());
@@ -450,6 +450,7 @@ public final class FxLayer {
             // frame mushrooms
             PallPass.bindFront(s, front, pallDrawn, atlas);
             SceneDepth.bindSee(s);
+            MatterPass.bindFront(s);
             light.turnOnLightLayer();
             s.safeGetUniform("FxFogColor").set(FOG.color[0], FOG.color[1], FOG.color[2], FOG.color[3]);
             s.safeGetUniform("FxScene").set(scene >= 0 ? 1f : 0f);

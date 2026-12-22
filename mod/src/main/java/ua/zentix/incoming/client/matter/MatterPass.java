@@ -1,9 +1,12 @@
 package ua.zentix.incoming.client.matter;
 
 import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.shaders.ProgramManager;
+import com.mojang.blaze3d.shaders.Uniform;
 import com.mojang.blaze3d.vertex.BufferUploader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -20,6 +23,7 @@ import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.far.FarView;
 import ua.zentix.incoming.client.far.Sight;
 import ua.zentix.incoming.client.fx.ClientAir;
+import ua.zentix.incoming.client.fx.layer.Empty3D;
 import ua.zentix.incoming.client.fx.layer.OpenAir;
 import ua.zentix.incoming.client.nuclear.MushroomField;
 import ua.zentix.incoming.client.nuclear.NukePall;
@@ -47,15 +51,35 @@ public final class MatterPass {
     /** The engine cannot run here. */
     static boolean failed() { return failed; }
 
+    /** Texture unit of the matter's front volume in the layer's programs, past the cached ones as {@code OpenAir}'s. */
+    private static final int FRONT_UNIT = 19;
+    private static boolean drawn;
+
+    /** The matter in front of a depth to the layer's quads ({@code matter_front.glsl}); call before the program draws. */
+    public static void bindFront(ShaderInstance s) {
+        boolean on = drawn && wants() && screen != null;
+        s.safeGetUniform("MatterFrontOn").set(on ? MatterGame.shown : 0f);
+        int unit = GlStateManager._getActiveTexture();
+        GlStateManager._activeTexture(GL13.GL_TEXTURE0 + FRONT_UNIT);
+        GL11.glBindTexture(GL12.GL_TEXTURE_3D, on ? screen.front() : Empty3D.texture());
+        GlStateManager._activeTexture(unit);
+        int program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
+        ProgramManager.glUseProgram(s.getId());
+        Uniform.uploadInteger(Uniform.glGetUniformLocation(s.getId(), "MatterFront"), FRONT_UNIT);
+        ProgramManager.glUseProgram(program);
+    }
+
     public static boolean wants() { return !failed && MatterGame.wants(); }
 
     /**
      * @param scene world distance behind each pixel, of the nearest see-through surface in green ({@code SceneDepth})
      * @param glass light and transmittance of that surface, 0 where the frame has none
      * @param pall  the frame's nuclear clouds, light and transmittance, 0: none
+     * @param exposure the eye's adaptation, for fires ({@link FarView#exposure()}); the sun and the sky come adapted
      * @param far   colour of the world's fog: what distance fades to
      */
-    public static void draw(ClientLevel level, int scene, int glass, int pall, Matrix4f viewProjection, Vec3 eye, float partial, float[] far) {
+    public static void draw(ClientLevel level, int scene, int glass, int pall, Matrix4f viewProjection, Vec3 eye, float partial, double exposure, float[] far) {
+        drawn = false;
         if (failed || scene < 0) return;
         if (!GL.getCapabilities().OpenGL43) { failed = true; Incoming.LOG.warn("[matter] needs OpenGL 4.3"); return; }
         int unit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE), program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM), unpack = GL11.glGetInteger(GL11.GL_UNPACK_ALIGNMENT);
@@ -76,7 +100,7 @@ public final class MatterPass {
             for (int c = 0; c < 3; c++) { float lin = (float) Math.pow(Math.max(s.get(c), 0), 2.2); sky[c] = Math.max(lin - sun[3 + c] * Math.max(sun[1], 0), .1f * lin); }
             Vector3f way = new Vector3f(sun[0], sun[1], 0).normalize(); Matrix4f rays = new Matrix4f(viewProjection).invert();
             // the solution, its bricks and the fireballs change by steps; the sun no faster
-            if (e != lit || e.time() != litAt) { e.picture.shine(way.x, way.y, way.z, MatterGame.lights()); lit = e; litAt = e.time(); }
+            if (e != lit || e.time() != litAt) { e.picture.shine(way.x, way.y, way.z, MatterGame.lights(exposure)); lit = e; litAt = e.time(); }
             Sight.Air air = Sight.Air.at(eye.y - ClientAir.now().sea(), Sight.range(level.getRainLevel(partial), level.getThunderLevel(partial)));
             float[] haze = new float[3]; for (int c = 0; c < 3; c++) haze[c] = (float) Math.pow(Math.max(far[c], 0), 2.2);
             int[] low = new int[3]; int around = OpenAir.around(level, eye, low); float day = 0; for (int c = 0; c < 3; c++) day += (sky[c] + sun[3 + c] * Math.max(sun[1], 0)) / 3;
@@ -93,6 +117,7 @@ public final class MatterPass {
             was.set(viewProjection); wasEye = eye;
             GL42.glMemoryBarrier(GL42.GL_TEXTURE_FETCH_BARRIER_BIT);
             lay();
+            drawn = true;
             tell(e);
         } catch (RuntimeException x) {
             failed = true; Incoming.LOG.error("[matter] off", x);
