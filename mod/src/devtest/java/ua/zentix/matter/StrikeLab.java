@@ -1,0 +1,39 @@
+package ua.zentix.matter;
+
+import ua.zentix.incoming.client.far.Daylight;
+
+import java.io.File;
+import java.util.Arrays;
+import java.util.Map;
+import java.util.stream.Stream;
+
+/** The engine's lab ({@link MatterLab}) with our strikes, detonations and the game's light: {@code tools/matter_lab/run.sh}. */
+public final class StrikeLab {
+    private StrikeLab() {}
+
+    /** The game's own light and display at noon, evening (10 degrees) and by the moon ({@link Daylight}). */
+    private static void light(String name, float x, float y, float z, float beam) {
+        float[] to = MatterLab.norm(x, y, z), sun = new float[3], sky = new float[3]; float open = beam > 0 ? 1 : .02f;
+        Daylight.part(to[1], beam, new float[]{open, open, open}, sun, sky); for (int c = 0; c < 3; c++) sun[c] *= 1.6f;
+        MatterLab.Light.make(name, x, y, z, sun, sky, new float[]{.45f * open, .62f * open, open}, 0);
+    }
+
+    public static void main(String[] args) throws Exception {
+        if (args[0].equals("examples")) { MatterLab.main(args); return; }
+        MatterLab.window(); File out = new File(args[1]); out.mkdirs(); Map<String, String> set = MatterLab.settings(args);
+        light("noon", .02f, 1, .02f, 1); light("evening", .98f, .1736f, .02f, 1); light("dark", .98f, -.17f, .02f, 0);
+        if (set.containsKey("count")) MatterPicture.defines = new String[]{"COUNT"};
+        // switches of the march and the light to compare: define=PLAIN,...
+        if (set.containsKey("define")) MatterPicture.defines = Stream.concat(Arrays.stream(MatterPicture.defines), Arrays.stream(set.get("define").split(","))).toArray(String[]::new);
+        switch (args[0]) {
+            case "bench" -> LabBench.run(out, set);
+            case "fall" -> LabScenes.fall(out, set);
+            case "tunnel" -> LabScenes.tunnel();
+            case "late" -> LabScenes.late(out, set);
+            case "view" -> LabScenes.view(out, set);
+            case "check" -> LabScenes.check(set);
+            case "film" -> LabScenes.film(out, set);
+            default -> LabScenes.run(args[0], out, set);
+        }
+    }
+}

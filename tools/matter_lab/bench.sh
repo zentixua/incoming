@@ -3,7 +3,7 @@
 # Makes the states that are missing (a minute on a GPU), then plays two seconds of the game's frames from each at 2560x1440 and
 # measures a step by pass. The lines PLAY and step of <out>/bench.txt are the result. Scenes: near-1 near-4 near-9 inside-4 far-4
 # far-15 raid-9 raid-in-9 medium-1 medium-4 (the setting MEDIUM). PLAY=<seconds> STEPS=<n> for longer runs; WIDTH=<pixels>.
-# HIGH and MEDIUM: bricks and angle of a cell of the two settings (MatterCost.Level); states made with other bricks need another folder.
+# HIGH and MEDIUM: bricks and angle of a cell of the two settings (OurSurroundings.settings); states made with other bricks need another folder.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); states=$(realpath -m "$1"); out=$(realpath -m "$2"); shift 2; mkdir -p "$states" "$out"
 [ $# -gt 0 ] || set -- near-1 near-4 near-9 inside-4 far-4 far-15 raid-9 raid-in-9 medium-1 medium-4

@@ -16,7 +16,7 @@ import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.system.MemoryUtil;
-import ua.zentix.incoming.client.matter.MatterStream;
+import ua.zentix.matter.MatterStream;
 
 import java.lang.ref.WeakReference;
 import java.nio.ByteBuffer;

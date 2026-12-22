@@ -31,7 +31,7 @@ rules: `client-blast-fx.md`.
 ## Ground dust and fire-zone haze
 - One owner: `MatterGame.nuclear` gives each detonation once to the engine (`GroundWave.nuclear`, `NuclearHaze`,
   `MatterGame.breach`), aged by `ClientNuclear.age`; nothing else draws them, none at OFF. The engine turns itself off without
-  OpenGL 4.3 or after a stalled frame (`MatterPass`): there is no other drawing to fall back to.
+  OpenGL 4.3 or after a stalled frame (`OurSurroundings.off` tells the player): there is no other drawing to fall back to.
 - `PallField` is not drawn. It holds the same laws (`DustModel`, `SmokeParcels`) for what the camera and the mushroom ask:
   `NukePall` (visibility, `muffle`), `NukeAsh`, the stem's foot (`footLayer`, held at a depth), the ground under the mushroom
   (`dustTau`), fire light. A client detonation lives while its pall is there (`PallField.visible`).

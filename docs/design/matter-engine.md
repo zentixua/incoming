@@ -171,8 +171,8 @@ In the game, behind a developer switch, one missile and a Grad raid with the sou
 If near or blocks fail with this method, the engine stops and the design returns here.
 
 ## 10. Order and parts
-`client/matter/` (engine: `grid`, `solve`, `blocks`, `render`; knows no weapon) and `client/matter/source/` (laws). One
-call in: `Matter.emit(source)`.
+`mod/src/matter` (engine: `ua.zentix.matter`, its `source` and `blocks`; knows no weapon) and `client/matter/` of Incoming (events, laws). One
+call in: `Matter.add(source, at)`.
 
 1. Probe: brick pool and nested levels, solver, march.
 2. In parallel: blocks; sources; light and detail; levels 5-7 with the nuclear haze blanket.
@@ -198,9 +198,9 @@ call in: `Matter.emit(source)`.
 Artem's decision, 22.12: the engine is separate now, not some day. It must do its own work right for any smoke; Incoming only uses it. This parts
 the responsibility (a fault is looked for on one side), keeps the code clean, and lets our other mods, or anybody's, use the engine later.
 
-- **Form.** A source set of its own in `mod/`, compiled against Minecraft and NeoForge without Incoming on its class path, with its own package,
-  shaders, tests and lab. Incoming depends on it, never the other way. Both go into one jar: players install nothing new. A mod or a library of its
-  own is then a matter of packing.
+- **Form.** `mod/src/matter`, package `ua.zentix.matter`, shaders `assets/matter/shaders`: a source set compiled against Minecraft and NeoForge without
+  Incoming on its class path. Its lab and examples, `mod/src/matterLab`, are built the same way. Incoming depends on it, never the other way. Both go into
+  one jar: players install nothing new.
 - **What the engine is given.** Sources: matter, heat, gas and push over a shape and a time, by general quantities; dust lifted from the ground by a front given as
   numbers over distance and time. Surroundings: wind, blocks and heights, sun, sky, haze, lights inside the matter, other clouds in the frame. Settings:
   bricks, cell size, time of a frame. A clock for each source.
@@ -208,6 +208,12 @@ the responsibility (a fault is looked for on one side), keeps the code clean, an
   effects layer.
 - **Proof.** Examples that use nothing but the API (a campfire, a factory chimney, ground fog, a dust storm) stand in the lab as tests; their pictures show that the
   engine is general. The same strike before and after the split gives the same matter.
-- **Order.** First the faults found on a real card, for they are in files that will move; the API and Incoming's side beside them; then the move; then
-  the last bench and the merge to main.
+- **What a jar of its own still needs.**
+  - packing: its own `mods.toml`, a logo and a build of the source set as a jar, or as a jar in ours (`jarJar`), so that two mods share one engine;
+  - its own mixin for changed blocks (`ClientBlockChangeMixin` calls `ClientGas.blockChanged`), and one reader of blocks for several users: `ClientGas` and
+    its `Land` are one a client, so is `Matter`;
+  - a default for who brings no light or pass of their own: `Surroundings.sky` from vanilla's sky, the light at the near blocks (ours: `OpenAir`), a hook after
+    the level with a copy of the depth as distances (ours: `SceneDepth`), and the reading of the picture by others' shaders (ours: `matter_front.glsl`);
+  - its own names where ours remain: system properties `incoming.matter.*`, the block tags, the lines for the player when it turns itself off;
+  - one frame of several users: events of two mods in one `Matter`, not two engines on the card.
 - **Not now.** Publishing, a jar of its own, a promise that the API stays, data packs, guides for other authors.

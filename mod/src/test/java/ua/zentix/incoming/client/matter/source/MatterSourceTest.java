@@ -1,5 +1,11 @@
 package ua.zentix.incoming.client.matter.source;
 
+import ua.zentix.matter.source.Amounts;
+import ua.zentix.matter.source.Dust;
+import ua.zentix.matter.source.Emitter;
+import ua.zentix.matter.source.Front;
+import ua.zentix.matter.source.MatterSource;
+import ua.zentix.matter.source.Unevenness;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.smoke.Thermal;
 import ua.zentix.incoming.client.fx.plume.Motor;
@@ -316,8 +322,10 @@ class MatterSourceTest {
 
     @Test
     void packageKnowsNoMinecraft() throws IOException {
-        try (var files = Files.list(Path.of("src/main/java/ua/zentix/incoming/client/matter/source"))) {
-            for (Path p : files.toList()) assertFalse(Files.readString(p).contains("net.minecraft"), p.toString());
+        for (String dir : new String[]{"src/main/java/ua/zentix/incoming/client/matter/source", "src/matter/java/ua/zentix/matter/source"}) {
+            try (var files = Files.list(Path.of(dir))) {
+                for (Path p : files.toList()) assertFalse(Files.readString(p).contains("net.minecraft"), p.toString());
+            }
         }
     }
 }

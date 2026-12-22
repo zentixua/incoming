@@ -126,11 +126,11 @@ swap() {
   mark_active
   stamp=$(mktemp -p "$RUN" .swap.XXXX)
   n0=$(hotswap_n); n0=${n0:-0}
-  (cd "$ROOT/mod" && INCOMING_SANDBOX=1 ./gradlew compileJava compileDevtestJava processResources processDevtestResources -q --console=plain) || { rm -f "$stamp"; return 2; }
+  (cd "$ROOT/mod" && INCOMING_SANDBOX=1 ./gradlew compileJava compileDevtestJava processMatterResources processResources processDevtestResources -q --console=plain) || { rm -f "$stamp"; return 2; }
   mark_active
   done_ms=$(date +%s%3N)
-  classes=$(find "$ROOT/mod/build/classes/java/main" "$ROOT/mod/build/classes/java/devtest" -name '*.class' -newer "$stamp" | wc -l)
-  res=$(find "$ROOT/mod/build/resources/main" "$ROOT/mod/build/resources/devtest" -type f -newer "$stamp" 2>/dev/null | wc -l)
+  classes=$(find "$ROOT"/mod/build/classes/java/{matter,main,matterLab,devtest} -name '*.class' -newer "$stamp" | wc -l)
+  res=$(find "$ROOT"/mod/build/resources/{matter,main,devtest} -type f -newer "$stamp" 2>/dev/null | wc -l)
   rm -f "$stamp"
   if [ "$classes" -gt 0 ]; then
     # The agent caught up with the build: a scan started after Gradle finishes has no pending swaps (HotswapAgent, *.idle)
@@ -138,7 +138,7 @@ swap() {
       sleep 0.1; w=$((w + 1)); [ $w -gt 300 ] && { echo "hot swap agent did not catch up with the build within 30 s" >&2; return 3; }
       running || { echo "sandbox is not running" >&2; return 1; }
     done
-    # All swaps from this build: Gradle writes main and devtest in two tasks; either of the two swaps may fail
+    # All swaps from this build: Gradle writes each source set in a task of its own; any of the swaps may fail
     local mine; mine=$(awk -v n="$n0" '$1 > n' "$FX/hotswap")
     echo "$mine" | cut -c1-300 | sed 's/^/swap: /'
     grep -q '^[0-9]* fail' <<< "$mine" && { echo "hot swap failed — tools/sandbox.sh restart" >&2; return 3; }

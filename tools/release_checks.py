@@ -109,7 +109,7 @@ def version_label(root=ROOT):
         return
     subprocess.run(["git", "-C", str(root), "fetch", "--no-tags", "--depth=1", "origin", f"refs/tags/v{version}"],
                    check=True, capture_output=True)
-    changed = git("diff", "--name-only", "FETCH_HEAD", "HEAD", "--", "mod/src/main", root=root)
+    changed = git("diff", "--name-only", "FETCH_HEAD", "HEAD", "--", "mod/src/main", "mod/src/matter", root=root)
     if changed:
         raise ValueError(f"mod_version={version} is released (v{version}), but the mod's sources changed since: move "
                          f"mod_version to the next X.Y.Z-dev ({len(changed.splitlines())} files differ)")

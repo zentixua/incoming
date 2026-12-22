@@ -1,5 +1,11 @@
 package ua.zentix.incoming.client.matter.source;
 
+import ua.zentix.matter.source.Amounts;
+import ua.zentix.matter.source.Dust;
+import ua.zentix.matter.source.Emitter;
+import ua.zentix.matter.source.Front;
+import ua.zentix.matter.source.MatterSource;
+import ua.zentix.matter.source.Shape;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.warhead.BuriedBlast;
 import ua.zentix.incoming.warhead.EjectaLaw;

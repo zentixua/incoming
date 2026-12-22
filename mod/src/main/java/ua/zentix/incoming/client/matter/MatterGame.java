@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.matter;
 
+import ua.zentix.matter.Matter;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -10,19 +11,19 @@ import ua.zentix.incoming.client.fx.BlastSource;
 import ua.zentix.incoming.client.fx.BlastTime;
 import ua.zentix.incoming.client.fx.plume.Motor;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
-import ua.zentix.incoming.client.matter.source.Amounts;
+import ua.zentix.matter.source.Amounts;
 import ua.zentix.incoming.client.matter.source.Breach;
 import ua.zentix.incoming.client.matter.source.Buried;
 import ua.zentix.incoming.client.matter.source.Burst;
 import ua.zentix.incoming.client.matter.source.Charge;
 import ua.zentix.incoming.client.matter.source.Collapse;
-import ua.zentix.incoming.client.matter.source.Emitter;
+import ua.zentix.matter.source.Emitter;
 import ua.zentix.incoming.client.matter.source.Fires;
 import ua.zentix.incoming.client.matter.source.Ground;
 import ua.zentix.incoming.client.matter.source.Jets;
-import ua.zentix.incoming.client.matter.source.MatterSource;
+import ua.zentix.matter.source.MatterSource;
 import ua.zentix.incoming.client.matter.source.NuclearHaze;
-import ua.zentix.incoming.client.matter.source.Shape;
+import ua.zentix.matter.source.Shape;
 import ua.zentix.incoming.client.matter.source.WaterBurst;
 import ua.zentix.incoming.client.nuclear.ClientNuclear;
 import ua.zentix.incoming.client.nuclear.PallField;
@@ -44,7 +45,8 @@ import java.util.Map;
 public final class MatterGame {
     private MatterGame() {}
 
-    static final Matter MATTER = new Matter(new OurSurroundings());
+    private static final OurSurroundings OURS = new OurSurroundings();
+    public static final Matter MATTER = new Matter(OURS);
 
     /** Seconds in which what is thrown at once leaves. */
     private static final double TICK = .05;
@@ -211,7 +213,7 @@ public final class MatterGame {
     public static void tick(@Nullable ClientLevel level) {
         NUCLEAR.values().removeIf(l -> l != level);
         MATTER.tick(level); DETONATED.removeIf(e -> !e.live()); HAZE.removeIf(h -> !h.event.live());
-        boolean back = off; off = !MATTER.around.on(); back &= !off;
+        boolean back = off; off = !OURS.on(); back &= !off;
         if (off) forget(); else if (back) ClientNuclear.toMatter();
     }
 

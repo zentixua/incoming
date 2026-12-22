@@ -1,5 +1,8 @@
 package ua.zentix.incoming.client.matter;
 
+import ua.zentix.matter.Matter;
+import ua.zentix.matter.MatterSettings;
+import ua.zentix.matter.Surroundings;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -23,6 +26,7 @@ import ua.zentix.incoming.compat.FlashbackReplay;
 final class OurSurroundings extends OurLand implements Surroundings {
     /** World wind near the ground over the wind of its height (est.). */
     private static final double WIND = .45;
+    private static final boolean DIAG = Boolean.getBoolean("incoming.nukeDiag");
 
     @Override public double now(float partial) { return TickTime.at(BlastTime.ticks(), partial) / 20; }
 
@@ -65,6 +69,7 @@ final class OurSurroundings extends OurLand implements Surroundings {
 
     @Override public boolean on() { return IncomingConfig.CLIENT.effectsQuality.get() != IncomingConfig.Client.EffectsQuality.OFF; }
     @Override public boolean live() { return !FlashbackReplay.exporting(); }
+    @Override public boolean tells() { return DIAG; }
     @Override public boolean waits() { return ClientStrikeClouds.waits(); }
 
     /** One line for the player. */

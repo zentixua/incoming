@@ -1,18 +1,20 @@
 ---
 paths:
-  - "mod/src/main/java/ua/zentix/incoming/client/matter/blocks/**"
-  - "mod/src/test/java/ua/zentix/incoming/client/matter/blocks/**"
+  - "mod/src/matter/java/ua/zentix/matter/blocks/**"
+  - "mod/src/matter/java/ua/zentix/matter/GameBlocks.java"
+  - "mod/src/main/java/ua/zentix/incoming/client/matter/OurLand.java"
+  - "mod/src/test/java/ua/zentix/matter/blocks/**"
   - "mod/src/main/java/ua/zentix/incoming/mixin/level/ClientBlockChangeMixin.java"
   - "mod/src/main/resources/data/incoming/tags/block/gas_*.json"
   - "mod/src/devtest/java/ua/zentix/incoming/scenario/MatterBlocksScenario.java"
 ---
 
-# Gas cells of blocks (`client/matter/blocks`)
+# Gas cells of blocks (`ua.zentix.matter.blocks`)
 
 What the matter engine reads of the world: bricks of 16³ cells with an apron of one (18³, x fastest, then y, then z), 4 bytes
 a cell: openness of the −x, −y, −z faces, air share. No weapon knowledge. `GameBlocks` (behind the engine's `MatterBlocks`)
 moves them to the engine's origin. What the chunks do not tell (distant ground, kinds of ground, the two tags) the engine asks of `Land`;
-ours is `OurLand`, set at client start. Others use `ClientGas.open(level)`, `GasBricks.ask`/`take`/`release` and `ClientGas.read`
+ours is `OurLand`, given with `Surroundings`. Others use `ClientGas.open(level)`, `GasBricks.ask`/`take`/`release` and `ClientGas.read`
 every frame.
 
 ## Law (`GasShape`, `CellPyramid`, `BrickCells`; without Minecraft)

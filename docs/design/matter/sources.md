@@ -1,7 +1,7 @@
 # Matter sources: what an event puts into the air
 
 One engine moves all smoke and dust; it knows matter, not weapons. A **source** tells it how much matter, of what kind, where, when and with
-what force. Code: `client/matter/source/` (Minecraft-free). The shape of a cloud comes from the motion of the air, so a source holds causes
+what force. The types are the engine's (`ua.zentix.matter.source`), the laws and makers ours (`client/matter/source/`); both Minecraft-free. The shape of a cloud comes from the motion of the air, so a source holds causes
 only: no caps, stems or outlines.
 
 ## Form
@@ -75,7 +75,7 @@ roof is broken; a beam, an eave or the wall above a hole is no roof, the cloud g
 burst, 14 ending at full blocks within 24 m make a building (est.; doors and windows allowed): its streams and skirt are born only where the
 burst's own place sees them, so none lie on the roof, what a skirt would raise beyond the walls is not raised, and the wave lifts nothing in the
 street. All 17 make a closed room: new gas has nowhere to go and waits. The server breaks walls some ticks after the burst; then the wave and
-the gas that waited come at once (`MatterBlocks.walls`, `Release.indoors`). In a building the first 0.3 s go in half steps (`MatterGame.indoors`): in
+the gas that waited come at once (`MatterBlocks.walls`, `Release.indoors`). In a building the first 0.3 s go in half steps (`Matter.indoors`, for an event marked `sudden`): in
 a room of 9 m a whole step takes more out of a cell than it holds and the solver makes up the difference (a Shahed-136's soot 26 % over what it
 gave, in halves 0.6 %). Detonations are left out: their matter is born over kilometres. The
 fireball, still drawn as a picture of its own, stays within the walls of a closed room by the same 17 ways (`FarBlasts.room`), its rise too, until

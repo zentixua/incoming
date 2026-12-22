@@ -92,7 +92,7 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `client-pall.
 - Module GLSL globals start with a value (`ShaderSourceTest.everyGlobalStartsWithAValue`: NVIDIA zeroes registers,
   others do not; an undefined global froze an RX 6600 XT). An absent 3D map binds `Empty3D`, never object 0. Check a
   second compiler without a GPU: Mesa llvmpipe via EGL surfaceless reports "used uninitialized" and link errors.
-- `GpuWatch` (per session, outside `PallPass.ViewState`): one pall frame ≥ 250 ms GPU latches detail to its floor
+- `GpuWatch` (the matter engine's class; per session, outside `PallPass.ViewState`): one pall frame ≥ 250 ms GPU latches detail to its floor
   (each view takes the latch, `PallPass.latch`), ≥ 1 s turns the volume off for the session with chat line
   `incoming.pall.gpu_off` and stops the cold warm-up; GPU time minus render-thread time between stamps
   (`PallPass.SUBMIT`: a driver compile idles the GPU); llvmpipe not watched

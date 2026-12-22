@@ -1,6 +1,6 @@
 package ua.zentix.incoming.client.fx.layer;
 
-import ua.zentix.incoming.client.matter.GpuWatch;
+import ua.zentix.matter.GpuWatch;
 import com.mojang.blaze3d.platform.GlConst;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.platform.GlUtil;

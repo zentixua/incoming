@@ -1,5 +1,7 @@
 package ua.zentix.incoming.client.matter;
 
+import ua.zentix.matter.Matter;
+import ua.zentix.matter.MatterView;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.shaders.ProgramManager;
 import com.mojang.blaze3d.shaders.Uniform;

@@ -6,7 +6,7 @@ matterFront: fx.fsh, fx_probe.fsh) on Mesa llvmpipe, no game or GPU.
 
     uv run tools/matter_front_gl.py [checkout]
 
-The matter engine gives the layer a picture of what lies before each distance (MatterPass, unit FRONT_UNIT): 32 slices of the
+The matter engine gives the layer a picture of what lies before each distance (`Matter.seen`; MatterPass binds it, unit FRONT_UNIT): 32 slices of the
 screen, slice k at 2^(12k/31) - 1 blocks, light and transmittance summed up to it. A synthetic one holds a cloud of optical
 depth 2 between 60 and 120 blocks over the left half of the screen. A quad or source 200 blocks away behind the cloud must keep
 e^-2 of its light, one at 30 blocks all of it, one in the cloud's middle about e^-1, one behind the right half all of it; the
