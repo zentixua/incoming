@@ -120,7 +120,9 @@ class MatterSourceTest {
         assertTrue(wave(150, Ground.TURF).matter() < 0.2 * wave(150, Ground.SAND).matter(), "little from grass");
         for (Ground g : List.of(Ground.STONE, Ground.WATER, Ground.BRICK, Ground.WOOD, Ground.TOWN)) assertEquals(0, wave(150, g).matter(), g.name());
         MatterSource nuke = all(1).get("nuclear wave");
-        for (Ground g : List.of(Ground.STONE, Ground.WATER)) assertEquals(0, nuke.wave().total(g).matter(), g.name());
+        assertEquals(0, nuke.wave().total(Ground.STONE).matter());
+        Amounts sea = nuke.wave().total(Ground.WATER);
+        assertTrue(sea.fine() + sea.coarse() == 0 && sea.mist() > 0, "spray, no dust, off water");
         assertTrue(nuke.wave().total(Ground.TOWN).matter() > 0, "destroyed buildings give dust");
         assertTrue(nuke.wave().outer() > 1500, "dust out to kilometres: " + nuke.wave().outer());
         assertEquals(0, WaterBurst.of(Charge.bare(50, TNT_CARBON), 0, 20, 0, 0, 1).total().fine());
