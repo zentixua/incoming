@@ -23,7 +23,7 @@ class MatterWaitsTest {
             "MatterGl", 2,          // a new texture without glClearTexImage; the lab's watch
             "MatterEngine", 1,      // held(): checks
             "MatterPicture", 3,     // counted(): the lab
-            "MatterGame", 1);       // exact mode
+            "Matter", 1);       // exact mode
 
     @Test
     void nothingInThePassWaitsForTheCard() throws IOException {

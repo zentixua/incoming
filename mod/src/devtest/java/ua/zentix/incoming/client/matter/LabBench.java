@@ -95,9 +95,9 @@ final class LabBench {
         System.out.println("step " + name + " blocks with matter " + java.util.Arrays.toString(held) + ", awake " + java.util.Arrays.toString(n) + ", bricks near them " + java.util.Arrays.toString(near));
     }
 
-    /** Frames as {@code MatterGame.advance} and {@code MatterPass.draw} make them; nothing waits for the card but a frame for the second before it. */
+    /** Frames as {@code Matter.advance} and {@code MatterDraw.draw} make them; nothing waits for the card but a frame for the second before it. */
     private static void play(MatterLab lab, String scene, LabStrikes strikes, String name, Map<String, String> set) {
-        MatterEngine e = lab.engine; MatterGl.Watch watch = MatterGl.watch; float fps = LabScenes.f(set, "fps", 60); int frames = Math.round(LabScenes.f(set, "play", 2) * fps), early = Math.round(fps / 4); float calm = LabScenes.f(set, "calm", (float) MatterGame.EARLY);
+        MatterEngine e = lab.engine; MatterGl.Watch watch = MatterGl.watch; float fps = LabScenes.f(set, "fps", 60); int frames = Math.round(LabScenes.f(set, "play", 2) * fps), early = Math.round(fps / 4); float calm = LabScenes.f(set, "calm", (float) Matter.EARLY);
         String v = set.getOrDefault("view", "near"), move = set.getOrDefault("move", "still"); float[] c = LabScenes.camera(scene, v, 0); e.eye(c[0], c[1], c[2]); e.wait = false;
         double start = e.end() == 0 ? e.time() : e.end(), end = start, step = .05, shown = start; float lit = -1; java.util.ArrayDeque<Long> ahead = new java.util.ArrayDeque<>(); int busy = (int) LabScenes.f(set, "busy", 0); MatterCalls.on = LabScenes.f(set, "calls", 1) > 0; MatterCalls.every = 1e9; long cpu = 0; int bricks = 0;
         for (int k = 0; k < frames + early; k++) {

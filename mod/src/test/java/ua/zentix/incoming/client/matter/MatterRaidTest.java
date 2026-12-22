@@ -44,9 +44,9 @@ class MatterRaidTest {
 
     @Test
     void aStrikeWaitsWhereAStepIsFull() {
-        assertTrue(MatterGame.fits(1000, 24, 1024)); assertFalse(MatterGame.fits(1000, 25, 1024));
-        assertTrue(MatterGame.fits(1024, 0, 1000), "one that gives nothing is not held up");
-        assertTrue(MatterGame.fits(0, 2000, 1024), "one too big for any step is not held up for ever");
+        assertTrue(Matter.fits(1000, 24, 1024)); assertFalse(Matter.fits(1000, 25, 1024));
+        assertTrue(Matter.fits(1024, 0, 1000), "one that gives nothing is not held up");
+        assertTrue(Matter.fits(0, 2000, 1024), "one too big for any step is not held up for ever");
     }
 
     /** A sleep, a rejoin or another setting makes a new engine over the same blocks: the old one's bricks are not read for ever. */

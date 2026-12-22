@@ -1,9 +1,9 @@
-package ua.zentix.incoming.client.fx.layer;
+package ua.zentix.incoming.client.matter;
 
 import java.util.Locale;
 
 /**
- * Watchdog on the nuclear volume's GPU time per frame (the {@link PallPass} timestamps). Windows resets a graphics driver
+ * Watchdog on the nuclear volume's GPU time per frame (the {a pass's timestamps). Windows resets a graphics driver
  * whose GPU work runs past two seconds (TDR), and the game is left showing its last frame while sound plays on (#656: a
  * nuke froze the picture on an RX 6600 XT; on the RTX 4060 laptop the same scene's longest pall frame is 13.8 ms). The
  * detail ladder ({@code PallPass.Detail}) answers ordinary overload over half-second windows; this answers a single frame

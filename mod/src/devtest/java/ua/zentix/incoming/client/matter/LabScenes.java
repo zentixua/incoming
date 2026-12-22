@@ -49,7 +49,7 @@ final class LabScenes {
      */
     static void late(File out, Map<String, String> set) throws Exception {
         String weapon = set.getOrDefault("weapon", "shahed"); Ground ground = LabStrikes.ground(set);
-        String[] ages = set.getOrDefault("age", "30").split(","); float young = f(set, "young", (float) MatterGame.YOUNG), fine = f(set, "fine", 0);
+        String[] ages = set.getOrDefault("age", "30").split(","); float young = f(set, "young", (float) Matter.YOUNG), fine = f(set, "fine", 0);
         for (int kind = 0; kind < 2; kind++) {
             if (set.containsKey("only") && f(set, "only", 0) != kind) continue;
             MatterLab lab = null; MatterSource source = strike(weapon, ground);
@@ -63,7 +63,7 @@ final class LabScenes {
                 long t0 = System.nanoTime();
                 while (e.time() < age - 1e-3) {
                     boolean coarse = kind == 1 && e.time() >= young && age - e.time() > fine; e.law.finest = coarse ? (int) f(set, "finest", 2) : 0;
-                    float dt = MatterGame.early(e.time(), 0) ? .05f : .05f * f(set, "step", 2);
+                    float dt = Matter.early(e.time(), 0) ? .05f : .05f * f(set, "step", 2);
                     List<Release> now = new ArrayList<>();
                     for (Emitter m : source.emitters()) { Release r = Release.of(m, 0, 0, 0, e.time(), e.time() + dt); if (r != null) now.add(r); }
                     e.step(dt, now);
@@ -132,7 +132,7 @@ final class LabScenes {
         LabWorld w = world(scene); boolean house = scene.equals("house") || scene.equals("shut");
         MatterLab lab = new MatterLab(w, (int) f(set, "slots", 384), out); MatterEngine e = lab.engine;
         e.law.windX = f(set, "wind", 3); e.law.windZ = 1; e.law.sweeps = (int) f(set, "sweeps", 5); e.law.angle = f(set, "angle", .011f); e.law.few = (int) f(set, "few", 0); e.law.confinement = f(set, "conf", 0); e.law.load = f(set, "load", e.law.load); e.law.cooling = f(set, "cooling", e.law.cooling); e.law.calmClean = f(set, "clean", e.law.calmClean); e.law.calmMatter = f(set, "inside", e.law.calmMatter); e.law.stable = f(set, "stable", e.law.stable);
-        String weapon = set.get("weapon"); float calm = f(set, "calm", (float) MatterGame.EARLY);
+        String weapon = set.get("weapon"); float calm = f(set, "calm", (float) Matter.EARLY);
         float kg = f(set, "kg", house ? 50 : 150), first = f(set, "dt", .05f), end = f(set, "end", 9);
         String[] from = set.getOrDefault("from", house ? "near" : "mid").split(",");
         float[] c = weapon != null && !set.containsKey("from") ? strikeCamera(weapon, 0, f(set, "dist", 0)) : camera(scene, from[0], f(set, "dist", 0)); e.eye(c[0], c[1], c[2]);
@@ -148,7 +148,7 @@ final class LabScenes {
         boolean again = false;
         while (e.time() < end + 1e-3) {
             // the first seconds need the short steps
-            float dt = e.time() >= calm ? 2 * first : scene.equals("cell") && !set.containsKey("dt") ? MatterGame.indoors(e.time()) : first; List<Release> now = strikes.now(e, dt);
+            float dt = e.time() >= calm ? 2 * first : scene.equals("cell") && !set.containsKey("dt") ? Matter.indoors(e.time()) : first; List<Release> now = strikes.now(e, dt);
             if (bench) org.lwjgl.opengl.GL11C.glFinish();
             long b0 = System.nanoTime(); e.step(dt, now); n++;
             if (bench) {
@@ -285,7 +285,7 @@ final class LabScenes {
             if (move.equals("turn")) { double a = n < 12 ? Math.PI * Math.min(1, (12 - n) / 6.) : 0, dx = c[3] - c[0], dz = c[5] - c[2]; k[3] = (float) (c[0] + dx * Math.cos(a) - dz * Math.sin(a)); k[5] = (float) (c[2] + dx * Math.sin(a) + dz * Math.cos(a)); }
             if (move.equals("walk")) { k[0] -= 6 * left; k[3] -= 6 * left; }
             if (live) {
-                // as MatterGame.advance does: a step is begun when its time is over, and its works are shared by the frames until the next
+                // as Matter.advance does: a step is begun when its time is over, and its works are shared by the frames until the next
                 float seen = e.time(); if (n % pace == 0) e.begin(pace / 60f, strikes.now(e, e.end() == 0 ? e.time() : e.end(), pace / 60f));
                 e.work(whole ? 1 : (n % pace + 1.) / pace); if (n == 0) from = e.end(); e.picture.since((float) (from + n / 60. - e.time())); lab.relight = e.time() != seen; step = lab.relight;
             }

@@ -55,7 +55,7 @@ final class LabStrikes {
     /** What the strikes give in the step of {@code dt} from the engine's time. */
     List<Release> now(MatterEngine e, float dt) { return now(e, e.time(), dt); }
 
-    /** Whether at the time some strike is still in its first seconds ({@code MatterGame.advance}). */
+    /** Whether at the time some strike is still in its first seconds ({@code Matter.advance}). */
     boolean early(double at, float calm) {
         for (int k = 0; k < many; k++) { double age = at - places[3 * k + 2]; if (age > -.1 && age < Math.max(calm, waves ? source.wave().end() : 0)) return true; }
         return false;

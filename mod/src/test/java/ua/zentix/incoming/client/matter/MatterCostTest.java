@@ -30,9 +30,9 @@ class MatterCostTest {
     /** A camera on a missile keeps its past; an eye put elsewhere has none that fits. */
     @Test
     void aFlyingCameraIsNoJump() {
-        assertFalse(MatterPass.jumped(12, 1 / 60.));                 // a missile's camera, a frame at 60 a second
-        assertFalse(MatterPass.jumped(240, .5));
-        assertTrue(MatterPass.jumped(17, 1 / 60.)); assertTrue(MatterPass.jumped(1500, 1));
+        assertFalse(MatterDraw.jumped(12, 1 / 60.));                 // a missile's camera, a frame at 60 a second
+        assertFalse(MatterDraw.jumped(240, .5));
+        assertTrue(MatterDraw.jumped(17, 1 / 60.)); assertTrue(MatterDraw.jumped(1500, 1));
     }
 
     /** The memory written in docs/design/matter/picture.md is counted by these sizes. */

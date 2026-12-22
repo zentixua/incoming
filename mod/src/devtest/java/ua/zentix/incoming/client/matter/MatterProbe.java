@@ -34,14 +34,14 @@ public final class MatterProbe {
     }
 
     private static void frame(RenderFrameEvent.Post e) {
-        MatterEngine m = MatterGame.engine;
+        MatterEngine m = MatterGame.MATTER.engine;
         if (m == null || m.bricksInUse() == 0) return;
         if (m != of || m.time() < last) last = -1;
         of = m;
         if (Math.floor(m.time() + 1e-3) <= last) return;
         last = Math.floor(m.time() + 1e-3);
         tell("all", m.held());
-        BOXES.forEach((name, b) -> tell(name, m.held(new double[]{b[0] - MatterGame.originX, b[1], b[2] - MatterGame.originZ, b[3] - MatterGame.originX, b[4], b[5] - MatterGame.originZ})));
+        BOXES.forEach((name, b) -> tell(name, m.held(new double[]{b[0] - MatterGame.MATTER.originX, b[1], b[2] - MatterGame.MATTER.originZ, b[3] - MatterGame.MATTER.originX, b[4], b[5] - MatterGame.MATTER.originZ})));
     }
 
     private static void tell(String name, double[] h) {

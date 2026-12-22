@@ -23,7 +23,7 @@ import ua.zentix.incoming.warhead.GroundMaterial;
 import java.util.OptionalInt;
 
 /** Our ground for the matter engine: distant terrain ({@link TerrainTiles}), our heights and our kinds of ground. */
-public final class OurLand implements Land {
+public class OurLand implements Land {
     /** Gas passes whatever the collision: leaves, fences, bars, carpets, scaffolding. */
     private static final TagKey<Block> PASSES = TagKey.create(Registries.BLOCK, Incoming.id("gas_passes"));
     /** Gas is held on every side whatever the collision: powder snow, and what a pack adds. */

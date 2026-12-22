@@ -1947,7 +1947,7 @@ final class Sandbox {
      */
     private void pace(double rate) {
         // render thread: the GL context answers only there, and only after the window exists
-        if (soft == null) soft = ua.zentix.incoming.client.fx.layer.GpuWatch.software(com.mojang.blaze3d.platform.GlUtil.getRenderer());
+        if (soft == null) soft = ua.zentix.incoming.client.matter.GpuWatch.software(com.mojang.blaze3d.platform.GlUtil.getRenderer());
         double r = Math.max(1, Math.min(20, rate));
         if (r == 20) {
             // leaving the pacing window: the next due frame measures afresh, not across the idle gap
