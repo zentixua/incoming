@@ -11,7 +11,7 @@ layout(binding = 2) uniform sampler2D AUX;
 layout(binding = 3) uniform sampler2D SHADOW;
 layout(binding = 4) uniform sampler2D GLASS;                 // light and transmittance of a see-through surface (fx_see)
 layout(binding = 5) uniform sampler2D GLASSD;                // its depth, green
-layout(rgba16f, binding = 2) uniform writeonly image2D OX;      // light of what stands among the matter, in display values: as much as the kept share of the frame lost of it
+layout(rgba16f, binding = 2) uniform writeonly image2D OX;      // light in display values: what the kept share of the frame lost of clouds and panes among the matter, and there the matter's own too
 layout(binding = 6) uniform sampler2D WORLD;
 layout(binding = 8) uniform sampler3D OPEN;                   // near the eye, a texel a block, wrapped: sky light, light of lamps, whether nothing but leaves is above
 uniform vec4 OPENAT; uniform vec3 OPENWRAP;                  // its low corner, given; where that corner lies in it
@@ -19,6 +19,7 @@ uniform float DAY;                                           // light of the ope
 layout(binding = 9) uniform sampler2D AMONG;                 // clouds not the engine's (the mushroom): light in display values and transmittance, any size
 uniform vec4 PLACES[8];                                      // where they stand, two each: axis xz from the eye, radii of the cap and below | the cap's bottom
 #include front
+#include shown
 uniform vec3 EYE, SUN, SU, SV; uniform mat4 RAYS; uniform vec4 PIX, AT; uniform float SUNSHARE; uniform vec3 FOG; uniform ivec3 MODE;                   // glass given, frame given, clouds given
 #include reach
 vec3 ray(vec2 uv) { vec4 r = RAYS * vec4(uv * 2. - 1., 1., 1.); return normalize(r.xyz / r.w); }
@@ -75,21 +76,24 @@ void main() {
             if (lost > .004) kept = 1. - lost * daylight(q, p + AT.xyz - EYE, e);
         }
     }
-    vec3 others = vec3(0);
+    // Among the matter the parts are divided in the values they are laid in: a thin part before a dark cloud, brightened with the
+    // whole matter's cover, would shine.
+    vec3 others = vec3(0); bool parted = false; vec3 own = c.rgb; if (MODE.y == 0) own = shownLight(c.rgb, 1. - c.a);
     if (MODE.z == 1) {
         vec4 x = textureLod(AMONG, uv, 0.);
         if (x.a >= 0. && x.a < .998) {
-            vec4 a = before(uv, min(face(d), e), e, c);
-            c.rgb = a.rgb + x.a * (c.rgb - a.rgb); others = x.rgb * (a.a - c.a);
+            vec4 a = before(uv, min(face(d), e), e, c); if (MODE.y == 0) a.rgb = min(shownLight(a.rgb, 1. - a.a), own);
+            own = a.rgb + x.a * (own - a.rgb); others = x.rgb * (a.a - c.a); parted = true;
         }
     }
     if (MODE.x == 1) {                                          // the matter behind a pane is seen through it, its own light only by what stands before it
         float g = reach(texelFetch(GLASSD, q, 0).y, d); vec4 x = texelFetch(GLASS, q, 0);
         if (g < e * .999 && x.a > 0.) {
-            vec4 a = before(uv, g, e, c);
-            c.rgb = a.rgb + x.a * (c.rgb - a.rgb); others = x.a * others + x.rgb * (a.a - c.a);
+            vec4 a = before(uv, g, e, c); if (MODE.y == 0) a.rgb = min(shownLight(a.rgb, 1. - a.a), own);
+            own = a.rgb + x.a * (own - a.rgb); others = x.a * others + x.rgb * (a.a - c.a); parted = true;
         }
     }
+    if (parted) { if (MODE.y == 1) c.rgb = own; else { c.rgb = vec3(0); others += own; } }
     if (MODE.y == 1) {
         vec3 o = pow(texelFetch(WORLD, q, 0).rgb, vec3(2.2)) * kept * c.a; c.rgb += pow(others, vec3(2.2)); float top = max(c.r, max(c.g, c.b));
         o += c.rgb * mix(1., (1. - exp(-(top - .7) / .3) * .3) / max(top, 1e-4), step(.7, top));                // a shoulder on the brightest channel keeps the colour
