@@ -39,7 +39,7 @@ import java.util.Arrays;
  * with LambDynamicLights) is not in the light engine; {@link MovingLight} overlays it near the eye, as the larger of the two,
  * the way that mod lights blocks.
  * <p>
- * Strike smoke and dust ({@code B}, {@code hero.glsl heroOpen}) lie on the surface leaves and air let them through (the low dust's
+ * Strike smoke and dust ({@code B}, {@code MatterPicture.Open}) lie on the surface leaves and air let them through (the low dust's
  * own ground, {@link ua.zentix.incoming.util.Terrain#dustTop}): above it a voxel is open (1) whatever the leaves left of its
  * skylight (a forest floor under a closed canopy reads skylight 11 or less); below it (under a roof, in the ground) its skylight,
  * so a room is reached only through its openings. Skylight alone read every forest floor as a room.
@@ -202,7 +202,7 @@ public final class OpenAir {
      * light engine writes a changed section's light into a copy of its layer ({@code LayerLightSectionStorage.getDataLayerToWrite})
      * and shows the copy, so a wall or roof a blast broke, a crater it dug, or a chunk that arrived is a new layer object. The
      * rotation ({@link #REFRESH}) needs up to {@link #SECTIONS} / {@code REFRESH} frames (seconds at a strike's frame rate) to
-     * reach a section; a fresh crater's dust would wait that long hidden in it as in solid ground ({@code hero.glsl heroOpen}).
+     * reach a section; a fresh crater's dust would wait that long hidden in it as in solid ground ({@code MatterPicture.Open}).
      */
     static long changed(long key, Object skySeen, Object skyNow, Object lampsSeen, Object lampsNow) {
         return skySeen == skyNow && lampsSeen == lampsNow ? key : ~key;
@@ -339,7 +339,7 @@ public final class OpenAir {
     }
 
     /**
-     * The strike dust's open share of a voxel, 0..255 ({@code hero.glsl heroOpen} maps it): open air above the column's dust
+     * The strike dust's open share of a voxel, 0..255 ({@code MatterPicture.Open} maps it): open air above the column's dust
      * surface ({@code above}), its skylight {@code sky} (0..15) below it.
      */
     static int dustOpen(boolean above, int sky) {

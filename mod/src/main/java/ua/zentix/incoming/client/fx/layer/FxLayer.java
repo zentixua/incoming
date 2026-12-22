@@ -20,9 +20,8 @@ import ua.zentix.incoming.client.far.FarBlasts;
 import ua.zentix.incoming.client.far.FarRenderer;
 import ua.zentix.incoming.client.far.Sight;
 import ua.zentix.incoming.client.far.FarView;
+import ua.zentix.incoming.client.fx.smoke.SmokeClock;
 import ua.zentix.incoming.client.fx.particle.FxPool;
-import ua.zentix.incoming.client.fx.smoke.SmokeFrame;
-import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
 import ua.zentix.incoming.client.matter.MatterPass;
 import ua.zentix.incoming.client.nuclear.NukePall;
 import ua.zentix.incoming.client.nuclear.NukeWater;
@@ -135,24 +134,6 @@ public final class FxLayer {
             Incoming.LOG.error("Nuclear dust pall shaders failed to load: no dust pall", ex);
         }
         try {
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_pall_hero"), DefaultVertexFormat.POSITION), s -> {
-                // ShaderInstance logs a link failure and still returns a program.
-                PallPass.heroMarch = GlStateManager.glGetProgrami(s.getId(), GL20.GL_LINK_STATUS) != 0 ? s : null;
-            });
-        } catch (IOException ex) {
-            PallPass.heroMarch = null;
-            Incoming.LOG.error("Blast cloud volume ray shader failed to load: the general pall ray draws the volumes", ex);
-        }
-        try {
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_hero_froxel"), DefaultVertexFormat.POSITION), s -> {
-                // a link failure still returns a program (ShaderInstance logs it): without the grid every volume goes to the ray
-                PallPass.heroFroxel = GlStateManager.glGetProgrami(s.getId(), GL20.GL_LINK_STATUS) != 0 ? s : null;
-            });
-        } catch (IOException ex) {
-            PallPass.heroFroxel = null;
-            Incoming.LOG.error("Volume screen grid shader failed to load: every volume is marched per pixel", ex);
-        }
-        try {
             e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_pall_foot"), DefaultVertexFormat.POSITION), s -> PallPass.footLighting = s);
         } catch (IOException ex) {
             PallPass.footLighting = null;
@@ -163,16 +144,6 @@ public final class FxLayer {
         } catch (IOException ex) {
             PallPass.mushTaus = null;
             Incoming.LOG.error("Mushroom depth grid shader failed to load: mushroom ray steps compute their depths themselves", ex);
-        }
-        try {
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_hero_light"), DefaultVertexFormat.POSITION), s -> {
-                // ShaderInstance logs a link failure and still returns a program: a cache never baked would light every volume as
-                // if nothing shaded it
-                PallPass.heroLight = GlStateManager.glGetProgrami(s.getId(), GL20.GL_LINK_STATUS) != 0 ? s : null;
-            });
-        } catch (IOException ex) {
-            PallPass.heroLight = null;
-            Incoming.LOG.error("Volume light cache shader failed to load: the volumes draw without their envelope's shade", ex);
         }
         try {
             e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_mush_shadow"), DefaultVertexFormat.POSITION), s -> PallPass.shadow = s);
@@ -311,13 +282,13 @@ public final class FxLayer {
         // collected: the exposure of the whole frame adapts to it (fireballs, puddles, fires, debris — this frame's;
         // projectile torches — the previous one's: their places are counted by collection, and they cannot flare up at
         // once, as a fireball does).
-        HeatPass.Frame heat = HeatPass.begin(level, sky.exposure(), sky.pixel(), SmokeGrid.seconds(sky.partial()));
+        HeatPass.Frame heat = HeatPass.begin(level, sky.exposure(), sky.pixel(), SmokeClock.seconds(sky.partial()));
         double air = Sight.KOSCHMIEDER / Sight.range(level.getRainLevel(sky.partial()), level.getThunderLevel(sky.partial()));
         FarBlasts.heat(sky.camera(), sky.partial(), heat, air);
         ua.zentix.incoming.client.nuclear.NukeHeat.heat(sky.camera(), sky.partial(), heat);
         ua.zentix.incoming.client.fx.FireSmoke.heat(sky.camera(), heat, air);
         ua.zentix.incoming.client.nuclear.IcbmArrivalRenderer.heat(sky.camera(), sky.partial(), heat, air);
-        ua.zentix.incoming.client.fx.Exhaust.heat(sky.camera(), SmokeGrid.seconds(sky.partial()), heat, air);
+        ua.zentix.incoming.client.fx.Exhaust.heat(sky.camera(), SmokeClock.seconds(sky.partial()), heat, air);
         heat.eye(FarRenderer.flamesAtEye());
         FarView view = sky.exposed(Sight.exposure(sky.ambient(), heat.atEye()));
         heat.exposure = view.exposure();
@@ -326,7 +297,6 @@ public final class FxLayer {
         // far-model atlas with all meshes in video memory, before the frame is collected (warm-up restarts the atlas)
         if (warmup) FarRenderer.warmup();
         FRUSTUM.set(FarDraw.viewProjection(e, view.camera(), VIEW_PROJECTION));
-        ua.zentix.incoming.client.far.SmokeVisibility.begin(VIEW_PROJECTION);
         QUADS.begin(view.left(), view.up());
         // glow: small glowing things — as spots in the pixels of the glow pass (FxBloom.spots); 0 — no glow
         QUADS.glowTexel(FxBloom.texel(view.pixel(), FxViews.height(mc.getMainRenderTarget().height)));
@@ -337,7 +307,6 @@ public final class FxLayer {
         QUADS.nearestTexels(true);
         FxPool.INSTANCE.collect(new FxFrame(view, FRUSTUM, FOG), QUADS, view.partial());
         QUADS.nearestTexels(false);
-        SmokeFrame.build(view.camera(), view.forward(), view.partial());
         FarRenderer.collect(view, QUADS, LIGHTS, PROBES, sunLight(level, view.partial(), SUN)[3]);
         // flames of fires and burning debris light the smoke and particles around
         ua.zentix.incoming.client.fx.FireSmoke.lights(view, LIGHTS);
@@ -360,8 +329,6 @@ public final class FxLayer {
             QUADS.seenBy(0);
         }
         PallPass.Frame pall = NukePall.frame(level, view.camera(), view.partial(), VIEW_PROJECTION, FRUSTUM);
-        // conventional blast cloud volumes in the same pass: with the nuke or without it
-        pall = SmokeFrame.frame(level, view.camera(), view.forward(), view.partial(), pall);
         // In-place recompilation can happen outside a resource reload. Stage it on primary frames as well.
         if (!VolumeReload.active() && PallPass.cold()) pall = PallPass.warmupFrame();
         lastQuads = QUADS.size();
