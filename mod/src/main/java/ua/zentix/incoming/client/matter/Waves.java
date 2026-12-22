@@ -88,12 +88,12 @@ final class Waves {
             Piece p = w.pieces.get(w.read++); float[] m = new float[PIECE * PIECE * 4];
             for (int j = 0; j < PIECE; j++) for (int i = 0; i < PIECE; i++) {
                 float dx = (p.i + i + .5f) * w.cell - w.outer, dz = (p.j + j + .5f) * w.cell - w.outer; int k = (j * PIECE + i) * 4;
-                double r = Math.hypot(dx, dz);
+                double r = Math.hypot(dx, dz), patch = Math.min(WIDE / 2 / w.outer, 1);       // patches grow with the wave, or its cells would even them out
                 m[k] = ground.height(w.x + dx, w.z + dz);
                 if (r < w.outer) {
                     Ground g = ground.kind(w.x + dx, w.z + dz);
-                    Amounts a = w.law.lifted(g, r, 0, 1e9); float u = (float) Unevenness.ground(w.uneven, w.seed, dx, dz);
-                    m[k + 1] = (float) (a.fine() + a.mist()) * u; m[k + 2] = (float) a.coarse() * u; m[k + 3] = (float) Math.min(w.law.topAt(r) * (.5 + .5 * Unevenness.ground(w.uneven, w.seed + 1, dx, dz)), 999) + 1000 * g.ordinal();
+                    Amounts a = w.law.lifted(g, r, 0, 1e9); float u = (float) Unevenness.ground(w.uneven, w.seed, dx * patch, dz * patch);
+                    m[k + 1] = (float) (a.fine() + a.mist()) * u; m[k + 2] = (float) a.coarse() * u; m[k + 3] = (float) Math.min(w.law.topAt(r) * (.5 + .5 * Unevenness.ground(w.uneven, w.seed + 1, dx * patch, dz * patch)), 999) + 1000 * g.ordinal();
                 }
                 System.arraycopy(m, k, w.map, ((p.j + j) * w.side + p.i + i) * 4, 4);
             }
