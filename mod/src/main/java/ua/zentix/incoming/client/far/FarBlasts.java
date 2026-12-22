@@ -423,12 +423,12 @@ public final class FarBlasts {
 
     /** Ground under sod on top: dust is there below, but the sod holds it (tear-off from 3 m/s). */
     public static boolean sod(net.minecraft.world.level.block.state.BlockState s) {
-        return ua.zentix.incoming.nuclear.material.DustMaterial.sod(s);
+        return ua.zentix.incoming.util.DustGround.sod(s);
     }
 
     /** Whether the ground on top is loose: a weak wind tears dust off it. */
     public static boolean loose(net.minecraft.world.level.block.state.BlockState s) {
-        return ua.zentix.incoming.nuclear.material.DustMaterial.loose(s);
+        return ua.zentix.incoming.util.DustGround.loose(s);
     }
 
     /**

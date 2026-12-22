@@ -2,7 +2,6 @@
 paths:
   - "mod/src/main/java/ua/zentix/incoming/client/replay/**"
   - "mod/src/main/java/ua/zentix/incoming/compat/FlashbackReplay.java"
-  - "mod/src/main/java/ua/zentix/incoming/compat/ReplayMaterialDelivery.java"
   - "mod/src/test/java/ua/zentix/incoming/client/replay/**"
   - "mod/src/main/java/ua/zentix/incoming/net/**"
   - "mod/src/test/java/ua/zentix/incoming/net/**"
@@ -32,11 +31,9 @@ Flashback (0.39.10 is the last for 1.21.1; ARR, never redistribute) with Flashba
   client timer by replay speed and pauses by freezing the tick rate, so clouds, smoke, shake and shimmer hold and keep
   pace; a seek clears them (`IncomingClient.rewound`). Accepted limit: a freeze-with-delay keyframe between the timer
   call and our pre-tick starts the slowdown a tick early.
-- Nuclear material: the fix mod retains batched material checkpoints by source UUID; a viewer retiring the effects
-  acknowledges it, and the server releases only that viewer's transfer and replaces its recorded batch with a one-byte
-  tombstone. `ReplayMaterialDelivery` checks snapshot geometry, sync and material against the replaceable
-  `NukeMaterialSources` manifest (the viewer's current sources), sends the nearest first, one part per 50 ms, also when
-  paused. Format and legacy lookup: `nuclear.md`.
+- Nuclear detonations: a snapshot keeps the last packet of a type per UUID record component, so `S2C.NukeDetonation`
+  carries a random `id` per detonation; without it a seek would keep only the last one. A recording's snapshot can hold
+  the packet of a detonation that had faded or been cleared by the replay position; the client drops a faded one itself.
 - Chunk-state packets (`S2C.NukeFlashMarks`): a snapshot holds only a type's last packet, so replay clients keep marks
   on chunk unload and show the layer by their own clock (`FlashMarksClient.index`: layer time ≤ clock + 20 ticks). Known
   gap: a far seek to where the chunk arrived before the snapshot may miss them.
@@ -68,6 +65,9 @@ Flashback (0.39.10 is the last for 1.21.1; ARR, never redistribute) with Flashba
   `NukeSync`): records have no length, so append at the packet end (`NukeSync` wall speed and time of day are trailing
   lists). Removing, retyping or reordering needs a new packet ID, the old one kept on the client decoding into the new
   record. Live connections need the same mod version anyway (`IncomingNetwork.version`).
+- A packet nothing sends any more, but that shipped, stays registered with an empty handler and its samples
+  (`NukeMaterialSources`, `NukeMaterial`); a shipped field nothing reads stays in the codec (`NukeSync.materials`,
+  `NukeDetonation.ground`).
 - Guard `S2CGoldenTest`: byte samples per format in `src/test/resources/s2c-golden/<id>.<n>.hex` (last = current; if
   absent the test writes it and fails: verify and commit). The codec must decode each and write exactly the latest.
   Never edit or delete a shipped sample: a changed or deleted `.hex` in the diff is a format break. Only shipped

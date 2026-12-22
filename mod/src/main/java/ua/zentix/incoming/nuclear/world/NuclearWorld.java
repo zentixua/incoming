@@ -40,7 +40,6 @@ public final class NuclearWorld {
      * tens of MB). Chunk whose neighbors arrive later builds ruins with new context.
      */
     private static final int RUINS_SWEEP = 100, RUINS_IDLE = 600;
-    public final MaterialSurveys materials = new MaterialSurveys();
     private final NuclearPrep prep = new NuclearPrep();
     private final RuinSettle settle = new RuinSettle();
 
@@ -230,7 +229,7 @@ public final class NuclearWorld {
 
     /** Retained preparation and active-context estimates, without the shared worker buffers. */
     long retainedRuinBytes() {
-        long bytes = prep.retainedBytes() + materials.reservedBytes();
+        long bytes = prep.retainedBytes();
         for (RuinContext ctx : ruins.values()) bytes += ctx.retainedBytes();
         return bytes;
     }
@@ -245,18 +244,18 @@ public final class NuclearWorld {
      * window 1) and starves a later strike's preparation.
      */
     long workingRuinBytes() {
-        long bytes = prep.retainedBytes() + materials.reservedBytes();
+        long bytes = prep.retainedBytes();
         for (RuinContext ctx : ruins.values()) bytes += ctx.workingBytes();
         return bytes;
     }
 
     /**
-     * Who holds {@link #workingRuinBytes} (settlement report): preparation, dust surveys and the three largest detonation
+     * Who holds {@link #workingRuinBytes} (settlement report): preparation and the three largest detonation
      * contexts with their waiting windows and tasks, so a stall at zero room names its holder.
      */
     String workingReport() {
         StringBuilder out = new StringBuilder();
-        out.append("preparation ").append(prep.retainedBytes() >> 20).append(" MB, dust surveys ").append(materials.reservedBytes() >> 20).append(" MB");
+        out.append("preparation ").append(prep.retainedBytes() >> 20).append(" MB");
         List<RuinContext> top = new ArrayList<>(ruins.values());
         top.sort(Comparator.comparingLong(RuinContext::workingBytes).reversed());
         long rest = 0;
@@ -484,7 +483,6 @@ public final class NuclearWorld {
     }
 
     public void onChunkLoad(ServerLevel level, LevelChunk chunk) {
-        materials.live(chunk);
         // front LOD copy unnecessary: world supplies chunk ruins/LODs
         prep.loaded(chunk.getPos().toLong());
         NuclearEvents events = NuclearEvents.get(level);
@@ -496,7 +494,6 @@ public final class NuclearWorld {
     }
 
     public void onChunkUnload(ServerLevel level, LevelChunk chunk) {
-        materials.unload(chunk);
         scars.drop(level, chunk.getPos());
         // layer mark saved with chunk: reevaluate next load
         unburnt.remove(chunk.getPos().toLong());
@@ -593,7 +590,6 @@ public final class NuclearWorld {
     private void stopQueues(ServerLevel level) {
         groundHolds.forEach(g -> g.release().run());
         groundHolds.clear();
-        materials.clear();
         // preparation before FarLods: copies return claimed requests there, to be removed with its queues
         settle.clear(level);
         prep.clear(level, scars);

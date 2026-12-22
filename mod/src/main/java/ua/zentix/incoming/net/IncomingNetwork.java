@@ -41,8 +41,10 @@ public final class IncomingNetwork {
         r.playToClient(S2C.NukeDetonation.TYPE, S2C.NukeDetonation.CODEC, (p, ctx) -> ClientHooks.get().nukeDetonation(p));
         r.playToClient(S2C.NukeDebris.TYPE, S2C.NukeDebris.CODEC, (p, ctx) -> ClientHooks.get().nukeDebris(p));
         r.playToClient(S2C.NukeFlashMarks.TYPE, S2C.NukeFlashMarks.CODEC, (p, ctx) -> ClientHooks.get().nukeFlashMarks(p));
-        r.playToClient(S2C.NukeMaterialSources.TYPE, S2C.NukeMaterialSources.CODEC, (p, ctx) -> ClientHooks.get().nukeMaterialSources(p));
-        r.playToClient(S2C.NukeMaterial.TYPE, S2C.NukeMaterial.CODEC, (p, ctx) -> ClientHooks.get().nukeMaterial(p));
+        // Flashback recordings made with 3.14.0 to 3.15.x hold these two: registered and decoded, then dropped, so that
+        // those recordings still play (replay.md). Nothing sends them.
+        r.playToClient(S2C.NukeMaterialSources.TYPE, S2C.NukeMaterialSources.CODEC, (p, ctx) -> {});
+        r.playToClient(S2C.NukeMaterial.TYPE, S2C.NukeMaterial.CODEC, (p, ctx) -> {});
         r.playToClient(S2C.NukeSync.TYPE, S2C.NukeSync.CODEC, (p, ctx) -> ClientHooks.get().nukeSync(p));
         r.playToClient(S2C.NukeClock.TYPE, S2C.NukeClock.CODEC, (p, ctx) -> ClientHooks.get().nukeClock(p));
         r.playToClient(S2C.SeaLevel.TYPE, S2C.SeaLevel.CODEC, (p, ctx) -> ua.zentix.incoming.util.Terrain.seaFromServer(ctx.player().level(), p.y()));
@@ -60,10 +62,6 @@ public final class IncomingNetwork {
         r.playToClient(S2C.RadarScope.TYPE, S2C.RadarScope.CODEC, (p, ctx) -> ClientHooks.get().radarScope(p));
 
         r.playToClient(S2C.NuclearReview.TYPE, S2C.NuclearReview.CODEC, (p, ctx) -> ClientHooks.get().nuclearReview(p));
-        r.playToServer(C2S.MaterialRetired.TYPE, C2S.MaterialRetired.CODEC, (p, ctx) -> {
-            if (ctx.player() instanceof net.minecraft.server.level.ServerPlayer viewer)
-                ua.zentix.incoming.nuclear.material.MaterialDelivery.retire(viewer, p.id());
-        });
         r.playToServer(C2S.Ear.TYPE, C2S.Ear.CODEC, (p, ctx) -> {
             if (ctx.player() instanceof net.minecraft.server.level.ServerPlayer player) ua.zentix.incoming.nuclear.radiation.Ears.told(player, p.state());
         });
