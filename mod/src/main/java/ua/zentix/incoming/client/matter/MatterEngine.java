@@ -75,7 +75,7 @@ public final class MatterEngine {
     private final Touch touch;
     /** Of a new brick: every block has matter that goes any way. */
     private static final int[] ALL = {-1, -1, 1, 1, 0, 0, 0, 0};
-    final MatterStream stream = new MatterStream(!Boolean.getBoolean("incoming.matter.unmapped"));
+    final MatterStream stream = new MatterStream();
     private final Waves waves = new Waves(stream);
     final int[] offset = new int[MatterGrid.LEVELS], count = new int[MatterGrid.LEVELS];
     int total;

@@ -43,11 +43,10 @@ public final class MatterStream {
         void free() { if (fence != 0) GL32C.glDeleteSync(fence); fence = 0; GL15C.glDeleteBuffers(buffer); }
     }
 
-    private final boolean lasting;
+    /** Mapped all the time; {@code -Dincoming.matter.unmapped=true}: checks, as where the driver cannot. */
+    private final boolean lasting = GL.getCapabilities().glBufferStorage != 0 && !Boolean.getBoolean("incoming.matter.unmapped");
     private final ArrayDeque<Piece> full = new ArrayDeque<>(), empty = new ArrayDeque<>();
     private Piece piece; private int from; private boolean open;
-
-    public MatterStream(boolean lasting) { this.lasting = lasting && GL.getCapabilities().glBufferStorage != 0; }
 
     /** Room for the next upload: fill it, then send it with {@link #to} or {@link #image}, as often as wanted. Never read from it. */
     public ByteBuffer room(int bytes) {
@@ -93,8 +92,8 @@ public final class MatterStream {
         private final Piece p;
         private Answer(Piece p) { this.p = p; }
 
-        /** Whether it is there; {@code wait}: only checks may. */
-        boolean ready(boolean wait) { if (wait) GL32C.glClientWaitSync(p.fence, GL32C.GL_SYNC_FLUSH_COMMANDS_BIT, 1_000_000_000L); return p.done(); }
+        /** Whether it is there; {@code wait}: only checks may. A joiner's past takes many steps in one frame, so what was asked is sent off here, not first by the frame's end. */
+        boolean ready(boolean wait) { GL32C.glClientWaitSync(p.fence, GL32C.GL_SYNC_FLUSH_COMMANDS_BIT, wait ? 1_000_000_000L : 0); return p.done(); }
 
         /** Takes it, once it is {@link #ready}. */
         void take(ByteBuffer into) {

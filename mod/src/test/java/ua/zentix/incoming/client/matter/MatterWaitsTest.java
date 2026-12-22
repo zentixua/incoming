@@ -33,8 +33,8 @@ class MatterWaitsTest {
         }
         assertEquals(new java.util.TreeMap<>(KNOWN), found, "a new call that may wait for queued frames: uploads and readings go through MatterStream");
         for (String f : new String[]{"OpenAir", "MovingLight"}) {
-            String text = Files.readString(CODE.resolve("fx/layer/" + f + ".java"));
-            assertEquals(false, text.contains("glTexSubImage3D("), f + ": the window's voxels go through MatterStream");
+            // the window's texture is made once
+            assertEquals(f.equals("OpenAir") ? 1 : 0, count(CODE.resolve("fx/layer/" + f + ".java")), f + ": the window's voxels go through MatterStream");
         }
     }
 

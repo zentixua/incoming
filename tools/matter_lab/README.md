@@ -39,6 +39,6 @@ tools/matter_lab/run.sh bench /tmp/b state=/tmp/s/strike-1.0.state view=near mar
                        # the picture is from the first set's, `save=1` the pictures. PLAIN, no detail, is always there: the detail's share
 tools/matter_lab/run.sh bench /tmp/b state=/tmp/s/strike-1.0.state view=near play=2 busy=4 | grep CALLS
                        # the render thread's time by part of the pass, while the card also draws the picture 4 times more a frame, as under a
-                       # shader pack: a part that waits for the card grows with `busy`, the others do not (on a CPU renderer all of them are work)
+                       # shader pack: a part that waits for the card grows with `busy`, the others do not (on a CPU renderer all of them are work). The lines PLAY `a frame` and `by pass` include the extra pictures
 tools/matter_lab/bench.sh /tmp/states /tmp/b                 # a GPU: what a frame of the game costs, near, inside, far, raid; the step by pass
 ```
