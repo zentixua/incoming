@@ -2,9 +2,9 @@
 #include vel
 #include page
 #include node
-// Light that reaches the nodes. LIGHT: depth of matter and blocks toward the sun, openness to the sky, the densest matter
-// around, light of the sunlit ground. GLOW: light of fires and flashes. FLOW: velocity,
-// and the share of the detail's second phase.
+// Light that reaches the nodes. LIGHT: depth of matter and blocks toward the sun, openness to the sky, the share of the
+// detail's second phase, light of the sunlit ground. GLOW: light of fires and flashes. FLOW: velocity,
+// and the densest matter around.
 layout(local_size_x = 10, local_size_y = 10, local_size_z = 5) in;
 layout(rgba16f, binding = 0) uniform writeonly image3D LIGHT;
 layout(rgba16f, binding = 1) uniform writeonly image3D GLOW;

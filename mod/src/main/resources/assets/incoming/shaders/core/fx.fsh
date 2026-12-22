@@ -573,7 +573,7 @@ void main() {
         glow *= front;
     }
     if (MatterFrontOn > 0.0) {
-        vec4 matter = matterFront(MatterFront, frag / ScreenSize, viewDistance);
+        vec4 matter = matterFront(MatterFront, frag / ScreenSize, length(eyeAt));
         float left = mix(1.0, matter.a, MatterFrontOn);
         color.rgb = color.rgb * left + color.a * matter.rgb * MatterFrontOn;
         glow *= left;

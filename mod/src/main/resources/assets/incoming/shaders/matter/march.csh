@@ -11,7 +11,7 @@ layout(local_size_x = 8, local_size_y = 8) in;
 layout(rgba16f, binding = 0) uniform writeonly image2D O;       // light in front of the scene, share of the scene seen
 layout(rgba16f, binding = 1) uniform writeonly image2D OD;      // distance the matter is seen at, of the scene; how far it moved since last frame (0..1; an offset, a place in half floats is a fifth of a pixel off)
 #endif
-layout(binding = 0) uniform sampler2D DIST;                     // world distance behind the pixel
+layout(binding = 0) uniform sampler2D DIST;                     // depth of the world behind the pixel (reach.glsl)
 layout(binding = 2) uniform sampler3D S;
 layout(binding = 3) uniform sampler3D LIGHT;
 layout(binding = 8) uniform sampler3D GLOW;
@@ -33,6 +33,7 @@ uint reads = 0u;
 #define READ(n)
 #endif
 #include walk
+#include reach
 #include detail
 const float WIDE = .7;                  // share of a broken cell's matter spread over its parent's
 const float LONG = .35, SHORT = .08;     // steps in cells
@@ -48,7 +49,7 @@ void main() {
 #ifdef FRONT
     float end = 4000., j = .5; int slice = 0;
 #else
-    ivec2 full = textureSize(DIST, 0); float end = min(texelFetch(DIST, clamp(ivec2(uv * vec2(full)), ivec2(0), full - 1), 0).x, 12000.);
+    ivec2 full = textureSize(DIST, 0); float end = min(reach(texelFetch(DIST, clamp(ivec2(uv * vec2(full)), ivec2(0), full - 1), 0).x, d), 12000.);
     float j = fract(52.9829189 * fract(dot(vec2(q) + 5.588238 * mod(PIX.w, 64.), vec2(.06711056, .00583715))));   // even in space; it wanders, or its columns stand as stripes in dense haze
 #endif
     float t = 0., T = 1., ct = dot(d, SUN), md = 0., mw = 0., carry = j, fine = .5; vec3 C = vec3(0), mv = vec3(0);
@@ -59,13 +60,15 @@ void main() {
         vec3 p = EYE + d * (t + 1e-3), lo, size; int l, L = clamp(int(floor(log2(max(t * PIX.z, .25) * 4.) + j - .5)), 0, 7); bool any_ = walk(p, L, 2e-5, b, l, lo, size);
         vec3 ex = (lo + step(0., d) * size - EYE) * inv; float te = min(min(ex.x, min(ex.y, ex.z)), stop);
         if (!any_) { t = max(te, t + 1e-2) + 1e-3; continue; }
-        float cell = CELL[l].x, st = cell * fine, s = t + st * carry, wide = st; vec3 org = vec3(br[b].org.xyz) * 16.;
+        // cells of the coarse levels are flat: across, how far a ray goes in one of them
+        vec3 per = abs(d) / CELL[l]; float cell = CELL[l].x, across = 1. / max(per.x, max(per.y, per.z)), most = min(cell, across), st = most * fine, s = t + st * carry, wide = st; vec3 org = vec3(br[b].org.xyz) * 16.;
         for (; s < te && T > .025 && i < 400; s += st) {
 #ifdef FRONT
             for (; slice < 32 && exp2(float(slice) * 12. / 31.) - 1. < s; slice++) imageStore(O, ivec3(q, slice), vec4(C, T));
 #endif
             i += 1; vec3 x = EYE + d * s; int bb = b; vec3 c = x / CELL[l] - org, lc = nodeAt(b, c); vec4 fl = textureLod(FLOW, lc, 0.); READ(1);
-            if (fl.w * cell < 1e-5 && dot(fl.xyz, fl.xyz) * AGE[l] * AGE[l] < cell * cell) { s += 2. * cell - st; continue; }     // the nodes vouch for two cells around
+            vec3 gone = abs(fl.xyz) * AGE[l] / CELL[l]; float room = 2. - max(gone.x, max(gone.y, gone.z));                          // the nodes vouch for two cells around, less what the matter moved since
+            if (fl.w * cell < 1e-5 && room > 1.) { s += room * across - st; continue; }
             if (AGE[l] > 0.) {                                  // between two solutions the matter goes on with its velocity
                 x -= fl.xyz * AGE[l]; c = x / CELL[l] - org;
                 if (any(lessThan(c, vec3(-.5))) || any(greaterThan(c, vec3(16.5)))) { bb = finest(l, x); READ(1); if (bb < 0) continue; c = x / CELL[br[bb].org.w] - vec3(br[bb].org.xyz) * 16.; }
@@ -81,8 +84,8 @@ void main() {
                 if (dust < .2 * (u.y + u.z)) { vec4 u2 = textureLod(S2, ua, 0.); tint = vec3(u2.zw, u.y + u.z + u2.y); READ(1); }
                 a = mix(a, u, g); e = a.x + a.y + a.z + a2.x + a2.y;
             }
-            if (e * cell < 1e-5) { st = min(st * 1.6, cell); continue; }
-            wide = cell * clamp(.3 / (max(fl.w, e) * cell), mix(1., LONG, smoothstep(.01, .12, e / max(fl.w, e))), 2.5);
+            if (e * cell < 1e-5) { st = min(st * 1.6, most); continue; }
+            wide = most * clamp(.3 / (max(fl.w, e) * cell), mix(1., LONG, smoothstep(.01, .12, e / max(fl.w, e))), 2.5);
 #ifndef FRONT
             if (k > .02) {
                 float foot = max(s * PIX.z, .02) * 1.2;
@@ -109,7 +112,7 @@ void main() {
             float air = exp(-s * (AIR.x * along(d.y * s * AIR.w) + AIR.y + AIR.z)); sc = mix(AIRC.rgb, sc, air);
             float thick = e * st, w = T * (1. - exp(-thick)); C += w * sc; T -= w; md += w * s; mw += w; mv += w * fl.xyz; st = min(thick < .07 + .5 * (1. - T) ? st * 1.6 : st, wide);
         }
-        carry = clamp((s - te) / st, 0., 1.); fine = min(st / cell, 1.); t = te + 1e-3;
+        carry = clamp((s - te) / st, 0., 1.); fine = min(st / most, 1.); t = te + 1e-3;
     }
     if (T < .035) { C /= 1. - T; T = 0.; }
 #ifdef FRONT

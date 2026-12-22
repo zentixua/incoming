@@ -24,6 +24,7 @@ import ua.zentix.incoming.client.far.FarView;
 import ua.zentix.incoming.client.far.Sight;
 import ua.zentix.incoming.client.fx.ClientAir;
 import ua.zentix.incoming.client.fx.layer.Empty3D;
+import ua.zentix.incoming.client.fx.layer.FxViews;
 import ua.zentix.incoming.client.fx.layer.OpenAir;
 import ua.zentix.incoming.client.nuclear.MushroomField;
 import ua.zentix.incoming.client.nuclear.NukePall;
@@ -54,6 +55,22 @@ public final class MatterPass {
     /** Texture unit of the matter's front volume in the layer's programs, past the cached ones as {@code OpenAir}'s. */
     private static final int FRONT_UNIT = 19;
     private static boolean drawn;
+
+    /** What a secondary view keeps of its own: its pictures and its last frame ({@code FxViews}). */
+    public static final class ViewState {
+        private MatterPicture.Screen screen; private int frame; private long last; private boolean drawn; private Vec3 wasEye; private final Matrix4f was = new Matrix4f();
+
+        public void swap() {
+            var s = MatterPass.screen; MatterPass.screen = screen; screen = s;
+            int f = MatterPass.frame; MatterPass.frame = frame; frame = f;
+            long l = MatterPass.last; MatterPass.last = last; last = l;
+            boolean d = MatterPass.drawn; MatterPass.drawn = drawn; drawn = d;
+            Vec3 e = MatterPass.wasEye; MatterPass.wasEye = wasEye; wasEye = e;
+            Matrix4f m = new Matrix4f(MatterPass.was); MatterPass.was.set(was); was.set(m);
+        }
+
+        public void close() { if (screen != null) screen.close(); screen = null; }
+    }
 
     /** The matter in front of a depth to the layer's quads ({@code matter_front.glsl}); call before the program draws. */
     public static void bindFront(ShaderInstance s) {
@@ -90,11 +107,12 @@ public final class MatterPass {
         for (int n : names) GL11.glPixelStorei(n, 0);
         int buffer = GL11.glGetInteger(org.lwjgl.opengl.GL21.GL_PIXEL_UNPACK_BUFFER_BINDING); GL15.glBindBuffer(org.lwjgl.opengl.GL21.GL_PIXEL_UNPACK_BUFFER, 0);
         try {
-            MatterGame.advance(level, eye, partial);
+            // the player's view steps the matter, the others look at it
+            if (!FxViews.secondary()) MatterGame.advance(level, eye, partial);
             MatterEngine e = MatterGame.engine;
             if (e == null || e.bricksInUse() == 0) return;
-            var target = Minecraft.getInstance().getMainRenderTarget();
-            if (screen == null || screen.width != target.width || screen.height != target.height) { if (screen != null) screen.close(); screen = new MatterPicture.Screen(target.width, target.height); }
+            var target = Minecraft.getInstance().getMainRenderTarget(); int width = FxViews.width(target.width), height = FxViews.height(target.height);
+            if (screen == null || screen.width != width || screen.height != height) { if (screen != null) screen.close(); screen = new MatterPicture.Screen(width, height); }
             float[] sun = new float[6], sky = new float[3]; NukePall.sun(level, eye, partial, sun);
             Vector3f s = FarView.sky(Minecraft.getInstance().gameRenderer.lightTexture(), level, partial, new Vector3f());
             for (int c = 0; c < 3; c++) { float lin = (float) Math.pow(Math.max(s.get(c), 0), 2.2); sky[c] = Math.max(lin - sun[3 + c] * Math.max(sun[1], 0), .1f * lin); }
@@ -136,10 +154,10 @@ public final class MatterPass {
 
     private static void lay() {
         if (composite == 0) { composite = MatterGl.picture("lay.vsh", "lay.fsh"); vao = GL30.glGenVertexArrays(); }
-        int[] view = new int[4]; GL11.glGetIntegerv(GL11.GL_VIEWPORT, view); var target = Minecraft.getInstance().getMainRenderTarget();
+        int[] view = new int[4]; GL11.glGetIntegerv(GL11.GL_VIEWPORT, view);
         GL20.glUseProgram(composite); GL20.glUniform1f(GL20.glGetUniformLocation(composite, "SHOWN"), MatterGame.shown); GL13.glActiveTexture(GL13.GL_TEXTURE0 + 2); GL11.glBindTexture(GL11.GL_TEXTURE_2D, screen.others); GL13.glActiveTexture(GL13.GL_TEXTURE0 + 1); GL11.glBindTexture(GL11.GL_TEXTURE_2D, screen.shadow); GL13.glActiveTexture(GL13.GL_TEXTURE0); GL11.glBindTexture(GL11.GL_TEXTURE_2D, screen.picture);
         GlStateManager._glBindVertexArray(vao); GlStateManager._disableDepthTest(); GlStateManager._depthMask(false); GlStateManager._disableCull(); GlStateManager._enableBlend();
-        GlStateManager._blendFuncSeparate(GL11.GL_ONE, GL11.GL_SRC_ALPHA, GL11.GL_ZERO, GL11.GL_ONE); GlStateManager._colorMask(true, true, true, false); GlStateManager._viewport(0, 0, target.width, target.height);
+        GlStateManager._blendFuncSeparate(GL11.GL_ONE, GL11.GL_SRC_ALPHA, GL11.GL_ZERO, GL11.GL_ONE); GlStateManager._colorMask(true, true, true, false); GlStateManager._viewport(0, 0, screen.width, screen.height);
         GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
         GlStateManager._viewport(view[0], view[1], view[2], view[3]); GlStateManager._colorMask(true, true, true, true); GlStateManager._disableBlend(); GlStateManager._enableDepthTest();
         GlStateManager._glBindVertexArray(0); BufferUploader.invalidate();

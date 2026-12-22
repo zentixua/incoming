@@ -76,4 +76,4 @@ Texture reads, counted by `check count=1` (strike of 150 kg, 210-300 bricks):
 At 2560 x 1600 a frame has 512 000 rays: about 150 million reads with matter over the whole screen, 70-95 million at 90 m. The light
 takes 130 reads a node, 31 a cell, 27-39 million for 210-300 bricks, once a step. At 50-100 billion filtered reads of a half-float
 volume a second (est., RTX 4060 laptop) that is 1.5-3 ms and 0.7-1.9 ms a frame, and 0.3-0.8 ms a step; `run.sh strike … bench=1`
-measures it on a GPU. Memory: seven volumes of 8 KB a brick, 8 MB of noise, 61 bytes a half-resolution pixel, 9 a pixel.
+measures it on a GPU. Memory: seven volumes of 8 KB a brick, 8 MB of noise, about 52 bytes a half-resolution pixel, 17 a pixel.

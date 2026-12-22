@@ -10,7 +10,7 @@ layout(binding = 1) uniform sampler2D PIC;
 layout(binding = 2) uniform sampler2D AUX;
 layout(binding = 3) uniform sampler2D SHADOW;
 layout(binding = 4) uniform sampler2D GLASS;                 // light and transmittance of a see-through surface (fx_see)
-layout(binding = 5) uniform sampler2D GLASSD;                // its distance, green
+layout(binding = 5) uniform sampler2D GLASSD;                // its depth, green
 layout(rgba16f, binding = 2) uniform writeonly image2D OX;      // light of what stands among the matter, in display values: as much as the kept share of the frame lost of it
 layout(binding = 6) uniform sampler2D WORLD;
 layout(binding = 8) uniform sampler3D OPEN;                   // near the eye, a texel a block, wrapped: sky light, light of lamps, whether nothing but leaves is above
@@ -20,9 +20,10 @@ layout(binding = 9) uniform sampler2D AMONG;                 // clouds not the e
 uniform vec4 PLACES[8];                                      // where they stand, two each: axis xz from the eye, radii of the cap and below | the cap's bottom
 #include front
 uniform vec3 EYE, SUN, SU, SV; uniform mat4 RAYS; uniform vec4 PIX, AT; uniform float SUNSHARE; uniform ivec3 MODE;                   // glass given, frame given, clouds given
+#include reach
+vec3 ray(vec2 uv) { vec4 r = RAYS * vec4(uv * 2. - 1., 1., 1.); return normalize(r.xyz / r.w); }
 vec3 place(ivec2 q, out float e) {
-    q = clamp(q, ivec2(0), ivec2(PIX.xy) - 1); e = texelFetch(DIST, q, 0).x;
-    vec4 r = RAYS * vec4((vec2(q) + .5) / PIX.xy * 2. - 1., 1., 1.); return normalize(r.xyz / r.w) * e;
+    q = clamp(q, ivec2(0), ivec2(PIX.xy) - 1); vec3 d = ray((vec2(q) + .5) / PIX.xy); e = reach(texelFetch(DIST, q, 0).x, d); return d * e;
 }
 float shine(float level) { return level / (4. - 3. * level); }
 // Share of a surface's light that comes from the open sky: a shadow takes nothing else, in a room nothing at all.
@@ -48,7 +49,7 @@ float face(vec3 d) {
 void main() {
     ivec2 q = ivec2(gl_GlobalInvocationID.xy); if (any(greaterThanEqual(vec2(q), PIX.xy))) return;
     ivec2 n = textureSize(PIC, 0); vec2 uv = (vec2(q) + .5) / PIX.xy, f = uv * vec2(n) - .5, b = floor(f); f -= b;
-    float e = min(texelFetch(DIST, q, 0).x, 12000.), s = 0.; vec4 c = vec4(0);
+    vec3 d = ray(uv); float e = min(reach(texelFetch(DIST, q, 0).x, d), 12000.), s = 0.; vec4 c = vec4(0);
     for (int k = 0; k < 4; k++) {
         ivec2 o = ivec2(k & 1, k >> 1), p = clamp(ivec2(b) + o, ivec2(0), n - 1); vec2 a = texelFetch(AUX, p, 0).zx, g = mix(1. - f, f, vec2(o));
         // another surface behind matters only as far as the matter reaches it
@@ -58,7 +59,7 @@ void main() {
     c /= s;
     float kept = 1.;
     if (e < 11000. && AT.w > 0.) {
-        vec4 r = RAYS * vec4(uv * 2. - 1., 1., 1.); vec3 p = EYE + normalize(r.xyz / r.w) * e - AT.xyz; vec2 h = vec2(dot(p, SU), dot(p, SV)) / AT.w;
+        vec3 p = EYE + d * e - AT.xyz; vec2 h = vec2(dot(p, SU), dot(p, SV)) / AT.w;
         if (all(lessThan(abs(h), vec2(1)))) {
             vec4 m = textureLod(SHADOW, h * .5 + .5, 0.); float w = AT.w - dot(p, SUN);
             float tau = m.z * clamp((w - m.x) / (m.y - m.x), 0., 1.) * smoothstep(1., .92, max(abs(h.x), abs(h.y)));
@@ -69,12 +70,12 @@ void main() {
     if (MODE.z == 1) {
         vec4 x = textureLod(AMONG, uv, 0.);
         if (x.a >= 0. && x.a < .998) {
-            vec4 r = RAYS * vec4(uv * 2. - 1., 1., 1.); vec4 a = matterBefore(uv, min(face(normalize(r.xyz / r.w)), e)); a.a = max(a.a, c.a); a.rgb = min(a.rgb, c.rgb);
+            vec4 a = matterBefore(uv, min(face(d), e)); a.a = max(a.a, c.a); a.rgb = min(a.rgb, c.rgb);
             c.rgb = a.rgb + x.a * (c.rgb - a.rgb); others = x.rgb * (a.a - c.a);
         }
     }
     if (MODE.x == 1) {                                          // the matter behind a pane is seen through it, its own light only by what stands before it
-        float g = texelFetch(GLASSD, q, 0).y; vec4 x = texelFetch(GLASS, q, 0);
+        float g = reach(texelFetch(GLASSD, q, 0).y, d); vec4 x = texelFetch(GLASS, q, 0);
         if (g < e * .999 && x.a > 0.) {
             vec4 a = matterBefore(uv, g); a.a = max(a.a, c.a); a.rgb = min(a.rgb, c.rgb);
             c.rgb = a.rgb + x.a * (c.rgb - a.rgb); others = x.a * others + x.rgb * (a.a - c.a);

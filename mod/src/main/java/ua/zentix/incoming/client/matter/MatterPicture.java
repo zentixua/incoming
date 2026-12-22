@@ -82,9 +82,9 @@ public final class MatterPicture {
     /**
      * The frame the matter is laid on, 0 for a texture there is not.
      *
-     * @param distance world distance behind each pixel, m (R32F, large in the sky)
+     * @param distance depth of the world behind each pixel along the view's axis, m (R32F, large in the sky)
      * @param glass    light (display values) and transmittance of the nearest see-through surface ({@code SeeThrough.glass})
-     * @param near     texture with that surface's distance in green ({@code fx_depth})
+     * @param near     texture with that surface's depth in green ({@code fx_depth})
      * @param open     light on the blocks near the eye, or null: every surface is in the open
      * @param world    the frame in display values: {@link Screen#picture} is then the finished frame, else light to add
      * @param among    clouds in the frame that are not the engine's (the nuclear mushroom): light in display values and transmittance
@@ -253,7 +253,7 @@ public final class MatterPicture {
             MatterGl.barrier();
         }
         int was = s.turn, is = s.turn ^= 1;
-        resolve.use(); resolve.f4("PIX", s.halfW, s.halfH, 0, 0); resolve.f("KEEP", s.fresh || v.before == null ? 1 : keep); s.fresh = false;
+        resolve.use(); GL20C.glUniformMatrix4fv(resolve.at("RAYS"), false, v.rays); resolve.f4("PIX", s.halfW, s.halfH, 0, 0); resolve.f("KEEP", s.fresh || v.before == null ? 1 : keep); s.fresh = false;
         tex(0, s.now); tex(1, s.aux); tex(2, s.past[was]); tex(3, s.pastAux[was]); image(0, s.past[is], GL30C.GL_RGBA16F); image(1, s.pastAux[is], GL30C.GL_RGBA16F);
         tex(4, distance); GL20C.glUniform2i(resolve.at("HALF"), sparse && keep > 1 ? 1 : 0, v.frame & 1);
         GL43C.glDispatchCompute((s.halfW + 7) / 8, (s.halfH + 7) / 8, 1); MatterGl.barrier();

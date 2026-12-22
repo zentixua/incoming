@@ -9,6 +9,8 @@ layout(binding = 2) uniform sampler2D WAS;
 layout(binding = 3) uniform sampler2D WASA;
 layout(binding = 4) uniform sampler2D DIST;
 uniform vec4 PIX;
+uniform mat4 RAYS;
+#include reach
 uniform float KEEP;                                         // frames a still picture is averaged over; 1: no past
 uniform ivec2 HALF;                                         // 1: every second pixel has a ray of this frame, a chessboard; frame number
 bool rayed(ivec2 p) { return HALF.x == 0 || ((p.x + p.y + HALF.y) & 1) == 0; }
@@ -16,7 +18,8 @@ void main() {
     ivec2 q = ivec2(gl_GlobalInvocationID.xy), hi = ivec2(PIX.xy) - 1; if (any(greaterThan(q, hi))) return;
     vec4 c = texelFetch(NOW, q, 0), x = texelFetch(AUX, q, 0), m = vec4(0), m2 = vec4(0), soft = vec4(0); float n = 0., sw = 0.; bool own = rayed(q);
     if (!own) {                                             // of the four beside, the one whose scene is nearest to this pixel's
-        ivec2 full = textureSize(DIST, 0); float e = min(texelFetch(DIST, clamp(ivec2((vec2(q) + .5) / PIX.xy * vec2(full)), ivec2(0), full - 1), 0).x, 12000.), best = 1e9;
+        vec2 uv = (vec2(q) + .5) / PIX.xy; vec4 r = RAYS * vec4(uv * 2. - 1., 1., 1.); ivec2 full = textureSize(DIST, 0);
+        float e = min(reach(texelFetch(DIST, clamp(ivec2(uv * vec2(full)), ivec2(0), full - 1), 0).x, normalize(r.xyz / r.w)), 12000.), best = 1e9;
         for (int k = 0; k < 4; k++) { ivec2 p = q + ivec2(k == 0 ? 1 : k == 1 ? -1 : 0, k == 2 ? 1 : k == 3 ? -1 : 0); if (any(lessThan(p, ivec2(0))) || any(greaterThan(p, hi))) continue; vec4 a = texelFetch(AUX, p, 0); float g = abs(a.y - e); if (g < best) { best = g; x = a; c = texelFetch(NOW, p, 0); } }
         x.x = min(x.x, e); x.y = e;
     }
