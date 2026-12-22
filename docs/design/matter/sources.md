@@ -33,12 +33,12 @@ Fine dust is the 3, 15 and 40 µm bins of `DustModel` (settling at most 0.12 m/s
 | Crater dust | mass × 0.00253 with the hot gas, × 0.00734 with the thrown soil, both small; × 0.0185 coarse along the ground | COMBIC, ARL-TR-1831, table B-9 |
 | Crushed hard ground | fines `Matter.fines`, split in the same proportions; no thrown grains | `BlastTarget.Matter` |
 | Thrown soil | jets at 45° ± 10°, uneven shares, by classes of speed ending at 4, 15, 50, 100 % of the mass (est.): eight, eight, four, and the slowest half as one low column over the crater; in a raid or from 400 m away one stream a class: thin streaks tens of metres long, half the soil low round the crater; slowed as 5 cm clods where soil is cohesive or as one body until it has swept its mass of air (est.); the air of a stream takes its push only until both move together (est.); dust shed on the way up | `EjectaLaw`; drag of a sphere |
-| Ground skirt | ring from the crater to 4·W^⅓ m in 0.5 s | ASL-CR-80-32 through `GroundDust` |
-| Wave dust | `DustModel.chemical` by ground: sand threshold 0.28 m/s, bare soil 0.34, snow as soil (white, est.), a fifth of it (est.: the wind lasts hundredths of a second); turf: a twelfth (est.) of the soil torn turf frees, by the excess of the wind's shear over the turf's strength; stone, brick, wood, water: none | Gaj and Small 1991, Kuhl; `GroundDust.TURF_TAU` |
+| Ground skirt | ring from the crater to 4·W^⅓ m in 0.5 s | ASL-CR-80-32 |
+| Wave dust | `DustModel.chemical` by ground: sand threshold 0.28 m/s, bare soil 0.34, snow as soil (white, est.), a fifth of it (est.: the wind lasts hundredths of a second); turf: a twelfth (est.) of the soil torn turf frees, by the excess of the wind's shear over the turf's strength; stone, brick, wood, water: none | Gaj and Small 1991, Kuhl; `Ground` |
 | Buried burst | crater, heat, soot, skirt and wave by `BuriedBlast`; throw steeper by up to 30° (est.); held in: a choked jet from the bore until the gas is out, then subsidence | `BuriedBlast` |
-| Collapse | 0.32 m²/kg after an 8 m fall, proportional to the fall (est.); air under it leaves sideways at half the fall's speed (est.) | `HeroShape.HEATLESS_FINE`; Rittinger |
+| Collapse | 0.32 m²/kg after an 8 m fall, proportional to the fall (est.); air under it leaves sideways at half the fall's speed (est.) | `Collapse.HEATLESS_FINE`; Rittinger |
 | Crater fuel, substation oil | convective 0.7 of the heat and the soot over the flame's height, course of `FuelPool.share` | Heskestad; NFPA 92 |
-| Launch and trail | one law along the path: `LaunchCloud.groundShare` of heat, smoke and push goes into the ground's disc with its dust, the rest into the air behind the nozzle | Papanicolaou and List 1988 |
+| Launch and trail | one law along the path: `LaunchJet.groundShare` of heat, smoke and push goes into the ground's disc with its dust, the rest into the air behind the nozzle | Papanicolaou and List 1988 |
 | Water | jets of drops, then a ring of fine spray as the column falls; fuel burns above it as over land; no dust | `WaterBlast` |
 | Nuclear wave | `DustModel.column` to where its depth is 0.02, with the flash's heat in the ground given off over 60 s; a town gives debris dust | `DustModel` |
 | Fire-zone haze | depth × 2R × wind × `FireStormLaw.smoke`: what keeps the haze over the zone while the wind carries it away | `SmokeParcels` |
