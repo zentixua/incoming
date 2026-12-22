@@ -2,7 +2,7 @@ package ua.zentix.incoming.client.matter.source;
 
 import ua.zentix.incoming.client.fx.plume.Motor;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
-import ua.zentix.incoming.client.fx.smoke.LaunchCloud;
+import ua.zentix.incoming.client.fx.smoke.LaunchJet;
 import ua.zentix.incoming.client.fx.smoke.Matter;
 
 import java.util.ArrayList;
@@ -10,7 +10,7 @@ import java.util.List;
 
 /**
  * Motors: launches and trails are one law. Along each piece of the path the products go where the jet does: into the ground, whose dust
- * and outward flow they become ({@link LaunchCloud#groundShare}), and into the air behind the nozzle.
+ * and outward flow they become ({@link LaunchJet#groundShare}), and into the air behind the nozzle.
  */
 public final class Jets {
     static final double UNEVEN = 0.5;
@@ -45,10 +45,10 @@ public final class Jets {
                 Matter.of(motor.smoke(), motor.smokeFlow() * burn, mass);
                 products = products.plus(Amounts.matter(mass[0] * CloudModel.SOOT_K, 0, 0, mass[1] * CloudModel.DROP_K));
             }
-            double struck = LaunchCloud.groundShare(motor, y - floor, jy);
+            double struck = LaunchJet.groundShare(motor, y - floor, jy);
             if (struck > 0) {
-                double l = LaunchCloud.reach(y - floor, jy), r = LaunchCloud.SPREAD * l + motor.exitRadius() * Math.sqrt(motor.nozzles());
-                double dust = ground.matter.loose ? LaunchCloud.DUST_PER_KG * flow : 0;
+                double l = LaunchJet.reach(y - floor, jy), r = LaunchJet.SPREAD * l + motor.exitRadius() * Math.sqrt(motor.nozzles());
+                double dust = ground.matter.loose ? LaunchJet.DUST_PER_KG * flow : 0;
                 // the ground turns the jet's fall into outward flow and leaves its run along the ground
                 Amounts g = products.plus(ground.dust(dust * Grains.MIX_FINE, dust * Grains.MIX_COARSE))
                         .plus(Amounts.push(push * jx, 0, push * jz)).plus(Amounts.outward(push * Math.abs(jy))).times(struck);

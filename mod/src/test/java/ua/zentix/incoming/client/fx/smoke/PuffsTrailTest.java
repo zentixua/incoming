@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Smoke a moving thing leaves behind it ({@link Puffs#trail}: burning debris, a spent booster, a clod's dust, a strike's burning
+ * Smoke a moving thing leaves behind it ({@link Puffs}: burning debris, a spent booster, a clod's dust, a strike's burning
  * drops) is a strip through its puffs: the strips hold the puffs' matter whole, their places along the matter run on with the
  * path, a run's ends taper to nothing, a puff leaves with its matter faded out, a source's trails never join, and all trails
  * together hold at most {@link Puffs#TRAIL_PUFFS} puffs.
@@ -34,30 +34,17 @@ class PuffsTrailTest {
 
     static List<Piece> frame(Puffs p, double seconds) {
         List<Piece> out = new ArrayList<>();
-        p.emit(seconds, new SmokeGrid.Sink() {
-            @Override
-            public void segment(double x, double y, double z, double ax, double ay, double az, double sh, double sv, double soot, double dust,
-                                double water, float dustR, float dustG, float dustB, double kelvin, double rise) {
-                throw new AssertionError("a trail lays strips, not clumps");
-            }
-
-            @Override
-            public void strip(double ax, double ay, double az, double sha, double sva, double sootA, double dustA, double bx, double by, double bz,
-                              double shb, double svb, double sootB, double dustB, float r, float g, float b, double kelvin, double rise,
-                              double alongA, double alongB, double ageA, double ageB) {
-                double len = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay) + (bz - az) * (bz - az)), k = SmokeGrid.dustK(r, g, b);
-                double ta = (CloudModel.SOOT_K * sootA + k * dustA) / (Math.sqrt(2 * Math.PI * sha * sva));
-                double tb = (CloudModel.SOOT_K * sootB + k * dustB) / (Math.sqrt(2 * Math.PI * shb * svb));
-                out.add(new Piece(ax, ay, az, bx, by, bz, 0.5 * (sootA + sootB) * len, 0.5 * (dustA + dustB) * len, alongA, alongB, ta, tb,
-                        Math.min(Math.sqrt(sha * sva), Math.sqrt(shb * svb))));
-            }
+        p.draw(seconds, (ax, ay, az, sa, sootA, dustA, bx, by, bz, sb, sootB, dustB, r, g, b, alongA, alongB, ageA, ageB) -> {
+            double len = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay) + (bz - az) * (bz - az)), k = SmokeOptics.dustK(r, g, b);
+            double ta = (CloudModel.SOOT_K * sootA + k * dustA) / (Math.sqrt(2 * Math.PI) * sa), tb = (CloudModel.SOOT_K * sootB + k * dustB) / (Math.sqrt(2 * Math.PI) * sb);
+            out.add(new Piece(ax, ay, az, bx, by, bz, 0.5 * (sootA + sootB) * len, 0.5 * (dustA + dustB) * len, alongA, alongB, ta, tb, Math.min(sa, sb)));
         });
         return out;
     }
 
     @Test
     void stripsHoldThePuffsMatterAndTaperAtTheEnds() {
-        Puffs p = new Puffs(CloudModel.Air.STANDARD, 0.2f, 0.19f, 0.18f, 5).trail();
+        Puffs p = new Puffs(CloudModel.Air.STANDARD, 0.2f, 0.19f, 0.18f, 5);
         double soot = 1e-4, total = 0;
         // a piece flying at ~10 m/s, a puff every 0.1 s
         for (int i = 0; i < 12; i++) {
@@ -80,12 +67,12 @@ class PuffsTrailTest {
 
     @Test
     void aStillSourceStillLaysAColumnAndALonePuffIsAShortStrip() {
-        Puffs p = new Puffs(CloudModel.Air.STANDARD, 0.6f, 0.58f, 0.55f, 6).trail();
+        Puffs p = new Puffs(CloudModel.Air.STANDARD, 0.6f, 0.58f, 0.55f, 6);
         p.add(0, 0, 0, 0, 0, CloudModel.T_AIR_K, 0.3, 0, 2, 1, Double.NaN);
         List<Piece> one = frame(p, 0.2);
         int end = RibbonNoise.END_PIECES;
         assertEquals(2 * end, one.size(), "a lone puff: two upright ends");
-        double k = SmokeGrid.dustK(SmokeGrid.dustAlbedo(0.6f), SmokeGrid.dustAlbedo(0.58f), SmokeGrid.dustAlbedo(0.55f));
+        double k = SmokeOptics.dustK(SmokeOptics.dustAlbedo(0.6f), SmokeOptics.dustAlbedo(0.58f), SmokeOptics.dustAlbedo(0.55f));
         assertEquals(2, one.stream().mapToDouble(Piece::dust).sum() * k, 0.02, "its strip holds its extinction");
         for (Piece c : one) assertEquals(0, c.ax() * c.ax() + c.az() * c.az() + c.bx() * c.bx() + c.bz() * c.bz(), 1e-12, "upright");
         p.add(0, 0, 0, 0.1, 0, CloudModel.T_AIR_K, 0.3, 0, 2, 1, Double.NaN);
@@ -120,11 +107,11 @@ class PuffsTrailTest {
      */
     @Test
     void puffsLeaveWithTheirMatterFadedOut() {
-        Puffs still = new Puffs(CloudModel.Air.STANDARD, 0.2f, 0.19f, 0.18f, 1).trail();
+        Puffs still = new Puffs(CloudModel.Air.STANDARD, 0.2f, 0.19f, 0.18f, 1);
         double watts = FirePlume.BLOCK_WATTS * 0.1;
         double[] a = endsAtExpiry(still, 10, 0.1, t -> still.add(0, 1, 0, t, FirePlume.CONVECTIVE * watts, CloudModel.T_AIR_K + 300, 0.5,
                 FirePlume.SOOT_PER_JOULE * watts, 0, 0, Double.NaN));
-        Puffs spent = new Puffs(CloudModel.Air.STANDARD, 0.60f, 0.58f, 0.55f, 2).trail();
+        Puffs spent = new Puffs(CloudModel.Air.STANDARD, 0.60f, 0.58f, 0.55f, 2);
         double[] b = endsAtExpiry(spent, 3.5, 0.1, t -> spent.add(0, 400 - 20 * t, 0, t, 0, CloudModel.T_AIR_K, 0.3, 0, 25 * 0.1, 1, Double.NaN));
         System.out.printf(java.util.Locale.ROOT, "TRAILEND still piece: %d expiries, old-end depth mean %.4f worst %.4f; spent booster: %d, mean %.4f worst %.4f%n",
                 (int) a[0], a[1], a[2], (int) b[0], b[1], b[2]);
@@ -139,11 +126,11 @@ class PuffsTrailTest {
      */
     @Test
     void piecesAreNoShorterThanTheTrailIsWide() {
-        Puffs still = new Puffs(CloudModel.Air.STANDARD, 0.2f, 0.19f, 0.18f, 11).trail();
+        Puffs still = new Puffs(CloudModel.Air.STANDARD, 0.2f, 0.19f, 0.18f, 11);
         double watts = FirePlume.BLOCK_WATTS * 0.1;
         for (double t = 0; t < 10; t += 0.1)
             still.add(0, 1, 0, t, FirePlume.CONVECTIVE * watts, CloudModel.T_AIR_K + 300, 0.5, FirePlume.SOOT_PER_JOULE * watts, 0, 0, Double.NaN);
-        Puffs spent = new Puffs(CloudModel.Air.STANDARD, 0.60f, 0.58f, 0.55f, 12).trail();
+        Puffs spent = new Puffs(CloudModel.Air.STANDARD, 0.60f, 0.58f, 0.55f, 12);
         for (double t = 0; t < 3.5; t += 0.1) spent.add(0, 400 - 20 * t, 0, t, 0, CloudModel.T_AIR_K, 0.3, 0, 25 * 0.1, 1, Double.NaN);
         for (Puffs p : List.of(still, spent)) {
             List<Piece> pieces = frame(p, 10);
@@ -166,7 +153,7 @@ class PuffsTrailTest {
      */
     @Test
     void aRunEndsAsATubeEnds() {
-        Puffs p = new Puffs(CloudModel.Air.STANDARD, 0.2f, 0.19f, 0.18f, 5).trail();
+        Puffs p = new Puffs(CloudModel.Air.STANDARD, 0.2f, 0.19f, 0.18f, 5);
         for (int i = 0; i < 12; i++) p.add(i, 20 - 0.2 * i, 0, 0.1 * i, 2e4, 600, 0.5, 1e-3, 0, 0, Double.NaN);
         List<Piece> pieces = frame(p, 1.25);
         int end = RibbonNoise.END_PIECES;
@@ -194,7 +181,7 @@ class PuffsTrailTest {
 
     @Test
     void aSourcesTrailsNeverJoin() {
-        Puffs p = new Puffs(CloudModel.Air.STANDARD, 0.2f, 0.19f, 0.18f, 7).trail();
+        Puffs p = new Puffs(CloudModel.Air.STANDARD, 0.2f, 0.19f, 0.18f, 7);
         // two drops a metre apart, their puffs interleaved in birth order
         for (int i = 0; i < 5; i++) {
             p.add(0, i, 10, 0, 0.1 * i, 1e4, 600, 0.3, 1e-4, 0, 0, Double.NaN);
@@ -209,7 +196,7 @@ class PuffsTrailTest {
         try {
             List<Puffs> raid = new ArrayList<>();
             for (int s = 0; s < 40; s++) {
-                Puffs p = new Puffs(CloudModel.Air.STANDARD, 0.2f, 0.19f, 0.18f, s).trail();
+                Puffs p = new Puffs(CloudModel.Air.STANDARD, 0.2f, 0.19f, 0.18f, s);
                 raid.add(p);
                 for (int i = 0; i < 100; i++) p.add(i % 20, s * 50 + i, 5, 0, 0.01 * i, 1e4, 600, 0.3, 1e-4, 0, 0, Double.NaN);
             }

@@ -1,7 +1,6 @@
 package ua.zentix.incoming.client.matter.source;
 
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
-import ua.zentix.incoming.client.fx.smoke.HeroShape;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -11,11 +10,17 @@ public final class Collapse {
     /** Fall at which the dust per kilogram is the footage-held one ({@link #PER_KG}), m: a storey or two (est.). */
     static final double FALL = 8;
     /**
+     * Share of the crushed fines' extinction that dust raised without heat draws (est., held to footage): street-level footage of
+     * building collapses shows a dense brown-grey mass for tens of seconds, the street inside it seen 10–20 m deep (read by eye): by
+     * Koschmieder (V = 3.9/σ) 0.2–0.4 1/m.
+     */
+    static final double HEATLESS_FINE = 0.15;
+    /**
      * Dust seen in the air for a kilogram fallen {@link #FALL} m, kg (0.32 m² of the size mixture's extinction): the crushed share {@link CloudModel#DUST_LOFTED} seen at
-     * {@link HeroShape#HEATLESS_FINE} (held to collapse footage, 0.2–0.4 1/m at street level for tens of seconds). It grows with the fall
+     * {@link #HEATLESS_FINE} . It grows with the fall
      * as the energy that breaks grains does (Rittinger: new surface ∝ energy, m·g·h) (est.).
      */
-    static final double PER_KG = CloudModel.DUST_LOFTED * HeroShape.HEATLESS_FINE;
+    static final double PER_KG = CloudModel.DUST_LOFTED * HEATLESS_FINE;
     /** Layer the dust is born in, share of the fall (est.). */
     static final double LAYER = 0.3;
     static final double UNEVEN = 0.8;

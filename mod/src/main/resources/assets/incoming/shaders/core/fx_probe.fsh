@@ -95,10 +95,9 @@ void main() {
             seen *= mix(1.0, matterFront(MatterFront, uv, max(length(center) - radius, 0.0)).a, MatterFrontOn);
         }
     }
-    // pall and strike smoke to source front, mushrooms to center excluding own cap (no pall/mushrooms in frame:
+    // pall to source front, mushrooms to center excluding own cap (no pall/mushrooms in frame:
     // PallAmbient.w = 0)
     float len = length(center);
-    if (PallAmbient.w > 0.5 && len > radius) seen *= pallThrough(center / len, len - radius) * probeMush(Sampler11, center, radius)
-            * heroFrontThrough(center / len * (len - radius));
+    if (PallAmbient.w > 0.5 && len > radius) seen *= pallThrough(center / len, len - radius) * probeMush(Sampler11, center, radius);
     fragColor = vec4(seen, 0.0, 0.0, 1.0);
 }

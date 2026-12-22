@@ -192,7 +192,7 @@ public final class FxParticle {
      * ({@link Fx.Spec#smoke}); its source ends by itself a second after its last puff ({@code Puffs}).
      */
     private void smoke() {
-        double now = ua.zentix.incoming.client.fx.smoke.SmokeGrid.seconds(0), dt = SMOKE_EVERY / 20.0;
+        double now = ua.zentix.incoming.client.fx.smoke.SmokeClock.seconds(0), dt = SMOKE_EVERY / 20.0;
         smoke.add(smokeChain, x, y, z, now, smokeHeat * dt, SMOKE_KELVIN, 0.3, smokeSoot * dt, 0, 0, Double.NaN);
     }
 

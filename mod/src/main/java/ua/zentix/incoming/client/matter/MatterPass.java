@@ -69,7 +69,7 @@ public final class MatterPass {
     static boolean failed() { return failed; }
 
     /** Texture unit of the matter's front volume in the layer's programs, past the cached ones as {@code OpenAir}'s. */
-    private static final int FRONT_UNIT = 19;
+    private static final int FRONT_UNIT = 19, SEEN_UNIT = 20;
     private static boolean drawn;
 
     /** What a secondary view keeps of its own: its pictures and its last frame ({@code FxViews}). */
@@ -96,10 +96,13 @@ public final class MatterPass {
         int unit = GlStateManager._getActiveTexture();
         GlStateManager._activeTexture(GL13.GL_TEXTURE0 + FRONT_UNIT);
         GL11.glBindTexture(GL12.GL_TEXTURE_3D, on ? screen.front() : Empty3D.texture());
+        GlStateManager._activeTexture(GL13.GL_TEXTURE0 + SEEN_UNIT);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, on ? screen.picture : 0);
         GlStateManager._activeTexture(unit);
         int program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         ProgramManager.glUseProgram(s.getId());
         Uniform.uploadInteger(Uniform.glGetUniformLocation(s.getId(), "MatterFront"), FRONT_UNIT);
+        int seen = Uniform.glGetUniformLocation(s.getId(), "MatterSeen"); if (seen >= 0) Uniform.uploadInteger(seen, SEEN_UNIT);
         ProgramManager.glUseProgram(program);
     }
 

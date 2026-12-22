@@ -2,19 +2,15 @@
 paths:
   - "mod/src/main/java/ua/zentix/incoming/client/fx/layer/PallPass.java"
   - "mod/src/main/java/ua/zentix/incoming/client/fx/layer/OpenAir.java"
-  - "mod/src/main/java/ua/zentix/incoming/client/fx/layer/HeroTiles.java"
   - "mod/src/main/java/ua/zentix/incoming/client/fx/layer/SourceProbes.java"
   - "mod/src/main/resources/assets/incoming/shaders/core/fx_pall*"
   - "mod/src/main/resources/assets/incoming/shaders/core/fx_mush*"
-  - "mod/src/main/resources/assets/incoming/shaders/core/fx_hero*"
   - "mod/src/main/resources/assets/incoming/shaders/include/pall*.glsl"
   - "mod/src/main/resources/assets/incoming/shaders/include/fx_pall.glsl"
-  - "mod/src/main/resources/assets/incoming/shaders/include/hero*.glsl"
   - "mod/src/main/resources/assets/incoming/shaders/include/mushroom.glsl"
   - "mod/src/test/java/ua/zentix/incoming/client/fx/layer/Pall*"
   - "tools/pall_*"
   - "tools/nuclear_volume_warmup_gl.py"
-  - "tools/hero_*"
   - "tools/mushroom_stem_floor_gl.py"
   - "docs/design/nuclear-pall.md"
 ---
@@ -58,7 +54,7 @@ layer: `client-fx.md`; the wave's ground dust and the fire-zone haze: `matter.md
   (`MushroomGlslTest`; without them a turned-away face stayed at daylight beside a 250-noon side). No shadows from the
   ball at all (a 6° disc: decision). Shines while ground light ≥ `MushroomField.BALL_SEEN`. Under a shader pack the
   block colour is approximate (pack light, not the light map).
-- Block light: `OpenAir` window RGBA8 (sky, block; B: strike dust's outdoor share, below); LambDynamicLights via `compat/DynamicLights` reflection overlays
+- Block light: `OpenAir` window RGBA8 (sky, block; B: 1 above the surface leaves and air let dust through to, `Terrain.dustTop`, the engine's light on blocks); LambDynamicLights via `compat/DynamicLights` reflection overlays
   `MovingLight`; the lightmap `LightTexture.lightTexture` is an access-transformed field read by `texelFetch`.
 - Light is linear; the frame holds screen values: convert with a pure power γ 2.2 (`pallDisplay`, `pallLinear`), never
   the piecewise sRGB curve (the product of conversions must be the conversion of the product).
@@ -80,21 +76,13 @@ layer: `client-fx.md`; the wave's ground dust and the fire-zone haze: `matter.md
   field is one at any eye position (detail, never other puffs).
   Far puffs keep a box average's spread over the pixel and step (`pallKept`, `gStep`); what the pixel averages returns
   as transmittance (`pallThin`): point samples shimmered 3× too clear, mean density drew a wall (`PallLodTest`).
+- A held section whose light layer the engine replaced (copy-on-write: broken wall, crater; `OpenAir.changed`) is reread nearest
+  first; an engine handing a new layer each read (`OpenAir.engineCopies`, window renewed 3 frames running) latches to rotation, one
+  INFO line.
 - Outdoor air (`pallOpen`, `fx/layer/OpenAir` sky light / 15 in a 96×64×96 window): at most `OpenAir.FILL` section
   reads a frame, unread is open (a fresh window cost 349 ms in one frame, `OpenAirTest`); beyond the window, the share of
   the block where the eye's ray left it. Every new pall matter path goes through `pallOpen`
   (`ShaderSourceTest.pallKnowsWhereTheOpenAirIs`).
-- Strike smoke and dust are outdoor air too: every hero density the eye sees (carve and grid envelope samples
-  `heroSmoothSeen`, billows `heroSig`, the crowd chord `heroCrowd` at its deepest point, the low parts' channels alike) ×
-  `heroOpen`; light depths keep the whole envelope (the share in every light path cost `fx_pall_hero`/`fx_hero_froxel`
-  12–13 % of AMD code). The share is `OpenAir.dustOpen` (B, bound for `fx_pall`, `fx_pall_hero`, `fx_hero_froxel`,
-  declared in `fx_hero_light`): 1 above the column's dust surface (`Terrain.dustTop`: leaves pass, a canopy floor keeps
-  its haze), below it skylight 14–15 → 1 falling to 0 over `HERO_OPEN_REACH` 3 blocks (presentation, est.), 0 in opaque
-  blocks; max of own voxel and trilinear, blend clamped half a voxel inside; past the window 1 (`HeroOpenGlslTest`). Why:
-  the low dust's heightfield floor runs under roofs and eye fog filled a house beside an impact (sandbox `scenery
-  house`). Limits: open-sided roofs take dust 3 blocks in; glass passes skylight. A held section whose light layer the
-  engine replaced (copy-on-write: broken wall, crater; `OpenAir.changed`) is reread nearest first; an engine handing a
-  new layer each read (`OpenAir.engineCopies`, window renewed 3 frames running) latches to rotation, one INFO line.
 - Where no world is drawn the ray ends on terrain (`client/nuclear/PallGround`, `pallFloor`), never on the plane under
   ground zero (a valley camera saw a flat cut). The map is bounded (source, wave reach, eye + 2 km), not the whole drift
   (it would coarsen near the camera); cells read once outward, then on `far/GroundChanges`; water share is a flag

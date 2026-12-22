@@ -1,7 +1,6 @@
 package ua.zentix.incoming.client.matter.source;
 
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
-import ua.zentix.incoming.client.fx.smoke.GroundDust;
 import ua.zentix.incoming.nuclear.model.CraterModel;
 import ua.zentix.incoming.nuclear.model.FuelFireball;
 import ua.zentix.incoming.warhead.EjectaLaw;
@@ -40,6 +39,11 @@ public final class Burst {
     static final double BALL_DUST = 0.00253, COLUMN_DUST = 0.00734, SKIRT_DUST = 1.875 * (BALL_DUST + COLUMN_DUST);
     /** Height of the layer the products push out along the ground, share of its seen top 4·W^⅓ m (est.: a wall jet thickens as it runs). */
     static final double SKIRT_TOP = 4, SKIRT_BORN = 0.25;
+    /**
+     * When the ring of coarse dust reaches its radius, s, and that radius in R₀ = 2·W^⅓ m: Ebersole, Vaglio-Laurin, Dvore, ASL-CR-80-32 (1980),
+     * DIRTRAN (3×6.8 kg: 44×17 m, 3×55 kg: 54×30 m).
+     */
+    static final double SKIRT_S = 0.5, SKIRT_R0 = 2;
     /** Jets a crater throws its soil in: footage and crater rays show six to ten (est.). */
     static final int JETS = 8;
     /**
@@ -218,9 +222,14 @@ public final class Burst {
         return way;
     }
 
-    /** Coarse dust the products push out along the ground: a ring running from the crater to {@link GroundDust#skirtRadius} in half a second. */
+    /** Radius at {@link #SKIRT_S} of the ring of coarse dust round a charge of {@code tnt} kg, m. */
+    static double skirtRadius(double tnt) {
+        return SKIRT_R0 * 2 * Math.cbrt(Math.max(tnt, 0));
+    }
+
+    /** Coarse dust the products push out along the ground: a ring running from the crater to {@link #skirtRadius} in half a second. */
     static void skirt(List<Emitter> out, double kg, double r, double tnt, Ground ground, double floor, long seed) {
-        double reach = GroundDust.skirtRadius(tnt), s = GroundDust.SKIRT_S, h = SKIRT_BORN * SKIRT_TOP * Math.cbrt(tnt);
+        double reach = skirtRadius(tnt), s = SKIRT_S, h = SKIRT_BORN * SKIRT_TOP * Math.cbrt(tnt);
         double dust = kg * (ground.hard() ? ground.matter.fines * CloudModel.SKIRT_SHARE : SKIRT_DUST);
         if (!(dust > 0) || !(reach > r)) return;
         Amounts a = (ground.hard() ? ground.dust(dust * Grains.MIX_FINE, dust * Grains.MIX_COARSE) : ground.dust(0, dust * Grains.COARSE))

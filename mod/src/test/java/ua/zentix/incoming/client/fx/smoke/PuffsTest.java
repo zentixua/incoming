@@ -12,13 +12,28 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Smoke emissions: thermal rise, mass, life in thickness, general calculation of thermals, wave duration and end of the source. */
 class PuffsTest {
-    /** billows one frame. */
+    /** One frame's strip pieces. */
     private record Blob(double y, double sh, double soot, double dust) {}
 
     private static List<Blob> frame(Puffs p, double seconds) {
         List<Blob> out = new ArrayList<>();
-        p.emit(seconds, (x, y, z, ax, ay, az, sh, sv, soot, dust, water, r, g, b, kelvin, rise) -> out.add(new Blob(y, sh, soot, dust)));
+        p.draw(seconds, (ax, ay, az, sa, sootA, dustA, bx, by, bz, sb, sootB, dustB, r, g, b, alongA, alongB, ageA, ageB) -> {
+            double len = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay) + (bz - az) * (bz - az));
+            out.add(new Blob(0.5 * (ay + by), 0.5 * (sa + sb), 0.5 * (sootA + sootB) * len, 0.5 * (dustA + dustB) * len));
+        });
         return out;
+    }
+
+    /** A frame's matter, with the mean height and width of its pieces. */
+    private static Blob whole(List<Blob> pieces) {
+        double y = 0, sh = 0, soot = 0, dust = 0;
+        for (Blob b : pieces) {
+            y += b.y / pieces.size();
+            sh += b.sh / pieces.size();
+            soot += b.soot;
+            dust += b.dust;
+        }
+        return new Blob(y, sh, soot, dust);
     }
 
     /**
@@ -31,8 +46,8 @@ class PuffsTest {
         double watts = FirePlume.BLOCK_WATTS * 0.1;
         p.add(0, 10, 0, 0, FirePlume.CONVECTIVE * watts, 800, 0.5, FirePlume.SOOT_PER_JOULE * watts, 0, 0, Double.NaN);
         assertEquals(1, p.size());
-        Blob a = frame(p, 0.5).getFirst(), b = frame(p, 3).getFirst();
-        assertEquals(FirePlume.SOOT_PER_JOULE * watts, a.soot, 1e-12, "soot - burnt wood");
+        Blob a = whole(frame(p, 0.5)), b = whole(frame(p, 3));
+        assertEquals(FirePlume.SOOT_PER_JOULE * watts, a.soot, 0.02 * a.soot, "soot - burnt wood");
         assertTrue(b.y > a.y, "pops up: " + a.y + " → " + b.y);
         assertTrue(b.sh > a.sh, "growing: " + a.sh + " → " + b.sh);
         // melts when the thickness across the middle is below the threshold: a gram of soot has seconds, not minutes
@@ -46,9 +61,9 @@ class PuffsTest {
         Puffs p = new Puffs(CloudModel.Air.STANDARD, 0.71f, 0.68f, 0.65f, 2);
         double kg = 0.2, k = 4.4e3;
         p.add(0, 0, 0, 0, 1e6, 600, 3, 0, kg, k, Double.NaN);
-        Blob b = frame(p, 1).getFirst();
-        float w = SmokeGrid.dustAlbedo(0.68f);
-        assertEquals(kg * k, b.dust * SmokeGrid.dustK(SmokeGrid.dustAlbedo(0.71f), w, SmokeGrid.dustAlbedo(0.65f)), 1e-6 * kg * k);
+        Blob b = whole(frame(p, 1));
+        float w = SmokeOptics.dustAlbedo(0.68f);
+        assertEquals(kg * k, b.dust * SmokeOptics.dustK(SmokeOptics.dustAlbedo(0.71f), w, SmokeOptics.dustAlbedo(0.65f)), 0.02 * kg * k);
     }
 
     /** The wave sweeps away the smoke: after the deadline there is no release. A source without new emissions ends on its own when the released ones have melted. */
@@ -56,9 +71,9 @@ class PuffsTest {
     void waveEndsThePuffAndTheSourceEndsByItself() {
         Puffs p = new Puffs(CloudModel.Air.STANDARD, 0.7f, 0.7f, 0.7f, 3);
         p.add(0, 0, 0, 0, 1e6, 600, 3, 0, 0.2, 4.4e3, 2.0);
-        assertEquals(1, frame(p, 0.5).size());
+        assertFalse(frame(p, 0.5).isEmpty());
         assertFalse(p.ended(), "just fed, release alive");
-        assertEquals(1, frame(p, 1.9).size());
+        assertFalse(frame(p, 1.9).isEmpty());
         assertTrue(frame(p, 2.1).isEmpty(), "the wave passed - the smoke remained");
         assertTrue(p.ended(), "without emissions longer than QUIET and without living ones - the end");
         // thinner than the threshold from the very beginning - not an outlier

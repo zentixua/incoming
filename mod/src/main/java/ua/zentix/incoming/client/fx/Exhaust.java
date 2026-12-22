@@ -10,7 +10,6 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.ClientWeaponSpec;
 import ua.zentix.incoming.client.far.FarBlasts;
 import ua.zentix.incoming.client.far.FarView;
-import ua.zentix.incoming.client.far.Sight;
 import ua.zentix.incoming.util.Air;
 import ua.zentix.incoming.client.fx.plume.Flame;
 import ua.zentix.incoming.client.fx.plume.FlameModel;
@@ -25,7 +24,8 @@ import ua.zentix.incoming.client.matter.MatterGame;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.client.fx.smoke.FirePlume;
 import ua.zentix.incoming.client.fx.smoke.Puffs;
-import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
+import ua.zentix.incoming.client.fx.smoke.SmokeClock;
+import ua.zentix.incoming.client.fx.smoke.ThinSmoke;
 import ua.zentix.incoming.defense.InterceptorSpec;
 import ua.zentix.incoming.entity.BomberEntity;
 import ua.zentix.incoming.guidance.Ballistics;
@@ -37,6 +37,7 @@ import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.entity.IcbmEntity;
 import ua.zentix.incoming.entity.InterceptorEntity;
 import ua.zentix.incoming.entity.LauncherEntity;
+import ua.zentix.incoming.entity.LoiterEntity;
 import ua.zentix.incoming.entity.RocketEntity;
 import ua.zentix.incoming.entity.SpentBoosterEntity;
 import ua.zentix.incoming.entity.StrikeProjectile;
@@ -49,8 +50,8 @@ import java.util.WeakHashMap;
 /**
  * Engines in flight: plume (drawn by {@link ua.zentix.incoming.client.render.StrikeProjectileRenderer} from
  * {@link #plume}), fire and flashes on ignition and launch rail exit, sparks. Engine smoke is not drawn as particles: the trail is a ribbon along path
- * points at every width ({@code client.far.FarFlightView}, law — {@link TrailModel}); the launch cloud is a
- * cloud source ({@code fx/smoke/LaunchCloud}: products while the jet strikes the ground, and dust it lifts).
+ * points at every width ({@code client.far.FarFlightView}, law — {@link TrailModel}); the launch cloud is the
+ * matter engine's ({@code MatterGame.jet}: products while the jet strikes the ground, and dust it lifts).
  */
 public final class Exhaust {
     /**
@@ -90,6 +91,7 @@ public final class Exhaust {
             case DroneEntity d -> drone(level, d, s);
             case RocketEntity rk -> rocket(level, rk, s);
             case BunkerBusterEntity b -> bomb(level, b, s);
+            case LoiterEntity l -> loiter(level, l, s);
             default -> {}
         }
     }
@@ -141,6 +143,15 @@ public final class Exhaust {
     /** Booster launch; afterwards, thin bluish piston-engine exhaust as a ribbon only. */
     private static void drone(ClientLevel level, DroneEntity e, State s) {
         booster(level, e, s);
+    }
+
+    /** The loitering munition's catapult: one small white billow behind it as it is thrown off the rail (4 m² of mist at 4 m/s, est.). */
+    private static void loiter(ClientLevel level, LoiterEntity e, State s) {
+        if (s.started || e.flightPhase() != FlightPhase.IGNITION) return;
+        s.started = true;
+        if (e.phaseAge() >= BURST_TICKS) return;
+        Vec3 back = Local.offset(e.getYRot(), e.getXRot(), 0, 0, -1);
+        MatterGame.puff(e.position().add(back.scale(2)), 4, 0.5, back.scale(4), e.getId());
     }
 
     // ---------------------------------------------------------------- MLRS
@@ -258,17 +269,15 @@ public final class Exhaust {
         ua.zentix.incoming.util.Air air = ua.zentix.incoming.util.Air.of(level);
         double mach = VapourCollar.mach(e.speed() * 20, e.getY() - air.sea());
         if (!VapourCollar.forms(mach, air.humidity())) return;
-        // the tick's ring of condensation is one capsule of the volume's matter (Wisps)
-        collarWisps = Wisps.shared(collarWisps, 0xC011A2L, true).burst();
+        collarWisps = Wisps.shared(collarWisps, 0xC011A2L);
         for (int i = 0; i < 4; i++) {
             double a = r.nextDouble() * Mth.TWO_PI;
             Vec3 p = Local.at(e.position(), e.getYRot(), e.getXRot(), Math.cos(a) * radius, Math.sin(a) * radius, ahead - r.nextDouble());
-            Wisps.spec().size(0.45 * radius, 1.45 * radius).life(7).alpha(0.5).fadeIn(1, 0).fadeFrom(0.15)
-                    .drag(0.7).add(collarWisps, p.x, p.y, p.z);
+            collarWisps.add(p.x, p.y, p.z, 0.45 * radius, 1.45 * radius, 7, 0.5, 1, 0.15);
         }
     }
 
-    /** Vapour collars ({@link Wisps}: a capsule per burst). */
+    /** Vapour collars ({@link Wisps}). */
     private static Wisps collarWisps;
 
     /** White gas blown out at {@code at} with {@code v} blocks a tick: a billow of opacity {@code alpha} once grown to half-size {@code r1}, leaving a mouth of {@code r0}. */
@@ -423,7 +432,7 @@ public final class Exhaust {
      */
     public static void lights(FarView view, FxLights lights) {
         if (BURNING.isEmpty()) return;
-        double now = SmokeGrid.seconds(view.partial()), r = 0.5 * DEBRIS_FLAME.flameHeight();
+        double now = SmokeClock.seconds(view.partial()), r = 0.5 * DEBRIS_FLAME.flameHeight();
         FirePlume.flameLight(BB);
         double m = Math.max(BB[0], Math.max(BB[1], BB[2]));
         Vec3 cam = view.camera();
@@ -451,7 +460,7 @@ public final class Exhaust {
     static final int FLAME_EVERY = 8, FLAME_LIFE = 10;
 
     /** Fragment flame: wood face, source ~1 m² ({@link FirePlume}). */
-    static final FirePlume DEBRIS_FLAME = new FirePlume(1, FirePlume.CALM, 3);
+    static final FirePlume DEBRIS_FLAME = new FirePlume(1);
 
     /**
      * A trail of smoke or dust some moving thing sheds at a steady rate per metre of its path or per second ({@link Puffs#trail}):
@@ -495,13 +504,13 @@ public final class Exhaust {
                 float size = Fx.flameSize(DEBRIS_FLAME.flameHeight() * Math.pow(half * half, 0.4));
                 Fx.fire().vel(0, 0.02, 0).size(size, size).life(FLAME_LIFE).spawn(level, Fx.flameCentre(p.add(0, -0.5, 0), size));
             }
-            double now = SmokeGrid.seconds(0);
+            double now = SmokeClock.seconds(0);
             Burning b = BURNING.get(e);
             // a world change or replay seek cleared the grid: the piece's smoke starts a new source
             if (b == null || b.smoke.forgotten()) {
-                b = new Burning(new Puffs(FarBlasts.air(level, p), 0.2f, 0.19f, 0.18f, e.getUUID().getLeastSignificantBits()).trail(), now);
+                b = new Burning(new Puffs(FarBlasts.air(level, p), 0.2f, 0.19f, 0.18f, e.getUUID().getLeastSignificantBits()), now);
                 BURNING.put(e, b);
-                SmokeGrid.add(b.smoke);
+                ThinSmoke.add(b.smoke);
             }
             b.at = p;
             // debris may have left client tracking: emit at most two fire steps, rather than all missed emissions at once
@@ -514,7 +523,7 @@ public final class Exhaust {
             }
         } else if (moving && e.blockState().is(BlockTags.MINEABLE_WITH_SHOVEL)) {
             Shed s = shed(DUSTING, e, level, p, CLOD_DUST, e.getUUID().getLeastSignificantBits());
-            double dt = SmokeGrid.seconds(0) - s.fed;
+            double dt = SmokeClock.seconds(0) - s.fed;
             if (dt >= PUFF_S) {
                 double metres = Math.min(p.distanceTo(s.at), 2 * PUFF_S * 60);
                 feed(s, p, CLOD_DUST_PER_M * metres, 0.2);
@@ -544,7 +553,7 @@ public final class Exhaust {
         if (e.age() >= SPENT_SMOKE_TICKS || e.landed()) return;
         Vec3 p = e.position();
         Shed s = shed(SPENT, e, level, p, SPENT_SMOKE, e.getUUID().getLeastSignificantBits());
-        double dt = SmokeGrid.seconds(0) - s.fed;
+        double dt = SmokeClock.seconds(0) - s.fed;
         if (dt >= PUFF_S) feed(s, p, SPENT_SMOKE_PER_S * Math.min(dt, 2 * PUFF_S), 0.3);
     }
 
@@ -554,17 +563,17 @@ public final class Exhaust {
     private static <K> Shed shed(Map<K, Shed> trails, K key, ClientLevel level, Vec3 p, float[] rgb, long seed) {
         Shed s = trails.get(key);
         if (s == null || s.smoke.forgotten()) {
-            double now = SmokeGrid.seconds(0);
-            s = new Shed(new Puffs(FarBlasts.air(level, p), rgb[0], rgb[1], rgb[2], seed).trail(), now, p);
+            double now = SmokeClock.seconds(0);
+            s = new Shed(new Puffs(FarBlasts.air(level, p), rgb[0], rgb[1], rgb[2], seed), now, p);
             trails.put(key, s);
-            SmokeGrid.add(s.smoke);
+            ThinSmoke.add(s.smoke);
         }
         return s;
     }
 
     /** A puff of cold smoke or dust at p holding {@code extinction} m² ({@link Puffs#add}: aerosol at unit extinction), starting r0 m wide. */
     private static void feed(Shed s, Vec3 p, double extinction, double r0) {
-        double now = SmokeGrid.seconds(0);
+        double now = SmokeClock.seconds(0);
         if (extinction > 0) s.smoke.add(p.x, p.y, p.z, now, 0, CloudModel.T_AIR_K, r0, 0, extinction, 1, Double.NaN);
         s.fed = now;
         s.at = p;

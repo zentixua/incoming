@@ -6,7 +6,7 @@ llvmpipe, no game or GPU.
 
     uv run tools/pall_resolve_gl.py [--frames] [checkout]   (a checkout: its shaders, numbers only, no gates)
 
-A cloud against the sky (light and transmittance a smooth field of world direction, as the hero volumes draw a strike cloud)
+A cloud against the sky (light and transmittance a smooth field of world direction)
 is marched by jittered rays: each frame every ray takes the true value plus its own independent error (RAY_NOISE of the value,
 est.: the step jitter's spread on a converged cloud's edge, a model, not a measured ray). The camera looks at the cloud until
 the history settles, turns away (the cloud leaves the frame), holds, turns back and holds. Per frame after the turn back:
@@ -162,7 +162,6 @@ def run(program, n, rng, back_turn):
         g.glUniform4f(loc(program, "PallInterleave"), n, ox, oy, HISTORY)
         g.glUniform1f(loc(program, "PallClamp"), 1.0 / n)
         g.glUniform1f(loc(program, "PallPrevScene"), 0.0 if f == 0 else 1.0)
-        g.glUniform2f(loc(program, "PallHalf"), 0, 2)
         quad(program)
         g.glReadBuffer(g.GL_COLOR_ATTACHMENT0)
         raw = g.glReadPixels(0, 0, LOW_W, LOW_H, g.GL_RGBA, g.GL_FLOAT)

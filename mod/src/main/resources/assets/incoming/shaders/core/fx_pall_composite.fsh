@@ -4,7 +4,6 @@
 #define PALL_LIGHTMAP_ROW 5
 
 #moj_import <incoming:pall.glsl>
-#moj_import <incoming:hero_list.glsl>
 #moj_import <incoming:mushroom.glsl>
 #moj_import <incoming:scene.glsl>
 #moj_import <incoming:see.glsl>
@@ -83,14 +82,6 @@ uniform vec4 PallFaceShade;
 // its distance in Sampler1 (g); FxSee 1 — present this frame
 uniform sampler2D FxGlass;
 uniform float FxSee;
-// hero volumes in this frame's rays (PallPass.Frame.heroCount; fx_pall PallHeroes)
-uniform float PallHeroes;
-// 1: the rays' history holds the volumes alone in its right half (PallPass); 2: the rays are the volumes alone (the volumes'
-// own ray, fx_pall_hero); 0: the rays only (test harnesses)
-uniform float PallHeroHalf;
-// halves of the rays' history side by side (PallPass: 2)
-uniform float PallHistoryHalves;
-
 // as in fx_pall: per-channel brightness; above white (by luma), add this share of excess as white to all channels
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 const float CROSS = 0.15;
@@ -273,45 +264,29 @@ bool mushOverlaps(MediumSpans spans, float start, float end) {
     return any(lessThan(max(spans.starts, vec4(start)), min(spans.ends, vec4(end))));
 }
 
-// The rays hold two matters composited together: the field (mushrooms: their noiseless optical depth is
-// mediumDepthTo) and the conventional volumes (hero.glsl, marched from the eye), whose own transmittance the ray pass writes
-// beside the ray (fx_pall heroColor, the history's second half). Transmittances multiply whatever the order, so the field's on
-// the ray is the ray's over the volumes'; a share of the ray in front of a surface applies to each matter by its own share: the
-// field's by its noiseless depth in front (no more than the field the ray holds), the volumes' by the length of their boxes in
-// front (heroBoxesTo). One share on the whole ray, then a volume transmittance guessed from the ray over a noiseless field, laid
-// a mushroom behind the surface in front of it and a cloud in front of a cut ray behind it (opacity 0.86 and 0.00 for 0.30:
-// Review852CompositeSplitTest).
-// rayT: the rays' transmittance; fieldFrontT: the field's noiseless transmittance in front of the surface; volumeT: the volumes'
-// transmittance on the ray; boxes: their share in front. The field's transmittance on the ray (where the volumes are opaque
-// nothing tells it: no field there):
-float fieldOnRay(float rayT, float volumeT) {
-    return mix(clamp(rayT / max(volumeT, 1e-4), 0.0, 1.0), 1.0, 1.0 - clamp(volumeT * 1e4, 0.0, 1.0));
+// A surface in front of the world splits the rays' matter (mushrooms) by its noiseless depth in front (mediumDepthTo), no more than the
+// ray holds. rayT: the rays' transmittance; fieldFrontT: the field's noiseless transmittance in front of the surface.
+// The opacity in front of the surface
+float frontOpacity(float rayT, float fieldFrontT) {
+    return max(min(1.0 - fieldFrontT, 1.0 - rayT), 0.0);
 }
-// the opacity in front of the surface
-float frontOpacity(float rayT, float fieldFrontT, float volumeT, float boxes) {
-    float field = max(min(1.0 - fieldFrontT, 1.0 - fieldOnRay(rayT, volumeT)), 0.0);
-    return 1.0 - (1.0 - field) * (1.0 - (1.0 - volumeT) * boxes);
-}
-// and the share of the rays' light in front of it (each matter's light by its opacity)
-float frontLight(float rayT, float fieldFrontT, float volumeT, float boxes) {
-    float fieldT = fieldOnRay(rayT, volumeT);
-    float field = max(min(1.0 - fieldFrontT, 1.0 - fieldT), 0.0);
-    float volume = (1.0 - volumeT) * boxes;
-    return clamp((field + volume) / max(2.0 - fieldT - volumeT, 1e-4), 0.0, 1.0);
+// and the share of the rays' light in front of it
+float frontLight(float rayT, float fieldFrontT) {
+    return clamp(frontOpacity(rayT, fieldFrontT) / max(1.0 - rayT, 1e-4), 0.0, 1.0);
 }
 
 // The pall on this pixel's ray up to a see-through surface at view-axis distance surface: the near volume up to it
 // (froxelNear, exact as the composite takes it to the world), and beyond the volume's end the rays' matter in front of the
-// surface (frontOpacity, frontLight; fieldFrontT and boxes: this pixel's surface terms, surfaceTerms; volumeT the volumes' on the
-// ray). Light and transmittance never exceed the whole ray's (laid): the part in front of the surface is a part of it.
+// surface (frontOpacity, frontLight; fieldFrontT: this pixel's surface term, surfaceTerm).
+// Light and transmittance never exceed the whole ray's (laid): the part in front of the surface is a part of it.
 vec4 mediumTo(float surface, ivec2 full, vec3 dir, float nearEnd, float nearDepth, vec4 nearWorld,
-              vec4 rays, vec4 laid, float fieldFrontT, float volumeT, float boxes) {
+              vec4 rays, vec4 laid, float fieldFrontT) {
     float axis = max(dot(dir, PallForward), 1e-3), end = surface / axis;
     vec4 near = nearWorld;
     float boundary = min(surface, nearEnd), split = boundary / axis;
     // The opaque surface and pane often end at the same froxel boundary.
     if (PallFroxel.z > 0.0 && boundary != nearDepth) near = froxelNear(Sampler11, PallFroxel, vec2(full) + 0.5, boundary);
-    vec4 beyond = vec4(rays.rgb * frontLight(rays.a, fieldFrontT, volumeT, boxes), 1.0 - frontOpacity(rays.a, fieldFrontT, volumeT, boxes));
+    vec4 beyond = vec4(rays.rgb * frontLight(rays.a, fieldFrontT), 1.0 - frontOpacity(rays.a, fieldFrontT));
     vec4 front = beyond;
     if (PallFroxel.z > 0.0) front = froxelOver(near, beyond);
     return vec4(min(front.rgb, max(laid.rgb, vec3(0.0))), max(front.a, laid.a));
@@ -334,16 +309,11 @@ float mediumDepthTo(vec3 dir, MediumSpans spans, float start, float cut) {
     return depth;
 }
 
-// This pixel's terms at its see-through surface (view-axis depth seeAt): the field's noiseless transmittance in front of it (x)
-// and the share of the volumes' boxes in front of it (y)
-vec2 surfaceTerms(vec3 dir, vec2 ndc, MediumSpans spans, float nearEnd, float world, float seeAt, float rayT, float volumeT) {
-    if (rayT >= 1.0) return vec2(1.0, 0.0);
+// This pixel's term at its see-through surface (view-axis depth seeAt): the field's noiseless transmittance in front of it
+float surfaceTerm(vec3 dir, MediumSpans spans, float nearEnd, float seeAt, float rayT) {
+    if (rayT >= 1.0) return 1.0;
     float axis = max(dot(dir, PallForward), 1e-3), cut = seeAt / axis;
-    vec2 terms = vec2(exp(-mediumDepthTo(dir, spans, nearEnd / axis, cut)), 0.0);
-    if (volumeT >= 1.0) return terms;
-    vec4 b = heroBoxesTo(Sampler7, dir, ndc, 0.0, cut, world, int(PallHeroes + 0.5));
-    if (b.z > 0.0) terms.y = b.y / b.z;
-    return terms;
+    return exp(-mediumDepthTo(dir, spans, nearEnd / axis, cut));
 }
 
 // The amber dome's light in this direction (NukeRenderer.drawSkyGlow, same colour and falloff toward the burst), screen
@@ -379,9 +349,6 @@ vec3 flashVeil(vec3 dir, float behind) {
 
 void main() {
     ivec2 fullSize = textureSize(Sampler1, 0), lowSize = textureSize(Sampler0, 0);
-    // the history's halves (the game's: 2, the whole ray and the volumes alone, PallPass HERO_RAYS; test harnesses: 1), in every
-    // frame (halved only with volumes, the right edge's upsample read the stale half: a 1–2 px column)
-    lowSize.x /= max(int(PallHistoryHalves + 0.5), 1);
     ivec2 full = ivec2(gl_FragCoord.xy);
     float depth = pallScene(texelFetch(Sampler1, clamp(full, ivec2(0), fullSize - 1), 0).r);
     // first-person hand under Iris (pallHand): left as vanilla draws it, after the layer — no dust, no shadow; a fireball still
@@ -408,16 +375,8 @@ void main() {
     // where the near volume ends on this pixel's ray and the rays begin (its far boundary, as in the march)
     float nearEnd = 0.0;
     if (PallFroxel.z > 0.0) nearEnd = PallFroxel.z;
-    // the volumes' light and transmittance on this pixel's ray (their own, beside the whole ray): none without them
-    vec4 volumes = vec4(0.0, 0.0, 0.0, 1.0);
-    if (PallHeroHalf > 0.5 && PallHeroHalf < 1.5 && PallHeroes > 0.5) {
-        ivec2 lp = clamp(ivec2((vec2(full) + 0.5) / PallFrame.z), ivec2(0), lowSize - 1);
-        volumes = texelFetch(Sampler0, lp + ivec2(lowSize.x, 0), 0);
-        if (!(volumes.a >= 0.0 && volumes.a <= 1.0)) volumes = vec4(0.0, 0.0, 0.0, 1.0);
-    }
     vec4 rays = upsample(full, fullSize, lowSize, depth);
     vec4 pall = rays;
-    if (PallHeroHalf > 1.5) volumes = rays;
     // near pall in front of the rays, at this pixel's own depth: a block's edge cuts the volume at the block, with no ray of
     // another place and no history from it (the halos and trails of screen-space accumulation); world behind the volume's
     // end, sky — all of it up to there
@@ -495,8 +454,8 @@ void main() {
     // a see-through surface in front of the world: the pall in front of it is laid as it is; the pall behind it, its shadow,
     // flames and the ball's light on the world behind reach the eye as that world does, under the surface (see.glsl)
     if (seeAt >= 0.0) {
-        vec2 terms = surfaceTerms(dir0, ndc0, mediumSpans(dir0), nearEnd, depth / max(dot(dir0, PallForward), 1e-3), seeAt, rays.a, volumes.a);
-        vec4 front = mediumTo(seeAt, full, dir0, nearEnd, nearDepth, nearWorld, rays, laid, terms.x, volumes.a, terms.y);
+        float term = surfaceTerm(dir0, mediumSpans(dir0), nearEnd, seeAt, rays.a);
+        vec4 front = mediumTo(seeAt, full, dir0, nearEnd, nearDepth, nearWorld, rays, laid, term);
         vec4 g = texelFetch(FxGlass, full, 0);
         laid.rgb = vec3(seeMediumLight(laid.r, laid.a, front.r, front.a, g.r, g.a),
                 seeMediumLight(laid.g, laid.a, front.g, front.a, g.g, g.a), seeMediumLight(laid.b, laid.a, front.b, front.a, g.b, g.a));

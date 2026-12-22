@@ -17,7 +17,6 @@ import org.lwjgl.opengl.GL45;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.far.FarRenderer;
 import ua.zentix.incoming.client.far.SmokeRibbons;
-import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
 import ua.zentix.incoming.client.matter.MatterPass;
 import ua.zentix.incoming.client.nuclear.NukeLight;
 import ua.zentix.incoming.client.render.PlumeRenderer;
@@ -255,7 +254,6 @@ public final class FxViews {
         final Solids.ViewState solids = new Solids.ViewState();
         final FxLayer.ViewState layer = new FxLayer.ViewState();
         final WaterDecal.ViewState water = new WaterDecal.ViewState();
-        final SmokeGrid.ViewState grid = new SmokeGrid.ViewState();
         final FarRenderer.ViewState far = new FarRenderer.ViewState();
         final SmokeRibbons.ViewState puffs = new SmokeRibbons.ViewState();
         final PlumeRenderer.ViewState plumes = new PlumeRenderer.ViewState();
@@ -265,7 +263,7 @@ public final class FxViews {
         void swap() {
             timing.swap(); flight.swap(); blasts.swap();
             depth.swap(); pall.swap(); half.swap(); bloom.swap(); heat.swap(); air.swap(); solids.swap();
-            layer.swap(); water.swap(); grid.swap(); far.swap(); puffs.swap(); plumes.swap(); light.swap(); matter.swap();
+            layer.swap(); water.swap(); far.swap(); puffs.swap(); plumes.swap(); light.swap(); matter.swap();
         }
 
         void close() {

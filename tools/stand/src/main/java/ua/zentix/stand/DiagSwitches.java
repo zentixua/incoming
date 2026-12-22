@@ -4,14 +4,12 @@ import java.lang.reflect.Field;
 import java.util.Map;
 
 /**
- * Bench splits from the client environment: {@code INCOMING_DIAG_NEAR} (above 0: every conventional volume in the per-pixel
- * ray, the all-ray reference), {@code INCOMING_DIAG_RAYS} (pall ray terms left out, 65536: no carve), {@code
- * INCOMING_DIAG_RUNG} (−2: the pall rung follows the GPU budget as in play). Set on Incoming's {@code PallDiag} by
+ * Bench splits from the client environment: {@code INCOMING_DIAG_RAYS} (pall ray terms left out), {@code INCOMING_DIAG_RUNG} (−2: the pall rung follows the GPU budget as in play). Set on Incoming's {@code PallDiag} by
  * reflection, so the shipped mod reads no environment; a jar without the class or field ignores the switch.
  */
 final class DiagSwitches {
     private static final String CLASS = "ua.zentix.incoming.client.fx.layer.PallDiag";
-    private static final Map<String, String> FIELDS = Map.of("INCOMING_DIAG_NEAR", "heroNear", "INCOMING_DIAG_RAYS", "rays",
+    private static final Map<String, String> FIELDS = Map.of("INCOMING_DIAG_RAYS", "rays",
             "INCOMING_DIAG_RUNG", "rung");
 
     private DiagSwitches() {}

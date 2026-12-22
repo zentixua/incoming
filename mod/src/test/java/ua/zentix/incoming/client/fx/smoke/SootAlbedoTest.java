@@ -22,10 +22,10 @@ class SootAlbedoTest {
     @Test
     void gridSootIsTheDeltaEddingtonFormOfTheSameMatter() {
         double f = CloudModel.SOOT_G * CloudModel.SOOT_G;
-        assertEquals((1 - f) * CloudModel.SOOT_W / (1 - f * CloudModel.SOOT_W), SmokeGrid.SOOT_W, 1e-6);
-        assertEquals(CloudModel.SOOT_K * (1 - CloudModel.SOOT_W * f), SmokeGrid.SOOT_K, 1e-3);
+        assertEquals((1 - f) * CloudModel.SOOT_W / (1 - f * CloudModel.SOOT_W), SmokeOptics.SOOT_W, 1e-6);
+        assertEquals(CloudModel.SOOT_K * (1 - CloudModel.SOOT_W * f), SmokeOptics.SOOT_K, 1e-3);
         // scaled extinction × (1 − scaled albedo) is the absorption: delta-Eddington keeps it
-        assertEquals(CloudModel.SOOT_K * (1 - CloudModel.SOOT_W), SmokeGrid.SOOT_K * (1 - SmokeGrid.SOOT_W), 1e-2);
+        assertEquals(CloudModel.SOOT_K * (1 - CloudModel.SOOT_W), SmokeOptics.SOOT_K * (1 - SmokeOptics.SOOT_W), 1e-2);
     }
 
     @Test

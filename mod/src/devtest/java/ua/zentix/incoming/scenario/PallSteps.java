@@ -18,15 +18,11 @@ final class PallSteps {
         String[] kv = arg.split("=", 2);
         String v = kv.length > 1 ? kv[1].strip() : "";
         switch (kv[0].strip()) {
-            case "heroprobe" -> ua.zentix.incoming.client.far.FarBlasts.scenarioHeroProbe(Integer.parseInt(v));
-            case "volume" -> ua.zentix.incoming.client.fx.smoke.SmokeFrame.scenarioVolume = Integer.parseInt(v);
             case "rung" -> ua.zentix.incoming.client.fx.layer.PallDiag.rung = Integer.parseInt(v);
             case "history" -> ua.zentix.incoming.client.fx.layer.PallDiag.pallHistory = !v.equals("0");
             case "rays" -> ua.zentix.incoming.client.fx.layer.PallDiag.rays = Integer.parseInt(v);
-            case "near" -> ua.zentix.incoming.client.fx.layer.PallDiag.heroNear = Integer.parseInt(v);
             case "raysteps" -> ua.zentix.incoming.client.fx.layer.PallDiag.raySteps = Integer.parseInt(v);
             case "composite" -> ua.zentix.incoming.client.fx.layer.PallDiag.composite = Integer.parseInt(v);
-            case "herofront" -> ua.zentix.incoming.client.fx.layer.PallDiag.heroFront = Integer.parseInt(v);
             case "ground" -> {
                 String base = Minecraft.getInstance().gameDirectory.toPath().resolve("screenshots").resolve(v).toString();
                 int i = 0;

@@ -112,8 +112,8 @@ public final class DevHands {
         Minecraft mc = Minecraft.getInstance();
         tick++;
         if (smoke && tick % 10 == 0 && mc.level != null)
-            Incoming.LOG.info("DEV smoke t {} fps {} | {} | {}", mc.level.getGameTime(), mc.getFps(),
-                    ua.zentix.incoming.client.far.FarRenderer.describeSmoke(), ua.zentix.incoming.client.fx.smoke.SmokeGrid.describeSources());
+            Incoming.LOG.info("DEV smoke t {} fps {} | {}", mc.level.getGameTime(), mc.getFps(),
+                    ua.zentix.incoming.client.far.FarRenderer.describeSmoke());
         for (var it = presses.iterator(); it.hasNext(); ) {
             Object[] p = it.next();
             String result = press(mc, (String) p[1]);
@@ -219,10 +219,9 @@ public final class DevHands {
                 done(id, "ok");
             }
             case "smoke" -> {
-                // every smoke source's preparation state, now and twice a second while on (a pop's cause by source)
+                // the ribbons' state, now and twice a second while on
                 smoke = arg.equals("on");
-                Incoming.LOG.info("DEV smoke {} | {}", ua.zentix.incoming.client.far.FarRenderer.describeSmoke(),
-                        ua.zentix.incoming.client.fx.smoke.SmokeGrid.describeSources());
+                Incoming.LOG.info("DEV smoke {}", ua.zentix.incoming.client.far.FarRenderer.describeSmoke());
                 done(id, "ok");
             }
             case "watch" -> {

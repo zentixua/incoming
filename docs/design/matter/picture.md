@@ -55,6 +55,8 @@ sun and in its creases.
 - The composite weighs the four rays by the surface behind them, only as far as the matter reaches that surface.
 - The game's layer quads stand among the matter: `fx.fsh` reads the front volume at their depth (`MatterPass.bindFront`,
   `matter_front.glsl`), so a trail behind the cloud is hidden and one in it fades.
+  The volume is coarse, so it only gives the share of the matter that stands before the quad; shape and light are the
+  composite's own picture (`matterFrontSeen`). With the volume's light alone a fireball behind soot showed as a smooth disc in it.
 - The shadow takes only light the surface has from the open sky (`Behind.open`, in the game `OpenAir`): nothing in a room, and
   lamps keep theirs.
 

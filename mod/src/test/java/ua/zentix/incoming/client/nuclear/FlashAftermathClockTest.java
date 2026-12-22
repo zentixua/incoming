@@ -12,20 +12,15 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.loading.LoadingModList;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import ua.zentix.incoming.client.far.FarBlasts;
 import ua.zentix.incoming.client.fx.Effects;
-import ua.zentix.incoming.client.fx.smoke.CloudModel;
-import ua.zentix.incoming.client.fx.smoke.Puffs;
-import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
+import ua.zentix.incoming.client.matter.MatterGame;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.world.ThermalShadow;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.DoubleUnaryOperator;
@@ -42,54 +37,32 @@ class FlashAftermathClockTest {
         Bootstrap.bootStrap();
     }
 
-    @AfterEach
-    void clearSmoke() {
-        SmokeGrid.reset();
-    }
-
     @Test
     void openHayEmitsBeforeEitherClockReachesTheFront() throws Exception {
         var clock = new ClientNuclear.AgeClock(1, false);
-        assertEquals(1, probeHay(clock, new Vec3(0, 664, 0), distance -> distance < 400 ? 5 : 30, 1).size());
+        probeHay(clock, new Vec3(0, 664, 0), distance -> distance < 400 ? 5 : 30, 1, 1);
     }
 
     @Test
-    void stalledFrontStillAllowsEmissionAndControlsExpiry() throws Exception {
+    void stalledFrontStillAllowsEmissionUntilItArrives() throws Exception {
         var clock = new ClientNuclear.AgeClock(0, true);
         clock.anchor(0);
-        for (int tick = 0; tick < 2400; tick++) {
-            clock.tick();
-            SmokeGrid.tick();
-        }
+        for (int tick = 0; tick < 2440; tick++) clock.tick();
         assertEquals(200, clock.shown(), 1e-9);
-        Puffs smoke = probeHay(clock, new Vec3(0, 64, 0), distance -> 205, 11);
-        assertEquals(1, smoke.size(), "hay still emits at the lead brake with the front arriving at 205");
-
-        double width = width(smoke);
-        for (int tick = 0; tick < 40; tick++) {
-            clock.tick();
-            SmokeGrid.tick();
-        }
-        SmokeGrid.Sink sink = mock(SmokeGrid.Sink.class);
-        smoke.emit(SmokeGrid.seconds(0), sink);
-        assertEquals(1, smoke.size(), "the local smoke clock ran two more seconds during the stall");
-        assertEquals(width, width(smoke), 1e-9);
-
+        probeHay(clock, new Vec3(0, 64, 0), distance -> 205, 11, 1); // hay still emits at the lead brake with the front arriving at 205
         for (int anchor = 1; anchor <= 200 && clock.shown() < 205; anchor++) {
             clock.anchor(anchor);
             clock.tick();
-            SmokeGrid.tick();
-            smoke.emit(SmokeGrid.seconds(0), sink);
-            assertEquals(clock.shown() < 205 ? 1 : 0, smoke.size(), "shown age " + clock.shown());
         }
         assertTrue(clock.shown() >= 205, "the resumed front reaches the hay");
+        probeHay(clock, new Vec3(0, 64, 0), distance -> 205, 11, 0); // no smoke behind the front
     }
 
     @Test
     void airburstUsesDistanceToTheSampledFace() throws Exception {
         // The horizontal front has passed at age 5. The sampled face is reached at age 30.
         var clock = new ClientNuclear.AgeClock(6, false);
-        assertEquals(1, probeHay(clock, new Vec3(0, 664, 0), distance -> distance < 400 ? 5 : 30, 6).size());
+        probeHay(clock, new Vec3(0, 664, 0), distance -> distance < 400 ? 5 : 30, 6, 1);
     }
 
     @Test
@@ -160,7 +133,8 @@ class FlashAftermathClockTest {
         }
     }
 
-    private static Puffs probeHay(ClientNuclear.AgeClock clock, Vec3 burst, DoubleUnaryOperator arrival, int effectTick)
+    /** The first batch of probes: {@code smoking} places of the hay give their smoke to the matter engine. */
+    private static void probeHay(ClientNuclear.AgeClock clock, Vec3 burst, DoubleUnaryOperator arrival, int effectTick, int smoking)
             throws ReflectiveOperationException {
         Minecraft client = mock(Minecraft.class);
         GameRenderer renderer = mock(GameRenderer.class);
@@ -191,20 +165,16 @@ class FlashAftermathClockTest {
         when(det.arrivalTicks(anyDouble())).thenAnswer(call -> arrival.applyAsDouble(call.getArgument(0)));
 
         try (var minecraft = mockStatic(Minecraft.class); var shadow = mockStatic(ThermalShadow.class);
-             var air = mockStatic(FarBlasts.class); var effects = mockStatic(Effects.class)) {
+             var matter = mockStatic(MatterGame.class); var effects = mockStatic(Effects.class)) {
             minecraft.when(Minecraft::getInstance).thenReturn(client);
             shadow.when(() -> ThermalShadow.aim(det)).thenReturn(burst.add(0, 250, 0));
             shadow.when(() -> ThermalShadow.share(eq(level), eq(det), any())).thenReturn(1.0);
-            air.when(() -> FarBlasts.air(level, eye)).thenReturn(new CloudModel.Air(0.01, 0, 0, 0, 3, 0.5));
             FlashAftermath.detonation(det, clock::at, 0);
             var effect = ArgumentCaptor.forClass(Effects.Effect.class);
             effects.verify(() -> Effects.add(effect.capture()));
             effect.getValue().tick(level, effectTick);
+            matter.verify(() -> MatterGame.smoulder(any(), anyDouble(), anyDouble(), anyDouble(), anyLong()), times(smoking));
         }
-        List<SmokeGrid.Source> sources = new ArrayList<>();
-        SmokeGrid.quads(sources::add);
-        assertEquals(1, sources.size());
-        return (Puffs) sources.getFirst();
     }
 
     /** Pick a seed with an upward face in hay cell (8, 0), which is in the first probe batch. */
@@ -216,18 +186,5 @@ class FlashAftermathClockTest {
             random.nextDouble();
             if (!random.nextBoolean()) return seed;
         }
-    }
-
-    /** The newest clump's horizontal σ the source emits now (its growth on the local smoke clock). */
-    private static double width(Puffs smoke) {
-        double[] sh = {Double.NaN};
-        smoke.emit(SmokeGrid.seconds(0), new SmokeGrid.Sink() {
-            @Override
-            public void segment(double x, double y, double z, double ax, double ay, double az, double h, double v, double soot, double dust,
-                                double water, float dustR, float dustG, float dustB, double kelvin, double rise) {
-                sh[0] = h;
-            }
-        });
-        return sh[0];
     }
 }
