@@ -2,10 +2,16 @@ package ua.zentix.incoming.client.matter;
 
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.Heightmap;
+
+import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.client.matter.source.Ground;
+import ua.zentix.incoming.warhead.GroundMaterial;
 
 import java.nio.ByteBuffer;
 
@@ -39,6 +45,33 @@ final class GameBlocks implements MatterBlocks {
         BlockState b = s.getBlockState(x & 15, y & 15, z & 15);
         if (b.isAir()) return false;
         return !b.getFluidState().isEmpty() || b.isCollisionShapeFullBlock(level, at.set(x, y, z));
+    }
+
+    @Override
+    public float height(float x, float z) { return top((int) Math.floor(x) + originX, (int) Math.floor(z) + originZ); }
+
+    @Override
+    public Ground kind(float x, float z) {
+        int bx = (int) Math.floor(x) + originX, bz = (int) Math.floor(z) + originZ; LevelChunk c = chunk(bx >> 4, bz >> 4);
+        return c == null ? Ground.STONE : kind(c.getBlockState(at.set(bx, top(bx, bz) - 1, bz)));
+    }
+
+    static Ground kind(BlockState b) {
+        if (!b.getFluidState().isEmpty()) return Ground.WATER;
+        if (b.is(Blocks.GRASS_BLOCK) || b.is(Blocks.PODZOL) || b.is(Blocks.MYCELIUM) || b.is(BlockTags.LEAVES)) return Ground.TURF;
+        return kind(GroundMaterial.of(b));
+    }
+
+    static Ground kind(@Nullable GroundMaterial m) {
+        return switch (m) {
+            case DIRT, GRAVEL -> Ground.SOIL;
+            case SAND -> Ground.SAND;
+            case SNOW -> Ground.SNOW;
+            case WOOD -> Ground.WOOD;
+            case BRICK, TERRACOTTA -> Ground.BRICK;
+            case WATER -> Ground.WATER;
+            case null, default -> Ground.STONE;
+        };
     }
 
     @Override

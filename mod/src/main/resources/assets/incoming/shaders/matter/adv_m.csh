@@ -19,17 +19,16 @@ void place(inout int b, inout ivec3 q) {    // the cell, or the parent cell wher
     b = -1;
 }
 vec4 qAt(ivec3 q) { int b = bi; place(b, q); if (b < 0) return vec4(0); return texelFetch(S, tex(b, q), 0); }
-vec3 uAt(ivec3 q) {
-    if (all(greaterThanEqual(q, ivec3(-1))) && all(lessThanEqual(q, ivec3(16)))) return texelFetch(U, tex(bi, q), 0).xyz;
-    ivec3 q0 = q; int b = bi; place(b, q); if (b < 0) return wind(pos(bi, vec3(q0) + .5)); return texelFetch(U, tex(b, q), 0).xyz;
+vec4 uAt(ivec3 q) {
+    if (all(greaterThanEqual(q, ivec3(-1))) && all(lessThanEqual(q, ivec3(16)))) return texelFetch(U, tex(bi, q), 0);
+    ivec3 q0 = q; int b = bi; place(b, q); if (b < 0) return vec4(wind(pos(bi, vec3(q0) + .5)), 0); return texelFetch(U, tex(b, q), 0);
 }
 float openAt(ivec3 q, int a) {
     if (all(greaterThanEqual(q, ivec3(-1))) && all(lessThanEqual(q, ivec3(16)))) return texelFetch(A, tex(bi, q), 0)[a];
     int b = bi; place(b, q); if (b < 0) return 1.; return texelFetch(A, tex(b, q), 0)[a];
 }
 float mass(ivec3 q) {
-    float m = 1.;
-    vec3 u0 = uAt(q);
+    vec4 u0 = uAt(q); float m = 1. + u0.w * DT;             // with the gas born in the cell
     for (int a = 0; a < 3; a++) if (DONE[a] == 1) { ivec3 e = ivec3(0); e[a] = 1; m -= (uAt(q + e)[a] - u0[a]) * k[a]; }
     return max(m, .05);
 }

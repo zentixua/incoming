@@ -32,6 +32,7 @@ void main() {
             s[a] = v / max(w * op[a], max(g_, 1e-4));  // never faster than the fine faces, where the levels read the blocks differently
         }
         if (!any_) return;
+        if (b >= 0) { float v = 0., w = 0.; for (int z = 0; z < n.z; z++) for (int y = 0; y < n.y; y++) for (int x = 0; x < n.x; x++) { ivec3 g = k + ivec3(x, y, z); float o = texelFetch(A, tex(b, g), 0).w; v += o * texelFetch(T, tex(b, g), 0).w; w += o; } s.w = w > 0. ? v / w : 0.; }
     }
     imageStore(O, tex(bi, c), s);
 }

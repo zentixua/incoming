@@ -23,12 +23,14 @@ public final class MatterEngine {
     /** Atlas width of a brick with its apron, and of its light. */
     static final int PAD = 18, LIGHT = 10;
     private static final int PAGE_X = 64, PAGE_Y = 32, PAGE_Z = 64, STAT = 12;
+    /** Sources a step takes. */
+    static final int MOST = 1024;
 
     /** Laws every source and step share. All lengths in metres, times in seconds. */
     public static final class Law {
         /** World wind at {@link #windHeight} above {@link #ground}, m/s. */
         public float windX, windZ, windHeight = 10, ground;
-        public float confinement = .25f, dustWeight = .6f, fall = .5f, stable = 1.5e-4f, cooling = .02f;
+        public float confinement = .25f, dustWeight = .03f, fall = (float) ua.zentix.incoming.client.matter.source.Grains.COARSE_SETTLE, stable = 1.5e-4f, cooling = .02f;
         /** Seconds in which clean air, and air with matter, return to the world wind. */
         public float calmClean = 6, calmMatter = 60;
         public int sweeps = 5;
@@ -36,7 +38,7 @@ public final class MatterEngine {
         /** Optical depth of a cell below which matter is not worth a brick, and buoyancy likewise. */
         public float faint = 4e-4f, tepid = .05f;
         /** Largest angle of a cell seen from the eye, rad. */
-        public float angle = .002f;
+        public float angle = .011f;
     }
 
     private record Reading(int buffer, long fence, int[] born) {}
@@ -45,7 +47,7 @@ public final class MatterEngine {
     final MatterGrid grid;
     private final MatterBlocks blocks;
     private final int ax, ay, az;
-    private final MatterGl.Program advU, advM, srcM, curl, force, restrict, apron, pInit, smooth, project, birth, stats, light, march, coords;
+    private final MatterGl.Program advU, advM, srcM, curl, force, weigh, restrict, apron, pInit, smooth, project, birth, stats, light, march, coords;
     private final MatterGl.Program[] all;
     /** Velocity and two scratch volumes, matter twice, pressure, openness, light, pages. */
     private final int u, u1, phi, p, a, lt, page;
@@ -57,7 +59,8 @@ public final class MatterEngine {
     private final float[] phaseSeed = {0, 17.3f};
     /** Seconds a phase of the detail lives. */
     private static final float PHASE = 2.4f;
-    private final int bricks, lists, sources, spare;
+    private final int bricks, lists, sources, sums, spare;
+    private final Waves waves = new Waves();
     private final int[] offset = new int[MatterGrid.LEVELS], count = new int[MatterGrid.LEVELS];
     private int total;
     private final int[] record = new int[MatterGrid.WORDS];
@@ -80,11 +83,11 @@ public final class MatterEngine {
         this.blocks = blocks;
         ax = 8; ay = 8; az = (slots + 63) / 64;
         grid = new MatterGrid(ax * ay * az, blocks);
-        advU = new MatterGl.Program("adv_u"); advM = new MatterGl.Program("adv_m"); srcM = new MatterGl.Program("src_m"); curl = new MatterGl.Program("curl");
+        advU = new MatterGl.Program("adv_u"); advM = new MatterGl.Program("adv_m"); srcM = new MatterGl.Program("src_m"); weigh = new MatterGl.Program("weigh"); curl = new MatterGl.Program("curl");
         force = new MatterGl.Program("force"); restrict = new MatterGl.Program("restrict"); apron = new MatterGl.Program("apron"); pInit = new MatterGl.Program("p_init");
         smooth = new MatterGl.Program("smooth"); project = new MatterGl.Program("project"); birth = new MatterGl.Program("birth"); stats = new MatterGl.Program("stats");
         light = new MatterGl.Program("light"); march = new MatterGl.Program("march"); coords = new MatterGl.Program("coords");
-        all = new MatterGl.Program[]{advU, advM, srcM, curl, force, restrict, apron, pInit, smooth, project, birth, stats, light, march, coords};
+        all = new MatterGl.Program[]{advU, advM, srcM, weigh, curl, force, restrict, apron, pInit, smooth, project, birth, stats, light, march, coords};
         int x = ax * PAD, y = ay * PAD, z = az * PAD;
         u = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); u1 = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); phi = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true);
         m = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); m1 = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true);
@@ -100,7 +103,8 @@ public final class MatterEngine {
         bricks = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, (long) grid.slots * MatterGrid.WORDS * 4, GL15C.GL_DYNAMIC_DRAW);
         lists = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * 4L, GL15C.GL_DYNAMIC_DRAW);
         spare = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * 4L, GL15C.GL_DYNAMIC_DRAW);
-        sources = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, 16 + 256 * MatterSource.FLOATS * 4L, GL15C.GL_DYNAMIC_DRAW);
+        sources = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, 16 + (long) MOST * Release.BYTES, GL15C.GL_DYNAMIC_DRAW);
+        sums = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, MOST * 4L, GL15C.GL_DYNAMIC_DRAW);
         float[] cell = new float[24], ratio = new float[24];
         for (int l = 0; l < 8; l++) {
             cell[3 * l] = cell[3 * l + 2] = MatterGrid.ACROSS[l]; cell[3 * l + 1] = MatterGrid.UP[l];
@@ -115,7 +119,7 @@ public final class MatterEngine {
     public void close() {
         for (MatterGl.Program q : all) GL20C.glDeleteProgram(q.id);
         GL11C.glDeleteTextures(new int[]{u, u1, phi, p, a, lt, page, m, m1, carried[0], carried[1], carriedNext, noise});
-        GL15C.glDeleteBuffers(new int[]{bricks, lists, sources, spare});
+        GL15C.glDeleteBuffers(new int[]{bricks, lists, sources, sums, spare}); waves.close();
         for (Reading r : readings) { GL32C.glDeleteSync(r.fence); GL15C.glDeleteBuffers(r.buffer); }
         for (int b : idleBuffers) GL15C.glDeleteBuffers(b);
     }
@@ -134,10 +138,20 @@ public final class MatterEngine {
     /** The eye chooses the finest level kept at a distance; it never changes the flow otherwise. */
     public void eye(float x, float y, float z) { eyeX = x; eyeY = y; eyeZ = z; }
 
+    /** How much coarser than {@link Law#angle} everything is kept, so that the bricks suffice: 1 with room to spare. */
+    private float tight = 1;
+
+    private void budget() {
+        float free = (float) grid.freeSlots() / grid.slots;
+        if (free < .15f) tight = Math.min(tight * 1.06f, 64); else if (free > .35f) tight = Math.max(tight * .985f, 1);
+    }
+
+    public float tight() { return tight; }
+
     private int levelFor(float x, float y, float z) {
         float d = (float) Math.sqrt((x - eyeX) * (x - eyeX) + (y - eyeY) * (y - eyeY) + (z - eyeZ) * (z - eyeZ));
         int l = 0;
-        while (l < MatterGrid.LEVELS - 1 && MatterGrid.ACROSS[l + 1] < law.angle * d) l++;
+        while (l < MatterGrid.LEVELS - 1 && MatterGrid.ACROSS[l + 1] < law.angle * tight * d) l++;
         return l;
     }
 
@@ -148,13 +162,31 @@ public final class MatterEngine {
 
     private static float clamp(float v, float lo, float hi) { return Math.max(lo, Math.min(hi, v)); }
 
-    /** Bricks for a source: its ball at cells of about a tenth of its radius. */
-    private void room(MatterSource s) {
-        int l = levelFor(s.x(), s.y(), s.z());
-        while (l < MatterGrid.LEVELS - 1 && MatterGrid.ACROSS[l + 1] <= s.radius() / 9) l++;
-        float e = s.radius() * 1.7f, f = e * Math.max(s.flat(), .5f);
-        room(l, s.x() - e, s.y() - f, s.z() - e, s.x() + e, s.y() + f, s.z() + e);
+    private final float[] box = new float[6];
+
+    /** Level a source is born in: cells of about a tenth of its size. */
+    private int levelFor(Release s) {
+        int l = levelFor(s.x(), s.y(), s.z()); float size = (float) Math.cbrt(s.volume()) * .6f;
+        while (l < MatterGrid.LEVELS - 1 && MatterGrid.ACROSS[l + 1] <= size / 9) l++;
+        return l;
     }
+
+    private void room(Release s) {
+        int l = levelFor(s); float g = 2 * MatterGrid.ACROSS[l]; s.box(box);
+        if (s.shape().kind() != ua.zentix.incoming.client.matter.source.Shape.Kind.COLUMN) { room(l, box[0] - g, box[1] - g, box[2] - g, box[3] + g, box[4] + g, box[5] + g); return; }
+        // a column: a ball at each radius along it
+        float ax = (float) s.shape().ax(), ay = (float) s.shape().ay(), az = (float) s.shape().az(), r = (float) s.shape().radius() + g; int n = 1 + (int) (Math.sqrt(ax * ax + ay * ay + az * az) / r);
+        for (int i = 0; i <= n; i++) { float f = (float) i / n, x = s.x() + ax * f, y = s.y() + ay * f, z = s.z() + az * f; room(l, x - r, y - r, z - r, x + r, y + r, z + r); }
+    }
+
+    /** Bricks for a patch of dust {@code top} m deep on the ground at {@code y}. */
+    void roomAt(float x, float y, float z, float side, float top) {
+        int l = levelFor(x, y, z); while (l < MatterGrid.LEVELS - 1 && MatterGrid.UP[l + 1] <= Math.max(top, 1) * .7f) l++;
+        room(l, x - side, y + .1f, z - side, x + side, y + top, z + side);
+    }
+
+    /** What a blast wave lifts from the ground it meets; the burst was at engine time {@code born}. */
+    public void wave(ua.zentix.incoming.client.matter.source.GroundWave law, float x, float z, double born, long seed) { waves.add(law, x, z, born, .6f, seed, blocks); }
 
     /** Keeps bricks of a level over a box for the coming steps. */
     public void room(int level, float x0, float y0, float z0, float x1, float y1, float z1) {
@@ -167,11 +199,19 @@ public final class MatterEngine {
 
     private static int floor(float v) { return (int) Math.floor(v); }
 
-    /** @param wave front of a blast over the ground: centre x z, radius, width, dust per second, push m/s2, layer m, coarse share; or null */
-    public void step(float dt, List<MatterSource> now, float[] wave) {
-        listen(dt);
-        for (MatterSource s : now) room(s);
-        if (wave != null && wave[4] > 0) ring(wave);
+    /** Moves everything {@code dt} on, with what the causes give meanwhile. Violent moments are cut into shorter steps. */
+    public void step(float dt, List<Release> now) {
+        double hard = topSpeed * dt / 4;                        // the fastest gas crosses at most about four of the finest cells a step
+        for (Release r : now) hard = Math.max(hard, Math.max(r.amounts().gas() / (.12 * r.volume()), Math.abs(r.amounts().outward()) / r.volume() * dt / 4));
+        int n = (int) Math.clamp(Math.ceil(hard), 1, 6);
+        if (n > 1) { List<Release> part = new ArrayList<>(); for (Release r : now) part.add(r.times(1. / n)); now = part; }
+        for (int i = 0; i < n; i++) advance(dt / n, now);
+    }
+
+    private void advance(float dt, List<Release> now) {
+        listen(dt); budget();
+        for (Release s : now) room(s);
+        waves.room(this, time, time + dt);
         settle();
         if (total == 0) { time += dt; return; }
         frame(dt);
@@ -189,7 +229,13 @@ public final class MatterEngine {
             advM.i("AX", axes[k]); advM.i("SEED", steps * 3 + k); advM.i3("DONE", done[0], done[1], done[2]);
             over(advM, 8); done[axes[k]] = 1;
         }
-        srcM.use(); wave(srcM, wave); MatterGl.read(2, m1); MatterGl.write(0, m, MatterGl.RGBA16F); over(srcM, 8);
+        GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, sums);
+        if (!now.isEmpty()) {
+            GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, sums);
+            GL43C.glClearBufferData(GL43C.GL_SHADER_STORAGE_BUFFER, GL30C.GL_R32UI, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (ByteBuffer) null);
+            weigh.use(); over(weigh, 8); org.lwjgl.opengl.GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
+        }
+        srcM.use(); waves.use(srcM, time, time + dt); MatterGl.read(2, m1); MatterGl.write(0, m, MatterGl.RGBA16F); over(srcM, 8);
         average(m, 0); aprons(m, 0);
         // velocity
         advU.use(); MatterGl.read(0, u); advU.i("MODE", 0); MatterGl.write(0, phi, MatterGl.RGBA16F); over(advU, 8);
@@ -198,10 +244,12 @@ public final class MatterEngine {
         aprons(u1, 1);
         curl.use(); MatterGl.read(0, u1); MatterGl.write(0, phi, MatterGl.RGBA16F); over(curl, 8);
         aprons(phi, 0);
-        force.use(); force.f4("FORCE", law.confinement, law.dustWeight, law.calmClean, law.calmMatter); wave(force, wave);
+        force.use(); force.f4("FORCE", law.confinement, law.dustWeight, law.calmClean, law.calmMatter);
         MatterGl.read(0, u1); MatterGl.read(2, m); MatterGl.read(3, phi); MatterGl.write(0, u, MatterGl.RGBA16F); over(force, 8);
         average(u, 1); aprons(u, 1);
+        long t0 = 0; if (cost != null) { GL11C.glFinish(); t0 = System.nanoTime(); }
         pressure();
+        if (cost != null) { GL11C.glFinish(); cost.merge("pressure", (System.nanoTime() - t0) / 1e6, Double::sum); }
         average(u, 1); aprons(u, 1);
         carry(dt);
         measure();
@@ -241,7 +289,12 @@ public final class MatterEngine {
         for (int l = 0; l < MatterGrid.LEVELS; l++) if (count[l] > 0) { pInit.i("OFS", offset[l]); GL43C.glDispatchCompute(count[l] * 27, 1, 1); MatterGl.barrier(); }
     }
 
-    private void over(MatterGl.Program q, int groups) { q.i("OFS", 0); GL43C.glDispatchCompute(total * groups, 1, 1); MatterGl.barrier(); }
+    /** Checks: milliseconds by pass, waiting for each; null off. */
+    public java.util.Map<String, Double> cost;
+
+    private void over(MatterGl.Program q, int groups) {
+        if (cost != null) { GL11C.glFinish(); long t = System.nanoTime(); q.i("OFS", 0); GL43C.glDispatchCompute(total * groups, 1, 1); MatterGl.barrier(); GL11C.glFinish(); cost.merge(q.name, (System.nanoTime() - t) / 1e6, Double::sum); return; }
+        q.i("OFS", 0); GL43C.glDispatchCompute(total * groups, 1, 1); MatterGl.barrier(); }
 
     private void average(int t, int what) {
         restrict.use(); restrict.i("WHAT", what); MatterGl.read(0, t); MatterGl.write(0, t, MatterGl.RGBA16F);
@@ -253,34 +306,17 @@ public final class MatterEngine {
         for (int l = MatterGrid.LEVELS - 1; l >= 0; l--) if (count[l] > 0) { apron.i("OFS", offset[l]); GL43C.glDispatchCompute(count[l] * 31, 1, 1); MatterGl.barrier(); }
     }
 
-    private void wave(MatterGl.Program q, float[] w) {
-        if (w == null) { q.f4("WAVE", 0, 0, 0, 1); q.f4("WAVQ", 0, 0, 1, 0); return; }
-        q.f4("WAVE", w[0], w[1], w[2], w[3]); q.f4("WAVQ", w[4], w[5], w[6], w[7]);
-    }
-
     private void frame(float dt) {
         for (MatterGl.Program q : all) { q.use(); q.f("DT", dt); q.f4("WIND", law.windX, law.ground, law.windZ, law.windHeight); }
     }
 
-    private void upload(List<MatterSource> now) {
-        int n = Math.min(now.size(), 256);
-        ByteBuffer b = BufferUtils.createByteBuffer(16 + n * MatterSource.FLOATS * 4);
-        b.putInt(0, n);
-        float[] f = new float[n * MatterSource.FLOATS];
-        for (int i = 0; i < n; i++) now.get(i).write(f, i * MatterSource.FLOATS);
-        b.position(16); b.asFloatBuffer().put(f); b.position(0);
+    private void upload(List<Release> now) {
+        int n = Math.min(now.size(), MOST);
+        ByteBuffer b = BufferUtils.createByteBuffer(16 + n * Release.BYTES);
+        b.putInt(n).putInt(0).putInt(0).putInt(0);
+        for (int i = 0; i < n; i++) { int l = levelFor(now.get(i)); now.get(i).write(b, MatterGrid.ACROSS[l] * MatterGrid.ACROSS[l] * MatterGrid.UP[l]); }
+        b.flip();
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, sources); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, b);
-    }
-
-    /** Bricks along the front of a blast wave, on the ground. */
-    private void ring(float[] w) {
-        float r = w[2] + 2 * w[3];
-        int l = Math.max(1, levelFor(w[0], law.ground, w[1])); float s = MatterGrid.ACROSS[l] * 16, t = MatterGrid.UP[l] * 16;
-        for (int x = floor((w[0] - r) / s); x <= floor((w[0] + r) / s); x++) for (int z = floor((w[1] - r) / s); z <= floor((w[1] + r) / s); z++) {
-            float dx = Math.max(0, Math.abs((x + .5f) * s - w[0]) - s / 2), dz = Math.max(0, Math.abs((z + .5f) * s - w[1]) - s / 2);
-            if (dx * dx + dz * dz > r * r) continue;
-            room(l, x * s + .1f, law.ground - t / 4, z * s + .1f, x * s + .2f, law.ground + 4, z * s + .2f);
-        }
     }
 
     /** Brings the GPU's records, pages and lists up to the grid and fills the bricks made since the last step. */

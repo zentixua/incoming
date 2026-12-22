@@ -1,11 +1,21 @@
 package ua.zentix.incoming.client.matter;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.TickTime;
+import ua.zentix.incoming.client.fx.BlastSource;
 import ua.zentix.incoming.client.fx.BlastTime;
+import ua.zentix.incoming.client.matter.source.Burst;
+import ua.zentix.incoming.client.matter.source.Charge;
+import ua.zentix.incoming.client.matter.source.Emitter;
+import ua.zentix.incoming.client.matter.source.Ground;
+import ua.zentix.incoming.client.matter.source.MatterSource;
+import ua.zentix.incoming.client.matter.source.WaterBurst;
 import ua.zentix.incoming.util.Wind;
+import ua.zentix.incoming.warhead.GroundMaterial;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -25,7 +35,10 @@ public final class MatterGame {
     /** Checks: every step is taken and waited for, however slow the frame. */
     private static final boolean EXACT = Boolean.getBoolean("incoming.matter.exact");
 
-    private record Strike(double x, double y, double z, double ground, double kg, long born) {}
+    private static final class Strike {
+        final MatterSource source; final Vec3 at; final double ground; final long born, seed; boolean waved;
+        Strike(MatterSource source, Vec3 at, double ground, long born, long seed) { this.source = source; this.at = at; this.ground = ground; this.born = born; this.seed = seed; }
+    }
 
     private static final List<Strike> STRIKES = new ArrayList<>();
     static @Nullable MatterEngine engine;
@@ -35,9 +48,15 @@ public final class MatterGame {
     /** Air clock at the engine's time 0, s. */
     private static double start;
 
-    /** A charge of {@code kg} at the point, the ground under it at {@code ground}. */
-    public static void strike(Vec3 at, double ground, double kg) {
-        if (ON && kg > 0) { if (blocks != null) blocks.ground = (int) Math.floor(ground); last = (int) Math.floor(ground); STRIKES.add(new Strike(at.x, at.y, at.z, ground, kg, BlastTime.ticks())); }
+    /** A charge going off at the point, the ground under it at {@code ground}. */
+    public static void strike(BlastSource source, GroundMaterial material, Vec3 at, double ground, long seed) {
+        if (!ON || source.underground()) return;
+        last = (int) Math.floor(ground); if (blocks != null) blocks.ground = last;
+        Ground g = GameBlocks.kind(material); ClientLevel level = Minecraft.getInstance().level;
+        if (g == Ground.SOIL && level != null) g = GameBlocks.kind(level.getBlockState(BlockPos.containing(at.x, ground - .5, at.z))) == Ground.TURF ? Ground.TURF : g;
+        Charge c = new Charge(source.chargeKg(), source.explosive().freeCarbon(), source.fuel(), source.fuelKg());
+        MatterSource s = g == Ground.WATER ? WaterBurst.of(Charge.bare(c.tnt(), c.freeCarbon()), 0, 2, 0, 0, seed) : Burst.of(c, g, at.y - ground, 0, 0, 0, seed);
+        STRIKES.add(new Strike(s, at, ground, BlastTime.ticks(), seed));
     }
 
     public static void reset() {
@@ -61,16 +80,17 @@ public final class MatterGame {
         engine.eye((float) (eye.x - originX), (float) eye.y, (float) (eye.z - originZ));
         if (now - start - engine.time() > 30) start = now - engine.time() - STEP;
         for (int k = 0; (EXACT || k < MOST) && start + engine.time() + STEP <= now + 1e-6; k++) {
-            List<MatterSource> in = new ArrayList<>(); List<float[]> waves = new ArrayList<>(); double t = start + engine.time();
+            List<Release> in = new ArrayList<>(); double t = start + engine.time();
             for (Strike s : STRIKES) {
-                float age = (float) (t - s.born / 20.);
-                if (age < 0) continue;
+                double age = t - s.born / 20.;
+                if (age + STEP <= 0) continue;
                 engine.law.ground = (float) s.ground;
-                float[] wave = RoughStrike.at(in, (float) (s.x - originX), (float) s.ground, (float) (s.z - originZ), age, 1, (float) s.kg);
-                if (wave != null) waves.add(wave);
+                for (Emitter e : s.source.emitters()) { Release r = Release.of(e, s.at.x - originX, s.at.y, s.at.z - originZ, Math.max(age, 0), age + STEP); if (r != null) in.add(r); }
+                if (!s.waved && s.source.wave() != null) engine.wave(s.source.wave(), (float) (s.at.x - originX), (float) (s.at.z - originZ), engine.time() - age, s.seed);
+                s.waved = true;
             }
-            engine.step(STEP, in, waves.isEmpty() ? null : waves.getLast());
+            engine.step(STEP, in);
         }
-        STRIKES.removeIf(s -> start + engine.time() - s.born / 20. > 5);
+        STRIKES.removeIf(s -> start + engine.time() - s.born / 20. > s.source.end());
     }
 }
