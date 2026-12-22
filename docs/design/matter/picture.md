@@ -61,7 +61,7 @@ sun and in its creases.
 ## Pictures
 Strike at 1 s, 4 s in low sun, 2 s at night with a fire inside, 6 s: ![strike](m2-strike.jpg)
 House, 50 kg, 2 s, from 40 m and at the pit: ![house](m2-house.jpg)
-A Shahed's burst in the game at 1.2 s; left, without the front volume in the layer's quads: ![game](m2-game.jpg)
+A Shahed's burst in the game at 1.2 s, day and night: ![game](m2-game.jpg)
 
 ## Cost
 Texture reads, counted by `check count=1` (strike of 150 kg, 210-300 bricks):

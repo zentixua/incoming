@@ -187,14 +187,14 @@ public final class MatterGame {
     private static final double[] LIGHT = new double[4];
 
     /** Fireballs that light the matter: a white wall at noon is 1. */
-    static List<MatterPicture.Ball> lights() {
+    static List<MatterPicture.Ball> lights(double exposure) {
         List<MatterPicture.Ball> out = new ArrayList<>();
         for (Strike s : STRIKES) {
             double age = start + engine.time() - s.born / 20.;
             if (s.model == null || age < 0 || !s.model.ready()) continue;
             float r = (float) s.model.ballRadius(age); if (r <= 0) continue;
             s.model.emittedLight(age, LIGHT);
-            out.add(new MatterPicture.Ball((float) (s.at.x + s.model.driftX(age) - originX), (float) (s.ground + s.model.ballHeight(age)), (float) (s.at.z + s.model.driftZ(age) - originZ), r, (float) LIGHT[0], (float) LIGHT[1], (float) LIGHT[2]));
+            out.add(new MatterPicture.Ball((float) (s.at.x + s.model.driftX(age) - originX), (float) (s.ground + s.model.ballHeight(age)), (float) (s.at.z + s.model.driftZ(age) - originZ), r, (float) (LIGHT[0] * exposure), (float) (LIGHT[1] * exposure), (float) (LIGHT[2] * exposure)));
         }
         return out;
     }
