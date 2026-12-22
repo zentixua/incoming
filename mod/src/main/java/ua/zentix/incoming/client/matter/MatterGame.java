@@ -54,8 +54,9 @@ public final class MatterGame {
 
     /** Seconds of one step of the flow while a strike is early; afterwards the air is slow enough for two of them at once. */
     static final float STEP = .05f;
-    /** Seconds in which a cloud gets its shape: in double steps from the start it ends 18 % lower, from here on within 1 % (lab, 15 s). */
-    static final double EARLY = 2;
+    /** Seconds in which a cloud gets its shape: in double steps from the start it ends 18 % lower, from 2 s on within 1 % (lab, 15 s); from here on
+     * a double step does not show between frames beside the cloud either. */
+    static final double EARLY = 4;
 
     /** Whether something of this age, s, needs the short steps; {@code wave}: when its blast wave ends. */
     static boolean early(double age, double wave) { return age > -2 * STEP && age < Math.max(EARLY, wave); }

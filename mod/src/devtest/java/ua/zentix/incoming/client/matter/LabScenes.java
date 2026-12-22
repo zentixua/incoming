@@ -152,10 +152,12 @@ final class LabScenes {
     }
 
     /** One more step of a loaded state with what the scene's strike still gives; its wave has passed. */
-    private static void on(MatterEngine e, String scene, float dt) {
+    private static void on(MatterEngine e, String scene, float dt) { e.step(dt, given(scene, e.time(), dt)); }
+
+    private static List<Release> given(String scene, double t, float dt) {
         List<Release> now = new ArrayList<>();
-        for (Emitter m : Burst.of(new Charge(scene.equals("house") ? 50 : 150, 0, FuelPool.Fuel.JP10, 0), ua.zentix.incoming.client.matter.source.Ground.TURF, 0, 0, 0, 0, 5).emitters()) { Release r = Release.of(m, 0, 0, 0, e.time(), e.time() + dt); if (r != null) now.add(r); }
-        e.step(dt, now);
+        for (Emitter m : Burst.of(new Charge(scene.equals("house") ? 50 : 150, 0, FuelPool.Fuel.JP10, 0), ua.zentix.incoming.client.matter.source.Ground.TURF, 0, 0, 0, 0, 5).emitters()) { Release r = Release.of(m, 0, 0, 0, t, t + dt); if (r != null) now.add(r); }
+        return now;
     }
 
     /** Eye, target, field of view. */
@@ -205,27 +207,28 @@ final class LabScenes {
     }
 
     /**
-     * A camera in motion past a saved state, 60 frames a second: {@code move=still|turn|walk}, {@code live=1} lets the matter go on, a step every {@code pace=3} frames.
+     * A camera in motion past a saved state, 60 frames a second: {@code move=still|turn|walk}, {@code live=1} lets the matter go on, a step every {@code pace=3} frames, shared by them ({@code whole=1}: taken at once).
      * Turn: half a turn away and back in 0.2 s, then still. Prints how far each picture is from one gathered over 64 frames.
      */
     static void film(File out, Map<String, String> set) throws Exception {
         LabState.Head h = LabState.head(new File(set.get("state"))); MatterLab lab = new MatterLab(world(h.scene()), h.slots(), out); LabState.load(lab.engine, new File(set.get("state")));
         lab.width = (int) f(set, "width", 960); lab.height = lab.width * 9 / 16; lab.light = MatterLab.Light.valueOf(set.getOrDefault("light", "day").toUpperCase(java.util.Locale.ROOT));
         MatterEngine e = lab.engine; e.law.windX = 3; e.law.windZ = 1;
-        float[] c = camera(h.scene(), set.getOrDefault("view", "mid"), 0), was = null; int frames = (int) f(set, "frames", 24); boolean live = f(set, "live", 0) > 0; int pace = (int) f(set, "pace", 3); String move = set.getOrDefault("move", "still");
+        float[] c = camera(h.scene(), set.getOrDefault("view", "mid"), 0), was = null; int frames = (int) f(set, "frames", 24); boolean live = f(set, "live", 0) > 0; int pace = (int) f(set, "pace", 3); boolean whole = f(set, "whole", 0) > 0; String move = set.getOrDefault("move", "still");
         e.eye(c[0], c[1], c[2]); if (set.containsKey("crop")) c[6] = f(set, "crop", 60);
-        java.awt.image.BufferedImage truth = null, last = null;
+        java.awt.image.BufferedImage truth = null, last = null; double from = 0; boolean step = false;
         if (!live) { lab.frames = 64; e.picture.keep = 64; int sparse = (int) f(set, "sparse", e.picture.sparse); e.picture.sparse = 1; truth = lab.shoot(c[0], c[1], c[2], c[3], c[4], c[5], c[6]); e.picture.keep = 24; e.picture.sparse = sparse; javax.imageio.ImageIO.write(truth, "png", new File(out, "truth.png")); }
         for (int n = 0; n < frames; n++) {
             float left = (frames - 1 - n) / 60f; float[] k = c.clone();
             if (move.equals("turn")) { double a = n < 12 ? Math.PI * Math.min(1, (12 - n) / 6.) : 0, dx = c[3] - c[0], dz = c[5] - c[2]; k[3] = (float) (c[0] + dx * Math.cos(a) - dz * Math.sin(a)); k[5] = (float) (c[2] + dx * Math.sin(a) + dz * Math.cos(a)); }
             if (move.equals("walk")) { k[0] -= 6 * left; k[3] -= 6 * left; }
             if (live) {
-                if (n % pace == 0) on(e, h.scene(), pace / 60f);
-                e.picture.since(n % pace / 60f); lab.relight = n % pace == 0;
+                // as MatterGame.advance does: a step is begun when its time is over, and its works are shared by the frames until the next
+                float seen = e.time(); if (n % pace == 0) e.begin(pace / 60f, given(h.scene(), e.end(), pace / 60f));
+                e.work(whole ? 1 : (n % pace + 1.) / pace); if (n == 0) from = e.end(); e.picture.since((float) (from + n / 60. - e.time())); lab.relight = e.time() != seen; step = lab.relight;
             }
             var i = lab.frame(k, was, n, live ? 1 / 60f : 0, true); was = k; javax.imageio.ImageIO.write(i, "png", new File(out, String.format("f%03d.png", n)));
-            if (truth != null) System.out.printf("%d %.2f%n", n, apart(i, truth)); else if (last != null) System.out.printf("%d%s %.2f from the frame before%n", n, n % pace == 0 ? " (step)" : "", apart(i, last));
+            if (truth != null) System.out.printf("%d %.2f%n", n, apart(i, truth)); else if (last != null) System.out.printf("%d%s %.2f from the frame before%n", n, step ? " (step)" : "", apart(i, last));
             last = i;
         }
     }
