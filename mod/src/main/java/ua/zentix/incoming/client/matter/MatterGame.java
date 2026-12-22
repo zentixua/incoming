@@ -64,6 +64,7 @@ public final class MatterGame {
     private static final double LATE = 2;
     /** The past of the events a joiner got is still being run through. */
     private static boolean past;
+    static boolean past() { return past; }
     /** World wind near the ground over the wind of its height (est.). */
     private static final double WIND = .45;
     /** Share of the matter shown: 0 while the past runs, then up over a second. */

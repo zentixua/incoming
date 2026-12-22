@@ -30,7 +30,8 @@ picture: `docs/design/matter/picture.md`; amounts and sources: `docs/design/matt
 - `MatterGame.again` starts anew at the present ages: a counted jump (`CountedJump`), Effects OFF and back. Live detonations are read
   again from `ClientNuclear`; a wave past its end comes back as `GroundWave.left`.
 - A joiner's past runs unseen, then fades in: while a cloud is young (`MatterGame.YOUNG`) in the steps and cells of a live client, for a rise on
-  cells of 2 m ends 18 % higher; the rest on coarse cells in double steps. The live height itself depends on the eye's distance (300 m against 90: 6 % at 15 s); its first matter waits up to `PATIENCE` for the chunks round the eye.
+  cells of 2 m ends 18 % higher; the rest on coarse cells in double steps. These frames do not count for the size of the cells (`MatterCost`). One young strike makes the
+  whole step fine: strikes less than 30 s apart over ten minutes take about 2400 unseen frames, not 600. The live height itself depends on the eye's distance (300 m against 90: 6 % at 15 s); its first matter waits up to `PATIENCE` for the chunks round the eye.
 - Every random choice comes from the event's seed: clients agree without messages.
 
 ## Ground

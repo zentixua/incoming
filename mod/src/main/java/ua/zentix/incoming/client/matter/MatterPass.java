@@ -156,7 +156,7 @@ public final class MatterPass {
         } catch (RuntimeException | OutOfMemoryError x) {
             off(String.valueOf(x.getMessage()), "failed", x);
         } finally {
-            if (cost != null) cost.end();
+            if (cost != null) cost.end(MatterGame.past());
             keep.restore();
             if (MatterGame.exact()) { List<String> left = keep.differs(new GlKeep()); if (!left.isEmpty()) Incoming.LOG.error("[matter] left changed: {}", left); }
         }
