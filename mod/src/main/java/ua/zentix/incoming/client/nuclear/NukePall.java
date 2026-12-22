@@ -652,7 +652,7 @@ public final class NukePall {
 
     /**
      * The sun of {@link #light} for the matter engine: into {@code out} sun x, y (z = 0) and the share of its beam that weather, the
-     * horizon and the frame's exposure leave, 0 without a sun. Its colour and the sky's: {@link ua.zentix.incoming.client.far.Daylight}.
+     * horizon of a detonation's top and the frame's exposure leave (at the ground the sun may be down already: {@code Daylight} sees to it). Its colour and the sky's: {@link ua.zentix.incoming.client.far.Daylight}.
      * Changes no frame.
      */
     public static void sun(ClientLevel level, Vec3 eye, float partial, float[] out) {

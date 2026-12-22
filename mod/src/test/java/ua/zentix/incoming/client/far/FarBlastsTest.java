@@ -253,6 +253,8 @@ class FarBlastsTest {
             double room = 3, r = Math.min(law, room), k = FarBlasts.held(r, law, way, room);
             assertTrue(way * k + r <= room + 1e-9, "ball of " + r + " m gone " + way * k + " m in a room of " + room);
             assertEquals(1, FarBlasts.held(law, law, way, Double.POSITIVE_INFINITY), "in the open the law's way");
+            // walls broken, the room grows until it holds the ball and its way: letting go there moves nothing
+            assertEquals(1, FarBlasts.held(law, law, way, law + way), 1e-9, "no jump where the room ends");
         }
     }
 }

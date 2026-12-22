@@ -232,7 +232,7 @@ public final class S2C {
     /**
      * Oil of a knocked-out substation burns: sent to whoever has its chunk when it catches fire, and with the chunk to whoever comes later.
      *
-     * @param age how long it has been burning, ticks; no more than {@link #KEPT}
+     * @param age how long it has been burning, ticks of real time (20 a second, whatever the day's length); no more than {@link #KEPT}
      */
     public record SubstationFire(net.minecraft.core.BlockPos pos, int age) implements CustomPacketPayload {
         /** Smoke older than this has gone with the wind, ticks: more need not be told. */

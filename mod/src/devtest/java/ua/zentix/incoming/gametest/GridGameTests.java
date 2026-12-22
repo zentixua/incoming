@@ -476,7 +476,9 @@ public final class GridGameTests {
                     var comer = FuelFireGameTests.Watcher.near(h, Vec3.atCenterOf(at.above(3)), S2C.SubstationFire.class);
                     Substations.onChunkSent(new ChunkWatchEvent.Sent(comer.player, level.getChunkAt(at), level));
                     long burns = Blackouts.now(level) - PowerGrid.get(level).downOutage(node.id(), Blackouts.now(level)).orElseThrow().start();
-                    h.assertTrue(burns > 0 && comer.got.equals(List.of(new S2C.SubstationFire(at, (int) Math.min(burns, S2C.SubstationFire.KEPT)))),
+                    h.assertTrue(burns > 0 && comer.got.size() == 1 && comer.got.getFirst().pos().equals(at)
+                                    // in real time: as many ticks as the grid clock's, or more under a longer day
+                                    && comer.got.getFirst().age() >= Math.min(burns, S2C.SubstationFire.KEPT) && comer.got.getFirst().age() <= S2C.SubstationFire.KEPT,
                             "burning for " + burns + " ticks, told " + comer.got);
                     h.assertTrue(Blackouts.restore(level, Vec3.atCenterOf(h.absolutePos(CENTER)), 8) >= 1, "there is nothing to return");
                 })
@@ -484,6 +486,14 @@ public final class GridGameTests {
                     for (BlockPos p : lamps) h.assertBlockState(p, s -> s == Blocks.LANTERN.defaultBlockState(), () -> "lantern " + p + " didn't light up the same");
                     h.assertTrue(h.getBlockState(CENTER).getValue(SubstationBlock.POWERED), "the substation did not work");
                     h.assertFalse(level.getChunkAt(h.absolutePos(lamps.get(0))).hasData(ModAttachments.GRID_DARK), "the dark chunk mark remains");
+                })
+                .thenExecute(() -> {
+                    // repaired while its chunk was away: the block still says dead, but nothing burns
+                    BlockPos at = h.absolutePos(CENTER);
+                    level.setBlock(at, level.getBlockState(at).setValue(SubstationBlock.POWERED, false), Block.UPDATE_KNOWN_SHAPE);
+                    var comer = FuelFireGameTests.Watcher.near(h, Vec3.atCenterOf(at.above(3)), S2C.SubstationFire.class);
+                    Substations.onChunkSent(new ChunkWatchEvent.Sent(comer.player, level.getChunkAt(at), level));
+                    h.assertTrue(comer.got.isEmpty(), "a repaired substation is told to burn: " + comer.got);
                 })
                 .thenExecute(() -> Blackouts.useClock(level.getServer(), Blackouts.newClock()))
                 .thenSucceed();

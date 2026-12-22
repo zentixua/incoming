@@ -132,10 +132,11 @@ public final class MatterPass {
             var target = Minecraft.getInstance().getMainRenderTarget(); int width = FxViews.width(target.width), height = FxViews.height(target.height);
             if (screen == null || screen.width != width || screen.height != height) { if (screen != null) screen.close(); MatterGl.forgetErrors(); screen = new MatterPicture.Screen(width, height); MatterGl.check("a view of " + width + " x " + height); }
             float[] sun = new float[3], light = new float[3], sky = new float[3]; NukePall.sun(level, eye, partial, sun);
-            e.picture.sunShare = sun[2] > 0 ? MatterPicture.SUN_SHARE : 0;                       // no sun in the Nether: no shadow
             Vector3f s = FarView.sky(Minecraft.getInstance().gameRenderer.lightTexture(), level, partial, new Vector3f());
             float[] whole = new float[3]; for (int c = 0; c < 3; c++) whole[c] = (float) Math.pow(Math.max(s.get(c), 0), 2.2);
             Daylight.part(sun[1], sun[2], whole, light, sky);
+            // no sun in the Nether or under the ground's horizon (a detonation's top may still see it): no shadow
+            e.picture.sunShare = light[0] + light[1] + light[2] > 0 ? MatterPicture.SUN_SHARE : 0;
             Vector3f way = new Vector3f(sun[0], sun[1], 0).normalize(); Matrix4f rays = new Matrix4f(viewProjection).invert();
             // the solution, its bricks and the fireballs change by steps; the sun no faster
             if (e != lit || e.time() != litAt) { e.picture.shine(way.x, way.y, way.z, MatterGame.lights(exposure)); lit = e; litAt = e.time(); }

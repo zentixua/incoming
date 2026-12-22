@@ -61,19 +61,22 @@ public final class Substations {
         return grid.downOutage(node.id(), now).isEmpty() && !grid.destroyed(pos.getX() >> 4, pos.getZ() >> 4, now);
     }
 
-    /** The burning oil of a dead substation as clients are told of it: since its outage began, or since long ago where the whole grid is destroyed. */
-    private static S2C.SubstationFire fire(PowerGrid grid, Node node, long now) {
-        long age = grid.downOutage(node.id(), now).map(o -> now - o.start()).orElse((long) S2C.SubstationFire.KEPT);
+    /** The burning oil of a dead substation as clients are told of it, in real time: since its outage began, or since long ago in a destroyed zone. */
+    private static S2C.SubstationFire fire(ServerLevel level, PowerGrid grid, Node node, long now) {
+        long age = grid.downOutage(node.id(), now).map(o -> Math.round((now - o.start()) / Blackouts.rate(level))).orElse((long) S2C.SubstationFire.KEPT);
         return new S2C.SubstationFire(node.pos(), Math.clamp(age, 0, S2C.SubstationFire.KEPT));
     }
 
     /** Chunk sent to a player (joined, came, returned): the dead substations in it burn, and since when. */
     public static void onChunkSent(ChunkWatchEvent.Sent e) {
         PowerGrid grid = PowerGrid.get(e.getLevel());
+        long now = Blackouts.now(e.getLevel());
         for (Node node : grid.nodes()) {
             BlockPos pos = node.pos();
             if (!node.block() || pos.getX() >> 4 != e.getPos().x || pos.getZ() >> 4 != e.getPos().z || !SubstationBlock.out(e.getChunk().getBlockState(pos))) continue;
-            PacketDistributor.sendToPlayer(e.getPlayer(), fire(grid, node, Blackouts.now(e.getLevel())));
+            // repaired while its chunk was away: the block learns of it at the next sync
+            if (works(e.getLevel(), grid, node, now)) continue;
+            PacketDistributor.sendToPlayer(e.getPlayer(), fire(e.getLevel(), grid, node, now));
         }
     }
 
@@ -94,7 +97,7 @@ public final class Substations {
                 level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
                 // neighbours learn of it when every chunk their circuit can reach is ready
                 SignalEdge.changed(level, pos, state);
-                if (!powered) PacketDistributor.sendToPlayersTrackingChunk(level, new ChunkPos(pos), fire(grid, node, now));
+                if (!powered) PacketDistributor.sendToPlayersTrackingChunk(level, new ChunkPos(pos), fire(level, grid, node, now));
             }
             // and recheck the source once after each server start, in case a change was saved untold
             if (BlackoutWorld.get(level).signalled().add(node.id())) SignalEdge.recheck(level, pos, state);

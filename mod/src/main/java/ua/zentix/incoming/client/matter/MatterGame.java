@@ -428,7 +428,7 @@ public final class MatterGame {
             double t = start + engine.end(); boolean coarse = past && (rough || STRIKES.stream().noneMatch(s -> young(s.age(t, now))));
             engine.law.finest = coarse ? 2 : 0;
             step = coarse || STRIKES.stream().noneMatch(s -> early(s.age(t, now), s.wave == null || s.source.wave() == null ? 0 : s.source.wave().end())) ? 2 * STEP : STEP;
-            if (step == STEP) for (Strike s : STRIKES) if (s.clock == null && indoors(s.age(t, now)) < step && inside(s)) step = STEP / 2;
+            if (step == STEP) for (Strike s : STRIKES) if (s.model != null && s.clock == null && indoors(s.age(t, now)) < step && inside(s)) step = STEP / 2;
             if (k > 0 && (slow || !EXACT && System.nanoTime() - began > FULL * 1e6)) break;
             if (!EXACT && k >= most || t + step > now + 1e-6) break;
             List<Release> in = new ArrayList<>();

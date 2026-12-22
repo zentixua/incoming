@@ -655,7 +655,13 @@ public final class FarBlasts {
         e.roomBefore = e.room;
         double now = room(e.level, new Vec3(e.x, e.y + LIFT, e.z));
         if (now < Double.POSITIVE_INFINITY) e.room = now;
-        else if (e.room < Double.POSITIVE_INFINITY) e.room = e.room + LET_OUT > e.ballRadius() ? now : e.room + LET_OUT;
+        else if (e.room < Double.POSITIVE_INFINITY) e.room = e.room + LET_OUT > reach(e) ? now : e.room + LET_OUT;
+    }
+
+    /** How far from the burst the ball gets by its law now, m: a room that wide holds nothing of it back. */
+    private static double reach(Event e) {
+        double t = BlastTime.seconds(BlastTime.ticks(), e.born, 1), x = e.model.ballX(t), y = e.model.ballHeight(t) - LIFT, z = e.model.ballZ(t);
+        return e.ballRadius() + Math.sqrt(x * x + y * y + z * z);
     }
 
     /** Room a burst at {@code from} has between closed walls, m ({@link #room(Way)}). */
@@ -683,14 +689,14 @@ public final class FarBlasts {
         return way * k <= room - r ? k : Math.max(0, room - r) / way;
     }
 
-    private static double held(Event e, double r, double law, double x, double y, double z) {
-        return held(r, law, Math.sqrt(x * x + y * y + z * z), e.room);
+    private static double held(Event e, double r, double law, double x, double y, double z, float partial) {
+        return held(r, law, Math.sqrt(x * x + y * y + z * z), room(e, partial));
     }
 
     /** The ball of {@code model} at {@code t} s as its walls leave it: into[0..2] its way from the burst (up: over the ground), m; returns its radius, m. */
     public static double held(CloudModel model, double t, double[] into) {
         double law = model.ballRadius(t), r = law, k = 1, x = model.ballX(t), y = model.ballHeight(t), z = model.ballZ(t);
-        for (Event e : EVENTS) if (e.model == model) { r = within(e, law, 1); k = held(e, r, law, x, y - LIFT, z); break; }
+        for (Event e : EVENTS) if (e.model == model) { r = within(e, law, 1); k = held(e, r, law, x, y - LIFT, z, 1); break; }
         into[0] = x * k;
         into[1] = k == 1 ? y : LIFT + (y - LIFT) * k;
         into[2] = z * k;
@@ -699,8 +705,12 @@ public final class FarBlasts {
 
     /** Radius the walls leave a ball of radius r in the frame, m. */
     private static double within(Event e, double r, float partial) {
-        if (e.room == Double.POSITIVE_INFINITY) return r;
-        return Math.min(r, e.roomBefore < e.room ? e.roomBefore + (e.room - e.roomBefore) * partial : e.room);
+        return Math.min(r, room(e, partial));
+    }
+
+    /** Room the walls leave in the frame, m. */
+    private static double room(Event e, float partial) {
+        return e.roomBefore < e.room && e.room < Double.POSITIVE_INFINITY ? e.roomBefore + (e.room - e.roomBefore) * partial : e.room;
     }
 
     /**
@@ -843,7 +853,7 @@ public final class FarBlasts {
             double law = e.model.ballRadius(t), r = within(e, law, partial);
             if (r > 0) {
                 e.model.emittedLight(t, BB);
-                double held = held(e, r, law, e.model.ballX(t), e.model.ballHeight(t) - LIFT, e.model.ballZ(t)), h = LIFT + (e.model.ballHeight(t) - LIFT) * held;
+                double held = held(e, r, law, e.model.ballX(t), e.model.ballHeight(t) - LIFT, e.model.ballZ(t), partial), h = LIFT + (e.model.ballHeight(t) - LIFT) * held;
                 if (BB[3] > 0) f.light(bx + e.model.ballX(t) * held, by + h, bz + e.model.ballZ(t) * held, r, BB[0], BB[1], BB[2], air, h);
             }
             // the thermal's hot gas — where its smoke is (carried by the wind)
@@ -918,7 +928,7 @@ public final class FarBlasts {
         // The physical flux onto the world and the volumetric smoke are gathered separately and do not depend on this daytime cutoff.
         if (r <= 0 || body <= 0) return;
         // the wind carries the ball with its smoke (CloudModel.ballX): the picture, light and glow — from the same place
-        double held = held(e, r, law, e.model.ballX(s), e.ballHeight(age) - LIFT, e.model.ballZ(s));
+        double held = held(e, r, law, e.model.ballX(s), e.ballHeight(age) - LIFT, e.model.ballZ(s), view.partial());
         bx += e.model.ballX(s) * held;
         bz += e.model.ballZ(s) * held;
         double h = LIFT + (e.ballHeight(age) - LIFT) * held, b = e.brightness(age);

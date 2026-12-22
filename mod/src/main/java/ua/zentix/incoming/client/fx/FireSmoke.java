@@ -68,6 +68,8 @@ public final class FireSmoke {
     double x, y, z, blocks;
     final double start;
     double end = Double.NaN;
+    /** When the client learned of a substation's, smoke clock, s. */
+    private double told;
     /** Flame and hot gas above the source; flame height, m. */
     FirePlume own;
     double flame;
@@ -109,7 +111,7 @@ public final class FireSmoke {
             FireSmoke f = e.getValue();
             BlockPos at = BlockPos.of(e.getLongKey());
             // the news of a fire may come a moment before its block's
-            if (now - f.start < 1) continue;
+            if (now - f.told < 1) continue;
             // client has the chunk: inspect block; restored power or removed substation means oil no longer burns
             if (level.getChunkSource().getChunkNow(at.getX() >> 4, at.getZ() >> 4) != null && !SubstationBlock.out(level.getBlockState(at))) {
                 f.end = now;
@@ -172,6 +174,7 @@ public final class FireSmoke {
         if (OIL_FIRES.containsKey(key)) return;
         double now = SmokeClock.seconds(0);
         FireSmoke f = new FireSmoke(OIL, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 1, now - age);
+        f.told = now;
         f.burn();
         OIL_FIRES.put(key, f);
     }

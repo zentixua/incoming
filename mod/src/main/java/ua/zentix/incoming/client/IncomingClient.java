@@ -620,7 +620,7 @@ public final class IncomingClient {
             });
         }
 
-        /** A state: what burns after a seek is what was told before it. */
+        /** A state, but a recording's snapshot keeps only the last substation's: the others' oil starts anew near the camera. */
         @Override
         public void substationFire(S2C.SubstationFire p) {
             Replay.event("substation", live -> {
