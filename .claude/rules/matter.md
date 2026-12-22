@@ -29,9 +29,10 @@ picture: `docs/design/matter/picture.md`; amounts and sources: `docs/design/matt
   same age (`engine.wave(handle, until, dt)`).
 - `MatterGame.again` starts anew at the present ages: a counted jump (`CountedJump`), Effects OFF and back. Live detonations are read
   again from `ClientNuclear`; a wave past its end comes back as `GroundWave.left`.
-- A joiner's past runs unseen, then fades in: while a cloud is young (`MatterGame.YOUNG`) and in the last `FINE` s in the steps and cells of a live client, for a rise on
-  cells of 2 m ends 18 % higher and coarse cells refined in view stay blocky; the rest on coarse cells in double steps. These frames do not count for the size of the cells (`MatterCost`). One young strike makes the
-  whole step fine: strikes less than 30 s apart over ten minutes take about 2400 unseen frames, not 600. The live height itself depends on the eye's distance (300 m against 90: 6 % at 15 s); its first matter waits up to `PATIENCE` for the chunks round the eye.
+- A joiner's past runs unseen, then fades in: while a cloud is young (`MatterGame.YOUNG`) in the steps and cells of a live client, for a rise on
+  cells of 2 m ends 18 % higher; the rest on coarse cells in double steps. These frames do not count for the size of the cells (`MatterCost`). One young strike makes the
+  whole step fine. Fine steps go on only while they run `PACE` times faster than real time (`keepsUp`): a step takes 9-33 ms on an RTX 4060
+  laptop, and a card that cannot catch up would never show the cloud; it gets the coarse past, and one that is `hopeless` even so lets it go. The live height itself depends on the eye's distance (300 m against 90: 6 % at 15 s); its first matter waits up to `PATIENCE` for the chunks round the eye.
 - Every random choice comes from the event's seed: clients agree without messages.
 
 ## Ground

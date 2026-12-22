@@ -41,11 +41,11 @@ final class LabScenes {
     /**
      * A joiner against a client that saw the strike: {@code age=30,300}, {@code weapon}, {@code only=0} the client, {@code 1} the joiner. The
      * joiner's past runs as {@code MatterGame} runs it, anew for each age: as live while the cloud is young ({@code young} s) and in its last
-     * {@code fine} s, on coarse cells in double steps between.
+     * {@code fine} s (0), on coarse cells in double steps between.
      */
     static void late(File out, Map<String, String> set) throws Exception {
         String weapon = set.getOrDefault("weapon", "shahed"); Ground ground = Ground.valueOf(set.getOrDefault("ground", "turf").toUpperCase(Locale.ROOT));
-        String[] ages = set.getOrDefault("age", "30").split(","); float young = f(set, "young", (float) MatterGame.YOUNG), fine = f(set, "fine", (float) MatterGame.FINE);
+        String[] ages = set.getOrDefault("age", "30").split(","); float young = f(set, "young", (float) MatterGame.YOUNG), fine = f(set, "fine", 0);
         for (int kind = 0; kind < 2; kind++) {
             if (set.containsKey("only") && f(set, "only", 0) != kind) continue;
             MatterLab lab = null; MatterSource source = strike(weapon, ground);

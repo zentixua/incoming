@@ -60,7 +60,7 @@ dust and the grains it belongs to.
 `MatterGame` turns the game's events into sources: strikes (with the weapon's speed for its fuel), water strikes, buried bombs, bomb entries, vents,
 collapses, fires one second at a time (they follow extinguishing and power), and the share of a launch the ground takes. A motor's trail in the air
 stays the trail ribbon: kilometres of a metre-wide trail would take the bricks of every cloud near the eye. An event met
-up to 2 s late gives at once what it has missed. An older one plays its past unseen: a cloud's first 30 s and the last 3 s before now on the cells the eye will see, the rest on coarse ones: one that comes while that past still runs
+up to 2 s late gives at once what it has missed. An older one plays its past unseen, a cloud's first 30 s as live where the card can keep up, the rest on coarse cells: one that comes while that past still runs
 begins it again, one that comes after it, beside matter already shown, gives only what is left of it.
 
 What a strike throws stays on its side of the walls. A ball that rises from its burst stops under a roof (`Release.held`) and goes on once the

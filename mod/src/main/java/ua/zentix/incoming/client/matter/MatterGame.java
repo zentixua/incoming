@@ -317,16 +317,23 @@ public final class MatterGame {
 
     static boolean young(double age) { return age > -2 * STEP && age < YOUNG; }
 
-    /** Last part of an unseen past that runs on the cells the eye will see, s (est.: a strike's own motion makes its shape anew in it).
-     * Refined only as it comes into view, a cloud would keep the blocks of the coarse cells. */
-    static final double FINE = 3;
+    /** Fine steps of an unseen past must run this many times faster than real time, and no longer than this, s of real time. */
+    private static final double PACE = 5, LONGEST = 10;
 
-    /** Whether a step of the past, {@code left} s before now, runs on coarse cells; {@code young}: a cloud is young in it. */
-    static boolean coarse(double left, boolean young) { return !young && left > FINE; }
+    /** Whether fine steps are worth it after {@code real} s of real time brought the past {@code gained} s on. The first second tells the pace. */
+    static boolean keepsUp(double real, double gained) { return real < 1 || real < LONGEST && gained >= PACE * real; }
 
-    /** Age from which an event first met at {@code age} gives its matter, s. */
+    /** Whether a past is let go: after half a minute it still comes on hardly faster than the clock, and no cloud would ever be shown. */
+    static boolean hopeless(double real, double gained) { return real > 30 && gained < 2 * real; }
+
+    /** When the unseen past began, ns of real time, and the engine's time then; {@code rough}: fine steps were given up for it. */
+    private static long pastSince;
+    private static double pastFrom;
+    private static boolean rough;
+
     private static boolean inside(Strike s) { return blocks.walls(s.at.x - originX, s.at.y, s.at.z - originZ) >= MatterBlocks.INSIDE; }
 
+    /** Age from which an event first met at {@code age} gives its matter, s. */
     static double from(double age) { return age > LATE ? age : 0; }
 
     /** Brings the matter to this frame's moment. */
@@ -351,16 +358,19 @@ public final class MatterGame {
             double first = now;
             for (Strike s : STRIKES) first = Math.min(first, now - s.age(now, now));
             start = Math.max(first, now - PAST) - engine.end(); past = now - first > 1;
+            pastSince = System.nanoTime(); pastFrom = engine.end(); rough = false;
         }
         blocks.frame(level, originX, originZ, eye);
         engine.eye((float) (eye.x - originX), (float) eye.y, (float) (eye.z - originZ));
         // a joiner's past runs unseen, a few steps a frame; a stall of the game is let go instead
-        if (past && now - start - engine.end() < 2 * STEP) past = false;
+        double real = (System.nanoTime() - pastSince) / 1e9, gained = engine.end() - pastFrom;
+        if (past && !EXACT) rough |= !keepsUp(real, gained);
+        if (past && (now - start - engine.end() < 2 * STEP || !EXACT && hopeless(real, gained))) past = false;
         else if (!past && now - start - engine.end() > 1 && !EXACT) start = now - engine.end() - STEP;
         engine.law.angle = MatterPass.cost().angle(MatterCost.Level.now()); int most = past ? 10 : MOST; float step;
         shown = past ? 0 : Math.min(1, shown + (float) Math.max(0, now - lastNow)); lastNow = now;
         for (int k = 0; ; k++) {
-            double t = start + engine.end(); boolean coarse = past && coarse(now - t, STRIKES.stream().anyMatch(s -> young(s.age(t, now))));
+            double t = start + engine.end(); boolean coarse = past && (rough || STRIKES.stream().noneMatch(s -> young(s.age(t, now))));
             engine.law.finest = coarse ? 2 : 0; step = coarse ? 2 * STEP : STEP;
             if (!EXACT && k >= (past && !coarse ? most / 2 : most) || t + step > now + 1e-6) break;
             List<Release> in = new ArrayList<>();

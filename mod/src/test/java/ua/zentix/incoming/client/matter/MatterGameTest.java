@@ -32,10 +32,11 @@ class MatterGameTest {
         assertFalse(MatterGame.young(30)); assertFalse(MatterGame.young(-1));
     }
 
-    /** What comes into view was solved on the cells the eye sees; refined only then, it stays blocky. */
+    /** On a slow card fine steps would take longer than the time they catch up: the cloud would never be shown. */
     @Test
-    void thePastEndsOnTheCellsOfTheEye() {
-        assertTrue(MatterGame.coarse(10, false)); assertFalse(MatterGame.coarse(10, true));
-        assertFalse(MatterGame.coarse(MatterGame.FINE, false)); assertFalse(MatterGame.coarse(MatterGame.STEP, false));
+    void aSlowCardGivesUpFineStepsOfThePast() {
+        assertTrue(MatterGame.keepsUp(.9, 0)); assertFalse(MatterGame.keepsUp(1.1, 1));
+        assertTrue(MatterGame.keepsUp(5, 30)); assertFalse(MatterGame.keepsUp(11, 1000));
+        assertFalse(MatterGame.hopeless(29, 0)); assertTrue(MatterGame.hopeless(31, 31)); assertFalse(MatterGame.hopeless(40, 400));
     }
 }
