@@ -32,6 +32,12 @@ public record GroundWave(double[] r, double[] arrival, double[] duration, double
     static final int NODES = 48;
     /** No wave weaker than this lifts seen dust, psi: the search for its reach starts here. */
     private static final double WEAKEST_PSI = 0.1;
+    /**
+     * Share of the entrainment law's dust a conventional wave leaves in the air (est.). The law is held to winds of a second and more; behind a
+     * conventional front they last hundredths of one, and most of what they stir falls back. Whole, it gave ten times the dust of the burst
+     * itself, a bright floor that footage of strikes on sand does not show: there the main mass is the burst's.
+     */
+    private static final double SHORT = 0.2;
 
     /** Wave of {@code tnt} kg TNT at {@code hob} m above the ground, from {@code inner} m (the crater's edge) out. */
     static GroundWave chemical(double tnt, double hob, double inner) {
@@ -41,7 +47,7 @@ public record GroundWave(double[] r, double[] arrival, double[] duration, double
         return build(hob, kt, Math.max(inner, GroundDust.INNER), outer, (g, r) -> {
             if (g.surface == null) return null;
             DustModel.Column c = DustModel.chemical(r, hob, kt, ball, g.surface);
-            if (g != Ground.TURF) return new Node(c.mass(), c);
+            if (g != Ground.TURF) return new Node(SHORT * c.mass(), c);
             // grass gives a little of the soil it held, by how hard the front tears it
             double tears = BlastLitter.tearing(front, r, hob);
             double torn = tears > 0 ? tears * Math.min(Ground.TORN, DustModel.chemical(r, hob, kt, ball, DustModel.Surface.FIELD).mass()) : 0;

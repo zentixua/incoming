@@ -53,8 +53,9 @@ float depth(vec3 p, vec3 d, int L, int PER, int N, float reach) {
 void main() {
     int g = int(gl_WorkGroupID.x), bi = list[OFS + g / 2]; ivec3 q = ivec3(gl_LocalInvocationID) + ivec3(0, 0, 5 * (g & 1));
     int L = br[bi].org.w; vec3 h = CELL[L], c = vec3(q) * 2. - 1.; float m = 0.;
-    for (int i = 0; i < 8; i++) { int b = bi; vec3 x = c + (vec3(oct(i)) * 2. - 1.) * 1.5; if (locate(b, x)) { m = max(m, dense((vec3(br[b].base.xyz) + 1. + x) / SZ)); } }
-    READ(8);
+    // the cells that touch the node and those a cell farther: a layer one cell thick is matter too
+    for (int i = 0; i < 16; i++) { int b = bi; vec3 x = c + (vec3(oct(i & 7)) * 2. - 1.) * (i < 8 ? .5 : 1.5); if (locate(b, x)) { m = max(m, dense((vec3(br[b].base.xyz) + 1. + x) / SZ)); } }
+    READ(32);
     for (int i = 0; i < 8; i++) { vec3 o = vec3(oct(i)); if (all(lessThan(c - 2., (o + 1.) * 8.)) && all(greaterThan(c + 2., o * 8.))) atomicMax(seen[bi * 8 + i], floatBitsToUint(m)); }
     // a node inside blocks answers for the air beside it
     vec3 p = c;
