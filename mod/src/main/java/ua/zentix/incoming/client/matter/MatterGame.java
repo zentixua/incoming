@@ -336,14 +336,15 @@ public final class MatterGame {
         return true;
     }
 
-    /** Seconds in which a cloud finds its height. Its rise depends on the size of the cells (2 m instead of 1: 18 % higher after 30 s), so this
-     * much of a joiner's past is computed as the client that saw it did; the rest on coarse cells. */
-    static final double YOUNG = 30;
+    /** Seconds in which a cloud finds its height. Its rise depends on the size of the cells (2 m instead of 1: 18 % higher after 30 s) for as long as it goes on. With this
+     * much of a joiner's past computed as the client that saw it did, its middle keeps the live height within .2 % to 300 s (with 30 s: 3 % too high at 60 s),
+     * and it takes the card no longer than coarse cells, whose bricks are nearly as many. */
+    static final double YOUNG = 90;
 
     static boolean young(double age) { return age > -2 * STEP && age < YOUNG; }
 
     /** Fine steps of an unseen past must run this many times faster than the clock, and no longer than this, s. */
-    private static final double PACE = 3, LONGEST = YOUNG / PACE;
+    private static final double PACE = 3, LONGEST = 10;
 
     /** Whether fine steps are worth it after {@code spent} s of the clock brought the past {@code gained} s on. The first seconds, with the steps of a frame still growing, tell the pace. */
     static boolean keepsUp(double spent, double gained) { return spent < 3 || spent < LONGEST && gained >= PACE * spent; }

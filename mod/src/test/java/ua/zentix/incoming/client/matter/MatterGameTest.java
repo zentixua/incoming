@@ -28,8 +28,8 @@ class MatterGameTest {
     /** A joiner sees the height the others see: the rise is computed as theirs, from the step in which the event begins. */
     @Test
     void theRiseOfACloudIsYoung() {
-        assertTrue(MatterGame.young(-MatterGame.STEP)); assertTrue(MatterGame.young(0)); assertTrue(MatterGame.young(29.9));
-        assertFalse(MatterGame.young(30)); assertFalse(MatterGame.young(-1));
+        assertTrue(MatterGame.young(-MatterGame.STEP)); assertTrue(MatterGame.young(0)); assertTrue(MatterGame.young(89.9));
+        assertFalse(MatterGame.young(90)); assertFalse(MatterGame.young(-1));
     }
 
     /** On a slow card fine steps would take longer than the time they catch up: the cloud would never be shown. */

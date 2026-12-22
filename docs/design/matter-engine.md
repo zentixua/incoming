@@ -26,7 +26,7 @@ What removes each failure:
   pile without bound.
 - **Raid cost.** The transports take steps of a few cells, the number of cells has a hard budget, and the budget coarsens the
   cells, which lengthens what a step may cross. Only violent moments are cut into shorter steps.
-- **Catch-up.** The first 30 s of a cloud, which decide its height, run for a late joiner as they ran live; the rest of its past runs on
+- **Catch-up.** The first 90 s of a cloud, which decide its height, run for a late joiner as they ran live; the rest of its past runs on
   coarse cells, never in long steps on fine ones: the split transport is exact while
   the flow deforms a cell's air by less than itself in a step (measured: exact to CFL 2, ×9 wrong at CFL 20).
 - **Soap at range** came from cells sized by the distance to the eye while the matter was small. Here the cell follows
@@ -110,7 +110,7 @@ flows through it. Distant terrain without blocks gives the ground height. Doors 
 ## 7. All players, late join, replay
 The server already sends events with seed, place and time; that is all the engine needs, and nothing new is simulated on
 the server. The same events, wind and blocks give nearly the same picture; it is not equal bit for bit and need not be. A
-joiner or a replay seek runs the past of the live events, a cloud's first 30 s as live and the rest in long steps on
+joiner or a replay seek runs the past of the live events, a cloud's first 90 s as live and the rest in long steps on
 coarser cells, then refines: about 10⁸ cell-steps
 for ten minutes of a cloud. Of an older nuclear wave the dust its settling law leaves (`GroundWave.left`) is put into
 the air at once where the wind has taken it, and of the fires only the last ten minutes of smoke: the haze farther downwind is missing
@@ -131,7 +131,8 @@ In the game (`INCOMING_MATTER=exact`, 512 bricks, CPU renderer; m² of extinctio
 - pit 6 m deep downwind of a missile on dry earth: dust stands in it from the first second, 200-330 m² in 720 m³ to 9 s
   (0.28-0.45 1/m), while the air over it swings between 0.45 and 2.0 1/m;
 - hill 20 m high: 77 m² before it after 1 s, no soot behind it at any time;
-- a joiner's cloud 30 s old is the live one; at 45 s its middle is 117.2 m high against 115.5, totals within 0.3 %.
+- a joiner's cloud (Shahed-136, 90 m away, RTX 4060 Laptop) up to 90 s old is the live one; at 100, 200 and 300 s its middle is 173.5, 208.8 and 221.8 m
+  high against 173.5, 208.5 and 221.4, its spread and the totals of soot and fine dust within 1.5 %.
 
 ![walls](matter/walls-game.jpg)
 
