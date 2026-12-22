@@ -83,7 +83,8 @@ speed would cross more than about four of the finest cells is cut into up to six
 **Causes** give whole amounts for the step. A first pass sums the weights of the open cells a cause reaches in sight of its
 middle, a second shares the amounts by them, so a step adds exactly its amounts at any cell size and nothing behind a wall.
 A cell looks for walls only below the height over which every brick the cause reaches is open air (`Brick.clear`, `Touch.clear`): on
-open ground the lines of sight cross 28 times fewer cells, with the same answer to the bit.
+open ground the lines of sight cross 28 times fewer cells. The answer is that of the full look but for two rare cases: a look of more than 96
+faces, which gives up and counts as seen, now starts nearer and finds the wall; and a line exactly through a cell's edge may take the other side.
 A blast wave's dust comes from a map of the ground under open sky (height, kind) taken when the wave starts.
 
 ## 5. Blocks

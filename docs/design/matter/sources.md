@@ -56,7 +56,7 @@ map: the first surface under open sky and what a square metre of it gives.
 
 The solver carries six kinds of matter and the dust's colour in two volumes that move in one pass: soot, fine and coarse dust with the heat;
 mist (white: spray, snow), thrown grains (`Amounts.grains`: soil and drops, falling at 5 m/s and pulling the air down by their weight, 0.3 m of extinction to the air's (est.)), and the red and blue of the dust, each times
-its extinction, so clouds of different ground mix as their matter does (presentation: green is their geometric mean). Colour falls with the coarse
+its extinction, so clouds of different ground mix as their matter does (presentation: green is their plain mean). Colour falls with the coarse
 dust and the grains it belongs to.
 
 `MatterGame` turns the game's events into sources: strikes (with the weapon's speed for its fuel), water strikes, buried bombs, bomb entries, vents,

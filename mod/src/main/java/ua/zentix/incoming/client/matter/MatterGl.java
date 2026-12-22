@@ -126,7 +126,8 @@ final class MatterGl {
     static int volume(int format, int x, int y, int z, boolean linear) { return volume(format, x, y, z, linear, 1); }
 
     static int volume(int format, int x, int y, int z, boolean linear, int mips) {
-        int t = texture(GL11C.glGenTextures(), format, (long) x * y * z);
+        long cells = 0; for (int i = 0; i < mips; i++) cells += (long) Math.max(x >> i, 1) * Math.max(y >> i, 1) * Math.max(z >> i, 1);
+        int t = texture(GL11C.glGenTextures(), format, cells);
         GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, t);
         GL42C.glTexStorage3D(GL12C.GL_TEXTURE_3D, mips, format, x, y, z);
         int f = linear ? GL11C.GL_LINEAR : GL11C.GL_NEAREST;
