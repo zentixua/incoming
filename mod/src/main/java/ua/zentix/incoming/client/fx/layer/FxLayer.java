@@ -450,6 +450,7 @@ public final class FxLayer {
             // frame mushrooms
             PallPass.bindFront(s, front, pallDrawn, atlas);
             SceneDepth.bindSee(s);
+            MatterPass.bindFront(s);
             light.turnOnLightLayer();
             s.safeGetUniform("FxFogColor").set(FOG.color[0], FOG.color[1], FOG.color[2], FOG.color[3]);
             s.safeGetUniform("FxScene").set(scene >= 0 ? 1f : 0f);

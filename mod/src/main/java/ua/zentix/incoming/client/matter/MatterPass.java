@@ -1,9 +1,12 @@
 package ua.zentix.incoming.client.matter;
 
 import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.shaders.ProgramManager;
+import com.mojang.blaze3d.shaders.Uniform;
 import com.mojang.blaze3d.vertex.BufferUploader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -20,6 +23,7 @@ import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.far.FarView;
 import ua.zentix.incoming.client.far.Sight;
 import ua.zentix.incoming.client.fx.ClientAir;
+import ua.zentix.incoming.client.fx.layer.Empty3D;
 import ua.zentix.incoming.client.fx.layer.OpenAir;
 import ua.zentix.incoming.client.nuclear.MushroomField;
 import ua.zentix.incoming.client.nuclear.NukePall;
@@ -47,6 +51,24 @@ public final class MatterPass {
     /** The engine cannot run here. */
     static boolean failed() { return failed; }
 
+    /** Texture unit of the matter's front volume in the layer's programs, past the cached ones as {@code OpenAir}'s. */
+    private static final int FRONT_UNIT = 19;
+    private static boolean drawn;
+
+    /** The matter in front of a depth to the layer's quads ({@code matter_front.glsl}); call before the program draws. */
+    public static void bindFront(ShaderInstance s) {
+        boolean on = drawn && wants() && screen != null;
+        s.safeGetUniform("MatterFrontOn").set(on ? MatterGame.shown : 0f);
+        int unit = GlStateManager._getActiveTexture();
+        GlStateManager._activeTexture(GL13.GL_TEXTURE0 + FRONT_UNIT);
+        GL11.glBindTexture(GL12.GL_TEXTURE_3D, on ? screen.front() : Empty3D.texture());
+        GlStateManager._activeTexture(unit);
+        int program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
+        ProgramManager.glUseProgram(s.getId());
+        Uniform.uploadInteger(Uniform.glGetUniformLocation(s.getId(), "MatterFront"), FRONT_UNIT);
+        ProgramManager.glUseProgram(program);
+    }
+
     public static boolean wants() { return !failed && MatterGame.wants(); }
 
     /**
@@ -56,6 +78,7 @@ public final class MatterPass {
      * @param far   colour of the world's fog: what distance fades to
      */
     public static void draw(ClientLevel level, int scene, int glass, int pall, Matrix4f viewProjection, Vec3 eye, float partial, float[] far) {
+        drawn = false;
         if (failed || scene < 0) return;
         if (!GL.getCapabilities().OpenGL43) { failed = true; Incoming.LOG.warn("[matter] needs OpenGL 4.3"); return; }
         int unit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE), program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM), unpack = GL11.glGetInteger(GL11.GL_UNPACK_ALIGNMENT);
@@ -93,6 +116,7 @@ public final class MatterPass {
             was.set(viewProjection); wasEye = eye;
             GL42.glMemoryBarrier(GL42.GL_TEXTURE_FETCH_BARRIER_BIT);
             lay();
+            drawn = true;
             tell(e);
         } catch (RuntimeException x) {
             failed = true; Incoming.LOG.error("[matter] off", x);

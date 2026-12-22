@@ -53,8 +53,15 @@ sun and in its creases.
 - An empty place beside matter costs one read: a node knows the densest matter two cells around, and the ray skips them.
 - New pixels start from their neighbours, not from noise.
 - The composite weighs the four rays by the surface behind them, only as far as the matter reaches that surface.
+- The game's layer quads stand among the matter: `fx.fsh` reads the front volume at their depth (`MatterPass.bindFront`,
+  `matter_front.glsl`), so a trail behind the cloud is hidden and one in it fades.
 - The shadow takes only light the surface has from the open sky (`Behind.open`, in the game `OpenAir`): nothing in a room, and
   lamps keep theirs.
+
+## Pictures
+Strike at 1 s, 4 s in low sun, 2 s at night with a fire inside, 6 s: ![strike](m2-strike.jpg)
+House, 50 kg, 2 s, from 40 m and at the pit: ![house](m2-house.jpg)
+A Shahed's burst in the game at 1.2 s; left, without the front volume in the layer's quads: ![game](m2-game.jpg)
 
 ## Cost
 Texture reads, counted by `check count=1` (strike of 150 kg, 210-300 bricks):
