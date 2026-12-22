@@ -51,9 +51,6 @@ public final class MatterGame {
     /** Checks: every step is taken and waited for, however slow the frame. */
     private static final boolean EXACT = Boolean.getBoolean("incoming.matter.exact");
 
-    /** Checks: steps are being taken; the sandbox's server waits, or its clock runs away from a slow renderer. */
-    public static volatile boolean stepping;
-
     private static final class Strike {
         final MatterSource source; final @Nullable CloudModel model; final Vec3 at; final double ground; final long born, seed; boolean waved;
         Strike(MatterSource source, @Nullable CloudModel model, Vec3 at, double ground, long born, long seed) { this.source = source; this.model = model; this.at = at; this.ground = ground; this.born = born; this.seed = seed; }
@@ -155,6 +152,9 @@ public final class MatterGame {
         blocks = null; ClientGas.close();
     }
 
+    /** Checks: matter is there and every step of it is taken, however slow: the sandbox moves the game by frames. */
+    public static boolean exact() { return EXACT && wants(); }
+
     static boolean wants() { return ON && (!STRIKES.isEmpty() || engine != null && engine.bricksInUse() > 0); }
 
     private static final double[] LIGHT = new double[4];
@@ -174,7 +174,6 @@ public final class MatterGame {
 
     /** Brings the matter to this frame's moment. */
     static void advance(ClientLevel level, Vec3 eye, float partial) {
-        stepping = EXACT;
         double now = TickTime.at(BlastTime.ticks(), partial) / 20;
         // never while an event waits for its first matter (a fall, a delay): it would wait for ever
         if (engine == null || idle) {

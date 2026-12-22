@@ -66,6 +66,12 @@ void main() {
             }
             vec3 at_ = atlas(bb, x); vec4 a = textureLod(S, at_, 0.), a2 = textureLod(S2, at_, 0.); float e = a.x + a.y + a.z + a2.x + a2.y; READ(2); if (e * cell < 1e-5) { st = min(st * 1.6, cell); continue; }
             vec4 li = textureLod(LIGHT, lc, 0.); READ(1);
+            // the light is known at places two cells apart: in dense matter the face the ray sees has that of the air before it, not of the dark inside
+            if (li.z * cell > .5 && T > .05) {
+                vec4 o = textureLod(LIGHT, nodeAt(bb, clamp(c - d * 1.5 * CELL[br[bb].org.w].x / CELL[br[bb].org.w], -1., 17.)), 0.); READ(1);
+                float in_ = -log(T), k = smoothstep(.5, 1.5, li.z * cell);
+                li.x = mix(li.x, min(li.x, o.x + in_), k); li.yw = mix(li.yw, max(li.yw, o.yw * exp(-.42 * in_)), k);
+            }
             wide = cell * clamp(.3 / (max(li.z, e) * cell), mix(1., LONG, smoothstep(.01, .12, e / max(li.z, e))), 2.5);
 #ifndef FRONT
             // one phase of the detail a sample, by its share: the past averages them, and only for a moment (two mixed blur)
