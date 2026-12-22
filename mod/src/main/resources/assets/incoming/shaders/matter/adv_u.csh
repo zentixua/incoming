@@ -5,7 +5,7 @@
 layout(rgba16f, binding = 0) uniform writeonly image3D O;
 layout(binding = 2) uniform sampler3D PHI;
 uniform int MODE;
-vec3 k;
+vec3 k = vec3(0);
 vec3 trace(vec3 p, float s) { vec3 v = velAt(U, bi, p); v = velAt(U, bi, p - .5 * s * k * v); return clamp(p - s * k * v, p - 14., p + 14.); }
 void main() {
     cell(); k = DT / CELL[br[bi].org.w];

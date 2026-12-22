@@ -74,6 +74,8 @@ public final class MatterEngine {
     /** Sums of the last reading over the finest cells: soot, dust, coarse dust, heat; for checks. */
     public final double[] totals = new double[4];
     public double worstDivergence, topSpeed;
+    /** Mean height of soot and fine dust over the ground, m. */
+    public double height;
     /** Cells that hold no number. */
     public long broken;
     /** Highest finest-level brick with matter, for checks. */
@@ -409,7 +411,7 @@ public final class MatterEngine {
 
     /** Neighbours where matter comes near a side, fewer where a brick has nothing to show. */
     private void act(IntBuffer d, int[] born) {
-        java.util.Arrays.fill(totals, 0); worstDivergence = 0; topSpeed = 0; broken = 0; top = -1e9f;
+        java.util.Arrays.fill(totals, 0); worstDivergence = 0; topSpeed = 0; broken = 0; height = 0; top = -1e9f;
         List<Brick> now = new ArrayList<>();
         for (Brick b : grid.at) if (b != null && b.born == born[b.slot]) now.add(b);
         now.sort(java.util.Comparator.comparingInt(b -> -b.level));
@@ -417,7 +419,7 @@ public final class MatterEngine {
         for (Brick b : now) {
             int i = b.slot * STAT;
             float tau = (d.get(i) & 0xffffffffL) / 1e5f, heat = (d.get(i + 1) & 0xffffffffL) / 1e4f, fine = (d.get(i + 3) & 0xffffffffL) / 1e5f;
-            int sides = d.get(i + 2); broken += d.get(i + 10);
+            int sides = d.get(i + 2); broken += d.get(i + 10); height += (d.get(i + 11) & 0xffffffffL) / 10.;
             for (int k = 0; k < 4; k++) totals[k] += (d.get(i + 4 + k) & 0xffffffffL) / 1000.;
             if (b.kids == 0) {
                 worstDivergence = Math.max(worstDivergence, (d.get(i + 8) & 0xffffffffL) / 1e4); topSpeed = Math.max(topSpeed, (d.get(i + 9) & 0xffffffffL) / 100.);
@@ -437,6 +439,7 @@ public final class MatterEngine {
                 }
             if (b.idle > 10 || b.smooth > (grid.freeSlots() < grid.slots / 5 ? 4 : 20) && b.level < MatterGrid.LEVELS - 1) gone.add(b);
         }
+        height /= Math.max(totals[0] + totals[1], 1e-9);
         Collections.reverse(gone);  // finest first
         for (Brick b : gone) if (grid.loose(b)) grid.drop(b);
     }

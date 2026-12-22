@@ -6,9 +6,9 @@ layout(binding = 2) uniform sampler3D S;
 struct Stat { uint tau, stir, sides, fine, sum[4], div, speed, x0, x1; };
 layout(std430, binding = 3) buffer Stats { Stat st[]; };
 uniform vec4 EPS;       // optical depth of a cell that counts, heat that counts, cells of margin
-shared uint gT, gS, gD, gF, gV, gW; shared uint gQ[4];
+shared uint gT, gS, gD, gF, gV, gW; shared uint gQ[4]; shared uint gH;
 void main() {
-    if (gl_LocalInvocationIndex == 0u) { gT = 0u; gS = 0u; gD = 0u; gF = 0u; gV = 0u; gW = 0u; gQ[0] = 0u; gQ[1] = 0u; gQ[2] = 0u; gQ[3] = 0u; }
+    if (gl_LocalInvocationIndex == 0u) { gT = 0u; gS = 0u; gD = 0u; gF = 0u; gV = 0u; gW = 0u; gQ[0] = 0u; gQ[1] = 0u; gQ[2] = 0u; gQ[3] = 0u; gH = 0u; }
     barrier();
     cell(); vec3 h = CELL[br[bi].org.w]; vec4 s = texelFetch(S, tex(bi, c), 0), u = texelFetch(U, tex(bi, c), 0), a = texelFetch(A, tex(bi, c), 0);
     const ivec3 X = ivec3(1, 0, 0), Y = ivec3(0, 1, 0), Z = ivec3(0, 0, 1);
@@ -26,10 +26,11 @@ void main() {
     }
     ivec3 o = oct(int(gl_WorkGroupID.x & 7u)); int L = br[bi].org.w; if (L > 0 && RAT[L - 1].y < 1.5) o.y = 0;
     bool covered = L > 0 && br[bi].child[o.x + 2 * o.y + 4 * o.z] >= 0;       // finer bricks hold it: counted there
+    if (!covered) atomicAdd(gH, uint((s.x + s.y) * h.x * h.y * h.z * clamp(pos(bi, vec3(c) + .5).y - WIND.y, 0., 4e3) * 10.));   // height of the matter
     if (!covered) for (int i = 0; i < 4; i++) atomicAdd(gQ[i], uint(abs(s[i]) * h.x * h.y * h.z * 1000. + .5));
     barrier();
     if (gl_LocalInvocationIndex == 0u) {
-        atomicMax(st[bi].tau, gT); atomicMax(st[bi].stir, gS); atomicOr(st[bi].sides, gD); atomicMax(st[bi].fine, gF); atomicMax(st[bi].div, gV); atomicMax(st[bi].speed, gW);
+        atomicMax(st[bi].tau, gT); atomicMax(st[bi].stir, gS); atomicOr(st[bi].sides, gD); atomicMax(st[bi].fine, gF); atomicMax(st[bi].div, gV); atomicMax(st[bi].speed, gW); atomicAdd(st[bi].x1, gH);
         for (int i = 0; i < 4; i++) atomicAdd(st[bi].sum[i], gQ[i]);
     }
 }

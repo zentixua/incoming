@@ -8,7 +8,7 @@ layout(binding = 2) uniform sampler3D S;    // soot, fine dust, coarse dust: ext
 uniform int AX, SEED;
 uniform ivec3 DONE;                         // axes already passed
 uniform vec4 LAW;                           // fall speed of coarse dust m/s, stable air 1/s2, cooling
-ivec3 E; vec3 k;
+ivec3 E = ivec3(0); vec3 k = vec3(0);
 void place(inout int b, inout ivec3 q) {    // the cell, or the parent cell where the level ends
     if (find(b, q)) return;
     for (int i = 0; i < 7; i++) {
@@ -56,7 +56,7 @@ vec4 flux(ivec3 q) {                        // through the low face of q along A
 // Flux through the face between this cell and its neighbour on side sd (-1, 1): where the neighbour is held by finer bricks, the
 // sum of what they pass, computed as they compute it, so nothing is lost or made at the edge of a level.
 int kidAt(int b, ivec3 f) { ivec3 o = f >> 4; return br[b].child[o.x + 2 * o.y + 4 * o.z]; }
-bool covered;                               // finer bricks hold this cell: it is overwritten by their average after the step
+bool covered = false;                               // finer bricks hold this cell: it is overwritten by their average after the step
 vec4 face(int sd) {
     ivec3 q = sd < 0 ? c : c + E, n = c + sd * E; int b = bi, L = br[bi].org.w;
     if (L > 0 && !covered && find(b, n)) {
