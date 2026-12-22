@@ -26,7 +26,8 @@ What removes each failure:
   pile without bound.
 - **Raid cost.** The transports take steps of a few cells, the number of cells has a hard budget, and the budget coarsens the
   cells, which lengthens what a step may cross. Only violent moments are cut into shorter steps.
-- **Catch-up.** A late joiner's past runs on coarse cells, never in long steps on fine ones: the split transport is exact while
+- **Catch-up.** The first 30 s of a cloud, which decide its height, run for a late joiner as they ran live; the rest of its past runs on
+  coarse cells, never in long steps on fine ones: the split transport is exact while
   the flow deforms a cell's air by less than itself in a step (measured: exact to CFL 2, ×9 wrong at CFL 20).
 - **Soap at range** came from cells sized by the distance to the eye while the matter was small. Here the cell follows
   the matter's own scale; the eye may only coarsen it below what a pixel shows.
@@ -109,7 +110,8 @@ flows through it. Distant terrain without blocks gives the ground height. Doors 
 ## 7. All players, late join, replay
 The server already sends events with seed, place and time; that is all the engine needs, and nothing new is simulated on
 the server. The same events, wind and blocks give nearly the same picture; it is not equal bit for bit and need not be. A
-joiner or a replay seek runs the past of the live events in long steps on coarser cells, then refines: about 10⁸ cell-steps
+joiner or a replay seek runs the past of the live events, a cloud's first 30 s as live and the rest in long steps on
+coarser cells, then refines: about 10⁸ cell-steps
 for ten minutes of a cloud. Of an older nuclear wave the dust its settling law leaves (`GroundWave.left`) is put into
 the air at once where the wind has taken it, and of the fires only the last ten minutes of smoke: the haze farther downwind is missing
 for that player. A slept night and a change of the Effects setting start the engine anew the same way. An event out of range is caught up in the same way when the player comes near.
@@ -121,6 +123,17 @@ llvmpipe, 1.0-1.25 m cells, no noise added, guessed source numbers:
 - matter and heat totals stay constant to 0.1 % over 9 s (only heat spent on stable air and dust settled change);
 - 50 kg beside two houses with a pit: dust climbs over and round the houses, stays in the pit longest (0.15-0.23 1/m
   against 0.03-0.07 outside), and does not grow in the closed house after the wave.
+
+In the game (`INCOMING_MATTER=exact`, 512 bricks, CPU renderer; m² of extinction inside a box, wind of the scene):
+- closed house: soot, dust and mist in the room 0 from 0 to 10 s, with up to 1080 m² at its wall;
+- open door: 20 m² in the room of 384 m³ after 1 s, 60 after 4 s, 56 after 10 s;
+- wall broken at 6 s: 0 before, 0.007 m² at 7 s, 1.2 at 14 s: the smoke comes in only as fast as air passes the hole;
+- pit 6 m deep downwind of a missile on dry earth: dust stands in it from the first second, 200-330 m² in 720 m³ to 9 s
+  (0.28-0.45 1/m), while the air over it swings between 0.45 and 2.0 1/m;
+- hill 20 m high: 77 m² before it after 1 s, no soot behind it at any time;
+- a joiner's cloud 30 s old is the live one; at 45 s its middle is 117.2 m high against 115.5, totals within 0.3 %.
+
+![walls](matter/walls-game.jpg)
 
 Not shown yet, so tested by the probe: nested levels, old smoke at coarse cells, near detail, real GPU time.
 

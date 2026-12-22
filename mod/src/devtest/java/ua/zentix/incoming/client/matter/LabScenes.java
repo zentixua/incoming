@@ -39,8 +39,8 @@ final class LabScenes {
     }
 
     /**
-     * A joiner against a client that saw the strike: {@code age=30,300}, {@code weapon}. The joiner's past runs on coarse cells in double
-     * steps, as {@code MatterGame} runs it; both are measured at each age.
+     * A joiner against a client that saw the strike: {@code age=30,300}, {@code weapon}. The joiner's past runs as {@code MatterGame} runs it:
+     * as live while the cloud is young, then on coarse cells in double steps; both are measured at each age.
      */
     static void late(File out, Map<String, String> set) throws Exception {
         String weapon = set.getOrDefault("weapon", "shahed"); Ground ground = Ground.valueOf(set.getOrDefault("ground", "turf").toUpperCase(Locale.ROOT));
@@ -52,6 +52,7 @@ final class LabScenes {
             float dt = kind == 0 ? .05f : .05f * twice; long t0 = System.nanoTime();
             for (String age : ages) {
                 while (e.time() < Float.parseFloat(age) - 1e-3) {
+                    if (kind == 1) { boolean young = MatterGame.young(e.time()); e.law.finest = young ? 0 : coarse; dt = young ? .05f : .05f * twice; }
                     List<Release> now = new ArrayList<>();
                     for (Emitter m : source.emitters()) { Release r = Release.of(m, 0, 0, 0, e.time(), e.time() + dt); if (r != null) now.add(r); }
                     e.step(dt, now);
