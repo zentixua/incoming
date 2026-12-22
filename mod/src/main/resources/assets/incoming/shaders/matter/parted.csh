@@ -1,0 +1,15 @@
+#include common
+#include cells
+// What a sweep of the pressure (smooth.csh) needs of a cell and no sweep changes: the gas that comes together in it, and whether it
+// has walls: 0 no air, 1 all its faces open, 2 some of them shut.
+layout(rg32f, binding = 0) uniform writeonly image3D R;
+layout(binding = 0) uniform sampler3D U;
+layout(binding = 1) uniform sampler3D A;
+vec4 nx(ivec3 q) { int b = bi; ivec3 n = q; if (find(b, n)) return texelFetch(U, tex(b, n), 0); return texelFetch(U, tex(bi, q), 0); }
+void main() {
+    cell(); ivec3 t = tex(bi, c); vec3 h = CELL[br[bi].org.w]; const ivec3 X = ivec3(1, 0, 0), Y = ivec3(0, 1, 0), Z = ivec3(0, 0, 1);
+    vec4 a = texelFetch(A, t, 0), u = texelFetch(U, t, 0); if (a.w <= 0.) { imageStore(R, t, vec4(0)); return; }
+    vec3 a1 = vec3(texelFetch(A, t + X, 0).x, texelFetch(A, t + Y, 0).y, texelFetch(A, t + Z, 0).z), u1 = vec3(nx(c + X).x, nx(c + Y).y, nx(c + Z).z);
+    float kind = 2.; if (all(equal(a.xyz, vec3(1))) && all(equal(a1, vec3(1)))) kind = 1.; else if (dot(a.xyz + a1, 1. / (h * h)) < 1e-5) kind = 0.;
+    imageStore(R, t, vec4(dot((a1 * u1 - a.xyz * u.xyz) / h, vec3(1)) - u.w * a.w, kind, 0, 0));
+}

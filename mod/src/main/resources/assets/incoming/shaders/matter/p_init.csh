@@ -8,10 +8,10 @@ uniform int DETAIL;
 void main() {
     int g = int(gl_WorkGroupID.x), bi = list[OFS + g / 27]; g %= 27;
     ivec3 c = ivec3(gl_LocalInvocationID) + 6 * ivec3(g % 3, (g / 3) % 3, g / 9) - 1;
+    bool in_ = all(greaterThanEqual(c, ivec3(0))) && all(lessThan(c, ivec3(16))); if (DETAIL == 0 && !in_) return;     // the apron is made anew before it is read
     float v = 0.; int b = br[bi].par; vec3 p = vec3(c) + .5;
     if (b >= 0) { p = upf(bi, p); if (locate(b, p)) v = textureLod(P, (vec3(br[b].base.xyz) + 1. + p) / SZ, 0.).x; }
     float o = imageLoad(O, tex(bi, c)).x;
-    bool in_ = all(greaterThanEqual(c, ivec3(0))) && all(lessThan(c, ivec3(16)));
-    if (DETAIL == 0) { o -= v; if (!in_) o = 0.; } else o = in_ ? v + o : v;
+    if (DETAIL == 0) o -= v; else o = in_ ? v + o : v;
     imageStore(O, tex(bi, c), vec4(o));
 }

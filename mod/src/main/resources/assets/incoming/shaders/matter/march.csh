@@ -13,15 +13,15 @@ layout(rgba16f, binding = 1) uniform writeonly image2D OD;      // distance the 
 #endif
 layout(binding = 0) uniform sampler2D DIST;                     // depth of the world behind the pixel (reach.glsl)
 layout(binding = 1) uniform sampler3D A;                        // openness of the low faces; w: air, an even byte: apart from the parent's
-layout(binding = 2) uniform sampler3D S;
+layout(binding = 2) uniform sampler3D S;                        // look.csh: scattered back by colour, extinction
 layout(binding = 3) uniform sampler3D LIGHT;
 layout(binding = 8) uniform sampler3D GLOW;
 layout(binding = 9) uniform sampler3D FLOW;
-layout(binding = 10) uniform sampler3D S2;
-uniform vec3 EYE, SUN, SUNC, SKYC, DUSTC; uniform mat4 RAYS, PREV;  // -1..1 square to direction; place from the eye to last frame's
+uniform vec3 EYE, SUN, SUNC, SKYC; uniform mat4 RAYS, PREV;  // -1..1 square to direction; place from the eye to last frame's
 uniform vec4 PIX;                                               // size, angle of a pixel, frame number
 uniform vec4 JIT;                                               // place of the ray in its pixel, seconds since the last frame
-uniform ivec2 HALF;
+#include rays
+uniform ivec4 AREA;                                          // pixels this dispatch covers: first, and one past the last; beyond them there is no matter
 uniform float AGE[8];                                           // seconds since each level was solved
 uniform vec3 BOX0, BOX1;                                        // all the matter
 uniform int LIGHTS;                                             // fires and flashes among the matter
@@ -57,24 +57,25 @@ float along(float x) { if (abs(x) < 1e-4) return 1. - .5 * x; return (1. - exp(-
 void main() {
     ivec2 q = ivec2(gl_GlobalInvocationID.xy);
 #ifndef FRONT
-    if (HALF.x == 1) q.x = q.x * 2 + ((q.y + HALF.y) & 1);      // every second pixel, a chessboard that turns over each frame
+    if (HALF.x == 1) q.x = q.x * 2 + ((q.y + HALF.y) & 1); else if (HALF.x == 2) q = q * 2 + turnOf();
 #endif
-    if (any(greaterThanEqual(vec2(q), PIX.xy))) return;
+    q += AREA.xy; if (any(greaterThanEqual(q, AREA.zw))) return;
     vec2 uv = (vec2(q) + .5 + JIT.xy) / PIX.xy; vec4 r = RAYS * vec4(uv * 2. - 1., 1., 1.); vec3 d = normalize(r.xyz / r.w);
     d += vec3(equal(d, vec3(0))) * 1e-6; vec3 inv = 1. / d;
 #ifdef FRONT
     float end = 4000., j = .5; int slice = 0;
 #else
     ivec2 full = textureSize(DIST, 0); float end = min(reach(texelFetch(DIST, clamp(ivec2(uv * vec2(full)), ivec2(0), full - 1), 0).x, d), 12000.);
-    float j = fract(52.9829189 * fract(dot(vec2(q) + 5.588238 * mod(PIX.w, 64.), vec2(.06711056, .00583715))));   // even in space; it wanders, or its columns stand as stripes in dense haze
+    vec2 grid = HALF.x == 2 ? vec2(q >> 1) : HALF.x == 1 ? vec2(q.x >> 1, q.y) : vec2(q);      // even among this frame's rays
+    float j = fract(52.9829189 * fract(dot(grid + 5.588238 * mod(PIX.w, 64.), vec2(.06711056, .00583715))));   // even in space; it wanders, or its columns stand as stripes in dense haze
 #endif
     float t = 0., T = 1., ct = dot(d, SUN), md = 0., mw = 0., carry = j, fine = .5; vec3 C = vec3(0), mv = vec3(0);
     float hidden = 1.; if (FOG.z > .5) hidden = max(length(d.xz), abs(d.y));
     vec4 ph; { float g = .62; for (int o = 0; o < 4; o++) { ph[o] = mix((1. - g * g) / pow(1. + g * g - 2. * g * ct, 1.5), .91 / pow(1.09 + .6 * ct, 1.5), .4) * .25; g *= .5; } }
-    vec3 b0 = (BOX0 - EYE) * inv, b1 = (BOX1 - EYE) * inv, bn = min(b0, b1), bx = max(b0, b1); float stop = min(end, min(bx.x, min(bx.y, bx.z))); t = max(max(bn.x, bn.y), max(bn.z, 0.));
-    int b = -1, i = 0;
+    vec3 b0 = (BOX0 - EYE) * inv, b1 = (BOX1 - EYE) * inv, bn = min(b0, b1), bx = max(b0, b1); float stop = min(end, min(bx.x, min(bx.y, bx.z))); t = max(max(bn.x, bn.y), max(bn.z, 0.)); float first = t;     // never back behind the eye
+    int b = -1, i = 0, nn = 0;
     for (int n = 0; n < 260 && t < stop && T > .025; n++) {
-        vec3 p = EYE + d * (t + 1e-3), lo, size; int l, L = clamp(int(floor(log2(max(t * PIX.z, .25) * 4.) + j - .5)), 0, 7); bool any_ = walk(p, L, 2e-5, b, l, lo, size);
+        nn = n; vec3 p = EYE + d * (t + 1e-3), lo, size; int l, L = clamp(int(floor(log2(max(t * PIX.z, .25) * 4.) + j - .5)), 0, 7); bool any_ = walk(p, L, 2e-5, b, l, lo, size);
         float te = min(ahead((lo + step(0., d) * size - EYE) * inv, t), stop);
         if (!any_) { t = max(te, t + 1e-2) + 1e-3; continue; }
         // cells of the coarse levels are flat: across, how far a ray goes in one of them
@@ -91,43 +92,40 @@ void main() {
                 if (any(lessThan(c, vec3(-.5))) || any(greaterThan(c, vec3(16.5)))) { bb = finest(l, x); READ(1); if (bb < 0) continue; c = x / CELL[br[bb].org.w] - vec3(br[bb].org.xyz) * 16.; }
                 lc = nodeAt(bb, c);
             }
-            bool apart, far_; vec3 at_ = (vec3(br[bb].base.xyz) + 1. + within(bb, c, apart)) / SZ; vec4 a = textureLod(S, at_, 0.), a2 = textureLod(S2, at_, 0.); float e = a.x + a.y + a.z + a2.x + a2.y; READ(2);
+            bool apart, far_; vec3 at_ = (vec3(br[bb].base.xyz) + 1. + within(bb, c, apart)) / SZ; vec4 a = textureLod(S, at_, 0.); READ(1);
             vec4 li = textureLod(LIGHT, lc, 0.); READ(1);
+            // one phase of the detail a sample, by its share: the past averages them, and only for a moment (two mixed blur)
+            vec4 c0; if (fract(j + float(i) * .61803) < smoothstep(.3, .7, li.z)) { c0 = textureLod(C1, lc, 0.); } else { c0 = textureLod(C0, lc, 0.); } READ(1);
+            int up_ = br[bb].par; float k = DETAIL * c0.w, g = WIDE * min(k, 1.);
+            if (up_ >= 0 && g > .02 && !apart) {
+                vec3 ua = (vec3(br[up_].base.xyz) + 1. + within(up_, x / CELL[br[up_].org.w] - vec3(br[up_].org.xyz) * 16., far_)) / SZ; a = mix(a, textureLod(S, ua, 0.), g); READ(1);
+            }
+            float e = a.w;
+            if (e * cell < 1e-5) { st = min(st * 1.6, most); continue; }
             // the light is known at places two cells apart: in dense matter the face the ray sees has that of the air before it, not of the dark inside
             if (fl.w * cell > .5 && T > .05) {
                 vec4 o = textureLod(LIGHT, nodeAt(bb, clamp(c - d * 3. * CELL[br[bb].org.w].x / CELL[br[bb].org.w], -1., 17.)), 0.); READ(1);
                 float in_ = -log(T), k = smoothstep(.5, 1.5, fl.w * cell);
                 li.x = mix(li.x, min(li.x, o.x + in_), k); li.yw = mix(li.yw, max(li.yw, o.yw), k);
             }
-            // one phase of the detail a sample, by its share: the past averages them, and only for a moment (two mixed blur)
-            vec4 c0; if (fract(j + float(i) * .61803) < smoothstep(.3, .7, li.z)) { c0 = textureLod(C1, lc, 0.); } else { c0 = textureLod(C0, lc, 0.); } READ(1);
-            int up_ = br[bb].par; float k = DETAIL * c0.w, g = WIDE * min(k, 1.), dust = a.y + a.z + a2.y; vec3 tint = vec3(a2.zw, dust);      // the dust's red and blue, by its amount
-            if (up_ >= 0 && g > .02 && !apart) {
-                vec3 ua = (vec3(br[up_].base.xyz) + 1. + within(up_, x / CELL[br[up_].org.w] - vec3(br[up_].org.xyz) * 16., far_)) / SZ; vec4 u = textureLod(S, ua, 0.); READ(1);
-                if (dust < .2 * (u.y + u.z)) { vec4 u2 = textureLod(S2, ua, 0.); tint = vec3(u2.zw, u.y + u.z + u2.y); READ(1); }
-                a = mix(a, u, g); e = a.x + a.y + a.z + a2.x + a2.y;
-            }
-            if (e * cell < 1e-5) { st = min(st * 1.6, most); continue; }
             wide = most * clamp(.3 / (max(fl.w, e) * cell), mix(1., LONG, smoothstep(.01, .12, e / max(fl.w, e))), 2.5);
 #ifndef FRONT
             if (k > .02) {
                 float foot = max(s * PIX.z, .02) * 1.2;
                 vec3 x0 = x + c0.xyz;
                 vec3 to = SUN * cell * .18;
-                float cl = cell, got = 0., got1 = 0., least = 0.; if (T < .35) least = cl * .4;
-                float nz = billow(x0, cl, foot, least, got), e0 = broken(e, fl.w, nz, got, k);
+                float cl = cell, got = 0., least = 0.; if (T < .35) least = cl * .4;
+                vec4 wa[3]; spread(cl, foot, least, wa, got); float nz = billow(x0, wa), e0 = broken(e, fl.w, nz, got, k);
                 if (e0 * cell < 1e-5) { st = min(st * 1.6, wide); continue; }
                 // a front inside the step: back, and on in short steps, so that every ray finds the same surface
-                if (e0 * st > .1 + .8 * (1. - T) && st > cell * SHORT) { s -= st; st = max(st * .35, cell * SHORT); continue; }
+                if (e0 * st > .1 + .8 * (1. - T) && st > cell * SHORT) { s -= st; st = max(st * .35, cell * SHORT); s = max(s, first - (1. - j) * st); continue; }
                 // the billow's own shade: what the detail adds or takes on the way to the sun, a fold and no deeper however dense it is
-                float more = 0.; if (T * e0 * st > .01) { float n1 = billow(x0 + to, cl, foot, least, got1); more = min((broken(e, fl.w, n1, got1, k) - e) * cell * 1.6, FOLD); }
+                float more = 0.; if (T * e0 * st > .01) { float n1 = billow(x0 + to, wa); more = min((broken(e, fl.w, n1, got, k) - e) * cell * 1.6, FOLD); }
                 float pit = max(-nz, 0.) * k * min(fl.w * cell, 1.5);
-                li.x = max(li.x + more, li.x * .25) + .9 * pit; li.y *= exp(-.25 * max(more, 0.) - .6 * pit); a *= e0 / e; a2 *= e0 / e; e = e0;
+                li.x = max(li.x + more, li.x * .25) + .9 * pit; li.y *= exp(-.25 * max(more, 0.) - .6 * pit); e = e0;
             }
 #endif
-            // dust by its own colour, green between red and blue; drops white
-            dust = a.y + a.z + a2.y; vec3 own = DUSTC; if (tint.z > 1e-6) { vec2 rb = clamp(tint.xy / tint.z, 0., .97); own = vec3(rb.x, sqrt(rb.x * rb.y), rb.y); }
-            vec3 al = (own * dust + vec3(.17, .16, .155) * a.x + vec3(.93) * a2.x) / e, sc = vec3(0), ap = al, gl = vec3(0); float am = 1., ex_ = 1.;
+            vec3 al = a.rgb / a.w, sc = vec3(0), ap = al, gl = vec3(0); float am = 1., ex_ = 1.;
             if (LIGHTS > 0) { gl = textureLod(GLOW, lc, 0.).rgb; READ(1); }
             for (int o = 0; o < 4; o++) { sc += am * ap * ph[o] * exp(-ex_ * li.x); am *= .78; ex_ *= .4; ap *= al; }
             vec3 ms = al / (1.25 - .25 * al);
@@ -147,6 +145,6 @@ void main() {
     imageStore(O, q, vec4(C, T)); imageStore(OD, q, vec4(at, end, pu));
 #endif
 #ifdef COUNT
-    atomicAdd(cnt[2], 1u); atomicAdd(cnt[3], reads); if (mw > 0.) { atomicAdd(cnt[4], 1u); atomicAdd(cnt[5], reads); }
+    atomicAdd(cnt[2], 1u); atomicAdd(cnt[6], uint(i)); atomicAdd(cnt[7], uint(nn)); atomicAdd(cnt[3], reads); if (mw > 0.) { atomicAdd(cnt[4], 1u); atomicAdd(cnt[5], reads); }
 #endif
 }

@@ -8,7 +8,7 @@ uniform int MODE;
 vec3 k = vec3(0);
 vec3 trace(vec3 p, float s) { vec3 v = velAt(U, bi, p); v = velAt(U, bi, p - .5 * s * k * v); return clamp(p - s * k * v, p - 14., p + 14.); }
 void main() {
-    cell(); k = DT / CELL[br[bi].org.w];
+    cell(); if (MODE == 1 && covered()) return; k = DT / CELL[br[bi].org.w];
     vec4 own = texelFetch(U, tex(bi, c), 0), r = vec4(0); vec4 a4 = texelFetch(A, tex(bi, c), 0);
     for (int a = 0; a < 3; a++) {
         if (a4[a] <= 0.) continue;

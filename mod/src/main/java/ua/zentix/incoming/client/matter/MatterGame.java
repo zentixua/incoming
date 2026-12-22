@@ -50,8 +50,14 @@ import java.util.function.DoubleUnaryOperator;
 public final class MatterGame {
     private MatterGame() {}
 
-    /** Seconds of one step of the flow. */
+    /** Seconds of one step of the flow while a strike is early; afterwards the air is slow enough for two of them at once. */
     static final float STEP = .05f;
+    /** Seconds in which a cloud gets its shape: in double steps from the start it ends 18 % lower, from 2 s on within 1 % (lab, 15 s); from here on
+     * a double step does not show between frames beside the cloud either. */
+    static final double EARLY = 4;
+
+    /** Whether something of this age, s, needs the short steps; {@code wave}: when its blast wave ends. */
+    static boolean early(double age, double wave) { return age > -2 * STEP && age < Math.max(EARLY, wave); }
     /** Steps a frame may take before the clock lets the past go. */
     private static final int MOST = 3;
     /** A cloud older than this is not brought back for a joiner, s. */
@@ -66,6 +72,8 @@ public final class MatterGame {
     /** Share of the matter shown: 0 while the past runs, then up over a second. */
     static float shown;
     private static double lastNow;
+    /** Seconds since the frame before. */
+    private static double frame;
     /** Checks: every step is taken and waited for, however slow the frame. */
     private static final boolean EXACT = Boolean.getBoolean("incoming.matter.exact");
 
@@ -369,10 +377,11 @@ public final class MatterGame {
         if (past && now - start - engine.end() < 2 * STEP) past = false;
         else if (!past && now - start - engine.end() > 1 && !EXACT) start = now - engine.end() - STEP;
         engine.law.angle = MatterPass.cost().angle(MatterCost.Level.now()); int most = past ? 10 : MOST; float step;
-        shown = past ? 0 : Math.min(1, shown + (float) Math.max(0, now - lastNow)); lastNow = now;
+        frame = Math.max(0, now - lastNow); shown = past ? 0 : Math.min(1, shown + (float) frame); lastNow = now;
         for (int k = 0; ; k++) {
             double t = start + engine.end(); boolean coarse = past && STRIKES.stream().noneMatch(s -> young(s.age(t, now)));
-            engine.law.finest = coarse ? 2 : 0; step = coarse ? 2 * STEP : STEP;
+            engine.law.finest = coarse ? 2 : 0;
+            step = STRIKES.stream().noneMatch(s -> early(s.age(t, now), s.wave == null || s.source.wave() == null ? 0 : s.source.wave().end())) ? 2 * STEP : STEP;
             if (!EXACT && k >= (past && !coarse ? most / 2 : most) || t + step > now + 1e-6) break;
             List<Release> in = new ArrayList<>();
             // the wind of that moment: a joiner's past had its own
@@ -409,7 +418,7 @@ public final class MatterGame {
         }
         blocks.read();
         // the works of a step are shared by the frames until the next one is due; the matter moves on with its velocity meanwhile
-        engine.work((now - start - engine.end()) / step);
+        engine.work((now - start - engine.end() + frame) / step);
         engine.picture.since(past ? 0 : (float) Math.clamp(now - start - engine.time(), 0, 2 * step));
         if (!past) STRIKES.removeIf(s -> !Double.isNaN(s.given) && s.over(s.given));      // the past may begin again
         idle = STRIKES.isEmpty() && engine.bricksInUse() == 0;

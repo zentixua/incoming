@@ -54,17 +54,18 @@ vec4 before(vec2 uv, float g, float e, vec4 c) {
     vec3 light = clamp((a.rgb + 1e-5) / (w.rgb + 1e-5), 0., 1.); float depth = clamp((1e-4 - log(max(a.a, 1e-5))) / (1e-4 - log(max(w.a, 1e-5))), 0., 1.);
     return vec4(c.rgb * light, exp(depth * log(max(c.a, 1e-5))));
 }
+uniform ivec4 AREA; uniform ivec2 FROM;                     // pixels that can show matter: first, one past the last; first pixel of the dispatch
 void main() {
-    ivec2 q = ivec2(gl_GlobalInvocationID.xy); if (any(greaterThanEqual(vec2(q), PIX.xy))) return;
+    ivec2 q = ivec2(gl_GlobalInvocationID.xy) + FROM; if (any(greaterThanEqual(vec2(q), PIX.xy))) return;
     ivec2 n = textureSize(PIC, 0); vec2 uv = (vec2(q) + .5) / PIX.xy, f = uv * vec2(n) - .5, b = floor(f); f -= b;
-    vec3 d = ray(uv); float e = min(reach(texelFetch(DIST, q, 0).x, d), 12000.), s = 0.; vec4 c = vec4(0);
-    for (int k = 0; k < 4; k++) {
+    vec3 d = ray(uv); float e = min(reach(texelFetch(DIST, q, 0).x, d), 12000.), s = 0.; vec4 c = vec4(0, 0, 0, 1); bool matter = all(greaterThanEqual(q, AREA.xy)) && all(lessThan(q, AREA.zw)); if (matter) c = vec4(0);
+    if (matter) for (int k = 0; k < 4; k++) {
         ivec2 o = ivec2(k & 1, k >> 1), p = clamp(ivec2(b) + o, ivec2(0), n - 1); vec2 a = texelFetch(AUX, p, 0).zx, g = mix(1. - f, f, vec2(o));
         // another surface behind matters only as far as the matter reaches it
         float far_ = abs(a.y - e) / (.04 * e + .3), w = (g.x * g.y + 1e-4) / (1. + pow(far_, 4.) * smoothstep(.35, .9, a.x / min(a.y, e)));
         c += w * texelFetch(PIC, p, 0); s += w;
     }
-    c /= s;
+    if (matter) c /= s;
     float kept = 1.;
     if (e < 11000. && AT.w > 0.) {
         vec3 p = EYE + d * e - AT.xyz; vec2 h = vec2(dot(p, SU), dot(p, SV)) / AT.w;

@@ -1,0 +1,48 @@
+#include common
+#include live
+#include waves
+// Wakes the blocks matter is in and those it can come to within the step, and those a source or a wave reaches.
+layout(local_size_x = 64) in;
+layout(std430, binding = 6) readonly buffer Touch { int touch[]; };
+uniform int WHAT;           // 0: marks what the sources touch; 1: wakes; 2: tells the bricks beside
+uniform int TOUCHED;
+shared uvec3 around[27];    // hold and fast of the bricks beside, xy zero where there is none
+// Whether block k, of this brick or up to two beyond its sides, holds matter that comes this far.
+bool holds(int bi, ivec3 k, bool away) {
+    ivec3 s = k >> 2; int n = nbi(s); uvec3 h = around[n]; k &= 3;
+    if (h.z == 2u) {                        // the level ends here: the parent's block
+        int p = br[bi].par; if (p < 0) return false;
+        ivec3 q = up(bi, (k + s * 4) * 4 + 2) >> 2, t = q >> 2; if (t != ivec3(0)) { p = br[p].nb[nbi(clamp(t, -1, 1))]; if (p < 0) return false; }
+        q &= 3; return (!away || live[p].fast != 0u) && bitOf(live[p].hold, q.x + 4 * q.y + 16 * q.z);
+    }
+    return (!away || h.z == 1u) && bitOf(h.xy, k.x + 4 * k.y + 16 * k.z);
+}
+// Whether a wave's front passes over the box while this step lasts, near the ground there.
+bool swept(vec3 lo, vec3 hi) {
+    for (int k = 0; k < WAVES; k++) {
+        vec2 a = lo.xz - WAT[k].xy, b = hi.xz - WAT[k].xy; vec2 near = max(max(a, -b), vec2(0)), far = max(abs(a), abs(b)); float r0 = length(near), r1 = min(length(far), WAT[k].z);
+        if (r0 >= WAT[k].z) continue;
+        vec4 t0 = course(k, r0), t1 = course(k, r1); if (t0.x > WAGE[k].y || t1.x + max(max(t1.y, t1.w), max(t0.y, t0.w)) < WAGE[k].x) continue;
+        for (int i = 0; i < 5; i++) { int n; vec4 g = ground(k, i == 4 ? .5 * (a + b) : vec2((i & 1) == 0 ? a.x : b.x, i < 2 ? a.y : b.y), n); if (g.x < hi.y && g.x + max(g.w, .5) > lo.y) return true; }
+    }
+    return false;
+}
+void main() {
+    int i = int(gl_LocalInvocationIndex);
+    if (WHAT == 0) { int k = int(gl_WorkGroupID.x) * 64 + i; if (k < TOUCHED) { int g = touch[4 * k]; uvec2 m = eighthOf(g & 7); atomicOr(live[g >> 3].hold.x, m.x); atomicOr(live[g >> 3].hold.y, m.y); } return; }
+    int bi = list[OFS + int(gl_WorkGroupID.x)];
+    if (WHAT == 1) {
+        if (i < 27) { int n = br[bi].nb[i]; if (i == 13) n = bi; around[i] = uvec3(0, 0, 2); if (n >= 0) around[i] = uvec3(live[n].hold, live[n].fast); }
+        if (i == 0) { live[bi].was = live[bi].awake; live[bi].awake = uvec2(0); }
+        barrier(); memoryBarrierBuffer();
+        ivec3 o = ivec3(i & 3, i >> 2 & 3, i >> 4); bool on = false;
+        for (int k = 0; k < 27 && !on; k++) on = holds(bi, o + ivec3(k % 3, k / 3 % 3, k / 9) - 1, false);
+        for (int k = 0; k < 125 && !on; k++) { ivec3 d = ivec3(k % 5, k / 5 % 5, k / 25) - 2; if (any(equal(abs(d), ivec3(2)))) on = holds(bi, o + d, true); }
+        if (!on && WAVES > 0) { vec3 h = CELL[br[bi].org.w] * 4., lo = (vec3(br[bi].org.xyz * 4 + o)) * h; on = swept(lo, lo + h); }
+        if (on) { if (i < 32) atomicOr(live[bi].awake.x, 1u << i); else atomicOr(live[bi].awake.y, 1u << (i - 32)); }
+    } else if (i == 0) {
+        uvec2 m = live[bi].awake; for (int k = 0; k < 27; k++) { int n = br[bi].nb[k]; if (n >= 0) m |= live[n].awake; }
+        if (br[bi].par >= 0) m |= live[br[bi].par].awake;                   // where the level ends the apron is the parent's
+        live[bi].near = live[bi].near << 1 & 6u | uint((m.x | m.y) != 0u); live[bi].hold = uvec2(0); live[bi].fast = 0u;
+    }
+}

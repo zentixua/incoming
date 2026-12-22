@@ -45,6 +45,7 @@ final class LabState {
             for (Brick b : e.grid.at) { o.writeBoolean(b != null); if (b != null) for (int v : new int[]{b.level, b.x, b.y, b.z, b.born, b.idle, b.smooth}) o.writeInt(v); }
             for (int b : new int[]{e.bricks, e.lists}) { ByteBuffer d = BufferUtils.createByteBuffer(e.grid.slots * (b == e.bricks ? MatterGrid.WORDS : 1) * 4); GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, b); GL15C.glGetBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, d); write(o, d); }
             for (Part p : parts(e)) { int[] s = size(p.texture); ByteBuffer d = BufferUtils.createByteBuffer(s[0] * s[1] * s[2] * p.bytes); GL11C.glGetTexImage(GL12C.GL_TEXTURE_3D, 0, p.format, p.type, d); write(o, d); }
+            o.writeInt(e.steps); o.writeDouble(e.topSpeed); o.writeFloat(e.tight);
         }
     }
 
@@ -69,6 +70,9 @@ final class LabState {
             e.restore(all);
             for (int b : new int[]{e.bricks, e.lists}) { ByteBuffer d = read(i, e.grid.slots * (b == e.bricks ? MatterGrid.WORDS : 1) * 4); GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, b); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, d); }
             for (Part p : parts(e)) { if (i.available() == 0) break; int[] s = size(p.texture); ByteBuffer d = read(i, s[0] * s[1] * s[2] * p.bytes); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, p.texture); GL12C.glTexSubImage3D(GL12C.GL_TEXTURE_3D, 0, 0, 0, 0, s[0], s[1], s[2], p.format, p.type, d); }
+            for (Brick b : all) { b.walls = true; e.open(b); }
+            // states of an older lab end here
+            try { e.steps = i.readInt(); e.topSpeed = i.readDouble(); e.tight = i.readFloat(); } catch (java.io.EOFException none) { e.steps = 0; }
         }
     }
 }

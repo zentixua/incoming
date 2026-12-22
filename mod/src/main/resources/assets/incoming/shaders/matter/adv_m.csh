@@ -1,16 +1,29 @@
 #include common
-#include cells
 #include vel
+#include live
 // Matter and heat: one axis of a conservative flux-form semi-Lagrangian step (Lin and Rood 1996) with van Leer slopes;
-// each axis divides by the air left in the cell by the axes before it, so even matter stays even.
+// each axis divides by the air left in the cell by the axes before it, so even matter stays even. What falls is carried by the air's
+// speed less its own fall, so it too is never less than nothing.
+// A group takes 16 rows of a brick along AX: it reads each cell once, makes each flux once, and only then sums. Levels go from the
+// finest up: a brick at the edge of its level leaves its fluxes in EDGE, and the coarser cell beyond takes those, so nothing is lost or
+// made there.
+layout(local_size_x = 272) in;              // 17 faces of 16 rows; 16 groups a brick
 layout(rgba16f, binding = 0) uniform writeonly image3D O;
 layout(rgba16f, binding = 1) uniform writeonly image3D O2;
 layout(binding = 3) uniform sampler3D S2;   // mist, thrown grains: extinction 1/m; red and blue of dust and grains times their extinction
 layout(binding = 2) uniform sampler3D S;    // soot, fine dust, coarse dust: extinction 1/m; w: buoyancy m/s2
+layout(std430, binding = 4) buffer Edge { uvec4 edge[]; };      // by brick, side and place on it: the eight fluxes as half floats
 uniform int AX, SEED;
+uniform int WIPE;                           // 1: the volume written to held something else before
 uniform ivec3 DONE;                         // axes already passed
 uniform vec4 LAW;                           // fall speed of coarse dust m/s, stable air 1/s2, cooling, fall speed of thrown grains m/s
-ivec3 E = ivec3(0); vec3 k = vec3(0);
+const int H = 7, N = 16 + 2 * H;            // cells beyond the brick a flux may come from
+// Shared memory is kept small: a card runs only as many groups at once as fit into it.
+shared uvec4 R[N * 16];                     // matter of a cell as the volumes hold it: soot, fine, coarse, heat, mist, grains, red, blue
+shared float M[N * 16];                     // its air; below zero: the cell's low face is shut
+shared uvec4 F[272];                        // the same through the low face of a cell, positive upward: rounded, but one number for both its sides
+shared uint far_, falls;                    // fastest crossing, thousandths of a cell; whether anything falls
+int bi = 0; ivec3 base = ivec3(0); ivec3 E = ivec3(0); vec3 k = vec3(0);
 void place(inout int b, inout ivec3 q) {    // the cell, or the parent cell where the level ends
     if (find(b, q)) return;
     for (int i = 0; i < 7; i++) {
@@ -20,24 +33,14 @@ void place(inout int b, inout ivec3 q) {    // the cell, or the parent cell wher
     }
     b = -1;
 }
-// The eight kinds of matter as two columns.
-mat2x4 qAt(ivec3 q) { int b = bi; place(b, q); if (b < 0) return mat2x4(0); ivec3 t = tex(b, q); return mat2x4(texelFetch(S, t, 0), texelFetch(S2, t, 0)); }
+bool held(ivec3 q) { return all(greaterThanEqual(q, ivec3(-1))) && all(lessThanEqual(q, ivec3(16))); }
 vec4 uAt(ivec3 q) {
-    if (all(greaterThanEqual(q, ivec3(-1))) && all(lessThanEqual(q, ivec3(16)))) return texelFetch(U, tex(bi, q), 0);
+    if (held(q)) return texelFetch(U, base + q, 0);
     ivec3 q0 = q; int b = bi; place(b, q); if (b < 0) return vec4(wind(pos(bi, vec3(q0) + .5)), 0); return texelFetch(U, tex(b, q), 0);
 }
-float openAt(ivec3 q, int a) {
-    if (all(greaterThanEqual(q, ivec3(-1))) && all(lessThanEqual(q, ivec3(16)))) return texelFetch(A, tex(bi, q), 0)[a];
-    int b = bi; place(b, q); if (b < 0) return 1.; return texelFetch(A, tex(b, q), 0)[a];
-}
-float mass(ivec3 q) {
-    vec4 u0 = uAt(q); float m = 1. + u0.w * DT;             // with the gas born in the cell
-    for (int a = 0; a < 3; a++) if (DONE[a] == 1) { ivec3 e = ivec3(0); e[a] = 1; m -= (uAt(q + e)[a] - u0[a]) * k[a]; }
-    return max(m, .05);
-}
-vec4 lean(vec4 r, vec4 a, vec4 b) {
-    vec4 x = r - a, y = b - r, z = x + y;
-    return mix(vec4(0), 2. * x * y / (z + vec4(equal(z, vec4(0)))), greaterThan(x * y, vec4(0)));
+float openAt(ivec3 q) {
+    if (held(q)) return texelFetch(A, base + q, 0)[AX];
+    int b = bi; place(b, q); if (b < 0) return 1.; return texelFetch(A, tex(b, q), 0)[AX];
 }
 // Beyond the side of the level the coarser cell holds another body of air than a room apart does: nothing passes there.
 bool apart(ivec3 q) {
@@ -45,64 +48,127 @@ bool apart(ivec3 q) {
     return !find(b, n) && (int(texelFetch(A, tex(bi, q), 0).w * 255. + .5) & 1) == 0;
 }
 // Whether nothing passes the low face of q along AX.
-bool shut(ivec3 q) { return openAt(q, AX) <= 0. || q[AX] == 0 && apart(q - E) || q[AX] == 16 && apart(q); }
-mat2x4 flux(ivec3 q) {                        // through the low face of q along AX, positive upward
-    float d = clamp(uAt(q)[AX] * k[AX], -6., 6.);
-    if (d == 0. || shut(q)) return mat2x4(0);
-    float sg = sign(d), left = abs(d); mat2x4 fl = mat2x4(0);
-    ivec3 st = d > 0. ? -E : E, i = d > 0. ? q - E : q;
+bool shut(ivec3 q) { return openAt(q) <= 0. || q[AX] == 0 && apart(q - E) || q[AX] == 16 && apart(q); }
+uvec4 pack(vec4 a, vec4 b) { return uvec4(packHalf2x16(a.xy), packHalf2x16(a.zw), packHalf2x16(b.xy), packHalf2x16(b.zw)); }
+vec4 half0(uvec4 v) { return vec4(unpackHalf2x16(v.x), unpackHalf2x16(v.y)); }
+vec4 half1(uvec4 v) { return vec4(unpackHalf2x16(v.z), unpackHalf2x16(v.w)); }
+struct Cell { vec4 r0, r1; float m; };      // matter by the cell's air
+Cell cellAt(ivec3 q) {
+    vec4 u0 = uAt(q); float m = 1. + u0.w * DT;             // with the gas born in the cell
+    for (int a = 0; a < 3; a++) if (DONE[a] == 1) { ivec3 e = ivec3(0); e[a] = 1; m -= (uAt(q + e)[a] - u0[a]) * k[a]; }
+    m = max(m, .05); Cell c = Cell(vec4(0), vec4(0), shut(q) ? -m : m);
+    int b = bi; place(b, q); if (b >= 0) { ivec3 t = tex(b, q); c.r0 = texelFetch(S, t, 0) / m; c.r1 = texelFetch(S2, t, 0) / m; }
+    return c;
+}
+// A cell that a brick of this level holds, at texel t: everything it needs lies in that brick and its apron.
+Cell ownAt(ivec3 t, bool side) {
+    vec4 u0 = texelFetch(U, t, 0); float m = 1. + u0.w * DT;
+    if (DONE.x == 1) m -= (texelFetch(U, t + ivec3(1, 0, 0), 0).x - u0.x) * k.x;
+    if (DONE.y == 1) m -= (texelFetch(U, t + ivec3(0, 1, 0), 0).y - u0.y) * k.y;
+    if (DONE.z == 1) m -= (texelFetch(U, t + ivec3(0, 0, 1), 0).z - u0.z) * k.z;
+    m = max(m, .05); return Cell(texelFetch(S, t, 0) / m, texelFetch(S2, t, 0) / m, side || texelFetch(A, t, 0)[AX] <= 0. ? -m : m);
+}
+// A cell past the side where this level ends: the parent level's, found once for all it is asked.
+Cell overAt(ivec3 q) {
+    int b = br[bi].par; if (b < 0) return cellAt(q);
+    ivec3 p = up(bi, q), n = p; if (!find(b, n)) return cellAt(q);
+    ivec3 t = br[b].base.xyz + 1 + n; bool near = q[AX] == -1 || q[AX] == 16; ivec3 v = near ? base + q : t;      // the first row's velocities are in the apron
+    vec4 u0 = texelFetch(U, v, 0); float m = 1. + u0.w * DT;
+    for (int a = 0; a < 3; a++) if (DONE[a] == 1) { ivec3 e = ivec3(0); e[a] = 1; if (!near) e = up(bi, q + e) - p; m -= (texelFetch(U, v + e, 0)[a] - u0[a]) * k[a]; }
+    m = max(m, .05); return Cell(texelFetch(S, t, 0) / m, texelFetch(S2, t, 0) / m, texelFetch(A, v, 0)[AX] <= 0. || q[AX] == 16 && apart(q) ? -m : m);
+}
+int row = 0, beyond = H; ivec3 at0 = ivec3(0);
+ivec3 cellOf(int i) { ivec3 q = at0; q[AX] = i; return q; }
+void keep(int i, Cell c) { int n = (i + H) * 16 + row; float m = abs(c.m); R[n] = pack(c.r0 * m, c.r1 * m); M[n] = c.m; }
+Cell get(int i) { if (i < -beyond || i > 15 + beyond) return cellAt(cellOf(i)); int n = (i + H) * 16 + row; float m = M[n], v = 1. / abs(m); uvec4 r = R[n]; return Cell(half0(r) * v, half1(r) * v, m); }
+vec4 lean(vec4 r, vec4 a, vec4 b) {
+    vec4 x = r - a, y = b - r, z = x + y;
+    return mix(vec4(0), 2. * x * y / (z + vec4(equal(z, vec4(0)))), greaterThan(x * y, vec4(0)));
+}
+// What crosses the low face of cell i, open, when d cells of air do.
+void flux(int i, float d, out vec4 f0, out vec4 f1) {
+    f0 = vec4(0); f1 = vec4(0); float left = abs(d); if (left <= 1e-5) return;
+    int st = d > 0. ? -1 : 1; if (d > 0.) i -= 1;
+    Cell c = get(i);
     for (int n = 0; n < 7 && left > 1e-5; n++) {
-        float m = mass(i), t = min(left, m), fr = t / m; mat2x4 r = qAt(i) / m;
+        float m = abs(c.m), t = min(left, m), fr = t / m; Cell x = get(i + st); vec4 r0 = c.r0, r1 = c.r1;
+        bool end = d > 0. ? c.m < 0. : x.m < 0.;            // the far side of this cell is shut
         if (fr < .999) {
-            mat2x4 a = r, b = r;
-            if (!shut(d > 0. ? i : i + E)) a = qAt(i + st) / mass(i + st);
-            if (!shut(d > 0. ? i + E : i)) b = qAt(i - st) / mass(i - st);
-            for (int j = 0; j < 2; j++) r[j] += .5 * lean(r[j], a[j], b[j]) * (1. - fr);
+            Cell y = get(i - st); vec4 a0 = r0, a1 = r1, b0 = r0, b1 = r1;
+            if (!end) { a0 = x.r0; a1 = x.r1; }
+            if (d > 0. ? y.m > 0. : c.m > 0.) { b0 = y.r0; b1 = y.r1; }
+            r0 += .5 * lean(r0, a0, b0) * (1. - fr); r1 += .5 * lean(r1, a1, b1) * (1. - fr);
         }
-        fl += r * t; left -= t;
-        if (shut(d > 0. ? i : i + E)) break;
-        i += st;
+        f0 += r0 * t; f1 += r1 * t; left -= t;
+        if (end) break;
+        i += st; c = x;
     }
-    return fl * sg;
+    if (d < 0.) { f0 = -f0; f1 = -f1; }
 }
-// Flux through the face between this cell and its neighbour on side sd (-1, 1): where the neighbour is held by finer bricks, the
-// sum of what they pass, computed as they compute it, so nothing is lost or made at the edge of a level.
-int kidAt(int b, ivec3 f) { ivec3 o = f >> 4; return br[b].child[o.x + 2 * o.y + 4 * o.z]; }
-bool covered = false;                               // finer bricks hold this cell: it is overwritten by their average after the step
-mat2x4 face(int sd) {
-    ivec3 q = sd < 0 ? c : c + E, n = c + sd * E; int b = bi, L = br[bi].org.w;
-    if (L > 0 && !covered && find(b, n)) {
-        vec3 r = RAT[L - 1]; ivec3 f = n * ivec3(r); int kid = kidAt(b, f);
-        if (kid >= 0) {
-            f &= 15; if (sd < 0) f[AX] += int(r[AX]);
-            int me = bi, i1 = (AX + 1) % 3, i2 = (AX + 2) % 3; vec3 mine = k; mat2x4 sum = mat2x4(0);
-            bi = kid; k = DT / CELL[L - 1];
-            for (int i = 0; i < int(r[i1]); i++) for (int j = 0; j < int(r[i2]); j++) { ivec3 g = f; g[i1] += i; g[i2] += j; sum += flux(g); }
-            bi = me; k = mine; return sum / (r.x * r.y * r.z);
-        }
-    }
-    return flux(q);
-}
-vec4 grain(vec4 x, int more) {                        // stochastic rounding to half floats: plain rounding loses matter
+// The finer brick that holds cell q of this brick or of a neighbour, -1 where none does.
+int finer(inout ivec3 q, vec3 r) { int b = bi; if (!find(b, q)) return -1; q *= ivec3(r); ivec3 o = q >> 4; q &= 15; return br[b].child[o.x + 2 * o.y + 4 * o.z]; }
+int edgeAt(int b, int side, ivec3 q) { return (b * 2 + side) * 256 + q[(AX + 1) % 3] + 16 * q[(AX + 2) % 3]; }
+// Whether the rows through cell q of brick b were taken in this pass.
+bool rowAwake(int b, ivec3 q) { uvec2 m = live[b].awake; q[AX] = 0; ivec3 e = E * 4; bool r = false; for (int n = 0; n < 4; n++) r = r || bitOf(m, blockOf(q + n * e)); return r; }
+vec4 grain(vec4 x, int more, ivec3 c) {               // stochastic rounding to half floats: plain rounding loses matter
     vec4 e = exp2(floor(log2(max(abs(x), vec4(6.2e-5)))) - 10.);
     return floor(x / e + rnd(uvec3(br[bi].org.xyz * 16 + c + 40000) + uvec3(SEED, SEED * 7, AX + more))) * e;
 }
 void main() {
-    cell(); E = ivec3(0); E[AX] = 1; k = DT / CELL[br[bi].org.w];
-    vec4 a = texelFetch(A, tex(bi, c), 0);
-    if (a.w <= 0.) { imageStore(O, tex(bi, c), vec4(0)); imageStore(O2, tex(bi, c), vec4(0)); return; }
-    covered = br[bi].org.w > 0 && kidAt(bi, c * ivec3(RAT[br[bi].org.w - 1])) >= 0;
-    mat2x4 own = qAt(c), all_ = own + face(-1) - face(1); vec4 q = all_[0], q2 = all_[1];
-    if (AX == 1) {
-        // coarse dust and grains take their share of the colour down; grains reach the ground and stay there
-        float w = LAW.x * k.y, g = min(LAW.w * k.y, 1.); mat2x4 up_ = mat2x4(0); if (!shut(c + E)) up_ = qAt(c + E);
-        q.z += w * (up_[0].z - own[0].z); q2.y += g * (up_[1].y - own[1].y);
-        q2.zw += up_[1].zw * (w * up_[0].z + g * up_[1].y) / max(up_[0].y + up_[0].z + up_[1].y, 1e-9) - own[1].zw * (w * own[0].z + g * own[1].y) / max(own[0].y + own[0].z + own[1].y, 1e-9);
+    int id = int(gl_LocalInvocationIndex), i = id % 17, tile = int(gl_WorkGroupID.x) & 15; row = id / 17; bi = list[OFS + (int(gl_WorkGroupID.x) >> 4)];
+    int i1 = (AX + 1) % 3, i2 = (AX + 2) % 3, L = br[bi].org.w; E = ivec3(0); E[AX] = 1; k = DT / CELL[L];
+    uvec2 on = live[bi].awake; bool any_ = false; for (int n = 0; n < 4; n++) { ivec3 q = ivec3(0); q[AX] = n; q[i1] = tile & 3; q[i2] = tile >> 2; any_ = any_ || bitOf(on, q.x + 4 * q.y + 16 * q.z); }
+    base = br[bi].base.xyz + 1; at0[i1] = (tile & 3) * 4 + (row & 3); at0[i2] = (tile >> 2) * 4 + (row >> 2);
+    if (!any_) {                                            // nothing in these rows and nothing on its way there
+        if (WIPE == 1 && i < 16) { ivec3 t = base + cellOf(i); imageStore(O, t, vec4(0)); imageStore(O2, t, vec4(0)); }
+        return;
+    }
+    if (id == 0) { far_ = 0u; falls = 0u; }
+    barrier();
+    ivec3 c = cellOf(i); float d = clamp(texelFetch(U, base + c, 0)[AX] * k[AX], -6., 6.); vec2 fall = AX == 1 ? vec2(LAW.x, LAW.w) * k.y : vec2(0);
+    if (i < 16) { Cell x = ownAt(base + c, i == 0 && apart(c - E)); keep(i, x); if (AX == 1 && x.r0.z + x.r1.y > 0.) atomicOr(falls, 1u); }
+    atomicMax(far_, uint(abs(d) * 1000.));
+    barrier();
+    // rows of cells beyond the brick, as many as the fastest crossing needs with a neighbour for the slope
+    beyond = clamp(int(ceil(float(far_) * .00115 + (AX == 1 ? fall.y : 0.))) + 1, 2, H);
+    if (id < 32 * beyond) { int own = row, n = id >> 4; row = id & 15; ivec3 was = at0; at0[i1] = (tile & 3) * 4 + (row & 3); at0[i2] = (tile >> 2) * 4 + (row >> 2);
+        n = n < beyond ? -1 - n : 16 + n - beyond; ivec3 h = cellOf(n); int nb = br[bi].nb[13 + (n < 0 ? -1 : 1) * (AX == 0 ? 1 : AX == 1 ? 3 : 9)]; Cell x;
+        if (nb >= 0) { h[AX] &= 15; x = ownAt(br[nb].base.xyz + 1 + h, false); } else x = overAt(h); keep(n, x); if (AX == 1 && x.r0.z + x.r1.y > 0.) atomicOr(falls, 1u); row = own; at0 = was; }
+    barrier();
+    vec4 f0 = vec4(0), f1 = vec4(0); int kid = -1, side = 0; ivec3 q = c; vec3 r = vec3(2);
+    if (L > 0) {                                            // finer cells on one side of the face: theirs is what passes
+        r = RAT[L - 1]; ivec3 low = c - E, high = c; int a = finer(low, r), b = finer(high, r);
+        if (a >= 0 && b < 0) { kid = a; side = 1; q = low; } else if (b >= 0 && a < 0) { kid = b; side = 0; q = high; }
+    }
+    if (kid >= 0) {
+        for (int x = 0; x < int(r[i1]); x++) for (int y = 0; y < int(r[i2]); y++) {
+            ivec3 g = q; g[i1] += x; g[i2] += y; if (!rowAwake(kid, g)) continue; uvec4 e = edge[edgeAt(kid, side, g)];
+            f0 += half0(e); f1 += half1(e);
+        }
+        float v = 1. / (r.x * r.y * r.z); f0 *= v; f1 *= v;
+    } else if (!(i < 16 ? get(i).m < 0. : shut(c))) {
+        flux(i, d, f0, f1);
+        if (falls != 0u) {                                  // coarse dust and grains take their share of the colour down
+            vec4 a0, a1, b0, b1; flux(i, d - fall.x, a0, a1); flux(i, d - fall.y, b0, b1);
+            vec2 colour = vec2(0); float s = f0.y + f0.z + f1.y; if (abs(s) > 1e-9) colour += f1.zw * f0.y / s;
+            s = a0.y + a0.z + a1.y; if (abs(s) > 1e-9) colour += a1.zw * a0.z / s;
+            s = b0.y + b0.z + b1.y; if (abs(s) > 1e-9) colour += b1.zw * b1.y / s;
+            f0.z = a0.z; f1.y = b1.y; f1.zw = colour;
+        }
+    }
+    uvec4 f = pack(f0, f1); F[id] = f; if (i == 0 || i == 16) edge[edgeAt(bi, i >> 4, c)] = f;
+    barrier();
+    if (i == 16) return;
+    if (texelFetch(A, base + c, 0).w <= 0. || !bitOf(on, blockOf(c))) { imageStore(O, base + c, vec4(0)); imageStore(O2, base + c, vec4(0)); return; }
+    float m = M[(i + H) * 16 + row]; uvec4 own = R[(i + H) * 16 + row]; vec4 q1 = half0(own) + half0(F[id]) - half0(F[id + 1]), q2 = half1(own) + half1(F[id]) - half1(F[id + 1]);
+    if (AX == 1 && m < 0. && falls != 0u) {             // on the ground what falls lies down and leaves the air
+        vec2 stay = 1. - min(fall, vec2(1)), was = vec2(q1.z, q2.y); float s = q1.y + q1.z + q2.y; q1.z *= stay.x; q2.y *= stay.y;
+        if (s > 1e-9) q2.zw *= max(1. - (was.x - q1.z + was.y - q2.y) / s, 0.);
     }
     if (DONE.x + DONE.y + DONE.z == 2) {
-        q.w -= DT * LAW.y * .5 * (uAt(c).y + uAt(c + ivec3(0, 1, 0)).y);
-        q.w *= exp(-DT * LAW.z * abs(q.w));
+        q1.w -= DT * LAW.y * .5 * (texelFetch(U, base + c, 0).y + texelFetch(U, base + c + ivec3(0, 1, 0), 0).y);
+        q1.w *= exp(-DT * LAW.z * abs(q1.w));
     }
-    q.xyz = max(q.xyz, 0.);
-    imageStore(O, tex(bi, c), grain(q, 0)); imageStore(O2, tex(bi, c), grain(max(q2, 0.), 3));
+    q1.xyz = max(q1.xyz, 0.);
+    imageStore(O, base + c, grain(q1, 0, c)); imageStore(O2, base + c, grain(max(q2, 0.), 3, c));
 }
