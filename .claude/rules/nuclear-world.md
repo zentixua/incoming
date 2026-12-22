@@ -189,11 +189,3 @@ sandbox reset with `NuclearStrikes.resetForTest`, else a cleanup clear ruins lat
   `LateExposure.work` unit. Detonations below `NuclearEvents.lateFrom` stay untouched. A late body reads the world as
   loaded (ruins may have replaced its shelter). `LateExposureGameTests`, `LateExposureOrderGameTests`; `MobFallout`:
   `fallout.md`.
-
-## Surface samples for dust (`MaterialSurveys`)
-- Refresh four surface columns per ready chunk and pin a copy-on-write snapshot at birth; ready observations supersede
-  disk votes; `DiskShots` extracts the same columns and feeds open surveys. A strike called off before burst forgets its
-  birth (`NuclearEvents.cancel`, `NuclearCancelledMaterialTest`); a survey whose strike is gone closes. Beyond the heavy
-  window one representative chunk per cell, reads by cell deadline; restarted surveys skip expired requests.
-- Surveys share the preparation read window and memory estimate and run in the nuclear `WorkClock`; reduction,
-  packing and packets on a worker.

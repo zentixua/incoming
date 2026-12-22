@@ -245,4 +245,16 @@ class FarBlastsTest {
         assertEquals(Double.POSITIVE_INFINITY, FarBlasts.room((dx, dy, dz) -> dx > 0 && dy == 0 && dz == 0 ? Double.POSITIVE_INFINITY : box.to(dx, dy, dz)), "an open side lets it out");
         assertEquals(1, FarBlasts.room((dx, dy, dz) -> 0.2), 1e-9);
     }
+
+    /** Its size alone was held: the ball of a strike in a closed room rose out through the roof. */
+    @Test
+    void aBallShutInARoomDoesNotRiseOutOfIt() {
+        for (double way : new double[]{0, 1, 5, 20}) for (double law : new double[]{1, 3, 8}) {
+            double room = 3, r = Math.min(law, room), k = FarBlasts.held(r, law, way, room);
+            assertTrue(way * k + r <= room + 1e-9, "ball of " + r + " m gone " + way * k + " m in a room of " + room);
+            assertEquals(1, FarBlasts.held(law, law, way, Double.POSITIVE_INFINITY), "in the open the law's way");
+            // walls broken, the room grows until it holds the ball and its way: letting go there moves nothing
+            assertEquals(1, FarBlasts.held(law, law, way, law + way), 1e-9, "no jump where the room ends");
+        }
+    }
 }

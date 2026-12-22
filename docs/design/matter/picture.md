@@ -41,6 +41,23 @@ sun and in its creases.
 The sun's depth of every node is found each step. The sky and the ground, which change slowly, are read by a quarter of the nodes in turn
 (`TURN` in `light.csh`; at once where matter is new or the sun moved): 45 % fewer reads, at most 4 levels of 255 off at 0.5 s.
 
+**Colour of the light** (`client/far/Daylight`). The light on open ground is the game's; `Daylight` parts it into the sun's beam and the sky by the
+mod's own air: what clean air takes out of the beam comes back from the sky, half of it down, and four fifths of what haze takes. Overhead
+the sky gives 0.17, 0.20 and 0.27 of the light in red, green and blue, so the shade is 1.6 times bluer than red. The frame's own sky colour is 5.3
+times bluer and must not light matter: it is what the eye sees of the sky, saturated by the game, and made clouds violet.
+
+**Colour of the ground's dust** (`Ground.red`, `blue`). `BlastTarget.Matter` holds what a thick layer shows on the screen. Light meets many grains
+before it leaves, so the grains are paler than the light of the cloud they make: albedos are the shown values to the power 1.4, scaled to the brightest.
+
+Judged against photographs of charges and ammunition blown up on sand and soil (DVIDS, public US military photographs, not kept here):
+blue over red of the seen side 0.80 to 0.92, of the shade up to 0.90, soot-rich smoke over 1. A Shahed-136 after 1 s in the lab, noon and 10° sun:
+turf 0.93 and 0.90, sand 0.85 and 0.85, stone 1.05 and 0.98 (mostly soot, for stone gives a seventh of the soil's dust); by the old light and
+albedo turf had 1.10 and a missile's cloud 1.30 in its shade. The display curve keeps the hue. Turf, sand, stone from above, after 1 and 2 s, at noon, in the evening and by
+the moon: ![colours](colour-lab.jpg)
+
+In the game (CPU renderer), a Shahed-136 after 1 and 2 s on turf, on sand, at night; last, in a closed room after 1 s, left with pieces and ball
+passing the roof, right held in: ![game](colour-game.jpg)
+
 ## March, past, composite
 - What light meets in a cell (soot, dust, water by their colours and weights) is summed once a step into one volume (`look.csh`); a sample reads it
   in place of the matter's two.

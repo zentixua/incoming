@@ -58,6 +58,14 @@ public final class MatterGame {
 
     /** Whether something of this age, s, needs the short steps; {@code wave}: when its blast wave ends. */
     static boolean early(double age, double wave) { return age > -2 * STEP && age < Math.max(EARLY, wave); }
+    /**
+     * Seconds of one step while a strike inside a building throws its matter. In a room of 9 m a whole step takes more out of a cell than it
+     * holds, and the solver makes up the difference: 12 % too much soot for Grad, 26 % for a Shahed-136; in halves all stay within 0.6 % (lab,
+     * scene cell).
+     */
+    static float indoors(double age) { return age > -STEP && age < BIRTH ? STEP / 2 : STEP; }
+    /** Age by which the throw of a charge has slowed down, s. */
+    private static final double BIRTH = .3;
     /** Steps a frame may take before the clock lets the past go. */
     private static final int MOST = 3;
     /** A cloud older than this is not brought back for a joiner, s. */
@@ -310,7 +318,7 @@ public final class MatterGame {
 
     static boolean wants() { return !STRIKES.isEmpty() || engine != null && engine.bricksInUse() > 0; }
 
-    private static final double[] LIGHT = new double[4];
+    private static final double[] LIGHT = new double[4], AT = new double[3];
 
     /** Fireballs and flames that light the matter: a white wall at noon is 1. */
     static List<MatterPicture.Ball> lights(double exposure) {
@@ -318,9 +326,9 @@ public final class MatterGame {
         for (Strike s : STRIKES) {
             double age = start + engine.time() - s.born / 20.;
             if (s.model == null || age < 0) continue;
-            float r = (float) ua.zentix.incoming.client.far.FarBlasts.within(s.model, s.model.ballRadius(age)); if (r <= 0) continue;
+            float r = (float) ua.zentix.incoming.client.far.FarBlasts.held(s.model, age, AT); if (r <= 0) continue;
             s.model.emittedLight(age, LIGHT);
-            out.add(new MatterPicture.Ball((float) (s.at.x + s.model.driftX(age) - originX), (float) (s.ground + s.model.ballHeight(age)), (float) (s.at.z + s.model.driftZ(age) - originZ), r, (float) (LIGHT[0] * exposure), (float) (LIGHT[1] * exposure), (float) (LIGHT[2] * exposure)));
+            out.add(new MatterPicture.Ball((float) (s.at.x + AT[0] - originX), (float) (s.ground + AT[1]), (float) (s.at.z + AT[2] - originZ), r, (float) (LIGHT[0] * exposure), (float) (LIGHT[1] * exposure), (float) (LIGHT[2] * exposure)));
         }
         ua.zentix.incoming.client.fx.FireSmoke.flames((x, y, z, r, red, green, blue) -> out.add(new MatterPicture.Ball((float) (x - originX), (float) y, (float) (z - originZ), (float) r, (float) (red * exposure), (float) (green * exposure), (float) (blue * exposure))));
         return out;
@@ -421,6 +429,7 @@ public final class MatterGame {
             double t = start + engine.end(); boolean coarse = past && (rough || STRIKES.stream().noneMatch(s -> young(s.age(t, now))));
             engine.law.finest = coarse ? 2 : 0;
             step = coarse || STRIKES.stream().noneMatch(s -> early(s.age(t, now), s.wave == null || s.source.wave() == null ? 0 : s.source.wave().end())) ? 2 * STEP : STEP;
+            if (step == STEP) for (Strike s : STRIKES) if (s.model != null && s.clock == null && indoors(s.age(t, now)) < step && inside(s)) step = STEP / 2;
             if (k > 0 && (slow || !EXACT && System.nanoTime() - began > FULL * 1e6)) break;
             if (!EXACT && k >= most || t + step > now + 1e-6) break;
             List<Release> in = new ArrayList<>();

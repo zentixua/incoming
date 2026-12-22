@@ -563,16 +563,6 @@ public final class IncomingClient {
         }
 
         @Override
-        public void nukeMaterialSources(S2C.NukeMaterialSources p) {
-            // the matter engine reads the ground it is in; nothing on the client asks for the server's map
-        }
-
-        @Override
-        public void nukeMaterial(S2C.NukeMaterial p) {
-            // see nukeMaterialSources
-        }
-
-        @Override
         public void nukeSync(S2C.NukeSync p) {
             ClientNuclear.sync(p);
         }
@@ -627,6 +617,15 @@ public final class IncomingClient {
         public void gridFailure(S2C.GridFailure p) {
             Replay.event("grid", live -> {
                 if (live) GridEffects.failure(p);
+            });
+        }
+
+        /** A state, but a recording's snapshot keeps only the last substation's: the others' oil starts anew near the camera. */
+        @Override
+        public void substationFire(S2C.SubstationFire p) {
+            Replay.event("substation", live -> {
+                var level = Minecraft.getInstance().level;
+                if (level != null) ua.zentix.incoming.client.fx.FireSmoke.substation(level, p.pos(), p.age() / 20.0);
             });
         }
 

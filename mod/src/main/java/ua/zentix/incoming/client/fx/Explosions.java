@@ -29,24 +29,27 @@ final class Explosions {
     static void solids(ClientLevel level, Vec3 c, float r, boolean fuel, double chargeKg, RandomSource rnd) {
         float k = Fx.density(c);
         int n;
+        Vec3 from = inside(level, c, c.add(0, r * 0.3, 0));
         if (fuel) {
             n = Math.round(9 * r / 4 * k) + 3;
             // one smoke source for the strike's drops, a trail each (a source per drop is a source per smoke trail, ~2000 in a
             // 100-strike raid)
             Puffs drops = new Puffs(ua.zentix.incoming.client.far.FarBlasts.air(level, c), 0.23f, 0.2f, 0.19f, rnd.nextLong());
-            ThinSmoke.add(drops);
+            // thin smoke knows no walls: in a closed room the strike's own cloud hides the drops' trails
+            boolean trails = !ua.zentix.incoming.client.far.FarBlasts.closed(level, c);
+            if (trails) ThinSmoke.add(drops);
             for (int i = 0; i < n; i++) {
                 Vec3 d = dir(rnd, 0.35);
                 Fx.spark().vel(d.scale(0.9 + rnd.nextDouble() * 1.1)).size(0.16f, 0.08f).life(28 + rnd.nextInt(24)).gravity(0.045f).drag(0.985f)
-                        .streak(1.5f).smoke(drops, FUEL_DROP_BURN * FUEL_SOOT, FUEL_DROP_BURN * FUEL_HEAT * FirePlume.CONVECTIVE, 0.85f)
-                        .spawn(level, c.add(0, r * 0.3, 0));
+                        .streak(1.5f).smoke(drops, trails ? FUEL_DROP_BURN * FUEL_SOOT : 0, FUEL_DROP_BURN * FUEL_HEAT * FirePlume.CONVECTIVE, 0.85f)
+                        .spent().spawn(level, from);
             }
         }
         n = Math.round(sparks(chargeKg) * k);
         for (int i = 0; i < n; i++) {
             Vec3 d = dir(rnd, 0.0);
             Fx.spark().vel(d.scale(0.4 + rnd.nextDouble() * 1.3)).life(10 + rnd.nextInt(30)).gravity(0.04f).drag(0.96f)
-                    .spawn(level, c.add(0, r * 0.3, 0));
+                    .spent().spawn(level, from);
         }
     }
 
@@ -83,6 +86,20 @@ final class Explosions {
         for (int i = 0; i < 25; i++) {
             Fx.spark().vel(dir(rnd, 0.2).scale(0.3 + rnd.nextDouble())).life(10 + rnd.nextInt(20)).gravity(0.04f).spawn(level, p.add(0, 0.5, 0));
         }
+    }
+
+    /**
+     * Where a piece the burst at {@code c} throws is born: {@code to}, or before the first block on the way there: a ball wider than its room
+     * throws nothing through the walls. A burst inside a block (half a block into the ground) knows no walls.
+     */
+    static Vec3 inside(ClientLevel level, Vec3 c, Vec3 to) {
+        Vec3 start = c.add(0, 0.1, 0);
+        var hit = level.clip(new net.minecraft.world.level.ClipContext(start, to, net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                net.minecraft.world.level.ClipContext.Fluid.NONE, net.minecraft.world.phys.shapes.CollisionContext.empty()));
+        if (hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS || hit.isInside()) return to;
+        // a quarter of a block of room for the piece itself
+        double free = Math.max(0, hit.getLocation().distanceTo(start) - 0.25);
+        return start.add(to.subtract(start).normalize().scale(free));
     }
 
     /** Random direction; {@code minUp} — lower bound on the vertical component (0 — hemisphere). */

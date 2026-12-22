@@ -507,7 +507,13 @@ public final class BlastEffects {
     static void fuelDrops(ClientLevel level, Vec3 pos, double fuelKg) {
         int n = fuelDrops(fuelKg);
         double spread = Math.sqrt(n / (double) DROPS_SHAHED);
-        if (n > 0) Particles.burst(level, ParticleTypes.LAVA, pos.add(0, 1, 0), 2 * spread, spread, 2 * spread, 0, n);
+        RandomSource r = level.random;
+        for (int i = 0; i < n; i++) {
+            Vec3 to = pos.add(r.nextGaussian() * 2 * spread, 1 + r.nextGaussian() * spread, r.nextGaussian() * 2 * spread);
+            // the walls of a room hold them in; below its floor none is born
+            Vec3 at = Explosions.inside(level, pos, to);
+            if (at == to || to.y > pos.y) Particles.burst(level, ParticleTypes.LAVA, at, 0, 0, 0, 0, 1);
+        }
     }
 
     /** Drop count for {@code fuelKg} kg of fuel in the ball ({@link #fuelDrops}). */

@@ -229,6 +229,24 @@ public final class S2C {
         }
     }
 
+    /**
+     * Oil of a knocked-out substation burns: sent to whoever has its chunk when it catches fire, and with the chunk to whoever comes later.
+     *
+     * @param age how long it has been burning, ticks of real time (20 a second, whatever the day's length); no more than {@link #KEPT}
+     */
+    public record SubstationFire(net.minecraft.core.BlockPos pos, int age) implements CustomPacketPayload {
+        /** Smoke older than this has gone with the wind, ticks: more need not be told. */
+        public static final int KEPT = 20 * 60 * 5;
+        public static final Type<SubstationFire> TYPE = new Type<>(Incoming.id("substation_fire"));
+        public static final StreamCodec<ByteBuf, SubstationFire> CODEC = StreamCodec.composite(
+                net.minecraft.core.BlockPos.STREAM_CODEC, SubstationFire::pos, ByteBufCodecs.VAR_INT, SubstationFire::age, SubstationFire::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     /** Nearby district went dark (relay click, hum stops) or power returned ({@code on}). */
     public record GridDistrict(Vec3 pos, boolean on) implements CustomPacketPayload {
         public static final Type<GridDistrict> TYPE = new Type<>(Incoming.id("grid_district"));
@@ -893,18 +911,21 @@ public final class S2C {
      * outage), where lamps short with EMP arcs.
      * <p>
      * Format only grows at end (replay.md): 3.1.0 fields, then {@code wave}, {@code blackout}, detonation time of day
-     * ({@link Detonation#dayTime}), fires ({@link Detonation#fires}), strike id, black rain ({@link Detonation#rain}), material
-     * source, ground class and block fire ({@link Detonation#blockFire}), each appended to packet end; recordings predating
+     * ({@link Detonation#dayTime}), fires ({@link Detonation#fires}), strike id, black rain ({@link Detonation#rain}), replay
+     * id, ground class and block fire ({@link Detonation#blockFire}), each appended to packet end; recordings predating
      * them read “as before”: wall speed {@link Detonation#OLD_WAVE}, no EMP, time of day unknown, fires enabled, no strike,
-     * black rain enabled, no material source, ground unknown, block fire lit.
+     * black rain enabled, no replay id, ground unknown, block fire lit.
+     *
+     * @param id     one per detonation: Flashback snapshots group independent instances of a payload by their UUID record
+     *               component, so without it a seek would keep only the last detonation
+     * @param ground part of the shipped format that nothing reads: the server sends -1, unknown
      */
     public record NukeDetonation(Detonation detonation, float blackout, int strikeId, @org.jetbrains.annotations.Nullable UUID id, byte ground) implements CustomPacketPayload {
         public NukeDetonation {
-            if (ground < -1 || ground > 3) throw new IllegalArgumentException("Ground material class");
+            if (ground < -1 || ground > 3) throw new IllegalArgumentException("Ground class");
         }
         public NukeDetonation(Detonation d, float blackout, int strikeId, UUID id) { this(d, blackout, strikeId, id, (byte) -1); }
-        // Flashback snapshots group independent instances of a payload by their UUID record component.
-        public Optional<UUID> material() { return Optional.ofNullable(id); }
+        private Optional<UUID> replayId() { return Optional.ofNullable(id); }
         public NukeDetonation(Detonation d, float blackout, int strikeId) { this(d, blackout, strikeId, null); }
         public NukeDetonation(Detonation detonation, float blackout) { this(detonation, blackout, -1); }
         public static final Type<NukeDetonation> TYPE = new Type<>(Incoming.id("nuke_detonation"));
@@ -919,10 +940,10 @@ public final class S2C {
                 (d, wave, blackout, dayTime, fires, strikeId, rain) -> new NukeDetonation(
                         d.withWave(wave).withDayTime(dayTime).withFires(fires).withRain(rain), blackout, strikeId));
         public static final StreamCodec<ByteBuf, NukeDetonation> CODEC = StreamCodec.composite(
-                BASE, p -> p, StreamCodecs.trailing(ByteBufCodecs.optional(UUIDUtil.STREAM_CODEC), Optional.empty()), NukeDetonation::material,
+                BASE, p -> p, StreamCodecs.trailing(ByteBufCodecs.optional(UUIDUtil.STREAM_CODEC), Optional.empty()), NukeDetonation::replayId,
                 StreamCodecs.trailing(ByteBufCodecs.BYTE, (byte) -1), NukeDetonation::ground,
                 StreamCodecs.trailing(ByteBufCodecs.BOOL, true), p -> p.detonation.blockFire(),
-                (p, material, ground, blockFire) -> new NukeDetonation(p.detonation.withBlockFire(blockFire), p.blackout, p.strikeId, material.orElse(null), ground));
+                (p, id, ground, blockFire) -> new NukeDetonation(p.detonation.withBlockFire(blockFire), p.blackout, p.strikeId, id.orElse(null), ground));
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -930,7 +951,7 @@ public final class S2C {
         }
     }
 
-    /** Complete current source membership, one replaceable record in a Flashback snapshot. */
+    /** Only in recordings of 3.14.0 to 3.15.x ({@code IncomingNetwork}): the dust-material sources of a viewer. */
     public record NukeMaterialSources(List<UUID> sources) implements CustomPacketPayload {
         public static final Type<NukeMaterialSources> TYPE = new Type<>(Incoming.id("nuke_material_sources"));
         public static final StreamCodec<ByteBuf, NukeMaterialSources> CODEC = UUIDUtil.STREAM_CODEC
@@ -938,20 +959,13 @@ public final class S2C {
         @Override public Type<NukeMaterialSources> type() { return TYPE; }
     }
 
-    /** Ordered revision batch. The UUID and remaining-batch count also identify complete Flashback snapshots. */
+    /** Only in recordings of 3.14.0 to 3.15.x ({@code IncomingNetwork}): a batch of a dust-material map. */
     public record NukeMaterial(UUID id, int part, int remainingBatches, byte[] data) implements CustomPacketPayload {
-        public static final int PART = 12_500;
-        public boolean tombstone() { return part == 0 && remainingBatches == 0 && data.length == 1 && data[0] == 0; }
         public static final Type<NukeMaterial> TYPE = new Type<>(Incoming.id("nuke_material"));
         public static final StreamCodec<ByteBuf, NukeMaterial> CODEC = StreamCodec.composite(
                 UUIDUtil.STREAM_CODEC, NukeMaterial::id, ByteBufCodecs.VAR_INT, NukeMaterial::part,
-                ByteBufCodecs.VAR_INT, NukeMaterial::remainingBatches, ByteBufCodecs.byteArray(PART), NukeMaterial::data,
+                ByteBufCodecs.VAR_INT, NukeMaterial::remainingBatches, ByteBufCodecs.byteArray(12_500), NukeMaterial::data,
                 NukeMaterial::new);
-        public NukeMaterial {
-            if (part < 0 || remainingBatches < 0 || (long) part + remainingBatches >= 128
-                    || data.length == 0 || data.length > PART || remainingBatches > 0 && data.length != PART)
-                throw new IllegalArgumentException("Dust material batch");
-        }
         @Override public Type<NukeMaterial> type() { return TYPE; }
     }
 
@@ -1006,9 +1020,12 @@ public final class S2C {
     /**
      * World entry/dimension change: active detonations and flying ICBMs in this dimension. Listed detonations use 3.1.0
      * fields ({@link Detonation#STREAM_CODEC}); additional data (wall speed {@link Detonation#wave}, time
-     * of day {@link Detonation#dayTime}, fires {@link Detonation#fires}, black rain {@link Detonation#rain}, after the
-     * material map block fire {@link Detonation#blockFire}) in trailing packet lists, one entry per detonation (format grows
+     * of day {@link Detonation#dayTime}, fires {@link Detonation#fires}, black rain {@link Detonation#rain}, after a map
+     * that only recordings fill ({@code materials}) block fire {@link Detonation#blockFire}) in trailing packet lists, one entry per detonation (format grows
      * at end, replay.md): older recordings lack lists — “as before”.
+     *
+     * @param materials part of the shipped format that nothing reads (dust-material source per detonation in recordings of
+     *                  3.14.0 to 3.15.x): the server sends it empty
      */
     public record NukeSync(List<Detonation> detonations, List<NukeWarning> warnings, java.util.Map<Integer, UUID> materials)
             implements CustomPacketPayload {
@@ -1029,7 +1046,7 @@ public final class S2C {
                 (detonations, warnings, waves, dayTimes, fires, rain, tail) -> new NukeSync(
                         extended(detonations, waves, dayTimes, fires, rain, tail.blockFire), warnings, tail.materials));
 
-        /** Packet end: the material map, then block fire per detonation (one composite holds at most 7 fields). */
+        /** Packet end: {@code materials}, then block fire per detonation (one composite holds at most 7 fields). */
         private record Tail(java.util.Map<Integer, UUID> materials, List<Boolean> blockFire) {
             static final StreamCodec<ByteBuf, Tail> CODEC = StreamCodec.composite(
                     StreamCodecs.trailing(ByteBufCodecs.map(java.util.HashMap::new, ByteBufCodecs.VAR_INT, UUIDUtil.STREAM_CODEC), java.util.Map.of()), Tail::materials,

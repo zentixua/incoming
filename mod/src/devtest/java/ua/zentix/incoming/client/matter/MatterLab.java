@@ -31,14 +31,18 @@ public final class MatterLab {
     /** Direction to the light, its light and the sky's, the horizon, exposure. */
     enum Light {
         DAY(.45f, .72f, -.53f, new float[]{3.4f, 3.1f, 2.6f}, new float[]{.42f, .52f, .68f}, new float[]{.57f, .62f, .71f}, 1.15f),
-        /** The game at midday: the sun overhead, no side lit. */
-        NOON(.02f, 1, .02f, new float[]{3.4f, 3.1f, 2.6f}, new float[]{.42f, .52f, .68f}, new float[]{.57f, .62f, .71f}, 1.15f),
+        /** The game's own light and display at noon, evening (10 degrees) and by the moon ({@link Daylight}). */
+        NOON(.02f, 1, .02f, 1), EVENING(.98f, .1736f, .02f, 1), DARK(.98f, -.17f, .02f, 0),
         BACK(.35f, .55f, .75f, new float[]{3.4f, 3.1f, 2.6f}, new float[]{.42f, .52f, .68f}, new float[]{.57f, .62f, .71f}, 1.15f),
         DULL(.1f, .98f, -.1f, new float[]{.2f, .2f, .2f}, new float[]{.8f, .84f, .9f}, new float[]{.9f, .93f, .97f}, 1.1f),
         LOW(.93f, .12f, .25f, new float[]{2.6f, 1.45f, .62f}, new float[]{.25f, .3f, .42f}, new float[]{.62f, .45f, .33f}, 1.5f),
         NIGHT(-.4f, .6f, .5f, new float[]{.035f, .042f, .055f}, new float[]{.012f, .016f, .024f}, new float[]{.012f, .015f, .022f}, 9f);
         final float[] to, sun, sky, horizon; final float exposure;
         Light(float x, float y, float z, float[] sun, float[] sky, float[] horizon, float exposure) { to = norm(x, y, z); this.sun = sun; this.sky = sky; this.horizon = horizon; this.exposure = exposure; }
+        Light(float x, float y, float z, float beam) {
+            to = norm(x, y, z); sun = new float[3]; sky = new float[3]; exposure = 0; float open = beam > 0 ? 1 : .02f; horizon = new float[]{.45f * open, .62f * open, open};
+            ua.zentix.incoming.client.far.Daylight.part(to[1], beam, new float[]{open, open, open}, sun, sky); for (int c = 0; c < 3; c++) sun[c] *= 1.6f;
+        }
     }
 
     static float[] norm(float x, float y, float z) { float l = (float) Math.sqrt(x * x + y * y + z * z); return new float[]{x / l, y / l, z / l}; }

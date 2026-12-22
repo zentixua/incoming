@@ -171,6 +171,7 @@ class S2CGoldenTest {
                 golden(S2C.Collapse.TYPE, S2C.Collapse.CODEC, new S2C.Collapse(P, 4, S2C.Collapse.OLD_VOLUME), new S2C.Collapse(P, 4, 162.5f),
                         new S2C.Collapse(P, 4, 162.5f, 6.5f)),
                 golden(S2C.Clatter.TYPE, S2C.Clatter.CODEC, new S2C.Clatter(P, S2C.Clatter.GLASS, 96.5f, 7.25f, 3.5f)),
+                golden(S2C.SubstationFire.TYPE, S2C.SubstationFire.CODEC, new S2C.SubstationFire(new BlockPos(-1234, 70, 98765), 600)),
                 golden(S2C.GridFailure.TYPE, S2C.GridFailure.CODEC, new S2C.GridFailure(Q, Long.MIN_VALUE + 7)),
                 golden(S2C.GridDistrict.TYPE, S2C.GridDistrict.CODEC, new S2C.GridDistrict(P, true)),
                 golden(S2C.Quake.TYPE, S2C.Quake.CODEC, new S2C.Quake(300, true), new S2C.Quake(P, 2391.75, 14.5, 2, 123_456L)),

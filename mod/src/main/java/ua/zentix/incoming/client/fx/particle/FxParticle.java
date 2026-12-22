@@ -48,7 +48,7 @@ public final class FxParticle {
     private boolean paper, prelit;
     /** Emissive overexposure ({@link Fx.Spec#hdr}). */
     private float hdr;
-    private boolean collide, smooth;
+    private boolean collide, spent, smooth;
     /** Billow chain ({@link Fx.Spec#chain}): path direction and billow spacing; step 0 — no chain. */
     private float chainX, chainY, chainZ, chainGap;
     private float streak;
@@ -113,6 +113,7 @@ public final class FxParticle {
         prelit = s.prelit;
         hdr = s.hdr;
         collide = s.collide;
+        spent = s.spent;
         smooth = s.smooth;
         chainX = s.chainX;
         chainY = s.chainY;
@@ -168,6 +169,12 @@ public final class FxParticle {
             zd += 0.003 * Mth.cos(age * 0.17f + variant * 1.3f);
         }
         move(level, xd, yd, zd);
+        if (spent && onGround) {
+            // the smoke it drew ends where it lies
+            if (smoke != null && smokeSoot > 0 && (float) age / life <= smokeUntil) smoke();
+            dead = true;
+            return;
+        }
         xd *= drag;
         yd *= drag;
         zd *= drag;
@@ -205,7 +212,7 @@ public final class FxParticle {
     /** Gas of a burning drop's flame as it leaves it, K (est.: a small flame's tip, as {@code FirePlume.excess} near its top). */
     private static final double SMOKE_KELVIN = 600;
 
-    /** Like {@code Particle.move}: 0.2-block bounds, block collisions; vertical collision stops all further motion. */
+    /** Like {@code Particle.move}: 0.2-block bounds, block collisions; landing stops all further motion. */
     private void move(ClientLevel level, double dx, double dy, double dz) {
         if (stopped) return;
         double ix = dx, iy = dy, iz = dz;
@@ -221,7 +228,9 @@ public final class FxParticle {
         x += dx;
         y += dy;
         z += dz;
-        if (Math.abs(iy) >= 1.0E-5F && Math.abs(dy) < 1.0E-5F) stopped = true;
+        // a ceiling stops only the rise: what hits it falls back
+        if (iy > 0 && dy < iy) yd = 0;
+        else if (iy <= -1.0E-5F && Math.abs(dy) < 1.0E-5F) stopped = true;
         onGround = iy != dy && iy < 0;
         if (ix != dx) xd = 0;
         if (iz != dz) zd = 0;

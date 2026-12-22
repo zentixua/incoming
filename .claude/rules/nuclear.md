@@ -130,14 +130,3 @@ Ground fallout and fields: `fallout.md`. Design and deviations: `docs/DESIGN-nuk
   ruins there are written (`ScarQueue.ruinsPendingAround`), at most `GIVE_UP_TICKS`: front LOD copies skip its loaded
   chunks, and a chunk released at the burst could unload first and get ruins and its LOD after the wave (GameTests
   `dh_front`, `nuke_ground_ruins`).
-
-## Dust source material (`nuclear/material/`)
-- Server cells: 64 blocks out to optical depth 1 at 1 s, 256 out to 0.05 (presentation keeps its own thresholds). A cell
-  closes 200 ticks before the front reaches its nearest ground point; surveys continue after the detonation.
-- Class by column plurality (ties: water, sand, soil, hard); unread cells take a 1/d² vote of the 8 nearest closed
-  centres (`MaterialMap.Nearest`). Ground-zero wetness: origin block, surveyed ground, soil.
-- `NuclearEvents` keeps the UUID across the detonation (open: birth samples, observations, frontier tick; finished:
-  packed cells); a malformed entry is isolated; a worker failure publishes the uniform seed.
-- Checkpoints stand alone; four cells per byte, byte runs when smaller; 64 KB per framed packet (an incompressible
-  330,870-cell airburst needs 82,718 B). Cold delivery nearest first, in parts rate-limited per viewer
-  (`MaterialDelivery`).

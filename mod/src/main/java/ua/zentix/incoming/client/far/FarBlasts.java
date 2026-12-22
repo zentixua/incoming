@@ -423,12 +423,12 @@ public final class FarBlasts {
 
     /** Ground under sod on top: dust is there below, but the sod holds it (tear-off from 3 m/s). */
     public static boolean sod(net.minecraft.world.level.block.state.BlockState s) {
-        return ua.zentix.incoming.nuclear.material.DustMaterial.sod(s);
+        return ua.zentix.incoming.util.DustGround.sod(s);
     }
 
     /** Whether the ground on top is loose: a weak wind tears dust off it. */
     public static boolean loose(net.minecraft.world.level.block.state.BlockState s) {
-        return ua.zentix.incoming.nuclear.material.DustMaterial.loose(s);
+        return ua.zentix.incoming.util.DustGround.loose(s);
     }
 
     /**
@@ -653,27 +653,64 @@ public final class FarBlasts {
     /** The ball stays in a closed room until the server has broken its walls, then grows out through them. */
     private static void shut(Event e) {
         e.roomBefore = e.room;
-        Vec3 from = new Vec3(e.x, e.y + LIFT, e.z);
-        double now = room((dx, dy, dz) -> {
-            net.minecraft.world.phys.BlockHitResult hit = e.level.clip(new net.minecraft.world.level.ClipContext(from, from.add(dx, dy, dz),
+        double now = room(e.level, new Vec3(e.x, e.y + LIFT, e.z));
+        if (now < Double.POSITIVE_INFINITY) e.room = now;
+        else if (e.room < Double.POSITIVE_INFINITY) e.room = e.room + LET_OUT > reach(e) ? now : e.room + LET_OUT;
+    }
+
+    /** How far from the burst the ball gets by its law now, m: a room that wide holds nothing of it back. */
+    private static double reach(Event e) {
+        double t = BlastTime.seconds(BlastTime.ticks(), e.born, 1), x = e.model.ballX(t), y = e.model.ballHeight(t) - LIFT, z = e.model.ballZ(t);
+        return e.ballRadius() + Math.sqrt(x * x + y * y + z * z);
+    }
+
+    /** Room a burst at {@code from} has between closed walls, m ({@link #room(Way)}). */
+    private static double room(ClientLevel level, Vec3 from) {
+        return room((dx, dy, dz) -> {
+            net.minecraft.world.phys.BlockHitResult hit = level.clip(new net.minecraft.world.level.ClipContext(from, from.add(dx, dy, dz),
                     net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, net.minecraft.world.phys.shapes.CollisionContext.empty()));
             // a burst that sits in the block it hit knows no room
             return hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS || hit.isInside() ? Double.POSITIVE_INFINITY : hit.getLocation().distanceTo(from);
         });
-        if (now < Double.POSITIVE_INFINITY) e.room = now;
-        else if (e.room < Double.POSITIVE_INFINITY) e.room = e.room + LET_OUT > e.ballRadius() ? now : e.room + LET_OUT;
     }
 
-    /** Radius the walls leave the ball of {@code model}, by its law r, m. */
-    public static double within(CloudModel model, double r) {
-        for (Event e : EVENTS) if (e.model == model) return within(e, r, 1);
+    /** Whether a burst at {@code at} is in a closed room. */
+    public static boolean closed(ClientLevel level, Vec3 at) { return room(level, at.add(0, LIFT, 0)) < Double.POSITIVE_INFINITY; }
+
+    /**
+     * Share of its way from the burst a ball held to radius {@code r} of its law's goes: its top stays under the ceiling and its side within the
+     * walls, so a ball that fills its room does not move.
+     *
+     * @param way  the law's way, m
+     * @param room what the walls leave, m; infinite in the open
+     */
+    static double held(double r, double law, double way, double room) {
+        double k = law > 0 ? r / law : 1;
+        return way * k <= room - r ? k : Math.max(0, room - r) / way;
+    }
+
+    private static double held(Event e, double r, double law, double x, double y, double z, float partial) {
+        return held(r, law, Math.sqrt(x * x + y * y + z * z), room(e, partial));
+    }
+
+    /** The ball of {@code model} at {@code t} s as its walls leave it: into[0..2] its way from the burst (up: over the ground), m; returns its radius, m. */
+    public static double held(CloudModel model, double t, double[] into) {
+        double law = model.ballRadius(t), r = law, k = 1, x = model.ballX(t), y = model.ballHeight(t), z = model.ballZ(t);
+        for (Event e : EVENTS) if (e.model == model) { r = within(e, law, 1); k = held(e, r, law, x, y - LIFT, z, 1); break; }
+        into[0] = x * k;
+        into[1] = k == 1 ? y : LIFT + (y - LIFT) * k;
+        into[2] = z * k;
         return r;
     }
 
     /** Radius the walls leave a ball of radius r in the frame, m. */
     private static double within(Event e, double r, float partial) {
-        if (e.room == Double.POSITIVE_INFINITY) return r;
-        return Math.min(r, e.roomBefore < e.room ? e.roomBefore + (e.room - e.roomBefore) * partial : e.room);
+        return Math.min(r, room(e, partial));
+    }
+
+    /** Room the walls leave in the frame, m. */
+    private static double room(Event e, float partial) {
+        return e.roomBefore < e.room && e.room < Double.POSITIVE_INFINITY ? e.roomBefore + (e.room - e.roomBefore) * partial : e.room;
     }
 
     /**
@@ -816,7 +853,7 @@ public final class FarBlasts {
             double law = e.model.ballRadius(t), r = within(e, law, partial);
             if (r > 0) {
                 e.model.emittedLight(t, BB);
-                double held = r / law, h = LIFT + (e.model.ballHeight(t) - LIFT) * held;
+                double held = held(e, r, law, e.model.ballX(t), e.model.ballHeight(t) - LIFT, e.model.ballZ(t), partial), h = LIFT + (e.model.ballHeight(t) - LIFT) * held;
                 if (BB[3] > 0) f.light(bx + e.model.ballX(t) * held, by + h, bz + e.model.ballZ(t) * held, r, BB[0], BB[1], BB[2], air, h);
             }
             // the thermal's hot gas — where its smoke is (carried by the wind)
@@ -891,7 +928,7 @@ public final class FarBlasts {
         // The physical flux onto the world and the volumetric smoke are gathered separately and do not depend on this daytime cutoff.
         if (r <= 0 || body <= 0) return;
         // the wind carries the ball with its smoke (CloudModel.ballX): the picture, light and glow — from the same place
-        double held = law > 0 ? r / law : 1;
+        double held = held(e, r, law, e.model.ballX(s), e.ballHeight(age) - LIFT, e.model.ballZ(s), view.partial());
         bx += e.model.ballX(s) * held;
         bz += e.model.ballZ(s) * held;
         double h = LIFT + (e.ballHeight(age) - LIFT) * held, b = e.brightness(age);
