@@ -30,7 +30,7 @@ void main() {
             if (d > 1e-5 || abs(s.w) > .002) { holds = true; vec3 way = abs(u.xyz) * DT / h; if (max(way.x, max(way.y + FALL * DT / h.y, way.z)) > 2.9) fast = true; }
             lT = max(lT, uint(min(d * 1e5, 4e9))); lS = max(lS, uint(min(abs(s.w) * 1e4, 4e9))); lF = max(lF, uint(min(abs(dot(s.xyz - m.xyz, vec3(1))) * h.x * 1e5, 4e9)));
             if (d > EPS.x || abs(s.w) > EPS.y) {
-                vec3 v = u.xyz * DT / h, lo = vec3(EPS.z) - 4. * min(v, 0.), hi = vec3(EPS.z) + 4. * max(v, 0.);
+                vec3 v = u.xyz * DT / h, lo = vec3(EPS.z) - 2. * min(v, 0.), hi = vec3(EPS.z) + 2. * max(v, 0.);
                 for (int k = 0; k < 3; k++) { if (float(c[k]) < min(lo[k], 12.)) lD |= 1u << (2 * k); if (float(15 - c[k]) < min(hi[k], 12.)) lD |= 2u << (2 * k); }
             }
             if (counted) { lH += uint((s.x + s.y) * clamp(pos(bi, vec3(c) + .5).y - WIND.y, 0., 4e3) * 50. + .5); lQ += uvec4(min(abs(s) * 1e5, 1e6) + .5); }      // height of the matter, its sums

@@ -191,6 +191,15 @@ public final class MatterEngine {
     private static float clamp(float v, float lo, float hi) { return Math.max(lo, Math.min(hi, v)); }
 
     private final float[] box = new float[6];
+    /** Middle, radius across, how much more a metre up counts (0: an upright drum), radius of the hole. */
+    private final float[] round = new float[6];
+
+    /** Whether the brick's box, {@code s} m across and {@code t} m high, meets the round shape. */
+    static boolean meets(float x, float y, float z, float s, float t, float[] round) {
+        float dx = Math.max(Math.max(x - round[0], round[0] - x - s), 0), dy = Math.max(Math.max(y - round[1], round[1] - y - t), 0) * round[4], dz = Math.max(Math.max(z - round[2], round[2] - z - s), 0);
+        float fx = Math.max(Math.abs(x - round[0]), Math.abs(x + s - round[0])), fz = Math.max(Math.abs(z - round[2]), Math.abs(z + s - round[2]));
+        return dx * dx + dy * dy + dz * dz <= round[3] * round[3] && (round[5] <= 0 || fx * fx + fz * fz >= round[5] * round[5]);
+    }
 
     /** Level a source is born in: cells of about a tenth of its size. */
     private int levelFor(Release s) {
@@ -201,7 +210,12 @@ public final class MatterEngine {
 
     private void room(Release s) {
         int l = levelFor(s); float g = 2 * MatterGrid.ACROSS[l]; s.box(box);
-        if (s.shape().kind() != ua.zentix.incoming.client.matter.source.Shape.Kind.COLUMN) { room(l, box[0] - g, box[1] - g, box[2] - g, box[3] + g, box[4] + g, box[5] + g); return; }
+        if (s.shape().kind() != ua.zentix.incoming.client.matter.source.Shape.Kind.COLUMN) {
+            // round shapes fill half their box: no bricks in its corners, none in the middle of a ring
+            boolean ball = s.shape().kind() == ua.zentix.incoming.client.matter.source.Shape.Kind.BALL; float up = (box[4] - box[1]) / 2 + g;
+            round[0] = s.x(); round[1] = (box[1] + box[4]) / 2; round[2] = s.z(); round[3] = (box[3] - box[0]) / 2 + g; round[4] = ball ? round[3] / up : 0; round[5] = (float) s.shape().inner() - g;
+            room(l, box[0] - g, box[1] - g, box[2] - g, box[3] + g, box[4] + g, box[5] + g, round); return;
+        }
         // a column: a ball at each radius along it
         float ax = (float) s.shape().ax(), ay = (float) s.shape().ay(), az = (float) s.shape().az(), r = (float) s.shape().radius() + g; int n = 1 + (int) (Math.sqrt(ax * ax + ay * ay + az * az) / r);
         for (int i = 0; i <= n; i++) { float f = (float) i / n, x = s.x() + ax * f, y = s.y() + ay * f, z = s.z() + az * f; room(l, x - r, y - r, z - r, x + r, y + r, z + r); }
@@ -221,11 +235,14 @@ public final class MatterEngine {
     public void wave(Object wave, double until, float dt) { waves.steer(wave, end, dt, until); }
 
     /** Keeps bricks of a level over a box for the coming steps. */
-    public void room(int level, float x0, float y0, float z0, float x1, float y1, float z1) {
+    public void room(int level, float x0, float y0, float z0, float x1, float y1, float z1) { room(level, x0, y0, z0, x1, y1, z1, null); }
+
+    private void room(int level, float x0, float y0, float z0, float x1, float y1, float z1, float @org.jetbrains.annotations.Nullable [] round) {
         float s = MatterGrid.ACROSS[level] * 16, t = MatterGrid.UP[level] * 16;
         for (int x = floor(x0 / s); x <= floor(x1 / s); x++) for (int y = floor(y0 / t); y <= floor(y1 / t); y++) for (int z = floor(z0 / s); z <= floor(z1 / s); z++) {
+            if (round != null && !meets(x * s, y * t, z * s, s, t, round)) continue;
             Brick b = grid.make(level, x, y, z);
-            for (; b != null; b = b.parent) { b.idle = -20; b.smooth = -20; }
+            for (; b != null; b = b.parent) { b.idle = Math.min(b.idle, -6); b.smooth = -20; }
         }
     }
 
@@ -302,11 +319,11 @@ public final class MatterEngine {
      * whole: the passes go through the other copy and two volumes that only the velocity needs.
      */
     private void matter(float dt, List<Release> now) {
-        listen(dt); budget();
+        listen(dt); grid.pass(); budget();
         for (Release s : now) room(s);
         waves.room(this, time, time + dt, blocks);
         settle();
-        blocks.reread((l, x, y, z) -> { Brick b = grid.get(l, x, y, z); if (b != null) open(b); });
+        blocks.reread((l, x, y, z) -> { Brick b = grid.get(l, x, y, z); if (b != null) open(b); else grid.opened(l, x, y, z); });
         if (total == 0) return;
         frame(dt);
         upload(now);
@@ -475,9 +492,15 @@ public final class MatterEngine {
         open.clear(); blocks.fill(b.level, b.x, b.y, b.z, open); open.clear();
         GL11C.glPixelStorei(GL11C.GL_UNPACK_ALIGNMENT, 1); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, a);
         GL12C.glTexSubImage3D(GL12C.GL_TEXTURE_3D, 0, b.slot % ax * PAD, b.slot / ax % ay * PAD, b.slot / (ax * ay) * PAD, PAD, PAD, PAD, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, open);
-        boolean walls = walls(open); open.clear(); if (walls == b.walls) return;
+        boolean walls = walls(open); b.full = b.level < 2 && full(open); open.clear(); if (walls == b.walls) return;
         b.walls = walls; GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, bricks);
         GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, ((long) b.slot * MatterGrid.WORDS + 7) * 4, new int[]{walls ? 1 : 0});
+    }
+
+    /** Whether none of the brick's own cells has air. A coarse brick may say so over a room that only finer cells show: ask it of cells up to 1 m. */
+    static boolean full(ByteBuffer open) {
+        for (int z = 1; z < PAD - 1; z++) for (int y = 1; y < PAD - 1; y++) for (int x = 1; x < PAD - 1; x++) if (open.get(4 * (x + PAD * (y + PAD * z)) + 3) != 0) return false;
+        return true;
     }
 
     /**
@@ -521,7 +544,7 @@ public final class MatterEngine {
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, b);
         GL43C.glClearBufferData(GL43C.GL_SHADER_STORAGE_BUFFER, GL30C.GL_R32UI, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (ByteBuffer) null);
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, b);
-        stats.use(); stats.f("FALL", law.drop); stats.f4("EPS", law.faint, law.tepid, 3, 0); MatterGl.read(0, u); MatterGl.read(2, m); MatterGl.read(4, n); over(stats, 8);
+        stats.use(); stats.f("FALL", law.drop); stats.f4("EPS", law.faint, law.tepid, 2, 0); MatterGl.read(0, u); MatterGl.read(2, m); MatterGl.read(4, n); over(stats, 8);
         org.lwjgl.opengl.GL42C.glMemoryBarrier(org.lwjgl.opengl.GL42C.GL_BUFFER_UPDATE_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
         if (!ask) { idleBuffers.add(b); return; }
         int[] born = new int[grid.slots];
@@ -607,7 +630,7 @@ public final class MatterEngine {
                     int x = b.x + (n == 0 ? e : 0), y = b.y + (n == 1 ? e : 0), z = b.z + (n == 2 ? e : 0);
                     { Brick q = grid.make(b.level, x, y, z); if (q != null && q.idle > 0) q.idle = 0; }
                 }
-            if (b.idle > 10 || b.smooth > (grid.freeSlots() < grid.slots / 5 ? 4 : 20) && b.level < MatterGrid.LEVELS - 1) gone.add(b);
+            if (b.full || b.idle > 5 || b.smooth > (grid.freeSlots() < grid.slots / 5 ? 4 : 20) && b.level < MatterGrid.LEVELS - 1) gone.add(b);
         }
         height /= Math.max(totals[0] + totals[1], 1e-9);
         Collections.reverse(gone);  // finest first
