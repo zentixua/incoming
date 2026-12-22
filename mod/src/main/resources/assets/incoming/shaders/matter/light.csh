@@ -2,9 +2,9 @@
 #include vel
 #include page
 #include node
-// Light that reaches the nodes. LIGHT: depth of matter and blocks toward the sun, openness to the sky, the densest matter
-// around, light of the sunlit ground. GLOW: light of fires and flashes. FLOW: velocity,
-// and the share of the detail's second phase.
+// Light that reaches the nodes. LIGHT: depth of matter and blocks toward the sun, openness to the sky, the share of the
+// detail's second phase, light of the sunlit ground. GLOW: light of fires and flashes. FLOW: velocity,
+// and the densest matter around.
 layout(local_size_x = 10, local_size_y = 10, local_size_z = 5) in;
 layout(rgba16f, binding = 0) uniform writeonly image3D LIGHT;
 layout(rgba16f, binding = 1) uniform writeonly image3D GLOW;
@@ -96,9 +96,9 @@ void main() {
         }
         float k = max((dot(j[0], j[0]) + dot(j[1], j[1]) + dot(j[2], j[2])) / 3., 1.); w[f] /= k * k; READ(6);
     }
-    imageStore(LIGHT, nodeTexel(bi, q), vec4(sun, sky, m, low));
+    imageStore(LIGHT, nodeTexel(bi, q), vec4(sun, sky, w[1] / max(w[0] + w[1], 1e-6), low));
     imageStore(GLOW, nodeTexel(bi, q), vec4(glow, 0));
-    imageStore(FLOW, nodeTexel(bi, q), vec4(velAt(U, bi, c), w[1] / max(w[0] + w[1], 1e-6))); READ(3);
+    imageStore(FLOW, nodeTexel(bi, q), vec4(velAt(U, bi, c), m)); READ(3);
 #ifdef COUNT
     atomicAdd(cnt[0], 1u); atomicAdd(cnt[1], reads);
 #endif

@@ -1,5 +1,5 @@
 #version 430 core
-// Lab scene: blocks on flat ground under a clear sky; PASS 0 writes colour and distance, PASS 1 lays the matter over it.
+// Lab scene: blocks on flat ground under a clear sky; PASS 0 writes colour and depth along the view's axis, PASS 1 lays the matter over it.
 layout(local_size_x = 8, local_size_y = 8) in;
 layout(rgba16f, binding = 0) uniform image2D C;
 layout(r32f, binding = 1) uniform image2D D;
@@ -26,5 +26,5 @@ void main() {
     if (hit) { vec3 p = EYE + d * e - n * .01; vec3 al = p.y > -.02 - 1. && n.y > .5 && p.y < 0. && p.y > -.5 ? TURF : (p.y < 0. ? vec3(.2, .135, .085) : vec3(.36, .32, .27)); float fade = exp(-e / 120.); al *= mix(1., .75 + .5 * h31(floor(p * 4.)), fade) * (.85 + .3 * h31(floor(p) + .5));
         vec3 sp = floor(p + n * .5) + .5; float sh = 1.; vec3 x = p + n * .02; vec3 iv = 1. / SUN; ivec3 c = ivec3(floor(x)); vec3 tm = (vec3(c) + max(sign(SUN), 0.) - x) * iv, dl = abs(iv); for (int i = 0; i < 60; i++) { if (full(c)) { sh = 0.; break; } int k = tm.x < tm.y ? (tm.x < tm.z ? 0 : 2) : (tm.y < tm.z ? 1 : 2); tm[k] += dl[k]; c[k] += int(sign(SUN[k])); }
         o = al * (SUNC * max(dot(n, SUN), 0.) * sh + SKYC * (.6 + .4 * n.y)); if (BALL.w > 0.) { vec3 bl = BALL.xyz - p; float bd = max(dot(bl, bl), BALL.w * BALL.w); o += al * BALLC * max(dot(n, bl) / sqrt(bd), 0.) * BALL.w * BALL.w / bd; } o = mix(HOR, o, exp(-e / 4000.)); }
-    imageStore(C, q, vec4(o, 1)); imageStore(D, q, vec4(e));
+    imageStore(C, q, vec4(o, 1)); vec4 ax = RAYS * vec4(0, 0, 1, 1); imageStore(D, q, vec4(e * dot(d, normalize(ax.xyz / ax.w))));
 }

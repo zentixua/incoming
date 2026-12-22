@@ -23,11 +23,16 @@ every frame.
   counting only between cells of the two bodies: the plain mean leaks through a wall inside a coarse cell. So every open
   face is a real way between blocks and nothing shut leaks at any level (`closedBoxesNeverLeak`,
   `everyOpenFaceIsAWayBetweenBlocks`, `aFaceIsTheMeanOfTheFinerOnes`). Keep that proof when changing the law.
+- The air byte's lowest bit is set where the cell's air belongs to the body its next coarser cell keeps (always on the
+  finest and the flat levels): a brick newly made finer copies the coarse cell's matter only there (`birth.csh`), or a
+  sealed room would be filled with the street's smoke. Write air through `MatterBlocks.air`, never as a plain byte.
 - A doorway narrows a coarse face only where its wall stands at the face; a wall inside a cell is felt by finer cells.
 - Half-block cells take their block's faces and air; the face in the block's middle is its lines passing from side to side.
 - A room smaller than half a cell belongs to the street's body or vanishes: indoor smoke needs cells no larger than about
   half the room.
-- 0 and 255 are exact (nothing, everything); any crack is at least 1.
+- 0 and 255 are exact (nothing, everything) for faces; any crack is at least 1.
+- A source's `sight` (`source.glsl`) walks from cell face to cell face: samples along the line miss a shut door (13/16 of
+  its cell is air) and walls of one block. A wave lifts dust only from ground with open air above (`src_m.csh`).
 
 ## Blocks (`BlockGas`)
 - A block vanilla renders as a full cube holds wholly (mud and soul sand too, whose collision is lower); else its collision
@@ -55,4 +60,6 @@ every frame.
 - Published bytes are shared and never written.
 - `GameBlocks` answers at once: a brick not read yet stands on the first surface of each column, and `reread` names it when
   its blocks arrive. `-Dincoming.matter.exact` waits for them.
-- Check: `tools/client_scenario.sh matter-blocks [lss|voxy]` (cost per brick, 2000 bricks, ticks to new bytes, known heights); in the engine `INCOMING_MATTER=exact tools/sandbox.sh start`.
+- Check: `tools/client_scenario.sh matter-blocks [lss|voxy]` (cost per brick, 2000 bricks, ticks to new bytes, known heights); in the engine `INCOMING_MATTER=exact tools/sandbox.sh start`;
+  matter held in boxes of the world `INCOMING_MATTER_PROBE="room=x0,y0,z0,x1,y1,z1;…"` (`[probe]` lines of its log); a joiner against a
+  client that saw the strike: `tools/matter_lab/run.sh late <out> age=30,300 weapon=shahed`.

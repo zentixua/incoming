@@ -11,7 +11,7 @@ layout(local_size_x = 8, local_size_y = 8) in;
 layout(rgba16f, binding = 0) uniform writeonly image2D O;       // light in front of the scene, share of the scene seen
 layout(rgba16f, binding = 1) uniform writeonly image2D OD;      // distance the matter is seen at, of the scene; how far it moved since last frame (0..1; an offset, a place in half floats is a fifth of a pixel off)
 #endif
-layout(binding = 0) uniform sampler2D DIST;                     // world distance behind the pixel
+layout(binding = 0) uniform sampler2D DIST;                     // depth of the world behind the pixel (reach.glsl)
 layout(binding = 2) uniform sampler3D S;
 layout(binding = 3) uniform sampler3D LIGHT;
 layout(binding = 8) uniform sampler3D GLOW;
@@ -20,6 +20,7 @@ layout(binding = 10) uniform sampler3D S2;
 uniform vec3 EYE, SUN, SUNC, SKYC, DUSTC; uniform mat4 RAYS, PREV;  // -1..1 square to direction; place from the eye to last frame's
 uniform vec4 PIX;                                               // size, angle of a pixel, frame number
 uniform vec4 JIT;                                               // place of the ray in its pixel, seconds since the last frame
+uniform ivec2 HALF;
 uniform float AGE[8];                                           // seconds since each level was solved
 uniform vec3 BOX0, BOX1;                                        // all the matter
 uniform int LIGHTS;                                             // fires and flashes among the matter
@@ -32,19 +33,24 @@ uint reads = 0u;
 #define READ(n)
 #endif
 #include walk
+#include reach
 #include detail
 const float WIDE = .7;                  // share of a broken cell's matter spread over its parent's
 const float LONG = .35, SHORT = .08;     // steps in cells
 const float FOLD = 1.2;                    // presentation: deepest shade of a fold of the detail, optical depth
 float along(float x) { if (abs(x) < 1e-4) return 1. - .5 * x; return (1. - exp(-x)) / x; }
 void main() {
-    ivec2 q = ivec2(gl_GlobalInvocationID.xy); if (any(greaterThanEqual(vec2(q), PIX.xy))) return;
+    ivec2 q = ivec2(gl_GlobalInvocationID.xy);
+#ifndef FRONT
+    if (HALF.x == 1) q.x = q.x * 2 + ((q.y + HALF.y) & 1);      // every second pixel, a chessboard that turns over each frame
+#endif
+    if (any(greaterThanEqual(vec2(q), PIX.xy))) return;
     vec2 uv = (vec2(q) + .5 + JIT.xy) / PIX.xy; vec4 r = RAYS * vec4(uv * 2. - 1., 1., 1.); vec3 d = normalize(r.xyz / r.w);
     d += vec3(equal(d, vec3(0))) * 1e-6; vec3 inv = 1. / d;
 #ifdef FRONT
     float end = 4000., j = .5; int slice = 0;
 #else
-    ivec2 full = textureSize(DIST, 0); float end = min(texelFetch(DIST, clamp(ivec2(uv * vec2(full)), ivec2(0), full - 1), 0).x, 12000.);
+    ivec2 full = textureSize(DIST, 0); float end = min(reach(texelFetch(DIST, clamp(ivec2(uv * vec2(full)), ivec2(0), full - 1), 0).x, d), 12000.);
     float j = fract(52.9829189 * fract(dot(vec2(q) + 5.588238 * mod(PIX.w, 64.), vec2(.06711056, .00583715))));   // even in space; it wanders, or its columns stand as stripes in dense haze
 #endif
     float t = 0., T = 1., ct = dot(d, SUN), md = 0., mw = 0., carry = j, fine = .5; vec3 C = vec3(0), mv = vec3(0);
@@ -55,51 +61,56 @@ void main() {
         vec3 p = EYE + d * (t + 1e-3), lo, size; int l, L = clamp(int(floor(log2(max(t * PIX.z, .25) * 4.) + j - .5)), 0, 7); bool any_ = walk(p, L, 2e-5, b, l, lo, size);
         vec3 ex = (lo + step(0., d) * size - EYE) * inv; float te = min(min(ex.x, min(ex.y, ex.z)), stop);
         if (!any_) { t = max(te, t + 1e-2) + 1e-3; continue; }
-        float cell = CELL[l].x, st = cell * fine, s = t + st * carry, wide = st; vec3 org = vec3(br[b].org.xyz) * 16.;
+        // cells of the coarse levels are flat: across, how far a ray goes in one of them
+        vec3 per = abs(d) / CELL[l]; float cell = CELL[l].x, across = 1. / max(per.x, max(per.y, per.z)), most = min(cell, across), st = most * fine, s = t + st * carry, wide = st; vec3 org = vec3(br[b].org.xyz) * 16.;
         for (; s < te && T > .025 && i < 400; s += st) {
 #ifdef FRONT
             for (; slice < 32 && exp2(float(slice) * 12. / 31.) - 1. < s; slice++) imageStore(O, ivec3(q, slice), vec4(C, T));
 #endif
             i += 1; vec3 x = EYE + d * s; int bb = b; vec3 c = x / CELL[l] - org, lc = nodeAt(b, c); vec4 fl = textureLod(FLOW, lc, 0.); READ(1);
+            vec3 gone = abs(fl.xyz) * AGE[l] / CELL[l]; float room = 2. - max(gone.x, max(gone.y, gone.z));                          // the nodes vouch for two cells around, less what the matter moved since
+            if (fl.w * cell < 1e-5 && room > 1.) { s += room * across - st; continue; }
             if (AGE[l] > 0.) {                                  // between two solutions the matter goes on with its velocity
                 x -= fl.xyz * AGE[l]; c = x / CELL[l] - org;
                 if (any(lessThan(c, vec3(-.5))) || any(greaterThan(c, vec3(16.5)))) { bb = finest(l, x); READ(1); if (bb < 0) continue; c = x / CELL[br[bb].org.w] - vec3(br[bb].org.xyz) * 16.; }
                 lc = nodeAt(bb, c);
             }
             vec3 at_ = atlas(bb, x); vec4 a = textureLod(S, at_, 0.), a2 = textureLod(S2, at_, 0.); float e = a.x + a.y + a.z + a2.x + a2.y; READ(2);
-            vec4 w0 = textureLod(C0, lc, 0.); int up_ = br[bb].par;
-            if (up_ >= 0 && WIDE * w0.w > .02) { vec3 ua = atlas(up_, x); vec4 u = textureLod(S, ua, 0.), u2 = textureLod(S2, ua, 0.); float g = WIDE * min(w0.w, 1.); a = mix(a, u, g); a2 = mix(a2, u2, g); e = a.x + a.y + a.z + a2.x + a2.y; READ(2); }
-            if (e * cell < 1e-5) { st = min(st * 1.6, cell); continue; }
             vec4 li = textureLod(LIGHT, lc, 0.); READ(1);
-            // the light is known at places two cells apart: in dense matter the face the ray sees has that of the air before it, not of the dark inside
-            if (li.z * cell > .5 && T > .05) {
+            // the light is known at places two cells apart: in dense matter the face the ray sees has that of the open air before it, not of the dark inside
+            if (fl.w * cell > .5 && T > .05) {
                 vec4 o = textureLod(LIGHT, nodeAt(bb, clamp(c - d * 3. * CELL[br[bb].org.w].x / CELL[br[bb].org.w], -1., 17.)), 0.); READ(1);
-                float in_ = -log(T), k = smoothstep(.5, 1.5, li.z * cell);
-                li.x = mix(li.x, min(li.x, o.x + in_), k); li.yw = mix(li.yw, max(li.yw, o.yw), k);
+                float in_ = -log(T), w = smoothstep(.5, 1.5, fl.w * cell);
+                li.x = mix(li.x, min(li.x, o.x + in_), w); li.yw = mix(li.yw, max(li.yw, o.yw), w);
             }
-            wide = cell * clamp(.3 / (max(li.z, e) * cell), mix(1., LONG, smoothstep(.01, .12, e / max(li.z, e))), 2.5);
-#ifndef FRONT
             // one phase of the detail a sample, by its share: the past averages them, and only for a moment (two mixed blur)
-            bool second = fract(j + float(i) * .61803) < smoothstep(.3, .7, fl.w); vec4 c0;
-            if (second) { c0 = textureLod(C1, lc, 0.); } else { c0 = textureLod(C0, lc, 0.); } READ(1);
-            float k = DETAIL * c0.w;
+            vec4 c0; if (fract(j + float(i) * .61803) < smoothstep(.3, .7, li.z)) { c0 = textureLod(C1, lc, 0.); } else { c0 = textureLod(C0, lc, 0.); } READ(1);
+            int up_ = br[bb].par; float k = DETAIL * c0.w, g = WIDE * min(k, 1.), dust = a.y + a.z + a2.y; vec3 tint = vec3(a2.zw, dust);      // the dust's red and blue, by its amount
+            if (up_ >= 0 && g > .02) {
+                vec3 ua = atlas(up_, x); vec4 u = textureLod(S, ua, 0.); READ(1);
+                if (dust < .2 * (u.y + u.z)) { vec4 u2 = textureLod(S2, ua, 0.); tint = vec3(u2.zw, u.y + u.z + u2.y); READ(1); }
+                a = mix(a, u, g); e = a.x + a.y + a.z + a2.x + a2.y;
+            }
+            if (e * cell < 1e-5) { st = min(st * 1.6, most); continue; }
+            wide = most * clamp(.3 / (max(fl.w, e) * cell), mix(1., LONG, smoothstep(.01, .12, e / max(fl.w, e))), 2.5);
+#ifndef FRONT
             if (k > .02) {
                 float foot = max(s * PIX.z, .02) * 1.2;
                 vec3 x0 = x + c0.xyz;
                 vec3 to = SUN * cell * .18;
                 float cl = cell, got = 0., got1 = 0., least = 0.; if (T < .35) least = cl * .4;
-                float nz = billow(x0, cl, foot, least, got), e0 = broken(e, li.z, nz, got, k);
+                float nz = billow(x0, cl, foot, least, got), e0 = broken(e, fl.w, nz, got, k);
                 if (e0 * cell < 1e-5) { st = min(st * 1.6, wide); continue; }
                 // a front inside the step: back, and on in short steps, so that every ray finds the same surface
                 if (e0 * st > .1 + .8 * (1. - T) && st > cell * SHORT) { s -= st; st = max(st * .35, cell * SHORT); continue; }
                 // the billow's own shade: what the detail adds or takes on the way to the sun, a fold and no deeper however dense it is
-                float more = 0.; if (T * e0 * st > .01) { float n1 = billow(x0 + to, cl, foot, least, got1); more = min((broken(e, li.z, n1, got1, k) - e) * cell * 1.6, FOLD); }
-                float pit = max(-nz, 0.) * k * min(li.z * cell, 1.5);
+                float more = 0.; if (T * e0 * st > .01) { float n1 = billow(x0 + to, cl, foot, least, got1); more = min((broken(e, fl.w, n1, got1, k) - e) * cell * 1.6, FOLD); }
+                float pit = max(-nz, 0.) * k * min(fl.w * cell, 1.5);
                 li.x = max(li.x + more, li.x * .25) + .9 * pit; li.y *= exp(-.25 * max(more, 0.) - .6 * pit); a *= e0 / e; a2 *= e0 / e; e = e0;
             }
 #endif
             // dust by its own colour, green between red and blue; drops white
-            float dust = a.y + a.z + a2.y; vec3 own = DUSTC; if (dust > 1e-5) { vec2 rb = clamp(a2.zw / dust, 0., .97); own = vec3(rb.x, sqrt(rb.x * rb.y), rb.y); }
+            dust = a.y + a.z + a2.y; vec3 own = DUSTC; if (tint.z > 1e-6) { vec2 rb = clamp(tint.xy / tint.z, 0., .97); own = vec3(rb.x, sqrt(rb.x * rb.y), rb.y); }
             vec3 al = (own * dust + vec3(.17, .16, .155) * a.x + vec3(.93) * a2.x) / e, sc = vec3(0), ap = al, gl = vec3(0); float am = 1., ex_ = 1.;
             if (LIGHTS > 0) { gl = textureLod(GLOW, lc, 0.).rgb; READ(1); }
             for (int o = 0; o < 4; o++) { sc += am * ap * ph[o] * exp(-ex_ * li.x); am *= .78; ex_ *= .4; ap *= al; }
@@ -108,7 +119,7 @@ void main() {
             float air = exp(-s * (AIR.x * along(d.y * s * AIR.w) + AIR.y + AIR.z)); sc = mix(AIRC.rgb, sc, air);
             float thick = e * st, w = T * (1. - exp(-thick)); C += w * sc; T -= w; md += w * s; mw += w; mv += w * fl.xyz; st = min(thick < .07 + .5 * (1. - T) ? st * 1.6 : st, wide);
         }
-        carry = clamp((s - te) / st, 0., 1.); fine = min(st / cell, 1.); t = te + 1e-3;
+        carry = clamp((s - te) / st, 0., 1.); fine = min(st / most, 1.); t = te + 1e-3;
     }
     if (T < .035) { C /= 1. - T; T = 0.; }
 #ifdef FRONT
