@@ -37,6 +37,7 @@ uint reads = 0u;
 #include detail
 const float WIDE = .7;                  // share of a broken cell's matter spread over its parent's
 const float LONG = .35, SHORT = .08;     // steps in cells
+const float FOLD = 1.2;                    // presentation: deepest shade of a fold of the detail, optical depth
 float along(float x) { if (abs(x) < 1e-4) return 1. - .5 * x; return (1. - exp(-x)) / x; }
 void main() {
     ivec2 q = ivec2(gl_GlobalInvocationID.xy);
@@ -76,6 +77,12 @@ void main() {
             }
             vec3 at_ = atlas(bb, x); vec4 a = textureLod(S, at_, 0.), a2 = textureLod(S2, at_, 0.); float e = a.x + a.y + a.z + a2.x + a2.y; READ(2);
             vec4 li = textureLod(LIGHT, lc, 0.); READ(1);
+            // the light is known at places two cells apart: in dense matter the face the ray sees has that of the air before it, not of the dark inside
+            if (fl.w * cell > .5 && T > .05) {
+                vec4 o = textureLod(LIGHT, nodeAt(bb, clamp(c - d * 3. * CELL[br[bb].org.w].x / CELL[br[bb].org.w], -1., 17.)), 0.); READ(1);
+                float in_ = -log(T), k = smoothstep(.5, 1.5, fl.w * cell);
+                li.x = mix(li.x, min(li.x, o.x + in_), k); li.yw = mix(li.yw, max(li.yw, o.yw), k);
+            }
             // one phase of the detail a sample, by its share: the past averages them, and only for a moment (two mixed blur)
             vec4 c0; if (fract(j + float(i) * .61803) < smoothstep(.3, .7, li.z)) { c0 = textureLod(C1, lc, 0.); } else { c0 = textureLod(C0, lc, 0.); } READ(1);
             int up_ = br[bb].par; float k = DETAIL * c0.w, g = WIDE * min(k, 1.), dust = a.y + a.z + a2.y; vec3 tint = vec3(a2.zw, dust);      // the dust's red and blue, by its amount
@@ -96,8 +103,8 @@ void main() {
                 if (e0 * cell < 1e-5) { st = min(st * 1.6, wide); continue; }
                 // a front inside the step: back, and on in short steps, so that every ray finds the same surface
                 if (e0 * st > .1 + .8 * (1. - T) && st > cell * SHORT) { s -= st; st = max(st * .35, cell * SHORT); continue; }
-                // the billow's own shade: what the detail adds or takes on the way to the sun
-                float more = 0.; if (T * e0 * st > .01) { float n1 = billow(x0 + to, cl, foot, least, got1); more = (broken(e, fl.w, n1, got1, k) - e) * cell * 1.6; }
+                // the billow's own shade: what the detail adds or takes on the way to the sun, a fold and no deeper however dense it is
+                float more = 0.; if (T * e0 * st > .01) { float n1 = billow(x0 + to, cl, foot, least, got1); more = min((broken(e, fl.w, n1, got1, k) - e) * cell * 1.6, FOLD); }
                 float pit = max(-nz, 0.) * k * min(fl.w * cell, 1.5);
                 li.x = max(li.x + more, li.x * .25) + .9 * pit; li.y *= exp(-.25 * max(more, 0.) - .6 * pit); a *= e0 / e; a2 *= e0 / e; e = e0;
             }
