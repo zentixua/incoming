@@ -179,9 +179,10 @@ public final class MatterEngine {
         for (int i = 0; i <= n; i++) { float f = (float) i / n, x = s.x() + ax * f, y = s.y() + ay * f, z = s.z() + az * f; room(l, x - r, y - r, z - r, x + r, y + r, z + r); }
     }
 
-    /** Bricks for a patch of dust {@code top} m deep on the ground at {@code y}. */
-    void roomAt(float x, float y, float z, float side, float top) {
+    /** Bricks for a patch of dust {@code top} m deep, of optical depth {@code depth} from above, on the ground at {@code y}. */
+    void roomAt(float x, float y, float z, float side, float top, float depth) {
         int l = levelFor(x, y, z); while (l < MatterGrid.LEVELS - 1 && MatterGrid.UP[l + 1] <= Math.max(top, 1) * .7f) l++;
+        if (depth < .05f) l = Math.min(Math.max(l + 1, 2), MatterGrid.LEVELS - 1);     // a veil has no detail worth its cells
         room(l, x - side, y + .1f, z - side, x + side, y + top, z + side);
     }
 
@@ -333,15 +334,20 @@ public final class MatterEngine {
         for (int l = 0; l < MatterGrid.LEVELS; l++) { offset[l] = total; count[l] = grid.levels.get(l).size(); for (Brick b : grid.levels.get(l)) list[total++] = b.slot; }
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, lists); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, list);
         GL11C.glPixelStorei(GL11C.GL_UNPACK_ALIGNMENT, 1);
-        clearPages();
+        GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, page); int seen = 0, old = pagesUsed; int[] was = pagesAt, now = new int[grid.slots]; short[] slot = new short[grid.slots];
         for (int l = 0; l < MatterGrid.LEVELS; l++) {
             low[3 * l] = floor(eyeX / (MatterGrid.ACROSS[l] * 16)) - PAGE_X / 2; low[3 * l + 1] = floor(eyeY / (MatterGrid.UP[l] * 16)) - PAGE_Y / 2; low[3 * l + 2] = floor(eyeZ / (MatterGrid.ACROSS[l] * 16)) - PAGE_Z / 2;
             for (Brick b : grid.levels.get(l)) {
                 int x = b.x - low[3 * l], y = b.y - low[3 * l + 1], z = b.z - low[3 * l + 2];
                 if (x < 0 || y < 0 || z < 0 || x >= PAGE_X || y >= PAGE_Y || z >= PAGE_Z) continue;
-                GL12C.glTexSubImage3D(GL12C.GL_TEXTURE_3D, 0, b.x & 63, b.y & 31, (b.z & 63) + 64 * l, 1, 1, 1, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_SHORT, new short[]{(short) (b.slot + 1)});
+                now[seen] = b.x & 63 | (b.y & 31) << 6 | ((b.z & 63) + 64 * l) << 11; slot[seen++] = (short) (b.slot + 1);
             }
         }
+        // only what changed: pages no brick holds any more, then new holders
+        for (int i = 0; i < seen; i++) pageNew[now[i]] = slot[i];
+        for (int i = 0; i < old; i++) if (pageNew[was[i]] == 0) { page(was[i], (short) 0); pageOld[was[i]] = 0; }
+        for (int i = 0; i < seen; i++) { if (pageOld[now[i]] != slot[i]) { page(now[i], slot[i]); pageOld[now[i]] = slot[i]; } pageNew[now[i]] = 0; }
+        pagesAt = now; pagesUsed = seen;
         for (Brick b : grid.fresh) {
             open.clear(); blocks.fill(b.level, b.x, b.y, b.z, open); open.clear();
             GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, a);
@@ -362,6 +368,12 @@ public final class MatterEngine {
         }
         grid.settle();
     }
+
+    private int[] pagesAt = {};
+    private int pagesUsed;
+    private final short[] pageOld = new short[PAGE_X * PAGE_Y * PAGE_Z * MatterGrid.LEVELS], pageNew = new short[pageOld.length];
+
+    private void page(int at, short v) { GL12C.glTexSubImage3D(GL12C.GL_TEXTURE_3D, 0, at & 63, at >> 6 & 31, at >> 11, 1, 1, 1, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_SHORT, new short[]{v}); }
 
     /** Asks the GPU for the facts the allocator needs; the answer is taken when it is ready, never waited for. */
     private void measure() {

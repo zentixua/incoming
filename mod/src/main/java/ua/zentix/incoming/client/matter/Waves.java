@@ -23,7 +23,7 @@ import java.util.List;
 final class Waves {
     static final int SIDE = 128, MOST = 16, NODES = 64;
     /** Dust thinner than this optical depth, seen from above, gets no bricks. */
-    private static final float SEEN = .004f;
+    private static final float SEEN = .012f;
 
     private record Wave(GroundWave law, float x, float z, float outer, double born, float[] map, int layer) {}
 
@@ -90,7 +90,7 @@ final class Waves {
                 if (w.map[k + 1] + w.map[k + 2] < SEEN) continue;
                 float dx = (i + .5f) * cell - w.outer, dz = (j + .5f) * cell - w.outer; double r = Math.hypot(dx, dz), a = at(w.law, w.law.arrival(), r);
                 if (a > until - w.born || a + at(w.law, w.law.duration(), r) < from - w.born) continue;
-                e.roomAt(w.x + dx, w.map[k], w.z + dz, cell, w.map[k + 3]);
+                e.roomAt(w.x + dx, w.map[k], w.z + dz, cell, w.map[k + 3], w.map[k + 1] + w.map[k + 2]);
             }
         }
     }
