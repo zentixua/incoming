@@ -8,7 +8,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
-import net.minecraft.world.level.levelgen.Heightmap;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.map.TerrainTiles;
@@ -28,6 +27,9 @@ final class ClientBlocks implements BlockSource {
     private final Reference2ShortOpenHashMap<BlockState> numbers = new Reference2ShortOpenHashMap<>();
     @Nullable
     private ShapeTable numbered;
+
+    /** Ground where the last event was: the only height known before any chunk came. */
+    static int datum = Integer.MIN_VALUE;
 
     ClientBlocks(ClientLevel level) {
         this.level = level;
@@ -111,7 +113,7 @@ final class ClientBlocks implements BlockSource {
         return out;
     }
 
-    /** Surface at the near corner of the first held chunk on the way to the player; sea level when none is. */
+    /** Surface at the near corner of the first held chunk on the way to the player; when none is, the ground of the last event, else sea level. */
     private int nearest(int chunkX, int chunkZ) {
         Minecraft client = Minecraft.getInstance();
         if (client.player != null) {
@@ -120,9 +122,9 @@ final class ClientBlocks implements BlockSource {
             for (int k = Math.min(far, client.options.getEffectiveRenderDistance() + 2); k >= 0; k--) {
                 int x = here.x + (far == 0 ? 0 : dx * k / far), z = here.z + (far == 0 ? 0 : dz * k / far);
                 LevelChunk c = level.getChunkSource().getChunk(x, z, false);
-                if (c != null) return c.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, dx > 0 ? 15 : 0, dz > 0 ? 15 : 0) + 1;
+                if (c != null) return Terrain.dustTop(c, (x << 4) + (dx > 0 ? 15 : 0), (z << 4) + (dz > 0 ? 15 : 0)) + 1;
             }
         }
-        return Terrain.sea(level);
+        return datum != Integer.MIN_VALUE ? datum : Terrain.sea(level);
     }
 }

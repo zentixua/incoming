@@ -23,8 +23,7 @@ paths:
 
 `fx/layer/PallPass`: mushrooms, Wilson shell, firestorm in one ray-marched volume before the layer's
 quads. Its model, light and cost in full: `docs/design/nuclear-pall.md` (read the section before changing a law). The
-layer: `client-fx.md`; the wave's ground dust and the fire-zone haze: the matter engine
-(`nuclear-client.md`); the laws: `nuclear.md`.
+layer: `client-fx.md`; the wave's ground dust and the fire-zone haze: `matter.md`; the laws: `nuclear.md`.
 
 ## Rays, history, compositing
 - Rays are 2× coarser per axis, never more (a third or quarter drew ridges as stairs); lower rungs interleave at most

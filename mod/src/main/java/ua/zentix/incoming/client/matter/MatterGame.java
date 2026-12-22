@@ -102,6 +102,7 @@ public final class MatterGame {
         if (MatterPass.failed() || s.emitters().isEmpty() && s.wave() == null) return;
         // frames may not be drawn for long: what is over by now is not kept for them
         double now = BlastTime.ticks() / 20.; STRIKES.removeIf(o -> now - o.born / 20. > o.source.end() + PAST);
+        ClientGas.datum(ground);
         STRIKES.add(new Strike(s, model, at, ground, BlastTime.ticks() - late, seed));
     }
 
@@ -213,6 +214,16 @@ public final class MatterGame {
         return out;
     }
 
+    /** How long the first matter waits for the ground round the eye, s, and since when it does; 0: it does not. */
+    private static final double PATIENCE = 10;
+    private static double waited;
+
+    private static boolean around(ClientLevel level, Vec3 eye) {
+        int x = (int) Math.floor(eye.x) >> 4, z = (int) Math.floor(eye.z) >> 4, r = Math.max(1, Math.min(4, Minecraft.getInstance().options.getEffectiveRenderDistance() - 1));
+        for (int i = -r; i <= r; i += r) for (int j = -r; j <= r; j += r) if (level.getChunkSource().getChunkNow(x + i, z + j) == null) return false;
+        return true;
+    }
+
     /** Brings the matter to this frame's moment. */
     static void advance(ClientLevel level, Vec3 eye, float partial) {
         if (world != level) {      // another dimension: its matter stays there
@@ -221,6 +232,9 @@ public final class MatterGame {
             if (STRIKES.isEmpty()) return;
         }
         double now = TickTime.at(BlastTime.ticks(), partial) / 20;
+        // a joiner's events come before the ground round it does
+        if (engine == null && STRIKES.stream().anyMatch(s -> s.age(now, now) > 1) && !around(level, eye)) { if (waited == 0) waited = now; if (now - waited < PATIENCE) return; }
+        waited = 0;
         // never while an event waits for its first matter (a fall, a delay): it would wait for ever
         if (engine == null || idle) {
             if (engine != null && bricks != Integer.getInteger("incoming.matter.bricks", MatterCost.Level.now().bricks())) { engine.close(); engine = null; }
