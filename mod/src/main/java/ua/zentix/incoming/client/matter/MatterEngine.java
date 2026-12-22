@@ -51,7 +51,7 @@ public final class MatterEngine {
         public int finest;
     }
 
-    private record Reading(MatterStream.Answer answer, int[] born) {}
+    private record Reading(MatterStream.Answer answer, int[] born, double asked) {}
 
     public final Law law = new Law();
     final MatterGrid grid;
@@ -90,7 +90,7 @@ public final class MatterEngine {
     private float eyeX, eyeY, eyeZ;
     /** Sums of the last reading over the finest cells: soot, dust, coarse dust, heat; for checks. */
     public final double[] totals = new double[4];
-    /** Soot the sources gave since the air was last clean, m², and the engine time of the last reading: of the soot only that the walls or the wind take is missing from {@link #totals}. */
+    /** Soot the sources gave since the air was last clean, m² (what the walls, the wind and thinning took since is missing from {@link #totals}), and the engine time the last reading was asked at. */
     double given, read;
     public double worstDivergence, topSpeed;
     /** Mean height of soot and fine dust over the ground, m. */
@@ -572,14 +572,14 @@ public final class MatterEngine {
         if (!ask) return;
         int[] born = new int[grid.slots];
         for (int i = 0; i < born.length; i++) born[i] = grid.at[i] == null ? 0 : grid.at[i].born;
-        readings.add(new Reading(stream.ask(found, answer.capacity()), born)); MatterCalls.mark("ask");
+        readings.add(new Reading(stream.ask(found, answer.capacity()), born, time)); MatterCalls.mark("ask");
     }
 
     private void listen(float dt) {
         while (!readings.isEmpty()) {
             Reading r = readings.getFirst();
             if (!r.answer.ready(wait)) return;
-            readings.removeFirst(); r.answer.take(answer); read = time; act(answer.asIntBuffer(), r.born);
+            readings.removeFirst(); r.answer.take(answer); read = r.asked; act(answer.asIntBuffer(), r.born);
         }
     }
 

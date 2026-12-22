@@ -128,6 +128,7 @@ public final class MatterPass {
             // the player's view steps the matter, the others look at it
             if (!FxViews.secondary()) MatterGame.advance(level, eye, partial);
             MatterEngine e = MatterGame.engine;
+            if (e != null && e.bricksInUse() == 0) lost(e);
             if (e == null || e.bricksInUse() == 0) return;
             var target = Minecraft.getInstance().getMainRenderTarget(); int width = FxViews.width(target.width), height = FxViews.height(target.height);
             if (screen == null || screen.width != width || screen.height != height) { if (screen != null) screen.close(); MatterGl.forgetErrors(); screen = new MatterPicture.Screen(width, height); MatterGl.check("a view of " + width + " x " + height); }
@@ -216,12 +217,19 @@ public final class MatterPass {
     /** Seconds between the lines when the youngest event is {@code young} s old. */
     static double every(double young) { return TELL || young < FRESH ? 1 : RARE; }
 
+    /** The line of a young event of which nothing at all is left. */
+    private static void lost(MatterEngine e) {
+        long now = System.nanoTime(); double young = MatterGame.youngest();
+        if (FxViews.secondary() || MatterGame.past() || !(e.given > 1) || !(young < FRESH) || now - second < every(young) * 1e9) return;
+        second = now; Incoming.LOG.info(String.format(Locale.ROOT, "[matter] t=%.2f bricks=0 given=%.0f: nothing is held", e.time(), e.given));
+    }
+
     /** The state of the matter in the log: enough to tell from a player's log alone whether smoke that is missing was lost, or is there and not drawn. */
     private static void tell(MatterEngine e, MatterPicture.View v, int scene) {
         if (FxViews.secondary() || MatterGame.past()) return;
-        String line = sight == null ? null : sight.tell(); if (line != null) Incoming.LOG.info(line);
+        String line = sight == null ? null : sight.tell(e); if (line != null) Incoming.LOG.info(line);
         long now = System.nanoTime();
-        if (now - second < every(MatterGame.youngest()) * 1e9 || !(e.totals[0] + e.totals[1] + e.totals[2] > 1)) return;
+        if (now - second < every(MatterGame.youngest()) * 1e9 || !(Math.max(e.totals[0] + e.totals[1] + e.totals[2], e.given) > 1)) return;
         second = now; if (sight == null) sight = new MatterSight();
         sight.ask(e, v, scene, screen, String.format(Locale.ROOT, "[matter] t=%.2f bricks=%d %s matter=%.0f/%.0f/%.0f given=%.0f top=%.0f divergence=%.2f speed=%.0f broken=%d wind=%.1f/%.1f gpu=%.1f ms cells=%.2f tight=%.2f read=%.2f s ago refused=%d full=%d eye=%.0f/%.0f/%.0f held=%d MB",
                 e.time(), e.bricksInUse(), Arrays.toString(e.bricksByLevel()), e.totals[0], e.totals[1], e.totals[2], e.given, e.top, e.worstDivergence, e.topSpeed, e.broken, e.law.windX, e.law.windZ,

@@ -337,7 +337,7 @@ public final class MatterPicture {
 
     /** Gives {@code q} ({@code sight.csh}) the solver's matter and what was drawn of it last, as the view saw it. */
     void sight(MatterGl.Program q, View v, int distance, Screen s) {
-        q.use(); pages(q); q.f3("EYE", v.eyeX, v.eyeY, v.eyeZ); GL20C.glUniformMatrix4fv(q.at("RAYS"), false, v.rays); GL20C.glUniform3fv(q.at("BOX0"), box0); GL20C.glUniform3fv(q.at("BOX1"), box1);
+        q.use(); pages(q); q.f3("EYE", v.eyeX, v.eyeY, v.eyeZ); GL20C.glUniformMatrix4fv(q.at("RAYS"), false, v.rays);
         tex(0, distance); tex(1, s.past[s.turn]); MatterGl.read(2, e.m); MatterGl.read(3, e.n);
     }
 

@@ -45,7 +45,7 @@ class MatterShaderTest {
      * do there. The CPU renderer never shows it; a card may wipe the matter of whole bricks. What a group works out together goes through shared variables.
      */
     @Test
-    void noBufferCarriesAnythingAcrossABarrier() throws Exception {
+    void noPlainBufferWriteIsUsedAcrossABarrier() throws Exception {
         assertEquals("live", across("layout(std430) buffer Live { Lives live[]; };\nvoid main() { if (i == 0) live[bi].awake = uvec2(0); barrier(); memoryBarrierBuffer(); atomicOr(live[bi].awake.x, 1u); }"));
         for (File f : Objects.requireNonNull(new File(Objects.requireNonNull(MatterGl.class.getResource("/assets/incoming/shaders/matter")).toURI()).listFiles((d, n) -> n.endsWith(".csh"))))
             assertEquals("", across(MatterGl.source(f.getName()).replaceAll("//[^\n]*", "")), f.getName());
