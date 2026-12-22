@@ -55,7 +55,7 @@ public final class MatterGame {
     public static volatile boolean stepping;
 
     private static final class Strike {
-        final MatterSource source; final @Nullable CloudModel model; final Vec3 at; final double ground; final long born, seed; boolean waved;
+        final MatterSource source; final @Nullable CloudModel model; final Vec3 at; final double ground; final long born, seed; final @Nullable ClientLevel level = Minecraft.getInstance().level; boolean waved;
         Strike(MatterSource source, @Nullable CloudModel model, Vec3 at, double ground, long born, long seed) { this.source = source; this.model = model; this.at = at; this.ground = ground; this.born = born; this.seed = seed; }
     }
 
@@ -67,7 +67,7 @@ public final class MatterGame {
     private static final List<Strike> STRIKES = new ArrayList<>();
     static @Nullable MatterEngine engine;
     private static @Nullable GameBlocks blocks;
-    private static int last;
+    private static @Nullable ClientLevel world;
     static int originX, originZ;
     /** Air clock at the engine's time 0, s. */
     private static double start;
@@ -81,7 +81,6 @@ public final class MatterGame {
         if (!ON || MatterPass.failed() || s.emitters().isEmpty() && s.wave() == null) return;
         // frames may not be drawn for long: what is over by now is not kept for them
         double now = BlastTime.ticks() / 20.; STRIKES.removeIf(o -> now - o.born / 20. > o.source.end() + PAST);
-        last = (int) Math.floor(ground); if (blocks != null) blocks.ground = last;
         STRIKES.add(new Strike(s, model, at, ground, BlastTime.ticks() - late, seed));
     }
 
@@ -174,11 +173,16 @@ public final class MatterGame {
 
     /** Brings the matter to this frame's moment. */
     static void advance(ClientLevel level, Vec3 eye, float partial) {
+        if (world != level) {      // another dimension: its matter stays there
+            if (engine != null) { engine.close(); engine = null; }
+            blocks = null; world = level; idle = true; STRIKES.removeIf(s -> s.level != level);
+            if (STRIKES.isEmpty()) return;
+        }
         double now = TickTime.at(BlastTime.ticks(), partial) / 20;
         // never while an event waits for its first matter (a fall, a delay): it would wait for ever
         if (engine == null || idle) {
             originX = (int) Math.floor(eye.x / 1024) * 1024; originZ = (int) Math.floor(eye.z / 1024) * 1024;
-            if (engine == null) { blocks = new GameBlocks(EXACT); blocks.ground = last; engine = new MatterEngine(Integer.getInteger("incoming.matter.bricks", 512), blocks); engine.wait = EXACT; }
+            if (engine == null) { blocks = new GameBlocks(EXACT); engine = new MatterEngine(Integer.getInteger("incoming.matter.bricks", 512), blocks); engine.wait = EXACT; }
             double first = now;
             for (Strike s : STRIKES) first = Math.min(first, s.born / 20.);
             start = Math.max(first, now - PAST) - engine.end(); past = now - first > 1;
@@ -214,5 +218,6 @@ public final class MatterGame {
         engine.picture.since(past ? 0 : (float) Math.clamp(now - start - engine.time(), 0, 2 * step));
         STRIKES.removeIf(s -> start + engine.end() - s.born / 20. > s.source.end());
         idle = STRIKES.isEmpty() && engine.bricksInUse() == 0;
+        if (idle) ClientGas.close();       // no frame comes to free the blocks it read
     }
 }
