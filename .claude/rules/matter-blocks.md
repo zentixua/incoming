@@ -9,19 +9,22 @@ paths:
 
 # Gas cells of blocks (`client/matter/blocks`)
 
-What the matter engine's solver reads of the world: bricks of 16³ cells of 1 to 32 blocks, 4 bytes a cell (openness of the
-−x, −y, −z faces, air share), x fastest, then y, then z. No weapon knowledge. Use: `MatterBlocks.open(level)`,
-`GasBricks.ask`, `MatterBlocks.update` every frame, `Brick.cells`; `release` what is no longer needed.
+What the matter engine reads of the world: bricks of 16³ cells with an apron of one (18³, x fastest, then y, then z), 4 bytes
+a cell: openness of the −x, −y, −z faces, air share. No weapon knowledge. `GameBlocks` (behind the engine's `MatterBlocks`)
+moves them to the engine's origin; others use `ClientGas.open(level)`, `GasBricks.ask`/`take`/`release` and `ClientGas.read`
+every frame.
 
 ## Law (`GasShape`, `CellPyramid`, `BrickCells`; without Minecraft)
-- Openness is the share of block lines (4 × 4 a block) from centre plane to centre plane that gas can pass, counted only
-  within one connected body of air per cell, its largest. The bare share leaks: beside a closed box's side wall, lines outside
-  the wall open a cell whose centre is inside. With the bodies every open face is a real way between blocks, so nothing shut
-  leaks at any level (`closedBoxesNeverLeak`, `everyOpenFaceIsAWayBetweenBlocks`). Keep that proof when changing the law.
-- Built bottom up (a cell joins its eight children where open faces join them). Against an exact fill of each cell a
-  partial face differs by about 0.01 on average (`closeToTheExactFillInATown`).
-- A cell whose floor stands above its centre plane is shut upward while its sides stay partly open: it is less than half
-  air, and a source at the ground puts matter into the cell above it (the solver takes cells with air ≥ 0.5 as open).
+- Levels are the engine's (`GasLevels` = `MatterGrid.ACROSS`/`UP`): 0.5 to 8 m cubes, then flat cells 16×8, 32×8, 64×16 m. A
+  chunk section is computed in five kinds of units (1, 2, 4, 8, 16×8 blocks); the two coarsest levels join the last kind.
+- A cell keeps one connected body of air, its largest; its air share counts only that body, so a sealed room is no air of a
+  coarse cell. The openness of a cell of one block is the share of block lines (4 × 4) from centre plane to centre plane
+  inside the bodies. Above that a face is the mean of the finer faces under it (the solver relies on it), a finer face
+  counting only between cells of the two bodies: the plain mean leaks through a wall inside a coarse cell. So every open
+  face is a real way between blocks and nothing shut leaks at any level (`closedBoxesNeverLeak`,
+  `everyOpenFaceIsAWayBetweenBlocks`, `aFaceIsTheMeanOfTheFinerOnes`). Keep that proof when changing the law.
+- A doorway narrows a coarse face only where its wall stands at the face; a wall inside a cell is felt by finer cells.
+- Half-block cells take their block's faces and air; the face in the block's middle is its lines passing from side to side.
 - A room smaller than half a cell belongs to the street's body or vanishes: indoor smoke needs cells no larger than about
   half the room.
 - 0 and 255 are exact (nothing, everything); any crack is at least 1.
@@ -34,7 +37,7 @@ What the matter engine's solver reads of the world: bricks of 16³ cells of 1 to
   sources and waterlogged blocks wholly, a stream up to its height.
 - Not seen: Sable craft (their blocks are in a distant plot), entities, moving pistons.
 
-## Provider (`GasBricks`, `ClientBlocks`, `MatterBlocks`)
+## Provider (`GasBricks`, `ClientBlocks`, `ClientGas`)
 - The game thread copies palettes only (the client's sole writer of them); shapes, cells and bytes are the worker's, one
   thread in sending order. `sent` and `outdated` list what the worker holds
   as it is now and as it was, released bricks' sections included until freed; open air is not sent. Mixed sections and
@@ -43,8 +46,13 @@ What the matter engine's solver reads of the world: bricks of 16³ cells of 1 to
 - The frame budget bounds reading, freeing and distant ground; noting changes and ordering waiting bricks always run whole.
 - Changes come from `ClientLevel.setBlocksDirty`: it runs after the chunk holds the state and also for the player's
   predicted changes and their rollback, which `setServerVerifiedBlockState` misses or precedes. Whole chunks: `ChunkEvent.Load`.
-- An absent chunk is solid below `TerrainTiles.dustGround`, else `height`, else sea level, and is read when it arrives; a
+- Bricks are read changed ones first, then fine before coarse, then near before far; one of the flat levels is assembled at
+  most every `COARSE_PAUSE` frames, since every arriving chunk touches it.
+- An absent chunk is solid below `TerrainTiles.dustGround`, else `height`, else the surface of the nearest loaded chunk toward
+  the player, and is read when it arrives; a
   section read from blocks keeps them when its chunk leaves (`grounded` tells which stand on ground; new block tags reread
   all). `far/GroundChanges` only queues columns; their heights are compared a few a frame.
 - Published bytes are shared and never written.
-- Check: `tools/client_scenario.sh matter-blocks [lss|voxy]` (cost per brick, 2000 bricks, ticks to new bytes, known heights).
+- `GameBlocks` answers at once: a brick not read yet stands on the first surface of each column, and `reread` names it when
+  its blocks arrive. `-Dincoming.matter.exact` waits for them.
+- Check: `tools/client_scenario.sh matter-blocks [lss|voxy]` (cost per brick, 2000 bricks, ticks to new bytes, known heights); in the engine `INCOMING_MATTER=exact tools/sandbox.sh start`.
