@@ -318,7 +318,7 @@ public final class MatterGame {
 
     static boolean wants() { return !STRIKES.isEmpty() || engine != null && engine.bricksInUse() > 0; }
 
-    private static final double[] LIGHT = new double[4];
+    private static final double[] LIGHT = new double[4], AT = new double[3];
 
     /** Fireballs and flames that light the matter: a white wall at noon is 1. */
     static List<MatterPicture.Ball> lights(double exposure) {
@@ -326,9 +326,9 @@ public final class MatterGame {
         for (Strike s : STRIKES) {
             double age = start + engine.time() - s.born / 20.;
             if (s.model == null || age < 0) continue;
-            float r = (float) ua.zentix.incoming.client.far.FarBlasts.within(s.model, s.model.ballRadius(age)); if (r <= 0) continue;
+            float r = (float) ua.zentix.incoming.client.far.FarBlasts.held(s.model, age, AT); if (r <= 0) continue;
             s.model.emittedLight(age, LIGHT);
-            out.add(new MatterPicture.Ball((float) (s.at.x + s.model.driftX(age) - originX), (float) (s.ground + s.model.ballHeight(age)), (float) (s.at.z + s.model.driftZ(age) - originZ), r, (float) (LIGHT[0] * exposure), (float) (LIGHT[1] * exposure), (float) (LIGHT[2] * exposure)));
+            out.add(new MatterPicture.Ball((float) (s.at.x + AT[0] - originX), (float) (s.ground + AT[1]), (float) (s.at.z + AT[2] - originZ), r, (float) (LIGHT[0] * exposure), (float) (LIGHT[1] * exposure), (float) (LIGHT[2] * exposure)));
         }
         ua.zentix.incoming.client.fx.FireSmoke.flames((x, y, z, r, red, green, blue) -> out.add(new MatterPicture.Ball((float) (x - originX), (float) y, (float) (z - originZ), (float) r, (float) (red * exposure), (float) (green * exposure), (float) (blue * exposure))));
         return out;

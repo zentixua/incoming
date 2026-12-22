@@ -35,19 +35,21 @@ final class Explosions {
             // one smoke source for the strike's drops, a trail each (a source per drop is a source per smoke trail, ~2000 in a
             // 100-strike raid)
             Puffs drops = new Puffs(ua.zentix.incoming.client.far.FarBlasts.air(level, c), 0.23f, 0.2f, 0.19f, rnd.nextLong());
-            ThinSmoke.add(drops);
+            // thin smoke knows no walls: in a closed room the strike's own cloud hides the drops' trails
+            boolean trails = !ua.zentix.incoming.client.far.FarBlasts.closed(level, c);
+            if (trails) ThinSmoke.add(drops);
             for (int i = 0; i < n; i++) {
                 Vec3 d = dir(rnd, 0.35);
                 Fx.spark().vel(d.scale(0.9 + rnd.nextDouble() * 1.1)).size(0.16f, 0.08f).life(28 + rnd.nextInt(24)).gravity(0.045f).drag(0.985f)
-                        .streak(1.5f).smoke(drops, FUEL_DROP_BURN * FUEL_SOOT, FUEL_DROP_BURN * FUEL_HEAT * FirePlume.CONVECTIVE, 0.85f)
-                        .spawn(level, from);
+                        .streak(1.5f).smoke(drops, trails ? FUEL_DROP_BURN * FUEL_SOOT : 0, FUEL_DROP_BURN * FUEL_HEAT * FirePlume.CONVECTIVE, 0.85f)
+                        .spent().spawn(level, from);
             }
         }
         n = Math.round(sparks(chargeKg) * k);
         for (int i = 0; i < n; i++) {
             Vec3 d = dir(rnd, 0.0);
             Fx.spark().vel(d.scale(0.4 + rnd.nextDouble() * 1.3)).life(10 + rnd.nextInt(30)).gravity(0.04f).drag(0.96f)
-                    .spawn(level, from);
+                    .spent().spawn(level, from);
         }
     }
 
