@@ -217,6 +217,7 @@ final class LabScenes {
         MatterEngine e = lab.engine; e.law.windX = 3; e.law.windZ = 1;
         float[] c = camera(h.scene(), set.getOrDefault("view", "mid"), 0), was = null; int frames = (int) f(set, "frames", 24); boolean live = f(set, "live", 0) > 0; int pace = (int) f(set, "pace", 3); boolean whole = f(set, "whole", 0) > 0; String move = set.getOrDefault("move", "still");
         e.eye(c[0], c[1], c[2]); if (set.containsKey("crop")) c[6] = f(set, "crop", 60);
+        LabStrikes strikes = new LabStrikes(set, lab.world, h.scene().equals("house")); strikes.begin(e);
         java.awt.image.BufferedImage truth = null, last = null; double from = 0; boolean step = false;
         if (!live) { lab.frames = 64; e.picture.keep = 64; int sparse = (int) f(set, "sparse", e.picture.sparse); e.picture.sparse = 1; truth = lab.shoot(c[0], c[1], c[2], c[3], c[4], c[5], c[6]); e.picture.keep = 24; e.picture.sparse = sparse; javax.imageio.ImageIO.write(truth, "png", new File(out, "truth.png")); }
         for (int n = 0; n < frames; n++) {
@@ -225,7 +226,7 @@ final class LabScenes {
             if (move.equals("walk")) { k[0] -= 6 * left; k[3] -= 6 * left; }
             if (live) {
                 // as MatterGame.advance does: a step is begun when its time is over, and its works are shared by the frames until the next
-                float seen = e.time(); if (n % pace == 0) e.begin(pace / 60f, given(h.scene(), e.end(), pace / 60f));
+                float seen = e.time(); if (n % pace == 0) e.begin(pace / 60f, strikes.now(e, e.end() == 0 ? e.time() : e.end(), pace / 60f));
                 e.work(whole ? 1 : (n % pace + 1.) / pace); if (n == 0) from = e.end(); e.picture.since((float) (from + n / 60. - e.time())); lab.relight = e.time() != seen; step = lab.relight;
             }
             var i = lab.frame(k, was, n, live ? 1 / 60f : 0, true); was = k; javax.imageio.ImageIO.write(i, "png", new File(out, String.format("f%03d.png", n)));
