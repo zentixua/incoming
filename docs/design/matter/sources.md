@@ -79,4 +79,8 @@ In a raid (over 6 strikes in 2 s) and beyond 400 m a crater's soil goes in one s
 
 Frames: [`sources-lab.jpg`](sources-lab.jpg): four weapons on turf, sand and stone and one in water, .5 to 30 s in the lab's daylight; the camera
 stands 2.4 times farther from 8 s on. [`rooms-game.jpg`](rooms-game.jpg): a closed room, a house shut and broken open, concrete, a fuel fire and a
-late joiner in the game.
+late joiner in the game. [`before-after.jpg`](before-after.jpg): the same strikes in the game with the models of 3.15.2 and with the engine (at 1
+and 4 s of its missile the client had not drawn all the ground yet).
+
+The few big lobes of a missile's head from 8 s on are the motion's own: with cells half as wide the head breaks into as many. A flight trail is thinner
+than the engine's cells: given to them, Grad's trail from 60 m spreads and pales, so trails, burning pieces and boosters stay ribbons.
