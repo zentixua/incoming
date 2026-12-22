@@ -143,6 +143,6 @@ public final class MatterLab {
         if (set.containsKey("count")) MatterPicture.defines = new String[]{"COUNT"};
         // switches of the march and the light to compare: define=PLAIN,...
         if (set.containsKey("define")) MatterPicture.defines = java.util.stream.Stream.concat(java.util.Arrays.stream(MatterPicture.defines), java.util.Arrays.stream(set.get("define").split(","))).toArray(String[]::new);
-        if (args[0].equals("bench")) LabBench.run(out, set); else if (args[0].equals("fall")) LabScenes.fall(out, set); else if (args[0].equals("tunnel")) LabScenes.tunnel(); else if (args[0].equals("late")) LabScenes.late(out, set); else if (args[0].equals("view")) LabScenes.view(out, set); else if (args[0].equals("check")) LabScenes.check(set); else if (args[0].equals("film")) LabScenes.film(out, set); else LabScenes.run(args[0], out, set);
+        if (args[0].equals("examples")) LabExamples.run(out, set); else if (args[0].equals("bench")) LabBench.run(out, set); else if (args[0].equals("fall")) LabScenes.fall(out, set); else if (args[0].equals("tunnel")) LabScenes.tunnel(); else if (args[0].equals("late")) LabScenes.late(out, set); else if (args[0].equals("view")) LabScenes.view(out, set); else if (args[0].equals("check")) LabScenes.check(set); else if (args[0].equals("film")) LabScenes.film(out, set); else LabScenes.run(args[0], out, set);
     }
 }

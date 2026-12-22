@@ -6,14 +6,14 @@ only: no caps, stems or outlines.
 
 ## Form
 
-`MatterSource` = a list of `Emitter`s and an optional `GroundWave`.
+`MatterSource` = a list of `Emitter`s and an optional `Front`.
 
 - **Emitter**: totals (`Amounts`) and a table of moments: age, share released so far, `Shape` (ball, disc, ring along the ground, column, jet).
   A step from t₀ to t₁ gets totals × (share(t₁) − share(t₀)), so any frame rate releases exactly the totals.
 - **Amounts**, all in units the solver integrates over volume: soot, fine dust, coarse dust, mist and thrown grains as extinction area, m²
   (mass × mass extinction); heat as buoyancy, m⁴/s² (g·Q/(ρ·c_p·T)); gas, m³; push, m⁴/s (momentum over air density), with a part directed
   away from the axis. `Emitter.rate` gives them per second.
-- **GroundWave**: by distance and kind of ground, the dust the blast wind lifts from a square metre, its arrival, duration and layer top.
+- **Front** (`GroundWave` makes ours): by distance and kind of ground, the dust the blast wind lifts from a square metre, its arrival, duration and layer top.
 - **Unevenness**: a weight by direction (for the wave: by place on the ground) from an integer hash of the seed, the same on every client. Where
   a ball throws more it reaches farther, not denser (radius × weight^⅓): a denser patch inside opaque matter is not seen. On the ground more is
   denser. presentation.

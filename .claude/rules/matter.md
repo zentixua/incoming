@@ -24,7 +24,7 @@ The engine is a product of its own inside this repository; Incoming is its first
 
 ## Parts
 - `MatterEngine`: state, bricks, steps. Knows no weapon, block or Minecraft class (the lab runs it without the game). `source/`:
-  what an event gives (`MatterSource` = emitters + at most one `GroundWave`), in metres, seconds, kilograms. `MatterGame`: events
+  what an event gives (`MatterSource` = emitters + at most one `Front`, dust lifted by distance; `Dust` a kind of it), in metres, seconds, kilograms. `MatterGame`: events
   to sources, the clock, the origin. `MatterPass`: the pass in the effects layer. `MatterCost`: what the card may spend.
 - A new event gives a `MatterSource`; it never draws anything and never touches cells. Amounts follow from the charge, fuel and
   ground (`Amounts`, `Ground`), never from the wanted picture.
@@ -63,7 +63,7 @@ The engine is a product of its own inside this repository; Incoming is its first
   each part: `-Dincoming.matter.calls=true` (lines `[matter] CALLS`, a frame over 8 ms at once), in the lab the line `CALLS` of `bench … busy=N`.
 
 ## Picture
-- Matter is lit by `Daylight` (sun and sky parted by the air), never by the frame's sky colour; dust albedos come from `Ground.red`/`blue`, never from
+- Matter is lit by `Daylight` (sun and sky parted by the air), never by the frame's sky colour; dust albedos come from `Dust.red`/`blue`, never from
   `Matter.r`/`b`, which are screen colours. Either mistake turns clouds violet.
 - Whatever draws after the engine at a distance asks it how much matter is in front (`matter_front.glsl`, `MatterPass.bindFront`).
 - `GlKeep` puts back every binding and switch the pass touches; a new unit, image or buffer goes into its counts. In exact mode anything left
@@ -85,4 +85,6 @@ The engine is a product of its own inside this repository; Incoming is its first
 ## Checks
 - Lab without the game: `tools/matter_lab/run.sh`. Game on the CPU: `INCOMING_MATTER=exact tools/sandbox.sh start`; every step is then
   waited for, 8–10 s of computing a tick at 500 bricks, so ask for few moments. `[matter]` log lines (exact, `incoming.nukeDiag`) give bricks by level, sums and GPU time.
+- Whose fault: `run.sh examples` plays a campfire, a chimney, fog and a dust storm made with the engine's general types alone; each fails by numbers.
+- The CPU renderer gives the same bytes on every run: a change that must not change the matter is held to equal `.state` files (`strike … states=1`) of before and after.
 - The CPU renderer says nothing about frame cost: judge it on a real GPU (`rigs.md`).

@@ -46,7 +46,7 @@ mod's own air: what clean air takes out of the beam comes back from the sky, hal
 the sky gives 0.17, 0.20 and 0.27 of the light in red, green and blue, so the shade is 1.6 times bluer than red. The frame's own sky colour is 5.3
 times bluer and must not light matter: it is what the eye sees of the sky, saturated by the game, and made clouds violet.
 
-**Colour of the ground's dust** (`Ground.red`, `blue`). `BlastTarget.Matter` holds what a thick layer shows on the screen. Light meets many grains
+**Colour of the ground's dust** (`Dust.red`, `blue`). `BlastTarget.Matter` holds what a thick layer shows on the screen. Light meets many grains
 before it leaves, so the grains are paler than the light of the cloud they make: albedos are the shown values to the power 1.4, scaled to the brightest.
 
 Judged against photographs of charges and ammunition blown up on sand and soil (DVIDS, public US military photographs, not kept here):
