@@ -151,6 +151,7 @@ Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `Climb
   spawn (before `CraterFalls` may place it), separate from ejection; the camouflet's three-column displacement limit
   stays and fallen count is not a radius adjustment.
 - Position hashes move with the platform: threshold jitter ±15 % (`BlockResponse.jitterAt`) moves the edge −17…+22 %.
+  `WorldNoise` patches span 12+ blocks: compare zones several patches wide (`scorchFadesOutwardInPatches`).
   Compare a block with its own threshold, posts at fixed fractions of its radius (`BlastGameTests.radiusTest`).
   `BlastGameTests.layPosts` puts posts on ray steps (`sampledPosts`): an even 16³ grid has no zero-component rays, so a
   block may fall between all rays; `surface_layout` keeps the reproducing position and 31 offsets. A post's share is

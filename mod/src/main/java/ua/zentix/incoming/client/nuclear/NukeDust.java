@@ -19,6 +19,7 @@ import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.DustModel;
 import ua.zentix.incoming.nuclear.radiation.Shielding;
 
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -65,6 +66,8 @@ public final class NukeDust {
      * ({@link DustModel.Surface#debris}) over the 400 kg of a half-brick wall square metre.
      */
     private static final double FINES = DustModel.Surface.REFERENCE.debris() / (0.5 * 400);
+    /** Streaks one batch of debris gives at most. */
+    private static final int HEAPS = 32;
     /** Half-size of the dust heap of one broken block, blocks. */
     private static final double R0 = 0.5;
     /** For the scenario line: debris packets, their locations, pieces by material, and dust streaks since the last reset. */
@@ -179,14 +182,19 @@ public final class NukeDust {
             h[3] += mass * c.z;
             h[4] += mass * c.lengthSqr();
         }
-        heaps.forEach((key, h) -> {
-            if (h[0] <= 0) return;
+        // the nearest first: past HEAPS nobody tells one streak from another
+        heaps.entrySet().stream().filter(e -> e.getValue()[0] > 0).sorted(Comparator.comparingDouble(e -> {
+            double[] h = e.getValue();
+            return eye.distanceToSqr(h[1] / h[0], h[2] / h[0], h[3] / h[0]);
+        })).limit(HEAPS).forEach(e -> {
+            long key = e.getKey();
+            double[] h = e.getValue();
             Vec3 mid = new Vec3(h[1] / h[0], h[2] / h[0], h[3] / h[0]);
             BlastGust g = BlastGust.at(a, mid);
             double way = g.path(g.arrival + g.phase);
             // cluster position spread is its initial size (σ on each axis)
             double size = Math.max(R0, Math.sqrt(Math.max(0, h[4] / h[0] - mid.lengthSqr()) / 3));
-            MatterGame.breach(d.id(), walls.get(key), mid, h[0], size, g.arrival / 20, g.phase / 20, g.ax * way, g.az * way);
+            MatterGame.breach(a, walls.get(key), mid, h[0], size, g.arrival / 20, g.phase / 20, g.ax * way, g.az * way);
             streaks++;
         });
     }

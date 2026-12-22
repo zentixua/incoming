@@ -565,5 +565,15 @@ public final class DustModel {
         double airborne(int i, double age) {
             return Math.exp(-SETTLE[i] * settled(age));
         }
+
+        /** Share of the lofted extinction of bins {@code from} (with) to {@code to} (without) still in the air at {@code age}. */
+        public double remains(int from, int to, double age) {
+            double all = 0, now = 0;
+            for (int i = from; i < to; i++) {
+                all += K[i] * SHARE[i];
+                now += K[i] * SHARE[i] * airborne(i, age);
+            }
+            return now / all * left(age);
+        }
     }
 }

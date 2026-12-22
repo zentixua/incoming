@@ -44,7 +44,7 @@ import java.util.stream.IntStream;
  * If nothing is known, the whole map follows ground zero: its elevation, and a sea burst is over sea (as for the firestorm,
  * {@link FireStorm#survey}). Refill the map at most once per second and only after learning something (changed water resolution beneath
  * ground zero — immediately); upload by {@link #version} ({@code PallPass}, RGBA16F: height, water, hard ground, sand). Per-frame cost:
- * map samples along rays into empty space and a water sample per pall ray step where water exists below; per-tick cost — up to
+ * map samples along rays into empty space and a water sample per ray step in the stem's foot and over fires, where water exists below; per-tick cost — up to
  * {@link #PER_TICK} cells of four columns while cells are new or changed, at most {@link #TICK_BUDGET} for all detonations
  * together, none once the map is known.
  */
@@ -562,7 +562,7 @@ public final class PallGround {
         return bilinear(map, SIDE, CHANNELS, 2, (float) ((x - cx + half) / cell - 0.5), (float) ((z - cz + half) / cell - 0.5));
     }
 
-    /** Filled-map sand fraction of the ground at world (x, z) 0..1, as in the shader ({@code pallSoil}). */
+    /** Filled-map sand fraction of the ground at world (x, z) 0..1, as in the shader ({@code pallSand}). */
     double sand(double x, double z) {
         return bilinear(map, SIDE, CHANNELS, 3, (float) ((x - cx + half) / cell - 0.5), (float) ((z - cz + half) / cell - 0.5));
     }
