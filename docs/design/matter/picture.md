@@ -38,7 +38,12 @@ light are each traced through matter and block faces; a closed face shuts the wa
 node inside a block answers for the air beside it. The march adds what a node cannot hold: the billow's own shade toward the
 sun and in its creases.
 
+The sun's depth of every node is found each step. The sky and the ground, which change slowly, are read by a quarter of the nodes in turn
+(`TURN` in `light.csh`; at once where matter is new or the sun moved): 45 % fewer reads, at most 4 levels of 255 off at 0.5 s.
+
 ## March, past, composite
+- What light meets in a cell (soot, dust, water by their colours and weights) is summed once a step into one volume (`look.csh`); a sample reads it
+  in place of the matter's two.
 - One jittered ray for every second pixel of the half-resolution picture, a chessboard that turns over each frame (`sparse`), from brick to brick by their links; eighths of a brick that hold nothing are
   skipped (`walk.glsl`). Coarser levels begin at a dithered range.
 - **Fronts.** A step of half a cell cuts lobes finer than itself at random depths; averaged over frames that looks like brush
@@ -46,7 +51,8 @@ sun and in its creases.
   same surface. A faint sample may not stand for a long step either: the limit is an optical depth of .1 at the front, more
   as less is seen. Deep in matter steps grow again.
 - Between two solutions matter goes on with its velocity (`FLOW`).
-- The past is found by the matter's own motion. The motion is stored as an offset: a place in half floats is a fifth of a pixel
+- The past is found by the matter's own motion, so the distance a ray reports is never behind the eye: a step back from a dense front stops where the march
+  began, or a view from inside loses its past and shows dots. The motion is stored as an offset: a place in half floats is a fifth of a pixel
   off, and a still picture gathered that way breaks into blocks.
 - The jitter pattern wanders from frame to frame: a pattern that stands leaves its columns as stripes in dense haze. The past is
   judged by a window of 5 x 5 pixels: the four fresh neighbours alone cut it into scales.
@@ -82,18 +88,19 @@ volume a second (est., RTX 4060 laptop) that is 1.5-3 ms and 0.7-1.9 ms a frame,
 measures it on a GPU.
 
 ## Memory on the card
-`MatterGl` counts every texture and buffer it makes; the count is `held` in the log line `[matter] t=…` (sandbox, 256 bricks, 854 x 480:
-147 MB; 320 bricks: 174 MB, as by the sums below).
+`MatterGl` counts every texture and buffer it makes; the count is `held` in the log line `[matter] t=…`, and `run.sh bench` prints it
+without a view (`memory on the card`): measured there at 512, 640 and 1024 bricks.
 
-| Effects quality | Bricks | Cells | Flow and matter, 365 KB a brick | Picture's nodes, 55 KB a brick | Fixed | Together |
-|---|---|---|---|---|---|---|
-| LOW | 320 | 1.3 M | 114 MB | 17 MB | 31 MB | 162 MB |
-| MEDIUM | 512 | 2.1 M | 182 MB | 27 MB | 31 MB | 241 MB |
-| HIGH | 1024 | 4.2 M | 364 MB | 55 MB | 31 MB | 450 MB |
+| Effects quality | Bricks | Cells | By the brick, 0.48 MB | Fixed | Together |
+|---|---|---|---|---|---|
+| LOW | 320 | 1.3 M | 153 MB | 51 MB | 204 MB |
+| MEDIUM | 448 | 1.8 M | 214 MB | 51 MB | 265 MB |
+| HIGH | 640 | 2.6 M | 306 MB | 51 MB | 357 MB |
 
-Fixed: waves 20 MB, noise 8, page table 2, shadow map 1. Each view adds its frames, 17 bytes a pixel and 48 a half-resolution pixel: 12 MB at
-854 x 480, 59 MB at 1920 x 1080, 117 MB at 2560 x 1600. A brick's 365 KB are 18³ cells (one of its neighbours all round) of 64 bytes:
-two copies of velocity and of the two matter volumes and the vortex force in half floats, pressure in a full one, block faces.
+Fixed: waves, noise, page table, shadow map and the buffers of the sources. Each view adds its frames, 17 bytes a pixel and 48 a half-resolution pixel: 12 MB at
+854 x 480, 59 MB at 1920 x 1080, 117 MB at 2560 x 1600. A brick: 365 KB are 18³ cells (one of its neighbours all round) of 64 bytes
+(two copies of velocity and of the two matter volumes and the vortex force in half floats, pressure in a full one, block faces), 46 KB
+what light meets in each cell (`look.csh`), 70 KB the picture's nodes, 8 KB what passes between levels.
 
 Nothing is made before the first strike. All of it goes when the air has been clean for 3 minutes (a salvo's rounds share one
 engine), when the player goes to another world or leaves, and when the engine is switched off; the log says `[matter] <why>: N MB freed, 0 bytes held`.
