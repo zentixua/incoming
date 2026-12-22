@@ -135,12 +135,13 @@ public final class MatterPicture {
             case 5 -> MatterGl.program("composite");
             case 6 -> MatterGl.program("shade");
             case 7 -> MatterGl.program("look");
+            case 8 -> MatterGl.program("sight");
             default -> MatterGl.program("noise");
         };
     }
 
     /** Compiles program {@code i} of the picture; false: there is none. */
-    static boolean prepare(int i) { if (i < 9) program(i); return i < 9; }
+    static boolean prepare(int i) { if (i < 10) program(i); return i < 10; }
 
     MatterPicture(MatterEngine engine) {
         e = engine;
@@ -154,7 +155,7 @@ public final class MatterPicture {
         glow = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); flow = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true);
         noise = MatterGl.volume(GL11C.GL_RGBA8, NOISE, NOISE, NOISE, true);
         for (int w : new int[]{GL11C.GL_TEXTURE_WRAP_S, GL11C.GL_TEXTURE_WRAP_T, GL12C.GL_TEXTURE_WRAP_R}) GL11C.glTexParameteri(GL12C.GL_TEXTURE_3D, w, GL11C.GL_REPEAT);
-        MatterGl.Program make = program(8); make.use(); MatterGl.write(0, noise, GL11C.GL_RGBA8);
+        MatterGl.Program make = program(9); make.use(); MatterGl.write(0, noise, GL11C.GL_RGBA8);
         GL43C.glDispatchCompute(NOISE / 8, NOISE / 8, NOISE / 8); MatterGl.barrier();
         seen = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, e.grid.slots * 32L, GL15C.GL_DYNAMIC_COPY);
         balls = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, 16 + 64 * 32, GL15C.GL_DYNAMIC_DRAW);
@@ -333,6 +334,12 @@ public final class MatterPicture {
 
     /** The world's lowest ground lies less than this under height 0 (engine height is the game's), m. */
     private static final float SOLE = 64;
+
+    /** Gives {@code q} ({@code sight.csh}) the solver's matter and what was drawn of it last, as the view saw it. */
+    void sight(MatterGl.Program q, View v, int distance, Screen s) {
+        q.use(); pages(q); q.f3("EYE", v.eyeX, v.eyeY, v.eyeZ); GL20C.glUniformMatrix4fv(q.at("RAYS"), false, v.rays);
+        tex(0, distance); tex(1, s.past[s.turn]); MatterGl.read(2, e.m); MatterGl.read(3, e.n);
+    }
 
     /** Draws the matter in front of the world. */
     public void draw(View v, Behind behind, Screen s) {

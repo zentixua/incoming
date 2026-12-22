@@ -39,7 +39,7 @@ public final class Buried {
         if (b.breaches()) {
             double r = b.craterRadius(ground.soil), kg = b.craterVolume(ground.soil) * ground.matter.density;
             Burst.products(out, air, freeCarbon, 0, Burst.ballDust(ground, kg), ground, seed);
-            Burst.crater(out, kg, r, ground, 0, EjectaLaw.ANGLE_DEG + STEEPER * Math.max(0, b.scaledDepth()), false, seed + 2);
+            Burst.crater(out, kg, r, ground, 0, EjectaLaw.ANGLE_DEG + STEEPER * Math.max(0, b.scaledDepth()), false, false, seed + 2);
             Burst.skirt(out, kg, r, air, ground, 0, seed + 3);
             wave = GroundWave.chemical(air, 0, r);
         } else {
