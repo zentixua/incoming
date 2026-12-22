@@ -70,6 +70,8 @@ The engine is a product of its own inside this repository; Incoming is its first
   changed is an ERROR line `[matter] left changed`.
 - One texture unit takes one kind of sampler in a program, included files counted (`MatterShaderTest`): NVIDIA may let a clash pass, Mesa then reads
   the wrong texture without a word (the carried detail once read the waves' ground).
+- `barrier()` orders a group's shared variables only. A buffer one call writes before it and others use after it is a race that the CPU renderer never shows and
+  a card may lose: blocks that `wake.csh` leaves asleep are emptied, so one lost word costs a brick its matter. Work together in shared variables, one call writes (`MatterShaderTest`).
 - Every texture and buffer on the card is made through `MatterGl` (the computer's memory of `MatterStream`, up to about 20 MB, is not counted), which counts the bytes (`held` in the log line) and frees them after clean air, in
   another world and when the engine goes off. The bytes per setting are in `picture.md`: change them there with the volumes.
 - What a view keeps between frames is in `MatterPass.ViewState`; a camera feed swaps it and never steps the engine.
