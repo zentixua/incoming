@@ -33,6 +33,8 @@ public final class MatterLab {
 
     final MatterEngine engine; final LabWorld world; final File out;
     int width = 960, height = 540, program, colour, dist, matter, depth, image, blocks;
+    /** Albedo of the ground and of the matter's dust. */
+    float[] turf = {.12f, .19f, .055f}, dust = {.62f, .53f, .42f};
     final List<BufferedImage> sheet = new ArrayList<>();
 
     MatterLab(LabWorld world, int slots, File out) throws Exception {
@@ -63,7 +65,7 @@ public final class MatterLab {
         float[] r = rays.get(new float[16]), sunLight = {3.4f, 3.1f, 2.6f}, sky = {.42f, .52f, .68f};
         scene(0, ex, ey, ez, r, sunLight, sky);
         engine.shine(SUN[0], SUN[1], SUN[2]);
-        engine.draw(new MatterEngine.View(width / 2, height / 2, ex, ey, ez, r, (float) (2 * Math.tan(Math.toRadians(fov / 2)) / (height / 2.)), SUN, sunLight, sky, new float[]{.62f, .53f, .42f}, 0), dist, matter, depth);
+        engine.draw(new MatterEngine.View(width / 2, height / 2, ex, ey, ez, r, (float) (2 * Math.tan(Math.toRadians(fov / 2)) / (height / 2.)), SUN, sunLight, sky, dust, 0), dist, matter, depth);
         scene(1, ex, ey, ez, r, sunLight, sky);
         ByteBuffer b = BufferUtils.createByteBuffer(width * height * 4); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, image); GL11C.glPixelStorei(GL11C.GL_PACK_ALIGNMENT, 1);
         GL11C.glGetTexImage(GL11C.GL_TEXTURE_2D, 0, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, b);
@@ -73,7 +75,7 @@ public final class MatterLab {
     }
 
     private void scene(int pass, float ex, float ey, float ez, float[] rays, float[] sun, float[] sky) {
-        GL20C.glUseProgram(program); GL20C.glUniform1i(at("PASS"), pass); GL20C.glUniform3f(at("EYE"), ex, ey, ez); GL20C.glUniform3fv(at("SUN"), SUN); GL20C.glUniform3fv(at("SUNC"), sun); GL20C.glUniform3fv(at("SKYC"), sky);
+        GL20C.glUseProgram(program); GL20C.glUniform1i(at("PASS"), pass); GL20C.glUniform3f(at("EYE"), ex, ey, ez); GL20C.glUniform3fv(at("SUN"), SUN); GL20C.glUniform3fv(at("TURF"), turf); GL20C.glUniform3fv(at("SUNC"), sun); GL20C.glUniform3fv(at("SKYC"), sky);
         GL20C.glUniform3f(at("LO"), world.x0, world.floor, world.z0); GL20C.glUniformMatrix4fv(at("RAYS"), false, rays); GL20C.glUniform4f(at("PIX"), width, height, 0, 0);
         MatterGl.read(0, blocks); GL13C.glActiveTexture(GL13C.GL_TEXTURE1); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, matter);
         GL42C.glBindImageTexture(0, colour, 0, false, 0, GL15C.GL_READ_WRITE, GL30C.GL_RGBA16F); GL42C.glBindImageTexture(1, dist, 0, false, 0, GL15C.GL_READ_WRITE, GL30C.GL_R32F); GL42C.glBindImageTexture(2, image, 0, false, 0, GL15C.GL_WRITE_ONLY, GL11C.GL_RGBA8);

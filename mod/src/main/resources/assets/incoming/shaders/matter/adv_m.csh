@@ -8,7 +8,7 @@ layout(binding = 2) uniform sampler3D S;    // soot, fine dust, coarse dust: ext
 uniform int AX, SEED;
 uniform ivec3 DONE;                         // axes already passed
 uniform vec4 LAW;                           // fall speed of coarse dust m/s, stable air 1/s2, cooling
-ivec3 E; vec3 k;
+ivec3 E = ivec3(0); vec3 k = vec3(0);
 void place(inout int b, inout ivec3 q) {    // the cell, or the parent cell where the level ends
     if (find(b, q)) return;
     for (int i = 0; i < 7; i++) {

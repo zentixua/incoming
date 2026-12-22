@@ -56,6 +56,9 @@ public enum Ground {
 
     /** Settled dust lying on grass, kg/m²: a quiet surface's inventory. */
     static final double LYING = DustModel.Surface.HARD.supply();
-    /** Soil the torn turf frees, kg/m². */
-    static final double TORN = GroundDust.turfSoil();
+    /**
+     * Soil the torn turf frees, kg/m² (est.): a third of {@link GroundDust#turfSoil}, whose depth was held to footage from above. Seen along
+     * the ground through a layer a metre or two thick, all of it is an opaque white band, which footage of fields does not show.
+     */
+    static final double TORN = GroundDust.turfSoil() / 3;
 }

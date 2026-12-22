@@ -403,6 +403,25 @@ public final class MatterEngine {
         }
     }
 
+    /** For checks: all soot, fine, coarse dust (m²) and heat (m⁴/s²) in the finest cells there are; reads the whole volume back. */
+    double[] held() {
+        java.nio.FloatBuffer all = org.lwjgl.system.MemoryUtil.memAllocFloat(ax * PAD * ay * PAD * az * PAD * 4);
+        GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, m); GL11C.glGetTexImage(GL12C.GL_TEXTURE_3D, 0, GL11C.GL_RGBA, GL11C.GL_FLOAT, all);
+        double[] sum = new double[4];
+        for (Brick b : grid.at) {
+            if (b == null) continue;
+            double v = MatterGrid.ACROSS[b.level] * MatterGrid.ACROSS[b.level] * MatterGrid.UP[b.level];
+            int up = b.level == 0 ? 1 : MatterGrid.ratioUp(b.level - 1);
+            for (int z = 0; z < 16; z++) for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) {
+                if (b.child[(x >> 3) + 2 * (y * up >> 4) + 4 * (z >> 3)] != null) continue;
+                int k = 4 * (b.slot % ax * PAD + 1 + x + ax * PAD * (b.slot / ax % ay * PAD + 1 + y + ay * PAD * (b.slot / (ax * ay) * PAD + 1 + z)));
+                for (int i = 0; i < 4; i++) sum[i] += all.get(k + i) * v;
+            }
+        }
+        org.lwjgl.system.MemoryUtil.memFree(all);
+        return sum;
+    }
+
     /** Checks run without frames in between: wait for each reading. */
     public boolean wait;
     public boolean detail = true;

@@ -13,7 +13,7 @@ layout(binding = 5) uniform sampler3D C0;                       // carried coord
 layout(binding = 6) uniform sampler3D C1;
 layout(binding = 7) uniform sampler3D NOISE;
 uniform vec4 PHASE;                                             // weight of the second phase, seeds of both, detail on
-vec3 LSZ;
+vec3 LSZ = vec3(1);
 // Billows below the cell: octaves the cells already resolve, or the pixel cannot, are left out.
 float billow(vec3 x, float cell, float foot) {
     float n = 0., s = 0., a = 1.;
@@ -38,7 +38,8 @@ void main() {
         vec3 p = EYE + d * (t + 1e-3); int L = clamp(int(floor(log2(max(t * PIX.z * 2., .5) * 2.))), 0, 7), b = -1, l = L;
         for (; l < 8; l++) { b = brickAt(l, p); if (b >= 0) break; }
         l = min(l, 7);
-        vec3 bs = CELL[l] * 16., lo = floor(p / bs) * bs, ex = (mix(lo, lo + bs, greaterThan(d, vec3(0))) - EYE) * inv; float te = min(min(ex.x, min(ex.y, ex.z)), end);
+        // a coarser brick is read only as far as the place without a finer one reaches
+        vec3 bs = CELL[l > L && b >= 0 ? l - 1 : l] * 16., lo = floor(p / bs) * bs, ex = (mix(lo, lo + bs, greaterThan(d, vec3(0))) - EYE) * inv; float te = min(min(ex.x, min(ex.y, ex.z)), end);
         if (b < 0) { t = max(te, t + 1e-2) + 1e-3; continue; }
         float st = CELL[l].x * .7; float s = t + st * carry;
         for (; s < te && T > .01; s += st) {
