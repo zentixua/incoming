@@ -172,7 +172,7 @@ public final class MatterPicture {
 
     /** Moves what the gas carries for the picture; called by the engine at the end of a step. */
     void carry(float dt, Waves waves) {
-        e.air(coords, dt); coords.i("BIRTH", 0); coords.f("CALM", calm); GL20C.glUniform2f(coords.at("LIFE"), e.time / PHASE, dt / PHASE); waves.use(coords, e.time, e.time + dt); MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(3, e.m); MatterGl.read(4, e.n);
+        e.air(coords, dt); coords.i("BIRTH", 0); coords.i("BYBRICK", e.byBrick()); coords.f("CALM", calm); GL20C.glUniform2f(coords.at("LIFE"), e.time / PHASE, dt / PHASE); waves.use(coords, e.time, e.time + dt); MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(3, e.m); MatterGl.read(4, e.n);
         for (int k = 2; k >= 0; k--) {                          // the slow one first: the phases begin at it
             coords.i("WHAT", k); MatterGl.read(2, carried[k]); MatterGl.read(7, carried[2]); MatterGl.write(0, next, MatterGl.RGBA16F); e.over(coords, 2);
             // the step stays in the volume bricks are born into: copy back, never swap a final

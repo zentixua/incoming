@@ -48,6 +48,7 @@ final class LabBench {
             System.out.println(line("picture " + name + v + " " + move + " bricks=" + e.bricksInUse() + " ms:", watch.sum(), frames));
             if (frames > 0) picture(lab, c, out, name + v, set);
         }
+        if (set.containsKey("facts")) facts(e);
         int steps = (int) LabScenes.f(set, "steps", 20); List<Double> each = new ArrayList<>(); Map<String, Double> all = new java.util.TreeMap<>(); double cpu = 0; int parts = 0;
         for (int k = 0; k < steps; k++) {
             GL11C.glFinish(); long t0 = System.nanoTime(); int was = e.steps;
@@ -60,6 +61,33 @@ final class LabBench {
         System.out.println(line("step " + name + " bricks=" + e.bricksInUse() + java.util.Arrays.toString(e.bricksByLevel()) + " ms:", all, steps));
         System.out.printf(Locale.ROOT, "step %s median %.2f worst %.2f ms, %.1f parts, calls %.2f ms on the CPU (it waits for the reading)%n", name, sorted.get(steps / 2), sorted.get(steps - 1), (double) parts / steps, cpu / steps);
         lab.log(name);
+        int[] on = new int[8 * e.grid.slots], n = new int[8], held = new int[8], near = new int[8]; org.lwjgl.opengl.GL15C.glBindBuffer(org.lwjgl.opengl.GL43C.GL_SHADER_STORAGE_BUFFER, e.live); org.lwjgl.opengl.GL15C.glGetBufferSubData(org.lwjgl.opengl.GL43C.GL_SHADER_STORAGE_BUFFER, 0, on);
+        for (Brick b : e.grid.at) if (b != null) { int s = 8 * b.slot; n[b.level] += Integer.bitCount(on[s + 4]) + Integer.bitCount(on[s + 5]); held[b.level] += Integer.bitCount(on[s]) + Integer.bitCount(on[s + 1]); if (on[s + 3] != 0) near[b.level]++; }
+        System.out.println("step " + name + " blocks with matter " + java.util.Arrays.toString(held) + ", awake " + java.util.Arrays.toString(n) + ", bricks near them " + java.util.Arrays.toString(near));
+    }
+
+    /** By level: bricks, eighths, and of the eighths those finer bricks hold, those without matter or grains over a depth of 1e-6, 1e-5 and 1e-4 a cell, those with no more than that and calm air. */
+    private static void facts(MatterEngine e) {
+        int x = e.ax * MatterEngine.PAD, y = e.ay * MatterEngine.PAD, z = e.az * MatterEngine.PAD; FloatBuffer[] v = new FloatBuffer[3]; int[] of = {e.m, e.n, e.u};
+        for (int i = 0; i < 3; i++) { v[i] = org.lwjgl.system.MemoryUtil.memAllocFloat(x * y * z * 4); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, of[i]); GL11C.glGetTexImage(GL12C.GL_TEXTURE_3D, 0, GL11C.GL_RGBA, GL11C.GL_FLOAT, v[i]); }
+        for (int l = 0; l < 8; l++) {
+            int[] n = new int[8];
+            for (Brick b : e.grid.levels.get(l)) {
+                n[0]++; float whole = 0;
+                for (int o = 0; o < 8; o++) {
+                    n[1]++; int up = l == 0 ? 1 : MatterGrid.ratioUp(l - 1); if (b.child[(o & 1) + 2 * (up == 1 ? 0 : o >> 1 & 1) + 4 * (o >> 2)] != null) n[2]++;
+                    float most = 0, heat = 0;
+                    for (int c = 0; c < 512; c++) {
+                        int s = b.slot, at = 4 * (s % e.ax * 18 + 1 + (c & 7) + 8 * (o & 1) + x * (s / e.ax % e.ay * 18 + 1 + (c >> 3 & 7) + 8 * (o >> 1 & 1) + y * (s / (e.ax * e.ay) * 18 + 1 + (c >> 6) + 8 * (o >> 2))));
+                        most = Math.max(most, v[0].get(at) + v[0].get(at + 1) + v[0].get(at + 2) + v[1].get(at) + v[1].get(at + 1)); heat = Math.max(heat, Math.abs(v[0].get(at + 3)));
+                    }
+                    most *= MatterGrid.ACROSS[l]; whole = Math.max(whole, most); if (most < 1e-6) n[3]++; if (most < 1e-5) n[4]++; if (most < 1e-4) n[5]++; if (most < 1e-4 && heat < .01) n[6]++;
+                }
+                if (whole < 1e-5) n[7]++;
+            }
+            System.out.printf("facts level %d: bricks %d, whole ones without matter %d; eighths %d, covered %d, empty by 1e-6 %d, 1e-5 %d, 1e-4 %d, cold too %d%n", l, n[0], n[7], n[1], n[2], n[3], n[4], n[5], n[6]);
+        }
+        for (FloatBuffer b : v) org.lwjgl.system.MemoryUtil.memFree(b);
     }
 
     private static float[] at(float[] c, String move, int k) {

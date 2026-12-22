@@ -3,6 +3,7 @@
 #include node
 #include source
 #include waves
+#include live
 // What the gas carries for the picture's sake, one volume a dispatch. Where the gas of a point was when its phase of
 // the detail began, less the point itself (m; Max and Becker 1995), two phases renewed in turn and the slow one they begin at; w: how broken the
 // matter is (0..1), made by shear and where matter is given, spent in calm.
@@ -12,14 +13,17 @@ layout(binding = 2) uniform sampler3D C;
 layout(binding = 3) uniform sampler3D S;
 layout(binding = 4) uniform sampler3D S2;
 layout(binding = 7) uniform sampler3D SLOWC;
+layout(std430, binding = 6) readonly buffer Touch { int touch[]; };
+uniform int BYBRICK;                        // where the bricks' own lists stand in it: first, how many
 const int SLOW = 2;
 uniform int WHAT;                           // which phase, or the slow coordinate both begin at
 uniform int BIRTH;                          // a new brick takes the parent's
 uniform float CALM;                         // seconds in which broken matter smooths
 // Matter is given in turmoil: how broken what this step gives at x is.
-float given(vec3 x, vec3 h) {
+float given(int b, vec3 x, vec3 h) {
     float w = 0.;
-    for (int i = 0; i < nSrc.x; i++) {
+    for (int k = 0; k < touch[BYBRICK + 2 * b + 1]; k++) {
+        int i = touch[touch[BYBRICK + 2 * b] + k];
         vec3 d = x - src[i].p.xyz; if (src[i].kind == COLUMN) d -= src[i].ax * clamp(dot(d, src[i].ax) / max(dot(src[i].ax, src[i].ax), 1e-6), 0., 1.);
         bool lay = src[i].kind == DISC || src[i].kind == RING; float r = src[i].p.w * (src[i].kind == BALL ? 1.35 : 1.) + 1.5 * h.x, up = lay ? src[i].high + src[i].p.w * .2 + 1.5 * h.y : r;
         if (abs(d.y) < up && length(lay ? vec3(d.x, 0, d.z) : d) < r) w = 1.;
@@ -64,7 +68,7 @@ void main() {
         if (r.w > 0.) r.w = brokenAt(b, p);
         mat3 d; for (int a = 0; a < 3; a++) { vec3 e = vec3(0); e[a] = 1.; d[a] = (velAt(U, bi, c + e) - velAt(U, bi, c - e)) / (2. * h[a]); }
         vec3 w = vec3(d[1].z - d[2].y, d[2].x - d[0].z, d[0].y - d[1].x);
-        r.w = max(r.w * exp(-DT / CALM), max(smoothstep(.08, .8, length(w)), given(here, h)));
+        r.w = max(r.w * exp(-DT / CALM), max(smoothstep(.08, .8, length(w)), given(bi, here, h)));
     }
     imageStore(O, nodeTexel(bi, q), r);
 }

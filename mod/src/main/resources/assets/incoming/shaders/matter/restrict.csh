@@ -1,5 +1,6 @@
 #include common
 #include cells
+#include live
 // Averages of the finer level into its parents. WHAT 0: matter; 1: velocity on faces, weighted by their open share.
 layout(rgba16f, binding = 0) uniform image3D O;
 layout(binding = 0) uniform sampler3D T;
@@ -12,8 +13,8 @@ int kid(ivec3 q, out ivec3 k, vec3 r) {     // child brick of parent cell q and 
     return br[b].child[o.x + 2 * o.y + 4 * o.z];
 }
 void main() {
-    cell(); if (br[bi].kids < 0) return;
-    int L = br[bi].org.w; vec3 r = RAT[L - 1]; ivec3 n = ivec3(r), k; int b = kid(c, k, r);
+    int b0 = list[OFS + int(gl_WorkGroupID.x >> 3)]; if (WHAT == 0 && (br[b0].kids == 0 || live[b0].near == 0u)) return;
+    cell(); int L = br[bi].org.w; vec3 r = RAT[L - 1]; ivec3 n = ivec3(r), k; int b = kid(c, k, r);
     vec4 own = imageLoad(O, tex(bi, c)), s = own;
     if (WHAT == 0) {
         if (b < 0) return;

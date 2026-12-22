@@ -69,6 +69,7 @@ final class MatterGl {
         Program(String name, String... defines) {
             this.name = name;
             StringBuilder head = new StringBuilder();
+            if (System.getenv("MATTER_DEF") != null) for (String d : System.getenv("MATTER_DEF").split(" ")) head.append("#define ").append(d).append('\n'); // TEMP
             for (String d : defines) head.append("#define ").append(d).append('\n');
             String text = source(name + ".csh");
             int line = text.indexOf('\n', text.indexOf("#version")) + 1;
@@ -167,10 +168,11 @@ final class MatterGl {
     }
 
     static int buffer(int target, long bytes, int usage) {
-        int b = GL15C.glGenBuffers();
-        GL15C.glBindBuffer(target, b); GL15C.glBufferData(target, bytes, usage); BUFFERS.put(b, bytes);
-        return b;
+        int b = GL15C.glGenBuffers(); buffer(b, target, bytes, usage); return b;
     }
+
+    /** Gives a buffer new storage. */
+    static void buffer(int b, int target, long bytes, int usage) { GL15C.glBindBuffer(target, b); GL15C.glBufferData(target, bytes, usage); BUFFERS.put(b, bytes); }
 
     static final int RGBA16F = GL30C.GL_RGBA16F, R32F = GL30C.GL_R32F;
 
