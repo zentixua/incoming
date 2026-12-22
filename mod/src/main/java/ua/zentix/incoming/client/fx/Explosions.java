@@ -7,7 +7,7 @@ import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.client.fx.particle.Fx;
 import ua.zentix.incoming.client.fx.smoke.FirePlume;
 import ua.zentix.incoming.client.fx.smoke.Puffs;
-import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
+import ua.zentix.incoming.client.fx.smoke.ThinSmoke;
 import ua.zentix.incoming.warhead.GroundMaterial;
 
 /**
@@ -33,8 +33,8 @@ final class Explosions {
             n = Math.round(9 * r / 4 * k) + 3;
             // one smoke source for the strike's drops, a trail each (a source per drop is a source per smoke trail, ~2000 in a
             // 100-strike raid)
-            Puffs drops = new Puffs(ua.zentix.incoming.client.far.FarBlasts.air(level, c), 0.23f, 0.2f, 0.19f, rnd.nextLong()).trail();
-            SmokeGrid.add(drops);
+            Puffs drops = new Puffs(ua.zentix.incoming.client.far.FarBlasts.air(level, c), 0.23f, 0.2f, 0.19f, rnd.nextLong());
+            ThinSmoke.add(drops);
             for (int i = 0; i < n; i++) {
                 Vec3 d = dir(rnd, 0.35);
                 Fx.spark().vel(d.scale(0.9 + rnd.nextDouble() * 1.1)).size(0.16f, 0.08f).life(28 + rnd.nextInt(24)).gravity(0.045f).drag(0.985f)

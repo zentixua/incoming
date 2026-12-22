@@ -276,49 +276,6 @@ public final class NukePall {
     }
 
     /**
-     * Pall-pass frame without the nuke, for conventional explosion smoke ({@code client/fx/smoke/BlastClouds}): air, sun, sky,
-     * on-screen sky light and eye adaptation match {@link #frame}; no pall, mushrooms, balls, storm, wall or water (their
-     * parameters are zero). Quality matches mushrooms with pall disabled: at least LOW (no alternative smoke).
-     */
-    public static PallPass.Frame lightFrame(ClientLevel level, Vec3 eye, float partial) {
-        PallPass.Frame f = FRAME;
-        double range = Sight.range(level.getRainLevel(partial), level.getThunderLevel(partial));
-        Sight.Air a = Sight.Air.at(eye.y - ua.zentix.incoming.client.fx.ClientAir.now().sea(), range);
-        f.air.set((float) a.haze(), (float) a.clean(), (float) a.weather(), (float) (1 / Sight.HAZE_HEIGHT));
-        light(level, eye, partial, f);
-        openSky(level, f.openSky, f.faceShade);
-        java.util.Arrays.fill(f.mushrooms, 0f);
-        f.mushroomCount = 0;
-        f.balls.zero();
-        f.ballLight.zero();
-        f.ballsLit = false;
-        f.flash.set(1, 0, 0, 0);
-        PallPass.Quality q = quality();
-        f.quality = q == PallPass.Quality.OFF ? PallPass.Quality.LOW : q;
-        f.slot0.zero();
-        f.slot1.zero();
-        f.glow0.zero();
-        f.glow1.zero();
-        f.hot0.zero();
-        f.hot1.zero();
-        f.ground0.clear();
-        f.ground1.clear();
-        f.wilson0.zero();
-        f.wilson1.zero();
-        f.fire0.clear();
-        f.fire1.clear();
-        f.fireMin.set(1);
-        f.fireMax.set(-1);
-        f.whirlPos.zero();
-        f.whirlShape.zero();
-        f.whirlLean.zero();
-        f.floorFrom = (float) Math.max(16, ua.zentix.incoming.client.fx.layer.FxViews.world(Minecraft.getInstance().options.getEffectiveRenderDistance() * 16) - 24);
-        f.min.zero();
-        f.max.zero();
-        return f;
-    }
-
-    /**
      * Open-sky light on a white block as drawn by Minecraft, on screen, into {@code out}: frame lightmap
      * (sky 15, block light 0; time of day, brightness setting, potions, dimension), and dimension block-face shading
      * into {@code shade} (top, bottom, north and south, west and east). Used by frame output to infer world color under ball light:

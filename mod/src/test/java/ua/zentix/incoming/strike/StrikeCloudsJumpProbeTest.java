@@ -1,7 +1,6 @@
 package ua.zentix.incoming.strike;
 
 import org.junit.jupiter.api.Test;
-import ua.zentix.incoming.client.fx.BlastSource;
 import ua.zentix.incoming.client.fx.BlastTime;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.util.WorldClock;
@@ -22,7 +21,7 @@ class StrikeCloudsJumpProbeTest {
     void joinerAfterACountedSleepSeesWhatLiveClientsSee() {
         long born = 0, now = 2 * 60 * 20; // two real minutes after a Shahed-136 hit
         double night = 8 * WorldClock.HOUR; // single-player sleep, or every player in the Overworld asleep
-        double life = new CloudModel(BlastSource.of(WeaponType.DRONE, false), CloudModel.Air.STANDARD).life();
+        double life = CloudModel.LIFE_MAX;
         long liveBorn = BlastTime.ticks();
         for (long t = born; t < now; t++) BlastTime.advance();
         for (double counted : new double[]{0, night}) {

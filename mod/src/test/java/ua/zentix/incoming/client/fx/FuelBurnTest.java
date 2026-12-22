@@ -4,10 +4,7 @@ import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix4f;
-import org.joml.Vector4f;
 import org.junit.jupiter.api.Test;
-import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.model.FuelPool;
 import ua.zentix.incoming.strike.WeaponType;
@@ -96,7 +93,6 @@ class FuelBurnTest {
             assertEquals(0.6 * DRONE.share(30), burn.share(30), 1e-12, "the buried cells are burning");
         } finally {
             FireSmoke.reset();
-            SmokeGrid.reset();
         }
     }
 
@@ -123,12 +119,10 @@ class FuelBurnTest {
         assertTrue(want.distanceTo(got) < 1e-3, what + ": " + got + " instead of " + want);
     }
 
-    /** The location of the client’s only hearth is where his flame shines onto the smoke ({@link FireSmoke#lights}: the ball above the hearth). */
+    /** Where the client’s only hearth stands. */
     private static Vec3 source() {
-        Matrix4f centres = new Matrix4f().zero(), light = new Matrix4f().zero();
-        FireSmoke.lights(Vec3.ZERO, 1, 1, centres, light);
-        Vector4f c = centres.getColumn(0, new Vector4f());
-        assertTrue(c.w > 0, "no hearth flame");
-        return new Vec3(c.x, c.y - c.w, c.z);
+        FireSmoke f = FireSmoke.all().iterator().next();
+        assertTrue(f.flame > 0, "no hearth flame");
+        return new Vec3(f.x, f.y, f.z);
     }
 }

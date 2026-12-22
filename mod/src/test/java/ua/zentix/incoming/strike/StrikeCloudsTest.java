@@ -46,10 +46,9 @@ class StrikeCloudsTest {
             for (CloudModel.Air air : List.of(CloudModel.Air.STANDARD, night, windy)) {
                 CloudModel land = new CloudModel(BlastSource.of(w, false), air);
                 assertEquals(CloudModel.LIFE_MAX, StrikeClouds.LIFE_S, "the record lives as long as the longest cloud");
-                assertTrue(land.life() <= StrikeClouds.LIFE_S, w + ": cloud " + land.life() + " s");
-                WaterBlast water = new WaterBlast(w.spec().charge(), 0, Double.POSITIVE_INFINITY, air);
-                double mist = Math.max(water.mistLife(), water.waterLife());
-                assertTrue(mist <= StrikeClouds.LIFE_S, w + ": water mist " + mist + " s");
+                assertTrue(land.life <= StrikeClouds.LIFE_S, w + ": fire " + land.life + " s");
+                WaterBlast water = new WaterBlast(w.spec().charge(), 0, Double.POSITIVE_INFINITY);
+                assertTrue(water.waterLife() <= StrikeClouds.LIFE_S, w + ": foam " + water.waterLife() + " s");
             }
         }
     }
@@ -161,7 +160,7 @@ class StrikeCloudsTest {
         // printed, not asserted: shared CI runners make wall time no test measure (gametest.md)
         CloudModel.Air air = new CloudModel.Air(0.012, 6, 2, 0.14, 3, 0.5);
         WeaponType[] weapons = {WeaponType.DRONE, WeaponType.MISSILE, WeaponType.ROCKET};
-        for (int i = 0; i < 30; i++) new CloudModel(BlastSource.of(weapons[i % 3], false), air).shear(600);
+        for (int i = 0; i < 30; i++) new CloudModel(BlastSource.of(weapons[i % 3], false), air).height(600);
         int n = 300;
         long t0 = System.nanoTime(), built = 0;
         double sum = 0;
@@ -169,7 +168,7 @@ class StrikeCloudsTest {
             long b = System.nanoTime();
             CloudModel m = new CloudModel(BlastSource.of(weapons[i % 3], false), air);
             built += System.nanoTime() - b;
-            sum += m.shear(600) + m.height(600);
+            sum += m.height(600);
         }
         double ms = (System.nanoTime() - t0) / 1e6 / n;
         System.out.printf(java.util.Locale.ROOT, "STRIKECLOUDS build: constructor %.3f ms%n", built / 1e6 / n);

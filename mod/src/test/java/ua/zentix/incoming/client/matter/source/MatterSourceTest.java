@@ -149,8 +149,9 @@ class MatterSourceTest {
     @Test
     void ventedGroundFallsInAfterTheGasIsOut() {
         List<Emitter> e = all(1).get("vented SOIL").emitters();
-        assertEquals(2, e.size());
-        assertTrue(e.get(1).start() > e.get(0).end());
+        // the jolt's dust, the gas, the fall
+        assertEquals(3, e.size());
+        assertTrue(e.get(2).start() > e.get(1).end());
     }
 
     @Test
@@ -264,6 +265,16 @@ class MatterSourceTest {
             most = Math.max(most, n);
         }
         assertTrue(most > 0 && most <= 200, "releases a step: " + most);
+    }
+
+    @Test
+    void aHeldChargeShakesDustOffLooseGroundOnly() {
+        // no bore, too deep to fall in, still within the fracture zone
+        BuriedBlast near = new BuriedBlast(1000, 19), deep = new BuriedBlast(1000, 21);
+        double sand = Buried.of(near, 0, Ground.SAND, 0, 1).total().matter() - Buried.of(near, 0, Ground.TURF, 0, 1).total().matter();
+        assertEquals(Math.PI * (near.fracture() * near.fracture() - 19 * 19) * Buried.SHAKEN, sand, 1e-6 * sand);
+        assertEquals(Buried.of(near, 0, Ground.STONE, 0, 1).total().matter() > 0, near.subsides());
+        assertEquals(0, Buried.of(deep, 0, Ground.SAND, 0, 1).total().matter() - Buried.of(deep, 0, Ground.TURF, 0, 1).total().matter(), 1e-6);
     }
 
     @Test

@@ -1,6 +1,5 @@
 package ua.zentix.incoming.client.matter.source;
 
-import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.client.fx.smoke.WaterBlast;
 
 import java.util.ArrayList;
@@ -22,7 +21,7 @@ public final class WaterBurst {
     public static MatterSource of(Charge c, double depth, double waterDepth, double vx, double vz, long seed) {
         if (!(c.tnt() > 0)) return MatterSource.NONE;
         List<Emitter> out = new ArrayList<>();
-        WaterBlast w = new WaterBlast(c.tnt(), depth, waterDepth, CloudModel.Air.STANDARD);
+        WaterBlast w = new WaterBlast(c.tnt(), depth, waterDepth);
         // products that break out above the water: half of a surface burst's ball, none from as deep as the ball's radius (est.)
         double air = 0.5 * Math.max(0, 1 - Math.max(0, depth) / (Burst.BALL_R * Math.cbrt(c.tnt())));
         if (air > 0) Burst.products(out, c.tnt() * air, c.freeCarbon(), 0, Amounts.NONE, Ground.WATER, seed);

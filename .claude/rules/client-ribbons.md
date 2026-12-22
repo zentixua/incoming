@@ -6,6 +6,8 @@ paths:
   - "mod/src/test/java/ua/zentix/incoming/client/far/SmokeVeil*"
   - "mod/src/test/java/ua/zentix/incoming/client/far/EyeInSmokeTest.java"
   - "mod/src/test/java/ua/zentix/incoming/client/far/SmokePipelineTest.java"
+  - "mod/src/test/java/ua/zentix/incoming/client/far/SmokeRaid.java"
+  - "mod/src/test/java/ua/zentix/incoming/client/far/PlumeContinuityTest.java"
   - "mod/src/test/java/ua/zentix/incoming/client/far/Ribbon*"
   - "mod/src/test/java/ua/zentix/incoming/client/far/GradRibbonTest.java"
   - "mod/src/main/java/ua/zentix/incoming/client/far/FarSprites.java"
@@ -15,8 +17,8 @@ paths:
 
 # Smoke ribbons and the veil
 
-`far/SmokeRibbons`: the frame's ribbon pieces (trail strips) and the veil around the eye. Sources and preparation:
-`client-smoke.md`; trails themselves: `client-plume.md`, `client-fx.md`.
+`far/SmokeRibbons`: the frame's ribbon pieces (flight trails, thin smoke) and the veil around the eye. A trail is thinner than a cell
+of the matter engine; all other smoke is the engine's (`matter.md`). Thin sources: `client-smoke.md`; trails: `client-plume.md`.
 
 ## Planning off the client thread
 - `SmokeRibbons.flush` plans with a `Planner`: one daemon thread "Incoming Smoke", started by its first plan, drained
@@ -34,7 +36,7 @@ paths:
 - Camera vectors go into the filling `Draw` (`cameraBasis`), never one being planned, with no per-frame allocation.
   The planning `Draw` reads only its arrays and frozen inputs (`FarView` holds camera copies); a strip's terrain
   visibility is taken on the client thread when laid. No Level, chunk or BlockState access in planning.
-  `SmokePipelineTest`: planned frame k + 1 draws exactly inline frame k on the 100-strike raid, also threaded; world
+  `SmokePipelineTest`: planned frame k + 1 draws exactly inline frame k on the smoke of 100 burning craters, also threaded; world
   exit mid-plan drains it.
 
 ## Veil

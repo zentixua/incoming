@@ -2,77 +2,36 @@ package ua.zentix.incoming.client.fx.smoke;
 
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
-import java.util.List;
-
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Wisps move as the effects particles they replace did, hold their opacity as matter, and each burst is one part. */
+/** A wisp of condensed water: a ball of fog of its opacity where it condensed, gone at the end of its life. */
 class WispsTest {
-    /** The particles' tick (moved, then scaled by drag) against the closed form, at whole and fractional ticks. */
-    @Test
-    void closedFormMatchesTheTick() {
-        for (double d : new double[]{0.5, 0.82, 0.98, 1}) {
-            double v = 0.3, x = 0;
-            for (int n = 1; n <= 60; n++) {
-                x += v;
-                v *= d;
-                assertEquals(x, Wisps.moved(0.3, d, n), 1e-9, "drag " + d + " tick " + n);
-            }
-        }
-        // between ticks it lies between them
-        double a5 = Wisps.moved(0.3, 0.82, 5), a6 = Wisps.moved(0.3, 0.82, 6), mid = Wisps.moved(0.3, 0.82, 5.5);
-        assertTrue(mid > a5 && mid < a6);
-    }
-
-    record Blob(double x, double y, double z, double sigma, double dust, double water) {}
-
-    static List<Object> emitted(Wisps w, double seconds) {
-        List<Object> out = new ArrayList<>();
-        w.emit(seconds, new SmokeGrid.Sink() {
-            @Override public void part() { out.add("part"); }
-            @Override public void segment(double x, double y, double z, double ax, double ay, double az, double sh, double sv, double soot,
-                                          double dust, double water, float r, float g, float b, double k, double rise) {
-                out.add(new Blob(x, y, z, sh, dust, water));
-            }
+    /** Water of a frame, m² of extinction, and the σ it is drawn with. */
+    private static double[] drawn(Wisps w, double seconds) {
+        double[] out = new double[2];
+        w.draw(seconds, (ax, ay, az, sa, ka, da, bx, by, bz, sb, kb, db, r, g, b, la, lb, ta, tb) -> {
+            out[0] += 0.5 * (da + db) * Math.abs(by - ay) * SmokeOptics.dustK(r, g, b);
+            out[1] = sa;
         });
         return out;
     }
 
     @Test
-    void opacityIsTheCentreDepthAndBurstsArePartsAndDelaysHide() {
-        Wisps w = Wisps.shared(null, 1, true);
-        double t0 = SmokeGrid.seconds(0);
-        w.burst();
-        Wisps.spec().size(1, 1).life(40).alpha(0.5).fadeFrom(0.9).add(w, 0, 70, 0);
-        Wisps.spec().size(1, 1).life(40).alpha(0.5).fadeFrom(0.9).add(w, 1, 70, 0);
-        w.burst();
-        Wisps.spec().size(2, 2).life(40).alpha(0.5).fadeIn(1, 10).add(w, 50, 70, 0);
-        List<Object> at = emitted(w, t0 + 0.4);
-        assertEquals(List.of("part", Blob.class, Blob.class, "part", Blob.class), at.stream().map(o -> o instanceof Blob ? Blob.class : o).toList());
-        Blob b = (Blob) at.get(1);
-        assertEquals(0.5, b.sigma(), 1e-9, "σ: half-size over two");
-        double tau = SmokeGrid.DROP_K * b.water() / (2 * Math.PI * b.sigma() * b.sigma());
-        assertEquals(-Math.log(0.5), tau, 1e-6, "centre optical depth of opacity 0.5");
-        Blob hidden = (Blob) at.get(4);
-        assertEquals(0, hidden.water(), 0, "unseen during its delay");
-        Blob shown = (Blob) emitted(w, t0 + 0.6).get(4);
-        assertTrue(shown.water() > 0, "water matter once seen");
-        assertTrue(emitted(w, t0 + 2.1).isEmpty(), "gone at the end of its life");
-        assertTrue(w.ended());
-    }
-
-    /** A burst stays its own part when its first wisp has ended: two launches far apart never share a capsule. */
-    @Test
-    void aBurstStaysItsOwnPartAfterItsFirstWispEnds() {
-        Wisps w = Wisps.shared(null, 2, true);
-        double t0 = SmokeGrid.seconds(0);
-        w.burst();
-        Wisps.spec().life(40).add(w, 0, 70, 0);
-        w.burst();
-        Wisps.spec().life(10).add(w, 500, 70, 0);
-        Wisps.spec().life(40).add(w, 501, 70, 0);
-        List<Object> at = emitted(w, t0 + 1);
-        assertEquals(List.of("part", Blob.class, "part", Blob.class), at.stream().map(o -> o instanceof Blob ? Blob.class : o).toList());
+    void aWispIsABallOfItsOpacityAndEnds() {
+        Wisps w = Wisps.shared(null, 1);
+        try {
+            double t0 = SmokeClock.seconds(0);
+            w.add(0, 70, 0, 1, 1, 40, 0.5, 2, 0.9);
+            double[] young = drawn(w, t0 + 0.05), full = drawn(w, t0 + 0.4);
+            assertEquals(0.5, full[1], 1e-9, "σ: half-size over two");
+            // a Gaussian ball of centre opacity 0.5 holds ln 2 · 2πσ² of extinction; its ends are laid as six straight pieces
+            assertEquals(Math.log(2) * 2 * Math.PI * 0.25, full[0], 0.1 * full[0]);
+            assertTrue(young[0] > 0 && young[0] < 0.7 * full[0], "grown in over two ticks");
+            assertSame(w, Wisps.shared(w, 2), "one source while it draws");
+            assertFalse(w.draw(t0 + 2.1, (ax, ay, az, sa, ka, da, bx, by, bz, sb, kb, db, r, g, b, la, lb, ta, tb) -> fail("past its life")));
+            assertTrue(w.ended());
+        } finally {
+            ThinSmoke.reset();
+        }
     }
 }

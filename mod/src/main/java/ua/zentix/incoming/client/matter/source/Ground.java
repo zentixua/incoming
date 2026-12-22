@@ -2,7 +2,6 @@ package ua.zentix.incoming.client.matter.source;
 
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.fx.smoke.BlastTarget.Matter;
-import ua.zentix.incoming.client.fx.smoke.GroundDust;
 import ua.zentix.incoming.nuclear.model.CraterModel;
 import ua.zentix.incoming.nuclear.model.DustModel;
 
@@ -55,9 +54,9 @@ public enum Ground {
     }
 
     /**
-     * Soil the torn turf frees, kg/m² (est.): a twelfth of {@link GroundDust#turfSoil}, whose depth was held to footage from above. Seen along
-     * the ground through a layer a metre or two thick, more of it is an opaque bright strip, which footage of fields does not show.
-     * Dust merely lying on the grass is as little as on paving, which gives none.
+     * Soil the torn turf frees, kg/m², by the vertical optical depth of the dust it gives (est.; no measurement gives the soil a front
+     * frees from turf). Seen along the ground through a layer a metre or two thick, more of it is an opaque bright strip, which footage
+     * of fields does not show. Dust merely lying on the grass is as little as on paving, which gives none.
      */
-    static final double TORN = GroundDust.turfSoil() / 12;
+    static final double TORN = 0.0125 / DustModel.K_MIX;
 }

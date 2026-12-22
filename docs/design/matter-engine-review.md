@@ -313,7 +313,7 @@ stills at 1, 3 and 10 minutes with footage.
 - Buoyancy as "distance from stable air" is non-zero wherever air has risen, so "no heat" is never exactly true. Give the calm test a threshold.
 - Gate 2's "upwind face ≤ 2× the free stream" is loose for a solver that should hold the free stream: measure it with uniform haze, where the right answer is 1.
 - Gate 4's GPU time needs the laptop; make its counters (reads, bytes, cell-steps) the cloud gate.
-- Extinctions and source strengths in the lab are guesses. The first look comparison should use the numbers of `CloudModel` and `GroundDust`.
+- Extinctions and source strengths in the lab are guesses. The first look comparison should use the numbers of `CloudModel` and `DustModel`.
 - The nuclear mushroom fits the levels: at 32-64 m cells a cap of some kilometres is 50-100 cells across. S5 applies to it fully: its height must
   come out of the solver or be corrected to the published one.
 

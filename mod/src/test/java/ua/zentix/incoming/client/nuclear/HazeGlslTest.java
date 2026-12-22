@@ -4,7 +4,6 @@ import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.layer.HeatPass;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.client.fx.smoke.FirePlume;
-import ua.zentix.incoming.util.Stability;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -99,7 +98,7 @@ class HazeGlslTest {
                 cover = GlslFunction.parse(GLSL, "stormCover");
         for (double spacing : new double[]{8, 32}) {
             for (double f = 0.002; f < 4; f *= 2.3) {
-                FirePlume p = new FirePlume(f * spacing * spacing, FirePlume.CALM, Stability.D);
+                FirePlume p = new FirePlume(f * spacing * spacing);
                 double root = heat.call(Map.of("f", f, "spacing", spacing));
                 for (double z = 0.05; z < 400; z *= 1.8) {
                     Map<String, Double> at = Map.of("heat", root, "inv", Math.pow(Math.max(z, 0.1), -1.0 / 3));

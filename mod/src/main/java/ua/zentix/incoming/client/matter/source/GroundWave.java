@@ -1,7 +1,6 @@
 package ua.zentix.incoming.client.matter.source;
 
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
-import ua.zentix.incoming.client.fx.smoke.GroundDust;
 import ua.zentix.incoming.nuclear.model.BlastLitter;
 import ua.zentix.incoming.nuclear.model.BlastModel;
 import ua.zentix.incoming.nuclear.model.ChemicalFront;
@@ -41,6 +40,8 @@ public record GroundWave(double[] r, double[] arrival, double[] duration, double
      * itself, a bright floor that footage of strikes on sand does not show: there the main mass is the burst's.
      */
     private static final double SHORT = 0.2;
+    /** Inner edge of the wave's dust, m, and the surface overpressure below which the wind behind the front no longer entrains soil, psi (est.). */
+    private static final double INNER = 0.1, OUTER_PSI = 0.3;
 
     /** Spray of a nuclear wave's wind over water, 1/m where it stands as a wall: one sees 60 m in it (est.). */
     private static final double SPRAY = 3.912 / 60;
@@ -50,10 +51,10 @@ public record GroundWave(double[] r, double[] arrival, double[] duration, double
 
     /** Wave of {@code tnt} kg TNT at {@code hob} m above the ground, from {@code inner} m (the crater's edge) out. */
     static GroundWave chemical(double tnt, double hob, double inner) {
-        double kt = CloudModel.equivalentKt(tnt), outer = HobBlast.rangeFor(GroundDust.OUTER_PSI, hob, kt);
+        double kt = CloudModel.equivalentKt(tnt), outer = HobBlast.rangeFor(OUTER_PSI, hob, kt);
         double ball = Burst.BALL_R * Math.cbrt(tnt);
         ChemicalFront front = ChemicalFront.cached(tnt, hob <= ball);
-        return build(hob, kt, Math.max(inner, GroundDust.INNER), outer, (g, r) -> {
+        return build(hob, kt, Math.max(inner, INNER), outer, (g, r) -> {
             if (g.surface == null) return null;
             DustModel.Column c = DustModel.chemical(r, hob, kt, ball, g.surface);
             if (g != Ground.TURF) return new Node(SHORT * c.mass(), c);

@@ -34,8 +34,7 @@ import ua.zentix.incoming.client.fx.plume.FlameModel;
 import ua.zentix.incoming.client.fx.plume.Motor;
 import ua.zentix.incoming.client.fx.plume.TrailModel;
 import ua.zentix.incoming.client.fx.plume.TrailModel.Trail;
-import ua.zentix.incoming.client.fx.smoke.LaunchCloud;
-import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
+import ua.zentix.incoming.client.fx.smoke.LaunchJet;
 import ua.zentix.incoming.warhead.GroundMaterial;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
@@ -72,9 +71,9 @@ import java.util.Map;
  * trail end (tapers there): width, density, buoyancy and lifetime follow trail law ({@link TrailModel}) from
  * projectile speed when laying the point and air (world wind, stability); drifts with world wind and persists
  * after projectile passes or explodes. Occupies no particle slots: hundreds of salvo missiles do not tear trails.
- * Light uses world light map at point (outside loaded world, open sky). While booster jet strikes ground ({@link LaunchCloud#impinges}), engine
- * products form launch cloud ({@link LaunchCloud}, baked layer billows): those ticks' ribbon points carry only
- * jet column between nozzle and ground ({@link LaunchCloud#column}); after jet leaves ground, column remains as trail.</li>
+ * Light uses world light map at point (outside loaded world, open sky). While booster jet strikes ground, the matter engine
+ * takes the ground's share of the products ({@link LaunchJet}): of it those ticks' ribbon points carry only the
+ * jet column between nozzle and ground ({@link LaunchJet#column}); after jet leaves ground, column remains as trail.</li>
  * <li>Behind terrain beyond render distance (depth handles nearer occlusion), {@link Sightline} ray every
  * {@link #SIGHT_PERIOD} ticks smoothly fades body and plume.</li>
  * </ul>
@@ -206,15 +205,13 @@ public final class FarFlightView {
         long viewSight = -SIGHT_PERIOD;
         /** Model uses simplified detail copies (small onscreen; hysteresis prevents threshold flutter). */
         boolean coarse = true;
-        /** Launch cloud: jet struck ground (null — did not); whether it does this path tick (then no ribbon points). */
-        @Nullable
-        LaunchCloud cloud;
+        /** The jet strikes the ground this path tick. */
         boolean impinging;
-        /** Share of this flight's last feed the ground took ({@link LaunchCloud#share}; the cloud may be shared with other flights). */
-        double share;
-        /** Engine whose jet strikes ground ({@link LaunchCloud#column}). */
+        /** Share of this flight's products the ground takes then ({@link LaunchJet#groundShare}), and that ground's height. */
+        double share, struck = Double.NaN;
+        /** Engine whose jet strikes ground ({@link LaunchJet#column}). */
         @Nullable
-        Motor cloudMotor;
+        Motor jetMotor;
         /**
          * Projectile path length from start to {@link #cursor} tick, m, and bright flame length there (core and
          * afterburning, {@link Flame#flame}; no flame — 0): how far trail points remain in plume
@@ -257,10 +254,8 @@ public final class FarFlightView {
         air = ClientAir.now();
         pass++;
         for (FlightTrack track : FlightTracks.all()) see(track);
-        // SAM missiles: trail and launch cloud follow same law as projectiles
+        // SAM missiles: trail and launch follow same law as projectiles
         for (FlightTrack track : FlightTracks.interceptors()) see(track);
-        // a launch cloud whose feed ended takes all its heat here, one per tick, not in its budgeted emit
-        LaunchCloud.settle(CLOUDS, SmokeGrid.seconds(0));
         Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
         double world = mc.options.getEffectiveRenderDistance() * 16.0;
         // world frozen: projectiles stand still, trails neither grow nor age (same-place points unnecessary)
@@ -326,7 +321,7 @@ public final class FarFlightView {
         sample(f, horizon, points, SKY, null);
     }
 
-    /** Launch cloud at path tick t (null in unit tests: no world). */
+    /** The launch at path tick t (null in unit tests: no world). */
     @FunctionalInterface
     interface Launch {
         void at(Far f, long t, ClientWeaponSpec.Stage stage);
@@ -359,7 +354,7 @@ public final class FarFlightView {
                 f.flame = flame == null ? 0 : flame.flame();
             }
             f.impinging = false;
-            // launch cloud only during launch (booster burning): cruise jet at a slope is not launch
+            // the ground takes the jet only during launch (booster burning): cruise jet at a slope is not launch
             if (launch != null && stage.motor() != null && phase.boosterLit()) launch.at(f, t, stage);
             Trail style = laying(stage.trail(), f.style, f.path);
             boolean booster = phase.boosterLit() && f.airframe.boosterNozzle() != null;
@@ -406,11 +401,11 @@ public final class FarFlightView {
     }
 
     /**
-     * Launch cloud at path tick t (booster burning): phase engine jet hits ground before its Morton length;
-     * products per tick enter cloud ({@link LaunchCloud#feed}), that tick's ribbon points belong to it
-     * ({@code TrailPoints.cloud}). Ground from server chunk in packets ({@link FlightTrack#launchGround}: client
+     * The launch at path tick t (booster burning): while the engine's jet hits the ground before its Morton length, the ground's share of
+     * the tick's products goes to the matter engine ({@link MatterGame#jet}), and that tick's ribbon points carry the rest
+     * ({@link LaunchJet#pointMatter}). Ground from server chunk in packets ({@link FlightTrack#launchGround}: client
      * lacks distant chunk and not everyone has LOD terrain), otherwise client chunk height map, outside chunks
-     * far-view terrain; unknown — no cloud. Nozzle from phase (booster or cruise), jet backward along axis.
+     * far-view terrain; unknown — none. Nozzle from phase (booster or cruise), jet backward along axis.
      */
     private static void launch(Far f, long t, ClientWeaponSpec.Stage stage) {
         ClientLevel lv = level;
@@ -424,55 +419,31 @@ public final class FarFlightView {
         Vec3 fwd = f.track.forward(t);
         // flow at current thrust share (ramp-up, decay to separation)
         Motor motor = stage.flow();
-        if (motor == null || !(LaunchCloud.groundShare(motor, NOZZLE[1] - ground, -fwd.y) > 0)) return;
-        // grid clock at path tick t: path lags client clock by (now − t) ticks; the feed instant (like cloud start) drives puff
-        // impulse history
-        double at = SmokeGrid.seconds(0) - Math.max(0, FlightTracks.now() - t) / 20.0;
-        if (f.cloud == null || f.cloud.ended()) {
-            // a launch feeds a cloud its jet strikes while that cloud still sits on the ground (LaunchCloud.joins)
-            f.cloud = null;
-            for (LaunchCloud c : CLOUDS) {
-                if (!c.ended() && c.joins(ground, NOZZLE[0], NOZZLE[1], NOZZLE[2], -fwd.x, -fwd.y, -fwd.z, at)) {
-                    f.cloud = c;
-                    break;
-                }
-            }
-        }
-        if (f.cloud == null || f.cloud.ended()) {
-            // top block under nozzle: soil gives looseness and colour; non-soil (concrete, smooth stone, mod blocks) — no dust
-            BlockPos block = BlockPos.containing(NOZZLE[0], ground - 0.5, NOZZLE[2]);
-            GroundMaterial known = GroundMaterial.of(lv.getBlockState(block));
-            GroundMaterial mat = known != null ? known : GroundMaterial.STONE;
-            Vec3 pos = new Vec3(NOZZLE[0], ground, NOZZLE[2]);
-            f.cloud = new LaunchCloud(FarBlasts.air(lv, pos), ground, mat.porosity, mat.r, mat.g, mat.b, at);
-            CLOUDS.removeIf(LaunchCloud::ended);
-            CLOUDS.add(f.cloud);
-        }
-        f.impinging = f.cloud.feed(motor, 1 / 20.0, at, NOZZLE[0], NOZZLE[1], NOZZLE[2], -fwd.x, -fwd.y, -fwd.z);
+        double share = motor == null ? 0 : LaunchJet.groundShare(motor, NOZZLE[1] - ground, -fwd.y);
+        if (!(share > 0)) return;
         BlockPos under = BlockPos.containing(NOZZLE[0], ground - 0.5, NOZZLE[2]);
         GroundMaterial struck = GroundMaterial.of(lv.getBlockState(under));
         MatterGame.jet(motor, NOZZLE[0], NOZZLE[1], NOZZLE[2], f.track.velocity(t), fwd.scale(-1), ground, struck != null ? struck : GroundMaterial.STONE, Math.max(0, FlightTracks.now() - t));
-        f.share = f.cloud.share();
-        f.cloudMotor = motor;
+        f.impinging = true;
+        f.share = share;
+        f.struck = ground;
+        f.jetMotor = motor;
     }
 
     /**
      * A trail point's height above the ground under it at birth ({@code TrailPoints.clearance}, the wander's vertical bound,
      * {@link TrailModel#wander}): the client's terrain; where the client has none (the pad's chunk beyond the render distance,
-     * no LOD tiles), a point whose jet strikes the ground takes its launch cloud's ground, the ground the jet strikes there
+     * no LOD tiles), a point whose jet strikes the ground takes the ground the jet strikes there
      * (the server's launch ground): unbounded, the oldest pad points bent 9–14 m down into the ground, a hook at the column's
      * foot. Unknown: no bound.
      *
      * @param under       ground under the point (first air), NaN — unknown
-     * @param cloudGround ground of the launch cloud the point belongs to, NaN — none
+     * @param struck      ground the point's jet strikes, NaN — none
      */
-    static double clearance(double y, double under, double cloudGround) {
-        double g = Double.isNaN(under) ? cloudGround : under;
+    static double clearance(double y, double under, double struck) {
+        double g = Double.isNaN(under) ? struck : under;
         return Double.isNaN(g) ? Double.POSITIVE_INFINITY : Math.max(0, y - g);
     }
-
-    /** Launch clouds (remove on reset). */
-    private static final List<LaunchCloud> CLOUDS = new ArrayList<>();
 
     /** Ground height (first air) under (x, z): client chunk, otherwise map tiles ({@link FarTerrain}); NaN — unknown. */
     private static double ground(ClientLevel lv, double x, double z) {
@@ -499,7 +470,7 @@ public final class FarFlightView {
                 continue;
             }
             double brunt = air.brunt();
-            // the heat the ground takes into the launch cloud rises there (LaunchCloud's thermal), not along the trail: the point rises
+            // the heat the ground takes rises there (the matter engine's), not along the trail: the point rises
             // by the share of heat it keeps (on the whole heat a column's base would rise 2–3 times higher than the column laid above
             // it: a fold). not physical (est.): linear in the kept share, the line thermal taken as the whole jet's, its eddies the
             // trail's width mixing what the cloud takes and what stays; an isolated thermal of the kept heat alone (rise ∝ its cube
@@ -508,15 +479,14 @@ public final class FarFlightView {
             f.chain[k] = points.add(POS[0], POS[1], POS[2], t, style, light.at(POS[0], POS[1], POS[2]), f.owner, f.chain[k], (float) inv,
                     (float) (BIRTH[0] * 20), (float) (BIRTH[1] * 20), (float) u, (float) TrailModel.excess(POS[1], air),
                     (float) (kept * TrailModel.riseScale(style, inv, brunt)), (float) brunt, (float) air.stability());
-            // jet strikes ground: point matter belongs to launch cloud, ribbon only carries nozzle jet column
+            // jet strikes ground: the ground's share is the matter engine's, the ribbon carries of it only the nozzle's jet column
             int at = TrailPoints.index(f.chain[k]);
-            points.cloud[at] = f.impinging ? f.cloud : null;
             points.ground[at] = f.impinging ? (float) f.share : 0;
-            points.column[at] = f.impinging && f.cloudMotor != null ? (float) LaunchCloud.column(f.cloudMotor, 0, inv) : 0;
+            points.column[at] = f.impinging && f.jetMotor != null ? (float) LaunchJet.column(f.jetMotor, 0, inv) : 0;
             points.path[TrailPoints.index(f.chain[k])] = f.path;
             ClientLevel lv = level;
             points.clearance[at] = (float) clearance(POS[1], lv == null ? Double.NaN : ground(lv, POS[0], POS[2]),
-                    f.impinging && f.cloud != null ? f.cloud.groundY() : Double.NaN);
+                    f.impinging ? f.struck : Double.NaN);
         }
         f.chainTick = t;
         f.started = true;
@@ -829,18 +799,16 @@ public final class FarFlightView {
         // point still in plume — its matter glows in it
         Far owner = BY_OWNER.get(trail.owner[i]);
         double smoke = owner == null || owner.track.isDead() ? 1 : TrailModel.emerged(owner.framePath - trail.path[i], owner.flame);
-        // point in launch cloud: cloud draws its matter (baked billows); while jet strikes ground, nozzle-to-ground
+        // the ground's share of its products is the matter engine's; while jet strikes ground, nozzle-to-ground
         // column is jet itself (from current nozzle position); once jet leaves ground, column stays as it was
-        LaunchCloud cloud = trail.cloud[i];
-        if (cloud != null && owner != null && owner.cloud == cloud && owner.impinging && owner.cloudMotor != null)
-            trail.column[i] = (float) LaunchCloud.column(owner.cloudMotor, owner.framePath - trail.path[i], trail.inverse[i]);
-        double mass = cloud == null ? 1 : LaunchCloud.pointMatter(trail.ground[i], trail.column[i]);
+        if (trail.ground[i] > 0 && owner != null && owner.impinging && owner.jetMotor != null)
+            trail.column[i] = (float) LaunchJet.column(owner.jetMotor, owner.framePath - trail.path[i], trail.inverse[i]);
+        double mass = trail.ground[i] > 0 ? LaunchJet.pointMatter(trail.ground[i], trail.column[i]) : 1;
         TrailModel.look(style, age / 20, trail.inverse[i], trail.ice[i] / 20, trail.wind[i], trail.excess[i], trail.rise[i],
                 trail.brunt[i], trail.stability[i], mass * smoke, LOOK);
         double drift = trail.wind[i] * Math.max(0, age - LAG) / 20;
         // vortices larger than trail bend its axis: averaged Briggs plume is trail spreading plus axis wandering; one axis
-        // for every point, a launch cloud's too (its ribbon is the trail's matter and the jet column; the cloud's own matter
-        // is the cloud's): an unbent point among bent ones would step the axis by a whole bend, as wide as the tube there
+        // for every point, one whose jet struck the ground too: an unbent point among bent ones would step the axis by a whole bend, as wide as the tube there
         bend(trail, i, style, age);
         double wx = trail.x[i] + air.wind().x() * drift + BEND[0];
         double wy = trail.y[i] + LOOK[2] + BEND[1];
@@ -1822,8 +1790,6 @@ public final class FarFlightView {
         flameOf = null;
         level = null;
         heights = null;
-        for (LaunchCloud c : CLOUDS) c.end();
-        CLOUDS.clear();
     }
 
     /** Saved only for secondary views; swapping leaves the primary draw path and operation order unchanged. */

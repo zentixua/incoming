@@ -27,7 +27,6 @@ import ua.zentix.incoming.client.fx.plume.FlameModel;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.client.fx.smoke.FirePlume;
 import ua.zentix.incoming.nuclear.model.ShockOptics;
-import ua.zentix.incoming.util.Stability;
 
 import java.nio.FloatBuffer;
 import java.util.Arrays;
@@ -170,7 +169,7 @@ public final class HeatPass {
          * light (linear, for light threshold); pixel angle, rad.
          */
         public double exposure = 1, open = 1, pixel = 1e-3;
-        /** Frame time on the client level's tick, s ({@code SmokeGrid.seconds}): the shimmer's eddies advect on it. */
+        /** Frame time on the client level's tick, s ({@code SmokeClock.seconds}): the shimmer's eddies advect on it. */
         double seconds;
         /**
          * Frame fire light at eye (white-wall illuminance at eye, linear, noon white wall = 1, without
@@ -378,7 +377,7 @@ public final class HeatPass {
             int k = storm.m03() <= 0 ? 0 : storm.m13() <= 0 ? 1 : stormNear[0] >= stormNear[1] ? 0 : 1;
             if ((k == 0 ? storm.m03() : storm.m13()) > 0 && stormNear[k] <= near) return;
             stormNear[k] = near;
-            double top = reach(new FirePlume(peak * spacing * spacing, FirePlume.CALM, Stability.D));
+            double top = reach(new FirePlume(peak * spacing * spacing));
             storm.setColumn(k, column.set((float) x, (float) y, (float) z, (float) half));
             storm.setColumn(2 + k, column.set((float) cell, (float) spacing, (float) top, (float) gate));
             stormMap[k] = map;

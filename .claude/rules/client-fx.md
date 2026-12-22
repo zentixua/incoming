@@ -15,7 +15,7 @@ paths:
 
 Narrow rules: `client-views.md` (camera feeds), `client-fx-passes.md` (see-through blocks, half resolution, water
 decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `client-pall.md` (nuclear volume),
-`client-plume.md` (flame, trail), `client-blast-fx.md`, `client-smoke.md` (cloud volumes).
+`client-plume.md` (flame, trail), `client-blast-fx.md`, `client-smoke.md` (thin smoke, past strikes), `matter.md` (all other smoke and dust).
 
 ## The layer
 - Own particles (`fx/particle`, pool `FxPool`) draw in their own layer after the world (`fx/layer/FxLayer`,
@@ -40,10 +40,8 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `client-pall.
   (`SourceProbes`, `fx_probe`) measures world distance over the source's upper half disk; a quad takes its probe by
   number (`FxQuads.seenBy`). A terrain ray (`Sightline`) alone misses DH LODs: fire outside the city shone through
   distant houses. The probe also takes pall, engine matter and mushroom transmission (`pall_front.glsl` `pallThrough`, same
-  numbers as quads via `PallPass.bindFront`; strike smoke by grid sums `heroFrontThrough`, `tools/hero_front_gl.py`;
-  quads by its slices, `fx.fsh` `heroFront`, none in nuclear frames). Probe depths: pall to the source's front edge,
-  mushrooms to its middle; a ball's own cap counts only to its front minus the billow reach, while stem, skirt and water
-  column in front still block (`probeMush`). The nuclear ball's glare and veil use the same probe (`FarSprites.eyeLight`);
+  numbers as quads via `PallPass.bindFront`; the engine's by `matter_front.glsl`, `tools/matter_front_gl.py`). Probe depths: pall and engine matter to the source's front edge,
+  mushrooms to its middle (`probeMush`). The nuclear ball's glare and veil use the same probe (`FarSprites.eyeLight`);
   its body is the mushroom volume. Glare quads are not cut at corners by pall or mushrooms
   (`fx.vsh`: light comes from the source). The probe runs after the pall pass.
 - Under Iris the layer runs after the pack's passes: the pack neither lights nor fogs it. Light is the Minecraft light
@@ -73,12 +71,12 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `client-pall.
 - Particle slots by `FxBudget` group (fire, shock rings, litter, splashes, flashes, sparks, ash): a full group refuses
   births (`FxPool.refused`, `SCENARIO particles`). Never thin births by fill (the first impacts' long-lived particles
   would starve later ones). A new kind gets its own group (`Spec.budget`). Frame culling by the whole quad's sphere
-  (`FxParticle.reach`). Smoke and dust are never particles (`client-smoke.md`). Check `tools/client_scenario.sh
+  (`FxParticle.reach`). Smoke and dust are never particles (`matter.md`). Check `tools/client_scenario.sh
   occlusion [shaders] [dh]`.
 - Fragment hits (`fx/FragmentHits`, not the nuke's `fx/Fragments`): the first `SHOWN` × `Fx.density` rays with the
   server's seed and axis (`warhead/FragmentModel`), within `RANGE`, on the arrival tick (`BlastEffects.FragmentQueue`);
   the fragment itself (below the Draper point) is not drawn. Burning fuel drops only from a fuelled tank, each with a
-  smoke trail (`Puffs.trail`, est. soot).
+  smoke trail (`Puffs`, est. soot).
 - Block chunks (`fx/Fragments`) are vanilla engine particles on the block sheet: an opaque cube takes world light, fog
   and pack like a block and writes depth. The engine evicts silently and clears on world change without `remove`, so
   `Fragments` counts live pieces itself (unticked over 2 ticks = gone); limit 1200 at `Particles: All`; when full a

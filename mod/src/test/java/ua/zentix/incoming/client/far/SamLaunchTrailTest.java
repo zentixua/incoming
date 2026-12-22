@@ -8,8 +8,6 @@ import ua.zentix.incoming.client.flight.FlightTrack;
 import ua.zentix.incoming.client.flight.FlightTracks;
 import ua.zentix.incoming.client.fx.layer.FxQuads;
 import ua.zentix.incoming.client.fx.layer.RibbonNoise;
-import ua.zentix.incoming.client.fx.smoke.CloudModel;
-import ua.zentix.incoming.client.fx.smoke.LaunchCloud;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.util.Air;
@@ -131,14 +129,12 @@ class SamLaunchTrailTest {
             FarFlightView.air = air;
             TrailPoints points = new TrailPoints();
             FarFlightView.sample(new FarFlightView.Far(track, 1), end, points);
-            LaunchCloud cloud = new LaunchCloud(CloudModel.Air.STANDARD, SITE.y - 1, 1, 0.4f, 0.3f, 0.2f, 0);
             int n = 0;
             for (long s = points.first(); s < points.end(); s++) {
                 int i = TrailPoints.index(s);
                 if (points.style[i] == null) continue;
                 double share = Math.max(0, 0.3 - 0.03 * points.path[i]);
                 boolean in = clouds && (share > 0 || n == 11 || n == 13);
-                points.cloud[i] = in ? cloud : null;
                 points.ground[i] = in ? (float) Math.max(share, 0.005) : 0;
                 points.column[i] = in ? 0.03f : 0;
                 n++;

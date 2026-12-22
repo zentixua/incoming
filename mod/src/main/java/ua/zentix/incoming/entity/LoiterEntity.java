@@ -1,6 +1,5 @@
 package ua.zentix.incoming.entity;
 
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
@@ -144,15 +143,6 @@ public class LoiterEntity extends StrikeProjectile {
     @Override
     protected boolean targetAreaTicks() {
         return true;
-    }
-
-    @Override
-    protected boolean launchTick(ServerLevel level) {
-        if (flightPhase() == FlightPhase.IGNITION && phaseAge() == 0) {
-            Vec3 back = flight.forward().scale(-1);
-            level.sendParticles(ParticleTypes.CLOUD, getX() + back.x * 2, getY() + back.y * 2, getZ() + back.z * 2, 14, 0.5, 0.3, 0.5, 0.05);
-        }
-        return super.launchTick(level);
     }
 
     @Override

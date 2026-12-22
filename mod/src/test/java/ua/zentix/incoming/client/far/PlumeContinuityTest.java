@@ -3,8 +3,8 @@ package ua.zentix.incoming.client.far;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
-import ua.zentix.incoming.client.fx.smoke.CloudModel;
-import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
+import ua.zentix.incoming.client.fx.smoke.SmokeOptics;
+import ua.zentix.incoming.client.fx.smoke.ThinSmoke;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -15,10 +15,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * A trail is one continuous line at any range (22.10 complaint: smoke from 1–3 km was a chain of separate clumps). A source's
- * strip pieces go through its matter-rows sink ({@link MatterRows#sink}: strips into this frame's ribbons, {@link SmokeRibbons#strip});
- * a custom sink writes the ribbons, from which the screen-axis opacity is composed. A gap is a valley: axial opacity below half
- * the smaller of the maxima on both sides within four cross-section σ (at least 8 pixels), with eye-visible difference (above
- * Koschmieder contrast threshold, {@link Sight#THRESHOLD}). A continuous trail thins smoothly along its axis.
+ * strip pieces go into the frame's ribbons ({@link SmokeRibbons#strip}); a custom sink writes the ribbons, from which the
+ * screen-axis opacity is composed. A gap is a valley: axial opacity below half the smaller of the maxima on both sides within
+ * four cross-section σ (at least 8 pixels), with eye-visible difference (above Koschmieder contrast threshold,
+ * {@link Sight#THRESHOLD}). A continuous trail thins smoothly along its axis.
  */
 class PlumeContinuityTest {
     /** Pixel angle: 70° over 1080 rows. */
@@ -149,7 +149,7 @@ class PlumeContinuityTest {
     @Test
     void trailIsOneLineFromAnyDistance() throws IOException {
         float albedo = 0.8f;
-        double k = SmokeGrid.dustK(albedo, albedo, albedo);
+        double k = SmokeOptics.dustK(albedo, albedo, albedo);
         boolean ok = true;
         for (double e : new double[]{0.3, 3, 30}) {
             List<double[]> axis = new ArrayList<>();
@@ -160,13 +160,28 @@ class PlumeContinuityTest {
             for (double range : new double[]{50, 300, 1000, 1670, 3000}) {
                 FarView view = view(new Vec3(0, 2, -range), at(axis, 0.5 * pathLength(axis)));
                 Record out = new Record();
-                SmokeGrid.Sink sink = MatterRows.sink(SOURCE, ++frame, view, out);
-                double path = 0;
-                for (double[] s : axis) {
-                    sink.strip(s[0], s[1], s[2], s[3], s[3], 0, s[8] / k, s[4], s[5], s[6], s[7], s[7], 0, s[9] / k, albedo, albedo, albedo,
-                            CloudModel.T_AIR_K, 0, path, path + 4, 5, 5);
-                    path += 4;
-                }
+                SmokeRibbons.draw(new ThinSmoke.Source() {
+                    @Override
+                    public boolean draw(double seconds, ThinSmoke.Strips strips) {
+                        double path = 0;
+                        for (double[] s : axis) {
+                            strips.strip(s[0], s[1], s[2], s[3], 0, s[8] / k, s[4], s[5], s[6], s[7], 0, s[9] / k, albedo, albedo, albedo,
+                                    path, path + 4, 5, 5);
+                            path += 4;
+                        }
+                        return true;
+                    }
+
+                    @Override
+                    public boolean ended() {
+                        return false;
+                    }
+
+                    @Override
+                    public long seed() {
+                        return 4321;
+                    }
+                }, 0, view, out);
                 ok &= along("trail, e " + e + ", " + range + " m", axis, view, out);
             }
         }
@@ -190,21 +205,6 @@ class PlumeContinuityTest {
     private static double sq(double v) {
         return v * v;
     }
-
-    /** A smoke source with a seed (its strips' ribbon noise). */
-    private static final SmokeGrid.Source SOURCE = new SmokeGrid.Source() {
-        @Override
-        public boolean emit(double seconds, SmokeGrid.Sink out) {
-            return true;
-        }
-
-        @Override
-        public long seed() {
-            return 4321;
-        }
-    };
-
-    private static long frame;
 
     private static double pathLength(List<double[]> axis) {
         double total = 0;

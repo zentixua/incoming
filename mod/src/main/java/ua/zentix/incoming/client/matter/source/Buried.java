@@ -19,6 +19,11 @@ public final class Buried {
     /** Bore wall the gas tears off, m (est.). */
     static final double BORE_WALL = 0.05;
 
+    /** Dust the jolt shakes off loose ground above a charge that is held in, m² of extinction a m² (est.: seen through from above, a low haze from the side). */
+    static final double SHAKEN = 0.15;
+    /** How fast the jolt runs out over the ground, m/s, and the height it throws dust to, m (est.). */
+    static final double JOLT = 40, THROWN = 1;
+
     private Buried() {}
 
     /**
@@ -38,6 +43,7 @@ public final class Buried {
             Burst.skirt(out, kg, r, air, ground, 0, seed + 3);
             wave = GroundWave.chemical(air, 0, r);
         } else {
+            shaken(out, b, ground, seed + 7);
             double vented = 0;
             if (bore > 0) {
                 vented = vent(out, b, freeCarbon, ground, bore, seed);
@@ -52,6 +58,24 @@ public final class Buried {
             }
         }
         return new MatterSource(out, wave);
+    }
+
+    /** The jolt of a charge held in: loose ground within its fracture zone jumps and lets its dust go. Turf, water and hard ground hold theirs. */
+    private static void shaken(List<Emitter> out, BuriedBlast b, Ground ground, long seed) {
+        double r = Math.sqrt(Math.max(0, b.fracture() * b.fracture() - b.depth() * b.depth()));
+        if (ground.surface == null || ground == Ground.TURF || !(r > 1)) return;
+        double area = Math.PI * r * r * SHAKEN / (Grains.MIX_FINE + Grains.MIX_COARSE);
+        out.add(Emitter.of(ground.dust(area * Grains.MIX_FINE, area * Grains.MIX_COARSE), 0, r / JOLT, 6, new Emitter.Course() {
+            @Override
+            public double share(double f) {
+                return f * f;
+            }
+
+            @Override
+            public Shape shape(double f) {
+                return Shape.ring(0, 0, Math.max(1, r * f), THROWN);
+            }
+        }, ground, 0.8, seed));
     }
 
     /** Only the gas of charge {@code b}, held in, leaving through the bore of {@code bore} m². */

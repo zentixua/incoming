@@ -50,7 +50,7 @@ class HazeTest {
      */
     @Test
     void fireBallAndJetShimmerOnScreen() {
-        FirePlume fire = new FirePlume(6, FirePlume.CALM, 3);
+        FirePlume fire = new FirePlume(6);
         Flame boost = booster();
         for (double d : new double[]{20, 50, 100}) {
             HeatPass.Frame f = frame(PIXEL);

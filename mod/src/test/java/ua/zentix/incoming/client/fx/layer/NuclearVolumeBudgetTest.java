@@ -32,12 +32,9 @@ import org.lwjgl.opengl.GL33;
 import org.mockito.MockedStatic;
 import ua.zentix.incoming.client.nuclear.NukeBallSurface;
 import ua.zentix.incoming.client.nuclear.NukePall;
-import ua.zentix.incoming.client.nuclear.MushroomField;
 import ua.zentix.incoming.compat.FlashbackReplay;
 
 import java.lang.reflect.Field;
-import java.nio.ByteBuffer;
-import java.nio.FloatBuffer;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -184,11 +181,10 @@ class NuclearVolumeBudgetTest {
                     if (bound.equals("march")) gpuNs += marchNs;
                     return null;
                 });
-                for (String name : List.of("march", "heroMarch", "heroLight", "heroFroxel", "froxel", "froxelSum", "footLighting", "mushTaus", "shadow", "resolve", "mix", "composite")) {
+                for (String name : List.of("march", "froxel", "froxelSum", "footLighting", "mushTaus", "shadow", "resolve", "mix", "composite")) {
                     shader(PallPass.class, name, name);
                 }
-                List<String> all = List.of("shadow", "footLighting", "mushTaus", "froxel", "froxelSum", "heroFroxel", "heroLight", "march", "heroMarch",
-                        "resolve", "mix", "composite");
+                List<String> all = List.of("shadow", "footLighting", "mushTaus", "froxel", "froxelSum", "march", "resolve", "mix", "composite");
                 PallPass.beginFrame(PallPass.Quality.HIGH);
                 assertFalse(PallPass.available());
                 assertFalse(PallPass.draw(PallPass.warmupFrame(), 8, new Matrix4f(), new Matrix4f(), Vec3.ZERO, new Vector4f()));
