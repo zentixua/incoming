@@ -50,13 +50,14 @@ void gather(float margin) {
     barrier();
 }
 // 1 where the straight way between two points crosses open faces only, cell by cell; a cause does not act through a wall, however
-// thin (a shut door is mostly air). Not told within two cells of the second point.
+// thin (a shut door is mostly air). A second point inside solid ground, as in a crater's floor, is seen through the last two cells.
 float sight(int b0, vec3 x, vec3 to) {
     vec3 h = CELL[br[b0].org.w], o = vec3(br[b0].org.xyz) * 16., g = x / h - o, d = (to - x) / h, one = 1. / max(abs(d), vec3(1e-6)), f = g - floor(g);
-    vec3 t = mix(f, 1. - f, greaterThan(d, vec3(0))) * one; ivec3 q = ivec3(floor(g)), s = ivec3(sign(d)); float len = length(d);
+    vec3 t = mix(f, 1. - f, greaterThan(d, vec3(0))) * one; ivec3 q = ivec3(floor(g)), s = ivec3(sign(d)); float len = length(d), near_ = .02;
+    int bt = b0; vec3 pt = to / h - o; if (locate(bt, pt)) near_ = texelFetch(A, tex(bt, ivec3(floor(pt))), 0).w > 0. ? .02 : 2.;
     for (int i = 0; i < 96; i++) {
         int a = 2; if (t.x <= t.y && t.x <= t.z) a = 0; else if (t.y <= t.z) a = 1;
-        if (t[a] >= 1. || (1. - t[a]) * len < 2.) break;    // the middle itself may lie in the crater's floor
+        if (t[a] >= 1. || (1. - t[a]) * len < near_) break;
         ivec3 up_ = q; q[a] += s[a]; t[a] += one[a]; if (s[a] > 0) up_ = q;
         if (all(greaterThanEqual(up_, ivec3(-1))) && all(lessThanEqual(up_, ivec3(16)))) {      // the brick's own, its apron's too
             if (texelFetch(A, tex(b0, up_), 0)[a] <= 0.) return 0.;
@@ -90,6 +91,8 @@ float form(Src s, int b, ivec3 c, vec3 x, out vec3 dir) {
     return w <= 0. ? 0. : w * max(lumps(s.uneven, s.seed, normalize(x - s.p.xyz + 1e-3)), 0.);
 }
 float seen(Src s, int b, vec3 x) {
-    vec3 mid = s.p.xyz; if (s.kind == DISC || s.kind == RING) mid.y = max(x.y, mid.y); if (s.kind == COLUMN) mid += s.ax * clamp(dot(x - mid, s.ax) / max(dot(s.ax, s.ax), 1e-6), 0., 1.);
+    vec3 mid = s.p.xyz; if (s.kind == DISC || s.kind == RING) mid.y = max(x.y, mid.y);
+    // a stream is what left its foot: the nearest point of its axis may lie behind a wall or just over a roof
+    if (s.kind == COLUMN) mid.y = clamp(x.y, mid.y, mid.y + max(s.ax.y, 0.));
     return sight(b, x, mid);
 }

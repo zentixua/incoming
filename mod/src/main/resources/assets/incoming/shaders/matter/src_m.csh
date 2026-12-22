@@ -22,7 +22,7 @@ void main() {
             int n; vec4 g = ground(k, q, n); vec4 kind = KIND[n]; float lo = x.y - .5 * h.y, top = max(g.w, .5), in_ = min(lo + h.y, g.x + top) - max(lo, g.x);
             if (in_ <= 0.) continue;
             // only under open air: the map of surfaces is too coarse for the walls of a room
-            if (sky < 0.) sky = sight(bi, x, x + vec3(0, 18. * h.y, 0)); if (sky == 0.) break;
+            if (sky < 0.) sky = sight(bi, x, x + vec3(0, 16. * h.y, 0)); if (sky == 0.) break;
             in_ /= top * h.y; vec2 e = share * g.yz * in_, dry = e * (1. - kind.z); s.yz += dry; s.w += warm * t.z * kind.w * in_; s2 += vec4((e.x + e.y) * kind.z, 0, (dry.x + dry.y) * kind.xy);
         }
     }
