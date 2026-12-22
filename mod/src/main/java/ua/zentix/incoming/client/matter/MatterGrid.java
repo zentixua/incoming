@@ -29,10 +29,13 @@ final class MatterGrid {
     private final MatterBlocks blocks;
     /**
      * Places whose brick was found full of blocks ({@link MatterBlocks#solid} answers only for the deep), by level: none is made there. Their
-     * blocks stay asked, so a dug one is named by {@link MatterBlocks#reread} and {@link #opened}.
+     * blocks stay asked, so a dug one is named by {@link MatterBlocks#reread} and {@link #opened}: from then on it may be made, with the blocks already read.
      */
     private final List<Long2ObjectOpenHashMap<Full>> full = new ArrayList<>();
-    private record Full(int x, int y, int z, int until) {}
+    private static final class Full {
+        final int x, y, z, until; boolean open;
+        Full(int x, int y, int z, int until) { this.x = x; this.y = y; this.z = z; this.until = until; }
+    }
     private int round;
     /** Steps such a place is remembered. */
     static final int REMEMBERED = 200;
@@ -51,7 +54,7 @@ final class MatterGrid {
     int freeSlots() { return freeCount; }
     Brick get(int level, int x, int y, int z) { return byPlace.get(level).get(key(x, y, z)); }
 
-    private boolean solid(int level, int x, int y, int z) { return full.get(level).containsKey(key(x, y, z)) || blocks.solid(level, x, y, z); }
+    private boolean solid(int level, int x, int y, int z) { Full f = full.get(level).get(key(x, y, z)); return f != null && !f.open || blocks.solid(level, x, y, z); }
 
     /** A step of the engine has gone by. */
     void pass() {
@@ -63,7 +66,20 @@ final class MatterGrid {
     }
 
     /** The blocks at a place without a brick are others now. */
-    void opened(int level, int x, int y, int z) { if (full.get(level).remove(key(x, y, z)) != null) blocks.release(level, x, y, z); }
+    void opened(int level, int x, int y, int z) { Full f = full.get(level).get(key(x, y, z)); if (f != null) f.open = true; }
+
+    /** The air is clean and the blocks are let go of: nothing names a dug place any more, and the origin may move. */
+    void forget() { for (Long2ObjectOpenHashMap<Full> f : full) f.clear(); }
+
+    /**
+     * What the blocks of a brick let through, as {@link MatterBlocks#fill} gave it. An estimate ({@code known} false) never makes it full: it takes a
+     * tunnel for solid ground. A coarse brick may look full over a room that only finer cells show, so this is asked of cells up to 1 m.
+     */
+    static void read(Brick b, boolean known, java.nio.ByteBuffer open) {
+        b.full = false; if (!known || b.level > 1) return; int pad = SIDE + 2;
+        for (int z = 1; z <= SIDE; z++) for (int y = 1; y <= SIDE; y++) for (int x = 1; x <= SIDE; x++) if (open.get(4 * (x + pad * (y + pad * z)) + 3) != 0) return;
+        b.full = true;
+    }
 
     /** The brick at the place, made with all its parents if missing; null where blocks fill it or no slot is left. */
     Brick make(int level, int x, int y, int z) {
@@ -90,7 +106,7 @@ final class MatterGrid {
             b.octant = (x & 1) | (ratioUp(level) == 2 ? (y & 1) << 1 : 0) | (z & 1) << 2;
             parent.child[b.octant] = b; parent.kids++; dirty[parent.slot] = true;
         }
-        byPlace.get(level).put(key(x, y, z), b); levels.get(level).add(b);
+        byPlace.get(level).put(key(x, y, z), b); levels.get(level).add(b); full.get(level).remove(key(x, y, z));
         for (int i = 0; i < 27; i++) {
             if (i == 13) continue;
             Brick n = get(level, x + i % 3 - 1, y + i / 3 % 3 - 1, z + i / 9 - 1);
@@ -131,7 +147,7 @@ final class MatterGrid {
     void restore(List<Brick> bricks) {
         boolean[] used = new boolean[slots];
         for (int l = 0; l < LEVELS; l++) { byPlace.get(l).clear(); levels.get(l).clear(); }
-        Arrays.fill(at, null); fresh.clear();
+        Arrays.fill(at, null); fresh.clear(); forget();
         for (Brick b : bricks) { at[b.slot] = b; used[b.slot] = true; byPlace.get(b.level).put(key(b.x, b.y, b.z), b); levels.get(b.level).add(b); births = Math.max(births, b.born); }
         for (Brick b : bricks) {
             for (int i = 0; i < 27; i++) if (i != 13) b.near[i] = get(b.level, b.x + i % 3 - 1, b.y + i / 3 % 3 - 1, b.z + i / 9 - 1);

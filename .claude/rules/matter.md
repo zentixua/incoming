@@ -43,7 +43,7 @@ picture: `docs/design/matter/picture.md`; amounts and sources: `docs/design/matt
 ## Bricks and cost
 - The Effects setting gives bricks, cell angle and time (`MatterCost.Level`); a slow card gets larger cells, never less matter. When
   bricks run short all cells grow (`tight`). A step costs by the brick, so a brick that holds nothing is the first thing to look for
-  (`run.sh bench … facts=1`). Fine bricks full of blocks are dropped and remembered (`MatterGrid.full`) until `reread` names them; a brick
+  (`run.sh bench … facts=1`). Fine bricks whose blocks were read and are full are dropped and remembered (`MatterGrid.full`) until `reread` names them, never by an estimate (`run.sh tunnel`); a brick
   of cells over 1 m may look full over a closed room, so it is never dropped for that. A new brick count is taken when the air is clean.
 - Programs are compiled one a client tick from world entry and outlive the engine (`MatterGl.program`): never compile on a blast's frame.
 - With the engine closed or idle nothing runs per frame.

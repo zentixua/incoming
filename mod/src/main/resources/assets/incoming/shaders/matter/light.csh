@@ -24,7 +24,7 @@ uniform int TURN;                           // whose turn it is to look at the s
 #define LIVE 4
 #include live
 #ifdef COUNT
-layout(std430, binding = 7) buffer Count { uint cnt[8]; };
+layout(std430, binding = 7) buffer Count { uint cnt[12]; };
 uint reads = 0u;
 #define READ(n) reads += uint(n)
 #else

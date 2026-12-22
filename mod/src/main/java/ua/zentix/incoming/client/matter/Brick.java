@@ -16,7 +16,7 @@ final class Brick {
     int smooth;
     /** A shut face has air on both sides, or some cell's air is apart: the picture has walls to ask about. */
     boolean walls;
-    /** Blocks leave no air in it, nor in a finer brick there: it need not be kept. */
+    /** Its blocks were read ({@link MatterGrid#read}) and leave no air in it, nor in a finer brick there: it need not be kept. */
     boolean full;
 
     Brick(int slot, int level, int x, int y, int z, int born) {

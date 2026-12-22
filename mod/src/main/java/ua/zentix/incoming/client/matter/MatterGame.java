@@ -414,7 +414,7 @@ public final class MatterGame {
         // judged at the end of a frame: at its beginning a slow client's past is always a frame behind
         if (past && caught) past = false;
         if (!past && now - start - engine.end() > 1 && !EXACT) start = now - engine.end() - STEP;
-        engine.law.angle = MatterPass.cost().angle(MatterCost.Level.now()); steps = steps(steps, MatterPass.cost().last); int most = past ? steps : MOST; float step;
+        engine.law.few = MatterCost.Level.now().few(); engine.law.angle = MatterPass.cost().angle(MatterCost.Level.now()); steps = steps(steps, MatterPass.cost().last); int most = past ? steps : MOST; float step;
         frame = Math.max(0, now - lastNow); shown = past ? 0 : Math.min(1, shown + (float) frame); lastNow = now;
         long began = System.nanoTime(); boolean slow = !EXACT && !past && MatterPass.cost().last > SLOW;
         for (int k = 0; ; k++) {
@@ -463,6 +463,6 @@ public final class MatterGame {
         engine.picture.since(past ? 0 : (float) Math.clamp(now - start - engine.time(), 0, 2 * step));
         if (!past) STRIKES.removeIf(s -> !Double.isNaN(s.given) && s.over(s.given));      // the past may begin again
         idle = STRIKES.isEmpty() && engine.bricksInUse() == 0;
-        if (idle) { blocks.clean(); ClientGas.close(); }       // no frame comes to free the blocks it read
+        if (idle) { blocks.clean(); engine.grid.forget(); ClientGas.close(); }       // no frame comes to free the blocks it read
     }
 }
