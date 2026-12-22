@@ -6,27 +6,61 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.Heightmap;
-
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.client.matter.blocks.ClientGas;
+import ua.zentix.incoming.client.matter.blocks.GasBricks;
 import ua.zentix.incoming.client.matter.source.Ground;
 import ua.zentix.incoming.warhead.GroundMaterial;
 
 import java.nio.ByteBuffer;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.locks.LockSupport;
 
-/** Blocks for the core's proof: whole blocks only, read on the render thread; the provider of its own replaces it. */
+/**
+ * The game's blocks for the engine: what {@link GasBricks} read of the client's chunks, moved to the engine's origin. A brick not
+ * read yet stands on the first surface of each column until its blocks arrive, a frame or two later. Render thread.
+ */
 final class GameBlocks implements MatterBlocks {
-    ClientLevel level;
-    int originX, originZ;
-    /** Ground where no chunk is loaded: that of the last strike. */
+    /** Time a frame gives to reading blocks, ns. */
+    private static final long BUDGET = 1_000_000;
+    /** Checks: every answer waits for the blocks. */
+    private final boolean exact;
+    private ClientLevel level;
+    private GasBricks bricks;
+    private int originX, originZ;
+    private Vec3 eye = Vec3.ZERO;
+    /** Surface where no chunk is loaded, for estimates: that of the last strike. */
     int ground;
+    private final Set<GasBricks.Brick> read = new LinkedHashSet<>();
     private final BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
     private LevelChunk chunk;
     private int chunkX = Integer.MIN_VALUE, chunkZ;
+    /** Surface of the absent chunk column looked up last. */
+    private int[] far;
+
+    GameBlocks(boolean exact) { this.exact = exact; }
+
+    /** A frame begins; the origin moves by whole bricks of every level, and only while the engine holds none. */
+    void frame(ClientLevel level, int originX, int originZ, Vec3 eye) {
+        this.level = level; this.originX = originX; this.originZ = originZ; this.eye = eye; bricks = ClientGas.open(level); chunkX = Integer.MIN_VALUE;
+        bricks.take(read::add);
+        while (exact && bricks.pending() > 0) await();
+    }
+
+    /** Reads for what the frame asked. */
+    void read() { ClientGas.read(eye.x, eye.y, eye.z, BUDGET); }
+
+    private void await() { ClientGas.read(eye.x, eye.y, eye.z, 100 * BUDGET); LockSupport.parkNanos(200_000); bricks.take(read::add); }
+
+    /** Bricks of a level between the world's origin and the engine's. */
+    private static int shift(int origin, int l) { return origin / (int) (MatterGrid.ACROSS[l] * 16); }
 
     private LevelChunk chunk(int cx, int cz) {
-        if (cx != chunkX || cz != chunkZ) { chunk = level.getChunkSource().getChunkNow(cx, cz); chunkX = cx; chunkZ = cz; }
+        if (cx != chunkX || cz != chunkZ) { chunk = level.getChunkSource().getChunkNow(cx, cz); chunkX = cx; chunkZ = cz; far = null; }
         return chunk;
     }
 
@@ -35,20 +69,13 @@ final class GameBlocks implements MatterBlocks {
         return c == null ? ground : c.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x & 15, z & 15) + 1;
     }
 
-    private boolean full(int x, int y, int z) {
-        LevelChunk c = chunk(x >> 4, z >> 4);
-        if (c == null) return y < ground;
-        if (y >= level.getMaxBuildHeight()) return false;
-        if (y < level.getMinBuildHeight()) return true;
-        LevelChunkSection s = c.getSection(c.getSectionIndex(y));
-        if (s.hasOnlyAir()) return false;
-        BlockState b = s.getBlockState(x & 15, y & 15, z & 15);
-        if (b.isAir()) return false;
-        return !b.getFluidState().isEmpty() || b.isCollisionShapeFullBlock(level, at.set(x, y, z));
-    }
-
     @Override
-    public float height(float x, float z) { return top((int) Math.floor(x) + originX, (int) Math.floor(z) + originZ); }
+    public float height(float x, float z) {
+        int bx = (int) Math.floor(x) + originX, bz = (int) Math.floor(z) + originZ;
+        if (chunk(bx >> 4, bz >> 4) != null) return top(bx, bz);
+        if (far == null) far = ClientGas.ground(level, bx >> 4, bz >> 4);
+        return far[(bz & 15) >> 2 << 2 | (bx & 15) >> 2];
+    }
 
     @Override
     public Ground kind(float x, float z) {
@@ -85,34 +112,34 @@ final class GameBlocks implements MatterBlocks {
 
     @Override
     public void fill(int l, int bx, int by, int bz, ByteBuffer out) {
-        float s = MatterGrid.ACROSS[l], t = MatterGrid.UP[l];
-        int n = Math.max(1, (int) s), m = Math.max(1, (int) t); chunkX = Integer.MIN_VALUE;
-        for (int z = -1; z <= 16; z++) for (int x = -1; x <= 16; x++) {
-            int wx = (int) Math.floor((bx * 16 + x) * s) + originX, wz = (int) Math.floor((bz * 16 + z) * s) + originZ, high = Integer.MIN_VALUE, low = Integer.MAX_VALUE;
-            int skip = Math.max(1, n / 4);
-            for (int i = -n; i < n + skip; i += skip) for (int j = -n; j < n + skip; j += skip) { int h = top(wx + i, wz + j); high = Math.max(high, h); low = Math.min(low, h); }
-            for (int y = -1; y <= 16; y++) {
-                int wy = (int) Math.floor((by * 16 + y) * t), k = ((z + 1) * 324 + (y + 1) * 18 + x + 1) * 4;
-                if (wy - m >= high) { out.putInt(k, -1); continue; }
-                if (l > 2) { // ground height is enough for the proof
-                    float f = Math.clamp((wy + m - (high + low) * .5f) / m, 0, 1), g = Math.clamp((wy - (high + low) * .5f) / m + .5f, 0, 1);
-                    put(out, k, f > .01f ? f : 0, g > .5f ? 1 : 0, f > .01f ? f : 0, f); continue;
-                }
-                if (l == 0) {
-                    int px = (int) Math.floor((bx * 16 + x - 1) * s) + originX, py = (int) Math.floor((by * 16 + y - 1) * t), pz = (int) Math.floor((bz * 16 + z - 1) * s) + originZ;
-                    boolean air = !full(wx, wy, wz);
-                    put(out, k, air && !full(px, wy, wz) ? 1 : 0, air && !full(wx, py, wz) ? 1 : 0, air && !full(wx, wy, pz) ? 1 : 0, air ? 1 : 0); continue;
-                }
-                float ox = 0, oy = 0, oz = 0, w = 0; int h = Math.max(1, n / 2);
-                for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) {
-                    boolean a = true, b = true, c = true;
-                    for (int q = -h; q < h; q++) { a = a && !full(wx + q, wy + i, wz + j); b = b && !full(wx + i, wy + q, wz + j); c = c && !full(wx + i, wy + j, wz + q); }
-                    if (n == 1) { boolean o = !full(wx, wy, wz); a = o && !full(wx - 1, wy, wz); b = o && !full(wx, wy - 1, wz); c = o && !full(wx, wy, wz - 1); }
-                    if (a) ox++; if (b) oy++; if (c) oz++;
-                    for (int q = 0; q < n; q++) if (!full(wx + i, wy + j, wz + q)) w++;
-                }
-                put(out, k, ox / (n * n), oy / (n * n), oz / (n * n), w / (n * n * n));
+        GasBricks.Brick b = bricks.ask(l, bx + shift(originX, l), by, bz + shift(originZ, l));
+        while (exact && b.cells() == null) await();
+        if (b.cells() != null) out.put(0, b.cells()); else estimate(l, bx, by, bz, out);
+    }
+
+    @Override
+    public void reread(Place to) {
+        if (read.isEmpty()) return;
+        List<GasBricks.Brick> now = List.copyOf(read); read.clear();
+        for (GasBricks.Brick b : now) to.brick(b.level(), b.x() - shift(originX, b.level()), b.y(), b.z() - shift(originZ, b.level()));
+    }
+
+    @Override
+    public void release(int l, int bx, int by, int bz) { bricks.release(l, bx + shift(originX, l), by, bz + shift(originZ, l)); }
+
+    /** Columns solid up to their first surface, sampled up to 4 × 4 a cell. */
+    private void estimate(int l, int bx, int by, int bz, ByteBuffer out) {
+        float s = MatterGrid.ACROSS[l], t = MatterGrid.UP[l]; int k = (int) Math.clamp(s, 1, 4), n = 19 * k; int[] h = new int[n * n];
+        for (int z = 0; z < n; z++) for (int x = 0; x < n; x++) h[z * n + x] = top((int) Math.floor((bx * 16 - 2 + (x + .5f) / k) * s) + originX, (int) Math.floor((bz * 16 - 2 + (z + .5f) / k) * s) + originZ);
+        for (int z = 0; z < 18; z++) for (int y = 0; y < 18; y++) for (int x = 0; x < 18; x++) {
+            float low = (by * 16 + y - 1) * t, ox = 0, oy = 0, oz = 0, w = 0;
+            for (int j = 0; j < k; j++) for (int i = 0; i < k; i++) {
+                int q = ((z + 1) * k + j) * n + (x + 1) * k + i; float f = Math.clamp((low + t - h[q]) / t, 0, 1);
+                w += f; if (h[q] <= low - Math.min(t, 1) * .5f) oy++;
+                if (i == 0) ox += Math.min(f, Math.clamp((low + t - h[q - 1]) / t, 0, 1));
+                if (j == 0) oz += Math.min(f, Math.clamp((low + t - h[q - n]) / t, 0, 1));
             }
+            put(out, ((z * 18 + y) * 18 + x) * 4, ox / k, oy / (k * k), oz / k, w / (k * k));
         }
     }
 

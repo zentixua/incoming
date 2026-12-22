@@ -18,10 +18,11 @@ import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 
 /**
- * Bricks of gas cells on request ({@link BrickCells}: 16³ cells of 2^level blocks, 4 bytes a cell). Ask for a brick, call
- * {@link #update} every frame, read its bytes when they are there; a changed block rebuilds the asked bricks around it.
+ * Bricks of gas cells on request ({@link BrickCells}: 16³ cells of a level of {@link GasLevels} with an apron of one, 4 bytes a
+ * cell). Ask for a brick, call {@link #take} and {@link #read} every frame, use its bytes when they are there; a changed block
+ * rebuilds the asked bricks around it.
  * <p>
- * The game thread only copies block palettes, nearest brick first within the frame's budget; everything else runs on one
+ * The game thread only copies block palettes, fine and near bricks first within the frame's budget; everything else runs on one
  * worker in the order sent, so a brick is assembled only after the sections it was sent with. What the worker holds is
  * exactly what {@link #sent} lists: a changed section leaves the list, is copied again and replaces the old one, and the
  * old bytes serve until the new ones arrive. The worker's queue is kept short ({@link #BACKLOG}): a broken wall never waits
@@ -31,14 +32,16 @@ import java.util.function.LongSupplier;
  * blocks keep them when their chunk leaves ({@link #grounded} tells the two apart). All methods on the game thread.
  */
 public final class GasBricks {
-    /** Cell sizes 1, 2, 4, 8, 16, 32 blocks. */
-    public static final int LEVELS = CellPyramid.LEVELS;
+    public static final int LEVELS = GasLevels.LEVELS;
+    private static final int UNITS = GasLevels.UNITS;
     /** Block sections and assemblies queued on the worker at most, in mixed sections (~20 ms: a changed brick passes within a tick). */
     static final int BACKLOG = 192;
-    /** A brick's assembly counts in {@link #BACKLOG} as this many sections. */
-    private static final int ASSEMBLY = 4;
+    /** A brick's assembly counts in {@link #BACKLOG} as this many sections; the two coarsest levels join thousands of units. */
+    private static final int ASSEMBLY = 4, ASSEMBLY_COARSE = 48;
+    /** Frames between two assemblies of a brick of flat cells: chunks arriving along the view's edge touch it every frame. */
+    static final int COARSE_PAUSE = 20;
 
-    /** An asked brick. Position in bricks of its level: it covers blocks [x · side, (x + 1) · side), side = 16 · 2^level. */
+    /** An asked brick. Position in bricks of its level: its cells are [16 x, 16 x + 16) and likewise y, z. */
     public static final class Brick {
         private final int level, x, y, z;
         /** Columns of the first pass already sent, and sections to send again since. */
@@ -48,12 +51,25 @@ public final class GasBricks {
         @Nullable
         private byte[] cells;
         private int version;
+        private long assembledAt = Long.MIN_VALUE / 2;
+        /** Chunk sections it reads, first and last. */
+        private final int x0, x1, y0, y1, z0, z1;
 
         private Brick(int level, int x, int y, int z) {
             this.level = level;
             this.x = x;
             this.y = y;
             this.z = z;
+            x0 = GasLevels.first(level, false, x);
+            x1 = GasLevels.last(level, false, x);
+            y0 = GasLevels.first(level, true, y);
+            y1 = GasLevels.last(level, true, y);
+            z0 = GasLevels.first(level, false, z);
+            z1 = GasLevels.last(level, false, z);
+        }
+
+        private int columns() {
+            return (x1 - x0 + 1) * (z1 - z0 + 1);
         }
 
         public int level() { return level; }
@@ -61,7 +77,7 @@ public final class GasBricks {
         public int y() { return y; }
         public int z() { return z; }
 
-        /** Cell bytes, x fastest, then y, then z; null until first read. Never written after, may be shared: do not write. */
+        /** 18³ cells, x fastest, then y, then z; null until first read. Never written after, may be shared: do not write. */
         @Nullable
         public byte[] cells() { return cells; }
 
@@ -81,10 +97,10 @@ public final class GasBricks {
     private final Executor worker;
     private final LongSupplier clock;
     private final List<Long2ObjectOpenHashMap<Brick>> bricks = new ArrayList<>();
-    /** Sections sent to the worker as they are now, per level 0 to 4 (level 5 joins sections of level 4). */
+    /** Sections sent to the worker as they are now, per kind of unit ({@link GasLevels#unit}). */
     private final List<Columns> sent = new ArrayList<>();
     /** Sections changed since they were sent and not sent again: the worker still holds the old ones. */
-    private final LongOpenHashSet[] outdated = new LongOpenHashSet[LEVELS - 1];
+    private final LongOpenHashSet[] outdated = new LongOpenHashSet[UNITS];
     private final LongOpenHashSet changedSections = new LongOpenHashSet(), changedColumns = new LongOpenHashSet();
     /** Columns read by their ground, with the heights used. */
     private final Long2ObjectOpenHashMap<int[]> grounds = new Long2ObjectOpenHashMap<>();
@@ -101,6 +117,7 @@ public final class GasBricks {
     private long[] order = new long[64];
     private Brick[] waiting = new Brick[64];
     private int asked;
+    private long frames;
 
     /** A set of sections by chunk column: one lookup serves a whole column. */
     private final class Columns {
@@ -141,21 +158,27 @@ public final class GasBricks {
     private final class Cells {
         /** Units by chunk column, from the world's bottom; null is open air. */
         private final List<Long2ObjectOpenHashMap<GasUnit[]>> sections = new ArrayList<>();
-        /** Joined 32³ cells, dropped with any of their sections. */
-        private final Long2ObjectOpenHashMap<GasUnit> joined = new Long2ObjectOpenHashMap<>();
+        /** Units of flat ground by kind and height in the section. */
+        private final GasUnit[][] flat = new GasUnit[UNITS][16];
         private final CellPyramid pyramid = new CellPyramid();
         private ShapeTable shapes = new ShapeTable();
         private final short[] blocks = new short[4096];
 
         private Cells() {
-            for (int l = 0; l < LEVELS - 1; l++) sections.add(new Long2ObjectOpenHashMap<>());
+            for (int l = 0; l < UNITS; l++) sections.add(new Long2ObjectOpenHashMap<>());
         }
 
         void put(int level, long key, SectionBlocks from) {
             GasUnit u;
-            if (from == SectionBlocks.OPEN) u = GasUnit.open(level);
-            else if (from == SectionBlocks.CLOSED) u = GasUnit.closed(level);
-            else {
+            if (from == SectionBlocks.OPEN) u = GasUnit.OPEN;
+            else if (from == SectionBlocks.CLOSED) u = GasUnit.CLOSED;
+            else if (from instanceof SectionBlocks.Flat f) {
+                u = flat[level][f.height()];
+                if (u == null) {
+                    from.shapes(shapes, blocks);
+                    flat[level][f.height()] = u = pyramid.section(blocks, shapes, level);
+                }
+            } else {
                 long t = System.nanoTime();
                 try {
                     from.shapes(shapes, blocks);
@@ -163,16 +186,15 @@ public final class GasBricks {
                 } catch (RuntimeException | Error e) {
                     // the section stays open air, the rest goes on
                     Incoming.LOG.warn("Gas cells of section {} {} {} failed", x(key), y(key), z(key), e);
-                    u = GasUnit.open(level);
+                    u = GasUnit.OPEN;
                 }
                 stats.section(level, System.nanoTime() - t);
             }
-            store(level, key, u == GasUnit.open(level) ? null : u);
+            store(level, key, u == GasUnit.OPEN ? null : u);
         }
 
         /** Replaces a section's unit; null, open air, is what an absent one reads as. */
         void store(int level, long key, @Nullable GasUnit u) {
-            if (level == 4) unjoin(key);
             var held = sections.get(level);
             long at = key(x(key), 0, z(key));
             GasUnit[] column = held.get(at);
@@ -187,36 +209,27 @@ public final class GasBricks {
             held.remove(at);
         }
 
-        private void unjoin(long key) {
-            stats.held(null, joined.remove(key(x(key) >> 1, y(key) >> 1, z(key) >> 1)));
-        }
-
-        private GasUnit section(int level, int x, int y, int z) {
-            if (y < min) return GasUnit.closed(level);
-            if (y >= max) return GasUnit.open(level);
+        private GasUnit unit(int level, int x, int y, int z) {
+            if (y < min) return GasUnit.CLOSED;
+            if (y >= max) return GasUnit.OPEN;
             GasUnit[] column = sections.get(level).get(key(x, 0, z));
-            return column == null || column[y - min] == null ? GasUnit.open(level) : column[y - min];
-        }
-
-        private GasUnit joined(int x, int y, int z) {
-            if (y * 2 + 1 < min) return GasUnit.closed(5);
-            if (y * 2 >= max) return GasUnit.open(5);
-            long key = key(x, y, z);
-            GasUnit u = joined.get(key);
-            if (u != null) return u;
-            GasUnit[] eight = new GasUnit[8];
-            for (int i = 0; i < 8; i++) eight[i] = section(4, x * 2 + (i & 1), y * 2 + (i >> 1 & 1), z * 2 + (i >> 2));
-            u = CellPyramid.join(eight);
-            // open air is not kept: nothing of it is held that would drop it later
-            if (u == GasUnit.open(5)) return u;
-            stats.held(u, joined.put(key, u));
-            return u;
+            return column == null || column[y - min] == null ? GasUnit.OPEN : column[y - min];
         }
 
         byte[] brick(Brick b) {
-            int n = BrickCells.units(b.level), x0 = b.x * n, y0 = b.y * n, z0 = b.z * n;
-            return BrickCells.of(b.level, b.level == 5 ? (x, y, z) -> joined(x0 + x, y0 + y, z0 + z)
-                    : (x, y, z) -> section(b.level, x0 + x, y0 + y, z0 + z));
+            int unit = GasLevels.unit(b.level), side = b.x1 - b.x0 + 1;
+            // columns looked up once: a coarse brick asks for each unit several times
+            GasUnit[][] columns = new GasUnit[b.columns()][];
+            var held = sections.get(unit);
+            for (int i = 0; i < columns.length; i++) columns[i] = held.get(key(b.x0 + i % side, 0, b.z0 + i / side));
+            return BrickCells.of(b.level, b.x, b.y, b.z, (x, y, z) -> {
+                if (y < min) return GasUnit.CLOSED;
+                if (y >= max) return GasUnit.OPEN;
+                int dx = x - b.x0, dz = z - b.z0;
+                if (dx < 0 || dz < 0 || x > b.x1 || z > b.z1) return unit(unit, x, y, z);
+                GasUnit[] column = columns[dz * side + dx];
+                return column == null || column[y - min] == null ? GasUnit.OPEN : column[y - min];
+            });
         }
     }
 
@@ -224,7 +237,7 @@ public final class GasBricks {
 
     /** Counters for the readout; written on both threads, read as a snapshot. */
     public static final class Stats {
-        private final long[] sections = new long[LEVELS], sectionNanos = new long[LEVELS], assembled = new long[LEVELS],
+        private final long[] sections = new long[UNITS], sectionNanos = new long[UNITS], assembled = new long[LEVELS],
                 assembleNanos = new long[LEVELS];
         private long copied, sentUniform, updateNanos, worstUpdateNanos, unitBytes;
 
@@ -248,16 +261,15 @@ public final class GasBricks {
             worstUpdateNanos = Math.max(worstUpdateNanos, nanos);
         }
 
-        /** One line per level: mixed sections computed and bricks assembled, with their mean cost on the worker (h=32 joins sections of h=16). */
+        /** Per level the bricks assembled, per kind of unit the mixed sections computed, with their mean cost on the worker. */
         public synchronized String describe() {
             StringBuilder s = new StringBuilder(String.format(java.util.Locale.ROOT,
                     "sections copied %d, uniform %d; game thread %.1f ms in all, worst update %.2f ms; section cells %.1f MB",
                     copied, sentUniform, updateNanos / 1e6, worstUpdateNanos / 1e6, unitBytes / 1048576.0));
-            for (int l = 0; l < LEVELS; l++) {
-                if (assembled[l] == 0 && sections[l] == 0) continue;
-                s.append(String.format(java.util.Locale.ROOT, "; h=%d: %d bricks %.3f ms each, %d sections %.3f ms each", 1 << l, assembled[l],
-                        assembleNanos[l] / 1e6 / Math.max(1, assembled[l]), sections[l], sectionNanos[l] / 1e6 / Math.max(1, sections[l])));
-            }
+            for (int l = 0; l < LEVELS; l++) if (assembled[l] > 0)
+                s.append(String.format(java.util.Locale.ROOT, "; level %d: %d bricks %.3f ms each", l, assembled[l], assembleNanos[l] / 1e6 / assembled[l]));
+            for (int l = 0; l < UNITS; l++) if (sections[l] > 0)
+                s.append(String.format(java.util.Locale.ROOT, "; units %d: %d sections %.3f ms each", l, sections[l], sectionNanos[l] / 1e6 / sections[l]));
             return s.toString();
         }
 
@@ -276,7 +288,7 @@ public final class GasBricks {
         this.worker = worker;
         this.clock = clock;
         for (int l = 0; l < LEVELS; l++) bricks.add(new Long2ObjectOpenHashMap<>());
-        for (int l = 0; l < LEVELS - 1; l++) {
+        for (int l = 0; l < UNITS; l++) {
             sent.add(new Columns());
             grounded.add(new Columns());
             outdated[l] = new LongOpenHashSet();
@@ -393,8 +405,7 @@ public final class GasBricks {
                 for (GasUnit[] column : held.values()) for (GasUnit u : column) stats.held(null, u);
                 held.clear();
             }
-            for (GasUnit u : cells.joined.values()) stats.held(null, u);
-            cells.joined.clear();
+            for (GasUnit[] f : cells.flat) Arrays.fill(f, null);
             cells.shapes = new ShapeTable();
         });
         for (var level : bricks)
@@ -405,14 +416,8 @@ public final class GasBricks {
             }
     }
 
-    /**
-     * One frame: takes what the worker finished ({@code changed} gets every brick with new bytes), then reads for the bricks
-     * that wait, changed ones first, then by distance from the eye, until {@code budgetNanos} are spent (one column at least).
-     * Changed distant ground takes up to a quarter of the budget first. Noting changes and ordering the waiting bricks count in
-     * the budget but are never put off.
-     */
-    public void update(double eyeX, double eyeY, double eyeZ, long budgetNanos, Consumer<Brick> changed) {
-        long start = clock.getAsLong(), end = start + budgetNanos;
+    /** Takes what the worker finished: {@code changed} gets every brick with new bytes. */
+    public void take(Consumer<Brick> changed) {
         for (Built b; (b = built.poll()) != null; ) {
             Brick brick = b.brick;
             brick.assembling = false;
@@ -424,6 +429,16 @@ public final class GasBricks {
             brick.version++;
             changed.accept(brick);
         }
+    }
+
+    /**
+     * Once a frame: reads for the bricks that wait, changed ones first, then fine before coarse and near before far, until
+     * {@code budgetNanos} are spent (one column at least). Changed distant ground takes up to a quarter of the budget first.
+     * Noting changes and ordering the waiting bricks count in the budget but are never put off.
+     */
+    public void read(double eyeX, double eyeY, double eyeZ, long budgetNanos) {
+        long start = clock.getAsLong(), end = start + budgetNanos;
+        frames++;
         changes();
         checkGrounds(start + budgetNanos / 4);
         int n = order(eyeX, eyeY, eyeZ);
@@ -441,13 +456,13 @@ public final class GasBricks {
         changedColumns.clear();
         for (long s : changedSections)
             // not sent: whoever needs it reads it as it is now
-            for (int l = 0; l < LEVELS - 1; l++) if (sent.get(l).remove(s)) outdated(l, s);
+            for (int l = 0; l < UNITS; l++) if (sent.get(l).remove(s)) outdated(l, s);
         changedSections.clear();
     }
 
     /** The sent sections of a chunk column, or only those that stand on its ground, are to be read again. */
     private void outdate(long column, boolean onlyGround) {
-        for (int l = 0; l < LEVELS - 1; l++) {
+        for (int l = 0; l < UNITS; l++) {
             long[] held = sent.get(l).columns.get(column), ground = onlyGround ? grounded.get(l).columns.get(column) : null;
             if (held == null || onlyGround && ground == null) continue;
             long left = 0;
@@ -463,7 +478,6 @@ public final class GasBricks {
     private void outdated(int level, long section) {
         outdated[level].add(section);
         dependents(level, section, b -> again(b, section));
-        if (level == 4) dependents(5, section, b -> again(b, section));
     }
 
     private static boolean again(Brick b, long section) {
@@ -478,39 +492,37 @@ public final class GasBricks {
         boolean brick(Brick b);
     }
 
-    /** Asked bricks of {@code level} built from a section: its own, and those above it on an axis whose lower border it is. */
-    private boolean dependents(int level, long section, Visit visit) {
-        Long2ObjectOpenHashMap<Brick> asked = bricks.get(level);
-        if (asked.isEmpty()) return false;
-        int side = 1 << level, last = side - margin(level);
-        int sx = x(section), sy = y(section), sz = z(section), bx = sx >> level, by = sy >> level, bz = sz >> level;
-        Brick b = asked.get(key(bx, by, bz));
-        if (b != null && visit.brick(b)) return true;
-        if ((sx & side - 1) >= last && (b = asked.get(key(bx + 1, by, bz))) != null && visit.brick(b)) return true;
-        if ((sy & side - 1) >= last && (b = asked.get(key(bx, by + 1, bz))) != null && visit.brick(b)) return true;
-        return (sz & side - 1) >= last && (b = asked.get(key(bx, by, bz + 1))) != null && visit.brick(b);
+    /** Asked bricks that read a section of a kind of unit. */
+    private boolean dependents(int unit, long section, Visit visit) {
+        for (int l = unit == 0 ? 0 : unit + 1; l < LEVELS && GasLevels.unit(l) == unit; l++) {
+            Long2ObjectOpenHashMap<Brick> asked = bricks.get(l);
+            if (asked.isEmpty()) continue;
+            int x1 = GasLevels.lastBrick(l, false, x(section)), y1 = GasLevels.lastBrick(l, true, y(section)), z1 = GasLevels.lastBrick(l, false, z(section));
+            for (int x = GasLevels.firstBrick(l, false, x(section)); x <= x1; x++)
+                for (int y = GasLevels.firstBrick(l, true, y(section)); y <= y1; y++)
+                    for (int z = GasLevels.firstBrick(l, false, z(section)); z <= z1; z++) {
+                        Brick b = asked.get(key(x, y, z));
+                        if (b != null && visit.brick(b)) return true;
+                    }
+        }
+        return false;
     }
 
-    /** Sections of the lower neighbours a brick needs: one unit. */
-    private static int margin(int level) {
-        return level == 5 ? 2 : 1;
-    }
-
-    /** Fills {@link #order} with the waiting bricks: changed ones first, then by distance from the eye to the brick's box. */
+    /** Fills {@link #order} with the waiting bricks: changed ones first, then by level, then by distance from the eye to the brick's box. */
     private int order(double ex, double ey, double ez) {
         int n = 0;
         for (var level : bricks)
             for (Brick b : level.values()) {
-                if (!b.stale || b.assembling) continue;
+                if (!b.stale || b.assembling || b.level >= UNITS && frames - b.assembledAt < COARSE_PAUSE) continue;
                 if (n == waiting.length) {
                     waiting = Arrays.copyOf(waiting, n * 2);
                     order = Arrays.copyOf(order, n * 2);
                 }
-                double side = 16 << b.level;
-                double dx = out(ex, b.x * side, side), dy = out(ey, b.y * side, side), dz = out(ez, b.z * side, side);
-                long far = (long) Math.min(1L << 40, dx * dx + dy * dy + dz * dz);
+                double side = 8 * GasLevels.cell(b.level, false), high = 8 * GasLevels.cell(b.level, true);
+                double dx = out(ex, b.x * side, side), dy = out(ey, b.y * high, high), dz = out(ez, b.z * side, side);
+                long far = (long) Math.min((1L << 38) - 1, dx * dx + dy * dy + dz * dz);
                 waiting[n] = b;
-                order[n] = (b.version > 0 ? 0 : 1L << 62) | far << 20 | n;
+                order[n] = (b.version > 0 ? 0 : 1L << 62) | (long) b.level << 58 | far << 20 | n;
                 n++;
             }
         Arrays.sort(order, 0, n);
@@ -523,11 +535,11 @@ public final class GasBricks {
 
     /** Sends what the brick still misses, then its assembly; false when the budget or the worker's queue ended first. */
     private boolean read(Brick b, long end) {
-        int side = (1 << b.level) + margin(b.level), units = Math.min(b.level, 4);
-        while (b.cursor < side * side) {
+        int columns = b.columns(), units = GasLevels.unit(b.level), weight = b.level > UNITS ? ASSEMBLY_COARSE : ASSEMBLY;
+        while (b.cursor < columns) {
             if (backlog.get() >= BACKLOG) return false;
             first(b, b.cursor++, units);
-            if (b.cursor < side * side && clock.getAsLong() >= end) return false;
+            if (b.cursor < columns && clock.getAsLong() >= end) return false;
         }
         while (!b.again.isEmpty()) {
             if (backlog.get() >= BACKLOG) return false;
@@ -540,7 +552,8 @@ public final class GasBricks {
         flush();
         b.stale = false;
         b.assembling = true;
-        backlog.addAndGet(ASSEMBLY);
+        b.assembledAt = frames;
+        backlog.addAndGet(weight);
         worker.execute(() -> {
             long t = System.nanoTime();
             byte[] out = null;
@@ -549,7 +562,7 @@ public final class GasBricks {
             } catch (RuntimeException | Error e) {
                 Incoming.LOG.error("Gas brick {} {} {} of level {} failed", b.x, b.y, b.z, b.level, e);
             }
-            backlog.addAndGet(-ASSEMBLY);
+            backlog.addAndGet(-weight);
             built.add(new Built(b, out));
             stats.assembled(b.level, System.nanoTime() - t);
         });
@@ -596,27 +609,13 @@ public final class GasBricks {
         }
     }
 
-    /** Sections of a brick's columns, its lower neighbours included, inside the world. */
-    private final class Span {
-        final int x, z, from, to;
-
-        Span(Brick b, int index) {
-            int margin = margin(b.level), side = (1 << b.level) + margin, dx = index % side - margin, dz = index / side - margin, y0 = b.y << b.level;
-            x = (b.x << b.level) + dx;
-            z = (b.z << b.level) + dz;
-            from = Math.max(min, dx < 0 || dz < 0 ? y0 : y0 - margin);
-            // the edge column below on both axes borders no cell
-            to = dx < 0 && dz < 0 ? from : Math.min(max, y0 + (1 << b.level));
-        }
-    }
-
     /** Sends what the worker lacks of the brick's column {@code index}. */
     private void first(Brick b, int index, int units) {
-        Span span = new Span(b, index);
-        if (span.from >= span.to) return;
-        Read column = new Read(span.x, span.z);
-        long[] marks = sent.get(units).column(span.x, span.z);
-        for (int y = span.from; y < span.to; y++) if (mark(marks, y)) send(units, key(span.x, y, span.z), column);
+        int side = b.x1 - b.x0 + 1, x = b.x0 + index % side, z = b.z0 + index / side, from = Math.max(min, b.y0), to = Math.min(max, b.y1 + 1);
+        if (from >= to) return;
+        Read column = new Read(x, z);
+        long[] marks = sent.get(units).column(x, z);
+        for (int y = from; y < to; y++) if (mark(marks, y)) send(units, key(x, y, z), column);
     }
 
     private void send(int level, long key, Read column) {
@@ -632,7 +631,7 @@ public final class GasBricks {
             stats.sentUniform++;
             return;
         }
-        boolean uniform = blocks == SectionBlocks.OPEN || blocks == SectionBlocks.CLOSED;
+        boolean uniform = blocks == SectionBlocks.OPEN || blocks == SectionBlocks.CLOSED || blocks instanceof SectionBlocks.Flat;
         if (uniform) stats.sentUniform++;
         else {
             stats.copied++;
@@ -657,14 +656,14 @@ public final class GasBricks {
     /** Frees one column of a released brick where no asked brick needs it; true when the brick is done. */
     private boolean leave(Leaving l) {
         Brick b = l.brick;
-        int units = Math.min(b.level, 4), side = (1 << b.level) + margin(b.level);
-        if (l.cursor[0] >= side * side) return true;
-        Span span = new Span(b, l.cursor[0]++);
+        int units = GasLevels.unit(b.level), side = b.x1 - b.x0 + 1;
+        if (l.cursor[0] >= b.columns()) return true;
+        int x = b.x0 + l.cursor[0] % side, z = b.z0 + l.cursor[0]++ / side;
         LongArrayList free = new LongArrayList();
-        for (int y = span.from; y < span.to; y++) {
-            long key = key(span.x, y, span.z);
+        for (int y = Math.max(min, b.y0); y < Math.min(max, b.y1 + 1); y++) {
+            long key = key(x, y, z);
             if (!sent.get(units).has(key) && !outdated[units].contains(key)) continue;
-            if (dependents(units, key, a -> true) || units == 4 && dependents(5, key, a -> true)) continue;
+            if (dependents(units, key, a -> true)) continue;
             sent.get(units).remove(key);
             outdated[units].remove(key);
             grounded.get(units).remove(key);
@@ -673,7 +672,7 @@ public final class GasBricks {
         if (!free.isEmpty()) worker.execute(() -> {
             for (long key : free) cells.store(units, key, null);
         });
-        long at = key(span.x, 0, span.z);
+        long at = key(x, 0, z);
         if (grounds.containsKey(at) && !held(at)) grounds.remove(at);
         return false;
     }

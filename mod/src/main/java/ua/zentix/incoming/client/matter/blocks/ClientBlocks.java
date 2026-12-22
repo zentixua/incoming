@@ -1,11 +1,14 @@
 package ua.zentix.incoming.client.matter.blocks;
 
 import it.unimi.dsi.fastutil.objects.Reference2ShortOpenHashMap;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
+import net.minecraft.world.level.levelgen.Heightmap;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.map.TerrainTiles;
@@ -16,7 +19,8 @@ import java.util.OptionalInt;
 /**
  * The client's chunks as {@link BlockSource}: a section's block palette is copied on the game thread (the only one that
  * writes it on the client), its states become shapes on the worker. An absent chunk stands on the ground its distant terrain
- * gives ({@link TerrainTiles}: LSS, Voxy or Distant Horizons; under a canopy the forest floor), else at sea level.
+ * gives ({@link TerrainTiles}: LSS, Voxy or Distant Horizons; under a canopy the forest floor), else on the surface of the
+ * nearest chunk the client holds toward the player.
  */
 final class ClientBlocks implements BlockSource {
     private final ClientLevel level;
@@ -93,15 +97,32 @@ final class ClientBlocks implements BlockSource {
     @Override
     public int[] ground(int chunkX, int chunkZ) {
         int[] out = new int[16];
+        int near = Integer.MIN_VALUE;
         for (int i = 0; i < 16; i++) {
             int x = (chunkX << 4) + (i & 3) * 4 + 2, z = (chunkZ << 4) + (i >> 2) * 4 + 2;
             double floor = TerrainTiles.dustGround(x, z);
             if (Double.isNaN(floor)) {
                 OptionalInt top = TerrainTiles.height(x, z);
-                floor = top.isPresent() ? top.getAsInt() : Terrain.sea(level);
+                if (top.isEmpty() && near == Integer.MIN_VALUE) near = nearest(chunkX, chunkZ);
+                floor = top.isPresent() ? top.getAsInt() : near;
             }
             out[i] = (int) Math.round(floor);
         }
         return out;
+    }
+
+    /** Surface at the near corner of the first held chunk on the way to the player; sea level when none is. */
+    private int nearest(int chunkX, int chunkZ) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player != null) {
+            ChunkPos here = client.player.chunkPosition();
+            int dx = chunkX - here.x, dz = chunkZ - here.z, far = Math.max(Math.abs(dx), Math.abs(dz));
+            for (int k = Math.min(far, client.options.getEffectiveRenderDistance() + 2); k >= 0; k--) {
+                int x = here.x + (far == 0 ? 0 : dx * k / far), z = here.z + (far == 0 ? 0 : dz * k / far);
+                LevelChunk c = level.getChunkSource().getChunk(x, z, false);
+                if (c != null) return c.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, dx > 0 ? 15 : 0, dz > 0 ? 15 : 0) + 1;
+            }
+        }
+        return Terrain.sea(level);
     }
 }

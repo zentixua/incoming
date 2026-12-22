@@ -16,10 +16,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 /**
- * Gas cells of the client's world for the matter engine: {@link #open} for a level, then ask, update every frame and read
- * through {@link GasBricks}. Closed with the level, or by {@link #close}; until opened it costs nothing. Game thread.
+ * Gas cells of the client's world for the matter engine: {@link #open} for a level, then ask and read through
+ * {@link GasBricks}, {@link #read} every frame. Closed with the level, or by {@link #close}; until opened it costs nothing. Game thread.
  */
-public final class MatterBlocks {
+public final class ClientGas {
     @Nullable
     private static ClientLevel level;
     @Nullable
@@ -38,7 +38,7 @@ public final class MatterBlocks {
         if (bricks != null && e.getUpdateCause() == TagsUpdatedEvent.UpdateCause.CLIENT_PACKET_RECEIVED) bricks.reread();
     };
 
-    private MatterBlocks() {}
+    private ClientGas() {}
 
     /** The bricks of {@code of}; the previous level's are dropped. */
     public static GasBricks open(ClientLevel of) {
@@ -60,15 +60,20 @@ public final class MatterBlocks {
         return bricks;
     }
 
-    /** One frame ({@link GasBricks#update}), distant ground that became known since the last one included. */
-    public static void update(double eyeX, double eyeY, double eyeZ, long budgetNanos, Consumer<GasBricks.Brick> changed) {
+    /** One frame ({@link GasBricks#read}), distant ground that became known since the last one included. */
+    public static void read(double eyeX, double eyeY, double eyeZ, long budgetNanos) {
         if (bricks == null) return;
         if (grounds != GroundChanges.head()) {
             if (!GroundChanges.since(grounds, bricks::groundChanged))
                 bricks.groundChanged(Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE);
             grounds = GroundChanges.head();
         }
-        bricks.update(eyeX, eyeY, eyeZ, budgetNanos, changed);
+        bricks.read(eyeX, eyeY, eyeZ, budgetNanos);
+    }
+
+    /** Ground (first air) of a chunk column the client does not hold, 4 × 4 heights, z·4 + x ({@link ClientBlocks}). */
+    public static int[] ground(ClientLevel of, int chunkX, int chunkZ) {
+        return new ClientBlocks(of).ground(chunkX, chunkZ);
     }
 
     public static void close() {

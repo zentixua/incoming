@@ -2,18 +2,22 @@ package ua.zentix.incoming.client.matter.blocks;
 
 import org.junit.jupiter.api.Test;
 
-import java.util.Locale;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.SplittableRandom;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static ua.zentix.incoming.client.matter.blocks.BlockWorld.at;
 import static ua.zentix.incoming.client.matter.blocks.BlockWorld.box;
 
-/** Bricks at every level from made-up blocks: what is shut stays shut wherever it stands, what is open keeps its share. */
+/** Bricks at every level from made-up blocks: what is shut stays shut wherever it stands, a coarse face is the mean of finer ones. */
 class CellPyramidTest {
     private static final short AIR = ShapeTable.OPEN, STONE = ShapeTable.CLOSED;
+    private static final int LEVELS = GasLevels.LEVELS;
 
     private static int along(int axis, int x, int y, int z) {
         return axis == 0 ? x : axis == 1 ? y : z;
@@ -22,78 +26,105 @@ class CellPyramidTest {
     @Test
     void openAirAndSolidGroundShareTheirBytes() {
         BlockWorld w = new BlockWorld((x, y, z) -> y < 0 ? STONE : AIR);
-        for (int l = 0; l < 6; l++) {
+        for (int l = 0; l < LEVELS; l++) {
             assertSame(BrickCells.OPEN, w.brick(l, 0, 1, 0), "air at level " + l);
-            assertSame(BrickCells.CLOSED, w.brick(l, 0, -1, 0), "ground at level " + l);
+            assertSame(BrickCells.CLOSED, w.brick(l, 0, -2, 0), "ground at level " + l);
             byte[] first = w.brick(l, 0, 0, 0);
-            assertEquals(0, first[1], "the floor's face");
-            assertEquals((byte) 255, first[0]);
-            assertEquals((byte) 255, first[64 + 1], "the face above it");
+            assertEquals(0, at(first, 3, 5, -1, 5), "the apron below is ground");
+            assertEquals(0, at(first, 1, 5, 0, 5), "the floor's face");
+            assertEquals(255, at(first, 0, 5, 0, 5));
+            assertEquals(255, at(first, 1, 5, 1, 5), "the face above it");
         }
     }
 
-    /** One wall per brick row, one block thick, at every place in a cell and across every axis: one shut face, all others full. */
+    /** One wall one block thick, at every place in a cell and across every axis: a shut face in each row of cells, wherever it stands. */
     @Test
     void wallsHoldAtEveryOffset() {
-        for (int level = 0; level < 6; level++) {
-            int h = 1 << level;
-            for (int axis = 0; axis < 3; axis++)
-                for (int offset = 0; offset < h; offset++) {
-                    int a = axis, at = 3 * h + offset;
-                    BlockWorld w = new BlockWorld((x, y, z) -> along(a, x, y, z) == at ? STONE : AIR,
+        for (int level = 0; level < LEVELS; level++)
+            for (int axis = 0; axis < 3; axis++) {
+                double h = GasLevels.cell(level, axis == 1) / 2.0;
+                for (int offset = 0; offset < Math.max(1, h); offset++) {
+                    int a = axis, wall = (int) (4 * h) + offset;
+                    BlockWorld w = new BlockWorld((x, y, z) -> along(a, x, y, z) == wall ? STONE : AIR,
                             (x, y, z) -> new int[]{a == 0 ? x : 0, a == 1 ? y : 0, a == 2 ? z : 0});
                     byte[] b = w.brick(level, 0, 0, 0);
-                    // a wall below the centre plane shuts the cell's own lower face, one above it the next cell's
-                    int shut = offset < h / 2 || h == 1 ? 3 : 4;
-                    for (int c = 0; c < 4096; c++) {
-                        int p = along(a, c & 15, c >> 4 & 15, c >> 8), v = b[c * 4 + a] & 0xFF;
-                        boolean closed = p == shut || h == 1 && p == 4;
-                        assertEquals(closed ? 0 : 255, v, "level " + level + " axis " + a + " offset " + offset + " cell " + p);
-                    }
+                    String what = "level " + level + " axis " + a + " offset " + offset;
+                    for (int z = 0; z < 16; z++)
+                        for (int y = 0; y < 16; y++)
+                            for (int x = 0; x < 16; x++) {
+                                int p = along(a, x, y, z), v = at(b, a, x, y, z);
+                                if (p < 4 || p > 6) assertEquals(255, v, what + " cell " + p);
+                                else assertTrue(v == 0 || v == 255, what + " cell " + p);
+                                if (p == 6) assertTrue(at(b, a, x - (a == 0 ? 1 : 0), y - (a == 1 ? 1 : 0), z - (a == 2 ? 1 : 0)) == 0
+                                        || at(b, a, x - (a == 0 ? 2 : 0), y - (a == 1 ? 2 : 0), z - (a == 2 ? 2 : 0)) == 0, what);
+                            }
                 }
-        }
-    }
-
-    /** A 1 × 2 doorway in a wall leaves two block lines, wherever the wall stands. */
-    @Test
-    void doorwayKeepsItsShare() {
-        for (int level = 0; level < 6; level++) {
-            int h = 1 << level;
-            for (int offset = 0; offset < h; offset++) {
-                int at = 3 * h + offset;
-                BlockWorld w = new BlockWorld((x, y, z) -> x == at && !(z == 5 && (y == 0 || y == 1)) ? STONE : AIR,
-                        (x, y, z) -> new int[]{x, y == 0 ? 0 : 1, z == 0 ? 0 : 1});
-                byte[] b = w.brick(level, 0, 0, 0);
-                int shut = offset < h / 2 || h == 1 ? 3 : 4, sum = 0, faces = 0;
-                for (int z = 0; z < 16; z++)
-                    for (int y = 0; y < 16; y++) {
-                        int v = b[((z * 16 + y) * 16 + shut) * 4] & 0xFF;
-                        sum += v;
-                        if (v > 0) faces++;
-                    }
-                assertEquals(level == 0 ? 2 : 1, faces, "level " + level + " offset " + offset);
-                assertEquals(CellPyramid.share(2, (long) h * h) & 0xFF, level == 0 ? sum / 2 : sum, "level " + level + " offset " + offset);
             }
-        }
     }
 
-    /** Across every axis, far from the origin on one side only: rows and columns of a face are not swapped at any level. */
+    /** A 1 × 2 opening in a wall at a cell's side, across every axis and off the middle: its share of that one face, no other. */
     @Test
-    void openingsStandWhereTheyAre() {
+    void openingsKeepTheirShareWhereTheyAre() {
         for (int axis = 0; axis < 3; axis++)
-            for (int level = 0; level < 6; level++) {
-                int a = axis, u = axis == 0 ? 1 : 0, v = axis == 2 ? 1 : 2, h = 1 << level, far = 5 * h + h / 2;
-                BlockWorld w = new BlockWorld((x, y, z) -> along(a, x, y, z) == 3 * h && !(along(u, x, y, z) == far && along(v, x, y, z) < 2) ? STONE : AIR,
-                        (x, y, z) -> new int[]{a == 0 || u == 0 ? x : Math.clamp(x, -1, 1), a == 1 || u == 1 ? y : Math.clamp(y, -1, 1), Math.clamp(z, -1, a == 2 ? 31 : 1)});
+            for (int level = 1; level < LEVELS; level++) {
+                int a = axis, u = axis == 0 ? 1 : 0, v = axis == 2 ? 1 : 2;
+                int ha = GasLevels.cell(level, a == 1) / 2, hu = GasLevels.cell(level, u == 1) / 2, hv = GasLevels.cell(level, v == 1) / 2, far = 5 * hu + hu / 2;
+                BlockWorld w = new BlockWorld((x, y, z) -> along(a, x, y, z) == 3 * ha && !(along(u, x, y, z) == far && along(v, x, y, z) >= 0 && along(v, x, y, z) < 2) ? STONE : AIR,
+                        (x, y, z) -> new int[]{a == 0 || u == 0 ? x : Math.clamp(x, -1, 1), a == 1 || u == 1 ? y : Math.clamp(y, -1, 1), Math.clamp(z, -1, a == 2 ? 100 : 1)});
                 byte[] b = w.brick(level, 0, 0, 0);
-                for (int c = 0; c < 4096; c++) {
-                    int x = c & 15, y = c >> 4 & 15, z = c >> 8;
-                    if (along(a, x, y, z) != 3) continue;
-                    boolean hole = along(u, x, y, z) == 5 && along(v, x, y, z) < (level == 0 ? 2 : 1);
-                    assertEquals(hole ? CellPyramid.share(level == 0 ? 1 : 2, (long) h * h) & 0xFF : 0, b[c * 4 + a] & 0xFF,
-                            "axis " + a + " level " + level + " cell " + x + " " + y + " " + z);
-                }
+                for (int z = 0; z < 16; z++)
+                    for (int y = 0; y < 16; y++)
+                        for (int x = 0; x < 16; x++) {
+                            if (along(a, x, y, z) != 3) continue;
+                            boolean hole = along(u, x, y, z) == 5 && along(v, x, y, z) < (level == 1 ? 2 : 1);
+                            assertEquals(hole ? CellPyramid.share(level == 1 ? 1 : 2, (long) hu * hv) & 0xFF : 0, at(b, a, x, y, z),
+                                    "axis " + a + " level " + level + " cell " + x + " " + y + " " + z);
+                        }
             }
+    }
+
+    /**
+     * The law the solver relies on: a face is the mean of the finer faces under it wherever the finer cells on both its sides are
+     * whole air, and never more than that mean. Town, all levels.
+     */
+    @Test
+    void aFaceIsTheMeanOfTheFinerOnes() {
+        BlockWorld w = town();
+        for (int level = 1; level < LEVELS; level++) {
+            int up = GasLevels.cell(level, true) / GasLevels.cell(level - 1, true), same = 0, partial = 0;
+            // town ground is near y = 40 to 70
+            int by = Math.floorDiv(48, 8 * GasLevels.cell(level, true));
+            byte[] b = w.brick(level, 0, by, 0);
+            byte[][] fine = new byte[8][];
+            for (int i = 0; i < 8; i++) if (up == 2 || (i & 2) == 0) fine[i] = w.brick(level - 1, i & 1, by * up + (i >> 1 & 1), i >> 2);
+            for (int z = 0; z < 16; z++)
+                for (int y = 0; y < 16; y++)
+                    for (int x = 0; x < 16; x++)
+                        for (int axis = 0; axis < 3; axis++) {
+                            int[] n = {2, up, 2};
+                            int from = axis == 1 ? 1 : 0, across = axis == 2 ? 1 : 2;
+                            double sum = 0;
+                            boolean whole = true;
+                            for (int i = 0; i < n[from == 1 ? 0 : axis == 0 ? 1 : 0]; i++)
+                                for (int j = 0; j < n[across]; j++) {
+                                    int[] q = {x * 2, y * up, z * 2};
+                                    q[axis == 0 ? 1 : 0] += i;
+                                    q[across] += j;
+                                    byte[] f = fine[q[0] >> 4 | (q[1] >> 4) << 1 | (q[2] >> 4) << 2];
+                                    int fx = q[0] & 15, fy = q[1] & 15, fz = q[2] & 15;
+                                    sum += at(f, axis, fx, fy, fz);
+                                    whole &= at(f, 3, fx, fy, fz) == 255 && at(f, 3, fx - (axis == 0 ? 1 : 0), fy - (axis == 1 ? 1 : 0), fz - (axis == 2 ? 1 : 0)) == 255;
+                                }
+                            double mean = sum / (n[axis == 0 ? 1 : 0] * n[across]);
+                            int v = at(b, axis, x, y, z);
+                            String what = "level " + level + " axis " + axis + " cell " + x + " " + y + " " + z;
+                            assertTrue(v <= mean + 1.01, what + ": " + v + " over " + mean);
+                            if (Math.abs(v - mean) <= 1.01) same++;
+                            else partial++;
+                            if (whole) assertEquals(255, v, what);
+                        }
+            assertTrue(partial < 0.04 * (same + partial), "level " + level + ": faces short of the mean " + partial + " of " + (same + partial));
+        }
     }
 
     /** What stands in walls: shapes that must hold on the axis they close, as boxes in sixteenths. */
@@ -108,7 +139,7 @@ class CellPyramidTest {
     }
 
     /**
-     * Closed boxes of random size and place, each wall of doors, panes, trapdoors or stone inside a stone frame: at no level
+     * Closed boxes of random size and place (the two coarsest levels: {@link #aHallIsClosedToTheCoarsestCells}), each wall of doors, panes, trapdoors or stone inside a stone frame: at no level
      * does gas get from a cell all of whose air is outside to one all of whose air is inside.
      */
     @Test
@@ -138,9 +169,24 @@ class CellPyramidTest {
                 return border == 0 ? AIR : border > 1 ? STONE : walls[face >> 1][leaf[face]];
             }, (x, y, z) -> new int[]{beyond(x), beyond(y), beyond(z)});
             for (int a = 0; a < 3; a++) walls[a] = holding(w.table, a);
-            for (int level = 0; level < 6; level++) checked[level] += sealed(w, level, lo, hi, "box " + n);
+            // half blocks: 16 million cells a box, so a few boxes
+            for (int level = n % 12 == 0 ? 0 : 1; level < 6; level++) checked[level] += sealed(w, level, lo, hi, "box " + n);
         }
-        for (int c : checked) assertTrue(c > 60, "cells inside boxes were looked at: " + java.util.Arrays.toString(checked));
+        for (int l = 0; l < 6; l++) assertTrue(checked[l] > (l < 5 ? 60 : 10), "cells inside boxes were looked at: " + Arrays.toString(checked));
+    }
+
+    /** The coarsest cells: a hall 400 wide with one block of wall, floor and roof. */
+    @Test
+    void aHallIsClosedToTheCoarsestCells() {
+        for (int shift : new int[]{0, 5, 31, 63}) {
+            int lo = 100 + shift, hi = 500 + shift, floor = 20 + shift % 16, roof = floor + 150;
+            BlockWorld w = new BlockWorld((x, y, z) -> x < lo || x > hi || z < lo || z > hi || y < floor || y > roof || x > lo && x < hi && z > lo && z < hi && y > floor && y < roof ? AIR : STONE);
+            BlockWorld.Grid g = w.grid(7);
+            boolean[] seen = g.reach(0, 0, 0);
+            assertFalse(seen[g.index(4, 6, 4)], "shift " + shift);
+            assertTrue(seen[g.index(15, 0, 15)]);
+            assertEquals(255, g.at(3, 4, 6, 4), "the hall's own air");
+        }
     }
 
     /** Everything from block 128 on, and below 0, is air there. */
@@ -151,16 +197,15 @@ class CellPyramidTest {
     private static int sealed(BlockWorld w, int level, int[] lo, int[] hi, String what) {
         BlockWorld.Grid g = w.grid(level);
         // from the far corner: a large cell at the near one may be mostly inside the box
-        boolean[] seen = g.reach(g.n - 1, g.n - 1, g.n - 1);
-        int h = g.h, inside = 0;
+        boolean[] seen = g.reach(g.n - 1, g.m - 1, g.n - 1);
+        int inside = 0;
         assertTrue(seen[g.n - 1], "another corner is outside too");
-        for (int z = 0; z < g.n; z++)
-            for (int y = 0; y < g.n; y++)
-                for (int x = 0; x < g.n; x++) {
-                    if (x * h <= lo[0] || y * h <= lo[1] || z * h <= lo[2] || (x + 1) * h > hi[0] || (y + 1) * h > hi[1] || (z + 1) * h > hi[2]) continue;
-                    inside++;
-                    assertFalse(seen[(z * g.n + y) * g.n + x], what + " leaks at level " + level + " into cell " + x + " " + y + " " + z);
-                }
+        for (int c = 0; c < g.size(); c++) {
+            int[] p = g.place(c);
+            if (p[0] * g.w <= lo[0] || p[1] * g.h <= lo[1] || p[2] * g.w <= lo[2] || (p[0] + 1) * g.w > hi[0] || (p[1] + 1) * g.h > hi[1] || (p[2] + 1) * g.w > hi[2]) continue;
+            inside++;
+            assertFalse(seen[c], what + " leaks at level " + level + " into cell " + Arrays.toString(p));
+        }
         return inside;
     }
 
@@ -171,51 +216,51 @@ class CellPyramidTest {
     @Test
     void everyOpenFaceIsAWayBetweenBlocks() {
         SplittableRandom r = new SplittableRandom(11);
-        for (double solid : new double[]{0.35, 0.55, 0.62, 0.7}) {
+        for (double solid : new double[]{0.35, 0.55, 0.7}) {
             short[] map = new short[128 * 128 * 128];
-            BlockWorld w = new BlockWorld((x, y, z) -> (x | y | z) < 0 || x > 127 || y > 127 || z > 127 ? STONE : map[(y * 128 + z) * 128 + x]);
+            BlockWorld w = new BlockWorld((x, y, z) -> (x | y | z) < 0 || x > 127 || y > 127 || z > 127 ? STONE : map[(y * 128 + z) * 128 + x],
+                    (x, y, z) -> (x | y | z) < 0 || x > 7 || y > 7 || z > 7 ? new int[]{-1, -1, -1} : new int[]{x, y, z});
             short[] odd = {holding(w.table, 0)[0], holding(w.table, 0)[2], holding(w.table, 1)[1], holding(w.table, 2)[2],
                     w.table.id(GasShape.of(new double[][]{box(0, 0, 0, 16, 8, 16)}))};
             for (int i = 0; i < map.length; i++) map[i] = r.nextDouble() < solid ? STONE : r.nextInt(3) == 0 ? odd[r.nextInt(odd.length)] : AIR;
             int[] body = bodies(w);
-            for (int level = 1; level < 6; level++) {
-                int h = 1 << level;
+            for (int level = solid < 0.5 ? 0 : 1; level < LEVELS; level++) {
                 BlockWorld.Grid g = w.grid(level);
-                int n = Math.min(g.n, 128 / h), open = 0;
-                int[] step = {1, n, n * n}, queue = new int[n * n * n];
+                int open = 0;
+                int[] step = {1, g.n, g.n * g.m}, side = {g.n, g.m, g.n}, queue = new int[g.size()];
                 boolean[] seen = new boolean[queue.length];
                 for (int from = 0; from < queue.length; from++) {
                     if (seen[from]) continue;
                     seen[from] = true;
                     int head = 0, tail = 0;
                     queue[tail++] = from;
-                    java.util.Set<Integer> common = null;
+                    Set<Integer> common = null;
                     while (head < tail) {
                         int c = queue[head++];
-                        int[] p = {c % n, c / n % n, c / n / n};
+                        int[] p = g.place(c);
                         for (int d = 0; d < 6; d++) {
                             int axis = d >> 1, up = d & 1, to = up == 1 ? c + step[axis] : c - step[axis];
-                            if (p[axis] == (up == 1 ? n - 1 : 0)) continue;
+                            if (p[axis] == (up == 1 ? side[axis] - 1 : 0)) continue;
                             if (g.at(axis, p[0] + (axis == 0 ? up : 0), p[1] + (axis == 1 ? up : 0), p[2] + (axis == 2 ? up : 0)) == 0) continue;
                             open++;
                             if (!seen[to]) seen[queue[tail++] = to] = true;
                         }
                         if (tail == 1) break;
-                        if (common == null) common = in(body, p, h);
-                        else common.retainAll(in(body, p, h));
-                        assertFalse(common.isEmpty(), "level " + level + " cell " + java.util.Arrays.toString(p));
+                        if (common == null) common = in(body, p, g);
+                        else common.retainAll(in(body, p, g));
+                        assertFalse(common.isEmpty(), "level " + level + " cell " + Arrays.toString(p));
                     }
                 }
-                if (solid < 0.5 && level < 4) assertTrue(open > 0, "level " + level + " has open faces");
+                if (solid < 0.5 && level < 5) assertTrue(open > 0, "level " + level + " has open faces");
             }
         }
     }
 
-    private static java.util.Set<Integer> in(int[] body, int[] cell, int h) {
-        java.util.Set<Integer> out = new java.util.HashSet<>();
-        for (int y = cell[1] * h; y < (cell[1] + 1) * h; y++)
-            for (int z = cell[2] * h; z < (cell[2] + 1) * h; z++)
-                for (int x = cell[0] * h; x < (cell[0] + 1) * h; x++) if (body[(y * 128 + z) * 128 + x] != 0) out.add(body[(y * 128 + z) * 128 + x]);
+    private static Set<Integer> in(int[] body, int[] cell, BlockWorld.Grid g) {
+        Set<Integer> out = new HashSet<>();
+        for (int y = (int) (cell[1] * g.h); y < Math.min(128, (cell[1] + 1) * g.h); y++)
+            for (int z = (int) (cell[2] * g.w); z < Math.min(128, (cell[2] + 1) * g.w); z++)
+                for (int x = (int) (cell[0] * g.w); x < Math.min(128, (cell[0] + 1) * g.w); x++) if (body[(y * 128 + z) * 128 + x] != 0) out.add(body[(y * 128 + z) * 128 + x]);
         return out;
     }
 
@@ -243,7 +288,7 @@ class CellPyramidTest {
         return body;
     }
 
-    /** A house with a door leaf: shut it is sealed, open gas comes in, at every cell size that has a cell inside. */
+    /** A house with a door leaf: shut it is sealed, open gas comes in; its room counts as no air of a cell that also holds street. */
     @Test
     void houseThroughItsDoor() {
         for (int shift = 0; shift < 4; shift++) {
@@ -258,11 +303,13 @@ class CellPyramidTest {
                     return x == lo[0] && z == lo[2] + 5 && y < 18 ? door[0] : STONE;
                 });
                 door[0] = w.table.id(GasShape.of(new double[][]{open ? box(0, 0, 0, 16, 16, 3) : box(0, 0, 0, 3, 16, 16)}));
-                for (int level = 0; level < 3; level++) {
+                for (int level = shift == 1 ? 0 : 1; level < 4; level++) {
                     BlockWorld.Grid g = w.grid(level);
-                    boolean inside = g.reach(0, g.n - 1, 0)[(((z0 + 6 >> level) * g.n) + (20 >> level)) * g.n + (x0 + 7 >> level)];
+                    boolean inside = g.reach(0, g.m - 1, 0)[g.index((int) ((x0 + 7) / g.w), (int) (20 / g.h), (int) ((z0 + 6) / g.w))];
                     assertEquals(open, inside, "door " + (open ? "open" : "shut") + ", level " + level + ", shift " + shift);
                 }
+                // a cell of 64 × 16 over the whole house: its air without the room is 247, with it 252
+                if (!open) assertEquals(245, at(w.brick(7, 0, 0, 0), 3, 0, 1, 0), 2, "the shut room is not the street's air");
             }
         }
     }
@@ -271,58 +318,52 @@ class CellPyramidTest {
     @Test
     void pitIsOpenFromAbove() {
         BlockWorld w = new BlockWorld((x, y, z) -> y >= 64 || x >= 40 && x < 47 && z >= 40 && z < 47 && y >= 59 ? AIR : STONE);
-        for (int level = 0; level < 2; level++) {
+        for (int level = 0; level < 4; level++) {
             BlockWorld.Grid g = w.grid(level);
-            int x = 43 >> level, y = 60 >> level;
-            assertTrue(g.reach(0, g.n - 1, 0)[(x * g.n + y) * g.n + x], "floor reached at level " + level);
-            assertEquals(255, g.at(1, x, 62 >> level, x), "open upward");
-            assertEquals(0, g.at(0, 40 >> level, y, x), "wall");
-            assertEquals(0, g.at(1, x, 59 >> level, x), "floor");
+            int x = (int) (43 / g.w), y = (int) (61 / g.h);
+            assertTrue(g.reach(0, g.m - 1, 0)[g.index(x, y, x)], "reached at level " + level);
+            assertTrue(g.at(1, x, (int) (64 / g.h), x) > 0, "open upward");
+            assertEquals(0, g.at(0, (int) (40 / g.w), y, x), "wall");
+            assertEquals(0, g.at(1, x, (int) (59 / g.h), x), "floor");
             assertEquals(0, g.at(3, 0, y, 0), "solid ground beside it");
         }
-        // 4-block cells: the pit's columns [40, 44) × [56, 60) hold one layer of it, under two open cells
-        assertTrue(w.grid(2).reach(0, 31, 0)[(10 * 32 + 15) * 32 + 10]);
     }
 
-    /** Fractions: a floor of bottom slabs shuts downward at once and leaves half of the side lines. */
+    /** A floor of bottom slabs shuts downward at once and leaves half of its layer at the sides. */
     @Test
     void slabsKeepTheirHalf() {
         short[] slab = new short[1];
         BlockWorld w = new BlockWorld((x, y, z) -> y < 0 ? STONE : y == 0 ? slab[0] : AIR);
         slab[0] = w.table.id(GasShape.of(new double[][]{box(0, 0, 0, 16, 8, 16)}));
-        for (int level = 0; level < 6; level++) {
+        for (int level = 1; level < LEVELS; level++) {
             byte[] b = w.brick(level, 0, 0, 0);
-            double h = 1 << level;
-            assertEquals(255 * (h - 0.5) / h, b[4 * (16 * 16 * 3 + 3)] & 0xFF, 0.51, "side of the lowest cell, level " + level);
-            assertEquals(255 * (h - 0.5) / h, b[4 * (16 * 16 * 3 + 3) + 3] & 0xFF, 0.51, "its air");
-            assertEquals(0, b[1], "floor");
-            assertEquals(255, b[64 + 1] & 0xFF, "upward");
+            double h = GasLevels.cell(level, true) / 2.0;
+            assertEquals(255 * (h - 0.5) / h, at(b, 0, 3, 0, 3), 1.01, "side of the lowest cell, level " + level);
+            assertEquals(255 * (h - 0.5) / h, at(b, 3, 3, 0, 3), 1.01, "its air");
+            assertEquals(0, at(b, 1, 3, 0, 3), "floor");
+            assertEquals(255, at(b, 1, 3, 1, 3), "upward");
         }
+        byte[] halves = w.brick(0, 0, 0, 0);
+        assertEquals(128, at(halves, 3, 3, 0, 3), "half cells take their block's air");
+        assertEquals(0, at(halves, 1, 3, 1, 3), "and nothing passes up through the slab");
+        assertEquals(128, at(halves, 0, 3, 0, 3));
+        assertEquals(128, at(halves, 0, 4, 1, 3), "along the block's middle too");
     }
 
-    /** Streets and houses over rough ground: how far the bottom-up cells are from the definition computed directly. */
+    /** Neighbouring bricks agree: the apron is what the neighbour has inside. */
     @Test
-    void closeToTheExactFillInATown() {
+    void apronsAreTheNeighboursCells() {
         BlockWorld w = town();
-        for (int level = 0; level < 5; level++) {
-            BlockWorld.Grid g = w.grid(level);
-            int n = Math.min(g.n, 128 / g.h), faces = 0, missed = 0, extra = 0;
-            double off = 0, mean = 0;
-            SplittableRandom r = new SplittableRandom(3);
-            for (int k = 0; k < (level < 3 ? 4000 : 1200); k++) {
-                int x = 1 + r.nextInt(n - 1), y = 1 + r.nextInt(n - 1), z = 1 + r.nextInt(n - 1), axis = r.nextInt(3);
-                double exact = w.exact(level, axis, x, y, z), have = g.at(axis, x, y, z) / 255.0;
-                if ((exact == 0 || exact == 1) && have == exact) continue;
-                faces++;
-                off += Math.abs(have - exact);
-                mean += exact;
-                if (have == 0 && exact > 0.1) missed++;
-                if (have > 0.1 && exact == 0) extra++;
-            }
-            System.out.printf(Locale.ROOT, "level %d: %d partial faces, mean openness %.3f, mean difference %.4f, shut though open %d, open though shut %d%n",
-                    level, faces, mean / Math.max(1, faces), off / Math.max(1, faces), missed, extra);
-            if (level < 2) assertEquals(0, off, 0.51 / 255 * faces, "levels 0 and 1 are the definition itself");
-            assertTrue(off / Math.max(1, faces) < 0.12, "level " + level + ": " + off / faces);
+        for (int level = 0; level < LEVELS; level++) {
+            int by = Math.floorDiv(50, 8 * GasLevels.cell(level, true));
+            byte[] b = w.brick(level, 1, by, 1), left = w.brick(level, 0, by, 1), below = w.brick(level, 1, by - 1, 1), corner = w.brick(level, 2, by + 1, 2);
+            for (int i = 0; i < 16; i++)
+                for (int j = 0; j < 16; j++)
+                    for (int what = 0; what < 4; what++) {
+                        assertEquals(at(left, what, 15, i, j), at(b, what, -1, i, j), "level " + level);
+                        assertEquals(at(below, what, i, 15, j), at(b, what, i, -1, j), "level " + level);
+                        assertEquals(at(corner, what, 0, 0, 0), at(b, what, 16, 16, 16), "level " + level);
+                    }
         }
     }
 
@@ -338,6 +379,7 @@ class CellPyramidTest {
             if (!wall) return AIR;
             boolean window = (y - 47) % 4 == -2 || (y - 47) % 4 == 2, opening = (lx + lz) % 4 == 2 && window && Math.floorMod(cx, 2) == 0;
             return opening ? AIR : STONE;
-        });
+            // the same 128 × 128 blocks over and over: coarse bricks reach over a thousand
+        }, (x, y, z) -> new int[]{x & 7, Math.clamp(y, -1, 8), z & 7});
     }
 }

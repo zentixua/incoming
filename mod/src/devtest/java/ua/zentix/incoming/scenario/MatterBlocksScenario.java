@@ -15,7 +15,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.map.TerrainTiles;
 import ua.zentix.incoming.client.matter.blocks.GasBricks;
-import ua.zentix.incoming.client.matter.blocks.MatterBlocks;
+import ua.zentix.incoming.client.matter.blocks.ClientGas;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -32,7 +32,8 @@ final class MatterBlocksScenario {
     /** Town: houses in a grid over blocks [0, TOWN)², on the sandbox's grass. */
     private static final int TOWN = 288, HOUSE = 16, Y = Sandbox.GROUND;
     private static final long BUDGET = 1_000_000;
-    private static final int[] RAID = {700, 600, 400, 200, 80, 20};
+    private static final int[] RAID = {300, 700, 500, 300, 150, 36, 10, 4};
+    private static final double[] ACROSS = {0.5, 1, 2, 4, 8, 16, 32, 64}, UP = {0.5, 1, 2, 4, 8, 8, 8, 16};
 
     private final List<Runnable> steps = new ArrayList<>();
     private int wait = 60, step, frames, ticks, failures;
@@ -64,19 +65,19 @@ final class MatterBlocksScenario {
         });
         steps.add(() -> pause(40));
         steps.add(() -> {
-            bricks = MatterBlocks.open(level());
+            bricks = ClientGas.open(level());
             log("chunks held to the view edge; far heights: " + TerrainTiles.stats());
         });
         // twice: the first pass warms the JIT, the second is the number
         for (int pass = 0; pass < 2; pass++)
             for (int l = 0; l < GasBricks.LEVELS; l++) {
-                int level = l, count = l < 3 ? 256 : l == 3 ? 64 : l == 4 ? 16 : 4;
-                String name = (pass == 0 ? "cold" : "warm") + " h=" + (1 << l);
+                int level = l, count = l < 4 ? 256 : l == 4 ? 64 : l == 5 ? 16 : l == 6 ? 4 : 1;
+                String name = (pass == 0 ? "cold" : "warm") + " level " + l;
                 steps.add(() -> ask(new int[]{level}, new int[]{count}));
                 steps.add(() -> ready(name));
                 steps.add(this::releaseAll);
             }
-        steps.add(() -> ask(new int[]{0, 1, 2, 3, 4, 5}, RAID));
+        steps.add(() -> ask(new int[]{0, 1, 2, 3, 4, 5, 6, 7}, RAID));
         steps.add(() -> ready("raid of 2000 bricks"));
         steps.add(this::memory);
         steps.add(() -> change("broken wall", "fill 145 " + (Y + 2) + " 144 145 " + (Y + 3) + " 144 air", new BlockPos(145, Y + 2, 144)));
@@ -85,7 +86,7 @@ final class MatterBlocksScenario {
         steps.add(this::releaseAll);
         steps.add(this::far);
         steps.add(() -> {
-            MatterBlocks.close();
+            ClientGas.close();
             log(failures == 0 ? "RESULT PASS" : "RESULT FAIL " + failures);
             Minecraft.getInstance().stop();
         });
@@ -126,7 +127,8 @@ final class MatterBlocksScenario {
     private void frame(RenderLevelStageEvent e) {
         if (bricks == null || e.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
         var eye = e.getCamera().getPosition();
-        MatterBlocks.update(eye.x, eye.y, eye.z, BUDGET, b -> {});
+        bricks.take(b -> {});
+        ClientGas.read(eye.x, eye.y, eye.z, BUDGET);
         frames++;
     }
 
@@ -136,12 +138,12 @@ final class MatterBlocksScenario {
         frames = ticks = 0;
         since = System.nanoTime();
         for (int i = 0; i < levels.length; i++) {
-            int level = levels[i], side = 16 << level;
+            int level = levels[i], side = (int) (16 * ACROSS[level]), high = (int) (16 * UP[level]);
             List<int[]> all = new ArrayList<>();
             for (int x = -4; x < 22; x++)
                 for (int z = -4; z < 22; z++)
-                    for (int y = Math.floorDiv(Y - 32, side); y <= Math.floorDiv(Y + 40, side); y++) {
-                        int bx = level < 2 ? x : x - 9 + Math.floorDiv(144, side), bz = level < 2 ? z : z - 9 + Math.floorDiv(144, side);
+                    for (int y = Math.floorDiv(Y - 32, high); y <= Math.floorDiv(Y + 40, high); y++) {
+                        int bx = x - 9 + Math.floorDiv(144, side), bz = z - 9 + Math.floorDiv(144, side);
                         all.add(new int[]{bx, y, bz});
                     }
             all.sort(java.util.Comparator.comparingDouble(b -> Math.hypot((b[0] + 0.5) * side - 144, (b[2] + 0.5) * side - 144)));
@@ -198,12 +200,12 @@ final class MatterBlocksScenario {
             for (int l = 0; l < GasBricks.LEVELS; l++) {
                 if (after[l] < 0 && over(l, at).version() > versions[l]) after[l] = ticks - seen[0];
                 // coarse cells may come out the same: only the fine levels must change
-                all &= after[l] >= 0 || l > 1;
+                all &= after[l] >= 0 || l > 2;
             }
             if (!all && ticks - seen[0] < 100) return false;
             if (!all) return fail(name + ": no new bytes");
             if (bricks.pending() > 0) return false;
-            log(String.format(Locale.ROOT, "%s: new bytes after ticks by level %s (−1: same bytes) in %d frames; all settled in %.0f ms; h=1 cell openness x y z air %s -> %s; %s",
+            log(String.format(Locale.ROOT, "%s: new bytes after ticks by level %s (−1: same bytes) in %d frames; all settled in %.0f ms; level 1 cell openness x y z air %s -> %s; %s",
                     name, java.util.Arrays.toString(after), frames - seen[1], (System.nanoTime() - from[0]) / 1e6, was, openness(at), bricks.stats().describe()));
             if (was.equals(openness(at))) return fail(name + ": openness did not change");
             return true;
@@ -217,13 +219,13 @@ final class MatterBlocksScenario {
     }
 
     private GasBricks.Brick over(int level, BlockPos at) {
-        int s = 4 + level;
-        return bricks.ask(level, at.getX() >> s, at.getY() >> s, at.getZ() >> s);
+        double side = 16 * ACROSS[level], high = 16 * UP[level];
+        return bricks.ask(level, (int) Math.floor(at.getX() / side), (int) Math.floor(at.getY() / high), (int) Math.floor(at.getZ() / side));
     }
 
     private String openness(BlockPos at) {
-        byte[] c = over(0, at).cells();
-        int i = 4 * (((at.getZ() & 15) << 4 | at.getY() & 15) << 4 | at.getX() & 15);
+        byte[] c = over(1, at).cells();
+        int i = 4 * ((((at.getZ() & 15) + 1) * 18 + (at.getY() & 15) + 1) * 18 + (at.getX() & 15) + 1);
         return (c[i] & 255) + " " + (c[i + 1] & 255) + " " + (c[i + 2] & 255) + " " + (c[i + 3] & 255);
     }
 

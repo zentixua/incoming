@@ -12,7 +12,7 @@ final class ShapeTable {
     private final Map<GasShape, Short> ids = new HashMap<>();
     /** Six half-block line masks per shape: −x, +x, −y, +y, −z, +z. */
     private short[] lines = new short[6 * 64];
-    private int[] air = new int[64], body = new int[64];
+    private int[] body = new int[64];
 
     ShapeTable() {
         id(GasShape.OPEN);
@@ -25,9 +25,8 @@ final class ShapeTable {
         int n = ids.size();
         // more shapes than any pack has: open air, as everything unknown
         if (n == LIMIT) return OPEN;
-        if (n == air.length) {
+        if (n == body.length) {
             lines = Arrays.copyOf(lines, lines.length * 2);
-            air = Arrays.copyOf(air, n * 2);
             body = Arrays.copyOf(body, n * 2);
         }
         lines[n * 6] = s.minusX();
@@ -36,7 +35,6 @@ final class ShapeTable {
         lines[n * 6 + 3] = s.plusY();
         lines[n * 6 + 4] = s.minusZ();
         lines[n * 6 + 5] = s.plusZ();
-        air[n] = s.air();
         body[n] = s.body();
         ids.put(s, (short) n);
         return (short) n;
@@ -44,10 +42,6 @@ final class ShapeTable {
 
     short[] lines() {
         return lines;
-    }
-
-    int air(short id) {
-        return air[id & 0xFFFF];
     }
 
     int body(short id) {

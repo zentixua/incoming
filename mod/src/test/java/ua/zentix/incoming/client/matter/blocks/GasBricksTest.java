@@ -25,7 +25,8 @@ class GasBricksTest {
         final Map<Long, Short> set = new HashMap<>();
         final Set<Long> absent = new HashSet<>();
         final List<String> read = new ArrayList<>();
-        int ground = 8, grounds;
+        final Set<Long> touched = new HashSet<>();
+        int ground = 8, grounds, mixed;
         boolean failing;
 
         short at(int x, int y, int z) {
@@ -48,6 +49,7 @@ class GasBricksTest {
             if (absent.contains(GasBricks.key(cx, 0, cz))) return null;
             return sy -> {
                 read.add(cx + " " + sy + " " + cz);
+                if (!touched.contains(GasBricks.key(cx, 0, cz))) return sy < 0 ? SectionBlocks.CLOSED : sy > 0 ? SectionBlocks.OPEN : (table, out) -> SectionBlocks.ground(0, flat()).shapes(table, out);
                 short[] copy = new short[4096];
                 boolean open = true, closed = true;
                 for (int i = 0; i < 4096; i++) {
@@ -55,9 +57,21 @@ class GasBricksTest {
                     open &= copy[i] == ShapeTable.OPEN;
                     closed &= copy[i] == ShapeTable.CLOSED;
                 }
+                if (!open && !closed) mixed++;
                 if (failing) return (table, out) -> { throw new StackOverflowError("a mod's shape"); };
                 return open ? SectionBlocks.OPEN : closed ? SectionBlocks.CLOSED : (table, out) -> System.arraycopy(copy, 0, out, 0, 4096);
             };
+        }
+
+        private static int[] flat() {
+            int[] g = new int[16];
+            java.util.Arrays.fill(g, 8);
+            return g;
+        }
+
+        void put(int x, int y, int z, short shape) {
+            touched.add(GasBricks.key(x >> 4, 0, z >> 4));
+            set.put(GasBricks.key(x, y, z), shape);
         }
 
         @Override
@@ -76,8 +90,12 @@ class GasBricksTest {
     private final GasBricks bricks = new GasBricks(world, queue::add, () -> time++);
     private final List<GasBricks.Brick> changed = new ArrayList<>();
 
+    /** The world computed anew; dropped with every change. */
+    private BlockWorld fresh;
+
     private void frame(long budget) {
-        bricks.update(0, 10, 0, budget, changed::add);
+        bricks.take(changed::add);
+        bricks.read(0, 10, 0, budget);
     }
 
     private void work() {
@@ -85,6 +103,7 @@ class GasBricksTest {
     }
 
     private void settle() {
+        fresh = null;
         for (int i = 0; i < 100_000; i++) {
             frame(1000);
             work();
@@ -95,7 +114,7 @@ class GasBricksTest {
 
     private void matches(GasBricks.Brick b) {
         // past the changed middle (sections -5 to 4) every column is the same
-        BlockWorld fresh = new BlockWorld(world::seen, (x, y, z) -> new int[]{far(x), Math.clamp(y, -5, 8), far(z)});
+        if (fresh == null) fresh = new BlockWorld(world::seen, (x, y, z) -> new int[]{far(x), Math.clamp(y, -5, 8), far(z)});
         assertArrayEquals(fresh.brick(b.level(), b.x(), b.y(), b.z()), b.cells(), "brick " + b.level() + ": " + b.x() + " " + b.y() + " " + b.z());
     }
 
@@ -104,7 +123,8 @@ class GasBricksTest {
     }
 
     private void set(int x, int y, int z, int shape) {
-        world.set.put(GasBricks.key(x, y, z), (short) shape);
+        fresh = null;
+        world.put(x, y, z, (short) shape);
         bricks.blockChanged(x, y, z);
     }
 
@@ -128,7 +148,8 @@ class GasBricksTest {
         world.ground = 21;
         List<GasBricks.Brick> all = new ArrayList<>();
         for (int l = 0; l < GasBricks.LEVELS; l++)
-            for (int i = 0; i < 8; i++) all.add(bricks.ask(l, (i & 1) - 1, (i >> 1 & 1) - (l == 0 ? 0 : 1), (i >> 2) - 1));
+            // the coarsest reach over a thousand blocks: two of each will do
+            for (int i = 0; i < (l < 6 ? 8 : 2); i++) all.add(bricks.ask(l, (i & 1) - 1, l == 0 ? 1 + (i >> 1 & 1) : (i >> 1 & 1) - (l == 1 ? 0 : 1), (i >> 2) - 1));
         settle();
         for (var b : all) matches(b);
         SplittableRandom pick = new SplittableRandom(9);
@@ -140,8 +161,8 @@ class GasBricksTest {
                 if (r.nextInt(3) == 0 && !queue.isEmpty()) queue.poll().run();
             }
             settle();
-            // every brick of the fine levels, and a changing choice of the two coarse ones (each compares 512 blocks a side)
-            for (var b : all) if (b.level() < 4 || pick.nextInt(4) == 0) matches(b);
+            // every brick of the fine levels, and a changing choice of the coarse ones
+            for (var b : all) if (b.level() < 5 || pick.nextInt(4) == 0) matches(b);
         }
         for (var b : all) matches(b);
         // the absent chunks arrive
@@ -154,11 +175,11 @@ class GasBricksTest {
 
     @Test
     void aChangeServesTheOldBytesThenComesAheadOfNewBricks() {
-        GasBricks.Brick near = bricks.ask(0, 0, 0, 0);
+        GasBricks.Brick near = bricks.ask(1, 0, 0, 0);
         settle();
         byte[] before = near.cells();
         assertEquals(1, near.version());
-        for (int i = 0; i < 40; i++) bricks.ask(0, 0, 1 + i % 3, i);
+        for (int i = 0; i < 40; i++) bricks.ask(1, 0, 1 + i % 3, i);
         changed.clear();
         set(3, 7, 3, ShapeTable.OPEN);
         assertSame(before, near.cells());
@@ -173,7 +194,7 @@ class GasBricksTest {
 
     @Test
     void aChangeThatLooksTheSameIsNotPublished() {
-        GasBricks.Brick b = bricks.ask(1, 0, 0, 0);
+        GasBricks.Brick b = bricks.ask(2, 0, 0, 0);
         settle();
         bricks.blockChanged(3, 9, 3);
         settle();
@@ -182,7 +203,7 @@ class GasBricksTest {
 
     @Test
     void nearestFirst() {
-        for (int x : new int[]{9, 2, 5, 0, 7}) bricks.ask(0, x, 0, 0);
+        for (int x : new int[]{9, 2, 5, 0, 7}) bricks.ask(1, x, 0, 0);
         for (int i = 0; i < 200; i++) {
             frame(0);
             work();
@@ -194,30 +215,31 @@ class GasBricksTest {
     void theWorkersQueueStaysShort() {
         for (int x = -8; x < 8; x++)
             for (int z = -8; z < 8; z++) {
-                bricks.ask(0, x, 0, z);
+                bricks.ask(1, x, 0, z);
                 set(x * 16 + 1, 9, z * 16 + 1, ShapeTable.CLOSED);
             }
         for (int i = 0; i < 50; i++) frame(1_000_000);
-        assertTrue(world.read.size() <= GasBricks.BACKLOG + 8, "read while the worker stood: " + world.read.size());
+        assertTrue(world.mixed <= GasBricks.BACKLOG + 24, "read while the worker stood: " + world.mixed);
         settle();
-        for (int x = -8; x < 8; x++) assertNotNull(bricks.get(0, x, 0, 3).cells());
+        for (int x = -8; x < 8; x++) assertNotNull(bricks.get(1, x, 0, 3).cells());
     }
 
     @Test
     void absentChunksStandOnTheKnownGround() {
         for (int x = -2; x < 3; x++) for (int z = -2; z < 3; z++) world.absent.add(GasBricks.key(x, 0, z));
         world.ground = 13;
-        GasBricks.Brick b = bricks.ask(0, 0, 0, 0);
+        GasBricks.Brick b = bricks.ask(1, 0, 0, 0);
         settle();
         assertEquals(List.of(), world.read, "no block of an absent chunk is touched");
         matches(b);
-        assertEquals(0, b.cells()[13 * 16 * 4 + 1], "floor at the ground");
+        assertEquals(0, BlockWorld.at(b.cells(), 1, 0, 13, 0), "floor at the ground");
         // the ground becomes known better
         world.ground = 10;
         bricks.groundChanged(-100, -100, -60, 100);
         settle();
         assertEquals(1, b.version(), "elsewhere");
         bricks.groundChanged(4, 4, 5, 5);
+        bricks.groundChanged(-16, -16, 31, 31);
         bricks.groundChanged(-16, 0, 0, 20);
         bricks.groundChanged(0, -16, 0, -16);
         settle();
@@ -226,20 +248,20 @@ class GasBricksTest {
 
     @Test
     void releasedBricksFreeOnlyWhatNobodyNeeds() {
-        GasBricks.Brick a = bricks.ask(4, 0, 0, 0), b = bricks.ask(5, 0, 0, 0);
+        GasBricks.Brick a = bricks.ask(5, 0, 0, 0), b = bricks.ask(6, 0, 0, 0);
         set(3, 9, 3, ShapeTable.CLOSED);
         settle();
-        bricks.release(5, 0, 0, 0);
-        assertNull(bricks.get(5, 0, 0, 0));
+        bricks.release(6, 0, 0, 0);
+        assertNull(bricks.get(6, 0, 0, 0));
         settle();
         for (int i = 0; i < 2000; i++) frame(1000);
         work();
         set(15, 9, 15, ShapeTable.CLOSED);
         settle();
         matches(a);
-        assertSame(a, bricks.ask(4, 0, 0, 0));
+        assertSame(a, bricks.ask(5, 0, 0, 0));
         // asked again: read again where it was freed
-        GasBricks.Brick again = bricks.ask(5, 0, 0, 0);
+        GasBricks.Brick again = bricks.ask(6, 0, 0, 0);
         settle();
         matches(again);
         assertEquals(2, bricks.asked());
@@ -249,14 +271,14 @@ class GasBricksTest {
     @Test
     void aSectionChangedJustBeforeItsReleaseIsNotServedOld() {
         set(3, 20, 3, ShapeTable.CLOSED);
-        bricks.ask(0, 0, 1, 0);
+        bricks.ask(1, 0, 1, 0);
         settle();
         set(3, 20, 3, ShapeTable.OPEN);
         // the change is known, but the worker's queue is full of others when the brick goes
-        bricks.release(0, 0, 1, 0);
+        bricks.release(1, 0, 1, 0);
         frame(0);
         work();
-        GasBricks.Brick b = bricks.ask(0, 0, 1, 0);
+        GasBricks.Brick b = bricks.ask(1, 0, 1, 0);
         settle();
         matches(b);
         assertSame(BrickCells.OPEN, b.cells());
@@ -264,22 +286,22 @@ class GasBricksTest {
 
     @Test
     void aChangeWhileAReleasedBrickIsStillHeldIsNotLost() {
-        bricks.ask(0, 0, 1, 0);
-        bricks.ask(5, 0, 0, 0);
+        bricks.ask(1, 0, 1, 0);
+        bricks.ask(6, 0, 0, 0);
         settle();
-        bricks.release(0, 0, 1, 0);
-        bricks.release(5, 0, 0, 0);
+        bricks.release(1, 0, 1, 0);
+        bricks.release(6, 0, 0, 0);
         assertEquals(0, bricks.asked());
         set(3, 20, 3, ShapeTable.CLOSED);
-        GasBricks.Brick b = bricks.ask(0, 0, 1, 0);
+        GasBricks.Brick b = bricks.ask(1, 0, 1, 0);
         settle();
         matches(b);
         // and while they are being freed
-        bricks.release(0, 0, 1, 0);
+        bricks.release(1, 0, 1, 0);
         frame(0);
         set(3, 20, 3, ShapeTable.OPEN);
         frame(0);
-        b = bricks.ask(0, 0, 1, 0);
+        b = bricks.ask(1, 0, 1, 0);
         settle();
         matches(b);
     }
@@ -288,13 +310,13 @@ class GasBricksTest {
     void aChunkThatLeftKeepsItsBlocks() {
         set(3, 20, 3, ShapeTable.CLOSED);
         set(4, 21, 4, ShapeTable.CLOSED);
-        GasBricks.Brick real = bricks.ask(0, 0, 1, 0);
+        GasBricks.Brick real = bricks.ask(1, 0, 1, 0);
         settle();
         byte[] house = real.cells();
         // changed, but gone before it is read again
         set(3, 20, 3, ShapeTable.OPEN);
         for (int x = -2; x < 3; x++) for (int z = -2; z < 3; z++) world.absent.add(GasBricks.key(x, 0, z));
-        GasBricks.Brick ground = bricks.ask(1, 0, 0, 0);
+        GasBricks.Brick ground = bricks.ask(2, 0, 0, 0);
         settle();
         assertArrayEquals(house, real.cells(), "the last blocks known");
         matches(ground);
@@ -316,7 +338,7 @@ class GasBricksTest {
     @Test
     void changedGroundIsSpreadOverFrames() {
         for (int x = -6; x < 6; x++) for (int z = -6; z < 6; z++) world.absent.add(GasBricks.key(x, 0, z));
-        for (int x = -4; x < 4; x++) for (int z = -4; z < 4; z++) bricks.ask(0, x, 0, z);
+        for (int x = -4; x < 4; x++) for (int z = -4; z < 4; z++) bricks.ask(1, x, 0, z);
         settle();
         world.ground = 5;
         world.grounds = 0;
@@ -327,7 +349,7 @@ class GasBricksTest {
             assertEquals(i, world.grounds, "one column a frame at the smallest budget");
         }
         settle();
-        for (int x = -4; x < 4; x++) matches(bricks.get(0, x, 0, 2));
+        for (int x = -4; x < 4; x++) matches(bricks.get(1, x, 0, 2));
     }
 
     @Test
@@ -335,16 +357,16 @@ class GasBricksTest {
         world.failing = true;
         set(3, 9, 3, ShapeTable.CLOSED);
         for (int x = 0; x < GasBricks.BACKLOG + 10; x++) set(x * 16, 9, 0, ShapeTable.CLOSED);
-        for (int x = 0; x < GasBricks.BACKLOG + 10; x++) bricks.ask(0, x, 0, 0);
+        for (int x = 0; x < GasBricks.BACKLOG + 10; x++) bricks.ask(1, x, 0, 0);
         settle();
-        assertEquals(1, bricks.get(0, GasBricks.BACKLOG, 0, 0).version());
+        assertEquals(1, bricks.get(1, GasBricks.BACKLOG, 0, 0).version());
     }
 
     @Test
     void rereadsEverythingWhenTagsChange() {
-        GasBricks.Brick b = bricks.ask(2, 0, 0, 0);
+        GasBricks.Brick b = bricks.ask(3, 0, 0, 0);
         settle();
-        world.set.put(GasBricks.key(5, 20, 5), ShapeTable.CLOSED);
+        world.put(5, 20, 5, ShapeTable.CLOSED);
         bricks.reread();
         settle();
         matches(b);

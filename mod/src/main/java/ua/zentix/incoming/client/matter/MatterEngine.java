@@ -210,6 +210,7 @@ public final class MatterEngine {
         for (Release s : now) room(s);
         waves.room(this, time, time + dt);
         settle();
+        blocks.reread((l, x, y, z) -> { Brick b = grid.get(l, x, y, z); if (b != null) open(b); });
         if (total == 0) { time += dt; return; }
         frame(dt);
         upload(now);
@@ -333,11 +334,7 @@ public final class MatterEngine {
         for (int i = 0; i < old; i++) if (pageNew[was[i]] == 0) { page(was[i], (short) 0); pageOld[was[i]] = 0; }
         for (int i = 0; i < seen; i++) { if (pageOld[now[i]] != slot[i]) { page(now[i], slot[i]); pageOld[now[i]] = slot[i]; } pageNew[now[i]] = 0; }
         pagesAt = now; pagesUsed = seen;
-        for (Brick b : grid.fresh) {
-            open.clear(); blocks.fill(b.level, b.x, b.y, b.z, open); open.clear();
-            GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, a);
-            GL12C.glTexSubImage3D(GL12C.GL_TEXTURE_3D, 0, b.slot % ax * PAD, b.slot / ax % ay * PAD, b.slot / (ax * ay) * PAD, PAD, PAD, PAD, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, open);
-        }
+        for (Brick b : grid.fresh) open(b);
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 0, bricks); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, spare);
         birth.use(); birth.f4("WIND", law.windX, law.ground, law.windZ, law.windHeight); birth.i("OFS", 0);
         MatterGl.read(1, a);
@@ -351,6 +348,13 @@ public final class MatterEngine {
             picture.born(n);
         }
         grid.settle();
+    }
+
+    /** Uploads what the blocks of a brick let through. */
+    private void open(Brick b) {
+        open.clear(); blocks.fill(b.level, b.x, b.y, b.z, open); open.clear();
+        GL11C.glPixelStorei(GL11C.GL_UNPACK_ALIGNMENT, 1); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, a);
+        GL12C.glTexSubImage3D(GL12C.GL_TEXTURE_3D, 0, b.slot % ax * PAD, b.slot / ax % ay * PAD, b.slot / (ax * ay) * PAD, PAD, PAD, PAD, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, open);
     }
 
     private int[] pagesAt = {};
