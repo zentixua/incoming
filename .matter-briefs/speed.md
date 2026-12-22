@@ -1,13 +1,15 @@
-# Mission: matter-speed
-Budget: time 10h, cpu 12h, gpu 300m
+# matter-speed, cloud part
+Budget: time 10h, cpu 12h, gpu 60m
+
+This continues PR #989 (branch `claude/matter-speed`), begun on the laptop. Read its description, comments and commits first, and go on in that branch and PR.
 
 ## Goal
-Make the volumetric matter engine of Incoming fast enough for the game on Artem's RTX 4060 Laptop, with the picture kept. Artem, 22.12: smoke must have a justified frame cost, far cheaper than near, and hundreds of strikes must work. He gave the laptop's GPU to this work (22.12 11:22 UTC, translated): "work, the laptop is yours, it is your turn, you can work calmly", and asked for the deep-debug method. Follow the `deep-debug` skill: real time per pass first, the cause named with a number, then the fix, before and after on the same rig.
+Make the volumetric matter engine of Incoming fast enough for the game on Artem's RTX 4060 Laptop, with the picture kept. Artem, 22.12: smoke must have a justified frame cost, far cheaper than near, and hundreds of strikes must work. Artem, 22.12 12:24 UTC (translated): "work in the cloud, use the laptop only when necessary"; another project of his uses the same card with equal right. He asked for the deep-debug method. Follow the `deep-debug` skill: real time per pass first, the cause named with a number, then the fix, before and after on the same rig.
 
 ## Where things are
-- Repo zentixua/incoming. Integration branch `origin/claude/project-thread-rq987c`; your worktree /mnt/data/projects/wt-matter-speed, branch `claude/matter-speed` from it. Draft PR into the integration branch, never into main. Merge the integration branch in when it moves: a large deletion of old smoke models (#987) is on its way.
+- Repo zentixua/incoming. Integration branch `origin/claude/project-thread-rq987c`; your branch `claude/matter-speed`. Its PR goes into the integration branch, never into main. Merge the integration branch in when it moves: a large deletion of old smoke models (#987) is on its way.
 - Read first: .claude/rules/matter.md, docs/design/matter-engine.md, docs/design/matter/*.md. Code: client/matter/*, shaders/matter/*. Lab: tools/matter_lab/run.sh, LabScenes.java in src/devtest.
-- Prepared bench: /mnt/data/projects/wt-matter-bench (153c99511), job script and logs in mod/run/matter-bench. Keep it as the baseline and do not change it.
+- The baseline of 153c99511 is below; its raw logs are on the laptop.
 
 ## Baseline, 22.12, lab at 2560x1440, slots=1024, wall clock around glFinish
 Means without the shader-compile second (step / picture / light, ms; bricks in use):
@@ -29,9 +31,9 @@ Check current published guidance on compute and volume rendering instead of rely
 ## Limits
 - Keep: conservation, walls and closed rooms, no seam between levels, joiner agreement, no grain, bands, lumps, flicker or pops. A change that only reorders work: prove equality on the lab's state within the rounding of `grain`. A change to the solution or the picture: frames at the same second before and after, near, inside, far and turning; look at them yourself.
 - Works for AMD too: tools/amd_shader_check.py and llvmpipe stay green.
-- GPU only through the usual lease (tools/laptop_job.sh --gpu --wait); if Artem starts his game, wait. Do not touch alexey-search, lab.service or its PAUZA file: Artem controls them. No reboot. On an Xid or a dead nvidia-smi stop GPU work and report.
+- You have no GPU here. Do everything that needs none: code, equality and conservation checks, fetch and dispatch counts, frames on llvmpipe, AMD compiler. When a set of changes is worth measuring, post one comment beginning `BENCH` with the commit, the exact commands, what each answers, and the expected GPU minutes (10 at most a batch). The lead runs it on the laptop when the card is free and posts the numbers; go on with other work meanwhile.
 - Other files in work: claude3 (#987) deletes old models and does sources; claude2 (#988) does the joiner and walls. You own MatterEngine, MatterPicture, MatterCost and the solver and picture shaders; tell them on their PRs if you need theirs.
 - No merge to main, no release, nothing public beyond the PR, nothing deleted that you did not create. No paid resources. Game terms in all text; no model identifiers in code or PR text except the commit trailer.
 
 ## Report
-PR comments at real milestones: a table before/after per scene and pass, from GPU timer queries (add them to the lab's bench). One independent review by a fresh session, then a final comment that begins with DONE: numbers per scene, what was traded, what is left, and whether the GPU is still needed. Then the lead merges.
+PR comments at real milestones: a table before/after per scene and pass, from GPU timer queries (add them to the lab's bench). One independent review by a fresh session, then a final comment that begins with DONE: numbers per scene, what was traded, what is left, and what still needs the GPU. Then the lead merges.
