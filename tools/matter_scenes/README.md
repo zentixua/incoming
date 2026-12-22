@@ -21,6 +21,8 @@ and look at the sheets as they appear. To compare trees, copy a label folder fro
 - **Judging.** Put the sheet beside footage of the same kind of event, not beside an earlier version. Stills show shape,
   colour, seams and what the walls do; flicker, crawl and abrupt appearance need `--clip` and
   `tools/clip_metrics.py`.
+- **What repeats.** Two runs of one tree give the same picture from about 2 s on; before that a frame may come 0.1–0.2 s
+  late (its real second is on the sheet) and the fireball looks different. Vanilla's sky clouds never repeat.
 - **Nuclear scenes** (`heavy`) load the server for good: play one view per sandbox start, by name, with `INCOMING_SOFT_HEAP=4g` in the
   cloud.
 - **Not here:** frame cost (`tools/stand/` on a real GPU; software rendering says nothing about it), views under a shader

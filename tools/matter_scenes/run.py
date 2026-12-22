@@ -31,6 +31,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SANDBOX = ROOT / "tools" / "sandbox.sh"
 FX_OUT = ROOT / "mod" / "run" / "sandbox" / "fx" / "out"
 OUT = ROOT / "mod" / "run" / "matter_scenes"
+LOST_TICKS = 40
 # every view starts from the same state, whatever ran before it
 RESET = ["clear", "turn 0", "zoom 1", "track off", "later off", "rejoin off", "weather clear", "air standard", "scenery grass"]
 
@@ -139,7 +140,9 @@ def main() -> int:
         if ok:
             shutil.copytree(FX_OUT / shot, dest)
             got = frames(dest)
-            ok = len(got) == len(at)
+            # clouds age by the world's clock, as the frames' seconds do; particles age by client ticks and lack the lost ones
+            lost = max((abs(f["lost"]) for f in json.loads((dest / "capture.json").read_text())["frames"]), default=0)
+            ok = len(got) == len(at) and lost <= LOST_TICKS
             if a.clip:
                 listing = dest / "frames.txt"
                 listing.write_text("".join(f"file '{p}'\nduration {1 / fps}\n" for _, p in got))
@@ -151,7 +154,7 @@ def main() -> int:
         rec = {"scene": name, "view": vname, "ok": ok, "seconds": round(time.time() - t0, 1), "setup": setup, "effect": scene["effect"],
                "cam": view["cam"], "at": at}
         if not ok:
-            rec["tail"] = (r.stdout + r.stderr)[-600:]
+            rec["tail"] = (f"client lost {lost} ticks; " if r.returncode == 0 else "") + (r.stdout + r.stderr)[-600:]
         with open(base / "run.jsonl", "a") as f:
             f.write(json.dumps(rec) + "\n")
         print(f"{name}/{vname}: {'ok' if ok else 'FAILED ' + rec['tail']} ({rec['seconds']} s)", flush=True)

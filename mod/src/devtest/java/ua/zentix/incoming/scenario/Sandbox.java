@@ -162,6 +162,11 @@ final class Sandbox {
     }
     /** Seconds before a due frame from which the CPU renderer's world is slowed ({@link #paceFrame}). */
     private static final double PACE_LEAD = 2;
+    /**
+     * Far from the next frame: at most 8 ticks a frame. The client runs at most 10 a frame and drops the rest, while the
+     * server's time packets carry its game time on: clouds and fronts then ran seconds ahead of the frames' seconds.
+     */
+    private static final double FAR_FRAMES_PER_TICK = 1 / 8.0;
     /** Rate from arming to the first measured frames (≈ 2 frames per tick at 4 frames/s, the smoke-filled llvmpipe rate). */
     private static final double SOFT_START_RATE = 2;
     private double paceRate = 20, paceFrameS;
@@ -237,6 +242,9 @@ final class Sandbox {
     private Pending pending;
     /** Tick the effect started (−1 — none) and a snapshot. */
     private int effectTick = -1;
+    /** World game time less {@link #tick}, and the client ticks lost to it since the effect's start ({@link #followWorld}). */
+    private long gameOffset;
+    private int lost;
     @Nullable
     private Capture armed, capture;
 
@@ -391,6 +399,7 @@ final class Sandbox {
             write(dir.resolve("ready"), String.format(Locale.ROOT, "%.1f", up));
         }
         try {
+            followWorld();
             rejoinDue();
             laterDue();
             ArrivalScene.tick();
@@ -1132,6 +1141,8 @@ final class Sandbox {
         pending = null;
         clock = "effect start";
         effectTick = at;
+        gameOffset = Minecraft.getInstance().level.getGameTime() - tick;
+        lost = 0;
         Incoming.LOG.info("SANDBOX effect {} at {} tick {} (now {}) audio {}", pendingCmd, xyz(site), at, tick, audioBytes());
         capture = armed;
         armed = null;
@@ -1812,7 +1823,7 @@ final class Sandbox {
         if ((tick - effectTick + partial) / 20.0 < t - 1e-4 || !fullSize(mc)) {
             // far from the next frame the world runs at full rate: pacing a whole 130 s take on llvmpipe (1–3 frames/s
             // with a mushroom in view) stretches it to tens of minutes; the last PACE_LEAD seconds settle the rate
-            if (effectTick + Math.round(t * 20) - tick > PACE_LEAD * 20) pace(20);
+            if (effectTick + Math.round(t * 20) - tick > PACE_LEAD * 20) paceFrame(FAR_FRAMES_PER_TICK);
             else paceFrame();
             return;
         }
@@ -1828,7 +1839,8 @@ final class Sandbox {
         } catch (IOException ex) {
             Incoming.LOG.error("SANDBOX frame {} not written", to, ex);
         }
-        cap.frames.add(String.format(Locale.ROOT, "{\"t\": %.2f, \"age\": %.3f, \"file\": \"%s\", \"fps\": %d}", t, age, file, mc.getFps()));
+        cap.frames.add(String.format(Locale.ROOT, "{\"t\": %.2f, \"age\": %.3f, \"lost\": %d, \"file\": \"%s\", \"fps\": %d}", t, age,
+                lost, file, mc.getFps()));
         Incoming.LOG.info("SANDBOX shot {} age {} s (t = 0 at {}) fps {} day time {}; layer: {}; smoke: {}; flight: {}; air: {}; pall: {}; sources: {}", file, String.format(Locale.ROOT, "%.3f", age), clock, mc.getFps(),
                 mc.level.getDayTime() % 24000,
                 ua.zentix.incoming.client.fx.layer.FxLayer.describeTiming(), ua.zentix.incoming.client.far.FarRenderer.describeSmoke(),
@@ -1846,12 +1858,16 @@ final class Sandbox {
      * are the same, only wall time stretches. GPU renderers are left at 20 ticks/s.
      */
     private void paceFrame() {
+        paceFrame(Boolean.TRUE.equals(soft) ? FRAMES_PER_TICK : GPU_FRAMES_PER_TICK);
+    }
+
+    private void paceFrame(double framesPerTick) {
         if (!paced()) return;
         long now = System.nanoTime();
         if (paceLast != 0) {
             double frame = (now - paceLast) / 1e9;
             paceFrameS = paceFrameS == 0 ? frame : paceFrameS * 0.7 + frame * 0.3;
-            pace(1 / ((Boolean.TRUE.equals(soft) ? FRAMES_PER_TICK : GPU_FRAMES_PER_TICK) * paceFrameS));
+            pace(1 / (framesPerTick * paceFrameS));
         }
         paceLast = now;
     }
@@ -1952,6 +1968,25 @@ final class Sandbox {
             // a breach toward the point between the door and the north window: 3 wide (z −4..−2), 3 high from the room floor
             server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", x0, GROUND + 2, s.getZ() - 4, x0, GROUND + 4, s.getZ() - 2));
         }
+    }
+
+    /**
+     * The effect's clock follows the world's: a client that stalls (first use of a shader on llvmpipe) drops its ticks, then the
+     * server's time packet moves its game time on, and clouds and fronts, aged by game time, would run ahead of the frames'
+     * seconds. Jumps of ten seconds and more are commands ({@code air}), not stalls.
+     */
+    private void followWorld() {
+        if (effectTick < 0) return;
+        long now = Minecraft.getInstance().level.getGameTime() - tick;
+        int d = (int) Math.max(-200, Math.min(200, now - gameOffset));
+        gameOffset = now;
+        if (d == 0 || Math.abs(d) == 200) return;
+        int was = effectTick;
+        effectTick -= d;
+        lost += d;
+        // what this effect already did stays done
+        for (Later l : laters) if (l.done == was) l.done = effectTick;
+        if (rejoinDone == was) rejoinDone = effectTick;
     }
 
     /** {@code later}: sets each armed box once per effect at its second; the blocks stay until {@code later off}. */
