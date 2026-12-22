@@ -209,5 +209,5 @@ final class MatterGl {
     /** The watch in force; null in the game. */
     static @org.jetbrains.annotations.Nullable Watch watch;
 
-    static void mark(@org.jetbrains.annotations.Nullable String pass) { if (watch != null) watch.mark(pass); }
+    static void mark(@org.jetbrains.annotations.Nullable String pass) { MatterCalls.mark(pass); if (watch != null) watch.mark(pass); }
 }

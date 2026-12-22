@@ -321,14 +321,14 @@ public final class MatterEngine {
      * whole: the passes go through the other copy and two volumes that only the velocity needs.
      */
     private void matter(float dt, List<Release> now) {
-        listen(dt); grid.pass(); budget();
+        MatterCalls.mark(null); listen(dt); MatterCalls.mark("listen"); grid.pass(); budget();
         for (Release s : now) room(s);
-        waves.room(this, time, time + dt, blocks);
-        settle();
-        blocks.reread((l, x, y, z) -> { Brick b = grid.get(l, x, y, z); if (b != null) open(b); else grid.opened(l, x, y, z); });
+        MatterCalls.mark("room"); waves.room(this, time, time + dt, blocks); MatterCalls.mark("waves");
+        settle(); MatterCalls.mark("settle");
+        blocks.reread((l, x, y, z) -> { Brick b = grid.get(l, x, y, z); if (b != null) open(b); else grid.opened(l, x, y, z); }); MatterCalls.mark("reread");
         if (total == 0) return;
         frame(dt);
-        upload(now);
+        upload(now); MatterCalls.mark("sources");
         buffers(); MatterGl.read(1, a);
         rouse(dt); transport(0);
     }
@@ -450,7 +450,7 @@ public final class MatterEngine {
             grid.at[s].write(record, 0, s % ax * PAD, s / ax % ay * PAD, s / (ax * ay) * PAD);
             GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, (long) s * MatterGrid.WORDS * 4, record);
         }
-        total = 0;
+        MatterCalls.mark("records"); total = 0;
         int[] list = new int[grid.slots];
         for (int l = 0; l < MatterGrid.LEVELS; l++) { offset[l] = total; count[l] = grid.levels.get(l).size(); for (Brick b : grid.levels.get(l)) list[total++] = b.slot; }
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, lists); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, list);
@@ -468,8 +468,9 @@ public final class MatterEngine {
         for (int i = 0; i < seen; i++) pageNew[now[i]] = slot[i];
         for (int i = 0; i < old; i++) if (pageNew[was[i]] == 0) { page(was[i], (short) 0); pageOld[was[i]] = 0; }
         for (int i = 0; i < seen; i++) { if (pageOld[now[i]] != slot[i]) { page(now[i], slot[i]); pageOld[now[i]] = slot[i]; } pageNew[now[i]] = 0; }
-        pagesAt = now; pagesUsed = seen;
+        pagesAt = now; pagesUsed = seen; MatterCalls.mark("pages");
         for (Brick b : grid.fresh) open(b);
+        MatterCalls.mark("open");
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 0, bricks); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, spare);
         MatterGl.mark("(cpu)");
         birth.use(); birth.f4("WIND", law.windX, law.ground, law.windZ, law.windHeight); birth.i("OFS", 0);
@@ -552,7 +553,7 @@ public final class MatterEngine {
         if (!ask) { idleBuffers.add(b); return; }
         int[] born = new int[grid.slots];
         for (int i = 0; i < born.length; i++) born[i] = grid.at[i] == null ? 0 : grid.at[i].born;
-        readings.add(new Reading(b, GL32C.glFenceSync(GL32C.GL_SYNC_GPU_COMMANDS_COMPLETE, 0), born));
+        readings.add(new Reading(b, GL32C.glFenceSync(GL32C.GL_SYNC_GPU_COMMANDS_COMPLETE, 0), born)); MatterCalls.mark("ask");
     }
 
     private void listen(float dt) {

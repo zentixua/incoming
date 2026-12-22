@@ -121,10 +121,10 @@ public final class MatterPass {
         drawn = false;
         if (failed || scene < 0) return;
         if (!GL.getCapabilities().OpenGL43) { off("needs OpenGL 4.3, this driver has " + GL11.glGetString(GL11.GL_VERSION), "no_gl", null); return; }
-        GlKeep keep = new GlKeep(); keep.clear();
+        MatterCalls.begin(); GlKeep keep = new GlKeep(); keep.clear(); MatterCalls.mark("keep");
         try {
             if (cost().off()) { off(cost().why(), "gpu_off", null); return; }
-            cost().begin(!FxViews.secondary());
+            cost().begin(!FxViews.secondary()); MatterCalls.mark("cost");
             // the player's view steps the matter, the others look at it
             if (!FxViews.secondary()) MatterGame.advance(level, eye, partial);
             MatterEngine e = MatterGame.engine;
@@ -156,14 +156,14 @@ public final class MatterPass {
                     new float[]{light[0] * 1.6f, light[1] * 1.6f, light[2] * 1.6f}, sky, new float[]{.62f, .5f, .37f}, new float[]{(float) air.haze(), (float) air.clean(), (float) air.weather(), (float) (1 / Sight.HAZE_HEIGHT)}, haze, fog, moved, frame++ & 1023), new MatterPicture.Behind(scene, glass, glass == 0 ? 0 : scene, 0, open, pall, PLACES), screen);
             was.set(viewProjection); wasEye = eye;
             GL42.glMemoryBarrier(GL42.GL_TEXTURE_FETCH_BARRIER_BIT);
-            lay();
+            MatterCalls.mark(null); lay(); MatterCalls.mark("lay");
             drawn = true;
             tell(e);
         } catch (RuntimeException | OutOfMemoryError x) {
             off(String.valueOf(x.getMessage()), "failed", x);
         } finally {
             if (cost != null) cost.end(MatterGame.past());
-            keep.restore();
+            keep.restore(); MatterCalls.mark("restore"); MatterCalls.end(l -> Incoming.LOG.info("[matter] {}", l));
             if (MatterGame.exact()) { List<String> left = keep.differs(new GlKeep()); if (!left.isEmpty()) Incoming.LOG.error("[matter] left changed: {}", left); }
         }
     }

@@ -415,7 +415,7 @@ public final class MatterGame {
             start = Math.max(first, now - PAST) - engine.end(); past = now - first > 1; caught = false;
             pastSince = now; pastFrom = engine.end(); spent = gained = 0;
         }
-        blocks.frame(level, originX, originZ, eye);
+        MatterCalls.mark(null); blocks.frame(level, originX, originZ, eye); MatterCalls.mark("blocks");
         engine.eye((float) (eye.x - originX), (float) eye.y, (float) (eye.z - originZ));
         // a joiner's past runs unseen, a few steps a frame; a stall of the game is let go instead
         if (past && !EXACT && !rough && !keepsUp(spent, gained)) { rough = true; ua.zentix.incoming.Incoming.LOG.info("[matter] the past of a cloud goes on in coarse cells: {} s of it in {} s", Math.round(gained * 10) / 10., Math.round(spent * 10) / 10.); }
@@ -466,7 +466,7 @@ public final class MatterGame {
             if (EXACT) { org.lwjgl.opengl.GL11.glFinish(); ua.zentix.incoming.Incoming.LOG.info("[matter] step to {} of {}: {} ms, {} bricks", engine.end(), now - start, (System.nanoTime() - before) / 1_000_000, engine.bricksInUse()); }
         }
         caught = now - start - engine.end() < 3 * STEP;
-        blocks.read();
+        MatterCalls.mark(null); blocks.read(); MatterCalls.mark("blocks");
         // the works of a step are shared by the frames until the next one is due; the matter moves on with its velocity meanwhile
         engine.work((now - start - engine.end() + frame) / step);
         engine.picture.since(past ? 0 : (float) Math.clamp(now - start - engine.time(), 0, 2 * step));
