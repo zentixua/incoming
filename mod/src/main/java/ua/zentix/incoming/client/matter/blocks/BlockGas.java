@@ -25,10 +25,12 @@ final class BlockGas {
     /** Gas is held on every side whatever the collision: powder snow, and what a pack adds. */
     static final TagKey<Block> HOLDS = TagKey.create(Registries.BLOCK, Incoming.id("gas_holds"));
 
-    /** A plain full block: solid without looking at its shape (cached by vanilla in the state). */
+    /**
+     * A plain full block, by what vanilla caches in the state; mud, soul sand and full snow count though one sinks into them.
+     * Blocks of dynamic shape are not cached and would run their mod's code here, on the game thread: their shape decides.
+     */
     static boolean solid(BlockState state) {
-        return state.isSolidRender(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) && state.isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)
-                && !state.is(PASSES);
+        return !state.getBlock().hasDynamicShape() && state.isSolidRender(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) && !state.is(PASSES);
     }
 
     static GasShape shape(BlockState state) {

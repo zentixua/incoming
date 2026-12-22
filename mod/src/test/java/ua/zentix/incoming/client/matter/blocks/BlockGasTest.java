@@ -51,6 +51,16 @@ class BlockGasTest {
     }
 
     @Test
+    void fullCubesOneSinksIntoHold() {
+        for (BlockState s : List.of(Blocks.MUD.defaultBlockState(), Blocks.SOUL_SAND.defaultBlockState(),
+                Blocks.SNOW.defaultBlockState().setValue(BlockStateProperties.LAYERS, 8)))
+            assertSame(GasShape.CLOSED, BlockGas.shape(s), s.toString());
+        assertTrue(BlockGas.shape(Blocks.SNOW.defaultBlockState().setValue(BlockStateProperties.LAYERS, 4)).air() > 0);
+        assertTrue(Blocks.SHULKER_BOX.hasDynamicShape());
+        assertFalse(BlockGas.solid(Blocks.SHULKER_BOX.defaultBlockState()), "dynamic shapes are left to the worker");
+    }
+
+    @Test
     void doorsTrapdoorsAndPanes() {
         BlockState door = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.EAST);
         GasShape shut = BlockGas.shape(door), open = BlockGas.shape(door.setValue(DoorBlock.OPEN, true));

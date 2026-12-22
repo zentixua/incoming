@@ -7,6 +7,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.map.TerrainTiles;
 import ua.zentix.incoming.util.Terrain;
 
@@ -76,7 +77,15 @@ final class ClientBlocks implements BlockSource {
 
     private short number(BlockState state, ShapeTable table) {
         if (numbers.containsKey(state)) return numbers.getShort(state);
-        short n = table.id(BlockGas.shape(state));
+        GasShape shape;
+        try {
+            shape = BlockGas.shape(state);
+        } catch (RuntimeException | LinkageError | StackOverflowError e) {
+            // a mod's block shape may fail outside its world: a block that hides its neighbours is taken as full
+            Incoming.LOG.warn("No collision shape of {} for gas", state, e);
+            shape = state.canOcclude() ? GasShape.CLOSED : GasShape.OPEN;
+        }
+        short n = table.id(shape);
         numbers.put(state, n);
         return n;
     }

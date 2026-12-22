@@ -26,6 +26,7 @@ class GasBricksTest {
         final Set<Long> absent = new HashSet<>();
         final List<String> read = new ArrayList<>();
         int ground = 8, grounds;
+        boolean failing;
 
         short at(int x, int y, int z) {
             if (y < -64) return ShapeTable.CLOSED;
@@ -54,6 +55,7 @@ class GasBricksTest {
                     open &= copy[i] == ShapeTable.OPEN;
                     closed &= copy[i] == ShapeTable.CLOSED;
                 }
+                if (failing) return (table, out) -> { throw new StackOverflowError("a mod's shape"); };
                 return open ? SectionBlocks.OPEN : closed ? SectionBlocks.CLOSED : (table, out) -> System.arraycopy(copy, 0, out, 0, 4096);
             };
         }
@@ -258,6 +260,84 @@ class GasBricksTest {
         settle();
         matches(b);
         assertSame(BrickCells.OPEN, b.cells());
+    }
+
+    @Test
+    void aChangeWhileAReleasedBrickIsStillHeldIsNotLost() {
+        bricks.ask(0, 0, 1, 0);
+        bricks.ask(5, 0, 0, 0);
+        settle();
+        bricks.release(0, 0, 1, 0);
+        bricks.release(5, 0, 0, 0);
+        assertEquals(0, bricks.asked());
+        set(3, 20, 3, ShapeTable.CLOSED);
+        GasBricks.Brick b = bricks.ask(0, 0, 1, 0);
+        settle();
+        matches(b);
+        // and while they are being freed
+        bricks.release(0, 0, 1, 0);
+        frame(0);
+        set(3, 20, 3, ShapeTable.OPEN);
+        frame(0);
+        b = bricks.ask(0, 0, 1, 0);
+        settle();
+        matches(b);
+    }
+
+    @Test
+    void aChunkThatLeftKeepsItsBlocks() {
+        set(3, 20, 3, ShapeTable.CLOSED);
+        set(4, 21, 4, ShapeTable.CLOSED);
+        GasBricks.Brick real = bricks.ask(0, 0, 1, 0);
+        settle();
+        byte[] house = real.cells();
+        // changed, but gone before it is read again
+        set(3, 20, 3, ShapeTable.OPEN);
+        for (int x = -2; x < 3; x++) for (int z = -2; z < 3; z++) world.absent.add(GasBricks.key(x, 0, z));
+        GasBricks.Brick ground = bricks.ask(1, 0, 0, 0);
+        settle();
+        assertArrayEquals(house, real.cells(), "the last blocks known");
+        matches(ground);
+        // better ground reaches only what stands on it
+        world.ground = 11;
+        bricks.groundChanged(0, 0, 15, 15);
+        bricks.groundChanged(-100, -100, 100, 100);
+        settle();
+        assertArrayEquals(house, real.cells());
+        matches(ground);
+        // back again: read anew
+        world.absent.clear();
+        for (int x = -2; x < 3; x++) for (int z = -2; z < 3; z++) bricks.chunkArrived(x, z);
+        settle();
+        matches(real);
+        matches(ground);
+    }
+
+    @Test
+    void changedGroundIsSpreadOverFrames() {
+        for (int x = -6; x < 6; x++) for (int z = -6; z < 6; z++) world.absent.add(GasBricks.key(x, 0, z));
+        for (int x = -4; x < 4; x++) for (int z = -4; z < 4; z++) bricks.ask(0, x, 0, z);
+        settle();
+        world.ground = 5;
+        world.grounds = 0;
+        for (int i = 0; i < 1000; i++) bricks.groundChanged(Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE);
+        assertEquals(0, world.grounds, "only noted");
+        for (int i = 1; i < 10; i++) {
+            frame(0);
+            assertEquals(i, world.grounds, "one column a frame at the smallest budget");
+        }
+        settle();
+        for (int x = -4; x < 4; x++) matches(bricks.get(0, x, 0, 2));
+    }
+
+    @Test
+    void aFailingSectionStopsNothing() {
+        world.failing = true;
+        set(3, 9, 3, ShapeTable.CLOSED);
+        for (int x = 0; x < GasBricks.BACKLOG + 10; x++) set(x * 16, 9, 0, ShapeTable.CLOSED);
+        for (int x = 0; x < GasBricks.BACKLOG + 10; x++) bricks.ask(0, x, 0, 0);
+        settle();
+        assertEquals(1, bricks.get(0, GasBricks.BACKLOG, 0, 0).version());
     }
 
     @Test

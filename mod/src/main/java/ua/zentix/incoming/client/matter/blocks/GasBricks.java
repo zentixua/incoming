@@ -2,6 +2,7 @@ package ua.zentix.incoming.client.matter.blocks;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
@@ -26,13 +27,13 @@ import java.util.function.LongSupplier;
  * old bytes serve until the new ones arrive. The worker's queue is kept short ({@link #BACKLOG}): a broken wall never waits
  * behind a town being read for the first time.
  * <p>
- * An absent chunk is solid up to the ground the client knows there and is read again when it arrives; a chunk that left
- * keeps the blocks it had. All methods on the game thread.
+ * An absent chunk is solid up to the ground the client knows there and is read again when it arrives; sections read from
+ * blocks keep them when their chunk leaves ({@link #grounded} tells the two apart). All methods on the game thread.
  */
 public final class GasBricks {
     /** Cell sizes 1, 2, 4, 8, 16, 32 blocks. */
     public static final int LEVELS = CellPyramid.LEVELS;
-    /** Work queued on the worker at most, in mixed sections (~20 ms: a changed brick passes within a tick). */
+    /** Block sections and assemblies queued on the worker at most, in mixed sections (~20 ms: a changed brick passes within a tick). */
     static final int BACKLOG = 192;
     /** A brick's assembly counts in {@link #BACKLOG} as this many sections. */
     private static final int ASSEMBLY = 4;
@@ -87,6 +88,10 @@ public final class GasBricks {
     private final LongOpenHashSet changedSections = new LongOpenHashSet(), changedColumns = new LongOpenHashSet();
     /** Columns read by their ground, with the heights used. */
     private final Long2ObjectOpenHashMap<int[]> grounds = new Long2ObjectOpenHashMap<>();
+    /** Sections, sent or outdated, that the worker holds as ground, not as blocks. */
+    private final List<Columns> grounded = new ArrayList<>();
+    /** Columns of {@link #grounds} whose ground is to be looked at again, a few a frame. */
+    private final LongLinkedOpenHashSet groundsToCheck = new LongLinkedOpenHashSet();
     private final ArrayDeque<Leaving> leaving = new ArrayDeque<>();
     private final ConcurrentLinkedQueue<Built> built = new ConcurrentLinkedQueue<>();
     private final AtomicInteger backlog = new AtomicInteger();
@@ -155,8 +160,8 @@ public final class GasBricks {
                 try {
                     from.shapes(shapes, blocks);
                     u = pyramid.section(blocks, shapes, level);
-                } catch (RuntimeException | LinkageError e) {
-                    // a mod's block shape may fail outside its world: the section stays open air, the rest goes on
+                } catch (RuntimeException | Error e) {
+                    // the section stays open air, the rest goes on
                     Incoming.LOG.warn("Gas cells of section {} {} {} failed", x(key), y(key), z(key), e);
                     u = GasUnit.open(level);
                 }
@@ -167,6 +172,7 @@ public final class GasBricks {
 
         /** Replaces a section's unit; null, open air, is what an absent one reads as. */
         void store(int level, long key, @Nullable GasUnit u) {
+            if (level == 4) unjoin(key);
             var held = sections.get(level);
             long at = key(x(key), 0, z(key));
             GasUnit[] column = held.get(at);
@@ -176,7 +182,6 @@ public final class GasBricks {
             }
             stats.held(u, column[y(key) - min]);
             column[y(key) - min] = u;
-            if (level == 4) unjoin(key);
             if (u != null) return;
             for (GasUnit left : column) if (left != null) return;
             held.remove(at);
@@ -202,6 +207,8 @@ public final class GasBricks {
             GasUnit[] eight = new GasUnit[8];
             for (int i = 0; i < 8; i++) eight[i] = section(4, x * 2 + (i & 1), y * 2 + (i >> 1 & 1), z * 2 + (i >> 2));
             u = CellPyramid.join(eight);
+            // open air is not kept: nothing of it is held that would drop it later
+            if (u == GasUnit.open(5)) return u;
             stats.held(u, joined.put(key, u));
             return u;
         }
@@ -271,6 +278,7 @@ public final class GasBricks {
         for (int l = 0; l < LEVELS; l++) bricks.add(new Long2ObjectOpenHashMap<>());
         for (int l = 0; l < LEVELS - 1; l++) {
             sent.add(new Columns());
+            grounded.add(new Columns());
             outdated[l] = new LongOpenHashSet();
         }
         cells = new Cells();
@@ -323,32 +331,60 @@ public final class GasBricks {
 
     /** A block of the client's world changed (after the change). */
     void blockChanged(int x, int y, int z) {
-        if (asked > 0) changedSections.add(key(x >> 4, y >> 4, z >> 4));
+        long section = key(x >> 4, y >> 4, z >> 4);
+        // what was not sent is read as it is then; released bricks still hold theirs until freed
+        for (Columns s : sent)
+            if (s.has(section)) {
+                changedSections.add(section);
+                return;
+            }
     }
 
     /** A chunk arrived, or arrived again. */
     void chunkArrived(int chunkX, int chunkZ) {
-        if (asked > 0) changedColumns.add(key(chunkX, 0, chunkZ));
+        long column = key(chunkX, 0, chunkZ);
+        if (held(column)) changedColumns.add(column);
     }
 
     /** The known ground of absent chunks may have changed in blocks [x0, x1] × [z0, z1]. */
     void groundChanged(int x0, int z0, int x1, int z1) {
-        if (grounds.isEmpty()) return;
-        for (long key : grounds.keySet().toLongArray()) {
+        if (grounds.isEmpty() || x0 > x1 || z0 > z1) return;
+        int cx0 = x0 >> 4, cx1 = x1 >> 4, cz0 = z0 >> 4, cz1 = z1 >> 4;
+        // most entries are single chunks
+        if ((double) (cx1 - (long) cx0 + 1) * (cz1 - (long) cz0 + 1) < grounds.size()) {
+            for (int x = cx0; x <= cx1; x++)
+                for (int z = cz0; z <= cz1; z++) if (grounds.containsKey(key(x, 0, z))) groundsToCheck.add(key(x, 0, z));
+            return;
+        }
+        for (long key : grounds.keySet()) {
             int x = x(key), z = z(key);
-            if (x << 4 > x1 || (x << 4) + 15 < x0 || z << 4 > z1 || (z << 4) + 15 < z0) continue;
-            int[] now = source.ground(x, z);
-            if (Arrays.equals(grounds.get(key), now)) continue;
-            grounds.put(key, now);
-            changedColumns.add(key);
+            if (x >= cx0 && x <= cx1 && z >= cz0 && z <= cz1) groundsToCheck.add(key);
+        }
+    }
+
+    /** Looks at the ground of columns that may have changed until {@code end} (one column at least). */
+    private void checkGrounds(long end) {
+        while (!groundsToCheck.isEmpty()) {
+            long column = groundsToCheck.removeFirstLong();
+            int[] was = grounds.get(column);
+            if (was != null) {
+                int[] now = source.ground(x(column), z(column));
+                if (!Arrays.equals(was, now)) {
+                    grounds.put(column, now);
+                    outdate(column, true);
+                }
+            }
+            if (clock.getAsLong() >= end) return;
         }
     }
 
     /** Everything is read again (block tags changed); old bytes serve meanwhile. */
     void reread() {
         for (Columns s : sent) s.columns.clear();
+        for (Columns g : grounded) g.columns.clear();
         for (LongOpenHashSet o : outdated) o.clear();
         grounds.clear();
+        groundsToCheck.clear();
         changedSections.clear();
         changedColumns.clear();
         leaving.clear();
@@ -372,6 +408,8 @@ public final class GasBricks {
     /**
      * One frame: takes what the worker finished ({@code changed} gets every brick with new bytes), then reads for the bricks
      * that wait, changed ones first, then by distance from the eye, until {@code budgetNanos} are spent (one column at least).
+     * Changed distant ground takes up to a quarter of the budget first. Noting changes and ordering the waiting bricks count in
+     * the budget but are never put off.
      */
     public void update(double eyeX, double eyeY, double eyeZ, long budgetNanos, Consumer<Brick> changed) {
         long start = clock.getAsLong(), end = start + budgetNanos;
@@ -379,12 +417,15 @@ public final class GasBricks {
             Brick brick = b.brick;
             brick.assembling = false;
             if (bricks.get(brick.level).get(key(brick.x, brick.y, brick.z)) != brick) continue;
-            if (b.cells == null || brick.cells != null && Arrays.equals(brick.cells, b.cells)) continue;
-            brick.cells = b.cells;
+            // failed: the old bytes stay, or open air as everything unknown
+            byte[] cells = b.cells != null ? b.cells : brick.cells != null ? brick.cells : BrickCells.OPEN;
+            if (brick.cells != null && Arrays.equals(brick.cells, cells)) continue;
+            brick.cells = cells;
             brick.version++;
             changed.accept(brick);
         }
         changes();
+        checkGrounds(start + budgetNanos / 4);
         int n = order(eyeX, eyeY, eyeZ);
         for (int i = 0; i < n && backlog.get() < BACKLOG; i++) {
             if (!read(waiting[(int) (order[i] & 0xFFFFF)], end)) break;
@@ -396,22 +437,33 @@ public final class GasBricks {
     }
 
     private void changes() {
-        if (!changedColumns.isEmpty()) {
-            for (long c : changedColumns)
-                for (int y = min; y < max; y++) changedSections.add(key(x(c), y, z(c)));
-            changedColumns.clear();
-        }
-        if (changedSections.isEmpty()) return;
-        for (long s : changedSections) {
-            for (int l = 0; l < LEVELS - 1; l++) {
-                // not sent yet: whoever needs it reads it as it is now
-                if (!sent.get(l).remove(s)) continue;
-                outdated[l].add(s);
-                dependents(l, s, b -> again(b, s));
-                if (l == 4) dependents(5, s, b -> again(b, s));
-            }
-        }
+        for (long c : changedColumns) outdate(c, false);
+        changedColumns.clear();
+        for (long s : changedSections)
+            // not sent: whoever needs it reads it as it is now
+            for (int l = 0; l < LEVELS - 1; l++) if (sent.get(l).remove(s)) outdated(l, s);
         changedSections.clear();
+    }
+
+    /** The sent sections of a chunk column, or only those that stand on its ground, are to be read again. */
+    private void outdate(long column, boolean onlyGround) {
+        for (int l = 0; l < LEVELS - 1; l++) {
+            long[] held = sent.get(l).columns.get(column), ground = onlyGround ? grounded.get(l).columns.get(column) : null;
+            if (held == null || onlyGround && ground == null) continue;
+            long left = 0;
+            for (int w = 0; w < held.length; w++) {
+                long bits = onlyGround ? held[w] & ground[w] : held[w];
+                left |= held[w] &= ~bits;
+                for (; bits != 0; bits &= bits - 1) outdated(l, key(x(column), min + w * 64 + Long.numberOfTrailingZeros(bits), z(column)));
+            }
+            if (left == 0) sent.get(l).columns.remove(column);
+        }
+    }
+
+    private void outdated(int level, long section) {
+        outdated[level].add(section);
+        dependents(level, section, b -> again(b, section));
+        if (level == 4) dependents(5, section, b -> again(b, section));
     }
 
     private static boolean again(Brick b, long section) {
@@ -494,7 +546,7 @@ public final class GasBricks {
             byte[] out = null;
             try {
                 out = cells.brick(b);
-            } catch (RuntimeException e) {
+            } catch (RuntimeException | Error e) {
                 Incoming.LOG.error("Gas brick {} {} {} of level {} failed", b.x, b.y, b.z, b.level, e);
             }
             backlog.addAndGet(-ASSEMBLY);
@@ -507,7 +559,7 @@ public final class GasBricks {
     /** One chunk column being read: the chunk is looked up once, and only if some section of it is needed. */
     private final class Read {
         private final int x, z;
-        private boolean open;
+        private boolean looked;
         @Nullable
         private BlockSource.Column chunk;
         @Nullable
@@ -518,18 +570,28 @@ public final class GasBricks {
             this.z = z;
         }
 
-        SectionBlocks section(int y) {
-            if (!open) {
-                open = true;
-                chunk = source.column(x, z);
-                long key = key(x, 0, z);
-                if (chunk != null) grounds.remove(key);
-                else {
-                    // one set of heights for all the column's sections, until groundChanged replaces it
-                    ground = grounds.get(key);
-                    if (ground == null) grounds.put(key, ground = source.ground(x, z));
-                }
+        /** The chunk is absent. */
+        boolean absent() {
+            look();
+            return chunk == null;
+        }
+
+        private void look() {
+            if (looked) return;
+            looked = true;
+            chunk = source.column(x, z);
+            long key = key(x, 0, z);
+            if (chunk != null) {
+                grounds.remove(key);
+                return;
             }
+            // one set of heights for all the column's sections, until groundChanged replaces it
+            ground = grounds.get(key);
+            if (ground == null) grounds.put(key, ground = source.ground(x, z));
+        }
+
+        SectionBlocks section(int y) {
+            look();
             return chunk != null ? chunk.section(y) : SectionBlocks.ground(y << 4, ground);
         }
     }
@@ -558,9 +620,15 @@ public final class GasBricks {
     }
 
     private void send(int level, long key, Read column) {
+        boolean held = outdated[level].remove(key), absent = column.absent();
+        if (absent) {
+            // changed, but its chunk left before it was read again: the blocks it had say more than the ground
+            if (held && !grounded.get(level).has(key)) return;
+            mark(grounded.get(level).column(column.x, column.z), y(key));
+        } else if (held) grounded.get(level).remove(key);
         SectionBlocks blocks = column.section(y(key));
         // the worker reads an absent section as open air
-        if (!outdated[level].remove(key) && blocks == SectionBlocks.OPEN) {
+        if (!held && blocks == SectionBlocks.OPEN) {
             stats.sentUniform++;
             return;
         }
@@ -592,19 +660,25 @@ public final class GasBricks {
         int units = Math.min(b.level, 4), side = (1 << b.level) + margin(b.level);
         if (l.cursor[0] >= side * side) return true;
         Span span = new Span(b, l.cursor[0]++);
+        LongArrayList free = new LongArrayList();
         for (int y = span.from; y < span.to; y++) {
             long key = key(span.x, y, span.z);
             if (!sent.get(units).has(key) && !outdated[units].contains(key)) continue;
             if (dependents(units, key, a -> true) || units == 4 && dependents(5, key, a -> true)) continue;
             sent.get(units).remove(key);
             outdated[units].remove(key);
-            worker.execute(() -> cells.store(units, key, null));
+            grounded.get(units).remove(key);
+            free.add(key);
         }
+        if (!free.isEmpty()) worker.execute(() -> {
+            for (long key : free) cells.store(units, key, null);
+        });
         long at = key(span.x, 0, span.z);
         if (grounds.containsKey(at) && !held(at)) grounds.remove(at);
         return false;
     }
 
+    /** Whether some section of a chunk column is sent. */
     private boolean held(long column) {
         for (Columns s : sent) if (s.columns.containsKey(column)) return true;
         return false;

@@ -77,6 +77,25 @@ class CellPyramidTest {
         }
     }
 
+    /** Across every axis, far from the origin on one side only: rows and columns of a face are not swapped at any level. */
+    @Test
+    void openingsStandWhereTheyAre() {
+        for (int axis = 0; axis < 3; axis++)
+            for (int level = 0; level < 6; level++) {
+                int a = axis, u = axis == 0 ? 1 : 0, v = axis == 2 ? 1 : 2, h = 1 << level, far = 5 * h + h / 2;
+                BlockWorld w = new BlockWorld((x, y, z) -> along(a, x, y, z) == 3 * h && !(along(u, x, y, z) == far && along(v, x, y, z) < 2) ? STONE : AIR,
+                        (x, y, z) -> new int[]{a == 0 || u == 0 ? x : Math.clamp(x, -1, 1), a == 1 || u == 1 ? y : Math.clamp(y, -1, 1), Math.clamp(z, -1, a == 2 ? 31 : 1)});
+                byte[] b = w.brick(level, 0, 0, 0);
+                for (int c = 0; c < 4096; c++) {
+                    int x = c & 15, y = c >> 4 & 15, z = c >> 8;
+                    if (along(a, x, y, z) != 3) continue;
+                    boolean hole = along(u, x, y, z) == 5 && along(v, x, y, z) < (level == 0 ? 2 : 1);
+                    assertEquals(hole ? CellPyramid.share(level == 0 ? 1 : 2, (long) h * h) & 0xFF : 0, b[c * 4 + a] & 0xFF,
+                            "axis " + a + " level " + level + " cell " + x + " " + y + " " + z);
+                }
+            }
+    }
+
     /** What stands in walls: shapes that must hold on the axis they close, as boxes in sixteenths. */
     private static short[] holding(ShapeTable t, int axis) {
         double[][] leaves = {{0, 3}, {13, 16}, {7, 9}, {0, 16}};
@@ -95,12 +114,14 @@ class CellPyramidTest {
     @Test
     void closedBoxesNeverLeak() {
         SplittableRandom r = new SplittableRandom(7);
-        int checked = 0;
+        int[] checked = new int[6];
         for (int n = 0; n < 60; n++) {
             int[] lo = new int[3], hi = new int[3], leaf = new int[6];
+            // every third box is large enough to hold cells of 16 and 32 blocks
+            boolean large = n % 3 == 0;
             for (int a = 0; a < 3; a++) {
-                lo[a] = 2 + r.nextInt(60);
-                hi[a] = lo[a] + 2 + r.nextInt(62);
+                lo[a] = 2 + r.nextInt(large ? 28 : 60);
+                hi[a] = large ? 98 + r.nextInt(14) : lo[a] + 2 + r.nextInt(62);
             }
             for (int d = 0; d < 6; d++) leaf[d] = r.nextInt(4);
             short[][] walls = new short[3][];
@@ -117,9 +138,9 @@ class CellPyramidTest {
                 return border == 0 ? AIR : border > 1 ? STONE : walls[face >> 1][leaf[face]];
             }, (x, y, z) -> new int[]{beyond(x), beyond(y), beyond(z)});
             for (int a = 0; a < 3; a++) walls[a] = holding(w.table, a);
-            for (int level = 0; level < 6; level++) checked += sealed(w, level, lo, hi, "box " + n);
+            for (int level = 0; level < 6; level++) checked[level] += sealed(w, level, lo, hi, "box " + n);
         }
-        assertTrue(checked > 60, "cells inside boxes were looked at: " + checked);
+        for (int c : checked) assertTrue(c > 60, "cells inside boxes were looked at: " + java.util.Arrays.toString(checked));
     }
 
     /** Everything from block 128 on, and below 0, is air there. */
@@ -129,9 +150,10 @@ class CellPyramidTest {
 
     private static int sealed(BlockWorld w, int level, int[] lo, int[] hi, String what) {
         BlockWorld.Grid g = w.grid(level);
-        boolean[] seen = g.reach(0, 0, 0);
+        // from the far corner: a large cell at the near one may be mostly inside the box
+        boolean[] seen = g.reach(g.n - 1, g.n - 1, g.n - 1);
         int h = g.h, inside = 0;
-        assertTrue(seen[seen.length - 1], "the far corner is outside too");
+        assertTrue(seen[g.n - 1], "another corner is outside too");
         for (int z = 0; z < g.n; z++)
             for (int y = 0; y < g.n; y++)
                 for (int x = 0; x < g.n; x++) {
@@ -143,8 +165,8 @@ class CellPyramidTest {
     }
 
     /**
-     * Any blocks at all: along every open face two cells' kept bodies are joined through blocks, so cells gas can reach one
-     * from the other hold blocks gas can reach one from the other. Noise of stone, slabs, leaves of doors and panes.
+     * Any blocks at all: all cells gas can reach one from another through open faces hold air of one and the same body of
+     * blocks, so no cell is entered through one body and left through another. Noise of stone, slabs, leaves of doors and panes.
      */
     @Test
     void everyOpenFaceIsAWayBetweenBlocks() {
@@ -160,17 +182,28 @@ class CellPyramidTest {
                 int h = 1 << level;
                 BlockWorld.Grid g = w.grid(level);
                 int n = Math.min(g.n, 128 / h), open = 0;
-                for (int c = 0; c < n * n * n; c++) {
-                    int[] p = {c % n, c / n % n, c / n / n};
-                    for (int axis = 0; axis < 3; axis++) {
-                        if (p[axis] == 0 || g.at(axis, p[0], p[1], p[2]) == 0) continue;
-                        open++;
-                        // some block body must have air in both cells
-                        java.util.Set<Integer> here = in(body, p, h);
-                        int[] q = p.clone();
-                        q[axis]--;
-                        here.retainAll(in(body, q, h));
-                        assertFalse(here.isEmpty(), "level " + level + " cell " + java.util.Arrays.toString(p) + " axis " + axis);
+                int[] step = {1, n, n * n}, queue = new int[n * n * n];
+                boolean[] seen = new boolean[queue.length];
+                for (int from = 0; from < queue.length; from++) {
+                    if (seen[from]) continue;
+                    seen[from] = true;
+                    int head = 0, tail = 0;
+                    queue[tail++] = from;
+                    java.util.Set<Integer> common = null;
+                    while (head < tail) {
+                        int c = queue[head++];
+                        int[] p = {c % n, c / n % n, c / n / n};
+                        for (int d = 0; d < 6; d++) {
+                            int axis = d >> 1, up = d & 1, to = up == 1 ? c + step[axis] : c - step[axis];
+                            if (p[axis] == (up == 1 ? n - 1 : 0)) continue;
+                            if (g.at(axis, p[0] + (axis == 0 ? up : 0), p[1] + (axis == 1 ? up : 0), p[2] + (axis == 2 ? up : 0)) == 0) continue;
+                            open++;
+                            if (!seen[to]) seen[queue[tail++] = to] = true;
+                        }
+                        if (tail == 1) break;
+                        if (common == null) common = in(body, p, h);
+                        else common.retainAll(in(body, p, h));
+                        assertFalse(common.isEmpty(), "level " + level + " cell " + java.util.Arrays.toString(p));
                     }
                 }
                 if (solid < 0.5 && level < 4) assertTrue(open > 0, "level " + level + " has open faces");
