@@ -73,6 +73,8 @@ public final class MatterGame {
     /** Share of the matter shown: 0 while the past runs, then up over a second. */
     static float shown;
     private static double lastNow;
+    /** Seconds since the frame before. */
+    private static double frame;
     /** Checks: every step is taken and waited for, however slow the frame. */
     private static final boolean EXACT = Boolean.getBoolean("incoming.matter.exact");
 
@@ -352,7 +354,7 @@ public final class MatterGame {
         if (past && now - start - engine.end() < 2 * STEP) past = false;
         else if (!past && now - start - engine.end() > 1 && !EXACT) start = now - engine.end() - STEP;
         engine.law.angle = MatterPass.cost().angle(MatterCost.Level.now()); int most = past ? 10 : MOST; float step;
-        shown = past ? 0 : Math.min(1, shown + (float) Math.max(0, now - lastNow)); lastNow = now;
+        frame = Math.max(0, now - lastNow); shown = past ? 0 : Math.min(1, shown + (float) frame); lastNow = now;
         for (int k = 0; ; k++) {
             double t = start + engine.end(); boolean coarse = past && STRIKES.stream().noneMatch(s -> young(s.age(t, now)));
             engine.law.finest = coarse ? 2 : 0;
@@ -393,7 +395,7 @@ public final class MatterGame {
         }
         blocks.read();
         // the works of a step are shared by the frames until the next one is due; the matter moves on with its velocity meanwhile
-        engine.work((now - start - engine.end()) / step);
+        engine.work((now - start - engine.end() + frame) / step);
         engine.picture.since(past ? 0 : (float) Math.clamp(now - start - engine.time(), 0, 2 * step));
         if (!past) STRIKES.removeIf(s -> !Double.isNaN(s.given) && s.over(s.given));      // the past may begin again
         idle = STRIKES.isEmpty() && engine.bricksInUse() == 0;

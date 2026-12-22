@@ -14,6 +14,7 @@ layout(binding = 3) uniform sampler3D S2;   // mist, thrown grains: extinction 1
 layout(binding = 2) uniform sampler3D S;    // soot, fine dust, coarse dust: extinction 1/m; w: buoyancy m/s2
 layout(std430, binding = 4) buffer Edge { uvec4 edge[]; };      // by brick, side and place on it: the eight fluxes as half floats
 uniform int AX, SEED;
+uniform int WIPE;                           // 1: the volume written to held something else before
 uniform ivec3 DONE;                         // axes already passed
 uniform vec4 LAW;                           // fall speed of coarse dust m/s, stable air 1/s2, cooling, fall speed of thrown grains m/s
 const int H = 7, N = 16 + 2 * H;            // cells beyond the brick a flux may come from
@@ -117,8 +118,11 @@ void main() {
     int id = int(gl_LocalInvocationIndex), i = id % 17, tile = int(gl_WorkGroupID.x) & 15; row = id / 17; bi = list[OFS + (int(gl_WorkGroupID.x) >> 4)];
     int i1 = (AX + 1) % 3, i2 = (AX + 2) % 3, L = br[bi].org.w; E = ivec3(0); E[AX] = 1; k = DT / CELL[L];
     uvec2 on = live[bi].awake; bool any_ = false; for (int n = 0; n < 4; n++) { ivec3 q = ivec3(0); q[AX] = n; q[i1] = tile & 3; q[i2] = tile >> 2; any_ = any_ || bitOf(on, q.x + 4 * q.y + 16 * q.z); }
-    if (!any_) return;                                      // nothing in these rows and nothing on its way there
     base = br[bi].base.xyz + 1; at0[i1] = (tile & 3) * 4 + (row & 3); at0[i2] = (tile >> 2) * 4 + (row >> 2);
+    if (!any_) {                                            // nothing in these rows and nothing on its way there
+        if (WIPE == 1 && i < 16) { ivec3 t = base + cellOf(i); imageStore(O, t, vec4(0)); imageStore(O2, t, vec4(0)); }
+        return;
+    }
     if (id == 0) { far_ = 0u; falls = 0u; }
     barrier();
     ivec3 c = cellOf(i); float d = clamp(texelFetch(U, base + c, 0)[AX] * k[AX], -6., 6.); vec2 fall = AX == 1 ? vec2(LAW.x, LAW.w) * k.y : vec2(0);

@@ -218,15 +218,28 @@ public final class MatterPicture {
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, seen);
         GL43C.glClearBufferData(GL43C.GL_SHADER_STORAGE_BUFFER, GL30C.GL_R32UI, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (ByteBuffer) null);
         GL42C.glMemoryBarrier(GL42C.GL_BUFFER_UPDATE_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
-        buffers(); e.air(light, 0); pages(light); light.f3("SUN", sunX, sunY, sunZ);
-        GL20C.glUniform2f(light.at("LIFE"), e.time / PHASE, 0);
-        MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(2, e.m); MatterGl.read(3, e.n); MatterGl.read(5, carried[0]); MatterGl.read(6, carried[1]);
-        MatterGl.write(0, lit, MatterGl.RGBA16F); MatterGl.write(1, glow, MatterGl.RGBA16F); MatterGl.write(2, flow, MatterGl.RGBA16F);
-        MatterGl.read(8, lit); MatterGl.read(9, glow); MatterGl.read(10, flow); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 4, e.live);
+        prepareLight();
         inside(light, e.total); light.i("RIM", 1);
         for (int l = MatterGrid.LEVELS - 1; l >= 0; l--) if (e.count[l] > 0) { light.i("OFS", e.offset[l]); over(e.count[l]); }     // where a level ends its light is the coarser one's
         MatterGl.mark("rim");
         shadow();
+    }
+
+    private void prepareLight() {
+        buffers(); e.air(light, 0); pages(light); GL20C.glUniform3fv(light.at("SUN"), sun);
+        GL20C.glUniform2f(light.at("LIFE"), e.time / PHASE, 0);
+        MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(2, e.m); MatterGl.read(3, e.n); MatterGl.read(5, carried[0]); MatterGl.read(6, carried[1]);
+        MatterGl.write(0, lit, MatterGl.RGBA16F); MatterGl.write(1, glow, MatterGl.RGBA16F); MatterGl.write(2, flow, MatterGl.RGBA16F);
+        MatterGl.read(8, lit); MatterGl.read(9, glow); MatterGl.read(10, flow); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 4, e.live);
+    }
+
+    /** Light in bricks made within a step: {@code list} is a buffer for their slots. */
+    void lit(List<Brick> made, int list) {
+        if (made.isEmpty()) return;
+        int n = made.size(); int[] slots = new int[n], none = new int[8]; GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, seen);
+        for (int i = 0; i < n; i++) { slots[i] = made.get(i).slot; GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, slots[i] * 32L, none); }
+        GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, list); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, slots);
+        prepareLight(); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, list); nodes(light, n);
     }
 
     private void buffers() {

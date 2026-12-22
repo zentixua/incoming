@@ -237,10 +237,11 @@ public final class MatterEngine {
     private List<Release> owed = new ArrayList<>();
 
     /** A part of a step still to be taken: matter first, then velocity, then pressure; frames share them out. */
-    private final java.util.ArrayDeque<Runnable> work = new java.util.ArrayDeque<>();
-    /** Works of the step begun last, and its end, engine time. */
-    private int planned;
-    private double end;
+    private final java.util.ArrayDeque<Work> work = new java.util.ArrayDeque<>();
+    /** A part of a step and its share of the step's time on the card (est. from the lab's stamps of one near strike). */
+    private record Work(double share, Runnable run) {}
+    /** Shares of the works taken and of all of the step begun last, and its end, engine time. */
+    private double taken, planned, end;
 
     /** Moves everything {@code dt} on at once, with what the causes give meanwhile. */
     public void step(float dt, List<Release> now) { begin(dt, now); work(1); }
@@ -248,15 +249,17 @@ public final class MatterEngine {
     /** Engine time at which the step begun last ends. */
     public double end() { return end; }
 
-    /** Takes works of the step until the one that {@code share} of the step's time, 0..1, falls into is done. */
+    /** Takes the works of the step whose middle lies before {@code share} of it, 0..1; the first at once. */
     public void work(double share) {
-        int left = Math.max(planned - 1 - (int) (planned * Math.clamp(share, 0, 1)), 0);
-        while (work.size() > left) {
-            GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 0, bricks); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, lists);
-            GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 2, sources); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, sums);
-            GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 4, edges); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 5, live); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 6, touch.buffer());
-            MatterGl.read(1, a); MatterGl.mark(null); work.poll().run();
+        while (!work.isEmpty() && (share >= 1 || taken == 0 || taken + work.peek().share / 2 <= share * planned)) {
+            buffers();
+            MatterGl.read(1, a); MatterGl.mark(null); Work w = work.poll(); taken += w.share; w.run.run();
         }
+    }
+
+    private void buffers() {
+        int[] all = {bricks, lists, sources, sums, edges, live, touch.buffer()};
+        for (int i = 0; i < all.length; i++) GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, i, all[i]);
     }
 
     /** Begins the step to {@code dt} later, with what the causes give meanwhile; the one before is finished first. Violent moments are cut into shorter parts. */
@@ -275,9 +278,17 @@ public final class MatterEngine {
             part.add(r.times(1. / need)); owed.add(r.times(1 - (double) n / need));
         }
         List<Release> given = part; float d = dt / n;
-        for (int i = 0; i < n; i++) { work.add(() -> matter(d, given)); work.add(() -> { if (total > 0) velocity(); }); work.add(() -> { if (total > 0) { pressure(); average(u, 1); aprons(u, 1); measure(); } }); }
-        planned = work.size();
+        for (int i = 0; i < n; i++) {
+            work.add(new Work(.14, () -> matter(d, given)));
+            for (int k = 1; k < 3; k++) { int pass = k; add(.11, () -> transport(pass)); }
+            add(.1, () -> give(d));
+            work.add(new Work(.16, () -> { if (total > 0) { show(); picture.carry(d, waves); } steps++; time += d; }));       // the light that follows counts here
+            add(.15, this::velocity); add(.17, this::pressure); add(.06, () -> { average(u, 1); aprons(u, 1); measure(); });
+        }
+        taken = planned = 0; for (Work w : work) planned += w.share;
     }
+
+    private void add(double share, Runnable run) { work.add(new Work(share, () -> { if (total > 0) run.run(); })); }
 
     /** Parts a step needs for a release: gas fills at most an eighth of its cells, its push carries the air at most four metres. */
     private double parts(Release r, float dt) {
@@ -286,34 +297,38 @@ public final class MatterEngine {
         return Math.max(a.gas() / (.12 * volume), push / volume * dt / (4 * Math.max(MatterGrid.ACROSS[l], 1)));
     }
 
-    /** Allocation, and matter with the flow that has no divergence left. */
+    /**
+     * Allocation, and matter with the flow that has no divergence left. What is seen stays in {@link #m} and {@link #n} until the step's matter is
+     * whole: the passes go through the other copy and two volumes that only the velocity needs.
+     */
     private void matter(float dt, List<Release> now) {
         listen(dt); budget();
         for (Release s : now) room(s);
         waves.room(this, time, time + dt, blocks);
         settle();
         blocks.reread((l, x, y, z) -> { Brick b = grid.get(l, x, y, z); if (b != null) open(b); });
-        if (total == 0) { time += dt; return; }
+        if (total == 0) return;
         frame(dt);
         upload(now);
-        GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 0, bricks);
-        GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, lists);
-        GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 2, sources);
-        MatterGl.read(1, a);
-        int[] axes = steps % 2 == 0 ? new int[]{0, 2, 1} : new int[]{2, 0, 1};
-        rouse(dt);
+        buffers(); MatterGl.read(1, a);
+        rouse(dt); transport(0);
+    }
+
+    /** One axis of the three. */
+    private void transport(int k) {
+        int[] axes = steps % 2 == 0 ? new int[]{0, 2, 1} : new int[]{2, 0, 1}, done = new int[3]; for (int i = 0; i < k; i++) done[axes[i]] = 1;
         advM.use(); advM.f4("LAW", law.fall, law.stable, law.cooling, law.drop);
-        int[] done = new int[3];
-        for (int k = 0; k < 3; k++) {
-            MatterGl.read(0, u); MatterGl.read(2, k % 2 == 0 ? m : m1); MatterGl.write(0, k % 2 == 0 ? m1 : m, MatterGl.RGBA16F); MatterGl.read(3, k % 2 == 0 ? n : n1); MatterGl.write(1, k % 2 == 0 ? n1 : n, MatterGl.RGBA16F);
-            advM.i("AX", axes[k]); advM.i("SEED", steps * 3 + k); advM.i3("DONE", done[0], done[1], done[2]);
-            // the finest level first: the coarser one takes what crosses its edge
-            for (int l = 0; l < MatterGrid.LEVELS; l++) if (count[l] > 0) { advM.i("OFS", offset[l]); GL43C.glDispatchCompute(count[l] * 16, 1, 1); MatterGl.barrier(); org.lwjgl.opengl.GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT); }
-            MatterGl.mark("adv_m"); done[axes[k]] = 1;
-        }
-        // three passes end in the other copy: from here on it is the matter
-        int t = m; m = m1; m1 = t; t = n; n = n1; n1 = t;
-        MatterGl.write(0, m, MatterGl.RGBA16F); MatterGl.write(1, n, MatterGl.RGBA16F);
+        int[] matter = {m, m1, u1, m1}, more = {n, n1, phi, n1};
+        MatterGl.read(0, u); MatterGl.read(2, matter[k]); MatterGl.write(0, matter[k + 1], MatterGl.RGBA16F); MatterGl.read(3, more[k]); MatterGl.write(1, more[k + 1], MatterGl.RGBA16F);
+        advM.i("AX", axes[k]); advM.i("SEED", steps * 3 + k); advM.i3("DONE", done[0], done[1], done[2]); advM.i("WIPE", k == 1 ? 1 : 0);
+        // the finest level first: the coarser one takes what crosses its edge
+        for (int l = 0; l < MatterGrid.LEVELS; l++) if (count[l] > 0) { advM.i("OFS", offset[l]); GL43C.glDispatchCompute(count[l] * 16, 1, 1); MatterGl.barrier(); org.lwjgl.opengl.GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT); }
+        MatterGl.mark("adv_m");
+    }
+
+    /** What the causes give, and the coarser levels' share of it all. */
+    private void give(float dt) {
+        MatterGl.write(0, m1, MatterGl.RGBA16F); MatterGl.write(1, n1, MatterGl.RGBA16F);
         if (touch.groups() > 0) {
             GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, sums); GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, sums);
             GL43C.glClearBufferData(GL43C.GL_SHADER_STORAGE_BUFFER, GL30C.GL_R32UI, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (ByteBuffer) null);
@@ -323,10 +338,11 @@ public final class MatterEngine {
             touched(srcM);
         }
         if (waves.running()) { wave.use(); waves.use(wave, time, time + dt); over(wave, 8); }
-        average(m, 0); aprons(m, 0); average(n, 0); aprons(n, 0);
-        picture.carry(dt, waves);
-        steps++; time += dt;
+        average(m1, 0); aprons(m1, 0); average(n1, 0); aprons(n1, 0);
     }
+
+    /** From here on the step's matter is the one seen. */
+    private void show() { int t = m; m = m1; m1 = t; t = n; n = n1; n1 = t; }
 
     /** A group for each eighth of a brick the step's sources reach. */
     private void touched(MatterGl.Program q) { q.use(); GL43C.glDispatchCompute(touch.groups(), 1, 1); MatterGl.barrier(); MatterGl.mark(q.name); }
@@ -446,7 +462,8 @@ public final class MatterEngine {
             picture.born(n);
             GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, live); for (int i = 0; i < n; i++) GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, list[i] * 32L, ALL);
         }
-        MatterGl.mark("birth");
+        picture.lit(grid.fresh, spare);        // they are seen before the step's light
+        buffers(); MatterGl.mark("birth");
         grid.settle();
     }
 
