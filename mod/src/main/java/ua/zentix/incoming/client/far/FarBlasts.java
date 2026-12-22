@@ -1242,7 +1242,7 @@ public final class FarBlasts {
     public static void scenarioHeroProbe(int mask) {
         heroProbe = mask;
         ua.zentix.incoming.client.fx.layer.PallPass.heroesSeen = (mask & 32) == 0;
-        ua.zentix.incoming.client.fx.layer.DustWallDiag.pallHistory = (mask & 16) == 0;
+        ua.zentix.incoming.client.fx.layer.PallDiag.pallHistory = (mask & 16) == 0;
     }
 
     /** Client scenarios: volume slot cap (0 draws every cloud as matter rows of its clumps, the A/B baseline). */

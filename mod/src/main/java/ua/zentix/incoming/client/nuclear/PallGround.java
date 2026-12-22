@@ -260,7 +260,7 @@ public final class PallGround {
                 if (heights != null) {
                     double h = measure(i, heights::at);
                     all = known4;
-                    if (!Double.isNaN(h) && !tiled[i]) dirty |= learn(known, i, (float) (h - groundY), 0.5f);
+                    if (!Double.isNaN(h)) dirty |= learn(known, i, (float) (h - groundY), 0.5f);
                 }
                 if (water != null) {
                     double w = measure(i, water::at);
@@ -308,42 +308,6 @@ public final class PallGround {
         return reads;
     }
 
-    /**
-     * Learn heights from the dust's eye-centred coarse tile ({@link DustGround}): each map cell a quarter or more of whose area the
-     * tile knows takes the mean of what it knows there (the map's four fixed columns per cell know a few cells of a 1 Mt map near the eye, the
-     * rest is a fill up to ±25 m off the real ground).
-     */
-    void learnAround() {
-        DustGround.Tile t = DustGround.coarse();
-        if (!t.on || !t.any) return;
-        float[] sum = SUM, count = COUNT;
-        Arrays.fill(sum, 0);
-        Arrays.fill(count, 0);
-        // what the client knows only (the tile's held guesses past it would stick in the map after the eye leaves)
-        for (int j = 0; j < DustGround.SIDE; j++) {
-            for (int i = 0; i < DustGround.SIDE; i++) {
-                float h = t.known[j * DustGround.SIDE + i];
-                if (Float.isNaN(h)) continue;
-                double x = t.x0 + (i + 0.5) * t.cell, z = t.z0 + (j + 0.5) * t.cell;
-                int ci = Mth.floor((x - cx + half) / cell), cj = Mth.floor((z - cz + half) / cell);
-                if (ci < 0 || cj < 0 || ci >= SIDE || cj >= SIDE) continue;
-                sum[cj * SIDE + ci] += h;
-                count[cj * SIDE + ci]++;
-            }
-        }
-        double need = Math.max(1, 0.25 * cell * cell / (t.cell * t.cell));
-        for (int i = 0; i < SIDE * SIDE; i++) {
-            if (count[i] < need) continue;
-            dirty |= learn(known, i, (float) (sum[i] / count[i] - groundY), 0.5f);
-            tiled[i] = true;
-        }
-    }
-
-
-    private static final float[] SUM = new float[SIDE * SIDE], COUNT = new float[SIDE * SIDE];
-    /** Cells whose height came from the dust's tile (the coarser four-column survey leaves them). */
-    private boolean[] tiled = new boolean[SIDE * SIDE];
-
     /** Cell i is now {@code v}: true for new data (previously unknown or difference exceeds {@code tolerance}). */
     private static boolean learn(float[] cells, int i, float v, float tolerance) {
         if (!Float.isNaN(cells[i]) && Math.abs(cells[i] - v) <= tolerance) return false;
@@ -370,7 +334,6 @@ public final class PallGround {
     private void resize(double to) {
         double h = Math.max(to, MIN_CELL * SIDE / 2), c = 2 * h / SIDE;
         if (half > 0) {
-            tiled = new boolean[SIDE * SIDE];
             known = moved(known, h, c);
             knownWet = moved(knownWet, h, c);
             knownHard = moved(knownHard, h, c);

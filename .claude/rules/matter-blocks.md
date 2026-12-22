@@ -25,7 +25,9 @@ every frame.
   `everyOpenFaceIsAWayBetweenBlocks`, `aFaceIsTheMeanOfTheFinerOnes`). Keep that proof when changing the law.
 - The air byte's lowest bit is set where the cell's air belongs to the body its next coarser cell keeps (always on the
   finest and the flat levels): a brick newly made finer copies the coarse cell's matter only there (`birth.csh`), or a
-  sealed room would be filled with the street's smoke. Write air through `MatterBlocks.air`, never as a plain byte.
+  sealed room would be filled with the street's smoke. The same bit bounds the way back: a coarse cell averages the marked cells
+  only (`restrict.csh`; dust on a roof came out in the room below; the little matter of the air left out goes with the fine
+  brick), and nothing passes the side of a level into unmarked cells (`apart`, `adv_m.csh`). Write air through `MatterBlocks.air`, never as a plain byte.
 - A doorway narrows a coarse face only where its wall stands at the face; a wall inside a cell is felt by finer cells.
 - Half-block cells take their block's faces and air; the face in the block's middle is its lines passing from side to side.
 - A room smaller than half a cell belongs to the street's body or vanishes: indoor smoke needs cells no larger than about

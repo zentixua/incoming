@@ -30,8 +30,8 @@ import java.util.Arrays;
  * centre and over the upper half of a surrounding circle (like block rays within render distance, {@code FarBlasts#clear}: the lower
  * disc near ground is hidden by ground below the source itself), then compares with distance to its front half, using the
  * same softness as its layer body. Glare quad reads its probe in the layer vertex shader ({@code fx.vsh}) by index
- * ({@link FxQuads#seenBy}). An off-screen source is invisible to the screen probe — caller rays decide visibility there. World depth cannot see nuclear pall,
- * dust wall and mushroom volumes (fireball behind dust, another cap or stem) — the probe also
+ * ({@link FxQuads#seenBy}). An off-screen source is invisible to the screen probe — caller rays decide visibility there. World depth cannot see the nuclear pall,
+ * the matter engine's dust and mushroom volumes (fireball behind dust, another cap or stem) — the probe also
  * takes their transmission (pall to source front, {@code pall_front.glsl}, same code and parameters as layer
  * quads; mushrooms to its centre), in and out of frame; the source's own cap does not hide it. The layer does not clip glare and veil by pall or mushrooms again: eye
  * light comes from the source, rather than quad corners.
@@ -96,6 +96,7 @@ public final class SourceProbes {
         RenderSystem.setShaderTexture(0, scene);
         PallPass.bindFront(s, pall, pallDrawn, scene);
         SceneDepth.bindSee(s);
+        ua.zentix.incoming.client.matter.MatterPass.bindFront(s);
         s.safeGetUniform("SourceView").set(view);
         s.safeGetUniform("SourceProj").set(projection);
         s.safeGetUniform("ProbeSize").set((float) WIDTH, (float) rows);

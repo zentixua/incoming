@@ -384,12 +384,12 @@ public final class IncomingConfig {
             zoom = b.comment("Designator binocular zoom.")
                     .translation("incoming.config.zoom").defineInRange("zoom", 4.0, 1.5, 10.0);
             effectsQuality = b.comment("Detail of the mod's effects: the smoke and dust of every strike, the nuclear fireball, mushroom cloud (with the",
-                            "water column of a burst on water), the dust wall of the blast wave and the dust and smoke pall after it, all drawn",
+                            "water column of a burst on water), the dust of the blast wave and the smoke of its fires, all drawn",
                             "as volumes, and, while glow is AUTO, the glow around fire, fireballs, flashes and rocket flames. OFF / LOW / MEDIUM / HIGH.",
                             "LOW is lighter on a weak graphics card; HIGH is the finest and its glow is finer close to small flames. Each setting",
                             "lowers its own detail (below LOW too) while the volumes take more graphics card time a frame than the setting",
                             "allows, but not while Flashback exports a video.",
-                            "OFF leaves only the dust close around you and falling ash of a nuclear blast: no dust wall, no pall or base surge",
+                            "OFF leaves only the dust close around you and falling ash of a nuclear blast: no dust wave, no smoke of its fires",
                             "(and it does not muffle sounds), no glow around fire while glow is AUTO. The fireball, the mushroom cloud, the water column and the",
                             "smoke of other strikes stay, at LOW.")
                     .translation("incoming.config.effects_quality").defineEnum(ClientConfigMigration.QUALITY, EffectsQuality.MEDIUM);

@@ -155,7 +155,7 @@ pitfalls: `client-glsl.md`.
 - The skirt, heatless dust and the per-cloud ground grid (`LowGround`): `client-low-ground.md`.
 
 ## Surfaces in the composite
-- The composite lays the rays' matter in front of a see-through surface (pane, water, the dust wave's entry) when the frame has heroes
+- The composite lays the rays' matter in front of a see-through surface (pane, water) when the frame has heroes
   (`PallHeroes`, `fx_pall_composite` `mediumTo`): heroes march from the eye, so the near-volume split put street smoke
   behind every pane. The ray pass also writes the volumes alone (`fx_pall` `heroColor`) into the right half of a
   double-width history (`PallPass.HERO_RAYS`, `PallHalf`, read as `PallHeroHalf`).

@@ -48,7 +48,7 @@ ribbons and veil: `client-ribbons.md`.
   blob twice the cloud), each a tube piece with `RibbonNoise` ends; back on, they fade out over `FALLBACK_FADE` as the
   rows take the rest (`VolumeFallbackTest`). Limits: no billows, the ribbon's light (a dense core shows ±10/255 bands
   where capsules' end nodes meet); a capsule under the ribbons' visibility fade drops out; fire plume rows stay
-  undrawn. `dw volume=0` (−1: no fallback) forces it.
+  undrawn. `diag volume=0` (−1: no fallback) forces it.
 - Construction never integrates future wind or walks future terrain. `Thermal` shares bounded immutable rise tables
   keyed by buoyancy, initial acceleration, minimum radius and stratification; drift is per cloud and advances only to
   the asked age; `CloudModel.shear` and `GroundDust.support` advance their grids on demand. Dust extinction and life
@@ -106,7 +106,7 @@ ribbons and veil: `client-ribbons.md`.
   event, cloud, surroundings): the reads are terrain.
 
 ## Scattered sources and wisps
-- `Source.scattered` (nuclear `BlastDust` breach streaks, `Puffs.spread`, collar and canister `Wisps`): each part (one
+- `Source.scattered` (`Puffs.spread`, collar and canister `Wisps`): each part (one
   `Sink.part` to the next; snapshot kind 3, no identity) is one moment-matched capsule, five a row in Z-order of 16 m
   cells (`MatterRows.morton`), within `SCATTERED_ROWS` of the rows, past it the parts nearest the eye. Ten capsules in
   emission order smeared 256 streaks into 304–660 m blobs (`ScatteredMatterTest`). Grouping and clump identities are

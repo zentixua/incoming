@@ -33,6 +33,7 @@ final class LabScenes {
             w.box(8, -5, -3, 14, 0, 3, 0);                                                                       // pit
             w.box(-30, 0, -20, -22, 9, 20, 2);
         }
+        if (scene.equals("shut")) { w.box(10, 0, -6, 22, 7, 3, 2); w.box(11, 2, -5, 21, 6, 2, 0); }             // sealed, over the side of a brick of every level; the room is the most air of the cells of 4 m under its roof
         return w;
     }
 
@@ -65,9 +66,9 @@ final class LabScenes {
 
     /** Runs a scene; every shot is a picture, and a state to look at again with {@link #view}. */
     static void run(String scene, File out, Map<String, String> set) throws Exception {
-        LabWorld w = world(scene); boolean house = scene.equals("house");
+        LabWorld w = world(scene); boolean house = scene.equals("house") || scene.equals("shut");
         MatterLab lab = new MatterLab(w, (int) f(set, "slots", 384), out); MatterEngine e = lab.engine;
-        e.law.windX = f(set, "wind", 3); e.law.windZ = 1; e.law.sweeps = (int) f(set, "sweeps", 5); e.law.angle = f(set, "angle", .011f); e.law.confinement = f(set, "conf", 0); e.law.cooling = f(set, "cooling", e.law.cooling); e.law.calmClean = f(set, "clean", e.law.calmClean); e.law.calmMatter = f(set, "inside", e.law.calmMatter); e.law.stable = f(set, "stable", e.law.stable);
+        e.law.windX = f(set, "wind", 3); e.law.windZ = 1; e.law.sweeps = (int) f(set, "sweeps", 5); e.law.angle = f(set, "angle", .011f); e.law.confinement = f(set, "conf", 0); e.law.load = f(set, "load", e.law.load); e.law.cooling = f(set, "cooling", e.law.cooling); e.law.calmClean = f(set, "clean", e.law.calmClean); e.law.calmMatter = f(set, "inside", e.law.calmMatter); e.law.stable = f(set, "stable", e.law.stable);
         String weapon = set.get("weapon"); float calm = f(set, "calm", 3);
         float kg = f(set, "kg", house ? 50 : 150), first = f(set, "dt", .05f), end = f(set, "end", 9);
         String[] from = set.getOrDefault("from", house ? "near" : "mid").split(",");
@@ -86,6 +87,7 @@ final class LabScenes {
         int many = (int) f(set, "many", 1); float[] places = new float[3 * many]; java.util.Random random = new java.util.Random(9);
         for (int k = 1; k < many; k++) { double r = f(set, "radius", 250) * Math.sqrt(random.nextDouble()), turn = random.nextDouble() * 2 * Math.PI; places[3 * k] = (float) (r * Math.cos(turn)); places[3 * k + 1] = (float) (r * Math.sin(turn)); places[3 * k + 2] = f(set, "over", 30) * k / many; }
         float[] shots = weapon != null ? new float[]{.5f, 1, 2, 4, 8, 15, 30, 60} : new float[]{.5f, 1, 2, 4, 6, 9, 15, 25, 40, 60}; int shot = 0, n = 0; long t0 = System.nanoTime();
+        boolean again = false;
         while (e.time() < end + 1e-3) {
             // the first seconds need the short steps
             float dt = e.time() < calm ? first : 2 * first; List<Release> now = new ArrayList<>();
@@ -105,6 +107,14 @@ final class LabScenes {
                 spent[0] += b1 - b0; spent[1] = Math.max(spent[1], b1 - b0); spent[2] += b3 - b2; spent[3] = Math.max(spent[3], b3 - b2); spent[4] += b2 - b1 - (b3 - b2);
                 int every = Math.round(1 / dt);
                 if (n % every == 0) { System.out.printf(Locale.ROOT, "bench t=%.0f bricks=%d step %.2f ms (worst %.2f) picture %.2f ms (worst %.2f) light %.2f ms%n", e.time(), e.bricksInUse(), spent[0] / 1e6 / every, spent[1] / 1e6, spent[2] / 1e6 / every, spent[3] / 1e6, spent[4] / 1e6 / every); java.util.Arrays.fill(spent, 0); }
+            }
+            // the house goes to coarse cells and back, as where a player leaves and returns: a second wave asks for fine ones
+            if (scene.equals("shut") && !again && e.time() > 3.8f) { again = true; e.wave(source.wave(), 0, 0, 0, 7); }
+            if (scene.equals("shut")) e.law.finest = e.time() > .4f && e.time() < 3.8f ? 3 : 0;
+            if (scene.equals("shut") && n % 5 == 0) {
+                // cells of 4 m at the walls may keep the street's air: while there are any, the inner box tells
+                double[] h = e.held(new double[]{11, 2, -5, 21, 6, 2}), k = e.held(new double[]{12, 0, -4, 20, 8, 0});
+                System.out.printf(Locale.ROOT, "in the shut house at %.2f s: fine %.3g coarse %.3g soot %.3g grains %.3g, cells to level %.0f; its middle: fine %.3g coarse %.3g, level %.0f%n", e.time(), h[1], h[2], h[0], h[5], h[8], k[1], k[2], k[8]);
             }
             if (!bench && many == 1 && n % 10 == 0) {
                 double[] h = e.held(); var lifted = source.wave() == null ? Amounts.NONE : source.wave().total(w.ground).times(f(set, "wave", 1));
@@ -155,7 +165,7 @@ final class LabScenes {
 
     /** Eye, target, field of view. */
     static float[] camera(String scene, String name, float dist) {
-        boolean house = scene.equals("house");
+        boolean house = scene.equals("house") || scene.equals("shut");
         float[] c = switch (name) {
             case "near" -> house ? new float[]{8, 20, -38, 8, 4, 0, 60} : new float[]{14, 2, -21, 0, 12, 0, 70};
             case "mid" -> house ? new float[]{-20, 12, -86, 10, 6, 0, 45} : new float[]{0, 2, -90, 4, 32, 0, 60};

@@ -361,7 +361,6 @@ public final class ClientScenario {
         if (nukeGate >= 0 && tick >= nukeGate) holdForNuke();
         if (frontGate >= 0 && tick >= frontGate && nukeGate < 0) holdForFront();
         if (!blastGates.isEmpty() && tick >= blastGates.getFirst()) holdForBlast();
-        if (ua.zentix.incoming.client.fx.layer.DustWallDiag.freezeAt > 0) holdForFreeze();
         for (Step s : List.copyOf(steps)) {
             if (s.at == tick) s.action.run();
         }
@@ -1429,37 +1428,37 @@ public final class ClientScenario {
         }
     }
 
-    /** A {@code dw:} step: one dust-wave diagnostic ({@link DustWallSteps}); {@code rdc} also takes a RenderDoc capture. */
-    private void dustWallDiag(String arg) {
+    /** A {@code diag:} step: one pall-pass diagnostic ({@link PallSteps}); {@code rdc} also takes a RenderDoc capture. */
+    private void pallDiag(String arg) {
         if (arg.strip().equals("rdc")) {
             renderDocCapture();
-            Incoming.LOG.info("SCENARIO dw {}", arg);
+            Incoming.LOG.info("SCENARIO diag {}", arg);
         } else {
-            DustWallSteps.apply(arg);
+            PallSteps.apply(arg);
         }
     }
 
     /**
-     * {@code dw:rdc}: RenderDoc takes the next frame. The client runs under {@code renderdoccmd capture} (prod_client.py
+     * {@code diag:rdc}: RenderDoc takes the next frame. The client runs under {@code renderdoccmd capture} (prod_client.py
      * {@code INCOMING_JAVA_WRAP}); its in-app API ({@code RENDERDOC_GetAPI}, version 1.1.2) is asked from the injected library,
      * so no UI is needed to trigger the capture. Linux only; without RenderDoc in the process the step logs that and does nothing.
      */
     private static void renderDocCapture() {
         if (org.lwjgl.system.Platform.get() != org.lwjgl.system.Platform.LINUX) {
-            Incoming.LOG.warn("SCENARIO dw rdc: the RenderDoc trigger is Linux only");
+            Incoming.LOG.warn("SCENARIO diag rdc: the RenderDoc trigger is Linux only");
             return;
         }
         long lib = org.lwjgl.system.linux.DynamicLinkLoader.dlopen("librenderdoc.so", 2 | 4); // RTLD_NOW | RTLD_NOLOAD
-        if (lib == 0) { Incoming.LOG.warn("SCENARIO dw rdc: RenderDoc is not in the process"); return; }
+        if (lib == 0) { Incoming.LOG.warn("SCENARIO diag rdc: RenderDoc is not in the process"); return; }
         long getApi = org.lwjgl.system.linux.DynamicLinkLoader.dlsym(lib, "RENDERDOC_GetAPI");
         try (org.lwjgl.system.MemoryStack stack = org.lwjgl.system.MemoryStack.stackPush()) {
             org.lwjgl.PointerBuffer api = stack.mallocPointer(1);
             int ok = org.lwjgl.system.JNI.invokePI(10102, org.lwjgl.system.MemoryUtil.memAddress(api), getApi);
-            if (ok != 1 || api.get(0) == 0) { Incoming.LOG.warn("SCENARIO dw rdc: RENDERDOC_GetAPI returned {}", ok); return; }
+            if (ok != 1 || api.get(0) == 0) { Incoming.LOG.warn("SCENARIO diag rdc: RENDERDOC_GetAPI returned {}", ok); return; }
             // RENDERDOC_API_1_1_2: TriggerCapture is the 16th entry of the function table
             long trigger = org.lwjgl.system.MemoryUtil.memGetAddress(api.get(0) + 15L * org.lwjgl.system.Pointer.POINTER_SIZE);
             org.lwjgl.system.JNI.invokeV(trigger);
-            Incoming.LOG.info("SCENARIO dw rdc: capture triggered");
+            Incoming.LOG.info("SCENARIO diag rdc: capture triggered");
         } finally {
             org.lwjgl.system.linux.DynamicLinkLoader.dlclose(lib); // the RTLD_NOLOAD open's reference
         }
@@ -2577,13 +2576,13 @@ public final class ClientScenario {
                     // a llvmpipe frame takes ~1.5 s: each condition holds a second before its shot
                     for (int sw = Integer.parseInt(ft[0]); sw <= Integer.parseInt(ft[1]); sw += 3) {
                         int w0 = b + 20 * sw, sec = sw;
-                        at(w0, () -> ua.zentix.incoming.client.fx.layer.DustWallDiag.composite = 0);
+                        at(w0, () -> ua.zentix.incoming.client.fx.layer.PallDiag.composite = 0);
                         shot(w0 + 18, "sweep_" + sec + "_n");
-                        at(w0 + 20, () -> ua.zentix.incoming.client.fx.layer.DustWallDiag.composite = 16);
+                        at(w0 + 20, () -> ua.zentix.incoming.client.fx.layer.PallDiag.composite = 16);
                         shot(w0 + 38, "sweep_" + sec + "_d16");
-                        at(w0 + 40, () -> ua.zentix.incoming.client.fx.layer.DustWallDiag.composite = 4);
+                        at(w0 + 40, () -> ua.zentix.incoming.client.fx.layer.PallDiag.composite = 4);
                         shot(w0 + 58, "sweep_" + sec + "_d4");
-                        at(w0 + 60, () -> ua.zentix.incoming.client.fx.layer.DustWallDiag.composite = 0);
+                        at(w0 + 60, () -> ua.zentix.incoming.client.fx.layer.PallDiag.composite = 0);
                     }
                 }
                 // INCOMING_RAID_NOHIST_AT s: two seconds without the pall's history (the raw rays), a shot in the middle
@@ -4244,7 +4243,7 @@ public final class ClientScenario {
                     shot(step.tick(), step.arg());
                     offShot(step.tick() + 1, step.arg() + "_off", 3);
                 }
-                case DW -> at(step.tick(), () -> dustWallDiag(step.arg()));
+                case DIAG -> at(step.tick(), () -> pallDiag(step.arg()));
                 case PAUSE -> at(step.tick(), () -> pauseGame(step.arg().equals("on")));
                 case SLEEP -> at(step.tick(), ClientScenario::sleepInBed);
                 case SKIP -> at(step.tick(), () -> fsSkip(Double.parseDouble(step.arg())));
@@ -4719,36 +4718,6 @@ public final class ClientScenario {
         java.util.List<Integer> gates = new ArrayList<>(blastGates);
         blastGates.clear();
         for (int g : gates) blastGates.add(CommandPlan.later(g, tick));
-    }
-
-    /**
-     * {@code dw:freezeat=<m>}: the later steps wait (shift by a tick) until the newest detonation's front is within m blocks of the
-     * camera's ground point; then the dust wave's age freezes there ({@code DustWallDiag.freezeAge}). No such front within
-     * {@value CommandPlan#MAX_WAIT} ticks: a line in the log, and the steps go on.
-     */
-    private void holdForFreeze() {
-        var p = Minecraft.getInstance().player;
-        var newest = ua.zentix.incoming.client.nuclear.ClientNuclear.detonations().stream()
-                .min(java.util.Comparator.comparingDouble(a -> a.ticks(0)));
-        if (newest.isPresent() && p != null) {
-            var a = newest.get();
-            double r = a.d.burst().distanceTo(new net.minecraft.world.phys.Vec3(p.getX(), a.d.burst().y, p.getZ()));
-            float m = ua.zentix.incoming.client.fx.layer.DustWallDiag.freezeAt;
-            if (a.ticks(0) >= a.d.arrivalTicks(Math.max(r - m, 0))) {
-                ua.zentix.incoming.client.fx.layer.DustWallDiag.freezeAge = true;
-                ua.zentix.incoming.client.fx.layer.DustWallDiag.freezeAt = -1;
-                Incoming.LOG.info("SCENARIO dw frozen with the front {} m from the camera ({} s after the burst)", Math.round(m),
-                        String.format(java.util.Locale.ROOT, "%.2f", a.ticks(0) / 20));
-                return;
-            }
-        }
-        if (++freezeWaited >= CommandPlan.MAX_WAIT) {
-            Incoming.LOG.warn("SCENARIO dw: the front did not come within {} m for {} tick - steps go further",
-                    Math.round(ua.zentix.incoming.client.fx.layer.DustWallDiag.freezeAt), freezeWaited);
-            ua.zentix.incoming.client.fx.layer.DustWallDiag.freezeAt = -1;
-            return;
-        }
-        steps.replaceAll(s -> s.at > tick ? new Step(s.at + 1, s.action) : s);
     }
 
     /** Longest wait for an explosion ({@code wait:blast}): Shahed's flight at 5 km, tick. */

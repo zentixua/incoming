@@ -77,26 +77,22 @@ class AirMotionAgeTest {
                 moved.source(r, 0, t, b);
                 assertEquals(a[0], b[0], 1e-9, "drift at " + r);
             }
-            // the fires: what the haze draws is on the strike clock, untouched by the motion mapping
+            // the fires are on the strike clock, untouched by the motion mapping
             assertEquals(real.fireLight(t), moved.fireLight(t), 1e-12);
-            assertEquals(real.hazeVisible(t), moved.hazeVisible(t));
         }
     }
 
     /**
-     * An 8-hour night everyone slept through, half an hour after a 15 kt burst: the dust is on its table and the mushroom up before
+     * An 8-hour night everyone slept through, half an hour after a 15 kt burst: the dust hangs and the mushroom is up before
      * it, both gone after it; a night with someone awake leaves both as they were.
      */
     @Test
     void aCountedNightClearsFifteenKilotonDustAndMushroom() {
         PallField pall = new PallField(DUST);
-        pall.waveTableNow();
-        BlastWall wall = new BlastWall(DUST, false);
         StrikeClock c = StrikeClock.start(0);
         double real = 25 * 60 * 20, r = 1500;
         // someone awake: the count stays; M is the real age
-        double awake = c.motion(real, 0) * 20 / (20.0 * DUST.scale());
-        assertTrue(DustSources.onTable(DUST, wall, pall, awake), "the dust is on its table at 25 min");
+        assertEquals(real, c.motion(real, 0) * 20, 1e-6);
         assertTrue(pall.dustTau(r, 0, real, PallField.Water.DRY) > 0.05, "the dust at 1.5 km at 25 min: " + pall.dustTau(r, 0, real, PallField.Water.DRY));
         assertTrue(pall.visible(real));
         assertNotNull(MushroomModel.shape(20 * 60, 15, 0, true, 3000), "the mushroom is up at 20 min");
@@ -104,8 +100,6 @@ class AirMotionAgeTest {
         double offset = c.motion(0, NIGHT) * 20;
         assertEquals(NIGHT_TICKS, offset, 1e-6);
         pall.motion(t -> t + offset);
-        double asleep = (real + offset) / (20.0 * DUST.scale());
-        assertFalse(DustSources.onTable(DUST, wall, pall, asleep), "the dust is still on its table after the night");
         assertEquals(0, pall.dustTau(r, 0, real, PallField.Water.DRY), 1e-12, "dust at 1.5 km after the night");
         assertFalse(pall.visible(real), "the pall still shows after the night");
         assertNull(MushroomModel.shape(20 * 60 + offset / 20, 15, 0, true, 3000), "the mushroom after the night");

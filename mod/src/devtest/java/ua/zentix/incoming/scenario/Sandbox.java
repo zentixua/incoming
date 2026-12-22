@@ -295,9 +295,12 @@ final class Sandbox {
         // the matter engine takes every step on the CPU: the server waits for the client's ticks, which lockstep() counts by frames
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Pre e) -> {
             if (!EXACT || !ready) { behind = clientTicks; return; }
-            for (int i = 0; i < 60000 && behind >= clientTicks; i++) java.util.concurrent.locks.LockSupport.parkNanos(10_000_000L);
+            // leaving the world, or a client that broke, must not hold the server for ever: no frame takes two minutes
+            for (int i = 0; i < 12000 && !leaving && behind >= clientTicks; i++) java.util.concurrent.locks.LockSupport.parkNanos(10_000_000L);
             behind++;
         });
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) -> leaving = true);
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingIn e) -> leaving = false);
         NeoForge.EVENT_BUS.addListener(this::onTick);
         NeoForge.EVENT_BUS.addListener(this::onFrame);
         NeoForge.EVENT_BUS.addListener(this::onCommands);
@@ -358,6 +361,7 @@ final class Sandbox {
     private static final boolean EXACT = ua.zentix.incoming.client.matter.MatterGame.ON && Boolean.getBoolean("incoming.matter.exact");
     /** Client ticks, and the last of them the server has answered, where the matter engine runs exactly. */
     private volatile long clientTicks, behind;
+    private volatile boolean leaving;
     private static final java.lang.reflect.Field LAST_MS;
     static {
         try { LAST_MS = net.minecraft.client.DeltaTracker.Timer.class.getDeclaredField("lastMs"); LAST_MS.setAccessible(true); }
@@ -373,8 +377,8 @@ final class Sandbox {
     }
 
     private void onTick(ClientTickEvent.Post e) {
-        clientTicks++;
         Minecraft mc = Minecraft.getInstance();
+        if (!mc.isPaused()) clientTicks++;      // a paused server answers none
         if (mc.player == null || mc.level == null) return;
         if (reloading && reloaded && mc.getOverlay() == null && !mc.isPaused()) {
             reloading = false;
@@ -653,8 +657,8 @@ final class Sandbox {
                 placeCamera();
                 finish("ok");
             }
-            case DW -> {
-                DustWallSteps.apply(c.args().getFirst());
+            case DIAG -> {
+                PallSteps.apply(c.args().getFirst());
                 finish("ok");
             }
             case HUD -> {

@@ -427,29 +427,6 @@ class BlastWallTest {
     }
 
     /**
-     * The dust inside the flash-ignition range is not a black disk: the soot in fresh dust follows the fires' growth (fire zone ×
-     * fire growth, {@link PallField#smoke}), so while the front crosses the zone its dust holds under 1 % soot, and none outside it.
-     */
-    @Test
-    void headInsideTheFireZoneIsDust() {
-        Detonation d = new Detonation(1, new Vec3(0, 64, 0), 64, 1000, true, 0, 0, 0, 20_000, 7, 1f, false, 0.35f);
-        PallField pall = new PallField(d);
-        CloudPuffs puffs = new CloudPuffs(d);
-        BlastWall w = new BlastWall(d, false);
-        float[] s = new float[BlastWall.SLOT], glow = new float[8];
-        double edge = pall.fireReach(), t = 0.5;
-        while (d.metres(w.wall(t).head()) < 0.7 * edge) t += 0.05;
-        double ticks = t * 20 * d.scale();
-        assertTrue(w.slot(t, s) && s[3] > 0, "head at " + t + " s");
-        assertTrue(puffs.pallLight(MushroomModel.shape(t, 1000, 0, true, d.metres(s[0])), pall.fireLight(ticks), glow));
-        double inside = s[0] - 0.5 * s[1], outside = 1.3 * edge;
-        assertTrue(inside < 0.9 * edge, "inside the fire zone");
-        double soot = pall.smoke(inside, ticks);
-        assertTrue(soot < 0.01, t + " s: soot share in fresh dust " + soot);
-        assertEquals(0, pall.smoke(outside, ticks), 0, "no soot outside the fire zone");
-    }
-
-    /**
      * Review of #669: debris dust over hard ground relative to soil runs from the leading edge's ratio to the wedge end's ({@link BlastWall#paved}),
      * the same interpolation as {@code pallWallDensity} and the head material in {@code fx_pall}; the camera-dust colour uses it at the point,
      * not the edge's everywhere. 15 kt airburst at 500 m, 0.9 s: at the wedge end of mixed ground (hard 0.5, sand 0.5) sand is 0.5 of the
@@ -465,8 +442,6 @@ class BlastWallTest {
         assertEquals(s[12], BlastWall.paved(s, 0), 1e-6);
         assertEquals(s[13], BlastWall.paved(s, s[1]), 1e-6);
         assertEquals(0.5 * (s[12] + s[13]), BlastWall.paved(s, 0.5 * s[1]), 1e-6);
-        assertEquals(PallField.sandShare(0.5, 0.5, s[13]), PallField.sandShare(0.5, 0.5, BlastWall.paved(s, s[1])), 1e-9, "wedge end");
-        assertTrue(Math.abs(PallField.sandShare(0.5, 0.5, s[12]) - PallField.sandShare(0.5, 0.5, s[13])) > 0.05, "the edge's ratio would differ there");
     }
 
     /**

@@ -53,12 +53,13 @@ its whole amounts at any cell size and beside any blocks. Gas goes into the dive
 map: the first surface under open sky and what a square metre of it gives.
 
 The solver carries six kinds of matter and the dust's colour in two volumes that move in one pass: soot, fine and coarse dust with the heat;
-mist (white: spray, snow), thrown grains (`Amounts.grains`: soil and drops, falling at 5 m/s (est.)), and the red and blue of the dust, each times
+mist (white: spray, snow), thrown grains (`Amounts.grains`: soil and drops, falling at 5 m/s and pulling the air down by their weight, 0.3 m of extinction to the air's (est.)), and the red and blue of the dust, each times
 its extinction, so clouds of different ground mix as their matter does (presentation: green is their geometric mean). Colour falls with the coarse
 dust and the grains it belongs to.
 
 `MatterGame` turns the game's events into sources: strikes (with the weapon's speed for its fuel), water strikes, buried bombs, bomb entries, vents,
 collapses, fires one second at a time (they follow extinguishing and power), and the share of a launch the ground takes. A motor's trail in the air
-stays the trail ribbon: kilometres of a metre-wide trail would take the bricks of every cloud near the eye. An event met late
-plays its past unseen on coarse cells. In a raid (over 6 strikes in 2 s) and beyond 400 m a crater's soil goes in one stream a class of speed.
+stays the trail ribbon: kilometres of a metre-wide trail would take the bricks of every cloud near the eye. An event met
+up to 2 s late gives at once what it has missed. An older one plays its past unseen on coarse cells: one that comes while that past still runs
+begins it again, one that comes after it, beside matter already shown, gives only what is left of it. In a raid (over 6 strikes in 2 s) and beyond 400 m a crater's soil goes in one stream a class of speed.
 

@@ -13,6 +13,7 @@ paths:
   - "mod/src/main/resources/assets/incoming/shaders/include/mushroom.glsl"
   - "mod/src/test/java/ua/zentix/incoming/client/fx/layer/Pall*"
   - "tools/pall_*"
+  - "tools/nuclear_volume_warmup_gl.py"
   - "tools/hero_*"
   - "tools/mushroom_stem_floor_gl.py"
   - "docs/design/nuclear-pall.md"
@@ -20,9 +21,9 @@ paths:
 
 # Nuclear pall, Wilson cloud and firestorm volume
 
-`fx/layer/PallPass`: fire-zone haze, mushrooms, Wilson shell, firestorm in one ray-marched volume before the layer's
+`fx/layer/PallPass`: mushrooms, Wilson shell, firestorm in one ray-marched volume before the layer's
 quads. Its model, light and cost in full: `docs/design/nuclear-pall.md` (read the section before changing a law). The
-layer: `client-fx.md`; all nuclear ground dust: `dust-wave.md`; the laws: `nuclear.md`.
+layer: `client-fx.md`; the wave's ground dust and the fire-zone haze: `matter.md`; the laws: `nuclear.md`.
 
 ## Rays, history, compositing
 - Rays are 2× coarser per axis, never more (a third or quarter drew ridges as stairs); lower rungs interleave at most
@@ -30,7 +31,7 @@ layer: `client-fx.md`; all nuclear ground dust: `dust-wave.md`; the laws: `nucle
   n (0.9^n² drew grain on thin lobes); history only from pixels that saw the same place (`SceneDepth.previous` against
   the previous eye, TAA depth rejection; the edge clamp alone missed trails behind a passed tree).
 - The frame's pall alpha is attenuation only; the pall's shadow on the world lives in `fx_pall_composite`. Quads take
-  the pall's light in front of them by their share of attenuation (`fx.fsh`), not the average light (far dust-wall
+  the pall's light in front of them by their share of attenuation (`fx.fsh`), not the average light (far
   quads turned to light specks), and the pall's attenuation by six noiseless steps (`fx.vsh`, `pall.glsl`).
 - Mushroom mean optical depths are baked once a frame into a 48³ grid per mushroom (`fx_mush_taus`, `mushTauGrid`),
   not traced per step; without the grid steps compute them (`mushTausAt`).
@@ -75,8 +76,8 @@ layer: `client-fx.md`; all nuclear ground dust: `dust-wave.md`; the laws: `nucle
   channel turned white spray pink).
 
 ## Matter and space
-- The pall's own matter is the fire-zone haze only (one table row per slot, `PallField.ROWS`); ground dust, spray and
-  base surge are the dust pass's. The noise field is one at any eye position (detail, never other puffs).
+- The pall's matter is the mushroom, the Wilson shell and the storm's smoke; it has no ground layer of its own. The noise
+  field is one at any eye position (detail, never other puffs).
   Far puffs keep a box average's spread over the pixel and step (`pallKept`, `gStep`); what the pixel averages returns
   as transmittance (`pallThin`): point samples shimmered 3× too clear, mean density drew a wall (`PallLodTest`).
 - Outdoor air (`pallOpen`, `fx/layer/OpenAir` sky light / 15 in a 96×64×96 window): at most `OpenAir.FILL` section

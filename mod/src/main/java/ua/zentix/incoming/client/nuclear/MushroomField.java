@@ -1116,13 +1116,13 @@ public final class MushroomField {
     /**
      * Ground reflectance beneath mushroom per channel (rgb into {@code out}, linear, in diffuse light): what stem, skirt and cap
      * underside see below is not bare ground ({@code PALL_LAND}, {@code PALL_SEA} over water), but the top of the wave dust layer
-     * lying on it ({@link PallField#drawnTau}: dust and spray optical depth as the dust wave draws it, no haze, at {@link #GROUND_AT} stem radii from ground zero; (est.) location
+     * lying on it ({@link PallField#dustTau}: dust and spray optical depth, no haze, at {@link #GROUND_AT} stem radii from ground zero; (est.) location
      * is estimated: stem bottom mostly sees nearby ground). Layer above ground uses two streams: ground at τ = 0 toward dust R∞
      * (thick-layer color is dust color itself, {@link NukePall#DUST}; spray over water), as e^(−2kτ) ({@link #slabOver}).
      */
     static void groundUnder(ClientNuclear.Active a, double stemR, float partial, double[] out) {
         double under = a.water.under(), land = PallLight.LAND + (PallLight.SEA - PallLight.LAND) * under, ticks = a.ticks(partial);
-        double tau = a.pall.visible(ticks) ? a.pall.drawnTau(GROUND_AT * stemR, 0, ticks, NukePall.water(a)) : 0;
+        double tau = a.pall.visible(ticks) ? a.pall.dustTau(GROUND_AT * stemR, 0, ticks, NukePall.water(a)) : 0;
         int top = mix(DUST, CloudPuffs.SPRAY, under);
         double g = PallLight.truncated(G);
         for (int i = 0; i < 3; i++) out[i] = slabOver(PallLight.linear(channel(top, i)), g, tau, land);
