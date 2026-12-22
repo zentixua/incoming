@@ -91,7 +91,7 @@ public final class MatterPass {
     private static void lay() {
         if (composite == 0) { composite = MatterGl.picture("lay.vsh", "lay.fsh"); vao = GL30.glGenVertexArrays(); }
         int[] view = new int[4]; GL11.glGetIntegerv(GL11.GL_VIEWPORT, view); var target = Minecraft.getInstance().getMainRenderTarget();
-        GL20.glUseProgram(composite); GL13.glActiveTexture(GL13.GL_TEXTURE0); GL11.glBindTexture(GL11.GL_TEXTURE_2D, colour);
+        GL20.glUseProgram(composite); GL20.glUniform1f(GL20.glGetUniformLocation(composite, "SHOWN"), MatterGame.shown); GL13.glActiveTexture(GL13.GL_TEXTURE0); GL11.glBindTexture(GL11.GL_TEXTURE_2D, colour);
         GlStateManager._glBindVertexArray(vao); GlStateManager._disableDepthTest(); GlStateManager._depthMask(false); GlStateManager._disableCull(); GlStateManager._enableBlend();
         GlStateManager._blendFuncSeparate(GL11.GL_ONE, GL11.GL_SRC_ALPHA, GL11.GL_ZERO, GL11.GL_ONE); GlStateManager._colorMask(true, true, true, false); GlStateManager._viewport(0, 0, target.width, target.height);
         GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);

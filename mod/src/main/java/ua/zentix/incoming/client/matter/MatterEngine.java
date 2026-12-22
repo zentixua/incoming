@@ -39,6 +39,8 @@ public final class MatterEngine {
         public float faint = 4e-4f, tepid = .05f;
         /** Largest angle of a cell seen from the eye, rad. */
         public float angle = .011f;
+        /** No cells finer than this level. */
+        public int finest;
     }
 
     private record Reading(int buffer, long fence, int[] born) {}
@@ -152,7 +154,7 @@ public final class MatterEngine {
 
     private int levelFor(float x, float y, float z) {
         float d = (float) Math.sqrt((x - eyeX) * (x - eyeX) + (y - eyeY) * (y - eyeY) + (z - eyeZ) * (z - eyeZ));
-        int l = 0;
+        int l = law.finest;
         while (l < MatterGrid.LEVELS - 1 && MatterGrid.ACROSS[l + 1] < law.angle * tight * d) l++;
         return l;
     }
