@@ -17,7 +17,7 @@ import java.util.List;
  * What a block state leaves to gas: its collision shape (glass, closed doors and trapdoors hold where their leaf stands, open
  * ones pass beside it, slabs and stairs half) and its fluid, with two block tags for what collision gets wrong.
  */
-final class BlockGas {
+public final class BlockGas {
     private BlockGas() {}
 
     /** Gas passes whatever the collision: leaves, fences, bars, carpets, scaffolding. The block's fluid still holds. */
@@ -29,7 +29,7 @@ final class BlockGas {
      * A plain full block, by what vanilla caches in the state; mud, soul sand and full snow count though one sinks into them.
      * Blocks of dynamic shape are not cached and would run their mod's code here, on the game thread: their shape decides.
      */
-    static boolean solid(BlockState state) {
+    public static boolean solid(BlockState state) {
         return !state.getBlock().hasDynamicShape() && state.isSolidRender(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) && !state.is(PASSES);
     }
 

@@ -10,8 +10,10 @@ import java.nio.ByteBuffer;
 /**
  * What one cause gives to the air during one step: whole amounts and the place they are born in, engine space. The GPU shares the
  * amounts over the open air of the shape in sight of its middle, so a step adds exactly them at any cell size.
+ *
+ * @param roofed born in a building: the ground is where the event stands, not the first floor under a cell, which may be the roof
  */
-public record Release(float x, float y, float z, Shape shape, Amounts amounts, float uneven, int seed, Ground dust) {
+public record Release(float x, float y, float z, Shape shape, Amounts amounts, float uneven, int seed, Ground dust, boolean roofed) {
     static final int BYTES = 112;
 
     /** What {@code e}, whose event stands at ({@code x}, {@code y}, {@code z}), releases from age {@code from} to {@code until}; null: nothing. */
@@ -19,7 +21,51 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
         Amounts a = e.released(from, until);
         if (a.isNone()) return null;
         Shape s = e.shape(.5 * (Math.max(from, e.start()) + Math.min(until, e.end())));
-        return new Release((float) (x + s.x()), (float) (y + s.y()), (float) (z + s.z()), s, a, (float) e.uneven(), (int) e.seed(), e.dust());
+        return new Release((float) (x + s.x()), (float) (y + s.y()), (float) (z + s.z()), s, a, (float) e.uneven(), (int) e.seed(), e.dust(), false);
+    }
+
+    /**
+     * The same where a ball rises from its burst at ({@code ax}, {@code ay}, {@code az}): a roof on the way holds it on the burst's side, or a
+     * room's smoke would be born beyond it. Once the roof is gone, the ball goes on.
+     */
+    Release held(MatterBlocks blocks, double ax, double ay, double az) {
+        if (shape.kind() != Shape.Kind.BALL) return this;
+        // a middle just inside the ground is seen from above it
+        int bx = (int) Math.floor(x), by = (int) Math.floor(y), bz = (int) Math.floor(z);
+        double top = blocks.full(bx, by, bz) && !blocks.full(bx, by + 1, bz) ? by + 1.01 : y;
+        if (blocks.rises(ax, ay, az, x, top, z)) return this;
+        double dx = x - ax, dy = top - ay, dz = z - az, len = Math.sqrt(dx * dx + dy * dy + dz * dz), way = blocks.way(ax, ay, az, x, top, z);
+        double k = Math.max(way - .5, .5 * way) / len;
+        return new Release((float) (ax + k * dx), (float) (ay + k * dy), (float) (az + k * dz), shape, amounts, uneven, seed, dust, roofed);
+    }
+
+    Release roof() { return new Release(x, y, z, shape, amounts, uneven, seed, dust, true); }
+
+    /**
+     * The same with {@code more} m³ of new gas; less than nothing takes it away. A closed room has no place for gas, and a flow that cannot
+     * leave would multiply the matter: it waits for the walls to break.
+     */
+    Release vented(double more) {
+        Amounts a = amounts;
+        return new Release(x, y, z, shape, new Amounts(a.soot(), a.fine(), a.coarse(), a.mist(), a.grains(), a.heat(), a.gas() + more, a.pushX(), a.pushY(), a.pushZ(), a.outward()), uneven, seed, dust, roofed);
+    }
+
+    /**
+     * What a conventional strike standing at the place gives, on its side of the walls.
+     *
+     * @param pent gas that waits behind closed walls, m³
+     * @return the gas that waits now
+     */
+    static double indoors(java.util.List<Release> in, MatterBlocks blocks, double x, double y, double z, double pent) {
+        if (in.isEmpty()) return pent;
+        int walls = blocks.walls(x, y, z);
+        in.replaceAll(r -> { Release h = r.held(blocks, x, y, z); return walls < MatterBlocks.INSIDE ? h : h.roof(); });
+        if (walls < MatterBlocks.WAYS) {
+            for (int i = 0; pent > 0 && i < in.size(); i++) if (in.get(i).shape.kind() == Shape.Kind.BALL) { in.set(i, in.get(i).vented(pent)); pent = 0; }
+            return pent;
+        }
+        for (int i = 0; i < in.size(); i++) { double g = in.get(i).amounts.gas(); if (g > 0) { pent += g; in.set(i, in.get(i).vented(-g)); } }
+        return pent;
     }
 
     /**
@@ -31,7 +77,7 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
         return r == null ? null : r.times(real / (until - from));
     }
 
-    Release times(double k) { return new Release(x, y, z, shape, amounts.times(k), uneven, seed, dust); }
+    Release times(double k) { return new Release(x, y, z, shape, amounts.times(k), uneven, seed, dust, roofed); }
 
     /** Farthest the shape reaches from its place: x0 y0 z0 x1 y1 z1. */
     void box(float[] b) {
@@ -66,6 +112,6 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
         b.putFloat((float) amounts.mist()).putFloat((float) amounts.grains()).putFloat((float) (d * dust.matter.r)).putFloat((float) (d * dust.matter.b));
         b.putFloat((float) amounts.pushX()).putFloat((float) amounts.pushY()).putFloat((float) amounts.pushZ()).putFloat((float) amounts.outward());
         b.putFloat((float) shape.inner()).putFloat((float) shape.height()).putFloat(uneven).putInt(seed);
-        b.putFloat((float) amounts.gas()).putFloat(1e8f / Math.max(volume(Math.cbrt(cell)), 8 * cell)).putFloat(0).putFloat(0);
+        b.putFloat((float) amounts.gas()).putFloat(1e8f / Math.max(volume(Math.cbrt(cell)), 8 * cell)).putFloat(roofed ? 1 : 0).putFloat(0);
     }
 }

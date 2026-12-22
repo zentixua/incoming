@@ -21,7 +21,8 @@ final class LabWorld implements MatterBlocks {
             if (x >= x0 && x < x0 + nx && y >= floor && y < floor + ny && z >= z0 && z < z0 + nz) block[x - x0 + nx * (z - z0 + nz * (y - floor))] = (byte) kind;
     }
 
-    boolean full(int x, int y, int z) {
+    @Override
+    public boolean full(int x, int y, int z) {
         if (x < x0 || x >= x0 + nx || y < floor || y >= floor + ny || z < z0 || z >= z0 + nz) return y < 0;
         return block[x - x0 + nx * (z - z0 + nz * (y - floor))] != 0;
     }

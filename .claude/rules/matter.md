@@ -55,5 +55,5 @@ picture: `docs/design/matter/picture.md`; amounts and sources: `docs/design/matt
 
 ## Checks
 - Lab without the game: `tools/matter_lab/run.sh`. Game on the CPU: `INCOMING_MATTER=exact tools/sandbox.sh start`; every step is then
-  waited for, 8–10 s of computing a tick at 500 bricks, so ask for few moments. `[matter]` log lines (exact, `incoming.matter`, `incoming.nukeDiag`) give bricks by level, sums and GPU time.
+  waited for, 8–10 s of computing a tick at 500 bricks, so ask for few moments. `[matter]` log lines (exact, `incoming.nukeDiag`) give bricks by level, sums and GPU time.
 - The CPU renderer says nothing about frame cost: judge it on a real GPU (`rigs.md`).

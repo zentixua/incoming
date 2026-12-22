@@ -112,5 +112,5 @@ engine), when the player goes to another world or leaves, and when the engine is
 - **Another world, a seek of a replay, leaving:** `MatterGame.reset` or `leave`; nothing of the old world stays, its level included.
 - **Effects quality OFF** is no matter at all: what is there goes at once, new strikes add none.
 - **Off.** Without OpenGL 4.3, after a stall of over a second (`MatterCost`, `GpuWatch`) or an error (a shader, no memory) the engine frees all
-  and stays off until the game restarts: one log line `[matter] off for this session: <why>` and one chat line (`incoming.matter.*`), which names what is
-  not drawn: the dust and haze of nuclear strikes, or all smoke and dust with `-Dincoming.matter=true` (the guide's FAQ describes the first).
+  and stays off until the game restarts: one log line `[matter] off for this session: <why>` and one chat line (`incoming.matter.*`), which
+  the guide's FAQ describes. No older model takes its place.

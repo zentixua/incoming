@@ -166,7 +166,7 @@ public final class MatterPass {
     private static void off(String why, String line, @Nullable Throwable x) {
         failed = true; MatterGame.reset(); MatterGl.freeAll();
         if (x == null) Incoming.LOG.warn("[matter] off for this session: {}", why); else Incoming.LOG.error("[matter] off for this session: {}", why, x);
-        Component what = Component.translatable(MatterGame.ON ? "incoming.matter.what.all" : "incoming.matter.what.nuclear");
+        Component what = Component.translatable("incoming.matter.what");
         Minecraft.getInstance().gui.getChat().addMessage(Component.translatable("incoming.matter." + line, what).withStyle(ChatFormatting.YELLOW));
     }
 
@@ -194,7 +194,7 @@ public final class MatterPass {
         BufferUploader.invalidate();
     }
 
-    private static final boolean TELL = MatterGame.ON || Boolean.getBoolean("incoming.matter.exact") || Boolean.getBoolean("incoming.nukeDiag");
+    private static final boolean TELL = Boolean.getBoolean("incoming.matter.exact") || Boolean.getBoolean("incoming.nukeDiag");
 
     private static void tell(MatterEngine e) {
         if (!TELL) return;

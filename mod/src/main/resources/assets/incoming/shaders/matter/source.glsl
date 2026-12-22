@@ -6,7 +6,7 @@ struct Src {
     vec4 more;      // mist, thrown grains, m2; red and blue of the dust times its m2
     vec4 push;      // m4/s; w: outward
     float inner, high, uneven; int seed;
-    float gas, grain, x0, x1;   // m3; fixed-point scale of the weights
+    float gas, grain, x0, x1;   // m3; fixed-point scale of the weights; x0: born under a roof
 };
 layout(std430, binding = 2) readonly buffer Srcs { ivec4 nSrc; Src src[]; };
 const int MOST = 48;      // sources one group of cells can meet: a strike is 24 of them
@@ -76,7 +76,7 @@ float sight(int b0, vec3 x, vec3 to) {
 float form(Src s, int b, ivec3 c, vec3 x, out vec3 dir) {
     vec3 h = CELL[br[b].org.w], d = x - s.p.xyz; float w;
     if (s.kind == DISC || s.kind == RING) {
-        float r = length(d.xz), top = max(s.high, h.y), up = aboveGround(b, c, h.y);
+        float r = length(d.xz), top = max(s.high, h.y), up = s.x0 > 0. ? max(x.y - s.p.y, 0.) : aboveGround(b, c, h.y);
         dir = vec3(d.x, 0, d.z) / (r + 1e-3);
         w = clamp((max(s.p.w, h.x) - r) / h.x + .5, 0., 1.) * clamp((top - up) / h.y + .5, 0., 1.);
         if (s.kind == RING) w *= clamp((r - min(s.inner, s.p.w - h.x)) / h.x + .5, 0., 1.);
@@ -91,7 +91,10 @@ float form(Src s, int b, ivec3 c, vec3 x, out vec3 dir) {
     return w <= 0. ? 0. : w * max(lumps(s.uneven, s.seed, normalize(x - s.p.xyz + 1e-3)), 0.);
 }
 float seen(Src s, int b, vec3 x) {
-    vec3 mid = s.p.xyz; if (s.kind == DISC || s.kind == RING) mid.y = max(x.y, mid.y);
+    vec3 mid = s.p.xyz;
+    // under a roof the place itself has to see the cell, or what lies on the roof would count
+    if (s.x0 > 0. && s.kind != BALL && s.kind != JET) return sight(b, x, mid + vec3(0, .5, 0));
+    if (s.kind == DISC || s.kind == RING) mid.y = max(x.y, mid.y);
     // a stream is what left its foot: the nearest point of its axis may lie behind a wall or just over a roof
     if (s.kind == COLUMN) mid.y = clamp(x.y, mid.y, mid.y + max(s.ax.y, 0.));
     return sight(b, x, mid);

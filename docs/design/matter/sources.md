@@ -61,5 +61,19 @@ dust and the grains it belongs to.
 collapses, fires one second at a time (they follow extinguishing and power), and the share of a launch the ground takes. A motor's trail in the air
 stays the trail ribbon: kilometres of a metre-wide trail would take the bricks of every cloud near the eye. An event met
 up to 2 s late gives at once what it has missed. An older one plays its past unseen on coarse cells: one that comes while that past still runs
-begins it again, one that comes after it, beside matter already shown, gives only what is left of it. In a raid (over 6 strikes in 2 s) and beyond 400 m a crater's soil goes in one stream a class of speed.
+begins it again, one that comes after it, beside matter already shown, gives only what is left of it.
 
+What a strike throws stays on its side of the walls. A ball that rises from its burst stops under a roof (`Release.held`) and goes on once the
+roof is broken; a beam, an eave or the wall above a hole is no roof, the cloud goes round it (2 or 4 m, est.). Of 17 ways looked along from a
+burst, 14 ending at full blocks within 24 m make a building (est.; doors and windows allowed): its streams and skirt are born only where the
+burst's own place sees them, so none lie on the roof, what a skirt would raise beyond the walls is not raised, and the wave lifts nothing in the
+street. All 17 make a closed room: new gas has nowhere to go and waits. The server breaks walls some ticks after the burst; then the wave and
+the gas that waited come at once (`MatterBlocks.walls`, `Release.indoors`). Detonations are left out: their matter is born over kilometres. The
+old fireball does not know rooms and still stands outside.
+
+In a raid (over 6 strikes in 2 s) and beyond 400 m a crater's soil goes in one stream a class of speed.
+
+
+Frames: [`sources-lab.jpg`](sources-lab.jpg): four weapons on turf, sand and stone and one in water, .5 to 30 s in the lab's daylight; the camera
+stands 2.4 times farther from 8 s on. [`rooms-game.jpg`](rooms-game.jpg): a closed room, a house shut and broken open, concrete, a fuel fire and a
+late joiner in the game.

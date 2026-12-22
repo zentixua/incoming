@@ -382,7 +382,7 @@ final class Sandbox {
 
     // ---------------------------------------------------------------- tick
 
-    private static final boolean EXACT = ua.zentix.incoming.client.matter.MatterGame.ON && Boolean.getBoolean("incoming.matter.exact");
+    private static final boolean EXACT = Boolean.getBoolean("incoming.matter.exact");
     /** Client ticks, and the last of them the server has answered, where the matter engine runs exactly. */
     private volatile long clientTicks, behind;
     private volatile boolean leaving;
