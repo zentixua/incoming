@@ -1,0 +1,55 @@
+# Matter sources: what an event puts into the air
+
+One engine moves all smoke and dust; it knows matter, not weapons. A **source** tells it how much matter, of what kind, where, when and with
+what force. Code: `client/matter/source/` (Minecraft-free). The shape of a cloud comes from the motion of the air, so a source holds causes
+only: no caps, stems or outlines.
+
+## Form
+
+`MatterSource` = a list of `Emitter`s and an optional `GroundWave`.
+
+- **Emitter**: totals (`Amounts`) and a table of moments: age, share released so far, `Shape` (ball, disc, ring along the ground, column, jet).
+  A step from t₀ to t₁ gets totals × (share(t₁) − share(t₀)), so any frame rate releases exactly the totals.
+- **Amounts**, all in units the solver integrates over volume: soot, fine dust, coarse dust, mist and thrown grains as extinction area, m²
+  (mass × mass extinction); heat as buoyancy, m⁴/s² (g·Q/(ρ·c_p·T)); gas, m³; push, m⁴/s (momentum over air density), with a part directed
+  away from the axis. `Emitter.rate` gives them per second.
+- **GroundWave**: by distance and kind of ground, the dust the blast wind lifts from a square metre, its arrival, duration and layer top.
+- **Unevenness**: a weight by direction (for the wave: by place on the ground) from an integer hash of the seed, the same on every client. The
+  engine normalises an emitter's weights over its cells, so only the distribution changes. presentation.
+
+Fine dust is the 3, 15 and 40 µm bins of `DustModel` (settling at most 0.12 m/s), coarse the 120 and 400 µm bins (0.95 m/s, mean by extinction).
+
+## Laws
+
+| Cause | Law | Source |
+|---|---|---|
+| Charge heat | 1.3 MJ/kg TNT left in the air, over 0.02·W^⅓ s (est.) | Church 1969 through `CloudModel.HE_HEAT` |
+| Charge soot | free carbon × 0.03 × 10⁴ m²/kg | EPA/600/R-98/103 through `CloudModel` |
+| Charge gas | the volume its heat makes, B/g, and 0.7 m³/kg of products (est.) | constant-pressure heating |
+| Stirring | 0.1 of 2000 m/s of the products' mass, outward (est.) | only its uneven part survives the pressure |
+| Tank fuel | ¾ burns in a ball of 5.8·M^⅓ m over 0.45·M^⅓ s, 0.3 radiated; flight momentum along the ground kept | CCPS 1994 through `FuelFireball` |
+| Fuel soot | pool-fire yield 0.04 × 0.15 (est.) | held to footage: grey-brown clouds, albedo about 0.6 with the crater's dust |
+| Crater dust | mass × 0.00253 with the hot gas, × 0.00734 with the thrown soil, both small; × 0.0185 coarse along the ground | COMBIC, ARL-TR-1831, table B-9 |
+| Crushed hard ground | fines `Matter.fines`, split in the same proportions; no thrown grains | `BlastTarget.Matter` |
+| Thrown soil | eight jets at 45° ± 10°, uneven shares; front from the fastest 2 % of the mass (est.), slowed by drag; dust shed along the way | `EjectaLaw`; drag of a sphere |
+| Ground skirt | ring from the crater to 4·W^⅓ m in 0.5 s | ASL-CR-80-32 through `GroundDust` |
+| Wave dust | `DustModel.chemical` by ground: sand threshold 0.28 m/s, bare soil 0.34, snow as soil (white, est.); turf: its settled dust and the soil torn turf frees, by the excess of the wind's shear over the turf's strength; stone, brick, wood, water: none | Gaj and Small 1991, Kuhl; `GroundDust.TURF_TAU` |
+| Buried burst | crater, heat, soot, skirt and wave by `BuriedBlast`; throw steeper by up to 30° (est.); held in: a choked jet from the bore until the gas is out, then subsidence | `BuriedBlast` |
+| Collapse | 0.32 m²/kg after an 8 m fall, proportional to the fall (est.); air under it leaves sideways at half the fall's speed (est.) | `HeroShape.HEATLESS_FINE`; Rittinger |
+| Crater fuel, substation oil | convective 0.7 of the heat and the soot over the flame's height, course of `FuelPool.share` | Heskestad; NFPA 92 |
+| Launch and trail | one law along the path: `LaunchCloud.groundShare` of heat, smoke and push goes into the ground's disc with its dust, the rest into the air behind the nozzle | Papanicolaou and List 1988 |
+| Water | jets of drops, then a ring of fine spray as the column falls; no dust | `WaterBlast` |
+| Nuclear wave | `DustModel.column` to where its depth is 0.02, with the flash's heat in the ground given off over 60 s; a town gives debris dust | `DustModel` |
+| Fire-zone haze | depth × 2R × wind × `FireStormLaw.smoke`: what keeps the haze over the zone while the wind carries it away | `SmokeParcels` |
+
+The wave lifts dust from the first surface under open sky only, so none rises inside a closed house; what enters through a door comes with the air.
+
+## What the solver must provide
+
+1. **Gas volume** born in cells (a divergence source). Without it a fireball does not push the air out, and hot cells become lighter than nothing.
+2. **Mist**: a fourth, white kind of matter (spray, snow, motor smoke).
+3. **Falling matter** for `Amounts.grains`: soil and water drops fly an arc and fall at metres a second. Left out until then: as coarse dust they would hang.
+4. **Coarse settling** of 0.95 m/s (`Grains.COARSE_SETTLE`).
+5. **Colour of dust by ground** (`Emitter.dust`), carried with the matter where clouds of different ground meet.
+6. **A map of the ground**: top surface under open sky and its kind, for the wave.
+

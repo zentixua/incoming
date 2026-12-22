@@ -38,9 +38,9 @@ public record GroundWave(double[] r, double[] arrival, double[] duration, double
             if (g.surface == null) return null;
             DustModel.Column c = DustModel.chemical(r, hob, kt, ball, g.surface);
             if (g != Ground.TURF) return new Node(c.mass(), c);
-            // grass gives the dust lying on it, and where the front tears it, the soil it held
-            double torn = BlastLitter.tearsTurf(front, r, hob)
-                    ? Math.min(Ground.TORN, DustModel.chemical(r, hob, kt, ball, DustModel.Surface.FIELD).mass()) : 0;
+            // grass gives the dust lying on it and, by how hard the front tears it, the soil it held
+            double tears = BlastLitter.tearing(front, r, hob);
+            double torn = tears > 0 ? tears * Math.min(Ground.TORN, DustModel.chemical(r, hob, kt, ball, DustModel.Surface.FIELD).mass()) : 0;
             return new Node(Math.min(Ground.LYING, c.mass()) + torn, c);
         });
     }
