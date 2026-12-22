@@ -25,9 +25,20 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
 // Checks only for runs from Gradle (GameTest, client scenario): they do not get into the mod's jar
 sourceSets {
+    // the matter engine: Minecraft and NeoForge only, never ours on its class path (.claude/rules/matter.md, Boundary); in the mod's jar
+    matter {}
+    main {
+        compileClasspath += sourceSets.matter.output
+        runtimeClasspath += sourceSets.matter.output
+    }
+    // the engine's lab and examples, without ours as well
+    matterLab {
+        compileClasspath += sourceSets.matter.output
+        runtimeClasspath += sourceSets.matter.output
+    }
     devtest {
-        compileClasspath += sourceSets.main.output
-        runtimeClasspath += sourceSets.main.output
+        compileClasspath += sourceSets.main.output + sourceSets.matter.output + sourceSets.matterLab.output
+        runtimeClasspath += sourceSets.main.output + sourceSets.matter.output + sourceSets.matterLab.output
     }
     // hot-swap agent of the effects sandbox (tools/sandbox.sh): its own jar for -javaagent, without Minecraft, not part
     // of the mod
@@ -35,8 +46,8 @@ sourceSets {
     // unit tests of the pure parts of the checks (parsing the commands scenario — CommandPlanTest, sandbox commands,
     // agent)
     test {
-        compileClasspath += sourceSets.devtest.output + sourceSets.sandboxAgent.output
-        runtimeClasspath += sourceSets.devtest.output + sourceSets.sandboxAgent.output
+        compileClasspath += sourceSets.matter.output + sourceSets.matterLab.output + sourceSets.devtest.output + sourceSets.sandboxAgent.output
+        runtimeClasspath += sourceSets.matter.output + sourceSets.matterLab.output + sourceSets.devtest.output + sourceSets.sandboxAgent.output
     }
 }
 configurations {
@@ -203,7 +214,7 @@ neoForge {
             systemProperty 'incoming.frame', size.join('x')
             environment 'ALSOFT_CONF', project.file(sandbox ? "${scenarioDir}/alsoft.conf" : 'run/scenario/alsoft.conf').absolutePath
             if (sandbox) {
-                def classes = [sourceSets.main, sourceSets.devtest].collect { it.java.destinationDirectory.get().asFile.absolutePath }
+                def classes = [sourceSets.main, sourceSets.matter, sourceSets.matterLab, sourceSets.devtest].collect { it.java.destinationDirectory.get().asFile.absolutePath }
                 jvmArgument "-javaagent:${project.file('build/sandbox/sandbox-agent.jar').absolutePath}=" +
                         ([project.file("${scenarioDir}/fx/hotswap").absolutePath] + classes).join(';')
                 // JetBrains Runtime (INCOMING_SANDBOX_JAVA; the flag is known to it — tools/sandbox.sh checks it): hot
@@ -326,10 +337,14 @@ neoForge {
     mods {
         "${mod_id}" {
             sourceSet(sourceSets.main)
+            sourceSet(sourceSets.matter)
+            sourceSet(sourceSets.matterLab)
             sourceSet(sourceSets.devtest)
         }
     }
 }
+neoForge.addModdingDependenciesTo(sourceSets.matter)
+neoForge.addModdingDependenciesTo(sourceSets.matterLab)
 neoForge.addModdingDependenciesTo(sourceSets.devtest)
 // classpath for tools/matter_lab/run.sh (the matter engine on a hidden window, without the game)
 tasks.register('matterLabClasspath') {
@@ -571,6 +586,7 @@ neoForge.ideSyncTask generateModMetadata
 
 // GPL: a copy of the license — in each jar that goes to players
 tasks.named('jar', Jar) {
+    from(sourceSets.matter.output)
     from(file('../LICENSE'))
 }
 
@@ -580,7 +596,7 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 // Enforce the enabled lint categories in shipped code and development checks.
-['compileJava', 'compileDevtestJava'].each { name ->
+['compileMatterJava', 'compileJava', 'compileMatterLabJava', 'compileDevtestJava'].each { name ->
     tasks.named(name, JavaCompile) {
         options.compilerArgs += ['-Werror']
     }
@@ -602,6 +618,6 @@ tasks.register('scenarioJar', Jar) {
     archiveClassifier = 'scenario'
     destinationDirectory = layout.buildDirectory.dir('scenario-libs')
     from(zipTree(tasks.named('jar').flatMap { it.archiveFile }))
-    from(sourceSets.devtest.output)
+    from(sourceSets.devtest.output, sourceSets.matterLab.output)
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }

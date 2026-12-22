@@ -14,8 +14,8 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.map.TerrainTiles;
-import ua.zentix.incoming.client.matter.blocks.GasBricks;
-import ua.zentix.incoming.client.matter.blocks.ClientGas;
+import ua.zentix.matter.blocks.GasBricks;
+import ua.zentix.matter.blocks.ClientGas;
 
 import java.util.ArrayList;
 import java.util.List;

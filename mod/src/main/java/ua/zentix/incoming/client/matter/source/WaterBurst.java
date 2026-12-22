@@ -1,5 +1,10 @@
 package ua.zentix.incoming.client.matter.source;
 
+import ua.zentix.matter.source.Amounts;
+import ua.zentix.matter.source.Emitter;
+import ua.zentix.matter.source.MatterSource;
+import ua.zentix.matter.source.Shape;
+import ua.zentix.matter.source.Unevenness;
 import ua.zentix.incoming.client.fx.smoke.WaterBlast;
 
 import java.util.ArrayList;
@@ -36,7 +41,7 @@ public final class WaterBurst {
             double az = 2 * Math.PI * (i + Unevenness.hash((int) seed, i, 1, 0)) / jets, tilt = w.cone * Unevenness.hash((int) seed, i, 2, 0);
             double x = Math.cos(az) * Math.sin(tilt), y = Math.cos(tilt), z = Math.sin(az) * Math.sin(tilt);
             out.add(Emitter.steady(Amounts.grains(drops / jets * Grains.drops(5e-4)).plus(Amounts.push(push * x / jets, push * y / jets, push * z / jets)),
-                    0, 0.15 * w.rise, Shape.jet(mouth * x, mouth, mouth * z, x, y, z, mouth), Ground.WATER, 0, seed + i));
+                    0, 0.15 * w.rise, Shape.jet(mouth * x, mouth, mouth * z, x, y, z, mouth), Ground.WATER.dust, 0, seed + i));
         }
         double from = w.landing(), reach = w.surgeReach(), top = w.surgeTop(), s = 2 * reach / Math.max(w.speed, 1e-6);
         double mist = w.water * WaterBlast.MIST * Grains.drops(WaterBlast.MIST_DROP_R);
@@ -53,7 +58,7 @@ public final class WaterBurst {
                 double at = w.radius + reach * (1 - Math.exp(-2 * f));
                 return Shape.ring(0, Math.max(0, at - w.radius), at, 0.5 * top);
             }
-        }, Ground.WATER, UNEVEN, seed + 9));
+        }, Ground.WATER.dust, UNEVEN, seed + 9));
         return MatterSource.of(out);
     }
 }

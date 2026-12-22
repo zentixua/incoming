@@ -84,9 +84,9 @@ reload() {
 swap() {
   local t0 stamp classes res port out
   t0=$(date +%s.%N); stamp=$(mktemp -p "$DEV" .swap.XXXX)
-  (cd "$ROOT/mod" && ./gradlew --daemon compileJava compileDevtestJava processResources processDevtestResources -q --console=plain) || { rm -f "$stamp"; return 2; }
-  mapfile -t classes < <(find "$ROOT/mod/build/classes/java/main" "$ROOT/mod/build/classes/java/devtest" -name '*.class' -newer "$stamp")
-  res=$(find "$ROOT/mod/build/resources/main" "$ROOT/mod/build/resources/devtest" -type f -newer "$stamp" 2>/dev/null | wc -l)
+  (cd "$ROOT/mod" && ./gradlew --daemon compileJava compileDevtestJava processMatterResources processResources processDevtestResources -q --console=plain) || { rm -f "$stamp"; return 2; }
+  mapfile -t classes < <(find "$ROOT"/mod/build/classes/java/{matter,main,matterLab,devtest} -name '*.class' -newer "$stamp")
+  res=$(find "$ROOT"/mod/build/resources/{matter,main,devtest} -type f -newer "$stamp" 2>/dev/null | wc -l)
   rm -f "$stamp"
   if [ ${#classes[@]} -gt 0 ]; then
     port=$(cat "$DEV/port")

@@ -637,13 +637,13 @@ public final class FarBlasts {
 
     /**
      * Room a burst has between closed walls: the nearest of the ways to the sides, up and to the corners between, at least a metre; infinite when
-     * any of them is open for {@link ua.zentix.incoming.client.matter.MatterBlocks#HALL}: a ball in a yard or by a door stays the law's.
+     * any of them is open for {@link ua.zentix.matter.MatterBlocks#HALL}: a ball in a yard or by a door stays the law's.
      */
     static double room(Way way) {
         double least = Double.POSITIVE_INFINITY;
         for (int j = 1; j >= 0; j--) for (int i = -1; i <= 1; i++) for (int k = -1; k <= 1; k++) {
             if (i == 0 && j == 0 && k == 0) continue;
-            double s = ua.zentix.incoming.client.matter.MatterBlocks.HALL / Math.sqrt(i * i + j * j + k * k), d = way.to(s * i, s * j, s * k);
+            double s = ua.zentix.matter.MatterBlocks.HALL / Math.sqrt(i * i + j * j + k * k), d = way.to(s * i, s * j, s * k);
             if (d == Double.POSITIVE_INFINITY) return d;
             least = Math.min(least, d);
         }

@@ -1,4 +1,4 @@
-// The matter engine in front of a point (client/matter MatterPicture, shaders/matter/front.glsl): its light, display values as
+// The matter engine in front of a point (the engine's MatterPicture, assets/matter/shaders/front.glsl): its light, display values as
 // matter/lay.fsh lays them, and the share of the point seen through it. uv: place on the screen, len: distance from the
 // eye along the ray.
 // Linear light of matter over its cover, in the frame's display values.

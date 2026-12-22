@@ -1,5 +1,8 @@
 package ua.zentix.incoming.client.matter.source;
 
+import ua.zentix.matter.source.Amounts;
+import ua.zentix.matter.source.Dust;
+import ua.zentix.matter.source.Front;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.nuclear.model.BlastLitter;
 import ua.zentix.incoming.nuclear.model.BlastModel;
@@ -10,27 +13,18 @@ import ua.zentix.incoming.nuclear.model.WaterModel;
 import ua.zentix.incoming.util.StandardAtmosphere;
 
 import java.util.function.DoublePredicate;
-import java.util.function.DoubleUnaryOperator;
 
 /**
  * Dust the blast wave's wind lifts from the ground, by distance and by kind of ground: straight between nodes of distance, so its total
- * over uniform ground is exact ({@link #total}). The mass is {@link DustModel}'s (Gaj and Small's entrainment, Kuhl's layer).
+ * over uniform ground is exact ({@link Front#total}). The mass is {@link DustModel}'s (Gaj and Small's entrainment, Kuhl's layer).
  * <p>
  * The wind lifts dust only where the wave passes over open ground. The engine gives a column of ground its dust on the first surface
  * under open sky and nowhere else, so nothing rises inside a closed house; smoke and dust still blow in through an opening with the air.
  * No push goes with it: behind a conventional front the air moves by about a decimetre and returns, below any grid cell.
- *
- * @param r        nodes, m from the point under the burst, rising
- * @param arrival  front's arrival, s
- * @param duration how long the wind lifts dust there, s ({@link DustModel#lifted} of the share of it)
- * @param top      top of the layer it leaves, m ({@link DustModel#waveTop})
- * @param fine     by {@link Ground} ordinal and node: fine dust, m² per m² of ground
- * @param coarse   coarse dust
- * @param mist     snow powder
- * @param heat     buoyancy of ground heated by a nuclear flash, m³/s² (m⁴/s² per m²), given off evenly over {@link DustModel#RISE_S}
  */
-public record GroundWave(double[] r, double[] arrival, double[] duration, double[] top, double[][] fine, double[][] coarse, double[][] mist,
-                         double[] heat) {
+public final class GroundWave {
+    private GroundWave() {}
+
     static final int NODES = 48;
     /** No wave weaker than this lifts seen dust, psi: the search for its reach starts here. */
     private static final double WEAKEST_PSI = 0.1;
@@ -50,7 +44,7 @@ public record GroundWave(double[] r, double[] arrival, double[] duration, double
     private static final DustModel.Column NO_SOIL = new DustModel.Column(1, 0, 0, 1, 0, 0, 0, 0, 0, 1);
 
     /** Wave of {@code tnt} kg TNT at {@code hob} m above the ground, from {@code inner} m (the crater's edge) out. */
-    static GroundWave chemical(double tnt, double hob, double inner) {
+    static Front chemical(double tnt, double hob, double inner) {
         double kt = CloudModel.equivalentKt(tnt), outer = HobBlast.rangeFor(OUTER_PSI, hob, kt);
         double ball = Burst.BALL_R * Math.cbrt(tnt);
         ChemicalFront front = ChemicalFront.cached(tnt, hob <= ball);
@@ -66,7 +60,7 @@ public record GroundWave(double[] r, double[] arrival, double[] duration, double
     }
 
     /** Wave of a nuclear burst of {@code kt} kilotons in air of visibility {@code visibilityM}, out to where its dust is seen. */
-    static GroundWave nuclear(double kt, double hob, boolean surfaceBurst, double visibilityM, double inner) {
+    static Front nuclear(double kt, double hob, boolean surfaceBurst, double visibilityM, double inner) {
         return build(hob, kt, Math.max(inner, 1), reach(kt, hob, surfaceBurst, visibilityM), (g, r) -> {
             if (g == Ground.WATER) {
                 double wind = BlastModel.windSpeed(HobBlast.psi(r, hob, kt) * BlastModel.KPA_PER_PSI) * Math.sqrt(HobBlast.alongGround(r, hob, kt));
@@ -106,7 +100,7 @@ public record GroundWave(double[] r, double[] arrival, double[] duration, double
         Node at(Ground g, double r);
     }
 
-    private static GroundWave build(double hob, double kt, double inner, double outer, Law law) {
+    private static Front build(double hob, double kt, double inner, double outer, Law law) {
         if (!(outer > inner)) outer = inner * 2;
         int kinds = Ground.values().length;
         double[] r = new double[NODES], arrival = new double[NODES], duration = new double[NODES], top = new double[NODES], heat = new double[NODES];
@@ -131,33 +125,17 @@ public record GroundWave(double[] r, double[] arrival, double[] duration, double
                 if (g == Ground.SOIL) heat[i] = KINEMATIC * n.column.buoyant() * n.column.buoyant();
             }
         }
-        return new GroundWave(r, arrival, duration, top, fine, coarse, mist, heat);
-    }
-
-    /**
-     * The same wave on the game's map scale: {@code scale} blocks to a metre and as many times longer, its front coming when the game's
-     * does, {@code arrival}: s at blocks from the point under the burst. A square metre gives the same dust; the layers are lower with the map.
-     */
-    public GroundWave scaled(double scale, DoubleUnaryOperator arrival) {
-        double[] at = new double[r.length], when = new double[r.length], lasts = new double[r.length], high = new double[r.length], warm = new double[r.length];
-        for (int i = 0; i < r.length; i++) {
-            at[i] = r[i] * scale; when[i] = arrival.applyAsDouble(at[i]); lasts[i] = duration[i] * scale; high[i] = top[i] * scale; warm[i] = heat[i] * scale * scale;
-        }
-        return new GroundWave(at, when, lasts, high, fine, coarse, mist, warm);
-    }
-
-    /** Whether any ground gives dust of optical depth {@code depth} seen from above. */
-    public boolean gives(double depth) {
-        for (int k = 0; k < fine.length; k++) for (int i = 0; i < r.length; i++) if (fine[k][i] + coarse[k][i] + mist[k][i] >= depth) return true;
-        return false;
+        return new Front(r, arrival, duration, top, Ground.DUSTS, fine, coarse, mist, heat, DustModel.RISE_S);
     }
 
     /**
      * What is left of it in the air at age {@code age}, s, as a wave that lifts this at once: for a viewer who did not see it lifted. The
      * layers have grown to their tops, the grains settle and the fines thin by {@link DustModel.Column}'s law; spray is gone.
      */
-    public GroundWave left(double age) {
-        int n = r.length, water = Ground.WATER.ordinal();
+    public static Front left(Front w, double age) {
+        double[] arrival = w.arrival(), duration = w.duration(), top = w.top(), heat = w.heat();
+        double[][] fine = w.fine(), coarse = w.coarse(), mist = w.mist();
+        int n = arrival.length, water = Ground.WATER.ordinal();
         double[] when = new double[n], lasts = new double[n], high = new double[n];
         double[][] f = new double[fine.length][n], c = new double[fine.length][n], m = new double[fine.length][n];
         for (int i = 0; i < n; i++) {
@@ -172,72 +150,6 @@ public record GroundWave(double[] r, double[] arrival, double[] duration, double
                 m[k][i] = k == water ? 0 : mist[k][i] * fines;
             }
         }
-        return new GroundWave(r, when, lasts, high, f, c, m, new double[n]);
-    }
-
-    public double outer() {
-        return r[r.length - 1];
-    }
-
-    /** Age after which it lifts nothing more, s. */
-    public double end() {
-        double end = 0;
-        for (int i = 0; i < r.length; i++) end = Math.max(end, arrival[i] + (heat[i] > 0 ? Math.max(duration[i], DustModel.RISE_S) : duration[i]));
-        return end;
-    }
-
-    /**
-     * Per square metre of open ground {@code g} at {@code at} m from the point under the burst, from age {@code from} to {@code until}, s:
-     * matter in m² and heat in m⁴/s², born between the ground and {@link #topAt}. Ground heat is the flash's, the same on any kind of dry
-     * ground and none on water.
-     */
-    public Amounts lifted(Ground g, double at, double from, double until) {
-        if (at < r[0] || at >= outer()) return Amounts.NONE;
-        int i = node(at);
-        double f = (at - r[i]) / (r[i + 1] - r[i]), a = mix(arrival, i, f), d = mix(duration, i, f);
-        double share = DustModel.lifted((until - a) / d) - DustModel.lifted((from - a) / d);
-        double warm = Math.clamp((until - a) / DustModel.RISE_S, 0, 1) - Math.clamp((from - a) / DustModel.RISE_S, 0, 1);
-        if (share <= 0 && warm <= 0) return Amounts.NONE;
-        double b = g == Ground.WATER ? 0 : mix(heat, i, f) * warm;
-        int k = g.ordinal();
-        return new Amounts(0, mix(fine[k], i, f) * share, mix(coarse[k], i, f) * share, mix(mist[k], i, f) * share, 0, b, b / Grains.G, 0, 0, 0, 0);
-    }
-
-    /** Top of the layer it leaves {@code at} m from the point, m. */
-    public double topAt(double at) {
-        if (at <= r[0]) return top[0];
-        if (at >= outer()) return top[top.length - 1];
-        int i = node(at);
-        return mix(top, i, (at - r[i]) / (r[i + 1] - r[i]));
-    }
-
-    /** All it lifts from uniform open ground {@code g}: ∫ 2πr·m dr of the straight pieces. */
-    public Amounts total(Ground g) {
-        int k = g.ordinal();
-        double b = g == Ground.WATER ? 0 : integral(heat);
-        return new Amounts(0, integral(fine[k]), integral(coarse[k]), integral(mist[k]), 0, b, b / Grains.G, 0, 0, 0, 0);
-    }
-
-    private double integral(double[] m) {
-        double sum = 0;
-        for (int i = 1; i < r.length; i++) {
-            double a = r[i - 1], b = r[i], slope = (m[i] - m[i - 1]) / (b - a), at0 = m[i - 1] - slope * a;
-            sum += Math.PI * at0 * (b * b - a * a) + 2 * Math.PI / 3 * slope * (b * b * b - a * a * a);
-        }
-        return sum;
-    }
-
-    private int node(double at) {
-        int lo = 0, hi = r.length - 1;
-        while (hi - lo > 1) {
-            int mid = (lo + hi) >>> 1;
-            if (r[mid] <= at) lo = mid;
-            else hi = mid;
-        }
-        return lo;
-    }
-
-    private static double mix(double[] v, int i, double f) {
-        return v[i] + (v[i + 1] - v[i]) * f;
+        return new Front(w.r(), when, lasts, high, w.kinds(), f, c, m, new double[n], w.warm());
     }
 }

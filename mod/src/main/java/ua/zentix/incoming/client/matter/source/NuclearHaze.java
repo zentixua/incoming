@@ -1,5 +1,10 @@
 package ua.zentix.incoming.client.matter.source;
 
+import ua.zentix.matter.source.Amounts;
+import ua.zentix.matter.source.Emitter;
+import ua.zentix.matter.source.Front;
+import ua.zentix.matter.source.MatterSource;
+import ua.zentix.matter.source.Shape;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.CraterModel;
 import ua.zentix.incoming.nuclear.model.FireStormLaw;
@@ -30,11 +35,11 @@ public final class NuclearHaze {
     }
 
     /** Its dust still in the air at age {@code age}, s, for a viewer who comes then ({@link GroundWave#left}): lifted at once at that age. */
-    public static GroundWave left(Detonation d, double age) {
-        return metres(d).left(age / d.scale()).scaled(d.scale(), r -> age);
+    public static Front left(Detonation d, double age) {
+        return GroundWave.left(metres(d), age / d.scale()).scaled(d.scale(), r -> age);
     }
 
-    private static GroundWave metres(Detonation d) {
+    private static Front metres(Detonation d) {
         return wave(d.yieldKt(), d.hobMetres(), d.surface(), d.visibility(), d.surface() ? CraterModel.radius(d.yieldKt(), CraterModel.Soil.DRY) : 1).wave();
     }
 
@@ -60,7 +65,7 @@ public final class NuclearHaze {
         Shape shape = Shape.disc(0, 0, 0, r, zone.topM() * scale);
         for (int i = 0; i <= KEYS; i++) keys.add(new Emitter.Key(at((double) i / KEYS) * end, i == KEYS ? 1 : sum[i] / sum[KEYS], shape));
         double area = zone.depth() * 2 * r * zone.wind() * sum[KEYS] * end;
-        return MatterSource.of(List.of(new Emitter(Amounts.matter(area, 0, 0, 0), keys, Ground.TOWN, UNEVEN, Double.hashCode(r))));
+        return MatterSource.of(List.of(new Emitter(Amounts.matter(area, 0, 0, 0), keys, Ground.TOWN.dust, UNEVEN, Double.hashCode(r))));
     }
 
     /** Share of the day at share {@code f} of the keys: closer together at the start, where the fires grow. */

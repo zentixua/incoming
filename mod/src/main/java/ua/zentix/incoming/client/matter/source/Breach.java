@@ -1,5 +1,9 @@
 package ua.zentix.incoming.client.matter.source;
 
+import ua.zentix.matter.source.Dust;
+import ua.zentix.matter.source.Emitter;
+import ua.zentix.matter.source.MatterSource;
+import ua.zentix.matter.source.Shape;
 import java.util.List;
 
 /** Dust of masonry a nuclear wave breaks: it leaves the breach while the wind behind the front blows, strung along the way of the air. */
@@ -32,6 +36,6 @@ public final class Breach {
                 double s = share(f);
                 return Shape.column(0, 0, 0, wayX * s, RISE * way * s, wayZ * s, radius + SPREAD * way * s / 2);
             }
-        }, ground, UNEVEN, seed)));
+        }, ground.dust, UNEVEN, seed)));
     }
 }

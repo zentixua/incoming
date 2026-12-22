@@ -1,5 +1,10 @@
 package ua.zentix.incoming.client.matter.source;
 
+import ua.zentix.matter.source.Amounts;
+import ua.zentix.matter.source.Dust;
+import ua.zentix.matter.source.Emitter;
+import ua.zentix.matter.source.MatterSource;
+import ua.zentix.matter.source.Shape;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 
 import java.util.ArrayList;
@@ -50,6 +55,6 @@ public final class Collapse {
             public Shape shape(double f) {
                 return Shape.ring(0, 0, radius * (1 + 0.5 * f), Math.max(0.5, LAYER * fall));
             }
-        }, ground, UNEVEN, seed));
+        }, ground.dust, UNEVEN, seed));
     }
 }

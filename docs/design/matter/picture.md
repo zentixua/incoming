@@ -1,6 +1,6 @@
 # How the matter is seen
 
-`client/matter/MatterPicture` and `shaders/matter/` (`coords`, `light`, `march`, `resolve`, `shade`, `composite`). It reads the
+`MatterPicture` of the engine (`mod/src/matter`) and its shaders, `assets/matter/shaders/` (`coords`, `light`, `march`, `resolve`, `shade`, `composite`). It reads the
 solver's state and never changes it. The engine: `docs/design/matter-engine.md`.
 
 ```java
@@ -46,7 +46,7 @@ mod's own air: what clean air takes out of the beam comes back from the sky, hal
 the sky gives 0.17, 0.20 and 0.27 of the light in red, green and blue, so the shade is 1.6 times bluer than red. The frame's own sky colour is 5.3
 times bluer and must not light matter: it is what the eye sees of the sky, saturated by the game, and made clouds violet.
 
-**Colour of the ground's dust** (`Ground.red`, `blue`). `BlastTarget.Matter` holds what a thick layer shows on the screen. Light meets many grains
+**Colour of the ground's dust** (`Dust.red`, `blue`). `BlastTarget.Matter` holds what a thick layer shows on the screen. Light meets many grains
 before it leaves, so the grains are paler than the light of the cloud they make: albedos are the shown values to the power 1.4, scaled to the brightest.
 
 Judged against photographs of charges and ammunition blown up on sand and soil (DVIDS, public US military photographs, not kept here):
@@ -127,7 +127,7 @@ Nothing is made before the first strike. All of it goes when the air has been cl
 engine), when the player goes to another world or leaves, and when the engine is switched off; the log says `[matter] <why>: N MB freed, 0 bytes held`.
 
 ## In the game's frame
-`MatterPass` draws the picture in the effects layer, after the world and after a shader pack's passes, under the layer's quads.
+`MatterPass` has the engine (`Matter.draw`, `MatterDraw`) draw the picture in the effects layer, after the world and after a shader pack's passes, under the layer's quads.
 - **The world's state.** `GlKeep` reads every binding and switch the pass touches and puts it back; a sandbox run (`INCOMING_MATTER=exact`)
   compares after each frame and logs `[matter] left changed` when anything differs.
 - **See-through blocks.** Matter behind glass, ice or water is seen through the pane's tint, matter before it lies over the pane: `SceneDepth.glass()`. The
@@ -139,7 +139,7 @@ engine), when the player goes to another world or leaves, and when the engine is
 - **Time.** The past is found by the time of the matter, not of the clock: with `/tick freeze`, a pause or a slow `/tick rate` the picture stands and
   sharpens. The past is dropped where the eye was put elsewhere (over 8 m in a frame and faster than 1000 m/s): a camera on a projectile keeps it.
 - **Other views** (camera feeds) have their own `Screen` and past (`ViewState`) and never step the engine. Their time counts in the frame's cost.
-- **Another world, a seek of a replay, leaving:** `MatterGame.reset` or `leave`; nothing of the old world stays, its level included.
+- **Another world, a seek of a replay, leaving:** `Matter.reset` or `leave`; nothing of the old world stays, its level included.
 - **Effects quality OFF** is no matter at all: what is there goes at once, new strikes add none.
 - **Off.** Without OpenGL 4.3, after a stall of over a second (`MatterCost`, `GpuWatch`) or an error (a shader, no memory) the engine frees all
   and stays off until the game restarts: one log line `[matter] off for this session: <why>` and one chat line (`incoming.matter.*`), which

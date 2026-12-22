@@ -1,5 +1,9 @@
 package ua.zentix.incoming.client.matter.source;
 
+import ua.zentix.matter.source.Amounts;
+import ua.zentix.matter.source.Emitter;
+import ua.zentix.matter.source.MatterSource;
+import ua.zentix.matter.source.Shape;
 import ua.zentix.incoming.client.fx.smoke.FirePlume;
 import ua.zentix.incoming.nuclear.model.FuelPool;
 
@@ -52,7 +56,7 @@ public final class Fires {
             public Shape shape(double f) {
                 return Shape.column(0, 0, 0, 0, flame(watts.applyAsDouble(f), radius), 0, radius);
             }
-        }, Ground.SOIL, UNEVEN, seed)));
+        }, Ground.SOIL.dust, UNEVEN, seed)));
     }
 
     /** Heskestad flame height, m: 0.235·Q^⅖ − 1.02·D, Q in kW, at least half a metre. */

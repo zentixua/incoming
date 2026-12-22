@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ua.zentix.incoming.client.far.GroundChanges;
-import ua.zentix.incoming.client.matter.blocks.ClientGas;
+import ua.zentix.matter.blocks.ClientGas;
 
 /**
  * A block the server changed in a client chunk (single and section updates both arrive here): ground surveys that keep
