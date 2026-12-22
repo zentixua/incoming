@@ -526,6 +526,9 @@ check() {
   running && { echo "sandbox is running ($UNIT): tools/sandbox.sh stop first" >&2; return 75; }
   unset INCOMING_SHADERS INCOMING_DH
   export INCOMING_SANDBOX_VANILLA=1 INCOMING_CPU_ONLY=1
+  # one frame on the CPU: the game waits for each step of the matter engine, which works with few cells; left to run, a second of a strike
+  # takes over 20 min
+  export INCOMING_MATTER=exact INCOMING_MATTER_BRICKS=${INCOMING_MATTER_BRICKS:-128}
   soft_gl_env
   t0=$(date +%s.%N)
   fresh_fx
