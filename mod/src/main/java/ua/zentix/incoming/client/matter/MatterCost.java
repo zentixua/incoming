@@ -6,6 +6,7 @@ import org.lwjgl.opengl.GL33;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.fx.layer.GpuWatch;
+import ua.zentix.incoming.compat.FlashbackReplay;
 
 /**
  * What the matter may cost the graphics card: the setting gives the bricks and the size of a cell seen from the eye, and a card that
@@ -29,7 +30,8 @@ final class MatterCost {
 
     private final GpuWatch watch = new GpuWatch(GlUtil.getRenderer());
     private final int[] queries = new int[2 * RING];
-    private final boolean[] waiting = new boolean[RING];
+    private final boolean[] waiting = new boolean[RING], own = new boolean[RING];
+    private boolean begun;
     private int next, frames;
     private double sum;
     double coarser = 1, last;
@@ -37,23 +39,28 @@ final class MatterCost {
     MatterCost() { GL15.glGenQueries(queries); }
 
     /** The angle of a cell in force. */
-    float angle(Level level) { return (float) (level.angle() * coarser); }
+    float angle(Level level) { return (float) (level.angle() * (FlashbackReplay.exporting() && watch.state() == GpuWatch.State.WATCHING ? 1 : coarser)); }
 
-    void begin() { read(); if (!waiting[next]) GL33.glQueryCounter(queries[2 * next], GL33.GL_TIMESTAMP); }
+    /** {@code own}: the player's view, which ends a frame; a camera feed's time belongs to the frame it is drawn for. */
+    void begin(boolean own) { read(); begun = !waiting[next]; if (begun) { this.own[next] = own; GL33.glQueryCounter(queries[2 * next], GL33.GL_TIMESTAMP); } }
 
-    void end() { if (!waiting[next]) { GL33.glQueryCounter(queries[2 * next + 1], GL33.GL_TIMESTAMP); waiting[next] = true; } next = (next + 1) % RING; }
+    void end() { if (!begun) return; begun = false; GL33.glQueryCounter(queries[2 * next + 1], GL33.GL_TIMESTAMP); waiting[next] = true; next = (next + 1) % RING; }
 
     /** The card stalled for so long that the matter is off for the session. */
     boolean off() { return watch.state() == GpuWatch.State.OFF; }
+
+    /** What stalled the card, for the log. */
+    String why() { return "a frame took " + Math.round(watch.cause()) + " ms on the graphics card (" + watch.renderer() + "), near the driver's 2 s reset"; }
 
     private void read() {
         for (int i = 0; i < RING; i++) {
             if (!waiting[i] || GL15.glGetQueryObjecti(queries[2 * i + 1], GL15.GL_QUERY_RESULT_AVAILABLE) == 0) continue;
             waiting[i] = false; last = (GL33.glGetQueryObjectui64(queries[2 * i + 1], GL15.GL_QUERY_RESULT) - GL33.glGetQueryObjectui64(queries[2 * i], GL15.GL_QUERY_RESULT)) / 1e6;
             if (watch.sample(last) != null) Incoming.LOG.warn("[matter] a frame took the graphics card {} ms: {}", Math.round(last), watch.state());
-            if (!watch.watched()) continue;
+            // a video export is not real time: its frames keep the setting's cells
+            if (!watch.watched() || FlashbackReplay.exporting()) continue;
             sum += last;
-            if (++frames == WINDOW) { coarser = watch.state() == GpuWatch.State.FLOOR ? MOST : next(coarser, sum / WINDOW, Level.now().budget()); frames = 0; sum = 0; }
+            if (own[i] && ++frames == WINDOW) { coarser = watch.state() == GpuWatch.State.FLOOR ? MOST : next(coarser, sum / WINDOW, Level.now().budget()); frames = 0; sum = 0; }
         }
     }
 

@@ -381,7 +381,10 @@ final class Sandbox {
             finish(String.format(Locale.ROOT, "ok reloaded in %.1f s", (System.nanoTime() - reloadStart) / 1e9));
         }
         // effect clocks are world ticks: paused (resource reload, menu), effects stand still and frames wait
-        if (mc.isPaused()) return;
+        if (mc.isPaused()) {
+            if (ready && !busy()) nextFromInbox();
+            return;
+        }
         tick++;
         for (var it = also.iterator(); it.hasNext(); ) {
             Object[] a = it.next();
@@ -445,8 +448,12 @@ final class Sandbox {
     }
 
     /** A command is running (from a file or chat): waiting, the effect and its frames, reload — the next one waits. */
+    /** {@code snap}: the picture asked for, taken by the next frame. */
+    @Nullable
+    private String snap;
+
     private boolean busy() {
-        return running != null || pending != null || reloading || waitUntil >= 0 || timeWait >= 0 || capture != null || restoring;
+        return running != null || snap != null || pending != null || reloading || waitUntil >= 0 || timeWait >= 0 || capture != null || restoring;
     }
 
     /** Result of a command from a file (for a command from chat — a line in chat). */
@@ -708,6 +715,11 @@ final class Sandbox {
                 reloaded = false;
                 mc.reloadResourcePacks().thenRun(() -> reloaded = true);
             }
+            case SERVER -> { server(String.join(" ", c.args())); finish("ok"); }
+            case SIZE -> { String[] s = c.args().getFirst().split("x"); mc.getWindow().setWindowed(Integer.parseInt(s[0]), Integer.parseInt(s[1])); finish("ok"); }
+            // the pause menu's own screen pauses the integrated server; commands from the file still come (onTick)
+            case PAUSE -> { mc.setScreen(c.args().getFirst().equals("on") ? new net.minecraft.client.gui.screens.PauseScreen(false) : null); finish("ok"); }
+            case SNAP -> snap = c.args().getFirst();
             case WAIT -> waitUntil = tick + (int) c.number(0);
             default -> finish("error " + c);
         }
@@ -1739,6 +1751,11 @@ final class Sandbox {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || !ready) return;
         lockstep(mc);
+        if (snap != null) {
+            Path to = dir.resolve("out").resolve("snap").resolve(snap + ".png"); snap = null;
+            try (NativeImage image = Screenshot.takeScreenshot(mc.getMainRenderTarget())) { Files.createDirectories(to.getParent()); image.writeToFile(to); finish("ok " + to); }
+            catch (IOException ex) { finish("error " + ex); }
+        }
         float partial = e.getPartialTick().getGameTimeDeltaPartialTick(true);
         if (overlay) drawOverlay(mc, partial);
         long now = System.nanoTime();

@@ -187,10 +187,33 @@ public final class MatterGame {
     }
 
     public static void reset() {
-        STRIKES.clear(); NUCLEAR.clear(); shown = 1; idle = true;
-        if (engine != null) { engine.close(); engine = null; }
-        blocks = null; ClientGas.close();
+        STRIKES.clear(); NUCLEAR.clear(); shown = 1; world = null; free();
     }
+
+    /** Frees all the engine holds, on the card and off it; the next event makes it anew. */
+    private static void free() {
+        if (engine != null) { engine.close(); engine = null; }
+        blocks = null; idle = true; ClientGas.close(); MatterPass.release();
+    }
+
+    /** Seconds of clean air after which nothing of the engine is kept: the next strike then makes it anew, a hitch no salvo should pay for each round. */
+    private static final long CLEAN = Long.getLong("incoming.matter.clean", 180) * 1_000_000_000L;
+    private static long cleanSince;
+
+    /** Every client tick, paused or not: another world's matter goes at once, all of it once the air has been clean for {@link #CLEAN}. */
+    public static void tick(@Nullable ClientLevel level) {
+        if (!ON) return;
+        if (world != null && world != level) leave(level);
+        long now = System.nanoTime();
+        if (wants()) cleanSince = now;
+        else if ((engine != null || MatterPass.holds()) && now - cleanSince > CLEAN) { long held = MatterGl.held(); free(); ua.zentix.incoming.Incoming.LOG.info("[matter] clean air: {} MB freed, {} bytes held", held >> 20, MatterGl.held()); }
+    }
+
+    /** The player is in another world, null: in none; the old one's matter stays there. */
+    private static void leave(@Nullable ClientLevel to) { free(); world = to; STRIKES.removeIf(s -> s.level != to); NUCLEAR.values().removeIf(l -> l != to); }
+
+    /** Time of the matter as the frame shows it, s: the air's clock, which stands still with the world. */
+    static double shownAt() { return start + engine.time() + engine.picture.since(); }
 
     /** Checks: matter is there and every step of it is taken, however slow: the sandbox moves the game by frames. */
     public static boolean exact() { return EXACT && wants(); }
@@ -215,8 +238,7 @@ public final class MatterGame {
     /** Brings the matter to this frame's moment. */
     static void advance(ClientLevel level, Vec3 eye, float partial) {
         if (world != level) {      // another dimension: its matter stays there
-            if (engine != null) { engine.close(); engine = null; }
-            blocks = null; world = level; idle = true; STRIKES.removeIf(s -> s.level != level);
+            leave(level);
             if (STRIKES.isEmpty()) return;
         }
         double now = TickTime.at(BlastTime.ticks(), partial) / 20;

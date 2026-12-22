@@ -62,6 +62,12 @@ public final class FxFrame {
         final float[] color = new float[4];
 
         /**
+         * Start and end, blocks, and 1 for a cylinder where this fog hides the near world: water, lava, the Nether, blindness, nuclear ash; end 0
+         * where it only closes the edge of the drawn world, {@code world} blocks away: what stands beyond that edge is seen all the same.
+         */
+        float[] thick(double world) { return end > start && end < .8 * world ? new float[]{start, end, shape == FogShape.CYLINDER ? 1 : 0} : new float[3]; }
+
+        /**
          * Air haze and this fog for effects drawn onto the world (water decal, pall and mushroom shadow; shader {@code Haze}):
          * x — air extinction from visibility {@code range}, 1/block ({@link Sight}); y, z — fog start
          * and end (no fog — beyond everything); w — 1 for cylindrical fog. Into {@code out}.

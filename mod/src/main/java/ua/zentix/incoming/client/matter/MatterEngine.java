@@ -85,7 +85,7 @@ public final class MatterEngine {
     public float top;
 
     public MatterEngine(int slots, MatterBlocks blocks) {
-        this.blocks = blocks;
+        this.blocks = blocks; MatterGl.forgetErrors();
         ax = 8; ay = 8; az = (slots + 63) / 64;
         grid = new MatterGrid(ax * ay * az, blocks);
         advU = new MatterGl.Program("adv_u"); advM = new MatterGl.Program("adv_m"); srcM = new MatterGl.Program("src_m"); weigh = new MatterGl.Program("weigh"); curl = new MatterGl.Program("curl");
@@ -104,7 +104,7 @@ public final class MatterEngine {
         sources = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, 16 + (long) MOST * Release.BYTES, GL15C.GL_DYNAMIC_DRAW);
         sums = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, MOST * 4L, GL15C.GL_DYNAMIC_DRAW);
         for (MatterGl.Program q : all) constants(q);
-        picture = new MatterPicture(this);
+        picture = new MatterPicture(this); MatterGl.check("the matter of " + grid.slots + " bricks");
     }
 
     /** What every program of the engine knows about the grid. */
@@ -119,11 +119,9 @@ public final class MatterEngine {
 
     /** Frees everything on the GPU. */
     public void close() {
-        for (MatterGl.Program q : all) GL20C.glDeleteProgram(q.id);
-        GL11C.glDeleteTextures(new int[]{u, u1, phi, p, a, page, m, m1, n, n1});
-        GL15C.glDeleteBuffers(new int[]{bricks, lists, sources, sums, spare}); waves.close(); picture.close();
-        for (Reading r : readings) { GL32C.glDeleteSync(r.fence); GL15C.glDeleteBuffers(r.buffer); }
-        for (int b : idleBuffers) GL15C.glDeleteBuffers(b);
+        MatterGl.free(all); MatterGl.free(u, u1, phi, p, a, page, m, m1, n, n1); MatterGl.freeBuffers(bricks, lists, sources, sums, spare); waves.close(); picture.close();
+        for (Reading r : readings) { GL32C.glDeleteSync(r.fence); MatterGl.freeBuffers(r.buffer); }
+        for (int b : idleBuffers) MatterGl.freeBuffers(b);
     }
 
     private void clearPages() {

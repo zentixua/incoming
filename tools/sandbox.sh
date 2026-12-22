@@ -18,6 +18,8 @@
 #                                          queue in arrival order, refused when the queue is full); no Iris and Sodium
 #                                          (shaders), DH (dh): exit 2; Artem is playing: exit 75; runs until stop or
 #                                          Artem's game starts, renewing the lease; other sessions' jobs without GPU do not stop it
+#                                          INCOMING_CPU_ONLY=1 shaders: the pack on the CPU where there is no GPU (cloud);
+#                                          INCOMING_SANDBOX_START=<s>: how long the world may take to come (300)
 #   tools/sandbox.sh fx '<command>' …      /fx commands in sequence (blast drone, cam 60 10 90 8, time night, clear, …),
 #                                          each waits for its result
 #   tools/sandbox.sh swap                  build changes (Gradle), hot swap classes, reload resources
@@ -280,7 +282,8 @@ start() {
   running && { echo "sandbox is already running ($UNIT)"; exit 0; }
   # Vanilla rendering on a shared GPU slot, else the CPU (decided at client launch: tools/soft_gl.sh vanilla_display), unless
   # the frame needs the GPU to itself (shader pack, DH, a frame-time sample: exclusive lease)
-  if [ -n "$gpu" ] || [ -n "${INCOMING_SHADERS:-}" ] || [ -n "${INCOMING_DH:-}" ]; then unset INCOMING_SANDBOX_VANILLA
+  # (INCOMING_CPU_ONLY=1, a machine without a GPU: a shader pack's picture on the CPU too, seconds a frame)
+  if [ -z "${INCOMING_CPU_ONLY:-}" ] && { [ -n "$gpu" ] || [ -n "${INCOMING_SHADERS:-}" ] || [ -n "${INCOMING_DH:-}" ]; }; then unset INCOMING_SANDBOX_VANILLA
   else export INCOMING_SANDBOX_VANILLA=1; fi
   # JetBrains Runtime, if installed (tools/sandbox.sh jbr): hot swap also accepts new fields and methods
   if [ -z "${INCOMING_SANDBOX_JAVA:-}" ] && jbr_java >/dev/null; then export INCOMING_SANDBOX_JAVA="$(jbr_java)"; fi
@@ -331,13 +334,13 @@ start() {
   until [ -f "$FX/ready" ]; do
     sleep 0.2; waited=$((waited + 1))
     # The client is alive but stuck before the world (another screen, shader pack): do not wait forever; last screen is in SANDBOX screen
-    if [ -f "$FX/stopped" ] || ! kill -0 $job 2>/dev/null || [ $waited -gt 1500 ]; then
+    if [ -f "$FX/stopped" ] || ! kill -0 $job 2>/dev/null || [ $waited -gt $((${INCOMING_SANDBOX_START:-300} * 5)) ]; then
       echo "client did not start within $((waited / 5)) s:" >&2
       grep 'SANDBOX screen' "$RUN/logs/latest.log" 2>/dev/null | tail -n 1 >&2
       tail -n 20 "$RUN/logs/latest.log" "$RUN/logs/job.log" "$RUN/logs/client.out" >&2
-      [ $waited -gt 1500 ] && stop >&2
+      [ $waited -gt $((${INCOMING_SANDBOX_START:-300} * 5)) ] && stop >&2
       # The job failed to start or stopped: release the lease just acquired
-      if [ -n "$fresh" ] && { [ $waited -gt 1500 ] || ! kill -0 $job 2>/dev/null; }; then lease_release "$INCOMING_GPU_OWNER"; fi
+      if [ -n "$fresh" ] && { [ $waited -gt $((${INCOMING_SANDBOX_START:-300} * 5)) ] || ! kill -0 $job 2>/dev/null; }; then lease_release "$INCOMING_GPU_OWNER"; fi
       exit 1
     fi
   done

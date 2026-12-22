@@ -44,9 +44,10 @@ public final class MatterPicture {
      * @param before from a place relative to this eye to last frame's -1..1 square; null where there was none
      * @param pixel  angle of a pixel of the half-resolution picture, rad
      * @param air    haze, clean air and weather, 1/m, and 1/height of the haze (the pall's {@code PallAir})
-     * @param seconds since the view's last frame
+     * @param seconds the matter moved on since the view's last frame: none in a frozen world, whatever the frame took
+     * @param fog    the world's fog where it is thick (water, lava, Nether, blindness): start and end, m, 1 for an upright drum; end 0: none
      */
-    public record View(float eyeX, float eyeY, float eyeZ, float[] rays, float[] before, float pixel, float[] sunLight, float[] skyLight, float[] dust, float[] air, float[] airLight,
+    public record View(float eyeX, float eyeY, float eyeZ, float[] rays, float[] before, float pixel, float[] sunLight, float[] skyLight, float[] dust, float[] air, float[] airLight, float[] fog,
                        float seconds, int frame) {}
 
     /** Textures and the past of one view: the frame, each camera feed. */
@@ -76,7 +77,7 @@ public final class MatterPicture {
         public int front() { return front; }
         /** The eye jumped: what was seen before says nothing. */
         public void forget() { fresh = true; }
-        public void close() { for (int t : new int[]{now, aux, front, past[0], past[1], pastAux[0], pastAux[1], picture, shadow, others}) GL11C.glDeleteTextures(t); }
+        public void close() { MatterGl.free(now, aux, front, past[0], past[1], pastAux[0], pastAux[1], picture, shadow, others); }
     }
 
     /**
@@ -125,7 +126,7 @@ public final class MatterPicture {
         noise = MatterGl.volume(GL11C.GL_RGBA8, NOISE, NOISE, NOISE, true);
         for (int w : new int[]{GL11C.GL_TEXTURE_WRAP_S, GL11C.GL_TEXTURE_WRAP_T, GL12C.GL_TEXTURE_WRAP_R}) GL11C.glTexParameteri(GL12C.GL_TEXTURE_3D, w, GL11C.GL_REPEAT);
         MatterGl.Program make = new MatterGl.Program("noise"); make.use(); MatterGl.write(0, noise, GL11C.GL_RGBA8);
-        GL43C.glDispatchCompute(NOISE / 8, NOISE / 8, NOISE / 8); MatterGl.barrier(); GL20C.glDeleteProgram(make.id);
+        GL43C.glDispatchCompute(NOISE / 8, NOISE / 8, NOISE / 8); MatterGl.barrier(); MatterGl.free(make);
         seen = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, e.grid.slots * 32L, GL15C.GL_DYNAMIC_COPY);
         balls = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, 16 + 64 * 32, GL15C.GL_DYNAMIC_DRAW);
         shadowMap = flat(GL30C.GL_RGBA16F, SHADOW, SHADOW);
@@ -142,13 +143,12 @@ public final class MatterPicture {
     }
 
     void close() {
-        for (MatterGl.Program q : new MatterGl.Program[]{coords, light, march, front, resolve, composite, shade}) GL20C.glDeleteProgram(q.id);
-        GL11C.glDeleteTextures(new int[]{carried[0], carried[1], carried[2], next, lit, glow, flow, noise, shadowMap});
-        GL15C.glDeleteBuffers(new int[]{seen, balls}); if (counts != 0) GL15C.glDeleteBuffers(counts);
+        MatterGl.free(coords, light, march, front, resolve, composite, shade);
+        MatterGl.free(carried[0], carried[1], carried[2], next, lit, glow, flow, noise, shadowMap); MatterGl.freeBuffers(seen, balls, counts);
     }
 
     static int flat(int format, int w, int h) {
-        int t = GL11C.glGenTextures(); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, t); GL42C.glTexStorage2D(GL11C.GL_TEXTURE_2D, 1, format, w, h);
+        int t = MatterGl.texture(GL11C.glGenTextures(), format, (long) w * h); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, t); GL42C.glTexStorage2D(GL11C.GL_TEXTURE_2D, 1, format, w, h);
         for (int f : new int[]{GL11C.GL_TEXTURE_MIN_FILTER, GL11C.GL_TEXTURE_MAG_FILTER}) GL11C.glTexParameteri(GL11C.GL_TEXTURE_2D, f, GL11C.GL_LINEAR);
         for (int w1 : new int[]{GL11C.GL_TEXTURE_WRAP_S, GL11C.GL_TEXTURE_WRAP_T}) GL11C.glTexParameteri(GL11C.GL_TEXTURE_2D, w1, GL12C.GL_CLAMP_TO_EDGE);
         return t;
@@ -231,6 +231,9 @@ public final class MatterPicture {
     public void since(int level, float seconds) { age[level] = seconds; }
     public void since(float seconds) { Arrays.fill(age, seconds); }
 
+    /** Seconds the finest matter is shown after its solution. */
+    float since() { return age[0]; }
+
     /** Halton points of the ray in its pixel. */
     private static float halton(int i, int base) { float f = 1, r = 0; for (int k = i; k > 0; k /= base) { f /= base; r += f * (k % base); } return r - .5f; }
 
@@ -245,7 +248,7 @@ public final class MatterPicture {
             q.f4("PIX", w, h, v.pixel * (f ? 2 : 1), v.frame); int n = (sparse ? v.frame / 2 : v.frame) % 16 + 1;
             boolean still = f || keep <= 1; q.f4("JIT", still ? 0 : halton(n, 2), still ? 0 : halton(n, 3), v.seconds, 0);
             GL20C.glUniform1fv(q.at("AGE"), age); q.i("LIGHTS", ballCount); GL20C.glUniform3fv(q.at("BOX0"), box0); GL20C.glUniform3fv(q.at("BOX1"), box1); GL20C.glUniform3fv(q.at("SUN"), sun); GL20C.glUniform3fv(q.at("SUNC"), v.sunLight); GL20C.glUniform3fv(q.at("SKYC"), v.skyLight);
-            GL20C.glUniform3fv(q.at("DUSTC"), v.dust); GL20C.glUniform4fv(q.at("AIR"), v.air); q.f4("AIRC", v.airLight[0], v.airLight[1], v.airLight[2], 0);
+            GL20C.glUniform3fv(q.at("DUSTC"), v.dust); GL20C.glUniform4fv(q.at("AIR"), v.air); q.f4("AIRC", v.airLight[0], v.airLight[1], v.airLight[2], 0); q.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
             tex(0, distance); MatterGl.read(2, e.m); MatterGl.read(3, lit); MatterGl.read(5, carried[0]); MatterGl.read(6, carried[1]); MatterGl.read(7, noise); MatterGl.read(8, glow); MatterGl.read(9, flow); MatterGl.read(10, e.n);
             q.f("DETAIL", detail); GL20C.glUniform2f(q.at("LIFE"), e.time / PHASE, 0);
             if (f) { MatterGl.write(0, s.front, GL30C.GL_RGBA16F); GL43C.glDispatchCompute((w + 3) / 4, (h + 3) / 4, 1); }
