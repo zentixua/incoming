@@ -21,14 +21,17 @@ import java.util.Map;
 final class LabExamples {
     private LabExamples() {}
 
-    /** Mass extinction, m²/kg: fresh soot, tarry wood smoke, and drops of fog and steam (5 µm: 3/(2ρr)). */
+    /** Mass extinction, m²/kg: fresh soot, wood smoke, and drops of fog and steam (5 µm: 3/(2ρr)). */
     static final double SOOT = 8_700, WOOD_SMOKE = 4_500, DROPS = 300;
 
-    /** Fire of damp wood, 50 kW: 15 MJ a kilogram, a third of the heat radiated, 8 % of the wood leaving as white smoke and 0.2 % as soot. */
+    /** Wood smoke: droplets of tar smaller than the light's waves, which throw back the blue; a thick cloud of it is grey. */
+    private static final Dust WOOD = Dust.of("wood smoke", 0.50, 0.57, 0.66);
+
+    /** Fire of dry wood, 50 kW: 15 MJ a kilogram, a third of the heat radiated, 3 % of the wood leaving as smoke and 0.1 % as soot (est.). */
     static MatterSource campfire(double seconds, long seed) {
         double watts = 50_000, wood = watts / 15e6;
-        Amounts second = Amounts.matter(wood * 0.002 * SOOT, 0, 0, wood * 0.08 * WOOD_SMOKE).plus(Amounts.heat(watts * 2 / 3));
-        return MatterSource.of(Emitter.steady(second.times(seconds), 0, seconds, Shape.disc(0, 0, 0, 0.7, 0.6), Dust.GREY, 0.5, seed));
+        Amounts second = Amounts.matter(wood * 0.001 * SOOT, wood * 0.03 * WOOD_SMOKE, 0, 0).plus(Amounts.heat(watts * 2 / 3));
+        return MatterSource.of(Emitter.steady(second.times(seconds), 0, seconds, Shape.disc(0, 0, 0, 0.7, 0.6), WOOD, 0.5, seed));
     }
 
     /** Mouth of a chimney {@code height} m high, 1.5 m in radius: 30 m³ of gas a second at 150 °C leaves at 4 m/s with 5 g of soot and 0.4 kg of drops. */
@@ -89,8 +92,7 @@ final class LabExamples {
                     double n = matter(e), high = matter(e, -W, 32, -W, W, W, W), far = matter(e, 10, 0, -W, W, W, W);
                     return high < .9 * n ? "the plume sinks" : far < .4 * n ? "the wind does not bend it" : null;
                 }),
-                // ends before 8 s: then the engine takes still mist for even matter and gives it coarse cells (stats.csh measures soot and dust only)
-                new Example("fog", low, fog(30, 4, 7), -6, .4f, .1f, 6, .1f, 256, new float[]{8, 5, -52, 0, -4, 0, 60}, MatterLab.Light.DULL, (e, g) -> {
+                new Example("fog", low, fog(30, 4, 7), -6, .4f, .1f, 15, .1f, 256, new float[]{8, 5, -52, 0, -4, 0, 60}, MatterLab.Light.DULL, (e, g) -> {
                     double n = matter(e), high = matter(e, -W, 3, -W, W, W, W); return high > .1 * n ? "the fog does not lie" : null;
                 }),
                 new Example("storm", desert, storm(180, 420, 15), 0, 9, 2, 9, .1f, 320, new float[]{-6, 4, -40, 0, 9, 0, 70}, MatterLab.Light.DAY, (e, g) -> {

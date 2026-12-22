@@ -23,7 +23,7 @@ class LabExamplesTest {
         MatterSource fire = LabExamples.campfire(60, 1), chimney = LabExamples.chimney(34, 60, 1); even(fire, 60); even(chimney, 60);
         assertEquals(Amounts.heat(50_000 * 2 / 3. * 60).heat(), fire.total().heat(), 1e-9 * fire.total().heat());
         assertTrue(chimney.total().heat() > 50 * fire.total().heat(), "a factory is no campfire");
-        assertTrue(fire.total().mist() > 10 * fire.total().soot(), "damp wood smokes white");
+        assertTrue(fire.total().fine() > 5 * fire.total().soot(), "wood smoke is tar, not soot");
     }
 
     @Test
