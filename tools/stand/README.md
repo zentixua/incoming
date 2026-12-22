@@ -127,6 +127,12 @@ does not run the paired scene acceptance gate or certify visible terrain publica
    full-scene run no longer fits the 30 GPU minutes above, so pick scenes. World rule `nuclear.max_yield = 1000`
    (`server_config`). Judged by the performance target, not the pair gate.
 
+7. Strike clouds one by one: `far` (200 m), `near` (14 m, the cloud fills the frame), `inside`, one strike each on its own ground (`M1`–`M3`),
+   window 0–8 s from the impact, and `raid` (300 at `M4`, outside and inside, 8 s each). For two versions of the smoke compared without
+   a pair's bracket: `run.sh <name> <jar> --packs none,photon --scenes far,near,inside,raid`, about 4 GPU minutes a pack.
+
+A machine without KWin (a cloud container) runs the plan under Xvfb on the CPU: a dry run of commands, frames and files, no measurement.
+
 ## Performance target (`target.json`, `target.py`, test `test_gate.py`)
 The pair gate below compares a candidate with `main`; a version as slow as the last one passes it. The performance
 target judges the candidate's own numbers: a version as slow as 3.14.0 (13–25 fps for minutes after a nuke) fails it.
