@@ -376,7 +376,7 @@ public final class MatterGame {
         // a joiner's past runs unseen, a few steps a frame; a stall of the game is let go instead
         if (past && now - start - engine.end() < 2 * STEP) past = false;
         else if (!past && now - start - engine.end() > 1 && !EXACT) start = now - engine.end() - STEP;
-        engine.law.angle = MatterPass.cost().angle(MatterCost.Level.now()); int most = past ? 10 : MOST; float step;
+        engine.law.few = MatterCost.Level.now().few(); engine.law.angle = MatterPass.cost().angle(MatterCost.Level.now()); int most = past ? 10 : MOST; float step;
         frame = Math.max(0, now - lastNow); shown = past ? 0 : Math.min(1, shown + (float) frame); lastNow = now;
         for (int k = 0; ; k++) {
             double t = start + engine.end(); boolean coarse = past && STRIKES.stream().noneMatch(s -> young(s.age(t, now)));
@@ -422,6 +422,6 @@ public final class MatterGame {
         engine.picture.since(past ? 0 : (float) Math.clamp(now - start - engine.time(), 0, 2 * step));
         if (!past) STRIKES.removeIf(s -> !Double.isNaN(s.given) && s.over(s.given));      // the past may begin again
         idle = STRIKES.isEmpty() && engine.bricksInUse() == 0;
-        if (idle) { blocks.clean(); ClientGas.close(); }       // no frame comes to free the blocks it read
+        if (idle) { blocks.clean(); engine.grid.forget(); ClientGas.close(); }       // no frame comes to free the blocks it read
     }
 }

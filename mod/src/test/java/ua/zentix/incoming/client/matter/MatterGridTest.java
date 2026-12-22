@@ -16,7 +16,7 @@ class MatterGridTest {
             @Override public float height(float x, float z) { return ground; }
             @Override public Ground kind(float x, float z) { return Ground.TURF; }
             @Override public boolean solid(int level, int bx, int by, int bz) { return GameBlocks.under((int) ((by + 1) * MatterGrid.UP[level] * 16), ground); }
-            @Override public void fill(int level, int bx, int by, int bz, ByteBuffer out) {}
+            @Override public boolean fill(int level, int bx, int by, int bz, ByteBuffer out) { return true; }
             @Override public boolean full(int x, int y, int z) { return y < ground; }
         });
     }
@@ -45,6 +45,35 @@ class MatterGridTest {
         b = g.get(0, 0, 7, 0); b.full = true; g.drop(b);
         for (int i = 0; i < MatterGrid.REMEMBERED + 20; i++) g.pass();
         assertNotNull(g.make(0, 0, 7, 0), "it is looked at again");
+    }
+
+    /** Under a roof the estimate of blocks not read yet is solid: such a brick stays, and what was read decides. */
+    @Test
+    void anEstimateNeverMakesABrickFull() {
+        ByteBuffer cells = ByteBuffer.allocate(18 * 18 * 18 * 4);
+        Brick fine = new Brick(0, 0, 0, 0, 0, 1), coarse = new Brick(1, 2, 0, 0, 0, 2);
+        MatterGrid.read(fine, false, cells); org.junit.jupiter.api.Assertions.assertFalse(fine.full, "a guess");
+        MatterGrid.read(coarse, true, cells); org.junit.jupiter.api.Assertions.assertFalse(coarse.full, "a room may show in finer cells");
+        MatterGrid.read(fine, true, cells); org.junit.jupiter.api.Assertions.assertTrue(fine.full);
+        cells.put(at(15, 0, 3) + 3, (byte) 1); MatterGrid.read(fine, true, cells); org.junit.jupiter.api.Assertions.assertFalse(fine.full, "one cell of air");
+    }
+
+    /** What was read when a place was dug is not let go of before its brick is made. */
+    @Test
+    void aDugPlaceKeepsTheBlocksItWasNamedWith() {
+        int[] released = {0};
+        MatterGrid g = new MatterGrid(512, new MatterBlocks() {
+            @Override public float height(float x, float z) { return 0; }
+            @Override public Ground kind(float x, float z) { return Ground.TURF; }
+            @Override public boolean solid(int level, int bx, int by, int bz) { return false; }
+            @Override public boolean fill(int level, int bx, int by, int bz, ByteBuffer out) { return true; }
+            @Override public boolean full(int x, int y, int z) { return false; }
+            @Override public void release(int level, int bx, int by, int bz) { released[0]++; }
+        });
+        Brick b = g.make(0, 0, 0, 0); b.full = true; g.drop(b); g.opened(0, 0, 0, 0); assertEquals(0, released[0]);
+        assertNotNull(g.make(0, 0, 0, 0)); for (int i = 0; i < 2 * MatterGrid.REMEMBERED; i++) g.pass();
+        assertEquals(0, released[0], "the brick holds them now");
+        b = g.get(0, 0, 0, 0); b.full = true; g.drop(b); g.forget(); assertNotNull(g.make(0, 0, 0, 0), "a clean start");
     }
 
     /** Every brick with a point of the shape is kept, those in the corners of its box and in a ring's hole are not. */

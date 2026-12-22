@@ -46,6 +46,8 @@ public final class MatterEngine {
         public float faint = 4e-4f, tepid = .05f;
         /** Largest angle of a cell seen from the eye, rad. */
         public float angle = .011f;
+        /** While no more bricks than this are used the cells get finer than {@link #angle}: a small far cloud keeps its shape. 0: a fifth of them. */
+        public int few;
         /** No cells finer than this level. */
         public int finest;
     }
@@ -166,11 +168,11 @@ public final class MatterEngine {
     float tight = 1;
 
     private void budget() {
-        float free = (float) grid.freeSlots() / grid.slots;
+        float free = (float) grid.freeSlots() / grid.slots; int used = grid.slots - grid.freeSlots(), few = law.few > 0 ? law.few : grid.slots / 5;
         if (free < .25f) tight = Math.min(tight * (free < .15f ? 1.12f : 1.04f), 64);
         else if (tight > 1) { if (free > .45f) tight = Math.max(tight * .985f, 1); }
-        else if (free > .8f) tight = Math.max(tight * .97f, .4f);
-        else if (free < .65f) tight = Math.min(tight * 1.03f, 1);
+        else if (used < few) tight = Math.max(tight * .97f, .4f);
+        else if (used > 1.75f * few) tight = Math.min(tight * 1.03f, 1);
     }
 
     public float tight() { return tight; }
@@ -489,18 +491,12 @@ public final class MatterEngine {
 
     /** Uploads what the blocks of a brick let through. */
     void open(Brick b) {
-        open.clear(); blocks.fill(b.level, b.x, b.y, b.z, open); open.clear();
+        open.clear(); boolean known = blocks.fill(b.level, b.x, b.y, b.z, open); open.clear();
         GL11C.glPixelStorei(GL11C.GL_UNPACK_ALIGNMENT, 1); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, a);
         GL12C.glTexSubImage3D(GL12C.GL_TEXTURE_3D, 0, b.slot % ax * PAD, b.slot / ax % ay * PAD, b.slot / (ax * ay) * PAD, PAD, PAD, PAD, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, open);
-        boolean walls = walls(open); b.full = b.level < 2 && full(open); open.clear(); if (walls == b.walls) return;
+        boolean walls = walls(open); MatterGrid.read(b, known, open); open.clear(); if (walls == b.walls) return;
         b.walls = walls; GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, bricks);
         GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, ((long) b.slot * MatterGrid.WORDS + 7) * 4, new int[]{walls ? 1 : 0});
-    }
-
-    /** Whether none of the brick's own cells has air. A coarse brick may say so over a room that only finer cells show: ask it of cells up to 1 m. */
-    static boolean full(ByteBuffer open) {
-        for (int z = 1; z < PAD - 1; z++) for (int y = 1; y < PAD - 1; y++) for (int x = 1; x < PAD - 1; x++) if (open.get(4 * (x + PAD * (y + PAD * z)) + 3) != 0) return false;
-        return true;
     }
 
     /**

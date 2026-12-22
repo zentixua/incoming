@@ -32,5 +32,6 @@ tools/matter_lab/run.sh film /tmp/f state=… live=1                   # 60 fram
 tools/matter_lab/run.sh check /tmp/c state=… count=1                 # texture reads a node and a pixel
 tools/matter_lab/run.sh check /tmp/c state=…                         # matter with and without the detail, front volume against rays
 tools/matter_lab/run.sh fall /tmp/f                                  # every kind of matter falls through the levels: fails when 1 % is lost or made
+tools/matter_lab/run.sh tunnel /tmp/f                                # blocks that arrive late: smoke still goes into a tunnel, none is lost
 tools/matter_lab/bench.sh /tmp/states /tmp/b                 # a GPU: what a frame of the game costs, near, inside, far, raid; the step by pass
 ```

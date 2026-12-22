@@ -57,5 +57,5 @@ final class LabWorld implements MatterBlocks {
     private final ua.zentix.incoming.client.matter.blocks.LabCells cells = new ua.zentix.incoming.client.matter.blocks.LabCells(this::full);
 
     @Override
-    public void fill(int level, int bx, int by, int bz, ByteBuffer out) { out.put(0, cells.brick(level, bx, by, bz)); }
+    public boolean fill(int level, int bx, int by, int bz, ByteBuffer out) { out.put(0, cells.brick(level, bx, by, bz)); return true; }
 }

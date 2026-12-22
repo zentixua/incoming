@@ -80,8 +80,9 @@ public interface MatterBlocks {
      * Writes 18³ RGBA8 texels, x fastest: the brick's cells with an apron of one. RGB is the open share of the low x, y and z face,
      * A the share of the cell that is air: an even byte where that air is apart from the next coarser cell's (a shut room inside a
      * cell of the street), whose matter is then not its own. A brick whose blocks are not read yet gets an estimate, and {@link #reread} names it later.
+     * @return whether the blocks were read; false: an estimate, in which a room under a roof is solid
      */
-    void fill(int level, int bx, int by, int bz, ByteBuffer out);
+    boolean fill(int level, int bx, int by, int bz, ByteBuffer out);
 
     /** Byte of an air share for a cell not known to be apart. */
     static byte air(float share) { int v = Math.round(share * 255); return (byte) (v <= 0 ? 0 : v == 254 ? 253 : v | 1); }

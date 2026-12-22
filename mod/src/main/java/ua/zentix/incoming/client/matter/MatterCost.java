@@ -13,13 +13,13 @@ import ua.zentix.incoming.compat.FlashbackReplay;
  * falls behind gets larger cells until it keeps up. The flow, its laws and its amounts stay the same, only the cells grow.
  */
 final class MatterCost {
-    /** Of a setting: bricks, the largest angle of a cell, rad, and GPU time of a frame it aims to stay in, ms. */
-    record Level(int bricks, float angle, double budget) {
+    /** Of a setting: bricks, how few of them in use let the cells be finer ({@link MatterEngine.Law#few}), the largest angle of a cell, rad, and GPU time of a frame it aims to stay in, ms. */
+    record Level(int bricks, int few, float angle, double budget) {
         static Level now() {
             return switch (IncomingConfig.CLIENT.effectsQuality.get()) {
-                case OFF, LOW -> new Level(320, .018f, 4);
-                case MEDIUM -> new Level(448, .011f, 7);
-                case HIGH -> new Level(640, .008f, 12);
+                case OFF, LOW -> new Level(320, 64, .018f, 4);
+                case MEDIUM -> new Level(448, 102, .011f, 7);
+                case HIGH -> new Level(640, 205, .008f, 12);
             };
         }
     }

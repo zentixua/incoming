@@ -9,12 +9,15 @@ import ua.zentix.incoming.client.matter.source.Emitter;
 import ua.zentix.incoming.client.matter.source.Fires;
 import ua.zentix.incoming.client.matter.source.Ground;
 import ua.zentix.incoming.client.matter.source.MatterSource;
+import ua.zentix.incoming.client.matter.source.Shape;
 import ua.zentix.incoming.client.matter.source.WaterBurst;
 import ua.zentix.incoming.nuclear.model.FuelPool;
 import ua.zentix.incoming.warhead.BuriedBlast;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -88,11 +91,40 @@ final class LabScenes {
         if (!(worst <= off)) System.exit(1);
     }
 
+    /** Blocks as the game gives them: asked, guessed from the surface until they are read {@code lag} steps later, forgotten when let go of. */
+    private record LateBlocks(LabWorld w, int lag, Map<List<Integer>, Integer> asked, int[] step) implements MatterBlocks {
+        @Override public float height(float x, float z) { return w.height(x, z); }
+        @Override public Ground kind(float x, float z) { return w.kind(x, z); }
+        @Override public boolean full(int x, int y, int z) { return w.full(x, y, z); }
+        @Override public boolean solid(int l, int x, int y, int z) { return w.solid(l, x, y, z); }
+        @Override public void release(int l, int x, int y, int z) { asked.remove(List.of(l, x, y, z)); }
+        @Override public boolean fill(int l, int x, int y, int z, java.nio.ByteBuffer out) {
+            if (asked.computeIfAbsent(List.of(l, x, y, z), k -> step[0]) + lag <= step[0]) return w.fill(l, x, y, z, out);
+            GameBlocks.estimate(l, x, y, z, (a, b) -> (int) w.height(a + .5f, b + .5f), null, out); return false;
+        }
+        @Override public void reread(Place to) {
+            step[0]++; for (var k : List.copyOf(asked.keySet())) if (asked.get(k) + lag == step[0]) to.brick(k.get(0), k.get(1), k.get(2), k.get(3));
+        }
+    }
+
+    /** Smoke blown into a tunnel whose blocks are read late (0, 1 and 3 steps): it goes in, the later the less, and none of it is lost. */
+    static void tunnel() {
+        for (int lag : new int[]{0, 1, 3}) {
+            LabWorld w = new LabWorld(-64, -64, 128, 128, -16, 32); w.box(0, 0, -20, 40, 20, 20, 2); w.box(0, 0, -16, 40, 16, 16, 0);
+            MatterEngine e = new MatterEngine(192, new LateBlocks(w, lag, new HashMap<>(), new int[1])); e.wait = true; e.law.windX = 8; e.law.finest = 1; e.eye(0, 8, -40);
+            for (int k = 0; k < 32; k++) e.step(.05f, k > 0 ? List.of() : List.of(new Release(-7, 8, 0, Shape.ball(0, 0, 0, 5), new Amounts(1000, 0, 0, 0, 0, 0, 0, 5000, 0, 0, 0), 0, 7, Ground.TURF, false)));
+            double all = e.held()[0], in = e.held(new double[]{0, 0, -16, 40, 16, 16})[0];
+            System.out.printf(Locale.ROOT, "tunnel, blocks read after %d steps: soot %.0f of 1000, %.0f of it inside; bricks %s%n", lag, all, in, Arrays.toString(e.bricksByLevel()));
+            if (Math.abs(all - 1000) > 10 || in < 200) { System.out.println("FAILED"); System.exit(1); }
+            e.close();
+        }
+    }
+
     /** Runs a scene; every shot is a picture, and a state to look at again with {@link #view}. */
     static void run(String scene, File out, Map<String, String> set) throws Exception {
         LabWorld w = world(scene); boolean house = scene.equals("house") || scene.equals("shut");
         MatterLab lab = new MatterLab(w, (int) f(set, "slots", 384), out); MatterEngine e = lab.engine;
-        e.law.windX = f(set, "wind", 3); e.law.windZ = 1; e.law.sweeps = (int) f(set, "sweeps", 5); e.law.angle = f(set, "angle", .011f); e.law.confinement = f(set, "conf", 0); e.law.load = f(set, "load", e.law.load); e.law.cooling = f(set, "cooling", e.law.cooling); e.law.calmClean = f(set, "clean", e.law.calmClean); e.law.calmMatter = f(set, "inside", e.law.calmMatter); e.law.stable = f(set, "stable", e.law.stable);
+        e.law.windX = f(set, "wind", 3); e.law.windZ = 1; e.law.sweeps = (int) f(set, "sweeps", 5); e.law.angle = f(set, "angle", .011f); e.law.few = (int) f(set, "few", 0); e.law.confinement = f(set, "conf", 0); e.law.load = f(set, "load", e.law.load); e.law.cooling = f(set, "cooling", e.law.cooling); e.law.calmClean = f(set, "clean", e.law.calmClean); e.law.calmMatter = f(set, "inside", e.law.calmMatter); e.law.stable = f(set, "stable", e.law.stable);
         String weapon = set.get("weapon"); float calm = f(set, "calm", (float) MatterGame.EARLY);
         float kg = f(set, "kg", house ? 50 : 150), first = f(set, "dt", .05f), end = f(set, "end", 9);
         String[] from = set.getOrDefault("from", house ? "near" : "mid").split(",");

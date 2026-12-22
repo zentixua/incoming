@@ -38,7 +38,7 @@ final class LabBench {
         File file = new File(set.get("state")); LabState.Head h = LabState.head(file); LabWorld w = LabScenes.world(h.scene());
         MatterLab lab = new MatterLab(w, h.slots(), out); MatterEngine e = lab.engine; String name = file.getName().replace(".state", "") + "-";
         lab.width = (int) LabScenes.f(set, "width", 2560); lab.height = lab.width * 9 / 16; float dt = LabScenes.f(set, "dt", .05f);
-        LabState.load(e, file); e.law.windX = LabScenes.f(set, "wind", 3); e.law.windZ = 1; e.law.angle = LabScenes.f(set, "angle", .011f);
+        LabState.load(e, file); e.law.windX = LabScenes.f(set, "wind", 3); e.law.windZ = 1; e.law.angle = LabScenes.f(set, "angle", .011f); e.law.few = (int) LabScenes.f(set, "few", 0);
         LabStrikes strikes = new LabStrikes(set, w, false); strikes.begin(e);
         e.picture.sparse = (int) LabScenes.f(set, "sparse", e.picture.sparse);
         MatterGl.Watch watch = MatterGl.watch = new MatterGl.Watch();

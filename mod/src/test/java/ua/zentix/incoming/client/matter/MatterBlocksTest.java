@@ -24,7 +24,7 @@ class MatterBlocksTest {
             @Override public float height(float x, float z) { return 0; }
             @Override public Ground kind(float x, float z) { return Ground.TURF; }
             @Override public boolean solid(int level, int bx, int by, int bz) { return false; }
-            @Override public void fill(int level, int bx, int by, int bz, ByteBuffer out) {}
+            @Override public boolean fill(int level, int bx, int by, int bz, ByteBuffer out) { return true; }
             @Override public boolean full(int x, int y, int z) { return y < 0 || full.at(x, y, z); }
         };
     }

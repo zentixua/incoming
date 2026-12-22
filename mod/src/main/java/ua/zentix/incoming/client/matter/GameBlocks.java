@@ -186,13 +186,13 @@ final class GameBlocks implements MatterBlocks {
     }
 
     @Override
-    public void fill(int l, int bx, int by, int bz, ByteBuffer out) {
+    public boolean fill(int l, int bx, int by, int bz, ByteBuffer out) {
         GasBricks.Brick b = bricks.ask(l, bx + shift(originX, l), by, bz + shift(originZ, l));
         while (exact && b.cells() == null) await();
-        if (b.cells() != null) out.put(0, b.cells()); else {
-            chunkX = Integer.MIN_VALUE;
-            estimate(l, bx, by, bz, (x, z) -> top(x + originX, z + originZ), roofed ? this::open : null, out);
-        }
+        if (b.cells() != null) { out.put(0, b.cells()); return true; }
+        chunkX = Integer.MIN_VALUE;
+        estimate(l, bx, by, bz, (x, z) -> top(x + originX, z + originZ), roofed ? this::open : null, out);
+        return false;
     }
 
     @Override
