@@ -61,6 +61,18 @@ final class MatterGl {
         }
     }
 
+    static int picture(String vertex, String fragment) {
+        int id = GL20C.glCreateProgram(); String[] files = {vertex, fragment}; int[] kinds = {GL20C.GL_VERTEX_SHADER, GL20C.GL_FRAGMENT_SHADER};
+        for (int i = 0; i < 2; i++) {
+            int s = GL20C.glCreateShader(kinds[i]); GL20C.glShaderSource(s, source(files[i])); GL20C.glCompileShader(s);
+            if (GL20C.glGetShaderi(s, GL20C.GL_COMPILE_STATUS) == 0) throw new IllegalStateException("matter/" + files[i] + ": " + GL20C.glGetShaderInfoLog(s));
+            GL20C.glAttachShader(id, s); GL20C.glDeleteShader(s);
+        }
+        GL20C.glLinkProgram(id);
+        if (GL20C.glGetProgrami(id, GL20C.GL_LINK_STATUS) == 0) throw new IllegalStateException("matter/" + vertex + ": " + GL20C.glGetProgramInfoLog(id));
+        return id;
+    }
+
     static int volume(int format, int x, int y, int z, boolean linear) {
         int t = GL11C.glGenTextures();
         GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, t);
@@ -70,7 +82,19 @@ final class MatterGl {
         GL11C.glTexParameteri(GL12C.GL_TEXTURE_3D, GL11C.GL_TEXTURE_MAG_FILTER, f);
         for (int a : new int[]{GL11C.GL_TEXTURE_WRAP_S, GL11C.GL_TEXTURE_WRAP_T, GL12C.GL_TEXTURE_WRAP_R})
             GL11C.glTexParameteri(GL12C.GL_TEXTURE_3D, a, GL12C.GL_CLAMP_TO_EDGE);
+        clear(t, format, x, y, z);
         return t;
+    }
+
+    /** A new texture holds whatever was in its memory, not-a-numbers included. */
+    private static void clear(int t, int format, int x, int y, int z) {
+        boolean whole = format == GL30C.GL_R16UI;
+        java.nio.ByteBuffer none = org.lwjgl.system.MemoryUtil.memCalloc(x * y, 4);
+        GL11C.glPixelStorei(GL11C.GL_UNPACK_ALIGNMENT, 1);
+        for (int k = 0; k < z; k++)
+            GL12C.glTexSubImage3D(GL12C.GL_TEXTURE_3D, 0, 0, 0, k, x, y, 1, whole ? GL30C.GL_RED_INTEGER : format == R32F ? GL11C.GL_RED : GL11C.GL_RGBA,
+                    whole ? GL11C.GL_UNSIGNED_SHORT : format == R32F ? GL11C.GL_FLOAT : GL11C.GL_UNSIGNED_BYTE, none);
+        org.lwjgl.system.MemoryUtil.memFree(none);
     }
 
     static void read(int unit, int texture) {

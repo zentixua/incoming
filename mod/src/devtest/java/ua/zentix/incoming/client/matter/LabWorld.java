@@ -1,5 +1,7 @@
 package ua.zentix.incoming.client.matter;
 
+import ua.zentix.incoming.client.matter.source.Ground;
+
 import java.nio.ByteBuffer;
 
 /** A box of whole blocks on flat ground for the lab: the engine's coordinates are block coordinates. */
@@ -22,6 +24,17 @@ final class LabWorld implements MatterBlocks {
     boolean full(int x, int y, int z) {
         if (x < x0 || x >= x0 + nx || y < floor || y >= floor + ny || z < z0 || z >= z0 + nz) return y < 0;
         return block[x - x0 + nx * (z - z0 + nz * (y - floor))] != 0;
+    }
+
+    Ground ground = Ground.TURF;
+
+    @Override
+    public float height(float x, float z) { int y = floor + ny; while (y > floor && !full((int) Math.floor(x), y - 1, (int) Math.floor(z))) y--; return y; }
+
+    @Override
+    public Ground kind(float x, float z) {
+        int bx = (int) Math.floor(x), bz = (int) Math.floor(z), y = (int) height(x, z) - 1;
+        return bx < x0 || bx >= x0 + nx || bz < z0 || bz >= z0 + nz || block[bx - x0 + nx * (bz - z0 + nz * (y - floor))] == 1 ? ground : Ground.BRICK;
     }
 
     @Override

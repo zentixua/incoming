@@ -49,6 +49,24 @@ public final class DustModel {
     static final double EXTINCTION_Q = 2, GRAIN_DENSITY = 2650;
     /** Bin mass extinction, m²/kg: k = 3Q / (2ρD). */
     static final double[] K = new double[SIZE_UM.length];
+    /** Bin i's mass share of the mixture, its extinction, m²/kg, and its settling speed, m/s (bins fine to coarse). */
+    public static double share(int i) {
+        return SHARE[i];
+    }
+
+    public static double extinction(int i) {
+        return K[i];
+    }
+
+    public static double settling(int i) {
+        return SETTLE[i];
+    }
+
+    /** Number of size bins. */
+    public static int bins() {
+        return SHARE.length;
+    }
+
     /** Mixture extinction, m²/kg: Σ k·share (≈ 108; MET distribution in the review — 130). */
     public static final double K_MIX;
 
@@ -108,7 +126,7 @@ public final class DustModel {
      * Layer above heated ground: entrainment A, flash energy fraction heating air f_h (review: 0.1–0.3), temperature increase
      * with height in stable morning air γ, K/m (3.5–9.8 K/km), air ρ·c_p, J/(m³·K).
      */
-    static final double ENTRAIN = 0.2, HEAT_SHARE = 0.2, LAPSE = 0.005, RHO_CP = 1206;
+    public static final double ENTRAIN = 0.2, HEAT_SHARE = 0.2, LAPSE = 0.005, RHO_CP = 1206;
     /**
      * Seconds for the layer to reach h_b (estimate: convective speed w* — 1.5 m/s at 1.4 km and ~4 m/s near the epicenter
      * for 15 kt; review §5 — 100–250 m per minute).

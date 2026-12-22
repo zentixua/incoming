@@ -1,9 +1,15 @@
 package ua.zentix.incoming.client.matter;
 
+import ua.zentix.incoming.client.matter.source.Ground;
+
 import java.nio.ByteBuffer;
 
 /** What the world's blocks let through, asked by the engine for one brick at a time. */
 public interface MatterBlocks {
+    /** Height of the first surface under open sky, and what it is. */
+    float height(float x, float z);
+    Ground kind(float x, float z);
+
     /** Every cell of the brick is closed: the engine keeps no brick there. */
     boolean solid(int level, int bx, int by, int bz);
 

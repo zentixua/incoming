@@ -1,22 +1,19 @@
 package ua.zentix.incoming.client.matter;
 
+import ua.zentix.incoming.client.matter.source.Burst;
+import ua.zentix.incoming.client.matter.source.Charge;
+import ua.zentix.incoming.client.matter.source.Emitter;
+import ua.zentix.incoming.client.matter.source.MatterSource;
+import ua.zentix.incoming.nuclear.model.FuelPool;
+
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/** Scenes of the lab. The strike here is a rough push at the ground, not a weapon's law. */
+/** Scenes of the lab. */
 final class LabScenes {
     private LabScenes() {}
-
-    static float[] strike(List<MatterSource> to, float x, float z, float t, float dust, float kg) {
-        float k = (float) Math.cbrt(kg / 450);
-        if (t < .35f) to.add(new MatterSource(x, 4 * k, z, 12 * k, 9, 26 * dust, 10 * dust, 230 / k, 0, 18 * (float) Math.sqrt(k), 0, 62 * (float) Math.sqrt(k), .7f, .85f, x * .37f + z, 9));
-        else if (t < 4) to.add(new MatterSource(x, 1, z, 11 * k, .3f * (1 - t / 4), 2.5f * dust * (1 - t / 4), dust * (1 - t / 4), 0, 0, 0, 0, 0, .3f, .6f, 3.1f, 0));
-        if (t >= 1.2f * k) return null;
-        float r = 8 * k + 60 * k * (float) Math.pow(t / (1.2f * k), .7), a = Math.max(0, 1 - r / (75 * k)), a15 = (float) Math.pow(a, 1.5);
-        return new float[]{x, z, r, 7, 9 * dust * a15, 160 * a15, 1.4f, .4f};
-    }
 
     static float f(Map<String, String> s, String k, float d) { return s.containsKey(k) ? Float.parseFloat(s.get(k)) : d; }
 
@@ -33,20 +30,41 @@ final class LabScenes {
 
     /** Runs a scene; every shot is a picture, and a state to look at again with {@link #view}. */
     static void run(String scene, File out, Map<String, String> set) throws Exception {
-        MatterLab lab = new MatterLab(world(scene), (int) f(set, "slots", 384), out); MatterEngine e = lab.engine;
-        e.law.windX = f(set, "wind", 3); e.law.windZ = 1; e.law.sweeps = (int) f(set, "sweeps", 5); e.law.angle = f(set, "angle", .002f); e.law.confinement = f(set, "conf", .25f);
-        float kg = f(set, "kg", scene.equals("house") ? 50 : 450), dt = f(set, "dt", .05f), end = f(set, "end", 9);
-        float[] c = camera(scene, set.getOrDefault("from", scene.equals("house") ? "near" : "mid"), f(set, "dist", 0)); e.eye(c[0], c[1], c[2]);
+        LabWorld w = world(scene); boolean house = scene.equals("house");
+        MatterLab lab = new MatterLab(w, (int) f(set, "slots", 384), out); MatterEngine e = lab.engine;
+        e.law.windX = f(set, "wind", 3); e.law.windZ = 1; e.law.sweeps = (int) f(set, "sweeps", 5); e.law.angle = f(set, "angle", .011f); e.law.confinement = f(set, "conf", 0);
+        float kg = f(set, "kg", house ? 50 : 150), dt = f(set, "dt", .05f), end = f(set, "end", 9);
+        String[] from = set.getOrDefault("from", house ? "near" : "mid").split(",");
+        float[] c = camera(scene, from[0], f(set, "dist", 0)); e.eye(c[0], c[1], c[2]);
+        w.ground = ua.zentix.incoming.client.matter.source.Ground.valueOf(set.getOrDefault("ground", "turf").toUpperCase(java.util.Locale.ROOT));
+        // a cruise missile's charge and fuel by default; the lab's ground is y = 0
+        MatterSource source = Burst.of(new Charge(kg, f(set, "carbon", 0), FuelPool.Fuel.JP10, f(set, "fuel", 0)), w.ground, f(set, "hob", 0), f(set, "fly", 0), 0, 0, (long) f(set, "seed", 5));
+        { var t = source.total(); System.out.println(String.format("emitters give soot=%.0f fine=%.0f coarse=%.0f heat=%.0f gas=%.0f grains=%.0f", t.soot(), t.fine(), t.coarse(), t.heat(), t.gas(), t.grains())); if (source.wave() != null) { t = source.wave().total(w.ground); System.out.println(String.format("wave gives fine=%.0f coarse=%.0f out to %.0f m", t.fine(), t.coarse(), source.wave().outer())); } }
+        if (source.wave() != null && f(set, "wave", 1) > 0) e.wave(source.wave(), 0, 0, 0, 5);
+        if (f(set, "cost", 0) > 0) e.cost = new java.util.TreeMap<>();
+        double[] given = new double[4];
         float[] shots = {.5f, 1, 2, 4, 6, 9, 15, 25, 40, 60}; int shot = 0, n = 0; long t0 = System.nanoTime();
         while (e.time() < end + 1e-3) {
-            List<MatterSource> now = new ArrayList<>(); float[] wave = strike(now, 0, 0, e.time(), f(set, "dust", 1), kg);
-            e.step(dt, now, wave); n++;
-            if (n % 20 == 0) lab.log(String.format("%.0fs", (System.nanoTime() - t0) / 1e9));
+            List<Release> now = new ArrayList<>();
+            for (Emitter m : source.emitters().subList((int) f(set, "e0", 0), (int) Math.min(f(set, "e1", 99), source.emitters().size()))) { Release r = Release.of(m, 0, f(set, "hob", 0), 0, e.time(), e.time() + dt); if (r != null) now.add(r); }
+            for (Release r : now) { given[0] += r.amounts().soot(); given[1] += r.amounts().fine(); given[2] += r.amounts().coarse(); given[3] += r.amounts().heat(); }
+            e.step(dt, now); n++;
+            if (n % 5 == 0) System.out.println(String.format("given %.0f %.0f %.0f %.0f have %.0f %.0f %.0f %.0f", given[0], given[1], given[2], given[3], e.totals[0], e.totals[1], e.totals[2], e.totals[3]));
+            if (n % 10 == 0 && e.cost != null) { StringBuilder b = new StringBuilder("ms a step:"); e.cost.forEach((k, v) -> b.append(String.format(" %s %.0f", k, v / 10))); System.out.println(b); e.cost.clear(); }
+            if (n % 10 == 0) lab.log(String.format("%.0fs", (System.nanoTime() - t0) / 1e9));
             if (shot < shots.length && e.time() >= shots[shot] - 1e-3) {
                 LabState.save(e, scene, new File(out, String.format("%s-%s.state", scene, shots[shot]))); shot++;
-                lab.shoot(c[0], c[1], c[2], c[3], c[4], c[5], c[6]); lab.save(scene, 3);
+                for (String v : from) { c = camera(scene, v, f(set, "dist", 0)); lab.shoot(c[0], c[1], c[2], c[3], c[4], c[5], c[6]); }
+                lab.save(scene, Math.max(3, from.length));
             }
         }
+    }
+
+    /** One more step of a loaded state with what the scene's strike still gives; its wave has passed. */
+    private static void on(MatterEngine e, String scene) {
+        List<Release> now = new ArrayList<>();
+        for (Emitter m : Burst.of(new Charge(scene.equals("house") ? 50 : 150, 0, FuelPool.Fuel.JP10, 0), ua.zentix.incoming.client.matter.source.Ground.TURF, 0, 0, 0, 0, 5).emitters()) { Release r = Release.of(m, 0, 0, 0, e.time(), e.time() + .05); if (r != null) now.add(r); }
+        e.step(.05f, now);
     }
 
     /** Eye, target, field of view. */
@@ -77,7 +95,7 @@ final class LabScenes {
             LabState.load(lab.engine, new File(s)); MatterPicture p = lab.engine.picture;
             lab.engine.law.windX = 3; lab.engine.law.windZ = 1;
             float[] from = camera(h.scene(), views[0], 0); lab.engine.eye(from[0], from[1], from[2]);
-            for (int n = Math.round(f(set, "on", 0) / .05f); n > 0; n--) { List<MatterSource> now = new ArrayList<>(); float[] wave = strike(now, 0, 0, lab.engine.time(), 1, h.scene().equals("house") ? 50 : 450); lab.engine.step(.05f, now, wave); }
+            for (int n = Math.round(f(set, "on", 0) / .05f); n > 0; n--) on(lab.engine, h.scene());
             if (set.containsKey("save")) LabState.save(lab.engine, h.scene(), new File(set.get("save")));
             lab.frames = (int) f(set, "frames", 8); lab.width = (int) f(set, "width", 960); lab.height = lab.width * 9 / 16; p.detail = f(set, "detail", 1);
             if (set.containsKey("ball")) { String[] b = set.get("ball").split(":"); float[] v = new float[7]; for (int i = 0; i < 7; i++) v[i] = Float.parseFloat(b[i]); lab.ball = new MatterPicture.Ball(v[0], v[1], v[2], v[3], v[4], v[5], v[6]); }
@@ -99,7 +117,7 @@ final class LabScenes {
     static void film(File out, Map<String, String> set) throws Exception {
         LabState.Head h = LabState.head(new File(set.get("state"))); MatterLab lab = new MatterLab(world(h.scene()), h.slots(), out); LabState.load(lab.engine, new File(set.get("state")));
         lab.width = (int) f(set, "width", 960); lab.height = lab.width * 9 / 16; lab.light = MatterLab.Light.valueOf(set.getOrDefault("light", "day").toUpperCase(java.util.Locale.ROOT));
-        MatterEngine e = lab.engine; e.law.windX = 3; e.law.windZ = 1; float kg = h.scene().equals("house") ? 50 : 450;
+        MatterEngine e = lab.engine; e.law.windX = 3; e.law.windZ = 1;
         float[] c = camera(h.scene(), set.getOrDefault("view", "mid"), 0), was = null; int frames = (int) f(set, "frames", 24); boolean live = f(set, "live", 0) > 0; String move = set.getOrDefault("move", "still");
         e.eye(c[0], c[1], c[2]); if (set.containsKey("crop")) c[6] = f(set, "crop", 60);
         java.awt.image.BufferedImage truth = null;
@@ -109,7 +127,7 @@ final class LabScenes {
             if (move.equals("turn")) { double a = n < 12 ? Math.PI * Math.min(1, (12 - n) / 6.) : 0, dx = c[3] - c[0], dz = c[5] - c[2]; k[3] = (float) (c[0] + dx * Math.cos(a) - dz * Math.sin(a)); k[5] = (float) (c[2] + dx * Math.sin(a) + dz * Math.cos(a)); }
             if (move.equals("walk")) { k[0] -= 6 * left; k[3] -= 6 * left; }
             if (live) {
-                if (n % 3 == 0) { List<MatterSource> now = new ArrayList<>(); float[] wave = strike(now, 0, 0, e.time(), 1, kg); e.step(.05f, now, wave); }
+                if (n % 3 == 0) on(e, h.scene());
                 e.picture.since(n % 3 / 60f); lab.relight = n % 3 == 0;
             }
             var i = lab.frame(k, was, n, live ? 1 / 60f : 0, true); was = k; javax.imageio.ImageIO.write(i, "png", new File(out, String.format("f%03d.png", n)));

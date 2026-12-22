@@ -25,13 +25,14 @@ void main() {
             int f = b; ivec3 q = k;
             if (f < 0) { ivec3 e = ivec3(0); e[a] = 1; f = kid(c - e, q, r); if (f < 0) continue; any_ = true; q[a] += n[a]; }
             if (op[a] <= 0.) { s[a] = 0.; continue; }
-            float v = 0., w = 0.; int i1 = (a + 1) % 3, i2 = (a + 2) % 3;
+            float v = 0., w = 0., g_ = 0.; int i1 = (a + 1) % 3, i2 = (a + 2) % 3;
             for (int i = 0; i < n[i1]; i++) for (int j = 0; j < n[i2]; j++) {
-                ivec3 g = q; g[i1] += i; g[i2] += j; float o = texelFetch(A, tex(f, g), 0)[a]; v += o * texelFetch(T, tex(f, g), 0)[a]; w += 1.;
+                ivec3 g = q; g[i1] += i; g[i2] += j; float o = texelFetch(A, tex(f, g), 0)[a]; v += o * texelFetch(T, tex(f, g), 0)[a]; w += 1.; g_ += o;
             }
-            s[a] = v / (w * op[a]);
+            s[a] = v / max(w * op[a], max(g_, 1e-4));  // never faster than the fine faces, where the levels read the blocks differently
         }
         if (!any_) return;
+        if (b >= 0) { float v = 0., w = 0.; for (int z = 0; z < n.z; z++) for (int y = 0; y < n.y; y++) for (int x = 0; x < n.x; x++) { ivec3 g = k + ivec3(x, y, z); float o = texelFetch(A, tex(b, g), 0).w; v += o * texelFetch(T, tex(b, g), 0).w; w += o; } s.w = w > 0. ? v / w : 0.; }
     }
     imageStore(O, tex(bi, c), s);
 }

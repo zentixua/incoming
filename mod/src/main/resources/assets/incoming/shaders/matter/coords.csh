@@ -1,9 +1,10 @@
 #include common
 #include vel
 #include node
+#include source
 // What the gas carries for the picture's sake, one volume a dispatch. WHAT 0, 1: where the gas of a point was when its phase of
 // the detail began, less the point itself (m; Max and Becker 1995), two phases renewed in turn; w: how broken the
-// matter is (0..1), made by shear and spent in calm. WHAT 2: colour of the dust times its weight, and the weight.
+// matter is (0..1), made by shear and where matter is given, spent in calm. WHAT 2: colour of the dust times its weight, and the weight.
 layout(local_size_x = 10, local_size_y = 10, local_size_z = 5) in;
 layout(rgba16f, binding = 0) uniform writeonly image3D O;
 layout(binding = 2) uniform sampler3D C;
@@ -14,6 +15,25 @@ uniform int WHAT;
 uniform int BIRTH;                          // a new brick takes the parent's
 uniform int RENEW;                          // this phase starts again
 uniform float CALM;                         // seconds in which broken matter smooths
+layout(binding = 5) uniform sampler2DArray GROUND;     // the blast waves' maps (Waves.java)
+layout(binding = 6) uniform sampler2DArray COURSE;
+uniform vec4 WAT[16], WAGE[16]; uniform int WAVES;
+// Matter is given in turmoil: how broken what this step gives at x is.
+float given(vec3 x, vec3 h) {
+    float w = 0.;
+    for (int i = 0; i < nSrc.x; i++) {
+        vec3 d = x - src[i].p.xyz; if (src[i].kind == COLUMN) d -= src[i].ax * clamp(dot(d, src[i].ax) / max(dot(src[i].ax, src[i].ax), 1e-6), 0., 1.);
+        bool lay = src[i].kind == DISC || src[i].kind == RING; float r = src[i].p.w * (src[i].kind == BALL ? 1.35 : 1.) + 1.5 * h.x, up = lay ? src[i].high + src[i].p.w * .2 + 1.5 * h.y : r;
+        if (abs(d.y) < up && length(lay ? vec3(d.x, 0, d.z) : d) < r) w = 1.;
+    }
+    for (int k = 0; k < WAVES; k++) {
+        vec2 q = x.xz - WAT[k].xy; float r = length(q); if (r >= WAT[k].z) continue;
+        vec4 t = texelFetch(COURSE, ivec3(int(r / WAT[k].z * 64.), 0, int(WAT[k].w)), 0); if (WAGE[k].y < t.x || WAGE[k].x > t.x + t.y) continue;
+        vec4 g = texelFetch(GROUND, ivec3(ivec2((q / WAT[k].z * .5 + .5) * 128.), int(WAT[k].w)), 0);
+        if (x.y > g.x - 2. * h.y && x.y < g.x + max(g.w, .5) + 2. * h.y) w = max(w, .8);
+    }
+    return w;
+}
 void main() {
     int g = int(gl_WorkGroupID.x), bi = list[OFS + g / 2]; ivec3 q = ivec3(gl_LocalInvocationID) + ivec3(0, 0, 5 * (g & 1));
     vec3 c = vec3(q) * 2. - 1., p = c, v = vec3(0), h = CELL[br[bi].org.w]; vec4 r = vec4(0); int b = bi;
@@ -29,7 +49,7 @@ void main() {
         if (BIRTH == 0) {
             mat3 d; for (int a = 0; a < 3; a++) { vec3 e = vec3(0); e[a] = 1.; d[a] = (velAt(U, bi, c + e) - velAt(U, bi, c - e)) / (2. * h[a]); }
             vec3 w = vec3(d[1].z - d[2].y, d[2].x - d[0].z, d[0].y - d[1].x);
-            r.w = max(r.w * exp(-DT / CALM), smoothstep(.08, .8, length(w)));
+            r.w = max(r.w * exp(-DT / CALM), max(smoothstep(.08, .8, length(w)), given(pos(bi, c), h)));
         }
     } else if (BIRTH == 0) {
         vec3 x = pos(bi, c); vec2 have = textureLod(S, (vec3(br[bi].base.xyz) + 1. + c) / SZ, 0.).yz;

@@ -156,7 +156,7 @@ public final class GroundDust {
     static final int STEPS = 112;
     static final double T0 = 0.01, GROW = 1.12;
     /** Inner calculation edge and outer edge: surface pressure below which soil no longer entrains (psi; entrainment ~0). */
-    static final double INNER = 0.1, OUTER_PSI = 0.3;
+    public static final double INNER = 0.1, OUTER_PSI = 0.3;
     /**
      * Froude number of gravity-current head shallow relative to air depth (Huppert &amp; Simpson 1980, “The slumping
      * of gravity currents”, JFM 99: 785; experiments give 1.19).
@@ -254,7 +254,7 @@ public final class GroundDust {
     }
 
     /** Skirt radius at {@link #SKIRT_S} of a {@code tntKg} kg TNT charge, m: {@value #SKIRT_R0}·R₀, R₀ = 2·W^⅓. */
-    static double skirtRadius(double tntKg) {
+    public static double skirtRadius(double tntKg) {
         double r0 = 2 * Math.cbrt(Math.max(tntKg, 0));
         return SKIRT_R0 * r0;
     }
@@ -415,7 +415,7 @@ public final class GroundDust {
     }
 
     /** When skirt reaches its radius, s, and radius in R₀ (Ebersole et al. 1980, DIRTRAN). */
-    static final double SKIRT_S = 0.5, SKIRT_R0 = 2;
+    public static final double SKIRT_S = 0.5, SKIRT_R0 = 2;
     /**
      * Skirt's seen top, m per kg^⅓ TNT: FM 3-50 (1990), munition dust: "dust skirt … 6 to 10 meters high" for HE munition dust in
      * general (its 3.2–5.3·W^⅓ for a 155 mm shell's 6.6–10.8 kg TNT is our scaling, est.); Mk-82 drops (life-report §3 #2,
@@ -443,7 +443,7 @@ public final class GroundDust {
      * turf; held to field footage of surface bursts on grass (a see-through beige low haze over the site for one to two
      * minutes; a FAB-500 leaves a field still beige at +19 s), est.
      */
-    static final double TURF_TAU = 0.15;
+    public static final double TURF_TAU = 0.15;
 
     /** The ring where {@code front} tears the turf {@code over} m below the burst, to {@code outer} (per height, in {@code seen}). */
     private static double[] tornRing(ChemicalFront front, double over, double outer, java.util.Map<Double, double[]> seen) {
@@ -463,7 +463,7 @@ public final class GroundDust {
     }
 
     /** Soil the torn turf frees per square metre, kg ({@link #TURF_TAU}). */
-    static double turfSoil() {
+    public static double turfSoil() {
         return TURF_TAU / DustModel.K_MIX;
     }
 

@@ -24,7 +24,7 @@ class Sim:
             m1=tuple(x+1 for x in m); L=dict(m=m,F=fl,P=T(m,1,'f4'),Q=T(m,1,'f4'),R=(s.D if not s.lv else T(m,1,'f4',False)),E=T(m,1,'f4',False)); s.lv.append(L)
             if min(m)<=6 or any(x%2 for x in m): break
             m2=tuple(x//2 for x in m); f2=T(tuple(x+1 for x in m2),4,'f2',False); fl.use(1); f2.bind_to_image(0,False,True); s.run('coarsen',tuple(x+1 for x in m2)); fl=f2; m=m2
-        s.time=0; ys=(np.arange(n1[1])+.5)*h; prof=(np.clip(ys,.5,None)/10)**.15
+        s.gas=None; s.time=0; ys=(np.arange(n1[1])+.5)*h; prof=(np.clip(ys,.5,None)/10)**.15
         u=np.zeros((n1[2],n1[1],n1[0],4),'f4'); u[...,0]=wind[0]*prof[None,:,None];u[...,2]=wind[2]*prof[None,:,None]; u[...,:3]*=(F[...,:3]>0); s.U.write(u.astype('f2').tobytes())
         s.sb=s.c.buffer(reserve=16+64*64)
     def T(s,sz,c,dt,lin):
@@ -51,9 +51,10 @@ class Sim:
         s.smooth(L,post)
     def project(s,cyc=1):
         s.U.use(0);s.F.use(1);s.S.use(2);s.img(s.D);s.run('div',s.nn)
+        if s.gas is not None: s.D.write((np.frombuffer(s.D.read(),'f4')-(s.gas*s.h).ravel()).astype('f4').tobytes()); s.gas=None # gas born here: 1/s per cell (z,y,x)
         for _ in range(cyc): s.vcyc()
         s.U.use(0);s.F.use(1);s.lv[0]['P'].use(3);s.img(s.U2);s.run('proj');s.U,s.U2=s.U2,s.U
-    def step(s,dt,sources=(),mac=True,vc=.3,N2=1e-4,cool=0.,wave=None):
+    def step(s,dt,sources=(),mac=True,vc=.3,N2=1e-4,cool=0.,wave=None,deposit=None):
         s.dt=dt; b=lambda:(s.U.use(0),s.F.use(1),s.S.use(2))
         # advect velocity
         b();s.img(s.U2);s.run('adv_u',MODE=0)
@@ -64,6 +65,7 @@ class Sim:
         for a in range(3): b();s.img(s.S2);s.run('adv_s',s.nn,AX=a,N2=N2,VC=vc,COOL=cool,SEED=int(s.time*1000)+a);s.S,s.S2=s.S2,s.S
         if mac: s.U,s.U4=s.U4,s.U
         else: s.U,s.U2=s.U2,s.U
+        if deposit: deposit(s,dt)
         if sources or wave:
             d=np.array(sources or [0]*16,'f4').reshape(-1,16); s.sb.write(np.array([len(d),0,0,0],'i4').tobytes()+d.tobytes()); s.sb.bind_to_storage_buffer(0)
             b();s.img(s.S2,0);s.img(s.U2,1);s.run('src',**(dict(WAVE=wave[0],WQ=wave[1]) if wave else dict(WAVE=(0,0,0,1),WQ=(0,0,1,0))));s.S,s.S2=s.S2,s.S;s.U,s.U2=s.U2,s.U

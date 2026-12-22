@@ -1,6 +1,7 @@
 # Matter engine: smoke, dust and haze as one moving gas
 
-Status: design, 22.12.2026, for an independent review and then the core probe (section 9). The goals are the
+Status: design, 22.12.2026, with the findings of the independent review (`matter-engine-review.md`) worked in; next the core
+probe (section 9). The goals are the
 agreement approved by Artem (https://claude.ai/artifact/8a7h2An1cXzjvkTBA58SSF); this document says how they are met.
 Prototype of the solver outside the game: `tools/matter_lab`.
 
@@ -23,9 +24,10 @@ A source (weapon, fire, blast wave) only puts matter, heat, gas and momentum som
 What removes each failure:
 - **Walls.** Pressure makes the flow divergence-free against closed faces, so air goes round a wall and matter does not
   pile without bound.
-- **Raid cost.** Both transports are stable at any step (semi-Lagrangian velocity; flux-form semi-Lagrangian matter), so
-  there are no sub-steps, and the number of cells has a hard budget.
-- **Catch-up.** A late joiner's past runs in long steps on coarser cells, which these transports allow.
+- **Raid cost.** The transports take steps of a few cells, the number of cells has a hard budget, and the budget coarsens the
+  cells, which lengthens what a step may cross. Only violent moments are cut into shorter steps.
+- **Catch-up.** A late joiner's past runs on coarse cells, never in long steps on fine ones: the split transport is exact while
+  the flow deforms a cell's air by less than itself in a step (measured: exact to CFL 2, ×9 wrong at CFL 20).
 - **Soap at range** came from cells sized by the distance to the eye while the matter was small. Here the cell follows
   the matter's own scale; the eye may only coarsen it below what a pixel shows.
 
@@ -58,9 +60,9 @@ When the budget is full, the bricks with the smallest value on screen coarsen fi
 the memory and the time of a step have a ceiling whatever the raid.
 
 ## 4. One step
-Per level with its own step (0.5-1 m 1/20 s, 2-4 m 1/10 s, 8 m and up 1/4 s), coarse first, the finer ones filling the time
-with their boundary values from the coarse level; then averages go back up. A frame does a fixed share of the work, and
-the picture is interpolated between steps, so the frame rate neither changes the physics nor sees a spike.
+All levels step together at 1/20 s: coarse levels hold few bricks, and one clock needs no repair of the flow between steps of
+different length. A frame takes the steps that are due (at most three, then the past is let go), and a moment whose gas or
+speed would cross more than about four of the finest cells is cut into up to six parts.
 
 1. **Velocity along itself:** semi-Lagrangian with the MacCormack correction, clamped (Selle et al. 2008).
 2. **Matter and heat:** flux-form semi-Lagrangian, one axis at a time (Lin and Rood 1996), van Leer slopes, each pass
@@ -68,16 +70,21 @@ the picture is interpolated between steps, so the frame rate neither changes the
    Total matter is exact at any step length, never negative. Rounding to half floats is stochastic: plain rounding lost
    2 % a second in the lab.
 3. **Sources** add matter, heat, gas volume and momentum.
-4. **Forces:** buoyancy of heat, weight of dust, stable air (the rise stops at its height), vorticity confinement at a
-   low strength, relaxation toward the world wind far from matter, and random eddies below the cell for old, calm matter
+4. **Forces:** buoyancy of heat, weight of dust, stable air (the rise stops at its height), relaxation toward the world wind far from matter, and random eddies below the cell for old, calm matter
    (seeded by place and time, so equal for all players).
-5. **Pressure:** multigrid inside each level's bricks (16-8-4-2-1), one V-cycle a step from the last step's pressure;
-   closed faces have no flow, the outer edge takes the coarse level's pressure.
+5. **Pressure:** the levels are the multigrid. Coarse first, each level starts from the pressure of the one above plus its own
+   detail of the last step and relaxes it (red-black, neighbour bricks read each other in every half-sweep); closed faces have
+   no flow, the outer edge takes the coarse level's pressure. No brick skips it: haze over a ridge without pressure piles up
+   ×15 in half a minute (measured), with it ×1.0.
 6. **Settling:** coarse dust falls at its Stokes speed, lies down on upper faces and leaves the air.
 
-Calm bricks (no heat, no source, no blocks) skip the pressure and take the wind.
+**Causes** give whole amounts for the step. A first pass sums the weights of the open cells a cause reaches in sight of its
+middle, a second shares the amounts by them, so a step adds exactly its amounts at any cell size and nothing behind a wall.
+A blast wave's dust comes from a map of the ground under open sky (height, kind) taken when the wave starts.
 
 ## 5. Blocks
+The openness of a coarse face is the mean of the finer faces under it, never a second reading of the blocks: levels that see
+different openings pile matter at their edge.
 Openness of each cell face is the share of block lines between two cell centres that gas can pass; a one-block wall
 closes a cell of any size. A closed room is not air of a coarse cell: only air connected with the cell's outside counts, and a room
 appears with its own (empty) air when 1 m cells come. A broken wall or a dug pit changes the openness, and the next step
@@ -114,8 +121,8 @@ llvmpipe, 1.0-1.25 m cells, no noise added, guessed source numbers:
 
 Not shown yet, so tested by the probe: nested levels, old smoke at coarse cells, near detail, real GPU time.
 
-**Cost, estimate.** About 120 texture reads a cell-step. 1.5 M cells at a mean 12 steps a second are 2.2·10⁹ reads a
-second: 0.4 ms of a 60 fps frame at 10¹¹ reads/s, 1.5 ms at a quarter of that. Memory about 64 B a cell with aprons.
+**Cost.** 424 texture reads a cell-step were counted in the first lab shaders; the budget of cells follows the measured time of
+the frame, and reads and bytes a frame are counted by the probe. Real GPU time is a gate, not an estimate.
 
 | Quality | Cells | Memory | Goal for the whole engine, RTX 4060 laptop 2560 × 1600 |
 |---|---|---|---|
@@ -159,6 +166,8 @@ call in: `Matter.emit(source)`.
 | Few cells across a small cloud | level 0 for Grad and debris; advected detail; the gate is the blind comparison |
 | Flow at the edge between levels (matter lost or doubled) | averages upward every step; flux of the fine side counted into the coarse cell; gate 5 |
 | Numerical smoothing of old smoke | matter only moves to a coarser cell when it has no structure left; eddies below the cell keep it uneven |
-| Flat wide haze in 64 × 16 m cells: slow pressure | wide haze is calm: wind and slope flow only; pressure where heat or blocks are |
+| Raid spread over kilometres: 8 m cells and coarser | the coarsest cells go to what is smallest on screen, detail from noise; gate 4 includes a raid spread over 3 km |
+| The same strike higher and thinner in coarse cells (15-22 %) | mixing below the cell tuned until cells of 1, 2 and 4 m agree within 10 % |
+| Air that never calms | no confinement; gate: under 1 m/s five minutes after a strike in still air |
 | Other mods' GL state, weak drivers | one pass owner that saves and restores bindings; time watchdog lowers the cell budget |
 | Chaotic difference between players | sources and seeds shared; small shapes differ, place, size and darkness do not |

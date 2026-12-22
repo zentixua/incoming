@@ -133,6 +133,12 @@ public final class MatterPicture {
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 7, counts); return n;
     }
 
+    void close() {
+        for (MatterGl.Program q : new MatterGl.Program[]{coords, light, march, front, resolve, composite, shade}) GL20C.glDeleteProgram(q.id);
+        GL11C.glDeleteTextures(new int[]{carried[0], carried[1], carried[2], next, lit, glow, flow, noise, shadowMap});
+        GL15C.glDeleteBuffers(new int[]{seen, balls, stains}); if (counts != 0) GL15C.glDeleteBuffers(counts);
+    }
+
     static int flat(int format, int w, int h) {
         int t = GL11C.glGenTextures(); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, t); GL42C.glTexStorage2D(GL11C.GL_TEXTURE_2D, 1, format, w, h);
         for (int f : new int[]{GL11C.GL_TEXTURE_MIN_FILTER, GL11C.GL_TEXTURE_MAG_FILTER}) GL11C.glTexParameteri(GL11C.GL_TEXTURE_2D, f, GL11C.GL_LINEAR);
@@ -144,13 +150,13 @@ public final class MatterPicture {
     public void stain(Stain s) { if (stain.size() < 256) stain.add(s); }
 
     /** Moves what the gas carries for the picture; called by the engine at the end of a step. */
-    void carry(float dt) {
+    void carry(float dt, Waves waves) {
         ByteBuffer b = BufferUtils.createByteBuffer(16 + stain.size() * 32); b.putInt(0, stain.size()); b.position(16);
         for (Stain s : stain) for (float f : new float[]{s.x, s.y, s.z, s.radius, s.r, s.g, s.b, s.added}) b.putFloat(f);
         b.flip(); stain.clear();
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, stains); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, b);
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 4, stains);
-        e.air(coords, dt); coords.i("BIRTH", 0); coords.f("CALM", calm); MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(3, e.m);
+        e.air(coords, dt); coords.i("BIRTH", 0); coords.f("CALM", calm); waves.use(coords, e.time, e.time + dt); MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(3, e.m);
         for (int k = 0; k < 3; k++) {
             int was = (int) Math.floor((e.time + k * PHASE / 2) / PHASE), is = (int) Math.floor((e.time + dt + k * PHASE / 2) / PHASE);
             boolean renew = k < 2 && was != is;

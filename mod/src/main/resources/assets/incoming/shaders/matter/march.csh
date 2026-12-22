@@ -49,12 +49,12 @@ void main() {
     vec4 ph; { float g = .62; for (int o = 0; o < 4; o++) { ph[o] = mix((1. - g * g) / pow(1. + g * g - 2. * g * ct, 1.5), .91 / pow(1.09 + .6 * ct, 1.5), .4) * .25; g *= .5; } }
     vec3 b0 = (BOX0 - EYE) * inv, b1 = (BOX1 - EYE) * inv, bn = min(b0, b1), bx = max(b0, b1); float stop = min(end, min(bx.x, min(bx.y, bx.z))); t = max(max(bn.x, bn.y), max(bn.z, 0.));
     int b = -1, i = 0;
-    for (int n = 0; n < 260 && t < stop && T > .015; n++) {
+    for (int n = 0; n < 260 && t < stop && T > .025; n++) {
         vec3 p = EYE + d * (t + 1e-3), lo, size; int l, L = clamp(int(floor(log2(max(t * PIX.z, .25) * 4.) + j - .5)), 0, 7); bool any_ = walk(p, L, 2e-5, b, l, lo, size);
         vec3 ex = (lo + step(0., d) * size - EYE) * inv; float te = min(min(ex.x, min(ex.y, ex.z)), stop);
         if (!any_) { t = max(te, t + 1e-2) + 1e-3; continue; }
         float cell = CELL[l].x, st = cell * fine, s = t + st * carry, wide = st; vec3 org = vec3(br[b].org.xyz) * 16., tone = DUSTC; bool toned = false;
-        for (; s < te && T > .015 && i < 400; s += st) {
+        for (; s < te && T > .025 && i < 400; s += st) {
 #ifdef FRONT
             for (; slice < 32 && exp2(float(slice) * 12. / 31.) - 1. < s; slice++) imageStore(O, ivec3(q, slice), vec4(C, T));
 #endif
@@ -66,7 +66,7 @@ void main() {
             }
             vec4 a = textureLod(S, atlas(bb, x), 0.); float e = a.x + a.y + a.z; READ(1); if (e * cell < 1e-5) { st = min(st * 1.6, cell); continue; }
             vec4 li = textureLod(LIGHT, lc, 0.); READ(1);
-            wide = cell * clamp(.3 / (max(li.z, e) * cell), LONG, 2.5);
+            wide = cell * clamp(.3 / (max(li.z, e) * cell), mix(1., LONG, smoothstep(.01, .12, e / max(li.z, e))), 2.5);
 #ifndef FRONT
             // one phase of the detail a sample, by its share: the past averages them, and only for a moment (two mixed blur)
             bool second = fract(j + float(i) * .61803) < smoothstep(.3, .7, fl.w); vec4 c0;
@@ -80,9 +80,10 @@ void main() {
                 float nz = billow(x0, cl, foot, least, got), e0 = broken(e, li.z, nz, got, k);
                 if (e0 * cell < 1e-5) { st = min(st * 1.6, wide); continue; }
                 // a front inside the step: back, and on in short steps, so that every ray finds the same surface
-                if (e0 * st > .1 + .6 * (1. - T) && st > cell * SHORT) { s -= st; st = max(st * .35, cell * SHORT); continue; }
+                if (e0 * st > .1 + .8 * (1. - T) && st > cell * SHORT) { s -= st; st = max(st * .35, cell * SHORT); continue; }
                 // the billow's own shade: what the detail adds or takes on the way to the sun
-                float n1 = billow(x0 + to, cl, foot, least, got1), more = (broken(e, li.z, n1, got1, k) - e) * cell * 1.6, pit = max(-nz, 0.) * k * min(li.z * cell, 1.5);
+                float more = 0.; if (T * e0 * st > .01) { float n1 = billow(x0 + to, cl, foot, least, got1); more = (broken(e, li.z, n1, got1, k) - e) * cell * 1.6; }
+                float pit = max(-nz, 0.) * k * min(li.z * cell, 1.5);
                 li.x = max(li.x + more, li.x * .25) + .9 * pit; li.y *= exp(-.25 * max(more, 0.) - .6 * pit); a *= e0 / e; e = e0;
             }
 #endif
@@ -93,11 +94,11 @@ void main() {
             vec3 ms = al / (1.25 - .25 * al);
             sc = sc * 1.7 * SUNC + ms * (SKYC * li.y * 1.35 + SUNC * SUN.y * vec3(.20, .19, .14) * .22 * li.w + gl);
             float air = exp(-s * (AIR.x * along(d.y * s * AIR.w) + AIR.y + AIR.z)); sc = mix(AIRC.rgb, sc, air);
-            float thick = e * st, w = T * (1. - exp(-thick)); C += w * sc; T -= w; md += w * s; mw += w; mv += w * fl.xyz; st = min(thick < .15 ? st * 1.6 : st, wide);
+            float thick = e * st, w = T * (1. - exp(-thick)); C += w * sc; T -= w; md += w * s; mw += w; mv += w * fl.xyz; st = min(thick < .07 + .5 * (1. - T) ? st * 1.6 : st, wide);
         }
         carry = clamp((s - te) / st, 0., 1.); fine = min(st / cell, 1.); t = te + 1e-3;
     }
-    if (T < .02) { C /= 1. - T; T = 0.; }
+    if (T < .035) { C /= 1. - T; T = 0.; }
 #ifdef FRONT
     for (; slice < 32; slice++) imageStore(O, ivec3(q, slice), vec4(C, T));
 #else
