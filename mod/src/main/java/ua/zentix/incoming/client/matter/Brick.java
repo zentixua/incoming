@@ -15,6 +15,8 @@ final class Brick {
     /** Steps in a row in which its matter had no detail over the parent. */
     int smooth;
     int wanted;
+    /** Some face of its cells is not fully open, or some cell's air is apart: the picture has walls to ask about. */
+    boolean walls;
 
     Brick(int slot, int level, int x, int y, int z, int born) {
         this.slot = slot; this.level = level; this.x = x; this.y = y; this.z = z; this.born = born;
@@ -24,7 +26,7 @@ final class Brick {
     void write(int[] out, int at, int bx, int by, int bz) {
         Arrays.fill(out, at, at + MatterGrid.WORDS, 0);
         out[at] = x; out[at + 1] = y; out[at + 2] = z; out[at + 3] = level;
-        out[at + 4] = bx; out[at + 5] = by; out[at + 6] = bz;
+        out[at + 4] = bx; out[at + 5] = by; out[at + 6] = bz; out[at + 7] = walls ? 1 : 0;
         out[at + 8] = parent == null ? -1 : parent.slot;
         out[at + 9] = octant; out[at + 10] = kids;
         for (int i = 0; i < 8; i++) out[at + 12 + i] = child[i] == null ? -1 : child[i].slot;

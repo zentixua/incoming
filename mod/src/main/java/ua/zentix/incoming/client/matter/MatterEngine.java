@@ -411,6 +411,10 @@ public final class MatterEngine {
         open.clear(); blocks.fill(b.level, b.x, b.y, b.z, open); open.clear();
         GL11C.glPixelStorei(GL11C.GL_UNPACK_ALIGNMENT, 1); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, a);
         GL12C.glTexSubImage3D(GL12C.GL_TEXTURE_3D, 0, b.slot % ax * PAD, b.slot / ax % ay * PAD, b.slot / (ax * ay) * PAD, PAD, PAD, PAD, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, open);
+        boolean walls = false; while (!walls && open.hasRemaining()) walls = open.getInt() != -1;
+        open.clear(); if (walls == b.walls) return;
+        b.walls = walls; GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, bricks);
+        GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, ((long) b.slot * MatterGrid.WORDS + 7) * 4, new int[]{walls ? 1 : 0});
     }
 
     /** The lab's saved bricks; their content is loaded by the caller. */
