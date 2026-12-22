@@ -290,7 +290,14 @@ final class Sandbox {
         }
     }
 
+    private static final boolean EXACT_MATTER = Boolean.getBoolean("incoming.matter.exact");
+    /** Ticks the server may run on without a new frame while the matter engine takes every step. */
+    private static final int TICKS_A_FRAME = 4;
+    private volatile int drawn;
+    private int served, ranOn;
+
     Sandbox() {
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Post e) -> drawn++);
         NeoForge.EVENT_BUS.addListener(this::onScreen);
         // the matter engine takes every step on the CPU: a server that ran on would count the wait as a jump of the clouds' time
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Pre e) -> {
