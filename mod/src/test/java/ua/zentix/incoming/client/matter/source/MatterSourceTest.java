@@ -40,7 +40,7 @@ class MatterSourceTest {
         m.put("pool", Fires.pool(FuelPool.of(FuelPool.Fuel.PETROL, 30, 50), seed));
         m.put("substation", Fires.substation(600, seed));
         m.put("nuclear wave", NuclearHaze.wave(15, 0, true, 20000, 60));
-        m.put("nuclear fires", NuclearHaze.fires(new SmokeParcels(15, 2000, 0, 4)));
+        m.put("nuclear fires", NuclearHaze.fires(new SmokeParcels(15, 2000, 0, 4), 1));
         return m;
     }
 

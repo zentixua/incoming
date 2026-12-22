@@ -1,5 +1,7 @@
 package ua.zentix.incoming.client.matter.source;
 
+import ua.zentix.incoming.nuclear.Detonation;
+import ua.zentix.incoming.nuclear.model.CraterModel;
 import ua.zentix.incoming.nuclear.model.FireStormLaw;
 import ua.zentix.incoming.nuclear.model.SmokeParcels;
 
@@ -22,13 +24,19 @@ public final class NuclearHaze {
         return new MatterSource(List.of(), GroundWave.nuclear(kt, Math.max(0, hob), surfaceBurst, visibilityM, inner));
     }
 
+    /** The wave of a detonation in the game: its front, its map scale, its ground. */
+    public static MatterSource wave(Detonation d) {
+        MatterSource s = wave(d.yieldKt(), d.hobMetres(), d.surface(), d.visibility(), d.surface() ? CraterModel.radius(d.yieldKt(), CraterModel.Soil.DRY) : 1);
+        return new MatterSource(List.of(), s.wave().scaled(d.scale(), r -> d.arrivalTicks(d.slantOf(r)) / 20));
+    }
+
     /**
      * Smoke of the fire zone: what keeps {@link SmokeParcels}' full-strength haze over it while its wind carries the haze off, the depth
-     * times the zone's width times the wind, in the course of {@link FireStormLaw#smoke}. Ages are the strike clock's. The haze is the
+     * times the zone's width times the wind, in the course of {@link FireStormLaw#smoke}. Ages are the strike clock's; {@code scale}: blocks to a metre. The haze is the
      * smoke that stays low, so no heat goes with it (est.: the mass fire's own column is the fires').
      */
-    public static MatterSource fires(SmokeParcels zone) {
-        double r = zone.fireRadiusM();
+    public static MatterSource fires(SmokeParcels zone, double scale) {
+        double r = zone.fireRadiusM() * scale;
         if (!(r > 0)) return MatterSource.NONE;
         double[] sum = new double[KEYS + 1];
         double end = FireStormLaw.OUT_S;
@@ -40,7 +48,7 @@ public final class NuclearHaze {
             }
         }
         List<Emitter.Key> keys = new ArrayList<>();
-        Shape shape = Shape.disc(0, 0, 0, r, zone.topM());
+        Shape shape = Shape.disc(0, 0, 0, r, zone.topM() * scale);
         for (int i = 0; i <= KEYS; i++) keys.add(new Emitter.Key(at((double) i / KEYS) * end, i == KEYS ? 1 : sum[i] / sum[KEYS], shape));
         double area = zone.depth() * 2 * r * zone.wind() * sum[KEYS] * end;
         return MatterSource.of(List.of(new Emitter(Amounts.matter(area, 0, 0, 0), keys, Ground.TOWN, UNEVEN, Double.hashCode(r))));

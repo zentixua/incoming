@@ -20,14 +20,19 @@ import ua.zentix.incoming.client.matter.source.Fires;
 import ua.zentix.incoming.client.matter.source.Ground;
 import ua.zentix.incoming.client.matter.source.Jets;
 import ua.zentix.incoming.client.matter.source.MatterSource;
+import ua.zentix.incoming.client.matter.source.NuclearHaze;
 import ua.zentix.incoming.client.matter.source.Shape;
 import ua.zentix.incoming.client.matter.source.WaterBurst;
+import ua.zentix.incoming.client.nuclear.PallField;
+import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.util.Wind;
 import ua.zentix.incoming.warhead.BuriedBlast;
 import ua.zentix.incoming.warhead.GroundMaterial;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * The engine in the game: its place in the world, its clock and the events that feed it. Off unless {@code -Dincoming.matter=true}
@@ -65,10 +70,13 @@ public final class MatterGame {
     private static final int RAID = 6;
 
     private static final List<Strike> STRIKES = new ArrayList<>();
+    /** Detonations the engine has already: a sync names them again. */
+    private static final Set<Integer> NUCLEAR = new HashSet<>();
     static @Nullable MatterEngine engine;
     private static @Nullable GameBlocks blocks;
     private static int last;
     static int originX, originZ;
+    private static @Nullable ClientLevel world;
     /** Air clock at the engine's time 0, s. */
     private static double start;
     /** Nothing was left to happen after the last step: the clock may start again at the next event. */
@@ -79,6 +87,7 @@ public final class MatterGame {
     /** An event at {@code at} over ground of height {@code ground}, {@code late} ticks old already; {@code model} knows its fireball, null: none. */
     private static void add(MatterSource s, @Nullable CloudModel model, Vec3 at, double ground, long late, long seed) {
         if (!ON || MatterPass.failed() || s.emitters().isEmpty() && s.wave() == null) return;
+        world(Minecraft.getInstance().level);
         // frames may not be drawn for long: what is over by now is not kept for them
         double now = BlastTime.ticks() / 20.; STRIKES.removeIf(o -> now - o.born / 20. > o.source.end() + PAST);
         last = (int) Math.floor(ground); if (blocks != null) blocks.ground = last;
@@ -139,6 +148,16 @@ public final class MatterGame {
         if (ON) add(Fires.burning(watts, sootPerJoule, radius, 1, 7), new Vec3(x, y, z), y, 0, 7);
     }
 
+    /** A nuclear detonation {@code late} ticks old: the haze blanket of its wave and of its fires. The mushroom is not the engine's yet. */
+    public static void nuclear(Detonation d, double late) {
+        if (!ON) return;
+        world(Minecraft.getInstance().level);
+        if (!NUCLEAR.add(d.id())) return;
+        Vec3 at = new Vec3(d.burst().x, d.groundY(), d.burst().z);
+        add(NuclearHaze.wave(d), at, d.groundY(), Math.round(late), d.seed());
+        if (d.fires()) add(NuclearHaze.fires(PallField.parcels(d), d.scale()), at, d.groundY(), Math.round(late), d.seed());
+    }
+
     /** What a motor's jet does to the ground during one tick; {@code v}: of the nozzle, blocks a tick; {@code late}: ticks since. */
     public static void jet(Motor motor, double x, double y, double z, Vec3 v, Vec3 jet, double ground, GroundMaterial material, long late) {
         if (!ON) return;
@@ -149,8 +168,11 @@ public final class MatterGame {
         add(new MatterSource(s.emitters().stream().filter(e -> e.shape(0).kind() == Shape.Kind.DISC).toList(), null), at, ground, late, 3);
     }
 
+    /** The matter belongs to one world. */
+    private static void world(@Nullable ClientLevel level) { if (level != world) { reset(); world = level; } }
+
     public static void reset() {
-        STRIKES.clear(); shown = 1; idle = true;
+        STRIKES.clear(); NUCLEAR.clear(); shown = 1; idle = true;
         if (engine != null) { engine.close(); engine = null; }
         blocks = null; ClientGas.close();
     }
@@ -174,7 +196,7 @@ public final class MatterGame {
 
     /** Brings the matter to this frame's moment. */
     static void advance(ClientLevel level, Vec3 eye, float partial) {
-        stepping = EXACT;
+        world(level); stepping = EXACT;
         double now = TickTime.at(BlastTime.ticks(), partial) / 20;
         // never while an event waits for its first matter (a fall, a delay): it would wait for ever
         if (engine == null || idle) {

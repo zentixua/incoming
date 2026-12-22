@@ -57,12 +57,14 @@ public final class MatterPicture {
         private boolean fresh = true;
         /** Results, frame's size: light to add with the share of the frame kept (RGBA16F), share of its daylight kept (R8). */
         public final int picture, shadow;
+        /** Light in display values to add to {@link #picture}'s (RGBA16F): panes and clouds among the matter. */
+        public final int others;
 
         public Screen(int width, int height) {
             this.width = width; this.height = height; halfW = (width + 1) / 2; halfH = (height + 1) / 2;
             now = flat(GL30C.GL_RGBA16F, halfW, halfH); aux = flat(GL30C.GL_RGBA16F, halfW, halfH);
             for (int i = 0; i < 2; i++) { past[i] = flat(GL30C.GL_RGBA16F, halfW, halfH); pastAux[i] = flat(GL30C.GL_RG16F, halfW, halfH); }
-            picture = flat(GL30C.GL_RGBA16F, width, height); shadow = flat(GL30C.GL_R8, width, height);
+            picture = flat(GL30C.GL_RGBA16F, width, height); shadow = flat(GL30C.GL_R8, width, height); others = flat(GL30C.GL_RGBA16F, width, height);
             front = MatterGl.volume(GL30C.GL_RGBA16F, frontW(), frontH(), FRONT_SLICES, true);
         }
 
@@ -72,7 +74,7 @@ public final class MatterPicture {
         public int front() { return front; }
         /** The eye jumped: what was seen before says nothing. */
         public void forget() { fresh = true; }
-        public void close() { for (int t : new int[]{now, aux, front, past[0], past[1], pastAux[0], pastAux[1], picture, shadow}) GL11C.glDeleteTextures(t); }
+        public void close() { for (int t : new int[]{now, aux, front, past[0], past[1], pastAux[0], pastAux[1], picture, shadow, others}) GL11C.glDeleteTextures(t); }
     }
 
     /**
@@ -82,8 +84,10 @@ public final class MatterPicture {
      * @param glass    light (display values) and transmittance of the nearest see-through surface ({@code SeeThrough.glass})
      * @param near     texture with that surface's distance in green ({@code fx_depth})
      * @param world    the frame in display values: {@link Screen#picture} is then the finished frame, else light to add
+     * @param among    clouds in the frame that are not the engine's (the nuclear mushroom): light in display values and transmittance
+     * @param places   where they stand ({@code MushroomField.places})
      */
-    public record Behind(int distance, int glass, int near, int world) {}
+    public record Behind(int distance, int glass, int near, int world, int among, float[] places) {}
 
     private final MatterEngine e;
     private final MatterGl.Program coords, light, march, front, resolve, composite, shade;
@@ -249,7 +253,7 @@ public final class MatterPicture {
         composite.use(); composite.f4("PIX", s.width, s.height, 0, 0); composite.f3("EYE", v.eyeX, v.eyeY, v.eyeZ); GL20C.glUniformMatrix4fv(composite.at("RAYS"), false, v.rays);
         GL20C.glUniform4fv(composite.at("AT"), at); GL20C.glUniform3fv(composite.at("SUN"), sun); GL20C.glUniform3fv(composite.at("SU"), su); GL20C.glUniform3fv(composite.at("SV"), sv); composite.f("SUNSHARE", sunShare);
         tex(0, distance); tex(1, s.past[is]); tex(2, s.aux); tex(3, shadowMap); tex(4, behind.glass); tex(5, behind.near); tex(6, behind.world); MatterGl.read(7, s.front);
-        composite.i("MatterFront", 7); GL20C.glUniform2i(composite.at("MODE"), behind.glass != 0 && behind.near != 0 ? 1 : 0, behind.world != 0 ? 1 : 0); image(0, s.picture, GL30C.GL_RGBA16F); image(1, s.shadow, GL30C.GL_R8);
+        composite.i("MatterFront", 7); GL20C.glUniform3i(composite.at("MODE"), behind.glass != 0 && behind.near != 0 ? 1 : 0, behind.world != 0 ? 1 : 0, behind.among != 0 ? 1 : 0); tex(8, behind.among); if (behind.among != 0) GL20C.glUniform4fv(composite.at("PLACES"), behind.places); image(2, s.others, GL30C.GL_RGBA16F); image(0, s.picture, GL30C.GL_RGBA16F); image(1, s.shadow, GL30C.GL_R8);
         GL43C.glDispatchCompute((s.width + 7) / 8, (s.height + 7) / 8, 1); MatterGl.barrier();
     }
 }

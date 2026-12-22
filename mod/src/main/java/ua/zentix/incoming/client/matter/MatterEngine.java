@@ -190,7 +190,7 @@ public final class MatterEngine {
     }
 
     /** What a blast wave lifts from the ground it meets; the burst was at engine time {@code born}. */
-    public void wave(ua.zentix.incoming.client.matter.source.GroundWave law, float x, float z, double born, long seed) { waves.add(law, x, z, born, .6f, seed, blocks); }
+    public void wave(ua.zentix.incoming.client.matter.source.GroundWave law, float x, float z, double born, long seed) { waves.add(law, x, z, born, .6f, seed); }
 
     /** Keeps bricks of a level over a box for the coming steps. */
     public void room(int level, float x0, float y0, float z0, float x1, float y1, float z1) {
@@ -261,7 +261,7 @@ public final class MatterEngine {
     private void matter(float dt, List<Release> now) {
         listen(dt); budget();
         for (Release s : now) room(s);
-        waves.room(this, time, time + dt);
+        waves.room(this, time, time + dt, blocks);
         settle();
         blocks.reread((l, x, y, z) -> { Brick b = grid.get(l, x, y, z); if (b != null) open(b); });
         if (total == 0) { time += dt; return; }
