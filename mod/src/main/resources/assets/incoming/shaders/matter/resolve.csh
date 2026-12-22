@@ -13,18 +13,21 @@ uniform mat4 RAYS;
 #include reach
 uniform float KEEP;                                         // frames a still picture is averaged over; 1: no past
 #include rays
+uniform ivec4 AREA;                                         // where there may be matter: first pixel, one past the last
+uniform ivec2 FROM;                                         // first pixel of the dispatch, which also empties what an earlier frame left around
 void main() {
-    ivec2 q = ivec2(gl_GlobalInvocationID.xy), hi = ivec2(PIX.xy) - 1; if (any(greaterThan(q, hi))) return;
+    ivec2 q = ivec2(gl_GlobalInvocationID.xy) + FROM, all_ = ivec2(PIX.xy) - 1, low = AREA.xy, hi = AREA.zw - 1; if (any(greaterThan(q, all_))) return;
+    if (any(lessThan(q, low)) || any(greaterThan(q, hi))) { imageStore(O, q, vec4(0, 0, 0, 1)); imageStore(OA, q, vec4(12000, 0, 12000, 0)); return; }
     vec4 c = texelFetch(NOW, q, 0), x = texelFetch(AUX, q, 0), m = vec4(0), m2 = vec4(0), soft = vec4(0); float n = 0., sw = 0.; bool own = rayed(q);
     if (!own) {                                             // of the rays beside, the one whose scene is nearest to this pixel's
         vec2 uv = (vec2(q) + .5) / PIX.xy; vec4 r = RAYS * vec4(uv * 2. - 1., 1., 1.); ivec2 full = textureSize(DIST, 0);
         float e = min(reach(texelFetch(DIST, clamp(ivec2(uv * vec2(full)), ivec2(0), full - 1), 0).x, normalize(r.xyz / r.w)), 12000.), best = 1e9;
-        for (int k = 0; k < 9; k++) { ivec2 p = q + ivec2(k % 3, k / 3) - 1; if (!rayed(p) || any(lessThan(p, ivec2(0))) || any(greaterThan(p, hi))) continue; vec4 a = texelFetch(AUX, p, 0); float g = abs(a.y - e); if (g < best) { best = g; x = a; c = texelFetch(NOW, p, 0); } }
+        for (int k = 0; k < 9; k++) { ivec2 p = q + ivec2(k % 3, k / 3) - 1; if (!rayed(p) || any(lessThan(p, low)) || any(greaterThan(p, hi))) continue; vec4 a = texelFetch(AUX, p, 0); float g = abs(a.y - e); if (g < best) { best = g; x = a; c = texelFetch(NOW, p, 0); } }
         x.x = min(x.x, e); x.y = e;
     }
     int R = 1 + min(HALF.x, 1);                                     // few rays judge the past badly: a wider window on the chessboard
     for (int j = -R; j <= R; j++) for (int i = -R; i <= R; i++) {
-        ivec2 p = clamp(q + ivec2(i, j), ivec2(0), hi); if (!rayed(p)) continue; vec4 v = texelFetch(NOW, p, 0), a = texelFetch(AUX, p, 0);
+        ivec2 p = clamp(q + ivec2(i, j), low, hi); if (!rayed(p)) continue; vec4 v = texelFetch(NOW, p, 0), a = texelFetch(AUX, p, 0);
         // the same scene behind, or both see matter well before it
         if (abs(a.y - x.y) > .08 * max(a.y, x.y) + .3 && max(a.x, x.x) > .7 * min(a.y, x.y)) continue;
         float w = exp(-.7 * float(i * i + j * j)); m += v; m2 += v * v; n += 1.; soft += w * v; sw += w;
@@ -35,7 +38,7 @@ void main() {
     if (KEEP > 1. && all(greaterThan(pu, vec2(0))) && all(lessThan(pu, vec2(1)))) {
         vec2 f = pu * PIX.xy - .5, b = floor(f); f -= b; float s = 0.;
         for (int k = 0; k < 4; k++) {
-            ivec2 o = ivec2(k & 1, k >> 1), p = clamp(ivec2(b) + o, ivec2(0), hi); vec2 a = texelFetch(WASA, p, 0).xy;
+            ivec2 o = ivec2(k & 1, k >> 1), p = clamp(ivec2(b) + o, ivec2(0), all_); vec2 a = texelFetch(WASA, p, 0).xy;
             vec2 g = mix(1. - f, f, vec2(o)); float w = g.x * g.y;
             if (abs(a.x - x.y) > .1 * max(a.x, x.y) + .5 && x.x > .7 * min(a.x, x.y)) w = 0.;
             old += w * texelFetch(WAS, p, 0); age += w * a.y; s += w;

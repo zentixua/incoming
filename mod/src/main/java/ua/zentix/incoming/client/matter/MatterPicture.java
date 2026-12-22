@@ -1,5 +1,7 @@
 package ua.zentix.incoming.client.matter;
 
+import org.joml.Matrix4f;
+import org.joml.Vector4f;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11C;
 import org.lwjgl.opengl.GL12C;
@@ -59,6 +61,8 @@ public final class MatterPicture {
         private final int[] past = new int[2], pastAux = new int[2];
         private int turn;
         private boolean fresh = true;
+        /** The part of each past, and of the volume in front, that may hold matter: first pixel, one past the last. */
+        private final int[][] held = new int[2][]; private int[] heldFront;
         /** Results, frame's size: light to add with the share of the frame kept (RGBA16F), share of its daylight kept (R8). */
         public final int picture, shadow;
         /** Light in display values to add to {@link #picture}'s (RGBA16F): panes and clouds among the matter. */
@@ -70,6 +74,7 @@ public final class MatterPicture {
             for (int i = 0; i < 2; i++) { past[i] = flat(GL30C.GL_RGBA16F, halfW, halfH); pastAux[i] = flat(GL30C.GL_RGBA16F, halfW, halfH); }
             picture = flat(GL30C.GL_RGBA16F, width, height); shadow = flat(GL30C.GL_R8, width, height); others = flat(GL30C.GL_RGBA16F, width, height);
             front = MatterGl.volume(GL30C.GL_RGBA16F, frontW(), frontH(), FRONT_SLICES, true);
+            for (int i = 0; i < 2; i++) held[i] = new int[]{0, 0, halfW, halfH}; heldFront = new int[]{0, 0, frontW(), frontH()};
         }
 
         int frontW() { return (halfW + FRONT_STEP - 1) / FRONT_STEP; }
@@ -269,9 +274,30 @@ public final class MatterPicture {
     /** Halton points of the ray in its pixel. */
     private static float halton(int i, int base) { float f = 1, r = 0; for (int k = i; k > 0; k /= base) { f /= base; r += f * (k % base); } return r - .5f; }
 
+    /**
+     * The pixels of a picture of {@code w} by {@code h} that see the box of all the matter, in whole tiles of {@code tile}, a few pixels more at each
+     * side: first, one past the last. All of them while the box is around the eye or reaches behind it.
+     */
+    static int[] area(float[] rays, float eyeX, float eyeY, float eyeZ, float[] lo, float[] hi, int w, int h, int tile) {
+        int[] all = {0, 0, w, h}; if (hi[0] <= lo[0]) return new int[]{0, 0, 0, 0};
+        Matrix4f m = new Matrix4f().set(rays).invert(); Vector4f p = new Vector4f(); float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+        for (int k = 0; k < 8; k++) {
+            m.transform(p.set(((k & 1) == 0 ? lo : hi)[0] - eyeX, ((k & 2) == 0 ? lo : hi)[1] - eyeY, ((k & 4) == 0 ? lo : hi)[2] - eyeZ, 1));
+            if (!(p.w > 1e-3f)) return all;
+            float x = (p.x / p.w * .5f + .5f) * w, y = (p.y / p.w * .5f + .5f) * h; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+        }
+        int ax = Math.clamp((long) Math.floor((x0 - 4) / tile) * tile, 0, w), ay = Math.clamp((long) Math.floor((y0 - 4) / tile) * tile, 0, h);
+        return new int[]{ax, ay, Math.clamp((long) Math.ceil(x1 + 4), ax, w), Math.clamp((long) Math.ceil(y1 + 4), ay, h)};
+    }
+
+    private static int[] both(int[] a, int[] b) {
+        if (a[2] <= a[0] || a[3] <= a[1]) return b; if (b[2] <= b[0] || b[3] <= b[1]) return a;
+        return new int[]{Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])};
+    }
+
     /** Draws the matter in front of the world. */
     public void draw(View v, Behind behind, Screen s) {
-        int distance = behind.distance; MatterGl.mark(null);
+        int distance = behind.distance; int[] part = null; MatterGl.mark(null);
         buffers();
         for (MatterGl.Program q : new MatterGl.Program[]{march, front}) {
             boolean f = q == front; int w = f ? s.frontW() : s.halfW, h = f ? s.frontH() : s.halfH;
@@ -283,20 +309,25 @@ public final class MatterPicture {
             GL20C.glUniform3fv(q.at("DUSTC"), v.dust); GL20C.glUniform4fv(q.at("AIR"), v.air); q.f4("AIRC", v.airLight[0], v.airLight[1], v.airLight[2], 0); q.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
             tex(0, distance); MatterGl.read(1, e.a); MatterGl.read(2, e.m); MatterGl.read(3, lit); MatterGl.read(5, carried[0]); MatterGl.read(6, carried[1]); MatterGl.read(7, noise); MatterGl.read(8, glow); MatterGl.read(9, flow); MatterGl.read(10, e.n);
             q.f("DETAIL", detail); GL20C.glUniform2f(q.at("LIFE"), e.time / PHASE, 0);
-            if (f) { MatterGl.write(0, s.front, GL30C.GL_RGBA16F); GL43C.glDispatchCompute((w + 3) / 4, (h + 3) / 4, 1); }
-            else { image(0, s.now, GL30C.GL_RGBA16F); image(1, s.aux, GL30C.GL_RGBA16F); int few = keep > 1 ? sparse / 2 : 0; GL20C.glUniform2i(q.at("HALF"), few, v.frame & 3); GL43C.glDispatchCompute((w / (few > 0 ? 2 : 1) + 8) / 8, (h / (few == 2 ? 2 : 1) + 8) / 8, 1); }
+            int[] a = area(v.rays, v.eyeX, v.eyeY, v.eyeZ, box0, box1, w, h, 16);
+            if (f) { int[] o = both(a, s.heldFront); s.heldFront = a; a = o; } else part = a;
+            GL20C.glUniform4iv(q.at("AREA"), a); int across = a[2] - a[0], up = a[3] - a[1]; if (across <= 0 || up <= 0) { MatterGl.mark(f ? "front" : "march"); continue; }
+            if (f) { MatterGl.write(0, s.front, GL30C.GL_RGBA16F); GL43C.glDispatchCompute((across + 3) / 4, (up + 3) / 4, 1); }
+            else { image(0, s.now, GL30C.GL_RGBA16F); image(1, s.aux, GL30C.GL_RGBA16F); int few = keep > 1 ? sparse / 2 : 0; GL20C.glUniform2i(q.at("HALF"), few, v.frame & 3); GL43C.glDispatchCompute((across / (few > 0 ? 2 : 1) + 8) / 8, (up / (few == 2 ? 2 : 1) + 8) / 8, 1); }
             MatterGl.barrier(); MatterGl.mark(f ? "front" : "march");
         }
         int was = s.turn, is = s.turn ^= 1;
         resolve.use(); GL20C.glUniformMatrix4fv(resolve.at("RAYS"), false, v.rays); resolve.f4("PIX", s.halfW, s.halfH, 0, 0); resolve.f("KEEP", s.fresh || v.before == null ? 1 : keep); s.fresh = false;
         tex(0, s.now); tex(1, s.aux); tex(2, s.past[was]); tex(3, s.pastAux[was]); image(0, s.past[is], GL30C.GL_RGBA16F); image(1, s.pastAux[is], GL30C.GL_RGBA16F);
         tex(4, distance); GL20C.glUniform2i(resolve.at("HALF"), keep > 1 ? sparse / 2 : 0, v.frame & 3);
-        GL43C.glDispatchCompute((s.halfW + 7) / 8, (s.halfH + 7) / 8, 1); MatterGl.barrier(); MatterGl.mark("resolve");
+        int[] o = both(part, s.held[is]); s.held[is] = part; GL20C.glUniform4iv(resolve.at("AREA"), part); GL20C.glUniform2i(resolve.at("FROM"), o[0], o[1]);
+        if (o[2] > o[0] && o[3] > o[1]) GL43C.glDispatchCompute((o[2] - o[0] + 7) / 8, (o[3] - o[1] + 7) / 8, 1);
+        MatterGl.barrier(); MatterGl.mark("resolve");
         composite.use(); composite.f4("PIX", s.width, s.height, 0, 0); composite.f3("EYE", v.eyeX, v.eyeY, v.eyeZ); GL20C.glUniformMatrix4fv(composite.at("RAYS"), false, v.rays);
         GL20C.glUniform4fv(composite.at("AT"), at); GL20C.glUniform3fv(composite.at("SUN"), sun); GL20C.glUniform3fv(composite.at("SU"), su); GL20C.glUniform3fv(composite.at("SV"), sv); composite.f("SUNSHARE", sunShare); composite.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
         tex(0, distance); tex(1, s.past[is]); tex(2, s.pastAux[is]); tex(3, shadowMap); tex(4, behind.glass); tex(5, behind.near); tex(6, behind.world); MatterGl.read(7, s.front);
-        Open o = behind.open; composite.f4("OPENAT", o == null ? 0 : o.x, o == null ? 0 : o.y, o == null ? 0 : o.z, o == null ? 0 : 1);
-        if (o != null) { composite.f3("OPENWRAP", o.wx, o.wy, o.wz); composite.f("DAY", o.day); MatterGl.read(8, o.texture); }
+        Open open = behind.open; composite.f4("OPENAT", open == null ? 0 : open.x, open == null ? 0 : open.y, open == null ? 0 : open.z, open == null ? 0 : 1);
+        if (open != null) { composite.f3("OPENWRAP", open.wx, open.wy, open.wz); composite.f("DAY", open.day); MatterGl.read(8, open.texture); }
         composite.i("MatterFront", 7); GL20C.glUniform3i(composite.at("MODE"), behind.glass != 0 && behind.near != 0 ? 1 : 0, behind.world != 0 ? 1 : 0, behind.among != 0 ? 1 : 0); tex(9, behind.among); if (behind.among != 0) GL20C.glUniform4fv(composite.at("PLACES"), behind.places); image(2, s.others, GL30C.GL_RGBA16F); image(0, s.picture, GL30C.GL_RGBA16F); image(1, s.shadow, GL30C.GL_R8);
         GL43C.glDispatchCompute((s.width + 7) / 8, (s.height + 7) / 8, 1); MatterGl.barrier(); MatterGl.mark("composite");
     }

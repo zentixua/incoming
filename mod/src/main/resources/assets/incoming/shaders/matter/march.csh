@@ -22,6 +22,7 @@ uniform vec3 EYE, SUN, SUNC, SKYC, DUSTC; uniform mat4 RAYS, PREV;  // -1..1 squ
 uniform vec4 PIX;                                               // size, angle of a pixel, frame number
 uniform vec4 JIT;                                               // place of the ray in its pixel, seconds since the last frame
 #include rays
+uniform ivec4 AREA;                                          // pixels this dispatch covers: first, and one past the last; beyond them there is no matter
 uniform float AGE[8];                                           // seconds since each level was solved
 uniform vec3 BOX0, BOX1;                                        // all the matter
 uniform int LIGHTS;                                             // fires and flashes among the matter
@@ -59,7 +60,7 @@ void main() {
 #ifndef FRONT
     if (HALF.x == 1) q.x = q.x * 2 + ((q.y + HALF.y) & 1); else if (HALF.x == 2) q = q * 2 + turnOf();
 #endif
-    if (any(greaterThanEqual(vec2(q), PIX.xy))) return;
+    q += AREA.xy; if (any(greaterThanEqual(q, AREA.zw))) return;
     vec2 uv = (vec2(q) + .5 + JIT.xy) / PIX.xy; vec4 r = RAYS * vec4(uv * 2. - 1., 1., 1.); vec3 d = normalize(r.xyz / r.w);
     d += vec3(equal(d, vec3(0))) * 1e-6; vec3 inv = 1. / d;
 #ifdef FRONT
