@@ -42,7 +42,6 @@ import ua.zentix.incoming.client.flight.FlightTrack;
 import ua.zentix.incoming.client.flight.FlightTracks;
 import ua.zentix.incoming.net.ClientHooks;
 import ua.zentix.incoming.net.S2C;
-import ua.zentix.incoming.strike.WeaponSpec;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.warhead.GroundMaterial;
 

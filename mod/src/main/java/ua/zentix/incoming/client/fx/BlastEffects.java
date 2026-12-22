@@ -16,7 +16,6 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.far.FarBlasts;
 import ua.zentix.incoming.client.far.FarView;
 import ua.zentix.incoming.client.fx.particle.Fx;
-import ua.zentix.incoming.client.fx.particle.FxBudget;
 import ua.zentix.incoming.client.fx.smoke.BlastTarget;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.client.fx.smoke.Ejecta;
@@ -39,8 +38,8 @@ import ua.zentix.incoming.warhead.GroundMaterial;
 
 /**
  * What players see and hear in nearby explosions: flash from the cloud model ({@link CloudModel}), solid matter as particles —
- * fragments, sparks, soil clods, tongues of flame while fuel burns; fireball, smoke, dust and condensation cloud — the model
- * cloud's volume (a cloud source managed by {@link FarBlasts}: its analytic volume and matter rows). Sound, hearing effects and body impulse arrive together
+ * fragments, sparks, soil clods, tongues of flame while fuel burns; the fireball is {@link FarBlasts}',
+ * smoke and dust are the matter engine's ({@code client/matter}), the condensation cloud a ribbon. Sound, hearing effects and body impulse arrive together
  * with the shock front (17 blocks per tick). Underground bombs retain their previous visuals.
  */
 public final class BlastEffects {

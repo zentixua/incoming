@@ -8,7 +8,6 @@ import ua.zentix.incoming.client.flight.FlightTrack;
 import ua.zentix.incoming.client.flight.FlightTracks;
 import ua.zentix.incoming.client.fx.layer.FxQuads;
 import ua.zentix.incoming.client.fx.layer.RibbonNoise;
-import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.util.Air;

@@ -67,7 +67,6 @@ public final class WaterBlast {
      * column has thin jets at top, dome below).
      */
     static final double SPEED_MIN = 0.35;
-    static final double[] TILTS = {0, 0.5, 1};
     static final int[] AROUND = {1, 5, 7};
     /**
      * Visible spray halo of one jet (cross-section edge) as column-radius share; rest is jet-center spread

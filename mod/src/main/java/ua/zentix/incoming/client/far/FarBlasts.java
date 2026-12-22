@@ -923,9 +923,9 @@ public final class FarBlasts {
     }
 
     /**
-     * Which share of a clump (centre at height h above the base, radius r) is visible above the terrain line
+     * Which share of a ball (centre at height h above the base, radius r) is visible above the terrain line
      * {@code line} (0 — the place is open); the part below the base is in the ground and does not count.
-     * Smoothed: the clump goes behind the ridge gradually.
+     * Smoothed: the ball goes behind the ridge gradually.
      */
     public static double visible(double h, double r, double line) {
         return ua.zentix.incoming.nuclear.world.ThermalShadow.discShare(h, r, line);

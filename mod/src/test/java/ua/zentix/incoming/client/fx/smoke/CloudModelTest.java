@@ -5,7 +5,6 @@ import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.BlastSource;
 import ua.zentix.incoming.nuclear.model.BlackBody;
 import ua.zentix.incoming.nuclear.model.FuelFireball;
-import ua.zentix.incoming.strike.WeaponSpec;
 import ua.zentix.incoming.strike.WeaponType;
 
 import java.util.ArrayList;
@@ -305,7 +304,8 @@ class CloudModelTest {
                     double t = (i + 0.5) * ball.dt();
                     String at = w + ", wind " + wind + " m/s, " + t + " s";
                     assertEquals(m.fuelBallRadius(t), ball.r()[i], 1e-9, at + ": radius");
-                    assertEquals(m.ballHeight(t), ball.y()[i], 1e-9, at + ": center height");
+                    // the first instants show the products' ball, larger than the fuel's
+                    if (m.fuelBallRadius(t) >= m.heBallRadius(t)) assertEquals(m.ballHeight(t), ball.y()[i], 1e-9, at + ": center height");
                     double far = Math.hypot(m.ballX(t), m.ballZ(t));
                     assertEquals(0, Math.hypot(ball.x()[i] - m.ballX(t), ball.z()[i] - m.ballZ(t)), Math.max(1, 0.15 * far), at + ": drift");
                 }

@@ -3,10 +3,8 @@ package ua.zentix.incoming.client.fx.smoke;
 import ua.zentix.incoming.client.fx.BlastSource;
 import ua.zentix.incoming.util.LocalWind;
 import ua.zentix.incoming.util.Stability;
-import ua.zentix.incoming.warhead.BuriedBlast;
 import ua.zentix.incoming.nuclear.model.BlackBody;
 import ua.zentix.incoming.nuclear.model.CraterModel;
-import ua.zentix.incoming.nuclear.model.DustModel;
 import ua.zentix.incoming.nuclear.model.FuelFireball;
 import ua.zentix.incoming.nuclear.model.FuelPool;
 

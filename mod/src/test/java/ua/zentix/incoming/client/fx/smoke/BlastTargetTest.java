@@ -1,11 +1,8 @@
 package ua.zentix.incoming.client.fx.smoke;
 
 import org.junit.jupiter.api.Test;
-import ua.zentix.incoming.client.fx.BlastSource;
 import ua.zentix.incoming.nuclear.model.CraterModel;
 import ua.zentix.incoming.nuclear.model.DustModel;
-import ua.zentix.incoming.util.Stability;
-import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.warhead.BreachModel;
 import ua.zentix.incoming.warhead.GroundMaterial;
 

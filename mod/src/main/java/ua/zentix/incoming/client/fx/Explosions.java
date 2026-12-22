@@ -7,7 +7,6 @@ import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.client.fx.particle.Fx;
 import ua.zentix.incoming.client.fx.smoke.FirePlume;
 import ua.zentix.incoming.client.fx.smoke.Puffs;
-import ua.zentix.incoming.client.fx.smoke.SmokeClock;
 import ua.zentix.incoming.client.fx.smoke.ThinSmoke;
 import ua.zentix.incoming.warhead.GroundMaterial;
 

@@ -8,7 +8,6 @@ import ua.zentix.incoming.client.matter.source.Fires;
 import ua.zentix.incoming.client.fx.smoke.FirePlume;
 import ua.zentix.incoming.client.far.FarSprites;
 import ua.zentix.incoming.client.far.FarView;
-import ua.zentix.incoming.client.far.Sight;
 import ua.zentix.incoming.client.fx.layer.FxLights;
 import ua.zentix.incoming.client.fx.smoke.SmokeClock;
 import ua.zentix.incoming.grid.SubstationBlock;
@@ -156,7 +155,7 @@ public final class FireSmoke {
         if (OIL_FIRES.containsKey(key)) return;
         double now = SmokeClock.seconds(0);
         FireSmoke f = new FireSmoke(OIL, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 1, now);
-        f.air();
+        f.burn();
         OIL_FIRES.put(key, f);
     }
 
@@ -205,7 +204,7 @@ public final class FireSmoke {
         FireSmoke f = new FireSmoke(fuel, c.x, c.y, c.z, 1, now - age);
         f.burning = burn::share;
         f.burn = burn;
-        f.air();
+        f.burn();
         POOLS.add(f);
         columns();
         return f;
