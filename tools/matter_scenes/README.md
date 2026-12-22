@@ -2,8 +2,8 @@
 
 What the picture of smoke, dust and haze is judged by. Flat grass from one camera hides most faults; these scenes put
 the matter against walls, openings, pits, distance, night and numbers. `scenes.json` holds each scene: what to look for
-(`asks`), setup, effect, cameras and frame seconds. Every run plays the same strikes in the same air, so two branches
-are compared frame by frame.
+(`asks`), setup, effect, cameras and frame seconds. Every run plays the same strikes with the same seeds in the same air, so
+two branches are compared frame by frame.
 
 ```sh
 tools/sandbox.sh start --wait                          # in the tree under test (cloud: client-runs skill, sandbox.md)
@@ -21,7 +21,7 @@ and look at the sheets as they appear. To compare trees, copy a label folder fro
 - **Judging.** Put the sheet beside footage of the same kind of event, not beside an earlier version. Stills show shape,
   colour, seams and what the walls do; flicker, crawl and abrupt appearance need `--clip` and
   `tools/clip_metrics.py`.
-- **Nuclear scenes** (`heavy`) load the server for good: play one per sandbox start, with `INCOMING_SOFT_HEAP=4g` in the
+- **Nuclear scenes** (`heavy`) load the server for good: play one view per sandbox start, by name, with `INCOMING_SOFT_HEAP=4g` in the
   cloud.
 - **Not here:** frame cost (`tools/stand/` on a real GPU; software rendering says nothing about it), views under a shader
   pack (sandbox `start shaders`, real GPU) and burning substations (the client scenario).

@@ -126,8 +126,9 @@ final class Sandbox {
     static final long LIGHT_GAME_TIME = 468_000;
     /** Game time {@code blast}, {@code raid}, {@code fire} and {@code sam} take their air at ({@code air}). */
     private long airTime = NEAR_GAME_TIME;
-    /** {@code air <which> real}: {@code real} strikes take {@link #airTime} too (set once per strike, {@link #airSetFor}). */
+    /** {@code air <which> real}: {@code real} strikes and launches take {@link #airTime} too, strikes a fixed seed (set once per strike, {@link #airSetFor}). */
     private boolean airReal;
+    private static final long REAL_SEED = 0x4d415454L;
     private int airSetFor = Integer.MIN_VALUE;
 
     private final Path dir = FMLPaths.GAMEDIR.get().resolve("fx");
@@ -727,6 +728,8 @@ final class Sandbox {
             }
             case CLEAR -> {
                 clear();
+                // the ground of a past real strike stays behind: cameras and boxes before the next effect mean the home point
+                site = HOME;
                 finish("ok");
             }
             case RELOAD -> {
@@ -804,7 +807,10 @@ final class Sandbox {
         while (!raid.isEmpty() && raid.getFirst()[0] <= tick) {
             long[] r = raid.removeFirst();
             Vec3 pos = new Vec3(Double.longBitsToDouble(r[1]), GROUND + 1, Double.longBitsToDouble(r[2]));
-            GroundMaterial mat = GroundMaterial.sample(mc.level, BlockPos.containing(pos));
+            // a camera far away has no chunks of the raid (sampling them gives the unloaded default): the flat world is grass there
+            BlockPos ground = BlockPos.containing(pos);
+            GroundMaterial mat = ua.zentix.incoming.util.Terrain.ready(mc.level, ground) ? GroundMaterial.sample(mc.level, ground)
+                    : java.util.Objects.requireNonNull(GroundMaterial.of(net.minecraft.world.level.block.Blocks.GRASS_BLOCK.defaultBlockState()));
             ClientHooks.get().blast(new S2C.Blast(blastKind(raidWeapon), pos, mat.ordinal(), (float) pos.y, r[3], Optional.empty(), raidWeapon.id(),
                     S2C.Blast.DOWN));
         }
@@ -966,6 +972,7 @@ final class Sandbox {
                 pending = Pending.SITE;
             }
             case LAUNCH, FLIGHT, APPROACH, INBOUND -> {
+                if (airReal) sameAir(mc);
                 placeCamera();
                 // own launch — on behalf of the player: the server takes the owner from the command's source
                 String as = c.own() ? "execute as " + mc.player.getGameProfile().getName() + " run " : "";
@@ -1386,6 +1393,8 @@ final class Sandbox {
                 return;
             }
             if (c.verb() == SandboxCommand.Verb.REAL) {
+                // {@code air … real}: the same strike in every run, crater and fragments included (warheads seed from the world)
+                if (airReal) server.overworld().random.setSeed(REAL_SEED);
                 if (c.deck() > 0) buildBridge(server, BlockPos.containing(site), c.deck(), c.concrete() ? "gray_concrete" : "stone");
                 if (c.paved()) {
                     BlockPos o = BlockPos.containing(site);

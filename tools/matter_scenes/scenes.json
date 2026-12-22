@@ -1,5 +1,5 @@
 {
-  "what": "The hard scenes for smoke, dust and haze (README.md). Each view is one sandbox shot: `setup` commands, then `effect` with frames `at` these seconds from `cam` (distance, height above ground, azimuth: 0 south, 90 west, 180 north, 270 east, look height, yaw turn). Wind `standard` blows 6.6 m/s at 10 m, mostly east. `day`: time of day (default noon); `zoom`; `core` views are the short set.",
+  "what": "The hard scenes for smoke, dust and haze (README.md). Each view is one sandbox shot: `setup` commands, then `effect` with frames `at` these seconds from `cam` (distance, height above ground, azimuth: 0 south, 90 west, 180 north, 270 east, look height, yaw turn). Wind `standard` blows 6.6 m/s at 10 m, to the northeast. `day`: time of day (default noon); `zoom`; `core` views are the short set.",
   "scenes": {
     "house": {
       "asks": "Smoke goes round the house, comes in only through the open door, thins inside after the outside clears.",
@@ -7,7 +7,7 @@
       "effect": "blast drone 1",
       "views": {
         "outside": {"core": true, "cam": "32 6 35 5", "at": [1, 3, 6, 12, 25, 60]},
-        "room": {"core": true, "cam": "19.5 1.6 270 1.6", "at": [1, 4, 10, 25, 60, 150]}
+        "room": {"core": true, "cam": "19.5 2.6 270 2.6", "at": [1, 4, 10, 25, 60, 150]}
       }
     },
     "house-closed": {
@@ -15,7 +15,7 @@
       "setup": ["scenery house door"],
       "effect": "blast drone 1",
       "views": {
-        "room": {"core": true, "cam": "19.5 1.6 270 1.6", "at": [1, 4, 10, 25, 60]}
+        "room": {"core": true, "cam": "19.5 2.6 270 2.6", "at": [1, 4, 10, 25, 60]}
       }
     },
     "house-breach": {
@@ -23,7 +23,7 @@
       "setup": ["scenery house door", "later 6 10 1 -4 10 3 -2 air"],
       "effect": "blast drone 1",
       "views": {
-        "room": {"core": true, "cam": "19.5 1.6 270 1.6", "at": [5, 7, 10, 20, 40, 90]},
+        "room": {"core": true, "cam": "19.5 2.6 270 2.6", "at": [5, 7, 10, 20, 40, 90]},
         "outside": {"cam": "32 6 35 5", "at": [5, 7, 10, 20, 40]}
       }
     },
@@ -41,24 +41,24 @@
       "effect": "blast missile 1",
       "views": {
         "along": {"core": true, "cam": "45 1.6 270 4", "at": [1, 3, 6, 12, 25, 60]},
-        "above": {"cam": "70 45 0 0", "at": [1, 3, 6, 12, 25, 60]}
+        "above": {"cam": "35 70 0 0", "at": [1, 3, 6, 12, 25, 60]}
       }
     },
     "pit": {
       "asks": "Ground dust sinks into a pit and a trench downwind and stays there after the field has cleared.",
-      "setup": ["scenery dirt", "later now 9 -7 -4 16 -1 3 air", "later now 22 -4 -12 23 -1 12 air"],
+      "setup": ["scenery dirt", "later now 9 -7 -12 16 -1 -2 air", "later now 22 -4 -26 23 -1 -6 air"],
       "effect": "blast missile 1",
       "views": {
-        "rim": {"core": true, "cam": "26 12 325 -3", "at": [2, 5, 10, 20, 40, 90]},
-        "bottom": {"core": true, "cam": "12.5 -5.4 270 -1", "at": [2, 5, 10, 20, 40, 90]}
+        "rim": {"core": true, "cam": "30 22 300 -3 35", "at": [2, 5, 10, 20, 40, 90]},
+        "bottom": {"core": true, "cam": "14.3 -5.4 241 -1", "at": [2, 5, 10, 20, 40, 90]}
       }
     },
     "pit-dug": {
       "asks": "A pit dug at 10 s under standing dust is empty at first, then fills.",
-      "setup": ["scenery sand", "later 10 9 -7 -4 16 -1 3 air"],
+      "setup": ["scenery sand", "later 10 9 -7 -12 16 -1 -2 air"],
       "effect": "blast missile 1",
       "views": {
-        "rim": {"cam": "26 12 325 -3", "at": [9.5, 10.5, 12, 15, 25, 45]}
+        "rim": {"cam": "30 22 300 -3 35", "at": [9.5, 10.5, 12, 15, 25, 45]}
       }
     },
     "crater": {
@@ -176,7 +176,7 @@
     },
     "launch": {
       "asks": "Launch smoke rolls out along the ground from the launcher and drifts off as one matter with its trail.",
-      "setup": ["scenery grass"],
+      "setup": ["scenery grass", "air standard real"],
       "effect": "launch missile",
       "views": {
         "side": {"core": true, "cam": "45 2 90 8", "at": [0.3, 1, 3, 8, 20, 45]}
@@ -214,7 +214,7 @@
       "effect": "nuke 15",
       "heavy": true,
       "views": {
-        "km6": {"core": true, "cam": "0 30 180 300", "at": [10, 30, 90, 180]}
+        "km6": {"core": true, "cam": "6000 30 180 300", "at": [10, 30, 90, 180]}
       }
     }
   }

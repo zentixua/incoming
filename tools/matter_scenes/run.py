@@ -5,13 +5,13 @@
 # ///
 """Play the hard smoke scenes (scenes.json) in the running sandbox and lay their frames out as sheets.
 
-  uv run tools/matter_scenes/run.py <label> [--core] [--only pit,street/along] [--heavy] [--clip <from> <to> <fps>]
+  uv run tools/matter_scenes/run.py <label> [--core] [--only pit,street/along] [--clip <from> <to> <fps>]
   uv run tools/matter_scenes/run.py --compare <label> <label> …     one sheet per view, a row per label
   uv run tools/matter_scenes/run.py --list
 
 The sandbox must already run in the tree under test (tools/sandbox.sh start). Frames, capture.json and sheet.jpg go to
-mod/run/matter_scenes/<label>/<scene>-<view>/, a line per view to run.jsonl. Nuclear scenes (`heavy`) run only with
---heavy or by name, one per sandbox start. --clip films the chosen views as clip.mp4 instead (needs ffmpeg).
+mod/run/matter_scenes/<label>/<scene>-<view>/, a line per view to run.jsonl. Nuclear scenes (`heavy`) run only by
+name, one view per sandbox start. --clip films the chosen views to <scene>-<view>-clip/clip.mp4 (needs ffmpeg).
 Exit code 1 when any view failed.
 """
 
@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import shutil
 import subprocess
 import sys
@@ -33,31 +32,28 @@ SANDBOX = ROOT / "tools" / "sandbox.sh"
 FX_OUT = ROOT / "mod" / "run" / "sandbox" / "fx" / "out"
 OUT = ROOT / "mod" / "run" / "matter_scenes"
 # every view starts from the same state, whatever ran before it
-RESET = ["turn 0", "zoom 1", "later off", "rejoin off", "weather clear", "air standard", "scenery grass"]
+RESET = ["clear", "turn 0", "zoom 1", "track off", "later off", "rejoin off", "weather clear", "air standard", "scenery grass"]
 
 
-def views(spec: dict, only: str | None, core: bool, heavy: bool):
+def views(spec: dict, only: str | None, core: bool, heavy: bool) -> list:
     want = set(only.split(",")) if only else set()
-    known = set()
+    known, out = set(), []
     for name, scene in spec["scenes"].items():
         for vname, view in scene["views"].items():
             known |= {name, f"{name}/{vname}"}
             named = name in want or f"{name}/{vname}" in want
             if want and not named or core and not view.get("core") or scene.get("heavy") and not (heavy or named):
                 continue
-            yield name, vname, scene, view
+            out.append((name, vname, scene, view))
     if want - known:
         sys.exit(f"no such scene: {', '.join(sorted(want - known))}")
+    return out
 
 
 def frames(folder: Path) -> list[tuple[float, Path]]:
     """Frames of a take with their real effect second (capture.json)."""
-    out = []
-    for p in folder.glob("*.png"):
-        m = re.search(r"_(-?[\d.]+)s?\.png$", p.name)
-        if m:
-            out.append((float(m.group(1)), p))
-    return sorted(out)
+    take = folder / "capture.json"
+    return [(f["age"], folder / f["file"]) for f in json.loads(take.read_text())["frames"]] if take.exists() else []
 
 
 def strip(folder: Path, title: str, width: int = 480) -> Image.Image:
@@ -65,7 +61,7 @@ def strip(folder: Path, title: str, width: int = 480) -> Image.Image:
     for t, p in frames(folder):
         im = Image.open(p).convert("RGB")
         im = im.resize((width, round(im.height * width / im.width)), Image.LANCZOS)
-        ImageDraw.Draw(im).text((6, 4), f"{title}  {t:g} s", fill="yellow", stroke_width=1, stroke_fill="black", font_size=16)
+        ImageDraw.Draw(im).text((6, 4), f"{title}  {t:.1f} s", fill="yellow", stroke_width=1, stroke_fill="black", font_size=16)
         tiles.append(im)
     if not tiles:
         raise RuntimeError(f"no frames in {folder}")
@@ -89,7 +85,7 @@ def stack(rows: list[Image.Image], to: Path) -> None:
 def compare(labels: list[str]) -> int:
     dest = OUT / ("compare-" + "-".join(labels))
     dest.mkdir(parents=True, exist_ok=True)
-    names = sorted({p.name for l in labels for p in (OUT / l).iterdir() if p.is_dir()})
+    names = sorted({p.name for l in labels for p in (OUT / l).iterdir() if p.is_dir() and not p.name.endswith("-clip")})
     for n in names:
         rows = [strip(OUT / l / n, l) for l in labels if frames(OUT / l / n)]
         if rows:
@@ -103,7 +99,6 @@ def main() -> int:
     ap.add_argument("label", nargs="?")
     ap.add_argument("--core", action="store_true")
     ap.add_argument("--only")
-    ap.add_argument("--heavy", action="store_true")
     ap.add_argument("--clip", nargs=3, type=float, metavar=("FROM", "TO", "FPS"))
     ap.add_argument("--compare", nargs="+", metavar="LABEL")
     ap.add_argument("--list", action="store_true")
@@ -117,10 +112,15 @@ def main() -> int:
         return 0
     if not a.label:
         ap.error("a label for the run (the branch or commit under test)")
+    if a.clip and not shutil.which("ffmpeg"):
+        ap.error("--clip needs ffmpeg")
+    chosen = views(spec, a.only, a.core, False)
+    if sum(bool(scene.get("heavy")) for _, _, scene, _ in chosen) > 1:
+        ap.error("nuclear scenes: one view per sandbox start")
     base = OUT / a.label
     base.mkdir(parents=True, exist_ok=True)
     failed = 0
-    for name, vname, scene, view in views(spec, a.only, a.core, a.heavy):
+    for name, vname, scene, view in chosen:
         at = view["at"]
         if a.clip:
             start, end, fps = a.clip
@@ -128,14 +128,15 @@ def main() -> int:
         setup = [*RESET, *scene["setup"], f"zoom {view.get('zoom', 1)}"]
         shot = f"ms_{name}_{vname}".replace("-", "_")
         t0 = time.time()
-        r = subprocess.run([SANDBOX, "fx", *setup], capture_output=True, text=True)
+        dest = base / f"{name}-{vname}{'-clip' if a.clip else ''}"
+        shutil.rmtree(dest, ignore_errors=True)
+        # the client gets the point's ground and the changed blocks before the first frame, wherever the last camera stood
+        r = subprocess.run([SANDBOX, "fx", *setup, "cam 40 6 0 0", "wait 80"], capture_output=True, text=True)
         if r.returncode == 0:
             r = subprocess.run([SANDBOX, "shot", shot, scene["effect"], "--at", ",".join(f"{s:g}" for s in at), "--wav", "0",
                                 "--cam", view["cam"], "--time", scene.get("day", "day"), "--no-swap"], capture_output=True, text=True)
         ok = r.returncode == 0
-        dest = base / f"{name}-{vname}"
         if ok:
-            shutil.rmtree(dest, ignore_errors=True)
             shutil.copytree(FX_OUT / shot, dest)
             got = frames(dest)
             ok = len(got) == len(at)
