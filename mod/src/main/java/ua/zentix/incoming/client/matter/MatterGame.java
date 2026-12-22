@@ -100,34 +100,36 @@ public final class MatterGame {
             if (engine == null) { blocks = new GameBlocks(); blocks.ground = last; engine = new MatterEngine(Integer.getInteger("incoming.matter.bricks", 512), blocks); engine.wait = EXACT; }
             double first = now;
             for (Strike s : STRIKES) first = Math.min(first, s.born / 20.);
-            start = Math.max(first, now - PAST) - engine.time(); past = now - first > 1;
+            start = Math.max(first, now - PAST) - engine.end(); past = now - first > 1;
         }
         blocks.level = level; blocks.originX = originX; blocks.originZ = originZ;
         Wind w = Wind.at(level.getGameTime());
         engine.law.windX = (float) (w.x() * w.speed() * .45); engine.law.windZ = (float) (w.z() * w.speed() * .45);
         engine.eye((float) (eye.x - originX), (float) eye.y, (float) (eye.z - originZ));
         // a joiner's past runs on coarse cells, unseen, a few steps a frame; a stall of the game is let go instead
-        if (past && now - start - engine.time() < 2 * STEP) past = false;
-        else if (!past && now - start - engine.time() > 1 && !EXACT) start = now - engine.time() - STEP;
+        if (past && now - start - engine.end() < 2 * STEP) past = false;
+        else if (!past && now - start - engine.end() > 1 && !EXACT) start = now - engine.end() - STEP;
         engine.law.finest = past ? 2 : 0; float step = past ? 2 * STEP : STEP; int most = past ? 10 : MOST;
         shown = past ? 0 : Math.min(1, shown + (float) Math.max(0, now - lastNow)); lastNow = now;
         stepping = EXACT;
-        for (int k = 0; (EXACT || k < most) && start + engine.time() + step <= now + 1e-6; k++) {
-            List<Release> in = new ArrayList<>(); double t = start + engine.time();
+        for (int k = 0; (EXACT || k < most) && start + engine.end() + step <= now + 1e-6; k++) {
+            List<Release> in = new ArrayList<>(); double t = start + engine.end();
             for (Strike s : STRIKES) {
                 double age = t - s.born / 20.;
                 if (age + step <= 0) continue;
                 engine.law.ground = (float) s.ground;
                 for (Emitter e : s.source.emitters()) { Release r = Release.of(e, s.at.x - originX, s.at.y, s.at.z - originZ, Math.max(age, 0), age + step); if (r != null) in.add(r); }
-                if (!s.waved && s.source.wave() != null) engine.wave(s.source.wave(), (float) (s.at.x - originX), (float) (s.at.z - originZ), engine.time() - age, s.seed);
+                if (!s.waved && s.source.wave() != null) engine.wave(s.source.wave(), (float) (s.at.x - originX), (float) (s.at.z - originZ), engine.end() - age, s.seed);
                 s.waved = true;
             }
             long before = EXACT ? System.nanoTime() : 0;
-            engine.step(step, in);
-            if (EXACT) { org.lwjgl.opengl.GL11.glFinish(); ua.zentix.incoming.Incoming.LOG.info("[matter] step to {} of {}: {} ms, {} bricks", engine.time(), now - start, (System.nanoTime() - before) / 1_000_000, engine.bricksInUse()); }
+            engine.begin(step, in); if (EXACT || past) engine.work(1);
+            if (EXACT) { org.lwjgl.opengl.GL11.glFinish(); ua.zentix.incoming.Incoming.LOG.info("[matter] step to {} of {}: {} ms, {} bricks", engine.end(), now - start, (System.nanoTime() - before) / 1_000_000, engine.bricksInUse()); }
         }
         stepping = false;
-        engine.picture.since(past ? 0 : (float) Math.clamp(now - start - engine.time(), 0, step));
-        STRIKES.removeIf(s -> start + engine.time() - s.born / 20. > s.source.end());
+        // the works of a step are shared by the frames until the next one is due; the matter moves on with its velocity meanwhile
+        engine.work((now - start - engine.end()) / step);
+        engine.picture.since(past ? 0 : (float) Math.clamp(now - start - engine.time(), 0, 2 * step));
+        STRIKES.removeIf(s -> start + engine.end() - s.born / 20. > s.source.end());
     }
 }

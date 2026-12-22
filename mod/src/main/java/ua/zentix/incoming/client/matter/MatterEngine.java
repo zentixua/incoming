@@ -216,9 +216,9 @@ public final class MatterEngine {
     /** Engine time at which the step begun last ends. */
     public double end() { return end; }
 
-    /** Takes works of the step until {@code share} of them, 0..1, is done. */
+    /** Takes works of the step until the one that {@code share} of the step's time, 0..1, falls into is done. */
     public void work(double share) {
-        int left = planned - (int) Math.ceil(planned * Math.clamp(share, 0, 1));
+        int left = Math.max(planned - 1 - (int) (planned * Math.clamp(share, 0, 1)), 0);
         while (work.size() > left) {
             GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 0, bricks); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, lists);
             GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 2, sources); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, sums);
