@@ -421,6 +421,9 @@ test {
     // Gradle's default 512 MB left a fork no room: MaterialRecommitLatencyTest's 1000 kt grid alone needs 256–384 MB,
     // so whichever classes shared its JVM decided an OutOfMemoryError. Four forks of 1 GB fit CI's 16 GB runner.
     maxHeapSize = '1g'
+    // files outside the source sets that fixture tests compare, and the switch that rewrites them: without these Gradle calls the task up to date
+    inputs.files('../tools/matter_lab/sources.json', '../tools/fixtures').withPropertyName('fixtures')
+    inputs.property('record', System.getenv('INCOMING_RECORD') ?: '')
 }
 
 // Mod load order for runs from Gradle. simulated, offroad and aeronautics (all of Create Aeronautics) in their own

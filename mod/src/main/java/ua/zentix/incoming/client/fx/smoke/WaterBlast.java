@@ -54,14 +54,14 @@ public final class WaterBlast {
     /** Column drop radius, m (est.: millimeter spray). */
     static final double DROP_R = 0.5e-3;
     /** Column water share remaining as mist when falling (est.: 1–5%). */
-    static final double MIST = 0.02;
+    public static final double MIST = 0.02;
     /**
      * Mist drop radius, m. Only drops settling slower than surge lifetime over water remain airborne after column fall:
      * Stokes v = 2ρgr²/(9μ) gives 0.3 m/s for 50 µm (3 m over 10 s with meter-scale surge height;
      * at Re ≈ 2 Stokes overestimates ~10%: Gunn, Kinzer 1949 measured 0.27 m/s for 0.1 mm drop); millimeter column drops
      * fall at ~4 m/s and immediately enter water (size is est., by settling speed).
      */
-    static final double MIST_DROP_R = 50e-6;
+    public static final double MIST_DROP_R = 50e-6;
     /** Near-ground air viscosity, Pa·s (15 °C). */
     static final double AIR_MU = 1.81e-5;
     /**
@@ -260,7 +260,7 @@ public final class WaterBlast {
     }
 
     /** When water starts falling into water, s: slowest jet. */
-    double landing() {
+    public double landing() {
         return flight(SPEED_MIN, cone);
     }
 
@@ -277,11 +277,11 @@ public final class WaterBlast {
         return radius + reach * (1 - Math.exp(-since / Math.max(tau, 1e-3)));
     }
 
-    double surgeReach() {
+    public double surgeReach() {
         return WaterModel.surgeReach(kg / 1e6);
     }
 
-    double surgeTop() {
+    public double surgeTop() {
         return Math.max(1, WaterModel.surgeTop(kg / 1e6));
     }
 
