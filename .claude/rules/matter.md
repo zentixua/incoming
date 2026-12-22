@@ -64,6 +64,8 @@ The engine is a product of its own inside this repository; Incoming is its first
   bricks run short all cells grow (`tight`). A step costs by the brick, so a brick that holds nothing is the first thing to look for
   (`run.sh bench … facts=1`). Fine bricks whose blocks were read and are full are dropped and remembered (`MatterGrid.full`) until `reread` names them, never by an estimate (`run.sh tunnel`); a brick
   of cells over 1 m may look full over a closed room, so it is never dropped for that. A new brick count is taken when the air is clean.
+- A brick goes to coarser cells once its matter is even (`fine` of `stats.csh`: soot, dust and mist over their neighbours' mean). A kind of matter left
+  out of that sum loses its cells while it still has a shape: fog was gone after 8 s (`docs/design/matter/mist.jpg`, before and after).
 - Programs are compiled one a client tick from world entry and outlive the engine (`MatterGl.program`): never compile on a blast's frame.
 - With the engine closed or idle nothing runs per frame.
 - Every upload and reading of the pass goes through `MatterStream` (mapped memory, copies made by the card, fences asked without waiting): `glGetBufferSubData` may
