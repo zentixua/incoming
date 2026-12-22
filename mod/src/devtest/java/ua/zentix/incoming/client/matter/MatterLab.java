@@ -55,7 +55,10 @@ public final class MatterLab {
         if (GL20C.glGetShaderi(s, GL20C.GL_COMPILE_STATUS) == 0) throw new IllegalStateException(GL20C.glGetShaderInfoLog(s));
         program = GL20C.glCreateProgram(); GL20C.glAttachShader(program, s); GL20C.glLinkProgram(program);
         blocks = GL11C.glGenTextures(); upload();
+        open = MatterGl.volume(GL11C.GL_RGBA8, world.nx, world.ny, world.nz, false); GL12C.glTexSubImage3D(GL12C.GL_TEXTURE_3D, 0, 0, 0, 0, world.nx, world.ny, world.nz, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, world.light());
     }
+
+    private final int open;
 
     void upload() {
         GL11C.glPixelStorei(GL11C.GL_UNPACK_ALIGNMENT, 1); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, blocks);
@@ -92,7 +95,7 @@ public final class MatterLab {
         if (flat > 0) { float[] d = new float[width * height]; java.util.Arrays.fill(d, flat); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, dist); GL11C.glTexSubImage2D(GL11C.GL_TEXTURE_2D, 0, 0, 0, width, height, GL11C.GL_RED, GL11C.GL_FLOAT, d); }
         if (was == null || relight) engine.picture.shine(light.to[0], light.to[1], light.to[2], ball == null ? List.of() : List.of(ball));
         engine.picture.draw(new MatterPicture.View(ex, ey, ez, r, before, (float) (2 * Math.tan(Math.toRadians(c[6] / 2)) / (height / 2.)), light.sun, light.sky, new float[]{.62f, .5f, .37f},
-                new float[]{1e-4f, 2e-5f, 0, 1 / 1200f}, light.horizon, seconds, n), new MatterPicture.Behind(dist, 0, 0, 0, 0, null), screen);
+                new float[]{1e-4f, 2e-5f, 0, 1 / 1200f}, light.horizon, seconds, n), new MatterPicture.Behind(dist, 0, 0, 0, new MatterPicture.Open(open, world.x0, world.floor, world.z0, 0, 0, 0, 1), 0, null), screen);
         if (flat > 0) return null;
         if (!read) return null;
         scene(1, ex, ey, ez, r);

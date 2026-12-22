@@ -21,10 +21,12 @@ light and transmittance in front of a point (layer quads, probes, glass).
   or a range begins.
 - Billows are round lobes with creases (cell noise, squared distance), 4 octaves in one texture, tiled at 1024, 64 and 4 m:
   the same billow in every level.
-- The noise is read where the gas was when its phase began. Two phases of 1.5 s are renewed in turn; each sample reads one of
-  them, by its age and by how little the flow has stretched it (stretched noise reads as fur).
-- `w` of the carried coordinates is how broken the matter is: made by shear, carried by the gas, spent in `calm` seconds. Old
-  haze is smooth, a young front is crisp.
+- The noise is read where the gas was when its phase began. Two phases of 1.6 s are renewed in turn; each sample reads one of
+  them, by its age and by how little the flow has stretched it (stretched noise reads as fur). The moment of renewal varies
+  over tens of metres (`node.glsl` `lives`): renewed everywhere at once, the whole cloud changes its face together.
+- `w` of the carried coordinates is how broken the matter is: made by shear and wherever a source or a wave gives matter,
+  carried by the gas, spent in `calm` seconds. Old haze is smooth, a young front is crisp. It is carried by the matter, not by
+  volume: clean air has no say, or outlines, where air and matter mix, would go smooth first.
 
 ## Light
 Nodes two cells apart, 10³ a brick. The sun's depth, five sky directions, the sunlit ground below, and up to 64 balls of
@@ -34,7 +36,11 @@ sun and in its creases.
 
 ## March, past, composite
 - One jittered ray a half-resolution pixel, from brick to brick by their links; eighths of a brick that hold nothing are
-  skipped (`walk.glsl`). Steps follow the cell and the density. Coarser levels begin at a dithered range.
+  skipped (`walk.glsl`). Coarser levels begin at a dithered range.
+- **Fronts.** A step of half a cell cuts lobes finer than itself at random depths; averaged over frames that looks like brush
+  strokes. So a step that turns out too opaque is taken back and repeated in short ones (down to .08 cell); every ray finds the
+  same surface. A faint sample may not stand for a long step either: the limit is an optical depth of .1 at the front, more
+  as less is seen. Deep in matter steps grow again.
 - Between two solutions matter goes on with its velocity (`FLOW`).
 - The past is found by the matter's own motion. The motion is stored as an offset: a place in half floats is a fifth of a pixel
   off, and a still picture gathered that way breaks into blocks.

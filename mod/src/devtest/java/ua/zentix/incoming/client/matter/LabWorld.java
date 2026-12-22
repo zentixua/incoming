@@ -26,6 +26,19 @@ final class LabWorld implements MatterBlocks {
         return block[x - x0 + nx * (z - z0 + nz * (y - floor))] != 0;
     }
 
+    /** Light on the blocks as the game keeps it ({@code OpenAir}): sky, lamps, nothing above; a level is lost with each block of a room. */
+    ByteBuffer light() {
+        byte[] l = new byte[nx * ny * nz]; int layer = nx * nz;
+        for (int z = 0; z < nz; z++) for (int x = 0; x < nx; x++) for (int y = ny - 1; y >= 0 && block[x + nx * z + layer * y] == 0; y--) l[x + nx * z + layer * y] = 16;
+        for (int n = 15; n > 0; n--) for (int y = 0; y < ny; y++) for (int z = 0; z < nz; z++) for (int x = 0; x < nx; x++) {
+            int i = x + nx * z + layer * y; if (block[i] != 0 || l[i] != 0) continue;
+            if (x > 0 && l[i - 1] > n || x < nx - 1 && l[i + 1] > n || z > 0 && l[i - nx] > n || z < nz - 1 && l[i + nx] > n || y > 0 && l[i - layer] > n || y < ny - 1 && l[i + layer] > n) l[i] = (byte) n;
+        }
+        ByteBuffer b = org.lwjgl.BufferUtils.createByteBuffer(l.length * 4);
+        for (int z = 0; z < nz; z++) for (int y = 0; y < ny; y++) for (int x = 0; x < nx; x++) { int v = Math.min(l[x + nx * z + layer * y], 15) * 17; b.put((byte) v).put((byte) 0).put((byte) v).put((byte) 0); }
+        return b.flip();
+    }
+
     Ground ground = Ground.TURF;
 
     @Override
