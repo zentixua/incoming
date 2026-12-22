@@ -127,7 +127,7 @@ does not run the paired scene acceptance gate or certify visible terrain publica
    full-scene run no longer fits the 30 GPU minutes above, so pick scenes. World rule `nuclear.max_yield = 1000`
    (`server_config`). Judged by the performance target, not the pair gate.
 
-7. Strike clouds one by one: `far` (200 m), `near` (14 m, the cloud fills the frame), `inside`, one strike each on its own ground (`M1`–`M3`),
+7. Strike clouds one by one: `far` (110 m: inside the simulation distance, so the strike needs no chunks of its own), `near` (14 m, the cloud fills the frame), `inside`, one strike each on its own ground (`M1`–`M3`),
    window 0–8 s from the impact, and `raid` (300 at `M4`, outside and inside, 8 s each). For two versions of the smoke compared without
    a pair's bracket: `run.sh <name> <jar> --packs none,photon --scenes far,near,inside,raid`, about 4 GPU minutes a pack.
 
