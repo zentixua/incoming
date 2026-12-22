@@ -40,6 +40,8 @@ Flashback (0.39.10 is the last for 1.21.1; ARR, never redistribute) with Flashba
 - Chunk-state packets (`S2C.NukeFlashMarks`): a snapshot holds only a type's last packet, so replay clients keep marks
   on chunk unload and show the layer by their own clock (`FlashMarksClient.index`: layer time ≤ clock + 20 ticks). Known
   gap: a far seek to where the chunk arrived before the snapshot may miss them.
+- `S2C.SubstationFire` is such a packet too: of several burning substations a snapshot keeps one's age, the others' oil starts anew where the
+  camera comes near (`GridEffects.substation`).
 - Conventional strike state (`S2C.StrikeClouds`, `strike/StrikeClouds`, `client/far/ClientStrikeClouds`): live cloud
   events (`Blast`, `BunkerImpact`, `Vent`, `Collapse`, `Intercept`) drop in a seek, so clouds and crater fires also go
   as one full-state list per player, on join and at most once a second after new events. The client keeps the last list

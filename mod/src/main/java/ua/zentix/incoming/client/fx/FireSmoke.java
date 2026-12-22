@@ -108,6 +108,8 @@ public final class FireSmoke {
             var e = it.next();
             FireSmoke f = e.getValue();
             BlockPos at = BlockPos.of(e.getLongKey());
+            // the news of a fire may come a moment before its block's
+            if (now - f.start < 1) continue;
             // client has the chunk: inspect block; restored power or removed substation means oil no longer burns
             if (level.getChunkSource().getChunkNow(at.getX() >> 4, at.getZ() >> 4) != null && !SubstationBlock.out(level.getBlockState(at))) {
                 f.end = now;

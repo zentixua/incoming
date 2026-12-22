@@ -91,9 +91,6 @@ final class Explosions {
      * throws nothing through the walls. A burst inside a block (half a block into the ground) knows no walls.
      */
     static Vec3 inside(ClientLevel level, Vec3 c, Vec3 to) {
-        Vec3 way = to.subtract(c);
-        double length = way.length();
-        if (length < 1e-3) return to;
         Vec3 start = c.add(0, 0.1, 0);
         var hit = level.clip(new net.minecraft.world.level.ClipContext(start, to, net.minecraft.world.level.ClipContext.Block.COLLIDER,
                 net.minecraft.world.level.ClipContext.Fluid.NONE, net.minecraft.world.phys.shapes.CollisionContext.empty()));
