@@ -168,7 +168,7 @@ public final class MatterPass {
     }
 
     /** Whether the eye was put elsewhere since the last frame, {@code seconds} ago: faster than anything flies that carries a camera. */
-    static boolean jumped(double metres, double seconds) { return metres > Math.max(8, 700 * seconds); }
+    static boolean jumped(double metres, double seconds) { return metres > Math.max(8, 1000 * seconds); }
 
     private static Vector3f ray(Matrix4f m, float x, float y) { return m.transformProject(new Vector3f(x, y, 1)).normalize(); }
 

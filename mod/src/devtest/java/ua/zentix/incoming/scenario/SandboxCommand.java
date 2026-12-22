@@ -92,7 +92,9 @@ import java.util.Locale;
  *       {@code probe=-2} each ray's end, {@code dump=<name>} the march targets, {@code freezeage=1} a still wave, …);</li>
  *   <li>{@code server <command>} — a server command as the console gives it ({@code tick freeze}, {@code execute in … run tp …});
  *       {@code size <W>x<H>} — the window's size; {@code pause on|off} — the single-player pause; {@code snap <name>} — the frame
- *       now, whatever runs or stands, into {@code fx/out/snap/<name>.png};</li>
+ *       now, whatever runs or stands, into {@code fx/out/snap/<name>.png};
+ *       {@code feed on|off} — with {@code INCOMING_VISTA=1}, a television 3 m before {@code cam 45 …} with the picture of a camera 35 m
+ *       east of the point;</li>
  *   <li>{@code again} — the last effect once more (after a hot code swap), {@code clear} — remove all effects,
  *       {@code reload} — reload resources (like F3+T: shaders, textures, sounds, language), {@code wait <ticks>}.</li>
  * </ul>
@@ -113,7 +115,7 @@ record SandboxCommand(Verb verb, List<String> args) {
     /** {@code pane}: the wall's distance in front of the camera by default, blocks. */
     static final double PANE_DISTANCE = 4;
 
-    enum Verb { ICBM, ARRIVAL, BLAST, REAL, NUKE, AIRBURST, LAUNCH, FLIGHT, APPROACH, FIRE, SPENT, CAM, STANCE, WEATHER, AIR, TIME, HUD, OVERLAY, ZOOM, TRACK, SHOTS, AGAIN, CLEAR, RELOAD, WAIT, RAID, SAM, HOUSE, SCENERY, SURFACE, TURN, TRACE, UI, COLLAPSE, PANE, MOB, GRAPHICS, DW, VANILLA, INBOUND, SERVER, SIZE, PAUSE, SNAP }
+    enum Verb { ICBM, ARRIVAL, BLAST, REAL, NUKE, AIRBURST, LAUNCH, FLIGHT, APPROACH, FIRE, SPENT, CAM, STANCE, WEATHER, AIR, TIME, HUD, OVERLAY, ZOOM, TRACK, SHOTS, AGAIN, CLEAR, RELOAD, WAIT, RAID, SAM, HOUSE, SCENERY, SURFACE, TURN, TRACE, UI, COLLAPSE, PANE, MOB, GRAPHICS, DW, VANILLA, INBOUND, SERVER, SIZE, PAUSE, SNAP, FEED }
 
     /** An effect (repeated by {@code again} and captured by {@code shots}). */
     boolean effect() {
@@ -290,7 +292,7 @@ record SandboxCommand(Verb verb, List<String> args) {
                 need(1, 1);
                 if (!args.getFirst().matches("[A-Za-z0-9_][A-Za-z0-9_.-]*")) throw new IllegalArgumentException("name — letters, digits, _ . - (not starting with a dot)");
             }
-            case HUD, OVERLAY, TRACK, PAUSE -> {
+            case HUD, OVERLAY, TRACK, PAUSE, FEED -> {
                 need(1, 1);
                 if (!List.of("on", "off").contains(args.getFirst())) throw new IllegalArgumentException("on or off");
             }

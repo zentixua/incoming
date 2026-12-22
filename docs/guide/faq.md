@@ -17,6 +17,8 @@ English · [Русский](ru/faq.md)
 | "Nuclear strikes: operators and the world host only…", "Nuclear weapons are off…", "… is above this world's limit…" | the world owner decides in Settings → Nuclear weapons; in your own single-player world that is you ([nuclear strike](nuke.md)) |
 | "Too many strikes in progress…" | the world owner set a limit: wait for impacts or [abort](designator.md#abort) |
 | "Mission given to launchers…" | [launchers](launcher.md#mission) are linked to the designator; unlink them with RMB to make it fire by itself |
+| "Incoming: your graphics driver has no OpenGL 4.3…" | the smoke and dust of strikes need OpenGL 4.3 and are not drawn; fire, flashes and debris are, and the strikes themselves are the same; install the newest driver of your graphics card |
+| "Incoming: … the smoke and dust… are not drawn until you restart the game…" | one frame of the smoke and dust took your graphics card over a second, or an error stopped them; fire, flashes and debris stay, and the strikes themselves are the same; update the graphics driver, set "Effects quality" lower, and [report it](https://github.com/zentixua/incoming/issues) with your log |
 | "Incoming: your graphics card stalled on the smoke and dust…" | one frame of the smoke and dust took your graphics card over a second, so until you restart the game the smoke and dust of strikes are drawn simplified and the nuclear fireball and the mushroom cloud stay off; update the graphics driver, set "Effects quality" lower, and [report it](https://github.com/zentixua/incoming/issues) with your log |
 
 ## Troubleshooting

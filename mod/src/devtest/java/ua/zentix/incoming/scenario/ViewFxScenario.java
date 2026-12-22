@@ -25,7 +25,6 @@ import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.warhead.GroundMaterial;
 
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -212,32 +211,15 @@ final class ViewFxScenario {
     private void connect() {
         Minecraft mc = Minecraft.getInstance();
         int i = feeds.size(), x = i * 3;
-        Object vf = mc.level.getBlockEntity(new BlockPos(10 + x, 66, -3));
-        Object tv = mc.level.getBlockEntity(new BlockPos(x, 66, -3));
-        if (vf == null || tv == null) return;
-        try {
-            Class<?> sourceClass = Class.forName("net.mehvahdjukaar.vista.client.video_source.LiveFeedVideoSource");
-            Object source = sourceClass.getConstructor(vf.getClass()).newInstance(vf);
-            Field field = tv.getClass().getDeclaredField("videoSource");
-            field.setAccessible(true);
-            field.set(tv, source);
-            tv.getClass().getMethod("setHasEnergy", boolean.class).invoke(tv, true);
-            Class<?> size = Class.forName("net.mehvahdjukaar.moonlight.api.util.math.Vec2i");
-            Class<?> manager = Class.forName("net.mehvahdjukaar.vista.client.textures.perspective.LiveFeedTexturesManager");
-            Object id = vf.getClass().getMethod("getBroadcastUUID").invoke(vf);
-            feeds.add(manager.getMethod("createHandle", java.util.UUID.class, size)
-                    .invoke(null, id, size.getConstructor(int.class, int.class).newInstance(12, 12)));
-            connected = feeds.size();
-        } catch (ReflectiveOperationException ex) { throw new IllegalStateException("Vista fixture API changed", ex); }
+        Object feed = VistaFeeds.connect(mc.level, new BlockPos(10 + x, 66, -3), new BlockPos(x, 66, -3));
+        if (feed == null) return;
+        feeds.add(feed);
+        connected = feeds.size();
     }
 
     private void frame(RenderFrameEvent.Post event) {
         if (tick >= 640 || Minecraft.getInstance().level == null) return;
-        for (Object feed : feeds) try {
-            Method get = Arrays.stream(feed.getClass().getMethods()).filter(m -> m.getName().equals("getTexture")
-                    && m.getParameterCount() == 3).findFirst().orElseThrow();
-            get.invoke(feed, null, true, false);
-        } catch (ReflectiveOperationException ex) { throw new IllegalStateException(ex); }
+        feeds.forEach(VistaFeeds::draw);
         if (primaryTarget == null) return;
         if (tick == 260) shot(primaryTarget, "tv-fireball");
         if (tick == 480) shot(primaryTarget, "tv-mushroom-smoke");

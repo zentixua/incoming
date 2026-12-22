@@ -5,6 +5,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.TickTime;
 import ua.zentix.incoming.client.fx.BlastSource;
 import ua.zentix.incoming.client.fx.BlastTime;
@@ -97,7 +98,7 @@ public final class MatterGame {
 
     /** An event at {@code at} over ground of height {@code ground}, {@code late} ticks old already; {@code model} knows its fireball, null: none. */
     private static void add(MatterSource s, @Nullable CloudModel model, Vec3 at, double ground, long late, long seed) {
-        if (!ON || MatterPass.failed() || s.emitters().isEmpty() && s.wave() == null) return;
+        if (!ON || none() || MatterPass.failed() || s.emitters().isEmpty() && s.wave() == null) return;
         // frames may not be drawn for long: what is over by now is not kept for them
         double now = BlastTime.ticks() / 20.; STRIKES.removeIf(o -> now - o.born / 20. > o.source.end() + PAST);
         STRIKES.add(new Strike(s, model, at, ground, BlastTime.ticks() - late, seed));
@@ -187,13 +188,15 @@ public final class MatterGame {
     }
 
     public static void reset() {
-        STRIKES.clear(); NUCLEAR.clear(); shown = 1; world = null; free();
+        STRIKES.clear(); NUCLEAR.clear(); shown = 1; world = null; free("reset");
     }
 
     /** Frees all the engine holds, on the card and off it; the next event makes it anew. */
-    private static void free() {
+    private static void free(String why) {
+        boolean kept = engine != null || MatterPass.holds(); long held = MatterGl.held();
         if (engine != null) { engine.close(); engine = null; }
         blocks = null; idle = true; ClientGas.close(); MatterPass.release();
+        if (kept) ua.zentix.incoming.Incoming.LOG.info("[matter] {}: {} MB freed, {} bytes held", why, held >> 20, MatterGl.held());
     }
 
     /** Seconds of clean air after which nothing of the engine is kept: the next strike then makes it anew, a hitch no salvo should pay for each round. */
@@ -204,19 +207,23 @@ public final class MatterGame {
     public static void tick(@Nullable ClientLevel level) {
         if (!ON) return;
         if (world != null && world != level) leave(level);
+        if (none()) { STRIKES.clear(); free("effects quality is off"); }
         long now = System.nanoTime();
         if (wants()) cleanSince = now;
-        else if ((engine != null || MatterPass.holds()) && now - cleanSince > CLEAN) { long held = MatterGl.held(); free(); ua.zentix.incoming.Incoming.LOG.info("[matter] clean air: {} MB freed, {} bytes held", held >> 20, MatterGl.held()); }
+        else if ((engine != null || MatterPass.holds()) && now - cleanSince > CLEAN) free("clean air");
     }
 
     /** The player is in another world, null: in none; the old one's matter stays there. */
-    private static void leave(@Nullable ClientLevel to) { free(); world = to; STRIKES.removeIf(s -> s.level != to); NUCLEAR.values().removeIf(l -> l != to); }
+    private static void leave(@Nullable ClientLevel to) { free("another world"); world = to; STRIKES.removeIf(s -> s.level != to); NUCLEAR.values().removeIf(l -> l != to); }
 
     /** Time of the matter as the frame shows it, s: the air's clock, which stands still with the world. */
     static double shownAt() { return start + engine.time() + engine.picture.since(); }
 
     /** Checks: matter is there and every step of it is taken, however slow: the sandbox moves the game by frames. */
     public static boolean exact() { return EXACT && wants(); }
+
+    /** The player wants no smoke and dust. */
+    private static boolean none() { return IncomingConfig.CLIENT.effectsQuality.get() == IncomingConfig.Client.EffectsQuality.OFF; }
 
     static boolean wants() { return ON && (!STRIKES.isEmpty() || engine != null && engine.bricksInUse() > 0); }
 

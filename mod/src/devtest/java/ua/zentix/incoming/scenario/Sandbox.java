@@ -382,6 +382,7 @@ final class Sandbox {
         }
         // effect clocks are world ticks: paused (resource reload, menu), effects stand still and frames wait
         if (mc.isPaused()) {
+            if (waitUntil >= 0 && --waitUntil <= tick) { waitUntil = -1; finish("ok"); }
             if (ready && !busy()) nextFromInbox();
             return;
         }
@@ -448,6 +449,12 @@ final class Sandbox {
     }
 
     /** A command is running (from a file or chat): waiting, the effect and its frames, reload — the next one waits. */
+    /** {@code feed}: where the camera and the television stand, and the feed once the client has both. */
+    private static final BlockPos FEED_CAMERA = new BlockPos(35, 66, 0), FEED_SCREEN = new BlockPos(-1, 66, 42);
+    private boolean feedWanted;
+    @Nullable
+    private Object feed;
+
     /** {@code snap}: the picture asked for, taken by the next frame. */
     @Nullable
     private String snap;
@@ -719,6 +726,14 @@ final class Sandbox {
             case SIZE -> { String[] s = c.args().getFirst().split("x"); mc.getWindow().setWindowed(Integer.parseInt(s[0]), Integer.parseInt(s[1])); finish("ok"); }
             // the pause menu's own screen pauses the integrated server; commands from the file still come (onTick)
             case PAUSE -> { mc.setScreen(c.args().getFirst().equals("on") ? new net.minecraft.client.gui.screens.PauseScreen(false) : null); finish("ok"); }
+            case FEED -> {
+                boolean on = c.args().getFirst().equals("on"); feed = null; feedWanted = on;
+                server("setblock " + FEED_CAMERA.below().toShortString().replace(",", "") + (on ? " minecraft:stone" : " minecraft:air"));
+                server("setblock " + FEED_CAMERA.toShortString().replace(",", "") + (on ? " vista:viewfinder{UUID:[I;1,2,3,4],yaw:-90f,pitch:-8f}" : " minecraft:air"));
+                server("setblock " + FEED_SCREEN.below().toShortString().replace(",", "") + (on ? " minecraft:redstone_block" : " minecraft:air"));
+                server("setblock " + FEED_SCREEN.toShortString().replace(",", "") + (on ? " vista:television[facing=south,powered=direct]" : " minecraft:air"));
+                finish("ok");
+            }
             case SNAP -> snap = c.args().getFirst();
             case WAIT -> waitUntil = tick + (int) c.number(0);
             default -> finish("error " + c);
@@ -1751,6 +1766,8 @@ final class Sandbox {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || !ready) return;
         lockstep(mc);
+        if (feedWanted && feed == null) feed = VistaFeeds.connect(mc.level, FEED_CAMERA, FEED_SCREEN);
+        if (feed != null) VistaFeeds.draw(feed);
         if (snap != null) {
             Path to = dir.resolve("out").resolve("snap").resolve(snap + ".png"); snap = null;
             try (NativeImage image = Screenshot.takeScreenshot(mc.getMainRenderTarget())) { Files.createDirectories(to.getParent()); image.writeToFile(to); finish("ok " + to); }

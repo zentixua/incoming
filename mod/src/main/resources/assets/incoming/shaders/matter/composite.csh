@@ -46,6 +46,13 @@ float face(vec3 d) {
     }
     return near;
 }
+// The part of the picture c that stands before distance g, of matter seen up to e. The front volume is coarse, so it only says how
+// the light and the depth divide: all of it before a surface is the whole picture, and a surface's edge leaves no line in the cloud.
+vec4 before(vec2 uv, float g, float e, vec4 c) {
+    vec4 a = matterBefore(uv, g), w = matterBefore(uv, e);
+    vec3 light = clamp((a.rgb + 1e-5) / (w.rgb + 1e-5), 0., 1.); float depth = clamp((1e-4 - log(max(a.a, 1e-5))) / (1e-4 - log(max(w.a, 1e-5))), 0., 1.);
+    return vec4(c.rgb * light, exp(depth * log(max(c.a, 1e-5))));
+}
 void main() {
     ivec2 q = ivec2(gl_GlobalInvocationID.xy); if (any(greaterThanEqual(vec2(q), PIX.xy))) return;
     ivec2 n = textureSize(PIC, 0); vec2 uv = (vec2(q) + .5) / PIX.xy, f = uv * vec2(n) - .5, b = floor(f); f -= b;
@@ -70,14 +77,14 @@ void main() {
     if (MODE.z == 1) {
         vec4 x = textureLod(AMONG, uv, 0.);
         if (x.a >= 0. && x.a < .998) {
-            vec4 a = matterBefore(uv, min(face(d), e)); a.a = max(a.a, c.a); a.rgb = min(a.rgb, c.rgb);
+            vec4 a = before(uv, min(face(d), e), e, c);
             c.rgb = a.rgb + x.a * (c.rgb - a.rgb); others = x.rgb * (a.a - c.a);
         }
     }
     if (MODE.x == 1) {                                          // the matter behind a pane is seen through it, its own light only by what stands before it
         float g = reach(texelFetch(GLASSD, q, 0).y, d); vec4 x = texelFetch(GLASS, q, 0);
         if (g < e * .999 && x.a > 0.) {
-            vec4 a = matterBefore(uv, g); a.a = max(a.a, c.a); a.rgb = min(a.rgb, c.rgb);
+            vec4 a = before(uv, g, e, c);
             c.rgb = a.rgb + x.a * (c.rgb - a.rgb); others = x.a * others + x.rgb * (a.a - c.a);
         }
     }

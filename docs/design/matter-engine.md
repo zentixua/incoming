@@ -126,9 +126,11 @@ the frame, and reads and bytes a frame are counted by the probe. Real GPU time i
 
 | Quality | Cells | Memory | Goal for the whole engine, RTX 4060 laptop 2560 × 1600 |
 |---|---|---|---|
-| LOW | 0.5 M | 32 MB | |
-| MEDIUM | 1.5 M | 96 MB | one strike ≤ 2.5 ms, 300-strike raid ≤ 8 ms |
-| HIGH | 3 M | 190 MB | |
+| LOW | 1.3 M | 162 MB | |
+| MEDIUM | 2.1 M | 241 MB | one strike ≤ 2.5 ms, 300-strike raid ≤ 8 ms |
+| HIGH | 4.2 M | 450 MB | |
+
+Memory is counted without the frames of a view (117 MB at 2560 × 1600), and all of it is freed in clean air: `matter/picture.md`.
 
 Needs OpenGL 4.3 with compute. Without it, or with `effects_quality` OFF, there is no engine matter; fire, flash and
 debris stay. No second drawer is kept for that case.
