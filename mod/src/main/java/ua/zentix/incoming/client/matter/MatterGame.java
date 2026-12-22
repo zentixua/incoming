@@ -313,12 +313,15 @@ public final class MatterGame {
                 if (until <= 0) continue;
                 if (Double.isNaN(s.given)) {
                     s.given = from(age);
-                    if (s.source.wave() != null && age < s.source.wave().end()) s.wave = engine.wave(s.source.wave(), (float) (s.at.x - originX), (float) (s.at.z - originZ), s.given, s.seed);
+                    if (s.source.wave() != null && age < s.source.wave().end() && (s.clock != null || !blocks.shut(s.at.x - originX, s.at.y, s.at.z - originZ))) s.wave = engine.wave(s.source.wave(), (float) (s.at.x - originX), (float) (s.at.z - originZ), s.given, s.seed);
                 }
                 // neither a clock that waits for the server nor a stall of the game loses or repeats anything
                 if (until <= s.given) { if (s.wave != null) engine.wave(s.wave, s.given, step); continue; }
                 engine.law.ground = (float) s.ground;
-                for (Emitter e : s.source.emitters()) { Release r = Release.of(e, s.at.x - originX, s.at.y, s.at.z - originZ, s.given, until); if (r != null) in.add(r); }
+                // a detonation's matter is born over kilometres, by its own laws; what a strike throws stays on its side of the walls
+                double x = s.at.x - originX, z = s.at.z - originZ; int first = in.size();
+                for (Emitter e : s.source.emitters()) { Release r = Release.of(e, x, s.at.y, z, s.given, until); if (r != null) in.add(s.clock != null ? r : r.held(blocks, x, s.at.y, z)); }
+                if (s.clock == null && in.size() > first && blocks.shut(x, s.at.y, z)) in.subList(first, in.size()).replaceAll(Release::airless);
                 if (s.wave != null) engine.wave(s.wave, until, step);
                 s.given = until;
             }

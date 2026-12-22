@@ -22,6 +22,27 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
         return new Release((float) (x + s.x()), (float) (y + s.y()), (float) (z + s.z()), s, a, (float) e.uneven(), (int) e.seed(), e.dust());
     }
 
+    /**
+     * The same where a ball moves away from its burst at ({@code ax}, {@code ay}, {@code az}): a full block on the way holds it on the burst's
+     * side, or a room's smoke would be born beyond its roof. Once the block is gone, the ball goes on.
+     */
+    Release held(MatterBlocks blocks, double ax, double ay, double az) {
+        if (shape.kind() != Shape.Kind.BALL) return this;
+        // a middle just inside the ground is seen from above it
+        int bx = (int) Math.floor(x), by = (int) Math.floor(y), bz = (int) Math.floor(z);
+        double top = blocks.full(bx, by, bz) && !blocks.full(bx, by + 1, bz) ? by + 1.01 : y;
+        double dx = x - ax, dy = top - ay, dz = z - az, len = Math.sqrt(dx * dx + dy * dy + dz * dz), way = blocks.way(ax, ay, az, x, top, z);
+        if (way == Double.POSITIVE_INFINITY) return this;
+        double k = Math.max(way - .5, .5 * way) / len;
+        return new Release((float) (ax + k * dx), (float) (ay + k * dy), (float) (az + k * dz), shape, amounts, uneven, seed, dust);
+    }
+
+    /** The same without new gas: a closed room has no place for it, and a flow that cannot leave would multiply the matter. */
+    Release airless() {
+        Amounts a = amounts;
+        return a.gas() == 0 ? this : new Release(x, y, z, shape, new Amounts(a.soot(), a.fine(), a.coarse(), a.mist(), a.grains(), a.heat(), 0, a.pushX(), a.pushY(), a.pushZ(), a.outward()), uneven, seed, dust);
+    }
+
     Release times(double k) { return new Release(x, y, z, shape, amounts.times(k), uneven, seed, dust); }
 
     /** Farthest the shape reaches from its place: x0 y0 z0 x1 y1 z1. */

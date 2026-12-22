@@ -61,5 +61,11 @@ dust and the grains it belongs to.
 collapses, fires one second at a time (they follow extinguishing and power), and the share of a launch the ground takes. A motor's trail in the air
 stays the trail ribbon: kilometres of a metre-wide trail would take the bricks of every cloud near the eye. An event met
 up to 2 s late gives at once what it has missed. An older one plays its past unseen on coarse cells: one that comes while that past still runs
-begins it again, one that comes after it, beside matter already shown, gives only what is left of it. In a raid (over 6 strikes in 2 s) and beyond 400 m a crater's soil goes in one stream a class of speed.
+begins it again, one that comes after it, beside matter already shown, gives only what is left of it.
+
+What a strike throws stays on its side of the walls: a ball that moves away from its burst stops before the first full block on its way
+(`Release.held`), and goes on once that block is broken. A burst with full blocks every way round it within 24 m (est.) is shut in: it raises no
+dust outside and gives no gas, which would have nowhere to go (`MatterBlocks.shut`). The old fireball does not know rooms and still stands outside.
+
+In a raid (over 6 strikes in 2 s) and beyond 400 m a crater's soil goes in one stream a class of speed.
 
