@@ -13,7 +13,6 @@ struct Stain { vec4 p, c; };                // place and radius; colour and exti
 layout(std430, binding = 4) readonly buffer Stains { ivec4 nStain; Stain stain[]; };
 uniform int WHAT;
 uniform int BIRTH;                          // a new brick takes the parent's
-uniform int RENEW;                          // this phase starts again
 uniform float CALM;                         // seconds in which broken matter smooths
 layout(binding = 5) uniform sampler2DArray GROUND;     // the blast waves' maps (Waves.java)
 layout(binding = 6) uniform sampler2DArray COURSE;
@@ -34,6 +33,17 @@ float given(vec3 x, vec3 h) {
     }
     return w;
 }
+float load(int b, vec3 c) { vec4 v = textureLod(S, (vec3(br[b].base.xyz) + 1. + clamp(c, -.5, 16.5)) / SZ, 0.); return v.x + v.y + v.z; }
+// How broken the matter at p of brick b is: the nodes around weigh by the matter they hold. Clean air has no say, or every
+// outline, where air and matter mix, would go smooth first.
+float brokenAt(int b, vec3 p) {
+    vec3 g = clamp((p + 1.) * .5, 0., 8.999), i = floor(g), f = g - i; float w = 0., s = 1e-9;
+    for (int k = 0; k < 8; k++) {
+        vec3 o = vec3(oct(k)), t = mix(1. - f, f, o), n = i + o; float a = t.x * t.y * t.z * (load(b, 2. * n - 1.) + 1e-7);
+        w += a * texelFetch(C, nodeTexel(b, ivec3(n)), 0).w; s += a;
+    }
+    return w / s;
+}
 void main() {
     int g = int(gl_WorkGroupID.x), bi = list[OFS + g / 2]; ivec3 q = ivec3(gl_LocalInvocationID) + ivec3(0, 0, 5 * (g & 1));
     vec3 c = vec3(q) * 2. - 1., p = c, v = vec3(0), h = CELL[br[bi].org.w]; vec4 r = vec4(0); int b = bi;
@@ -44,7 +54,8 @@ void main() {
     }
     if (locate(b, p)) r = textureLod(C, nodeAt(b, p), 0.);
     if (WHAT < 2) {
-        if (RENEW == 1) r.xyz = vec3(0);
+        if (BIRTH == 0 && r.w > 0.) r.w = brokenAt(b, p);
+        vec3 here = pos(bi, c); if (BIRTH == 0 && floor(lives(here, WHAT)) != floor(lives(here, WHAT) + LIFE.y)) r.xyz = vec3(0);
         r.xyz -= v;
         if (BIRTH == 0) {
             mat3 d; for (int a = 0; a < 3; a++) { vec3 e = vec3(0); e[a] = 1.; d[a] = (velAt(U, bi, c + e) - velAt(U, bi, c - e)) / (2. * h[a]); }

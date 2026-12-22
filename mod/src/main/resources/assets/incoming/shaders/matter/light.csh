@@ -16,7 +16,6 @@ struct Ball { vec4 p, c; };                 // place and radius; brightness
 layout(std430, binding = 5) buffer Seen { uint seen[]; };          // densest matter of each eighth of a brick, as float bits
 layout(std430, binding = 6) readonly buffer Balls { ivec4 nBall; Ball ball[]; };
 uniform vec3 SUN;
-uniform float PHASE2;                       // share of the second phase by its age
 #ifdef COUNT
 layout(std430, binding = 7) buffer Count { uint cnt[8]; };
 uint reads = 0u;
@@ -84,7 +83,7 @@ void main() {
         }
     }
     // stretched detail reads as fur: the phase the flow has pulled less is seen more
-    float w[2] = float[2](1. - PHASE2, PHASE2);
+    float late = abs(2. * fract(lives(pos(bi, c), 0)) - 1.), w[2] = float[2](1. - late, late);
     for (int f = 0; f < 2; f++) {
         mat3 j = mat3(1.);
         for (int a = 0; a < 3; a++) {

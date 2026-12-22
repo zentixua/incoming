@@ -19,3 +19,16 @@ MATTER_LAB_OUT=/tmp uv run tools/matter_lab/sources.py house         # the wave'
 MATTER_LAB_OUT=/tmp uv run tools/matter_lab/sources.py run "missile turf" "grad sand"   # 0.5 … 30 s, 2–3 min each; UNTIL=4: 1 min
 MATTER_LAB_OUT=/tmp uv run tools/matter_lab/sources.py sheet missile # one weapon's runs as one sheet
 ```
+
+## The engine itself
+`run.sh` runs the mod's engine and picture (devtest `MatterLab`, `LabScenes`) without the game; `NOBUILD=1` skips Gradle.
+```sh
+tools/matter_lab/run.sh strike /tmp/m end=9                          # or house; saves strike-<seconds>.state and pictures
+tools/matter_lab/run.sh view /tmp/v state=/tmp/m/strike-2.0.state view=near,mid,far,inside light=day,low,night,dull,back width=1280
+                       # house also room, pit, top; crop=30: field of view; frames=8; on=1.5: go on first; save=<file>
+                       # ball=x:y:z:radius:r:g:b: a fire among the matter. States of one call are of one scene
+tools/matter_lab/run.sh film /tmp/f state=… move=turn|walk|still     # frame by frame, how far from a 64-frame picture
+tools/matter_lab/run.sh film /tmp/f state=… live=1                   # 60 frames a second, the matter goes on
+tools/matter_lab/run.sh check /tmp/c state=… count=1                 # texture reads a node and a pixel
+tools/matter_lab/run.sh check /tmp/c state=…                         # matter with and without the detail, front volume against rays
+```

@@ -40,7 +40,7 @@ final class LabState {
     static void save(MatterEngine e, String scene, File to) throws IOException {
         GL11C.glPixelStorei(GL11C.GL_PACK_ALIGNMENT, 1);
         try (DataOutputStream o = new DataOutputStream(new GZIPOutputStream(new FileOutputStream(to), 1 << 16) {{ def.setLevel(Deflater.BEST_SPEED); }})) {
-            o.writeUTF(scene); o.writeInt(e.grid.slots); o.writeFloat(e.time); o.writeFloat(e.picture.phaseSeed[0]); o.writeFloat(e.picture.phaseSeed[1]); o.writeInt(e.total);
+            o.writeUTF(scene); o.writeInt(e.grid.slots); o.writeFloat(e.time); o.writeInt(e.total);
             for (int v : e.low) o.writeInt(v);
             for (Brick b : e.grid.at) { o.writeBoolean(b != null); if (b != null) for (int v : new int[]{b.level, b.x, b.y, b.z, b.born, b.idle, b.smooth}) o.writeInt(v); }
             for (int b : new int[]{e.bricks, e.lists}) { ByteBuffer d = BufferUtils.createByteBuffer(e.grid.slots * (b == e.bricks ? MatterGrid.WORDS : 1) * 4); GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, b); GL15C.glGetBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, d); write(o, d); }
@@ -59,7 +59,7 @@ final class LabState {
         GL11C.glPixelStorei(GL11C.GL_UNPACK_ALIGNMENT, 1);
         try (DataInputStream i = new DataInputStream(new GZIPInputStream(new FileInputStream(from), 1 << 16))) {
             i.readUTF(); if (i.readInt() != e.grid.slots) throw new IOException("made with another number of slots");
-            e.time = i.readFloat(); e.picture.phaseSeed[0] = i.readFloat(); e.picture.phaseSeed[1] = i.readFloat(); i.readInt();
+            e.time = i.readFloat(); i.readInt();
             for (int k = 0; k < e.low.length; k++) e.low[k] = i.readInt();
             java.util.List<Brick> all = new java.util.ArrayList<>();
             for (int s = 0; s < e.grid.slots; s++) {

@@ -71,10 +71,10 @@ void main() {
             // one phase of the detail a sample, by its share: the past averages them, and only for a moment (two mixed blur)
             bool second = fract(j + float(i) * .61803) < smoothstep(.3, .7, fl.w); vec4 c0;
             if (second) { c0 = textureLod(C1, lc, 0.); } else { c0 = textureLod(C0, lc, 0.); } READ(1);
-            float k = PHASE.w * c0.w;
+            float k = DETAIL * c0.w;
             if (k > .02) {
                 float foot = max(s * PIX.z, .02) * 1.2;
-                vec3 x0 = x + c0.xyz + (second ? PHASE.z : PHASE.y);
+                vec3 x0 = x + c0.xyz + lifeSeed(x, second ? 1 : 0);
                 vec3 to = SUN * cell * .18;
                 float cl = cell, got = 0., got1 = 0., least = 0.; if (T < .35) least = cl * .4;
                 float nz = billow(x0, cl, foot, least, got), e0 = broken(e, li.z, nz, got, k);
