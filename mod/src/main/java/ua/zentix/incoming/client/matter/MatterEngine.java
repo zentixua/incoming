@@ -143,7 +143,7 @@ public final class MatterEngine {
 
     private void budget() {
         float free = (float) grid.freeSlots() / grid.slots;
-        if (free < .15f) tight = Math.min(tight * 1.06f, 64); else if (free > .35f) tight = Math.max(tight * .985f, 1);
+        if (free < .25f) tight = Math.min(tight * (free < .15f ? 1.12f : 1.04f), 64); else if (free > .45f) tight = Math.max(tight * .985f, 1);
     }
 
     public float tight() { return tight; }
@@ -418,8 +418,8 @@ public final class MatterEngine {
             int i = b.slot * STAT;
             float tau = (d.get(i) & 0xffffffffL) / 1e5f, heat = (d.get(i + 1) & 0xffffffffL) / 1e4f, fine = (d.get(i + 3) & 0xffffffffL) / 1e5f;
             int sides = d.get(i + 2); broken += d.get(i + 10);
+            for (int k = 0; k < 4; k++) totals[k] += (d.get(i + 4 + k) & 0xffffffffL) / 1000.;
             if (b.kids == 0) {
-                for (int k = 0; k < 4; k++) totals[k] += (d.get(i + 4 + k) & 0xffffffffL) / 1000.;
                 worstDivergence = Math.max(worstDivergence, (d.get(i + 8) & 0xffffffffL) / 1e4); topSpeed = Math.max(topSpeed, (d.get(i + 9) & 0xffffffffL) / 100.);
                 if (tau > .02) top = Math.max(top, (b.y + 1) * MatterGrid.UP[b.level] * 16);
             }
@@ -433,12 +433,12 @@ public final class MatterEngine {
                 for (int k = 0; k < 6; k++) if ((sides >> k & 1) != 0) {
                     int e = (k & 1) * 2 - 1, n = k >> 1;
                     int x = b.x + (n == 0 ? e : 0), y = b.y + (n == 1 ? e : 0), z = b.z + (n == 2 ? e : 0);
-                    if (grid.freeSlots() > 8 || b.level > 3) { Brick q = grid.make(b.level, x, y, z); if (q != null && q.idle > 0) q.idle = 0; }
+                    { Brick q = grid.make(b.level, x, y, z); if (q != null && q.idle > 0) q.idle = 0; }
                 }
-            if (b.idle > 10 || b.smooth > 20 && b.level < MatterGrid.LEVELS - 1) gone.add(b);
+            if (b.idle > 10 || b.smooth > (grid.freeSlots() < grid.slots / 5 ? 4 : 20) && b.level < MatterGrid.LEVELS - 1) gone.add(b);
         }
         Collections.reverse(gone);  // finest first
-        for (Brick b : gone) if (b.kids == 0) grid.drop(b);
+        for (Brick b : gone) if (grid.loose(b)) grid.drop(b);
     }
 
     /** Light for the picture: after the last step of a frame. */

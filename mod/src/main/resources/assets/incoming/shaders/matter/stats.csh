@@ -24,7 +24,9 @@ void main() {
         for (int i = 0; i < 3; i++) { if (float(c[i]) < min(lo[i], 12.)) k |= 1u << (2 * i); if (float(15 - c[i]) < min(hi[i], 12.)) k |= 2u << (2 * i); }
         atomicOr(gD, k);
     }
-    for (int i = 0; i < 4; i++) atomicAdd(gQ[i], uint(abs(s[i]) * h.x * h.y * h.z * 1000. + .5));
+    ivec3 o = oct(int(gl_WorkGroupID.x & 7u)); int L = br[bi].org.w; if (L > 0 && RAT[L - 1].y < 1.5) o.y = 0;
+    bool covered = L > 0 && br[bi].child[o.x + 2 * o.y + 4 * o.z] >= 0;       // finer bricks hold it: counted there
+    if (!covered) for (int i = 0; i < 4; i++) atomicAdd(gQ[i], uint(abs(s[i]) * h.x * h.y * h.z * 1000. + .5));
     barrier();
     if (gl_LocalInvocationIndex == 0u) {
         atomicMax(st[bi].tau, gT); atomicMax(st[bi].stir, gS); atomicOr(st[bi].sides, gD); atomicMax(st[bi].fine, gF); atomicMax(st[bi].div, gV); atomicMax(st[bi].speed, gW);
