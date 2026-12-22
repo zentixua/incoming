@@ -205,7 +205,7 @@ public final class FxParticle {
     /** Gas of a burning drop's flame as it leaves it, K (est.: a small flame's tip, as {@code FirePlume.excess} near its top). */
     private static final double SMOKE_KELVIN = 600;
 
-    /** Like {@code Particle.move}: 0.2-block bounds, block collisions; vertical collision stops all further motion. */
+    /** Like {@code Particle.move}: 0.2-block bounds, block collisions; landing stops all further motion. */
     private void move(ClientLevel level, double dx, double dy, double dz) {
         if (stopped) return;
         double ix = dx, iy = dy, iz = dz;
@@ -221,7 +221,9 @@ public final class FxParticle {
         x += dx;
         y += dy;
         z += dz;
-        if (Math.abs(iy) >= 1.0E-5F && Math.abs(dy) < 1.0E-5F) stopped = true;
+        // a ceiling stops only the rise: what hits it falls back
+        if (iy > 0 && dy < iy) yd = 0;
+        else if (iy <= -1.0E-5F && Math.abs(dy) < 1.0E-5F) stopped = true;
         onGround = iy != dy && iy < 0;
         if (ix != dx) xd = 0;
         if (iz != dz) zd = 0;

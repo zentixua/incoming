@@ -630,6 +630,15 @@ public final class IncomingClient {
             });
         }
 
+        /** A state: what burns after a seek is what was told before it. */
+        @Override
+        public void substationFire(S2C.SubstationFire p) {
+            Replay.event("substation", live -> {
+                var level = Minecraft.getInstance().level;
+                if (level != null) ua.zentix.incoming.client.fx.FireSmoke.substation(level, p.pos(), p.age() / 20.0);
+            });
+        }
+
         @Override
         public void gridDistrict(S2C.GridDistrict p) {
             Replay.event("district", live -> {

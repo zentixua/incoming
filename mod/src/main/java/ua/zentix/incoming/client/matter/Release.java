@@ -109,7 +109,7 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
         b.putFloat((float) amounts.soot()).putFloat((float) amounts.fine()).putFloat((float) amounts.coarse()).putFloat((float) amounts.heat());
         // presentation: thrown soil is damp, darker than its dry dust
         double d = amounts.fine() + amounts.coarse() + amounts.grains() * (dust == Ground.WATER ? 1 : 0.6);
-        b.putFloat((float) amounts.mist()).putFloat((float) amounts.grains()).putFloat((float) (d * dust.matter.r)).putFloat((float) (d * dust.matter.b));
+        b.putFloat((float) amounts.mist()).putFloat((float) amounts.grains()).putFloat((float) (d * dust.red)).putFloat((float) (d * dust.blue));
         b.putFloat((float) amounts.pushX()).putFloat((float) amounts.pushY()).putFloat((float) amounts.pushZ()).putFloat((float) amounts.outward());
         b.putFloat((float) shape.inner()).putFloat((float) shape.height()).putFloat(uneven).putInt(seed);
         b.putFloat((float) amounts.gas()).putFloat(1e8f / Math.max(volume(Math.cbrt(cell)), 8 * cell)).putFloat(roofed ? 1 : 0).putFloat(0);

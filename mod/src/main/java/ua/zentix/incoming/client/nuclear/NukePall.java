@@ -403,6 +403,8 @@ public final class NukePall {
          * light; zero once the sun is below the horizon of {@link Sight#SUN_TOP}.
          */
         final float[] top = new float[3];
+        /** Share of the sun's beam that weather, the horizon and the frame's exposure leave. */
+        float beam;
         /** Eye altitude above sea level (the world's, {@code util/Terrain.sea}), blocks: fx_pall's sun height is p.y plus it. */
         float eyeUp;
 
@@ -490,6 +492,7 @@ public final class NukePall {
         into.exposure = (float) NukeLight.frameExposure();
         // daylight on matter under the flash: the same one exposure (DESIGN fireball-light §4.1), 1 without a flash or at night
         float daylight = (float) NukeLight.daylight();
+        into.beam = up ? weather * daylight : 0;
         for (int c = 0; c < 3; c++) {
             into.sky[c] *= daylight;
             into.top[c] *= daylight;
@@ -648,15 +651,16 @@ public final class NukePall {
     }
 
     /**
-     * The sun of {@link #light} for the matter engine (its matter is lit as the conventional volumes'): into {@code out}
-     * sun x, y (z = 0), daylight, then sun light r, g, b (linear, white wall facing the sun). Changes no frame.
+     * The sun of {@link #light} for the matter engine: into {@code out} sun x, y (z = 0) and the share of its beam that weather, the
+     * horizon and the frame's exposure leave, 0 without a sun. Its colour and the sky's: {@link ua.zentix.incoming.client.far.Daylight}.
+     * Changes no frame.
      */
     public static void sun(ClientLevel level, Vec3 eye, float partial, float[] out) {
+        double top = litTop(partial);
         Sky s = new Sky();
-        sky(level, eye, partial, litTop(partial), s);
+        sky(level, eye, partial, top, s);
         out[0] = s.sx;
         out[1] = s.sy;
-        out[2] = s.day;
-        System.arraycopy(s.sun, 0, out, 3, 3);
+        out[2] = s.beam;
     }
 }

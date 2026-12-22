@@ -229,6 +229,24 @@ public final class S2C {
         }
     }
 
+    /**
+     * Oil of a knocked-out substation burns: sent to whoever has its chunk when it catches fire, and with the chunk to whoever comes later.
+     *
+     * @param age how long it has been burning, ticks; no more than {@link #KEPT}
+     */
+    public record SubstationFire(net.minecraft.core.BlockPos pos, int age) implements CustomPacketPayload {
+        /** Smoke older than this has gone with the wind, ticks: more need not be told. */
+        public static final int KEPT = 20 * 60 * 5;
+        public static final Type<SubstationFire> TYPE = new Type<>(Incoming.id("substation_fire"));
+        public static final StreamCodec<ByteBuf, SubstationFire> CODEC = StreamCodec.composite(
+                net.minecraft.core.BlockPos.STREAM_CODEC, SubstationFire::pos, ByteBufCodecs.VAR_INT, SubstationFire::age, SubstationFire::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     /** Nearby district went dark (relay click, hum stops) or power returned ({@code on}). */
     public record GridDistrict(Vec3 pos, boolean on) implements CustomPacketPayload {
         public static final Type<GridDistrict> TYPE = new Type<>(Incoming.id("grid_district"));

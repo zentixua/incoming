@@ -54,6 +54,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.BlockSnapshot;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.level.ChunkDataEvent;
+import net.neoforged.neoforge.event.level.ChunkWatchEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.incoming.Incoming;
@@ -69,7 +70,9 @@ import ua.zentix.incoming.grid.Node;
 import ua.zentix.incoming.grid.Outage;
 import ua.zentix.incoming.grid.PowerGrid;
 import ua.zentix.incoming.grid.SubstationBlock;
+import ua.zentix.incoming.grid.Substations;
 import ua.zentix.incoming.grid.block.Unlit;
+import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.BlastModel;
 import ua.zentix.incoming.nuclear.world.NuclearTickets;
@@ -468,6 +471,13 @@ public final class GridGameTests {
                 .thenExecute(() -> {
                     h.assertTrue(clock.maxUnitsPerTick() <= budgetMs, "per tick " + clock.maxUnitsPerTick() + " units by 1 ms with budget " + budgetMs + " ms");
                     h.assertTrue(clock.ticksWorked() > 1, "all the work fit into one tick - the budget has not been verified");
+                    // who comes later learns since when its oil burns: smoke's column stands already
+                    BlockPos at = h.absolutePos(CENTER);
+                    var comer = FuelFireGameTests.Watcher.near(h, Vec3.atCenterOf(at.above(3)), S2C.SubstationFire.class);
+                    Substations.onChunkSent(new ChunkWatchEvent.Sent(comer.player, level.getChunkAt(at), level));
+                    long burns = Blackouts.now(level) - PowerGrid.get(level).downOutage(node.id(), Blackouts.now(level)).orElseThrow().start();
+                    h.assertTrue(burns > 0 && comer.got.equals(List.of(new S2C.SubstationFire(at, (int) Math.min(burns, S2C.SubstationFire.KEPT)))),
+                            "burning for " + burns + " ticks, told " + comer.got);
                     h.assertTrue(Blackouts.restore(level, Vec3.atCenterOf(h.absolutePos(CENTER)), 8) >= 1, "there is nothing to return");
                 })
                 .thenWaitUntil(() -> {

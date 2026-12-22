@@ -8,12 +8,19 @@ layout(binding = 0) uniform usampler3D BL;
 layout(binding = 1) uniform sampler2D M;
 uniform int PASS; layout(binding = 2) uniform sampler2D K;
 uniform vec3 TURF, EYE, SUN, SUNC, SKYC, HOR, LO; uniform float EXPO; uniform vec4 BALL; uniform vec3 BALLC; uniform mat4 RAYS; uniform vec4 PIX;
+// The game's own display (EXPO 0; shown.glsl). Linear light of matter with this share of the frame lost, in the frame's display values as the pall gives them (pall.glsl pallShown).
+vec3 shownLight(vec3 light, float lost) {
+    vec3 c = light / max(lost, 1e-4); c += .15 * max(dot(c, vec3(.2126, .7152, .0722)) - 1., 0.); c = pow(max(c, 0.), vec3(.4545455)); float k = max(max(c.r, c.g), c.b);
+    if (k > .6) c *= (.6 + .4 * (1. - exp(-(k - .6) / .4))) / k;
+    return c * lost;
+}
 float h31(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 vec3 sky(vec3 d) { float s = max(dot(d, SUN), 0.); return mix(HOR, vec3(.62, .8, 1.2) * SKYC, pow(max(d.y, 0.), .5)) + SUNC * (.03 * pow(s, 6.) + .06 * pow(s, 64.) + 6. * smoothstep(.99996, .99999, s)); }
 bool full(ivec3 c) { ivec3 q = c - ivec3(LO), s = textureSize(BL, 0); if (any(lessThan(q, ivec3(0))) || any(greaterThanEqual(q, s))) return c.y < 0; return texelFetch(BL, q, 0).r > 0u; }
 void main() {
     ivec2 q = ivec2(gl_GlobalInvocationID); if (any(greaterThanEqual(vec2(q), PIX.xy))) return;
-    if (PASS == 1) { vec4 m = texelFetch(M, q, 0); vec3 o = imageLoad(C, q).rgb * texelFetch(K, q, 0).r * m.a + m.rgb; o = 1. - exp(-o * EXPO); imageStore(OUT_, ivec2(q.x, q.y), vec4(pow(o, vec3(1. / 2.2)), 1)); return; }
+    if (PASS == 1) { vec4 m = texelFetch(M, q, 0); vec3 o = imageLoad(C, q).rgb * texelFetch(K, q, 0).r * m.a + m.rgb; if (EXPO == 0.) { imageStore(OUT_, q, vec4(shownLight(m.rgb, 1. - m.a) + pow(min(imageLoad(C, q).rgb, 1.), vec3(1. / 2.2)) * m.a * pow(texelFetch(K, q, 0).r, .4545454), 1)); return; }
+        o = 1. - exp(-o * EXPO); imageStore(OUT_, ivec2(q.x, q.y), vec4(pow(o, vec3(1. / 2.2)), 1)); return; }
     vec4 r = RAYS * vec4((vec2(q) + .5) / PIX.xy * 2. - 1., 1, 1); vec3 d = normalize(r.xyz / r.w), n = vec3(0, 1, 0); d += vec3(equal(d, vec3(0))) * 1e-6;
     vec3 inv = 1. / d, o = sky(d); float t = 0., e = 20000.; bool hit = false;
     vec3 hi = LO + vec3(textureSize(BL, 0)), a = (LO - EYE) * inv, b = (hi - EYE) * inv, mn = min(a, b), mx = max(a, b); float t0 = max(max(mn.x, mn.y), max(mn.z, 0.)), t1 = min(mx.x, min(mx.y, mx.z));

@@ -146,7 +146,7 @@ final class Waves {
             place[4 * n] = w.x; place[4 * n + 1] = w.z; place[4 * n + 2] = w.outer; place[4 * n + 3] = w.layer;
             age[4 * n] = (float) (w.ageAt(from)); age[4 * n + 1] = (float) (w.ageAt(until)); n++;
         }
-        for (Ground g : Ground.values()) { kinds[4 * g.ordinal()] = g.matter.r; kinds[4 * g.ordinal() + 1] = g.matter.b; kinds[4 * g.ordinal() + 2] = g == Ground.SNOW || g == Ground.WATER ? 1 : 0; kinds[4 * g.ordinal() + 3] = g == Ground.WATER ? 0 : 1; }
+        for (Ground g : Ground.values()) { kinds[4 * g.ordinal()] = g.red; kinds[4 * g.ordinal() + 1] = g.blue; kinds[4 * g.ordinal() + 2] = g == Ground.SNOW || g == Ground.WATER ? 1 : 0; kinds[4 * g.ordinal() + 3] = g == Ground.WATER ? 0 : 1; }
         GL20C.glUniform4fv(q.at("KIND"), kinds);
         GL20C.glUniform4fv(q.at("WAT"), place); GL20C.glUniform4fv(q.at("WAGE"), age); q.i("WAVES", n);
         int unit = 5; for (int t : new int[]{map, course, large}) { GL13C.glActiveTexture(GL13C.GL_TEXTURE0 + unit++); GL11C.glBindTexture(GL30C.GL_TEXTURE_2D_ARRAY, t); }

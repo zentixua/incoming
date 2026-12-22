@@ -58,6 +58,14 @@ public final class MatterGame {
 
     /** Whether something of this age, s, needs the short steps; {@code wave}: when its blast wave ends. */
     static boolean early(double age, double wave) { return age > -2 * STEP && age < Math.max(EARLY, wave); }
+    /**
+     * Seconds of one step while a strike inside a building throws its matter. In a room of 9 m a whole step takes more out of a cell than it
+     * holds, and the solver makes up the difference: 12 % too much soot for Grad, 26 % for a Shahed-136; in halves all stay within 0.6 % (lab,
+     * scene cell).
+     */
+    static float indoors(double age) { return age > -STEP && age < BIRTH ? STEP / 2 : STEP; }
+    /** Age by which the throw of a charge has slowed down, s. */
+    private static final double BIRTH = .3;
     /** Steps a frame may take before the clock lets the past go. */
     private static final int MOST = 3;
     /** A cloud older than this is not brought back for a joiner, s. */
@@ -420,6 +428,7 @@ public final class MatterGame {
             double t = start + engine.end(); boolean coarse = past && (rough || STRIKES.stream().noneMatch(s -> young(s.age(t, now))));
             engine.law.finest = coarse ? 2 : 0;
             step = coarse || STRIKES.stream().noneMatch(s -> early(s.age(t, now), s.wave == null || s.source.wave() == null ? 0 : s.source.wave().end())) ? 2 * STEP : STEP;
+            if (step == STEP) for (Strike s : STRIKES) if (s.clock == null && indoors(s.age(t, now)) < step && inside(s)) step = STEP / 2;
             if (k > 0 && (slow || !EXACT && System.nanoTime() - began > FULL * 1e6)) break;
             if (!EXACT && k >= most || t + step > now + 1e-6) break;
             List<Release> in = new ArrayList<>();

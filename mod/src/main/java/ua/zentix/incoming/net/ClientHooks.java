@@ -22,6 +22,8 @@ public interface ClientHooks {
 
     default void gridFailure(S2C.GridFailure p) {}
 
+    default void substationFire(S2C.SubstationFire p) {}
+
     default void gridDistrict(S2C.GridDistrict p) {}
 
     /**

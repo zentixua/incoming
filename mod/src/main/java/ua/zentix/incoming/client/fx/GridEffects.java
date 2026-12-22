@@ -46,7 +46,7 @@ public final class GridEffects {
                 }
                 if (t < 40 && t % 2 == 0) sparks(level, pos, rnd, t < 10 ? 6 : 2);
                 // transformer oil ignites after breakdown: smoke and flame light from a cloud model source while the substation is out
-                if (t == 4) FireSmoke.substation(level, BlockPos.containing(pos));
+                if (t == 4) FireSmoke.substation(level, BlockPos.containing(pos), 0);
                 return t < 40;
             }
         });
@@ -74,7 +74,7 @@ public final class GridEffects {
 
     /**
      * Random substation tick near the player: operational — transformer hum; out — burning oil (smoke — {@link FireSmoke#substation},
-     * supplied here for players joining after failure) and occasional arc crackle. Volume follows the source law ({@link Sources}).
+     * which mostly burns already) and occasional arc crackle. Volume follows the source law ({@link Sources}).
      */
     public static void substation(BlockPos pos, boolean powered, boolean spark, float pitch) {
         ClientLevel level = Minecraft.getInstance().level;
@@ -84,7 +84,7 @@ public final class GridEffects {
             Sources.play(ModSounds.GRID_HUM.get(), at, Sources.GRID_HUM, pitch);
             return;
         }
-        FireSmoke.substation(level, pos);
+        FireSmoke.substation(level, pos, 0);
         if (spark) Sources.play(ModSounds.GRID_SPARK.get(), at, Sources.GRID_SPARK, pitch);
     }
 

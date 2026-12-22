@@ -21,6 +21,7 @@ import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.opengl.GL42;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.client.far.Daylight;
 import ua.zentix.incoming.client.far.FarView;
 import ua.zentix.incoming.client.far.Sight;
 import ua.zentix.incoming.client.fx.ClientAir;
@@ -130,16 +131,17 @@ public final class MatterPass {
             if (e == null || e.bricksInUse() == 0) return;
             var target = Minecraft.getInstance().getMainRenderTarget(); int width = FxViews.width(target.width), height = FxViews.height(target.height);
             if (screen == null || screen.width != width || screen.height != height) { if (screen != null) screen.close(); MatterGl.forgetErrors(); screen = new MatterPicture.Screen(width, height); MatterGl.check("a view of " + width + " x " + height); }
-            float[] sun = new float[6], sky = new float[3]; NukePall.sun(level, eye, partial, sun);
-            e.picture.sunShare = sun[3] + sun[4] + sun[5] > 0 ? MatterPicture.SUN_SHARE : 0;                       // no sun in the Nether: no shadow
+            float[] sun = new float[3], light = new float[3], sky = new float[3]; NukePall.sun(level, eye, partial, sun);
+            e.picture.sunShare = sun[2] > 0 ? MatterPicture.SUN_SHARE : 0;                       // no sun in the Nether: no shadow
             Vector3f s = FarView.sky(Minecraft.getInstance().gameRenderer.lightTexture(), level, partial, new Vector3f());
-            for (int c = 0; c < 3; c++) { float lin = (float) Math.pow(Math.max(s.get(c), 0), 2.2); sky[c] = Math.max(lin - sun[3 + c] * Math.max(sun[1], 0), .1f * lin); }
+            float[] whole = new float[3]; for (int c = 0; c < 3; c++) whole[c] = (float) Math.pow(Math.max(s.get(c), 0), 2.2);
+            Daylight.part(sun[1], sun[2], whole, light, sky);
             Vector3f way = new Vector3f(sun[0], sun[1], 0).normalize(); Matrix4f rays = new Matrix4f(viewProjection).invert();
             // the solution, its bricks and the fireballs change by steps; the sun no faster
             if (e != lit || e.time() != litAt) { e.picture.shine(way.x, way.y, way.z, MatterGame.lights(exposure)); lit = e; litAt = e.time(); }
             Sight.Air air = Sight.Air.at(eye.y - ClientAir.now().sea(), Sight.range(level.getRainLevel(partial), level.getThunderLevel(partial)));
             float[] haze = new float[3]; for (int c = 0; c < 3; c++) haze[c] = (float) Math.pow(Math.max(far[c], 0), 2.2);
-            int[] low = new int[3]; int around = OpenAir.around(level, eye, low); float day = 0; for (int c = 0; c < 3; c++) day += (sky[c] + sun[3 + c] * Math.max(sun[1], 0)) / 3;
+            int[] low = new int[3]; int around = OpenAir.around(level, eye, low); float day = 0; for (int c = 0; c < 3; c++) day += (sky[c] + light[c] * Math.max(sun[1], 0)) / 3;
             MatterPicture.Open open = around == 0 ? null : new MatterPicture.Open(around, (float) (low[0] - MatterGame.originX), low[1], (float) (low[2] - MatterGame.originZ),
                     Math.floorMod(low[0], OpenAir.SIZE_XZ), Math.floorMod(low[1], OpenAir.SIZE_Y), Math.floorMod(low[2], OpenAir.SIZE_XZ), day);
             Vector3f a = ray(rays, 0, 0), b = ray(rays, 0, 4f / screen.height);
@@ -150,7 +152,7 @@ public final class MatterPass {
             float[] before = wasEye == null ? null : was.translate((float) (eye.x - wasEye.x), (float) (eye.y - wasEye.y), (float) (eye.z - wasEye.z)).get(new float[16]);
             if (pall != 0) MushroomField.places(eye, partial, PLACES);
             e.picture.draw(new MatterPicture.View((float) (eye.x - MatterGame.originX), (float) eye.y, (float) (eye.z - MatterGame.originZ), rays.get(new float[16]), before, a.angle(b),
-                    new float[]{sun[3] * 1.6f, sun[4] * 1.6f, sun[5] * 1.6f}, sky, new float[]{.62f, .5f, .37f}, new float[]{(float) air.haze(), (float) air.clean(), (float) air.weather(), (float) (1 / Sight.HAZE_HEIGHT)}, haze, fog, moved, frame++ & 1023), new MatterPicture.Behind(scene, glass, glass == 0 ? 0 : scene, 0, open, pall, PLACES), screen);
+                    new float[]{light[0] * 1.6f, light[1] * 1.6f, light[2] * 1.6f}, sky, new float[]{.62f, .5f, .37f}, new float[]{(float) air.haze(), (float) air.clean(), (float) air.weather(), (float) (1 / Sight.HAZE_HEIGHT)}, haze, fog, moved, frame++ & 1023), new MatterPicture.Behind(scene, glass, glass == 0 ? 0 : scene, 0, open, pall, PLACES), screen);
             was.set(viewProjection); wasEye = eye;
             GL42.glMemoryBarrier(GL42.GL_TEXTURE_FETCH_BARRIER_BIT);
             lay();

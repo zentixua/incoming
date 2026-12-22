@@ -278,6 +278,20 @@ class MatterSourceTest {
         assertEquals(0, Buried.of(deep, 0, Ground.SAND, 0, 1).total().matter() - Buried.of(deep, 0, Ground.TURF, 0, 1).total().matter(), 1e-6);
     }
 
+    /** A cloud looks more colourful than its grains: given the colour it should show, dust of soil read grey, and violet in the shade. */
+    @Test
+    void grainsArePalerThanTheCloudTheyMake() {
+        for (Ground g : Ground.values()) {
+            float r = g.matter.r, b = g.matter.b;
+            assertTrue(g.red > 0 && g.red < 1 && g.blue > 0 && g.blue < 1, g + " " + g.red + " " + g.blue);
+            // display ratio to the power 2.2 is the ratio of light, which a thick layer gives by albedo to the power 1.4 to 2
+            double top = Math.max(r, Math.max(g.matter.g, b)), green = Ground.albedo(g.matter.g, top);
+            assertEquals(green, 0.5 * (g.red + g.blue), 0.05, g + ": the engine's green is the mean of red and blue");
+            if (r > b) assertTrue(g.blue / g.red < b / r, g + ": blue over red " + g.blue / g.red + ", shown " + b / r);
+        }
+        assertEquals(Ground.STONE.blue / Ground.STONE.red, 1, 0.12, "stone stays grey");
+    }
+
     @Test
     void packageKnowsNoMinecraft() throws IOException {
         try (var files = Files.list(Path.of("src/main/java/ua/zentix/incoming/client/matter/source"))) {

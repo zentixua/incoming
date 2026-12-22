@@ -30,6 +30,7 @@ public final class IncomingNetwork {
         r.playToClient(S2C.Clatter.TYPE, S2C.Clatter.CODEC, (p, ctx) -> ClientHooks.get().clatter(p));
         r.playToClient(S2C.FuelFire.TYPE, S2C.FuelFire.CODEC, (p, ctx) -> ClientHooks.get().fuelFire(p));
         r.playToClient(S2C.StrikeClouds.TYPE, S2C.StrikeClouds.CODEC, (p, ctx) -> ClientHooks.get().strikeClouds(p));
+        r.playToClient(S2C.SubstationFire.TYPE, S2C.SubstationFire.CODEC, (p, ctx) -> ClientHooks.get().substationFire(p));
         r.playToClient(S2C.GridFailure.TYPE, S2C.GridFailure.CODEC, (p, ctx) -> ClientHooks.get().gridFailure(p));
         r.playToClient(S2C.GridDistrict.TYPE, S2C.GridDistrict.CODEC, (p, ctx) -> ClientHooks.get().gridDistrict(p));
         r.playToClient(S2C.Quake.TYPE, S2C.Quake.CODEC, (p, ctx) -> ClientHooks.get().quake(p));

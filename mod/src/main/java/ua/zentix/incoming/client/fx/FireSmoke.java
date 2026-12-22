@@ -158,10 +158,10 @@ public final class FireSmoke {
     }
 
     /**
-     * Substation failed ({@code GridEffects.failure}; late joiners learn from a nearby block random tick): transformer oil
-     * ({@link #OIL}) burns above it while power is out.
+     * Substation failed ({@code GridEffects.failure}): transformer oil ({@link #OIL}) burns above it while power is out, for {@code age} s
+     * already ({@code S2C.SubstationFire}; a recording without it starts the fire where a nearby block's random tick meets it).
      */
-    public static void substation(ClientLevel level, BlockPos pos) {
+    public static void substation(ClientLevel level, BlockPos pos, double age) {
         if (level != world) {
             reset();
             world = level;
@@ -169,7 +169,7 @@ public final class FireSmoke {
         long key = pos.asLong();
         if (OIL_FIRES.containsKey(key)) return;
         double now = SmokeClock.seconds(0);
-        FireSmoke f = new FireSmoke(OIL, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 1, now);
+        FireSmoke f = new FireSmoke(OIL, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 1, now - age);
         f.burn();
         OIL_FIRES.put(key, f);
     }
