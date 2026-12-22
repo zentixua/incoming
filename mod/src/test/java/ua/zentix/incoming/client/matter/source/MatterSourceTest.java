@@ -1,0 +1,212 @@
+package ua.zentix.incoming.client.matter.source;
+
+import org.junit.jupiter.api.Test;
+import ua.zentix.incoming.client.fx.plume.Motor;
+import ua.zentix.incoming.client.fx.plume.Smoke;
+import ua.zentix.incoming.client.fx.smoke.CloudModel;
+import ua.zentix.incoming.client.fx.smoke.Thermal;
+import ua.zentix.incoming.nuclear.model.FuelPool;
+import ua.zentix.incoming.nuclear.model.SmokeParcels;
+import ua.zentix.incoming.warhead.BuriedBlast;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.ToDoubleFunction;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** Laws of what events put into the air: totals kept over any time steps, growth with yield, no wave dust from stone and water. */
+class MatterSourceTest {
+    private static final double TNT_CARBON = 5 * 0.5 * 12.011 / 227.13;
+
+    /** Every law once, by name. */
+    static Map<String, MatterSource> all(long seed) {
+        Map<String, MatterSource> m = new LinkedHashMap<>();
+        for (Ground g : Ground.values()) {
+            m.put("strike " + g, Burst.of(new Charge(150, 0, FuelPool.Fuel.JP10, 275), g, 0, 177, -177, 0, seed));
+            m.put("buried " + g, Buried.of(new BuriedBlast(2423, 8), TNT_CARBON, g, 0.5, seed));
+            m.put("vented " + g, Buried.of(new BuriedBlast(2423, 16), TNT_CARBON, g, 0.5, seed));
+            m.put("collapse " + g, Collapse.of(g, 400, 8, 9, seed));
+            m.put("launch " + g, launch(g, seed));
+        }
+        m.put("air burst", Burst.of(Charge.bare(9, TNT_CARBON), Ground.SOIL, 60, 0, 0, 0, seed));
+        m.put("water", WaterBurst.of(Charge.bare(50, TNT_CARBON), 0, 20, seed));
+        m.put("deep water", WaterBurst.of(Charge.bare(50, TNT_CARBON), 12, 20, seed));
+        m.put("pool", Fires.pool(FuelPool.of(FuelPool.Fuel.PETROL, 30, 50), seed));
+        m.put("substation", Fires.substation(600, seed));
+        m.put("nuclear wave", NuclearHaze.wave(15, 0, true, 20000, 60));
+        m.put("nuclear fires", NuclearHaze.fires(new SmokeParcels(15, 2000, 0, 4)));
+        return m;
+    }
+
+    /** A solid motor of 20 kg/s climbing away from the ground. */
+    private static MatterSource launch(Ground g, long seed) {
+        Motor motor = new Motor("test", 1, 20, 20, 2300, 2800, 1.22, 0.024, 0.055, Smoke.SALTS, 0.02, 0.3, 0.02, 0.1, 4e6, 0.2);
+        List<Jets.Nozzle> path = new ArrayList<>();
+        for (int i = 0; i <= 20; i++) {
+            double t = i * 0.05;
+            path.add(new Jets.Nozzle(t, 90 * t * t, 1 + 90 * t * t, 0, -Math.sqrt(0.5), -Math.sqrt(0.5), 0, i < 18 ? 1 : 0.5));
+        }
+        return Jets.of(motor, path, g, 0, 0.4, seed);
+    }
+
+    private static final List<ToDoubleFunction<Amounts>> PARTS = List.of(Amounts::soot, Amounts::fine, Amounts::coarse, Amounts::mist, Amounts::grains,
+            Amounts::heat, Amounts::gas, Amounts::pushX, Amounts::pushY, Amounts::pushZ, Amounts::outward);
+
+    private static void same(Amounts want, Amounts got, String what) {
+        for (var part : PARTS) {
+            double w = part.applyAsDouble(want);
+            assertEquals(w, part.applyAsDouble(got), 1e-9 * Math.abs(w) + 1e-9, what);
+        }
+    }
+
+    @Test
+    void anyStepsReleaseTheTotals() {
+        all(7).forEach((name, s) -> {
+            for (double dt : new double[] {0.013, 0.05, 1.7}) {
+                double step = Math.max(dt, s.end() / 3000), from = 0;
+                Amounts sum = Amounts.NONE;
+                while (from < s.end() + step) {
+                    sum = sum.plus(s.released(from, from + step));
+                    from += step;
+                }
+                same(s.total(), sum, name + " at " + step + " s");
+            }
+        });
+    }
+
+    @Test
+    void rateIsTheReleaseOfAShortStep() {
+        for (Emitter e : all(7).get("strike SOIL").emitters()) {
+            double t = e.start() + 0.37 * (e.end() - e.start()), dt = 1e-6 * (e.end() - e.start());
+            same(e.released(t, t + dt).times(1 / dt), e.rate(t + 0.5 * dt), "rate");
+        }
+    }
+
+    @Test
+    void waveOverUniformGroundIsItsTotal() {
+        for (MatterSource s : List.of(all(7).get("strike SOIL"), all(7).get("nuclear wave"))) {
+            GroundWave w = s.wave();
+            assertNotNull(w);
+            for (Ground g : Ground.values()) {
+                Amounts sum = Amounts.NONE;
+                int n = 4000;
+                double lo = w.r()[0], k = Math.pow(w.outer() / lo, 1.0 / n);
+                for (int i = 0; i < n; i++) {
+                    double a = lo * Math.pow(k, i), b = a * k, mid = 0.5 * (a + b), area = Math.PI * (b * b - a * a);
+                    for (int j = 0; j < 3; j++) {
+                        double cut = w.arrival()[0] + w.end() * 0.2;
+                        sum = sum.plus(w.lifted(g, mid, j == 0 ? 0 : j == 1 ? cut : 2 * cut, j == 0 ? cut : j == 1 ? 2 * cut : 2 * w.end()).times(area));
+                    }
+                }
+                for (var part : PARTS) assertEquals(part.applyAsDouble(w.total(g)), part.applyAsDouble(sum), 2e-3 * part.applyAsDouble(w.total(g)) + 1e-9, g.name());
+            }
+        }
+    }
+
+    @Test
+    void stoneAndWaterGiveNoWaveDustAndSandTheMost() {
+        double last = Double.MAX_VALUE;
+        for (Ground g : List.of(Ground.SAND, Ground.SOIL, Ground.TURF)) {
+            double dust = wave(150, g).matter();
+            assertTrue(dust > 0 && dust < last, g + ": " + dust + " m² under " + last);
+            last = dust;
+        }
+        assertTrue(wave(150, Ground.TURF).matter() < 0.2 * wave(150, Ground.SAND).matter(), "little from grass");
+        for (Ground g : List.of(Ground.STONE, Ground.WATER, Ground.BRICK, Ground.WOOD, Ground.TOWN)) assertEquals(0, wave(150, g).matter(), g.name());
+        MatterSource nuke = all(1).get("nuclear wave");
+        for (Ground g : List.of(Ground.STONE, Ground.WATER)) assertEquals(0, nuke.wave().total(g).matter(), g.name());
+        assertTrue(nuke.wave().total(Ground.TOWN).matter() > 0, "destroyed buildings give dust");
+        assertTrue(nuke.wave().outer() > 1500, "dust out to kilometres: " + nuke.wave().outer());
+        assertEquals(0, WaterBurst.of(Charge.bare(50, TNT_CARBON), 0, 20, 1).total().fine());
+    }
+
+    private static Amounts wave(double tnt, Ground g) {
+        return Burst.of(Charge.bare(tnt, 0), g, 0, 0, 0, 0, 1).wave().total(g);
+    }
+
+    @Test
+    void everythingGrowsWithYield() {
+        for (Ground g : Ground.values()) {
+            Amounts last = Amounts.NONE;
+            double wave = 0;
+            for (double tnt : new double[] {3, 6.4, 20, 50, 150, 450, 2400}) {
+                MatterSource s = Burst.of(new Charge(tnt, TNT_CARBON, FuelPool.Fuel.PETROL, tnt), g, 0, 0, 0, 0, 3);
+                Amounts a = s.total();
+                for (var part : List.<ToDoubleFunction<Amounts>>of(Amounts::soot, Amounts::fine, Amounts::coarse, Amounts::mist, Amounts::grains, Amounts::heat, Amounts::gas, Amounts::outward))
+                    assertTrue(part.applyAsDouble(a) >= part.applyAsDouble(last), g + " " + tnt);
+                assertTrue(a.matter() > last.matter() && a.heat() > last.heat(), g + " " + tnt);
+                double w = s.wave().total(g).matter();
+                assertTrue(w >= wave, g + " wave " + tnt);
+                wave = w;
+                last = a;
+            }
+        }
+        double haze = 0;
+        for (double kt : new double[] {1, 15, 100, 475}) {
+            double m = NuclearHaze.wave(kt, 0, true, 20000, 50).wave().total(Ground.SOIL).matter();
+            assertTrue(m > haze, "nuclear wave " + kt);
+            haze = m;
+        }
+    }
+
+    @Test
+    void sameEventSameSource() {
+        Map<String, MatterSource> a = all(42), b = all(42), other = all(43);
+        a.forEach((name, s) -> assertEquals(s.emitters(), b.get(name).emitters(), name));
+        assertNotEquals(a.get("strike SOIL").emitters(), other.get("strike SOIL").emitters());
+        // the seed moves matter about, never makes it
+        a.forEach((name, s) -> {
+            Amounts x = s.total(), y = other.get(name).total();
+            assertEquals(x.matter(), y.matter(), 1e-9 * x.matter(), name);
+            assertEquals(x.heat(), y.heat(), 1e-9 * x.heat(), name);
+        });
+    }
+
+    @Test
+    void heatIsWhatTheLawsOfTheCloudLeaveInTheAir() {
+        Amounts a = Burst.of(new Charge(50, TNT_CARBON, FuelPool.Fuel.PETROL, 30), Ground.SOIL, 0, 0, 0, 0, 1).total();
+        double joules = 50 * CloudModel.HE_HEAT + 22.5 * 43.4e6 * (1 - CloudModel.RADIANT);
+        assertEquals(Thermal.buoyancy(joules), a.heat(), 1e-6 * a.heat());
+        // hot gas is lighter than nothing nowhere: buoyancy over the volume it makes stays under g
+        all(5).forEach((name, s) -> {
+            for (Emitter e : s.emitters()) if (e.total().heat() > 0) assertTrue(e.total().heat() <= e.total().gas() * Grains.G * (1 + 1e-9), name);
+        });
+    }
+
+    @Test
+    void hangingAndFallingDustAreToldApart() {
+        assertTrue(Grains.MIX_FINE > 0.95 * (Grains.MIX_FINE + Grains.MIX_COARSE), "a mixture's extinction hangs");
+        assertEquals(0.95, Grains.COARSE_SETTLE, 0.1);
+        MatterSource shaft = Buried.of(new BuriedBlast(2423, 16), TNT_CARBON, Ground.STONE, 0.5, 1);
+        assertEquals(0, shaft.total().grains(), "held in: nothing thrown");
+        assertEquals(MatterSource.NONE, Burst.of(Charge.bare(0, 0), Ground.SOIL, 0, 0, 0, 0, 1));
+    }
+
+    @Test
+    void unevennessKeepsItsRangeAndMean() {
+        double sum = 0, lo = 9, hi = 0;
+        int n = 20000;
+        for (int i = 0; i < n; i++) {
+            double y = 1 - 2 * (i + 0.5) / n, r = Math.sqrt(1 - y * y), a = i * Math.PI * (3 - Math.sqrt(5)), w = Unevenness.weight(0.5, i % 40, r * Math.cos(a), y, r * Math.sin(a));
+            sum += w;
+            lo = Math.min(lo, w);
+            hi = Math.max(hi, w);
+        }
+        assertTrue(lo >= 0.5 && hi <= 2 && hi > 1.4, lo + " " + hi);
+        assertEquals(1, sum / n, 0.15);
+        assertEquals(1, Unevenness.weight(0, 3, 1, 0, 0));
+    }
+
+    @Test
+    void packageKnowsNoMinecraft() throws IOException {
+        try (var files = Files.list(Path.of("src/main/java/ua/zentix/incoming/client/matter/source"))) {
+            for (Path p : files.toList()) assertFalse(Files.readString(p).contains("net.minecraft"), p.toString());
+        }
+    }
+}
