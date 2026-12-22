@@ -128,6 +128,8 @@ In the game (`INCOMING_MATTER=exact`, 512 bricks, CPU renderer; m² of extinctio
 - closed house: soot, dust and mist in the room 0 from 0 to 10 s, with up to 1080 m² at its wall;
 - open door: 20 m² in the room of 384 m³ after 1 s, 60 after 4 s, 56 after 10 s;
 - wall broken at 6 s: 0 before, 0.007 m² at 7 s, 1.2 at 14 s: the smoke comes in only as fast as air passes the hole;
+- pit 6 m deep downwind of a missile on dry earth: dust stands in it from the first second, 200-330 m² in 720 m³ to 9 s
+  (0.28-0.45 1/m), while the air over it swings between 0.45 and 2.0 1/m;
 - hill 20 m high: 77 m² before it after 1 s, no soot behind it at any time;
 - a joiner's cloud 30 s old is the live one; at 45 s its middle is 117.2 m high against 115.5, totals within 0.3 %.
 
