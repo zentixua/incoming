@@ -112,18 +112,16 @@ def main():
     for grid in (True, False):
         target(len(cases), 1, [(g.GL_RGBA32F, g.GL_RGBA)])
         g.glUseProgram(program)
-        for unit, name in ((0, "Sampler1"), (1, "Sampler5"), (2, "Sampler9"), (3, "Sampler10"), (4, "Sampler11")):
+        for unit, name in ((0, "Sampler1"), (4, "Sampler11")):
             g.glActiveTexture(g.GL_TEXTURE0 + unit)
             g.glBindTexture(g.GL_TEXTURE_2D, empty)
             g.glUniform1i(loc(program, name), unit)
         g.glActiveTexture(g.GL_TEXTURE0 + 14)
         g.glBindTexture(g.GL_TEXTURE_2D, sums)
         g.glUniform1i(loc(program, "HeroFront"), 14)
-        g.glActiveTexture(g.GL_TEXTURE0 + 13)
-        g.glBindTexture(g.GL_TEXTURE_3D, 0)
-        g.glUniform1i(loc(program, "PallOpen"), 13)
         # a frame of strike smoke alone: the light frame's ambient (w 1), no pall or mushrooms
         g.glUniform4f(loc(program, "PallAmbient"), 0.5, 0.5, 0.5, 1.0)
+        g.glUniformMatrix4fv(loc(program, "PallViewProj"), 1, True, vp)
         g.glUniform4f(loc(program, "HeroFrontF"), CELL, NEAR, FAR, 1.0 if grid else 0.0)
         g.glUniform2f(loc(program, "HeroFrontFrame"), FRAME_W, FRAME_H)
         for i, (_, p, _) in enumerate(cases):
