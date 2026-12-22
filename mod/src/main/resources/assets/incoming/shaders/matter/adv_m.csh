@@ -39,9 +39,15 @@ vec4 lean(vec4 r, vec4 a, vec4 b) {
     vec4 x = r - a, y = b - r, z = x + y;
     return mix(vec4(0), 2. * x * y / (z + vec4(equal(z, vec4(0)))), greaterThan(x * y, vec4(0)));
 }
+// Beyond the side of the level the coarser cell holds another body of air than a room apart does: nothing passes there.
+bool apart(ivec3 q) {
+    ivec3 n = q; int b = bi;
+    return !find(b, n) && (int(texelFetch(A, tex(bi, q), 0).w * 255. + .5) & 1) == 0;
+}
 mat2x4 flux(ivec3 q) {                        // through the low face of q along AX, positive upward
     float d = clamp(uAt(q)[AX] * k[AX], -6., 6.);
     if (openAt(q, AX) <= 0. || d == 0.) return mat2x4(0);
+    if (q[AX] == 0 && apart(q - E) || q[AX] == 16 && apart(q)) return mat2x4(0);
     float sg = sign(d), left = abs(d); mat2x4 fl = mat2x4(0);
     ivec3 st = d > 0. ? -E : E, i = d > 0. ? q - E : q;
     for (int n = 0; n < 7 && left > 1e-5; n++) {
