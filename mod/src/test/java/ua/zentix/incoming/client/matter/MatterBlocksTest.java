@@ -95,4 +95,35 @@ class MatterBlocksTest {
         assertEquals(0, Release.indoors(open, blocks((x, y, z) -> false), .5, 0, .5, pent));
         assertEquals(60, open.getFirst().amounts().gas()); assertFalse(open.getFirst().roofed());
     }
+
+    /** Most cells are settled by the lowest and highest column under them: the bytes are those of summing every column of every cell. */
+    @Test
+    void theEstimateIsTheSumOverItsColumns() {
+        java.util.Random r = new java.util.Random(4);
+        for (int round = 0; round < 40; round++) {
+            int l = r.nextInt(MatterGrid.LEVELS), rough = r.nextInt(30), by = r.nextInt(3) - 1, seed = r.nextInt(); float s = MatterGrid.ACROSS[l], t = MatterGrid.UP[l];
+            java.util.function.IntBinaryOperator top = (x, z) -> (int) (by * 16 * t + 5 + rough * Math.sin(x * .7 + seed) * Math.cos(z * .3));
+            ByteBuffer out = ByteBuffer.allocateDirect(18 * 18 * 18 * 4).order(java.nio.ByteOrder.nativeOrder()); GameBlocks.estimate(l, 1, by, -2, top, null, out);
+            int k = (int) Math.clamp(s, 1, 4);
+            for (int z = 0; z < 18; z++) for (int y = 0; y < 18; y++) for (int x = 0; x < 18; x++) {
+                float low = (by * 16 + y - 1) * t, ox = 0, oy = 0, oz = 0, w = 0;
+                for (int j = 0; j < k; j++) for (int i = 0; i < k; i++) {
+                    int here = column(top, s, k, x, z, i, j); float f = share(low, t, here);
+                    w += f; if (here <= low - Math.min(t, 1) * .5f) oy++;
+                    if (i == 0) ox += Math.min(f, share(low, t, column(top, s, k, x, z, -1, j)));
+                    if (j == 0) oz += Math.min(f, share(low, t, column(top, s, k, x, z, i, -1)));
+                }
+                int at = ((z * 18 + y) * 18 + x) * 4; String where = "level " + l + " cell " + x + " " + y + " " + z;
+                assertEquals((byte) Math.round(ox / k * 255), out.get(at), where); assertEquals((byte) Math.round(oy / (k * k) * 255), out.get(at + 1), where);
+                assertEquals((byte) Math.round(oz / k * 255), out.get(at + 2), where); assertEquals(MatterBlocks.air(w / (k * k)), out.get(at + 3), where);
+            }
+        }
+    }
+
+    private static float share(float low, float t, int top) { return Math.clamp((low + t - top) / t, 0, 1); }
+
+    /** Surface of sample (i, j) of the column of cells (x, z) of brick (1, -2), as the estimate takes it. */
+    private static int column(java.util.function.IntBinaryOperator top, float s, int k, int x, int z, int i, int j) {
+        return top.applyAsInt((int) Math.floor((16 - 2 + ((x + 1) * k + i + .5f) / k) * s), (int) Math.floor((-32 - 2 + ((z + 1) * k + j + .5f) / k) * s));
+    }
 }

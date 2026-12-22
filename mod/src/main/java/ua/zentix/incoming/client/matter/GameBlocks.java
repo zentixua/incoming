@@ -222,18 +222,26 @@ final class GameBlocks implements MatterBlocks {
         for (int z = 0; z < n; z++) for (int x = 0; x < n; x++) h[z * n + x] = top.applyAsInt((int) Math.floor((bx * 16 - 2 + (x + .5f) / k) * s), (int) Math.floor((bz * 16 - 2 + (z + .5f) / k) * s));
         boolean[] in = new boolean[open == null ? 0 : 19 * 19 * 19];
         for (int i = 0; i < in.length; i++) in[i] = open.at((int) Math.floor((bx * 16 - 1.5f + i % 19) * s), (int) Math.floor((by * 16 - 1.5f + i / 19 % 19) * t), (int) Math.floor((bz * 16 - 1.5f + i / 361) * s));
-        for (int z = 0; z < 18; z++) for (int y = 0; y < 18; y++) for (int x = 0; x < 18; x++) {
-            float low = (by * 16 + y - 1) * t, ox = 0, oy = 0, oz = 0, w = 0;
-            for (int j = 0; j < k; j++) for (int i = 0; i < k; i++) {
-                int q = ((z + 1) * k + j) * n + (x + 1) * k + i; float f = Math.clamp((low + t - h[q]) / t, 0, 1);
-                w += f; if (h[q] <= low - Math.min(t, 1) * .5f) oy++;
-                if (i == 0) ox += Math.min(f, Math.clamp((low + t - h[q - 1]) / t, 0, 1));
-                if (j == 0) oz += Math.min(f, Math.clamp((low + t - h[q - n]) / t, 0, 1));
+        for (int z = 0; z < 18; z++) for (int x = 0; x < 18; x++) {
+            // the surface under a cell and beside it: over all of it the cell is open, under all of it shut
+            int least = Integer.MAX_VALUE, most = Integer.MIN_VALUE;
+            for (int j = -1; j < k; j++) for (int i = -1; i < k; i++) { int v = h[((z + 1) * k + j) * n + (x + 1) * k + i]; least = Math.min(least, v); most = Math.max(most, v); }
+            for (int y = 0; y < 18; y++) {
+                float low = (by * 16 + y - 1) * t, ox = 0, oy = 0, oz = 0, w = 0;
+                if (most <= low - Math.min(t, 1) * .5f) { out.putInt(((z * 18 + y) * 18 + x) * 4, -1); continue; }
+                if (least < low + t) {
+                    for (int j = 0; j < k; j++) for (int i = 0; i < k; i++) {
+                        int q = ((z + 1) * k + j) * n + (x + 1) * k + i; float f = Math.clamp((low + t - h[q]) / t, 0, 1);
+                        w += f; if (h[q] <= low - Math.min(t, 1) * .5f) oy++;
+                        if (i == 0) ox += Math.min(f, Math.clamp((low + t - h[q - 1]) / t, 0, 1));
+                        if (j == 0) oz += Math.min(f, Math.clamp((low + t - h[q - n]) / t, 0, 1));
+                    }
+                    ox /= k; oy /= k * k; oz /= k; w /= k * k;
+                }
+                int c = ((z + 1) * 19 + y + 1) * 19 + x + 1;
+                if (in.length > 0 && in[c]) { w = 1; if (in[c - 1]) ox = 1; if (in[c - 19]) oy = 1; if (in[c - 361]) oz = 1; }
+                put(out, ((z * 18 + y) * 18 + x) * 4, ox, oy, oz, w);
             }
-            ox /= k; oy /= k * k; oz /= k; w /= k * k;
-            int c = ((z + 1) * 19 + y + 1) * 19 + x + 1;
-            if (in.length > 0 && in[c]) { w = 1; if (in[c - 1]) ox = 1; if (in[c - 19]) oy = 1; if (in[c - 361]) oz = 1; }
-            put(out, ((z * 18 + y) * 18 + x) * 4, ox, oy, oz, w);
         }
     }
 
