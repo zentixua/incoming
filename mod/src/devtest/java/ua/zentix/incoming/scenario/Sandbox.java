@@ -304,7 +304,12 @@ final class Sandbox {
             if (!EXACT_MATTER) return;
             if (drawn != served) { served = drawn; ranOn = 0; }
             // a frame of clouds may take minutes; one that never comes (a loading screen) is not waited for
-            if (++ranOn > TICKS_A_FRAME) for (int i = 0; drawn == served && i < (ua.zentix.incoming.client.matter.MatterGame.stepping ? 60000 : 200); i++) java.util.concurrent.locks.LockSupport.parkNanos(10_000_000L);
+            if (++ranOn <= TICKS_A_FRAME) return;
+            for (int i = 0; drawn == served && i < (ua.zentix.incoming.client.matter.MatterGame.stepping ? 60000 : 200); i++) java.util.concurrent.locks.LockSupport.parkNanos(10_000_000L);
+            // nor does it catch up afterwards
+            try {
+                var next = net.minecraft.server.MinecraftServer.class.getDeclaredField("nextTickTimeNanos"); next.setAccessible(true); next.setLong(e.getServer(), net.minecraft.Util.getNanos() + 50_000_000L);
+            } catch (ReflectiveOperationException x) { throw new IllegalStateException(x); }
         });
         NeoForge.EVENT_BUS.addListener(this::onTick);
         NeoForge.EVENT_BUS.addListener(this::onFrame);
