@@ -292,6 +292,10 @@ final class Sandbox {
 
     Sandbox() {
         NeoForge.EVENT_BUS.addListener(this::onScreen);
+        // the matter engine takes every step on the CPU: a server that ran on would count the wait as a jump of the clouds' time
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Pre e) -> {
+            for (int i = 0; i < 12000 && ua.zentix.incoming.client.matter.MatterGame.stepping; i++) java.util.concurrent.locks.LockSupport.parkNanos(10_000_000L);
+        });
         NeoForge.EVENT_BUS.addListener(this::onTick);
         NeoForge.EVENT_BUS.addListener(this::onFrame);
         NeoForge.EVENT_BUS.addListener(this::onCommands);

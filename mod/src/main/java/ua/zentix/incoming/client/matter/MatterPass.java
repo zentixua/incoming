@@ -18,10 +18,11 @@ import org.lwjgl.opengl.GL42;
 import org.lwjgl.opengl.GL43;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.far.FarView;
+import ua.zentix.incoming.client.far.Sight;
+import ua.zentix.incoming.client.fx.ClientAir;
 import ua.zentix.incoming.client.nuclear.NukePall;
 
 import java.util.Arrays;
-import java.util.List;
 import java.util.Locale;
 
 /** The matter engine's pass in the effects layer: steps it to the frame, marches it at half resolution, lays it over the frame. */
@@ -32,19 +33,25 @@ public final class MatterPass {
     private static int composite, vao, frame;
     private static long second, last;
     private static MatterPicture.Screen screen;
+    private static MatterEngine lit;
+    private static double litAt;
     /** Last frame's camera: its projection and its eye. */
     private static final Matrix4f was = new Matrix4f();
     private static Vec3 wasEye;
     /** 3D, buffer and image units the engine binds. */
-    private static final int VOLUMES = 11, FLATS = 4, IMAGES = 3, BUFFERS = 7;
+    private static final int VOLUMES = 11, FLATS = 7, IMAGES = 3, BUFFERS = 7;
 
     /** The engine cannot run here. */
     static boolean failed() { return failed; }
 
     public static boolean wants() { return !failed && MatterGame.wants(); }
 
-    /** @param scene world distance behind each pixel ({@code SceneDepth}) */
-    public static void draw(ClientLevel level, int scene, Matrix4f viewProjection, Vec3 eye, float partial) {
+    /**
+     * @param scene world distance behind each pixel, of the nearest see-through surface in green ({@code SceneDepth})
+     * @param glass light and transmittance of that surface, 0 where the frame has none
+     * @param far   colour of the world's fog: what distance fades to
+     */
+    public static void draw(ClientLevel level, int scene, int glass, Matrix4f viewProjection, Vec3 eye, float partial, float[] far) {
         if (failed || scene < 0) return;
         if (!GL.getCapabilities().OpenGL43) { failed = true; Incoming.LOG.warn("[matter] needs OpenGL 4.3"); return; }
         int unit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE), program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM), unpack = GL11.glGetInteger(GL11.GL_UNPACK_ALIGNMENT);
@@ -64,14 +71,17 @@ public final class MatterPass {
             Vector3f s = FarView.sky(Minecraft.getInstance().gameRenderer.lightTexture(), level, partial, new Vector3f());
             for (int c = 0; c < 3; c++) { float lin = (float) Math.pow(Math.max(s.get(c), 0), 2.2); sky[c] = Math.max(lin - sun[3 + c] * Math.max(sun[1], 0), .1f * lin); }
             Vector3f way = new Vector3f(sun[0], sun[1], 0).normalize(); Matrix4f rays = new Matrix4f(viewProjection).invert();
-            e.picture.shine(way.x, way.y, way.z, List.of());
+            // the solution, its bricks and the fireballs change by steps; the sun no faster
+            if (e != lit || e.time() != litAt) { e.picture.shine(way.x, way.y, way.z, MatterGame.lights()); lit = e; litAt = e.time(); }
+            Sight.Air air = Sight.Air.at(eye.y - ClientAir.now().sea(), Sight.range(level.getRainLevel(partial), level.getThunderLevel(partial)));
+            float[] haze = new float[3]; for (int c = 0; c < 3; c++) haze[c] = (float) Math.pow(Math.max(far[c], 0), 2.2);
             Vector3f a = ray(rays, 0, 0), b = ray(rays, 0, 4f / screen.height);
             // a jump of the eye leaves nothing of the past to use
             if (wasEye != null && wasEye.distanceToSqr(eye) > 64) wasEye = null;
             float[] before = wasEye == null ? null : was.translate((float) (eye.x - wasEye.x), (float) (eye.y - wasEye.y), (float) (eye.z - wasEye.z)).get(new float[16]);
             long time = System.nanoTime(); float seconds = Math.clamp((time - last) / 1e9f, 0, 1); last = time;
             e.picture.draw(new MatterPicture.View((float) (eye.x - MatterGame.originX), (float) eye.y, (float) (eye.z - MatterGame.originZ), rays.get(new float[16]), before, a.angle(b),
-                    new float[]{sun[3] * 1.6f, sun[4] * 1.6f, sun[5] * 1.6f}, sky, new float[]{.62f, .5f, .37f}, new float[]{1e-4f, 2e-5f, 0, 1 / 1200f}, sky, seconds, frame++ & 1023), scene, screen);
+                    new float[]{sun[3] * 1.6f, sun[4] * 1.6f, sun[5] * 1.6f}, sky, new float[]{.62f, .5f, .37f}, new float[]{(float) air.haze(), (float) air.clean(), (float) air.weather(), (float) (1 / Sight.HAZE_HEIGHT)}, haze, seconds, frame++ & 1023), new MatterPicture.Behind(scene, glass, glass == 0 ? 0 : scene, 0), screen);
             was.set(viewProjection); wasEye = eye;
             GL42.glMemoryBarrier(GL42.GL_TEXTURE_FETCH_BARRIER_BIT);
             lay();

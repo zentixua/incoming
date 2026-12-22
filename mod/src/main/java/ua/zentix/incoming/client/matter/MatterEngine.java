@@ -138,12 +138,15 @@ public final class MatterEngine {
     /** The eye chooses the finest level kept at a distance; it never changes the flow otherwise. */
     public void eye(float x, float y, float z) { eyeX = x; eyeY = y; eyeZ = z; }
 
-    /** How much coarser than {@link Law#angle} everything is kept, so that the bricks suffice: 1 with room to spare. */
+    /** How much coarser than {@link Law#angle} everything is kept, so that the bricks suffice; finer while a few clouds leave most of them unused. */
     private float tight = 1;
 
     private void budget() {
         float free = (float) grid.freeSlots() / grid.slots;
-        if (free < .25f) tight = Math.min(tight * (free < .15f ? 1.12f : 1.04f), 64); else if (free > .45f) tight = Math.max(tight * .985f, 1);
+        if (free < .25f) tight = Math.min(tight * (free < .15f ? 1.12f : 1.04f), 64);
+        else if (tight > 1) { if (free > .45f) tight = Math.max(tight * .985f, 1); }
+        else if (free > .8f) tight = Math.max(tight * .97f, .4f);
+        else if (free < .65f) tight = Math.min(tight * 1.03f, 1);
     }
 
     public float tight() { return tight; }
@@ -200,17 +203,33 @@ public final class MatterEngine {
 
     private static int floor(float v) { return (int) Math.floor(v); }
 
+    /** Bricks solved a step at most while violent moments are cut into parts, and the most parts. */
+    private static final int WORK = 900, PARTS = 6;
+    /** What a source could not give within the parts its step had: given in the next steps, so a crowded sky never costs more and loses nothing. */
+    private List<Release> owed = new ArrayList<>();
+
     /** Moves everything {@code dt} on, with what the causes give meanwhile. Violent moments are cut into shorter steps. */
     public void step(float dt, List<Release> now) {
-        double hard = topSpeed * dt / 4;                        // the fastest gas crosses at most about four of the finest cells a step
-        for (Release r : now) {
-            ua.zentix.incoming.client.matter.source.Amounts a = r.amounts();
-            double push = Math.max(Math.abs(a.outward()), Math.sqrt(a.pushX() * a.pushX() + a.pushY() * a.pushY() + a.pushZ() * a.pushZ()));
-            hard = Math.max(hard, Math.max(a.gas() / (.12 * r.volume()), push / r.volume() * dt / 4));
+        int fine = 0; while (fine < 4 && grid.levels.get(fine).isEmpty()) fine++;
+        double hard = topSpeed * dt / (4 * Math.max(MatterGrid.ACROSS[fine], 1));   // the fastest gas crosses at most about four of the finest cells a step
+        if (!owed.isEmpty()) { now = new ArrayList<>(now); now.addAll(owed); owed = new ArrayList<>(); }
+        double[] parts = new double[now.size()];
+        for (int i = 0; i < parts.length; i++) hard = Math.max(hard, parts[i] = parts(now.get(i), dt));
+        int n = (int) Math.clamp(Math.ceil(hard), 1, Math.clamp(WORK / Math.max(grid.slots - grid.freeSlots(), 1), 1, PARTS));
+        List<Release> part = new ArrayList<>();
+        for (int i = 0; i < parts.length; i++) {
+            Release r = now.get(i); int need = (int) Math.clamp(Math.ceil(parts[i]), 1, PARTS);
+            if (need <= n) { part.add(n == 1 ? r : r.times(1. / n)); continue; }
+            part.add(r.times(1. / need)); owed.add(r.times(1 - (double) n / need));
         }
-        int n = (int) Math.clamp(Math.ceil(hard), 1, 6);
-        if (n > 1) { List<Release> part = new ArrayList<>(); for (Release r : now) part.add(r.times(1. / n)); now = part; }
-        for (int i = 0; i < n; i++) advance(dt / n, now);
+        for (int i = 0; i < n; i++) advance(dt / n, part);
+    }
+
+    /** Parts a step needs for a release: gas fills at most an eighth of its cells, its push carries the air at most four metres. */
+    private double parts(Release r, float dt) {
+        int l = levelFor(r); double volume = Math.max(r.volume(), 8 * MatterGrid.ACROSS[l] * MatterGrid.ACROSS[l] * MatterGrid.UP[l]);
+        var a = r.amounts(); double push = Math.max(Math.abs(a.outward()), Math.sqrt(a.pushX() * a.pushX() + a.pushY() * a.pushY() + a.pushZ() * a.pushZ()));
+        return Math.max(a.gas() / (.12 * volume), push / volume * dt / (4 * Math.max(MatterGrid.ACROSS[l], 1)));
     }
 
     private void advance(float dt, List<Release> now) {
@@ -256,7 +275,7 @@ public final class MatterEngine {
         pressure();
         if (cost != null) { GL11C.glFinish(); cost.merge("pressure", (System.nanoTime() - t0) / 1e6, Double::sum); }
         average(u, 1); aprons(u, 1);
-        picture.carry(dt);
+        picture.carry(dt, waves);
         measure();
         steps++; time += dt;
     }
@@ -359,6 +378,18 @@ public final class MatterEngine {
             picture.born(n);
         }
         grid.settle();
+    }
+
+    /** The lab's saved bricks; their content is loaded by the caller. */
+    void restore(List<Brick> all) {
+        grid.restore(all); total = 0;
+        for (int l = 0; l < MatterGrid.LEVELS; l++) { offset[l] = total; count[l] = grid.levels.get(l).size(); total += count[l]; }
+        pagesAt = new int[grid.slots]; pagesUsed = 0; java.util.Arrays.fill(pageOld, (short) 0);
+        for (Brick b : all) {
+            int l = b.level, x = b.x - low[3 * l], y = b.y - low[3 * l + 1], z = b.z - low[3 * l + 2];
+            if (x < 0 || y < 0 || z < 0 || x >= PAGE_X || y >= PAGE_Y || z >= PAGE_Z) continue;
+            int at = b.x & 63 | (b.y & 31) << 6 | ((b.z & 63) + 64 * l) << 11; pagesAt[pagesUsed++] = at; pageOld[at] = (short) (b.slot + 1);
+        }
     }
 
     private int[] pagesAt = {};

@@ -42,7 +42,7 @@ public final class MatterLab {
     static float[] norm(float x, float y, float z) { float l = (float) Math.sqrt(x * x + y * y + z * z); return new float[]{x / l, y / l, z / l}; }
 
     final MatterEngine engine; final LabWorld world; final File out;
-    int width = 960, height = 540, program, colour, dist, image, blocks, frames = 8;
+    int width = 960, height = 540, program, colour, dist, image, blocks, frames = 8; boolean relight; float flat;
     MatterPicture.Screen screen; Light light = Light.DAY; MatterPicture.Ball ball;
     /** Albedo of the ground. */
     float[] turf = {.12f, .19f, .055f};
@@ -70,10 +70,10 @@ public final class MatterLab {
         GL11C.glTexParameteri(GL11C.GL_TEXTURE_2D, GL11C.GL_TEXTURE_MIN_FILTER, GL11C.GL_LINEAR); GL11C.glTexParameteri(GL11C.GL_TEXTURE_2D, GL11C.GL_TEXTURE_MAG_FILTER, GL11C.GL_LINEAR); return t;
     }
 
-    /** Eye, point it looks at, field of view: a still picture gathered over {@link #frames}. */
+    /** Eye, point it looks at, field of view: a still picture of still matter gathered over {@link #frames}. */
     BufferedImage shoot(float ex, float ey, float ez, float tx, float ty, float tz, float fov) {
         screen().forget(); BufferedImage i = null;
-        float[] none = null; for (int k = 0; k < frames; k++) i = frame(new float[]{ex, ey, ez, tx, ty, tz, fov}, k == 0 ? none : new float[]{ex, ey, ez, tx, ty, tz, fov}, k, 1 / 60f, k == frames - 1);
+        float[] none = null; for (int k = 0; k < frames; k++) i = frame(new float[]{ex, ey, ez, tx, ty, tz, fov}, k == 0 ? none : new float[]{ex, ey, ez, tx, ty, tz, fov}, k, 0, k == frames - 1);
         sheet.add(i); return i;
     }
 
@@ -89,9 +89,11 @@ public final class MatterLab {
         screen(); float ex = c[0], ey = c[1], ez = c[2];
         float[] r = clip(c).invert().get(new float[16]), before = was == null ? null : clip(was).translate(c[0] - was[0], c[1] - was[1], c[2] - was[2]).get(new float[16]);
         scene(0, ex, ey, ez, r);
-        if (was == null) engine.picture.shine(light.to[0], light.to[1], light.to[2], ball == null ? List.of() : List.of(ball));
+        if (flat > 0) { float[] d = new float[width * height]; java.util.Arrays.fill(d, flat); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, dist); GL11C.glTexSubImage2D(GL11C.GL_TEXTURE_2D, 0, 0, 0, width, height, GL11C.GL_RED, GL11C.GL_FLOAT, d); }
+        if (was == null || relight) engine.picture.shine(light.to[0], light.to[1], light.to[2], ball == null ? List.of() : List.of(ball));
         engine.picture.draw(new MatterPicture.View(ex, ey, ez, r, before, (float) (2 * Math.tan(Math.toRadians(c[6] / 2)) / (height / 2.)), light.sun, light.sky, new float[]{.62f, .5f, .37f},
-                new float[]{1e-4f, 2e-5f, 0, 1 / 1200f}, light.horizon, seconds, n), dist, screen);
+                new float[]{1e-4f, 2e-5f, 0, 1 / 1200f}, light.horizon, seconds, n), new MatterPicture.Behind(dist, 0, 0, 0), screen);
+        if (flat > 0) return null;
         if (!read) return null;
         scene(1, ex, ey, ez, r);
         ByteBuffer b = BufferUtils.createByteBuffer(width * height * 4); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, image); GL11C.glPixelStorei(GL11C.GL_PACK_ALIGNMENT, 1);
@@ -130,6 +132,6 @@ public final class MatterLab {
         File out = new File(args[1]); out.mkdirs();
         java.util.Map<String, String> set = new java.util.HashMap<>(); for (int i = 2; i < args.length; i++) set.put(args[i].split("=")[0], args[i].split("=")[1]);
         if (set.containsKey("count")) MatterPicture.defines = new String[]{"COUNT"};
-        if (args[0].equals("view")) LabScenes.view(out, set); else LabScenes.run(args[0], out, set);
+        if (args[0].equals("view")) LabScenes.view(out, set); else if (args[0].equals("check")) LabScenes.check(set); else if (args[0].equals("film")) LabScenes.film(out, set); else LabScenes.run(args[0], out, set);
     }
 }

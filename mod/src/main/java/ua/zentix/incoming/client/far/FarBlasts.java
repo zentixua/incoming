@@ -761,7 +761,7 @@ public final class FarBlasts {
                                @Nullable Resent resent) {
         if (!MatterGame.ON) return;
         WaterBlast w = ground.isWater() ? water(level, at, source.chargeKg(), model.air) : null;
-        MatterGame.strike(source, ground, at, w == null ? at.y - model.hob : at.y + w.depth, axis, w == null ? 0 : w.depth, w == null ? 0 : w.waterDepth,
+        MatterGame.strike(source, model, ground, at, w == null ? at.y - model.hob : at.y + w.depth, axis, w == null ? 0 : w.depth, w == null ? 0 : w.waterDepth,
                 resent == null ? 0 : resent.ticks(), seed);
     }
 

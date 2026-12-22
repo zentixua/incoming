@@ -55,9 +55,9 @@ public enum Ground {
     }
 
     /**
-     * Soil the torn turf frees, kg/m² (est.): a sixth of {@link GroundDust#turfSoil}, whose depth was held to footage from above. Seen along
+     * Soil the torn turf frees, kg/m² (est.): a twelfth of {@link GroundDust#turfSoil}, whose depth was held to footage from above. Seen along
      * the ground through a layer a metre or two thick, more of it is an opaque bright strip, which footage of fields does not show.
      * Dust merely lying on the grass is as little as on paving, which gives none.
      */
-    static final double TORN = GroundDust.turfSoil() / 6;
+    static final double TORN = GroundDust.turfSoil() / 12;
 }
