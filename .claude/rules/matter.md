@@ -58,6 +58,9 @@ The engine is a product of its own inside this repository; Incoming is its first
   of cells over 1 m may look full over a closed room, so it is never dropped for that. A new brick count is taken when the air is clean.
 - Programs are compiled one a client tick from world entry and outlive the engine (`MatterGl.program`): never compile on a blast's frame.
 - With the engine closed or idle nothing runs per frame.
+- Every upload and reading of the pass goes through `MatterStream` (mapped memory, copies made by the card, fences asked without waiting): `glGetBufferSubData` may
+  wait for all queued frames even after its fence, for the driver's own copy queues last. `MatterWaitsTest` counts such calls. How long the render thread is in
+  each part: `-Dincoming.matter.calls=true` (lines `[matter] CALLS`, a frame over 8 ms at once), in the lab the line `CALLS` of `bench … busy=N`.
 
 ## Picture
 - Matter is lit by `Daylight` (sun and sky parted by the air), never by the frame's sky colour; dust albedos come from `Ground.red`/`blue`, never from
@@ -67,7 +70,7 @@ The engine is a product of its own inside this repository; Incoming is its first
   changed is an ERROR line `[matter] left changed`.
 - One texture unit takes one kind of sampler in a program, included files counted (`MatterShaderTest`): NVIDIA may let a clash pass, Mesa then reads
   the wrong texture without a word (the carried detail once read the waves' ground).
-- Every texture and buffer is made through `MatterGl`, which counts the bytes (`held` in the log line) and frees them after clean air, in
+- Every texture and buffer on the card is made through `MatterGl` (the computer's memory of `MatterStream`, up to about 20 MB, is not counted), which counts the bytes (`held` in the log line) and frees them after clean air, in
   another world and when the engine goes off. The bytes per setting are in `picture.md`: change them there with the volumes.
 - What a view keeps between frames is in `MatterPass.ViewState`; a camera feed swaps it and never steps the engine.
 

@@ -1,8 +1,6 @@
 package ua.zentix.incoming.client.matter;
 
-import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11C;
-import org.lwjgl.opengl.GL12C;
 import org.lwjgl.opengl.GL13C;
 import org.lwjgl.opengl.GL20C;
 import org.lwjgl.opengl.GL30C;
@@ -12,7 +10,6 @@ import ua.zentix.incoming.client.matter.source.Dust;
 import ua.zentix.incoming.client.matter.source.Front;
 import ua.zentix.incoming.client.matter.source.Unevenness;
 
-import java.nio.FloatBuffer;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -59,7 +56,10 @@ final class Waves {
     private final int map, large, course;
     private final float[] place = new float[4 * MOST], age = new float[4 * MOST], kinds = new float[4 * KINDS];
 
-    Waves() {
+    private final MatterStream stream;
+
+    Waves(MatterStream stream) {
+        this.stream = stream;
         map = texture(SIDE, SIDE, MOST); large = texture(LARGE, LARGE, FEW); course = texture(NODES, 1, MOST + FEW);
     }
 
@@ -115,9 +115,9 @@ final class Waves {
         return v[v.length - 1];
     }
 
-    private static void upload(int t, int x, int y, int w, int h, int layer, float[] data) {
-        FloatBuffer b = BufferUtils.createFloatBuffer(data.length); b.put(data).flip(); GL11C.glPixelStorei(GL11C.GL_UNPACK_ALIGNMENT, 4);
-        GL11C.glBindTexture(GL30C.GL_TEXTURE_2D_ARRAY, t); GL12C.glTexSubImage3D(GL30C.GL_TEXTURE_2D_ARRAY, 0, x, y, layer, w, h, 1, GL11C.GL_RGBA, GL11C.GL_FLOAT, b);
+    private void upload(int t, int x, int y, int w, int h, int layer, float[] data) {
+        stream.room(4 * data.length).asFloatBuffer().put(data); GL11C.glBindTexture(GL30C.GL_TEXTURE_2D_ARRAY, t);
+        stream.image(GL30C.GL_TEXTURE_2D_ARRAY, 0, x, y, layer, w, h, 1, GL11C.GL_RGBA, GL11C.GL_FLOAT);
     }
 
     /** Kinds of ground met so far, by their place in the shader's table. */
