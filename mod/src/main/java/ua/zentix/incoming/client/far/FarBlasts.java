@@ -655,8 +655,11 @@ public final class FarBlasts {
         e.roomBefore = e.room;
         double now = room(e.level, new Vec3(e.x, e.y + LIFT, e.z));
         if (now < Double.POSITIVE_INFINITY) e.room = now;
-        else if (e.room < Double.POSITIVE_INFINITY) e.room = e.room + LET_OUT > reach(e) ? now : e.room + LET_OUT;
+        else if (e.room < Double.POSITIVE_INFINITY) e.room = letOut(e.room, reach(e));
     }
+
+    /** Room a tick after the walls broke, m: wider by {@link #LET_OUT}, none once it holds all of {@link #reach}. */
+    static double letOut(double room, double reach) { return room + LET_OUT > reach ? Double.POSITIVE_INFINITY : room + LET_OUT; }
 
     /** How far from the burst the ball gets by its law now, m: a room that wide holds nothing of it back. */
     private static double reach(Event e) {

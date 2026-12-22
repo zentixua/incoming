@@ -37,4 +37,14 @@ class DaylightTest {
         assertArrayEquals(new float[3], sun);
         assertArrayEquals(night, sky);
     }
+
+    /** A detonation's top still sees the sun: strength 1, but on the ground it is down, and the smoke there has no shadow. */
+    @Test
+    void aSunUnderTheHorizonLightsNothingOnTheGround() {
+        float[] sun = new float[3], sky = new float[3];
+        for (double degrees : new double[]{-1, -2, -5}) {
+            Daylight.part(Math.sin(Math.toRadians(degrees)), 1, WHITE, sun, sky);
+            assertArrayEquals(new float[3], sun, "sun at " + degrees + "°");
+        }
+    }
 }
