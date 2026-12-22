@@ -8,7 +8,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
-import net.minecraft.world.level.levelgen.Heightmap;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.map.TerrainTiles;
@@ -123,7 +122,7 @@ final class ClientBlocks implements BlockSource {
             for (int k = Math.min(far, client.options.getEffectiveRenderDistance() + 2); k >= 0; k--) {
                 int x = here.x + (far == 0 ? 0 : dx * k / far), z = here.z + (far == 0 ? 0 : dz * k / far);
                 LevelChunk c = level.getChunkSource().getChunk(x, z, false);
-                if (c != null) return c.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, dx > 0 ? 15 : 0, dz > 0 ? 15 : 0) + 1;
+                if (c != null) return Terrain.dustTop(c, (x << 4) + (dx > 0 ? 15 : 0), (z << 4) + (dz > 0 ? 15 : 0)) + 1;
             }
         }
         return datum != Integer.MIN_VALUE ? datum : Terrain.sea(level);
