@@ -2,7 +2,10 @@
 // step; fast: it can cross more than three cells in one; awake: matter is there or can come within a step; was: the step before.
 // A block asleep is empty in both copies of the matter, so nothing reads, writes or clears it.
 struct Lives { uvec2 hold; uint fast, near; uvec2 awake, was; };      // near: this brick or one beside it had a block awake, a bit for each of the last steps
-layout(std430, binding = 5) buffer Live { Lives live[]; };
+#ifndef LIVE
+#define LIVE 5
+#endif
+layout(std430, binding = LIVE) buffer Live { Lives live[]; };
 int blockOf(ivec3 c) { ivec3 q = c >> 2; return q.x + 4 * q.y + 16 * q.z; }
 bool bitOf(uvec2 m, int k) { return (m[k >> 5] >> (k & 31) & 1u) != 0u; }
 // The blocks of an eighth.

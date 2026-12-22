@@ -72,7 +72,7 @@ public final class MatterEngine {
     final int live;
     private final Touch touch;
     /** Of a new brick: every block has matter that goes any way. */
-    private static final int[] ALL = {-1, -1, 1, 0, 0, 0, 0, 0};
+    private static final int[] ALL = {-1, -1, 1, 1, 0, 0, 0, 0};
     private final Waves waves = new Waves();
     final int[] offset = new int[MatterGrid.LEVELS], count = new int[MatterGrid.LEVELS];
     int total;
