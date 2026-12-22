@@ -290,21 +290,16 @@ final class Sandbox {
         }
     }
 
-    private static final boolean EXACT_MATTER = Boolean.getBoolean("incoming.matter.exact");
-    /** Ticks the server may run on without a new frame while the matter engine takes every step. */
-    private static final int TICKS_A_FRAME = 4;
-    private volatile int drawn;
-    private int served, ranOn;
-
     Sandbox() {
-        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Post e) -> drawn++);
         NeoForge.EVENT_BUS.addListener(this::onScreen);
         // the matter engine takes every step on the CPU: a server that ran on would count the wait as a jump of the clouds' time
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Pre e) -> {
-            if (!EXACT_MATTER) return;
-            if (drawn != served) { served = drawn; ranOn = 0; }
-            // a frame of clouds may take minutes; one that never comes (a loading screen) is not waited for
-            if (++ranOn > TICKS_A_FRAME) for (int i = 0; drawn == served && i < (ua.zentix.incoming.client.matter.MatterGame.stepping ? 60000 : 200); i++) java.util.concurrent.locks.LockSupport.parkNanos(10_000_000L);
+            if (!ua.zentix.incoming.client.matter.MatterGame.stepping) return;
+            for (int i = 0; i < 60000 && ua.zentix.incoming.client.matter.MatterGame.stepping; i++) java.util.concurrent.locks.LockSupport.parkNanos(10_000_000L);
+            // nor does it catch up afterwards
+            try {
+                var next = net.minecraft.server.MinecraftServer.class.getDeclaredField("nextTickTimeNanos"); next.setAccessible(true); next.setLong(e.getServer(), net.minecraft.Util.getNanos() + 50_000_000L);
+            } catch (ReflectiveOperationException x) { throw new IllegalStateException(x); }
         });
         NeoForge.EVENT_BUS.addListener(this::onTick);
         NeoForge.EVENT_BUS.addListener(this::onFrame);

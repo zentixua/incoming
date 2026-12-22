@@ -11,6 +11,8 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import net.minecraft.world.level.material.MapColor;
+import ua.zentix.incoming.client.map.TerrainTiles;
 import ua.zentix.incoming.client.far.GroundChanges;
 import ua.zentix.incoming.client.matter.blocks.ClientGas;
 import ua.zentix.incoming.client.matter.blocks.GasBricks;
@@ -83,13 +85,24 @@ final class GameBlocks implements MatterBlocks {
     @Override
     public Ground kind(float x, float z) {
         int bx = (int) Math.floor(x) + originX, bz = (int) Math.floor(z) + originZ; LevelChunk c = chunk(bx >> 4, bz >> 4);
-        return c == null ? Ground.STONE : kind(c.getBlockState(at.set(bx, top(bx, bz) - 1, bz)));
+        return c == null ? kind(TerrainTiles.color(bx, bz)) : kind(c.getBlockState(at.set(bx, top(bx, bz) - 1, bz)));
+    }
+
+    /** Ground by the map's colour, far beyond the chunks; unknown: turf, which gives little. */
+    static Ground kind(int color) {
+        if (color == MapColor.WATER.id) return Ground.WATER;
+        if (color == MapColor.SAND.id || color == MapColor.COLOR_ORANGE.id) return Ground.SAND;
+        if (color == MapColor.SNOW.id) return Ground.SNOW;
+        if (color == MapColor.DIRT.id || color == MapColor.CLAY.id) return Ground.SOIL;
+        if (color < 0 || color == MapColor.NONE.id || color == MapColor.GRASS.id || color == MapColor.PLANT.id || color == MapColor.PODZOL.id || color == MapColor.COLOR_GREEN.id) return Ground.TURF;
+        return color == MapColor.STONE.id || color == MapColor.DEEPSLATE.id || color == MapColor.ICE.id ? Ground.STONE : Ground.TOWN;
     }
 
     static Ground kind(BlockState b) {
         if (!b.getFluidState().isEmpty()) return Ground.WATER;
         if (b.is(Blocks.GRASS_BLOCK) || b.is(Blocks.PODZOL) || b.is(Blocks.MYCELIUM) || b.is(BlockTags.LEAVES)) return Ground.TURF;
-        return kind(GroundMaterial.of(b));
+        Ground g = kind(GroundMaterial.of(b));
+        return g != Ground.STONE || b.is(BlockTags.BASE_STONE_OVERWORLD) || b.is(BlockTags.ICE) || b.is(Blocks.BEDROCK) ? g : Ground.TOWN;
     }
 
     static Ground kind(@Nullable GroundMaterial m) {

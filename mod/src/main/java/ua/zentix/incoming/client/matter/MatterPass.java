@@ -20,6 +20,8 @@ import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.far.FarView;
 import ua.zentix.incoming.client.far.Sight;
 import ua.zentix.incoming.client.fx.ClientAir;
+import ua.zentix.incoming.client.fx.layer.OpenAir;
+import ua.zentix.incoming.client.nuclear.MushroomField;
 import ua.zentix.incoming.client.nuclear.NukePall;
 
 import java.util.Arrays;
@@ -38,8 +40,9 @@ public final class MatterPass {
     /** Last frame's camera: its projection and its eye. */
     private static final Matrix4f was = new Matrix4f();
     private static Vec3 wasEye;
+    private static final float[] PLACES = new float[8 * MushroomField.MUSHROOMS];
     /** 3D, buffer and image units the engine binds. */
-    private static final int VOLUMES = 11, FLATS = 7, IMAGES = 3, BUFFERS = 7;
+    private static final int VOLUMES = 11, FLATS = 10, IMAGES = 3, BUFFERS = 7;
 
     /** The engine cannot run here. */
     static boolean failed() { return failed; }
@@ -49,9 +52,10 @@ public final class MatterPass {
     /**
      * @param scene world distance behind each pixel, of the nearest see-through surface in green ({@code SceneDepth})
      * @param glass light and transmittance of that surface, 0 where the frame has none
+     * @param pall  the frame's nuclear clouds, light and transmittance, 0: none
      * @param far   colour of the world's fog: what distance fades to
      */
-    public static void draw(ClientLevel level, int scene, int glass, Matrix4f viewProjection, Vec3 eye, float partial, float[] far) {
+    public static void draw(ClientLevel level, int scene, int glass, int pall, Matrix4f viewProjection, Vec3 eye, float partial, float[] far) {
         if (failed || scene < 0) return;
         if (!GL.getCapabilities().OpenGL43) { failed = true; Incoming.LOG.warn("[matter] needs OpenGL 4.3"); return; }
         int unit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE), program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM), unpack = GL11.glGetInteger(GL11.GL_UNPACK_ALIGNMENT);
@@ -75,13 +79,17 @@ public final class MatterPass {
             if (e != lit || e.time() != litAt) { e.picture.shine(way.x, way.y, way.z, MatterGame.lights()); lit = e; litAt = e.time(); }
             Sight.Air air = Sight.Air.at(eye.y - ClientAir.now().sea(), Sight.range(level.getRainLevel(partial), level.getThunderLevel(partial)));
             float[] haze = new float[3]; for (int c = 0; c < 3; c++) haze[c] = (float) Math.pow(Math.max(far[c], 0), 2.2);
+            int[] low = new int[3]; int around = OpenAir.around(level, eye, low); float day = 0; for (int c = 0; c < 3; c++) day += (sky[c] + sun[3 + c] * Math.max(sun[1], 0)) / 3;
+            MatterPicture.Open open = around == 0 ? null : new MatterPicture.Open(around, (float) (low[0] - MatterGame.originX), low[1], (float) (low[2] - MatterGame.originZ),
+                    Math.floorMod(low[0], OpenAir.SIZE_XZ), Math.floorMod(low[1], OpenAir.SIZE_Y), Math.floorMod(low[2], OpenAir.SIZE_XZ), day);
             Vector3f a = ray(rays, 0, 0), b = ray(rays, 0, 4f / screen.height);
             // a jump of the eye leaves nothing of the past to use
             if (wasEye != null && wasEye.distanceToSqr(eye) > 64) wasEye = null;
             float[] before = wasEye == null ? null : was.translate((float) (eye.x - wasEye.x), (float) (eye.y - wasEye.y), (float) (eye.z - wasEye.z)).get(new float[16]);
+            if (pall != 0) MushroomField.places(eye, partial, PLACES);
             long time = System.nanoTime(); float seconds = Math.clamp((time - last) / 1e9f, 0, 1); last = time;
             e.picture.draw(new MatterPicture.View((float) (eye.x - MatterGame.originX), (float) eye.y, (float) (eye.z - MatterGame.originZ), rays.get(new float[16]), before, a.angle(b),
-                    new float[]{sun[3] * 1.6f, sun[4] * 1.6f, sun[5] * 1.6f}, sky, new float[]{.62f, .5f, .37f}, new float[]{(float) air.haze(), (float) air.clean(), (float) air.weather(), (float) (1 / Sight.HAZE_HEIGHT)}, haze, seconds, frame++ & 1023), new MatterPicture.Behind(scene, glass, glass == 0 ? 0 : scene, 0), screen);
+                    new float[]{sun[3] * 1.6f, sun[4] * 1.6f, sun[5] * 1.6f}, sky, new float[]{.62f, .5f, .37f}, new float[]{(float) air.haze(), (float) air.clean(), (float) air.weather(), (float) (1 / Sight.HAZE_HEIGHT)}, haze, seconds, frame++ & 1023), new MatterPicture.Behind(scene, glass, glass == 0 ? 0 : scene, 0, open, pall, PLACES), screen);
             was.set(viewProjection); wasEye = eye;
             GL42.glMemoryBarrier(GL42.GL_TEXTURE_FETCH_BARRIER_BIT);
             lay();
@@ -89,6 +97,7 @@ public final class MatterPass {
         } catch (RuntimeException x) {
             failed = true; Incoming.LOG.error("[matter] off", x);
         } finally {
+            if (MatterGame.stepping) { GL11.glFinish(); MatterGame.stepping = false; }
             for (int i = 0; i < VOLUMES; i++) { GL13.glActiveTexture(GL13.GL_TEXTURE0 + i); GL11.glBindTexture(GL12.GL_TEXTURE_3D, volumes[i]); if (i < FLATS) GL11.glBindTexture(GL11.GL_TEXTURE_2D, flats[i]); }
             for (int i = 0; i < IMAGES; i++) GL42.glBindImageTexture(i, 0, 0, false, 0, GL15.GL_READ_ONLY, GL30.GL_RGBA16F);
             GL13.glActiveTexture(unit);
@@ -103,7 +112,7 @@ public final class MatterPass {
     private static void lay() {
         if (composite == 0) { composite = MatterGl.picture("lay.vsh", "lay.fsh"); vao = GL30.glGenVertexArrays(); }
         int[] view = new int[4]; GL11.glGetIntegerv(GL11.GL_VIEWPORT, view); var target = Minecraft.getInstance().getMainRenderTarget();
-        GL20.glUseProgram(composite); GL20.glUniform1f(GL20.glGetUniformLocation(composite, "SHOWN"), MatterGame.shown); GL13.glActiveTexture(GL13.GL_TEXTURE0 + 1); GL11.glBindTexture(GL11.GL_TEXTURE_2D, screen.shadow); GL13.glActiveTexture(GL13.GL_TEXTURE0); GL11.glBindTexture(GL11.GL_TEXTURE_2D, screen.picture);
+        GL20.glUseProgram(composite); GL20.glUniform1f(GL20.glGetUniformLocation(composite, "SHOWN"), MatterGame.shown); GL13.glActiveTexture(GL13.GL_TEXTURE0 + 2); GL11.glBindTexture(GL11.GL_TEXTURE_2D, screen.others); GL13.glActiveTexture(GL13.GL_TEXTURE0 + 1); GL11.glBindTexture(GL11.GL_TEXTURE_2D, screen.shadow); GL13.glActiveTexture(GL13.GL_TEXTURE0); GL11.glBindTexture(GL11.GL_TEXTURE_2D, screen.picture);
         GlStateManager._glBindVertexArray(vao); GlStateManager._disableDepthTest(); GlStateManager._depthMask(false); GlStateManager._disableCull(); GlStateManager._enableBlend();
         GlStateManager._blendFuncSeparate(GL11.GL_ONE, GL11.GL_SRC_ALPHA, GL11.GL_ZERO, GL11.GL_ONE); GlStateManager._colorMask(true, true, true, false); GlStateManager._viewport(0, 0, target.width, target.height);
         GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
