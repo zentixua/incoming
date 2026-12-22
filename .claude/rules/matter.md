@@ -1,0 +1,49 @@
+---
+paths:
+  - "mod/src/main/java/ua/zentix/incoming/client/matter/*.java"
+  - "mod/src/main/java/ua/zentix/incoming/client/matter/source/**"
+  - "mod/src/main/resources/assets/incoming/shaders/matter/**"
+  - "mod/src/test/java/ua/zentix/incoming/client/matter/*.java"
+  - "tools/matter_lab/**"
+---
+
+# Matter engine (`client/matter`)
+
+Smoke, dust and haze as matter carried by a solved flow of air on the GPU. Design and laws: `docs/design/matter-engine.md`;
+picture: `docs/design/matter/picture.md`; amounts and sources: `docs/design/matter/sources.md`; what it reads of blocks:
+`matter-blocks.md`. Not the engine's: flash and fireball, sprites of solids, ordinary block fire, the nuclear mushroom.
+
+## Parts
+- `MatterEngine`: state, bricks, steps. Knows no weapon, block or Minecraft class (the lab runs it without the game). `source/`:
+  what an event gives (`MatterSource` = emitters + at most one `GroundWave`), in metres, seconds, kilograms. `MatterGame`: events
+  to sources, the clock, the origin. `MatterPass`: the pass in the effects layer. `MatterCost`: what the card may spend.
+- A new event gives a `MatterSource`; it never draws anything and never touches cells. Amounts follow from the charge, fuel and
+  ground (`Amounts`, `Ground`), never from the wanted picture.
+
+## Time
+- A step is 0.05 s, shared out over the frames until the next one is due (`begin`, `work`). Between steps the picture moves on with
+  the matter's velocity.
+- An event ages by the air's clock (`BlastTime`), or by its own (`Strike.clock`: a detonation's shown age). `Strike.given` is the age
+  up to which its matter was given: a clock that waits or a stalled game neither loses nor repeats matter. A wave is steered to the
+  same age (`engine.wave(handle, until, dt)`).
+- A joiner's past runs unseen on coarse cells, then fades in; its first matter waits up to `PATIENCE` for the chunks round the eye.
+- Every random choice comes from the event's seed: clients agree without messages.
+
+## Ground
+- Heights come from `Terrain.dustTop`. The server never sends clients `MOTION_BLOCKING_NO_LEAVES`: reading it answers the world's bottom,
+  and dust is born there unseen (`ClientHeightmapTest`).
+- Waves read their ground in pieces shortly before the front; a wave wider than `Waves.WIDE` takes one of the few large maps.
+
+## Bricks and cost
+- The Effects setting gives bricks, cell angle and time (`MatterCost.Level`); a slow card gets larger cells, never less matter. When
+  bricks run short all cells grow (`tight`). A new brick count is taken when the air is clean.
+- With the engine closed or idle nothing runs per frame.
+
+## Picture
+- Whatever draws after the engine at a distance asks it how much matter is in front (`matter_front.glsl`, `MatterPass.bindFront`).
+- Texture units, images and buffers it binds are listed in `MatterPass` and restored there; a new sampler goes into those counts.
+
+## Checks
+- Lab without the game: `tools/matter_lab/run.sh`. Game on the CPU: `INCOMING_MATTER=exact tools/sandbox.sh start`; every step is then
+  waited for, 8–10 s of computing a tick at 500 bricks, so ask for few moments. `[matter]` log lines give bricks by level, sums and GPU time.
+- The CPU renderer says nothing about frame cost: judge it on a real GPU (`rigs.md`).
