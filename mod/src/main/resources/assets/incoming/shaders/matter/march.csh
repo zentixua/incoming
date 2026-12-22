@@ -12,6 +12,7 @@ layout(rgba16f, binding = 0) uniform writeonly image2D O;       // light in fron
 layout(rgba16f, binding = 1) uniform writeonly image2D OD;      // distance the matter is seen at, of the scene; how far it moved since last frame (0..1; an offset, a place in half floats is a fifth of a pixel off)
 #endif
 layout(binding = 0) uniform sampler2D DIST;                     // depth of the world behind the pixel (reach.glsl)
+layout(binding = 1) uniform sampler3D A;                        // openness of the low faces; w: air, an even byte: apart from the parent's
 layout(binding = 2) uniform sampler3D S;
 layout(binding = 3) uniform sampler3D LIGHT;
 layout(binding = 8) uniform sampler3D GLOW;
@@ -24,6 +25,7 @@ uniform ivec2 HALF;
 uniform float AGE[8];                                           // seconds since each level was solved
 uniform vec3 BOX0, BOX1;                                        // all the matter
 uniform int LIGHTS;                                             // fires and flashes among the matter
+uniform vec3 FOG;                                               // the world's fog where it is thick: start, end (0: none), 1 for an upright drum
 uniform vec4 AIR, AIRC;                                         // air: haze, clean, weather 1/m, 1/height of haze; its light
 #ifdef COUNT
 layout(std430, binding = 7) buffer Count { uint cnt[8]; };
@@ -38,6 +40,19 @@ uint reads = 0u;
 const float WIDE = .7;                  // share of a broken cell's matter spread over its parent's
 const float LONG = .35, SHORT = .08;     // steps in cells
 const float FOLD = 1.2;                    // presentation: deepest shade of a fold of the detail, optical depth
+// A place in the cells of brick b, not nearer than its cell's middle to a side that is shut with air behind it: matter there is
+// not mixed in. Ground and walls behind a side hold nothing, towards them the matter thins as in the open.
+vec3 within(int b, vec3 c, out bool apart) {
+    apart = false; if (br[b].base.w == 0) return c;
+    ivec3 n = clamp(ivec3(floor(c)), ivec3(-1), ivec3(16)); vec3 f = c - vec3(n); vec4 o = texelFetch(A, tex(b, n), 0); READ(1);
+    apart = (int(o.w * 255. + .5) & 1) == 0; if (o.w <= 0.) return c;
+    for (int a = 0; a < 3; a++) {
+        ivec3 e = ivec3(0); e[a] = 1;
+        if (f[a] < .5) { if (o[a] <= 0. && n[a] > -1 && texelFetch(A, tex(b, n - e), 0).w > 0.) c[a] = float(n[a]) + .5; }
+        else if (n[a] < 16) { vec4 q = texelFetch(A, tex(b, n + e), 0); READ(1); if (q[a] <= 0. && q.w > 0.) c[a] = float(n[a]) + .5; }
+    }
+    return c;
+}
 float along(float x) { if (abs(x) < 1e-4) return 1. - .5 * x; return (1. - exp(-x)) / x; }
 void main() {
     ivec2 q = ivec2(gl_GlobalInvocationID.xy);
@@ -54,12 +69,13 @@ void main() {
     float j = fract(52.9829189 * fract(dot(vec2(q) + 5.588238 * mod(PIX.w, 64.), vec2(.06711056, .00583715))));   // even in space; it wanders, or its columns stand as stripes in dense haze
 #endif
     float t = 0., T = 1., ct = dot(d, SUN), md = 0., mw = 0., carry = j, fine = .5; vec3 C = vec3(0), mv = vec3(0);
+    float hidden = 1.; if (FOG.z > .5) hidden = max(length(d.xz), abs(d.y));
     vec4 ph; { float g = .62; for (int o = 0; o < 4; o++) { ph[o] = mix((1. - g * g) / pow(1. + g * g - 2. * g * ct, 1.5), .91 / pow(1.09 + .6 * ct, 1.5), .4) * .25; g *= .5; } }
     vec3 b0 = (BOX0 - EYE) * inv, b1 = (BOX1 - EYE) * inv, bn = min(b0, b1), bx = max(b0, b1); float stop = min(end, min(bx.x, min(bx.y, bx.z))); t = max(max(bn.x, bn.y), max(bn.z, 0.));
     int b = -1, i = 0;
     for (int n = 0; n < 260 && t < stop && T > .025; n++) {
         vec3 p = EYE + d * (t + 1e-3), lo, size; int l, L = clamp(int(floor(log2(max(t * PIX.z, .25) * 4.) + j - .5)), 0, 7); bool any_ = walk(p, L, 2e-5, b, l, lo, size);
-        vec3 ex = (lo + step(0., d) * size - EYE) * inv; float te = min(min(ex.x, min(ex.y, ex.z)), stop);
+        float te = min(ahead((lo + step(0., d) * size - EYE) * inv, t), stop);
         if (!any_) { t = max(te, t + 1e-2) + 1e-3; continue; }
         // cells of the coarse levels are flat: across, how far a ray goes in one of them
         vec3 per = abs(d) / CELL[l]; float cell = CELL[l].x, across = 1. / max(per.x, max(per.y, per.z)), most = min(cell, across), st = most * fine, s = t + st * carry, wide = st; vec3 org = vec3(br[b].org.xyz) * 16.;
@@ -75,7 +91,7 @@ void main() {
                 if (any(lessThan(c, vec3(-.5))) || any(greaterThan(c, vec3(16.5)))) { bb = finest(l, x); READ(1); if (bb < 0) continue; c = x / CELL[br[bb].org.w] - vec3(br[bb].org.xyz) * 16.; }
                 lc = nodeAt(bb, c);
             }
-            vec3 at_ = atlas(bb, x); vec4 a = textureLod(S, at_, 0.), a2 = textureLod(S2, at_, 0.); float e = a.x + a.y + a.z + a2.x + a2.y; READ(2);
+            bool apart, far_; vec3 at_ = (vec3(br[bb].base.xyz) + 1. + within(bb, c, apart)) / SZ; vec4 a = textureLod(S, at_, 0.), a2 = textureLod(S2, at_, 0.); float e = a.x + a.y + a.z + a2.x + a2.y; READ(2);
             vec4 li = textureLod(LIGHT, lc, 0.); READ(1);
             // the light is known at places two cells apart: in dense matter the face the ray sees has that of the air before it, not of the dark inside
             if (fl.w * cell > .5 && T > .05) {
@@ -86,8 +102,8 @@ void main() {
             // one phase of the detail a sample, by its share: the past averages them, and only for a moment (two mixed blur)
             vec4 c0; if (fract(j + float(i) * .61803) < smoothstep(.3, .7, li.z)) { c0 = textureLod(C1, lc, 0.); } else { c0 = textureLod(C0, lc, 0.); } READ(1);
             int up_ = br[bb].par; float k = DETAIL * c0.w, g = WIDE * min(k, 1.), dust = a.y + a.z + a2.y; vec3 tint = vec3(a2.zw, dust);      // the dust's red and blue, by its amount
-            if (up_ >= 0 && g > .02) {
-                vec3 ua = atlas(up_, x); vec4 u = textureLod(S, ua, 0.); READ(1);
+            if (up_ >= 0 && g > .02 && !apart) {
+                vec3 ua = (vec3(br[up_].base.xyz) + 1. + within(up_, x / CELL[br[up_].org.w] - vec3(br[up_].org.xyz) * 16., far_)) / SZ; vec4 u = textureLod(S, ua, 0.); READ(1);
                 if (dust < .2 * (u.y + u.z)) { vec4 u2 = textureLod(S2, ua, 0.); tint = vec3(u2.zw, u.y + u.z + u2.y); READ(1); }
                 a = mix(a, u, g); e = a.x + a.y + a.z + a2.x + a2.y;
             }
@@ -116,7 +132,7 @@ void main() {
             for (int o = 0; o < 4; o++) { sc += am * ap * ph[o] * exp(-ex_ * li.x); am *= .78; ex_ *= .4; ap *= al; }
             vec3 ms = al / (1.25 - .25 * al);
             sc = sc * 1.7 * SUNC + ms * (SKYC * li.y * 1.35 + SUNC * SUN.y * vec3(.20, .19, .14) * .22 * li.w + gl);
-            float air = exp(-s * (AIR.x * along(d.y * s * AIR.w) + AIR.y + AIR.z)); sc = mix(AIRC.rgb, sc, air);
+            float air = exp(-s * (AIR.x * along(d.y * s * AIR.w) + AIR.y + AIR.z)); if (FOG.y > 0.) air *= 1. - smoothstep(FOG.x, FOG.y, s * hidden); sc = mix(AIRC.rgb, sc, air);
             float thick = e * st, w = T * (1. - exp(-thick)); C += w * sc; T -= w; md += w * s; mw += w; mv += w * fl.xyz; st = min(thick < .07 + .5 * (1. - T) ? st * 1.6 : st, wide);
         }
         carry = clamp((s - te) / st, 0., 1.); fine = min(st / most, 1.); t = te + 1e-3;

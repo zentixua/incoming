@@ -8,6 +8,7 @@ layout(binding = 2) uniform sampler3D S;
 layout(binding = 3) uniform sampler3D W;
 layout(binding = 4) uniform sampler3D S2;
 layout(std430, binding = 3) readonly buffer Sums { uint sum[]; };
+uniform float LOAD;     // weight of thrown grains over the air's, by their extinction, m
 uniform vec4 FORCE;     // confinement, weight of dust, seconds to the world wind in clean air and in matter
 vec3 h = vec3(0);
 vec4 wF(ivec3 q) { int b = bi; ivec3 n = q; if (find(b, n)) return texelFetch(W, tex(b, n), 0); return texelFetch(W, tex(bi, clamp(q, -1, 16)), 0); }
@@ -23,7 +24,11 @@ void main() {
         if (a4[a] <= 0.) { u[a] = 0.; continue; }
         ivec3 e = ivec3(0); e[a] = 1; vec4 s1 = texelFetch(S, tex(bi, c - e), 0); vec3 x = vec3(c) + .5; x[a] -= .5; x = pos(bi, x);
         u[a] += DT * .5 * (f[a] + conf(c - e)[a]);
-        if (a == 1) u.y += DT * .5 * (s.w + s1.w - FORCE.y * (s.y + s.z + s1.y + s1.z));
+        if (a == 1) {
+            // air full of grains falls as they do: the more they outweigh it, the closer to free fall
+            float load = LOAD * .5 * (s2.y + texelFetch(S2, tex(bi, c - e), 0).y);
+            u.y += DT * (.5 * (s.w + s1.w - FORCE.y * (s.y + s.z + s1.y + s1.z)) - 9.81 * load / (1. + load));
+        }
         float m = clamp((s.x + s.y + s.z + s2.x + s2.y) * h.x * 40., 0., 1.);
         u[a] += (wind(x)[a] - u[a]) * min(DT / mix(FORCE.z, FORCE.w, m), 1.);
         for (int k = 0; k < nNear; k++) {

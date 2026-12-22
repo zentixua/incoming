@@ -62,6 +62,7 @@ sun and in its creases.
 Strike at 1 s, 4 s in low sun, 2 s at night with a fire inside, 6 s: ![strike](m2-strike.jpg)
 House, 50 kg, 2 s, from 40 m and at the pit: ![house](m2-house.jpg)
 A Shahed's burst in the game at 1.2 s, day and night: ![game](m2-game.jpg)
+In the game's views (CPU renderer; Photon with its `SH_SKYLIGHT` off, which that renderer cannot compile): ![views](m3-views.jpg)
 
 ## Cost
 Texture reads, counted by `check count=1` (strike of 150 kg, 210-300 bricks):
@@ -76,4 +77,40 @@ Texture reads, counted by `check count=1` (strike of 150 kg, 210-300 bricks):
 At 2560 x 1600 a frame has 512 000 rays: about 150 million reads with matter over the whole screen, 70-95 million at 90 m. The light
 takes 130 reads a node, 31 a cell, 27-39 million for 210-300 bricks, once a step. At 50-100 billion filtered reads of a half-float
 volume a second (est., RTX 4060 laptop) that is 1.5-3 ms and 0.7-1.9 ms a frame, and 0.3-0.8 ms a step; `run.sh strike … bench=1`
-measures it on a GPU. Memory: seven volumes of 8 KB a brick, 8 MB of noise, about 52 bytes a half-resolution pixel, 17 a pixel.
+measures it on a GPU.
+
+## Memory on the card
+`MatterGl` counts every texture and buffer it makes; the count is `held` in the log line `[matter] t=…` (sandbox, 256 bricks, 854 x 480:
+147 MB; 320 bricks: 174 MB, as by the sums below).
+
+| Effects quality | Bricks | Cells | Flow and matter, 365 KB a brick | Picture's nodes, 55 KB a brick | Fixed | Together |
+|---|---|---|---|---|---|---|
+| LOW | 320 | 1.3 M | 114 MB | 17 MB | 31 MB | 162 MB |
+| MEDIUM | 512 | 2.1 M | 182 MB | 27 MB | 31 MB | 241 MB |
+| HIGH | 1024 | 4.2 M | 364 MB | 55 MB | 31 MB | 450 MB |
+
+Fixed: waves 20 MB, noise 8, page table 2, shadow map 1. Each view adds its frames, 17 bytes a pixel and 48 a half-resolution pixel: 12 MB at
+854 x 480, 59 MB at 1920 x 1080, 117 MB at 2560 x 1600. A brick's 365 KB are 18³ cells (one of its neighbours all round) of 64 bytes:
+two copies of velocity and of the two matter volumes and the vortex force in half floats, pressure in a full one, block faces.
+
+Nothing is made before the first strike. All of it goes when the air has been clean for 3 minutes (a salvo's rounds share one
+engine), when the player goes to another world or leaves, and when the engine is switched off; the log says `[matter] <why>: N MB freed, 0 bytes held`.
+
+## In the game's frame
+`MatterPass` draws the picture in the effects layer, after the world and after a shader pack's passes, under the layer's quads.
+- **The world's state.** `GlKeep` reads every binding and switch the pass touches and puts it back; a sandbox run (`INCOMING_MATTER=exact`)
+  compares after each frame and logs `[matter] left changed` when anything differs.
+- **See-through blocks.** Matter behind glass, ice or water is seen through the pane's tint, matter before it lies over the pane: `SceneDepth.glass()`. The
+  front volume says only how the picture divides at the pane (`before` in `composite.csh`), so nothing changes where all matter is before it. Its rows are
+  16 pixels tall: under water, matter close to a surface seen at a slant divides with a blurred edge. With a shader
+  pack and in camera feeds such blocks hide the matter, as every effect of the layer (`client-fx-passes.md`).
+- **The world's fog.** Fog that begins well before the edge of the drawn world (under water, in lava, in the Nether, blindness) hides matter as it hides
+  blocks (`FOG` in `march.csh`, `FxFrame.Fog.thick`); and takes its shadow from what is hidden too; fog that only closes the edge does not. A world without a sun has no shadow of the matter.
+- **Time.** The past is found by the time of the matter, not of the clock: with `/tick freeze`, a pause or a slow `/tick rate` the picture stands and
+  sharpens. The past is dropped where the eye was put elsewhere (over 8 m in a frame and faster than 1000 m/s): a camera on a projectile keeps it.
+- **Other views** (camera feeds) have their own `Screen` and past (`ViewState`) and never step the engine. Their time counts in the frame's cost.
+- **Another world, a seek of a replay, leaving:** `MatterGame.reset` or `leave`; nothing of the old world stays, its level included.
+- **Effects quality OFF** is no matter at all: what is there goes at once, new strikes add none.
+- **Off.** Without OpenGL 4.3, after a stall of over a second (`MatterCost`, `GpuWatch`) or an error (a shader, no memory) the engine frees all
+  and stays off until the game restarts: one log line `[matter] off for this session: <why>` and one chat line (`incoming.matter.*`), which names what is
+  not drawn: the dust and haze of nuclear strikes, or all smoke and dust with `-Dincoming.matter=true` (the guide's FAQ describes the first).

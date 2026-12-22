@@ -39,21 +39,28 @@ vec4 lean(vec4 r, vec4 a, vec4 b) {
     vec4 x = r - a, y = b - r, z = x + y;
     return mix(vec4(0), 2. * x * y / (z + vec4(equal(z, vec4(0)))), greaterThan(x * y, vec4(0)));
 }
+// Beyond the side of the level the coarser cell holds another body of air than a room apart does: nothing passes there.
+bool apart(ivec3 q) {
+    ivec3 n = q; int b = bi;
+    return !find(b, n) && (int(texelFetch(A, tex(bi, q), 0).w * 255. + .5) & 1) == 0;
+}
+// Whether nothing passes the low face of q along AX.
+bool shut(ivec3 q) { return openAt(q, AX) <= 0. || q[AX] == 0 && apart(q - E) || q[AX] == 16 && apart(q); }
 mat2x4 flux(ivec3 q) {                        // through the low face of q along AX, positive upward
     float d = clamp(uAt(q)[AX] * k[AX], -6., 6.);
-    if (openAt(q, AX) <= 0. || d == 0.) return mat2x4(0);
+    if (d == 0. || shut(q)) return mat2x4(0);
     float sg = sign(d), left = abs(d); mat2x4 fl = mat2x4(0);
     ivec3 st = d > 0. ? -E : E, i = d > 0. ? q - E : q;
     for (int n = 0; n < 7 && left > 1e-5; n++) {
         float m = mass(i), t = min(left, m), fr = t / m; mat2x4 r = qAt(i) / m;
         if (fr < .999) {
             mat2x4 a = r, b = r;
-            if (openAt(d > 0. ? i : i + E, AX) > 0.) a = qAt(i + st) / mass(i + st);
-            if (openAt(d > 0. ? i + E : i, AX) > 0.) b = qAt(i - st) / mass(i - st);
+            if (!shut(d > 0. ? i : i + E)) a = qAt(i + st) / mass(i + st);
+            if (!shut(d > 0. ? i + E : i)) b = qAt(i - st) / mass(i - st);
             for (int j = 0; j < 2; j++) r[j] += .5 * lean(r[j], a[j], b[j]) * (1. - fr);
         }
         fl += r * t; left -= t;
-        if (openAt(d > 0. ? i : i + E, AX) <= 0.) break;
+        if (shut(d > 0. ? i : i + E)) break;
         i += st;
     }
     return fl * sg;
@@ -88,7 +95,7 @@ void main() {
     mat2x4 own = qAt(c), all_ = own + face(-1) - face(1); vec4 q = all_[0], q2 = all_[1];
     if (AX == 1) {
         // coarse dust and grains take their share of the colour down; grains reach the ground and stay there
-        float w = LAW.x * k.y, g = min(LAW.w * k.y, 1.); mat2x4 up_ = mat2x4(0); if (openAt(c + E, 1) > 0.) up_ = qAt(c + E);
+        float w = LAW.x * k.y, g = min(LAW.w * k.y, 1.); mat2x4 up_ = mat2x4(0); if (!shut(c + E)) up_ = qAt(c + E);
         q.z += w * (up_[0].z - own[0].z); q2.y += g * (up_[1].y - own[1].y);
         q2.zw += up_[1].zw * (w * up_[0].z + g * up_[1].y) / max(up_[0].y + up_[0].z + up_[1].y, 1e-9) - own[1].zw * (w * own[0].z + g * own[1].y) / max(own[0].y + own[0].z + own[1].y, 1e-9);
     }

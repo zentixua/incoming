@@ -295,9 +295,12 @@ final class Sandbox {
         // the matter engine takes every step on the CPU: the server waits for the client's ticks, which lockstep() counts by frames
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Pre e) -> {
             if (!EXACT || !ready) { behind = clientTicks; return; }
-            for (int i = 0; i < 60000 && behind >= clientTicks; i++) java.util.concurrent.locks.LockSupport.parkNanos(10_000_000L);
+            // leaving the world, or a client that broke, must not hold the server for ever: no frame takes two minutes
+            for (int i = 0; i < 12000 && !leaving && behind >= clientTicks; i++) java.util.concurrent.locks.LockSupport.parkNanos(10_000_000L);
             behind++;
         });
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) -> leaving = true);
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingIn e) -> leaving = false);
         NeoForge.EVENT_BUS.addListener(this::onTick);
         NeoForge.EVENT_BUS.addListener(this::onFrame);
         NeoForge.EVENT_BUS.addListener(this::onCommands);
@@ -358,6 +361,7 @@ final class Sandbox {
     private static final boolean EXACT = ua.zentix.incoming.client.matter.MatterGame.ON && Boolean.getBoolean("incoming.matter.exact");
     /** Client ticks, and the last of them the server has answered, where the matter engine runs exactly. */
     private volatile long clientTicks, behind;
+    private volatile boolean leaving;
     private static final java.lang.reflect.Field LAST_MS;
     static {
         try { LAST_MS = net.minecraft.client.DeltaTracker.Timer.class.getDeclaredField("lastMs"); LAST_MS.setAccessible(true); }
@@ -373,15 +377,19 @@ final class Sandbox {
     }
 
     private void onTick(ClientTickEvent.Post e) {
-        clientTicks++;
         Minecraft mc = Minecraft.getInstance();
+        if (!mc.isPaused()) clientTicks++;      // a paused server answers none
         if (mc.player == null || mc.level == null) return;
         if (reloading && reloaded && mc.getOverlay() == null && !mc.isPaused()) {
             reloading = false;
             finish(String.format(Locale.ROOT, "ok reloaded in %.1f s", (System.nanoTime() - reloadStart) / 1e9));
         }
         // effect clocks are world ticks: paused (resource reload, menu), effects stand still and frames wait
-        if (mc.isPaused()) return;
+        if (mc.isPaused()) {
+            if (waitUntil >= 0 && --waitUntil <= tick) { waitUntil = -1; finish("ok"); }
+            if (ready && !busy()) nextFromInbox();
+            return;
+        }
         tick++;
         for (var it = also.iterator(); it.hasNext(); ) {
             Object[] a = it.next();
@@ -445,8 +453,18 @@ final class Sandbox {
     }
 
     /** A command is running (from a file or chat): waiting, the effect and its frames, reload — the next one waits. */
+    /** {@code feed}: where the camera and the television stand, and the feed once the client has both. */
+    private static final BlockPos FEED_CAMERA = new BlockPos(35, 66, 0), FEED_SCREEN = new BlockPos(-1, 66, 42);
+    private boolean feedWanted;
+    @Nullable
+    private Object feed;
+
+    /** {@code snap}: the picture asked for, taken by the next frame. */
+    @Nullable
+    private String snap;
+
     private boolean busy() {
-        return running != null || pending != null || reloading || waitUntil >= 0 || timeWait >= 0 || capture != null || restoring;
+        return running != null || snap != null || pending != null || reloading || waitUntil >= 0 || timeWait >= 0 || capture != null || restoring;
     }
 
     /** Result of a command from a file (for a command from chat — a line in chat). */
@@ -708,6 +726,19 @@ final class Sandbox {
                 reloaded = false;
                 mc.reloadResourcePacks().thenRun(() -> reloaded = true);
             }
+            case SERVER -> { server(String.join(" ", c.args())); finish("ok"); }
+            case SIZE -> { String[] s = c.args().getFirst().split("x"); mc.getWindow().setWindowed(Integer.parseInt(s[0]), Integer.parseInt(s[1])); finish("ok"); }
+            // the pause menu's own screen pauses the integrated server; commands from the file still come (onTick)
+            case PAUSE -> { mc.setScreen(c.args().getFirst().equals("on") ? new net.minecraft.client.gui.screens.PauseScreen(false) : null); finish("ok"); }
+            case FEED -> {
+                boolean on = c.args().getFirst().equals("on"); feed = null; feedWanted = on;
+                server("setblock " + FEED_CAMERA.below().toShortString().replace(",", "") + (on ? " minecraft:stone" : " minecraft:air"));
+                server("setblock " + FEED_CAMERA.toShortString().replace(",", "") + (on ? " vista:viewfinder{UUID:[I;1,2,3,4],yaw:-90f,pitch:-8f}" : " minecraft:air"));
+                server("setblock " + FEED_SCREEN.below().toShortString().replace(",", "") + (on ? " minecraft:redstone_block" : " minecraft:air"));
+                server("setblock " + FEED_SCREEN.toShortString().replace(",", "") + (on ? " vista:television[facing=south,powered=direct]" : " minecraft:air"));
+                finish("ok");
+            }
+            case SNAP -> snap = c.args().getFirst();
             case WAIT -> waitUntil = tick + (int) c.number(0);
             default -> finish("error " + c);
         }
@@ -1739,6 +1770,13 @@ final class Sandbox {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || !ready) return;
         lockstep(mc);
+        if (feedWanted && feed == null) feed = VistaFeeds.connect(mc.level, FEED_CAMERA, FEED_SCREEN);
+        if (feed != null) VistaFeeds.draw(feed);
+        if (snap != null) {
+            Path to = dir.resolve("out").resolve("snap").resolve(snap + ".png"); snap = null;
+            try (NativeImage image = Screenshot.takeScreenshot(mc.getMainRenderTarget())) { Files.createDirectories(to.getParent()); image.writeToFile(to); finish("ok " + to); }
+            catch (IOException ex) { finish("error " + ex); }
+        }
         float partial = e.getPartialTick().getGameTimeDeltaPartialTick(true);
         if (overlay) drawOverlay(mc, partial);
         long now = System.nanoTime();

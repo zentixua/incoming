@@ -5,6 +5,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.TickTime;
 import ua.zentix.incoming.client.fx.BlastSource;
 import ua.zentix.incoming.client.fx.BlastTime;
@@ -12,6 +13,7 @@ import ua.zentix.incoming.client.fx.layer.PallPass;
 import ua.zentix.incoming.client.fx.plume.Motor;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.client.matter.source.Breach;
+import ua.zentix.incoming.client.matter.source.Amounts;
 import ua.zentix.incoming.client.matter.source.Buried;
 import ua.zentix.incoming.client.matter.blocks.ClientGas;
 import ua.zentix.incoming.client.matter.source.Burst;
@@ -58,6 +60,8 @@ public final class MatterGame {
     private static final int MOST = 3;
     /** A cloud older than this is not brought back for a joiner, s. */
     private static final double PAST = 600;
+    /** What an event this late or less has missed, s, comes out at once: a crater's whole throw. Matter much older has another place by now. */
+    private static final double LATE = 2;
     /** The past of the events a joiner got is still being run through. */
     private static boolean past;
     /** World wind near the ground over the wind of its height (est.). */
@@ -115,7 +119,7 @@ public final class MatterGame {
 
     /** An event at {@code at} over ground of height {@code ground}, {@code late} ticks old already; {@code model} knows its fireball, null: none. */
     private static void add(MatterSource s, @Nullable CloudModel model, Vec3 at, double ground, long late, long seed) {
-        if (MatterPass.failed() || s.emitters().isEmpty() && s.wave() == null) return;
+        if (wasNone || MatterPass.failed() || s.emitters().isEmpty() && s.wave() == null) return;
         // frames may not be drawn for long: what is over by now is not kept for them
         double now = BlastTime.ticks() / 20.; STRIKES.removeIf(o -> o.burning == null && o.left == null ? now - o.born / 20. > o.source.end() + PAST : !ClientNuclear.knows(o.detonation));
         ClientGas.datum(ground);
@@ -196,6 +200,16 @@ public final class MatterGame {
         if (STRIKES.size() > before) STRIKES.getLast().by(a.d.id());
     }
 
+    /** A small billow blown out at once: {@code area} m² of white smoke in a ball of radius {@code r}, leaving at {@code v} m/s. */
+    public static void puff(Vec3 at, double area, double r, Vec3 v, long seed) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (!ON || level == null) return;
+        double held = 4 / 3. * Math.PI * r * r * r;
+        Amounts a = Amounts.matter(0, 0, 0, area).plus(Amounts.push(held * v.x, held * v.y, held * v.z));
+        add(new MatterSource(List.of(Emitter.steady(a, 0, STEP, Shape.ball(0, 0, 0, r), Ground.STONE, .5, seed)), null), at,
+                ua.zentix.incoming.util.Terrain.height(level, net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(at.x), (int) Math.floor(at.z)), 0, seed);
+    }
+
     /** What a motor's jet does to the ground during one tick; {@code v}: of the nozzle, blocks a tick; {@code late}: ticks since. */
     public static void jet(Motor motor, double x, double y, double z, Vec3 v, Vec3 jet, double ground, GroundMaterial material, long late) {
         if (!ON) return;
@@ -207,30 +221,19 @@ public final class MatterGame {
     }
 
     public static void reset() {
-        STRIKES.clear(); NUCLEAR.clear(); shown = 1; idle = true;
-        if (engine != null) { engine.close(); engine = null; }
-        blocks = null; ClientGas.close();
+        STRIKES.clear(); NUCLEAR.clear(); shown = 1; world = null; free("reset");
     }
 
     /** A jump of the air's clock shorter than this is caught up in place, ticks. */
     private static final long LONG = 1200;
-    /** The Effects setting is OFF: nothing is drawn. */
-    private static boolean off;
 
     /** The air is {@code ticks} older at once (a slept night): what hung in it has moved on with the wind unseen. */
     public static void jump(long ticks) { if (ticks >= LONG) again(); }
 
-    /** Client tick: gets ready, and follows the Effects setting. */
-    public static void tick() {
-        MatterPass.prepare();
-        boolean now = NukePall.quality() == PallPass.Quality.OFF;
-        if (now != off) { off = now; again(); }
-    }
-
     /** Begins anew at the present age of every event, as for a joiner. */
     private static void again() {
         if (engine != null) { engine.close(); engine = null; }
-        idle = true; STRIKES.removeIf(s -> s.clock != null); NUCLEAR.clear();
+        idle = true; past = false; STRIKES.removeIf(s -> s.clock != null); NUCLEAR.clear();
         for (Strike s : STRIKES) { s.given = Double.NaN; s.wave = null; }
         for (ClientNuclear.Active a : ClientNuclear.detonations()) nuclear(a);
     }
@@ -242,10 +245,45 @@ public final class MatterGame {
         return new Vec3(x, 0, z);
     }
 
+    /** Frees all the engine holds, on the card and off it; the next event makes it anew. */
+    private static void free(String why) {
+        boolean kept = engine != null || MatterPass.holds(); long held = MatterGl.held();
+        if (engine != null) { engine.close(); engine = null; }
+        blocks = null; idle = true; waited = 0; past = false; ClientGas.close(); MatterPass.release();
+        if (kept) ua.zentix.incoming.Incoming.LOG.info("[matter] {}: {} MB freed, {} bytes held", why, held >> 20, MatterGl.held());
+    }
+
+    /** Seconds of clean air after which nothing of the engine is kept: the next strike then makes it anew, a hitch no salvo should pay for each round. */
+    private static final long CLEAN = Long.getLong("incoming.matter.clean", 180) * 1_000_000_000L;
+    private static long cleanSince;
+    /** The Effects setting was OFF at the last client tick. */
+    private static boolean wasNone;
+
+    /** Every client tick, paused or not: another world's matter goes at once, all of it once the air has been clean for {@link #CLEAN}. */
+    public static void tick(@Nullable ClientLevel level) {
+        if (world != null && world != level) leave(level);
+        STRIKES.removeIf(s -> s.level != level); NUCLEAR.values().removeIf(l -> l != level);
+        boolean off = none(); if (!off) MatterPass.prepare();
+        boolean back = wasNone && !off; wasNone = off;
+        if (off) { STRIKES.clear(); NUCLEAR.clear(); free("effects quality is off"); } else if (back) ClientNuclear.toMatter();
+        long now = System.nanoTime();
+        if (wants()) cleanSince = now;
+        else if ((engine != null || MatterPass.holds()) && now - cleanSince > CLEAN) free("clean air");
+    }
+
+    /** The player is in another world, null: in none; the old one's matter stays there. */
+    private static void leave(@Nullable ClientLevel to) { free("another world"); world = to; }
+
+    /** Time of the matter as the frame shows it, s: the air's clock, which stands still with the world. */
+    static double shownAt() { return start + engine.time() + engine.picture.since(); }
+
     /** Checks: matter is there and every step of it is taken, however slow: the sandbox moves the game by frames. */
     public static boolean exact() { return EXACT && wants(); }
 
-    static boolean wants() { return !off && (!STRIKES.isEmpty() || engine != null && engine.bricksInUse() > 0); }
+    /** The player wants no smoke and dust. */
+    private static boolean none() { return IncomingConfig.CLIENT.effectsQuality.get() == IncomingConfig.Client.EffectsQuality.OFF; }
+
+    static boolean wants() { return !STRIKES.isEmpty() || engine != null && engine.bricksInUse() > 0; }
 
     private static final double[] LIGHT = new double[4];
 
@@ -272,14 +310,20 @@ public final class MatterGame {
         return true;
     }
 
+    /** Age from which an event first met at {@code age} gives its matter, s. */
+    static double from(double age) { return age > LATE ? age : 0; }
+
     /** Brings the matter to this frame's moment. */
     static void advance(ClientLevel level, Vec3 eye, float partial) {
         if (world != level) {      // another dimension: its matter stays there
-            if (engine != null) { engine.close(); engine = null; }
-            blocks = null; world = level; idle = true; STRIKES.removeIf(s -> s.level != level);
+            leave(level);
             if (STRIKES.isEmpty()) return;
         }
         double now = TickTime.at(BlastTime.ticks(), partial) / 20;
+        // a joiner's events come over many ticks: one older than the unseen past has got to begins that past again
+        if (past && engine != null && STRIKES.stream().anyMatch(s -> Double.isNaN(s.given) && s.age(start + engine.end(), now) > LATE)) {
+            engine.close(); engine = null; for (Strike s : STRIKES) { s.given = Double.NaN; s.wave = null; }
+        }
         // a joiner's events come before the ground round it does
         if (engine == null && STRIKES.stream().anyMatch(s -> s.age(now, now) > 1) && !around(level, eye)) { if (waited == 0) waited = now; if (now - waited < PATIENCE) return; }
         waited = 0;
@@ -287,7 +331,7 @@ public final class MatterGame {
         if (engine == null || idle) {
             if (engine != null && bricks != Integer.getInteger("incoming.matter.bricks", MatterCost.Level.now().bricks())) { engine.close(); engine = null; }
             originX = (int) Math.floor(eye.x / 1024) * 1024; originZ = (int) Math.floor(eye.z / 1024) * 1024;
-            if (engine == null) { blocks = new GameBlocks(EXACT); bricks = Integer.getInteger("incoming.matter.bricks", MatterCost.Level.now().bricks()); engine = new MatterEngine(bricks, blocks); engine.wait = EXACT; MatterPass.cost().skip(); }
+            if (engine == null) { blocks = new GameBlocks(EXACT); bricks = Integer.getInteger("incoming.matter.bricks", MatterCost.Level.now().bricks()); engine = new MatterEngine(bricks, blocks); engine.wait = EXACT; }
             double first = now;
             for (Strike s : STRIKES) first = Math.min(first, now - s.age(now, now));
             start = Math.max(first, now - PAST) - engine.end(); past = now - first > 1;
@@ -308,7 +352,7 @@ public final class MatterGame {
                 double age = s.age(t, now), until = age + step;
                 if (until <= 0) continue;
                 if (Double.isNaN(s.given)) {
-                    s.given = Math.max(age, 0);
+                    s.given = from(age);
                     GroundWave wave = s.source.wave(); Vec3 way = Vec3.ZERO;
                     if (wave != null && age >= wave.end()) { wave = s.left == null ? null : s.left.apply(age); if (wave != null && !wave.gives(Waves.SEEN)) wave = null; if (wave != null) way = carried(level, age); }
                     if (wave != null) s.wave = engine.wave(wave, (float) (s.at.x + way.x - originX), (float) (s.at.z + way.z - originZ), s.given, s.seed);
@@ -332,7 +376,7 @@ public final class MatterGame {
         // the works of a step are shared by the frames until the next one is due; the matter moves on with its velocity meanwhile
         engine.work((now - start - engine.end()) / step);
         engine.picture.since(past ? 0 : (float) Math.clamp(now - start - engine.time(), 0, 2 * step));
-        STRIKES.removeIf(s -> !Double.isNaN(s.given) && s.over(s.given));
+        if (!past) STRIKES.removeIf(s -> !Double.isNaN(s.given) && s.over(s.given));      // the past may begin again
         idle = STRIKES.isEmpty() && engine.bricksInUse() == 0;
         if (idle) ClientGas.close();       // no frame comes to free the blocks it read
     }

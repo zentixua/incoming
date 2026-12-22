@@ -35,6 +35,9 @@ public final class MatterEngine {
         public float cooling;
         /** Fall of thrown grains, m/s: millimetre soil and drops (est.; 1 mm falls at 4–7 m/s). */
         public float drop = 5;
+        /** Weight of thrown grains over that of the air, by a metre of their extinction: 0.35 kg/m² of drops and sand over
+         * 1.2 kg/m³ (est.); clods and millimetre soil weigh 2–3 times more, one number serves all grains. */
+        public float load = .3f;
         /** Seconds in which clean air, and air with matter, return to the world wind (est.): sooner, the air a cloud carries round itself holds it down. */
         public float calmClean = 60, calmMatter = 60;
         public int sweeps = 5;
@@ -85,7 +88,7 @@ public final class MatterEngine {
     public float top;
 
     public MatterEngine(int slots, MatterBlocks blocks) {
-        this.blocks = blocks;
+        this.blocks = blocks; MatterGl.forgetErrors();
         ax = 8; ay = 8; az = (slots + 63) / 64;
         grid = new MatterGrid(ax * ay * az, blocks);
         advU = MatterGl.program("adv_u"); advM = MatterGl.program("adv_m"); srcM = MatterGl.program("src_m"); weigh = MatterGl.program("weigh"); curl = MatterGl.program("curl");
@@ -104,7 +107,7 @@ public final class MatterEngine {
         sources = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, 16 + (long) MOST * Release.BYTES, GL15C.GL_DYNAMIC_DRAW);
         sums = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, MOST * 4L, GL15C.GL_DYNAMIC_DRAW);
         for (MatterGl.Program q : all) constants(q);
-        picture = new MatterPicture(this);
+        picture = new MatterPicture(this); MatterGl.check("the matter of " + grid.slots + " bricks");
     }
 
     private static final String[] PROGRAMS = {"adv_u", "adv_m", "src_m", "weigh", "curl", "force", "restrict", "apron", "p_init", "smooth", "project", "birth", "stats"};
@@ -130,10 +133,9 @@ public final class MatterEngine {
 
     /** Frees everything on the GPU. */
     public void close() {
-        GL11C.glDeleteTextures(new int[]{u, u1, phi, p, a, page, m, m1, n, n1});
-        GL15C.glDeleteBuffers(new int[]{bricks, lists, sources, sums, spare}); waves.close(); picture.close();
-        for (Reading r : readings) { GL32C.glDeleteSync(r.fence); GL15C.glDeleteBuffers(r.buffer); }
-        for (int b : idleBuffers) GL15C.glDeleteBuffers(b);
+        MatterGl.free(u, u1, phi, p, a, page, m, m1, n, n1); MatterGl.freeBuffers(bricks, lists, sources, sums, spare); waves.close(); picture.close();
+        for (Reading r : readings) { GL32C.glDeleteSync(r.fence); MatterGl.freeBuffers(r.buffer); }
+        for (int b : idleBuffers) MatterGl.freeBuffers(b);
     }
 
     private void clearPages() {
@@ -312,7 +314,7 @@ public final class MatterEngine {
         advU.use(); MatterGl.read(0, u); MatterGl.read(2, phi); advU.i("MODE", 1); MatterGl.write(0, u1, MatterGl.RGBA16F); over(advU, 8);
         aprons(u1, 1);
         if (law.confinement > 0) { curl.use(); MatterGl.read(0, u1); MatterGl.write(0, phi, MatterGl.RGBA16F); over(curl, 8); aprons(phi, 0); }
-        force.use(); force.f4("FORCE", law.confinement, law.dustWeight, law.calmClean, law.calmMatter);
+        force.use(); force.f("LOAD", law.load); force.f4("FORCE", law.confinement, law.dustWeight, law.calmClean, law.calmMatter);
         MatterGl.read(0, u1); MatterGl.read(2, m); MatterGl.read(3, phi); MatterGl.read(4, n); MatterGl.write(0, u, MatterGl.RGBA16F); over(force, 8);
         average(u, 1); aprons(u, 1);
     }
@@ -420,6 +422,10 @@ public final class MatterEngine {
         open.clear(); blocks.fill(b.level, b.x, b.y, b.z, open); open.clear();
         GL11C.glPixelStorei(GL11C.GL_UNPACK_ALIGNMENT, 1); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, a);
         GL12C.glTexSubImage3D(GL12C.GL_TEXTURE_3D, 0, b.slot % ax * PAD, b.slot / ax % ay * PAD, b.slot / (ax * ay) * PAD, PAD, PAD, PAD, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, open);
+        boolean walls = false; while (!walls && open.hasRemaining()) walls = open.getInt() != -1;
+        open.clear(); if (walls == b.walls) return;
+        b.walls = walls; GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, bricks);
+        GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, ((long) b.slot * MatterGrid.WORDS + 7) * 4, new int[]{walls ? 1 : 0});
     }
 
     /** The lab's saved bricks; their content is loaded by the caller. */

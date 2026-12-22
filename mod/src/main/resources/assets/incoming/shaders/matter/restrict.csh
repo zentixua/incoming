@@ -17,7 +17,8 @@ void main() {
     vec4 own = imageLoad(O, tex(bi, c)), s = own;
     if (WHAT == 0) {
         if (b < 0) return;
-        s = vec4(0); for (int z = 0; z < n.z; z++) for (int y = 0; y < n.y; y++) for (int x = 0; x < n.x; x++) s += texelFetch(T, tex(b, k + ivec3(x, y, z)), 0);
+        // the matter of a room apart, or of air over a roof, is not in the air this cell keeps: a finer brick made of it later would let it in
+        s = vec4(0); for (int z = 0; z < n.z; z++) for (int y = 0; y < n.y; y++) for (int x = 0; x < n.x; x++) { ivec3 t = tex(b, k + ivec3(x, y, z)); if ((int(texelFetch(A, t, 0).w * 255. + .5) & 1) == 1) s += texelFetch(T, t, 0); }
         s /= float(n.x * n.y * n.z);
     } else {
         vec4 op = texelFetch(A, tex(bi, c), 0); bool any_ = b >= 0;

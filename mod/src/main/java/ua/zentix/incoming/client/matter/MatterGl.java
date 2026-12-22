@@ -20,6 +20,45 @@ import java.util.Map;
 final class MatterGl {
     private MatterGl() {}
 
+    /** What the engine holds on the card: textures and buffers by name, bytes. A name not in them is another's by now and is never deleted. */
+    private static final Map<Integer, Long> TEXTURES = new HashMap<>(), BUFFERS = new HashMap<>();
+    private static final java.util.Set<Integer> PROGRAMS = new java.util.HashSet<>();
+
+    /** Bytes of the textures and buffers held now. */
+    static long held() { long sum = 0; for (long b : TEXTURES.values()) sum += b; for (long b : BUFFERS.values()) sum += b; return sum; }
+
+    static int texel(int format) {
+        return switch (format) {
+            case GL30C.GL_RGBA32F -> 16;
+            case GL30C.GL_RGBA16F -> 8;
+            case GL30C.GL_R16UI -> 2;
+            case GL30C.GL_R8 -> 1;
+            case GL30C.GL_R32F, GL11C.GL_RGBA8 -> 4;
+            default -> throw new IllegalArgumentException("format " + format);
+        };
+    }
+
+    static int texture(int t, int format, long texels) { TEXTURES.put(t, texels * texel(format)); return t; }
+    static void free(int... textures) { for (int t : textures) if (TEXTURES.remove(t) != null) GL11C.glDeleteTextures(t); }
+    static void freeBuffers(int... buffers) { for (int b : buffers) if (BUFFERS.remove(b) != null) GL15C.glDeleteBuffers(b); }
+
+    /** Everything at once, what a constructor that failed half way left included. */
+    static void freeAll() {
+        for (int t : TEXTURES.keySet()) GL11C.glDeleteTextures(t);
+        for (int b : BUFFERS.keySet()) GL15C.glDeleteBuffers(b);
+        for (int p : PROGRAMS) GL20C.glDeleteProgram(p);
+        TEXTURES.clear(); BUFFERS.clear(); PROGRAMS.clear(); KEPT.clear();
+    }
+
+    /** Errors others left behind are not the engine's. */
+    static void forgetErrors() { for (int i = 0; i < 64 && GL11C.glGetError() != 0; i++) ; }
+
+    /** A volume the card had no memory for stays without storage and says so only here. */
+    static void check(String what) {
+        int e = GL11C.glGetError();
+        if (e != 0) throw new IllegalStateException(what + ": " + (e == GL11C.GL_OUT_OF_MEMORY ? "the graphics card is out of memory" : "GL error 0x" + Integer.toHexString(e)) + ", " + (held() >> 20) + " MB held");
+    }
+
     static final class Program {
         final int id; final String name;
         private final Map<String, Integer> places = new HashMap<>();
@@ -34,7 +73,7 @@ final class MatterGl {
             int s = GL20C.glCreateShader(GL43C.GL_COMPUTE_SHADER);
             GL20C.glShaderSource(s, text); GL20C.glCompileShader(s);
             if (GL20C.glGetShaderi(s, GL20C.GL_COMPILE_STATUS) == 0) throw new IllegalStateException("matter/" + name + ": " + GL20C.glGetShaderInfoLog(s));
-            id = GL20C.glCreateProgram();
+            id = GL20C.glCreateProgram(); PROGRAMS.add(id);
             GL20C.glAttachShader(id, s); GL20C.glLinkProgram(id); GL20C.glDeleteShader(s);
             if (GL20C.glGetProgrami(id, GL20C.GL_LINK_STATUS) == 0) throw new IllegalStateException("matter/" + name + ": " + GL20C.glGetProgramInfoLog(id));
         }
@@ -49,11 +88,11 @@ final class MatterGl {
     }
 
     /** Programs outlive the engine: compiling them takes the frame thread too long to do again at a blast. */
-    private static final Map<String, Program> PROGRAMS = new HashMap<>();
+    private static final Map<String, Program> KEPT = new HashMap<>();
 
     /** The program of a file, compiled once a session. */
     static Program program(String name, String... defines) {
-        return PROGRAMS.computeIfAbsent(name + String.join(";", defines), k -> new Program(name, defines));
+        return KEPT.computeIfAbsent(name + String.join(";", defines), k -> new Program(name, defines));
     }
 
     /** Text of a shader of {@code shaders/matter} with its {@code #include name} lines replaced by the files. */
@@ -70,7 +109,7 @@ final class MatterGl {
     }
 
     static int picture(String vertex, String fragment) {
-        int id = GL20C.glCreateProgram(); String[] files = {vertex, fragment}; int[] kinds = {GL20C.GL_VERTEX_SHADER, GL20C.GL_FRAGMENT_SHADER};
+        int id = GL20C.glCreateProgram(); PROGRAMS.add(id); String[] files = {vertex, fragment}; int[] kinds = {GL20C.GL_VERTEX_SHADER, GL20C.GL_FRAGMENT_SHADER};
         for (int i = 0; i < 2; i++) {
             int s = GL20C.glCreateShader(kinds[i]); GL20C.glShaderSource(s, source(files[i])); GL20C.glCompileShader(s);
             if (GL20C.glGetShaderi(s, GL20C.GL_COMPILE_STATUS) == 0) throw new IllegalStateException("matter/" + files[i] + ": " + GL20C.glGetShaderInfoLog(s));
@@ -82,7 +121,7 @@ final class MatterGl {
     }
 
     static int volume(int format, int x, int y, int z, boolean linear) {
-        int t = GL11C.glGenTextures();
+        int t = texture(GL11C.glGenTextures(), format, (long) x * y * z);
         GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, t);
         GL42C.glTexStorage3D(GL12C.GL_TEXTURE_3D, 1, format, x, y, z);
         int f = linear ? GL11C.GL_LINEAR : GL11C.GL_NEAREST;
@@ -126,7 +165,7 @@ final class MatterGl {
 
     static int buffer(int target, long bytes, int usage) {
         int b = GL15C.glGenBuffers();
-        GL15C.glBindBuffer(target, b); GL15C.glBufferData(target, bytes, usage);
+        GL15C.glBindBuffer(target, b); GL15C.glBufferData(target, bytes, usage); BUFFERS.put(b, bytes);
         return b;
     }
 

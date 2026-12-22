@@ -41,12 +41,15 @@ picture: `docs/design/matter/picture.md`; amounts and sources: `docs/design/matt
 - The Effects setting gives bricks, cell angle and time (`MatterCost.Level`); a slow card gets larger cells, never less matter. When
   bricks run short all cells grow (`tight`). A new brick count is taken when the air is clean.
 - Programs are compiled one a client tick from world entry and outlive the engine (`MatterGl.program`): never compile on a blast's frame.
-  The frame that makes the engine is not measured (`MatterCost.skip`), or `GpuWatch` takes it for a stall.
 - With the engine closed or idle nothing runs per frame.
 
 ## Picture
 - Whatever draws after the engine at a distance asks it how much matter is in front (`matter_front.glsl`, `MatterPass.bindFront`).
-- Texture units, images and buffers it binds are listed in `MatterPass` and restored there; a new sampler goes into those counts.
+- `GlKeep` puts back every binding and switch the pass touches; a new unit, image or buffer goes into its counts. In exact mode anything left
+  changed is an ERROR line `[matter] left changed`.
+- Every texture and buffer is made through `MatterGl`, which counts the bytes (`held` in the log line) and frees them after clean air, in
+  another world and when the engine goes off. The bytes per setting are in `picture.md`: change them there with the volumes.
+- What a view keeps between frames is in `MatterPass.ViewState`; a camera feed swaps it and never steps the engine.
 
 ## Checks
 - Lab without the game: `tools/matter_lab/run.sh`. Game on the CPU: `INCOMING_MATTER=exact tools/sandbox.sh start`; every step is then
