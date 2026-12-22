@@ -66,7 +66,7 @@ final class MatterDraw {
             MatterCalls.mark(null); Surroundings.Sky sky = matter.around.sky(f); MatterCalls.mark("sky"); float[] light = sky.sun(); Vector3f way = sky.toSun();
             // no sun in the Nether or under the ground's horizon (what stands high may still see it): no shadow
             e.picture.sunShare = light[0] + light[1] + light[2] > 0 ? MatterPicture.SUN_SHARE : 0;
-            // the solution, its bricks and the fireballs change by steps; the sun no faster
+            // the solution, its bricks and the lights change by steps; the sun no faster
             if (e != lit || e.time() != litAt) { e.picture.shine(way.x, way.y, way.z, matter.lights(f.exposure())); lit = e; litAt = e.time(); }
             Surroundings.Near n = sky.open();
             MatterPicture.Open open = n == null ? null : new MatterPicture.Open(n.texture(), (float) (n.x() - matter.originX), n.y(), (float) (n.z() - matter.originZ),

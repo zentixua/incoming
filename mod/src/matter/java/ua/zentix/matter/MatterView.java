@@ -16,6 +16,6 @@ public final class MatterView {
     final Matrix4f was = new Matrix4f();
     @Nullable Vec3 wasEye;
 
-    /** Frees its pictures; the next frame with matter makes them anew. */
+    /** Frees its pictures and forgets where its camera was; the next frame with matter makes them anew. */
     public void close() { if (screen != null) screen.close(); screen = null; wasEye = null; drawn = false; }
 }

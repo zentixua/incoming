@@ -99,7 +99,7 @@ public final class ClientGas {
         level = null;
     }
 
-    /** A block of a client level was set ({@code ClientBlockChangeMixin}): server updates and the player's own predicted ones. */
+    /** A block of a client level was set; the user of the engine must tell of every one: server updates and the player's own predicted ones. */
     public static void blockChanged(ClientLevel in, BlockPos pos) {
         if (bricks != null && in == level) bricks.blockChanged(pos.getX(), pos.getY(), pos.getZ());
     }

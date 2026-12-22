@@ -7,7 +7,7 @@
 // The dust and heat the fronts lift from the ground they pass, in place.
 layout(rgba16f, binding = 0) uniform image3D O;
 layout(rgba16f, binding = 1) uniform image3D O2;
-uniform vec4 KIND[12];     // by ground: red, blue of its dust; share that is mist, share of the flash's heat it gives back
+uniform vec4 KIND[12];     // by ground: red, blue of its dust; share that is mist, share of the heat it took that it gives back
 float lifted(float s) { float x = clamp(s, 0., 1.), y = 1. - x; return (.25 - exp(-2. * x) * (y * y / 2. - y / 2. + .25)) / .216166; } // DustModel.lifted
 void main() {
     if ((live[list[OFS + int(gl_WorkGroupID.x >> 3)]].awake & eighthOf(int(gl_WorkGroupID.x & 7u))) == uvec2(0)) return;

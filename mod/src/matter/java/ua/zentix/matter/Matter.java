@@ -24,7 +24,7 @@ import java.util.function.Predicate;
 /**
  * Smoke, dust and haze carried by a solved flow of air: give it sources ({@link #add}), call {@link #tick} every client tick and {@link #draw} in every
  * view after the world. It has its own place in the world, its clock and the events that feed it. One a client: it reads the blocks of the
- * client's level through one shared reader. Render thread.
+ * client's level through one shared reader, which must hear of every block that changes ({@link ClientGas#blockChanged}). Render thread.
  */
 public final class Matter {
     static final Logger LOG = LogUtils.getLogger();
@@ -44,7 +44,7 @@ public final class Matter {
     static boolean early(double age, double wave) { return age > -2 * STEP && age < Math.max(EARLY, wave); }
     /**
      * Seconds of one step while a sudden event inside a building throws its matter. In a room of 9 m a whole step takes more out of a cell than it
-     * holds, and the solver makes up the difference: 12 % too much soot for Grad, 26 % for a Shahed-136; in halves all stay within 0.6 % (lab,
+     * holds, and the solver makes up the difference: 12 % too much soot for a small burst, 26 % for a large one; in halves all stay within 0.6 % (lab,
      * scene cell).
      */
     static float indoors(double age) { return age > -STEP && age < BIRTH ? STEP / 2 : STEP; }
@@ -86,7 +86,10 @@ public final class Matter {
 
         private Event(MatterSource source, Vec3 at, double ground, double born, long seed) { this.source = source; this.at = at; this.ground = ground; this.born = born; this.seed = seed; }
 
-        /** It ages by a clock of its own, s; NaN: the clock has forgotten it. */
+        /**
+         * It ages by a clock of its own, s; NaN: the clock has forgotten it. It is still let go by {@link Surroundings#now}, ten minutes past its
+         * source's end: a slower clock needs {@link #emitting} or {@link #left} as well.
+         */
         public Event clock(DoubleSupplier age) { clock = age; return this; }
 
         /** Its emitters go by another clock than its age: theirs at an age, s. They still give as much a second of the air's time. */
@@ -136,10 +139,10 @@ public final class Matter {
      * @param own      the player's view, which moves the matter on; others look on
      * @param camera   projection times view
      * @param exposure the eye's adaptation, for lights among the matter; the sun and the sky come adapted
-     * @param distance texture: metres to the world behind each pixel, of the nearest see-through surface in green
+     * @param distance texture: metres to the world behind each pixel, of the nearest see-through surface in green; negative: this view has no matter
      * @param glass    texture: light and transmittance of that surface; 0: the frame has none
      * @param among    texture: clouds in the frame that are not the engine's, light in display values and transmittance; 0: none
-     * @param places   where those stand, eight numbers each
+     * @param places   where at most four of those stand, eight numbers each ({@code PLACES} in composite.csh), the rest 0
      * @param fog      the world's fog where it is thick (water, lava, Nether, blindness): start and end, m, 1 for an upright drum; end 0: none
      */
     public record Frame(ClientLevel level, Vec3 eye, float partial, Matrix4f camera, int width, int height, boolean own, double exposure, int distance, int glass, int among, float[] places, float[] fog) {}
@@ -253,7 +256,7 @@ public final class Matter {
     List<MatterPicture.Ball> lights(double exposure) {
         List<MatterPicture.Ball> out = new ArrayList<>();
         for (Event s : events) {
-            double age = start + engine.time() - s.born;
+            double t = start + engine.time(), age = s.clock == null ? t - s.born : s.age(t, around.now(0));
             if (s.glow == null || age < 0) continue;
             s.glow.at(age, light); float r = (float) light[3]; if (r <= 0) continue;
             out.add(new MatterPicture.Ball((float) (s.at.x + light[0] - originX), (float) (s.ground + light[1]), (float) (s.at.z + light[2] - originZ), r, (float) (light[4] * exposure), (float) (light[5] * exposure), (float) (light[6] * exposure)));
@@ -372,7 +375,7 @@ public final class Matter {
             engine.law.windX = (float) w.x(); engine.law.windZ = (float) w.z();
             // the wind's ground is the last one's that gives, whoever waits
             for (Event s : events) { double until = s.age(t, now) + step; if (until > 0 && !(until <= s.given)) engine.law.ground = (float) s.ground; }
-            // in a raid the engine may have no place for them all: who had to wait goes first, and gives at once what it owes
+            // of very many the engine may have no place for all: who had to wait goes first, and gives at once what it owes
             List<Event> all = events; if (waiting) { all = new ArrayList<>(events); all.sort(java.util.Comparator.comparingDouble(s -> Double.isNaN(s.given) ? 0 : s.given - s.age(t, now))); }
             int places = engine.places(); waiting = false;
             for (Event s : all) {

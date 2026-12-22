@@ -212,7 +212,7 @@ public final class MatterGame {
     /** Every client tick, paused or not. */
     public static void tick(@Nullable ClientLevel level) {
         NUCLEAR.values().removeIf(l -> l != level);
-        MATTER.tick(level); DETONATED.removeIf(e -> !e.live()); HAZE.removeIf(h -> !h.event.live());
+        MATTER.tick(level); DETONATED.removeIf(e -> !e.live()); HAZE.removeIf(h -> !h.event.live()); BROKEN.removeIf(e -> !e.live());
         boolean back = off; off = !OURS.on(); back &= !off;
         if (off) forget(); else if (back) ClientNuclear.toMatter();
     }
