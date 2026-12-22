@@ -188,6 +188,6 @@ mod jar.
   (camera feeds); `client-fx-passes.md` (see-through, half resolution, water decal); `client-bloom.md`; `client-heat.md`;
   `client-pall.md` (mushroom, Wilson cloud and firestorm volume); `client-plume.md` (flame, boosters, trail); `client-blast-fx.md`
   (fire, puffs, water blast, blast family, ejecta, front litter); `client-blast-cloud.md` (fireball law and frames); `client-smoke.md`
-  (thin smoke, launch jet, strikes the client did not see, time); `client-ribbons.md` (ribbon planning, veil); `matter.md` (matter engine: smoke, dust, haze); `matter-blocks.md` (gas cells of blocks for the matter engine); `client-glsl.md` (our GLSL under Veil); `client-models.md`
+  (thin smoke, launch jet, strikes the client did not see, time); `client-ribbons.md` (ribbon planning, veil); `matter.md` (matter engine: smoke, dust, haze; separate from Incoming, which only uses it); `matter-blocks.md` (gas cells of blocks for the matter engine); `client-glsl.md` (our GLSL under Veil); `client-models.md`
   (OBJ); `client-sound.md` (sound laws, mix, channels, OpenAL); `client-sound-assets.md` (sound files, build_sounds.py);
   `client-hearing.md` (deafness, ringing); `replay.md` (Flashback).

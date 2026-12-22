@@ -202,7 +202,7 @@ public final class MatterPicture {
     }
 
     private void bind(int[] into) {
-        MatterGl.read(2, carried[0]); MatterGl.read(5, carried[1]); MatterGl.read(6, carried[2]);
+        MatterGl.read(2, carried[0]); MatterGl.read(8, carried[1]); MatterGl.read(9, carried[2]);
         for (int k = 0; k < 3; k++) MatterGl.write(k, into[k], MatterGl.RGBA16F);
     }
 

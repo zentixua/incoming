@@ -372,7 +372,7 @@ Everything about it is in [Nuclear strike](nuke.md).
 
 The smoke, dust and haze of every strike are one body of matter in air that moves. A strike gives the air what it really gives:
 the heat of the charge and of the burning fuel, soot, the fine dust and the thrown soil of the crater, the push of the blast.
-Your graphics card then works out how that air moves, twenty times a second, and the smoke goes where the air carries it. Nobody draws
+Your graphics card then works out how that air moves, ten or twenty times a second, and the smoke goes where the air carries it. Nobody draws
 a cloud's cap, its column or the haze under it: they come out of the motion, so no two strikes look the same, and every player sees
 nearly the same cloud.
 

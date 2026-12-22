@@ -144,8 +144,9 @@ public final class MatterEngine {
         q.use(); GL20C.glUniform3fv(q.at("CELL"), cell); GL20C.glUniform3fv(q.at("RAT"), ratio); q.f3("SZ", ax * PAD, ay * PAD, az * PAD);
     }
 
-    /** Frees everything on the GPU. */
+    /** Frees everything on the GPU, and lets go of the blocks it asked for: another engine may go on with the same provider. */
     public void close() {
+        grid.release();
         MatterGl.free(u, u1, phi, p, a, page, m, m1, n, n1); MatterGl.freeBuffers(bricks, lists, sources, sums, spare, edges, live, found); touch.close(); waves.close(); picture.close();
         for (Reading r : readings) r.answer.free();
         stream.close();
@@ -280,17 +281,11 @@ public final class MatterEngine {
         work(1); end = time + dt;
         int fine = 0; while (fine < 4 && grid.levels.get(fine).isEmpty()) fine++;
         double hard = topSpeed * dt / (4 * Math.max(MatterGrid.ACROSS[fine], 1));   // the fastest gas crosses at most about four of the finest cells a step
-        if (!owed.isEmpty()) { now = new ArrayList<>(now); now.addAll(owed); owed = new ArrayList<>(); }
+        if (!owed.isEmpty()) { owed.addAll(now); now = owed; owed = new ArrayList<>(); }      // the oldest first
         double[] parts = new double[now.size()];
         for (int i = 0; i < parts.length; i++) hard = Math.max(hard, parts[i] = parts(now.get(i), dt));
         int n = (int) Math.clamp(Math.ceil(hard), 1, Math.clamp(WORK / Math.max(grid.slots - grid.freeSlots(), 1), 1, PARTS));
-        List<Release> part = new ArrayList<>();
-        for (int i = 0; i < parts.length; i++) {
-            Release r = now.get(i); int need = (int) Math.clamp(Math.ceil(parts[i]), 1, PARTS);
-            if (need <= n) { part.add(n == 1 ? r : r.times(1. / n)); continue; }
-            part.add(r.times(1. / need)); owed.add(r.times(1 - (double) n / need));
-        }
-        List<Release> given = part; float d = dt / n;
+        List<Release> given = share(now, parts, n, owed); float d = dt / n;
         for (int i = 0; i < n; i++) {
             work.add(new Work(.14, () -> matter(d, given)));
             for (int k = 1; k < 3; k++) { int pass = k; add(.11, () -> transport(pass)); }
@@ -299,6 +294,21 @@ public final class MatterEngine {
             add(.15, this::velocity); add(.17, this::pressure); add(.06, () -> { average(u, 1); aprons(u, LAST); measure(); });
         }
         taken = planned = 0; for (Work w : work) planned += w.share;
+    }
+
+    /** Sources the next step can still take beside what is owed. */
+    int places() { return MOST - owed.size(); }
+
+    /** What each of the step's {@code n} parts gives of {@code now}, whose sources need {@code parts} of them; the rest goes to {@code owed}, and so does whole what is over {@link #MOST}. */
+    static List<Release> share(List<Release> now, double[] parts, int n, List<Release> owed) {
+        List<Release> part = new ArrayList<>();
+        for (int i = 0; i < parts.length; i++) {
+            Release r = now.get(i); int need = (int) Math.clamp(Math.ceil(parts[i]), 1, PARTS);
+            if (part.size() == MOST) owed.add(r);
+            else if (need <= n) part.add(n == 1 ? r : r.times(1. / n));
+            else { part.add(r.times(1. / need)); owed.add(r.times(1 - (double) n / need)); }
+        }
+        return part;
     }
 
     private void add(double share, Runnable run) { work.add(new Work(share, () -> { if (total > 0) run.run(); })); }
