@@ -28,7 +28,6 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.function.DoubleSupplier;
 
 /**
@@ -64,8 +63,6 @@ public final class ClientNuclear {
         public void writeGroundDiag(String prefix) throws java.io.IOException {
             ground.writeDiag(prefix);
         }
-        /** The server's material map of this detonation (packet {@code S2C.NukeDetonation}): told back when the show is over. */
-        private UUID revision;
 
         /** Own client ticks since packet arrival (since replay seek afterward). */
         private long age;
@@ -92,7 +89,6 @@ public final class ClientNuclear {
         /** Same detonation after replay seek: past, without flash/sound, age from this recording position's clock. */
         Active(Active a, long clientNow) {
             this(a.d, false, clientNow, a);
-            revision = a.revision;
         }
 
         private Active(Detonation d, boolean live, long clientNow, @Nullable Active known) {
@@ -467,7 +463,6 @@ public final class ClientNuclear {
         // previous display of same detonation (from seek): remove its burning-city loops
         if (known != null) known.sounds.stop();
         Active a = new Active(d, live, level.getGameTime());
-        a.revision = p.material().orElse(null);
         DETONATIONS.put(d.id(), a);
         MatterGame.nuclear(a);
         if (live) {
@@ -555,7 +550,6 @@ public final class ClientNuclear {
             // retain history (cannot repeat the young storm's comparison with fire later)
             Active known = old.get(d.id());
             Active a = known != null && known.d.equals(d) ? new Active(known, now) : new Active(d, false, now);
-            a.revision = p.materials().get(d.id());
             DETONATIONS.put(d.id(), a);
             MatterGame.nuclear(a);
         }
@@ -808,8 +802,6 @@ public final class ClientNuclear {
             }
             if (a.airTicks(0) > lifeTicks(a.d) && a.airTicks(0) / 20 > a.d.blackRainEndSeconds() && !a.pall.visible(a.ticks(0))) {
                 a.sounds.stop();
-                if (a.revision != null && !ua.zentix.incoming.client.replay.Replay.active())
-                    net.neoforged.neoforge.network.PacketDistributor.sendToServer(new ua.zentix.incoming.net.C2S.MaterialRetired(a.revision));
                 it.remove();
             }
         }

@@ -328,28 +328,6 @@ public final class NuclearPrep {
         return bytes;
     }
 
-    static final int MATERIAL_WINDOW = 32;
-
-    /** Each preparation retains its own window. Concurrent surveys reserve half of one window across dimensions. */
-    static int preparationSlots(int outstanding, boolean surveying) {
-        return Math.max(0, (surveying ? READS - MATERIAL_WINDOW : READS) - outstanding);
-    }
-    private static boolean surveying(ServerLevel level) {
-        for (var other : level.getServer().getAllLevels()) {
-            if (other.hasData(ModAttachments.NUCLEAR_WORLD) && NuclearWorld.get(other).materials.wantsReads()) return true;
-        }
-        return false;
-    }
-    static int readSlots(ServerLevel level) {
-        long bytes = 0;
-        for (var other : level.getServer().getAllLevels())
-            if (other.hasData(ModAttachments.NUCLEAR_WORLD)) bytes += NuclearWorld.get(other).materials.reservedBytes();
-        return materialSlots(bytes);
-    }
-    static int materialSlots(long reservedBytes) {
-        return Math.max(0, MATERIAL_WINDOW - (int) (reservedBytes / READ_BYTES));
-    }
-
     /** One server-wide preparation admission estimate; multiple strikes/dimensions share the cap. */
     static long memory(ServerLevel level) {
         return memory(level, true);
@@ -626,7 +604,7 @@ public final class NuclearPrep {
             }
         }
         // window read-ahead in wave order
-        int slots = preparationSlots(p.reading.size(), surveying(level));
+        int slots = READS - p.reading.size();
         while (p.nextRead < p.order.length && slots > 0 && memory(level) + READ_BYTES <= PLANS_CAP) {
             long c = p.order[p.nextRead];
             boolean all = true;

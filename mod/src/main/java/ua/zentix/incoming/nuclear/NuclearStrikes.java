@@ -218,7 +218,7 @@ public final class NuclearStrikes {
         java.util.Set<Integer> ids = new java.util.HashSet<>();
         for (NuclearEvents.ScheduledStrike s : List.copyOf(events.scheduled())) {
             if (!s.round().map(r -> tag.equals(r.tag())).orElse(false)) continue;
-            events.cancel(s);
+            events.unschedule(s);
             holdGround(level, s, false);
             s.round().ifPresent(r -> Orders.ended(level, r, WeaponType.NUKE, s.owner().orElse(null), RoundEnd.recalled(null)));
             Incoming.LOG.info("ICBM #{} cancelled with its tag {}", s.id(), tag);
@@ -340,15 +340,7 @@ public final class NuclearStrikes {
      * ({@code RuinWorkers}) is outside the clock.
      */
     public static void work(List<ServerLevel> levels, WorkClock clock) {
-        long materialBudget = 500_000;
-        for (ServerLevel level : levels) {
-            long start = System.nanoTime();
-            long began = clock.begin();
-            NuclearWorld.get(level).materials.tick(level, NuclearEvents.get(level), start + Math.min(materialBudget, clock.remainingNanos()));
-            clock.spent(began);
-            materialBudget = Math.max(0, materialBudget - (System.nanoTime() - start));
-            tick(level, clock);
-        }
+        for (ServerLevel level : levels) tick(level, clock);
     }
 
     /** Whether nuclear queues have server-thread work (in any dimension). */
@@ -465,7 +457,6 @@ public final class NuclearStrikes {
     /** Login and dimension change: this dimension's active detonations and missiles in flight. */
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent e) {
         if (e.getEntity() instanceof ServerPlayer p) {
-            ua.zentix.incoming.compat.FlashbackReplay.materialViewer(p);
             sync(p);
             RadiationTicker.sync(p);
             FlashEyes.sync(p);
@@ -497,20 +488,10 @@ public final class NuclearStrikes {
     private static void sync(ServerPlayer p) {
         NuclearEvents events = NuclearEvents.get(p.serverLevel());
         var warnings = events.scheduled().stream().filter(s -> warns(s, p)).map(s -> warning(s, p)).toList();
-        var ids = events.materialIds();
-        var announced = new ArrayList<ua.zentix.incoming.nuclear.material.MaterialBirth>();
-        for (var w : warnings) {
-            var birth = events.material(w.strikeId());
-            if (birth != null) {
-                announced.add(birth);
-                ids.put(w.strikeId(), birth.id);
-            }
-        }
         // the clocks first: the detonations it rebuilds read their motion age from this dimension's count of jumps at once,
         // so a joiner's first frame shows their air already aged
         PacketDistributor.sendToPlayer(p, clockPacket(p.serverLevel()));
-        PacketDistributor.sendToPlayer(p, new S2C.NukeSync(List.copyOf(events.detonations()), warnings, ids));
-        ua.zentix.incoming.nuclear.material.MaterialDelivery.snapshot(p, events.visibleMaterials(), announced);
+        PacketDistributor.sendToPlayer(p, new S2C.NukeSync(List.copyOf(events.detonations()), warnings));
         PacketDistributor.sendToPlayer(p, new S2C.NukeApproach(p.serverLevel().getGameTime(),
                 events.scheduled().stream().flatMap(s -> s.arrival().stream()).toList()));
     }
