@@ -18,7 +18,6 @@ import ua.zentix.incoming.nuclear.NuclearStrikes;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.NukeClock;
 import ua.zentix.incoming.util.StrikeClock;
-import ua.zentix.incoming.nuclear.material.MaterialInbox;
 import ua.zentix.incoming.nuclear.radiation.RetinaScars;
 
 import java.util.ArrayList;
@@ -421,20 +420,6 @@ public final class ClientNuclear {
     @Nullable
     private static S2C.Radiation radiation;
 
-    // Packets may precede the burst or NukeSync in a Flashback snapshot.
-    private static final Map<UUID, MaterialInbox> MATERIALS = new LinkedHashMap<>();
-    private static MaterialInbox inbox(UUID id) {
-        return MATERIALS.computeIfAbsent(id, unused -> new MaterialInbox());
-    }
-    public static void materialSources(S2C.NukeMaterialSources p) {
-        var active = new java.util.HashSet<>(p.sources());
-        MATERIALS.keySet().retainAll(active);
-    }
-    public static void material(S2C.NukeMaterial p) {
-        if (p.tombstone()) MATERIALS.remove(p.id());
-        else inbox(p.id()).receive(p);
-    }
-
     private ClientNuclear() {}
 
     // ---------------------------------------------------------------- packets
@@ -558,9 +543,6 @@ public final class ClientNuclear {
             DETONATIONS.put(d.id(), a);
             MatterGame.nuclear(d);
         }
-        // A live sync supersedes the dimension, including recalled sources. Recording snapshots can deliver
-        // their batches before the matching detonation and retain them until the seek finishes.
-        if (!ua.zentix.incoming.client.replay.Replay.active()) MATERIALS.keySet().retainAll(p.materials().values());
         for (S2C.NukeWarning w : p.warnings()) WARNINGS.put(w.strikeId(), w);
         NukeDust.reset();
         NukePall.reset();
@@ -686,7 +668,6 @@ public final class ClientNuclear {
     public static void reset() {
         playbackEpoch++;
         held = false;
-        MATERIALS.clear();
         stopAll();
         DETONATIONS.clear();
         ANCHORS.clear();
@@ -810,7 +791,6 @@ public final class ClientNuclear {
                 a.sounds.stop();
                 if (a.revision != null && !ua.zentix.incoming.client.replay.Replay.active())
                     net.neoforged.neoforge.network.PacketDistributor.sendToServer(new ua.zentix.incoming.net.C2S.MaterialRetired(a.revision));
-                MATERIALS.remove(a.revision);
                 it.remove();
             }
         }

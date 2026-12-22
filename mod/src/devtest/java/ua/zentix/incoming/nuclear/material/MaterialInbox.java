@@ -4,7 +4,7 @@ import ua.zentix.incoming.net.S2C;
 
 import java.io.ByteArrayOutputStream;
 
-/** One source revision. Only the complete snapshot becomes queryable. A replay can begin directly with its batches. */
+/** What a client may put together of the server's material map: one source revision. Only the complete snapshot becomes queryable. A replay can begin directly with its batches. */
 public final class MaterialInbox {
     private ByteArrayOutputStream parts;
     private int next, count;

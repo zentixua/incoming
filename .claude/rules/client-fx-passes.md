@@ -37,7 +37,7 @@ The layer itself: `client-fx.md`.
   (`seeRelit`); probes take T; the water decal and half upsampler key on g. Exactness: `SeeThroughGlslTest`.
 - The pall composite is at 16 samplers, GL's minimum (Apple: exactly 16; CI `tools/shader_samplers_gl.py`): readers
   use g of a distance texture they already sample; lightmap is the mushroom table's row
-  (`MushroomField.LIGHTMAP_ROW`), dust's half read one array (`DwHalfRead`).
+  (`MushroomField.LIGHTMAP_ROW`).
 - Known limits: smoke between two panes takes both tints; mushroom extinction at a pane uses its mean field; a vanilla
   particle drawn in front of a pane takes its tint; relight behind a pane is inferred from the composited frame (exact
   alone, 0.30 vs 0.22 under pall or rain); two coplanar panes mix over half a half-res pixel; an opaque

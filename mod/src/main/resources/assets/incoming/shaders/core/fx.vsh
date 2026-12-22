@@ -47,7 +47,7 @@ uniform float FxProbes;
 
 uniform mat4 ModelViewMat;
 uniform mat4 ProjMat;
-// pall, dust wall and mushrooms of the frame — pall_front.glsl; fire storm: the fire maps of the slots and fire slots
+// pall and mushrooms of the frame — pall_front.glsl; fire storm: the fire maps of the slots and fire slots
 // (pall.glsl) — light
 // of fires from below on the layer's smoke and dust
 uniform sampler2D Sampler7;

@@ -85,8 +85,8 @@ list: `SandboxCommand`.
   `NukeDust.describe`); `clear` removes everything (`IncomingClient.resetSession`, like a world exit).
 - `air standard|light|<tick>`: the game time `blast`, `raid`, `fire` and `sam` take their wind at (`Wind.at`;
   standard 6.6 m/s at 10 m, light 2.9 m/s, tick 20842100 is calm); it stays set until changed.
-- `dw <key>=<value>`: one dust-wave diagnostic, as the scenario's `dw:` step (`DustWallSteps`: `probe=-2` each ray's
-  end, `dump=<name>` the march targets into `run/sandbox/screenshots`, `freezeage=1` a still wave); it stays set.
+- `diag <key>=<value>`: one diagnostic of the pall volume, as the scenario's `diag:` step (`PallSteps`: `rung=N` pins its
+  detail, `volume=0` turns it off); it stays set.
 
 ## Nuclear effects near the camera: `nuke <kt> [air|ground] near [m] [dry]`
 The `debris` scene without a new client (`dry`: savanna site): at a fresh location a stone-brick house with glass panes

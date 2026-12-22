@@ -14,7 +14,7 @@ paths:
 # Own particles and the effects layer
 
 Narrow rules: `client-views.md` (camera feeds), `client-fx-passes.md` (see-through blocks, half resolution, water
-decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `client-pall.md` (nuclear volume), `dust-wave.md`,
+decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `client-pall.md` (nuclear volume),
 `client-plume.md` (flame, trail), `client-blast-fx.md`, `client-smoke.md` (cloud volumes).
 
 ## The layer
@@ -39,7 +39,7 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `client-pall.
 - Glare and veil of a bright source sit at the eye and are not cut by their own pixels: a probe per source
   (`SourceProbes`, `fx_probe`) measures world distance over the source's upper half disk; a quad takes its probe by
   number (`FxQuads.seenBy`). A terrain ray (`Sightline`) alone misses DH LODs: fire outside the city shone through
-  distant houses. The probe also takes pall, dust wall and mushroom transmission (`pall_front.glsl` `pallThrough`, same
+  distant houses. The probe also takes pall, engine matter and mushroom transmission (`pall_front.glsl` `pallThrough`, same
   numbers as quads via `PallPass.bindFront`; strike smoke by grid sums `heroFrontThrough`, `tools/hero_front_gl.py`;
   quads by its slices, `fx.fsh` `heroFront`, none in nuclear frames). Probe depths: pall to the source's front edge,
   mushrooms to its middle; a ball's own cap counts only to its front minus the billow reach, while stem, skirt and water
@@ -97,7 +97,7 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `client-pall.
 - `GpuWatch` (per session, outside `PallPass.ViewState`): one pall frame ≥ 250 ms GPU latches detail to its floor
   (each view takes the latch, `PallPass.latch`), ≥ 1 s turns the volume off for the session with chat line
   `incoming.pall.gpu_off` and stops the cold warm-up; GPU time minus render-thread time between stamps
-  (`PallPass.SUBMIT`: a driver compile idles the GPU); llvmpipe not watched; includes the dust wave
+  (`PallPass.SUBMIT`: a driver compile idles the GPU); llvmpipe not watched
   (`PallWatchViewsTest`).
 - AMD's Windows driver compiles each program in game, unseen by `GpuWatch`: CI "Компилятор AMD"
   (`tools/amd_shader_check.py`) fails past `tools/fixtures/amd_shader_budget.json`; growth needs a PR reason and

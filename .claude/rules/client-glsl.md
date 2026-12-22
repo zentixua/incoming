@@ -11,7 +11,7 @@ inside Veil's jar inside Sable's). Failures show only in game, never in AMD's co
 - `n++;` / `x--;` as a statement loses its `;`: every client log shows ERROR "Failed to recompile vanilla shader" and
   the shader stays unrecompiled. Write `n += 1;`; `i++` in a `for` header is fine.
 - A `?:` nested in an expression loses its parentheses: `a * (c ? x : y)` prints as `a * c ? x : y` and silently
-  computes something else (a dust wall's light on the pall came out thousands of times brighter; `fx_pall_composite` neighbour weights
+  computes something else (`fx_pall_composite` neighbour weights
   stopped being bilinear). Use `?:` only as a
   whole right-hand side, a return value or a call argument; inside an expression use `if` or `mix`.
 - `smooth` is a reserved word: a variable so named fails the program in game.

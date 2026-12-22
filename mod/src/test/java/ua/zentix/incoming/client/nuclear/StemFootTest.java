@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The carpet of dust and stem of the fungus at its base is one field: medium weakening of the drawn carpet ({@link PallField#drawnSigma}) and stem with
+ * The carpet of dust and stem of the fungus at its base is one field: medium weakening of the carpet the foot rises from ({@link PallField#footLayer}) and stem with
  *  suction ({@code mushMean}: stem, and where the suction is thicker - it is, {@link MushroomField#footDensity}) where the carpet goes into the
  *  leg. Previously, the stem stood on the flat top of the layer: at the wall above the top of the layer, the density dropped several times to half the height of the layer, and
  *  the surface of the dust rose vertically from the top of the carpet.
@@ -44,7 +44,6 @@ class StemFootTest {
         static Case of(double yieldKt, double hob, double seconds) {
             Detonation d = burst(yieldKt, hob);
             PallField pall = new PallField(d);
-            pall.waveTableNow();
             double ticks = 20 * seconds, front = d.metres(d.frontRadius(ticks));
             MushroomModel.Shape s = MushroomModel.shape(seconds, yieldKt, hob, d.surface(), Math.sqrt(Math.max(0, front * front - hob * hob)),
                     StemDust.of(yieldKt, hob, d.surface(), d.visibility()));
@@ -115,7 +114,9 @@ class StemFootTest {
         double dust(double rho, double carpet, double h, boolean withFoot) {
             double stem = stem(rho, h);
             if (withFoot) stem = Math.max(stem, foot(rho, h));
-            return pall.drawnSigma(carpet, 0, h, 0, ticks, PallField.Water.DRY) + stem;
+            double[] layer = new double[2];
+            pall.footLayer(carpet, ticks, PallField.Water.DRY, layer);
+            return layer[0] * PallField.profile(h / layer[1]) + stem;
         }
     }
 
@@ -175,7 +176,7 @@ class StemFootTest {
             // in the late, shallow and early air carpets, the carpet is against the wall and touches the stem without suction - there was no void there
             if (thinnestOld < 0.1) hollow++;
         }
-        // the carpet is the drawn dust wave's (its thick dust drawn thinner, presentation): at the wall it is no denser than the stem
+        // the carpet's depth is held (PallField.FOOT_DEPTH, presentation): at the wall it is no denser than the stem
         // in these moments, so the stem stands on it and there is no inflow band (merge height 0) and no void to bridge; where the carpet
         // is denser than the stem the path check above runs
         for (Case c : CASES) {

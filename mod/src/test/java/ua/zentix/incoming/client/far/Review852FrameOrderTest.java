@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * drew it too, a full-soot capsule over every fireball.</li>
  * <li>2: the pall composite splits the rays at a surface by each matter's own share (frontOpacity, frontLight: the field's
  * from its noiseless depth, the volumes' from their boxes, heroBoxesTo), never one share on the whole ray (smoke beyond a pane
- * laid over the glass; a mushroom inside the nuclear dust wave in front of the dust, Review852CompositeSplitTest).</li>
+ * laid over the glass; Review852CompositeSplitTest).</li>
  * </ul>
  */
 class Review852FrameOrderTest {
@@ -55,9 +55,9 @@ class Review852FrameOrderTest {
         assertTrue(body.contains("frontOpacity(") && body.contains("frontLight("), "each matter's own share (frontOpacity, frontLight)");
         int t = comp.indexOf("void surfaceTerms("), te = comp.indexOf("\n}\n", t);
         String terms = comp.substring(t, te);
-        assertTrue(terms.contains("heroBoxesTo(") && terms.contains("mediumDepthBins("), "the volumes' boxes and the field's depth, once a pixel");
+        assertTrue(terms.contains("heroBoxesTo(") && terms.contains("mediumDepthTo("), "the volumes' boxes and the field's depth, once a pixel");
         // one copy each: the field's whole-ray pass and the boxes' loop (each inlined copy costs AMD's compiler hundreds of MB)
-        assertEquals(1, comp.split("mediumDepthBins\\(", -1).length - 2, "mediumDepthBins called once");
+        assertEquals(1, comp.split("mediumDepthTo\\(", -1).length - 2, "mediumDepthTo called once");
         assertEquals(1, comp.split("heroBoxesTo\\(", -1).length - 1, "heroBoxesTo called once");
         assertEquals(1, comp.split("surfaceTerms\\(", -1).length - 2, "surfaceTerms called once");
     }

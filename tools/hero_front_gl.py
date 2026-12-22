@@ -122,9 +122,8 @@ def main():
         g.glActiveTexture(g.GL_TEXTURE0 + 13)
         g.glBindTexture(g.GL_TEXTURE_3D, 0)
         g.glUniform1i(loc(program, "PallOpen"), 13)
-        # a frame of strike smoke alone: the light frame's ambient (w 1), no pall, mushrooms or dust pass
+        # a frame of strike smoke alone: the light frame's ambient (w 1), no pall or mushrooms
         g.glUniform4f(loc(program, "PallAmbient"), 0.5, 0.5, 0.5, 1.0)
-        g.glUniformMatrix4fv(loc(program, "DwViewProj"), 1, True, vp)
         g.glUniform4f(loc(program, "HeroFrontF"), CELL, NEAR, FAR, 1.0 if grid else 0.0)
         g.glUniform2f(loc(program, "HeroFrontFrame"), FRAME_W, FRAME_H)
         for i, (_, p, _) in enumerate(cases):

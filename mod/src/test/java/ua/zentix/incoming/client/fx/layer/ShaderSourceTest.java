@@ -155,10 +155,6 @@ class ShaderSourceTest {
                 for (String[] stage : new String[][]{{"vertex", ".vsh"}, {"fragment", ".fsh"}}) {
                     String file = program.get(stage[0]).getAsString().replaceFirst("^incoming:", "") + stage[1];
                     String source = withImports(core.resolveSibling("include"), Files.readString(core.resolve(file)), new HashSet<>());
-                    if (source.contains("#define PALL_SINGLE")) {
-                        // The single-burst interface excludes the second slot, whirls and conventional smoke.
-                        source = io.github.ocelot.glslprocessor.api.GlslParser.preprocessParse(source, new java.util.HashMap<>()).toSourceString();
-                    }
                     Matcher m = uniform.matcher(blankComments(source));
                     Set<String> declared = new HashSet<>();
                     while (m.find()) {
@@ -168,11 +164,10 @@ class ShaderSourceTest {
                         if (!declared.add(u)) bad.add(name + ": " + file + " declared twice " + u);
                         used.add(u);
                         // the layer binds these itself: 3D textures, the half-resolution tile cuts and quad
-                        // rectangles (FxQuads.CUT_UNIT, RECT_UNIT), see-through surfaces (SceneDepth.GLASS_UNIT), the pall
-                        // composite's dust read at the ray frame (PallPass.HALF_UNIT), the volumes' light cache
+                        // rectangles (FxQuads.CUT_UNIT, RECT_UNIT), see-through surfaces (SceneDepth.GLASS_UNIT), the volumes' light cache
                         // (PallPass.HERO_LIGHT_UNIT), the screen grid's sums (PallPass.HERO_GRID_UNIT) and the strike smoke
                         // in front of the layer's quads (PallPass.HERO_FRONT_UNIT)
-                        if (type.equals("sampler3D") || u.equals("HalfCut") || u.equals("HalfRect") || u.equals("FxGlass") || u.equals("DwHalfRead")
+                        if (type.equals("sampler3D") || u.equals("HalfCut") || u.equals("HalfRect") || u.equals("FxGlass")
                                 || u.equals("HeroLight") || u.equals("HeroFront")) continue;
                         if (!(type.startsWith("sampler") ? samplers : numbers).contains(u)) bad.add(name + ": " + file + " " + type + " " + u);
                     }
@@ -240,17 +235,15 @@ class ShaderSourceTest {
     }
 
     /**
-      * Pall dust is matter of outside air: the pall's ray ({@code fx_pall}: step {@code pallStep}), the pall in front
-      * of the layer's quads and probes ({@code pall_front.glsl}: {@code pallThrough}) and the pall's shadow on the
+      * Pall dust is matter of outside air: the pall's ray ({@code fx_pall}: step {@code pallStep}) and the pall's shadow on the
       * world ({@code fx_pall_composite}) take the share of outside air at the point ({@code pallOpen}, {@link
       * OpenAir}). Without it the pall stood in a mine shaft and a cave below it — a ray of several blocks to a wall
       * went through thick dust (client scenario {@code pall-mine}).
      */
     @Test
     void pallKnowsWhereTheOpenAirIs() throws IOException, URISyntaxException {
-        Path core = Path.of(ShaderSourceTest.class.getResource("/assets/incoming/shaders/core").toURI()), include = core.resolveSibling("include");
+        Path core = Path.of(ShaderSourceTest.class.getResource("/assets/incoming/shaders/core").toURI());
         assertTrue(body(Files.readString(core.resolveSibling("include").resolve("fx_pall.glsl")), "void pallStep(").contains("pallOpenHere("), "fx_pall: pallStep without pallOpen");
-        assertTrue(body(Files.readString(include.resolve("pall_front.glsl")), "float pallThrough(").contains("pallOpenHere("), "pall_front: pallThrough without pallOpen");
         assertTrue(body(Files.readString(core.resolve("fx_pall_composite.fsh")), "void main(").contains("pallOpenHere("), "fx_pall_composite: shadow without pallOpen");
     }
 
@@ -371,7 +364,7 @@ class ShaderSourceTest {
         assertFalse(dense.contains("mushStemLobes("), "the original stem pattern is not re-rendered");
         String slot = blankComments(body(pall, "void slot("));
         assertEquals(1, slot.split("carpetFlowAt\\(", -1).length - 1, "the flow map is shared by all offset samples of the slot");
-        assertTrue(slot.contains("s.tau += f.column + liftedUp;") && slot.contains("s.slab += f.slab + liftedSlab;"), "lifted dust shades itself");
+        assertTrue(slot.contains("s.tau += liftedUp;") && slot.contains("s.slab += liftedSlab;"), "lifted dust shades itself");
         assertTrue(slot.contains("mushFootRemoved(Sampler7, k, m, rho - r)"), "the column is limited by the radius of the narrowing band");
         assertTrue(slot.contains("mushFootColumn(Sampler7, k, m, q.y) - removed"));
         assertTrue(slot.contains("mushFootColumn(Sampler7, k, m, 0.0) - removed"), "the shared layer does not include dust outside the given radius");
@@ -389,7 +382,7 @@ class ShaderSourceTest {
       * not land on the object. Accumulation ({@code fx_pall_resolve}) takes the past in the lattice of rays ({@code
       * pallLattice}) and clamps it by the neighbors at the same distance to the world ({@code pallAlike}); the output
       * ({@code fx_pall_composite}: {@code upsample}) at an object narrower than the ray step looks for the nearest ray
-      * by distance and computes the remainder over the noise-free field ({@code pallTau}). Without this the lattice in
+      * by distance. Without this the lattice in
       * 5 blocks sank into the pall behind it, and along the block outlines ran a fringe of its color (client scenario
       * {@code pall-mine}, {@code INCOMING_PALL=LOW}).
      */
@@ -399,13 +392,13 @@ class ShaderSourceTest {
         String resolve = body(Files.readString(core.resolve("fx_pall_resolve.fsh")), "void main(");
         assertTrue(resolve.contains("pallLattice(") && resolve.contains("pallAlike("), "fx_pall_resolve: the past is not in the lattice of rays, or the limits have no distance");
         String up = body(Files.readString(core.resolve("fx_pall_composite.fsh")), "vec4 upsample(");
-        assertTrue(up.contains("pallLattice(") && up.contains("pallAlike(") && up.contains("pallTau("), "fx_pall_composite: upsample without the lattice, similarity or field remainder");
+        assertTrue(up.contains("pallLattice(") && up.contains("pallAlike("), "fx_pall_composite: upsample without the lattice or similarity");
     }
 
     /**
       * A call to a function from {@code include} — with the number of arguments it is declared with. A shader with a
       * wrong call does not build only in the game (the build and GameTest do not compile shaders), and the pass
-      * disappears entirely: after a merge that made {@code pallField} take an argument, a call with the old number in
+      * disappears entirely: after a merge that made an include's function take an argument, a call with the old number in
       * the pall's output to the frame would have removed the whole pall.
      */
     @Test
@@ -446,7 +439,7 @@ class ShaderSourceTest {
                 }
             }
         }
-        assertTrue(found.contains("pallField") && found.contains("pallOpen"), "include functions not found: " + found);
+        assertTrue(found.contains("pallRelief") && found.contains("pallOpen"), "include functions not found: " + found);
         assertTrue(bad.isEmpty(), "calls not matching the declaration: " + bad);
     }
 
