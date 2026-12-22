@@ -76,7 +76,13 @@ public final class ClientGas {
         return new ClientBlocks(of).ground(chunkX, chunkZ);
     }
 
+    /** The ground an event says it has, for places nothing else is known of. */
+    public static void datum(double y) {
+        ClientBlocks.datum = (int) Math.round(y);
+    }
+
     public static void close() {
+        ClientBlocks.datum = Integer.MIN_VALUE;
         if (bricks == null) return;
         NeoForge.EVENT_BUS.unregister(CHUNK);
         NeoForge.EVENT_BUS.unregister(UNLOAD);
