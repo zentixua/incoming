@@ -58,7 +58,7 @@ final class LabScenes {
                 double[] h = e.held(); double w = Math.max(h[0] + h[1], 1e-9), y = h[10] / w, x = h[11] / w, z = h[12] / w;
                 System.out.printf(Locale.ROOT, "%s at %s s: soot %.0f fine %.0f coarse %.1f; middle %.1f m high, %.1f/%.1f m off; spread up %.1f across %.1f m; heat %.0f; bricks %d; %.0f s%n", kind == 0 ? "live" : "joiner", age, h[0], h[1], h[2],
                         y, x, z, Math.sqrt(Math.max(h[14] / w - y * y, 0)), Math.sqrt(Math.max(h[13] / w - x * x - z * z, 0)), h[3], e.bricksInUse(), (System.nanoTime() - t0) / 1e9);
-                float d = Math.max(90, (float) y * 2.5f); lab.frames = 8; lab.shoot(0, 6, -d, (float) x, (float) y * .8f, 0, 60); lab.save("late-" + weapon, ages.length);
+                float d = Math.max(90, (float) y * 2.5f); lab.frames = 8; lab.shoot(0, 6, -d, (float) x, (float) y * .8f, 0, 60); lab.save("late-" + weapon + (kind == 0 ? "-live" : "-joiner"), ages.length);
             }
             e.close();
         }
