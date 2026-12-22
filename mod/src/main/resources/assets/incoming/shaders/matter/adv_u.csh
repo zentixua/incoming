@@ -1,0 +1,26 @@
+#include common
+#include cells
+#include vel
+// Velocity along itself: MODE 0 semi-Lagrangian; MODE 1 MacCormack correction, clamped (Selle et al. 2008).
+layout(rgba16f, binding = 0) uniform writeonly image3D O;
+layout(binding = 2) uniform sampler3D PHI;
+uniform int MODE;
+vec3 k = vec3(0);
+vec3 trace(vec3 p, float s) { vec3 v = velAt(U, bi, p); v = velAt(U, bi, p - .5 * s * k * v); return clamp(p - s * k * v, p - 14., p + 14.); }
+void main() {
+    cell(); k = DT / CELL[br[bi].org.w];
+    vec4 own = texelFetch(U, tex(bi, c), 0), r = vec4(0); vec4 a4 = texelFetch(A, tex(bi, c), 0);
+    for (int a = 0; a < 3; a++) {
+        if (a4[a] <= 0.) continue;
+        vec3 p = vec3(c) + .5; p[a] -= .5;
+        vec3 q = trace(p, 1.);
+        if (MODE == 0) { r[a] = velComp(U, bi, q, a); continue; }
+        float f = texelFetch(PHI, tex(bi, c), 0)[a] + .5 * (own[a] - velComp(PHI, bi, trace(p, -1.), a));
+        int b = bi;
+        if (!locate(b, q)) { r[a] = texelFetch(PHI, tex(bi, c), 0)[a]; continue; }
+        q[a] += .5; ivec3 s = ivec3(floor(q - .5)); float lo = 1e9, hi = -1e9;
+        for (int i = 0; i < 8; i++) { float v = texelFetch(U, tex(b, s + oct(i)), 0)[a]; lo = min(lo, v); hi = max(hi, v); }
+        r[a] = clamp(f, lo, hi);
+    }
+    imageStore(O, tex(bi, c), r);
+}

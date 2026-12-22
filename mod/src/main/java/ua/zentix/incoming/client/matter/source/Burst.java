@@ -1,0 +1,221 @@
+package ua.zentix.incoming.client.matter.source;
+
+import ua.zentix.incoming.client.fx.smoke.CloudModel;
+import ua.zentix.incoming.client.fx.smoke.GroundDust;
+import ua.zentix.incoming.nuclear.model.CraterModel;
+import ua.zentix.incoming.nuclear.model.FuelFireball;
+import ua.zentix.incoming.warhead.EjectaLaw;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * A charge going off on or above the ground: hot products, burning fuel, the crater's dust and throw, the wave's dust. Causes come from
+ * {@link CloudModel}, {@link FuelFireball}, {@link CraterModel}, {@link EjectaLaw} and {@code DustModel}; the cloud's shape comes from
+ * nothing here.
+ */
+public final class Burst {
+    /** Largest radius of the shining product ball, m·kg^−⅓ (as {@link CloudModel}'s: est.). */
+    static final double BALL_R = 1.7;
+    /** Time the products take to burn with the air round them, s·kg^−⅓ (est.: tens of milliseconds for tens of kilograms). */
+    static final double BURN_S = 0.02;
+    /**
+     * The products' own motion left in the air as eddies, share of {@link #PRODUCT_SPEED}: the ball overshoots, falls back and stops, and
+     * its uneven parts do not cancel (est.; an even outward push is undone by the pressure, so only the unevenness stirs).
+     */
+    static final double STIRRED = 0.1, PRODUCT_SPEED = 2000;
+    /** Gas a kilogram of TNT leaves at air pressure and temperature, m³: 0.03 kmol of CO, CO₂, N₂ and carbon's rest · 24 m³/kmol (est.). */
+    static final double PRODUCT_GAS = 0.7;
+    /**
+     * Fuel soot left after the ball, as a share of the pool-fire yield: a ball sprayed by a charge burns with more air than a pool (est.;
+     * no measurement). Held to footage of missile and Shahed-136 strikes, whose clouds are grey-brown (single-scattering albedo about
+     * 0.6 with the crater's dust in it, {@link CloudModel#CAP_SOOT_SEEN}), not black.
+     */
+    static final double FUEL_SOOT_SURVIVES = 0.15;
+    /**
+     * Small dust (up to about 20 µm) a crater puts into the ball and into the column under it, and coarse dust it pushes out along the
+     * ground, in shares of the crater's mass: COMBIC, ARL-TR-1831, app. B-2.1, table B-9, dry cohesive soil: 0.00253 and 0.00734, and
+     * 1.875 times their sum.
+     */
+    static final double BALL_DUST = 0.00253, COLUMN_DUST = 0.00734, SKIRT_DUST = 1.875 * (BALL_DUST + COLUMN_DUST);
+    /** Height of the layer the products push out along the ground, share of its seen top 4·W^⅓ m (est.: a wall jet thickens as it runs). */
+    static final double SKIRT_TOP = 4, SKIRT_BORN = 0.25;
+    /** Jets a crater throws its soil in: footage and crater rays show six to ten (est.). */
+    static final int JETS = 8;
+    /** Jet front: the speed of the soil at this share of the thrown mass from its fastest (est.: the front is its fastest part), and a jet's half-width per metre (est.). */
+    static final double FAST = 0.02, JET_SPREAD = 0.15;
+    /** Piece of crushed hard ground that carries its dust out, m (est.: gravel size). */
+    static final double FRAGMENT = 0.01;
+    /** Unevenness of balls, of the ground layer and of the jets' shares (presentation: {@link Unevenness}). */
+    static final double BALL_UNEVEN = 0.9, SKIRT_UNEVEN = 0.6, JET_UNEVEN = 0.5;
+
+    private Burst() {}
+
+    /**
+     * Charge {@code c} at {@code hob} m above ground {@code ground}, its tank flying at ({@code vx}, {@code vy}, {@code vz}) m/s when it
+     * went off. The event's point is the charge.
+     */
+    public static MatterSource of(Charge c, Ground ground, double hob, double vx, double vy, double vz, long seed) {
+        if (!(c.tnt() > 0) && !(c.fuelKg() > 0)) return MatterSource.NONE;
+        List<Emitter> out = new ArrayList<>();
+        double h = Math.max(0, hob), crater = CraterModel.chargeRadius(c.tnt(), ground.soil);
+        boolean digs = CraterModel.digs(CraterModel.chargeDepth(c.tnt(), ground.soil), h) && ground != Ground.WATER;
+        double kg = digs ? CraterModel.chargeVolume(c.tnt(), ground.soil) * ground.matter.density : 0;
+        // hot gas takes the crater's small dust along: the products and the burning fuel share it by their heat
+        double hot = Math.max(0, c.tnt()) * CloudModel.HE_HEAT, burnt = FuelFireball.ballKg(c.fuelKg()) * c.fuel().heatJPerKg * (1 - CloudModel.RADIANT);
+        double part = hot + burnt > 0 ? hot / (hot + burnt) : 1;
+        Amounts dust = digs ? ballDust(ground, kg) : Amounts.NONE;
+        products(out, c.tnt(), c.freeCarbon(), h, dust.times(part), ground, seed);
+        fuel(out, c, h, vx, vy, vz, dust.times(1 - part), ground, seed + 1);
+        if (digs) {
+            crater(out, kg, crater, ground, -h, EjectaLaw.ANGLE_DEG, seed + 2);
+            skirt(out, kg, crater, c.tnt(), ground, -h, seed + 3);
+        }
+        GroundWave wave = c.tnt() > 0 ? GroundWave.chemical(c.tnt(), h, digs ? crater : 0) : null;
+        return new MatterSource(out, wave);
+    }
+
+    /** Hot products of {@code tnt} kg: heat and gas in a ball that grows as they expand, with their soot and the dust they take along. */
+    static void products(List<Emitter> out, double tnt, double freeCarbon, double hob, Amounts dust, Ground ground, long seed) {
+        if (!(tnt > 0)) return;
+        double s = BURN_S * Math.cbrt(tnt);
+        Amounts a = Amounts.heat(tnt * CloudModel.HE_HEAT).plus(Amounts.gas(tnt * PRODUCT_GAS))
+                .plus(Amounts.matter(tnt * freeCarbon * CloudModel.SOOT_SURVIVES * Grains.SOOT, 0, 0, 0)).plus(dust)
+                .plus(Amounts.outward(tnt * PRODUCT_SPEED * STIRRED / CloudAir.RHO));
+        // the ball the gas fills when it has cooled to the end of its shining, half of it over the ground when the charge stands there
+        double volume = a.gas() * CloudModel.HE_BALL_END / (CloudModel.HE_BALL_END - CloudModel.T_AIR_K), free = Math.cbrt(volume * 3 / (4 * Math.PI));
+        double r = Math.min(BALL_R * Math.cbrt(tnt), free * Math.cbrt(1 + Math.clamp(1 - hob / free, 0, 1)));
+        // expansion slows as it goes: radius as √t, matter evenly over the ball's volume
+        out.add(Emitter.of(a, 0, s, 6, new Emitter.Course() {
+            @Override
+            public double share(double f) {
+                return Math.pow(f, 1.5);
+            }
+
+            @Override
+            public Shape shape(double f) {
+                double now = r * Math.sqrt(Math.max(f, 0.02));
+                return Shape.ball(0, FuelFireball.onGround(now, hob), 0, now);
+            }
+        }, ground, BALL_UNEVEN, seed));
+    }
+
+    /** Heat and soot of the tank's fuel burning in the air, with the crater's {@code dust} it takes along: the burning zone's size, place and time are CCPS's ({@link FuelFireball}). */
+    static void fuel(List<Emitter> out, Charge c, double hob, double vx, double vy, double vz, Amounts dust, Ground ground, long seed) {
+        double kg = FuelFireball.ballKg(c.fuelKg());
+        if (!(kg > 0) || !(c.fuel().heatJPerKg > 0)) return;
+        double d = FuelFireball.diameter(kg), s = FuelFireball.seconds(kg);
+        // the sprayed fuel keeps its flight along the ground; the ground stops its fall
+        double down = hob > 0.5 * d ? vy : 0;
+        Amounts a = Amounts.heat(kg * c.fuel().heatJPerKg * (1 - CloudModel.RADIANT))
+                .plus(Amounts.matter(kg * c.fuel().sootYield * FUEL_SOOT_SURVIVES * Grains.SOOT, 0, 0, 0))
+                .plus(Amounts.push(kg * vx / CloudAir.RHO, kg * down / CloudAir.RHO, kg * vz / CloudAir.RHO)).plus(dust)
+                // the spray runs to the ball's edge in the fifth of the burn the ball grows for
+                .plus(Amounts.outward(kg * 0.5 * d / (0.2 * s) / CloudAir.RHO));
+        out.add(Emitter.of(a, 0, s, 10, new Emitter.Course() {
+            @Override
+            public double share(double f) {
+                return f;
+            }
+
+            @Override
+            public Shape shape(double f) {
+                double t = Math.clamp(f, 0.01, 0.999) * s;
+                return Shape.ball(0, FuelFireball.height(d, s, t, hob), 0, FuelFireball.radius(d, s, t));
+            }
+        }, ground, BALL_UNEVEN, seed));
+    }
+
+    /** Small dust of a crater of {@code kg} kg in the ball over it. */
+    static Amounts ballDust(Ground g, double kg) {
+        return small(g, kg, BALL_DUST, CloudModel.CAP_SHARE);
+    }
+
+    /** Dust of {@code kg} kg of crater: share {@code dug} of dug soil in small dust, share {@code part} of the crushed fines of hard ground. */
+    private static Amounts small(Ground g, double kg, double dug, double part) {
+        double fines = kg * g.matter.fines * part;
+        return g.hard() ? g.dust(fines * Grains.MIX_FINE, fines * Grains.MIX_COARSE) : g.dust(kg * dug * Grains.SMALL, 0);
+    }
+
+    /**
+     * Soil thrown out of a crater of radius {@code r}, {@code kg} kg, at {@code angle}° above the ground: a few jets, each with its share
+     * of the column's small dust, of the thrown grains and of the push the grains give the air they fly through ({@link EjectaLaw}).
+     */
+    static void crater(List<Emitter> out, double kg, double r, Ground ground, double floor, double angle, long seed) {
+        if (!(kg > 0)) return;
+        var m = ground.matter;
+        double thrown = ground.hard() ? 0 : kg * (1 - m.fines) * (1 - m.clods), mean = EjectaLaw.rim(r) * MEAN_SPEED;
+        double vertical = Math.sin(Math.toRadians(angle));
+        // grains of fall speed v slow to the air's motion in v/g; what they lose over their flight, the air gains (est.)
+        double flight = 2 * mean * vertical / Grains.G, relax = fall(m.grain, m.grainDensity) / Grains.G;
+        double push = thrown * mean * flight / (flight + relax) / CloudAir.RHO;
+        Amounts a = small(ground, kg, COLUMN_DUST, CloudModel.STEM_SHARE).plus(Amounts.grains(thrown * m.extinction()));
+        // the slow soil lands, the fast soil is stopped by the air; both shed their dust all along the way
+        double s = Math.max(flight, 0.05), fast = EjectaLaw.speed(r, FAST), stop = stopping(m.grain > 0 ? m.grain : FRAGMENT, m.grainDensity);
+        double[] weight = new double[JETS];
+        double sum = 0;
+        for (int i = 0; i < JETS; i++) sum += weight[i] = 1 + JET_UNEVEN * (2 * Unevenness.hash((int) seed, i, 0, 0) - 1);
+        for (int i = 0; i < JETS; i++) {
+            double w = weight[i] / sum, az = 2 * Math.PI * (i + Unevenness.hash((int) seed, i, 1, 0)) / JETS;
+            double el = Math.toRadians(Math.min(85, angle + EjectaLaw.SPREAD_DEG * (2 * Unevenness.hash((int) seed, i, 2, 0) - 1)));
+            double x = Math.cos(az) * Math.cos(el), y = Math.sin(el), z = Math.sin(az) * Math.cos(el);
+            // fast soil from the middle leaves first: the share out grows as the root of time (est.)
+            out.add(Emitter.of(a.times(w).plus(Amounts.push(push * w * x, push * w * y, push * w * z)), 0, s, 6, new Emitter.Course() {
+                @Override
+                public double share(double f) {
+                    return Math.sqrt(f);
+                }
+
+                @Override
+                public Shape shape(double f) {
+                    // drag ∝ speed²: path = stop·ln(1 + v·t/stop)
+                    double path = Math.max(stop * Math.log1p(fast * f * s / stop), 0.5 * r), from = 0.4 * r;
+                    return Shape.column(Math.cos(az) * from, floor, Math.sin(az) * from, x * path, y * path, z * path, 0.4 * r + JET_SPREAD * path);
+                }
+            }, ground, 0, seed + i));
+        }
+    }
+
+    /** Coarse dust the products push out along the ground: a ring running from the crater to {@link GroundDust#skirtRadius} in half a second. */
+    static void skirt(List<Emitter> out, double kg, double r, double tnt, Ground ground, double floor, long seed) {
+        double reach = GroundDust.skirtRadius(tnt), s = GroundDust.SKIRT_S, h = SKIRT_BORN * SKIRT_TOP * Math.cbrt(tnt);
+        double dust = kg * (ground.hard() ? ground.matter.fines * CloudModel.SKIRT_SHARE : SKIRT_DUST);
+        if (!(dust > 0) || !(reach > r)) return;
+        Amounts a = (ground.hard() ? ground.dust(dust * Grains.MIX_FINE, dust * Grains.MIX_COARSE) : ground.dust(0, dust * Grains.COARSE))
+                .plus(Amounts.outward(dust * (reach - r) / s / CloudAir.RHO));
+        double width = 0.25 * reach;
+        out.add(Emitter.of(a, 0, s, 6, new Emitter.Course() {
+            @Override
+            public double share(double f) {
+                // even over the disc it runs across
+                double at = r + (reach - r) * f;
+                return (at * at - r * r) / (reach * reach - r * r);
+            }
+
+            @Override
+            public Shape shape(double f) {
+                double at = r + (reach - r) * f;
+                return Shape.ring(floor, Math.max(0, at - width), at, h * (0.3 + 0.7 * f));
+            }
+        }, ground, SKIRT_UNEVEN, seed));
+    }
+
+    /** Mean speed of the thrown mass in rim speeds: ∫u^(−1/3μ) du over the thrown volume shares ({@link EjectaLaw#speed}). */
+    static final double MEAN_SPEED;
+
+    static {
+        double p = 1 - 1 / (3 * EjectaLaw.MU), from = Math.pow(EjectaLaw.FROM, 3);
+        MEAN_SPEED = (1 - Math.pow(from, p)) / p / (1 - from);
+    }
+
+    /** Fall speed of a grain {@code d} m across in air, m/s: Ferguson and Church, J. Sediment. Res. 74 (2004), with air's numbers. */
+    static double fall(double d, double density) {
+        double w = (density / CloudAir.RHO - 1) * Grains.G * d * d;
+        return d <= 0 ? 0 : w / (18 * 1.48e-5 + Math.sqrt(0.75 * 0.4 * w * d));
+    }
+
+    /** Path over which air slows a grain {@code d} m across by e at high speed, m: 4ρ·d/(3ρ_a·C_d), C_d 0.5 (sphere, Re 10³–10⁵). */
+    static double stopping(double d, double density) {
+        return 4 * density * d / (3 * CloudAir.RHO * 0.5);
+    }
+}

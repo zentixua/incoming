@@ -52,6 +52,16 @@ public final class BlastLitter {
     }
 
     /**
+     * Excess of the front's shear over what turf stands {@code ground} m from below the burst: 1 − (u*ₜ/u*)² (Owen's saltation factor),
+     * 0 where it does not tear ({@link #tearsTurf}).
+     */
+    public static double tearing(ChemicalFront front, double ground, double hob) {
+        double slant = Math.hypot(ground, Math.max(0, hob)), u = friction(front.kpa(slant), along(ground, slant));
+        double t = DustModel.Surface.COVERED.threshold();
+        return u > t ? 1 - t * t / (u * u) : 0;
+    }
+
+    /**
      * Whether front {@code front} tears the turf {@code ground} m from below the burst, which is {@code hob} m above that
      * ground: the grass ring ({@code FrontLitter}) and the soil the torn turf frees ({@code GroundDust}) are one footprint.
      */

@@ -296,6 +296,7 @@ public final class IncomingClient {
         FlightTracks.reset();
         FarRenderer.reset();
         ua.zentix.incoming.client.fx.smoke.SmokeGrid.reset();
+        ua.zentix.incoming.client.matter.MatterGame.reset();
         ua.zentix.incoming.client.fx.FireSmoke.reset();
         FxPool.INSTANCE.clear();
         Effects.clear();
@@ -355,6 +356,7 @@ public final class IncomingClient {
         FlightTracks.logout();
         FarRenderer.reset();
         ua.zentix.incoming.client.fx.smoke.SmokeGrid.reset();
+        ua.zentix.incoming.client.matter.MatterGame.reset();
         ua.zentix.incoming.client.fx.FireSmoke.reset();
         ClientStrikeClouds.reset();
         FxPool.INSTANCE.clear();

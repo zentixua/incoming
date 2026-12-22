@@ -6,6 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
+import ua.zentix.incoming.client.matter.source.Fires;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.client.fx.smoke.FirePlume;
 import ua.zentix.incoming.client.fx.smoke.PlumeShape;
@@ -75,16 +76,11 @@ public final class FireSmoke {
     }
 
     /**
-     * Transformer oil of a failed substation, spilled and burning as a pool: NFPA 92 (2015), table B.5.1,
-     * hydrocarbon transformer-oil row, gives 0.039 kg/(m²·s) large-pool asymptotic burning rate and 46.4 MJ/kg.
-     * The table's note c calls the rate uncertain (two data points). Using it without the pool-diameter
-     * correction and rounding the heat to 46 MJ/kg are estimates (est.); soot yield 0.06 kg/kg is also an
-     * estimate, not a verified transformer-oil measurement. Pool ~{@value #OIL_AREA} m² (est.: a substation
-     * transformer holds hundreds of liters, with containment around it). Heat 3.6 MW, Heskestad flame ~4.5 m; enough oil for hours
-     * of burning, so the source burns while the substation is out.
+     * Transformer oil of a failed substation, spilled and burning as a pool (numbers and sources: {@link Fires#OIL_WATTS}). Heat 3.6 MW,
+     * Heskestad flame ~4.5 m; a substation transformer holds hundreds of liters, with containment around it: enough oil for hours of
+     * burning, so the source burns while the substation is out.
      */
-    public static final double OIL_AREA = 2;
-    public static final Fuel OIL = new Fuel(0.039 * OIL_AREA * 46e6, OIL_AREA, 0.06 / 46e6);
+    public static final Fuel OIL = new Fuel(Fires.OIL_WATTS, Fires.OIL_AREA, Fires.OIL_SOOT);
     /** Sources' world: on change (portal), old plumes disappear immediately. */
     private static ClientLevel world;
     private static int clock;
