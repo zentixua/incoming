@@ -49,6 +49,7 @@ uniform sampler2D FxGlass;
 uniform float FxSee;
 // the matter engine in front of a depth (MatterPass.bindFront: own texture unit); MatterFrontOn — how far it is shown, 0 none
 uniform sampler3D MatterFront;
+uniform sampler2D MatterSeen;   // the matter as the frame shows it
 uniform float MatterFrontOn;
 
 in vec2 texCoord0;
@@ -529,7 +530,14 @@ void main() {
         glow *= front;
     }
     if (MatterFrontOn > 0.0) {
-        vec4 matter = matterFront(MatterFront, frag / ScreenSize, length(eyeAt));
+        float eyeWay = length(eyeAt);
+        vec4 matter = vec4(0.0);
+        if (FxScene > 0.5) {
+            float world = pallScene(texture(Sampler1, frag / ScreenSize).r) * eyeWay / max(viewDistance, 1e-3);
+            matter = matterFrontSeen(MatterFront, MatterSeen, frag / ScreenSize, eyeWay, min(world, 4000.0));
+        } else {
+            matter = matterFront(MatterFront, frag / ScreenSize, eyeWay);
+        }
         float left = mix(1.0, matter.a, MatterFrontOn);
         color.rgb = color.rgb * left + color.a * matter.rgb * MatterFrontOn;
         glow *= left;
