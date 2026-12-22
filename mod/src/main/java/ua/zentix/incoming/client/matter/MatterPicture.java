@@ -62,7 +62,9 @@ public final class MatterPicture {
         private int turn;
         private boolean fresh = true;
         /** The part of each past, and of the volume in front, that may hold matter: first pixel, one past the last. */
-        private final int[][] held = new int[2][]; private int[] heldFront;
+        private final int[][] held = new int[2][]; private int[] heldFront, laid;
+        /** The part of the results that is not the untouched frame: first pixel, one past the last. */
+        int[] area;
         /** Results, frame's size: light to add with the share of the frame kept (RGBA16F), share of its daylight kept (R8). */
         public final int picture, shadow;
         /** Light in display values to add to {@link #picture}'s (RGBA16F): panes and clouds among the matter. */
@@ -74,7 +76,7 @@ public final class MatterPicture {
             for (int i = 0; i < 2; i++) { past[i] = flat(GL30C.GL_RGBA16F, halfW, halfH); pastAux[i] = flat(GL30C.GL_RGBA16F, halfW, halfH); }
             picture = flat(GL30C.GL_RGBA16F, width, height); shadow = flat(GL30C.GL_R8, width, height); others = flat(GL30C.GL_RGBA16F, width, height);
             front = MatterGl.volume(GL30C.GL_RGBA16F, frontW(), frontH(), FRONT_SLICES, true);
-            for (int i = 0; i < 2; i++) held[i] = new int[]{0, 0, halfW, halfH}; heldFront = new int[]{0, 0, frontW(), frontH()};
+            for (int i = 0; i < 2; i++) held[i] = new int[]{0, 0, halfW, halfH}; heldFront = new int[]{0, 0, frontW(), frontH()}; laid = area = new int[]{0, 0, width, height};
         }
 
         int frontW() { return (halfW + FRONT_STEP - 1) / FRONT_STEP; }
@@ -297,11 +299,14 @@ public final class MatterPicture {
      * The pixels of a picture of {@code w} by {@code h} that see the box of all the matter, in whole tiles of {@code tile}, a few pixels more at each
      * side: first, one past the last. All of them while the box is around the eye or reaches behind it.
      */
-    static int[] area(float[] rays, float eyeX, float eyeY, float eyeZ, float[] lo, float[] hi, int w, int h, int tile) {
+    static int[] area(float[] rays, float eyeX, float eyeY, float eyeZ, float[] lo, float[] hi, int w, int h, int tile) { return area(rays, eyeX, eyeY, eyeZ, lo, hi, 0, 0, 0, w, h, tile); }
+
+    /** The same of all the box passes over on a way of {@code wayX, wayY, wayZ}: its shadow. */
+    static int[] area(float[] rays, float eyeX, float eyeY, float eyeZ, float[] lo, float[] hi, float wayX, float wayY, float wayZ, int w, int h, int tile) {
         int[] all = {0, 0, w, h}; if (hi[0] <= lo[0]) return new int[]{0, 0, 0, 0};
         Matrix4f m = new Matrix4f().set(rays).invert(); Vector4f p = new Vector4f(); float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
-        for (int k = 0; k < 8; k++) {
-            m.transform(p.set(((k & 1) == 0 ? lo : hi)[0] - eyeX, ((k & 2) == 0 ? lo : hi)[1] - eyeY, ((k & 4) == 0 ? lo : hi)[2] - eyeZ, 1));
+        for (int k = 0; k < 16; k++) {
+            float on = k >> 3; m.transform(p.set(((k & 1) == 0 ? lo : hi)[0] - eyeX + on * wayX, ((k & 2) == 0 ? lo : hi)[1] - eyeY + on * wayY, ((k & 4) == 0 ? lo : hi)[2] - eyeZ + on * wayZ, 1));
             if (!(p.w > 1e-3f)) return all;
             float x = (p.x / p.w * .5f + .5f) * w, y = (p.y / p.w * .5f + .5f) * h; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
         }
@@ -313,6 +318,9 @@ public final class MatterPicture {
         if (a[2] <= a[0] || a[3] <= a[1]) return b; if (b[2] <= b[0] || b[3] <= b[1]) return a;
         return new int[]{Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])};
     }
+
+    /** The world's lowest ground lies less than this under height 0 (engine height is the game's), m. */
+    private static final float SOLE = 64;
 
     /** Draws the matter in front of the world. */
     public void draw(View v, Behind behind, Screen s) {
@@ -348,6 +356,14 @@ public final class MatterPicture {
         Open open = behind.open; composite.f4("OPENAT", open == null ? 0 : open.x, open == null ? 0 : open.y, open == null ? 0 : open.z, open == null ? 0 : 1);
         if (open != null) { composite.f3("OPENWRAP", open.wx, open.wy, open.wz); composite.f("DAY", open.day); MatterGl.read(8, open.texture); }
         composite.i("MatterFront", 7); GL20C.glUniform3i(composite.at("MODE"), behind.glass != 0 && behind.near != 0 ? 1 : 0, behind.world != 0 ? 1 : 0, behind.among != 0 ? 1 : 0); tex(9, behind.among); if (behind.among != 0) GL20C.glUniform4fv(composite.at("PLACES"), behind.places); image(2, s.others, GL30C.GL_RGBA16F); image(0, s.picture, GL30C.GL_RGBA16F); image(1, s.shadow, GL30C.GL_R8);
-        GL43C.glDispatchCompute((s.width + 7) / 8, (s.height + 7) / 8, 1); MatterGl.barrier(); MatterGl.mark("composite");
+        // only where matter or its shadow can be, and where the last frame left some
+        int[] seen_ = {Math.max(2 * part[0] - 4, 0), Math.max(2 * part[1] - 4, 0), Math.min(2 * part[2] + 4, s.width), Math.min(2 * part[3] + 4, s.height)}; if (part[2] <= part[0] || part[3] <= part[1]) seen_ = new int[4];
+        float way = at[3] <= 0 || sunShare <= 0 ? 0 : Math.min((box1[1] + SOLE) / Math.max(sun[1], .02f), 12000);
+        s.area = way > 0 ? both(seen_, area(v.rays, v.eyeX, v.eyeY, v.eyeZ, box0, box1, -sun[0] * way, -sun[1] * way, -sun[2] * way, s.width, s.height, 8)) : seen_;
+        if (behind.world != 0) s.area = new int[]{0, 0, s.width, s.height};      // the finished frame is wanted whole
+        int[] c = both(s.area, s.laid); s.laid = s.area;
+        GL20C.glUniform4iv(composite.at("AREA"), seen_); GL20C.glUniform2i(composite.at("FROM"), c[0], c[1]);
+        if (c[2] > c[0] && c[3] > c[1]) GL43C.glDispatchCompute((c[2] - c[0] + 7) / 8, (c[3] - c[1] + 7) / 8, 1);
+        MatterGl.barrier(); MatterGl.mark("composite");
     }
 }
