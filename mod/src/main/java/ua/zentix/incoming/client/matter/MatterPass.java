@@ -115,8 +115,9 @@ public final class MatterPass {
             MatterEngine e = MatterGame.engine;
             if (e == null || e.bricksInUse() == 0) return;
             var target = Minecraft.getInstance().getMainRenderTarget(); int width = FxViews.width(target.width), height = FxViews.height(target.height);
-            if (screen == null || screen.width != width || screen.height != height) { if (screen != null) screen.close(); screen = new MatterPicture.Screen(width, height); }
+            if (screen == null || screen.width != width || screen.height != height) { if (screen != null) screen.close(); MatterGl.forgetErrors(); screen = new MatterPicture.Screen(width, height); MatterGl.check("a view of " + width + " x " + height); }
             float[] sun = new float[6], sky = new float[3]; NukePall.sun(level, eye, partial, sun);
+            e.picture.sunShare = sun[3] + sun[4] + sun[5] > 0 ? MatterPicture.SUN_SHARE : 0;                       // no sun in the Nether: no shadow
             Vector3f s = FarView.sky(Minecraft.getInstance().gameRenderer.lightTexture(), level, partial, new Vector3f());
             for (int c = 0; c < 3; c++) { float lin = (float) Math.pow(Math.max(s.get(c), 0), 2.2); sky[c] = Math.max(lin - sun[3 + c] * Math.max(sun[1], 0), .1f * lin); }
             Vector3f way = new Vector3f(sun[0], sun[1], 0).normalize(); Matrix4f rays = new Matrix4f(viewProjection).invert();
@@ -141,7 +142,7 @@ public final class MatterPass {
             lay();
             drawn = true;
             tell(e);
-        } catch (RuntimeException x) {
+        } catch (RuntimeException | OutOfMemoryError x) {
             off(String.valueOf(x.getMessage()), "failed", x);
         } finally {
             if (cost != null) cost.end();

@@ -19,7 +19,7 @@ uniform float DAY;                                           // light of the ope
 layout(binding = 9) uniform sampler2D AMONG;                 // clouds not the engine's (the mushroom): light in display values and transmittance, any size
 uniform vec4 PLACES[8];                                      // where they stand, two each: axis xz from the eye, radii of the cap and below | the cap's bottom
 #include front
-uniform vec3 EYE, SUN, SU, SV; uniform mat4 RAYS; uniform vec4 PIX, AT; uniform float SUNSHARE; uniform ivec3 MODE;                   // glass given, frame given, clouds given
+uniform vec3 EYE, SUN, SU, SV; uniform mat4 RAYS; uniform vec4 PIX, AT; uniform float SUNSHARE; uniform vec3 FOG; uniform ivec3 MODE;                   // glass given, frame given, clouds given
 #include reach
 vec3 ray(vec2 uv) { vec4 r = RAYS * vec4(uv * 2. - 1., 1., 1.); return normalize(r.xyz / r.w); }
 vec3 place(ivec2 q, out float e) {
@@ -70,7 +70,9 @@ void main() {
         if (all(lessThan(abs(h), vec2(1)))) {
             vec4 m = textureLod(SHADOW, h * .5 + .5, 0.); float w = AT.w - dot(p, SUN);
             float tau = m.z * clamp((w - m.x) / (m.y - m.x), 0., 1.) * smoothstep(1., .92, max(abs(h.x), abs(h.y)));
-            float lost = SUNSHARE * (1. - exp(-.42 * tau)); if (lost > .004) kept = 1. - lost * daylight(q, p + AT.xyz - EYE, e);
+            float lost = SUNSHARE * (1. - exp(-.42 * tau));
+            if (FOG.y > 0.) lost *= 1. - smoothstep(FOG.x, FOG.y, FOG.z > .5 ? e * max(length(d.xz), abs(d.y)) : e);      // no shadow on what the world's fog hides
+            if (lost > .004) kept = 1. - lost * daylight(q, p + AT.xyz - EYE, e);
         }
     }
     vec3 others = vec3(0);

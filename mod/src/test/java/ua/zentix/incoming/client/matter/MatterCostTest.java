@@ -21,6 +21,12 @@ class MatterCostTest {
         assertEquals(1, MatterCost.next(1, 1, 7)); assertEquals(MatterCost.MOST, MatterCost.next(4, 900, 7));
     }
 
+    /** Seconds a driver takes to compile are no stall of the card; a stall is, whatever the thread did. */
+    @Test
+    void compilingIsNoStall() {
+        assertEquals(20, MatterCost.card(3020, 3000)); assertEquals(1190, MatterCost.card(1200, 10)); assertEquals(0, MatterCost.card(5, 9));
+    }
+
     /** A camera on a missile keeps its past; an eye put elsewhere has none that fits. */
     @Test
     void aFlyingCameraIsNoJump() {

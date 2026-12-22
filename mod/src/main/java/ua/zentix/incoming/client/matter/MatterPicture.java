@@ -28,7 +28,8 @@ public final class MatterPicture {
     /** Strength of the detail below the cell, 0..1. */
     public float detail = 1;
     /** Share of the world's daylight that comes from the sun and is lost in full shadow. */
-    public float sunShare = .62f;
+    public float sunShare = SUN_SHARE;
+    static final float SUN_SHARE = .62f;
     /** Frames a still picture is averaged over; 1 keeps no past. */
     public int keep = 24;
     /** Every second pixel of the half-resolution picture gets a ray a frame, the past fills the rest. */
@@ -261,7 +262,7 @@ public final class MatterPicture {
         tex(4, distance); GL20C.glUniform2i(resolve.at("HALF"), sparse && keep > 1 ? 1 : 0, v.frame & 1);
         GL43C.glDispatchCompute((s.halfW + 7) / 8, (s.halfH + 7) / 8, 1); MatterGl.barrier();
         composite.use(); composite.f4("PIX", s.width, s.height, 0, 0); composite.f3("EYE", v.eyeX, v.eyeY, v.eyeZ); GL20C.glUniformMatrix4fv(composite.at("RAYS"), false, v.rays);
-        GL20C.glUniform4fv(composite.at("AT"), at); GL20C.glUniform3fv(composite.at("SUN"), sun); GL20C.glUniform3fv(composite.at("SU"), su); GL20C.glUniform3fv(composite.at("SV"), sv); composite.f("SUNSHARE", sunShare);
+        GL20C.glUniform4fv(composite.at("AT"), at); GL20C.glUniform3fv(composite.at("SUN"), sun); GL20C.glUniform3fv(composite.at("SU"), su); GL20C.glUniform3fv(composite.at("SV"), sv); composite.f("SUNSHARE", sunShare); composite.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
         tex(0, distance); tex(1, s.past[is]); tex(2, s.pastAux[is]); tex(3, shadowMap); tex(4, behind.glass); tex(5, behind.near); tex(6, behind.world); MatterGl.read(7, s.front);
         Open o = behind.open; composite.f4("OPENAT", o == null ? 0 : o.x, o == null ? 0 : o.y, o == null ? 0 : o.z, o == null ? 0 : 1);
         if (o != null) { composite.f3("OPENWRAP", o.wx, o.wy, o.wz); composite.f("DAY", o.day); MatterGl.read(8, o.texture); }

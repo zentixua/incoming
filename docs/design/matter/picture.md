@@ -100,8 +100,8 @@ engine), when the player goes to another world or leaves, and when the engine is
 - **The world's state.** `GlKeep` reads every binding and switch the pass touches and puts it back; a sandbox run (`INCOMING_MATTER=exact`)
   compares after each frame and logs `[matter] left changed` when anything differs.
 - **See-through blocks.** Matter behind glass, ice or water is seen through the pane's tint, matter before it lies over the pane: `SceneDepth.glass()`.
-- **The world's fog.** Fog that ends well before the edge of the drawn world (under water, in lava, in the Nether, blindness) hides matter as it hides
-  blocks (`FOG` in `march.csh`, `FxFrame.Fog.thick`); fog that only closes the edge does not.
+- **The world's fog.** Fog that begins well before the edge of the drawn world (under water, in lava, in the Nether, blindness) hides matter as it hides
+  blocks (`FOG` in `march.csh`, `FxFrame.Fog.thick`); and takes its shadow from what is hidden too; fog that only closes the edge does not. A world without a sun has no shadow of the matter.
 - **Time.** The past is found by the time of the matter, not of the clock: with `/tick freeze`, a pause or a slow `/tick rate` the picture stands and
   sharpens. The past is dropped where the eye was put elsewhere (over 8 m in a frame and faster than 1000 m/s): a camera on a projectile keeps it.
 - **Other views** (camera feeds) have their own `Screen` and past (`ViewState`) and never step the engine. Their time counts in the frame's cost.

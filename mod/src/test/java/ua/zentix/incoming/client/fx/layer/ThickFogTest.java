@@ -14,6 +14,10 @@ class ThickFogTest {
         assertArrayEquals(new float[]{-8, 96, 0}, fog.thick(192));
         fog.shape = FogShape.CYLINDER; fog.start = 10; fog.end = 60;
         assertArrayEquals(new float[]{10, 60, 1}, fog.thick(192));
+        fog.shape = FogShape.SPHERE; fog.start = -8; fog.end = 80;                                // water at five chunks: clipped to the far plane, thick all the same
+        assertArrayEquals(new float[]{-8, 80, 0}, fog.thick(80));
+        fog.start = 72;
+        assertArrayEquals(new float[3], fog.thick(80));
         fog.start = 173; fog.end = 192;
         assertArrayEquals(new float[3], fog.thick(192));
         fog.start = fog.end = 0;

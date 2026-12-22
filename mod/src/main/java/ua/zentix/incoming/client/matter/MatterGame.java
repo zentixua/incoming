@@ -161,7 +161,7 @@ public final class MatterGame {
     /** A nuclear detonation: the haze blanket of its wave and of its fires, by its own clock. The mushroom is not the engine's yet. */
     public static void nuclear(Detonation d) {
         if (!ON) return;
-        if (NukePall.quality() == PallPass.Quality.OFF) return;
+        if (NukePall.quality() == PallPass.Quality.OFF || MatterPass.failed()) return;
         ClientLevel level = Minecraft.getInstance().level;
         if (level == NUCLEAR.put(d.id(), level)) return;
         Vec3 at = new Vec3(d.burst().x, d.groundY(), d.burst().z); double age = ClientNuclear.age(d.id()); int before = STRIKES.size();
@@ -202,19 +202,23 @@ public final class MatterGame {
     /** Seconds of clean air after which nothing of the engine is kept: the next strike then makes it anew, a hitch no salvo should pay for each round. */
     private static final long CLEAN = Long.getLong("incoming.matter.clean", 180) * 1_000_000_000L;
     private static long cleanSince;
+    private static boolean wasNone;
 
     /** Every client tick, paused or not: another world's matter goes at once, all of it once the air has been clean for {@link #CLEAN}. */
     public static void tick(@Nullable ClientLevel level) {
         if (!ON) return;
         if (world != null && world != level) leave(level);
-        if (none()) { STRIKES.clear(); free("effects quality is off"); }
+        STRIKES.removeIf(s -> s.level != level); NUCLEAR.values().removeIf(l -> l != level);
+        boolean off = none();
+        if (off) { STRIKES.clear(); NUCLEAR.clear(); free("effects quality is off"); } else if (wasNone) ClientNuclear.toMatter();
+        wasNone = off;
         long now = System.nanoTime();
         if (wants()) cleanSince = now;
         else if ((engine != null || MatterPass.holds()) && now - cleanSince > CLEAN) free("clean air");
     }
 
     /** The player is in another world, null: in none; the old one's matter stays there. */
-    private static void leave(@Nullable ClientLevel to) { free("another world"); world = to; STRIKES.removeIf(s -> s.level != to); NUCLEAR.values().removeIf(l -> l != to); }
+    private static void leave(@Nullable ClientLevel to) { free("another world"); world = to; }
 
     /** Time of the matter as the frame shows it, s: the air's clock, which stands still with the world. */
     static double shownAt() { return start + engine.time() + engine.picture.since(); }
