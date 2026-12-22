@@ -294,8 +294,8 @@ final class Sandbox {
         NeoForge.EVENT_BUS.addListener(this::onScreen);
         // the matter engine takes every step on the CPU: the server waits for the client's ticks, which lockstep() counts by frames
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Pre e) -> {
-            if (!ua.zentix.incoming.client.matter.MatterGame.exact()) { behind = clientTicks; return; }
-            for (int i = 0; i < 60000 && behind >= clientTicks && ua.zentix.incoming.client.matter.MatterGame.exact(); i++) java.util.concurrent.locks.LockSupport.parkNanos(10_000_000L);
+            if (!EXACT || !ready) { behind = clientTicks; return; }
+            for (int i = 0; i < 60000 && behind >= clientTicks; i++) java.util.concurrent.locks.LockSupport.parkNanos(10_000_000L);
             behind++;
         });
         NeoForge.EVENT_BUS.addListener(this::onTick);
@@ -355,7 +355,8 @@ final class Sandbox {
 
     // ---------------------------------------------------------------- tick
 
-    /** Client ticks, and the last of them the server has answered, while the matter engine runs exactly. */
+    private static final boolean EXACT = ua.zentix.incoming.client.matter.MatterGame.ON && Boolean.getBoolean("incoming.matter.exact");
+    /** Client ticks, and the last of them the server has answered, where the matter engine runs exactly. */
     private volatile long clientTicks, behind;
     private static final java.lang.reflect.Field LAST_MS;
     static {
