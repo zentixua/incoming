@@ -146,6 +146,8 @@ public final class FarBlasts {
         double hidden, path;
         /** The ball in the drawing is not covered by blocks (share of rays, {@link #clear}): the glare and veil at the eye are not cut by depth. */
         float open = 1;
+        /** What the walls round the burst leave its ball, m ({@link #room}); infinite in the open. */
+        double room = Double.POSITIVE_INFINITY, roomBefore = Double.POSITIVE_INFINITY;
         /** The cloud's source is still needed (the event is alive). */
         boolean alive = true;
         /** Shock-wave front over time ({@link #front}); null — not computed yet. */
@@ -589,6 +591,7 @@ public final class FarBlasts {
                 continue;
             }
             if (e.soundPending) listen(e, heights, ear, age);
+            if (age < e.ballTicks()) shut(e);
             if (clock - e.traced >= RETRACE && traces < TRACES_PER_TICK) {
                 trace(e, heights, ear);
                 if (e.glows) clear(e, ear, age);
@@ -619,6 +622,49 @@ public final class FarBlasts {
         lastHeard = heard;
         lastDistance = d;
         lastDelay = age;
+    }
+
+    /** How fast a ball let out of its room grows to its size, m a tick (est.: a fuel ball's own first growth, tens of metres a second). */
+    private static final double LET_OUT = 2;
+
+    /** Way from a point to the first block along an offset, m; infinite: none. */
+    interface Way {
+        double to(double dx, double dy, double dz);
+    }
+
+    /**
+     * Room a burst has between closed walls: the nearest of the ways to the sides, up and to the corners between, at least a metre; infinite when
+     * any of them is open for {@link ua.zentix.incoming.client.matter.MatterBlocks#HALL}: a ball in a yard or by a door stays the law's.
+     */
+    static double room(Way way) {
+        double least = Double.POSITIVE_INFINITY;
+        for (int j = 1; j >= 0; j--) for (int i = -1; i <= 1; i++) for (int k = -1; k <= 1; k++) {
+            if (i == 0 && j == 0 && k == 0) continue;
+            double s = ua.zentix.incoming.client.matter.MatterBlocks.HALL / Math.sqrt(i * i + j * j + k * k), d = way.to(s * i, s * j, s * k);
+            if (d == Double.POSITIVE_INFINITY) return d;
+            least = Math.min(least, d);
+        }
+        return Math.max(1, least);
+    }
+
+    /** The ball stays in a closed room until the server has broken its walls, then grows out through them. */
+    private static void shut(Event e) {
+        e.roomBefore = e.room;
+        Vec3 from = new Vec3(e.x, e.y + LIFT, e.z);
+        double now = room((dx, dy, dz) -> {
+            net.minecraft.world.phys.BlockHitResult hit = e.level.clip(new net.minecraft.world.level.ClipContext(from, from.add(dx, dy, dz),
+                    net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, net.minecraft.world.phys.shapes.CollisionContext.empty()));
+            // a burst that sits in the block it hit knows no room
+            return hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS || hit.isInside() ? Double.POSITIVE_INFINITY : hit.getLocation().distanceTo(from);
+        });
+        if (now < Double.POSITIVE_INFINITY) e.room = now;
+        else if (e.room < Double.POSITIVE_INFINITY) e.room = e.room + LET_OUT > e.ballRadius() ? now : e.room + LET_OUT;
+    }
+
+    /** Radius the walls leave a ball of radius r in the frame, m. */
+    private static double within(Event e, double r, float partial) {
+        if (e.room == Double.POSITIVE_INFINITY) return r;
+        return Math.min(r, e.roomBefore < e.room ? e.roomBefore + (e.room - e.roomBefore) * partial : e.room);
     }
 
     /**
@@ -758,11 +804,11 @@ public final class FarBlasts {
             if (e.level != level || !e.alive) continue;
             double t = BlastTime.seconds(BlastTime.ticks(), e.born, partial);
             double bx = e.x - eye.x, by = e.y - eye.y, bz = e.z - eye.z;
-            double r = e.model.ballRadius(t);
+            double law = e.model.ballRadius(t), r = within(e, law, partial);
             if (r > 0) {
                 e.model.emittedLight(t, BB);
-                double h = e.model.ballHeight(t);
-                if (BB[3] > 0) f.light(bx + e.model.ballX(t), by + h, bz + e.model.ballZ(t), r, BB[0], BB[1], BB[2], air, h);
+                double held = r / law, h = LIFT + (e.model.ballHeight(t) - LIFT) * held;
+                if (BB[3] > 0) f.light(bx + e.model.ballX(t) * held, by + h, bz + e.model.ballZ(t) * held, r, BB[0], BB[1], BB[2], air, h);
             }
             // the thermal's hot gas — where its smoke is (carried by the wind)
             double cr = e.model.radius(t), ch = e.model.height(t);
@@ -826,7 +872,8 @@ public final class FarBlasts {
         // glow against the sky light on its smoke (CloudModel.glowShare) — earlier by day than at night
         double s = age / 20, frame = FxAtlas.fireballFrame(s / Math.max(e.model.burnSeconds, 1e-6), e.model.ballKelvin(s),
                 e.model.ballKelvin(e.model.burnSeconds));
-        r = e.model.ballRadius(s);
+        double law = e.model.ballRadius(s);
+        r = within(e, law, view.partial());
         half = r * FxAtlas.fireballHalf(frame);
         body = CloudModel.glowShare(e.model.ballKelvin(s), view.skyLuminance());
         sprite = FxAtlas.fireballAt(frame, (e.seed & 1) != 0);
@@ -835,9 +882,10 @@ public final class FarBlasts {
         // The physical flux onto the world and the volumetric smoke are gathered separately and do not depend on this daytime cutoff.
         if (r <= 0 || body <= 0) return;
         // the wind carries the ball with its smoke (CloudModel.ballX): the picture, light and glow — from the same place
-        bx += e.model.ballX(s);
-        bz += e.model.ballZ(s);
-        double h = e.ballHeight(age), b = e.brightness(age);
+        double held = law > 0 ? r / law : 1;
+        bx += e.model.ballX(s) * held;
+        bz += e.model.ballZ(s) * held;
+        double h = LIFT + (e.ballHeight(age) - LIFT) * held, b = e.brightness(age);
         double vis = visible(h, r, line), hidden = 1 - vis * e.open;
         float[] c = e.colour(age);
         // For a visible body, the source's flux onto particles is the same as onto the world.

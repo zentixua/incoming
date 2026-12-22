@@ -233,4 +233,16 @@ class FarBlastsTest {
         assertTrue(FarBlasts.front(f, f.arrivalSeconds(2000), ball, 0, out, dn));
         assertTrue(ShockOptics.most(out[0], dn[0], 1000, pixel) / pixel < HeatPass.SHIFT_MIN, "2 km viewed from 1 km");
     }
+
+    @Test
+    void aClosedRoomHoldsTheBall() {
+        // walls four metres off at the sides, the roof at three
+        FarBlasts.Way box = (dx, dy, dz) -> {
+            double k = Math.min(4 / Math.max(Math.abs(dx), Math.abs(dz)), dy > 0 ? 3 / dy : Double.POSITIVE_INFINITY);
+            return k * Math.sqrt(dx * dx + dy * dy + dz * dz);
+        };
+        assertEquals(3, FarBlasts.room(box), 1e-9);
+        assertEquals(Double.POSITIVE_INFINITY, FarBlasts.room((dx, dy, dz) -> dx > 0 && dy == 0 && dz == 0 ? Double.POSITIVE_INFINITY : box.to(dx, dy, dz)), "an open side lets it out");
+        assertEquals(1, FarBlasts.room((dx, dy, dz) -> 0.2), 1e-9);
+    }
 }
