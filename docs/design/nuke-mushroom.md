@@ -71,7 +71,7 @@ the laws (rise, fireball, lifetime, stem dust) are in `nuclear/model/` and `.cla
   makes a bluish bell. `FootColumn` subtracts dust above the band edge so hills are not shadowed (`FootColumnTest`).
   Flow map `carpetFlow`: two half-cycle offset segments (Vlachos 2010), displacement ≤ ⅓ tile. `StemFootTest` (no steps
   or voids; unchanged above merge) holds the slope bounds. Planar corner and height decay (est.).
-- Rays stop past 12 dust optical depths along the ray (`pallClip`, `PallEyeTau`), never closer than half a billow tile
+- Rays stop past 12 dust optical depths along the ray of the pall, never closer than half a billow tile
   (the eye may sit in a gap); an eye-local 12/σ cutoff hides the mushroom under thin dust. Mushrooms ignore the cutoff;
   pall OFF never cuts.
 - Texel 12: `frame` writes churn to w, `fire` writes rgb keeping w. Churn is a function of detonation age, never

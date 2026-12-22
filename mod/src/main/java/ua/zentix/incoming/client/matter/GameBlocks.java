@@ -3,7 +3,9 @@ package ua.zentix.incoming.client.matter;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -78,15 +80,46 @@ final class GameBlocks implements MatterBlocks {
         return g[(z & 15) >> 2 << 2 | (x & 15) >> 2];
     }
 
+    /** An event stood under a roof: what is not read yet is asked block by block. One stood deep: ground under the surface may hold air. */
+    private boolean roofed, deep;
+    /** Ground of the last event. */
+    private int stood;
+
+    /** An event at engine ({@code x}, {@code y}, {@code z}) over ground of height {@code ground} begins. */
+    void stands(double x, double y, double z, double ground) {
+        chunkX = Integer.MIN_VALUE; stood = (int) Math.round(ground);
+        int over = top((int) Math.floor(x) + originX, (int) Math.floor(z) + originZ) - (int) Math.floor(y);
+        roofed |= over > 2; deep |= over > DUG / 2;
+    }
+
+    /** The air is clean: what stood is forgotten. */
+    void clean() { roofed = deep = false; }
+
+    /** The first surface; in a world with a ceiling the floor nearest to the event's height. */
+    private int ground(int x, int z) {
+        LevelChunk c = level.dimensionType().hasCeiling() ? chunk(x >> 4, z >> 4) : null;
+        if (c == null) return level.dimensionType().hasCeiling() ? stood : top(x, z);
+        int y = stood; boolean filled = filled(c, x, y, z);
+        for (int i = 0; i < DUG; i++) {
+            boolean next = filled(c, x, filled ? y + 1 : y - 1, z);
+            if (filled && !next) return y + 1;
+            if (!filled && next) return y;
+            y += filled ? 1 : -1; filled = next;
+        }
+        return stood;
+    }
+
+    private boolean filled(LevelChunk c, int x, int y, int z) { BlockState b = c.getBlockState(at.set(x, y, z)); return BlockGas.solid(b) || b.getFluidState().isSource(); }
+
     @Override
     public float height(float x, float z) {
-        return top((int) Math.floor(x) + originX, (int) Math.floor(z) + originZ);
+        return ground((int) Math.floor(x) + originX, (int) Math.floor(z) + originZ);
     }
 
     @Override
     public Ground kind(float x, float z) {
         int bx = (int) Math.floor(x) + originX, bz = (int) Math.floor(z) + originZ; LevelChunk c = chunk(bx >> 4, bz >> 4);
-        return c == null ? kind(TerrainTiles.color(bx, bz)) : kind(c.getBlockState(at.set(bx, top(bx, bz) - 1, bz)));
+        return c == null ? kind(TerrainTiles.color(bx, bz)) : kind(c.getBlockState(at.set(bx, ground(bx, bz) - 1, bz)));
     }
 
     @Override
@@ -106,7 +139,7 @@ final class GameBlocks implements MatterBlocks {
     }
 
     static Ground kind(BlockState b) {
-        if (!b.getFluidState().isEmpty()) return Ground.WATER;
+        if (!b.getFluidState().isEmpty()) return b.getFluidState().is(FluidTags.WATER) ? Ground.WATER : Ground.STONE;
         if (b.is(Blocks.GRASS_BLOCK) || b.is(Blocks.PODZOL) || b.is(Blocks.MYCELIUM) || b.is(BlockTags.LEAVES)) return Ground.TURF;
         Ground g = kind(GroundMaterial.of(b));
         return g != Ground.STONE || b.is(BlockTags.BASE_STONE_OVERWORLD) || b.is(BlockTags.ICE) || b.is(Blocks.BEDROCK) ? g : Ground.TOWN;
@@ -124,12 +157,31 @@ final class GameBlocks implements MatterBlocks {
         };
     }
 
+    /** Ground a crater may open, m. */
+    private static final int DUG = 24;
+
+    /**
+     * No brick up to {@code high} is needed where the ground stands at {@code top}. One depth for all levels: a coarse brick left out earlier than
+     * its finer ones would leave those without a parent, and the blast at the surface without any fine cell.
+     */
+    static boolean under(int high, float top) { return top - DUG >= high; }
+
     @Override
     public boolean solid(int l, int bx, int by, int bz) {
         int s = (int) (MatterGrid.ACROSS[l] * 16), high = (int) ((by + 1) * MatterGrid.UP[l] * 16), step = Math.max(1, s / 8), x0 = bx * s + originX, z0 = bz * s + originZ;
         chunkX = Integer.MIN_VALUE;
         if (high <= level.getMinBuildHeight()) return true;
-        for (int x = 0; x < s; x += step) for (int z = 0; z < s; z += step) if (top(x0 + x, z0 + z) + (l < 3 ? -24 : 0) < high) return false;
+        for (int x = 0; x < s; x += step) for (int z = 0; z < s; z += step) if (!under(high, top(x0 + x, z0 + z))) return false;
+        return !deep || closed(x0 >> 4, z0 >> 4, Math.max(1, s >> 4), high - (int) (MatterGrid.UP[l] * 16), high);
+    }
+
+    /** No air in the chunks there between the two heights, or none known. */
+    private boolean closed(int cx, int cz, int n, int low, int high) {
+        int from = Math.max(SectionPos.blockToSectionCoord(low), level.getMinSection()), to = Math.min(SectionPos.blockToSectionCoord(high - 1), level.getMaxSection() - 1);
+        for (int x = cx; x < cx + n; x++) for (int z = cz; z < cz + n; z++) {
+            LevelChunk c = chunk(x, z); if (c == null) continue;
+            for (int y = from; y <= to; y++) if (c.getSection(c.getSectionIndexFromSectionY(y)).maybeHas(b -> !BlockGas.solid(b))) return false;
+        }
         return true;
     }
 
@@ -137,7 +189,10 @@ final class GameBlocks implements MatterBlocks {
     public void fill(int l, int bx, int by, int bz, ByteBuffer out) {
         GasBricks.Brick b = bricks.ask(l, bx + shift(originX, l), by, bz + shift(originZ, l));
         while (exact && b.cells() == null) await();
-        if (b.cells() != null) out.put(0, b.cells()); else estimate(l, bx, by, bz, out);
+        if (b.cells() != null) out.put(0, b.cells()); else {
+            chunkX = Integer.MIN_VALUE;
+            estimate(l, bx, by, bz, (x, z) -> top(x + originX, z + originZ), roofed ? this::open : null, out);
+        }
     }
 
     @Override
@@ -150,10 +205,23 @@ final class GameBlocks implements MatterBlocks {
     @Override
     public void release(int l, int bx, int by, int bz) { bricks.release(l, bx + shift(originX, l), by, bz + shift(originZ, l)); }
 
-    /** Columns solid up to their first surface, sampled up to 4 × 4 a cell. */
-    private void estimate(int l, int bx, int by, int bz, ByteBuffer out) {
+    /** The block there is known and lets gas through. */
+    private boolean open(int x, int y, int z) {
+        LevelChunk c = chunk(x + originX >> 4, z + originZ >> 4);
+        return c != null && !BlockGas.solid(c.getBlockState(at.set(x + originX, y, z + originZ)));
+    }
+
+    interface Open { boolean at(int x, int y, int z); }
+
+    /**
+     * Columns solid up to their first surface {@code top}, sampled up to 4 × 4 a cell; with {@code open}, cells under it are open where the
+     * block in their middle is: a burst in a house gives its matter at once, before the blocks are read.
+     */
+    static void estimate(int l, int bx, int by, int bz, java.util.function.IntBinaryOperator top, @Nullable Open open, ByteBuffer out) {
         float s = MatterGrid.ACROSS[l], t = MatterGrid.UP[l]; int k = (int) Math.clamp(s, 1, 4), n = 19 * k; int[] h = new int[n * n];
-        for (int z = 0; z < n; z++) for (int x = 0; x < n; x++) h[z * n + x] = top((int) Math.floor((bx * 16 - 2 + (x + .5f) / k) * s) + originX, (int) Math.floor((bz * 16 - 2 + (z + .5f) / k) * s) + originZ);
+        for (int z = 0; z < n; z++) for (int x = 0; x < n; x++) h[z * n + x] = top.applyAsInt((int) Math.floor((bx * 16 - 2 + (x + .5f) / k) * s), (int) Math.floor((bz * 16 - 2 + (z + .5f) / k) * s));
+        boolean[] in = new boolean[open == null ? 0 : 19 * 19 * 19];
+        for (int i = 0; i < in.length; i++) in[i] = open.at((int) Math.floor((bx * 16 - 1.5f + i % 19) * s), (int) Math.floor((by * 16 - 1.5f + i / 19 % 19) * t), (int) Math.floor((bz * 16 - 1.5f + i / 361) * s));
         for (int z = 0; z < 18; z++) for (int y = 0; y < 18; y++) for (int x = 0; x < 18; x++) {
             float low = (by * 16 + y - 1) * t, ox = 0, oy = 0, oz = 0, w = 0;
             for (int j = 0; j < k; j++) for (int i = 0; i < k; i++) {
@@ -162,7 +230,10 @@ final class GameBlocks implements MatterBlocks {
                 if (i == 0) ox += Math.min(f, Math.clamp((low + t - h[q - 1]) / t, 0, 1));
                 if (j == 0) oz += Math.min(f, Math.clamp((low + t - h[q - n]) / t, 0, 1));
             }
-            put(out, ((z * 18 + y) * 18 + x) * 4, ox / k, oy / (k * k), oz / k, w / (k * k));
+            ox /= k; oy /= k * k; oz /= k; w /= k * k;
+            int c = ((z + 1) * 19 + y + 1) * 19 + x + 1;
+            if (in.length > 0 && in[c]) { w = 1; if (in[c - 1]) ox = 1; if (in[c - 19]) oy = 1; if (in[c - 361]) oz = 1; }
+            put(out, ((z * 18 + y) * 18 + x) * 4, ox, oy, oz, w);
         }
     }
 

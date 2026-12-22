@@ -53,6 +53,14 @@ picture: `docs/design/matter/picture.md`; amounts and sources: `docs/design/matt
   another world and when the engine goes off. The bytes per setting are in `picture.md`: change them there with the volumes.
 - What a view keeps between frames is in `MatterPass.ViewState`; a camera feed swaps it and never steps the engine.
 
+## Ground and roofs
+- `GameBlocks.solid` leaves out ground 24 m under the surface by its height alone, one depth for every level (`MatterGridTest`): a coarse brick
+  left out sooner refuses all the fine ones in it. Once an event stands deep under a surface (the Nether, a cave, a tower's ground floor), the
+  chunks' sections are asked instead.
+- Matter that finds no open cell at its birth is lost. Bricks not read yet are guessed from the surface; once an event stands under a roof, from
+  its blocks.
+- In a world with a ceiling a wave's ground is the floor nearest to the event's height.
+
 ## Checks
 - Lab without the game: `tools/matter_lab/run.sh`. Game on the CPU: `INCOMING_MATTER=exact tools/sandbox.sh start`; every step is then
   waited for, 8–10 s of computing a tick at 500 bricks, so ask for few moments. `[matter]` log lines (exact, `incoming.nukeDiag`) give bricks by level, sums and GPU time.
