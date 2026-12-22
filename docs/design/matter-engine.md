@@ -70,7 +70,8 @@ speed would cross more than about four of the finest cells is cut into up to six
    Total matter is exact at any step length, never negative. Rounding to half floats is stochastic: plain rounding lost
    2 % a second in the lab.
 3. **Sources** add matter, heat, gas volume and momentum.
-4. **Forces:** buoyancy of heat, weight of dust, stable air (the rise stops at its height), relaxation toward the world wind far from matter, and random eddies below the cell for old, calm matter
+4. **Forces:** buoyancy of heat, weight of dust and of thrown grains (air full of grains falls as they do), stable air
+   (the rise stops at its height), a slow return to the world wind (a minute), and random eddies below the cell for old, calm matter
    (seeded by place and time, so equal for all players).
 5. **Pressure:** the levels are the multigrid. Coarse first, each level starts from the pressure of the one above plus its own
    detail of the last step and relaxes it (red-black, neighbour bricks read each other in every half-sweep); closed faces have

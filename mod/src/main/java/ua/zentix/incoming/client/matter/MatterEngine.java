@@ -35,7 +35,8 @@ public final class MatterEngine {
         public float cooling;
         /** Fall of thrown grains, m/s: millimetre soil and drops (est.; 1 mm falls at 4–7 m/s). */
         public float drop = 5;
-        /** Weight of thrown grains over that of the air, by a metre of their extinction: 0.35 kg/m² of millimetre drops and soil over 1.2 kg/m³ (est.). */
+        /** Weight of thrown grains over that of the air, by a metre of their extinction: 0.35 kg/m² of drops and sand over
+         * 1.2 kg/m³ (est.); clods and millimetre soil weigh 2–3 times more, one number serves all grains. */
         public float load = .3f;
         /** Seconds in which clean air, and air with matter, return to the world wind (est.): sooner, the air a cloud carries round itself holds it down. */
         public float calmClean = 60, calmMatter = 60;
