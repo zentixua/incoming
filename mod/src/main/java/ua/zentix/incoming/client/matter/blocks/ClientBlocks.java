@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.matter.blocks;
 
+import com.mojang.logging.LogUtils;
 import it.unimi.dsi.fastutil.objects.Reference2ShortOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -9,19 +10,16 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import org.jetbrains.annotations.Nullable;
-import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.client.map.TerrainTiles;
-import ua.zentix.incoming.util.Terrain;
-
-import java.util.OptionalInt;
+import org.slf4j.Logger;
 
 /**
  * The client's chunks as {@link BlockSource}: a section's block palette is copied on the game thread (the only one that
  * writes it on the client), its states become shapes on the worker. An absent chunk stands on the ground its distant terrain
- * gives ({@link TerrainTiles}: LSS, Voxy or Distant Horizons; under a canopy the forest floor), else on the surface of the
+ * gives ({@link Land#far}), else on the surface of the
  * nearest chunk the client holds toward the player.
  */
 final class ClientBlocks implements BlockSource {
+    private static final Logger LOG = LogUtils.getLogger();
     private final ClientLevel level;
     /** Shape numbers of the states met, for the {@link ShapeTable} they were numbered in; the worker's own. */
     private final Reference2ShortOpenHashMap<BlockState> numbers = new Reference2ShortOpenHashMap<>();
@@ -88,7 +86,7 @@ final class ClientBlocks implements BlockSource {
             shape = BlockGas.shape(state);
         } catch (RuntimeException | LinkageError | StackOverflowError e) {
             // a mod's block shape may fail outside its world: a block that hides its neighbours is taken as full
-            Incoming.LOG.warn("No collision shape of {} for gas", state, e);
+            LOG.warn("No collision shape of {} for gas", state, e);
             shape = state.canOcclude() ? GasShape.CLOSED : GasShape.OPEN;
         }
         short n = table.id(shape);
@@ -102,11 +100,10 @@ final class ClientBlocks implements BlockSource {
         int near = Integer.MIN_VALUE;
         for (int i = 0; i < 16; i++) {
             int x = (chunkX << 4) + (i & 3) * 4 + 2, z = (chunkZ << 4) + (i >> 2) * 4 + 2;
-            double floor = TerrainTiles.dustGround(x, z);
+            double floor = ClientGas.land().far(x, z);
             if (Double.isNaN(floor)) {
-                OptionalInt top = TerrainTiles.height(x, z);
-                if (top.isEmpty() && near == Integer.MIN_VALUE) near = nearest(chunkX, chunkZ);
-                floor = top.isPresent() ? top.getAsInt() : near;
+                if (near == Integer.MIN_VALUE) near = nearest(chunkX, chunkZ);
+                floor = near;
             }
             out[i] = (int) Math.round(floor);
         }
@@ -122,9 +119,9 @@ final class ClientBlocks implements BlockSource {
             for (int k = Math.min(far, client.options.getEffectiveRenderDistance() + 2); k >= 0; k--) {
                 int x = here.x + (far == 0 ? 0 : dx * k / far), z = here.z + (far == 0 ? 0 : dz * k / far);
                 LevelChunk c = level.getChunkSource().getChunk(x, z, false);
-                if (c != null) return Terrain.dustTop(c, (x << 4) + (dx > 0 ? 15 : 0), (z << 4) + (dz > 0 ? 15 : 0)) + 1;
+                if (c != null) return ClientGas.land().top(c, (x << 4) + (dx > 0 ? 15 : 0), (z << 4) + (dz > 0 ? 15 : 0)) + 1;
             }
         }
-        return datum != Integer.MIN_VALUE ? datum : Terrain.sea(level);
+        return datum != Integer.MIN_VALUE ? datum : ClientGas.land().sea(level);
     }
 }

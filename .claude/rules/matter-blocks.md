@@ -11,7 +11,8 @@ paths:
 
 What the matter engine reads of the world: bricks of 16³ cells with an apron of one (18³, x fastest, then y, then z), 4 bytes
 a cell: openness of the −x, −y, −z faces, air share. No weapon knowledge. `GameBlocks` (behind the engine's `MatterBlocks`)
-moves them to the engine's origin; others use `ClientGas.open(level)`, `GasBricks.ask`/`take`/`release` and `ClientGas.read`
+moves them to the engine's origin. What the chunks do not tell (distant ground, kinds of ground, the two tags) the engine asks of `Land`;
+ours is `OurLand`, set at client start. Others use `ClientGas.open(level)`, `GasBricks.ask`/`take`/`release` and `ClientGas.read`
 every frame.
 
 ## Law (`GasShape`, `CellPyramid`, `BrickCells`; without Minecraft)
@@ -58,7 +59,7 @@ every frame.
   predicted changes and their rollback, which `setServerVerifiedBlockState` misses or precedes. Whole chunks: `ChunkEvent.Load`.
 - Bricks are read changed ones first, then fine before coarse, then near before far; one of the flat levels is assembled at
   most every `COARSE_PAUSE` frames, since every arriving chunk touches it.
-- An absent chunk is solid below `TerrainTiles.dustGround`, else `height`, else the surface of the nearest loaded chunk toward
+- An absent chunk is solid below `Land.far` (ours: `TerrainTiles.dustGround`, else `height`), else the surface of the nearest loaded chunk toward
   the player, and is read when it arrives; a
   section read from blocks keeps them when its chunk leaves (`grounded` tells which stand on ground; new block tags reread
   all). `far/GroundChanges` only queues columns; their heights are compared a few a frame.

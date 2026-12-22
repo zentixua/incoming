@@ -97,6 +97,7 @@ public final class IncomingClient {
     private static final int UNLIT_TINT = 0x7C7C84;
 
     public IncomingClient(IEventBus modBus, ModContainer container) {
+        ua.zentix.incoming.client.matter.blocks.ClientGas.land(new ua.zentix.incoming.client.matter.OurLand());
         container.registerExtensionPoint(IConfigScreenFactory.class, IncomingConfigScreen::new);
         modBus.addListener(IncomingClient::renderers);
         modBus.addListener(WeaponModels::register);

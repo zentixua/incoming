@@ -7,7 +7,6 @@ import net.neoforged.neoforge.event.TagsUpdatedEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import org.jetbrains.annotations.Nullable;
-import ua.zentix.incoming.client.far.GroundChanges;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -40,6 +39,13 @@ public final class ClientGas {
 
     private ClientGas() {}
 
+    private static volatile Land land = new Land() {};
+
+    /** What the engine is told of the world beyond the loaded chunks; set once, before the first world. */
+    public static void land(Land of) { land = of; }
+
+    public static Land land() { return land; }
+
     /** The bricks of {@code of}; the previous level's are dropped. */
     public static GasBricks open(ClientLevel of) {
         if (bricks != null && level == of) return bricks;
@@ -53,7 +59,7 @@ public final class ClientGas {
             return t;
         }, new ThreadPoolExecutor.DiscardPolicy());
         bricks = new GasBricks(new ClientBlocks(of), worker, System::nanoTime);
-        grounds = GroundChanges.head();
+        grounds = land.changes();
         NeoForge.EVENT_BUS.addListener(ChunkEvent.Load.class, CHUNK);
         NeoForge.EVENT_BUS.addListener(LevelEvent.Unload.class, UNLOAD);
         NeoForge.EVENT_BUS.addListener(TagsUpdatedEvent.class, TAGS);
@@ -63,10 +69,10 @@ public final class ClientGas {
     /** One frame ({@link GasBricks#read}), distant ground that became known since the last one included. */
     public static void read(double eyeX, double eyeY, double eyeZ, long budgetNanos) {
         if (bricks == null) return;
-        if (grounds != GroundChanges.head()) {
-            if (!GroundChanges.since(grounds, bricks::groundChanged))
+        if (grounds != land.changes()) {
+            if (!land.since(grounds, bricks::groundChanged))
                 bricks.groundChanged(Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE);
-            grounds = GroundChanges.head();
+            grounds = land.changes();
         }
         bricks.read(eyeX, eyeY, eyeZ, budgetNanos);
     }

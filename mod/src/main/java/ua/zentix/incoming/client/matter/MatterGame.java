@@ -145,8 +145,8 @@ public final class MatterGame {
 
     /** The ground's kind: turf where the client sees grass on it. */
     private static Ground ground(GroundMaterial material, Vec3 at, double y) {
-        Ground g = GameBlocks.kind(material); ClientLevel level = Minecraft.getInstance().level;
-        return g == Ground.SOIL && level != null && GameBlocks.kind(level.getBlockState(BlockPos.containing(at.x, y - .5, at.z))) == Ground.TURF ? Ground.TURF : g;
+        Ground g = OurLand.ground(material); ClientLevel level = Minecraft.getInstance().level;
+        return g == Ground.SOIL && level != null && OurLand.ground(level.getBlockState(BlockPos.containing(at.x, y - .5, at.z))) == Ground.TURF ? Ground.TURF : g;
     }
 
     /**
@@ -225,7 +225,7 @@ public final class MatterGame {
             STRIKES.remove(far);
         }
         int before = STRIKES.size();
-        add(Breach.of(GameBlocks.kind(wall), kg, radius, arrival, phase, wayX, wayZ, at.hashCode()), at, at.y, a.aged(), at.hashCode());
+        add(Breach.of(OurLand.ground(wall), kg, radius, arrival, phase, wayX, wayZ, at.hashCode()), at, at.y, a.aged(), at.hashCode());
         if (STRIKES.size() > before) { STRIKES.getLast().by(a.d.id()); STRIKES.getLast().breach = true; }
     }
 

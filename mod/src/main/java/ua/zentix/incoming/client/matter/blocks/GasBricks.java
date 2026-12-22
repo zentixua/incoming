@@ -5,7 +5,7 @@ import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import org.jetbrains.annotations.Nullable;
-import ua.zentix.incoming.Incoming;
+import org.slf4j.Logger;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -32,6 +32,7 @@ import java.util.function.LongSupplier;
  * blocks keep them when their chunk leaves ({@link #grounded} tells the two apart). All methods on the game thread.
  */
 public final class GasBricks {
+    private static final Logger LOG = com.mojang.logging.LogUtils.getLogger();
     public static final int LEVELS = GasLevels.LEVELS;
     private static final int UNITS = GasLevels.UNITS;
     /** Block sections and assemblies queued on the worker at most, in mixed sections (~20 ms: a changed brick passes within a tick). */
@@ -185,7 +186,7 @@ public final class GasBricks {
                     u = pyramid.section(blocks, shapes, level);
                 } catch (RuntimeException | Error e) {
                     // the section stays open air, the rest goes on
-                    Incoming.LOG.warn("Gas cells of section {} {} {} failed", x(key), y(key), z(key), e);
+                    LOG.warn("Gas cells of section {} {} {} failed", x(key), y(key), z(key), e);
                     u = GasUnit.OPEN;
                 }
                 stats.section(level, System.nanoTime() - t);
@@ -567,7 +568,7 @@ public final class GasBricks {
             try {
                 out = cells.brick(b);
             } catch (RuntimeException | Error e) {
-                Incoming.LOG.error("Gas brick {} {} {} of level {} failed", b.x, b.y, b.z, b.level, e);
+                LOG.error("Gas brick {} {} {} of level {} failed", b.x, b.y, b.z, b.level, e);
             }
             backlog.addAndGet(-weight);
             built.add(new Built(b, out));
