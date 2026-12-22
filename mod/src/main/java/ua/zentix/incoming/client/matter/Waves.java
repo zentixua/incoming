@@ -23,12 +23,12 @@ import java.util.List;
  * A wave wider than {@link #WIDE} m gets one of the few large maps.
  */
 final class Waves {
-    static final int SIDE = 128, LARGE = 512, MOST = 16, FEW = 4, NODES = 64, PIECE = 32;
+    static final int SIDE = 128, LARGE = 512, MOST = 16, FEW = 8, NODES = 64, PIECE = 32;
     private static final float WIDE = 600;
     /** Seconds before the front that the ground is read. */
     private static final double AHEAD = 1.5;
     /** Dust thinner than this optical depth, seen from above, gets no bricks. */
-    private static final float SEEN = .012f;
+    static final float SEEN = .012f;
 
     /** A piece of a wave's map: its place in it, and when the front first touches it and leaves its last corner. */
     private record Piece(int i, int j, double from, double until) {}

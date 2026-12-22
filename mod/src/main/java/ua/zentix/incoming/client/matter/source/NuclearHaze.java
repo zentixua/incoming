@@ -26,13 +26,22 @@ public final class NuclearHaze {
 
     /** The wave of a detonation in the game: its front, its map scale, its ground. */
     public static MatterSource wave(Detonation d) {
-        MatterSource s = wave(d.yieldKt(), d.hobMetres(), d.surface(), d.visibility(), d.surface() ? CraterModel.radius(d.yieldKt(), CraterModel.Soil.DRY) : 1);
-        return new MatterSource(List.of(), s.wave().scaled(d.scale(), r -> d.arrivalTicks(d.slantOf(r)) / 20));
+        return new MatterSource(List.of(), metres(d).scaled(d.scale(), r -> d.arrivalTicks(d.slantOf(r)) / 20));
+    }
+
+    /** Its dust still in the air at age {@code age}, s, for a viewer who comes then ({@link GroundWave#left}): lifted at once at that age. */
+    public static GroundWave left(Detonation d, double age) {
+        return metres(d).left(age / d.scale()).scaled(d.scale(), r -> age);
+    }
+
+    private static GroundWave metres(Detonation d) {
+        return wave(d.yieldKt(), d.hobMetres(), d.surface(), d.visibility(), d.surface() ? CraterModel.radius(d.yieldKt(), CraterModel.Soil.DRY) : 1).wave();
     }
 
     /**
      * Smoke of the fire zone: what keeps {@link SmokeParcels}' full-strength haze over it while its wind carries the haze off, the depth
-     * times the zone's width times the wind, in the course of {@link FireStormLaw#smoke}. Ages are the strike clock's; {@code scale}: blocks to a metre. The haze is the
+     * times the zone's width times the wind, in the course of {@link FireStormLaw#smoke}. Ages are the strike clock's, amounts for each
+     * second of it: the engine gives them at the fire's strength then for each second of real time ({@code Release.of}), as the parcels are. {@code scale}: blocks to a metre. The haze is the
      * smoke that stays low, so no heat goes with it (est.: the mass fire's own column is the fires').
      */
     public static MatterSource fires(SmokeParcels zone, double scale) {

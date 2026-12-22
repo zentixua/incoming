@@ -398,14 +398,14 @@ class PallGlslTest {
     @Test
     void pallPutsItsLightTogetherOnce() {
         String march = read("include/fx_pall.glsl"), composite = read("core/fx_pall_composite.fsh");
-        assertTrue(march.contains("vec3 fire = min(below + under * (glow + s.fire / max(s.albedo, vec3(1e-7))) + around, gFlame);"),
+        assertTrue(march.contains("vec3 fire = min(below + under * glow + around, gFlame);"),
                 "fire at a point - one amount under the flame limit");
         assertTrue(march.contains("vec3 emit = s.albedo * (field + beams + fire + lamps);"), "point light - scattered, beams, fire and lamps");
         assertTrue(march.contains("vec3 lamps = pallLampsAt(p);"), "lamps once per point, by the window's block light");
         assertTrue(march.contains("+ min(below * exp(-gSootK * self) + (0.5 + 0.75 * PALL_SOOT_G * mv) * glow + around, gFlame);"),
                 "fire on the smoke of the storm - one sum under the flame limit");
         assertTrue(march.contains("burnLight = pallFlame(") && march.contains("s.burn += burnLight;"), "fires under dust - no brighter than flames");
-        assertTrue(march.contains("s.tau += f.column + liftedUp;"), "thickness above a point - the entire column of the layer");
+        assertTrue(march.contains("s.tau += liftedUp;"), "thickness above a point - the entire column of the layer");
         // light pall into the screen - once per channel; glow of mushrooms - film curve on top: sum with pall in linear
         //  (its screen back - once) and into the screen - again per channel
         String shown = body(GLSL, "vec3 pallShown(");
@@ -425,7 +425,7 @@ class PallGlslTest {
         assertEquals(10, occurrences(composite, "pallDisplay("), "every conversion into the screen is counted");
         assertEquals(1, occurrences(body(composite, "vec3 ballLitWorld("), "pallDisplay(pallLinear(kept) * PallFlash.x)"),
                 "the world's own light takes the flash exposure once, in linear light");
-        assertTrue(composite.contains("float kept = mix(1.0, pallDisplay(shade(p, over)), seen * open);")
+        assertTrue(composite.contains("float kept = mix(1.0, pallDisplay(shade(p)), seen * open);")
                         && composite.contains("float open = pallOpenHere(air);") && composite.contains("vec3 air = p - 0.5 * dir;"),
                 "the shadow on the world is on the screen, in the distance it melts into haze and fog, it is not underground");
         assertTrue(composite.contains("if (PallLamps > 0.5) kept = pallKeepLamps(kept, Sampler7, pallSurfaceLevel(PallOpen, PallOpenAt, PallOpenWrap, air), 15.0 * open);"),

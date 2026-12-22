@@ -46,11 +46,12 @@ list: `SandboxCommand`.
   120 m), a frame inside many strikes' smoke; `water` uses the pond like `blast` (Grad water salvo, scene `grad-day`:
   `raid 12 15 1 rocket water`, `--cam '30 14 0 6'`). `SANDBOX shot` logs fps, layer GPU time
   (`FxLayer.describeTiming`), smoke fill (`FarRenderer.describeSmoke`).
-- `real <weapon> [deck|concrete <m> | paved | sealed]`: a real warhead explosion (`Warheads.detonate`) on untouched
+- `real <weapon> [deck|concrete <m> | paved | sealed | on <block>]`: a real warhead explosion (`Warheads.detonate`) on untouched
   ground each time (320-block +X steps; other effects return to the original point). `deck`: bridge centre, a stone
   deck this many metres above a water channel along X, slab breach; `concrete` the same in concrete; `paved` a metre of
   black concrete on the ground; `sealed` a closed 9×9×4 m room (2 m concrete walls, 8 m stone roof) built 20 ticks
-  before the charge (camera inside: `--cam '3 1.6 0 0'`).
+  before the charge (camera inside: `--cam '3 1.6 0 0'`); `on` that
+  block ±48 m round the point, 6 deep.
 - `town [n]` / `field [n]`: a town block or grass with white/black concrete marker pairs along the street, faces
   4.5–59.5 m from the camera `cam 15 1.6 0 1.6`, n ≤ 12 rounds at once at the side-street crossings, none in the marker
   street: the eye inside a B-2 ×12 salvo's dust; the shot log's `veil set` lists the veil Gaussians, from which the
@@ -76,9 +77,15 @@ list: `SandboxCommand`.
   launch rarely shows it, the booster tumbles in its own trail). `fire [side]`: a square netherrack fire (`clear`
   restores grass). `/fx surface <depth> [black|gray]`: saved partial damage on a fresh covering patch, no explosion
   (fracture/chip size by depth, 0 < depth ≤ 1).
-- `scenery grass|paved|forest`: identical dust-source geometry, a 97×97 platform of stone paving or grass, or a forest
-  of identical oaks (permeable canopies, trunks, central clearing). Remove `house 0` before switching, then `wait 80`
+- `scenery grass|dirt|sand|paved|forest`: identical dust-source geometry, a 97×97 platform of one ground, or a forest
+  of identical oaks (permeable canopies, trunks, central clearing). `scenery house open|door|glass|broken`: a stone
+  brick house 10 blocks east, downwind in the `standard` air; `scenery street`: two rows of houses along X. Remove `house 0` before switching, then `wait 80`
   for client block delivery.
+- `later <s>|now <x0> <y0> <z0> <x1> <y1> <z1> <block>`: the server fills a box at that effect second, or at once: a wall
+  that opens, a pit dug under standing dust. Coordinates from the point, y 0 the first block above ground, within ±64,
+  at most 4096 blocks; `later off` disarms and restores what it replaced.
+- `rejoin seek|join <s>`: the effect as a replay seek or a player joining at that second sees it.
+- The hard smoke scenes in one run, each frame at the same second for every branch: `tools/matter_scenes/` (README).
 - `arrival [count] [flash]`: a client-only 12-second terminal sequence (1–128 heads), warning and authoritative
   approach packets, no siren or boost sound; `flash` adds the unchanged 15 kt airburst for the first head.
   `--cam '2000 2 0 800'` frames the ground observer; capture 10–12.2 s, day/night, with WAV.
@@ -90,8 +97,9 @@ list: `SandboxCommand`.
   distance, last and distant explosions, ear sound with pressure/echo/hearing, fires, `describe` lines of the same
   classes as `SCENARIO`; with `near`, front relative to point/eye, pressure at the point, debris/dust streaks
   `NukeDust.describe`); `clear` removes everything (`IncomingClient.resetSession`, like a world exit).
-- `air standard|light|<tick>`: the game time `blast`, `raid`, `fire` and `sam` take their wind at (`Wind.at`;
-  standard 6.6 m/s at 10 m, light 2.9 m/s, tick 20842100 is calm); it stays set until changed.
+- `air standard|light|<tick> [real]`: the game time `blast`, `raid`, `fire` and `sam` take their wind at (`Wind.at`;
+  standard 6.6 m/s at 10 m, light 2.9 m/s, tick 20842100 is calm); it stays set until changed. `real`: server strikes and launches
+  take it too, and `real` strikes a fixed seed (same crater and fragments every run).
 - `server <command>`: a server command as the console gives it (`tick freeze`, `tick rate 5`, `execute in
   minecraft:the_nether run tp @a 0 100 0`); `size <W>x<H>`: the window; `pause on|off`: the single-player pause (commands
   and `wait` go on in it); `snap <name>`: the frame as it stands now, whatever runs, into `fx/out/snap/<name>.png`;

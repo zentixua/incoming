@@ -43,6 +43,15 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
         return a.gas() == 0 ? this : new Release(x, y, z, shape, new Amounts(a.soot(), a.fine(), a.coarse(), a.mist(), a.grains(), a.heat(), 0, a.pushX(), a.pushY(), a.pushZ(), a.outward()), uneven, seed, dust);
     }
 
+    /**
+     * What {@code e} gives in {@code real} s of the air's time while its own clock goes from age {@code from} to {@code until}: its rate then,
+     * for the real time. A clock running faster burns the source out sooner and makes it no stronger. Null: nothing.
+     */
+    public static Release of(Emitter e, double x, double y, double z, double from, double until, double real) {
+        Release r = until > from ? of(e, x, y, z, from, until) : null;
+        return r == null ? null : r.times(real / (until - from));
+    }
+
     Release times(double k) { return new Release(x, y, z, shape, amounts.times(k), uneven, seed, dust); }
 
     /** Farthest the shape reaches from its place: x0 y0 z0 x1 y1 z1. */

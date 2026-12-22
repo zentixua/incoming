@@ -272,8 +272,7 @@ otherwise null, and the layer computes neither pall passes nor `SceneDepth` (if 
 frame's cost is bounded by construction: rays — the frame's pixels / factor² (LOW — 1/16 and 20 steps; MEDIUM — 1/4 and
 28; HIGH — 1/4 and 48); per step — at most two detonations, each up to 4 noise samples (3 where puffs are finer than the
 ray; 10 in the foot inflow's dust, with its puffs' shadow); the light — 3 two-stream solutions per step (6 where fires are under the matter; 7 exponentials each,
-without samples); if there is water under the pall, where there is haze or fires, two water-map samples (the haze's
-source, the ground under the point); a pixel without world, up to 26 more terrain-map samples per detonation.
+without samples); if there is water under the pall, in the stem's foot and over fires, one water-map sample; a pixel without world, up to 26 more terrain-map samples per detonation.
 Accumulation and output take 9 and 4 samples per pixel. By day the output's shadow: 1 table lookup per detonation, 0–2
 water-map lookups, one two-stream solution (sun and pall-scattered light against the sky without it). Per mushroom: 3
 samples of the mushroom table, and in its shadow tile 4, plus 1 sample of the shadow map. While the ball shines on the

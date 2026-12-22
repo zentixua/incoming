@@ -91,9 +91,9 @@ public final class MatterEngine {
         this.blocks = blocks; MatterGl.forgetErrors();
         ax = 8; ay = 8; az = (slots + 63) / 64;
         grid = new MatterGrid(ax * ay * az, blocks);
-        advU = new MatterGl.Program("adv_u"); advM = new MatterGl.Program("adv_m"); srcM = new MatterGl.Program("src_m"); weigh = new MatterGl.Program("weigh"); curl = new MatterGl.Program("curl");
-        force = new MatterGl.Program("force"); restrict = new MatterGl.Program("restrict"); apron = new MatterGl.Program("apron"); pInit = new MatterGl.Program("p_init");
-        smooth = new MatterGl.Program("smooth"); project = new MatterGl.Program("project"); birth = new MatterGl.Program("birth"); stats = new MatterGl.Program("stats");
+        advU = MatterGl.program("adv_u"); advM = MatterGl.program("adv_m"); srcM = MatterGl.program("src_m"); weigh = MatterGl.program("weigh"); curl = MatterGl.program("curl");
+        force = MatterGl.program("force"); restrict = MatterGl.program("restrict"); apron = MatterGl.program("apron"); pInit = MatterGl.program("p_init");
+        smooth = MatterGl.program("smooth"); project = MatterGl.program("project"); birth = MatterGl.program("birth"); stats = MatterGl.program("stats");
         all = new MatterGl.Program[]{advU, advM, srcM, weigh, curl, force, restrict, apron, pInit, smooth, project, birth, stats};
         int x = ax * PAD, y = ay * PAD, z = az * PAD;
         u = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); u1 = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); phi = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true);
@@ -110,6 +110,17 @@ public final class MatterEngine {
         picture = new MatterPicture(this); MatterGl.check("the matter of " + grid.slots + " bricks");
     }
 
+    private static final String[] PROGRAMS = {"adv_u", "adv_m", "src_m", "weigh", "curl", "force", "restrict", "apron", "p_init", "smooth", "project", "birth", "stats"};
+    private static int prepared;
+
+    /** Compiles the next program an engine needs; false: all are there. */
+    static boolean prepare() {
+        if (prepared < PROGRAMS.length) MatterGl.program(PROGRAMS[prepared]);
+        else if (!MatterPicture.prepare(prepared - PROGRAMS.length)) return false;
+        prepared++;
+        return true;
+    }
+
     /** What every program of the engine knows about the grid. */
     void constants(MatterGl.Program q) {
         float[] cell = new float[24], ratio = new float[24];
@@ -122,7 +133,7 @@ public final class MatterEngine {
 
     /** Frees everything on the GPU. */
     public void close() {
-        MatterGl.free(all); MatterGl.free(u, u1, phi, p, a, page, m, m1, n, n1); MatterGl.freeBuffers(bricks, lists, sources, sums, spare); waves.close(); picture.close();
+        MatterGl.free(u, u1, phi, p, a, page, m, m1, n, n1); MatterGl.freeBuffers(bricks, lists, sources, sums, spare); waves.close(); picture.close();
         for (Reading r : readings) { GL32C.glDeleteSync(r.fence); MatterGl.freeBuffers(r.buffer); }
         for (int b : idleBuffers) MatterGl.freeBuffers(b);
     }

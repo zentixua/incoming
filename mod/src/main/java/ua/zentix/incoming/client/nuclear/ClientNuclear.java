@@ -64,7 +64,7 @@ public final class ClientNuclear {
         public void writeGroundDiag(String prefix) throws java.io.IOException {
             ground.writeDiag(prefix);
         }
-        /** The server's material map of this detonation ({@link #material}): told back when the show is over. */
+        /** The server's material map of this detonation (packet {@code S2C.NukeDetonation}): told back when the show is over. */
         private UUID revision;
 
         /** Own client ticks since packet arrival (since replay seek afterward). */
@@ -205,6 +205,11 @@ public final class ClientNuclear {
                     return c.strikeAtMotion(at, realTicks, rate, jumps);
                 }
             };
+        }
+
+        /** The motion age M last shown, ticks: does not move the clock on, so it can be asked before the first frame. */
+        public long aged() {
+            return Math.round(motionTicksAt(clock.shown()));
         }
 
         /** The motion age M now ({@link #motionTicksAt} of the shown age), ticks. */
@@ -464,7 +469,7 @@ public final class ClientNuclear {
         Active a = new Active(d, live, level.getGameTime());
         a.revision = p.material().orElse(null);
         DETONATIONS.put(d.id(), a);
-        MatterGame.nuclear(d);
+        MatterGame.nuclear(a);
         if (live) {
             NukeLight.detonation(level);
             NukeFlash.detonation(a);
@@ -476,10 +481,21 @@ public final class ClientNuclear {
         }
     }
 
-    /** Seconds since detonation {@code id} as this frame shows it; NaN: unknown here. */
+    /** Whether detonation {@code id} still lives here. */
+    public static boolean knows(int id) {
+        return DETONATIONS.containsKey(id);
+    }
+
+    /** Motion age M of detonation {@code id} as this frame shows it, s: what it put into the air is as old; NaN: unknown here. */
     public static double age(int id) {
         Active a = DETONATIONS.get(id);
-        return a == null ? Double.NaN : a.ticks(Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false)) / 20;
+        return a == null ? Double.NaN : a.airTicks(Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false)) / 20;
+    }
+
+    /** Strike clock S of detonation {@code id}, s, when its motion age was {@code m} s; NaN: unknown here. */
+    public static double strikeAt(int id, double m) {
+        Active a = DETONATIONS.get(id);
+        return a == null ? Double.NaN : a.parcelClock(a.ticks(Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false))).strikeAt(m);
     }
 
     /**
@@ -541,7 +557,7 @@ public final class ClientNuclear {
             Active a = known != null && known.d.equals(d) ? new Active(known, now) : new Active(d, false, now);
             a.revision = p.materials().get(d.id());
             DETONATIONS.put(d.id(), a);
-            MatterGame.nuclear(d);
+            MatterGame.nuclear(a);
         }
         for (S2C.NukeWarning w : p.warnings()) WARNINGS.put(w.strikeId(), w);
         NukeDust.reset();
@@ -559,7 +575,7 @@ public final class ClientNuclear {
     }
 
     /** Gives the matter engine every detonation there is: after a seek, or when the player turns smoke and dust on again. */
-    public static void toMatter() { for (Active a : DETONATIONS.values()) MatterGame.nuclear(a.d); }
+    public static void toMatter() { for (Active a : DETONATIONS.values()) MatterGame.nuclear(a); }
 
     /**
      * A seek reconstructs each past show at its recording age and removes future shows.
@@ -806,7 +822,7 @@ public final class ClientNuclear {
         NukeLight.tick();
         NukeFlash.tick();
         Deafness.tick(level);
-        NukePall.tick(level, eye);
+        NukePall.tick(level, eye, heights);
         SoundFilters.loops();
         Geiger.tick();
         // after every clock moved: a reader keeping a value for the tick reads it again from here on

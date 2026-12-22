@@ -23,9 +23,12 @@ picture: `docs/design/matter/picture.md`; amounts and sources: `docs/design/matt
 ## Time
 - A step is 0.05 s, shared out over the frames until the next one is due (`begin`, `work`). Between steps the picture moves on with
   the matter's velocity.
-- An event ages by the air's clock (`BlastTime`), or by its own (`Strike.clock`: a detonation's shown age). `Strike.given` is the age
+- An event ages by the air's clock (`BlastTime`), or by its own (`Strike.clock`: a detonation's motion age M). Nuclear fires burn by the strike
+  clock S but give their smoke per second of M (`Strike.burning`, `Release.of(…, real)`): released by S alone, a fast day floods the sky. `Strike.given` is the age
   up to which its matter was given: a clock that waits or a stalled game neither loses nor repeats matter. A wave is steered to the
   same age (`engine.wave(handle, until, dt)`).
+- `MatterGame.again` starts anew at the present ages: a counted jump (`CountedJump`), Effects OFF and back. Live detonations are read
+  again from `ClientNuclear`; a wave past its end comes back as `GroundWave.left`.
 - A joiner's past runs unseen on coarse cells, then fades in; its first matter waits up to `PATIENCE` for the chunks round the eye.
 - Every random choice comes from the event's seed: clients agree without messages.
 
@@ -37,17 +40,18 @@ picture: `docs/design/matter/picture.md`; amounts and sources: `docs/design/matt
 ## Bricks and cost
 - The Effects setting gives bricks, cell angle and time (`MatterCost.Level`); a slow card gets larger cells, never less matter. When
   bricks run short all cells grow (`tight`). A new brick count is taken when the air is clean.
+- Programs are compiled one a client tick from world entry and outlive the engine (`MatterGl.program`): never compile on a blast's frame.
 - With the engine closed or idle nothing runs per frame.
 
 ## Picture
 - Whatever draws after the engine at a distance asks it how much matter is in front (`matter_front.glsl`, `MatterPass.bindFront`).
 - `GlKeep` puts back every binding and switch the pass touches; a new unit, image or buffer goes into its counts. In exact mode anything left
   changed is an ERROR line `[matter] left changed`.
-- Every texture, buffer and program is made through `MatterGl`, which counts the bytes (`held` in the log line) and frees them after clean air, in
+- Every texture and buffer is made through `MatterGl`, which counts the bytes (`held` in the log line) and frees them after clean air, in
   another world and when the engine goes off. The bytes per setting are in `picture.md`: change them there with the volumes.
 - What a view keeps between frames is in `MatterPass.ViewState`; a camera feed swaps it and never steps the engine.
 
 ## Checks
 - Lab without the game: `tools/matter_lab/run.sh`. Game on the CPU: `INCOMING_MATTER=exact tools/sandbox.sh start`; every step is then
-  waited for, 8–10 s of computing a tick at 500 bricks, so ask for few moments. `[matter]` log lines give bricks by level, sums and GPU time.
+  waited for, 8–10 s of computing a tick at 500 bricks, so ask for few moments. `[matter]` log lines (exact, `incoming.matter`, `incoming.nukeDiag`) give bricks by level, sums and GPU time.
 - The CPU renderer says nothing about frame cost: judge it on a real GPU (`rigs.md`).

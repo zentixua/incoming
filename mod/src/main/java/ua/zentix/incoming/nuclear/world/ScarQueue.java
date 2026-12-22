@@ -376,9 +376,11 @@ public final class ScarQueue {
             var it = assembling.long2ObjectEntrySet().fastIterator();
             while (it.hasNext()) {
                 var e = it.next();
-                if (jobs.get(e.getLongKey()) != null && now - e.getValue().asked <= 2L * ADMIT_RETRY) continue;
+                long chunk = e.getLongKey();
+                Place held = e.getValue();      // the entry is a view of the map's slot: after the removal it names another chunk or none
+                if (jobs.get(chunk) != null && now - held.asked <= 2L * ADMIT_RETRY) continue;
                 it.remove();
-                abandon(level, e.getLongKey(), e.getValue());
+                abandon(level, chunk, held);
             }
         }
         if (assembling.size() >= capacity) return false;

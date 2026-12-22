@@ -217,7 +217,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.mod == 'true' && needs.changes.outputs.reuse == ''
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # the same tests take 7 to 20 minutes depending on the runner's speed (median 10): at 20 a slow runner was cancelled
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:

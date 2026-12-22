@@ -110,7 +110,9 @@ flows through it. Distant terrain without blocks gives the ground height. Doors 
 The server already sends events with seed, place and time; that is all the engine needs, and nothing new is simulated on
 the server. The same events, wind and blocks give nearly the same picture; it is not equal bit for bit and need not be. A
 joiner or a replay seek runs the past of the live events in long steps on coarser cells, then refines: about 10⁸ cell-steps
-for ten minutes of a cloud. An event out of range is caught up in the same way when the player comes near.
+for ten minutes of a cloud. Of an older nuclear wave the dust its settling law leaves (`GroundWave.left`) is put into
+the air at once where the wind has taken it, and of the fires only the last ten minutes of smoke: the haze farther downwind is missing
+for that player. A slept night and a change of the Effects setting start the engine anew the same way. An event out of range is caught up in the same way when the player comes near.
 
 ## 8. What the lab shows (22.12)
 llvmpipe, 1.0-1.25 m cells, no noise added, guessed source numbers:

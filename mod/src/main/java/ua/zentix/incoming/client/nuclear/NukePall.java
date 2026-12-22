@@ -17,6 +17,7 @@ import org.joml.Vector4f;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.far.FarView;
 import ua.zentix.incoming.client.far.Sight;
+import ua.zentix.incoming.client.far.Sightline;
 import ua.zentix.incoming.client.fx.layer.PallPass;
 import ua.zentix.incoming.client.sound.SoundFilters;
 import ua.zentix.incoming.nuclear.Detonation;
@@ -54,7 +55,7 @@ public final class NukePall {
     static final double[] SAND_OMEGA = {0.957, 0.944, 0.925}, SAND = {0.705, 0.669, 0.626};
     /** Thick-smoke color above fires ({@code SMOKE} in {@code fx_pall.glsl}) and on-screen fire flame ({@code FIRE}). */
     static final double[] SMOKE = {0.30, 0.27, 0.24}, FIRE = {1.0, 0.541, 0.180};
-    /** Dust asymmetry after delta-Eddington and per-channel dust and smoke albedos ({@code PALL_DUST_G}, {@code PALL_DUST_W}, {@code PALL_SMOKE_W}). */
+    /** Dust asymmetry after delta-Eddington and per-channel dust and smoke albedos. */
     private static final double DUST_G = PallLight.truncated(PallLight.DUST_G);
     private static final double[] DUST_W = albedo(DUST), SAND_W = albedo(SAND), SMOKE_W = albedo(SMOKE);
     /** Sun through the air for {@link #sky} (client thread). */
@@ -96,7 +97,7 @@ public final class NukePall {
     }
 
     /** Client tick: pall at camera — sound and ash; volume noise (pall and mushroom) in the background from the first detonation. */
-    static void tick(ClientLevel level, Vec3 cam) {
+    static void tick(ClientLevel level, Vec3 cam, @Nullable Sightline.Heights heights) {
         List<ClientNuclear.Active> all = ClientNuclear.detonations();
         FireStorms.tick(all);
         if (all.isEmpty()) {
@@ -109,12 +110,13 @@ public final class NukePall {
         double s = 0, wet = 0, densest = 0, dust = 0, up = 0, down = 0;
         // ash and wind from the detonation with densest camera pall
         ClientNuclear.Active nearest = null;
+        double under = heights == null ? Double.NaN : heights.at(Mth.floor(cam.x), Mth.floor(cam.z));
         for (ClientNuclear.Active a : all) {
             double ticks = a.ticks(0);
             Detonation d = a.d;
             double dx = cam.x - d.burst().x, dz = cam.z - d.burst().z;
-            // eye above ground zero and terrain below it (pall map)
-            double eye = cam.y - d.groundY(), floor = a.ground.at(cam.x, cam.z);
+            // eye above ground zero and the terrain right below it (pall map where the column is unknown)
+            double eye = cam.y - d.groundY(), floor = Double.isNaN(under) ? a.ground.at(cam.x, cam.z) : under - d.groundY();
             // dust-wall head at camera — mean, as in the frame (terrain and water below camera from pall map)
             double head = 0, wetHere = 0;
             if (a.wall.slot(a.seconds(0), WALL_TICK) && WALL_TICK[3] > 0) {
