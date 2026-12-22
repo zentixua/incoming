@@ -38,12 +38,12 @@ final class LabScenes {
     }
 
     /**
-     * A joiner against a client that saw the strike: {@code age=30,300}, {@code weapon}. The joiner's past runs on coarse cells in double
-     * steps, as {@code MatterGame} runs it; both are measured at each age.
+     * A joiner against a client that saw the strike: {@code age=30,300}, {@code weapon}. The joiner's past runs as {@code MatterGame} runs it:
+     * as live while the cloud is young, then on coarse cells in double steps; both are measured at each age.
      */
     static void late(File out, Map<String, String> set) throws Exception {
         String weapon = set.getOrDefault("weapon", "shahed"); Ground ground = Ground.valueOf(set.getOrDefault("ground", "turf").toUpperCase(Locale.ROOT));
-        String[] ages = set.getOrDefault("age", "30").split(","); int coarse = (int) f(set, "finest", 2); float twice = f(set, "step", 2); int first = (int) f(set, "first", 0); float young = f(set, "young", 0);
+        String[] ages = set.getOrDefault("age", "30").split(","); int coarse = (int) f(set, "finest", 2); float twice = f(set, "step", 2);
         for (int kind = 0; kind < 2; kind++) {
             if (set.containsKey("only") && f(set, "only", 0) != kind) continue;
             MatterLab lab = new MatterLab(world("strike"), (int) f(set, "slots", 512), out); lab.world.ground = ground; MatterEngine e = lab.engine; MatterSource source = strike(weapon, ground);
@@ -51,9 +51,9 @@ final class LabScenes {
             float dt = kind == 0 ? .05f : .05f * twice; long t0 = System.nanoTime();
             for (String age : ages) {
                 while (e.time() < Float.parseFloat(age) - 1e-3) {
+                    if (kind == 1) { boolean young = MatterGame.young(e.time()); e.law.finest = young ? 0 : coarse; dt = young ? .05f : .05f * twice; }
                     List<Release> now = new ArrayList<>();
                     for (Emitter m : source.emitters()) { Release r = Release.of(m, 0, 0, 0, e.time(), e.time() + dt); if (r != null) now.add(r); }
-                    if (kind == 1) e.law.finest = e.time() < young ? first : coarse;
                     e.step(dt, now);
                 }
                 double[] h = e.held(); double w = Math.max(h[0] + h[1], 1e-9), y = h[10] / w, x = h[11] / w, z = h[12] / w;

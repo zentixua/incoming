@@ -26,7 +26,8 @@ picture: `docs/design/matter/picture.md`; amounts and sources: `docs/design/matt
 - An event ages by the air's clock (`BlastTime`), or by its own (`Strike.clock`: a detonation's shown age). `Strike.given` is the age
   up to which its matter was given: a clock that waits or a stalled game neither loses nor repeats matter. A wave is steered to the
   same age (`engine.wave(handle, until, dt)`).
-- A joiner's past runs unseen on coarse cells, then fades in; its first matter waits up to `PATIENCE` for the chunks round the eye.
+- A joiner's past runs unseen, then fades in: while a cloud is young (`MatterGame.YOUNG`) in the steps and cells of a live client, for a rise on
+  cells of 2 m ends 18 % higher; the rest on coarse cells in double steps. The live height itself depends on the eye's distance (300 m against 90: 6 % at 15 s); its first matter waits up to `PATIENCE` for the chunks round the eye.
 - Every random choice comes from the event's seed: clients agree without messages.
 
 ## Ground

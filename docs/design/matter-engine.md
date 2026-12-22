@@ -26,7 +26,8 @@ What removes each failure:
   pile without bound.
 - **Raid cost.** The transports take steps of a few cells, the number of cells has a hard budget, and the budget coarsens the
   cells, which lengthens what a step may cross. Only violent moments are cut into shorter steps.
-- **Catch-up.** A late joiner's past runs on coarse cells, never in long steps on fine ones: the split transport is exact while
+- **Catch-up.** The first 30 s of a cloud, which decide its height, run for a late joiner as they ran live; the rest of its past runs on
+  coarse cells, never in long steps on fine ones: the split transport is exact while
   the flow deforms a cell's air by less than itself in a step (measured: exact to CFL 2, ×9 wrong at CFL 20).
 - **Soap at range** came from cells sized by the distance to the eye while the matter was small. Here the cell follows
   the matter's own scale; the eye may only coarsen it below what a pixel shows.
@@ -109,7 +110,7 @@ flows through it. Distant terrain without blocks gives the ground height. Doors 
 ## 7. All players, late join, replay
 The server already sends events with seed, place and time; that is all the engine needs, and nothing new is simulated on
 the server. The same events, wind and blocks give nearly the same picture; it is not equal bit for bit and need not be. A
-joiner or a replay seek runs the past of the live events in long steps on coarser cells, then refines: about 10⁸ cell-steps
+joiner or a replay seek runs the past of the live events, a cloud's first 30 s as live and the rest in long steps on coarser cells, then refines: about 10⁸ cell-steps
 for ten minutes of a cloud. An event out of range is caught up in the same way when the player comes near.
 
 ## 8. What the lab shows (22.12)
