@@ -286,7 +286,7 @@ public final class MatterGame {
 
     private static final double[] LIGHT = new double[4];
 
-    /** Fireballs that light the matter: a white wall at noon is 1. */
+    /** Fireballs and flames that light the matter: a white wall at noon is 1. */
     static List<MatterPicture.Ball> lights(double exposure) {
         List<MatterPicture.Ball> out = new ArrayList<>();
         for (Strike s : STRIKES) {
@@ -296,6 +296,7 @@ public final class MatterGame {
             s.model.emittedLight(age, LIGHT);
             out.add(new MatterPicture.Ball((float) (s.at.x + s.model.driftX(age) - originX), (float) (s.ground + s.model.ballHeight(age)), (float) (s.at.z + s.model.driftZ(age) - originZ), r, (float) (LIGHT[0] * exposure), (float) (LIGHT[1] * exposure), (float) (LIGHT[2] * exposure)));
         }
+        ua.zentix.incoming.client.fx.FireSmoke.flames((x, y, z, r, red, green, blue) -> out.add(new MatterPicture.Ball((float) (x - originX), (float) y, (float) (z - originZ), (float) r, (float) (red * exposure), (float) (green * exposure), (float) (blue * exposure))));
         return out;
     }
 

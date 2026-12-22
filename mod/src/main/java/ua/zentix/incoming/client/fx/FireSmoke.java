@@ -250,6 +250,21 @@ public final class FireSmoke {
         }
     }
 
+    /** A burning source's flame: its middle, radius and colour, a white wall at noon 1. */
+    public interface Flame {
+        void at(double x, double y, double z, double radius, double r, double g, double b);
+    }
+
+    /** The flames that light the matter engine's smoke, by the law that lights the world ({@link #heat}). */
+    public static void flames(Flame out) {
+        if (OIL_FIRES.isEmpty() && POOLS.isEmpty()) return;
+        FirePlume.flameLight(BB);
+        for (FireSmoke f : all()) {
+            double r = 0.5 * f.flame;
+            if (Double.isNaN(f.end) && r > 0) out.at(f.x, f.y + r, f.z, r, BB[0], BB[1], BB[2]);
+        }
+    }
+
     /**
      * Fuel-source flame where the world no longer draws it: substation oil has no own fire blocks; Minecraft fire
      * on crater fuel cells fades in fog beyond 0.8 render distance and becomes subpixel, leaving only a gray point 300 m
