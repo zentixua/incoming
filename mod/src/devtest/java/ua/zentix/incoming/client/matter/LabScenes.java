@@ -5,6 +5,7 @@ import ua.zentix.incoming.client.matter.source.Buried;
 import ua.zentix.incoming.client.matter.source.Burst;
 import ua.zentix.incoming.client.matter.source.Charge;
 import ua.zentix.incoming.client.matter.source.Collapse;
+import ua.zentix.incoming.client.matter.source.Dust;
 import ua.zentix.incoming.client.matter.source.Emitter;
 import ua.zentix.incoming.client.matter.source.Fires;
 import ua.zentix.incoming.client.matter.source.Ground;
@@ -29,7 +30,7 @@ final class LabScenes {
     static float f(Map<String, String> s, String k, float d) { return s.containsKey(k) ? Float.parseFloat(s.get(k)) : d; }
 
     static LabWorld world(String scene) {
-        LabWorld w = new LabWorld(-64, -64, 128, 128, -16, 32);
+        LabWorld w = new LabWorld(-64, -64, 128, 128, -16, 32); w.ground = Ground.TURF.dust; w.walls = Ground.BRICK.dust;
         if (scene.equals("house")) {
             w.box(18, 0, -8, 26, 6, 0, 2); w.box(19, 0, -7, 25, 5, -1, 0);                                       // closed house
             w.box(18, 0, 6, 26, 6, 14, 2); w.box(19, 0, 7, 25, 5, 13, 0); w.box(18, 0, 9, 19, 3, 11, 0);         // door toward the strike
@@ -47,14 +48,14 @@ final class LabScenes {
      * {@code fine} s (0), on coarse cells between; {@code step} is the step after the first seconds, in steps of 0.05 s (2).
      */
     static void late(File out, Map<String, String> set) throws Exception {
-        String weapon = set.getOrDefault("weapon", "shahed"); Ground ground = Ground.valueOf(set.getOrDefault("ground", "turf").toUpperCase(Locale.ROOT));
+        String weapon = set.getOrDefault("weapon", "shahed"); Ground ground = LabStrikes.ground(set);
         String[] ages = set.getOrDefault("age", "30").split(","); float young = f(set, "young", (float) MatterGame.YOUNG), fine = f(set, "fine", 0);
         for (int kind = 0; kind < 2; kind++) {
             if (set.containsKey("only") && f(set, "only", 0) != kind) continue;
             MatterLab lab = null; MatterSource source = strike(weapon, ground);
             for (int i = 0; i < ages.length; i++) {
                 if (lab == null || kind == 1) {
-                    MatterLab last = lab; lab = new MatterLab(world("strike"), (int) f(set, "slots", 512), out); lab.world.ground = ground;
+                    MatterLab last = lab; lab = new MatterLab(world("strike"), (int) f(set, "slots", 512), out); lab.world.ground = ground.dust;
                     if (last != null) { lab.sheet.addAll(last.sheet); last.engine.close(); }
                 }
                 MatterEngine e = lab.engine; float age = Float.parseFloat(ages[i]);
@@ -86,7 +87,7 @@ final class LabScenes {
         for (int k = 0; k < steps; k++) {
             List<Release> now = new ArrayList<>(); float far = Math.abs(2f * k / steps - 1) * 120; e.eye(0, 90, -15 - far);
             // as a burst throws it: hard, with heat, and all at once
-            if (k == 0) now.add(new Release(0, 90, 0, ua.zentix.incoming.client.matter.source.Shape.ball(0, 0, 0, 4), new ua.zentix.incoming.client.matter.source.Amounts(given, given, given, given, given, 4000, 0, 0, 0, 0, 3000), 0, 7, Ground.TURF, false));
+            if (k == 0) now.add(new Release(0, 90, 0, ua.zentix.incoming.client.matter.source.Shape.ball(0, 0, 0, 4), new ua.zentix.incoming.client.matter.source.Amounts(given, given, given, given, given, 4000, 0, 0, 0, 0, 3000), 0, 7, Ground.TURF.dust, false));
             e.step(.05f, now);
             if (k % 5 < 4 && k < steps - 1) continue;
             double[] h = e.held(); StringBuilder b = new StringBuilder();
@@ -100,7 +101,7 @@ final class LabScenes {
     /** Blocks as the game gives them: asked, guessed from the surface until they are read {@code lag} steps later, forgotten when let go of. */
     private record LateBlocks(LabWorld w, int lag, Map<List<Integer>, Integer> asked, int[] step) implements MatterBlocks {
         @Override public float height(float x, float z) { return w.height(x, z); }
-        @Override public Ground kind(float x, float z) { return w.kind(x, z); }
+        @Override public Dust kind(float x, float z) { return w.kind(x, z); }
         @Override public boolean full(int x, int y, int z) { return w.full(x, y, z); }
         @Override public boolean solid(int l, int x, int y, int z) { return w.solid(l, x, y, z); }
         @Override public void release(int l, int x, int y, int z) { asked.remove(List.of(l, x, y, z)); }
@@ -118,7 +119,7 @@ final class LabScenes {
         for (int lag : new int[]{0, 1, 3}) {
             LabWorld w = new LabWorld(-64, -64, 128, 128, -16, 32); w.box(0, 0, -20, 40, 20, 20, 2); w.box(0, 0, -16, 40, 16, 16, 0);
             MatterEngine e = new MatterEngine(192, new LateBlocks(w, lag, new HashMap<>(), new int[1])); e.wait = true; e.law.windX = 8; e.law.finest = 1; e.eye(0, 8, -40);
-            for (int k = 0; k < 32; k++) e.step(.05f, k > 0 ? List.of() : List.of(new Release(-7, 8, 0, Shape.ball(0, 0, 0, 5), new Amounts(1000, 0, 0, 0, 0, 0, 0, 5000, 0, 0, 0), 0, 7, Ground.TURF, false)));
+            for (int k = 0; k < 32; k++) e.step(.05f, k > 0 ? List.of() : List.of(new Release(-7, 8, 0, Shape.ball(0, 0, 0, 5), new Amounts(1000, 0, 0, 0, 0, 0, 0, 5000, 0, 0, 0), 0, 7, Ground.TURF.dust, false)));
             double all = e.held()[0], in = e.held(new double[]{0, 0, -16, 40, 16, 16})[0];
             System.out.printf(Locale.ROOT, "tunnel, blocks read after %d steps: soot %.0f of 1000, %.0f of it inside; bricks %s%n", lag, all, in, Arrays.toString(e.bricksByLevel()));
             if (Math.abs(all - 1000) > 10 || in < 200) { System.out.println("FAILED"); System.exit(1); }
@@ -135,9 +136,9 @@ final class LabScenes {
         float kg = f(set, "kg", house ? 50 : 150), first = f(set, "dt", .05f), end = f(set, "end", 9);
         String[] from = set.getOrDefault("from", house ? "near" : "mid").split(",");
         float[] c = weapon != null && !set.containsKey("from") ? strikeCamera(weapon, 0, f(set, "dist", 0)) : camera(scene, from[0], f(set, "dist", 0)); e.eye(c[0], c[1], c[2]);
-        w.ground = Ground.valueOf(set.getOrDefault("ground", "turf").toUpperCase(java.util.Locale.ROOT));
+        Ground ground = LabStrikes.ground(set); w.ground = ground.dust;
         // dry ground is darker than its fine dust
-        if (w.ground != Ground.TURF) { var m = w.ground.matter; lab.turf = new float[]{m.r * .55f, m.g * .5f, m.b * .45f}; }
+        if (ground != Ground.TURF) { var m = ground.matter; lab.turf = new float[]{m.r * .55f, m.g * .5f, m.b * .45f}; }
         LabStrikes strikes = new LabStrikes(set, w, house); MatterSource source = strikes.source;
         { var t = source.total(); System.out.println(String.format("emitters give soot=%.0f fine=%.0f coarse=%.0f heat=%.0f gas=%.0f grains=%.0f", t.soot(), t.fine(), t.coarse(), t.heat(), t.gas(), t.grains())); if (source.wave() != null) { t = source.wave().total(w.ground); System.out.println(String.format("wave gives fine=%.0f coarse=%.0f out to %.0f m", t.fine(), t.coarse(), source.wave().outer())); } }
         strikes.begin(e); if (f(set, "cost", 0) > 0) MatterGl.watch = new MatterGl.Watch();
@@ -177,7 +178,7 @@ final class LabScenes {
             if (n % 10 == 0 && MatterGl.watch != null) System.out.println(LabBench.line("ms a step:", MatterGl.watch.sum(), 10));
             if (n % 10 == 0) lab.log(String.format("tight=%.2f %.0fs", e.tight(), (System.nanoTime() - t0) / 1e9));
             if (!bench && shot < shots.length && e.time() >= shots[shot] - 1e-3) {
-                String name = weapon == null ? scene : weapon + "-" + w.ground.name().toLowerCase(Locale.ROOT);
+                String name = weapon == null ? scene : weapon + "-" + ground.name().toLowerCase(Locale.ROOT);
                 if (f(set, "states", weapon == null ? 1 : 0) > 0) LabState.save(e, scene, new File(out, String.format("%s-%s.state", name, shots[shot])));
                 shot++;
                 for (String v : from) { c = weapon != null && !set.containsKey("from") ? strikeCamera(weapon, e.time(), f(set, "dist", 0)) : camera(scene, v, f(set, "dist", 0)); lab.shoot(c[0], c[1], c[2], c[3], c[4], c[5], c[6]); }

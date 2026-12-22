@@ -5,6 +5,10 @@ import ua.zentix.incoming.client.fx.smoke.BlastTarget.Matter;
 import ua.zentix.incoming.nuclear.model.CraterModel;
 import ua.zentix.incoming.nuclear.model.DustModel;
 
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+
 /**
  * Ground as a source of dust: what a charge digs out of it and what a wave's wind lifts off it. Densities, grains and dust colours are
  * the target matter's ({@link Matter}).
@@ -30,33 +34,18 @@ public enum Ground {
     final CraterModel.Soil soil;
     @Nullable
     final DustModel.Surface surface;
-    /** Red and blue of its dust's albedo as the engine takes it ({@link #albedo}); its green is their mean ({@code look.csh}). */
-    public final float red, blue;
+    /** Its dust as the engine takes it. */
+    public final Dust dust;
+    /** By ordinal: the kinds a wave of ours has rows for ({@link GroundWave}). */
+    static final List<Dust> DUSTS = Arrays.stream(values()).map(g -> g.dust).toList();
 
     Ground(Matter matter, CraterModel.Soil soil, @Nullable DustModel.Surface surface) {
         this.matter = matter;
         this.soil = soil;
         this.surface = surface;
-        double top = Math.max(matter.r, Math.max(matter.g, matter.b));
-        double r = albedo(matter.r, top), g = albedo(matter.g, top), b = albedo(matter.b, top);
-        red = (float) r;
-        // the engine carries two colours, green is their mean: blue shares the miss with it
-        blue = (float) Math.clamp(0.5 * (b + 2 * g - r), 0.02, 0.97);
+        boolean water = matter == Matter.WATER;
+        dust = Dust.of(name().toLowerCase(Locale.ROOT), matter.r, matter.g, matter.b, water || matter == Matter.SNOW, !water, water ? 1 : Dust.DAMP);
     }
-
-    /**
-     * Albedo of a channel whose thick layer shows as {@code shown}, the brightest channel as {@code top} (display values, {@link Matter}).
-     * Light meets many grains in a thick cloud, so a cloud is more colourful than its grains, and a screen's values are not light: under
-     * white light the engine's thick level layer gives light by albedo to the power 1.4 to 2 ({@code march.csh}), the screen shows it to the power
-     * 1 / 2.2, so albedos stand as display values to the power {@link #THICK}. The brightest channel's albedo is its display value
-     * (presentation: clouds as bright as in footage).
-     */
-    static double albedo(double shown, double top) {
-        return top * Math.pow(shown / top, THICK);
-    }
-
-    /** Fits soil, sand, clay and wood to 0.03 of the solved albedo. */
-    private static final double THICK = 1.4;
 
     /** Crushed by a charge rather than dug: its dust is the crushed fines, and nothing flies as a curtain of grains. */
     boolean hard() {

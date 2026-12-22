@@ -52,14 +52,14 @@ public final class Jets {
                 // the ground turns the jet's fall into outward flow and leaves its run along the ground
                 Amounts g = products.plus(ground.dust(dust * Grains.MIX_FINE, dust * Grains.MIX_COARSE))
                         .plus(Amounts.push(push * jx, 0, push * jz)).plus(Amounts.outward(push * Math.abs(jy))).times(struck);
-                out.add(Emitter.steady(g, a.age, b.age, Shape.disc(x + jx * l, floor, z + jz * l, 2 * r, Math.max(r, 0.5)), ground, UNEVEN,
+                out.add(Emitter.steady(g, a.age, b.age, Shape.disc(x + jx * l, floor, z + jz * l, 2 * r, Math.max(r, 0.5)), ground.dust, UNEVEN,
                         seed + i));
             }
             if (struck < 1) {
                 Amounts air = products.plus(Amounts.push(push * jx, push * jy, push * jz)).times(1 - struck);
                 double dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
                 Shape shape = dx * dx + dy * dy + dz * dz > 1e-6 ? Shape.column(a.x, a.y, a.z, dx, dy, dz, radius) : Shape.jet(x, y, z, jx, jy, jz, radius);
-                out.add(Emitter.steady(air, a.age, b.age, shape, ground, 0, seed));
+                out.add(Emitter.steady(air, a.age, b.age, shape, ground.dust, 0, seed));
             }
         }
         return MatterSource.of(out);

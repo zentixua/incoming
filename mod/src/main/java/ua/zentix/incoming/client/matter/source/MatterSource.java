@@ -11,20 +11,24 @@ import java.util.List;
  * about the event, no weapon and no shape of a cloud.
  *
  * @param emitters causes over time
- * @param wave     what its blast wave lifts from the ground, null for none
+ * @param wave     what its front lifts from the ground, null for none
  */
-public record MatterSource(List<Emitter> emitters, @Nullable GroundWave wave) {
+public record MatterSource(List<Emitter> emitters, @Nullable Front wave) {
     public static final MatterSource NONE = new MatterSource(List.of(), null);
 
     public MatterSource {
         emitters = List.copyOf(emitters);
     }
 
-    static MatterSource of(Collection<Emitter> emitters) {
+    public static MatterSource of(Emitter... emitters) {
+        return new MatterSource(List.of(emitters), null);
+    }
+
+    public static MatterSource of(Collection<Emitter> emitters) {
         return new MatterSource(new ArrayList<>(emitters), null);
     }
 
-    /** All the emitters release (the wave's dust depends on the ground it meets: {@link GroundWave#total}). */
+    /** All the emitters release (the wave's dust depends on the ground it meets: {@link Front#total}). */
     public Amounts total() {
         Amounts sum = Amounts.NONE;
         for (Emitter e : emitters) sum = sum.plus(e.total());

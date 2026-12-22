@@ -1,10 +1,11 @@
 package ua.zentix.incoming.client.matter.source;
 
 import org.junit.jupiter.api.Test;
+import ua.zentix.incoming.client.fx.smoke.Thermal;
 import ua.zentix.incoming.client.fx.plume.Motor;
 import ua.zentix.incoming.client.fx.plume.Smoke;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
-import ua.zentix.incoming.client.fx.smoke.Thermal;
+import ua.zentix.incoming.nuclear.model.DustModel;
 import ua.zentix.incoming.nuclear.model.FuelPool;
 import ua.zentix.incoming.nuclear.model.SmokeParcels;
 import ua.zentix.incoming.warhead.BuriedBlast;
@@ -92,7 +93,7 @@ class MatterSourceTest {
     @Test
     void waveOverUniformGroundIsItsTotal() {
         for (MatterSource s : List.of(all(7).get("strike SOIL"), all(7).get("nuclear wave"))) {
-            GroundWave w = s.wave();
+            Front w = s.wave();
             assertNotNull(w);
             for (Ground g : Ground.values()) {
                 Amounts sum = Amounts.NONE;
@@ -102,10 +103,10 @@ class MatterSourceTest {
                     double a = lo * Math.pow(k, i), b = a * k, mid = 0.5 * (a + b), area = Math.PI * (b * b - a * a);
                     for (int j = 0; j < 3; j++) {
                         double cut = w.arrival()[0] + w.end() * 0.2;
-                        sum = sum.plus(w.lifted(g, mid, j == 0 ? 0 : j == 1 ? cut : 2 * cut, j == 0 ? cut : j == 1 ? 2 * cut : 2 * w.end()).times(area));
+                        sum = sum.plus(w.lifted(g.dust, mid, j == 0 ? 0 : j == 1 ? cut : 2 * cut, j == 0 ? cut : j == 1 ? 2 * cut : 2 * w.end()).times(area));
                     }
                 }
-                for (var part : PARTS) assertEquals(part.applyAsDouble(w.total(g)), part.applyAsDouble(sum), 2e-3 * part.applyAsDouble(w.total(g)) + 1e-9, g.name());
+                for (var part : PARTS) assertEquals(part.applyAsDouble(w.total(g.dust)), part.applyAsDouble(sum), 2e-3 * part.applyAsDouble(w.total(g.dust)) + 1e-9, g.name());
             }
         }
     }
@@ -121,25 +122,25 @@ class MatterSourceTest {
         assertTrue(wave(150, Ground.TURF).matter() < 0.2 * wave(150, Ground.SAND).matter(), "little from grass");
         for (Ground g : List.of(Ground.STONE, Ground.WATER, Ground.BRICK, Ground.WOOD, Ground.TOWN)) assertEquals(0, wave(150, g).matter(), g.name());
         MatterSource nuke = all(1).get("nuclear wave");
-        assertEquals(0, nuke.wave().total(Ground.STONE).matter());
-        Amounts sea = nuke.wave().total(Ground.WATER);
+        assertEquals(0, nuke.wave().total(Ground.STONE.dust).matter());
+        Amounts sea = nuke.wave().total(Ground.WATER.dust);
         assertTrue(sea.fine() + sea.coarse() == 0 && sea.mist() > 0, "spray, no dust, off water");
-        assertTrue(nuke.wave().total(Ground.TOWN).matter() > 0, "destroyed buildings give dust");
+        assertTrue(nuke.wave().total(Ground.TOWN.dust).matter() > 0, "destroyed buildings give dust");
         assertTrue(nuke.wave().outer() > 1500, "dust out to kilometres: " + nuke.wave().outer());
         assertEquals(0, WaterBurst.of(Charge.bare(50, TNT_CARBON), 0, 20, 0, 0, 1).total().fine());
         assertEquals(MatterSource.NONE, Buried.of(new BuriedBlast(2423, 8), TNT_CARBON, Ground.WATER, 0.5, 1));
     }
 
     private static Amounts wave(double tnt, Ground g) {
-        return Burst.of(Charge.bare(tnt, 0), g, 0, 0, 0, 0, 1).wave().total(g);
+        return Burst.of(Charge.bare(tnt, 0), g, 0, 0, 0, 0, 1).wave().total(g.dust);
     }
 
     @Test
     void nuclearAirBurstLiftsItsRingOfDust() {
         double last = 0;
         for (double hob : new double[] {0, 100, 200, 240, 300, 450, 592}) {
-            GroundWave w = NuclearHaze.wave(15, hob, false, 20000, 1).wave();
-            double dust = w.total(Ground.SAND).matter();
+            Front w = NuclearHaze.wave(15, hob, false, 20000, 1).wave();
+            double dust = w.total(Ground.SAND.dust).matter();
             assertTrue(w.outer() > 5000, hob + " m: dust seen out to " + w.outer());
             assertTrue(last == 0 || dust > 0.3 * last && dust < 3 * last, hob + " m: " + dust + " m² after " + last);
             last = dust;
@@ -174,7 +175,7 @@ class MatterSourceTest {
                 for (var part : List.<ToDoubleFunction<Amounts>>of(Amounts::soot, Amounts::fine, Amounts::coarse, Amounts::mist, Amounts::grains, Amounts::heat, Amounts::gas, Amounts::outward))
                     assertTrue(part.applyAsDouble(a) >= part.applyAsDouble(last), g + " " + tnt);
                 assertTrue(a.matter() > last.matter() && a.heat() > last.heat(), g + " " + tnt);
-                double w = s.wave().total(g).matter();
+                double w = s.wave().total(g.dust).matter();
                 assertTrue(w >= wave, g + " wave " + tnt);
                 wave = w;
                 last = a;
@@ -182,7 +183,7 @@ class MatterSourceTest {
         }
         double haze = 0;
         for (double kt : new double[] {1, 15, 100, 475}) {
-            double m = NuclearHaze.wave(kt, 0, true, 20000, 50).wave().total(Ground.SOIL).matter();
+            double m = NuclearHaze.wave(kt, 0, true, 20000, 50).wave().total(Ground.SOIL.dust).matter();
             assertTrue(m > haze, "nuclear wave " + kt);
             haze = m;
         }
@@ -216,6 +217,8 @@ class MatterSourceTest {
     void hangingAndFallingDustAreToldApart() {
         assertTrue(Grains.MIX_FINE > 0.95 * (Grains.MIX_FINE + Grains.MIX_COARSE), "a mixture's extinction hangs");
         assertEquals(0.95, Grains.COARSE_SETTLE, 0.1);
+        for (double s = -0.5; s < 1.5; s += 0.01) assertEquals(DustModel.lifted(s), Front.rising(s), "the engine lifts a front's dust as our law does");
+        assertEquals(Thermal.buoyancy(1e6), Amounts.heat(1e6).heat(), "the engine's air is ours");
         MatterSource shaft = Buried.of(new BuriedBlast(2423, 16), TNT_CARBON, Ground.STONE, 0.5, 1);
         assertEquals(0, shaft.total().grains(), "held in: nothing thrown");
         assertEquals(MatterSource.NONE, Burst.of(Charge.bare(0, 0), Ground.SOIL, 0, 0, 0, 0, 1));
@@ -283,13 +286,13 @@ class MatterSourceTest {
     void grainsArePalerThanTheCloudTheyMake() {
         for (Ground g : Ground.values()) {
             float r = g.matter.r, b = g.matter.b;
-            assertTrue(g.red > 0 && g.red < 1 && g.blue > 0 && g.blue < 1, g + " " + g.red + " " + g.blue);
+            assertTrue(g.dust.red() > 0 && g.dust.red() < 1 && g.dust.blue() > 0 && g.dust.blue() < 1, g + " " + g.dust.red() + " " + g.dust.blue());
             // display ratio to the power 2.2 is the ratio of light, which a thick layer gives by albedo to the power 1.4 to 2
-            double top = Math.max(r, Math.max(g.matter.g, b)), green = Ground.albedo(g.matter.g, top);
-            assertEquals(green, 0.5 * (g.red + g.blue), 0.05, g + ": the engine's green is the mean of red and blue");
-            if (r > b) assertTrue(g.blue / g.red < b / r, g + ": blue over red " + g.blue / g.red + ", shown " + b / r);
+            double top = Math.max(r, Math.max(g.matter.g, b)), green = Dust.albedo(g.matter.g, top);
+            assertEquals(green, 0.5 * (g.dust.red() + g.dust.blue()), 0.05, g + ": the engine's green is the mean of red and blue");
+            if (r > b) assertTrue(g.dust.blue() / g.dust.red() < b / r, g + ": blue over red " + g.dust.blue() / g.dust.red() + ", shown " + b / r);
         }
-        assertEquals(Ground.STONE.blue / Ground.STONE.red, 1, 0.12, "stone stays grey");
+        assertEquals(Ground.STONE.dust.blue() / Ground.STONE.dust.red(), 1, 0.12, "stone stays grey");
     }
 
     @Test

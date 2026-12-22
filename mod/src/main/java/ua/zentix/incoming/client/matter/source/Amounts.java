@@ -9,7 +9,7 @@ package ua.zentix.incoming.client.matter.source;
  *
  * @param soot    soot, m²
  * @param fine    dust up to 40 µm, which hangs, m²
- * @param coarse  dust and grains above it, which fall ({@link Grains#COARSE_SETTLE}), m²
+ * @param coarse  dust and grains above it, which fall at about a metre a second, m²
  * @param mist    fine water drops and snow powder, white, m²
  * @param grains  thrown grains of soil and drops of a water column, m²: too heavy to be carried, they fly their arc and fall at metres a
  *                second. An engine without a falling kind of matter leaves them out: as {@code coarse} they would hang for minutes
@@ -22,6 +22,8 @@ package ua.zentix.incoming.client.matter.source;
  */
 public record Amounts(double soot, double fine, double coarse, double mist, double grains, double heat, double gas, double pushX, double pushY, double pushZ,
                       double outward) {
+    /** Gravity, m/s², and the air near the ground: density, kg/m³, heat capacity, J/(kg·K), temperature, K. */
+    public static final double G = 9.80665, RHO = 1.225, CP = 1005, T = 288.15;
     public static final Amounts NONE = new Amounts(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 
     public static Amounts matter(double soot, double fine, double coarse, double mist) {
@@ -30,8 +32,8 @@ public record Amounts(double soot, double fine, double coarse, double mist, doub
 
     /** Heat of {@code joules} left in the air, and the volume it makes: at constant pressure V = Q/(ρ·c_p·T) = B/g. */
     public static Amounts heat(double joules) {
-        double b = ua.zentix.incoming.client.fx.smoke.Thermal.buoyancy(joules);
-        return new Amounts(0, 0, 0, 0, 0, b, b / Grains.G, 0, 0, 0, 0);
+        double b = G * joules / (RHO * CP * T);
+        return new Amounts(0, 0, 0, 0, 0, b, b / G, 0, 0, 0, 0);
     }
 
     public static Amounts grains(double grains) {

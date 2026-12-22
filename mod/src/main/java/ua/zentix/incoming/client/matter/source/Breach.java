@@ -32,6 +32,6 @@ public final class Breach {
                 double s = share(f);
                 return Shape.column(0, 0, 0, wayX * s, RISE * way * s, wayZ * s, radius + SPREAD * way * s / 2);
             }
-        }, ground, UNEVEN, seed)));
+        }, ground.dust, UNEVEN, seed)));
     }
 }

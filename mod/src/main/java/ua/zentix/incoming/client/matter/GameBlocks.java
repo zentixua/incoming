@@ -18,6 +18,7 @@ import ua.zentix.incoming.client.far.GroundChanges;
 import ua.zentix.incoming.client.matter.blocks.BlockGas;
 import ua.zentix.incoming.client.matter.blocks.ClientGas;
 import ua.zentix.incoming.client.matter.blocks.GasBricks;
+import ua.zentix.incoming.client.matter.source.Dust;
 import ua.zentix.incoming.client.matter.source.Ground;
 import ua.zentix.incoming.util.Terrain;
 import ua.zentix.incoming.warhead.GroundMaterial;
@@ -117,9 +118,9 @@ final class GameBlocks implements MatterBlocks {
     }
 
     @Override
-    public Ground kind(float x, float z) {
+    public Dust kind(float x, float z) {
         int bx = (int) Math.floor(x) + originX, bz = (int) Math.floor(z) + originZ; LevelChunk c = chunk(bx >> 4, bz >> 4);
-        return c == null ? kind(TerrainTiles.color(bx, bz)) : kind(c.getBlockState(at.set(bx, ground(bx, bz) - 1, bz)));
+        return (c == null ? kind(TerrainTiles.color(bx, bz)) : kind(c.getBlockState(at.set(bx, ground(bx, bz) - 1, bz)))).dust;
     }
 
     @Override

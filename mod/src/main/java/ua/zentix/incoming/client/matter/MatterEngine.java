@@ -30,7 +30,7 @@ public final class MatterEngine {
     public static final class Law {
         /** World wind at {@link #windHeight} above {@link #ground}, m/s. */
         public float windX, windZ, windHeight = 10, ground;
-        public float confinement = 0, dustWeight = .03f, fall = (float) ua.zentix.incoming.client.matter.source.Grains.COARSE_SETTLE, stable = 1.5e-4f;
+        public float confinement = 0, dustWeight = .03f, fall = .95272726f, stable = 1.5e-4f;
         /** Heat radiated by hot matter, by its buoyancy, 1/s per m/s²: none, the sources give what is left after radiation. */
         public float cooling;
         /** Fall of thrown grains, m/s: millimetre soil and drops (est.; 1 mm falls at 4–7 m/s). */
@@ -232,7 +232,7 @@ public final class MatterEngine {
     }
 
     /** What a blast wave lifts from the ground it meets, from its age {@code age}, s; it goes on with the engine's time, or as {@link #wave(Object, double, float)} says. */
-    public Object wave(ua.zentix.incoming.client.matter.source.GroundWave law, float x, float z, double age, long seed) { return waves.add(law, x, z, time, age, .6f, seed); }
+    public Object wave(ua.zentix.incoming.client.matter.source.Front law, float x, float z, double age, long seed) { return waves.add(law, x, z, time, age, .6f, seed); }
 
     /** The wave is {@code until} s old at the end of the step of {@code dt} begun next. */
     public void wave(Object wave, double until, float dt) { waves.steer(wave, end, dt, until); }

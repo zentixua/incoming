@@ -52,7 +52,7 @@ public final class Fires {
             public Shape shape(double f) {
                 return Shape.column(0, 0, 0, 0, flame(watts.applyAsDouble(f), radius), 0, radius);
             }
-        }, Ground.SOIL, UNEVEN, seed)));
+        }, Ground.SOIL.dust, UNEVEN, seed)));
     }
 
     /** Heskestad flame height, m: 0.235·Q^⅖ − 1.02·D, Q in kW, at least half a metre. */

@@ -2,7 +2,7 @@ package ua.zentix.incoming.client.matter;
 
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.matter.source.Amounts;
-import ua.zentix.incoming.client.matter.source.Ground;
+import ua.zentix.incoming.client.matter.source.Dust;
 import ua.zentix.incoming.client.matter.source.Shape;
 
 import java.nio.ByteBuffer;
@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Hundreds of strikes at once: nothing they give is lost, and an engine that goes keeps no blocks. */
 class MatterRaidTest {
-    private static Release release(double soot, int seed) { return new Release(seed, 64, 0, Shape.ball(0, 0, 0, 2), Amounts.matter(soot, 0, 0, 0), 0, seed, Ground.SOIL, false); }
+    private static Release release(double soot, int seed) { return new Release(seed, 64, 0, Shape.ball(0, 0, 0, 2), Amounts.matter(soot, 0, 0, 0), 0, seed, Dust.EARTH, false); }
 
     private static double soot(List<Release> l) { return l.stream().mapToDouble(r -> r.amounts().soot()).sum(); }
 
@@ -55,7 +55,7 @@ class MatterRaidTest {
         Set<List<Integer>> asked = new HashSet<>();
         MatterGrid g = new MatterGrid(512, new MatterBlocks() {
             @Override public float height(float x, float z) { return 64; }
-            @Override public Ground kind(float x, float z) { return Ground.TURF; }
+            @Override public Dust kind(float x, float z) { return Dust.EARTH; }
             @Override public boolean solid(int level, int bx, int by, int bz) { return false; }
             @Override public boolean fill(int level, int bx, int by, int bz, ByteBuffer out) { return true; }
             @Override public boolean full(int x, int y, int z) { return false; }

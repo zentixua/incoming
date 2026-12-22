@@ -14,7 +14,7 @@ import java.util.List;
  * @param uneven 0 (even) … 1: how much its release differs by direction ({@link Unevenness}); amounts do not change
  * @param seed   of that difference
  */
-public record Emitter(Amounts total, List<Key> keys, Ground dust, double uneven, long seed) {
+public record Emitter(Amounts total, List<Key> keys, Dust dust, double uneven, long seed) {
     /** Share {@code share} of the totals is out by age {@code age}, s; the matter is born in {@code shape} then. */
     public record Key(double age, double share, Shape shape) {}
 
@@ -30,19 +30,19 @@ public record Emitter(Amounts total, List<Key> keys, Ground dust, double uneven,
     }
 
     /** Release at an even rate from {@code from} to {@code until}, s, out of a shape that stays. */
-    public static Emitter steady(Amounts total, double from, double until, Shape shape, Ground dust, double uneven, long seed) {
+    public static Emitter steady(Amounts total, double from, double until, Shape shape, Dust dust, double uneven, long seed) {
         return new Emitter(total, List.of(new Key(from, 0, shape), new Key(until, 1, shape)), dust, uneven, seed);
     }
 
     /** Course of a release: what share is out, and the shape, at share {@code f} of its duration. */
-    interface Course {
+    public interface Course {
         double share(double f);
 
         Shape shape(double f);
     }
 
     /** {@code n} even steps of {@code course} from {@code from} to {@code until}, s; the course's last share is stretched to 1. */
-    static Emitter of(Amounts total, double from, double until, int n, Course course, Ground dust, double uneven, long seed) {
+    public static Emitter of(Amounts total, double from, double until, int n, Course course, Dust dust, double uneven, long seed) {
         List<Key> keys = new ArrayList<>(n + 1);
         double all = course.share(1);
         for (int i = 0; i <= n; i++) {

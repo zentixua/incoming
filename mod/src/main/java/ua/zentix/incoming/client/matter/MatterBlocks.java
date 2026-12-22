@@ -1,6 +1,6 @@
 package ua.zentix.incoming.client.matter;
 
-import ua.zentix.incoming.client.matter.source.Ground;
+import ua.zentix.incoming.client.matter.source.Dust;
 
 import java.nio.ByteBuffer;
 
@@ -8,7 +8,7 @@ import java.nio.ByteBuffer;
 public interface MatterBlocks {
     /** Height of the first surface under open sky, and what it is. */
     float height(float x, float z);
-    Ground kind(float x, float z);
+    Dust kind(float x, float z);
 
     /** The block at these engine coordinates is a full cube no gas passes; false where the blocks are not known. */
     boolean full(int x, int y, int z);

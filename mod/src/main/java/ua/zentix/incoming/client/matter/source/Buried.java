@@ -35,7 +35,7 @@ public final class Buried {
         if (!(b.tnt() > 0) || ground == Ground.WATER) return MatterSource.NONE;
         List<Emitter> out = new ArrayList<>();
         double air = b.airCharge(bore);
-        GroundWave wave = null;
+        Front wave = null;
         if (b.breaches()) {
             double r = b.craterRadius(ground.soil), kg = b.craterVolume(ground.soil) * ground.matter.density;
             Burst.products(out, air, freeCarbon, 0, Burst.ballDust(ground, kg), ground, seed);
@@ -82,7 +82,7 @@ public final class Buried {
             public Shape shape(double f) {
                 return Shape.ring(0, 0, Math.max(1, r * f), THROWN);
             }
-        }, ground, 0.8, seed));
+        }, ground.dust, 0.8, seed));
     }
 
     /** Only the gas of charge {@code b}, held in, leaving through the bore of {@code bore} m². */
@@ -111,7 +111,7 @@ public final class Buried {
             public Shape shape(double f) {
                 return Shape.jet(0, r, 0, 0, 1, 0, r);
             }
-        }, ground, 0, seed));
+        }, ground.dust, 0, seed));
         return s;
     }
 }

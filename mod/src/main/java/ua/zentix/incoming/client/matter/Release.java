@@ -2,7 +2,7 @@ package ua.zentix.incoming.client.matter;
 
 import ua.zentix.incoming.client.matter.source.Amounts;
 import ua.zentix.incoming.client.matter.source.Emitter;
-import ua.zentix.incoming.client.matter.source.Ground;
+import ua.zentix.incoming.client.matter.source.Dust;
 import ua.zentix.incoming.client.matter.source.Shape;
 
 import java.nio.ByteBuffer;
@@ -13,7 +13,7 @@ import java.nio.ByteBuffer;
  *
  * @param roofed born in a building: the ground is where the event stands, not the first floor under a cell, which may be the roof
  */
-public record Release(float x, float y, float z, Shape shape, Amounts amounts, float uneven, int seed, Ground dust, boolean roofed) {
+public record Release(float x, float y, float z, Shape shape, Amounts amounts, float uneven, int seed, Dust dust, boolean roofed) {
     static final int BYTES = 112;
     /** Place in it of the height over which nothing stands in its reach ({@link Touch#clear}): known when the bricks are. */
     static final int CLEAR = BYTES - 4;
@@ -109,9 +109,8 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
         b.putFloat(x).putFloat(y).putFloat(z).putFloat((float) shape.radius());
         b.putFloat((float) shape.ax()).putFloat((float) shape.ay()).putFloat((float) shape.az()).putInt(shape.kind().ordinal());
         b.putFloat((float) amounts.soot()).putFloat((float) amounts.fine()).putFloat((float) amounts.coarse()).putFloat((float) amounts.heat());
-        // presentation: thrown soil is damp, darker than its dry dust
-        double d = amounts.fine() + amounts.coarse() + amounts.grains() * (dust == Ground.WATER ? 1 : 0.6);
-        b.putFloat((float) amounts.mist()).putFloat((float) amounts.grains()).putFloat((float) (d * dust.red)).putFloat((float) (d * dust.blue));
+        double d = amounts.fine() + amounts.coarse() + amounts.grains() * dust.damp();
+        b.putFloat((float) amounts.mist()).putFloat((float) amounts.grains()).putFloat((float) (d * dust.red())).putFloat((float) (d * dust.blue()));
         b.putFloat((float) amounts.pushX()).putFloat((float) amounts.pushY()).putFloat((float) amounts.pushZ()).putFloat((float) amounts.outward());
         b.putFloat((float) shape.inner()).putFloat((float) shape.height()).putFloat(uneven).putInt(seed);
         b.putFloat((float) amounts.gas()).putFloat(1e8f / Math.max(volume(Math.cbrt(cell)), 8 * cell)).putFloat(roofed ? 1 : 0).putFloat(Float.POSITIVE_INFINITY);

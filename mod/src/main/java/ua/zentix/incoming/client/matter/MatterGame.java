@@ -21,7 +21,7 @@ import ua.zentix.incoming.client.matter.source.Collapse;
 import ua.zentix.incoming.client.matter.source.Emitter;
 import ua.zentix.incoming.client.matter.source.Fires;
 import ua.zentix.incoming.client.matter.source.Ground;
-import ua.zentix.incoming.client.matter.source.GroundWave;
+import ua.zentix.incoming.client.matter.source.Front;
 import ua.zentix.incoming.client.matter.source.Jets;
 import ua.zentix.incoming.client.matter.source.MatterSource;
 import ua.zentix.incoming.client.matter.source.NuclearHaze;
@@ -94,7 +94,7 @@ public final class MatterGame {
         /** The fires' own clock by that age, s (they burn by the world's day); null: the same. */
         @Nullable DoubleUnaryOperator burning;
         /** What is left at an age of a wave nobody here saw; null: nothing. */
-        @Nullable DoubleFunction<GroundWave> left;
+        @Nullable DoubleFunction<Front> left;
         /** Age up to which its matter was given, s; NaN before the first step. */
         double given = Double.NaN;
         @Nullable Object wave;
@@ -235,13 +235,13 @@ public final class MatterGame {
         if (level == null) return;
         double held = 4 / 3. * Math.PI * r * r * r;
         Amounts a = Amounts.matter(0, 0, 0, area).plus(Amounts.push(held * v.x, held * v.y, held * v.z));
-        add(new MatterSource(List.of(Emitter.steady(a, 0, STEP, Shape.ball(0, 0, 0, r), Ground.STONE, .5, seed)), null), at,
+        add(new MatterSource(List.of(Emitter.steady(a, 0, STEP, Shape.ball(0, 0, 0, r), Ground.STONE.dust, .5, seed)), null), at,
                 ua.zentix.incoming.util.Terrain.height(level, net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(at.x), (int) Math.floor(at.z)), 0, seed);
     }
 
     /** Hot smoke off a surface the flash has heated: {@code area} m² of white tar smoke and {@code joules} of heat, given at once over a patch of radius {@code r}. */
     public static void smoulder(Vec3 at, double area, double joules, double r, long seed) {
-        add(new MatterSource(List.of(Emitter.steady(Amounts.matter(0, 0, 0, area).plus(Amounts.heat(joules)), 0, STEP, Shape.disc(0, 0, 0, r, 1), Ground.STONE, .5, seed)), null), at, at.y, 0, seed);
+        add(new MatterSource(List.of(Emitter.steady(Amounts.matter(0, 0, 0, area).plus(Amounts.heat(joules)), 0, STEP, Shape.disc(0, 0, 0, r, 1), Ground.STONE.dust, .5, seed)), null), at, at.y, 0, seed);
     }
 
     /** What a motor's jet does to the ground during one tick; {@code v}: of the nozzle, blocks a tick; {@code late}: ticks since. */
@@ -452,7 +452,7 @@ public final class MatterGame {
                 if (until <= 0) continue;
                 if (Double.isNaN(s.given)) {
                     s.given = from(age); blocks.stands(s.at.x - originX, s.at.y, s.at.z - originZ, s.ground);
-                    GroundWave wave = s.source.wave(); Vec3 way = Vec3.ZERO;
+                    Front wave = s.source.wave(); Vec3 way = Vec3.ZERO;
                     if (wave != null && age >= wave.end()) { wave = s.left == null ? null : s.left.apply(age); if (wave != null && !wave.gives(Waves.SEEN)) wave = null; if (wave != null) way = carried(level, age); }
                     if (wave != null && (s.clock != null || !inside(s))) s.wave = engine.wave(wave, (float) (s.at.x + way.x - originX), (float) (s.at.z + way.z - originZ), s.given, s.seed);
                 }

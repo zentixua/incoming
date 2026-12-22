@@ -1,0 +1,129 @@
+package ua.zentix.incoming.client.matter.source;
+
+import java.util.List;
+import java.util.function.DoubleUnaryOperator;
+
+/**
+ * Something that runs out over the ground from a point and lifts dust as it passes, by distance and by kind of ground: straight between
+ * nodes of distance, so its total over uniform ground is exact ({@link #total}).
+ * <p>
+ * It lifts dust only where it passes over open ground. The engine gives a column of ground its dust on the first surface
+ * under open sky and nowhere else, so nothing rises inside a closed house; smoke and dust still blow in through an opening with the air.
+ * No push goes with it.
+ *
+ * @param r        nodes, m from the point, rising
+ * @param arrival  when it comes, s
+ * @param duration how long it lifts dust there, s ({@link #rising} of the share of it)
+ * @param top      top of the layer it leaves, m
+ * @param kinds    the kinds of ground it lifts something from; another gives nothing
+ * @param fine     by kind and node: fine dust, m² per m² of ground
+ * @param coarse   coarse dust
+ * @param mist     spray and snow powder
+ * @param heat     buoyancy of heated ground, m³/s² (m⁴/s² per m²), given off evenly over {@code warm}
+ * @param warm     how long the ground gives its heat, s
+ */
+public record Front(double[] r, double[] arrival, double[] duration, double[] top, List<Dust> kinds, double[][] fine, double[][] coarse, double[][] mist,
+                    double[] heat, double warm) {
+    public Front {
+        kinds = List.copyOf(kinds);
+        if (r.length < 2) throw new IllegalArgumentException("a front needs two distances");
+        for (int i = 1; i < r.length; i++) if (!(r[i] > r[i - 1])) throw new IllegalArgumentException("distances out of order: " + r[i - 1] + ", " + r[i]);
+        if (fine.length != kinds.size() || coarse.length != kinds.size() || mist.length != kinds.size()) throw new IllegalArgumentException("a row for each kind of ground");
+    }
+
+    /** Share of a place's dust in the air after share {@code s} of the time it is lifted ({@code wave.csh} has the same): early quickly, then as the wind dies. */
+    public static double rising(double s) {
+        double x = Math.max(0, Math.min(1, s)), y = 1 - x;
+        return (0.25 - Math.exp(-2 * x) * (y * y / 2 - y / 2 + 0.25)) / ((1 - Math.exp(-2)) / 4);
+    }
+
+    /**
+     * The same front where a metre is {@code scale} blocks and all lasts as many times longer, coming when {@code arrival} says: s at blocks
+     * from the point. A square metre gives the same dust; the layers are lower with the scale.
+     */
+    public Front scaled(double scale, DoubleUnaryOperator arrival) {
+        double[] at = new double[r.length], when = new double[r.length], lasts = new double[r.length], high = new double[r.length], warms = new double[r.length];
+        for (int i = 0; i < r.length; i++) {
+            at[i] = r[i] * scale; when[i] = arrival.applyAsDouble(at[i]); lasts[i] = duration[i] * scale; high[i] = top[i] * scale; warms[i] = heat[i] * scale * scale;
+        }
+        return new Front(at, when, lasts, high, kinds, fine, coarse, mist, warms, warm);
+    }
+
+    /** Whether any ground gives dust of optical depth {@code depth} seen from above. */
+    public boolean gives(double depth) {
+        for (int k = 0; k < fine.length; k++) for (int i = 0; i < r.length; i++) if (fine[k][i] + coarse[k][i] + mist[k][i] >= depth) return true;
+        return false;
+    }
+
+    public double outer() {
+        return r[r.length - 1];
+    }
+
+    /** Age after which it lifts nothing more, s. */
+    public double end() {
+        double end = 0;
+        for (int i = 0; i < r.length; i++) end = Math.max(end, arrival[i] + (heat[i] > 0 ? Math.max(duration[i], warm) : duration[i]));
+        return end;
+    }
+
+    /** Its row for this kind of ground; -1: none. */
+    private int row(Dust kind) {
+        for (int k = 0; k < kinds.size(); k++) if (kinds.get(k) == kind) return k;
+        return kinds.indexOf(kind);
+    }
+
+    /**
+     * Per square metre of open ground {@code kind} at {@code at} m from the point, from age {@code from} to {@code until}, s:
+     * matter in m² and heat in m⁴/s², born between the ground and {@link #topAt}. The heat is the same on any ground that warms.
+     */
+    public Amounts lifted(Dust kind, double at, double from, double until) {
+        if (at < r[0] || at >= outer()) return Amounts.NONE;
+        int i = node(at);
+        double f = (at - r[i]) / (r[i + 1] - r[i]), a = mix(arrival, i, f), d = mix(duration, i, f);
+        double share = rising((until - a) / d) - rising((from - a) / d);
+        double given = Math.clamp((until - a) / warm, 0, 1) - Math.clamp((from - a) / warm, 0, 1);
+        if (share <= 0 && given <= 0) return Amounts.NONE;
+        double b = kind.warms() ? mix(heat, i, f) * given : 0;
+        int k = row(kind);
+        return k < 0 ? new Amounts(0, 0, 0, 0, 0, b, b / Amounts.G, 0, 0, 0, 0)
+                : new Amounts(0, mix(fine[k], i, f) * share, mix(coarse[k], i, f) * share, mix(mist[k], i, f) * share, 0, b, b / Amounts.G, 0, 0, 0, 0);
+    }
+
+    /** Top of the layer it leaves {@code at} m from the point, m. */
+    public double topAt(double at) {
+        if (at <= r[0]) return top[0];
+        if (at >= outer()) return top[top.length - 1];
+        int i = node(at);
+        return mix(top, i, (at - r[i]) / (r[i + 1] - r[i]));
+    }
+
+    /** All it lifts from uniform open ground {@code kind}: ∫ 2πr·m dr of the straight pieces. */
+    public Amounts total(Dust kind) {
+        int k = row(kind);
+        double b = kind.warms() ? integral(heat) : 0;
+        return new Amounts(0, k < 0 ? 0 : integral(fine[k]), k < 0 ? 0 : integral(coarse[k]), k < 0 ? 0 : integral(mist[k]), 0, b, b / Amounts.G, 0, 0, 0, 0);
+    }
+
+    private double integral(double[] m) {
+        double sum = 0;
+        for (int i = 1; i < r.length; i++) {
+            double a = r[i - 1], b = r[i], slope = (m[i] - m[i - 1]) / (b - a), at0 = m[i - 1] - slope * a;
+            sum += Math.PI * at0 * (b * b - a * a) + 2 * Math.PI / 3 * slope * (b * b * b - a * a * a);
+        }
+        return sum;
+    }
+
+    private int node(double at) {
+        int lo = 0, hi = r.length - 1;
+        while (hi - lo > 1) {
+            int mid = (lo + hi) >>> 1;
+            if (r[mid] <= at) lo = mid;
+            else hi = mid;
+        }
+        return lo;
+    }
+
+    private static double mix(double[] v, int i, double f) {
+        return v[i] + (v[i + 1] - v[i]) * f;
+    }
+}

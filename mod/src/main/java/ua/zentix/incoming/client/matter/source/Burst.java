@@ -89,7 +89,7 @@ public final class Burst {
             crater(out, kg, crater, ground, -h, EjectaLaw.ANGLE_DEG, few, seed + 2);
             skirt(out, kg, crater, c.tnt(), ground, -h, seed + 3);
         }
-        GroundWave wave = c.tnt() > 0 ? GroundWave.chemical(c.tnt(), h, digs ? crater : 0) : null;
+        Front wave = c.tnt() > 0 ? GroundWave.chemical(c.tnt(), h, digs ? crater : 0) : null;
         return new MatterSource(out, wave);
     }
 
@@ -122,7 +122,7 @@ public final class Burst {
                 double now = r * Math.sqrt(Math.max(f, 0.02));
                 return Shape.ball(0, FuelFireball.onGround(now, hob), 0, now);
             }
-        }, ground, BALL_UNEVEN, seed));
+        }, ground.dust, BALL_UNEVEN, seed));
     }
 
     /** Heat and soot of the tank's fuel burning in the air, with the crater's {@code dust} it takes along: the burning zone's size, place and time are CCPS's ({@link FuelFireball}). */
@@ -149,7 +149,7 @@ public final class Burst {
                 double t = Math.clamp(f, 0.01, 0.999) * s;
                 return Shape.ball(0, FuelFireball.height(d, s, t, hob), 0, FuelFireball.radius(d, s, t));
             }
-        }, ground, BALL_UNEVEN, seed));
+        }, ground.dust, BALL_UNEVEN, seed));
     }
 
     /** Small dust of a crater of {@code kg} kg in the ball over it. */
@@ -206,7 +206,7 @@ public final class Burst {
                         double t = f * s, way = stop * Math.log1p(v * t / stop), up = Math.max(way * y - 0.5 * Grains.G * t * t, 0);
                         return Shape.column(Math.cos(az) * foot, floor, Math.sin(az) * foot, x * way, Math.max(up, 0.1), z * way, wide + JET_SPREAD * way);
                     }
-                }, ground, 0, seed + 10 * c + i));
+                }, ground.dust, 0, seed + 10 * c + i));
             }
         }
     }
@@ -248,7 +248,7 @@ public final class Burst {
                 double at = r + (reach - r) * f;
                 return Shape.ring(floor, Math.max(0, at - width), at, h * (0.3 + 0.7 * f));
             }
-        }, ground, SKIRT_UNEVEN, seed));
+        }, ground.dust, SKIRT_UNEVEN, seed));
     }
 
     /** Fall speed of a grain {@code d} m across in air, m/s: Ferguson and Church, J. Sediment. Res. 74 (2004), with air's numbers. */

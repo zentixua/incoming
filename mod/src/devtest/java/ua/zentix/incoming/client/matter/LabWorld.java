@@ -1,6 +1,6 @@
 package ua.zentix.incoming.client.matter;
 
-import ua.zentix.incoming.client.matter.source.Ground;
+import ua.zentix.incoming.client.matter.source.Dust;
 
 import java.nio.ByteBuffer;
 
@@ -40,15 +40,17 @@ final class LabWorld implements MatterBlocks {
         return b.flip();
     }
 
-    Ground ground = Ground.TURF;
+    /** What the ground is, and what stands on it. */
+    Dust walls = Dust.GREY;
+    Dust ground = Dust.EARTH;
 
     @Override
     public float height(float x, float z) { int y = floor + ny; while (y > floor && !full((int) Math.floor(x), y - 1, (int) Math.floor(z))) y--; return y; }
 
     @Override
-    public Ground kind(float x, float z) {
+    public Dust kind(float x, float z) {
         int bx = (int) Math.floor(x), bz = (int) Math.floor(z), y = (int) height(x, z) - 1;
-        return bx < x0 || bx >= x0 + nx || bz < z0 || bz >= z0 + nz || block[bx - x0 + nx * (bz - z0 + nz * (y - floor))] == 1 ? ground : Ground.BRICK;
+        return bx < x0 || bx >= x0 + nx || bz < z0 || bz >= z0 + nz || block[bx - x0 + nx * (bz - z0 + nz * (y - floor))] == 1 ? ground : walls;
     }
 
     @Override

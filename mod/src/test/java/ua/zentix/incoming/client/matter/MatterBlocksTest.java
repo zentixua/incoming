@@ -3,7 +3,7 @@ package ua.zentix.incoming.client.matter;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.matter.source.Amounts;
 import ua.zentix.incoming.client.matter.source.Emitter;
-import ua.zentix.incoming.client.matter.source.Ground;
+import ua.zentix.incoming.client.matter.source.Dust;
 import ua.zentix.incoming.client.matter.source.Shape;
 
 import java.nio.ByteBuffer;
@@ -22,7 +22,7 @@ class MatterBlocksTest {
     private static MatterBlocks blocks(Full full) {
         return new MatterBlocks() {
             @Override public float height(float x, float z) { return 0; }
-            @Override public Ground kind(float x, float z) { return Ground.TURF; }
+            @Override public Dust kind(float x, float z) { return Dust.EARTH; }
             @Override public boolean solid(int level, int bx, int by, int bz) { return false; }
             @Override public boolean fill(int level, int bx, int by, int bz, ByteBuffer out) { return true; }
             @Override public boolean full(int x, int y, int z) { return y < 0 || full.at(x, y, z); }
@@ -35,7 +35,7 @@ class MatterBlocksTest {
     }
 
     private static Release ball(double x, double y, double z) {
-        return Release.of(Emitter.steady(Amounts.matter(10, 0, 0, 0), 0, 1, Shape.ball(x, y, z, 3), Ground.TURF, 0, 1), .5, 0, .5, 0, 1);
+        return Release.of(Emitter.steady(Amounts.matter(10, 0, 0, 0), 0, 1, Shape.ball(x, y, z, 3), Dust.EARTH, 0, 1), .5, 0, .5, 0, 1);
     }
 
     @Test

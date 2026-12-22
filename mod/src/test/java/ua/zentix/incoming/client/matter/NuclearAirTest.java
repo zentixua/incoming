@@ -4,11 +4,16 @@ import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.matter.source.Amounts;
 import ua.zentix.incoming.client.matter.source.Emitter;
 import ua.zentix.incoming.client.matter.source.Ground;
+import ua.zentix.incoming.client.matter.source.Dust;
+import ua.zentix.incoming.client.matter.source.Front;
+import ua.zentix.incoming.client.matter.source.Grains;
 import ua.zentix.incoming.client.matter.source.GroundWave;
 import ua.zentix.incoming.client.matter.source.NuclearHaze;
 import ua.zentix.incoming.nuclear.model.FireStormLaw;
 import ua.zentix.incoming.nuclear.model.SmokeParcels;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.DoubleUnaryOperator;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -51,17 +56,32 @@ class NuclearAirTest {
 
     @Test
     void aLateViewerGetsWhatIsLeftOfTheWave() {
-        GroundWave wave = NuclearHaze.wave(15, 0, true, 20000, 60).wave();
+        Front wave = NuclearHaze.wave(15, 0, true, 20000, 60).wave();
         double before = Double.POSITIVE_INFINITY;
         for (double age : new double[]{wave.end(), 900, 1800, 3600}) {
-            Amounts a = wave.left(age).total(Ground.SOIL);
+            Amounts a = GroundWave.left(wave, age).total(Ground.SOIL.dust);
             double now = a.fine() + a.coarse();
             assertTrue(now < before, "less at " + age);
             assertEquals(0, a.heat(), "its layer has risen already");
             before = now;
         }
-        assertTrue(wave.left(900).gives(Waves.SEEN), "a quarter of an hour later the dust is still there");
-        assertFalse(wave.left(8 * 3600).gives(Waves.SEEN), "after a night it is gone");
-        assertEquals(0, wave.left(900).total(Ground.WATER).mist(), "spray has fallen");
+        assertTrue(GroundWave.left(wave, 900).gives(Waves.SEEN), "a quarter of an hour later the dust is still there");
+        assertFalse(GroundWave.left(wave, 8 * 3600).gives(Waves.SEEN), "after a night it is gone");
+        assertEquals(0, GroundWave.left(wave, 900).total(Ground.WATER.dust).mist(), "spray has fallen");
+    }
+
+    /** The engine's law of falling dust is that of the grains our sources give. */
+    @Test
+    void coarseDustFallsAsOurGrains() {
+        assertEquals((float) Grains.COARSE_SETTLE, new MatterEngine.Law().fall);
+    }
+
+    /** More kinds of ground than the shader's table holds: the nearest one of the same behaviour stands in. */
+    @Test
+    void aFullTableOfGroundKindsTakesTheNearest() {
+        List<Dust> met = new ArrayList<>(); for (int i = 0; i < 11; i++) { assertEquals(i, Waves.place(met, Dust.SAND)); met.add(Dust.of("grey " + i, .1 * i, .1 * i, .1 * i)); }
+        met.add(Dust.WATER);
+        assertEquals(7, Waves.place(met, Dust.of("another grey", .71, .71, .71)));
+        assertEquals(11, Waves.place(met, new Dust("sea", .5f, .5f, true, false, 1)));
     }
 }

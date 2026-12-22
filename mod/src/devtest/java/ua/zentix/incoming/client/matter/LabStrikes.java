@@ -4,6 +4,7 @@ import ua.zentix.incoming.client.matter.source.Amounts;
 import ua.zentix.incoming.client.matter.source.Burst;
 import ua.zentix.incoming.client.matter.source.Charge;
 import ua.zentix.incoming.client.matter.source.Emitter;
+import ua.zentix.incoming.client.matter.source.Ground;
 import ua.zentix.incoming.client.matter.source.MatterSource;
 import ua.zentix.incoming.client.matter.source.NuclearHaze;
 import ua.zentix.incoming.nuclear.model.FuelPool;
@@ -22,11 +23,15 @@ final class LabStrikes {
     private final LabWorld world; private final float hob; private final int first, last; private final boolean waves;
     private final float[] places; private final double[] pent;
 
+    /** The kind of ground a run asks for. */
+    static Ground ground(Map<String, String> set) { return Ground.valueOf(set.getOrDefault("ground", "turf").toUpperCase(java.util.Locale.ROOT)); }
+
     LabStrikes(Map<String, String> set, LabWorld world, boolean house) {
+        Ground ground = ground(set);
         this.world = world; hob = f(set, "hob", 0); String weapon = set.get("weapon"); float kg = f(set, "kg", house ? 50 : 150);
         // a cruise missile's charge and fuel by default; the lab's ground is y = 0
-        source = set.containsKey("nuke") ? NuclearHaze.wave(f(set, "nuke", 15), hob, hob == 0, 20000, f(set, "inner", 60)) : weapon != null ? LabScenes.strike(weapon, world.ground)
-                : Burst.of(new Charge(kg, f(set, "carbon", 0), FuelPool.Fuel.JP10, f(set, "fuel", 0)), world.ground, hob, f(set, "fly", 0), 0, 0, (long) f(set, "seed", 5));
+        source = set.containsKey("nuke") ? NuclearHaze.wave(f(set, "nuke", 15), hob, hob == 0, 20000, f(set, "inner", 60)) : weapon != null ? LabScenes.strike(weapon, ground)
+                : Burst.of(new Charge(kg, f(set, "carbon", 0), FuelPool.Fuel.JP10, f(set, "fuel", 0)), ground, hob, f(set, "fly", 0), 0, 0, (long) f(set, "seed", 5));
         waves = source.wave() != null && f(set, "wave", 1) > 0; first = (int) f(set, "e0", 0); last = (int) Math.min(f(set, "e1", 99), source.emitters().size());
         many = (int) f(set, "many", 1); places = new float[3 * many]; pent = new double[many]; Random random = new Random(9);
         for (int k = 1; k < many; k++) {
