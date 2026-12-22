@@ -317,6 +317,13 @@ public final class MatterGame {
 
     static boolean young(double age) { return age > -2 * STEP && age < YOUNG; }
 
+    /** Last part of an unseen past that runs on the cells the eye will see, s (est.: a strike's own motion makes its shape anew in it).
+     * Refined only as it comes into view, a cloud would keep the blocks of the coarse cells. */
+    static final double FINE = 3;
+
+    /** Whether a step of the past, {@code left} s before now, runs on coarse cells; {@code young}: a cloud is young in it. */
+    static boolean coarse(double left, boolean young) { return !young && left > FINE; }
+
     /** Age from which an event first met at {@code age} gives its matter, s. */
     private static boolean inside(Strike s) { return blocks.walls(s.at.x - originX, s.at.y, s.at.z - originZ) >= MatterBlocks.INSIDE; }
 
@@ -353,7 +360,7 @@ public final class MatterGame {
         engine.law.angle = MatterPass.cost().angle(MatterCost.Level.now()); int most = past ? 10 : MOST; float step;
         shown = past ? 0 : Math.min(1, shown + (float) Math.max(0, now - lastNow)); lastNow = now;
         for (int k = 0; ; k++) {
-            double t = start + engine.end(); boolean coarse = past && STRIKES.stream().noneMatch(s -> young(s.age(t, now)));
+            double t = start + engine.end(); boolean coarse = past && coarse(now - t, STRIKES.stream().anyMatch(s -> young(s.age(t, now))));
             engine.law.finest = coarse ? 2 : 0; step = coarse ? 2 * STEP : STEP;
             if (!EXACT && k >= (past && !coarse ? most / 2 : most) || t + step > now + 1e-6) break;
             List<Release> in = new ArrayList<>();

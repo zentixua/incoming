@@ -31,4 +31,11 @@ class MatterGameTest {
         assertTrue(MatterGame.young(-MatterGame.STEP)); assertTrue(MatterGame.young(0)); assertTrue(MatterGame.young(29.9));
         assertFalse(MatterGame.young(30)); assertFalse(MatterGame.young(-1));
     }
+
+    /** What comes into view was solved on the cells the eye sees; refined only then, it stays blocky. */
+    @Test
+    void thePastEndsOnTheCellsOfTheEye() {
+        assertTrue(MatterGame.coarse(10, false)); assertFalse(MatterGame.coarse(10, true));
+        assertFalse(MatterGame.coarse(MatterGame.FINE, false)); assertFalse(MatterGame.coarse(MatterGame.STEP, false));
+    }
 }
