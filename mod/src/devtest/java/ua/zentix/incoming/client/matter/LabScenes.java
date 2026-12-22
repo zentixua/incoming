@@ -158,7 +158,7 @@ final class LabScenes {
             float[] from = camera(h.scene(), views[0], 0); lab.engine.eye(from[0], from[1], from[2]);
             for (int n = Math.round(f(set, "on", 0) / .05f); n > 0; n--) on(lab.engine, h.scene());
             if (set.containsKey("save")) LabState.save(lab.engine, h.scene(), new File(set.get("save")));
-            lab.frames = (int) f(set, "frames", 8); lab.width = (int) f(set, "width", 960); lab.height = lab.width * 9 / 16; p.detail = f(set, "detail", 1);
+            lab.frames = (int) f(set, "frames", 8); lab.width = (int) f(set, "width", 960); lab.height = lab.width * 9 / 16; p.detail = f(set, "detail", 1); p.sparse = f(set, "sparse", 1) > 0; p.keep = (int) f(set, "keep", 24);
             if (set.containsKey("ball")) { String[] b = set.get("ball").split(":"); float[] v = new float[7]; for (int i = 0; i < 7; i++) v[i] = Float.parseFloat(b[i]); lab.ball = new MatterPicture.Ball(v[0], v[1], v[2], v[3], v[4], v[5], v[6]); }
             for (String v : views) for (String l : lights) {
                 lab.light = MatterLab.Light.valueOf(l.toUpperCase(java.util.Locale.ROOT)); float[] c = camera(h.scene(), v, 0);
@@ -182,7 +182,7 @@ final class LabScenes {
         float[] c = camera(h.scene(), set.getOrDefault("view", "mid"), 0), was = null; int frames = (int) f(set, "frames", 24); boolean live = f(set, "live", 0) > 0; String move = set.getOrDefault("move", "still");
         e.eye(c[0], c[1], c[2]); if (set.containsKey("crop")) c[6] = f(set, "crop", 60);
         java.awt.image.BufferedImage truth = null;
-        if (!live) { lab.frames = 64; e.picture.keep = 64; truth = lab.shoot(c[0], c[1], c[2], c[3], c[4], c[5], c[6]); e.picture.keep = 16; javax.imageio.ImageIO.write(truth, "png", new File(out, "truth.png")); }
+        if (!live) { lab.frames = 64; e.picture.keep = 64; e.picture.sparse = false; truth = lab.shoot(c[0], c[1], c[2], c[3], c[4], c[5], c[6]); e.picture.keep = 24; e.picture.sparse = f(set, "sparse", 1) > 0; javax.imageio.ImageIO.write(truth, "png", new File(out, "truth.png")); }
         for (int n = 0; n < frames; n++) {
             float left = (frames - 1 - n) / 60f; float[] k = c.clone();
             if (move.equals("turn")) { double a = n < 12 ? Math.PI * Math.min(1, (12 - n) / 6.) : 0, dx = c[3] - c[0], dz = c[5] - c[2]; k[3] = (float) (c[0] + dx * Math.cos(a) - dz * Math.sin(a)); k[5] = (float) (c[2] + dx * Math.sin(a) + dz * Math.cos(a)); }
