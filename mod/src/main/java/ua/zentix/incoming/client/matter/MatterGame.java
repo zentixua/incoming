@@ -116,7 +116,7 @@ public final class MatterGame {
         Ground g = ground(material, at, ground);
         Vec3 v = axis == null || source.weapon() == null || source.fuelKg() <= 0 ? Vec3.ZERO : axis.normalize().scale(source.weapon().spec().airframe().diveSpeed() * 20);
         Charge c = new Charge(source.chargeKg(), source.explosive().freeCarbon(), source.fuel(), source.fuelKg());
-        long now = BlastTime.ticks(); int raid = 0; for (Strike s : STRIKES) if (s.source.wave() != null && now - s.born < 40) raid++;
+        long born = BlastTime.ticks() - late; int raid = 0; for (Strike s : STRIKES) if (s.source.wave() != null && born >= s.born && born - s.born < 40) raid++;
         boolean few = raid >= RAID || at.distanceTo(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()) > FAR;
         if (g == Ground.WATER) add(WaterBurst.of(c, depth, water, v.x, v.z, seed), model, new Vec3(at.x, ground, at.z), ground, late, seed);
         else add(Burst.of(c, g, at.y - ground, v.x, v.y, v.z, few, seed), model, at, ground, late, seed);
@@ -217,8 +217,6 @@ public final class MatterGame {
             start = Math.max(first, now - PAST) - engine.end(); past = now - first > 1;
         }
         blocks.frame(level, originX, originZ, eye);
-        Wind w = Wind.at(level.getGameTime());
-        engine.law.windX = (float) (w.x() * w.speed() * .45); engine.law.windZ = (float) (w.z() * w.speed() * .45);
         engine.eye((float) (eye.x - originX), (float) eye.y, (float) (eye.z - originZ));
         // a joiner's past runs on coarse cells, unseen, a few steps a frame; a stall of the game is let go instead
         if (past && now - start - engine.end() < 2 * STEP) past = false;
@@ -227,6 +225,9 @@ public final class MatterGame {
         shown = past ? 0 : Math.min(1, shown + (float) Math.max(0, now - lastNow)); lastNow = now;
         for (int k = 0; (EXACT || k < most) && start + engine.end() + step <= now + 1e-6; k++) {
             List<Release> in = new ArrayList<>(); double t = start + engine.end();
+            // the wind of that moment: a joiner's past had its own
+            Wind w = Wind.at(level.getGameTime() - Math.round((now - t) * 20));
+            engine.law.windX = (float) (w.x() * w.speed() * .45); engine.law.windZ = (float) (w.z() * w.speed() * .45);
             for (Strike s : STRIKES) {
                 double age = s.age(t, now), until = age + step;
                 if (until <= 0) continue;

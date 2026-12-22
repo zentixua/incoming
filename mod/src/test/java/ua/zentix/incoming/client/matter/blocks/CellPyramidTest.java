@@ -90,6 +90,7 @@ class CellPyramidTest {
     @Test
     void aFaceIsTheMeanOfTheFinerOnes() {
         BlockWorld w = town();
+        int apart = 0;
         for (int level = 1; level < LEVELS; level++) {
             int up = GasLevels.cell(level, true) / GasLevels.cell(level - 1, true), same = 0, partial = 0;
             // town ground is near y = 40 to 70
@@ -99,7 +100,16 @@ class CellPyramidTest {
             for (int i = 0; i < 8; i++) if (up == 2 || (i & 2) == 0) fine[i] = w.brick(level - 1, i & 1, by * up + (i >> 1 & 1), i >> 2);
             for (int z = 0; z < 16; z++)
                 for (int y = 0; y < 16; y++)
-                    for (int x = 0; x < 16; x++)
+                    for (int x = 0; x < 16; x++) {
+                        // the coarse cell's air is that of its finer cells marked as its own, all of them and no other
+                        double air = 0;
+                        for (int i = 0; i < 4 * up; i++) {
+                            int qx = x * 2 + (i & 1), qz = z * 2 + (i >> 1 & 1), qy = y * up + (i >> 2);
+                            int v = at(fine[qx >> 4 | (qy >> 4) << 1 | (qz >> 4) << 2], 3, qx & 15, qy & 15, qz & 15);
+                            if ((v & 1) == 1) air += v;
+                            else if (v > 0) apart++;
+                        }
+                        if (level < 6) assertEquals(air / (4 * up), at(b, 3, x, y, z), 3.01, "air at level " + level);
                         for (int axis = 0; axis < 3; axis++) {
                             int[] n = {2, up, 2};
                             int from = axis == 1 ? 1 : 0, across = axis == 2 ? 1 : 2;
@@ -123,8 +133,10 @@ class CellPyramidTest {
                             else partial++;
                             if (whole) assertEquals(255, v, what);
                         }
+                    }
             assertTrue(partial < 0.04 * (same + partial), "level " + level + ": faces short of the mean " + partial + " of " + (same + partial));
         }
+        assertTrue(apart > 0, "rooms of the town are apart from its street");
     }
 
     /** What stands in walls: shapes that must hold on the axis they close, as boxes in sixteenths. */
@@ -314,6 +326,21 @@ class CellPyramidTest {
         }
     }
 
+    /** A shut room of 6 blocks inside a flat cell of 16 that is mostly street: its own cell of 8 is marked as apart, no other is. */
+    @Test
+    void aShutRoomIsMarkedAsApart() {
+        for (boolean door : new boolean[]{false, true}) {
+            BlockWorld w = new BlockWorld((x, y, z) -> y < 16 || x >= 33 && x < 41 && y < 24 && z >= 33 && z < 41
+                    && !(x > 33 && x < 40 && y > 16 && y < 23 && z > 33 && z < 40) && !(door && x == 40 && y == 17 && z == 35) ? STONE : AIR);
+            BlockWorld.Grid g = w.grid(4);
+            int room = g.at(3, 4, 2, 4), street = g.at(3, 5, 2, 5);
+            assertTrue(room > 0, "the room's own cell");
+            assertEquals(door ? 1 : 0, room & 1, "door " + door);
+            assertEquals(1, street & 1, "street");
+            assertEquals(1, w.grid(3).at(3, 9, 5, 9) & 1, "a cell inside the room belongs to the room's cell");
+        }
+    }
+
     /** A 7 × 7 pit 5 deep in flat ground: gas gets to its floor from above and not through its walls. */
     @Test
     void pitIsOpenFromAbove() {
@@ -339,12 +366,12 @@ class CellPyramidTest {
             byte[] b = w.brick(level, 0, 0, 0);
             double h = GasLevels.cell(level, true) / 2.0;
             assertEquals(255 * (h - 0.5) / h, at(b, 0, 3, 0, 3), 1.01, "side of the lowest cell, level " + level);
-            assertEquals(255 * (h - 0.5) / h, at(b, 3, 3, 0, 3), 1.01, "its air");
+            assertEquals(255 * (h - 0.5) / h, at(b, 3, 3, 0, 3), 2.01, "its air");
             assertEquals(0, at(b, 1, 3, 0, 3), "floor");
             assertEquals(255, at(b, 1, 3, 1, 3), "upward");
         }
         byte[] halves = w.brick(0, 0, 0, 0);
-        assertEquals(128, at(halves, 3, 3, 0, 3), "half cells take their block's air");
+        assertEquals(128, at(halves, 3, 3, 0, 3), 1, "half cells take their block's air");
         assertEquals(0, at(halves, 1, 3, 1, 3), "and nothing passes up through the slab");
         assertEquals(128, at(halves, 0, 3, 0, 3));
         assertEquals(128, at(halves, 0, 4, 1, 3), "along the block's middle too");
