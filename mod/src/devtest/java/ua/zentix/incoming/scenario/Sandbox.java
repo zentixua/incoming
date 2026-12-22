@@ -126,6 +126,10 @@ final class Sandbox {
     static final long LIGHT_GAME_TIME = 468_000;
     /** Game time {@code blast}, {@code raid}, {@code fire} and {@code sam} take their air at ({@code air}). */
     private long airTime = NEAR_GAME_TIME;
+    /** {@code air <which> real}: {@code real} strikes and launches take {@link #airTime} too, strikes a fixed seed (set once per strike, {@link #airSetFor}). */
+    private boolean airReal;
+    private static final long REAL_SEED = 0x4d415454L;
+    private int airSetFor = Integer.MIN_VALUE;
 
     private final Path dir = FMLPaths.GAMEDIR.get().resolve("fx");
     private final Path inbox = dir.resolve("inbox");
@@ -158,6 +162,11 @@ final class Sandbox {
     }
     /** Seconds before a due frame from which the CPU renderer's world is slowed ({@link #paceFrame}). */
     private static final double PACE_LEAD = 2;
+    /**
+     * Far from the next frame: at most 8 ticks a frame. The client runs at most 10 a frame and drops the rest, while the
+     * server's time packets carry its game time on: clouds and fronts then ran seconds ahead of the frames' seconds.
+     */
+    private static final double FAR_FRAMES_PER_TICK = 1 / 8.0;
     /** Rate from arming to the first measured frames (≈ 2 frames per tick at 4 frames/s, the smoke-filled llvmpipe rate). */
     private static final double SOFT_START_RATE = 2;
     private double paceRate = 20, paceFrameS;
@@ -201,6 +210,18 @@ final class Sandbox {
      * Effects and {@code clear} keep it; the start yaw is the view's at the effect's first frame.
      */
     private double turn, turnFrom, turnUntil = Double.POSITIVE_INFINITY;
+    /** {@code rejoin}: kind (null — off), effect second, and the effect it already ran for. */
+    private String rejoin;
+    private double rejoinAt;
+    private int rejoinDone = -1;
+    /** {@code later}: a box of blocks the server sets at an effect second; done — the effect it already ran for. */
+    private static final class Later {
+        SandboxCommand c;
+        int done;
+    }
+    private final List<Later> laters = new ArrayList<>();
+    /** What {@code later} replaced, newest last (server thread only): {@code later off} puts it back. */
+    private final java.util.ArrayDeque<java.util.Map.Entry<BlockPos, net.minecraft.world.level.block.state.BlockState>> replaced = new java.util.ArrayDeque<>();
     /** {@code trace}: per-frame state lines from {@code traceStart} until {@code traceUntil} (System.nanoTime). */
     private long traceStart, traceUntil;
     private float turnYaw = Float.NaN;
@@ -221,6 +242,9 @@ final class Sandbox {
     private Pending pending;
     /** Tick the effect started (−1 — none) and a snapshot. */
     private int effectTick = -1;
+    /** World game time less {@link #tick}, and the client ticks lost to it since the effect's start ({@link #followWorld}). */
+    private long gameOffset;
+    private int lost;
     @Nullable
     private Capture armed, capture;
 
@@ -375,6 +399,9 @@ final class Sandbox {
             write(dir.resolve("ready"), String.format(Locale.ROOT, "%.1f", up));
         }
         try {
+            followWorld();
+            rejoinDue();
+            laterDue();
             ArrivalScene.tick();
             raidNext(mc);
             advance(mc);
@@ -515,7 +542,8 @@ final class Sandbox {
             case AIR -> {
                 String a = c.args().getFirst();
                 airTime = a.equals("standard") ? NEAR_GAME_TIME : a.equals("light") ? LIGHT_GAME_TIME : (long) c.number(0);
-                finish("ok air at game time " + airTime);
+                airReal = c.args().size() > 1;
+                finish("ok air at game time " + airTime + (airReal ? ", real strikes too" : ""));
             }
             case TIME -> {
                 String t = c.args().getFirst();
@@ -542,7 +570,7 @@ final class Sandbox {
                 }
                 String kind = c.args().getFirst();
                 server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:%s", s.getX() - 48, GROUND, s.getZ() - 48,
-                        s.getX() + 48, GROUND, s.getZ() + 48, kind.equals("paved") ? "stone" : "grass_block"));
+                        s.getX() + 48, GROUND, s.getZ() + 48, kind.equals("paved") ? "stone" : kind.equals("sand") || kind.equals("dirt") ? kind : "grass_block"));
                 if (kind.equals("roof")) {
                     // room 21×21: a box of stone brick (in hollow both floor and ceiling are stone), the ceiling
                     // replaced
@@ -561,6 +589,17 @@ final class Sandbox {
                     server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", x0, GROUND + 1, s.getZ() - 1, x0, GROUND + 2, s.getZ()));
                     server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", x0, GROUND + 3, s.getZ() - 5, x0, GROUND + 4, s.getZ() - 4));
                     server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", x0, GROUND + 3, s.getZ() + 1, x0, GROUND + 4, s.getZ() + 1));
+                    if (c.args().size() > 1) houseVariant(c.args().get(1), s, x0);
+                }
+                if (kind.equals("street")) {
+                    // a street along the standard wind (east) through the point: two rows of 8 m stone brick blocks, 9 m apart
+                    // (z −4..+4 open), from 48 m west to 48 m east, gaps of 3 m between 12 m blocks (side streets)
+                    for (int x = s.getX() - 48; x <= s.getX() + 36; x += 15) {
+                        server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:stone_bricks", x, GROUND + 1, s.getZ() - 12, x + 11,
+                                GROUND + 8, s.getZ() - 5));
+                        server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:stone_bricks", x, GROUND + 1, s.getZ() + 5, x + 11,
+                                GROUND + 8, s.getZ() + 12));
+                    }
                 }
                 if (kind.equals("hill")) {
                     // a ridge across the view south of the point: 20 m high, slopes of one block per block
@@ -642,6 +681,28 @@ final class Sandbox {
                 turnYaw = Float.NaN;
                 finish("ok");
             }
+            case LATER -> {
+                if (c.args().getFirst().equals("off")) {
+                    laters.clear();
+                    onServer(false, this::putBack);
+                } else if (c.args().getFirst().equals("now")) {
+                    later(c);
+                } else {
+                    Later l = new Later();
+                    l.c = c;
+                    // armed for the following effects, not for one still on the clock
+                    l.done = effectTick;
+                    laters.add(l);
+                }
+                finish("ok");
+            }
+            case REJOIN -> {
+                rejoin = c.args().getFirst().equals("off") ? null : c.args().getFirst();
+                rejoinAt = rejoin == null ? 0 : c.number(1);
+                // armed for the following effects, not for one still on the clock
+                rejoinDone = effectTick;
+                finish("ok");
+            }
             case TRACE -> {
                 traceStart = System.nanoTime();
                 traceUntil = traceStart + (long) (c.number(0) * 1e9);
@@ -676,6 +737,8 @@ final class Sandbox {
             }
             case CLEAR -> {
                 clear();
+                // the ground of a past real strike stays behind: cameras and boxes before the next effect mean the home point
+                site = HOME;
                 finish("ok");
             }
             case RELOAD -> {
@@ -702,8 +765,14 @@ final class Sandbox {
         IncomingClient.resetSession();
         server("incoming clear");
         server("kill @e[type=!minecraft:player]");
+        // the world's list of past strikes and burning craters: the next strike would send it all back to the client
+        onServer(false, server -> {
+            server.overworld().removeData(ua.zentix.incoming.registry.ModAttachments.STRIKE_CLOUDS.get());
+            server.overworld().removeData(ua.zentix.incoming.registry.ModAttachments.FUEL_FIRES.get());
+        });
         BlockPos s = BlockPos.containing(site);
-        server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air replace minecraft:fire", s.getX() - 20, GROUND, s.getZ() - 20,
+        // from under the crater's rim: its fuel burns on the crater floor
+        server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air replace minecraft:fire", s.getX() - 20, GROUND - 12, s.getZ() - 20,
                 s.getX() + 20, GROUND + 6, s.getZ() + 20));
         // SAM ({@code sam}) — gone: loaded, it would shoot down the projectiles of the next effects
         server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air replace incoming:sam", s.getX() - 20, GROUND + 1, s.getZ() - 20,
@@ -753,7 +822,10 @@ final class Sandbox {
         while (!raid.isEmpty() && raid.getFirst()[0] <= tick) {
             long[] r = raid.removeFirst();
             Vec3 pos = new Vec3(Double.longBitsToDouble(r[1]), GROUND + 1, Double.longBitsToDouble(r[2]));
-            GroundMaterial mat = GroundMaterial.sample(mc.level, BlockPos.containing(pos));
+            // a camera far away has no chunks of the raid (sampling them gives the unloaded default): the flat world is grass there
+            BlockPos ground = BlockPos.containing(pos);
+            GroundMaterial mat = ua.zentix.incoming.util.Terrain.ready(mc.level, ground) ? GroundMaterial.sample(mc.level, ground)
+                    : java.util.Objects.requireNonNull(GroundMaterial.of(net.minecraft.world.level.block.Blocks.GRASS_BLOCK.defaultBlockState()));
             ClientHooks.get().blast(new S2C.Blast(blastKind(raidWeapon), pos, mat.ordinal(), (float) pos.y, r[3], Optional.empty(), raidWeapon.id(),
                     S2C.Blast.DOWN));
         }
@@ -915,6 +987,7 @@ final class Sandbox {
                 pending = Pending.SITE;
             }
             case LAUNCH, FLIGHT, APPROACH, INBOUND -> {
+                if (airReal) sameAir(mc);
                 placeCamera();
                 // own launch — on behalf of the player: the server takes the owner from the command's source
                 String as = c.own() ? "execute as " + mc.player.getGameProfile().getName() + " run " : "";
@@ -1068,6 +1141,8 @@ final class Sandbox {
         pending = null;
         clock = "effect start";
         effectTick = at;
+        gameOffset = Minecraft.getInstance().level.getGameTime() - tick;
+        lost = 0;
         Incoming.LOG.info("SANDBOX effect {} at {} tick {} (now {}) audio {}", pendingCmd, xyz(site), at, tick, audioBytes());
         capture = armed;
         armed = null;
@@ -1255,6 +1330,12 @@ final class Sandbox {
         BlockPos s = BlockPos.containing(site);
         if (mc.player.position().distanceTo(site) < mc.options.getEffectiveRenderDistance() * 16 - 32 && !loaded(mc, s)) return;
         SandboxCommand c = pendingCmd;
+        if (airReal && c.verb() == SandboxCommand.Verb.REAL && airSetFor != pendingSince) {
+            // {@code air … real}: the server strike in the same air in every run and on every branch (seek and
+            // late-join takes compare with a live take of another run)
+            airSetFor = pendingSince;
+            sameAir(mc);
+        }
         if (c.flashCamera()) {
             if (paved < 0) {
                 paved = tick;
@@ -1293,7 +1374,7 @@ final class Sandbox {
             begin();
             return;
         }
-        if ((c.masonry() || c.town() || c.block() || c.sealed() || c.pit() > 0) && paved < 0) {
+        if ((c.masonry() || c.town() || c.block() || c.sealed() || c.on() != null || c.pit() > 0) && paved < 0) {
             // city: paving around, not lawn; a sealed room: its walls and roof; the client must get them before the
             // blast packet (dust ground and sound paths — at the client)
             paved = tick;
@@ -1302,12 +1383,16 @@ final class Sandbox {
                 onServer(false, server -> buildSealed(server, o));
             } else if (c.pit() > 0) {
                 onServer(false, server -> digPit(server, BlockPos.containing(site), c.pit()));
+            } else if (c.on() != null) {
+                // two fills: 97 × 97 × 3 fits vanilla's fill limit
+                for (int y = GROUND; y > GROUND - 6; y -= 3) server("fill %d %d %d %d %d %d minecraft:%s".formatted(
+                        s.getX() - 48, y - 2, s.getZ() - 48, s.getX() + 48, y, s.getZ() + 48, c.on()));
             } else {
                 server("fill %d %d %d %d %d %d minecraft:gray_concrete".formatted(s.getX() - 48, GROUND, s.getZ() - 48, s.getX() + 48, GROUND, s.getZ() + 48));
             }
             return;
         }
-        if ((c.masonry() || c.town() || c.block() || c.sealed() || c.pit() > 0) && tick - paved < 20) return;
+        if ((c.masonry() || c.town() || c.block() || c.sealed() || c.on() != null || c.pit() > 0) && tick - paved < 20) return;
         paved = -1;
         pending = Pending.SERVER;
         knownNukes.clear();
@@ -1325,6 +1410,8 @@ final class Sandbox {
                 return;
             }
             if (c.verb() == SandboxCommand.Verb.REAL) {
+                // {@code air … real}: the same strike in every run, crater and fragments included (warheads seed from the world)
+                if (airReal) server.overworld().random.setSeed(REAL_SEED);
                 if (c.deck() > 0) buildBridge(server, BlockPos.containing(site), c.deck(), c.concrete() ? "gray_concrete" : "stone");
                 if (c.paved()) {
                     BlockPos o = BlockPos.containing(site);
@@ -1736,7 +1823,7 @@ final class Sandbox {
         if ((tick - effectTick + partial) / 20.0 < t - 1e-4 || !fullSize(mc)) {
             // far from the next frame the world runs at full rate: pacing a whole 130 s take on llvmpipe (1–3 frames/s
             // with a mushroom in view) stretches it to tens of minutes; the last PACE_LEAD seconds settle the rate
-            if (effectTick + Math.round(t * 20) - tick > PACE_LEAD * 20) pace(20);
+            if (effectTick + Math.round(t * 20) - tick > PACE_LEAD * 20) paceFrame(FAR_FRAMES_PER_TICK);
             else paceFrame();
             return;
         }
@@ -1752,7 +1839,8 @@ final class Sandbox {
         } catch (IOException ex) {
             Incoming.LOG.error("SANDBOX frame {} not written", to, ex);
         }
-        cap.frames.add(String.format(Locale.ROOT, "{\"t\": %.2f, \"age\": %.3f, \"file\": \"%s\", \"fps\": %d}", t, age, file, mc.getFps()));
+        cap.frames.add(String.format(Locale.ROOT, "{\"t\": %.2f, \"age\": %.3f, \"lost\": %d, \"file\": \"%s\", \"fps\": %d}", t, age,
+                lost, file, mc.getFps()));
         Incoming.LOG.info("SANDBOX shot {} age {} s (t = 0 at {}) fps {} day time {}; layer: {}; smoke: {}; flight: {}; air: {}; pall: {}; sources: {}", file, String.format(Locale.ROOT, "%.3f", age), clock, mc.getFps(),
                 mc.level.getDayTime() % 24000,
                 ua.zentix.incoming.client.fx.layer.FxLayer.describeTiming(), ua.zentix.incoming.client.far.FarRenderer.describeSmoke(),
@@ -1770,12 +1858,16 @@ final class Sandbox {
      * are the same, only wall time stretches. GPU renderers are left at 20 ticks/s.
      */
     private void paceFrame() {
+        paceFrame(Boolean.TRUE.equals(soft) ? FRAMES_PER_TICK : GPU_FRAMES_PER_TICK);
+    }
+
+    private void paceFrame(double framesPerTick) {
         if (!paced()) return;
         long now = System.nanoTime();
         if (paceLast != 0) {
             double frame = (now - paceLast) / 1e9;
             paceFrameS = paceFrameS == 0 ? frame : paceFrameS * 0.7 + frame * 0.3;
-            pace(1 / ((Boolean.TRUE.equals(soft) ? FRAMES_PER_TICK : GPU_FRAMES_PER_TICK) * paceFrameS));
+            pace(1 / (framesPerTick * paceFrameS));
         }
         paceLast = now;
     }
@@ -1851,6 +1943,113 @@ final class Sandbox {
     }
 
     // ---------------------------------------------------------------- camera and server
+
+    /**
+     * The wall variants of {@code scenery house} ({@link SandboxCommand#HOUSE_VARIANTS}) in the house's west wall at
+     * {@code x0}. The hollow box's floor is its bottom layer (y {@code GROUND + 1}), so the room is 10 × 7 × 4 blocks (280 m³,
+     * y {@code GROUND + 2..GROUND + 5}); the plain doorway cuts into that floor layer, so the variants wall it and open the
+     * doorway one block higher, level with the room floor: 2 wide × 2 high (a double door, 4 m²). Windows (z −5..−4 and z +1,
+     * y {@code GROUND + 3..4}) get glass.
+     */
+    private void houseVariant(String variant, BlockPos s, int x0) {
+        String glass = "minecraft:glass";
+        server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d %s", x0, GROUND + 3, s.getZ() - 5, x0, GROUND + 4, s.getZ() - 4, glass));
+        server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d %s", x0, GROUND + 3, s.getZ() + 1, x0, GROUND + 4, s.getZ() + 1, glass));
+        server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:stone_bricks", x0, GROUND + 1, s.getZ() - 1, x0, GROUND + 3, s.getZ()));
+        if (variant.equals("glass")) return;
+        // a door per column: lower half, then upper half (setblock of a lower half alone leaves no top)
+        String open = variant.equals("open") ? "true" : "false";
+        for (int z = s.getZ() - 1; z <= s.getZ(); z++) {
+            String hinge = z == s.getZ() ? "right" : "left";
+            server(String.format(Locale.ROOT, "setblock %d %d %d minecraft:oak_door[facing=west,half=lower,hinge=%s,open=%s]", x0, GROUND + 2, z, hinge, open));
+            server(String.format(Locale.ROOT, "setblock %d %d %d minecraft:oak_door[facing=west,half=upper,hinge=%s,open=%s]", x0, GROUND + 3, z, hinge, open));
+        }
+        if (variant.equals("broken")) {
+            // a breach toward the point between the door and the north window: 3 wide (z −4..−2), 3 high from the room floor
+            server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air", x0, GROUND + 2, s.getZ() - 4, x0, GROUND + 4, s.getZ() - 2));
+        }
+    }
+
+    /**
+     * The effect's clock follows the world's: a client that stalls (first use of a shader on llvmpipe) drops its ticks, then the
+     * server's time packet moves its game time on, and clouds and fronts, aged by game time, would run ahead of the frames'
+     * seconds. Jumps of ten seconds and more are commands ({@code air}), not stalls.
+     */
+    private void followWorld() {
+        if (effectTick < 0) return;
+        long now = Minecraft.getInstance().level.getGameTime() - tick;
+        int d = (int) Math.max(-200, Math.min(200, now - gameOffset));
+        gameOffset = now;
+        if (d == 0 || Math.abs(d) == 200) return;
+        int was = effectTick;
+        effectTick -= d;
+        lost += d;
+        // what this effect already did stays done
+        for (Later l : laters) if (l.done == was) l.done = effectTick;
+        if (rejoinDone == was) rejoinDone = effectTick;
+    }
+
+    /** {@code later}: sets each armed box once per effect at its second; the blocks stay until {@code later off}. */
+    private void laterDue() {
+        if (effectTick < 0) return;
+        for (Later l : laters) {
+            if (l.done == effectTick || (tick - effectTick) / 20.0 < l.c.number(0)) continue;
+            l.done = effectTick;
+            later(l.c);
+            Incoming.LOG.info("SANDBOX {} at effect second {}", l.c, String.format(Locale.ROOT, "%.2f", (tick - effectTick) / 20.0));
+        }
+    }
+
+    private void later(SandboxCommand c) {
+        BlockPos s = BlockPos.containing(site.x, GROUND + 1, site.z);
+        BlockPos a = s.offset((int) c.number(1), (int) c.number(2), (int) c.number(3)), b = s.offset((int) c.number(4), (int) c.number(5), (int) c.number(6));
+        onServer(false, server -> {
+            var level = server.overworld();
+            for (BlockPos p : BlockPos.betweenClosed(a, b)) replaced.addLast(java.util.Map.entry(p.immutable(), level.getBlockState(p)));
+            run(server, "fill %d %d %d %d %d %d minecraft:%s".formatted(a.getX(), a.getY(), a.getZ(), b.getX(), b.getY(), b.getZ(), c.args().getLast()));
+        });
+    }
+
+    /** Undoes every {@code later}, the last one first. */
+    private void putBack(MinecraftServer server) {
+        while (!replaced.isEmpty()) {
+            var e = replaced.removeLast();
+            server.overworld().setBlock(e.getKey(), e.getValue(), 2 | 16);
+        }
+    }
+
+    /**
+     * {@code rejoin seek|join <s>}: once per effect, at its second {@code s}, the client loses its live smoke state the way a
+     * Flashback seek ({@code IncomingClient.rewound}) or a late join ({@code IncomingClient.resetSession}, then the server's
+     * cloud list sent as at login: {@code StrikeClouds.fresh(player)}) loses it. Both are private game entries, reached by
+     * reflection: devtest only.
+     */
+    private void rejoinDue() {
+        if (rejoin == null || effectTick < 0 || rejoinDone == effectTick || (tick - effectTick) / 20.0 < rejoinAt) return;
+        rejoinDone = effectTick;
+        try {
+            if (rejoin.equals("seek")) {
+                var m = ua.zentix.incoming.client.IncomingClient.class.getDeclaredMethod("rewound");
+                m.setAccessible(true);
+                m.invoke(null);
+            } else {
+                ua.zentix.incoming.client.IncomingClient.resetSession();
+                java.util.UUID id = Minecraft.getInstance().player.getUUID();
+                onServer(false, server -> {
+                    try {
+                        var sync = ua.zentix.incoming.strike.StrikeClouds.class.getDeclaredMethod("fresh", net.minecraft.server.level.ServerPlayer.class);
+                        sync.setAccessible(true);
+                        sync.invoke(null, server.getPlayerList().getPlayer(id));
+                    } catch (ReflectiveOperationException ex) {
+                        Incoming.LOG.warn("SANDBOX rejoin: no server cloud list", ex);
+                    }
+                });
+            }
+            Incoming.LOG.info("SANDBOX rejoin {} at effect second {}", rejoin, String.format(Locale.ROOT, "%.2f", (tick - effectTick) / 20.0));
+        } catch (ReflectiveOperationException ex) {
+            Incoming.LOG.warn("SANDBOX rejoin failed", ex);
+        }
+    }
 
     /**
      * Camera — at {@link #camDist} from the point at bearing {@link #camBearing}, at {@link #camHeight} above the

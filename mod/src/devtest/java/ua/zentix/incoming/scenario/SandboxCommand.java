@@ -16,9 +16,9 @@ import java.util.Locale;
  *       above the ground, m (a strike on a roof — at the height of the {@code house}, otherwise — a point in the air above the grass); the last word
  *       {@code water} — a strike into a pond {@link #POND}×{@link #POND} blocks, depth {@link #POND_DEPTH} (water on the server and
  *       client, the ground in the packet — water; {@code clear} returns the grass);</li>
- *   <li>{@code scenery grass|paved|forest|roof|house|hill} — the surface and the same forest for comparing dust (first remove the house);
+ *   <li>{@code scenery grass|sand|dirt|paved|forest|roof|house|hill|street} — the surface and the same forest for comparing dust (first remove the house);
  *   house — a stone brick house beside the point (12 × 9 m, 6 m high, plank roof, a doorway and two window holes toward the
- *   point, its near wall 10 m east of it): strike smoke stays outside its walls and rooms (camera in its room:
+ *   point, its near wall 10 m east of it; {@code house open|door|glass|broken}: the wall variants, {@link #HOUSE_VARIANTS}): strike smoke stays outside its walls and rooms (camera in its room:
  *   {@code cam 16 1.6 270 1.6 180}); hill — a stone ridge 20 m high across the view 28–44 m south of the point (camera
  *   {@code cam 80 4 0 8}): smoke behind it is hidden by it; roof —
  *   a plank roof a meter above an empty room 21×21 and 3 m high (walls and floor of stone brick): a strike {@code blast <weapon> 1 5} — on the roof,
@@ -78,6 +78,15 @@ import java.util.Locale;
  *       who follows it with zoom);</li>
  *   <li>{@code turn <deg/s> [from s] [until s]} — the view turns at this rate from that effect second, by the effect clock, and
  *       holds from {@code until} on (camera-turn clips, a quick turn that stops; {@code turn 0} stops);</li>
+ *   <li>{@code rejoin seek|join <s>} — at that effect second of every following effect (until {@code rejoin off}) the client
+ *       forgets its live state as a Flashback seek does ({@code seek}: {@code IncomingClient.rewound}, the server's cloud list
+ *       built again at its ages) or as a player joining late ({@code join}: {@code IncomingClient.resetSession}, then the
+ *       server sends the cloud list anew), to compare with a live take; only
+ *       server strikes ({@code real}) are on the server's list;</li>
+ *   <li>{@code later <s>|now <x0> <y0> <z0> <x1> <y1> <z1> <block>} — at that effect second of every following effect (or at
+ *       once) the server fills this box with the block ({@code minecraft:} id, {@code air} to break or dig), so a wall falls, a pit
+ *       opens or a door closes while the smoke is there; blocks from the point, y 0 the first above the ground; several may
+ *       be armed; {@code later off} disarms them and puts the replaced blocks back;</li>
  *   <li>{@code trace <s>} — every frame for that many seconds of the clock, a {@code SANDBOX trace} log line: the view's
  *       yaw, the pall's rung and histories, its last GPU time and each cloud's volume slot ({@code trace 0} stops);</li>
  *   <li>{@code zoom <k>} — zoom ×k (1–256; 1 — no zoom): the field of view k times narrower (tangent of the half-angle), as in Ok Zoomer, —
@@ -107,10 +116,19 @@ record SandboxCommand(Verb verb, List<String> args) {
     static final int APPROACH_LEG = 512;
     /** {@code blast … water}: side and depth of the pond, blocks (the pond is wider than the Shahed's column and spray ring). */
     static final int POND = 64, POND_DEPTH = 4;
+    /**
+     * {@code scenery house <variant>}: the wall scenes (tools/matter_scenes): {@code open} an open oak double door
+     * (2 × 2, level with the room floor) and glass in both windows; {@code door} the door closed, glass in both windows (a sealed room); {@code glass} the
+     * doorway walled up, glass in both windows; {@code broken} as {@code door} plus a 3 × 3 hole in the wall toward the point (it takes one glass block of the north window).
+     * Without a variant the doorway and windows are plain holes.
+     */
+    static final List<String> HOUSE_VARIANTS = List.of("open", "door", "glass", "broken");
     /** {@code pane}: the wall's distance in front of the camera by default, blocks. */
     static final double PANE_DISTANCE = 4;
+    /** {@code later}: the largest box, blocks. */
+    static final int LATER_VOLUME = 4096;
 
-    enum Verb { ICBM, ARRIVAL, BLAST, REAL, NUKE, AIRBURST, LAUNCH, FLIGHT, APPROACH, FIRE, SPENT, CAM, STANCE, WEATHER, AIR, TIME, HUD, OVERLAY, ZOOM, TRACK, SHOTS, AGAIN, CLEAR, RELOAD, WAIT, RAID, SAM, HOUSE, SCENERY, SURFACE, TURN, TRACE, UI, COLLAPSE, PANE, MOB, GRAPHICS, DW, VANILLA, INBOUND }
+    enum Verb { ICBM, ARRIVAL, BLAST, REAL, NUKE, AIRBURST, LAUNCH, FLIGHT, APPROACH, FIRE, SPENT, CAM, STANCE, WEATHER, AIR, TIME, HUD, OVERLAY, ZOOM, TRACK, SHOTS, AGAIN, CLEAR, RELOAD, WAIT, RAID, SAM, HOUSE, SCENERY, SURFACE, TURN, TRACE, UI, COLLAPSE, PANE, MOB, GRAPHICS, DW, VANILLA, INBOUND, REJOIN, LATER }
 
     /** An effect (repeated by {@code again} and captured by {@code shots}). */
     boolean effect() {
@@ -161,10 +179,11 @@ record SandboxCommand(Verb verb, List<String> args) {
                 if (w == WeaponType.NUKE) throw new IllegalArgumentException("for a nuke use nuke <kt>");
                 if (verb == Verb.REAL) {
                     if (town() || field() ? args.size() > 3 || args.size() == 3 && !args.get(2).matches("([1-9]|1[0-2])")
+                            : on() != null ? args.size() != 3 || !args.get(2).matches("[a-z0-9_]+")
                             : houses() || roof() || masonry() || block() || sealed() || paved() ? args.size() != 2
                             : pit() > 0 ? pit() < 2 || pit() > 30 || pitRounds() < 1 || pitRounds() > 12
                             : args.size() > 1 && (args.size() != 3 || !List.of("deck", "concrete").contains(args.get(1)) || number(2) < 1 || number(2) > 6)) {
-                        throw new IllegalArgumentException("real <weapon> [deck|concrete <1–6 m> | houses | roof | masonry | town [1–12] | field [1–12] | block | sealed | paved"
+                        throw new IllegalArgumentException("real <weapon> [deck|concrete <1–6 m> | houses | roof | masonry | town [1–12] | field [1–12] | block | sealed | paved | on <block>"
                                 + " | pit <2–30 m> [1–12]]");
                     }
                     break;
@@ -214,7 +233,8 @@ record SandboxCommand(Verb verb, List<String> args) {
                 need(0, water() ? 5 : 4);
                 if (args.size() > 3 && !(args.size() == 4 && water())) weaponAt(3);
                 if (water() && number(1, 120) > POND / 2.0) throw new IllegalArgumentException("into the pond — radius up to " + POND / 2 + " m");
-                if (number(0, 16) < 1 || number(0, 16) > 40) throw new IllegalArgumentException("explosions 1–40");
+                // up to 300: the smoke probe's raid gate (300 strikes from inside, 500 m and 1 km)
+                if (number(0, 16) < 1 || number(0, 16) > 300) throw new IllegalArgumentException("explosions 1–300");
                 if (number(1, 120) < 10 || number(1, 120) > 400) throw new IllegalArgumentException("radius 10–400 m");
                 if (number(2, 3) < 0 || number(2, 3) > 30) throw new IllegalArgumentException("between explosions 0–30 s");
             }
@@ -257,7 +277,8 @@ record SandboxCommand(Verb verb, List<String> args) {
                 if (!List.of("stand", "fly").contains(args.getFirst())) throw new IllegalArgumentException("stand or fly");
             }
             case AIR -> {
-                need(1, 1);
+                need(1, 2);
+                if (args.size() > 1 && !args.get(1).equals("real")) throw new IllegalArgumentException("air standard|light|<game tick> [real]");
                 // the world's wind is a function of game time: standard (6.6 m/s at 10 m), light (2.9 m/s) or a tick
                 if (!List.of("standard", "light").contains(args.getFirst()) && (number(0) < 0 || number(0) != Math.rint(number(0))))
                     throw new IllegalArgumentException("air standard|light|<game tick>");
@@ -292,6 +313,28 @@ record SandboxCommand(Verb verb, List<String> args) {
                 if (args.size() > 1 && number(1) < 0) throw new IllegalArgumentException("turn start >= 0 s");
                 if (args.size() > 2 && number(2) < number(1)) throw new IllegalArgumentException("turn end >= its start");
             }
+            case LATER -> {
+                need(1, 8);
+                if (args.getFirst().equals("off")) {
+                    need(1, 1);
+                    break;
+                }
+                need(8, 8);
+                if (!args.getFirst().equals("now") && number(0) < 0) throw new IllegalArgumentException("later <effect second ≥ 0>|now <x0> <y0> <z0> <x1> <y1> <z1> <block> | off");
+                long volume = 1;
+                for (int i = 1; i <= 3; i++) {
+                    if (number(i) != Math.rint(number(i)) || number(i + 3) != Math.rint(number(i + 3)) || number(i + 3) < number(i)
+                            || Math.abs(number(i)) > 64 || Math.abs(number(i + 3)) > 64) throw new IllegalArgumentException("later box: whole blocks within 64 of the point, corners in order");
+                    volume *= (long) (number(i + 3) - number(i)) + 1;
+                }
+                if (volume > LATER_VOLUME) throw new IllegalArgumentException("later box at most " + LATER_VOLUME + " blocks");
+                if (!args.getLast().matches("[a-z0-9_]+(\\[[a-z0-9_=,]+])?")) throw new IllegalArgumentException("later … <block>: a minecraft block");
+            }
+            case REJOIN -> {
+                need(1, 2);
+                if (!List.of("seek", "join", "off").contains(args.getFirst())) throw new IllegalArgumentException("rejoin seek|join <s> | off");
+                if (!args.getFirst().equals("off") && (args.size() < 2 || number(1) <= 0)) throw new IllegalArgumentException("rejoin seek|join <effect second > 0>");
+            }
             case TRACE -> {
                 need(1, 1);
                 if (number(0) < 0 || number(0) > 600) throw new IllegalArgumentException("trace 0–600 s");
@@ -314,9 +357,11 @@ record SandboxCommand(Verb verb, List<String> args) {
                 if (number(1, 10) < 1 || number(1, 10) > 12) throw new IllegalArgumentException("half-width 1–12");
             }
             case SCENERY -> {
-                need(1, 1);
-                if (!List.of("grass", "paved", "forest", "roof", "house", "hill").contains(args.getFirst()))
-                    throw new IllegalArgumentException("scenery grass|paved|forest|roof|house|hill");
+                need(1, 2);
+                if (!List.of("grass", "sand", "dirt", "paved", "forest", "roof", "house", "hill", "street").contains(args.getFirst()))
+                    throw new IllegalArgumentException("scenery grass|sand|dirt|paved|forest|roof|house|hill|street");
+                if (args.size() > 1 && !(args.getFirst().equals("house") && HOUSE_VARIANTS.contains(args.get(1))))
+                    throw new IllegalArgumentException("scenery house [" + String.join("|", HOUSE_VARIANTS) + "]");
             }
             case PANE -> {
                 need(1, 2);
@@ -439,6 +484,12 @@ record SandboxCommand(Verb verb, List<String> args) {
     /** A metre of concrete resting on the existing earth, for supported-surface comparisons. */
     boolean paved() {
         return args.size() == 2 && args.get(1).equals("paved");
+    }
+
+    /** {@code real <weapon> on <block>}: the ground of this block, ±48 m and 6 m deep (sand, gravel, dirt…); null — the world's grass. */
+    @org.jetbrains.annotations.Nullable
+    String on() {
+        return verb == Verb.REAL && args.size() > 2 && args.get(1).equals("on") ? args.get(2) : null;
     }
 
     boolean concrete() {
