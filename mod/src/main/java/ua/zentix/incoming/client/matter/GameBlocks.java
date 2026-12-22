@@ -124,12 +124,21 @@ final class GameBlocks implements MatterBlocks {
         };
     }
 
+    /** Ground a crater may open, m. */
+    private static final int DUG = 24;
+
+    /**
+     * No brick up to {@code high} is needed where the ground stands at {@code top}. One depth for all levels: a coarse brick left out earlier than
+     * its finer ones would leave those without a parent, and the blast at the surface without any fine cell.
+     */
+    static boolean under(int high, float top) { return top - DUG >= high; }
+
     @Override
     public boolean solid(int l, int bx, int by, int bz) {
         int s = (int) (MatterGrid.ACROSS[l] * 16), high = (int) ((by + 1) * MatterGrid.UP[l] * 16), step = Math.max(1, s / 8), x0 = bx * s + originX, z0 = bz * s + originZ;
         chunkX = Integer.MIN_VALUE;
         if (high <= level.getMinBuildHeight()) return true;
-        for (int x = 0; x < s; x += step) for (int z = 0; z < s; z += step) if (top(x0 + x, z0 + z) + (l < 3 ? -24 : 0) < high) return false;
+        for (int x = 0; x < s; x += step) for (int z = 0; z < s; z += step) if (!under(high, top(x0 + x, z0 + z))) return false;
         return true;
     }
 
