@@ -204,8 +204,31 @@ public final class MatterEngine {
     /** What a source could not give within the parts its step had: given in the next steps, so a crowded sky never costs more and loses nothing. */
     private List<Release> owed = new ArrayList<>();
 
-    /** Moves everything {@code dt} on, with what the causes give meanwhile. Violent moments are cut into shorter steps. */
-    public void step(float dt, List<Release> now) {
+    /** A part of a step still to be taken: matter first, then velocity, then pressure; frames share them out. */
+    private final java.util.ArrayDeque<Runnable> work = new java.util.ArrayDeque<>();
+    /** Works of the step begun last, and its end, engine time. */
+    private int planned;
+    private double end;
+
+    /** Moves everything {@code dt} on at once, with what the causes give meanwhile. */
+    public void step(float dt, List<Release> now) { begin(dt, now); work(1); }
+
+    /** Engine time at which the step begun last ends. */
+    public double end() { return end; }
+
+    /** Takes works of the step until {@code share} of them, 0..1, is done. */
+    public void work(double share) {
+        int left = planned - (int) Math.ceil(planned * Math.clamp(share, 0, 1));
+        while (work.size() > left) {
+            GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 0, bricks); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, lists);
+            GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 2, sources); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, sums);
+            MatterGl.read(1, a); work.poll().run();
+        }
+    }
+
+    /** Begins the step to {@code dt} later, with what the causes give meanwhile; the one before is finished first. Violent moments are cut into shorter parts. */
+    public void begin(float dt, List<Release> now) {
+        work(1); end = time + dt;
         int fine = 0; while (fine < 4 && grid.levels.get(fine).isEmpty()) fine++;
         double hard = topSpeed * dt / (4 * Math.max(MatterGrid.ACROSS[fine], 1));   // the fastest gas crosses at most about four of the finest cells a step
         if (!owed.isEmpty()) { now = new ArrayList<>(now); now.addAll(owed); owed = new ArrayList<>(); }
@@ -218,7 +241,9 @@ public final class MatterEngine {
             if (need <= n) { part.add(n == 1 ? r : r.times(1. / n)); continue; }
             part.add(r.times(1. / need)); owed.add(r.times(1 - (double) n / need));
         }
-        for (int i = 0; i < n; i++) advance(dt / n, part);
+        List<Release> given = part; float d = dt / n;
+        for (int i = 0; i < n; i++) { work.add(() -> matter(d, given)); work.add(() -> { if (total > 0) velocity(); }); work.add(() -> { if (total > 0) { pressure(); average(u, 1); aprons(u, 1); measure(); } }); }
+        planned = work.size();
     }
 
     /** Parts a step needs for a release: gas fills at most an eighth of its cells, its push carries the air at most four metres. */
@@ -228,7 +253,8 @@ public final class MatterEngine {
         return Math.max(a.gas() / (.12 * volume), push / volume * dt / (4 * Math.max(MatterGrid.ACROSS[l], 1)));
     }
 
-    private void advance(float dt, List<Release> now) {
+    /** Allocation, and matter with the flow that has no divergence left. */
+    private void matter(float dt, List<Release> now) {
         listen(dt); budget();
         for (Release s : now) room(s);
         waves.room(this, time, time + dt);
@@ -240,7 +266,6 @@ public final class MatterEngine {
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, lists);
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 2, sources);
         MatterGl.read(1, a);
-        // matter first: it goes with the flow that has no divergence left
         int[] axes = steps % 2 == 0 ? new int[]{0, 2, 1} : new int[]{2, 0, 1};
         advM.use(); advM.f4("LAW", law.fall, law.stable, law.cooling, 0);
         int[] done = new int[3];
@@ -257,27 +282,24 @@ public final class MatterEngine {
         }
         srcM.use(); waves.use(srcM, time, time + dt); MatterGl.read(2, m1); MatterGl.write(0, m, MatterGl.RGBA16F); over(srcM, 8);
         average(m, 0); aprons(m, 0);
-        // velocity
+        picture.carry(dt, waves);
+        steps++; time += dt;
+    }
+
+    private void velocity() {
         advU.use(); MatterGl.read(0, u); advU.i("MODE", 0); MatterGl.write(0, phi, MatterGl.RGBA16F); over(advU, 8);
         aprons(phi, 1);
         advU.use(); MatterGl.read(0, u); MatterGl.read(2, phi); advU.i("MODE", 1); MatterGl.write(0, u1, MatterGl.RGBA16F); over(advU, 8);
         aprons(u1, 1);
-        curl.use(); MatterGl.read(0, u1); MatterGl.write(0, phi, MatterGl.RGBA16F); over(curl, 8);
-        aprons(phi, 0);
+        if (law.confinement > 0) { curl.use(); MatterGl.read(0, u1); MatterGl.write(0, phi, MatterGl.RGBA16F); over(curl, 8); aprons(phi, 0); }
         force.use(); force.f4("FORCE", law.confinement, law.dustWeight, law.calmClean, law.calmMatter);
         MatterGl.read(0, u1); MatterGl.read(2, m); MatterGl.read(3, phi); MatterGl.write(0, u, MatterGl.RGBA16F); over(force, 8);
         average(u, 1); aprons(u, 1);
-        long t0 = 0; if (cost != null) { GL11C.glFinish(); t0 = System.nanoTime(); }
-        pressure();
-        if (cost != null) { GL11C.glFinish(); cost.merge("pressure", (System.nanoTime() - t0) / 1e6, Double::sum); }
-        average(u, 1); aprons(u, 1);
-        picture.carry(dt, waves);
-        measure();
-        steps++; time += dt;
     }
 
     /** Coarse to fine: each level starts from the pressure of the one above and only has to find its own detail. */
     private void pressure() {
+        long t0 = 0; if (cost != null) { GL11C.glFinish(); t0 = System.nanoTime(); }
         for (int l = MatterGrid.LEVELS - 1; l >= 0; l--) {
             if (count[l] == 0) continue;
             boolean root = l == MatterGrid.LEVELS - 1;
@@ -296,6 +318,7 @@ public final class MatterEngine {
         }
         pInit.use(); pInit.i("DETAIL", 0); MatterGl.read(0, p); MatterGl.write(0, p, MatterGl.R32F);
         for (int l = 0; l < MatterGrid.LEVELS; l++) if (count[l] > 0) { pInit.i("OFS", offset[l]); GL43C.glDispatchCompute(count[l] * 27, 1, 1); MatterGl.barrier(); }
+        if (cost != null) { GL11C.glFinish(); cost.merge("pressure", (System.nanoTime() - t0) / 1e6, Double::sum); }
     }
 
     /** Checks: milliseconds by pass, waiting for each; null off. */
