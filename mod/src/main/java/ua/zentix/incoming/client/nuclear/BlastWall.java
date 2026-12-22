@@ -29,7 +29,7 @@ import ua.zentix.incoming.util.Air;
  * 945 m").
  * <p>
  * The head's laws ({@link #slot}, {@link #sigma}, {@link #tau}) serve the camera: dust at the eye, sound muffling and the camera's dust
- * ({@code NukePall}); the ground dust on screen is the dust pass's ({@code DustWallPass}), and the pall pass draws only the Wilson cloud
+ * ({@code NukePall}); the ground dust on screen is the matter engine's ({@code matter/source/GroundWave}), and the pall pass draws only the Wilson cloud
  * of {@link #slot}. Layer eddies — noise in dust coordinates ({@link #carried}): billows form where the front tore dust from the ground and
  * stay there, shifted by wind behind the front by its phase displacement (tens of meters), while the front moves on. Relative to the front,
  * edge dust moves up and backward — the roller rolls this way. Model meters and seconds; world conversion through {@link Detonation#blocks}.

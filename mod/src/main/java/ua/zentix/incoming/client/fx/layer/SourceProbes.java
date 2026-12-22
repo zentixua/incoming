@@ -96,6 +96,7 @@ public final class SourceProbes {
         RenderSystem.setShaderTexture(0, scene);
         PallPass.bindFront(s, pall, pallDrawn, scene);
         SceneDepth.bindSee(s);
+        ua.zentix.incoming.client.matter.MatterPass.bindFront(s);
         s.safeGetUniform("SourceView").set(view);
         s.safeGetUniform("SourceProj").set(projection);
         s.safeGetUniform("ProbeSize").set((float) WIDTH, (float) rows);

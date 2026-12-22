@@ -13,14 +13,13 @@ import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.client.fx.Fragments;
 import ua.zentix.incoming.client.fx.particle.Fx;
 import ua.zentix.incoming.client.fx.particle.FxBudget;
-import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
 import ua.zentix.incoming.client.matter.MatterGame;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;
+import ua.zentix.incoming.nuclear.model.DustModel;
 import ua.zentix.incoming.nuclear.radiation.Shielding;
 
 import java.util.HashMap;
-import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -28,9 +27,9 @@ import java.util.Map;
  * Shock-wave dust wall up close. While the wall head is within {@link #NEAR} of the camera, scraps of litter and material torn
  * from the ground fly along its nearby arc. Blocks demolished by the wave (named by the server, {@code S2C.NukeDebris}) break
  * into pieces of their material when the front reaches them, carried by wind behind the front ({@link BlastGust}): leaves, boards,
- * glass, rubble ({@code Fragments}); pulverized material leaves the breach as a downwind streak of effects-layer billows
- * ({@link BlastDust}). While the wall passes the player, ground litter is carried away from ground zero. Ground dust itself
- * belongs to the dust pass and the pall volume.
+ * glass, rubble ({@code Fragments}); pulverized material leaves the breach downwind as matter of the engine
+ * ({@link MatterGame#breach}). While the wall passes the player, ground litter is carried away from ground zero. Ground dust itself
+ * is the engine's ({@link MatterGame#nuclear}).
  */
 public final class NukeDust {
     private static final RandomSource RANDOM = RandomSource.create();
@@ -61,8 +60,13 @@ public final class NukeDust {
     private static final double MINERAL = 1500, METAL = 7000;
     /** Chunk ruins appeared more than this many ticks after the front: no flying debris, because the wave has already passed. */
     static final int DEBRIS_LATE = 20;
-    /** Camera breach dust per detonation ({@link BlastDust}): cloud source while it contains dust. */
-    private static final Map<ClientNuclear.Active, BlastDust> DUST = new IdentityHashMap<>();
+    /**
+     * Breach dust, kg per kg of demolished masonry: the mass 5 psi lofts from a square metre of bare soil
+     * ({@link DustModel.Surface#debris}) over the 400 kg of a half-brick wall square metre.
+     */
+    private static final double FINES = DustModel.Surface.REFERENCE.debris() / (0.5 * 400);
+    /** Half-size of the dust heap of one broken block, blocks. */
+    private static final double R0 = 0.5;
     /** For the scenario line: debris packets, their locations, pieces by material, and dust streaks since the last reset. */
     private static int packets, places, streaks;
     private static final int[] TORN = new int[Fragments.Kind.values().length];
@@ -134,7 +138,7 @@ public final class NukeDust {
      * Blocks demolished by the wave (server to chunk viewers, {@code S2C.NukeDebris}: sampled locations and total demolished
      * count): each sampled location breaks into initially stationary pieces of its material when reached by the front, then local wind behind
      * the front carries them ({@link BlastGust}); sparser at distance. Pulverized masonry dust forms a downwind
-     * streak ({@link BlastDust}): mass accounts for every demolished location represented by the sample.
+     * streak ({@link MatterGame#breach}): mass accounts for every demolished location represented by the sample.
      */
     static void debris(ClientNuclear.Active a, WaveEvents.Receipt batch, List<S2C.NukeDebris.Piece> pieces) {
         ClientLevel level = Minecraft.getInstance().level;
@@ -164,7 +168,7 @@ public final class NukeDust {
             // the pall itself (ground entrainment, DustModel), not debris
             double material = Shielding.material(level, p.pos(), p.state());
             if (material < MINERAL || material >= METAL || ground(p.state())) continue;
-            double mass = weight * BlastDust.FINES * Shielding.density(level, p.pos(), p.state());
+            double mass = weight * FINES * Shielding.density(level, p.pos(), p.state());
             long key = dist <= DEBRIS_FULL ? BlockPos.asLong(Math.floorDiv(p.pos().getX(), CELL), Math.floorDiv(p.pos().getY(), CELL),
                     Math.floorDiv(p.pos().getZ(), CELL)) : Long.MIN_VALUE;
             double[] h = heaps.computeIfAbsent(key, k -> new double[5]);
@@ -175,30 +179,16 @@ public final class NukeDust {
             h[3] += mass * c.z;
             h[4] += mass * c.lengthSqr();
         }
-        if (heaps.isEmpty()) return;
-        if (MatterGame.ON) {
-            heaps.forEach((key, h) -> {
-                if (h[0] <= 0) return;
-                Vec3 mid = new Vec3(h[1] / h[0], h[2] / h[0], h[3] / h[0]);
-                BlastGust g = BlastGust.at(a, mid);
-                double way = g.path(g.arrival + g.phase);
-                MatterGame.breach(d.id(), walls.get(key), mid, h[0], Math.max(BlastDust.R0, Math.sqrt(Math.max(0, h[4] / h[0] - mid.lengthSqr()) / 3)), g.arrival / 20, g.phase / 20, g.ax * way, g.az * way);
-                streaks++;
-            });
-            return;
-        }
-        BlastDust dust = DUST.get(a);
-        if (dust == null || dust.ended()) {
-            DUST.put(a, dust = new BlastDust(a));
-            SmokeGrid.add(dust);
-        }
-        for (double[] h : heaps.values()) {
-            if (h[0] <= 0) continue;
+        heaps.forEach((key, h) -> {
+            if (h[0] <= 0) return;
             Vec3 mid = new Vec3(h[1] / h[0], h[2] / h[0], h[3] / h[0]);
+            BlastGust g = BlastGust.at(a, mid);
+            double way = g.path(g.arrival + g.phase);
             // cluster position spread is its initial size (σ on each axis)
-            dust.add(mid, h[0], Math.sqrt(Math.max(0, h[4] / h[0] - mid.lengthSqr()) / 3), eye);
+            double size = Math.max(R0, Math.sqrt(Math.max(0, h[4] / h[0] - mid.lengthSqr()) / 3));
+            MatterGame.breach(d.id(), walls.get(key), mid, h[0], size, g.arrival / 20, g.phase / 20, g.ax * way, g.az * way);
             streaks++;
-        }
+        });
     }
 
     /**
@@ -261,24 +251,16 @@ public final class NukeDust {
         }
     }
 
-    static void tick() {
-        DUST.values().removeIf(BlastDust::ended);
-    }
-
     /**
      * Scenario line: debris packets and their locations, pieces by material (rubble, board, glass, leaf), living pieces,
-     * total and current breach-dust streaks (with maximum transverse optical depth).
+     * and breach-dust streaks since the last reset.
      */
     public static String describe() {
-        StringBuilder live = new StringBuilder();
-        for (BlastDust d : DUST.values()) live.append(' ').append(d.describe());
-        return String.format(java.util.Locale.ROOT, "debris packets %d, places %d, torn chunk %d board %d pane %d leaf %d (alive %d), dust streaks %d;%s",
-                packets, places, TORN[0], TORN[1], TORN[2], TORN[3], Fragments.alive(), streaks, live);
+        return String.format(java.util.Locale.ROOT, "debris packets %d, places %d, torn chunk %d board %d pane %d leaf %d (alive %d), dust streaks %d",
+                packets, places, TORN[0], TORN[1], TORN[2], TORN[3], Fragments.alive(), streaks);
     }
 
     static void reset() {
-        for (BlastDust dust : DUST.values()) dust.end();
-        DUST.clear();
         packets = places = streaks = 0;
         java.util.Arrays.fill(TORN, 0);
     }
