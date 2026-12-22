@@ -147,6 +147,6 @@ final class GameBlocks implements MatterBlocks {
     }
 
     private static void put(ByteBuffer o, int i, float x, float y, float z, float w) {
-        o.put(i, (byte) Math.round(x * 255)); o.put(i + 1, (byte) Math.round(y * 255)); o.put(i + 2, (byte) Math.round(z * 255)); o.put(i + 3, (byte) Math.round(w * 255));
+        o.put(i, (byte) Math.round(x * 255)); o.put(i + 1, (byte) Math.round(y * 255)); o.put(i + 2, (byte) Math.round(z * 255)); o.put(i + 3, MatterBlocks.air(w));
     }
 }

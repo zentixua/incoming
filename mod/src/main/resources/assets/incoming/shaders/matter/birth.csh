@@ -23,7 +23,8 @@ void main() {
     int g = int(gl_WorkGroupID.x), bi = list[OFS + g / 27]; g %= 27;
     ivec3 c = ivec3(gl_LocalInvocationID) + 6 * ivec3(g % 3, (g / 3) % 3, g / 9) - 1; vec4 a4 = texelFetch(A, tex(bi, c), 0), m = vec4(0), m2 = vec4(0), u = vec4(0);
     int b = br[bi].par;
-    if (b >= 0 && a4.w > 0.) {
+    // an even byte: a room apart from the parent cell's air, so its matter is not here
+    if (b >= 0 && a4.w > 0. && (int(a4.w * 255. + .5) & 1) == 1) {
         vec3 p = upf(bi, vec3(c) + .5); ivec3 q = ivec3(floor(p)); vec3 d = p - vec3(q) - .5; int b0 = b;
         q = clamp(q, 0, 15);
         m = split(S, b, q, d); m2 = split(S2, b, q, d);
