@@ -62,10 +62,11 @@ public final class Burst {
         boolean digs = CraterModel.digs(CraterModel.chargeDepth(c.tnt(), ground.soil), h) && ground != Ground.WATER;
         double kg = digs ? CraterModel.chargeVolume(c.tnt(), ground.soil) * ground.matter.density : 0;
         // hot gas takes the crater's small dust along: the products and the burning fuel share it by their heat
-        double hot = c.tnt() * CloudModel.HE_HEAT, burnt = FuelFireball.ballKg(c.fuelKg()) * c.fuel().heatJPerKg * (1 - CloudModel.RADIANT);
+        double hot = Math.max(0, c.tnt()) * CloudModel.HE_HEAT, burnt = FuelFireball.ballKg(c.fuelKg()) * c.fuel().heatJPerKg * (1 - CloudModel.RADIANT);
+        double part = hot + burnt > 0 ? hot / (hot + burnt) : 1;
         Amounts dust = digs ? ballDust(ground, kg) : Amounts.NONE;
-        products(out, c.tnt(), c.freeCarbon(), h, dust.times(hot / (hot + burnt)), ground, seed);
-        fuel(out, c, h, vx, vy, vz, dust.times(burnt / (hot + burnt)), ground, seed + 1);
+        products(out, c.tnt(), c.freeCarbon(), h, dust.times(part), ground, seed);
+        fuel(out, c, h, vx, vy, vz, dust.times(1 - part), ground, seed + 1);
         if (digs) {
             crater(out, kg, crater, ground, -h, EjectaLaw.ANGLE_DEG, seed + 2);
             skirt(out, kg, crater, c.tnt(), ground, -h, seed + 3);
@@ -99,10 +100,10 @@ public final class Burst {
         }, ground, BALL_UNEVEN, seed));
     }
 
-    /** Dust and heat of the tank's fuel burning in the air: the burning zone's size, place and time are CCPS's ({@link FuelFireball}). */
-    private static void fuel(List<Emitter> out, Charge c, double hob, double vx, double vy, double vz, Amounts dust, Ground ground, long seed) {
+    /** Heat and soot of the tank's fuel burning in the air, with the crater's {@code dust} it takes along: the burning zone's size, place and time are CCPS's ({@link FuelFireball}). */
+    static void fuel(List<Emitter> out, Charge c, double hob, double vx, double vy, double vz, Amounts dust, Ground ground, long seed) {
         double kg = FuelFireball.ballKg(c.fuelKg());
-        if (!(kg > 0)) return;
+        if (!(kg > 0) || !(c.fuel().heatJPerKg > 0)) return;
         double d = FuelFireball.diameter(kg), s = FuelFireball.seconds(kg);
         // the sprayed fuel keeps its flight along the ground; the ground stops its fall
         double down = hob > 0.5 * d ? vy : 0;

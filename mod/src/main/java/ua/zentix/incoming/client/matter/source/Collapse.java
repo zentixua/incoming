@@ -11,7 +11,7 @@ public final class Collapse {
     /** Fall at which the dust per kilogram is the footage-held one ({@link #PER_KG}), m: a storey or two (est.). */
     static final double FALL = 8;
     /**
-     * Extinction of the dust a kilogram gives after {@link #FALL} m, m²/kg: the crushed share {@link CloudModel#DUST_LOFTED} seen at
+     * Dust seen in the air for a kilogram fallen {@link #FALL} m, kg (0.32 m² of the size mixture's extinction): the crushed share {@link CloudModel#DUST_LOFTED} seen at
      * {@link HeroShape#HEATLESS_FINE} (held to collapse footage, 0.2–0.4 1/m at street level for tens of seconds). It grows with the fall
      * as the energy that breaks grains does (Rittinger: new surface ∝ energy, m·g·h) (est.).
      */

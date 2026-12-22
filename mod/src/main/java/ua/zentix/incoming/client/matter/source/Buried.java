@@ -26,7 +26,8 @@ public final class Buried {
      * The event's point is on the ground above the charge.
      */
     public static MatterSource of(BuriedBlast b, double freeCarbon, Ground ground, double bore, long seed) {
-        if (!(b.tnt() > 0)) return MatterSource.NONE;
+        // ground only: in water a charge throws a column (WaterBurst)
+        if (!(b.tnt() > 0) || ground == Ground.WATER) return MatterSource.NONE;
         List<Emitter> out = new ArrayList<>();
         double air = b.airCharge(bore);
         GroundWave wave = null;
@@ -37,28 +38,30 @@ public final class Buried {
             Burst.skirt(out, kg, r, air, ground, 0, seed + 3);
             wave = GroundWave.chemical(air, 0, r);
         } else {
+            double vented = 0;
             if (bore > 0) {
-                vent(out, b, freeCarbon, ground, bore, seed);
+                vented = vent(out, b, freeCarbon, ground, bore, seed);
                 wave = GroundWave.chemical(air, 0, Math.sqrt(bore / Math.PI));
             }
             if (b.subsides()) {
                 // the roof of the cavity falls stone by stone up to the ground: the last of it as deep as the cavity's volume leaves
                 double volume = 4 * Math.PI / 3 * Math.pow(b.cavity(), 3);
-                double delay = Math.sqrt(2 * b.chimney() / Grains.G);
+                // it stands while the gas holds it up
+                double delay = vented + Math.sqrt(2 * b.chimney() / Grains.G);
                 Collapse.add(out, ground, volume, b.cavity(), b.cavity(), delay, seed + 5);
             }
         }
         return new MatterSource(out, wave);
     }
 
-    /** Gas leaving through the bore at the speed of sound (choked) until the cavity's is out. */
-    private static void vent(List<Emitter> out, BuriedBlast b, double freeCarbon, Ground ground, double bore, long seed) {
+    /** Gas leaving through the bore at the speed of sound (choked) until the cavity's is out; returns when that is, s. */
+    private static double vent(List<Emitter> out, BuriedBlast b, double freeCarbon, Ground ground, double bore, long seed) {
         double heat = b.tnt() * CloudModel.HE_HEAT * VENTED_HEAT, r = Math.sqrt(bore / Math.PI);
         Amounts a = Amounts.heat(heat).plus(Amounts.gas(b.tnt() * Burst.PRODUCT_GAS));
         double s = a.gas() / (bore * CloudAir.SOUND);
         double fines = 2 * Math.PI * r * b.depth() * BORE_WALL * ground.matter.density * ground.matter.fines;
         a = a.plus(Amounts.matter(b.tnt() * freeCarbon * CloudModel.SOOT_SURVIVES * Grains.SOOT, 0, 0, 0))
-                .plus(ground.dust(fines * Grains.MIX_FINE, fines * Grains.MIX_COARSE)).plus(Amounts.push(0, a.gas() * CloudAir.SOUND, 0));
+                .plus(ground.dust(fines * Grains.MIX_FINE, fines * Grains.MIX_COARSE)).plus(Amounts.push(0, b.tnt() * Burst.PRODUCT_GAS * CloudAir.SOUND, 0));
         out.add(Emitter.of(a, 0, s, 8, new Emitter.Course() {
             @Override
             public double share(double f) {
@@ -71,5 +74,6 @@ public final class Buried {
                 return Shape.jet(0, r, 0, 0, 1, 0, r);
             }
         }, ground, 0, seed));
+        return s;
     }
 }

@@ -35,8 +35,8 @@ class MatterSourceTest {
             m.put("launch " + g, launch(g, seed));
         }
         m.put("air burst", Burst.of(Charge.bare(9, TNT_CARBON), Ground.SOIL, 60, 0, 0, 0, seed));
-        m.put("water", WaterBurst.of(Charge.bare(50, TNT_CARBON), 0, 20, seed));
-        m.put("deep water", WaterBurst.of(Charge.bare(50, TNT_CARBON), 12, 20, seed));
+        m.put("water", WaterBurst.of(Charge.bare(50, TNT_CARBON), 0, 20, 0, 0, seed));
+        m.put("deep water", WaterBurst.of(Charge.bare(50, TNT_CARBON), 12, 20, 0, 0, seed));
         m.put("pool", Fires.pool(FuelPool.of(FuelPool.Fuel.PETROL, 30, 50), seed));
         m.put("substation", Fires.substation(600, seed));
         m.put("nuclear wave", NuclearHaze.wave(15, 0, true, 20000, 60));
@@ -123,11 +123,40 @@ class MatterSourceTest {
         for (Ground g : List.of(Ground.STONE, Ground.WATER)) assertEquals(0, nuke.wave().total(g).matter(), g.name());
         assertTrue(nuke.wave().total(Ground.TOWN).matter() > 0, "destroyed buildings give dust");
         assertTrue(nuke.wave().outer() > 1500, "dust out to kilometres: " + nuke.wave().outer());
-        assertEquals(0, WaterBurst.of(Charge.bare(50, TNT_CARBON), 0, 20, 1).total().fine());
+        assertEquals(0, WaterBurst.of(Charge.bare(50, TNT_CARBON), 0, 20, 0, 0, 1).total().fine());
+        assertEquals(MatterSource.NONE, Buried.of(new BuriedBlast(2423, 8), TNT_CARBON, Ground.WATER, 0.5, 1));
     }
 
     private static Amounts wave(double tnt, Ground g) {
         return Burst.of(Charge.bare(tnt, 0), g, 0, 0, 0, 0, 1).wave().total(g);
+    }
+
+    @Test
+    void nuclearAirBurstLiftsItsRingOfDust() {
+        double last = 0;
+        for (double hob : new double[] {0, 100, 200, 240, 300, 450, 592}) {
+            GroundWave w = NuclearHaze.wave(15, hob, false, 20000, 1).wave();
+            double dust = w.total(Ground.SAND).matter();
+            assertTrue(w.outer() > 5000, hob + " m: dust seen out to " + w.outer());
+            assertTrue(last == 0 || dust > 0.3 * last && dust < 3 * last, hob + " m: " + dust + " m² after " + last);
+            last = dust;
+        }
+    }
+
+    @Test
+    void ventedGroundFallsInAfterTheGasIsOut() {
+        List<Emitter> e = all(1).get("vented SOIL").emitters();
+        assertEquals(2, e.size());
+        assertTrue(e.get(1).start() > e.get(0).end());
+    }
+
+    @Test
+    void fuelBurnsOverWaterAsOverLand() {
+        Charge c = new Charge(50, TNT_CARBON, FuelPool.Fuel.PETROL, 30);
+        double bare = WaterBurst.of(Charge.bare(50, TNT_CARBON), 0, 20, 0, 0, 1).total().heat();
+        assertEquals(Thermal.buoyancy(22.5 * 43.4e6 * (1 - CloudModel.RADIANT)), WaterBurst.of(c, 0, 20, 0, 0, 1).total().heat() - bare, 1);
+        Amounts none = Burst.of(new Charge(0, 0, FuelPool.Fuel.NONE, 5), Ground.SOIL, 0, 0, 0, 0, 1).total();
+        assertEquals(Amounts.NONE, none, "no charge and nothing that burns");
     }
 
     @Test
@@ -201,7 +230,11 @@ class MatterSourceTest {
         assertTrue(lo >= 0.5 && hi <= 2 && hi > 1.4, lo + " " + hi);
         assertEquals(1, sum / n, 0.15);
         double ground = 0;
-        for (int x = -200; x < 200; x += 2) for (int z = -200; z < 200; z += 2) ground += Unevenness.ground(0.6, 5, x + 0.5, z + 0.5) / 40000;
+        for (int x = -200; x < 200; x += 2) for (int z = -200; z < 200; z += 2) {
+            double w = Unevenness.ground(1, 5, x + 0.5, z + 0.5);
+            assertTrue(w >= 0 && w <= 2);
+            ground += w / 40000;
+        }
         assertEquals(1, ground, 0.04);
         assertEquals(1, Unevenness.weight(0, 3, 1, 0, 0));
     }

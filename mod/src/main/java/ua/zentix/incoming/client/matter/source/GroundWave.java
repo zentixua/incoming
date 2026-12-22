@@ -8,6 +8,8 @@ import ua.zentix.incoming.nuclear.model.DustModel;
 import ua.zentix.incoming.nuclear.model.HobBlast;
 import ua.zentix.incoming.util.StandardAtmosphere;
 
+import java.util.function.DoublePredicate;
+
 /**
  * Dust the blast wave's wind lifts from the ground, by distance and by kind of ground: straight between nodes of distance, so its total
  * over uniform ground is exact ({@link #total}). The mass is {@link DustModel}'s (Gaj and Small's entrainment, Kuhl's layer).
@@ -28,6 +30,8 @@ import ua.zentix.incoming.util.StandardAtmosphere;
 public record GroundWave(double[] r, double[] arrival, double[] duration, double[] top, double[][] fine, double[][] coarse, double[][] mist,
                          double[] heat) {
     static final int NODES = 48;
+    /** No wave weaker than this lifts seen dust, psi: the search for its reach starts here. */
+    private static final double WEAKEST_PSI = 0.1;
 
     /** Wave of {@code tnt} kg TNT at {@code hob} m above the ground, from {@code inner} m (the crater's edge) out. */
     static GroundWave chemical(double tnt, double hob, double inner) {
@@ -47,13 +51,32 @@ public record GroundWave(double[] r, double[] arrival, double[] duration, double
 
     /** Wave of a nuclear burst of {@code kt} kilotons in air of visibility {@code visibilityM}, out to where its dust is seen. */
     static GroundWave nuclear(double kt, double hob, boolean surfaceBurst, double visibilityM, double inner) {
-        double outer = DustModel.reach(hob, kt, surfaceBurst, visibilityM, DustModel.Surface.FIELD, CloudModel.SEEN);
-        return build(hob, kt, Math.max(inner, 1), Math.max(outer, 2 * Math.max(inner, 1)), (g, r) -> {
+        return build(hob, kt, Math.max(inner, 1), reach(kt, hob, surfaceBurst, visibilityM), (g, r) -> {
             DustModel.Surface s = g.nuclear();
             if (s == null) return null;
             DustModel.Column c = DustModel.column(r, hob, kt, surfaceBurst, visibilityM, s);
             return new Node(c.mass(), c);
         });
+    }
+
+    /**
+     * Farthest distance at which the dust over sand or a town is seen, m. Searched from outside in: under an air burst the wind blows down,
+     * not along the ground, so the middle may give no dust while the ring round it does.
+     */
+    private static double reach(double kt, double hob, boolean surfaceBurst, double visibilityM) {
+        DoublePredicate seen = r -> DustModel.column(r, hob, kt, surfaceBurst, visibilityM, Ground.SAND.nuclear()).lifted() >= CloudModel.SEEN
+                || DustModel.column(r, hob, kt, surfaceBurst, visibilityM, Ground.TOWN.nuclear()).lifted() >= CloudModel.SEEN;
+        double far = HobBlast.rangeFor(WEAKEST_PSI, hob, kt), near = far;
+        while (near > 1 && !seen.test(near)) {
+            far = near;
+            near *= 0.95;
+        }
+        for (int i = 0; i < 20 && near > 1; i++) {
+            double mid = 0.5 * (near + far);
+            if (seen.test(mid)) near = mid;
+            else far = mid;
+        }
+        return far;
     }
 
     private record Node(double kg, DustModel.Column column) {}

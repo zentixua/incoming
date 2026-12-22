@@ -38,7 +38,7 @@ Fine dust is the 3, 15 and 40 µm bins of `DustModel` (settling at most 0.12 m/s
 | Collapse | 0.32 m²/kg after an 8 m fall, proportional to the fall (est.); air under it leaves sideways at half the fall's speed (est.) | `HeroShape.HEATLESS_FINE`; Rittinger |
 | Crater fuel, substation oil | convective 0.7 of the heat and the soot over the flame's height, course of `FuelPool.share` | Heskestad; NFPA 92 |
 | Launch and trail | one law along the path: `LaunchCloud.groundShare` of heat, smoke and push goes into the ground's disc with its dust, the rest into the air behind the nozzle | Papanicolaou and List 1988 |
-| Water | jets of drops, then a ring of fine spray as the column falls; no dust | `WaterBlast` |
+| Water | jets of drops, then a ring of fine spray as the column falls; fuel burns above it as over land; no dust | `WaterBlast` |
 | Nuclear wave | `DustModel.column` to where its depth is 0.02, with the flash's heat in the ground given off over 60 s; a town gives debris dust | `DustModel` |
 | Fire-zone haze | depth × 2R × wind × `FireStormLaw.smoke`: what keeps the haze over the zone while the wind carries it away | `SmokeParcels` |
 

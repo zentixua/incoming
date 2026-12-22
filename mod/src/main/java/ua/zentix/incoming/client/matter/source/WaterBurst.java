@@ -15,14 +15,19 @@ public final class WaterBurst {
 
     private WaterBurst() {}
 
-    /** Charge {@code c} {@code depth} m under the surface of water {@code waterDepth} m deep below it. The event's point is on the surface. */
-    public static MatterSource of(Charge c, double depth, double waterDepth, long seed) {
+    /**
+     * Charge {@code c} {@code depth} m under the surface of water {@code waterDepth} m deep below it, its tank flying at ({@code vx},
+     * {@code vz}) m/s along the water. The event's point is on the surface.
+     */
+    public static MatterSource of(Charge c, double depth, double waterDepth, double vx, double vz, long seed) {
         if (!(c.tnt() > 0)) return MatterSource.NONE;
         List<Emitter> out = new ArrayList<>();
         WaterBlast w = new WaterBlast(c.tnt(), depth, waterDepth, CloudModel.Air.STANDARD);
         // products that break out above the water: half of a surface burst's ball, none from as deep as the ball's radius (est.)
         double air = 0.5 * Math.max(0, 1 - Math.max(0, depth) / (Burst.BALL_R * Math.cbrt(c.tnt())));
         if (air > 0) Burst.products(out, c.tnt() * air, c.freeCarbon(), 0, Amounts.NONE, Ground.WATER, seed);
+        // the fuel burns over the water as over land, less of it the deeper the tank breaks (est.)
+        Burst.fuel(out, new Charge(c.tnt(), c.freeCarbon(), c.fuel(), c.fuelKg() * 2 * air), 0, vx, 0, vz, Amounts.NONE, Ground.WATER, seed + 1);
         double cube = Math.cbrt(c.tnt()), mouth = Math.max(0.5, 0.5 * cube);
         int jets = Burst.JETS;
         double drops = w.water * (1 - WaterBlast.MIST);

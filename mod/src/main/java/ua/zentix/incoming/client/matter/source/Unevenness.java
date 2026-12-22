@@ -24,12 +24,12 @@ public final class Unevenness {
     static final double PATCH = 9, STREAKS = 7;
 
     /**
-     * Weight, about {@code 1 − uneven … 1 + uneven}, of a wave's dust at (x, z) m from the point under the burst: mean 1 over the ground,
+     * Weight, {@code 1 − uneven … 1 + uneven}, of a wave's dust at (x, z) m from the point under the burst: mean 1 over the ground,
      * so a wave's total holds to a few per cent. presentation: loose soil lies in patches, the world's blocks do not say where.
      */
     public static double ground(double uneven, long seed, double x, double z) {
         double r = Math.max(Math.hypot(x, z), 1e-6), patch = noise(seed, x / PATCH, 0.5, z / PATCH), streak = noise(seed + 1, x / r * STREAKS, 0.5, z / r * STREAKS);
-        return 1 + uneven * 2 * (patch + streak - 1);
+        return 1 + uneven * (patch + streak - 1);
     }
 
     /** Value noise 0…1, smooth between the lattice's points. */

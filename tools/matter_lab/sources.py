@@ -31,7 +31,7 @@ def weight(uneven,seed,d):
     if uneven<=0: return 1.
     s=np.clip((.65*noise(seed,d*1.6)+.35*noise(seed+1,d*3.7)-.2)/.6,0,1); return 1+uneven*(3*s*s-1)
 def ground(uneven,seed,x,z):
-    r=np.maximum(np.hypot(x,z),1e-6); p=lambda a,b:np.stack([a,np.full_like(a,.5),b],-1); return 1+uneven*2*(noise(seed,p(x/9,z/9))+noise(seed+1,p(x/r*7,z/r*7))-1)
+    r=np.maximum(np.hypot(x,z),1e-6); p=lambda a,b:np.stack([a,np.full_like(a,.5),b],-1); return 1+uneven*(noise(seed,p(x/9,z/9))+noise(seed+1,p(x/r*7,z/r*7))-1)
 class Emitter:
     def __init__(s,e): s.total=np.array(e['total']); s.keys=np.array(e['keys']); s.kind=e['kind']; s.uneven=e['uneven']; s.seed=e['seed']
     def share(s,t): return np.interp(t,s.keys[:,0],s.keys[:,1])
@@ -76,7 +76,7 @@ def deposit(case,at,emitters=True):
                 for k in range(3):
                     q=w*(a[PX+k]+(a[OUTWARD]*u[...,k] if k!=1 else 0)); U[sl][...,k]+=q/2; b=list(sl); b[2-k]=slice(sl[2-k].start+1,sl[2-k].stop+1); U[tuple(b)][...,k]+=q/2
         if t<case.wave.arrival[-1]+case.wave.duration[-1]:
-            x,z=np.meshgrid((np.arange(n[0])+.5)*h-at[0],(np.arange(n[2])+.5)*h-at[2]); r=np.hypot(x,z); f,co=(v*ground(.6,11,x,z) for v in case.wave.lifted(r,t,t+dt))
+            x,z=np.meshgrid((np.arange(n[0])+.5)*h-at[0],(np.arange(n[2])+.5)*h-at[2]); r=np.hypot(x,z); f,co=(v*ground(.9,11,x,z) for v in case.wave.lifted(r,t,t+dt))
             if f.any():
                 top=np.interp(r,case.wave.r,case.wave.top); j=soil_top(sim); y=np.arange(n[1])[None,:,None]-j[:,None,:]
                 w=np.clip(np.maximum(top,h)[:,None,:]/h-y,0,1)*(y>=0); w/=np.maximum(w.sum(1,keepdims=True),1e-9)*h; S[...,1]+=w*f[:,None,:]; S[...,2]+=w*co[:,None,:]
