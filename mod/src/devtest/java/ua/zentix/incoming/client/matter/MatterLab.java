@@ -28,11 +28,22 @@ import java.util.Locale;
  * Arguments: scene, output folder, key=value settings.
  */
 public final class MatterLab {
-    static final float[] SUN = norm(.45f, .72f, -.53f);
+    /** Direction to the light, its light and the sky's, the horizon, exposure. */
+    enum Light {
+        DAY(.45f, .72f, -.53f, new float[]{3.4f, 3.1f, 2.6f}, new float[]{.42f, .52f, .68f}, new float[]{.57f, .62f, .71f}, 1.15f),
+        BACK(.35f, .55f, .75f, new float[]{3.4f, 3.1f, 2.6f}, new float[]{.42f, .52f, .68f}, new float[]{.57f, .62f, .71f}, 1.15f),
+        DULL(.1f, .98f, -.1f, new float[]{.2f, .2f, .2f}, new float[]{.8f, .84f, .9f}, new float[]{.9f, .93f, .97f}, 1.1f),
+        LOW(.93f, .12f, .25f, new float[]{2.6f, 1.45f, .62f}, new float[]{.25f, .3f, .42f}, new float[]{.62f, .45f, .33f}, 1.5f),
+        NIGHT(-.4f, .6f, .5f, new float[]{.035f, .042f, .055f}, new float[]{.012f, .016f, .024f}, new float[]{.012f, .015f, .022f}, 9f);
+        final float[] to, sun, sky, horizon; final float exposure;
+        Light(float x, float y, float z, float[] sun, float[] sky, float[] horizon, float exposure) { to = norm(x, y, z); this.sun = sun; this.sky = sky; this.horizon = horizon; this.exposure = exposure; }
+    }
+
     static float[] norm(float x, float y, float z) { float l = (float) Math.sqrt(x * x + y * y + z * z); return new float[]{x / l, y / l, z / l}; }
 
     final MatterEngine engine; final LabWorld world; final File out;
-    int width = 960, height = 540, program, colour, dist, matter, depth, image, blocks;
+    int width = 960, height = 540, program, colour, dist, image, blocks, frames = 8;
+    MatterPicture.Screen screen; Light light = Light.DAY; MatterPicture.Ball ball;
     final List<BufferedImage> sheet = new ArrayList<>();
 
     MatterLab(LabWorld world, int slots, File out) throws Exception {
@@ -57,25 +68,42 @@ public final class MatterLab {
         GL11C.glTexParameteri(GL11C.GL_TEXTURE_2D, GL11C.GL_TEXTURE_MIN_FILTER, GL11C.GL_LINEAR); GL11C.glTexParameteri(GL11C.GL_TEXTURE_2D, GL11C.GL_TEXTURE_MAG_FILTER, GL11C.GL_LINEAR); return t;
     }
 
+    /** Eye, point it looks at, field of view: a still picture gathered over {@link #frames}. */
     BufferedImage shoot(float ex, float ey, float ez, float tx, float ty, float tz, float fov) {
-        if (colour == 0) { colour = picture(GL30C.GL_RGBA16F, width, height); dist = picture(GL30C.GL_R32F, width, height); matter = picture(GL30C.GL_RGBA16F, width / 2, height / 2); depth = picture(GL30C.GL_R32F, width / 2, height / 2); image = picture(GL11C.GL_RGBA8, width, height); }
-        Matrix4f rays = new Matrix4f().perspective((float) Math.toRadians(fov), (float) width / height, .1f, 1000).mul(new Matrix4f().lookAlong(tx - ex, ty - ey, tz - ez, 0, 1, 0)).invert();
-        float[] r = rays.get(new float[16]), sunLight = {3.4f, 3.1f, 2.6f}, sky = {.42f, .52f, .68f};
-        scene(0, ex, ey, ez, r, sunLight, sky);
-        engine.shine(SUN[0], SUN[1], SUN[2]);
-        engine.draw(new MatterEngine.View(width / 2, height / 2, ex, ey, ez, r, (float) (2 * Math.tan(Math.toRadians(fov / 2)) / (height / 2.)), SUN, sunLight, sky, new float[]{.62f, .53f, .42f}, 0), dist, matter, depth);
-        scene(1, ex, ey, ez, r, sunLight, sky);
+        screen().forget(); BufferedImage i = null;
+        float[] none = null; for (int k = 0; k < frames; k++) i = frame(new float[]{ex, ey, ez, tx, ty, tz, fov}, k == 0 ? none : new float[]{ex, ey, ez, tx, ty, tz, fov}, k, 1 / 60f, k == frames - 1);
+        sheet.add(i); return i;
+    }
+
+    MatterPicture.Screen screen() {
+        if (screen == null) { colour = picture(GL30C.GL_RGBA16F, width, height); dist = picture(GL30C.GL_R32F, width, height); image = picture(GL11C.GL_RGBA8, width, height); screen = new MatterPicture.Screen(width, height); }
+        return screen;
+    }
+
+    private Matrix4f clip(float[] c) { return new Matrix4f().perspective((float) Math.toRadians(c[6]), (float) width / height, .1f, 1000).mul(new Matrix4f().lookAlong(c[3] - c[0], c[4] - c[1], c[5] - c[2], 0, 1, 0)); }
+
+    /** One frame of a camera (eye, target, field of view) after the camera {@code was}; the picture only if asked for. */
+    BufferedImage frame(float[] c, float[] was, int n, float seconds, boolean read) {
+        screen(); float ex = c[0], ey = c[1], ez = c[2];
+        float[] r = clip(c).invert().get(new float[16]), before = was == null ? null : clip(was).translate(c[0] - was[0], c[1] - was[1], c[2] - was[2]).get(new float[16]);
+        scene(0, ex, ey, ez, r);
+        if (was == null) engine.picture.shine(light.to[0], light.to[1], light.to[2], ball == null ? List.of() : List.of(ball));
+        engine.picture.draw(new MatterPicture.View(ex, ey, ez, r, before, (float) (2 * Math.tan(Math.toRadians(c[6] / 2)) / (height / 2.)), light.sun, light.sky, new float[]{.62f, .5f, .37f},
+                new float[]{1e-4f, 2e-5f, 0, 1 / 1200f}, light.horizon, seconds, n), dist, screen);
+        if (!read) return null;
+        scene(1, ex, ey, ez, r);
         ByteBuffer b = BufferUtils.createByteBuffer(width * height * 4); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, image); GL11C.glPixelStorei(GL11C.GL_PACK_ALIGNMENT, 1);
         GL11C.glGetTexImage(GL11C.GL_TEXTURE_2D, 0, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, b);
         BufferedImage i = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
         for (int y = 0; y < height; y++) for (int x = 0; x < width; x++) { int k = (x + (height - 1 - y) * width) * 4; i.setRGB(x, y, (b.get(k) & 255) << 16 | (b.get(k + 1) & 255) << 8 | b.get(k + 2) & 255); }
-        sheet.add(i); return i;
+        return i;
     }
 
-    private void scene(int pass, float ex, float ey, float ez, float[] rays, float[] sun, float[] sky) {
-        GL20C.glUseProgram(program); GL20C.glUniform1i(at("PASS"), pass); GL20C.glUniform3f(at("EYE"), ex, ey, ez); GL20C.glUniform3fv(at("SUN"), SUN); GL20C.glUniform3fv(at("SUNC"), sun); GL20C.glUniform3fv(at("SKYC"), sky);
+    private void scene(int pass, float ex, float ey, float ez, float[] rays) {
+        GL20C.glUseProgram(program); GL20C.glUniform1i(at("PASS"), pass); GL20C.glUniform3f(at("EYE"), ex, ey, ez); GL20C.glUniform3fv(at("SUN"), light.to); GL20C.glUniform3fv(at("SUNC"), light.sun); GL20C.glUniform3fv(at("SKYC"), light.sky); GL20C.glUniform3fv(at("HOR"), light.horizon); GL20C.glUniform1f(at("EXPO"), light.exposure);
+        if (ball != null) { GL20C.glUniform4f(at("BALL"), ball.x(), ball.y(), ball.z(), ball.radius()); GL20C.glUniform3f(at("BALLC"), ball.r(), ball.g(), ball.b()); } else GL20C.glUniform4f(at("BALL"), 0, 0, 0, 0);
         GL20C.glUniform3f(at("LO"), world.x0, world.floor, world.z0); GL20C.glUniformMatrix4fv(at("RAYS"), false, rays); GL20C.glUniform4f(at("PIX"), width, height, 0, 0);
-        MatterGl.read(0, blocks); GL13C.glActiveTexture(GL13C.GL_TEXTURE1); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, matter);
+        MatterGl.read(0, blocks); GL13C.glActiveTexture(GL13C.GL_TEXTURE1); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, screen.picture); GL13C.glActiveTexture(GL13C.GL_TEXTURE2); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, screen.shadow);
         GL42C.glBindImageTexture(0, colour, 0, false, 0, GL15C.GL_READ_WRITE, GL30C.GL_RGBA16F); GL42C.glBindImageTexture(1, dist, 0, false, 0, GL15C.GL_READ_WRITE, GL30C.GL_R32F); GL42C.glBindImageTexture(2, image, 0, false, 0, GL15C.GL_WRITE_ONLY, GL11C.GL_RGBA8);
         GL43C.glDispatchCompute((width + 7) / 8, (height + 7) / 8, 1); GL42C.glMemoryBarrier(GL42C.GL_ALL_BARRIER_BITS);
     }
@@ -83,7 +111,7 @@ public final class MatterLab {
     private int at(String u) { return GL20C.glGetUniformLocation(program, u); }
 
     void save(String name, int across) throws Exception {
-        int rows = (sheet.size() + across - 1) / across; BufferedImage s = new BufferedImage(width * across, height * rows, BufferedImage.TYPE_INT_RGB);
+        int rows = (sheet.size() + across - 1) / across; across = Math.min(across, sheet.size()); BufferedImage s = new BufferedImage(width * across, height * rows, BufferedImage.TYPE_INT_RGB);
         for (int i = 0; i < sheet.size(); i++) s.getGraphics().drawImage(sheet.get(i), i % across * width, i / across * height, null);
         ImageIO.write(s, "jpg", new File(out, name + ".jpg")); 
     }
@@ -99,6 +127,7 @@ public final class MatterLab {
         System.out.println(GL11C.glGetString(GL11C.GL_RENDERER));
         File out = new File(args[1]); out.mkdirs();
         java.util.Map<String, String> set = new java.util.HashMap<>(); for (int i = 2; i < args.length; i++) set.put(args[i].split("=")[0], args[i].split("=")[1]);
-        LabScenes.run(args[0], out, set);
+        if (set.containsKey("count")) MatterPicture.defines = new String[]{"COUNT"};
+        if (args[0].equals("view")) LabScenes.view(out, set); else LabScenes.run(args[0], out, set);
     }
 }

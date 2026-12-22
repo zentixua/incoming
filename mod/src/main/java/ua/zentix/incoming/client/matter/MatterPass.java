@@ -21,6 +21,7 @@ import ua.zentix.incoming.client.far.FarView;
 import ua.zentix.incoming.client.nuclear.NukePall;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 
 /** The matter engine's pass in the effects layer: steps it to the frame, marches it at half resolution, lays it over the frame. */
@@ -28,8 +29,14 @@ public final class MatterPass {
     private MatterPass() {}
 
     private static boolean failed;
-    private static int composite, vao, colour, depth, width, height, frame;
-    private static long second;
+    private static int composite, vao, frame;
+    private static long second, last;
+    private static MatterPicture.Screen screen;
+    /** Last frame's camera: its projection and its eye. */
+    private static final Matrix4f was = new Matrix4f();
+    private static Vec3 wasEye;
+    /** 3D, buffer and image units the engine binds. */
+    private static final int VOLUMES = 11, FLATS = 4, IMAGES = 3, BUFFERS = 7;
 
     public static boolean wants() { return !failed && MatterGame.wants(); }
 
@@ -38,9 +45,8 @@ public final class MatterPass {
         if (failed || scene < 0) return;
         if (!GL.getCapabilities().OpenGL43) { failed = true; Incoming.LOG.warn("[matter] needs OpenGL 4.3"); return; }
         int unit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE), program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM), unpack = GL11.glGetInteger(GL11.GL_UNPACK_ALIGNMENT);
-        GL13.glActiveTexture(GL13.GL_TEXTURE0); int flat = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-        int[] volumes = new int[8];
-        for (int i = 0; i < 8; i++) { GL13.glActiveTexture(GL13.GL_TEXTURE0 + i); volumes[i] = GL11.glGetInteger(GL12.GL_TEXTURE_BINDING_3D); }
+        int[] volumes = new int[VOLUMES], flats = new int[FLATS];
+        for (int i = 0; i < VOLUMES; i++) { GL13.glActiveTexture(GL13.GL_TEXTURE0 + i); volumes[i] = GL11.glGetInteger(GL12.GL_TEXTURE_BINDING_3D); if (i < FLATS) flats[i] = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D); }
         int[] skip = {GL11.glGetInteger(GL11.GL_UNPACK_ROW_LENGTH), GL11.glGetInteger(GL11.GL_UNPACK_SKIP_ROWS), GL11.glGetInteger(GL11.GL_UNPACK_SKIP_PIXELS), GL11.glGetInteger(GL12.GL_UNPACK_IMAGE_HEIGHT), GL11.glGetInteger(GL12.GL_UNPACK_SKIP_IMAGES)};
         int[] names = {GL11.GL_UNPACK_ROW_LENGTH, GL11.GL_UNPACK_SKIP_ROWS, GL11.GL_UNPACK_SKIP_PIXELS, GL12.GL_UNPACK_IMAGE_HEIGHT, GL12.GL_UNPACK_SKIP_IMAGES};
         for (int n : names) GL11.glPixelStorei(n, 0);
@@ -50,48 +56,41 @@ public final class MatterPass {
             MatterEngine e = MatterGame.engine;
             if (e == null || e.bricksInUse() == 0) return;
             var target = Minecraft.getInstance().getMainRenderTarget();
-            targets(Math.max(1, target.width / 2), Math.max(1, target.height / 2));
+            if (screen == null || screen.width != target.width || screen.height != target.height) { if (screen != null) screen.close(); screen = new MatterPicture.Screen(target.width, target.height); }
             float[] sun = new float[6], sky = new float[3]; NukePall.sun(level, eye, partial, sun);
             Vector3f s = FarView.sky(Minecraft.getInstance().gameRenderer.lightTexture(), level, partial, new Vector3f());
             for (int c = 0; c < 3; c++) { float lin = (float) Math.pow(Math.max(s.get(c), 0), 2.2); sky[c] = Math.max(lin - sun[3 + c] * Math.max(sun[1], 0), .1f * lin); }
             Vector3f way = new Vector3f(sun[0], sun[1], 0).normalize(); Matrix4f rays = new Matrix4f(viewProjection).invert();
-            e.shine(way.x, way.y, way.z);
-            Vector3f a = ray(rays, 0, 0), b = ray(rays, 0, 1f / height * 2);
-            e.draw(new MatterEngine.View(width, height, (float) (eye.x - MatterGame.originX), (float) eye.y, (float) (eye.z - MatterGame.originZ), rays.get(new float[16]), a.angle(b),
-                    new float[]{way.x, way.y, way.z}, new float[]{sun[3] * 1.6f, sun[4] * 1.6f, sun[5] * 1.6f}, sky, new float[]{.42f, .34f, .25f}, frame++ & 1023), scene, colour, depth);
+            e.picture.shine(way.x, way.y, way.z, List.of());
+            Vector3f a = ray(rays, 0, 0), b = ray(rays, 0, 4f / screen.height);
+            // a jump of the eye leaves nothing of the past to use
+            if (wasEye != null && wasEye.distanceToSqr(eye) > 64) wasEye = null;
+            float[] before = wasEye == null ? null : was.translate((float) (eye.x - wasEye.x), (float) (eye.y - wasEye.y), (float) (eye.z - wasEye.z)).get(new float[16]);
+            long time = System.nanoTime(); float seconds = Math.clamp((time - last) / 1e9f, 0, 1); last = time;
+            e.picture.draw(new MatterPicture.View((float) (eye.x - MatterGame.originX), (float) eye.y, (float) (eye.z - MatterGame.originZ), rays.get(new float[16]), before, a.angle(b),
+                    new float[]{sun[3] * 1.6f, sun[4] * 1.6f, sun[5] * 1.6f}, sky, new float[]{.62f, .5f, .37f}, new float[]{1e-4f, 2e-5f, 0, 1 / 1200f}, sky, seconds, frame++ & 1023), scene, screen);
+            was.set(viewProjection); wasEye = eye;
             GL42.glMemoryBarrier(GL42.GL_TEXTURE_FETCH_BARRIER_BIT);
             lay();
             tell(e);
         } catch (RuntimeException x) {
             failed = true; Incoming.LOG.error("[matter] off", x);
         } finally {
-            for (int i = 0; i < 8; i++) { GL13.glActiveTexture(GL13.GL_TEXTURE0 + i); GL11.glBindTexture(GL12.GL_TEXTURE_3D, volumes[i]); GL42.glBindImageTexture(i, 0, 0, false, 0, GL15.GL_READ_ONLY, GL30.GL_RGBA16F); }
-            GL13.glActiveTexture(GL13.GL_TEXTURE0); GL11.glBindTexture(GL11.GL_TEXTURE_2D, flat); GL13.glActiveTexture(unit);
+            for (int i = 0; i < VOLUMES; i++) { GL13.glActiveTexture(GL13.GL_TEXTURE0 + i); GL11.glBindTexture(GL12.GL_TEXTURE_3D, volumes[i]); if (i < FLATS) GL11.glBindTexture(GL11.GL_TEXTURE_2D, flats[i]); }
+            for (int i = 0; i < IMAGES; i++) GL42.glBindImageTexture(i, 0, 0, false, 0, GL15.GL_READ_ONLY, GL30.GL_RGBA16F);
+            GL13.glActiveTexture(unit);
             GL20.glUseProgram(program); GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, unpack); for (int i = 0; i < names.length; i++) GL11.glPixelStorei(names[i], skip[i]);
             GL15.glBindBuffer(org.lwjgl.opengl.GL21.GL_PIXEL_UNPACK_BUFFER, buffer);
-            for (int i = 0; i < 4; i++) GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, i, 0);
+            for (int i = 0; i < BUFFERS; i++) GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, i, 0);
         }
     }
 
     private static Vector3f ray(Matrix4f m, float x, float y) { return m.transformProject(new Vector3f(x, y, 1)).normalize(); }
 
-    private static void targets(int w, int h) {
-        if (w == width && h == height) return;
-        if (colour != 0) { GL11.glDeleteTextures(colour); GL11.glDeleteTextures(depth); }
-        width = w; height = h; colour = flat(GL30.GL_RGBA16F); depth = flat(GL30.GL_R32F);
-    }
-
-    private static int flat(int format) {
-        int t = GL11.glGenTextures(); GL11.glBindTexture(GL11.GL_TEXTURE_2D, t); GL42.glTexStorage2D(GL11.GL_TEXTURE_2D, 1, format, width, height);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR); GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE); GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-        return t;
-    }
-
     private static void lay() {
         if (composite == 0) { composite = MatterGl.picture("lay.vsh", "lay.fsh"); vao = GL30.glGenVertexArrays(); }
         int[] view = new int[4]; GL11.glGetIntegerv(GL11.GL_VIEWPORT, view); var target = Minecraft.getInstance().getMainRenderTarget();
-        GL20.glUseProgram(composite); GL20.glUniform1f(GL20.glGetUniformLocation(composite, "SHOWN"), MatterGame.shown); GL13.glActiveTexture(GL13.GL_TEXTURE0); GL11.glBindTexture(GL11.GL_TEXTURE_2D, colour);
+        GL20.glUseProgram(composite); GL20.glUniform1f(GL20.glGetUniformLocation(composite, "SHOWN"), MatterGame.shown); GL13.glActiveTexture(GL13.GL_TEXTURE0 + 1); GL11.glBindTexture(GL11.GL_TEXTURE_2D, screen.shadow); GL13.glActiveTexture(GL13.GL_TEXTURE0); GL11.glBindTexture(GL11.GL_TEXTURE_2D, screen.picture);
         GlStateManager._glBindVertexArray(vao); GlStateManager._disableDepthTest(); GlStateManager._depthMask(false); GlStateManager._disableCull(); GlStateManager._enableBlend();
         GlStateManager._blendFuncSeparate(GL11.GL_ONE, GL11.GL_SRC_ALPHA, GL11.GL_ZERO, GL11.GL_ONE); GlStateManager._colorMask(true, true, true, false); GlStateManager._viewport(0, 0, target.width, target.height);
         GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);

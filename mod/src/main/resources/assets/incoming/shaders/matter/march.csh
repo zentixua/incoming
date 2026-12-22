@@ -1,62 +1,102 @@
 #include common
 #include page
+#include node
+// The matter as the eye sees it. Default: half the frame's resolution, one jittered ray a pixel. FRONT: a small frustum volume
+// with light and share of the scene seen in front of each depth (front.glsl), for whatever else is drawn among the matter.
+#ifdef FRONT
+layout(local_size_x = 4, local_size_y = 4) in;
+layout(rgba16f, binding = 0) uniform writeonly image3D O;
+#else
 layout(local_size_x = 8, local_size_y = 8) in;
 layout(rgba16f, binding = 0) uniform writeonly image2D O;       // light in front of the scene, share of the scene seen
-layout(r32f, binding = 1) uniform writeonly image2D OD;         // distance the matter is seen at
+layout(rgba16f, binding = 1) uniform writeonly image2D OD;      // distance the matter is seen at, of the scene; where it was last frame
+#endif
 layout(binding = 0) uniform sampler2D DIST;                     // world distance behind the pixel
-layout(binding = 1) uniform sampler3D A;
 layout(binding = 2) uniform sampler3D S;
-layout(binding = 3) uniform sampler3D LT;
-uniform vec3 EYE, SUN, SUNC, SKYC, DUSTC; uniform mat4 RAYS;    // pixel (0..1) to direction
+layout(binding = 3) uniform sampler3D LIGHT;
+layout(binding = 8) uniform sampler3D GLOW;
+layout(binding = 9) uniform sampler3D FLOW;
+layout(binding = 10) uniform sampler3D TINT;
+layout(std430, binding = 5) readonly buffer Seen { uint seen[]; };
+uniform vec3 EYE, SUN, SUNC, SKYC, DUSTC; uniform mat4 RAYS, PREV;  // -1..1 square to direction; place from the eye to last frame's
 uniform vec4 PIX;                                               // size, angle of a pixel, frame number
-layout(binding = 5) uniform sampler3D C0;                       // carried coordinates, two phases
-layout(binding = 6) uniform sampler3D C1;
-layout(binding = 7) uniform sampler3D NOISE;
-uniform vec4 PHASE;                                             // weight of the second phase, seeds of both, detail on
-vec3 LSZ;
-// Billows below the cell: octaves the cells already resolve, or the pixel cannot, are left out.
-float billow(vec3 x, float cell, float foot) {
-    float n = 0., s = 0., a = 1.;
-    for (float l = 8.; l > .1; l *= .5) {
-        float w = a * smoothstep(5.5, 3., l / cell) * smoothstep(1.5, 3., l / foot); a = l < cell * 5.5 ? a * .62 : 1.;
-        if (w > .01) { vec4 v = textureLod(NOISE, x / (l * 8.) + l * .37, 0.) * 2. - 1.; n += w * (v.x * .8 + v.y * .5); }
-    }
-    return n;
-}
-float shaped(float e, float m, float s, float n) {              // the same matter with an edge the noise breaks
-    float q = clamp(e / max(m, 1e-6), 0., 1.);
-    return mix(e, m * smoothstep(.18, .82, q + n * .42 * (1. - .55 * q)), s);
-}
+uniform vec4 JIT;                                               // place of the ray in its pixel, seconds since the last frame
+uniform float AGE[8];                                           // seconds since each level was solved
+uniform vec4 AIR, AIRC;                                         // air: haze, clean, weather 1/m, 1/height of haze; its light
+#ifdef COUNT
+layout(std430, binding = 7) buffer Count { uint cnt[8]; };
+uint reads = 0u;
+#define READ(n) reads += uint(n)
+#else
+#define READ(n)
+#endif
+#include detail
+float along(float x) { if (abs(x) < 1e-4) return 1. - .5 * x; return (1. - exp(-x)) / x; }
 void main() {
-    ivec2 q = ivec2(gl_GlobalInvocationID); if (any(greaterThanEqual(vec2(q), PIX.xy))) return;
-    vec2 uv = (vec2(q) + .5) / PIX.xy; vec4 r = RAYS * vec4(uv * 2. - 1., 1., 1.); vec3 d = normalize(r.xyz / r.w);
-    float end = min(textureLod(DIST, uv, 0.).x, 12000.); LSZ = SZ / 18. * 10.;
+    ivec2 q = ivec2(gl_GlobalInvocationID.xy); if (any(greaterThanEqual(vec2(q), PIX.xy))) return;
+    vec2 uv = (vec2(q) + .5 + JIT.xy) / PIX.xy; vec4 r = RAYS * vec4(uv * 2. - 1., 1., 1.); vec3 d = normalize(r.xyz / r.w);
     d += vec3(equal(d, vec3(0))) * 1e-6; vec3 inv = 1. / d;
-    float j = fract(52.9829189 * fract(dot(vec2(q) + 5.588238 * PIX.w, vec2(.06711056, .00583715)))), t = 0., T = 1., ct = dot(d, SUN), md = 0., mw = 0.; vec3 C = vec3(0);
-    float carry = j;
-    for (int n = 0; n < 220 && t < end && T > .01; n++) {
-        vec3 p = EYE + d * (t + 1e-3); int L = clamp(int(floor(log2(max(t * PIX.z * 2., .5) * 2.))), 0, 7), b = -1, l = L;
-        for (; l < 8; l++) { b = brickAt(l, p); if (b >= 0) break; }
+#ifdef FRONT
+    float end = 4000., j = .5; int slice = 0;
+#else
+    ivec2 full = textureSize(DIST, 0); float end = min(texelFetch(DIST, clamp(ivec2(uv * vec2(full)), ivec2(0), full - 1), 0).x, 12000.);
+    float j = fract(52.9829189 * fract(dot(vec2(q) + 5.588238 * mod(PIX.w, 64.), vec2(.06711056, .00583715))));
+#endif
+    float t = 0., T = 1., ct = dot(d, SUN), md = 0., mw = 0., carry = j; vec3 C = vec3(0), mv = vec3(0);
+    vec4 ph; { float g = .62; for (int o = 0; o < 4; o++) { ph[o] = mix((1. - g * g) / pow(1. + g * g - 2. * g * ct, 1.5), .91 / pow(1.09 + .6 * ct, 1.5), .4) * .25; g *= .5; } }
+    for (int n = 0; n < 260 && t < end && T > .008; n++) {
+        vec3 p = EYE + d * (t + 1e-3); int L = clamp(int(floor(log2(max(t * PIX.z, .25) * 4.) + j - .5)), 0, 7), b = -1, l = L;
+        for (; l < 8; l++) { b = brickAt(l, p); READ(1); if (b >= 0) break; }
         l = min(l, 7);
-        vec3 bs = CELL[l] * 16., lo = floor(p / bs) * bs, ex = (mix(lo, lo + bs, greaterThan(d, vec3(0))) - EYE) * inv; float te = min(min(ex.x, min(ex.y, ex.z)), end);
+        vec3 bs = CELL[l] * 16.; if (b >= 0) bs *= .5;           // eighths of a brick, by what they hold
+        vec3 lo = floor(p / bs), ex = ((lo + step(0., d)) * bs - EYE) * inv; float te = min(min(ex.x, min(ex.y, ex.z)), end);
+        if (b >= 0) { ivec3 o = ivec3(lo) - br[b].org.xyz * 2; if (uintBitsToFloat(seen[b * 8 + o.x + 2 * o.y + 4 * o.z]) * CELL[l].x < 2e-5) b = -1; }
         if (b < 0) { t = max(te, t + 1e-2) + 1e-3; continue; }
-        float st = CELL[l].x * .7; float s = t + st * carry;
-        for (; s < te && T > .01; s += st) {
-            vec3 x = EYE + d * s; vec3 at = atlas(b, x); vec4 v = textureLod(S, at, 0.); float e = v.x + v.y + v.z; if (e < 1e-5) continue;
-            vec3 lc = (vec3(br[b].base.xyz / 18 * 10) + .5 + ((x / CELL[l] - vec3(br[b].org.xyz) * 16.) + 1.) * .5) / LSZ; vec4 li = textureLod(LT, lc, 0.);
-            float fine = li.w * PHASE.w;
-            if (fine > .01) {
-                float foot = s * PIX.z * 2.; vec3 x0 = x + textureLod(C0, lc, 0.).xyz + PHASE.y, x1 = x + textureLod(C1, lc, 0.).xyz + PHASE.z, up_ = SUN * CELL[l].x * .8;
-                float n = mix(billow(x0, CELL[l].x, foot), billow(x1, CELL[l].x, foot), PHASE.x), n1 = mix(billow(x0 + up_, CELL[l].x, foot), billow(x1 + up_, CELL[l].x, foot), PHASE.x);
-                vec4 v1 = textureLod(S, atlas(b, x + up_), 0.); float e1 = v1.x + v1.y + v1.z, e2 = shaped(e1, li.z, fine, n1);
-                li.x = max(li.x + (e2 - e1) * CELL[l].x * 1.6, 0.); float e0 = shaped(e, li.z, fine, n); v *= e0 / e; e = e0; if (e < 1e-5) continue;
+        float cell = CELL[l].x, st = cell * .7, s = t + st * carry;
+        for (; s < te && T > .008; s += st) {
+#ifdef FRONT
+            for (; slice < 32 && exp2(float(slice) * 12. / 31.) - 1. < s; slice++) imageStore(O, ivec3(q, slice), vec4(C, T));
+#endif
+            vec3 x = EYE + d * s; int bb = b; vec3 lc = nodeAt(b, x / CELL[l] - vec3(br[b].org.xyz) * 16.), v = vec3(0);
+            if (AGE[l] > 0.) {                                  // between two solutions the matter goes on with its velocity
+                v = textureLod(FLOW, lc, 0.).xyz; READ(1); x -= v * AGE[l]; vec3 c = x / CELL[l] - vec3(br[b].org.xyz) * 16.;
+                if (any(lessThan(c, vec3(-.5))) || any(greaterThan(c, vec3(16.5)))) { bb = finest(l, x); READ(1); if (bb < 0) continue; c = x / CELL[br[bb].org.w] - vec3(br[bb].org.xyz) * 16.; }
+                lc = nodeAt(bb, c);
             }
-            vec3 al = mix(DUSTC, vec3(.16, .15, .145), v.x / e), sc = vec3(0); float a = 1., k = 1., g = .6;
-            for (int o = 0; o < 4; o++) { float ph = mix((1. - g * g) / pow(1. + g * g - 2. * g * ct, 1.5), .91 / pow(1.09 + .6 * ct, 1.5), .4) * .25; sc += a * pow(al, vec3(float(o) + 1.)) * SUNC * ph * exp(-k * li.x); a *= .75; k *= .4; g *= .5; }
-            vec3 ms = al / (1.6 - .6 * al); sc = sc * 1.6 + ms * SKYC * li.y * .85 + ms * vec3(.20, .27, .12) * SUNC * .1 * li.y;
-            float w = T * (1. - exp(-e * st)); C += w * sc; T -= w; md += w * s; mw += w;
+            vec4 a = textureLod(S, atlas(bb, x), 0.); float e = a.x + a.y + a.z; READ(1); if (e * st < 1e-5) continue;
+            vec4 li = textureLod(LIGHT, lc, 0.), gl = textureLod(GLOW, lc, 0.); READ(2);
+#ifndef FRONT
+            vec4 c0 = textureLod(C0, lc, 0.); float k = c0.w * PHASE.w; READ(1);
+            if (k > .02) {
+                vec3 x0 = x + c0.xyz + PHASE.y, x1 = x + textureLod(C1, lc, 0.).xyz + PHASE.z, to = SUN * cell * .9; READ(1);
+                float foot = max(s * PIX.z, .02) * gl.w, cl = cell * gl.w, got = 0., got1 = 0., nz = billow(x0, x1, cl, foot, 0., got), e0 = broken(e, li.z, nz, got, k);
+                if (e0 * st < 1e-5) continue;
+                // the billow's own shade: what the detail adds or takes on the way to the sun
+                vec4 a1 = textureLod(S, atlas(bb, x + to), 0.); float e1 = a1.x + a1.y + a1.z; READ(1);
+                float n1 = billow(x0 + to, x1 + to, cl, foot, cl * .8, got1), more = (broken(e1, li.z, n1, got1, k) - e1) * cell * 1.8;
+                li.x = max(li.x + more, li.x * .25); float pit = max(-nz, 0.) * k * min(li.z * cell, 1.5); li.x += .55 * pit; li.y *= exp(-.25 * max(more, 0.) - .4 * pit); a *= e0 / e; e = e0;
+            }
+#endif
+            vec4 ti = textureLod(TINT, lc, 0.); READ(1);
+            vec3 al = mix(mix(DUSTC, ti.rgb / max(ti.w, 1e-3), smoothstep(0., .2, ti.w)), vec3(.17, .16, .155), a.x / e), sc = vec3(0), ap = al; float am = 1., ex_ = 1.;
+            for (int o = 0; o < 4; o++) { sc += am * ap * ph[o] * exp(-ex_ * li.x); am *= .78; ex_ *= .4; ap *= al; }
+            vec3 ms = al / (1.25 - .25 * al);
+            sc = sc * 1.7 * SUNC + ms * (SKYC * li.y * 1.35 + SUNC * SUN.y * vec3(.20, .19, .14) * .22 * li.w + gl.rgb);
+            float air = exp(-s * (AIR.x * along(d.y * s * AIR.w) + AIR.y + AIR.z)); sc = mix(AIRC.rgb, sc, air);
+            float w = T * (1. - exp(-e * st)); C += w * sc; T -= w; md += w * s; mw += w; mv += w * v;
         }
         carry = (s - te) / st; carry -= floor(carry); t = te + 1e-3;
     }
-    imageStore(O, q, vec4(C, T)); imageStore(OD, q, vec4(mw > 0. ? md / mw : end));
+    if (T < .012) T = 0.;
+#ifdef FRONT
+    for (; slice < 32; slice++) imageStore(O, ivec3(q, slice), vec4(C, T));
+#else
+    if (any(isnan(C)) || any(isinf(C))) { C = vec3(0); T = 1.; mw = 0.; }
+    float at = end; if (mw > 0.) { at = md / mw; mv /= mw; }
+    vec4 was = PREV * vec4(d * at - mv * JIT.z, 1.); vec2 pu = vec2(-9.); if (was.w > 0.) pu = was.xy / was.w * .5 + .5 - JIT.xy / PIX.xy;
+    imageStore(O, q, vec4(C, T)); imageStore(OD, q, vec4(at, end, pu));
+#endif
+#ifdef COUNT
+    atomicAdd(cnt[2], 1u); atomicAdd(cnt[3], reads); if (mw > 0.) { atomicAdd(cnt[4], 1u); atomicAdd(cnt[5], reads); }
+#endif
 }

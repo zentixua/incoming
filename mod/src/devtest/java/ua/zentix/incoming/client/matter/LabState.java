@@ -1,0 +1,72 @@
+package ua.zentix.incoming.client.matter;
+
+import org.lwjgl.BufferUtils;
+import org.lwjgl.opengl.GL11C;
+import org.lwjgl.opengl.GL12C;
+import org.lwjgl.opengl.GL15C;
+import org.lwjgl.opengl.GL30C;
+import org.lwjgl.opengl.GL43C;
+
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.util.zip.Deflater;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.GZIPOutputStream;
+
+/** The engine at one moment in a file: look changes need no new simulation. A loaded state is drawn, never stepped. */
+final class LabState {
+    private LabState() {}
+
+    record Head(String scene, int slots) {}
+    private record Part(int texture, int format, int type, int bytes) {}
+
+    private static Part[] parts(MatterEngine e) {
+        int h = GL30C.GL_HALF_FLOAT, c = GL11C.GL_RGBA;
+        return new Part[]{new Part(e.u, c, h, 8), new Part(e.m, c, h, 8), new Part(e.a, c, GL11C.GL_UNSIGNED_BYTE, 4), new Part(e.page, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_SHORT, 2),
+            new Part(e.picture.carried[0], c, h, 8), new Part(e.picture.carried[1], c, h, 8), new Part(e.picture.carried[2], c, h, 8)};
+    }
+
+    private static int[] size(int t) {
+        GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, t); int[] s = new int[3], w = {GL11C.GL_TEXTURE_WIDTH, GL11C.GL_TEXTURE_HEIGHT, GL12C.GL_TEXTURE_DEPTH};
+        for (int i = 0; i < 3; i++) s[i] = GL11C.glGetTexLevelParameteri(GL12C.GL_TEXTURE_3D, 0, w[i]);
+        return s;
+    }
+
+    static void save(MatterEngine e, String scene, File to) throws IOException {
+        GL11C.glPixelStorei(GL11C.GL_PACK_ALIGNMENT, 1);
+        try (DataOutputStream o = new DataOutputStream(new GZIPOutputStream(new FileOutputStream(to), 1 << 16) {{ def.setLevel(Deflater.BEST_SPEED); }})) {
+            o.writeUTF(scene); o.writeInt(e.grid.slots); o.writeFloat(e.time); o.writeFloat(e.picture.phaseSeed[0]); o.writeFloat(e.picture.phaseSeed[1]); o.writeInt(e.total);
+            for (int v : e.low) o.writeInt(v);
+            for (Brick b : e.grid.at) { o.writeBoolean(b != null); if (b != null) for (int v : new int[]{b.level, b.x, b.y, b.z, b.kids, b.idle}) o.writeInt(v); }
+            for (int b : new int[]{e.bricks, e.lists}) { ByteBuffer d = BufferUtils.createByteBuffer(e.grid.slots * (b == e.bricks ? MatterGrid.WORDS : 1) * 4); GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, b); GL15C.glGetBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, d); write(o, d); }
+            for (Part p : parts(e)) { int[] s = size(p.texture); ByteBuffer d = BufferUtils.createByteBuffer(s[0] * s[1] * s[2] * p.bytes); GL11C.glGetTexImage(GL12C.GL_TEXTURE_3D, 0, p.format, p.type, d); write(o, d); }
+        }
+    }
+
+    private static void write(DataOutputStream o, ByteBuffer d) throws IOException { byte[] b = new byte[d.capacity()]; d.get(0, b); o.write(b); }
+    private static ByteBuffer read(DataInputStream i, int n) throws IOException { byte[] b = new byte[n]; i.readFully(b); ByteBuffer d = BufferUtils.createByteBuffer(n); d.put(0, b); return d; }
+
+    static Head head(File from) throws IOException {
+        try (DataInputStream i = new DataInputStream(new GZIPInputStream(new FileInputStream(from), 1 << 16))) { return new Head(i.readUTF(), i.readInt()); }
+    }
+
+    static void load(MatterEngine e, File from) throws IOException {
+        GL11C.glPixelStorei(GL11C.GL_UNPACK_ALIGNMENT, 1);
+        try (DataInputStream i = new DataInputStream(new GZIPInputStream(new FileInputStream(from), 1 << 16))) {
+            i.readUTF(); if (i.readInt() != e.grid.slots) throw new IOException("made with another number of slots");
+            e.time = i.readFloat(); e.picture.phaseSeed[0] = i.readFloat(); e.picture.phaseSeed[1] = i.readFloat(); e.total = i.readInt();
+            for (int k = 0; k < e.low.length; k++) e.low[k] = i.readInt();
+            for (int s = 0; s < e.grid.slots; s++) {
+                e.grid.at[s] = null; if (!i.readBoolean()) continue;
+                Brick b = new Brick(s, i.readInt(), i.readInt(), i.readInt(), i.readInt(), 0); b.kids = i.readInt(); b.idle = i.readInt(); e.grid.at[s] = b;
+            }
+            for (int b : new int[]{e.bricks, e.lists}) { ByteBuffer d = read(i, e.grid.slots * (b == e.bricks ? MatterGrid.WORDS : 1) * 4); GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, b); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, d); }
+            for (Part p : parts(e)) { int[] s = size(p.texture); ByteBuffer d = read(i, s[0] * s[1] * s[2] * p.bytes); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, p.texture); GL12C.glTexSubImage3D(GL12C.GL_TEXTURE_3D, 0, 0, 0, 0, s[0], s[1], s[2], p.format, p.type, d); }
+        }
+    }
+}
