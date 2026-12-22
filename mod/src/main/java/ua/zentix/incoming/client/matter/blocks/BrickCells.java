@@ -5,7 +5,8 @@ import java.util.Arrays;
 /**
  * Bytes of one brick, 16³ cells with an apron of one (18³), from the units it covers (without Minecraft). Order: x fastest, then
  * y, then z, as a 3D texture takes them; 4 bytes a cell: openness of the −x, −y and −z faces (0 closed to 255 open), share of the
- * cell that is its kept air ({@link CellPyramid}).
+ * cell that is its kept air, odd where the next coarser cell keeps that air too ({@link CellPyramid#air}; not told between the
+ * flat levels: their cells are larger than rooms).
  */
 final class BrickCells {
     static final int SIDE = 18, BYTES = SIDE * SIDE * SIDE * 4;
@@ -103,7 +104,7 @@ final class BrickCells {
                         if (Math.min(x, Math.min(y, z)) < 0 || Math.max(x, Math.max(y, z)) >= SIDE) continue;
                         int to = ((z * SIDE + y) * SIDE + x) * 4;
                         for (int a = 0; a < 3; a++) out[to + a] = (byte) ((i >> a & 1) == 0 ? low[a] : u.through(c, a));
-                        out[to + 3] = (byte) u.at(c, 3);
+                        out[to + 3] = CellPyramid.air((byte) u.at(c, 3), true);    // both halves are in their block's body
                     }
                 }
     }
@@ -139,7 +140,7 @@ final class BrickCells {
                 for (int x = 0; x < SIDE; x++, to += 4) {
                     int c = ((z + 1) * g.ny + y + 1) * g.nx + x + 1;
                     for (int a = 0; a < 3; a++) out[to + a] = share(g.face[a][c]);
-                    out[to + 3] = share(g.air[c]);
+                    out[to + 3] = CellPyramid.air(share(g.air[c]), true);
                 }
     }
 

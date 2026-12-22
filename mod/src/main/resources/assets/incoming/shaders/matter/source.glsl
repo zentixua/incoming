@@ -49,15 +49,21 @@ void gather(float margin) {
     }
     barrier();
 }
-// Share of light between two points by the open air on the way, in steps of about a cell; a cause does not act through a wall.
+// 1 where the straight way between two points crosses open faces only, cell by cell; a cause does not act through a wall, however
+// thin (a shut door is mostly air).
 float sight(int b0, vec3 x, vec3 to) {
-    vec3 h = CELL[br[b0].org.w], d = to - x; float len = length(d / h); int n = int(min(len, 24.)); 
-    for (int i = 1; i < n; i++) {
-        float f = float(i) / float(n);
-        if ((1. - f) * len < 2.) break;                     // the middle itself may lie in the crater's floor
-        vec3 q = (x + d * f) / h - vec3(br[b0].org.xyz) * 16.; int b = b0;
-        if (!locate(b, q)) continue;
-        if (texelFetch(A, tex(b, ivec3(floor(q))), 0).w < .3) return 0.;
+    vec3 h = CELL[br[b0].org.w], o = vec3(br[b0].org.xyz) * 16., g = x / h - o, d = (to - x) / h, one = 1. / max(abs(d), vec3(1e-6)), f = g - floor(g);
+    vec3 t = mix(f, 1. - f, greaterThan(d, vec3(0))) * one; ivec3 q = ivec3(floor(g)), s = ivec3(sign(d)); float len = length(d);
+    for (int i = 0; i < 96; i++) {
+        int a = 2; if (t.x <= t.y && t.x <= t.z) a = 0; else if (t.y <= t.z) a = 1;
+        if (t[a] >= 1. || (1. - t[a]) * len < 2.) break;    // the middle itself may lie in the crater's floor
+        ivec3 up_ = q; q[a] += s[a]; t[a] += one[a]; if (s[a] > 0) up_ = q;
+        int b = b0; vec3 p = vec3(up_) + .5;
+        if (!locate(b, p)) continue;
+        ivec3 n = ivec3(floor(p));
+        // where the cells are coarser, only their own sides are faces
+        if (b != b0 && abs(float(br[b].org[a] * 16 + n[a]) * CELL[br[b].org.w][a] - (o[a] + float(up_[a])) * h[a]) > .01) continue;
+        if (texelFetch(A, tex(b, n), 0)[a] <= 0.) return 0.;
     }
     return 1.;
 }
