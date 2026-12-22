@@ -8,7 +8,6 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import net.minecraft.world.level.material.MapColor;
@@ -17,6 +16,7 @@ import ua.zentix.incoming.client.far.GroundChanges;
 import ua.zentix.incoming.client.matter.blocks.ClientGas;
 import ua.zentix.incoming.client.matter.blocks.GasBricks;
 import ua.zentix.incoming.client.matter.source.Ground;
+import ua.zentix.incoming.util.Terrain;
 import ua.zentix.incoming.warhead.GroundMaterial;
 
 import java.nio.ByteBuffer;
@@ -71,7 +71,7 @@ final class GameBlocks implements MatterBlocks {
 
     private int top(int x, int z) {
         LevelChunk c = chunk(x >> 4, z >> 4);
-        if (c != null) return c.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x & 15, z & 15) + 1;
+        if (c != null) return Terrain.dustTop(c, x, z) + 1;
         long at = ChunkPos.asLong(x >> 4, z >> 4); int[] g = far.get(at);
         if (g == null) far.put(at, g = ClientGas.ground(level, x >> 4, z >> 4));
         return g[(z & 15) >> 2 << 2 | (x & 15) >> 2];
