@@ -16,7 +16,7 @@ void main() {
             vec2 d = x.xz - WAVE.xy; float r = length(d) + 1e-3, y = (r - WAVE.z) / WAVE.w;
             if (abs(y) < 3.) {
                 float hs = aboveGround(bi, c, h.y);
-                float n = .35 + 2.6 * vn(vec3(normalize(d) * 9., r * .12)) * vn(vec3(x.xz * .35, 7.));
+                float n = .35 + 2.6 * vn(vec3(d / r * 9., r * .12)) * vn(vec3(x.xz * .35, 7.));
                 s.yz += DT * WAVQ.x * exp(-y * y - hs / WAVQ.z) * n * vec2(1. - WAVQ.w, WAVQ.w);
             }
         }

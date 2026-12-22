@@ -13,6 +13,8 @@ import java.nio.ByteBuffer;
 final class GameBlocks implements MatterBlocks {
     ClientLevel level;
     int originX, originZ;
+    /** Ground where no chunk is loaded: that of the last strike. */
+    int ground;
     private final BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
     private LevelChunk chunk;
     private int chunkX = Integer.MIN_VALUE, chunkZ;
@@ -24,12 +26,12 @@ final class GameBlocks implements MatterBlocks {
 
     private int top(int x, int z) {
         LevelChunk c = chunk(x >> 4, z >> 4);
-        return c == null ? ua.zentix.incoming.util.Terrain.sea(level) : c.getHeight(Heightmap.Types.WORLD_SURFACE, x & 15, z & 15) + 1;
+        return c == null ? ground : c.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x & 15, z & 15) + 1;
     }
 
     private boolean full(int x, int y, int z) {
         LevelChunk c = chunk(x >> 4, z >> 4);
-        if (c == null) return y < ua.zentix.incoming.util.Terrain.sea(level);
+        if (c == null) return y < ground;
         if (y >= level.getMaxBuildHeight()) return false;
         if (y < level.getMinBuildHeight()) return true;
         LevelChunkSection s = c.getSection(c.getSectionIndex(y));

@@ -103,6 +103,6 @@ public final class MatterPass {
         long now = System.nanoTime();
         if (now - second < 1_000_000_000L) return;
         second = now;
-        Incoming.LOG.info(String.format(Locale.ROOT, "[matter] t=%.2f bricks=%d %s matter=%.0f/%.0f/%.0f top=%.0f divergence=%.2f", e.time(), e.bricksInUse(), Arrays.toString(e.bricksByLevel()), e.totals[0], e.totals[1], e.totals[2], e.top, e.worstDivergence));
+        Incoming.LOG.info(String.format(Locale.ROOT, "[matter] t=%.2f bricks=%d %s matter=%.0f/%.0f/%.0f top=%.0f divergence=%.2f speed=%.0f broken=%d wind=%.1f/%.1f", e.time(), e.bricksInUse(), Arrays.toString(e.bricksByLevel()), e.totals[0], e.totals[1], e.totals[2], e.top, e.worstDivergence, e.topSpeed, e.broken, e.law.windX, e.law.windZ));
     }
 }

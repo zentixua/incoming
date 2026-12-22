@@ -22,19 +22,22 @@ public final class MatterGame {
     static final float STEP = .05f;
     /** Steps a frame may take before the clock lets the past go. */
     private static final int MOST = 3;
+    /** Checks: every step is taken and waited for, however slow the frame. */
+    private static final boolean EXACT = Boolean.getBoolean("incoming.matter.exact");
 
     private record Strike(double x, double y, double z, double ground, double kg, long born) {}
 
     private static final List<Strike> STRIKES = new ArrayList<>();
     static @Nullable MatterEngine engine;
     private static @Nullable GameBlocks blocks;
+    private static int last;
     static int originX, originZ;
     /** Air clock at the engine's time 0, s. */
     private static double start;
 
     /** A charge of {@code kg} at the point, the ground under it at {@code ground}. */
     public static void strike(Vec3 at, double ground, double kg) {
-        if (ON && kg > 0) STRIKES.add(new Strike(at.x, at.y, at.z, ground, kg, BlastTime.ticks()));
+        if (ON && kg > 0) { if (blocks != null) blocks.ground = (int) Math.floor(ground); last = (int) Math.floor(ground); STRIKES.add(new Strike(at.x, at.y, at.z, ground, kg, BlastTime.ticks())); }
     }
 
     public static void reset() {
@@ -49,7 +52,7 @@ public final class MatterGame {
         double now = TickTime.at(BlastTime.ticks(), partial) / 20;
         if (engine == null || engine.bricksInUse() == 0) {
             originX = (int) Math.floor(eye.x / 1024) * 1024; originZ = (int) Math.floor(eye.z / 1024) * 1024;
-            if (engine == null) { blocks = new GameBlocks(); engine = new MatterEngine(Integer.getInteger("incoming.matter.bricks", 512), blocks); }
+            if (engine == null) { blocks = new GameBlocks(); blocks.ground = last; engine = new MatterEngine(Integer.getInteger("incoming.matter.bricks", 512), blocks); engine.wait = EXACT; }
             start = STRIKES.isEmpty() ? now : Math.min(now, STRIKES.getFirst().born / 20.) ; start -= engine.time();
         }
         blocks.level = level; blocks.originX = originX; blocks.originZ = originZ;
@@ -57,7 +60,7 @@ public final class MatterGame {
         engine.law.windX = (float) (w.x() * w.speed() * .45); engine.law.windZ = (float) (w.z() * w.speed() * .45);
         engine.eye((float) (eye.x - originX), (float) eye.y, (float) (eye.z - originZ));
         if (now - start - engine.time() > 30) start = now - engine.time() - STEP;
-        for (int k = 0; k < MOST && start + engine.time() + STEP <= now + 1e-6; k++) {
+        for (int k = 0; (EXACT || k < MOST) && start + engine.time() + STEP <= now + 1e-6; k++) {
             List<MatterSource> in = new ArrayList<>(); List<float[]> waves = new ArrayList<>(); double t = start + engine.time();
             for (Strike s : STRIKES) {
                 float age = (float) (t - s.born / 20.);

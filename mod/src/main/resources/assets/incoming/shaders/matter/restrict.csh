@@ -25,11 +25,11 @@ void main() {
             int f = b; ivec3 q = k;
             if (f < 0) { ivec3 e = ivec3(0); e[a] = 1; f = kid(c - e, q, r); if (f < 0) continue; any_ = true; q[a] += n[a]; }
             if (op[a] <= 0.) { s[a] = 0.; continue; }
-            float v = 0., w = 0.; int i1 = (a + 1) % 3, i2 = (a + 2) % 3;
+            float v = 0., w = 0., g_ = 0.; int i1 = (a + 1) % 3, i2 = (a + 2) % 3;
             for (int i = 0; i < n[i1]; i++) for (int j = 0; j < n[i2]; j++) {
-                ivec3 g = q; g[i1] += i; g[i2] += j; float o = texelFetch(A, tex(f, g), 0)[a]; v += o * texelFetch(T, tex(f, g), 0)[a]; w += 1.;
+                ivec3 g = q; g[i1] += i; g[i2] += j; float o = texelFetch(A, tex(f, g), 0)[a]; v += o * texelFetch(T, tex(f, g), 0)[a]; w += 1.; g_ += o;
             }
-            s[a] = v / (w * op[a]);
+            s[a] = v / max(w * op[a], max(g_, 1e-4));  // never faster than the fine faces, where the levels read the blocks differently
         }
         if (!any_) return;
     }
