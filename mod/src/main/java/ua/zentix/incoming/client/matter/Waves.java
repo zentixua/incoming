@@ -90,14 +90,9 @@ final class Waves {
     /** Sets the pace at which the wave reaches age {@code until} over the {@code dt} s from engine time {@code from}. */
     void steer(Object wave, double from, float dt, double until) { Wave w = (Wave) wave; w.age = w.ageAt(from); w.since = from; w.rate = Math.max((until - w.age) / dt, 0); }
 
-    /** Pieces a step reads ahead of the fronts: a new wave has up to 16, and all at once they hold up a frame. */
-    private static final int EARLY = 2;
-
-    /** Reads the pieces of ground the fronts reach until {@code until}, engine time, and a few of those they reach next. */
+    /** Reads the pieces of ground the fronts reach until {@code until}, engine time. */
     private void read(double until, MatterBlocks ground) {
-        int early = EARLY;
         for (Wave w : waves) while (w.read < w.pieces.size() && w.pieces.get(w.read).from < w.ageAt(until) + AHEAD) {
-            if (w.pieces.get(w.read).from > w.ageAt(until) && early-- <= 0) break;
             Piece p = w.pieces.get(w.read++); float[] m = new float[PIECE * PIECE * 4];
             for (int j = 0; j < PIECE; j++) for (int i = 0; i < PIECE; i++) {
                 float dx = (p.i + i + .5f) * w.cell - w.outer, dz = (p.j + j + .5f) * w.cell - w.outer; int k = (j * PIECE + i) * 4;
