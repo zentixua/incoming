@@ -200,6 +200,9 @@ class MatterSourceTest {
         }
         assertTrue(lo >= 0.5 && hi <= 2 && hi > 1.4, lo + " " + hi);
         assertEquals(1, sum / n, 0.15);
+        double ground = 0;
+        for (int x = -200; x < 200; x += 2) for (int z = -200; z < 200; z += 2) ground += Unevenness.ground(0.6, 5, x + 0.5, z + 0.5) / 40000;
+        assertEquals(1, ground, 0.04);
         assertEquals(1, Unevenness.weight(0, 3, 1, 0, 0));
     }
 
