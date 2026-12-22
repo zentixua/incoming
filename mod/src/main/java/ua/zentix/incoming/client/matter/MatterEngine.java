@@ -6,7 +6,6 @@ import org.lwjgl.opengl.GL12C;
 import org.lwjgl.opengl.GL15C;
 import org.lwjgl.opengl.GL20C;
 import org.lwjgl.opengl.GL30C;
-import org.lwjgl.opengl.GL32C;
 import org.lwjgl.opengl.GL43C;
 
 import java.nio.ByteBuffer;
@@ -52,7 +51,7 @@ public final class MatterEngine {
         public int finest;
     }
 
-    private record Reading(int buffer, long fence, int[] born) {}
+    private record Reading(MatterStream.Answer answer, int[] born) {}
 
     public final Law law = new Law();
     final MatterGrid grid;
@@ -76,13 +75,15 @@ public final class MatterEngine {
     private final Touch touch;
     /** Of a new brick: every block has matter that goes any way. */
     private static final int[] ALL = {-1, -1, 1, 1, 0, 0, 0, 0};
-    private final Waves waves = new Waves();
+    final MatterStream stream = new MatterStream(!Boolean.getBoolean("incoming.matter.unmapped"));
+    private final Waves waves = new Waves(stream);
     final int[] offset = new int[MatterGrid.LEVELS], count = new int[MatterGrid.LEVELS];
     int total;
     private final int[] record = new int[MatterGrid.WORDS];
     private final ByteBuffer open = BufferUtils.createByteBuffer(PAD * PAD * PAD * 4);
     private final List<Reading> readings = new ArrayList<>();
-    private final List<Integer> idleBuffers = new ArrayList<>();
+    /** What the last look at the matter found, on the card, and the last answer about it. */
+    private final int found; private final ByteBuffer answer;
     int steps;
     float time;
     final int[] low = new int[3 * MatterGrid.LEVELS];
@@ -110,7 +111,6 @@ public final class MatterEngine {
         m = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); m1 = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); n = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); n1 = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true);
         p = MatterGl.volume(MatterGl.R32F, x, y, z, true); a = MatterGl.volume(GL11C.GL_RGBA8, x, y, z, false);
         page = MatterGl.volume(GL30C.GL_R16UI, PAGE_X, PAGE_Y, PAGE_Z * MatterGrid.LEVELS, false);
-        clearPages();
         bricks = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, (long) grid.slots * MatterGrid.WORDS * 4, GL15C.GL_DYNAMIC_DRAW);
         lists = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * 4L, GL15C.GL_DYNAMIC_DRAW);
         spare = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * 4L, GL15C.GL_DYNAMIC_DRAW);
@@ -118,6 +118,7 @@ public final class MatterEngine {
         sums = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, MOST * 4L, GL15C.GL_DYNAMIC_DRAW);
         edges = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, edged = grid.slots * 8192L, GL15C.GL_DYNAMIC_COPY);
         live = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * 32L, GL15C.GL_DYNAMIC_COPY); touch = new Touch(grid.slots);
+        found = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * STAT * 4L, GL15C.GL_DYNAMIC_COPY); answer = BufferUtils.createByteBuffer(grid.slots * STAT * 4);
         for (MatterGl.Program q : all) constants(q);
         picture = new MatterPicture(this); MatterGl.check("the matter of " + grid.slots + " bricks");
     }
@@ -145,16 +146,9 @@ public final class MatterEngine {
 
     /** Frees everything on the GPU. */
     public void close() {
-        MatterGl.free(u, u1, phi, p, a, page, m, m1, n, n1); MatterGl.freeBuffers(bricks, lists, sources, sums, spare, edges, live); touch.close(); waves.close(); picture.close();
-        for (Reading r : readings) { GL32C.glDeleteSync(r.fence); MatterGl.freeBuffers(r.buffer); }
-        for (int b : idleBuffers) MatterGl.freeBuffers(b);
-    }
-
-    private void clearPages() {
-        GL11C.glPixelStorei(GL11C.GL_UNPACK_ALIGNMENT, 1);
-        GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, page);
-        GL12C.glTexSubImage3D(GL12C.GL_TEXTURE_3D, 0, 0, 0, 0, PAGE_X, PAGE_Y, PAGE_Z * MatterGrid.LEVELS, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_SHORT,
-                BufferUtils.createByteBuffer(PAGE_X * PAGE_Y * PAGE_Z * MatterGrid.LEVELS * 2));
+        MatterGl.free(u, u1, phi, p, a, page, m, m1, n, n1); MatterGl.freeBuffers(bricks, lists, sources, sums, spare, edges, live, found); touch.close(); waves.close(); picture.close();
+        for (Reading r : readings) r.answer.free();
+        stream.close();
     }
 
     public int bricksInUse() { return grid.slots - grid.freeSlots(); }
@@ -434,42 +428,49 @@ public final class MatterEngine {
 
     private void upload(List<Release> now) {
         int n = Math.min(now.size(), MOST);
-        ByteBuffer b = BufferUtils.createByteBuffer(16 + n * Release.BYTES);
+        ByteBuffer b = BufferUtils.createByteBuffer(16 + n * Release.BYTES);       // read again below, so not in the card's sight yet
         b.putInt(n).putInt(0).putInt(0).putInt(0);
         for (int i = 0; i < n; i++) { int l = levelFor(now.get(i)); now.get(i).write(b, MatterGrid.ACROSS[l] * MatterGrid.ACROSS[l] * MatterGrid.UP[l]); }
-        b.flip(); touch.sort(grid, now, n); for (int i = 0; i < n; i++) b.putFloat(16 + i * Release.BYTES + Release.CLEAR, touch.clear(i)); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 6, touch.buffer());
-        GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, sources); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, b);
+        b.flip(); touch.sort(grid, now, n, stream); for (int i = 0; i < n; i++) b.putFloat(16 + i * Release.BYTES + Release.CLEAR, touch.clear(i)); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 6, touch.buffer());
+        stream.room(b.remaining()).put(0, b, 0, b.remaining()); stream.to(sources, 0, 0, b.remaining());
     }
 
     /** Brings the GPU's records, pages and lists up to the grid and fills the bricks made since the last step. */
     private void settle() {
         if (!grid.changed) return;
-        GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, bricks);
+        MatterStream.after(); int many = 0, words = MatterGrid.WORDS * 4; for (int s = 0; s < grid.slots; s++) if (grid.dirty[s] && grid.at[s] != null) many++;
+        ByteBuffer b = stream.room(Math.max(many, 1) * words); IntBuffer records = b.asIntBuffer(); int at = 0;
         for (int s = 0; s < grid.slots; s++) {
             if (!grid.dirty[s] || grid.at[s] == null) continue;
             grid.at[s].write(record, 0, s % ax * PAD, s / ax % ay * PAD, s / (ax * ay) * PAD);
-            GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, (long) s * MatterGrid.WORDS * 4, record);
+            records.put(record);
+        }
+        // slots side by side go at once
+        for (int s = 0, run = 0; s <= grid.slots; s++) {
+            if (s < grid.slots && grid.dirty[s] && grid.at[s] != null) { run++; continue; }
+            if (run > 0) { stream.to(bricks, (long) (s - run) * words, at, run * words); at += run * words; run = 0; }
         }
         MatterCalls.mark("records"); total = 0;
         int[] list = new int[grid.slots];
-        for (int l = 0; l < MatterGrid.LEVELS; l++) { offset[l] = total; count[l] = grid.levels.get(l).size(); for (Brick b : grid.levels.get(l)) list[total++] = b.slot; }
-        GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, lists); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, list);
-        GL11C.glPixelStorei(GL11C.GL_UNPACK_ALIGNMENT, 1);
-        GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, page); int seen = 0, old = pagesUsed; int[] was = pagesAt, now = new int[grid.slots]; short[] slot = new short[grid.slots];
+        for (int l = 0; l < MatterGrid.LEVELS; l++) { offset[l] = total; count[l] = grid.levels.get(l).size(); for (Brick k : grid.levels.get(l)) list[total++] = k.slot; }
+        send(lists, list, total);
+        int seen = 0, old = pagesUsed; int[] was = pagesAt, now = new int[grid.slots]; short[] slot = new short[grid.slots];
         for (int l = 0; l < MatterGrid.LEVELS; l++) {
             low[3 * l] = floor(eyeX / (MatterGrid.ACROSS[l] * 16)) - PAGE_X / 2; low[3 * l + 1] = floor(eyeY / (MatterGrid.UP[l] * 16)) - PAGE_Y / 2; low[3 * l + 2] = floor(eyeZ / (MatterGrid.ACROSS[l] * 16)) - PAGE_Z / 2;
-            for (Brick b : grid.levels.get(l)) {
-                int x = b.x - low[3 * l], y = b.y - low[3 * l + 1], z = b.z - low[3 * l + 2];
+            for (Brick k : grid.levels.get(l)) {
+                int x = k.x - low[3 * l], y = k.y - low[3 * l + 1], z = k.z - low[3 * l + 2];
                 if (x < 0 || y < 0 || z < 0 || x >= PAGE_X || y >= PAGE_Y || z >= PAGE_Z) continue;
-                now[seen] = b.x & 63 | (b.y & 31) << 6 | ((b.z & 63) + 64 * l) << 11; slot[seen++] = (short) (b.slot + 1);
+                now[seen] = k.x & 63 | (k.y & 31) << 6 | ((k.z & 63) + 64 * l) << 11; slot[seen++] = (short) (k.slot + 1);
             }
         }
         // only what changed: pages no brick holds any more, then new holders
         for (int i = 0; i < seen; i++) pageNew[now[i]] = slot[i];
-        for (int i = 0; i < old; i++) if (pageNew[was[i]] == 0) { page(was[i], (short) 0); pageOld[was[i]] = 0; }
-        for (int i = 0; i < seen; i++) { if (pageOld[now[i]] != slot[i]) { page(now[i], slot[i]); pageOld[now[i]] = slot[i]; } pageNew[now[i]] = 0; }
+        int[] turned = new int[old + seen]; int n1 = 0;
+        for (int i = 0; i < old; i++) if (pageNew[was[i]] == 0) { turned[n1++] = was[i]; pageOld[was[i]] = 0; }
+        for (int i = 0; i < seen; i++) { if (pageOld[now[i]] != slot[i]) { turned[n1++] = now[i]; pageOld[now[i]] = slot[i]; } pageNew[now[i]] = 0; }
+        pages(turned, n1);
         pagesAt = now; pagesUsed = seen; MatterCalls.mark("pages");
-        for (Brick b : grid.fresh) open(b);
+        for (Brick k : grid.fresh) open(k);
         MatterCalls.mark("open");
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 0, bricks); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, spare);
         MatterGl.mark("(cpu)");
@@ -477,13 +478,13 @@ public final class MatterEngine {
         MatterGl.read(1, a);
         for (int l = MatterGrid.LEVELS - 1; l >= 0; l--) {
             int n = 0;
-            for (Brick b : grid.fresh) if (b.level == l) list[n++] = b.slot;
+            for (Brick k : grid.fresh) if (k.level == l) list[n++] = k.slot;
             if (n == 0) continue;
-            GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, spare); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, java.util.Arrays.copyOf(list, n));
+            send(spare, list, n);
             birth.use(); MatterGl.read(0, u); MatterGl.read(2, m); MatterGl.write(0, m, MatterGl.RGBA16F); MatterGl.write(1, u, MatterGl.RGBA16F); MatterGl.write(2, p, MatterGl.R32F); MatterGl.read(3, this.n); MatterGl.write(3, this.n, MatterGl.RGBA16F);
             GL43C.glDispatchCompute(n * 27, 1, 1); MatterGl.barrier();
             picture.born(n);
-            GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, live); for (int i = 0; i < n; i++) GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, list[i] * 32L, ALL);
+            stream.room(32).asIntBuffer().put(ALL); MatterStream.after(); for (int i = 0; i < n; i++) stream.to(live, list[i] * 32L, 0, 32);
         }
         picture.lit(grid.fresh, spare);        // they are seen before the step's light
         buffers(); MatterGl.mark("birth");
@@ -493,11 +494,10 @@ public final class MatterEngine {
     /** Uploads what the blocks of a brick let through. */
     void open(Brick b) {
         open.clear(); boolean known = blocks.fill(b.level, b.x, b.y, b.z, open); open.clear();
-        GL11C.glPixelStorei(GL11C.GL_UNPACK_ALIGNMENT, 1); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, a);
-        GL12C.glTexSubImage3D(GL12C.GL_TEXTURE_3D, 0, b.slot % ax * PAD, b.slot / ax % ay * PAD, b.slot / (ax * ay) * PAD, PAD, PAD, PAD, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, open);
+        stream.room(open.capacity()).put(0, open, 0, open.capacity()); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, a);
+        stream.image(GL12C.GL_TEXTURE_3D, 0, b.slot % ax * PAD, b.slot / ax % ay * PAD, b.slot / (ax * ay) * PAD, PAD, PAD, PAD, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE);
         boolean walls = walls(open); MatterGrid.read(b, known, open); b.clear = clear(b, open); open.clear(); if (walls == b.walls) return;
-        b.walls = walls; GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, bricks);
-        GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, ((long) b.slot * MatterGrid.WORDS + 7) * 4, new int[]{walls ? 1 : 0});
+        b.walls = walls; stream.room(4).putInt(0, walls ? 1 : 0); stream.to(bricks, ((long) b.slot * MatterGrid.WORDS + 7) * 4, 0, 4);
     }
 
     /** {@link Brick#clear} of a brick with these cells. */
@@ -524,7 +524,7 @@ public final class MatterEngine {
     /** The lab's saved bricks; their content is loaded by the caller. */
     void restore(List<Brick> all) {
         picture.anew(); grid.restore(all); total = 0; int[] on = new int[8 * grid.slots]; for (Brick b : all) System.arraycopy(ALL, 0, on, 8 * b.slot, 8);
-        GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, live); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, on);
+        send(live, on, on.length);
         for (int l = 0; l < MatterGrid.LEVELS; l++) { offset[l] = total; count[l] = grid.levels.get(l).size(); total += count[l]; }
         pagesAt = new int[grid.slots]; pagesUsed = 0; java.util.Arrays.fill(pageOld, (short) 0);
         for (Brick b : all) {
@@ -538,34 +538,35 @@ public final class MatterEngine {
     private int pagesUsed;
     private final short[] pageOld = new short[PAGE_X * PAGE_Y * PAGE_Z * MatterGrid.LEVELS], pageNew = new short[pageOld.length];
 
-    private void page(int at, short v) { GL12C.glTexSubImage3D(GL12C.GL_TEXTURE_3D, 0, at & 63, at >> 6 & 31, at >> 11, 1, 1, 1, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_SHORT, new short[]{v}); }
+    /** The first {@code n} of these pages as {@link #pageOld} has them. */
+    private void pages(int[] at, int n) {
+        if (n == 0) return;
+        ByteBuffer b = stream.room(2 * n); for (int i = 0; i < n; i++) b.putShort(pageOld[at[i]]);
+        GL11C.glPixelStorei(GL11C.GL_UNPACK_ALIGNMENT, 1); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, page);
+        for (int i = 0; i < n; i++) stream.image(GL12C.GL_TEXTURE_3D, 2 * i, at[i] & 63, at[i] >> 6 & 31, at[i] >> 11, 1, 1, 1, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_SHORT);
+    }
+
+    private void send(int buffer, int[] data, int n) { if (n == 0) return; stream.room(4 * n).asIntBuffer().put(data, 0, n); stream.to(buffer, 0, 0, 4 * n); }
 
     /** Asks the GPU for the facts the allocator needs; the answer is taken when it is ready, never waited for. */
     private void measure() {
         // the step after needs what the pass finds even when nobody waits for its answer
-        boolean ask = readings.size() <= 4; int bytes = grid.slots * STAT * 4;
-        int b = idleBuffers.isEmpty() ? MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, bytes, GL15C.GL_STREAM_READ) : idleBuffers.removeLast();
-        GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, b);
+        boolean ask = readings.size() <= 4; GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, found);
         GL43C.glClearBufferData(GL43C.GL_SHADER_STORAGE_BUFFER, GL30C.GL_R32UI, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (ByteBuffer) null);
-        GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, b);
+        GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, found);
         stats.use(); stats.f("FALL", law.drop); stats.f4("EPS", law.faint, law.tepid, 2, 0); MatterGl.read(0, u); MatterGl.read(2, m); MatterGl.read(4, n); over(stats, 8);
         org.lwjgl.opengl.GL42C.glMemoryBarrier(org.lwjgl.opengl.GL42C.GL_BUFFER_UPDATE_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
-        if (!ask) { idleBuffers.add(b); return; }
+        if (!ask) return;
         int[] born = new int[grid.slots];
         for (int i = 0; i < born.length; i++) born[i] = grid.at[i] == null ? 0 : grid.at[i].born;
-        readings.add(new Reading(b, GL32C.glFenceSync(GL32C.GL_SYNC_GPU_COMMANDS_COMPLETE, 0), born)); MatterCalls.mark("ask");
+        readings.add(new Reading(stream.ask(found, answer.capacity()), born)); MatterCalls.mark("ask");
     }
 
     private void listen(float dt) {
         while (!readings.isEmpty()) {
             Reading r = readings.getFirst();
-            int s = GL32C.glClientWaitSync(r.fence, GL32C.GL_SYNC_FLUSH_COMMANDS_BIT, wait ? 1_000_000_000L : 0);
-            if (s != GL32C.GL_ALREADY_SIGNALED && s != GL32C.GL_CONDITION_SATISFIED) return;
-            readings.removeFirst(); GL32C.glDeleteSync(r.fence);
-            IntBuffer d = BufferUtils.createIntBuffer(grid.slots * STAT);
-            GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, r.buffer); GL15C.glGetBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, d);
-            idleBuffers.add(r.buffer);
-            act(d, r.born);
+            if (!r.answer.ready(wait)) return;
+            readings.removeFirst(); r.answer.take(answer); act(answer.asIntBuffer(), r.born);
         }
     }
 

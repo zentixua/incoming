@@ -2,7 +2,6 @@ package ua.zentix.incoming.client.matter;
 
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
-import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11C;
 import org.lwjgl.opengl.GL12C;
 import org.lwjgl.opengl.GL13C;
@@ -231,9 +230,9 @@ public final class MatterPicture {
         sun[0] = sunX; sun[1] = sunY; sun[2] = sunZ;
         if (e.total == 0) { turn = -1; return; }
         MatterGl.mark(null);
-        int n = ballCount = Math.min(lights.size(), 64); ByteBuffer b = BufferUtils.createByteBuffer(16 + n * 32); b.putInt(0, n); b.position(16);
+        int n = ballCount = Math.min(lights.size(), 64); ByteBuffer b = e.stream.room(16 + n * 32); b.putInt(n).putInt(0).putInt(0).putInt(0);
         for (Ball l : lights.subList(0, n)) for (float f : new float[]{l.x, l.y, l.z, l.radius, l.r, l.g, l.b, 0}) b.putFloat(f);
-        b.flip(); GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, balls); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, b);
+        e.stream.to(balls, 0, 0, 16 + n * 32);
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, seen);
         GL43C.glClearBufferData(GL43C.GL_SHADER_STORAGE_BUFFER, GL30C.GL_R32UI, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (ByteBuffer) null);
         GL42C.glMemoryBarrier(GL42C.GL_BUFFER_UPDATE_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
@@ -257,9 +256,9 @@ public final class MatterPicture {
     /** Light in bricks made within a step: {@code list} is a buffer for their slots. */
     void lit(List<Brick> made, int list) {
         if (made.isEmpty()) return;
-        int n = made.size(); int[] slots = new int[n], none = new int[8]; GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, seen);
-        for (int i = 0; i < n; i++) { slots[i] = made.get(i).slot; GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, slots[i] * 32L, none); }
-        GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, list); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, slots);
+        int n = made.size(); ByteBuffer b = e.stream.room(4 * n); for (Brick k : made) b.putInt(k.slot);
+        MatterStream.after(); e.stream.to(list, 0, 0, 4 * n); GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, seen);
+        for (Brick k : made) GL43C.glClearBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, GL30C.GL_R32UI, k.slot * 32L, 32, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (ByteBuffer) null);
         buffers(); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, list); prepareLight(n); light.i("TURN", -1); nodes(light, n);
     }
 

@@ -37,5 +37,8 @@ tools/matter_lab/run.sh tunnel /tmp/f                                # blocks th
 tools/matter_lab/run.sh bench /tmp/b state=/tmp/s/strike-1.0.state view=near march=now,PLAIN,A+B_.1 save=1
                        # a GPU: the march alone with sets of switches the shader knows (`#ifdef A`, `B` as .1), in turn, twice; ms, how far
                        # the picture is from the first set's, `save=1` the pictures. PLAIN, no detail, is always there: the detail's share
+tools/matter_lab/run.sh bench /tmp/b state=/tmp/s/strike-1.0.state view=near play=2 busy=4 | grep CALLS
+                       # the render thread's time by part of the pass, while the card also draws the picture 4 times more a frame, as under a
+                       # shader pack: a part that waits for the card grows with `busy`, the others do not (on a CPU renderer all of them are work)
 tools/matter_lab/bench.sh /tmp/states /tmp/b                 # a GPU: what a frame of the game costs, near, inside, far, raid; the step by pass
 ```

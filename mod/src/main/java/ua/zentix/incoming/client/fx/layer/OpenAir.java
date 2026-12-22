@@ -16,6 +16,7 @@ import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.system.MemoryUtil;
+import ua.zentix.incoming.client.matter.MatterStream;
 
 import java.lang.ref.WeakReference;
 import java.nio.ByteBuffer;
@@ -295,7 +296,17 @@ public final class OpenAir {
         LIT[slot] = lamps;
         section.clear();
         section.put(VOXELS).flip();
-        GL12.glTexSubImage3D(GL12.GL_TEXTURE_3D, 0, tx, ty, tz, 16, 16, 16, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, section);
+        send(tx, ty, tz, 16, 16, 16, section);
+    }
+
+    /** To the card through memory it is not using: queued frames still read the window's texture. */
+    private static MatterStream stream;
+
+    /** Voxels to a box of the bound window texture. */
+    static void send(int x, int y, int z, int w, int h, int d, ByteBuffer voxels) {
+        if (stream == null) stream = new MatterStream(true);
+        stream.room(voxels.remaining()).put(0, voxels, voxels.position(), voxels.remaining());
+        stream.image(GL12.GL_TEXTURE_3D, 0, x, y, z, w, h, d, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE);
     }
 
     /**
