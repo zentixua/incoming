@@ -30,7 +30,7 @@ final class MatterCost {
 
     private final GpuWatch watch = new GpuWatch(GlUtil.getRenderer());
     private final int[] queries = new int[2 * RING];
-    private final boolean[] waiting = new boolean[RING], own = new boolean[RING];
+    private final boolean[] waiting = new boolean[RING], own = new boolean[RING], unseen = new boolean[RING];
     /** Render thread's time between a pair of stamps, ns: while a driver compiles the engine's programs (seconds on a cold cache) the card idles. */
     private final long[] busy = new long[RING];
     private boolean begun;
@@ -46,7 +46,9 @@ final class MatterCost {
     /** {@code own}: the player's view, which ends a frame; a camera feed's time belongs to the frame it is drawn for. */
     void begin(boolean own) { read(); begun = !waiting[next]; if (begun) { this.own[next] = own; busy[next] = System.nanoTime(); GL33.glQueryCounter(queries[2 * next], GL33.GL_TIMESTAMP); } }
 
-    void end() { if (!begun) return; begun = false; GL33.glQueryCounter(queries[2 * next + 1], GL33.GL_TIMESTAMP); busy[next] = System.nanoTime() - busy[next]; waiting[next] = true; next = (next + 1) % RING; }
+    /** {@code unseen}: it was a frame of a joiner's past, many steps in one. Its time says nothing of what the matter costs once it is
+     * shown, and larger cells would change the height of the clouds; only a stall is watched for. */
+    void end(boolean unseen) { if (!begun) return; begun = false; this.unseen[next] = unseen; GL33.glQueryCounter(queries[2 * next + 1], GL33.GL_TIMESTAMP); busy[next] = System.nanoTime() - busy[next]; waiting[next] = true; next = (next + 1) % RING; }
 
     /** The card stalled for so long that the matter is off for the session. */
     boolean off() { return watch.state() == GpuWatch.State.OFF; }
@@ -61,7 +63,7 @@ final class MatterCost {
             double made = busy[i] / 1e6;
             if (watch.sample(card(last, made)) != null) Incoming.LOG.warn("[matter] a frame took the graphics card {} ms: {}", Math.round(last), watch.state());
             // a video export is not real time: its frames keep the setting's cells
-            if (!watch.watched() || FlashbackReplay.exporting() || made > MADE) continue;
+            if (!watch.watched() || FlashbackReplay.exporting() || unseen[i] || made > MADE) continue;
             sum += last;
             if (own[i] && ++frames == WINDOW) { coarser = watch.state() == GpuWatch.State.FLOOR ? MOST : next(coarser, sum / WINDOW, Level.now().budget()); frames = 0; sum = 0; }
         }

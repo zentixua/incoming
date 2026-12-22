@@ -7,6 +7,8 @@ import ua.zentix.incoming.client.matter.source.Ground;
 import ua.zentix.incoming.client.matter.source.Shape;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MatterGameTest {
     /** A far launch comes in packets of several ticks, each tick's jet lasting one: met two ticks late it must still give all its dust. */
@@ -21,5 +23,12 @@ class MatterGameTest {
     @Test
     void anOldEventGivesOnlyTheRest() {
         assertEquals(30, MatterGame.from(30));
+    }
+
+    /** A joiner sees the height the others see: the rise is computed as theirs, from the step in which the event begins. */
+    @Test
+    void theRiseOfACloudIsYoung() {
+        assertTrue(MatterGame.young(-MatterGame.STEP)); assertTrue(MatterGame.young(0)); assertTrue(MatterGame.young(29.9));
+        assertFalse(MatterGame.young(30)); assertFalse(MatterGame.young(-1));
     }
 }

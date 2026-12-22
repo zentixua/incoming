@@ -64,6 +64,7 @@ public final class MatterGame {
     private static final double LATE = 2;
     /** The past of the events a joiner got is still being run through. */
     private static boolean past;
+    static boolean past() { return past; }
     /** World wind near the ground over the wind of its height (est.). */
     private static final double WIND = .45;
     /** Share of the matter shown: 0 while the past runs, then up over a second. */
@@ -310,6 +311,12 @@ public final class MatterGame {
         return true;
     }
 
+    /** Seconds in which a cloud finds its height. Its rise depends on the size of the cells (2 m instead of 1: 18 % higher after 30 s), so this
+     * much of a joiner's past is computed as the client that saw it did; the rest on coarse cells in double steps. */
+    static final double YOUNG = 30;
+
+    static boolean young(double age) { return age > -2 * STEP && age < YOUNG; }
+
     /** Age from which an event first met at {@code age} gives its matter, s. */
     static double from(double age) { return age > LATE ? age : 0; }
 
@@ -338,13 +345,16 @@ public final class MatterGame {
         }
         blocks.frame(level, originX, originZ, eye);
         engine.eye((float) (eye.x - originX), (float) eye.y, (float) (eye.z - originZ));
-        // a joiner's past runs on coarse cells, unseen, a few steps a frame; a stall of the game is let go instead
+        // a joiner's past runs unseen, a few steps a frame; a stall of the game is let go instead
         if (past && now - start - engine.end() < 2 * STEP) past = false;
         else if (!past && now - start - engine.end() > 1 && !EXACT) start = now - engine.end() - STEP;
-        engine.law.angle = MatterPass.cost().angle(MatterCost.Level.now()); engine.law.finest = past ? 2 : 0; float step = past ? 2 * STEP : STEP; int most = past ? 10 : MOST;
+        engine.law.angle = MatterPass.cost().angle(MatterCost.Level.now()); int most = past ? 10 : MOST; float step;
         shown = past ? 0 : Math.min(1, shown + (float) Math.max(0, now - lastNow)); lastNow = now;
-        for (int k = 0; (EXACT || k < most) && start + engine.end() + step <= now + 1e-6; k++) {
-            List<Release> in = new ArrayList<>(); double t = start + engine.end();
+        for (int k = 0; ; k++) {
+            double t = start + engine.end(); boolean coarse = past && STRIKES.stream().noneMatch(s -> young(s.age(t, now)));
+            engine.law.finest = coarse ? 2 : 0; step = coarse ? 2 * STEP : STEP;
+            if (!EXACT && k >= (past && !coarse ? most / 2 : most) || t + step > now + 1e-6) break;
+            List<Release> in = new ArrayList<>();
             // the wind of that moment: a joiner's past had its own
             Wind w = Wind.at(level.getGameTime() - Math.round((now - t) * 20));
             engine.law.windX = (float) (w.x() * w.speed() * WIND); engine.law.windZ = (float) (w.z() * w.speed() * WIND);

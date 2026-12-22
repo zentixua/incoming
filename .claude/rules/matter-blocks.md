@@ -33,6 +33,9 @@ every frame.
 - A room smaller than half a cell belongs to the street's body or vanishes: indoor smoke needs cells no larger than about
   half the room.
 - 0 and 255 are exact (nothing, everything) for faces; any crack is at least 1.
+- The picture has walls too (`within`, `march.csh`): a sample is not mixed with a cell behind a shut face, and a cell apart takes nothing
+  of its parent. Without it an empty room shows the street's smoke on its walls while `held` answers 0: look at frames from inside, not only
+  at numbers. `Brick.walls` spares bricks in the open the question.
 - A source's `sight` (`source.glsl`) walks from cell face to cell face: samples along the line miss a shut door (13/16 of
   its cell is air) and walls of one block. A wave lifts dust only from ground with open air above (`src_m.csh`).
 

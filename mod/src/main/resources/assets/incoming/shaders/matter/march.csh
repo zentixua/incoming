@@ -48,7 +48,7 @@ vec3 within(int b, vec3 c, out bool apart) {
     apart = (int(o.w * 255. + .5) & 1) == 0; if (o.w <= 0.) return c;
     for (int a = 0; a < 3; a++) {
         ivec3 e = ivec3(0); e[a] = 1;
-        if (f[a] < .5) { if (o[a] <= 0. && n[a] > -1 && texelFetch(A, tex(b, n - e), 0).w > 0.) c[a] = float(n[a]) + .5; }
+        if (f[a] < .5) { if (o[a] <= 0. && n[a] > -1) { READ(1); if (texelFetch(A, tex(b, n - e), 0).w > 0.) c[a] = float(n[a]) + .5; } }
         else if (n[a] < 16) { vec4 q = texelFetch(A, tex(b, n + e), 0); READ(1); if (q[a] <= 0. && q.w > 0.) c[a] = float(n[a]) + .5; }
     }
     return c;
