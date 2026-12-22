@@ -8,6 +8,7 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.TickTime;
 import ua.zentix.incoming.client.fx.BlastSource;
 import ua.zentix.incoming.client.fx.BlastTime;
+import ua.zentix.incoming.client.fx.layer.PallPass;
 import ua.zentix.incoming.client.fx.plume.Motor;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.client.matter.source.Breach;
@@ -25,6 +26,7 @@ import ua.zentix.incoming.client.matter.source.NuclearHaze;
 import ua.zentix.incoming.client.matter.source.Shape;
 import ua.zentix.incoming.client.matter.source.WaterBurst;
 import ua.zentix.incoming.client.nuclear.ClientNuclear;
+import ua.zentix.incoming.client.nuclear.NukePall;
 import ua.zentix.incoming.client.nuclear.PallField;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.util.Wind;
@@ -84,6 +86,8 @@ public final class MatterGame {
     /** Detonations the engine has already: a sync names them again. */
     private static final Map<Integer, ClientLevel> NUCLEAR = new HashMap<>();
     static @Nullable MatterEngine engine;
+    /** The setting's when the engine was made; a new one is taken when the air is clean. */
+    private static int bricks;
     private static @Nullable GameBlocks blocks;
     private static @Nullable ClientLevel world;
     static int originX, originZ;
@@ -159,6 +163,7 @@ public final class MatterGame {
     /** A nuclear detonation: the haze blanket of its wave and of its fires, by its own clock. The mushroom is not the engine's yet. */
     public static void nuclear(Detonation d) {
         if (!ON) return;
+        if (NukePall.quality() == PallPass.Quality.OFF) return;
         ClientLevel level = Minecraft.getInstance().level;
         if (level == NUCLEAR.put(d.id(), level)) return;
         Vec3 at = new Vec3(d.burst().x, d.groundY(), d.burst().z); double age = ClientNuclear.age(d.id()); int before = STRIKES.size();
@@ -218,8 +223,9 @@ public final class MatterGame {
         double now = TickTime.at(BlastTime.ticks(), partial) / 20;
         // never while an event waits for its first matter (a fall, a delay): it would wait for ever
         if (engine == null || idle) {
+            if (engine != null && bricks != Integer.getInteger("incoming.matter.bricks", MatterCost.Level.now().bricks())) { engine.close(); engine = null; }
             originX = (int) Math.floor(eye.x / 1024) * 1024; originZ = (int) Math.floor(eye.z / 1024) * 1024;
-            if (engine == null) { blocks = new GameBlocks(EXACT); engine = new MatterEngine(Integer.getInteger("incoming.matter.bricks", 512), blocks); engine.wait = EXACT; }
+            if (engine == null) { blocks = new GameBlocks(EXACT); bricks = Integer.getInteger("incoming.matter.bricks", MatterCost.Level.now().bricks()); engine = new MatterEngine(bricks, blocks); engine.wait = EXACT; }
             double first = now;
             for (Strike s : STRIKES) first = Math.min(first, now - s.age(now, now));
             start = Math.max(first, now - PAST) - engine.end(); past = now - first > 1;
@@ -229,7 +235,7 @@ public final class MatterGame {
         // a joiner's past runs on coarse cells, unseen, a few steps a frame; a stall of the game is let go instead
         if (past && now - start - engine.end() < 2 * STEP) past = false;
         else if (!past && now - start - engine.end() > 1 && !EXACT) start = now - engine.end() - STEP;
-        engine.law.finest = past ? 2 : 0; float step = past ? 2 * STEP : STEP; int most = past ? 10 : MOST;
+        engine.law.angle = MatterPass.cost().angle(MatterCost.Level.now()); engine.law.finest = past ? 2 : 0; float step = past ? 2 * STEP : STEP; int most = past ? 10 : MOST;
         shown = past ? 0 : Math.min(1, shown + (float) Math.max(0, now - lastNow)); lastNow = now;
         for (int k = 0; (EXACT || k < most) && start + engine.end() + step <= now + 1e-6; k++) {
             List<Release> in = new ArrayList<>(); double t = start + engine.end();

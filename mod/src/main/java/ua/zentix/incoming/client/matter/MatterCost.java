@@ -1,0 +1,66 @@
+package ua.zentix.incoming.client.matter;
+
+import com.mojang.blaze3d.platform.GlUtil;
+import org.lwjgl.opengl.GL15;
+import org.lwjgl.opengl.GL33;
+import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.IncomingConfig;
+import ua.zentix.incoming.client.fx.layer.GpuWatch;
+
+/**
+ * What the matter may cost the graphics card: the setting gives the bricks and the size of a cell seen from the eye, and a card that
+ * falls behind gets larger cells until it keeps up. The flow, its laws and its amounts stay the same, only the cells grow.
+ */
+final class MatterCost {
+    /** Of a setting: bricks, the largest angle of a cell, rad, and GPU time of a frame it aims to stay in, ms. */
+    record Level(int bricks, float angle, double budget) {
+        static Level now() {
+            return switch (IncomingConfig.CLIENT.effectsQuality.get()) {
+                case OFF, LOW -> new Level(320, .018f, 4);
+                case MEDIUM -> new Level(512, .011f, 7);
+                case HIGH -> new Level(1024, .008f, 12);
+            };
+        }
+    }
+
+    /** Coarsest a slow card makes the cells, times; how it is weighed: over this many measured frames. */
+    static final double MOST = 4;
+    private static final int WINDOW = 30, RING = 8;
+
+    private final GpuWatch watch = new GpuWatch(GlUtil.getRenderer());
+    private final int[] queries = new int[2 * RING];
+    private final boolean[] waiting = new boolean[RING];
+    private int next, frames;
+    private double sum;
+    double coarser = 1, last;
+
+    MatterCost() { GL15.glGenQueries(queries); }
+
+    /** The angle of a cell in force. */
+    float angle(Level level) { return (float) (level.angle() * coarser); }
+
+    void begin() { read(); if (!waiting[next]) GL33.glQueryCounter(queries[2 * next], GL33.GL_TIMESTAMP); }
+
+    void end() { if (!waiting[next]) { GL33.glQueryCounter(queries[2 * next + 1], GL33.GL_TIMESTAMP); waiting[next] = true; } next = (next + 1) % RING; }
+
+    /** The card stalled for so long that the matter is off for the session. */
+    boolean off() { return watch.state() == GpuWatch.State.OFF; }
+
+    private void read() {
+        for (int i = 0; i < RING; i++) {
+            if (!waiting[i] || GL15.glGetQueryObjecti(queries[2 * i + 1], GL15.GL_QUERY_RESULT_AVAILABLE) == 0) continue;
+            waiting[i] = false; last = (GL33.glGetQueryObjectui64(queries[2 * i + 1], GL15.GL_QUERY_RESULT) - GL33.glGetQueryObjectui64(queries[2 * i], GL15.GL_QUERY_RESULT)) / 1e6;
+            if (watch.sample(last) != null) Incoming.LOG.warn("[matter] a frame took the graphics card {} ms: {}", Math.round(last), watch.state());
+            if (!watch.watched()) continue;
+            sum += last;
+            if (++frames == WINDOW) { coarser = watch.state() == GpuWatch.State.FLOOR ? MOST : next(coarser, sum / WINDOW, Level.now().budget()); frames = 0; sum = 0; }
+        }
+    }
+
+    /** Cells after a window of frames of {@code ms} against {@code budget}: larger at once, smaller again slowly and only with room to spare. */
+    static double next(double coarser, double ms, double budget) {
+        return Math.clamp(ms > budget ? coarser * Math.min(Math.sqrt(ms / budget), 1.4) : ms < .6 * budget ? coarser * .96 : coarser, 1, MOST);
+    }
+
+    void close() { GL15.glDeleteQueries(queries); }
+}
