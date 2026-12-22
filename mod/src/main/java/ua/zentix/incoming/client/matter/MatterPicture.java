@@ -183,6 +183,12 @@ public final class MatterPicture {
         return t;
     }
 
+    /** Whose nodes look at the sky again at the next light: 0 to 3; below 0 or above 3: all, none holds anything yet or the sun moved on. */
+    private int turn = -1;
+
+    /** The matter is another one: no node keeps its light. */
+    void anew() { turn = -1; }
+
     /** Moves what the gas carries for the picture; called by the engine at the end of a step. */
     void carry(float dt, Waves waves) {
         e.air(coords, dt); coords.i("BIRTH", 0); coords.i("BYBRICK", e.byBrick()); coords.f("CALM", calm); GL20C.glUniform2f(coords.at("LIFE"), e.time / PHASE, dt / PHASE); waves.use(coords, e.time, e.time + dt); MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(3, e.m); MatterGl.read(4, e.n);
@@ -215,8 +221,9 @@ public final class MatterPicture {
      * @param sunX,sunY,sunZ direction to the sun or the moon, length 1
      */
     public void shine(float sunX, float sunY, float sunZ, List<Ball> lights) {
+        turn = sun[0] * sunX + sun[1] * sunY + sun[2] * sunZ < .99999f || turn < 0 ? 4 : turn + 1 & 3;
         sun[0] = sunX; sun[1] = sunY; sun[2] = sunZ;
-        if (e.total == 0) return;
+        if (e.total == 0) { turn = -1; return; }
         MatterGl.mark(null);
         int n = ballCount = Math.min(lights.size(), 64); ByteBuffer b = BufferUtils.createByteBuffer(16 + n * 32); b.putInt(0, n); b.position(16);
         for (Ball l : lights.subList(0, n)) for (float f : new float[]{l.x, l.y, l.z, l.radius, l.r, l.g, l.b, 0}) b.putFloat(f);
@@ -225,7 +232,7 @@ public final class MatterPicture {
         GL43C.glClearBufferData(GL43C.GL_SHADER_STORAGE_BUFFER, GL30C.GL_R32UI, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (ByteBuffer) null);
         GL42C.glMemoryBarrier(GL42C.GL_BUFFER_UPDATE_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
         buffers(); prepareLight(e.total);
-        inside(light, e.total); light.i("RIM", 1);
+        light.i("TURN", turn > 3 ? -1 : turn); inside(light, e.total); light.i("RIM", 1);
         for (int l = MatterGrid.LEVELS - 1; l >= 0; l--) if (e.count[l] > 0) { light.i("OFS", e.offset[l]); over(e.count[l]); }     // where a level ends its light is the coarser one's
         MatterGl.mark("rim");
         shadow();
@@ -247,7 +254,7 @@ public final class MatterPicture {
         int n = made.size(); int[] slots = new int[n], none = new int[8]; GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, seen);
         for (int i = 0; i < n; i++) { slots[i] = made.get(i).slot; GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, slots[i] * 32L, none); }
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, list); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, slots);
-        buffers(); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, list); prepareLight(n); nodes(light, n);
+        buffers(); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, list); prepareLight(n); light.i("TURN", -1); nodes(light, n);
     }
 
     private void buffers() {

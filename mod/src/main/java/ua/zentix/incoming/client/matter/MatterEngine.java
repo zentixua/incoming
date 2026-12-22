@@ -496,7 +496,7 @@ public final class MatterEngine {
 
     /** The lab's saved bricks; their content is loaded by the caller. */
     void restore(List<Brick> all) {
-        grid.restore(all); total = 0; int[] on = new int[8 * grid.slots]; for (Brick b : all) System.arraycopy(ALL, 0, on, 8 * b.slot, 8);
+        picture.anew(); grid.restore(all); total = 0; int[] on = new int[8 * grid.slots]; for (Brick b : all) System.arraycopy(ALL, 0, on, 8 * b.slot, 8);
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, live); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, on);
         for (int l = 0; l < MatterGrid.LEVELS; l++) { offset[l] = total; count[l] = grid.levels.get(l).size(); total += count[l]; }
         pagesAt = new int[grid.slots]; pagesUsed = 0; java.util.Arrays.fill(pageOld, (short) 0);

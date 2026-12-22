@@ -20,6 +20,7 @@ struct Ball { vec4 p, c; };                 // place and radius; brightness
 layout(std430, binding = 5) buffer Seen { uint seen[]; };          // densest matter of each eighth of a brick, as float bits
 layout(std430, binding = 6) readonly buffer Balls { ivec4 nBall; Ball ball[]; };
 uniform vec3 SUN;
+uniform int TURN;                           // whose turn it is to look at the sky and the ground again, 0 to 3; -1: every node's
 #define LIVE 4
 #include live
 #ifdef COUNT
@@ -92,6 +93,9 @@ void main() {
     vec4 over; if (RIM == 1 && m > 1e-6 && coarser(bi, c, over, glow)) { sun = over.x; sky = over.y; low = over.w; }
     else if (m > 1e-6) {
         sun = depth(p, SUN, L, 5, 5, 1e9);
+        // the sky's light is spread wide and changes slowly: three nodes of four keep what they found in the last three steps
+        bool keep = TURN >= 0 && (q.x + 2 * q.y + 3 * q.z + TURN & 3) != 0 && texelFetch(FLOWN, nodeTexel(bi, q), 0).w > 1e-6;
+        if (keep) { vec4 was = texelFetch(LIT, nodeTexel(bi, q), 0); sky = was.y; low = was.w; } else {
         sky = exp(-.42 * depth(p, vec3(0, 1, 0), L + 1, 2, 4, 1e9)) * .28;
         const vec2 D[4] = vec2[4](vec2(.8, .1), vec2(-.8, -.1), vec2(-.1, .8), vec2(.1, -.8));
         for (int i = 0; i < 4; i++) sky += .18 * exp(-.42 * depth(p, vec3(D[i].x, .592, D[i].y), L + 1, 2, 4, 1e9));
@@ -104,6 +108,7 @@ void main() {
         }
         float under = depth(p - vec3(0, max(t - .1, 0.), 0), SUN, L + 1, 3, 3, 1e9);
         low = exp(-.42 * down) * exp(-.42 * under);
+        }
         for (int i = 0; i < nBall.x; i++) {
             vec3 e = ball[i].p.xyz - p; float r = length(e), R = ball[i].p.w, u = min(R / max(r, 1e-3), 1.), w = .5 * (1. - sqrt(max(1. - u * u, 0.)));
             if (r < R) w = 1. - .5 * r / R;
