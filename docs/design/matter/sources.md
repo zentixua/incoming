@@ -60,7 +60,7 @@ dust and the grains it belongs to.
 `MatterGame` turns the game's events into sources: strikes (with the weapon's speed for its fuel), water strikes, buried bombs, bomb entries, vents,
 collapses, fires one second at a time (they follow extinguishing and power), and the share of a launch the ground takes. A motor's trail in the air
 stays the trail ribbon: kilometres of a metre-wide trail would take the bricks of every cloud near the eye. An event met
-up to 2 s late gives at once what it has missed. An older one plays its past unseen, its first 30 s in the steps and cells of a live client, the rest on coarse ones. The past waits until the
+up to 2 s late gives at once what it has missed. An older one plays its past unseen, its first 30 s in the steps and cells of a live client where the card can keep up, the rest on coarse ones. The past waits until the
 ground of every cloud on the server's list is there (up to 5 s): a cloud that came after it would give only what is left of it. A fire found
 burning gives its last minute (est.) the same way.
 
@@ -79,4 +79,8 @@ In a raid (over 6 strikes in 2 s) and beyond 400 m a crater's soil goes in one s
 
 Frames: [`sources-lab.jpg`](sources-lab.jpg): four weapons on turf, sand and stone and one in water, .5 to 30 s in the lab's daylight; the camera
 stands 2.4 times farther from 8 s on. [`rooms-game.jpg`](rooms-game.jpg): a closed room, a house shut and broken open, concrete, a fuel fire and a
-late joiner in the game.
+late joiner in the game. [`before-after.jpg`](before-after.jpg): the same strikes in the game with the models of 3.15.2 and with the engine (at 1
+and 4 s of its missile the client had not drawn all the ground yet).
+
+The few big lobes of a missile's head from 8 s on are the motion's own: with cells half as wide the head breaks into as many. A flight trail is thinner
+than the engine's cells: given to them, Grad's trail from 60 m spreads and pales, so trails, burning pieces and boosters stay ribbons.

@@ -42,31 +42,37 @@ final class LabScenes {
     }
 
     /**
-     * A joiner against a client that saw the strike: {@code age=30,300}, {@code weapon}. The joiner's past runs as {@code MatterGame} runs it:
-     * as live while the cloud is young, then on coarse cells in double steps; both are measured at each age.
+     * A joiner against a client that saw the strike: {@code age=30,300}, {@code weapon}, {@code only=0} the client, {@code 1} the joiner. The
+     * joiner's past runs as {@code MatterGame} runs it, anew for each age: as live while the cloud is young ({@code young} s) and in its last
+     * {@code fine} s (0), on coarse cells between; {@code step} is the step after the first seconds, in steps of 0.05 s (2).
      */
     static void late(File out, Map<String, String> set) throws Exception {
         String weapon = set.getOrDefault("weapon", "shahed"); Ground ground = Ground.valueOf(set.getOrDefault("ground", "turf").toUpperCase(Locale.ROOT));
-        String[] ages = set.getOrDefault("age", "30").split(","); int coarse = (int) f(set, "finest", 2); float twice = f(set, "step", 2);
+        String[] ages = set.getOrDefault("age", "30").split(","); float young = f(set, "young", (float) MatterGame.YOUNG), fine = f(set, "fine", 0);
         for (int kind = 0; kind < 2; kind++) {
             if (set.containsKey("only") && f(set, "only", 0) != kind) continue;
-            MatterLab lab = new MatterLab(world("strike"), (int) f(set, "slots", 512), out); lab.world.ground = ground; MatterEngine e = lab.engine; MatterSource source = strike(weapon, ground);
-            e.law.windX = f(set, "wind", 3); e.law.windZ = 1; e.law.finest = kind == 0 ? 0 : coarse; e.eye(0, 6, -f(set, "dist", 90)); e.wave(source.wave(), 0, 0, 0, 5);
-            float dt = .05f; long t0 = System.nanoTime();
-            for (String age : ages) {
-                while (e.time() < Float.parseFloat(age) - 1e-3) {
-                    if (kind == 1) e.law.finest = MatterGame.young(e.time()) ? 0 : coarse;
-                    dt = MatterGame.early(e.time(), 0) ? .05f : .05f * twice;
+            MatterLab lab = null; MatterSource source = strike(weapon, ground);
+            for (int i = 0; i < ages.length; i++) {
+                if (lab == null || kind == 1) {
+                    MatterLab last = lab; lab = new MatterLab(world("strike"), (int) f(set, "slots", 512), out); lab.world.ground = ground;
+                    if (last != null) { lab.sheet.addAll(last.sheet); last.engine.close(); }
+                }
+                MatterEngine e = lab.engine; float age = Float.parseFloat(ages[i]);
+                if (kind == 1 || i == 0) { e.law.windX = f(set, "wind", 3); e.law.windZ = 1; e.eye(0, 6, -f(set, "dist", 90)); e.wave(source.wave(), 0, 0, 0, 5); }
+                long t0 = System.nanoTime();
+                while (e.time() < age - 1e-3) {
+                    boolean coarse = kind == 1 && e.time() >= young && age - e.time() > fine; e.law.finest = coarse ? (int) f(set, "finest", 2) : 0;
+                    float dt = MatterGame.early(e.time(), 0) ? .05f : .05f * f(set, "step", 2);
                     List<Release> now = new ArrayList<>();
                     for (Emitter m : source.emitters()) { Release r = Release.of(m, 0, 0, 0, e.time(), e.time() + dt); if (r != null) now.add(r); }
                     e.step(dt, now);
                 }
                 double[] h = e.held(); double w = Math.max(h[0] + h[1], 1e-9), y = h[10] / w, x = h[11] / w, z = h[12] / w;
-                System.out.printf(Locale.ROOT, "%s at %s s: soot %.0f fine %.0f coarse %.1f; middle %.1f m high, %.1f/%.1f m off; spread up %.1f across %.1f m; heat %.0f; bricks %d; %.0f s%n", kind == 0 ? "live" : "joiner", age, h[0], h[1], h[2],
+                System.out.printf(Locale.ROOT, "%s at %s s: soot %.0f fine %.0f coarse %.1f; middle %.1f m high, %.1f/%.1f m off; spread up %.1f across %.1f m; heat %.0f; bricks %d; %.0f s%n", kind == 0 ? "live" : "joiner", ages[i], h[0], h[1], h[2],
                         y, x, z, Math.sqrt(Math.max(h[14] / w - y * y, 0)), Math.sqrt(Math.max(h[13] / w - x * x - z * z, 0)), h[3], e.bricksInUse(), (System.nanoTime() - t0) / 1e9);
                 float d = Math.max(90, (float) y * 2.5f); lab.frames = 8; lab.shoot(0, 6, -d, (float) x, (float) y * .8f, 0, 60); lab.save("late-" + weapon + (kind == 0 ? "-live" : "-joiner"), ages.length);
             }
-            e.close();
+            if (lab != null) lab.engine.close();
         }
     }
 

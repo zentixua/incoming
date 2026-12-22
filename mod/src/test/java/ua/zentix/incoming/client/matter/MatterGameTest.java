@@ -31,4 +31,27 @@ class MatterGameTest {
         assertTrue(MatterGame.young(-MatterGame.STEP)); assertTrue(MatterGame.young(0)); assertTrue(MatterGame.young(29.9));
         assertFalse(MatterGame.young(30)); assertFalse(MatterGame.young(-1));
     }
+
+    /** On a slow card fine steps would take longer than the time they catch up: the cloud would never be shown. */
+    @Test
+    void aSlowCardGivesUpFineStepsOfThePast() {
+        assertTrue(MatterGame.keepsUp(2.9, 0)); assertFalse(MatterGame.keepsUp(3.1, 6));
+        assertTrue(MatterGame.keepsUp(5, 16)); assertFalse(MatterGame.keepsUp(11, 1000));
+        assertFalse(MatterGame.hopeless(29, 0)); assertTrue(MatterGame.hopeless(31, 31)); assertFalse(MatterGame.hopeless(40, 400));
+    }
+
+    /** A frame of the past stays well under the 250 ms at which the graphics watch would coarsen the matter for the session. */
+    @Test
+    void aFrameOfThePastTakesTheStepsTheCardManages() {
+        // the card's answer comes three frames late
+        for (double step : new double[] {5, 13, 33, 66}) {
+            int[] steps = {1, 1, 1, 1}; double worst = 0;
+            for (int i = 0; i < 200; i++) {
+                int next = MatterGame.steps(steps[3], i < 3 ? 0 : steps[0] * step);
+                System.arraycopy(steps, 1, steps, 0, 3); steps[3] = next; worst = Math.max(worst, next * step);
+            }
+            assertTrue(worst < 200, step + " ms a step: " + worst);
+        }
+        assertEquals(1, MatterGame.steps(1, 500)); assertEquals(10, MatterGame.steps(10, 5));
+    }
 }

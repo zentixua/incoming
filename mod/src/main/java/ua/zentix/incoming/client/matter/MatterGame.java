@@ -337,10 +337,38 @@ public final class MatterGame {
     }
 
     /** Seconds in which a cloud finds its height. Its rise depends on the size of the cells (2 m instead of 1: 18 % higher after 30 s), so this
-     * much of a joiner's past is computed as the client that saw it did; the rest on coarse cells in double steps. */
+     * much of a joiner's past is computed as the client that saw it did; the rest on coarse cells. */
     static final double YOUNG = 30;
 
     static boolean young(double age) { return age > -2 * STEP && age < YOUNG; }
+
+    /** Fine steps of an unseen past must run this many times faster than the clock, and no longer than this, s. */
+    private static final double PACE = 3, LONGEST = YOUNG / PACE;
+
+    /** Whether fine steps are worth it after {@code spent} s of the clock brought the past {@code gained} s on. The first seconds, with the steps of a frame still growing, tell the pace. */
+    static boolean keepsUp(double spent, double gained) { return spent < 3 || spent < LONGEST && gained >= PACE * spent; }
+
+    /** Whether a past is let go: after half a minute it still comes on hardly faster than the clock, and no cloud would ever be shown. */
+    static boolean hopeless(double spent, double gained) { return spent > 30 && gained < 2 * spent; }
+
+    /** The card's time for a frame, ms: that long, a frame of the past gets fewer steps, below half of it one more; a frame of the live matter
+     * takes a second step up to {@code SLOW}. On a slow card a frame of ten steps took minutes; 250 ms is where {@code GpuWatch} steps in. */
+    private static final double FULL = 80, SLOW = 250;
+    private static final int FAST = 10;
+    /** Steps the next frame of the past may take. */
+    private static int steps = 1;
+
+    /** Steps a frame of the past may take after frames of {@code before} of them took the card {@code ms}; 0: not measured yet. */
+    static int steps(int before, double ms) { return ms <= 0 ? before : ms > FULL ? Math.max(before / 2, 1) : ms < FULL / 2 ? Math.min(before + 1, FAST) : before; }
+
+    /** Every event begins anew in a new engine. */
+    private static void afresh() {
+        engine.close(); engine = null; for (Strike s : STRIKES) { s.given = Double.NaN; s.wave = null; s.pent = 0; }
+    }
+
+    /** The clock when the unseen past began, and the engine's time then; {@code rough}: fine steps were given up for it; {@code caught}: it is as old as the world. */
+    private static double pastSince, pastFrom;
+    private static boolean rough, caught;
 
     /** It stands in a building. */
     private static boolean inside(Strike s) { return blocks.walls(s.at.x - originX, s.at.y, s.at.z - originZ) >= MatterBlocks.INSIDE; }
@@ -357,10 +385,13 @@ public final class MatterGame {
         double now = TickTime.at(BlastTime.ticks(), partial) / 20;
         // a joiner's events come over many ticks: one older than the unseen past has got to begins that past again
         if (past && engine != null && STRIKES.stream().anyMatch(s -> Double.isNaN(s.given) && s.age(start + engine.end(), now) > LATE)) {
-            engine.close(); engine = null; for (Strike s : STRIKES) { s.given = Double.NaN; s.wave = null; s.pent = 0; }
+            afresh();
         }
+        // one that never catches up is let go: the events give what is left of them, as one met late does
+        double spent = now - pastSince, gained = engine == null ? 0 : engine.end() - pastFrom; boolean gone = past && engine != null && !EXACT && hopeless(spent, gained);
+        if (gone) { ua.zentix.incoming.Incoming.LOG.warn("[matter] the past of a cloud is let go: {} s of it in {} s", Math.round(gained), Math.round(spent)); past = false; afresh(); }
         // a joiner's events come before the ground round it does, and the last of them after the first
-        if (engine == null && (ua.zentix.incoming.client.far.ClientStrikeClouds.waits() || STRIKES.stream().anyMatch(s -> s.age(now, now) > 1) && !around(level, eye))) { if (waited == 0) waited = now; if (now - waited < PATIENCE) return; }
+        if (engine == null && !gone && (ua.zentix.incoming.client.far.ClientStrikeClouds.waits() || STRIKES.stream().anyMatch(s -> s.age(now, now) > 1) && !around(level, eye))) { if (waited == 0) waited = now; if (now - waited < PATIENCE) return; }
         waited = 0;
         // never while an event waits for its first matter (a fall, a delay): it would wait for ever
         if (engine == null || idle) {
@@ -369,20 +400,28 @@ public final class MatterGame {
             if (engine == null) { blocks = new GameBlocks(EXACT); bricks = Integer.getInteger("incoming.matter.bricks", MatterCost.Level.now().bricks()); engine = new MatterEngine(bricks, blocks); engine.wait = EXACT; }
             double first = now;
             for (Strike s : STRIKES) first = Math.min(first, now - s.age(now, now));
-            start = Math.max(first, now - PAST) - engine.end(); past = now - first > 1;
+            if (gone) first = now;
+            // a past begun again keeps what it has learned of the card
+            if (!past) { rough = false; steps = 1; MatterPass.cost().last = 0; }
+            start = Math.max(first, now - PAST) - engine.end(); past = now - first > 1; caught = false;
+            pastSince = now; pastFrom = engine.end(); spent = gained = 0;
         }
         blocks.frame(level, originX, originZ, eye);
         engine.eye((float) (eye.x - originX), (float) eye.y, (float) (eye.z - originZ));
         // a joiner's past runs unseen, a few steps a frame; a stall of the game is let go instead
-        if (past && now - start - engine.end() < 2 * STEP) past = false;
-        else if (!past && now - start - engine.end() > 1 && !EXACT) start = now - engine.end() - STEP;
-        engine.law.few = MatterCost.Level.now().few(); engine.law.angle = MatterPass.cost().angle(MatterCost.Level.now()); int most = past ? 10 : MOST; float step;
+        if (past && !EXACT && !rough && !keepsUp(spent, gained)) { rough = true; ua.zentix.incoming.Incoming.LOG.info("[matter] the past of a cloud goes on in coarse cells: {} s of it in {} s", Math.round(gained * 10) / 10., Math.round(spent * 10) / 10.); }
+        // judged at the end of a frame: at its beginning a slow client's past is always a frame behind
+        if (past && caught) past = false;
+        if (!past && now - start - engine.end() > 1 && !EXACT) start = now - engine.end() - STEP;
+        engine.law.few = MatterCost.Level.now().few(); engine.law.angle = MatterPass.cost().angle(MatterCost.Level.now()); steps = steps(steps, MatterPass.cost().last); int most = past ? steps : MOST; float step;
         frame = Math.max(0, now - lastNow); shown = past ? 0 : Math.min(1, shown + (float) frame); lastNow = now;
+        long began = System.nanoTime(); boolean slow = !EXACT && !past && MatterPass.cost().last > SLOW;
         for (int k = 0; ; k++) {
-            double t = start + engine.end(); boolean coarse = past && STRIKES.stream().noneMatch(s -> young(s.age(t, now)));
+            double t = start + engine.end(); boolean coarse = past && (rough || STRIKES.stream().noneMatch(s -> young(s.age(t, now))));
             engine.law.finest = coarse ? 2 : 0;
-            step = STRIKES.stream().noneMatch(s -> early(s.age(t, now), s.wave == null || s.source.wave() == null ? 0 : s.source.wave().end())) ? 2 * STEP : STEP;
-            if (!EXACT && k >= (past && !coarse ? most / 2 : most) || t + step > now + 1e-6) break;
+            step = coarse || STRIKES.stream().noneMatch(s -> early(s.age(t, now), s.wave == null || s.source.wave() == null ? 0 : s.source.wave().end())) ? 2 * STEP : STEP;
+            if (k > 0 && (slow || !EXACT && System.nanoTime() - began > FULL * 1e6)) break;
+            if (!EXACT && k >= most || t + step > now + 1e-6) break;
             List<Release> in = new ArrayList<>();
             // the wind of that moment: a joiner's past had its own
             Wind w = Wind.at(level.getGameTime() - Math.round((now - t) * 20));
@@ -416,6 +455,7 @@ public final class MatterGame {
             engine.begin(step, in); if (EXACT || past) engine.work(1);
             if (EXACT) { org.lwjgl.opengl.GL11.glFinish(); ua.zentix.incoming.Incoming.LOG.info("[matter] step to {} of {}: {} ms, {} bricks", engine.end(), now - start, (System.nanoTime() - before) / 1_000_000, engine.bricksInUse()); }
         }
+        caught = now - start - engine.end() < 3 * STEP;
         blocks.read();
         // the works of a step are shared by the frames until the next one is due; the matter moves on with its velocity meanwhile
         engine.work((now - start - engine.end() + frame) / step);
