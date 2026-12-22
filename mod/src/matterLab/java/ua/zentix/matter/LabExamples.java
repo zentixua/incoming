@@ -41,6 +41,13 @@ final class LabExamples {
         return MatterSource.of(Emitter.steady(second.times(seconds), 0, seconds, Shape.disc(0, height, 0, 1.5, 1), Dust.GREY, 0.3, seed));
     }
 
+    /** A barrel's pool of diesel oil, 4 MW: 43 MJ a kilogram, 0.3 of it radiated, 6 % of it leaving as soot (est.). */
+    static MatterSource oil(double seconds, long seed) {
+        double watts = 2.4e6, kilos = watts / 43e6;
+        Amounts second = Amounts.matter(kilos * 0.04 * SOOT, 0, 0, 0).plus(Amounts.heat(watts * .7));
+        return MatterSource.of(Emitter.steady(second.times(seconds), 0, seconds, Shape.column(0, 0, 0, 0, 2.7, 0, 1.26), Dust.GREY, 0.4, seed));
+    }
+
     /** Fog over {@code radius} m of low ground, 3 m deep: 50 m of sight (3.9 over it is its extinction), 2 K colder than the air over it. */
     static MatterSource fog(double radius, double seconds, long seed) {
         double volume = Math.PI * radius * radius * 3;
@@ -77,6 +84,8 @@ final class LabExamples {
 
     private static final double W = 1000;
 
+    private static LabWorld plain() { return new LabWorld(-64, -64, 128, 128, -8, 24); }
+
     private static List<Example> all() {
         LabWorld camp = new LabWorld(-32, -32, 64, 64, -8, 24); camp.box(-1, 0, 2, 2, 1, 3, 2); camp.box(-7, 0, 4, -2, 4, 8, 2); camp.box(-6, 0, 4, -3, 3, 7, 0);       // a log and a hut
         LabWorld works = new LabWorld(-64, -64, 128, 128, -8, 48); works.box(-3, 0, -3, 4, 34, 4, 2); works.box(-1, 1, -1, 2, 34, 2, 0); works.box(-30, 0, 5, 4, 10, 30, 2);
@@ -88,6 +97,7 @@ final class LabExamples {
                     double up = matter(e, -W, 3, -W, W, W, W), down = matter(e, 0, 0, -W, W, W, W), n = matter(e);          // a cold source leaves it all under the first metres
                     return up < .25 * n ? String.format(Locale.ROOT, "the smoke does not rise: %.2f of it over 3 m", up / n) : down < .8 * n ? "the wind does not carry it" : null;
                 }),
+                new Example("oil", plain(), oil(20, 7), 0, 4, 1, 3.2f, .05f, 256, new float[]{0, 1.6f, -25, 1.5f, 3, 0, 28}, MatterLab.Light.DAY, (e, g) -> null),
                 new Example("chimney", works, chimney(34, 40, 5), 0, 4, .7f, 10, .1f, 256, new float[]{20, 2, -95, 22, 34, 0, 60}, MatterLab.Light.LOW, (e, g) -> {
                     double n = matter(e), high = matter(e, -W, 32, -W, W, W, W), far = matter(e, 10, 0, -W, W, W, W);
                     return high < .9 * n ? "the plume sinks" : far < .4 * n ? "the wind does not bend it" : null;
@@ -100,7 +110,7 @@ final class LabExamples {
                 }));
     }
 
-    /** Plays the examples ({@code only=fog}), saves {@code examples.jpg}, a row for each at a third and at the end. */
+    /** Plays the examples ({@code only=fog}), saves {@code examples.jpg}, a row for each at a third and at the end; {@code every=8}: and each eighth step of the second half; {@code angle}: of a cell seen from the eye, rad. */
     static void run(File out, Map<String, String> set) throws Exception {
         List<String> only = set.containsKey("only") ? Arrays.asList(set.get("only").split(",")) : null; boolean bad = false; MatterLab last = null; int n = 0;
         for (Example x : all()) {
@@ -108,7 +118,7 @@ final class LabExamples {
             MatterLab lab = new MatterLab(x.world, x.slots, out); MatterEngine e = lab.engine; lab.light = x.light; 
             if (last != null) lab.sheet.addAll(last.sheet);
             if (x.world.ground == Dust.SAND) lab.turf = new float[]{.47f, .39f, .26f};
-            float[] c = x.eye; e.law.windX = x.windX; e.law.windZ = x.windZ; e.eye(c[0], c[1], c[2]);
+            float[] c = x.eye; if (set.containsKey("angle")) e.law.angle = Float.parseFloat(set.get("angle")); e.law.windX = x.windX; e.law.windZ = x.windZ; e.eye(c[0], c[1], c[2]);
             Front front = x.source.wave(); if (front != null) e.wave(front, -260, 0, 0, 9);
             Amounts given = Amounts.NONE; int steps = Math.round(x.seconds / x.step); long t0 = System.nanoTime();
             for (int k = 0; k < steps; k++) {
@@ -116,7 +126,7 @@ final class LabExamples {
                 for (Emitter m : x.source.emitters()) { Release r = Release.of(m, 0, x.y, 0, k * x.step, (k + 1) * x.step); if (r != null) { now.add(r); given = given.plus(r.amounts()); } }
                 e.step(x.step, now);
                 if (set.containsKey("log") && k % 10 == 9) lab.log(x.name);
-                if (k == steps / 3 || k == steps - 1) lab.shoot(c[0], c[1], c[2], c[3], c[4], c[5], c[6]);
+                if (k == steps / 3 || k == steps - 1 || set.containsKey("every") && k % Integer.parseInt(set.get("every")) == 0 && k >= steps / 2) lab.shoot(c[0], c[1], c[2], c[3], c[4], c[5], c[6]);
             }
             String fault = front == null ? lost(e, given) : null; if (fault == null) fault = x.check.fault(e, given);
             double[] h = e.held();
