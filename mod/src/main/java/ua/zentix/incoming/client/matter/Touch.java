@@ -1,6 +1,5 @@
 package ua.zentix.incoming.client.matter;
 
-import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL15C;
 import org.lwjgl.opengl.GL43C;
 import ua.zentix.incoming.client.matter.source.Shape;
@@ -46,7 +45,7 @@ final class Touch {
     }
 
     /** Sorts the first {@code n} sources of a step into the bricks there are. */
-    void sort(MatterGrid grid, List<Release> now, int n) {
+    void sort(MatterGrid grid, List<Release> now, int n, MatterStream stream) {
         Arrays.fill(eighth, -1); Arrays.fill(brick, -1); used = 0;
         if (clear.length < n) clear = new float[2 * n];
         for (int i = n - 1; i >= 0; i--) {
@@ -58,7 +57,7 @@ final class Touch {
         }
         groups = 0; int lists = 0; for (int g : eighth) if (g >= 0) groups++;
         for (int g : eighth) for (int k = g; k >= 0; k = next[k]) lists++; for (int g : brick) for (int k = g; k >= 0; k = next[k]) lists++;
-        IntBuffer b = BufferUtils.createIntBuffer(groups * 4 + 2 * slots + lists); int at = groups * 4 + 2 * slots, e = 0;
+        int bytes = 4 * (groups * 4 + 2 * slots + lists); IntBuffer b = stream.room(bytes).asIntBuffer(); int at = groups * 4 + 2 * slots, e = 0;
         for (int g = 0; g < eighth.length; g++) {
             if (eighth[g] < 0) continue;
             int from = at; for (int k = eighth[g]; k >= 0; k = next[k]) b.put(at++, source[k]);
@@ -66,8 +65,8 @@ final class Touch {
         }
         pairs = at - groups * 4 - 2 * slots;
         for (int s = 0; s < slots; s++) { int from = at; for (int k = brick[s]; k >= 0; k = next[k]) b.put(at++, source[k]); b.put(byBrick() + 2 * s, from).put(byBrick() + 2 * s + 1, at - from); }
-        if (b.capacity() * 4L > size) grow(b.capacity() * 4L);
-        GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, buffer); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, b);
+        if (bytes > size) grow(bytes);
+        stream.to(buffer, 0, 0, bytes);
     }
 
     /** The bricks of a level whose cells or nodes a source can reach: its shape, never narrower than a cell, and the cells round it. */

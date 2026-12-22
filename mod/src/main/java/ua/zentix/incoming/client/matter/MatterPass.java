@@ -40,7 +40,7 @@ public final class MatterPass {
     private MatterPass() {}
 
     private static boolean failed;
-    private static int composite, vao, frame;
+    private static int composite, shownAt = -2, vao, frame;
     private static long second, last;
     /** Time of the matter shown in the view's last frame, s: the past is found by how far it moved since, not by how long the frame took. */
     private static double lastShown;
@@ -121,10 +121,10 @@ public final class MatterPass {
         drawn = false;
         if (failed || scene < 0) return;
         if (!GL.getCapabilities().OpenGL43) { off("needs OpenGL 4.3, this driver has " + GL11.glGetString(GL11.GL_VERSION), "no_gl", null); return; }
-        GlKeep keep = new GlKeep(); keep.clear();
+        MatterCalls.begin(); GlKeep keep = new GlKeep(); keep.clear(); MatterCalls.mark("keep");
         try {
             if (cost().off()) { off(cost().why(), "gpu_off", null); return; }
-            cost().begin(!FxViews.secondary());
+            cost().begin(!FxViews.secondary()); MatterCalls.mark("cost");
             // the player's view steps the matter, the others look at it
             if (!FxViews.secondary()) MatterGame.advance(level, eye, partial);
             MatterEngine e = MatterGame.engine;
@@ -142,7 +142,7 @@ public final class MatterPass {
             if (e != lit || e.time() != litAt) { e.picture.shine(way.x, way.y, way.z, MatterGame.lights(exposure)); lit = e; litAt = e.time(); }
             Sight.Air air = Sight.Air.at(eye.y - ClientAir.now().sea(), Sight.range(level.getRainLevel(partial), level.getThunderLevel(partial)));
             float[] haze = new float[3]; for (int c = 0; c < 3; c++) haze[c] = (float) Math.pow(Math.max(far[c], 0), 2.2);
-            int[] low = new int[3]; int around = OpenAir.around(level, eye, low); float day = 0; for (int c = 0; c < 3; c++) day += (sky[c] + light[c] * Math.max(sun[1], 0)) / 3;
+            int[] low = new int[3]; MatterCalls.mark(null); int around = OpenAir.around(level, eye, low); MatterCalls.mark("open air"); float day = 0; for (int c = 0; c < 3; c++) day += (sky[c] + light[c] * Math.max(sun[1], 0)) / 3;
             MatterPicture.Open open = around == 0 ? null : new MatterPicture.Open(around, (float) (low[0] - MatterGame.originX), low[1], (float) (low[2] - MatterGame.originZ),
                     Math.floorMod(low[0], OpenAir.SIZE_XZ), Math.floorMod(low[1], OpenAir.SIZE_Y), Math.floorMod(low[2], OpenAir.SIZE_XZ), day);
             Vector3f a = ray(rays, 0, 0), b = ray(rays, 0, 4f / screen.height);
@@ -156,14 +156,14 @@ public final class MatterPass {
                     new float[]{light[0] * 1.6f, light[1] * 1.6f, light[2] * 1.6f}, sky, new float[]{.62f, .5f, .37f}, new float[]{(float) air.haze(), (float) air.clean(), (float) air.weather(), (float) (1 / Sight.HAZE_HEIGHT)}, haze, fog, moved, frame++ & 1023), new MatterPicture.Behind(scene, glass, glass == 0 ? 0 : scene, 0, open, pall, PLACES), screen);
             was.set(viewProjection); wasEye = eye;
             GL42.glMemoryBarrier(GL42.GL_TEXTURE_FETCH_BARRIER_BIT);
-            lay();
+            MatterCalls.mark(null); lay(); MatterCalls.mark("lay");
             drawn = true;
             tell(e);
         } catch (RuntimeException | OutOfMemoryError x) {
             off(String.valueOf(x.getMessage()), "failed", x);
         } finally {
             if (cost != null) cost.end(MatterGame.past());
-            keep.restore();
+            keep.restore(); MatterCalls.mark("restore"); MatterCalls.end(l -> Incoming.LOG.info("[matter] {}", l));
             if (MatterGame.exact()) { List<String> left = keep.differs(new GlKeep()); if (!left.isEmpty()) Incoming.LOG.error("[matter] left changed: {}", left); }
         }
     }
@@ -192,8 +192,9 @@ public final class MatterPass {
 
     private static void lay() {
         if (composite == 0) composite = MatterGl.picture("lay.vsh", "lay.fsh");
+        if (shownAt == -2) shownAt = GL20.glGetUniformLocation(composite, "SHOWN");
         if (vao == 0) vao = GL30.glGenVertexArrays();
-        GL20.glUseProgram(composite); GL20.glUniform1f(GL20.glGetUniformLocation(composite, "SHOWN"), MatterGame.shown); GL13.glActiveTexture(GL13.GL_TEXTURE0 + 2); GL11.glBindTexture(GL11.GL_TEXTURE_2D, screen.others); GL13.glActiveTexture(GL13.GL_TEXTURE0 + 1); GL11.glBindTexture(GL11.GL_TEXTURE_2D, screen.shadow); GL13.glActiveTexture(GL13.GL_TEXTURE0); GL11.glBindTexture(GL11.GL_TEXTURE_2D, screen.picture);
+        GL20.glUseProgram(composite); GL20.glUniform1f(shownAt, MatterGame.shown); GL13.glActiveTexture(GL13.GL_TEXTURE0 + 2); GL11.glBindTexture(GL11.GL_TEXTURE_2D, screen.others); GL13.glActiveTexture(GL13.GL_TEXTURE0 + 1); GL11.glBindTexture(GL11.GL_TEXTURE_2D, screen.shadow); GL13.glActiveTexture(GL13.GL_TEXTURE0); GL11.glBindTexture(GL11.GL_TEXTURE_2D, screen.picture);
         GlStateManager._glBindVertexArray(vao); GlStateManager._disableDepthTest(); GlStateManager._depthMask(false); GlStateManager._disableCull(); GlStateManager._enableBlend();
         GlStateManager._blendFuncSeparate(GL11.GL_ONE, GL11.GL_SRC_ALPHA, GL11.GL_ZERO, GL11.GL_ONE); GlStateManager._colorMask(true, true, true, false); GlStateManager._viewport(0, 0, screen.width, screen.height);
         // the rest of the frame is as it was

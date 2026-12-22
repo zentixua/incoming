@@ -3,7 +3,6 @@ package ua.zentix.incoming.client.fx.layer;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL12;
 import org.lwjgl.system.MemoryUtil;
 import ua.zentix.incoming.compat.DynamicLights;
 
@@ -133,7 +132,7 @@ final class MovingLight {
             }
         }
         upload.limit(n);
-        GL12.glTexSubImage3D(GL12.GL_TEXTURE_3D, 0, tx, ty, tz, w, h, d, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, upload);
+        upload.position(0); OpenAir.send(tx, ty, tz, w, h, d, upload);
         uploaded += n;
     }
 

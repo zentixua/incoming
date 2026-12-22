@@ -177,7 +177,8 @@ exits). Bench directories: `mod/run/stand/` in main repo copy, shared by git wor
 `A1/`, `B/`, `A2/` (second pair: `A1-2/`, `B-2/`, `A2-2/`, further by `--tries`; warm-up `warmup/`
 excluded from verdict). During work, use `--packs none --scenes 100` (~2–3 GPU min; triple with
 `--against`). `--tries 1`: one pair per pack, no repeat (acceptance: a regression the bench must catch
-does not deserve a second pair).
+does not deserve a second pair). Extra JVM arguments for a diagnostic run: `INCOMING_STAND_JVM="-D…"` before the command (other variables do not reach
+the laptop job).
 
 ```sh
 python3 tools/stand/stand.py pr <number> --post          # Visual PR: head CI jar paired with main (--against
