@@ -23,9 +23,12 @@ picture: `docs/design/matter/picture.md`; amounts and sources: `docs/design/matt
 ## Time
 - A step is 0.05 s, shared out over the frames until the next one is due (`begin`, `work`). Between steps the picture moves on with
   the matter's velocity.
-- An event ages by the air's clock (`BlastTime`), or by its own (`Strike.clock`: a detonation's shown age). `Strike.given` is the age
+- An event ages by the air's clock (`BlastTime`), or by its own (`Strike.clock`: a detonation's motion age M). Nuclear fires burn by the strike
+  clock S but give their smoke per second of M (`Strike.burning`, `Release.of(…, real)`): released by S alone, a fast day floods the sky. `Strike.given` is the age
   up to which its matter was given: a clock that waits or a stalled game neither loses nor repeats matter. A wave is steered to the
   same age (`engine.wave(handle, until, dt)`).
+- `MatterGame.again` starts anew at the present ages: a counted jump (`CountedJump`), Effects OFF and back. Live detonations are read
+  again from `ClientNuclear`; a wave past its end comes back as `GroundWave.left`.
 - A joiner's past runs unseen on coarse cells, then fades in; its first matter waits up to `PATIENCE` for the chunks round the eye.
 - Every random choice comes from the event's seed: clients agree without messages.
 
@@ -37,6 +40,8 @@ picture: `docs/design/matter/picture.md`; amounts and sources: `docs/design/matt
 ## Bricks and cost
 - The Effects setting gives bricks, cell angle and time (`MatterCost.Level`); a slow card gets larger cells, never less matter. When
   bricks run short all cells grow (`tight`). A new brick count is taken when the air is clean.
+- Programs are compiled one a client tick from world entry and outlive the engine (`MatterGl.program`): never compile on a blast's frame.
+  The frame that makes the engine is not measured (`MatterCost.skip`), or `GpuWatch` takes it for a stall.
 - With the engine closed or idle nothing runs per frame.
 
 ## Picture
@@ -45,5 +50,5 @@ picture: `docs/design/matter/picture.md`; amounts and sources: `docs/design/matt
 
 ## Checks
 - Lab without the game: `tools/matter_lab/run.sh`. Game on the CPU: `INCOMING_MATTER=exact tools/sandbox.sh start`; every step is then
-  waited for, 8–10 s of computing a tick at 500 bricks, so ask for few moments. `[matter]` log lines give bricks by level, sums and GPU time.
+  waited for, 8–10 s of computing a tick at 500 bricks, so ask for few moments. `[matter]` log lines (exact, `incoming.matter`, `incoming.nukeDiag`) give bricks by level, sums and GPU time.
 - The CPU renderer says nothing about frame cost: judge it on a real GPU (`rigs.md`).

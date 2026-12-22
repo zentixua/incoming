@@ -31,6 +31,7 @@ final class MatterCost {
     private final int[] queries = new int[2 * RING];
     private final boolean[] waiting = new boolean[RING];
     private int next, frames;
+    private boolean skip;
     private double sum;
     double coarser = 1, last;
 
@@ -41,7 +42,10 @@ final class MatterCost {
 
     void begin() { read(); if (!waiting[next]) GL33.glQueryCounter(queries[2 * next], GL33.GL_TIMESTAMP); }
 
-    void end() { if (!waiting[next]) { GL33.glQueryCounter(queries[2 * next + 1], GL33.GL_TIMESTAMP); waiting[next] = true; } next = (next + 1) % RING; }
+    /** The frame that makes an engine is no measure of the ones that run it: it is left out. */
+    void skip() { skip = true; }
+
+    void end() { if (skip) { skip = false; return; } if (!waiting[next]) { GL33.glQueryCounter(queries[2 * next + 1], GL33.GL_TIMESTAMP); waiting[next] = true; } next = (next + 1) % RING; }
 
     /** The card stalled for so long that the matter is off for the session. */
     boolean off() { return watch.state() == GpuWatch.State.OFF; }

@@ -4,9 +4,11 @@ import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.shaders.ProgramManager;
 import com.mojang.blaze3d.shaders.Uniform;
 import com.mojang.blaze3d.vertex.BufferUploader;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -51,6 +53,23 @@ public final class MatterPass {
 
     private static MatterCost cost;
     static MatterCost cost() { return cost == null ? cost = new MatterCost() : cost; }
+
+    /** Off until the game restarts, nothing of it kept on the card; the player is told once. */
+    private static void fail() {
+        failed = true; MatterGame.reset();
+        Minecraft.getInstance().gui.getChat().addMessage(Component.translatable("incoming.matter.off").withStyle(ChatFormatting.YELLOW));
+    }
+
+    private static boolean ready;
+
+    /** Client tick: compiles one more of its programs until all are there, so that no blast waits for them. */
+    static void prepare() {
+        if (ready || failed || !GL.getCapabilities().OpenGL43) return;
+        int program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
+        try {
+            if (!MatterEngine.prepare()) { composite = composite == 0 ? MatterGl.picture("lay.vsh", "lay.fsh") : composite; ready = true; }
+        } catch (RuntimeException x) { Incoming.LOG.error("[matter] off", x); fail(); } finally { GL20.glUseProgram(program); }
+    }
 
     /** The engine cannot run here. */
     static boolean failed() { return failed; }
@@ -101,7 +120,7 @@ public final class MatterPass {
     public static void draw(ClientLevel level, int scene, int glass, int pall, Matrix4f viewProjection, Vec3 eye, float partial, double exposure, float[] far) {
         drawn = false;
         if (failed || scene < 0) return;
-        if (!GL.getCapabilities().OpenGL43) { failed = true; Incoming.LOG.warn("[matter] needs OpenGL 4.3"); return; }
+        if (!GL.getCapabilities().OpenGL43) { Incoming.LOG.warn("[matter] needs OpenGL 4.3"); fail(); return; }
         int unit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE), program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM), unpack = GL11.glGetInteger(GL11.GL_UNPACK_ALIGNMENT);
         int[] volumes = new int[VOLUMES], flats = new int[FLATS];
         for (int i = 0; i < VOLUMES; i++) { GL13.glActiveTexture(GL13.GL_TEXTURE0 + i); volumes[i] = GL11.glGetInteger(GL12.GL_TEXTURE_BINDING_3D); if (i < FLATS) flats[i] = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D); }
@@ -110,7 +129,7 @@ public final class MatterPass {
         for (int n : names) GL11.glPixelStorei(n, 0);
         int buffer = GL11.glGetInteger(org.lwjgl.opengl.GL21.GL_PIXEL_UNPACK_BUFFER_BINDING); GL15.glBindBuffer(org.lwjgl.opengl.GL21.GL_PIXEL_UNPACK_BUFFER, 0);
         try {
-            if (cost().off()) { failed = true; MatterGame.reset(); return; }
+            if (cost().off()) { fail(); return; }
             cost().begin();
             // the player's view steps the matter, the others look at it
             if (!FxViews.secondary()) MatterGame.advance(level, eye, partial);
@@ -143,7 +162,7 @@ public final class MatterPass {
             drawn = true;
             tell(e);
         } catch (RuntimeException x) {
-            failed = true; Incoming.LOG.error("[matter] off", x);
+            Incoming.LOG.error("[matter] off", x); fail();
         } finally {
             cost().end();
             for (int i = 0; i < VOLUMES; i++) { GL13.glActiveTexture(GL13.GL_TEXTURE0 + i); GL11.glBindTexture(GL12.GL_TEXTURE_3D, volumes[i]); if (i < FLATS) GL11.glBindTexture(GL11.GL_TEXTURE_2D, flats[i]); }
@@ -158,7 +177,8 @@ public final class MatterPass {
     private static Vector3f ray(Matrix4f m, float x, float y) { return m.transformProject(new Vector3f(x, y, 1)).normalize(); }
 
     private static void lay() {
-        if (composite == 0) { composite = MatterGl.picture("lay.vsh", "lay.fsh"); vao = GL30.glGenVertexArrays(); }
+        if (composite == 0) composite = MatterGl.picture("lay.vsh", "lay.fsh");
+        if (vao == 0) vao = GL30.glGenVertexArrays();
         int[] view = new int[4]; GL11.glGetIntegerv(GL11.GL_VIEWPORT, view);
         GL20.glUseProgram(composite); GL20.glUniform1f(GL20.glGetUniformLocation(composite, "SHOWN"), MatterGame.shown); GL13.glActiveTexture(GL13.GL_TEXTURE0 + 2); GL11.glBindTexture(GL11.GL_TEXTURE_2D, screen.others); GL13.glActiveTexture(GL13.GL_TEXTURE0 + 1); GL11.glBindTexture(GL11.GL_TEXTURE_2D, screen.shadow); GL13.glActiveTexture(GL13.GL_TEXTURE0); GL11.glBindTexture(GL11.GL_TEXTURE_2D, screen.picture);
         GlStateManager._glBindVertexArray(vao); GlStateManager._disableDepthTest(); GlStateManager._depthMask(false); GlStateManager._disableCull(); GlStateManager._enableBlend();
@@ -168,7 +188,10 @@ public final class MatterPass {
         GlStateManager._glBindVertexArray(0); BufferUploader.invalidate();
     }
 
+    private static final boolean TELL = MatterGame.ON || Boolean.getBoolean("incoming.matter.exact") || Boolean.getBoolean("incoming.nukeDiag");
+
     private static void tell(MatterEngine e) {
+        if (!TELL) return;
         long now = System.nanoTime();
         if (now - second < 1_000_000_000L) return;
         second = now;

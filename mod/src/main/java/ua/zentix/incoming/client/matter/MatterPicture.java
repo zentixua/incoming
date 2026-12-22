@@ -113,10 +113,26 @@ public final class MatterPicture {
     /** Extra {@code #define} lines, for the lab's counters. */
     static String[] defines = {};
 
+    private static MatterGl.Program program(int i) {
+        return switch (i) {
+            case 0 -> MatterGl.program("coords");
+            case 1 -> MatterGl.program("light", defines);
+            case 2 -> MatterGl.program("march", defines);
+            case 3 -> MatterGl.program("march", "FRONT");
+            case 4 -> MatterGl.program("resolve");
+            case 5 -> MatterGl.program("composite");
+            case 6 -> MatterGl.program("shade");
+            default -> MatterGl.program("noise");
+        };
+    }
+
+    /** Compiles program {@code i} of the picture; false: there is none. */
+    static boolean prepare(int i) { if (i < 8) program(i); return i < 8; }
+
     MatterPicture(MatterEngine engine) {
         e = engine;
-        coords = new MatterGl.Program("coords"); light = new MatterGl.Program("light", defines); march = new MatterGl.Program("march", defines);
-        front = new MatterGl.Program("march", "FRONT"); resolve = new MatterGl.Program("resolve"); composite = new MatterGl.Program("composite"); shade = new MatterGl.Program("shade");
+        coords = program(0); light = program(1); march = program(2);
+        front = program(3); resolve = program(4); composite = program(5); shade = program(6);
         for (MatterGl.Program q : new MatterGl.Program[]{coords, light, march, front, shade}) e.constants(q);
         int x = e.ax * NODES, y = e.ay * NODES, z = e.az * NODES;
         for (int i = 0; i < 3; i++) carried[i] = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true);
@@ -124,8 +140,8 @@ public final class MatterPicture {
         glow = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); flow = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true);
         noise = MatterGl.volume(GL11C.GL_RGBA8, NOISE, NOISE, NOISE, true);
         for (int w : new int[]{GL11C.GL_TEXTURE_WRAP_S, GL11C.GL_TEXTURE_WRAP_T, GL12C.GL_TEXTURE_WRAP_R}) GL11C.glTexParameteri(GL12C.GL_TEXTURE_3D, w, GL11C.GL_REPEAT);
-        MatterGl.Program make = new MatterGl.Program("noise"); make.use(); MatterGl.write(0, noise, GL11C.GL_RGBA8);
-        GL43C.glDispatchCompute(NOISE / 8, NOISE / 8, NOISE / 8); MatterGl.barrier(); GL20C.glDeleteProgram(make.id);
+        MatterGl.Program make = program(7); make.use(); MatterGl.write(0, noise, GL11C.GL_RGBA8);
+        GL43C.glDispatchCompute(NOISE / 8, NOISE / 8, NOISE / 8); MatterGl.barrier();
         seen = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, e.grid.slots * 32L, GL15C.GL_DYNAMIC_COPY);
         balls = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, 16 + 64 * 32, GL15C.GL_DYNAMIC_DRAW);
         shadowMap = flat(GL30C.GL_RGBA16F, SHADOW, SHADOW);
@@ -142,7 +158,6 @@ public final class MatterPicture {
     }
 
     void close() {
-        for (MatterGl.Program q : new MatterGl.Program[]{coords, light, march, front, resolve, composite, shade}) GL20C.glDeleteProgram(q.id);
         GL11C.glDeleteTextures(new int[]{carried[0], carried[1], carried[2], next, lit, glow, flow, noise, shadowMap});
         GL15C.glDeleteBuffers(new int[]{seen, balls}); if (counts != 0) GL15C.glDeleteBuffers(counts);
     }

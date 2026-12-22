@@ -171,7 +171,7 @@ dust. The dust rises where the wave passes, and only from ground under the open 
 house, but it blows in through doors and broken walls. Bare earth, sand, fields and forests throw up thick dust; roads,
 roofs and rubble give much less. The dust then moves with the air around it: it flows around hills and buildings, rises
 over ground the flash has heated, drifts with the wind, spreads, thins and settles. The dust of several bursts shares one
-air and adds up.
+air and adds up; at most eight waves lift dust at once.
 For the first seconds a thin white condensation shell stands over the wave: the air behind it expands and cools below its dew
 point (Minecraft air is humid enough for it in clear weather and in rain).
 The dust has the colour of the ground it comes from. As the town burns, the smoke of its fires joins it and drifts away

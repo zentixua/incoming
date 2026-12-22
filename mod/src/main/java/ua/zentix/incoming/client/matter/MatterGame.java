@@ -20,6 +20,7 @@ import ua.zentix.incoming.client.matter.source.Collapse;
 import ua.zentix.incoming.client.matter.source.Emitter;
 import ua.zentix.incoming.client.matter.source.Fires;
 import ua.zentix.incoming.client.matter.source.Ground;
+import ua.zentix.incoming.client.matter.source.GroundWave;
 import ua.zentix.incoming.client.matter.source.Jets;
 import ua.zentix.incoming.client.matter.source.MatterSource;
 import ua.zentix.incoming.client.matter.source.NuclearHaze;
@@ -37,7 +38,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.DoubleFunction;
 import java.util.function.DoubleSupplier;
+import java.util.function.DoubleUnaryOperator;
 
 /**
  * The engine in the game: its place in the world, its clock and the events that feed it. It draws the
@@ -57,6 +60,8 @@ public final class MatterGame {
     private static final double PAST = 600;
     /** The past of the events a joiner got is still being run through. */
     private static boolean past;
+    /** World wind near the ground over the wind of its height (est.). */
+    private static final double WIND = .45;
     /** Share of the matter shown: 0 while the past runs, then up over a second. */
     static float shown;
     private static double lastNow;
@@ -67,10 +72,21 @@ public final class MatterGame {
         final MatterSource source; final @Nullable CloudModel model; final Vec3 at; final double ground; final long born, seed; final ClientLevel level = Minecraft.getInstance().level;
         /** Age now, s, where the event has a clock of its own (a detonation's follows the server's); NaN when it has forgotten it. */
         @Nullable DoubleSupplier clock;
+        /** The detonation whose clock it is. */
+        int detonation;
+        /** The fires' own clock by that age, s (they burn by the world's day); null: the same. */
+        @Nullable DoubleUnaryOperator burning;
+        /** What is left at an age of a wave nobody here saw; null: nothing. */
+        @Nullable DoubleFunction<GroundWave> left;
         /** Age up to which its matter was given, s; NaN before the first step. */
         double given = Double.NaN;
         @Nullable Object wave;
         Strike(MatterSource source, @Nullable CloudModel model, Vec3 at, double ground, long born, long seed) { this.source = source; this.model = model; this.at = at; this.ground = ground; this.born = born; this.seed = seed; }
+
+        void by(int id) { detonation = id; clock = () -> ClientNuclear.age(id); }
+
+        /** Nothing more comes of it once the matter up to age {@code age} is given. */
+        boolean over(double age) { return !((burning == null ? age : burning.applyAsDouble(age)) <= source.end()); }
 
         /** Age at {@code t} of the air's clock, which stands at {@code now}, s. */
         double age(double t, double now) { double own = clock == null ? Double.NaN : clock.getAsDouble(); return Double.isNaN(own) ? t - born / 20. : own - (now - t); }
@@ -101,7 +117,7 @@ public final class MatterGame {
     private static void add(MatterSource s, @Nullable CloudModel model, Vec3 at, double ground, long late, long seed) {
         if (MatterPass.failed() || s.emitters().isEmpty() && s.wave() == null) return;
         // frames may not be drawn for long: what is over by now is not kept for them
-        double now = BlastTime.ticks() / 20.; STRIKES.removeIf(o -> now - o.born / 20. > o.source.end() + PAST);
+        double now = BlastTime.ticks() / 20.; STRIKES.removeIf(o -> o.burning == null && o.left == null ? now - o.born / 20. > o.source.end() + PAST : !ClientNuclear.knows(o.detonation));
         ClientGas.datum(ground);
         STRIKES.add(new Strike(s, model, at, ground, BlastTime.ticks() - late, seed));
     }
@@ -161,21 +177,23 @@ public final class MatterGame {
     }
 
     /** A nuclear detonation: the haze blanket of its wave and of its fires, by its own clock. The mushroom is not the engine's yet. */
-    public static void nuclear(Detonation d) {
-        if (NukePall.quality() == PallPass.Quality.OFF) return;
+    public static void nuclear(ClientNuclear.Active a) {
+        Detonation d = a.d;
         ClientLevel level = Minecraft.getInstance().level;
         if (level == NUCLEAR.put(d.id(), level)) return;
-        Vec3 at = new Vec3(d.burst().x, d.groundY(), d.burst().z); double age = ClientNuclear.age(d.id()); int before = STRIKES.size();
-        add(NuclearHaze.wave(d), at, d.groundY(), Math.round(20 * age), d.seed());
-        if (d.fires()) add(NuclearHaze.fires(PallField.parcels(d), d.scale()), at, d.groundY(), Math.round(20 * age), d.seed());
-        for (Strike s : STRIKES.subList(Math.min(before, STRIKES.size()), STRIKES.size())) s.clock = () -> ClientNuclear.age(d.id());
+        Vec3 at = new Vec3(d.burst().x, d.groundY(), d.burst().z); long late = a.aged();
+        int before = STRIKES.size(); add(NuclearHaze.wave(d), at, d.groundY(), late, d.seed());
+        if (STRIKES.size() > before) { STRIKES.getLast().by(d.id()); STRIKES.getLast().left = age -> NuclearHaze.left(d, age); }
+        if (!d.fires()) return;
+        before = STRIKES.size(); add(NuclearHaze.fires(PallField.parcels(d), d.scale()), at, d.groundY(), late, d.seed());
+        if (STRIKES.size() > before) { STRIKES.getLast().by(d.id()); STRIKES.getLast().burning = m -> ClientNuclear.strikeAt(d.id(), m); }
     }
 
-    /** Masonry broken by detonation {@code id}'s wave: {@code kg} of dust from a heap of half-size {@code radius}; times are s of the detonation's age, {@code way}: of the air. */
-    public static void breach(int id, net.minecraft.world.level.block.state.BlockState wall, Vec3 at, double kg, double radius, double arrival, double phase, double wayX, double wayZ) {
-        double age = ClientNuclear.age(id); int before = STRIKES.size();
-        add(Breach.of(GameBlocks.kind(wall), kg, radius, arrival, phase, wayX, wayZ, at.hashCode()), at, at.y, Math.round(20 * age), at.hashCode());
-        if (STRIKES.size() > before) STRIKES.getLast().clock = () -> ClientNuclear.age(id);
+    /** Masonry broken by a detonation's wave: {@code kg} of dust from a heap of half-size {@code radius}; times are s of the detonation's age, {@code way}: of the air. */
+    public static void breach(ClientNuclear.Active a, net.minecraft.world.level.block.state.BlockState wall, Vec3 at, double kg, double radius, double arrival, double phase, double wayX, double wayZ) {
+        int before = STRIKES.size();
+        add(Breach.of(GameBlocks.kind(wall), kg, radius, arrival, phase, wayX, wayZ, at.hashCode()), at, at.y, a.aged(), at.hashCode());
+        if (STRIKES.size() > before) STRIKES.getLast().by(a.d.id());
     }
 
     /** What a motor's jet does to the ground during one tick; {@code v}: of the nozzle, blocks a tick; {@code late}: ticks since. */
@@ -194,10 +212,40 @@ public final class MatterGame {
         blocks = null; ClientGas.close();
     }
 
+    /** A jump of the air's clock shorter than this is caught up in place, ticks. */
+    private static final long LONG = 1200;
+    /** The Effects setting is OFF: nothing is drawn. */
+    private static boolean off;
+
+    /** The air is {@code ticks} older at once (a slept night): what hung in it has moved on with the wind unseen. */
+    public static void jump(long ticks) { if (ticks >= LONG) again(); }
+
+    /** Client tick: gets ready, and follows the Effects setting. */
+    public static void tick() {
+        MatterPass.prepare();
+        boolean now = NukePall.quality() == PallPass.Quality.OFF;
+        if (now != off) { off = now; again(); }
+    }
+
+    /** Begins anew at the present age of every event, as for a joiner. */
+    private static void again() {
+        if (engine != null) { engine.close(); engine = null; }
+        idle = true; STRIKES.removeIf(s -> s.clock != null); NUCLEAR.clear();
+        for (Strike s : STRIKES) { s.given = Double.NaN; s.wave = null; }
+        for (ClientNuclear.Active a : ClientNuclear.detonations()) nuclear(a);
+    }
+
+    /** Where the wind of the last {@code age} s took what hung in the air, m. */
+    private static Vec3 carried(ClientLevel level, double age) {
+        double x = 0, z = 0; int n = (int) Math.ceil(age / 30);
+        for (int i = 0; i < n; i++) { Wind w = Wind.at(level.getGameTime() - Math.round((i + .5) * age / n * 20)); double way = w.speed() * WIND * age / n; x += w.x() * way; z += w.z() * way; }
+        return new Vec3(x, 0, z);
+    }
+
     /** Checks: matter is there and every step of it is taken, however slow: the sandbox moves the game by frames. */
     public static boolean exact() { return EXACT && wants(); }
 
-    static boolean wants() { return !STRIKES.isEmpty() || engine != null && engine.bricksInUse() > 0; }
+    static boolean wants() { return !off && (!STRIKES.isEmpty() || engine != null && engine.bricksInUse() > 0); }
 
     private static final double[] LIGHT = new double[4];
 
@@ -239,7 +287,7 @@ public final class MatterGame {
         if (engine == null || idle) {
             if (engine != null && bricks != Integer.getInteger("incoming.matter.bricks", MatterCost.Level.now().bricks())) { engine.close(); engine = null; }
             originX = (int) Math.floor(eye.x / 1024) * 1024; originZ = (int) Math.floor(eye.z / 1024) * 1024;
-            if (engine == null) { blocks = new GameBlocks(EXACT); bricks = Integer.getInteger("incoming.matter.bricks", MatterCost.Level.now().bricks()); engine = new MatterEngine(bricks, blocks); engine.wait = EXACT; }
+            if (engine == null) { blocks = new GameBlocks(EXACT); bricks = Integer.getInteger("incoming.matter.bricks", MatterCost.Level.now().bricks()); engine = new MatterEngine(bricks, blocks); engine.wait = EXACT; MatterPass.cost().skip(); }
             double first = now;
             for (Strike s : STRIKES) first = Math.min(first, now - s.age(now, now));
             start = Math.max(first, now - PAST) - engine.end(); past = now - first > 1;
@@ -255,18 +303,24 @@ public final class MatterGame {
             List<Release> in = new ArrayList<>(); double t = start + engine.end();
             // the wind of that moment: a joiner's past had its own
             Wind w = Wind.at(level.getGameTime() - Math.round((now - t) * 20));
-            engine.law.windX = (float) (w.x() * w.speed() * .45); engine.law.windZ = (float) (w.z() * w.speed() * .45);
+            engine.law.windX = (float) (w.x() * w.speed() * WIND); engine.law.windZ = (float) (w.z() * w.speed() * WIND);
             for (Strike s : STRIKES) {
                 double age = s.age(t, now), until = age + step;
                 if (until <= 0) continue;
                 if (Double.isNaN(s.given)) {
                     s.given = Math.max(age, 0);
-                    if (s.source.wave() != null && age < s.source.wave().end()) s.wave = engine.wave(s.source.wave(), (float) (s.at.x - originX), (float) (s.at.z - originZ), s.given, s.seed);
+                    GroundWave wave = s.source.wave(); Vec3 way = Vec3.ZERO;
+                    if (wave != null && age >= wave.end()) { wave = s.left == null ? null : s.left.apply(age); if (wave != null && !wave.gives(Waves.SEEN)) wave = null; if (wave != null) way = carried(level, age); }
+                    if (wave != null) s.wave = engine.wave(wave, (float) (s.at.x + way.x - originX), (float) (s.at.z + way.z - originZ), s.given, s.seed);
                 }
                 // neither a clock that waits for the server nor a stall of the game loses or repeats anything
                 if (until <= s.given) { if (s.wave != null) engine.wave(s.wave, s.given, step); continue; }
                 engine.law.ground = (float) s.ground;
-                for (Emitter e : s.source.emitters()) { Release r = Release.of(e, s.at.x - originX, s.at.y, s.at.z - originZ, s.given, until); if (r != null) in.add(r); }
+                for (Emitter e : s.source.emitters()) {
+                    double x = s.at.x - originX, z = s.at.z - originZ;
+                    Release r = s.burning == null ? Release.of(e, x, s.at.y, z, s.given, until) : Release.of(e, x, s.at.y, z, s.burning.applyAsDouble(s.given), s.burning.applyAsDouble(until), until - s.given);
+                    if (r != null) in.add(r);
+                }
                 if (s.wave != null) engine.wave(s.wave, until, step);
                 s.given = until;
             }
@@ -278,7 +332,7 @@ public final class MatterGame {
         // the works of a step are shared by the frames until the next one is due; the matter moves on with its velocity meanwhile
         engine.work((now - start - engine.end()) / step);
         engine.picture.since(past ? 0 : (float) Math.clamp(now - start - engine.time(), 0, 2 * step));
-        STRIKES.removeIf(s -> s.given > s.source.end());
+        STRIKES.removeIf(s -> !Double.isNaN(s.given) && s.over(s.given));
         idle = STRIKES.isEmpty() && engine.bricksInUse() == 0;
         if (idle) ClientGas.close();       // no frame comes to free the blocks it read
     }

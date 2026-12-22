@@ -366,12 +366,10 @@ struct Sample {
     float shadeCap;
     float shadeUp;
     float shadeDown;
-    // local pall billows (coarse × fine, mean 1): also billow wide storm smoke — same air mass
-    float clumps;
 };
 
 Sample emptySample() {
-    return Sample(0.0, vec3(0.0), 0.0, 0.0, 0.0, vec3(0.0), 0.0, 0.0, vec3(0.0), 0.0, 0.0, vec3(0.0), 0.0, 0.0, 0.0, 0.0, 1.0);
+    return Sample(0.0, vec3(0.0), 0.0, 0.0, 0.0, vec3(0.0), 0.0, 0.0, vec3(0.0), 0.0, 0.0, vec3(0.0), 0.0, 0.0, 0.0, 0.0);
 }
 
 // Slot cap center (CloudPuffs.pallLight): above epicenter at H.w, downwind (S[2].xy) by G.z, as mushroom body
@@ -400,9 +398,9 @@ void slot(mat4 S, sampler2D ground, vec4 R, vec4 G, vec4 H, vec3 p, vec3 sunDir,
     // (mushFootColumn), so its light is computed with self-shadowing and it does not become flat gray fill
     float lifted = 0.0, liftedUp = 0.0, liftedSlab = 0.0, wet = 0.0;
     vec3 dustW = PALL_DUST_W;
+    if (S[3].w > 0.5 && inflow.w + G.y > 0.0) wet = pallWater(ground, S, R, p.xz - S[0].xy);
     if (inflow.w > 0.0 && length(inflow.xz - S[0].xy) < 1.0) {
         vec2 rel = p.xz - S[0].xy;
-        if (S[3].w > 0.5) wet = pallWater(ground, S, R, rel);
         dustW = mix(PALL_DUST_W, PALL_SAND_W, pallSand(ground, S, R, rel));
         lifted = inflow.w;
         int k = length(inflow.xz - PallSlot0[0].xy) < 1.0 ? gFoot0 : gFoot1;
@@ -465,8 +463,6 @@ void slot(mat4 S, sampler2D ground, vec4 R, vec4 G, vec4 H, vec3 p, vec3 sunDir,
     float lost = PALL_BILLOW_VAR * (pallKept(0.0, along, lR) - keptR) + PALL_EDGE_VAR * (pallKept(0.0, along, lG) - keptG);
     float raw = carpetCoarse(S, uvA, uvB, phaseBlend, 0.0, k), detail = fine > 0.0 ? carpetFine(uvA, uvB, phaseBlend) : 1.0;
     float shape = raw * mix(1.0, detail, fine);
-    // the storm's broad smoke keeps PALL_MIXED of the patches' contrast: old air is mixed
-    s.clumps = pallMixed(shape, 1.0);
     float d = lifted * (1.0 - wet) * shape, m = lifted * wet * shape;
     if (lost > 0.0 && along > 0.0) {
         float a2 = along * along;
@@ -554,6 +550,17 @@ vec2 fireSpot(ivec2 c) {
     return (fract((p.xx + p.yz) * p.zy) - 0.5) * 0.5;
 }
 
+// Billows of the storm's broad smoke at eye-relative p, mean 1: old air is mixed, it keeps PALL_MIXED of the patches' contrast
+float stormBillows(mat4 S, vec3 p, float cone) {
+    float tile = S[3].y, fine = 1.0 - smoothstep(0.5, 1.0, cone * 32.0 / tile);
+    float across = length(p) * gPixel, along = max(gStep, across);
+    vec2 k = sqrt(vec2(pallKept(across, along, tile * PALL_BILLOW_L), pallKept(across, along, tile * PALL_EDGE_L)));
+    vec3 at = clumpUv(S, p, warpAt(S, p));
+    float shape = coarseAt(S, at, 0.0, k.x, k.y);
+    if (fine > 0.0) shape *= mix(1.0, fineAt(at), fine);
+    return pallMixed(shape, 1.0);
+}
+
 // Slot firestorm at eye-relative p: x column-smoke extinction (1/block), y bottom fire glow (light per unit whiteness),
 // z x × column-smoke optical depth toward sun (column self-shadow). Glow comes from the full ~2h-wide area below point
 // (map mip with that cell width), flickering; column is smoke feed below point, drifted with height (fireBend).
@@ -561,9 +568,9 @@ vec2 fireSpot(ivec2 c) {
 // is cell feed × cell area / column area (same smoke), clear between columns; wider columns use the mip with cell size
 // equal to column width: smoke spreads and density falls with area. cone is smallest resolved size, blocks (pixel width,
 // third of step): do not read finer mips — distant columns neither shimmer nor appear as sparse translucent “rain”
-// stripes narrower than a step; they are broad and soft there. clumps are local pall billows (Sample.clumps), also used
-// for broad smoke (columns have their own finer noise).
-vec3 storm(sampler2D map, mat4 S, mat4 F, vec3 p, float cone, float clumps) {
+// stripes narrower than a step; they are broad and soft there. Broad smoke
+// billows as the pall (stormBillows); columns have their own finer noise.
+vec3 storm(sampler2D map, mat4 S, mat4 F, vec3 p, float cone) {
     if (F[0].x <= 0.0) return vec3(0.0);
     float h = p.y - S[0].z, mapCell = F[0].y, cell = fireSourceCell(mapCell), top = F[0].z, t = F[2].z;
     vec2 rel = p.xz - S[0].xy;
@@ -626,7 +633,9 @@ vec3 storm(sampler2D map, mat4 S, mat4 F, vec3 p, float cone, float clumps) {
     }
     if (feed <= 1e-4) return vec3(0.0, glow, 0.0);
     // solid column core, edges break into billows; broad smoke uses pall billows
-    float k = F[2].y * col * mix(pallShape(n, 0.2 + 0.7 * core), clumps, spread);
+    float body = pallShape(n, 0.2 + 0.7 * core);
+    if (spread > 0.0) body = mix(body, stormBillows(S, p, cone), spread);
+    float k = F[2].y * col * body;
     return vec3(k * feed, glow, k * feed * k * tau);
 }
 
@@ -934,8 +943,8 @@ vec4 pallSource(vec3 p, float cone, vec4 inflow, out vec3 dustLight) {
     vec3 f0 = vec3(0.0), f1 = vec3(0.0);
     vec2 around0 = vec2(0.0), around1 = vec2(0.0);
     if (all(greaterThanEqual(p, PallFireMin)) && all(lessThanEqual(p, PallFireMax))) {
-        f0 = storm(Sampler3, PallSlot0, PallFire0, p, cone, s.clumps);
-        f1 = storm(Sampler4, PallSlot1, PallFire1, p, cone, s.clumps);
+        f0 = storm(Sampler3, PallSlot0, PallFire0, p, cone);
+        f1 = storm(Sampler4, PallSlot1, PallFire1, p, cone);
         around0 = fireAround(Sampler3, PallSlot0, PallFire0, p, dir, s.sigma);
         around1 = fireAround(Sampler4, PallSlot1, PallFire1, p, dir, s.sigma);
     }
@@ -1553,7 +1562,7 @@ void whirlSetup(vec3 dir, float scene, float at) {
         slot(PallSlot1, Sampler6, PallGround1, PallGlow1, PallHot1, mid, sunDir, dir, 1e9, vec4(0.0), m);
         vec3 sun = pallSunAt(mid);
         vec3 lit = scattered(m, PALL_SOOT_G * gMv, sun) + sun * (gSootSun * exp(-m.tau / gMuS));
-        float g0 = storm(Sampler3, PallSlot0, PallFire0, mid, 0.0, 1.0).y, g1 = storm(Sampler4, PallSlot1, PallFire1, mid, 0.0, 1.0).y;
+        float g0 = storm(Sampler3, PallSlot0, PallFire0, mid, 0.0).y, g1 = storm(Sampler4, PallSlot1, PallFire1, mid, 0.0).y;
         vec3 strongest = g0 >= g1 ? PallFire0[3].rgb : PallFire1[3].rgb;
         vec3 glow = pallFlame(PallBase, g0 * PallFire0[3].rgb + g1 * PallFire1[3].rgb, strongest);
         gWhirlLit[i] = vec4(lit, 0.0);

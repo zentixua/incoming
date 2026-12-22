@@ -44,6 +44,8 @@ public record GroundWave(double[] r, double[] arrival, double[] duration, double
 
     /** Spray of a nuclear wave's wind over water, 1/m where it stands as a wall: one sees 60 m in it (est.). */
     private static final double SPRAY = 3.912 / 60;
+    /** Buoyancy of heated ground over the square of the layer height it gives, 1/s³. */
+    private static final double KINEMATIC = Grains.G / StandardAtmosphere.T0 * DustModel.LAPSE / (2 * (1 + 2 * DustModel.ENTRAIN));
     private static final DustModel.Column NO_SOIL = new DustModel.Column(1, 0, 0, 1, 0, 0, 0, 0, 0, 1);
 
     /** Wave of {@code tnt} kg TNT at {@code hob} m above the ground, from {@code inner} m (the crater's edge) out. */
@@ -108,7 +110,6 @@ public record GroundWave(double[] r, double[] arrival, double[] duration, double
         int kinds = Ground.values().length;
         double[] r = new double[NODES], arrival = new double[NODES], duration = new double[NODES], top = new double[NODES], heat = new double[NODES];
         double[][] fine = new double[kinds][NODES], coarse = new double[kinds][NODES], mist = new double[kinds][NODES];
-        double kinematic = Grains.G / StandardAtmosphere.T0 * DustModel.LAPSE / (2 * (1 + 2 * DustModel.ENTRAIN));
         for (int i = 0; i < NODES; i++) {
             r[i] = inner * Math.pow(outer / inner, i / (NODES - 1.0));
             arrival[i] = HobBlast.arrivalSeconds(r[i], hob, kt);
@@ -126,7 +127,7 @@ public record GroundWave(double[] r, double[] arrival, double[] duration, double
                 coarse[k][i] = a.coarse();
                 mist[k][i] = a.mist();
                 // the layer over heated ground grows to b² = 2(1 + 2A)·H/(ρ·c_p·Γ): the heat H back from its top b
-                if (g == Ground.SOIL) heat[i] = kinematic * n.column.buoyant() * n.column.buoyant();
+                if (g == Ground.SOIL) heat[i] = KINEMATIC * n.column.buoyant() * n.column.buoyant();
             }
         }
         return new GroundWave(r, arrival, duration, top, fine, coarse, mist, heat);
@@ -142,6 +143,35 @@ public record GroundWave(double[] r, double[] arrival, double[] duration, double
             at[i] = r[i] * scale; when[i] = arrival.applyAsDouble(at[i]); lasts[i] = duration[i] * scale; high[i] = top[i] * scale; warm[i] = heat[i] * scale * scale;
         }
         return new GroundWave(at, when, lasts, high, fine, coarse, mist, warm);
+    }
+
+    /** Whether any ground gives dust of optical depth {@code depth} seen from above. */
+    public boolean gives(double depth) {
+        for (int k = 0; k < fine.length; k++) for (int i = 0; i < r.length; i++) if (fine[k][i] + coarse[k][i] + mist[k][i] >= depth) return true;
+        return false;
+    }
+
+    /**
+     * What is left of it in the air at age {@code age}, s, as a wave that lifts this at once: for a viewer who did not see it lifted. The
+     * layers have grown to their tops, the grains settle and the fines thin by {@link DustModel.Column}'s law; spray is gone.
+     */
+    public GroundWave left(double age) {
+        int n = r.length, water = Ground.WATER.ordinal();
+        double[] when = new double[n], lasts = new double[n], high = new double[n];
+        double[][] f = new double[fine.length][n], c = new double[fine.length][n], m = new double[fine.length][n];
+        for (int i = 0; i < n; i++) {
+            lasts[i] = 1;
+            double since = age - arrival[i];
+            DustModel.Column layer = new DustModel.Column(Math.max(duration[i], 1e-3), 1, 0, Math.max(top[i], 1), Math.sqrt(heat[i] / KINEMATIC), 0, 0, 0, 0, 1);
+            high[i] = layer.height(Math.max(since, duration[i] + 1e-3));
+            double fines = layer.remains(0, Grains.FINE_BINS, since), coarser = layer.remains(Grains.FINE_BINS, DustModel.bins(), since);
+            for (int k = 0; k < fine.length; k++) {
+                f[k][i] = fine[k][i] * fines;
+                c[k][i] = coarse[k][i] * coarser;
+                m[k][i] = k == water ? 0 : mist[k][i] * fines;
+            }
+        }
+        return new GroundWave(r, when, lasts, high, f, c, m, new double[n]);
     }
 
     public double outer() {

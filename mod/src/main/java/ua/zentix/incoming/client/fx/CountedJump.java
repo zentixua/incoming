@@ -2,6 +2,7 @@ package ua.zentix.incoming.client.fx;
 
 import ua.zentix.incoming.client.far.FarFlightView;
 import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
+import ua.zentix.incoming.client.matter.MatterGame;
 import ua.zentix.incoming.client.sound.BlastSounds;
 
 /**
@@ -10,7 +11,8 @@ import ua.zentix.incoming.client.sound.BlastSounds;
  * blast clouds, fireballs and ground dust ({@link BlastTime}), every smoke source's grid clock ({@link SmokeGrid}: crater
  * and oil smoke, launch clouds) and trails ({@link FarFlightView}). Their crater fuel burns in place within its show, where
  * the strike clock is M, so it ages alike: its smoke source ({@link FireSmoke#jump}) and its roar ({@link BlastSounds#jump}),
- * as the server's cells do ({@code warhead/FuelFires}). Nobody watched, so no crossfade. The detonations read the count
+ * as the server's cells do ({@code warhead/FuelFires}). Nobody watched, so no crossfade. The matter engine begins anew at the later age
+ * ({@link MatterGame#jump}). The detonations read the count
  * themselves ({@code ClientNuclear.Active#motionTicksAt}).
  */
 public final class CountedJump {
@@ -24,5 +26,6 @@ public final class CountedJump {
         FireSmoke.jump(ticks);
         FarFlightView.jump(ticks);
         BlastSounds.jump(ticks);
+        MatterGame.jump(ticks);
     }
 }

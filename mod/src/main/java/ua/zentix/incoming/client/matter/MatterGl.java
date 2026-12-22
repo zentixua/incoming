@@ -48,6 +48,14 @@ final class MatterGl {
         void i3(String u, int x, int y, int z) { GL20C.glUniform3i(at(u), x, y, z); }
     }
 
+    /** Programs outlive the engine: compiling them takes the frame thread too long to do again at a blast. */
+    private static final Map<String, Program> PROGRAMS = new HashMap<>();
+
+    /** The program of a file, compiled once a session. */
+    static Program program(String name, String... defines) {
+        return PROGRAMS.computeIfAbsent(name + String.join(";", defines), k -> new Program(name, defines));
+    }
+
     /** Text of a shader of {@code shaders/matter} with its {@code #include name} lines replaced by the files. */
     static String source(String file) {
         try (InputStream in = MatterGl.class.getResourceAsStream("/assets/incoming/shaders/matter/" + file)) {
@@ -89,6 +97,12 @@ final class MatterGl {
     /** A new texture holds whatever was in its memory, not-a-numbers included. */
     private static void clear(int t, int format, int x, int y, int z) {
         boolean whole = format == GL30C.GL_R16UI;
+        var can = org.lwjgl.opengl.GL.getCapabilities();
+        if (can.glClearTexImage != 0) {
+            org.lwjgl.opengl.ARBClearTexture.glClearTexImage(t, 0, whole ? GL30C.GL_RED_INTEGER : format == R32F ? GL11C.GL_RED : GL11C.GL_RGBA,
+                    whole ? GL11C.GL_UNSIGNED_SHORT : format == R32F ? GL11C.GL_FLOAT : GL11C.GL_UNSIGNED_BYTE, (java.nio.ByteBuffer) null);
+            return;
+        }
         java.nio.ByteBuffer none = org.lwjgl.system.MemoryUtil.memCalloc(x * y, 4);
         GL11C.glPixelStorei(GL11C.GL_UNPACK_ALIGNMENT, 1);
         for (int k = 0; k < z; k++)
