@@ -40,8 +40,8 @@ steps: skill `release`. Client runs: skill `client-runs`; rigs, laptop jobs, GPU
 - `nuke_survey.py <untouched> <blasted> <gz x> <gz z>`: nuclear ruins against the untouched world block by block from
   region files only (safe on a live server's world).
 - Shader checks without a game (Mesa llvmpipe, each header states its gate): `amd_shader_check.py` runs every program
-  through AMD's offline compiler (RGA 2.13 glc, gfx1032 = RX 6600 XT; vanilla stages from the 1.21.1 jar, both
-  hash-checked into `mod/run/rga`) against `tools/fixtures/amd_shader_budget.json`; re-record (`--record --jobs 1`) only
+  (the smoke probe's raw `probe/` programs too, paired as `ProbePass` builds them) through AMD's offline compiler
+  (RGA 2.13 glc, gfx1032 = RX 6600 XT; vanilla stages from the 1.21.1 jar, both hash-checked into `mod/run/rga`) against `tools/fixtures/amd_shader_budget.json`; re-record (`--record --jobs 1`) only
   on an idle machine after a deliberate change, with the reason in the PR. CI "Компилятор AMD" runs on shader changes
   (and changes to these scripts, their tests and the budget): `amd_shader_check.py`, `shader_samplers_gl.py` (GL 3.2's
   16 samplers per stage: macOS has exactly 16), `ribbon_noise_gl.py` (fixture written by `RibbonFixtureTest` with

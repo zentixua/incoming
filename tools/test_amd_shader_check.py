@@ -99,6 +99,12 @@ class Expand(unittest.TestCase):
         self.assertEqual(["BLUR\n", "P\n"], sources(t, mc, "program/p", "program"))
         self.assertEqual([("m", "core"), ("program/p", "program")], programs(t))
 
+    def test_raw_probe_programs_take_common(self):
+        # the smoke probe's raw GL programs (ProbePass): pairs from probe/, "#include common" replaced by common.glsl
+        t = tree({"probe/common.glsl": "C\n", "probe/quad.vsh": "Q\n", "probe/march.fsh": "#version 150\n#include common\nM\n"})
+        self.assertEqual([("probe/march", "raw")], programs(t))
+        self.assertEqual(["Q\n", "#version 150\nC\n\nM\n"], sources(t, None, "probe/march", "raw"))
+
     def test_included_version_line_is_dropped(self):
         # vanilla light.glsl starts with #version 150; GlslPreprocessor keeps only the importing file's (glc rejects two)
         t = tree({"include/light.glsl": "#version 150\nL\n"})

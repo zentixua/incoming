@@ -1,0 +1,16 @@
+{
+  "what": "Footage numbers the probe's look is gated on (metrics.py proportions, life). Each number's source as the mod's own laws cite it; ranges are the footage spread or ±25 % of a single number.",
+  "gates": [
+    {"field": "stem_ratio", "t": 2, "lo": 0.50, "hi": 0.70,
+     "source": "Mk-82 drop 5: visible width at 0.1 of the height over the widest row 0.60 at +2 s (life-report §3 #2, shape-report §1; CloudModel.STEM_FOOT)"},
+    {"field": "stem_ratio", "t": 10, "lo": 0.38, "hi": 0.55,
+     "source": "Mk-82 drop 5: the same ratio 0.45-0.48 at +6 to +16 s (life-report §3 #2, shape-report §1; CloudModel.STEM_FOOT)"},
+    {"field": "skirt_radius_w3", "t": 2, "lo": 2.85, "hi": 4.75,
+     "source": "skirt radius 3.8·W^1/3 (lead's round-3 plan from the matter report), ±25 %; DIRTRAN 2·R0 = 4·W^1/3 (GroundDust.SKIRT_R0)"},
+    {"field": "skirt_radius_w3", "t": 5, "lo": 2.85, "hi": 4.75,
+     "source": "as at 2 s: the skirt reaches its radius at 0.5 s (GroundDust.SKIRT_S) and holds it"}
+  ],
+  "life": {"lo": 56, "hi": 119,
+           "source": "visible life a·W^1/3 s per kg^1/3 TNT, end at contrast 0.05, ground burst into soil: Beirut/Gaza skyline end points 56-119, Church 1969 >= 75 (life2-report §5; CloudModel.LIFE_SOIL); the footage charges are 50-450 kg, so a 6.4 kg Grad rocket takes the law's W^1/3 scaling (est.)"},
+  "shown": "cloud top height and widest width per age are reported beside the 3.15.2 frame, not gated: the reports' cap and stem proportions by age are not in the repository"
+}
