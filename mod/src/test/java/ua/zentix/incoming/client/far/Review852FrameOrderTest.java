@@ -53,7 +53,7 @@ class Review852FrameOrderTest {
         String body = comp.substring(a, b);
         assertFalse(body.matches("(?s).*beyond\\s*=\\s*rays\\s*;.*"), "no unconditional 'beyond = rays'");
         assertTrue(body.contains("frontOpacity(") && body.contains("frontLight("), "each matter's own share (frontOpacity, frontLight)");
-        int t = comp.indexOf("void surfaceTerms("), te = comp.indexOf("\n}\n", t);
+        int t = comp.indexOf("vec2 surfaceTerms("), te = comp.indexOf("\n}\n", t);
         String terms = comp.substring(t, te);
         assertTrue(terms.contains("heroBoxesTo(") && terms.contains("mediumDepthTo("), "the volumes' boxes and the field's depth, once a pixel");
         // one copy each: the field's whole-ray pass and the boxes' loop (each inlined copy costs AMD's compiler hundreds of MB)

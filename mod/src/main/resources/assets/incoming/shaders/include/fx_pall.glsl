@@ -33,10 +33,6 @@ uniform sampler2D Sampler0;
 // Lifted dust light: azimuth × (radius, height, mushroom), this frame's prepass.
 uniform sampler2D Sampler9;
 uniform int PallFootReady;
-#ifdef PALL_FROXEL_SUM
-// the slice blocks seen on their own (PallSumBlocks 1)
-uniform sampler2D Sampler1;
-#endif
 // 64×64 blue noise (BlueNoise)
 uniform sampler2D Sampler2;
 // billows (R), fine edges (G), seamless tile (VolumeNoise); own texture unit — PallPass
