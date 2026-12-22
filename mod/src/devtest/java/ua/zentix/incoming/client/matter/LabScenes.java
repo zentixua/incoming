@@ -39,7 +39,7 @@ final class LabScenes {
         float[] c = camera(scene, from[0], f(set, "dist", 0)); e.eye(c[0], c[1], c[2]);
         w.ground = ua.zentix.incoming.client.matter.source.Ground.valueOf(set.getOrDefault("ground", "turf").toUpperCase(java.util.Locale.ROOT));
         // a cruise missile's charge and fuel by default; the lab's ground is y = 0
-        MatterSource source = Burst.of(new Charge(kg, f(set, "carbon", 0), FuelPool.Fuel.JP10, f(set, "fuel", 0)), w.ground, f(set, "hob", 0), f(set, "fly", 0), 0, 0, (long) f(set, "seed", 5));
+        MatterSource source = set.containsKey("nuke") ? ua.zentix.incoming.client.matter.source.NuclearHaze.wave(f(set, "nuke", 15), f(set, "hob", 0), f(set, "hob", 0) == 0, 20000, f(set, "inner", 60)) : Burst.of(new Charge(kg, f(set, "carbon", 0), FuelPool.Fuel.JP10, f(set, "fuel", 0)), w.ground, f(set, "hob", 0), f(set, "fly", 0), 0, 0, (long) f(set, "seed", 5));
         { var t = source.total(); System.out.println(String.format("emitters give soot=%.0f fine=%.0f coarse=%.0f heat=%.0f gas=%.0f grains=%.0f", t.soot(), t.fine(), t.coarse(), t.heat(), t.gas(), t.grains())); if (source.wave() != null) { t = source.wave().total(w.ground); System.out.println(String.format("wave gives fine=%.0f coarse=%.0f out to %.0f m", t.fine(), t.coarse(), source.wave().outer())); } }
         if (source.wave() != null && f(set, "wave", 1) > 0) e.wave(source.wave(), 0, 0, 0, 5);
         if (f(set, "cost", 0) > 0) e.cost = new java.util.TreeMap<>();
@@ -92,6 +92,8 @@ final class LabScenes {
         float[] c = switch (name) {
             case "near" -> house ? new float[]{8, 20, -38, 8, 4, 0, 60} : new float[]{14, 2, -21, 0, 12, 0, 70};
             case "mid" -> house ? new float[]{-20, 12, -86, 10, 6, 0, 45} : new float[]{0, 2, -90, 4, 32, 0, 60};
+            case "hill" -> new float[]{0, 60, -2500, 0, 60, 0, 70};
+            case "field" -> new float[]{0, 2, -1200, 0, 60, 0, 70};
             case "far" -> new float[]{60, 4, -500, 0, 45, 0, 24};
             case "inside" -> house ? new float[]{15, 1.6f, 3, 24, 2.5f, 8, 75} : new float[]{5, 1.6f, -9, 40, 8, 30, 75};
             case "room" -> new float[]{23.5f, 1.6f, 12.2f, 18, 1.8f, 9, 75};
