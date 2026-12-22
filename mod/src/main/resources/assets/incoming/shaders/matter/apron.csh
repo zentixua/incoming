@@ -17,7 +17,7 @@ void main() {
     if (find(b, n)) v = texelFetch(T, tex(b, n), 0);
     else {
         vec4 a4 = texelFetch(A, tex(bi, c), 0);
-        if (WHAT == 0) { vec3 p = vec3(c) + .5; b = br[bi].par; v = vec4(0); if (b >= 0) { p = upf(bi, p); if (locate(b, p)) v = lin(T, b, p); } if (a4.w <= 0.) v = vec4(0); }
+        if (WHAT == 0) { vec3 p = vec3(c) + .5; b = br[bi].par; v = vec4(0); if (b >= 0) { p = upf(bi, p); if (locate(b, p)) v = lin(T, b, p); } if (a4.w <= 0. || (int(a4.w * 255. + .5) & 1) == 0) v = vec4(0); }   // an even byte: the parent holds other air
         else {
             v = vec4(0);
             for (int a = 0; a < 3; a++) {
