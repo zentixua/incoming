@@ -5,7 +5,6 @@ paths:
   - "mod/src/main/java/ua/zentix/incoming/client/far/ShapeTrack.java"
   - "mod/src/main/java/ua/zentix/incoming/client/far/MatterRows.java"
   - "mod/src/test/java/ua/zentix/incoming/client/fx/smoke/Hero*"
-  - "mod/src/test/java/ua/zentix/incoming/client/fx/smoke/Review852*"
   - "mod/src/test/java/ua/zentix/incoming/client/far/ScreenGrid*"
   - "mod/src/test/java/ua/zentix/incoming/client/far/CarveMirror.java"
   - "mod/src/test/java/ua/zentix/incoming/client/far/RaidTilesTest.java"

@@ -5,7 +5,6 @@ paths:
   - "mod/src/test/java/ua/zentix/incoming/client/fx/smoke/ColdDustTest.java"
   - "mod/src/test/java/ua/zentix/incoming/client/fx/smoke/CraterDustTest.java"
   - "mod/src/test/java/ua/zentix/incoming/client/fx/smoke/HeroSkirtTest.java"
-  - "mod/src/test/java/ua/zentix/incoming/client/fx/smoke/Review852SkirtPathsTest.java"
   - "mod/src/main/java/ua/zentix/incoming/client/fx/smoke/HeroShape.java"
 ---
 
@@ -16,8 +15,8 @@ How a blast cloud's low dust lies on the ground in its volume (`HeroShape` low p
 
 ## Skirt, heatless dust, ground grid
 - The crushed skirt draws at `HeroShape.SKIRT_FINE` of its extinction on every path, volume and `FarBlasts.Event.emit`
-  clumps alike (footage: foot τ 0.35–0.55 over a meadow; applied in one path only, the rows drew it 20× denser,
-  `Review852SkirtPathsTest`); the model keeps the whole mass for laws and life. Wave-lifted ground dust draws at its law
+  clumps alike (footage: foot τ 0.35–0.55 over a meadow; applied in one path only, the rows drew it 20× denser);
+  the model keeps the whole mass for laws and life. Wave-lifted ground dust draws at its law
   (`GroundDust` size bins).
 - Heatless dust (`CloudModel.dust`, buoyancy 0: a collapse, a bomb's entry) is ground dust, never a cap (`HeroShape`
   `blob`; rows centre 0.8·σv over the surface, `HeroShape.cold`): a cap's flat underside hung over lower ground
