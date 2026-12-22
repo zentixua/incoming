@@ -69,6 +69,12 @@ public final class ClientStrikeClouds {
                 ClientStrikeClouds::build, System::nanoTime);
     }
 
+    /** Listed clouds still wait for their ground: a past run without them would lose them. */
+    public static boolean waits() {
+        ClientLevel level = level();
+        return level != null && LEDGER.waits(level.getGameTime(), ClientClock.counted());
+    }
+
     private static ClientLevel level() {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc == null ? null : mc.level;
@@ -200,6 +206,12 @@ public final class ClientStrikeClouds {
                 build.accept(c, Math.round(StrikeClouds.motion(c, now, counted) * 20));
                 if (c.kind() != S2C.StrikeClouds.FUEL) shown.put(c.packet(), c.born());
             }
+        }
+
+        /** A cloud with matter still in the air waits for its chunk, or its turn. */
+        boolean waits(long now, double counted) {
+            for (Waiting w : waiting) if (w.cloud.kind() != S2C.StrikeClouds.FUEL && w.cloud.born() <= now && StrikeClouds.motion(w.cloud, now, counted) < StrikeClouds.LIFE_S) return true;
+            return false;
         }
 
         /** Tests: clouds still waiting. */

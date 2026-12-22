@@ -320,10 +320,13 @@ public final class FarBlasts {
         if (p.kind() == S2C.Blast.BUNKER) {
             // underground bomb: broke through to the surface — the cloud of the share of the charge that went into the air, over the crater; deeper — the cloud from the shaft comes in its own packet (S2C.Vent)
             ua.zentix.incoming.warhead.BuriedBlast law = BlastSource.law(pos.y, p.surfaceY());
-            if (!law.breaches()) return null;
             Vec3 top = new Vec3(pos.x, p.surfaceY(), pos.z);
+            if (!law.breaches()) {
+                MatterGame.jolt(law, ground, top, resent == null ? 0 : resent.ticks(), p.seed());
+                return null;
+            }
             CloudModel model = CloudModel.buried(source, air(level, pos, resent), ground.isWater());
-            MatterGame.buried(law, source.explosive().freeCarbon(), ground, top, BlastSource.hole(), resent == null ? 0 : resent.ticks(), p.seed());
+            MatterGame.buried(law, model, source.explosive().freeCarbon(), ground, top, BlastSource.hole(), resent == null ? 0 : resent.ticks(), p.seed());
             return cloud(level, source, model, top, ground, p.seed(), source, resent);
         }
         // The impact is on whatever is under the point (ground, roof, wall — it does not matter; above a craft in the air — the terrain far below): what
@@ -659,6 +662,12 @@ public final class FarBlasts {
         });
         if (now < Double.POSITIVE_INFINITY) e.room = now;
         else if (e.room < Double.POSITIVE_INFINITY) e.room = e.room + LET_OUT > e.ballRadius() ? now : e.room + LET_OUT;
+    }
+
+    /** Radius the walls leave the ball of {@code model}, by its law r, m. */
+    public static double within(CloudModel model, double r) {
+        for (Event e : EVENTS) if (e.model == model) return within(e, r, 1);
+        return r;
     }
 
     /** Radius the walls leave a ball of radius r in the frame, m. */

@@ -77,7 +77,7 @@ final class Waves {
         boolean wide = law.outer() > WIDE; int from = wide ? MOST : 0, to = wide ? MOST + FEW : MOST, layer = from;
         while (layer < to && taken[layer]) layer++;
         if (layer == to || waves.size() == MOST) {
-            Wave old = null; for (Wave w : waves) if (layer < to || w.layer >= from && w.layer < to) { old = w; break; }
+            Wave old = null; for (Wave w : waves) if (layer < to ? old == null || old.layer >= MOST && w.layer < MOST : old == null && w.layer >= from && w.layer < to) old = w;       // a wide one runs for minutes: it goes last
             waves.remove(old); taken[old.layer] = false; if (layer == to) layer = old.layer;
         }
         taken[layer] = true;

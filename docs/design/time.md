@@ -32,7 +32,7 @@ He also said the blast wave and flight cannot follow the day.
 Two things show the dust blanket, and neither is the clock:
 
 - The dust's age is real time (the drawing's age is `a.seconds(partial)`: ticks / (20 · scale),
-  outside the detonation clock), so the law alone would keep it. Fine dust from 15 kt lives 5673 s (1.6 h, `lifetimeEnd`).
+  outside the detonation clock), so the law alone would keep it. Fine dust from 15 kt lives 5673 s (1.6 h).
 - The inside-sight cap (`PallField.visible`, `:359`, a presentation deviation from #735: "inside old dust you see about
   200 m after one minute and about 700 m after five") is baked into the column's optical depth in the shared table that
   every ray reads (`lifetime`, `:262`). It therefore thins the whole column for every view, not only the view of a camera
@@ -53,7 +53,7 @@ Vertical optical depth τ of the column at 1564 m from 15 kt, and the share of l
 | 65 min | 0.16 (86 %) | 0.02 (98 %) | 0.16 (86 %) |
 
 The drawn column is the law's extinction over the drawn layer top through the transfer. For about five minutes that top is
-still joining the law's rising top (`PallField.LIFETIME_JOIN_S`, the young layer's accepted height), so at one minute the
+still joining the law's rising top (the young layer's accepted height), so at one minute the
 drawn column holds 57 % of the law's τ (13.8 of 24.2).
 
 Between 43 s and 63 s after the front the drawn column goes from 21 % to 55 % see-through (closer in, at 782 m, from 17 % to

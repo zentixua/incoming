@@ -66,7 +66,7 @@ public final class MatterPass {
     }
 
     /** The engine cannot run here. */
-    static boolean failed() { return failed; }
+    public static boolean failed() { return failed; }
 
     /** Texture unit of the matter's front volume in the layer's programs, past the cached ones as {@code OpenAir}'s. */
     private static final int FRONT_UNIT = 19, SEEN_UNIT = 20;

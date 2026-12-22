@@ -93,7 +93,7 @@ public final class NukePall {
      * enabled (Sound Physics Remastered does not override it: it has no dust knowledge).
      */
     static boolean muffles() {
-        return quality() != PallPass.Quality.OFF && IncomingConfig.CLIENT.soundMuffling.get();
+        return quality() != PallPass.Quality.OFF && !ua.zentix.incoming.client.matter.MatterPass.failed() && IncomingConfig.CLIENT.soundMuffling.get();
     }
 
     /** Client tick: pall at camera — sound and ash; volume noise (pall and mushroom) in the background from the first detonation. */

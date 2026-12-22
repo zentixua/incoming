@@ -60,6 +60,13 @@ public final class Buried {
         return new MatterSource(out, wave);
     }
 
+    /** Only the jolt of charge {@code b}, held in. */
+    public static MatterSource jolt(BuriedBlast b, Ground ground, long seed) {
+        List<Emitter> out = new ArrayList<>();
+        if (b.tnt() > 0 && !b.breaches() && ground != Ground.WATER) shaken(out, b, ground, seed + 7);
+        return MatterSource.of(out);
+    }
+
     /** The jolt of a charge held in: loose ground within its fracture zone jumps and lets its dust go. Turf, water and hard ground hold theirs. */
     private static void shaken(List<Emitter> out, BuriedBlast b, Ground ground, long seed) {
         double r = Math.sqrt(Math.max(0, b.fracture() * b.fracture() - b.depth() * b.depth()));

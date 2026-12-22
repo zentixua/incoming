@@ -136,7 +136,9 @@ class ClientStrikeCloudsTest {
         ledger.sync(List.of(c), 600);
         tick(600, 0, x -> false);
         assertTrue(built.isEmpty());
+        assertTrue(ledger.waits(600, 0), "the past of the others waits for it");
         tick(650, 0, x -> true);
+        assertEquals(false, ledger.waits(650, 0));
         assertEquals(List.of(new Built(c, 650)), built, "built at its age when the chunk came");
         built.clear();
         S2C.StrikeClouds.Cloud far = cloud(0, blast(2));

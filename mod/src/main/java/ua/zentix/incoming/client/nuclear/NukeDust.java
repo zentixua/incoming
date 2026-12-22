@@ -66,8 +66,6 @@ public final class NukeDust {
      * ({@link DustModel.Surface#debris}) over the 400 kg of a half-brick wall square metre.
      */
     private static final double FINES = DustModel.Surface.REFERENCE.debris() / (0.5 * 400);
-    /** Streaks one batch of debris gives at most. */
-    private static final int HEAPS = 32;
     /** Half-size of the dust heap of one broken block, blocks. */
     private static final double R0 = 0.5;
     /** For the scenario line: debris packets, their locations, pieces by material, and dust streaks since the last reset. */
@@ -182,11 +180,11 @@ public final class NukeDust {
             h[3] += mass * c.z;
             h[4] += mass * c.lengthSqr();
         }
-        // the nearest first: past HEAPS nobody tells one streak from another
+        // the nearest first: MatterGame holds a limit for all packets
         heaps.entrySet().stream().filter(e -> e.getValue()[0] > 0).sorted(Comparator.comparingDouble(e -> {
             double[] h = e.getValue();
             return eye.distanceToSqr(h[1] / h[0], h[2] / h[0], h[3] / h[0]);
-        })).limit(HEAPS).forEach(e -> {
+        })).forEach(e -> {
             long key = e.getKey();
             double[] h = e.getValue();
             Vec3 mid = new Vec3(h[1] / h[0], h[2] / h[0], h[3] / h[0]);
