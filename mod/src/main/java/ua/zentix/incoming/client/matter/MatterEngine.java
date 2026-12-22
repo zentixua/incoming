@@ -199,14 +199,33 @@ public final class MatterEngine {
 
     private static int floor(float v) { return (int) Math.floor(v); }
 
+    /** Bricks solved a step at most while violent moments are cut into parts, and the most parts. */
+    private static final int WORK = 900, PARTS = 6;
+    /** What a source could not give within the parts its step had: given in the next steps, so a crowded sky never costs more and loses nothing. */
+    private List<Release> owed = new ArrayList<>();
+
     /** Moves everything {@code dt} on, with what the causes give meanwhile. Violent moments are cut into shorter steps. */
     public void step(float dt, List<Release> now) {
         int fine = 0; while (fine < 4 && grid.levels.get(fine).isEmpty()) fine++;
         double hard = topSpeed * dt / (4 * Math.max(MatterGrid.ACROSS[fine], 1));   // the fastest gas crosses at most about four of the finest cells a step
-        for (Release r : now) hard = Math.max(hard, Math.max(r.amounts().gas() / (.12 * r.volume()), Math.abs(r.amounts().outward()) / r.volume() * dt / 4));
-        int n = (int) Math.clamp(Math.ceil(hard), 1, 6);
-        if (n > 1) { List<Release> part = new ArrayList<>(); for (Release r : now) part.add(r.times(1. / n)); now = part; }
-        for (int i = 0; i < n; i++) advance(dt / n, now);
+        if (!owed.isEmpty()) { now = new ArrayList<>(now); now.addAll(owed); owed = new ArrayList<>(); }
+        double[] parts = new double[now.size()];
+        for (int i = 0; i < parts.length; i++) hard = Math.max(hard, parts[i] = parts(now.get(i), dt));
+        int n = (int) Math.clamp(Math.ceil(hard), 1, Math.clamp(WORK / Math.max(grid.slots - grid.freeSlots(), 1), 1, PARTS));
+        List<Release> part = new ArrayList<>();
+        for (int i = 0; i < parts.length; i++) {
+            Release r = now.get(i); int need = (int) Math.clamp(Math.ceil(parts[i]), 1, PARTS);
+            if (need <= n) { part.add(n == 1 ? r : r.times(1. / n)); continue; }
+            part.add(r.times(1. / need)); owed.add(r.times(1 - (double) n / need));
+        }
+        for (int i = 0; i < n; i++) advance(dt / n, part);
+    }
+
+    /** Parts a step needs for a release: gas fills at most an eighth of its cells, its push carries the air at most four metres. */
+    private double parts(Release r, float dt) {
+        int l = levelFor(r); double volume = Math.max(r.volume(), 8 * MatterGrid.ACROSS[l] * MatterGrid.ACROSS[l] * MatterGrid.UP[l]);
+        var a = r.amounts(); double push = Math.max(Math.abs(a.outward()), Math.sqrt(a.pushX() * a.pushX() + a.pushY() * a.pushY() + a.pushZ() * a.pushZ()));
+        return Math.max(a.gas() / (.12 * volume), push / volume * dt / (4 * Math.max(MatterGrid.ACROSS[l], 1)));
     }
 
     private void advance(float dt, List<Release> now) {
