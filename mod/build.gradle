@@ -330,6 +330,12 @@ neoForge {
     }
 }
 neoForge.addModdingDependenciesTo(sourceSets.devtest)
+// classpath for tools/matter_lab/run.sh (the matter engine on a hidden window, without the game)
+tasks.register('matterLabClasspath') {
+    def cp = sourceSets.devtest.runtimeClasspath, out = layout.buildDirectory.file('matter-lab.classpath')
+    inputs.files cp; outputs.file out
+    doLast { out.get().asFile.text = cp.asPath }
+}
 // unit tests of code that holds data in Minecraft classes (Vec3, NBT), without starting the game
 neoForge.addModdingDependenciesTo(sourceSets.test)
 

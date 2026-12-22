@@ -1,0 +1,82 @@
+package ua.zentix.incoming.client.matter;
+
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+/**
+ * Which bricks exist: nested levels, neighbours and the pool of atlas slots. Where a brick of level L exists, its parent of
+ * level L+1 exists too. Knows nothing of GL.
+ */
+final class MatterGrid {
+    static final int LEVELS = 8, SIDE = 16, WORDS = 48;
+    /** Cell sizes, m: across and up. Above 8 m the cells are flat: smoke is wider than it is tall. */
+    static final float[] ACROSS = {.5f, 1, 2, 4, 8, 16, 32, 64}, UP = {.5f, 1, 2, 4, 8, 8, 8, 16};
+
+    final int slots;
+    final Brick[] at;
+    private final int[] free;
+    private int freeCount, births;
+    private final List<Long2ObjectOpenHashMap<Brick>> byPlace = new ArrayList<>();
+    final List<List<Brick>> levels = new ArrayList<>();
+    /** Bricks made since the last {@link #settle}, parents before children. */
+    final List<Brick> fresh = new ArrayList<>();
+    /** Slots whose record, and pages whose content, changed. */
+    final boolean[] dirty;
+    boolean changed;
+    private final MatterBlocks blocks;
+
+    MatterGrid(int slots, MatterBlocks blocks) {
+        this.slots = slots; this.blocks = blocks;
+        at = new Brick[slots]; free = new int[slots]; dirty = new boolean[slots];
+        for (int i = 0; i < slots; i++) free[i] = slots - 1 - i;
+        freeCount = slots;
+        for (int i = 0; i < LEVELS; i++) { byPlace.add(new Long2ObjectOpenHashMap<>()); levels.add(new ArrayList<>()); }
+    }
+
+    static long key(int x, int y, int z) { return (x & 0x3FFFFFL) << 42 | (z & 0x3FFFFFL) << 20 | y & 0xFFFFFL; }
+    static int ratioUp(int level) { return level + 1 < LEVELS && UP[level + 1] > UP[level] ? 2 : 1; }
+
+    int freeSlots() { return freeCount; }
+    Brick get(int level, int x, int y, int z) { return byPlace.get(level).get(key(x, y, z)); }
+
+    /** The brick at the place, made with all its parents if missing; null where blocks fill it or no slot is left. */
+    Brick make(int level, int x, int y, int z) {
+        Brick b = get(level, x, y, z);
+        if (b != null) return b;
+        if (blocks.solid(level, x, y, z)) return null;
+        Brick parent = null;
+        if (level + 1 < LEVELS) {
+            parent = make(level + 1, x >> 1, ratioUp(level) == 2 ? y >> 1 : y, z >> 1);
+            if (parent == null) return null;
+        }
+        if (freeCount == 0) return null;
+        b = new Brick(free[--freeCount], level, x, y, z, ++births);
+        at[b.slot] = b; b.parent = parent;
+        if (parent != null) {
+            b.octant = (x & 1) | (ratioUp(level) == 2 ? (y & 1) << 1 : 0) | (z & 1) << 2;
+            parent.child[b.octant] = b; parent.kids++; dirty[parent.slot] = true;
+        }
+        byPlace.get(level).put(key(x, y, z), b); levels.get(level).add(b);
+        for (int i = 0; i < 27; i++) {
+            if (i == 13) continue;
+            Brick n = get(level, x + i % 3 - 1, y + i / 3 % 3 - 1, z + i / 9 - 1);
+            b.near[i] = n;
+            if (n != null) { n.near[26 - i] = b; dirty[n.slot] = true; }
+        }
+        fresh.add(b); dirty[b.slot] = true; changed = true;
+        return b;
+    }
+
+    void drop(Brick b) {
+        if (b.kids > 0) throw new IllegalStateException("a brick with children");
+        for (int i = 0; i < 27; i++) if (i != 13 && b.near[i] != null) { b.near[i].near[26 - i] = null; dirty[b.near[i].slot] = true; }
+        if (b.parent != null) { b.parent.child[b.octant] = null; b.parent.kids--; dirty[b.parent.slot] = true; }
+        byPlace.get(b.level).remove(key(b.x, b.y, b.z)); levels.get(b.level).remove(b); fresh.remove(b);
+        at[b.slot] = null; free[freeCount++] = b.slot; changed = true;
+    }
+
+    void settle() { fresh.clear(); changed = false; Arrays.fill(dirty, false); }
+}

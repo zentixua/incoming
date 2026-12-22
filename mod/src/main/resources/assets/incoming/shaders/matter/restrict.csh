@@ -1,0 +1,37 @@
+#include common
+#include cells
+// Averages of the finer level into its parents. WHAT 0: matter; 1: velocity on faces, weighted by their open share.
+layout(rgba16f, binding = 0) uniform image3D O;
+layout(binding = 0) uniform sampler3D T;
+layout(binding = 1) uniform sampler3D A;
+uniform int WHAT;
+int kid(ivec3 q, out ivec3 k, vec3 r) {     // child brick of parent cell q and the first of its cells there
+    int b = bi; k = ivec3(0);
+    if (!find(b, q)) return -1;
+    ivec3 f = q * ivec3(r), o = f >> 4; k = f & 15;
+    return br[b].child[o.x + 2 * o.y + 4 * o.z];
+}
+void main() {
+    cell(); if (br[bi].kids < 0) return;
+    int L = br[bi].org.w; vec3 r = RAT[L - 1]; ivec3 n = ivec3(r), k; int b = kid(c, k, r);
+    vec4 own = imageLoad(O, tex(bi, c)), s = own;
+    if (WHAT == 0) {
+        if (b < 0) return;
+        s = vec4(0); for (int z = 0; z < n.z; z++) for (int y = 0; y < n.y; y++) for (int x = 0; x < n.x; x++) s += texelFetch(T, tex(b, k + ivec3(x, y, z)), 0);
+        s /= float(n.x * n.y * n.z);
+    } else {
+        vec4 op = texelFetch(A, tex(bi, c), 0); bool any_ = b >= 0;
+        for (int a = 0; a < 3; a++) {
+            int f = b; ivec3 q = k;
+            if (f < 0) { ivec3 e = ivec3(0); e[a] = 1; f = kid(c - e, q, r); if (f < 0) continue; any_ = true; q[a] += n[a]; }
+            if (op[a] <= 0.) { s[a] = 0.; continue; }
+            float v = 0., w = 0.; int i1 = (a + 1) % 3, i2 = (a + 2) % 3;
+            for (int i = 0; i < n[i1]; i++) for (int j = 0; j < n[i2]; j++) {
+                ivec3 g = q; g[i1] += i; g[i2] += j; float o = texelFetch(A, tex(f, g), 0)[a]; v += o * texelFetch(T, tex(f, g), 0)[a]; w += 1.;
+            }
+            s[a] = v / (w * op[a]);
+        }
+        if (!any_) return;
+    }
+    imageStore(O, tex(bi, c), s);
+}

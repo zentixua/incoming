@@ -1,0 +1,29 @@
+#version 430 core
+// Lab scene: blocks on flat ground under a clear sky; PASS 0 writes colour and distance, PASS 1 lays the matter over it.
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(rgba16f, binding = 0) uniform image2D C;
+layout(r32f, binding = 1) uniform image2D D;
+layout(rgba8, binding = 2) uniform writeonly image2D OUT_;
+layout(binding = 0) uniform usampler3D BL;
+layout(binding = 1) uniform sampler2D M;
+uniform int PASS; uniform vec3 EYE, SUN, SUNC, SKYC, LO; uniform mat4 RAYS; uniform vec4 PIX;
+float h31(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+vec3 sky(vec3 d) { return mix(vec3(1.35, 1.2, 1.05), vec3(.62, .8, 1.2), pow(max(d.y, 0.), .5)) * SKYC; }
+bool full(ivec3 c) { ivec3 q = c - ivec3(LO), s = textureSize(BL, 0); if (any(lessThan(q, ivec3(0))) || any(greaterThanEqual(q, s))) return c.y < 0; return texelFetch(BL, q, 0).r > 0u; }
+void main() {
+    ivec2 q = ivec2(gl_GlobalInvocationID); if (any(greaterThanEqual(vec2(q), PIX.xy))) return;
+    if (PASS == 1) { vec4 m = texture(M, (vec2(q) + .5) / PIX.xy); vec3 o = imageLoad(C, q).rgb * m.a + m.rgb; o = 1. - exp(-o * 1.15); imageStore(OUT_, ivec2(q.x, q.y), vec4(pow(o, vec3(1. / 2.2)), 1)); return; }
+    vec4 r = RAYS * vec4((vec2(q) + .5) / PIX.xy * 2. - 1., 1, 1); vec3 d = normalize(r.xyz / r.w), n = vec3(0, 1, 0); d += vec3(equal(d, vec3(0))) * 1e-6;
+    vec3 inv = 1. / d, o = sky(d); float t = 0., e = 20000.; bool hit = false;
+    vec3 hi = LO + vec3(textureSize(BL, 0)), a = (LO - EYE) * inv, b = (hi - EYE) * inv, mn = min(a, b), mx = max(a, b); float t0 = max(max(mn.x, mn.y), max(mn.z, 0.)), t1 = min(mx.x, min(mx.y, mx.z));
+    if (t1 > t0) {
+        vec3 p = EYE + d * (t0 + 1e-3); ivec3 c = ivec3(floor(p)); vec3 tm = (vec3(c) + max(sign(d), 0.) - EYE) * inv, dl = abs(inv); t = t0;
+        for (int i = 0; i < 700 && t < t1; i++) { if (full(c)) { hit = true; e = t; break; } int k = tm.x < tm.y ? (tm.x < tm.z ? 0 : 2) : (tm.y < tm.z ? 1 : 2); t = tm[k]; tm[k] += dl[k]; c[k] += int(sign(d[k])); n = vec3(0); n[k] = -sign(d[k]); }
+    }
+    float g = d.y < 0. ? -EYE.y / d.y : 1e6; vec3 gp = EYE + d * g;
+    if (g < min(e, 15000.) && !(all(greaterThan(gp.xz, LO.xz)) && all(lessThan(gp.xz, hi.xz)))) { hit = true; e = g; n = vec3(0, 1, 0); }
+    if (hit) { vec3 p = EYE + d * e - n * .01; vec3 al = p.y > -.02 - 1. && n.y > .5 && p.y < 0. && p.y > -.5 ? vec3(.12, .19, .055) : (p.y < 0. ? vec3(.2, .135, .085) : vec3(.36, .32, .27)); float fade = exp(-e / 120.); al *= mix(1., .75 + .5 * h31(floor(p * 4.)), fade) * (.85 + .3 * h31(floor(p) + .5));
+        vec3 sp = floor(p + n * .5) + .5; float sh = 1.; vec3 x = p + n * .02; vec3 iv = 1. / SUN; ivec3 c = ivec3(floor(x)); vec3 tm = (vec3(c) + max(sign(SUN), 0.) - x) * iv, dl = abs(iv); for (int i = 0; i < 60; i++) { if (full(c)) { sh = 0.; break; } int k = tm.x < tm.y ? (tm.x < tm.z ? 0 : 2) : (tm.y < tm.z ? 1 : 2); tm[k] += dl[k]; c[k] += int(sign(SUN[k])); }
+        o = al * (SUNC * max(dot(n, SUN), 0.) * sh + SKYC * (.6 + .4 * n.y)); o = mix(sky(vec3(d.x, .02, d.z)), o, exp(-e / 4000.)); }
+    imageStore(C, q, vec4(o, 1)); imageStore(D, q, vec4(e));
+}

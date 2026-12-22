@@ -1,0 +1,384 @@
+package ua.zentix.incoming.client.matter;
+
+import org.lwjgl.BufferUtils;
+import org.lwjgl.opengl.GL11C;
+import org.lwjgl.opengl.GL12C;
+import org.lwjgl.opengl.GL15C;
+import org.lwjgl.opengl.GL20C;
+import org.lwjgl.opengl.GL30C;
+import org.lwjgl.opengl.GL32C;
+import org.lwjgl.opengl.GL43C;
+
+import java.nio.ByteBuffer;
+import java.nio.IntBuffer;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * Smoke, dust and haze as matter carried by a solved flow of air (docs/design/matter-engine.md). Holds the state on the GPU and
+ * steps it; knows no weapon. Everything here is called with a GL 4.3 context; state it binds is the caller's to restore.
+ */
+public final class MatterEngine {
+    /** Atlas width of a brick with its apron, and of its light. */
+    static final int PAD = 18, LIGHT = 10;
+    private static final int PAGE_X = 64, PAGE_Y = 32, PAGE_Z = 64, STAT = 12;
+
+    /** Laws every source and step share. All lengths in metres, times in seconds. */
+    public static final class Law {
+        /** World wind at {@link #windHeight} above {@link #ground}, m/s. */
+        public float windX, windZ, windHeight = 10, ground;
+        public float confinement = .25f, dustWeight = .6f, fall = .5f, stable = 1.5e-4f, cooling = .02f;
+        /** Seconds in which clean air, and air with matter, return to the world wind. */
+        public float calmClean = 6, calmMatter = 60;
+        public int sweeps = 5;
+        public float over = 1.5f;
+        /** Optical depth of a cell below which matter is not worth a brick, and buoyancy likewise. */
+        public float faint = 4e-4f, tepid = .05f;
+        /** Largest angle of a cell seen from the eye, rad. */
+        public float angle = .002f;
+    }
+
+    private record Reading(int buffer, long fence, int[] born) {}
+
+    public final Law law = new Law();
+    final MatterGrid grid;
+    private final MatterBlocks blocks;
+    private final int ax, ay, az;
+    private final MatterGl.Program advU, advM, srcM, curl, force, restrict, apron, pInit, smooth, project, birth, stats, light, march;
+    private final MatterGl.Program[] all;
+    /** Velocity and two scratch volumes, matter twice, pressure, openness, light, pages. */
+    private final int u, u1, phi, p, a, lt, page;
+    private int m, m1;
+    private final int bricks, lists, sources, spare;
+    private final int[] offset = new int[MatterGrid.LEVELS], count = new int[MatterGrid.LEVELS];
+    private int total;
+    private final int[] record = new int[MatterGrid.WORDS];
+    private final ByteBuffer open = BufferUtils.createByteBuffer(PAD * PAD * PAD * 4);
+    private final List<Reading> readings = new ArrayList<>();
+    private final List<Integer> idleBuffers = new ArrayList<>();
+    private int steps;
+    private float time;
+    private final int[] low = new int[3 * MatterGrid.LEVELS];
+    private float eyeX, eyeY, eyeZ;
+    /** Sums of the last reading over the finest cells: soot, dust, coarse dust, heat; for checks. */
+    public final double[] totals = new double[4];
+    public double worstDivergence, topSpeed;
+    /** Highest finest-level brick with matter, for checks. */
+    public float top;
+
+    public MatterEngine(int slots, MatterBlocks blocks) {
+        this.blocks = blocks;
+        ax = 8; ay = 8; az = (slots + 63) / 64;
+        grid = new MatterGrid(ax * ay * az, blocks);
+        advU = new MatterGl.Program("adv_u"); advM = new MatterGl.Program("adv_m"); srcM = new MatterGl.Program("src_m"); curl = new MatterGl.Program("curl");
+        force = new MatterGl.Program("force"); restrict = new MatterGl.Program("restrict"); apron = new MatterGl.Program("apron"); pInit = new MatterGl.Program("p_init");
+        smooth = new MatterGl.Program("smooth"); project = new MatterGl.Program("project"); birth = new MatterGl.Program("birth"); stats = new MatterGl.Program("stats");
+        light = new MatterGl.Program("light"); march = new MatterGl.Program("march");
+        all = new MatterGl.Program[]{advU, advM, srcM, curl, force, restrict, apron, pInit, smooth, project, birth, stats, light, march};
+        int x = ax * PAD, y = ay * PAD, z = az * PAD;
+        u = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); u1 = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); phi = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true);
+        m = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); m1 = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true);
+        p = MatterGl.volume(MatterGl.R32F, x, y, z, true); a = MatterGl.volume(GL11C.GL_RGBA8, x, y, z, false);
+        lt = MatterGl.volume(MatterGl.RGBA16F, ax * LIGHT, ay * LIGHT, az * LIGHT, true);
+        page = MatterGl.volume(GL30C.GL_R16UI, PAGE_X, PAGE_Y, PAGE_Z * MatterGrid.LEVELS, false);
+        clearPages();
+        bricks = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, (long) grid.slots * MatterGrid.WORDS * 4, GL15C.GL_DYNAMIC_DRAW);
+        lists = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * 4L, GL15C.GL_DYNAMIC_DRAW);
+        spare = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * 4L, GL15C.GL_DYNAMIC_DRAW);
+        sources = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, 16 + 256 * MatterSource.FLOATS * 4L, GL15C.GL_DYNAMIC_DRAW);
+        float[] cell = new float[24], ratio = new float[24];
+        for (int l = 0; l < 8; l++) {
+            cell[3 * l] = cell[3 * l + 2] = MatterGrid.ACROSS[l]; cell[3 * l + 1] = MatterGrid.UP[l];
+            ratio[3 * l] = ratio[3 * l + 2] = 2; ratio[3 * l + 1] = MatterGrid.ratioUp(l);
+        }
+        for (MatterGl.Program q : all) {
+            q.use(); GL20C.glUniform3fv(q.at("CELL"), cell); GL20C.glUniform3fv(q.at("RAT"), ratio); q.f3("SZ", x, y, z);
+        }
+    }
+
+    private void clearPages() {
+        GL11C.glPixelStorei(GL11C.GL_UNPACK_ALIGNMENT, 1);
+        GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, page);
+        GL12C.glTexSubImage3D(GL12C.GL_TEXTURE_3D, 0, 0, 0, 0, PAGE_X, PAGE_Y, PAGE_Z * MatterGrid.LEVELS, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_SHORT,
+                BufferUtils.createByteBuffer(PAGE_X * PAGE_Y * PAGE_Z * MatterGrid.LEVELS * 2));
+    }
+
+    public int bricksInUse() { return grid.slots - grid.freeSlots(); }
+    public int[] bricksByLevel() { int[] n = new int[8]; for (int i = 0; i < 8; i++) n[i] = grid.levels.get(i).size(); return n; }
+    public float time() { return time; }
+
+    /** The eye chooses the finest level kept at a distance; it never changes the flow otherwise. */
+    public void eye(float x, float y, float z) { eyeX = x; eyeY = y; eyeZ = z; }
+
+    private int levelFor(float x, float y, float z) {
+        float d = (float) Math.sqrt((x - eyeX) * (x - eyeX) + (y - eyeY) * (y - eyeY) + (z - eyeZ) * (z - eyeZ));
+        int l = 0;
+        while (l < MatterGrid.LEVELS - 1 && MatterGrid.ACROSS[l + 1] < law.angle * d) l++;
+        return l;
+    }
+
+    private int levelFor(Brick b) {
+        float s = MatterGrid.ACROSS[b.level] * 16, t = MatterGrid.UP[b.level] * 16;
+        return levelFor(clamp(eyeX, b.x * s, b.x * s + s), clamp(eyeY, b.y * t, b.y * t + t), clamp(eyeZ, b.z * s, b.z * s + s));
+    }
+
+    private static float clamp(float v, float lo, float hi) { return Math.max(lo, Math.min(hi, v)); }
+
+    /** Bricks for a source: its ball at cells of about a tenth of its radius. */
+    private void room(MatterSource s) {
+        int l = levelFor(s.x(), s.y(), s.z());
+        while (l < MatterGrid.LEVELS - 1 && MatterGrid.ACROSS[l + 1] <= s.radius() / 9) l++;
+        float e = s.radius() * 1.7f, f = e * Math.max(s.flat(), .5f);
+        room(l, s.x() - e, s.y() - f, s.z() - e, s.x() + e, s.y() + f, s.z() + e);
+    }
+
+    /** Keeps bricks of a level over a box for the coming steps. */
+    public void room(int level, float x0, float y0, float z0, float x1, float y1, float z1) {
+        float s = MatterGrid.ACROSS[level] * 16, t = MatterGrid.UP[level] * 16;
+        for (int x = floor(x0 / s); x <= floor(x1 / s); x++) for (int y = floor(y0 / t); y <= floor(y1 / t); y++) for (int z = floor(z0 / s); z <= floor(z1 / s); z++) {
+            Brick b = grid.make(level, x, y, z);
+            for (; b != null; b = b.parent) { b.idle = -20; b.smooth = -20; }
+        }
+    }
+
+    private static int floor(float v) { return (int) Math.floor(v); }
+
+    /** @param wave front of a blast over the ground: centre x z, radius, width, dust per second, push m/s2, layer m, coarse share; or null */
+    public void step(float dt, List<MatterSource> now, float[] wave) {
+        listen(dt);
+        for (MatterSource s : now) room(s);
+        if (wave != null && wave[4] > 0) ring(wave);
+        settle();
+        if (total == 0) { time += dt; return; }
+        frame(dt);
+        upload(now);
+        GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 0, bricks);
+        GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, lists);
+        GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 2, sources);
+        MatterGl.read(1, a);
+        // matter first: it goes with the flow that has no divergence left
+        int[] axes = steps % 2 == 0 ? new int[]{0, 2, 1} : new int[]{2, 0, 1};
+        advM.use(); advM.f4("LAW", law.fall, law.stable, law.cooling, 0);
+        int[] done = new int[3];
+        for (int k = 0; k < 3; k++) {
+            MatterGl.read(0, u); MatterGl.read(2, k % 2 == 0 ? m : m1); MatterGl.write(0, k % 2 == 0 ? m1 : m, MatterGl.RGBA16F);
+            advM.i("AX", axes[k]); advM.i("SEED", steps * 3 + k); advM.i3("DONE", done[0], done[1], done[2]);
+            over(advM, 8); done[axes[k]] = 1;
+        }
+        srcM.use(); wave(srcM, wave); MatterGl.read(2, m1); MatterGl.write(0, m, MatterGl.RGBA16F); over(srcM, 8);
+        average(m, 0); aprons(m, 0);
+        // velocity
+        advU.use(); MatterGl.read(0, u); advU.i("MODE", 0); MatterGl.write(0, phi, MatterGl.RGBA16F); over(advU, 8);
+        aprons(phi, 1);
+        advU.use(); MatterGl.read(0, u); MatterGl.read(2, phi); advU.i("MODE", 1); MatterGl.write(0, u1, MatterGl.RGBA16F); over(advU, 8);
+        aprons(u1, 1);
+        curl.use(); MatterGl.read(0, u1); MatterGl.write(0, phi, MatterGl.RGBA16F); over(curl, 8);
+        aprons(phi, 0);
+        force.use(); force.f4("FORCE", law.confinement, law.dustWeight, law.calmClean, law.calmMatter); wave(force, wave);
+        MatterGl.read(0, u1); MatterGl.read(2, m); MatterGl.read(3, phi); MatterGl.write(0, u, MatterGl.RGBA16F); over(force, 8);
+        average(u, 1); aprons(u, 1);
+        pressure();
+        average(u, 1); aprons(u, 1);
+        measure();
+        steps++; time += dt;
+    }
+
+    /** Coarse to fine: each level starts from the pressure of the one above and only has to find its own detail. */
+    private void pressure() {
+        for (int l = MatterGrid.LEVELS - 1; l >= 0; l--) {
+            if (count[l] == 0) continue;
+            boolean root = l == MatterGrid.LEVELS - 1;
+            pInit.use(); pInit.i("OFS", offset[l]); pInit.i("DETAIL", 1); MatterGl.read(0, p); MatterGl.write(0, p, MatterGl.R32F);
+            GL43C.glDispatchCompute(count[l] * 27, 1, 1); MatterGl.barrier();
+            smooth.use(); smooth.i("OFS", offset[l]); MatterGl.read(0, u); MatterGl.write(0, p, MatterGl.R32F);
+            int n = root ? 12 : law.sweeps;
+            for (int k = 0; k < 2 * n; k++) {
+                smooth.i("COL", k & 1); smooth.f("OM", k < 2 || k >= 2 * n - 2 ? 1 : law.over);
+                GL43C.glDispatchCompute(count[l] * 8, 1, 1); MatterGl.barrier();
+            }
+            project.use(); project.i("OFS", offset[l]); MatterGl.read(2, p); MatterGl.write(0, u, MatterGl.RGBA16F);
+            GL43C.glDispatchCompute(count[l] * 8, 1, 1); MatterGl.barrier();
+            apron.use(); apron.i("OFS", offset[l]); apron.i("WHAT", 2); MatterGl.read(0, u); MatterGl.read(2, p); MatterGl.write(0, u, MatterGl.RGBA16F);
+            GL43C.glDispatchCompute(count[l] * 31, 1, 1); MatterGl.barrier();
+        }
+        pInit.use(); pInit.i("DETAIL", 0); MatterGl.read(0, p); MatterGl.write(0, p, MatterGl.R32F);
+        for (int l = 0; l < MatterGrid.LEVELS; l++) if (count[l] > 0) { pInit.i("OFS", offset[l]); GL43C.glDispatchCompute(count[l] * 27, 1, 1); MatterGl.barrier(); }
+    }
+
+    private void over(MatterGl.Program q, int groups) { q.i("OFS", 0); GL43C.glDispatchCompute(total * groups, 1, 1); MatterGl.barrier(); }
+
+    private void average(int t, int what) {
+        restrict.use(); restrict.i("WHAT", what); MatterGl.read(0, t); MatterGl.write(0, t, MatterGl.RGBA16F);
+        for (int l = 1; l < MatterGrid.LEVELS; l++) if (count[l] > 0) { restrict.i("OFS", offset[l]); GL43C.glDispatchCompute(count[l] * 8, 1, 1); MatterGl.barrier(); }
+    }
+
+    private void aprons(int t, int what) {
+        apron.use(); apron.i("WHAT", what); MatterGl.read(0, t); MatterGl.write(0, t, MatterGl.RGBA16F);
+        for (int l = MatterGrid.LEVELS - 1; l >= 0; l--) if (count[l] > 0) { apron.i("OFS", offset[l]); GL43C.glDispatchCompute(count[l] * 31, 1, 1); MatterGl.barrier(); }
+    }
+
+    private void wave(MatterGl.Program q, float[] w) {
+        if (w == null) { q.f4("WAVE", 0, 0, 0, 1); q.f4("WAVQ", 0, 0, 1, 0); return; }
+        q.f4("WAVE", w[0], w[1], w[2], w[3]); q.f4("WAVQ", w[4], w[5], w[6], w[7]);
+    }
+
+    private void frame(float dt) {
+        for (MatterGl.Program q : all) { q.use(); q.f("DT", dt); q.f4("WIND", law.windX, law.ground, law.windZ, law.windHeight); }
+    }
+
+    private void upload(List<MatterSource> now) {
+        int n = Math.min(now.size(), 256);
+        ByteBuffer b = BufferUtils.createByteBuffer(16 + n * MatterSource.FLOATS * 4);
+        b.putInt(0, n);
+        float[] f = new float[n * MatterSource.FLOATS];
+        for (int i = 0; i < n; i++) now.get(i).write(f, i * MatterSource.FLOATS);
+        b.position(16); b.asFloatBuffer().put(f); b.position(0);
+        GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, sources); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, b);
+    }
+
+    /** Bricks along the front of a blast wave, on the ground. */
+    private void ring(float[] w) {
+        float r = w[2] + 2 * w[3];
+        int l = Math.max(1, levelFor(w[0], law.ground, w[1])); float s = MatterGrid.ACROSS[l] * 16, t = MatterGrid.UP[l] * 16;
+        for (int x = floor((w[0] - r) / s); x <= floor((w[0] + r) / s); x++) for (int z = floor((w[1] - r) / s); z <= floor((w[1] + r) / s); z++) {
+            float dx = Math.max(0, Math.abs((x + .5f) * s - w[0]) - s / 2), dz = Math.max(0, Math.abs((z + .5f) * s - w[1]) - s / 2);
+            if (dx * dx + dz * dz > r * r) continue;
+            room(l, x * s + .1f, law.ground - t / 4, z * s + .1f, x * s + .2f, law.ground + 4, z * s + .2f);
+        }
+    }
+
+    /** Brings the GPU's records, pages and lists up to the grid and fills the bricks made since the last step. */
+    private void settle() {
+        if (!grid.changed) return;
+        GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, bricks);
+        for (int s = 0; s < grid.slots; s++) {
+            if (!grid.dirty[s] || grid.at[s] == null) continue;
+            grid.at[s].write(record, 0, s % ax * PAD, s / ax % ay * PAD, s / (ax * ay) * PAD);
+            GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, (long) s * MatterGrid.WORDS * 4, record);
+        }
+        total = 0;
+        int[] list = new int[grid.slots];
+        for (int l = 0; l < MatterGrid.LEVELS; l++) { offset[l] = total; count[l] = grid.levels.get(l).size(); for (Brick b : grid.levels.get(l)) list[total++] = b.slot; }
+        GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, lists); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, list);
+        GL11C.glPixelStorei(GL11C.GL_UNPACK_ALIGNMENT, 1);
+        clearPages();
+        for (int l = 0; l < MatterGrid.LEVELS; l++) {
+            low[3 * l] = floor(eyeX / (MatterGrid.ACROSS[l] * 16)) - PAGE_X / 2; low[3 * l + 1] = floor(eyeY / (MatterGrid.UP[l] * 16)) - PAGE_Y / 2; low[3 * l + 2] = floor(eyeZ / (MatterGrid.ACROSS[l] * 16)) - PAGE_Z / 2;
+            for (Brick b : grid.levels.get(l)) {
+                int x = b.x - low[3 * l], y = b.y - low[3 * l + 1], z = b.z - low[3 * l + 2];
+                if (x < 0 || y < 0 || z < 0 || x >= PAGE_X || y >= PAGE_Y || z >= PAGE_Z) continue;
+                GL12C.glTexSubImage3D(GL12C.GL_TEXTURE_3D, 0, b.x & 63, b.y & 31, (b.z & 63) + 64 * l, 1, 1, 1, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_SHORT, new short[]{(short) (b.slot + 1)});
+            }
+        }
+        for (Brick b : grid.fresh) {
+            open.clear(); blocks.fill(b.level, b.x, b.y, b.z, open); open.clear();
+            GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, a);
+            GL12C.glTexSubImage3D(GL12C.GL_TEXTURE_3D, 0, b.slot % ax * PAD, b.slot / ax % ay * PAD, b.slot / (ax * ay) * PAD, PAD, PAD, PAD, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, open);
+        }
+        GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 0, bricks); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, spare);
+        birth.use(); birth.f4("WIND", law.windX, law.ground, law.windZ, law.windHeight); birth.i("OFS", 0);
+        MatterGl.read(0, u); MatterGl.read(1, a); MatterGl.read(2, m);
+        MatterGl.write(0, m, MatterGl.RGBA16F); MatterGl.write(1, u, MatterGl.RGBA16F); MatterGl.write(2, p, MatterGl.R32F);
+        for (int l = MatterGrid.LEVELS - 1; l >= 0; l--) {
+            int n = 0;
+            for (Brick b : grid.fresh) if (b.level == l) list[n++] = b.slot;
+            if (n == 0) continue;
+            GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, spare); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, java.util.Arrays.copyOf(list, n));
+            GL43C.glDispatchCompute(n * 27, 1, 1); MatterGl.barrier();
+        }
+        grid.settle();
+    }
+
+    /** Asks the GPU for the facts the allocator needs; the answer is taken when it is ready, never waited for. */
+    private void measure() {
+        if (readings.size() > 4) return;
+        int bytes = grid.slots * STAT * 4;
+        int b = idleBuffers.isEmpty() ? MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, bytes, GL15C.GL_STREAM_READ) : idleBuffers.removeLast();
+        GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, b);
+        GL43C.glClearBufferData(GL43C.GL_SHADER_STORAGE_BUFFER, GL30C.GL_R32UI, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (ByteBuffer) null);
+        GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, b);
+        stats.use(); stats.f4("EPS", law.faint, law.tepid, 3, 0); MatterGl.read(0, u); MatterGl.read(2, m); over(stats, 8);
+        org.lwjgl.opengl.GL42C.glMemoryBarrier(org.lwjgl.opengl.GL42C.GL_BUFFER_UPDATE_BARRIER_BIT);
+        int[] born = new int[grid.slots];
+        for (int i = 0; i < born.length; i++) born[i] = grid.at[i] == null ? 0 : grid.at[i].born;
+        readings.add(new Reading(b, GL32C.glFenceSync(GL32C.GL_SYNC_GPU_COMMANDS_COMPLETE, 0), born));
+    }
+
+    private void listen(float dt) {
+        while (!readings.isEmpty()) {
+            Reading r = readings.getFirst();
+            int s = GL32C.glClientWaitSync(r.fence, GL32C.GL_SYNC_FLUSH_COMMANDS_BIT, wait ? 1_000_000_000L : 0);
+            if (s != GL32C.GL_ALREADY_SIGNALED && s != GL32C.GL_CONDITION_SATISFIED) return;
+            readings.removeFirst(); GL32C.glDeleteSync(r.fence);
+            IntBuffer d = BufferUtils.createIntBuffer(grid.slots * STAT);
+            GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, r.buffer); GL15C.glGetBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, d);
+            idleBuffers.add(r.buffer);
+            act(d, r.born);
+        }
+    }
+
+    /** Checks run without frames in between: wait for each reading. */
+    public boolean wait;
+
+    /** Neighbours where matter comes near a side, fewer where a brick has nothing to show. */
+    private void act(IntBuffer d, int[] born) {
+        java.util.Arrays.fill(totals, 0); worstDivergence = 0; topSpeed = 0; top = -1e9f;
+        List<Brick> now = new ArrayList<>();
+        for (Brick b : grid.at) if (b != null && b.born == born[b.slot]) now.add(b);
+        now.sort(java.util.Comparator.comparingInt(b -> -b.level));
+        List<Brick> gone = new ArrayList<>();
+        for (Brick b : now) {
+            int i = b.slot * STAT;
+            float tau = (d.get(i) & 0xffffffffL) / 1e5f, heat = (d.get(i + 1) & 0xffffffffL) / 1e4f, fine = (d.get(i + 3) & 0xffffffffL) / 1e5f;
+            int sides = d.get(i + 2);
+            if (b.kids == 0) {
+                for (int k = 0; k < 4; k++) totals[k] += (d.get(i + 4 + k) & 0xffffffffL) / 1000.;
+                worstDivergence = Math.max(worstDivergence, (d.get(i + 8) & 0xffffffffL) / 1e4); topSpeed = Math.max(topSpeed, (d.get(i + 9) & 0xffffffffL) / 100.);
+                if (tau > .02) top = Math.max(top, (b.y + 1) * MatterGrid.UP[b.level] * 16);
+            }
+            boolean busy = tau > law.faint || heat > law.tepid;
+            b.idle = busy ? Math.min(b.idle + 1, 0) : b.idle + 1;
+            int want = levelFor(b);
+            // no detail over the neighbours' mean: the parent says the same
+            boolean plain = b.level >= 1 && fine < Math.max(.02f * tau, law.faint) || b.level == 0 && fine < Math.max(.03f * tau, law.faint);
+            b.smooth = plain || want > b.level ? b.smooth + 1 : Math.min(b.smooth, 0);
+            if (busy && want <= b.level && b.smooth < 8)
+                for (int k = 0; k < 6; k++) if ((sides >> k & 1) != 0) {
+                    int e = (k & 1) * 2 - 1, n = k >> 1;
+                    int x = b.x + (n == 0 ? e : 0), y = b.y + (n == 1 ? e : 0), z = b.z + (n == 2 ? e : 0);
+                    if (grid.freeSlots() > 8 || b.level > 3) { Brick q = grid.make(b.level, x, y, z); if (q != null && q.idle > 0) q.idle = 0; }
+                }
+            if (b.idle > 10 || b.smooth > 20 && b.level < MatterGrid.LEVELS - 1) gone.add(b);
+        }
+        Collections.reverse(gone);  // finest first
+        for (Brick b : gone) if (b.kids == 0) grid.drop(b);
+    }
+
+    /** Light for the picture: after the last step of a frame. */
+    public void shine(float sx, float sy, float sz) {
+        if (total == 0) return;
+        GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 0, bricks); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, lists);
+        light.use(); GL30C.glUniform3iv(light.at("PLO"), low); light.f3("SUN", sx, sy, sz);
+        MatterGl.read(2, m); MatterGl.read(4, page); MatterGl.write(0, lt, MatterGl.RGBA16F);
+        over(light, 2);
+    }
+
+    /** One picture's camera and light. {@code rays}: from the frame's -1..1 square to a direction. */
+    public record View(int width, int height, float eyeX, float eyeY, float eyeZ, float[] rays, float pixel, float[] sun, float[] sunLight, float[] skyLight, float[] dust, int frame) {}
+
+    /** Marches the matter into {@code colour} (light, share of the scene seen) and {@code depth}, given the world distance behind each pixel. */
+    public void draw(View v, int distance, int colour, int depth) {
+        GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 0, bricks);
+        march.use(); GL30C.glUniform3iv(march.at("PLO"), low);
+        march.f3("EYE", v.eyeX, v.eyeY, v.eyeZ); GL20C.glUniformMatrix4fv(march.at("RAYS"), false, v.rays);
+        march.f4("PIX", v.width, v.height, v.pixel, v.frame);
+        GL20C.glUniform3fv(march.at("SUN"), v.sun); GL20C.glUniform3fv(march.at("SUNC"), v.sunLight); GL20C.glUniform3fv(march.at("SKYC"), v.skyLight); GL20C.glUniform3fv(march.at("DUSTC"), v.dust);
+        org.lwjgl.opengl.GL13C.glActiveTexture(org.lwjgl.opengl.GL13C.GL_TEXTURE0); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, distance);
+        MatterGl.read(1, a); MatterGl.read(2, m); MatterGl.read(3, lt); MatterGl.read(4, page);
+        org.lwjgl.opengl.GL42C.glBindImageTexture(0, colour, 0, false, 0, GL15C.GL_WRITE_ONLY, MatterGl.RGBA16F);
+        org.lwjgl.opengl.GL42C.glBindImageTexture(1, depth, 0, false, 0, GL15C.GL_WRITE_ONLY, MatterGl.R32F);
+        GL43C.glDispatchCompute((v.width + 7) / 8, (v.height + 7) / 8, 1);
+        MatterGl.barrier();
+    }
+}
