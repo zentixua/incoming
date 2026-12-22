@@ -109,6 +109,15 @@ public final class MatterEngine {
         }
     }
 
+    /** Frees everything on the GPU. */
+    public void close() {
+        for (MatterGl.Program q : all) GL20C.glDeleteProgram(q.id);
+        GL11C.glDeleteTextures(new int[]{u, u1, phi, p, a, lt, page, m, m1, carried[0], carried[1], carriedNext, noise});
+        GL15C.glDeleteBuffers(new int[]{bricks, lists, sources, spare});
+        for (Reading r : readings) { GL32C.glDeleteSync(r.fence); GL15C.glDeleteBuffers(r.buffer); }
+        for (int b : idleBuffers) GL15C.glDeleteBuffers(b);
+    }
+
     private void clearPages() {
         GL11C.glPixelStorei(GL11C.GL_UNPACK_ALIGNMENT, 1);
         GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, page);

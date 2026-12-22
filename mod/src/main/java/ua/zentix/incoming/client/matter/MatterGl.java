@@ -61,6 +61,18 @@ final class MatterGl {
         }
     }
 
+    static int picture(String vertex, String fragment) {
+        int id = GL20C.glCreateProgram(); String[] files = {vertex, fragment}; int[] kinds = {GL20C.GL_VERTEX_SHADER, GL20C.GL_FRAGMENT_SHADER};
+        for (int i = 0; i < 2; i++) {
+            int s = GL20C.glCreateShader(kinds[i]); GL20C.glShaderSource(s, source(files[i])); GL20C.glCompileShader(s);
+            if (GL20C.glGetShaderi(s, GL20C.GL_COMPILE_STATUS) == 0) throw new IllegalStateException("matter/" + files[i] + ": " + GL20C.glGetShaderInfoLog(s));
+            GL20C.glAttachShader(id, s); GL20C.glDeleteShader(s);
+        }
+        GL20C.glLinkProgram(id);
+        if (GL20C.glGetProgrami(id, GL20C.GL_LINK_STATUS) == 0) throw new IllegalStateException("matter/" + vertex + ": " + GL20C.glGetProgramInfoLog(id));
+        return id;
+    }
+
     static int volume(int format, int x, int y, int z, boolean linear) {
         int t = GL11C.glGenTextures();
         GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, t);

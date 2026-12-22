@@ -5,18 +5,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/** Scenes of the lab. The strike here is a rough push at the ground, not a weapon's law. */
+/** Scenes of the lab. */
 final class LabScenes {
     private LabScenes() {}
-
-    static float[] strike(List<MatterSource> to, float x, float z, float t, float dust, float kg) {
-        float k = (float) Math.cbrt(kg / 450);
-        if (t < .35f) to.add(new MatterSource(x, 4 * k, z, 12 * k, 9, 26 * dust, 10 * dust, 230 / k, 0, 18 * (float) Math.sqrt(k), 0, 62 * (float) Math.sqrt(k), .7f, .85f, x * .37f + z, 9));
-        else if (t < 4) to.add(new MatterSource(x, 1, z, 11 * k, .3f * (1 - t / 4), 2.5f * dust * (1 - t / 4), dust * (1 - t / 4), 0, 0, 0, 0, 0, .3f, .6f, 3.1f, 0));
-        if (t >= 1.2f * k) return null;
-        float r = 8 * k + 60 * k * (float) Math.pow(t / (1.2f * k), .7), a = Math.max(0, 1 - r / (75 * k)), a15 = (float) Math.pow(a, 1.5);
-        return new float[]{x, z, r, 7, 9 * dust * a15, 160 * a15, 1.4f, .4f};
-    }
 
     static float f(Map<String, String> s, String k, float d) { return s.containsKey(k) ? Float.parseFloat(s.get(k)) : d; }
 
@@ -36,7 +27,7 @@ final class LabScenes {
         e.eye(ex, ey, ez);
         float[] shots = {.5f, 1, 2, 4, 6, 9, 15, 25, 40, 60}; int shot = 0, n = 0; long t0 = System.nanoTime();
         while (e.time() < end + 1e-3) {
-            List<MatterSource> now = new ArrayList<>(); float[] wave = strike(now, 0, 0, e.time(), f(set, "dust", 1), kg);
+            List<MatterSource> now = new ArrayList<>(); float[] wave = RoughStrike.at(now, 0, 0, 0, e.time(), f(set, "dust", 1), kg);
             e.step(dt, now, wave); n++;
             if (n % 10 == 0) lab.log(String.format("%.0fs", (System.nanoTime() - t0) / 1e9));
             if (shot < shots.length && e.time() >= shots[shot] - 1e-3) { shot++; lab.shoot(ex, ey, ez, 4, up, 0, f(set, "fov", 60)); lab.save(scene, 3); }

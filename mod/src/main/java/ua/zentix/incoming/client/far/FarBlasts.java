@@ -1,6 +1,7 @@
 package ua.zentix.incoming.client.far;
 
 import net.minecraft.client.Minecraft;
+import ua.zentix.incoming.client.matter.MatterGame;
 import ua.zentix.incoming.client.fx.smoke.HeroShape;
 import ua.zentix.incoming.client.fx.smoke.LowGround;
 import ua.zentix.incoming.client.nuclear.MushroomField;
@@ -392,7 +393,7 @@ public final class FarBlasts {
             // a land cloud wholly drawn by its volume (hero.glsl) emits no cap, stem, skirt or ground clumps; otherwise they go to the
             // matter rows at the share it leaves (heroShare: a slot fading, a cloud past the slot cap), so the cloud is drawn for its
             // whole life. Curtain, condensation and water, and a water strike's cloud, go to the matter rows (MatterRows)
-            if (ready && t < model.life() && !(water == null && slot.volumeShare >= 1 - 1e-4)) {
+            if (ready && !MatterGame.ON && t < model.life() && !(water == null && slot.volumeShare >= 1 - 1e-4)) {
                 double share = model.capMatterShare(t);
                 float cr = mix(matterR, dustR, share), cg = mix(matterG, dustG, share), cb = mix(matterB, dustB, share);
                 LowGround.Surface under = model.buoyancy > 0 ? null : FarTerrain.dust(level)::at;
@@ -750,6 +751,7 @@ public final class FarBlasts {
             if (old.soundPending) SOUNDS.addLast(old);
         });
         SmokeGrid.add(e);
+        MatterGame.strike(at, at.y - model.hob, source.chargeKg());
         return model;
     }
 
@@ -1385,7 +1387,7 @@ public final class FarBlasts {
             // the glowing ball is the fire body: the cap's smoke shows by the share the body melts
             double smoke = 1 - CloudModel.glowShare(e.model.kelvin(t), sky);
             // the slot's share weighs the whole cloud, the glowing ball melts only the cap's smoke
-            table[at + 7 * 4 + 3] = (float) e.slot.volumeShare;
+            table[at + 7 * 4 + 3] = MatterGame.ON ? 0 : (float) e.slot.volumeShare;
             table[at + 14 * 4 + 2] = (float) smoke;
             count++;
         }

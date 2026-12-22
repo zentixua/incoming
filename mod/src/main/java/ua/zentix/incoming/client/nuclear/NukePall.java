@@ -775,4 +775,17 @@ public final class NukePall {
         return (PallField.ROWS * k + 0.5f) / PallPass.ROWS;
     }
 
+
+    /**
+     * The sun of {@link #light} for the matter engine (its matter is lit as the conventional volumes'): into {@code out}
+     * sun x, y (z = 0), daylight, then sun light r, g, b (linear, white wall facing the sun). Changes no frame.
+     */
+    public static void sun(ClientLevel level, Vec3 eye, float partial, float[] out) {
+        Sky s = new Sky();
+        sky(level, eye, partial, litTop(partial), s);
+        out[0] = s.sx;
+        out[1] = s.sy;
+        out[2] = s.day;
+        System.arraycopy(s.sun, 0, out, 3, 3);
+    }
 }
