@@ -241,6 +241,7 @@ public final class IncomingClient {
     private static void tick(ClientTickEvent.Post e) {
         ua.zentix.incoming.client.fx.layer.FxViews.resumePrimary();
         Minecraft mc = Minecraft.getInstance();
+        ua.zentix.incoming.client.matter.MatterGame.tick(mc.level);
         if (mc.level == null) return;
         while (Keys.MENU.consumeClick()) mc.setScreen(new RemoteScreen());
         while (Keys.MAP.consumeClick()) mc.setScreen(new MapScreen(new RemoteScreen()));

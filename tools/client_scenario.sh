@@ -134,7 +134,8 @@ for opt in "${@:2}"; do
   esac
 done
 # shader packs, LOD mods and TV feeds need the GPU alone; everything else is vanilla (shared GPU slot or CPU)
-[ -n "${INCOMING_SHADERS:-}${INCOMING_DH:-}${INCOMING_VOXY:-}${INCOMING_LSS:-}${INCOMING_VISTA:-}" ] && GPU=1
+# (INCOMING_CPU_ONLY=1, a machine without a GPU: on the CPU all the same, seconds a frame)
+[ -z "${INCOMING_CPU_ONLY:-}" ] && [ -n "${INCOMING_SHADERS:-}${INCOMING_DH:-}${INCOMING_VOXY:-}${INCOMING_LSS:-}${INCOMING_VISTA:-}" ] && GPU=1
 # an exclusive client never starts beside Artem's game (nested_kwin.sh checks again at admission); a refused run keeps the
 # previous run's frames
 if [ -n "$GPU" ]; then

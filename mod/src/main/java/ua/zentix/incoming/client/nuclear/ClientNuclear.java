@@ -622,6 +622,9 @@ public final class ClientNuclear {
         }
     }
 
+    /** Gives the matter engine every detonation there is: after a seek, or when the player turns smoke and dust on again. */
+    public static void toMatter() { for (Active a : DETONATIONS.values()) MatterGame.nuclear(a.d); }
+
     /**
      * A seek reconstructs each past show at its recording age and removes future shows.
      * Historical world time still identifies launches whose recording positions are unknown.
@@ -636,7 +639,7 @@ public final class ClientNuclear {
         DETONATIONS.values().removeIf(a -> a.clock.replayPosition != null
                 ? a.clock.birth.getAsDouble() > Replay.packetPosition() : a.d.gameTime() > now + TIME_SYNC_TICKS);
         DETONATIONS.replaceAll((id, a) -> new Active(a, now));
-        for (Active a : DETONATIONS.values()) MatterGame.nuclear(a.d);
+        toMatter();
         WARNINGS.values().removeIf(w -> w.launchTime() > now + TIME_SYNC_TICKS);
         CLOCK.reset();
         APPROACHES.reset();

@@ -65,12 +65,12 @@ final class Waves {
     }
 
     private static int texture(int w, int h, int d) {
-        int target = GL30C.GL_TEXTURE_2D_ARRAY, t = GL11C.glGenTextures(); GL11C.glBindTexture(target, t); GL42C.glTexStorage3D(target, 1, GL30C.GL_RGBA32F, w, h, d);
+        int target = GL30C.GL_TEXTURE_2D_ARRAY, t = MatterGl.texture(GL11C.glGenTextures(), GL30C.GL_RGBA32F, (long) w * h * d); GL11C.glBindTexture(target, t); GL42C.glTexStorage3D(target, 1, GL30C.GL_RGBA32F, w, h, d);
         GL11C.glTexParameteri(target, GL11C.GL_TEXTURE_MIN_FILTER, GL11C.GL_NEAREST); GL11C.glTexParameteri(target, GL11C.GL_TEXTURE_MAG_FILTER, GL11C.GL_NEAREST);
         return t;
     }
 
-    void close() { GL11C.glDeleteTextures(new int[]{map, large, course}); }
+    void close() { MatterGl.free(map, large, course); }
 
     /** A wave of a burst over ({@code x}, {@code z}), {@code age} s old at engine time {@code now}. The newest wins where too many run at once. */
     Wave add(GroundWave law, float x, float z, double now, double age, float uneven, long seed) {
