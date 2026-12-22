@@ -4,6 +4,8 @@
 layout(local_size_x = 8, local_size_y = 8) in;
 layout(rgba16f, binding = 0) uniform writeonly image2D O;
 layout(binding = 2) uniform sampler3D S;
+layout(binding = 3) uniform sampler3D S2;
+float dense(vec3 at) { vec4 v = textureLod(S, at, 0.), w = textureLod(S2, at, 0.); return v.x + v.y + v.z + w.x + w.y; }
 uniform vec4 AT; uniform vec3 SUN, SU, SV; uniform float SIZE;
 #define READ(n)
 #include walk
@@ -15,7 +17,7 @@ void main() {
         vec3 ex = (lo + step(0., d) * size - o) * inv; float te = min(min(ex.x, min(ex.y, ex.z)), end);
         if (!any_) { t = max(te, t + 1e-2) + 1e-3; continue; }
         int c = int(ceil((te - t) / CELL[l].x)); float s = (te - t) / float(max(c, 1));
-        for (int i = 0; i < c; i++) { float x = t + (float(i) + .5) * s; vec4 v = textureLod(S, atlas(b, o + d * x), 0.); float e = (v.x + v.y + v.z) * s; if (tau < .02 && tau + e >= .02) a = x; tau += e; m += e * x; }
+        for (int i = 0; i < c; i++) { float x = t + (float(i) + .5) * s; float e = dense(atlas(b, o + d * x)) * s; if (tau < .02 && tau + e >= .02) a = x; tau += e; m += e * x; }
         t = te + 1e-3;
     }
     if (tau > 0.) m /= tau;

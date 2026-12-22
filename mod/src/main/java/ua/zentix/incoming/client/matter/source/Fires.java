@@ -33,6 +33,12 @@ public final class Fires {
         return fire(OIL_WATTS * seconds, OIL_SOOT, Math.sqrt(OIL_AREA / Math.PI), seconds, 1, f -> f, f -> OIL_WATTS, seed);
     }
 
+    /** {@code seconds} s of a fire of {@code watts} over a source of radius {@code radius}, m. */
+    public static MatterSource burning(double watts, double sootPerJoule, double radius, double seconds, long seed) {
+        if (!(watts > 0) || !(seconds > 0)) return MatterSource.NONE;
+        return fire(watts * seconds, sootPerJoule, radius, seconds, 1, f -> f, f -> watts, seed);
+    }
+
     private static MatterSource fire(double joules, double sootPerJoule, double radius, double seconds, int n, DoubleUnaryOperator share,
                                      DoubleUnaryOperator watts, long seed) {
         Amounts a = Amounts.heat(joules * FirePlume.CONVECTIVE).plus(Amounts.matter(joules * sootPerJoule * Grains.SOOT, 0, 0, 0));

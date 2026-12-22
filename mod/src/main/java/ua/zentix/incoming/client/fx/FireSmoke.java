@@ -255,6 +255,7 @@ public final class FireSmoke {
         for (FireSmoke f : burning) {
             f.record(now, f.blocks, f.fire);
             f.air();
+            ua.zentix.incoming.client.matter.MatterGame.fire(f.fuel.watts() * f.blocks, f.fuel.sootPerJoule(), Math.sqrt(f.fuel.area() * Math.max(f.blocks, 0.05) / Math.PI), f.x, f.y, f.z);
         }
     }
 

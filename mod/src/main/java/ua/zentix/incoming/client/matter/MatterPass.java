@@ -20,6 +20,7 @@ import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.far.FarView;
 import ua.zentix.incoming.client.far.Sight;
 import ua.zentix.incoming.client.fx.ClientAir;
+import ua.zentix.incoming.client.fx.layer.OpenAir;
 import ua.zentix.incoming.client.nuclear.NukePall;
 
 import java.util.Arrays;
@@ -40,6 +41,9 @@ public final class MatterPass {
     private static Vec3 wasEye;
     /** 3D, buffer and image units the engine binds. */
     private static final int VOLUMES = 11, FLATS = 7, IMAGES = 3, BUFFERS = 7;
+
+    /** The engine cannot run here. */
+    static boolean failed() { return failed; }
 
     public static boolean wants() { return !failed && MatterGame.wants(); }
 
@@ -72,13 +76,16 @@ public final class MatterPass {
             if (e != lit || e.time() != litAt) { e.picture.shine(way.x, way.y, way.z, MatterGame.lights()); lit = e; litAt = e.time(); }
             Sight.Air air = Sight.Air.at(eye.y - ClientAir.now().sea(), Sight.range(level.getRainLevel(partial), level.getThunderLevel(partial)));
             float[] haze = new float[3]; for (int c = 0; c < 3; c++) haze[c] = (float) Math.pow(Math.max(far[c], 0), 2.2);
+            int[] low = new int[3]; int around = OpenAir.around(level, eye, low); float day = 0; for (int c = 0; c < 3; c++) day += (sky[c] + sun[3 + c] * Math.max(sun[1], 0)) / 3;
+            MatterPicture.Open open = around == 0 ? null : new MatterPicture.Open(around, (float) (low[0] - MatterGame.originX), low[1], (float) (low[2] - MatterGame.originZ),
+                    Math.floorMod(low[0], OpenAir.SIZE_XZ), Math.floorMod(low[1], OpenAir.SIZE_Y), Math.floorMod(low[2], OpenAir.SIZE_XZ), day);
             Vector3f a = ray(rays, 0, 0), b = ray(rays, 0, 4f / screen.height);
             // a jump of the eye leaves nothing of the past to use
             if (wasEye != null && wasEye.distanceToSqr(eye) > 64) wasEye = null;
             float[] before = wasEye == null ? null : was.translate((float) (eye.x - wasEye.x), (float) (eye.y - wasEye.y), (float) (eye.z - wasEye.z)).get(new float[16]);
             long time = System.nanoTime(); float seconds = Math.clamp((time - last) / 1e9f, 0, 1); last = time;
             e.picture.draw(new MatterPicture.View((float) (eye.x - MatterGame.originX), (float) eye.y, (float) (eye.z - MatterGame.originZ), rays.get(new float[16]), before, a.angle(b),
-                    new float[]{sun[3] * 1.6f, sun[4] * 1.6f, sun[5] * 1.6f}, sky, new float[]{.62f, .5f, .37f}, new float[]{(float) air.haze(), (float) air.clean(), (float) air.weather(), (float) (1 / Sight.HAZE_HEIGHT)}, haze, seconds, frame++ & 1023), new MatterPicture.Behind(scene, glass, glass == 0 ? 0 : scene, 0), screen);
+                    new float[]{sun[3] * 1.6f, sun[4] * 1.6f, sun[5] * 1.6f}, sky, new float[]{.62f, .5f, .37f}, new float[]{(float) air.haze(), (float) air.clean(), (float) air.weather(), (float) (1 / Sight.HAZE_HEIGHT)}, haze, seconds, frame++ & 1023), new MatterPicture.Behind(scene, glass, glass == 0 ? 0 : scene, 0, open), screen);
             was.set(viewProjection); wasEye = eye;
             GL42.glMemoryBarrier(GL42.GL_TEXTURE_FETCH_BARRIER_BIT);
             lay();

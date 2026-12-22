@@ -18,6 +18,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import ua.zentix.incoming.client.matter.MatterGame;
 import ua.zentix.incoming.client.ClientWeaponSpec;
 import ua.zentix.incoming.client.ClientWeaponSpec.At;
 import ua.zentix.incoming.client.ClientWeaponSpec.ClientAirframe;
@@ -446,9 +447,12 @@ public final class FarFlightView {
             f.cloud = new LaunchCloud(FarBlasts.air(lv, pos), ground, mat.porosity, mat.r, mat.g, mat.b, at);
             CLOUDS.removeIf(LaunchCloud::ended);
             CLOUDS.add(f.cloud);
-            SmokeGrid.add(f.cloud);
+            if (!MatterGame.ON) SmokeGrid.add(f.cloud);
         }
         f.impinging = f.cloud.feed(motor, 1 / 20.0, at, NOZZLE[0], NOZZLE[1], NOZZLE[2], -fwd.x, -fwd.y, -fwd.z);
+        BlockPos under = BlockPos.containing(NOZZLE[0], ground - 0.5, NOZZLE[2]);
+        GroundMaterial struck = GroundMaterial.of(lv.getBlockState(under));
+        MatterGame.jet(motor, NOZZLE[0], NOZZLE[1], NOZZLE[2], f.track.velocity(t), fwd.scale(-1), ground, struck != null ? struck : GroundMaterial.STONE, Math.max(0, FlightTracks.now() - t));
         f.share = f.cloud.share();
         f.cloudMotor = motor;
     }

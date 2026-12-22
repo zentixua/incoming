@@ -190,6 +190,6 @@ mod jar.
   (fire smoke, puffs, water blast, blast family, ejecta, front litter); `client-blast-cloud.md` (cloud law, fireball);
   `client-ground-dust.md` (ground dust, stem); `client-smoke.md` (smoke sources, preparation, time); `client-ribbons.md`
   (ribbon planning, veil); `client-smoke-volume.md` (blast cloud volumes, screen grid, plume rows); `client-low-ground.md`
-  (low dust on the ground); `client-glsl.md` (our GLSL under Veil); `dust-wave.md` (nuclear dust); `client-models.md`
+  (low dust on the ground); `matter-blocks.md` (gas cells of blocks for the matter engine); `client-glsl.md` (our GLSL under Veil); `dust-wave.md` (nuclear dust); `client-models.md`
   (OBJ); `client-sound.md` (sound laws, mix, channels, OpenAL); `client-sound-assets.md` (sound files, build_sounds.py);
   `client-hearing.md` (deafness, ringing); `replay.md` (Flashback).

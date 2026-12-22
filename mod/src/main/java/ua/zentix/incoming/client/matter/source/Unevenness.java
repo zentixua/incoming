@@ -6,17 +6,18 @@ package ua.zentix.incoming.client.matter.source;
  * weights' sum: totals do not change. presentation: a real charge's asymmetry (casing, ground, angle) is not known for each strike.
  */
 public final class Unevenness {
-    /** Lumps around a circle, coarse and fine octave (est.: strike footage shows about six to ten jets round a burst). */
-    static final double COARSE = 1.6, FINE = 3.7;
+    /** Lumps around a circle by octave (est.: strike footage shows about six to ten jets round a burst, each of smaller billows). */
+    static final double COARSE = 1.6, FINE = 4, FINEST = 9;
 
     private Unevenness() {}
 
     /** Weight, 1 − uneven … 1 + 2·uneven, of the unit direction (x, y, z). */
     public static double weight(double uneven, long seed, double x, double y, double z) {
         if (uneven <= 0) return 1;
-        double n = 0.65 * noise(seed, x * COARSE, y * COARSE, z * COARSE) + 0.35 * noise(seed + 1, x * FINE, y * FINE, z * FINE);
+        double n = 0.35 * noise(seed, x * COARSE, y * COARSE, z * COARSE) + 0.35 * noise(seed + 1, x * FINE, y * FINE, z * FINE)
+                + 0.3 * noise(seed + 2, x * FINEST, y * FINEST, z * FINEST);
         // smooth noise gathers round its middle: stretch it to the whole range, squared so that few directions stand out
-        double s = Math.clamp((n - 0.2) / 0.6, 0, 1);
+        double s = Math.clamp((n - 0.25) / 0.5, 0, 1);
         return 1 + uneven * (3 * s * s - 1);
     }
 

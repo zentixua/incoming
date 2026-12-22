@@ -1,14 +1,22 @@
 package ua.zentix.incoming.client.matter;
-
+import ua.zentix.incoming.client.fx.BlastSource;
+import ua.zentix.incoming.client.matter.source.Amounts;
+import ua.zentix.incoming.client.matter.source.Buried;
 import ua.zentix.incoming.client.matter.source.Burst;
 import ua.zentix.incoming.client.matter.source.Charge;
+import ua.zentix.incoming.client.matter.source.Collapse;
 import ua.zentix.incoming.client.matter.source.Emitter;
+import ua.zentix.incoming.client.matter.source.Fires;
+import ua.zentix.incoming.client.matter.source.Ground;
 import ua.zentix.incoming.client.matter.source.MatterSource;
+import ua.zentix.incoming.client.matter.source.WaterBurst;
 import ua.zentix.incoming.nuclear.model.FuelPool;
+import ua.zentix.incoming.warhead.BuriedBlast;
 
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /** Scenes of the lab. */
@@ -33,39 +41,82 @@ final class LabScenes {
         LabWorld w = world(scene); boolean house = scene.equals("house");
         MatterLab lab = new MatterLab(w, (int) f(set, "slots", 384), out); MatterEngine e = lab.engine;
         e.law.windX = f(set, "wind", 3); e.law.windZ = 1; e.law.sweeps = (int) f(set, "sweeps", 5); e.law.angle = f(set, "angle", .011f); e.law.confinement = f(set, "conf", 0);
-        float kg = f(set, "kg", house ? 50 : 150), dt = f(set, "dt", .05f), end = f(set, "end", 9);
+        String weapon = set.get("weapon"); float calm = f(set, "calm", 3);
+        float kg = f(set, "kg", house ? 50 : 150), first = f(set, "dt", .05f), end = f(set, "end", 9);
         String[] from = set.getOrDefault("from", house ? "near" : "mid").split(",");
-        float[] c = camera(scene, from[0], f(set, "dist", 0)); e.eye(c[0], c[1], c[2]);
-        w.ground = ua.zentix.incoming.client.matter.source.Ground.valueOf(set.getOrDefault("ground", "turf").toUpperCase(java.util.Locale.ROOT));
+        float[] c = weapon != null && !set.containsKey("from") ? strikeCamera(weapon, 0, f(set, "dist", 0)) : camera(scene, from[0], f(set, "dist", 0)); e.eye(c[0], c[1], c[2]);
+        w.ground = Ground.valueOf(set.getOrDefault("ground", "turf").toUpperCase(java.util.Locale.ROOT));
+        // dry ground is darker than its fine dust
+        if (w.ground != Ground.TURF) { var m = w.ground.matter; lab.turf = new float[]{m.r * .55f, m.g * .5f, m.b * .45f}; }
         // a cruise missile's charge and fuel by default; the lab's ground is y = 0
-        MatterSource source = Burst.of(new Charge(kg, f(set, "carbon", 0), FuelPool.Fuel.JP10, f(set, "fuel", 0)), w.ground, f(set, "hob", 0), f(set, "fly", 0), 0, 0, (long) f(set, "seed", 5));
+        MatterSource source = set.containsKey("nuke") ? ua.zentix.incoming.client.matter.source.NuclearHaze.wave(f(set, "nuke", 15), f(set, "hob", 0), f(set, "hob", 0) == 0, 20000, f(set, "inner", 60)) : weapon != null ? strike(weapon, w.ground) : Burst.of(new Charge(kg, f(set, "carbon", 0), FuelPool.Fuel.JP10, f(set, "fuel", 0)), w.ground, f(set, "hob", 0), f(set, "fly", 0), 0, 0, (long) f(set, "seed", 5));
         { var t = source.total(); System.out.println(String.format("emitters give soot=%.0f fine=%.0f coarse=%.0f heat=%.0f gas=%.0f grains=%.0f", t.soot(), t.fine(), t.coarse(), t.heat(), t.gas(), t.grains())); if (source.wave() != null) { t = source.wave().total(w.ground); System.out.println(String.format("wave gives fine=%.0f coarse=%.0f out to %.0f m", t.fine(), t.coarse(), source.wave().outer())); } }
         if (source.wave() != null && f(set, "wave", 1) > 0) e.wave(source.wave(), 0, 0, 0, 5);
         if (f(set, "cost", 0) > 0) e.cost = new java.util.TreeMap<>();
-        double[] given = new double[4];
+        boolean bench = f(set, "bench", 0) > 0; double[] spent = new double[5]; if (bench) { lab.width = 2560; lab.height = 1440; }
+        double[] given = new double[6];
         // a raid: many=300 strikes in over=30 s within radius=250 m, the first in the middle at once
         int many = (int) f(set, "many", 1); float[] places = new float[3 * many]; java.util.Random random = new java.util.Random(9);
         for (int k = 1; k < many; k++) { double r = f(set, "radius", 250) * Math.sqrt(random.nextDouble()), turn = random.nextDouble() * 2 * Math.PI; places[3 * k] = (float) (r * Math.cos(turn)); places[3 * k + 1] = (float) (r * Math.sin(turn)); places[3 * k + 2] = f(set, "over", 30) * k / many; }
-        float[] shots = {.5f, 1, 2, 4, 6, 9, 15, 25, 40, 60}; int shot = 0, n = 0; long t0 = System.nanoTime();
+        float[] shots = weapon != null ? new float[]{.5f, 1, 2, 4, 8, 15, 30, 60} : new float[]{.5f, 1, 2, 4, 6, 9, 15, 25, 40, 60}; int shot = 0, n = 0; long t0 = System.nanoTime();
         while (e.time() < end + 1e-3) {
-            List<Release> now = new ArrayList<>();
+            // the first seconds need the short steps
+            float dt = e.time() < calm ? first : 2 * first; List<Release> now = new ArrayList<>();
             for (int k = 0; k < many; k++) {
                 float x = places[3 * k], z = places[3 * k + 1], born = places[3 * k + 2], age = e.time() - born;
                 if (age + dt <= 0 || age > source.end()) continue;
                 if (k > 0 && age < dt && source.wave() != null && f(set, "wave", 1) > 0) e.wave(source.wave(), x, z, born, 5 + k);
                 for (Emitter m : source.emitters().subList((int) f(set, "e0", 0), (int) Math.min(f(set, "e1", 99), source.emitters().size()))) { Release r = Release.of(m, x, f(set, "hob", 0), z, Math.max(age, 0), age + dt); if (r != null) now.add(r); }
             }
-            for (Release r : now) { given[0] += r.amounts().soot(); given[1] += r.amounts().fine(); given[2] += r.amounts().coarse(); given[3] += r.amounts().heat(); }
-            e.step(dt, now); n++;
-            if (n % 5 == 0) System.out.println(String.format("given %.0f %.0f %.0f %.0f have %.0f %.0f %.0f %.0f", given[0], given[1], given[2], given[3], e.totals[0], e.totals[1], e.totals[2], e.totals[3]));
+            for (Release r : now) { given[0] += r.amounts().soot(); given[1] += r.amounts().fine(); given[2] += r.amounts().coarse(); given[3] += r.amounts().heat(); given[4] += r.amounts().mist(); given[5] += r.amounts().grains(); }
+            if (bench) org.lwjgl.opengl.GL11C.glFinish();
+            long b0 = System.nanoTime(); e.step(dt, now); n++;
+            if (bench) {
+                // what a frame of the game pays on this GPU: the step, and light and picture at the screen's size
+                org.lwjgl.opengl.GL11C.glFinish(); long b1 = System.nanoTime(); lab.frame(c, null, n, 0, false); org.lwjgl.opengl.GL11C.glFinish(); long b2 = System.nanoTime();
+                lab.frame(c, c, n, 0, false); org.lwjgl.opengl.GL11C.glFinish(); long b3 = System.nanoTime();
+                spent[0] += b1 - b0; spent[1] = Math.max(spent[1], b1 - b0); spent[2] += b3 - b2; spent[3] = Math.max(spent[3], b3 - b2); spent[4] += b2 - b1 - (b3 - b2);
+                int every = Math.round(1 / dt);
+                if (n % every == 0) { System.out.printf(Locale.ROOT, "bench t=%.0f bricks=%d step %.2f ms (worst %.2f) picture %.2f ms (worst %.2f) light %.2f ms%n", e.time(), e.bricksInUse(), spent[0] / 1e6 / every, spent[1] / 1e6, spent[2] / 1e6 / every, spent[3] / 1e6, spent[4] / 1e6 / every); java.util.Arrays.fill(spent, 0); }
+            }
+            if (!bench && many == 1 && n % 10 == 0) {
+                double[] h = e.held(); var lifted = source.wave() == null ? Amounts.NONE : source.wave().total(w.ground).times(f(set, "wave", 1));
+                System.out.printf(Locale.ROOT, "t=%.2f given soot %.0f fine %.0f + wave %.0f coarse %.0f + wave %.0f heat %.0f mist %.0f + wave %.0f grains %.0f; held %.0f %.0f %.0f %.0f %.0f %.0f%n", e.time(), given[0], given[1], lifted.fine(), given[2], lifted.coarse(), given[3], given[4], lifted.mist(), given[5], h[0], h[1], h[2], h[3], h[4], h[5]);
+            }
             if (n % 10 == 0 && e.cost != null) { StringBuilder b = new StringBuilder("ms a step:"); e.cost.forEach((k, v) -> b.append(String.format(" %s %.0f", k, v / 10))); System.out.println(b); e.cost.clear(); }
             if (n % 10 == 0) lab.log(String.format("tight=%.2f %.0fs", e.tight(), (System.nanoTime() - t0) / 1e9));
-            if (shot < shots.length && e.time() >= shots[shot] - 1e-3) {
-                LabState.save(e, scene, new File(out, String.format("%s-%s.state", scene, shots[shot]))); shot++;
-                for (String v : from) { c = camera(scene, v, f(set, "dist", 0)); lab.shoot(c[0], c[1], c[2], c[3], c[4], c[5], c[6]); }
-                lab.save(scene, Math.max(3, from.length));
+            if (!bench && shot < shots.length && e.time() >= shots[shot] - 1e-3) {
+                String name = weapon == null ? scene : weapon + "-" + w.ground.name().toLowerCase(Locale.ROOT);
+                if (f(set, "states", weapon == null ? 1 : 0) > 0) LabState.save(e, scene, new File(out, String.format("%s-%s.state", name, shots[shot])));
+                shot++;
+                for (String v : from) { c = weapon != null && !set.containsKey("from") ? strikeCamera(weapon, e.time(), f(set, "dist", 0)) : camera(scene, v, f(set, "dist", 0)); lab.shoot(c[0], c[1], c[2], c[3], c[4], c[5], c[6]); }
+                lab.save(name, Math.max(3, from.length));
             }
         }
+    }
+
+    /** Strikes with the charges, fuel, speeds and angles of the weapons' passports ({@code WeaponSpec}). */
+    static MatterSource strike(String weapon, Ground g) {
+        double tnt = BlastSource.Explosive.TNT.freeCarbon(), rdx = BlastSource.Explosive.RDX.freeCarbon();
+        return switch (weapon) {
+            case "grad" -> Burst.of(Charge.bare(6.4, tnt), g, 0, 158, -298, 0, 11);
+            case "shahed" -> Burst.of(new Charge(50, tnt, FuelPool.Fuel.PETROL, 30), g, 0, 49, -86, 0, 12);
+            case "missile" -> Burst.of(new Charge(150, rdx, FuelPool.Fuel.JP10, 275), g, 0, 177, -177, 0, 13);
+            case "buster" -> Buried.of(new BuriedBlast(2423, g == Ground.STONE ? 6 : 10), tnt, g, Math.PI * .16, 14);
+            case "water" -> WaterBurst.of(new Charge(150, rdx, FuelPool.Fuel.JP10, 275), 0, 20, 177, 0, 15);
+            case "collapse" -> Collapse.of(g, 400, 8, 9, 16);
+            case "vent" -> Buried.vented(new BuriedBlast(2423, 40), tnt, g, Math.PI * .16, 17);
+            case "entry" -> Burst.thrown(g, ua.zentix.incoming.warhead.BunkerImpact.entryVolume(.8), 1.6, 18);
+            case "oil" -> Fires.substation(120, 19);
+            default -> throw new IllegalArgumentException(weapon);
+        };
+    }
+
+    /** A strike seen level from a distance that holds its cloud; from farther once it has grown. */
+    private static float[] strikeCamera(String weapon, float age, float dist) {
+        float d = dist > 0 ? dist : switch (weapon) { case "grad" -> 45; case "missile", "water" -> 130; case "buster" -> 220; default -> 90; };
+        if (age > 6) d *= 2.4f;
+        return new float[]{0, 6, -d, 0, d * .33f, 0, 60};
     }
 
     /** One more step of a loaded state with what the scene's strike still gives; its wave has passed. */
@@ -81,6 +132,8 @@ final class LabScenes {
         float[] c = switch (name) {
             case "near" -> house ? new float[]{8, 20, -38, 8, 4, 0, 60} : new float[]{14, 2, -21, 0, 12, 0, 70};
             case "mid" -> house ? new float[]{-20, 12, -86, 10, 6, 0, 45} : new float[]{0, 2, -90, 4, 32, 0, 60};
+            case "hill" -> new float[]{0, 60, -2500, 0, 60, 0, 70};
+            case "field" -> new float[]{0, 2, -1200, 0, 60, 0, 70};
             case "far" -> new float[]{60, 4, -500, 0, 45, 0, 24};
             case "inside" -> house ? new float[]{15, 1.6f, 3, 24, 2.5f, 8, 75} : new float[]{5, 1.6f, -9, 40, 8, 30, 75};
             case "room" -> new float[]{23.5f, 1.6f, 12.2f, 18, 1.8f, 9, 75};

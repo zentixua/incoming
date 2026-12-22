@@ -10,6 +10,8 @@ layout(rgba16f, binding = 0) uniform writeonly image3D LIGHT;
 layout(rgba16f, binding = 1) uniform writeonly image3D GLOW;
 layout(rgba16f, binding = 2) uniform writeonly image3D FLOW;
 layout(binding = 2) uniform sampler3D S;
+layout(binding = 3) uniform sampler3D S2;
+float dense(vec3 at) { vec4 v = textureLod(S, at, 0.), w = textureLod(S2, at, 0.); return v.x + v.y + v.z + w.x + w.y; }
 layout(binding = 5) uniform sampler3D C0;
 layout(binding = 6) uniform sampler3D C1;
 struct Ball { vec4 p, c; };                 // place and radius; brightness
@@ -34,7 +36,7 @@ float depth(vec3 p, vec3 d, int L, int PER, int N, float reach) {
         for (int i = 0; i < PER && t < reach; i++) {
             x = p + d * (t + .5 * s); int b = finest(l, x); t += s; READ(1);
             if (b < 0) { b0 = -1; continue; }
-            vec4 v = textureLod(S, atlas(b, x), 0.); o += (v.x + v.y + v.z) * s; READ(1);
+            o += dense(atlas(b, x)) * s; READ(2);
             ivec3 g = ivec3(floor(x / CELL[br[b].org.w]));
             if (b0 >= 0 && br[b0].org.w == br[b].org.w) {
                 float w = 1.;
@@ -52,8 +54,9 @@ float depth(vec3 p, vec3 d, int L, int PER, int N, float reach) {
 void main() {
     int g = int(gl_WorkGroupID.x), bi = list[OFS + g / 2]; ivec3 q = ivec3(gl_LocalInvocationID) + ivec3(0, 0, 5 * (g & 1));
     int L = br[bi].org.w; vec3 h = CELL[L], c = vec3(q) * 2. - 1.; float m = 0.;
-    for (int i = 0; i < 8; i++) { int b = bi; vec3 x = c + (vec3(oct(i)) * 2. - 1.) * 1.5; if (locate(b, x)) { vec4 v = textureLod(S, (vec3(br[b].base.xyz) + 1. + x) / SZ, 0.); m = max(m, v.x + v.y + v.z); } }
-    READ(8);
+    // the cells that touch the node and those a cell farther: a layer one cell thick is matter too
+    for (int i = 0; i < 16; i++) { int b = bi; vec3 x = c + (vec3(oct(i & 7)) * 2. - 1.) * (i < 8 ? .5 : 1.5); if (locate(b, x)) m = max(m, dense((vec3(br[b].base.xyz) + 1. + x) / SZ)); }
+    READ(32);
     for (int i = 0; i < 8; i++) { vec3 o = vec3(oct(i)); if (all(lessThan(c - 2., (o + 1.) * 8.)) && all(greaterThan(c + 2., o * 8.))) atomicMax(seen[bi * 8 + i], floatBitsToUint(m)); }
     // a node inside blocks answers for the air beside it
     vec3 p = c;
@@ -71,7 +74,7 @@ void main() {
         for (int i = 0; i < 6; i++) {
             x = p - vec3(0, t + .5 * s, 0); int b = finest(min(L + i / 2, 7), x); READ(2); if (b < 0) break;
             vec4 a4 = texelFetch(A, tex(b, ivec3(floor(x / CELL[br[b].org.w])) - br[b].org.xyz * 16), 0); if (a4.w < .5) break;
-            vec4 v = textureLod(S, atlas(b, x), 0.); down += (v.x + v.y + v.z) * s; t += s; s *= 1.6;
+            down += dense(atlas(b, x)) * s; t += s; s *= 1.6;
         }
         float under = depth(p - vec3(0, max(t - .1, 0.), 0), SUN, L + 1, 3, 3, 1e9);
         low = exp(-.42 * down) * exp(-.42 * under);
@@ -83,7 +86,7 @@ void main() {
         }
     }
     // stretched detail reads as fur: the phase the flow has pulled less is seen more
-    float late = abs(2. * fract(lives(pos(bi, c), 0)) - 1.), w[2] = float[2](1. - late, late);
+    float late = abs(2. * fract(lives(pos(bi, c), 0, h.x)) - 1.), w[2] = float[2](1. - late, late);
     for (int f = 0; f < 2; f++) {
         mat3 j = mat3(1.);
         for (int a = 0; a < 3; a++) {

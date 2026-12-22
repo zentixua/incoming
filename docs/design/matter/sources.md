@@ -14,8 +14,9 @@ only: no caps, stems or outlines.
   (mass × mass extinction); heat as buoyancy, m⁴/s² (g·Q/(ρ·c_p·T)); gas, m³; push, m⁴/s (momentum over air density), with a part directed
   away from the axis. `Emitter.rate` gives them per second.
 - **GroundWave**: by distance and kind of ground, the dust the blast wind lifts from a square metre, its arrival, duration and layer top.
-- **Unevenness**: a weight by direction (for the wave: by place on the ground) from an integer hash of the seed, the same on every client. The
-  engine normalises an emitter's weights over its cells, so only the distribution changes. presentation.
+- **Unevenness**: a weight by direction (for the wave: by place on the ground) from an integer hash of the seed, the same on every client. Where
+  a ball throws more it reaches farther, not denser (radius × weight^⅓): a denser patch inside opaque matter is not seen. On the ground more is
+  denser. presentation.
 
 Fine dust is the 3, 15 and 40 µm bins of `DustModel` (settling at most 0.12 m/s), coarse the 120 and 400 µm bins (0.95 m/s, mean by extinction).
 
@@ -27,13 +28,13 @@ Fine dust is the 3, 15 and 40 µm bins of `DustModel` (settling at most 0.12 m/s
 | Charge soot | free carbon × 0.03 × 10⁴ m²/kg | EPA/600/R-98/103 through `CloudModel` |
 | Charge gas | the volume its heat makes, B/g, and 0.7 m³/kg of products (est.) | constant-pressure heating |
 | Stirring | 0.1 of 2000 m/s of the products' mass, outward (est.) | only its uneven part survives the pressure |
-| Tank fuel | ¾ burns in a ball of 5.8·M^⅓ m over 0.45·M^⅓ s, 0.3 radiated; flight momentum along the ground kept | CCPS 1994 through `FuelFireball` |
-| Fuel soot | pool-fire yield 0.04 × 0.15 (est.) | held to footage: grey-brown clouds, albedo about 0.6 with the crater's dust |
+| Tank fuel | ¾ burns in a ball of 5.8·M^⅓ m over 0.45·M^⅓ s, what is left falling as (1 − t/T)³ (est.: burnt at its surface), 0.3 radiated; flight momentum along the ground kept | CCPS 1994 through `FuelFireball` |
+| Fuel soot | pool-fire yield 0.04 × 0.1 (est.) | held to footage: grey-brown clouds, albedo about 0.6 with the crater's dust |
 | Crater dust | mass × 0.00253 with the hot gas, × 0.00734 with the thrown soil, both small; × 0.0185 coarse along the ground | COMBIC, ARL-TR-1831, table B-9 |
 | Crushed hard ground | fines `Matter.fines`, split in the same proportions; no thrown grains | `BlastTarget.Matter` |
-| Thrown soil | eight jets at 45° ± 10°, uneven shares; front from the fastest 2 % of the mass (est.), slowed by drag; dust shed along the way | `EjectaLaw`; drag of a sphere |
+| Thrown soil | jets at 45° ± 10°, uneven shares, by classes of speed ending at 4, 15, 50, 100 % of the mass (est.): eight, eight, four, and the slowest half as one low column over the crater; in a raid or from 400 m away one stream a class: thin streaks tens of metres long, half the soil low round the crater; slowed as 5 cm clods where soil is cohesive or as one body until it has swept its mass of air (est.); the air of a stream takes its push only until both move together (est.); dust shed on the way up | `EjectaLaw`; drag of a sphere |
 | Ground skirt | ring from the crater to 4·W^⅓ m in 0.5 s | ASL-CR-80-32 through `GroundDust` |
-| Wave dust | `DustModel.chemical` by ground: sand threshold 0.28 m/s, bare soil 0.34, snow as soil (white, est.); turf: its settled dust and the soil torn turf frees, by the excess of the wind's shear over the turf's strength; stone, brick, wood, water: none | Gaj and Small 1991, Kuhl; `GroundDust.TURF_TAU` |
+| Wave dust | `DustModel.chemical` by ground: sand threshold 0.28 m/s, bare soil 0.34, snow as soil (white, est.), a fifth of it (est.: the wind lasts hundredths of a second); turf: a twelfth (est.) of the soil torn turf frees, by the excess of the wind's shear over the turf's strength; stone, brick, wood, water: none | Gaj and Small 1991, Kuhl; `GroundDust.TURF_TAU` |
 | Buried burst | crater, heat, soot, skirt and wave by `BuriedBlast`; throw steeper by up to 30° (est.); held in: a choked jet from the bore until the gas is out, then subsidence | `BuriedBlast` |
 | Collapse | 0.32 m²/kg after an 8 m fall, proportional to the fall (est.); air under it leaves sideways at half the fall's speed (est.) | `HeroShape.HEATLESS_FINE`; Rittinger |
 | Crater fuel, substation oil | convective 0.7 of the heat and the soot over the flame's height, course of `FuelPool.share` | Heskestad; NFPA 92 |
@@ -44,12 +45,20 @@ Fine dust is the 3, 15 and 40 µm bins of `DustModel` (settling at most 0.12 m/s
 
 The wave lifts dust from the first surface under open sky only, so none rises inside a closed house; what enters through a door comes with the air.
 
-## What the solver must provide
+## In the engine
 
-1. **Gas volume** born in cells (a divergence source). Without it a fireball does not push the air out, and hot cells become lighter than nothing.
-2. **Mist**: a fourth, white kind of matter (spray, snow, motor smoke).
-3. **Falling matter** for `Amounts.grains`: soil and water drops fly an arc and fall at metres a second. Left out until then: as coarse dust they would hang.
-4. **Coarse settling** of 0.95 m/s (`Grains.COARSE_SETTLE`).
-5. **Colour of dust by ground** (`Emitter.dust`), carried with the matter where clouds of different ground meet.
-6. **A map of the ground**: top surface under open sky and its kind, for the wave.
+`Release` is one emitter's part of one step: its shape and the amounts. `weigh.csh` sums the shapes' weights over the open air of the finest
+cells in sight of the shape's middle, then `src_m.csh` (matter, heat) and `force.csh` (push, gas) share the amounts by those sums, so a step gives
+its whole amounts at any cell size and beside any blocks. Gas goes into the divergence the pressure step solves for. `Waves` holds a running wave's
+map: the first surface under open sky and what a square metre of it gives.
+
+The solver carries six kinds of matter and the dust's colour in two volumes that move in one pass: soot, fine and coarse dust with the heat;
+mist (white: spray, snow), thrown grains (`Amounts.grains`: soil and drops, falling at 5 m/s (est.)), and the red and blue of the dust, each times
+its extinction, so clouds of different ground mix as their matter does (presentation: green is their geometric mean). Colour falls with the coarse
+dust and the grains it belongs to.
+
+`MatterGame` turns the game's events into sources: strikes (with the weapon's speed for its fuel), water strikes, buried bombs, bomb entries, vents,
+collapses, fires one second at a time (they follow extinguishing and power), and the share of a launch the ground takes. A motor's trail in the air
+stays the trail ribbon: kilometres of a metre-wide trail would take the bricks of every cloud near the eye. An event met late
+plays its past unseen on coarse cells. In a raid (over 6 strikes in 2 s) and beyond 400 m a crater's soil goes in one stream a class of speed.
 

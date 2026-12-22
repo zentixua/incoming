@@ -7,7 +7,7 @@ layout(rgba8, binding = 2) uniform writeonly image2D OUT_;
 layout(binding = 0) uniform usampler3D BL;
 layout(binding = 1) uniform sampler2D M;
 uniform int PASS; layout(binding = 2) uniform sampler2D K;
-uniform vec3 EYE, SUN, SUNC, SKYC, HOR, LO; uniform float EXPO; uniform vec4 BALL; uniform vec3 BALLC; uniform mat4 RAYS; uniform vec4 PIX;
+uniform vec3 TURF, EYE, SUN, SUNC, SKYC, HOR, LO; uniform float EXPO; uniform vec4 BALL; uniform vec3 BALLC; uniform mat4 RAYS; uniform vec4 PIX;
 float h31(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 vec3 sky(vec3 d) { float s = max(dot(d, SUN), 0.); return mix(HOR, vec3(.62, .8, 1.2) * SKYC, pow(max(d.y, 0.), .5)) + SUNC * (.03 * pow(s, 6.) + .06 * pow(s, 64.) + 6. * smoothstep(.99996, .99999, s)); }
 bool full(ivec3 c) { ivec3 q = c - ivec3(LO), s = textureSize(BL, 0); if (any(lessThan(q, ivec3(0))) || any(greaterThanEqual(q, s))) return c.y < 0; return texelFetch(BL, q, 0).r > 0u; }
@@ -23,7 +23,7 @@ void main() {
     }
     float g = d.y < 0. ? -EYE.y / d.y : 1e6; vec3 gp = EYE + d * g;
     if (g < min(e, 15000.) && !(all(greaterThan(gp.xz, LO.xz)) && all(lessThan(gp.xz, hi.xz)))) { hit = true; e = g; n = vec3(0, 1, 0); }
-    if (hit) { vec3 p = EYE + d * e - n * .01; vec3 al = p.y > -.02 - 1. && n.y > .5 && p.y < 0. && p.y > -.5 ? vec3(.12, .19, .055) : (p.y < 0. ? vec3(.2, .135, .085) : vec3(.36, .32, .27)); float fade = exp(-e / 120.); al *= mix(1., .75 + .5 * h31(floor(p * 4.)), fade) * (.85 + .3 * h31(floor(p) + .5));
+    if (hit) { vec3 p = EYE + d * e - n * .01; vec3 al = p.y > -.02 - 1. && n.y > .5 && p.y < 0. && p.y > -.5 ? TURF : (p.y < 0. ? vec3(.2, .135, .085) : vec3(.36, .32, .27)); float fade = exp(-e / 120.); al *= mix(1., .75 + .5 * h31(floor(p * 4.)), fade) * (.85 + .3 * h31(floor(p) + .5));
         vec3 sp = floor(p + n * .5) + .5; float sh = 1.; vec3 x = p + n * .02; vec3 iv = 1. / SUN; ivec3 c = ivec3(floor(x)); vec3 tm = (vec3(c) + max(sign(SUN), 0.) - x) * iv, dl = abs(iv); for (int i = 0; i < 60; i++) { if (full(c)) { sh = 0.; break; } int k = tm.x < tm.y ? (tm.x < tm.z ? 0 : 2) : (tm.y < tm.z ? 1 : 2); tm[k] += dl[k]; c[k] += int(sign(SUN[k])); }
         o = al * (SUNC * max(dot(n, SUN), 0.) * sh + SKYC * (.6 + .4 * n.y)); if (BALL.w > 0.) { vec3 bl = BALL.xyz - p; float bd = max(dot(bl, bl), BALL.w * BALL.w); o += al * BALLC * max(dot(n, bl) / sqrt(bd), 0.) * BALL.w * BALL.w / bd; } o = mix(HOR, o, exp(-e / 4000.)); }
     imageStore(C, q, vec4(o, 1)); imageStore(D, q, vec4(e));

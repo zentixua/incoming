@@ -28,7 +28,7 @@ final class LabState {
     private static Part[] parts(MatterEngine e) {
         int h = GL30C.GL_HALF_FLOAT, c = GL11C.GL_RGBA;
         return new Part[]{new Part(e.u, c, h, 8), new Part(e.m, c, h, 8), new Part(e.p, GL11C.GL_RED, GL11C.GL_FLOAT, 4), new Part(e.a, c, GL11C.GL_UNSIGNED_BYTE, 4), new Part(e.page, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_SHORT, 2),
-            new Part(e.picture.carried[0], c, h, 8), new Part(e.picture.carried[1], c, h, 8), new Part(e.picture.carried[2], c, h, 8)};
+            new Part(e.picture.carried[0], c, h, 8), new Part(e.picture.carried[1], c, h, 8), new Part(e.n, c, h, 8), new Part(e.picture.carried[2], c, h, 8)};
     }
 
     private static int[] size(int t) {
@@ -68,7 +68,7 @@ final class LabState {
             }
             e.restore(all);
             for (int b : new int[]{e.bricks, e.lists}) { ByteBuffer d = read(i, e.grid.slots * (b == e.bricks ? MatterGrid.WORDS : 1) * 4); GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, b); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, d); }
-            for (Part p : parts(e)) { int[] s = size(p.texture); ByteBuffer d = read(i, s[0] * s[1] * s[2] * p.bytes); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, p.texture); GL12C.glTexSubImage3D(GL12C.GL_TEXTURE_3D, 0, 0, 0, 0, s[0], s[1], s[2], p.format, p.type, d); }
+            for (Part p : parts(e)) { if (i.available() == 0) break; int[] s = size(p.texture); ByteBuffer d = read(i, s[0] * s[1] * s[2] * p.bytes); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, p.texture); GL12C.glTexSubImage3D(GL12C.GL_TEXTURE_3D, 0, 0, 0, 0, s[0], s[1], s[2], p.format, p.type, d); }
         }
     }
 }

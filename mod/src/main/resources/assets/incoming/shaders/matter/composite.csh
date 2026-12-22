@@ -12,8 +12,26 @@ layout(binding = 3) uniform sampler2D SHADOW;
 layout(binding = 4) uniform sampler2D GLASS;                 // light and transmittance of a see-through surface (fx_see)
 layout(binding = 5) uniform sampler2D GLASSD;                // its distance, green
 layout(binding = 6) uniform sampler2D WORLD;
+layout(binding = 8) uniform sampler3D OPEN;                   // near the eye, a texel a block, wrapped: sky light, light of lamps, whether nothing but leaves is above
+uniform vec4 OPENAT; uniform vec3 OPENWRAP;                  // its low corner, given; where that corner lies in it
+uniform float DAY;                                           // light of the open sky on a surface, lamps' brightest 1
 #include front
 uniform vec3 EYE, SUN, SU, SV; uniform mat4 RAYS; uniform vec4 PIX, AT; uniform float SUNSHARE; uniform ivec2 MODE;                   // glass given, frame given
+vec3 place(ivec2 q, out float e) {
+    q = clamp(q, ivec2(0), ivec2(PIX.xy) - 1); e = texelFetch(DIST, q, 0).x;
+    vec4 r = RAYS * vec4((vec2(q) + .5) / PIX.xy * 2. - 1., 1., 1.); return normalize(r.xyz / r.w) * e;
+}
+float shine(float level) { return level / (4. - 3. * level); }
+// Share of a surface's light that comes from the open sky: a shadow takes nothing else, in a room nothing at all.
+float daylight(ivec2 q, vec3 p, float e) {
+    if (OPENAT.w == 0.) return 1.;
+    float r, l, u, d; vec3 a = place(q + ivec2(1, 0), r) - p, b = p - place(q - ivec2(1, 0), l), c = place(q + ivec2(0, 1), u) - p, f = p - place(q - ivec2(0, 1), d);
+    vec3 n = cross(abs(r - e) < abs(l - e) ? a : b, abs(u - e) < abs(d - e) ? c : f); float s = length(n); n = s < 1e-9 ? -p / e : n / s; if (dot(n, p) > 0.) n = -n;
+    vec3 z = vec3(textureSize(OPEN, 0)), x = p + EYE + n * .5 - OPENAT.xyz;
+    if (any(lessThan(x, vec3(0))) || any(greaterThanEqual(x, z))) return 1.;
+    vec4 o = texelFetch(OPEN, ivec3(mod(floor(x) + OPENWRAP, z)), 0);
+    float sky = DAY * shine(o.r); return smoothstep(.72, .94, o.b) * sky / max(sky + shine(o.g), 1e-4);
+}
 void main() {
     ivec2 q = ivec2(gl_GlobalInvocationID.xy); if (any(greaterThanEqual(vec2(q), PIX.xy))) return;
     ivec2 n = textureSize(PIC, 0); vec2 uv = (vec2(q) + .5) / PIX.xy, f = uv * vec2(n) - .5, b = floor(f); f -= b;
@@ -31,7 +49,7 @@ void main() {
         if (all(lessThan(abs(h), vec2(1)))) {
             vec4 m = textureLod(SHADOW, h * .5 + .5, 0.); float w = AT.w - dot(p, SUN);
             float tau = m.z * clamp((w - m.x) / (m.y - m.x), 0., 1.) * smoothstep(1., .92, max(abs(h.x), abs(h.y)));
-            kept = 1. - SUNSHARE * (1. - exp(-.42 * tau));
+            float lost = SUNSHARE * (1. - exp(-.42 * tau)); if (lost > .004) kept = 1. - lost * daylight(q, p + AT.xyz - EYE, e);
         }
     }
     if (MODE.x == 1) {                                          // the matter behind a pane is seen through it, its own light only by what stands before it

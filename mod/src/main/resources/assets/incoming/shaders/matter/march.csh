@@ -16,7 +16,7 @@ layout(binding = 2) uniform sampler3D S;
 layout(binding = 3) uniform sampler3D LIGHT;
 layout(binding = 8) uniform sampler3D GLOW;
 layout(binding = 9) uniform sampler3D FLOW;
-layout(binding = 10) uniform sampler3D TINT;
+layout(binding = 10) uniform sampler3D S2;
 uniform vec3 EYE, SUN, SUNC, SKYC, DUSTC; uniform mat4 RAYS, PREV;  // -1..1 square to direction; place from the eye to last frame's
 uniform vec4 PIX;                                               // size, angle of a pixel, frame number
 uniform vec4 JIT;                                               // place of the ray in its pixel, seconds since the last frame
@@ -33,6 +33,7 @@ uint reads = 0u;
 #endif
 #include walk
 #include detail
+const float WIDE = .7;                  // share of a broken cell's matter spread over its parent's
 const float LONG = .35, SHORT = .08;     // steps in cells
 float along(float x) { if (abs(x) < 1e-4) return 1. - .5 * x; return (1. - exp(-x)) / x; }
 void main() {
@@ -43,7 +44,7 @@ void main() {
     float end = 4000., j = .5; int slice = 0;
 #else
     ivec2 full = textureSize(DIST, 0); float end = min(texelFetch(DIST, clamp(ivec2(uv * vec2(full)), ivec2(0), full - 1), 0).x, 12000.);
-    float j = fract(52.9829189 * fract(dot(vec2(q), vec2(.06711056, .00583715))) + .61803399 * mod(PIX.w, 64.));   // even in space, and in time at each pixel
+    float j = fract(52.9829189 * fract(dot(vec2(q) + 5.588238 * mod(PIX.w, 64.), vec2(.06711056, .00583715))));   // even in space; it wanders, or its columns stand as stripes in dense haze
 #endif
     float t = 0., T = 1., ct = dot(d, SUN), md = 0., mw = 0., carry = j, fine = .5; vec3 C = vec3(0), mv = vec3(0);
     vec4 ph; { float g = .62; for (int o = 0; o < 4; o++) { ph[o] = mix((1. - g * g) / pow(1. + g * g - 2. * g * ct, 1.5), .91 / pow(1.09 + .6 * ct, 1.5), .4) * .25; g *= .5; } }
@@ -53,7 +54,7 @@ void main() {
         vec3 p = EYE + d * (t + 1e-3), lo, size; int l, L = clamp(int(floor(log2(max(t * PIX.z, .25) * 4.) + j - .5)), 0, 7); bool any_ = walk(p, L, 2e-5, b, l, lo, size);
         vec3 ex = (lo + step(0., d) * size - EYE) * inv; float te = min(min(ex.x, min(ex.y, ex.z)), stop);
         if (!any_) { t = max(te, t + 1e-2) + 1e-3; continue; }
-        float cell = CELL[l].x, st = cell * fine, s = t + st * carry, wide = st; vec3 org = vec3(br[b].org.xyz) * 16., tone = DUSTC; bool toned = false;
+        float cell = CELL[l].x, st = cell * fine, s = t + st * carry, wide = st; vec3 org = vec3(br[b].org.xyz) * 16.;
         for (; s < te && T > .025 && i < 400; s += st) {
 #ifdef FRONT
             for (; slice < 32 && exp2(float(slice) * 12. / 31.) - 1. < s; slice++) imageStore(O, ivec3(q, slice), vec4(C, T));
@@ -64,7 +65,10 @@ void main() {
                 if (any(lessThan(c, vec3(-.5))) || any(greaterThan(c, vec3(16.5)))) { bb = finest(l, x); READ(1); if (bb < 0) continue; c = x / CELL[br[bb].org.w] - vec3(br[bb].org.xyz) * 16.; }
                 lc = nodeAt(bb, c);
             }
-            vec4 a = textureLod(S, atlas(bb, x), 0.); float e = a.x + a.y + a.z; READ(1); if (e * cell < 1e-5) { st = min(st * 1.6, cell); continue; }
+            vec3 at_ = atlas(bb, x); vec4 a = textureLod(S, at_, 0.), a2 = textureLod(S2, at_, 0.); float e = a.x + a.y + a.z + a2.x + a2.y; READ(2);
+            vec4 w0 = textureLod(C0, lc, 0.); int up_ = br[bb].par;
+            if (up_ >= 0 && WIDE * w0.w > .02) { vec3 ua = atlas(up_, x); vec4 u = textureLod(S, ua, 0.), u2 = textureLod(S2, ua, 0.); float g = WIDE * min(w0.w, 1.); a = mix(a, u, g); a2 = mix(a2, u2, g); e = a.x + a.y + a.z + a2.x + a2.y; READ(2); }
+            if (e * cell < 1e-5) { st = min(st * 1.6, cell); continue; }
             vec4 li = textureLod(LIGHT, lc, 0.); READ(1);
             wide = cell * clamp(.3 / (max(li.z, e) * cell), mix(1., LONG, smoothstep(.01, .12, e / max(li.z, e))), 2.5);
 #ifndef FRONT
@@ -74,7 +78,7 @@ void main() {
             float k = DETAIL * c0.w;
             if (k > .02) {
                 float foot = max(s * PIX.z, .02) * 1.2;
-                vec3 x0 = x + c0.xyz + lifeSeed(x, second ? 1 : 0);
+                vec3 x0 = x + c0.xyz;
                 vec3 to = SUN * cell * .18;
                 float cl = cell, got = 0., got1 = 0., least = 0.; if (T < .35) least = cl * .4;
                 float nz = billow(x0, cl, foot, least, got), e0 = broken(e, li.z, nz, got, k);
@@ -84,11 +88,12 @@ void main() {
                 // the billow's own shade: what the detail adds or takes on the way to the sun
                 float more = 0.; if (T * e0 * st > .01) { float n1 = billow(x0 + to, cl, foot, least, got1); more = (broken(e, li.z, n1, got1, k) - e) * cell * 1.6; }
                 float pit = max(-nz, 0.) * k * min(li.z * cell, 1.5);
-                li.x = max(li.x + more, li.x * .25) + .9 * pit; li.y *= exp(-.25 * max(more, 0.) - .6 * pit); a *= e0 / e; e = e0;
+                li.x = max(li.x + more, li.x * .25) + .9 * pit; li.y *= exp(-.25 * max(more, 0.) - .6 * pit); a *= e0 / e; a2 *= e0 / e; e = e0;
             }
 #endif
-            if (!toned) { vec4 ti = textureLod(TINT, lc, 0.); READ(1); tone = mix(DUSTC, ti.rgb / max(ti.w, 1e-3), smoothstep(0., .2, ti.w)); toned = true; }
-            vec3 al = mix(tone, vec3(.17, .16, .155), a.x / e), sc = vec3(0), ap = al, gl = vec3(0); float am = 1., ex_ = 1.;
+            // dust by its own colour, green between red and blue; drops white
+            float dust = a.y + a.z + a2.y; vec3 own = DUSTC; if (dust > 1e-5) { vec2 rb = clamp(a2.zw / dust, 0., .97); own = vec3(rb.x, sqrt(rb.x * rb.y), rb.y); }
+            vec3 al = (own * dust + vec3(.17, .16, .155) * a.x + vec3(.93) * a2.x) / e, sc = vec3(0), ap = al, gl = vec3(0); float am = 1., ex_ = 1.;
             if (LIGHTS > 0) { gl = textureLod(GLOW, lc, 0.).rgb; READ(1); }
             for (int o = 0; o < 4; o++) { sc += am * ap * ph[o] * exp(-ex_ * li.x); am *= .78; ex_ *= .4; ap *= al; }
             vec3 ms = al / (1.25 - .25 * al);
