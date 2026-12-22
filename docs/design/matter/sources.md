@@ -29,7 +29,7 @@ Fine dust is the 3, 15 and 40 µm bins of `DustModel` (settling at most 0.12 m/s
 | Charge gas | the volume its heat makes, B/g, and 0.7 m³/kg of products (est.) | constant-pressure heating |
 | Stirring | 0.1 of 2000 m/s of the products' mass, outward (est.) | only its uneven part survives the pressure |
 | Tank fuel | ¾ burns in a ball of 5.8·M^⅓ m over 0.45·M^⅓ s, what is left falling as (1 − t/T)³ (est.: burnt at its surface), 0.3 radiated; flight momentum along the ground kept | CCPS 1994 through `FuelFireball` |
-| Fuel soot | pool-fire yield 0.04 × 0.15 (est.) | held to footage: grey-brown clouds, albedo about 0.6 with the crater's dust |
+| Fuel soot | pool-fire yield 0.04 × 0.1 (est.) | held to footage: grey-brown clouds, albedo about 0.6 with the crater's dust |
 | Crater dust | mass × 0.00253 with the hot gas, × 0.00734 with the thrown soil, both small; × 0.0185 coarse along the ground | COMBIC, ARL-TR-1831, table B-9 |
 | Crushed hard ground | fines `Matter.fines`, split in the same proportions; no thrown grains | `BlastTarget.Matter` |
 | Thrown soil | eight jets at 45° ± 10°, uneven shares, each a stream for four classes of speed (ends at 4, 15, 50, 100 % of the mass, est.): thin streaks tens of metres long, half the soil low round the crater; slowed as 5 cm clods where soil is cohesive or as one body until it has swept its mass of air (est.); dust shed on the way up | `EjectaLaw`; drag of a sphere |

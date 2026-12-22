@@ -6,6 +6,7 @@
 layout(rgba16f, binding = 0) uniform writeonly image3D O;
 layout(binding = 2) uniform sampler3D S;
 layout(binding = 3) uniform sampler3D W;
+layout(binding = 4) uniform sampler3D S2;
 layout(std430, binding = 3) readonly buffer Sums { uint sum[]; };
 uniform vec4 FORCE;     // confinement, weight of dust, seconds to the world wind in clean air and in matter
 vec3 h = vec3(1);
@@ -16,14 +17,14 @@ vec3 conf(ivec3 q) {
 }
 void main() {
     cell(); gather(.5); h = CELL[br[bi].org.w]; vec4 u = texelFetch(U, tex(bi, c), 0), a4 = aF(bi, c); vec3 f = conf(c);
-    vec4 s = texelFetch(S, tex(bi, c), 0); u.w = 0.;
+    vec4 s = texelFetch(S, tex(bi, c), 0), s2 = texelFetch(S2, tex(bi, c), 0); u.w = 0.;
     float way[MOST]; if (a4.w > 0.) for (int k = 0; k < nNear; k++) { vec3 d, x = pos(bi, vec3(c) + .5); way[k] = form(src[near[k]], bi, c, x, d) > 0. ? seen(src[near[k]], bi, x) : 0.; }
     for (int a = 0; a < 3; a++) {
         if (a4[a] <= 0.) { u[a] = 0.; continue; }
         ivec3 e = ivec3(0); e[a] = 1; vec4 s1 = texelFetch(S, tex(bi, c - e), 0); vec3 x = vec3(c) + .5; x[a] -= .5; x = pos(bi, x);
         u[a] += DT * .5 * (f[a] + conf(c - e)[a]);
         if (a == 1) u.y += DT * .5 * (s.w + s1.w - FORCE.y * (s.y + s.z + s1.y + s1.z));
-        float m = clamp((s.x + s.y + s.z) * h.x * 40., 0., 1.);
+        float m = clamp((s.x + s.y + s.z + s2.x + s2.y) * h.x * 40., 0., 1.);
         u[a] += (wind(x)[a] - u[a]) * min(DT / mix(FORCE.z, FORCE.w, m), 1.);
         for (int k = 0; k < nNear; k++) {
             Src q = src[near[k]]; uint n = sum[near[k]]; if (n == 0u) continue;

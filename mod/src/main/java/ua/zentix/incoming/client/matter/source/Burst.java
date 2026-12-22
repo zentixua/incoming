@@ -31,7 +31,7 @@ public final class Burst {
      * no measurement). Held to footage of missile and Shahed-136 strikes, whose clouds are grey-brown (single-scattering albedo about
      * 0.6 with the crater's dust in it, {@link CloudModel#CAP_SOOT_SEEN}), not black.
      */
-    static final double FUEL_SOOT_SURVIVES = 0.15;
+    static final double FUEL_SOOT_SURVIVES = 0.1;
     /**
      * Small dust (up to about 20 µm) a crater puts into the ball and into the column under it, and coarse dust it pushes out along the
      * ground, in shares of the crater's mass: COMBIC, ARL-TR-1831, app. B-2.1, table B-9, dry cohesive soil: 0.00253 and 0.00734, and
@@ -65,6 +65,11 @@ public final class Burst {
      * went off. The event's point is the charge.
      */
     public static MatterSource of(Charge c, Ground ground, double hob, double vx, double vy, double vz, long seed) {
+        return of(c, ground, hob, vx, vy, vz, false, seed);
+    }
+
+    /** As above; {@code few}: the crater's soil in one stream a class of speed, the same totals, for far strikes and raids. */
+    public static MatterSource of(Charge c, Ground ground, double hob, double vx, double vy, double vz, boolean few, long seed) {
         if (!(c.tnt() > 0) && !(c.fuelKg() > 0)) return MatterSource.NONE;
         List<Emitter> out = new ArrayList<>();
         double h = Math.max(0, hob), crater = CraterModel.chargeRadius(c.tnt(), ground.soil);
@@ -77,11 +82,18 @@ public final class Burst {
         products(out, c.tnt(), c.freeCarbon(), h, dust.times(part), ground, seed);
         fuel(out, c, h, vx, vy, vz, dust.times(1 - part), ground, seed + 1);
         if (digs) {
-            crater(out, kg, crater, ground, -h, EjectaLaw.ANGLE_DEG, seed + 2);
+            crater(out, kg, crater, ground, -h, EjectaLaw.ANGLE_DEG, few, seed + 2);
             skirt(out, kg, crater, c.tnt(), ground, -h, seed + 3);
         }
         GroundWave wave = c.tnt() > 0 ? GroundWave.chemical(c.tnt(), h, digs ? crater : 0) : null;
         return new MatterSource(out, wave);
+    }
+
+    /** Ground {@code volume} m³ thrown out of a hole of radius {@code r}, m, without heat: a body striking it. */
+    public static MatterSource thrown(Ground ground, double volume, double r, long seed) {
+        List<Emitter> out = new ArrayList<>();
+        crater(out, volume * ground.matter.density, r, ground, 0, EjectaLaw.ANGLE_DEG, false, seed);
+        return MatterSource.of(out);
     }
 
     /** Hot products of {@code tnt} kg: heat and gas in a ball that grows as they expand, with their soot and the dust they take along. */
@@ -152,14 +164,14 @@ public final class Burst {
      * every class of speed, with its share of the column's small dust, of the thrown grains and of the push the grains give the air they
      * fly through ({@link EjectaLaw}).
      */
-    static void crater(List<Emitter> out, double kg, double r, Ground ground, double floor, double angle, long seed) {
+    static void crater(List<Emitter> out, double kg, double r, Ground ground, double floor, double angle, boolean few, long seed) {
         if (!(kg > 0)) return;
         var m = ground.matter;
         double thrown = ground.hard() ? 0 : kg * (1 - m.fines) * (1 - m.clods), relax = fall(m.grain, m.grainDensity) / Grains.G;
         Amounts dust = small(ground, kg, COLUMN_DUST, CloudModel.STEM_SHARE).plus(Amounts.grains(thrown * m.extinction()));
         double piece = ground.hard() ? FRAGMENT : m.clods > 0 ? CLOD : m.grain;
         for (int c = 1; c < CLASSES.length; c++) {
-            int jets = CLASS_JETS[c - 1];
+            int jets = few ? 1 : CLASS_JETS[c - 1];
             double[] weight = new double[jets];
             double sum = 0;
             for (int i = 0; i < jets; i++) sum += weight[i] = 1 + JET_UNEVEN * (2 * Unevenness.hash((int) seed, i, 0, c) - 1);

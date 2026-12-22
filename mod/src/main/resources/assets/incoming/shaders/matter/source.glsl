@@ -3,6 +3,7 @@ struct Src {
     vec4 p;         // place, radius
     vec3 ax; int kind;
     vec4 m;         // soot, fine, coarse dust, m2; heat m4/s2
+    vec4 more;      // mist, thrown grains, m2; red and blue of the dust times its m2
     vec4 push;      // m4/s; w: outward
     float inner, high, uneven; int seed;
     float gas, grain, x0, x1;   // m3; fixed-point scale of the weights

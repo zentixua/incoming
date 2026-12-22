@@ -240,6 +240,29 @@ class MatterSourceTest {
     }
 
     @Test
+    void fewStreamsCarryTheSame() {
+        for (Ground g : Ground.values()) {
+            Charge c = new Charge(150, 0, FuelPool.Fuel.JP10, 275);
+            MatterSource all = Burst.of(c, g, 0, 0, 0, 0, false, 3), few = Burst.of(c, g, 0, 0, 0, 0, true, 3);
+            for (var part : List.<ToDoubleFunction<Amounts>>of(Amounts::soot, Amounts::fine, Amounts::coarse, Amounts::mist, Amounts::grains, Amounts::heat, Amounts::gas))
+                assertEquals(part.applyAsDouble(all.total()), part.applyAsDouble(few.total()), 1e-9 * Math.abs(part.applyAsDouble(all.total())), g.name());
+            assertTrue(few.emitters().size() <= 8, "a raid's step stays small: " + few.emitters().size());
+        }
+    }
+
+    @Test
+    void anEventMetLateKeepsWhatHangs() {
+        all(7).forEach((name, s) -> {
+            for (double age : new double[] {0.3, 4, 40}) {
+                Amounts now = s.total(), late = s.aged(age).total();
+                for (var part : List.<ToDoubleFunction<Amounts>>of(Amounts::soot, Amounts::fine, Amounts::mist, Amounts::heat))
+                    assertEquals(part.applyAsDouble(now), part.applyAsDouble(late), 1e-6 * Math.abs(part.applyAsDouble(now)) + 1e-6, name + " " + age);
+                assertTrue(late.coarse() <= now.coarse() * (1 + 1e-9) && late.grains() <= now.grains() * (1 + 1e-9), name);
+            }
+        });
+    }
+
+    @Test
     void packageKnowsNoMinecraft() throws IOException {
         try (var files = Files.list(Path.of("src/main/java/ua/zentix/incoming/client/matter/source"))) {
             for (Path p : files.toList()) assertFalse(Files.readString(p).contains("net.minecraft"), p.toString());

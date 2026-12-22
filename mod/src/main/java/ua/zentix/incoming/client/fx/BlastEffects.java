@@ -771,6 +771,7 @@ public final class BlastEffects {
         double tnt = BunkerImpact.equivalentTnt(WeaponType.BUNKER.spec().striker().article().dryMass(), p.speed());
         double d = WeaponType.BUNKER.spec().striker().article().diameter();
         BlastSource none = new BlastSource(WeaponType.BUNKER, 0, 0, true, false);
+        ua.zentix.incoming.client.matter.MatterGame.entry(mat, pos, BunkerImpact.entryVolume(d), 2 * d, resent == null ? 0 : resent.ticks(), Double.doubleToLongBits(pos.x * 31 + pos.z));
         FarBlasts.cloud(world, none, CloudModel.dust(none, FarBlasts.air(world, pos, resent), BunkerImpact.entryVolume(d), 2 * d), pos, mat,
                 Double.doubleToLongBits(pos.x * 31 + pos.z), thud(tnt), resent);
     }
@@ -829,6 +830,9 @@ public final class BlastEffects {
         });
     }
 
+    /** Depth of a bomb whose gas leaves by the bore, m (est.): it sets only the dust of the bore's wall. */
+    private static final double VENT_DEPTH = 40;
+
     /** The vent's gas cloud, live or resent at its age ({@link FarBlasts.Resent}). */
     public static void ventCloud(S2C.Vent p, FarBlasts.@Nullable Resent resent) {
         ClientLevel world = Minecraft.getInstance().level;
@@ -836,6 +840,9 @@ public final class BlastEffects {
         GroundMaterial mat = GroundMaterial.byId(p.material());
         Vec3 pos = p.pos();
         BlastSource gas = new BlastSource(WeaponType.BUNKER, p.airKg(), 0, true, true);
+        // the packet carries the gas's charge only: the bore as deep as a bomb goes that its ground holds in
+        BuriedBlast held = new BuriedBlast(WeaponType.BUNKER.spec().warheadTnt(), VENT_DEPTH);
+        ua.zentix.incoming.client.matter.MatterGame.vent(held, gas.explosive().freeCarbon(), mat, pos, BlastSource.hole(), resent == null ? 0 : resent.ticks(), Double.doubleToLongBits(pos.x * 17 + pos.z));
         FarBlasts.cloud(world, gas, new CloudModel(gas, FarBlasts.air(world, pos, resent), mat.isWater()), pos, mat,
                 Double.doubleToLongBits(pos.x * 17 + pos.z), gas, resent);
     }
@@ -848,6 +855,7 @@ public final class BlastEffects {
         GroundMaterial mat = GroundMaterial.byId(p.material());
         BlastSource none = new BlastSource(WeaponType.BUNKER, 0, 0, true, true);
         double r = Math.cbrt(3 * p.volume() / (4 * Math.PI));
+        ua.zentix.incoming.client.matter.MatterGame.collapse(mat, pos, p.volume(), p.fall(), resent == null ? 0 : resent.ticks(), Double.doubleToLongBits(pos.x * 13 + pos.z));
         FarBlasts.cloud(world, none, CloudModel.dust(none, FarBlasts.air(world, pos, resent), p.volume(), r), pos, mat,
                 Double.doubleToLongBits(pos.x * 13 + pos.z), thud(BuriedBlast.collapseTnt(p.volume())), resent);
     }

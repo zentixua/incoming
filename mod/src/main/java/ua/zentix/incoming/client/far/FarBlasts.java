@@ -458,7 +458,7 @@ public final class FarBlasts {
             // Jets come out of the surface, even when the charge itself is under it.
             // each jet drawn by the strike's seed (WaterBlast.jetLook, band): a crown, not a box
             // the quenched ball's soot rides the column and its surge (CloudModel.waterSoot)
-            if (water != null) water.blobs(t, out, x, y + water.depth, z, seed, SLOT_WATER, model.waterSoot(t));
+            if (water != null && !MatterGame.ON) water.blobs(t, out, x, y + water.depth, z, seed, SLOT_WATER, model.waterSoot(t));
             return true;
         }
 
@@ -642,6 +642,7 @@ public final class FarBlasts {
             CloudModel model = (worker == null ? CloudModel.buried(source, air, law, ground.isWater(), around)
                     : CloudModel.buried(source, air, law, ground.isWater(), around, worker))
                     .ejecta(law, GroundMaterial.sample(level, net.minecraft.core.BlockPos.containing(top)));
+            MatterGame.buried(law, source.explosive().freeCarbon(), ground, top, BlastSource.hole(), resent == null ? 0 : resent.ticks(), p.seed());
             return cloud(level, source, model, top, ground, p.seed(), source, resent);
         }
         // The impact is on whatever is under the point (ground, roof, wall — it does not matter; above a craft in the air — the terrain far below): what
@@ -657,6 +658,7 @@ public final class FarBlasts {
         CloudModel model = model(source, air, target, hob, around);
         long t3 = System.nanoTime();
         try {
+            matter(level, source, model, pos, ground, p.weapon() == S2C.Blast.NO_WEAPON ? null : p.axis(), p.seed(), resent);
             return cloud(level, source, model, pos, ground, p.seed(), source, resent);
         } finally {
             long t4 = System.nanoTime();
@@ -751,8 +753,16 @@ public final class FarBlasts {
             if (old.soundPending) SOUNDS.addLast(old);
         });
         SmokeGrid.add(e);
-        MatterGame.strike(source, ground, at, at.y - model.hob, seed);
         return model;
+    }
+
+    /** The matter engine's share of a blast in or over the ground; {@code axis} null unknown. */
+    private static void matter(ClientLevel level, BlastSource source, CloudModel model, Vec3 at, GroundMaterial ground, @Nullable Vec3 axis, long seed,
+                               @Nullable Resent resent) {
+        if (!MatterGame.ON) return;
+        WaterBlast w = ground.isWater() ? water(level, at, source.chargeKg(), model.air) : null;
+        MatterGame.strike(source, ground, at, w == null ? at.y - model.hob : at.y + w.depth, axis, w == null ? 0 : w.depth, w == null ? 0 : w.waterDepth,
+                resent == null ? 0 : resent.ticks(), seed);
     }
 
     /** A strike {@code ageTicks} old, {@code d} blocks from the ear: its front ({@link #arrivalTicks}) has not reached it yet. */
@@ -801,8 +811,10 @@ public final class FarBlasts {
 
     private static CloudModel airburst(ClientLevel level, Vec3 pos, BlastSource source, long seed, @Nullable Resent resent) {
         double hob = heightAbove(level, pos);
-        return cloud(level, source, model(source, air(level, pos, resent), BlastTarget.of(GroundMaterial.STONE, source.chargeKg(), hob), hob,
-                ground(level, pos, java.util.Optional.empty())), pos, GroundMaterial.STONE, seed, source, resent);
+        CloudModel model = model(source, air(level, pos, resent), BlastTarget.of(GroundMaterial.STONE, source.chargeKg(), hob), hob,
+                ground(level, pos, java.util.Optional.empty()));
+        matter(level, source, model, pos, GroundMaterial.STONE, null, seed, resent);
+        return cloud(level, source, model, pos, GroundMaterial.STONE, seed, source, resent);
     }
 
     /**

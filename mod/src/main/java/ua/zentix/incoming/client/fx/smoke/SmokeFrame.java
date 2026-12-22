@@ -68,7 +68,7 @@ public final class SmokeFrame {
         // fire plumes as their own rows after the clouds (FireSmoke.rows: the plume law in the ray), then every other source's
         // matter in rows (MatterRows)
         int shown = FarBlasts.heroesShown();
-        int plumes = on && (FarBlasts.heroProbe() & 128) == 0 ? ua.zentix.incoming.client.fx.FireSmoke.rows(eye, new Vec3(forward.x(), forward.y(), forward.z()), SmokeGrid.seconds(partial), probe, 0, shown,
+        int plumes = on && !ua.zentix.incoming.client.matter.MatterGame.ON && (FarBlasts.heroProbe() & 128) == 0 ? ua.zentix.incoming.client.fx.FireSmoke.rows(eye, new Vec3(forward.x(), forward.y(), forward.z()), SmokeGrid.seconds(partial), probe, 0, shown,
                 HERO_ROWS_ALL - shown) : 0;
         int matter = on && MatterRows.on() && (FarBlasts.heroProbe() & 256) == 0 ? MatterRows.write(eye, probe, 0, shown + plumes, HERO_ROWS_ALL - shown - plumes) : 0;
         matter += plumes;

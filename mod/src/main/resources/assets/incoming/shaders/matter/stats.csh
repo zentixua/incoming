@@ -3,6 +3,7 @@
 #include vel
 // Per brick, for the allocator: largest optical depth of a cell, stir and heat, matter near each side, detail over the parent.
 layout(binding = 2) uniform sampler3D S;
+layout(binding = 4) uniform sampler3D S2;
 struct Stat { uint tau, stir, sides, fine, sum[4], div, speed, x0, x1; };
 layout(std430, binding = 3) buffer Stats { Stat st[]; };
 uniform vec4 EPS;       // optical depth of a cell that counts, heat that counts, cells of margin
@@ -12,7 +13,7 @@ void main() {
     barrier();
     cell(); vec3 h = CELL[br[bi].org.w]; vec4 s = texelFetch(S, tex(bi, c), 0), u = texelFetch(U, tex(bi, c), 0), a = texelFetch(A, tex(bi, c), 0);
     const ivec3 X = ivec3(1, 0, 0), Y = ivec3(0, 1, 0), Z = ivec3(0, 0, 1);
-    float t = (s.x + s.y + s.z) * h.x, w = length(u.xyz - wind(pos(bi, vec3(c) + .5)));
+    vec4 s2 = texelFetch(S2, tex(bi, c), 0); float t = (s.x + s.y + s.z + s2.x + s2.y) * h.x, w = length(u.xyz - wind(pos(bi, vec3(c) + .5)));
     vec4 m = (texelFetch(S, tex(bi, c + X), 0) + texelFetch(S, tex(bi, c - X), 0) + texelFetch(S, tex(bi, c + Y), 0) + texelFetch(S, tex(bi, c - Y), 0) + texelFetch(S, tex(bi, c + Z), 0) + texelFetch(S, tex(bi, c - Z), 0)) / 6.;
     atomicMax(gT, uint(min(t * 1e5, 4e9))); atomicMax(gS, uint(min(abs(s.w) * 1e4, 4e9)));
     atomicMax(gF, uint(abs(dot(s.xyz - m.xyz, vec3(1))) * h.x * 1e5)); atomicMax(gW, uint(w * 100.)); if (!(dot(s, s) + dot(u, u) < 1e12)) atomicAdd(st[bi].x0, 1u);

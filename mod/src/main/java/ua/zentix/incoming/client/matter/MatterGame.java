@@ -8,13 +8,20 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.TickTime;
 import ua.zentix.incoming.client.fx.BlastSource;
 import ua.zentix.incoming.client.fx.BlastTime;
+import ua.zentix.incoming.client.fx.plume.Motor;
+import ua.zentix.incoming.client.matter.source.Buried;
 import ua.zentix.incoming.client.matter.source.Burst;
 import ua.zentix.incoming.client.matter.source.Charge;
+import ua.zentix.incoming.client.matter.source.Collapse;
 import ua.zentix.incoming.client.matter.source.Emitter;
+import ua.zentix.incoming.client.matter.source.Fires;
 import ua.zentix.incoming.client.matter.source.Ground;
+import ua.zentix.incoming.client.matter.source.Jets;
 import ua.zentix.incoming.client.matter.source.MatterSource;
+import ua.zentix.incoming.client.matter.source.Shape;
 import ua.zentix.incoming.client.matter.source.WaterBurst;
 import ua.zentix.incoming.util.Wind;
+import ua.zentix.incoming.warhead.BuriedBlast;
 import ua.zentix.incoming.warhead.GroundMaterial;
 
 import java.util.ArrayList;
@@ -36,9 +43,14 @@ public final class MatterGame {
     private static final boolean EXACT = Boolean.getBoolean("incoming.matter.exact");
 
     private static final class Strike {
-        final MatterSource source; final Vec3 at; final double ground; final long born, seed; boolean waved;
-        Strike(MatterSource source, Vec3 at, double ground, long born, long seed) { this.source = source; this.at = at; this.ground = ground; this.born = born; this.seed = seed; }
+        final MatterSource source; final Vec3 at; final double ground; final long born, waveBorn, seed; boolean waved;
+        Strike(MatterSource source, Vec3 at, double ground, long born, long waveBorn, long seed) { this.source = source; this.at = at; this.ground = ground; this.born = born; this.waveBorn = waveBorn; this.seed = seed; }
     }
+
+    /** From here on, or in a raid, a crater's soil goes in fewer streams: a stream is thinner than a cell there. */
+    private static final double FAR = 400;
+    /** Strikes within the last two seconds that make a raid. */
+    private static final int RAID = 6;
 
     private static final List<Strike> STRIKES = new ArrayList<>();
     static @Nullable MatterEngine engine;
@@ -48,15 +60,69 @@ public final class MatterGame {
     /** Air clock at the engine's time 0, s. */
     private static double start;
 
-    /** A charge going off at the point, the ground under it at {@code ground}. */
-    public static void strike(BlastSource source, GroundMaterial material, Vec3 at, double ground, long seed) {
-        if (!ON || source.underground()) return;
+    /** An event at {@code at} over ground of height {@code ground}, {@code late} ticks old already. */
+    public static void add(MatterSource s, Vec3 at, double ground, long late, long seed) {
+        if (!ON || s.emitters().isEmpty() && s.wave() == null) return;
+        long now = BlastTime.ticks();
         last = (int) Math.floor(ground); if (blocks != null) blocks.ground = last;
+        STRIKES.add(new Strike(s.aged(late / 20.), at, ground, now, now - late, seed));
+    }
+
+    /** The ground's kind: turf where the client sees grass on it. */
+    private static Ground ground(GroundMaterial material, Vec3 at, double y) {
         Ground g = GameBlocks.kind(material); ClientLevel level = Minecraft.getInstance().level;
-        if (g == Ground.SOIL && level != null) g = GameBlocks.kind(level.getBlockState(BlockPos.containing(at.x, ground - .5, at.z))) == Ground.TURF ? Ground.TURF : g;
+        return g == Ground.SOIL && level != null && GameBlocks.kind(level.getBlockState(BlockPos.containing(at.x, y - .5, at.z))) == Ground.TURF ? Ground.TURF : g;
+    }
+
+    /**
+     * A charge going off at the point, the ground under it at {@code ground}; {@code axis}: the weapon's way, null unknown;
+     * {@code depth}, {@code water}: of the charge under water and of the water, m.
+     */
+    public static void strike(BlastSource source, GroundMaterial material, Vec3 at, double ground, @Nullable Vec3 axis, double depth, double water, long late, long seed) {
+        if (!ON) return;
+        Ground g = ground(material, at, ground);
+        Vec3 v = axis == null || source.weapon() == null || source.fuelKg() <= 0 ? Vec3.ZERO : axis.normalize().scale(source.weapon().spec().airframe().diveSpeed() * 20);
         Charge c = new Charge(source.chargeKg(), source.explosive().freeCarbon(), source.fuel(), source.fuelKg());
-        MatterSource s = g == Ground.WATER ? WaterBurst.of(Charge.bare(c.tnt(), c.freeCarbon()), 0, 2, 0, 0, seed) : Burst.of(c, g, at.y - ground, 0, 0, 0, seed);
-        STRIKES.add(new Strike(s, at, ground, BlastTime.ticks(), seed));
+        long now = BlastTime.ticks(); int raid = 0; for (Strike s : STRIKES) if (now - s.waveBorn < 40) raid++;
+        boolean few = raid >= RAID || at.distanceTo(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()) > FAR;
+        if (g == Ground.WATER) add(WaterBurst.of(c, depth, water, v.x, v.z, seed), new Vec3(at.x, ground, at.z), ground, late, seed);
+        else add(Burst.of(c, g, at.y - ground, v.x, v.y, v.z, few, seed), at, ground, late, seed);
+    }
+
+    /** A bomb going off under the ground and breaking out of it at {@code top}. */
+    public static void buried(BuriedBlast law, double freeCarbon, GroundMaterial material, Vec3 top, double bore, long late, long seed) {
+        if (ON) add(Buried.of(law, freeCarbon, ground(material, top, top.y), bore, seed), top, top.y, late, seed);
+    }
+
+    /** Gas of a bomb held in the ground leaving through its bore. */
+    public static void vent(BuriedBlast law, double freeCarbon, GroundMaterial material, Vec3 at, double bore, long late, long seed) {
+        if (ON) add(Buried.vented(law, freeCarbon, ground(material, at, at.y), bore, seed), at, at.y, late, seed);
+    }
+
+    /** {@code volume} m³ coming down {@code fall} m; 0: the ground sinking into a hollow of that volume. */
+    public static void collapse(GroundMaterial material, Vec3 at, double volume, double fall, long late, long seed) {
+        double r = Math.cbrt(3 * volume / (4 * Math.PI));
+        if (ON) add(Collapse.of(ground(material, at, at.y), volume, fall > 0 ? fall : r, r, seed), at, at.y, late, seed);
+    }
+
+    /** A body entering the ground through a hole of radius {@code r}. */
+    public static void entry(GroundMaterial material, Vec3 at, double volume, double r, long late, long seed) {
+        if (ON) add(Burst.thrown(ground(material, at, at.y), volume, r, seed), at, at.y, late, seed);
+    }
+
+    /** One second of a fire on the ground. */
+    public static void fire(double watts, double sootPerJoule, double radius, double x, double y, double z) {
+        if (ON) add(Fires.burning(watts, sootPerJoule, radius, 1, 7), new Vec3(x, y, z), y, 0, 7);
+    }
+
+    /** What a motor's jet does to the ground during one tick; {@code v}: of the nozzle, blocks a tick. */
+    public static void jet(Motor motor, double x, double y, double z, Vec3 v, Vec3 jet, double ground, GroundMaterial material) {
+        if (!ON) return;
+        Vec3 at = new Vec3(x, ground, z);
+        MatterSource s = Jets.of(motor, List.of(new Jets.Nozzle(0, -v.x, y - v.y - ground, -v.z, jet.x, jet.y, jet.z, 1), new Jets.Nozzle(.05, 0, y - ground, 0, jet.x, jet.y, jet.z, 1)),
+                ground(material, at, ground), 0, motor.exitRadius(), 3);
+        // the part in the air stays the trail's
+        add(new MatterSource(s.emitters().stream().filter(e -> e.shape(0).kind() == Shape.Kind.DISC).toList(), null), at, ground, 0, 3);
     }
 
     public static void reset() {
@@ -86,11 +152,11 @@ public final class MatterGame {
                 if (age + STEP <= 0) continue;
                 engine.law.ground = (float) s.ground;
                 for (Emitter e : s.source.emitters()) { Release r = Release.of(e, s.at.x - originX, s.at.y, s.at.z - originZ, Math.max(age, 0), age + STEP); if (r != null) in.add(r); }
-                if (!s.waved && s.source.wave() != null) engine.wave(s.source.wave(), (float) (s.at.x - originX), (float) (s.at.z - originZ), engine.time() - age, s.seed);
+                if (!s.waved && s.source.wave() != null) engine.wave(s.source.wave(), (float) (s.at.x - originX), (float) (s.at.z - originZ), s.waveBorn / 20. - start, s.seed);
                 s.waved = true;
             }
             engine.step(STEP, in);
         }
-        STRIKES.removeIf(s -> start + engine.time() - s.born / 20. > s.source.end());
+        STRIKES.removeIf(s -> start + engine.time() - s.waveBorn / 20. > s.source.end());
     }
 }

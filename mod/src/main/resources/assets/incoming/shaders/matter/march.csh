@@ -12,6 +12,7 @@ uniform vec4 PIX;                                               // size, angle o
 layout(binding = 5) uniform sampler3D C0;                       // carried coordinates, two phases
 layout(binding = 6) uniform sampler3D C1;
 layout(binding = 7) uniform sampler3D NOISE;
+layout(binding = 8) uniform sampler3D S2;
 uniform vec4 PHASE;                                             // weight of the second phase, seeds of both, detail on
 vec3 LSZ = vec3(1);
 // Billows below the cell: octaves the cells already resolve, or the pixel cannot, are left out.
@@ -43,16 +44,18 @@ void main() {
         if (b < 0) { t = max(te, t + 1e-2) + 1e-3; continue; }
         float st = CELL[l].x * .7; float s = t + st * carry;
         for (; s < te && T > .01; s += st) {
-            vec3 x = EYE + d * s; vec3 at = atlas(b, x); vec4 v = textureLod(S, at, 0.); float e = v.x + v.y + v.z; if (e < 1e-5) continue;
+            vec3 x = EYE + d * s; vec3 at = atlas(b, x); vec4 v = textureLod(S, at, 0.), v2 = textureLod(S2, at, 0.); float e = v.x + v.y + v.z + v2.x + v2.y; if (e < 1e-5) continue;
             vec3 lc = (vec3(br[b].base.xyz / 18 * 10) + .5 + ((x / CELL[l] - vec3(br[b].org.xyz) * 16.) + 1.) * .5) / LSZ; vec4 li = textureLod(LT, lc, 0.);
             float fine = li.w * PHASE.w;
             if (fine > .01) {
                 float foot = s * PIX.z * 2.; vec3 x0 = x + textureLod(C0, lc, 0.).xyz + PHASE.y, x1 = x + textureLod(C1, lc, 0.).xyz + PHASE.z, up_ = SUN * CELL[l].x * .8;
                 float n = mix(billow(x0, CELL[l].x, foot), billow(x1, CELL[l].x, foot), PHASE.x), n1 = mix(billow(x0 + up_, CELL[l].x, foot), billow(x1 + up_, CELL[l].x, foot), PHASE.x);
-                vec4 v1 = textureLod(S, atlas(b, x + up_), 0.); float e1 = v1.x + v1.y + v1.z, e2 = shaped(e1, li.z, fine, n1);
-                li.x = max(li.x + (e2 - e1) * CELL[l].x * 1.6, 0.); float e0 = shaped(e, li.z, fine, n); v *= e0 / e; e = e0; if (e < 1e-5) continue;
+                vec3 at1 = atlas(b, x + up_); vec4 v1 = textureLod(S, at1, 0.); vec2 w1 = textureLod(S2, at1, 0.).xy; float e1 = v1.x + v1.y + v1.z + w1.x + w1.y, e2 = shaped(e1, li.z, fine, n1);
+                li.x = max(li.x + (e2 - e1) * CELL[l].x * 1.6, 0.); float e0 = shaped(e, li.z, fine, n); v *= e0 / e; v2 *= e0 / e; e = e0; if (e < 1e-5) continue;
             }
-            vec3 al = mix(DUSTC, vec3(.16, .15, .145), v.x / e), sc = vec3(0); float a = 1., k = 1., g = .6;
+            // dust by its own colour, green between red and blue; drops white
+            float dust = v.y + v.z + v2.y; vec2 rb = v2.zw / max(dust, 1e-6); vec3 own = DUSTC; if (dust > 1e-5) own = clamp(vec3(rb.x, sqrt(rb.x * rb.y), rb.y), 0., .97);
+            vec3 al = (own * dust + vec3(.16, .15, .145) * v.x + vec3(.93) * v2.x) / e, sc = vec3(0); float a = 1., k = 1., g = .6;
             for (int o = 0; o < 4; o++) { float ph = mix((1. - g * g) / pow(1. + g * g - 2. * g * ct, 1.5), .91 / pow(1.09 + .6 * ct, 1.5), .4) * .25; sc += a * pow(al, vec3(float(o) + 1.)) * SUNC * ph * exp(-k * li.x); a *= .75; k *= .4; g *= .5; }
             vec3 ms = al / (1.6 - .6 * al); sc = sc * 1.6 + ms * SKYC * li.y * .85 + ms * vec3(.20, .27, .12) * SUNC * .1 * li.y;
             float w = T * (1. - exp(-e * st)); C += w * sc; T -= w; md += w * s; mw += w;
