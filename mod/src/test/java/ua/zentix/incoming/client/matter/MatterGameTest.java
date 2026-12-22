@@ -54,4 +54,12 @@ class MatterGameTest {
         }
         assertEquals(1, MatterGame.steps(1, 500)); assertEquals(10, MatterGame.steps(10, 5));
     }
+
+    /** A player's log tells smoke that is lost from smoke that is not drawn, and does not fill up with it. */
+    @Test
+    void theLogTellsWhatIsHeldFromWhatIsDrawn() {
+        assertEquals("sight=50.0/40.0/10.0% missing=25.0% shut=1.0%", MatterSight.words(new int[]{100, 50000, 40000, 10000, 25, 1}));
+        assertEquals("sight=0.0/0.0/0.0% missing=0.0% shut=0.0%", MatterSight.words(new int[6]));
+        assertEquals(1, MatterPass.every(3)); assertEquals(10, MatterPass.every(60)); assertEquals(10, MatterPass.every(Double.POSITIVE_INFINITY));
+    }
 }

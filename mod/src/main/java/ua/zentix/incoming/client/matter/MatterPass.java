@@ -152,13 +152,14 @@ public final class MatterPass {
             last = time; lastShown = shown;
             float[] before = wasEye == null ? null : was.translate((float) (eye.x - wasEye.x), (float) (eye.y - wasEye.y), (float) (eye.z - wasEye.z)).get(new float[16]);
             if (pall != 0) MushroomField.places(eye, partial, PLACES);
-            e.picture.draw(new MatterPicture.View((float) (eye.x - MatterGame.originX), (float) eye.y, (float) (eye.z - MatterGame.originZ), rays.get(new float[16]), before, a.angle(b),
-                    new float[]{light[0] * 1.6f, light[1] * 1.6f, light[2] * 1.6f}, sky, new float[]{.62f, .5f, .37f}, new float[]{(float) air.haze(), (float) air.clean(), (float) air.weather(), (float) (1 / Sight.HAZE_HEIGHT)}, haze, fog, moved, frame++ & 1023), new MatterPicture.Behind(scene, glass, glass == 0 ? 0 : scene, 0, open, pall, PLACES), screen);
+            MatterPicture.View view = new MatterPicture.View((float) (eye.x - MatterGame.originX), (float) eye.y, (float) (eye.z - MatterGame.originZ), rays.get(new float[16]), before, a.angle(b),
+                    new float[]{light[0] * 1.6f, light[1] * 1.6f, light[2] * 1.6f}, sky, new float[]{.62f, .5f, .37f}, new float[]{(float) air.haze(), (float) air.clean(), (float) air.weather(), (float) (1 / Sight.HAZE_HEIGHT)}, haze, fog, moved, frame++ & 1023);
+            e.picture.draw(view, new MatterPicture.Behind(scene, glass, glass == 0 ? 0 : scene, 0, open, pall, PLACES), screen);
             was.set(viewProjection); wasEye = eye;
             GL42.glMemoryBarrier(GL42.GL_TEXTURE_FETCH_BARRIER_BIT);
             MatterCalls.mark(null); lay(); MatterCalls.mark("lay");
             drawn = true;
-            tell(e);
+            tell(e, view, scene);
         } catch (RuntimeException | OutOfMemoryError x) {
             off(String.valueOf(x.getMessage()), "failed", x);
         } finally {
@@ -183,6 +184,7 @@ public final class MatterPass {
     static void release() {
         if (screen != null) screen.close();
         screen = null; lit = null; wasEye = null; drawn = false;
+        if (sight != null) sight.close(); sight = null;
     }
 
     /** Whether the eye was put elsewhere since the last frame, {@code seconds} ago: faster than anything flies that carries a camera. */
@@ -205,13 +207,24 @@ public final class MatterPass {
         BufferUploader.invalidate();
     }
 
+    /** Checks: a line each second as long as there is matter. */
     private static final boolean TELL = Boolean.getBoolean("incoming.matter.exact") || Boolean.getBoolean("incoming.nukeDiag");
+    /** In every game: a line each second while an event is younger than this, s, then one in {@link #RARE}. */
+    private static final double FRESH = 15, RARE = 10;
+    private static @Nullable MatterSight sight;
 
-    private static void tell(MatterEngine e) {
-        if (!TELL) return;
+    /** Seconds between the lines when the youngest event is {@code young} s old. */
+    static double every(double young) { return TELL || young < FRESH ? 1 : RARE; }
+
+    /** The state of the matter in the log: enough to tell from a player's log alone whether smoke that is missing was lost, or is there and not drawn. */
+    private static void tell(MatterEngine e, MatterPicture.View v, int scene) {
+        if (FxViews.secondary() || MatterGame.past()) return;
+        String line = sight == null ? null : sight.tell(); if (line != null) Incoming.LOG.info(line);
         long now = System.nanoTime();
-        if (now - second < 1_000_000_000L) return;
-        second = now;
-        Incoming.LOG.info(String.format(Locale.ROOT, "[matter] t=%.2f bricks=%d %s matter=%.0f/%.0f/%.0f top=%.0f divergence=%.2f speed=%.0f broken=%d wind=%.1f/%.1f gpu=%.1f ms cells=%.2f held=%d MB", e.time(), e.bricksInUse(), Arrays.toString(e.bricksByLevel()), e.totals[0], e.totals[1], e.totals[2], e.top, e.worstDivergence, e.topSpeed, e.broken, e.law.windX, e.law.windZ, cost().last, cost().coarser, MatterGl.held() >> 20));
+        if (now - second < every(MatterGame.youngest()) * 1e9 || !(e.totals[0] + e.totals[1] + e.totals[2] > 1)) return;
+        second = now; if (sight == null) sight = new MatterSight();
+        sight.ask(e, v, scene, screen, String.format(Locale.ROOT, "[matter] t=%.2f bricks=%d %s matter=%.0f/%.0f/%.0f given=%.0f top=%.0f divergence=%.2f speed=%.0f broken=%d wind=%.1f/%.1f gpu=%.1f ms cells=%.2f tight=%.2f read=%.2f s ago refused=%d full=%d eye=%.0f/%.0f/%.0f held=%d MB",
+                e.time(), e.bricksInUse(), Arrays.toString(e.bricksByLevel()), e.totals[0], e.totals[1], e.totals[2], e.given, e.top, e.worstDivergence, e.topSpeed, e.broken, e.law.windX, e.law.windZ,
+                cost().last, cost().coarser, e.tight(), e.time() - e.read, e.grid.refused, e.grid.full(), v.eyeX(), v.eyeY(), v.eyeZ(), MatterGl.held() >> 20));
     }
 }

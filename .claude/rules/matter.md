@@ -84,5 +84,9 @@ The engine is a product of its own inside this repository; Incoming is its first
 
 ## Checks
 - Lab without the game: `tools/matter_lab/run.sh`. Game on the CPU: `INCOMING_MATTER=exact tools/sandbox.sh start`; every step is then
-  waited for, 8–10 s of computing a tick at 500 bricks, so ask for few moments. `[matter]` log lines (exact, `incoming.nukeDiag`) give bricks by level, sums and GPU time.
+  waited for, 8–10 s of computing a tick at 500 bricks, so ask for few moments. the `[matter]` lines come each second.
+- Every game's log has `[matter]` lines, one a second while an event is younger than 15 s, then one in 10 s. Smoke that is missing: `matter` (soot/fine/coarse the card
+  holds) far under `given` (soot the sources gave) means lost; else `sight`, percent of the view covered by all the solver holds / by what stands before the world /
+  by the picture: the second far under the first is a wrong depth, the third under the second is not drawn, and `missing` counts such rays. `refused`: no
+  slot was left; `read`: how old the allocator's reading is. Do not add `-Dincoming.nukeDiag=true` to look for a fault of timing: it reads whole textures back each second and so waits for the card.
 - The CPU renderer says nothing about frame cost: judge it on a real GPU (`rigs.md`).

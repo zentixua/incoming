@@ -90,6 +90,8 @@ public final class MatterEngine {
     private float eyeX, eyeY, eyeZ;
     /** Sums of the last reading over the finest cells: soot, dust, coarse dust, heat; for checks. */
     public final double[] totals = new double[4];
+    /** Soot the sources gave since the air was last clean, m², and the engine time of the last reading: of the soot only that the walls or the wind take is missing from {@link #totals}. */
+    double given, read;
     public double worstDivergence, topSpeed;
     /** Mean height of soot and fine dust over the ground, m. */
     public double height;
@@ -326,7 +328,8 @@ public final class MatterEngine {
      */
     private void matter(float dt, List<Release> now) {
         MatterCalls.mark(null); listen(dt); MatterCalls.mark("listen"); grid.pass(); budget();
-        for (Release s : now) room(s);
+        if (grid.freeSlots() == grid.slots) given = 0;
+        for (Release s : now) { room(s); given += s.amounts().soot(); }
         MatterCalls.mark("room"); waves.room(this, time, time + dt, blocks); MatterCalls.mark("waves");
         settle(); MatterCalls.mark("settle");
         blocks.reread((l, x, y, z) -> { Brick b = grid.get(l, x, y, z); if (b != null) open(b); else grid.opened(l, x, y, z); }); MatterCalls.mark("reread");
@@ -576,7 +579,7 @@ public final class MatterEngine {
         while (!readings.isEmpty()) {
             Reading r = readings.getFirst();
             if (!r.answer.ready(wait)) return;
-            readings.removeFirst(); r.answer.take(answer); act(answer.asIntBuffer(), r.born);
+            readings.removeFirst(); r.answer.take(answer); read = time; act(answer.asIntBuffer(), r.born);
         }
     }
 
