@@ -45,11 +45,18 @@ public final class MatterEngine {
     final MatterGrid grid;
     private final MatterBlocks blocks;
     private final int ax, ay, az;
-    private final MatterGl.Program advU, advM, srcM, curl, force, restrict, apron, pInit, smooth, project, birth, stats, light, march;
+    private final MatterGl.Program advU, advM, srcM, curl, force, restrict, apron, pInit, smooth, project, birth, stats, light, march, coords;
     private final MatterGl.Program[] all;
     /** Velocity and two scratch volumes, matter twice, pressure, openness, light, pages. */
     private final int u, u1, phi, p, a, lt, page;
     private int m, m1;
+    /** Carried coordinates of the detail noise, two phases, and the volume the next step is written to. */
+    private final int[] carried = new int[2];
+    private int carriedNext;
+    private final int noise;
+    private final float[] phaseSeed = {0, 17.3f};
+    /** Seconds a phase of the detail lives. */
+    private static final float PHASE = 2.4f;
     private final int bricks, lists, sources, spare;
     private final int[] offset = new int[MatterGrid.LEVELS], count = new int[MatterGrid.LEVELS];
     private int total;
@@ -74,13 +81,18 @@ public final class MatterEngine {
         advU = new MatterGl.Program("adv_u"); advM = new MatterGl.Program("adv_m"); srcM = new MatterGl.Program("src_m"); curl = new MatterGl.Program("curl");
         force = new MatterGl.Program("force"); restrict = new MatterGl.Program("restrict"); apron = new MatterGl.Program("apron"); pInit = new MatterGl.Program("p_init");
         smooth = new MatterGl.Program("smooth"); project = new MatterGl.Program("project"); birth = new MatterGl.Program("birth"); stats = new MatterGl.Program("stats");
-        light = new MatterGl.Program("light"); march = new MatterGl.Program("march");
-        all = new MatterGl.Program[]{advU, advM, srcM, curl, force, restrict, apron, pInit, smooth, project, birth, stats, light, march};
+        light = new MatterGl.Program("light"); march = new MatterGl.Program("march"); coords = new MatterGl.Program("coords");
+        all = new MatterGl.Program[]{advU, advM, srcM, curl, force, restrict, apron, pInit, smooth, project, birth, stats, light, march, coords};
         int x = ax * PAD, y = ay * PAD, z = az * PAD;
         u = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); u1 = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); phi = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true);
         m = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); m1 = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true);
         p = MatterGl.volume(MatterGl.R32F, x, y, z, true); a = MatterGl.volume(GL11C.GL_RGBA8, x, y, z, false);
         lt = MatterGl.volume(MatterGl.RGBA16F, ax * LIGHT, ay * LIGHT, az * LIGHT, true);
+        for (int i = 0; i < 2; i++) carried[i] = MatterGl.volume(MatterGl.RGBA16F, ax * LIGHT, ay * LIGHT, az * LIGHT, true);
+        carriedNext = MatterGl.volume(MatterGl.RGBA16F, ax * LIGHT, ay * LIGHT, az * LIGHT, true);
+        noise = MatterGl.volume(GL11C.GL_RGBA8, 64, 64, 64, true);
+        for (int w : new int[]{GL11C.GL_TEXTURE_WRAP_S, GL11C.GL_TEXTURE_WRAP_T, GL12C.GL_TEXTURE_WRAP_R}) GL11C.glTexParameteri(GL12C.GL_TEXTURE_3D, w, GL11C.GL_REPEAT);
+        MatterGl.Program make = new MatterGl.Program("noise"); make.use(); MatterGl.write(0, noise, GL11C.GL_RGBA8); GL43C.glDispatchCompute(8, 8, 8); MatterGl.barrier(); GL20C.glDeleteProgram(make.id);
         page = MatterGl.volume(GL30C.GL_R16UI, PAGE_X, PAGE_Y, PAGE_Z * MatterGrid.LEVELS, false);
         clearPages();
         bricks = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, (long) grid.slots * MatterGrid.WORDS * 4, GL15C.GL_DYNAMIC_DRAW);
@@ -180,8 +192,20 @@ public final class MatterEngine {
         average(u, 1); aprons(u, 1);
         pressure();
         average(u, 1); aprons(u, 1);
+        carry(dt);
         measure();
         steps++; time += dt;
+    }
+
+    private void carry(float dt) {
+        coords.use(); coords.i("OFS", 0); coords.i("BIRTH", 0); MatterGl.read(0, u);
+        for (int k = 0; k < 2; k++) {
+            float was = (time + k * PHASE / 2) / PHASE, is = (time + dt + k * PHASE / 2) / PHASE;
+            boolean renew = floor(was) != floor(is);
+            if (renew) phaseSeed[k] = floor(is) * 7.13f % 61 + k * 31.7f;
+            coords.i("RENEW", renew ? 1 : 0); MatterGl.read(2, carried[k]); MatterGl.write(0, carriedNext, MatterGl.RGBA16F); over(coords, 2);
+            int t = carried[k]; carried[k] = carriedNext; carriedNext = t;
+        }
     }
 
     /** Coarse to fine: each level starts from the pressure of the one above and only has to find its own detail. */
@@ -278,14 +302,16 @@ public final class MatterEngine {
         }
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 0, bricks); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, spare);
         birth.use(); birth.f4("WIND", law.windX, law.ground, law.windZ, law.windHeight); birth.i("OFS", 0);
-        MatterGl.read(0, u); MatterGl.read(1, a); MatterGl.read(2, m);
-        MatterGl.write(0, m, MatterGl.RGBA16F); MatterGl.write(1, u, MatterGl.RGBA16F); MatterGl.write(2, p, MatterGl.R32F);
+        MatterGl.read(1, a);
         for (int l = MatterGrid.LEVELS - 1; l >= 0; l--) {
             int n = 0;
             for (Brick b : grid.fresh) if (b.level == l) list[n++] = b.slot;
             if (n == 0) continue;
             GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, spare); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, java.util.Arrays.copyOf(list, n));
+            birth.use(); MatterGl.read(0, u); MatterGl.read(2, m); MatterGl.write(0, m, MatterGl.RGBA16F); MatterGl.write(1, u, MatterGl.RGBA16F); MatterGl.write(2, p, MatterGl.R32F);
             GL43C.glDispatchCompute(n * 27, 1, 1); MatterGl.barrier();
+            coords.use(); coords.i("OFS", 0); coords.i("BIRTH", 1); coords.i("RENEW", 0);
+            for (int t : carried) { MatterGl.read(2, t); MatterGl.write(0, t, MatterGl.RGBA16F); GL43C.glDispatchCompute(n * 2, 1, 1); MatterGl.barrier(); }
         }
         grid.settle();
     }
@@ -320,6 +346,7 @@ public final class MatterEngine {
 
     /** Checks run without frames in between: wait for each reading. */
     public boolean wait;
+    public boolean detail = true;
 
     /** Neighbours where matter comes near a side, fewer where a brick has nothing to show. */
     private void act(IntBuffer d, int[] born) {
@@ -360,7 +387,7 @@ public final class MatterEngine {
         if (total == 0) return;
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 0, bricks); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, lists);
         light.use(); GL30C.glUniform3iv(light.at("PLO"), low); light.f3("SUN", sx, sy, sz);
-        MatterGl.read(2, m); MatterGl.read(4, page); MatterGl.write(0, lt, MatterGl.RGBA16F);
+        MatterGl.read(0, u); MatterGl.read(1, a); MatterGl.read(2, m); MatterGl.read(4, page); MatterGl.write(0, lt, MatterGl.RGBA16F);
         over(light, 2);
     }
 
@@ -375,7 +402,10 @@ public final class MatterEngine {
         march.f4("PIX", v.width, v.height, v.pixel, v.frame);
         GL20C.glUniform3fv(march.at("SUN"), v.sun); GL20C.glUniform3fv(march.at("SUNC"), v.sunLight); GL20C.glUniform3fv(march.at("SKYC"), v.skyLight); GL20C.glUniform3fv(march.at("DUSTC"), v.dust);
         org.lwjgl.opengl.GL13C.glActiveTexture(org.lwjgl.opengl.GL13C.GL_TEXTURE0); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, distance);
-        MatterGl.read(1, a); MatterGl.read(2, m); MatterGl.read(3, lt); MatterGl.read(4, page);
+        MatterGl.read(1, a); MatterGl.read(2, m); MatterGl.read(3, lt); MatterGl.read(4, page); MatterGl.read(5, carried[0]); MatterGl.read(6, carried[1]); MatterGl.read(7, noise);
+        float at = time / PHASE + .5f; at -= floor(at);
+        // the second phase is newest, and unseen, when the first is in the middle of its life
+        march.f4("PHASE", 1 - Math.abs(2 * at - 1) , phaseSeed[0], phaseSeed[1], detail ? 1 : 0);
         org.lwjgl.opengl.GL42C.glBindImageTexture(0, colour, 0, false, 0, GL15C.GL_WRITE_ONLY, MatterGl.RGBA16F);
         org.lwjgl.opengl.GL42C.glBindImageTexture(1, depth, 0, false, 0, GL15C.GL_WRITE_ONLY, MatterGl.R32F);
         GL43C.glDispatchCompute((v.width + 7) / 8, (v.height + 7) / 8, 1);

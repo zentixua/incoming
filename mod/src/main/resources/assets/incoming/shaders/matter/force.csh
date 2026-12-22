@@ -8,7 +8,7 @@ layout(binding = 2) uniform sampler3D S;
 layout(binding = 3) uniform sampler3D W;
 uniform vec4 FORCE;     // confinement, weight of dust, seconds to the world wind in clean air and in matter
 vec3 h;
-vec4 wF(ivec3 q) { return texelFetch(W, tex(bi, clamp(q, -1, 16)), 0); }
+vec4 wF(ivec3 q) { int b = bi; ivec3 n = q; if (find(b, n)) return texelFetch(W, tex(b, n), 0); return texelFetch(W, tex(bi, clamp(q, -1, 16)), 0); }
 vec3 conf(ivec3 q) {
     vec3 g = vec3(wF(q + ivec3(1, 0, 0)).w - wF(q - ivec3(1, 0, 0)).w, wF(q + ivec3(0, 1, 0)).w - wF(q - ivec3(0, 1, 0)).w, wF(q + ivec3(0, 0, 1)).w - wF(q - ivec3(0, 0, 1)).w);
     return FORCE.x * h.x * cross(g / (length(g) + 1e-4), wF(q).xyz);
