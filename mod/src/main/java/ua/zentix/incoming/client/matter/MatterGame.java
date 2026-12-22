@@ -310,9 +310,6 @@ public final class MatterGame {
         return true;
     }
 
-    /** Last part of an unseen past that runs on the cells the eye will see, s (est.: a strike's own motion makes its shape anew in it). */
-    private static final double FINE = 3;
-
     /** Age from which an event first met at {@code age} gives its matter, s. */
     private static boolean inside(Strike s) { return blocks.walls(s.at.x - originX, s.at.y, s.at.z - originZ) >= MatterBlocks.INSIDE; }
 
@@ -346,9 +343,7 @@ public final class MatterGame {
         // a joiner's past runs on coarse cells, unseen, a few steps a frame; a stall of the game is let go instead
         if (past && now - start - engine.end() < 2 * STEP) past = false;
         else if (!past && now - start - engine.end() > 1 && !EXACT) start = now - engine.end() - STEP;
-        engine.law.angle = MatterPass.cost().angle(MatterCost.Level.now()); float step = past ? 2 * STEP : STEP;
-        // coarse up to its last seconds: refined only as it comes into view, the cloud would keep the blocks of the coarse cells
-        boolean far = past && now - start - engine.end() > FINE; engine.law.finest = far ? 2 : 0; int most = far ? 10 : past ? 4 : MOST;
+        engine.law.angle = MatterPass.cost().angle(MatterCost.Level.now()); engine.law.finest = past ? 2 : 0; float step = past ? 2 * STEP : STEP; int most = past ? 10 : MOST;
         shown = past ? 0 : Math.min(1, shown + (float) Math.max(0, now - lastNow)); lastNow = now;
         for (int k = 0; (EXACT || k < most) && start + engine.end() + step <= now + 1e-6; k++) {
             List<Release> in = new ArrayList<>(); double t = start + engine.end();
