@@ -5,7 +5,7 @@
 layout(binding = 5) uniform sampler3D C0;       // carried coordinates of two phases; w: how broken the matter is
 layout(binding = 6) uniform sampler3D C1;
 layout(binding = 7) uniform sampler3D NOISE;
-uniform vec4 PHASE;                             // -, seeds of both phases, strength
+uniform float DETAIL;                           // strength
 const vec4 PART = vec4(.25, .125, .0625, .03125);
 vec4 weights(float tile, float cell, float foot) {      // spread of each octave at cells and a footprint of these sizes
     vec4 l = tile * PART;

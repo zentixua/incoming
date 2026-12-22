@@ -191,8 +191,11 @@ public final class MatterEngine {
         room(l, x - side, y + .1f, z - side, x + side, y + top, z + side);
     }
 
-    /** What a blast wave lifts from the ground it meets; the burst was at engine time {@code born}. */
-    public void wave(ua.zentix.incoming.client.matter.source.GroundWave law, float x, float z, double born, long seed) { waves.add(law, x, z, born, .6f, seed, blocks); }
+    /** What a blast wave lifts from the ground it meets, from its age {@code age}, s; it goes on with the engine's time, or as {@link #wave(Object, double, float)} says. */
+    public Object wave(ua.zentix.incoming.client.matter.source.GroundWave law, float x, float z, double age, long seed) { return waves.add(law, x, z, time, age, .6f, seed); }
+
+    /** The wave is {@code until} s old at the end of the step of {@code dt} begun next. */
+    public void wave(Object wave, double until, float dt) { waves.steer(wave, end, dt, until); }
 
     /** Keeps bricks of a level over a box for the coming steps. */
     public void room(int level, float x0, float y0, float z0, float x1, float y1, float z1) {
@@ -263,7 +266,7 @@ public final class MatterEngine {
     private void matter(float dt, List<Release> now) {
         listen(dt); budget();
         for (Release s : now) room(s);
-        waves.room(this, time, time + dt);
+        waves.room(this, time, time + dt, blocks);
         settle();
         blocks.reread((l, x, y, z) -> { Brick b = grid.get(l, x, y, z); if (b != null) open(b); });
         if (total == 0) { time += dt; return; }
@@ -456,9 +459,13 @@ public final class MatterEngine {
     }
 
     /** For checks: all soot, fine, coarse dust (m²), heat (m⁴/s²), mist and thrown grains (m²) in the finest cells there are; reads the whole volumes back. */
-    double[] held() {
+    double[] held() { return held(null); }
+
+    /** The same of the cells whose middle lies in a box (low x, y, z, high x, y, z; engine coordinates); then the coarsest level among them, their
+     * volume, m³, and by soot and fine dust the sums of height, east, south, distance² across and height². */
+    double[] held(double @org.jetbrains.annotations.Nullable [] box) {
         java.nio.FloatBuffer all = org.lwjgl.system.MemoryUtil.memAllocFloat(ax * PAD * ay * PAD * az * PAD * 4);
-        double[] sum = new double[8];
+        double[] sum = new double[15];
         for (int half = 0; half < 2; half++) {
             GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, half == 0 ? m : n); GL11C.glGetTexImage(GL12C.GL_TEXTURE_3D, 0, GL11C.GL_RGBA, GL11C.GL_FLOAT, all);
             for (Brick b : grid.at) {
@@ -467,8 +474,17 @@ public final class MatterEngine {
                 int up = b.level == 0 ? 1 : MatterGrid.ratioUp(b.level - 1);
                 for (int z = 0; z < 16; z++) for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) {
                     if (b.child[(x >> 3) + 2 * (y * up >> 4) + 4 * (z >> 3)] != null) continue;
+                    if (box != null) {
+                        double cx = (b.x * 16 + x + .5) * MatterGrid.ACROSS[b.level], cy = (b.y * 16 + y + .5) * MatterGrid.UP[b.level], cz = (b.z * 16 + z + .5) * MatterGrid.ACROSS[b.level];
+                        if (cx < box[0] || cy < box[1] || cz < box[2] || cx > box[3] || cy > box[4] || cz > box[5]) continue;
+                    }
+                    if (half == 0) { sum[8] = Math.max(sum[8], b.level); sum[9] += v; }
                     int k = 4 * (b.slot % ax * PAD + 1 + x + ax * PAD * (b.slot / ax % ay * PAD + 1 + y + ay * PAD * (b.slot / (ax * ay) * PAD + 1 + z)));
                     for (int i = 0; i < 4; i++) sum[4 * half + i] += all.get(k + i) * v;
+                    if (half == 0) {
+                        double w = (all.get(k) + all.get(k + 1)) * v, px = (b.x * 16 + x + .5) * MatterGrid.ACROSS[b.level], py = (b.y * 16 + y + .5) * MatterGrid.UP[b.level], pz = (b.z * 16 + z + .5) * MatterGrid.ACROSS[b.level];
+                        sum[10] += w * py; sum[11] += w * px; sum[12] += w * pz; sum[13] += w * (px * px + pz * pz); sum[14] += w * py * py;
+                    }
                 }
             }
         }

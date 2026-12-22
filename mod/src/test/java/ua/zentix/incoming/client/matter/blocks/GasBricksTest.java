@@ -13,6 +13,7 @@ import java.util.SplittableRandom;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -261,10 +262,12 @@ class GasBricksTest {
         matches(a);
         assertSame(a, bricks.ask(5, 0, 0, 0));
         // asked again: read again where it was freed
+        world.read.clear();
         GasBricks.Brick again = bricks.ask(6, 0, 0, 0);
         settle();
         matches(again);
         assertEquals(2, bricks.asked());
+        assertFalse(world.read.isEmpty(), "what only it needed had been freed");
         assertEquals(1, b.version(), "a released brick is not rebuilt");
     }
 

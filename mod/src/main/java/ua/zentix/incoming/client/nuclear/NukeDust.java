@@ -14,6 +14,7 @@ import ua.zentix.incoming.client.fx.Fragments;
 import ua.zentix.incoming.client.fx.particle.Fx;
 import ua.zentix.incoming.client.fx.particle.FxBudget;
 import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
+import ua.zentix.incoming.client.matter.MatterGame;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.radiation.Shielding;
@@ -143,6 +144,7 @@ public final class NukeDust {
         Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         // breach dust: clustered by cells near the camera, farther away one per chunk (mass, center and position spread)
         Map<Long, double[]> heaps = new HashMap<>();
+        Map<Long, BlockState> walls = new HashMap<>();
         for (S2C.NukeDebris.Piece p : pieces) {
             Vec3 c = Vec3.atCenterOf(p.pos());
             if (ClientNuclear.DIAG) ClientNuclear.eventTrace(a, batch, d.arrivalTicks(c.distanceTo(d.burst())), "apply", "debris");
@@ -166,6 +168,7 @@ public final class NukeDust {
             long key = dist <= DEBRIS_FULL ? BlockPos.asLong(Math.floorDiv(p.pos().getX(), CELL), Math.floorDiv(p.pos().getY(), CELL),
                     Math.floorDiv(p.pos().getZ(), CELL)) : Long.MIN_VALUE;
             double[] h = heaps.computeIfAbsent(key, k -> new double[5]);
+            walls.putIfAbsent(key, p.state());
             h[0] += mass;
             h[1] += mass * c.x;
             h[2] += mass * c.y;
@@ -173,6 +176,17 @@ public final class NukeDust {
             h[4] += mass * c.lengthSqr();
         }
         if (heaps.isEmpty()) return;
+        if (MatterGame.ON) {
+            heaps.forEach((key, h) -> {
+                if (h[0] <= 0) return;
+                Vec3 mid = new Vec3(h[1] / h[0], h[2] / h[0], h[3] / h[0]);
+                BlastGust g = BlastGust.at(a, mid);
+                double way = g.path(g.arrival + g.phase);
+                MatterGame.breach(d.id(), walls.get(key), mid, h[0], Math.max(BlastDust.R0, Math.sqrt(Math.max(0, h[4] / h[0] - mid.lengthSqr()) / 3)), g.arrival / 20, g.phase / 20, g.ax * way, g.az * way);
+                streaks++;
+            });
+            return;
+        }
         BlastDust dust = DUST.get(a);
         if (dust == null || dust.ended()) {
             DUST.put(a, dust = new BlastDust(a));

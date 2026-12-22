@@ -10,7 +10,7 @@ package ua.zentix.incoming.client.matter.blocks;
  * open face is a real way for gas between blocks, so no chain of open faces crosses anything shut, at any size.
  * <p>
  * Built bottom up: a cell joins its children where the faces between them are open and keeps the joined body with the most air.
- * Air a child gave up stays lost above it. One thread, buffers reused.
+ * Air a child gave up stays lost above it. The lowest bit of a cell's air share tells whether its own coarse cell keeps it ({@link #air}). One thread, buffers reused.
  */
 final class CellPyramid {
     /** Child i of a cell: x = i & 1, y = i >> 1 & 1, z = i >> 2. Pairs joined through the face across each axis. */
@@ -89,8 +89,8 @@ final class CellPyramid {
         };
     }
 
-    /** Level {@code l} to {@code l + 1}: joins each eight children, keeps the largest body and the lines of its children at each side. */
-    private void join(int l) {
+    /** Joins each eight cells of level {@code l}: {@link #kept} the children of the body kept, {@link #nextBody} its volume. */
+    private void keep(int l) {
         int n = 16 >> l, bits = 4 - l, m = n >> 1, up = bits - 1;
         int[] child = new int[8];
         boolean[] across = new boolean[24];
@@ -109,6 +109,12 @@ final class CellPyramid {
                     int p = (z << up | y) << up | x;
                     nextBody[p] = most;
                 }
+    }
+
+    /** Level {@code l} to {@code l + 1}: keeps the largest body of each eight children and the lines of its children at each side. */
+    private void join(int l) {
+        keep(l);
+        int n = 16 >> l, bits = 4 - l, m = n >> 1;
         for (int axis = 0; axis < 3; axis++) {
             for (int side = 0; side < 2; side++) {
                 short[] in = half[axis * 2 + side], out = next[axis * 2 + side];
@@ -160,9 +166,11 @@ final class CellPyramid {
         int n = 16 >> l, cells = n * n * n, lines = 16 << 2 * l;
         long volume = (long) GasShape.VOLUME << 3 * l;
         byte[] out = new byte[cells * 4];
+        if (l < 3) keep(l);
+        else keepFlat();
         for (int c = 0; c < cells; c++) {
             for (int axis = 0; axis < 3; axis++) out[c * 4 + axis] = share(open[axis][c], lines);
-            out[c * 4 + 3] = share(body[c], volume);
+            out[c * 4 + 3] = air(share(body[c], volume), kept[c]);
         }
         return new GasUnit(out, l == 0 ? through.clone() : null, false, border(n));
     }
@@ -176,10 +184,9 @@ final class CellPyramid {
         return border;
     }
 
-    /** From the eight cells of 8 blocks to two of 16 × 8 × 16, one over the other. */
-    private GasUnit flat() {
+    /** As {@link #keep}, for the two cells of 16 × 8 × 16 made of the eight of 8 blocks, one over the other. */
+    private void keepFlat() {
         int[] child = {0, 1, 2, 3, 4, 5, 6, 7};
-        byte[] out = new byte[8];
         for (int y = 0; y < 2; y++) {
             long[] layer = new long[8];
             boolean[] across = new boolean[24];
@@ -195,8 +202,14 @@ final class CellPyramid {
                 kept[i] = (keep >> i & 1) != 0;
                 if (kept[i]) most += layer[i];
             }
-            out[y * 4 + 3] = share(most, 2048L * GasShape.VOLUME);
+            nextBody[y] = most;
         }
+    }
+
+    private GasUnit flat() {
+        keepFlat();
+        byte[] out = new byte[8];
+        for (int y = 0; y < 2; y++) out[y * 4 + 3] = air(share(nextBody[y], 2048L * GasShape.VOLUME), true);
         for (int d = 0; d < 6; d++)
             for (int c = 0; c < 2; c++)
                 for (int k = 0; k < 256; k++) if (!kept[cell(d >> 1, c, k >> 7, k >> 3 & 1, 1)]) half[d][c << 8 | k] = 0;
@@ -204,6 +217,15 @@ final class CellPyramid {
         for (int k = 0; k < 256; k++) between += Integer.bitCount(half[3][k] & half[2][256 | k] & 0xFFFF);
         out[4 + 1] = share(between, 4096);
         return new GasUnit(out, null, false, border(2));
+    }
+
+    /**
+     * An air share with its lowest bit telling whether the cell is of the body its coarse cell keeps: odd if so, even for a room
+     * apart from it, whose cells take nothing from the coarse one.
+     */
+    static byte air(byte share, boolean kept) {
+        int v = share & 0xFF;
+        return v == 0 ? 0 : kept ? (byte) (v == 254 ? 253 : v | 1) : (byte) Math.max(2, v & ~1);
     }
 
     /** {@code part} of {@code whole} as a byte: 0 only for none, 255 only for all, so a crack never closes nor a wall fades. */

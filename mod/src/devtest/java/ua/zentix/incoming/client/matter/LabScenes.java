@@ -36,6 +36,33 @@ final class LabScenes {
         return w;
     }
 
+    /**
+     * A joiner against a client that saw the strike: {@code age=30,300}, {@code weapon}. The joiner's past runs on coarse cells in double
+     * steps, as {@code MatterGame} runs it; both are measured at each age.
+     */
+    static void late(File out, Map<String, String> set) throws Exception {
+        String weapon = set.getOrDefault("weapon", "shahed"); Ground ground = Ground.valueOf(set.getOrDefault("ground", "turf").toUpperCase(Locale.ROOT));
+        String[] ages = set.getOrDefault("age", "30").split(","); int coarse = (int) f(set, "finest", 2); float twice = f(set, "step", 2);
+        for (int kind = 0; kind < 2; kind++) {
+            if (set.containsKey("only") && f(set, "only", 0) != kind) continue;
+            MatterLab lab = new MatterLab(world("strike"), (int) f(set, "slots", 512), out); lab.world.ground = ground; MatterEngine e = lab.engine; MatterSource source = strike(weapon, ground);
+            e.law.windX = f(set, "wind", 3); e.law.windZ = 1; e.law.finest = kind == 0 ? 0 : coarse; e.eye(0, 6, -f(set, "dist", 90)); e.wave(source.wave(), 0, 0, 0, 5);
+            float dt = kind == 0 ? .05f : .05f * twice; long t0 = System.nanoTime();
+            for (String age : ages) {
+                while (e.time() < Float.parseFloat(age) - 1e-3) {
+                    List<Release> now = new ArrayList<>();
+                    for (Emitter m : source.emitters()) { Release r = Release.of(m, 0, 0, 0, e.time(), e.time() + dt); if (r != null) now.add(r); }
+                    e.step(dt, now);
+                }
+                double[] h = e.held(); double w = Math.max(h[0] + h[1], 1e-9), y = h[10] / w, x = h[11] / w, z = h[12] / w;
+                System.out.printf(Locale.ROOT, "%s at %s s: soot %.0f fine %.0f coarse %.1f; middle %.1f m high, %.1f/%.1f m off; spread up %.1f across %.1f m; heat %.0f; bricks %d; %.0f s%n", kind == 0 ? "live" : "joiner", age, h[0], h[1], h[2],
+                        y, x, z, Math.sqrt(Math.max(h[14] / w - y * y, 0)), Math.sqrt(Math.max(h[13] / w - x * x - z * z, 0)), h[3], e.bricksInUse(), (System.nanoTime() - t0) / 1e9);
+                float d = Math.max(90, (float) y * 2.5f); lab.frames = 8; lab.shoot(0, 6, -d, (float) x, (float) y * .8f, 0, 60); lab.save("late-" + weapon, ages.length);
+            }
+            e.close();
+        }
+    }
+
     /** Runs a scene; every shot is a picture, and a state to look at again with {@link #view}. */
     static void run(String scene, File out, Map<String, String> set) throws Exception {
         LabWorld w = world(scene); boolean house = scene.equals("house");
@@ -65,7 +92,7 @@ final class LabScenes {
             for (int k = 0; k < many; k++) {
                 float x = places[3 * k], z = places[3 * k + 1], born = places[3 * k + 2], age = e.time() - born;
                 if (age + dt <= 0 || age > source.end()) continue;
-                if (k > 0 && age < dt && source.wave() != null && f(set, "wave", 1) > 0) e.wave(source.wave(), x, z, born, 5 + k);
+                if (k > 0 && age < dt && source.wave() != null && f(set, "wave", 1) > 0) e.wave(source.wave(), x, z, e.time() - born, 5 + k);
                 for (Emitter m : source.emitters().subList((int) f(set, "e0", 0), (int) Math.min(f(set, "e1", 99), source.emitters().size()))) { Release r = Release.of(m, x, f(set, "hob", 0), z, Math.max(age, 0), age + dt); if (r != null) now.add(r); }
             }
             for (Release r : now) { given[0] += r.amounts().soot(); given[1] += r.amounts().fine(); given[2] += r.amounts().coarse(); given[3] += r.amounts().heat(); given[4] += r.amounts().mist(); given[5] += r.amounts().grains(); }

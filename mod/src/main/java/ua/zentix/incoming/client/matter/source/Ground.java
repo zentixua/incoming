@@ -43,10 +43,10 @@ public enum Ground {
         return !matter.loose && this != WATER;
     }
 
-    /** Surface under a nuclear wave: {@link #surface}, and for a town its paving with the debris dust. */
+    /** Surface under a nuclear wave: {@link #surface}, and for what is built its paving with the debris dust. */
     @Nullable
     DustModel.Surface nuclear() {
-        return this == TOWN ? DustModel.Surface.PAVED : surface;
+        return this == TOWN || this == BRICK || this == WOOD ? DustModel.Surface.PAVED : surface;
     }
 
     /** Dust of this ground, m² fine and coarse: snow's is white powder. */

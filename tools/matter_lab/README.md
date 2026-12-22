@@ -19,3 +19,16 @@ tools/matter_lab/run.sh house /tmp/out weapon=shahed ground=sand end=4     # clo
 ```
 A line every ten steps gives what the sources put in (soot, fine dust + the wave's, coarse + the wave's, heat) and what the engine
 holds. About half a minute of CPU for a second of a missile strike; keys: `angle` (cell seen from the eye, rad), `dist`, `up`, `fov`, `slots`, `wind`.
+
+## The engine itself
+`run.sh` runs the mod's engine and picture (devtest `MatterLab`, `LabScenes`) without the game; `NOBUILD=1` skips Gradle.
+```sh
+tools/matter_lab/run.sh strike /tmp/m end=9                          # or house; saves strike-<seconds>.state and pictures
+tools/matter_lab/run.sh view /tmp/v state=/tmp/m/strike-2.0.state view=near,mid,far,inside light=day,low,night,dull,back width=1280
+                       # house also room, pit, top; crop=30: field of view; frames=8; on=1.5: go on first; save=<file>
+                       # ball=x:y:z:radius:r:g:b: a fire among the matter. States of one call are of one scene
+tools/matter_lab/run.sh film /tmp/f state=… move=turn|walk|still     # frame by frame, how far from a 64-frame picture
+tools/matter_lab/run.sh film /tmp/f state=… live=1                   # 60 frames a second, the matter goes on
+tools/matter_lab/run.sh check /tmp/c state=… count=1                 # texture reads a node and a pixel
+tools/matter_lab/run.sh check /tmp/c state=…                         # matter with and without the detail, front volume against rays
+```

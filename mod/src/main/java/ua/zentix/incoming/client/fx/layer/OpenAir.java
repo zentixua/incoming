@@ -56,7 +56,7 @@ import java.util.Arrays;
  */
 public final class OpenAir {
     /** Window, blocks: horizontal and vertical (multiples of 16). */
-    static final int SIZE_XZ = 96, SIZE_Y = 64;
+    public static final int SIZE_XZ = 96, SIZE_Y = 64;
     private static final int SX = SIZE_XZ / 16, SY = SIZE_Y / 16;
     /** Sections refreshed per frame. */
     static final int REFRESH = 4;
@@ -110,7 +110,19 @@ public final class OpenAir {
      */
     private static WeakReference<ClientLevel> world = new WeakReference<>(null);
 
+    /** When the window was last brought to an eye, {@link System#nanoTime}. */
+    private static long updated;
+
     private OpenAir() {}
+
+    /**
+     * The window for the matter engine: its low corner in {@code low} (blocks of the world); the 3D texture, a world block at its
+     * coordinates modulo {@link #SIZE_XZ}, {@link #SIZE_Y}. 0: none, all air is outdoors. Kept by whichever pass of the frame comes first.
+     */
+    public static int around(ClientLevel level, Vec3 at, int[] low) {
+        if (!(ready && level == world.get() && at.equals(eye) && System.nanoTime() - updated < 4_000_000L) && !update(level, at)) return 0;
+        low[0] = x0; low[1] = y0; low[2] = z0; return texture;
+    }
 
     /**
      * Window around {@code eye} for this frame (new sections and {@link #REFRESH} in rotation). Called by the pall pass before
@@ -125,6 +137,7 @@ public final class OpenAir {
             world = new WeakReference<>(level);
         }
         OpenAir.eye = eye;
+        updated = System.nanoTime();
         int ex = (int) Math.floor(eye.x), ey = (int) Math.floor(eye.y), ez = (int) Math.floor(eye.z);
         x0 = start(ex, SIZE_XZ);
         y0 = start(ey, SIZE_Y);

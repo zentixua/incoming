@@ -409,6 +409,7 @@ public final class BlastEffects {
          * drops ({@code Fx.drop}) as loose clusters ({@link #SPLASH_RADIUS}), never smoke and never the bed's blocks.
          */
         void splash(ClientLevel level, double tntKg) {
+            if (ua.zentix.incoming.client.matter.MatterGame.ON) return;      // its thrown grains are these drops
             ua.zentix.incoming.client.fx.smoke.WaterBlast w = FarBlasts.water(level, pos, tntKg, FarBlasts.air(level, pos));
             if (w.height <= 0) return;
             int n = (int) Math.min(MAX_CLODS, Math.round(w.water / SPLASH_PER_KG * Fx.density(pos)));
