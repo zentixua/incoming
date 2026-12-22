@@ -399,6 +399,9 @@ On completion, exception, Ctrl+C or job TERM, no tagged processes remain."""
     # and under 6-core foreign load (A/B 25.10, scene 100, Photon). GPU-bound wait is buffer swap, outside
     # measurement. Caller environment override is not forwarded to the client
     env.pop("__GL_YIELD", None)
+    # diagnostics: extra JVM arguments for the client (laptop_job.sh forwards only INCOMING_* of the caller)
+    if os.environ.get("INCOMING_STAND_JVM"):
+        env["JDK_JAVA_OPTIONS"] = os.environ["INCOMING_STAND_JVM"]
     old = signal.signal(signal.SIGTERM, _term)
     hostf = proc = watch = None
 
