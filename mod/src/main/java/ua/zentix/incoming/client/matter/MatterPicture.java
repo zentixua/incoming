@@ -176,7 +176,7 @@ public final class MatterPicture {
         for (int k = 2; k >= 0; k--) {                          // the slow one first: the phases begin at it
             coords.i("WHAT", k); MatterGl.read(2, carried[k]); MatterGl.read(7, carried[2]); MatterGl.write(0, next, MatterGl.RGBA16F); e.over(coords, 2);
             // the step stays in the volume bricks are born into: copy back, never swap a final
-            GL43C.glCopyImageSubData(next, GL12C.GL_TEXTURE_3D, 0, 0, 0, 0, carried[k], GL12C.GL_TEXTURE_3D, 0, 0, 0, 0, e.ax * NODES, e.ay * NODES, e.az * NODES);
+            GL43C.glCopyImageSubData(next, GL12C.GL_TEXTURE_3D, 0, 0, 0, 0, carried[k], GL12C.GL_TEXTURE_3D, 0, 0, 0, 0, e.ax * NODES, e.ay * NODES, e.az * NODES); MatterGl.mark("copy");
         }
     }
 
@@ -194,6 +194,7 @@ public final class MatterPicture {
     public void shine(float sunX, float sunY, float sunZ, List<Ball> lights) {
         sun[0] = sunX; sun[1] = sunY; sun[2] = sunZ;
         if (e.total == 0) return;
+        MatterGl.mark(null);
         int n = ballCount = Math.min(lights.size(), 64); ByteBuffer b = BufferUtils.createByteBuffer(16 + n * 32); b.putInt(0, n); b.position(16);
         for (Ball l : lights.subList(0, n)) for (float f : new float[]{l.x, l.y, l.z, l.radius, l.r, l.g, l.b, 0}) b.putFloat(f);
         b.flip(); GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, balls); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, b);
@@ -237,7 +238,7 @@ public final class MatterPicture {
         float step = 2 * at[3] / SHADOW;
         for (float[] a : new float[][]{su, sv}) { float c = a[0] * at[0] + a[1] * at[1] + a[2] * at[2], d = Math.round(c / step) * step - c; for (int i = 0; i < 3; i++) at[i] += a[i] * d; }
         shade.use(); pages(shade); GL20C.glUniform4fv(shade.at("AT"), at); GL20C.glUniform3fv(shade.at("SUN"), sun); GL20C.glUniform3fv(shade.at("SU"), su); GL20C.glUniform3fv(shade.at("SV"), sv); shade.f("SIZE", SHADOW);
-        MatterGl.read(2, e.m); MatterGl.read(3, e.n); image(0, shadowMap, GL30C.GL_RGBA16F); GL43C.glDispatchCompute(SHADOW / 8, SHADOW / 8, 1); MatterGl.barrier();
+        MatterGl.read(2, e.m); MatterGl.read(3, e.n); image(0, shadowMap, GL30C.GL_RGBA16F); GL43C.glDispatchCompute(SHADOW / 8, SHADOW / 8, 1); MatterGl.barrier(); MatterGl.mark("shade");
     }
 
     private static void image(int unit, int texture, int format) { GL42C.glBindImageTexture(unit, texture, 0, false, 0, GL15C.GL_WRITE_ONLY, format); }
@@ -255,7 +256,7 @@ public final class MatterPicture {
 
     /** Draws the matter in front of the world. */
     public void draw(View v, Behind behind, Screen s) {
-        int distance = behind.distance;
+        int distance = behind.distance; MatterGl.mark(null);
         buffers();
         for (MatterGl.Program q : new MatterGl.Program[]{march, front}) {
             boolean f = q == front; int w = f ? s.frontW() : s.halfW, h = f ? s.frontH() : s.halfH;
@@ -269,19 +270,19 @@ public final class MatterPicture {
             q.f("DETAIL", detail); GL20C.glUniform2f(q.at("LIFE"), e.time / PHASE, 0);
             if (f) { MatterGl.write(0, s.front, GL30C.GL_RGBA16F); GL43C.glDispatchCompute((w + 3) / 4, (h + 3) / 4, 1); }
             else { image(0, s.now, GL30C.GL_RGBA16F); image(1, s.aux, GL30C.GL_RGBA16F); GL20C.glUniform2i(q.at("HALF"), sparse && keep > 1 ? 1 : 0, v.frame & 1); GL43C.glDispatchCompute((w / (sparse && keep > 1 ? 2 : 1) + 8) / 8, (h + 7) / 8, 1); }
-            MatterGl.barrier();
+            MatterGl.barrier(); MatterGl.mark(f ? "front" : "march");
         }
         int was = s.turn, is = s.turn ^= 1;
         resolve.use(); GL20C.glUniformMatrix4fv(resolve.at("RAYS"), false, v.rays); resolve.f4("PIX", s.halfW, s.halfH, 0, 0); resolve.f("KEEP", s.fresh || v.before == null ? 1 : keep); s.fresh = false;
         tex(0, s.now); tex(1, s.aux); tex(2, s.past[was]); tex(3, s.pastAux[was]); image(0, s.past[is], GL30C.GL_RGBA16F); image(1, s.pastAux[is], GL30C.GL_RGBA16F);
         tex(4, distance); GL20C.glUniform2i(resolve.at("HALF"), sparse && keep > 1 ? 1 : 0, v.frame & 1);
-        GL43C.glDispatchCompute((s.halfW + 7) / 8, (s.halfH + 7) / 8, 1); MatterGl.barrier();
+        GL43C.glDispatchCompute((s.halfW + 7) / 8, (s.halfH + 7) / 8, 1); MatterGl.barrier(); MatterGl.mark("resolve");
         composite.use(); composite.f4("PIX", s.width, s.height, 0, 0); composite.f3("EYE", v.eyeX, v.eyeY, v.eyeZ); GL20C.glUniformMatrix4fv(composite.at("RAYS"), false, v.rays);
         GL20C.glUniform4fv(composite.at("AT"), at); GL20C.glUniform3fv(composite.at("SUN"), sun); GL20C.glUniform3fv(composite.at("SU"), su); GL20C.glUniform3fv(composite.at("SV"), sv); composite.f("SUNSHARE", sunShare); composite.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
         tex(0, distance); tex(1, s.past[is]); tex(2, s.pastAux[is]); tex(3, shadowMap); tex(4, behind.glass); tex(5, behind.near); tex(6, behind.world); MatterGl.read(7, s.front);
         Open o = behind.open; composite.f4("OPENAT", o == null ? 0 : o.x, o == null ? 0 : o.y, o == null ? 0 : o.z, o == null ? 0 : 1);
         if (o != null) { composite.f3("OPENWRAP", o.wx, o.wy, o.wz); composite.f("DAY", o.day); MatterGl.read(8, o.texture); }
         composite.i("MatterFront", 7); GL20C.glUniform3i(composite.at("MODE"), behind.glass != 0 && behind.near != 0 ? 1 : 0, behind.world != 0 ? 1 : 0, behind.among != 0 ? 1 : 0); tex(9, behind.among); if (behind.among != 0) GL20C.glUniform4fv(composite.at("PLACES"), behind.places); image(2, s.others, GL30C.GL_RGBA16F); image(0, s.picture, GL30C.GL_RGBA16F); image(1, s.shadow, GL30C.GL_R8);
-        GL43C.glDispatchCompute((s.width + 7) / 8, (s.height + 7) / 8, 1); MatterGl.barrier();
+        GL43C.glDispatchCompute((s.width + 7) / 8, (s.height + 7) / 8, 1); MatterGl.barrier(); MatterGl.mark("composite");
     }
 }

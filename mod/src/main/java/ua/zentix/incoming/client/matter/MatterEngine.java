@@ -73,7 +73,7 @@ public final class MatterEngine {
     private final ByteBuffer open = BufferUtils.createByteBuffer(PAD * PAD * PAD * 4);
     private final List<Reading> readings = new ArrayList<>();
     private final List<Integer> idleBuffers = new ArrayList<>();
-    private int steps;
+    int steps;
     float time;
     final int[] low = new int[3 * MatterGrid.LEVELS];
     private float eyeX, eyeY, eyeZ;
@@ -153,7 +153,7 @@ public final class MatterEngine {
     public void eye(float x, float y, float z) { eyeX = x; eyeY = y; eyeZ = z; }
 
     /** How much coarser than {@link Law#angle} everything is kept, so that the bricks suffice; finer while a few clouds leave most of them unused. */
-    private float tight = 1;
+    float tight = 1;
 
     private void budget() {
         float free = (float) grid.freeSlots() / grid.slots;
@@ -243,7 +243,7 @@ public final class MatterEngine {
         while (work.size() > left) {
             GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 0, bricks); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, lists);
             GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 2, sources); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, sums);
-            MatterGl.read(1, a); work.poll().run();
+            MatterGl.read(1, a); MatterGl.mark(null); work.poll().run();
         }
     }
 
@@ -321,43 +321,40 @@ public final class MatterEngine {
 
     /** Coarse to fine: each level starts from the pressure of the one above and only has to find its own detail. */
     private void pressure() {
-        long t0 = 0; if (cost != null) { GL11C.glFinish(); t0 = System.nanoTime(); }
         for (int l = MatterGrid.LEVELS - 1; l >= 0; l--) {
             if (count[l] == 0) continue;
             boolean root = l == MatterGrid.LEVELS - 1;
             pInit.use(); pInit.i("OFS", offset[l]); pInit.i("DETAIL", 1); MatterGl.read(0, p); MatterGl.write(0, p, MatterGl.R32F);
-            GL43C.glDispatchCompute(count[l] * 27, 1, 1); MatterGl.barrier();
+            GL43C.glDispatchCompute(count[l] * 27, 1, 1); MatterGl.barrier(); MatterGl.mark("p_init");
             smooth.use(); smooth.i("OFS", offset[l]); MatterGl.read(0, u); MatterGl.write(0, p, MatterGl.R32F);
             int n = root ? 12 : law.sweeps;
             for (int k = 0; k < 2 * n; k++) {
                 smooth.i("COL", k & 1); smooth.f("OM", k < 2 || k >= 2 * n - 2 ? 1 : law.over);
                 GL43C.glDispatchCompute(count[l] * 8, 1, 1); MatterGl.barrier();
             }
-            project.use(); project.i("OFS", offset[l]); MatterGl.read(2, p); MatterGl.write(0, u, MatterGl.RGBA16F);
+            MatterGl.mark("smooth"); project.use(); project.i("OFS", offset[l]); MatterGl.read(2, p); MatterGl.write(0, u, MatterGl.RGBA16F);
             GL43C.glDispatchCompute(count[l] * 8, 1, 1); MatterGl.barrier();
-            apron.use(); apron.i("OFS", offset[l]); apron.i("WHAT", 2); MatterGl.read(0, u); MatterGl.read(2, p); MatterGl.write(0, u, MatterGl.RGBA16F);
-            GL43C.glDispatchCompute(count[l] * 31, 1, 1); MatterGl.barrier();
+            MatterGl.mark("project"); apron.use(); apron.i("OFS", offset[l]); apron.i("WHAT", 2); MatterGl.read(0, u); MatterGl.read(2, p); MatterGl.write(0, u, MatterGl.RGBA16F);
+            GL43C.glDispatchCompute(count[l] * 31, 1, 1); MatterGl.barrier(); MatterGl.mark("p_apron");
         }
         pInit.use(); pInit.i("DETAIL", 0); MatterGl.read(0, p); MatterGl.write(0, p, MatterGl.R32F);
         for (int l = 0; l < MatterGrid.LEVELS; l++) if (count[l] > 0) { pInit.i("OFS", offset[l]); GL43C.glDispatchCompute(count[l] * 27, 1, 1); MatterGl.barrier(); }
-        if (cost != null) { GL11C.glFinish(); cost.merge("pressure", (System.nanoTime() - t0) / 1e6, Double::sum); }
+        MatterGl.mark("p_init");
     }
 
-    /** Checks: milliseconds by pass, waiting for each; null off. */
-    public java.util.Map<String, Double> cost;
-
     void over(MatterGl.Program q, int groups) {
-        if (cost != null) { GL11C.glFinish(); long t = System.nanoTime(); q.i("OFS", 0); GL43C.glDispatchCompute(total * groups, 1, 1); MatterGl.barrier(); GL11C.glFinish(); cost.merge(q.name, (System.nanoTime() - t) / 1e6, Double::sum); return; }
-        q.i("OFS", 0); GL43C.glDispatchCompute(total * groups, 1, 1); MatterGl.barrier(); }
+        q.i("OFS", 0); GL43C.glDispatchCompute(total * groups, 1, 1); MatterGl.barrier(); MatterGl.mark(q.name); }
 
     private void average(int t, int what) {
         restrict.use(); restrict.i("WHAT", what); MatterGl.read(0, t); MatterGl.write(0, t, MatterGl.RGBA16F);
         for (int l = 1; l < MatterGrid.LEVELS; l++) if (count[l] > 0) { restrict.i("OFS", offset[l]); GL43C.glDispatchCompute(count[l] * 8, 1, 1); MatterGl.barrier(); }
+        MatterGl.mark("average");
     }
 
     private void aprons(int t, int what) {
         apron.use(); apron.i("WHAT", what); MatterGl.read(0, t); MatterGl.write(0, t, MatterGl.RGBA16F);
         for (int l = MatterGrid.LEVELS - 1; l >= 0; l--) if (count[l] > 0) { apron.i("OFS", offset[l]); GL43C.glDispatchCompute(count[l] * 31, 1, 1); MatterGl.barrier(); }
+        MatterGl.mark("apron");
     }
 
     private void frame(float dt) { for (MatterGl.Program q : all) air(q, dt); }
@@ -414,6 +411,7 @@ public final class MatterEngine {
             GL43C.glDispatchCompute(n * 27, 1, 1); MatterGl.barrier();
             picture.born(n);
         }
+        MatterGl.mark("birth");
         grid.settle();
     }
 

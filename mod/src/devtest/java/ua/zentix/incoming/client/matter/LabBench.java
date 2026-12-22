@@ -1,0 +1,108 @@
+package ua.zentix.incoming.client.matter;
+
+import org.lwjgl.opengl.GL11C;
+import org.lwjgl.opengl.GL12C;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.nio.FloatBuffer;
+import java.nio.channels.Channels;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * What the engine costs the card and whether a change of its shaders kept the solution, from saved states: before and after start at
+ * the same bricks. {@code state=a.state view=near}: the picture's time by pass over {@code frames=60}, then the step's over
+ * {@code steps=20}, with the settings of the run that saved the state for what its strikes still give. {@code keep=dir} writes the solution
+ * after the first and the last step and the picture; {@code against=dir} says how far this one is from those.
+ */
+final class LabBench {
+    private LabBench() {}
+
+    static String line(String head, Map<String, Double> ms, double n) {
+        StringBuilder b = new StringBuilder(head); double all = 0; for (double v : ms.values()) all += v / n;
+        b.append(String.format(Locale.ROOT, " %.2f =", all)); ms.forEach((k, v) -> b.append(String.format(Locale.ROOT, " %s %.2f", k, v / n))); return b.toString();
+    }
+
+    static void run(File out, Map<String, String> set) throws Exception {
+        File file = new File(set.get("state")); LabState.Head h = LabState.head(file); LabWorld w = LabScenes.world(h.scene());
+        MatterLab lab = new MatterLab(w, h.slots(), out); MatterEngine e = lab.engine; String name = file.getName().replace(".state", "") + "-";
+        lab.width = (int) LabScenes.f(set, "width", 2560); lab.height = lab.width * 9 / 16; float dt = LabScenes.f(set, "dt", .05f);
+        LabState.load(e, file); e.law.windX = LabScenes.f(set, "wind", 3); e.law.windZ = 1; e.law.angle = LabScenes.f(set, "angle", .011f);
+        LabStrikes strikes = new LabStrikes(set, w, false); strikes.begin(e);
+        MatterGl.Watch watch = MatterGl.watch = new MatterGl.Watch();
+        for (String v : set.getOrDefault("view", "near").split(",")) {
+            float[] c = LabScenes.camera(h.scene(), v, 0); e.eye(c[0], c[1], c[2]); int frames = (int) LabScenes.f(set, "frames", 60);
+            String move = set.getOrDefault("move", "still"); lab.screen().forget();
+            for (int k = 0; k < 20; k++) lab.frame(at(c, move, k - 20), k == 0 ? null : at(c, move, k - 21), k, 1 / 60f, false);
+            watch.sum(); for (int k = 0; k < frames; k++) lab.frame(at(c, move, k), at(c, move, k - 1), 20 + k, 1 / 60f, false);
+            System.out.println(line("picture " + name + v + " " + move + " bricks=" + e.bricksInUse() + " ms:", watch.sum(), frames));
+            if (frames > 0) picture(lab, c, out, name + v, set);
+        }
+        int steps = (int) LabScenes.f(set, "steps", 20); List<Double> each = new ArrayList<>(); Map<String, Double> all = new java.util.TreeMap<>(); double cpu = 0; int parts = 0;
+        for (int k = 0; k < steps; k++) {
+            GL11C.glFinish(); long t0 = System.nanoTime(); int was = e.steps;
+            e.step(dt, strikes.now(e, dt)); cpu += (System.nanoTime() - t0) / 1e6; e.picture.shine(lab.light.to[0], lab.light.to[1], lab.light.to[2], List.of()); parts += e.steps - was;
+            Map<String, Double> ms = watch.sum(); each.add(ms.values().stream().mapToDouble(Double::doubleValue).sum()); ms.forEach((p, x) -> all.merge(p, x, Double::sum));
+            if (k == 0 || k == steps - 1) solution(e, name + (k + 1), set);
+        }
+        if (steps == 0) return;
+        List<Double> sorted = new ArrayList<>(each); Collections.sort(sorted);
+        System.out.println(line("step " + name + " bricks=" + e.bricksInUse() + java.util.Arrays.toString(e.bricksByLevel()) + " ms:", all, steps));
+        System.out.printf(Locale.ROOT, "step %s median %.2f worst %.2f ms, %.1f parts, calls %.2f ms on the CPU (it waits for the reading)%n", name, sorted.get(steps / 2), sorted.get(steps - 1), (double) parts / steps, cpu / steps);
+        lab.log(name);
+    }
+
+    private static float[] at(float[] c, String move, int k) {
+        float[] r = c.clone(); if (move.equals("still")) return r;
+        double a = k / 60., dx = c[3] - c[0], dz = c[5] - c[2];                      // a radian a second
+        r[3] = (float) (c[0] + dx * Math.cos(a) - dz * Math.sin(a)); r[5] = (float) (c[2] + dx * Math.sin(a) + dz * Math.cos(a)); return r;
+    }
+
+    private static void picture(MatterLab lab, float[] c, File out, String name, Map<String, String> set) throws Exception {
+        MatterGl.Watch w = MatterGl.watch; MatterGl.watch = null; lab.screen().forget(); BufferedImage i = null;
+        for (int k = 0; k < 32; k++) i = lab.frame(c, k == 0 ? null : c, k, 0, k == 31);
+        MatterGl.watch = w; ImageIO.write(i, "png", new File(out, name + ".png"));
+        if (set.containsKey("against")) System.out.printf(Locale.ROOT, "picture %s: %.3f of 255 from the one before%n", name, LabScenes.apart(i, ImageIO.read(new File(set.get("against"), name + ".png"))));
+        if (set.containsKey("keep")) ImageIO.write(i, "png", new File(set.get("keep"), name + ".png"));
+    }
+
+    /** The volumes of the solution, brick by brick, their aprons left out: keeps them or compares. */
+    private static void solution(MatterEngine e, String name, Map<String, String> set) throws IOException {
+        if (!set.containsKey("keep") && !set.containsKey("against")) return;
+        int x = e.ax * MatterEngine.PAD, y = e.ay * MatterEngine.PAD, z = e.az * MatterEngine.PAD, n = x * y * z * 4;
+        FloatBuffer all = org.lwjgl.system.MemoryUtil.memAllocFloat(n); java.nio.ByteBuffer raw = org.lwjgl.system.MemoryUtil.memByteBuffer(all).order(java.nio.ByteOrder.nativeOrder()), was = null;
+        String[] what = {"matter", "grains", "velocity"}; int[] of = {e.m, e.n, e.u};
+        for (int v = 0; v < 3; v++) {
+            GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, of[v]); GL11C.glGetTexImage(GL12C.GL_TEXTURE_3D, 0, GL11C.GL_RGBA, GL11C.GL_FLOAT, all);
+            if (set.containsKey("keep")) try (var o = new FileOutputStream(new File(set.get("keep"), name + "-" + what[v] + ".raw"))) { DataOutputStream d = new DataOutputStream(o); for (Brick b : e.grid.at) d.writeInt(b == null ? -1 : b.level); d.flush(); var ch = o.getChannel(); raw.clear(); while (raw.hasRemaining()) ch.write(raw); }
+            if (!set.containsKey("against")) continue;
+            if (was == null) was = org.lwjgl.system.MemoryUtil.memAlloc(n * 4);
+            int[] level = new int[e.grid.slots];
+            try (var i = new FileInputStream(new File(set.get("against"), name + "-" + what[v] + ".raw"))) { byte[] head = i.readNBytes(4 * level.length); DataInputStream d = new DataInputStream(new java.io.ByteArrayInputStream(head)); for (int k = 0; k < level.length; k++) level[k] = d.readInt(); was.clear(); var ch = Channels.newChannel(i); while (was.hasRemaining() && ch.read(was) >= 0) ; }
+            FloatBuffer old = was.clear().order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer(); double[] sq = new double[4], own = new double[4], most = new double[4], sum = new double[4], sum0 = new double[4]; int other = 0;
+            for (int s = 0; s < level.length; s++) {
+                Brick b = e.grid.at[s]; if ((b == null ? -1 : b.level) != level[s]) { other++; continue; }
+                if (b == null) continue;
+                double cell = MatterGrid.ACROSS[b.level] * MatterGrid.ACROSS[b.level] * MatterGrid.UP[b.level];
+                for (int c = 0; c < 4096; c++) {
+                    int at = 4 * (s % e.ax * 18 + 1 + (c & 15) + x * (s / e.ax % e.ay * 18 + 1 + (c >> 4 & 15) + y * (s / (e.ax * e.ay) * 18 + 1 + (c >> 8))));
+                    for (int k = 0; k < 4; k++) { double p = all.get(at + k), q = old.get(at + k); sq[k] += (p - q) * (p - q); own[k] += q * q; most[k] = Math.max(most[k], Math.abs(p - q)); if (b.kids == 0) { sum[k] += p * cell; sum0[k] += q * cell; } }
+                }
+            }
+            StringBuilder l = new StringBuilder(String.format(Locale.ROOT, "%s %s: %d bricks differ; off by, of its own size | at most | sum now/before:", name, what[v], other));
+            for (int k = 0; k < 4; k++) l.append(String.format(Locale.ROOT, "  %.2e | %.3g | %.5f", Math.sqrt(sq[k] / Math.max(own[k], 1e-30)), most[k], sum[k] / (Math.abs(sum0[k]) < 1e-30 ? 1 : sum0[k])));
+            System.out.println(l);
+        }
+        org.lwjgl.system.MemoryUtil.memFree(all); if (was != null) org.lwjgl.system.MemoryUtil.memFree(was);
+    }
+}
