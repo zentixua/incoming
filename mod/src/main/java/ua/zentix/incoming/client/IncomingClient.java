@@ -561,12 +561,12 @@ public final class IncomingClient {
 
         @Override
         public void nukeMaterialSources(S2C.NukeMaterialSources p) {
-            ua.zentix.incoming.client.nuclear.ClientNuclear.materialSources(p);
+            // the matter engine reads the ground it is in; nothing on the client asks for the server's map
         }
 
         @Override
         public void nukeMaterial(S2C.NukeMaterial p) {
-            ClientNuclear.material(p);
+            // see nukeMaterialSources
         }
 
         @Override

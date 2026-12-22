@@ -657,8 +657,8 @@ final class Sandbox {
                 placeCamera();
                 finish("ok");
             }
-            case DW -> {
-                DustWallSteps.apply(c.args().getFirst());
+            case DIAG -> {
+                PallSteps.apply(c.args().getFirst());
                 finish("ok");
             }
             case HUD -> {

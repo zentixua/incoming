@@ -47,7 +47,7 @@ uniform float FxProbes;
 
 uniform mat4 ModelViewMat;
 uniform mat4 ProjMat;
-// pall, dust wall and mushrooms of the frame — pall_front.glsl; fire storm: the fire maps of the slots and fire slots
+// pall and mushrooms of the frame — pall_front.glsl; fire storm: the fire maps of the slots and fire slots
 // (pall.glsl) — light
 // of fires from below on the layer's smoke and dust
 uniform sampler2D Sampler7;
@@ -131,10 +131,10 @@ float pall(vec3 p) {
     float len = length(p);
     if (PallAmbient.w < 0.5 || len < 1e-3) return 1.0;
     vec3 dir = p / len;
-    // strike smoke: fx.fsh heroFront; the grid cells' mean only as the diagnostic DustWallDiag.heroFront 0
+    // strike smoke: fx.fsh heroFront; the grid cells' mean only as the diagnostic PallDiag.heroFront 0
     float heroes = 1.0;
     if (HeroFrontF.w > 1.5) heroes = heroFrontThrough(p);
-    return pallThrough(Sampler1, dir, len) * mushTransmit(Sampler11, dir, len, 6) * heroes;
+    return pallThrough(dir, len) * mushTransmit(Sampler11, dir, len, 6) * heroes;
 }
 
 void main() {

@@ -47,10 +47,8 @@ steps: skill `release`. Client runs: skill `client-runs`; rigs, laptop jobs, GPU
   16 samplers per stage: macOS has exactly 16), `ribbon_noise_gl.py` (fixture written by `RibbonFixtureTest` with
   `INCOMING_RECORD=1`), `heat_shimmer_gl.py`, `mushroom_stem_floor_gl.py`, `hero_front_gl.py`, `pall_resolve_gl.py`,
   `hero_grid_gl.py`.
-- `dust_wall_gl.py`: run on dust wall shader changes; it runs `dust_wall_contract_gl.py` (cases `motion`, `edge`,
-  `skin`), `wall_layer_identity.py`, `pall_single_gl.py`, `dust_wall_split_probe.py` with the knot probes,
-  `pall_froxel_sum_gl.py`, `mushroom_stem_floor_gl.py` and `nuclear_volume_warmup_gl.py` staged. `dust_wall_ray_cost.py`
-  times the ray pass.
+- `pall_froxel_sum_gl.py`, `pall_froxel_tile_change_probe.py`, `nuclear_volume_warmup_gl.py`: run on changes to the pall's
+  near volume or its warm-up (`pall_harness.py` is their shared setup).
 - `see_through_check.sh`: run on changes to the effects layer's depth or composites (`SceneDepth`, `SeeThrough`,
   `fx_depth`, `see.glsl`); frames scored by `see_through.py`; `see_through_gl.py` the same shaders without a game.
 - `look_gate/run.sh <name> <tree> [scenes]`: picture-and-sound gate under Iris with the whole build, for a final check

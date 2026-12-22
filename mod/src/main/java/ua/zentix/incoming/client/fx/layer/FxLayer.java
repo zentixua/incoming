@@ -153,25 +153,6 @@ public final class FxLayer {
             Incoming.LOG.error("Volume screen grid shader failed to load: every volume is marched per pixel", ex);
         }
         try {
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_pall_single"), DefaultVertexFormat.POSITION), s -> {
-                // ShaderInstance logs a link failure and still returns a program.
-                PallPass.singleMarch = GlStateManager.glGetProgrami(s.getId(), GL20.GL_LINK_STATUS) != 0 ? s : null;
-            });
-        } catch (IOException ex) {
-            PallPass.singleMarch = null;
-            Incoming.LOG.warn("Single-burst pall shader unavailable; using the full ray shader", ex);
-        }
-        try {
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_dustwall"), DefaultVertexFormat.POSITION), s -> DustWallPass.march = s);
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_dustwall_resolve"), DefaultVertexFormat.POSITION), s -> DustWallPass.resolve = s);
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_dustwall_pack"), DefaultVertexFormat.POSITION), s -> DustWallPass.pack = s);
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_dustwall_limit"), DefaultVertexFormat.POSITION), s -> DustWallPass.limit = s);
-            DustWallPass.reset();
-        } catch (IOException ex) {
-            DustWallPass.march = DustWallPass.resolve = DustWallPass.pack = null;
-            Incoming.LOG.error("Nuclear dust wall shaders failed to load: the pall draws the young wall", ex);
-        }
-        try {
             e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_pall_foot"), DefaultVertexFormat.POSITION), s -> PallPass.footLighting = s);
         } catch (IOException ex) {
             PallPass.footLighting = null;
@@ -245,10 +226,6 @@ public final class FxLayer {
             PallPass.second();
             GPU.second();
             HEAT.second();
-            DustWallPass.GPU.second();
-            DustWallPass.GPU_MARCH.second();
-            DustWallPass.GPU_PACK.second();
-            DustWallPass.GPU_RESOLVE.second();
             FxBloom.second();
             LayerTimes.second();
             frameNanos = frameMax = cleanMax = cleanCpu = 0;
@@ -390,7 +367,6 @@ public final class FxLayer {
         lastQuads = QUADS.size();
         if (QUADS.size() == 0 && pall == null && !WaterDecal.active() && !hot && !MatterPass.wants()) {
             PallPass.reset();
-            DustWallPass.idle();
             SeeThrough.drew(false);
             return;
         }
@@ -416,10 +392,7 @@ public final class FxLayer {
             // pall — before the quads: they lie on it with their own share of pall in front of them (fx.vsh)
             boolean pallDrawn = pall != null && scene >= 0 && PallPass.draw(pall, scene, VIEW, e.getProjectionMatrix(), view.camera(),
                     FOG.haze(view.range(), HAZE)) && pall != PallPass.warmupFrame();
-            if (!pallDrawn) {
-                PallPass.reset();
-                DustWallPass.idle();
-            }
+            if (!pallDrawn) PallPass.reset();
             PallPass.Frame front = pallDrawn ? pall : PallPass.empty();
             LayerTimes.mark(LayerTimes.Pass.PALL);
             // light on the world and shimmer — on the pall frame, before the quads: the layer's smoke and fire lie over
@@ -430,7 +403,7 @@ public final class FxLayer {
                 HEAT.end(timedHeat);
             }
             LayerTimes.mark(LayerTimes.Pass.HEAT);
-            // matter engine (off by default): over the frame, under the quads
+            // matter engine: over the frame, under the quads
             if (MatterPass.wants()) MatterPass.draw(level, scene, SceneDepth.see() ? SceneDepth.glass() : 0, pallDrawn ? PallPass.frame() : 0, VIEW_PROJECTION, view.camera(), view.partial(), view.exposure(), FOG.color, FOG.thick(view.world()));
             // probes — after the pall: its pass lays down the frame's maps and mushroom table, and the probe takes pall
             // and mushroom transmittance
@@ -446,8 +419,7 @@ public final class FxLayer {
             int fire0 = pallDrawn ? PallPass.fireMap(0) : -1, fire1 = pallDrawn ? PallPass.fireMap(1) : -1;
             RenderSystem.setShaderTexture(7, fire0 >= 0 ? fire0 : atlas);
             RenderSystem.setShaderTexture(8, fire1 >= 0 ? fire1 : atlas);
-            // pall, dust wall and mushrooms in front of the quad (pall_front.glsl): table, terrain and water maps,
-            // frame mushrooms
+            // pall and mushrooms in front of the quad (pall_front.glsl): terrain and water maps, frame mushrooms
             PallPass.bindFront(s, front, pallDrawn, atlas);
             SceneDepth.bindSee(s);
             MatterPass.bindFront(s);
@@ -565,8 +537,8 @@ public final class FxLayer {
      */
     public static String describeTiming() {
         return String.format(Locale.ROOT, "quads %d, %.3f ms (longest in the second %.3f; without GC %.3f, CPU %.3f; frames with GC %d), "
-                + "GPU %.3f ms (longest %.3f, %d frames; dust wall %.3f, longest %.3f, %d frames; heat pass %.3f, longest %.3f, %d frames — %s; %s), depth: %s; %s", lastQuads, lastMean, lastMax,
-                lastClean, Math.max(0, lastCleanCpu), lastCollected, GPU.lastMean, GPU.lastMax, GPU.lastFrames, DustWallPass.GPU.lastMean, DustWallPass.GPU.lastMax, DustWallPass.GPU.lastFrames, HEAT.lastMean, HEAT.lastMax,
+                + "GPU %.3f ms (longest %.3f, %d frames; heat pass %.3f, longest %.3f, %d frames — %s; %s), depth: %s; %s", lastQuads, lastMean, lastMax,
+                lastClean, Math.max(0, lastCleanCpu), lastCollected, GPU.lastMean, GPU.lastMax, GPU.lastFrames, HEAT.lastMean, HEAT.lastMax,
                 HEAT.lastFrames, HeatPass.describe(), FxBloom.describe(), SceneDepth.describe(), LayerTimes.describe() + "; " + HalfPass.describe());
     }
 

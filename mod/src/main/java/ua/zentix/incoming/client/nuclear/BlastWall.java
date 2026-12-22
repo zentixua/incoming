@@ -23,13 +23,13 @@ import ua.zentix.incoming.util.Air;
  * ground density peaks in the front part of the wedge ({@link #shape}: 2.6 times denser than at its end one tenth into it with
  * steady lofting; saltation still develops right behind the front, {@link #develop}, so for 15 kt 4 s after the burst — 1.4 times at a
  * third), while the column above ground grows rearward. Over hard ground (rock, roofs, roads, snow) only debris dust rises
- * ({@link #pavedShare}, the pall map's hard share): the foot follows the terrain instead of an even ring. Behind the wedge, dust remains as a pall layer (its table holds the same dust,
+ * ({@link #pavedShare}, the pall map's hard share): the foot follows the terrain instead of an even ring. Behind the wedge, dust remains as a pall layer (the same dust,
  * {@link PallField}): the head hands over across half a wedge length ({@link #handoff}). Where wind no longer lofts dust,
  * edge density vanishes and the head fades, separating from the front — dust remains in place (MET: "stopped moving along the ground at
  * 945 m").
  * <p>
  * The head's laws ({@link #slot}, {@link #sigma}, {@link #tau}) serve the camera: dust at the eye, sound muffling and the camera's dust
- * ({@code NukePall}); the ground dust on screen is the dust pass's ({@code DustWallPass}), and the pall pass draws only the Wilson cloud
+ * ({@code NukePall}); the ground dust on screen is the matter engine's ({@code matter/source/GroundWave}), and the pall pass draws only the Wilson cloud
  * of {@link #slot}. Layer eddies — noise in dust coordinates ({@link #carried}): billows form where the front tore dust from the ground and
  * stay there, shifted by wind behind the front by its phase displacement (tens of meters), while the front moves on. Relative to the front,
  * edge dust moves up and backward — the roller rolls this way. Model meters and seconds; world conversion through {@link Detonation#blocks}.

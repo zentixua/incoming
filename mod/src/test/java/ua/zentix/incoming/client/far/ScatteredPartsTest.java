@@ -4,14 +4,11 @@ import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.client.fx.smoke.Puffs;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
-
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * A scattered source marks each of its parts ({@code Sink.part}) in its own emission, or the matter rows draw the whole source
- * as one capsule: the flash's smoke ({@code Puffs.spread}) and the breach streaks ({@code BlastDust.emit}). Review of A5, serious 1.
+ * as one capsule: the flash's smoke ({@code Puffs.spread}). Review of A5, serious 1.
  */
 class ScatteredPartsTest {
     /** 40 flash-smoke puffs 30 m apart over a city: 40 capsules, one each (one part would be a single 600 m blob). */
@@ -24,12 +21,5 @@ class ScatteredPartsTest {
         smoke.emit(0.05, c);
         assertTrue(c.n >= smoke.size(), "clumps captured: " + c.n);
         assertEquals(smoke.size(), c.parts, "each flash-smoke puff its own capsule (parts captured: " + c.parts + ")");
-    }
-
-    /** The breach streaks' emission marks a part per streak (source check: BlastDust needs a live detonation to run). */
-    @Test
-    void breachStreaksMarkTheirParts() throws Exception {
-        String src = Files.readString(Path.of("src/main/java/ua/zentix/incoming/client/nuclear/BlastDust.java"));
-        assertTrue(src.contains("out.part()"), "BlastDust.emit never calls out.part(): 256 streaks over a city become one capsule");
     }
 }

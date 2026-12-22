@@ -18,7 +18,6 @@ import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.far.FarView;
 import ua.zentix.incoming.client.far.Sight;
 import ua.zentix.incoming.client.fx.layer.PallPass;
-import ua.zentix.incoming.client.matter.MatterGame;
 import ua.zentix.incoming.client.sound.SoundFilters;
 import ua.zentix.incoming.nuclear.Detonation;
 
@@ -28,7 +27,7 @@ import java.util.List;
 
 /**
  * Client pall after the shock wave ({@link PallField}): what the effects layer renders ({@link #frame} — up to two most
- * noticeable detonations, table and frame light for {@link PallPass}, with frame mushrooms in the same rays, {@link MushroomField}),
+ * noticeable detonations and frame light for {@link PallPass}, with frame mushrooms in the same rays, {@link MushroomField}),
  * and what pall does at the camera — muffles sound ({@link #muffle}) and sheds ash ({@link NukeAsh}). No separate packet:
  * the field follows the detonation model.
  */
@@ -39,18 +38,7 @@ public final class NukePall {
     static final double MUFFLE_PER_SIGMA = 25;
 
     private static final PallPass.Frame FRAME = new PallPass.Frame();
-    private static final float[] ROW = new float[PallField.ROWS * PallPass.WIDTH * 4];
     private static final double[] DRIFT = new double[2];
-    /** Ground box of the drawn smoke parcels around ground zero ({@link PallField#hazeBounds}). */
-    private static final double[] BAND = new double[4];
-    /**
-     * Smoke parcels are marched no farther from the eye than this many optical depths of the frame's air: behind it a tenth of a
-     * percent of their light reaches the eye ({@code pallAir}), and a box over the whole band (up to ~100 km) would spread the
-     * ray's steps thin over the near haze.
-     */
-    static final double AIR_DEPTH = 6.9;
-    /** {@link #AIR_DEPTH} in blocks this frame (clear air: 35 km). */
-    private static double airReach = 1e9;
     private static final Vector3f LO = new Vector3f(), HI = new Vector3f(), CULL = new Vector3f();
     private static final float[] GLOW = new float[8];
     /** Slot dust-wall parameters ({@link BlastWall#slot}): the Wilson cloud for the frame, the head at the camera. */
@@ -83,7 +71,7 @@ public final class NukePall {
             | FrustumIntersection.PLANE_MASK_NY | FrustumIntersection.PLANE_MASK_PY | FrustumIntersection.PLANE_MASK_NZ;
     /** Camera extinction (1/block), its mist component, and muffling 0..1 for the sound thread. */
     private static volatile float sigma, mist, muffle;
-    /** Vertical dust optical depth at camera, above and below down to ground (pall and wall head): ray reach ({@link #frame}). */
+    /** Vertical dust optical depth at camera, above and below down to ground (pall and wall head; {@link #describe}). */
     private static volatile float tauUp, tauDown;
     private static volatile double earX, earY, earZ;
 
@@ -197,15 +185,10 @@ public final class NukePall {
         unmuffle();
         sigma = mist = tauUp = tauDown = 0;
         java.util.Arrays.fill(SLOTTED, null);
-        FRAME.dustWall.source = null;
-        FRAME.dustWall.active = false;
         FRAME.ground0.clear();
         FRAME.ground1.clear();
         FRAME.fire0.clear();
         FRAME.fire1.clear();
-        ua.zentix.incoming.client.fx.layer.DustWallPass.clearHistory();
-        ua.zentix.incoming.client.fx.layer.DustWallPass.clearSlots();
-        DustSources.reset();
         PallPass.reset();
         NukeAsh.reset();
     }
@@ -231,8 +214,8 @@ public final class NukePall {
     }
 
     /**
-     * Frame pall and mushrooms for the effects layer: pall slots for up to two detonations nearest the camera by their haze or Wilson
-     * cloud edge ({@link #outside}), among those with haze in their table, a Wilson cloud, a mushroom or a firestorm ({@link #slot})
+     * Frame pall and mushrooms for the effects layer: pall slots for up to two detonations nearest the camera by their Wilson
+     * cloud edge ({@link #outside}), among those with a Wilson cloud, a mushroom or a firestorm ({@link #slot})
      * and bounds in frame ({@code frustum} — eye frustum without far plane); mushrooms — {@link MushroomField#frame} (by their
      * share of the screen through {@code view}, the eye-relative view-projection the frustum is built from). Pall disabled in settings means
      * mushrooms only at LOW (no alternative mushroom). null — no pall or mushroom in frame, nor a ball lighting the world
@@ -246,14 +229,10 @@ public final class NukePall {
         PallPass.Quality q = quality();
         PallPass.Frame f = FRAME;
         double range = Sight.range(level.getRainLevel(partial), level.getThunderLevel(partial)), air = Sight.KOSCHMIEDER / range;
-        airReach = AIR_DEPTH / air;
         // air to mushrooms, pall and wall in model meters (all detonations share one scale)
         MushroomField.air(all.get(0).d, eye, range, f.air);
         // frame light before mushrooms: by day include mushrooms whose shadow enters the frame (MushroomField.frame)
         light(level, eye, partial, f);
-        // the dust wave: every detonation's ground dust, independent of the pall's slots (DustSources); the matter engine's own where it runs
-        if (MatterGame.ON) f.dustWall.active = false;
-        boolean dust = !MatterGame.ON && DustSources.frame(all, eye, partial, f, frustum, level.getMinBuildHeight(), level.getMaxBuildHeight());
         f.mushroomCount = MushroomField.frame(all, eye, partial, view, frustum, f.sun, f.sunUp(), level.getMinBuildHeight(), level.getMaxBuildHeight(), f.mushrooms);
         // ball light on world from all detonations: a ball behind the viewer lights ground ahead
         openSky(level, f.openSky, f.faceShade);
@@ -262,7 +241,7 @@ public final class NukePall {
         flash(all, eye, partial, f);
         List<ClientNuclear.Active> visible = new ArrayList<>();
         if (q != PallPass.Quality.OFF) for (ClientNuclear.Active a : all) if (visible(a, partial)) visible.add(a);
-        if (visible.isEmpty() && f.mushroomCount == 0 && !f.ballsLit && !dust) return null;
+        if (visible.isEmpty() && f.mushroomCount == 0 && !f.ballsLit) return null;
         visible.sort(Comparator.comparingDouble(a -> outside(a, eye, partial)));
         f.quality = q == PallPass.Quality.OFF ? PallPass.Quality.LOW : q;
         f.slot0.zero();
@@ -282,7 +261,7 @@ public final class NukePall {
         int k = 0;
         float bottom = (float) (level.getMinBuildHeight() - eye.y);
         for (int i = 0; i < visible.size() && k < 2; i++) if (slot(visible.get(i), k, eye, partial, frustum, bottom, f)) SLOTTED[k++] = visible.get(i);
-        if (k == 0 && f.mushroomCount == 0 && !f.ballsLit && !dust) return null;
+        if (k == 0 && f.mushroomCount == 0 && !f.ballsLit) return null;
         // without pall use zero bounds: the ray cannot enter (inverted bounds would span the entire ray)
         if (k == 0) {
             f.min.zero();
@@ -291,29 +270,7 @@ public final class NukePall {
         MushroomField.fire(partial, f);
         float clouds = level.effects().getCloudHeight();
         FireStorms.frame(SLOTTED, k, eye, partial, frustum, Float.isNaN(clouds) ? 1e6f : (float) (clouds - eye.y), f);
-        // ray reach from the eye's haze and its optical depth above and below (pallClip): only what the pall draws, never the
-        // ground dust the dust pass draws; disabled pall is not rendered, and does not hide the mushroom behind it
-        if (q == PallPass.Quality.OFF) f.eyeDust.zero();
-        else eyeDust(level, eye, partial, f);
         return f;
-    }
-
-    /** Optical medium at a camera; never updates the player's ash, hearing or dust veil. */
-    private static void eyeDust(ClientLevel level, Vec3 camera, float partial, PallPass.Frame f) {
-        Vector3f haze = new Vector3f();
-        for (ClientNuclear.Active active : ClientNuclear.detonations()) {
-            Detonation d = active.d;
-            double ticks = active.ticks(partial);
-            double dx = camera.x - d.burst().x, dz = camera.z - d.burst().z;
-            double eye = camera.y - d.groundY(), floor = active.ground.at(camera.x, camera.z);
-            if (active.pall.hazeVisible(ticks)) active.pall.addHazeEye(dx, dz, eye, floor, ticks, water(active), haze);
-            // the dust wave's drawn dust ends the pall's rays too (it hides what lies behind it); with dust OFF it is not drawn
-            // (on the dust's own ground: the eye's tiles where they know it, as the march lays it)
-            if (f.dustWall.active && DustSources.visible(active, partial)) active.pall.addDrawnEye(dx, dz, eye,
-                    DustGround.floor(camera.x, camera.z, d.groundY() + floor) - d.groundY(), ticks, water(active), haze);
-        }
-        double open = level.dimensionType().hasSkyLight() ? level.getBrightness(LightLayer.SKY, BlockPos.containing(camera)) / 15.0 : 1;
-        f.eyeDust.set((float) (haze.x * open), haze.y, haze.z);
     }
 
     /**
@@ -323,8 +280,6 @@ public final class NukePall {
      */
     public static PallPass.Frame lightFrame(ClientLevel level, Vec3 eye, float partial) {
         PallPass.Frame f = FRAME;
-        // no detonation: no dust wave (the shared frame keeps the last nuclear frame's inputs otherwise)
-        f.dustWall.active = false;
         double range = Sight.range(level.getRainLevel(partial), level.getThunderLevel(partial));
         Sight.Air a = Sight.Air.at(eye.y - ua.zentix.incoming.client.fx.ClientAir.now().sea(), range);
         f.air.set((float) a.haze(), (float) a.clean(), (float) a.weather(), (float) (1 / Sight.HAZE_HEIGHT));
@@ -358,7 +313,6 @@ public final class NukePall {
         f.floorFrom = (float) Math.max(16, ua.zentix.incoming.client.fx.layer.FxViews.world(Minecraft.getInstance().options.getEffectiveRenderDistance() * 16) - 24);
         f.min.zero();
         f.max.zero();
-        f.eyeDust.zero();
         return f;
     }
 
@@ -376,16 +330,14 @@ public final class NukePall {
     }
 
     /**
-     * Whether the detonation needs a pall slot: haze over its fire zone, a Wilson cloud, a mushroom (its foot inflow and ball light
-     * read the slot) or a firestorm (its fire map is the slot's). Ground dust, spray and the base surge are the dust pass's.
+     * Whether the detonation needs a pall slot: a Wilson cloud, a mushroom (its foot inflow and ball light
+     * read the slot) or a firestorm (its fire map is the slot's). Ground dust, spray, the base surge and
+     * the fire zone's haze are the matter engine's ({@code MatterGame.nuclear}).
      */
     private static boolean visible(ClientNuclear.Active a, float partial) {
-        return hazy(a, partial) || a.wall.wilsonReach(a.seconds(partial)) > 0 || MushroomField.shape(a, partial) != null
+        return a.wall.wilsonReach(a.seconds(partial)) > 0 || MushroomField.shape(a, partial) != null
                 || stormy(a);
     }
-
-    /** The fire zone's haze is the pall's: not where the matter engine has it. */
-    private static boolean hazy(ClientNuclear.Active a, float partial) { return !MatterGame.ON && a.pall.hazeVisible(a.ticks(partial)); }
 
     /** The detonation's firestorm has a fire map ({@code FireStorms}: half-side and a filled version). */
     private static boolean stormy(ClientNuclear.Active a) {
@@ -393,18 +345,17 @@ public final class NukePall {
     }
 
     /**
-     * How far the camera is outside the detonation's haze and Wilson cloud (along ground), blocks; 0 — inside: the matter the
+     * How far the camera is outside the detonation's Wilson cloud (along ground), blocks; 0 — inside: the matter the
      * camera stands in takes a slot before matter elsewhere.
      */
     private static double outside(ClientNuclear.Active a, Vec3 eye, float partial) {
-        double r = Math.max(MatterGame.ON ? 0 : a.pall.hazeExtent(a.ticks(partial)), a.wall.wilsonReach(a.seconds(partial)));
+        double r = a.wall.wilsonReach(a.seconds(partial));
         return Math.max(0, Math.hypot(eye.x - a.d.burst().x, eye.z - a.d.burst().z) - r);
     }
 
     /**
-     * Slot k ({@code pall.glsl}): detonation field, haze table row, Wilson cloud and bounds; false — slot unneeded (no haze in the
-     * table, no Wilson cloud, mushroom or firestorm — {@link #visible} — or bounds out of frame), leaving it free for the next
-     * detonation. Land absent beneath pall ({@link PallGround}) is also absent from the table: no haze over open sea.
+     * Slot k ({@code pall.glsl}): detonation field, Wilson cloud and bounds; false — slot unneeded (no Wilson cloud, mushroom or
+     * firestorm — {@link #visible} — or bounds out of frame), leaving it free for the next detonation.
      * {@code bottom} is world bottom relative to eye: include a detonation even if only ground beneath the pall is visible,
      * because by day it receives the pall shadow ({@code fx_pall_composite}), and a valley or quarry below ground zero may be deeper than the pall bottom.
      */
@@ -414,49 +365,29 @@ public final class NukePall {
         PallField p = a.pall;
         double ticks = a.ticks(partial);
         boolean water = a.ground.hasWater();
-        if (MatterGame.ON) java.util.Arrays.fill(ROW, 0); else p.row(ticks, a.ground.hasLand(), ROW);
-        double top = 1;
-        boolean shape = false, carried = false;
-        for (int i = 0; i < PallField.ROWS * PallPass.WIDTH; i++) {
-            shape |= ROW[4 * i] > 0;
-            carried |= ROW[4 * i + 3] > 0;
-            top = Math.max(top, ROW[4 * i + 1]);
-        }
-        // haze: the fire zone's smoke shape and a drawn smoke parcel carrying it within the air's reach of the eye
-        boolean band = shape && carried && p.hazeBounds(ticks, eye.x - d.burst().x, eye.z - d.burst().z, airReach, BAND);
-        boolean any = band;
         // Wilson cloud in the same volume; the mushroom's foot inflow and ball light, the firestorm's fire map read the slot
         double seconds = a.seconds(partial);
         boolean wall = a.wall.slot(seconds, WALL);
-        any |= wall && WALL[18] > 0 || MushroomField.shape(a, partial) != null || stormy(a);
+        boolean any = wall && WALL[18] > 0 || MushroomField.shape(a, partial) != null || stormy(a);
         if (!any) return false;
         p.drift(ticks, DRIFT);
-        double length = p.parcelLength(ticks);
         float cx = (float) (d.burst().x - eye.x), cz = (float) (d.burst().z - eye.z), ground = (float) (d.groundY() - eye.y);
-        // bounds: the fire zone and the drawn smoke parcels downwind; valleys below ground zero over full height; above hills the
-        // layer starts at their slopes (pallField); the Wilson cloud surrounds the detonation point
+        // bounds: the Wilson cloud surrounds the detonation point, over the ground of the map
         float r = (float) Math.max(1, a.wall.wilsonReach(seconds));
-        LO.set(cx - r, (float) (ground - top), cz - r);
-        HI.set(cx + r, (float) (ground + Math.max(a.ground.high(), 0) + top * 1.05), cz + r);
-        if (band) {
-            LO.x = Math.min(LO.x, (float) (cx + BAND[0]));
-            LO.z = Math.min(LO.z, (float) (cz + BAND[1]));
-            HI.x = Math.max(HI.x, (float) (cx + BAND[2]));
-            HI.z = Math.max(HI.z, (float) (cz + BAND[3]));
-        }
+        LO.set(cx - r, ground - 1, cz - r);
+        HI.set(cx + r, (float) (ground + Math.max(a.ground.high(), 0) + 1.05), cz + r);
         if (WALL[18] > 0) HI.y = Math.max(HI.y, (float) (ground + WALL[19] + a.wall.wilsonReach(seconds)));
         CULL.set(LO.x, Math.min(LO.y, bottom), LO.z);
         if (frustum.intersectAab(CULL, HI, SIDES_AND_NEAR) >= 0) return false;
-        System.arraycopy(ROW, 0, f.table, PallField.hazeOffset(k, PallPass.WIDTH), ROW.length);
         double ys = Math.cbrt(d.yieldKt() / 15);
         org.joml.Matrix4f m = k == 0 ? f.slot0 : f.slot1;
         m.m00(cx).m01(cz).m02(ground).m03((float) p.reach());
-        // S[1].w: 1 — slot in use, 2 — and hard ground or sand beneath its pall (the shader samples the soil only then)
-        m.m10((float) DRIFT[0]).m11((float) DRIFT[1]).m12((float) length).m13(a.ground.hasHard() || a.ground.hasSand() ? 2 : 1);
+        // S[1].w: 1 — slot in use, 2 — and sand under it (the shader samples the soil only then)
+        m.m10((float) DRIFT[0]).m11((float) DRIFT[1]).m13(a.ground.hasSand() ? 2 : 1);
         m.m20((float) Math.cos(d.windDir())).m21((float) Math.sin(d.windDir()));
-        // S[3].x: the fire zone's radius, blocks (the parcels widen by SmokeParcels.SPREAD of their shift over it)
-        m.m30((float) p.fireReach()).m31((float) Math.max(48, d.blocks(TILE_M * ys))).m32((float) (ticks / 20.0));
-        tableRows(m, k, water);
+        // S[2].z: the slot's half of the shared terrain texture (pallGroundUv); S[3]: noise tile, seconds, water on the map
+        m.m22(k);
+        m.m31((float) Math.max(48, d.blocks(TILE_M * ys))).m32((float) (ticks / 20.0)).m33(water ? 1 : 0);
         // ball and fire light on dust (CloudPuffs.pallLight)
         a.puffs.pallLight(MushroomField.shape(a, partial), a.pall.fireLight(ticks), GLOW);
         (k == 0 ? f.glow0 : f.glow1).set(GLOW[0], GLOW[1], GLOW[2], GLOW[3]);
@@ -750,36 +681,12 @@ public final class NukePall {
                 SKY.sun[0], SKY.sun[1], SKY.sun[2], cap);
         return String.format(java.util.Locale.ROOT, "sigma at camera %.4f /block (visibility %.0f blocks; mist %.4f), depth up %.2f down %.2f, muffle %.2f, ash %d, quality %s, "
                         + "light: %s, fires %.2f × %.2f, ball r %.0f blocks, black body %.3g %.3g %.3g, under the pall: %s, "
-                        + "frames: %s; mushrooms %d %s (exposure %.6g); firestorm: %s; nuclear camera: %s; young wall: %s; pall box %.0f %.0f %.0f .. %.0f %.0f %.0f (table reach %.0f)",
+                        + "frames: %s; mushrooms %d %s (exposure %.6g); firestorm: %s; nuclear camera: %s; pall box %.0f %.0f %.0f .. %.0f %.0f %.0f (field reach %.0f)",
                 sigma, sigma > 1e-5f ? 3.912 / sigma : Double.POSITIVE_INFINITY, mist, tauUp, tauDown, muffle, NukeAsh.alive(), quality(),
                 sun, f.glowOnSmoke, f.glow0.y, f.glow0.x, f.hot0.x, f.hot0.y, f.hot0.z, under,
-                mc.level == null ? "-" : PallPass.describe(), f.mushroomCount, MushroomField.describe(f.mushroomCount), f.exposure, FireStorms.describe(), NukeLight.describe(), youngDescribe(f),
+                mc.level == null ? "-" : PallPass.describe(), f.mushroomCount, MushroomField.describe(f.mushroomCount), f.exposure, FireStorms.describe(), NukeLight.describe(),
                 f.min.x, f.min.y, f.min.z, f.max.x, f.max.y, f.max.z, f.slot0.m03());
     }
-
-    /** The dust wave's pass and sources this frame ({@link DustSources}). */
-    private static String youngDescribe(PallPass.Frame f) {
-        ua.zentix.incoming.client.fx.layer.DustWallPass.Frame w = f.dustWall;
-        if (!w.active) return "off";
-        return String.format(java.util.Locale.ROOT, "pass %s; %s; t %.2f s, adapt %.2f; sun %.2f %.2f light %.3f %.3f %.3f, sky %.3f %.3f %.3f, ground %.3f %.3f %.3f",
-                ua.zentix.incoming.client.fx.layer.DustWallPass.describe(), DustSources.describe(w), w.eye[3], w.adapt, w.sunDir.x, w.sunDir.y,
-                w.sunLight.x, w.sunLight.y, w.sunLight.z, w.skyLight.x, w.skyLight.y, w.skyLight.z, w.groundLight.x, w.groundLight.y, w.groundLight.z);
-    }
-
-    /**
-     * Haze table row of slot k ({@link PallField#row}) in its mat4 (column-major, like shader {@code mat4}): S[2].w; S[2].z, the
-     * slot's half of the slots' shared terrain texture ({@code pall.glsl}: {@code pallGroundUv}); and S[3].w, 1 — water beneath
-     * the pall ({@code pallField} reads the map's water channel only then), 0 — land everywhere.
-     */
-    static void tableRows(org.joml.Matrix4f m, int k, boolean water) {
-        m.m22(k).m23(tableRow(k)).m33(water ? 1 : 0);
-    }
-
-    /** Center of slot k's haze table row in the pall-table texture, height 0..1. */
-    static float tableRow(int k) {
-        return (PallField.ROWS * k + 0.5f) / PallPass.ROWS;
-    }
-
 
     /**
      * The sun of {@link #light} for the matter engine (its matter is lit as the conventional volumes'): into {@code out}

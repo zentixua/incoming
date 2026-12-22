@@ -6,7 +6,7 @@ slice in front, on Mesa llvmpipe with a random medium volume, no game or GPU:
 
     uv run tools/pall_froxel_sum_gl.py
 
-Gate (exit 1): every cell's light and share within 1e-4 (relative) of the one-draw sums. Run by dust_wall_gl.py."""
+Gate (exit 1): every cell's light and share within 1e-4 (relative) of the one-draw sums."""
 import sys
 from pathlib import Path
 

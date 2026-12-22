@@ -22,7 +22,7 @@ class DownwindFireZoneSmokeTest {
         StringBuilder bad = new StringBuilder();
         for (double t : new double[]{600, 900, 1200}) {
             for (double f : new double[]{0.5, 0.75}) {
-                double up = p.hazeSigma(-f * r, 0, 20 * t), down = p.hazeSigma(f * r, 0, 20 * t);
+                double up = PallFieldTest.haze(p, -f * r, 0, 20 * t), down = PallFieldTest.haze(p, f * r, 0, 20 * t);
                 if (down < 0.5 * up)
                     bad.append(String.format(java.util.Locale.ROOT, "%n%.0f s, %.0f m from ground zero: upwind %.3g, downwind %.3g /block",
                             t, f * r, up, down));

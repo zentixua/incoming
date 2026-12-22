@@ -162,7 +162,7 @@ The two reviews measured each round. Their findings are why the proposal reads a
   - the composite's world: the daylight `kept` × r^½, the ball's added light × r^−½;
   - the sky pixels and the vanilla clouds × r^½;
   - the amber sky and the aureole (4.3), already in flash-exposure units, × r^−½;
-  - the pall, dust wall and mushroom matter in `fx_pall` and the dust pass: their sun and sky terms × r^½, their ball
+  - the pall and mushroom matter in `fx_pall`: their sun and sky terms × r^½, their ball
     terms × r^−½;
   - the layer quads (`FarView.exposure`) and the first-person hand. Vanilla draws the hand after the composite, so it
     needs its own pass.
@@ -188,7 +188,7 @@ The two reviews measured each round. Their findings are why the proposal reads a
   light under the ball's on-screen value. The shell lightens against the dimmed sky without merging into the ball
   (the fix of "the shell merged with the sphere as a white disk at 0.5–1 s"). A check holds that the shell never
   merges with the ball at 0.3–1.5 s for 1, 15 and 250 kt.
-- **Where:** `fx_pall_composite` (`relit`, the sky pixels), `fx_pall` and the dust pass (matter light), `NukeLight`
+- **Where:** `fx_pall_composite` (`relit`, the sky pixels), `fx_pall` (matter light), `NukeLight`
   (the ratio and its weight), the hand, `FarView.exposure`.
 
 ### 4.2 The eye: flash blindness drawn over the picture, recovering at an eye's pace (physics: bleaching; its look is presentation)

@@ -13,9 +13,9 @@ import ua.zentix.incoming.nuclear.model.WaterModel;
 
 /**
  * Pall after the shock wave ("cinema-level nuke" plan, step 2): dust, spray and smoke density field of one detonation by radius
- * from ground zero and time. The ground dust and spray are drawn by the dust pass ({@code fx/layer/DustWallPass}); the pall volume
- * ({@code fx/layer/PallPass}) draws only the fire-zone haze row of {@link #row}. The whole field also drives camera visibility, sound,
- * ash and shadow ({@link NukePall}). Pure math from the detonation
+ * from ground zero and time. The matter engine draws it ({@code matter/source/GroundWave}, {@code NuclearHaze}: the same laws);
+ * this field answers what the camera and the mushroom ask of it: visibility, sound, ash and paper ({@link NukePall}), the ground
+ * layer at the stem ({@link #footLayer}, {@link #dustTau}). Pure math from the detonation
  * model, without world access or a new packet: the client knows what the wave lofts from ground pressure
  * ({@link Detonation#groundOverpressureKpa}) and front arrival ({@link Detonation#arrivalTicks}), like the server.
  * <p>
@@ -43,35 +43,18 @@ import ua.zentix.incoming.nuclear.model.WaterModel;
  * <p>
  * Time: what is in the air lives on the motion age M ({@link #motion}: real time plus the jumps counted since the detonation):
  * dust, spray and the base surge on its model clock (M / (20·scale)), like front and head, their drift on it, paper and ash
- * falling in its seconds; fires use the strike clock ({@link #clock}), their smoke parcels the motion age ({@link #parcels}). Lengths in model meters and blocks through detonation scale. The radius table
- * ({@link #row}) is what the pall shader receives: all expensive work is done here.
+ * falling in its seconds; fires use the strike clock ({@link #clock}), their smoke parcels the motion age ({@link #parcels}). Lengths in model meters and blocks through detonation scale.
  */
 public final class PallField {
-    /**
-     * Dust-layer top unevenness: top above a point is (1 ± this) of table top.
-     * Thermals make the mixed-layer top over heated ground bumpy — a convective entrainment zone 0.2–0.4
-     * of layer height (Stull 1988, ch. 11; Deardorff, Willis and Stockton 1980), half of it — 0.3 (est.). Same layer profile
-     * up to its own top, so optical depth above a point for light matches density: a hollow between bumps lies at layer top,
-     * not deep within mean pall.
-     */
-    public static final double BUMPS = 0.3;
-    /**
-     * Mixed layer: internal density differs from the mean by this fraction of its previous variation (young layer near front has patches with
-     * gaps, Kuhl §3.5: density jumps by a factor of 7). Scalar fluctuations in a mixed convective layer are 10–20 % of the mean
-     * (Willis and Deardorff 1976, tank; (est.) — 0.2): dense continuous pall from above is one blanket, not patches with holes
-     * down to ground.
-     */
-    public static final double MIXED = 0.2;
-
-    /** Radius table nodes (width of the layer texture row). */
+    /** Radius table nodes. */
     public static final int BINS = 128;
     /**
-     * Visibility in the former dense pall dust, m (Koschmieder extinction 3.912 / V): "dense dust" measure for billow shape
+     * Visibility in dense dust, m (Koschmieder extinction 3.912 / V): "dense dust" measure for billow shape
      * and ash ({@link #SIGMA_DENSE}); the front layer is tens of times denser.
      */
     static final double DENSE_VISIBILITY_M = 40;
     /**
-     * No dust thinner than this vertical optical depth in the table (95 % sun transmission): sets table radius and when pall
+     * No dust thinner than this vertical optical depth in the table (95 % sun transmission): sets table radius and when the dust
      * has settled ({@link #dustEnd}).
      */
     static final double GONE_DEPTH = 0.05;
@@ -239,195 +222,6 @@ public final class PallField {
         return reach;
     }
 
-    /** Log-spaced age nodes of the whole-lifetime dust table ({@link #lifetime}). */
-    public static final int AGES = 32;
-    /** Age scale of the table's log coordinate log(1 + age / AGE0), model seconds. */
-    public static final double AGE0 = 0.05;
-
-    /** Latest age at which any node's lofted layer is still thicker than {@link #GONE_DEPTH}, model seconds (the table's last age). */
-    public double lifetimeEnd() {
-        double end = lifetimeEnd;
-        if (end < 0) {
-            end = 60;
-            for (int i = 0; i < BINS; i++) end = Math.max(end, settledBy(columns[i]));
-            lifetimeEnd = end;
-            lifetimeEndRuns++;
-        }
-        return end;
-    }
-
-    /** {@link #lifetimeEnd}, once computed (a bisection per node: read every frame by every reader of the drawn dust). */
-    private volatile double lifetimeEnd = -1;
-    /** Times {@link #lifetimeEnd} ran its bisection (tests: once per field). */
-    int lifetimeEndRuns;
-
-    /** Age of table node u (fractional), model seconds. */
-    public static double lifetimeAge(double u, double end) {
-        return AGE0 * (Math.pow(1 + end / AGE0, u / (AGES - 1)) - 1);
-    }
-
-    /**
-     * Inputs of the whole-lifetime dust wave, the law's numbers by ground radius and log age.
-     * Row 0, node j at radius j/(n − 1) of {@link #reach}: front arrival (model s), dust over hard ground relative to soil
-     * ({@link #paved}), the fire zone's share (fire light from below), 0. Rows 1..{@link #AGES}, age node k
-     * ({@link #lifetimeAge}): the presentation layer top (blocks) and the law's optical depth the transfer reads, then both
-     * slopes per age node (the shader's cubic Hermite in the age coordinate: C1, no kink at a node). The spray row
-     * ({@link #lifetimeSpray}) follows them, at row 1 + {@link #AGES}. Every camera reads the same table: the dust is one field,
-     * whatever the eye's height (a column of its own for a camera inside would show the ground under an eye a few blocks
-     * below the haze level's top clear while the same ground seen from just above it is hidden).
-     * <p>
-     * The top (presentation, not physical): {@code present} × the law's top ({@link DustModel.Column#height}) at the settle age
-     * (1 s; the birth, hump and settling are the presentation's), joining the law's rising top over {@link #LIFETIME_JOIN_S}
-     * (a cubic-exponential onset: take 33's layer height held through its 24 s, the law's top from ~5 min on). The depth: the law's
-     * extinction (its optical depth over its own top, {@link DustModel.Column#depth}: the only owner of settling and
-     * dilution) over the presentation's top: once the top has joined the law's, the law's optical depth itself.
-     */
-    public void lifetime(int n, double present, float[] out) {
-        double end = lifetimeEnd();
-        double[] law = new double[AGES], top = new double[AGES];
-        for (int j = 0; j < n; j++) {
-            double rb = j / (n - 1.0) * reach, slant = Math.hypot(d.metres(rb), Math.max(0, d.hobMetres()));
-            int i = Math.min(BINS - 1, Math.max(0, (int) (rb / reach * BINS)));
-            out[4 * j] = (float) (d.arrivalTicks(d.blocks(slant)) / (20.0 * d.scale()));
-            out[4 * j + 1] = (float) paved[i];
-            out[4 * j + 2] = (float) fire[i];
-            out[4 * j + 3] = 0;
-            DustModel.Column c = columns[i];
-            for (int k = 0; k < AGES; k++) {
-                double age = lifetimeAge(k, end);
-                double[] v = lifetimeAt(c, age, present);
-                top[k] = v[0];
-                law[k] = v[1];
-            }
-            double[] topSlope = slopes(top), lawSlope = slopes(law);
-            for (int k = 0; k < AGES; k++) {
-                int o = 4 * ((1 + k) * n + j);
-                out[o] = (float) top[k];
-                out[o + 1] = (float) law[k];
-                out[o + 2] = (float) topSlope[k];
-                out[o + 3] = (float) lawSlope[k];
-            }
-        }
-    }
-
-    /** Rows of the whole table: row 0, the age rows and the spray row ({@link #lifetime}). */
-    public static final int TABLE_ROWS = 2 + AGES;
-
-    /** Monotone cubic slopes (Fritsch–Carlson) of values at the age nodes: C1, and no overshoot between nodes (no negative depth). */
-    private static double[] slopes(double[] v) {
-        double[] slope = new double[AGES];
-        for (int k = 0; k < AGES; k++) {
-            double dl = k > 0 ? v[k] - v[k - 1] : v[1] - v[0], dr = k < AGES - 1 ? v[k + 1] - v[k] : dl;
-            slope[k] = dl * dr <= 0 ? 0 : 0.5 * (dl + dr);
-        }
-        for (int k = 0; k < AGES - 1; k++) {
-            double dk = v[k + 1] - v[k];
-            if (dk == 0) {
-                slope[k] = slope[k + 1] = 0;
-                continue;
-            }
-            double al = slope[k] / dk, be = slope[k + 1] / dk, r = al * al + be * be;
-            if (r > 9) {
-                double t = 3 / Math.sqrt(r);
-                slope[k] = t * al * dk;
-                slope[k + 1] = t * be * dk;
-            }
-        }
-        return slope;
-    }
-
-    /**
-     * The dust wave's water spray per node ({@code dustwall.glsl}: {@code dwSprayLaw}), into {@code out} from float {@code offset}:
-     * node j at radius j/(n − 1) of {@link #reach}: the extinction where the blast wind strips the densest spray (1/block,
-     * {@link WaterModel#spray} × {@link #SIGMA_SPRAY}) and the stripping height (blocks, {@link WaterModel#sprayHeight}); the
-     * shader takes the age law ({@link #sprayEnvelope}, {@link #sprayTop}).
-     */
-    public void lifetimeSpray(int n, float[] out, int offset) {
-        for (int j = 0; j < n; j++) {
-            double rb = j / (n - 1.0) * reach;
-            int i = Math.min(BINS - 1, Math.max(0, (int) (rb / reach * BINS)));
-            out[offset + 4 * j] = (float) (spray[i] <= 0 ? 0 : perBlock(SIGMA_SPRAY) * spray[i]);
-            out[offset + 4 * j + 1] = (float) sprayFrom[i];
-            out[offset + 4 * j + 2] = 0;
-            out[offset + 4 * j + 3] = 0;
-        }
-    }
-
-    /** Settle age of the presentation's birth envelope, model s: the law's layer is read from here on (smoothly). */
-    static final double LIFETIME_SETTLE_S = 1.0;
-    /** The presentation top joins the law's rising top over this age (Gaussian onset), model s (presentation; est.). */
-    public static final double LIFETIME_JOIN_S = 180;
-
-    /**
-     * The lofted dust fills the layer the law's top deepens (its growth over the positive phase and over hot ground) by
-     * mixing, one eddy turnover behind it: h/w* with h ~100 m and w* ~25 m/s of the post-shock gusts, est. (model s).
-     */
-    public static final double LIFETIME_MIX_S = 4;
-
-    /** (presentation top, blocks; the law's optical depth for the transfer) of column c at age (model s). */
-    private double[] lifetimeAt(DustModel.Column c, double age, double present) {
-        double first = Math.max(d.blocks(c.height(LIFETIME_SETTLE_S)), MIN_TOP_BLOCKS);
-        age = Math.max(age, 0);
-        // the dust's own height: a first-order lag of the law's top (exponential integrator over growing steps)
-        double mixed = first, s = 0, law = first;
-        while (s < age) {
-            double dt = Math.min(Math.max(0.02, 0.01 * s), age - s);
-            s += dt;
-            law = lifetimeLaw(c, s);
-            mixed = law + (mixed - law) * Math.exp(-dt / LIFETIME_MIX_S);
-        }
-        double x = age / LIFETIME_JOIN_S, join = 1 - Math.exp(-x * x * x);
-        double top = first + (law - first) * join;
-        double a = lifetimeSettled(age);
-        double tau = c.depth(a) * top / Math.max(mixed, top);
-        return new double[] {top * present, tau};
-    }
-
-    /** {@code dwProfileInt}: the drawn profile's integral over a settled top h, blocks. */
-    static double profileIntegral(double h) {
-        return Math.max(0.9483 * h - 2.854, 1);
-    }
-
-    /**
-     * The haze level's drawn column ({@code dwHazeDepth}), from inside the dust and outside it: the law's whole column (its paved share,
-     * the table's fade), softly held under the depth a ray leaves the dust at ({@code dwMarch} stops at a transmittance of
-     * 1 %: ln 100): deeper dust shows nothing more from any view. The eighth-power soft minimum keeps the law within 1 % up to
-     * τ 3.3 and never passes more than 1.5 % of the light straight down where the law passes under 1 %. The textured young level draws the law through {@link #transfer} (the matte face);
-     * the readers of the carpet at the stem's foot get a carpet no denser than the screen shows.
-     */
-    static double hazeDepth(double tau) {
-        double u = tau / HAZE_SEEN, u2 = u * u, u4 = u2 * u2;
-        return tau / Math.sqrt(Math.sqrt(Math.sqrt(1 + u4 * u4)));
-    }
-
-    /** {@link #hazeDepth}'s ceiling: the march's exit optical depth, ln 100 ({@code DW_SEEN}). */
-    static final double HAZE_SEEN = Math.log(100);
-
-    /** {@code dwTransfer}. */
-    public static double transfer(double tau) {
-        if (tau <= 1) return tau;
-        double x = tau - 1;
-        return 1 + 0.073 * x + (1 - 0.073) * 0.5 * (1 - Math.exp(-x / 0.5));
-    }
-
-    /** {@code dwTextured}: the textured level's share at age (quintic step from 1 at 24 s to 0 at 60 s). */
-    static double textured(double age) {
-        double x = Math.min(1, Math.max(0, (age - 24) / 36.0));
-        return 1 - x * x * x * (x * (6 * x - 15) + 10);
-    }
-
-    /** A smooth max of the age and {@link #LIFETIME_SETTLE_S} (softplus, width 0.3 s), model s. */
-    private static double lifetimeSettled(double age) {
-        double w = 0.3, x = (age - LIFETIME_SETTLE_S) / w;
-        return LIFETIME_SETTLE_S + w * (x > 30 ? x : Math.log1p(Math.exp(x)));
-    }
-
-    /** The law's layer top read from the settle age on (a smooth max of the age and {@link #LIFETIME_SETTLE_S}), blocks. */
-    private double lifetimeLaw(DustModel.Column c, double age) {
-        double a = lifetimeSettled(age);
-        return Math.max(d.blocks(c.height(a)), MIN_TOP_BLOCKS);
-    }
-
     /** Ground ignition-zone radius, blocks (0 — no fires): haze above it, firestorm inside ({@link FireStorm}). */
     double fireReach() {
         return fireReach;
@@ -468,7 +262,7 @@ public final class PallField {
         return columns[i];
     }
 
-    /** Node i's dust over hard ground relative to soil (table row 0's paved share). */
+    /** Node i's dust over hard ground relative to soil. */
     double paved(int i) {
         return paved[i];
     }
@@ -525,8 +319,7 @@ public final class PallField {
     }
 
     /**
-     * Column above a point at pall height {@code x} — integral of {@link #profile} from x to top, in height fractions: used by the shader
-     * for shadow and sky light inside pall. Approximation (test checks against its integral: error below 0.01).
+     * Column above a point at pall height {@code x} — integral of {@link #profile} from x to top, in height fractions. Approximation (test checks against its integral: error below 0.01).
      */
     static double column(double x) {
         double xa = Math.min(1, Math.max(0, x));
@@ -569,8 +362,6 @@ public final class PallField {
         return 0.55 + 0.45 * smooth(0.3, 0.95, u);
     }
 
-    // ---------------------------------------------------------------- shader table
-
     /** Extinction 1/m → 1/block (one block = 1/scale meter). */
     private double perBlock(double sigmaM) {
         return sigmaM / d.scale();
@@ -591,29 +382,6 @@ public final class PallField {
         return (air(ticks) - arrival[i]) / 20.0;
     }
 
-    /** Table rows per detonation: the haze. */
-    public static final int ROWS = 1;
-
-    /** First float of detonation slot {@code slot}'s haze row in the frame table ({@link #ROWS} rows of {@code width} RGBA nodes per slot). */
-    public static int hazeOffset(int slot, int width) {
-        return slot * ROWS * width * 4;
-    }
-
-    /**
-     * Table row at {@code ticks} since detonation (client ticks): 4 numbers per {@link #BINS} nodes — the haze ({@link #haze}: the
-     * fire zone's smoke by radius and the parcels' strength along the wind), all the pall volume draws of the field. Writes into {@code out} (length ≥ 4·BINS). {@code land} indicates land beneath the
-     * pall ({@link PallGround}): no haze or fires over open sea (the shader would remove them by map anyway, but the slot is
-     * empty without them).
-     */
-    public void row(double ticks, boolean land, float[] out) {
-        double[] v = new double[4];
-        for (int i = 0; i < BINS; i++) {
-            haze(i, ticks, v);
-            if (!land) v[0] = v[2] = v[3] = 0;
-            for (int k = 0; k < 4; k++) out[4 * i + k] = (float) v[k];
-        }
-    }
-
     /**
      * Share of node i dust in the table (pall) versus wall head at {@code ticks}: dust younger than the local positive
      * phase is head; hand over to pall over half a phase ({@link BlastWall#handoff}). No dust where the fireball touches ground
@@ -628,48 +396,24 @@ public final class PallField {
 
     /**
      * Node i dust: ground extinction (1/block) is layer optical depth ({@link DustModel.Column#depth}) divided by its column (0.548 of top),
-     * excluding dust still in the wall head; layer top (blocks); smoke fraction 0..1 (soot darkens dust over fires as they grow,
-     * {@link FireStorm#growth}: dust-brown at first, gray over full fire); degree of layer
-     * mixing ({@link #mixed}).
+     * excluding dust still in the wall head; layer top (blocks).
      */
     void dust(int i, double ticks, double[] out) {
         double age = seconds(i, ticks), depth = columns[i].depth(age);
         out[1] = Math.max(d.blocks(columns[i].height(age)), MIN_TOP_BLOCKS);
         // profile column is column(0) of top: vertical optical depth exactly matches the layer, even at minimum top
         out[0] = depth < GONE_DEPTH ? 0 : depth / (column(0) * out[1]) * pallShare(i, ticks);
-        out[2] = fire[i] * FireStorm.growth(clockSeconds(ticks));
-        out[3] = mixed(age - columns[i].positive());
-    }
-
-    /**
-     * Layer mixing {@code afterS} model seconds after wave phase, 0..1: patches and gaps in the young layer
-     * (torn by boundary-layer eddies near the front) disperse over a layer-eddy turnover h/w*. The layer rises over heated ground at
-     * speed w* over {@link DustModel#RISE_S} to height h — this is the eddy turnover time (est.) (w* = 1.5–4 m/s,
-     * h = 70–400 m for 15 kt, review §5), e-folding.
-     */
-    static double mixed(double afterS) {
-        return afterS <= 0 ? 0 : 1 - Math.exp(-afterS / DustModel.RISE_S);
-    }
-
-    /**
-     * Pall billows in the mixed layer: density multiplier from noise {@code shape} (mean 1); fluctuations decay from
-     * patches toward {@link #MIXED} according to {@link #mixed}; mean stays 1. Copy — {@code pallMixed}.
-     */
-    static double clumps(double shape, double mixed) {
-        return 1 + (shape - 1) * (1 - (1 - MIXED) * mixed);
     }
 
     /**
      * Node i spray over water: water-level extinction (1/block; where water lies beneath pall, excluding spray still in wall head),
-     * spray top (blocks, {@link #sprayTop}); node i dust over hard ground relative to soil ({@link #paved}), 0. Separate layer: spray
+     * spray top (blocks, {@link #sprayTop}). Separate layer: spray
      * does not mix with dust and is lower.
      */
     void spray(int i, double ticks, double[] out) {
         double age = seconds(i, ticks);
         out[0] = spray[i] <= 0 ? 0 : perBlock(SIGMA_SPRAY) * spray[i] * sprayEnvelope(age) * pallShare(i, ticks);
         out[1] = Math.max(sprayTop(sprayFrom[i], age), 1);
-        out[2] = paved[i];
-        out[3] = 0;
     }
 
     /** Dust over ground with hard share {@code hard} relative to soil at node i. */
@@ -719,18 +463,14 @@ public final class PallField {
     }
 
     /**
-     * Node i of the haze row: the fire zone's smoke by radius i (its extinction at full strength, 1/block: the fire share once the
-     * front has passed, the parcel read widened at its shift), height (blocks; no lower than eventual dust top), fire light from
-     * below 0..1 at radius i (the fires light only the smoke above them), and the parcels' strength at node i ({@link Band}:
-     * emission at its strike clock over its widening, faded where not seen; node i at travel i/(BINS − 1) of
-     * {@link #parcelLength} past the zone's downwind edge). The pall's haze at a point is extinction × strength ({@code pallField}, {@link #layers}).
+     * Node i of the fire zone's smoke: its extinction at full strength (1/block: the fire share once the
+     * front has passed, the parcel read widened at its shift), and height (blocks; no lower than eventual dust top). The haze
+     * at a point is this extinction × its parcel's strength ({@link Band}, {@link #layers}).
      */
     void haze(int i, double ticks, double[] out) {
         out[0] = age(i, ticks) > 0 ? perBlock(SIGMA_HAZE) * fire[i] : 0;
         // the haze top climbs with the smoke columns that feed it (FireStorm.risen from the flash)
         out[1] = Math.max(ceiling[i], hazeTop() * FireStorm.risen(clockSeconds(ticks), hazeTopM(d.yieldKt())));
-        out[2] = fire[i] * fireLight(ticks);
-        out[3] = band(ticks).carried[i];
     }
 
     /**
@@ -747,7 +487,7 @@ public final class PallField {
             return length * j / (BINS - 1);
         }
 
-        /** Strength of the parcel that has travelled {@code along} blocks, linear between nodes: as the shader reads the row's last channel. */
+        /** Strength of the parcel that has travelled {@code along} blocks, linear between nodes. */
         double strength(double along) {
             if (length <= 0) return carried[0];
             double x = Math.max(0, Math.min(1, along / length)) * (BINS - 1);
@@ -787,25 +527,6 @@ public final class PallField {
         return smoke.widen(d.metres(along));
     }
 
-    /**
-     * Soot share in dust lofted at ground range {@code r} (blocks from ground zero) at {@code ticks}: fire zone × fire growth
-     * ({@link FireStorm#growth} on the detonation clock), as {@link #dust}. Dust lofted
-     * by the wave seconds to minutes after the flash carries next to no soot; it darkens only as the fires grow.
-     */
-    double smoke(double r, double ticks) {
-        if (fireReach <= 0) return 0;
-        return (1 - smooth(fireReach * 0.85, fireReach * 1.05, r)) * FireStorm.growth(clockSeconds(ticks));
-    }
-
-    /**
-     * Sand's share of lofted dust mass over ground with sand share {@code sand} and hard share {@code hard} (both fractions of the ground, as the
-     * map holds them: {@link PallGround#sand}, {@link PallGround#hard}; hard ground lofts only debris dust, {@code paved} of the soil's mass,
-     * {@link #soil}): what colours the dust — desert sand or the reference loamy soil. Copy of {@code pallDustW} in {@code pall.glsl}.
-     */
-    static double sandShare(double sand, double hard, double paved) {
-        return Math.min(1, Math.max(0, sand / Math.max(1 + hard * (paved - 1), 1e-6)));
-    }
-
     /** Fire light from below 0..1: the fires' flame from the flash to burning out ({@link FireStorm#flame} at the nominal peak). */
     double fireLight(double ticks) {
         return FireStorm.flame(clockSeconds(ticks), FireStorm.PEAK_S);
@@ -817,59 +538,12 @@ public final class PallField {
     }
 
     /**
-     * Whether anything remains of pall at {@code ticks}: haze (drawn smoke parcels), dust while the front crosses the
+     * Whether anything remains of pall at {@code ticks}: haze (smoke parcels), dust while the front crosses the
      * table and until settled everywhere (spray settles before dust), base surge.
      */
     public boolean visible(double ticks) {
         double m = air(ticks);
-        return ticks > 0 && (hazeVisible(ticks) || m <= arrival[BINS - 1] || m < dustEnd || surge(ticks, new double[3]));
-    }
-
-    /** Whether the haze, the matter the pall volume draws ({@link #row}), exists at {@code ticks}: some smoke parcel is drawn. */
-    public boolean hazeVisible(double ticks) {
-        return ticks > 0 && fireReach > 0 && band(ticks).drawn();
-    }
-
-    /** Radius of a parcel's disk at the fire zone (the haze's soft edge), blocks. */
-    double hazeRadius() {
-        return Math.min(reach, 1.05 * fireReach);
-    }
-
-    /** Ground reach from ground zero of the haze at {@code ticks}, blocks: to the far edge of the farthest drawn parcel; 0 — none. */
-    public double hazeExtent(double ticks) {
-        Band b = band(ticks);
-        if (fireReach <= 0 || !b.drawn()) return 0;
-        double s = b.at(b.last);
-        return Math.min(s + fireReach, b.length) + hazeRadius() * widen(s);
-    }
-
-    /**
-     * Ground box of the drawn haze at {@code ticks} around ground zero, blocks: {min x, min z, max x, max z} into {@code out}, the
-     * hull of the drawn parcels' disks no farther than {@code within} blocks from the eye at ({@code ex}, {@code ez}) from ground
-     * zero; false — none.
-     */
-    public boolean hazeBounds(double ticks, double ex, double ez, double within, double[] out) {
-        Band b = band(ticks);
-        if (fireReach <= 0 || !b.drawn()) return false;
-        double ux = Math.cos(d.windDir()), uz = Math.sin(d.windDir());
-        out[0] = out[1] = Double.POSITIVE_INFINITY;
-        out[2] = out[3] = Double.NEGATIVE_INFINITY;
-        boolean any = false;
-        for (int j = Math.max(b.first - 1, 0); j <= Math.min(b.last + 1, BINS - 1); j++) {
-            // the parcel that has travelled s stands abreast of the axis at s past the zone's downwind edge; the newest also
-            // over the whole zone
-            double s = b.at(j), r = hazeRadius() * widen(s);
-            for (double g : s > 0 ? new double[]{Math.min(s + fireReach, b.length)} : new double[]{0, Math.min(fireReach, b.length)}) {
-                double x = ux * g, z = uz * g;
-                if (Math.hypot(x - ex, z - ez) - r > within) continue;
-                any = true;
-                out[0] = Math.min(out[0], x - r);
-                out[1] = Math.min(out[1], z - r);
-                out[2] = Math.max(out[2], x + r);
-                out[3] = Math.max(out[3], z + r);
-            }
-        }
-        return any;
+        return ticks > 0 && (fireReach > 0 && band(ticks).drawn() || m <= arrival[BINS - 1] || m < dustEnd || surge(ticks, new double[3]));
     }
 
     /**
@@ -886,7 +560,7 @@ public final class PallField {
      * Maximum ground reach from ground zero of pall at {@code ticks}, blocks: table (or base surge if
      * wider), dust drift (until dust settles or while surge rolls — nothing to drift afterward), and the haze near the fires
      * ({@link #MAP_DOWNWIND}) in any direction.
-     * Slot bounds ({@link NukePall}) and terrain map beneath pall ({@link PallGround}).
+     * Terrain map beneath pall ({@link PallGround}).
      */
     public double extent(double ticks) {
         double[] s = new double[3];
@@ -908,7 +582,7 @@ public final class PallField {
         return (surge ? Math.max(reach, 1.05 * s[0]) : reach) + Math.min(MAP_DOWNWIND * fireReach, parcelLength(ticks));
     }
 
-    /** Axis length of the smoke parcels at {@code ticks}, blocks ({@link SmokeParcels#length}): the haze row's along-wind span. */
+    /** Axis length of the smoke parcels at {@code ticks}, blocks ({@link SmokeParcels#length}). */
     public double parcelLength(double ticks) {
         return band(ticks).length;
     }
@@ -921,66 +595,16 @@ public final class PallField {
     /**
      * Extinction at a point without noise (noise mean = 1), 1/block: dust and spray (wind-drifted since
      * lofting, {@link #source}; material from water where lofted), haze (smoke parcels; no fires over water at their source) and base surge — same as
-     * the field the pall and dust passes draw. Point is ground distance from ground zero (dx, dz, blocks), height above ground
+     * the laws the matter engine draws. Point is ground distance from ground zero (dx, dz, blocks), height above ground
      * zero (blocks); {@code floorUp} — underlying terrain above ground zero (blocks, {@link PallGround} map):
      * above hills, layer starts at their slope; in valleys, at ground zero ({@link #profile}); {@code water} — water fraction beneath
-     * pall ({@link PallGround}). Excludes wall head ({@link BlastWall#sigma}). For camera effects: sound, ash,
-     * pall-ray reach.
+     * pall ({@link PallGround}). Excludes wall head ({@link BlastWall#sigma}). For camera effects: sound, ash.
      */
     public double sigma(double dx, double dz, double above, double floorUp, double ticks, Water water) {
         double[] l = new double[LAYERS];
         layers(dx, dz, ticks, water, l);
         double h = above - Math.max(floorUp, 0);
         return l[0] * profile(h / l[2]) + l[1] * profile(h / l[7]) + l[3] * profile(h / l[4]) + l[5] * profile(h / l[6]);
-    }
-
-    /**
-     * {@link #sigma} with the drawn dust wave's ground dust ({@link #waveDust}) in place of the law's: the carpet the screen shows
-     * at a point (spray, haze and surge as {@link #sigma}), 1/block.
-     */
-    public double drawnSigma(double dx, double dz, double above, double floorUp, double ticks, Water water) {
-        double[] l = new double[LAYERS];
-        layers(dx, dz, ticks, water, l);
-        waveDust(dx, dz, ticks, water, l);
-        double h = above - Math.max(floorUp, 0);
-        return l[0] * profile(h / l[2]) + l[1] * profile(h / l[7]) + l[3] * profile(h / l[4]) + l[5] * profile(h / l[6]);
-    }
-
-    /**
-     * Add the haze alone (what the pall volume draws) to the eye extinction and its two vertical depths, as {@link #sigma} and
-     * {@link #tau}: extinction at {@code eye}, depth above it and below it down to {@code floor} (blocks above ground zero).
-     */
-    void addHazeEye(double dx, double dz, double eye, double floor, double ticks, Water water, org.joml.Vector3f out) {
-        double[] l = new double[LAYERS];
-        layers(dx, dz, ticks, water, l);
-        double base = Math.max(floor, 0), h = eye - base;
-        out.add((float) (l[3] * profile(h / l[4])),
-                (float) (l[3] * between(h, Double.POSITIVE_INFINITY, l[4])),
-                (float) (l[3] * between(floor - base, h, l[4])));
-    }
-
-    /**
-     * The dust wave's drawn dust at the eye ({@link #waveDust}: its noise-free column, as the pass draws it) added to {@code out}:
-     * extinction at the eye (1/block) and the optical depths above and below it. The pall's rays end where the dust in front of
-     * them is opaque ({@code pallClip}): behind it nothing shows, and without it every ray from inside the dust marched its whole
-     * length through dust the pall does not draw (the pall pass took 71 ms at HIGH inside the dust at +60 s against v3.13.0's 25).
-     * The dust as every camera sees it (one field, as the pass draws it).
-     */
-    void addDrawnEye(double dx, double dz, double eye, double floor, double ticks, Water water, org.joml.Vector3f out) {
-        double[] l = new double[LAYERS];
-        layers(dx, dz, ticks, water, l);
-        waveDust(dx, dz, ticks, water, l);
-        double base = Math.max(floor, 0), h = eye - base;
-        out.add((float) (l[0] * profile(h / l[2]) + l[1] * profile(h / l[7])),
-                (float) (l[0] * between(h, Double.POSITIVE_INFINITY, l[2]) + l[1] * between(h, Double.POSITIVE_INFINITY, l[7])),
-                (float) (l[0] * between(floor - base, h, l[2]) + l[1] * between(floor - base, h, l[7])));
-    }
-
-    /** The haze's extinction at the ground at (dx, dz) from ground zero, blocks, over land, 1/block ({@link #layers}). */
-    double hazeSigma(double dx, double dz, double ticks) {
-        double[] l = new double[LAYERS];
-        layers(dx, dz, ticks, Water.DRY, l);
-        return l[3];
     }
 
     /** Mist component of {@link #sigma}: spray and base surge, 1/block. */
@@ -993,8 +617,7 @@ public final class PallField {
 
     /**
      * Vertical pall optical depth above point (dx, dz), from {@code from} to {@code to} (blocks above ground zero,
-     * {@code to} may be infinite): height integral of {@link #sigma}. Dust above eye and below it down to ground sets
-     * pall-ray reach ({@link NukePall}).
+     * {@code to} may be infinite): height integral of {@link #sigma}.
      */
     public double tau(double dx, double dz, double from, double to, double floorUp, double ticks, Water water) {
         if (!(to > from)) return 0;
@@ -1005,60 +628,71 @@ public final class PallField {
     }
 
     /**
-     * Wave dust-layer vertical optical depth above (dx, dz), ground to top — dust and spray, without fire haze or base surge:
-     * what blankets the ground ({@code MushroomField.groundUnder}).
+     * Vertical optical depth of the ground dust and spray over (dx, dz), ground to top, wall head and pall alike
+     * ({@link #carpet}); without fire haze or base surge: what blankets the ground ({@code MushroomField.groundUnder}).
      */
     public double dustTau(double dx, double dz, double ticks, Water water) {
-        double[] l = new double[LAYERS];
-        layers(dx, dz, ticks, water, l);
-        double inf = Double.POSITIVE_INFINITY;
-        return l[0] * between(0, inf, l[2]) + l[1] * between(0, inf, l[7]);
+        double[] c = carpetScratch;
+        carpet(dx, dz, ticks, water, c);
+        return c[0] + c[2];
     }
+
+    /** {@link #carpet} parameters (its readers run on the client thread): no new array per mushroom per frame. */
+    private final double[] carpetScratch = new double[4], carpetAt = new double[2];
 
     /**
-     * Optical depth of the ground dust and spray above (dx, dz) as the dust wave draws it (the picture's reader: the ground the
-     * mushroom sees, {@code MushroomField.groundUnder}): the wave's noise-free column ({@link #waveDust}) and the law's spray.
+     * The ground layer over (dx, dz) from the law, into {@code out}: vertical optical depth of the dust (soil's share of the
+     * ground, over hard ground only its debris dust) and its top (blocks), optical depth of the spray and its top. One layer
+     * from the front inward: no split into wall head and pall.
      */
-    public double drawnTau(double dx, double dz, double ticks, Water water) {
-        double[] l = new double[LAYERS];
-        layers(dx, dz, ticks, water, l);
-        waveDust(dx, dz, ticks, water, l);
-        double inf = Double.POSITIVE_INFINITY;
-        // (the wave's own column: its ground extinction over the drawn profile's integral)
-        return l[0] / 1.25 * Math.max(0.9483 * l[2] - 2.854, 1) + l[1] * between(0, inf, l[7]);
+    private void carpet(double dx, double dz, double ticks, Water water, double[] out) {
+        out[0] = out[2] = 0;
+        out[1] = out[3] = 1;
+        double[] w = carpetAt;
+        source(dx, dz, ticks, w);
+        double u = Math.hypot(w[0], w[1]) / reach;
+        if (u >= 1) return;
+        int i = bin(u * reach);
+        double age = seconds(i, ticks);
+        if (age <= 0) return;
+        double wet = water.at(w[0], w[1]), e = edge(u);
+        out[0] = columns[i].depth(age) * (1 - wet) * soil(i, water.hard(w[0], w[1])) * e;
+        out[1] = Math.max(d.blocks(columns[i].height(age)), MIN_TOP_BLOCKS);
+        out[3] = Math.max(sprayTop(sprayFrom[i], age), 1);
+        out[2] = perBlock(SIGMA_SPRAY) * spray[i] * sprayEnvelope(age) * wet * e * column(0) * out[3];
     }
 
-    /**
-     * The dust wave's drawn noise-free top over (dx, dz) at {@code ticks}, blocks (1 where it has no dust): the layer breach dust
-     * merges into ({@code BlastDust}).
-     */
-    public double drawnTop(double dx, double dz, double ticks) {
-        double[] l = new double[LAYERS];
-        waveDust(dx, dz, ticks, Water.DRY, l);
-        return l[0] > 0 ? l[2] : 1;
-    }
-
-    /** {@link #layers} parameters for {@link #footLayer} (frame runs on render thread): no new array per mushroom per frame. */
-    private final double[] footScratch = new double[LAYERS];
+    /** Optical depth of the ground dust at the stem foot from above: 3 % of the light passes ({@link #footLayer}). */
+    static final double FOOT_DEPTH = 3.5;
 
     /**
      * The dust layer the stem foot rises from, {@code r} blocks from ground zero, averaged over four sides (wind drift
-     * shifts the layer): the drawn dust wave's ground dust ({@link #waveDust}: the carpet the screen shows) and the spray,
-     * extinction 1/block ({@code out[0]}; at height × {@link #profile}), and their top, blocks ({@code out[1]}; weighted by
-     * extinction fractions). No layer — 0 and 1. Inflow turns it into the stem ({@code MushroomField.foot}).
+     * shifts the layer): the law's ground layer ({@link #carpet}), extinction 1/block ({@code out[0]}; at height ×
+     * {@link #profile}), and its top, blocks ({@code out[1]}; weighted by extinction fractions). No layer — 0 and 1. Inflow turns
+     * it into the stem ({@code MushroomField.foot}).
+     * <p>
+     * presentation: the dust's depth is held softly under {@link #FOOT_DEPTH}. The bare law at the wall (30–1500) is tens of times
+     * denser than the stem, and its inflow would raise a bell hundreds of metres high around it; past the hold the layer is
+     * opaque either way.
      */
     public void footLayer(double r, double ticks, Water water, double[] out) {
-        double[] l = footScratch;
+        double[] c = carpetScratch;
         double sigma = 0, top = 0;
         for (int k = 0; k < 4; k++) {
             double dx = k == 0 ? r : k == 1 ? -r : 0, dz = k == 2 ? r : k == 3 ? -r : 0;
-            layers(dx, dz, ticks, water, l);
-            waveDust(dx, dz, ticks, water, l);
-            sigma += l[0] + l[1];
-            top += l[0] * l[2] + l[1] * l[7];
+            carpet(dx, dz, ticks, water, c);
+            double dust = held(c[0]) / (column(0) * c[1]), mist = c[2] / (column(0) * c[3]);
+            sigma += dust + mist;
+            top += dust * c[1] + mist * c[3];
         }
         out[0] = sigma / 4;
         out[1] = sigma > 0 ? top / sigma : 1;
+    }
+
+    /** Depth tau held softly under {@link #FOOT_DEPTH} (thin layers unchanged). */
+    static double held(double tau) {
+        double x = Math.pow(tau / FOOT_DEPTH, 8);
+        return Double.isInfinite(x) ? FOOT_DEPTH : tau / Math.pow(1 + x, 0.125);
     }
 
     /**
@@ -1076,169 +710,6 @@ public final class PallField {
         double h = (hi - lo) / n, sum = profile(lo) + profile(hi);
         for (int k = 1; k < n; k++) sum += (k % 2 == 1 ? 4 : 2) * profile(lo + k * h);
         return sum * h / 3;
-    }
-
-    /**
-     * The drawn dust wave's presentation layer, built once ({@link #lifetime} at {@link #PRESENT_HEIGHT} and {@link #lifetimeSpray}:
-     * the dust pass's source table, {@code DustSources}).
-     */
-    private volatile float[] wave;
-    private java.util.concurrent.CompletableFuture<Void> building;
-
-    /**
-     * The dust wave's table ({@code DustWallPass.NODES} nodes; rows: arrival, the law by age, spray); null until it is built.
-     * The build (120–340 ms) runs off the render thread from the detonation's arrival ({@link #prepareWave}); until it is
-     * ready no dust is drawn or read, and the drawn wave's one-second fade-in covers the start.
-     */
-    public float[] waveTable() {
-        float[] w = wave;
-        if (w == null) prepareWave();
-        return w;
-    }
-
-    /** Start building {@link #waveTable} in the background, once. */
-    public synchronized void prepareWave() {
-        if (wave != null || building != null || buildFailures > 1) return;
-        building = java.util.concurrent.CompletableFuture.runAsync(() -> wave = buildWave(), net.minecraft.Util.backgroundExecutor())
-                .exceptionally(e -> {
-                    // logged, and built once more (a second failure leaves this detonation without its dust wave)
-                    ua.zentix.incoming.Incoming.LOG.warn("Nuclear dust wave: the table of detonation {} was not built", d.id(), e);
-                    synchronized (this) {
-                        buildFailures++;
-                        building = null;
-                    }
-                    return null;
-                });
-    }
-
-    private int buildFailures;
-
-    /** {@link #waveTable}, built on this thread if it is not ready (tests, tools). */
-    public float[] waveTableNow() {
-        float[] w = wave;
-        if (w == null) wave = w = buildWave();
-        return w;
-    }
-
-    private float[] buildWave() {
-        int n = ua.zentix.incoming.client.fx.layer.DustWallPass.NODES;
-        float[] v = new float[n * TABLE_ROWS * 4];
-        lifetime(n, PRESENT_HEIGHT, v);
-        lifetimeSpray(n, v, n * ua.zentix.incoming.client.fx.layer.DustWallPass.ROWS * 4);
-        return v;
-    }
-
-    /**
-     * The wave's layer drawn taller than the dust law's at its settle age (presentation, not physical; owner's call 22.11 under
-     * Artem's "crest up to about camera height"): ×68/58, so that at 4.5 km from a 1 Mt surface burst the settled layer stands
-     * ~68 blocks high and its crest (1.4–1.6 of it) reads just under the horizon line of a 120-block camera.
-     */
-    public static final double PRESENT_HEIGHT = 68.0 / 58.0;
-
-    /**
-     * The picture's readers (the stem foot, the ground the mushroom sees) take the dust as the dust wave draws it, not the law's
-     * layer: its noise-free column ({@code dustwall.glsl}: {@code dwHaze}'s column, the transfer, the young head's density, the
-     * profile normalised over the drawn top) at the source point of (dx, dz) replaces {@code l[0]} (ground extinction, the
-     * profile's 1.25 at the ground) and {@code l[2]} (top); the spray, haze and surge stay the law's. The world's readers (the
-     * stem foot, the mushroom's ground, breach dust) and the eye's ({@link #addDrawnEye}) take the same dust.
-     */
-    private void waveDust(double dx, double dz, double ticks, Water water, double[] l) {
-        double[] w = waveW, c = waveC;
-        source(dx, dz, ticks, w);
-        float[] table = waveTable();
-        l[0] = 0;
-        l[2] = 1;
-        if (table == null) return;
-        DustMaterialTiles m = materials;
-        // (the water share mixes the column before the haze level's hold, as dwDustDensity does)
-        double wet = water.at(w[0], w[1]), t = air(ticks) / (20.0 * d.scale());
-        int n = ua.zentix.incoming.client.fx.layer.DustWallPass.NODES;
-        column(table, n, lifetimeEnd(), reach, t, w[0], w[1], m == null ? 0 : m.hard(w[0], w[1], dustAge(table, n, reach, t, w[0], w[1])),
-                wet, c);
-        if (c[0] <= 0) return;
-        double top = c[1];
-        l[0] = 1.25 * c[0] / Math.max(0.9483 * top - 2.854, 1);
-        l[2] = Math.max(top, 1);
-    }
-
-    /** {@link #waveDust}'s scratch (its readers run on the client thread). */
-    private final double[] waveW = new double[2], waveC = new double[2];
-
-    /** The material tiles the dust wave draws for this detonation ({@link #drawnColumn}'s hard ground); null until they exist. */
-    private volatile DustMaterialTiles materials;
-
-    void materials(DustMaterialTiles m) {
-        materials = m;
-    }
-
-    /**
-     * The drawn dust wave's noise-free column at source point (rx, rz) from ground zero, model time t ({@code dustwall.glsl}:
-     * {@code dwHaze}'s column): out[0] its vertical optical depth (the law's as drawn: the textured level's transfer, the haze level's held law ({@link #hazeDepth}), the young head's density,
-     * over hard ground only its debris dust — the paved share of table row 0 — and the last table spacing's fade), out[1] its
-     * top, blocks (0.95 of the table's, as drawn); 0 where no dust. One copy for every Java reader of the drawn dust, the same
-     * for every camera, inside the dust or outside it.
-     */
-    public static void drawnColumn(float[] table, int n, double end, double reach, double t, double rx, double rz, double hard,
-            double[] out) {
-        column(table, n, end, reach, t, rx, rz, hard, 0, out);
-    }
-
-    /** {@link #drawnColumn} over ground that is water by share {@code wet} (no spray): the world's readers at a shore. */
-    static void drawnColumn(float[] table, int n, double end, double reach, double t, double rx, double rz, double hard,
-            double wet, double[] out) {
-        column(table, n, end, reach, t, rx, rz, hard, wet, out);
-    }
-
-    /**
-     * The age (model s) of the dust at source point (rx, rz) from ground zero at model time t: since the table's front reached
-     * it ({@code dustwall.glsl}: {@code a0}); negative before. The age its material is read at ({@link DustMaterialTiles#hard}).
-     */
-    public static double dustAge(float[] table, int n, double reach, double t, double rx, double rz) {
-        double r = Math.hypot(rx, rz), x = Math.min(r / Math.max(reach, 1), 1) * (n - 1);
-        int j = (int) Math.min(Math.floor(x), n - 2);
-        double fx = x - j;
-        return t - (table[4 * j] + fx * (table[4 * (j + 1)] - table[4 * j]));
-    }
-
-    /**
-     * {@link #drawnColumn} into out: drawn depth, drawn top, and where out holds them, the age (model s), the table's depth
-     * (the law's), the table's top and the fire zone's share (row 0).
-     */
-    private static void column(float[] table, int n, double end, double reach, double t, double rx, double rz, double hard,
-            double wet, double[] out) {
-        out[0] = 0;
-        out[1] = 1;
-        double r = Math.hypot(rx, rz), x = Math.min(r / Math.max(reach, 1), 1) * (n - 1);
-        int j = (int) Math.min(Math.floor(x), n - 2);
-        double fx = x - j;
-        double age = dustAge(table, n, reach, t, rx, rz);
-        if (age <= 0) return;
-        double u = Math.log1p(age / AGE0) / Math.log1p(end / AGE0) * (AGES - 1);
-        if (u >= AGES - 1) return;
-        int k = (int) Math.floor(u);
-        double f = u - k;
-        int o0 = 4 * ((1 + k) * n + j), o1 = 4 * ((2 + k) * n + j);
-        double top = table[o0] + f * (table[o1] - table[o0]), tau = table[o0 + 1] + f * (table[o1 + 1] - table[o0 + 1]);
-        double row = table[4 * j + 1] + fx * (table[4 * (j + 1) + 1] - table[4 * j + 1]);
-        double paved = 1 + hard * (row - 1);
-        double edge = reach * (1 - 1.0 / (n - 1)), fade = 1 - smoothstep(edge, reach, r);
-        // (over water by share wet the column is the soil's share, the spray none here: dwDustDensity's mix)
-        double dry = 1 - wet;
-        // the textured level: the transfer of the law; the haze level: the law's whole column held under what the screen shows
-        // (hazeDepth); between them by the textured share ({@code dwHaze}, {@code dwDustDensity})
-        double scale = (1 + 0.5 * Math.exp(-age / 1.1)) * paved * fade, tex = transfer(dry * tau) * scale, haze = hazeDepth(dry * tau * scale);
-        out[0] = haze + textured(age) * (tex - haze);
-        out[1] = 0.95 * top;
-        if (out.length < 6) return;
-        out[2] = age;
-        out[3] = tau;
-        out[4] = top;
-        out[5] = table[4 * j + 2] + fx * (table[4 * (j + 1) + 2] - table[4 * j + 2]);
-    }
-
-    private static double smoothstep(double a, double b, double x) {
-        double v = Math.clamp((x - a) / (b - a), 0, 1);
-        return v * v * (3 - 2 * v);
     }
 
     /** Number of values in {@link #layers}. */
@@ -1267,7 +738,7 @@ public final class PallField {
             out[7] = Math.max(v[1], 1);
         }
         if (fireReach > 0) {
-            // the smoke parcel over the point (pallField): the fire zone's haze shifted downwind and widened, at its strength
+            // the smoke parcel over the point: the fire zone's haze shifted downwind and widened, at its strength
             Band b = band(ticks);
             double ux = Math.cos(d.windDir()), uz = Math.sin(d.windDir());
             // the band's axis abreast of the point; the newest parcel over it, by its travel past the zone's downwind edge

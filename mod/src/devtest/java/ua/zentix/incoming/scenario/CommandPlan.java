@@ -22,7 +22,7 @@ record CommandPlan(List<Step> steps, int nukeGate, List<Integer> blastGates, int
     static final int START = 100, TAIL = 100;
 
     enum Kind {
-        COMMAND, SHOT, HUD_OFF, HUD_ON, SKIP, FRAMES, STORM, BURNABLE, MAX_YIELD, WAVE, PALL, PAIR, SITE, DW, PAUSE,
+        COMMAND, SHOT, HUD_OFF, HUD_ON, SKIP, FRAMES, STORM, BURNABLE, MAX_YIELD, WAVE, PALL, PAIR, SITE, DIAG, PAUSE,
         SLEEP, LEAVE, RENDER, STALL;
 
         /** Reads or moves the world's own server (the client's integrated one): a joined server skips it. */
@@ -89,9 +89,9 @@ record CommandPlan(List<Step> steps, int nukeGate, List<Integer> blastGates, int
                 // world wave speed (CUSTOM preset, nuclear.wave_speed), as on the host servers
                 steps.add(new Step(t, Kind.WAVE, c.substring("wave:".length()).strip()));
                 t += 1;
-            } else if (c.startsWith("dw:")) {
-                // dust wave diagnostics (DustWallDiag): rung=N|-1|-2, history=0|1, interleave=0|1, dump=<name>
-                steps.add(new Step(t, Kind.DW, c.substring("dw:".length()).strip()));
+            } else if (c.startsWith("diag:")) {
+                // pall pass diagnostics (PallSteps): rung=N|-1|-2, history=0|1, composite=<bits>, …
+                steps.add(new Step(t, Kind.DIAG, c.substring("diag:".length()).strip()));
                 t += 1;
             } else if (c.startsWith("pall:")) {
                 // client dust quality OFF|LOW|MEDIUM|HIGH

@@ -29,9 +29,9 @@ ModDevGradle's `runClient` (the mod with Create, Sable and Aeronautics, no pack)
   Runtime (Gradle toolchain, foojay) with `-XX:+AllowEnhancedClassRedefinition` and JDWP on a free loopback port. The
   display is `vanilla_display` (below) in a `laptop_job.sh --soft` unit with a ceiling of heap + 6 GB. `start` confirms
   vanilla's experimental-datapack question of a pack-made map (`press`).
-- Inbox commands (`cmd`, `reload`, `shot`, `hud`, `press <button>`, `dw <key>=<value>`, `age`, `skip <s>`, `watch
+- Inbox commands (`cmd`, `reload`, `shot`, `hud`, `press <button>`, `diag <key>=<value>`, `age`, `skip <s>`, `watch
   on|off`): one-line files in `mod/run/client/dev/inbox` read by devtest `DevHands` (`incoming.dev.inbox`, set by
-  `-PhotSwap`). `reload` answers when the reload has finished; `dw` sets dust-wave diagnostics like the scenario's `dw:`
+  `-PhotSwap`). `reload` answers when the reload has finished; `diag` sets the volume's diagnostics like the scenario's `diag:`
   steps (`rung=N` pins the pall's rung); `age` gives the newest detonation's shown age, front radius and eye distance;
   `skip <s>` moves the server's game time to the newest detonation that old (the client rebuilds as on a seek); `watch
   on` logs one-frame dropouts as `DEV pop` (it stalls the GPU every frame). Every opened screen logs `DEV screen`.

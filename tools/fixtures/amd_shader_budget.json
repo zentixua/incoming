@@ -44,30 +44,6 @@
    "memory_mb": 69,
    "scratch": 0
   },
-  "fx_dustwall": {
-   "code_vert": 476,
-   "code_frag": 117000,
-   "memory_mb": 466,
-   "scratch": 80
-  },
-  "fx_dustwall_limit": {
-   "code_vert": 476,
-   "code_frag": 5076,
-   "memory_mb": 64,
-   "scratch": 0
-  },
-  "fx_dustwall_pack": {
-   "code_vert": 476,
-   "code_frag": 504,
-   "memory_mb": 62,
-   "scratch": 0
-  },
-  "fx_dustwall_resolve": {
-   "code_vert": 476,
-   "code_frag": 14476,
-   "memory_mb": 70,
-   "scratch": 0
-  },
   "fx_half_composite": {
    "code_vert": 476,
    "code_frag": 1956,
@@ -163,12 +139,6 @@
    "code_frag": 12376,
    "memory_mb": 65,
    "scratch": 0
-  },
-  "fx_pall_single": {
-   "code_vert": 476,
-   "code_frag": 216400,
-   "memory_mb": 468,
-   "scratch": 40
   },
   "fx_probe": {
    "code_vert": 984,

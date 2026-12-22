@@ -42,12 +42,14 @@ import java.util.Map;
 import java.util.function.DoubleSupplier;
 
 /**
- * The engine in the game: its place in the world, its clock and the events that feed it. Off unless {@code -Dincoming.matter=true}
- * while it is proven beside the old models. Render thread.
+ * The engine in the game: its place in the world, its clock and the events that feed it. It draws the
+ * ground dust of a nuclear blast wave, its breaches and the haze of its fire zone; the conventional events only with
+ * {@code -Dincoming.matter=true}. Render thread.
  */
 public final class MatterGame {
     private MatterGame() {}
 
+    /** Developer switch: the conventional events go to the engine too, in place of their old models. */
     public static final boolean ON = Boolean.getBoolean("incoming.matter");
     /** Seconds of one step of the flow. */
     static final float STEP = .05f;
@@ -101,7 +103,7 @@ public final class MatterGame {
 
     /** An event at {@code at} over ground of height {@code ground}, {@code late} ticks old already; {@code model} knows its fireball, null: none. */
     private static void add(MatterSource s, @Nullable CloudModel model, Vec3 at, double ground, long late, long seed) {
-        if (!ON || none() || MatterPass.failed() || s.emitters().isEmpty() && s.wave() == null) return;
+        if (none() || MatterPass.failed() || s.emitters().isEmpty() && s.wave() == null) return;
         // frames may not be drawn for long: what is over by now is not kept for them
         double now = BlastTime.ticks() / 20.; STRIKES.removeIf(o -> now - o.born / 20. > o.source.end() + PAST);
         ClientGas.datum(ground);
@@ -164,7 +166,6 @@ public final class MatterGame {
 
     /** A nuclear detonation: the haze blanket of its wave and of its fires, by its own clock. The mushroom is not the engine's yet. */
     public static void nuclear(Detonation d) {
-        if (!ON) return;
         if (NukePall.quality() == PallPass.Quality.OFF || MatterPass.failed()) return;
         ClientLevel level = Minecraft.getInstance().level;
         if (level == NUCLEAR.put(d.id(), level)) return;
@@ -177,7 +178,7 @@ public final class MatterGame {
     /** Masonry broken by detonation {@code id}'s wave: {@code kg} of dust from a heap of half-size {@code radius}; times are s of the detonation's age, {@code way}: of the air. */
     public static void breach(int id, net.minecraft.world.level.block.state.BlockState wall, Vec3 at, double kg, double radius, double arrival, double phase, double wayX, double wayZ) {
         double age = ClientNuclear.age(id); int before = STRIKES.size();
-        if (ON) add(Breach.of(GameBlocks.kind(wall), kg, radius, arrival, phase, wayX, wayZ, at.hashCode()), at, at.y, Math.round(20 * age), at.hashCode());
+        add(Breach.of(GameBlocks.kind(wall), kg, radius, arrival, phase, wayX, wayZ, at.hashCode()), at, at.y, Math.round(20 * age), at.hashCode());
         if (STRIKES.size() > before) STRIKES.getLast().clock = () -> ClientNuclear.age(id);
     }
 
@@ -220,7 +221,6 @@ public final class MatterGame {
 
     /** Every client tick, paused or not: another world's matter goes at once, all of it once the air has been clean for {@link #CLEAN}. */
     public static void tick(@Nullable ClientLevel level) {
-        if (!ON) return;
         if (world != null && world != level) leave(level);
         STRIKES.removeIf(s -> s.level != level); NUCLEAR.values().removeIf(l -> l != level);
         boolean off = none();
@@ -243,7 +243,7 @@ public final class MatterGame {
     /** The player wants no smoke and dust. */
     private static boolean none() { return IncomingConfig.CLIENT.effectsQuality.get() == IncomingConfig.Client.EffectsQuality.OFF; }
 
-    static boolean wants() { return ON && (!STRIKES.isEmpty() || engine != null && engine.bricksInUse() > 0); }
+    static boolean wants() { return !STRIKES.isEmpty() || engine != null && engine.bricksInUse() > 0; }
 
     private static final double[] LIGHT = new double[4];
 
