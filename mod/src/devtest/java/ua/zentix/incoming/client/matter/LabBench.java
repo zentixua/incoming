@@ -23,7 +23,8 @@ import java.util.Map;
  * What the engine costs the card and whether a change of its shaders kept the solution, from saved states: before and after start at
  * the same bricks. {@code state=a.state view=near}: the picture's time by pass over {@code frames=60}, then the step's over
  * {@code steps=20}, with the settings of the run that saved the state for what its strikes still give. {@code keep=dir} writes the solution
- * after the first and the last step and the picture; {@code against=dir} says how far this one is from those.
+ * after the first and the last step and the picture; {@code against=dir} says how far this one is from those. {@code play=2}: as many
+ * seconds of the game's frames ({@code fps=60}) from the state, each with its share of a step: what a frame costs, its worst ones too.
  */
 final class LabBench {
     private LabBench() {}
@@ -41,6 +42,7 @@ final class LabBench {
         LabStrikes strikes = new LabStrikes(set, w, false); strikes.begin(e);
         e.picture.sparse = (int) LabScenes.f(set, "sparse", e.picture.sparse);
         MatterGl.Watch watch = MatterGl.watch = new MatterGl.Watch();
+        if (set.containsKey("play")) { play(lab, h.scene(), strikes, name, set); return; }
         for (String v : set.getOrDefault("view", "near").split(",")) {
             float[] c = LabScenes.camera(h.scene(), v, 0); e.eye(c[0], c[1], c[2]); int frames = (int) LabScenes.f(set, "frames", 60);
             String move = set.getOrDefault("move", "still"); lab.screen().forget();
@@ -69,6 +71,30 @@ final class LabBench {
         int[] on = new int[8 * e.grid.slots], n = new int[8], held = new int[8], near = new int[8]; org.lwjgl.opengl.GL15C.glBindBuffer(org.lwjgl.opengl.GL43C.GL_SHADER_STORAGE_BUFFER, e.live); org.lwjgl.opengl.GL15C.glGetBufferSubData(org.lwjgl.opengl.GL43C.GL_SHADER_STORAGE_BUFFER, 0, on);
         for (Brick b : e.grid.at) if (b != null) { int s = 8 * b.slot; n[b.level] += Integer.bitCount(on[s + 4]) + Integer.bitCount(on[s + 5]); held[b.level] += Integer.bitCount(on[s]) + Integer.bitCount(on[s + 1]); if (on[s + 3] != 0) near[b.level]++; }
         System.out.println("step " + name + " blocks with matter " + java.util.Arrays.toString(held) + ", awake " + java.util.Arrays.toString(n) + ", bricks near them " + java.util.Arrays.toString(near));
+    }
+
+    /** Frames as {@code MatterGame.advance} and {@code MatterPass.draw} make them; nothing waits for the card but a frame for the second before it. */
+    private static void play(MatterLab lab, String scene, LabStrikes strikes, String name, Map<String, String> set) {
+        MatterEngine e = lab.engine; MatterGl.Watch watch = MatterGl.watch; float fps = LabScenes.f(set, "fps", 60); int frames = Math.round(LabScenes.f(set, "play", 2) * fps), early = Math.round(fps / 4); float calm = LabScenes.f(set, "calm", (float) MatterGame.EARLY);
+        String v = set.getOrDefault("view", "near"), move = set.getOrDefault("move", "still"); float[] c = LabScenes.camera(scene, v, 0); e.eye(c[0], c[1], c[2]); e.wait = false;
+        double start = e.end() == 0 ? e.time() : e.end(), end = start, step = .05, shown = start; float lit = -1; java.util.ArrayDeque<Long> ahead = new java.util.ArrayDeque<>(); long cpu = 0; int bricks = 0;
+        for (int k = 0; k < frames + early; k++) {
+            long t0 = System.nanoTime(); double now = start + k / (double) fps + step;
+            while (end + (step = strikes.early(end, calm) ? .05 : .1) <= now + 1e-6) { float dt = (float) step; e.work(1); e.begin(dt, strikes.now(e, end, dt)); end += step; }
+            MatterGl.mark(null); e.work((now - end + 1 / fps) / step);
+            float seconds = (float) Math.clamp(now - e.time(), 0, 2 * step); e.picture.since(seconds); lab.relight = false;
+            if (e.time() != lit) { e.picture.shine(lab.light.to[0], lab.light.to[1], lab.light.to[2], List.of()); lit = e.time(); }
+            double at = e.time() + seconds; lab.frame(at(c, move, k), at(c, move, k - 1), k, (float) Math.max(at - shown, 0), false); shown = at;
+            watch.frame(); cpu += System.nanoTime() - t0; bricks += e.bricksInUse();
+            ahead.add(org.lwjgl.opengl.GL32C.glFenceSync(org.lwjgl.opengl.GL32C.GL_SYNC_GPU_COMMANDS_COMPLETE, 0)); GL11C.glFlush();
+            if (ahead.size() > 2) { long f = ahead.poll(); org.lwjgl.opengl.GL32C.glClientWaitSync(f, org.lwjgl.opengl.GL32C.GL_SYNC_FLUSH_COMMANDS_BIT, 1_000_000_000L); org.lwjgl.opengl.GL32C.glDeleteSync(f); }
+        }
+        List<Map<String, Double>> all = watch.frames().subList(early, frames + early); Map<String, Double> sum = new java.util.TreeMap<>(); List<Double> each = new ArrayList<>(); double picture = 0;
+        for (var f : all) { double ms = 0; for (var p : f.entrySet()) { ms += p.getValue(); sum.merge(p.getKey(), p.getValue(), Double::sum); if (List.of("march", "front", "resolve", "composite").contains(p.getKey())) picture += p.getValue(); } each.add(ms); }
+        Collections.sort(each); double mean = each.stream().mapToDouble(Double::doubleValue).sum() / frames;
+        System.out.printf(Locale.ROOT, "PLAY %s%s %s | a frame %.2f ms (picture %.2f, step and light %.2f) | half under %.2f, 95 of 100 under %.2f, worst %.2f | bricks %d | calls %.2f ms%n", name, v, move, mean, picture / frames, mean - picture / frames,
+                each.get(frames / 2), each.get(frames * 95 / 100), each.get(frames - 1), bricks / (frames + early), cpu / 1e6 / (frames + early));
+        System.out.println(line("PLAY " + name + v + " by pass:", sum, frames)); lab.log("PLAY " + name);
     }
 
     /** By level: bricks, eighths, and of the eighths those finer bricks hold, those without matter or grains over a depth of 1e-6, 1e-5 and 1e-4 a cell, those with no more than that and calm air. */

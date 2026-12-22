@@ -185,15 +185,24 @@ final class MatterGl {
             GL33C.glQueryCounter(q, GL33C.GL_TIMESTAMP); stamps.add(q); names.add(pass);
         }
 
+        private static final String FRAME = "|";
+
+        /** A frame ends here, for {@link #frames}. */
+        void frame() { mark(FRAME); }
+
         /** Milliseconds by pass since the last call; waits for the card. */
-        Map<String, Double> sum() {
-            Map<String, Double> r = new java.util.TreeMap<>(); long was = 0;
+        Map<String, Double> sum() { return frames().stream().reduce(new java.util.TreeMap<>(), (a, b) -> { b.forEach((k, v) -> a.merge(k, v, Double::sum)); return a; }); }
+
+        /** The same for each frame ended since. */
+        List<Map<String, Double>> frames() {
+            List<Map<String, Double>> all = new ArrayList<>(); Map<String, Double> r = new java.util.TreeMap<>(); all.add(r); long was = 0;
             for (int i = 0; i < stamps.size(); i++) {
                 long now = GL33C.glGetQueryObjectui64(stamps.get(i), GL15C.GL_QUERY_RESULT);
+                if (FRAME.equals(names.get(i))) { if (i < stamps.size() - 1) all.add(r = new java.util.TreeMap<>()); was = now; continue; }
                 if (names.get(i) != null) r.merge(names.get(i), (now - was) / 1e6, Double::sum);
                 was = now;
             }
-            idle.addAll(stamps); stamps.clear(); names.clear(); return r;
+            idle.addAll(stamps); stamps.clear(); names.clear(); return all;
         }
     }
 
