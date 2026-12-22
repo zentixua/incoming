@@ -19,6 +19,8 @@ final class MatterGrid {
     final Brick[] at;
     private final int[] free;
     private int freeCount, births;
+    /** Bricks asked for that no slot was left for, since the engine began. */
+    int refused;
     private final List<Long2ObjectOpenHashMap<Brick>> byPlace = new ArrayList<>();
     final List<List<Brick>> levels = new ArrayList<>();
     /** Bricks made since the last {@link #settle}, parents before children. */
@@ -50,6 +52,9 @@ final class MatterGrid {
 
     static long key(int x, int y, int z) { return (x & 0x3FFFFFL) << 42 | (z & 0x3FFFFFL) << 20 | y & 0xFFFFFL; }
     static int ratioUp(int level) { return level + 1 < LEVELS && UP[level + 1] > UP[level] ? 2 : 1; }
+
+    /** Places remembered as full of blocks. */
+    int full() { int n = 0; for (var f : full) n += f.size(); return n; }
 
     int freeSlots() { return freeCount; }
     Brick get(int level, int x, int y, int z) { return byPlace.get(level).get(key(x, y, z)); }
@@ -106,7 +111,7 @@ final class MatterGrid {
             if (make(level + 1, nx, ny, nz) == null && !solid(level + 1, nx, ny, nz)) return null;
         }
         // the last slots are the coarse levels': matter that finds no brick at all would be lost
-        if (freeCount <= (level < 4 ? slots / 8 : 0)) return null;
+        if (freeCount <= (level < 4 ? slots / 8 : 0)) { refused++; return null; }
         b = new Brick(free[--freeCount], level, x, y, z, ++births);
         at[b.slot] = b; b.parent = parent;
         if (parent != null) {

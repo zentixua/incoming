@@ -37,4 +37,32 @@ class MatterShaderTest {
             }
         }
     }
+
+    private static final Pattern BUFFER = Pattern.compile("(?<!readonly )\\bbuffer\\s+\\w+\\s*\\{([^}]*)}"), MEMBER = Pattern.compile("(\\w+)\\s*(?:\\[\\w*])?\\s*;");
+
+    /**
+     * {@code barrier()} orders the shared variables of a group and nothing else: what one call writes into a buffer before it may arrive after what the others
+     * do there. The CPU renderer never shows it; a card may wipe the matter of whole bricks. What a group works out together goes through shared variables.
+     */
+    @Test
+    void noPlainBufferWriteIsUsedAcrossABarrier() throws Exception {
+        assertEquals("live", across("layout(std430) buffer Live { Lives live[]; };\nvoid main() { if (i == 0) live[bi].awake = uvec2(0); barrier(); memoryBarrierBuffer(); atomicOr(live[bi].awake.x, 1u); }"));
+        for (File f : Objects.requireNonNull(new File(Objects.requireNonNull(MatterGl.class.getResource("/assets/incoming/shaders/matter")).toURI()).listFiles((d, n) -> n.endsWith(".csh"))))
+            assertEquals("", across(MatterGl.source(f.getName()).replaceAll("//[^\n]*", "")), f.getName());
+    }
+
+    /** The first buffer written before a barrier and used after it; empty: none. */
+    private static String across(String text) {
+        text = text.replaceAll("\\{[^{}]*\\breturn;\\s*}", ";");        // who leaves there meets no barrier
+        Matcher b = BUFFER.matcher(text);
+        while (b.find()) {
+            Matcher m = MEMBER.matcher(b.group(1));
+            while (m.find()) {
+                String name = m.group(1), at = "\\b" + name + "\\s*\\["; Matcher write = Pattern.compile(at + "[^;=]*?[\\w\\])]\\s*[-+|&*^]?=(?!=)").matcher(text);
+                if (!write.find(b.end())) continue;
+                int barrier = text.indexOf("barrier()", write.end()); if (barrier >= 0 && Pattern.compile(at).matcher(text).find(barrier)) return name;
+            }
+        }
+        return "";
+    }
 }

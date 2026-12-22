@@ -51,7 +51,7 @@ public final class MatterEngine {
         public int finest;
     }
 
-    private record Reading(MatterStream.Answer answer, int[] born) {}
+    private record Reading(MatterStream.Answer answer, int[] born, double asked) {}
 
     public final Law law = new Law();
     final MatterGrid grid;
@@ -90,6 +90,8 @@ public final class MatterEngine {
     private float eyeX, eyeY, eyeZ;
     /** Sums of the last reading over the finest cells: soot, dust, coarse dust, heat; for checks. */
     public final double[] totals = new double[4];
+    /** Soot the sources gave since the air was last clean, m² (what the walls, the wind and thinning took since is missing from {@link #totals}), and the engine time the last reading was asked at. */
+    double given, read;
     public double worstDivergence, topSpeed;
     /** Mean height of soot and fine dust over the ground, m. */
     public double height;
@@ -326,7 +328,8 @@ public final class MatterEngine {
      */
     private void matter(float dt, List<Release> now) {
         MatterCalls.mark(null); listen(dt); MatterCalls.mark("listen"); grid.pass(); budget();
-        for (Release s : now) room(s);
+        if (grid.freeSlots() == grid.slots) given = 0;
+        for (Release s : now) { room(s); given += s.amounts().soot(); }
         MatterCalls.mark("room"); waves.room(this, time, time + dt, blocks); MatterCalls.mark("waves");
         settle(); MatterCalls.mark("settle");
         blocks.reread((l, x, y, z) -> { Brick b = grid.get(l, x, y, z); if (b != null) open(b); else grid.opened(l, x, y, z); }); MatterCalls.mark("reread");
@@ -569,14 +572,14 @@ public final class MatterEngine {
         if (!ask) return;
         int[] born = new int[grid.slots];
         for (int i = 0; i < born.length; i++) born[i] = grid.at[i] == null ? 0 : grid.at[i].born;
-        readings.add(new Reading(stream.ask(found, answer.capacity()), born)); MatterCalls.mark("ask");
+        readings.add(new Reading(stream.ask(found, answer.capacity()), born, time)); MatterCalls.mark("ask");
     }
 
     private void listen(float dt) {
         while (!readings.isEmpty()) {
             Reading r = readings.getFirst();
             if (!r.answer.ready(wait)) return;
-            readings.removeFirst(); r.answer.take(answer); act(answer.asIntBuffer(), r.born);
+            readings.removeFirst(); r.answer.take(answer); read = r.asked; act(answer.asIntBuffer(), r.born);
         }
     }
 

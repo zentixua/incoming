@@ -316,6 +316,9 @@ public final class MatterGame {
     /** The player wants no smoke and dust. */
     private static boolean none() { return IncomingConfig.CLIENT.effectsQuality.get() == IncomingConfig.Client.EffectsQuality.OFF; }
 
+    /** Age of the youngest event, s; without one, for ever. */
+    static double youngest() { double t = start + engine.end(), young = Double.POSITIVE_INFINITY; for (Strike s : STRIKES) young = Math.min(young, s.age(t, t)); return young; }
+
     static boolean wants() { return !STRIKES.isEmpty() || engine != null && engine.bricksInUse() > 0; }
 
     private static final double[] LIGHT = new double[4], AT = new double[3];

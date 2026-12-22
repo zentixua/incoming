@@ -70,6 +70,8 @@ The engine is a product of its own inside this repository; Incoming is its first
   changed is an ERROR line `[matter] left changed`.
 - One texture unit takes one kind of sampler in a program, included files counted (`MatterShaderTest`): NVIDIA may let a clash pass, Mesa then reads
   the wrong texture without a word (the carried detail once read the waves' ground).
+- `barrier()` orders a group's shared variables only. A buffer one call writes before it and others use after it is a race that the CPU renderer never shows and
+  a card may lose: blocks that `wake.csh` leaves asleep are emptied, so one lost word costs a brick its matter. Work together in shared variables, one call writes (`MatterShaderTest`).
 - Every texture and buffer on the card is made through `MatterGl` (the computer's memory of `MatterStream`, up to about 20 MB, is not counted), which counts the bytes (`held` in the log line) and frees them after clean air, in
   another world and when the engine goes off. The bytes per setting are in `picture.md`: change them there with the volumes.
 - What a view keeps between frames is in `MatterPass.ViewState`; a camera feed swaps it and never steps the engine.
@@ -84,5 +86,9 @@ The engine is a product of its own inside this repository; Incoming is its first
 
 ## Checks
 - Lab without the game: `tools/matter_lab/run.sh`. Game on the CPU: `INCOMING_MATTER=exact tools/sandbox.sh start`; every step is then
-  waited for, 8–10 s of computing a tick at 500 bricks, so ask for few moments. `[matter]` log lines (exact, `incoming.nukeDiag`) give bricks by level, sums and GPU time.
+  waited for, 8–10 s of computing a tick at 500 bricks, so ask for few moments. the `[matter]` lines come each second.
+- Every game's log has `[matter]` lines, one a second while an event is younger than 15 s, then one in 10 s. Smoke that is missing: `matter` (soot/fine/coarse the card
+  holds) far under `given` (soot the sources gave since the air was last clear, what has thinned away since included, so judge by the first strike's first seconds) means lost; else `sight`, percent of the view covered by all the solver holds / by what stands before the world /
+  by the picture: the second far under the first is a wrong depth, the third under the second is not drawn, and `missing` counts such rays. `refused`: no
+  slot was left; `read`: how old the allocator's reading is. Do not add `-Dincoming.nukeDiag=true` to look for a fault of timing: it reads whole textures back each second and so waits for the card.
 - The CPU renderer says nothing about frame cost: judge it on a real GPU (`rigs.md`).

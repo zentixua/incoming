@@ -30,7 +30,7 @@ Fine dust is the 3, 15 and 40 µm bins of `DustModel` (settling at most 0.12 m/s
 | Stirring | 0.1 of 2000 m/s of the products' mass, outward (est.) | only its uneven part survives the pressure |
 | Tank fuel | ¾ burns in a ball of 5.8·M^⅓ m over 0.45·M^⅓ s, what is left falling as (1 − t/T)³ (est.: burnt at its surface), 0.3 radiated; flight momentum along the ground kept | CCPS 1994 through `FuelFireball` |
 | Fuel soot | pool-fire yield 0.04 × 0.1 (est.) | held to footage: grey-brown clouds, albedo about 0.6 with the crater's dust |
-| Crater dust | mass × 0.00253 with the hot gas, × 0.00734 with the thrown soil, both small; × 0.0185 coarse along the ground | COMBIC, ARL-TR-1831, table B-9 |
+| Crater dust | mass × 0.00253 with the detonation products, × 0.00734 with the thrown soil, both small, the slowest half of the latter also in the products (est.: such grains stop in millimetres of air and go with the gas; none for the fuel's ball); × 0.0185 coarse along the ground | COMBIC, ARL-TR-1831, table B-9. Plumes over open detonations hold 0.13 to 0.20 kg of PM10 a kilogram of TNT, soil taken in (Aurell et al. 2011 and the optical measurement in J. Air Waste Manage. Assoc., doi 10.1080/10962247.2013.851045); here 0.17 |
 | Crushed hard ground | fines `Matter.fines`, split in the same proportions; no thrown grains | `BlastTarget.Matter` |
 | Thrown soil | jets at 45° ± 10°, uneven shares, by classes of speed ending at 4, 15, 50, 100 % of the mass (est.): eight, eight, four, and the slowest half as one low column over the crater; in a raid or from 400 m away one stream a class: thin streaks tens of metres long, half the soil low round the crater; slowed as 5 cm clods where soil is cohesive or as one body until it has swept its mass of air (est.); the air of a stream takes its push only until both move together (est.); dust shed on the way up | `EjectaLaw`; drag of a sphere |
 | Ground skirt | ring from the crater to 4·W^⅓ m in 0.5 s | ASL-CR-80-32 |
@@ -44,6 +44,10 @@ Fine dust is the 3, 15 and 40 µm bins of `DustModel` (settling at most 0.12 m/s
 | Fire-zone haze | depth × 2R × wind × `FireStormLaw.smoke`: what keeps the haze over the zone while the wind carries it away | `SmokeParcels` |
 
 Of what hides light in a Shahed-136's cloud on soil 47 % is soot and 53 % fine dust, in a missile's 40 % and 60 %; on stone six sevenths are soot.
+
+Soot and dust are born together: apart, the soot of the products is a black lobe of its own, and where it stands on the eye's side the near cloud is black, though
+the whole holds as much dust as footage asks for. Only what the fuel's ball leaves is dark. [`soot-dust.jpg`](soot-dust.jpg): a Shahed-136 on turf in the game from 14 m, about 0.5 to 2 s, dust apart from the soot
+(above) and with it (below); under them the lab at 1 s from four sides, in the same order.
 
 The wave lifts dust from the first surface under open sky only, so none rises inside a closed house; what enters through a door comes with the air.
 

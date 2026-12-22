@@ -7,6 +7,7 @@ layout(std430, binding = 6) readonly buffer Touch { int touch[]; };
 uniform int WHAT;           // 0: marks what the sources touch; 1: wakes; 2: tells the bricks beside
 uniform int TOUCHED;
 shared uvec3 around[27];    // hold and fast of the bricks beside, xy zero where there is none
+shared uint woken[2];       // the brick's awake blocks; one call writes them, for barrier() orders shared memory only: a buffer cleared before it may be cleared after what follows
 // Whether block k, of this brick or up to two beyond its sides, holds matter that comes this far.
 bool holds(int bi, ivec3 k, bool away) {
     ivec3 s = k >> 2; int n = nbi(s); uvec3 h = around[n]; k &= 3;
@@ -33,13 +34,15 @@ void main() {
     int bi = list[OFS + int(gl_WorkGroupID.x)];
     if (WHAT == 1) {
         if (i < 27) { int n = br[bi].nb[i]; if (i == 13) n = bi; around[i] = uvec3(0, 0, 2); if (n >= 0) around[i] = uvec3(live[n].hold, live[n].fast); }
-        if (i == 0) { live[bi].was = live[bi].awake; live[bi].awake = uvec2(0); }
-        barrier(); memoryBarrierBuffer();
+        if (i < 2) woken[i] = 0u;
+        barrier();
         ivec3 o = ivec3(i & 3, i >> 2 & 3, i >> 4); bool on = false;
         for (int k = 0; k < 27 && !on; k++) on = holds(bi, o + ivec3(k % 3, k / 3 % 3, k / 9) - 1, false);
         for (int k = 0; k < 125 && !on; k++) { ivec3 d = ivec3(k % 5, k / 5 % 5, k / 25) - 2; if (any(equal(abs(d), ivec3(2)))) on = holds(bi, o + d, true); }
         if (!on && WAVES > 0) { vec3 h = CELL[br[bi].org.w] * 4., lo = (vec3(br[bi].org.xyz * 4 + o)) * h; on = swept(lo, lo + h); }
-        if (on) { if (i < 32) atomicOr(live[bi].awake.x, 1u << i); else atomicOr(live[bi].awake.y, 1u << (i - 32)); }
+        if (on) atomicOr(woken[i >> 5], 1u << (i & 31));
+        barrier();
+        if (i == 0) { live[bi].was = live[bi].awake; live[bi].awake = uvec2(woken[0], woken[1]); }
     } else if (i == 0) {
         uvec2 m = live[bi].awake; for (int k = 0; k < 27; k++) { int n = br[bi].nb[k]; if (n >= 0) m |= live[n].awake; }
         if (br[bi].par >= 0) m |= live[br[bi].par].awake;                   // where the level ends the apron is the parent's

@@ -5,6 +5,7 @@ import ua.zentix.incoming.client.fx.plume.Motor;
 import ua.zentix.incoming.client.fx.plume.Smoke;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.client.fx.smoke.Thermal;
+import ua.zentix.incoming.nuclear.model.CraterModel;
 import ua.zentix.incoming.nuclear.model.FuelPool;
 import ua.zentix.incoming.nuclear.model.SmokeParcels;
 import ua.zentix.incoming.warhead.BuriedBlast;
@@ -241,6 +242,24 @@ class MatterSourceTest {
         }
         assertEquals(1, ground, 0.04);
         assertEquals(1, Unevenness.weight(0, 3, 1, 0, 0));
+    }
+
+    /** Soot without dust is a black cloud of its own, whatever the whole holds. */
+    @Test
+    void aChargeOnSoilGivesItsSootAndDustTogether() {
+        for (double tnt : new double[] {6.4, 50, 150}) for (Ground g : List.of(Ground.TURF, Ground.SOIL, Ground.SAND)) {
+            double dust = Double.NaN;
+            for (double fuel : new double[] {0, 0.6 * tnt, 2 * tnt}) {
+                MatterSource s = Burst.of(new Charge(tnt, TNT_CARBON, fuel > 0 ? FuelPool.Fuel.PETROL : FuelPool.Fuel.NONE, fuel), g, 0, 0, 0, 0, 3);
+                Amounts products = s.emitters().getFirst().total();
+                assertTrue(products.fine() > 0.9 * products.soot(), tnt + " kg on " + g + ": soot " + products.soot() + ", dust with it " + products.fine());
+                if (fuel == 0) dust = products.fine();
+                else assertEquals(dust, products.fine(), 1e-9 * dust, "fuel takes none of the dust the charge raised");
+                // COMBIC, table B-9: all of the small dust and no more
+                double kg = CraterModel.chargeVolume(tnt, g.soil) * g.matter.density;
+                assertEquals(kg * (0.00253 + 0.00734) * Grains.SMALL, s.total().fine(), 1e-6 * s.total().fine(), "the crater's small dust");
+            }
+        }
     }
 
     @Test
