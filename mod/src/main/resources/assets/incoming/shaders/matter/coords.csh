@@ -2,7 +2,7 @@
 #include vel
 #include node
 // What the gas carries for the picture's sake, one volume a dispatch. WHAT 0, 1: where the gas of a point was when its phase of
-// the detail began, less the point itself (m; Max and Becker 1995), two phases renewed in turn; w of phase 0: how broken the
+// the detail began, less the point itself (m; Max and Becker 1995), two phases renewed in turn; w: how broken the
 // matter is (0..1), made by shear and spent in calm. WHAT 2: colour of the dust times its weight, and the weight.
 layout(local_size_x = 10, local_size_y = 10, local_size_z = 5) in;
 layout(rgba16f, binding = 0) uniform writeonly image3D O;
@@ -26,10 +26,10 @@ void main() {
     if (WHAT < 2) {
         if (RENEW == 1) r.xyz = vec3(0);
         r.xyz -= v;
-        if (WHAT == 0 && BIRTH == 0) {
+        if (BIRTH == 0) {
             mat3 d; for (int a = 0; a < 3; a++) { vec3 e = vec3(0); e[a] = 1.; d[a] = (velAt(U, bi, c + e) - velAt(U, bi, c - e)) / (2. * h[a]); }
             vec3 w = vec3(d[1].z - d[2].y, d[2].x - d[0].z, d[0].y - d[1].x);
-            r.w = max(r.w * exp(-DT / CALM), smoothstep(.12, 1.1, length(w)));
+            r.w = max(r.w * exp(-DT / CALM), smoothstep(.08, .8, length(w)));
         }
     } else if (BIRTH == 0) {
         vec3 x = pos(bi, c); vec2 have = textureLod(S, (vec3(br[bi].base.xyz) + 1. + c) / SZ, 0.).yz;

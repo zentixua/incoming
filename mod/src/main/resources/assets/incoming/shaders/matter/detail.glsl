@@ -5,22 +5,20 @@
 layout(binding = 5) uniform sampler3D C0;       // carried coordinates of two phases; w: how broken the matter is
 layout(binding = 6) uniform sampler3D C1;
 layout(binding = 7) uniform sampler3D NOISE;
-uniform vec4 PHASE;                             // share of the second phase, seeds of both, strength
+uniform vec4 PHASE;                             // -, seeds of both phases, strength
 const vec4 PART = vec4(.25, .125, .0625, .03125);
 vec4 weights(float tile, float cell, float foot) {      // spread of each octave at cells and a footprint of these sizes
     vec4 l = tile * PART;
-    return 1.05 * pow(l / (4. * cell), vec4(.42)) * smoothstep(vec4(6.5), vec4(3.5), l / cell) * smoothstep(vec4(1.), vec4(2.6), l / foot);
+    return .95 * pow(l / (4. * cell), vec4(.42)) * smoothstep(vec4(6.5), vec4(3.5), l / cell) * smoothstep(vec4(1.), vec4(2.6), l / foot);
 }
-// Known part of the threshold at a place whose carried coordinates are x0, x1; got adds up its variance.
-float billow(vec3 x0, vec3 x1, float cell, float foot, float least, inout float got) {
-    float n = 0., w0 = sqrt(1. - PHASE.x), w1 = sqrt(PHASE.x);
+// Known part of the threshold at a place whose carried coordinates are x; got adds up its variance.
+float billow(vec3 x, float cell, float foot, float least, inout float got) {
+    float n = 0.;
     for (float tile = 1024.; tile > 2.; tile *= .0625) {
         if (tile * .25 < least) break;
         vec4 a = weights(tile, cell, foot); float s = dot(a, a); if (s < 4e-4) continue;
-        vec4 v = vec4(0);
-        if (w0 > .05) { v += w0 * (textureLod(NOISE, x0 / tile, 0.) - .65); READ(1); }
-        if (w1 > .05) { v += w1 * (textureLod(NOISE, x1 / tile + .37, 0.) - .65); READ(1); }
-        n += dot(a, v) * 4.; got += s;
+        vec4 v = textureLod(NOISE, x / tile + tile * .137, 0.) - .64; READ(1);
+        n += dot(a, v) * 4.6; got += s;
     }
     return n;
 }

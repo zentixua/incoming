@@ -296,6 +296,12 @@ public final class MatterEngine {
         grid.settle();
     }
 
+    /** The lab's saved bricks; their content is loaded by the caller. */
+    void restore(List<Brick> all) {
+        grid.restore(all); total = 0;
+        for (int l = 0; l < MatterGrid.LEVELS; l++) { offset[l] = total; count[l] = grid.levels.get(l).size(); total += count[l]; }
+    }
+
     /** Asks the GPU for the facts the allocator needs; the answer is taken when it is ready, never waited for. */
     private void measure() {
         if (readings.size() > 4) return;

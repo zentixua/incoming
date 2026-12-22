@@ -1,6 +1,7 @@
 #version 430 core
 // The half-resolution picture against the frame's own depth, and the matter's shadow on the world. O: light to add and the share
-// of the frame kept; OS: the share of its daylight each world pixel keeps.
+// of the frame kept; OS: the share of its daylight each world pixel keeps. FRAME 1: O is the finished pixel, in the frame's own
+// display values (a power of 2.2: the matter's light is linear).
 layout(local_size_x = 8, local_size_y = 8) in;
 layout(rgba16f, binding = 0) uniform writeonly image2D O;
 layout(r8, binding = 1) uniform writeonly image2D OS;
@@ -8,7 +9,11 @@ layout(binding = 0) uniform sampler2D DIST;
 layout(binding = 1) uniform sampler2D PIC;
 layout(binding = 2) uniform sampler2D AUX;
 layout(binding = 3) uniform sampler2D SHADOW;
-uniform vec3 EYE, SUN, SU, SV; uniform mat4 RAYS; uniform vec4 PIX, AT; uniform float SUNSHARE;
+layout(binding = 4) uniform sampler2D GLASS;                 // light and transmittance of a see-through surface (fx_see)
+layout(binding = 5) uniform sampler2D GLASSD;                // its distance, green
+layout(binding = 6) uniform sampler2D WORLD;
+#include front
+uniform vec3 EYE, SUN, SU, SV; uniform mat4 RAYS; uniform vec4 PIX, AT; uniform float SUNSHARE; uniform ivec2 MODE;                   // glass given, frame given
 void main() {
     ivec2 q = ivec2(gl_GlobalInvocationID.xy); if (any(greaterThanEqual(vec2(q), PIX.xy))) return;
     ivec2 n = textureSize(PIC, 0); vec2 uv = (vec2(q) + .5) / PIX.xy, f = uv * vec2(n) - .5, b = floor(f); f -= b;
@@ -19,7 +24,7 @@ void main() {
         float far_ = abs(a.y - e) / (.04 * e + .3), w = (g.x * g.y + 1e-4) / (1. + pow(far_, 4.) * smoothstep(.35, .9, a.x / min(a.y, e)));
         c += w * texelFetch(PIC, p, 0); s += w;
     }
-    imageStore(O, q, c / s);
+    c /= s;
     float kept = 1.;
     if (e < 11000. && AT.w > 0.) {
         vec4 r = RAYS * vec4(uv * 2. - 1., 1., 1.); vec3 p = EYE + normalize(r.xyz / r.w) * e - AT.xyz; vec2 h = vec2(dot(p, SU), dot(p, SV)) / AT.w;
@@ -29,5 +34,18 @@ void main() {
             kept = 1. - SUNSHARE * (1. - exp(-.42 * tau));
         }
     }
-    imageStore(OS, q, vec4(kept));
+    if (MODE.x == 1) {                                          // the matter behind a pane is seen through it, its own light only by what stands before it
+        float g = texelFetch(GLASSD, q, 0).y; vec4 x = texelFetch(GLASS, q, 0);
+        if (g < e * .999 && x.a > 0.) {
+            vec4 a = matterBefore(uv, g); a.a = max(a.a, c.a); a.rgb = min(a.rgb, c.rgb);
+            vec3 own = x.rgb; if (MODE.y == 1) own = pow(own, vec3(2.2));
+            c.rgb = a.rgb + x.a * (c.rgb - a.rgb) + own * (a.a - c.a);
+        }
+    }
+    if (MODE.y == 1) {
+        vec3 o = pow(texelFetch(WORLD, q, 0).rgb, vec3(2.2)) * kept * c.a; float top = max(c.r, max(c.g, c.b));
+        o += c.rgb * mix(1., (1. - exp(-(top - .7) / .3) * .3) / max(top, 1e-4), step(.7, top));                // a shoulder on the brightest channel keeps the colour
+        c.rgb = pow(min(o, 1.), vec3(1. / 2.2));
+    }
+    imageStore(O, q, c); imageStore(OS, q, vec4(kept));
 }

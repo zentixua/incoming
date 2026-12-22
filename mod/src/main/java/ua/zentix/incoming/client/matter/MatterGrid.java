@@ -79,4 +79,20 @@ final class MatterGrid {
     }
 
     void settle() { fresh.clear(); changed = false; Arrays.fill(dirty, false); }
+
+    /** Puts back the bricks of a saved state, each in its slot (the lab). */
+    void restore(List<Brick> bricks) {
+        boolean[] used = new boolean[slots];
+        for (int l = 0; l < LEVELS; l++) { byPlace.get(l).clear(); levels.get(l).clear(); }
+        Arrays.fill(at, null); fresh.clear();
+        for (Brick b : bricks) { at[b.slot] = b; used[b.slot] = true; byPlace.get(b.level).put(key(b.x, b.y, b.z), b); levels.get(b.level).add(b); births = Math.max(births, b.born); }
+        for (Brick b : bricks) {
+            for (int i = 0; i < 27; i++) if (i != 13) b.near[i] = get(b.level, b.x + i % 3 - 1, b.y + i / 3 % 3 - 1, b.z + i / 9 - 1);
+            if (b.level + 1 == LEVELS) continue;
+            int r = ratioUp(b.level); b.parent = get(b.level + 1, b.x >> 1, r == 2 ? b.y >> 1 : b.y, b.z >> 1);
+            b.octant = (b.x & 1) | (r == 2 ? (b.y & 1) << 1 : 0) | (b.z & 1) << 2; b.parent.child[b.octant] = b; b.parent.kids++;
+        }
+        freeCount = 0; for (int i = slots - 1; i >= 0; i--) if (!used[i]) free[freeCount++] = i;
+        settle();
+    }
 }
