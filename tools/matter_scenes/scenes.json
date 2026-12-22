@@ -32,7 +32,7 @@
       "setup": ["air standard real"],
       "effect": "real drone houses",
       "views": {
-        "yard": {"core": true, "cam": "34 6 0 5", "at": [0.5, 2, 5, 12, 30, 60]}
+        "yard": {"core": true, "cam": "34 6 305 3", "at": [0.5, 2, 5, 12, 30, 60]}
       }
     },
     "street": {
@@ -62,11 +62,11 @@
       }
     },
     "crater": {
-      "asks": "A B-2 bunker-buster: the crater it digs is full of dust, which settles and drains, not cut off at the rim.",
+      "asks": "A B-2 bunker-buster in a crater 10 m deep: the crater is full of dust, which settles and drains, not cut off at the rim.",
       "setup": ["air standard real"],
-      "effect": "real bunker",
+      "effect": "real bunker pit 10",
       "views": {
-        "rim": {"core": true, "cam": "30 12 0 -4", "at": [2, 5, 10, 20, 40, 90]},
+        "rim": {"core": true, "cam": "30 14 0 -6", "at": [2, 5, 10, 20, 40, 90]},
         "far": {"cam": "300 1.6 0 40", "at": [2, 10, 30, 90]}
       }
     },

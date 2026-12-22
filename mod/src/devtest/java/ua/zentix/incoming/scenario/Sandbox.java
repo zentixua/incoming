@@ -756,8 +756,14 @@ final class Sandbox {
         IncomingClient.resetSession();
         server("incoming clear");
         server("kill @e[type=!minecraft:player]");
+        // the world's list of past strikes and burning craters: the next strike would send it all back to the client
+        onServer(false, server -> {
+            server.overworld().removeData(ua.zentix.incoming.registry.ModAttachments.STRIKE_CLOUDS.get());
+            server.overworld().removeData(ua.zentix.incoming.registry.ModAttachments.FUEL_FIRES.get());
+        });
         BlockPos s = BlockPos.containing(site);
-        server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air replace minecraft:fire", s.getX() - 20, GROUND, s.getZ() - 20,
+        // from under the crater's rim: its fuel burns on the crater floor
+        server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air replace minecraft:fire", s.getX() - 20, GROUND - 12, s.getZ() - 20,
                 s.getX() + 20, GROUND + 6, s.getZ() + 20));
         // SAM ({@code sam}) — gone: loaded, it would shoot down the projectiles of the next effects
         server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air replace incoming:sam", s.getX() - 20, GROUND + 1, s.getZ() - 20,
