@@ -87,6 +87,7 @@ final class LabScenes {
         int many = (int) f(set, "many", 1); float[] places = new float[3 * many]; java.util.Random random = new java.util.Random(9);
         for (int k = 1; k < many; k++) { double r = f(set, "radius", 250) * Math.sqrt(random.nextDouble()), turn = random.nextDouble() * 2 * Math.PI; places[3 * k] = (float) (r * Math.cos(turn)); places[3 * k + 1] = (float) (r * Math.sin(turn)); places[3 * k + 2] = f(set, "over", 30) * k / many; }
         float[] shots = weapon != null ? new float[]{.5f, 1, 2, 4, 8, 15, 30, 60} : new float[]{.5f, 1, 2, 4, 6, 9, 15, 25, 40, 60}; int shot = 0, n = 0; long t0 = System.nanoTime();
+        boolean again = false;
         while (e.time() < end + 1e-3) {
             // the first seconds need the short steps
             float dt = e.time() < calm ? first : 2 * first; List<Release> now = new ArrayList<>();
@@ -107,9 +108,14 @@ final class LabScenes {
                 int every = Math.round(1 / dt);
                 if (n % every == 0) { System.out.printf(Locale.ROOT, "bench t=%.0f bricks=%d step %.2f ms (worst %.2f) picture %.2f ms (worst %.2f) light %.2f ms%n", e.time(), e.bricksInUse(), spent[0] / 1e6 / every, spent[1] / 1e6, spent[2] / 1e6 / every, spent[3] / 1e6, spent[4] / 1e6 / every); java.util.Arrays.fill(spent, 0); }
             }
-            // the house goes to coarse cells and back, as where a player leaves and returns
+            // the house goes to coarse cells and back, as where a player leaves and returns: a second wave asks for fine ones
+            if (scene.equals("shut") && !again && e.time() > 3.8f) { again = true; e.wave(source.wave(), 0, 0, 0, 7); }
             if (scene.equals("shut")) e.law.finest = e.time() > .4f && e.time() < 3.8f ? 3 : 0;
-            if (scene.equals("shut") && n % 5 == 0) { double[] h = e.held(new double[]{11, 2, -5, 21, 6, 2}); System.out.printf(Locale.ROOT, "in the shut house at %.2f s: soot %.3g fine %.3g coarse %.3g mist %.3g grains %.3g heat %.3g, cells to level %.0f%n", e.time(), h[0], h[1], h[2], h[4], h[5], h[3], h[8]); }
+            if (scene.equals("shut") && n % 5 == 0) {
+                // cells of 4 m at the walls may keep the street's air: while there are any, the inner box tells
+                double[] h = e.held(new double[]{11, 2, -5, 21, 6, 2}), k = e.held(new double[]{12, 0, -4, 20, 8, 0});
+                System.out.printf(Locale.ROOT, "in the shut house at %.2f s: fine %.3g coarse %.3g soot %.3g grains %.3g, cells to level %.0f; its middle: fine %.3g coarse %.3g, level %.0f%n", e.time(), h[1], h[2], h[0], h[5], h[8], k[1], k[2], k[8]);
+            }
             if (!bench && many == 1 && n % 10 == 0) {
                 double[] h = e.held(); var lifted = source.wave() == null ? Amounts.NONE : source.wave().total(w.ground).times(f(set, "wave", 1));
                 System.out.printf(Locale.ROOT, "t=%.2f given soot %.0f fine %.0f + wave %.0f coarse %.0f + wave %.0f heat %.0f mist %.0f + wave %.0f grains %.0f; held %.0f %.0f %.0f %.0f %.0f %.0f%n", e.time(), given[0], given[1], lifted.fine(), given[2], lifted.coarse(), given[3], given[4], lifted.mist(), given[5], h[0], h[1], h[2], h[3], h[4], h[5]);
