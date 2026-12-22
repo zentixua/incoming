@@ -245,6 +245,22 @@ class GasBricksTest {
     }
 
     @Test
+    void aSectionChangedJustBeforeItsReleaseIsNotServedOld() {
+        set(3, 20, 3, ShapeTable.CLOSED);
+        bricks.ask(0, 0, 1, 0);
+        settle();
+        set(3, 20, 3, ShapeTable.OPEN);
+        // the change is known, but the worker's queue is full of others when the brick goes
+        bricks.release(0, 0, 1, 0);
+        frame(0);
+        work();
+        GasBricks.Brick b = bricks.ask(0, 0, 1, 0);
+        settle();
+        matches(b);
+        assertSame(BrickCells.OPEN, b.cells());
+    }
+
+    @Test
     void rereadsEverythingWhenTagsChange() {
         GasBricks.Brick b = bricks.ask(2, 0, 0, 0);
         settle();

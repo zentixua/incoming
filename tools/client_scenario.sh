@@ -62,6 +62,8 @@
 #     route - without approach whistle), pass (flying past), grad (MLRS salvo from 32 overhead), far (missile and Shahed due to
 #     range of entities); each layer, loops, time stamps and totals “SCENARIO check ... PASS|FAIL” - to the log;
 #     one case - flyby-grad, several - flyby-approach,pass;
+#   matter-blocks - gas cells of blocks for the matter engine (MatterBlocksScenario): cost of a brick by cell size, 2000 bricks at
+#     once, ticks from a broken wall, an opened door and a crater to new cells, known heights past the client's chunks; no frames;
 #   Without shaders, dh, voxy, lss or vista the client is vanilla: on a shared GPU slot when one is free, else at once on
 #     the CPU (Mesa llvmpipe; tools/soft_gl.sh vanilla_display, INCOMING_CPU_ONLY=1 forces the CPU): no GPU lease,
 #     run it bare (the client goes into its own tools/laptop_job.sh --soft unit); frames are the vanilla picture, frame
@@ -110,7 +112,7 @@ export INCOMING_SCENARIO="${1:-all}"
 MC="$(python3 "$ROOT/tools/paths.py" MC)"
 # viewfx uses the disposable sandbox's flat world. Add "vista" to test actual TV feeds;
 # without it the same scenario checks the ordinary renderer. INCOMING_VIEWFX_FEEDS=4 exercises the cache bound.
-if [ "$INCOMING_SCENARIO" = viewfx ]; then export INCOMING_SANDBOX=1; fi
+if [ "$INCOMING_SCENARIO" = viewfx ] || [ "$INCOMING_SCENARIO" = matter-blocks ]; then export INCOMING_SANDBOX=1; fi
 unset INCOMING_SHADERS INCOMING_DH INCOMING_VOXY INCOMING_LSS INCOMING_VISTA
 GPU=
 for opt in "${@:2}"; do

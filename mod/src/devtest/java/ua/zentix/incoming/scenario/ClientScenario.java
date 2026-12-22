@@ -200,6 +200,10 @@ public final class ClientScenario {
             new ViewFxScenario();
             return;
         }
+        if ("matter-blocks".equals(scenario)) {
+            new MatterBlocksScenario(); // gas cells of blocks: cost per brick, a raid's worth, changes (MatterBlocksScenario)
+            return;
+        }
         if (scenario.startsWith("firstuse")) {
             new FirstUse(); // a new player's first-use screens in the client's language, a fresh flat world
             return;
