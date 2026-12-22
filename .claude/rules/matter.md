@@ -29,7 +29,7 @@ picture: `docs/design/matter/picture.md`; amounts and sources: `docs/design/matt
   same age (`engine.wave(handle, until, dt)`).
 - `MatterGame.again` starts anew at the present ages: a counted jump (`CountedJump`), Effects OFF and back. Live detonations are read
   again from `ClientNuclear`; a wave past its end comes back as `GroundWave.left`.
-- A joiner's past runs unseen on coarse cells, then fades in; its first matter waits up to `PATIENCE` for the chunks round the eye.
+- A joiner's past runs unseen on coarse cells up to its last `FINE` s, then fades in; its first matter waits up to `PATIENCE` for the chunks round the eye.
 - Every random choice comes from the event's seed: clients agree without messages.
 
 ## Ground
