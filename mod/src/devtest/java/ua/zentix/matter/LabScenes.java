@@ -456,11 +456,12 @@ final class LabScenes {
             MatterPicture p = lab.engine.picture; lab.width = (int) f(set, "width", 640); lab.height = lab.width * 9 / 16; p.keep = 8; int w = lab.width, ht = lab.height;
             for (String v : set.getOrDefault("view", "mid,near").split(",")) {
                 float[] c = camera(h.scene(), v, 0); String line = new File(st).getName() + " " + v;
-                if (set.containsKey("count")) {
-                    int[] n = p.counted(); lab.flat = 0; lab.screen().forget(); lab.frame(c, null, 0, 0, false); n = p.counted();
-                    System.out.printf("%s: bricks %d, light %.0f reads a node (%.1f a cell), march %.1f a pixel of %d, %.0f in matter (%.0f %% of pixels), samples %.1f (taken back %.1f, bare %.1f, in clear air %.1f), eighths %.1f%n", line, lab.engine.bricksInUse(), n[1] / (double) n[0], n[1] / (double) n[0] * 1000 / 4096, n[3] / (double) n[2], n[2], n[5] / (double) Math.max(n[4], 1), 100. * n[4] / n[2], n[6] / (double) n[2], n[8] / (double) n[2], n[9] / (double) n[2], n[10] / (double) n[2], n[7] / (double) n[2]);
-                    continue;
+                if (set.containsKey("count")) for (int half = 0; half < 2; half++) {        // where the earlier solution's time is, and in the middle of the two
+                    if (v.equals(set.getOrDefault("view", "mid,near").split(",")[0]) && half == 0) { Clock k = new Clock(lab, dt -> List.of()); k.unseen(.05f); k.unseen(.05f); }
+                    p.at(p.to() - (2 - half) * .025); int[] n = p.counted(); lab.flat = 0; lab.screen().forget(); lab.frame(c, null, 0, 0, false); n = p.counted();
+                    System.out.printf("%s, %s: bricks %d, light %.0f reads a node (%.1f a cell), march %.1f a pixel of %d, %.0f in matter (%.0f %% of pixels), samples %.1f (taken back %.1f, bare %.1f, in clear air %.1f), eighths %.1f%n", line, half == 0 ? "one" : "between two", lab.engine.bricksInUse(), n[1] / (double) n[0], n[1] / (double) n[0] * 1000 / 4096, n[3] / (double) n[2], n[2], n[5] / (double) Math.max(n[4], 1), 100. * n[4] / n[2], n[6] / (double) n[2], n[8] / (double) n[2], n[9] / (double) n[2], n[10] / (double) n[2], n[7] / (double) n[2]);
                 }
+                if (set.containsKey("count")) continue;
                 float[][] t = new float[2][];
                 for (int k = 0; k < 2; k++) { p.detail = 1 - k; lab.flat = 1000; lab.screen().forget(); for (int n = 0; n < 8; n++) lab.frame(c, n == 0 ? null : c, n, 0, false); t[k] = pixels(lab.screen().picture, w, ht); }
                 double a = 0, b = 0; for (int i = 3; i < t[0].length; i += 4) { a += 1 - t[0][i]; b += 1 - t[1][i]; }

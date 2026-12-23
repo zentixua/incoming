@@ -143,7 +143,8 @@ A Shahed's burst in the game at 1.2 s, day and night: ![game](m2-game.jpg)
 In the game's views (CPU renderer; Photon with its `SH_SKYLIGHT` off, which that renderer cannot compile): ![views](m3-views.jpg)
 
 ## Cost
-Texture reads, counted by `check count=1` (strike of 150 kg, 210-300 bricks):
+Texture reads, counted by `check count=1` (strike of 150 kg, 210-300 bricks); the lumps' place in the other solution adds a tenth
+(calm cloud: 122 to 134 a pixel from the middle distance, 130 to 146 near):
 
 | view | a ray | a ray that meets matter | rays in matter |
 |---|---|---|---|
