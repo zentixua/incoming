@@ -227,16 +227,21 @@ public final class MatterEngine {
     public float tight() { return tight; }
     int byBrick() { return touch.byBrick(); }
 
-    private int levelFor(float x, float y, float z) {
+    private int levelFor(float x, float y, float z) { return levelFor(x, y, z, 1); }
+
+    private int levelFor(float x, float y, float z, float slack) {
         float d = (float) Math.sqrt((x - eyeX) * (x - eyeX) + (y - eyeY) * (y - eyeY) + (z - eyeZ) * (z - eyeZ));
         int l = law.finest;
-        while (l < MatterGrid.LEVELS - 1 && MatterGrid.ACROSS[l + 1] < law.angle * tight * d) l++;
+        while (l < MatterGrid.LEVELS - 1 && MatterGrid.ACROSS[l + 1] < law.angle * tight / slack * d) l++;
         return l;
     }
 
-    private int levelFor(Brick b) {
-        float s = MatterGrid.ACROSS[b.level] * 16, t = MatterGrid.UP[b.level] * 16;
-        return levelFor(clamp(eyeX, b.x * s, b.x * s + s), clamp(eyeY, b.y * t, b.y * t + t), clamp(eyeZ, b.z * s, b.z * s + s));
+    /** A brick that stands is too fine only where a tenth less would be asked too: what is asked wavers with the bricks there are, and it came and went with that. */
+    private int levelFor(Brick b) { return levelFor(b.level, b.x, b.y, b.z, 1.1f); }
+
+    private int levelFor(int level, int x, int y, int z, float slack) {
+        float s = MatterGrid.ACROSS[level] * 16, t = MatterGrid.UP[level] * 16;
+        return levelFor(clamp(eyeX, x * s, x * s + s), clamp(eyeY, y * t, y * t + t), clamp(eyeZ, z * s, z * s + s), slack);
     }
 
     private static float clamp(float v, float lo, float hi) { return Math.max(lo, Math.min(hi, v)); }
@@ -292,8 +297,8 @@ public final class MatterEngine {
         float s = MatterGrid.ACROSS[level] * 16, t = MatterGrid.UP[level] * 16;
         for (int x = floor(x0 / s); x <= floor(x1 / s); x++) for (int y = floor(y0 / t); y <= floor(y1 / t); y++) for (int z = floor(z0 / s); z <= floor(z1 / s); z++) {
             if (round != null && !meets(x * s, y * t, z * s, s, t, round)) continue;
-            Brick b = grid.make(level, x, y, z);
-            for (; b != null; b = b.parent) { b.idle = Math.min(b.idle, -6); b.smooth = -20; }
+            int before = grid.births; Brick b = grid.make(level, x, y, z);
+            for (; b != null; b = b.parent) { if (b.born > before && (b.parent == null || !b.parent.shades)) b.grain = 0; b.idle = Math.min(b.idle, -6); b.smooth = -20; }
         }
     }
 
@@ -390,7 +395,7 @@ public final class MatterEngine {
             add(.14, () -> matter(d));
             for (int k = 1; k < 3; k++) { int pass = k; add(.11, () -> transport(pass)); }
             add(.1, () -> give(d));
-            work.add(new Work(.16, () -> { if (total > 0) { show(); picture.carry(d, waves); } steps++; time += d; gusts.pass(d, law.windX, law.windZ); }));       // the light that follows counts here
+            work.add(new Work(.16, () -> { if (total > 0) { show(); picture.carry(d, dt, waves); } else picture.clear(); steps++; time += d; gusts.pass(d, law.windX, law.windZ); }));       // the light that follows counts here
             add(.15, () -> velocity(next)); add(.17, this::pressure); add(.06, () -> { average(u, 1); aprons(u, LAST); measure(next); });
         }
         taken = planned = 0; for (Work w : work) planned += w.share;
@@ -689,7 +694,10 @@ public final class MatterEngine {
         stream.image(GL12C.GL_TEXTURE_3D, 0, b.slot % ax * PAD, b.slot / ax % ay * PAD, b.slot / (ax * ay) * PAD, PAD, PAD, PAD, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE); MatterCalls.mark("send");
     }
 
-    private void flags(Brick b) { stream.room(4).putInt(0, b.flags()); stream.to(bricks, ((long) b.slot * MatterGrid.WORDS + 7) * 4, 0, 4); }
+    private void flags(Brick b) { word(b, 7, b.flags()); }
+
+    /** One word of a brick's record ({@link Brick#write}); a brick not on the card yet sends all of it soon. */
+    private void word(Brick b, int at, int is) { stream.room(4).putInt(0, is); stream.to(bricks, ((long) b.slot * MatterGrid.WORDS + at) * 4, 0, 4); }
 
     /** A body is drawn into the brick, or none any more. */
     void flag(Brick b, boolean body) { if (body == b.body) return; b.body = body; flags(b); }
@@ -764,7 +772,7 @@ public final class MatterEngine {
         while (!readings.isEmpty()) {
             Reading r = readings.getFirst();
             if (!r.answer.ready(wait)) return;
-            readings.removeFirst(); r.answer.take(answer); read = r.asked; act(answer.asIntBuffer(), r.of);
+            readings.removeFirst(); r.answer.take(answer); read = r.asked; act(answer.asIntBuffer(), r.of); grains(r.of);
         }
     }
 
@@ -841,9 +849,10 @@ public final class MatterEngine {
             if (want > b.level && !fed) going.add(b);
         }
         // what matter beside is about to enter stays. Dropped, it was made again at the next step from the coarser cells, over and over, and those that
-        // began together did so together: a cloud lost its detail for a step, all at once, every sixth step. Where bricks are short the budget makes the cells coarser
+        // began together did so together: a cloud lost its detail for a step, all at once, every sixth step. Where bricks are short the budget makes the cells coarser,
+        // and a brick finer than is asked for there goes and is not asked for again (below)
         for (Brick b : now) b.claimed = false;
-        for (Brick b : now) for (int k = 0; k < 6; k++) if ((b.sides >> k & 1) != 0) { Brick q = b.near[MatterGrid.FACES[k]]; if (q != null) q.claimed = true; }
+        for (Brick b : now) for (int k = 0; k < 6; k++) if ((b.sides >> k & 1) != 0) { Brick q = b.near[MatterGrid.FACES[k]]; if (q != null && levelFor(q) <= q.level) q.claimed = true; }
         empty.addAll(finer); empty.addAll(even); empty.removeIf(b -> b.claimed); grid.spare(empty);
         for (Brick b : now) {
             if (grid.at[b.slot] != b) continue;       // gave way to one before it
@@ -851,7 +860,9 @@ public final class MatterEngine {
                 for (int k = 0; k < 6; k++) if ((b.sides >> k & 1) != 0) {
                     int e = (k & 1) * 2 - 1, n = k >> 1;
                     int x = b.x + (n == 0 ? e : 0), y = b.y + (n == 1 ? e : 0), z = b.z + (n == 2 ? e : 0);
-                    { Brick q = grid.make(b.level, x, y, z); if (q != null && q.idle > 0) q.idle = 0; }
+                    // no finer than is asked for there: such a brick would go again
+                    int l = b.level; for (; l < MatterGrid.LEVELS - 1 && grid.get(l, x, y, z) == null && levelFor(l, x, y, z, 1) > l; l++) { y = MatterGrid.ratioUp(l) == 2 ? y >> 1 : y; x >>= 1; z >>= 1; }
+                    { Brick q = grid.make(l, x, y, z); if (q != null && q.idle > 0) q.idle = 0; }
                 }
             if (b.leaves(grid.freeSlots() < grid.slots / 5 ? 4 : 20)) gone.add(b);
         }
@@ -862,5 +873,13 @@ public final class MatterEngine {
         for (Brick b : gone) if (grid.at[b.slot] == b && grid.loose(b)) grid.drop(b);
         going.removeIf(b -> grid.at[b.slot] != b);
         ready = grid.ready(); leaving = 0; for (Brick b : going) if (b.idle <= 0 && b.smooth <= 0 || !grid.loose(b)) leaving++;
+    }
+
+    /** A brick over its parent's detail goes to its own lumps, one that says no more than its parent to the parent's, a fourth at a reading ({@link Brick#grain}). */
+    private void grains(Brick[] of) {
+        for (Brick b : of) {
+            if (b == null || grid.at[b.slot] != b) continue;
+            int grain = Math.clamp(b.grain + (b.smooth > 0 ? 1 : -1), 0, 4); if (grain != b.grain) { b.grain = grain; word(b, 11, grain); }
+        }
     }
 }

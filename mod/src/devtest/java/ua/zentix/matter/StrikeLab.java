@@ -37,7 +37,9 @@ public final class StrikeLab {
             case "late" -> LabScenes.late(out, set);
             case "view" -> LabScenes.view(out, set);
             case "check" -> LabScenes.check(set);
+            case "seam" -> LabScenes.seam(out, set);
             case "film" -> LabScenes.film(out, set);
+            case "fire" -> LabScenes.fire(out, set);
             default -> LabScenes.run(args[0], out, set);
         }
     }
