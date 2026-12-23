@@ -91,6 +91,7 @@ public final class Events {
 
     private static final class Event<S> implements Running.Event<S> {
         final int id = NUMBER.incrementAndGet();
+        final ServerLevel level;
         final Running.Type<S> type;
         final Cause cause;
         final Vec3 at;
@@ -98,9 +99,11 @@ public final class Events {
         final long born;
         final Set<UUID> told = new HashSet<>();
         S state;
+        @Nullable Supplier<S> newcomers;
         boolean fresh = true, changed, over;
 
-        Event(Running.Type<S> type, Cause cause, Vec3 at, double reach, long born, S state) {
+        Event(ServerLevel level, Running.Type<S> type, Cause cause, Vec3 at, double reach, long born, S state) {
+            this.level = level;
             this.type = type;
             this.cause = cause;
             this.at = at;
@@ -109,11 +112,18 @@ public final class Events {
             this.state = state;
         }
 
+        @Override public int id() { return id; }
         @Override public Cause cause() { return cause; }
         @Override public Vec3 at() { return at; }
         @Override public S state() { return state; }
+        @Override public void newcomers(Supplier<S> now) { newcomers = now; }
         @Override public boolean live() { return !over; }
         @Override public void end() { over = true; }
+
+        @Override
+        public void send(CustomPacketPayload news) {
+            for (ServerPlayer p : level.players()) if (told.contains(p.getUUID())) PacketDistributor.sendToPlayer(p, news);
+        }
 
         @Override
         public void state(S now) {
@@ -128,7 +138,7 @@ public final class Events {
 
     public static <S> Running.Event<S> start(ServerLevel level, Running.Type<S> type, Cause cause, Vec3 at, double reach, long age, S state) {
         if (TYPES.get(type.id()) != type) throw new IllegalArgumentException("running event " + type.id() + " is not registered");
-        var e = new Event<>(type, cause, at, reach, level.getGameTime() - age, state);
+        var e = new Event<>(level, type, cause, at, reach, level.getGameTime() - age, state);
         level.getData(HELD).running.add(e);
         return e;
     }
@@ -151,7 +161,7 @@ public final class Events {
             double dx = p.getX() - e.at.x, dz = p.getZ() - e.at.z, far = told ? e.reach * LEAVES : e.reach;
             boolean near = !e.over && dx * dx + dz * dz <= far * far;
             if (near && !told) {
-                PacketDistributor.sendToPlayer(p, new Began(e.id, e.type, e.cause, e.at, level.getGameTime() - e.born, e.state));
+                PacketDistributor.sendToPlayer(p, new Began(e.id, e.type, e.cause, e.at, level.getGameTime() - e.born, e.newcomers == null ? e.state : e.newcomers.get()));
                 e.told.add(p.getUUID());
             } else if (near && e.changed) PacketDistributor.sendToPlayer(p, new Changed(e.id, e.type, e.state));
             else if (!near && told) {

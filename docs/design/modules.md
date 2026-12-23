@@ -44,7 +44,7 @@ A change of a type changes this section in the same PR. SI units everywhere, pla
 - `OwnExplosions`: marks an explosion a library started and every claim question, with its `Cause`.
 - `BlockWriter`: the only way a library changes the world: asks claims with the `Cause` (one refusal closes that chunk for the event), leaves a chunk that is not ready (`ready` tells it from a refusal) and a block that is another now. Neighbours react to `set` only when told: `wake`. `exploded` removes with the
   vanilla `Explosion` (drop rule, the block's own reaction). `may` answers beforehand.
-- `Running`: the one list of running events: state to those near, late joiners included, each with its age.
+- `Running`: the one list of running events: state to those near, late joiners included, each with its age; `send` for what moves every tick, `newcomers` for what a late joiner then gets.
 - `WorkBudget`: one per server (Incoming's scheduler still counts apart until it moves in here); a part registers a lane with a share; `background` for laws on a shot.
 - `Shock`: the law of the wave in air (peak, impulse, phase, arrival, reflection), used by blast, destruction, hearing and the nuke.
 - `Scene`: the only `Matter` of the client (`host`: Incoming lends its engine; without it the scene runs a plain one), `add` a source, `dust` of a block, `lamps`, `flash`, `shake`, `sound` with its delay by distance, `add(Body)` for a moving solid.

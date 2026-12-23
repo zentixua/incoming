@@ -1,7 +1,9 @@
 package ua.zentix.base.api;
 
+import java.util.function.Supplier;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
@@ -39,11 +41,20 @@ public final class Running {
 
     /** The server's hold of an event. */
     public interface Event<S> {
+        /** What {@link Shown#id} says on the clients: a payload of the part's own names the event by it. */
+        int id();
         Cause cause();
         Vec3 at();
         S state();
         /** Tells everyone near by the end of this tick. */
         void state(S now);
+        /**
+         * For what moves every tick, such as pieces in the air: sends the part's own payload at once to everyone who knows the event, always after its
+         * {@link Watcher#began}. It is not kept: with {@link #newcomers} a late joiner gets where things stand.
+         */
+        void send(CustomPacketPayload news);
+        /** The state a player who comes up is given, asked then; {@link #state} without it. */
+        void newcomers(Supplier<S> now);
         void end();
         boolean live();
     }
