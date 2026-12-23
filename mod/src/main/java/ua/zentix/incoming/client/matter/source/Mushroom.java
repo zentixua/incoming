@@ -28,7 +28,7 @@ public final class Mushroom {
     /** Moments of the rise. */
     private static final int KEYS = 160;
     /** Places round the ring the lift is given in: at first they are one ball. */
-    private static final int LOBES = 8;
+    private static final int LOBES = 16;
     /** Hot gas has next to no weight, and moving aside half its own volume of air it gains 2g at most, m/s²: a ball comes to its speed no sooner. */
     private static final double GAIN = 2 * 9.81;
     /** The ring the lift is given in, over the cloud's own: the flow draws it inward, and the cap comes out as wide as the measured ones (the lab's mushroom). */
