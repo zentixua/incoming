@@ -1,0 +1,22 @@
+== kernel-fault.txt, GPU id removed
+гру 23 10:25:56 host kernel: NVRM: GPU at PCI:0000:01:00: GPU-<removed>
+гру 23 10:25:56 host kernel: NVRM: Xid (PCI:0000:01:00): 109, pid=60113, name=java, channel 0x00000033, errorString CTX SWITCH TIMEOUT, Info 0x2dc036
+
+== kernel log since boot 09:34:31: NVRM, Xid, nvidia
+2026-12-23T09:34:34+02:00 host kernel: nvidia-nvlink: Nvlink Core is being initialized, major device number 234
+2026-12-23T09:34:34+02:00 host kernel: nvidia 0000:01:00.0: vgaarb: VGA decodes changed: olddecodes=io+mem,decodes=none:owns=none
+2026-12-23T09:34:35+02:00 host kernel: NVRM: GPU0 nvAssertOkFailedNoLog: Assertion failed: Invalid data passed [NV_ERR_INVALID_DATA] (0x00000025) returned from PlatformRequestHandler failed to get target temp from SBIOS @ platform_request_handler_ctrl.c:2175
+2026-12-23T09:34:35+02:00 host kernel: NVRM: GPU0 nvAssertOkFailedNoLog: Assertion failed: Invalid data passed [NV_ERR_INVALID_DATA] (0x00000025) returned from PlatformRequestHandler failed to get platform power mode from SBIOS @ platform_request_handler_ctrl.c:2118
+2026-12-23T09:34:35+02:00 host kernel: NVRM: loading NVIDIA UNIX Open Kernel Module for x86_64  620.85.02  Release Build  (notroot@)  Mon Dec 21 15:20:35 UTC 2026
+2026-12-23T09:34:35+02:00 host kernel: nvidia-modeset: Loading NVIDIA UNIX Open Kernel Mode Setting Driver for x86_64  620.85.02  Release Build  (notroot@)  Mon Dec 21 15:20:16 UTC 2026
+2026-12-23T09:34:35+02:00 host kernel: [drm] [nvidia-drm] [GPU ID 0x00000100] Loading driver
+2026-12-23T09:34:35+02:00 host kernel: [drm] Initialized nvidia-drm 0.0.0 for 0000:01:00.0 on minor 1
+2026-12-23T09:34:35+02:00 host kernel: nvidia 0000:01:00.0: vgaarb: deactivate vga console
+2026-12-23T09:34:35+02:00 host kernel: fbcon: nvidia-drmdrmfb (fb0) is primary device
+2026-12-23T09:34:35+02:00 host kernel: nvidia 0000:01:00.0: [drm] fb0: nvidia-drmdrmfb frame buffer device
+2026-12-23T09:34:48+02:00 host kernel: [drm] [nvidia-drm] Infoframe changed on CRTC 0 (hdr=1 colorspace=1 vsif=0), adding planes on CRTC to atomic commit
+2026-12-23T09:34:48+02:00 host kernel: [drm] [nvidia-drm] Infoframe changed on CRTC 0 (hdr=1 colorspace=1 vsif=0), adding planes on CRTC to atomic commit
+2026-12-23T09:34:48+02:00 host kernel: [drm] [nvidia-drm] Infoframe changed on CRTC 0 (hdr=1 colorspace=1 vsif=0), adding planes on CRTC to atomic commit
+2026-12-23T09:34:48+02:00 host kernel: [drm] [nvidia-drm] Infoframe changed on CRTC 0 (hdr=1 colorspace=1 vsif=0), adding planes on CRTC to atomic commit
+2026-12-23T10:25:56+02:00 host kernel: NVRM: GPU at PCI:0000:01:00: GPU-<removed>
+2026-12-23T10:25:56+02:00 host kernel: NVRM: Xid (PCI:0000:01:00): 109, pid=60113, name=java, channel 0x00000033, errorString CTX SWITCH TIMEOUT, Info 0x2dc036
