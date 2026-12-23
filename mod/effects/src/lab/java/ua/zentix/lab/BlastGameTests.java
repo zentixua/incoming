@@ -533,4 +533,46 @@ public final class BlastGameTests {
             System.out.printf("LAB hundred: longest turn %.1f ms, worst tick %.0f ms%n", BLASTS.longest / 1e6, worst[0] / 1e6);
         });
     }
+
+    /** On whichever face of a wall a charge lies, the wall stands between it and those behind it. */
+    @GameTest(template = "pad", batch = "faces", timeoutTicks = 1200)
+    public static void wallShadesFromEverySide(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        on = false;
+        List<LivingEntity> behind = new ArrayList<>(), before = new ArrayList<>();
+        List<Runnable> go = new ArrayList<>();
+        BlockPos last = BlockPos.ZERO;
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            BlockPos o = last = floor(test, 24 + d.get2DDataValue(), 12, Blocks.OBSIDIAN);
+            Vec3 way = Vec3.atLowerCornerOf(d.getNormal()), face = Vec3.atBottomCenterOf(o).add(0, 1.5, 0).subtract(way.scale(.5));
+            fill(level, o.relative(d.getClockWise(), -10), o.relative(d.getClockWise(), 10).above(8), Blocks.OBSIDIAN);
+            Vec3 b = Vec3.atBottomCenterOf(o.relative(d, 2)), f = Vec3.atBottomCenterOf(o.relative(d, -4));
+            behind.add(still(level, EntityType.SHEEP, b.x, b.y, b.z));
+            before.add(still(level, EntityType.SHEEP, f.x, f.y, f.z));
+            go.add(() -> Detonation.of(face, 15, cause()).on(d, 0).go(level));
+        }
+        when(test, last, () -> go.forEach(Runnable::run));
+        test.succeedWhen(() -> {
+            for (LivingEntity e : before) test.assertTrue(!e.isAlive(), "the sheep before the wall lives");
+            for (LivingEntity e : behind) test.assertTrue(e.getHealth() > .5 * e.getMaxHealth(), "the wall let it through: " + e.getHealth());
+        });
+    }
+
+    /** From deep under the ground nothing comes out: no harm above, no heat. */
+    @GameTest(template = "pad", batch = "buried", timeoutTicks = 1200)
+    public static void buriedChargeIsQuietAbove(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        on = false;
+        BlockPos o = floor(test, 28, 12, Blocks.STONE);
+        LivingEntity sheep = still(level, EntityType.SHEEP, o.getX() + 2.5, o.getY(), o.getZ() + .5);
+        int[] went = new int[1];
+        when(test, o, () -> {
+            pulses.clear();
+            Detonation.of(Vec3.atBottomCenterOf(o), 64, cause()).on(Direction.DOWN, 5).go(level, a -> went[0]++);
+        });
+        test.succeedWhen(() -> {
+            test.assertTrue(went[0] == 1, "still counted");
+            test.assertTrue(sheep.getHealth() == sheep.getMaxHealth() && pulses.isEmpty(), "it came out: " + sheep.getHealth() + ", " + pulses.size());
+        });
+    }
 }

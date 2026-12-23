@@ -10,6 +10,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Cause;
+import ua.zentix.blast.law.Charge;
 import ua.zentix.blast.run.Ordered;
 
 /**
@@ -18,10 +19,10 @@ import ua.zentix.blast.run.Ordered;
  * explosion ({@code ExplosionEvent}); {@link ua.zentix.base.api.OwnExplosions} tells them its cause and kilograms.
  *
  * @param at      its middle, blocks
- * @param kg      TNT
+ * @param kg      TNT; more than {@link Charge#MOST} counts as that
  * @param way     unit way the body came; {@link Vec3#ZERO}: it lay or hung there
  * @param into    way into the face it lies on or stands in; null: it hangs in the air, or lies on the ground if that is right below
- * @param deep    under that face, m; the point {@code at} is on the face then
+ * @param deep    under that face, m; the point {@code at} is on the face then. The deeper, the less comes out as wave and fire, the more is thrown out, down to a cube root of kg
  * @param pierced what the body went through on its way: no more in the way of the wave, and gone with it
  * @param fuel    burning liquid it strews, kg
  * @param body    the entity that carried it, and is not hurt by it; null: none
@@ -31,7 +32,7 @@ import ua.zentix.blast.run.Ordered;
 public record Detonation(Vec3 at, double kg, Cause cause, Vec3 way, @Nullable Direction into, double deep, List<BlockPos> pierced, double fuel, @Nullable Entity body, @Nullable DamageSource source, boolean shown) {
     public enum Answer {
         WENT_OFF,
-        /** Another mod, such as a claim, cancelled the explosion: nothing has happened. */
+        /** Another mod, such as a claim, cancelled the explosion, or its laws have failed (see the log): nothing has happened. */
         REFUSED,
         /** The chunk of its place is not in memory. */
         NOT_READY
@@ -39,6 +40,7 @@ public record Detonation(Vec3 at, double kg, Cause cause, Vec3 way, @Nullable Di
 
     public Detonation {
         if (!(kg > 0)) throw new IllegalArgumentException("kg: " + kg);
+        kg = Math.min(kg, Charge.MOST);
         pierced = List.copyOf(pierced);
     }
 

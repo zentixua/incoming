@@ -30,20 +30,21 @@ final class Bodies {
         Explosion x = a.x;
         for (Entity b : bodies) {
             if (b.isRemoved() || b.level() != level || b.ignoreExplosion(x)) continue;
-            double bx = b.getX(), bz = b.getZ(), peak = 0, impulse = 0;
+            double bx = b.getX(), bz = b.getZ(), peak = 0, impulse = 0, open = 0;
             // what reaches the least hidden part of it: feet, middle, eyes
             for (double y : new double[]{b.getY() + .1, b.getY(.5), b.getEyeY()}) {
                 double p = blast.wave.peakAt(bx, y, bz);
                 if (p <= peak) continue;
                 peak = p;
                 impulse = blast.wave.impulseAt(bx, y, bz);
+                open = blast.wave.shareAt(bx, y, bz);
             }
             if (peak <= 0) continue;
             boolean alive = b instanceof LivingEntity;
             double share = Harm.share(peak, impulse, b.getBbWidth(), .25 + .5 * level.random.nextDouble());
             double near = 1 - Math.min(1, b.position().distanceTo(at) / (2 * power));
             // past death the game's own amount, for those who have more health than a player
-            double game = near > 0 ? (near * near + near) * 7 * power + 1 : 0, hurt = !alive ? game : share < 1 ? HEALTH * share : Math.max(HEALTH, game);
+            double game = near > 0 ? (near * near + near) * 7 * power + 1 : 0, hurt = !alive ? game * open : share < 1 ? HEALTH * share : Math.max(HEALTH, game);
             hurt(a, b, hurt);
             double v = Harm.push(peak, impulse, b.getBbWidth()) / 20 * a.push(b) * (1 - firm(b));
             if (v < .01) continue;
