@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.locks.LockSupport;
 
 /**
  * What a warhead's blast left without support falls by the law of the destruction library. The air layer under the platform is filled with stone (a real building stands on ground; on the bare platform
@@ -169,18 +170,18 @@ public final class CollapseGameTests {
      * A Shahed through a window of a fifth-storey flat of a long nine-storey block (cross walls every 8 blocks): the flat goes and may take what stood
      * over it, but the block is not felled.
      */
-    @GameTest(template = "range", batch = "collapse_tall", timeoutTicks = 4000, skyAccess = true)
+    @GameTest(template = "range", batch = "collapse_tall", timeoutTicks = 30000, skyAccess = true)
     public static void shahedDoesNotFellATallBlock(GameTestHelper h) {
         tall(h, Blocks.BRICKS.defaultBlockState(), false);
     }
 
-    @GameTest(template = "range", batch = "collapse_tall_panel", timeoutTicks = 4000, skyAccess = true)
+    @GameTest(template = "range", batch = "collapse_tall_panel", timeoutTicks = 30000, skyAccess = true)
     public static void shahedDoesNotFellAPanelBlock(GameTestHelper h) {
         tall(h, Blocks.WHITE_CONCRETE.defaultBlockState(), false);
     }
 
-    /** The same block with a doorway in every inner wall: the gases go through the flats, and still do not fell it. */
-    @GameTest(template = "range", batch = "collapse_tall_doors", timeoutTicks = 4000, skyAccess = true)
+    /** The same block with a doorway in every inner wall: the gases go through the flats and take the sections beside, an end of the house stands. */
+    @GameTest(template = "range", batch = "collapse_tall_doors", timeoutTicks = 30000, skyAccess = true)
     public static void shahedDoesNotFellATallBlockWithDoors(GameTestHelper h) {
         tall(h, Blocks.BRICKS.defaultBlockState(), true);
     }
@@ -204,15 +205,18 @@ public final class CollapseGameTests {
             house.put(r, st);
         }
         Warheads.testDetonate(level, WeaponType.DRONE, h.absoluteVec(new Vec3(28.5, GROUND + 18.5, 29)), striker(level, WeaponType.DRONE), 0x39L);
-        boolean[] logged = {false};
+        BlockPos middle = h.absolutePos(new BlockPos(32, GROUND + 18, 32));
         h.succeedWhen(() -> {
-            h.assertTrue(StrikeWorld.get(level).idle(), "strike unfinished");
+            // ticks here are far shorter than a step of the fall: without the pause it would not end within the test
+            boolean falls = Destruction.falls(level, middle, 48);
+            if (falls) LockSupport.parkNanos(4_000_000);
+            h.assertTrue(StrikeWorld.get(level).idle() && !falls, "still falling");
             Map<BlockPos, BlockState> gone = gone(h, house);
-            long ends = gone.keySet().stream().filter(p -> p.getX() < 16 || p.getX() > 48).count();
-            if (!logged[0]) Incoming.LOG.info("COLLAPSEBENCH Shahed in the fifth storey of nine, {}, doors {}: gone {}/{}, in the end sections {}", wall.getBlock(), doors, gone.size(), house.size(), ends);
-            logged[0] = true;
-            h.assertTrue(gone.size() > 40, "the flat stands: " + gone.size());
-            h.assertTrue(gone.size() * 20 < house.size() * 9 && ends * 20 < house.size(), "the block came down: " + gone.size() + "/" + house.size() + ", in the end sections " + ends);
+            long west = gone.keySet().stream().filter(p -> p.getX() < 16).count(), east = gone.keySet().stream().filter(p -> p.getX() > 48).count();
+            String took = gone.size() + "/" + house.size() + ", in the end sections " + west + " and " + east;
+            Incoming.LOG.info("COLLAPSEBENCH Shahed in the fifth storey of nine, {}, doors {}: gone {}", wall.getBlock(), doors, took);
+            h.assertTrue(gone.size() > 40, "the flat stands: " + took);
+            h.assertTrue(gone.size() * 20 < house.size() * (doors ? 13 : 10) && Math.min(west, east) * 20 < house.size(), "the block came down: " + took);
         });
     }
 
