@@ -44,6 +44,39 @@ sourceSets {
 neoForge.addModdingDependenciesTo(sourceSets.lab)
 tasks.named('jar', Jar) { from(all) }
 
+// Destruction's rigid bodies: Jolt (MIT) goes into the jar as data, its classes too, and is loaded apart (run/Physics.java)
+def jolt = '8.0.0'
+def machines = [linux64: 'Linux64', linuxarm64: 'Linux_ARM64', windows64: 'Windows64', mac64: 'MacOSX64', macarm64: 'MacOSX_ARM64']
+configurations {
+    joltClasses { transitive = false }
+    machines.keySet().each { create("jolt_$it") { transitive = false } }
+}
+def joltData = tasks.register('joltData', Sync) {
+    from(configurations.joltClasses) {
+        into 'META-INF/jolt'
+        rename { 'classes.zip' }
+    }
+    machines.keySet().each { name ->
+        from({ configurations["jolt_$name"].collect { zipTree(it) } }) {
+            include '**/*.so', '**/*.dll', '**/*.dylib'
+            eachFile { path = "META-INF/jolt/$name/${it.name}" }
+        }
+    }
+    includeEmptyDirs = false
+    into layout.buildDirectory.dir('generated/jolt')
+}
+sourceSets.destruction.resources.srcDir joltData
+dependencies {
+    def group = 'com.github.stephengold'
+    joltClasses "$group:jolt-jni-Linux64:$jolt"
+    destructionCompileOnly("$group:jolt-jni-Linux64:$jolt") { transitive = false }
+    machines.each { name, artifact -> add("jolt_$name", "$group:jolt-jni-$artifact:$jolt:ReleaseSp") }
+}
+test {
+    systemProperty 'jolt', layout.buildDirectory.dir('jolt').get().asFile.path
+    maxHeapSize = '2g'
+}
+
 neoForge {
     mods {
         zentix_matter { sourceSet(matter.main) }
@@ -61,7 +94,10 @@ neoForge {
         partsClient {
             client()
             sourceSet = sourceSets.lab
-            gameDirectory = project.file('run/client')
+            gameDirectory = project.file(System.getenv('LAB_DIR') ?: 'run/client')
+            // a clip of a scene of the lab (lab/Film.java): LAB_FILM=flats xvfb-run ./gradlew runPartsClient
+            systemProperty 'lab.film', System.getenv('LAB_FILM') ?: ''
+            programArguments.addAll '--width', '1280', '--height', '720'
         }
         configureEach { logLevel = org.slf4j.event.Level.INFO }
     }

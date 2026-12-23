@@ -1,0 +1,143 @@
+package ua.zentix.lab;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import ua.zentix.base.Base;
+import ua.zentix.destruction.Destruction;
+import ua.zentix.destruction.game.Falls;
+
+/** Falls in the running game: what goes, what stays, what is not lost. Each test has a place of its own, far from the others'. */
+@GameTestHolder(Base.ID)
+@PrefixGameTestTemplate(false)
+public final class FallGameTests {
+    /** The ground of the test world is at -60; chunks are loaded by hand, the pad is only the test's address. */
+    private static BlockPos place(GameTestHelper test, int number) {
+        BlockPos o = test.absolutePos(BlockPos.ZERO).offset(200 * number, 0, 400);
+        for (int x = -7; x <= 9; x++) for (int z = -7; z <= 9; z++) test.getLevel().setChunkForced((o.getX() >> 4) + x, (o.getZ() >> 4) + z, true);
+        for (int x = -7; x <= 9; x++) for (int z = -7; z <= 9; z++) test.getLevel().getChunk((o.getX() >> 4) + x, (o.getZ() >> 4) + z);
+        return new BlockPos(o.getX(), test.getLevel().getMinBuildHeight() + 4, o.getZ());
+    }
+
+    private static int count(ServerLevel l, BlockPos o, int w, int h, int d) {
+        int n = 0;
+        for (BlockPos p : BlockPos.betweenClosed(o.offset(-20, 0, -20), o.offset(w + 20, h, d + 20))) if (!l.getBlockState(p).isAir()) n++;
+        return n;
+    }
+
+    /** Blocks of the box that nothing holds: no way over touching blocks to the ground. */
+    private static int hanging(ServerLevel l, BlockPos o, int w, int h, int d) {
+        int nx = w + 40, nz = d + 40;
+        boolean[] full = new boolean[nx * nz * h], held = new boolean[full.length];
+        var todo = new java.util.ArrayDeque<Integer>();
+        for (int y = 0; y < h; y++) for (int z = 0; z < nz; z++) for (int x = 0; x < nx; x++) {
+            int i = x + nx * (z + nz * y);
+            full[i] = !l.getBlockState(o.offset(x - 20, y, z - 20)).isAir();
+            if (full[i] && y == 0) {
+                held[i] = true;
+                todo.add(i);
+            }
+        }
+        while (!todo.isEmpty()) {
+            int i = todo.poll(), x = i % nx, z = i / nx % nz, y = i / nx / nz;
+            int[][] by = {{x + 1, y, z}, {x - 1, y, z}, {x, y + 1, z}, {x, y - 1, z}, {x, y, z + 1}, {x, y, z - 1}};
+            for (int[] b : by) {
+                if (b[0] < 0 || b[1] < 0 || b[2] < 0 || b[0] >= nx || b[1] >= h || b[2] >= nz) continue;
+                int j = b[0] + nx * (b[2] + nz * b[1]);
+                if (full[j] && !held[j]) {
+                    held[j] = true;
+                    todo.add(j);
+                }
+            }
+        }
+        int n = 0;
+        for (int i = 0; i < full.length; i++) if (full[i] && !held[i]) n++;
+        return n;
+    }
+
+    private static void knock(ServerLevel l, BlockPos from, BlockPos to, BlockPos at) {
+        Falls.Event e = Destruction.falls(l).open(l, at, null);
+        for (BlockPos p : BlockPos.betweenClosed(from, to)) e.remove(p.immutable(), new Vec3(0, 2, 5), false);
+        e.close();
+    }
+
+    @GameTest(template = "pad", timeoutTicks = 20000)
+    public static void aBlockOfFlatsLosesItsCorner(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        BlockPos o = place(test, 1);
+        House.flats(l, o, 33, 13, 9);
+        int before = count(l, o, 33, 36, 13);
+        knock(l, o, o.offset(10, 6, 12), o);
+        test.startSequence().thenIdle(10).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l).busy(l, o, 60), "still falling")).thenExecute(() -> {
+            int after = count(l, o, 33, 36, 13), air = hanging(l, o, 33, 36, 13);
+            System.out.println("FALL flats: " + before + " blocks, " + after + " after, hanging " + air);
+            test.assertTrue(after < before && after > before / 3, "blocks " + before + " -> " + after);
+            test.assertTrue(l.getBlockState(o.offset(2, 30, 6)).isAir() || air == 0, "the corner still stands");
+            test.assertTrue(air == 0, air + " blocks hang in the air");
+        }).thenSucceed();
+    }
+
+    @GameTest(template = "pad", timeoutTicks = 20000)
+    public static void aCottageFallsOnAZombieAndSpillsItsChest(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        BlockPos o = place(test, 2);
+        House.cottage(l, o);
+        ((ChestBlockEntity) l.getBlockEntity(o.offset(2, 0, 5))).setItem(3, new ItemStack(Items.DIAMOND, 7));
+        Zombie z = EntityType.ZOMBIE.create(l);
+        z.setNoAi(true);
+        z.moveTo(o.getX() + 4.5, o.getY(), o.getZ() + 3.5);
+        l.addFreshEntity(z);
+        float health = z.getHealth();
+        Falls.Event e = Destruction.falls(l).open(l, o, null);
+        for (BlockPos p : BlockPos.betweenClosed(o, o.offset(8, 2, 6))) if (!l.getBlockState(p).isAir()) e.remove(p.immutable(), Vec3.ZERO, true);
+        e.close();
+        test.startSequence().thenIdle(10).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l).busy(l, o, 60), "still falling")).thenExecute(() -> {
+            int diamonds = 0;
+            for (ItemEntity i : l.getEntitiesOfClass(ItemEntity.class, new AABB(o).inflate(20))) if (i.getItem().is(Items.DIAMOND)) diamonds += i.getItem().getCount();
+            test.assertTrue(diamonds == 7, "diamonds " + diamonds);
+            test.assertTrue(!z.isAlive() || z.getHealth() < health, "nothing struck the zombie");
+            test.assertTrue(l.getBlockState(o.offset(7, 2, 3)).isAir(), "the torch hangs in the air");
+            test.assertTrue(hanging(l, o, 9, 10, 7) == 0, "blocks hang in the air");
+        }).thenSucceed();
+    }
+
+    @GameTest(template = "pad", timeoutTicks = 20000)
+    public static void whatAPlayerBuiltInTheMeantimeStays(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        BlockPos o = place(test, 3);
+        House.flats(l, o, 17, 9, 2);
+        Falls.Event e = Destruction.falls(l).open(l, o, null);
+        for (BlockPos p : BlockPos.betweenClosed(o, o.offset(6, 2, 8))) e.remove(p.immutable(), Vec3.ZERO, false);
+        e.close();
+        l.setBlockAndUpdate(o.offset(0, 0, 0), Blocks.DIAMOND_BLOCK.defaultBlockState());
+        test.startSequence().thenIdle(10).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l).busy(l, o, 60), "still falling")).thenExecute(() -> test.assertTrue(l.getBlockState(o).is(Blocks.DIAMOND_BLOCK), "gone")).thenSucceed();
+    }
+
+    @GameTest(template = "pad", timeoutTicks = 20000)
+    public static void aStoppedServerLeavesNothingInTheAir(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        BlockPos o = place(test, 4);
+        House.flats(l, o, 17, 9, 4);
+        knock(l, o, o.offset(16, 2, 8), o);
+        test.startSequence().thenIdle(25).thenExecute(() -> {
+            test.assertTrue(Destruction.falls(l).busy(l, o, 60), "nothing falls yet");
+            Destruction.falls(l).stopNear(l, o, 60);
+            int n = hanging(l, o, 17, 20, 9), left = count(l, o, 17, 20, 9);
+            System.out.println("FALL stopped: " + left + " left, hanging " + n);
+            test.assertTrue(n == 0, n + " blocks hang in the air");
+            test.assertTrue(left > 100, "no rubble: " + left);
+        }).thenSucceed();
+    }
+}
