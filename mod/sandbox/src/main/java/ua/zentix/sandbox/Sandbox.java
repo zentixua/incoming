@@ -261,7 +261,13 @@ public final class Sandbox {
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Pre e) -> {
             if (!EXACT && !filming || !ready) { behind = clientTicks; return; }
             // leaving the world, or a client that broke, must not hold the server for ever: no frame takes two minutes
-            for (int i = 0; i < 12000 && !leaving && behind >= clientTicks; i++) java.util.concurrent.locks.LockSupport.parkNanos(10_000_000L);
+// the ground comes through the server's thread in what is left of a tick: here that is this wait
+            for (int i = 0; i < 12000 && !leaving && behind >= clientTicks; i++) {
+                boolean came = false;
+                for (net.minecraft.server.level.ServerLevel l : e.getServer().getAllLevels()) came |= l.getChunkSource().pollTask();
+                if (came) i--;
+                else java.util.concurrent.locks.LockSupport.parkNanos(10_000_000L);
+            }
             behind++;
         });
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) -> leaving = true);
@@ -344,6 +350,19 @@ public final class Sandbox {
     static {
         try { LAST_MS = net.minecraft.client.DeltaTracker.Timer.class.getDeclaredField("lastMs"); LAST_MS.setAccessible(true); }
         catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+    }
+    private static final java.lang.reflect.Field CHUNK_BATCH, CHUNK_NANOS;
+    static {
+        try {
+            CHUNK_BATCH = net.minecraft.client.multiplayer.ClientPacketListener.class.getDeclaredField("chunkBatchSizeCalculator"); CHUNK_BATCH.setAccessible(true);
+            CHUNK_NANOS = net.minecraft.client.multiplayer.ChunkBatchSizeCalculator.class.getDeclaredField("aggregatedNanosPerChunk"); CHUNK_NANOS.setAccessible(true);
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+    }
+
+    /** The game asks for fewer chunks where a batch takes long, and here it is the frames that do: at a few a second new ground would take minutes. */
+    private static void chunksAtOnce(Minecraft mc) {
+        try { CHUNK_NANOS.setDouble(CHUNK_BATCH.get(mc.getConnection()), 1e5); }
+        catch (IllegalAccessException e) { throw new IllegalStateException(e); }
     }
 
     /** A frame of a part that takes every step moves the game by a tick, however long it took to draw. */
@@ -1133,6 +1152,7 @@ public final class Sandbox {
     /** The ground at the site is at the client. */
     private boolean arrived() {
         Minecraft mc = Minecraft.getInstance();
+        chunksAtOnce(mc);
         if (tick - pendingSince < 40 || !aroundLoaded(mc)) return false;
         // a point beyond the draw distance is the server's to load
         return mc.player.position().distanceTo(site) >= mc.options.getEffectiveRenderDistance() * 16 - 32 || loaded(mc, BlockPos.containing(site));

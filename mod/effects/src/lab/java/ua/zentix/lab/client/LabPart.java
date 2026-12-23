@@ -22,6 +22,9 @@ public final class LabPart implements SandboxPart {
     /** A new site is out of the frame of the one before. */
     private static final int STEP = 320;
 
+    /** The tick of the last {@link #clear}. */
+    private int cleared = -20;
+
     @Override
     public String name() {
         return "lab";
@@ -59,8 +62,14 @@ public final class LabPart implements SandboxPart {
     @Override
     public void clear(Sandbox box) {
         Scene.clear();
-        BlockPos at = BlockPos.containing(box.site());
-        box.onServer(server -> Fires.douse(server.overworld(), at, 32, 1));
+        box.onServer(server -> Fires.out(server.overworld()));
+        cleared = box.tick();
+    }
+
+    /** Until the players know that the fires are out they still smoke. */
+    @Override
+    public void tick(Sandbox box) {
+        if (box.tick() - cleared < 20 && Double.isNaN(box.age(0))) Scene.clear();
     }
 
     @Override
