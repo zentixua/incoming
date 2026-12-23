@@ -540,8 +540,8 @@ public final class BlastGameTests {
         });
     }
 
-    /** A hundred charges of 50 kg over a town in one tick. */
-    @GameTest(template = "pad", batch = "hundred", timeoutTicks = 4000)
+    /** A hundred charges of 50 kg over a town in one tick. Ticks here run near a thousand a second, the laws take as long as ever: hence the many. */
+    @GameTest(template = "pad", batch = "hundred", timeoutTicks = 40000)
     public static void hundredChargesInOneTick(GameTestHelper test) {
         ServerLevel level = test.getLevel();
         on = false;
