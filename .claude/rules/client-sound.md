@@ -10,11 +10,11 @@ paths:
 
 Sound laws, mix, channels and OpenAL. In the libraries: the way to the ear (`base/api/sound`: `Propagation`, `Air`, `Spectrum`) and what one client has once
 (`scene/sound`: `Ear`, the only holder of `Mix`, `BlastVoices`, `Rumble`; `Loudness`, `Envelopes`, `SoundFilters`…). Here: engines and other
-sources (`sound/`, `client/sound/`). Every blast of any part or mod enters through `Ear` (parts: `Scene.sound`), or its share of the ceiling is wrong; a mod says once
-in `ClientSounds.init` which channels it holds outside the mix, which recordings it mixes (one the mix does not know counts as full for 30 s) and its law of hearing. Files and `build_sounds.py`: `client-sound-assets.md`.
+sources (`sound/`, `client/sound/`). Every blast of any part or mod enters through `Ear` (parts: `Scene.sound`), or its share of the ceiling is wrong; `ClientSounds.init` says which channels it holds outside the mix, which recordings it mixes (one the mix does not know counts as full for 30 s), its rumble (Sound Physics' rates go by sound id) and its law of hearing
+(times the scene's own, from `Scene.ear`). Files and `build_sounds.py`: `client-sound-assets.md`.
 
 ## Laws
-- Motor volume follows source and path, no "ref/floor/cutoff" curves: part sound power (`sound/Noise`: propeller from
+- Motor volume follows source and path, no hand curves: part sound power (`sound/Noise`: propeller from
   RPM ∝ entity speed, turbofan by Lighthill, solid rocket as a share of jet power, flow by Curle dipole), recording
   octaves (`sound/Spectra`, written by `build_sounds.py`) and path (`Propagation`: ISO 9613-1/-2 per octave,
   daytime shadow, octave background; audible while any octave exceeds it). Convective amplification
@@ -23,13 +23,13 @@ in `ClientSounds.init` which channels it holds outside the mix, which recordings
 - `Loudness.Law.QUARTER`: a quarter of the decibels (`SLOPE`) between the quiet-night background `BACKGROUND_LUFS`
   (between the day and night ambience measured in game) and `CEILING_LEVEL` 137 dBA at `CEILING_LUFS` (near explosion
   from 1 psi); `ENGINE_LUFS` at `Loudness.REF` (~115 dBA). A steeper law left a Shahed-136 or cruise missile at 80 m at
-  the ambience, under a creeper's fuse at 3 m (Artem 10.12; `LoudnessTest.passingEnginesPlayOverTheAmbience`). The nuke
+  the ambience, under a creeper's fuse at 3 m (`LoudnessTest.passingEnginesPlayOverTheAmbience`). The nuke
   keeps `Loudness.Law.HALF` (half the decibels, ceiling at reference; chosen in `EngineSound.law`, `Sources.Source.law`;
   `LoudnessTest.nuclearLawKeepsItsNumbers`).
 - Engine layers sum their real ear power and map once (`ClientSounds.mix`, `PowerMix`); recording share is power;
   masking and the projectile camera are post-mapping factors. Minecraft volume is `Loudness.motor`/`volume`;
   `VoiceBudget` picks layers by volume relative to reference (`AUDIBLE` is a −65 LUFS channel floor, not audibility).
-  Launches at 25–45 m play quieter than a Shahed-136 blast at 50 m: the data says so. Sirens fade over a second once
+  Launches at 25–45 m play quieter than a Shahed-136 blast at 50 m. Sirens fade over a second once
   coasted (`SirenSound.COASTED`).
 - Distant sounds are near ones through `FAR_M` of air (`EngineSound.FAR_AIR`); the distant high cut applies only beyond.
   The server picks recipients by the same calculation (`Hearing.audible`): never raise volume "to make it audible", it
@@ -58,7 +58,7 @@ in `ClientSounds.init` which channels it holds outside the mix, which recordings
   through the nuclear `Clatter` (`StrikeClatter`, conventional ceiling); cavity subsidence (`fall` 0) keeps the quake.
 - `Clatter` and `FireRoar` use Minecraft-free source laws: power is a share of dislodged energy (`Clatter.watts`:
   m(v²/2 + g·h) × `IMPACT_EFFICIENCY` over √(2h/g)) or flame heat (`FLAME_EFFICIENCY`), path `Propagation`, nuclear
-  ceiling. Thousands of sources sum arrived power into quarters around the ear (`Clatter`: first at once, then after
+  ceiling. Sources sum arrived power into quarters around the ear (`Clatter`: first at once, then after
   `HOLD` ticks, including the last bin after the queue empties; short events spread over the window); `FireRoar` adds
   log distance rings (within 0.5 dB of the exact sum, `FireRoarTest`) and follows the modelled storm (`FireStorm.map`,
   the pall's flame) and real local fire, not the server's fire count.
@@ -79,7 +79,7 @@ in `ClientSounds.init` which channels it holds outside the mix, which recordings
 - One shared window gain L = min(1, 1/H), H = (Σ h_b²)^½, h_b a blast's peak held until its recordings fall under
   `Mix.FLOOR` (the strike law's background; not the loudest variant's length: `theChosenVariantEndsTheHold`); share
   Q_b = L·p_b²/(Σp²)^½, factor k_b² = L·p_b/(Σp²)^½ (`Mix.Blast.factor`). A hold to the recording's end keeps later
-  blasts down behind a quiet tail (`aQuietTailHoldsNothing`); a fixed 2 s hold pumps a rumble back
+  blasts down behind a quiet tail (`aQuietTailHoldsNothing`); a fixed hold pumps a rumble back
   (`aLoneTailIsNeverLifted`); a per-blast gain cannot keep both lone decay and no-raise. Tests: `aBlastAloneFollowsItsDecay`,
   `aLaterBlastNeverRaisesAnEarlierOne`, `nearStaysOverAHundredFar`. L rises at `Mix.RELEASE` (= `Ducking.RELEASE`)
   from where it is (`staggeredEndsKeepTheReleaseGoing`); with nothing playing it returns at once. Presentation (HDR
@@ -144,7 +144,7 @@ in `ClientSounds.init` which channels it holds outside the mix, which recordings
   refines obstruction, not audibility: an untraced fire joins at once with its sector's known openness
   (`FireRays.known`). Order: `CraterFire.hear`, rays, mix (`FireRays.tick`); refresh every `FireRays.lag` ticks, volume
   approaching by 0.05 a tick (`FireRaysTest`). The fire core has no Minecraft (`SoundFilters.Path`).
-- No 260-tick repeat: a file fading over its last 5 s and weapon-dependent speed leave gaps or overlaps.
+- No 260-tick repeat: fading files and weapon-dependent speed leave gaps or overlaps.
 
 ## OpenAL and filters
 - `SoundFilters` (air, obstruction, deafness) attach in `PlaySoundSourceEvent` (sound thread) and last to sound end;

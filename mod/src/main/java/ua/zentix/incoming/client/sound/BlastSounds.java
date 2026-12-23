@@ -40,7 +40,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * What a blast sounds like at different distances — {@code client.fx.BlastEffects} draws the visuals; all sound is here.
+ * What a blast sounds like at different distances — {@code client.fx.BlastEffects} draws the visuals; its recordings are chosen here.
  * Everything arrives with the front; we set volume ourselves instead of vanilla attenuation; charge comes from the
  * weapon spec ({@link BlastSource}).
  * <ul>
@@ -53,10 +53,7 @@ import java.util.Locale;
  * </ul>
  * The blast seed selects the recording variant ({@code S2C.Blast} packet): each blast sounds different, while its
  * perspectives are one recording. Projectile engines dip under a loud blast ({@link Ducking}). All blast sounds
- * (perspectives, chest hit, impact at the ear, echoes, bomb sounds) share one mix ({@link Mix}): the ceiling applies
- * to the sum, not each sound, and each blast's share is its real-life share. Blast one-shots hold no more engine
- * channels than their ceiling ({@link BlastVoices}); when slots run out, quiet ones play as rumble in four loops
- * around the ear ({@link Rumble}) with the same power.
+ * (perspectives, chest hit, impact at the ear, echoes, bomb sounds) go into the one mix of the scene ({@link Ear}).
  */
 public final class BlastSounds {
     /**

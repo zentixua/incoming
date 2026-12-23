@@ -2,7 +2,10 @@ package ua.zentix.scene;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
@@ -30,6 +33,10 @@ final class Senses {
     /** Deafness halves in these ticks, a shake in those (est.). */
     private static final double DEAF = 60, SHAKE = 5;
     private static volatile double deaf;
+    /** The ear as the last tick left it: the sound of a wave that comes in this one is heard with it, whichever of the two comes first. */
+    private static double was;
+    /** What was left of the ear for a wave's own sounds; also read on the sound thread. */
+    private static final Map<SoundInstance, Float> BEFORE = Collections.synchronizedMap(new WeakHashMap<>());
     private static double shake, clock;
     /** What is on its way belongs to one world. */
     private static WeakReference<Level> world = new WeakReference<>(null);
@@ -38,16 +45,23 @@ final class Senses {
 
     private Senses() {}
 
-    /** Without a mod that has a law of hearing: every sound is lower and duller for a while. */
+    /** After a wave of one of the parts every sound is lower and duller for a while; music is in no world and stays. */
     static final SoundFilters.Hearing HEARING = new SoundFilters.Hearing() {
         @Override
         public float gain(SoundInstance sound) {
-            return (float) (1 - .9 * deaf);
+            if (sound.getSource() == SoundSource.MUSIC || sound.getSource() == SoundSource.RECORDS) return 1;
+            Float before = BEFORE.get(sound);
+            return before != null ? before : (float) (1 - .9 * deaf);
         }
 
         @Override
         public float highs(SoundInstance sound) {
-            return (float) (1 - .9 * deaf);
+            return gain(sound);
+        }
+
+        @Override
+        public void before(SoundInstance sound) {
+            BEFORE.put(sound, (float) (1 - .9 * Math.min(was, deaf)));
         }
     };
 
@@ -86,7 +100,7 @@ final class Senses {
             Ear.reset();
             SoundFilters.restoreLoops();
             FLASHES.clear();
-            deaf = shake = 0;
+            deaf = was = shake = 0;
             if (mc.level == null) return;
         }
         if (mc.isPaused()) return;
@@ -101,6 +115,7 @@ final class Senses {
             play(mc, v);
             return true;
         });
+        was = deaf;
     }
 
     private static void play(Minecraft mc, Voice v) {

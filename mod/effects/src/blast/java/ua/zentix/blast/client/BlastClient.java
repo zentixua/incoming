@@ -154,7 +154,7 @@ public final class BlastClient {
         double comes = away / Shock.SOUND;
         if (away <= reach) Scene.sound(List.of(new Scene.Take(NEAR, (1 - far) * crack * loud, pitch, true), new Scene.Take(MID, (1 - far) * (1 - crack) * loud, pitch, true),
                 new Scene.Take(FAR, far * loud * 1.5, pitch, true), new Scene.Take(LOW, loud * Math.min(1, peak / 2e3), pitch, false)), at, comes);
-        LATER.add(new Later(Minecraft.getInstance().level.getGameTime() + Math.round(comes * 20), Math.min(1, Math.sqrt(peak / 6e4)), Math.min(1, Math.max(0, Math.log10(peak / 3e3)) / 1.5), at, peak, seed));
+        LATER.add(new Later(Minecraft.getInstance().level.getGameTime() + (long) Math.ceil(comes * 20), Math.min(1, Math.sqrt(peak / 6e4)), Math.min(1, Math.max(0, Math.log10(peak / 3e3)) / 1.5), at, peak, seed));
     }
 
     /** The push and the blow on the ears come with the wave. */

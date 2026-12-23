@@ -14,6 +14,7 @@ import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.nuclear.Deafness;
 import ua.zentix.incoming.client.nuclear.NukePall;
+import ua.zentix.incoming.registry.ModSounds;
 import ua.zentix.scene.sound.BlastVoices;
 import ua.zentix.scene.sound.Ear;
 import ua.zentix.scene.sound.Envelopes;
@@ -56,6 +57,7 @@ public final class ClientSounds {
     /** Our recordings, channels and law of hearing join the scene's ear. */
     public static void init() {
         Ear.others(OTHERS);
+        Ear.rumble(ModSounds.BLAST_RUMBLE);
         Envelopes.listen(Stream.of("blast.near", "blast.mid", "blast.far", "blast.sub", "bomb.impact", "bomb.deep", "bomb.vent", "bomb.cave", "bomb.quake",
                 "debris.fall").map(Incoming::id).toList());
         SoundFilters.hearing(new SoundFilters.Hearing() {

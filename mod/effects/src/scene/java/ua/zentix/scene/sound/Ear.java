@@ -1,10 +1,12 @@
 package ua.zentix.scene.sound;
 
+import com.google.common.base.Suppliers;
 import com.mojang.logging.LogUtils;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.DoubleSupplier;
+import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.sounds.SoundEvent;
@@ -27,7 +29,7 @@ public final class Ear {
     /** Do not start a quieter layer (presentation: −46 dB relative to file, not a hearing threshold). */
     public static final float AUDIBLE = 0.005f;
     /** What a blast too quiet for a voice plays as: four loops, all at {@link #RUMBLE_LUFS}. */
-    private static final SoundEvent LOW = SoundEvent.createVariableRangeEvent(Base.id("rumble"));
+    private static Supplier<SoundEvent> low = Suppliers.memoize(() -> SoundEvent.createVariableRangeEvent(Base.id("rumble")));
     /**
      * Rumble-loop loudness, LUFS (maximum momentary) — {@code RUMBLE_LUFS} in {@code build_sounds.py}: at the ceiling
      * so loop volume does not reach 1 before the rumble reaches the sum's ceiling.
@@ -56,6 +58,11 @@ public final class Ear {
         others = held;
         VOICES.others(held);
         device(BlastVoices.MONO, BlastVoices.STEREO);
+    }
+
+    /** A mod's own rumble, four loops at {@link #RUMBLE_LUFS}: its players' settings of other sound mods name its sounds. At setup. */
+    public static void rumble(Supplier<SoundEvent> own) {
+        low = own;
     }
 
     /** A new blast in the mix, from now: add its layers before they play, the very first tick's volume already counts them. */
@@ -253,7 +260,7 @@ public final class Ear {
         private boolean released;
 
         RumbleLoop(int q) {
-            super(LOW, SoundSource.AMBIENT, RUMBLE.pitch(q), variant(LOW, q), 1);
+            super(low.get(), SoundSource.AMBIENT, RUMBLE.pitch(q), variant(low.get(), q), 1);
             this.q = q;
         }
 

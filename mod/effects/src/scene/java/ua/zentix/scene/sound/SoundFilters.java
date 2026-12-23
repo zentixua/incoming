@@ -115,9 +115,31 @@ public final class SoundFilters {
             return 1;
         }
     };
-    /** The scene's own, and that of a mod that knows more, whichever comes first. */
-    private static volatile Hearing simple = WHOLE;
-    private static volatile @Nullable Hearing law;
+    /** The scene's own (what the parts did to the ear), and that of a mod. */
+    private static volatile Hearing simple = WHOLE, law = WHOLE;
+    /** Both at once: each knows only its own waves. */
+    private static final Hearing BOTH = new Hearing() {
+        @Override
+        public boolean path() {
+            return law.path();
+        }
+
+        @Override
+        public float gain(SoundInstance sound) {
+            return simple.gain(sound) * law.gain(sound);
+        }
+
+        @Override
+        public float highs(SoundInstance sound) {
+            return simple.highs(sound) * law.highs(sound);
+        }
+
+        @Override
+        public void before(SoundInstance sound) {
+            simple.before(sound);
+            law.before(sound);
+        }
+    };
 
     /** A mod with its own law of hearing. At setup. */
     public static void hearing(Hearing law) {
@@ -128,13 +150,8 @@ public final class SoundFilters {
         simple = own;
     }
 
-    private static Hearing hearing() {
-        Hearing l = law;
-        return l == null ? simple : l;
-    }
-
     static void before(SoundInstance sound) {
-        hearing().before(sound);
+        BOTH.before(sound);
     }
 
     private SoundFilters() {}
@@ -162,7 +179,7 @@ public final class SoundFilters {
 
     /** Air and barriers on our sound paths enabled (setting); Sound Physics does not override them — path is ours. */
     public static boolean pathEffects() {
-        return hearing().path();
+        return BOTH.path();
     }
 
     /** Whether Sound Physics Remastered is installed. */
@@ -334,8 +351,8 @@ public final class SoundFilters {
             gain = m.lowpassGain();
             highs = m.lowpassHighs();
         }
-        gain *= hearing().gain(sound);
-        highs *= Math.max(0.01f, hearing().highs(sound));
+        gain *= BOTH.gain(sound);
+        highs *= Math.max(0.01f, BOTH.highs(sound));
         boolean ours = gain < 0.999f || highs < 0.999f;
         // Sound Physics Remastered just set this sound's filter (at start of Channel.play, event immediately
         // afterward in the same sound-thread task)
@@ -377,7 +394,7 @@ public final class SoundFilters {
     public static void update(SoundInstance sound, float gain, float highs) {
         ChannelAccess.ChannelHandle handle = Minecraft.getInstance().getSoundManager().soundEngine.instanceToChannel.get(sound);
         if (handle == null) return;
-        float g = gain * hearing().gain(sound), h = highs * Math.max(0.01f, hearing().highs(sound));
+        float g = gain * BOTH.gain(sound), h = highs * Math.max(0.01f, BOTH.highs(sound));
         // sound is ours ({@link Muffled}): path ours, Sound Physics start filter omitted ({@link #direct});
         // {@link #loops} overwrites its new evaluations after this tick
         handle.execute(channel -> {
@@ -411,7 +428,7 @@ public final class SoundFilters {
                 continue;
             }
             if (!sound.isLooping()) continue;
-            float g = hearing().gain(sound), h = Math.max(0.01f, hearing().highs(sound));
+            float g = BOTH.gain(sound), h = Math.max(0.01f, BOTH.highs(sound));
             boolean on = g < 0.999f || h < 0.999f;
             float[] was = LOOPS.get(sound);
             if (!on && was == null && !all) continue;
