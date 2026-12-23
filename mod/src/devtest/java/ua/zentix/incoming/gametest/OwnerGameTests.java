@@ -362,8 +362,8 @@ public final class OwnerGameTests {
     }
 
     /**
-     * Claim queries keep B2's attribution with the owner online elsewhere: a strike's queries name its projectile as the
-     * direct source and no indirect (owner) source, the same as before B3; claim mods decide by their policy, not by owner.
+     * Claim questions with the owner online elsewhere: what the libraries break and light is asked in the owner's name, as
+     * for any player's explosion; what the strike's own follow-ups change is asked with its projectile as the direct source.
      */
     @GameTest(template = "range", timeoutTicks = 400, batch = "owner_claims", skyAccess = true)
     public static void claimQueriesKeepTheirAttribution(GameTestHelper h) {
@@ -374,13 +374,16 @@ public final class OwnerGameTests {
         drone.moveTo(at);
         drone.setDeltaMovement(0, -1, 0);
         List<ClaimQuery> queries = new ArrayList<>();
+        List<ua.zentix.base.inside.ClaimQuestion> questions = new ArrayList<>();
         listen(h, ExplosionEvent.Detonate.class, e -> {
             if (e.getExplosion() instanceof ClaimQuery q && q.center().distanceTo(at) < 64) queries.add(q);
+            if (e.getExplosion() instanceof ua.zentix.base.inside.ClaimQuestion q && q.cause.player() != null && q.cause.player().equals(owner.getUUID())) questions.add(q);
         });
         Warheads.detonate(level, WeaponType.DRONE, at, drone, owner.getUUID());
         h.succeedWhen(() -> {
             h.assertTrue(StrikeWorld.get(level).idle(), "the strike still runs");
-            h.assertFalse(queries.isEmpty(), "the strike asked no claim question");
+            h.assertFalse(queries.isEmpty() && questions.isEmpty(), "the strike asked no claim question");
+            for (var q : questions) h.assertTrue(q.getIndirectSourceEntity() == owner, "a library's question does not name the owner");
             for (ClaimQuery q : queries) {
                 h.assertTrue(q.getDirectSourceEntity() == drone, "a claim question lost the projectile as its source");
                 h.assertTrue(q.getIndirectSourceEntity() == null, "a claim question names the owner as its source");

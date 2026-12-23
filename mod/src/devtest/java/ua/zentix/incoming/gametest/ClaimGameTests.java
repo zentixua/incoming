@@ -368,9 +368,14 @@ public final class ClaimGameTests {
             return handler;
         }
 
+        /** Ours or the libraries'. */
+        private static boolean question(net.minecraft.world.level.Explosion e) {
+            return e instanceof ClaimQuery || e instanceof ua.zentix.base.inside.ClaimQuestion;
+        }
+
         private static void onStart(ExplosionEvent.Start e) {
             Handler h = active;
-            if (h == null || !h.cancelStart || e.getExplosion() instanceof ClaimQuery || Warheads.chargeOf(e.getExplosion()) <= 0 && Warheads.rulesOf((ServerLevel) e.getLevel(), e.getExplosion()) == null) return;
+            if (h == null || !h.cancelStart || question(e.getExplosion()) || Warheads.chargeOf(e.getExplosion()) <= 0 && Warheads.rulesOf((ServerLevel) e.getLevel(), e.getExplosion()) == null) return;
             e.setCanceled(true);
             h.cancelled++;
         }
@@ -378,7 +383,7 @@ public final class ClaimGameTests {
         private static void onDetonate(ExplosionEvent.Detonate e) {
             Handler h = active;
             if (h == null) return;
-            boolean query = e.getExplosion() instanceof ClaimQuery;
+            boolean query = question(e.getExplosion());
             if (query) {
                 h.queries++;
                 if (!e.getAffectedEntities().isEmpty()) h.queriesWithEntities++;

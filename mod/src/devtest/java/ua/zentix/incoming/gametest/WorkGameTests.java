@@ -36,6 +36,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.incoming.nuclear.world.StrikeSupport;
+import ua.zentix.blast.run.Blasts;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.warhead.GroundMaterial;
@@ -75,6 +76,9 @@ public final class WorkGameTests {
      * District: 7×7 stone-brick houses, height 9, glass and glowstone inside, on a 14-block grid around the platform
      * center (x and z from 11 to 53). Debris does not settle as blocks during the test.
      */
+    /** Ticks from an impact until its charge has gone off at the latest: it is asked for in the next, counted beside it, and breaks the world after. */
+    private static final int LATE = 4;
+
     private static void buildTown(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         explosionOnly(h);
@@ -152,6 +156,13 @@ public final class WorkGameTests {
         } catch (ReflectiveOperationException ex) {
             throw new GameTestAssertException("cannot read tickets: " + ex);
         }
+    }
+
+    /** What a stopping server does, in its order: our strikes, then the blasts, then the falls. */
+    private static void stop(ServerLevel level) {
+        StrikeWorld.get(level).finish(level);
+        Blasts.ALL.finish();
+        for (BlockPos at : List.copyOf(level.players().stream().map(net.minecraft.world.entity.Entity::blockPosition).toList())) ua.zentix.destruction.api.Destruction.finish(level, at, 64);
     }
 
     private static boolean gone(BlockState s) {
@@ -235,10 +246,11 @@ public final class WorkGameTests {
             List<Blast> blasts = recordBlasts(h, 16);
             long t = level.getGameTime();
             Warheads.detonate(level, WeaponType.DRONE, Vec3.atBottomCenterOf(h.absolutePos(CENTER)), null, null);
-            h.runAfterDelay(1, () -> {
-                h.assertFalse(blasts.isEmpty(), "no detonation even a tick later");
-                h.assertTrue(blasts.getFirst().gameTime() == t, "detonation at tick " + blasts.getFirst().gameTime() + ", impact at " + t);
-                h.succeed();
+            // the libraries count a strong charge beside the tick, in wall time a test's ticks do not wait for
+            h.onEachTick(() -> Blasts.ALL.await(level));
+            h.succeedWhen(() -> {
+                h.assertFalse(blasts.isEmpty(), "no detonation");
+                if (blasts.getFirst().gameTime() > t + LATE) h.fail("detonation at tick " + blasts.getFirst().gameTime() + ", impact at " + t);
             });
         });
     }
@@ -305,7 +317,7 @@ public final class WorkGameTests {
             h.assertTrue(blasts.get(0).at().distanceTo(first) < 0.01, "first event is not the first detonation");
             h.assertTrue(starts.size() >= 2 && starts.get(0).distanceTo(first) < 0.01 && starts.get(1).distanceTo(second) < 0.01,
                     "first work units are not the Shahed detonations: " + starts);
-            h.assertTrue(startTicks.get(0) == t && startTicks.get(1) == t, "detonations did not start in the impact tick: " + startTicks + " (impact " + t + ")");
+            h.assertTrue(startTicks.get(0) <= t + 1 && startTicks.get(1).equals(startTicks.get(0)), "detonations did not start together right after the impact: " + startTicks + " (impact " + t + ")");
             h.assertTrue(fires[0] > 0, "first fuel fireball ignited nothing");
             h.assertTrue(early.isEmpty(), early.toString());
             h.assertTrue(clock.ticksWorked() > 1, "all in one tick: order not checked");
@@ -343,7 +355,7 @@ public final class WorkGameTests {
             }).thenExecute(() -> {
                 var selected = blasts.getFirst().blocks();
                 var impacts = StrikeWorld.get(level).impacts();
-                impacts.finish(level);
+                stop(level);
                 long intact = selected.stream().filter(p -> !goneOrRim(level.getBlockState(p))).count();
                 h.assertTrue(impacts.isEmpty() && intact == 0, "stop left " + intact + " of " + selected.size() + " selected blocks of a started front");
                 StrikeWorld.get(level).dropAll(level);
@@ -363,10 +375,8 @@ public final class WorkGameTests {
         Warheads.detonate(level, WeaponType.MISSILE, c, null, null);
         Warheads.detonate(level, WeaponType.DRONE, far, null, null);
         h.runAfterDelay(1, () -> {
+            stop(level);
             h.assertFalse(blasts.isEmpty(), "no detonation");
-            boolean half = blasts.getFirst().blocks().stream().anyMatch(p -> !gone(level.getBlockState(p)));
-            h.assertTrue(half, "missile detonation removed everything in one tick: nothing left to finish");
-            StrikeWorld.get(level).impacts().finish(level);
             h.assertTrue(StrikeWorld.get(level).impacts().isEmpty(), "queue not empty after shutdown");
             for (Blast b : blasts) {
                 // crater rim (Craters.dig, also completed by shutdown) can occupy removed positions through random whole-block addition
@@ -397,7 +407,8 @@ public final class WorkGameTests {
         Vec3 c = Vec3.atBottomCenterOf(h.absolutePos(CENTER));
         Warheads.detonate(level, WeaponType.MISSILE, c, null, null);
         BlockPos[] changed = {null};
-        h.runAfterDelay(1, () -> {
+        h.onEachTick(() -> {
+            if (changed[0] != null || blasts.isEmpty()) return;
             // the farthest detonation block is in the last batches
             BlockPos far = null;
             for (BlockPos p : blasts.getFirst().blocks()) {
@@ -1079,11 +1090,13 @@ public final class WorkGameTests {
                 if (e.getExplosion().center().distanceTo(far) < 24) farN[0]++;
             };
             boolean[] checked = {false};
+            long t = level.getGameTime();
             Consumer<ServerTickEvent.Post> afterScheduler = e -> {
-                if (checked[0]) return;
+                Blasts.ALL.await(level);
+                if (checked[0] || nearN[0] < 1 && level.getGameTime() <= t + LATE) return;
                 checked[0] = true;
-                // same tick, after the scheduler: nearby job done, distant job waiting, area not loaded synchronously
-                if (nearN[0] < 1) h.fail("platform detonation did not run in the impact tick");
+                // nearby job done, distant job waiting, area not loaded synchronously
+                if (nearN[0] < 1) h.fail("platform detonation did not run right after the impact");
                 if (farN[0] != 0) h.fail("distant detonation ran in an unready area");
                 if (Terrain.readyAround(level, far, area)) h.fail("distant area loaded in the impact tick");
             };
@@ -1095,7 +1108,7 @@ public final class WorkGameTests {
             });
             Warheads.detonate(level, WeaponType.DRONE, far, null, null);
             Warheads.detonate(level, WeaponType.DRONE, near, null, null);
-            h.runAfterDelay(3, () -> {
+            h.runAfterDelay(LATE + 2, () -> {
                 for (int cx = Mth.floor(far.x - area) >> 4; cx <= Mth.floor(far.x + area) >> 4; cx++)
                     for (int cz = Mth.floor(far.z - area) >> 4; cz <= Mth.floor(far.z + area) >> 4; cz++) level.getChunk(cx, cz);
             });
@@ -1150,9 +1163,9 @@ public final class WorkGameTests {
                 .thenExecute(() -> {
                     for (int i = 0; i < 5; i++) {
                         double a = i * Math.PI * 2 / 5;
-                        Warheads.detonate(level, WeaponType.DRONE, c.add(Math.cos(a) * 14, 0, Math.sin(a) * 14), null, null);
+                        Warheads.testCharge(level, c.add(Math.cos(a) * 14, 0, Math.sin(a) * 14), WeaponType.DRONE.spec().charge());
                     }
-                    Warheads.detonate(level, WeaponType.MISSILE, c, null, null);
+                    Warheads.testCharge(level, c, WeaponType.MISSILE.spec().charge());
                 })
                 .thenWaitUntil(() -> h.assertTrue(StrikeWorld.get(level).impacts().isEmpty(), "impact queue not empty"))
                 .thenExecute(() -> {

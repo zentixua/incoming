@@ -237,6 +237,16 @@ public final class StrikeWorld {
     }
 
     /**
+     * Impact work is not saved: what is queued ends now and charges that struck are set off, or the world would keep half a blast. The explosions
+     * library ends those after us; what else would have followed (fuel, fragments, glass) is lost.
+     */
+    public void finish(ServerLevel level) {
+        for (Timeline t : timelines) t.stopping(level);
+        for (Timeline t : pending) t.stopping(level);
+        impacts.finish(level);
+    }
+
+    /**
      * Clear everything without work: timelines/impact queue release areas. For server-stop tests ({@code
      * WorkGameTests.stopFinishesQueue}); leftovers must not reach later tests.
      */
@@ -300,9 +310,7 @@ public final class StrikeWorld {
         // Pending nuclear orders unsaved: refund owners while still online (players saved afterward).
         NuclearKeys.cancelAll(event.getServer(), event.getServer().getPlayerList().getPlayers(), null, "server stopping");
         for (ServerLevel level : event.getServer().getAllLevels()) {
-            // Impact work unsaved: finish started/queued work now, otherwise world would retain explosions
-            // half removed (timelines not yet queuing detonations are lost).
-            if (level.hasData(ModAttachments.STRIKE_WORLD)) get(level).impacts.finish(level);
+            if (level.hasData(ModAttachments.STRIKE_WORLD)) get(level).finish(level);
             for (StrikeProjectile p : level.getEntities(EntityTypeTest.forClass(StrikeProjectile.class), p -> !p.isRemoved())) {
                 p.parkForShutdown(level);
             }

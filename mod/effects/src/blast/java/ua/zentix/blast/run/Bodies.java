@@ -61,7 +61,9 @@ final class Bodies {
 
     private static void hurt(Author a, Entity b, double ours) {
         float hurt = a.hurt(b, ours);
-        if (hurt >= .5f) b.hurt(a.source, hurt);
+        if (hurt < .5f || !b.hurt(a.source, hurt)) return;
+        // a mob goes for who hurt it, but not into another world: its goals would measure the way by bare coordinates
+        if (b instanceof LivingEntity l && a.source.getEntity() instanceof LivingEntity by && by.level() != b.level() && l.getLastHurtByMob() == by) l.setLastHurtByMob(null);
     }
 
     private static void push(ServerLevel level, Explosion x, Entity b, Vec3 by) {

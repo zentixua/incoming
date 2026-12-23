@@ -760,13 +760,7 @@ public final class Warheads {
                 return false;
             }
             if (!(weapon.spec().charge() > 0)) return false;
-            if (!asked) {
-                if (!area.ready(level)) return ++waited < DEFERRED_GIVE_UP_TICKS;
-                asked = true;
-                Detonation what = detonation(level);
-                Incoming.LOG.info("DBG go {} face {}", what, face);
-                what.go(level, a -> { answer = a; Incoming.LOG.info("DBG {} {}", what.at(), a); });
-            }
+            if (!asked && !ask(level)) return ++waited < DEFERRED_GIVE_UP_TICKS;
             // the law of a large charge is counted beside the tick
             if (answer == null) return true;
             if (!happened()) return false;
@@ -776,12 +770,26 @@ public final class Warheads {
             return after <= AFTER || after < FALLS_AT_MOST && Destruction.falls(level, BlockPos.containing(pos), Mth.ceil(FALLS_WITHIN));
         }
 
+        /** Sets the charge off once its ground is in memory. */
+        private boolean ask(ServerLevel level) {
+            if (!area.ready(level)) return false;
+            asked = true;
+            detonation(level).go(level, a -> answer = a);
+            return true;
+        }
+
+        @Override
+        public void stopping(ServerLevel level) {
+            if (!asked && !onCraft && weapon.spec().charge() > 0) ask(level);
+        }
+
         /** The charge as the explosions library takes it: on the face it struck, after what the body punched through. */
         private Detonation detonation(ServerLevel level) {
             DamageSource by = ModDamageTypes.source(level, ModDamageTypes.STRIKE, direct, StrikeOwner.online(level, owner));
             // the picture and the sound of a strike are our own ({@link S2C.Blast})
             double kg = weapon.spec().charge();
-            if (face == null) return Detonation.of(pos, kg, cause).flying(axis, holed).by(direct, by).unseen();
+            // in the hole its own body has punched it is open on both sides
+            if (face == null || holed.contains(BlockPos.containing(pos))) return Detonation.of(pos, kg, cause).flying(axis, holed).by(direct, by).unseen();
             Vec3 in = face.normal();
             double deep = Math.max(0, face.lift());
             // the struck point lies on the face, a hair outside it, and the charge so deep behind it

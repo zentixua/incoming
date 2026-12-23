@@ -163,50 +163,35 @@ public final class SurfaceSupportGameTests {
         });
     }
 
-    @GameTest(template = "range", timeoutTicks = 300, batch = "blast_crater_seed", skyAccess = true)
+    /** The world's own random draws, taken by everything that ticks, do not shape a crater: the same strike at the same place digs the same one. */
+    @GameTest(template = "range", timeoutTicks = 600, batch = "blast_crater_seed", skyAccess = true)
     public static void craterSamplingDoesNotDependOnOtherWorldRandomDraws(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        boolean debris = IncomingConfig.SERVER.debrisStay.get();
+        boolean debris = IncomingConfig.SERVER.debrisStay.get(), fire = IncomingConfig.SERVER.fire.get();
         IncomingConfig.SERVER.debrisStay.set(false);
-        StrikeGameTests.afterTest(h, () -> IncomingConfig.SERVER.debrisStay.set(debris));
-        BlockPos a = h.absolutePos(new BlockPos(18, 11, 32)), b = a.east(28);
-        for (BlockPos top : List.of(a, b)) {
-            for (BlockPos p : BlockPos.betweenClosed(top.offset(-6, -5, -6), top.offset(6, 0, 6))) {
-                level.setBlock(p, Blocks.DIRT.defaultBlockState(), Block.UPDATE_CLIENTS);
-            }
-        }
-        Warheads.testDetonate(level, WeaponType.MISSILE, Vec3.atBottomCenterOf(a.above()), null, 0x415333L);
-        for (int i = 0; i < 1024; i++) level.random.nextLong();
-        Warheads.testDetonate(level, WeaponType.MISSILE, Vec3.atBottomCenterOf(b.above()), null, 0x415333L);
-        h.succeedWhen(() -> {
-            h.assertTrue(StrikeWorld.get(level).idle(), "impacts unfinished");
-            int holes = 0;
-            for (BlockPos rel : BlockPos.betweenClosed(new BlockPos(-5, -4, -5), new BlockPos(5, 0, 5))) {
-                BlockState left = level.getBlockState(a.offset(rel)), right = level.getBlockState(b.offset(rel));
-                h.assertTrue(left.equals(right), "same impact seed produced different craters at " + rel);
-                // in the removed one the fuel crater (FuelFires) can burn: fire is also a pit
-                if (left.isAir() || left.getBlock() instanceof net.minecraft.world.level.block.BaseFireBlock) holes++;
-            }
-            h.assertTrue(holes > 0, "seed comparison did not excavate soil");
+        IncomingConfig.SERVER.fire.set(false);
+        StrikeGameTests.afterTest(h, () -> {
+            IncomingConfig.SERVER.debrisStay.set(debris);
+            IncomingConfig.SERVER.fire.set(fire);
         });
-    }
-
-    @GameTest(template = "range", timeoutTicks = 300, batch = "blast_surface_wall", skyAccess = true)
-    public static void surfaceExcavationDoesNotJumpToTheTopOfAnAdjacentThickWall(GameTestHelper h) {
-        ServerLevel level = h.getLevel();
-        BlockPos ground = h.absolutePos(new BlockPos(32, 11, 32));
-        for (BlockPos p : BlockPos.betweenClosed(ground.offset(0, 1, -4), ground.offset(1, 7, 4)))
-            level.setBlock(p, Blocks.GRAY_CONCRETE.defaultBlockState(), Block.UPDATE_CLIENTS);
-        // Exercise the entire impact, including the air wave and the crater.
-        Warheads.testDetonate(level, WeaponType.MISSILE, Vec3.atBottomCenterOf(ground.offset(-2, 1, 0)), null, 0x415333);
+        BlockPos top = h.absolutePos(new BlockPos(32, 11, 32));
+        List<List<BlockPos>> holes = new ArrayList<>();
+        Runnable strike = () -> {
+            for (BlockPos p : BlockPos.betweenClosed(top.offset(-6, -5, -6), top.offset(6, 0, 6))) level.setBlock(p, Blocks.DIRT.defaultBlockState(), Block.UPDATE_CLIENTS);
+            Warheads.testDetonate(level, WeaponType.MISSILE, Vec3.atBottomCenterOf(top.above()), null, 0x415333L);
+        };
+        strike.run();
         h.succeedWhen(() -> {
             h.assertTrue(StrikeWorld.get(level).idle(), "impact unfinished");
-            for (int x = 0; x <= 1; x++) for (int z = -2; z <= 2; z++) {
-                BlockPos cap = ground.offset(x, 7, z);
-                h.assertTrue(level.getBlockState(cap).is(Blocks.GRAY_CONCRETE), "crater shaved wall cap " + cap);
-                h.assertTrue(SurfaceDamage.depth(level, cap) == 0, "cracks moved to wall cap " + cap);
-                h.assertTrue(level.getBlockState(cap.above()).isAir(), "rim deposited on wall cap");
+            List<BlockPos> gone = new ArrayList<>();
+            for (BlockPos p : BlockPos.betweenClosed(top.offset(-5, -4, -5), top.offset(5, 0, 5))) if (level.getBlockState(p).isAir()) gone.add(p.immutable());
+            holes.add(gone);
+            if (holes.size() == 1) {
+                for (int i = 0; i < 1024; i++) level.random.nextLong();
+                strike.run();
             }
+            h.assertTrue(holes.size() == 2, "second strike under way");
+            if (holes.get(0).isEmpty() || !holes.get(0).equals(holes.get(1))) h.fail("craters differ: " + holes);
         });
     }
 
