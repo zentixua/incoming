@@ -55,6 +55,21 @@ import static ua.zentix.incoming.gametest.NuclearGameTests.surface;
 public final class RuinGameTests {
     private RuinGameTests() {}
 
+    private static void dbg(GameTestHelper h, ServerLevel level, ChunkPos e, BlockPos g, String what) {
+        var c = level.getChunkSource().getChunkNow(e.x, e.z);
+        StringBuilder b = new StringBuilder("GLASSDBG " + what + " t=" + level.getGameTime() + " glass=" + g.toShortString() + " chunk=" + e + " center=" + h.absolutePos(CENTER).toShortString()
+                + " scar=" + (c == null ? "noChunk" : c.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0)) + " queue=" + NuclearWorld.get(level).scars().diagState(e.toLong(), level.getGameTime()));
+        for (Detonation d : NuclearEvents.get(level).detonations()) b.append(" det#").append(d.id()).append(" psi=").append(d.psi(Vec3.atCenterOf(g)));
+        for (int dy = 4; dy >= -3; dy--) {
+            b.append("\n  y").append(g.getY() + dy).append(": ");
+            for (int dz = -2; dz <= 2; dz++) {
+                for (int dx = -2; dx <= 2; dx++) b.append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(g.offset(dx, dy, dz)).getBlock()).getPath()).append(' ');
+                b.append("| ");
+            }
+        }
+        Incoming.LOG.info(b.toString());
+    }
+
     private static String psi(Detonation d, GameTestHelper h, BlockPos at) {
         return String.format(Locale.ROOT, "%.1f psi", d.psi(Vec3.atCenterOf(h.absolutePos(at))));
     }
@@ -147,9 +162,12 @@ public final class RuinGameTests {
                             loaded.add(holder.getPos().toLong());
                         }
                     }
+                    dbg(h, level, e, glass[0], "BEFORE");
                     NuclearWarhead.detonate(level, Vec3.atBottomCenterOf(h.absolutePos(CENTER)), 15, true, null, 0.1f);
+                    dbg(h, level, e, glass[0], "AFTER-DET");
                 })
                 .thenWaitUntil(() -> {
+                    if (level.getGameTime() % 100 == 0 && level.getBlockState(glass[0]).is(Blocks.GLASS)) dbg(h, level, e, glass[0], "WHOLE");
                     if (spread[0] != null) {
                         done.run();
                         throw new GameTestAssertException("ticket took a chunk loaded by someone else's ticket: " + spread[0]);
