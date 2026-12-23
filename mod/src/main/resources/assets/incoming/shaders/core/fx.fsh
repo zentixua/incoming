@@ -1,9 +1,9 @@
 #version 330
 
 #moj_import <incoming:pall.glsl>
-#moj_import <incoming:hero_list.glsl>
 #moj_import <incoming:bloom.glsl>
 #moj_import <incoming:see.glsl>
+#moj_import <incoming:matter_front.glsl>
 
 // Effects layer (client/fx/layer). Blending ONE, ONE_MINUS_SRC_ALPHA: colour — light already multiplied by
 // opacity, alpha — how much of what lies behind the particle is covered (sparks and halos: 0 — light adds up).
@@ -47,6 +47,10 @@ flat in float quadPlace;
 // unit), their distance in the world distance texture (g); FxSee 1 — present this frame
 uniform sampler2D FxGlass;
 uniform float FxSee;
+// the matter engine in front of a depth (MatterPass.bindFront: own texture unit); MatterFrontOn — how far it is shown, 0 none
+uniform sampler3D MatterFront;
+uniform sampler2D MatterSeen;   // the matter as the frame shows it
+uniform float MatterFrontOn;
 
 in vec2 texCoord0;
 in vec4 vertexColor;
@@ -58,14 +62,6 @@ in float opacity;
 in float pallFront;
 // the square's place relative to the eye (fx.vsh: its real one)
 in vec3 eyeAt;
-// the strike volumes in front of a square (PallPass.bindFront): the frame's table with their boxes and tile lists (hero_list.glsl),
-// how many volumes it holds (0: none this frame) and the screen grid's slicing (w 2: the diagnostic grid cells' mean in fx.vsh)
-uniform sampler2D Sampler11;
-uniform float HeroFrontN;
-uniform vec4 HeroFrontF;
-// the screen grid's sums (pall_front.glsl: bound by PallPass.bindFront on its own unit) and the frame they were made for, pixels
-uniform sampler2D HeroFront;
-uniform vec2 HeroFrontFrame;
 // glow (FxBloom): how many times brighter than shown the light is; 0 — does not glow
 in float emitGain;
 // 1 — a spot of small glow (FxBloom.spots): halo far/glow by the formula at any size, colour — linear light
@@ -125,6 +121,12 @@ vec4 fireFrames(vec2 uv, vec2 dx, vec2 dy, float m, vec4 sheet, vec4 flowSheet, 
     return mix(textureGrad(Sampler0, uv0, dx, dy), textureGrad(Sampler0, uv1, dx, dy), m);
 }
 
+// Cover of a ball of which `share` is left as it melts into the smoke (a: the frame's cover, light: its fire): the frame's own soot goes before its fire. The matter engine holds that soot, in
+// the shape it has by now; fading with the fire it stood outside the cloud as a dark film on the sky
+float ballCover(float a, float light, float share) {
+    return mix(min(light, a), a, share * share * share);     // a film of soot over the sky is seen longer than it is worth (presentation)
+}
+
 // Smoke and dust particles (FxQuads.softTexels): a texel larger than a screen pixel is sampled smoothly — from one pixel
 // per texel (level 0) to two (level −1). Sampled by the nearest texel, a 64-pixel billow beside the eye draws flat texel
 // squares 40–60 pixels wide with staircase edges. The smooth read is clamped into the sprite's atlas cell (SOFT_CELL =
@@ -175,7 +177,7 @@ float glowAlpha(float r) {
 }
 
 // Smoke ribbon (FxQuads.ribbon, RibbonNoise: the same numbers, RibbonNoiseTest): u across −1…1 of the strip's half-width
-// ribbonEdge σ, v along the matter, m; opacity — the coarse noise length's share; ribbonLook — break-up, age, s, seed;
+// ribbonEdge σ, v along the matter, m; opacity — the coarse noise length's share; ribbonLook — break-up (of a fireball: share melted), age, s, seed;
 // ribbonTau — the tube's centre optical depth across. The view ray's depth is the law's Gaussian tube times a clump factor of
 // mean 1 that tears a torn trail into clumps; the opacity is 1 − e^(−depth).
 in vec3 ribbonLook;
@@ -453,41 +455,6 @@ float veilBefore(float scene, float a) {
     return min((1.0 - exp(-depth)) / a, 1.0);
 }
 
-// Share of light from the square at this pixel that the strike volumes in front of it pass: the pixel's own transmittance on the
-// frame (to the world behind it, as the volumes' ray and carve resolve it: billows and gaps at this pixel) to the power of the
-// share of their optical depth lying in front of the square. The screen grid's sums (pall_front.glsl HeroFront) place the matter
-// slice by slice; within the slice holding the square its matter splits by the length of the volumes' boxes on this ray in front
-// of the square over their length in the slice (hero_list.glsl heroBoxesTo). The grid alone, at the square's depth, gave the
-// amount as a 12-16 px cell's mean and the place within a slice ~190 m deep at 1.5 km: the ICBM column's foot in its 24 m launch
-// cloud was a flat light patch with the column's straight edges. Boxes alone over the whole ray weigh every volume by its box's
-// length: a fireball in the clear air of a bent plume's box, in front of a dense cloud, took most of that cloud (0.15 for 0.95).
-// Without strike smoke at the pixel, or in a frame without a grid, 1
-float heroFront(vec2 frag, float through) {
-    if (HeroFrontN < 0.5 || HeroFrontF.w < 0.5 || HeroFrontF.w > 1.5 || through > 0.999) return 1.0;
-    float len = length(eyeAt);
-    if (len < 1e-3 || viewDistance <= 0.0) return 1.0;
-    vec2 uv = frag / ScreenSize, pixel = uv * HeroFrontFrame;
-    float z = viewDistance, ray = len / viewDistance, zw = pallScene(texture(Sampler1, uv).r);
-    if (!(zw > z)) return 1.0;
-    // the slice holding the square: boundaries k and k + 1 (0 the eye), past the grid's far boundary all of it in front
-    float k = 0.0;
-    if (z >= froxelBoundary(HeroFrontF, 1.0)) k = floor(log(z / HeroFrontF.y) / froxelGrowth(HeroFrontF));
-    float z0 = min(froxelBoundary(HeroFrontF, k), z), z1 = clamp(froxelBoundary(HeroFrontF, k + 1.0), z, zw);
-    // the grid's optical depth to the slice's two boundaries and to the world
-    float tau0 = -log(clamp(froxelNear(HeroFront, HeroFrontF, pixel, z0).a, 1e-4, 1.0));
-    float tau1 = -log(clamp(froxelNear(HeroFront, HeroFrontF, pixel, z1).a, 1e-4, 1.0));
-    float whole = -log(clamp(froxelNear(HeroFront, HeroFrontF, pixel, zw).a, 1e-4, 1.0));
-    // nothing the grid holds up to the world (a volume past its far bound is drawn by the per-pixel ray: beyond 16 km)
-    if (whole < 1e-3) return 1.0;
-    vec4 boxes = heroBoxesTo(Sampler11, eyeAt / len, uv * 2.0 - 1.0, z0 * ray, len, z1 * ray, int(HeroFrontN + 0.5));
-    // a ray crossing no box in the slice holds none of its matter: the cells' share there is their blur of a neighbouring ray's
-    // volume (12-16 px), and taken as in front it hid the launch cloud's quads and the trail's foot beside the cloud
-    float inSlice = boxes.z - boxes.x, share = 0.0;
-    if (inSlice > 0.0) share = clamp((boxes.y - boxes.x) / inSlice, 0.0, 1.0);
-    float front = tau0 + max(tau1 - tau0, 0.0) * share;
-    return pow(max(through, 1e-4), clamp(front / whole, 0.0, 1.0));
-}
-
 void main() {
     // derivatives — before the branch (outside it they are defined for all pixels)
     vec2 dx = dFdx(texCoord0), dy = dFdy(texCoord0);
@@ -497,6 +464,7 @@ void main() {
     }
     float lod = 0.0, soft = 0.0;
     vec4 tex;
+    float whole = -1.0;      // the fireball frame's own cover
     if (emitSpot > 0.5) {
         // the spot — always by formula: sampling at pixel middles carries the same energy at any shift (FxBloomTest)
         vec2 local = ((texCoord0 - FxGlow.xy) / (FxGlow.zw - FxGlow.xy) * 2.0 - 1.0) * (64.0 / 63.0);
@@ -525,6 +493,8 @@ void main() {
         tex = fireFrames(texCoord0, dx, dy, opacity, FxFlame, FxFlameFlow, true);
     } else if (nearest > 0.55) {
         tex = fireFrames(texCoord0, dx, dy, opacity, FxFireball, FxFireFlow, false);
+        whole = tex.a;
+        tex.a = ballCover(tex.a, max(tex.r, max(tex.g, tex.b)), 1.0 - ribbonLook.x);
     } else if (nearest < -0.5) {
         tex = textureGrad(Sampler3, texCoord0, dx, dy);
     } else {
@@ -553,7 +523,8 @@ void main() {
     if (FxGlowPass.x > 0.5 && emitSpot > 0.5) {
         glow = color.rgb * emitGain;
     } else if (FxGlowPass.x > 0.5 && emitGain > 0.0) {
-        glow = bloomLight(color, cover, emitGain);
+        // a melting ball glows by the share of its fire, not brighter for the soot it has lost
+        glow = bloomLight(whole < 0.0 ? color : vec4(color.rgb, vertexColor.a * whole * cut), cover, emitGain);
     }
     if (PallAmbient.w > 0.5) {
         // the pall in front of the square: its light is dimmed, and what it covers is already its light up to it (a pall on the frame — up to the world).
@@ -563,10 +534,23 @@ void main() {
         vec4 frame = texture(Sampler6, frag / ScreenSize);
         // invalid pall pixel (NaN, infinity) — there is no pall in front of the square: NaN would give a black square
         if (!pallValid(frame)) frame = vec4(0.0, 0.0, 0.0, 1.0);
-        float front = max(pallFront * heroFront(frag, frame.a), frame.a);
+        float front = max(pallFront, frame.a);
         vec3 before = mix(PallAmbient.rgb, frame.rgb / max(1.0 - frame.a, 1e-3), smoothstep(0.02, 0.15, 1.0 - frame.a));
         color.rgb = color.rgb * front + color.a * before * (1.0 - front);
         glow *= front;
+    }
+    if (MatterFrontOn > 0.0) {
+        float eyeWay = length(eyeAt);
+        vec4 matter = vec4(0.0);
+        if (FxScene > 0.5) {
+            float world = pallScene(texture(Sampler1, frag / ScreenSize).r) * eyeWay / max(viewDistance, 1e-3);
+            matter = matterFrontSeen(MatterFront, MatterSeen, frag / ScreenSize, eyeWay, min(world, 4000.0));
+        } else {
+            matter = matterFront(MatterFront, frag / ScreenSize, eyeWay);
+        }
+        float left = mix(1.0, matter.a, MatterFrontOn);
+        color.rgb = color.rgb * left + color.a * matter.rgb * MatterFrontOn;
+        glow *= left;
     }
     // visible share of the square — colour and emission have the same one
     float seen = 1.0;

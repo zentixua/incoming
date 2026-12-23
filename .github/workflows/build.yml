@@ -99,10 +99,11 @@ jobs:
                 mod/gradlew|mod/gradle/*) mod=true; replayscan=true; stand=true ;;
                 # Probe log lines parsed by tools/look_gate/check.py.
                 mod/src/devtest/java/ua/zentix/incoming/scenario/ProbeScenario.java) mod=true; lookgate=true ;;
+                tools/check_libraries.py) mod=true ;;
                 tools/release_checks.py|tools/prepare_publish.py|tools/test_release_checks.py|tools/ci_reuse.py|tools/test_ci_reuse.py) mod=true; rig=true ;;
                 # Shaders also go through AMD's compiler (tools/amd_shader_check.py).
                 mod/src/main/resources/assets/incoming/shaders/*) mod=true; amd=true ;;
-                tools/amd_shader_check.py|tools/test_amd_shader_check.py|tools/fixtures/amd_shader_budget.json|tools/heat_shimmer_gl.py|tools/shader_samplers_gl.py|tools/see_through_gl.py|tools/mushroom_stem_floor_gl.py|tools/ribbon_noise_gl.py|tools/fixtures/ribbon_noise.tsv|tools/hero_front_gl.py|tools/pall_resolve_gl.py|tools/hero_grid_gl.py) amd=true ;;
+                tools/amd_shader_check.py|tools/test_amd_shader_check.py|tools/fixtures/amd_shader_budget.json|tools/heat_shimmer_gl.py|tools/shader_samplers_gl.py|tools/see_through_gl.py|tools/mushroom_stem_floor_gl.py|tools/ribbon_noise_gl.py|tools/fixtures/ribbon_noise.tsv|tools/matter_front_gl.py|tools/pall_resolve_gl.py) amd=true ;;
                 mod/*|tools/fetch_runtime_mods.py|tools/paths.py|tools/clean_install.py) mod=true ;;
                 # The sandbox's own start (job Песочница) also follows its scripts (sandbox.sh sources the other two).
                 tools/sandbox.sh|tools/soft_gl.sh|tools/gpu_lease.sh) rig=true; sandbox=true ;;
@@ -356,6 +357,8 @@ jobs:
           cache-read-only: true
 
       - name: Sandbox start
+        # shorter than the job's limit: a hang then fails the step and its logs are kept
+        timeout-minutes: 18
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y xvfb libgl1-mesa-dri
@@ -437,6 +440,37 @@ jobs:
         with:
           name: logs-gametest-${{ matrix.part }}
           path: mod/run/gametest/logs/
+          if-no-files-found: ignore
+
+  # The libraries (mod/matter, mod/effects) without Incoming: their words, a dedicated server with them alone, their GameTests.
+  libraries:
+    name: Библиотеки
+    needs: changes
+    if: needs.changes.outputs.mod == 'true' && needs.changes.outputs.reuse == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Borders
+        run: python3 tools/check_libraries.py
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: true
+      - name: Libraries alone
+        working-directory: mod
+        run: |
+          ./gradlew runPartsTest --console=plain
+          grep -E 'All [1-9][0-9]* required tests passed' effects/run/gametest/logs/latest.log
+      - name: Failure logs
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: logs-libraries
+          path: mod/effects/run/gametest/logs/
           if-no-files-found: ignore
 
   # Rig/multiplayer processes stop entirely without orphans (tools/rig_procs.sh), ~4 s; GPU belongs to one session,
@@ -537,9 +571,9 @@ jobs:
   # guaranteed 16 samplers per stage (tools/shader_samplers_gl.py: Apple's GL 4.1 reports exactly 16); the mushroom stem stands
   # on the ground under it, not on a plane under ground zero's ground (tools/mushroom_stem_floor_gl.py); the smoke ribbon's
   # fragment law is RibbonNoise's (tools/ribbon_noise_gl.py against the fixture RibbonFixtureTest holds to the Java); source
-  # probes behind strike smoke take the screen grid's transmittance (tools/hero_front_gl.py); a cloud the camera turns back to
-  # is as smooth as the still one from the third frame, in the pall's accumulation (tools/pall_resolve_gl.py) and in the
-  # strike smoke's screen grid (tools/hero_grid_gl.py).
+  # probes and layer quads behind strike smoke take the matter engine's transmittance (tools/matter_front_gl.py); a cloud the
+  # camera turns back to is as smooth as the still one from the third frame in the pall's accumulation
+  # (tools/pall_resolve_gl.py).
   amd_shaders:
     name: Компилятор AMD
     needs: changes
@@ -569,12 +603,10 @@ jobs:
         run: uv run tools/mushroom_stem_floor_gl.py
       - name: The smoke ribbon draws RibbonNoise's law (Mesa llvmpipe)
         run: uv run tools/ribbon_noise_gl.py
-      - name: Strike smoke hides the light sources behind it (Mesa llvmpipe)
-        run: uv run tools/hero_front_gl.py
+      - name: Strike smoke hides what lies behind it (Mesa llvmpipe)
+        run: uv run tools/matter_front_gl.py
       - name: The pall's accumulation after a camera turn (Mesa llvmpipe)
         run: uv run tools/pall_resolve_gl.py
-      - name: The screen grid after a camera turn (Mesa llvmpipe)
-        run: uv run tools/hero_grid_gl.py
 
   lss_gametest:
     name: LSS GameTest ${{ matrix.version }}
@@ -620,7 +652,7 @@ jobs:
   # One status per commit: everything required passed; unnecessary checks skipped.
   ci:
     name: Итог
-    needs: [changes, knowledge, build, unit, gametest, lss_gametest, clean_install, sandbox, reuse, store, rig, replayscan, lookgate, stand, amd_shaders]
+    needs: [changes, knowledge, build, unit, gametest, libraries, lss_gametest, clean_install, sandbox, reuse, store, rig, replayscan, lookgate, stand, amd_shaders]
     # Runs after failed/skipped/canceled jobs too: skipped jobs count as success, so “Итог” skipped
     # in a canceled run would be green without build/GameTest — instead it runs and fails in canceled runs.
     if: always()
@@ -629,7 +661,7 @@ jobs:
     steps:
       - name: Required checks passed
         run: |
-          echo 'changes: ${{ needs.changes.result }}; knowledge: ${{ needs.knowledge.result }}; build: ${{ needs.build.result }}; unit tests: ${{ needs.unit.result }}; GameTest: ${{ needs.gametest.result }}; LSS integration: ${{ needs.lss_gametest.result }}; clean install: ${{ needs.clean_install.result }}; sandbox start: ${{ needs.sandbox.result }}; reused checked run: ${{ needs.reuse.result }}; store pages: ${{ needs.store.result }}; rig shutdown: ${{ needs.rig.result }}; replay analysis: ${{ needs.replayscan.result }}; look gate: ${{ needs.lookgate.result }}; scene bench: ${{ needs.stand.result }}; AMD compiler: ${{ needs.amd_shaders.result }}'
+          echo 'changes: ${{ needs.changes.result }}; knowledge: ${{ needs.knowledge.result }}; build: ${{ needs.build.result }}; unit tests: ${{ needs.unit.result }}; GameTest: ${{ needs.gametest.result }}; libraries alone: ${{ needs.libraries.result }}; LSS integration: ${{ needs.lss_gametest.result }}; clean install: ${{ needs.clean_install.result }}; sandbox start: ${{ needs.sandbox.result }}; reused checked run: ${{ needs.reuse.result }}; store pages: ${{ needs.store.result }}; rig shutdown: ${{ needs.rig.result }}; replay analysis: ${{ needs.replayscan.result }}; look gate: ${{ needs.lookgate.result }}; scene bench: ${{ needs.stand.result }}; AMD compiler: ${{ needs.amd_shaders.result }}'
           [ '${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}' = false ]
           # Release: every check ran here, except mod checks reused from the run that passed them on this very tree.
           if [ '${{ github.event_name == 'workflow_dispatch' && inputs.release }}' = true ]; then
@@ -637,7 +669,7 @@ jobs:
               [ "$result" != skipped ]
             done
             [ '${{ needs.reuse.result }}' = success ] || \
-              [ '${{ needs.build.result }} ${{ needs.unit.result }} ${{ needs.gametest.result }} ${{ needs.lss_gametest.result }} ${{ needs.clean_install.result }} ${{ needs.sandbox.result }}' = 'success success success success success success' ]
+              [ '${{ needs.build.result }} ${{ needs.unit.result }} ${{ needs.gametest.result }} ${{ needs.libraries.result }} ${{ needs.lss_gametest.result }} ${{ needs.clean_install.result }} ${{ needs.sandbox.result }}' = 'success success success success success success success' ]
           fi
 
   release:

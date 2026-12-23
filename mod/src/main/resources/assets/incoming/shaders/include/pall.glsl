@@ -1,32 +1,26 @@
-// Pall after the blast wave (client/nuclear/PallField — laws, client/fx/layer/PallPass — passes): the fire-zone haze of one
-// detonation from a radius table, the matter the pall volume draws besides the mushrooms, the Wilson shell and the firestorm
-// (the ground dust, spray and base surge are the dust pass's, dustwall.glsl). Shared by the volume (fx_pall) and the squares of
+// Slot of one nuclear detonation (client/nuclear/PallField — laws, client/fx/layer/PallPass — passes): terrain and water under it,
+// the Wilson shell, the firestorm, fire and ball light; the ground dust, spray and the fire zone's haze are the matter engine's
+// (client/matter). Shared by the volume (fx_pall) and the squares of
 // the effects layer (fx.vsh: what the pall covers in front of a particle). Numbers and laws are copies of PallField and
 // VolumeNoise.shape (PallGlslTest computes these functions and checks them against Java).
 //
 // Detonation slot — mat4 by columns:
-//   [0] = (epicenter x, z from the eye; ground under the epicenter from the eye by y; how far the table goes, blocks)
-//   [1] = (drift by wind x, z of what was lifted at the moment of detonation, blocks (billow noise drifts with it); travel of
-//          the oldest smoke parcel downwind, blocks (the band's axis length); 1 — slot exists, 2 — and there is hard ground or sand under its pall: channels
-//          b, a of the relief map are read)
-//   [2] = (wind x, z — unit; the slot's half of the shared terrain texture, pallGroundUv; v of the haze row in the table)
-//   [3] = (radius of the fire zone, blocks; noise tile, blocks; seconds after detonation; 1 — there is water under the pall and
+//   [0] = (epicenter x, z from the eye; ground under the epicenter from the eye by y; how far the slot's matter goes, blocks)
+//   [1] = (drift by wind x, z of what was lifted at the moment of detonation, blocks (billow noise drifts with it); 0;
+//          1 — slot exists, 2 — and there is sand under it: channel a of the relief map is read)
+//   [2] = (wind x, z — unit; the slot's half of the shared terrain texture, pallGroundUv; 0)
+//   [3] = (0; noise tile, blocks; seconds after detonation; 1 — there is water under the pall and
 //          its map, channel g of the slot's relief map, PallGround; 0 — everywhere land)
-// Table: one row per slot, the haze; across the width rgb by radius 0..reach (attenuation at full strength, height, fire light
-// from below), a by travel past the fire zone's downwind edge 0..S[1].z (the smoke parcels' strength,
-// nuclear/model/SmokeParcels).
 
 // Substance of the pall (client/nuclear/PallLight; PallGlslTest checks): single-scattering albedo ω' by channel and asymmetry
 // g' after delta-Eddington (the forward peak f = g² goes into unscattered light, the remainder g' = g / (1 + g)). The
 // attenuation of the table (by visibility, as the eye sees it) — already σ' of delta-Eddington: both the view ray and the
-// light to the point use it. ω' — from the color of the thick layer (fx_pall: DUST, SMOKE, HAZE, MIST; storm soot — SOOT;
+// light to the point use it. ω' — from the color of the thick layer (fx_pall: DUST, MIST; storm soot — SOOT;
 // in linear — pallLinear) by inverting the two-stream reflection: thick pall — the same color as the wall of dust and spray.
-// Dust, smoke and haze — g = 0.6, water droplets — 0.85, soot — 0.5. Dust is what the wave lofts: the reference dry loamy soil under
-// grass and forest (DUST) or desert sand (SAND), by the slot map's sand share of the soil where it was lofted (pallSoil, pallDustW).
+// Dust — g = 0.6, water droplets — 0.85, soot — 0.5. Dust is what the wave lofts: the reference dry loamy soil under
+// grass and forest (DUST) or desert sand (SAND), by the slot map's sand share of the soil where it was lofted (pallSand).
 const vec3 PALL_DUST_W = vec3(0.8687934, 0.8099112, 0.7286264);
 const vec3 PALL_SAND_W = vec3(0.9345197, 0.9149708, 0.8875681);
-const vec3 PALL_SMOKE_W = vec3(0.5520492, 0.5170717, 0.4837395);
-const vec3 PALL_HAZE_W = vec3(0.7175592, 0.6833941, 0.6480812);
 const vec3 PALL_MIST_W = vec3(0.9948032, 0.9964194, 0.9973450);
 const vec3 PALL_SOOT_W = vec3(0.4368484, 0.4180439, 0.4008365);
 const float PALL_DUST_G = 0.375;
@@ -76,51 +70,14 @@ vec3 pallAirLightOf(vec3 dir, vec3 sky, vec4 fog) {
     return mix(sky, fog.rgb, d < fog.w ? smoothstep(0.0, fog.w, d) : 1.0);
 }
 
-// Two world distances behind pixels are the same place: within 3 % and half a block (the young dust wall's march, resolve
-// and composite judge it alike; a looser rule in one pass let dust from behind a foreground edge through another)
-bool pallSamePlace(float a, float b) {
-    return abs(a - b) <= 0.03 * max(min(a, b), 1.0) + 0.5;
-}
-
 // albedo of the ground under the pall: land and water (PallLight.LAND, SEA)
 const float PALL_LAND = 0.2;
 const float PALL_SEA = 0.06;
-
-// Haze of the slot at a point (pallField)
-struct PallAt {
-    // attenuation without noise (1/block)
-    float sigma;
-    // column above the point (attenuation × blocks)
-    float column;
-    // column of the whole haze above the floor of the layer (pallField: floorUp; a point below it — above the point):
-    // thickness of the layer in which the point is
-    float slab;
-    // light of fires from below
-    float fire;
-    // height of the point in shares of the haze
-    float height;
-    // share of water under the point (the ground under the layer: land or water)
-    float wet;
-};
 
 // share of density at the ground at height x of the pall (PallField.profile)
 float pallProfile(float x) {
     if (x <= 0.0) return smoothstep(-1.0, -0.4, x);
     return (1.0 - smoothstep(0.45, 1.0, x)) * (0.55 + 0.45 * exp(-2.5 * x));
-}
-
-// integral of the profile from x to the top, in shares of the height (PallField.column)
-float pallColumn(float x) {
-    float xa = clamp(x, 0.0, 1.0);
-    float above = 0.548 * pow(1.0 - xa, 2.45) * (1.0 + 0.83 * xa);
-    if (x >= 0.0) return above;
-    float f = clamp((-x - 0.4) / 0.6, 0.0, 1.0);
-    return above + min(-x, 0.4) + 0.6 * (f - f * f * f + 0.5 * f * f * f * f);
-}
-
-// edge of the table: the pall fades toward it (PallField.edge)
-float pallEdge(float u) {
-    return 1.0 - smoothstep(0.96, 1.0, u);
 }
 
 // share of water under the point rel (from the epicenter along the ground) by the slot's map (PallGround.water); no map
@@ -137,69 +94,17 @@ float pallWater(sampler2D ground, mat4 S, vec4 G, vec2 rel) {
     return clamp(textureLod(ground, pallGroundUv(ground, S, rel / (2.0 * G.x) + 0.5), 0.0).g, 0.0, 1.0);
 }
 
-// soil under the point rel (from the epicenter along the ground) by the slot's map: x — share of hard ground (PallGround.hard: rock,
-// roofs, roads, snow — no soil on top, only debris dust is lofted there), y — share of sand (PallGround.sand: desert dust, not the
-// reference loamy soil); both fractions of the ground; no map or neither under the pall (S[1].w < 1.5) — reference soil
-vec2 pallSoil(sampler2D ground, mat4 S, vec4 G, vec2 rel) {
-    if (G.x <= 0.0 || S[1].w < 1.5) return vec2(0.0);
-    return clamp(textureLod(ground, pallGroundUv(ground, S, rel / (2.0 * G.x) + 0.5), 0.0).ba, 0.0, 1.0);
+// sand's share of the ground under the point rel (from the epicenter along the ground) by the slot's map (PallGround.sand: desert dust,
+// not the reference loamy soil); no map or none under the slot (S[1].w < 1.5) — reference soil
+float pallSand(sampler2D ground, mat4 S, vec4 G, vec2 rel) {
+    if (G.x <= 0.0 || S[1].w < 1.5) return 0.0;
+    return clamp(textureLod(ground, pallGroundUv(ground, S, rel / (2.0 * G.x) + 0.5), 0.0).a, 0.0, 1.0);
 }
 
-// Albedo ω' of lofted dust: sand's share of the lofted mass (PallField.sandShare) — sand and hard ground are fractions of the ground as the
-// map holds them; hard ground lofts only debris dust, paved of the soil's mass — darkened by soot from fires (smoke share)
-vec3 pallDustW(float sand, float hard, float paved, float smoke) {
-    float share = sand / max(1.0 + hard * (paved - 1.0), 1e-6);
-    return mix(mix(PALL_DUST_W, PALL_SAND_W, clamp(share, 0.0, 1.0)), PALL_SMOKE_W, smoke);
-}
-
-// Smoke parcels (nuclear/model/SmokeParcels): a parcel widens by this share of its shift downwind over the fire zone's radius
-const float PALL_PARCEL_SPREAD = 0.2;
-// nodes per table row (PallField.BINS)
-const float PALL_BINS = 128.0;
-
-// Haze of slot S at point p (from the eye), without noise (the average over noise is that); ground, G — relief and water maps
-// of the slot; floorUp — floor of the layer under the point (top of the relief by the map, blocks above the ground under the
-// epicenter; 0 — ground under the epicenter): slab is computed from it, and above a hill the layer rises from it
-// (PallField.sigma is the same). The haze is the newest smoke parcel over the point: across the wind the fire zone's smoke
-// abreast of the band's axis (the point's place along the wind, from the epicenter to the oldest parcel), widened by the
-// parcel's travel past the zone's downwind edge, at that parcel's strength (the row's channel a, by travel; over the zone the
-// smoke leaving now); its source water is read on the fire zone: there are no fires over water. The fires light only the smoke
-// above them. Without water under the pall (S[3].w = 0) the map is not read
-PallAt pallField(sampler2D table, sampler2D ground, mat4 S, vec4 G, vec3 p, float floorUp) {
-    vec2 q = p.xz - S[0].xy;
-    float hill = max(floorUp, 0.0);
-    float above = p.y - S[0].z - hill, reach = S[0].w;
-    floorUp -= hill;
-    float len = S[1].z, down = dot(q, S[2].xy), along = clamp(down, 0.0, len), travel = clamp(down - S[3].x, 0.0, len);
-    float widen = 1.0 + PALL_PARCEL_SPREAD * travel / max(S[3].x, 1.0);
-    vec2 source = (q - S[2].xy * along) / widen;
-    float uh = length(source) / reach;
-    vec4 haze = texture(table, vec2(min(uh, 1.0), S[2].w));
-    float carried = texture(table, vec2((travel / max(len, 1.0) * (PALL_BINS - 1.0) + 0.5) / PALL_BINS, S[2].w)).a;
-    // the fires light only the smoke above them: the zone's fire share at the point itself (PallField.fire, 0.85–1.05 of its
-    // radius), on the row's fire light read at the parcel's source
-    float top = max(haze.g, 1.0), sh = haze.r * carried * pallEdge(uh);
-    float fire = haze.b * (1.0 - smoothstep(0.85 * S[3].x, 1.05 * S[3].x, length(q)));
-    float wet = 0.0;
-    if (S[3].w > 0.5 && sh + fire > 0.0) {
-        sh *= 1.0 - pallWater(ground, S, G, source);
-        wet = pallWater(ground, S, G, q);
-        fire *= 1.0 - wet;
-    }
-    PallAt a;
-    a.height = above / top;
-    a.sigma = sh * pallProfile(a.height);
-    a.column = sh * top * pallColumn(a.height);
-    a.slab = sh * top * pallColumn(min(a.height, floorUp / top));
-    a.fire = fire * exp(-3.0 * max(a.height, 0.0));
-    a.wet = wet;
-    return a;
-}
-
-// Fluctuations of density of the mixed layer — share of the former (PallField.MIXED)
+// Fluctuations of density of the mixed layer — share of the former
 const float PALL_MIXED = 0.2;
 
-// Puffs of the pall in the mixed layer (PallField.clumps): density multiplier shape (on average 1), fluctuations fade from the
+// Puffs of the pall in the mixed layer: density multiplier shape (on average 1), fluctuations fade from the
 // tufts of the young layer toward PALL_MIXED by mixed; average — 1
 float pallMixed(float shape, float mixed) {
     return 1.0 + (shape - 1.0) * (1.0 - (1.0 - PALL_MIXED) * mixed);
@@ -237,8 +142,7 @@ float pallGroundAt(sampler2D ground, mat4 S, vec4 G, vec2 xz) {
     return S[0].z + textureLod(ground, pallGroundUv(ground, S, (xz - S[0].xy) / (2.0 * G.x) + 0.5), 0.0).r;
 }
 
-// Relief under point xz (from the eye) above the ground under the epicenter, blocks: the floor of the pall layer (pallField:
-// floorUp); no map — the ground under the epicenter
+// Relief under point xz (from the eye) above the ground under the epicenter, blocks; no map — the ground under the epicenter
 float pallRelief(sampler2D ground, mat4 S, vec4 G, vec2 xz) {
     if (G.x <= 0.0) return 0.0;
     return pallGroundAt(ground, S, G, xz) - S[0].z;
@@ -465,8 +369,7 @@ bool pallValid(vec4 v) {
     return all(lessThan(abs(v.rgb), vec3(6.0e4))) && v.a >= 0.0 && v.a <= 1.0;
 }
 
-// Glare of fires under the dust, like at the wall of dust (CloudPuffs.burn — its light; fx_pall takes it so the pall beyond the
-// front continues the color of the wall): r — along the ground from the epicenter, up — share of the dust height 0..1 (the
+// Glare of fires under the dust (CloudPuffs.burn — its light): r — along the ground from the epicenter, up — share of the dust height 0..1 (the
 // bottom is darker: ground and debris), glow — flame of the fires 0..1 (PallField.fireLight: grows from the flash over
 // twenty minutes), fireR — edge of the ignition zone (soft, from 0.92 to 1.04);
 // r and fireR — in the same units (blocks).

@@ -16,6 +16,7 @@ import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.system.MemoryUtil;
+import ua.zentix.matter.MatterStream;
 
 import java.lang.ref.WeakReference;
 import java.nio.ByteBuffer;
@@ -39,7 +40,7 @@ import java.util.Arrays;
  * with LambDynamicLights) is not in the light engine; {@link MovingLight} overlays it near the eye, as the larger of the two,
  * the way that mod lights blocks.
  * <p>
- * Strike smoke and dust ({@code B}, {@code hero.glsl heroOpen}) lie on the surface leaves and air let them through (the low dust's
+ * Strike smoke and dust ({@code B}, {@code MatterPicture.Open}) lie on the surface leaves and air let them through (the low dust's
  * own ground, {@link ua.zentix.incoming.util.Terrain#dustTop}): above it a voxel is open (1) whatever the leaves left of its
  * skylight (a forest floor under a closed canopy reads skylight 11 or less); below it (under a roof, in the ground) its skylight,
  * so a room is reached only through its openings. Skylight alone read every forest floor as a room.
@@ -56,7 +57,7 @@ import java.util.Arrays;
  */
 public final class OpenAir {
     /** Window, blocks: horizontal and vertical (multiples of 16). */
-    static final int SIZE_XZ = 96, SIZE_Y = 64;
+    public static final int SIZE_XZ = 96, SIZE_Y = 64;
     private static final int SX = SIZE_XZ / 16, SY = SIZE_Y / 16;
     /** Sections refreshed per frame. */
     static final int REFRESH = 4;
@@ -110,7 +111,19 @@ public final class OpenAir {
      */
     private static WeakReference<ClientLevel> world = new WeakReference<>(null);
 
+    /** When the window was last brought to an eye, {@link System#nanoTime}. */
+    private static long updated;
+
     private OpenAir() {}
+
+    /**
+     * The window for the matter engine: its low corner in {@code low} (blocks of the world); the 3D texture, a world block at its
+     * coordinates modulo {@link #SIZE_XZ}, {@link #SIZE_Y}. 0: none, all air is outdoors. Kept by whichever pass of the frame comes first.
+     */
+    public static int around(ClientLevel level, Vec3 at, int[] low) {
+        if (!(ready && level == world.get() && at.equals(eye) && System.nanoTime() - updated < 4_000_000L) && !update(level, at)) return 0;
+        low[0] = x0; low[1] = y0; low[2] = z0; return texture;
+    }
 
     /**
      * Window around {@code eye} for this frame (new sections and {@link #REFRESH} in rotation). Called by the pall pass before
@@ -125,6 +138,7 @@ public final class OpenAir {
             world = new WeakReference<>(level);
         }
         OpenAir.eye = eye;
+        updated = System.nanoTime();
         int ex = (int) Math.floor(eye.x), ey = (int) Math.floor(eye.y), ez = (int) Math.floor(eye.z);
         x0 = start(ex, SIZE_XZ);
         y0 = start(ey, SIZE_Y);
@@ -189,7 +203,7 @@ public final class OpenAir {
      * light engine writes a changed section's light into a copy of its layer ({@code LayerLightSectionStorage.getDataLayerToWrite})
      * and shows the copy, so a wall or roof a blast broke, a crater it dug, or a chunk that arrived is a new layer object. The
      * rotation ({@link #REFRESH}) needs up to {@link #SECTIONS} / {@code REFRESH} frames (seconds at a strike's frame rate) to
-     * reach a section; a fresh crater's dust would wait that long hidden in it as in solid ground ({@code hero.glsl heroOpen}).
+     * reach a section; a fresh crater's dust would wait that long hidden in it as in solid ground ({@code MatterPicture.Open}).
      */
     static long changed(long key, Object skySeen, Object skyNow, Object lampsSeen, Object lampsNow) {
         return skySeen == skyNow && lampsSeen == lampsNow ? key : ~key;
@@ -282,7 +296,17 @@ public final class OpenAir {
         LIT[slot] = lamps;
         section.clear();
         section.put(VOXELS).flip();
-        GL12.glTexSubImage3D(GL12.GL_TEXTURE_3D, 0, tx, ty, tz, 16, 16, 16, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, section);
+        send(tx, ty, tz, 16, 16, 16, section);
+    }
+
+    /** To the card through memory it is not using: queued frames still read the window's texture. */
+    private static MatterStream stream;
+
+    /** Voxels to a box of the bound window texture. */
+    static void send(int x, int y, int z, int w, int h, int d, ByteBuffer voxels) {
+        if (stream == null) stream = new MatterStream();
+        stream.room(voxels.remaining()).put(0, voxels, voxels.position(), voxels.remaining());
+        stream.image(GL12.GL_TEXTURE_3D, 0, x, y, z, w, h, d, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE);
     }
 
     /**
@@ -326,7 +350,7 @@ public final class OpenAir {
     }
 
     /**
-     * The strike dust's open share of a voxel, 0..255 ({@code hero.glsl heroOpen} maps it): open air above the column's dust
+     * The strike dust's open share of a voxel, 0..255 ({@code MatterPicture.Open} maps it): open air above the column's dust
      * surface ({@code above}), its skylight {@code sky} (0..15) below it.
      */
     static int dustOpen(boolean above, int sky) {

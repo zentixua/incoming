@@ -22,7 +22,7 @@ package ua.zentix.incoming.nuclear.model;
 public final class BlastLitter {
     /**
      * Settling speed of coarse particles from torn cover, m/s: the 120 µm quartz dust bin from DustModel (Clift–Gauvin).
-     * Size is an estimate for visible entrainment detail; fine persistent dust remains in the physical GroundDust layer.
+     * Size is an estimate for visible entrainment detail; fine persistent dust remains in the matter engine's dust.
      */
     public static final double COVER_DUST_SETTLE = DustModel.SETTLE[3];
     /** Closer to the front, the plate law is invalid, m ({@link DustModel#plate}). */
@@ -52,8 +52,18 @@ public final class BlastLitter {
     }
 
     /**
+     * Excess of the front's shear over what turf stands {@code ground} m from below the burst: 1 − (u*ₜ/u*)² (Owen's saltation factor),
+     * 0 where it does not tear ({@link #tearsTurf}).
+     */
+    public static double tearing(ChemicalFront front, double ground, double hob) {
+        double slant = Math.hypot(ground, Math.max(0, hob)), u = friction(front.kpa(slant), along(ground, slant));
+        double t = DustModel.Surface.COVERED.threshold();
+        return u > t ? 1 - t * t / (u * u) : 0;
+    }
+
+    /**
      * Whether front {@code front} tears the turf {@code ground} m from below the burst, which is {@code hob} m above that
-     * ground: the grass ring ({@code FrontLitter}) and the soil the torn turf frees ({@code GroundDust}) are one footprint.
+     * ground: the grass ring ({@code FrontLitter}) and the soil the torn turf frees ({@code matter.source.Ground}) are one footprint.
      */
     public static boolean tearsTurf(ChemicalFront front, double ground, double hob) {
         double slant = Math.hypot(ground, Math.max(0, hob));

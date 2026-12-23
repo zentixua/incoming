@@ -1,0 +1,104 @@
+#version 430 core
+// The half-resolution picture against the frame's own depth, and the matter's shadow on the world. O: light to add and the share
+// of the frame kept; OS: the share of its daylight each world pixel keeps. FRAME 1: O is the finished pixel, in the frame's own
+// display values (a power of 2.2: the matter's light is linear).
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(rgba16f, binding = 0) uniform writeonly image2D O;
+layout(r8, binding = 1) uniform writeonly image2D OS;
+layout(binding = 0) uniform sampler2D DIST;
+layout(binding = 1) uniform sampler2D PIC;
+layout(binding = 2) uniform sampler2D AUX;
+layout(binding = 3) uniform sampler2D SHADOW;
+layout(binding = 4) uniform sampler2D GLASS;                 // light and transmittance of a see-through surface (fx_see)
+layout(binding = 5) uniform sampler2D GLASSD;                // its depth, green
+layout(rgba16f, binding = 2) uniform writeonly image2D OX;      // light in display values: what the kept share of the frame lost of clouds and panes among the matter, and there the matter's own too
+layout(binding = 6) uniform sampler2D WORLD;
+layout(binding = 8) uniform sampler3D OPEN;                   // near the eye, a texel a block, wrapped: sky light, light of lamps, whether nothing but leaves is above
+uniform vec4 OPENAT; uniform vec3 OPENWRAP;                  // its low corner, given; where that corner lies in it
+uniform float DAY;                                           // light of the open sky on a surface, lamps' brightest 1
+layout(binding = 9) uniform sampler2D AMONG;                 // clouds not the engine's: light in display values and transmittance, any size
+uniform vec4 PLACES[8];                                      // where they stand, two each: axis xz from the eye, radii of the cap and below | the cap's bottom
+#include front
+#include shown
+uniform vec3 EYE, SUN, SU, SV; uniform mat4 RAYS; uniform vec4 PIX, AT; uniform float SUNSHARE; uniform vec3 FOG; uniform ivec3 MODE;                   // glass given, frame given, clouds given
+#include reach
+vec3 ray(vec2 uv) { vec4 r = RAYS * vec4(uv * 2. - 1., 1., 1.); return normalize(r.xyz / r.w); }
+vec3 place(ivec2 q, out float e) {
+    q = clamp(q, ivec2(0), ivec2(PIX.xy) - 1); vec3 d = ray((vec2(q) + .5) / PIX.xy); e = reach(texelFetch(DIST, q, 0).x, d); return d * e;
+}
+float shine(float level) { return level / (4. - 3. * level); }
+// Share of a surface's light that comes from the open sky: a shadow takes nothing else, in a room nothing at all.
+float daylight(ivec2 q, vec3 p, float e) {
+    if (OPENAT.w == 0.) return 1.;
+    float r, l, u, d; vec3 a = place(q + ivec2(1, 0), r) - p, b = p - place(q - ivec2(1, 0), l), c = place(q + ivec2(0, 1), u) - p, f = p - place(q - ivec2(0, 1), d);
+    vec3 n = cross(abs(r - e) < abs(l - e) ? a : b, abs(u - e) < abs(d - e) ? c : f); float s = length(n); n = s < 1e-9 ? -p / e : n / s; if (dot(n, p) > 0.) n = -n;
+    vec3 z = vec3(textureSize(OPEN, 0)), x = p + EYE + n * .5 - OPENAT.xyz;
+    if (any(lessThan(x, vec3(0))) || any(greaterThanEqual(x, z))) return 1.;
+    vec4 o = texelFetch(OPEN, ivec3(mod(floor(x) + OPENWRAP, z)), 0);
+    float sky = DAY * shine(o.r); return smoothstep(.72, .94, o.b) * sky / max(sky + shine(o.g), 1e-4);
+}
+// Distance of the face of such a cloud along the ray: an upright drum round its axis; past its side, the axis' own.
+float face(vec3 d) {
+    float near = 1e9, w = max(dot(d.xz, d.xz), 1e-6);
+    for (int i = 0; i < 8 && PLACES[i].z > 0.; i += 2) {
+        float t = dot(PLACES[i].xy, d.xz) / w; if (t < 0. && length(PLACES[i].xy) > PLACES[i].z) continue;
+        float r = d.y * t > PLACES[i + 1].x ? PLACES[i].z : PLACES[i].w; vec2 o = d.xz * t - PLACES[i].xy;
+        near = min(near, max(t - sqrt(max(r * r - dot(o, o), 0.) / w), 0.));
+    }
+    return near;
+}
+// The part of the picture c that stands before distance g, of matter seen up to e. The front volume is coarse, so it only says how
+// the light and the depth divide: all of it before a surface is the whole picture, and a surface's edge leaves no line in the cloud.
+vec4 before(vec2 uv, float g, float e, vec4 c) {
+    vec4 a = matterBefore(uv, g), w = matterBefore(uv, e);
+    vec3 light = clamp((a.rgb + 1e-5) / (w.rgb + 1e-5), 0., 1.); float depth = clamp((1e-4 - log(max(a.a, 1e-5))) / (1e-4 - log(max(w.a, 1e-5))), 0., 1.);
+    return vec4(c.rgb * light, exp(depth * log(max(c.a, 1e-5))));
+}
+uniform ivec4 AREA; uniform ivec2 FROM;                     // pixels that can show matter: first, one past the last; first pixel of the dispatch
+void main() {
+    ivec2 q = ivec2(gl_GlobalInvocationID.xy) + FROM; if (any(greaterThanEqual(vec2(q), PIX.xy))) return;
+    ivec2 n = textureSize(PIC, 0); vec2 uv = (vec2(q) + .5) / PIX.xy, f = uv * vec2(n) - .5, b = floor(f); f -= b;
+    vec3 d = ray(uv); float e = min(reach(texelFetch(DIST, q, 0).x, d), 12000.), s = 0.; vec4 c = vec4(0, 0, 0, 1); bool matter = all(greaterThanEqual(q, AREA.xy)) && all(lessThan(q, AREA.zw)); if (matter) c = vec4(0);
+    if (matter) for (int k = 0; k < 4; k++) {
+        ivec2 o = ivec2(k & 1, k >> 1), p = clamp(ivec2(b) + o, ivec2(0), n - 1); vec2 a = texelFetch(AUX, p, 0).zx, g = mix(1. - f, f, vec2(o));
+        // another surface behind matters only as far as the matter reaches it
+        float far_ = abs(a.y - e) / (.04 * e + .3), w = (g.x * g.y + 1e-4) / (1. + pow(far_, 4.) * smoothstep(.35, .9, a.x / min(a.y, e)));
+        c += w * texelFetch(PIC, p, 0); s += w;
+    }
+    if (matter) c /= s;
+    float kept = 1.;
+    if (e < 11000. && AT.w > 0.) {
+        vec3 p = EYE + d * e - AT.xyz; vec2 h = vec2(dot(p, SU), dot(p, SV)) / AT.w;
+        if (all(lessThan(abs(h), vec2(1)))) {
+            vec4 m = textureLod(SHADOW, h * .5 + .5, 0.); float w = AT.w - dot(p, SUN);
+            float tau = m.z * clamp((w - m.x) / (m.y - m.x), 0., 1.) * smoothstep(1., .92, max(abs(h.x), abs(h.y)));
+            float lost = SUNSHARE * (1. - exp(-.42 * tau));
+            if (FOG.y > 0.) lost *= 1. - smoothstep(FOG.x, FOG.y, FOG.z > .5 ? e * max(length(d.xz), abs(d.y)) : e);      // no shadow on what the world's fog hides
+            if (lost > .004) kept = 1. - lost * daylight(q, p + AT.xyz - EYE, e);
+        }
+    }
+    // Among the matter the parts are divided in the values they are laid in: a thin part before a dark cloud, brightened with the
+    // whole matter's cover, would shine.
+    vec3 others = vec3(0); bool parted = false; vec3 own = c.rgb; if (MODE.y == 0) own = shownLight(c.rgb, 1. - c.a);
+    if (MODE.z == 1) {
+        vec4 x = textureLod(AMONG, uv, 0.);
+        if (x.a >= 0. && x.a < .998) {
+            vec4 a = before(uv, min(face(d), e), e, c); if (MODE.y == 0) a.rgb = min(shownLight(a.rgb, 1. - a.a), own);
+            own = a.rgb + x.a * (own - a.rgb); others = x.rgb * (a.a - c.a); parted = true;
+        }
+    }
+    if (MODE.x == 1) {                                          // the matter behind a pane is seen through it, its own light only by what stands before it
+        float g = reach(texelFetch(GLASSD, q, 0).y, d); vec4 x = texelFetch(GLASS, q, 0);
+        if (g < e * .999 && x.a > 0.) {
+            vec4 a = before(uv, g, e, c); if (MODE.y == 0) a.rgb = min(shownLight(a.rgb, 1. - a.a), own);
+            own = a.rgb + x.a * (own - a.rgb); others = x.a * others + x.rgb * (a.a - c.a); parted = true;
+        }
+    }
+    if (parted) { if (MODE.y == 1) c.rgb = own; else { c.rgb = vec3(0); others += own; } }
+    if (MODE.y == 1) {
+        vec3 o = pow(texelFetch(WORLD, q, 0).rgb, vec3(2.2)) * kept * c.a; c.rgb += pow(others, vec3(2.2)); float top = max(c.r, max(c.g, c.b));
+        o += c.rgb * mix(1., (1. - exp(-(top - .7) / .3) * .3) / max(top, 1e-4), step(.7, top));                // a shoulder on the brightest channel keeps the colour
+        c.rgb = pow(min(o, 1.), vec3(1. / 2.2));
+    }
+    imageStore(O, q, c); imageStore(OX, q, vec4(others, 1)); imageStore(OS, q, vec4(kept));
+}

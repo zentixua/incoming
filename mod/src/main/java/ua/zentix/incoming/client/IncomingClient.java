@@ -241,6 +241,7 @@ public final class IncomingClient {
     private static void tick(ClientTickEvent.Post e) {
         ua.zentix.incoming.client.fx.layer.FxViews.resumePrimary();
         Minecraft mc = Minecraft.getInstance();
+        ua.zentix.incoming.client.matter.MatterGame.tick(mc.level);
         if (mc.level == null) return;
         while (Keys.MENU.consumeClick()) mc.setScreen(new RemoteScreen());
         while (Keys.MAP.consumeClick()) mc.setScreen(new MapScreen(new RemoteScreen()));
@@ -265,7 +266,10 @@ public final class IncomingClient {
         // the conventional strike's moving picture (smoke, crater fire, particles, blast timelines, ground shake) stands
         // still while the level does not run
         boolean runs = ClientTicks.runs();
-        if (runs) ua.zentix.incoming.client.fx.smoke.SmokeGrid.tick();
+        if (runs) {
+            ua.zentix.incoming.client.fx.smoke.SmokeClock.tick();
+            ua.zentix.incoming.client.fx.smoke.ThinSmoke.tick();
+        }
         // local-chunk fire in the nuke's burning city supplies its roar; smoke from crater fuel and substation oil
         Vec3 fireEye = mc.gameRenderer.getMainCamera().getPosition();
         ua.zentix.incoming.client.fx.FireWatch.tick(mc.level, (int) Math.floor(fireEye.x) >> 4, (int) Math.floor(fireEye.z) >> 4,
@@ -295,7 +299,8 @@ public final class IncomingClient {
         ClientSounds.reset();
         FlightTracks.reset();
         FarRenderer.reset();
-        ua.zentix.incoming.client.fx.smoke.SmokeGrid.reset();
+        ua.zentix.incoming.client.fx.smoke.ThinSmoke.reset();
+        ua.zentix.incoming.client.matter.MatterGame.reset();
         ua.zentix.incoming.client.fx.FireSmoke.reset();
         FxPool.INSTANCE.clear();
         Effects.clear();
@@ -354,7 +359,8 @@ public final class IncomingClient {
         ClientSounds.reset();
         FlightTracks.logout();
         FarRenderer.reset();
-        ua.zentix.incoming.client.fx.smoke.SmokeGrid.reset();
+        ua.zentix.incoming.client.fx.smoke.ThinSmoke.reset();
+        ua.zentix.incoming.client.matter.MatterGame.reset();
         ua.zentix.incoming.client.fx.FireSmoke.reset();
         ClientStrikeClouds.reset();
         FxPool.INSTANCE.clear();
@@ -557,16 +563,6 @@ public final class IncomingClient {
         }
 
         @Override
-        public void nukeMaterialSources(S2C.NukeMaterialSources p) {
-            ua.zentix.incoming.client.nuclear.ClientNuclear.materialSources(p);
-        }
-
-        @Override
-        public void nukeMaterial(S2C.NukeMaterial p) {
-            ClientNuclear.material(p);
-        }
-
-        @Override
         public void nukeSync(S2C.NukeSync p) {
             ClientNuclear.sync(p);
         }
@@ -621,6 +617,15 @@ public final class IncomingClient {
         public void gridFailure(S2C.GridFailure p) {
             Replay.event("grid", live -> {
                 if (live) GridEffects.failure(p);
+            });
+        }
+
+        /** A state, but a recording's snapshot keeps only the last substation's: the others' oil starts anew near the camera. */
+        @Override
+        public void substationFire(S2C.SubstationFire p) {
+            Replay.event("substation", live -> {
+                var level = Minecraft.getInstance().level;
+                if (level != null) ua.zentix.incoming.client.fx.FireSmoke.substation(level, p.pos(), p.age() / 20.0);
             });
         }
 

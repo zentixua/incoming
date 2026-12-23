@@ -23,11 +23,30 @@ base { archivesName = mod_id }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
+// The libraries (settings.gradle, docs/design/modules.md): Incoming uses them, never the other way
+evaluationDependsOn(':matter')
+evaluationDependsOn(':effects')
+def matterSets = project(':matter').sourceSets
+def effectsSets = project(':effects').sourceSets
+def effectsParts = ['main', 'base', 'scene', 'destruction', 'fire', 'blast'].collect { effectsSets[it] }
+def libraries = files(matterSets.main.output, effectsParts.collect { it.output })
+def matterLab = matterSets.lab.output
+
 // Checks only for runs from Gradle (GameTest, client scenario): they do not get into the mod's jar
 sourceSets {
+    // The libraries, as class folders: hot swap and the sandbox see their changes. In the mod's jar they are nested (jarJar)
+    main {
+        compileClasspath += libraries
+        runtimeClasspath += libraries
+    }
+    // our strikes in the matter engine's lab (tools/matter_lab); its package is the engine's, so in a run it goes with the engine
+    strikeLab {
+        compileClasspath += sourceSets.main.output + libraries + matterLab
+        runtimeClasspath += sourceSets.main.output + libraries + matterLab
+    }
     devtest {
-        compileClasspath += sourceSets.main.output
-        runtimeClasspath += sourceSets.main.output
+        compileClasspath += sourceSets.main.output + libraries + matterLab
+        runtimeClasspath += sourceSets.main.output + libraries + matterLab + sourceSets.strikeLab.output
     }
     // hot-swap agent of the effects sandbox (tools/sandbox.sh): its own jar for -javaagent, without Minecraft, not part
     // of the mod
@@ -35,13 +54,15 @@ sourceSets {
     // unit tests of the pure parts of the checks (parsing the commands scenario — CommandPlanTest, sandbox commands,
     // agent)
     test {
-        compileClasspath += sourceSets.devtest.output + sourceSets.sandboxAgent.output
-        runtimeClasspath += sourceSets.devtest.output + sourceSets.sandboxAgent.output
+        compileClasspath += libraries + matterLab + sourceSets.strikeLab.output + sourceSets.devtest.output + sourceSets.sandboxAgent.output
+        runtimeClasspath += libraries + matterLab + sourceSets.strikeLab.output + sourceSets.devtest.output + sourceSets.sandboxAgent.output
     }
 }
 configurations {
     devtestCompileOnly.extendsFrom compileOnly
     devtestImplementation.extendsFrom implementation
+    strikeLabCompileOnly.extendsFrom compileOnly
+    strikeLabImplementation.extendsFrom implementation
     // effects sandbox mods (copyRuntimeMods_scenario with INCOMING_SANDBOX)
     sandboxMods { transitive = false }
     lssGameTestMods { transitive = false }
@@ -203,7 +224,7 @@ neoForge {
             systemProperty 'incoming.frame', size.join('x')
             environment 'ALSOFT_CONF', project.file(sandbox ? "${scenarioDir}/alsoft.conf" : 'run/scenario/alsoft.conf').absolutePath
             if (sandbox) {
-                def classes = [sourceSets.main, sourceSets.devtest].collect { it.java.destinationDirectory.get().asFile.absolutePath }
+                def classes = ([sourceSets.main, matterSets.main, matterSets.lab, sourceSets.strikeLab, sourceSets.devtest] + effectsParts).collect { it.java.destinationDirectory.get().asFile.absolutePath }
                 jvmArgument "-javaagent:${project.file('build/sandbox/sandbox-agent.jar').absolutePath}=" +
                         ([project.file("${scenarioDir}/fx/hotswap").absolutePath] + classes).join(';')
                 // JetBrains Runtime (INCOMING_SANDBOX_JAVA; the flag is known to it — tools/sandbox.sh checks it): hot
@@ -216,9 +237,10 @@ neoForge {
             // effects-layer GPU time per pass and part (drain frames, LayerTimes): INCOMING_FX_DRAIN=1 tools/sandbox.sh
             // start
             if (System.getenv('INCOMING_FX_DRAIN')) systemProperty 'incoming.fx.drain', 'true'
-            // the dust wave counts as not ready for this many frames after it first has visible dust (A3: the WARN, and no other dust)
-            if (System.getenv('INCOMING_DUSTWAVE_NOT_READY')) systemProperty 'incoming.dustwave.notReadyFrames', System.getenv('INCOMING_DUSTWAVE_NOT_READY')
             // smoke-salvo with client-side blasts at fixed places and ticks: frames comparable run to run (ClientScenario.fixedSalvo)
+            if (System.getenv('INCOMING_MATTER') == 'exact') systemProperty 'incoming.matter.exact', 'true'
+            if (System.getenv('INCOMING_MATTER_BRICKS')) systemProperty 'incoming.matter.bricks', System.getenv('INCOMING_MATTER_BRICKS')
+            if (System.getenv('INCOMING_MATTER_CLEAN')) systemProperty 'incoming.matter.clean', System.getenv('INCOMING_MATTER_CLEAN')
             if (System.getenv('INCOMING_SMOKE_FIXED')) systemProperty 'incoming.smoke.fixed', 'true'
             // arriving blasts' ground dust built inline on the client thread (A/B against the worker, FarBlasts)
             if (System.getenv('INCOMING_DUST_INLINE')) systemProperty 'incoming.dust.inline', 'true'
@@ -327,9 +349,23 @@ neoForge {
             sourceSet(sourceSets.main)
             sourceSet(sourceSets.devtest)
         }
+        // one package belongs to one mod: what shares the engine's package runs as part of the engine
+        zentix_matter {
+            sourceSet(matterSets.main)
+            sourceSet(matterSets.lab)
+            sourceSet(sourceSets.strikeLab)
+        }
+        zentix_effects { effectsParts.each { sourceSet(it) } }
     }
 }
+neoForge.addModdingDependenciesTo(sourceSets.strikeLab)
 neoForge.addModdingDependenciesTo(sourceSets.devtest)
+// classpath for tools/matter_lab/run.sh (the matter engine on a hidden window, without the game)
+tasks.register('matterLabClasspath') {
+    def cp = sourceSets.devtest.runtimeClasspath, out = layout.buildDirectory.file('matter-lab.classpath')
+    inputs.files cp; outputs.file out
+    doLast { out.get().asFile.text = cp.asPath }
+}
 // unit tests of code that holds data in Minecraft classes (Vec3, NBT), without starting the game
 neoForge.addModdingDependenciesTo(sourceSets.test)
 
@@ -381,6 +417,9 @@ dependencies {
         version { strictly "[${sable_companion_version},2.0)"; prefer sable_companion_version }
     }
 
+    jarJar project(':matter')
+    jarJar project(':effects')
+
     if (project.hasProperty('withLss')) lssGameTestMods "maven.modrinth:lod-server-support:${project.findProperty('lssTestVersion') ?: lss_version}"
 
     sandboxMods "dev.ryanhcode.sable-companion:sable-companion-common-${minecraft_version}:${sable_companion_version}"
@@ -414,6 +453,9 @@ test {
     // Gradle's default 512 MB left a fork no room: MaterialRecommitLatencyTest's 1000 kt grid alone needs 256–384 MB,
     // so whichever classes shared its JVM decided an OutOfMemoryError. Four forks of 1 GB fit CI's 16 GB runner.
     maxHeapSize = '1g'
+    // files outside the source sets that fixture tests compare, and the switch that rewrites them: without these Gradle calls the task up to date
+    inputs.files('../tools/fixtures').withPropertyName('fixtures')
+    inputs.property('record', System.getenv('INCOMING_RECORD') ?: '')
 }
 
 // Mod load order for runs from Gradle. simulated, offroad and aeronautics (all of Create Aeronautics) in their own
@@ -549,7 +591,7 @@ var generateModMetadata = tasks.register('generateModMetadata', ProcessResources
         neo_version: neo_version, loader_version_range: loader_version_range,
         mod_id: mod_id, mod_name: mod_name, mod_license: mod_license, mod_version: buildVersion,
         mod_authors: mod_authors, mod_description: mod_description, mod_url: mod_url, sable_version: sable_version,
-        dh_version_range: dh_version_range,
+        dh_version_range: dh_version_range, libraries_range: libraries_range,
     ]
     inputs.properties replaceProperties
     expand replaceProperties
@@ -570,7 +612,7 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 // Enforce the enabled lint categories in shipped code and development checks.
-['compileJava', 'compileDevtestJava'].each { name ->
+['compileJava', 'compileStrikeLabJava', 'compileDevtestJava'].each { name ->
     tasks.named(name, JavaCompile) {
         options.compilerArgs += ['-Werror']
     }
@@ -585,13 +627,24 @@ tasks.register('sandboxAgentJar', Jar) {
     manifest.attributes('Premain-Class': 'ua.zentix.hotswap.HotswapAgent', 'Can-Redefine-Classes': 'true')
 }
 
+def scenarioMatterJar = tasks.register('scenarioMatterJar', Jar) {
+    def engine = project(':matter').tasks.named('jar', Jar)
+    archiveFileName = engine.flatMap { it.archiveFileName }.map { 'ua.zentix.' + it } // as jarJar names it
+    destinationDirectory = layout.buildDirectory.dir('scenario-libs/nested')
+    from(zipTree(engine.flatMap { it.archiveFile }))
+    from(matterLab, sourceSets.strikeLab.output)
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
 // Test build for the production client (tools/prod_client.py): the mod together with the scenarios from devtest.
 // A separate directory, so that deploy.sh and the release never take it instead of the regular jar.
 tasks.register('scenarioJar', Jar) {
     dependsOn tasks.named('jar')
     archiveClassifier = 'scenario'
     destinationDirectory = layout.buildDirectory.dir('scenario-libs')
-    from(zipTree(tasks.named('jar').flatMap { it.archiveFile }))
+    // the engine's lab shares its package, and one package belongs to one jar: the nested engine carries it
+    from(zipTree(tasks.named('jar').flatMap { it.archiveFile })) { exclude 'META-INF/jarjar/*zentix_matter-*.jar' }
+    from(scenarioMatterJar) { into 'META-INF/jarjar' }
     from(sourceSets.devtest.output)
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }

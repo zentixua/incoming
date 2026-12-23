@@ -965,10 +965,10 @@ class Pr(unittest.TestCase):
             self.assertEqual(stand.main_base(), ("ci:" + "a" * 40, "main@aaaaaaaa"))
 
     def test_player_facing_paths(self):
-        self.assertEqual(facing.player_facing(["mod/src/main/java/ua/zentix/incoming/client/fx/A.java", "mod/src/main/resources/assets/incoming/x.png",
+        self.assertEqual(facing.player_facing(["mod/src/main/java/ua/zentix/incoming/client/fx/A.java", "mod/matter/src/main/java/ua/zentix/matter/A.java", "mod/src/main/resources/assets/incoming/x.png",
                                                "tools/bake_fx/a/b.py", "tools/stand/stand.py", "docs/guide/README.md",
                                                "mod/src/main/java/ua/zentix/incoming/strike/S.java"]),
-                         ["mod/src/main/java/ua/zentix/incoming/client/fx/A.java", "mod/src/main/resources/assets/incoming/x.png", "tools/bake_fx/a/b.py"])
+                         ["mod/src/main/java/ua/zentix/incoming/client/fx/A.java", "mod/matter/src/main/java/ua/zentix/matter/A.java", "mod/src/main/resources/assets/incoming/x.png", "tools/bake_fx/a/b.py"])
 
     def test_launch_is_in_the_stand_version(self):
         names = {str(f.relative_to(stand.ROOT)) for f in stand.stand_files()}

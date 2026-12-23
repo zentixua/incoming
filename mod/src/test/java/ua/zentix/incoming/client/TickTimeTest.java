@@ -51,7 +51,7 @@ class TickTimeTest {
     void noBarePartialTickSums() throws IOException {
         Pattern bare = Pattern.compile("(getGameTime\\(\\)|ticks\\(\\)|\\bticks)\\s*\\+\\s*(partial\\w*|pt\\b|view\\.partial\\(\\)|\\w+\\.getGameTimeDeltaPartialTick\\()");
         List<String> found = new ArrayList<>();
-        try (Stream<Path> files = Files.walk(Path.of("src/main/java"))) {
+        for (String dir : List.of("src/main/java", "src/matter/java")) try (Stream<Path> files = Files.walk(Path.of(dir))) {
             for (Path f : files.filter(p -> p.toString().endsWith(".java") && !p.endsWith("TickTime.java")).toList()) {
                 List<String> lines = Files.readAllLines(f);
                 for (int i = 0; i < lines.size(); i++) {

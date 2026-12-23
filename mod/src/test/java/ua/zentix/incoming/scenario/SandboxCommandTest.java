@@ -52,6 +52,17 @@ class SandboxCommandTest {
         assertThrows(IllegalArgumentException.class, () -> SandboxCommand.parse("raid 4 60 2 tank"));
     }
 
+    /** The game's own state: the server's commands, the window, the pause and a frame of whatever stands. */
+    @Test
+    void parsesCommandsOfTheGamesState() {
+        assertEquals(List.of("tick", "freeze"), SandboxCommand.parse("server tick freeze").args());
+        assertFalse(SandboxCommand.parse("size 1200x500").effect());
+        assertEquals(SandboxCommand.Verb.PAUSE, SandboxCommand.parse("pause on").verb());
+        assertEquals(SandboxCommand.Verb.SNAP, SandboxCommand.parse("snap a_day").verb());
+        for (String bad : List.of("server", "size 12", "size 0x500", "pause", "pause maybe", "snap ../x"))
+            assertThrows(IllegalArgumentException.class, () -> SandboxCommand.parse(bad), bad);
+    }
+
     /** A box changed mid-effect, a strike on chosen ground, a rejoin: what the hard smoke scenes are built from. */
     @Test
     void parsesSceneChanges() {

@@ -60,7 +60,7 @@ public final class FarRenderer {
             SPRITES.counts(LAST_FRAME);
             return;
         }
-        // every smoke source's matter to its matter rows, its strips to the ribbons
+        // every thin smoke source's strips to the ribbons
         SmokeRibbons.collect(view, SPRITES);
         if (!FarBlasts.isEmpty() || !FarFlightView.isEmpty()) {
             FarBlasts.collect(view, SPRITES, lights);

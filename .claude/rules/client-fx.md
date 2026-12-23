@@ -14,8 +14,8 @@ paths:
 # Own particles and the effects layer
 
 Narrow rules: `client-views.md` (camera feeds), `client-fx-passes.md` (see-through blocks, half resolution, water
-decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `client-pall.md` (nuclear volume), `dust-wave.md`,
-`client-plume.md` (flame, trail), `client-blast-fx.md`, `client-smoke.md` (cloud volumes).
+decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `client-pall.md` (nuclear volume),
+`client-plume.md` (flame, trail), `client-blast-fx.md`, `client-smoke.md` (thin smoke, past strikes), `matter.md` (all other smoke and dust).
 
 ## The layer
 - Own particles (`fx/particle`, pool `FxPool`) draw in their own layer after the world (`fx/layer/FxLayer`,
@@ -39,11 +39,9 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `client-pall.
 - Glare and veil of a bright source sit at the eye and are not cut by their own pixels: a probe per source
   (`SourceProbes`, `fx_probe`) measures world distance over the source's upper half disk; a quad takes its probe by
   number (`FxQuads.seenBy`). A terrain ray (`Sightline`) alone misses DH LODs: fire outside the city shone through
-  distant houses. The probe also takes pall, dust wall and mushroom transmission (`pall_front.glsl` `pallThrough`, same
-  numbers as quads via `PallPass.bindFront`; strike smoke by grid sums `heroFrontThrough`, `tools/hero_front_gl.py`;
-  quads by its slices, `fx.fsh` `heroFront`, none in nuclear frames). Probe depths: pall to the source's front edge,
-  mushrooms to its middle; a ball's own cap counts only to its front minus the billow reach, while stem, skirt and water
-  column in front still block (`probeMush`). The nuclear ball's glare and veil use the same probe (`FarSprites.eyeLight`);
+  distant houses. The probe also takes pall, engine matter and mushroom transmission (`pall_front.glsl` `pallThrough`, same
+  numbers as quads via `PallPass.bindFront`; the engine's by `matter_front.glsl`, `tools/matter_front_gl.py`). Probe depths: pall and engine matter to the source's front edge,
+  mushrooms to its middle (`probeMush`). The nuclear ball's glare and veil use the same probe (`FarSprites.eyeLight`);
   its body is the mushroom volume. Glare quads are not cut at corners by pall or mushrooms
   (`fx.vsh`: light comes from the source). The probe runs after the pall pass.
 - Under Iris the layer runs after the pack's passes: the pack neither lights nor fogs it. Light is the Minecraft light
@@ -73,12 +71,12 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `client-pall.
 - Particle slots by `FxBudget` group (fire, shock rings, litter, splashes, flashes, sparks, ash): a full group refuses
   births (`FxPool.refused`, `SCENARIO particles`). Never thin births by fill (the first impacts' long-lived particles
   would starve later ones). A new kind gets its own group (`Spec.budget`). Frame culling by the whole quad's sphere
-  (`FxParticle.reach`). Smoke and dust are never particles (`client-smoke.md`). Check `tools/client_scenario.sh
+  (`FxParticle.reach`). Smoke and dust are never particles (`matter.md`). Check `tools/client_scenario.sh
   occlusion [shaders] [dh]`.
 - Fragment hits (`fx/FragmentHits`, not the nuke's `fx/Fragments`): the first `SHOWN` × `Fx.density` rays with the
   server's seed and axis (`warhead/FragmentModel`), within `RANGE`, on the arrival tick (`BlastEffects.FragmentQueue`);
   the fragment itself (below the Draper point) is not drawn. Burning fuel drops only from a fuelled tank, each with a
-  smoke trail (`Puffs.trail`, est. soot).
+  smoke trail (`Puffs`, est. soot).
 - Block chunks (`fx/Fragments`) are vanilla engine particles on the block sheet: an opaque cube takes world light, fog
   and pack like a block and writes depth. The engine evicts silently and clears on world change without `remove`, so
   `Fragments` counts live pieces itself (unticked over 2 ticks = gone); limit 1200 at `Particles: All`; when full a
@@ -94,10 +92,10 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `client-pall.
 - Module GLSL globals start with a value (`ShaderSourceTest.everyGlobalStartsWithAValue`: NVIDIA zeroes registers,
   others do not; an undefined global froze an RX 6600 XT). An absent 3D map binds `Empty3D`, never object 0. Check a
   second compiler without a GPU: Mesa llvmpipe via EGL surfaceless reports "used uninitialized" and link errors.
-- `GpuWatch` (per session, outside `PallPass.ViewState`): one pall frame ≥ 250 ms GPU latches detail to its floor
+- `GpuWatch` (the matter engine's class; per session, outside `PallPass.ViewState`): one pall frame ≥ 250 ms GPU latches detail to its floor
   (each view takes the latch, `PallPass.latch`), ≥ 1 s turns the volume off for the session with chat line
   `incoming.pall.gpu_off` and stops the cold warm-up; GPU time minus render-thread time between stamps
-  (`PallPass.SUBMIT`: a driver compile idles the GPU); llvmpipe not watched; includes the dust wave
+  (`PallPass.SUBMIT`: a driver compile idles the GPU); llvmpipe not watched
   (`PallWatchViewsTest`).
 - AMD's Windows driver compiles each program in game, unseen by `GpuWatch`: CI "Компилятор AMD"
   (`tools/amd_shader_check.py`) fails past `tools/fixtures/amd_shader_budget.json`; growth needs a PR reason and

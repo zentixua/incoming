@@ -71,7 +71,7 @@ foresee, and skip steps that add nothing. A rule that forces pointless work gets
 
 ## Build and run
 Layout, every `tools/` script, CI and Prism paths: `.claude/rules/tools.md`. `mod/`: ModDevGradle 2, NeoForge
-21.1.264, Parchment, Java 21; `src/main` mod, `src/devtest` GameTest/scenarios/bench (not in the jar), `src/test` unit
+21.1.264, Parchment, Java 21; `src/main` mod, `matter/` and `effects/` the libraries (own Gradle projects, nested jars: `libraries.md`), `src/strikeLab` our strikes in the engine's lab, `src/devtest` GameTest/scenarios/bench (not in the jar), `src/test` unit
 tests, `run/` launch folders (ignored). Artem's playing instance (`tools/paths.py`, `MC_DIR`) supplies
 Create/Sable/Aeronautics for dev runs: never change it, only copies.
 ```sh
@@ -155,12 +155,21 @@ like the best real footage, and the world remembers it.
   code and in the guide's deviation list.
 
 ## Mod boundaries and compatibility
-- Change only our own: our weapons and mechanics (strikes and aftermath, blackout, mod wind, nuclear mob panic).
-  General fire, smoke over arbitrary fire, vanilla explosions and world sounds belong to vanilla and overhaul mods.
-  Block fire, strike-ignited included, is ordinary game fire; custom smoke and heat only at our sources (blast cloud,
-  crater fuel, substation oil, the nuke).
+- **A family of mods on shared libraries** (being built; the split and its borders: `docs/design/modules.md`): volume,
+  explosions, destruction, fires and a common base; Incoming is the mod with the weapons and uses them.
+- **Each mod changes only what a player installs it for.** Incoming: its own weapons and mechanics (strikes and
+  aftermath, blackout, mod wind, nuclear mob panic). The explosions mod: every ordinary explosion of the game, other
+  mods' included, with a list of exceptions. The fires mod: all fire. A library changes nothing until it is called and
+  never looks for installed mods, so nobody's world changes by surprise.
+- **Fire lit by a strike** burns by our fire system; until that exists it is ordinary game fire, and custom smoke and
+  heat come only from our sources (blast cloud, crater fuel, substation oil, the nuke).
+- **A sandbox of simple laws.** We write laws, never scenarios: a scenario comes out of the laws meeting each other, so a
+  case nobody planned is right too. A library has no weapon words and no special case for one effect: a case that needs one shows a
+  wrong law, and the law is fixed.
+- **Proven on strikes first:** a new part becomes good on strikes in Incoming before it ships as a mod of its own.
 - Compatibility through loader channels (NeoForge events, tags, data maps, configs, vanilla identity). Integrations are
-  optional `compat/` modules on public APIs, loaded only with that mod. Never adopt or disable other mods' mechanics.
+  optional `compat/` modules on public APIs, loaded only with that mod. Never disable other mods' mechanics; only the
+  explosions and fires mods take over what is theirs by name.
 - A conflicting mod: its settings or the pack's choice first; its bug goes to its author; a crash without API gets a
   narrow guard with its reason; a fundamental incompatibility is declared in `mods.toml`.
 
@@ -182,14 +191,13 @@ mod jar.
 - `nuclear.md` (nuke server side except ruins and fallout); `nuclear-client.md` (mushroom render, `client/nuclear/`);
   `fallout.md`; `nuclear-world.md` (ruins, zone behind the wave, player chunk delivery); `nuclear-settle.md` (ruin
   settling); `grid.md` (blackout, lamps, chunk light).
+- `libraries.md` (the libraries' projects, jars and runs).
 - `settings.md` (settings kinds, map scale); `server-chunks.md` (chunks, tickets, world exit, entities, ground);
   `sable.md`; `dh.md` (Distant Horizons/LSS terrain, distant LODs); `voxy.md` (Voxy via Roxy).
 - `client.md` (client ticks, heightmaps, Iris, camera); `client-fx.md` (particles, effects layer, light); `client-views.md`
   (camera feeds); `client-fx-passes.md` (see-through, half resolution, water decal); `client-bloom.md`; `client-heat.md`;
-  `client-pall.md` (nuclear pall volume); `client-plume.md` (flame, boosters, trail); `client-blast-fx.md`
-  (fire smoke, puffs, water blast, blast family, ejecta, front litter); `client-blast-cloud.md` (cloud law, fireball);
-  `client-ground-dust.md` (ground dust, stem); `client-smoke.md` (smoke sources, preparation, time); `client-ribbons.md`
-  (ribbon planning, veil); `client-smoke-volume.md` (blast cloud volumes, screen grid, plume rows); `client-low-ground.md`
-  (low dust on the ground); `client-glsl.md` (our GLSL under Veil); `dust-wave.md` (nuclear dust); `client-models.md`
+  `client-pall.md` (mushroom, Wilson cloud and firestorm volume); `client-plume.md` (flame, boosters, trail); `client-blast-fx.md`
+  (fire, puffs, water blast, blast family, ejecta, front litter); `client-blast-cloud.md` (fireball law and frames); `client-smoke.md`
+  (thin smoke, launch jet, strikes the client did not see, time); `client-ribbons.md` (ribbon planning, veil); `matter.md` (matter engine: smoke, dust, haze; `mod/matter`, built without Incoming, which only uses it); `matter-blocks.md` (gas cells of blocks for the matter engine); `client-glsl.md` (our GLSL under Veil); `client-models.md`
   (OBJ); `client-sound.md` (sound laws, mix, channels, OpenAL); `client-sound-assets.md` (sound files, build_sounds.py);
   `client-hearing.md` (deafness, ringing); `replay.md` (Flashback).

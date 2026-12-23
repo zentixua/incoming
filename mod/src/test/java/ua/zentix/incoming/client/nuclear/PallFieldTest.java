@@ -2,8 +2,6 @@ package ua.zentix.incoming.client.nuclear;
 
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
-import ua.zentix.incoming.client.far.Sight;
-import ua.zentix.incoming.client.fx.layer.PallPass;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.DustModel;
 import ua.zentix.incoming.nuclear.model.FireballModel;
@@ -25,35 +23,6 @@ class PallFieldTest {
     /** Hiroshima: 15 kt on 592 m (DS02: 16 kt on 600 m), without wind and fires - just dust. */
     private static final Detonation HIROSHIMA = new Detonation(7, new Vec3(0, 64 + 592, 0), 64, 15, false, 0, 0, 0, 20_000, 7, 1f, false, 1f,
             Detonation.NO_DAY_TIME, false);
-
-    @Test
-    void tableFitsTheLayer() {
-        assertEquals(PallPass.WIDTH, PallField.BINS);
-    }
-
-    /**
-     * The wave table's readers never build it or re-run the lifetime's bisection on the render thread: {@code lifetimeEnd} is
-     * computed once (it was a bisection over every node per call, 0.3 ms, read per source per frame and per breach streak per
-     * tick), and the table is built once (waveTableNow here; the game builds it in the background from the detonation's arrival).
-     */
-    @Test
-    void lifetimeEndAndTableAreBuiltOnce() {
-        PallField f = new PallField(GROUND);
-        double end = f.lifetimeEnd();
-        for (int i = 0; i < 10_000; i++) assertEquals(end, f.lifetimeEnd());
-        assertEquals(1, f.lifetimeEndRuns, "the bisection runs once");
-        float[] table = f.waveTableNow();
-        assertTrue(table == f.waveTable() && table == f.waveTableNow(), "one table");
-    }
-
-    /** Both detonation slots' haze rows lie inside the frame table and apart (a second detonation's fire storm writes its row). */
-    @Test
-    void slotHazeRowsFitTheTable() {
-        int row = PallField.ROWS * PallPass.WIDTH * 4, table = PallPass.ROWS * PallPass.WIDTH * 4;
-        assertEquals(0, PallField.hazeOffset(0, PallPass.WIDTH));
-        assertEquals(row, PallField.hazeOffset(1, PallPass.WIDTH));
-        assertTrue(PallField.hazeOffset(1, PallPass.WIDTH) + row <= table);
-    }
 
     /**
      * Dust table - layer {@link DustModel} of the node: thickness above the ground (weakening at the ground × profile column × top) - thickness of the
@@ -111,38 +80,6 @@ class PallFieldTest {
         assertTrue(v[0] > 0, "the ball floated up, but there was no pall at the epicenter");
         p.spray(1, 20 * 8, v);
         assertTrue(v[0] > 0, "the ball floated to the surface, but there was no splash at the epicenter");
-    }
-
-    /**
-     * Complaint 18.10: from above, the pall looked like golden and dark wisps, rather than one blanket. Mixed layer
-     * ({@link PallField#mixed}, {@link PallField#clumps}) with top mounds ({@link PallField#BUMPS}) at 15 kt on 592 m through
-     * 6–7 minutes: where is the average the thickness of the layer above the ground is not less than 3 / (0,8 (1 − BUMPS)) ≈ 5,4, the thinnest column
-     *  (the clearance of the billows in the hollow between the hillocks) is not thinner than 3: the ground through it is no more than 5% (e^(−3)), and the light of the thick layer from above almost does not depend on the thickness - the blanket is even. The young layer at the front is not yet mixed - patches with gaps (Kuhl §3.5).
-     */
-    @Test
-    void oldPallIsOneBlanket() {
-        PallField p = new PallField(HIROSHIMA);
-        double[] v = new double[4];
-        int thick = 0;
-        for (int i = 0; i < PallField.BINS; i++) {
-            p.dust(i, 8000, v);
-            double tau = v[0] * PallField.column(0) * v[1];
-            if (tau < 3 / (PallField.clumps(0, 1) * (1 - PallField.BUMPS))) continue;
-            thick++;
-            assertTrue(v[3] > 0.95, "node " + i + ": layer not mixed in 6 minutes: " + v[3]);
-            double thinnest = tau * PallField.clumps(0, v[3]) * (1 - PallField.BUMPS);
-            assertTrue(thinnest >= 3, "node " + i + ": thickness in the lumen " + thinnest + " at average " + tau);
-        }
-        assertTrue(thick > 10, "there is almost no thick pall: " + thick + " nodes");
-        assertEquals(0, PallField.mixed(0));
-        assertEquals(0, PallField.clumps(0, PallField.mixed(0)), 1e-12, "young layer - shreds with full gaps");
-        for (double shape = 0; shape <= 3.5; shape += 0.5) {
-            for (double after = 0; after <= 600; after += 30) {
-                double m = PallField.mixed(after), c = PallField.clumps(shape, m);
-                assertTrue(Math.abs(c - 1) <= Math.abs(shape - 1) + 1e-12, "fluctuations are growing");
-                assertTrue(Math.abs(c - 1) >= PallField.MIXED * Math.abs(shape - 1) - 1e-12, "oscillations below the mixed layer");
-            }
-        }
     }
 
     /** A column above a point (shadow, sky light) is the integral of the profile along the height to the top, with an error less than 0,01. */
@@ -230,7 +167,7 @@ class PallFieldTest {
      */
     @Test
     void headAndPallAreOneLayer() {
-        PallField p = new PallField(CALM);
+        PallField p = new PallField(withoutFires(CALM));
         BlastWall w = new BlastWall(CALM, false);
         float[] s = new float[BlastWall.SLOT];
         int checked = 0;
@@ -242,8 +179,9 @@ class PallFieldTest {
                 double u = (s[0] - r) / s[1], ticks = 20 * t;
                 if (u < 0.05) continue;
                 double head = BlastWall.tau(s, r, 0, 0, Double.POSITIVE_INFINITY, 0);
-                // dust only: fire haze grows from the flash on its own clock (FireStorm.growth), not part of the wave layer
-                double pall = p.dustTau(r, 0, ticks, PallField.Water.DRY);
+                double pall = p.tau(r, 0, 0, Double.POSITIVE_INFINITY, 0, ticks, PallField.Water.DRY);
+                // what blankets the ground is the whole layer, undivided
+                assertEquals(p.layer(i).depth(t - arrival / 20), p.dustTau(r, 0, ticks, PallField.Water.DRY), 0.01 * p.layer(i).depth(t - arrival / 20));
                 // the head rises with saltation development behind the front (BlastWall.develop): the layer as it develops
                 double layer = p.layer(i).depth(t - arrival / 20) * BlastWall.develop(u, s[9], s[10]);
                 assertEquals(layer, head + pall, 0.2 * layer, metres + " m, u = " + u + ": head " + head + " + pall " + pall);
@@ -334,9 +272,21 @@ class PallFieldTest {
         assertTrue(p.visible(20 * 3600), "within an hour the dust had settled everywhere");
     }
 
+    /** The same detonation without its fires: dust and spray alone. */
+    private static Detonation withoutFires(Detonation d) {
+        return new Detonation(d.id(), d.burst(), d.groundY(), d.yieldKt(), d.surface(), d.gameTime(), d.windDir(), d.windSpeed(), d.visibility(),
+                d.seed(), d.scale(), d.fallout(), d.wave(), Detonation.NO_DAY_TIME, false);
+    }
+
+    /** Haze of the fires on the ground at (dx, dz) at {@code ticks} client ticks, 1/block: what they add to the same burst's dust. */
+    static double haze(PallField p, double dx, double dz, double ticks) {
+        return p.sigma(dx, dz, 0, 0, ticks, PallField.Water.DRY)
+                - new PallField(withoutFires(p.detonation())).sigma(dx, dz, 0, 0, ticks, PallField.Water.DRY);
+    }
+
     /** Haze over the centre of the fire zone at {@code ticks} client ticks, 1/block. */
     private static double haze(PallField p, double ticks) {
-        return p.hazeSigma(0, 0, ticks);
+        return haze(p, 0, 0, ticks);
     }
 
     /**
@@ -376,12 +326,12 @@ class PallFieldTest {
     }
 
     /**
-     * The haze is the smoke parcels (time.md §8.3, rule 4), and black rain falls only where they are drawn: the server's rain
+     * The haze is the smoke parcels (time.md §8.3, rule 4), and black rain falls only where they are: the server's rain
      * ({@link Detonation#blackRainAt}) and the pall's haze read the same parcels from the same clock. A 15 kt airburst, wind
      * 2.5 m/s, at a 24-hour day and a vanilla day: wherever and whenever it rains the haze stands over the point.
      */
     @Test
-    void blackRainFallsOnlyUnderTheDrawnHaze() {
+    void blackRainFallsOnlyUnderTheHaze() {
         Detonation air = new Detonation(5, new Vec3(0, 664, 0), 64, 15, false, 0, 0.3f, 2.5f, 20_000, 0, 1f, true, 0.25f, 0L, true);
         for (double k : new double[]{1, 72}) {
             PallField p = new PallField(air);
@@ -394,7 +344,7 @@ class PallFieldTest {
                         double x = down * Math.cos(0.3) - cross * Math.sin(0.3), z = down * Math.sin(0.3) + cross * Math.cos(0.3);
                         if (!air.blackRainAt(x, z, c)) continue;
                         rained++;
-                        assertTrue(p.hazeSigma(x, z, 20 * t) > 0, "k " + k + ": rain without drawn haze at " + down + ", " + cross + ", " + t + " s");
+                        assertTrue(haze(p, x, z, 20 * t) > 0, "k " + k + ": rain without haze at " + down + ", " + cross + ", " + t + " s");
                     }
                 }
             }
@@ -535,26 +485,6 @@ class PallFieldTest {
             p.spray(i, arrival + 20 * age, spray);
             assertEquals(Math.max(1, PallField.sprayTop(Math.max(1, GROUND.blocks(WaterModel.sprayHeight(wind))), age)), spray[1], 1e-9);
             assertTrue(spray[1] < dust[1], age + " s: splashes " + spray[1] + " no less than dust " + dust[1]);
-        }
-    }
-
-    /**
-     * What is not under pall ({@link PallGround#hasLand}) is not in the pall's table: an explosion in the middle of the sea has no haze
-     * or fires there; the top of the layer remains.
-     */
-    @Test
-    void tableHoldsOnlyWhatIsUnderThePall() {
-        PallField p = new PallField(GROUND);
-        float[] row = new float[4 * PallField.ROWS * PallField.BINS];
-        p.row(20 * 120, true, row);
-        boolean haze = false;
-        for (int i = 0; i < PallField.BINS; i++) haze |= row[4 * i] > 0;
-        assertTrue(haze);
-        p.row(20 * 120, false, row);
-        for (int i = 0; i < PallField.BINS; i++) {
-            assertEquals(0, row[4 * i], 0, "haze over the sea, knot " + i);
-            assertEquals(0, row[4 * i + 2], 0, "fires over the sea, knot " + i);
-            assertTrue(row[4 * i + 1] > 0, "top of layer, node " + i);
         }
     }
 

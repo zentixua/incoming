@@ -12,7 +12,7 @@ import java.util.function.DoubleSupplier;
  * then Friedlander u(t) = U(1 − t/t₊)e^(−t/t₊) (Glasstone and Dolan 1977, §3.57), where t₊ is the local positive phase
  * ({@link Detonation#positivePhaseTicks}); reversed and weaker in the negative phase (maximum e^(−2) of U at 2t₊).
  * Air displacement since arrival — ∫u dt = U·t₊·x·e^(−x), x = t/t₊: U·t₊/e at phase end ({@link BlastWall#CARRY}), then back.
- * It carries demolished pieces ({@link Fragments}) and breach dust ({@link BlastDust}) near the camera. Wind is sampled where
+ * It carries demolished pieces ({@link Fragments}) and breach dust ({@link NukeDust}) near the camera. Wind is sampled where
  * they were torn away: pieces and dust travel tens of blocks, over which pressure barely changes (⚠ approximation).
  * <p>
  * No wind ahead of the front: air behind the shock is always slower than the shock itself, but the distant game front travels at

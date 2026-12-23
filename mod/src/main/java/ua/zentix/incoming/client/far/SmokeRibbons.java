@@ -5,15 +5,16 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.fx.layer.RibbonNoise;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
-import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
+import ua.zentix.incoming.client.fx.smoke.SmokeClock;
+import ua.zentix.incoming.client.fx.smoke.SmokeOptics;
+import ua.zentix.incoming.client.fx.smoke.ThinSmoke;
 
 /**
- * The effects layer's smoke ribbons and the veil around the eye, planned per frame: projectile trails
- * ({@code FarFlightView}) and the strips of smoke sources (debris smoke, spent boosters: {@link SmokeGrid.Sink#strip}, passed
- * on by {@link MatterRows}) as ribbons ({@link #ribbon}, {@link #taper}, {@link #strip}) within the fill budget
- * ({@link #FILL_BUDGET}), and the matter of tubes around the eye as one screen grid ({@link Veil}). Every other smoke and dust
- * is the volume's (the cloud volumes, the fire plume rows, {@link MatterRows}): {@link #collect} hands each source to its
- * matter rows.
+ * The effects layer's smoke ribbons and the veil around the eye, planned per frame: projectile trails ({@code FarFlightView}) and
+ * thin smoke (debris trails, spent boosters, a blast's fog: {@link ThinSmoke}) as ribbons ({@link #ribbon}, {@link #taper},
+ * {@link #strip}) within the fill budget ({@link #FILL_BUDGET}), and the matter of tubes around the eye as one screen grid
+ * ({@link Veil}). A trail is thinner than a cell of the matter engine; every other smoke and dust is the engine's
+ * ({@code client/matter}).
  */
 public final class SmokeRibbons {
     /** Where veils and ribbons go as squares (frame of the layer — {@link FarSprites}; checks — their own sink). */
@@ -207,7 +208,6 @@ public final class SmokeRibbons {
 
     /** The frame's pending cloud puffs before {@code Draw.thin}, and the share of their contribution its soft cap faded out. */
     private static int lastHeld;
-    private static double lastLost;
 
     /**
      * The render thread fills one instance with the frame's ribbons ({@link #ribbon}). With a {@link Planner} the other
@@ -235,23 +235,26 @@ public final class SmokeRibbons {
 
     private SmokeRibbons() {}
 
-    private static long collectFrame;
+    /** The strips' joint and ends ({@link #strip}), one source at a time. */
+    private static final StripJoint JOINT = new StripJoint();
+    private static final FarSprites.End END_A = new FarSprites.End(), END_B = new FarSprites.End();
 
-    /**
-     * The frame's smoke sources ({@link SmokeGrid#quads}), each to its matter rows ({@link MatterRows#sink}: its clumps for the
-     * volume's rows, its strips into this frame's ribbons). Without the volume its rows are not drawn: their capsules are ribbons
-     * ({@link MatterRows#ribbons}).
-     */
+    /** The frame's thin smoke ({@link ThinSmoke}: trails of debris, fog of a blast and a vapour collar) into this frame's ribbons. */
     static void collect(FarView view, FarSprites out) {
         // a frame without smoke inputs still draws the last plan at its own eye
         lastView = view;
         lastOut = out;
-        double seconds = SmokeGrid.seconds(view.partial());
-        long frame = ++collectFrame;
-        SmokeGrid.quads(seconds, view.camera().x, view.camera().y, view.camera().z,
-                b -> SmokeVisibility.visible(view, b), (s, sampledAt) -> MatterRows.sink(s, frame, view, out));
-        // without the volume (and while it fades back in) the sources' capsules as ribbons, never no strike smoke
-        MatterRows.ribbons(view, out, frame);
+        double seconds = SmokeClock.seconds(view.partial());
+        ThinSmoke.each(s -> draw(s, seconds, view, out));
+    }
+
+    /** One source's strips into this frame's ribbons; false: exhausted. */
+    static boolean draw(ThinSmoke.Source s, double seconds, FarView view, Out out) {
+        int seed = noiseSeed(s.seed());
+        JOINT.reset();
+        return s.draw(seconds, (ax, ay, az, sigmaA, sootA, dustA, bx, by, bz, sigmaB, sootB, dustB, r, g, b, alongA, alongB, ageA, ageB) ->
+                strip(view, out, ax, ay, az, sigmaA, sootA, dustA, bx, by, bz, sigmaB, sootB, dustB, r, g, b, 1, alongA, alongB, ageA, ageB, seed,
+                        JOINT, END_A, END_B));
     }
 
     /**
@@ -446,7 +449,6 @@ public final class SmokeRibbons {
      * Leaving the world, change of dimension: waiting ribbons, plan, veil — anew; the running plan is drained first.
      */
     static void reset() {
-        MatterRows.reset();
         noVeilGaussians();
         stop();
         for (Draw d : new Draw[]{fill, job}) {
@@ -791,9 +793,9 @@ public final class SmokeRibbons {
     /**
      * A smoke source's strip piece (debris smoke, a spent booster, a plume with the volume off) between world cross-section centres
      * a and b, each with section σ, m, soot and dust per metre of axis, kg/m, dust albedo ω' by channel (after delta-Eddington,
-     * {@link SmokeGrid#dustAlbedo}), the share of it that is smoke (not the fire body), places along the matter, m, and ages, s;
+     * {@link SmokeOptics#dustAlbedo}), the share of it that is smoke (not the fire body), places along the matter, m, and ages, s;
      * noise seed; joint and the ends' storage as for {@link #ribbon}. Optics as the trail's ({@code TrailModel}): soot at the law's
-     * extinction ({@code CloudModel.SOOT_K}, as the clouds' volume), dust at {@link SmokeGrid#dustK}; colour per opacity of the
+     * extinction ({@code CloudModel.SOOT_K}, as the clouds' volume), dust at {@link SmokeOptics#dustK}; colour per opacity of the
      * mixture by channel ({@code Smoke.perOpacity} in delta-Eddington terms). False — the piece lays no strip.
      */
     static boolean strip(FarView view, Out out, double ax, double ay, double az, double sa, double sootA, double dustA, double bx, double by,
@@ -843,19 +845,19 @@ public final class SmokeRibbons {
     /** One end of {@link #strip}. */
     private static void stripEnd(FarView view, FarSprites.End e, double x, double y, double z, double sigma, double soot, double dust, float wr,
                                  float wg, float wb, double smoke, double along, double age) {
-        double kd = SmokeGrid.dustK(wr, wg, wb), es = SmokeGrid.SOOT_K * soot, ed = kd * dust, scaled = es + ed;
+        double kd = SmokeOptics.dustK(wr, wg, wb), es = SmokeOptics.SOOT_K * soot, ed = kd * dust, scaled = es + ed;
         double ext = CloudModel.SOOT_K * soot + kd * dust, d = Math.sqrt(x * x + y * y + z * z);
-        double g = scaled > 0 ? (es * SmokeGrid.SOOT_G + ed * SmokeGrid.DUST_G) / scaled : SmokeGrid.DUST_G;
+        double g = scaled > 0 ? (es * SmokeOptics.SOOT_G + ed * SmokeOptics.DUST_G) / scaled : SmokeOptics.DUST_G;
         double tau = scaled / (Math.sqrt(2 * Math.PI) * sigma);
         float r = channel(es, ed, wr, g, tau), gr = channel(es, ed, wg, g, tau), bl = channel(es, ed, wb, g, tau);
         FarSprites.Ribbons.end(e, x, y, z, sigma, ext, r, gr, bl, smoke * view.air(d, y), OPEN_SKY, along, 20 * age, view.pixel());
         // the mixture's albedo after delta-Eddington, its green channel (the sun's shade, FarSprites.End#albedo)
-        e.albedo = (float) (scaled > 0 ? (es * SmokeGrid.SOOT_W + ed * wg) / scaled : wg);
+        e.albedo = (float) (scaled > 0 ? (es * SmokeOptics.SOOT_W + ed * wg) / scaled : wg);
     }
 
     /** Screen colour per opacity of one channel of a soot and dust mixture ({@link #stripEnd}). */
     private static float channel(double es, double ed, float dustW, double g, double tau) {
-        double w = es + ed > 0 ? (es * SmokeGrid.SOOT_W + ed * dustW) / (es + ed) : dustW;
+        double w = es + ed > 0 ? (es * SmokeOptics.SOOT_W + ed * dustW) / (es + ed) : dustW;
         return (float) Math.pow(ua.zentix.incoming.client.fx.plume.Smoke.perOpacity(w, g, tau), 1 / 2.2);
     }
 
@@ -1754,7 +1756,7 @@ public final class SmokeRibbons {
         // a ray farther than 10σ from the middle — e^(−50): for the densest puff the thickness is billionths, erf is
         // not needed
         if (b2 > 100) return 0;
-        return ext * SIGHT / (sh * sh * sv * len) * Math.exp(-0.5 * b2) * (1 + SmokeGrid.erf(a * SQRT_HALF));
+        return ext * SIGHT / (sh * sh * sv * len) * Math.exp(-0.5 * b2) * (1 + SmokeOptics.erf(a * SQRT_HALF));
     }
 
     /**
@@ -1777,7 +1779,7 @@ public final class SmokeRibbons {
         out[0] = out[1] = 0;
         if (!(len > 0)) return;
         double a = (px / sh * ux + py / sv * uy + pz / sh * uz) / len;
-        double below = 0.5 * (1 + SmokeGrid.erf(a * SQRT_HALF));
+        double below = 0.5 * (1 + SmokeOptics.erf(a * SQRT_HALF));
         // far behind the eye: λ → −a − 1/a, the substance is right at the eye
         double lambda = below > 1e-12 ? Math.exp(-0.5 * a * a) / Math.sqrt(2 * Math.PI) / below : -a - 1 / a;
         out[0] = Math.max(0, a + lambda) / len;

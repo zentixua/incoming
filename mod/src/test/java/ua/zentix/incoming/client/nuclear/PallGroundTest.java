@@ -377,13 +377,9 @@ class PallGroundTest {
         assertEquals(0, g.sand(4000, 300), 1e-3);
     }
 
-    /**
-     * Review of #669: sand and hard ground are both fractions of the sampled columns. A cell of two sand and two paved columns holds
-     * sand 0.5 and hard 0.5; with debris dust 0.2 of the soil's mass, the lofted dust is 0.5 / 0.6 sand — not 0.42, which counted
-     * the hard share twice.
-     */
+    /** Sand and hard ground are both fractions of the sampled columns: a cell of two sand and two paved columns holds 0.5 of each. */
     @Test
-    void sandShareFromTheMapsOwnFractions() {
+    void sandAndHardAreFractionsOfTheGround() {
         PallGround g = new PallGround(GROUND, new PallField(GROUND), FILL_HALF);
         // in every cell the western half of the columns is sand, the eastern half paved: of its four sampled columns, two each
         double cell = 2 * g.half() / PallGround.SIDE, west = GROUND.burst().x - g.half();
@@ -393,7 +389,5 @@ class PallGroundTest {
         double s = g.sand(1500, 300), h = g.hard(1500, 300);
         assertEquals(0.5, s, 1e-3, "cell sand fraction " + s);
         assertEquals(1, s + h, 1e-3, "sand and paved fill the ground");
-        assertEquals(s / (1 + h * (0.2 - 1)), PallField.sandShare(s, h, 0.2), 1e-9);
-        assertEquals(0.5 / 0.6, PallField.sandShare(0.5, 0.5, 0.2), 1e-9);
     }
 }

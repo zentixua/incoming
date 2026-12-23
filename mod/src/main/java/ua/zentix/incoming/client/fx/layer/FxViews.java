@@ -17,7 +17,7 @@ import org.lwjgl.opengl.GL45;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.far.FarRenderer;
 import ua.zentix.incoming.client.far.SmokeRibbons;
-import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
+import ua.zentix.incoming.client.matter.MatterPass;
 import ua.zentix.incoming.client.nuclear.NukeLight;
 import ua.zentix.incoming.client.render.PlumeRenderer;
 
@@ -48,13 +48,6 @@ public final class FxViews {
     }
 
     public static boolean secondary() { return scope != null; }
-
-    private static final Object PRIMARY = new Object();
-
-    /** This view's identity while it lives (the primary's, or a secondary target's saved state): per-view state keys on it. */
-    public static Object viewKey() {
-        return scope == null ? PRIMARY : scope.entry != null ? scope.entry.value : scope;
-    }
 
     public static boolean skipped() { return scope != null && scope.entry == null; }
 
@@ -254,22 +247,22 @@ public final class FxViews {
         final Solids.ViewState solids = new Solids.ViewState();
         final FxLayer.ViewState layer = new FxLayer.ViewState();
         final WaterDecal.ViewState water = new WaterDecal.ViewState();
-        final SmokeGrid.ViewState grid = new SmokeGrid.ViewState();
         final FarRenderer.ViewState far = new FarRenderer.ViewState();
         final SmokeRibbons.ViewState puffs = new SmokeRibbons.ViewState();
         final PlumeRenderer.ViewState plumes = new PlumeRenderer.ViewState();
         final NukeLight.ViewState light = new NukeLight.ViewState();
+        final MatterPass.ViewState matter = new MatterPass.ViewState();
 
         void swap() {
             timing.swap(); flight.swap(); blasts.swap();
             depth.swap(); pall.swap(); half.swap(); bloom.swap(); heat.swap(); air.swap(); solids.swap();
-            layer.swap(); water.swap(); grid.swap(); far.swap(); puffs.swap(); plumes.swap(); light.swap();
+            layer.swap(); water.swap(); far.swap(); puffs.swap(); plumes.swap(); light.swap(); matter.swap();
         }
 
         void close() {
             timing.close();
             depth.close(); pall.close(); half.close(); bloom.close(); heat.close(); air.close(); solids.close();
-            layer.close(); water.close();
+            layer.close(); water.close(); matter.close();
         }
     }
 }

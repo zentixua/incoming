@@ -8,3 +8,6 @@ plugins {
     id 'org.gradle.toolchains.foojay-resolver-convention' version '0.9.0'
 }
 rootProject.name = 'incoming'
+// The libraries (docs/design/modules.md): projects of their own, because a nested jar of the same project gets its hash for a
+// version, and the loader could not merge the copies two mods carry
+include 'matter', 'effects'

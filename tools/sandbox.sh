@@ -18,6 +18,8 @@
 #                                          queue in arrival order, refused when the queue is full); no Iris and Sodium
 #                                          (shaders), DH (dh): exit 2; Artem is playing: exit 75; runs until stop or
 #                                          Artem's game starts, renewing the lease; other sessions' jobs without GPU do not stop it
+#                                          INCOMING_CPU_ONLY=1 shaders: the pack on the CPU where there is no GPU (cloud);
+#                                          INCOMING_SANDBOX_START=<s>: how long the world may take to come (300)
 #   tools/sandbox.sh fx '<command>' …      /fx commands in sequence (blast drone, cam 60 10 90 8, time night, clear, …),
 #                                          each waits for its result
 #   tools/sandbox.sh swap                  build changes (Gradle), hot swap classes, reload resources
@@ -124,11 +126,11 @@ swap() {
   mark_active
   stamp=$(mktemp -p "$RUN" .swap.XXXX)
   n0=$(hotswap_n); n0=${n0:-0}
-  (cd "$ROOT/mod" && INCOMING_SANDBOX=1 ./gradlew compileJava compileDevtestJava processResources processDevtestResources -q --console=plain) || { rm -f "$stamp"; return 2; }
+  (cd "$ROOT/mod" && INCOMING_SANDBOX=1 ./gradlew compileJava compileStrikeLabJava compileDevtestJava processResources processDevtestResources -q --console=plain) || { rm -f "$stamp"; return 2; }
   mark_active
   done_ms=$(date +%s%3N)
-  classes=$(find "$ROOT/mod/build/classes/java/main" "$ROOT/mod/build/classes/java/devtest" -name '*.class' -newer "$stamp" | wc -l)
-  res=$(find "$ROOT/mod/build/resources/main" "$ROOT/mod/build/resources/devtest" -type f -newer "$stamp" 2>/dev/null | wc -l)
+  classes=$(find "$ROOT"/mod/{.,matter,effects}/build/classes/java -name '*.class' -newer "$stamp" | wc -l)
+  res=$(find "$ROOT"/mod/{.,matter,effects}/build/resources -type f -newer "$stamp" 2>/dev/null | wc -l)
   rm -f "$stamp"
   if [ "$classes" -gt 0 ]; then
     # The agent caught up with the build: a scan started after Gradle finishes has no pending swaps (HotswapAgent, *.idle)
@@ -136,7 +138,7 @@ swap() {
       sleep 0.1; w=$((w + 1)); [ $w -gt 300 ] && { echo "hot swap agent did not catch up with the build within 30 s" >&2; return 3; }
       running || { echo "sandbox is not running" >&2; return 1; }
     done
-    # All swaps from this build: Gradle writes main and devtest in two tasks; either of the two swaps may fail
+    # All swaps from this build: Gradle writes each source set in a task of its own; any of the swaps may fail
     local mine; mine=$(awk -v n="$n0" '$1 > n' "$FX/hotswap")
     echo "$mine" | cut -c1-300 | sed 's/^/swap: /'
     grep -q '^[0-9]* fail' <<< "$mine" && { echo "hot swap failed — tools/sandbox.sh restart" >&2; return 3; }
@@ -280,7 +282,8 @@ start() {
   running && { echo "sandbox is already running ($UNIT)"; exit 0; }
   # Vanilla rendering on a shared GPU slot, else the CPU (decided at client launch: tools/soft_gl.sh vanilla_display), unless
   # the frame needs the GPU to itself (shader pack, DH, a frame-time sample: exclusive lease)
-  if [ -n "$gpu" ] || [ -n "${INCOMING_SHADERS:-}" ] || [ -n "${INCOMING_DH:-}" ]; then unset INCOMING_SANDBOX_VANILLA
+  # (INCOMING_CPU_ONLY=1, a machine without a GPU: a shader pack's picture on the CPU too, seconds a frame)
+  if [ -z "${INCOMING_CPU_ONLY:-}" ] && { [ -n "$gpu" ] || [ -n "${INCOMING_SHADERS:-}" ] || [ -n "${INCOMING_DH:-}" ]; }; then unset INCOMING_SANDBOX_VANILLA
   else export INCOMING_SANDBOX_VANILLA=1; fi
   # JetBrains Runtime, if installed (tools/sandbox.sh jbr): hot swap also accepts new fields and methods
   if [ -z "${INCOMING_SANDBOX_JAVA:-}" ] && jbr_java >/dev/null; then export INCOMING_SANDBOX_JAVA="$(jbr_java)"; fi
@@ -331,13 +334,13 @@ start() {
   until [ -f "$FX/ready" ]; do
     sleep 0.2; waited=$((waited + 1))
     # The client is alive but stuck before the world (another screen, shader pack): do not wait forever; last screen is in SANDBOX screen
-    if [ -f "$FX/stopped" ] || ! kill -0 $job 2>/dev/null || [ $waited -gt 1500 ]; then
+    if [ -f "$FX/stopped" ] || ! kill -0 $job 2>/dev/null || [ $waited -gt $((${INCOMING_SANDBOX_START:-300} * 5)) ]; then
       echo "client did not start within $((waited / 5)) s:" >&2
       grep 'SANDBOX screen' "$RUN/logs/latest.log" 2>/dev/null | tail -n 1 >&2
       tail -n 20 "$RUN/logs/latest.log" "$RUN/logs/job.log" "$RUN/logs/client.out" >&2
-      [ $waited -gt 1500 ] && stop >&2
+      [ $waited -gt $((${INCOMING_SANDBOX_START:-300} * 5)) ] && stop >&2
       # The job failed to start or stopped: release the lease just acquired
-      if [ -n "$fresh" ] && { [ $waited -gt 1500 ] || ! kill -0 $job 2>/dev/null; }; then lease_release "$INCOMING_GPU_OWNER"; fi
+      if [ -n "$fresh" ] && { [ $waited -gt $((${INCOMING_SANDBOX_START:-300} * 5)) ] || ! kill -0 $job 2>/dev/null; }; then lease_release "$INCOMING_GPU_OWNER"; fi
       exit 1
     fi
   done
@@ -523,6 +526,9 @@ check() {
   running && { echo "sandbox is running ($UNIT): tools/sandbox.sh stop first" >&2; return 75; }
   unset INCOMING_SHADERS INCOMING_DH
   export INCOMING_SANDBOX_VANILLA=1 INCOMING_CPU_ONLY=1
+  # one frame on the CPU: the game waits for each step of the matter engine, which works with few cells; left to run, a second of a strike
+  # takes over 20 min
+  export INCOMING_MATTER=exact INCOMING_MATTER_BRICKS=${INCOMING_MATTER_BRICKS:-128}
   soft_gl_env
   t0=$(date +%s.%N)
   fresh_fx
@@ -559,10 +565,21 @@ check() {
     sleep 1; waited=$((waited + 1))
   done
   echo "check: client ready in $(cat "$FX/ready") s (JVM → world); $(grep -m1 '^renderer:' "$RUN/logs/client.out")"
-  ( shot check 'blast drone' --at 1 --wav 0 --no-swap ) || { echo "sandbox check: no frame" >&2; tail -n 30 "$RUN/logs/latest.log" >&2; return 1; }
+  ( FX_LIMIT=${FX_LIMIT:-300}; shot check 'blast drone' --at 1 --wav 0 --no-swap ) || { echo "sandbox check: no frame" >&2; check_stacks >&2; tail -n 30 "$RUN/logs/latest.log" >&2; return 1; }
   png=$(compgen -G "$FX/out/check/*.png" | head -n 1)
   [ -n "$png" ] && [ -s "$png" ] || { echo "sandbox check: frame file missing in $FX/out/check" >&2; return 1; }
   echo "sandbox check: started and took a frame ($png), $(since "$t0") s"
+}
+
+# where the render thread of a client that gives no frame is, three times: a hang stays in one place, a slow one moves
+check_stacks() {
+  local i p
+  for i in 1 2 3; do
+    for p in $(jvms_under "$CHECK_PID"); do
+      echo "render thread, look $i:"; "${JAVA_HOME:+$JAVA_HOME/bin/}jstack" "$p" 2>/dev/null | awk '/^"Render thread"/ { on = 1 } on && /^$/ { exit } on' | head -n 25
+    done
+    sleep 10
+  done
 }
 
 # end of check: the client JVM first (its JFR dump), then its display; a laptop job stops its unit on TERM

@@ -16,7 +16,6 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.far.FarBlasts;
 import ua.zentix.incoming.client.far.FarView;
 import ua.zentix.incoming.client.fx.particle.Fx;
-import ua.zentix.incoming.client.fx.particle.FxBudget;
 import ua.zentix.incoming.client.fx.smoke.BlastTarget;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.client.fx.smoke.Ejecta;
@@ -39,8 +38,8 @@ import ua.zentix.incoming.warhead.GroundMaterial;
 
 /**
  * What players see and hear in nearby explosions: flash from the cloud model ({@link CloudModel}), solid matter as particles —
- * fragments, sparks, soil clods, tongues of flame while fuel burns; fireball, smoke, dust and condensation cloud — the model
- * cloud's volume (a cloud source managed by {@link FarBlasts}: its analytic volume and matter rows). Sound, hearing effects and body impulse arrive together
+ * fragments, sparks, soil clods, tongues of flame while fuel burns; the fireball is {@link FarBlasts}',
+ * smoke and dust are the matter engine's ({@code client/matter}), the condensation cloud a ribbon. Sound, hearing effects and body impulse arrive together
  * with the shock front (17 blocks per tick). Underground bombs retain their previous visuals.
  */
 public final class BlastEffects {
@@ -338,7 +337,7 @@ public final class BlastEffects {
 
         /**
          * Ejecta by cloud model target ({@link BlastTarget}): soil — crater clods; solid — chips of its (cohesive) bowl;
-         * slab over a void — front and rear breach debris; water — jets; airburst — none (no ground there;
+         * slab over a void — front and rear breach debris; water — none, its column is matter; airburst — none (no ground there;
          * previously clods also flew from a burst above a roof, front F physics.md). Dust is the model cloud, the grain curtain belongs to its event;
          * only the ejecta's clod share flies as pieces ({@link BlastTarget#clods}).
          */
@@ -346,8 +345,8 @@ public final class BlastEffects {
             BlastTarget t = model.target;
             double tnt = model.source.chargeKg();
             switch (t.family()) {
-                case WATER -> splash(level, tnt);
-                case SOIL, HARD -> pieces(level, new Ejecta(CraterModel.chargeRadius(tnt, mat.soil()), 0, 0), pos, UP, t.clodVolume(tnt));
+                case WATER -> { }       // the column and its drops are matter
+                case SOIL, HARD -> pieces(level, new Ejecta(CraterModel.chargeRadius(tnt, mat.soil())), pos, UP, t.clodVolume(tnt));
                 case SLAB -> slab(level, t, tnt);
                 case AIR -> {
                 }
@@ -356,7 +355,7 @@ public final class BlastEffects {
 
         /**
          * Ejecta pieces under {@code law}, volume {@code volume} m³, outward {@code up} from the face at {@code origin} ({@link Ejecta#pieces}:
-         * launch position, speed and angle match the effects layer curtain). A particle is a piece or handful: count is volume per clod
+         * launch position, speed and angle). A particle is a piece or handful: count is volume per clod
          * {@link #CLOD_M3} (mass representation count, rather than fragmentation).
          */
         void pieces(ClientLevel level, Ejecta law, Vec3 origin, Vec3 up, double volume) {
@@ -375,7 +374,7 @@ public final class BlastEffects {
          */
         void slab(ClientLevel level, BlastTarget t, double tnt) {
             double half = t.clodVolume(tnt) / 2;
-            pieces(level, new Ejecta(t.hole(), 0, 0), t.face() != null ? t.face() : pos, t.normal().scale(-1), half);
+            pieces(level, new Ejecta(t.hole()), t.face() != null ? t.face() : pos, t.normal().scale(-1), half);
             BlockState piece = mat.particleBlock();
             // spall flies into the void below the slab — to the floor; lifetime with margin (5 s, as before)
             t.spall(tnt, count(half), random::nextDouble, (p, v) -> spawn(level, piece, p, v, 100));
@@ -400,35 +399,6 @@ public final class BlastEffects {
 
         /** World up. */
         static final Vec3 UP = new Vec3(0, 1, 0);
-
-        /**
-         * Water blast: spray column and mist are the model cloud ({@link ua.zentix.incoming.client.fx.smoke.WaterBlast}
-         * at the {@code FarBlasts} event); here — jets and water clumps as particles: launch at up to √(2gH) (H — the column top
-         * from the same law), from a cavity of half the column radius, within the law's jet cone, with real gravity. One clump per
-         * {@link #SPLASH_PER_KG} kg of column water (E: jets visible on screen, rather than droplets), at most {@link #MAX_CLODS}: water
-         * drops ({@code Fx.drop}) as loose clusters ({@link #SPLASH_RADIUS}), never smoke and never the bed's blocks.
-         */
-        void splash(ClientLevel level, double tntKg) {
-            ua.zentix.incoming.client.fx.smoke.WaterBlast w = FarBlasts.water(level, pos, tntKg, FarBlasts.air(level, pos));
-            if (w.height <= 0) return;
-            int n = (int) Math.min(MAX_CLODS, Math.round(w.water / SPLASH_PER_KG * Fx.density(pos)));
-            double v0 = w.speed / 20;
-            for (int i = 0; i < n; i++) {
-                double u = random.nextDouble(), v = v0 * Math.sqrt(0.1 + 0.9 * u), az = random.nextDouble() * Math.PI * 2;
-                double tilt = w.cone * Math.sqrt(random.nextDouble()), r = 0.5 * w.radius * Math.sqrt(random.nextDouble());
-                Vec3 at = pos.add(Math.cos(az) * r, w.depth + 0.3, Math.sin(az) * r);
-                Fx.drop().vel(Math.cos(az) * Math.sin(tilt) * v, Math.cos(tilt) * v, Math.sin(az) * Math.sin(tilt) * v)
-                        .size(SPLASH_RADIUS, SPLASH_RADIUS * 1.4f).life((int) Math.ceil(2 * v / GRAVITY) + 10).drag(0.995f).spawn(level, at);
-            }
-        }
-
-        /** Column water per clump particle, kg (est.). */
-        static final double SPLASH_PER_KG = 5;
-        /**
-         * Half-size of a clump's drops in flight, m: that water as one ball would be ∛(3m/(4πρ)) ≈ 0.11 m, but a clump thrown out of the
-         * column is a loose cluster of drops spread several times wider (est. 0.3 m; presentation: a 0.1 m ball is under a pixel past 40 m).
-         */
-        static final float SPLASH_RADIUS = 0.3f;
 
         /** Soil fountain at bomb ground entry (the bunker buster uses its own law in S5). */
         void spray(ClientLevel level, int scale) {
@@ -537,7 +507,13 @@ public final class BlastEffects {
     static void fuelDrops(ClientLevel level, Vec3 pos, double fuelKg) {
         int n = fuelDrops(fuelKg);
         double spread = Math.sqrt(n / (double) DROPS_SHAHED);
-        if (n > 0) Particles.burst(level, ParticleTypes.LAVA, pos.add(0, 1, 0), 2 * spread, spread, 2 * spread, 0, n);
+        RandomSource r = level.random;
+        for (int i = 0; i < n; i++) {
+            Vec3 to = pos.add(r.nextGaussian() * 2 * spread, 1 + r.nextGaussian() * spread, r.nextGaussian() * 2 * spread);
+            // the walls of a room hold them in; below its floor none is born
+            Vec3 at = Explosions.inside(level, pos, to);
+            if (at == to || to.y > pos.y) Particles.burst(level, ParticleTypes.LAVA, at, 0, 0, 0, 0, 1);
+        }
     }
 
     /** Drop count for {@code fuelKg} kg of fuel in the ball ({@link #fuelDrops}). */
@@ -662,7 +638,7 @@ public final class BlastEffects {
                     // flash above the crater, clods from the law's ejecta crater (dug by the server)
                     flash(level, cloud);
                     CraterModel.Soil soil = mat.soil();
-                    pieces(level, new Ejecta(law.craterRadius(soil), 0, 0), pos, UP, law.craterVolume(soil));
+                    pieces(level, new Ejecta(law.craterRadius(soil)), pos, UP, law.craterVolume(soil));
                 } else {
                     // underground, the flash is visible only inside the cavity and nearby
                     flash(level, charge, 8, 70, 0.8f);
@@ -685,7 +661,6 @@ public final class BlastEffects {
         }
 
         private void heave(ClientLevel level, double r) {
-            if (r == 0) Fx.ring().size(1, 36).life(16).alpha(0.4f).color(Explosions.rgb(mat), Explosions.rgb(mat)).spawn(level, surface.add(0, 0.3, 0));
             for (double a = 0; a < 360; a += 15) {
                 Particles.burst(level, FxParticles.block(mat), FxParticles.ground(level, surface, a, r).add(0, 0.2, 0), 0.7, 0.1, 0.7, 0.3, 10);
             }
@@ -771,7 +746,8 @@ public final class BlastEffects {
         double tnt = BunkerImpact.equivalentTnt(WeaponType.BUNKER.spec().striker().article().dryMass(), p.speed());
         double d = WeaponType.BUNKER.spec().striker().article().diameter();
         BlastSource none = new BlastSource(WeaponType.BUNKER, 0, 0, true, false);
-        FarBlasts.cloud(world, none, CloudModel.dust(none, FarBlasts.air(world, pos, resent), BunkerImpact.entryVolume(d), 2 * d), pos, mat,
+        ua.zentix.incoming.client.matter.MatterGame.entry(mat, pos, BunkerImpact.entryVolume(d), 2 * d, resent == null ? 0 : resent.ticks(), Double.doubleToLongBits(pos.x * 31 + pos.z));
+        FarBlasts.cloud(world, none, CloudModel.cold(none, FarBlasts.air(world, pos, resent)), pos, mat,
                 Double.doubleToLongBits(pos.x * 31 + pos.z), thud(tnt), resent);
     }
 
@@ -829,6 +805,9 @@ public final class BlastEffects {
         });
     }
 
+    /** Depth of a bomb whose gas leaves by the bore, m (est.): it sets only the dust of the bore's wall. */
+    private static final double VENT_DEPTH = 40;
+
     /** The vent's gas cloud, live or resent at its age ({@link FarBlasts.Resent}). */
     public static void ventCloud(S2C.Vent p, FarBlasts.@Nullable Resent resent) {
         ClientLevel world = Minecraft.getInstance().level;
@@ -836,6 +815,9 @@ public final class BlastEffects {
         GroundMaterial mat = GroundMaterial.byId(p.material());
         Vec3 pos = p.pos();
         BlastSource gas = new BlastSource(WeaponType.BUNKER, p.airKg(), 0, true, true);
+        // the packet carries the gas's charge only: the bore as deep as a bomb goes that its ground holds in
+        BuriedBlast held = new BuriedBlast(WeaponType.BUNKER.spec().warheadTnt(), VENT_DEPTH);
+        ua.zentix.incoming.client.matter.MatterGame.vent(held, p.airKg(), gas.explosive().freeCarbon(), mat, pos, BlastSource.hole(), resent == null ? 0 : resent.ticks(), Double.doubleToLongBits(pos.x * 17 + pos.z));
         FarBlasts.cloud(world, gas, new CloudModel(gas, FarBlasts.air(world, pos, resent), mat.isWater()), pos, mat,
                 Double.doubleToLongBits(pos.x * 17 + pos.z), gas, resent);
     }
@@ -848,7 +830,8 @@ public final class BlastEffects {
         GroundMaterial mat = GroundMaterial.byId(p.material());
         BlastSource none = new BlastSource(WeaponType.BUNKER, 0, 0, true, true);
         double r = Math.cbrt(3 * p.volume() / (4 * Math.PI));
-        FarBlasts.cloud(world, none, CloudModel.dust(none, FarBlasts.air(world, pos, resent), p.volume(), r), pos, mat,
+        ua.zentix.incoming.client.matter.MatterGame.collapse(mat, pos, p.volume(), p.fall(), resent == null ? 0 : resent.ticks(), Double.doubleToLongBits(pos.x * 13 + pos.z));
+        FarBlasts.cloud(world, none, CloudModel.cold(none, FarBlasts.air(world, pos, resent)), pos, mat,
                 Double.doubleToLongBits(pos.x * 13 + pos.z), thud(BuriedBlast.collapseTnt(p.volume())), resent);
     }
 }

@@ -5,11 +5,8 @@ import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.BlastSource;
 import ua.zentix.incoming.client.fx.layer.HeatPass;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
-import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
 import ua.zentix.incoming.client.fx.smoke.WaterBlast;
 import ua.zentix.incoming.client.fx.layer.WaterDecal;
-import ua.zentix.incoming.net.S2C;
-import ua.zentix.incoming.nuclear.model.BlackBody;
 import ua.zentix.incoming.nuclear.model.ChemicalFront;
 import ua.zentix.incoming.nuclear.model.ShockOptics;
 import ua.zentix.incoming.strike.WeaponType;
@@ -57,7 +54,7 @@ class FarBlastsTest {
     /** The visible front follows the law from the first frame rather than jumping to the column radius; no dark rim at the edge. */
     @Test
     void waterWaveStartsAtItsOwnFrontWithASoftEdge() {
-        WaterBlast w = new WaterBlast(50, 0, 4, CloudModel.Air.STANDARD);
+        WaterBlast w = new WaterBlast(50, 0, 4);
         float[] dark = new float[WaterDecal.SAMPLES], foam = new float[WaterDecal.SAMPLES];
         for (double t : new double[]{0.1, 1, 4, 10}) {
             double front = FarBlasts.waterProfile(w, t, dark, foam);
@@ -88,25 +85,18 @@ class FarBlastsTest {
      */
     /**
      * The bomb uses the same cloud model: venting at 3 m gives a cloud from the escaped charge share (higher than Grad,
-     * lower than the full charge at the surface), with ejecta-crater soil as dust; deeper, gases from the bore
-     * (bore cross-section share) form a small cloud; entry and collapse dust stays unheated, lives and fades without rising.
+     * lower than the full charge at the surface); deeper, gases from the bore (bore cross-section share) form a small cloud.
      */
     @Test
     void bunkerCloudsComeFromTheModel() {
         ua.zentix.incoming.warhead.BuriedBlast shallow = new ua.zentix.incoming.warhead.BuriedBlast(2423, 3);
         BlastSource breach = new BlastSource(WeaponType.BUNKER, shallow.airCharge(BlastSource.hole()), 0, true, false);
-        CloudModel m = CloudModel.buried(breach, CloudModel.Air.STANDARD, shallow, false);
+        CloudModel m = CloudModel.buried(breach, CloudModel.Air.STANDARD, false);
         CloudModel whole = new CloudModel(new BlastSource(WeaponType.BUNKER, 2423, 0, true, false), CloudModel.Air.STANDARD);
         assertTrue(m.topZ < whole.topZ && m.topZ > model(WeaponType.ROCKET).topZ, "venting: top " + m.topZ + ", full charge " + whole.topZ);
-        assertTrue(m.dust > whole.dust, "venting: ejecta-crater dust exceeds the surface-charge crater");
         ua.zentix.incoming.warhead.BuriedBlast deep = new ua.zentix.incoming.warhead.BuriedBlast(2423, 20);
         CloudModel vent = new CloudModel(new BlastSource(WeaponType.BUNKER, deep.airCharge(BlastSource.hole()), 0, true, true), CloudModel.Air.STANDARD);
         assertTrue(vent.topZ < m.topZ, "bore gases rise less than venting");
-        BlastSource none = new BlastSource(WeaponType.BUNKER, 0, 0, true, true);
-        // wind 3 m/s at the surface: in calm air, a ground cloud does not spread (Briggs follows wind travel)
-        CloudModel dust = CloudModel.dust(none, new CloudModel.Air(CloudModel.N_STANDARD, 3, 0, 0.14, 3, 0.5), 160, 3.4);
-        assertTrue(Double.isFinite(dust.topZ) && dust.topZ < 3.4, "unheated dust does not rise: " + dust.topZ);
-        assertTrue(dust.life() > 10 && dust.tau(600) < 0.5 * dust.tau(10), "collapse dust lives and thins: " + dust.tau(10) + " → " + dust.tau(600));
     }
 
     @Test
@@ -193,23 +183,6 @@ class FarBlastsTest {
 
 
     /**
-     * Explosion dust takes the color of dry fine dust, not the soil block (F3: a thick layer with wet-soil color formed
-     * a nearly black disc): soil uses the nuke dust-wall color (same ground, {@code DustModel.Surface.REFERENCE}),
-     * and no material has dust darker than its block.
-     */
-    @org.junit.jupiter.api.Test
-    void dustTakesTheColourOfDrySoilDust() {
-        float[] dirt = FarBlasts.dustColour(ua.zentix.incoming.warhead.GroundMaterial.DIRT);
-        for (int i = 0; i < 3; i++)
-            org.junit.jupiter.api.Assertions.assertEquals(ua.zentix.incoming.client.nuclear.NukePall.DUST[i], dirt[i], 1e-6);
-        for (ua.zentix.incoming.warhead.GroundMaterial g : ua.zentix.incoming.warhead.GroundMaterial.values()) {
-            if (g.isWater()) continue; // no dust over water: spray
-            float[] c = FarBlasts.dustColour(g);
-            org.junit.jupiter.api.Assertions.assertTrue(c[0] + c[1] + c[2] >= g.r + g.g + g.b - 1e-6, g + ": dust darker than the block");
-        }
-    }
-
-    /**
      * Contact follows what lies beneath the point, not its kind: a roof hit (column top at the point) or wall hit
      * (point on the face, column beyond is a wall higher than the point) gives 0; over a craft 100 m above grass, 100; unknown terrain, 0.
      */
@@ -259,5 +232,46 @@ class FarBlastsTest {
         }
         assertTrue(FarBlasts.front(f, f.arrivalSeconds(2000), ball, 0, out, dn));
         assertTrue(ShockOptics.most(out[0], dn[0], 1000, pixel) / pixel < HeatPass.SHIFT_MIN, "2 km viewed from 1 km");
+    }
+
+    @Test
+    void aClosedRoomHoldsTheBall() {
+        // walls four metres off at the sides, the roof at three
+        FarBlasts.Way box = (dx, dy, dz) -> {
+            double k = Math.min(4 / Math.max(Math.abs(dx), Math.abs(dz)), dy > 0 ? 3 / dy : Double.POSITIVE_INFINITY);
+            return k * Math.sqrt(dx * dx + dy * dy + dz * dz);
+        };
+        assertEquals(3, FarBlasts.room(box), 1e-9);
+        assertEquals(Double.POSITIVE_INFINITY, FarBlasts.room((dx, dy, dz) -> dx > 0 && dy == 0 && dz == 0 ? Double.POSITIVE_INFINITY : box.to(dx, dy, dz)), "an open side lets it out");
+        assertEquals(1, FarBlasts.room((dx, dy, dz) -> 0.2), 1e-9);
+    }
+
+    /** Its size alone was held: the ball of a strike in a closed room rose out through the roof. */
+    @Test
+    void aBallShutInARoomDoesNotRiseOutOfIt() {
+        for (double way : new double[]{0, 1, 5, 20}) for (double law : new double[]{1, 3, 8}) {
+            double room = 3, r = Math.min(law, room), k = FarBlasts.held(r, law, way, room);
+            assertTrue(way * k + r <= room + 1e-9, "ball of " + r + " m gone " + way * k + " m in a room of " + room);
+            assertEquals(1, FarBlasts.held(law, law, way, Double.POSITIVE_INFINITY), "in the open the law's way");
+            // walls broken, the room grows until it holds the ball and its way: letting go there moves nothing
+            assertEquals(1, FarBlasts.held(law, law, way, law + way), 1e-9, "no jump where the room ends");
+        }
+    }
+
+    /** The walls gone, a ball let go before its room held its way too jumped by up to 11 m in one tick. */
+    @Test
+    void aBallLetOutOfItsRoomComesOutWithoutAJump() {
+        for (CloudModel m : MODELS) for (int broken : new int[]{2, 10, 20, 30}) {
+            double room = 3, before = Double.NaN;
+            for (int tick = 0; tick < 80; tick++) {
+                double t = tick / 20.0, x = m.ballX(t), y = m.ballHeight(t) - FarBlasts.LIFT, z = m.ballZ(t), way = Math.sqrt(x * x + y * y + z * z);
+                double most = Math.max(0.5 * m.fuelBall, m.heBall), law = m.ballRadius(t);
+                if (tick >= broken && room < Double.POSITIVE_INFINITY) room = FarBlasts.letOut(room, most + way);
+                double gone = way * FarBlasts.held(Math.min(law, room), law, way, room);
+                assertTrue(!(Math.abs(gone - before) > 3), "walls broken at tick " + broken + ": from " + before + " to " + gone + " m at tick " + tick);
+                before = gone;
+            }
+            assertEquals(Double.POSITIVE_INFINITY, room, "the walls hold it no longer");
+        }
     }
 }

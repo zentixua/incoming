@@ -709,7 +709,8 @@ public final class RuinSettleGameTests {
         // ~260 k chunks of shadow heightmaps (Zearth): more than the settlement's half of the cap on their own
         ctx.padHeightsForTest(260_000);
         h.assertTrue(world.retainedRuinBytes() - retained > room, "marks not counted as retained (or no room to take)");
-        h.assertTrue(world.settleMemoryRoom(level) == room, "durable marks took settlement room: " + world.settleMemoryRoom(level) + " of " + room);
+        // not equality: an idle worker thread that expires between the two reads gives its buffers back (6 MB each)
+        h.assertTrue(world.settleMemoryRoom(level) >= room, "durable marks took settlement room: " + world.settleMemoryRoom(level) + " of " + room);
         h.succeed();
     }
 }

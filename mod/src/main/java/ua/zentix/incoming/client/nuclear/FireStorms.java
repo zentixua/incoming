@@ -197,9 +197,6 @@ final class FireStorms {
         fire.side = s.side();
         fire.source = s;
         fire.version = s.version();
-        // table haze glow (uniform in rings) gives way to fire-map glow: slot haze row, channel b
-        int base = PallField.hazeOffset(k, PallPass.WIDTH);
-        for (int i = 0; i < PallPass.WIDTH; i++) f.table[base + 4 * i + 2] *= (float) (1 - gate);
         // bounds: map, downwind columns, lowlands below ground zero
         double bend = FireStorm.bend(top, hb), r = half + FireStorm.width(top, cell);
         float cx = (float) (d.burst().x - eye.x), cz = (float) (d.burst().z - eye.z), ground = (float) (d.groundY() - eye.y);

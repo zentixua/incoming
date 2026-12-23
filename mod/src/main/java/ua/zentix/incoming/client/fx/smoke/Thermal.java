@@ -7,7 +7,7 @@ package ua.zentix.incoming.client.fx.smoke;
  * (Brunt–Väisälä frequency N): d(R³)/dt = 3α·R²W, d(R³W)/dt = R³g', d(R³g')/dt = −N²·R³W. After apex, cloud stays
  * there, drifting with wind at its altitude; air turbulence (Pasquill–Gifford, Briggs open-country formulas,
  * wind path x = u·t) spreads it from first second ({@link #sigmaH}). One law for blast cloud ({@link CloudModel})
- * and launch cloud ({@link LaunchCloud}). Metres, seconds; heights from starting point (centre starts at half
+ * and smoke puffs ({@link Puffs}). Metres, seconds; heights from starting point (centre starts at half
  * initial radius: ground cloud is a hemisphere).
  */
 public final class Thermal {

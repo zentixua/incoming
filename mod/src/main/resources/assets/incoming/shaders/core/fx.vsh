@@ -47,7 +47,7 @@ uniform float FxProbes;
 
 uniform mat4 ModelViewMat;
 uniform mat4 ProjMat;
-// pall, dust wall and mushrooms of the frame — pall_front.glsl; fire storm: the fire maps of the slots and fire slots
+// pall and mushrooms of the frame — pall_front.glsl; fire storm: the fire maps of the slots and fire slots
 // (pall.glsl) — light
 // of fires from below on the layer's smoke and dust
 uniform sampler2D Sampler7;
@@ -64,7 +64,7 @@ out float nearest;
 out float opacity;
 // how much the pall between the eye and the square passes (its light — in fx.fsh, by the pall on the frame)
 out float pallFront;
-// the square's place relative to the eye (fx.fsh heroFront: the strike volumes' boxes on its pixel's ray)
+// the square's place relative to the eye (fx.fsh: the matter engine's front)
 out vec3 eyeAt;
 // smoke ribbon (FxQuads.ribbon, Normal.y RIBBON_MODE): break-up 0…1, matter age, s, trail seed 0…255; centre optical depth across
 // (RibbonNoise.tau of the Emit byte) and the strip's half-width in σ (RibbonNoise.edge)
@@ -123,18 +123,15 @@ vec3 firelight(sampler2D map, mat4 S, mat4 F, vec3 p) {
     return F[3].rgb * (0.5 * F[1].w * flame * exp(-max(h, 0.0) / F[0].z));
 }
 
-// Pall, mushrooms and strike smoke in front of point p (the real one, from the eye): their volumes are already on
+// Pall and mushrooms in front of point p (the real one, from the eye): their volumes are already on
 // the frame (PallPass) — up to the world behind
 // the pixel; a square nearer than the world must be behind that part of them which is between it and the eye
-// (pallThrough; mushrooms — likewise, by their own noise-free field; strike smoke in fx.fsh, heroFront)
+// (pallThrough; mushrooms — likewise, by their own noise-free field; the matter engine in fx.fsh, matterFront)
 float pall(vec3 p) {
     float len = length(p);
     if (PallAmbient.w < 0.5 || len < 1e-3) return 1.0;
     vec3 dir = p / len;
-    // strike smoke: fx.fsh heroFront; the grid cells' mean only as the diagnostic DustWallDiag.heroFront 0
-    float heroes = 1.0;
-    if (HeroFrontF.w > 1.5) heroes = heroFrontThrough(p);
-    return pallThrough(Sampler1, dir, len) * mushTransmit(Sampler11, dir, len, 6) * heroes;
+    return pallThrough(dir, len) * mushTransmit(Sampler11, dir, len, 6);
 }
 
 void main() {
@@ -198,6 +195,9 @@ void main() {
         if (Emit > 0.5) ribbonTau = RIBBON_TAU_MIN * exp((Emit - 1.0) * RIBBON_TAU_STEP);
         ribbonEdge = clamp(sqrt(2.0 * log(max(ribbonTau, RIBBON_EDGE_TAU) / RIBBON_EDGE_TAU)), RIBBON_EDGE_MIN, RIBBON_EDGE_MAX);
     }
+    // a fireball: the share of it melted into its smoke (FxQuads.fireballMix)
+    if (Normal.y > 0.55 && Normal.y < 0.68) ribbonLook.x = Look.x / 255.0;
+
     if (ribbon) ribbonSunAcross = vec3(float(((UV2.y & 255) ^ 128) - 128) / 127.0, float(UV2.x >> 8) / 127.0, float(UV2.y >> 8) / 127.0);
     veilNearDepth = 0.0;
     veilAheadDepth = 0.0;

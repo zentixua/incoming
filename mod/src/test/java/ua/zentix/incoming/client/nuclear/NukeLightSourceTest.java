@@ -84,7 +84,7 @@ class NukeLightSourceTest {
                 .replaceAll("(?s)/\\*.*?\\*/|//[^\\n]*", "");
         int start = composite.indexOf("if (pallHand(depth))");
         String hand = composite.substring(start, composite.indexOf("return;", start));
-        assertTrue(hand.contains("ballLight(p, n, pallOver(p)) * flashOpening(pallOpenHere(vec3(0.0)))"),
+        assertTrue(hand.contains("ballLight(p, n) * flashOpening(pallOpenHere(vec3(0.0)))"),
                 "hand must gate the actual added light with raw skylight at the eye");
         // the hand left as drawn, at the frame's one exposure under a flash (DESIGN fireball-light §4.1)
         assertTrue(hand.contains("fragColor = vec4(0.0, 0.0, 0.0, 1.0);"), "the layer frame's hand pixel holds no pall (review 3, S1)");

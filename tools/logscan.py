@@ -42,7 +42,7 @@ if since:
 # Stack trace lines after an error from our mod.
 errors = []
 for i, l in enumerate(lines):
-    if re.search(r"/(ERROR|WARN)\]", l) and re.search(r"Incoming/\]|ua\.zentix|ua\.ze\.in\.", l) and "Assets URL" not in l:
+    if re.search(r"/(ERROR|WARN)\]", l) and re.search(r"Incoming/\]|ua\.zentix|ua\.ze\.(?:in|ma)\.", l) and "Assets URL" not in l:
         block = [l]
         for nxt in lines[i + 1:i + 40]:
             if nxt.startswith(("\tat ", "Caused by", "java.", "\t... ")) or re.match(r"^\S+Exception", nxt):

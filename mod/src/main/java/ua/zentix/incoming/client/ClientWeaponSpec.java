@@ -54,7 +54,7 @@ public record ClientWeaponSpec(ClientAirframe airframe, @Nullable ClientAirframe
      * @param layers        engine sound layers
      * @param engines       cruise engine nozzles (B-2: four contrails; bomb: flow separation at the tail)
      * @param boosterNozzle booster nozzle exit; null if there is no booster
-     * @param boosterSmoke  booster ignition flash size (Shahed smaller than missile; launch cloud is a volume, {@code LaunchCloud})
+     * @param boosterSmoke  booster ignition flash size (Shahed smaller than missile; the launch cloud is the matter engine's)
      * @param far           fire and smoke by flight phase ({@link Flame}: plume nearby and at distance) and distant appearance
      *                      where the client has no entity
      */
