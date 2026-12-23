@@ -156,7 +156,7 @@ class PairsTest {
                 if (i > 0) { through.run(); if (works.busy()) break; made = true; time = end; }
                 if (!Pairs.begins(t, end, false) || !Pairs.another(made, left.getAsLong(), works.prepared())) break;
                 for (int p = 0; p < parts; p++) { for (int j = 0; j < prepares; j++) works.prepare(() -> clock[0] += 1_000_000); for (double w : WORKS) works.add(new Works.Work(0, w, () -> {}, false)); }
-                works.begun(LIGHT); end += behind > .2 ? .1 : .05;
+                works.begun(LIGHT); end += behind > .2 || Pairs.begins(t, end + .05, false) ? .1 : .05;
             } }
             through.run(); if (!works.busy()) time = end;
             if (!works.busy() && time != to) { shown++; to = time; }

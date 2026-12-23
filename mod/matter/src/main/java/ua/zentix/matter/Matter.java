@@ -596,6 +596,8 @@ public final class Matter {
             // a client that cannot prepare so many steps takes longer ones: smoke in slow motion would be worse, and so would longer frames
             step = coarse || !past && !EXACT && behind > LAG || events.stream().noneMatch(s -> !s.steady && early(s.age(t, now), s.wave == null || s.source.wave() == null ? 0 : s.source.wave().end())) ? 2 * STEP : STEP;
             if (step == STEP) for (Event s : events) if (s.sudden && indoors(s.age(t, now)) < step && inside(s, s.age(t, now), t)) step = STEP / 2;
+            // two that a slow frame owes come as one: only the last is seen, and where the card makes the frames long two of them would make the next as long
+            if (whole && step == STEP && Pairs.begins(now, t + STEP, false)) step = 2 * STEP;
             if (k > 0 && (slow || !EXACT && System.nanoTime() - began > FULL * 1e6)) break;
             if (!EXACT && k >= most || !Pairs.begins(now, t, single) || whole && !Pairs.another(made, left(opened), engine.prepared())) break;
             MatterCalls.mark("pace"); List<Release> in = new ArrayList<>();
