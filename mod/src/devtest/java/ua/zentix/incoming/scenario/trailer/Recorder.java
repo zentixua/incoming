@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import ua.zentix.sandbox.FrameClock;
 
 /**
  * Trailer plan recording: 60 frames per second of video, frame k is exactly the moment {@code k·step()} tick from the beginning of plan

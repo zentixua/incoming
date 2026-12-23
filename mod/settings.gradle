@@ -11,5 +11,7 @@ rootProject.name = 'incoming'
 // The libraries (docs/design/modules.md): projects of their own, because a nested jar of the same project gets its hash for a
 // version, and the loader could not merge the copies two mods carry
 include 'matter', 'effects'
+// Development only: the live sandbox, which knows none of the mods (tools/sandbox.sh)
+include 'sandbox'
 // Mods of the same libraries for the whole world: ordinary explosions, ordinary fire
 include 'explosions', 'fires'
