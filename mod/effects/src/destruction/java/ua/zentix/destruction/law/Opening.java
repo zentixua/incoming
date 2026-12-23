@@ -90,6 +90,10 @@ public final class Opening {
                     double v = 2.2 - 2 * share;
                     double sx = first ? ax : dx / d, sy = first ? ay : dy / d, sz = first ? az : dz / d;
                     out.add(x, y, z, sx * v, sy * v, sz * v, share < .25, false);
+                    // a wall under the charge and a room on either side of it: the hole is beside the straight way
+                    double lets = deep > 0 ? out.through : 1 - t * t * t;
+                    out.lets[out.size - 1] = (float) lets;
+                    out.through = Math.max(out.through, lets);
                     mass += s.mass();
                     continue;
                 }
