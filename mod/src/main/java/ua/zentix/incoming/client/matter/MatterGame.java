@@ -215,7 +215,7 @@ public final class MatterGame {
         Vec3 at = new Vec3(d.burst().x, d.groundY(), d.burst().z); long late = a.aged();
         HAZE.add(new Haze(d.id(), by(d, add(NuclearHaze.wave(d), at, d.groundY(), late, d.seed())).left(age -> NuclearHaze.left(d, age))));
         // the cloud goes by the detonation's own clock and size: its law's second is `scale` of ours
-        double wx = Math.cos(d.windDir()) * d.windSpeed(), wz = Math.sin(d.windDir()) * d.windSpeed();
+        var wind = new ua.zentix.base.api.Wind(d.windDir(), d.windSpeed()).low(); double wx = wind.x() * wind.speed(), wz = wind.z() * wind.speed();
         by(d, add(Mushroom.of(d.yieldKt(), d.hobMetres(), d.surface(), d.scale(), 1 / d.scale(), wx, wz, OurLand.surface(level, (int) Math.floor(at.x), (int) Math.floor(at.z))), at, d.groundY(), late, d.seed())).vast().glow(new Ball(a));
         if (d.fires()) HAZE.add(new Haze(d.id(), by(d, add(NuclearHaze.fires(PallField.parcels(d), d.scale()), at, d.groundY(), late, d.seed())).emitting(m -> ClientNuclear.strikeAt(d.id(), m))));
     }
