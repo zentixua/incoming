@@ -19,9 +19,10 @@ final class MatterCost {
     /** Render thread's time between a pair of stamps, ns: while a driver compiles the engine's programs (seconds on a cold cache) the card idles. */
     private final long[] busy = new long[RING];
     private boolean begun;
-    private int next, frames, lengths;
-    private double sum, steps, length;
+    private int next, frames;
+    private double sum, steps, lengths;
     private long lastOwn;
+    private final double[] length = new double[RING];
     double coarser = CELLS > 0 ? CELLS : 1, last;
     /** Checks: cells this many times the setting's whatever they cost, {@code -Dmatter.cells=1}: what a frame costs with fine ones, and how they look. */
     private static final double CELLS = Double.parseDouble(System.getProperty("matter.cells", "0"));
@@ -34,7 +35,7 @@ final class MatterCost {
     float angle() { return (float) (around.settings().angle() * (!around.live() && watch.state() == GpuWatch.State.WATCHING ? 1 : coarser)); }
 
     /** {@code own}: the player's view, which ends a frame; a camera feed's time belongs to the frame it is drawn for. */
-    void begin(boolean own) { if (own) { long now = System.nanoTime(); length += Math.min((now - lastOwn) / 1e6, PAUSE); lengths++; lastOwn = now; } read(); begun = !waiting[next]; if (begun) { this.own[next] = own; parted[next] = false; busy[next] = System.nanoTime(); GL33.glQueryCounter(queries[3 * next], GL33.GL_TIMESTAMP); } }
+    void begin(boolean own) { read(); begun = !waiting[next]; if (begun) { this.own[next] = own; length[next] = 0; if (own) { long now = System.nanoTime(); length[next] = Math.min((now - lastOwn) / 1e6, PAUSE); lastOwn = now; } parted[next] = false; busy[next] = System.nanoTime(); GL33.glQueryCounter(queries[3 * next], GL33.GL_TIMESTAMP); } }
 
     /** The frame's share of a step and the light of a solution are done, what follows is the picture. */
     void picture() { if (begun) { parted[next] = true; GL33.glQueryCounter(queries[3 * next + 2], GL33.GL_TIMESTAMP); } }
@@ -61,8 +62,8 @@ final class MatterCost {
             if (watch.sample(card(last, made)) != null) Matter.LOG.warn("[matter] a frame took the graphics card {} ms: {}", Math.round(last), watch.state());
             // a video export is not real time: its frames keep the setting's cells
             if (!watch.watched() || !around.live() || unseen[i] || made > MADE) continue;
-            sum += last; steps += step;
-            if (own[i] && ++frames == WINDOW) { coarser = CELLS > 0 ? CELLS : watch.state() == GpuWatch.State.FLOOR ? MOST : next(coarser, sum / WINDOW, steps / WINDOW, length / Math.max(lengths, 1), around.settings().budget()); frames = lengths = 0; sum = steps = length = 0; }
+            sum += last; steps += step; lengths += length[i];
+            if (own[i] && ++frames == WINDOW) { coarser = CELLS > 0 ? CELLS : watch.state() == GpuWatch.State.FLOOR ? MOST : next(coarser, sum / WINDOW, steps / WINDOW, lengths / WINDOW, around.settings().budget()); frames = 0; sum = steps = lengths = 0; }
         }
     }
 
@@ -82,10 +83,10 @@ final class MatterCost {
      * to spare. Larger cells make the steps cheaper, for there are fewer bricks. The picture goes by the pixels: with cells four times as large its rays read a cloud an eighth to a
      * fifth less close by, about the same far off ({@code run.sh check count=1}). So the steps answer for what is theirs: held against the whole frame, a house's smoke had cells
      * four times too large for good and gained little by it. There are as many steps a second at any frame rate, so a {@code frame} (ms) of a slow game holds more of them: they count
-     * as spread over frames at 60 a second, or a plain cloud had coarse cells for good at 30.
+     * as spread over frames at 60 a second, or a plain cloud had coarse cells for good at 30. The whole budget is the most they get of any frame: the card may be what makes the game slow.
      */
     static double next(double coarser, double ms, double step, double frame, double budget) {
-        double may = Math.max(budget - (ms - step), STEPS * budget); step *= Math.min(SIXTY / frame, 1);
+        double may = Math.max(budget - (ms - step), STEPS * budget); step *= Math.max(Math.min(SIXTY / frame, 1), may / budget);
         return Math.clamp(step > may ? coarser * Math.min(Math.sqrt(step / may), 1.4) : step < .75 * may ? coarser * .96 : coarser, 1, MOST);
     }
 

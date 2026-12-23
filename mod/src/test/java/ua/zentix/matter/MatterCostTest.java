@@ -39,6 +39,13 @@ class MatterCostTest {
         }
     }
 
+    /** A card so slow that the smoke itself makes the frames long: the steps get no more of a frame than the budget, and no more for the frames growing. */
+    @Test
+    void theSmokesOwnFramesDoNotLoosenTheRule() {
+        double c = 1, step = 0; for (int i = 0; i < 200; i++) { step = 24 / c; c = MatterCost.next(c, 5 + step, step, 25 + step, 12); }
+        assertTrue(step <= 12.01, "steps " + step + " ms of a frame, cells " + c);
+    }
+
     /** Seconds a driver takes to compile are no stall of the card; a stall is, whatever the thread did. */
     @Test
     void compilingIsNoStall() {
