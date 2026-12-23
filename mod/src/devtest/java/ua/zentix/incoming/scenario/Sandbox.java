@@ -1707,7 +1707,7 @@ final class Sandbox {
         for (int d = -44; d <= 44; d += 16) {
             if (Math.abs(d) < 16) continue;
             for (int[] at : new int[][] {{-3, d}, {2, d}, {d, -3}, {d, 2}}) {
-                run(server, "fill %d %d %d %d %d %d minecraft:oak_fence".formatted(o.getX() + at[0], y, o.getZ() + at[1], o.getX() + at[0], y + 3, o.getZ() + at[1]));
+                run(server, "fill %d %d %d %d %d %d minecraft:chain".formatted(o.getX() + at[0], y, o.getZ() + at[1], o.getX() + at[0], y + 3, o.getZ() + at[1]));
                 run(server, "setblock %d %d %d minecraft:lantern".formatted(o.getX() + at[0], y + 4, o.getZ() + at[1]));
             }
         }
@@ -1933,6 +1933,8 @@ final class Sandbox {
         drawn(e);
         if (!filming) return;
         org.lwjgl.opengl.GL11.glFinish();
+        // the fraction is set anew at each frame: here it only has to give whole ticks, whatever up to a tick is lost between two frames
+        ua.zentix.incoming.scenario.trailer.FrameClock.setPartial(.02f);
         ua.zentix.incoming.scenario.trailer.FrameClock.advanceNext(filmNext);
     }
 
@@ -2065,11 +2067,12 @@ final class Sandbox {
         for (int i = 0; i < 5000 && !leaving && clientTicks - behind > 1; i++) java.util.concurrent.locks.LockSupport.parkNanos(1_000_000L);
         double partial = effectTick + cap.times[cap.next] * 20 - tick;
         if (partial > 1.0001) {
-            filmNext = Math.min(1, partial - 1 + .01);
+            filmNext = 1;
             return false;
         }
         ua.zentix.incoming.scenario.trailer.FrameClock.setPartial((float) Math.max(0, Math.min(1, partial)));
-        filmNext = 20 / cap.film.fps;
+        // ticks to the next frame's: it lies in (tick, tick + 1]
+        filmNext = cap.next + 1 < cap.times.length ? Math.clamp((long) Math.ceil(effectTick + cap.times[cap.next + 1] * 20 - 1e-6) - tick - 1, 0, 1) : 1;
         return true;
     }
 

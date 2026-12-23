@@ -143,6 +143,7 @@ def main() -> int:
     ap.add_argument("--size", default="1920x1080", help="of one side")
     ap.add_argument("--fps", type=float, default=30)
     ap.add_argument("--to", type=float, help="cut every clip at this effect second (a trial)")
+    ap.add_argument("--side", choices=["old", "now"], help="film this side alone")
     ap.add_argument("--again", action="store_true", help="film what exists too")
     ap.add_argument("--no-shaders", action="store_true")
     ap.add_argument("--cpu", action="store_true", help="software rendering: a look at the tool, minutes a clip second")
@@ -173,7 +174,11 @@ def main() -> int:
     names = [a.old.removeprefix("v"), "now"]
     failed = set()
     # one version after the other: a card holds one client, and each start costs a minute
-    for i, tree in enumerate((old_tree(a.old), ROOT)):
+    for i, tree in enumerate((OUT / f"tree-{a.old}", ROOT)):
+        if a.side and i != ("old", "now").index(a.side):
+            continue
+        if i == 0:
+            old_tree(a.old)
         side = Side(names[i], tree, a)
         try:
             for name, kind, file in jobs:
@@ -182,7 +187,12 @@ def main() -> int:
                     continue
                 t0 = time.time()
                 try:
-                    side.film(name, clips[name], kind, to)
+                    try:
+                        side.film(name, clips[name], kind, to)
+                    except (RuntimeError, OSError, ValueError) as e:
+                        print(f"{names[i]} {file}: once more, {str(e)[-300:]}", flush=True)
+                        side.stop()
+                        side.film(name, clips[name], kind, to)
                     print(f"{names[i]} {file}: ok ({time.time() - t0:.0f} s)", flush=True)
                 except (RuntimeError, OSError, ValueError) as e:
                     failed.add(file)

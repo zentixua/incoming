@@ -3,17 +3,17 @@
   "clips": {
     "shahed-near": {"title": "Shahed-136, field, 25 m", "setup": ["air standard real"], "effect": "real drone", "cam": "25 1.6 0 9", "film": [0, 10], "shaders": true},
     "shahed-150": {"title": "Shahed-136, field, 150 m", "setup": ["air standard real"], "effect": "real drone", "cam": "150 1.6 0 35", "film": [0, 60]},
-    "street": {"title": "Cruise missile in a street", "setup": ["air standard real"], "effect": "real missile street", "cam": "40 1.6 0 8", "film": [0, 20], "shaders": true},
+    "street": {"title": "Cruise missile in a street", "setup": ["air standard real"], "effect": "real missile street", "cam": "30 1.6 0 13", "film": [0, 20], "shaders": true},
     "street-roof": {"title": "Cruise missile in a street, from a roof", "setup": ["air standard real"], "effect": "real missile street", "cam": "40 13.7 350 10", "film": [0, 25]},
     "low-sun": {"title": "Cruise missile, low sun", "setup": ["air standard real"], "effect": "real missile", "cam": "100 1.6 0 28", "day": "12300", "film": [0, 30], "shaders": true},
-    "night": {"title": "Cruise missile, night, street lamps", "setup": ["air standard real"], "effect": "real missile street", "cam": "40 1.6 0 8", "day": "night", "film": [0, 15]},
+    "night": {"title": "Cruise missile, night, street lamps", "setup": ["air standard real"], "effect": "real missile street", "cam": "30 1.6 0 13", "day": "night", "film": [0, 15]},
     "walk": {"title": "Into the cloud and out of it", "setup": ["walk 5.6 1 12"], "effect": "blast missile 1", "cam": "30 1.6 270 1.6", "film": [0, 14]},
     "grad": {"title": "Grad salvo, 500 m", "setup": [], "effect": "raid 40 150 0.5 rocket", "cam": "500 1.6 0 25", "zoom": 2, "film": [0, 40]},
     "raid": {"title": "300 Shahed-136, 700 m", "setup": [], "effect": "raid 300 400 0.1 drone", "cam": "700 1.6 0 70", "film": [0, 60]},
     "bunker": {"title": "Bunker-buster, 90 m", "setup": ["air standard real"], "effect": "real bunker", "cam": "90 1.6 0 25", "film": [0, 30]},
     "water": {"title": "Cruise missile in water", "setup": [], "effect": "blast missile 1 water", "cam": "60 1.6 0 14", "film": [0, 12]},
     "substation": {"title": "Burning substation", "setup": ["air standard real"], "effect": "real drone substation", "cam": "45 1.6 0 14", "film": [10, 40]},
-    "launch": {"title": "Cruise missile launch", "setup": ["air standard real"], "effect": "launch missile", "cam": "70 2 90 14", "film": [0, 20]},
+    "launch": {"title": "Cruise missile launch", "setup": ["air standard real"], "effect": "launch missile", "cam": "70 2 90 14", "film": [0.5, 20]},
     "haze-1km": {"title": "Nuclear haze, 1 km", "note": "the mushroom is the old one", "setup": [], "effect": "nuke 15 air near 1000 dry", "cam": "60 15 0 5", "film": [-0.5, 20], "heavy": true},
     "haze-3km": {"title": "Nuclear haze, 3 km", "note": "the mushroom is the old one", "setup": [], "effect": "nuke 15 air near 3000 dry", "cam": "60 15 0 5", "film": [-0.5, 20], "heavy": true}
   }
