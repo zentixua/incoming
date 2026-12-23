@@ -59,11 +59,6 @@ public class CruiseMissileEntity extends StrikeProjectile {
     @Nullable
     private Route forecastRoute;
 
-    /** On the launcher, before the rail exit: the flight ahead does not run yet. */
-    private boolean waiting() {
-        return flightPhase() == FlightPhase.READY || flightPhase() == FlightPhase.IGNITION;
-    }
-
     /** Ticks flown since {@link #forecast} was computed. */
     private int forecastFlown() {
         return forecastWaiting ? 0 : age - forecastAge;
@@ -77,7 +72,7 @@ public class CruiseMissileEntity extends StrikeProjectile {
     private MissileForecast forecast() {
         Vec3 aim = tracker.point();
         int point = route == null ? 0 : route.index();
-        boolean waiting = waiting();
+        boolean waiting = flightPhase().onLauncher();
         boolean fresh = forecast != null && age >= forecastAge && age - forecastAge <= forecast.ticks() / 20 && forecastWaiting == waiting
                 && forecastRoute == route && forecastPoint == point && aim.distanceTo(forecastAim) <= forecast.blocks() / 20;
         if (!fresh) {
@@ -104,7 +99,7 @@ public class CruiseMissileEntity extends StrikeProjectile {
         if (tracker == null) return 0;
         int flight = Math.max(0, forecast().ticks() - forecastFlown());
         // the forecast flies the boost itself: what is left on the launcher comes before it
-        return waiting() ? flight + launchTicksLeft() - AIR.launchProfile().boostTicks() : flight;
+        return flightPhase().onLauncher() ? flight + launchTicksLeft() - AIR.launchProfile().boostTicks() : flight;
     }
 
     public CruiseMissileEntity(EntityType<? extends CruiseMissileEntity> type, Level level) {
