@@ -58,7 +58,7 @@ float sight(int b0, vec3 x, vec3 to) {
     return 1.;
 }
 // Weight of a point of cell c in source s, and the way out of its middle. A source is nowhere narrower than a cell, so a coarse cell beside fine ones sees
-// a wider one: over() evens that out, or a cell of 64 m that a rocket's smoke hardly touches would take nearly all of it by its volume.
+// a wider one: over() evens that out, or a cell of 64 m that a fast source's smoke hardly touches would take nearly all of it by its volume.
 // And a cell coarser than the source is made for has to touch it.
 float over(Src s, vec3 h) {
     float r = max(s.p.w, h.x);
