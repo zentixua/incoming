@@ -57,8 +57,8 @@ final class Yard {
     }
 
     void spark() {
-        fire.light(11, 0, 5);
-        fire.light(11, 0, 6);
+        fire.light(11, 0, 5, 0);
+        fire.light(11, 0, 6, 0);
     }
 
     /** Trees five blocks apart, grass between. */

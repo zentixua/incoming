@@ -76,7 +76,7 @@ class FireTest {
         Yard y = new Yard();
         for (int h = 0; h < 20; h++) for (int x = 0; x < 3; x++) y.put(x, h, 0, Stuff.LOG);
         y.start(1);
-        for (int x = 0; x < 3; x++) y.fire.light(x, from, 0);
+        for (int x = 0; x < 3; x++) y.fire.light(x, from, 0, 0);
         for (double t = 0; t < 2000; t += Yard.STEP) {
             y.fire.step(Yard.STEP);
             Cell end = y.fire.at(1, 19 - from, 0);
@@ -122,7 +122,7 @@ class FireTest {
         y.fire.damp = damp;
         for (int k = 0; k < 4; k++) {
             y.put(8 + k, 0, 20, Stuff.BOARDS);
-            y.fire.light(8 + k, 0, 20);
+            y.fire.light(8 + k, 0, 20, 0);
         }
         y.burn(1, 900);
         return 1 - y.fuel() / (double) all;
@@ -146,7 +146,7 @@ class FireTest {
     void fireGoesAlongWithAPiece() {
         Yard y = new Yard().put(0, 5, 0, Stuff.LOG).put(9, 0, 0, Stuff.BOARDS);
         Fire f = y.start(1);
-        f.light(0, 5, 0);
+        f.light(0, 5, 0, 0);
         f.step(Yard.STEP);
         Cell c = f.take(0, 5, 0);
         y.put(0, 5, 0, Stuff.AIR).put(8, 0, 0, Stuff.LOG);
@@ -160,11 +160,116 @@ class FireTest {
         Yard y = new Yard().put(0, 0, 0, Stuff.LOG).put(1, 0, 0, Stuff.BOARDS);
         boolean[] ready = {false};
         Fire f = new Fire((a, b, c) -> a > 0 && !ready[0] ? null : y.get(a, b, c), c -> {}, 1);
-        f.light(0, 0, 0);
+        f.light(0, 0, 0, 0);
         for (double t = 0; t < 30; t += Yard.STEP) f.step(Yard.STEP);
         assertEquals(1, f.cells().size());
         ready[0] = true;
         for (double t = 0; t < 60; t += Yard.STEP) f.step(Yard.STEP);
         assertEquals(Cell.Stage.BURNS, f.at(1, 0, 0).stage());
+    }
+
+    @Test
+    void whatIsNotInMemoryWaitsToo() {
+        Yard y = new Yard().put(0, 0, 0, Stuff.CLOTH);
+        boolean[] ready = {true};
+        Fire f = new Fire((a, b, c) -> ready[0] ? y.get(a, b, c) : null, c -> y.gone++, 1);
+        f.light(0, 0, 0, 0);
+        f.step(Yard.STEP);
+        double fuel = f.at(0, 0, 0).fuel;
+        ready[0] = false;
+        for (double t = 0; t < 100; t += Yard.STEP) assertTrue(f.step(Yard.STEP));
+        assertEquals(fuel, f.at(0, 0, 0).fuel);
+        assertEquals(0, y.gone);
+    }
+
+    @Test
+    void stoneHoldsTheFlames() {
+        // a stone wall and a stone floor between a burning stack and boards
+        Yard y = new Yard();
+        for (int a = -6; a <= 6; a++) for (int b = 0; b <= 9; b++) y.put(1, b, a, Stuff.STONE);
+        for (int a = -6; a <= 0; a++) for (int c = -6; c <= 6; c++) y.put(a, 4, c, Stuff.STONE);
+        for (int a = -1; a <= 1; a++) for (int b = 0; b < 3; b++) y.put(0, b, a, Stuff.LOG).put(2, b, a, Stuff.BOARDS);
+        y.put(0, 5, 0, Stuff.CLOTH);
+        Fire f = y.start(1);
+        for (int a = -1; a <= 1; a++) for (int b = 0; b < 3; b++) f.light(0, b, a, 0);
+        for (double t = 0; t < 300; t += Yard.STEP) f.step(Yard.STEP);
+        assertEquals(Stuff.CLOTH, y.get(0, 5, 0));
+        for (int a = -1; a <= 1; a++) for (int b = 0; b < 3; b++) assertEquals(Stuff.BOARDS, y.get(2, b, a));
+        assertTrue(f.cells().stream().noneMatch(c -> c.x == 2 && c.charred() > .1));
+    }
+
+    @Test
+    void whatWasPutOutEarlyIsStillGood() {
+        Yard y = new Yard().put(0, 0, 0, Stuff.BOARDS);
+        Fire f = y.start(1);
+        f.light(0, 0, 0, 0);
+        f.step(.2);
+        f.douse(0, 0, 0, .75);
+        for (double t = 0; t < 400; t += Yard.STEP) f.step(Yard.STEP);
+        Cell c = f.at(0, 0, 0);
+        assertTrue(c.strength() > .95, "strength " + c.strength());
+        f.light(0, 0, 0, 0);
+        f.step(Yard.STEP);
+        assertEquals(Cell.Stage.BURNS, c.stage(), "dry again, it burns again");
+    }
+
+    @Test
+    void aHallTooBigToFillHasGoodAirEverywhere() {
+        Yard y = new Yard();
+        for (int x = 0; x < 60; x++) for (int z = 0; z < 60; z++) for (int h = 0; h < 8; h++) if (h == 7 || x == 0 || z == 0 || x == 59 || z == 59) y.put(x, h, z, Stuff.STONE);
+        for (int x = 5; x < 55; x += 5) for (int z = 5; z < 55; z += 5) y.put(x, 0, z, Stuff.LOG);
+        Fire f = y.start(1);
+        for (int x = 5; x < 55; x += 5) for (int z = 5; z < 55; z += 5) f.light(x, 0, z, 0);
+        for (double t = 0; t < 20; t += Yard.STEP) f.step(Yard.STEP);
+        for (int x = 1; x < 59; x++) for (int z = 1; z < 59; z++) assertEquals(0, f.smoke(x, 6, z));
+    }
+
+    @Test
+    void panesBurstBesideFlames() {
+        Yard y = new Yard();
+        for (int a = 0; a < 5; a++) for (int b = 0; b < 4; b++) y.put(0, b, a, Stuff.LOG).put(1, b, a, Stuff.GLASS);
+        Fire f = y.start(1);
+        for (int a = 0; a < 5; a++) for (int b = 0; b < 4; b++) f.light(0, b, a, 0);
+        for (double t = 0; t < 90; t += Yard.STEP) f.step(Yard.STEP);
+        assertTrue(y.blocks.values().stream().filter(s -> s == Stuff.GLASS).count() < 10);
+    }
+
+    /** A server cuts a step up, and saves between two: neither may show. */
+    @Test
+    void cutUpOrSavedItIsTheSameFire() {
+        String[] end = new String[2];
+        for (int i = 0; i < 2; i++) {
+            Yard y = new Yard().house(0, 0);
+            y.start(7);
+            y.fire.light(11, 0, 5, 4);
+            for (int k = 0; k < 200; k++) {
+                y.fire.begin(Yard.STEP);
+                while (!y.fire.work()) if (i == 1) assertTrue(y.fire.busy());
+            }
+            assertTrue(y.fire.cells().stream().filter(c -> c.stage() == Cell.Stage.BURNS).allMatch(c -> c.by() == 4), "whose fire it is goes along");
+            if (i == 1) {
+                List<Cell.Saved> saved = y.fire.cells().stream().map(Cell::saved).toList();
+                y.start(7);
+                saved.forEach(y.fire::put);
+                assertEquals(saved, y.fire.cells().stream().map(Cell::saved).toList());
+            }
+            double out = y.burn(Yard.STEP, 1200);
+            end[i] = Math.round(out / 60) + " min, " + Math.round(y.fuel() / 40.) * 40 + " blocks";
+        }
+        assertEquals(end[0], end[1]);
+    }
+
+    @Test
+    void whatIsColdCostsNothing() {
+        Yard y = new Yard().house(0, 0);
+        y.start(7);
+        y.spark();
+        y.burn(Yard.STEP, 1200);
+        for (double t = 0; t < 400; t += 1) y.fire.step(1);
+        assertFalse(y.fire.step(1));
+        y.fire.begin(1);
+        int parts = 1;
+        while (!y.fire.work()) parts++;
+        assertTrue(parts < 5, parts + " parts of work for a cold ruin of " + y.fire.cells().size());
     }
 }

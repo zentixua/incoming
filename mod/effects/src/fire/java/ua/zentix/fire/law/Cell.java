@@ -14,6 +14,18 @@ public final class Cell {
     /** Heat its neighbours give now, a touching flame is about 1. */
     double in;
     double fuel = 1, charred, soot, wet, ember;
+    /** Who is behind its fire: whatever number the caller gave to what lit it, handed on from block to block. */
+    int by;
+
+    // for the law's own work, never saved
+    /** Among those that are looked at each step. */
+    boolean active;
+    /** Taken out: whoever still holds it must let go. */
+    boolean dead;
+    /** What its flames reach, and which entries of the reach they are; seconds until that is looked up again. */
+    Cell[] near;
+    int[] way;
+    double look;
 
     Cell(int x, int y, int z, Stuff stuff, boolean alive) {
         this.x = x;
@@ -33,7 +45,32 @@ public final class Cell {
         c.soot = soot;
         c.wet = wet;
         c.ember = ember;
+        c.by = by;
         return c;
+    }
+
+    /** All that has to be kept of a cell. */
+    public record Saved(int x, int y, int z, Stuff stuff, boolean alive, Stage stage, float heat, float fuel, float charred, float soot, float wet, float ember, int by) {}
+
+    public Saved saved() {
+        return new Saved(x, y, z, stuff, alive, stage, (float) heat, (float) fuel, (float) charred, (float) soot, (float) wet, (float) ember, by);
+    }
+
+    static Cell of(Saved s) {
+        Cell c = new Cell(s.x, s.y, s.z, s.stuff, s.alive);
+        c.stage = s.stage;
+        c.heat = s.heat;
+        c.fuel = s.fuel;
+        c.charred = s.charred;
+        c.soot = s.soot;
+        c.wet = s.wet;
+        c.ember = s.ember;
+        c.by = s.by;
+        return c;
+    }
+
+    public int by() {
+        return by;
     }
 
     public Stage stage() {
@@ -66,9 +103,9 @@ public final class Cell {
         return ember;
     }
 
-    /** Nothing happens to it any more unless new heat comes: only its look is worth keeping. */
+    /** Nothing happens to it by itself any more: only its look is worth keeping until new heat or water comes. */
     boolean rests() {
-        return stage == Stage.BURNT ? ember <= 0 : stage != Stage.BURNS && heat < .02 && in == 0;
+        return ember <= 0 && wet <= 0 && stage != Stage.BURNS && (stage == Stage.BURNT || heat < .02 && in == 0);
     }
 
     /** 0 below {@code a}, 1 above {@code b}, smooth between. */
