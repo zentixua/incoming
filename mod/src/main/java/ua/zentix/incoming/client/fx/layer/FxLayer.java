@@ -332,6 +332,8 @@ public final class FxLayer {
         if (QUADS.size() == 0 && pall == null && !WaterDecal.active() && !hot && !MatterPass.wants()) {
             PallPass.reset();
             SeeThrough.drew(false);
+            // the quiet world before the first strike: nothing of the layer is measured in this frame
+            ua.zentix.incoming.client.fx.StrikeRehearsal.frame(level, view);
             return;
         }
         SeeThrough.drew(true);

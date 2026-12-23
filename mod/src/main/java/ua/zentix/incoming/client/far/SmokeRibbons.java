@@ -257,8 +257,8 @@ public final class SmokeRibbons {
                         JOINT, END_A, END_B));
     }
 
-    /** The trails of one strike's burning pieces, computed and thrown away ({@code StrikeRehearsal}). On the client thread, whose caches they use. */
-    static void warm(FarView view) {
+    /** Trails of a strike's burning pieces, {@code puffs} long together, computed and thrown away ({@code StrikeRehearsal}). On the client thread, whose caches they use. */
+    static void warm(FarView view, int puffs) {
         Draw into = new Draw();
         FarSprites.End a = new FarSprites.End(), b = new FarSprites.End();
         StripJoint joint = new StripJoint();
@@ -269,12 +269,9 @@ public final class SmokeRibbons {
         Vec3 at = view.camera().add(view.forward().x() * 40, view.forward().y() * 40, view.forward().z() * 40);
         ua.zentix.incoming.client.fx.smoke.Puffs p = new ua.zentix.incoming.client.fx.smoke.Puffs(
                 ua.zentix.incoming.client.fx.smoke.CloudModel.Air.STANDARD, 0.5f, 0.5f, 0.5f, 1);
-        for (int i = 0; i < 24; i++) p.add(i % 3, at.x + i % 3 * 5, at.y + 0.3 * i, at.z + 0.7 * i, 0.05 * i, 2e5, 900, 0.2, 1e-3, 1e-3, 3000, Double.NaN);
-        for (int k = 0; k < 4; k++) {
-            joint.reset();
-            p.draw(1.2 + 0.1 * k, (ax, ay, az, sigmaA, sootA, dustA, bx, by, bz, sigmaB, sootB, dustB, r, g, bl, alongA, alongB, ageA, ageB) ->
-                    strip(into, view, none, ax, ay, az, sigmaA, sootA, dustA, bx, by, bz, sigmaB, sootB, dustB, r, g, bl, 1, alongA, alongB, ageA, ageB, 1, joint, a, b));
-        }
+        for (int i = 0; i < puffs; i++) p.add(i % 3, at.x + i % 3 * 5, at.y + 0.3 * i, at.z + 0.7 * i, 0.05 * i, 2e5, 900, 0.2, 1e-3, 1e-3, 3000, Double.NaN);
+        p.draw(1.2, (ax, ay, az, sigmaA, sootA, dustA, bx, by, bz, sigmaB, sootB, dustB, r, g, bl, alongA, alongB, ageA, ageB) ->
+                strip(into, view, none, ax, ay, az, sigmaA, sootA, dustA, bx, by, bz, sigmaB, sootB, dustB, r, g, bl, 1, alongA, alongB, ageA, ageB, 1, joint, a, b));
         p.end();
         into.forget();
         into.veilClear();

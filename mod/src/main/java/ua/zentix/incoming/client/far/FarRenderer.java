@@ -94,8 +94,8 @@ public final class FarRenderer {
     }
 
     /** A strike's trails, thrown away ({@link SmokeRibbons#warm}). */
-    public static void warm(FarView view) {
-        SmokeRibbons.warm(view);
+    public static void warm(FarView view, int puffs) {
+        SmokeRibbons.warm(view, puffs);
     }
 
     /** Frame data needed by all distant visuals and effects layer. */

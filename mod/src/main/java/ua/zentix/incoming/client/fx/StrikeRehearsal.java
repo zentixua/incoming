@@ -23,7 +23,9 @@ public final class StrikeRehearsal {
     /** A frame's share, ns, and the whole of it (est.: most of the code is compiled by then). */
     static final long FRAME = 1_000_000, ALL = 600_000_000;
     private static final int STEPS = 4;
-    private static long spent, longest;
+    private static final String[] NAMES = {"trails", "fragments", "litter", "sound"};
+    private static final long[] LONGEST = new long[STEPS];
+    private static long spent;
     private static int turn;
 
     private StrikeRehearsal() {}
@@ -36,21 +38,26 @@ public final class StrikeRehearsal {
         long from = System.nanoTime(), now;
         do {
             long began = System.nanoTime();
-            step(turn++, level, view, eye);
+            int n = turn++;
+            step(n, level, view, eye);
             now = System.nanoTime();
-            longest = Math.max(longest, now - began);
+            LONGEST[n % STEPS] = Math.max(LONGEST[n % STEPS], now - began);
         } while (now - from < FRAME);
         spent += now - from;
-        if (spent >= ALL) Incoming.LOG.info("A strike's landing rehearsed: {} steps, the longest {} ms", turn, String.format(Locale.ROOT, "%.1f", longest / 1e6));
+        if (spent < ALL) return;
+        StringBuilder longest = new StringBuilder();
+        for (int i = 0; i < STEPS; i++) longest.append(String.format(Locale.ROOT, " %s %.1f", NAMES[i], LONGEST[i] / 1e6));
+        Incoming.LOG.info("A strike's landing rehearsed: {} steps, the longest, ms:{}", turn, longest);
     }
 
     private static void step(int n, ClientLevel level, FarView view, Vec3 eye) {
         double a = 2.4 * n;
         Vec3 blast = eye.add(12 * Math.cos(a), 0, 12 * Math.sin(a));
+        int small = Math.min(1 + n / STEPS, 24);       // the first ones are the slow ones
         switch (n % STEPS) {
-            case 0 -> FarRenderer.warm(view);
+            case 0 -> FarRenderer.warm(view, 3 + small);
             case 1 -> FragmentHits.rehearse(level, WeaponType.DRONE, blast, n);
-            case 2 -> Fragments.rehearse(() -> {
+            case 2 -> Fragments.rehearse(small, () -> {
                 BlastSource s = BlastSource.of(WeaponType.DRONE, false);
                 RandomSource random = RandomSource.create(n);
                 if (n % (2 * STEPS) == 2) FrontLitter.spawn(level, blast, ChemicalFront.cached(s.chargeKg(), true), 2, 0, random);

@@ -228,11 +228,12 @@ public final class Fragments {
 
     /** Pieces are made, flown a few ticks and dropped: none is counted, drawn or kept ({@link StrikeRehearsal}). */
     private static boolean rehearsing;
-    /** Pieces of one source in a rehearsal. */
-    private static final int REHEARSED = 16;
+    /** Pieces of one source in it. */
+    private static int tried;
 
-    /** Runs {@code source}, whose pieces only try their flight. Client thread. */
-    static void rehearse(Runnable source) {
+    /** Runs {@code source}, whose pieces, {@code most} of them, only try their flight. Client thread. */
+    static void rehearse(int most, Runnable source) {
+        tried = most;
         rehearsing = true;
         try {
             source.run();
@@ -263,7 +264,7 @@ public final class Fragments {
      * 8 × 900 tufts for 1200 slots, almost all immediately evicted (tens of ms on the birth tick).
      */
     public static int share(int wanted) {
-        return Math.min(wanted, rehearsing ? REHEARSED : Math.max(cap() / 4, cap() - alive()));
+        return Math.min(wanted, rehearsing ? tried : Math.max(cap() / 4, cap() - alive()));
     }
 
     /** Live piece count. */
