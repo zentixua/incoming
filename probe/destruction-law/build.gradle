@@ -9,7 +9,7 @@ sourceSets {
         java { srcDirs = ["$src/destruction/java", "$src/base/java"]; include 'ua/zentix/base/api/Material.java', 'ua/zentix/destruction/law/**', 'ua/zentix/destruction/run/**', 'ua/zentix/destruction/jolt/**' }
         resources.srcDirs = ['../../mod/effects/build/generated/jolt']
     }
-    test.java.srcDirs = ["$src/test/java", 'gallery/java']
+    test.java { srcDirs = ["$src/test/java", 'gallery/java']; include 'ua/zentix/destruction/**' }
 }
 def jolt = '8.0.0'
 tasks.register('classpath') { dependsOn 'testClasses'; doLast { file('build/classpath').text = sourceSets.test.runtimeClasspath.asPath } }
