@@ -27,7 +27,7 @@ bool alike(vec2 a, vec2 x) { return abs(a.y - x.y) <= .08 * max(a.y, x.y) + .3 |
 // Distance of the scene at pixel q itself, m.
 float sceneAt(ivec2 q) {
     vec2 uv = (vec2(q) + .5) / PIX.xy; vec4 r = RAYS * vec4(uv * 2. - 1., 1., 1.); ivec2 full = textureSize(DIST, 0);
-    return min(reach(texelFetch(DIST, clamp(ivec2(uv * vec2(full)), ivec2(0), full - 1), 0).x, normalize(r.xyz / r.w)), 12000.);
+    return min(reach(texelFetch(DIST, clamp(ivec2(uv * vec2(full)), ivec2(0), full - 1), 0).x, normalize(r.xyz / r.w)), REACH);
 }
 void main() {
     ivec2 q = ivec2(gl_GlobalInvocationID.xy) + FROM, all_ = ivec2(PIX.xy) - 1, low = AREA.xy, hi = AREA.zw - 1, held = ivec2(gl_WorkGroupID.xy) * 8 + FROM - FAR;
@@ -39,7 +39,7 @@ void main() {
         vec4 v = texelFetch(NOW, p, 0); vec2 a = texelFetch(AUX, p, 0).xy; rays_[k] = v; away_[k] = a; side_[k] = later(p, MIX.y, MIX.x) ? 1. : 0.;
         if (v != vec4(0, 0, 0, 1)) met = 1u; near0 = min(near0, uint(min(a.x, 9000.) * 100.));
     }
-    bool in_ = all(lessThanEqual(q, all_)) && all(greaterThanEqual(q, low)) && all(lessThanEqual(q, hi)), own = rayed(q); float e = in_ && !own ? sceneAt(q) : 12000.;
+    bool in_ = all(lessThanEqual(q, all_)) && all(greaterThanEqual(q, low)) && all(lessThanEqual(q, hi)), own = rayed(q); float e = in_ && !own ? sceneAt(q) : REACH;
     near0 = min(near0, uint(min(e, 9000.) * 100.)); if (met != 0u) atomicOr(seen_, 1u); atomicMin(close_, near0);
     barrier();
     // the wide window is for the fewest rays only, and for what is close by (broad, below: no pixel of the group may ask for it where it was not read)
@@ -50,7 +50,7 @@ void main() {
     }
     barrier();
     if (any(greaterThan(q, all_))) return;
-    if (any(lessThan(q, low)) || any(greaterThan(q, hi))) { imageStore(O, q, vec4(0, 0, 0, 1)); imageStore(OA, q, vec4(12000, 0, 12000, 0)); return; }
+    if (any(lessThan(q, low)) || any(greaterThan(q, hi))) { imageStore(O, q, vec4(0, 0, 0, 1)); imageStore(OA, q, vec4(REACH, 0, REACH, 0)); return; }
     if (seen_ == 0u) {                                       // clear air all round: the past would be cut to it anyway
         if (own) e = sceneAt(q);
         imageStore(O, q, vec4(0, 0, 0, 1)); imageStore(OA, q, vec4(e, KEEP > 1. ? min(texelFetch(WASA, q, 0).y + 1., KEEP) : 1., e, 0)); return;

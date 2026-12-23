@@ -12,9 +12,9 @@ uniform mat4 RAYS; uniform vec3 EYE; uniform vec2 RAYED;
 #include reach
 void main() {
     vec2 uv = (vec2(gl_GlobalInvocationID.xy) + .5) / RAYED; vec4 r = RAYS * vec4(uv * 2. - 1., 1., 1.); vec3 d = normalize(r.xyz / r.w);
-    ivec2 full = textureSize(DIST, 0); float end = min(reach(texelFetch(DIST, clamp(ivec2(uv * vec2(full)), ivec2(0), full - 1), 0).x, d), 12000.);
+    ivec2 full = textureSize(DIST, 0); float end = min(reach(texelFetch(DIST, clamp(ivec2(uv * vec2(full)), ivec2(0), full - 1), 0).x, d), REACH);
     float t = .3, all_ = 0., before = 0.;
-    for (int n = 0; n < 360 && before < 12.; n++) {              // out to 12 km
+    for (int n = 0; n < 360 && before < 12.; n++) {              // out to 12 km and farther
         float s = t * .03; vec3 p = EYE + d * (t + .5 * s); int k = finest(0, p);
         if (k >= 0) { vec3 x = atlas(k, p); float e = (dot(textureLod(S, x, 0.).xyz, vec3(1)) + dot(textureLod(S2, x, 0.).xy, vec2(1))) * s; all_ += e; if (t < end) before += e * min((end - t) / s, 1.); }
         t += s;
