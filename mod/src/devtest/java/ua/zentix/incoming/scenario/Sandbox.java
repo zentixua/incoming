@@ -2082,13 +2082,15 @@ final class Sandbox {
         if (capture != null && capture.film != null) capture.film.close();
     }
 
-    /** The film's frame is exactly the size asked for: a compositor shrinks a window with a title bar under its screen. */
+    /** The film's frame is exactly the size asked for, and the ground in it is there: a compositor shrinks a window with a title bar under its screen. */
     private void exactSize(Minecraft mc) {
         if (sizing < 0) return;
         String[] want = System.getProperty("incoming.frame", "").split("x");
         int w = Integer.parseInt(want[0]), h = Integer.parseInt(want[1]);
         var target = mc.getMainRenderTarget();
         if (target.width == w && target.height == h) {
+            // no ground may come into the picture while it is filmed; a minute and more at 32 chunks
+            if (++sizing < 6000 && !aroundLoaded(mc)) return;
             sizing = -1;
             finish("ok armed " + w + "x" + h);
             return;

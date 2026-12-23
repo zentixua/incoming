@@ -21,7 +21,8 @@
 #                                          INCOMING_CPU_ONLY=1 shaders: the pack on the CPU where there is no GPU (cloud);
 #                                          INCOMING_SHADERPACK=<file in the instance's shaderpacks>: this pack, not the host's;
 #                                          --exact: a screen larger than the window, for `film` (tools/matter_scenes/versus.py);
-#                                          INCOMING_SANDBOX_START=<s>: how long the world may take to come (300)
+#                                          INCOMING_SANDBOX_START=<s>: how long the world may take to come (300);
+#                                          INCOMING_SANDBOX_CHUNKS=<n>: draw distance (12)
 #   tools/sandbox.sh fx '<command>' …      /fx commands in sequence (blast drone, cam 60 10 90 8, time night, clear, …),
 #                                          each waits for its result
 #   tools/sandbox.sh swap                  build changes (Gradle), hot swap classes, reload resources
@@ -220,6 +221,8 @@ OPT
   # the client writes options.txt only on a clean exit; a sandbox stopped by kill never had this line, and an edit
   # of it (renderClouds:"false" for sky masks) silently did nothing (20.11, dust-wall)
   grep -q '^renderClouds:' "$1" || echo 'renderClouds:"true"' >> "$1"
+  # INCOMING_SANDBOX_CHUNKS: draw distance of this start
+  sed -i "s/^renderDistance:.*/renderDistance:${INCOMING_SANDBOX_CHUNKS:-12}/" "$1"
 }
 
 # Status files of a new client: ready, stopped, last command and renderer belong to the previous one

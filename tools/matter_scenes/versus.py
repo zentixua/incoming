@@ -150,6 +150,7 @@ def main() -> int:
     ap.add_argument("--again", action="store_true", help="film what exists too")
     ap.add_argument("--no-shaders", action="store_true")
     ap.add_argument("--cpu", action="store_true", help="software rendering: a look at the tool, minutes a clip second")
+    ap.add_argument("--chunks", type=int, default=32, help="draw distance")
     ap.add_argument("--list", action="store_true")
     a = ap.parse_args()
     clips = json.loads((Path(__file__).parent / "clips.json").read_text())["clips"]
@@ -166,6 +167,8 @@ def main() -> int:
         ap.error("needs ffmpeg")
     # on the CPU the engine has few cells and every step of it is waited for
     a.env = {"INCOMING_CPU_ONLY": "1", "INCOMING_MATTER": "exact", "INCOMING_MATTER_BRICKS": "256"} if a.cpu else {}
+    # the ground goes on to the far strikes: with less, sky stood under their smoke
+    a.env["INCOMING_SANDBOX_CHUNKS"] = str(a.chunks)
     pack = None if a.no_shaders or a.cpu else photon()
     if pack:
         a.env["INCOMING_SHADERPACK"] = pack
