@@ -11,6 +11,9 @@ authors = "${mod_authors}"
 displayURL = "${mod_url}"
 description = '''Smoke, dust and fog as one moving volume. A library: it does nothing by itself.'''
 
+[[mixins]]
+config = "matter.mixins.json"
+
 [[dependencies.zentix_matter]]
 modId = "neoforge"
 type = "required"

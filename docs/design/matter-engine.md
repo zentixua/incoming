@@ -144,11 +144,21 @@ Not shown yet, so tested by the probe: nested levels, old smoke at coarse cells,
 **Cost.** 424 texture reads a cell-step were counted in the first lab shaders; the budget of cells follows the measured time of
 the frame, and reads and bytes a frame are counted by the probe. Real GPU time is a gate, not an estimate.
 
-| Quality | Cells | Memory | Goal for the whole engine, RTX 4060 laptop 2560 × 1600 |
-|---|---|---|---|
-| LOW | 1.3 M | 204 MB | |
-| MEDIUM | 1.8 M | 265 MB | one strike ≤ 2.5 ms, 300-strike raid ≤ 8 ms |
-| HIGH | 2.6 M | 357 MB | |
+| Quality | Cells | Memory |
+|---|---|---|
+| LOW | 1.3 M | 204 MB |
+| MEDIUM | 1.8 M | 265 MB |
+| HIGH | 2.6 M | 357 MB |
+
+Limits of the whole engine, ms added to a frame, HIGH, RTX 4060 laptop, 2560 × 1600. They are ceilings with room: what is left goes into the look, and a
+good look that does not fit is shown with its numbers, not cut.
+
+| Near, first seconds | Near from 4 s | Inside | Far | Raid of 300 outside | Raid inside |
+|---|---|---|---|---|---|
+| 8 | 6 | 5 | 3 | 12 | 14 |
+
+One strike may be up to 15 % slower than the closed-form shapes of 3.15.2 where it looks clearly better. Strict: the engine makes no single frame more
+than about 8 ms longer, strikes landing included; that is a matter of spreading work.
 
 Memory is counted without the frames of a view (117 MB at 2560 × 1600), and all of it is freed in clean air: `matter/picture.md`.
 
@@ -164,7 +174,7 @@ In the game, behind a developer switch, one missile and a Grad raid with the sou
 3. **Far** (Grad at 500 m, missile at 1 and 3 km): width and height within 10 % of the same strike at fine cells; no visible
    step when a level changes.
 4. **Raid** of 300: cells under budget by construction, no strike without smoke, client thread ≤ 1 ms; GPU time on the
-   laptop within the table.
+   laptop within the limits of section 8.
 5. **Time:** totals conserved to 1 % over 10 minutes and across level changes; a late joiner's cloud has its height, width and
    place within 15 %.
 
@@ -210,10 +220,9 @@ the responsibility (a fault is looked for on one side), keeps the code clean, an
   engine is general. The same strike before and after the split gives the same matter.
 - **What a jar of its own still needs.**
   - packing: its own `mods.toml`, a logo and a build of the source set as a jar, or as a jar in ours (`jarJar`), so that two mods share one engine;
-  - its own mixin for changed blocks (`ClientBlockChangeMixin` calls `ClientGas.blockChanged`), and one reader of blocks for several users: `ClientGas` and
-    its `Land` are one a client, so is `Matter`;
+  - one reader of blocks and one `Matter` for several users: `ClientGas`, its `Land` and `Matter` are one a client; a second `Matter` is refused;
   - a default for who brings no light or pass of their own: `Surroundings.sky` from vanilla's sky, the light at the near blocks (ours: `OpenAir`), a hook after
     the level with a copy of the depth as distances (ours: `SceneDepth`), and the reading of the picture by others' shaders (ours: `matter_front.glsl`);
-  - its own names where ours remain: system properties `incoming.matter.*`, the block tags, the lines for the player when it turns itself off;
+  - its own lines for the player when it turns itself off (ours: `OurSurroundings`);
   - one frame of several users: events of two mods in one `Matter`, not two engines on the card.
 - **Not now.** Publishing, a jar of its own, a promise that the API stays, data packs, guides for other authors.
