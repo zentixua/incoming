@@ -254,6 +254,9 @@ public final class SeeThrough {
         wanted = drew;
     }
 
+    /** Whether the primary layer drew in the last frame. */
+    static boolean wanted() { return wanted; }
+
     /** How this frame's translucent terrain was laid ({@link Mode#NONE}: no copies, or a secondary view). */
     static Mode mode() {
         return captured ? mode : Mode.NONE;
