@@ -73,8 +73,8 @@ speed would cross more than about four of the finest cells is cut into up to six
 3. **Sources** add matter, heat, gas volume and momentum.
 4. **Forces:** buoyancy of heat, weight of dust and of thrown grains (air full of grains falls as they do), stable air
    (the rise stops at its height), a slow return to the world wind (a minute), and the change of the wind's eddies (`Gusts`):
-   twelve waves without divergence, 240 to 14 m long, by Kolmogorov's spectrum, carried by the wind (Kraichnan 1970; Fung et al. 1992), equal for all
-   players while the wind holds. Without them old heads and rings keep their shape for minutes. A cell takes the waves at least four cells long.
+   twelve waves without divergence, 240 to 14 m long, by Kolmogorov's spectrum, carried by the wind (Kraichnan 1970; Fung et al. 1992), equal for
+   players who saw the same first strike while the wind holds. Without them old heads and rings keep their shape for minutes. A cell takes the waves at least four cells long.
 5. **Pressure:** the levels are the multigrid. Coarse first, each level starts from the pressure of the one above plus its own
    detail of the last step and relaxes it (red-black, neighbour bricks read each other in every half-sweep); closed faces have
    no flow, the outer edge takes the coarse level's pressure. No brick skips it: haze over a ridge without pressure piles up

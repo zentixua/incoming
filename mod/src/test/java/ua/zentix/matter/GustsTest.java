@@ -20,12 +20,12 @@ class GustsTest {
         assertEquals(0, off, 1e-3);
     }
 
-    /** A client that comes later, with its zero elsewhere, finds the same eddies. */
+    /** A client that joins later, with its zero elsewhere, and begins with the same strike finds the same eddies. */
     @Test
     void aLateClientHasTheSameEddies() {
         Gusts early = new Gusts(), late = new Gusts();
-        early.begin(0, 0, 1000, 3, 1); for (int i = 0; i < 400; i++) early.pass(.05, 3, 1);
-        late.begin(1024, -2048, 1020, 3, 1);
+        early.begin(7, 0, 0, 1000, 3, 1); for (int i = 0; i < 400; i++) early.pass(.05, 3, 1);
+        late.begin(7, 1024, -2048, 1020, 3, 1);
         assertArrayEquals(early.at(1100, 40, -2000, 1), late.at(76, 40, 48, 1), 1e-6);
     }
 }

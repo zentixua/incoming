@@ -352,13 +352,13 @@ public final class Matter {
             originX = (int) Math.floor(eye.x / 1024) * 1024; originZ = (int) Math.floor(eye.z / 1024) * 1024;
             if (engine == null) { blocks = new GameBlocks(EXACT); bricks = Integer.getInteger("matter.bricks", around.settings().bricks()); engine = new MatterEngine(bricks, blocks); engine.wait = EXACT; }
             double first = now;
-            for (Event s : events) first = Math.min(first, now - s.age(now, now));
+            long seed = 0; for (Event s : events) { double born = now - s.age(now, now); if (born <= first) { first = born; seed = s.seed; } }
             if (gone) first = now;
             // a past begun again keeps what it has learned of the card
             if (!past) { rough = false; steps = 1; pass.cost().last = 0; }
             start = Math.max(first, now - PAST) - engine.end(); past = now - first > 1; caught = false;
             pastSince = now; pastFrom = engine.end(); spent = gained = 0;
-            Surroundings.Wind w = around.wind(level, now - first); engine.gusts.begin(originX, originZ, start + engine.end(), w.x(), w.z());
+            Surroundings.Wind w = around.wind(level, now - first); engine.gusts.begin(seed, originX, originZ, start + engine.end() - first, w.x(), w.z());
         }
         MatterCalls.mark(null); blocks.frame(level, originX, originZ, eye); MatterCalls.mark("blocks");
         engine.eye((float) (eye.x - originX), (float) eye.y, (float) (eye.z - originZ));

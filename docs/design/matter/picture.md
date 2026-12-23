@@ -34,7 +34,7 @@ light and transmittance in front of a point (layer quads, probes, glass).
   of its share from the parent cell (`WIDE`), a band twice as wide with the same matter.
 - `w` of the carried coordinates is how broken the matter is: made by shear and wherever a source or a wave gives matter,
   carried by the gas, spent in `calm` seconds. Both go by the cell: an eddy twice as wide turns 2^⅔ times slower and lives as much longer
-  (Kolmogorov), so a raid's cloud in cells of 8 m keeps its billows; past 16 m it is haze. Old haze is smooth, a young front is crisp. It is carried by the matter, not by
+  (Kolmogorov), so a raid's cloud in cells of 8 m keeps its billows; cells over 16 m go as those of 16. Old haze is smooth, a young front is crisp. It is carried by the matter, not by
   volume: clean air has no say, or outlines, where air and matter mix, would go smooth first.
 
 ## Light

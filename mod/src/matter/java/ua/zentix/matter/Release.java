@@ -82,18 +82,22 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
     Release times(double k) { return new Release(x, y, z, shape, amounts.times(k), uneven, seed, dust, roofed); }
 
     /**
-     * What a step of {@code dt} s gives, born in cells {@code across} m wide in the wind {@code windX}, {@code windZ}. A fire narrower than a cell would warm
-     * all of the lowest one a little and creep along the ground. The plume of such a fire is known: at x m downwind it stands
+     * What a step of {@code dt} s gives, born in cells {@code across} m wide in the wind {@code windX}, {@code windZ}. A hot place narrower than a cell would warm
+     * all of the lowest one a little and creep along the ground. Its plume is known: at x m downwind it stands
      * 1.6·F^⅓·x^⅔/u high and .6 of that is its half-width (Briggs 1975), F its buoyancy a second over π, u the wind. So its smoke is given along that way, up
-     * to where it is as wide as five cells, at most twelve cells downwind: the solver spreads a thinner one to that width, and it hardly rises (measured: oil at
-     * 3.6 MW stood 9.6 m high after 26 s in cells of 4 m, 18.7 m in cells of 1 m).
+     * to where it is as wide as five cells, at most twelve cells downwind (a weak one
+     * that creeps even so is left as it is, and one with a roof over that way too): the solver spreads a thinner one to that width, and it hardly rises (measured: over
+     * 3.6 MW it stood 9.6 m high after 26 s in cells of 4 m, 18.7 m in cells of 1 m).
      */
-    Release fitted(double across, double dt, double windX, double windZ) {
+    Release fitted(MatterBlocks blocks, double across, double dt, double windX, double windZ) {
         if (shape.kind() != Shape.Kind.COLUMN || shape.ax() != 0 || shape.az() != 0 || !(amounts.heat() > 0) || 2 * shape.radius() >= across || shape.ay() <= 0) return this;
-        // no more gas than its warmth makes, and no push: a fire, not a jet
+        // no more gas than its warmth makes, and no push: a plume, not a jet
         if (amounts.gas() > amounts.heat() / 9 || amounts.pushX() != 0 || amounts.pushY() != 0 || amounts.pushZ() != 0) return this;
         double u = Math.max(Math.hypot(windX, windZ), .5), rise = 1.6 * Math.cbrt(amounts.heat() / dt / Math.PI) / u;
-        double x = Math.min(Math.pow(2.5 * across / .6 / rise, 1.5), 12 * across), up = Math.max(rise * Math.pow(x, 2 / 3.), shape.ay());
+        double x = Math.min(Math.pow(2.5 * across / .6 / rise, 1.5), 12 * across), up = rise * Math.pow(x, 2 / 3.);
+        if (up <= Math.max(shape.ay(), x >= 12 * across ? 2 * across : 0)) return this;
+        double foot = y + .5, open = Double.POSITIVE_INFINITY;
+        if (blocks.way(this.x, foot, z, this.x, y + up, z) != open || blocks.way(this.x, foot, z, this.x + x * windX / u, y + up, z + x * windZ / u) != open) return this;
         return new Release(this.x, y, z, Shape.column(shape.x(), shape.y(), shape.z(), x * windX / u, up, x * windZ / u, shape.radius()), amounts, uneven, seed, dust, roofed);
     }
 

@@ -94,6 +94,11 @@ The engine is a product of its own inside this repository; Incoming is its first
   its blocks.
 - In a world with a ceiling a wave's ground is the floor nearest to the event's height.
 
+## Wind and small heat
+- `wind(p, h)` (`common.glsl`) is the mean wind with the eddies (`Gusts`) that cells of h metres can hold; every program that calls it needs `GUST` and `SWAY`
+  (`MatterEngine.air`). They also stir large closed halls a little: the pressure takes out only what has no curl.
+- A heat source narrower than its cell is given along its plume's way (`Release.fitted`), unless blocks stand over it.
+
 ## Checks
 - Lab without the game: `tools/matter_lab/run.sh`. Game on the CPU: `INCOMING_MATTER=exact tools/sandbox.sh start`; every step is then
   waited for, 8–10 s of computing a tick at 500 bricks, so ask for few moments; the `[matter]` lines come each second.
