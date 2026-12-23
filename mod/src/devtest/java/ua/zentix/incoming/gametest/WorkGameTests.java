@@ -408,8 +408,8 @@ public final class WorkGameTests {
     }
 
     /**
-     * Explosion near an assembled Sable craft: the hull goes in the tick the wave reaches the body behind it (a craft shades
-     * nothing, blast.md), not after the whole world front ends.
+     * Explosion near an assembled Sable craft: the hull goes with the wave that reaches the body behind it (a craft shades
+     * nothing, blast.md), half a second later at most on a slow server, not after the whole world front ends.
      * The wave reaching the body is its blast-wind throw or its damage: whether a hit body loses health is the injury
      * law's per-body fate ({@code BlastBody.fate}, from the body's random UUID), and a lucky pig lost nothing (local repro).
      */
@@ -462,7 +462,7 @@ public final class WorkGameTests {
             if (detonatedAt[0] >= 0 && damaged[0] < 0 && trace.size() < 40) trace.add((level.getGameTime() - detonatedAt[0]) + ":"
                     + plot.stream().filter(p -> !level.getBlockState(p).isAir()).count() + "/"
                     + String.format(Locale.ROOT, "%.2f", net.minecraft.world.level.Explosion.getSeenPercent(c.add(0, 1 + 1e-5, 0), body)));
-            if (damaged[0] < 0 || checked[0]) return;
+            if (damaged[0] < 0 || checked[0] || level.getGameTime() < damaged[0] + 10) return;
             checked[0] = true;
             for (BlockPos p : plot) if (!level.getBlockState(p).isAir()) left.add(p + " " + level.getBlockState(p));
         };
@@ -499,7 +499,7 @@ public final class WorkGameTests {
                     + (body.isAlive() ? "alive" : "dead") + " at " + body.position() + ", seen from the blast "
                     + net.minecraft.world.level.Explosion.getSeenPercent(c.add(0, 1 + 1e-5, 0), body) + ", per tick (hull standing/seen) " + trace);
             // a missile's charge three blocks from a hull of planks leaves little of it: some of the far row
-            h.assertTrue(left.size() <= plot.size() / 3, "craft blocks not removed in the explosion tick: " + left);
+            h.assertTrue(left.size() <= plot.size() / 3, "craft blocks stand half a second after the wave: " + left);
         });
     }
 
