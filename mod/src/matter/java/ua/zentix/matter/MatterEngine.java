@@ -148,7 +148,8 @@ public final class MatterEngine {
     static boolean prepare() {
         if (prepared < PROGRAMS.length) MatterGl.program(PROGRAMS[prepared]);
         else if (prepared < PROGRAMS.length + AMONG.length) MatterGl.program(AMONG[prepared - PROGRAMS.length], SOLID);
-        else if (!MatterPicture.prepare(prepared - PROGRAMS.length - AMONG.length)) return false;
+        else if (prepared == PROGRAMS.length + AMONG.length) Bodies.warm();
+        else if (!MatterPicture.prepare(prepared - PROGRAMS.length - AMONG.length - 1)) return false;
         prepared++;
         return true;
     }
@@ -319,7 +320,7 @@ public final class MatterEngine {
         if (!owed.isEmpty()) { owed.addAll(now); now = owed; owed = new ArrayList<>(); }      // the oldest first
         double[] parts = new double[now.size()];
         for (int i = 0; i < parts.length; i++) hard = Math.max(hard, parts[i] = parts(now.get(i), dt));
-        hard = Math.max(hard, bodies.parts(dt));
+        hard = Math.max(hard, bodies.parts(grid, time, dt));
         int n = (int) Math.clamp(Math.ceil(hard), 1, Math.clamp(WORK / Math.max(grid.slots - grid.freeSlots(), 1), 1, PARTS));
         List<Release> given = share(now, parts, n, owed); float d = dt / n;
         for (int i = 0; i < n; i++) {
@@ -368,12 +369,14 @@ public final class MatterEngine {
         for (Release s : now) { room(s); given += s.amounts().soot(); }
         MatterCalls.mark("room"); waves.room(this, time, time + dt, blocks); MatterCalls.mark("waves");
         settle(); MatterCalls.mark("settle");
+        if (bodies.on()) MatterStream.after();       // the openness was drawn into: its new bricks are written after that
         blocks.reread((l, x, y, z) -> { Brick b = grid.get(l, x, y, z); if (b != null) open(b); else grid.opened(l, x, y, z); }); MatterCalls.mark("reread");
         if (total == 0) return;
-        bodies.before(time, dt); MatterCalls.mark("bodies");
+        boolean drawn = bodies.before(time, dt); MatterCalls.mark("bodies");
         frame(dt);
         upload(now); MatterCalls.mark("sources");
         buffers(); MatterGl.read(1, a);
+        if (drawn) aprons(u, LAST);          // both sides of a brick's edge must know the same speed
         rouse(dt); transport(0);
     }
 

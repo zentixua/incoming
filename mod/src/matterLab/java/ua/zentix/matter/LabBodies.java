@@ -15,7 +15,8 @@ import java.util.Map;
 
 /**
  * Moving solids among smoke with the engine's own types alone. {@code piston}: a slab that fills its shaft drives the smoke out of the holes at its foot, so whatever
- * is found over it went through it; {@code slab}: 6 x 1 x 6 m falls into a smoky hall, lies down and turns into blocks; {@code fog}: a box drives through a
+ * is found over it went through it; {@code rain}: what falls lies down on thin slabs;
+ * {@code jump}: a body that is put elsewhere leaves nothing shut behind; {@code slab}: 6 x 1 x 6 m falls into a smoky hall, lies down and turns into blocks; {@code fog}: a box drives through a
  * fog bank; {@code price}: many bodies in one cloud. {@code without=1}: the same without the body, as the engine was before.
  */
 final class LabBodies {
@@ -56,8 +57,10 @@ final class LabBodies {
     private static double matter(MatterEngine e, double... box) { double[] h = e.held(box.length == 0 ? null : box); return h[0] + h[1] + h[2] + h[4]; }
 
     static void run(File out, Map<String, String> set) throws Exception {
-        List<String> only = set.containsKey("only") ? Arrays.asList(set.get("only").split(",")) : List.of("piston", "slab", "fog"); boolean bad = false;
+        List<String> only = set.containsKey("only") ? Arrays.asList(set.get("only").split(",")) : List.of("piston", "rain", "jump", "slab", "fog"); boolean bad = false;
         if (only.contains("piston")) bad |= piston(out, set);
+        if (only.contains("rain")) bad |= rain(out);
+        if (only.contains("jump")) bad |= jump(out);
         if (only.contains("slab")) bad |= slab(out, set);
         if (only.contains("fog")) bad |= fog(out, set);
         if (only.contains("price")) price(out, set);
@@ -123,6 +126,40 @@ final class LabBodies {
         last.save(set.getOrDefault("name", "slab"), 4); sheet(cuts, 4, new File(out, set.getOrDefault("name", "slab") + "-cut.png")); return bad;
     }
 
+    /** Coarse dust and thrown grains fall on a slab at rest that closes a shaft: none comes out under it, and in the end it lies on the slab. The cells keep their size: one of a metre that a thin slab stands in gives its dust to both halves. */
+    private static boolean rain(File out) throws Exception {
+        boolean bad = false;
+        for (double[] c : new double[][]{{.4, 0}, {1, 0}, {1, 2}}) {
+            int finest = (int) c[1], r = 4; LabWorld w = new LabWorld(-32, -32, 64, 64, -8, 32); w.box(-6, 0, -6, 6, 24, 6, 2); w.box(-r, 0, -r, r, 24, r, 0); w.box(-6, 0, -2, 6, 2, 2, 0);
+            MatterLab lab = new MatterLab(w, 256, out); MatterEngine e = lab.engine; e.law.finest = finest; e.law.angle = .02f; e.eye(0, 10, -20); Solid.Pose p = new Solid.Pose(); p.y = 6.3; Bodies.Held held = new Bodies.Held(Solid.box(r, c[0] / 2, r), p);
+            Release dust = Release.of(Emitter.steady(new Amounts(0, 0, 40, 0, 40, 0, 0, 0, 0, 0, 0), 0, .1, Shape.column(0, 10, 0, 0, 3, 0, 2), Dust.GREY, 0, 1), 0, 0, 0, 0, .1); double given = 0, under = 0, foot = 6.3 - MatterGrid.ACROSS[finest];
+            for (int k = 0; k < 100; k++) { p.when = e.time() + .05; e.solids(new ArrayList<>(List.of(held))); e.step(.05f, k == 0 ? List.of(dust) : List.of()); if (k == 0) given = all(e); under = Math.max(under, all(e, -r, 0, -r, r, foot, r)); }
+            double left = all(e); boolean fails = under > .01 * given || left > .9 * given; bad |= fails;
+            System.out.printf(Locale.ROOT, "piston at rest, %.1f m thick, cells %.1f m, falling dust: %s; under it %.2f %%, still in the air %.0f %%%n", c[0], MatterGrid.ACROSS[finest], fails ? "FAILS" : "holds", 100 * under / given, 100 * left / given); e.close();
+        }
+        return bad;
+    }
+
+    private static double all(MatterEngine e, double... box) { double[] h = e.held(box.length == 0 ? null : box); return h[2] + h[5]; }
+
+    /** A body is put some metres away, again and again, in steps that also read blocks anew; when it is gone every face is as open as the blocks leave it. */
+    private static boolean jump(File out) throws Exception {
+        LabWorld w = new LabWorld(-32, -32, 64, 64, -8, 32); MatterLab lab = new MatterLab(w, 320, out); MatterEngine e = lab.engine; e.law.angle = .03f; e.eye(0, 5, -20); Bodies.Held held = new Bodies.Held(Solid.box(2, 1, 2), new Solid.Pose()); double given = 0;
+        for (int k = 0; k < 30; k++) {
+            Solid.Pose p = new Solid.Pose(); p.when = e.time() + .05; p.x = k / 3 % 2 == 0 ? -9 : 9; p.y = 3 + k / 6 % 2 * 3; p.vx = 5; held.pose = p; if (k == 28) held.stopped = e.time() - 2;
+            if (k % 3 == 0) { w.box(-1 + k / 3 % 3, 0, 0, k / 3 % 3, 1, 1, k % 2 == 0 ? 2 : 0); w.changed(0); }
+            e.solids(new ArrayList<>(List.of(held))); e.step(.05f, k == 0 ? smoke(0, 5, 0, 12, 5, 6, .05, Dust.GREY) : List.of()); if (k == 0) given = matter(e);
+        }
+        int wrong = 0; int x = e.ax * MatterEngine.PAD, y = e.ay * MatterEngine.PAD, z = e.az * MatterEngine.PAD; java.nio.ByteBuffer is = org.lwjgl.system.MemoryUtil.memAlloc(x * y * z * 4), should = org.lwjgl.system.MemoryUtil.memAlloc(18 * 18 * 18 * 4);
+        org.lwjgl.opengl.GL11C.glBindTexture(org.lwjgl.opengl.GL12C.GL_TEXTURE_3D, e.a); org.lwjgl.opengl.GL11C.glGetTexImage(org.lwjgl.opengl.GL12C.GL_TEXTURE_3D, 0, org.lwjgl.opengl.GL11C.GL_RGBA, org.lwjgl.opengl.GL11C.GL_UNSIGNED_BYTE, is);
+        for (Brick b : e.grid.at) if (b != null) {
+            should.clear(); w.fill(b.level, b.x, b.y, b.z, should); int at = b.slot % e.ax * 18 + x * (b.slot / e.ax % e.ay * 18 + y * (b.slot / (e.ax * e.ay) * 18));
+            for (int i = 0; i < 18 * 18 * 18; i++) if (is.getInt(4 * (at + i % 18 + x * (i / 18 % 18 + y * (i / 324)))) != should.getInt(4 * i)) wrong++;
+        }
+        org.lwjgl.system.MemoryUtil.memFree(is); org.lwjgl.system.MemoryUtil.memFree(should); double off = matter(e) / given - 1; boolean fails = wrong > 0 || !held.gone || Math.abs(off) > .01;
+        System.out.printf(Locale.ROOT, "slab put elsewhere: %s; cells not as the blocks leave them: %d; held %+.2f %%%n", fails ? "FAILS" : "holds", wrong, 100 * off); e.close(); return fails;
+    }
+
     /** A van of two boxes, 12 m/s, through 3 m of fog. */
     private static boolean fog(File out, Map<String, String> set) throws Exception {
         List<java.awt.image.BufferedImage> cuts = new ArrayList<>(); boolean bad = false; MatterLab last = null; double speed = f(set, "speed", 12);
@@ -149,7 +186,7 @@ final class LabBodies {
         java.util.Random r = new java.util.Random(5); List<Bodies.Held> all = new ArrayList<>(); double[][] at = new double[n][];
         for (int i = 0; i < n; i++) { at[i] = new double[]{r.nextDouble(-20, 20), r.nextDouble(6, 16), r.nextDouble(-20, 20), r.nextDouble(-2, 2), r.nextDouble(-2, 2)}; all.add(new Bodies.Held(Solid.box(r.nextInt(1, 4), .5, r.nextInt(1, 4)), new Solid.Pose())); }
         for (int k = 0; k < 3; k++) e.step(.05f, k == 0 ? smoke(0, 5, 0, 20, 5, 20, .05, Dust.GREY) : List.of());
-        MatterGl.Watch watch = MatterGl.watch = new MatterGl.Watch();
+        Bodies.warm(); MatterGl.Watch watch = MatterGl.watch = new MatterGl.Watch();
         for (boolean with : new boolean[]{false, true}) {
             watch.sum(); double[] cpu = new double[steps]; int bricks = 0, touched = 0, tests = 0, bodies = 0, parts = e.steps; double had = matter(e);
             for (int k = 0; k < steps; k++) {

@@ -67,7 +67,8 @@ final class LabWorld implements MatterBlocks {
     @Override
     public void reread(Place to) {
         if (waits < 0 || waits-- > 0) return;
-        cells = new ua.zentix.matter.blocks.LabCells(this::full); for (var b : java.util.List.copyOf(asked)) to.brick(b.get(0), b.get(1), b.get(2), b.get(3));
+        var was = cells; cells = new ua.zentix.matter.blocks.LabCells(this::full);
+        for (var b : java.util.List.copyOf(asked)) if (!java.util.Arrays.equals(was.brick(b.get(0), b.get(1), b.get(2), b.get(3)), cells.brick(b.get(0), b.get(1), b.get(2), b.get(3)))) to.brick(b.get(0), b.get(1), b.get(2), b.get(3));
     }
 
     @Override

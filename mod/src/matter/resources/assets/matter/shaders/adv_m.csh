@@ -24,6 +24,7 @@ shared uvec4 R[N * 16];                     // matter of a cell as the volumes h
 shared float M[N * 16];                     // its air; below zero: the cell's low face is shut
 #ifdef SOLID
 shared float D[N * 16];                     // cells of air that cross its low face, positive upward
+shared float FREE[N * 16];                  // share of that face no body takes: what falls comes to lie on a body
 #endif
 shared uvec4 F[272];                        // the same through the low face of a cell, positive upward: rounded, but one number for both its sides
 shared uint far_, falls;                    // fastest crossing, thousandths of a cell; whether anything falls
@@ -57,9 +58,9 @@ uvec4 pack(vec4 a, vec4 b) { return uvec4(packHalf2x16(a.xy), packHalf2x16(a.zw)
 vec4 half0(uvec4 v) { return vec4(unpackHalf2x16(v.x), unpackHalf2x16(v.y)); }
 vec4 half1(uvec4 v) { return vec4(unpackHalf2x16(v.z), unpackHalf2x16(v.w)); }
 struct Cell { vec4 r0, r1; float m; };      // matter by the cell's air
-float cross_ = 0.;                          // speed at the low face of the cell read last
+float cross_ = 0., free_ = 1.;              // speed at the low face of the cell read last, and the share of it no body takes
 Cell cellAt(ivec3 q) {
-    vec4 u0 = uAt(q); cross_ = u0[AX]; float m = 1. + u0.w * DT;             // with the gas born in the cell
+    vec4 u0 = uAt(q); cross_ = u0[AX]; free_ = 1.; float m = 1. + u0.w * DT;             // with the gas born in the cell
     for (int a = 0; a < 3; a++) if (DONE[a] == 1) { ivec3 e = ivec3(0); e[a] = 1; m -= (uAt(q + e)[a] - u0[a]) * k[a]; }
     m = max(m, .05); Cell c = Cell(vec4(0), vec4(0), shut(q) ? -m : m);
     int b = bi; place(b, q); if (b >= 0) { ivec3 t = tex(b, q); c.r0 = texelFetch(S, t, 0) / m; c.r1 = texelFetch(S2, t, 0) / m; }
@@ -71,7 +72,7 @@ Cell ownAt(int b, ivec3 t, bool side) {
     if (DONE.x == 1) m -= (texelFetch(U, t + ivec3(1, 0, 0), 0).x - u0.x) * k.x;
     if (DONE.y == 1) m -= (texelFetch(U, t + ivec3(0, 1, 0), 0).y - u0.y) * k.y;
     if (DONE.z == 1) m -= (texelFetch(U, t + ivec3(0, 0, 1), 0).z - u0.z) * k.z;
-    cross_ = u0[AX]; m = max(m, .05); return Cell(texelFetch(S, t, 0) / m, texelFetch(S2, t, 0) / m, side || whole(b, t, texelFetch(A, t, 0))[AX] <= 0. ? -m : m);
+    vec4 a = texelFetch(A, t, 0), w = whole(b, t, a); cross_ = u0[AX]; free_ = airy(b, a, w)[AX]; m = max(m, .05); return Cell(texelFetch(S, t, 0) / m, texelFetch(S2, t, 0) / m, side || w[AX] <= 0. ? -m : m);
 }
 // A cell past the side where this level ends: the parent level's, found once for all it is asked.
 Cell overAt(ivec3 q) {
@@ -80,7 +81,7 @@ Cell overAt(ivec3 q) {
     ivec3 t = br[b].base.xyz + 1 + n; bool near = q[AX] == -1 || q[AX] == 16; ivec3 v = near ? base + q : t;      // the first row's velocities are in the apron
     vec4 u0 = texelFetch(U, v, 0); float m = 1. + u0.w * DT;
     for (int a = 0; a < 3; a++) if (DONE[a] == 1) { ivec3 e = ivec3(0); e[a] = 1; if (!near) e = up(bi, q + e) - p; m -= (texelFetch(U, v + e, 0)[a] - u0[a]) * k[a]; }
-    cross_ = u0[AX]; m = max(m, .05); return Cell(texelFetch(S, t, 0) / m, texelFetch(S2, t, 0) / m, whole(near ? bi : b, v, texelFetch(A, v, 0))[AX] <= 0. || q[AX] == 16 && apart(q) ? -m : m);
+    vec4 a = texelFetch(A, v, 0), w = whole(near ? bi : b, v, a); cross_ = u0[AX]; free_ = airy(near ? bi : b, a, w)[AX]; m = max(m, .05); return Cell(texelFetch(S, t, 0) / m, texelFetch(S2, t, 0) / m, w[AX] <= 0. || q[AX] == 16 && apart(q) ? -m : m);
 }
 int row = 0, beyond = H; ivec3 at0 = ivec3(0);
 ivec3 cellOf(int i) { ivec3 q = at0; q[AX] = i; return q; }
@@ -88,16 +89,16 @@ ivec3 cellOf(int i) { ivec3 q = at0; q[AX] = i; return q; }
 // Round a body the air of one axis may part or close by more than a cell within a step: the ways of the matter through faces side by side would cross and a
 // cell give more than it holds. The place each face's matter comes from is put back in order, half from the faces below it and half from those above, by the
 // same rule whichever brick asks. In order already, nothing changes.
-float ordered(int f, float d) {
-    float lo = -d, hi = -d, s = 0.; const int FAR = 6;
-    for (int n = 1; n <= FAR; n++) { int i = (f - n + H) * 16 + row; s += abs(M[i]); lo = max(lo, -s - D[i]); }
-    s = 0.; for (int n = 1; n <= FAR; n++) { s += abs(M[(f + n - 1 + H) * 16 + row]); hi = min(hi, s - D[(f + n + H) * 16 + row]); }
+float ordered(int f, float d, float fall) {         // of what falls so many cells a step, 0: of the air
+    d -= fall * FREE[(f + H) * 16 + row]; float lo = -d, hi = -d, s = 0.; const int FAR = 6;
+    for (int n = 1; n <= FAR; n++) { int i = (f - n + H) * 16 + row; s += abs(M[i]); lo = max(lo, -s - D[i] + fall * FREE[i]); }
+    s = 0.; for (int n = 1; n <= FAR; n++) { int i = (f + n + H) * 16 + row; s += abs(M[i - 16]); hi = min(hi, s - D[i] + fall * FREE[i]); }
     return -.5 * (lo + hi);
 }
 #endif
 void keep(int i, Cell c) { int n = (i + H) * 16 + row;
 #ifdef SOLID
-    D[n] = c.m < 0. ? 0. : clamp(cross_ * k[AX], -6., 6.);
+    D[n] = c.m < 0. ? 0. : clamp(cross_ * k[AX], -6., 6.); FREE[n] = free_;
 #endif
     float m = abs(c.m); R[n] = pack(c.r0 * m, c.r1 * m); M[n] = c.m; }
 Cell get(int i) { if (i < -beyond || i > 15 + beyond) return cellAt(cellOf(i)); int n = (i + H) * 16 + row; float m = M[n], v = 1. / abs(m); uvec4 r = R[n]; return Cell(half0(r) * v, half1(r) * v, m); }
@@ -159,8 +160,10 @@ void main() {
         n = n < beyond ? -1 - n : 16 + n - beyond; ivec3 h = cellOf(n); int nb = br[bi].nb[13 + (n < 0 ? -1 : 1) * (AX == 0 ? 1 : AX == 1 ? 3 : 9)]; Cell x;
         if (nb >= 0) { h[AX] &= 15; x = ownAt(nb, br[nb].base.xyz + 1 + h, false); } else x = overAt(h); keep(n, x); if (AX == 1 && x.r0.z + x.r1.y > 0.) atomicOr(falls, 1u); row = own; at0 = was; }
     barrier();
+    vec2 df = vec2(d) - fall; float lies = 0.;              // what falls; share of the low face where it comes to lie on a body
 #ifdef SOLID
-    if (tangled) d = ordered(i, d);
+    lies = 1. - FREE[(i + H) * 16 + row]; df = vec2(d) - fall * (1. - lies);
+    if (tangled) { if (falls != 0u) df = vec2(ordered(i, d, fall.x), ordered(i, d, fall.y)); d = ordered(i, d, 0.); }
 #endif
     vec4 f0 = vec4(0), f1 = vec4(0); int kid = -1, side = 0; ivec3 q = c; vec3 r = vec3(2);
     if (L > 0) {                                            // finer cells on one side of the face: theirs is what passes
@@ -176,7 +179,7 @@ void main() {
     } else if (!(i < 16 ? get(i).m < 0. : shut(c))) {
         flux(i, d, f0, f1);
         if (falls != 0u) {                                  // coarse dust and grains take their share of the colour down
-            vec4 a0, a1, b0, b1; flux(i, d - fall.x, a0, a1); flux(i, d - fall.y, b0, b1);
+            vec4 a0, a1, b0, b1; flux(i, df.x, a0, a1); flux(i, df.y, b0, b1);
             vec2 colour = vec2(0); float s = f0.y + f0.z + f1.y; if (abs(s) > 1e-9) colour += f1.zw * f0.y / s;
             s = a0.y + a0.z + a1.y; if (abs(s) > 1e-9) colour += a1.zw * a0.z / s;
             s = b0.y + b0.z + b1.y; if (abs(s) > 1e-9) colour += b1.zw * b1.y / s;
@@ -188,8 +191,9 @@ void main() {
     if (i == 16) return;
     if (texelFetch(A, base + c, 0).w <= 0. || !bitOf(on, blockOf(c))) { imageStore(O, base + c, vec4(0)); imageStore(O2, base + c, vec4(0)); return; }
     float m = M[(i + H) * 16 + row]; uvec4 own = R[(i + H) * 16 + row]; vec4 q1 = half0(own) + half0(F[id]) - half0(F[id + 1]), q2 = half1(own) + half1(F[id]) - half1(F[id + 1]);
-    if (AX == 1 && m < 0. && falls != 0u) {             // on the ground what falls lies down and leaves the air
-        vec2 stay = 1. - min(fall, vec2(1)), was = vec2(q1.z, q2.y); float s = q1.y + q1.z + q2.y; q1.z *= stay.x; q2.y *= stay.y;
+    if (m < 0.) lies = 1.;
+    if (AX == 1 && lies > 0. && falls != 0u) {             // on the ground what falls lies down and leaves the air
+        vec2 stay = 1. - min(fall * lies, vec2(1)), was = vec2(q1.z, q2.y); float s = q1.y + q1.z + q2.y; q1.z *= stay.x; q2.y *= stay.y;
         if (s > 1e-9) q2.zw *= max(1. - (was.x - q1.z + was.y - q2.y) / s, 0.);
     }
     if (DONE.x + DONE.y + DONE.z == 2) {

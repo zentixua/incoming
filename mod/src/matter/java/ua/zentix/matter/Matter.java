@@ -145,8 +145,7 @@ public final class Matter {
          */
         public void stop() {
             if (!live || stopping) return;
-            stopping = true; double now = around.now(0); last = pose(now, now);
-            last.vx = last.vy = last.vz = last.wx = last.wy = last.wz = 0;
+            stopping = true; double now = around.now(0); last = pose(now, now); last.still();
         }
 
         /** Whether it still stands in the air's way. */
@@ -217,7 +216,7 @@ public final class Matter {
 
     /**
      * A solid that matter does not pass: it pushes the air aside where it goes and draws it in behind. Add it in the tick its blocks go: they stand until the change is
-     * read, so its place is never open. It costs nothing where no matter is; of very many the {@link Bodies#MOST} that look largest count.
+     * read, so its place is never open. Where no matter is it costs only the question where it is; of very many the {@link Bodies#MOST} that look largest count.
      */
     public Body add(Solid solid, Solid.Motion motion) {
         Body b = new Body(solid, motion); if (none || pass.failed()) return b;
@@ -231,9 +230,9 @@ public final class Matter {
         if (bodies.isEmpty()) { engine.solids(new ArrayList<>()); return; }
         leave(b -> b.held != null && b.held.gone); List<Bodies.Held> at = new ArrayList<>(); double t = start + to;
         for (Body b : bodies) {
-            // what it did before it was made nobody knows: the past of a joiner runs without it
-            if (t < b.born) continue;
-            Solid.Pose p = b.last == null ? b.pose(t, now) : b.last.on(b.last.when);
+            // what it did before it was made nobody knows: a joiner's past runs without it; an engine behind the clock has it standing where it began, for the blocks it was are read already
+            if (t < b.born && past) continue;
+            Solid.Pose p = b.last == null ? b.pose(Math.max(t, b.born), now) : b.last.on(b.last.when); if (t < b.born) p.still();
             p.x -= originX; p.z -= originZ; p.when = to; if (!p.sound()) continue;
             if (b.held == null) b.held = new Bodies.Held(b.solid, p); else b.held.pose = p;
             if (b.stopping && Double.isNaN(b.held.stopped)) b.held.stopped = engine.end();
@@ -479,6 +478,8 @@ public final class Matter {
         }
         caught = now - start - engine.end() < 3 * STEP;
         MatterCalls.mark(null); blocks.read(); MatterCalls.mark("blocks");
+        // blocks that went since the step began may be read before its later parts: the bodies they are now stand there from then on
+        if (!past && bodies.stream().anyMatch(b -> b.held == null)) solids(now, engine.end());
         // the works of a step are shared by the frames until the next one is due; the matter moves on with its velocity meanwhile
         engine.work((now - start - engine.end() + frame) / step);
         engine.picture.since(past ? 0 : (float) Math.clamp(now - start - engine.time(), 0, 2 * step));

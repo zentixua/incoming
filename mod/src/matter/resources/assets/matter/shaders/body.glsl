@@ -9,4 +9,5 @@ vec4 whole(int b, ivec3 t, vec4 a) { if (bodied(b)) a.xyz += texelFetch(BODY, t,
 vec3 airy(int b, vec4 a, vec4 w) { return bodied(b) ? a.xyz / max(w.xyz, vec3(1e-3)) : vec3(1); }
 #else
 #define whole(b, t, a) (a)
+#define airy(b, a, w) vec3(1)
 #endif
