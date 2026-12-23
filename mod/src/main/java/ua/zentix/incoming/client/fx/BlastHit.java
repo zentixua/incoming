@@ -11,7 +11,7 @@ import ua.zentix.incoming.client.far.Sightline;
 import ua.zentix.incoming.client.nuclear.Deafness;
 import ua.zentix.incoming.client.sound.BlastSounds;
 import ua.zentix.incoming.client.sound.Outdoor;
-import ua.zentix.incoming.client.sound.SoundFilters;
+import ua.zentix.scene.sound.SoundFilters;
 import ua.zentix.incoming.nuclear.model.BlastModel;
 import ua.zentix.incoming.nuclear.model.BodySway;
 import ua.zentix.incoming.nuclear.model.HearingModel;

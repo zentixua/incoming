@@ -1,4 +1,4 @@
-package ua.zentix.incoming.sound;
+package ua.zentix.base.api.sound;
 
 /**
  * Outdoor engine sound propagation and audibility: ISO 9613-2:1996, octave bands from 63 Hz to 8 kHz.
@@ -34,7 +34,7 @@ public final class Propagation {
     public static final double[] OCTAVES = {63, 125, 250, 500, 1000, 2000, 4000, 8000};
     public static final int BANDS = OCTAVES.length;
     /** Octave A-weighting, dB (IEC 61672-1, table 3). */
-    static final double[] A_WEIGHT = {-26.2, -16.1, -8.6, -3.2, 0, 1.2, 1.0, -1.1};
+    public static final double[] A_WEIGHT = {-26.2, -16.1, -8.6, -3.2, 0, 1.2, 1.0, -1.1};
     /**
      * Octave air absorption, dB/m, humidity step {@link #HUMIDITY_STEPS} (1 %): rows are humidity 0..1, path uses nearest
      * ({@link #alpha}); within 1 % of the formula over world surface humidity (70–100 %).
@@ -42,7 +42,7 @@ public final class Propagation {
     private static final int HUMIDITY_STEPS = 100;
     private static final double[][] ALPHA = new double[HUMIDITY_STEPS + 1][BANDS];
     /** Octave background relative to total background, dB (A): equal 125 Hz–4 kHz, edges 10 dB quieter. */
-    static final double[] BACKGROUND = new double[BANDS];
+    public static final double[] BACKGROUND = new double[BANDS];
     /** ISO 9613-2 ground: G = 1 — porous (grass, forest, farmland). */
     public static final double MEADOW = 1;
     /** Ear height above ground, m (as distant blasts). */
@@ -158,7 +158,7 @@ public final class Propagation {
      *
      * @param dp ground distance, m
      */
-    static double ground(int b, double dp, double hs, double hr, double g) {
+    public static double ground(int b, double dp, double hs, double hr, double g) {
         double q = dp <= 30 * (hs + hr) ? 0 : 1 - 30 * (hs + hr) / dp;
         if (b == 0) return -1.5 - 1.5 - 3 * q;
         return region(b, hs, dp, g) + region(b, hr, dp, g) - 3 * q * (1 - g);
@@ -178,7 +178,7 @@ public final class Propagation {
     }
 
     /** Maximum path gain, dB: ground at 63 Hz (−6 dB attenuation) and A-weighting (+1.2 dB at 2 kHz). */
-    static final double MAX_GAIN = 6 + 1.2;
+    public static final double MAX_GAIN = 6 + 1.2;
 
     /** Spherical spreading, dB (eq. 7). */
     public static double divergence(double d) {
@@ -186,7 +186,7 @@ public final class Propagation {
     }
 
     /** Background in the quietest octave, dB (A). */
-    static double quietest(Weather w) {
+    public static double quietest(Weather w) {
         double min = Double.POSITIVE_INFINITY;
         for (double b : BACKGROUND) min = Math.min(min, b);
         return background(w) + min;

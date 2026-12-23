@@ -1,6 +1,6 @@
 package ua.zentix.incoming.client.sound;
 
-import ua.zentix.incoming.sound.Propagation;
+import ua.zentix.base.api.sound.Propagation;
 
 /**
  * How a distant blast reaches an outdoor ear — ISO 9613-2 in two bands, without Minecraft (covered by unit tests).

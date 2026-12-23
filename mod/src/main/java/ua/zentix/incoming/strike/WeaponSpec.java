@@ -17,7 +17,7 @@ import ua.zentix.incoming.guidance.FlightController;
 import ua.zentix.incoming.registry.ModEntities;
 import ua.zentix.incoming.registry.ModItems;
 import ua.zentix.incoming.sound.Noise;
-import ua.zentix.incoming.sound.Propagation;
+import ua.zentix.base.api.sound.Propagation;
 import ua.zentix.incoming.sound.Spectra;
 import ua.zentix.base.api.Air;
 import ua.zentix.base.api.StandardAtmosphere;

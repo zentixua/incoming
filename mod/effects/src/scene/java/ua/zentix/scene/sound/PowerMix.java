@@ -1,4 +1,4 @@
-package ua.zentix.incoming.client.sound;
+package ua.zentix.scene.sound;
 
 /**
  * Several incoherent sources played as one bus (without Minecraft, covered by a unit test): their real power at the
@@ -10,11 +10,11 @@ package ua.zentix.incoming.client.sound;
  * ({@code factor}: partial masking {@link Loudness#fade}, a barrier's gain, a recording's share of its part). The sum
  * weighs the factors by power: one source plays exactly as the law maps it alone, {@code map(L)·factor}.
  */
-final class PowerMix {
+public final class PowerMix {
     /** Σ open-path power (relative units, 10<sup>L/10</sup>) and Σ the same × factor². */
     private double power, weighted;
 
-    void clear() {
+    public void clear() {
         power = 0;
         weighted = 0;
     }
@@ -23,7 +23,7 @@ final class PowerMix {
      * Source with ear A-level {@code level}, dBA, and post-mapping factor {@code factor}: returns its weight (power ×
      * factor²) to read its share with ({@link #gain(Loudness.Law, double)}).
      */
-    double add(double level, double factor) {
+    public double add(double level, double factor) {
         if (!(level > Double.NEGATIVE_INFINITY)) return 0;
         double p = Math.pow(10, level / 10);
         power += p;
@@ -33,17 +33,17 @@ final class PowerMix {
     }
 
     /** Summed open-path A-level, dBA ({@link Double#NEGATIVE_INFINITY} — empty). */
-    double level() {
+    public double level() {
         return power > 0 ? 10 * Math.log10(power) : Double.NEGATIVE_INFINITY;
     }
 
     /** Game gain of the whole bus under {@code law}, relative to {@link Loudness#ENGINE_LUFS}: at most its ceiling. */
-    double gain(Loudness.Law law) {
+    public double gain(Loudness.Law law) {
         return gain(law, weighted);
     }
 
     /** Game gain of a member of weight {@code w} ({@link #add}) under {@code law}: its power share of the bus. */
-    double gain(Loudness.Law law, double w) {
+    public double gain(Loudness.Law law, double w) {
         return power > 0 && w > 0 ? law.map(level()) * Math.sqrt(w / power) : 0;
     }
 }

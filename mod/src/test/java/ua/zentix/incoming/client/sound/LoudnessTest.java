@@ -1,11 +1,12 @@
 package ua.zentix.incoming.client.sound;
 
 import org.junit.jupiter.api.Test;
+import ua.zentix.scene.sound.Loudness;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.sound.Noise;
-import ua.zentix.incoming.sound.Propagation;
+import ua.zentix.base.api.sound.Propagation;
 import ua.zentix.incoming.sound.Spectra;
-import ua.zentix.incoming.sound.Spectrum;
+import ua.zentix.base.api.sound.Spectrum;
 import ua.zentix.incoming.strike.WeaponType;
 
 import java.io.IOException;
@@ -33,7 +34,7 @@ class LoudnessTest {
         assertEquals(constant(script, "MOTOR_LUFS"), Loudness.MOTOR_LUFS, 1e-9);
         Matcher m = Pattern.compile("(?m)^ROCKET_LAUNCH_LUFS = MOTOR_LUFS - ([\\d.]+)").matcher(script);
         assertTrue(m.find(), "ROCKET_LAUNCH_LUFS to build_sounds.py");
-        assertEquals(Loudness.MOTOR_LUFS - Double.parseDouble(m.group(1)), Loudness.ROCKET_LAUNCH_LUFS, 1e-9);
+        assertEquals(Loudness.MOTOR_LUFS - Double.parseDouble(m.group(1)), EngineSound.ROCKET_LAUNCH_LUFS, 1e-9);
         // ceiling - close-up view of the explosion with 1 psi: there is nothing louder in the game
         assertEquals(BlastMix.NEAR_LUFS, Loudness.CEILING_LUFS, 1e-9);
     }
@@ -138,15 +139,15 @@ class LoudnessTest {
     void nuclearLawKeepsItsNumbers() {
         for (Sources.Source s : List.of(Sources.NUKE_ALARM, Sources.NUKE_COLLAPSE, Sources.RUIN_DEBRIS, Sources.NUKE_LAUNCH,
                 Sources.RUIN_GLASS, Sources.RUIN_CLATTER, Sources.NUKE_FIRE)) {
-            assertEquals(Loudness.Law.NUCLEAR, s.law(), s.toString());
+            assertEquals(Loudness.Law.HALF, s.law(), s.toString());
         }
-        assertEquals(Loudness.Law.NUCLEAR, ua.zentix.incoming.client.ClientWeaponSpec.of(WeaponType.NUKE).loudness());
-        assertEquals(-19, Loudness.Law.NUCLEAR.ceilingLufs(), 1e-12);
+        assertEquals(Loudness.Law.HALF, ua.zentix.incoming.client.ClientWeaponSpec.of(WeaponType.NUKE).loudness());
+        assertEquals(-19, Loudness.Law.HALF.ceilingLufs(), 1e-12);
         for (double level = 100; level < 180; level += 5) {
             double fixed = Math.min(1, Math.pow(10, (level - 126.0412) / 40));
-            assertEquals(fixed, Loudness.Law.NUCLEAR.gain(level, BIG[0]), 1e-5, level + " dBA");
+            assertEquals(fixed, Loudness.Law.HALF.gain(level, BIG[0]), 1e-5, level + " dBA");
             assertEquals(Math.min(1, fixed * Loudness.fileGain(Spectra.NUKE_LAUNCH_LUFS)),
-                    Loudness.volume(Loudness.Law.NUCLEAR.gain(level, BIG[0]), Spectra.NUKE_LAUNCH_LUFS), 1e-5);
+                    Loudness.volume(Loudness.Law.HALF.gain(level, BIG[0]), Spectra.NUKE_LAUNCH_LUFS), 1e-5);
         }
     }
 }

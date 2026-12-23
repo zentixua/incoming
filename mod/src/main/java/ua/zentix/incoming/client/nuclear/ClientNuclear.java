@@ -12,7 +12,7 @@ import ua.zentix.incoming.client.far.GroundChanges;
 import ua.zentix.incoming.client.far.Sightline;
 import ua.zentix.incoming.client.fx.CameraShake;
 import ua.zentix.incoming.client.replay.Replay;
-import ua.zentix.incoming.client.sound.SoundFilters;
+import ua.zentix.scene.sound.SoundFilters;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.NuclearStrikes;
 import ua.zentix.incoming.nuclear.Detonation;
@@ -815,7 +815,6 @@ public final class ClientNuclear {
         NukeFlash.tick();
         Deafness.tick(level);
         NukePall.tick(level, eye, heights);
-        SoundFilters.loops();
         Geiger.tick();
         // after every clock moved: a reader keeping a value for the tick reads it again from here on
         ticks++;

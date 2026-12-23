@@ -1,9 +1,10 @@
 package ua.zentix.incoming.client.sound;
 
 import org.junit.jupiter.api.Test;
-import ua.zentix.incoming.sound.Propagation;
+import ua.zentix.scene.sound.Loudness;
+import ua.zentix.base.api.sound.Propagation;
 import ua.zentix.incoming.sound.Spectra;
-import ua.zentix.incoming.sound.Spectrum;
+import ua.zentix.base.api.sound.Spectrum;
 
 import java.util.Random;
 
@@ -73,11 +74,11 @@ class FireRoarTest {
         assertTrue(one(100, 1e8) - one(200, 1e8) > 6 - 0.2, "spread: −6 dB for doubling and air");
         FireRoar roar = new FireRoar();
         roar.finish(FIRE, NIGHT);
-        for (int q = 0; q < FireRoar.QUADRANTS; q++) assertEquals(0, roar.volume(q, Spectra.NUKE_FIRE_LUFS, Loudness.Law.NUCLEAR));
+        for (int q = 0; q < FireRoar.QUADRANTS; q++) assertEquals(0, roar.volume(q, Spectra.NUKE_FIRE_LUFS, Loudness.Law.HALF));
         roar.clear();
         for (int q = 0; q < 4; q++) roar.add(500 * Math.cos(q * Math.PI / 2), 0, 500 * Math.sin(q * Math.PI / 2), 1e8);
         roar.finish(FIRE, NIGHT);
-        for (int q = 0; q < FireRoar.QUADRANTS; q++) assertTrue(roar.volume(q, Spectra.NUKE_FIRE_LUFS, Loudness.Law.NUCLEAR) > 0, "quarter " + q);
+        for (int q = 0; q < FireRoar.QUADRANTS; q++) assertTrue(roar.volume(q, Spectra.NUKE_FIRE_LUFS, Loudness.Law.HALF) > 0, "quarter " + q);
     }
 
     /** A-level of one source {@code watts} in the east in {@code d} m. */

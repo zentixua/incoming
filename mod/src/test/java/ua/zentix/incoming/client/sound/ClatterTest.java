@@ -2,9 +2,9 @@ package ua.zentix.incoming.client.sound;
 
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.sound.Noise;
-import ua.zentix.incoming.sound.Propagation;
+import ua.zentix.base.api.sound.Propagation;
 import ua.zentix.incoming.sound.Spectra;
-import ua.zentix.incoming.sound.Spectrum;
+import ua.zentix.base.api.sound.Spectrum;
 
 import java.util.ArrayList;
 import java.util.List;

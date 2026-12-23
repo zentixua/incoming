@@ -8,7 +8,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.IncomingConfig;
-import ua.zentix.incoming.client.sound.SoundFilters;
+import ua.zentix.scene.sound.SoundFilters;
 import ua.zentix.incoming.nuclear.model.HearingModel;
 import ua.zentix.incoming.registry.ModSounds;
 
@@ -27,7 +27,7 @@ import java.util.WeakHashMap;
 /**
  * Player hearing after a nuclear or conventional blast wave (DESIGN-nuke §5, laws in {@link HearingModel}): threshold
  * shift from audible energy at the ear, recovery on the ear's recovery clock (one hour — 1000 ticks), eardrum rupture. All game sounds are muffled by an OpenAL EFX
- * low-pass filter ({@link ua.zentix.incoming.client.sound.SoundFilters}; own sources —
+ * low-pass filter ({@link ua.zentix.scene.sound.SoundFilters}; own sources —
  * {@link ua.zentix.incoming.client.sound.OwnSources}): lows lose volume through cochlear and conductive loss, highs lose
  * the high–low difference on top of that. Ears ring faintly for seconds to tens of seconds after a close blast
  * ({@link HearingModel#ringingAfter}).
@@ -333,7 +333,7 @@ public final class Deafness {
             target = 0;
         }
 
-        /** Whether it is playing (like {@link ua.zentix.incoming.client.sound.AmbientLoop#playing}). */
+        /** Whether it is playing (like {@link ua.zentix.scene.sound.AmbientLoop#playing}). */
         boolean playing() {
             return !isStopped() && Minecraft.getInstance().getSoundManager().soundEngine.instanceToChannel.containsKey(this);
         }

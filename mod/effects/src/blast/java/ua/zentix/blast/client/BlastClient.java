@@ -151,18 +151,10 @@ public final class BlastClient {
         double far = Math.clamp((away - 60) / 400, 0, 1), crack = wet ? .15 : 1 / (1 + Math.pow(1500 / peak, 1.5));
         // half the decibels of the pressure: full at 10 kPa, the ear hears no louder
         double loud = Math.min(1, Math.sqrt(peak / 1e4));
-        // the scene lowers a voice by distance too: undone here, the pressure knows it already
-        double fades = Math.pow(1 - Math.min(.98, away / reach), 2);
-        play(NEAR, at, reach, (1 - far) * crack * loud / fades, pitch);
-        play(MID, at, reach, (1 - far) * (1 - crack) * loud / fades, pitch);
-        play(FAR, at, reach, far * loud * 1.5 / fades, pitch);
-        play(LOW, at, reach, loud * Math.min(1, peak / 2e3) / fades, pitch);
         double comes = away / Shock.SOUND;
-        LATER.add(new Later(Minecraft.getInstance().level.getGameTime() + Math.round(comes * 20), Math.min(1, Math.sqrt(peak / 6e4)), Math.min(1, Math.max(0, Math.log10(peak / 3e3)) / 1.5), at, peak, seed));
-    }
-
-    private static void play(SoundEvent sound, Vec3 at, double reach, double volume, float pitch) {
-        if (volume > .02) Scene.sound(sound, at, reach, (float) volume, pitch, 0);
+        if (away <= reach) Scene.sound(List.of(new Scene.Take(NEAR, (1 - far) * crack * loud, pitch, true), new Scene.Take(MID, (1 - far) * (1 - crack) * loud, pitch, true),
+                new Scene.Take(FAR, far * loud * 1.5, pitch, true), new Scene.Take(LOW, loud * Math.min(1, peak / 2e3), pitch, false)), at, comes);
+        LATER.add(new Later(Minecraft.getInstance().level.getGameTime() + (long) Math.ceil(comes * 20), Math.min(1, Math.sqrt(peak / 6e4)), Math.min(1, Math.max(0, Math.log10(peak / 3e3)) / 1.5), at, peak, seed));
     }
 
     /** The push and the blow on the ears come with the wave. */
