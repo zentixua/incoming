@@ -51,7 +51,8 @@ list: `SandboxCommand`.
 - `real <weapon> [deck|concrete <m> | paved | sealed | on <block>]`: a real warhead explosion (`Warheads.detonate`) on untouched
   ground each time (320-block +X steps; other effects return to the original point). `deck`: bridge centre, a stone
   deck this many metres above a water channel along X, slab breach; `concrete` the same in concrete; `paved` a metre of
-  black concrete on the ground; `sealed` a closed 9×9×4 m room (2 m concrete walls, 8 m stone roof) built 20 ticks
+  black concrete on the ground; `street` the blocks of `town` with lamp posts; `substation` a working one 2 m
+  away, whose oil then burns; `sealed` a closed 9×9×4 m room (2 m concrete walls, 8 m stone roof) built 20 ticks
   before the charge (camera inside: `--cam '3 1.6 0 0'`); `on` that
   block ±48 m round the point, 6 deep.
 - `town [n]` / `field [n]`: a town block or grass with white/black concrete marker pairs along the street, faces
@@ -86,6 +87,8 @@ list: `SandboxCommand`.
 - `later <s>|now <x0> <y0> <z0> <x1> <y1> <z1> <block>`: the server fills a box at that effect second, or at once: a wall
   that opens, a pit dug under standing dust. Coordinates from the point, y 0 the first block above ground, within ±64,
   at most 4096 blocks; `later off` disarms and restores what it replaced.
+- `film <name> <fps> <from s> <to s>`: the next effect as `fx/out/<name>/clip.mp4`, each frame at its exact second (`FrameClock`): client and server go frame by
+  frame, sky clouds start the same. `walk <m/s> [from s] [until s]`: the camera goes straight ahead. Start with `--exact`, or a compositor shrinks the window.
 - `rejoin seek|join <s>`: the effect as a replay seek or a player joining at that second sees it.
 - The hard smoke scenes in one run, each frame at the same second for every branch: `tools/matter_scenes/` (README).
 - `arrival [count] [flash]`: a client-only 12-second terminal sequence (1–128 heads), warning and authoritative
