@@ -124,7 +124,7 @@ vec4 fireFrames(vec2 uv, vec2 dx, vec2 dy, float m, vec4 sheet, vec4 flowSheet, 
 // Cover of a ball of which `share` is left as it melts into the smoke (a: the frame's cover, light: its fire): the frame's own soot goes before its fire. The matter engine holds that soot, in
 // the shape it has by now; fading with the fire it stood outside the cloud as a dark film on the sky
 float ballCover(float a, float light, float share) {
-    return mix(min(light, a), a, share);
+    return mix(min(light, a), a, share * share * share);     // a film of soot over the sky is seen longer than it is worth (presentation)
 }
 
 // Smoke and dust particles (FxQuads.softTexels): a texel larger than a screen pixel is sampled smoothly — from one pixel

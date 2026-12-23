@@ -41,6 +41,8 @@ class LayerPartsTest {
         // fireball: body is fire, eye glare and veil are glare
         expect(EnumSet.of(FxQuads.Part.FIRE, FxQuads.Part.GLARE), () -> sprites.shaped(0, 5, -120, 6, FxAtlas.fireballAt(5, false), 7, 0, 3, 1, view.pixel(),
                 1, 0.7f, 0.3f, 1, 1, 1, 1, 2, light));
+        // a fire far away: baked flames, not a disc; a point is a disc still
+        expect(EnumSet.of(FxQuads.Part.FIRE, FxQuads.Part.GLARE), () -> sprites.flame(0, 0, -120, 6, 5, 3, 3, 1, view.pixel(), 1, 0.6f, 0.2f, 1, 0.7, 3.4, light));
         expect(EnumSet.of(FxQuads.Part.OTHER), () -> sprites.disc(-5, 3, -300, 1, 0.2f, 0.2f, 0.2f, 1));
     }
 
