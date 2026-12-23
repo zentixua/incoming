@@ -19,7 +19,8 @@ import ua.zentix.fire.Fires;
 /**
  * The game loop's cost of big fires, at its usual twenty ticks a second on a dedicated server with a flat world ({@code level-type=flat}
  * in {@code run/server/server.properties}): {@code LAB_FIRES=wood ./gradlew runPartsServer} burns 200 by 200
- * blocks of trees and grass, {@code LAB_FIRES=town} drops a hundred charges of 50 kg on a hundred wooden houses. Prints a line a minute and stops after ten.
+ * blocks of trees and grass, {@code LAB_FIRES=town} drops a hundred charges of 50 kg on a hundred wooden houses,
+ * {@code LAB_FIRES=houses} lights each of them at one end. Prints a line a minute and stops after ten.
  */
 @Mod(Base.ID)
 public final class FireBench {
@@ -41,13 +42,15 @@ public final class FireBench {
 
     private static BlockPos ground(ServerLevel l) {
         // each on ground of its own, for the world stays from run to run
-        return new BlockPos(KIND.equals("town") ? 1600 : 0, l.getMinBuildHeight() + 4, 0);
+        return new BlockPos(KIND.equals("town") ? 1600 : KIND.equals("houses") ? 3200 : 0, l.getMinBuildHeight() + 4, 0);
     }
 
     private void act(ServerLevel l, int t) {
         BlockPos o = ground(l);
         if (KIND.equals("wood")) {
             if (t == 0) for (BlockPos p : BlockPos.betweenClosed(o.offset(0, 0, 80), o.offset(6, 9, 120))) if (!l.getBlockState(p).isAir()) Fires.light(l, p.immutable(), FireScene.cause());
+        } else if (KIND.equals("houses")) {
+            if (t == 0) for (int i = 0; i < 100; i++) for (int z = 0; z < FireScene.WIDE; z++) Fires.light(l, o.offset(i % 10 * 20, 0, i / 10 * 20 + z), FireScene.cause());
         } else if (t % 2 == 0 && t / 2 < STRIKES) {
             int i = t / 2;
             Vec3 at = Vec3.atLowerCornerOf(o.offset(i % 10 * 20 + 3, FireScene.HIGH - 1, i / 10 * 20)).add(rnd.nextDouble(5), 0, .5);
@@ -82,7 +85,7 @@ public final class FireBench {
             l.getChunk((o.getX() >> 4) + x, z);
         }
         if (tick >= 20 && tick < 60 && KIND.equals("wood")) wood(l, o, (tick - 20) * 5, rnd);
-        if (tick >= 20 && tick < 120 && KIND.equals("town")) new FireScene().build(l, o.offset((tick - 20) % 10 * 20, 0, (tick - 20) / 10 * 20));
+        if (tick >= 20 && tick < 120 && !KIND.equals("wood")) new FireScene().build(l, o.offset((tick - 20) % 10 * 20, 0, (tick - 20) / 10 * 20));
         if (tick == START - 1) before = left(l);
         int t = tick++ - START;
         if (t < 0) return;
