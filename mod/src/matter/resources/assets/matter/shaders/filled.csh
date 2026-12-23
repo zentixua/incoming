@@ -1,4 +1,5 @@
 #include common
+#include live
 // Blocks came to stand in air: the matter of the cells they fill goes to the nearest open one, at most DEEP away, of two as near the one its air flows to; no
 // way leads through a wall that stood before, for such cells hold nothing. WHAT 0: finds the ways; 1: the open cells take it; 2: it is gone from the
 // filled ones, and no air moves through a face that is shut now.
@@ -12,6 +13,8 @@ layout(binding = 2) uniform sampler3D W;        // side (0..5: low and high of x
 uniform int WHAT;
 const int DEEP = 4;
 bool filled(ivec3 t) { return texelFetch(A, t, 0).w <= 0. && (any(notEqual(imageLoad(M, t), vec4(0))) || any(notEqual(imageLoad(N, t), vec4(0)))); }
+// Finer bricks hold this place: what is here is their mean, and they give theirs themselves.
+bool finer(int b, ivec3 q) { int L = br[b].org.w; if (L == 0) return false; ivec3 o = q >> 3; if (RAT[L - 1].y < 1.5) o.y = 0; return br[b].child[o.x + 2 * o.y + 4 * o.z] >= 0; }
 void main() {
     if (WHAT == 2) {                        // the brick with its apron, which its record of the blocks covers
         int g = int(gl_WorkGroupID.x), b = list[OFS + g / 27]; g %= 27; ivec3 q = ivec3(gl_LocalInvocationID) + 8 * ivec3(g % 3, g / 3 % 3, g / 9) - 1; if (any(greaterThan(q, ivec3(16)))) return;
@@ -22,13 +25,13 @@ void main() {
     int bi = list[OFS + int(gl_WorkGroupID.x >> 3)]; ivec3 c = ivec3(gl_LocalInvocationID) + 8 * oct(int(gl_WorkGroupID.x & 7u)), t = tex(bi, c);
     if (WHAT == 0) {
         float way = 0., ahead = 0.; int least = DEEP + 1;
-        if (filled(t)) {
+        if (filled(t) && !finer(bi, c)) {
             vec3 u = imageLoad(V, t).xyz;
             for (int s = 0; s < 6; s++) {
                 int a = s >> 1, sign_ = (s & 1) * 2 - 1; ivec3 e = ivec3(0); e[a] = sign_; int b = bi; ivec3 q = c;
                 for (int j = 1; j <= min(least, DEEP); j++) {
                     q += e; if (!find(b, q)) break;
-                    ivec3 x = tex(b, q); if (filled(x)) continue; if (texelFetch(A, x, 0).w <= 0.) break;
+                    ivec3 x = tex(b, q); if (filled(x)) continue; if (texelFetch(A, x, 0).w <= 0. || finer(b, q)) break;
                     float f = float(sign_) * u[a]; if (j < least || f > ahead) { least = j; ahead = f; way = float(s + 6 * (j - 1) + 1); }
                     break;
                 }
@@ -46,5 +49,5 @@ void main() {
             if (int(texelFetch(W, x, 0).x + .5) == s + 6 * (j - 1) + 1) { m += imageLoad(M, x); n += imageLoad(N, x); }
         }
     }
-    if (any(notEqual(m, vec4(0))) || any(notEqual(n, vec4(0)))) { imageStore(M, t, imageLoad(M, t) + m); imageStore(N, t, imageLoad(N, t) + n); }
+    if (any(notEqual(m, vec4(0))) || any(notEqual(n, vec4(0)))) { imageStore(M, t, imageLoad(M, t) + m); imageStore(N, t, imageLoad(N, t) + n); int k = blockOf(c); atomicOr(live[bi].hold[k >> 5], 1u << (k & 31)); }
 }

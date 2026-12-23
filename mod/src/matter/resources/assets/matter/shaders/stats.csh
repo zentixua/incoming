@@ -9,6 +9,7 @@ layout(binding = 2) uniform sampler3D S;
 layout(binding = 4) uniform sampler3D S2;
 struct Stat { uint tau, stir, sides, fine, sum[4], div, speed, x0, x1; };
 layout(std430, binding = 3) buffer Stats { Stat st[]; };
+uniform float NEXT;                     // length of the step this air will carry the matter, s
 uniform float FALL;      // of thrown grains, m/s
 uniform vec4 EPS;       // optical depth of a cell that counts, heat that counts, cells of margin
 shared uint gT, gS, gD, gF, gV, gW, gQ[4], gH, gH4, gX;
@@ -35,7 +36,7 @@ void main() {
             float drops = 0.;      // mist over its neighbours' mean
             if (s2.x > 0.) drops = s2.x - (texelFetch(S2, t + X, 0).x + texelFetch(S2, t - X, 0).x + texelFetch(S2, t + Y, 0).x + texelFetch(S2, t - Y, 0).x + texelFetch(S2, t + Z, 0).x + texelFetch(S2, t - Z, 0).x) / 6.;
             if (d > 1e-5 || abs(s.w) > .002) { holds = true; vec3 way = abs(u.xyz) * DT / h; if (max(way.x, max(way.y + FALL * DT / h.y, way.z)) > 2.9) fast = true;
-                if (dot(max((u1 - u.xyz) / h, 0.), vec3(DT)) > .5) tears = true; }
+                if (dot(max((u1 - u.xyz) / h, 0.), vec3(NEXT)) > .5) tears = true; }
             lT = max(lT, uint(min(d * 1e5, 4e9))); lS = max(lS, uint(min(abs(s.w) * 1e4, 4e9))); lF = max(lF, uint(min(abs(dot(s.xyz - m.xyz, vec3(1)) + drops) * h.x * 1e5, 4e9)));
             if (d > EPS.x || abs(s.w) > EPS.y) {
                 vec3 v = u.xyz * DT / h, lo = vec3(EPS.z) - 2. * min(v, 0.), hi = vec3(EPS.z) + 2. * max(v, 0.);

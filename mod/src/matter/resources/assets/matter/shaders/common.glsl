@@ -33,6 +33,8 @@ vec3 mean(vec3 p) { return vec3(WIND.x, 0., WIND.z) * pow(clamp(p.y - WIND.y, .5
 // The world's wind at p for cells of h metres.
 vec3 wind(vec3 p, float h) { vec3 change; return mean(p) + gust(p, h, change); }
 // Some air of the brick has a shut face over it (Brick.under): it may have no way out.
+// Flags of a brick (Brick.flags): 1 walls, 2 a body, 4 air under a shut face. Whoever asks for one leaves the others out.
+bool walled(int b) { return (br[b].base.w & 3) != 0; }
 bool roofed(int b) { return (br[b].base.w & 4) != 0; }
 ivec3 oct(int o) { return ivec3(o & 1, (o >> 1) & 1, o >> 2); }
 int nbi(ivec3 o) { return o.x + 1 + 3 * (o.y + 1) + 9 * (o.z + 1); }

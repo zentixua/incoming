@@ -82,8 +82,8 @@ public final class MatterEngine {
     /** Which blocks of the bricks have anything to carry ({@code live.glsl}). */
     final int live;
     private final Touch touch;
-    /** Of a new brick: every block has matter that goes any way. */
-    private static final int[] ALL = {-1, -1, 1, 1, 0, 0, 0, 0};
+    /** Of a new brick: every block has matter that goes any way, through air that may be torn. */
+    private static final int[] ALL = {-1, -1, 3, 1, 0, 0, 0, 0};
     final MatterStream stream = new MatterStream();
     private final Waves waves = new Waves(stream);
     final int[] offset = new int[MatterGrid.LEVELS], count = new int[MatterGrid.LEVELS];
@@ -109,6 +109,9 @@ public final class MatterEngine {
     /** Fastest air of the last reading in bricks without a moving solid, m/s; the most it may be in those with one; readings in which it was held at that. */
     private double free; private float limit; public int bounded;
     /** The net that sees the flow run away, and what it says until that is logged. */
+    private double driven = Double.NEGATIVE_INFINITY;
+    /** So long after a violent source its air may still be fast, s. */
+    private static final double CALMS = .15;
     final Runaway runaway = new Runaway(); String fault;
     /** Highest finest-level brick with matter, for checks. */
     public float top;
@@ -369,7 +372,7 @@ public final class MatterEngine {
         if (!owed.isEmpty()) { owed.addAll(now); now = owed; owed = new ArrayList<>(); }      // the oldest first
         MatterCalls.mark(null); now = now.stream().map(r -> r.roofed() ? r : r.fitted(blocks, MatterGrid.ACROSS[levelFor(r)], dt, law.windX, law.windZ)).toList(); MatterCalls.mark("fitted");
         double[] parts = new double[now.size()];
-        for (int i = 0; i < parts.length; i++) hard = Math.max(hard, parts[i] = parts(now.get(i), dt));
+        for (int i = 0; i < parts.length; i++) { hard = Math.max(hard, parts[i] = parts(now.get(i), dt)); if (parts[i] > 1) driven = end + CALMS; }
         hard = Math.max(hard, bodies.parts(grid, time, dt));
         int n = (int) Math.clamp(Math.ceil(hard), 1, Math.clamp(WORK / Math.max(grid.slots - grid.freeSlots(), 1), 1, PARTS));
         List<Release> given = share(now, parts, n, owed); float d = dt / n;
@@ -382,7 +385,7 @@ public final class MatterEngine {
             for (int k = 1; k < 3; k++) { int pass = k; add(.11, () -> transport(pass)); }
             add(.1, () -> give(d));
             work.add(new Work(.16, () -> { if (total > 0) { show(); picture.carry(d, waves); } steps++; time += d; gusts.pass(d, law.windX, law.windZ); }));       // the light that follows counts here
-            add(.15, () -> velocity(next)); add(.17, this::pressure); add(.06, () -> { average(u, 1); aprons(u, LAST); measure(); });
+            add(.15, () -> velocity(next)); add(.17, this::pressure); add(.06, () -> { average(u, 1); aprons(u, LAST); measure(next); });
         }
         taken = planned = 0; for (Work w : work) planned += w.share;
     }
@@ -740,12 +743,12 @@ public final class MatterEngine {
     private void send(int buffer, int[] data, int n) { if (n == 0) return; stream.room(4 * n).asIntBuffer().put(data, 0, n); stream.to(buffer, 0, 0, 4 * n); }
 
     /** Asks the GPU for the facts the allocator needs; the answer is taken when it is ready, never waited for. */
-    private void measure() {
+    private void measure(float next) {
         // the step after needs what the pass finds even when nobody waits for its answer
         boolean ask = readings.size() <= 4; GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, found);
         GL43C.glClearBufferData(GL43C.GL_SHADER_STORAGE_BUFFER, GL30C.GL_R32UI, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (ByteBuffer) null);
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, found);
-        MatterGl.Program stats = now(this.stats); stats.use(); if (bodies.on()) stats.f("LIMIT", limit); stats.f("FALL", law.drop); stats.f4("EPS", law.faint, law.tepid, 2, 0); MatterGl.read(0, u); MatterGl.read(2, m); MatterGl.read(4, n); over(stats, 8);
+        MatterGl.Program stats = now(this.stats); stats.use(); stats.f("NEXT", next); if (bodies.on()) stats.f("LIMIT", limit); stats.f("FALL", law.drop); stats.f4("EPS", law.faint, law.tepid, 2, 0); MatterGl.read(0, u); MatterGl.read(2, m); MatterGl.read(4, n); over(stats, 8);
         org.lwjgl.opengl.GL42C.glMemoryBarrier(org.lwjgl.opengl.GL42C.GL_BUFFER_UPDATE_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
         if (!ask) return;
         readings.add(new Reading(stream.ask(found, answer.capacity()), grid.at.clone(), time)); MatterCalls.mark("ask");
@@ -847,7 +850,7 @@ public final class MatterEngine {
             if (b.full || b.idle > 5 || b.smooth > (grid.freeSlots() < grid.slots / 5 ? 4 : 20) && b.level < MatterGrid.LEVELS - 1) gone.add(b);
         }
         if (held && bodies.on()) bounded++;
-        String line = runaway.of(read, totals[0], given, topSpeed, worstDivergence, broken); if (line != null) fault = line;
+        String line = runaway.of(read, read < driven, totals[0], given, topSpeed, worstDivergence, broken); if (line != null) fault = line;
         height /= Math.max(totals[0] + totals[1], 1e-9);
         Collections.reverse(gone);  // finest first
         for (Brick b : gone) if (grid.at[b.slot] == b && grid.loose(b)) grid.drop(b);
