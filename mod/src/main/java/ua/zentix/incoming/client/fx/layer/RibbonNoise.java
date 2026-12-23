@@ -110,10 +110,15 @@ public final class RibbonNoise {
      * moved a node by 0.8σ between neighbouring τ₀ codes (a fading trail's end popped).
      */
     public static double endAt(int k, double tau) {
-        double e = edge(tau);
-        if (k <= 0) return 0;
+        double e = edge(tau), x = 0;
         if (k >= END_PIECES) return e;
-        double prev = endAt(k - 1, tau), target = END_DEPTHS[k - 1], gap = END_GAP * (e - prev) / (END_PIECES - k + 1);
+        for (int i = 1; i <= k; i++) x = node(i, tau, e, x);
+        return x;
+    }
+
+    /** {@link #endAt} of inner node k, the edge at e and the node before it at prev. */
+    private static double node(int k, double tau, double e, double prev) {
+        double target = END_DEPTHS[k - 1], gap = END_GAP * (e - prev) / (END_PIECES - k + 1);
         double x = tau > target ? Math.sqrt(2 * Math.log(tau / target)) : 0;
         return Math.clamp(x, prev + gap, e - (END_PIECES - k) * gap);
     }
@@ -130,9 +135,27 @@ public final class RibbonNoise {
      * √(π/2), the Gaussian's, up to a fifth more for a deep tube's core (τ₀ 200: 1.48).
      */
     public static double endMatter(double tau) {
-        double sum = 0;
-        for (int k = 0; k < END_PIECES; k++) sum += 0.5 * (endShare(k, tau) + endShare(k + 1, tau)) * (endAt(k + 1, tau) - endAt(k, tau));
+        double e = edge(tau), sum = 0, x = 0, share = 1;
+        for (int k = 1; k <= END_PIECES; k++) {
+            double next = k < END_PIECES ? node(k, tau, e, x) : e, left = k < END_PIECES ? Math.exp(-0.5 * next * next) : 0;
+            sum += 0.5 * (share + left) * (next - x);
+            x = next;
+            share = left;
+        }
         return sum;
+    }
+
+    /** Every node of an end at once ({@link #endAt}, {@link #endShare}), {@link #END_PIECES} + 1 of each. */
+    public static void end(double tau, double[] at, double[] share) {
+        double e = edge(tau);
+        at[0] = 0;
+        share[0] = 1;
+        for (int k = 1; k < END_PIECES; k++) {
+            at[k] = node(k, tau, e, at[k - 1]);
+            share[k] = Math.exp(-0.5 * at[k] * at[k]);
+        }
+        at[END_PIECES] = e;
+        share[END_PIECES] = 0;
     }
 
     /** Noise level of a trail {@code width} m wide, as a share of the top level, 0…1 (log of width/{@link #LENGTH} in {@link #STEP}s). */
