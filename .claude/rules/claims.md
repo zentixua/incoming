@@ -25,7 +25,7 @@ paths:
 
 ## Writers (covered unless excluded)
 - Conventional: charge blocks and fire, `CraterJob.digColumn`, `Shatter.nextPortion`, `Craters.light`,
-  `FuelFires.pour`, `FragmentStrike.applyBlocks`, `BunkerBusterEntity.carve`, `Warheads.BunkerBlast`, `StrikeCollapse`
+  fires (`Fires`, asked for the owner), `FragmentStrike.applyBlocks`, `BunkerBusterEntity.carve`, `Warheads.BunkerBlast`, `StrikeCollapse`
   (bearing and landing; live rubble `disableDrop` where its rest is refused), `DebrisEntity.place`.
 - Nuclear: `FlashScorch.place`, `FlashShadows.flush`, ruins `ScarQueue.claimed` (denied → `RuinPlan.EMPTY`, which also
   puts out layer fire), `ScarQueue.placeLog`, `CraterJob.dig`, LOD copies by stored denial (`NuclearPrep.arrivedPlan`,

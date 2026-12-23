@@ -488,7 +488,7 @@ public final class BlastEffects {
                 return true;
             }
             if (t == 1) ejecta(level, model);
-            // fuel not consumed by the fireball burns in the crater as Minecraft block fire (server, `FuelFires`): its smoke and sound
+            // fuel not consumed by the fireball burns in the crater as Minecraft block fire (the fires library): its smoke and sound
             // arrive in a packet with those blocks (`fuelFire`)
             crater(model, pos, t, rocket ? 1.25f : 1.1f);
             return t < 240;
@@ -711,7 +711,7 @@ public final class BlastEffects {
     }
 
     /**
-     * Impact fuel burns on blocks (server, {@code warhead/FuelFires}): the world draws the flame; the fire source
+     * Impact fuel burns on blocks (server, recordings before the fires library): the world draws the flame; the fire source
      * ({@link FireSmoke#fuel}: smoke, flame light on the world and smoke, distant flame) and its rumble are client-side, following the weapon's
      * fuel law on packet cells ({@code WeaponSpec.pool(lit)}: deposited on a smaller area — longer, weaker burning, as on the
      * server). A packet also arrives on changes (drained, buried, flooded) — the source and rumble follow them.

@@ -21,7 +21,6 @@ import ua.zentix.incoming.nuclear.model.FuelFireball;
 import ua.zentix.incoming.strike.StrikeRules;
 import ua.zentix.incoming.strike.StrikeWorld;
 import ua.zentix.incoming.strike.WeaponType;
-import ua.zentix.incoming.warhead.FuelFires;
 import ua.zentix.incoming.warhead.Warheads;
 
 import java.util.ArrayList;

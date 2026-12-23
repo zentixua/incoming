@@ -180,14 +180,6 @@ public final class ModAttachments {
             () -> AttachmentType.builder(CraterFalls::new).build());
 
     /**
-     * World: strike fuel burning on blocks ({@link ua.zentix.incoming.warhead.FuelFires}); saved — cell fires remain
-     * in chunks, and fuel must finish burning on schedule after restart too.
-     */
-    public static final Supplier<AttachmentType<ua.zentix.incoming.warhead.FuelFires>> FUEL_FIRES = REGISTER.register("fuel_fires",
-            () -> AttachmentType.builder(ua.zentix.incoming.warhead.FuelFires::new)
-                    .serialize(ua.zentix.incoming.warhead.FuelFires.CODEC, f -> !f.isEmpty()).build());
-
-    /**
      * Conventional strike clouds still in the air ({@code strike/StrikeClouds}): resent to late joiners and replay seeks;
      * not saved, a restart drops the clouds in the air.
      */

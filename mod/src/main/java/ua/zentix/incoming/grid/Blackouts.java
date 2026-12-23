@@ -317,16 +317,6 @@ public final class Blackouts {
     }
 
     /**
-     * A conventional strike's show that was to end at game time {@code from} ends at {@code to} (its crater fuel lit,
-     * {@code StrikeShow}): the outages it caused wait for it.
-     */
-    public static void extendShow(ServerLevel level, long from, long to) {
-        if (from == Long.MIN_VALUE || to <= from) return;
-        PowerGrid grid = PowerGrid.get(level);
-        for (Outage o : List.copyOf(grid.outages())) if (o.until() == from) grid.hold(o.heldBy(-1, to));
-    }
-
-    /**
      * One second of outage {@code o} held by its causes' shows, with its recovery clock {@code c} and the lag it had when the
      * hold began ({@code base}); the clocks as {@link RecoveryClock#step} takes them. The result trails the grid clock by the
      * world's rate it did not take. A jump nobody was awake for ends the conventional show in {@code c}; the outage keeps that

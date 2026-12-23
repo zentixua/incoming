@@ -15,7 +15,6 @@ import ua.zentix.incoming.strike.StrikeWorld;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.base.api.Air;
 import ua.zentix.base.api.WorldClock;
-import ua.zentix.incoming.warhead.FuelFires;
 import ua.zentix.incoming.warhead.Warheads;
 
 import java.util.List;
@@ -106,8 +105,6 @@ public final class StrikeCloudsGameTests {
         h.succeedWhen(() -> {
             h.assertTrue(StrikeWorld.get(level).impacts().isEmpty(), "the strike is still working");
             h.assertTrue(listed[0] >= 0, "the watcher got no list with the strike");
-            List<FuelFires.Burning> fires = FuelFires.burning(level).stream().filter(b -> b.at().distanceTo(at) < 24).toList();
-            h.assertTrue(fires.size() == 1, "crater fires: " + fires.size());
             S2C.Blast sent = live.got.stream().filter(b -> b.pos().distanceTo(at) < 1).findFirst().orElse(null);
             h.assertTrue(sent != null, "no live blast packet");
 
@@ -133,8 +130,6 @@ public final class StrikeCloudsGameTests {
                 h.assertTrue(sent.around().isPresent(), "the live blast carries no surroundings");
                 h.assertTrue(Math.abs(c.air().wind().direction() - air.wind().direction()) < 1e-3
                         && Math.abs(c.air().wind().speed() - air.wind().speed()) < 1e-3, "not the air of its moment: " + c.air() + " against " + air);
-                h.assertTrue(joiner.got.getFirst().clouds().stream().anyMatch(x -> x.kind() == S2C.StrikeClouds.FUEL
-                        && x.packet().equals(fires.getFirst().state())), "the burning crater is missing: " + joiner.got.getFirst());
 
                 // the blast packet reaches far_range or the charge's audibility, capped at FAR_RANGE_MAX
                 double reach = Math.max(IncomingConfig.SERVER.farRange.get(), IncomingConfig.FAR_RANGE_MAX);

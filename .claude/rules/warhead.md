@@ -129,23 +129,15 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`. Published method behind eac
   solid block gets flame at its face only if the floor under it is fuel or not solid (else sand "burns").
 - Burning debris ignites only fuel nearby (`DebrisEntity.touchesFuel`).
 
-## Crater fuel fire (`FuelFires`)
-- Artem, 24.10: no puffs of our own flame; Minecraft fire on blocks. Law `nuclear/model/FuelPool` (shared with client;
-  `WeaponSpec.pool`/`fuel`); fewer cells fit → longer and weaker.
-- Placement from the strike point down; never water or void; never through a wall; only where fire `holds` and
-  neighbour chunks are ready (vanilla reads six neighbours).
-- Held by age reset (else on stone it dies in ~20 s). Put out by others → relit (rain does not quench a hydrocarbon
-  pool); out faster than `QUICK` → doubling backoff (without it craters in rain under Burnt relight ~1000/s).
-- Buried or flooded: ended early; support gone: drips down. Burnt out: removed unless fuel nearby; an unready chunk
-  removes when ready (else with `doFireTick` false it stays forever). `doFireTick` false (`StrikeRules.fireBurnsOut`):
-  also removed beside fuel.
-- Conventional strikes light block fire only via ball, fuel fire and debris; with the rule off none
-  (`FireTickGameTests`). GameTest server: rule off plus `StrikeRules.lightFrozenFireForTest(true)` (`GameTestShards`);
-  rule tests clear and restore it.
-- Burnt: places `burnt:firestarter` except on `burnt:vanilla_fire_burns_on`; foreign fire is age-reset only if it has
-  an age.
-- Client `S2C.FuelFire` on appearance, every change and `onChunkSent`; saved attachment `fuel_fires`. A counted clock
-  jump (`WorldClock.counted`) shifts the pool back; a watched night does not. `FuelFireGameTests`.
+## Crater fuel fire
+- What the ball has not burnt goes to the fires library as `Heat.Fall(LIQUID, kg, point, spread)` once the crater is dug
+  (`Warheads.SurfaceBlast.aftermath`); how it runs, burns, is put out and is saved is in `fire.md`. Cells and seconds come
+  from `nuclear/model/FuelPool` (`WeaponSpec.pool`), the kilograms are what the library burns over them. Not on water, not on
+  craft, not where the owner may not light fire. A crater smaller than the pool overflows (`FuelFireGameTests`).
+- The strike's show (`StrikeShow`) ends with its fuel by the law, whatever puts it out earlier.
+- Conventional strikes light fire only through the library (`StrikeWiring`); with `doFireTick` off (`StrikeRules.fireBurnsOut`)
+  none (`FireTickGameTests`). GameTest server: rule off plus `StrikeRules.lightFrozenFireForTest(true)`
+  (`GameTestShards`); rule tests clear and restore it.
 
 ## Casing fragments
 - `FragmentModel` (Minecraft-free): Gurney, Mott, Taylor angle; thresholds (DDESB 79 J) the game applies to a hit mob or

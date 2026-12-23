@@ -66,7 +66,7 @@ public final class S2C {
         public static final Vec3 DOWN = new Vec3(0, -1, 0);
         private static final StreamCodec<ByteBuf, Vec3> AXIS = StreamCodecs.trailing(StreamCodecs.VEC3, DOWN);
         /**
-         * Crater fuel burns separately — server fire blocks and {@link FuelFire} packet ({@code warhead/FuelFires}):
+         * Crater fuel burns separately ({@link FuelFire} in recordings made before the fires library):
          * client drives its smoke/rumble only from that packet. Recordings predating this field use impact-site
          * fuel smoke/rumble as before (no fire blocks in such recordings).
          */
@@ -295,7 +295,7 @@ public final class S2C {
     }
 
     /**
-     * Impact fuel burns on blocks ({@code warhead/FuelFires}): crater state on creation, every change and
+     * Only read, from recordings made before the fires library burnt the fuel: crater state on creation, every change and
      * chunk delivery. Client drives fire smoke/light/rumble from weapon fuel law over these cells
      * ({@code WeaponSpec.pool(lit)}); fire itself is world blocks.
      *

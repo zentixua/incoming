@@ -40,14 +40,15 @@ strikes: `client-smoke.md`; the effects layer: `client-fx.md`.
   rear and exit, SAM canister) is one burst sized by its motor (`Exhaust.burst`: ball radius half the afterburning
   flame); the SAM's flight flame is its plume alone. `Fx.flash` is for electric arcs only. Sparks scale with the charge
   (`Explosions.sparks`, W^⅔); lava pops only with fuel (`BlastEffects.fuelDrops`); `FireFramesTest`.
-- Crater fuel follows `nuclear/model/FuelPool`, shared with the server (fuel share 0.25: Sandia, 25–50 % for a steep
+- Crater fuel follows `nuclear/model/FuelPool` (fuel share 0.25: Sandia, 25–50 % for a steep
   impact; the crater's area; burn-out `FuelPool.Fuel.poolBurn` × 0.2 for a thin layer, Mealy et al. 2011: Shahed
-  ~2.5 min at ~2 MW, a missile ~16 min). It burns as Minecraft fire on the blocks where glass also landed (server,
-  `warhead/FuelFires`, Artem 24.10) with no flames of its own. From 0.8 of draw distance, where fire blocks melt, the
+  ~2.5 min at ~2 MW, a missile ~16 min). It burns, smokes and lights by the fires
+  library (`fire.md`). The rest of this item and the next is only for recordings made before it, which carry `S2C.FuelFire`:
+  Minecraft fire on the blocks. From 0.8 of draw distance, where fire blocks melt, the
   far flame body, and at any range glare and veil, come from `FireSmoke.far` (as substation oil). Flame light on the
   world stays `HeatPass` (`FireSmoke.heat`, from the middle of the burning cells): block light 15 dies within ~14
   blocks, a 2–3 MW flame lights tens of metres at night.
-- Fuel smoke and sound start at the client from `S2C.FuelFire` (`BlastEffects.fuelFire` → `FireSmoke.fuel`,
+- Fuel smoke and sound of those recordings start at the client from `S2C.FuelFire` (`BlastEffects.fuelFire` → `FireSmoke.fuel`,
   `FuelBurn`): hearth `FireSmoke.pool` over the burning cells (`FuelPool.share` by age × the share of cells still to
   burn by the law; a smaller area takes `WeaponSpec.pool(lit)` as on the server), its smoke (every `FireSmoke.PERIOD` ticks a
   second's heat and soot go to the engine, `MatterGame.fire`), flame light on particles (`FxLights`) and the `CraterFire` hum. A new state of the same crater (glass, filled, flooded) carries hearth and hum over and cuts the area; when

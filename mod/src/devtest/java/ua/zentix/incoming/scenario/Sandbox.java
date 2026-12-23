@@ -822,7 +822,6 @@ final class Sandbox {
         // the world's list of past strikes and burning craters: the next strike would send it all back to the client
         onServer(false, server -> {
             server.overworld().removeData(ua.zentix.incoming.registry.ModAttachments.STRIKE_CLOUDS.get());
-            server.overworld().removeData(ua.zentix.incoming.registry.ModAttachments.FUEL_FIRES.get());
         });
         BlockPos s = BlockPos.containing(site);
         // from under the crater's rim: its fuel burns on the crater floor

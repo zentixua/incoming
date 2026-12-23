@@ -2,7 +2,7 @@ package ua.zentix.incoming.nuclear.model;
 
 /**
  * Fuel remaining in the crater after the fireball ({@link FuelFireball#POOL_SHARE}), burning as a thin layer on soil.
- * One law for the server (where and how long block fire burns, {@code warhead/FuelFires}) and client smoke and sound.
+ * One law for the strike's fuel: on how many blocks and how long it burns.
  * Without Minecraft.
  * <p>
  * Area is the charge crater disk ({@link CraterModel#chargeRadius} for dry soil): fuel soaks into ejected, mixed bowl

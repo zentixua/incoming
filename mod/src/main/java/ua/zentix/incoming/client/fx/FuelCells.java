@@ -8,7 +8,7 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * Burning crater-fuel cells (server {@code warhead/FuelFires}, packet {@code S2C.FuelFire}): their fire belongs to fuel,
+ * Burning crater-fuel cells (server recordings before the fires library, packet {@code S2C.FuelFire}): their fire belongs to fuel,
  * rather than the burning city. The crater source carries its heat, soot and roar ({@link FireSmoke#pool}); counting it as
  * nuclear city fire ({@link FireWatch}) would add its roar to detonation fires twice. Unsupported fuel drips downward in its
  * column, so fire in that cell's column no higher than it also belongs to fuel. No Minecraft client dependency.

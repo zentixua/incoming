@@ -4,6 +4,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.damagesource.DamageSource;
 import ua.zentix.base.api.Cause;
+import ua.zentix.base.api.Consequences;
+import ua.zentix.base.api.Heat;
 import ua.zentix.base.api.OwnExplosions;
 import ua.zentix.base.api.WorldRules;
 import ua.zentix.blast.api.Detonation;
@@ -44,6 +46,7 @@ import ua.zentix.incoming.claim.Writes;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.grid.Blackouts;
 import ua.zentix.incoming.net.S2C;
+import ua.zentix.incoming.nuclear.model.FuelPool;
 import ua.zentix.incoming.nuclear.model.BlastModel;
 import ua.zentix.incoming.nuclear.model.CraterModel;
 import ua.zentix.incoming.nuclear.model.FuelFireball;
@@ -655,7 +658,7 @@ public final class Warheads {
     /**
      * Warhead ground explosion: spec charge ({@link WeaponSpec#charge}) wave/gases/bodies (main explosion), then
      * conventional crater, tank-fuel ball ignition ({@link WeaponSpec#fuelAtImpact}), crater fuel as block fire
-     * while burning ({@link FuelFires}), debris, casing fragments ({@link FragmentStrike}), glass. No secondary
+     * while burning (the fires library), debris, casing fragments ({@link FragmentStrike}), glass. No secondary
      * detonations/fire rings: only fuel/burning debris secondary effects.
      */
     static final class SurfaceBlast implements Timeline {
@@ -715,8 +718,9 @@ public final class Warheads {
                 onCraft = inPlots || !Craft.near(level, pos, 1).isEmpty();
                 // Struck material and whether slab over void: same breach that will remove slab (client target visual).
                 Optional<S2C.Blast.Support> support = onCraft || !(spec.charge() > 0) ? Optional.empty() : support(level, pos, spec.charge(), axis, direct);
-                // the strike's show: the cloud's apex now, extended by the crater fuel's burn-out once it lights (fuelFire)
-                int show = StrikeShow.apexTicks(level);
+                // the strike's show: until the cloud's apex and the end of its crater fuel
+                boolean fuel = !onCraft && spec.fuelAtImpact() > 0 && !mat.isWater() && area.rules().fire() && StrikeRules.fireBurnsOut(level);
+                int show = Math.max(StrikeShow.apexTicks(level), fuel ? StrikeShow.fuelTicks(spec, spec.pool().cells()) : 0);
                 area.show(born + show);
                 // the ground under the point before the crater: a late joiner's client builds the cloud over it, not over the crater
                 StrikeClouds.send(level, pos, reach,
@@ -804,14 +808,10 @@ public final class Warheads {
         private void aftermath(ServerLevel level) {
             if (weapon.spec().fuelAtImpact() > 0 && !onCraft && area.rules().fire()) {
                 Craters.ignite(level, area, main, this::happened, pos, weapon.spec().fuelAtImpact(), cause);
-                // Crater fuel after crater: settles on bottom, burns as block fire while available.
-                unit(level, area, main, ImpactCost.Kind.GROUND, "Fuel fire", l -> {
-                    if (!happened()) return 0;
-                    int lit = FuelFires.pour(l, area.claims(), pos, weapon, born, reach);
-                    // the strike's show lasts until its fuel burns out: outages it caused wait for it too
-                    if (lit > 0) Blackouts.extendShow(l, area.show(), born + StrikeShow.fuelTicks(weapon.spec(), lit));
-                    return lit;
-                });
+                // the rest runs into the crater and burns there
+                FuelPool pool = weapon.spec().pool();
+                if (!mat.isWater()) Consequences.of(cause).heat(level, new Heat.Fall(Heat.Fuel.LIQUID, FUEL_BURNS * pool.cells() * pool.seconds(), pos,
+                        Math.sqrt(pool.cells() / Math.PI)), cause);
             }
             unit(level, area, main, ImpactCost.Kind.DEBRIS, "Debris",
                     l -> !happened() ? 0 : DebrisSpawner.blast(l, weapon, pos, mat, onCraft, area.rules(), owner));
@@ -836,6 +836,8 @@ public final class Warheads {
         /** Falls are waited for so long at most, ticks (est.), and so near, blocks. */
         private static final int FALLS_AT_MOST = 1200;
         private static final double FALLS_WITHIN = 32;
+        /** Fuel of a pool one block takes a second as the fires library burns it, kg: with it a pool of ours burns as long as its law says. */
+        private static final double FUEL_BURNS = .011;
         /** A point on a face lies so far outside it, blocks. */
         private static final double SKIN = .05;
     }
@@ -1169,7 +1171,7 @@ public final class Warheads {
      * even when ignited will not participate in the development of a persistent fire" (Kerr et al. 1971, DNA N2:TR 2-70,
      * p. 4-2; the same for the thin dry fuels of {@code PulseIgnition}: their thresholds are for dry kindling), so the
      * fireball's seconds of light ignite none of it. Fuel under a roof stays dry. A fuel pool burns in rain all the same
-     * ({@link FuelFires}). Ready chunks only (the caller checks); {@code RainCrownGameTests}, {@code fuel_fire_rain}.
+     * (the fires library). Ready chunks only (the caller checks); {@code RainCrownGameTests}, {@code fuel_fire_rain}.
      */
     public static boolean soaked(ServerLevel level, BlockPos at) {
         if (!level.isRaining()) return false;

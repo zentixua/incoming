@@ -30,7 +30,6 @@ import ua.zentix.incoming.nuclear.world.BlockResponse;
 import ua.zentix.incoming.strike.StrikeWorld;
 import ua.zentix.incoming.strike.WeaponSpec;
 import ua.zentix.incoming.strike.WeaponType;
-import ua.zentix.incoming.warhead.FuelFires;
 import ua.zentix.incoming.warhead.Warheads;
 
 import java.util.ArrayList;
@@ -292,7 +291,7 @@ public final class BlastGameTests {
             int dug = 0;
             double far = 0;
             for (BlockPos p : soilBlocks) {
-                // removed - empty space; crater fuel (FuelFires) can burn in it, fire is also emptiness
+                // removed - empty space; fire is also emptiness
                 BlockState now = level.getBlockState(p);
                 if (!now.isAir() && !(now.getBlock() instanceof BaseFireBlock)) continue;
                 dug++;
@@ -329,7 +328,7 @@ public final class BlastGameTests {
      *  inside the ball, a log near the crater, grass and poppies on the grass (burning in their place). The fire of the ball is set only for
      * fuel: for leaves and hay - with a share of their threshold ({@link PulseIgnition}), for logs - not; not a single fire of the ball stands on a
      *  floor that itself does not burn (the floor is grass and turf; this is how sand and rails “burned”), and everything is in the ball. The fuel that remains in the
-     *  crater burns on the floor at the impact with its cells ({@link FuelFires}: as much as the area of ​​the law) - this is the fire of the
+     *  crater burns on the floor at the impact with its cells (as much as the area of ​​the law) - this is the fire of the
      *  fuel, not the fire of the ball; the log has only this kind of fire. The ball floats to 0,75·D: a crown of foliage above the impact at a height of D
      *  (outside the previous hemisphere D/2) lights up (BLASTSEQ D18). “Grad” has no fuel - no fire. Fire vanilla does not grow during the
      *  check ({@code doFireTick}), the wave of blocks does not break: only ignition is considered.
@@ -387,7 +386,7 @@ public final class BlastGameTests {
                 if (Fires.burns(level, p)) canopy++;
             }
             Set<BlockPos> fuelCells = new HashSet<>();
-            for (BlockPos p : FuelFires.get(level).cells()) if (Vec3.atCenterOf(p).distanceTo(at) < 24) fuelCells.add(p);
+            fuelCells.addAll(FuelFireGameTests.pool(level, at));
             int fires = 0, thin = 0, solid = 0, floor = 0, plant = 0, fuel = 0;
             double far = 0;
             for (BlockPos p : BlockPos.betweenClosed(h.absolutePos(CENTER.offset(-24, -1, -24)), h.absolutePos(CENTER.offset(24, 6, 24)))) {
@@ -431,6 +430,13 @@ public final class BlastGameTests {
                 h.assertTrue(canopy >= 5, got);
             } else h.assertTrue(fires == 0, got);
         });
+    }
+
+    /** Nothing thrown stays in the world until the end of the test. */
+    static void withoutRubble(GameTestHelper h) {
+        boolean debris = IncomingConfig.SERVER.debrisStay.get();
+        IncomingConfig.SERVER.debrisStay.set(false);
+        StrikeGameTests.afterTest(h, () -> IncomingConfig.SERVER.debrisStay.set(debris));
     }
 
     /**

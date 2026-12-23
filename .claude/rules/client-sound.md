@@ -125,7 +125,7 @@ AGENTS.md). Files and `build_sounds.py`: `client-sound-assets.md`.
 ## Crater fire
 - `CraterFire`: a continuous fire recording at native speed; level from `Sources.poolFlame` (`POOL_FLAME_EFFICIENCY`,
   gas-flare (est.) proxy, source in its comment; the city storm keeps `FLAME_EFFICIENCY`) and ISO 9613; duration and
-  decay from `FuelPool.share` at emission; starts from `S2C.FuelFire` at its cell centroid (aged from impact), not the
+  decay from `FuelPool.share` at emission; starts from `S2C.FuelFire` (old recordings) at its cell centroid (aged from impact), not the
   explosion packet (no server: impact point, `BlastEffects.legacyPool`).
 - No loop per fire (a 300-Shahed raid saturated the pool): all fires sum by power into 4 quarter loops (`Quarters`,
   `BlastSounds.fireLoops`; cos²/sin², highs power-averaged), each its own file (`client-sound-assets.md`). Real ear

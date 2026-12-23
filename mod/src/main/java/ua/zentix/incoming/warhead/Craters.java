@@ -35,7 +35,7 @@ import java.util.function.BooleanSupplier;
 /**
  * Ground effects after charge wave: conventional crater ({@link CraterModel#chargeRadius}) and tank-fuel fireball
  * ignition ({@link FuelFireball}). Each is a separate impact-queue work unit after main explosion; crater fuel is
- * {@link FuelFires}.
+ * {@code Warheads}'.
  */
 final class Craters {
     /** {@code Direction.values()} copies its array on every call; loops over neighbours read this one. */
@@ -116,7 +116,7 @@ final class Craters {
      * by vanilla, spread ≥ {@link #THIN_SPREAD}, as grass, ⚠ approximation); fuel rain falls on is wet and does not ignite
      * ({@link Warheads#soaked}). Thick wood does not ignite: seconds
      * heat less than a millimeter. Crater fuel ({@link FuelFireball#POOL_SHARE}) burns on blocks where it settles
-     * ({@link FuelFires}); wood it flows to ignites by game rules.
+     * ({@code Warheads}'); wood it flows to ignites by game rules.
      * <p>
      * The fuel block itself burns ({@link Fires}), never the stone or sand beside it. At Shahed impact, one fifth dry grass and three quarters foliage ignite, less toward
      * edge; missile almost all grass/leaves inside, leaves also at 1.5 radii (quarter) and canopy above ball;
