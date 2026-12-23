@@ -1,0 +1,275 @@
+package ua.zentix.fire.law;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+/** What was agreed about fires, held by the law alone. */
+class FireTest {
+    /** Minutes, not seconds and not an hour; the frame of logs is left. */
+    @Test
+    void aHouseBurnsDownFromItsHearth() {
+        Yard y = new Yard().house(0, 0);
+        int fuel = y.fuel();
+        y.start(7);
+        y.spark();
+        double out = y.burn(Yard.STEP, 1200);
+        assertTrue(out > 180 && out < 480, "out after " + out + " s");
+        assertTrue(y.fuel() < .6 * fuel, y.fuel() + " of " + fuel + " blocks left");
+        long logs = y.blocks.values().stream().filter(s -> s == Stuff.LOG).count(), had = new Yard().house(0, 0).blocks.values().stream().filter(s -> s == Stuff.LOG).count();
+        assertTrue(logs > .85 * had, logs + " of " + had + " logs left");
+        assertTrue(y.fire.cells().stream().filter(c -> c.stuff == Stuff.LOG).allMatch(c -> c.charred() == 1));
+    }
+
+    /** It starts small: there is time to see it and to put it out. */
+    @Test
+    void theFirstMinuteIsSmall() {
+        Yard y = new Yard().house(0, 0);
+        y.start(7);
+        y.spark();
+        for (double t = 0; t < 40; t += Yard.STEP) y.fire.step(Yard.STEP);
+        assertTrue(y.burning() > 0 && y.burning() < 40, y.burning() + " blocks burn");
+        for (Cell c : List.copyOf(y.fire.cells())) y.fire.douse(c.x, c.y, c.z, 1);
+        y.fire.step(Yard.STEP);
+        assertEquals(0, y.burning());
+        for (double t = 0; t < 120; t += Yard.STEP) y.fire.step(Yard.STEP);
+        assertEquals(0, y.burning(), "it must not start again by itself");
+    }
+
+    @Test
+    void theStepChangesLittle() {
+        double[] out = new double[2];
+        int[] left = new int[2];
+        for (int i = 0; i < 2; i++) {
+            Yard y = new Yard().house(0, 0);
+            y.start(7);
+            y.spark();
+            out[i] = y.burn(i == 0 ? .1 : 1.2, 1200);
+            left[i] = y.fuel();
+        }
+        assertEquals(out[0], out[1], .2 * out[0]);
+        assertEquals(left[0], left[1], .05 * left[0]);
+    }
+
+    @Test
+    void theSameFireBurnsTheSame() {
+        double[] out = new double[2];
+        for (int i = 0; i < 2; i++) {
+            Yard y = new Yard().house(0, 0);
+            y.start(3);
+            y.spark();
+            out[i] = y.burn(Yard.STEP, 1200);
+        }
+        assertEquals(out[0], out[1]);
+    }
+
+    @Test
+    void fireGoesUpFasterThanDown() {
+        assertTrue(tower(0) * 2 < tower(19), "up " + tower(0) + " s, down " + tower(19) + " s");
+    }
+
+    /** Seconds until a wall 20 high burns along its whole height, lit at {@code from}. */
+    private static double tower(int from) {
+        Yard y = new Yard();
+        for (int h = 0; h < 20; h++) for (int x = 0; x < 3; x++) y.put(x, h, 0, Stuff.LOG);
+        y.start(1);
+        for (int x = 0; x < 3; x++) y.fire.light(x, from, 0, 0);
+        for (double t = 0; t < 2000; t += Yard.STEP) {
+            y.fire.step(Yard.STEP);
+            Cell end = y.fire.at(1, 19 - from, 0);
+            if (end != null && end.stage().compareTo(Cell.Stage.BURNS) >= 0) return t;
+        }
+        return 2000;
+    }
+
+    @Test
+    void aNeighbourCatchesCloseByOrDownwindOnly() {
+        assertTrue(neighbour(2, 0), "2 m off in still air");
+        assertFalse(neighbour(6, 0), "6 m off in still air");
+        assertFalse(neighbour(10, 8), "10 m off downwind");
+        assertFalse(neighbour(4, -8), "4 m off upwind");
+    }
+
+    /** Whether a wooden wall {@code gap} blocks behind the eaves of a burning house catches; {@code wind}: m/s toward it. */
+    private static boolean neighbour(int gap, double wind) {
+        Yard y = new Yard().house(0, 0);
+        int z0 = 9 + gap;
+        for (int x = 0; x < 15; x++) for (int h = 0; h < 10; h++) for (int z = z0; z < z0 + 2; z++) y.put(x, h, z, Stuff.BOARDS);
+        y.start(7);
+        y.fire.windZ = wind;
+        y.spark();
+        for (double t = 0; t < 420; t += Yard.STEP) {
+            y.fire.step(Yard.STEP);
+            for (Cell c : y.fire.cells()) if (c.z >= z0 && c.stage() == Cell.Stage.BURNS) return true;
+        }
+        return false;
+    }
+
+    @Test
+    void aDryWoodBurnsWideAndAWetOneHardly() {
+        assertTrue(wood(0) > .8);
+        assertTrue(wood(.9) < .02);
+    }
+
+    /** Share of a wood that is gone, lit by a heap of boards. */
+    private static double wood(double damp) {
+        Yard y = new Yard().wood(40);
+        int all = y.fuel();
+        y.start(7);
+        y.fire.damp = damp;
+        for (int k = 0; k < 4; k++) {
+            y.put(8 + k, 0, 20, Stuff.BOARDS);
+            y.fire.light(8 + k, 0, 20, 0);
+        }
+        y.burn(1, 900);
+        return 1 - y.fuel() / (double) all;
+    }
+
+    /** Crouch and get out: the smoke hangs from the ceiling first. */
+    @Test
+    void smokeFillsARoomFromTheCeiling() {
+        Yard y = new Yard().house(0, 0);
+        y.start(7);
+        y.spark();
+        boolean high = false;
+        for (double t = 0; t < 60; t += Yard.STEP) {
+            y.fire.step(Yard.STEP);
+            if (y.fire.smoke(4, 3, 4) > 0 && y.fire.smoke(4, 1, 4) == 0) high = true;
+        }
+        assertTrue(high);
+    }
+
+    @Test
+    void fireGoesAlongWithAPiece() {
+        Yard y = new Yard().put(0, 5, 0, Stuff.LOG).put(9, 0, 0, Stuff.BOARDS);
+        Fire f = y.start(1);
+        f.light(0, 5, 0, 0);
+        f.step(Yard.STEP);
+        Cell c = f.take(0, 5, 0);
+        y.put(0, 5, 0, Stuff.AIR).put(8, 0, 0, Stuff.LOG);
+        f.lay(8, 0, 0, c);
+        for (double t = 0; t < 60; t += Yard.STEP) f.step(Yard.STEP);
+        assertEquals(Cell.Stage.BURNS, f.at(9, 0, 0).stage(), "it lights what it fell beside");
+    }
+
+    @Test
+    void anUnknownPlaceIsWaitedFor() {
+        Yard y = new Yard().put(0, 0, 0, Stuff.LOG).put(1, 0, 0, Stuff.BOARDS);
+        boolean[] ready = {false};
+        Fire f = new Fire((a, b, c) -> a > 0 && !ready[0] ? null : y.get(a, b, c), c -> {}, 1);
+        f.light(0, 0, 0, 0);
+        for (double t = 0; t < 30; t += Yard.STEP) f.step(Yard.STEP);
+        assertEquals(1, f.cells().size());
+        ready[0] = true;
+        for (double t = 0; t < 60; t += Yard.STEP) f.step(Yard.STEP);
+        assertEquals(Cell.Stage.BURNS, f.at(1, 0, 0).stage());
+    }
+
+    @Test
+    void whatIsNotInMemoryWaitsToo() {
+        Yard y = new Yard().put(0, 0, 0, Stuff.CLOTH);
+        boolean[] ready = {true};
+        Fire f = new Fire((a, b, c) -> ready[0] ? y.get(a, b, c) : null, c -> y.gone++, 1);
+        f.light(0, 0, 0, 0);
+        f.step(Yard.STEP);
+        double fuel = f.at(0, 0, 0).fuel;
+        ready[0] = false;
+        for (double t = 0; t < 100; t += Yard.STEP) assertTrue(f.step(Yard.STEP));
+        assertEquals(fuel, f.at(0, 0, 0).fuel);
+        assertEquals(0, y.gone);
+    }
+
+    @Test
+    void stoneHoldsTheFlames() {
+        // a stone wall and a stone floor between a burning stack and boards
+        Yard y = new Yard();
+        for (int a = -6; a <= 6; a++) for (int b = 0; b <= 9; b++) y.put(1, b, a, Stuff.STONE);
+        for (int a = -6; a <= 0; a++) for (int c = -6; c <= 6; c++) y.put(a, 4, c, Stuff.STONE);
+        for (int a = -1; a <= 1; a++) for (int b = 0; b < 3; b++) y.put(0, b, a, Stuff.LOG).put(2, b, a, Stuff.BOARDS);
+        y.put(0, 5, 0, Stuff.CLOTH);
+        Fire f = y.start(1);
+        for (int a = -1; a <= 1; a++) for (int b = 0; b < 3; b++) f.light(0, b, a, 0);
+        for (double t = 0; t < 300; t += Yard.STEP) f.step(Yard.STEP);
+        assertEquals(Stuff.CLOTH, y.get(0, 5, 0));
+        for (int a = -1; a <= 1; a++) for (int b = 0; b < 3; b++) assertEquals(Stuff.BOARDS, y.get(2, b, a));
+        assertTrue(f.cells().stream().noneMatch(c -> c.x == 2 && c.charred() > .1));
+    }
+
+    @Test
+    void whatWasPutOutEarlyIsStillGood() {
+        Yard y = new Yard().put(0, 0, 0, Stuff.BOARDS);
+        Fire f = y.start(1);
+        f.light(0, 0, 0, 0);
+        f.step(.2);
+        f.douse(0, 0, 0, .75);
+        for (double t = 0; t < 400; t += Yard.STEP) f.step(Yard.STEP);
+        Cell c = f.at(0, 0, 0);
+        assertTrue(c.strength() > .95, "strength " + c.strength());
+        f.light(0, 0, 0, 0);
+        f.step(Yard.STEP);
+        assertEquals(Cell.Stage.BURNS, c.stage(), "dry again, it burns again");
+    }
+
+    @Test
+    void aHallTooBigToFillHasGoodAirEverywhere() {
+        Yard y = new Yard();
+        for (int x = 0; x < 60; x++) for (int z = 0; z < 60; z++) for (int h = 0; h < 8; h++) if (h == 7 || x == 0 || z == 0 || x == 59 || z == 59) y.put(x, h, z, Stuff.STONE);
+        for (int x = 5; x < 55; x += 5) for (int z = 5; z < 55; z += 5) y.put(x, 0, z, Stuff.LOG);
+        Fire f = y.start(1);
+        for (int x = 5; x < 55; x += 5) for (int z = 5; z < 55; z += 5) f.light(x, 0, z, 0);
+        for (double t = 0; t < 20; t += Yard.STEP) f.step(Yard.STEP);
+        for (int x = 1; x < 59; x++) for (int z = 1; z < 59; z++) assertEquals(0, f.smoke(x, 6, z));
+    }
+
+    @Test
+    void panesBurstBesideFlames() {
+        Yard y = new Yard();
+        for (int a = 0; a < 5; a++) for (int b = 0; b < 4; b++) y.put(0, b, a, Stuff.LOG).put(1, b, a, Stuff.GLASS);
+        Fire f = y.start(1);
+        for (int a = 0; a < 5; a++) for (int b = 0; b < 4; b++) f.light(0, b, a, 0);
+        for (double t = 0; t < 90; t += Yard.STEP) f.step(Yard.STEP);
+        assertTrue(y.blocks.values().stream().filter(s -> s == Stuff.GLASS).count() < 10);
+    }
+
+    /** A server cuts a step up, and saves between two: neither may show. */
+    @Test
+    void cutUpOrSavedItIsTheSameFire() {
+        String[] end = new String[2];
+        for (int i = 0; i < 2; i++) {
+            Yard y = new Yard().house(0, 0);
+            y.start(7);
+            y.fire.light(11, 0, 5, 4);
+            for (int k = 0; k < 200; k++) {
+                y.fire.begin(Yard.STEP);
+                while (!y.fire.work()) if (i == 1) assertTrue(y.fire.busy());
+            }
+            assertTrue(y.fire.cells().stream().filter(c -> c.stage() == Cell.Stage.BURNS).allMatch(c -> c.by() == 4), "whose fire it is goes along");
+            if (i == 1) {
+                List<Cell.Saved> saved = y.fire.cells().stream().map(Cell::saved).toList();
+                y.start(7);
+                saved.forEach(y.fire::put);
+                assertEquals(saved, y.fire.cells().stream().map(Cell::saved).toList());
+            }
+            double out = y.burn(Yard.STEP, 1200);
+            end[i] = Math.round(out / 60) + " min, " + Math.round(y.fuel() / 40.) * 40 + " blocks";
+        }
+        assertEquals(end[0], end[1]);
+    }
+
+    @Test
+    void whatIsColdCostsNothing() {
+        Yard y = new Yard().house(0, 0);
+        y.start(7);
+        y.spark();
+        y.burn(Yard.STEP, 1200);
+        for (double t = 0; t < 400; t += 1) y.fire.step(1);
+        assertFalse(y.fire.step(1));
+        y.fire.begin(1);
+        int parts = 1;
+        while (!y.fire.work()) parts++;
+        assertTrue(parts < 5, parts + " parts of work for a cold ruin of " + y.fire.cells().size());
+    }
+}
