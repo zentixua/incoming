@@ -684,13 +684,14 @@ public final class WorkGameTests {
         useCounting(h, impact);
         Blackouts.useClock(server, grid);
         long total = WorkScheduler.totalNanos();
-        boolean[] gridBusy = {false};
+        boolean[] gridBusy = {false}, impacted = {false};
         int[] shared = {0}, gridWorked = {0};
         List<String> over = new ArrayList<>();
         Consumer<ServerTickEvent.Pre> before = e -> gridBusy[0] = Blackouts.pending(server);
         Consumer<ServerTickEvent.Post> after = e -> {
             long used = impact.usedThisTickNanos() + grid.usedThisTickNanos();
             if (impact.workedThisTick() && used > total + 2 * MS) over.add("tick " + used / MS + " ms");
+            if (impact.workedThisTick()) impacted[0] = true;
             if (!gridBusy[0] || !impact.workedThisTick()) return;
             shared[0]++;
             if (grid.workedThisTick()) gridWorked[0]++;
@@ -705,9 +706,7 @@ public final class WorkGameTests {
             Blackouts.restore(level, null, 0, 0);
         });
         Vec3 c = Vec3.atBottomCenterOf(h.absolutePos(CENTER));
-        Blackouts.blackout(level, c, 200, 2, -1);
         h.startSequence()
-                .thenWaitUntil(() -> h.assertTrue(Blackouts.pending(server), "blackout has no work"))
                 .thenExecute(() -> {
                     for (int i = 0; i < 5; i++) {
                         double a = i * Math.PI * 2 / 5;
@@ -715,6 +714,9 @@ public final class WorkGameTests {
                     }
                     Warheads.testDetonate(level, WeaponType.MISSILE, c, null, 5);
                 })
+                // the charges are counted off the server thread first, a different time on every machine: the lights go out into the work that follows
+                .thenWaitUntil(() -> h.assertTrue(impacted[0], "impacts have no work"))
+                .thenExecute(() -> Blackouts.blackout(level, c, 200, 2, -1))
                 .thenWaitUntil(() -> h.assertTrue(StrikeWorld.get(level).idle(), "strikes unfinished"))
                 .thenExecute(() -> {
                     h.assertTrue(over.isEmpty(), "over budget: " + over);

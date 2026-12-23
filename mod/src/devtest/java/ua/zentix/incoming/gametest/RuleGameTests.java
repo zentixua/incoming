@@ -208,7 +208,7 @@ public final class RuleGameTests {
         }
         Map<BlockPos, BlockState> was = snapshot(h);
         setArena(false);
-        run(h, console(h, "rule_glass"), "incoming rule world.shatter_glass true");
+        put(IncomingConfig.SERVER.shatterGlass, true);
         Warheads.detonate(level, WeaponType.DRONE, Vec3.atBottomCenterOf(h.absolutePos(CENTER)), null, null, RoundRef.of(UUID.randomUUID(), 0, "ruleglass"));
         long start = level.getGameTime();
         h.succeedWhen(() -> {

@@ -16,7 +16,7 @@ public final class Pois {
 
     private Pois() {}
 
-    /** Call before the block goes: the game strikes it off the record after that. */
+    /** Call before the block goes: the game takes it off the record after that. */
     public static void known(ServerLevel level, BlockPos at, BlockState state) {
         PoiTypes.forState(state).ifPresent(type -> {
             if (level.getPoiManager().getType(at).isEmpty()) level.getPoiManager().add(at, type);

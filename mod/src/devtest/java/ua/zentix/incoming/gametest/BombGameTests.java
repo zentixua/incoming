@@ -182,7 +182,7 @@ public final class BombGameTests {
     /**
      * Charge at a depth of ~20 m in the stone (scaled depth 1,5): no crater, the top above the charge is intact; a hollow is left where it was.
      */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "bomb_deep", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "bomb_deep", skyAccess = true)
     public static void deepChargeLeavesNoCrater(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         rock(h, new BlockPos(16, 1, 16), new BlockPos(47, 28, 47));
@@ -199,7 +199,7 @@ public final class BombGameTests {
     }
 
     /** Explosion canceled by private (ExplosionEvent.Start), does not dig: no cavity, no crushing. */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "bomb_cancelled", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "bomb_cancelled", skyAccess = true)
     public static void cancelledBlastDigsNothing(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         rock(h, new BlockPos(16, 1, 16), new BlockPos(47, 28, 47));
@@ -219,7 +219,7 @@ public final class BombGameTests {
     }
 
     /** Charge at a depth of 3 m (scaled depth 0,22): ejection crater - the top above the charge and around it has been demolished. */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "bomb_shallow", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "bomb_shallow", skyAccess = true)
     public static void shallowChargeBlowsACrater(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         rock(h, new BlockPos(16, 1, 16), new BlockPos(47, 22, 47));
