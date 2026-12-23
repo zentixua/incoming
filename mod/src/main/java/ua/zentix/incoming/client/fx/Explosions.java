@@ -8,6 +8,7 @@ import ua.zentix.incoming.client.fx.particle.Fx;
 import ua.zentix.incoming.client.fx.smoke.FirePlume;
 import ua.zentix.incoming.client.fx.smoke.Puffs;
 import ua.zentix.incoming.client.fx.smoke.ThinSmoke;
+import ua.zentix.incoming.nuclear.model.FuelPool;
 import ua.zentix.incoming.warhead.GroundMaterial;
 
 /**
@@ -31,7 +32,7 @@ final class Explosions {
         int n;
         Vec3 from = inside(level, c, c.add(0, r * 0.3, 0));
         if (fuel) {
-            n = Math.round(9 * r / 4 * k) + 3;
+            n = 2 * Math.round(9 * r / 4 * k) + 6;
             // one smoke source for the strike's drops, a trail each (a source per drop is a source per smoke trail, ~2000 in a
             // 100-strike raid)
             Puffs drops = new Puffs(ua.zentix.incoming.client.far.FarBlasts.air(level, c), 0.23f, 0.2f, 0.19f, rnd.nextLong());
@@ -55,11 +56,13 @@ final class Explosions {
 
 
     /**
-     * A burning drop of the tank's fuel thrown by the blast: fuel burnt per second, kg/s (est.: a fist-sized blob of kerosene
-     * burning out over its few seconds of flight), its soot yield (est.: kerosene-type pool fires 0.04, Tewarson, SFPE Handbook)
-     * and heat of combustion, J/kg: its smoke trail ({@link Fx.Spec#smoke}).
+     * A burning drop of the tank's fuel thrown by the blast ({@link Fx.Spec#smoke}): a fist-sized drop, m across (est.), burns from its
+     * surface at a pool's rate ({@link FuelPool.Fuel#PETROL}), {@link #HEADWIND} times faster in the air it flies through (est.: forced
+     * convection), kg/s. Its smoke is a thin thread, not the column of a pool.
      */
-    static final double FUEL_DROP_BURN = 0.02, FUEL_SOOT = 0.04, FUEL_HEAT = 43e6;
+    static final double FUEL_DROP = 0.08, HEADWIND = 3, FUEL_DROP_BURN = Math.PI * FUEL_DROP * FUEL_DROP * FuelPool.Fuel.PETROL.poolBurn * HEADWIND;
+    /** Soot yield of a small flame torn by the wind of its flight, kg/kg (est.: it smokes more than a pool's 0.04), and heat of combustion, J/kg. */
+    static final double FUEL_SOOT = 0.1, FUEL_HEAT = FuelPool.Fuel.PETROL.heatJPerKg;
 
     /** Product sparks of a 50 kg TNT charge (Shahed-136), the count {@link #sparks} scales from (est.). */
     static final double SPARKS_50KG = 70;

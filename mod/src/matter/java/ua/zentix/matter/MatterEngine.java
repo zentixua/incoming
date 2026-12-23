@@ -165,11 +165,23 @@ public final class MatterEngine {
     float tight = 1;
 
     private void budget() {
-        float free = (float) grid.freeSlots() / grid.slots; int used = grid.slots - grid.freeSlots(), few = law.few > 0 ? law.few : grid.slots / 5;
-        if (free < .25f) tight = Math.min(tight * (free < .15f ? 1.12f : 1.04f), 64);
-        else if (tight > 1) { if (free > .45f) tight = Math.max(tight * .985f, 1); }
-        else if (used < few) tight = Math.max(tight * .97f, .4f);
-        else if (used > 1.75f * few) tight = Math.min(tight * 1.03f, 1);
+        int used = grid.slots - grid.freeSlots(), few = law.few > 0 ? law.few : grid.slots / 5;
+        tight = tight(tight, (float) grid.freeSlots() / grid.slots, (float) leaving / grid.slots, used, few);
+    }
+
+    /** Bricks whose cells are finer than is asked of them now: they go some steps later. */
+    private int leaving;
+
+    /**
+     * How coarse the cells are kept next: {@code free}, {@code leaving}: shares of the bricks. Those that are to leave count as free, half of
+     * them while they are still there (their matter needs bricks of the coarser level): what was asked a second ago and is not done yet is not asked again.
+     */
+    static float tight(float tight, float free, float leaving, int used, int few) {
+        float soon = free + .5f * leaving;
+        if (soon < .25f) return Math.min(tight * (free < .15f ? 1.12f : 1.04f), 64);
+        if (tight > 1) return free > .32f ? Math.max(tight * (1 - .1f * (free - .32f)), 1) : tight;
+        if (used < few) return Math.max(tight * .97f, .4f);
+        return used > 1.75f * few ? Math.min(tight * 1.03f, 1) : tight;
     }
 
     public float tight() { return tight; }
@@ -626,7 +638,7 @@ public final class MatterEngine {
         List<Brick> now = new ArrayList<>();
         for (Brick b : grid.at) if (b != null && b.born == born[b.slot]) now.add(b);
         now.sort(java.util.Comparator.comparingInt(b -> -b.level));
-        List<Brick> gone = new ArrayList<>();
+        List<Brick> gone = new ArrayList<>(); leaving = 0;
         for (Brick b : now) {
             int i = b.slot * STAT;
             float tau = (d.get(i) & 0xffffffffL) / 1e5f, heat = (d.get(i + 1) & 0xffffffffL) / 1e4f, fine = (d.get(i + 3) & 0xffffffffL) / 1e5f;
@@ -638,7 +650,7 @@ public final class MatterEngine {
             }
             boolean busy = tau > law.faint || heat > law.tepid;
             b.idle = busy ? Math.min(b.idle + 1, 0) : b.idle + 1;
-            int want = levelFor(b);
+            int want = levelFor(b); if (want > b.level) leaving++;
             // no detail over the neighbours' mean: the parent says the same
             boolean plain = b.level >= 1 && fine < Math.max(.02f * tau, law.faint) || b.level == 0 && fine < Math.max(.03f * tau, law.faint);
             b.smooth = plain || want > b.level ? b.smooth + 1 : Math.min(b.smooth, 0);
