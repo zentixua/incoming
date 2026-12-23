@@ -351,6 +351,7 @@ public final class Matter {
             if (!past) { rough = false; steps = 1; pass.cost().last = 0; }
             start = Math.max(first, now - PAST) - engine.end(); past = now - first > 1; caught = false;
             pastSince = now; pastFrom = engine.end(); spent = gained = 0;
+            Surroundings.Wind w = around.wind(level, now - first); engine.gusts.begin(originX, originZ, start + engine.end(), w.x(), w.z());
         }
         MatterCalls.mark(null); blocks.frame(level, originX, originZ, eye); MatterCalls.mark("blocks");
         engine.eye((float) (eye.x - originX), (float) eye.y, (float) (eye.z - originZ));

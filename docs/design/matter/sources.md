@@ -70,6 +70,9 @@ up to 2 s late gives at once what it has missed. An older one plays its past uns
 ground of every cloud on the server's list is there (up to 5 s): a cloud that came after it would give only what is left of it. A fire found
 burning gives its last minute (est.) the same way; since when a substation burns comes with its chunk (`S2C.SubstationFire`).
 
+A fire narrower than its cells gives its smoke along the way of its plume by Briggs' law (`Release.fitted`), or it would warm the lowest cell and creep
+along the ground: oil at 3.6 MW stood 9.6 m high after 26 s in cells of 4 m, now 12.4, and 18.7 in cells of 1 m.
+
 What a strike throws stays on its side of the walls. A ball that rises from its burst stops under a roof (`Release.held`) and goes on once the
 roof is broken; a beam, an eave or the wall above a hole is no roof, the cloud goes round it (2 or 4 m, est.). Of 17 ways looked along from a
 burst, 14 ending at full blocks within 24 m make a building (est.; doors and windows allowed): its streams and skirt are born only where the

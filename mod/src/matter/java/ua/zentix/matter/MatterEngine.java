@@ -56,6 +56,7 @@ public final class MatterEngine {
     private record Reading(MatterStream.Answer answer, int[] born, double asked) {}
 
     public final Law law = new Law();
+    final Gusts gusts = new Gusts();
     final MatterGrid grid;
     private final MatterBlocks blocks;
     final int ax, ay, az;
@@ -298,6 +299,7 @@ public final class MatterEngine {
         int fine = 0; while (fine < 4 && grid.levels.get(fine).isEmpty()) fine++;
         double hard = topSpeed * dt / (4 * Math.max(MatterGrid.ACROSS[fine], 1));   // the fastest gas crosses at most about four of the finest cells a step
         if (!owed.isEmpty()) { owed.addAll(now); now = owed; owed = new ArrayList<>(); }      // the oldest first
+        now = now.stream().map(r -> r.roofed() ? r : r.fitted(MatterGrid.ACROSS[levelFor(r)], dt, law.windX, law.windZ)).toList();
         double[] parts = new double[now.size()];
         for (int i = 0; i < parts.length; i++) hard = Math.max(hard, parts[i] = parts(now.get(i), dt));
         int n = (int) Math.clamp(Math.ceil(hard), 1, Math.clamp(WORK / Math.max(grid.slots - grid.freeSlots(), 1), 1, PARTS));
@@ -306,7 +308,7 @@ public final class MatterEngine {
             work.add(new Work(.14, () -> matter(d, given)));
             for (int k = 1; k < 3; k++) { int pass = k; add(.11, () -> transport(pass)); }
             add(.1, () -> give(d));
-            work.add(new Work(.16, () -> { if (total > 0) { show(); picture.carry(d, waves); } steps++; time += d; }));       // the light that follows counts here
+            work.add(new Work(.16, () -> { if (total > 0) { show(); picture.carry(d, waves); } steps++; time += d; gusts.pass(d, law.windX, law.windZ); }));       // the light that follows counts here
             add(.15, this::velocity); add(.17, this::pressure); add(.06, () -> { average(u, 1); aprons(u, LAST); measure(); });
         }
         taken = planned = 0; for (Work w : work) planned += w.share;
@@ -451,7 +453,9 @@ public final class MatterEngine {
 
     private void frame(float dt) { for (MatterGl.Program q : all) air(q, dt); }
 
-    void air(MatterGl.Program q, float dt) { q.use(); q.f("DT", dt); q.f4("WIND", law.windX, law.ground, law.windZ, law.windHeight); }
+    void air(MatterGl.Program q, float dt) { q.use(); q.f("DT", dt); wind(q); }
+
+    private void wind(MatterGl.Program q) { q.f4("WIND", law.windX, law.ground, law.windZ, law.windHeight); gusts.give(q, law.windX, law.windZ); }
 
     private void upload(List<Release> now) {
         int n = Math.min(now.size(), MOST);
@@ -501,7 +505,7 @@ public final class MatterEngine {
         MatterCalls.mark("open");
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 0, bricks); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, spare);
         MatterGl.mark("(cpu)");
-        birth.use(); birth.f4("WIND", law.windX, law.ground, law.windZ, law.windHeight); birth.i("OFS", 0);
+        birth.use(); wind(birth); birth.i("OFS", 0);
         MatterGl.read(1, a);
         for (int l = MatterGrid.LEVELS - 1; l >= 0; l--) {
             int n = 0;

@@ -69,7 +69,11 @@ void main() {
     if (r0.w + r1.w > 0.) { vec2 w = brokenAt(b, p); r0.w = w.x; r1.w = w.y; }
     mat3 d; for (int i = 0; i < 3; i++) { vec3 e = vec3(0); e[i] = 1.; d[i] = (velAt(U, bi, c + e) - velAt(U, bi, c - e)) / (2. * h[i]); }
     vec3 w = vec3(d[1].z - d[2].y, d[2].x - d[0].z, d[0].y - d[1].x);
-    float made = max(smoothstep(.08, .8, length(w)), given(bi, here, h)), left = exp(-DT / CALM);
+    // the wind's own shear breaks nothing; an eddy of twice the size turns 2^(2/3) times slower and lives as much longer (Kolmogorov), so a cloud in
+    // large cells is as broken as one in small; past 16 m it is haze
+    vec3 lean = (mean(here + vec3(0, h.y, 0)) - mean(here - vec3(0, h.y, 0))) / (2. * h.y); w -= vec3(lean.z, 0., -lean.x);
+    float slow = pow(clamp(h.x, 1., 16.), .667);
+    float made = max(smoothstep(.08, .8, length(w) * slow), given(bi, here, h)), left = exp(-DT / (CALM * slow));
     r0.w = max(r0.w * left, made); r1.w = max(r1.w * left, made);
     imageStore(O0, to, r0); imageStore(O1, to, r1); imageStore(O2, to, r2);
 }
