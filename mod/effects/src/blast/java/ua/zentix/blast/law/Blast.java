@@ -1,5 +1,6 @@
 package ua.zentix.blast.law;
 
+import it.unimi.dsi.fastutil.HashCommon;
 import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import java.util.Arrays;
@@ -23,6 +24,10 @@ public final class Blast {
      * at 2 it is about three wide and one deep, the law comes back with 1.
      */
     public static final double CRATER = 2;
+    /** Not physical: how high over bare ground a charge still digs, metres for the cube root of its kilograms; in life a crater is gone at a third of it. */
+    private static final double OVER = 1;
+    /** Share of the soil of a crater that is strewn as bits instead of lying about as whole blocks, half of them back in the pit (est.). */
+    private static final double SCATTERED = .6;
     /**
      * Game rule, not physical: water takes the whole blast, as the game has it. Cannons, farms and moats are built on it. What a window
      * on the world gives for water and other liquids.
@@ -65,7 +70,8 @@ public final class Blast {
             return;
         }
         if (ax != 0 || ay != 0 || az != 0) Opening.contact(cells, x, y, z, ax, ay, az, 0, kg, crater, contact);
-        for (int i = 0; i < contact.size; i++) add(contact.x[i], contact.y[i], contact.z[i], 0, contact.vx[i], contact.vy[i], contact.vz[i], contact.crushed[i]);
+        else dig(cells, x, y, z, kg, crater);
+        for (int i = 0; i < contact.size; i++) add(contact.x[i], contact.y[i], contact.z[i], 0, contact.vx[i], contact.vy[i], contact.vz[i], contact.crushed[i] || contact.crater[i] && scattered(contact.x[i], contact.y[i], contact.z[i]));
         working = Charge.working(cells, x, y, z, kg);
         wave.run(cells, x, y, z, working, contact, (bx, by, bz, t, sx, sy, sz) -> add(bx, by, bz, t, sx, sy, sz, false));
         for (int i = 0; i < size; i++) fast.put(place[i], Math.sqrt(vx[i] * vx[i] + vy[i] * vy[i] + vz[i] * vz[i]));
@@ -89,6 +95,22 @@ public final class Blast {
                 return !wall && !roof || x == 5 && z == gap - 3 ? Stuff.AIR : x == 2 && y == 1 ? glass : roof ? boards : brick;
             };
             b.run(yard, k % 3 == 0 ? 8.5 : .5, .06, .5, 8 + 4 * gap, 0, -1, 0, CRATER);
+        }
+    }
+
+    /** By place, so the same crater is the same on every machine. */
+    private static boolean scattered(int x, int y, int z) {
+        return (HashCommon.mix(Room.key(x, y, z)) >>> 40) / (double) (1 << 24) < SCATTERED;
+    }
+
+    /** A charge that hangs over bare ground digs too, the less the higher. Walls and floors take only what the wave gives them. */
+    private void dig(Cells cells, double x, double y, double z, double kg, double crater) {
+        double high = OVER * Math.cbrt(kg);
+        for (int by = Charge.floor(y); y - by - 1 < high; by--) {
+            Stuff s = cells.at(Charge.floor(x), by, Charge.floor(z));
+            if (!s.solid() && !water(s)) continue;
+            if (s.natural()) Opening.contact(cells, x, by + 1.05, z, 0, -1, 0, 0, kg, crater * Math.min(1, 1 - (y - by - 1) / high), contact);
+            return;
         }
     }
 
