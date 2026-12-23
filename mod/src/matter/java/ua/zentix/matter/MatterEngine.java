@@ -213,8 +213,8 @@ public final class MatterEngine {
      */
     static float tight(float tight, float free, float leaving, int used, int few) {
         float soon = free + .5f * leaving;
-        if (soon < .25f) return Math.min(tight * (free < .15f ? 1.12f : 1.04f), 64);
-        if (tight > 1) return free > .32f ? Math.max(tight * (1 - .1f * (free - .32f)), 1) : tight;
+        if (soon < .2f) return Math.min(tight * (free < .12f ? 1.12f : 1.04f), 64);
+        if (tight > 1) return free > .26f ? Math.max(tight * (1 - .1f * (free - .26f)), 1) : tight;
         if (used < few) return Math.max(tight * .97f, .4f);
         return used > 1.75f * few ? Math.min(tight * 1.03f, 1) : tight;
     }
