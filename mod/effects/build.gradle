@@ -157,8 +157,7 @@ tasks.matching { it.name == 'runPartsTest' }.configureEach { dependsOn 'partsTes
 // a new world each time, as in mod/build.gradle
 tasks.matching { it.name == 'runPartsTest' }.configureEach { doFirst { project.delete(project.file('run/gametest/world')) } }
 
-// Pictures of the fire (CC0, tools/bake_fx) and the recordings of explosions (assets/incoming/sounds/credits.txt) have one home; they move here
-// when Incoming draws and sounds its explosions through this part.
+// Pictures of the fire (CC0, tools/bake_fx), the rumble and the credits of all recordings (tools/build_sounds.py) have one home, Incoming's assets.
 tasks.named('processSceneResources') {
     from(rootProject.file('src/main/resources/assets/incoming/sounds')) {
         include 'blast_rumble_*.ogg'
@@ -173,8 +172,7 @@ tasks.named('processBlastResources') {
         into 'assets/zentix_effects/textures/fireball'
     }
     from("$assets/sounds") {
-        include 'blast_near_*.ogg', 'blast_mid_*.ogg', 'blast_far_*.ogg', 'blast_sub_*.ogg', 'credits.txt'
-        rename 'blast_(.*)', '$1'
+        include 'credits.txt'
         into 'assets/zentix_effects/sounds/explosion'
     }
 }

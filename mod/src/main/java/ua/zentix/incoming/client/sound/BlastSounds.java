@@ -1,5 +1,14 @@
 package ua.zentix.incoming.client.sound;
 
+import ua.zentix.base.api.Shock;
+import ua.zentix.blast.client.BlastMix;
+import ua.zentix.blast.client.BlastSound;
+import ua.zentix.scene.sound.BlastEchoes;
+import ua.zentix.scene.sound.OwnSources;
+import ua.zentix.scene.sound.TerrainEcho;
+import ua.zentix.scene.sound.EchoMix;
+import ua.zentix.base.api.sound.BlastPulse;
+import ua.zentix.base.api.sound.Outdoor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.resources.sounds.SoundInstance;
@@ -62,22 +71,6 @@ public final class BlastSounds {
      * ({@link BlastMix}). For an underground blast, use the louder of two variants: it never plays quieter than required.
      */
     static final double IMPACT_LUFS = -6.4, DEEP_LUFS = -7.7, VENT_LUFS = -11.2, CAVE_LUFS = -9.3, QUAKE_LUFS = -7.7;
-    /** Salt for the “chest hit” seed: it has fewer variants, unrelated to the perspective variant. */
-    private static final long SUB_SALT = 0x5DEECE66DL;
-    /**
-     * Our own sources for echoes: a set has {@link EchoMix#SECTORS} tracks; admit a new set only when slots exist
-     * beyond those already started and beyond the remainder of {@link OwnSources#MAX} divided into sets
-     * (reserved for impacts at the ear, {@link BlastPulse}).
-     */
-    static final int PULSE_RESERVE = OwnSources.MAX % EchoMix.SECTORS;
-    /** Echoes still searching for slopes or mixing tracks. */
-    private static final List<BlastEchoes> ECHOES = new ArrayList<>();
-    /**
-     * Client ticks: blast clock by which echoes and impacts at the ear await the direct sound's start. Separate from
-     * blast effect age: the effect ends, but echo voices that start later await this clock; if stopped, they would
-     * never play and would hold their sources.
-     */
-    private static long ticks;
     /** Seed for sounds without their own seed (bomb). */
     private static final RandomSource SEEDS = RandomSource.create();
 
@@ -88,11 +81,6 @@ public final class BlastSounds {
     private static final FireRays FIRE_RAYS = new FireRays();
     private static final AmbientLoop[] FIRE_LOOPS = new AmbientLoop[Quarters.N];
     private static final int[] FIRE_RETRY = new int[Quarters.N], FIRE_QUIET = new int[Quarters.N];
-    /** Last conventional blast at the ear and last echoes (client scenario line). */
-    private static String last = "";
-    @Nullable
-    private static BlastEchoes lastEchoes;
-
     private BlastSounds() {}
 
     /**
@@ -103,10 +91,13 @@ public final class BlastSounds {
         return Math.min(IncomingConfig.FAR_RANGE_MAX, HearingModel.audibleRangeM(s.chargeKg()));
     }
 
+    /** The blast as the library's ear takes it; one on the ground gives back its wave. */
+    public static BlastMix.Charge charge(BlastSource s) {
+        return new BlastMix.Charge(s.chargeKg(), s.surface() ? Shock.GROUND * s.chargeKg() : s.chargeKg(), 1);
+    }
+
     /**
-     * Blast beyond {@link Outdoor#NEAR}: far perspective at the near model's edge volume ({@link BlastMix#v640}),
-     * charge-based pitch; for a bomb, a dull thud from underground. Volume and highs use {@link Outdoor}: what lies
-     * between (edge from terrain ray {@code z}), ground at blast and listener, day or night, rain.
+     * Blast beyond {@link Outdoor#NEAR} ({@link BlastSound#far}); for a bomb, a dull thud from underground.
      *
      * @param s      what exploded
      * @param hs     source height above ground, blocks
@@ -117,157 +108,19 @@ public final class BlastSounds {
      * @return what arrived (for the log); {@code null} — no world
      */
     public static Outdoor.@Nullable Heard far(BlastSource s, Vec3 pos, double hs, GroundMaterial ground, double d, double z, long seed) {
-        Outdoor.Path path = path(d, z, hs, ground.porosity);
-        if (path == null) return null;
-        Outdoor.Heard heard = Outdoor.hear(range(s), s.underground() ? atNear(s, DEEP_LUFS) : BlastMix.v640(s), path);
-        float v = heard.volume();
-        if (v < Ear.AUDIBLE) return heard;
-        float highs = highs(path);
-        SoundEvent event = s.underground() ? ModSounds.BOMB_DEEP.get() : ModSounds.BLAST_FAR.get();
-        float pitch = s.underground() ? 1 : BlastMix.pitch(s.chargeKg());
-        Mix.Blast blast = Ear.blast();
-        Mix.Layer layer = Ear.layer(event, v, pitch, seed, Mix.Kind.APART);
-        blast.add(layer);
-        Ear.play(blast, List.of(Ear.shot(event, pos, v, pitch, seed, 1, highs, blast, layer)), pos, pitch, false);
-        return heard;
-    }
-
-    /**
-     * Blast-to-ear sound path for {@link Outdoor}: listener ground is the column top below the ear (the client
-     * always has the chunk under the camera), current day or night, rain and thunder.
-     *
-     * @param d  distance to the ear, blocks
-     * @param z  path difference over the terrain edge, blocks (0 — line of sight)
-     * @param hs source height above ground, blocks
-     * @param gs ground porosity at the source
-     * @return {@code null} — no world
-     */
-    public static Outdoor.@Nullable Path path(double d, double z, double hs, double gs) {
-        Minecraft mc = Minecraft.getInstance();
-        ClientLevel level = mc.level;
-        if (level == null) return null;
-        Vec3 ear = mc.gameRenderer.getMainCamera().getPosition();
-        int x = Mth.floor(ear.x), zz = Mth.floor(ear.z);
-        int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, zz);
-        GroundMaterial under = GroundMaterial.of(level.getBlockState(new BlockPos(x, top - 1, zz)));
-        // shadow zone follows world air stability: daytime ground heats air, bending sound upward; nighttime inversion does not
-        return new Outdoor.Path(d, z, hs, Math.max(1.5, ear.y - top), gs, under == null ? 0.5 : under.porosity,
-                level.dimensionType().hasSkyLight() ? Propagation.refraction(ClientAir.now().stability()) : 0,
-                level.getRainLevel(1), level.getThunderLevel(1));
-    }
-
-    /** Rumble recording's high fraction from the {@link Outdoor} path and air; sound path disabled in settings — 1. */
-    public static float highs(Outdoor.Path path) {
-        return SoundFilters.pathEffects() ? Outdoor.highs(path) * Ear.farAir(path.d()) : 1;
-    }
-
-    /**
-     * Terrain echoes of this blast ({@link BlastEchoes}: rays search slopes while the front travels), if our own
-     * sources are available ({@link #PULSE_RESERVE}); otherwise null: an MLRS salvo has dozens of bursts, echoes play
-     * for those with slots. Seed selects this blast's far-perspective variant; clock is the client's blast clock.
-     */
-    public static @Nullable BlastEchoes echoes(BlastSource s, Vec3 pos, long seed, OwnSources.Clock clock) {
-        ECHOES.removeIf(BlastEchoes::settled);
-        if (OwnSources.free() - EchoMix.SECTORS * ECHOES.size() < EchoMix.SECTORS + PULSE_RESERVE) return null;
-        double kg = s.chargeKg();
-        // reflection path uses the same front as direct sound ({@link FarBlasts#arrivalTicks}): faster than sound nearby
-        ChemicalFront front = kg > 0 ? ChemicalFront.cached(kg, s.surface()) : null;
-        BlastEchoes e = new BlastEchoes(clock, pos, new TerrainEcho.Blast() {
-            @Override
-            public double arrivalTicks(double blocks) {
-                return FarBlasts.arrivalTicks(front, blocks);
-            }
-
-            @Override
-            public double pressure(double blocks) {
-                return BlastModel.overpressureKpa(blocks, kg, s.surface());
-            }
-        }, ModSounds.BLAST_FAR.get(), seed);
-        ECHOES.add(e);
-        return e;
-    }
-
-    /**
-     * Conventional blast (ground or air) — front reached the ear now (blast clock: {@link #clock}): recording
-     * perspectives and “chest hit” ({@link BlastMix}), model impact at the ear on our own source ({@link BlastPulse}),
-     * terrain echoes ({@code echoes}, null — none) from the actual start of the loudest perspective. The wave's
-     * sounds are heard by the ear as it was before the wave ({@link Deafness#before}); any wave-induced hearing loss comes after.
-     */
-    public static void arrive(BlastSource s, Vec3 pos, long seed, OwnSources.Clock clock, @Nullable BlastEchoes echoes) {
-        double tick = clock.ticks(0);
-        Vec3 ear = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        double d = ear.distanceTo(pos), pa = BlastMix.pressure(s, d), loudness = BlastMix.loudness(pa);
-        BlastMix.Layers l = BlastMix.at(s, d);
-        float pitch = BlastMix.pitch(s.chargeKg());
-        ClientSounds.ducked(loudness);
-        List<MixedShot> shots = new ArrayList<>(4);
-        SoundInstance loudest = null;
-        float most = 0;
-        float[] volumes = {l.near(), l.mid(), l.far()};
-        SoundEvent[] events = {ModSounds.BLAST_NEAR.get(), ModSounds.BLAST_MID.get(), ModSounds.BLAST_FAR.get()};
-        // add layers to the mix before they play: the very first tick's volume already includes this blast
-        Mix.Blast blast = Ear.blast();
-        for (int i = 0; i < 3; i++) {
-            if (volumes[i] < Ear.AUDIBLE) continue;
-            Mix.Layer layer = Ear.layer(events[i], volumes[i], pitch, seed, Mix.Kind.VIEW);
-            blast.add(layer);
-            MixedShot shot = Ear.shot(events[i], pos, volumes[i], pitch, seed, blast, layer);
-            shots.add(shot);
-            if (volumes[i] > most) {
-                most = volumes[i];
-                loudest = shot;
-            }
-        }
-        if (l.sub() >= Ear.AUDIBLE) {
-            // chest hit is its own recording (low end of other detonations and synthesis): power sum with perspectives
-            SoundEvent sub = ModSounds.BLAST_SUB.get();
-            Mix.Layer layer = Ear.layer(sub, l.sub(), pitch, seed ^ SUB_SALT, Mix.Kind.APART);
-            blast.add(layer);
-            shots.add(Ear.shot(sub, pos, l.sub(), pitch, seed ^ SUB_SALT, blast, layer));
-        }
-        // echoes and impact at the ear await the direct sound's actual start: set waiting before play; mix starts there too
-        if (echoes != null) {
-            echoes.bus(blast);
-            echoes.expect(tick, loudest);
-        }
-        Object owner = new Object();
-        OwnSources.Anchor start = OwnSources.anchor(owner, loudest, clock, tick);
-        if (loudest != null) Ear.late(blast, () -> Double.isNaN(start.zero()) ? Double.NaN : start.lateSeconds());
-        boolean pulse = false;
-        if (l.pulse() >= Ear.AUDIBLE) {
-            short[] track = BlastPulse.render(pa, BlastMix.phase(s, d), 1);
-            // impact at the ear is a model track on our own source: its own envelope in the mix, summed by power
-            float[] x = new float[track.length];
-            for (int i = 0; i < x.length; i++) x[i] = track[i] / 32768f;
-            pulse = OwnSources.play(owner, start, 0, Math.atan2(pos.z - ear.z, pos.x - ear.x), l.pulse(), track, BlastPulse.RATE, true, true,
-                    blast::factor);
-            // no sources available — no impact in the mix either
-            if (pulse) blast.add(Mix.Layer.own(Envelope.of(x, BlastPulse.RATE), Envelope.energy(x, BlastPulse.RATE), l.pulse(), 0));
-        }
-        last = String.format(Locale.ROOT, "%s %.0f kg d %.0f p %.0f Pa (%.1f dB) phase %.1f ms loud %.1f LUFS pitch %.2f near %.2f mid %.2f far %.2f sub %.2f pulse %.2f %s echo %s",
-                s.weapon() == null ? "air" : s.weapon().name(), s.chargeKg(), d, pa, 20 * Math.log10(Math.max(pa, 1e-9) / 2e-5), 1000 * BlastMix.phase(s, d),
-                loudness, pitch, l.near(), l.mid(), l.far(), l.sub(), l.pulse(), pulse ? "played" : "-", echoes == null ? "-" : "on");
-        if (echoes != null) lastEchoes = echoes;
-        Ear.play(blast, shots, pos, pitch, true);
-        if (echoes != null) echoes.arrive(ear, BlastMix.uncapped(loudness - BlastMix.FAR_LUFS), pitch);
+        Outdoor.Path way = BlastSound.way(d, z, hs, ground.porosity);
+        if (way == null) return null;
+        return s.underground() ? BlastSound.far(ModSounds.BOMB_DEEP.get(), atNear(s, DEEP_LUFS), 1, range(s), pos, way, seed) : BlastSound.far(charge(s), pos, way, seed);
     }
 
     /** {@code SCENARIO blast-sound} line: last conventional blast at the ear and its echoes; empty — no blasts yet. */
     public static String describe() {
-        if (last.isEmpty()) return "";
-        BlastEchoes e = lastEchoes;
-        return last + (e == null ? "" : "; " + e.describe()) + "; " + Ear.describe() + "; " + BlastHit.describe();
-    }
-
-    /** Clock for a blast born now: ticks since this instant, with a fraction. */
-    public static OwnSources.Clock clock() {
-        long born = ticks;
-        return partial -> ticks - born + partial;
+        String last = BlastSound.describe();
+        return last.isEmpty() ? "" : last + "; " + BlastHit.describe();
     }
 
     /** Client tick. */
     static void tick() {
-        ticks++;
         FIRE.clear();
         FIRES.removeIf(fire -> !fire.tick(Minecraft.getInstance()));
         FIRE_RAYS.tick(FIRES, ear(), SoundFilters.WORLD, FIRE);
@@ -317,8 +170,7 @@ public final class BlastSounds {
     /** All-clear, replay rewind, world exit: forget pending echoes ({@link OwnSources#reset} removes their voices). */
     static void reset() {
         StrikeClatter.reset();
-        ECHOES.forEach(BlastEchoes::stop);
-        ECHOES.clear();
+        BlastSound.reset();
         Ear.reset();
         FIRES.clear();
         FIRE.clear();
@@ -326,8 +178,6 @@ public final class BlastSounds {
             if (FIRE_LOOPS[q] != null) FIRE_LOOPS[q].end();
             FIRE_LOOPS[q] = null;
         }
-        lastEchoes = null;
-        last = "";
     }
 
     /**
@@ -339,10 +189,10 @@ public final class BlastSounds {
      * @param underground listener is underground too
      */
     public static void buried(BlastSource s, Vec3 pos, boolean underground) {
-        double pa = BlastMix.pressure(s, ear().distanceTo(pos));
+        double pa = BlastMix.pressure(charge(s), ear().distanceTo(pos));
         float v = byPressure(pa, underground ? CAVE_LUFS : DEEP_LUFS);
         if (v < Ear.AUDIBLE) return;
-        ClientSounds.ducked(BlastMix.loudness(pa));
+        Ear.comes(BlastMix.loudness(pa));
         SoundEvent event = underground ? ModSounds.BOMB_CAVE.get() : ModSounds.BOMB_DEEP.get();
         bomb(event, pos, v, 1);
     }
@@ -353,13 +203,13 @@ public final class BlastSounds {
      * flight ({@link Booms}).
      */
     public static void bunkerImpact(Vec3 pos, double tntKg) {
-        float v = byPressure(BlastMix.pressure(BlastSource.air(BunkerImpact.airTnt(tntKg)), ear().distanceTo(pos)), IMPACT_LUFS);
+        float v = byPressure(BlastMix.pressure(charge(BlastSource.air(BunkerImpact.airTnt(tntKg))), ear().distanceTo(pos)), IMPACT_LUFS);
         if (v >= Ear.AUDIBLE) bomb(ModSounds.BOMB_IMPACT.get(), pos, v, 1);
     }
 
     /** Blast gases escaped through the borehole: vent roar, volume from pressure of charge fraction {@code airKg} released into air. */
     public static void vent(Vec3 pos, double airKg) {
-        float v = byPressure(BlastMix.pressure(BlastSource.air(airKg), ear().distanceTo(pos)), VENT_LUFS);
+        float v = byPressure(BlastMix.pressure(charge(BlastSource.air(airKg)), ear().distanceTo(pos)), VENT_LUFS);
         if (v >= Ear.AUDIBLE) bomb(ModSounds.BOMB_VENT.get(), pos, v, 1);
     }
 
@@ -368,7 +218,7 @@ public final class BlastSounds {
      * pressure of the fraction sent into air (as for bomb ground impact, {@link BunkerImpact#airTnt}).
      */
     public static void collapse(Vec3 pos, double tntKg) {
-        float v = byPressure(BlastMix.pressure(BlastSource.air(BunkerImpact.airTnt(tntKg)), ear().distanceTo(pos)), QUAKE_LUFS);
+        float v = byPressure(BlastMix.pressure(charge(BlastSource.air(BunkerImpact.airTnt(tntKg))), ear().distanceTo(pos)), QUAKE_LUFS);
         if (v >= Ear.AUDIBLE) bomb(ModSounds.BOMB_QUAKE.get(), pos, v, 0.8f);
     }
 
@@ -383,7 +233,7 @@ public final class BlastSounds {
 
     /** Playback volume of a {@code fileLufs} recording for blast {@code s} at the near model's edge ({@link Outdoor#NEAR}). */
     static float atNear(BlastSource s, double fileLufs) {
-        return BlastMix.gain(BlastMix.loudness(BlastMix.pressure(s, Outdoor.NEAR)) - fileLufs);
+        return BlastMix.gain(BlastMix.loudness(BlastMix.pressure(charge(s), Outdoor.NEAR)) - fileLufs);
     }
 
     private static Vec3 ear() {

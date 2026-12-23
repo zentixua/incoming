@@ -1,4 +1,4 @@
-package ua.zentix.incoming.client.far;
+package ua.zentix.base.api;
 
 /**
  * One source-to-eye ray over height map: whether terrain (hill, houses) occludes source, and by how much, for

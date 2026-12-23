@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.nuclear;
 
+import ua.zentix.base.api.Sightline;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.resources.sounds.SoundInstance;
@@ -17,7 +18,6 @@ import org.joml.Vector4f;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.far.FarView;
 import ua.zentix.incoming.client.far.Sight;
-import ua.zentix.incoming.client.far.Sightline;
 import ua.zentix.incoming.client.fx.layer.PallPass;
 import ua.zentix.scene.sound.SoundFilters;
 import ua.zentix.incoming.nuclear.Detonation;

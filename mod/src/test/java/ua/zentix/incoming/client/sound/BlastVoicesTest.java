@@ -1,5 +1,7 @@
 package ua.zentix.incoming.client.sound;
 
+import ua.zentix.blast.client.BlastMix;
+import ua.zentix.base.api.sound.Outdoor;
 import org.junit.jupiter.api.Test;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.scene.sound.BlastVoices;
@@ -285,7 +287,7 @@ class BlastVoicesTest {
                 Mix.Blast b = null;
                 if ((int) blast == tick) {
                     b = mix.blast(tick);
-                    BlastMix.Layers l = BlastMix.at(drone, dist[i]);
+                    BlastMix.Layers l = BlastMix.at(BlastSounds.charge(drone), dist[i]);
                     double[] v = {l.near(), l.mid(), l.far(), l.sub()};
                     for (int k = 0; k < 4; k++) {
                         if (v[k] < 0.005) continue;
@@ -595,7 +597,7 @@ class BlastVoicesTest {
                 Mix.Blast b = mix.blast(tick);
                 List<Fake> sounds = new ArrayList<>();
                 if (d < Outdoor.NEAR) {
-                    BlastMix.Layers l = BlastMix.at(drone, d);
+                    BlastMix.Layers l = BlastMix.at(BlastSounds.charge(drone), d);
                     double[] v = {l.near(), l.mid(), l.far(), l.sub()};
                     for (int k = 0; k < 4; k++) {
                         if (v[k] < 0.005) continue;
@@ -605,7 +607,7 @@ class BlastVoicesTest {
                         sounds.add(new Fake(clock, tick + layer.ticks() + 20));
                     }
                 } else {
-                    float v = Outdoor.hear(r0, BlastMix.v640(drone), new Outdoor.Path(d, 0, 1, 1.5, 0.5, 0.5, 0, 0, 0)).volume();
+                    float v = Outdoor.hear(r0, BlastMix.v640(BlastSounds.charge(drone)), new Outdoor.Path(d, 0, 1, 1.5, 0.5, 0.5, 0, 0, 0)).volume();
                     if (v < 0.005) continue;
                     Mix.Layer layer = new Mix.Layer(max[2], energy[2][variant], pitch, v, Mix.Kind.APART, 0);
                     b.add(layer);

@@ -1,10 +1,9 @@
-package ua.zentix.incoming.client.sound;
+package ua.zentix.scene.sound;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.SplittableRandom;
-import ua.zentix.scene.sound.Mix;
 
 /**
  * Terrain echoes as sound (without Minecraft or OpenAL, covered by unit tests): {@link TerrainEcho} reflections
@@ -38,7 +37,7 @@ public final class EchoMix {
      */
     static final double DENSITY = 2000;
     /**
-     * Maximum impulses for all echoes (performance: background mixing memory and time). A nuke over hills produces
+     * Maximum impulses for all echoes (performance: background mixing memory and time). A huge blast over hills produces
      * millions (a distant 96-block facet has half a second of spread); above budget, thin every facet equally.
      */
     static final int PULSE_BUDGET = 400_000;
@@ -236,7 +235,7 @@ public final class EchoMix {
     }
 
     /** In-place fast Fourier transform (power-of-two length); inverse divides by length. */
-    static void fft(double[] re, double[] im, boolean inverse) {
+    public static void fft(double[] re, double[] im, boolean inverse) {
         int n = re.length;
         for (int i = 1, j = 0; i < n; i++) {
             int bit = n >> 1;

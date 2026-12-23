@@ -1,7 +1,7 @@
-package ua.zentix.incoming.client.sound;
+package ua.zentix.scene.sound;
 
-import ua.zentix.incoming.client.far.Sightline;
-import ua.zentix.incoming.nuclear.model.FrontProfile;
+import ua.zentix.base.api.Shock;
+import ua.zentix.base.api.Sightline;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -24,8 +24,7 @@ import java.util.List;
  * to ear than spherically spreading sound would give — ratio at most rₑ/r₁). Flat ground reflects lows nearly
  * specularly forward, not back to ear: fraction {@link #FLAT} scatters; slopes from {@link #STEEP} scatter fully
  * (forest crowns and house walls are also height-map slopes). A slope hidden from blast behind a ridge receives
- * the front around it — {@link #SHADOW} energy. Impact reaches slope with the game front
- * ({@code Detonation.arrivalTicks}: dust wall, sound speed beyond); slope to ear at sound speed; delay relative
+ * the front around it — {@link #SHADOW} energy. Impact reaches slope with the game front; slope to ear at sound speed; delay relative
  * to direct-impact arrival.
  * <p>
  * Diffuse model underestimates lows from large slopes (50–100 Hz wavelength 3–7 m, hundreds-of-metres slope
@@ -172,7 +171,7 @@ public final class TerrainEcho {
     static double arrival(Blast blast, double x, double y, double z, double ex, double ey, double ez, double bx, double by, double bz) {
         double r1 = Math.sqrt((x - bx) * (x - bx) + (y - by) * (y - by) + (z - bz) * (z - bz));
         double r2 = Math.sqrt((x - ex) * (x - ex) + (y - ey) * (y - ey) + (z - ez) * (z - ez));
-        return blast.arrivalTicks(r1) + r2 / FrontProfile.SOUND_SPEED;
+        return blast.arrivalTicks(r1) + r2 / (Shock.SOUND / 20);
     }
 
     /**

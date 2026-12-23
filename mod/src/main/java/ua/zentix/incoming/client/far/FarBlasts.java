@@ -1,5 +1,7 @@
 package ua.zentix.incoming.client.far;
 
+import ua.zentix.base.api.sound.Outdoor;
+import ua.zentix.base.api.Sightline;
 import net.minecraft.client.Minecraft;
 import ua.zentix.base.api.Sea;
 import ua.zentix.incoming.client.matter.MatterGame;
@@ -19,7 +21,6 @@ import ua.zentix.incoming.client.fx.smoke.ThinSmoke;
 import ua.zentix.incoming.client.fx.smoke.WaterBlast;
 import ua.zentix.incoming.client.sound.Acoustics;
 import ua.zentix.incoming.client.sound.BlastSounds;
-import ua.zentix.incoming.client.sound.Outdoor;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.model.BlackBody;
 import ua.zentix.incoming.nuclear.model.ChemicalFront;

@@ -1,0 +1,253 @@
+package ua.zentix.blast.client;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.core.BlockPos;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.Base;
+import ua.zentix.base.api.Air;
+import ua.zentix.base.api.BlockFacts;
+import ua.zentix.base.api.Material;
+import ua.zentix.base.api.Shock;
+import ua.zentix.base.api.Sightline;
+import ua.zentix.base.api.sound.BlastPulse;
+import ua.zentix.base.api.sound.Exposure;
+import ua.zentix.base.api.sound.Outdoor;
+import ua.zentix.base.api.sound.Propagation;
+import ua.zentix.scene.Scene;
+import ua.zentix.scene.sound.BlastEchoes;
+import ua.zentix.scene.sound.Ear;
+import ua.zentix.scene.sound.Envelope;
+import ua.zentix.scene.sound.Mix;
+import ua.zentix.scene.sound.MixedShot;
+import ua.zentix.scene.sound.OwnSources;
+import ua.zentix.scene.sound.SoundFilters;
+import ua.zentix.scene.sound.TerrainEcho;
+
+/**
+ * The sound of every explosion, as its wave comes to the ear. Nearer than {@link Outdoor#NEAR} m: one recording in the perspectives of its distance
+ * with a low blow on the chest ({@link BlastMix}), the blow of the wave itself where the recording has lost it ({@link BlastPulse}), and the land's
+ * echoes ({@link BlastEchoes}). Farther: the far perspective by the way over land ({@link Outdoor}). The seed picks the recording, so everyone hears the
+ * same one and blasts differ. All of it goes into the one mix ({@link Ear}).
+ */
+public final class BlastSound {
+    /** Only ever played here: the server names none of them. The perspectives of one recording have equal numbers of variants. */
+    public static final SoundEvent NEAR = sound("near"), MID = sound("mid"), FAR = sound("far"), LOW = sound("low");
+    /** The low blow has fewer variants, none of them tied to a perspective's. */
+    private static final long LOW_SALT = 0x5DEECE66DL;
+    /** When the wave of one kilogram is so many metres away, s: every charge's is the same, stretched by the root of its weight. */
+    private static final float[] FRONT = Shock.arrival(4000, 1);
+
+    private static String last = "";
+    private static @Nullable BlastEchoes lastEchoes;
+
+    private BlastSound() {}
+
+    private static SoundEvent sound(String name) {
+        return SoundEvent.createVariableRangeEvent(Base.id("explosion." + name));
+    }
+
+    /** How long the wave of {@code works} kg takes to {@code metres}, s: near by it is faster than sound. */
+    public static double arrival(double works, double metres) {
+        if (!(works > 0)) return metres / Shock.SOUND;
+        double w = Math.cbrt(works), z = Math.max(0, metres) / w;
+        int i = (int) Math.min(z, FRONT.length - 2);
+        double at = z >= FRONT.length - 1 ? FRONT[FRONT.length - 1] + (z - FRONT.length + 1) / Shock.SOUND : Mth.lerp(z - i, FRONT[i], FRONT[i + 1]);
+        return w * at;
+    }
+
+    /** Echoes of a charge's wave, if our own sources still have room for them: to be told of the ear while the wave is on its way. */
+    public static @Nullable BlastEchoes echoes(BlastMix.Charge c, Vec3 pos, long seed, OwnSources.Clock clock) {
+        return BlastEchoes.sharing(clock, pos, new TerrainEcho.Blast() {
+            @Override
+            public double arrivalTicks(double blocks) {
+                return 20 * arrival(c.works(), blocks);
+            }
+
+            @Override
+            public double pressure(double blocks) {
+                return BlastMix.pressure(c, blocks);
+            }
+        }, FAR, seed);
+    }
+
+    /**
+     * The wave is at the ear now, nearer than {@link Outdoor#NEAR}. Its own sounds are heard by the ear as it was before it, so call this before the harm it does.
+     *
+     * @param echoes of {@link #echoes}; null: none
+     * @return how loud it comes, LUFS
+     */
+    public static double arrive(BlastMix.Charge c, Vec3 pos, long seed, OwnSources.Clock clock, @Nullable BlastEchoes echoes) {
+        double tick = clock.ticks(0);
+        Vec3 ear = ear();
+        double d = ear.distanceTo(pos), pa = BlastMix.pressure(c, d), loudness = BlastMix.loudness(pa);
+        BlastMix.Layers l = BlastMix.at(c, d);
+        float pitch = BlastMix.pitch(c.kg());
+        Ear.comes(loudness);
+        List<MixedShot> shots = new ArrayList<>(4);
+        SoundInstance loudest = null;
+        float most = 0;
+        float[] volumes = {l.near(), l.mid(), l.far()};
+        SoundEvent[] events = {NEAR, MID, FAR};
+        // into the mix before they play: the very first tick's volume already counts this blast
+        Mix.Blast blast = Ear.blast();
+        for (int i = 0; i < 3; i++) {
+            if (volumes[i] < Ear.AUDIBLE) continue;
+            Mix.Layer layer = Ear.layer(events[i], volumes[i], pitch, seed, Mix.Kind.VIEW);
+            blast.add(layer);
+            MixedShot shot = Ear.shot(events[i], pos, volumes[i], pitch, seed, blast, layer);
+            shots.add(shot);
+            if (volumes[i] > most) {
+                most = volumes[i];
+                loudest = shot;
+            }
+        }
+        if (l.sub() >= Ear.AUDIBLE) {
+            // a recording of its own: adds to the perspectives by power
+            Mix.Layer layer = Ear.layer(LOW, l.sub(), pitch, seed ^ LOW_SALT, Mix.Kind.APART);
+            blast.add(layer);
+            shots.add(Ear.shot(LOW, pos, l.sub(), pitch, seed ^ LOW_SALT, blast, layer));
+        }
+        // echoes and the blow wait for the moment the recording really starts: told of it before it plays
+        if (echoes != null) {
+            echoes.bus(blast);
+            echoes.expect(tick, loudest);
+        }
+        Object owner = new Object();
+        OwnSources.Anchor start = OwnSources.anchor(owner, loudest, clock, tick);
+        if (loudest != null) Ear.late(blast, () -> Double.isNaN(start.zero()) ? Double.NaN : start.lateSeconds());
+        boolean pulse = false;
+        if (l.pulse() >= Ear.AUDIBLE) {
+            short[] track = BlastPulse.render(pa, BlastMix.phase(c, d), 1);
+            float[] x = new float[track.length];
+            for (int i = 0; i < x.length; i++) x[i] = track[i] / 32768f;
+            pulse = OwnSources.play(owner, start, 0, Math.atan2(pos.z - ear.z, pos.x - ear.x), l.pulse(), track, BlastPulse.RATE, true, true, blast::factor);
+            if (pulse) blast.add(Mix.Layer.own(Envelope.of(x, BlastPulse.RATE), Envelope.energy(x, BlastPulse.RATE), l.pulse(), 0));
+        }
+        last = String.format(Locale.ROOT, "%.0f kg d %.0f p %.0f Pa (%.1f dB) phase %.1f ms loud %.1f LUFS pitch %.2f near %.2f mid %.2f far %.2f sub %.2f pulse %.2f %s echo %s",
+                c.kg(), d, pa, 20 * Math.log10(Math.max(pa, 1e-9) / Exposure.REFERENCE_PA), 1000 * BlastMix.phase(c, d), loudness, pitch,
+                l.near(), l.mid(), l.far(), l.sub(), l.pulse(), pulse ? "played" : "-", echoes == null ? "-" : "on");
+        if (echoes != null) lastEchoes = echoes;
+        Ear.play(blast, shots, pos, pitch, true);
+        if (echoes != null) echoes.arrive(ear, BlastMix.uncapped(loudness - BlastMix.FAR_LUFS), pitch);
+        return loudness;
+    }
+
+    /** The wave is at the ear now, farther than {@link Outdoor#NEAR}, by {@code way}; what came of it. */
+    public static Outdoor.Heard far(BlastMix.Charge c, Vec3 pos, Outdoor.Path way, long seed) {
+        return far(FAR, BlastMix.v640(c), BlastMix.pitch(c.kg()), Exposure.audible(c.works()), pos, way, seed);
+    }
+
+    /**
+     * A blast far off with a recording of its own.
+     *
+     * @param v640 how loud it plays at {@link Outdoor#NEAR}
+     * @param r0   how far off it is heard on a quiet night, m ({@link Exposure#audible})
+     */
+    public static Outdoor.Heard far(SoundEvent event, float v640, float pitch, double r0, Vec3 pos, Outdoor.Path way, long seed) {
+        Outdoor.Heard heard = Outdoor.hear(r0, v640, way);
+        float v = heard.volume();
+        if (v < Ear.AUDIBLE) return heard;
+        Mix.Blast blast = Ear.blast();
+        Mix.Layer layer = Ear.layer(event, v, pitch, seed, Mix.Kind.APART);
+        blast.add(layer);
+        Ear.play(blast, List.of(Ear.shot(event, pos, v, pitch, seed, 1, highs(way), blast, layer)), pos, pitch, false);
+        return heard;
+    }
+
+    /**
+     * The way from a blast to the ear over land, in the weather of now; null: there is no world.
+     *
+     * @param d  how far, m
+     * @param z  how much longer the way over what stands between is, m; 0: in sight ({@link Sightline})
+     * @param hs of the blast over its ground, m
+     * @param gs how porous that ground is, 0..1 ({@link #porous})
+     */
+    public static Outdoor.@Nullable Path way(double d, double z, double hs, double gs) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null) return null;
+        Vec3 ear = ear();
+        int x = Mth.floor(ear.x), zz = Mth.floor(ear.z), top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, zz);
+        // by day the warm ground bends sound up and leaves a shadow, at night it does not
+        return new Outdoor.Path(d, z, hs, Math.max(1.5, ear.y - top), gs, porous(level.getBlockState(new BlockPos(x, top - 1, zz))),
+                level.dimensionType().hasSkyLight() ? Propagation.refraction(Air.of(level).stability()) : 0, level.getRainLevel(1), level.getThunderLevel(1));
+    }
+
+    /** What of the highs is left by that way and its air; 1 where the player's settings leave ways out. */
+    public static float highs(Outdoor.Path way) {
+        return SoundFilters.pathEffects() ? Outdoor.highs(way) * Ear.farAir(way.d()) : 1;
+    }
+
+    /** ISO 9613-2, 7.3.1: 1 is loose and swallows highs, 0 is hard and gives sound back. */
+    public static double porous(BlockState ground) {
+        if (!ground.getFluidState().isEmpty()) return 0;
+        return ground.is(BlockTags.SNOW) || BlockFacts.of(ground).material() == Material.SOIL ? 1 : 0;
+    }
+
+    /** The last blast at the ear and its echoes, for logs; empty: none yet. */
+    public static String describe() {
+        return last.isEmpty() ? "" : last + (lastEchoes == null ? "" : "; " + lastEchoes.describe()) + "; " + Ear.describe();
+    }
+
+    public static void reset() {
+        last = "";
+        lastEchoes = null;
+    }
+
+    private static Vec3 ear() {
+        return Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+    }
+
+    /** A blast on its way to the ear, wherever that goes meanwhile. */
+    static final class Coming {
+        private final BlastMix.Charge charge;
+        private final Vec3 at;
+        private final double high, ground;
+        private final long seed;
+        private final OwnSources.Clock clock = Ear.clock();
+        private final @Nullable BlastEchoes echoes;
+        private boolean here;
+
+        Coming(BlastMix.Charge charge, Vec3 at, double high, double ground, long seed) {
+            this.charge = charge;
+            this.at = at;
+            this.high = high;
+            this.ground = ground;
+            this.seed = seed;
+            echoes = ear().distanceTo(at) < Outdoor.NEAR ? echoes(charge, at, seed, clock) : null;
+        }
+
+        /** Once a client tick; true: there is nothing more to come. {@code wave} is told once how far off and how strong, Pa, it came. */
+        boolean tick(ClientLevel level, java.util.function.DoubleConsumer wave) {
+            if (here) {
+                if (echoes != null) echoes.tick();
+                return echoes == null || echoes.settled();
+            }
+            Vec3 ear = ear();
+            double d = ear.distanceTo(at);
+            if (20 * arrival(charge.works(), d) > clock.ticks(0)) {
+                if (echoes != null) echoes.approach(ear);
+                return false;
+            }
+            here = true;
+            if (d < Outdoor.NEAR) arrive(charge, at, seed, clock, echoes);
+            else {
+                Outdoor.Path way = way(d, Sightline.trace(Scene.heights(level), at.x, at.y + 1, at.z, ear.x, ear.y, ear.z).pathDifference(), Math.max(1, high), ground);
+                if (way != null) far(charge, at, way, seed);
+                if (echoes != null) echoes.release();
+            }
+            wave.accept(BlastMix.pressure(charge, Math.max(1, d)));
+            return echoes == null || echoes.settled();
+        }
+    }
+}

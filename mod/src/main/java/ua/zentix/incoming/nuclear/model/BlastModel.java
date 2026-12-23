@@ -15,7 +15,7 @@ public final class BlastModel {
     /** kPa per psi. */
     public static final double KPA_PER_PSI = 6.895;
     /** Surface blast enhancement by ground reflection (some energy goes into crater and soil — less than double). */
-    private static final double GROUND_REFLECTION = 1.8;
+    private static final double GROUND_REFLECTION = Shock.GROUND;
 
     private BlastModel() {
     }

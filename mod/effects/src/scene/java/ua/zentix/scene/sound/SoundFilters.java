@@ -102,6 +102,15 @@ public final class SoundFilters {
 
         /** {@code sound} is the wave's own: heard by the ear as it was before the wave. */
         default void before(SoundInstance sound) {}
+
+        /** What is left of the volume of a sound that is no {@link SoundInstance} ({@link OwnSources}); {@code before}: of the wave's own, coming in this tick. */
+        default float gain(boolean before) {
+            return 1;
+        }
+
+        default float highs(boolean before) {
+            return 1;
+        }
     }
 
     private static final Hearing WHOLE = new Hearing() {
@@ -139,6 +148,16 @@ public final class SoundFilters {
             simple.before(sound);
             law.before(sound);
         }
+
+        @Override
+        public float gain(boolean before) {
+            return simple.gain(before) * law.gain(before);
+        }
+
+        @Override
+        public float highs(boolean before) {
+            return simple.highs(before) * law.highs(before);
+        }
     };
 
     /** A mod with its own law of hearing. At setup. */
@@ -175,6 +194,14 @@ public final class SoundFilters {
         float lowpassGain();
 
         float lowpassHighs();
+    }
+
+    static float hearing(boolean before) {
+        return BOTH.gain(before);
+    }
+
+    static float hearingHighs(boolean before) {
+        return BOTH.highs(before);
     }
 
     /** Air and barriers on our sound paths enabled (setting); Sound Physics does not override them — path is ours. */

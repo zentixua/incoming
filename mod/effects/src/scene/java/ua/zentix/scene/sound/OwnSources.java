@@ -1,5 +1,7 @@
-package ua.zentix.incoming.client.sound;
+package ua.zentix.scene.sound;
 
+import ua.zentix.base.api.sound.BlastPulse;
+import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.world.phys.Vec3;
@@ -11,11 +13,7 @@ import org.lwjgl.openal.AL10;
 import org.lwjgl.openal.AL11;
 import org.lwjgl.openal.ALC10;
 import org.lwjgl.openal.EXTEfx;
-import ua.zentix.scene.sound.Mix;
-import ua.zentix.scene.sound.SoundFilters;
-import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.client.ClientTicks;
-import ua.zentix.incoming.client.nuclear.Deafness;
+import org.slf4j.Logger;
 
 import java.nio.ShortBuffer;
 import java.util.ArrayList;
@@ -26,15 +24,15 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.DoubleSupplier;
 
 /**
- * Our own OpenAL sources for terrain echoes ({@link EchoMix}) and nuke-front impact ({@link BlastPulse}): bypass
+ * Our own OpenAL sources for terrain echoes ({@link EchoMix}) and the front of a huge blast ({@link BlastPulse}): bypass
  * Minecraft's sound engine so Sound Physics Remastered, which sets EFX filters on all engine sources, does not
  * add its reflections to reflections, and so a track of our own samples (rather than a resource file) starts
  * exactly in its frame.
  * <p>
- * Source is 3 blocks from the ear toward its compass direction (like {@link ClientSounds#atEar}), with no distance
+ * Source is 3 blocks from the ear toward its compass direction (like {@link Ear#toward}), with no distance
  * attenuation; category volume is “Master” (overall volume is listener gain, set by engine). Direct and send EFX
  * filters apply barriers in that direction ({@link SoundFilters#openToward}: Sound Physics does not touch our own
- * sources, so needed with it too) and deafness ({@link Deafness}); send goes to our own reverb slot (tail over
+ * sources, so needed with it too) and deafness ({@link SoundFilters.Hearing}); send goes to our own reverb slot (tail over
  * tracks). Without EFX, no barriers, deafness or tail.
  * <p>
  * Voice time comes from {@link Anchor}: when engine actually started the direct sound, not its request tick.
@@ -45,6 +43,7 @@ import java.util.function.DoubleSupplier;
  * context and all objects — forget sources without AL calls ({@link #engineLoaded}).
  */
 public final class OwnSources {
+    private static final Logger LOG = LogUtils.getLogger();
     /** Maximum own sources: rest belong to engine (OpenAL Soft has 256 total; budget). */
     public static final int MAX = 12;
     /** Start lag above this (s): begin in the middle, not the start (presentation). */
@@ -127,7 +126,7 @@ public final class OwnSources {
         boolean held;
         /** Current voice-filter values (NaN — nothing yet). */
         float filterGain = Float.NaN, filterHighs = Float.NaN;
-        /** Hearing used by this voice (wave's own impact uses before-wave hearing, {@link Deafness#before}); null — current hearing. */
+        /** Hearing used by this voice (wave's own impact uses before-wave hearing, {@link SoundFilters.Hearing#before}); null — current hearing. */
         float @Nullable [] heard;
         /** Blast-mix factor ({@link Mix}), every frame; null — own gain. */
         @Nullable
@@ -206,7 +205,7 @@ public final class OwnSources {
 
     /**
      * Like {@link #play(Object, Anchor, double, double, float, short[], int, boolean)}; {@code before} marks the wave's
-     * own impact: heard with the ear as it was before the wave ({@link Deafness#before}).
+     * own impact: heard with the ear as it was before the wave ({@link SoundFilters.Hearing#before}).
      */
     public static boolean play(Object owner, Anchor anchor, double after, double azimuth, float gain, short[] pcm, int rate, boolean whole,
                                boolean before) {
@@ -222,7 +221,7 @@ public final class OwnSources {
         if (pcm.length == 0 || VOICES.size() >= MAX || !ready()) return false;
         // barrier sampled at voice start (frame): it waits up to ~24 s before that
         Voice v = new Voice(owner, anchor, after, azimuth, gain, pcm, rate, whole, 1);
-        if (before) v.heard = new float[]{Deafness.gain(), Deafness.highs()};
+        if (before) v.heard = new float[]{SoundFilters.hearing(true), SoundFilters.hearingHighs(true)};
         v.mix = mix;
         v.applied = mix == null ? gain : (float) (gain * mix.getAsDouble());
         try {
@@ -248,9 +247,9 @@ public final class OwnSources {
             AL10.alSourcei(v.source, 0xD000, AL10.AL_NONE);
             AL10.alSourcef(v.source, AL10.AL_MAX_GAIN, 16);
             AL10.alSourcef(v.source, AL10.AL_GAIN, v.applied);
-            if (effects()) filter(v, v.heard == null ? Deafness.gain() : v.heard[0], v.heard == null ? Deafness.highs() : v.heard[1]);
+            if (effects()) filter(v, v.heard == null ? SoundFilters.hearing(false) : v.heard[0], v.heard == null ? SoundFilters.hearingHighs(false) : v.heard[1]);
         } catch (RuntimeException | LinkageError e) {
-            Incoming.LOG.warn("Own OpenAL source failed: {}", e.toString());
+            LOG.warn("Own OpenAL source failed: {}", e.toString());
             free(v);
             return false;
         }
@@ -302,7 +301,7 @@ public final class OwnSources {
             paused = false;
         }
         Vec3 ear = mc.gameRenderer.getMainCamera().getPosition();
-        float deafGain = Deafness.gain(), deafHighs = Deafness.highs();
+        float deafGain = SoundFilters.hearing(false), deafHighs = SoundFilters.hearingHighs(false);
         boolean efx = effects();
         for (Iterator<Voice> it = VOICES.iterator(); it.hasNext(); ) {
             Voice v = it.next();
@@ -350,7 +349,7 @@ public final class OwnSources {
     }
 
     /**
-     * Voice filter on direct path and send: barrier in its direction and hearing ({@link Deafness}: gain and high
+     * Voice filter on direct path and send: barrier in its direction and hearing ({@link SoundFilters.Hearing}: gain and high
      * fraction). Source copies filter parameters when set: one filter object for all voices.
      */
     private static void filter(Voice v, float deafGain, float deafHighs) {
@@ -374,7 +373,13 @@ public final class OwnSources {
      * Flashback); never before the anchor's own tick.
      */
     static double zero(double tick, double clock, long playedNanos, long tickNanos) {
-        return Math.max(tick, clock - ClientTicks.ticks(playedNanos, tickNanos));
+        return Math.max(tick, clock - playedNanos / (double) tickNanos);
+    }
+
+    /** How long a client tick lasts now, ns: as the client's timer says, which a replay's speed changes too. */
+    private static long tickNanos(Minecraft mc) {
+        float ms = mc.getTickTargetMillis(50);
+        return ms > 0 && Float.isFinite(ms) ? Math.max(1, Math.round(ms * 1e6)) : 50_000_000L;
     }
 
     /**
@@ -388,7 +393,7 @@ public final class OwnSources {
             double clock = a.clock.ticks(partial);
             long started = a.started;
             if (started != 0) {
-                a.zero = zero(a.tick, clock, now - started, ClientTicks.nanos());
+                a.zero = zero(a.tick, clock, now - started, tickNanos(mc));
                 a.heard = true;
             } else if (clock > a.tick + ANCHOR_WAIT || a.sound != null && !mc.getSoundManager().isActive(a.sound)) {
                 a.zero = a.tick;
@@ -518,7 +523,7 @@ public final class OwnSources {
             EXTEfx.alAuxiliaryEffectSloti(slot, EXTEfx.AL_EFFECTSLOT_EFFECT, effect);
             EXTEfx.alAuxiliaryEffectSlotf(slot, EXTEfx.AL_EFFECTSLOT_GAIN, 0.25f);
         } catch (RuntimeException | LinkageError ex) {
-            Incoming.LOG.warn("OpenAL EFX unavailable for terrain echo: {}", ex.toString());
+            LOG.warn("OpenAL EFX unavailable for terrain echo: {}", ex.toString());
             filter = -1;
         }
     }

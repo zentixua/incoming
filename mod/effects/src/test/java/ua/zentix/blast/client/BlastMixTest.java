@@ -1,8 +1,8 @@
-package ua.zentix.incoming.client.sound;
+package ua.zentix.blast.client;
 
+import ua.zentix.base.api.Shock;
+import ua.zentix.base.api.sound.Outdoor;
 import org.junit.jupiter.api.Test;
-import ua.zentix.incoming.client.fx.BlastSource;
-import ua.zentix.incoming.strike.WeaponType;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -12,10 +12,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *  as one recording without steps, junction with the distant model on 640 blocks, impact at the ear from the model - where the near angle leaves.
  */
 class BlastMixTest {
-    private static final WeaponType[] SURFACE = {WeaponType.LOITER, WeaponType.ROCKET, WeaponType.DRONE, WeaponType.MISSILE};
+    private static final double[] SURFACE = {3, 6.4, 50, 450};
 
-    private static BlastSource of(WeaponType w) {
-        return BlastSource.of(w, false);
+    /** On the ground. */
+    private static BlastMix.Charge of(double kg) {
+        return new BlastMix.Charge(kg, Shock.GROUND * kg, 1);
     }
 
     /** Direct sound volume, LUFS: angles of one recording (one option) are added by amplitude. */
@@ -29,7 +30,7 @@ class BlastMixTest {
         for (double d = 5; d <= Outdoor.NEAR; d *= 1.3) {
             double prev = Double.NEGATIVE_INFINITY;
             for (double kg : new double[]{1, 3, 6.4, 20, 50, 150, 450, 2000}) {
-                double l = BlastMix.loudness(BlastMix.pressure(new BlastSource(null, kg, 0, true, false), d));
+                double l = BlastMix.loudness(BlastMix.pressure(of(kg), d));
                 assertTrue(l >= prev, kg + " kg per " + d + " bl: " + l + " < " + prev);
                 prev = l;
             }
@@ -43,7 +44,7 @@ class BlastMixTest {
         for (double kg : new double[]{6.25, 10, 50, 150, 400}) {
             assertEquals(Math.cbrt(kg / BlastMix.REFERENCE_KG), 1 / BlastMix.pitch(kg), 1e-5, kg + " kg");
         }
-        // rocket (150 kg) - lower and longer Shahed, "Grad" (6,4 kg) - higher and shorter; "Lancet" (3 kg) - at the engine limit
+        // the more, the lower and longer; 3 kg and 2400 kg are at the engine's limits
         assertTrue(BlastMix.pitch(150) < BlastMix.pitch(50) && BlastMix.pitch(6.4) > BlastMix.pitch(50));
         assertEquals(2, BlastMix.pitch(3), 1e-6);
         assertEquals(0.5, BlastMix.pitch(2400), 1e-6);
@@ -51,8 +52,8 @@ class BlastMixTest {
 
     @Test
     void perspectivesAreOneRecordingAndQuietDownSmoothly() {
-        for (WeaponType w : SURFACE) {
-            BlastSource s = of(w);
+        for (double w : SURFACE) {
+            BlastMix.Charge s = of(w);
             double prev = Double.POSITIVE_INFINITY;
             for (double d = 2; d <= Outdoor.NEAR; d += 0.5) {
                 BlastMix.Layers l = BlastMix.at(s, d);
@@ -73,25 +74,45 @@ class BlastMixTest {
 
     @Test
     void edgeOfTheNearModelIsTheFarModel() {
-        for (WeaponType w : SURFACE) {
+        for (double w : SURFACE) {
             BlastMix.Layers l = BlastMix.at(of(w), Outdoor.NEAR);
             assertEquals(0, l.near(), 1e-6);
             assertEquals(0, l.mid(), 1e-6);
-            assertEquals(BlastMix.v640(of(w)), l.far(), 1e-6, w + ": far angle on the edge - volume of the far model");
+            assertEquals(BlastMix.v640(of(w)), l.far(), 1e-6, w + " kg: far angle on the edge - volume of the far model");
         }
     }
 
     /** Up close - close-up view with a jump; where the jump grows slowly (weaker ~1 kPa), it is played by the model. */
     @Test
     void crackIsTheNearPerspectiveUpCloseAndTheModelFurther() {
-        BlastSource shahed = of(WeaponType.DRONE);
-        BlastMix.Layers close = BlastMix.at(shahed, 10);
+        BlastMix.Charge some = of(50);
+        BlastMix.Layers close = BlastMix.at(some, 10);
         assertTrue(close.near() > 0.95 && close.mid() < 0.05 * close.near() && close.pulse() < 0.05 * close.near(), "in 10 m: " + close);
         assertEquals(close.near(), close.sub(), 1e-6, "blow to the chest - low close-up");
         assertTrue(BlastMix.crack(10_000) > 0.99 && BlastMix.crack(300) < 0.1);
-        BlastMix.Layers mid = BlastMix.at(shahed, 400);
+        BlastMix.Layers mid = BlastMix.at(some, 400);
         assertTrue(mid.pulse() > 0.1 && mid.far() > mid.near() + mid.mid(), "in 400 m: " + mid);
         // less charge - the jump is weaker at the same distance: the closest one leaves earlier
-        assertTrue(BlastMix.at(of(WeaponType.LOITER), 150).near() < BlastMix.at(of(WeaponType.MISSILE), 150).near());
+        assertTrue(BlastMix.at(of(3), 150).near() < BlastMix.at(of(450), 150).near());
+    }
+
+    /** Water breaks the first jump into a roll: no crack and no blow, the low end stays. */
+    @Test
+    void underWaterItIsADullBlow() {
+        BlastMix.Layers open = BlastMix.at(new BlastMix.Charge(50, 90, 1), 30), wet = BlastMix.at(new BlastMix.Charge(50, 90, .15), 30);
+        assertTrue(wet.near() < .2 * open.near() && wet.mid() > 5 * open.mid(), open + " " + wet);
+        assertEquals(open.sub(), wet.sub(), 1e-6);
+    }
+
+    /** The wave comes as the law of its pressure says, whatever the charge: before sound does, and by less the farther. */
+    @Test
+    void arrivalScalesFromOneKilogram() {
+        for (double kg : new double[]{1, 11.5, 90, 4000}) {
+            float[] at = Shock.arrival(700, kg);
+            for (int d : new int[]{5, 20, 100, 640}) assertEquals(at[d], BlastSound.arrival(kg, d), .0015 * Math.cbrt(kg), kg + " kg, " + d + " m");
+            assertTrue(BlastSound.arrival(kg, 100) < 100 / Shock.SOUND);
+        }
+        assertEquals(1, BlastSound.arrival(0, Shock.SOUND), 1e-9);
+        assertEquals(10_000 / Shock.SOUND, BlastSound.arrival(1, 10_000), .05);
     }
 }

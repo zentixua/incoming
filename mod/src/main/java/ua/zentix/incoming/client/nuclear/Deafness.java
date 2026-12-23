@@ -28,7 +28,7 @@ import java.util.WeakHashMap;
  * Player hearing after a nuclear or conventional blast wave (DESIGN-nuke §5, laws in {@link HearingModel}): threshold
  * shift from audible energy at the ear, recovery on the ear's recovery clock (one hour — 1000 ticks), eardrum rupture. All game sounds are muffled by an OpenAL EFX
  * low-pass filter ({@link ua.zentix.scene.sound.SoundFilters}; own sources —
- * {@link ua.zentix.incoming.client.sound.OwnSources}): lows lose volume through cochlear and conductive loss, highs lose
+ * {@link ua.zentix.scene.sound.OwnSources}): lows lose volume through cochlear and conductive loss, highs lose
  * the high–low difference on top of that. Ears ring faintly for seconds to tens of seconds after a close blast
  * ({@link HearingModel#ringingAfter}).
  * The player's category volumes are unchanged.
@@ -284,7 +284,7 @@ public final class Deafness {
         return b == null ? highs : b[1];
     }
 
-    /** Current world-sound volume — including own OpenAL sources ({@link ua.zentix.incoming.client.sound.OwnSources}). */
+    /** Current world-sound volume — including own OpenAL sources ({@link ua.zentix.scene.sound.OwnSources}). */
     public static float gain() {
         return gain;
     }

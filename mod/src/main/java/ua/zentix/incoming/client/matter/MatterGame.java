@@ -7,7 +7,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.strike.WeaponType;
+import ua.zentix.base.api.Sightline;
 import ua.zentix.incoming.client.far.FarBlasts;
+import ua.zentix.incoming.client.far.FarTerrain;
 import ua.zentix.incoming.client.fx.BlastSource;
 import ua.zentix.incoming.client.fx.BlastTime;
 import ua.zentix.incoming.client.fx.plume.Motor;
@@ -66,6 +68,7 @@ public final class MatterGame {
             @Override public Matter matter() { return MATTER; }
             @Override public double now() { return OURS.now(0); }
             @Override public Map<Dust, Scene.Lies> grounds() { return GROUNDS; }
+            @Override public Sightline.Heights heights(ClientLevel level) { return FarTerrain.of(level); }
         });
     }
 

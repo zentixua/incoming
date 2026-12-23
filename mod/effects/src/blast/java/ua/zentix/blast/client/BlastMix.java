@@ -1,25 +1,25 @@
-package ua.zentix.incoming.client.sound;
+package ua.zentix.blast.client;
 
-import ua.zentix.scene.sound.Rumble;
-import ua.zentix.scene.sound.Mix;
-import ua.zentix.incoming.client.fx.BlastSource;
-import ua.zentix.incoming.nuclear.model.BlastModel;
-import ua.zentix.incoming.nuclear.model.HearingModel;
+import ua.zentix.base.api.Shock;
 import ua.zentix.base.api.sound.Air;
+import ua.zentix.base.api.sound.BlastPulse;
+import ua.zentix.base.api.sound.Outdoor;
+import ua.zentix.scene.sound.Mix;
+import ua.zentix.scene.sound.Rumble;
 
 /**
- * What a conventional blast sounds like at distance d, and how loud — from charge and pressure at the ear
+ * What a blast sounds like at distance d, and how loud — from charge and pressure at the ear
  * (without Minecraft, covered by a unit test).
  * <ul>
  * <li>Timbre and duration follow Sachs scaling: a charge W's wave at distance R is the same as charge W₀'s wave at
  * R·∛(W₀/W), compressed in time by ∛(W₀/W). Perspective recordings ({@code tools/build_sounds.py}, blasts section)
  * play as recorded for charge {@link #REFERENCE_KG}; for another, ∛(W₀/W) times faster or slower: higher and shorter
- * for the Lancet, lower and longer for the missile ({@link #pitch}). Minecraft only plays pitch from 0.5 to 2
+ * for a small one, lower and longer for a big one ({@link #pitch}). Minecraft only plays pitch from 0.5 to 2
  * ({@code SoundEngine.calculatePitch}): recordings cannot be compressed beyond a 6.25 kg charge or stretched beyond
- * 400 kg — the Lancet (3 kg) sounds like a recording of a 6.25 kg charge (deviation: engine limit). The model's
+ * 400 kg — 3 kg sound like a recording of 6.25 kg (deviation: engine limit). The model's
  * impact at the ear ({@link BlastPulse}) has no such limit.</li>
- * <li>Volume follows peak pressure at the ear (Kinney–Graham, {@link BlastModel}): full from {@link #FULL_PA}, quieter
- * by half the pressure decibels, as with the nuclear strike ({@link Outdoor#pressureVolume}) and the distant model
+ * <li>Volume follows peak pressure at the ear (Kinney–Graham, {@link Shock}): full from {@link #FULL_PA}, quieter
+ * by half the pressure decibels, as in the distant model
  * {@link Outdoor}: far away pressure falls as 1/R — −3 dB per doubling, faster nearby.</li>
  * <li>Perspectives of one recording (near — impact and blast body, mid — recording with slope and building echoes,
  * far — the same through a kilometre of air) add by amplitude, summing to 1. Far: how much of the highs air absorbed;
@@ -35,21 +35,21 @@ import ua.zentix.base.api.sound.Air;
  */
 public final class BlastMix {
     /** Perspective file loudness, LUFS (maximum momentary) — the same numbers as in {@code tools/build_sounds.py}. */
-    static final double NEAR_LUFS = -13.5, MID_LUFS = -13.5, FAR_LUFS = -15;
+    public static final double NEAR_LUFS = -13.5, MID_LUFS = -13.5, FAR_LUFS = -15;
     /**
      * Charge for which the perspective recordings play as recorded, kg TNT. (est.): perspectives are assembled and
-     * mixed as a Shahed blast (near: 8 ms phase, “~50 kg charge at a couple of dozen metres”, {@code build_sounds.py});
+     * mixed as one blast (near: 8 ms phase, “~50 kg charge at a couple of dozen metres”, {@code build_sounds.py});
      * the recordings themselves range from 4 kg detonations to quarry blasts.
      */
     public static final double REFERENCE_KG = 50;
-    /** Volume is full from this peak pressure, Pa (1 psi — as with the nuclear strike, {@code NukeSounds}). */
-    public static final double FULL_PA = 1000 * BlastModel.kpa(1);
+    /** Volume is full from this peak pressure, Pa (1 psi). */
+    public static final double FULL_PA = 6895;
     /**
-     * A blast's weight in the mix grows with pressure up to here, Pa: the eardrum-rupture onset (5 psi,
-     * {@link HearingModel#RUPTURE_ONSET_KPA}). Above it the hearing model (ringing, torn eardrums) decides what the ear
+     * A blast's weight in the mix grows with pressure up to here, Pa: the eardrum-rupture onset (5 psi).
+     * Above it harm to the ear itself decides what the ear
      * still hears; a heavier weight would only hold every other blast further under it ({@link Mix}: at most 7 dB).
      */
-    public static final double TOP_PA = 1000 * HearingModel.RUPTURE_ONSET_KPA;
+    public static final double TOP_PA = 5 * FULL_PA;
     /** Pitch played by Minecraft ({@code SoundEngine.calculatePitch}). */
     static final double PITCH_MIN = Rumble.PITCH_MIN, PITCH_MAX = Rumble.PITCH_MAX;
     /**
@@ -66,16 +66,25 @@ public final class BlastMix {
      */
     public record Layers(float near, float mid, float far, float sub, float pulse) {}
 
+    /**
+     * A charge as the ear takes it.
+     *
+     * @param kg    of TNT: tells how deep and long it sounds
+     * @param works what its wave comes from, kg of TNT in free air: more over ground ({@link Shock#GROUND}), little under water
+     * @param crack how much of its first jump comes out as one, 0..1: water breaks it into a roll
+     */
+    public record Charge(double kg, double works, double crack) {}
+
     private BlastMix() {}
 
     /** Blast peak pressure at the ear, {@code d} blocks away, Pa. */
-    public static double pressure(BlastSource s, double d) {
-        return 1000 * BlastModel.overpressureKpa(d, s.chargeKg(), s.surface());
+    public static double pressure(Charge c, double d) {
+        return c.works > 0 ? Shock.peak(d, c.works) : 0;
     }
 
     /** Positive phase at the ear, s. */
-    public static double phase(BlastSource s, double d) {
-        return BlastModel.chemicalPhaseSeconds(d, s.chargeKg(), s.surface());
+    public static double phase(Charge c, double d) {
+        return Shock.phase(d, Math.max(1e-9, c.works));
     }
 
     /** Pitch and recording speed for charge {@code chargeKg}: ∛(W₀/W) within engine limits. */
@@ -111,29 +120,29 @@ public final class BlastMix {
     }
 
     /** Far-perspective volume at the near model's edge ({@link Outdoor#NEAR}): {@link Outdoor} continues from here. */
-    public static float v640(BlastSource s) {
-        return gain(loudness(pressure(s, Outdoor.NEAR)) - FAR_LUFS);
+    public static float v640(Charge c) {
+        return gain(loudness(pressure(c, Outdoor.NEAR)) - FAR_LUFS);
     }
 
     /**
-     * Layers of blast {@code s} at distance {@code d} blocks, before the mix: above {@link #FULL_PA} a volume exceeds 1
+     * Layers of charge {@code c} at distance {@code d} blocks, before the mix: above {@link #FULL_PA} a volume exceeds 1
      * by the half-decibel law up to {@link #TOP_PA}, and the mix factor ({@link Mix.Blast#factor}) brings the sum to the ceiling.
      */
-    public static Layers at(BlastSource s, double d) {
-        double pa = pressure(s, d), l = loudness(pa), far = far(d), crack = crack(pa);
+    public static Layers at(Charge c, double d) {
+        double pa = pressure(c, d), l = loudness(pa), far = far(d), crack = c.crack * crack(pa);
         double near = (1 - far) * crack, mid = (1 - far) * (1 - crack);
         float nearV = (float) near * uncapped(l - NEAR_LUFS);
-        return new Layers(nearV, (float) mid * uncapped(l - MID_LUFS), (float) far * uncapped(l - FAR_LUFS), nearV,
-                (float) ((1 - near) * Math.sqrt(Math.min(pa, TOP_PA) / FULL_PA)));
+        return new Layers(nearV, (float) mid * uncapped(l - MID_LUFS), (float) far * uncapped(l - FAR_LUFS), (float) ((1 - far) * crack(pa)) * uncapped(l - NEAR_LUFS),
+                (float) (c.crack * (1 - near) * Math.sqrt(Math.min(pa, TOP_PA) / FULL_PA)));
     }
 
     /** Volume multiplier for a difference of db, at most 1 (Minecraft cannot play louder than the file). */
-    static float gain(double db) {
+    public static float gain(double db) {
         return (float) Math.min(1, Math.pow(10, db / 20));
     }
 
     /** Unbounded volume multiplier for a difference of db (our own OpenAL sources may exceed unity). */
-    static float uncapped(double db) {
+    public static float uncapped(double db) {
         return (float) Math.pow(10, db / 20);
     }
 }

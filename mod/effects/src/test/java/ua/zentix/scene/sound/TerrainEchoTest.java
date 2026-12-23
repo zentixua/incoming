@@ -1,9 +1,8 @@
-package ua.zentix.incoming.client.sound;
+package ua.zentix.scene.sound;
 
+import ua.zentix.base.api.Shock;
+import ua.zentix.base.api.Sightline;
 import org.junit.jupiter.api.Test;
-import ua.zentix.incoming.nuclear.model.BlastModel;
-import ua.zentix.incoming.client.far.Sightline;
-import ua.zentix.incoming.nuclear.model.FrontProfile;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -15,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Echo from the terrain: where, when and how much quieter than a direct blow. */
 class TerrainEchoTest {
-    private static final double C = FrontProfile.SOUND_SPEED;
+    private static final double C = (Shock.SOUND / 20);
     /** An explosion, the front of which travels at the speed of sound, the pressure is like 1/r. */
     private static final TerrainEcho.Blast SOUND = new TerrainEcho.Blast() {
         @Override
@@ -141,12 +140,12 @@ class TerrainEchoTest {
         TerrainEcho.Blast shahed = new TerrainEcho.Blast() {
             @Override
             public double arrivalTicks(double blocks) {
-                return blocks / Acoustics.SPEED;
+                return blocks / (Shock.SOUND / 20);
             }
 
             @Override
             public double pressure(double blocks) {
-                return BlastModel.surfaceOverpressureKpa(blocks, 50);
+                return Shock.peak(blocks, 90);
             }
         };
         List<TerrainEcho.Reflection> all = TerrainEcho.trace(cliff(400), 0, 66, 0, -100, 65, 0, shahed);
@@ -155,7 +154,7 @@ class TerrainEchoTest {
         double r1 = Math.sqrt(Math.pow(top.x() + 100, 2) + Math.pow(top.y() - 65, 2) + top.z() * top.z());
         double r2 = Math.sqrt(top.x() * top.x() + Math.pow(top.y() - 66, 2) + top.z() * top.z());
         double re = Math.sqrt(100 * 100 + 1);
-        assertEquals((r1 + r2 - re) / Acoustics.SPEED, top.delay(), 1e-6, "delay - an extra path at the speed of sound");
+        assertEquals((r1 + r2 - re) / (Shock.SOUND / 20), top.delay(), 1e-6, "delay - an extra path at the speed of sound");
         assertTrue(top.delay() / 20 > 2 && top.delay() / 20 < 4, "in seconds: " + top.delay() / 20);
         assertTrue(top.energy() < 1, "quieter than direct");
     }

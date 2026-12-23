@@ -6,7 +6,6 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -96,7 +95,7 @@ public final class BlastClient {
             if (age < ball.dark) burning.add(new Burning(from, wet ? from.y : at.y - s.high(), e.born(), ball));
         }
         if (age >= NEWS) return;
-        heard(s, at, wet, seed);
+        heard(s, at, seed);
         Bits.crater(s, at, seed);
     }
 
@@ -151,45 +150,32 @@ public final class BlastClient {
 
     // ---- ear and body ----
 
-    private static final SoundEvent NEAR = sound("near"), MID = sound("mid"), FAR = sound("far"), LOW = sound("low");
-
-    /** Only ever played here: the server names none of them. */
-    private static SoundEvent sound(String name) {
-        return SoundEvent.createVariableRangeEvent(Base.id("explosion." + name));
-    }
-
-    private static void heard(Shown.Seen s, Vec3 at, boolean wet, long seed) {
-        double kg = s.kg(), away = Math.max(1, Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceTo(at)), reach = Shown.reach(kg);
-        // over ground the wave is that of twice the charge (est.); under water little of it comes out
-        double works = wet ? Math.max(.02 * kg, 2 * kg * Water.vents(kg, -s.high())) : 2 * kg, peak = Shock.peak(away, works);
-        // a bigger charge gives a longer, deeper sound; 50 kg is what was recorded
-        float pitch = (float) Math.clamp(Math.cbrt(50 / kg), .5, wet ? .8 : 1.5);
-        // the crack is a jump of pressure, which the air wears off with the way and as the wave weakens; what is left is a roll
-        double far = Math.clamp((away - 60) / 400, 0, 1), crack = wet ? .15 : 1 / (1 + Math.pow(1500 / peak, 1.5));
-        // half the decibels of the pressure: full at 10 kPa, the ear hears no louder
-        double loud = Math.min(1, Math.sqrt(peak / 1e4));
-        double comes = away / Shock.SOUND;
-        if (away <= reach) Scene.sound(List.of(new Scene.Take(NEAR, (1 - far) * crack * loud, pitch, true), new Scene.Take(MID, (1 - far) * (1 - crack) * loud, pitch, true),
-                new Scene.Take(FAR, far * loud * 1.5, pitch, true), new Scene.Take(LOW, loud * Math.min(1, peak / 2e3), pitch, false)), at, comes);
-        LATER.add(new Later(Minecraft.getInstance().level.getGameTime() + (long) Math.ceil(comes * 20), Math.min(1, Math.sqrt(peak / 6e4)), Math.min(1, Math.max(0, Math.log10(peak / 3e3)) / 1.5), at, peak, seed));
-    }
-
-    /** The push and the blow on the ears come with the wave. */
-    private record Later(long tick, double shake, double ear, Vec3 from, double peak, long seed) {}
+    private record Later(BlastSound.Coming sound, Vec3 from, long seed) {}
 
     private static final List<Later> LATER = new ArrayList<>();
+    private static WeakReference<ClientLevel> in = new WeakReference<>(null);
+
+    private static void heard(Shown.Seen s, Vec3 at, long seed) {
+        double kg = s.kg();
+        // water lets little of the wave out, dull and deep (est.)
+        BlastMix.Charge c = s.water() > 0 ? new BlastMix.Charge(Math.max(100, kg), Math.max(.02 * kg, Shock.GROUND * kg * Water.vents(kg, -s.high())), .15)
+                : new BlastMix.Charge(kg, Shock.GROUND * kg, 1);
+        LATER.add(new Later(new BlastSound.Coming(c, at, s.high(), BlastSound.porous(s.ground()), seed), at, seed));
+    }
 
     static {
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
-            var level = Minecraft.getInstance().level;
-            if (level == null) LATER.clear();
-            else LATER.removeIf(l -> {
-                if (l.tick > level.getGameTime()) return false;
-                Scene.shake(l.shake);
-                Scene.ear(l.ear);
-                Bits.front(l.from, l.peak, l.seed);
-                return true;
-            });
+            ClientLevel level = Minecraft.getInstance().level;
+            if (!in.refersTo(level)) {
+                in = new WeakReference<>(level);
+                LATER.clear();
+            }
+            if (level != null && !Minecraft.getInstance().isPaused()) LATER.removeIf(l -> l.sound.tick(level, peak -> {
+                // the push and the blow on the ears come with the wave
+                Scene.shake(Math.min(1, Math.sqrt(peak / 6e4)));
+                Scene.ear(Math.min(1, Math.max(0, Math.log10(peak / 3e3)) / 1.5));
+                Bits.front(l.from, peak, l.seed);
+            }));
         });
     }
 }

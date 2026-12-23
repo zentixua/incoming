@@ -1,8 +1,8 @@
-package ua.zentix.incoming.client.sound;
+package ua.zentix.base.api.sound;
 
 /**
  * Shock-wave impact at the ear — a track from the model, without Minecraft (covered by a unit test), for any blast:
- * far from a nuclear detonation (below 1 psi) and for a conventional charge ({@link BlastMix}: Kinney–Graham pressure
+ * far from a blast of thousands of tons (below 1 psi) and for an ordinary charge (Kinney–Graham pressure
  * and phase), the wave is a shock: one pressure jump and a smooth positive-phase decay to zero over {@code t+},
  * then rarefaction (balanced Friedlander pulse: Garcés 2019, ch. 8). There is no trailing jump as in an N-wave:
  * the rear front lags and becomes a shock only beyond a hundred kilometres. At an ear 1.6 m high, ground reflection
@@ -15,7 +15,7 @@ package ua.zentix.incoming.client.sound;
  * 0.1 psi — 0.25 ms (sharp crack). What the hill and shadow zone absorbed — the 2 kHz high fraction
  * ({@link Outdoor#highs}) — is a one-pole low-pass with the same fraction at 2 kHz.
  * Hearing cannot hear below 20 Hz: a second-long positive phase is infrasound, felt as a push rather than heard;
- * a second-order Butterworth filter removes it so the track does not spend headroom on the inaudible. For a nuclear
+ * a second-order Butterworth filter removes it so the track does not spend headroom on the inaudible. For a huge
  * wave, only one front is heard — a click lasting tens of milliseconds (50 ms after the peak, less than 2 % remains
  * for any phase); for a conventional blast, the phase is milliseconds (3 kg at 50 m — 7 ms, 450 kg at 1 km — 39 ms),
  * and the entire compression and rarefaction wave is audible. Both fit in the first {@link #TAIL} s after the front:
@@ -29,11 +29,11 @@ public final class BlastPulse {
     /** Hearing cannot hear below this, Hz. */
     static final double HEARING_HZ = 20;
     /** Band at which {@link Outdoor} computes highs, Hz. */
-    static final double HIGHS_HZ = 2000;
+    public static final double HIGHS_HZ = 2000;
     /** Track duration after the front, s. */
-    static final double TAIL = 0.25;
+    public static final double TAIL = 0.25;
     /** Track peak: source gain restores loudness. */
-    static final double PEAK = 0.98;
+    public static final double PEAK = 0.98;
 
     private BlastPulse() {}
 

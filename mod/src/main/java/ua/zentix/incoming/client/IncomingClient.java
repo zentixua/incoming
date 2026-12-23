@@ -76,7 +76,6 @@ import ua.zentix.incoming.client.screen.MapScreen;
 import ua.zentix.incoming.client.screen.RemoteScreen;
 import ua.zentix.incoming.client.sound.BlastSounds;
 import ua.zentix.incoming.client.sound.ClientSounds;
-import ua.zentix.incoming.client.sound.OwnSources;
 import ua.zentix.scene.sound.SoundFilters;
 import ua.zentix.incoming.client.sound.StrikeClatter;
 import ua.zentix.incoming.entity.DebrisEntity;
@@ -150,8 +149,6 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, ua.zentix.incoming.client.nuclear.NukeLight::frame);
         NeoForge.EVENT_BUS.addListener(NukeSky::fogColor);
         NeoForge.EVENT_BUS.addListener(NukeSky::fog);
-        NeoForge.EVENT_BUS.addListener(OwnSources::frame);
-        NeoForge.EVENT_BUS.addListener(OwnSources::onSource);
         NeoForge.EVENT_BUS.addListener(AnimalSilence::onPlay);
         NeoForge.EVENT_BUS.addListener(ProjectileCamera::angles);
         NeoForge.EVENT_BUS.addListener(ProjectileCamera::fov);

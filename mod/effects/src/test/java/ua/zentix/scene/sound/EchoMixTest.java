@@ -1,8 +1,8 @@
-package ua.zentix.incoming.client.sound;
+package ua.zentix.scene.sound;
 
+import ua.zentix.base.api.Shock;
+import ua.zentix.base.api.Sightline;
 import org.junit.jupiter.api.Test;
-import ua.zentix.incoming.client.far.Sightline;
-import ua.zentix.incoming.nuclear.model.BlastModel;
 
 import java.util.List;
 
@@ -152,12 +152,12 @@ class EchoMixTest {
         TerrainEcho.Blast shahed = new TerrainEcho.Blast() {
             @Override
             public double arrivalTicks(double blocks) {
-                return blocks / Acoustics.SPEED;
+                return blocks / (Shock.SOUND / 20);
             }
 
             @Override
             public double pressure(double blocks) {
-                return BlastModel.surfaceOverpressureKpa(blocks, 50);
+                return Shock.peak(blocks, 90);
             }
         };
         List<TerrainEcho.Reflection> found = TerrainEcho.trace(hills, 0, 100, 0, 300, 70, 40, shahed);

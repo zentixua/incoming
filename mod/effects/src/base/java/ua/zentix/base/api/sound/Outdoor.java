@@ -1,5 +1,4 @@
-package ua.zentix.incoming.client.sound;
-
+package ua.zentix.base.api.sound;
 import ua.zentix.base.api.sound.Propagation;
 
 /**
@@ -125,8 +124,8 @@ public final class Outdoor {
     /**
      * Game volume from peak ear pressure {@code pa} (open path, with ground reflection as in the wave model):
      * pressure {@code full} gives volume 1, quieter by half the pressure decibels, like the near conventional-blast
-     * model ({@link BlastMix}: −3 dB per doubling) and {@link #volume}, with path losses applied likewise. No fade
-     * at audibility threshold: used for blasts audible far beyond the world extent (nuclear detonation).
+     * model (the near mix: −3 dB per doubling) and {@link #volume}, with path losses applied likewise. No fade
+     * at audibility threshold: used for blasts audible far beyond the world extent (thousands of tons).
      */
     public static float pressureVolume(double pa, double full, Path p) {
         return (float) Math.min(1, Math.sqrt(Math.max(0, pa) / full) * Math.pow(10, -losses(p) / 40));

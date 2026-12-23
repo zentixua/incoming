@@ -1,11 +1,11 @@
 package ua.zentix.incoming.client.nuclear;
 
+import ua.zentix.base.api.Sightline;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.far.GroundChanges;
-import ua.zentix.incoming.client.far.Sightline;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.Blowout;
 import ua.zentix.incoming.nuclear.model.FireStormLaw;

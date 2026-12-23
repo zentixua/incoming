@@ -1,7 +1,7 @@
-package ua.zentix.incoming.client.sound;
+package ua.zentix.base.api.sound;
 
 import org.junit.jupiter.api.Test;
-import ua.zentix.incoming.nuclear.model.BlastModel;
+import ua.zentix.base.api.Shock;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -85,7 +85,7 @@ class BlastPulseTest {
                 // kg, m, Pa, ms, impulse KG Pa s
                 {3, 50, 3011, 7.18, 12.08}, {3, 1000, 147, 7.39, 0.60}, {450, 50, 25_778, 24.10, 338.5}, {450, 1000, 783, 39.19, 17.06}};
         for (double[] c : cases) {
-            double pa = 1000 * BlastModel.surfaceOverpressureKpa(c[1], c[0]), t = BlastModel.chemicalPhaseSeconds(c[1], c[0], true);
+            double pa = Shock.peak(c[1], 1.8 * c[0]), t = Shock.phase(c[1], 1.8 * c[0]);
             assertEquals(c[2], pa, 0.01 * c[2], c[0] + " kg in " + c[1] + " m: pressure");
             assertEquals(c[3], 1000 * t, 0.01 * c[3], c[0] + " kg in " + c[1] + " m: phase");
             double ratio = pa * t / Math.E / c[4];

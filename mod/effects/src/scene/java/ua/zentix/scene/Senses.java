@@ -61,7 +61,17 @@ final class Senses {
 
         @Override
         public void before(SoundInstance sound) {
-            BEFORE.put(sound, (float) (1 - .9 * Math.min(was, deaf)));
+            BEFORE.put(sound, gain(true));
+        }
+
+        @Override
+        public float gain(boolean before) {
+            return (float) (1 - .9 * (before ? Math.min(was, deaf) : deaf));
+        }
+
+        @Override
+        public float highs(boolean before) {
+            return gain(before);
         }
     };
 

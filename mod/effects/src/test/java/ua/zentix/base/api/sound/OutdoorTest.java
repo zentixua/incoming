@@ -1,31 +1,20 @@
-package ua.zentix.incoming.client.sound;
+package ua.zentix.base.api.sound;
 
+import ua.zentix.blast.client.BlastMix;
+import ua.zentix.base.api.Shock;
 import ua.zentix.base.api.Stability;
-import ua.zentix.base.api.sound.Propagation;
 import org.junit.jupiter.api.Test;
-import ua.zentix.incoming.client.fx.BlastSource;
-import ua.zentix.incoming.nuclear.model.HearingModel;
-import ua.zentix.incoming.strike.WeaponType;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Distant explosion in the open air by ISO 9613-2: edge, ground, shadow area during the day, rain, volume in the game. */
 class OutdoorTest {
-    /** As far as you can hear the volume of the nearest model on its edge: Shahed, cruise missile, MLRS, bomb. */
-    private static final double[][] KINDS = {kind(WeaponType.DRONE), kind(WeaponType.MISSILE), kind(WeaponType.ROCKET), kind(WeaponType.LOITER),
-            buried()};
+    /** How far it is heard and how loud it plays at the edge of the near model: charges on the ground, and one under it that plays quieter. */
+    private static final double[][] KINDS = {kind(50), kind(450), kind(6.4), kind(3), {Exposure.audible(5), .4 * kind(5)[1]}};
 
-    /** Bomb at a depth of 20 m: you can hear a fraction of the charge that came out into the air along the way, with a dull thud. */
-    private static double[] buried() {
-        BlastSource s = BlastSource.buried(0, 20);
-        return new double[]{BlastSounds.range(s), BlastSounds.atNear(s, BlastSounds.DEEP_LUFS)};
-    }
-
-    /** As far as you can hear the explosion of a weapon and the volume of a nearby model on its edge. */
-    private static double[] kind(WeaponType w) {
-        BlastSource s = BlastSource.of(w, false);
-        return new double[]{HearingModel.audibleRangeM(s.chargeKg()), BlastMix.v640(s)};
+    private static double[] kind(double kg) {
+        return new double[]{Exposure.audible(Shock.GROUND * kg), BlastMix.v640(new BlastMix.Charge(kg, Shock.GROUND * kg, 1))};
     }
 
     /** The source is on 2 m, the ear is on 1,7 m, both have the same land, dry. */

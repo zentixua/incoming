@@ -1,5 +1,7 @@
-package ua.zentix.incoming.client.sound;
+package ua.zentix.scene.sound;
 
+import ua.zentix.base.api.Sightline;
+import com.mojang.logging.LogUtils;
 import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -12,11 +14,9 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
-import ua.zentix.scene.sound.Envelope;
-import ua.zentix.scene.sound.Mix;
-import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.client.far.FarTerrain;
-import ua.zentix.incoming.client.far.Sightline;
+import org.slf4j.Logger;
+import ua.zentix.base.api.Sightline;
+import ua.zentix.scene.Scene;
 
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -26,8 +26,7 @@ import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Terrain echoes of a blast at this listener — any blast, nuclear ({@code client.nuclear.NukeEchoes}) or conventional
- * ({@link BlastSounds}): while the front travels, rays from the ear across the height map
+ * Terrain echoes of a blast at this listener — any blast: while the front travels, rays from the ear across the height map
  * ({@link TerrainEcho}, {@link #RAYS_PER_TICK} per tick) find slopes that will return the impact; the direct-impact
  * recording is read in the background. Once the front arrives and rays are ready, directional tracks are mixed in the
  * background too ({@link EchoMix}), then queued on our own OpenAL sources ({@link OwnSources}) from the actual start
@@ -35,6 +34,26 @@ import java.util.concurrent.CompletableFuture;
  * completed at {@link #ARRIVAL_RAYS} per tick, and echoes start later (the elapsed track opening is skipped). Live only.
  */
 public class BlastEchoes {
+    private static final Logger LOG = LogUtils.getLogger();
+    /** A set of echoes has {@link EchoMix#SECTORS} tracks; what {@link OwnSources#MAX} has over whole sets is kept for blows on the ear. */
+    private static final int PULSES = OwnSources.MAX % EchoMix.SECTORS;
+    /** Echoes of many blasts at once, still searching for slopes or mixing tracks. */
+    private static final List<BlastEchoes> SHARING = new ArrayList<>();
+
+    /** Echoes of one blast among many, while our own sources last; null: none are left, in a salvo the blasts that found some echo. */
+    public static @Nullable BlastEchoes sharing(OwnSources.Clock clock, Vec3 burst, TerrainEcho.Blast blast, SoundEvent sound, long seed) {
+        SHARING.removeIf(BlastEchoes::settled);
+        if (OwnSources.free() - EchoMix.SECTORS * SHARING.size() < EchoMix.SECTORS + PULSES) return null;
+        BlastEchoes e = new BlastEchoes(clock, burst, blast, sound, seed);
+        SHARING.add(e);
+        return e;
+    }
+
+    static void reset() {
+        SHARING.forEach(BlastEchoes::stop);
+        SHARING.clear();
+    }
+
     /** Rays per tick while the front travels (all {@link TerrainEcho#RAYS} in 6 ticks; terrain-read budget). */
     static final int RAYS_PER_TICK = 12;
     /** Rays per tick when the front is already at the listener but rays are unfinished (budget). */
@@ -94,7 +113,7 @@ public class BlastEchoes {
         this.seed = seed;
         this.grain = CompletableFuture.supplyAsync(() -> read(sound, seed), Util.backgroundExecutor())
                 .exceptionally(e -> {
-                    Incoming.LOG.warn("Terrain echo: can't read the blast sound: {}", e.toString());
+                    LOG.warn("Terrain echo: can't read the blast sound: {}", e.toString());
                     return new float[0];
                 });
     }
@@ -122,11 +141,11 @@ public class BlastEchoes {
      * A conventional blast's echoes join the blast mix ({@link Mix}) with its direct impact: tracks are power layers
      * of {@code blast}, each with its own delay (without them, late echoes after the direct impact faded would count
      * the blast as quiet, and its factor would suppress the echoes among other blasts); track volume is multiplied
-     * by the blast factor. Nuclear strikes have no mix. The reverb tail ({@link OwnSources#reverb}: send 0.25, late
+     * by the blast factor. A source without a mix plays its echoes alone. The reverb tail ({@link OwnSources#reverb}: send 0.25, late
      * reflections 1.2) is omitted from the mix: it is ~10 dB below the echoes, which are 10–20 dB below the direct
      * impact, adding less than 0.05 dB to the sum. Call before {@link #arrive}.
      */
-    void bus(@Nullable Mix.Blast blast) {
+    public void bus(@Nullable Mix.Blast blast) {
         this.bus = blast;
     }
 
@@ -156,11 +175,11 @@ public class BlastEchoes {
         float p = pitch;
         mix = grain.thenApplyAsync(g -> EchoMix.render(EchoMix.pitch(g, p), list), Util.backgroundExecutor())
                 .exceptionally(e -> {
-                    Incoming.LOG.warn("Terrain echo: can't mix the echoes: {}", e.toString());
+                    LOG.warn("Terrain echo: can't mix the echoes: {}", e.toString());
                     return EchoMix.Mix.NONE;
                 });
         if (bus != null) profiles = mix.thenApplyAsync(BlastEchoes::profiles, Util.backgroundExecutor()).exceptionally(e -> {
-            Incoming.LOG.warn("Terrain echo: can't measure the echoes for the blast mix: {}", e.toString());
+            LOG.warn("Terrain echo: can't measure the echoes for the blast mix: {}", e.toString());
             return null;
         });
     }
@@ -194,7 +213,7 @@ public class BlastEchoes {
 
     /** Echo track to our own source: false — no slot. */
     @FunctionalInterface
-    interface Player {
+    public interface Player {
         boolean play(EchoMix.Track track, float gain);
     }
 
@@ -203,7 +222,7 @@ public class BlastEchoes {
      * accepted tracks become layers of {@code blast} in the mix (envelopes {@code env}; null — no mix), starting at the
      * direct impact with their own delays, like their voices. Returns the number accepted.
      */
-    static int queue(EchoMix.Mix done, float @Nullable [][][] env, float volume, @Nullable Mix.Blast blast, Player player) {
+    public static int queue(EchoMix.Mix done, float @Nullable [][][] env, float volume, @Nullable Mix.Blast blast, Player player) {
         int queued = 0;
         for (int i = 0; i < done.tracks().size(); i++) {
             EchoMix.Track t = done.tracks().get(i);
@@ -251,7 +270,7 @@ public class BlastEchoes {
 
     /** Height map without void below the world (its top is the world bottom). */
     private static Sightline.Heights ground(ClientLevel level) {
-        Sightline.Heights h = FarTerrain.of(level);
+        Sightline.Heights h = Scene.heights(level);
         int floor = level.getMinBuildHeight() + 1;
         return (x, z) -> {
             double v = h.at(x, z);
