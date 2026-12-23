@@ -107,6 +107,13 @@ public final class DroneAutopilot {
         cruiseAlt = Math.max(rail.y, target.y) + air.cruiseHeight();
     }
 
+    /** Retargeted: a dive toward the old target ends, the attack on the new one is decided anew. */
+    public void retarget(Craft c) {
+        sight.forget();
+        reapproach.reset();
+        if (c.phase() == FlightPhase.TERMINAL) c.setPhase(FlightPhase.CRUISE);
+    }
+
     /**
      * Post-launch flight tick.
      *
