@@ -215,12 +215,20 @@
       }
     },
     "late": {
-      "asks": "A player who joins 20 s after the strike sees the cloud of `crater-fire` as those who saw it from the start.",
+      "asks": "A player who joins 20 s after the strike sees the cloud of `late/seen` as those who saw it from the start.",
       "setup": ["scenery grass"],
       "effect": "blast missile 1",
       "views": {
         "seen": {"core": true, "cam": "150 1.6 0 40", "at": [22, 30, 60]},
         "joined": {"core": true, "cam": "150 1.6 0 40", "at": [22, 30, 60], "more": ["rejoin join 20"]}
+      }
+    },
+    "substation": {
+      "asks": "Oil of a substation without power: a thin black column from the flame on, leaning and widening with the wind for as long as it burns.",
+      "setup": ["scenery grass", "air standard real", "server setblock 0 65 0 incoming:substation", "server incoming grid blackout 0 65 0 16"],
+      "effect": "blast drone 1",
+      "views": {
+        "side": {"core": true, "cam": "45 1.6 0 8", "at": [5, 15, 30, 60]}
       }
     },
     "launch-grad": {
