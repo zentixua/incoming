@@ -16,7 +16,7 @@ public final class Removals {
     public int[] loosened = new int[0];
     public int torn;
 
-    /** What a charge on a face did: share of its blast that goes on through the hole (0: no hole). */
+    /** What a charge on a face did: share of its blast that goes on through the hole by the easiest way (0: no hole). */
     public double through;
     /** Crater in the struck material: radius and depth, m, of material (0: none); its bowl, m³. */
     public double radius, depth, volume;
