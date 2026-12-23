@@ -189,6 +189,14 @@ jobs:
           name: incoming-jar
           path: mod/build/libs/*.jar
           if-no-files-found: error
+      # Apart from Incoming's: a release and the scene bench take whatever incoming-jar holds
+      - uses: actions/upload-artifact@v6
+        with:
+          name: world-mods-jars
+          path: |
+            mod/explosions/build/libs/*.jar
+            mod/fires/build/libs/*.jar
+          if-no-files-found: error
 
       # Marks this tree as built here; the run's success (all checks) makes it reusable (tools/ci_reuse.py).
       - name: Tested tree marker
@@ -325,6 +333,23 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y xvfb libgl1-mesa-dri libopenal-dev
           python3 tools/clean_install.py mod/build/libs/incoming-*.jar --client
+      - uses: actions/download-artifact@v7
+        with:
+          name: world-mods-jars
+          path: mod/build/world-mods
+      # A world of the last release, opened with all three mods, two players in it
+      - name: With the mods of the world's explosions and fires
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LIBGL_ALWAYS_SOFTWARE: 'true'
+          GALLIUM_DRIVER: llvmpipe
+          ALSOFT_DRIVERS: 'null'
+          PIPEWIRE_REMOTE: incoming-no-audio
+          PULSE_SERVER: unix:/nonexistent/incoming-no-audio
+        run: |
+          gh release download --pattern 'incoming-*.jar' --dir mod/build/released
+          python3 tools/clean_install.py mod/build/libs/incoming-*.jar --client \
+            --beside mod/build/world-mods/*/build/libs/*.jar --world-of mod/build/released/incoming-*.jar
       - name: Clean installation logs
         if: always()
         uses: actions/upload-artifact@v6
@@ -434,6 +459,12 @@ jobs:
           echo "GameTest repeat: «$ONLY» passed $passed of $REPEAT (part $SHARD)" | tee -a "$GITHUB_STEP_SUMMARY"
           [ "$passed" = "$REPEAT" ]
 
+      - name: Beside the mods of the world's explosions and fires
+        if: matrix.part == 1 && inputs.gametest_only == ''
+        run: |
+          ./gradlew runGameTestServer -PworldMods -PmcModsDir=run/ci-mods '-PgametestOnly=world_mods_.*' --console=plain
+          grep -E 'All [1-9][0-9]* required tests passed' run/gametest/logs/latest.log
+
       - name: Failure logs
         if: failure()
         uses: actions/upload-artifact@v6
@@ -465,12 +496,17 @@ jobs:
         run: |
           ./gradlew runPartsTest --console=plain
           grep -E 'All [1-9][0-9]* required tests passed' effects/run/gametest/logs/latest.log
+      - name: The mods of the world's explosions and fires, each alone
+        working-directory: mod
+        run: |
+          ./gradlew :explosions:runExplosionsTest :fires:runFiresTest --console=plain
+          for mod in explosions fires; do grep -E 'All [1-9][0-9]* required tests passed' $mod/run/gametest/logs/latest.log; done
       - name: Failure logs
         if: failure()
         uses: actions/upload-artifact@v6
         with:
           name: logs-libraries
-          path: mod/effects/run/gametest/logs/
+          path: mod/*/run/gametest/logs/
           if-no-files-found: ignore
 
   # Rig/multiplayer processes stop entirely without orphans (tools/rig_procs.sh), ~4 s; GPU belongs to one session,

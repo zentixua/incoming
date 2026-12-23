@@ -19,6 +19,7 @@ A charge of any origin, known only by kilograms and place: its wave, gases, harm
 - The game's explosion is never cancelled: its packet carries the push, its maker waits for what it reports. Only blocks and living bodies are taken from it; primed TNT, items, arrows and carts keep the game's push, or cannons shoot elsewhere (`cannonShootsAsBefore`).
 - Blocks that answer an explosion themselves (`Reaction`) get it from the game: TNT lights, another mod's charge goes off. TNT that touches the charge joins it, lit TNT never does.
 - `Going.until` holds what a front has taken and the world still shows: a second blast must not find that wall. It empties by itself; a law that reads the world goes through `World` or `BlockWindow.without`.
+- A craft's blocks (Sable's far corner) stay in the event's list: a library writes nothing there, the game breaks them.
 - Bodies and blocks are taken from the event last (LOWEST), after claim mods. Whatever our laws add beyond the event's own lists (blocks, bodies, fire) is asked through `BlockWriter.filter` and `spare`: claims by chunk.
 - A charge up to power 5 is counted in the tick, a stronger one and a heap on a background thread over a shot. `Blasts`' queue is a lane of the base's common tick budget (`WorkBudget`), before the falls.
 - Charges asked for in one tick are counted over one shot of the world and only then break it (`chargesOfOneTickAreCountedTogether`): a salvo must not depend on its order. The game's `Explosion` made for a charge carries damage, drops and events; it is never run or sent.

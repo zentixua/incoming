@@ -31,6 +31,10 @@ def effectsSets = project(':effects').sourceSets
 def effectsParts = ['main', 'base', 'scene', 'destruction', 'fire', 'blast'].collect { effectsSets[it] }
 def libraries = files(matterSets.main.output, effectsParts.collect { it.output })
 def matterLab = matterSets.lab.output
+// -PworldMods: the runs also carry the mods of the world's explosions and fires (mod/explosions, mod/fires)
+def worldMods = project.hasProperty('worldMods') ? ['explosions', 'fires'] : []
+worldMods.each { evaluationDependsOn(":$it") }
+def worldModSets = worldMods.collectEntries { [it, project(":$it").sourceSets.main] }
 
 // Checks only for runs from Gradle (GameTest, client scenario): they do not get into the mod's jar
 sourceSets {
@@ -46,7 +50,7 @@ sourceSets {
     }
     devtest {
         compileClasspath += sourceSets.main.output + libraries + matterLab
-        runtimeClasspath += sourceSets.main.output + libraries + matterLab + sourceSets.strikeLab.output
+        runtimeClasspath += sourceSets.main.output + libraries + matterLab + sourceSets.strikeLab.output + files(worldModSets.values().collect { it.output })
     }
     // hot-swap agent of the effects sandbox (tools/sandbox.sh): its own jar for -javaagent, without Minecraft, not part
     // of the mod
@@ -356,6 +360,7 @@ neoForge {
             sourceSet(sourceSets.strikeLab)
         }
         zentix_effects { effectsParts.each { sourceSet(it) } }
+        worldModSets.each { name, set -> "zentix_${name}" { sourceSet(set) } }
     }
 }
 neoForge.addModdingDependenciesTo(sourceSets.strikeLab)

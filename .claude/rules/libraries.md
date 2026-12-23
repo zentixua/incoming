@@ -3,6 +3,10 @@ paths:
   - "mod/effects/**"
   - "mod/gradle/library.gradle"
   - "mod/settings.gradle"
+  - "mod/gradle/world_mod.gradle"
+  - "mod/explosions/**"
+  - "mod/fires/**"
+  - "tools/clean_install.py"
   - "tools/check_libraries.py"
 ---
 
@@ -22,5 +26,9 @@ Who does what, imports, shared types and calls: `docs/design/modules.md`. The en
 - Runs without Incoming, on `mod/effects/src/lab`: `./gradlew runPartsTest` (dedicated server with GameTests: also catches server code that touches client classes), `runPartsClient`;
   `tools/parts_shots.sh <scene> [seconds,…]` plays a `LabScene` in a flat world and photographs it (a part adds its scenes to `LabScene.ALL`). A run has a name of its own: an unqualified task runs in every project that has it.
 - Unit tests of a part: `mod/effects/src/test`.
+- The mods over the libraries (`mod/explosions`, `mod/fires`) share `gradle/world_mod.gradle`. Each alone: `./gradlew :explosions:runExplosionsTest`, `:fires:runFiresTest`. Beside Incoming: any run with `-PworldMods`
+  (`WorldModsGameTests`, batches `world_mods_.*`). Real jars, a world of a released Incoming and two clients: `tools/clean_install.py <incoming jar> --beside <jar> <jar> --client --world-of <released jar>`.
+- A round of Incoming that explodes through the game goes on the list `data/zentix_explosions/tags/*/keeps_its_explosion.json` (`everyRoundKeepsItsExplosion`), or the explosions mod takes it for an ordinary one.
+- The GameTest server has `doFireTick` off: a test of fire turns it on and back.
 - Destruction's physics library (Jolt) lies in the jar as data and runs in a class loader of its own (`run/Physics.java`): never `jarJar` it. Only `destruction/jolt` may name its classes.
 - World state of the base lives in level attachments and objects tied to the level, never statics. `ua.zentix.base.inside` is nobody's to import: parts use `api`.

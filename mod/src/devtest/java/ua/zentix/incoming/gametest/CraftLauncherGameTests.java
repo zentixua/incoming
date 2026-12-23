@@ -507,7 +507,7 @@ public final class CraftLauncherGameTests {
         }
     }
 
-    private static void command(ServerLevel level, String command, boolean quiet) {
+    static void command(ServerLevel level, String command, boolean quiet) {
         MinecraftServer server = level.getServer();
         var source = server.createCommandSourceStack().withLevel(level);
         server.getCommands().performPrefixedCommand(quiet ? source.withSuppressedOutput() : source, command);

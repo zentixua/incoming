@@ -71,7 +71,7 @@ foresee, and skip steps that add nothing. A rule that forces pointless work gets
 
 ## Build and run
 Layout, every `tools/` script, CI and Prism paths: `.claude/rules/tools.md`. `mod/`: ModDevGradle 2, NeoForge
-21.1.264, Parchment, Java 21; `src/main` mod, `matter/` and `effects/` the libraries (own Gradle projects, nested jars: `libraries.md`), `src/strikeLab` our strikes in the engine's lab, `src/devtest` GameTest/scenarios/bench (not in the jar), `src/test` unit
+21.1.264, Parchment, Java 21; `src/main` mod, `matter/` and `effects/` the libraries (own Gradle projects, nested jars: `libraries.md`), `explosions/` and `fires/` the mods of the world's explosions and fires over them, `src/strikeLab` our strikes in the engine's lab, `src/devtest` GameTest/scenarios/bench (not in the jar), `src/test` unit
 tests, `run/` launch folders (ignored). Artem's playing instance (`tools/paths.py`, `MC_DIR`) supplies
 Create/Sable/Aeronautics for dev runs: never change it, only copies.
 ```sh
