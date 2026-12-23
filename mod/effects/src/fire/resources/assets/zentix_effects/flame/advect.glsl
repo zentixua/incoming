@@ -2,7 +2,7 @@ layout(rgba16f,binding=0) uniform writeonly image3D OV; layout(rgba16f,binding=1
 uniform float LIFE, COOL, LIFT, SWIRL, GUSH; uniform vec3 wind;
 vec3 curl(ivec3 c){ return texelFetch(X,clamp(c,ivec3(0),N-1),0).xyz; }
 void main(){
-  ivec3 c=ivec3(gl_GlobalInvocationID); if(any(greaterThanEqual(c,N))) return;
+  ivec3 c=cell(); if(any(greaterThanEqual(c,N))) return;
   if(solid(c)>.5){ imageStore(OV,c,vec4(0)); imageStore(OS,c,vec4(0)); return; }
   vec3 p=vec3(c)+.5, v=at(V,c).xyz, mid=p-.5*dt/h*v; vec3 vm=texture(V,mid/N).xyz; vec3 q=p-dt/h*vm;
   vec4 nv=texture(V,q/N), ns=texture(S,q/N);
