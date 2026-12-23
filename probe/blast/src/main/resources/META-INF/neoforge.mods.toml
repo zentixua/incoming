@@ -1,0 +1,13 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="GPL-3.0-only"
+[[mods]]
+modId="blastprobe"
+version="0.0.1"
+displayName="Blast probe"
+[[dependencies.blastprobe]]
+modId="incoming"
+type="required"
+versionRange="[0,)"
+ordering="AFTER"
+side="BOTH"
