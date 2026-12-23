@@ -471,7 +471,7 @@ public final class Matter {
     void advance(ClientLevel level, Vec3 eye, float partial) {
         if (world != level) {      // another dimension: its matter stays there
             leave(level);
-            if (events.isEmpty()) return;
+            if (events.isEmpty()) { waited = 0; return; }
         }
         double now = around.now(partial);
         // a joiner's events come over many ticks: one older than the unseen past has got to begins that past again
