@@ -471,7 +471,7 @@ public final class Matter {
     void advance(ClientLevel level, Vec3 eye, float partial) {
         if (world != level) {      // another dimension: its matter stays there
             leave(level);
-            if (events.isEmpty()) { waited = 0; return; }
+            if (events.isEmpty()) return;
         }
         double now = around.now(partial);
         // a joiner's events come over many ticks: one older than the unseen past has got to begins that past again
@@ -484,7 +484,7 @@ public final class Matter {
         // a joiner's events come before the ground round it does, and the last of them after the first
         if (engine == null && !gone && (around.waits() || events.stream().anyMatch(s -> s.age(now, now) > 1) && !loaded(level, eye))) { if (waited == 0) waited = now; if (now - waited < PATIENCE) return; }
         if (engine != null) waited = 0;       // the frames until there is one do not begin the wait anew
-        if (events.isEmpty()) return;
+        if (events.isEmpty()) { waited = 0; return; }
         // before the first matter of a session every program has run, a few a frame: all in the first frame of an event would hold it for seconds
         if (engine == null && !EXACT && around.live()) {
             if (!pass.ready()) { pass.prepare(); return; }
