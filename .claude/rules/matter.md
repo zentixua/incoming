@@ -103,4 +103,8 @@ The engine is a product of its own inside this repository; Incoming is its first
   slot was left; `read`: how old the allocator's reading is. Do not add `-Dincoming.nukeDiag=true` to look for a fault of timing: it reads whole textures back each second and so waits for the card.
 - Whose fault: `run.sh examples` plays a campfire, a chimney, fog and a dust storm made with the engine's general types alone; each fails by numbers.
 - The CPU renderer gives the same bytes on every run: a change that must not change the matter is held to equal `.state` files (`strike … states=1`) of before and after.
+- No frame may be made about 8 ms longer (`docs/design/matter-engine.md`, section 8). What the thread does itself is measured here too: `JAVA_TOOL_OPTIONS=-Dincoming.matter.calls=true tools/sandbox.sh start --size 320x180`,
+  then `open`, `waves`, `records`, `sky` of the `CALLS of` lines (the names of the card's work are the CPU renderer's time). A new engine takes three frames (`Matter.begun`); a wave reads
+  ground ahead of its front within `Waves.BUDGET`; surfaces are read once a frame (`GameBlocks.near`, `far`, `Columns`). Code first run as a strike lands is 20 to 50 times slower than later:
+  new work of that moment on the thread belongs into `MatterWarm`.
 - The CPU renderer says nothing about frame cost: judge it on a real GPU (`rigs.md`).
