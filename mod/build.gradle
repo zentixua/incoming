@@ -31,6 +31,7 @@ def effectsSets = project(':effects').sourceSets
 def effectsParts = ['main', 'base', 'scene', 'destruction', 'fire', 'blast'].collect { effectsSets[it] }
 def libraries = files(matterSets.main.output, effectsParts.collect { it.output })
 def matterLab = matterSets.lab.output
+def effectsLab = effectsSets.lab.output
 
 // Checks only for runs from Gradle (GameTest, client scenario): they do not get into the mod's jar
 sourceSets {
@@ -45,8 +46,10 @@ sourceSets {
         runtimeClasspath += sourceSets.main.output + libraries + matterLab
     }
     devtest {
-        compileClasspath += sourceSets.main.output + libraries + matterLab
+        compileClasspath += sourceSets.main.output + libraries + matterLab + effectsLab
         runtimeClasspath += sourceSets.main.output + libraries + matterLab + sourceSets.strikeLab.output
+        // the libraries' scenes in the sandbox (fx 'lab <scene>'); elsewhere its game tests would run too
+        if (System.getenv('INCOMING_SANDBOX') != null) runtimeClasspath += effectsLab
     }
     // hot-swap agent of the effects sandbox (tools/sandbox.sh): its own jar for -javaagent, without Minecraft, not part
     // of the mod
@@ -224,7 +227,7 @@ neoForge {
             systemProperty 'incoming.frame', size.join('x')
             environment 'ALSOFT_CONF', project.file(sandbox ? "${scenarioDir}/alsoft.conf" : 'run/scenario/alsoft.conf').absolutePath
             if (sandbox) {
-                def classes = ([sourceSets.main, matterSets.main, matterSets.lab, sourceSets.strikeLab, sourceSets.devtest] + effectsParts).collect { it.java.destinationDirectory.get().asFile.absolutePath }
+                def classes = ([sourceSets.main, matterSets.main, matterSets.lab, sourceSets.strikeLab, sourceSets.devtest, effectsSets.lab] + effectsParts).collect { it.java.destinationDirectory.get().asFile.absolutePath }
                 jvmArgument "-javaagent:${project.file('build/sandbox/sandbox-agent.jar').absolutePath}=" +
                         ([project.file("${scenarioDir}/fx/hotswap").absolutePath] + classes).join(';')
                 // JetBrains Runtime (INCOMING_SANDBOX_JAVA; the flag is known to it — tools/sandbox.sh checks it): hot
@@ -355,7 +358,10 @@ neoForge {
             sourceSet(matterSets.lab)
             sourceSet(sourceSets.strikeLab)
         }
-        zentix_effects { effectsParts.each { sourceSet(it) } }
+        zentix_effects {
+            effectsParts.each { sourceSet(it) }
+            if (sandbox) sourceSet(effectsSets.lab)
+        }
     }
 }
 neoForge.addModdingDependenciesTo(sourceSets.strikeLab)

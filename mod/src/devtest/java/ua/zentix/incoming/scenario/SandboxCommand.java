@@ -37,6 +37,8 @@ import java.util.Locale;
  *       ({@code /incoming nuke now}) at a new
  *       place; with {@code near} — the view from the camera: the houses and oaks of the {@code debris} scene at the point, the detonation that many meters to the north
  *       (by default {@link #NEAR_RANGE}), effect time — from the arrival of the front at the houses (frames also before it, from −10 s));</li>
+ *   <li>{@code lab <scene> [cam]} — a scene of the libraries' lab ({@code LabScene.ALL}) at a new place, seen from the scene's own eye, with
+ *       {@code cam} from the sandbox's camera; time — from its start;</li>
  *   <li>{@code icbm} — an ICBM launch from a pad at the point, target 40 km north: the whole first-stage burn; time — from ignition;</li>
  *   <li>{@code airburst [seed]} — the burst of an anti-aircraft missile in the air above the point;</li>
  *   <li>{@code sam} — a SAM at the point (loaded) and a Shahed flying through it from the north; time — from the launch of the anti-aircraft missile
@@ -133,12 +135,12 @@ record SandboxCommand(Verb verb, List<String> args) {
     /** {@code later}: the largest box, blocks. */
     static final int LATER_VOLUME = 4096;
 
-    enum Verb { ICBM, ARRIVAL, BLAST, REAL, NUKE, AIRBURST, LAUNCH, FLIGHT, APPROACH, FIRE, SPENT, CAM, STANCE, WEATHER, AIR, TIME, HUD, OVERLAY, ZOOM, TRACK, SHOTS, AGAIN, CLEAR, RELOAD, WAIT, RAID, SAM, HOUSE, SCENERY, SURFACE, TURN, TRACE, UI, COLLAPSE, PANE, MOB, GRAPHICS, DIAG, VANILLA, INBOUND, SERVER, SIZE, PAUSE, SNAP, FEED, REJOIN, LATER }
+    enum Verb { LAB, ICBM, ARRIVAL, BLAST, REAL, NUKE, AIRBURST, LAUNCH, FLIGHT, APPROACH, FIRE, SPENT, CAM, STANCE, WEATHER, AIR, TIME, HUD, OVERLAY, ZOOM, TRACK, SHOTS, AGAIN, CLEAR, RELOAD, WAIT, RAID, SAM, HOUSE, SCENERY, SURFACE, TURN, TRACE, UI, COLLAPSE, PANE, MOB, GRAPHICS, DIAG, VANILLA, INBOUND, SERVER, SIZE, PAUSE, SNAP, FEED, REJOIN, LATER }
 
     /** An effect (repeated by {@code again} and captured by {@code shots}). */
     boolean effect() {
         return switch (verb) {
-            case ICBM, ARRIVAL, BLAST, REAL, NUKE, AIRBURST, LAUNCH, FLIGHT, APPROACH, FIRE, SPENT, RAID, SAM, SURFACE, UI, VANILLA, INBOUND -> true;
+            case LAB, ICBM, ARRIVAL, BLAST, REAL, NUKE, AIRBURST, LAUNCH, FLIGHT, APPROACH, FIRE, SPENT, RAID, SAM, SURFACE, UI, VANILLA, INBOUND -> true;
             default -> false;
         };
     }
@@ -244,6 +246,10 @@ record SandboxCommand(Verb verb, List<String> args) {
                 if (number(2, 3) < 0 || number(2, 3) > 30) throw new IllegalArgumentException("between explosions 0–30 s");
             }
             case SAM -> need(0, 0);
+            case LAB -> {
+                need(1, 2);
+                if (args.size() == 2 && !args.get(1).equals("cam")) throw new IllegalArgumentException("lab <scene> [cam]");
+            }
             case VANILLA -> {
                 need(1, 1);
                 if (!List.of("tnt", "creeper").contains(args.getFirst())) throw new IllegalArgumentException("vanilla tnt|creeper");
