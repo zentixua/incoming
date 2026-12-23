@@ -2,8 +2,10 @@ package ua.zentix.lab;
 
 import dev.ryanhcode.sable.companion.SubLevelAccess;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
@@ -482,11 +484,13 @@ public final class FallGameTests {
         for (BlockPos p : BlockPos.betweenClosed(o.offset(-1, 0, 4), o.offset(-1, 16, 4))) l.setBlock(p, Blocks.BRICKS.defaultBlockState(), 2);
         List<SubLevelAccess> crafts = new ArrayList<>();
         // the game's test server runs ahead of Sable, which has no ground there yet: they hover, as craft in flight do
+        // every part of the one under the roof too, or what the roof splits off falls out of the world before it is counted
+        Map<UUID, Vec3> held = new HashMap<>();
         test.onEachTick(() -> {
-            for (int i = 0; i < crafts.size(); i++) {
-                SubLevelAccess c = crafts.get(i);
-                Vec3 at = Craft.center(c), off = Vec3.atLowerCornerOf(i == 0 ? under : far).add(2.5, 3, 2.5).subtract(at), plot = Craft.toPlot(c, at);
-                if (off.length() < 20) Craft.push(c, plot, Craft.toPlot(c, at.add(off.scale(4).subtract(Craft.velocity(l, c, plot)))).subtract(plot));
+            if (crafts.isEmpty()) return;
+            for (SubLevelAccess c : Craft.near(l, Vec3.atCenterOf(o), 60)) {
+                Vec3 at = Craft.center(c), to = held.computeIfAbsent(Craft.uniqueId(c), k -> at), plot = Craft.toPlot(c, at);
+                Craft.push(c, plot, Craft.toPlot(c, at.add(to.subtract(at).scale(4).subtract(Craft.velocity(l, c, plot)))).subtract(plot));
             }
         });
         for (BlockPos c : List.of(under, far)) {
@@ -500,6 +504,7 @@ public final class FallGameTests {
             crafts.clear();
             for (BlockPos c : List.of(under, far)) crafts.addAll(Craft.near(l, Vec3.atCenterOf(c.offset(2, 2, 2)), 1));
             test.assertTrue(crafts.size() == 2, "crafts: " + crafts.size());
+            for (int i = 0; i < 2; i++) held.put(Craft.uniqueId(crafts.get(i)), Vec3.atLowerCornerOf(i == 0 ? under : far).add(2.5, 3, 2.5));
         }).thenIdle(20).thenExecute(() -> {
             for (int i = 0; i < 2; i++) test.assertTrue(Craft.center(crafts.get(i)).distanceTo(Vec3.atLowerCornerOf(i == 0 ? under : far).add(2.5, 3, 2.5)) < 1.5, "it does not hover: " + Craft.center(crafts.get(i)).subtract(Vec3.atLowerCornerOf(o)));
             test.assertTrue(BlastGameTests.planks(l, crafts.get(0)) == 73, "it is not whole before");
