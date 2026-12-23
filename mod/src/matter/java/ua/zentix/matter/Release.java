@@ -121,7 +121,8 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
         };
     }
 
-    void write(ByteBuffer b) {
+    /** @param born width of the cells it is made for, m */
+    void write(ByteBuffer b, float born) {
         b.putFloat(x).putFloat(y).putFloat(z).putFloat((float) shape.radius());
         b.putFloat((float) shape.ax()).putFloat((float) shape.ay()).putFloat((float) shape.az()).putInt(shape.kind().ordinal());
         b.putFloat((float) amounts.soot()).putFloat((float) amounts.fine()).putFloat((float) amounts.coarse()).putFloat((float) amounts.heat());
@@ -129,6 +130,6 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
         b.putFloat((float) amounts.mist()).putFloat((float) amounts.grains()).putFloat((float) (d * dust.red())).putFloat((float) (d * dust.blue()));
         b.putFloat((float) amounts.pushX()).putFloat((float) amounts.pushY()).putFloat((float) amounts.pushZ()).putFloat((float) amounts.outward());
         b.putFloat((float) shape.inner()).putFloat((float) shape.height()).putFloat(uneven).putInt(seed);
-        b.putFloat((float) amounts.gas()).putFloat(2e7f).putFloat(roofed ? 1 : 0).putFloat(Float.POSITIVE_INFINITY);
+        b.putFloat((float) amounts.gas()).putFloat(born).putFloat(roofed ? 1 : 0).putFloat(Float.POSITIVE_INFINITY);
     }
 }

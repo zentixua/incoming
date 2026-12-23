@@ -54,7 +54,7 @@ The wave lifts dust from the first surface under open sky only, so none rises in
 ## In the engine
 
 `Release` is one emitter's part of one step: its shape and the amounts. `weigh.csh` sums the shapes' weights over the open air of the finest
-cells in sight of the shape's middle, then `src_m.csh` (matter, heat) and `force.csh` (push, gas) share the amounts by those sums, so a step gives
+cells in sight of the shape's middle, then `src_m.csh` (matter, heat) and `push.csh` (push, gas) share the amounts by those sums, so a step gives
 its whole amounts at any cell size and beside any blocks. Gas goes into the divergence the pressure step solves for. `Waves` holds a running wave's
 map: the first surface under open sky and what a square metre of it gives.
 
@@ -75,7 +75,7 @@ along the ground: oil at 3.6 MW stood 9.6 m high after 26 s in cells of 4 m, now
 
 A source is nowhere narrower than a cell. Beside fine cells a coarse one would therefore see a wider source and, by its volume, take nearly all of it: of a
 rocket at 500 m 11 m² of 355 stayed with it, the rest hung 63 m up in a cell of 64 m. The weights are divided by the volume the source has in such cells (`over`,
-`source.glsl`; check: `run.sh corner`).
+`source.glsl`), and a cell coarser than those it is made for counts only where it touches the source (`touches`; check: `run.sh corner`).
 
 What a strike throws stays on its side of the walls. A ball that rises from its burst stops under a roof (`Release.held`) and goes on once the
 roof is broken; a beam, an eave or the wall above a hole is no roof, the cloud goes round it (2 or 4 m, est.). Of 17 ways looked along from a

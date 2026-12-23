@@ -6,9 +6,10 @@ struct Src {
     vec4 more;      // mist, thrown grains, m2; red and blue of the dust times its m2
     vec4 push;      // m4/s; w: outward
     float inner, high, uneven; int seed;
-    float gas, grain, x0, clear;   // m3; fixed-point scale of the weights; x0: born under a roof; clear: over this height nothing stands within its reach
+    float gas, born, x0, clear;    // m3; width of the cells it is made for, m; x0: born under a roof; clear: over this height nothing stands within its reach
 };
 layout(std430, binding = 2) readonly buffer Srcs { ivec4 nSrc; Src src[]; };
+const float GRAIN = 1e8;            // fixed-point scale of the weights: their sum stays under 20
 const int BALL = 0, DISC = 1, RING = 2, COLUMN = 3, JET = 4;
 // Unevenness.java: the same 32-bit hash
 float uhash(int seed, ivec3 q) {
@@ -58,6 +59,7 @@ float sight(int b0, vec3 x, vec3 to) {
 }
 // Weight of a point of cell c in source s, and the way out of its middle. A source is nowhere narrower than a cell, so a coarse cell beside fine ones sees
 // a wider one: over() evens that out, or a cell of 64 m that a rocket's smoke hardly touches would take nearly all of it by its volume.
+// And a cell coarser than the source is made for has to touch it.
 float over(Src s, vec3 h) {
     float r = max(s.p.w, h.x);
     if (s.kind == DISC || s.kind == RING) { float in_ = clamp(min(s.inner, s.p.w - h.x), 0., r); return (r * r - in_ * in_) * max(s.high, h.y); }
@@ -82,7 +84,15 @@ float shape(Src s, int b, ivec3 c, vec3 x, out vec3 dir) {
     }
     return w <= 0. ? 0. : w * max(lumps(s.uneven, s.seed, normalize(x - s.p.xyz + 1e-3)), 0.);
 }
-float form(Src s, int b, ivec3 c, vec3 x, out vec3 dir) { float w = shape(s, b, c, x, dir); return w <= 0. ? 0. : w / over(s, CELL[br[b].org.w]); }
+bool touches(Src s, int b, ivec3 c, vec3 h) {
+    vec3 d = pos(b, vec3(c) + .5) - s.p.xyz; if (s.kind == COLUMN) d -= s.ax * clamp(dot(d, s.ax) / max(dot(s.ax, s.ax), 1e-6), 0., 1.);
+    d = max(abs(d) - .5 * h, 0.); float r = s.kind == BALL ? 1.35 : 1.;
+    return length(d.xz) <= max(s.p.w * r, s.born) && d.y <= max((s.kind == COLUMN || s.kind == JET || s.high <= 0. ? s.p.w : s.high) * r, s.born);
+}
+float form(Src s, int b, ivec3 c, vec3 x, out vec3 dir) {
+    vec3 h = CELL[br[b].org.w]; float w = shape(s, b, c, x, dir); if (w <= 0. || h.x > 1.5 * s.born && !touches(s, b, c, h)) return 0.;
+    return w / over(s, h);
+}
 // sight() to a place of source s: open air over s.clear needs no looking.
 float sees_(Src s, int b, vec3 x, vec3 to) {
     if (x.y > s.clear) { if (to.y >= s.clear) return 1.; x += (to - x) * max((x.y - s.clear) / (x.y - to.y) - 1e-4, 0.); }
