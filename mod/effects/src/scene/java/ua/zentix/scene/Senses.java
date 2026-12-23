@@ -89,18 +89,22 @@ final class Senses {
         }
     }
 
+    static void forget() {
+        Glow.forget();
+        VOICES.clear();
+        Ear.reset();
+        SoundFilters.restoreLoops();
+        FLASHES.clear();
+        deaf = was = shake = 0;
+    }
+
     /** Client tick; it stands with the game. */
     static void tick() {
         Scene.ready();
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || !world.refersTo(mc.level)) {
             world = new WeakReference<>(mc.level);
-            Glow.forget();
-            VOICES.clear();
-            Ear.reset();
-            SoundFilters.restoreLoops();
-            FLASHES.clear();
-            deaf = was = shake = 0;
+            forget();
             if (mc.level == null) return;
         }
         if (mc.isPaused()) return;

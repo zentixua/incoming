@@ -14,7 +14,7 @@ package ua.zentix.matter.source;
 public record Dust(String name, float red, float blue, boolean white, boolean warms, double damp) {
     /** Kinds for whoever has none of their own. */
     public static final Dust GREY = of("grey", 0.70, 0.70, 0.70), EARTH = of("earth", 0.60, 0.53, 0.45), SAND = of("sand", 0.85, 0.78, 0.58),
-            SNOW = new Dust("snow", 0.95f, 0.97f, true, true, 0.6), WATER = new Dust("water", 0.80f, 0.90f, true, false, 1);
+            SNOW = new Dust("snow", 0.95f, 0.97f, true, true, 0.6), WATER = new Dust("water", 0.95f, 0.97f, true, false, 1);
 
     /** presentation: thrown soil is damp, darker than its dry dust. */
     public static final double DAMP = 0.6;

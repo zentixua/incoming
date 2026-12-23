@@ -2,6 +2,8 @@ package ua.zentix.matter;
 
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.vertex.BufferUploader;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
@@ -70,19 +72,22 @@ final class MatterDraw {
             MatterCalls.mark(null); Surroundings.Sky sky = matter.around.sky(f); MatterCalls.mark("sky"); float[] light = sky.sun(); Vector3f way = sky.toSun();
             // no sun in the Nether or under the ground's horizon (what stands high may still see it): no shadow
             e.picture.sunShare = light[0] + light[1] + light[2] > 0 ? MatterPicture.SUN_SHARE : 0;
-            // the solution, its bricks and the lights change by steps; the sun no faster
-            if (e != lit || e.time() != litAt) { e.picture.shine(way.x, way.y, way.z, matter.lights(f.exposure())); lit = e; litAt = e.time(); }
             Surroundings.Near n = sky.open();
             MatterPicture.Open open = n == null ? null : new MatterPicture.Open(n.texture(), (float) (n.x() - matter.originX), n.y(), (float) (n.z() - matter.originZ),
                     Math.floorMod(n.x(), n.across()), Math.floorMod(n.y(), n.up()), Math.floorMod(n.z(), n.across()), n.day());
+            // the solution, its bricks and the lights change by steps; the sun no faster
+            if (e != lit || e.time() != litAt) { e.picture.shine(way.x, way.y, way.z, matter.lights(f.exposure()), n != null && n.lamps() ? open : null,
+                    (float) (eye.x - matter.originX), (float) eye.y, (float) (eye.z - matter.originZ)); lit = e; litAt = e.time(); }
             Vector3f a = ray(rays, 0, 0), b = ray(rays, 0, 4f / screen.height);
             long time = System.nanoTime(); double shown = matter.shownAt(); float moved = (float) Math.clamp(shown - in.lastShown, 0, 1);
             // a jump of the eye leaves nothing of the past to use
             Vec3 wasEye = in.wasEye; if (wasEye != null && jumped(wasEye.distanceTo(eye), Math.min((time - in.last) / 1e9, 1))) wasEye = null;
+            float sees = f.level().getBrightness(LightLayer.SKY, BlockPos.containing(eye)) / 15f;
+            in.outside = in.outside < 0 || wasEye == null ? sees : sees + (in.outside - sees) * (float) Math.exp(-(time - in.last) / .3e9);
             in.last = time; in.lastShown = shown;
             float[] before = wasEye == null ? null : in.was.translate((float) (eye.x - wasEye.x), (float) (eye.y - wasEye.y), (float) (eye.z - wasEye.z)).get(new float[16]);
             MatterPicture.View view = new MatterPicture.View((float) (eye.x - matter.originX), (float) eye.y, (float) (eye.z - matter.originZ), rays.get(new float[16]), before, a.angle(b),
-                    new float[]{light[0] * 1.6f, light[1] * 1.6f, light[2] * 1.6f}, sky.sky(), new float[]{.62f, .5f, .37f}, sky.air(), sky.haze(), f.fog(), moved, in.frame++ & 1023);
+                    new float[]{light[0] * 1.6f, light[1] * 1.6f, light[2] * 1.6f}, sky.sky(), new float[]{.62f, .5f, .37f}, sky.air(), sky.haze(), in.outside, f.fog(), moved, in.frame++ & 1023);
             e.picture.draw(view, new MatterPicture.Behind(f.distance(), f.glass(), f.glass() == 0 ? 0 : f.distance(), 0, open, f.among(), f.places()), screen);
             in.was.set(f.camera()); in.wasEye = eye;
             GL42.glMemoryBarrier(GL42.GL_TEXTURE_FETCH_BARRIER_BIT);
@@ -149,6 +154,7 @@ final class MatterDraw {
 
     /** The state of the matter in the log: enough to tell from a player's log alone whether smoke that is missing was lost, or is there and not drawn. */
     private void tell(MatterEngine e, Matter.Frame f, MatterPicture.View v, MatterPicture.Screen screen) {
+        if (e.fault != null) { Matter.LOG.warn("{}, bricks {} {}", e.fault, e.bricksInUse(), Arrays.toString(e.bricksByLevel())); e.fault = null; }
         if (!f.own() || matter.past()) return;
         String line = sight == null ? null : sight.tell(e); if (line != null) Matter.LOG.info(line);
         long now = System.nanoTime();

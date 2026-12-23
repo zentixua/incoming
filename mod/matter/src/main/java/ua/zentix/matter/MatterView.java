@@ -12,10 +12,12 @@ public final class MatterView {
     /** Time of the matter shown in the view's last frame, s: the past is found by how far it moved since, not by how long the frame took. */
     double lastShown;
     boolean drawn;
+    /** Share of the open sky's light at the eye, going over from block to block; below 0: not known yet. */
+    float outside = -1;
     /** Last frame's camera: its projection and its eye. */
     final Matrix4f was = new Matrix4f();
     @Nullable Vec3 wasEye;
 
     /** Frees its pictures and forgets where its camera was; the next frame with matter makes them anew. */
-    public void close() { if (screen != null) screen.close(); screen = null; wasEye = null; drawn = false; }
+    public void close() { if (screen != null) screen.close(); screen = null; wasEye = null; drawn = false; outside = -1; }
 }

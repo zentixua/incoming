@@ -570,7 +570,8 @@ public final class NuclearGameTests {
         Detonation d = detonation(h, CENTER, Yield.optimalBurstHeight(15) * 0.3, 15, 0.3f);
         scarAll(h, d, new ColumnScar.Budget(false));
         for (int dz = 2; dz <= 8; dz++) {
-            for (int y = 5; y < height; y++) {
+            // under that lies the heap of what fell, of the same blocks
+            for (int y = HEAP; y < height; y++) {
                 BlockState st = h.getBlockState(c.offset(-1, y, dz));
                 if (!st.isAir()) h.fail("a blank wall on the border of the chunks stands: " + st + " on " + y + " block, " + c.offset(-1, y, dz).toShortString());
             }
@@ -1554,6 +1555,14 @@ public final class NuclearGameTests {
     }
 
     /**
+     * Finished plans of the site's chunks not yet in place. Those of other chunks do not count: a neighboring site still in memory during the flight gets
+     * plans too, unloads before the wave, and its plans lie, holding no ticket, until somebody loads it.
+     */
+    static long left(GameTestHelper h, NuclearWorld w, Detonation d) {
+        return chunks(h).stream().filter(c -> w.scars().pendingPlan(d.id(), c.getPos().toLong())).count();
+    }
+
+    /**
      * Ruins in advance: while the ICBM is flying, the heavy zone chunks are getting ready; at the moment of detonation, their ruins rise according to plan, each
      *  chunk - no later than 2 tick after the front arrives at it (glass in 16 blocks, 15 kt in the air, scale 0.02),
      *  and preparation tickets are released. The detonation takes place and the appearance of preparation, and when the weather has changed (the ruins of chunks,
@@ -1612,7 +1621,7 @@ public final class NuclearGameTests {
                 if (plannedBefore[0] <= 0) failure = "the ruins were not prepared during the flight";
                 else if (w.ruinStats()[0] == 0) failure = "not a single chunk fell into place according to a ready-made plan";
                 else if (glassGone[0] > due + 2) failure = "the ruins lagged behind the front: glass was broken through " + (glassGone[0] - due) + " tick after the wave arrives";
-                else if (w.plannedChunks() > 0 || w.prepTiles() > 0) {
+                else if (left(h, w, d) > 0 || w.prepTiles() > 0) {
                     // we wait until preparation releases the ticket; didn’t let go by the deadline - failure with her score lower, not a timeout
                     if (level.getGameTime() <= now + 850) return;
                 } else {
@@ -1628,13 +1637,14 @@ public final class NuclearGameTests {
                 }
             }
             if (failure != null || level.getGameTime() > now + 850) {
+                String state = "ready " + plannedBefore[0] + ", according to plan " + w.ruinStats()[0] + ", left here " + (d == null ? -1 : left(h, w, d)) + " of " + w.plannedChunks()
+                        + ", squares " + w.prepTiles() + ", detonation " + (d != null) + ", glass " + glassGone[0];
                 unwatch.run();
                 IncomingConfig.SERVER.nukeEffectsScale.set(scale);
                 NuclearWorld.useClock(level.getServer(), new WorkClock());
                 NuclearStrikes.resetForTest(level);
                 throw new net.minecraft.gametest.framework.GameTestAssertException(failure != null ? failure
-                        : "the detonation did not go through to the end: ready " + plannedBefore[0] + ", according to plan " + w.ruinStats()[0] + ", left " + w.plannedChunks()
-                        + ", squares " + w.prepTiles() + ", detonation " + (d != null) + ", glass " + glassGone[0]);
+                        : "the detonation did not go through to the end: " + state);
             }
         });
     }

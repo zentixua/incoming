@@ -6,8 +6,10 @@ plugins {
 }
 apply from: rootProject.file('gradle/library.gradle')
 evaluationDependsOn(':matter')
+evaluationDependsOn(':sandbox')
 
 def matter = project(':matter').sourceSets
+def sandbox = project(':sandbox').sourceSets
 def parts = [
     base: [],                               // facts, cause, writer, budget, clocks, air: Minecraft and NeoForge only
     scene: ['base'],                        // its client half: the one Matter, light, ear, shake
@@ -33,8 +35,8 @@ sourceSets {
     main { runtimeClasspath += all + matter.main.output }
     // examples and GameTests of the parts, without Incoming; not in the jar
     lab {
-        compileClasspath += all + matter.main.output
-        runtimeClasspath += sourceSets.main.output + all + matter.main.output
+        compileClasspath += all + matter.main.output + sandbox.main.output
+        runtimeClasspath += sourceSets.main.output + all + matter.main.output + sandbox.main.output
     }
     test {
         compileClasspath += all + matter.main.output
@@ -95,6 +97,7 @@ neoForge {
     accessTransformers.from file('src/base/resources/META-INF/accesstransformer.cfg')
     mods {
         zentix_matter { sourceSet(matter.main) }
+        zentix_sandbox { sourceSet(sandbox.main) }
         zentix_effects { (['main', 'lab'] + parts.keySet()).each { sourceSet(sourceSets[it]) } }
     }
     // Names of their own: `gradlew runGameTestServer` runs in every project that has it

@@ -1,4 +1,4 @@
-package ua.zentix.incoming.scenario.trailer;
+package ua.zentix.sandbox;
 
 import net.minecraft.Util;
 import net.minecraft.client.DeltaTracker;
@@ -11,7 +11,7 @@ import java.lang.reflect.Field;
  * , no matter how many frames are drawn. The tick fraction for drawing is set exactly, the tick number is set after the “past time” of the timer
  *  (how many milliseconds supposedly passed since the last frame). Timer fields are closed - only for this entry, by reflection.
  */
-final class FrameClock {
+public final class FrameClock {
     private static final Field LAST_MS = field("lastMs");
     private static final Field RESIDUAL = field("deltaTickResidual");
 
@@ -32,7 +32,7 @@ final class FrameClock {
     }
 
     /** The tick fraction with which this frame will be drawn. */
-    static void setPartial(float partial) {
+    public static void setPartial(float partial) {
         try {
             RESIDUAL.setFloat(timer(), partial);
         } catch (IllegalAccessException e) {
@@ -41,7 +41,7 @@ final class FrameClock {
     }
 
     /** By the next frame the game will advance by {@code ticks} tick (at the current client tick length). */
-    static void advanceNext(double ticks) {
+    public static void advanceNext(double ticks) {
         Minecraft mc = Minecraft.getInstance();
         float mspt = Math.max(50f, mc.level == null ? 50f : mc.level.tickRateManager().millisecondsPerTick());
         try {

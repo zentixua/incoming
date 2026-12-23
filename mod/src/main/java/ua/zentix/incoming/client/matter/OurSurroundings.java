@@ -47,7 +47,7 @@ final class OurSurroundings extends OurLand implements Surroundings {
     }
 
     private static @Nullable Near near(int texture, int[] low, float day) {
-        return texture == 0 ? null : new Near(texture, low[0], low[1], low[2], OpenAir.SIZE_XZ, OpenAir.SIZE_Y, day);
+        return texture == 0 ? null : new Near(texture, low[0], low[1], low[2], OpenAir.SIZE_XZ, OpenAir.SIZE_Y, day, OpenAir.lamps());
     }
 
     private static float[] linear(float... shown) {
