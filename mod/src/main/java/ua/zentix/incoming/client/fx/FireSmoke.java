@@ -288,8 +288,8 @@ public final class FireSmoke {
     /**
      * Fuel-source flame where the world no longer draws it: substation oil has no own fire blocks; Minecraft fire
      * on crater fuel cells fades in fog beyond 0.8 render distance and becomes subpixel, leaving only a gray point 300 m
-     * from a 2–3 MW fire at night. Body is baked flame frames, as a point a disk of side-view flame area (Heskestad height × source diameter), beyond 0.8
-     * render distance (nearer, fire blocks themselves supply flame); light/color match flame light on smoke
+     * from a 2–3 MW fire at night. Body is baked flame frames, as a point a disk of side-view flame area (Heskestad height × source diameter): the
+     * oil's at any distance, crater fuel's beyond 0.8 render distance (nearer, fire blocks themselves supply flame); light/color match flame light on smoke
      * ({@link FirePlume#FLAME_LUMINANCE}, {@link FirePlume#FLAME_COLOR}, with frame eye adaptation); glare/veil at
      * any distance, like fireballs/plumes ({@link FarSprites#flame}). The world draws distant wood fire itself.
      */
@@ -306,13 +306,16 @@ public final class FireSmoke {
             double area = f.burning == null ? f.blocks * f.fuel.area : f.fuel.area;
             double across = 2 * Math.sqrt(area / Math.PI), radius = Math.sqrt(f.flame * across / Math.PI);
             double dx = f.x - cam.x, dy = f.y + 0.5 * f.flame - cam.y, dz = f.z - cam.z;
-            double d = Math.sqrt(dx * dx + dy * dy + dz * dz), w = view.farShare(d), t = view.air(d, dy);
-            // core beyond 0.8 render distance; glare/veil at any distance, like plume and ball
+            double d = Math.sqrt(dx * dx + dy * dy + dz * dz), w = body(f.burning != null, view.farShare(d)), t = view.air(d, dy);
+            // glare/veil at any distance, like plume and ball
             double frame = (ua.zentix.incoming.client.fx.smoke.SmokeClock.seconds(0) + f.x * 0.71 + f.z * 0.37) * ua.zentix.incoming.client.fx.layer.FxAtlas.flameFps();
             out.flame(dx, f.y - cam.y, dz, f.flame, across, radius, FirePlume.FLAME_LUMINANCE * view.exposure() * t, t, view.pixel(), r, g, b, w,
                     FLAME_ON_SCREEN, frame, FAR_LIGHT);
         }
     }
+
+    /** Share of a flame's body that is ours to draw, {@code far} being what the world no longer does: with no fire blocks there is nothing else. */
+    static double body(boolean blocks, double far) { return blocks ? far : 1; }
 
     private static final double[] FAR_LIGHT = new double[5];
 
