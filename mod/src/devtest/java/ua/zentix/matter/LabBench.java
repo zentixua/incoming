@@ -123,15 +123,11 @@ final class LabBench {
     private static void play(MatterLab lab, String scene, LabStrikes strikes, String name, Map<String, String> set) {
         MatterEngine e = lab.engine; MatterGl.Watch watch = MatterGl.watch; float fps = LabScenes.f(set, "fps", 60); int frames = Math.round(LabScenes.f(set, "play", 2) * fps), early = Math.round(fps / 4); float calm = LabScenes.f(set, "calm", (float) Matter.EARLY);
         String v = set.getOrDefault("view", "near"), move = set.getOrDefault("move", "still"); float[] c = LabScenes.camera(scene, v, 0); e.eye(c[0], c[1], c[2]); e.wait = false;
-        double start = e.end() == 0 ? e.time() : e.end(), end = start, step = .05, shown = start; float lit = -1; java.util.ArrayDeque<Long> ahead = new java.util.ArrayDeque<>(); int busy = (int) LabScenes.f(set, "busy", 0); MatterCalls.on = LabScenes.f(set, "calls", 1) > 0; MatterCalls.every = 1e9; long cpu = 0; int bricks = 0;
+        double start = e.end() == 0 ? e.time() : e.end(), shown = start; LabScenes.Clock clock = new LabScenes.Clock(lab, dt -> strikes.now(e, e.end() == 0 ? e.time() : e.end(), dt)); java.util.ArrayDeque<Long> ahead = new java.util.ArrayDeque<>(); int busy = (int) LabScenes.f(set, "busy", 0); MatterCalls.on = LabScenes.f(set, "calls", 1) > 0; MatterCalls.every = 1e9; long cpu = 0; int bricks = 0;
         for (int k = 0; k < frames + early; k++) {
             if (k == early) MatterCalls.clear();
-            MatterCalls.begin(); long t0 = System.nanoTime(); double now = start + k / (double) fps + step;
-            while (end + (step = strikes.early(end, calm) ? .05 : .1) <= now + 1e-6) { float dt = (float) step; e.work(1); e.begin(dt, strikes.now(e, end, dt)); end += step; }
-            MatterGl.mark(null); e.work((now - end + 1 / fps) / step);
-            float seconds = (float) Math.clamp(now - e.time(), 0, 2 * step); e.picture.since(seconds); lab.relight = false;
-            if (e.time() != lit) { e.picture.shine(lab.light.to()[0], lab.light.to()[1], lab.light.to()[2], List.of()); lit = e.time(); }
-            double at = e.time() + seconds; lab.frame(at(c, move, k), at(c, move, k - 1), k, (float) Math.max(at - shown, 0), false); shown = at; MatterCalls.end(l -> { });
+            MatterCalls.begin(); long t0 = System.nanoTime(); double now = start + k / (double) fps; MatterGl.mark(null);
+            clock.frame(now, 1 / fps, strikes.early(e.end(), calm) ? .05f : .1f); double at = e.picture.at(); lab.frame(at(c, move, k), at(c, move, k - 1), k, (float) Math.max(at - shown, 0), false); shown = at; MatterCalls.end(l -> { });
             // a shader pack's own work: the same picture again
             for (int i = 0; i < busy; i++) lab.frame(at(c, move, k), at(c, move, k), k, 0, false);
             watch.frame(); cpu += System.nanoTime() - t0; bricks += e.bricksInUse();

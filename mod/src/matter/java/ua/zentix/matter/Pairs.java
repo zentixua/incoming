@@ -5,22 +5,22 @@ package ua.zentix.matter;
  * picture the later solution has. The later one has to be there before its time, so the solver runs ahead of the time shown; a solution made waits for its turn.
  */
 final class Pairs {
-    /** Steps before its end at which a step is begun whose works the frames share: the one that is shown meanwhile, and what the works take of the one before. */
-    static final double LEAD = 1.7;
+    /** Share of a step, and least time, s, that the works of the next one take where the frames share them. */
+    private static final double WORK = .7, LEAST = .035;
 
     private Pairs() {}
 
-    /** Steps the solver runs ahead. Where every frame takes whole steps, {@code single} false, the last of them ends just after the time shown. */
-    static double lead(boolean single) { return single ? LEAD : 1; }
+    /** Seconds by which the solver's last step may begin after the time shown. Where every frame takes whole steps, {@code single} false, its last ends just after that time. */
+    static double lead(double step, boolean single) { return single ? Math.max(WORK * step, LEAST) : 0; }
 
     /** Whether at {@code t} the step of {@code step} seconds from {@code end} on is due. */
-    static boolean begins(double t, double end, double step, boolean single) { return end + step <= t + lead(single) * step + 1e-6; }
+    static boolean begins(double t, double end, double step, boolean single) { return end <= t + lead(step, single) + 1e-6; }
 
     /**
      * Share of a step's works to be done by the end of a frame that shows {@code t} and lasts {@code frame}: all before the time shown reaches the step's beginning {@code from}, where
-     * its solution is first asked for. A step begun late, as the first of a cloud, still takes {@code .6} of its length: in one frame it would hold it up.
+     * its solution is first asked for. A step begun too late for that, as the first of a cloud, takes two frames' time however long it is: all in one frame would hold that up.
      */
-    static double worked(double t, double frame, double begun, double from, double step) { return (t + frame - begun) / Math.max(from - begun, .6 * step); }
+    static double worked(double t, double frame, double begun, double from) { double left = from - begun; return (t + frame - begun) / (left > .0125 ? left : .03); }
 
     /** Whether the solution of {@code next} takes over at {@code t}: the time of the later one shown, {@code to}, has come; NaN: none is shown yet. */
     static boolean due(double t, double to, double next) { return Double.isNaN(to) || next != to && t >= to - 1e-6; }

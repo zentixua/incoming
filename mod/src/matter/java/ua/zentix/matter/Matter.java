@@ -532,7 +532,7 @@ public final class Matter {
         long began = System.nanoTime(); boolean slow = !EXACT && !past && pass.cost().last > SLOW;
         step = taken;
         // one step at a time, and none while the last is on its way, or its preparation and its passes would come all in this frame; slow frames have to
-        pace += (Math.min(frame, .25) - pace) * .1; boolean single = !EXACT && !past && pace < STEP; double lead = Pairs.lead(single), late = Math.max(now + lead * STEP - start - engine.end(), 0); behind = Math.max(late - STEP, 0);
+        pace += (Math.min(frame, .25) - pace) * .1; boolean single = !EXACT && !past && pace < STEP; double late = Math.max(now + STEP + Pairs.lead(STEP, single) - start - engine.end(), 0); behind = Math.max(late - STEP, 0);
         // a solution that waits for its time is still in the solver's volumes
         boolean waits = single && engine.bricksInUse() > 0 && engine.time() != engine.picture.to() && late < 4 * STEP;
         if (!waits && (!single || !(engine.preparing() || engine.busy() && late < 2 * STEP))) for (int k = 0; ; k++) {
@@ -590,7 +590,7 @@ public final class Matter {
         // blocks that went since the step began may be read before its later parts: the bodies they are now stand there from then on
         if (!past && bodies.stream().anyMatch(b -> b.held == null)) solids(now, engine.end());
         // the works of a step are shared by the frames until the next one is due; the matter moves on with its velocity meanwhile
-        engine.slice = single ? Math.max((long) Math.min(SLICE * (1 + behind / STEP), 2 * SLICE) + 1_000_000 - (System.nanoTime() - opened), 1_000_000) : 0; engine.work(single ? Pairs.worked(now, frame, begunAt, start + engine.end() - step, step) : 1); engine.slice = 0;
+        engine.slice = single ? Math.max((long) Math.min(SLICE * (1 + behind / STEP), 2 * SLICE) + 1_000_000 - (System.nanoTime() - opened), 1_000_000) : 0; engine.work(single ? Pairs.worked(now, frame, begunAt, start + engine.end() - step) : 1); engine.slice = 0;
         moment = now - start;
         if (!past) drop(s -> !Double.isNaN(s.given) && s.over(s.given));      // the past may begin again
         idle = events.isEmpty() && engine.bricksInUse() == 0 && !engine.busy();

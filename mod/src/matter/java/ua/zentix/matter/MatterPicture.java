@@ -160,7 +160,7 @@ public final class MatterPicture {
             case 10 -> MatterGl.program("march", with(defines, "NIGHT"));
             case 11 -> MatterGl.program("march", "NIGHT", "FRONT");
             case 12 -> MatterGl.program("halves");
-            default -> MatterGl.program("halves", "OF_NODES");
+            default -> MatterGl.program("halves", "NODES");
         };
     }
 

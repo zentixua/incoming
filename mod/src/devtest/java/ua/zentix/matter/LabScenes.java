@@ -360,7 +360,7 @@ final class LabScenes {
         boolean frame(double t, float frame, float step) {
             MatterEngine e = lab.engine; MatterPicture p = e.picture; boolean single = frame < step; lab.relight = false;
             if (!single || !e.busy() && (e.time() == p.to() || e.bricksInUse() == 0)) while (Pairs.begins(t, e.end(), step, single)) { begun = t; List<Release> now = gives.apply(step); e.begin(step, now); if (single) break; }
-            e.work(single ? Pairs.worked(t, frame, begun, e.end() - step, step) : 1);
+            e.work(single ? Pairs.worked(t, frame, begun, e.end() - step) : 1);
             boolean due = !e.busy() && Pairs.due(t, p.to(), e.time()); if (due) shine(); p.at(Math.min(t, p.to() + 2 * step)); return due;
         }
     }
@@ -393,16 +393,17 @@ final class LabScenes {
      * go with it, and what it moves in a 60th of a second; in levels of 255 over the whole picture. {@code weapon=} a strike, else a burning pool; {@code save=1} both pictures of each step.
      */
     static void seam(File out, Map<String, String> set) throws Exception {
-        String sc = set.getOrDefault("scene", "turf"); boolean strike = set.containsKey("weapon"); MatterLab lab = new MatterLab(strike ? world(sc) : new LabWorld(-64, -64, 128, 128, -8, 24), (int) f(set, "slots", 384), out);
+        LabState.Head h = set.containsKey("state") ? LabState.head(new File(set.get("state"))) : null; String sc = h != null ? h.scene() : set.getOrDefault("scene", "turf"); boolean strike = h != null || set.containsKey("weapon"); MatterLab lab = new MatterLab(strike ? world(sc) : new LabWorld(-64, -64, 128, 128, -8, 24), h != null ? h.slots() : (int) f(set, "slots", 384), out);
         lab.width = (int) f(set, "width", 480); lab.height = lab.width * 9 / 16; MatterEngine e = lab.engine; e.picture.sparse = 1; e.picture.keep = 1; int rays = (int) f(set, "rays", 8);
-        float step = f(set, "step", .05f); double from = f(set, "from", 3), all = from + f(set, "seconds", 1);
-        MatterSource source = LabExamples.oil(all + 1, 7); LabStrikes strikes = strike ? new LabStrikes(set, lab.world, sc.equals("house")) : null; if (strike) strikes.begin(e); e.picture.rest(e.time());
+        float step = f(set, "step", .05f); if (h != null) LabState.load(e, new File(set.get("state"))); double from = h != null ? e.time() + step : f(set, "from", 3), all = from + f(set, "seconds", 1);
+        MatterSource source = LabExamples.oil(all + 1, 7); LabStrikes strikes = strike ? new LabStrikes(set, lab.world, sc.equals("house")) : null; if (strike) strikes.begin(e); if (h == null) e.picture.rest(e.time());
         e.law.windX = 3; e.law.windZ = 1; float[] c = strike ? camera(sc, set.getOrDefault("view", "mid"), 0) : new float[]{0, 1.6f, -25, 1.5f, 5, 0, 40}; e.eye(c[0], c[1], c[2]);
         String[] names = {"all", "no detail"}; double[][] sum = new double[2][5]; int n = 0; float[][] was = new float[2][], near = new float[2][], bricks = new float[2][];
         while (e.end() < all) {
             List<Release> now = strike ? strikes.now(e, e.end() == 0 ? e.time() : e.end(), step) : new ArrayList<>();
             if (!strike) for (Emitter m : source.emitters()) { Release r = Release.of(m, 0, 0, 0, e.end(), e.end() + step); if (r != null) now.add(r); }
             boolean look = e.end() >= from; if (look) for (int v = 0; v < 2; v++) { near[v] = seen(lab, c, v, -1 / 60f, rays); was[v] = seen(lab, c, v, 0, rays); }
+            if (look && set.containsKey("even")) even(lab, c, step, rays, e.time());
             e.begin(step, now); e.work(1); if (look) for (int v = 0; v < 2; v++) bricks[v] = seen(lab, c, v, 0, rays);
             e.picture.shine(lab.light.to()[0], lab.light.to()[1], lab.light.to()[2], List.of()); if (!look) continue;
             for (int v = 0; v < 2; v++) {
@@ -410,11 +411,22 @@ final class LabScenes {
                 for (int i = 0; i < is.length; i++) { double a = Math.abs(is[i] - was[v][i]); jump += a; whole += is[i] - was[v][i]; move += Math.abs(was[v][i] - near[v][i]); table += Math.abs(bricks[v][i] - was[v][i]); if (a > 8) k++; }
                 sum[v][0] += jump / is.length; sum[v][1] += move / is.length; sum[v][2] += whole / is.length; sum[v][3] += 100. * k / is.length; sum[v][4] += table / is.length;
                 if (v == 0 && set.containsKey("save")) { save(lab, was[v], new File(out, String.format("s%03da.png", n))); save(lab, is, new File(out, String.format("s%03db.png", n))); }
-                System.out.printf(Locale.ROOT, "%.2f %-10s leap %.3f (bricks %.3f), all one way %.3f, move %.3f, over 8: %.2f %%%n", e.time(), names[v], jump / is.length, table / is.length, whole / is.length, move / is.length, 100. * k / is.length);
+                System.out.printf(Locale.ROOT, "%.2f %-10s leap %.3f (bricks %.3f), all one way %.3f, move %.3f, over 8: %.2f %%, %d bricks%n", e.time(), names[v], jump / is.length, table / is.length, whole / is.length, move / is.length, 100. * k / is.length, e.bricksInUse());
             }
             n++;
         }
         for (int v = 0; v < 2; v++) System.out.printf(Locale.ROOT, "MEAN %-10s leap %.3f (bricks %.3f), all one way %.3f, move %.3f, over 8: %.2f %%%n", names[v], sum[v][0] / n, sum[v][4] / n, sum[v][2] / n, sum[v][1] / n, sum[v][3] / n);
+    }
+
+    /** The way of the picture through a pair in 60ths of a second, without a past: how much each part of it changes, and how sharp it is there. */
+    private static void even(MatterLab lab, float[] c, float step, int rays, float at) {
+        int n = Math.round(step * 60); float[] last = null; StringBuilder s = new StringBuilder();
+        for (int k = 0; k <= n; k++) {
+            float[] g = seen(lab, c, 0, -step + k / 60f, rays); double d = 0, sharp = 0, fine = 0; int w = lab.width;
+            for (int i = 0; i < g.length; i++) { if (last != null) d += Math.abs(g[i] - last[i]); if (i % w < w - 4 && i / w < lab.height - 4) { fine += Math.abs(g[i] - g[i + 1]) + Math.abs(g[i] - g[i + w]); sharp += Math.abs(g[i] - g[i + 4]) + Math.abs(g[i] - g[i + 4 * w]); } }
+            s.append(String.format(Locale.ROOT, "  %d/%d: change %.3f, steps over 1 and 4 px %.3f %.3f", k, n, d / g.length, fine / g.length, sharp / g.length)); last = g;
+        }
+        System.out.printf(Locale.ROOT, "%.2f even%s%n", at, s);
     }
 
     private static void save(MatterLab lab, float[] g, File to) throws Exception {

@@ -5,7 +5,7 @@ layout(local_size_x = 6, local_size_y = 6, local_size_z = 6) in;    // cells: 27
 layout(rgba16f, binding = 0) uniform writeonly image3D O;
 layout(binding = 1) uniform sampler3D A;
 layout(binding = 2) uniform sampler3D S;
-#ifdef OF_NODES
+#ifdef NODES
 layout(rgba16f, binding = 1) uniform writeonly image3D O1;
 layout(rgba16f, binding = 2) uniform writeonly image3D O2;
 layout(rgba16f, binding = 3) uniform writeonly image3D O3;
