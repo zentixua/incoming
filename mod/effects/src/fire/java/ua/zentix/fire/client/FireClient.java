@@ -24,6 +24,7 @@ public final class FireClient {
         });
         Hearths hearths = new Hearths();
         Flames flames = new Flames();
+        Flow.begin();
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> hearths.tick());
         NeoForge.EVENT_BUS.addListener((LevelEvent.Unload e) -> {
             if (e.getLevel().isClientSide()) flames.clear();

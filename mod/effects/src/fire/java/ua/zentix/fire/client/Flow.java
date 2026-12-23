@@ -10,6 +10,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
+import java.util.concurrent.CompletableFuture;
+import net.minecraft.Util;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
@@ -45,7 +47,7 @@ final class Flow {
 
     /** @param from the box before this one, whose gas stays where it is; it must be of the same fineness to be kept, and is freed */
     Flow(int x0, int y0, int z0, int bx, int by, int bz, int fine, @Nullable Flow from) {
-        if (vao == 0) make();
+        make();
         this.x0 = x0;
         this.y0 = y0;
         this.z0 = z0;
@@ -221,15 +223,24 @@ final class Flow {
 
     // ---- once ----
 
-    private static void make() {
+    private static final int NOISE = 64;
+    /** A fifth of a second of work: done behind the game's start, not in the frame of the first flame. */
+    private static final CompletableFuture<byte[]> READY = CompletableFuture.supplyAsync(() -> noise(NOISE), Util.backgroundExecutor());
+
+    /** Starts what can be done ahead: the class is loaded by it. */
+    static void begin() {}
+
+    /** Programs and noise for all boxes; called on the way into a world, so that the first flame costs no more than the next. */
+    static void make() {
+        if (vao != 0) return;
         String common = text("common.glsl");
         for (int i = 0; i < PARTS.length; i++) STEP[i] = program(shader(GL43.GL_COMPUTE_SHADER, common + text(PARTS[i] + ".glsl")));
         draw = program(shader(GL20.GL_VERTEX_SHADER, "#version 330\nvoid main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(p,0.,1.);}"),
                 shader(GL20.GL_FRAGMENT_SHADER, text("draw.fsh")));
-        int n = 64;
+        int n = NOISE;
         noise = volume(n, n, n, GL30.GL_R8);
         ByteBuffer b = MemoryUtil.memAlloc(n * n * n);
-        noise(b, n);
+        b.put(0, READY.join());
         GlStateManager._pixelStore(GL11.GL_UNPACK_ALIGNMENT, 1);
         for (int k : new int[] {GL11.GL_UNPACK_ROW_LENGTH, GL11.GL_UNPACK_SKIP_ROWS, GL11.GL_UNPACK_SKIP_PIXELS, GL12.GL_UNPACK_IMAGE_HEIGHT, GL12.GL_UNPACK_SKIP_IMAGES}) GlStateManager._pixelStore(k, 0);
         read(0, noise);
@@ -241,7 +252,7 @@ final class Flow {
     }
 
     /** Three octaves that repeat, spread so that every value is as frequent: a threshold cuts out the share it names. */
-    private static void noise(ByteBuffer to, int n) {
+    private static byte[] noise(int n) {
         double[] a = new double[n * n * n];
         Random r = new Random(3);
         double[] share = {.5, .3, .2};
@@ -271,7 +282,9 @@ final class Flow {
         }
         double[] sorted = a.clone();
         Arrays.sort(sorted);
-        for (int i = 0; i < a.length; i++) to.put(i, (byte) (255L * Math.max(0, Arrays.binarySearch(sorted, a[i])) / a.length));
+        byte[] to = new byte[a.length];
+        for (int i = 0; i < a.length; i++) to[i] = (byte) (255L * Math.max(0, Arrays.binarySearch(sorted, a[i])) / a.length);
+        return to;
     }
 
     private static String text(String file) {

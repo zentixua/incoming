@@ -38,13 +38,22 @@ final class Stuffs {
         if (s.getFluidState().is(FluidTags.WATER)) return Stuff.WATER;
         Material m = f.material();
         if (m == Material.GLASS) return Stuff.GLASS;
-        if (f.fuel() <= 0) return shuts(s) ? Stuff.STONE : Stuff.AIR;
+        if (f.fuel() <= 0) return shuts(s) ? Stuff.STONE : holds(s) ? Stuff.HOLDS : Stuff.AIR;
         if (m == Material.LEAVES) return Stuff.LEAVES;
         if (s.is(BlockTags.WOOL) || s.is(BlockTags.WOOL_CARPETS)) return Stuff.CLOTH;
         if (m == Material.FENCE || m == Material.DOOR) return Stuff.THIN;
         if (m.form() == Material.Form.LOOSE) return Stuff.GRASS;
         if (f.share() < 1) return Stuff.THIN;
         return m == Material.LOG ? Stuff.LOG : Stuff.BOARDS;
+    }
+
+    private static boolean holds(BlockState s) {
+        if (!s.getFluidState().isEmpty()) return true;
+        try {
+            return !s.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty();
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     private static boolean shuts(BlockState s) {
