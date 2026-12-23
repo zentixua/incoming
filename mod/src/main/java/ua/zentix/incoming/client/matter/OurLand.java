@@ -56,6 +56,22 @@ public class OurLand implements Land {
         return color == MapColor.STONE.id || color == MapColor.DEEPSLATE.id || color == MapColor.ICE.id ? Ground.STONE : Ground.TOWN;
     }
 
+    /** Rings round a strike where the land is looked at, m (est.): past the hole and the crater, whose earth is bare whatever grew there. */
+    private static final int[] ROUND = {8, 16, 32};
+
+    /** Grass grows on most of the land round a strike; {@code turf}: at so many blocks east and south of it. */
+    static boolean grown(java.util.function.BiPredicate<Integer, Integer> turf) {
+        int n = 0, of = 0;
+        for (int r : ROUND) for (int i = 0; i < 8; i++, of++) if (turf.test((int) Math.round(r * Math.cos(i * Math.PI / 4)), (int) Math.round(r * Math.sin(i * Math.PI / 4)))) n++;
+        return 2 * n > of;
+    }
+
+    /** What lies on top there; beyond the chunks, by the map's colour. */
+    static Ground surface(ClientLevel level, int x, int z) {
+        LevelChunk c = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+        return c == null ? kind(TerrainTiles.color(x, z)) : ground(c.getBlockState(new net.minecraft.core.BlockPos(x, Terrain.dustTop(c, x, z), z)));
+    }
+
     static Ground ground(BlockState b) {
         if (!b.getFluidState().isEmpty()) return b.getFluidState().is(FluidTags.WATER) ? Ground.WATER : Ground.STONE;
         if (b.is(Blocks.GRASS_BLOCK) || b.is(Blocks.PODZOL) || b.is(Blocks.MYCELIUM) || b.is(BlockTags.LEAVES)) return Ground.TURF;

@@ -90,10 +90,11 @@ public final class MatterGame {
         }
     }
 
-    /** The ground's kind: turf where the client sees grass on it. */
+    /** The ground's kind: earth is turf where grass grows on the land round it. */
     private static Ground ground(GroundMaterial material, Vec3 at, double y) {
         Ground g = OurLand.ground(material); ClientLevel level = Minecraft.getInstance().level;
-        return g == Ground.SOIL && level != null && OurLand.ground(level.getBlockState(BlockPos.containing(at.x, y - .5, at.z))) == Ground.TURF ? Ground.TURF : g;
+        int x = (int) Math.floor(at.x), z = (int) Math.floor(at.z);
+        return g == Ground.SOIL && level != null && OurLand.grown((dx, dz) -> OurLand.surface(level, x + dx, z + dz) == Ground.TURF) ? Ground.TURF : g;
     }
 
     /**

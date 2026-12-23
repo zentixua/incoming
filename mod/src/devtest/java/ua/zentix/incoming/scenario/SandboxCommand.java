@@ -35,7 +35,7 @@ import java.util.Locale;
  *   on paving (16 × 8 m), the strike inside a ground-floor flat: the collapse of what lost support;</li>
  *   <li>{@code nuke <kt> [air|ground] [near [meters]] [also <dx> <dz> <delay s>]...} — a nuclear detonation without flight
  *       ({@code /incoming nuke now}) at a new
- *       place; with {@code near} — the view from the camera: the houses and oaks of the {@code debris} scene at the point, the detonation that many meters to the north
+ *       place; with {@code near} — the view from the camera: the houses and oaks of the {@code debris} scene at the point, the detonation that many meters to the north; {@code town} — a town there
  *       (by default {@link #NEAR_RANGE}), effect time — from the arrival of the front at the houses (frames also before it, from −10 s));</li>
  *   <li>{@code icbm} — an ICBM launch from a pad at the point, target 40 km north: the whole first-stage burn; time — from ignition;</li>
  *   <li>{@code airburst [seed]} — the burst of an anti-aircraft missile in the air above the point;</li>
@@ -223,11 +223,11 @@ record SandboxCommand(Verb verb, List<String> args) {
                 if (n > i && List.of("air", "ground").contains(args.get(i))) i++;
                 if (n > i && args.get(i).equals("near")) {
                     i++;
-                    if (n > i && !args.get(i).equals("dry") && (number(i) < 100 || number(i) > 10000)) throw new IllegalArgumentException("near distance 100–10000 m");
-                    if (n > i && !args.get(i).equals("dry")) i++;
-                    if (n > i && args.get(i).equals("dry")) i++;
+                    if (n > i && !SITES.contains(args.get(i)) && (number(i) < 100 || number(i) > 10000)) throw new IllegalArgumentException("near distance 100–10000 m");
+                    if (n > i && !SITES.contains(args.get(i))) i++;
+                    if (n > i && SITES.contains(args.get(i))) i++;
                 }
-                if (n > i) throw new IllegalArgumentException("nuke <kt> [air|ground] [near [meters] [dry]] [also <dx> <dz> <delay s>]...");
+                if (n > i) throw new IllegalArgumentException("nuke <kt> [air|ground] [near [meters] [dry|town]] [also <dx> <dz> <delay s>]...");
                 if ((args.size() - n) % 4 != 0 || (args.size() - n) / 4 > ALSO_MAX) throw new IllegalArgumentException("also <dx> <dz> <delay s>, at most " + ALSO_MAX);
                 for (int g = n; g < args.size(); g += 4) {
                     if (!args.get(g).equals("also")) throw new IllegalArgumentException("also <dx> <dz> <delay s>");
@@ -423,13 +423,21 @@ record SandboxCommand(Verb verb, List<String> args) {
     /** {@code nuke … near [meters]}: detonation distance from the houses. */
     double nearRange() {
         int i = args.indexOf("near");
-        return i >= 0 && args.size() > i + 1 && !args.get(i + 1).equals("dry") ? number(i + 1) : NEAR_RANGE;
+        return i >= 0 && args.size() > i + 1 && !SITES.contains(args.get(i + 1)) ? number(i + 1) : NEAR_RANGE;
     }
 
     /** {@code nuke … near … dry}: the site in a savanna (cured grass, {@code Kindling}). */
     boolean dry() {
         return near() && args.get(baseEnd() - 1).equals("dry");
     }
+
+    /** {@code nuke … near … town}: the town of {@code real … town} on its paving in place of the houses. */
+    boolean nearTown() {
+        return near() && args.get(baseEnd() - 1).equals("town");
+    }
+
+    /** What {@code nuke … near} may stand in place of the green field. */
+    private static final List<String> SITES = List.of("dry", "town");
 
     /** At most this many {@code also} detonations: the dust wave draws 16 sources a frame. */
     static final int ALSO_MAX = 15;

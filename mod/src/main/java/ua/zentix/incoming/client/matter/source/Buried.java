@@ -7,6 +7,7 @@ import ua.zentix.matter.source.Front;
 import ua.zentix.matter.source.MatterSource;
 import ua.zentix.matter.source.Shape;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
+import ua.zentix.incoming.nuclear.model.CraterModel;
 import ua.zentix.incoming.warhead.BuriedBlast;
 import ua.zentix.incoming.warhead.EjectaLaw;
 
@@ -46,7 +47,9 @@ public final class Buried {
             double r = b.craterRadius(ground.soil), kg = b.craterVolume(ground.soil) * ground.matter.density;
             Burst.products(out, air, freeCarbon, 0, Burst.ballDust(ground, kg), ground, seed);
             Burst.crater(out, kg, r, ground, 0, EjectaLaw.ANGLE_DEG + STEEPER * Math.max(0, b.scaledDepth()), false, false, seed + 2);
-            Burst.skirt(out, kg, r, air, ground, 0, seed + 3);
+            // the gas in the air runs along the ground, and its share of dust was measured over surface bursts: it gets the crater a surface burst of that
+            // charge digs. What the depth adds to the crater goes up with the throw (est.)
+            Burst.skirt(out, Math.min(kg, CraterModel.chargeVolume(air, ground.soil) * ground.matter.density), r, air, ground, 0, seed + 3);
             wave = GroundWave.chemical(air, 0, r);
         } else {
             shaken(out, b, ground, seed + 7);

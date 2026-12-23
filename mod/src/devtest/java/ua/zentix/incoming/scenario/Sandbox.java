@@ -1505,8 +1505,14 @@ final class Sandbox {
                 return;
             }
             if (c.near()) {
-                buildHouses(server, BlockPos.containing(site));
-                furnish(server, BlockPos.containing(site));
+                if (c.nearTown()) {
+                    BlockPos o = BlockPos.containing(site);
+                    run(server, "fill %d %d %d %d %d %d minecraft:gray_concrete".formatted(o.getX() - 48, GROUND, o.getZ() - 48, o.getX() + 48, GROUND, o.getZ() + 48));
+                    buildTown(server, o);
+                } else {
+                    buildHouses(server, BlockPos.containing(site));
+                    furnish(server, BlockPos.containing(site));
+                }
                 if (c.dry()) savanna(server, BlockPos.containing(site), 160);
                 sameDetonationNumber(server);
                 sameGameTime(server, at);
