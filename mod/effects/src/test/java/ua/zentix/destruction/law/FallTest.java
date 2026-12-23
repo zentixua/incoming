@@ -167,4 +167,23 @@ class FallTest {
         Fall f = go("house in a slope, two walls", t, box(t, 0, 6, 0, 9, 10, 0));
         for (int[] b : f.fell) assertTrue(!t.at(b[0], b[1], b[2]).natural() || b[1] > 5, "hill fell");
     }
+
+    /** A brick house whose walls are gone but for {@code foot} blocks from each corner, its roof with a hole of {@code hole} blocks. */
+    private static int roofLeft(Stuff top, int wide, int foot, int hole) {
+        int e = wide - 1, from = (wide - hole) / 2;
+        Town t = new Town().box(0, 0, 0, e, 4, e, Stuffs.BRICK).box(1, 0, 1, e - 1, 4, e - 1, Stuff.AIR).box(0, 5, 0, e, 5, e, top);
+        Removals r = box(t, from, 5, from, from + hole - 1, 5, from + hole - 1);
+        for (int x = 0; x < wide; x++) for (int z = 0; z < wide; z++) for (int y = 0; y < 5; y++)
+            if (t.at(x, y, z).solid() && (Math.min(x, e - x) >= foot || Math.min(z, e - z) >= foot)) r.add(x, y, z, 0, 0, 0, false, false);
+        return go(top.name() + " roof " + wide + ", corners " + foot + ", hole " + hole, t, r).fell.size();
+    }
+
+    @Test
+    void aWideRoofDoesNotStandOnFourPosts() {
+        for (Stuff top : new Stuff[]{Stuffs.BOARDS, Stuffs.CONCRETE, Stuffs.MASONRY}) {
+            for (int hole : new int[]{0, 3, 5}) assertTrue(roofLeft(top, 9, 1, hole) >= 81 - hole * hole, "9 wide, hole " + hole);
+            assertEquals(0, roofLeft(top, 5, 1, 0), "a shed's roof is held by four posts");
+            assertEquals(0, roofLeft(top, 7, 2, 0), "corners of a wall hold a small roof");
+        }
+    }
 }
