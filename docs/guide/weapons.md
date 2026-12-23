@@ -39,10 +39,10 @@ what you see and hear.
 | Length | 3.5 m | 1.65 m | 5.56 m | 2.87 m | 6.2 m | 18.2 m |
 | Mass | 200 kg | 12 kg | 1.3 t (1.6 t with booster) | 66.6 kg | 13.6 t | 36 t |
 | Warhead, TNT | 50 kg | 3 kg | ≈150 kg | 6.4 kg | 2.4 t of explosive, underground | nuclear |
-| Breaks glass up to | ≈70 m | ≈29 m | ≈105 m | ≈37 m | — | — |
-| Breaks planks, doors, fences up to | ≈8.5 m | ≈1.3 m | ≈18 m | ≈2.2 m | — | — |
-| Breaks brick and stone walls up to | ≈5 m | ≈0.8 m | ≈10 m | ≈1.3 m | — | — |
-| Breaks concrete walls up to | ≈3.6 m | ≈0.6 m | ≈7.6 m | ≈0.9 m | — | — |
+| Breaks windows up to | ≈110 m | ≈25 m | ≈180 m | ≈40 m | — | — |
+| Brings down plank walls up to | ≈11 m | ≈3 m | ≈20 m | ≈5 m | — | — |
+| Brings down brick walls up to | ≈6 m | a hole | ≈9 m | a hole | — | — |
+| Brings down concrete walls up to | a hole | a hole | ≈3 m | a hole | — | — |
 | Crater in soil, across | ≈2.4 m | ≈0.9 m | ≈3.5 m | ≈1.2 m | — | — |
 | Fuel left at impact | ≈30 kg | none | ≈275 kg | none | none | — |
 | Real speed | 185 km/h | 110 km/h, ≈300 in a dive | ≈900 km/h | ≈690 m/s at burnout | ≈510 m/s at impact (calculated) | — |
@@ -54,14 +54,20 @@ what you see and hear.
 
 A blast is the warhead's charge in TNT, not a game explosion power. Everything follows from it:
 
-- **The shock wave** has the pressure and impulse of a real charge of that size on the ground (Kinney and Graham). A
-  block breaks when both are high enough for its material: glass and torches first, then leaves, planks and doors,
-  logs, brick and stone, then concrete. The radii match the British bomb-damage data (Jarrett): a wall block breaks
-  out to where Jarrett's houses were damaged beyond repair, so a Shahed brings down wooden walls within about 8.5 m,
-  brick within about 5 m and concrete within about 3.6 m. Concrete is reinforced concrete and takes twice the pressure
-  of brick, the strength ratio of the US Army demolition manual (FM 5-250). A small charge breaks much less than its
-  pressure alone suggests, because its wave is too short for a wall to give way. A wall that survives shields what is behind it; the wave does not go
-  round houses (an approximation).
+- **The shock wave** has the pressure and impulse of a real charge of that size on the ground. A wall is judged whole: by its
+  material, its thickness and how far it spans between what holds it. It breaks when the wave has pushed it so far that it can
+  no longer spring back, so a short wave of a small charge breaks much less than its pressure alone suggests. In the front of
+  a house about nine blocks wide and four high, one block thick:
+
+  | Falls out to about, m (for the most part / in places) | Lancet | Grad | Shahed | Cruise missile |
+  |---|---|---|---|---|
+  | Plank walls | 3 / 4 | 5 / 7 | 11 / 22 | 20 / 40 |
+  | Brick walls | hole at the hit | hole at the hit | 6 / 9 | 8 / 16 |
+  | Stone walls | hole at the hit | hole at the hit | 4 / 6 | 7 / 12 |
+  | Concrete walls | hole at the hit | hole at the hit | hole at the hit | 3 / 6 |
+
+  A wall with a wider span or no support gives way farther out, a thick one closer. The wave bends round houses and over
+  walls: behind a wall that holds it is much weaker close by and recovers farther on.
 - **Where it goes off.** A warhead's impact fuze fires about half a millisecond after the fuze itself meets something
   (an estimate: the fuze of the Grad rocket is faster than its shortest delay setting of 1–5 ms; the others' are not
   published). The Grad's fuze sits in its nose tip. The others' sit in the warhead behind the nose: the nose crushes
@@ -194,7 +200,7 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   estimates for most of these warheads; real ones also have nose and base plates and sometimes ready-made fragments.
 - **Aircraft** of Create Aeronautics lose the blocks that the same law breaks at their distance.
 
-A building block represents an element made of its material: boarding or a masonry wall can occupy one block without being a solid metre of timber or brick. Contact breach, bomb penetration and cohesive excavation multiply the path inside the block's collision shape by `thickness` in `data/incoming/data_maps/block/penetration.json`; datapacks can replace it. The values below are assumptions about what each block depicts (est.), independent of where it is placed: there is no roof or wall recognition. Slabs and stairs contribute only their actual shape, once. A Grad can breach a one-block brick wall or plank roof; four brick layers represent 1 m and stop its 0.77 m contact breach. A breach reaches no farther from the hit than its largest radius plus the block it struck, so a charge on a plank roof opens a hole rather than lifting the whole roof. Natural ground and rock retain their old depths and craters; the air-wave thresholds and fragment stopping rule are unchanged.
+A building block represents an element made of its material: boarding or a masonry wall can occupy one block without being a solid metre of timber or brick. Contact breach, bomb penetration and cohesive excavation multiply the path inside the block's collision shape by `thickness` in `data/incoming/data_maps/block/penetration.json`; datapacks can replace it. The values below are assumptions about what each block depicts (est.), independent of where it is placed: there is no roof or wall recognition. Slabs and stairs contribute only their actual shape, once. A Grad can breach a one-block brick wall or plank roof; four brick layers represent 1 m and stop its 0.77 m contact breach. A breach reaches no farther from the hit than its largest radius plus the block it struck, so a charge on a plank roof opens a hole rather than lifting the whole roof. Natural ground and rock count as solid.
 
 | Blocks | Metres of material per full-block path (est.) | Interpretation and source |
 |---|---:|---|
