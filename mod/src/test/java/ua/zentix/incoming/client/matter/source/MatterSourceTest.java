@@ -275,7 +275,7 @@ class MatterSourceTest {
     void fewStreamsCarryTheSame() {
         for (Ground g : Ground.values()) {
             Charge c = new Charge(150, 0, FuelPool.Fuel.JP10, 275);
-            MatterSource all = Burst.of(c, g, 0, 0, 0, 0, false, 3), few = Burst.of(c, g, 0, 0, 0, 0, true, 3);
+            MatterSource all = Burst.of(c, g, 0, 0, 0, 0, false, Double.POSITIVE_INFINITY, 3), few = Burst.of(c, g, 0, 0, 0, 0, true, Double.POSITIVE_INFINITY, 3);
             for (var part : List.<ToDoubleFunction<Amounts>>of(Amounts::soot, Amounts::fine, Amounts::coarse, Amounts::mist, Amounts::grains, Amounts::heat, Amounts::gas))
                 assertEquals(part.applyAsDouble(all.total()), part.applyAsDouble(few.total()), 1e-9 * Math.abs(part.applyAsDouble(all.total())), g.name());
             assertTrue(few.emitters().size() <= 8, "a raid's step stays small: " + few.emitters().size());
@@ -285,7 +285,7 @@ class MatterSourceTest {
     @Test
     void aRaidStaysSmall() {
         // 300 missiles in 30 s: emitters releasing in any one step
-        MatterSource few = Burst.of(new Charge(150, 0, FuelPool.Fuel.JP10, 275), Ground.SOIL, 0, 0, 0, 0, true, 3);
+        MatterSource few = Burst.of(new Charge(150, 0, FuelPool.Fuel.JP10, 275), Ground.SOIL, 0, 0, 0, 0, true, Double.POSITIVE_INFINITY, 3);
         int most = 0;
         for (double t = 0; t < 40; t += 0.05) {
             int n = 0;
@@ -310,6 +310,7 @@ class MatterSourceTest {
     @Test
     void grainsArePalerThanTheCloudTheyMake() {
         for (Ground g : Ground.values()) {
+            if (g == Ground.WATER) continue;      // drops, no grains: waterIsAsWhiteAsSpray
             float r = g.matter.r, b = g.matter.b;
             assertTrue(g.dust.red() > 0 && g.dust.red() < 1 && g.dust.blue() > 0 && g.dust.blue() < 1, g + " " + g.dust.red() + " " + g.dust.blue());
             // display ratio to the power 2.2 is the ratio of light, which a thick layer gives by albedo to the power 1.4 to 2
@@ -327,5 +328,24 @@ class MatterSourceTest {
                 for (Path p : files.toList()) assertFalse(Files.readString(p).contains("net.minecraft"), p.toString());
             }
         }
+    }
+
+    /** Drops take next to no light: with an albedo of dust the column of a burst in water stood slate-grey beside its own white spray. */
+    @Test
+    void waterIsAsWhiteAsSpray() {
+        assertTrue(Ground.WATER.dust.red() >= 0.93 && Ground.WATER.dust.blue() >= Ground.WATER.dust.red(), Ground.WATER.dust.toString());
+    }
+
+    /** In a bowl the ring along the ground keeps its dust and ends at the walls. */
+    @Test
+    void aBowlHoldsTheRing() {
+        List<Emitter> open = new ArrayList<>(), bowl = new ArrayList<>();
+        Burst.skirt(open, 1e5, 4, 2400, Ground.SOIL, 0, Double.POSITIVE_INFINITY, 1);
+        Burst.skirt(bowl, 1e5, 4, 2400, Ground.SOIL, 0, 14, 1);
+        assertEquals(open.get(0).total().coarse(), bowl.get(0).total().coarse(), 1e-6);
+        assertTrue(bowl.get(0).total().outward() < open.get(0).total().outward() / 3);
+        for (var k : bowl.get(0).keys()) assertTrue(k.shape().radius() <= 14, k.toString());
+        Burst.skirt(bowl, 1e5, 4, 2400, Ground.SOIL, 0, 3, 1);
+        assertEquals(open.get(0).total(), bowl.get(1).total(), "a hole narrower than the crater goes with it");
     }
 }

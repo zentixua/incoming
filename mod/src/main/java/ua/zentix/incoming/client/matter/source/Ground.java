@@ -46,7 +46,8 @@ public enum Ground {
         this.soil = soil;
         this.surface = surface;
         boolean water = matter == Matter.WATER;
-        dust = Dust.of(name().toLowerCase(Locale.ROOT), matter.r, matter.g, matter.b, water || matter == Matter.SNOW, !water, water ? 1 : Dust.DAMP);
+        // drops are no dust: they take next to no light, a thick cloud of them is white
+        dust = water ? Dust.WATER : Dust.of(name().toLowerCase(Locale.ROOT), matter.r, matter.g, matter.b, matter == Matter.SNOW, true, Dust.DAMP);
     }
 
     /** Crushed by a charge rather than dug: its dust is the crushed fines, and nothing flies as a curtain of grains. */

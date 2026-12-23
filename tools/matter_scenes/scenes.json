@@ -1,5 +1,5 @@
 {
-  "what": "The hard scenes for smoke, dust and haze (README.md). Each view is one sandbox shot: `setup` commands, then `effect` with frames `at` these seconds from `cam` (distance, height above ground, azimuth: 0 south, 90 west, 180 north, 270 east, look height, yaw turn). Wind `standard` blows 6.6 m/s at 10 m, to the northeast. `day`: time of day (default noon); `zoom`; `core` views are the short set.",
+  "what": "The hard scenes for smoke, dust and haze (README.md). Each view is one sandbox shot: `setup` commands, then `effect` with frames `at` these seconds from `cam` (distance, height above ground, azimuth: 0 south, 90 west, 180 north, 270 east, look height, yaw turn). Wind `standard` blows 6.6 m/s at 10 m, to the northeast. `day`: time of day (default noon); `zoom`; `more`: setup of this view alone; `core` views are the short set.",
   "scenes": {
     "house": {
       "asks": "Smoke goes round the house, comes in only through the open door, thins inside after the outside clears.",
@@ -190,6 +190,64 @@
         "side": {"core": true, "cam": "150 1.6 0 40", "at": [5, 15, 30, 60, 120, 200]}
       }
     },
+    "snow": {
+      "asks": "Deep snow: white powder thrown and lifted, dark only where the charge's own smoke is; the powder settles as snow does.",
+      "setup": ["air standard real"],
+      "effect": "real missile on snow_block",
+      "views": {
+        "side": {"core": true, "cam": "70 1.6 0 12", "at": [1, 3, 8, 15, 30, 60]}
+      }
+    },
+    "water": {
+      "asks": "A white column of drops falls back, its spray runs out over the water and thins; no dust, the fuel's smoke apart above.",
+      "setup": ["scenery grass"],
+      "effect": "blast missile 1 water",
+      "views": {
+        "side": {"core": true, "cam": "120 1.6 0 25", "at": [1, 3, 8, 15, 30, 60]}
+      }
+    },
+    "room-closed": {
+      "asks": "A Shahed-136 in a closed concrete room: the room fills, nothing passes the walls, the smoke stays and thins only by settling.",
+      "setup": ["air standard real", "later 0.5 -4 3 -4 -4 3 -4 sea_lantern", "later 0.5 -4 3 4 -4 3 4 sea_lantern", "later 0.5 4 3 -4 4 3 -4 sea_lantern", "later 0.5 4 3 4 4 3 4 sea_lantern"],
+      "effect": "real drone sealed",
+      "views": {
+        "in": {"core": true, "cam": "3 1.6 0 0", "at": [1, 3, 8, 15, 30, 60]}
+      }
+    },
+    "late": {
+      "asks": "A player who joins 20 s after the strike sees the cloud of `late/seen` as those who saw it from the start.",
+      "setup": ["air standard real"],
+      "effect": "real missile",
+      "views": {
+        "seen": {"core": true, "cam": "150 1.6 0 40", "at": [22, 30, 60]},
+        "joined": {"core": true, "cam": "150 1.6 0 40", "at": [22, 30, 60], "more": ["rejoin join 20"]}
+      }
+    },
+    "substation": {
+      "asks": "Oil of a substation without power: a thin black column from the flame on, leaning and widening with the wind for as long as it burns.",
+      "setup": ["scenery grass", "air standard real", "server incoming grid restore", "server setblock 0 65 0 incoming:substation", "later 0.5 server summon tnt 8 65 -4 {fuse:0}"],
+      "effect": "blast drone 1",
+      "views": {
+        "side": {"core": true, "cam": "45 1.6 0 8", "at": [5, 15, 30, 60]}
+      }
+    },
+    "street-lamps": {
+      "asks": "Night, lamps along the street: the dust round each lamp is lit by it and dims with the way through it, never a black hole beside a lit wall.",
+      "setup": ["scenery street", "later now -24 3 4 -24 3 4 sea_lantern", "later now -12 3 4 -12 3 4 sea_lantern", "later now 12 3 4 12 3 4 sea_lantern", "later now 24 3 4 24 3 4 sea_lantern"],
+      "day": "night",
+      "effect": "blast missile 1",
+      "views": {
+        "along": {"core": true, "cam": "45 1.6 270 4", "at": [3, 8, 20]}
+      }
+    },
+    "launch-grad": {
+      "asks": "Grad from its launcher: a low cloud of dust and smoke behind and under the tubes, drifting off as one.",
+      "setup": ["scenery grass", "air standard real"],
+      "effect": "launch rocket",
+      "views": {
+        "side": {"core": true, "cam": "45 2 90 8", "at": [1, 3, 8, 15, 30, 60]}
+      }
+    },
     "nuke-front": {
       "asks": "15 kt air burst 2 km away: the wave raises haze from the ground as it passes the houses; it then hangs, thins and drifts. Second 0: the front at the houses.",
       "setup": [],
@@ -197,6 +255,23 @@
       "heavy": true,
       "views": {
         "houses": {"core": true, "cam": "60 15 0 5", "at": [-1, -0.4, 0, 0.3, 1, 3, 10, 30, 90]}
+      }
+    },
+    "nuke-town": {
+      "asks": "The same over a town 96 m wide: its own dust covers it, no more than the town is wide, thins and drifts; the field round it gives little.",
+      "setup": [],
+      "effect": "nuke 15 air near 2000 town",
+      "heavy": true,
+      "views": {
+        "roofs": {"cam": "110 45 0 14", "at": [0, 1, 3, 10, 30]}
+      }
+    },
+    "bunker-grass": {
+      "asks": "A bunker-buster breaking out of a grass field: a crater's throw and a low ring of dust that settles within seconds; the grass round it gives next to nothing.",
+      "setup": ["air standard real"],
+      "effect": "real bunker",
+      "views": {
+        "side": {"cam": "150 12 0 5", "at": [1, 3, 6, 15]}
       }
     },
     "nuke-eye": {
