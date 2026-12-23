@@ -26,8 +26,9 @@ import ua.zentix.blast.run.Ordered;
  * @param fuel    burning liquid it strews, kg
  * @param body    the entity that carried it, and is not hurt by it; null: none
  * @param source  how those it kills die; null: as by any explosion of the cause's player
+ * @param shown   players see and hear it as a blast of ours; false: whoever asked shows it
  */
-public record Detonation(Vec3 at, double kg, Cause cause, Vec3 way, @Nullable Direction into, double deep, List<BlockPos> pierced, double fuel, @Nullable Entity body, @Nullable DamageSource source) {
+public record Detonation(Vec3 at, double kg, Cause cause, Vec3 way, @Nullable Direction into, double deep, List<BlockPos> pierced, double fuel, @Nullable Entity body, @Nullable DamageSource source, boolean shown) {
     public enum Answer {
         WENT_OFF,
         /** Another mod, such as a claim, cancelled the explosion: nothing has happened. */
@@ -42,23 +43,28 @@ public record Detonation(Vec3 at, double kg, Cause cause, Vec3 way, @Nullable Di
     }
 
     public static Detonation of(Vec3 at, double kg, Cause cause) {
-        return new Detonation(at, kg, cause, Vec3.ZERO, null, 0, List.of(), 0, null, null);
+        return new Detonation(at, kg, cause, Vec3.ZERO, null, 0, List.of(), 0, null, null, true);
     }
 
     public Detonation flying(Vec3 way, List<BlockPos> pierced) {
-        return new Detonation(at, kg, cause, way.normalize(), into, deep, pierced, fuel, body, source);
+        return new Detonation(at, kg, cause, way.normalize(), into, deep, pierced, fuel, body, source, shown);
     }
 
     public Detonation on(Direction into, double deep) {
-        return new Detonation(at, kg, cause, way, into, deep, pierced, fuel, body, source);
+        return new Detonation(at, kg, cause, way, into, deep, pierced, fuel, body, source, shown);
     }
 
     public Detonation fuel(double kg) {
-        return new Detonation(at, this.kg, cause, way, into, deep, pierced, kg, body, source);
+        return new Detonation(at, this.kg, cause, way, into, deep, pierced, kg, body, source, shown);
     }
 
     public Detonation by(@Nullable Entity body, @Nullable DamageSource source) {
-        return new Detonation(at, kg, cause, way, into, deep, pierced, fuel, body, source);
+        return new Detonation(at, kg, cause, way, into, deep, pierced, fuel, body, source, shown);
+    }
+
+    /** Laws, harm, events and heat as ever, but no picture and no sound: whoever asks for it shows it. */
+    public Detonation unseen() {
+        return new Detonation(at, kg, cause, way, into, deep, pierced, fuel, body, source, false);
     }
 
     /**

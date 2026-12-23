@@ -271,7 +271,7 @@ public final class Blasts {
         World world = world(level, g, BlockPos.containing(at));
         if (Water.in(world::stuff, at.x, at.y, at.z)) Bodies.swimmers(level, w.author, world::stuff, kg, BlockWriter.of(level, w.cause));
         seen = seen.digs(w.breaks && blast.contact.size > 0);
-        g.shown.add(w.cause, at, seen);
+        if (w.order == null || w.order.what.shown()) g.shown.add(w.cause, at, seen);
         heat(level, at, seen, w.cause);
         if (w.order != null && w.order.what.fuel() > 0)
             Consequences.of(w.cause).heat(level, new Heat.Fall(Heat.Fuel.LIQUID, w.order.what.fuel(), at, STREWN * Math.cbrt(w.order.what.fuel())), w.cause);
