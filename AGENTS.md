@@ -18,10 +18,10 @@ All work on the mod goes to **`claude/modules`**, where 4.0.0 is built: Incoming
 and fires mods (borders: `docs/design/modules.md` there). `main` is the released 3.15.2; until Artem says so it takes only
 rules, skills and agent tooling, never mod code.
 - That branch has its own AGENTS.md, area rules and skills. A session that starts mod work on `main` first moves its own new
-  branch there: `git fetch --depth=60 origin claude/modules && test -z "$(git log -1 --format=%h HEAD --not origin/main)" &&
-  git reset --keep FETCH_HEAD` (it does nothing if the branch has commits or edits of its own: look at them first). Then it
-  reads AGENTS.md again: the text loaded at the start describes the old mod. Its skills (`sandbox`) appear then. Work on
-  rules for `main` stays on `main`.
+  branch there: `git fetch --depth=60 origin claude/modules && own=$(git log -1 --format=%h HEAD --not origin/main) &&
+  test -z "$own" && git reset --keep FETCH_HEAD` (it does nothing if the branch has commits or
+  edits of its own: look at them first). Then it reads AGENTS.md again: the text loaded at the start describes the old mod.
+  Its skills (`sandbox`) appear then. Work on rules for `main` stays on `main`.
 - Mod PRs have the base `claude/modules` and the usual CI; auto-merge does not work there, so squash-merge by hand on green Итог.
 - A commit on `main` is brought over by a merge commit, never squashed: else every session is told its rules are outdated.
 
