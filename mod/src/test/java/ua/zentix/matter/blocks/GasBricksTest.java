@@ -202,6 +202,15 @@ class GasBricksTest {
         assertEquals(1, b.version());
     }
 
+    /** A solid that turned into blocks waits for this: the bytes are behind from the change until they are assembled anew, and only of the bricks near it. */
+    @Test
+    void aBrickIsBehindUntilItsChangeIsAssembled() {
+        GasBricks.Brick b = bricks.ask(1, 0, 0, 0), far = bricks.ask(1, 4, 0, 4); settle(); assertFalse(bricks.behind(b));
+        set(3, 9, 3, ShapeTable.CLOSED); int was = b.version(); assertTrue(bricks.behind(b)); assertFalse(bricks.behind(far));
+        for (int i = 0; b.version() == was; i++) { assertTrue(bricks.behind(b), "step " + i); assertTrue(i < 1000); frame(1000); work(); }
+        settle(); assertFalse(bricks.behind(b)); matches(b);
+    }
+
     @Test
     void nearestFirst() {
         for (int x : new int[]{9, 2, 5, 0, 7}) bricks.ask(1, x, 0, 0);
