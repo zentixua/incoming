@@ -94,8 +94,10 @@ public final class Facts {
         Block b = s.getBlock();
         SoundType sound = s.getSoundType();
         if (b instanceof BaseFireBlock || b instanceof LiquidBlock || b instanceof BubbleColumnBlock) return Material.AIR;
-        // what no tool breaks: a wall if one cannot walk through it; else a portal explosions break, or nothing at all (light, the End's portal)
-        if (b.defaultDestroyTime() < 0) return !open(s) ? Material.FIRM : b.getExplosionResistance() < 1200 ? Material.TRIFLE : Material.AIR;
+        // what no explosion of the game breaks (obsidian, an anvil, bedrock) stands; what one walks through there (light, the End's portal) is not there for a wave
+        if (b.getExplosionResistance() >= 1200) return open(s) ? Material.AIR : Material.FIRM;
+        // no tool breaks it, an explosion does: the Nether's portal, a moving piston
+        if (b.defaultDestroyTime() < 0) return open(s) ? Material.TRIFLE : Material.FIRM;
         if (s.is(BlockTags.LEAVES)) return Material.LEAVES;
         if (b instanceof BushBlock || b instanceof VineBlock || b instanceof GrowingPlantBlock || b instanceof SugarCaneBlock || b instanceof BambooStalkBlock) return Material.PLANT;
         if (b instanceof DoorBlock || b instanceof TrapDoorBlock) return Material.DOOR;

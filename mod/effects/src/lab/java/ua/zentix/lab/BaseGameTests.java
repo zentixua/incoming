@@ -95,6 +95,8 @@ public final class BaseGameTests {
         is(t, Blocks.SAND, Material.SOIL);
         is(t, Blocks.BEDROCK, Material.FIRM);
         is(t, Blocks.BARRIER, Material.FIRM);
+        is(t, Blocks.OBSIDIAN, Material.FIRM);
+        is(t, Blocks.ANVIL, Material.FIRM);
         is(t, Blocks.LIGHT, Material.AIR);
         is(t, Blocks.END_PORTAL, Material.AIR);
         is(t, Blocks.NETHER_PORTAL, Material.TRIFLE);
