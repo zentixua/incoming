@@ -42,3 +42,36 @@ type = "required"
 versionRange = "${libraries_range}"
 ordering = "AFTER"
 side = "BOTH"
+
+# They remake every explosion too: each would break the same place a second time. The loader tells the player at the start.
+[[dependencies.${mod_id}]]
+modId = "explosionoverhaul"
+type = "discouraged"
+reason = "it remakes explosions too, keep one of the two"
+versionRange = ""
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.${mod_id}]]
+modId = "projectexplosive"
+type = "discouraged"
+reason = "it remakes explosions too, keep one of the two"
+versionRange = ""
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.${mod_id}]]
+modId = "tntlogic"
+type = "discouraged"
+reason = "it remakes explosions too, keep one of the two"
+versionRange = ""
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.${mod_id}]]
+modId = "detonance_core"
+type = "discouraged"
+reason = "it remakes explosions too, keep one of the two"
+versionRange = ""
+ordering = "NONE"
+side = "BOTH"

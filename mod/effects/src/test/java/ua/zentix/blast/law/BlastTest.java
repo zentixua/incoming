@@ -370,6 +370,8 @@ class BlastTest {
             System.out.printf("bomb, bunker %d m under it: %.0f kg into it, %d of 44 of its wall, up %.0f kg%n", gap, b.inside == null ? 0 : b.inside.out, count(b, y, Stuffs.BRICK), b.out);
             assertEquals(gap == 4, b.inside != null);
             assertEquals(gap == 4, count(b, y, Stuffs.BRICK) > 30);
+            // who stands over it feels nothing of that wave
+            if (gap == 4) assertTrue(b.inside.wave.away() < .01, "" + b.inside.wave.away());
         }
     }
 

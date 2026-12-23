@@ -111,6 +111,7 @@ public final class BlastClient {
         boolean few = burning.size() >= MANY || at.distanceTo(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()) > FAR_OFF;
         MatterSource source = wet ? WaterBlast.of(shot, -s.high(), s.water(), WaterBlast.LOWER, few, seed)
                 : LandBlast.of(shot, place(s, liquid ? Soil.WATER : soil(under, of), few), seed);
+        if (Scene.soaked(Minecraft.getInstance().level, at)) source = source.soaked();
         Matter.Event cloud = Scene.add(source, from, wet ? from.y : at.y - s.high(), age, seed).sudden();
         double shines = wet ? s.kg() * Water.vents(s.kg(), -s.high()) : s.kg();
         if (shines > .1) {
@@ -208,7 +209,7 @@ public final class BlastClient {
         // water lets little of the wave out, dull and deep (est.)
         BlastMix.Charge c = s.water() > 0 ? new BlastMix.Charge(Math.max(100, kg), Math.max(.02 * kg, Shock.GROUND * kg * Water.vents(kg, -s.high())), .15)
                 : new BlastMix.Charge(kg, Shock.GROUND * kg, 1);
-        LATER.add(new Later(new BlastSound.Coming(c, at, s.high(), BlastSound.porous(s.ground()), seed), at, seed));
+        LATER.add(new Later(new BlastSound.Coming(c, s.away(), at, s.high(), BlastSound.porous(s.ground()), seed), at, seed));
     }
 
     static {

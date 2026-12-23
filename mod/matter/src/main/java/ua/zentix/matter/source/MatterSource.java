@@ -28,6 +28,11 @@ public record MatterSource(List<Emitter> emitters, @Nullable Front wave) {
         return new MatterSource(new ArrayList<>(emitters), null);
     }
 
+    /** The same event over ground soaked by rain ({@link Front#soaked}): what it digs out and breaks was dry inside. */
+    public MatterSource soaked() {
+        return wave == null ? this : new MatterSource(emitters, wave.soaked());
+    }
+
     /** All the emitters release (the wave's dust depends on the ground it meets: {@link Front#total}). */
     public Amounts total() {
         Amounts sum = Amounts.NONE;

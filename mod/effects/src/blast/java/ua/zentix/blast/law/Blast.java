@@ -125,6 +125,7 @@ public final class Blast {
             // nothing breaks; bodies in the water are Water's, those above it get what comes out
             double under = Water.depth(cells, x, y, z), out = kg * Water.vents(kg, under);
             if (out > .1) wave.run(cells, x, y + under + .05, z, out, null, (bx, by, bz, t, sx, sy, sz) -> {});
+            asked = Worn.NONE;
             return;
         }
         if (ax != 0 || ay != 0 || az != 0) Opening.contact(cells, x, y, z, ax, ay, az, deep, kg, crater, contact);
@@ -196,13 +197,14 @@ public final class Blast {
     }
 
     /**
-     * Runs the laws on a made-up house for about a second, away from the server thread at its start: the first explosion of a world
-     * would otherwise wait for the compiler, 50 ms in one tick.
+     * Runs the laws on a made-up house for some seconds, away from the server thread at its start: the first explosion of a world would
+     * otherwise wait for the compiler, 50 ms in one tick, and a house stand under the first big charge for a second. Charges of every size
+     * and worlds of several kinds: what the compiler has not met here it would compile again at the first blast.
      */
     public static void warm() {
         Stuff soil = Stuff.of(Material.SOIL, 1), glass = Stuff.of(Material.GLASS, 1), boards = Stuff.of(Material.BOARDS, 1), brick = Stuff.of(Material.BRICK, 1);
         Blast b = new Blast();
-        long until = System.nanoTime() + 1_500_000_000L;
+        long until = System.nanoTime() + 4_000_000_000L;
         for (int k = 0; k < 600 && System.nanoTime() < until; k++) {
             int gap = k % 7;
             Cells yard = (x, y, z) -> {
@@ -210,7 +212,9 @@ public final class Blast {
                 boolean wall = Math.max(Math.abs(x), Math.abs(z)) == 5 && y < 4, roof = y == 4 && Math.max(Math.abs(x), Math.abs(z)) <= 5;
                 return !wall && !roof || x == 5 && z == gap - 3 ? Stuff.AIR : x == 2 && y == 1 ? glass : roof ? boards : brick;
             };
-            b.run(yard, k % 3 == 0 ? 8.5 : .5, .06, .5, 8 + 4 * gap, 0, -1, 0, CRATER);
+            Cells other = k % 4 == 1 ? (x, y, z) -> yard.at(x, y, z) : k % 4 == 2 ? (x, y, z) -> yard.at(z, y, x) : k % 4 == 3 ? new Worn(yard, Worn.NONE) : yard;
+            boolean big = k % 30 < 4;
+            b.run(other, k % 3 == 0 ? 8.5 : .5, .06, .5, big ? 450 : 8 + 4 * gap, 0, -1, 0, k % 60 == 33 ? 3 : 0, CRATER);
         }
     }
 
