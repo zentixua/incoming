@@ -71,6 +71,14 @@ public final class Burst {
     /** Unevenness of balls, of the ground layer and of the jets' shares (presentation: {@link Unevenness}). */
     static final double BALL_UNEVEN = 0.9, SKIRT_UNEVEN = 0.9, JET_UNEVEN = 0.5;
 
+    /**
+     * Share of the heat and soot of products and fuel that stays in the crater, its thrown soil and the fuel sprayed on the ground and goes up after the
+     * ball; share of the slowest soil's small dust that goes with it, the rest going at once; seconds it takes for a quarter power of the
+     * buoyancy, m⁴/s² (all est., held to footage: the stem of a large burst stays thick, feeds the head and leans with it; COMBIC has three times the
+     * cap's dust in the stem); radius of its foot, of the ball the gas fills.
+     */
+    static final double AFTER = 0.3, AFTER_DUST = 0.4, AFTER_S = 0.8, AFTER_R = 0.8;
+
     private Burst() {}
 
     /**
@@ -91,9 +99,10 @@ public final class Burst {
         // the products dig the crater and take its small dust along (the table's charges are bare, burning fuel has no part in it), with that of the soil too slow to
         // leave the crater: grains of 3 and 15 µm stop in millimetres of air and go where the gas goes. So soot and dust lie in one cloud, as sampled in plumes over
         // open detonations: 0.13 to 0.20 kg of PM10 a kilogram of TNT, soil taken in (Aurell et al. 2011 and the optical measurement in J. Air Waste Manage. Assoc., doi 10.1080/10962247.2013.851045); here 0.17
-        products(out, c.tnt(), c.freeCarbon(), h, digs ? ballDust(ground, kg).plus(columnDust(ground, kg).times(SLOWEST)) : Amounts.NONE, ground, seed);
+        products(out, c.tnt(), c.freeCarbon(), h, digs ? ballDust(ground, kg).plus(columnDust(ground, kg).times(SLOWEST * (1 - AFTER_DUST))) : Amounts.NONE, ground, seed);
         fuel(out, c, h, vx, vy, vz, ground, seed + 1);
         if (digs) {
+            after(out, crater, columnDust(ground, kg).times(SLOWEST * AFTER_DUST), ground, -h, few, seed + 4);
             crater(out, kg, crater, ground, -h, EjectaLaw.ANGLE_DEG, few, true, seed + 2);
             skirt(out, kg, crater, c.tnt(), ground, -h, seed + 3);
         }
@@ -156,6 +165,37 @@ public final class Burst {
             public Shape shape(double f) {
                 double t = Math.clamp(f, 0.01, 0.999) * s;
                 return Shape.ball(0, FuelFireball.height(d, s, t, hob), 0, FuelFireball.radius(d, s, t));
+            }
+        }, ground.dust, BALL_UNEVEN, seed));
+    }
+
+    /**
+     * The stem: what of the heat and soot of {@code out} stays with the ground, and with it crater's dust, goes up from there after the ball. Given at
+     * once with the ball it all left in one puff, whose head parted from a thread within ten seconds. {@code few}: in half the time, so that a raid's step has
+     * no more sources than it can pay for.
+     */
+    private static void after(List<Emitter> out, double crater, Amounts dust, Ground ground, double floor, boolean few, long seed) {
+        Amounts from = Amounts.NONE;
+        double wide = 0;
+        for (int i = 0; i < out.size(); i++) {
+            Emitter e = out.get(i);
+            Amounts t = e.total(), hot = new Amounts(t.soot(), 0, 0, 0, 0, t.heat(), t.heat() / Grains.G, 0, 0, 0, 0).times(AFTER);
+            wide = Math.max(wide, Math.cbrt(t.gas() * 3 / (4 * Math.PI)));
+            from = from.plus(hot);
+            out.set(i, new Emitter(t.plus(hot.times(-1)), e.keys(), e.dust(), e.uneven(), e.seed()));
+        }
+        if (!(from.heat() > 0)) return;
+        double r = Math.max(crater, AFTER_R * wide);
+        Shape foot = Shape.column(0, floor, 0, 0, r, 0, r);
+        out.add(Emitter.of(from.plus(dust), 0, AFTER_S * (few ? 0.5 : 1) * Math.pow(from.heat() / AFTER, 0.25), 24, new Emitter.Course() {
+            @Override
+            public double share(double f) {
+                return 1 - (1 - f) * (1 - f);       // it dies down
+            }
+
+            @Override
+            public Shape shape(double f) {
+                return foot;
             }
         }, ground.dust, BALL_UNEVEN, seed));
     }
