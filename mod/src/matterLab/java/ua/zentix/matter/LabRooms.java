@@ -28,6 +28,7 @@ final class LabRooms {
         if (only.contains("crater")) bad |= crater(out, set);
         if (only.contains("apart")) bad |= apart(out, set);
         if (only.contains("born")) bad |= born(out, set);
+        if (only.contains("thin")) bad |= thin(out, set);
         if (only.contains("street")) bad |= street(out, set);
         if (bad) System.exit(1);
     }
@@ -110,13 +111,31 @@ final class LabRooms {
         for (int i = 0; i < 9; i++) { int x = -26 + 18 * (i % 3), z = -26 + 18 * (i / 3); w.box(x, 0, z, x + 11, 7, z + 10, 2); w.box(x + 1, 0, z + 1, x + 10, 6, z + 9, 0); w.box(x + 4, 0, z, x + 6, 2, z + 1, 0); w.box(x + 3, -3, z - 4, x + 7, 0, z - 2, 0); }
         MatterLab lab = new MatterLab(w, (int) f(set, "bricks", 160), out); MatterEngine e = lab.engine; e.law.windX = (float) f(set, "windx", 1); e.law.windZ = .5f; e.law.angle = (float) f(set, "angle", .03); lab.upload(); Balance balance = new Balance(e); long t0 = System.nanoTime();
         for (int k = 0; e.time() < f(set, "end", 4); k++) {
-            e.eye(-10, 5, k / 8 % 2 == 0 ? -40 : -200);
+            e.eye(-10, 5, -40); e.law.angle = (float) (k / (int) f(set, "beat", 25) % 2 == 0 ? .03 : .12);
             e.step(.1f, k > 0 ? List.of() : List.of(new Release(6, 5, 6, Shape.ball(0, 0, 0, 16), new Amounts(1000, 1000, 200, 0, 0, 0, 0, 0, 0, 0, 0), 0, 7, Dust.GREY, false)));
             if (k % (int) f(set, "tell", 10) == 9) balance.print(String.format(Locale.ROOT, "t %.2f (%.0f s) bricks %s tight %.1f", e.time(), (System.nanoTime() - t0) / 1e9, java.util.Arrays.toString(e.bricksByLevel()), e.tight()), (int) f(set, "most", 8));
         }
         double[] h = e.held(); boolean fails = Math.abs(h[0] - 1000) > 10 || Math.abs(h[1] - 1000) > 10;
         System.out.printf(Locale.ROOT, "born: %s; soot %.1f, fine dust %.1f of 1000 m2, %.0f s%n", fails ? "FAILS" : "holds", h[0], h[1], (System.nanoTime() - t0) / 1e9);
         balance.close(); e.close(); return fails;
+    }
+
+    /** Old smoke in the coarsest cells, millionths of a square metre in a cubic one: what is read of it against the sum of the cells themselves. */
+    private static boolean thin(File out, Map<String, String> set) throws Exception {
+        double least = 9, most = 0;
+        for (double[] of : new double[][] {{f(set, "soot", 20000), f(set, "size", 600)}, {1000, 400}}) {
+            MatterLab lab = new MatterLab(new LabWorld(-64, -64, 128, 128, -8, 32), (int) f(set, "bricks", 160), out); MatterEngine e = lab.engine; e.law.windX = 3.4f; e.law.windZ = -3; e.law.angle = .5f; e.eye(0, 10, 0); lab.upload();
+            for (int k = 0; e.time() < f(set, "end", 2); k++) {
+                e.step(.1f, k > 0 ? List.of() : List.of(new Release(6, (float) of[1] / 2, 6, Shape.ball(0, 0, 0, (float) of[1]), new Amounts(of[0], of[0], 0, 0, 0, 0, 0, 0, 0, 0, 0), 0, 7, Dust.GREY, false)));
+                if (k % 10 != 9) continue;
+                double[] h = e.held(); double read = e.totals[0] / h[0]; least = Math.min(least, read); most = Math.max(most, read);
+                System.out.printf(Locale.ROOT, "thin t %.1f bricks %s: soot %.0f of %.0f, read %.0f%n", e.time(), java.util.Arrays.toString(e.bricksByLevel()), h[0], of[0], e.totals[0]);
+            }
+            e.close();
+        }
+        boolean fails = !(least > .99 && most < 1.01);
+        System.out.printf(Locale.ROOT, "thin: %s; soot read %.3f to %.3f of what the cells hold%n", fails ? "FAILS" : "holds", least, most);
+        return fails;
     }
 
     /** A tower of nine storeys and four houses; charges against them, walls that break, then only fires that smoke before them, in too few bricks. What every pass makes and loses. */

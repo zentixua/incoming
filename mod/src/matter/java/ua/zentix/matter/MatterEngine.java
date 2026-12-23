@@ -23,7 +23,7 @@ import java.util.Set;
 public final class MatterEngine {
     /** Atlas width of a brick with its apron. */
     static final int PAD = 18;
-    static final int PAGE_X = 64, PAGE_Y = 32, PAGE_Z = 64, STAT = 12;
+    static final int PAGE_X = 64, PAGE_Y = 32, PAGE_Z = 64, STAT = 17;
     /** Sources a step takes. */
     static final int MOST = 1024;
 
@@ -53,7 +53,7 @@ public final class MatterEngine {
         public int finest;
     }
 
-    private record Reading(MatterStream.Answer answer, Brick[] of, double asked) {}
+    private record Reading(MatterStream.Answer answer, Brick[] of, double asked, double given) {}
 
     public final Law law = new Law();
     final Gusts gusts = new Gusts();
@@ -765,14 +765,14 @@ public final class MatterEngine {
         MatterGl.Program stats = now(this.stats); stats.use(); stats.f("NEXT", next); if (bodies.on()) stats.f("LIMIT", limit); stats.f("FALL", law.drop); stats.f4("EPS", law.faint, law.tepid, 2, 0); MatterGl.read(0, u); MatterGl.read(2, m); MatterGl.read(4, n); over(stats, 8);
         org.lwjgl.opengl.GL42C.glMemoryBarrier(org.lwjgl.opengl.GL42C.GL_BUFFER_UPDATE_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
         if (!ask) return;
-        readings.add(new Reading(stream.ask(found, answer.capacity()), grid.at.clone(), time)); MatterCalls.mark("ask");
+        readings.add(new Reading(stream.ask(found, answer.capacity()), grid.at.clone(), time, given)); MatterCalls.mark("ask");
     }
 
     void listen(float dt) {
         while (!readings.isEmpty()) {
             Reading r = readings.getFirst();
             if (!r.answer.ready(wait)) return;
-            readings.removeFirst(); r.answer.take(answer); read = r.asked; act(answer.asIntBuffer(), r.of);
+            readings.removeFirst(); r.answer.take(answer); read = r.asked; act(answer.asIntBuffer(), r.of, r.given);
         }
     }
 
@@ -813,14 +813,17 @@ public final class MatterEngine {
     /** Checks run without frames in between: wait for each reading. */
     public boolean wait;
 
+    /** One of the look's sums: whole 32s, and 2⁻²⁴ parts of one. */
+    private static double sum(IntBuffer d, int i) { return (d.get(i) & 0xffffffffL) * 32. + (d.get(i + 1) & 0xffffffffL) / 16777216.; }
+
     /** Neighbours where matter comes near a side, fewer where a brick has nothing to show. */
-    private void act(IntBuffer d, Brick[] of) {
+    private void act(IntBuffer d, Brick[] of, double given) {
         java.util.Arrays.fill(totals, 0); worstDivergence = 0; topSpeed = 0; free = 0; broken = 0; boolean held = false; height = 0; top = -1e9f;
         List<Brick> now = new ArrayList<>();
         // the sums are of all the bricks there were when it was asked: some have given their slot to others since, and what they held went on into their parents
         for (Brick b : of) if (b != null) {
-            int i = b.slot * STAT; double cell = MatterGrid.ACROSS[b.level] * MatterGrid.ACROSS[b.level] * MatterGrid.UP[b.level]; height += (d.get(i + 11) & 0xffffffffL) / 50. * cell;
-            for (int k = 0; k < 4; k++) totals[k] += (d.get(i + 4 + k) & 0xffffffffL) / 1e5 * cell;
+            int i = b.slot * STAT; double cell = MatterGrid.ACROSS[b.level] * MatterGrid.ACROSS[b.level] * MatterGrid.UP[b.level]; height += sum(d, i + 15) * cell;
+            for (int k = 0; k < 4; k++) totals[k] += sum(d, i + 7 + 2 * k) * cell;
             if (grid.at[b.slot] == b) now.add(b);
         }
         now.sort(java.util.Comparator.comparingInt(b -> -b.level));
@@ -828,10 +831,10 @@ public final class MatterEngine {
         for (Brick b : now) {
             int i = b.slot * STAT;
             float tau = (d.get(i) & 0xffffffffL) / 1e5f, heat = (d.get(i + 1) & 0xffffffffL) / 1e4f, fine = (d.get(i + 3) & 0xffffffffL) / 1e5f;
-            int sides = d.get(i + 2); broken += d.get(i + 10);
+            int sides = d.get(i + 2); broken += d.get(i + 6);
             if (b.kids == 0) {
-                worstDivergence = Math.max(worstDivergence, (d.get(i + 8) & 0xffffffffL) / 1e4); double speed = (d.get(i + 9) & 0x7fffffff) / 100.; topSpeed = Math.max(topSpeed, speed);
-                if (!b.body) free = Math.max(free, speed); held |= d.get(i + 9) < 0;
+                worstDivergence = Math.max(worstDivergence, (d.get(i + 4) & 0xffffffffL) / 1e4); double speed = (d.get(i + 5) & 0x7fffffff) / 100.; topSpeed = Math.max(topSpeed, speed);
+                if (!b.body) free = Math.max(free, speed); held |= d.get(i + 5) < 0;
                 if (tau > .02) top = Math.max(top, (b.y + 1) * MatterGrid.UP[b.level] * 16);
             }
             b.shades = tau > (b.shades ? 5e-4f : 1e-3f);        // 1 % of the sun through the whole brick

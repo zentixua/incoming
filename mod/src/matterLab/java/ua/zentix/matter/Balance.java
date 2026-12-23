@@ -68,6 +68,12 @@ final class Balance implements MatterEngine.Watch {
 
     @Override
     public void after(String pass, int m, int n) {
+        // the passes go on with what is bound
+        int bound = GL11C.glGetInteger(GL12C.GL_TEXTURE_BINDING_3D), buffer = GL11C.glGetInteger(GL43C.GL_SHADER_STORAGE_BUFFER_BINDING); look(pass, m, n);
+        GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, bound); GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, buffer);
+    }
+
+    private void look(String pass, int m, int n) {
         GL42C.glMemoryBarrier(GL42C.GL_ALL_BARRIER_BITS); now.clear(); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, m); GL11C.glGetTexImage(GL12C.GL_TEXTURE_3D, 0, GL11C.GL_RGBA, GL11C.GL_FLOAT, now); now.get(0, is);
         double[] all = leaves(is), t = passes.computeIfAbsent(pass, k -> new double[3 * KINDS]); for (int i = 0; i < KINDS; i++) t[i] += all[i] - leaves[i];
         if (pass.equals("bricks")) bricks(t); else if (pass.length() == 1) crossed(pass, pass.charAt(0) - 'x', t);
@@ -104,7 +110,7 @@ final class Balance implements MatterEngine.Watch {
     /** The table since it was printed last, m², and the places that made and lost most. */
     void print(String head, int most) {
         System.out.println("BALANCE " + head + ": soot " + Math.round(leaves[0]) + ", fine " + Math.round(leaves[1]) + ", coarse " + Math.round(leaves[2]));
-        passes.forEach((k, v) -> System.out.printf(Locale.ROOT, "  %-8s changed %9.2f %9.2f %9.2f  bricks made %9.2f %9.2f %9.2f  lost %9.2f %9.2f %9.2f%n", k, v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8]));
+        passes.forEach((k, v) -> { double top = 0; for (double x : v) top = Math.max(top, Math.abs(x)); if (top >= .005) System.out.printf(Locale.ROOT, "  %-8s changed %9.2f %9.2f %9.2f  bricks made %9.2f %9.2f %9.2f  lost %9.2f %9.2f %9.2f%n", k, v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8]); });
         List<Map.Entry<String, Double>> l = new ArrayList<>(places.entrySet()); l.sort((x, y) -> Double.compare(Math.abs(y.getValue()), Math.abs(x.getValue())));
         for (var x : l.subList(0, Math.min(most, l.size()))) System.out.printf(Locale.ROOT, "    %9.2f %s%n", x.getValue(), x.getKey());
         passes.clear(); places.clear();
