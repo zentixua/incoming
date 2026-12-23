@@ -1,5 +1,6 @@
 package ua.zentix.destruction.client;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.ArrayList;
@@ -269,8 +270,19 @@ public final class FallsShown {
         faces = pieces = 0;
         if (all.isEmpty()) return;
         long t = System.nanoTime();
+        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+        for (RenderType type : draw(buffers, null, eye, view)) buffers.endBatch(type);
+        drawNs = System.nanoTime() - t;
+    }
+
+    /** The same bodies into the shadow map of a shader pack. */
+    void shadows(MultiBufferSource buffers, PoseStack.Pose sun, Frustum view, Vec3 eye) {
+        if (!all.isEmpty()) draw(buffers, sun, eye, view);
+    }
+
+    /** {@code sun}: null for the player's own view, whose turn is the game's; the kinds of drawing used. */
+    private java.util.Set<RenderType> draw(MultiBufferSource buffers, @Nullable PoseStack.Pose sun, Vec3 eye, Frustum view) {
         var mc = Minecraft.getInstance();
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
         Matrix3f turn = new Matrix3f();
         Quaternionf q = new Quaternionf();
         Vector3f at = new Vector3f();
@@ -292,8 +304,8 @@ public final class FallsShown {
                         m.light[k] = light(mc.level, s.x0 + c.x, s.y0 + c.y, s.z0 + c.z);
                     }
                 }
-                put(buffers, used, m, turn.set(p.turn(q)), (float) (x - eye.x), (float) (y - eye.y), (float) (z - eye.z));
-                pieces++;
+                put(buffers, used, sun, m, turn.set(p.turn(q)), (float) (x - eye.x), (float) (y - eye.y), (float) (z - eye.z));
+                if (sun == null) pieces++;
             }
             for (Settling l : o.settling) {
                 float k = Math.min(1, l.age / SETTLES);
@@ -305,11 +317,10 @@ public final class FallsShown {
                     l.mesh.lit = now;
                     l.mesh.light[0] = light(mc.level, x, y, z);
                 }
-                put(buffers, used, l.mesh, turn.set(q.set(l.lies.turn()).slerp(l.end, k)), (float) (x - eye.x), (float) (y - eye.y), (float) (z - eye.z));
+                put(buffers, used, sun, l.mesh, turn.set(q.set(l.lies.turn()).slerp(l.end, k)), (float) (x - eye.x), (float) (y - eye.y), (float) (z - eye.z));
             }
         }
-        for (RenderType type : used) buffers.endBatch(type);
-        drawNs = System.nanoTime() - t;
+        return used;
     }
 
     /** Light of the place; inside a block that stands, of the one above it. */
@@ -319,7 +330,7 @@ public final class FallsShown {
         return LevelRenderer.getLightColor(level, p);
     }
 
-    private void put(MultiBufferSource buffers, java.util.Set<RenderType> used, PieceMesh m, Matrix3f t, float x, float y, float z) {
+    private void put(MultiBufferSource buffers, java.util.Set<RenderType> used, @Nullable PoseStack.Pose sun, PieceMesh m, Matrix3f t, float x, float y, float z) {
         for (PieceMesh.Layer l : m.layers) {
             used.add(l.type());
             VertexConsumer out = buffers.getBuffer(l.type());
@@ -331,16 +342,17 @@ public final class FallsShown {
                 // faces turned away are half of all: they are not sent
                 float mx = c[o] + c[o + 16], my = c[o + 1] + c[o + 17], mz = c[o + 2] + c[o + 18];
                 float wx = (t.m00 * mx + t.m10 * my + t.m20 * mz) / 2 + x, wy = (t.m01 * mx + t.m11 * my + t.m21 * mz) / 2 + y, wz = (t.m02 * mx + t.m12 * my + t.m22 * mz) / 2 + z;
-                if (nx * wx + ny * wy + nz * wz > 0 && l.type() == RenderType.solid()) continue;
+                if (sun == null && nx * wx + ny * wy + nz * wz > 0 && l.type() == RenderType.solid()) continue;
                 // the game's shades of a block's sides, for any turn
                 float shade = l.shade()[f] ? nx * nx * .6f + nz * nz * .8f + ny * ny * (ny > 0 ? 1 : .5f) : 1;
                 int light = m.light[l.block()[f]];
                 for (int k = 0; k < 4; k++, o += PieceMesh.Layer.CORNER) {
                     float px = c[o], py = c[o + 1], pz = c[o + 2];
-                    out.addVertex(t.m00 * px + t.m10 * py + t.m20 * pz + x, t.m01 * px + t.m11 * py + t.m21 * pz + y, t.m02 * px + t.m12 * py + t.m22 * pz + z)
+                    float qx = t.m00 * px + t.m10 * py + t.m20 * pz + x, qy = t.m01 * px + t.m11 * py + t.m21 * pz + y, qz = t.m02 * px + t.m12 * py + t.m22 * pz + z;
+                    (sun == null ? out.addVertex(qx, qy, qz) : out.addVertex(sun, qx, qy, qz))
                             .setColor(c[o + 5] * shade, c[o + 6] * shade, c[o + 7] * shade, 1).setUv(c[o + 3], c[o + 4]).setLight(light).setNormal(nx, ny, nz);
                 }
-                faces++;
+                if (sun == null) faces++;
             }
         }
     }
