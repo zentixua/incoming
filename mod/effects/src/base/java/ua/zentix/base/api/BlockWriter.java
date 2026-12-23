@@ -143,6 +143,7 @@ public final class BlockWriter {
      */
     public List<BlockPos> explodedOn(UUID craft, BlockWindow decided, List<BlockPos> at, Explosion explosion) {
         Map<BlockPos, List<BlockPos>> by = new LinkedHashMap<>();
+        // no ready(): round a craft's plot there are no chunks, and Sable answers for them
         for (BlockPos p : at) if (level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) != null && craft.equals(Craft.containingId(level, new ChunkPos(p)))) by.computeIfAbsent(there(p), k -> new ArrayList<>()).add(p);
         List<BlockPos> asked = new ArrayList<>(by.keySet()), open = new ArrayList<>();
         filter(asked);
