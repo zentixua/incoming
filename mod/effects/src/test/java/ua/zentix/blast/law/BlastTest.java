@@ -274,6 +274,20 @@ class BlastTest {
         }
     }
 
+    /** Walls and roof of a house go in one turn, some of them under the roof still and some under the sky: whatever its size, a blast has an answer. */
+    @Test
+    void wallsAndRoofGoTogether() {
+        for (int wide = 3; wide <= 9; wide++) for (int high = 2; high <= 4; high++) for (Stuff of : new Stuff[]{Stuffs.BOARDS, Stuffs.BRICK}) for (double kg : new double[]{8, 19, 50}) {
+            // the roof lies on half the length of the walls: where they stood it is covered there and open here
+            Yard y = new Yard().house(0, 0, wide + 1, 9, high, of, Stuffs.BOARDS).box(0, high, 5, 0, high, 9, Stuff.AIR).box(wide + 1, high, 5, wide + 1, high, 9, Stuff.AIR);
+            for (double z : new double[]{1.5, 4.5, 8.5}) {
+                Blast b = new Blast();
+                b.run(y, 1.5, 1.5, z, kg, 0, 0, 0, 1);
+                b.run(y, -.05, 1.5, z, kg, 1, 0, 0, 1);
+            }
+        }
+    }
+
     /** Small rooms with their doors in one line are rooms too. */
     @Test
     void roomsInARowAreNotOne() {
