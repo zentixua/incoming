@@ -2,7 +2,7 @@ package ua.zentix.incoming.client.nuclear;
 
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
-import ua.zentix.incoming.client.far.Sight;
+import ua.zentix.scene.light.Sight;
 import ua.zentix.incoming.nuclear.Detonation;
 
 import java.io.IOException;

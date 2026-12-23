@@ -251,7 +251,7 @@ Notation: `Y` yield, kt; `R` slant range from explosion center, m (= blocks); `H
 ### 1.4 Thermal pulse — `ThermalModel`
 - Energy density cal/cm²: `Q = f·Y·10¹²·τ / (4π·(100·R)²)`, `f` 0.35 airburst, 0.18 surface, transmittance
   `τ = exp(−(R / V)^0.544)` (direct/diffuse, fit to Glasstone 1964 fig. 7.104), visibility `V` 20 km clear, 5 km rain,
-  1 km thunderstorm, same as distant visuals (`util/Visibility`).
+  1 km thunderstorm, same as distant visuals (`base/api/Visibility`).
 - Range/trace thresholds: first-degree 3, second-degree 5, third-degree 8 cal/cm² (human/mob burns yield-dependent, §4);
   leaves/grass/wool ignition 5–10; wood darkens/smokes 10–15; surface melting/sand glass > 50–100 (near sphere).
 - Skin burns in half people (§4), slant range (clear airburst): 15 kt third-degree ~2.1 km, first ~3.4 km; 1 Mt

@@ -12,6 +12,7 @@ import ua.zentix.base.api.Stability;
 import ua.zentix.base.api.Wind;
 import ua.zentix.incoming.client.fx.layer.RibbonNoise;
 import org.junit.jupiter.api.Test;
+import ua.zentix.scene.light.Sight;
 
 import java.util.ArrayList;
 import java.util.List;

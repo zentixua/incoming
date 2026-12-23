@@ -1,6 +1,5 @@
 package ua.zentix.incoming.client.fx.layer;
 
-import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.VertexFormat;
@@ -11,6 +10,7 @@ import org.lwjgl.system.MemoryUtil;
 
 import java.util.Arrays;
 import ua.zentix.scene.view.SceneDepth;
+import ua.zentix.scene.view.OpenAir;
 
 /**
  * Quads for the effects-layer frame: accumulated in reusable off-heap memory, then sorted far to near by their true

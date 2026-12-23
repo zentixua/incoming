@@ -1,6 +1,6 @@
-package ua.zentix.incoming.client.far;
+package ua.zentix.scene.light;
 
-import ua.zentix.incoming.util.Visibility;
+import ua.zentix.base.api.Visibility;
 
 /**
  * Distant visibility without Minecraft: Koschmieder haze and bright points conserving luminous flux.
@@ -37,7 +37,7 @@ public final class Sight {
     public static final double GLARE = 0.6, HALO = 0.6, SCATTER = 0.01;
     /**
      * Veil ({@link #light}): Stiles–Holladay constant with a noticeable-over-background threshold, chosen from estimates: at night
-     * a Shahed at 2 km gives ~10°, at 8 km ~1.5°, a missile twice as wide; by day no wider than glare (absent). Capped at VEIL_MAX
+     * a small flame at 2 km gives ~10°, at 8 km ~1.5°, one twice as wide twice that; by day no wider than glare (absent). Capped at VEIL_MAX
      * rad (10°); peak VEIL_PEAK of white: veil at the edge is twice the night background, as the threshold intends.
      */
     public static final double VEIL = 0.7, VEIL_MAX = 0.17, VEIL_PEAK = 0.22;
@@ -262,7 +262,7 @@ public final class Sight {
     }
 
     /**
-     * One frame eye adaptation for all conventional-weapon light (fire body, glare/veil, light on smoke,
+     * One frame eye adaptation for all light of blasts and flames (fire body, glare/veil, light on smoke,
      * particles and world): eye and exposure adapt to surrounding skylight ({@link #adapted}: ambient^{@value #ADAPT}
      * relative to day) and fire light at the eye together, fire (white-wall illuminance at the eye from fireballs, plumes
      * and fires; noon white wall = 1). Without fire, {@link #adapted}. Apparent brightness multiplier for light of brightness 1.
@@ -286,8 +286,14 @@ public final class Sight {
         float[] in = {r, g, b}, out = new float[3];
         for (int i = 0; i < 3; i++) {
             double c = Math.max(0, Math.min(1, in[i])), l = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-            out[i] = (float) ua.zentix.incoming.client.fx.plume.FlameModel.srgb((l + (1 - l) * white) * k) * share;
+            out[i] = (float) srgb((l + (1 - l) * white) * k) * share;
         }
         return out;
+    }
+
+    /** sRGB encoding (IEC 61966-2-1). */
+    public static double srgb(double c) {
+        c = Math.max(0, Math.min(1, c));
+        return c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
     }
 }

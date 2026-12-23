@@ -1,7 +1,7 @@
 package ua.zentix.incoming.client.fx.plume;
 
 import org.jetbrains.annotations.Nullable;
-import ua.zentix.incoming.client.far.Sight;
+import ua.zentix.scene.light.Sight;
 import ua.zentix.incoming.nuclear.model.BlackBody;
 import ua.zentix.base.api.StandardAtmosphere;
 
@@ -289,14 +289,8 @@ public final class FlameModel {
         double max = Math.max(rgb[0], Math.max(rgb[1], rgb[2]));
         if (max <= 0) return 0;
         int out = 0;
-        for (int i = 0; i < 3; i++) out = out << 8 | (int) Math.round(255 * srgb(rgb[i] / max));
+        for (int i = 0; i < 3; i++) out = out << 8 | (int) Math.round(255 * Sight.srgb(rgb[i] / max));
         return out;
-    }
-
-    /** sRGB encoding (IEC 61966-2-1). */
-    public static double srgb(double c) {
-        c = Math.max(0, Math.min(1, c));
-        return c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
     }
 
     /** sRGB byte → linear fraction. */

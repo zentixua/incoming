@@ -25,6 +25,7 @@ import ua.zentix.incoming.nuclear.model.BlackBody;
 import ua.zentix.incoming.nuclear.model.ChemicalFront;
 import ua.zentix.incoming.nuclear.model.ShockOptics;
 import ua.zentix.incoming.warhead.GroundMaterial;
+import ua.zentix.scene.light.Sight;
 
 import java.util.ArrayDeque;
 import java.util.Arrays;

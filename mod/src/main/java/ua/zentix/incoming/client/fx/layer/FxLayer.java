@@ -22,7 +22,7 @@ import ua.zentix.scene.view.SeeThrough;
 import ua.zentix.scene.view.ShaderPack;
 import ua.zentix.incoming.client.far.FarBlasts;
 import ua.zentix.incoming.client.far.FarRenderer;
-import ua.zentix.incoming.client.far.Sight;
+import ua.zentix.scene.light.Sight;
 import ua.zentix.incoming.client.far.FarView;
 import ua.zentix.incoming.client.fx.smoke.SmokeClock;
 import ua.zentix.incoming.client.fx.particle.FxPool;
@@ -30,6 +30,7 @@ import ua.zentix.incoming.client.matter.MatterPass;
 import ua.zentix.incoming.client.nuclear.NukePall;
 import ua.zentix.incoming.client.nuclear.NukeWater;
 import ua.zentix.incoming.client.render.FarDraw;
+import ua.zentix.scene.light.WorldLight;
 
 import java.io.IOException;
 import java.lang.management.GarbageCollectorMXBean;
@@ -397,8 +398,8 @@ public final class FxLayer {
             s.safeGetUniform("FxBalls").set(LIGHTS.balls);
             sun(s, level, view.partial());
             // particles and ribbons take world light from the light map: at its sky share — the substance's tint in air
-            // (FarView.sky)
-            Vector3f fix = FarView.fix(view.sky(), FarView.lightmap(light, SKY_MAP), SKY_FIX);
+            // (WorldLight.open)
+            Vector3f fix = FarView.fix(view.sky(), WorldLight.lightmap(light, SKY_MAP), SKY_FIX);
             s.safeGetUniform("FxSkyFix").set(fix.x(), fix.y(), fix.z());
             s.safeGetUniform("FxFireball").set(FxAtlas.FIREBALL_U, FxAtlas.FIREBALL_V, FxAtlas.FIREBALL_TOP, (float) FxAtlas.FIREBALL_FRAMES);
             s.safeGetUniform("FxFireFlow").set(FxAtlas.FIREBALL_FLOW_U, FxAtlas.FIREBALL_FLOW_V, FxAtlas.FIREBALL_FLOW_TOP,

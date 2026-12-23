@@ -5,6 +5,7 @@ import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.smoke.SmokeOptics;
 import ua.zentix.incoming.client.fx.smoke.ThinSmoke;
+import ua.zentix.scene.light.Sight;
 
 import java.io.IOException;
 import java.util.ArrayList;

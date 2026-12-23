@@ -74,7 +74,7 @@ public final class FirePlume {
     private static int pack(double[] rgb) {
         double max = Math.max(rgb[0], Math.max(rgb[1], rgb[2]));
         int out = 0;
-        for (int i = 0; i < 3; i++) out = out << 8 | (int) Math.round(255 * ua.zentix.incoming.client.fx.plume.FlameModel.srgb(rgb[i] / max));
+        for (int i = 0; i < 3; i++) out = out << 8 | (int) Math.round(255 * ua.zentix.scene.light.Sight.srgb(rgb[i] / max));
         return out;
     }
 

@@ -9,7 +9,7 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.material.MapColor;
 import org.jetbrains.annotations.Nullable;
-import ua.zentix.incoming.util.Terrain;
+import ua.zentix.base.api.DustTop;
 
 import java.util.Arrays;
 import java.util.function.IntUnaryOperator;
@@ -44,7 +44,7 @@ final class VoxyColumns {
     static final int MOTION = 1 << 9;
     /** Water (including waterlogged block). */
     static final int WATER = 1 << 10;
-    /** Leaves ({@code minecraft:leaves}): a canopy over the ground where dust lies ({@code Terrain.dustTop}). */
+    /** Leaves ({@code minecraft:leaves}): a canopy over the ground where dust lies ({@code DustTop.top}). */
     static final int LEAVES = 1 << 11;
     /** {@code MOTION_BLOCKING_NO_LEAVES} block: the ground under a canopy. */
     static final int GROUND = 1 << 12;
@@ -65,7 +65,7 @@ final class VoxyColumns {
         FluidState fluid = state.getFluidState();
         boolean water = fluid.is(FluidTags.WATER) || fluid.getType().isSame(Fluids.WATER);
         return KNOWN | color.id & 0x3F | (MOTION_BLOCKING.test(state) ? MOTION : 0) | (water ? WATER : 0)
-                | (Terrain.canopy(state) ? LEAVES : 0) | (NO_LEAVES.test(state) ? GROUND : 0);
+                | (DustTop.canopy(state) ? LEAVES : 0) | (NO_LEAVES.test(state) ? GROUND : 0);
     }
 
     /**

@@ -11,8 +11,8 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.base.api.Air;
-import ua.zentix.incoming.util.Terrain;
 import ua.zentix.base.api.WorldClock;
+import ua.zentix.base.api.DustTop;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -91,7 +91,7 @@ public final class StrikeClouds {
 
     /**
      * Ground under an explosion point as the client finds it ({@code FarBlasts.overSurface}): the highest first air over
-     * the point and four half-block neighbours, with the client's canopy rule ({@link Terrain#dustTop}); ready chunks
+     * the point and four half-block neighbours, with the client's canopy rule ({@link DustTop#top}); ready chunks
      * only, NaN if none.
      */
     public static float surface(ServerLevel level, Vec3 pos) {
@@ -100,7 +100,7 @@ public final class StrikeClouds {
             int x = (int) Math.floor(pos.x + 0.5 * d[0]), z = (int) Math.floor(pos.z + 0.5 * d[1]);
             LevelChunk chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
             if (chunk == null) continue;
-            double h = Terrain.dustTop(chunk, x, z) + 1;
+            double h = DustTop.top(chunk, x, z) + 1;
             if (!(h <= ground)) ground = h;
         }
         return (float) ground;

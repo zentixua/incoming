@@ -13,6 +13,8 @@ import ua.zentix.incoming.client.fx.layer.FxQuads;
 import ua.zentix.incoming.client.fx.layer.SourceProbes;
 import ua.zentix.incoming.client.nuclear.NukeRenderer;
 import ua.zentix.incoming.client.render.FarDraw;
+import ua.zentix.scene.light.Sight;
+import ua.zentix.scene.light.WorldLight;
 
 import java.util.Arrays;
 
@@ -117,7 +119,7 @@ public final class FarRenderer {
         basis[1].set(camera.getLeftVector());
         basis[2].set(camera.getUpVector());
         return new FarView(eye, basis[0], basis[1], basis[2], partial,
-                FarView.depthFar(), pixel, edge, ambient, exposure, FarView.sky(mc.gameRenderer.lightTexture(), level, partial, new org.joml.Vector3f()), range, ua.zentix.incoming.client.fx.layer.FxViews.world(mc.options.getEffectiveRenderDistance() * 16.0),
+                FarView.depthFar(), pixel, edge, ambient, exposure, WorldLight.open(mc.gameRenderer.lightTexture(), level, partial, new org.joml.Vector3f()), range, ua.zentix.incoming.client.fx.layer.FxViews.world(mc.options.getEffectiveRenderDistance() * 16.0),
                 level.effects().getCloudHeight(), level.getRainLevel(partial), Sight.Air.at(eye.y - Sea.of(level), range),
                 ua.zentix.incoming.client.fx.layer.FxLayer.daySun(level, partial));
     }

@@ -2,7 +2,7 @@ package ua.zentix.incoming.client.nuclear;
 
 import java.util.function.DoubleUnaryOperator;
 
-import ua.zentix.incoming.client.far.Sight;
+import ua.zentix.scene.light.Sight;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.BlastModel;
 import ua.zentix.incoming.nuclear.model.DustModel;

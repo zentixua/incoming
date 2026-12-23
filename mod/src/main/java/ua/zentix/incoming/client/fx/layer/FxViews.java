@@ -21,6 +21,7 @@ import ua.zentix.incoming.client.matter.MatterPass;
 import ua.zentix.incoming.client.nuclear.NukeLight;
 import ua.zentix.incoming.client.render.PlumeRenderer;
 import ua.zentix.scene.view.SceneDepth;
+import ua.zentix.scene.view.OpenAir;
 
 /** Secondary render scopes. The primary renderer retains its existing storage and draw order. */
 public final class FxViews {

@@ -16,7 +16,7 @@ import org.joml.Vector3f;
 import org.joml.Vector4f;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.far.FarView;
-import ua.zentix.incoming.client.far.Sight;
+import ua.zentix.scene.light.Sight;
 import ua.zentix.incoming.client.far.Sightline;
 import ua.zentix.incoming.client.fx.layer.PallPass;
 import ua.zentix.scene.sound.SoundFilters;
@@ -143,7 +143,7 @@ public final class NukePall {
             wet += head * wetHere + (pall ? a.pall.mist(dx, dz, eye, floor, ticks, water) : 0);
             dust = Math.max(dust, a.pall.ashRate(dx, dz, ticks, water));
         }
-        // no underground dust: at eye use outdoor-air fraction, like the pall ray (sky light / 15, fx/layer/OpenAir; all air in a
+        // no underground dust: at eye use outdoor-air fraction, like the pall ray (sky light / 15, scene/view/OpenAir; all air in a
         // skyless dimension) — in a mine tunnel dust does not muffle sound or clip the ray
         double open = level.dimensionType().hasSkyLight() ? level.getBrightness(LightLayer.SKY, BlockPos.containing(cam)) / 15.0 : 1;
         s *= open;
@@ -459,9 +459,8 @@ public final class NukePall {
         float angle = level.getTimeOfDay(partial) * Mth.TWO_PI;
         into.sx = -Mth.sin(angle);
         into.sy = Mth.cos(angle);
-        boolean sky = level.dimensionType().hasSkyLight() && !level.dimensionType().hasCeiling();
         // clouds of rain and thunder dim the sun everywhere; vanilla's daylight at the eye fades from 10° to −3.4° (smooth)
-        float weather = sky ? (1 - 0.55f * level.getRainLevel(partial)) * (1 - 0.35f * level.getThunderLevel(partial)) : 0;
+        float weather = ua.zentix.scene.light.WorldLight.weather(level, partial);
         float day = smooth(-0.06f, 0.18f, into.sy) * weather;
         into.day = day;
         Vec3 skyColor = level.getSkyColor(eye, partial);
@@ -652,7 +651,7 @@ public final class NukePall {
 
     /**
      * The sun of {@link #light} for the matter engine: into {@code out} sun x, y (z = 0) and the share of its beam that weather, the
-     * horizon of a detonation's top and the frame's exposure leave (at the ground the sun may be down already: {@code Daylight} sees to it). Its colour and the sky's: {@link ua.zentix.incoming.client.far.Daylight}.
+     * horizon of a detonation's top and the frame's exposure leave (at the ground the sun may be down already: {@code Daylight} sees to it). Its colour and the sky's: {@link ua.zentix.scene.light.Daylight}.
      * Changes no frame.
      */
     public static void sun(ClientLevel level, Vec3 eye, float partial, float[] out) {

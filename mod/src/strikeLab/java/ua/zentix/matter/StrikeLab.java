@@ -1,6 +1,6 @@
 package ua.zentix.matter;
 
-import ua.zentix.incoming.client.far.Daylight;
+import ua.zentix.scene.light.Daylight;
 
 import java.io.File;
 import java.util.Arrays;
@@ -14,7 +14,7 @@ public final class StrikeLab {
     /** The game's own light and display at noon, evening (10 degrees) and by the moon ({@link Daylight}). */
     private static void light(String name, float x, float y, float z, float beam) {
         float[] to = MatterLab.norm(x, y, z), sun = new float[3], sky = new float[3]; float open = beam > 0 ? 1 : .02f;
-        // a clear midnight: the light map under open sky with the tint of clouds (FarView.sky), linear
+        // a clear midnight: the light map under open sky with the tint of clouds (WorldLight.open), linear
         float[] light = beam > 0 ? new float[]{1, 1, 1} : new float[]{.078f, .078f, .19f};
         Daylight.part(to[1], beam, light, sun, sky); for (int c = 0; c < 3; c++) sun[c] *= 1.6f;
         MatterLab.Light.make(name, x, y, z, sun, sky, new float[]{.53f * open, .70f * open, open}, 0);

@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.layer.FxAtlas;
 import ua.zentix.incoming.client.fx.layer.FxQuads;
 import ua.zentix.incoming.client.fx.layer.SourceProbes;
+import ua.zentix.scene.light.Sight;
 
 import java.util.EnumSet;
 import java.util.Set;

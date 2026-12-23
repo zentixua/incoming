@@ -68,7 +68,7 @@ The engine is a product of its own inside this repository; Incoming is its first
 - Every random choice comes from the event's seed: clients agree without messages.
 
 ## Ground
-- Heights come from `Land.top`, ours `Terrain.dustTop`. The server never sends clients `MOTION_BLOCKING_NO_LEAVES`: reading it answers the world's bottom,
+- Heights come from `Land.top`, ours `DustTop.top`. The server never sends clients `MOTION_BLOCKING_NO_LEAVES`: reading it answers the world's bottom,
   and dust is born there unseen (`ClientHeightmapTest`).
 - Waves read their ground in small pieces, what the front reaches now at once and what comes next within 1 ms a frame; a wave wider than `Waves.WIDE` takes one of the few large maps.
   A cell of a nuclear wave's map is about 40 m: where the chunks are loaded it is the mean of points 7 m apart (`Waves.patch`), or one house would give the dust of the whole cell. Large maps are read in pieces of 8 cells: one of 16 took 20 ms of a frame.

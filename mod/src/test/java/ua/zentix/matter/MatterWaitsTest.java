@@ -13,7 +13,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /** The render thread never waits for the card in the matter pass: calls that may leave the driver to wait for queued frames stay out of it. */
 class MatterWaitsTest {
-    private static final Path ENGINE = Path.of("matter/src/main/java/ua/zentix/matter"), CODE = Path.of("src/main/java/ua/zentix/incoming/client");
+    private static final Path ENGINE = Path.of("matter/src/main/java/ua/zentix/matter"), CODE = Path.of("src/main/java/ua/zentix/incoming/client"),
+            SCENE = Path.of("effects/src/scene/java/ua/zentix");
     private static final Pattern WAITS = Pattern.compile("\\bgl(GetBufferSubData|BufferSubData|TexSubImage[23]D|TexImage[23]D|GetTexImage|GetTextureImage|ReadPixels|Finish|MapBuffer|MapBufferRange|UnmapBuffer|ClientWaitSync|GetQueryObject\\w*)\\(");
 
     /** Where such calls are and why they do not wait, or never run in the game. */
@@ -32,9 +33,9 @@ class MatterWaitsTest {
             for (Path p : files.filter(f -> f.toString().endsWith(".java")).toList()) { int n = count(p); if (n > 0) found.put(p.getFileName().toString().replace(".java", ""), n); }
         }
         assertEquals(new java.util.TreeMap<>(KNOWN), found, "a new call that may wait for queued frames: uploads and readings go through MatterStream");
-        for (String f : new String[]{"fx/layer/OpenAir", "fx/layer/MovingLight", "matter/MatterPass", "matter/OurSurroundings"}) {
+        for (String f : new String[]{"scene/view/OpenAir", "scene/view/MovingLight", "matter/MatterPass", "matter/OurSurroundings"}) {
             // the window's texture is made once
-            assertEquals(f.endsWith("OpenAir") ? 1 : 0, count(CODE.resolve(f + ".java")), f + ": the window's voxels go through MatterStream");
+            assertEquals(f.endsWith("OpenAir") ? 1 : 0, count((f.startsWith("scene/") ? SCENE : CODE).resolve(f + ".java")), f + ": the window's voxels go through MatterStream");
         }
     }
 

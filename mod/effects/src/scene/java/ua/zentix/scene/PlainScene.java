@@ -4,19 +4,21 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.shaders.FogShape;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.util.Mth;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import org.joml.Matrix4f;
-import org.joml.Vector3f;
+import ua.zentix.base.api.DustTop;
+import ua.zentix.base.api.Sea;
 import ua.zentix.matter.Matter;
 import ua.zentix.matter.Surroundings;
+import ua.zentix.scene.light.WorldLight;
 import ua.zentix.scene.view.LodDepth;
 import ua.zentix.scene.view.SceneDepth;
 import ua.zentix.scene.view.SeeThrough;
 
-/** Draws the matter after the level where no mod lends an engine of its own ({@link Scene#host}), in vanilla light. */
+/** Draws the matter after the level where no mod lends an engine of its own ({@link Scene#host}). */
 final class PlainScene implements Surroundings, Scene.Host {
     private final Matter matter = new Matter(this);
 
@@ -36,21 +38,15 @@ final class PlainScene implements Surroundings, Scene.Host {
     }
     @Override public void lights(Lamps to) { Scene.lights(to); }
     @Override public ua.zentix.matter.source.Dust kind(net.minecraft.world.level.block.state.BlockState block) { return Scene.ground(block); }
-    @Override public Sky sky(Matter.Frame f) {
-        float a = f.level().getSunAngle(f.partial()); Vector3f sun = new Vector3f(-Mth.sin(a), Mth.cos(a), 0); double up = Math.max(sun.y, .03);
-        float[] beam = new float[3], sky = new float[3], share = {.17f, .20f, .27f}, thick = {.09f, .13f, .24f}, c = RenderSystem.getShaderFogColor();
-        float day = Mth.clamp((sun.y + .1f) * 5, 0, 1);
-        for (int i = 0; i < 3; i++) { beam[i] = (float) ((1 - share[i]) * Math.exp(-thick[i] / up)) * day; sky[i] = share[i] * (float) Math.max(.35, Math.min(1, up * 1.6)) * (.1f + .9f * day); }
-        // the moon stands across from the sun; vanilla's night is this bright and this blue
-        if (sun.y < -.1f) { sun.negate(); float up2 = Mth.clamp(sun.y * 3, 0, 1); beam = new float[]{.022f * up2, .027f * up2, .04f * up2}; sky = new float[]{.010f, .013f, .022f}; }
-        return new Sky(sun, beam, sky, new float[]{lin(c[0]), lin(c[1]), lin(c[2])}, new float[]{1.6e-4f, 1.2e-5f, 0, 1 / 1200f}, null);
-    }
-    private static float lin(float v) { return (float) Math.pow(Math.max(v, 0), 2.2); }
+    @Override public int top(LevelChunk chunk, int x, int z) { return DustTop.top(chunk, x, z); }
+    @Override public int sea(ClientLevel level) { return Sea.of(level); }
+    @Override public Sky sky(Matter.Frame f) { return WorldLight.sky(f, fogColour); }
 
     // ---- the pass ----
     /** The world's fog, taken while the world draws: start and end, m, whether an upright drum. */
     private float fogStart, fogEnd;
     private boolean drum;
+    private final float[] fogColour = new float[4];
 
     private void tick(ClientTickEvent.Post e) { matter.tick(Minecraft.getInstance().level); }
 
@@ -61,6 +57,7 @@ final class PlainScene implements Surroundings, Scene.Host {
         var stage = e.getStage();
         if (stage == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
             fogStart = RenderSystem.getShaderFogStart(); fogEnd = RenderSystem.getShaderFogEnd(); drum = RenderSystem.getShaderFogShape() == FogShape.CYLINDER;
+            System.arraycopy(RenderSystem.getShaderFogColor(), 0, fogColour, 0, 4);
         } else if (stage == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || stage == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
             SeeThrough.capture(e);
         } else if (stage == RenderLevelStageEvent.Stage.AFTER_LEVEL) {

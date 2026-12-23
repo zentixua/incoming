@@ -1,6 +1,6 @@
 package ua.zentix.incoming.client.fx;
 
-import ua.zentix.incoming.client.far.Sight;
+import ua.zentix.scene.light.Sight;
 
 /**
  * On-screen explosion flash strength (0..1) as seen by the eye; no Minecraft, allowing a unit test of the curve.

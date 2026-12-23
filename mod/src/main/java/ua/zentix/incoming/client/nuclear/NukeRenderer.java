@@ -23,7 +23,7 @@ import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.TickTime;
 import ua.zentix.incoming.client.far.FarSprites;
 import ua.zentix.incoming.client.far.FarView;
-import ua.zentix.incoming.client.far.Sight;
+import ua.zentix.scene.light.Sight;
 import ua.zentix.incoming.client.fx.layer.FxLights;
 import ua.zentix.incoming.client.fx.layer.FxViews;
 import ua.zentix.incoming.client.render.FarDraw;

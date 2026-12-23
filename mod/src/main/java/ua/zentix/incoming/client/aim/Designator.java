@@ -31,7 +31,7 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.far.FarTerrain;
-import ua.zentix.incoming.client.far.Sight;
+import ua.zentix.scene.light.Sight;
 import ua.zentix.incoming.client.far.Sightline;
 import ua.zentix.incoming.client.map.TerrainTiles;
 import ua.zentix.incoming.item.DesignatorItem;

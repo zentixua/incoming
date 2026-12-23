@@ -45,6 +45,7 @@ import ua.zentix.incoming.client.render.WeaponModels;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.strike.ThrustCurve;
 import ua.zentix.incoming.strike.WeaponType;
+import ua.zentix.scene.light.Sight;
 
 import java.util.ArrayList;
 import java.util.Arrays;

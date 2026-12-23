@@ -23,7 +23,7 @@ Voxy reader, depth, `VoxyLods` delivery and LSS's server store: `voxy.md`.
   `tools/client_scenario.sh target-map lss`): single-player uses Voxy. Summary: `TerrainTiles.stats()`.
 - LSS (MIT, soft dep `lss`): subscribe `LSSApi.registerColumnConsumer` in `FMLClientSetupEvent`; any subscriber makes
   LSS download even without Voxy. Columns are summarized on `LSS-ColumnProcessor` (`LssColumns.summarize`, canopy down
-  to ground via `Terrain.canopy`; old columns lack it until `/lss clearcache`). No exception may escape: LSS would
+  to ground via `DustTop.canopy`; old columns lack it until `/lss clearcache`). No exception may escape: LSS would
   resend to everyone.
 - LSS sends only changes on reentry, so columns persist (`incoming/lss-terrain/<server>/world-<seed hash>/<dim>.bin`,
   every 2 min, on exit, shutdown hook waits); file gone but LSS marks kept: empty until `/lss clearcache`. Seed hash

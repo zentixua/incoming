@@ -11,7 +11,7 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.material.MapColor;
 import org.jetbrains.annotations.Nullable;
-import ua.zentix.incoming.util.Terrain;
+import ua.zentix.base.api.DustTop;
 
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -55,7 +55,7 @@ final class LssColumns {
     private static final int HEIGHT_BIAS = 2048;
     /** {@code MOTION_BLOCKING} heightmap blocks: block movement or contain fluid. */
     private static final Predicate<BlockState> MOTION_BLOCKING = Heightmap.Types.MOTION_BLOCKING.isOpaque();
-    /** Ground under a canopy: what stops the scan down through leaves ({@code Terrain.dustTop}). */
+    /** Ground under a canopy: what stops the scan down through leaves ({@code DustTop.top}). */
     private static final Predicate<BlockState> GROUND = Heightmap.Types.MOTION_BLOCKING_NO_LEAVES.isOpaque();
 
     private LssColumns() {}
@@ -146,12 +146,12 @@ final class LssColumns {
     }
 
     /**
-     * The block the dust lies on under the {@code MOTION_BLOCKING} top {@code top} ({@code Terrain.dustTop}): the top itself
+     * The block the dust lies on under the {@code MOTION_BLOCKING} top {@code top} ({@code DustTop.top}): the top itself
      * without leaves on it, else the first block down through leaves and what grows through them; −1 none in the sections.
      */
     private static int ground(@Nullable Section[] sections, int x, int top, int z) {
         BlockState t = block(sections, x, top, z);
-        if (t == null || !Terrain.canopy(t)) return top;
+        if (t == null || !DustTop.canopy(t)) return top;
         for (int y = top; y >= Math.max(0, top - MAX_CANOPY); y--) {
             BlockState state = block(sections, x, y, z);
             if (state != null && GROUND.test(state)) return y;

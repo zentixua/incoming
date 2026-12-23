@@ -1,6 +1,7 @@
 package ua.zentix.incoming.client.far;
 
 import org.junit.jupiter.api.Test;
+import ua.zentix.scene.light.Sight;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -23,7 +24,7 @@ class ExposureSourceTest {
     private static final Path CLIENT = Path.of("src/main/java/ua/zentix/incoming/client");
     /** Call adapted(…) without a destination (static import): not after a letter, number or period. */
     private static final java.util.regex.Pattern ADAPTED = java.util.regex.Pattern.compile("(?<![\\w.])adapted\\(");
-    private static final Set<String> ALLOWED = Set.of("far/Sight.java", "fx/FlashFalloff.java", "fx/layer/PallPass.java");
+    private static final Set<String> ALLOWED = Set.of("fx/FlashFalloff.java", "fx/layer/PallPass.java");
 
     @Test
     void conventionalLightUsesTheFrameExposure() throws IOException {
