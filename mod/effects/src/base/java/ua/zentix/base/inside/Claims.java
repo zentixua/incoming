@@ -35,10 +35,19 @@ public final class Claims {
 
     /** Leaves what may be changed, in the same order. A place whose chunk is not ready is refused unasked: a handler that reads it would load it. */
     public void filter(List<BlockPos> at) {
+        filter(at, 1);
+    }
+
+    /** As {@link #filter(List)}, for places over which something hangs and nothing of the world goes: no neighbour is told, so only their own chunk is read. */
+    public void over(List<BlockPos> at) {
+        filter(at, 0);
+    }
+
+    private void filter(List<BlockPos> at, int round) {
         at.removeIf(p -> !level.isInWorldBounds(p) || refused.contains(ChunkPos.asLong(p)));
         // the blocks of a craft lie in a far corner of the world and answer to its own physics
         var ready = new Long2BooleanOpenHashMap();
-        at.removeIf(p -> !ready.computeIfAbsent(ChunkPos.asLong(p), (long c) -> ready(p) && !Craft.inPlotGrid(level, new ChunkPos(c))));
+        at.removeIf(p -> !ready.computeIfAbsent(ChunkPos.asLong(p), (long c) -> ready(p, round) && !Craft.inPlotGrid(level, new ChunkPos(c))));
         if (at.isEmpty()) return;
         List<BlockPos> kept = new ArrayList<>(at.size());
         for (int from = 0; from < at.size(); from += BATCH) kept.addAll(ask(at.subList(from, Math.min(at.size(), from + BATCH))));
@@ -50,7 +59,11 @@ public final class Claims {
 
     /** The chunk and the eight round it: a block that goes tells its neighbours, wire carries it on, and a read of a chunk that is not ready would load it. */
     public boolean ready(BlockPos at) {
-        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++)
+        return ready(at, 1);
+    }
+
+    private boolean ready(BlockPos at, int round) {
+        for (int x = -round; x <= round; x++) for (int z = -round; z <= round; z++)
             if (level.getChunkSource().getChunkNow((at.getX() >> 4) + x, (at.getZ() >> 4) + z) == null) return false;
         return true;
     }
