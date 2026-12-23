@@ -46,7 +46,7 @@ final class MatterWarm {
             for (int l = 0; l < MatterGrid.LEVELS; l++) {
                 Brick b = new Brick(0, l, i, 0, -i, i);
                 GameBlocks.estimate(l, i, 0, -i, (x, z) -> 3 + (x * 31 + z * 17 + seed & 7), (i & 7) == 0 ? (x, y, z) -> (x + y + z & 3) == 0 : null, cells);
-                MatterGrid.read(b, true, cells); b.walls = MatterEngine.walls(cells); b.clear = MatterEngine.clear(b, cells); b.write(words, 0, 0, 0, 0); sum += words[7] + b.clear;
+                MatterGrid.read(b, true, cells); b.walls = MatterEngine.walls(cells); b.under = MatterEngine.under(cells); b.clear = MatterEngine.clear(b, cells); b.write(words, 0, 0, 0, 0); sum += words[7] + b.clear;
             }
             for (int k = 0; k < 64; k++) sum += Unevenness.ground(.6, seed, k * 3.7, i * 1.3);
         }

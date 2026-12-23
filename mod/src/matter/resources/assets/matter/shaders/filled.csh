@@ -1,0 +1,50 @@
+#include common
+// Blocks came to stand in air: the matter of the cells they fill goes to the nearest open one, at most DEEP away, of two as near the one its air flows to; no
+// way leads through a wall that stood before, for such cells hold nothing. WHAT 0: finds the ways; 1: the open cells take it; 2: it is gone from the
+// filled ones, and no air moves through a face that is shut now.
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 8) in;
+layout(rgba16f, binding = 0) uniform image3D M;
+layout(rgba16f, binding = 1) uniform image3D N;
+layout(rgba16f, binding = 2) uniform writeonly image3D WAY;
+layout(rgba16f, binding = 3) uniform image3D V;
+layout(binding = 1) uniform sampler3D A;
+layout(binding = 2) uniform sampler3D W;        // side (0..5: low and high of x, y, z) + 6 * (cells to go - 1) + 1; 0: none
+uniform int WHAT;
+const int DEEP = 4;
+bool filled(ivec3 t) { return texelFetch(A, t, 0).w <= 0. && (any(notEqual(imageLoad(M, t), vec4(0))) || any(notEqual(imageLoad(N, t), vec4(0)))); }
+void main() {
+    if (WHAT == 2) {                        // the brick with its apron, which its record of the blocks covers
+        int g = int(gl_WorkGroupID.x), b = list[OFS + g / 27]; g %= 27; ivec3 q = ivec3(gl_LocalInvocationID) + 8 * ivec3(g % 3, g / 3 % 3, g / 9) - 1; if (any(greaterThan(q, ivec3(16)))) return;
+        ivec3 x = tex(b, q); vec4 a = texelFetch(A, x, 0); imageStore(V, x, mix(vec4(0), imageLoad(V, x), greaterThan(a, vec4(0))));
+        if (a.w <= 0.) { imageStore(M, x, vec4(0)); imageStore(N, x, vec4(0)); }
+        return;
+    }
+    int bi = list[OFS + int(gl_WorkGroupID.x >> 3)]; ivec3 c = ivec3(gl_LocalInvocationID) + 8 * oct(int(gl_WorkGroupID.x & 7u)), t = tex(bi, c);
+    if (WHAT == 0) {
+        float way = 0., ahead = 0.; int least = DEEP + 1;
+        if (filled(t)) {
+            vec3 u = imageLoad(V, t).xyz;
+            for (int s = 0; s < 6; s++) {
+                int a = s >> 1, sign_ = (s & 1) * 2 - 1; ivec3 e = ivec3(0); e[a] = sign_; int b = bi; ivec3 q = c;
+                for (int j = 1; j <= min(least, DEEP); j++) {
+                    q += e; if (!find(b, q)) break;
+                    ivec3 x = tex(b, q); if (filled(x)) continue; if (texelFetch(A, x, 0).w <= 0.) break;
+                    float f = float(sign_) * u[a]; if (j < least || f > ahead) { least = j; ahead = f; way = float(s + 6 * (j - 1) + 1); }
+                    break;
+                }
+            }
+        }
+        imageStore(WAY, t, vec4(way)); return;
+    }
+    if (texelFetch(A, t, 0).w <= 0.) return;
+    vec4 m = vec4(0), n = vec4(0);
+    for (int s = 0; s < 6; s++) {
+        ivec3 e = ivec3(0); e[s >> 1] = 1 - (s & 1) * 2; int b = bi; ivec3 q = c;        // back into what was filled
+        for (int j = 1; j <= DEEP; j++) {
+            q += e; if (!find(b, q)) break;
+            ivec3 x = tex(b, q); if (!filled(x)) break;
+            if (int(texelFetch(W, x, 0).x + .5) == s + 6 * (j - 1) + 1) { m += imageLoad(M, x); n += imageLoad(N, x); }
+        }
+    }
+    if (any(notEqual(m, vec4(0))) || any(notEqual(n, vec4(0)))) { imageStore(M, t, imageLoad(M, t) + m); imageStore(N, t, imageLoad(N, t) + n); }
+}

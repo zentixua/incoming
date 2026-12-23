@@ -20,7 +20,7 @@ void main() {
     vec3 r = RAT[br[b0].org.w - 1]; ivec3 at = oct(int(gl_WorkGroupID.x & 7u)) * 8, none; bi = b0;
     if (kid(at, none, r) < 0 && (WHAT == 0 || kid(at - ivec3(1, 0, 0), none, r) < 0 && kid(at - ivec3(0, 1, 0), none, r) < 0 && kid(at - ivec3(0, 0, 1), none, r) < 0)) return;   // an eighth has one finer brick or none
     cell(); ivec3 n = ivec3(r), k; int b = kid(c, k, r);
-    bool plain = b >= 0 && br[b].base.w == 0;      // no wall parts its air: one filtered read is the mean
+    bool plain = b >= 0 && (br[b].base.w & 3) == 0;      // no wall parts its air: one filtered read is the mean
     if (WHAT == 0) {
         if (b < 0) return;
         if (plain) { vec3 p = (vec3(tex(b, k)) + .5 * r) / SZ; imageStore(O, tex(bi, c), textureLod(T, p, 0.)); imageStore(O2, tex(bi, c), textureLod(T2, p, 0.)); return; }

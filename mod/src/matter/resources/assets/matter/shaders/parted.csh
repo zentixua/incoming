@@ -11,9 +11,11 @@ const float SLOT = .25;                 // the same in a slot of one cell, by it
 vec4 nx(ivec3 q) { int b = bi; ivec3 n = q; if (find(b, n)) return texelFetch(U, tex(b, n), 0); return texelFetch(U, tex(bi, q), 0); }
 void main() {
     cell(); ivec3 t = tex(bi, c); vec3 h = CELL[br[bi].org.w]; const ivec3 X = ivec3(1, 0, 0), Y = ivec3(0, 1, 0), Z = ivec3(0, 0, 1);
-    vec4 a = texelFetch(A, t, 0), u = texelFetch(U, t, 0); if (a.w <= 0.) { imageStore(R, t, vec4(0)); return; }
+    vec4 a = texelFetch(A, t, 0), u = texelFetch(U, t, 0); bool among = roofed(bi);
+    if (a.w <= 0.) { imageStore(R, t, vec4(0, among ? -1. : 0., 0, 0)); return; }
     vec3 a1 = vec3(texelFetch(A, t + X, 0).x, texelFetch(A, t + Y, 0).y, texelFetch(A, t + Z, 0).z), u1 = vec3(nx(c + X).x, nx(c + Y).y, nx(c + Z).z);
     float kind = 2.; if (all(equal(a.xyz, vec3(1))) && all(equal(a1, vec3(1)))) kind = 1.; else if (dot(a.xyz + a1, 1. / (h * h)) < 1e-5) kind = 0.;
+    if (among) { if (kind < .5) kind = -1.; else if (kind > 1.5) kind += GIVE; }
 #ifdef SOLID
     if (bodied(bi)) {
         vec3 b = texelFetch(BODY, t, 0).xyz, b1 = vec3(texelFetch(BODY, t + X, 0).x, texelFetch(BODY, t + Y, 0).y, texelFetch(BODY, t + Z, 0).z);

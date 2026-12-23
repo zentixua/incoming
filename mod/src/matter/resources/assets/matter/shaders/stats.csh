@@ -19,7 +19,7 @@ void main() {
     barrier();
     bi = list[OFS + int(gl_WorkGroupID.x >> 3)]; ivec3 o = oct(int(gl_WorkGroupID.x & 7u)); bool counted = !covered(o), matter = live[bi].near != 0u;      // finer bricks hold it: counted there
     const ivec3 X = ivec3(1, 0, 0), Y = ivec3(0, 1, 0), Z = ivec3(0, 0, 1); vec3 h = CELL[br[bi].org.w];
-    uint lT = 0u, lS = 0u, lD = 0u, lF = 0u, lV = 0u, lW = 0u, lH = 0u, bad = 0u; uvec4 lQ = uvec4(0); bool holds = false, fast = false;
+    uint lT = 0u, lS = 0u, lD = 0u, lF = 0u, lV = 0u, lW = 0u, lH = 0u, bad = 0u; uvec4 lQ = uvec4(0); bool holds = false, fast = false, tears = false;
     for (int i = 0; i < 8; i++) {
         ivec3 c = 2 * ivec3(gl_LocalInvocationID) + oct(i) + 8 * o, t = tex(bi, c); vec4 s = vec4(0), u = texelFetch(U, t, 0), a = whole(bi, t, texelFetch(A, t, 0));
         lW = max(lW, uint(length(u.xyz - wind(pos(bi, vec3(c) + .5), h.x)) * 100.));
@@ -34,7 +34,8 @@ void main() {
             vec4 m = (texelFetch(S, t + X, 0) + texelFetch(S, t - X, 0) + texelFetch(S, t + Y, 0) + texelFetch(S, t - Y, 0) + texelFetch(S, t + Z, 0) + texelFetch(S, t - Z, 0)) / 6.;
             float drops = 0.;      // mist over its neighbours' mean
             if (s2.x > 0.) drops = s2.x - (texelFetch(S2, t + X, 0).x + texelFetch(S2, t - X, 0).x + texelFetch(S2, t + Y, 0).x + texelFetch(S2, t - Y, 0).x + texelFetch(S2, t + Z, 0).x + texelFetch(S2, t - Z, 0).x) / 6.;
-            if (d > 1e-5 || abs(s.w) > .002) { holds = true; vec3 way = abs(u.xyz) * DT / h; if (max(way.x, max(way.y + FALL * DT / h.y, way.z)) > 2.9) fast = true; }
+            if (d > 1e-5 || abs(s.w) > .002) { holds = true; vec3 way = abs(u.xyz) * DT / h; if (max(way.x, max(way.y + FALL * DT / h.y, way.z)) > 2.9) fast = true;
+                if (dot(max((u1 - u.xyz) / h, 0.), vec3(DT)) > .5) tears = true; }
             lT = max(lT, uint(min(d * 1e5, 4e9))); lS = max(lS, uint(min(abs(s.w) * 1e4, 4e9))); lF = max(lF, uint(min(abs(dot(s.xyz - m.xyz, vec3(1)) + drops) * h.x * 1e5, 4e9)));
             if (d > EPS.x || abs(s.w) > EPS.y) {
                 vec3 v = u.xyz * DT / h, lo = vec3(EPS.z) - 2. * min(v, 0.), hi = vec3(EPS.z) + 2. * max(v, 0.);
@@ -47,7 +48,7 @@ void main() {
     if (bad > 0u) atomicAdd(st[bi].x0, bad);
     atomicMax(gW, lW); atomicMax(gV, lV);
     if (matter) {
-        ivec3 k = ivec3(gl_LocalInvocationID) >> 1; if (holds) atomicOr(gH4, 1u << (k.x + 2 * k.y + 4 * k.z)); if (fast) atomicOr(gX, 1u);
+        ivec3 k = ivec3(gl_LocalInvocationID) >> 1; if (holds) atomicOr(gH4, 1u << (k.x + 2 * k.y + 4 * k.z)); if (fast || tears) atomicOr(gX, (fast ? 1u : 0u) | (tears ? 2u : 0u));
         atomicMax(gT, lT); atomicMax(gS, lS); atomicMax(gF, lF); if (lD != 0u) atomicOr(gD, lD);
         if (counted) { atomicAdd(gH, lH); for (int i = 0; i < 4; i++) atomicAdd(gQ[i], lQ[i]); }
     }
@@ -55,7 +56,7 @@ void main() {
     if (gl_LocalInvocationIndex == 0u) {
         uint k = gH4; uvec2 on = uvec2(0);
         for (int i = 0; i < 8; i++) if ((k >> i & 1u) != 0u) { int n = blockOf(8 * oct(int(gl_WorkGroupID.x & 7u)) + 4 * oct(i)); on[n >> 5] |= 1u << (n & 31); }
-        if (on.x != 0u) atomicOr(live[bi].hold.x, on.x); if (on.y != 0u) atomicOr(live[bi].hold.y, on.y); if (gX != 0u) atomicOr(live[bi].fast, 1u);
+        if (on.x != 0u) atomicOr(live[bi].hold.x, on.x); if (on.y != 0u) atomicOr(live[bi].hold.y, on.y); if (gX != 0u) atomicOr(live[bi].fast, gX);
         atomicMax(st[bi].tau, gT); atomicMax(st[bi].stir, gS); atomicOr(st[bi].sides, gD); atomicMax(st[bi].fine, gF); atomicMax(st[bi].div, gV); atomicMax(st[bi].speed, gW); atomicAdd(st[bi].x1, gH);
         for (int i = 0; i < 4; i++) atomicAdd(st[bi].sum[i], gQ[i]);
     }

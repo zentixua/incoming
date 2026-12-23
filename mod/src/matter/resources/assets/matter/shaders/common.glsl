@@ -32,6 +32,8 @@ vec3 gust(vec3 p, float h, out vec3 change) {
 vec3 mean(vec3 p) { return vec3(WIND.x, 0., WIND.z) * pow(clamp(p.y - WIND.y, .5, 1e4) / WIND.w, .15); }
 // The world's wind at p for cells of h metres.
 vec3 wind(vec3 p, float h) { vec3 change; return mean(p) + gust(p, h, change); }
+// Some air of the brick has a shut face over it (Brick.under): it may have no way out.
+bool roofed(int b) { return (br[b].base.w & 4) != 0; }
 ivec3 oct(int o) { return ivec3(o & 1, (o >> 1) & 1, o >> 2); }
 int nbi(ivec3 o) { return o.x + 1 + 3 * (o.y + 1) + 9 * (o.z + 1); }
 ivec3 tex(int b, ivec3 c) { return br[b].base.xyz + 1 + c; }
