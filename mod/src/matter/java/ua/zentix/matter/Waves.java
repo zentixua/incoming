@@ -114,15 +114,38 @@ final class Waves {
         for (int j = 0; j < PIECE; j++) for (int i = 0; i < PIECE; i++) {
             float dx = (p.i + i + .5f) * w.cell - w.outer, dz = (p.j + j + .5f) * w.cell - w.outer; int k = (j * PIECE + i) * 4;
             double r = Math.hypot(dx, dz), patch = Math.min(WIDE / 2 / w.outer, 1);       // patches grow with the wave, or its cells would even them out
-            m[k] = ground.height(w.x + dx, w.z + dz);
-            if (r < w.outer) {
-                Dust g = ground.kind(w.x + dx, w.z + dz);
-                Amounts a = w.law.lifted(g, r, 0, 1e9); float u = (float) Unevenness.ground(w.uneven, w.seed, dx * patch, dz * patch);
-                m[k + 1] = (float) (a.fine() + a.mist()) * u; m[k + 2] = (float) a.coarse() * u; m[k + 3] = (float) Math.min(w.law.topAt(r) * (.5 + .5 * Unevenness.ground(w.uneven, w.seed + 1, dx * patch, dz * patch)), 999) + 1000 * kind(g);
+            if (r >= w.outer) m[k] = ground.height(w.x + dx, w.z + dz);
+            else {
+                Patch g = patch(ground, w.law, w.x + dx, w.z + dz, w.cell, r); m[k] = g.height; float u = (float) Unevenness.ground(w.uneven, w.seed, dx * patch, dz * patch);
+                m[k + 1] = g.fine * u; m[k + 2] = g.coarse * u; m[k + 3] = (float) Math.min(w.law.topAt(r) * (.5 + .5 * Unevenness.ground(w.uneven, w.seed + 1, dx * patch, dz * patch)), 999) + 1000 * kind(g.kind);
             }
             System.arraycopy(m, k, w.map, ((p.j + j) * w.side + p.i + i) * 4, 4);
         }
         upload(w.side == LARGE ? large : map, p.i, p.j, PIECE, PIECE, w.side == LARGE ? w.layer - MOST : w.layer, m);
+    }
+
+    /** Blocks between the points a cell of the map is asked at, a house's half (est.), and the most of them along its side. */
+    private static final float HALF_HOUSE = 7;
+    private static final int POINTS = 6;
+
+    /** The ground of one cell of a wave's map: its mean height, the dust a square metre of it gives, and the kind that gives most of it. */
+    record Patch(float height, float fine, float coarse, Dust kind) {}
+
+    /** A cell is wider than a house: asked at one point, a lone house would give the dust of its cell's whole width, or none. Far off one point must do. */
+    static Patch patch(MatterBlocks ground, Front law, float x, float z, float cell, double r) {
+        int n = ground.near(x, z) ? Math.clamp((int) Math.ceil(cell / HALF_HOUSE), 1, POINTS) : 1; Dust[] kinds = new Dust[n * n]; int[] times = new int[n * n]; int met = 0; double height = 0;
+        for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) {
+            float px = x + ((i + .5f) / n - .5f) * cell, pz = z + ((j + .5f) / n - .5f) * cell; Dust d = ground.kind(px, pz); int k = 0;
+            height += ground.height(px, pz); while (k < met && kinds[k] != d) k++;
+            if (k == met) kinds[met++] = d;
+            times[k]++;
+        }
+        double fine = 0, coarse = 0, most = -1; Dust kind = kinds[0];
+        for (int k = 0; k < met; k++) {
+            Amounts a = law.lifted(kinds[k], r, 0, 1e9); double share = (double) times[k] / (n * n), f = (a.fine() + a.mist()) * share, c = a.coarse() * share;
+            fine += f; coarse += c; if (f + c > most) { most = f + c; kind = kinds[k]; }
+        }
+        return new Patch((float) (height / (n * n)), (float) fine, (float) coarse, kind);
     }
 
     private static double at(Front law, double[] v, double at) {

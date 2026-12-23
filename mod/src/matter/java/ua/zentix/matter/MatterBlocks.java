@@ -9,6 +9,8 @@ public interface MatterBlocks {
     /** Height of the first surface under open sky, and what it is. */
     float height(float x, float z);
     Dust kind(float x, float z);
+    /** The blocks there are at hand: they may be asked closely. */
+    default boolean near(float x, float z) { return true; }
 
     /** The block at these engine coordinates is a full cube no gas passes; false where the blocks are not known. */
     boolean full(int x, int y, int z);

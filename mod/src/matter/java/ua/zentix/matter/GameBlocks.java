@@ -139,6 +139,9 @@ final class GameBlocks implements MatterBlocks {
     }
 
     @Override
+    public boolean near(float x, float z) { return chunk((int) Math.floor(x) + originX >> 4, (int) Math.floor(z) + originZ >> 4) != null; }
+
+    @Override
     public boolean full(int x, int y, int z) {
         LevelChunk c = chunk(x + originX >> 4, z + originZ >> 4);
         return c != null && BlockGas.solid(c.getBlockState(at.set(x + originX, y, z + originZ)));
