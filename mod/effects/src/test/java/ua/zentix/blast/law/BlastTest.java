@@ -203,6 +203,18 @@ class BlastTest {
         assertTrue(before.size > 50 && before.size < in.size, before.size + " of " + in.size);
     }
 
+    /** Over a hollow under a metre of stone a charge makes its hole and no more: the gases have gone before it opens. */
+    @Test
+    void thickSlabLetsLittleGasIn() {
+        for (double kg : new double[]{50, 150}) {
+            Yard y = new Yard().box(-9, -5, -9, 9, 0, 9, Stuffs.ROCK).box(-8, -4, -8, 8, -1, 8, Stuff.AIR);
+            Blast b = new Blast();
+            b.run(y, .5, 1.05, .5, kg, 0, -1, 0, 1);
+            System.out.printf("slab, %.0f kg: %d of 289, contact %d through %.2f, share %.2f, %.0f kPa%n", kg, count(b, y, Stuffs.ROCK), b.contact.size, b.contact.through, b.room.share, b.room.pressure / 1000);
+            assertTrue(count(b, y, Stuffs.ROCK) < (kg < 100 ? 30 : 200));
+        }
+    }
+
     @Test
     void porchHoldsNoGas() {
         Yard y = new Yard().box(-3, 3, -3, 3, 3, 3, Stuffs.BOARDS);

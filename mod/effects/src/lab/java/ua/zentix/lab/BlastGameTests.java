@@ -211,7 +211,7 @@ public final class BlastGameTests {
     }
 
     /** TNT in a brick house takes it apart; a creeper with mobGriefing off hurts and breaks nothing; a wind charge is left alone. */
-    @GameTest(template = "pad", batch = "house", timeoutTicks = 100)
+    @GameTest(template = "pad", batch = "house", timeoutTicks = 2000)
     public static void houseCreeperAndRules(GameTestHelper test) {
         ServerLevel level = test.getLevel();
         on = true;
@@ -227,15 +227,16 @@ public final class BlastGameTests {
             level.explode(null, o.getX() + 12.5, o.getY() + .1, o.getZ() + 9.5, 3, Level.ExplosionInteraction.NONE);
             tnt(level, o.getX() + .5, o.getY(), o.getZ() + .5, 5);
         });
-        test.runAfterDelay(40, () -> {
+        // ticks here do not wait for the clock, the laws beside them do
+        test.succeedWhen(() -> {
             int left = count(level, o.offset(-5, 0, -4), o.offset(5, 4, 4), Blocks.BRICKS);
             float health = sheep.getHealth();
-            System.out.println("LAB house: " + left + " of " + before + " bricks left; sheep at 3.5 m of a harmless-to-blocks creeper has " + health);
+            test.assertTrue(test.getTick() > 40, "still going");
+            if (left < before * .6) System.out.println("LAB house: " + left + " of " + before + " bricks left; sheep at 3.5 m of a harmless-to-blocks creeper has " + health);
             test.assertTrue(left < before * .6, "the house stands: " + left + " of " + before);
             test.assertTrue(health < sheep.getMaxHealth(), "the sheep is unhurt");
             test.assertTrue(level.getBlockState(o.offset(12, -1, 9)).is(Blocks.DIRT), "a blast that breaks nothing dug");
             sheep.discard();
-            test.succeed();
         });
     }
 
@@ -555,6 +556,11 @@ public final class BlastGameTests {
             for (int side : new int[]{-3, 3}) fill(level, h.offset(side, 1, -2), h.offset(side, 3, 2), Blocks.GLASS);
             level.setBlock(h.offset(0, 0, 0), Blocks.GLASS.defaultBlockState(), Block.UPDATE_CLIENTS);
         }
+        // a roof that stands on glass alone, across a border of chunks
+        BlockPos green = o.offset(0, 0, 34);
+        fill(level, green.offset(-4, 0, -4), green.offset(4, 3, 4), Blocks.GLASS);
+        fill(level, green.offset(-3, 0, -3), green.offset(3, 3, 3), Blocks.AIR);
+        fill(level, green.offset(-4, 4, -4), green.offset(4, 4, 4), Blocks.STONE_BRICKS);
         BlockPos kept = o.offset(-28, 0, 0);
         claim = new AABB(kept).inflate(6, 20, 6);
         long[] when = new long[2];
@@ -570,8 +576,11 @@ public final class BlastGameTests {
                 told.append(far[i]).append(": ").append(left[i]).append(" of 30; ");
                 test.assertTrue(Math.abs(far[i]) < 40 || level.getBlockState(h).is(Blocks.GLASS), "glass inside a house went at " + far[i]);
             }
+            int roof = count(level, green.offset(-4, 4, -4), green.offset(4, 4, 4), Blocks.STONE_BRICKS), glass = count(level, green.offset(-4, 0, -4), green.offset(4, 3, 4), Blocks.GLASS);
+            told.append("greenhouse: ").append(glass).append(" glass, ").append(roof).append(" of 81 of the roof up; ");
             claim = null;
             System.out.println("LAB glass, 100 kg: " + told);
+            test.assertTrue(glass < 60 && roof == 0, "a roof hangs without its glass: " + told);
             test.assertTrue(left[2] == 30, "claimed glass went: " + told);
             test.assertTrue(left[3] < 10 && left[4] < 30, "windows stand: " + told);
         });
