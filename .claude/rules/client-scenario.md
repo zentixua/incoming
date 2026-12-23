@@ -7,12 +7,13 @@ paths:
   - "tools/sandbox.sh"
   - "tools/soft_gl.sh"
   - "mod/src/sandboxAgent/**"
+  - "mod/sandbox/**"
 ---
 
 # Client runs: pitfalls
 
 How to run the dev client, sandbox, scenarios and full-pack client, their catalogs and timings: skill
-`client-runs`; the design reasons behind `Sandbox`/`SandboxCommand` (time receipt, quiet window, `nuke … near`
+`client-runs`; the design reasons behind `Sandbox` (`mod/sandbox`) and Incoming's `IncomingPart`/`SandboxCommand` (time receipt, quiet window, `nuke … near`
 determinism, hot-swap limits) are in the `sandbox` skill's `commands.md`, the scenario environment (`INCOMING_EXPORT`, `INCOMING_SIZE`)
 in its `scenarios.md`. Laptop jobs, GPU lease, nested KWin: `rigs.md`.
 
@@ -34,7 +35,7 @@ in its `scenarios.md`. Laptop jobs, GPU lease, nested KWin: `rigs.md`.
 
 ## Input and reload
 - XTEST events (xdotool) never reach the game's Xwayland window inside a nested KWin `--virtual`: input goes through
-  `DevHands` inbox files (dev client) or `SandboxCommand` (sandbox).
+  `DevHands` inbox files (dev client) or a `SandboxPart` (sandbox: Incoming's `IncomingPart`/`SandboxCommand`; the sandbox's own words only for what every mod needs).
 - The dev client's bare `reload` reads `build/resources`: a shader edit in `src` needs `swap` (held bursts: look skill).
 - Single-player pauses during a resource reload and the screen takes ~1 s more to fade: effects started then stand
   still, so `reload` waits for the loading screen to go and the pause to end.

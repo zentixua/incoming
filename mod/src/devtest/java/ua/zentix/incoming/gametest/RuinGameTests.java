@@ -565,15 +565,15 @@ public final class RuinGameTests {
                     scarred = chunk != null && house != null && chunk.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0) >= d.id()
                             && house.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0) >= d.id();
                 }
-                if (!scarred || w.plannedChunks() > 0 || w.prepTiles() > 0) {
+                if (!scarred || NuclearGameTests.left(h, w, d) > 0 || w.prepTiles() > 0) {
                     if (level.getGameTime() < d.gameTime() + 2400) return;
-                    failure = "the ruins near the wall did not stand behind 2400 tick after the explosion: left " + w.plannedChunks() + ", squares " + w.prepTiles()
+                    failure = "the ruins near the wall did not stand behind 2400 tick after the explosion: left " + NuclearGameTests.left(h, w, d) + ", squares " + w.prepTiles()
                             + ", wall and house chunks scarred " + scarred;
                 } else if (w.ruinStats()[0] == 0) {
                     failure = "not a single chunk fell into place according to a ready-made plan";
                 } else {
                     for (int v = 0; v <= 6 && failure == null; v++) {
-                        for (int y = 5; y < height; y++) {
+                        for (int y = NuclearGameTests.HEAP; y < height; y++) {
                             BlockPos p = x ? wallAt.offset(0, y, v) : wallAt.offset(v, y, 0);
                             if (!h.getBlockState(p).isAir()) {
                                 failure = "the wall on the border of the squares stands: " + h.getBlockState(p) + " in " + p.toShortString();

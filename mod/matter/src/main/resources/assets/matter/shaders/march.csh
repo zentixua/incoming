@@ -23,8 +23,9 @@ uniform vec4 JIT;                                               // place of the 
 #include rays
 uniform ivec4 AREA;                                          // pixels this dispatch covers: first, and one past the last; beyond them there is no matter
 uniform float AGE[8];                                           // seconds since each level was solved
+uniform float GO;                                               // how far the detail's turn went on since then
 uniform vec3 BOX0, BOX1;                                        // all the matter
-uniform int LIGHTS;                                             // fires and flashes among the matter
+uniform int LIGHTS;                                             // fires, flashes and lamps among the matter
 #ifdef NIGHT
 uniform float FIRE;                                             // their light at the eye, share of white
 #endif
@@ -44,6 +45,7 @@ uint reads = 0u, backs = 0u, bare = 0u, clear = 0u;
 #include detail
 const float WIDE = .7;                  // share of a broken cell's matter spread over its parent's
 const float LONG = .35, SHORT = .08;     // steps in cells
+const vec3 LAST = vec3(.030, .024, .017);  // presentation: what is left of daylight deep inside, through brown dust and up from the ground: thick smoke is a dark warm grey from below. AIRC.w: none where no sky reaches the eye
 const float FOLD = 1.2;                    // presentation: deepest shade of a fold of the detail, optical depth
 // A place in the cells of brick b, not nearer than its cell's middle to a side that is shut with air behind it: matter there is
 // not mixed in. Ground and walls behind a side hold nothing, towards them the matter thins as in the open.
@@ -61,15 +63,17 @@ vec3 within(int b, bool walls, vec3 c, out bool apart) {
 // A brick as a sample in it needs it. Read for each sample: kept through the loop, it costs a card more in registers than the reads do.
 struct Held { int b, up; bool walls, upWalls; vec3 cell, org, base, node, upCell, upOrg, upBase; };
 Held hold(int b) {
-    Held h; ivec4 o = br[b].org, a = br[b].base; h.b = b; h.up = br[b].par; h.walls = a.w != 0; h.cell = CELL[o.w]; h.org = vec3(o.xyz) * 16.; h.base = vec3(a.xyz) + 1.; h.node = vec3(a.xyz / 18 * 10) + 1.;
+    Held h; ivec4 o = br[b].org, a = br[b].base; h.b = b; h.up = br[b].par; h.walls = walled(b); h.cell = CELL[o.w]; h.org = vec3(o.xyz) * 16.; h.base = vec3(a.xyz) + 1.; h.node = vec3(a.xyz / 18 * 10) + 1.;
     h.upWalls = false; h.upCell = vec3(1); h.upOrg = h.upBase = vec3(0);
-    if (h.up >= 0) { ivec4 p = br[h.up].org, q = br[h.up].base; h.upWalls = q.w != 0; h.upCell = CELL[p.w]; h.upOrg = vec3(p.xyz) * 16.; h.upBase = vec3(q.xyz) + 1.; }
+    if (h.up >= 0) { ivec4 p = br[h.up].org, q = br[h.up].base; h.upWalls = walled(h.up); h.upCell = CELL[p.w]; h.upOrg = vec3(p.xyz) * 16.; h.upBase = vec3(q.xyz) + 1.; }
     return h;
 }
 // The light is known at places two cells apart: in dense matter the face the ray sees has that of the air before it, not of the dark inside.
-void lifted(inout vec4 li, Held h, vec3 c, vec3 d, float dense, float T, vec3 nodes) {
-    if (dense <= .5 || T <= .05) return;
-    vec4 o = textureLod(LIGHT, (h.node + clamp(c - d * 3. * h.cell.x / h.cell, -1., 17.) * .5) * nodes, 0.); READ(1); float k = smoothstep(.5, 1.5, dense);
+void lifted(inout vec4 li, Held h, vec3 c, vec3 d, float m, float T, vec3 nodes) {
+    if (m * h.cell.x <= .25 || T <= .05) return;
+    // how far before goes by a size of cells that has no step where a level ends: there the picture had a straight edge
+    float size = textureLod(GLOW, (h.node + c * .5) * nodes, 0.).w, dense = m * size; READ(1); if (dense <= .5) return;
+    vec4 o = textureLod(LIGHT, (h.node + clamp(c - d * 3. * size / h.cell, -1., 17.) * .5) * nodes, 0.); READ(1); float k = smoothstep(.5, 1.5, dense);
     li.x = mix(li.x, min(li.x, o.x - log(T)), k); li.yw = mix(li.yw, max(li.yw, o.yw), k);
 }
 // The sky's light on matter that a fire lights too. The blue of a night is what the eye makes of light too weak for colour: beside a fire it sees the
@@ -104,6 +108,14 @@ void main() {
 #ifdef NIGHT
     float night = 1. - smoothstep(.1, .25, dot(SUNC + SKYC, vec3(.2126, .7152, .0722)));     // a full moon's sky: .09, the sun just down: .3; by .25 MatterPicture.DUSK
 #endif
+    // The air before the matter gives light too. All the way to the horizon that light is the horizon's; over some hundred metres it is daylight scattered once,
+    // as much of each colour as the air takes (haze by the power 1.3 of the wavelength, clean air by 4.08, at 610, 550 and 465 nm), as bright. With the game's
+    // saturated horizon for it the dark side of a cloud 100 m off was blue-black
+    vec3 near = (SUNC / 1.6 + SKYC) * (AIR.x * vec3(.874, 1., 1.244) + AIR.y * vec3(.655, 1., 1.98) + AIR.z);
+    near *= dot(AIRC.rgb, vec3(.2126, .7152, .0722)) / max(dot(near, vec3(.2126, .7152, .0722)), 1e-9);
+#ifdef NIGHT
+    near = mix(near, AIRC.rgb, night);
+#endif
     int b = -1, i = 0, nn = 0;
     for (int n = 0; n < 260 && t < stop && T > .025; n++) {
         nn = n; vec3 p = EYE + d * (t + 1e-3), lo, size; int l, L = clamp(int(floor(log2(max(t * PIX.z, .25) * 4.) + j - .5)), 0, 7); bool any_ = walk(p, L, 2e-5, b, l, lo, size);
@@ -113,7 +125,9 @@ void main() {
         vec3 per = abs(d) / CELL[l]; float cell = CELL[l].x, across = 1. / max(per.x, max(per.y, per.z)), most = min(cell, across), st = most * fine, s = t + st * carry, wide = st;
         vec3 nodes = 1.8 / SZ;       // nodeAt(b, c) is (node + c / 2) * nodes
 #ifndef FRONT
-        float got; Octaves wa = spread(cell, max(t * PIX.z, .002) * 1.2, T < .35 ? cell * .4 : 0., got);
+        // what waves the detail has goes by the size of cells without a step where a level ends (light.csh), or thin haze showed the border as a straight edge
+        float got, size_ = textureLod(GLOW, (vec3(br[b].base.xyz / 18 * 10) + 1. + ((EYE + d * mix(t, te, j)) / CELL[l] - vec3(br[b].org.xyz) * 16.) * .5) * nodes, 0.).w; READ(1); size_ = max(size_, cell * .5);
+        Octaves wa = spread(size_, max(t * PIX.z, .002) * 1.2, T < .35 ? size_ * .4 : 0., got);
 #endif
         for (; s < te && T > .025 && i < 400; s += st) {
 #ifdef FRONT
@@ -130,7 +144,7 @@ void main() {
             bool apart, far_; vec3 at_ = (h.base + within(h.b, h.walls, c, apart)) / SZ; vec4 a = textureLod(S, at_, 0.); READ(1);
             vec4 li = textureLod(LIGHT, lc, 0.); READ(1);
             // one phase of the detail a sample, by its share: the past averages them, and only for a moment (two mixed blur)
-            vec4 c0; if (fract(j + float(i) * .61803) < smoothstep(.3, .7, li.z)) { c0 = textureLod(C1, lc, 0.); } else { c0 = textureLod(C0, lc, 0.); } READ(1);
+            vec4 c0; if (fract(j + float(i) * .61803) < smoothstep(0., 1., li.z + GO)) { c0 = textureLod(C1, lc, 0.); } else { c0 = textureLod(C0, lc, 0.); } READ(1);
             float k = DETAIL * c0.w, g = WIDE * min(k, 1.), fold = 1.;
             if (h.up >= 0 && g > .02 && !apart) {
                 vec3 ua = (h.upBase + within(h.up, h.upWalls, x / h.upCell - h.upOrg, far_)) / SZ; a = mix(a, textureLod(S, ua, 0.), g); READ(1);
@@ -146,34 +160,34 @@ void main() {
             if (k > .02) {
                 vec3 x0 = x + c0.xyz;
                 vec3 to = SUN * cell * .18;
-                float nz = billow(x0, wa, cell), e0 = broken(e, fl.w, nz, got, k);
+                float nz = billow(x0, wa, size_), e0 = broken(e, fl.w, nz, got, k);
                 if (e0 * cell < 1e-5) { TICK(bare); st = min(st * 1.6, wide); continue; }
                 // a front inside the step: back, and on in short steps, so that every ray finds the same surface
                 if (e0 * st > .1 + .8 * (1. - T) && st > cell * SHORT) { TICK(backs); s -= st; st = max(st * .35, cell * SHORT); 
                     s = max(s, first - (1. - j) * st);
                     continue; }
-                lifted(li, h, c, d, fl.w * cell, T, nodes);
+                lifted(li, h, c, d, fl.w, T, nodes);
                 // the billow's own shade: what the detail adds or takes on the way to the sun, a fold and no deeper however dense it is
-                float more = 0.; if (T * e0 * st > .03) { float n1 = billow(x0 + to, wa, cell); more = min((broken(e, fl.w, n1, got, k) - e) * cell * 1.6, FOLD); }
+                float more = 0.; if (T * e0 * st > .03) { float n1 = billow(x0 + to, wa, size_); more = min((broken(e, fl.w, n1, got, k) - e) * cell * 1.6, FOLD); }
                 float pit = max(-nz, 0.) * k * min(fl.w * cell, 1.5);
                 li.x = max(li.x + more, li.x * .25) + .9 * pit; fold = exp(-.25 * max(more, 0.) - .6 * pit); li.y *= fold; e = e0;
             } else
 #endif
-            lifted(li, h, c, d, fl.w * cell, T, nodes);
+            lifted(li, h, c, d, fl.w, T, nodes);
             vec3 al = a.rgb / a.w, sc = vec3(0), ap = al, gl = vec3(0); float am = 1., ex_ = 1.;
             if (LIGHTS > 0) { gl = textureLod(GLOW, lc, 0.).rgb * fold * fold; /* presentation: twice the sky's shade, the fire is behind the folds */ READ(1); }
             for (int o = 0; o < 4; o++) { sc += am * ap * ph[o] * exp(-ex_ * li.x); am *= .78; ex_ *= .4; ap *= al; }
             vec3 ms = al / (1.25 - .25 * al);
             // the sky's light comes down from grain to grain, and at each the matter keeps its share of every colour: under dust little blue is left.
-            // By diffusion a colour fades with sqrt((1 - a)(1 - g a)), a its albedo, g = .6; their mean fades as li.y does
+            // By diffusion a colour fades with sqrt((1 - a)(1 - g a)), a its albedo, g = .6; their mean fades as li.y does (light.csh)
             vec3 fade = sqrt((1.001 - al) * (1. - .6 * al)), sky = SKYC * pow(vec3(max(li.y, 1e-3)), 3. * fade / (fade.r + fade.g + fade.b));
-            vec3 open = 1.35 * (sky + (SUNC * max(SUN.y, 0.) / 1.6 + SKYC) * vec3(.20, .19, .14) * li.w); vec3 plain = ms;
+            vec3 open = 1.35 * (sky + (SUNC * max(SUN.y, 0.) / 1.6 + SKYC) * (vec3(.20, .19, .14) * li.w + LAST * AIRC.w)); vec3 plain = ms;
 #ifdef NIGHT
             if (night > 0.) {     // by night light the eye sees no hue of the matter: brown dust under a blue sky was violet
                 plain = mix(ms, vec3(dot(ms, vec3(.2126, .7152, .0722))), night); if (LIGHTS > 0) open = beside(open, gl, night); }
 #endif
             sc = sc * 1.7 * SUNC + plain * open + ms * gl;     // SUNC: the beam by 1.6
-            float air = exp(-s * (AIR.x * along(d.y * s * AIR.w) + AIR.y + AIR.z)); if (FOG.y > 0.) air *= 1. - smoothstep(FOG.x, FOG.y, s * hidden); sc = mix(AIRC.rgb, sc, air);
+            float air = exp(-s * (AIR.x * along(d.y * s * AIR.w) + AIR.y + AIR.z)); vec3 veil = mix(AIRC.rgb, near, air); if (FOG.y > 0.) air *= 1. - smoothstep(FOG.x, FOG.y, s * hidden); sc = mix(veil, sc, air);
             float thick = e * st, w = T * (1. - exp(-thick)); C += w * sc; T -= w; md += w * s; st = min(thick < .07 + .5 * (1. - T) ? st * 1.6 : st, wide);
         }
         carry = clamp((s - te) / st, 0., 1.); fine = min(st / most, 1.); t = te + 1e-3;

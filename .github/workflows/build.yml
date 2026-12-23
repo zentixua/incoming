@@ -473,7 +473,8 @@ jobs:
           path: mod/run/gametest/logs/
           if-no-files-found: ignore
 
-  # The libraries (mod/matter, mod/effects) without Incoming: their words, a dedicated server with them alone, their GameTests.
+  # The libraries (mod/matter, mod/effects) without Incoming: their words, a dedicated server with them alone, their GameTests; the live
+  # sandbox's own words (mod/sandbox).
   libraries:
     name: Библиотеки
     needs: changes
@@ -494,7 +495,7 @@ jobs:
       - name: Libraries alone
         working-directory: mod
         run: |
-          ./gradlew runPartsTest --console=plain
+          ./gradlew runPartsTest :sandbox:test --console=plain
           grep -E 'All [1-9][0-9]* required tests passed' effects/run/gametest/logs/latest.log
       - name: The mods of the world's explosions and fires, each alone
         working-directory: mod

@@ -68,6 +68,11 @@ public final class Fires {
         Field.of(level).douse(at, radius, water);
     }
 
+    /** Every fire of the world goes out at once, poured fuel too; what has charred stays so. */
+    public static void out(ServerLevel level) {
+        Field.of(level).out();
+    }
+
     /** A block left with a piece or came to rest: as {@link ua.zentix.base.api.Consequences#moved}. */
     public static void moved(ServerLevel level, BlockPos from, @Nullable BlockPos to, int piece, Cause cause) {
         Field.of(level).moved(from, to, piece, cause);

@@ -5,9 +5,9 @@
 #include waves
 #include rim
 // What the gas carries for the picture's sake. Where the gas of a point was when its phase of
-// the detail began, less the point itself (m; Max and Becker 1995), two phases renewed in turn and the slow one they begin at; w: how broken the
+// the detail began, less the point itself (m; Max and Becker 1995), two phases renewed in turn, and how far the gas has left its bulk of late; w: how broken the
 // matter is (0..1), made by shear and where matter is given, spent in calm.
-layout(rgba16f, binding = 0) uniform image3D O0;    // the two phases, and the slow coordinate both begin at
+layout(rgba16f, binding = 0) uniform image3D O0;    // the two phases, and the way of late
 layout(rgba16f, binding = 1) uniform image3D O1;
 layout(rgba16f, binding = 2) uniform image3D O2;
 layout(binding = 2) uniform sampler3D C0;
@@ -18,8 +18,10 @@ layout(binding = 4) uniform sampler3D S2;
 layout(std430, binding = 6) readonly buffer Touch { int touch[]; };
 uniform int BYBRICK;                        // where the bricks' own lists stand in it: first, how many
 uniform int BIRTH;                          // a new brick takes the parent's
-uniform float KEPT;                         // short lives for which the slow coordinate is kept: 4, fewer in a violent flow
 const float TEAR = 3.;                      // 1/s, the fastest shear a lump follows whole
+const float LATE = .25;                     // s in which a lump comes back to the way of its bulk
+uniform int AGAIN;                          // the phase that begins again with this step, 1 or 2; 0: none
+uniform float PIECE;                        // of the noise, on which it does
 uniform float CALM;                         // seconds in which broken matter smooths
 // Matter is given in turmoil: how broken what this step gives at x is.
 float given(int b, vec3 x, vec3 h) {
@@ -49,9 +51,14 @@ vec2 brokenAt(int b, vec3 p) {
     }
     return w / s;
 }
-// What a phase begins at. Where the slow coordinate begins again every life it hands nothing on but its seam: neighbours begun at different seeds,
-// smeared between them, and lumps torn along it for the whole life of the phase that took them. There each phase begins at a clean seed of its own.
-vec3 begun(float life, vec3 slow) { return KEPT < 1.5 ? lifeSeed(life) : slow; }
+// Moves (b, p) on to the finest brick under it. A coarse node goes on from what the fine ones there carry: one pattern in all levels, so a brick that gives way
+// to coarser cells, and rays that take one level here and the next beside, show the same.
+void deep(inout int b, inout vec3 p) {
+    for (int k = 0; k < 8 && br[b].kids > 0; k++) {
+        vec3 f = p * RAT[br[b].org.w - 1]; ivec3 o = clamp(ivec3(floor(f / 16.)), ivec3(0), ivec3(1)); int n = br[b].child[o.x + 2 * o.y + 4 * o.z]; if (n < 0) return;
+        b = n; p = f - vec3(o) * 16.;
+    }
+}
 void main() {
     int bi = list[OFS + int(gl_WorkGroupID.x)]; ivec3 q, at; if (!ringed(q)) return;
     vec3 c = vec3(q) * 2. - 1., p = c, v, h = CELL[br[bi].org.w], here = pos(bi, c); vec4 r0 = vec4(0), r1 = vec4(0), r2 = vec4(0); int b = bi; ivec3 to = nodeTexel(bi, q);
@@ -60,23 +67,24 @@ void main() {
         imageStore(O0, to, r0); imageStore(O1, to, r1); imageStore(O2, to, r2); return;
     }
     if (RIM == 1 && beside(bi, q, at) >= 0) { imageStore(O0, to, imageLoad(O0, at)); imageStore(O1, to, imageLoad(O1, at)); imageStore(O2, to, imageLoad(O2, at)); return; }
-    // the slow one, eight cells wide: jets and rings are not in it, their bulk is
+    // the bulk's way, eight cells wide: jets and rings are not in it
     int a = bi; vec3 x = c; for (int i = 0; i < 3 && br[a].par >= 0; i++) { x = upf(a, x); a = br[a].par; }
-    v = velAt(U, a, x) * DT; p -= clamp(v / h, -14., 14.); if (locate(b, p)) r2 = textureLod(C2, nodeAt(b, p), 0.);
-    vec3 bulk = v; float n = lives(here, 0, h.x), past = n + LIFE.y * QUICK;
-    r2.xyz = floor(n / KEPT) != floor(past / KEPT) ? lifeSeed(past / KEPT) : r2.xyz - v;
+    vec3 bulk = velAt(U, a, x) * DT;
     // the phases
     mat3 d; for (int i = 0; i < 3; i++) { vec3 e = vec3(0); e[i] = 1.; d[i] = (velAt(U, bi, c + e) - velAt(U, bi, c - e)) / (2. * h[i]); }
     b = bi; p = c; v = velAt(U, bi, p) * DT; v = velAt(U, bi, p - .5 * v / h) * DT; p -= clamp(v / h, -14., 14.);
     // presentation: a lump goes with the gas as far as it lives through it, and with the large motion for the rest: fast shear drew it out into strokes
     float torn = sqrt(dot(d[0], d[0]) + dot(d[1], d[1]) + dot(d[2], d[2])); vec3 go = mix(bulk, v, min(1., TEAR / max(torn, 1e-3))), pg = c - clamp(go / h, -14., 14.); int bg = bi;
     if (locate(bg, pg)) {
+        deep(bg, pg);
         // presentation: from four places a cell away, their mean: neighbours even out, so a lump goes where its gas goes and is not drawn out into a stroke
-        for (int i = 0; i < 4; i++) { vec3 t = nodeAt(bg, pg + vec3(i < 2 ? 1. : -1., (i & 1) == 0 ? 1. : -1., i == 0 || i == 3 ? 1. : -1.)); r0 += .25 * textureLod(C0, t, 0.); r1 += .25 * textureLod(C1, t, 0.); }
+        for (int i = 0; i < 4; i++) { vec3 t = nodeAt(bg, pg + vec3(i < 2 ? 1. : -1., (i & 1) == 0 ? 1. : -1., i == 0 || i == 3 ? 1. : -1.)); r0 += .25 * textureLod(C0, t, 0.); r1 += .25 * textureLod(C1, t, 0.); r2 += .25 * textureLod(C2, t, 0.); }
     }
-    bool there = locate(b, p); v = go;
-    r0.xyz = floor(n) != floor(past) ? begun(past, r2.xyz) : r0.xyz - v;
-    r1.xyz = floor(n + .5) != floor(past + .5) ? begun(past + 6.5, r2.xyz) : r1.xyz - v;
+    bool there = locate(b, p); if (there) deep(b, p); v = go;
+    // presentation: a lump goes with its gas and all the while comes back to the bulk's way, so an eddy moves it and never pulls it into hair, and nothing has to begin again for that
+    vec3 back = r2.xyz * (1. - exp(-DT / LATE)); r2.xyz -= back + v - bulk;
+    r0.xyz = AGAIN == 1 ? lifeSeed(PIECE) + r2.xyz : r0.xyz - v - back;
+    r1.xyz = AGAIN == 2 ? lifeSeed(PIECE) + r2.xyz : r1.xyz - v - back;
     if (!there) r0.w = r1.w = 0.; else if (r0.w + r1.w > 0.) { vec2 w = brokenAt(b, p); r0.w = w.x; r1.w = w.y; }
     vec3 w = vec3(d[1].z - d[2].y, d[2].x - d[0].z, d[0].y - d[1].x);
     // the wind's own shear breaks nothing; an eddy of twice the size turns 2^(2/3) times slower and lives as much longer (Kolmogorov), so a cloud in

@@ -25,4 +25,13 @@ class MatterIdleTest {
         assertFalse(idle.over(false, true, 1000 * SECOND));
         assertTrue(idle.over(false, true, 1100 * SECOND));
     }
+
+    /** The sources of a blast are over within seconds; its smoke must not stand still in the air then. */
+    @Test
+    void smokeMovesOnAfterTheLastSource() {
+        assertFalse(Matter.rests(true, true, false));
+        assertTrue(Matter.rests(true, true, true));
+        assertTrue(Matter.rests(true, false, true));
+        assertFalse(Matter.rests(false, false, true));
+    }
 }

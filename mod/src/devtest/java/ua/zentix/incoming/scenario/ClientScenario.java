@@ -37,6 +37,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Stream;
+import ua.zentix.sandbox.Sandbox;
 
 /**
  * Scenario for a client without a window (./gradlew runClientScenario in a virtual display): creates a world, fires
@@ -207,7 +208,7 @@ public final class ClientScenario {
             return;
         }
         if ("sandbox".equals(scenario)) {
-            new Sandbox(); // sandbox effects: your own flat world, commands /fx, hot swap (tools/sandbox.sh)
+            Sandbox.open(); // sandbox effects: your own flat world, commands /fx, hot swap (tools/sandbox.sh)
             return;
         }
         NeoForge.EVENT_BUS.addListener(this::onScreen);

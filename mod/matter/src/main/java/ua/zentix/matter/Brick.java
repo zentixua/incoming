@@ -16,6 +16,12 @@ final class Brick {
     boolean shades;
     /** Steps in a row in which its matter had no detail over the parent. */
     int smooth;
+    /**
+     * How far its detail is drawn as the parent's, in fourths: lumps are drawn below the cell, so the same smoke had others in finer cells, and a brick that came
+     * or went changed them at once, metres wide. It begins and ends as its parent, but
+     * for one that a source makes in clear air.
+     */
+    int grain = 4;
     /** Sides its matter comes near, as the last reading said: neighbours are wanted there. A bit each. */
     int sides;
     /** Matter of the brick beside it is about to enter, as the last reading said. */
@@ -25,6 +31,8 @@ final class Brick {
     java.nio.ByteBuffer cells;
     /** A shut face has air on both sides, or some cell's air is apart: the picture has walls to ask about. */
     boolean walls;
+    /** Some air has a shut face over it, as in every room and under rubble: it may have no way out. Bare ground has none. */
+    boolean under;
     /** A moving body is drawn into it ({@link Bodies}). */
     boolean body;
     /** Height, engine metres, over which every cell and face of it and its apron is wholly open air. */
@@ -37,14 +45,17 @@ final class Brick {
         near[13] = this;
     }
 
-    int flags() { return (walls ? 1 : 0) | (body ? 2 : 0); }
+    /** Whether it is dropped after a reading: full of blocks, empty, or without detail over its parent for {@code patience} steps and no neighbour's matter about to enter. */
+    boolean leaves(int patience) { return full || idle > 5 || !claimed && smooth > patience && level < MatterGrid.LEVELS - 1; }
+
+    int flags() { return (walls ? 1 : 0) | (body ? 2 : 0) | (under ? 4 : 0); }
 
     void write(int[] out, int at, int bx, int by, int bz) {
         Arrays.fill(out, at, at + MatterGrid.WORDS, 0);
         out[at] = x; out[at + 1] = y; out[at + 2] = z; out[at + 3] = level;
         out[at + 4] = bx; out[at + 5] = by; out[at + 6] = bz; out[at + 7] = flags();
         out[at + 8] = parent == null ? -1 : parent.slot;
-        out[at + 9] = octant; out[at + 10] = kids;
+        out[at + 9] = octant; out[at + 10] = kids; out[at + 11] = grain;
         for (int i = 0; i < 8; i++) out[at + 12 + i] = child[i] == null ? -1 : child[i].slot;
         for (int i = 0; i < 27; i++) out[at + 20 + i] = near[i] == null ? -1 : near[i].slot;
     }

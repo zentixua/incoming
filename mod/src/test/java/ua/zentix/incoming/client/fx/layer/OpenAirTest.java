@@ -31,7 +31,7 @@ class OpenAirTest {
 
     /**
      * A fresh window (first pall frame of a detonation, a teleport) reads at most {@link OpenAir#FILL} sections a frame,
-     * nearest the eye first, and is whole within ⌈216 / FILL⌉ frames; a whole window keeps its rotation of
+     * nearest the eye first, and is whole within ⌈SECTIONS / FILL⌉ frames; a whole window keeps its rotation of
      * {@link OpenAir#REFRESH} sections a frame, each section reread in turn. All 216 in one frame cost 349 ms.
      */
     @Test
@@ -65,7 +65,7 @@ class OpenAirTest {
             if (!fresh) break;
             frames++;
         }
-        assertEquals((OpenAir.SECTIONS + OpenAir.FILL - 1) / OpenAir.FILL, frames, "a whole window in ⌈216 / FILL⌉ frames");
+        assertEquals((OpenAir.SECTIONS + OpenAir.FILL - 1) / OpenAir.FILL, frames, "a whole window in ⌈SECTIONS / FILL⌉ frames");
         for (long key : keys)
             assertEquals(key, stored[OpenAir.slot(net.minecraft.core.SectionPos.x(key), net.minecraft.core.SectionPos.y(key), net.minecraft.core.SectionPos.z(key))]);
         // whole window: only the rotation, from where it stands
