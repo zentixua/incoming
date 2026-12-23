@@ -20,7 +20,9 @@ layout(binding = 9) uniform sampler2D AMONG;                 // clouds not the e
 uniform vec4 PLACES[8];                                      // where they stand, two each: axis xz from the eye, radii of the cap and below | the cap's bottom
 #include front
 #include shown
-uniform vec3 EYE, SUN, SU, SV; uniform mat4 RAYS; uniform vec4 PIX, AT[4]; uniform float ON[4], AHEAD[4]; uniform float SUNSHARE; uniform vec3 FOG; uniform ivec3 MODE;                   // glass given, frame given, clouds given
+uniform vec3 EYE, SUN; uniform mat4 RAYS; uniform vec4 PIX;
+// The shadow's squares of the two solutions the time shown lies between, four each; SHARE: of each
+uniform vec4 AT[8]; uniform float ON[8], AHEAD[8]; uniform vec3 SU[2], SV[2]; uniform vec2 SHARE; uniform float SUNSHARE; uniform vec3 FOG; uniform ivec3 MODE;                   // glass given, frame given, clouds given
 #include reach
 vec3 ray(vec2 uv) { vec4 r = RAYS * vec4(uv * 2. - 1., 1., 1.); return normalize(r.xyz / r.w); }
 vec3 place(ivec2 q, out float e) {
@@ -68,13 +70,13 @@ void main() {
     if (matter) c /= s;
     float kept = 1.;
     if (e < 11000.) {
-        vec3 at = EYE + d * e; float tau = 0., left = 1.;
-        for (int k = 0; k < 4 && left > .001; k++) {            // the finest square that holds the place, over its edge the next
+        vec3 at = EYE + d * e; float tau = 0.;
+        for (int o = 0; o < 2; o++) { float left = SHARE[o]; if (left > 0.) for (int k = 4 * o; k < 4 * o + 4 && left > .001; k++) {            // the finest square that holds the place, over its edge the next
             if (AT[k].w <= 0.) continue;
-            vec3 p = at - AT[k].xyz; vec2 h = vec2(dot(p, SU), dot(p, SV)) / AT[k].w; float on = ON[k] * smoothstep(1., .92, max(abs(h.x), abs(h.y))); if (on <= 0.) continue;
-            vec4 m = textureLod(SHADOW, vec2(h.x * .5 + .5, (h.y * .5 + .5 + float(k)) / 4.), 0.); float w = AHEAD[k] - dot(p, SUN);
+            vec3 p = at - AT[k].xyz; vec2 h = vec2(dot(p, SU[o]), dot(p, SV[o])) / AT[k].w; float on = ON[k] * smoothstep(1., .92, max(abs(h.x), abs(h.y))); if (on <= 0.) continue;
+            vec4 m = textureLod(SHADOW, vec2(h.x * .5 + .5, (h.y * .5 + .5 + float(k)) / 8.), 0.); float w = AHEAD[k] - dot(p, SUN);
             tau += left * on * m.z * clamp((w - m.x) / (m.y - m.x), 0., 1.); left *= 1. - on;
-        }
+        } }
         if (tau > 0.) {
             float lost = SUNSHARE * (1. - exp(-.42 * tau));
             if (FOG.y > 0.) lost *= 1. - smoothstep(FOG.x, FOG.y, FOG.z > .5 ? e * max(length(d.xz), abs(d.y)) : e);      // no shadow on what the world's fog hides

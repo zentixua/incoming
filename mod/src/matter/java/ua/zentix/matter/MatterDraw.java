@@ -30,8 +30,6 @@ final class MatterDraw {
     private boolean failed;
     private int composite, shownAt = -2, vao;
     private long second;
-    private MatterEngine lit;
-    private double litAt;
 
     private MatterCost cost;
     MatterCost cost() { return cost == null ? cost = new MatterCost(matter.around) : cost; }
@@ -76,8 +74,10 @@ final class MatterDraw {
             MatterPicture.Open open = n == null ? null : new MatterPicture.Open(n.texture(), (float) (n.x() - matter.originX), n.y(), (float) (n.z() - matter.originZ),
                     Math.floorMod(n.x(), n.across()), Math.floorMod(n.y(), n.up()), Math.floorMod(n.z(), n.across()), n.day());
             // the solution, its bricks and the lights change by steps; the sun no faster
-            if (e != lit || e.time() != litAt) { e.picture.shine(way.x, way.y, way.z, matter.lights(f.exposure()), n != null && n.lamps() ? open : null,
-                    (float) (eye.x - matter.originX), (float) eye.y, (float) (eye.z - matter.originZ)); lit = e; litAt = e.time(); }
+            if (matter.due()) e.picture.shine(way.x, way.y, way.z, matter.lights(f.exposure()), n != null && n.lamps() ? open : null,
+                    (float) (eye.x - matter.originX), (float) eye.y, (float) (eye.z - matter.originZ));
+            if (Double.isNaN(e.picture.at()) || !e.picture.lit()) return;
+            matter.show();
             Vector3f a = ray(rays, 0, 0), b = ray(rays, 0, 4f / screen.height);
             long time = System.nanoTime(); double shown = matter.shownAt(); float moved = (float) Math.clamp(shown - in.lastShown, 0, 1);
             // a jump of the eye leaves nothing of the past to use
@@ -114,7 +114,7 @@ final class MatterDraw {
     boolean holds() { return own.screen != null; }
 
     /** Frees what the player's view keeps. */
-    void release() { own.close(); lit = null; if (sight != null) sight.close(); sight = null; }
+    void release() { own.close(); if (sight != null) sight.close(); sight = null; }
 
     /** Whether the eye was put elsewhere since the last frame, {@code seconds} ago: faster than anything flies that carries a camera. */
     static boolean jumped(double metres, double seconds) { return metres > Math.max(8, 1000 * seconds); }

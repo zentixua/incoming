@@ -313,7 +313,7 @@ public final class Matter {
     private void leave(@Nullable ClientLevel to) { free("another world"); world = to; }
 
     /** Time of the matter as the frame shows it, s: the air's clock, which stands still with the world. */
-    double shownAt() { return start + engine.time() + engine.picture.since(); }
+    double shownAt() { return start + engine.picture.at(); }
 
     /** Checks: matter is there and every step of it is taken, however slow: the sandbox moves the game by frames. */
     public boolean exact() { return EXACT && any(); }
@@ -461,6 +461,15 @@ public final class Matter {
     /** Length of the last step looked at, s. */
     private float taken = STEP;
 
+    /** The air's time at which the step under way was begun; the moment of this frame, engine time. */
+    private double begunAt, moment;
+
+    /** Whether the solver's solution is to be shown from now on. */
+    boolean due() { return !engine.busy() && (past && engine.time() != engine.picture.to() || Pairs.due(moment, engine.picture.to(), engine.time())); }
+
+    /** Sets the picture to this frame's moment. Where the next solution is late the last one goes on with its velocity. */
+    void show() { double to = engine.picture.to(); engine.picture.at(past ? to : Math.min(moment, to + 2 * taken)); }
+
     /** What a frame takes of late, s: one long frame of the game's does not make the engine do all at once in it as well. */
     private double pace;
 
@@ -507,7 +516,7 @@ public final class Matter {
             if (gone) first = now;
             // a past begun again keeps what it has learned of the card
             if (!past) { rough = false; steps = 1; pass.cost().last = 0; }
-            start = Math.max(first, now - PAST) - engine.end(); past = now - first > 1; caught = false;
+            start = Math.max(first, now - PAST) - engine.end(); past = now - first > 1; caught = false; engine.picture.rest(engine.end());
             pastSince = now; pastFrom = engine.end(); spent = gained = 0;
             Surroundings.Wind w = around.wind(level, now - first); engine.gusts.begin(seed, originX, originZ, start + engine.end() - first, w.x(), w.z());
         }
@@ -523,18 +532,20 @@ public final class Matter {
         long began = System.nanoTime(); boolean slow = !EXACT && !past && pass.cost().last > SLOW;
         step = taken;
         // one step at a time, and none while the last is on its way, or its preparation and its passes would come all in this frame; slow frames have to
-        pace += (Math.min(frame, .25) - pace) * .1; boolean single = !EXACT && !past && pace < STEP; double late = Math.max(now - start - engine.end(), 0); behind = Math.max(late - STEP, 0);
-        if (!single || !(engine.preparing() || engine.busy() && late < 2 * STEP)) for (int k = 0; ; k++) {
+        pace += (Math.min(frame, .25) - pace) * .1; boolean single = !EXACT && !past && pace < STEP; double lead = Pairs.lead(single), late = Math.max(now + lead * STEP - start - engine.end(), 0); behind = Math.max(late - STEP, 0);
+        // a solution that waits for its time is still in the solver's volumes
+        boolean waits = single && engine.bricksInUse() > 0 && engine.time() != engine.picture.to() && late < 4 * STEP;
+        if (!waits && (!single || !(engine.preparing() || engine.busy() && late < 2 * STEP))) for (int k = 0; ; k++) {
             double t = start + engine.end(); boolean coarse = past && (rough || events.stream().noneMatch(s -> young(s.age(t, now))));
             engine.law.finest = coarse ? 2 : 0;
             // a client that cannot prepare so many steps takes longer ones: smoke in slow motion would be worse, and so would longer frames
             step = coarse || single && behind > LAG || events.stream().noneMatch(s -> early(s.age(t, now), s.wave == null || s.source.wave() == null ? 0 : s.source.wave().end())) ? 2 * STEP : STEP;
             if (step == STEP) for (Event s : events) if (s.sudden && indoors(s.age(t, now)) < step && inside(s, s.age(t, now), t)) step = STEP / 2;
             if (k > 0 && (slow || !EXACT && System.nanoTime() - began > FULL * 1e6)) break;
-            if (!EXACT && k >= most || t + step > now + 1e-6) break;
+            if (!EXACT && k >= most || !Pairs.begins(now, t, step, single)) break;
             MatterCalls.mark("pace"); List<Release> in = new ArrayList<>();
             // the wind of that moment: a joiner's past had its own
-            Surroundings.Wind w = around.wind(level, now - t);
+            Surroundings.Wind w = around.wind(level, Math.max(now - t, 0));
             engine.law.windX = (float) w.x(); engine.law.windZ = (float) w.z();
             // the wind's ground is the last one's that gives, whoever waits
             for (Event s : events) { double until = s.age(t, now) + step; if (until > 0 && !(until <= s.given)) engine.law.ground = (float) s.ground; }
@@ -570,7 +581,7 @@ public final class Matter {
                 s.given = until;
             }
             long before = EXACT ? System.nanoTime() : 0;
-            MatterCalls.mark("events"); solids(now, engine.end() + step); engine.begin(step, in); MatterCalls.mark("begin"); if (EXACT || past) engine.work(1);
+            MatterCalls.mark("events"); solids(now, engine.end() + step); begunAt = now; engine.begin(step, in); MatterCalls.mark("begin"); if (EXACT || past) engine.work(1);
             if (single) break;
             if (EXACT) { org.lwjgl.opengl.GL11.glFinish(); LOG.info("[matter] step to {} of {}: {} ms, {} bricks, cells kept {} times coarser, speed {}, divergence {}, broken {}", engine.end(), now - start, (System.nanoTime() - before) / 1_000_000, engine.bricksInUse(), engine.tight(), engine.topSpeed, engine.worstDivergence, engine.broken); }
         }
@@ -579,8 +590,8 @@ public final class Matter {
         // blocks that went since the step began may be read before its later parts: the bodies they are now stand there from then on
         if (!past && bodies.stream().anyMatch(b -> b.held == null)) solids(now, engine.end());
         // the works of a step are shared by the frames until the next one is due; the matter moves on with its velocity meanwhile
-        engine.slice = single ? Math.max((long) Math.min(SLICE * (1 + behind / STEP), 2 * SLICE) + 1_000_000 - (System.nanoTime() - opened), 1_000_000) : 0; engine.work((now - start - engine.end() + frame) / step); engine.slice = 0;
-        engine.picture.since(past ? 0 : (float) Math.clamp(now - start - engine.time(), 0, 2 * step));
+        engine.slice = single ? Math.max((long) Math.min(SLICE * (1 + behind / STEP), 2 * SLICE) + 1_000_000 - (System.nanoTime() - opened), 1_000_000) : 0; engine.work(single ? Pairs.worked(now, frame, begunAt, start + engine.end() - step, step) : 1); engine.slice = 0;
+        moment = now - start;
         if (!past) drop(s -> !Double.isNaN(s.given) && s.over(s.given));      // the past may begin again
         idle = events.isEmpty() && engine.bricksInUse() == 0 && !engine.busy();
         if (idle) { blocks.clean(); engine.grid.forget(); ClientGas.close(); }       // no frame comes to free the blocks it read

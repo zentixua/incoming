@@ -146,9 +146,10 @@ public final class MatterEngine {
     /** Makes {@code most} of an engine's volumes ahead; false: there are more. */
     static boolean stock(int slots, int most) {
         int x = 8 * PAD, y = 8 * PAD, z = (slots + 63) / 64 * PAD, f = MatterGl.RGBA16F; List<int[]> all = new ArrayList<>();
-        for (int i = 0; i < 8; i++) all.add(new int[]{f, x, y, z});
+        for (int i = 0; i < 7; i++) all.add(new int[]{f, x, y, z});
         all.add(new int[]{MatterGl.R32F, x, y, z}); all.add(new int[]{GL11C.GL_RGBA8, x, y, z});
-        int k = MatterPicture.NODES; for (int i = 0; i < 9; i++) all.add(new int[]{f, 8 * k, 8 * k, (slots + 63) / 64 * k});
+        int k = MatterPicture.NODES; for (int i = 0; i < 6; i++) all.add(new int[]{f, 8 * k, 8 * k, (slots + 63) / 64 * k});
+        all.add(new int[]{f, x, y, 2 * z}); for (int i = 0; i < 5; i++) all.add(new int[]{f, 8 * k, 8 * k, 2 * ((slots + 63) / 64) * k});
         MatterGl.forgetErrors(); boolean more = true;
         for (int i = 0; i < most && more; i++) more = MatterGl.stock(all.toArray(new int[0][]));
         MatterGl.check("the volumes of " + slots + " bricks"); return !more;
@@ -666,10 +667,10 @@ public final class MatterEngine {
             send(spare, list, n);
             birth.use(); MatterGl.read(0, u); MatterGl.read(2, m); MatterGl.write(0, m, MatterGl.RGBA16F); MatterGl.write(1, u, MatterGl.RGBA16F); MatterGl.write(2, p, MatterGl.R32F); MatterGl.read(3, this.n); MatterGl.write(3, this.n, MatterGl.RGBA16F);
             MatterGl.run(n * 27, 1, 1); MatterGl.barrier();
-            picture.born(n);
+            picture.born(n); picture.halves(n);
             stream.room(32).asIntBuffer().put(ALL); MatterStream.after(); for (int i = 0; i < n; i++) stream.to(live, list[i] * 32L, 0, 32);
         }
-        picture.lit(grid.fresh, spare);        // they are seen before the step's light
+        picture.made(grid.fresh);
         buffers(); MatterGl.mark("birth");
         grid.settle();
     }

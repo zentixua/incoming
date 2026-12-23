@@ -113,6 +113,7 @@ final class MatterGl {
         void use() { GL20C.glUseProgram(id); used = this; }
         void i(String u, int v) { GL20C.glUniform1i(at(u), v); }
         void f(String u, float v) { GL20C.glUniform1f(at(u), v); }
+        void f2(String u, float x, float y) { GL20C.glUniform2f(at(u), x, y); }
         void f3(String u, float x, float y, float z) { GL20C.glUniform3f(at(u), x, y, z); }
         void f4(String u, float x, float y, float z, float w) { GL20C.glUniform4f(at(u), x, y, z, w); }
         void i3(String u, int x, int y, int z) { GL20C.glUniform3i(at(u), x, y, z); }
