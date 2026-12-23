@@ -107,6 +107,10 @@ Falling pieces, a craft, a door: solids that are no blocks of the grid. Who uses
 - **Thin bodies.** A face is shut by what crosses the line between the middles of its two cells, as for blocks, so a slab thinner than a cell still shuts it.
   A box counts where the middle one of its three sizes is at least half a cell: a sheet of any thickness does, a beam under 0.25 m never, at coarser cells more are left out. A cell that a body stands across cannot
   tell its two sides apart, so against a wall or a floor, or where cells change their size, smoke may pass within one cell.
+- **Air shut in.** Where bodies close a pocket and its walls move, no flow is without divergence: the pressure of the next step begins from the last one's and grew without end (6300 m/s in a heap of 26 m/s bodies). As in a real pocket the air there
+  gives way: beside a body the pressure has a term of its own, 1/16 1/m² (`GIVE`, `parted.csh`; est., not physical: air's own is .0035 at a step of .05 s, too stiff for a pocket that opens within a step). A slab that drives air out of a shaft
+  loses 7 % of the jet's speed by it (13 for 14 m/s). A cell shut in by a body keeps the pressure round it for when it opens.
+- **Net.** In a brick with a body the air is held at 120 m/s + 4 times the fastest body + twice the fastest air elsewhere; `bounded` in the log line counts the readings that met it, 0 in every lab scene. A body's own speed counts up to 400 m/s and 60 rad/s.
 - **What falls** (coarse dust, thrown grains) lies down on a body as on the ground and leaves the air.
 - **Hand-over.** A body at block places shuts what those blocks shut. It stays where it stopped until the blocks changed by then are read, 1 s at most.
 - **Light** reads the same openness, so a body shades smoke as blocks do; the shadow on the ground is the world's own matter.
@@ -120,9 +124,11 @@ What holds, by `run.sh bodies` (`docs/design/matter/bodies-slab.png`, `bodies-fo
 |---|---|---|
 | slab 6 x 1 x 6 m falls into a smoky hall, turns into blocks: smoke in its place at the hand-over | 4.7 % of all, then lost in the blocks | none; 0.01 % off in all |
 | van, 12 m/s, through fog: fog in its place | 2.0 % | none |
+| 64 bodies of up to 8 boxes that touch and overlap fall at up to 27 m/s and grind in a heap: fastest air | 550-890 m/s without the give | 38 m/s, nothing made |
+| 300 of them for the 64 places, in a pit, cells of 0.5 and 1 m | 6300 m/s without the give | 58 m/s, nothing made |
 | slab that fills a shaft, 1.3-40 m/s, 0.4-1 m thick, cells of 0.5-2 m: smoke that got past it | all it meets | under 1 % |
 
-The last layer under a slab that lands on a floor (0.4 % of the hall's smoke) has no way out in that step; it goes out over the slab in the next.
+The last layer under a slab that lands on a floor (0.6 % of the hall's smoke) has no way out in that step; it goes out over the slab in the next.
 
 ## 6. The picture
 - **March** at half resolution: a sample reads the finest level whose cell is not under the pixel's footprint; empty

@@ -6,12 +6,19 @@
 layout(rg32f, binding = 0) uniform writeonly image3D R;
 layout(binding = 0) uniform sampler3D U;
 layout(binding = 1) uniform sampler3D A;
+const float GIVE = 1. / 16.;            // 1/m2: air beside a body gives way to a pressure instead of letting it grow: in a pocket whose walls move no flow is without divergence
 vec4 nx(ivec3 q) { int b = bi; ivec3 n = q; if (find(b, n)) return texelFetch(U, tex(b, n), 0); return texelFetch(U, tex(bi, q), 0); }
 void main() {
     cell(); ivec3 t = tex(bi, c); vec3 h = CELL[br[bi].org.w]; const ivec3 X = ivec3(1, 0, 0), Y = ivec3(0, 1, 0), Z = ivec3(0, 0, 1);
     vec4 a = texelFetch(A, t, 0), u = texelFetch(U, t, 0); if (a.w <= 0.) { imageStore(R, t, vec4(0)); return; }
     vec3 a1 = vec3(texelFetch(A, t + X, 0).x, texelFetch(A, t + Y, 0).y, texelFetch(A, t + Z, 0).z), u1 = vec3(nx(c + X).x, nx(c + Y).y, nx(c + Z).z);
     float kind = 2.; if (all(equal(a.xyz, vec3(1))) && all(equal(a1, vec3(1)))) kind = 1.; else if (dot(a.xyz + a1, 1. / (h * h)) < 1e-5) kind = 0.;
+#ifdef SOLID
+    if (bodied(bi)) {
+        vec3 b = texelFetch(BODY, t, 0).xyz, b1 = vec3(texelFetch(BODY, t + X, 0).x, texelFetch(BODY, t + Y, 0).y, texelFetch(BODY, t + Z, 0).z);
+        float took = dot(b + b1, vec3(1)); if (took > 0.) kind = kind < .5 ? -1. : 2. + GIVE * min(took, 1.);
+    }
+#endif
     a = whole(bi, t, a); a1 = vec3(whole(bi, t + X, vec4(a1.x)).x, whole(bi, t + Y, vec4(a1.y)).y, whole(bi, t + Z, vec4(a1.z)).z);
     imageStore(R, t, vec4(dot((a1 * u1 - a.xyz * u.xyz) / h, vec3(1)) - u.w * a.w, kind, 0, 0));
 }

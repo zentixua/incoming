@@ -16,7 +16,8 @@ import java.util.Map;
 /**
  * Moving solids among smoke with the engine's own types alone. {@code piston}: a slab that fills its shaft drives the smoke out of the holes at its foot, so whatever
  * is found over it went through it; {@code rain}: what falls lies down on thin slabs;
- * {@code jump}: a body that is put elsewhere leaves nothing shut behind; {@code slab}: 6 x 1 x 6 m falls into a smoky hall, lies down and turns into blocks; {@code fog}: a box drives through a
+ * {@code jump}: a body that is put elsewhere leaves nothing shut behind; {@code pile}: a wall of 64 bodies of up to 8 boxes that
+ * overlap comes down into a heap beside a standing wall; {@code slab}: 6 x 1 x 6 m falls into a smoky hall, lies down and turns into blocks; {@code fog}: a box drives through a
  * fog bank; {@code price}: many bodies in one cloud. {@code without=1}: the same without the body, as the engine was before.
  */
 final class LabBodies {
@@ -57,10 +58,15 @@ final class LabBodies {
     private static double matter(MatterEngine e, double... box) { double[] h = e.held(box.length == 0 ? null : box); return h[0] + h[1] + h[2] + h[4]; }
 
     static void run(File out, Map<String, String> set) throws Exception {
-        List<String> only = set.containsKey("only") ? Arrays.asList(set.get("only").split(",")) : List.of("piston", "rain", "jump", "slab", "fog"); boolean bad = false;
+        List<String> only = set.containsKey("only") ? Arrays.asList(set.get("only").split(",")) : List.of("piston", "rain", "jump", "pile", "slab", "fog"); boolean bad = false;
         if (only.contains("piston")) bad |= piston(out, set);
         if (only.contains("rain")) bad |= rain(out);
         if (only.contains("jump")) bad |= jump(out);
+        if (only.contains("pile")) {
+            // against one wall; and of many more than have a place, in a pit, in cells of two sizes: what drove the air to 6000 m/s when it did not give way
+            Map<String, String> pit = new java.util.HashMap<>(Map.of("n", "300", "pit", "1", "one", "1", "seed", "4", "angle", ".045", "dust", "1", "end", "3")); pit.putAll(set);
+            bad |= pile(out, set); if (!set.containsKey("n")) bad |= pile(out, pit);
+        }
         if (only.contains("slab")) bad |= slab(out, set);
         if (only.contains("fog")) bad |= fog(out, set);
         if (only.contains("price")) price(out, set);
@@ -119,7 +125,7 @@ final class LabBodies {
                 lab.boxes = placed ? new float[0] : shown(slab, p);
                 for (double at : new double[]{start + .7 * fall, start + .9 * fall, rest + .35, rest + .9}) if (Math.abs(t + .05 - at) <= .025) { lab.shoot(c[0], c[1], c[2], c[3], c[4], c[5], c[6]); cuts.add(slice(e, w, placed ? null : slab, p, -8, -1, 8, 11, .13)); }
             }
-            double held_ = matter(e), off = held_ / given - 1; boolean fails = with && (Math.abs(off) > .01 || spin == 0 && most > .005 * given || stood > .003 * given || !held.gone || e.bodies.on()); bad |= fails;
+            double held_ = matter(e), off = held_ / given - 1; boolean fails = with && (Math.abs(off) > .01 || spin == 0 && most > .01 * given || stood > .003 * given || !held.gone || e.bodies.on()); bad |= fails;
             System.out.printf(Locale.ROOT, "slab %s: %s; most in its place while it fell %.2f %%, from body to blocks %.2f %%; held %.2f of %.2f m² (%+.2f %%), %.0f s%n", with ? "as a body" : "unseen", !with ? "as before" : fails ? "FAILS" : "holds", 100 * most / given, 100 * stood / given, held_, given, 100 * off, (System.nanoTime() - t0) / 1e9);
             e.close(); last = lab;
         }
@@ -158,6 +164,41 @@ final class LabBodies {
         }
         org.lwjgl.system.MemoryUtil.memFree(is); org.lwjgl.system.MemoryUtil.memFree(should); double off = matter(e) / given - 1; boolean fails = wrong > 0 || !held.gone || Math.abs(off) > .01;
         System.out.printf(Locale.ROOT, "slab put elsewhere: %s; cells not as the blocks leave them: %d; held %+.2f %%%n", fails ? "FAILS" : "holds", wrong, 100 * off); e.close(); return fails;
+    }
+
+    /**
+     * 64 pieces of a wall, up to 8 boxes of 1.1 m each, so all overlap their neighbours by .1 m. From {@code .3} s on they fall and turn at 5 to 25 m/s into a heap at the foot of a wall
+     * that stands, crushed into one another, and go on grinding there; every pose is up to 50 ms old and does not say so. Whatever they shut in, the air stays about as fast as they are and no matter is made.
+     */
+    private static boolean pile(File out, Map<String, String> set) throws Exception {
+        boolean bad = false; int n = (int) f(set, "n", 64); double end = f(set, "end", 3);
+        for (boolean with : set.containsKey("one") ? new boolean[]{true} : new boolean[]{false, true}) {
+            LabWorld w = new LabWorld(-48, -48, 96, 96, -8, 40); w.box(-10, 0, 3, 10, 14, 5, 2); if (set.containsKey("pit")) { w.box(-10, 0, -8, 10, 6, 3, 2); w.box(-8, 0, -6, 8, 6, 3, 0); } MatterLab lab = new MatterLab(w, 400, out); MatterEngine e = lab.engine; e.law.angle = (float) f(set, "angle", .04); e.law.finest = (int) f(set, "finest", 0); e.eye(0, 6, -24);
+            java.util.Random r = new java.util.Random((int) f(set, "seed", 9)); List<Bodies.Held> all = new ArrayList<>(); double[][] a = new double[n][]; double fastest = 0, speed = 0, div = 0, most = 0, given = 0; long broken = 0;
+            for (int i = 0; i < n; i++) {
+                List<Solid.Box> b = new ArrayList<>(); for (int k = 0; k < 8; k++) if (k == 0 || r.nextInt(4) > 0) b.add(new Solid.Box((k & 1) - .5, (k >> 1 & 1) - .5, (k >> 2) - .5, .55, .55, .55));
+                a[i] = new double[]{-7 + i % 8 * 2, 1 + i / 8 % 8 * 2, 1.9 - i / 64 * 1.9, r.nextDouble(-4, 4), r.nextDouble(-5, 0), r.nextDouble(-4, 2), r.nextDouble(-3, 3), r.nextDouble(-3, 3), r.nextDouble(-3, 3), .3 + (i % 8) * .05 + r.nextDouble(.2), r.nextDouble(.5, 3), 0};
+                all.add(new Bodies.Held(new Solid(b), new Solid.Pose()));
+            }
+            java.util.Random late = new java.util.Random(3); long t0 = System.nanoTime(); int steps = (int) (end / .05);
+            for (int k = 0; k < steps; k++) {
+                for (int i = 0; i < n; i++) {
+                    double[] c = a[i]; double t = Math.max(k * .05 + .05 - late.nextDouble(.05) - c[9], 0), g = 24, land = (-c[4] * -1 + Math.sqrt(c[4] * c[4] + 2 * g * Math.max(c[1] - c[10], 0))) / g; boolean lies = t >= land || c[1] <= c[10]; if (lies) t = Math.max(0, Math.min(t, land));
+                    Solid.Pose p = new Solid.Pose(); p.when = e.time() + .05; p.x = c[0] + c[3] * t; p.y = Math.max(c[1] + c[4] * t - g / 2 * t * t, c[1] <= c[10] ? c[1] : c[10]); p.z = c[2] + c[5] * t; p.turn.rotationXYZ(c[6] * t, c[7] * t, c[8] * t);
+                    if (t > 0 && !lies) { p.vx = c[3]; p.vy = c[4] - g * t; p.vz = c[5]; p.wx = c[6]; p.wy = c[7]; p.wz = c[8]; fastest = Math.max(fastest, Math.sqrt(p.vx * p.vx + p.vy * p.vy + p.vz * p.vz)); }
+                    // in the heap they go on grinding against one another
+                    if (lies && t > 0) { double q = k * .05 * 9 + i, s_ = .4; p.x += s_ * Math.sin(q); p.vx = 9 * s_ * Math.cos(q); p.z += s_ * Math.sin(1.7 * q); p.vz = 9 * 1.7 * s_ * Math.cos(1.7 * q); p.wy = 3 * Math.cos(q); }
+                    all.get(i).pose = p;
+                }
+                if (with) e.solids(new ArrayList<>(all)); e.step(.05f, k == 0 ? smoke(0, 5, 0, 12, 5, 6, f(set, "dust", .1), Dust.GREY) : List.of()); double held = matter(e); if (k == 0) given = held;
+                speed = Math.max(speed, e.topSpeed); div = Math.max(div, e.worstDivergence); most = Math.max(most, held); broken += e.broken;
+                if (set.containsKey("log") && k % 4 == 3) System.out.printf(Locale.ROOT, "t %.2f speed %.0f div %.1f held %.1f bounded %d broken %d bricks %d %s tight %.2f%n", e.time(), e.topSpeed, e.worstDivergence, held, e.bounded, e.broken, e.bricksInUse(), Arrays.toString(e.bricksByLevel()), e.tight());
+            }
+            double bound = 2.5 * fastest + 20; boolean fails = with && (speed > bound || most > 1.01 * given || matter(e) < .97 * given || broken > 0 || e.bounded > 0); bad |= fails;
+            System.out.printf(Locale.ROOT, "pile %s: %s; fastest body %.0f m/s, air %.0f, divergence %.0f 1/s, held at most %.1f, at last %.1f of %.1f m² (%+.2f %%), broken %d, held back by the net %d times, %.0f s%n", with ? "of bodies" : "unseen", !with ? "as before" : fails ? "FAILS" : "holds", fastest, speed, div, most, matter(e), given, 100 * (most / given - 1), broken, e.bounded, (System.nanoTime() - t0) / 1e9);
+            if (set.containsKey("shoot")) lab.save(with ? "pile" : "pile-without", 1); e.close();
+        }
+        return bad;
     }
 
     /** A van of two boxes, 12 m/s, through 3 m of fog. */

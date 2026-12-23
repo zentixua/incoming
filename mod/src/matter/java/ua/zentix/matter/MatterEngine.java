@@ -105,6 +105,8 @@ public final class MatterEngine {
     public double height;
     /** Cells that hold no number. */
     public long broken;
+    /** Fastest air of the last reading in bricks without a moving solid, m/s; the most it may be in those with one; readings in which it was held at that. */
+    private double free; private float limit; public int bounded;
     /** Highest finest-level brick with matter, for checks. */
     public float top;
 
@@ -435,9 +437,13 @@ public final class MatterEngine {
         average(u, 1); aprons(u, 3);      // the pressure asks the bricks beside themselves
     }
 
+    /** Air beside slow bodies may be this fast, m/s: gas set free there is. */
+    private static final double CALM = 120;
+
     /** Coarse to fine: each level starts from the pressure of the one above and only has to find its own detail. */
     private void pressure() {
         MatterGl.Program parted = now(this.parted), project = now(this.project), apron = now(this.apron);
+        if (bodies.on()) { limit = (float) (CALM + 4 * bodies.fastest + 2 * free); project.use(); project.f("LIMIT", limit); apron.use(); apron.f("LIMIT", limit); }
         for (int l = MatterGrid.LEVELS - 1; l >= 0; l--) {
             if (count[l] == 0) continue;
             boolean root = l == MatterGrid.LEVELS - 1;
@@ -670,7 +676,7 @@ public final class MatterEngine {
 
     /** Neighbours where matter comes near a side, fewer where a brick has nothing to show. */
     private void act(IntBuffer d, int[] born) {
-        java.util.Arrays.fill(totals, 0); worstDivergence = 0; topSpeed = 0; broken = 0; height = 0; top = -1e9f;
+        java.util.Arrays.fill(totals, 0); worstDivergence = 0; topSpeed = 0; free = 0; broken = 0; boolean held = false; height = 0; top = -1e9f;
         List<Brick> now = new ArrayList<>();
         for (Brick b : grid.at) if (b != null && b.born == born[b.slot]) now.add(b);
         now.sort(java.util.Comparator.comparingInt(b -> -b.level));
@@ -681,7 +687,8 @@ public final class MatterEngine {
             int sides = d.get(i + 2); broken += d.get(i + 10); double cell = MatterGrid.ACROSS[b.level] * MatterGrid.ACROSS[b.level] * MatterGrid.UP[b.level]; height += (d.get(i + 11) & 0xffffffffL) / 50. * cell;
             for (int k = 0; k < 4; k++) totals[k] += (d.get(i + 4 + k) & 0xffffffffL) / 1e5 * cell;
             if (b.kids == 0) {
-                worstDivergence = Math.max(worstDivergence, (d.get(i + 8) & 0xffffffffL) / 1e4); topSpeed = Math.max(topSpeed, (d.get(i + 9) & 0xffffffffL) / 100.);
+                worstDivergence = Math.max(worstDivergence, (d.get(i + 8) & 0xffffffffL) / 1e4); double speed = (d.get(i + 9) & 0xffffffffL) / 100.; topSpeed = Math.max(topSpeed, speed);
+                if (!b.body) free = Math.max(free, speed); else held |= speed > .98 * limit;
                 if (tau > .02) top = Math.max(top, (b.y + 1) * MatterGrid.UP[b.level] * 16);
             }
             boolean busy = tau > law.faint || heat > law.tepid;
@@ -702,6 +709,7 @@ public final class MatterEngine {
             if (b.full || b.idle > 5 || b.smooth > (grid.freeSlots() < grid.slots / 5 ? 4 : 20) && b.level < MatterGrid.LEVELS - 1) gone.add(b);
             if (want > b.level && !fed) going.add(b);
         }
+        if (held && bodies.on()) bounded++;
         height /= Math.max(totals[0] + totals[1], 1e-9);
         Collections.reverse(gone);  // finest first
         for (Brick b : gone) if (grid.loose(b)) { grid.drop(b); going.remove(b); }

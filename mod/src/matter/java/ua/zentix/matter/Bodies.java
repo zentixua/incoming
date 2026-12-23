@@ -58,6 +58,8 @@ final class Bodies {
     private double from, to;
     /** Counts of the last drawing, for checks: bodies, bricks, boxes at moments in the bricks' lists. */
     int bodies, bricks, tests;
+    /** Speed of the fastest of them, m/s. */
+    double fastest;
     /** Checks: the render thread's time to list the bodies, summed. */
     long nanos;
 
@@ -170,7 +172,7 @@ final class Bodies {
 
     /** The boxes near each brick, of the bodies the step takes; {@code again}: where they were drawn last, so that no brick is left with a body that has gone ({@link #data}, {@link #bodies}). */
     IdentityHashMap<Brick, List<Integer>> list(MatterGrid grid, double from, double to, boolean again, float ex, float ey, float ez) {
-        data.n = lists.n = 0; bodies = tests = 0;
+        data.n = lists.n = 0; bodies = tests = 0; fastest = 0;
         IdentityHashMap<Brick, List<Integer>> near = new IdentityHashMap<>();
         List<Held> order = new ArrayList<>(all); if (order.size() > MOST) order.sort(java.util.Comparator.comparingDouble(h -> -seen(again && h.shown != null ? h.shown : h.pose, h.solid, ex, ey, ez)));
         for (Held h : order) {
@@ -182,7 +184,7 @@ final class Bodies {
                 for (int l = 0; l < MatterGrid.LEVELS; l++) if (counts(b, MatterGrid.ACROSS[l])) at(grid, l, p.low, p.high, ROUND, k -> { near.computeIfAbsent(k, x -> new ArrayList<>()).add(p.first); here[0] = true; });
                 if (here[0]) any[0] = true; else data.n -= BOX;
             }
-            if (any[0]) bodies++;
+            if (any[0]) { bodies++; double far = 0; for (Solid.Box b : h.solid.boxes()) far = Math.max(far, reach(b)); fastest = Math.max(fastest, speed(h.shown, far)); }
         }
         return near;
     }

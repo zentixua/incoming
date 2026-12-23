@@ -41,6 +41,7 @@ The engine is a product of its own inside this repository; Incoming is its first
 - `Matter.add(Solid, Motion)` gives a `Body`; `stop()` when it is gone or is blocks. Add it in the tick its blocks go, stop it in the tick they are set: the engine keeps the place shut until it has read them (`Bodies`, `MatterBlocks.current`).
 - A brick with a body has `Brick.body`; its openness on the card is the blocks' less the bodies' share, and `whole()` (`body.glsl`) gives the blocks' again: matter is carried with it, the pressure with the rest. Programs that need both
   are listed in `MatterEngine.AMONG` and compiled a second time with `SOLID`; a new solver pass that reads openness decides which of the two it means.
+- Bodies shut air in, and a pocket whose walls move has no pressure that solves it: beside a body the air gives way (`GIVE`, `parted.csh`). Without it the flow runs away within a second (`run.sh bodies … only=pile`). `bounded` in a player's log over 0 means the net under it was met: a fault to look for.
 - `run.sh bodies` holds it; without bodies `.state` files stay equal to the byte.
 
 ## Time

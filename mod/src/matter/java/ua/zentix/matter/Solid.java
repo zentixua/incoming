@@ -61,6 +61,12 @@ public record Solid(List<Box> boxes) {
         /** It stands where it is. */
         void still() { vx = vy = vz = wx = wy = wz = 0; }
 
+        /** No faster than the flow can be, whatever is said. */
+        void tame() {
+            double v = Math.sqrt(vx * vx + vy * vy + vz * vz) / 400, w = Math.sqrt(wx * wx + wy * wy + wz * wz) / 60;
+            if (v > 1) { vx /= v; vy /= v; vz /= v; } if (w > 1) { wx /= w; wy /= w; wz /= w; }
+        }
+
         /** Every number of it is one. */
         boolean sound() { return Double.isFinite(x + y + z + vx + vy + vz + wx + wy + wz + turn.x + turn.y + turn.z + turn.w); }
 

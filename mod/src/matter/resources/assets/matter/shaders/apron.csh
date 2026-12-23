@@ -40,6 +40,9 @@ void main() {
                     g *= airy(bi, own, a4)[a];
 #endif
                     v[a] = imageLoad(O, tex(bi, c))[a] - g;
+#ifdef SOLID
+                    if (bodied(bi)) v[a] = clamp(v[a], -LIMIT, LIMIT);
+#endif
                     continue;
                 }
                 if (b < 0) { v[a] = wind(pos(bi, p))[a]; continue; }

@@ -11,5 +11,9 @@ void main() {
 #ifdef SOLID
     vec4 w = whole(bi, tex(bi, c), a); g *= airy(bi, a, w); a = w;
 #endif
-    u.xyz -= g; imageStore(O, tex(bi, c), vec4(mix(vec3(0), u.xyz, greaterThan(a.xyz, vec3(0))), u.w));
+    u.xyz -= g;
+#ifdef SOLID
+    if (bodied(bi)) u.xyz = clamp(u.xyz, -LIMIT, LIMIT);
+#endif
+    imageStore(O, tex(bi, c), vec4(mix(vec3(0), u.xyz, greaterThan(a.xyz, vec3(0))), u.w));
 }
