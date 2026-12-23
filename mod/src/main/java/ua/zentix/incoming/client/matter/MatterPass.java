@@ -46,6 +46,9 @@ public final class MatterPass {
     /** The engine cannot run here. */
     public static boolean failed() { return MatterGame.MATTER.failed(); }
 
+    /** {@link Matter#describe} (the bench reads it once a second). */
+    public static String describe() { return MatterGame.MATTER.describe(); }
+
     public static boolean wants() { return MatterGame.MATTER.wants(); }
 
     /**

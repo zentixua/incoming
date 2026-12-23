@@ -1,7 +1,6 @@
 # Matter engine: smoke, dust and haze as one moving gas
 
-Status: built and in use for every ordinary strike, blast and fire; the nuclear mushroom, Wilson shell and firestorm are
-still to move onto it. The design passed an independent review (`matter-engine-review.md`). The goals are the
+Status: built and in use for every strike, blast and fire, the nuclear cloud and the smoke of a burning city. The design passed an independent review (`matter-engine-review.md`). The goals are the
 agreement approved by Artem (https://claude.ai/artifact/8a7h2An1cXzjvkTBA58SSF); this document says how they are met.
 Prototype of the solver outside the game: `tools/matter_lab`.
 
@@ -158,7 +157,7 @@ The last layer under a slab that lands on a floor (1.4 % of the hall's smoke) ha
 
 ## 6. The picture
 - **March** at half resolution: a sample reads the finest level whose cell is not under the pixel's footprint; empty
-  bricks are skipped; steps follow the cell. Temporal accumulation as today's pall, with every random choice per sample.
+  bricks are skipped; steps follow the cell. Temporal accumulation, with every random choice per sample.
 - **Detail below the cell:** noise carried by the flow (texture coordinates moved with the gas, phases renewed in
   turn, sooner where the flow tears: Max and Becker 1995; Neyret 2003), its strength by the flow's own shear, so calm haze stays smooth. It only
   redistributes matter inside a cell.
@@ -167,8 +166,7 @@ The last layer under a slab that lands on a floor (1.4 % of the hall's smoke) ha
   belongs to the matter: soot dark, dust the colour of its ground (dust carries its colour as two low-resolution channels).
 - **Shadow on the world** from the same sun depth.
 - **Fireball and flash** stay separate; the smoke is there under them from the first frame and shows as they cool.
-- **While the mushroom is still old,** the march is cut at the mushroom's depth: matter in front, mushroom, matter behind.
-- Runs where the pall's pass runs today, so vanilla and Iris packs get the same picture; camera feeds march the same
+- Runs after the world, before the effects layer's quads, so vanilla and Iris packs get the same picture; camera feeds march the same
   state again.
 
 ## 7. All players, late join, replay
@@ -254,7 +252,7 @@ call in: `Matter.add(source, at)`.
    strikes, ground dust, collapse, ejecta, condensation, water blasts, launches, trails, fires, puffs, wisps, nuclear dust
    wave, fire-zone haze, breach streaks, flash wisps. Trails and wisps thinner than a cell are the one doubtful case: they enter as
    matter and are drawn by a line of their own only if the probe proves a cell cannot show them.
-4. Old models, their shaders, tests and tools go. The mushroom, firestorm and Wilson shell follow as the next step.
+4. Old models, their shaders, tests and tools go. The mushroom and firestorm followed; the fireball and the Wilson shell are light and a thin shell, drawn by their law (`nuke-mushroom.md`).
 
 ## 11. Known risks
 | Risk | Answer |

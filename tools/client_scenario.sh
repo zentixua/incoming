@@ -28,7 +28,7 @@
 #     INCOMING_EXPORT=2560x1440 - the game frame is larger than the window, as when outputting video Flashback;
 #   pall-low - the same, but the epicenter is on a pole at 45 m above the ground, the camera at 8 m above the ground (below the ground under the epicenter, like
 #     from the valley): frames pall_low_* through 5, 20 and 60 s after the front; pall - before the relief and after drawing (with and without dh);
-#   mushroom - mushroom volume: ground 15 kt in 10 km, viewer in the air; frames pall_mushroom_<seconds>s from 2 s to 4 minutes,
+#   mushroom - the cloud: ground 15 kt in 10 km, viewer in the air; frames pall_mushroom_<seconds>s from 2 s to 4 minutes,
 #     morning (sun on the side) or INCOMING_MUSHROOM=night; quality - INCOMING_PALL (default MEDIUM);
 #     INCOMING_MUSHROOM=shadow - shadow of a mushroom: explosion in 5 km to the east, after 3 minutes the ground is under the viewer in the sun
 #     from the east at different heights, the edge of the shadow - according to the viewer, and from the west (frames pall_shadow_<time>; 8000 - without shadow);
@@ -42,7 +42,7 @@
 #     (pall_blanket_ground_*) and pall through 1 and 5 minutes from the heights of 60–2500 blocks (pall_blanket_<minutes>m_up*, _over1000);
 #   firestorm - firestorm after air 15 kt: after ~1, 5 and 15 minutes (minutes are skipped by rewinding) from 2 km,
 #     from the roof at 800 m and from the inside at the fire tornado (frames fs_<night|day>_<point>_<seconds>s); at night (default) or
-#     INCOMING_FIRESTORM=day, pall quality — INCOMING_PALL (default MEDIUM), log — lines SCENARIO firestorm;
+#     INCOMING_FIRESTORM=day, effects quality — INCOMING_PALL (default MEDIUM), log — lines SCENARIO firestorm;
 #   wall - a wall of dust passes by the viewer 1,5 km from ground 15 CT: dust near the camera and the wall in one frame (wall_*, world
 #     walks slowly at the aisle); at night - INCOMING_WALL=night;
 #   debris - during the day on the plain there is a stone house with glass, a plank house and oak trees in 60 blocks north of the viewer, ground 15 kt

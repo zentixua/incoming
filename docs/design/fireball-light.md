@@ -91,7 +91,7 @@ frame's contrast and saturation.
 | No lit air: the frame keeps its full daylight contrast | contrast 6.5–8.5 at 0.64–1.5 s against 9.8 in the same scene unflashed | the ball's light is added only to faces, at the flash exposure, over the unchanged daylight; no lit air, no wide eye veil |
 | The ball itself is a mid-bright disc | shown at 0.5–0.8 of white, its pattern readable; ball/sky 1.9–2.0 (Priscilla 2.1–4.0) | `NukeExposure`: the ball on the film curve K·L^β, by design, to keep its pattern |
 | A darker ring around the ball by day | Wilson shell visibly darker than the sky beside it (0.75–1.5 s), as a blue-grey dome under the shader pack | the shell's ball light is capped to the ball's on-screen value (`mushBallCap`) while its sun and sky light and the sky behind it keep the daylight exposure |
-| The world not lit like by a second sun | the ground gets at most about one noon from the ball | `fx_pall_composite` `relit`: world × kept + albedo × F × exposure; the daylight never passes through the flash exposure |
+| The world not lit like by a second sun | the ground gets at most about one noon from the ball | `fx_nuke` `relit`: world × kept + albedo × F × exposure; the daylight never passes through the flash exposure |
 | No shadows from the ball | — | `ballLight`: "no terrain/building shadows" by design |
 | Sky: white, amber ~1 s, blue again by ~2 s | — | vanilla sky flash, `NukeSky.amber` |
 
@@ -162,7 +162,7 @@ The two reviews measured each round. Their findings are why the proposal reads a
   - the composite's world: the daylight `kept` × r^½, the ball's added light × r^−½;
   - the sky pixels and the vanilla clouds × r^½;
   - the amber sky and the aureole (4.3), already in flash-exposure units, × r^−½;
-  - the pall and mushroom matter in `fx_pall`: their sun and sky terms × r^½, their ball
+  - the matter (the engine's light): their sun and sky terms × r^½, their ball
     terms × r^−½;
   - the layer quads (`FarView.exposure`) and the first-person hand. Vanilla draws the hand after the composite, so it
     needs its own pass.
@@ -180,7 +180,7 @@ The two reviews measured each round. Their findings are why the proposal reads a
   1 by day and 0 at night.
 - **Earlier complaint (18.10):** "in the first seconds the second sun gives sharp shadows across the entire map". The
   fix gave faces turned away scattered and ground-reflected light, so the world is white at the peak and a face toward
-  the ball is 5–6 times a side face by 2 s (`MushroomGlslTest.ballLightsWhatFacesAway`). 4.1 keeps that law: faces
+  the ball is 5–6 times a side face by 2 s (`NukeGlslTest.ballLightsWhatFacesAway`). 4.1 keeps that law: faces
   turned away get the same scattered light × r^−½. A new screen-level check holds the toward/away ratio on screen to
   the test's at its geometry (15 kt, 4 km). The old test checks the model, not the screen.
 - **Wilson shell:** dimming its sun and sky light with the sky would keep it as dark against the sky as now; only its
@@ -188,7 +188,7 @@ The two reviews measured each round. Their findings are why the proposal reads a
   light under the ball's on-screen value. The shell lightens against the dimmed sky without merging into the ball
   (the fix of "the shell merged with the sphere as a white disk at 0.5–1 s"). A check holds that the shell never
   merges with the ball at 0.3–1.5 s for 1, 15 and 250 kt.
-- **Where:** `fx_pall_composite` (`relit`, the sky pixels), `fx_pall` (matter light), `NukeLight`
+- **Where:** `fx_nuke` (`relit`, the sky pixels), the engine's light on matter, `NukeLight`
   (the ratio and its weight), the hand, `FarView.exposure`.
 
 ### 4.2 The eye: flash blindness drawn over the picture, recovering at an eye's pace (physics: bleaching; its look is presentation)
@@ -239,7 +239,7 @@ The two reviews measured each round. Their findings are why the proposal reads a
 - **Change 3, the eye's ciliary corona.** Faint radial streaks around the brightest light: the eye's own optics, never
   a camera's hexagonal flare. A shape for the existing glare quad, only while the ball outshines everything else.
 - **Halation** (the nuclear ball in the bloom pass) is not needed: changes 1 and 2 carry the glow. It would need a new
-  emission write from `fx_pall` into the bloom target.
+  emission write from `fx_nuke_ball` into the bloom target.
 
 ### 4.4 Later: shafts of light through clouds, smoke and dust (physics)
 Where a cloud, the Wilson cloud, smoke, dust or terrain stands between the ball and a stretch of air, that stretch does

@@ -25,8 +25,9 @@ class AirMotionAgeTest {
     /** 15 kt surface burst at noon, calm (the dust stays over the place it rose from), scale 1, no fires: the dust alone. */
     private static final Detonation DUST = new Detonation(4, new Vec3(0, 64, 0), 64, 15, true, 0, 0, 0, 20_000, 7, 1f, false, 0.42f,
             Detonation.NO_DAY_TIME, false);
-    /** The same with fires: the haze over them is on the strike clock, not on M. */
-    private static final Detonation FIRES = new Detonation(1, new Vec3(0, 64, 0), 64, 15, true, 0, 0.5f, 8, 20_000, 7, 1f, false, 0.42f);
+    /** The same in the wind: its haze would be on the strike clock, not on M. */
+    private static final Detonation WINDY = new Detonation(1, new Vec3(0, 64, 0), 64, 15, true, 0, 0.5f, 8, 20_000, 7, 1f, false, 0.42f,
+            Detonation.NO_DAY_TIME, false);
     /** 8 hours of the day, world-clock ticks, and the same in real ticks of the air. */
     private static final double NIGHT = 8 * WorldClock.HOUR, NIGHT_TICKS = NIGHT * ClientClock.AIR_TICKS_PER_CLOCK_TICK;
 
@@ -62,11 +63,11 @@ class AirMotionAgeTest {
         assertEquals(c.strike(real, 900, 500) + NIGHT * WorldClock.SECONDS_PER_TICK, c.strike(real, 900, 500 + NIGHT), 1e-6);
     }
 
-    /** Dust, spray, drift and ash read M through the field's motion mapping; the fire haze keeps the strike clock. */
+    /** Dust, spray, drift and ash read M through the field's motion mapping. */
     @Test
-    void theDustAgesOnTheMotionAgeTheFiresDoNot() {
+    void theDustAgesOnTheMotionAge() {
         double jump = 2 * 60 * 20;
-        PallField real = new PallField(FIRES), moved = new PallField(FIRES);
+        PallField real = new PallField(WINDY), moved = new PallField(WINDY);
         moved.motion(t -> t + jump);
         double[] a = new double[2], b = new double[2];
         for (double t : new double[]{600, 3000, 12_000, 30_000}) {

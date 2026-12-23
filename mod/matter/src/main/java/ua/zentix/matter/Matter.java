@@ -342,6 +342,11 @@ public final class Matter {
     /** Whether the engine cannot run here. */
     public boolean failed() { return pass.failed(); }
 
+    /** For measurements: the card's time of the last measured frame and how much larger than set its cells are; "failed", "idle". */
+    public String describe() {
+        return failed() ? "failed" : !any() ? "idle" : String.format(java.util.Locale.ROOT, "gpu %.2f ms, cells × %.2f", pass.cost().last, pass.cost().coarser);
+    }
+
     /** The player's view. */
     public MatterView view() { return pass.own; }
 

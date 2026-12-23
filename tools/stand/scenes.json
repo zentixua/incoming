@@ -22,7 +22,7 @@
   "probes": [
     "ua.zentix.incoming.client.fx.layer.FxLayer#describeTiming",
     "ua.zentix.incoming.client.far.FarRenderer#describeSmoke",
-    "ua.zentix.incoming.client.fx.layer.PallPass#describe"
+    "ua.zentix.incoming.client.matter.MatterPass#describe"
   ],
   "once": ["net.irisshaders.iris.Iris#getCurrentPackName", "net.irisshaders.iris.Iris#isPackInUseQuick"],
   "sites": {"F": [0, 0], "C": [1000, 0], "D": [4000, 0], "L1": [0, 3000], "L2": [0, 6000], "L3": [0, 9000], "N": [0, -20000], "N2": [0, -40000],

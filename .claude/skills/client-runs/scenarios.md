@@ -9,7 +9,7 @@ distant blasts exist); `nuke-sound` (nuclear echo, rays, reflection delay/level,
 burning city, own OpenAL sources with obstruction, `FireWatch` cost); `nuke-layer` every half second while a
 detonation is live (layer GPU by pass, smoke fill, near dust). Every shot with a detonation also logs `SCENARIO shot …
 nuke:` (`NukePall.describe`) and `… wall:` (devtest `WallProbe`: model time, dust edge − shock radius, wedge/top, fire
-zone and flame, frame sky/exposure, camera biome, and the head colour `NukePall.dustLight` gives on the camera line with
+zone and flame, frame sky/exposure, camera biome
 its soot share, sand share and fire term).
 
 ## `commands`

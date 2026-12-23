@@ -345,7 +345,7 @@ public final class FireStorm {
 
     /**
      * Client tick: terrain top under active or imminent whirls ({@code seconds} since detonation), at five
-     * points across the core, like ground dust ({@code CloudPuffs.track}): a whirl wanders across roofs and slopes, not at ground-zero
+     * points across the core: a whirl wanders across roofs and slopes, not at ground-zero
      * elevation. Unknown terrain retains the previous height.
      */
     void track(double seconds, Sightline.Heights heights) {

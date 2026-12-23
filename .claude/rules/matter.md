@@ -12,7 +12,7 @@ paths:
 
 Smoke, dust and haze as matter carried by a solved flow of air on the GPU. Design and laws: `docs/design/matter-engine.md`;
 picture: `docs/design/matter/picture.md`; amounts and sources: `docs/design/matter/sources.md`; what it reads of blocks:
-`matter-blocks.md`. Not the engine's: flash and fireball, sprites of solids, ordinary block fire, the nuclear mushroom.
+`matter-blocks.md`. Not the engine's: flash and fireball, sprites of solids, ordinary block fire, the Wilson shell.
 
 ## Boundary (Artem, 22.12)
 The engine is a product of its own inside this repository; Incoming is its first user. So a fault has one owner, and other mods can use it later.

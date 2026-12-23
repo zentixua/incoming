@@ -113,8 +113,7 @@ float hgDisc(float g, float c, float mu0) {
     return min(p, 2.0 * f / (1.0 - mu0));
 }
 
-// Ball light on a facing white wall at d from cap center, same as stem/particle light (MushroomModel.light,
-// CloudPuffs.ball): Lambertian sphere of cap radius, black body at visible temperature, L·R²/d² (surface L)
+// Ball light on a facing white wall at d from cap center, same as stem/particle light (MushroomModel.light): Lambertian sphere of cap radius, black body at visible temperature, L·R²/d² (surface L)
 float nukeBallShare(float radius, float d) {
     return radius * radius / max(max(d * d, radius * radius), 1e-6);
 }

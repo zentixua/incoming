@@ -16,7 +16,7 @@ Frame metrics (ms):
 Hitches and per-effect numbers (performance target, target.py):
 - `slow`: frames whose interval exceeds SLOW_MS (100 ms), with the worst one; `low1_fps`: 1 % low, 1000 / p99 interval;
 - `incoming_gpu`: mean GPU time of the Incoming effects layer (stage `after_level+`, every frame);
-- `pall`: the nuclear dust and smoke volume's GPU time (PallPass#describe once a second: mean of the last second's
+- `matter`: the volume engine's GPU time (MatterPass#describe once a second: mean of the last second's
   frames), mean and max over the window's samples, and `off`: seconds without a drawn volume (never 0 ms); None
   without any sample.
 """
@@ -183,27 +183,27 @@ def summarize(frames, events, t0, t1):
     w["low1_fps"] = 1000 / p99 if p99 else None
     layer = w["stages"].get(INCOMING_STAGE)
     w["incoming_gpu"] = layer["mean"] if layer else None
-    w["pall"] = pall(events, t0, t1)
+    w["matter"] = matter(events, t0, t1)
     return w
 
 
-PALL_GPU = re.compile(r"\bgpu ([0-9.]+) ms")
+MATTER_GPU = re.compile(r"\bgpu ([0-9.]+) ms")
 
 
-def pall(events, t0, t1):
-    """Pall GPU time in a window from PallPass#describe lines: {"mean", "max", "n", "off"} or None (no line at all, or
-an older version without the probe). A second without a drawn volume ("off", "failed", "off by the GPU watchdog":
+def matter(events, t0, t1):
+    """Volume engine GPU time in a window from MatterPass#describe lines: {"mean", "max", "n", "off"} or None (no line at all, or
+an older version without the probe). A second without a drawn volume ("off", "failed":
 the fireball, cloud and dust are not on screen) costs no GPU and is counted in `off`, never as a fast second; "gpu n/a"
 (no timer) gives no number."""
     vals, off = [], []
     for e in events:
-        if e["type"] != "probe" or not t0 <= e["t_ms"] < t1 or not e["name"].endswith(PALL_PROBE):
+        if e["type"] != "probe" or not t0 <= e["t_ms"] < t1 or not e["name"].endswith(MATTER_PROBE):
             continue
         v = str(e["value"])
-        m = PALL_GPU.search(v)
+        m = MATTER_GPU.search(v)
         if m:
             vals.append(float(m.group(1)))
-        elif v in ("off", "failed", "off by the GPU watchdog"):
+        elif v in ("off", "failed"):
             off.append(v)
     if not vals and not off:
         return None
@@ -452,7 +452,7 @@ GATED = "100/"
 SLOW_MS = 100.0
 # GPU stage of the Incoming effects layer (FrameClock: interval up to the timestamp after AFTER_LEVEL handlers)
 INCOMING_STAGE = "after_level+"
-PALL_PROBE = "PallPass#describe"
+MATTER_PROBE = "MatterPass#describe"
 # Foreign load in a window (report and pre-client quiet wait): limits. Idle laptop background is 0,2–0,4
 # cores (Claude app, browser); one heavy job uses 1,5 (another session sandbox client) to 7 cores (build,
 # review with tests), measured 25.10. GPU (1 s pmon cycles): host desktop (kwin_wayland, plasmashell, locked

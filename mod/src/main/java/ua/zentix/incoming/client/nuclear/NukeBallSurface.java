@@ -148,7 +148,7 @@ public final class NukeBallSurface extends SimplePreparableReloadListener<NukeBa
         return d == null ? 0 : d.rises.length;
     }
 
-    /** Bind to the pall ray pass after shader {@code apply()}: unit {@link #UNIT}, sampler {@code PallBall}. */
+    /** Bind to {@code fx_nuke_ball} after shader {@code apply()}: unit {@link #UNIT}, sampler {@code PallBall}. */
     public static void bind(ShaderInstance s) {
         int unit = GlStateManager._getActiveTexture();
         GlStateManager._activeTexture(GL13.GL_TEXTURE0 + UNIT);

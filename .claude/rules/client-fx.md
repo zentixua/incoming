@@ -14,7 +14,7 @@ paths:
 # Own particles and the effects layer
 
 Narrow rules: `client-views.md` (camera feeds), `client-fx-passes.md` (see-through blocks, half resolution, water
-decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `client-pall.md` (nuclear volume),
+decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-client.md` (fireball),
 `client-plume.md` (flame, trail), `client-blast-fx.md`, `client-smoke.md` (thin smoke, past strikes), `matter.md` (all other smoke and dust).
 
 ## The layer
@@ -39,11 +39,10 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `client-pall.
 - Glare and veil of a bright source sit at the eye and are not cut by their own pixels: a probe per source
   (`SourceProbes`, `fx_probe`) measures world distance over the source's upper half disk; a quad takes its probe by
   number (`FxQuads.seenBy`). A terrain ray (`Sightline`) alone misses DH LODs: fire outside the city shone through
-  distant houses. The probe also takes pall, engine matter and mushroom transmission (`pall_front.glsl` `pallThrough`, same
-  numbers as quads via `PallPass.bindFront`; the engine's by `matter_front.glsl`, `tools/matter_front_gl.py`). Probe depths: pall and engine matter to the source's front edge,
-  mushrooms to its middle (`probeMush`). The nuclear ball's glare and veil use the same probe (`FarSprites.eyeLight`);
-  its body is the mushroom volume. Glare quads are not cut at corners by pall or mushrooms
-  (`fx.vsh`: light comes from the source). The probe runs after the pall pass.
+  distant houses. The probe also takes engine matter (`matter_front.glsl`, `tools/matter_front_gl.py`) to the source's front
+  edge, balls and Wilson shells (`nuke.glsl` `nukeThrough`, same numbers as quads, a source's own ball excepted). The nuclear
+  ball's glare and veil use the same probe (`FarSprites.eyeLight`). Glare quads are not cut at corners by matter
+  (`fx.vsh`: light comes from the source). The probe runs after `NukePass` and the engine.
 - Under Iris the layer runs after the pack's passes: the pack neither lights nor fogs it. Light is the Minecraft light
   map (except `Fx.Spec.prelit`); where the client has no chunk, open sky (vanilla is dark there: salvo smoke turned to
   black beads). Plus the frame's fireballs (`FxLights`: up to 4, (r/d)² against eye light, never brighter than day; else
@@ -92,11 +91,10 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `client-pall.
 - Module GLSL globals start with a value (`ShaderSourceTest.everyGlobalStartsWithAValue`: NVIDIA zeroes registers,
   others do not; an undefined global froze an RX 6600 XT). An absent 3D map binds `Empty3D`, never object 0. Check a
   second compiler without a GPU: Mesa llvmpipe via EGL surfaceless reports "used uninitialized" and link errors.
-- `GpuWatch` (the matter engine's class; per session, outside `PallPass.ViewState`): one pall frame ≥ 250 ms GPU latches detail to its floor
-  (each view takes the latch, `PallPass.latch`), ≥ 1 s turns the volume off for the session with chat line
-  `incoming.pall.gpu_off` and stops the cold warm-up; GPU time minus render-thread time between stamps
-  (`PallPass.SUBMIT`: a driver compile idles the GPU); llvmpipe not watched
-  (`PallWatchViewsTest`).
+- `GpuWatch` (the matter engine's class; per session, not per view): a stalled frame turns the engine off for the session
+  with a chat line (`OurSurroundings.off`); GPU time minus render-thread time between stamps (a driver compile idles the
+  GPU); llvmpipe not watched. GPU time uses `GL_TIMESTAMP` pairs, never `GL_TIME_ELAPSED` (one query in GL; Minecraft
+  holds it under F3's GPU meter).
 - AMD's Windows driver compiles each program in game, unseen by `GpuWatch`: CI "Компилятор AMD"
   (`tools/amd_shader_check.py`) fails past `tools/fixtures/amd_shader_budget.json`; growth needs a PR reason and
   `--record`.

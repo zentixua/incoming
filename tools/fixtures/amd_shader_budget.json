@@ -9,9 +9,9 @@
    "scratch": 0
   },
   "fx": {
-   "code_vert": 56888,
-   "code_frag": 13256,
-   "memory_mb": 114,
+   "code_vert": 8364,
+   "code_frag": 14120,
+   "memory_mb": 72,
    "scratch": 0
   },
   "fx_bloom": {
@@ -38,12 +38,6 @@
    "memory_mb": 58,
    "scratch": 0
   },
-  "scene_depth": {
-   "code_vert": 476,
-   "code_frag": 1748,
-   "memory_mb": 65,
-   "scratch": 0
-  },
   "fx_half_composite": {
    "code_vert": 476,
    "code_frag": 1956,
@@ -68,70 +62,22 @@
    "memory_mb": 103,
    "scratch": 0
   },
-  "fx_mush_shadow": {
+  "fx_nuke": {
    "code_vert": 476,
-   "code_frag": 7584,
-   "memory_mb": 67,
+   "code_frag": 17444,
+   "memory_mb": 73,
    "scratch": 0
   },
-  "fx_mush_taus": {
+  "fx_nuke_ball": {
    "code_vert": 476,
-   "code_frag": 59332,
-   "memory_mb": 118,
-   "scratch": 0
-  },
-  "fx_pall": {
-   "code_vert": 476,
-   "code_frag": 263024,
-   "memory_mb": 489,
-   "scratch": 164
-  },
-  "fx_pall_composite": {
-   "code_vert": 476,
-   "code_frag": 95648,
-   "memory_mb": 143,
-   "scratch": 0
-  },
-  "fx_pall_foot": {
-   "code_vert": 476,
-   "code_frag": 33756,
-   "memory_mb": 142,
-   "scratch": 0
-  },
-  "fx_pall_froxel": {
-   "code_vert": 476,
-   "code_frag": 185648,
-   "memory_mb": 398,
-   "scratch": 48
-  },
-  "fx_pall_froxel_sum": {
-   "code_vert": 476,
-   "code_frag": 7296,
-   "memory_mb": 63,
-   "scratch": 0
-  },
-  "fx_pall_mix": {
-   "code_vert": 476,
-   "code_frag": 2548,
-   "memory_mb": 59,
-   "scratch": 0
-  },
-  "fx_pall_resolve": {
-   "code_vert": 476,
-   "code_frag": 12560,
-   "memory_mb": 65,
+   "code_frag": 36488,
+   "memory_mb": 75,
    "scratch": 0
   },
   "fx_probe": {
    "code_vert": 984,
-   "code_frag": 68960,
-   "memory_mb": 127,
-   "scratch": 0
-  },
-  "scene_see": {
-   "code_vert": 476,
-   "code_frag": 504,
-   "memory_mb": 58,
+   "code_frag": 5700,
+   "memory_mb": 62,
    "scratch": 0
   },
   "fx_water": {
@@ -155,6 +101,18 @@
   "program/flash_eye": {
    "code_vert": 588,
    "code_frag": 512,
+   "memory_mb": 58,
+   "scratch": 0
+  },
+  "scene_depth": {
+   "code_vert": 476,
+   "code_frag": 1748,
+   "memory_mb": 65,
+   "scratch": 0
+  },
+  "scene_see": {
+   "code_vert": 476,
+   "code_frag": 504,
    "memory_mb": 58,
    "scratch": 0
   }

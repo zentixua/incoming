@@ -26,7 +26,7 @@ features are born where the front passes and stay there. A shape number (height,
 mechanism; it is not the model. `tools/clip_metrics.py change` measures apparent feature speeds in footage and takes.
 
 ## Technique
-Name what in the mod or the community already draws the nearest phenomenon (`client-fx.md`, `client-pall.md`, `client-plume.md`, `client-blast-fx.md`) and check its resolution
+Name what in the mod or the community already draws the nearest phenomenon (`client-fx.md`, `matter.md`, `client-plume.md`, `client-blast-fx.md`) and check its resolution
 against the feature size. If it cannot draw the target, try an alternative briefly and pick by clip and frame cost,
 recording why in the PR. Physics, sound and gameplay read the law, never the drawing.
 
@@ -42,7 +42,7 @@ runs wherever the agent works, a cloud container included (vanilla on the CPU).
   registrations, static initializers, packet formats or mixins. Numbers tuned by eye live in the config file.
   A held burst keeps what was built at its birth: changes there need a new burst.
 - `tools/dev_client.sh shot <name>` for frames; the live sandbox (skill `sandbox`) for any part or strike on flat ground: frames, clips
-  and WAV at exact effect seconds, against another commit too; Mesa harnesses (`tools/pall_resolve_gl.py`, `tools/see_through_gl.py`) for a shader term alone.
+  and WAV at exact effect seconds, against another commit too; Mesa harnesses (`tools/see_through_gl.py`) for a shader term alone.
 - The laptop GPU, shader packs and whole-pack takes (`laptop_job.sh --full --acceptance`) are for the final check or
   when Artem asks.
 

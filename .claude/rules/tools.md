@@ -45,9 +45,7 @@ steps: skill `release`. The live sandbox: skill `sandbox`; other client runs: sk
   on an idle machine after a deliberate change, with the reason in the PR. CI "Компилятор AMD" runs on shader changes
   (and changes to these scripts, their tests and the budget): `amd_shader_check.py`, `shader_samplers_gl.py` (GL 3.2's
   16 samplers per stage: macOS has exactly 16), `ribbon_noise_gl.py` (fixture written by `RibbonFixtureTest` with
-  `INCOMING_RECORD=1`), `heat_shimmer_gl.py`, `mushroom_stem_floor_gl.py`, `matter_front_gl.py`, `pall_resolve_gl.py`.
-- `pall_froxel_sum_gl.py`, `pall_froxel_tile_change_probe.py`, `nuclear_volume_warmup_gl.py`: run on changes to the pall's
-  near volume or its warm-up (`pall_harness.py` is their shared setup).
+  `INCOMING_RECORD=1`), `heat_shimmer_gl.py`, `matter_front_gl.py`.
 - `see_through_check.sh`: run on changes to the effects layer's depth or composites (`SceneDepth`, `SeeThrough`,
   `scene_depth`, `see.glsl`); frames scored by `see_through.py`; `see_through_gl.py` the same shaders without a game.
 - `look_gate/run.sh <name> <tree> [scenes]`: picture-and-sound gate under Iris with the whole build, for a final check

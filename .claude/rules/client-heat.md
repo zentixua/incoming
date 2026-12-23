@@ -17,8 +17,8 @@ paths:
 
 # Fire light on the world and heat shimmer
 
-`fx/layer/HeatPass` (shader `fx_heat`) runs after the pall, before the quads, on its own linear frame copy, writing whole
-pixels. The layer itself: `client-fx.md`. Nuclear balls light the world in `fx_pall_composite` (`client-pall.md`).
+`fx/layer/HeatPass` (shader `fx_heat`) runs after the matter engine, before the quads, on its own linear frame copy, writing whole
+pixels. The layer itself: `client-fx.md`. Nuclear balls light the world in `fx_nuke` (`nuclear-client.md`).
 
 ## Light
 - A conventional ball's light is a direct law only, L·R²/max(d², R²)·exp(−σd)·max(n·v, 0) (`heatBallGain` ↔
