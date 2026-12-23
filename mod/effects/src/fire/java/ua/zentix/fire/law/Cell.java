@@ -28,6 +28,8 @@ public final class Cell {
     double look;
     /** Under a roof on all its open sides: no wind lays its flames over. */
     boolean still;
+    /** No flame stands beside its own. */
+    boolean alone;
     /** Dampness of the place, for what grows. */
     double damp;
     /** {@link #looks} as last told. */

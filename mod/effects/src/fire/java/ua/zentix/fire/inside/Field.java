@@ -714,4 +714,11 @@ public final class Field implements Place, Fire.Told {
         for (Cell c : fire.cells()) if (c.stage() == Cell.Stage.BURNS) n++;
         return n;
     }
+
+    /** For tests: burning blocks nearer than so many metres; those of others may burn elsewhere, or wait at the edge of what is in memory. */
+    public int burning(BlockPos at, int near) {
+        int n = 0;
+        for (Cell c : fire.cells()) if (c.stage() == Cell.Stage.BURNS && at.closerThan(new BlockPos(c.x, c.y, c.z), near)) n++;
+        return n;
+    }
 }

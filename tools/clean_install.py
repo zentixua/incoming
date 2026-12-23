@@ -153,14 +153,14 @@ def old_world(server):
 
 
 def two_mods(server, clients):
-    """TNT goes off by the world's laws in a house, a fire takes boards by ours; the clients see it and stay."""
+    """TNT goes off by the world's laws in a house, a fire takes wool by ours; the clients see it and stay."""
     server.say("forceload add -64 -64 64 64", "gamerule doFireTick true",
                "fill -20 -60 20 -14 -56 26 minecraft:oak_planks hollow", "summon minecraft:tnt -17 -59 23 {fuse:40}",
-               "fill -20 -60 -20 -16 -57 -16 minecraft:oak_planks", "setblock -18 -56 -18 minecraft:fire",
+               "fill -20 -60 -20 -16 -57 -16 minecraft:white_wool", "setblock -18 -56 -18 minecraft:fire",
                "tp @a -6 -60 0 90 0")
     server.until("block -17 -60 23 minecraft:air", "the charge broke the floor", 60)
-    # ours leaves nothing of the game's fire on burning boards, and burns the top of the pile away
-    server.until("block -18 -57 -18 minecraft:air", "the boards have burnt", 180)
+    # ours burns the top of the pile away; wool, because boards may stay as char
+    server.until("block -18 -57 -18 minecraft:air", "the wool has burnt", 180)
     for client in clients:
         if client.poll() is not None:
             raise RuntimeError(f"Client exited with {client.returncode}")

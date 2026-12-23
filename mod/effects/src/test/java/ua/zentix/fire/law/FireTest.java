@@ -40,6 +40,28 @@ class FireTest {
         assertEquals(0, y.burning(), "it must not start again by itself");
     }
 
+    /** Whoever sets one block alight has lit a fire: on a heap, a floor or logs it goes on to the next before the first is burnt out, whatever the chance of the place. */
+    @Test
+    void oneBlockIsEnough() {
+        assertEquals(200, holds(2, 3, Stuff.BOARDS), "heap of boards");
+        assertEquals(200, holds(4, 1, Stuff.BOARDS), "floor of boards");
+        assertEquals(200, holds(2, 3, Stuff.LOG), "heap of logs");
+    }
+
+    /** Of 200 fires lit at one block on top, those that take hold. */
+    private static int holds(int half, int high, Stuff s) {
+        int hold = 0;
+        for (int seed = 0; seed < 200; seed++) {
+            Yard y = new Yard();
+            for (int x = -half; x <= half; x++) for (int h = 0; h < high; h++) for (int z = -half; z <= half; z++) y.put(x, h, z, s);
+            y.start(seed * 7919L);
+            y.fire.light(0, high - 1, 0, 0);
+            for (double t = 0; t < 300 && y.burning() > 0 && y.burning() < 4; t += Yard.STEP) y.fire.step(Yard.STEP);
+            if (y.burning() >= 4) hold++;
+        }
+        return hold;
+    }
+
     /** A wind may blow out some and leave others; what it leaves burns on. */
     @Test
     void oneIsBlownOutAndItsNeighbourBurnsOn() {
