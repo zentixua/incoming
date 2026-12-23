@@ -51,7 +51,7 @@ final class LabMushroom {
             e.step(dt, now); n++;
             if (n % 5 == 0) lab.log(String.format(Locale.ROOT, "tight %.2f %.0fs", e.tight(), (System.nanoTime() - t0) / 1e9));
             if (shot < shots.length && e.time() >= Float.parseFloat(shots[shot]) - 1e-3) {
-                shot++; profile(e, kt, hob, surface, size, top);
+                shot++; profile(e, kt, hob, surface, size, top, all.stream().filter(o -> o.total().heat() > 0 && o.keys().size() > 9).limit(8).mapToDouble(o -> o.shape(e.time()).x()).average().orElse(0));
                 lab.frames = 4; float law = (float) CloudModel.top(e.time() * pace, hob, kt, surface) * size; if (set.containsKey("eye")) lab.shoot(X, base + 30, Z - far, X, base + 130, Z, 50); else lab.shoot(0, 2, -1.7f * law, 0, .5f * law, 0, 50); lab.save("mushroom", 4);
             }
         }
@@ -84,13 +84,13 @@ final class LabMushroom {
         lab.save("storm", 2);
     }
 
-    /** Where the cloud's own water and dust are, beside the law, in metres of life: half-width by height, and the top 2 % of it. */
-    private static void profile(MatterEngine e, double kt, double hob, boolean surface, double size, double top) {
-        int n = 24; double[] m = new double[n], r = new double[n]; double all = 0, b = 1e6, step = 1.5 * top / n;
-        for (int i = 0; i < n; i++) { double[] h = e.held(new double[]{-b, i * step, -b, b, (i + 1) * step - 1e-3, b}); m[i] = h[4]; all += h[4]; r[i] = Math.sqrt(2 * h[13] / Math.max(h[0] + h[1], 1e-9)); }
+    /** Where the cloud's own water and dust are, beside the law, in metres of life: half-width by height, the top 2 % of it, and how far the wind has it there, blocks, beside where its lift is given. */
+    private static void profile(MatterEngine e, double kt, double hob, boolean surface, double size, double top, double given) {
+        int n = 24; double[] m = new double[n], r = new double[n], x = new double[n]; double all = 0, b = 1e6, step = 1.5 * top / n;
+        for (int i = 0; i < n; i++) { double[] h = e.held(new double[]{-b, i * step, -b, b, (i + 1) * step - 1e-3, b}); m[i] = h[4]; all += h[4]; x[i] = h[11] / Math.max(h[0] + h[1], 1e-9); r[i] = Math.sqrt(2 * h[13] / Math.max(h[0] + h[1], 1e-9)); }
         double over = 0; int k = n - 1; while (k > 0 && (over += m[k]) < .02 * all) k--;
         MushroomModel.Shape s = MushroomModel.shape(e.time() * pace, kt, hob, surface); StringBuilder line = new StringBuilder();
-        for (int i = 0; i < n; i++) line.append(String.format(Locale.ROOT, " %.0f:%.0f/%.0f%%", (i + .5) * step / size, r[i] / size, 100 * m[i] / all));
-        System.out.printf(Locale.ROOT, "PROFILE t=%.0f top %.0f law %.0f, cap radius law %.0f, bottom law %.0f;%s%n", e.time(), (k + 1) * step / size, s.top(), s.capR(), s.capBottom(), line);
+        for (int i = 0; i < n; i++) line.append(String.format(Locale.ROOT, " %.0f:%.0f/%.0f%%>%.0f", (i + .5) * step / size, r[i] / size, 100 * m[i] / all, x[i]));
+        System.out.printf(Locale.ROOT, "PROFILE t=%.0f top %.0f law %.0f, cap radius law %.0f, bottom law %.0f, lift at %.0f;%s%n", e.time(), (k + 1) * step / size, s.top(), s.capR(), s.capBottom(), given, line);
     }
 }
