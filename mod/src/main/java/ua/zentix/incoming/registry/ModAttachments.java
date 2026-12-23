@@ -102,18 +102,11 @@ public final class ModAttachments {
             REGISTER.register("surface_displays", () -> AttachmentType.builder(ua.zentix.incoming.warhead.SurfaceDamage.Displays::new).build());
 
     /**
-     * Chunk: detonation number whose flash layer ignited fire here before ruins were applied ({@code FlashScorch}): layer fire
-     * does not tick; ruins built without the layer plan (after restart) extinguish or manage it. Saved with the chunk.
-     */
-    /**
      * Chunk: a player broke a block in it this session ({@link ua.zentix.incoming.nuclear.world.RuinPlan#onBreak}): a
      * removed flammable block there is not taken for burned out. Not saved: ready plans live in memory only.
      */
     public static final Supplier<AttachmentType<Boolean>> PLAYER_BROKE = REGISTER.register("player_broke",
             () -> AttachmentType.builder(() -> false).build());
-
-    public static final Supplier<AttachmentType<Integer>> FLASH_LAYER = REGISTER.register("flash_layer",
-            () -> AttachmentType.builder(() -> 0).serialize(Codec.INT).build());
 
     /** Chunk: flash traces on faces — soot and silhouettes ({@link ua.zentix.incoming.nuclear.flash.FlashMarks}); saved with the chunk. */
     public static final Supplier<AttachmentType<ua.zentix.incoming.nuclear.flash.FlashMarks>> FLASH_MARKS = REGISTER.register("flash_marks",

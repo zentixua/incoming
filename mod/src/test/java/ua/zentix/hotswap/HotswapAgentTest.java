@@ -39,9 +39,18 @@ class HotswapAgentTest {
         assertTrue(w.idle(), "caught up");
     }
 
+    @Test
+    void aClassWrittenAgainAsItWasIsNoChange(@TempDir Path dir) throws Exception {
+        Path a = write(dir.resolve("x/A.class"), 1000);
+        HotswapAgent.Watcher w = new HotswapAgent.Watcher(List.of(dir));
+        Files.setLastModifiedTime(a, FileTime.fromMillis(9000));
+        for (int i = 0; i < 4; i++) assertNull(w.poll());
+        assertTrue(w.idle());
+    }
+
     private static Path write(Path p, long time) throws Exception {
         Files.createDirectories(p.getParent());
-        Files.write(p, new byte[]{1, 2, 3});
+        Files.write(p, new byte[]{1, 2, (byte) (time / 1000)});
         Files.setLastModifiedTime(p, FileTime.fromMillis(time));
         return p;
     }

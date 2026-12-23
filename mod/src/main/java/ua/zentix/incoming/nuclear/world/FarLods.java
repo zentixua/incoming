@@ -482,8 +482,8 @@ public final class FarLods {
             DiskShots.Read read = r.scorch.read();
             cost += read.cost();
             try {
-                // LOD-copy trace, not ruins: flash-layer chunk already traced; layer fire does not obstruct plan
-                made.add(ChunkShot.fromDisk(read.primed(Blast.SERVER), null, null, false));
+                // LOD-copy trace, not ruins: flash-layer chunk already traced
+                made.add(ChunkShot.fromDisk(read.primed(Blast.SERVER), null, null));
                 taken.add(r);
             } catch (RuntimeException e) {
                 // mod block state with throwing properties: no copy, not “Exception ticking world”
@@ -499,9 +499,8 @@ public final class FarLods {
         DiskShots.Format f = format;
         for (int i = 0; i < taken.size(); i++) {
             Read r = taken.get(i);
-            boolean fires = RuinContext.blockFires(r.ring.d);
             RuinContext.Grid g = r.ring.ruins.scorchGrid(level, made.get(i), view);
-            java.util.concurrent.CompletableFuture.supplyAsync(() -> build(f, r.scorch.sections(), RuinPlanner.scorch(g), fires, r.lights, true), RuinWorkers.executor(RuinWorkers.Priority.FAR))
+            java.util.concurrent.CompletableFuture.supplyAsync(() -> build(f, r.scorch.sections(), RuinPlanner.scorch(g), r.lights, true), RuinWorkers.executor(RuinWorkers.Priority.FAR))
                     .exceptionally(e -> new Built(r.chunk, null, false, r.lights, "error: " + e)).thenAccept(b -> built.add(new Completion(b, r.generation)));
         }
     }
@@ -572,8 +571,7 @@ public final class FarLods {
         reading.add(r.chunk);
         DiskShots.Format f = format;
         // Voxy-only request: send copy only if different from disk
-        // the copy's fire as the world's: the detonation's choice (no plan: nothing to light)
-        boolean fires = arrived != null && RuinContext.blockFires(arrived.d()), lights = (kind & LIGHTS) != 0 && !refreshFor.containsKey(r.chunk);
+        boolean lights = (kind & LIGHTS) != 0 && !refreshFor.containsKey(r.chunk);
         // unplanned chunk may carry ground trace (district light included): snapshot, trace plan, copy
         Ring near = plan == null ? ringOf(r.chunk, now) : null;
         // a chunk claim protection denied to the ring's detonation keeps its copy without trace (NuclearClaims)
@@ -584,7 +582,7 @@ public final class FarLods {
             DiskShots.readScorch(f, pos).thenAccept(s -> shots.add(new Read(r.chunk, ring, s, lights, revision)));
             return true;
         }
-        DiskShots.readSections(f, pos).thenApply(s -> build(f, s, plan, fires, lights, false)).exceptionally(e -> new Built(r.chunk, null, false, false, "error: " + e))
+        DiskShots.readSections(f, pos).thenApply(s -> build(f, s, plan, lights, false)).exceptionally(e -> new Built(r.chunk, null, false, false, "error: " + e))
                 .thenAccept(b -> built.add(new Completion(b, revision)));
         return true;
     }
@@ -609,17 +607,17 @@ public final class FarLods {
     }
 
     /** Chunk copy with ruins/trace (background): disk sections, plan positions. */
-    static Built build(DiskShots.Format f, DiskShots.Sections s, @Nullable RuinPlan plan, boolean fires, boolean lights, boolean scorch) {
+    static Built build(DiskShots.Format f, DiskShots.Sections s, @Nullable RuinPlan plan, boolean lights, boolean scorch) {
         long chunk = s.pos().toLong();
         if (s.skip() != null) return new Built(chunk, null, false, lights, s.skip());
         // disk fingerprints before the plan writes into these sections: Voxy players get only what can differ from disk
         long[] disk = ua.zentix.incoming.compat.LodSections.prints(s.sections());
-        int biomes = plan == null ? 0 : plan.applyToCopy(s.sections(), fires, f.biomes(), f.minSection());
+        int biomes = plan == null ? 0 : plan.applyToCopy(s.sections(), f.biomes(), f.minSection());
         if (biomes < 0) return new Built(chunk, null, false, lights, "stale plan");
         ProtoChunk copy = new ua.zentix.incoming.compat.LodSections.DiskCopy(s.pos(), s.sections(), disk,
                 LevelHeightAccessor.create(f.minY(), f.height()), f.biomes());
         copy.setPersistedStatus(ChunkStatus.FULL);
-        return new Built(chunk, copy, plan != null && plan.changedBlocks() + plan.fireCount() + biomes > 0, lights, null, scorch);
+        return new Built(chunk, copy, plan != null && plan.changedBlocks() + biomes > 0, lights, null, scorch);
     }
 
     /** Server thread: lamps by current grid; send to DH if changed from disk (or district light changed). */
@@ -669,19 +667,19 @@ public final class FarLods {
                     if (sections.skip() != null && sections.skip().startsWith("read error:")) {
                         throw new IllegalStateException(sections.skip());
                     }
-                    return (ChunkAccess) build(format, sections, null, false, false, false).copy();
+                    return (ChunkAccess) build(format, sections, null, false, false).copy();
                 });
     }
 
     /**
      * Tests: loaded chunk copy from save data (like disk), parsed as outside-world chunk, with
-     * plan ruins ({@code fires} includes fires) and grid lamps; null if plan does not match copy.
+     * plan ruins and grid lamps; null if plan does not match copy.
      */
     @Nullable
-    public static ProtoChunk testCopy(ServerLevel level, LevelChunk chunk, @Nullable RuinPlan plan, boolean fires) {
+    public static ProtoChunk testCopy(ServerLevel level, LevelChunk chunk, @Nullable RuinPlan plan) {
         DiskShots.Format f = DiskShots.Format.of(level);
         CompoundTag tag = ChunkSerializer.write(level, chunk);
-        Built b = build(f, DiskShots.parseSections(f, chunk.getPos(), tag), plan, fires, false, false);
+        Built b = build(f, DiskShots.parseSections(f, chunk.getPos(), tag), plan, false, false);
         if (b.copy == null) return null;
         if (PowerGrid.get(level).dark(chunk.getPos().x, chunk.getPos().z, ua.zentix.incoming.grid.Blackouts.now(level))) ChunkLights.applyToCopy(level, b.copy, true);
         return b.copy;

@@ -151,7 +151,7 @@ public final class DhGameTests {
                 }
                 LevelChunk chunk = level.getChunk(c.x, c.z);
                 RuinPlan plan = RuinPlanner.planFresh(level, d, chunk, false);
-                ProtoChunk copy = FarLods.testCopy(level, chunk, plan, false);
+                ProtoChunk copy = FarLods.testCopy(level, chunk, plan);
                 h.assertTrue(copy != null, "the plan did not match the copy of the chunk " + c);
                 h.assertTrue(plan.apply(level, chunk, d, new ColumnScar.Budget(false)), "chunk plan " + c + " outdated");
                 for (int y = level.getMinBuildHeight(); y < level.getMaxBuildHeight(); y++) {
@@ -209,14 +209,14 @@ public final class DhGameTests {
         LevelChunk chunk = level.getChunk(c.x, c.z);
         RuinPlan plan = RuinPlanner.planFresh(level, d, chunk, false);
         h.assertTrue(plan.changedBlocks() > 0, "the wave broke nothing in " + c);
-        ProtoChunk copy = FarLods.testCopy(level, chunk, plan, false);
+        ProtoChunk copy = FarLods.testCopy(level, chunk, plan);
         h.assertTrue(copy instanceof ua.zentix.incoming.compat.LodSections.DiskCopy, "the copy of " + c + " is not a disk copy");
         var biomes = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME);
         byte[] data = ua.zentix.incoming.compat.LodSections.ofCopy(copy, true);
         var back = ua.zentix.incoming.compat.LodSections.read(data, biomes);
         int from = back.getFirst().y(), changed = SectionPos.blockToSectionCoord(plateau + 6);
         h.assertTrue(from > copy.getMinSection() && from <= changed - 1, "first section sent " + from + ", the glass is in " + changed + "; lowest change "
-                + lowestChange(FarLods.testCopy(level, chunk, null, false), copy));
+                + lowestChange(FarLods.testCopy(level, chunk, null), copy));
         h.assertTrue(back.getLast().y() == copy.getMaxSection() - 1, "the top section is not sent");
         for (int y = level.getMinBuildHeight(); y < level.getMaxBuildHeight(); y++) {
             for (int x = 0; x < 16; x++) {
@@ -800,7 +800,7 @@ public final class DhGameTests {
         level.setBlock(lamp, Blocks.GLOWSTONE.defaultBlockState(), 2);
         level.setBlock(sea, Blocks.SEA_LANTERN.defaultBlockState(), 2);
         LevelChunk chunk = level.getChunkAt(lamp);
-        ProtoChunk copy = FarLods.testCopy(level, chunk, null, false);
+        ProtoChunk copy = FarLods.testCopy(level, chunk, null);
         h.assertTrue(copy != null, "no copy");
         // batch GameTest are placed in one place: the quarter could extinguish the nuclear test earlier (blackout at 15 min), and then the
         //  lamps in the copy were already extinguished by the copy itself

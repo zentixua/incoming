@@ -274,32 +274,31 @@ public final class RuinBackgroundGameTests {
         }
         h.assertTrue(cells > 0, "the city is not destroyed: there is nothing to compare");
         h.assertTrue(charred > 0, "there are no burning flashes in the city: there is nothing to compare");
-        // the flash layer is on, but the ruins of the explosion are not in memory (restart, the ruins are forgotten after idle time): the fire of the layer is on the roofs of
-        //  in the chunk and in its neighbors' windows, the mark of the layer is in the chunk and in its data on the disk; fire in the picture - air in both
-        //  ways, otherwise the roof with fire would raise the surface of the world by a block only in the picture from the disk
+        // the light has done its work, but the ruins of the explosion are not in memory (restart, the ruins are forgotten after idle time)
+        Burning.allow(h);
         List<LevelChunk> pad = padChunks(h);
-        int[] marked = flashOverCity(h, d, pad);
+        int lit = flashOverCity(h, d, pad);
         int layerCompared = 0, ruinFires = 0;
         try {
             for (int rx : new int[]{24, 40}) {
                 for (int rz : new int[]{24, 40}) {
                     ChunkPos c = new ChunkPos(h.absolutePos(new BlockPos(rx, 1, rz)));
                     LevelChunk chunk = level.getChunk(c.x, c.z);
-                    h.assertTrue(FlashScorch.marked(chunk, d.id()), "at the chunk " + c + " no flash layer mark: not the case");
                     RuinPlan memory = RuinPlanner.planFresh(level, d, chunk, true), disk = RuinPlanner.planFromDisk(level, d, chunk);
                     String diff = memory.differs(disk);
                     if (diff == null) diff = flashDiffers(memory, disk);
-                    h.assertTrue(diff == null, "chunk plan " + c + " with fire of the flash layer (mark, no layer plan) from the disk is not the same as from the chunk in memory:" + diff);
+                    h.assertTrue(diff == null, "chunk plan " + c + " over the light's work (no layer plan) from the disk is not the same as from the chunk in memory:" + diff);
                     layerCompared++;
                     ruinFires += memory.fireCount();
                 }
             }
         } finally {
-            unflashCity(level, d, pad);
+            NuclearWorld.get(level).forgetRuinsForTest(d.id());
+            for (LevelChunk c : pad) Burning.out(level, c);
         }
-        h.assertTrue(ruinFires > 0, "the ruins do not have a layer of their own fires on top of the fire: there is nothing to compare");
-        Incoming.LOG.info("Ruins from the disk: {} plans coincided, {} places, {} charred edges; on top of the flash layer at the mark - {} plans coincided "
-                + "({} chunks with mark, {} layer fires; ruins fires {})", compared, cells, charred, layerCompared, marked[0], marked[1], ruinFires);
+        h.assertTrue(ruinFires > 0, "the ruins light nothing over the light's work: there is nothing to compare");
+        Incoming.LOG.info("Ruins from the disk: {} plans coincided, {} places, {} charred edges; over the light's work - {} plans coincided "
+                + "(it lit {}; ruins fires {})", compared, cells, charred, layerCompared, lit, ruinFires);
         h.succeed();
     }
 
@@ -315,10 +314,11 @@ public final class RuinBackgroundGameTests {
 
     /**
      * A flash layer over the {@code RuinCostGameTests.city} block: hay on the roofs (dry fuel the flash lights; boards do not hold its fire), a layer in all
-     *  chunks of the site, then the ruins of the explosion are forgotten - the fire and the mark of the layer remain in the chunks. [0] - chunks with a mark,
-     * [1] - layer fires.
+     *  chunks of the site, then the ruins of the explosion are forgotten - what it lit burns on.
+     *
+     * @return blocks it set burning
      */
-    private static int[] flashOverCity(GameTestHelper h, Detonation d, List<LevelChunk> pad) {
+    private static int flashOverCity(GameTestHelper h, Detonation d, List<LevelChunk> pad) {
         ServerLevel level = h.getLevel();
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         for (LevelChunk c : pad) {
@@ -334,40 +334,10 @@ public final class RuinBackgroundGameTests {
         FlashScorch flash = FlashScorch.forTest(d, keys, new ColumnScar.Budget(true));
         h.assertTrue(flash.finishForTest(level, d.gameTime() + 10_000), "the flash layer over the block did not end");
         NuclearWorld.get(level).forgetRuinsForTest(d.id());
-        int[] out = new int[2];
-        for (LevelChunk c : pad) {
-            if (FlashScorch.marked(c, d.id())) out[0]++;
-            out[1] += fires(c, null);
-        }
-        h.assertTrue(out[1] > 0, "the flash layer did not light the roofs: this was not the case");
+        int out = 0;
+        for (LevelChunk c : pad) out += Burning.in(level, c, h.absolutePos(BlockPos.ZERO).getY(), h.absolutePos(new BlockPos(0, 63, 0)).getY());
+        h.assertTrue(out > 0, "the flash layer did not light the roofs: this was not the case");
         return out;
-    }
-
-    /** The fire of the layer and the mark are gone (the boards remain: the batch has its own quarter), the ruins of the explosion are forgotten. */
-    private static void unflashCity(ServerLevel level, Detonation d, List<LevelChunk> pad) {
-        NuclearWorld.get(level).forgetRuinsForTest(d.id());
-        for (LevelChunk c : pad) {
-            fires(c, level);
-            c.removeData(ModAttachments.FLASH_LAYER);
-        }
-    }
-
-    /** Fire blocks in the chunk; with {@code level} - and extinguishes them (through the world, without updating neighbors). */
-    private static int fires(LevelChunk chunk, @org.jetbrains.annotations.Nullable ServerLevel level) {
-        var sections = chunk.getSections();
-        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
-        int n = 0;
-        for (int i = 0; i < sections.length; i++) {
-            if (sections[i].hasOnlyAir()) continue;
-            for (int k = 0; k < 4096; k++) {
-                if (!(sections[i].getBlockState(k & 15, k >> 8, (k >> 4) & 15).getBlock() instanceof net.minecraft.world.level.block.BaseFireBlock)) continue;
-                n++;
-                if (level == null) continue;
-                m.set(chunk.getPos().getMinBlockX() + (k & 15), chunk.getMinBuildHeight() + (i << 4) + (k >> 8), chunk.getPos().getMinBlockZ() + ((k >> 4) & 15));
-                level.setBlock(m, Blocks.AIR.defaultBlockState(), 2 | 16);
-            }
-        }
-        return n;
     }
 
     /**

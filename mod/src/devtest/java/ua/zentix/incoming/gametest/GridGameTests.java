@@ -1289,7 +1289,7 @@ public final class GridGameTests {
                     level.setBlock(own[0], Blocks.LANTERN.defaultBlockState(), Block.UPDATE_ALL);
                     Blackouts.onBlockPlaced(new BlockEvent.EntityPlaceEvent(BlockSnapshot.create(level.dimension(), level, own[0]), Blocks.AIR.defaultBlockState(), null));
                     // a distant LOD copy from the save keeps it lit too
-                    ProtoChunk copy = ua.zentix.incoming.nuclear.world.FarLods.testCopy(level, level.getChunkAt(own[0]), null, false);
+                    ProtoChunk copy = ua.zentix.incoming.nuclear.world.FarLods.testCopy(level, level.getChunkAt(own[0]), null);
                     h.assertTrue(copy != null && copy.getBlockState(own[0]).is(Blocks.LANTERN), "own lantern dark in the LOD copy");
                     chunks.removeRegionTicket(HOLD, far, 2, far);
                 })

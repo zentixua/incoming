@@ -13,7 +13,7 @@ paths:
 
 How to run the dev client, sandbox, scenarios and full-pack client, their catalogs and timings: skill
 `client-runs`; the design reasons behind `Sandbox`/`SandboxCommand` (time receipt, quiet window, `nuke … near`
-determinism, hot-swap limits) are in its `sandbox.md`, the scenario environment (`INCOMING_EXPORT`, `INCOMING_SIZE`)
+determinism, hot-swap limits) are in the `sandbox` skill's `commands.md`, the scenario environment (`INCOMING_EXPORT`, `INCOMING_SIZE`)
 in its `scenarios.md`. Laptop jobs, GPU lease, nested KWin: `rigs.md`.
 
 ## Page media (Artem's shot rules)

@@ -8,7 +8,6 @@ paths:
   - "mod/src/main/java/ua/zentix/incoming/client/fx/smoke/FirePlume.java"
   - "mod/src/main/java/ua/zentix/incoming/client/fx/FireSmoke.java"
   - "mod/src/main/java/ua/zentix/incoming/client/fx/FuelBurn.java"
-  - "mod/src/main/java/ua/zentix/incoming/client/fx/FuelCells.java"
   - "mod/src/main/java/ua/zentix/incoming/client/fx/FireWatch.java"
   - "mod/src/main/java/ua/zentix/incoming/client/fx/FrontLitter.java"
   - "mod/src/main/java/ua/zentix/incoming/client/fx/BlastTime.java"
@@ -54,8 +53,7 @@ strikes: `client-smoke.md`; the effects layer: `client-fx.md`.
   second's heat and soot go to the engine, `MatterGame.fire`), flame light on particles (`FxLights`) and the `CraterFire` hum. A new state of the same crater (glass, filled, flooded) carries hearth and hum over and cuts the area; when
   all is over the hearth goes out (`FuelBurnTest`). No packet (late joiner, out of range): no hearth, only world fire.
   On water the server makes no fuel cells. `blast_effects` = false turns all of this off.
-- `FireWatch` watches fire only at nuclear detonations (the burning city's hum, `NukeAfter`) and does not count fire on
-  fuel cells (`FuelCells`: the cell's column, not above: fuel drips only downward), else the crater would hum twice.
+- `FireWatch` watches fire only at nuclear detonations (the burning city's hum, `NukeAfter`); crater fuel is not in it.
 - Visible flame light (far oil body, light on particles and world) comes from luminous soot (`FirePlume.flameLight`:
   140 kW/m² luminous part per Mudan–Croce, flicker ⚠ 200 K, ~0.1 of a white wall, orange), not `FLAME_K` of the mean
   flow.

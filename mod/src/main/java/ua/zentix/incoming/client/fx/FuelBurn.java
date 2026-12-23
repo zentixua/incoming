@@ -56,7 +56,7 @@ public final class FuelBurn {
         if (n > 0) centre = new Vec3(x / n, y / n, z / n);
     }
 
-    /** Cells whose fuel did not end early (their fire is fuel, {@link FuelCells}). */
+    /** Cells whose fuel did not end early (their fire is fuel). */
     List<BlockPos> live() {
         List<BlockPos> out = new ArrayList<>(cells.size());
         for (int k = 0; k < cells.size(); k++) if ((smothered >>> k & 1) == 0) out.add(cells.get(k));

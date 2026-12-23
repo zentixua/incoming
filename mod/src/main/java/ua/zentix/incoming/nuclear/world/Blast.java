@@ -17,10 +17,16 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.lighting.LightEngine;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import ua.zentix.base.api.Material;
+import ua.zentix.destruction.game.Materials;
+import ua.zentix.destruction.law.Break;
+import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Stuff;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.flash.FlashChar;
 import ua.zentix.incoming.nuclear.model.ForestBlowdown;
 import ua.zentix.incoming.nuclear.model.Fragility;
+import ua.zentix.incoming.nuclear.model.WaveLoad;
 import ua.zentix.incoming.registry.ModTags;
 
 import java.util.ArrayList;
@@ -34,15 +40,15 @@ import java.util.List;
  * <li>Pressure reaches only faces beside sky-connected air: above column tops and no deeper than
  * {@link #SKY_DEPTH} blocks through openings; beyond breaches (rounds 2 and 3), all window air connected to them:
  * wave flows through floors to core. Bunkers, sealed caves and basements untouched.</li>
- * <li>Blast-facing faces get reflected pressure {@code P = max(p, Pr·cos θ)}, {@code Pr = 2p(7p₀+4p)/(7p₀+p)}; wall
- * angle is horizontal (near-ground wave travels as Mach stem), roof angle vertical.</li>
- * <li>Block in element of thickness {@code t} ≤ 3 (row of full cubes with open ends along shortest axis) breaks at
- * {@code P ≥ T·k(t)·jitter}, {@code k = 1, 2, 3.5}; face-breached element fails through full thickness. Ground only
- * with sky on both sides (ridge, wall, overhang).</li>
+ * <li>What breaks is decided by the strength law of the destruction library ({@link Break}), the same for every strike:
+ * thickness, weight, span and what holds the plate, from the shared facts of the block. The nuke brings only its load
+ * ({@link WaveLoad}): the reflected blow, then the overpressure on closed rooms or the wind on what stands free. The wall
+ * angle is horizontal (near the ground the wave travels as a Mach stem), the roof angle vertical. A broken plate goes
+ * through its whole thickness; thicker than {@link #THICK} blocks is a mass.</li>
  * <li>Logs are timber like planks (pillars, stilts, log walls); a tree trunk (log column with leaves at its top, up to
  * {@link #MAX_TRUNK}) falls only whole, by the forest blowdown curve of its yield and kind ({@link ForestBlowdown}).</li>
  * <li>Toppling: tall narrow elements (slenderness {@code H/t ≥ 4}, {@code t} ≤ {@link #MAX_TOPPLE} away from
- * blast, sky behind) fail through full cross-section at {@code Pr·cos θ·H/t ≥ T·k(3)·jitter}. {@code H} is height above position
+ * blast, sky behind) fail through full cross-section when the wind bends them off at the foot. {@code H} is height above position
  * while air remains behind: floor behind wall pier ends lever arm at that story. Two-brick walls and tower cores fall,
  * while thicker mountains, cliffs and mesas stand.</li>
  * <li>Two rounds: second sees first-round breaches (and air behind; only columns at most
@@ -63,12 +69,22 @@ record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees
      * opened by them another {@link #SKY_DEPTH}, making result identical to any neighbor's calculation.
      */
     private static final int ROUND_ONE = 9;
-    /** Atmospheric pressure, psi. */
-    private static final double P0 = 14.7;
-    /** Strength factors for thickness 1, 2, 3 relative to thin element. */
-    static final double[] K = {0, 1, 2, 3.5};
+    /**
+     * Columns around the asked block the strength law sees: {@link #ROUND_ONE} plus this is the window's margin, so a block
+     * breaks alike whoever plans its chunk. A plate reaching farther counts as held there: no span along the ground is
+     * taken longer than 15 blocks.
+     */
+    private static final int SEEN = 7;
     /** Toppling slenderness threshold and maximum thickness. */
     private static final int SLENDER = 4, MAX_TOPPLE = 6;
+    /** The wave is one over a cell of this many blocks, as a power of two. */
+    private static final int GRAIN = 2;
+    /** Blocks deep the strength law takes for a plate; thicker is a mass, which the wave does not bend. */
+    private static final int THICK = 4;
+
+    /** Behind a plate: mass or ground, a closed room, or air the wave has reached too. */
+    private enum Behind { MASS, ROOM, WAVE }
+
     /** Tallest tree trunk recognised (log column with leaves at its top): vanilla mega jungle and spruce trunks reach ~30. */
     static final int MAX_TRUNK = 40;
     /**
@@ -84,11 +100,11 @@ record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees
      * Block behavior in ruin physics. {@code rubble} creates debris on collapse (strength from 1: not grass or
      * glass), {@code wood} creates wooden rubble (axe). {@code flash} is face flash scorch: material
      * ({@link ua.zentix.incoming.nuclear.flash.FlashChar#material}) and block hash above two bits ({@link #flashMaterial},
-     * {@link #flashHash}).
+     * {@link #flashHash}). {@code stuff} is what the block is made of for the shared strength law ({@link Break}).
      */
     record Props(BlockResponse response, boolean air, boolean full, boolean bearing, int span, boolean fluid, boolean waterlogged, boolean leaves,
                  boolean log, boolean fixed, boolean rubble, boolean wood, int flags, int lightBlock, int emission, VoxelShape occludeUp,
-                 VoxelShape occludeDown, BlockState normal, int flash) {
+                 VoxelShape occludeDown, BlockState normal, int flash, Stuff stuff) {
         /** Opaque to heightmap {@code RuinPlan.HEIGHTMAP_TYPES[i]}: bit {@code 1 << i}. */
         static final int OPAQUE = 1;
         static final int STURDY_UP = 1 << 4, FLAMMABLE = 1 << 5, REPLACEABLE = 1 << 6, SLOW = 1 << 7, SOURCE = 1 << 8,
@@ -139,13 +155,9 @@ record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees
             return (flags & OPAQUE << type) != 0;
         }
 
-        float threshold() {
-            return response.thresholdPsi();
-        }
-
         /** Wave-breakable anywhere; a log depends on whether it is a standing tree trunk ({@code Solver#breakable}). */
         boolean breakable() {
-            return response.kind() != BlockResponse.Kind.NONE && !log;
+            return !fixed && !log && stuff.form() != Stuff.Form.VOID && stuff.form() != Stuff.Form.FIRM;
         }
     }
 
@@ -208,6 +220,9 @@ record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees
     private static final BlockState AIR = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),
             WATER = net.minecraft.world.level.block.Blocks.WATER.defaultBlockState();
 
+    /** Indestructible blocks hold a plate whatever their data say. */
+    private static final Stuff FIRM = Stuff.of(Material.FIRM, 1);
+
     private static Props computeProps(BlockState st) {
         BlockResponse r = BlockResponse.of(st);
         boolean liquid = st.getBlock() instanceof LiquidBlock;
@@ -262,7 +277,7 @@ record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees
         return new Props(r, st.isAir(), full, bearing, span, liquid, waterlogged, leaves, log, fixed, destroy >= 1, st.is(BlockTags.MINEABLE_WITH_AXE),
                 flags, st.getLightBlock(at, BlockPos.ZERO), st.getLightEmission(at, BlockPos.ZERO),
                 LightEngine.getOcclusionShape(at, BlockPos.ZERO, st, Direction.UP), LightEngine.getOcclusionShape(at, BlockPos.ZERO, st, Direction.DOWN),
-                RuinPlan.normal(st), FlashChar.material(st) | FlashChar.hash(st.getBlock()) << 2);
+                RuinPlan.normal(st), FlashChar.material(st) | FlashChar.hash(st.getBlock()) << 2, fixed ? FIRM : Materials.of(st));
     }
 
     /** Block whose block entity holds items: probe a detached instance once per state (constructors take no world). */
@@ -273,11 +288,6 @@ record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees
         } catch (RuntimeException e) {
             return false;
         }
-    }
-
-    /** Normally reflected pressure (air, γ = 1.4), psi. */
-    static double reflected(double p) {
-        return 2 * p * (7 * P0 + 4 * p) / (7 * P0 + p);
     }
 
     // ---------------------------------------------------------------- result
@@ -335,7 +345,7 @@ record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees
 
     // ---------------------------------------------------------------- solution
 
-    private static final class Solver {
+    private static final class Solver implements Cells {
         /** Third round ({@link Blast#remnants}): every window chunk's breaches count as breaches. */
         int[] remnants(Blast[] blasts, int margin) {
             skyAir();
@@ -487,14 +497,11 @@ record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees
                         int t = w.top(wx, wz);
                         if (t == Integer.MIN_VALUE || !w.has(wx, wz)) continue;
                         int low = Math.max(yb, Math.min(t, lowTop[wz * SIDE + wx]) - SKY_DEPTH - 1);
-                        double pmax = reflected(d.psi(new Vec3(w.x0 + wx + 0.5, Mth.clamp(burst.y, low, t + 1), w.z0 + wz + 0.5)));
                         for (int y = Math.min(t, yt); y >= low; y--) {
                             Props p = w.props(wx, y, wz);
                             if (p.air() || isGone(wx, y, wz)) continue;
                             if (!breakable(p, wx, y, wz)) continue;
-                            // rejection: block cannot fail even by toppling (slenderness bounded by height above, 64 blocks)
-                            if (p.threshold() * 0.85 > pmax * 64 / K[3]) continue;
-                            decide(wx, y, wz, p, pmax, round, true);
+                            decide(wx, y, wz, p, round, true);
                         }
                     }
                 }
@@ -552,81 +559,111 @@ record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees
                     if (bit(gone, n) || !seen.add(n)) continue;
                     Props p = w.props(nx, ny, nz);
                     if (p.air() || !breakable(p, nx, ny, nz)) continue;
-                    decide(nx, ny, nz, p, Double.MAX_VALUE, out, false);
+                    decide(nx, ny, nz, p, out, false);
                 }
             }
         }
 
-        /** Whether block breaks (thickness, reflection) or element topples; broken positions into {@code out}. */
-        void decide(int wx, int y, int wz, Props p, double pmax, IntArrayList out, boolean first) {
+        /**
+         * Whether the wave breaks the block, by the strength law every strike shares ({@link Break}), or bends off the
+         * tall thing it is part of ({@link #topple}); broken positions into {@code out}. The two loads: {@link WaveLoad}.
+         */
+        void decide(int wx, int y, int wz, Props p, IntArrayList out, boolean first) {
             int x = w.x0 + wx, z = w.z0 + wz;
             double cx = x + 0.5, cy = y + 0.5, cz = z + 0.5;
-            double ux = burst.x - cx, uy = burst.y - cy, uz = burst.z - cz, len = Math.sqrt(ux * ux + uy * uy + uz * uz);
-            if (len < 1e-6) len = 1e-6;
+            double ux = burst.x - cx, uy = burst.y - cy, uz = burst.z - cz, len = Math.max(1e-6, Math.sqrt(ux * ux + uy * uy + uz * uz));
+            // the front meets walls upright (Mach stem) and roofs at the slope of its ray
             double vy = uy / len, hl = Math.hypot(ux, uz);
             double ex = hl < 1e-6 ? 0 : ux / hl, ez = hl < 1e-6 ? 0 : uz / hl;
-            // sky-facing faces: most directly blast-facing (horizontal wall angle, Mach stem; vertical roof angle)
             double facing = -2;
-            Direction.Axis faceAxis = null;
+            boolean room = false, through = false;
             for (Direction dir : DIRECTIONS) {
                 if (!open(wx + dir.getStepX(), y + dir.getStepY(), wz + dir.getStepZ())) continue;
-                double cos = dir.getAxis() == Direction.Axis.Y ? dir.getStepY() * vy : dir.getStepX() * ex + dir.getStepZ() * ez;
-                if (cos > facing) {
-                    facing = cos;
-                    faceAxis = dir.getAxis();
+                facing = Math.max(facing, dir.getAxis() == Direction.Axis.Y ? dir.getStepY() * vy : dir.getStepX() * ex + dir.getStepZ() * ez);
+                switch (behind(wx, y, wz, dir)) {
+                    case ROOM -> room = true;
+                    case WAVE -> through = true;
+                    default -> { }
                 }
             }
-            if (facing < -1) return; // not beside sky
-            long th = thickness(wx, y, wz, p);
-            int t = (int) (th & 7);
-            // mass: fails only by toppling, requiring height above position
-            int height = 0;
-            if (t > 3) {
-                if (p.leaves() || hl < 1e-6) return;
-                while (height < 64 && y + height + 1 <= w.maxY - 1 && !w.air(wx, y + height + 1, wz)) height++;
-                if (height < SLENDER) return;
-            }
-            double psi = d.psi(new Vec3(cx, cy, cz)), pr = reflected(psi);
-            int seed = Mth.murmurHash3Mixer(Long.hashCode(BlockPos.asLong(x, y, z)));
-            // ground (soil, stone, terracotta) fails as thin element only with sky-connected air on both sides:
-            // ridge, wall, overhang; no closed cave/bunker/basement ceiling under thick ground (no pressure difference)
-            // (also partial ground: path, farmland, mud, otherwise trenches along paths and fields)
-            boolean thin = t <= 3 && (p.response().kind() != BlockResponse.Kind.GROUND || ends(wx, y, wz, th));
-            if (thin) {
-                double pressure = facing > 0 ? Math.max(psi, pr * facing) : psi;
-                if (p.response().breaksAt(pressure / K[t], seed)) {
-                    int axis = (int) (th >> 3 & 3);
-                    if (facing > 0 && faceAxis.ordinal() == axis && t > 1) {
-                        // face breached: element fails through full thickness
-                        int a = (int) (th >> 5 & 3), b = (int) (th >> 7 & 3);
-                        int dx = axis == 0 ? 1 : 0, dy = axis == 1 ? 1 : 0, dz = axis == 2 ? 1 : 0;
-                        for (int i = -b; i <= a; i++) take(wx + dx * i, y + dy * i, wz + dz * i, out);
-                    } else {
-                        out.add(idx(wx, y, wz));
+            if (facing < -1) return; // no wave beside it
+            if (!room && !through && hl < 1e-6) return;
+            WaveLoad load = load(x, y, z);
+            if (room || through) {
+                atX = x;
+                atZ = z;
+                long a = 0;
+                double press = room ? load.closed(facing) : load.free();
+                if (facing > 0) a = Break.ask(this, x, y, z, load.peak(), load.blow(rise(wx, y, wz), press), -ex, -vy, -ez);
+                if (!Break.breaks(a)) {
+                    a = Break.ask(this, x, y, z, press, load.held(press), 0, 0, 0);
+                }
+                if (Break.breaks(a)) {
+                    out.add(idx(wx, y, wz));
+                    // the plate goes whole through its thickness
+                    if (p.stuff().solid()) {
+                        for (int k = 1; k < THICK && at(x + Break.wayX(a) * k, y + Break.wayY(a) * k, z + Break.wayZ(a) * k).solid(); k++) {
+                            take(wx + Break.wayX(a) * k, y + Break.wayY(a) * k, wz + Break.wayZ(a) * k, out);
+                        }
                     }
                     return;
                 }
             }
-            if (t <= 3) {
-                if (p.leaves() || hl < 1e-6) return;
-                while (height < 64 && y + height + 1 <= w.maxY - 1 && !w.air(wx, y + height + 1, wz)) height++;
-                if (height < SLENDER) return;
-            }
-            topple(wx, y, wz, p, pr, ex, ez, height, seed, out, first);
+            if (p.leaves() || hl < 1e-6 || !p.full()) return;
+            int height = 0;
+            while (height < 64 && y + height + 1 <= w.maxY - 1 && !w.air(wx, y + height + 1, wz)) height++;
+            if (height >= SLENDER) topple(wx, y, wz, p, load, ex, ez, height, out, first);
         }
 
-        /** Both ends of thickness row are sky-connected air (or breach). */
-        boolean ends(int wx, int y, int wz, long th) {
-            int axis = (int) (th >> 3 & 3), a = (int) (th >> 5 & 3), b = (int) (th >> 7 & 3);
-            int dx = axis == 0 ? 1 : 0, dy = axis == 1 ? 1 : 0, dz = axis == 2 ? 1 : 0;
-            return open(wx + dx * (a + 1), y + dy * (a + 1), wz + dz * (a + 1)) && open(wx - dx * (b + 1), y - dy * (b + 1), wz - dz * (b + 1));
+        /** Loads by {@link #GRAIN}-block cells of the world, so any chunk's solver takes the same for the same block. */
+        private final it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<WaveLoad> loads = new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
+        private long loadAt = Long.MIN_VALUE;
+        private WaveLoad loadLast;
+
+        WaveLoad load(int x, int y, int z) {
+            long at = BlockPos.asLong(x >> GRAIN, y >> GRAIN, z >> GRAIN);
+            if (at == loadAt && loadLast != null) return loadLast;
+            loadAt = at;
+            loadLast = loads.get(at);
+            if (loadLast == null) {
+                double half = (1 << GRAIN) / 2.0;
+                loads.put(at, loadLast = d.load(new Vec3((x >> GRAIN << GRAIN) + half, (y >> GRAIN << GRAIN) + half, (z >> GRAIN << GRAIN) + half)));
+            }
+            return loadLast;
+        }
+
+        /** What lies behind the plate the wave presses from {@code from}: nothing thin, a closed room, or the wave again. */
+        Behind behind(int wx, int y, int wz, Direction from) {
+            for (int k = 1; k < THICK; k++) {
+                int bx = wx - from.getStepX() * k, by = y - from.getStepY() * k, bz = wz - from.getStepZ() * k;
+                if (open(bx, by, bz)) return Behind.WAVE;
+                if (!isGone(bx, by, bz) && w.props(bx, by, bz).stuff().solid()) continue;
+                return Behind.ROOM;
+            }
+            return Behind.MASS;
+        }
+
+        /** Height of what stands in the wave here, m: how soon the reflected pressure clears. */
+        double rise(int wx, int y, int wz) {
+            return Math.max(1, topOr(wx, wz) - Math.max(yb, Math.min(y - 1, lowTop[wz * SIDE + wx])));
+        }
+
+        /** The block the strength law was asked about: {@link #SEEN} counts from it. */
+        private int atX, atZ;
+
+        /** Blocks as the strength law sees them, world positions: what is broken already is air. */
+        @Override
+        public Stuff at(int x, int y, int z) {
+            if (Math.abs(x - atX) > SEEN || Math.abs(z - atZ) > SEEN) return Stuff.UNKNOWN;
+            int wx = x - w.x0, wz = z - w.z0;
+            return isGone(wx, y, wz) ? Stuff.AIR : w.props(wx, y, wz).stuff();
         }
 
         /** Add position to fracture if breakable (liquid and unbreakable blocks inside element remain). */
         void take(int wx, int y, int wz, IntArrayList out) {
             if (!inside(wx, y, wz)) return;
             Props p = w.props(wx, y, wz);
-            if (breakable(p, wx, y, wz) && p.full()) out.add(idx(wx, y, wz));
+            if (breakable(p, wx, y, wz)) out.add(idx(wx, y, wz));
         }
 
         /**
@@ -635,14 +672,16 @@ record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees
          */
         boolean breakable(Props p, int wx, int y, int wz) {
             if (p.breakable()) return true;
-            return p.log() && p.response().kind() == BlockResponse.Kind.LOG && !(inside(wx, y, wz) && bit(trunk, idx(wx, y, wz)));
+            return p.log() && !p.fixed() && !(inside(wx, y, wz) && bit(trunk, idx(wx, y, wz)));
         }
 
         /**
          * Toppling: full-cube row from blast-facing face along axis away from epicenter (no thicker than {@link #MAX_TOPPLE}, sky
-         * both sides) and height {@code H} above position: entire row breaks when {@code H/t ≥} {@link #SLENDER} and pressure sufficient.
+         * both sides) and height {@code H} above position: the entire row breaks when {@code H/t ≥} {@link #SLENDER} and the wind
+         * bends it off ({@link WaveLoad#bendsOff}) or it is too tall to stand now that what braced it is gone ({@link WaveLoad#standsAlone}). The strength law sees a plate up to {@link #THICK} deep between its
+         * supports; a tower or a free wall as tall as it stands is this.
          */
-        void topple(int wx, int y, int wz, Props p, double pr, double ex, double ez, int height, int seed, IntArrayList out, boolean first) {
+        void topple(int wx, int y, int wz, Props p, WaveLoad load, double ex, double ez, int height, IntArrayList out, boolean first) {
             boolean alongX = Math.abs(ex) >= Math.abs(ez);
             int step = alongX ? (ex > 0 ? -1 : 1) : (ez > 0 ? -1 : 1);
             double cos = alongX ? Math.abs(ex) : Math.abs(ez);
@@ -666,7 +705,19 @@ record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees
                 while (b < most && full(alongX ? wx : wx - b - 1, y, alongX ? wz - b - 1 : wz)) b++;
                 if (a + b + 1 > most) return;
             }
-            if (!p.response().breaksAt(pr * cos * height / run / K[3], seed)) return;
+            // section of the row: M = f·t²/6, thickness and strength as the strength law adds them up
+            double thick = 0, strong = 0;
+            for (int i = 0; i < run; i++) {
+                Stuff s = w.props(alongX ? wx + step * i : wx, y, alongX ? wz : wz + step * i).stuff();
+                if (s.form() == Stuff.Form.FIRM) return;
+                thick += s.thickness();
+                strong += s.bend() * s.thickness();
+            }
+            double weak = 0.85 + 0.3 * RuinPlanner.hash(w.x0 + wx, y, w.z0 + wz, 23);
+            double stands = WaveLoad.standsAlone(thick) * weak;
+            boolean bends = load.bendsOff(height * Math.sqrt(cos), strong * thick / 6 * weak);
+            // what stood as tall before the wave stands on: only what lost its brace is too tall
+            if (!bends && (height < stands || stoodFree(wx, y, wz, fx, fz, bx, bz, height) >= stands)) return;
             for (int i = 0; i < run; i++) {
                 int ax = alongX ? wx + step * i : wx, az = alongX ? wz : wz + step * i;
                 if (w.has(ax, az)) take(ax, y, az, out);
@@ -675,17 +726,48 @@ record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees
 
         /**
          * Free height above position (at most {@code limit}): column blocks standing (not removed), with air or breach
-         * behind in column {@code bx, bz}. Floor or lintel behind ends lever arm.
+         * behind in column {@code bx, bz}. A floor or lintel behind braces it and ends the lever arm, unless the floor itself
+         * hangs on this column alone: its far edge, once the front is gone, is free.
          */
         int freeHeight(int wx, int y, int wz, int bx, int bz, int limit) {
             int k = 0;
             while (k < limit) {
                 int yy = y + k + 1;
                 if (isGone(wx, yy, wz) || w.air(wx, yy, wz)) break;
-                if (!isGone(bx, yy, bz) && !w.air(bx, yy, bz)) break;
+                if (!isGone(bx, yy, bz) && !w.air(bx, yy, bz) && braced(bx, yy, bz, Integer.signum(bx - wx), Integer.signum(bz - wz))) break;
                 k++;
             }
             return k;
+        }
+
+        /** Of its free height, how much was free before the wave took anything beside it: up to the first thing gone that held it. */
+        int stoodFree(int wx, int y, int wz, int fx, int fz, int bx, int bz, int height) {
+            int sx = Integer.signum(bz - fz), sz = Integer.signum(bx - fx), dx = Integer.signum(bx - fx), dz = Integer.signum(bz - fz);
+            for (int k = 0; k <= height; k++) {
+                int yy = y + k;
+                if (held(fx, yy, fz) || held(bx, yy, bz) || held(wx + sx, yy, wz + sz) || held(wx - sx, yy, wz - sz)) return k;
+                // a floor behind that hangs on the column now: something carried its far end
+                if (w.air(bx, yy, bz)) continue;
+                for (int j = 1; j <= SEEN && !w.air(bx + dx * j, yy, bz + dz * j); j++) if (held(bx + dx * j, yy, bz + dz * j)) return k;
+            }
+            return height;
+        }
+
+        /** Something that could hold its neighbour stood here, and the wave took it. */
+        private boolean held(int wx, int y, int wz) {
+            return isGone(wx, y, wz) && w.props(wx, y, wz).bearing();
+        }
+
+        /** Whether the floor from here on away from the column ends at anything but the open air. */
+        boolean braced(int wx, int y, int wz, int dx, int dz) {
+            for (int k = 1; k <= SEEN; k++) {
+                int x = wx + dx * k, z = wz + dz * k;
+                if (open(x, y, z)) return false;
+                if (w.air(x, y, z)) return true;
+                // the wall or pillar across the room carries it
+                if (!isGone(x, y - 1, z) && !w.air(x, y - 1, z)) return true;
+            }
+            return true;
         }
 
         /** Full cube in toppling row: includes liquid (no sky beyond water), excludes round-1 removals. */
@@ -693,41 +775,6 @@ record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees
             if (isGone(wx, y, wz)) return false;
             Props p = w.props(wx, y, wz);
             return p.full() || p.fluid();
-        }
-
-        /** Solid full cube for thickness: excludes liquid and round-1 removals. */
-        boolean solid(int wx, int y, int wz) {
-            return !isGone(wx, y, wz) && w.props(wx, y, wz).full();
-        }
-
-        /** Liquid (not removed): no pressure difference beyond it. */
-        boolean wet(int wx, int y, int wz) {
-            return inside(wx, y, wz) && !isGone(wx, y, wz) && w.props(wx, y, wz).fluid();
-        }
-
-        /**
-         * Element thickness through position: shortest axis-aligned solid-full-cube row (4 means mass). Axis with
-         * water at both ends excluded: wave cannot push through water on both sides (pond glass intact); aquarium
-         * glass with water only behind is thin: air-facing face receives pressure, fragile glass breaks.
-         * Packed: bits 0–2 thickness, 3–4 axis, 5–6 and 7–8 cube count in positive/negative axis directions.
-         */
-        long thickness(int wx, int y, int wz, Props self) {
-            if (!self.full()) return 1 | 1L << 3;
-            int best = 4, bestAxis = 0, bestA = 0, bestB = 0;
-            for (int axis = 0; axis < 3 && best > 1; axis++) {
-                int dx = axis == 0 ? 1 : 0, dy = axis == 1 ? 1 : 0, dz = axis == 2 ? 1 : 0;
-                int a = 0, b = 0;
-                while (a < 3 && solid(wx + dx * (a + 1), y + dy * (a + 1), wz + dz * (a + 1))) a++;
-                if (a >= 3) continue;
-                while (b < 3 && solid(wx - dx * (b + 1), y - dy * (b + 1), wz - dz * (b + 1))) b++;
-                if (b >= 3 || a + b + 1 >= best) continue;
-                if (wet(wx + dx * (a + 1), y + dy * (a + 1), wz + dz * (a + 1)) && wet(wx - dx * (b + 1), y - dy * (b + 1), wz - dz * (b + 1))) continue;
-                best = a + b + 1;
-                bestAxis = axis;
-                bestA = a;
-                bestB = b;
-            }
-            return best | (long) bestAxis << 3 | (long) bestA << 5 | (long) bestB << 7;
         }
 
         /** Air below column tops connected to sky through openings, at most {@link #SKY_DEPTH} deep. */

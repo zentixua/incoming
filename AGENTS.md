@@ -182,7 +182,7 @@ mod jar.
 ## `.claude/rules/` files
 - `tools.md` (paths, `tools/` scripts, CI); `rigs.md` (laptop jobs, GPU lease, isolation, multiplayer, full-pack
   client); `gametest.md` (GameTest, flight scenarios); `unit-tests.md`; `client-scenario.md` (client run pitfalls;
-  procedures in the `client-runs` skill, releases in the `release` skill); `trailer.md`.
+  the live sandbox in the `sandbox` skill, other client runs in `client-runs`, releases in the `release` skill); `trailer.md`.
 - `strike.md` (`strike/`, `target/`: orders, spec, launch, virtual flight, areas, hits, owner attribution);
   `progress.md` (advancements, statistics); `sides.md` (friend or foe, team mods); `entity.md` (`entity/`, `guidance/`:
   flight, autopilots, virtual projectile, client entity tracking); `work.md` (tick budget, bulk damage); `warhead.md`

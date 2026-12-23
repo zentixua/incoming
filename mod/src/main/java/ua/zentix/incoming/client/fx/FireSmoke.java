@@ -31,8 +31,6 @@ public final class FireSmoke {
     /** Explosion crater fuel ({@link #pool}); server sources also keyed by crater ID (state changes, {@link #fuel}). */
     private static final java.util.List<FireSmoke> POOLS = new java.util.ArrayList<>();
     private static final it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<FireSmoke> POOL_IDS = new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>();
-    /** Burning-crater fuel-fire cells: their fire belongs to crater fuel ({@link FireWatch} does not count it). */
-    static final FuelCells FUEL = new FuelCells();
 
     /**
      * Burning material: heat release and source area per unit source strength (one Minecraft-fire unit is one fire block), soot
@@ -156,7 +154,6 @@ public final class FireSmoke {
                 f.end = f.burn == null ? now : Math.min(now, f.start + f.burn.law().seconds());
                 it.remove();
                 if (f.burn != null) POOL_IDS.remove(f.burn.id, f);
-                columns();
             }
         }
     }
@@ -198,7 +195,6 @@ public final class FireSmoke {
             known.x = c.x;
             known.y = c.y;
             known.z = c.z;
-            columns();
             return null;
         }
         FuelBurn burn = new FuelBurn(id, law, cells.size(), cells, smothered);
@@ -209,8 +205,7 @@ public final class FireSmoke {
     /**
      * Crater fuel burns as Minecraft fire on cells (server, recordings before the fires library) under {@code burn}, with the law's heat
      * and fuel soot, age-based {@link FuelBurn#share} ({@code age} s already since impact): a client source
-     * above the burning cells' centroid; flame lights smoke and world. Cell fire is the blocks themselves; nuclear city fire
-     * ({@link FireWatch}) excludes them ({@link FuelCells}).
+     * above the burning cells' centroid; flame lights smoke and world. Cell fire is the blocks themselves.
      */
     static FireSmoke pool(ClientLevel level, FuelBurn burn, double age) {
         if (level != world) {
@@ -226,13 +221,7 @@ public final class FireSmoke {
         f.burn = burn;
         f.burn();
         POOLS.add(f);
-        columns();
         return f;
-    }
-
-    /** Rebuild fuel-cell index ({@link #FUEL}) from burning craters. */
-    private static void columns() {
-        FUEL.index(POOLS.stream().filter(f -> f.burn != null).map(f -> f.burn.live()).toList());
     }
 
     /** World change/replay seek: no sources . */
@@ -240,7 +229,6 @@ public final class FireSmoke {
         OIL_FIRES.clear();
         POOLS.clear();
         POOL_IDS.clear();
-        FUEL.clear();
         world = null;
     }
 

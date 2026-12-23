@@ -932,11 +932,22 @@ final class Sandbox {
         projectile = null;
         closest = Double.MAX_VALUE;
         // the crater and fires of a real blast stay in place, the rest — again on an untouched point
-        if (c.verb() != SandboxCommand.Verb.REAL && c.verb() != SandboxCommand.Verb.NUKE && c.verb() != SandboxCommand.Verb.SURFACE) site = HOME;
+        if (c.verb() != SandboxCommand.Verb.REAL && c.verb() != SandboxCommand.Verb.NUKE && c.verb() != SandboxCommand.Verb.SURFACE
+                && c.verb() != SandboxCommand.Verb.LAB) site = HOME;
         // frames before the effect's start — only where the start is known in advance (the front's arrival at the
         // houses)
         if (armed != null && armed.times.length > 0 && armed.times[0] < 0 && !c.near()) throw new IllegalArgumentException("frames before the effect's start — only for nuke … near");
         switch (c.verb()) {
+            case LAB -> {
+                SandboxLab.scene(c.args().getFirst());
+                sameAir(mc);
+                freshX += REAL_STEP;
+                site = HOME.add(freshX, 0, 0);
+                if (c.args().size() > 1) placeCamera();
+                else server(SandboxLab.eye(c.args().getFirst(), mc.player.getGameProfile().getName(), BlockPos.containing(site)));
+                paved = -1;
+                pending = Pending.SITE;
+            }
             case ICBM -> {
                 placeCamera();
                 Vec3 pad = new Vec3(site.x, GROUND + 1, site.z);
@@ -1383,6 +1394,17 @@ final class Sandbox {
         BlockPos s = BlockPos.containing(site);
         if (mc.player.position().distanceTo(site) < mc.options.getEffectiveRenderDistance() * 16 - 32 && !loaded(mc, s)) return;
         SandboxCommand c = pendingCmd;
+        if (c.verb() == SandboxCommand.Verb.LAB) {
+            if (paved < 0) {
+                paved = tick;
+                onServer(false, server -> SandboxLab.scene(c.args().getFirst()).build(server.overworld(), s));
+            } else if (tick - paved >= 40 && mc.levelRenderer.hasRenderedAllSections()) {
+                paved = -1;
+                pending = Pending.SERVER;
+                onServer(true, server -> SandboxLab.scene(c.args().getFirst()).start(server.overworld(), s));
+            }
+            return;
+        }
         if (airReal && c.verb() == SandboxCommand.Verb.REAL && airSetFor != pendingSince) {
             // {@code air … real}: the server strike in the same air in every run and on every branch (seek and
             // late-join takes compare with a live take of another run)

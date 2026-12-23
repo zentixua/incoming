@@ -40,6 +40,20 @@ class FireTest {
         assertEquals(0, y.burning(), "it must not start again by itself");
     }
 
+    /** A wind may blow out some and leave others; what it leaves burns on. */
+    @Test
+    void oneIsBlownOutAndItsNeighbourBurnsOn() {
+        Yard y = new Yard().put(0, 0, 0, Stuff.LOG).put(9, 0, 0, Stuff.LOG);
+        y.start(7);
+        y.fire.light(0, 0, 0, 0);
+        y.fire.light(9, 0, 0, 0);
+        y.fire.out(0, 0, 0);
+        assertEquals(Cell.Stage.WHOLE, y.fire.at(0, 0, 0).stage());
+        assertEquals(Cell.Stage.BURNS, y.fire.at(9, 0, 0).stage());
+        y.fire.step(Yard.STEP);
+        assertEquals(1, y.burning());
+    }
+
     @Test
     void theStepChangesLittle() {
         double[] out = new double[2];

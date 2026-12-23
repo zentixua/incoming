@@ -26,10 +26,9 @@ Ground fallout and fields: `fallout.md`. Design and deviations: `docs/DESIGN-nuk
 - `Detonation.STREAM_CODEC` is frozen (3.1.0): new fields go in `CODEC` (`optionalFieldOf`) and at the end of each
   detonation packet (`NukeDetonation`, `NukeSync`). `Detonation.dayTime` is unread, kept for formats.
 - Settings at burst ride the packet (absent = yes): `Detonation.fires` (`nuclear.fires`, `fires_per_detonation` > 0) off
-  = no fire zone, haze, storm or roar. `Detonation.blockFire` (`doFireTick` at burst, saved `block_fire`) is the one
-  source for server and client: off, the counter ignites nothing (`ScarQueue.budget`); LOD copies take
-  `RuinContext.blockFires(d)` (front copies built under another rule drop at `FrontLods.handOff` and follow `FarLods`);
-  `NukeAfter.realFire` still draws the model storm. Plans carry fire, writes decide. GameTests
+  = no fire zone, haze, storm or roar. `Detonation.blockFire` (`doFireTick` at burst, saved `block_fire`; the rule switched off later puts live fires out and the smoke near the player ends) is the one
+  source for server and client: off, the counter ignites nothing (`ScarQueue.budget`);
+  `NukeAfter.realFire` still draws the model storm. Plans carry what catches, writes decide; LOD copies show no fire. GameTests
   `nuke_flash_firetick_off`/`_on`, `DetonationBlockFireTest`, `NukeAfterBlockFireTest`.
 - Black rain is the smoke parcels' rain-out (`BlackRainModel`, onset on clock M; `BlackRainDepositSeamTest`; falls only
   under the drawn haze, `blackRainFallsOnlyUnderTheHaze`); needs fires and `Detonation.rain` (old saves read on,

@@ -65,11 +65,6 @@ public final class NuclearWorld {
     private record GroundHold(int detonation, ChunkPos centre, int radius, Runnable release) {}
     private final List<GroundHold> groundHolds = new ArrayList<>();
     private long lastFrontNanos, lastPulseNanos, lastScorchNanos, lastCraterNanos, lastScarNanos, lastPrepNanos, lastFalloutNanos, lastSettleNanos;
-    /**
-     * Chunks loaded since with flash-layer fire from forgotten detonation (no ruins coming): schedule fire ticks on world tick
-     * ({@link FlashScorch#burnOut}; no ticks scheduled during chunk load).
-     */
-    private final it.unimi.dsi.fastutil.longs.LongOpenHashSet unburnt = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
     /** Unfinished saved craters resumed (after world load). */
     private boolean restored;
     /** World game time of last slow-tick log. */
@@ -490,14 +485,10 @@ public final class NuclearWorld {
         for (Detonation d : events.past()) scars.offer(chunk, d);
         for (Detonation d : events.detonations()) scars.offer(chunk, d);
         for (NuclearEvents.Cleared c : events.cleared()) if (ScarQueue.reached(chunk.getPos(), c)) scars.offer(chunk, c.detonation());
-        // flash-layer fire waits for ruins without ticking: forgotten detonation means no ruins, time for fire to burn
-        if (FlashScorch.forgotten(chunk, events)) unburnt.add(chunk.getPos().toLong());
     }
 
     public void onChunkUnload(ServerLevel level, LevelChunk chunk) {
         scars.drop(level, chunk.getPos());
-        // layer mark saved with chunk: reevaluate next load
-        unburnt.remove(chunk.getPos().toLong());
         // unloaded chunk's background plans: snapshots differ from chunk that will reload
         for (RuinContext ctx : ruins.values()) ctx.forget(chunk.getPos().toLong());
         prep.forget(chunk.getPos().toLong());
@@ -560,8 +551,6 @@ public final class NuclearWorld {
             LevelChunk chunk = NuclearTickets.inMemory(level, holder.getPos().toLong());
             if (chunk == null) continue;
             for (NuclearEvents.Cleared c : events.cleared()) if (ScarQueue.reached(chunk.getPos(), c)) scars.offer(chunk, c.detonation());
-            // flash-layer fire beyond the reach gets no ruins: it burns out as ordinary fire
-            if (FlashScorch.forgotten(chunk, events)) unburnt.add(chunk.getPos().toLong());
         }
     }
 
@@ -603,7 +592,6 @@ public final class NuclearWorld {
         shadows.clear();
         scorches.forEach(FlashScorch::cancel);
         scorches.clear();
-        unburnt.clear();
         craters.forEach(c -> c.release(level));
         craters.clear();
         mobFallout.clear();
@@ -645,21 +633,6 @@ public final class NuclearWorld {
         flash.run();
         at[6] = System.nanoTime();
         return at;
-    }
-
-    /** Let forgotten detonations' flash-layer fire burn (chunks no longer fully loaded wait for next tick). */
-    private void burnOut(ServerLevel level) {
-        for (var it = unburnt.longIterator(); it.hasNext(); ) {
-            long key = it.nextLong();
-            LevelChunk chunk = level.getChunkSource().getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key));
-            if (chunk == null) continue;
-            it.remove();
-            try {
-                FlashScorch.burnOut(level, chunk);
-            } catch (RuntimeException e) {
-                Incoming.LOG.error("Flash scorch: fires of chunk {} could not be scheduled", new ChunkPos(key), e);
-            }
-        }
     }
 
     /** @param clock server-tick budget, shared across dimensions (already started) */
@@ -736,7 +709,6 @@ public final class NuclearWorld {
         lastCraterNanos = at[4] - at[3];
         lastScarNanos = at[1] - at[0] + at[3] - at[2] + at[5] - at[4];
         long urgentNanos = at[2] - at[1];
-        if (!unburnt.isEmpty()) burnOut(level);
         long prepStart = System.nanoTime();
         lastScorchNanos = prepStart - at[5] + urgentNanos;
         // prebuilt ruins use remaining budget: already traveling wave matters more
