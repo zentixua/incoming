@@ -1,0 +1,41 @@
+package ua.zentix.destruction.client;
+
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import ua.zentix.base.Base;
+import ua.zentix.base.api.Running;
+import ua.zentix.destruction.game.FallPackets;
+
+/** Entry of the part's client half. */
+@Mod(value = Base.ID, dist = Dist.CLIENT)
+public final class DestructionClient {
+    private static final FallsShown SHOWN = new FallsShown();
+
+    public DestructionClient() {
+        FallPackets.client = SHOWN::told;
+        Running.watch(FallPackets.FALL, new Running.Watcher<>() {
+            @Override
+            public void began(Running.Shown<FallPackets.Whole> event) {
+                SHOWN.began(event);
+            }
+
+            @Override
+            public void ended(Running.Shown<FallPackets.Whole> event) {
+                SHOWN.ended(event);
+            }
+        });
+        var bus = NeoForge.EVENT_BUS;
+        bus.addListener((RenderFrameEvent.Pre e) -> SHOWN.frame());
+        bus.addListener((RenderLevelStageEvent e) -> {
+            if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) SHOWN.draw(e.getCamera().getPosition(), e.getFrustum());
+        });
+    }
+
+    /** For the lab: falls on the screen, faces drawn in the last frame, ns it took. */
+    public static FallsShown shown() {
+        return SHOWN;
+    }
+}

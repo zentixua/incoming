@@ -22,4 +22,5 @@ Who does what, imports, shared types and calls: `docs/design/modules.md`. The en
 - Runs without Incoming, on `mod/effects/src/lab`: `./gradlew runPartsTest` (dedicated server with GameTests: also catches server code that touches client classes), `runPartsClient`;
   `tools/parts_shots.sh <scene> [seconds,…]` plays a `LabScene` in a flat world and photographs it (a part adds its scenes to `LabScene.ALL`). A run has a name of its own: an unqualified task runs in every project that has it.
 - Unit tests of a part: `mod/effects/src/test`.
+- Destruction's physics library (Jolt) lies in the jar as data and runs in a class loader of its own (`run/Physics.java`): never `jarJar` it. Only `destruction/jolt` may name its classes.
 - World state of the base lives in level attachments and objects tied to the level, never statics. `ua.zentix.base.inside` is nobody's to import: parts use `api`.

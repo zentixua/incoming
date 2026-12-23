@@ -1,0 +1,702 @@
+package ua.zentix.destruction.run;
+
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.SplittableRandom;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Fall;
+import ua.zentix.destruction.law.Frame;
+import ua.zentix.destruction.law.Stuff;
+
+/**
+ * One running event over one place, from the first block knocked out to the last piece at rest; further events in the same place join it.
+ * {@link #remove} while the front passes: pieces fly at once. {@link #close} after it: {@link Frame} finds what lost its support, that
+ * falls as whole pieces, a piece breaks by the blow it takes, the blow and the rubble load what is below. {@link #step} runs 1/60 s.
+ * What changed for the world lies in the public lists; the caller empties them ({@link #taken}).
+ */
+public final class Collapse {
+    public static final float DT = 1 / 60f;
+    /** Gravity of the falls, blocks/s²: 9.81 and a little, a fall looks slow on blocks (presentation). */
+    static final float G = 11.3f;
+    /** What it takes to grind a block to bits, J/kg: as a fall of some eight metres (est.). */
+    private static final float CRUSH = 80;
+    /** Steps of the frame: every third of ours. */
+    private static final int LOOKS = 3;
+    /** A piece above this many blocks is a big one: the struck part breaks off it, the rest goes on. */
+    private static final int BIG = 120;
+
+    /** A block that went to rest: its number, the cell, and how it lay the moment before, for the last quarter of a second of the way. */
+    public record Rest(int block, int x, int y, int z, float fx, float fy, float fz, Quaternionf turn) {}
+    /** A block ground to bits: its number, place and speed. */
+    public record Crumb(int block, float x, float y, float z, float vx, float vy, float vz) {}
+    /** A blow: the place, a block that took it, and the energy, J, that went into breaking and not into motion. Dust and noise follow from it. */
+    public record Blow(float x, float y, float z, int block, float joules) {}
+
+    /** Origin of all places of pieces: float is not enough far from the middle of the world. */
+    public final int x0, y0, z0;
+    /** Every block that ever left its place, by number: what it is and where it stood. */
+    public int count;
+    public Stuff[] stuff = new Stuff[256];
+    public int[] fromX = new int[256], fromY = new int[256], fromZ = new int[256];
+
+    public final List<Piece> pieces = new ArrayList<>();
+    /** Since the last {@link #taken}: numbers of blocks that left their cells; at rest; bits; blows; pieces born and gone. */
+    public final IntArrayList left = new IntArrayList();
+    public final List<Rest> rests = new ArrayList<>();
+    public final List<Crumb> crumbs = new ArrayList<>();
+    public final List<Blow> blows = new ArrayList<>();
+    public final List<Piece> born = new ArrayList<>(), gone = new ArrayList<>();
+    public float time;
+    /** What lost its support falls; if not, only what is knocked out goes. */
+    public boolean falls = true;
+    /** For the bench: time spent on the frame, the physics, the pieces, ns. */
+    public long nsFrame, nsPhysics, nsPieces;
+
+    private static final int EMPTY = -1;
+    private final Cells before;
+    /** Cells that changed: EMPTY or number of the block that lies there now. */
+    private final Long2IntOpenHashMap now = new Long2IntOpenHashMap();
+    /** Knocked out since the last close: the frame still has to see them standing. */
+    private final Long2ObjectOpenHashMap<Stuff> pending = new Long2ObjectOpenHashMap<>();
+    private final IntArrayList px = new IntArrayList(), py = new IntArrayList(), pz = new IntArrayList();
+    private final IntArrayList rubble = new IntArrayList();
+    /** At rest since the last {@link #taken}: they stay so till then, or the lists would tell a rest and a new fall in one breath. */
+    private final IntOpenHashSet fresh = new IntOpenHashSet();
+    /** Where each lying block is, by number. */
+    private int[] liesX = new int[256], liesY = new int[256], liesZ = new int[256];
+    private Frame frame;
+    private final Motion solids;
+    private final SplittableRandom rnd;
+    private final int reach, most;
+    /** Pieces of the step not looked at yet: they are out of the list and still in the physics. */
+    private int waiting;
+    private int open, steps, ids;
+    private float opened;
+
+    /**
+     * {@code before}: the blocks as they stand, a snapshot; {@code reach}: how far sideways a building is looked at;
+     * {@code most}: pieces at once, above it breaks give fewer and larger ones.
+     */
+    public Collapse(Cells before, int x0, int y0, int z0, int reach, int most, long seed) {
+        this.before = before;
+        this.x0 = x0;
+        this.y0 = y0;
+        this.z0 = z0;
+        this.reach = reach;
+        this.most = most;
+        rnd = new SplittableRandom(seed);
+        now.defaultReturnValue(-2);
+        solids = Physics.make((x, y, z) -> at(x + x0, y + y0, z + z0).solid(), G, most);
+    }
+
+    // ---- blocks as they are now ----
+
+    private static long key(int x, int y, int z) {
+        return (long) (x & 0x3FFFFFF) << 38 | (long) (z & 0x3FFFFFF) << 12 | y & 0xFFF;
+    }
+
+    /** What stands or lies in the cell now. */
+    public Stuff at(int x, int y, int z) {
+        int k = now.get(key(x, y, z));
+        return k == -2 ? before.at(x, y, z) : k == EMPTY ? Stuff.AIR : stuff[k];
+    }
+
+    private boolean full(float x, float y, float z) {
+        return at(floor(x) + x0, floor(y) + y0, floor(z) + z0).solid();
+    }
+
+    private static int floor(float v) {
+        return (int) Math.floor(v);
+    }
+
+    /** Takes the block out of its cell and gives its number. */
+    private int leave(int x, int y, int z, Stuff s) {
+        long k = key(x, y, z);
+        int old = now.put(k, EMPTY);
+        solids.changed(x - x0, y - y0, z - z0);
+        if (old >= 0) {
+            rubble.rem(old);
+            left.add(old);
+            if (frame != null) carry(x, y, z, -stuff[old].hold().weight());
+            return old;
+        }
+        if (count == stuff.length) {
+            int n = count * 2;
+            stuff = Arrays.copyOf(stuff, n);
+            fromX = Arrays.copyOf(fromX, n);
+            fromY = Arrays.copyOf(fromY, n);
+            fromZ = Arrays.copyOf(fromZ, n);
+            liesX = Arrays.copyOf(liesX, n);
+            liesY = Arrays.copyOf(liesY, n);
+            liesZ = Arrays.copyOf(liesZ, n);
+        }
+        stuff[count] = s;
+        fromX[count] = liesX[count] = x;
+        fromY[count] = liesY[count] = y;
+        fromZ[count] = liesZ[count] = z;
+        left.add(count);
+        return count++;
+    }
+
+    /** Cell a block of {@link #left} stood in when it left. */
+    public int cellX(int block) {
+        return liesX[block];
+    }
+
+    public int cellY(int block) {
+        return liesY[block];
+    }
+
+    public int cellZ(int block) {
+        return liesZ[block];
+    }
+
+    /** The first standing block under a pile bears it. */
+    private void carry(int x, int y, int z, double weight) {
+        for (int down = 1; down < 24; down++) {
+            int i = frame.at(x, y - down, z);
+            if (i >= 0) {
+                frame.rest(i, weight);
+                return;
+            }
+            if (!at(x, y - down, z).solid()) return;
+        }
+    }
+
+    // ---- calls ----
+
+    /** An event begins: until it closes nothing loses its support. */
+    public void open() {
+        open++;
+        opened = time;
+    }
+
+    /** The front has passed. */
+    public void close() {
+        if (open > 0 && --open == 0) look();
+    }
+
+    /** Still something to do. */
+    public boolean active() {
+        return open > 0 || !pieces.isEmpty() || frame != null && !frame.quiet();
+    }
+
+    /** Knocks a block out with a speed, m/s; {@code crushed}: only bits of it are left. False if nothing solid is there. */
+    public boolean remove(int x, int y, int z, float vx, float vy, float vz, boolean crushed) {
+        Stuff s = at(x, y, z);
+        if (s.form() == Stuff.Form.VOID || s.form() == Stuff.Form.FIRM) return false;
+        long k = key(x, y, z);
+        if (now.get(k) < 0) pending.putIfAbsent(k, s);
+        int b = leave(x, y, z, s);
+        px.add(x);
+        py.add(y);
+        pz.add(z);
+        Vector3f c = new Vector3f(x - x0 + .5f, y - y0 + .5f, z - z0 + .5f);
+        if (crushed) blows.add(new Blow(c.x, c.y, c.z, b, (float) s.mass() * CRUSH));
+        if (crushed || !s.solid() || s.form() == Stuff.Form.PANE || rnd.nextDouble() > flies(s)) crumbs.add(new Crumb(b, c.x, c.y, c.z, vx, vy, vz));
+        else {
+            Vector3f spin = new Vector3f(rnd.nextFloat() * 8 - 4, rnd.nextFloat() * 8 - 4, rnd.nextFloat() * 8 - 4);
+            piece(0, new int[]{b}, new int[1], new int[1], new int[1], new int[]{0}, 1, c, 0, 0, 0, new Quaternionf(), new Vector3f(vx, vy, vz), spin);
+        }
+        return true;
+    }
+
+    /** Share of blocks knocked out that fly whole: fewer when there are many pieces already. */
+    private double flies(Stuff s) {
+        return Math.min(1, s.rubble() * 1.2) * Math.min(1, Math.max(.1, 1.5 - 1.5 * pieces.size() / most));
+    }
+
+    /** Heat or water: share of strength left; 0: gone without a piece. */
+    public void weakened(int x, int y, int z, float share) {
+        if (share <= 0) {
+            remove(x, y, z, 0, 0, 0, true);
+            if (open == 0) look();
+            return;
+        }
+        // what lies loose holds nothing
+        if (now.get(key(x, y, z)) >= 0) return;
+        if (frame == null || frame.at(x, y, z) < 0) {
+            px.add(x);
+            py.add(y);
+            pz.add(z);
+            look();
+        }
+        if (frame != null) frame.weaken(x, y, z, share);
+    }
+
+    /** Looks at the building as it stood before the blocks went, then takes them out. */
+    private void look() {
+        if (px.isEmpty()) return;
+        if (!falls) {
+            px.clear();
+            py.clear();
+            pz.clear();
+            pending.clear();
+            return;
+        }
+        boolean known = frame != null;
+        for (int i = 0; known && i < px.size(); i++) {
+            int x = px.getInt(i), y = py.getInt(i), z = pz.getInt(i);
+            known = frame.at(x, y, z) >= 0 || !pending.containsKey(key(x, y, z)) && !at(x, y, z).solid();
+        }
+        if (!known) {
+            Frame old = frame;
+            int n = px.size(), m = old == null ? 0 : old.n;
+            int[] sx = Arrays.copyOf(px.elements(), n + m), sy = Arrays.copyOf(py.elements(), n + m), sz = Arrays.copyOf(pz.elements(), n + m);
+            int c = n;
+            for (int i = 0; i < m; i++) if (old.touched(i)) {
+                sx[c] = old.x[i];
+                sy[c] = old.y[i];
+                sz[c++] = old.z[i];
+            }
+            frame = Frame.around((x, y, z) -> {
+                Stuff s = pending.get(key(x, y, z));
+                return s != null ? s : at(x, y, z);
+            }, sx, sy, sz, c, reach);
+            if (old != null) frame.inherit(old);
+            // rubble that the frame counts as a part now is no loose rubble any more
+            for (int i = rubble.size() - 1; i >= 0; i--) {
+                int b = rubble.getInt(i);
+                if (frame.at(liesX[b], liesY[b], liesZ[b]) >= 0) rubble.removeInt(i);
+            }
+        }
+        for (int i = 0; i < px.size(); i++) {
+            int x = px.getInt(i), y = py.getInt(i), z = pz.getInt(i);
+            // a place only weakened is a place to look at, not a block gone
+            if (!at(x, y, z).solid()) frame.remove(x, y, z);
+        }
+        px.clear();
+        py.clear();
+        pz.clear();
+        pending.clear();
+    }
+
+    /** Empties the lists of changes. */
+    public void taken() {
+        left.clear();
+        rests.clear();
+        fresh.clear();
+        crumbs.clear();
+        blows.clear();
+        born.clear();
+        gone.clear();
+    }
+
+    /** Frees the native side; the event is over. */
+    public void free() {
+        for (Piece p : pieces) solids.remove(p);
+        pieces.clear();
+        solids.close();
+    }
+
+    // ---- pieces ----
+
+    /**
+     * Makes a piece of the {@code n} entries {@code pick} of the given blocks. {@code place}: where the lattice point (ox, oy, oz) is now.
+     */
+    private void piece(int parent, int[] block, int[] lx, int[] ly, int[] lz, int[] pick, int n, Vector3f place, float ox, float oy, float oz,
+                        Quaternionf turn, Vector3f speed, Vector3f spin) {
+        int[] b = new int[n], x = new int[n], y = new int[n], z = new int[n];
+        double w = 0, mx = 0, my = 0, mz = 0, kg = 0;
+        for (int i = 0; i < n; i++) {
+            int k = pick[i];
+            b[i] = block[k];
+            x[i] = lx[k];
+            y[i] = ly[k];
+            z[i] = lz[k];
+            double m = Math.max(.05, stuff[b[i]].hold().weight());
+            kg += stuff[b[i]].mass();
+            w += m;
+            mx += m * x[i];
+            my += m * y[i];
+            mz += m * z[i];
+        }
+        float cx = (float) (mx / w), cy = (float) (my / w), cz = (float) (mz / w), far = 0;
+        for (int i = 0; i < n; i++) far = Math.max(far, (x[i] - cx) * (x[i] - cx) + (y[i] - cy) * (y[i] - cy) + (z[i] - cz) * (z[i] - cz));
+        // more than the physics has room for: small ones go to bits at once
+        if (pieces.size() + waiting > (n <= 12 ? 2 : 3) * most) {
+            Vector3f c = new Vector3f();
+            for (int i = 0; i < n; i++) {
+                turn.transform(c.set(x[i] - ox, y[i] - oy, z[i] - oz)).add(place);
+                crumbs.add(new Crumb(b[i], c.x, c.y, c.z, speed.x, speed.y, speed.z));
+            }
+            return;
+        }
+        Piece p = new Piece(++ids, parent, b, x, y, z, cx, cy, cz, (float) w, (float) Math.sqrt(far), time);
+        p.kg = (float) kg;
+        p.turn.set(turn);
+        turn.transform(p.at.set(cx - ox, cy - oy, cz - oz)).add(place);
+        p.speed.set(speed);
+        p.spin.set(spin);
+        p.speedWas.set(speed);
+        p.spinWas.set(spin);
+        p.bornAt.set(p.at);
+        p.bornTurn.set(p.turn);
+        p.bornSpeed.set(speed);
+        p.bornSpin.set(spin);
+        solids.add(p);
+        pieces.add(p);
+        born.add(p);
+    }
+
+    /** A part of a piece goes on with the piece's own movement at that place. */
+    private void part(Piece of, int[] pick, int n, float slow, float jitter) {
+        double w = 0, mx = 0, my = 0, mz = 0;
+        for (int i = 0; i < n; i++) {
+            double m = Math.max(.05, stuff[of.block[pick[i]]].hold().weight());
+            w += m;
+            mx += m * of.lx[pick[i]];
+            my += m * of.ly[pick[i]];
+            mz += m * of.lz[pick[i]];
+        }
+        Vector3f arm = of.turn.transform(new Vector3f((float) (mx / w) - of.cx, (float) (my / w) - of.cy, (float) (mz / w) - of.cz));
+        Vector3f speed = new Vector3f(of.spin).cross(arm).add(of.speed).mul(slow).add(shake(jitter), 0, shake(jitter));
+        Vector3f spin = new Vector3f(of.spin).add(shake(jitter), shake(jitter) * .7f, shake(jitter));
+        piece(of.id, of.block, of.lx, of.ly, of.lz, pick, n, of.at, of.cx, of.cy, of.cz, of.turn, speed, spin);
+    }
+
+    private float shake(float j) {
+        return j == 0 ? 0 : (rnd.nextFloat() - .5f) * j;
+    }
+
+    private void drop(Piece p) {
+        solids.remove(p);
+        gone.add(p);
+    }
+
+    // ---- what the frame lets go ----
+
+    private void fallen(Frame.Loose l) {
+        int n = l.nodes().length;
+        int[] b = new int[n], x = new int[n], y = new int[n], z = new int[n], all = new int[n];
+        int low = Integer.MAX_VALUE, c = 0;
+        for (int i : l.nodes()) {
+            Stuff s = frame.stuff[i];
+            int k = leave(frame.x[i], frame.y[i], frame.z[i], s);
+            if (!s.solid() || s.form() == Stuff.Form.PANE) {
+                crumbs.add(new Crumb(k, frame.x[i] - x0 + .5f, frame.y[i] - y0 + .5f, frame.z[i] - z0 + .5f, 0, 0, 0));
+                continue;
+            }
+            b[c] = k;
+            x[c] = frame.x[i] - x0;
+            y[c] = frame.y[i] - y0;
+            z[c] = frame.z[i] - z0;
+            low = Math.min(low, y[c]);
+            all[c] = c++;
+        }
+        if (c == 0) return;
+        Vector3f lie = new Vector3f(shake(.04f), 0, shake(.04f)), half = new Vector3f(.5f, .5f, .5f);
+        Groups parts = new Groups(x, y, z, all, c);
+        if (c > 2500) parts.shatter(c / 1200, rnd);
+        parts.connect();
+        for (int g = 0; g < parts.count; g++) {
+            int[] pick = parts.of(g);
+            Vector3f speed = new Vector3f(0, -.2f, 0), spin = lie;
+            if (l.tipX() != 0 || l.tipZ() != 0) {
+                float w = .16f, my = 0;
+                for (int k : pick) my += y[k];
+                spin = new Vector3f((float) l.tipZ() * w, 0, (float) -l.tipX() * w);
+                speed = new Vector3f((float) l.tipX(), 0, (float) l.tipZ()).mul(w * (my / pick.length - low));
+            }
+            piece(0, b, x, y, z, pick, pick.length, half, 0, 0, 0, new Quaternionf(), speed, spin);
+        }
+    }
+
+    // ---- a step ----
+
+    public void step() {
+        time += DT;
+        steps++;
+        long t0 = System.nanoTime();
+        // a caller that forgot to close must not hold a house in the air
+        if (open > 0 && time - opened > 1) {
+            open = 0;
+            late = true;
+            look();
+        }
+        if (open == 0 && frame != null && steps % LOOKS == 0 && frame.step(LOOKS * DT)) {
+            for (int i : frame.crushed) {
+                int k = leave(frame.x[i], frame.y[i], frame.z[i], frame.stuff[i]);
+                crumbs.add(new Crumb(k, frame.x[i] - x0 + .5f, frame.y[i] - y0 + .5f, frame.z[i] - z0 + .5f, 0, 0, 0));
+            }
+            frame.crushed.clear();
+            for (Frame.Loose l : frame.loose) fallen(l);
+            frame.loose.clear();
+        }
+        if (steps % 6 == 0) slip();
+        long t1 = System.nanoTime();
+        nsFrame += t1 - t0;
+        if (pieces.isEmpty()) return;
+        for (Piece p : pieces) {
+            p.speedWas.set(p.speed);
+            p.spinWas.set(p.spin);
+            solids.near(p.at.x, p.at.y, p.at.z, p.radius + 1.2f + p.speed.length() * DT);
+        }
+        solids.step(DT);
+        long t2 = System.nanoTime();
+        nsPhysics += t2 - t1;
+        List<Piece> was = new ArrayList<>(pieces);
+        pieces.clear();
+        waiting = was.size();
+        for (Piece p : was) {
+            waiting--;
+            if (!lives(p)) drop(p);
+            else pieces.add(p);
+        }
+        nsPieces += System.nanoTime() - t2;
+    }
+
+    /** The last event was left open and closed by itself; for the log. */
+    public boolean late;
+
+    /** Rubble with nothing under it falls on. */
+    private void slip() {
+        for (int i = rubble.size() - 1; i >= 0; i--) {
+            int b = rubble.getInt(i), x = liesX[b], y = liesY[b], z = liesZ[b];
+            if (fresh.contains(b) || at(x, y - 1, z).solid()) continue;
+            leave(x, y, z, stuff[b]);
+            piece(0, new int[]{b}, new int[1], new int[1], new int[1], new int[]{0}, 1, new Vector3f(x - x0 + .5f, y - y0 + .5f, z - z0 + .5f), 0, 0, 0, new Quaternionf(),
+                    new Vector3f(), new Vector3f());
+        }
+    }
+
+    /** Follows the piece after a step; false: it broke or came to rest. */
+    private boolean lives(Piece p) {
+        solids.read(p);
+        int s = p.size();
+        if (p.at.y < -400) return false;
+        // the blow: change of speed beyond gravity, at the middle and at the rim
+        Vector3f d = new Vector3f(p.speed).sub(p.speedWas).add(0, G * DT, 0);
+        float blow = d.length();
+        if (s <= BIG) blow += .5f * p.radius * d.set(p.spin).sub(p.spinWas).length();
+        if (blow > .05f) press(p, blow);
+        float lost = p.kg * (p.speedWas.lengthSquared() - p.speed.lengthSquared()) / 2;
+        if (blow > 1 && lost > 500) struck(p, lost);
+        boolean young = time - p.born <= .12f;
+        if (!young && s > 1 && blow > .6f + .6f / (float) Math.sqrt(s)) {
+            if (s > BIG) chip(p);
+            else shatter(p, s > 40 ? 14 : s > 8 ? 4 : 1, s > 40 ? .95f : .8f);
+            return false;
+        }
+        if (s > BIG && !young && (steps + p.id) % 6 == 0 && crushes(p)) {
+            chip(p);
+            return false;
+        }
+        float moves = p.speed.length() + .5f * p.spin.length();
+        p.still = moves < .6f ? p.still + 1 : Math.max(0, p.still - 1);
+        if (p.still <= (s > 40 ? 90 : 18) && !(time - p.born > 5 && moves < 2 && s <= 40)) return true;
+        if (s > 12) shatter(p, 5, .85f);
+        else settle(p);
+        return false;
+    }
+
+    /** Energy a piece lost in a step, at the low ones of its blocks. */
+    private void struck(Piece p, float joules) {
+        int s = p.size(), n = Math.min(12, 1 + s / 12);
+        Vector3f c = new Vector3f(), d = new Vector3f();
+        for (int i = 0; i < n; i++) {
+            int k = rnd.nextInt(s), o = rnd.nextInt(s);
+            if (p.centre(o, d).y < p.centre(k, c).y) {
+                k = o;
+                c.set(d);
+            }
+            blows.add(new Blow(c.x, c.y, c.z, p.block[k], joules / n));
+        }
+    }
+
+    /** Fewer and larger pieces when there are too many. */
+    private float size(float wanted) {
+        float crowd = pieces.size() / (float) most;
+        return crowd < .5f ? wanted : wanted * (1 + 6 * (crowd - .5f));
+    }
+
+    private void shatter(Piece p, int size, float keep) {
+        int[] all = new int[p.size()];
+        for (int i = 0; i < all.length; i++) all[i] = i;
+        bits(p, all, all.length, size, keep, 1, .8f);
+    }
+
+    /** Breaks the picked blocks of a piece into parts of about {@code size}; {@code keep}: share that stays whole. */
+    private void bits(Piece p, int[] pick, int n, float size, float keep, float slow, float jitter) {
+        Vector3f c = new Vector3f();
+        int m = 0;
+        for (int i = 0; i < n; i++) {
+            int k = pick[i];
+            if (rnd.nextFloat() <= keep) {
+                pick[m++] = k;
+                continue;
+            }
+            p.centre(k, c);
+            blows.add(new Blow(c.x, c.y, c.z, p.block[k], (float) stuff[p.block[k]].mass() * p.speedWas.lengthSquared() / 2));
+            crumbs.add(new Crumb(p.block[k], c.x, c.y, c.z, p.speed.x * .5f, p.speed.y * .3f, p.speed.z * .5f));
+        }
+        if (m == 0) return;
+        Groups g = new Groups(p.lx, p.ly, p.lz, pick, m);
+        g.shatter(Math.round(m / size(size)), rnd);
+        g.connect();
+        for (int i = 0; i < g.count; i++) {
+            int[] q = g.of(i);
+            part(p, q, q.length, slow, jitter);
+        }
+    }
+
+    /** A big piece: the struck part breaks as deep as it came in fast, the rest stays one piece. */
+    private void chip(Piece p) {
+        int n = p.size(), hits = 0;
+        float[] hit = new float[256];
+        Vector3f c = new Vector3f(), tmp = new Vector3f(), lowest = new Vector3f(0, 1e9f, 0);
+        for (int k = 0; k < n; k++) {
+            p.centre(k, c);
+            if (c.y < lowest.y) lowest.set(c);
+            boolean under = full(c.x, c.y - .9f, c.z);
+            if (!under && !full(c.x + .8f, c.y, c.z) && !full(c.x - .8f, c.y, c.z) && !full(c.x, c.y, c.z + .8f) && !full(c.x, c.y, c.z - .8f)) continue;
+            if (rnd.nextFloat() > (under ? .8f : .6f)) continue;
+            // enough places for the shape of the wound; every contact of a wide floor would cost its square
+            int o = hits < 64 ? hits++ : rnd.nextInt(64);
+            hit[o * 4] = c.x;
+            hit[o * 4 + 1] = c.y;
+            hit[o * 4 + 2] = c.z;
+            hit[o * 4 + 3] = Math.max(0, p.speedWas(c, tmp) - 7) * .45f;
+        }
+        if (hits == 0) {
+            hit[0] = lowest.x;
+            hit[1] = lowest.y;
+            hit[2] = lowest.z;
+            hit[3] = 0;
+            hits = 1;
+        }
+        int[] lost = new int[n], rest = new int[n];
+        int a = 0, b = 0;
+        for (int k = 0; k < n; k++) {
+            p.centre(k, c);
+            float near = 9;
+            for (int i = 0; i < hits; i++) near = Math.min(near, c.distance(hit[i * 4], hit[i * 4 + 1], hit[i * 4 + 2]) - hit[i * 4 + 3]);
+            if (near < 1.3f + rnd.nextFloat() * .9f) lost[a++] = k;
+            else rest[b++] = k;
+        }
+        if (b > 0) {
+            Groups g = new Groups(p.lx, p.ly, p.lz, rest, b);
+            g.connect();
+            for (int i = 0; i < g.count; i++) {
+                int[] q = g.of(i);
+                part(p, q, q.length, 1, 0);
+            }
+        }
+        if (a > 0) bits(p, lost, a, 3, .85f, .6f, 2);
+    }
+
+    /** A big piece leans on so few blocks that they cannot bear it: that edge crumbles and the lean goes on. */
+    private boolean crushes(Piece p) {
+        double bears = 0;
+        Vector3f c = new Vector3f();
+        for (int k = 0; k < p.size(); k++) {
+            p.centre(k, c);
+            if (full(c.x, c.y - .75f, c.z)) bears += stuff[p.block[k]].hold().crush();
+        }
+        return bears > 0 && p.mass > bears;
+    }
+
+    /** The load of a blow, or of a weight at rest, on the standing blocks right under the piece. */
+    private void press(Piece p, float blow) {
+        if (frame == null) return;
+        Vector3f c = new Vector3f();
+        int under = 0;
+        int[] nodes = new int[Math.min(p.size(), 512)];
+        for (int k = 0; k < p.size() && under < nodes.length; k++) {
+            p.centre(k, c);
+            int i = frame.at(floor(c.x) + x0, floor(c.y - .75f) + y0, floor(c.z) + z0);
+            if (i >= 0) nodes[under++] = i;
+        }
+        double load = Math.min(150, p.mass * blow / (G * DT) * .6 / Math.max(1, under));
+        for (int i = 0; i < under; i++) frame.press(nodes[i], load);
+    }
+
+    private void settle(Piece p) {
+        int n = p.size();
+        Integer[] order = new Integer[n];
+        Vector3f[] c = new Vector3f[n];
+        for (int k = 0; k < n; k++) {
+            order[k] = k;
+            c[k] = p.centre(k, new Vector3f());
+        }
+        Arrays.sort(order, (i, j) -> Float.compare(c[i].y, c[j].y));
+        for (int k : order) {
+            int b = p.block[k], x = floor(c[k].x) + x0, z = floor(c[k].z) + z0, y = floor(c[k].y + .25f) + y0;
+            // a thing with something inside went as an item when it left
+            if (at(x, y, z) == Stuff.UNKNOWN || stuff[b].rubble() == 0) {
+                crumbs.add(new Crumb(b, c[k].x, c[k].y, c[k].z, 0, 0, 0));
+                continue;
+            }
+            while (at(x, y, z).solid()) y++;
+            y = lowest(x, y, z);
+            // a heap runs down where it is steeper than its own slope
+            for (int s = 0; s < 8; s++) {
+                int best = y - 1, bx = 0, bz = 0, off = rnd.nextInt(4);
+                for (int i = 0; i < 4; i++) {
+                    int q = i + off & 3, nx = x + (q == 0 ? 1 : q == 1 ? -1 : 0), nz = z + (q == 2 ? 1 : q == 3 ? -1 : 0);
+                    if (at(nx, y, nz).solid()) continue;
+                    int ny = lowest(nx, y, nz);
+                    if (ny < best) {
+                        best = ny;
+                        bx = nx;
+                        bz = nz;
+                    }
+                }
+                if (best == y - 1) break;
+                x = bx;
+                y = best;
+                z = bz;
+            }
+            now.put(key(x, y, z), b);
+            liesX[b] = x;
+            liesY[b] = y;
+            liesZ[b] = z;
+            rubble.add(b);
+            fresh.add(b);
+            solids.changed(x - x0, y - y0, z - z0);
+            if (frame != null) carry(x, y, z, stuff[b].hold().weight());
+            rests.add(new Rest(b, x, y, z, c[k].x, c[k].y, c[k].z, new Quaternionf(p.turn)));
+        }
+    }
+
+    private int lowest(int x, int y, int z) {
+        for (int k = 0; k < 256 && !at(x, y - 1, z).solid(); k++) y--;
+        return y;
+    }
+
+    /** Stops the motion where it is and gives the end: pieces in the air drop, the rest falls by {@link Fall}. For a server that stops. */
+    public void finish() {
+        if (open > 0) {
+            open = 0;
+            look();
+        }
+        for (Piece p : new ArrayList<>(pieces)) {
+            settle(p);
+            drop(p);
+        }
+        pieces.clear();
+        if (frame == null || frame.quiet()) return;
+        Fall f = Fall.finish(this::at, frame);
+        for (int[] c : f.fell) {
+            int k = leave(c[0], c[1], c[2], at(c[0], c[1], c[2]));
+            ends.put(key(c[0], c[1], c[2]), k);
+        }
+        for (int[] c : f.lies) {
+            int k = ends.get(key(c[3], c[4], c[5]));
+            now.put(key(c[0], c[1], c[2]), k);
+            liesX[k] = c[0];
+            liesY[k] = c[1];
+            liesZ[k] = c[2];
+            rests.add(new Rest(k, c[0], c[1], c[2], c[0] - x0 + .5f, c[1] - y0 + .5f, c[2] - z0 + .5f, new Quaternionf()));
+        }
+    }
+
+    private final Long2IntOpenHashMap ends = new Long2IntOpenHashMap();
+}

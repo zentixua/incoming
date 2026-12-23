@@ -1,0 +1,84 @@
+package ua.zentix.destruction.game;
+
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+import ua.zentix.base.api.BlockFacts;
+import ua.zentix.base.api.Material;
+import ua.zentix.destruction.law.Stuff;
+
+/** The shared facts of a block as the laws read them, and what lies in the pile when it has fallen. */
+public final class Materials {
+    private static final Map<Block, BlockState> HALVES = new ConcurrentHashMap<>();
+    /** By state number; an answer is immutable, so threads may race to write the same one. */
+    private static volatile Stuff[] known = new Stuff[0];
+
+    private Materials() {}
+
+    public static Stuff of(BlockState s) {
+        if (s.isAir()) return Stuff.AIR;
+        Stuff[] all = known;
+        if (all.length == 0) known = all = new Stuff[Block.BLOCK_STATE_REGISTRY.size()];
+        int id = Block.getId(s);
+        Stuff k = all[id];
+        return k != null ? k : (all[id] = judge(s));
+    }
+
+    /** Data was loaded anew. */
+    public static void forget() {
+        known = new Stuff[0];
+        HALVES.clear();
+    }
+
+    private static Stuff judge(BlockState s) {
+        BlockFacts f = BlockFacts.of(s);
+        if (f.material().form() == Material.Form.VOID) return Stuff.AIR;
+        Stuff whole = Stuff.of(f.material(), f.share());
+        return s.hasBlockEntity() && whole.solid() ? whole.spills() : whole;
+    }
+
+    // ---- the pile ----
+
+    /** How the block lies after a fall with this turn: turned the way it fell, some as halves, so a pile is no stair of cubes. */
+    public static BlockState lies(BlockState s, Quaternionf turn, int number) {
+        int dice = number * 0x9E3779B9 >>> 24;
+        if (dice < 80) {
+            BlockState half = half(s.getBlock());
+            if (half != null) return half;
+        }
+        if (s.hasProperty(BlockStateProperties.WATERLOGGED)) s = s.setValue(BlockStateProperties.WATERLOGGED, false);
+        if (s.hasProperty(BlockStateProperties.AXIS)) return s.setValue(BlockStateProperties.AXIS, near(turn, s.getValue(BlockStateProperties.AXIS)).getAxis());
+        if (s.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) {
+            Vector3f v = turn.transform(new Vector3f(s.getValue(BlockStateProperties.HORIZONTAL_FACING).step()));
+            return s.setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.getNearest(v.x, 0, v.z).getAxis().isHorizontal() ? Direction.getNearest(v.x, 0, v.z) : Direction.NORTH);
+        }
+        return s;
+    }
+
+    private static Direction near(Quaternionf turn, Direction.Axis axis) {
+        Vector3f v = turn.transform(new Vector3f(Direction.get(Direction.AxisDirection.POSITIVE, axis).step()));
+        return Direction.getNearest(v.x, v.y, v.z);
+    }
+
+    /** The slab of the same material by its name, as every mod names them; null: none. */
+    private static BlockState half(Block b) {
+        BlockState air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+        BlockState h = HALVES.computeIfAbsent(b, k -> {
+            ResourceLocation id = BuiltInRegistries.BLOCK.getKey(k);
+            String n = id.getPath();
+            for (String t : new String[]{n, n.endsWith("s") ? n.substring(0, n.length() - 1) : n, n.replace("_planks", ""), n.replace("_block", "")}) {
+                ResourceLocation at = id.withPath(t + "_slab");
+                if (BuiltInRegistries.BLOCK.containsKey(at)) return BuiltInRegistries.BLOCK.get(at).defaultBlockState();
+            }
+            return air;
+        });
+        return h == air ? null : h;
+    }
+}
