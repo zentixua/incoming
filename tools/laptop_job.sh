@@ -127,7 +127,7 @@ if [ "${1:-}" = --in-unit ]; then
   faults="${TMPDIR:-/tmp}/card-faults-$$"
   journalctl --dmesg --follow --lines=0 --output=short-iso --grep='NVRM: Xid' > "$faults" 2>/dev/null &
   follower=$!
-  code=
+  code= unwatched=
   while kill -0 "$job" 2>/dev/null; do
     why=
     if grep -qs Xid "$faults"; then why="the card failed: $(grep -m 1 Xid "$faults")"; code=69
@@ -139,8 +139,11 @@ if [ "${1:-}" = --in-unit ]; then
       kill -KILL -- "-$job" 2>/dev/null
       break
     fi
+    if [ -z "$unwatched" ] && ! kill -0 "$follower" 2>/dev/null; then unwatched=1; echo "$name: the kernel log cannot be followed: card faults will not stop this job"; fi
     sleep "${INCOMING_GAME_POLL:-1}"
   done
+  # the fault may have ended the job itself before the next look
+  if [ -z "$code" ] && grep -qs Xid "$faults"; then echo "$name: the card failed: $(grep -m 1 Xid "$faults"): job ended with it"; code=69; fi
   kill "$follower" 2>/dev/null; rm -f "$faults"
   wait "$job"; rc=$?
   [ -n "$code" ] || code=$rc

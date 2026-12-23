@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """What the libraries' scenes cost, from a run of tools/parts_cost.sh:  python3 tools/parts_cost.py <game folder>
 
-Per scene: the empty place before it, the first 3 s, the rest; frame (Pre to Pre), render thread, card, each half / 95 of 100 / worst;
+Per scene: the empty place before it, the first 3 s, the rest; frame (Pre to Pre), thread CPU (the render thread at work while it draws
+the frame: not its waits, client ticks or the swap of buffers), card, each half / 95 of 100 / worst;
 the card's ms by who draws at which stage, above the empty place; ticks of the server and the longest frames with what they spent.
-Frames next to a picture are left out."""
+Frames next to a picture are left out, and how much of the first 3 s that took is printed."""
 import csv
 import json
 import sys
@@ -63,7 +64,7 @@ def main():
             print(f"\n## {n} {names[n]}: did not end")
             continue
         parts = {"empty": (m["rest"], m["start"]), "first 3 s": (m["start"], m["start"] + 3e9), "after": (m["start"] + 3e9, m["end"])}
-        print(f"\n## {n} {names[n]}\n\n| | FPS | frame | render thread | card | server tick |\n|---|---|---|---|---|---|")
+        print(f"\n## {n} {names[n]}\n\n| | FPS | frame | thread CPU | card | server tick |\n|---|---|---|---|---|---|")
         base = {}
         for part, (a, b) in parts.items():
             now = [f for f in clear if a <= f["t"] < b]
@@ -80,9 +81,11 @@ def main():
         for part, p in parts.items():
             if len(p) == 3:
                 print(f"\nCard above empty, {part}: " + ", ".join(f"{k} {v:+.2f}" for k, v in sorted(p[2].items(), key=lambda x: -x[1])))
+        cut = sum(max(0, min(m["start"] + 3e9, s + (ms + 300) * 1e6) - max(m["start"], s - 3e8)) for s, ms in shots) / 1e9
+        print(f"\nLeft out of the frames of the first 3 s for a picture: {cut:.1f} s (its ticks count)")
         during = [f for f in clear if m["start"] <= f["t"] < m["end"]]
-        print("\nLongest frames (s: frame, of it thread, card): " + "; ".join(
-            f"{(f['t'] - m['start']) / 1e9:.2f}: {f['frame']:.0f}, {f['thread'] or 0:.0f}, {f['gpu'] or 0:.0f}" for f in sorted(during, key=lambda f: -f["frame"])[:6]))
+        print("\nLongest frames (s: frame; drawing it, of that thread CPU; card): " + "; ".join(
+            f"{(f['t'] - m['start']) / 1e9:.2f}: {f['frame']:.0f}; {f['wall'] or 0:.0f}, {f['thread'] or 0:.0f}; {f['gpu'] or 0:.0f}" for f in sorted(during, key=lambda f: -f["frame"])[:6]))
         late = sorted(((ms, (t - m["start"]) / 1e9) for t, ms in ticks if m["start"] <= t < m["end"]), reverse=True)[:6]
         over = sum(1 for t, ms in ticks if m["start"] <= t < m["end"] and ms > 50)
         print(f"Frames over 33 ms: {sum(f['frame'] > 33 for f in during)} of {len(during)}. Ticks over 50 ms: {over}. Longest ticks (ms at s): " + ", ".join(f"{ms:.0f} at {s:.2f}" for ms, s in late))

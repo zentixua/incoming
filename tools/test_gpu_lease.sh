@@ -291,6 +291,11 @@ else
   took=$(( $(date +%s) - start ))
   [ $rc = 69 ] && [[ $out == *"the card failed: "*"Xid"*": job stopped"* ]] && [ $took -lt 6 ] \
     && ok "a card fault mid-job stops the job in ${took} s with 69" || bad "card fault: code $rc after $took s: $out"
+  out=$(PATH="$tmp/fault:$PATH" PRISM_DIR=$tmp/prism INCOMING_GPU_OWNER=SH INCOMING_GAME_POLL=2 "$ROOT/tools/laptop_job.sh" --in-unit gpu crashed $$ -- bash -c 'sleep 1.5; exit 1' 2>&1); rc=$?
+  [ $rc = 69 ] && [[ $out == *"the card failed: "* ]] && ok "a job that dies of the card fault ends with 69" || bad "crash by card fault: code $rc $out"
+  printf '#!/bin/bash\nexit 1\n' > "$tmp/fault/journalctl"
+  out=$(PATH="$tmp/fault:$PATH" PRISM_DIR=$tmp/prism INCOMING_GPU_OWNER=SH INCOMING_GAME_POLL=0.2 "$ROOT/tools/laptop_job.sh" --in-unit gpu blind $$ -- sleep 1 2>&1); rc=$?
+  [ $rc = 0 ] && [[ $out == *"kernel log cannot be followed"* ]] && ok "a job without the kernel log runs and says so" || bad "blind job: code $rc $out"
 fi
 
 # Shared GPU slots (vanilla clients): taken without waiting while the GPU is free of exclusive work, at most
