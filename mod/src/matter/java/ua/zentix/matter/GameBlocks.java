@@ -39,13 +39,13 @@ final class GameBlocks implements MatterBlocks {
     private int chunkX = Integer.MIN_VALUE, chunkZ;
     /** Surfaces of absent chunk columns ({@link ClientGas#ground}), as known at {@link #farAt}: a wave and the coarse bricks ask for thousands at once. */
     private final Long2ObjectOpenHashMap<int[]> far = new Long2ObjectOpenHashMap<>();
-    private long farAt = -1;
+    private long farAt = -1, farSince;
     /** Surfaces of loaded chunks for this frame: bricks of all levels and the waves ask for the same columns, ten times each. */
     private final Long2ObjectOpenHashMap<int[]> near = new Long2ObjectOpenHashMap<>();
     private int[] tops;
     private LevelChunk topsOf;
 
-    /** Surfaces under the bricks not read yet, by level and place, for this frame: a cloud opens many bricks one above another. */
+    /** Surfaces under the bricks not read yet, by level and place: a cloud opens many bricks one above another, and those under the coarsest lie in thousands of chunks. */
     private final List<Long2ObjectOpenHashMap<Columns>> columns = java.util.stream.Stream.generate(Long2ObjectOpenHashMap<Columns>::new).limit(MatterGrid.LEVELS).toList();
 
     GameBlocks(boolean exact) { this.exact = exact; }
@@ -53,11 +53,25 @@ final class GameBlocks implements MatterBlocks {
     /** A frame begins; the origin moves by whole bricks of every level, and only while the engine holds none. */
     void frame(ClientLevel level, int originX, int originZ, Vec3 eye) {
         this.level = level; this.originX = originX; this.originZ = originZ; this.eye = eye; bricks = ClientGas.open(level); chunkX = Integer.MIN_VALUE;
-        if (farAt != ClientGas.land().changes()) { far.clear(); farAt = ClientGas.land().changes(); }
-        for (var c : columns) c.clear();
+        forget();
+        // the wider the cells, the longer what breaks or falls meanwhile is nothing to them
+        long t = System.nanoTime(); for (int l = 0; l < MatterGrid.LEVELS; l++) { double keep = Math.clamp(MatterGrid.ACROSS[l] * .1, .1, 3) * 1e9; columns.get(l).values().removeIf(c -> t - c.made > keep); }
         near.clear(); topsOf = null;
         bricks.take(read::add);
         while (exact && bricks.pending() > 0) await();
+    }
+
+    /** Strikes change blocks every frame: only the chunks they name are asked again, and all now and then, for some go by the nearest chunk held. */
+    private void forget() {
+        long now = ClientGas.land().changes(), t = System.nanoTime(); if (farAt == now) return;
+        if (t - farSince > 2e9 || !ClientGas.land().since(farAt, this::changed)) { far.clear(); farSince = t; }
+        farAt = now;
+    }
+
+    private void changed(int x0, int z0, int x1, int z1) {
+        if (x1 < x0) return;
+        if ((long) ((x1 >> 4) - (x0 >> 4) + 1) * ((z1 >> 4) - (z0 >> 4) + 1) > far.size()) { far.clear(); return; }
+        for (int x = x0 >> 4; x <= x1 >> 4; x++) for (int z = z0 >> 4; z <= z1 >> 4; z++) far.remove(ChunkPos.asLong(x, z));
     }
 
     /** Reads for what the frame asked. */
@@ -84,6 +98,9 @@ final class GameBlocks implements MatterBlocks {
         if (g == null) far.put(at, g = ClientGas.unread());
         return ClientGas.ground(level, x, z, g);
     }
+
+    /** The same where points lie so far apart that no other asks for their chunk's: nothing is kept. */
+    private int lone(int x, int z) { LevelChunk c = chunk(x >> 4, z >> 4); return c == null ? top(x, z) : ClientGas.land().top(c, x, z) + 1; }
 
     /** An event stood under a roof: what is not read yet is asked block by block. One stood deep: ground under the surface may hold air. */
     private boolean roofed, deep;
@@ -147,7 +164,7 @@ final class GameBlocks implements MatterBlocks {
         int s = (int) (MatterGrid.ACROSS[l] * 16), high = (int) ((by + 1) * MatterGrid.UP[l] * 16), step = Math.max(1, s / 8), x0 = bx * s + originX, z0 = bz * s + originZ;
         chunkX = Integer.MIN_VALUE;
         if (high <= level.getMinBuildHeight()) return true;
-        for (int x = 0; x < s; x += step) for (int z = 0; z < s; z += step) if (!under(high, top(x0 + x, z0 + z))) return false;
+        for (int x = 0; x < s; x += step) for (int z = 0; z < s; z += step) if (!under(high, step < 8 ? top(x0 + x, z0 + z) : lone(x0 + x, z0 + z))) return false;
         return !deep || closed(x0 >> 4, z0 >> 4, Math.max(1, s >> 4), high - (int) (MatterGrid.UP[l] * 16), high);
     }
 
@@ -165,18 +182,29 @@ final class GameBlocks implements MatterBlocks {
     public boolean fill(int l, int bx, int by, int bz, ByteBuffer out) {
         GasBricks.Brick b = bricks.ask(l, bx + shift(originX, l), by, bz + shift(originZ, l));
         while (exact && b.cells() == null) await();
+        MatterCalls.mark("ask");
         if (b.cells() != null) { out.put(0, b.cells()); return true; }
-        chunkX = Integer.MIN_VALUE;
-        Columns c = columns.get(l).computeIfAbsent(ChunkPos.asLong(bx, bz), k -> new Columns(l, bx, bz, (x, z) -> top(x + originX, z + originZ)));
+        chunkX = Integer.MIN_VALUE; Columns c = under(l, bx, bz); c.go(() -> false); MatterCalls.mark("columns");
         estimate(l, bx, by, bz, c, roofed ? this::open : null, out);
         return false;
     }
 
     @Override
-    public void reread(Place to) {
+    public boolean ready(int l, int bx, int by, int bz, java.util.function.BooleanSupplier enough) {
+        if (exact || bricks.ask(l, bx + shift(originX, l), by, bz + shift(originZ, l)).cells() != null) return true;
+        chunkX = Integer.MIN_VALUE; boolean all = under(l, bx, bz).go(enough); MatterCalls.mark("columns"); return all;
+    }
+
+    private Columns under(int l, int bx, int bz) {
+        return columns.get(l).computeIfAbsent(ChunkPos.asLong(bx, bz), k -> new Columns(l, bx, bz, MatterGrid.ACROSS[l] < 32 ? (x, z) -> top(x + originX, z + originZ) : (x, z) -> lone(x + originX, z + originZ)));
+    }
+
+    @Override
+    public void reread(Place to, java.util.function.BooleanSupplier enough) {
         if (read.isEmpty()) return;
-        List<GasBricks.Brick> now = List.copyOf(read); read.clear();
-        for (GasBricks.Brick b : now) to.brick(b.level(), b.x() - shift(originX, b.level()), b.y(), b.z() - shift(originZ, b.level()));
+        List<GasBricks.Brick> now = List.copyOf(read); read.clear(); int n = 0;
+        for (; n < now.size() && (n == 0 || !enough.getAsBoolean()); n++) { GasBricks.Brick b = now.get(n); to.brick(b.level(), b.x() - shift(originX, b.level()), b.y(), b.z() - shift(originZ, b.level())); }
+        read.addAll(now.subList(n, now.size()));
     }
 
     @Override
@@ -192,22 +220,28 @@ final class GameBlocks implements MatterBlocks {
 
     /** First surfaces under a brick's cells and one beside them, sampled up to 4 × 4 a cell, with the least and most over each cell and over all. */
     static final class Columns {
-        final int k, n, highest; final int[] h, least = new int[18 * 18], most = new int[18 * 18];
+        final int k, n; int highest; final long made = System.nanoTime(); private final int l, bx, bz; private final java.util.function.IntBinaryOperator top; private int row; final int[] h, least = new int[18 * 18], most = new int[18 * 18];
 
         Columns(int l, int bx, int bz, java.util.function.IntBinaryOperator top) {
-            float s = MatterGrid.ACROSS[l]; k = (int) Math.clamp(s, 1, 4); n = 19 * k; h = new int[n * n];
-            for (int z = 0; z < n; z++) for (int x = 0; x < n; x++) h[z * n + x] = top.applyAsInt((int) Math.floor((bx * 16 - 2 + (x + .5f) / k) * s), (int) Math.floor((bz * 16 - 2 + (z + .5f) / k) * s));
+            this.l = l; this.bx = bx; this.bz = bz; this.top = top; k = (int) Math.clamp(MatterGrid.ACROSS[l], 1, 4); n = 19 * k; h = new int[n * n];
+        }
+
+        /** Asks for the surfaces row by row, one at least, until {@code enough} says so; whether all are known. */
+        boolean go(java.util.function.BooleanSupplier enough) {
+            if (row == n) return true;
+            float s = MatterGrid.ACROSS[l];
+            for (int from = row; row < n; row++) { if (row > from && enough.getAsBoolean()) return false; int z = row; for (int x = 0; x < n; x++) h[z * n + x] = top.applyAsInt((int) Math.floor((bx * 16 - 2 + (x + .5f) / k) * s), (int) Math.floor((bz * 16 - 2 + (z + .5f) / k) * s)); }
             int high = Integer.MIN_VALUE;
             for (int z = 0; z < 18; z++) for (int x = 0; x < 18; x++) {
                 int a = Integer.MAX_VALUE, b = Integer.MIN_VALUE;
                 for (int j = -1; j < k; j++) for (int i = -1; i < k; i++) { int v = h[((z + 1) * k + j) * n + (x + 1) * k + i]; a = Math.min(a, v); b = Math.max(b, v); }
                 least[z * 18 + x] = a; most[z * 18 + x] = b; high = Math.max(high, b);
             }
-            highest = high;
+            highest = high; return true;
         }
     }
 
-    static void estimate(int l, int bx, int by, int bz, java.util.function.IntBinaryOperator top, @Nullable Open open, ByteBuffer out) { estimate(l, bx, by, bz, new Columns(l, bx, bz, top), open, out); }
+    static void estimate(int l, int bx, int by, int bz, java.util.function.IntBinaryOperator top, @Nullable Open open, ByteBuffer out) { Columns c = new Columns(l, bx, bz, top); c.go(() -> false); estimate(l, bx, by, bz, c, open, out); }
 
     /**
      * Columns solid up to their first surface; with {@code open}, cells under it are open where the

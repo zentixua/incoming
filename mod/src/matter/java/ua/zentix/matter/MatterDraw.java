@@ -63,7 +63,7 @@ final class MatterDraw {
             if (f.own()) matter.advance(f.level(), eye, f.partial());
             MatterEngine e = matter.engine; if (f.own() && e != null && matter.readsSky()) { matter.around.sky(f); MatterCalls.mark("sky"); return; }
             if (e != null && e.bricksInUse() == 0) lost(e, f);
-            if (e == null || e.bricksInUse() == 0 || e.starting()) return;
+            if (e == null || e.bricksInUse() == 0 || e.preparing() && !e.seen()) return;
             int width = f.width(), height = f.height(); MatterPicture.Screen screen = in.screen;
             if (screen == null || screen.width != width || screen.height != height) { if (screen != null) screen.close(); MatterGl.forgetErrors(); in.screen = screen = null; in.screen = screen = new MatterPicture.Screen(width, height); MatterGl.check("a view of " + width + " x " + height); }
             Matrix4f rays = new Matrix4f(f.camera()).invert();
@@ -154,8 +154,8 @@ final class MatterDraw {
         long now = System.nanoTime();
         if (now - second < every(matter.youngest(), matter.around.tells()) * 1e9 || !(Math.max(e.totals[0] + e.totals[1] + e.totals[2], e.given) > 1)) return;
         second = now; if (sight == null) sight = new MatterSight();
-        sight.ask(e, v, f.distance(), screen, String.format(Locale.ROOT, "[matter] t=%.2f bricks=%d %s matter=%.0f/%.0f/%.0f given=%.0f top=%.0f divergence=%.2f speed=%.0f broken=%d wind=%.1f/%.1f gpu=%.1f ms cells=%.2f tight=%.2f read=%.2f s ago refused=%d full=%d eye=%.0f/%.0f/%.0f held=%d MB",
+        sight.ask(e, v, f.distance(), screen, String.format(Locale.ROOT, "[matter] t=%.2f bricks=%d %s matter=%.0f/%.0f/%.0f given=%.0f top=%.0f divergence=%.2f speed=%.0f broken=%d wind=%.1f/%.1f gpu=%.1f ms cells=%.2f tight=%.2f read=%.2f s ago refused=%d full=%d eye=%.0f/%.0f/%.0f held=%d MB behind=%.2f",
                 e.time(), e.bricksInUse(), Arrays.toString(e.bricksByLevel()), e.totals[0], e.totals[1], e.totals[2], e.given, e.top, e.worstDivergence, e.topSpeed, e.broken, e.law.windX, e.law.windZ,
-                cost().last, cost().coarser, e.tight(), e.time() - e.read, e.grid.refused, e.grid.full(), v.eyeX(), v.eyeY(), v.eyeZ(), MatterGl.held() >> 20));
+                cost().last, cost().coarser, e.tight(), e.time() - e.read, e.grid.refused, e.grid.full(), v.eyeX(), v.eyeY(), v.eyeZ(), MatterGl.held() >> 20, matter.behind));
     }
 }

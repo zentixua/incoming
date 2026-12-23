@@ -68,6 +68,7 @@ final class MatterWarm {
 
     private static void step(ClientLevel level, BlockPos p, Surroundings around) {
         if (engine == null) {
+            if (!MatterEngine.stock(BRICKS, 2)) return;
             left = STEPS; blocks = new GameBlocks(false); engine = new MatterEngine(BRICKS, blocks); screen = new MatterPicture.Screen(32, 18);
             distance = MatterGl.texture(GL11C.glGenTextures(), GL30C.GL_R32F, 32 * 18); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, distance); GL42C.glTexStorage2D(GL11C.GL_TEXTURE_2D, 1, GL30C.GL_R32F, 32, 18);
             // everything 100 m away
@@ -77,16 +78,27 @@ final class MatterWarm {
         }
         int x = Math.floorDiv(p.getX(), 1024) * 1024, z = Math.floorDiv(p.getZ(), 1024) * 1024; float ex = p.getX() - x, ey = p.getY(), ez = p.getZ() - z;
         blocks.frame(level, x, z, Vec3.atCenterOf(p)); engine.eye(ex, ey, ez); engine.law.ground = ey;
-        if (left == STEPS) engine.wave(new Front(new double[]{1, 60}, new double[]{0, 2}, new double[]{1, 1}, new double[]{2, 2}, List.of(Dust.EARTH), new double[][]{{.3, .3}}, new double[][]{{.1, .1}}, new double[][]{{0, 0}}, new double[2], 1), ex, ez, 0, 1);
+        // a step takes some frames, as in the game
+        if (engine.busy()) { blocks.read(); prepare(); return; }
+        if (light) { light = false; around.sky(new Matter.Frame(level, Vec3.atCenterOf(p), 0, new Matrix4f(), 32, 18, false, 1, distance, 0, 0, null, new float[3])); MatterCalls.mark("sky"); return; }
+        if (left < STEPS) draw(ex, ey, ez);
+        light = true; if (left == STEPS) engine.wave(new Front(new double[]{1, 60}, new double[]{0, 2}, new double[]{1, 1}, new double[]{2, 2}, List.of(Dust.EARTH), new double[][]{{.3, .3}}, new double[][]{{.1, .1}}, new double[][]{{0, 0}}, new double[2], 1), ex, ez, 0, 1);
         Amounts a = Amounts.matter(5, 10, 2, 0).plus(Amounts.heat(2e5)).plus(Amounts.push(0, 40, 0));
         engine.begin(STEP, List.of(new Release(ex, ey + 2, ez, Shape.ball(0, 0, 0, 2), a, .5f, left, Dust.EARTH, false)));
-        blocks.read(); engine.work(1);
-        around.sky(new Matter.Frame(level, Vec3.atCenterOf(p), 0, new Matrix4f(), 32, 18, false, 1, distance, 0, 0, null, new float[3])); MatterCalls.mark("sky");
+        blocks.read(); share = 0; prepare(); left--;
+    }
+
+    /** Share of the step the frames have come to. */
+    private static double share;
+    private static boolean light;
+
+    private static void prepare() { share += .5; engine.slice = 2_500_000; engine.work(share); engine.slice = 0; }
+
+    private static void draw(float ex, float ey, float ez) {
         engine.picture.shine(0, 1, 0, List.of());
         Matrix4f rays = new Matrix4f().perspective(1, 16 / 9f, .1f, 1000).lookAlong(0, 0, 1, 0, 1, 0).invert();
         engine.picture.draw(new MatterPicture.View(ex, ey + 2, ez - 15, rays.get(new float[16]), null, .06f, new float[]{1, 1, 1}, new float[]{.3f, .4f, .5f}, new float[]{.62f, .5f, .37f}, new float[]{1e-4f, 2e-5f, 0, 1 / 1200f},
                 new float[]{.5f, .6f, .7f}, new float[3], STEP, left), new MatterPicture.Behind(distance, 0, 0, 0, null, 0, null), screen);
-        left--;
     }
 
     /** The first real event does the rest itself. */

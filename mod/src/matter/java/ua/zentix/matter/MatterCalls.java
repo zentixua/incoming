@@ -27,6 +27,8 @@ final class MatterCalls {
     private static final Map<String, Double> frame = new HashMap<>();
     private static final Map<String, List<Double>> parts = new HashMap<>();
     private static int frames;
+    /** Frames whose named parts took over 4 and 8 ms: what the passes cost a card done in software is not in them. */
+    private static int four, eight;
 
     static void begin() { if (on) { frame.clear(); at = System.nanoTime(); } }
 
@@ -41,6 +43,7 @@ final class MatterCalls {
         if (!on) return;
         mark(null); frames++; double all = 0; for (double v : frame.values()) all += v;
         frame.forEach((k, v) -> parts.computeIfAbsent(k, x -> new ArrayList<>()).add(v)); parts.computeIfAbsent("(all)", x -> new ArrayList<>()).add(all);
+        double named = all - frame.getOrDefault("(rest)", 0.); parts.computeIfAbsent("(named)", x -> new ArrayList<>()).add(named); if (named > LONG / 2) four++; if (named > LONG) eight++;
         if (all > LONG) {
             StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "CALLS long frame %.1f ms:", all));
             frame.entrySet().stream().sorted((x, y) -> Double.compare(y.getValue(), x.getValue())).limit(4).forEach(p -> b.append(String.format(Locale.ROOT, " %s %.2f", p.getKey(), p.getValue())));
@@ -58,8 +61,8 @@ final class MatterCalls {
         if (frames == 0) return;
         List<Map.Entry<String, List<Double>>> l = new ArrayList<>(parts.entrySet()); for (var e : l) Collections.sort(e.getValue());
         l.sort((x, y) -> Double.compare(y.getValue().getLast(), x.getValue().getLast()));
-        StringBuilder b = new StringBuilder("CALLS of " + frames + " frames, ms (frames with it: half/95 of 100/worst):");
+        StringBuilder b = new StringBuilder("CALLS of " + frames + " frames, " + four + " over 4, " + eight + " over 8, ms (frames with it: half/95 of 100/worst):");
         for (var e : l) { List<Double> v = e.getValue(); int n = v.size(); b.append(String.format(Locale.ROOT, " %s %d: %.2f/%.2f/%.2f |", e.getKey(), n, v.get(n / 2), v.get(n * 95 / 100), v.get(n - 1))); }
-        tell.accept(b.toString()); parts.clear(); frames = 0;
+        tell.accept(b.toString()); parts.clear(); frames = four = eight = 0;
     }
 }

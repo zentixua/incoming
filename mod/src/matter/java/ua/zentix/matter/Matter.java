@@ -207,7 +207,7 @@ public final class Matter {
     private void free(String why) {
         boolean kept = engine != null || pass.holds(); long held = MatterGl.held();
         if (engine != null) { engine.close(); engine = null; }
-        MatterWarm.stop(); blocks = null; idle = true; waited = 0; past = false; ClientGas.close(); pass.release();
+        MatterGl.unstock(); MatterWarm.stop(); blocks = null; idle = true; waited = 0; past = false; ClientGas.close(); pass.release();
         if (kept) LOG.info("[matter] {}: {} MB freed, {} bytes held", why, held >> 20, MatterGl.held());
     }
 
@@ -351,11 +351,17 @@ public final class Matter {
 
     private final Start begun = new Start();
 
-    /** What a frame gives to a new cloud's bricks, ns: half of the longest frame a strike may cause. */
-    private static final long SLICE = 4_000_000;
-    /** Steps begun since a cloud's shared one: the first ones make up for its frames singly, or the picture would stop there instead. */
-    private int since = CALM;
-    private static final int CALM = 8;
+    /** What a frame gives to preparing a step, ns, and 1 ms more to the blocks; up to twice that while the matter falls behind. No frame may be more than 8 ms longer by the engine. */
+    private static final long SLICE = 2_500_000;
+
+    /** Volumes of a new engine that a frame makes: the first matter comes some five frames later instead of stopping one for all of them. */
+    private static final int VOLUMES = 4;
+
+    /** How far the matter is behind the moment shown, s, more than the step under way. */
+    double behind;
+
+    /** What a frame takes of late, s: one long frame of the game's does not make the engine do all at once in it as well. */
+    private double pace;
 
     /** Whether this frame is the one for the sky. */
     boolean readsSky() { return begun.sky(); }
@@ -381,6 +387,7 @@ public final class Matter {
         if (engine == null || idle) {
             if (engine != null && bricks != Integer.getInteger("matter.bricks", around.settings().bricks())) { engine.close(); engine = null; }
             originX = (int) Math.floor(eye.x / 1024) * 1024; originZ = (int) Math.floor(eye.z / 1024) * 1024;
+            if (engine == null && !EXACT && around.live() && !begun.afresh && !MatterEngine.stock(Integer.getInteger("matter.bricks", around.settings().bricks()), VOLUMES)) return;
             if (engine == null) { blocks = new GameBlocks(EXACT); bricks = Integer.getInteger("matter.bricks", around.settings().bricks()); engine = new MatterEngine(bricks, blocks); engine.wait = EXACT; idle = true; if (begun.made(!EXACT && around.live())) { past = false; return; } }
             else if (begun.waits()) return;
             double first = now;
@@ -391,7 +398,7 @@ public final class Matter {
             start = Math.max(first, now - PAST) - engine.end(); past = now - first > 1; caught = false;
             pastSince = now; pastFrom = engine.end(); spent = gained = 0;
         }
-        MatterCalls.mark(null); blocks.frame(level, originX, originZ, eye); MatterCalls.mark("blocks");
+        long opened = System.nanoTime(); MatterCalls.mark(null); blocks.frame(level, originX, originZ, eye); MatterCalls.mark("blocks");
         engine.eye((float) (eye.x - originX), (float) eye.y, (float) (eye.z - originZ));
         // a joiner's past runs unseen, a few steps a frame; a stall of the game is let go instead
         if (past && !EXACT && !rough && !keepsUp(spent, gained)) { rough = true; LOG.info("[matter] the past of a cloud goes on in coarse cells: {} s of it in {} s", Math.round(gained * 10) / 10., Math.round(spent * 10) / 10.); }
@@ -402,8 +409,9 @@ public final class Matter {
         frame = Math.max(0, now - lastNow); shown = past ? 0 : Math.min(1, shown + (float) frame); lastNow = now;
         long began = System.nanoTime(); boolean slow = !EXACT && !past && pass.cost().last > SLOW;
         step = STEP;
-        boolean begins = false; if (since < CALM && !past && !EXACT) most = 1;
-        if (!engine.starting()) for (int k = 0; ; k++) {
+        // one step at a time, and none while the last is on its way, or its preparation and its passes would come all in this frame; slow frames have to
+        pace += (Math.min(frame, .25) - pace) * .1; boolean single = !EXACT && !past && pace < STEP; double late = Math.max(now - start - engine.end(), 0); behind = Math.max(late - STEP, 0);
+        if (!single || !(engine.preparing() || engine.busy() && late < 2 * STEP)) for (int k = 0; ; k++) {
             double t = start + engine.end(); boolean coarse = past && (rough || events.stream().noneMatch(s -> young(s.age(t, now))));
             engine.law.finest = coarse ? 2 : 0;
             step = coarse || events.stream().noneMatch(s -> early(s.age(t, now), s.wave == null || s.source.wave() == null ? 0 : s.source.wave().end())) ? 2 * STEP : STEP;
@@ -446,15 +454,13 @@ public final class Matter {
             }
             long before = EXACT ? System.nanoTime() : 0;
             engine.begin(step, in); if (EXACT || past) engine.work(1);
-            // a new cloud's bricks are made now and opened in the next frames; a step after it in this frame would do all at once
-            if (engine.starting()) { engine.slice = SLICE; engine.work(0); engine.slice = 0; if (engine.starting()) { begins = true; since = 0; break; } }
-            since++;
+            if (single) break;
             if (EXACT) { org.lwjgl.opengl.GL11.glFinish(); LOG.info("[matter] step to {} of {}: {} ms, {} bricks, cells kept {} times coarser", engine.end(), now - start, (System.nanoTime() - before) / 1_000_000, engine.bricksInUse(), engine.tight()); }
         }
         caught = now - start - engine.end() < 3 * STEP;
         MatterCalls.mark(null); blocks.read(); MatterCalls.mark("blocks");
         // the works of a step are shared by the frames until the next one is due; the matter moves on with its velocity meanwhile
-        if (!begins) { engine.slice = EXACT || past ? 0 : SLICE; engine.work((now - start - engine.end() + frame) / step); engine.slice = 0; }
+        engine.slice = single ? Math.max((long) Math.min(SLICE * (1 + behind / STEP), 2 * SLICE) + 1_000_000 - (System.nanoTime() - opened), 1_000_000) : 0; engine.work((now - start - engine.end() + frame) / step); engine.slice = 0;
         engine.picture.since(past ? 0 : (float) Math.clamp(now - start - engine.time(), 0, 2 * step));
         if (!past) drop(s -> !Double.isNaN(s.given) && s.over(s.given));      // the past may begin again
         idle = events.isEmpty() && engine.bricksInUse() == 0;

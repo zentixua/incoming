@@ -22,7 +22,7 @@ import java.util.List;
  */
 public final class MatterPicture {
     /** Nodes of a brick's side in the light volumes, with the apron. */
-    private static final int NODES = 10, NOISE = 128, SHADOW = 384, FRONT_SLICES = 32, FRONT_STEP = 8;
+    static final int NODES = 10; private static final int NOISE = 128, SHADOW = 384, FRONT_SLICES = 32, FRONT_STEP = 8;
     /** Seconds a phase of the detail lives, and in which broken matter smooths once it is calm. */
     private static final float PHASE = 1.6f;
     public float calm = 14;

@@ -104,9 +104,11 @@ The engine is a product of its own inside this repository; Incoming is its first
 - Whose fault: `run.sh examples` plays a campfire, a chimney, fog and a dust storm made with the engine's general types alone; each fails by numbers.
 - The CPU renderer gives the same bytes on every run: a change that must not change the matter is held to equal `.state` files (`strike … states=1`) of before and after.
 - No frame may be made about 8 ms longer (`docs/design/matter-engine.md`, section 8). What the thread does itself is measured here too: `JAVA_TOOL_OPTIONS=-Dmatter.calls=true tools/sandbox.sh start --size 320x180`,
-  then `open`, `waves`, `records`, `sky` of the `CALLS of` lines (the names of the card's work are the CPU renderer's time). A new engine takes three frames (`Matter.Start`; one made afresh in an unseen past does not, or that past is judged again each frame); a wave reads
-  ground ahead of its front within `Waves.BUDGET`; surfaces are read once a frame (`GameBlocks.near`, `far`, `Columns`). Code first run as a strike lands is 20 to 50 times slower than later:
-  new work of that moment on the thread belongs into `MatterWarm`, which after joining takes real steps of a small
-  engine nobody sees. The first step of a cloud is shared by frames (`MatterEngine.starting`, `slice`): bricks made, opened in slices, their records sent, then the passes; nothing is drawn and no
-  step begins meanwhile. Later steps change what is seen, so their bricks open at once.
+  then `columns`, `estimate`, `waves`, `records`, `sky` of the `CALLS of` lines (the names of the card's work are the CPU renderer's time). A new engine takes some frames (`Matter.Start`,
+  its memory four volumes a frame by `MatterEngine.stock`; one made afresh in an unseen past does not wait, or that past is judged again each frame). What prepares a step (bricks, waves, blocks, records)
+  runs in pieces by a clock (`Matter.SLICE`, `MatterEngine.enough`) and goes on in the next frame. Until all of it is there nothing of the step is on the card: a new brick's cells wait in `Brick.cells`
+  while another is still shown from its slot. The passes keep their order, so the matter is the same to the last bit (`StrikeLab pieces`). New work of a step goes into such a piece and asks `enough()`.
+  An unseen past and frames over 0.05 s run without the clock, or they would never catch up. `behind=` in the log is how far preparation lags, s: over 0.1 for long means there is too much work for the clock.
+  Surfaces are kept between frames, the wider the cells the longer (`GameBlocks.columns`), distant ones until their chunk changes. Code first run as a strike lands is 20 to 50 times slower than later:
+  new work of that moment on the thread belongs into `MatterWarm`, which after joining takes real steps of a small engine nobody sees.
 - The CPU renderer says nothing about frame cost: judge it on a real GPU (`rigs.md`).

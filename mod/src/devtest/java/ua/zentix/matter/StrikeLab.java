@@ -31,6 +31,7 @@ public final class StrikeLab {
             case "bench" -> LabBench.run(out, set);
             case "fall" -> LabScenes.fall(out, set);
             case "tunnel" -> LabScenes.tunnel();
+            case "pieces" -> LabScenes.pieces();
             case "late" -> LabScenes.late(out, set);
             case "view" -> LabScenes.view(out, set);
             case "check" -> LabScenes.check(set);

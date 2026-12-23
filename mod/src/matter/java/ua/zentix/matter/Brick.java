@@ -18,8 +18,9 @@ final class Brick {
     int sides;
     /** Matter of the brick beside it is about to enter, as the last reading said. */
     boolean claimed;
-    /** What its blocks let through was sent once. */
+    /** What its blocks let through was read; its cells while they wait to be sent. */
     boolean opened;
+    java.nio.ByteBuffer cells;
     /** A shut face has air on both sides, or some cell's air is apart: the picture has walls to ask about. */
     boolean walls;
     /** Height, engine metres, over which every cell and face of it and its apron is wholly open air. */

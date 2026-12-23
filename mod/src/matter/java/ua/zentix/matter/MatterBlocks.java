@@ -87,8 +87,11 @@ public interface MatterBlocks {
     /** Byte of an air share for a cell not known to be apart. */
     static byte air(float share) { int v = Math.round(share * 255); return (byte) (v <= 0 ? 0 : v == 254 ? 253 : v | 1); }
 
-    /** Names the bricks filled before that would now be filled otherwise: read since, or their blocks changed. Each once. */
-    default void reread(Place to) {}
+    /** Prepares {@link #fill} of a brick piece by piece until {@code enough} says so; false: there is more to do. */
+    default boolean ready(int level, int bx, int by, int bz, java.util.function.BooleanSupplier enough) { return true; }
+
+    /** Names the bricks filled before that would now be filled otherwise: read since, or their blocks changed. Each once; those left when {@code enough} says so come the next time. */
+    default void reread(Place to, java.util.function.BooleanSupplier enough) {}
 
     /** The engine keeps the brick no longer. */
     default void release(int level, int bx, int by, int bz) {}

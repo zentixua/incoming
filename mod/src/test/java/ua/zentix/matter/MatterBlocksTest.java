@@ -126,4 +126,17 @@ class MatterBlocksTest {
     private static int column(java.util.function.IntBinaryOperator top, float s, int k, int x, int z, int i, int j) {
         return top.applyAsInt((int) Math.floor((16 - 2 + ((x + 1) * k + i + .5f) / k) * s), (int) Math.floor((-32 - 2 + ((z + 1) * k + j + .5f) / k) * s));
     }
+
+    /** Surfaces read a row a frame are those read at once, and a brick is ready only when all of them are. */
+    @Test
+    void surfacesReadInPiecesAreTheSame() {
+        for (int l = 0; l < MatterGrid.LEVELS; l++) {
+            java.util.function.IntBinaryOperator land = (x, z) -> 64 + Math.floorMod(x * 7 + z * 13, 23);
+            GameBlocks.Columns whole = new GameBlocks.Columns(l, 1, -2, land), parts = new GameBlocks.Columns(l, 1, -2, land);
+            org.junit.jupiter.api.Assertions.assertTrue(whole.go(() -> false)); int frames = 1; while (!parts.go(() -> true)) frames++;
+            org.junit.jupiter.api.Assertions.assertEquals(whole.n, frames); org.junit.jupiter.api.Assertions.assertArrayEquals(whole.h, parts.h);
+            org.junit.jupiter.api.Assertions.assertArrayEquals(whole.least, parts.least); org.junit.jupiter.api.Assertions.assertArrayEquals(whole.most, parts.most);
+            org.junit.jupiter.api.Assertions.assertEquals(whole.highest, parts.highest);
+        }
+    }
 }
