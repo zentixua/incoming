@@ -211,6 +211,11 @@ final class Flow {
         return many == 0 ? null : new AABB(x0 + low[0], y0 + low[1], z0 + low[2], x0 + high[0], y0 + high[1], z0 + high[2]);
     }
 
+    /** Tiles that are solved. */
+    int tiles() {
+        return many;
+    }
+
     int cells() {
         return nx * ny * nz;
     }

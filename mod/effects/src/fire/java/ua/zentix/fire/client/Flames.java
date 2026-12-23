@@ -93,6 +93,7 @@ final class Flames {
     private final Map<Integer, Map<BlockState, boolean[]>> shapes = new HashMap<>();
     private @Nullable ClientLevel level;
     private @Nullable TextureTarget behind;
+    private final @Nullable Price price = Price.ON ? new Price() : null;
     private double time, owed, last;
     private long looked;
 
@@ -132,11 +133,17 @@ final class Flames {
             AABB gas = b.flow == null ? null : b.flow.part();
             if (gas != null && e.getFrustum().isVisible(gas)) seen.add(b);
         }
+        if (price != null) price.stamp();
         for (; owed >= STEP; owed -= STEP) {
             time = (time + STEP) % 3600;
             for (Blaze b : blazes) if (b.flow != null) b.flow.step(STEP, time, wind.x() * wind.speed(), wind.z() * wind.speed());
         }
+        if (price != null) price.stamp();
         paint(e, eye, seen);
+        if (price != null) {
+            price.stamp();
+            price.end(seen.size(), blazes.stream().mapToInt(b -> b.flow == null ? 0 : b.flow.tiles()).sum());
+        }
         keep.restore();
         BufferUploader.invalidate();
     }
