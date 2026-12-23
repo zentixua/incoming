@@ -96,6 +96,17 @@ closes a cell of any size. A closed room is not air of a coarse cell: only air c
 appears with its own (empty) air when 1 m cells come. A broken wall or a dug pit changes the openness, and the next step
 flows through it. Distant terrain without blocks gives the ground height. Doors need no rule: a door is a face.
 
+### Air shut in, and blocks that change
+A blast in a house, its crater and the walls that fall after it are where a flow runs away first. Four laws keep it (`run.sh rooms`):
+- **Shut air gives way.** Gas made in a room without an outlet has no pressure that solves it, so a pressure begun from the last step's grew unseen, and all of it acted in one step when a wall went (35 to 184 m/s). In a brick
+  where blocks stand (`Brick.under`) a cell beside a wall has the term of a pocket between bodies (`GIVE`, 1/16 1/m²; est., not physical), and only half of the last step's detail is kept (`KEEP`, `p_init.csh`; est.). Bricks in the open have neither.
+- **Gas keeps its amount in coarse cells.** `restrict.csh` hands up the gas made, spread over the coarse cell's air as the card holds it: a hole of a few blocks under solid ground is less air than the least a byte can say (1/255), and the mean over the fine cells'
+  air gave the coarsest cell many times the gas there was, a pressure of 14 900 there and jets of 900 m/s 30 m away.
+- **Torn air makes no matter.** Where the flow parts by more than half a cell in a step (`tears`, `stats.csh`) the next step keeps the ways of the matter in order there, as beside a body: else more is taken from a cell than it holds.
+- **Filled cells give theirs away.** What a cell held when blocks came to stand in it goes to the nearest open cell, up to four cells away (`filled.csh`), and air stands still at a face that was shut.
+
+**Net:** `Runaway` looks at each reading and logs `[matter] RUNAWAY` at once: soot over 1.1 times what was given, air over 250 m/s for .4 s, or cells that hold no number.
+
 ### Moving bodies
 Falling pieces, a craft, a door: solids that are no blocks of the grid. Who uses the engine gives each as one box or a few with its motion (`Matter.add(Solid, Motion)`).
 - **Wall and speed.** Each step the bodies are drawn over the openness of the blocks: a face keeps the share the body leaves open, and its flux is the open share
