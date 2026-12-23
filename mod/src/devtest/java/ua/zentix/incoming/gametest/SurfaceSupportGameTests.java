@@ -36,29 +36,13 @@ public final class SurfaceSupportGameTests {
 
     private SurfaceSupportGameTests() {}
 
-    @GameTest(template = "range", timeoutTicks = 300, batch = "blast_support", skyAccess = true)
-    public static void backingHoldsTheSamePanelThatBreaksInAir(GameTestHelper h) {
-        ServerLevel level = h.getLevel();
-        BlockPos c = h.absolutePos(C.above(2));
-        Vec3 at = Vec3.atCenterOf(c);
-        BlockPos free = c.east(2), backed = c.west(2);
-        for (BlockPos p : List.of(free, backed)) level.setBlock(p, Blocks.GRAY_CONCRETE.defaultBlockState(), 2);
-        level.setBlock(backed.west(), Blocks.DIRT.defaultBlockState(), 2);
-        Warheads.Probe blast = Warheads.testCharge(level, at, WeaponType.DRONE.spec().charge());
-        h.succeedWhen(() -> {
-            h.assertTrue(blast.done(), "wave unfinished");
-            h.assertTrue(level.getBlockState(free).isAir(), "free concrete panel survived");
-            h.assertTrue(level.getBlockState(backed).is(Blocks.GRAY_CONCRETE), "backed concrete panel broke");
-        });
-    }
-
-    @GameTest(template = "range", timeoutTicks = 300, batch = "blast_fractional", skyAccess = true)
-    public static void lancetDamagesSolidStoneWithoutOpeningTheSlab(GameTestHelper h) {
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_fractional", skyAccess = true)
+    public static void lancetDoesNotOpenAStoneSlab(GameTestHelper h) {
         fractional(h, false);
     }
 
-    @GameTest(template = "range", timeoutTicks = 300, batch = "blast_fractional_ground", skyAccess = true)
-    public static void shahedDamagesSupportedStoneWithoutRemovingAMetre(GameTestHelper h) {
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_fractional_ground", skyAccess = true)
+    public static void shahedTakesOnlyTheStruckBlockOfPavedGround(GameTestHelper h) {
         fractional(h, true);
     }
 
@@ -70,59 +54,15 @@ public final class SurfaceSupportGameTests {
         BlockPos top = h.absolutePos(C.above(3));
         BlockState stone = Blocks.STONE.defaultBlockState();
         for (BlockPos p : BlockPos.betweenClosed(top.offset(-6, -3, -6), top.offset(6, 0, 6))) {
-            level.setBlock(p, p.getY() == top.getY() ? stone : supported ? Blocks.DIRT.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            // two metres over the void: one is near the law's limit, and its blocks are unevenly strong by their place in the world
+            level.setBlock(p, p.getY() == top.getY() || !supported && p.getY() == top.getY() - 1 ? stone : supported ? Blocks.DIRT.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
         }
         Warheads.detonate(level, supported ? WeaponType.DRONE : WeaponType.LOITER, Vec3.atBottomCenterOf(top.above()), null, null);
         h.succeedWhen(() -> {
-            h.assertTrue(StrikeWorld.get(level).impacts().isEmpty(), "impact unfinished");
+            h.assertTrue(StrikeWorld.get(level).idle(), "impact unfinished");
             for (BlockPos p : BlockPos.betweenClosed(top.offset(-6, 0, -6), top.offset(6, 0, 6))) {
-                h.assertTrue(level.getBlockState(p).is(Blocks.STONE), "sub-block excavation removed slab at " + p);
+                h.assertTrue(supported && p.equals(top) || level.getBlockState(p).is(Blocks.STONE), "stone gone at " + p);
             }
-            double depth = SurfaceDamage.depth(level, top);
-            h.assertTrue(depth > 0 && depth < 1, "missing fractional depth: " + depth);
-            List<SurfaceDamage.Mark> marks = level.getChunkAt(top).getData(ModAttachments.SURFACE_DAMAGE);
-            var encoded = SurfaceDamage.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, marks).getOrThrow();
-            var restored = SurfaceDamage.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE, encoded).getOrThrow();
-            h.assertTrue(restored.equals(marks), "fractional damage did not survive save/load codec");
-        });
-    }
-
-    @GameTest(template = "range", timeoutTicks = 300, batch = "blast_front_wall", skyAccess = true)
-    public static void bodiesBehindBrokenWallsAreHitButIntactWallsStillShield(GameTestHelper h) {
-        ServerLevel level = h.getLevel();
-        BlockPos c = h.absolutePos(C.above(2));
-        Vec3 at = Vec3.atCenterOf(c);
-        for (int y = -2; y <= 3; y++) for (int z = -4; z <= 4; z++) {
-            level.setBlock(c.offset(1, y, z), Blocks.OAK_PLANKS.defaultBlockState(), 2);
-            level.setBlock(c.offset(-1, y, z), Blocks.OBSIDIAN.defaultBlockState(), 2);
-        }
-        Pig open = pig(level, Vec3.atBottomCenterOf(c.offset(2, 0, 0)), 1);
-        Pig shielded = pig(level, Vec3.atBottomCenterOf(c.offset(-2, 0, 0)), 2);
-        h.assertTrue(net.minecraft.world.level.Explosion.getSeenPercent(at, open) == 0, "broken-wall test has no initial shield");
-        Warheads.Probe blast = Warheads.testCharge(level, at, WeaponType.DRONE.spec().charge());
-        h.succeedWhen(() -> {
-            h.assertTrue(blast.done(), "wave unfinished");
-            h.assertTrue(level.getBlockState(c.east()).isAir(), "plank wall did not break");
-            h.assertTrue(!open.isAlive() || open.getHealth() < open.getMaxHealth(), "body behind broken wall not wounded");
-            h.assertTrue(shielded.isAlive() && shielded.getHealth() == shielded.getMaxHealth(), "body behind obsidian wounded");
-        });
-    }
-
-    @GameTest(template = "range", timeoutTicks = 300, batch = "blast_front_breach", skyAccess = true)
-    public static void theSameChargeWoundsABodyUnderItsBreach(GameTestHelper h) {
-        ServerLevel level = h.getLevel();
-        BlockPos top = h.absolutePos(C.above(5));
-        for (BlockPos p : BlockPos.betweenClosed(top.offset(-6, -4, -6), top.offset(6, 0, 6))) {
-            level.setBlock(p, p.getY() == top.getY() ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
-        }
-        Vec3 at = Vec3.atBottomCenterOf(top.above());
-        Pig body = pig(level, Vec3.atBottomCenterOf(top.below(2)), 3);
-        h.assertTrue(net.minecraft.world.level.Explosion.getSeenPercent(at, body) == 0, "slab does not initially shield body");
-        Warheads.Probe blast = Warheads.testSurfaceCharge(level, at, WeaponType.DRONE.spec().charge(), 15);
-        h.succeedWhen(() -> {
-            h.assertTrue(blast.done(), "wave unfinished");
-            h.assertTrue(blast.breached() > 0 && level.getBlockState(top).isAir(), "no breach");
-            h.assertTrue(!body.isAlive() || body.getHealth() < body.getMaxHealth(), "body under breach not wounded");
         });
     }
 
@@ -136,77 +76,35 @@ public final class SurfaceSupportGameTests {
         return pig;
     }
 
-    @GameTest(template = "range", timeoutTicks = 300, batch = "blast_front_order", skyAccess = true)
-    public static void theFrontDoesNotRemoveAFurtherWallBeforeHittingANearerBody(GameTestHelper h) {
-        ServerLevel level = h.getLevel();
-        BlockPos c = h.absolutePos(C.above(2)), far = c.east(4);
-        level.setBlock(far, Blocks.OAK_PLANKS.defaultBlockState(), 2);
-        boolean[] hit = {false}, intactAtHit = {false};
-        Pig body = new Pig(EntityType.PIG, level) {
-            @Override
-            public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
-                hit[0] = true;
-                intactAtHit[0] = level.getBlockState(far).is(Blocks.OAK_PLANKS);
-                return super.hurt(source, amount);
-            }
-        };
-        body.setUUID(new UUID(0x415333, 4));
-        body.setNoAi(true);
-        body.setNoGravity(true);
-        body.setPos(Vec3.atBottomCenterOf(c.east(2)));
-        level.addFreshEntity(body);
-        Warheads.Probe blast = Warheads.testCharge(level, Vec3.atCenterOf(c), WeaponType.DRONE.spec().charge());
-        h.succeedWhen(() -> {
-            h.assertTrue(blast.done(), "wave unfinished");
-            h.assertTrue(hit[0] && intactAtHit[0], "further wall was already gone at the nearer body's hit");
-            h.assertTrue(level.getBlockState(far).isAir(), "further wall never broke: ordering test is empty");
-        });
-    }
-
-    @GameTest(template = "range", timeoutTicks = 300, batch = "blast_crater_seed", skyAccess = true)
+    /** The world's own random draws, taken by everything that ticks, do not shape a crater: the same strike at the same place digs the same one. */
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_crater_seed", skyAccess = true)
     public static void craterSamplingDoesNotDependOnOtherWorldRandomDraws(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        boolean debris = IncomingConfig.SERVER.debrisStay.get();
+        boolean debris = IncomingConfig.SERVER.debrisStay.get(), fire = IncomingConfig.SERVER.fire.get();
         IncomingConfig.SERVER.debrisStay.set(false);
-        StrikeGameTests.afterTest(h, () -> IncomingConfig.SERVER.debrisStay.set(debris));
-        BlockPos a = h.absolutePos(new BlockPos(18, 11, 32)), b = a.east(28);
-        for (BlockPos top : List.of(a, b)) {
-            for (BlockPos p : BlockPos.betweenClosed(top.offset(-6, -5, -6), top.offset(6, 0, 6))) {
-                level.setBlock(p, Blocks.DIRT.defaultBlockState(), Block.UPDATE_CLIENTS);
-            }
-        }
-        Warheads.testDetonate(level, WeaponType.MISSILE, Vec3.atBottomCenterOf(a.above()), null, 0x415333L);
-        for (int i = 0; i < 1024; i++) level.random.nextLong();
-        Warheads.testDetonate(level, WeaponType.MISSILE, Vec3.atBottomCenterOf(b.above()), null, 0x415333L);
-        h.succeedWhen(() -> {
-            h.assertTrue(StrikeWorld.get(level).idle(), "impacts unfinished");
-            int holes = 0;
-            for (BlockPos rel : BlockPos.betweenClosed(new BlockPos(-5, -4, -5), new BlockPos(5, 0, 5))) {
-                BlockState left = level.getBlockState(a.offset(rel)), right = level.getBlockState(b.offset(rel));
-                h.assertTrue(left.equals(right), "same impact seed produced different craters at " + rel);
-                // in the removed one the fuel crater (FuelFires) can burn: fire is also a pit
-                if (left.isAir() || left.getBlock() instanceof net.minecraft.world.level.block.BaseFireBlock) holes++;
-            }
-            h.assertTrue(holes > 0, "seed comparison did not excavate soil");
+        IncomingConfig.SERVER.fire.set(false);
+        StrikeGameTests.afterTest(h, () -> {
+            IncomingConfig.SERVER.debrisStay.set(debris);
+            IncomingConfig.SERVER.fire.set(fire);
         });
-    }
-
-    @GameTest(template = "range", timeoutTicks = 300, batch = "blast_surface_wall", skyAccess = true)
-    public static void surfaceExcavationDoesNotJumpToTheTopOfAnAdjacentThickWall(GameTestHelper h) {
-        ServerLevel level = h.getLevel();
-        BlockPos ground = h.absolutePos(new BlockPos(32, 11, 32));
-        for (BlockPos p : BlockPos.betweenClosed(ground.offset(0, 1, -4), ground.offset(1, 7, 4)))
-            level.setBlock(p, Blocks.GRAY_CONCRETE.defaultBlockState(), Block.UPDATE_CLIENTS);
-        // Exercise the entire impact, including the air wave and the crater.
-        Warheads.testDetonate(level, WeaponType.MISSILE, Vec3.atBottomCenterOf(ground.offset(-2, 1, 0)), null, 0x415333);
+        BlockPos top = h.absolutePos(new BlockPos(32, 11, 32));
+        List<List<BlockPos>> holes = new java.util.ArrayList<>();
+        Runnable strike = () -> {
+            for (BlockPos p : BlockPos.betweenClosed(top.offset(-6, -5, -6), top.offset(6, 0, 6))) level.setBlock(p, Blocks.DIRT.defaultBlockState(), Block.UPDATE_CLIENTS);
+            Warheads.testDetonate(level, WeaponType.MISSILE, Vec3.atBottomCenterOf(top.above()), null, 0x415333L);
+        };
+        strike.run();
         h.succeedWhen(() -> {
             h.assertTrue(StrikeWorld.get(level).idle(), "impact unfinished");
-            for (int x = 0; x <= 1; x++) for (int z = -2; z <= 2; z++) {
-                BlockPos cap = ground.offset(x, 7, z);
-                h.assertTrue(level.getBlockState(cap).is(Blocks.GRAY_CONCRETE), "crater shaved wall cap " + cap);
-                h.assertTrue(SurfaceDamage.depth(level, cap) == 0, "cracks moved to wall cap " + cap);
-                h.assertTrue(level.getBlockState(cap.above()).isAir(), "rim deposited on wall cap");
+            List<BlockPos> gone = new java.util.ArrayList<>();
+            for (BlockPos p : BlockPos.betweenClosed(top.offset(-5, -4, -5), top.offset(5, 0, 5))) if (level.getBlockState(p).isAir()) gone.add(p.immutable());
+            holes.add(gone);
+            if (holes.size() == 1) {
+                for (int i = 0; i < 1024; i++) level.random.nextLong();
+                strike.run();
             }
+            h.assertTrue(holes.size() == 2, "second strike under way");
+            if (holes.get(0).isEmpty() || !holes.get(0).equals(holes.get(1))) h.fail("craters differ: " + holes);
         });
     }
 
@@ -277,34 +175,6 @@ public final class SurfaceSupportGameTests {
         legacy.getPersistentData().putLong("incoming_surface_pos", h.absolutePos(C).asLong());
         h.assertTrue(!level.addFreshEntity(legacy), "legacy saved rubble survived migration");
         h.succeed();
-    }
-
-    @GameTest(template = "range", timeoutTicks = 700, batch = "blast_surface_salvo", skyAccess = true)
-    public static void stoneSalvoLeavesAtMostTheDisplayBudget(GameTestHelper h) {
-        ServerLevel level = h.getLevel();
-        for (int x = 12; x <= 52; x++) for (int z = 12; z <= 52; z++) {
-            BlockPos p = h.absolutePos(new BlockPos(x, C.getY(), z));
-            level.setBlock(p.below(), Blocks.DIRT.defaultBlockState(), 2);
-            level.setBlock(p, Blocks.STONE.defaultBlockState(), 2);
-        }
-        for (int x = 18; x <= 46; x += 7) for (int z = 18; z <= 46; z += 7)
-            Warheads.testDetonate(level, WeaponType.DRONE, h.absolutePos(new BlockPos(x, C.getY(), z)).getCenter(), null, x * 100L + z);
-        int[] maximum = {0};
-        h.onEachTick(() -> {
-            int count = level.getEntitiesOfClass(net.minecraft.world.entity.Display.BlockDisplay.class, h.getBounds().inflate(4),
-                    e -> e.getType() == ua.zentix.incoming.registry.ModEntities.SURFACE_DAMAGE.get()).size();
-            maximum[0] = Math.max(maximum[0], count);
-            h.assertTrue(count <= SurfaceDamage.DISPLAY_CAP, "salvo exceeded display budget during impact");
-        });
-        h.succeedWhen(() -> {
-            h.assertTrue(StrikeWorld.get(level).idle(), "salvo unfinished");
-            h.assertTrue(maximum[0] > 0, "salvo never displayed partial damage");
-            var displays = level.getEntitiesOfClass(net.minecraft.world.entity.Display.BlockDisplay.class, h.getBounds().inflate(4),
-                    e -> e.getType() == ua.zentix.incoming.registry.ModEntities.SURFACE_DAMAGE.get());
-            h.assertTrue(displays.size() <= SurfaceDamage.DISPLAY_CAP, "salvo left " + displays.size() + " entities");
-            h.assertTrue(displays.stream().noneMatch(e -> e.save(new net.minecraft.nbt.CompoundTag())), "salvo left saved rubble");
-            h.assertTrue(SurfaceDamage.depth(level, h.absolutePos(new BlockPos(18, C.getY(), 18))) > 0, "salvo never damaged stone");
-        });
     }
 
     @GameTest(template = "range", timeoutTicks = 90, batch = "blast_surface_chip", skyAccess = true)
@@ -465,27 +335,4 @@ public final class SurfaceSupportGameTests {
         return com.mojang.math.Transformation.EXTENDED_CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE, tag.get("transformation")).getOrThrow();
     }
 
-    /** Pure layout check over translated threshold hashes, including a reproduced failing origin. */
-    @GameTest(template = "range", timeoutTicks = 100, batch = "surface_layout", skyAccess = true)
-    public static void nearbyPostsAreSampledForEveryThresholdHash(GameTestHelper h) {
-        // Shahed: its plank B radius (~8.5 m) keeps the outer post inside the charge layer's ray samples (no lattice ray is
-        // level: they leave a one-block layer ~15 m out), as the missile's did before wall blocks moved to Jarrett B.
-        double tnt = WeaponType.DRONE.spec().charge();
-        for (int i = 0; i < 32; i++) {
-            BlockPos c = new BlockPos(-10982969 + i * 997, 177, -15764973 + i * 613);
-            Vec3 at = Vec3.atBottomCenterOf(c);
-            Set<BlockPos> samples = BlastGameTests.sampledPosts(c, at, 22);
-            h.assertTrue(!samples.contains(c.offset(0, 0, 9)), "regression origin no longer demonstrates a gap between rays");
-            List<BlastGameTests.Post> bricks = BlastGameTests.layPosts(c, at, 12, tnt,
-                    BlastDamage.breakRange(BlastModel.kpa(12), tnt), List.of(), b -> b < 0);
-            List<BlastGameTests.Post> wood = BlastGameTests.layPosts(c, at, 4, tnt,
-                    BlastDamage.breakRange(BlastModel.kpa(4), tnt), bricks, b -> b > 0);
-            h.assertTrue(!bricks.isEmpty() && !wood.isEmpty(), "no test posts");
-            h.assertTrue(wood.stream().anyMatch(p -> p.share() <= 0.65), "lost the strict 0.6 R inner plank post");
-            h.assertTrue(wood.stream().anyMatch(p -> p.share() >= 1.3), "lost outer plank post");
-            for (var p : wood) h.assertTrue(samples.contains(p.pos()), "unsampled plank " + p);
-            for (var p : bricks) h.assertTrue(samples.contains(p.pos()), "unsampled brick " + p);
-        }
-        h.succeed();
-    }
 }

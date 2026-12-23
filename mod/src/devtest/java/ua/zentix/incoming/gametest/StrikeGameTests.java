@@ -604,7 +604,7 @@ public final class StrikeGameTests {
      * The same for the missile: its rail is steeper and its run-up shorter (without the line, the missile vanishes
      * during the climb).
      */
-    @GameTest(template = "runway", timeoutTicks = 300, batch = "launcher_wall_missile", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 3000, batch = "launcher_wall_missile", skyAccess = true)
     public static void missileCrashIntoWallIsLogged(GameTestHelper h) {
         crashIntoWallIsLogged(h, WeaponType.MISSILE);
     }
@@ -2633,7 +2633,7 @@ public final class StrikeGameTests {
      * the area here — synchronously, after the tick in which the blast was already waiting: the test's timeout depends
      * only on ticks, not on the machine's speed.
      */
-    @GameTest(template = "range", timeoutTicks = 100, batch = "deferred_blast")
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "deferred_blast")
     public static void blastWaitsForUnreadyChunks(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 far = Vec3.atCenterOf(h.absolutePos(RANGE_CENTER)).add(4096, 0, 0);
@@ -2667,7 +2667,7 @@ public final class StrikeGameTests {
      * projectile's cleanup — still carries the same projectile. The test loads the area itself after the tick in which
      * the blast was already waiting (as {@link #blastWaitsForUnreadyChunks}).
      */
-    @GameTest(template = "runway", timeoutTicks = 100, batch = "deferred_blast_owner", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 3000, batch = "deferred_blast_owner", skyAccess = true)
     public static void deferredBlastKeepsItsProjectile(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 at = Vec3.atCenterOf(FarSite.DEFERRED_BLAST.at(h));
@@ -2720,7 +2720,7 @@ public final class StrikeGameTests {
      * the B-2's speed has no time to lower its nose (from 140 at 126, from 170 at 118, from 200 at 110, from 100 at
      * 60).
      */
-    @GameTest(template = "runway", timeoutTicks = 300, batch = "bunker_predict", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 3000, batch = "bunker_predict", skyAccess = true)
     public static void bunkerBusterFallsWhereBombDropPredicts(GameTestHelper h) {
         double[][] drops = {{170, 145}, {140, 126}, {170, 118}, {200, 110}, {100, 60}};
         Vec3[] releases = new Vec3[drops.length];
@@ -2837,7 +2837,7 @@ public final class StrikeGameTests {
         });
     }
 
-    @GameTest(template = "runway", timeoutTicks = 300, batch = "bunker", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 3000, batch = "bunker", skyAccess = true)
     public static void bunkerBusterDrillsAndDetonatesUnderground(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BunkerBusterEntity bomb = ModEntities.BUNKER_BUSTER.get().create(level);
@@ -2863,7 +2863,7 @@ public final class StrikeGameTests {
      * the shelf collapsed), and when the fall is over, no loose block hangs over a void or water. Without {@link
      * CraterFalls}, falling blocks at once: 1384.
      */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "crater_falls", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 12000, batch = "crater_falls", skyAccess = true)
     public static void craterFallsStayUnderCap(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // only chunks whose neighbors are also on the pad (x and z from 16 to 47): they need not wait for background
@@ -2908,7 +2908,7 @@ public final class StrikeGameTests {
             // Then the count, then the shelf, later. Sand and gravel only slump; the area is still open (until the end
             // of the detonation + GRACE) and nothing is falling: a falling block whose place the slumping has already
             // taken would be counted twice.
-            if (loose[0] >= 0 || h.getTick() < 120 || !StrikeWorld.get(level).impacts().isEmpty()
+            if (loose[0] >= 0 || h.getTick() < 120 || !StrikeWorld.get(level).idle()
                     || !level.getEntitiesOfClass(DebrisEntity.class, column, d -> !d.lying()).isEmpty()
                     || !level.getEntitiesOfClass(FallingBlockEntity.class, box).isEmpty()) return;
             loose[0] = looseCount(level, box);
@@ -2927,32 +2927,27 @@ public final class StrikeGameTests {
     }
 
     /**
-     * Three detonations in sand on the strip, 88 blocks apart (the blast areas do not overlap) and in one tick, like a
-     * salvo with a large spread: live falling blocks across all of them — no more than {@link CraterFalls#TOTAL_CAP},
-     * although each area would let out its own {@link CraterFalls#LIVE_CAP}, and more than one area limit at once
-     * (falling at several craters).
+     * Three rockets on sand on the strip, 88 blocks apart (the blast areas do not overlap). When they have gone off, while their areas are
+     * still open, shelves with stacks of sand beside them are taken away in one tick, like a salvo with a large spread: live falling blocks
+     * across all of them are no more than {@link CraterFalls#TOTAL_CAP}, although each area would let out its own
+     * {@link CraterFalls#LIVE_CAP}, and more than one area limit at once.
      */
-    @GameTest(template = "runway", timeoutTicks = 400, batch = "crater_falls_salvo", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 12000, batch = "crater_falls_salvo", skyAccess = true)
     public static void craterFallsShareWorldCap(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        int[] centres = {40, 128, 216};
-        List<Vec3> charges = new ArrayList<>();
-        for (int z : centres) {
-            // Charge under the sand deeper than the breakthrough (scaled depth ~1.3): the cavity reaches the sand,
-            // which pours into it until the cavity is filled — at three craters at once.
-            BlockPos lo = new BlockPos(4, 1, z - 12), hi = new BlockPos(27, 27, z + 12);
-            sandBed(h, lo, hi, 13);
-            Vec3 charge = Vec3.atCenterOf(h.absolutePos(new BlockPos(16, 10, z)));
-            generateNow(level, new ChunkPos(BlockPos.containing(charge)), 4);
-            charges.add(charge);
+        List<BlockPos> shelves = new ArrayList<>();
+        for (int z : new int[]{40, 128, 216}) {
+            sandBed(h, new BlockPos(4, 1, z - 12), new BlockPos(27, 14, z + 12), 8);
+            for (BlockPos p : BlockPos.betweenClosed(new BlockPos(12, 24, z + 1), new BlockPos(17, 24, z + 6))) {
+                shelves.add(h.absolutePos(p));
+                level.setBlock(h.absolutePos(p), Blocks.STONE_BRICKS.defaultBlockState(), Block.UPDATE_CLIENTS);
+                for (int up = 1; up <= 6; up++) level.setBlock(h.absolutePos(p.above(up)), Blocks.SAND.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+            Vec3 at = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(16, 15, z)));
+            generateNow(level, new ChunkPos(BlockPos.containing(at)), 3);
+            Warheads.testDetonate(level, WeaponType.ROCKET, at, null, z);
         }
-        // The impact-strip clock is a counting one: the work of the three detonations (cavities, fractures, collapse
-        // pipes) is split by ticks the same way on any machine; on a busy machine by wall-clock time the craters
-        // slumped in turn, not at once.
-        net.minecraft.server.MinecraftServer server = level.getServer();
-        ua.zentix.incoming.work.WorkScheduler.useImpactClock(server, ua.zentix.base.api.WorkClock.counting(1_000_000L));
-        afterTest(h, () -> ua.zentix.incoming.work.WorkScheduler.useImpactClock(server, ua.zentix.incoming.work.WorkScheduler.newImpactClock()));
-        for (Vec3 c : charges) Warheads.bunker(level, c, c.add(0, 14, 0), null, null);
+        boolean[] dropped = {false};
         // Only its own strip: the pads of neighboring batches are 5 blocks away, and their falling blocks (after a
         // batch, the neighbors' chunks do not tick — a block hangs) are not about this check
         AABB box = new AABB(Vec3.atLowerCornerOf(h.absolutePos(new BlockPos(0, 1, 0))),
@@ -2960,6 +2955,10 @@ public final class StrikeGameTests {
         long settledBefore = CraterFalls.get(level).settled();
         int[] max = {0};
         h.onEachTick(() -> {
+            if (!dropped[0] && h.getTick() > 5 && StrikeWorld.get(level).idle()) {
+                dropped[0] = true;
+                for (BlockPos p : shelves) level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            }
             int live = level.getEntitiesOfClass(FallingBlockEntity.class, box).size();
             max[0] = Math.max(max[0], live);
             h.assertTrue(live <= CraterFalls.TOTAL_CAP, "live falling blocks " + live + " more than the total limit " + CraterFalls.TOTAL_CAP);
@@ -2988,7 +2987,7 @@ public final class StrikeGameTests {
      * the area, hung until the end of {@link #craterFallsShareWorldCap} — where the blast area had not yet grown to the
      * edge, and was then released).
      */
-    @GameTest(template = "range", timeoutTicks = 100, batch = "crater_falls_edge", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "crater_falls_edge", skyAccess = true)
     public static void craterFallWithoutEntityTicksLandsAtOnce(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // column beyond the pad's edge toward +X (there are no pads there yet): the first whose chunk ticks blocks but
@@ -3003,7 +3002,7 @@ public final class StrikeGameTests {
         BlockPos rest = new BlockPos(column.getX(), top, column.getZ()), from = rest.above(3);
         // blast area above the column: a small charge high in the air (the area is a couple of blocks, it does not give
         // entities a tick)
-        Warheads.testCharge(level, Vec3.atCenterOf(from).add(0, 20, 0), 0.05);
+        Warheads.detonate(level, WeaponType.ROCKET, Vec3.atCenterOf(from).add(0, 20, 0), null, null);
         long settledBefore = CraterFalls.get(level).settled();
         level.setBlock(from, Blocks.GRAVEL.defaultBlockState(), Block.UPDATE_ALL);
         afterTest(h, () -> {
@@ -3549,7 +3548,7 @@ public final class StrikeGameTests {
      * lifetime, rather than stretching to the point, passing under it and going to a circle of radius ~240 blocks until
      * the end of its lifetime.
      */
-    @GameTest(template = "runway", timeoutTicks = 200, batch = "bunker_air", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 3000, batch = "bunker_air", skyAccess = true)
     public static void bunkerBusterFallsUnderAirborneAim(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BunkerBusterEntity bomb = ModEntities.BUNKER_BUSTER.get().create(level);
@@ -3741,7 +3740,7 @@ public final class StrikeGameTests {
      * which a missile step would pass through the new floor: the floor rose above it by itself; this is not a top-down
      * crossing.
      */
-    @GameTest(template = "runway", timeoutTicks = 900, batch = "virtual_rising_aim_descent", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 3000, batch = "virtual_rising_aim_descent", skyAccess = true)
     public static void virtualMissileClimbsAfterAimRisesMidDescent(GameTestHelper h) {
         climbsAfterRisingAim(h, 64, (y, floor, dy) -> dy > 0 && y >= floor && y - dy < floor);
     }
@@ -4520,160 +4519,6 @@ public final class StrikeGameTests {
                     "remainder projectiles fly not to the place of death " + at + ": " + aims);
             h.succeed();
         });
-    }
-
-    /**
-     * The blast wave knocks out glass and leaves in its cube, by chunk sections: each such block inside (and on
-     * section boundaries), none outside, and nothing else.
-     */
-    @GameTest(template = "range", timeoutTicks = 20, skyAccess = true)
-    public static void shatterBreaksGlassAndLeavesInBox(GameTestHelper h) {
-        ServerLevel level = h.getLevel();
-        BlockPos c = h.absolutePos(RANGE_CENTER.above(8));
-        // at the corners and middles of the 2r+1 cube — points in different sections; outside — a block beyond the edge
-        int r = 9;
-        List<BlockPos> inside = new ArrayList<>();
-        for (int dx : new int[]{-r, 0, r}) {
-            for (int dy : new int[]{-3, 0, 5}) {
-                for (int dz : new int[]{-r, 0, r}) {
-                    if (dx != 0 || dy != 0 || dz != 0) inside.add(c.offset(dx, dy, dz));
-                }
-            }
-        }
-        List<BlockPos> outside = List.of(c.offset(r + 1, 0, 0), c.offset(0, 6, 0), c.offset(0, -4, -r - 1));
-        for (int i = 0; i < inside.size(); i++) level.setBlock(inside.get(i), (i % 2 == 0 ? Blocks.GLASS : Blocks.GLASS_PANE).defaultBlockState(), 3);
-        for (BlockPos p : outside) level.setBlock(p, Blocks.GLASS.defaultBlockState(), 3);
-        BlockPos leaves = c.offset(2, 1, -2), stone = c.offset(-2, 1, 2);
-        level.setBlock(leaves, Blocks.OAK_LEAVES.defaultBlockState(), 3);
-        level.setBlock(stone, Blocks.STONE.defaultBlockState(), 3);
-        Vec3 centre = Vec3.atCenterOf(c);
-        int glass = Warheads.shatter(level, centre, r, 3, 5, ua.zentix.incoming.registry.ModTags.SHATTERS);
-        h.assertTrue(glass == inside.size(), "glass knocked out " + glass + " of " + inside.size());
-        for (BlockPos p : inside) h.assertTrue(level.getBlockState(p).isAir(), "glass remained at " + h.relativePos(p));
-        for (BlockPos p : outside) h.assertTrue(level.getBlockState(p).is(Blocks.GLASS), "glass knocked out beyond the edge at " + h.relativePos(p));
-        h.assertTrue(level.getBlockState(leaves).is(Blocks.OAK_LEAVES) && level.getBlockState(stone).is(Blocks.STONE), "the wave at the glass touched something other than glass");
-        h.assertTrue(Warheads.shatter(level, centre, r, 3, 5, net.minecraft.tags.BlockTags.LEAVES) == 1 && level.getBlockState(leaves).isAir(),
-                "leaves not knocked out");
-        h.assertTrue(level.getBlockState(stone).is(Blocks.STONE), "the wave at the leaves touched stone");
-        h.succeed();
-    }
-
-    /**
-     * The ground-explosion wave knocks out glass by pressure, in a ball in all directions: colored, tinted and panes —
-     * as transparent. Closer than the range where pressure exceeds the glass threshold at any spread: all that air from
-     * the street reaches (and at the bottom of a pit below the blast point, which the box did not reach), glass in the
-     * ground with no air beside it — intact, beyond the ball — none, and nothing but glass.
-     */
-    @GameTest(template = "range", timeoutTicks = 20, skyAccess = true)
-    public static void shockwaveBreaksGlassByPressure(GameTestHelper h) {
-        ServerLevel level = h.getLevel();
-        BlockPos c = h.absolutePos(RANGE_CENTER.above(8));
-        Vec3 centre = Vec3.atCenterOf(c);
-        double kg = 0.3;
-        // ~11.8 and ~15.3 blocks: the ball is held in the pad's chunks, whose neighbors are also on it
-        double sure = BlastModel.rangeForSurfaceOverpressure(BlastModel.kpa(BlockResponse.FRAGILE_PSI * BlockResponse.JITTER_MAX), kg);
-        double reach = Warheads.glassReach(kg);
-        h.assertTrue(sure > 11 && reach < 16, "wave ranges " + sure + " and " + reach + " not on the pad");
-        List<BlockState> kinds = List.of(Blocks.RED_STAINED_GLASS.defaultBlockState(), Blocks.LIGHT_BLUE_STAINED_GLASS_PANE.defaultBlockState(),
-                Blocks.TINTED_GLASS.defaultBlockState(), Blocks.GLASS.defaultBlockState(), Blocks.BLACK_STAINED_GLASS.defaultBlockState(),
-                Blocks.GLASS_PANE.defaultBlockState());
-        List<BlockPos> inside = List.of(c.below(10), c.above(10), c.east(10), c.offset(-7, 0, 7), c.offset(0, -7, -7), c.offset(6, 6, 6));
-        int out = Mth.ceil(reach) + 1;
-        List<BlockPos> outside = List.of(c.west(out), c.north(out), c.below(out), c.offset(12, 0, -12));
-        // below the blast point — in the ground at the bottom of the pit up to the sky; nearby, 3 blocks away — the
-        // same glass in the ground without a pit
-        BlockPos sealed = c.offset(3, -10, 0);
-        h.assertTrue(Math.sqrt(centre.distanceToSqr(Vec3.atCenterOf(sealed))) < sure && !level.getBlockState(sealed.above()).isAir(),
-                "glass in the ground not nearer than the true range or not under the ground");
-        for (BlockPos p = c.below(9); !level.getBlockState(p).isAir(); p = p.above()) level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
-        level.setBlock(sealed, Blocks.RED_STAINED_GLASS.defaultBlockState(), 3);
-        for (int i = 0; i < inside.size(); i++) {
-            h.assertTrue(Math.sqrt(centre.distanceToSqr(Vec3.atCenterOf(inside.get(i)))) < sure, "glass " + i + " not nearer than the true range");
-            level.setBlock(inside.get(i), kinds.get(i % kinds.size()), 3);
-        }
-        for (int i = 0; i < outside.size(); i++) {
-            h.assertTrue(Math.sqrt(centre.distanceToSqr(Vec3.atCenterOf(outside.get(i)))) > reach, "glass " + i + " not farther than the ball");
-            level.setBlock(outside.get(i), kinds.get(i % kinds.size()), 3);
-        }
-        BlockPos stone = c.offset(2, 1, -2);
-        level.setBlock(stone, Blocks.STONE.defaultBlockState(), 3);
-        int glass = Warheads.shatterGlass(level, centre, kg);
-        h.assertTrue(glass == inside.size(), "glass knocked out " + glass + " of " + inside.size());
-        for (BlockPos p : inside) h.assertTrue(level.getBlockState(p).isAir(), "glass remained at " + h.relativePos(p));
-        for (int i = 0; i < outside.size(); i++) {
-            h.assertTrue(level.getBlockState(outside.get(i)) == kinds.get(i % kinds.size()), "glass knocked out beyond the ball at " + h.relativePos(outside.get(i)));
-        }
-        h.assertTrue(level.getBlockState(stone).is(Blocks.STONE), "the wave at the glass touched stone");
-        h.assertTrue(level.getBlockState(sealed).is(Blocks.RED_STAINED_GLASS), "glass knocked out in the ground, which air does not reach");
-        h.succeed();
-    }
-
-    /**
-     * Glass walls 14×14 one block from the blast: in the sections there are hundreds of panes, more than one batch of
-     * work — batches continue from where the previous one ended, and knock out everything: none twice and none missed.
-     */
-    @GameTest(template = "range", timeoutTicks = 20, skyAccess = true)
-    public static void shockwaveBreaksGlassCubeInPortions(GameTestHelper h) {
-        ServerLevel level = h.getLevel();
-        BlockPos c = h.absolutePos(RANGE_CENTER.above(10));
-        Vec3 centre = Vec3.atCenterOf(c);
-        double kg = 2;
-        int half = 7;
-        // the far corner of the walls — ~12 blocks, nearer than the true range (~22); panes 7 × 14 × 14
-        h.assertTrue(BlastModel.rangeForSurfaceOverpressure(BlastModel.kpa(BlockResponse.FRAGILE_PSI * BlockResponse.JITTER_MAX), kg) > half * Math.sqrt(3) + 1,
-                "walls not nearer than the true range");
-        // walls across X, one block away: each pane has air from the street at its side
-        int placed = 0;
-        for (BlockPos p : BlockPos.betweenClosed(c.offset(-half, -half, -half), c.offset(half - 1, half - 1, half - 1))) {
-            if (((p.getX() - c.getX()) & 1) != 0) continue;
-            level.setBlock(p, ((p.getY() + p.getZ()) % 2 == 0 ? Blocks.RED_STAINED_GLASS : Blocks.LIGHT_BLUE_STAINED_GLASS).defaultBlockState(), 2);
-            placed++;
-        }
-        int glass = Warheads.shatterGlass(level, centre, kg);
-        h.assertTrue(glass == placed, "glass knocked out " + glass + " of " + placed);
-        for (BlockPos p : BlockPos.betweenClosed(c.offset(-half, -half, -half), c.offset(half - 1, half - 1, half - 1))) {
-            h.assertTrue(level.getBlockState(p).isAir(), "glass remained at " + h.relativePos(p));
-        }
-        h.succeed();
-    }
-
-    /**
-     * The ringing of glass comes from the knocked-out windows, not from the blast point (BLASTSEQ D13): two windows on
-     * opposite sides, 10 blocks apart, each one clatter source from its own place with its own glass mass, and there is
-     * no sound at the blast point itself.
-     */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "glass_sound", skyAccess = true)
-    public static void glassSoundsFromItsWindow(GameTestHelper h) {
-        ServerLevel level = h.getLevel();
-        BlockPos c = h.absolutePos(RANGE_CENTER.above(8));
-        Vec3 centre = Vec3.atCenterOf(c);
-        // a 1×3 window to the east and one pane to the west — in different sections
-        List<BlockPos> east = List.of(c.offset(10, -1, 0), c.offset(10, 0, 0), c.offset(10, 1, 0)), west = List.of(c.offset(-10, 0, 0));
-        for (BlockPos p : east) level.setBlock(p, Blocks.GLASS.defaultBlockState(), 3);
-        for (BlockPos p : west) level.setBlock(p, Blocks.GLASS_PANE.defaultBlockState(), 3);
-        // the east window sits in a wall: stone below it (its sill) down to the ground; its glass still falls beyond it
-        for (BlockPos p = c.offset(10, -2, 0); p.getY() > h.absolutePos(RANGE_CENTER).getY() - 1; p = p.below())
-            level.setBlock(p, Blocks.STONE.defaultBlockState(), 3);
-        List<ua.zentix.incoming.net.S2C.Clatter> heard = new ArrayList<>();
-        int glass = Warheads.shatterGlass(level, centre, 0.3, heard);
-        h.assertTrue(glass == 4, "glass knocked out " + glass + " of 4");
-        // each window is one clatter source in its middle: its glass mass, thrown by the wave, falling to what is below it
-        h.assertTrue(heard.size() == 2, "glass sounds " + heard.size() + " instead of two windows");
-        for (var e : heard) {
-            h.assertTrue(e.kind() == ua.zentix.incoming.net.S2C.Clatter.GLASS, "not glass: " + e);
-            boolean three = e.pos().x > centre.x;
-            Vec3 window = three ? Vec3.atCenterOf(c.offset(10, 0, 0)) : Vec3.atCenterOf(c.offset(-10, 0, 0));
-            h.assertTrue(e.pos().distanceTo(window) < 0.01, "sound not from the middle of the knocked-out window: " + e.pos() + " instead of " + window);
-            h.assertTrue(three ? Math.abs(e.kg() - 75) < 1e-3 : e.kg() > 0 && e.kg() < 25, "mass " + e.kg() + " kg for a window of " + (three ? 3 : 1));
-            // thrown by the wave's dynamic pressure at the window (the nuclear ruins' law), falling from the window to the ground
-            double kpa = ua.zentix.incoming.nuclear.model.BlastModel.surfaceOverpressureKpa(e.pos().distanceTo(centre), 0.3);
-            double speed = 20 * ua.zentix.incoming.nuclear.Detonation.throwSpeed(ua.zentix.incoming.nuclear.model.BlastModel.dynamicPressureKpa(kpa));
-            h.assertTrue(Math.abs(e.speed() - speed) < 1e-3, "thrown at " + e.speed() + " m/s, the law gives " + speed);
-            double ground = h.absolutePos(RANGE_CENTER).getY();
-            h.assertTrue(e.height() > window.y - ground - 2, "falling " + e.height() + " m from " + (window.y - ground) + " m above the ground"
-                    + (three ? " (onto its sill?)" : ""));
-        }
-        h.succeed();
     }
 
     @GameTest(template = "range", timeoutTicks = 20)

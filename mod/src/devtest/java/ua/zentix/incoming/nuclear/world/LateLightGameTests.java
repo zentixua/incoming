@@ -45,7 +45,7 @@ import java.util.concurrent.CompletableFuture;
 @GameTestHolder(Incoming.MOD_ID)
 public final class LateLightGameTests {
     private static final TicketType<ChunkPos> HOLD = TicketType.create("incoming_late_light_test", Comparator.comparingLong(ChunkPos::toLong));
-    private static final List<String> PATHS = List.of("edge_flags", "ruins", "blackout", "dark_load", "dark_load_ruins", "settle", "shatter", "fragments", "staged", "crater_falls", "repair_scar", "repair_outage", "stop", "dark_load_city", "repair_external", "busy", "fixed_scar");
+    private static final List<String> PATHS = List.of("edge_flags", "ruins", "blackout", "dark_load", "dark_load_ruins", "settle", "fragments", "staged", "crater_falls", "repair_scar", "repair_outage", "stop", "dark_load_city", "repair_external", "busy", "fixed_scar");
     private LateLightGameTests() {}
 
     @GameTestGenerator
@@ -211,15 +211,12 @@ public final class LateLightGameTests {
                     } else if (path.equals("settle")) {
                         ua.zentix.incoming.nuclear.NuclearEvents.get(level).past().add(d);
                         RuinSettleGameTests.resumeOnly(level, d.id(), center);
-                    } else if (path.equals("shatter")) {
-                        h.assertTrue(ua.zentix.incoming.warhead.Warheads.shatter(level, new Vec3(center.getMiddleBlockX(), 100, center.getMinBlockZ() + 7),
-                                16, 2, 5, ua.zentix.incoming.registry.ModTags.SHATTERS) > 0, "shatter path not exercised");
                     } else if (path.equals("fragments")) {
                         fragments[0] = ua.zentix.incoming.warhead.Warheads.testFragments(level, ua.zentix.incoming.strike.WeaponType.ROCKET,
                                 new Vec3(center.getMiddleBlockX() + 0.5, 100.5, center.getMinBlockZ() + 7.5), new Vec3(0, 1, 0), 1234);
                     } else if (path.equals("staged")) {
-                        ua.zentix.incoming.warhead.Warheads.testBlast(level, new Vec3(center.getMiddleBlockX() + 0.5, 100.5, center.getMinBlockZ() + 7.5),
-                                4, true, false, System::nanoTime, 2_000_000);
+                        ua.zentix.incoming.warhead.Warheads.testDetonate(level, ua.zentix.incoming.strike.WeaponType.ROCKET,
+                                new Vec3(center.getMiddleBlockX() + 0.5, 100.5, center.getMinBlockZ() + 7.5), null, 1234);
                     } else if (path.equals("crater_falls")) {
                         LightInvariantGameTests.fallAtEdge(h, new BlockPos(center.getMinBlockX() + 8, 105, center.getMinBlockZ() + 7));
                     } else if (path.startsWith("ruins")) h.assertTrue(plan.apply(level, chunk, d, new ColumnScar.Budget(false)), "disk plan rejected");

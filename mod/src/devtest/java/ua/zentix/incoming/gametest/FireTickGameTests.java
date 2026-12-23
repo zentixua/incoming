@@ -13,6 +13,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import ua.zentix.fire.Fires;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.entity.DebrisEntity;
@@ -20,7 +21,6 @@ import ua.zentix.incoming.nuclear.model.FuelFireball;
 import ua.zentix.incoming.strike.StrikeRules;
 import ua.zentix.incoming.strike.StrikeWorld;
 import ua.zentix.incoming.strike.WeaponType;
-import ua.zentix.incoming.warhead.FuelFires;
 import ua.zentix.incoming.warhead.Warheads;
 
 import java.util.ArrayList;
@@ -29,11 +29,9 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Rule 11 of the time note (docs/design/time.md §8.3): with {@code doFireTick} off strikes light no block fire, which would
- * stand forever. The fuel ball ({@code Craters.ignite}) and burning debris ({@code DebrisEntity}) each get fuel to light, so
- * their gates are what decides: with the strikes' real fire choice ({@code StrikeRules.lightFrozenFireForTest(false)}) no
- * fire; with the GameTest server's frozen-fire override (fire chosen as with the rule on) the same setup lights it (control:
- * the setup can light fire at all). The crater fuel fire itself: {@code FuelFireGameTests.withoutFireTickNoFireOutlivesTheStrike}.
+ * Rule 11 of the time note (docs/design/time.md §8.3): with {@code doFireTick} off strikes light no fire, which would stand
+ * forever; with it on the same setup lights it. The fuel ball ({@code Craters.ignite}) and burning debris
+ * ({@code DebrisEntity}) each get fuel to light.
  */
 @GameTestHolder(Incoming.MOD_ID)
 @PrefixGameTestTemplate(false)
@@ -47,26 +45,24 @@ public final class FireTickGameTests {
         ballTest(h, false);
     }
 
-    @GameTest(template = "range", timeoutTicks = 400, batch = "firetick_ball_frozen", skyAccess = true)
-    public static void fuelBallLightsFoliageWithFrozenFire(GameTestHelper h) {
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "firetick_ball_on", skyAccess = true)
+    public static void fuelBallLightsFoliageWithFireTick(GameTestHelper h) {
         ballTest(h, true);
     }
 
-    private static void ballTest(GameTestHelper h, boolean frozenLit) {
+    private static void ballTest(GameTestHelper h, boolean ticks) {
         ServerLevel level = h.getLevel();
         GameRules.BooleanValue tick = level.getGameRules().getRule(GameRules.RULE_DOFIRETICK);
         boolean ticked = tick.get(), debris = IncomingConfig.SERVER.debrisStay.get(), damage = IncomingConfig.SERVER.blockDamage.get();
-        tick.set(false, level.getServer());
+        tick.set(ticks, level.getServer());
         // only ignition: the wave would blow the leaves away before the ball, clods would land on them
         IncomingConfig.SERVER.debrisStay.set(false);
         IncomingConfig.SERVER.blockDamage.set(false);
-        StrikeRules.lightFrozenFireForTest(frozenLit);
         level.setWeatherParameters(24000, 0, false, false);
         StrikeGameTests.afterTest(h, () -> {
             tick.set(ticked, level.getServer());
             IncomingConfig.SERVER.debrisStay.set(debris);
             IncomingConfig.SERVER.blockDamage.set(damage);
-            StrikeRules.lightFrozenFireForTest(true);
         });
         Vec3 at = Vec3.atBottomCenterOf(h.absolutePos(CENTER));
         WeaponType weapon = WeaponType.MISSILE;
@@ -93,18 +89,12 @@ public final class FireTickGameTests {
         Warheads.detonate(level, weapon, at, null, null);
         h.succeedWhen(() -> {
             h.assertTrue(StrikeWorld.get(level).idle(), "the strike is not over");
-            Set<BlockPos> cells = new HashSet<>(FuelFires.get(level).cells());
             Set<BlockPos> fires = new HashSet<>();
-            for (BlockPos p : fuel) {
-                for (Direction d : Direction.values()) {
-                    BlockPos q = p.relative(d);
-                    if (!cells.contains(q) && level.getBlockState(q).getBlock() instanceof BaseFireBlock) fires.add(q.immutable());
-                }
-            }
-            String got = "doFireTick off, frozen-fire override " + frozenLit + ": ball radius " + r + " m, fires beside the leaves (not fuel cells) "
+            for (BlockPos p : fuel) if (Fires.burns(level, p)) fires.add(p);
+            String got = "doFireTick " + ticks + ": ball radius " + r + " m, leaves on fire "
                     + fires.size();
             Incoming.LOG.info("FIRETICK {}", got);
-            if (frozenLit) h.assertTrue(fires.size() >= 4, got);
+            if (ticks) h.assertTrue(fires.size() >= 4, got);
             else h.assertTrue(fires.isEmpty(), got);
         });
     }
@@ -114,28 +104,25 @@ public final class FireTickGameTests {
         debrisTest(h, false);
     }
 
-    @GameTest(template = "range", timeoutTicks = 100, batch = "firetick_debris_frozen", skyAccess = true)
-    public static void burningDebrisLightsFuelWithFrozenFire(GameTestHelper h) {
+    @GameTest(template = "range", timeoutTicks = 100, batch = "firetick_debris_on", skyAccess = true)
+    public static void burningDebrisLightsFuelWithFireTick(GameTestHelper h) {
         debrisTest(h, true);
     }
 
     /**
      * Burning debris (a fuel-soaked Shahed airframe, {@code DebrisSpawner}) falls beside a hay bale, where it would keep
-     * burning: with {@code doFireTick} off it lights nothing ({@code frozenLit} false), with fire chosen as with the rule on it
-     * stays as fire (control).
+     * burning: with {@code doFireTick} off it lights nothing, with it on the bale burns.
      */
-    private static void debrisTest(GameTestHelper h, boolean frozenLit) {
+    private static void debrisTest(GameTestHelper h, boolean ticks) {
         ServerLevel level = h.getLevel();
         GameRules.BooleanValue tick = level.getGameRules().getRule(GameRules.RULE_DOFIRETICK);
         boolean ticked = tick.get();
-        tick.set(false, level.getServer());
-        StrikeRules.lightFrozenFireForTest(frozenLit);
+        tick.set(ticks, level.getServer());
         level.setWeatherParameters(24000, 0, false, false);
         BlockPos spot = h.absolutePos(CENTER), hay = spot.east();
         level.setBlock(hay, Blocks.HAY_BLOCK.defaultBlockState(), 2);
         StrikeGameTests.afterTest(h, () -> {
             tick.set(ticked, level.getServer());
-            StrikeRules.lightFrozenFireForTest(true);
             level.setBlock(hay, Blocks.AIR.defaultBlockState(), 2);
             level.setBlock(spot, Blocks.AIR.defaultBlockState(), 2);
         });
@@ -146,10 +133,10 @@ public final class FireTickGameTests {
         StrikeGameTests.afterTest(h, debris::discard);
         h.succeedWhen(() -> {
             h.assertTrue(debris.isRemoved() || debris.lying(), "the debris has not landed");
-            boolean fire = level.getBlockState(spot).getBlock() instanceof BaseFireBlock;
-            String got = "doFireTick off, frozen-fire override " + frozenLit + ": burning debris beside hay left fire " + fire;
+            boolean fire = Fires.burns(level, hay);
+            String got = "doFireTick " + ticks + ": burning debris beside hay left fire " + fire;
             Incoming.LOG.info("FIRETICK {}", got);
-            h.assertTrue(fire == frozenLit, got);
+            h.assertTrue(fire == ticks, got);
         });
     }
 }

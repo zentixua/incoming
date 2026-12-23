@@ -13,7 +13,7 @@ import ua.zentix.destruction.law.Stuff;
 /**
  * The wave beyond the blocks it was followed through: open again behind what it went round, as strong as what came out.
  *
- * @param near the wave itself has broken all it could up to here, m
+ * @param near the wave itself has broken all it could up to here, m; 0 where it may break nothing: panes go by the shatter rule alone
  */
 record Far(Vec3 middle, double kg, double near, double reach) implements Load.Field {
     /** Not further, m: a chunk that far is seldom in memory. */
@@ -24,17 +24,18 @@ record Far(Vec3 middle, double kg, double near, double reach) implements Load.Fi
     private static final Cells ONE = (x, y, z) -> (x | y | z) == 0 ? PANE : Stuff.AIR;
 
     /** Null: nothing breaks out there. */
-    static @Nullable Far of(Vec3 at, Blast blast) {
+    static @Nullable Far of(Vec3 at, Blast blast, boolean breaks) {
         double kg = blast.wave.beyond();
         if (!(kg > .5)) return null;
         double near = blast.wave.radius(), reach = near;
+        if (!breaks) near = 0;
         while (reach < MOST && Break.breaks(Break.ask(ONE, 0, 0, 0, WEAKER * Shock.peak(reach, kg), WEAKER * Shock.impulse(reach, kg), 1, 0, 0))) reach *= 1.05;
         return reach > near ? new Far(at, kg, near, reach) : null;
     }
 
     @Override
     public boolean at(double x, double y, double z, double[] out) {
-        double d = Math.sqrt(middle.distanceToSqr(x, y, z));
+        double d = Math.max(.5, Math.sqrt(middle.distanceToSqr(x, y, z)));
         if (d <= near || d > reach) return false;
         out[0] = Shock.peak(d, kg);
         out[1] = Shock.impulse(d, kg);

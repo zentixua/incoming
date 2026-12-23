@@ -144,7 +144,14 @@ public final class Fall {
             if (Break.hash(x + 31, y, z) >= frame.stuff[i].rubble()) continue;
             double out = (y - foot) * .85;
             int px = x + (int) Math.round(l.tipX() * out), pz = z + (int) Math.round(l.tipZ() * out), py = y;
-            while (full(px, py, pz)) py++;
+            // what comes down further than is seen lies at the last place that is
+            while (out > 0 && cells.at(px, py, pz) == Stuff.UNKNOWN) {
+                out = Math.max(0, out - 1);
+                px = x + (int) Math.round(l.tipX() * out);
+                pz = z + (int) Math.round(l.tipZ() * out);
+            }
+            while (full(px, py, pz) && cells.at(px, py, pz) != Stuff.UNKNOWN) py++;
+            if (cells.at(px, py, pz) == Stuff.UNKNOWN) continue;
             py = drop(px, py, pz);
             // a heap runs down where it is steeper than its own slope
             for (int s = 0; s < 8; s++) {

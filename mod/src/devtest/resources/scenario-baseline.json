@@ -34,7 +34,7 @@
     },
     "drone_far.mob.hill.0": {
       "end": "blast",
-      "tick": 626,
+      "tick": 625,
       "x": 11.42,
       "y": 0.45,
       "z": 13.28,
@@ -42,7 +42,7 @@
     },
     "drone_far.mob.none.0": {
       "end": "blast",
-      "tick": 367,
+      "tick": 366,
       "x": -3.21,
       "y": 0.45,
       "z": -14.2,
@@ -50,7 +50,7 @@
     },
     "drone_far.mob.quarry.0": {
       "end": "blast",
-      "tick": 534,
+      "tick": 533,
       "x": 2.63,
       "y": 0.45,
       "z": -3.67,
@@ -58,7 +58,7 @@
     },
     "drone_far.mob.retarget.0": {
       "end": "blast",
-      "tick": 673,
+      "tick": 672,
       "x": 52.9,
       "y": 0.0,
       "z": 218.09,
@@ -66,7 +66,7 @@
     },
     "drone_far.mob.target_gone.0": {
       "end": "blast",
-      "tick": 349,
+      "tick": 348,
       "x": -8.95,
       "y": 0.45,
       "z": -5.3,
@@ -74,7 +74,7 @@
     },
     "drone_far.mob.teleport_far.0": {
       "end": "blast",
-      "tick": 835,
+      "tick": 834,
       "x": 0.48,
       "y": 0.45,
       "z": -1.42,
@@ -82,7 +82,7 @@
     },
     "drone_far.mob.teleport_near.0": {
       "end": "blast",
-      "tick": 721,
+      "tick": 720,
       "x": 142.45,
       "y": 0.45,
       "z": -282.72,
@@ -90,7 +90,7 @@
     },
     "drone_far.player.none.0": {
       "end": "blast",
-      "tick": 789,
+      "tick": 788,
       "x": 18.37,
       "y": 26.65,
       "z": 36.07,
@@ -98,7 +98,7 @@
     },
     "drone_far.player.retarget.0": {
       "end": "blast",
-      "tick": 691,
+      "tick": 690,
       "x": -306.16,
       "y": 0.0,
       "z": -200.43,
@@ -106,7 +106,7 @@
     },
     "drone_far.player.target_gone.0": {
       "end": "blast",
-      "tick": 878,
+      "tick": 877,
       "x": 35.08,
       "y": 32.12,
       "z": 19.94,
@@ -114,7 +114,7 @@
     },
     "drone_far.player.teleport_far.0": {
       "end": "blast",
-      "tick": 496,
+      "tick": 495,
       "x": -41.29,
       "y": 33.18,
       "z": 2.95,
@@ -122,7 +122,7 @@
     },
     "drone_far.player.teleport_near.0": {
       "end": "blast",
-      "tick": 651,
+      "tick": 650,
       "x": 165.43,
       "y": 9.78,
       "z": -315.22,
@@ -130,7 +130,7 @@
     },
     "drone_far.point.beside.0": {
       "end": "blast",
-      "tick": 1029,
+      "tick": 1028,
       "x": -122.23,
       "y": 0.0,
       "z": 36.51,
@@ -138,7 +138,7 @@
     },
     "drone_far.point.hill.0": {
       "end": "blast",
-      "tick": 837,
+      "tick": 836,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
@@ -146,7 +146,7 @@
     },
     "drone_far.point.none.0": {
       "end": "blast",
-      "tick": 300,
+      "tick": 299,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
@@ -154,7 +154,7 @@
     },
     "drone_far.point.quarry.0": {
       "end": "blast",
-      "tick": 887,
+      "tick": 886,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
@@ -162,7 +162,7 @@
     },
     "drone_far.point.retarget.0": {
       "end": "blast",
-      "tick": 894,
+      "tick": 893,
       "x": 69.94,
       "y": 0.0,
       "z": -228.37,
@@ -170,7 +170,7 @@
     },
     "drone_far.point.waypoints.0": {
       "end": "blast",
-      "tick": 444,
+      "tick": 443,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
@@ -178,7 +178,7 @@
     },
     "drone_rail.mob.hill.0": {
       "end": "blast",
-      "tick": 898,
+      "tick": 897,
       "x": -5.7,
       "y": 0.45,
       "z": 6.05,
@@ -186,7 +186,7 @@
     },
     "drone_rail.mob.none.0": {
       "end": "blast",
-      "tick": 988,
+      "tick": 987,
       "x": -0.78,
       "y": 0.45,
       "z": -0.32,
@@ -194,7 +194,7 @@
     },
     "drone_rail.mob.quarry.0": {
       "end": "blast",
-      "tick": 570,
+      "tick": 569,
       "x": -6.97,
       "y": 0.45,
       "z": -14.46,
@@ -202,7 +202,7 @@
     },
     "drone_rail.mob.retarget.0": {
       "end": "blast",
-      "tick": 713,
+      "tick": 712,
       "x": 223.91,
       "y": 0.0,
       "z": 258.15,
@@ -210,7 +210,7 @@
     },
     "drone_rail.mob.target_gone.0": {
       "end": "blast",
-      "tick": 913,
+      "tick": 912,
       "x": -2.99,
       "y": 0.45,
       "z": -5.93,
@@ -218,7 +218,7 @@
     },
     "drone_rail.mob.teleport_far.0": {
       "end": "blast",
-      "tick": 898,
+      "tick": 897,
       "x": 0.47,
       "y": 0.45,
       "z": 3.86,
@@ -226,7 +226,7 @@
     },
     "drone_rail.mob.teleport_near.0": {
       "end": "blast",
-      "tick": 1141,
+      "tick": 1140,
       "x": 232.57,
       "y": 0.45,
       "z": -190.39,
@@ -234,7 +234,7 @@
     },
     "drone_rail.player.none.0": {
       "end": "blast",
-      "tick": 943,
+      "tick": 942,
       "x": -34.51,
       "y": 23.21,
       "z": 5.12,
@@ -242,7 +242,7 @@
     },
     "drone_rail.player.retarget.0": {
       "end": "blast",
-      "tick": 960,
+      "tick": 959,
       "x": -285.16,
       "y": 0.0,
       "z": 194.22,
@@ -250,7 +250,7 @@
     },
     "drone_rail.player.target_gone.0": {
       "end": "blast",
-      "tick": 575,
+      "tick": 574,
       "x": 42.82,
       "y": 29.5,
       "z": -15.7,
@@ -258,7 +258,7 @@
     },
     "drone_rail.player.teleport_far.0": {
       "end": "blast",
-      "tick": 989,
+      "tick": 988,
       "x": -36.07,
       "y": 9.33,
       "z": 16.34,
@@ -266,7 +266,7 @@
     },
     "drone_rail.player.teleport_near.0": {
       "end": "blast",
-      "tick": 951,
+      "tick": 950,
       "x": -216.32,
       "y": 10.83,
       "z": 171.37,
@@ -274,7 +274,7 @@
     },
     "drone_rail.point.beside.0": {
       "end": "blast",
-      "tick": 1055,
+      "tick": 1054,
       "x": 60.42,
       "y": 0.0,
       "z": 112.32,
@@ -282,7 +282,7 @@
     },
     "drone_rail.point.hill.0": {
       "end": "blast",
-      "tick": 710,
+      "tick": 709,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
@@ -290,7 +290,7 @@
     },
     "drone_rail.point.none.0": {
       "end": "blast",
-      "tick": 776,
+      "tick": 775,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
@@ -298,7 +298,7 @@
     },
     "drone_rail.point.quarry.0": {
       "end": "blast",
-      "tick": 557,
+      "tick": 556,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
@@ -306,7 +306,7 @@
     },
     "drone_rail.point.retarget.0": {
       "end": "blast",
-      "tick": 517,
+      "tick": 516,
       "x": -229.88,
       "y": 0.0,
       "z": -116.72,
@@ -314,7 +314,7 @@
     },
     "drone_rail.point.waypoints.0": {
       "end": "blast",
-      "tick": 290,
+      "tick": 289,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
@@ -330,7 +330,7 @@
     },
     "loiter_far.mob.hill.0": {
       "end": "blast",
-      "tick": 869,
+      "tick": 868,
       "x": 13.87,
       "y": 0.45,
       "z": -5.12,
@@ -338,7 +338,7 @@
     },
     "loiter_far.mob.none.0": {
       "end": "blast",
-      "tick": 933,
+      "tick": 932,
       "x": 11.75,
       "y": 0.45,
       "z": -15.6,
@@ -346,7 +346,7 @@
     },
     "loiter_far.mob.quarry.0": {
       "end": "blast",
-      "tick": 615,
+      "tick": 614,
       "x": 18.13,
       "y": 2.45,
       "z": 6.58,
@@ -354,7 +354,7 @@
     },
     "loiter_far.mob.retarget.0": {
       "end": "blast",
-      "tick": 1006,
+      "tick": 1005,
       "x": 206.26,
       "y": 0.0,
       "z": 122.84,
@@ -362,7 +362,7 @@
     },
     "loiter_far.mob.target_gone.0": {
       "end": "blast",
-      "tick": 930,
+      "tick": 929,
       "x": 11.35,
       "y": 0.45,
       "z": -4.44,
@@ -370,7 +370,7 @@
     },
     "loiter_far.mob.teleport_far.0": {
       "end": "blast",
-      "tick": 987,
+      "tick": 986,
       "x": -17.98,
       "y": 0.45,
       "z": 5.71,
@@ -378,7 +378,7 @@
     },
     "loiter_far.mob.teleport_near.0": {
       "end": "blast",
-      "tick": 617,
+      "tick": 616,
       "x": 272.99,
       "y": 0.45,
       "z": 149.19,
@@ -386,7 +386,7 @@
     },
     "loiter_far.player.none.0": {
       "end": "blast",
-      "tick": 855,
+      "tick": 854,
       "x": 34.44,
       "y": 26.78,
       "z": 25.06,
@@ -394,7 +394,7 @@
     },
     "loiter_far.player.retarget.0": {
       "end": "blast",
-      "tick": 967,
+      "tick": 966,
       "x": 134.25,
       "y": 0.0,
       "z": 184.36,
@@ -402,7 +402,7 @@
     },
     "loiter_far.player.target_gone.0": {
       "end": "blast",
-      "tick": 874,
+      "tick": 873,
       "x": -5.45,
       "y": 20.54,
       "z": 45.88,
@@ -410,7 +410,7 @@
     },
     "loiter_far.player.teleport_far.0": {
       "end": "blast",
-      "tick": 792,
+      "tick": 791,
       "x": 26.23,
       "y": 18.98,
       "z": -43.73,
@@ -418,7 +418,7 @@
     },
     "loiter_far.player.teleport_near.0": {
       "end": "blast",
-      "tick": 917,
+      "tick": 916,
       "x": 165.63,
       "y": 22.35,
       "z": 260.75,
@@ -426,7 +426,7 @@
     },
     "loiter_far.point.beside.0": {
       "end": "blast",
-      "tick": 405,
+      "tick": 404,
       "x": -56.73,
       "y": 0.0,
       "z": 114.56,
@@ -434,7 +434,7 @@
     },
     "loiter_far.point.hill.0": {
       "end": "blast",
-      "tick": 833,
+      "tick": 832,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
@@ -442,7 +442,7 @@
     },
     "loiter_far.point.none.0": {
       "end": "blast",
-      "tick": 837,
+      "tick": 836,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
@@ -450,7 +450,7 @@
     },
     "loiter_far.point.quarry.0": {
       "end": "blast",
-      "tick": 818,
+      "tick": 817,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
@@ -458,7 +458,7 @@
     },
     "loiter_far.point.retarget.0": {
       "end": "blast",
-      "tick": 930,
+      "tick": 929,
       "x": -208.76,
       "y": 0.0,
       "z": 2.55,
@@ -466,7 +466,7 @@
     },
     "loiter_far.point.waypoints.0": {
       "end": "blast",
-      "tick": 1281,
+      "tick": 1280,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
@@ -474,7 +474,7 @@
     },
     "loiter_rail.mob.hill.0": {
       "end": "blast",
-      "tick": 743,
+      "tick": 742,
       "x": 2.84,
       "y": 0.45,
       "z": 13.08,
@@ -482,7 +482,7 @@
     },
     "loiter_rail.mob.none.0": {
       "end": "blast",
-      "tick": 809,
+      "tick": 808,
       "x": 13.56,
       "y": 0.45,
       "z": 4.6,
@@ -490,7 +490,7 @@
     },
     "loiter_rail.mob.quarry.0": {
       "end": "blast",
-      "tick": 755,
+      "tick": 754,
       "x": -0.95,
       "y": 0.45,
       "z": 1.96,
@@ -498,7 +498,7 @@
     },
     "loiter_rail.mob.retarget.0": {
       "end": "blast",
-      "tick": 1011,
+      "tick": 1010,
       "x": -311.27,
       "y": 0.0,
       "z": -39.64,
@@ -506,7 +506,7 @@
     },
     "loiter_rail.mob.target_gone.0": {
       "end": "blast",
-      "tick": 790,
+      "tick": 789,
       "x": -0.35,
       "y": 0.45,
       "z": 3.37,
@@ -514,7 +514,7 @@
     },
     "loiter_rail.mob.teleport_far.0": {
       "end": "blast",
-      "tick": 833,
+      "tick": 832,
       "x": -2.25,
       "y": 0.45,
       "z": -12.84,
@@ -522,7 +522,7 @@
     },
     "loiter_rail.mob.teleport_near.0": {
       "end": "blast",
-      "tick": 854,
+      "tick": 853,
       "x": 204.68,
       "y": 2.23,
       "z": -215.33,
@@ -530,7 +530,7 @@
     },
     "loiter_rail.player.none.0": {
       "end": "blast",
-      "tick": 853,
+      "tick": 852,
       "x": 7.74,
       "y": 40.03,
       "z": -54.25,
@@ -538,7 +538,7 @@
     },
     "loiter_rail.player.retarget.0": {
       "end": "blast",
-      "tick": 1385,
+      "tick": 1384,
       "x": 205.4,
       "y": 0.0,
       "z": 290.29,
@@ -546,7 +546,7 @@
     },
     "loiter_rail.player.target_gone.0": {
       "end": "blast",
-      "tick": 890,
+      "tick": 889,
       "x": 29.62,
       "y": 10.21,
       "z": -49.11,
@@ -554,7 +554,7 @@
     },
     "loiter_rail.player.teleport_far.0": {
       "end": "blast",
-      "tick": 766,
+      "tick": 765,
       "x": -38.57,
       "y": 29.05,
       "z": 20.45,
@@ -562,7 +562,7 @@
     },
     "loiter_rail.player.teleport_near.0": {
       "end": "blast",
-      "tick": 641,
+      "tick": 640,
       "x": 263.43,
       "y": 36.37,
       "z": -188.39,
@@ -570,7 +570,7 @@
     },
     "loiter_rail.point.beside.0": {
       "end": "blast",
-      "tick": 243,
+      "tick": 242,
       "x": 26.85,
       "y": 0.0,
       "z": 124.19,
@@ -578,7 +578,7 @@
     },
     "loiter_rail.point.hill.0": {
       "end": "blast",
-      "tick": 747,
+      "tick": 746,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
@@ -586,7 +586,7 @@
     },
     "loiter_rail.point.none.0": {
       "end": "blast",
-      "tick": 664,
+      "tick": 663,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
@@ -594,7 +594,7 @@
     },
     "loiter_rail.point.quarry.0": {
       "end": "blast",
-      "tick": 861,
+      "tick": 860,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
@@ -602,7 +602,7 @@
     },
     "loiter_rail.point.retarget.0": {
       "end": "blast",
-      "tick": 1080,
+      "tick": 1079,
       "x": -132.94,
       "y": 0.0,
       "z": -274.01,
@@ -610,7 +610,7 @@
     },
     "loiter_rail.point.waypoints.0": {
       "end": "blast",
-      "tick": 1136,
+      "tick": 1135,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
@@ -618,7 +618,7 @@
     },
     "missile_far.mob.hill.0": {
       "end": "blast",
-      "tick": 182,
+      "tick": 181,
       "x": 10.77,
       "y": 0.45,
       "z": 0.93,
@@ -626,7 +626,7 @@
     },
     "missile_far.mob.none.0": {
       "end": "blast",
-      "tick": 512,
+      "tick": 511,
       "x": 2.24,
       "y": 0.45,
       "z": 1.3,
@@ -634,7 +634,7 @@
     },
     "missile_far.mob.quarry.0": {
       "end": "blast",
-      "tick": 452,
+      "tick": 451,
       "x": -10.29,
       "y": 0.45,
       "z": -7.15,
@@ -642,7 +642,7 @@
     },
     "missile_far.mob.retarget.0": {
       "end": "blast",
-      "tick": 510,
+      "tick": 509,
       "x": 107.41,
       "y": 0.0,
       "z": -195.02,
@@ -650,7 +650,7 @@
     },
     "missile_far.mob.target_gone.0": {
       "end": "blast",
-      "tick": 580,
+      "tick": 579,
       "x": -1.16,
       "y": 0.45,
       "z": -3.9,
@@ -658,7 +658,7 @@
     },
     "missile_far.mob.teleport_far.0": {
       "end": "blast",
-      "tick": 378,
+      "tick": 377,
       "x": -0.53,
       "y": 0.45,
       "z": -0.4,
@@ -666,7 +666,7 @@
     },
     "missile_far.mob.teleport_near.0": {
       "end": "blast",
-      "tick": 329,
+      "tick": 328,
       "x": 1.65,
       "y": 0.45,
       "z": 299.81,
@@ -674,7 +674,7 @@
     },
     "missile_far.player.none.0": {
       "end": "blast",
-      "tick": 509,
+      "tick": 508,
       "x": 22.14,
       "y": 16.13,
       "z": -5.88,
@@ -682,7 +682,7 @@
     },
     "missile_far.player.retarget.0": {
       "end": "blast",
-      "tick": 173,
+      "tick": 172,
       "x": 169.12,
       "y": 0.0,
       "z": 267.16,
@@ -690,7 +690,7 @@
     },
     "missile_far.player.target_gone.0": {
       "end": "blast",
-      "tick": 275,
+      "tick": 274,
       "x": -48.9,
       "y": 25.34,
       "z": -11.09,
@@ -698,7 +698,7 @@
     },
     "missile_far.player.teleport_far.0": {
       "end": "blast",
-      "tick": 423,
+      "tick": 422,
       "x": -29.75,
       "y": 32.05,
       "z": 0.74,
@@ -706,7 +706,7 @@
     },
     "missile_far.player.teleport_near.0": {
       "end": "blast",
-      "tick": 286,
+      "tick": 285,
       "x": 206.15,
       "y": 18.95,
       "z": 204.44,
@@ -714,7 +714,7 @@
     },
     "missile_far.point.beside.0": {
       "end": "blast",
-      "tick": 1038,
+      "tick": 1037,
       "x": 123.25,
       "y": 0.0,
       "z": -2.62,
@@ -722,7 +722,7 @@
     },
     "missile_far.point.hill.0": {
       "end": "blast",
-      "tick": 591,
+      "tick": 590,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
@@ -730,7 +730,7 @@
     },
     "missile_far.point.none.0": {
       "end": "blast",
-      "tick": 199,
+      "tick": 198,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
@@ -738,7 +738,7 @@
     },
     "missile_far.point.quarry.0": {
       "end": "blast",
-      "tick": 205,
+      "tick": 204,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
@@ -746,7 +746,7 @@
     },
     "missile_far.point.retarget.0": {
       "end": "blast",
-      "tick": 212,
+      "tick": 211,
       "x": -276.85,
       "y": 0.0,
       "z": -10.12,
@@ -754,7 +754,7 @@
     },
     "missile_far.point.waypoints.0": {
       "end": "blast",
-      "tick": 360,
+      "tick": 359,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
@@ -762,7 +762,7 @@
     },
     "missile_rail.mob.hill.0": {
       "end": "blast",
-      "tick": 636,
+      "tick": 635,
       "x": -17.93,
       "y": 0.45,
       "z": -0.95,
@@ -770,7 +770,7 @@
     },
     "missile_rail.mob.none.0": {
       "end": "blast",
-      "tick": 690,
+      "tick": 689,
       "x": 4.51,
       "y": 0.45,
       "z": -17.01,
@@ -778,7 +778,7 @@
     },
     "missile_rail.mob.quarry.0": {
       "end": "blast",
-      "tick": 649,
+      "tick": 648,
       "x": -1.32,
       "y": 0.45,
       "z": 6.36,
@@ -786,7 +786,7 @@
     },
     "missile_rail.mob.retarget.0": {
       "end": "blast",
-      "tick": 566,
+      "tick": 565,
       "x": -157.17,
       "y": 0.0,
       "z": 257.8,
@@ -794,7 +794,7 @@
     },
     "missile_rail.mob.target_gone.0": {
       "end": "blast",
-      "tick": 630,
+      "tick": 629,
       "x": 6.5,
       "y": 0.45,
       "z": 14.69,
@@ -802,7 +802,7 @@
     },
     "missile_rail.mob.teleport_far.0": {
       "end": "blast",
-      "tick": 601,
+      "tick": 600,
       "x": -18.77,
       "y": 0.45,
       "z": 4.25,
@@ -810,7 +810,7 @@
     },
     "missile_rail.mob.teleport_near.0": {
       "end": "blast",
-      "tick": 471,
+      "tick": 470,
       "x": 240.37,
       "y": 0.45,
       "z": -175.73,
@@ -818,7 +818,7 @@
     },
     "missile_rail.player.none.0": {
       "end": "blast",
-      "tick": 785,
+      "tick": 784,
       "x": -0.61,
       "y": 31.97,
       "z": 40.98,
@@ -826,7 +826,7 @@
     },
     "missile_rail.player.retarget.0": {
       "end": "blast",
-      "tick": 654,
+      "tick": 653,
       "x": 155.57,
       "y": 0.0,
       "z": 243.59,
@@ -834,7 +834,7 @@
     },
     "missile_rail.player.target_gone.0": {
       "end": "blast",
-      "tick": 634,
+      "tick": 633,
       "x": 37.27,
       "y": 28.62,
       "z": 22.84,
@@ -842,7 +842,7 @@
     },
     "missile_rail.player.teleport_far.0": {
       "end": "blast",
-      "tick": 628,
+      "tick": 627,
       "x": -40.3,
       "y": 24.59,
       "z": -16.99,
@@ -850,7 +850,7 @@
     },
     "missile_rail.player.teleport_near.0": {
       "end": "blast",
-      "tick": 614,
+      "tick": 613,
       "x": -115.99,
       "y": 14.34,
       "z": -241.18,
@@ -858,7 +858,7 @@
     },
     "missile_rail.point.beside.0": {
       "end": "blast",
-      "tick": 1190,
+      "tick": 1189,
       "x": -119.81,
       "y": 0.0,
       "z": -26.72,
@@ -866,7 +866,7 @@
     },
     "missile_rail.point.hill.0": {
       "end": "blast",
-      "tick": 768,
+      "tick": 767,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
@@ -874,7 +874,7 @@
     },
     "missile_rail.point.none.0": {
       "end": "blast",
-      "tick": 736,
+      "tick": 735,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
@@ -882,7 +882,7 @@
     },
     "missile_rail.point.quarry.0": {
       "end": "blast",
-      "tick": 637,
+      "tick": 636,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
@@ -890,7 +890,7 @@
     },
     "missile_rail.point.retarget.0": {
       "end": "blast",
-      "tick": 573,
+      "tick": 572,
       "x": -146.45,
       "y": 0.0,
       "z": 67.37,
@@ -898,7 +898,7 @@
     },
     "missile_rail.point.waypoints.0": {
       "end": "blast",
-      "tick": 519,
+      "tick": 518,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
@@ -906,7 +906,7 @@
     },
     "rocket_far.mob.none.0": {
       "end": "blast",
-      "tick": 270,
+      "tick": 269,
       "x": -0.8,
       "y": 0.45,
       "z": 5.67,
@@ -914,15 +914,15 @@
     },
     "rocket_far.point.hill.0": {
       "end": "blast",
-      "tick": 222,
+      "tick": 221,
       "x": -2.89,
-      "y": -0.05,
+      "y": 0.05,
       "z": -1.86,
       "hash": "4da117585ad3325d"
     },
     "rocket_far.point.none.0": {
       "end": "blast",
-      "tick": 245,
+      "tick": 244,
       "x": 1.98,
       "y": 0.0,
       "z": -3.07,
@@ -930,15 +930,15 @@
     },
     "rocket_far.point.quarry.0": {
       "end": "blast",
-      "tick": 226,
+      "tick": 225,
       "x": -2.1,
-      "y": -0.05,
+      "y": 0.05,
       "z": -2.6,
       "hash": "c0b887527fcff16e"
     },
     "rocket_tube.mob.none.0": {
       "end": "blast",
-      "tick": 277,
+      "tick": 276,
       "x": -4.15,
       "y": 0.45,
       "z": -3.0,
@@ -946,15 +946,15 @@
     },
     "rocket_tube.point.hill.0": {
       "end": "blast",
-      "tick": 259,
+      "tick": 258,
       "x": -4.07,
-      "y": -0.05,
+      "y": 0.05,
       "z": -0.75,
       "hash": "4218a420b6042ac2"
     },
     "rocket_tube.point.none.0": {
       "end": "blast",
-      "tick": 270,
+      "tick": 269,
       "x": -1.98,
       "y": 0.0,
       "z": -9.88,
@@ -962,7 +962,7 @@
     },
     "rocket_tube.point.quarry.0": {
       "end": "blast",
-      "tick": 164,
+      "tick": 163,
       "x": 0.37,
       "y": 0.0,
       "z": -0.56,

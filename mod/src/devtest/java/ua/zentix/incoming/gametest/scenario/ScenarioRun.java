@@ -671,7 +671,7 @@ final class ScenarioRun {
     }
 
     /**
-     * A selected and not demolished place on which the same block stands as at the time of selection. {@code StagedExplosion} does not touch the replaced block (the debris of
+     * A selected and not demolished place on which the same block stands as at the time of selection. The explosion does not touch the replaced block (the debris of
      *  or the crumbling lay down before the portion of the explosion reached the site) - this is not a mistake.
      */
     private boolean untouched(Map.Entry<BlockPos, Block> q) {

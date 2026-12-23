@@ -21,6 +21,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.base.inside.Claims;
+import ua.zentix.base.inside.Pois;
 import ua.zentix.base.inside.Shots;
 
 /**
@@ -114,7 +115,9 @@ public final class BlockWriter {
             BlockPos p = portion.at.get(i);
             if (!p.equals(asked.get(k))) continue;
             k++;
-            if (level.getBlockState(p).is(portion.was.get(i).getBlock()) && level.setBlock(p, portion.to.get(i), FLAGS)) {
+            BlockState was = level.getBlockState(p);
+            if (!was.is(portion.to.get(i).getBlock())) Pois.known(level, p, was);
+            if (was.is(portion.was.get(i).getBlock()) && level.setBlock(p, portion.to.get(i), FLAGS)) {
                 Shots.changed(level, p);
                 done.add(p);
             }
@@ -163,6 +166,7 @@ public final class BlockWriter {
             BlockState was = level.getBlockState(p);
             // the block, not its state: a fence lets go of a neighbour that went before it
             if (was.isAir() || !was.is(decided.at(p.getX(), p.getY(), p.getZ()).getBlock())) continue;
+            Pois.knownAround(level, p, was);
             was.onExplosionHit(level, p, explosion, (stack, place) -> drop(drops, stack, falls.apply(place)));
             if (level.getBlockState(p) != was) {
                 Shots.changedAround(level, p);
@@ -181,6 +185,7 @@ public final class BlockWriter {
             touched.add(p);
             for (Direction d : Direction.values()) touched.add(p.relative(d));
             BlockState now = level.getBlockState(p);
+            Pois.knownAround(level, p, now);
             now.updateNeighbourShapes(level, p, Block.UPDATE_ALL);
             level.updateNeighborsAt(p, now.getBlock());
             Shots.changedAround(level, p);

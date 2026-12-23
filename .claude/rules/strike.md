@@ -111,7 +111,7 @@ Advancements and statistics: `progress.md`. Every friend-or-foe test asks `Sides
 - Attribution is the owner UUID on every carrier (orders, `RoundRef`, projectile NBT, `ScheduledStrike`,
   `NuclearEvents.Impact`, `DebrisEntity`, `BURN_SHOCK_OWNER`) and api events, online or not. The attacker is resolved at
   each hit with `StrikeOwner.online` (any level; offline/fake: null; dead before respawn: credited). Never
-  `level.getPlayerByUUID`. Only `StagedExplosion.source` holds a resolved attacker for its few ticks.
+  `level.getPlayerByUUID`.
 - Every strike `hurt` goes through `StrikeOwner.hurt`: an attacker in another level is not set as revenge target
   (vanilla goals compare raw coordinates across levels); kill credit stays. Vanilla-explosion paths skip it.
 - Attacker: blast, shockwave, kinetic, fragments, debris (wreck pieces carry the downed round's owner), nuclear wave,
@@ -140,7 +140,7 @@ Advancements and statistics: `progress.md`. Every friend-or-foe test asks `Sides
 ## World rules (`command/RuleCommand`)
 - `/incoming rule` exposes only keys whose change reaches just later orders: the world-changing `StrikeRules` are
   captured on `Order` and carried on `RoundRef.rules` (saved; `SalvoData` too) into `BlastArea.rules()`,
-  `DebrisEntity.under`, collapse rubble, `StagedExplosion.rulesOf`, `NuclearWarhead` blackout. Block-changing code never
+  `DebrisEntity.under`, `Warheads.rulesOf`, `NuclearWarhead` blackout. Block-changing code never
   reads those from `IncomingConfig` (orderless work: `StrikeRules.live()` when its area opens).
   `StrikeProjectile.orderRules` is separate from the round (a B-2 hands the round to the bomb and can still be shot
   down). Other keys are read at admission only, except re-asks before a nuclear release. A new key needs the same proof.

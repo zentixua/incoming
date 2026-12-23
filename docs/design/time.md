@@ -369,7 +369,7 @@ take it: it is the one decision left to Artem (§11).
 5. **The show is the strike's own phase, from its laws.**
    - A detonation's show lasts 20 min: Hiroshima's firestorm formed about 20 min after the burst.
    - A conventional strike's show lasts until its cloud has stopped rising (the cloud law's apex, π/N: 2–5 min) and its
-     own crater fuel has burnt out (`FuelFires`: Shahed 2.5 min, missile 16 min), so a crater fire's fade (its last
+     own crater fuel has burnt out (`FuelPool`: Shahed 2.5 min, missile 16 min), so a crater fire's fade (its last
      fifth, 192 s for a missile) is never compressed. The firestorm burns down on S by design: it lasts hours of world
      time.
    - After a show, S joins the world's rate by a new rate blend: dS/dt = 1 + (k − 1)·u, with u a smoothstep of r / 60 s
@@ -492,7 +492,7 @@ replays. Frame-cost changes are benched where marked.
 | 6 | Bodies age while present; hearing kept across relog. | `RadiationTicker`, `SicknessModel`, `Deafness`, `HearingModel`, `BurnsEffect` | Save: body clock per player and mob. Packet: ear state, PROTOCOL bump | No fatal-stage login after a night offline; relogging no longer cures deafness. |
 | 7 | Client clocks follow the client level's tick and the replay position; heat shimmer leaves the wall clock. | `IncomingClient` smoke, trail and blast clocks, `HeatPass` | none | `/tick freeze` and Flashback pause stop conventional smoke; exported video shimmers at the right speed. |
 | 8 | Fallout follows its law to the end: after the trace's last arrival above the radiation model's own floor (out to ~270 km, ~11 h), a detonation keeps only a compact ground field (bounded cells, evaluated only near players) that decays by its law and is dropped when its strongest cell falls below that floor. That is years of world time at ground zero, as for a real surface burst; `/incoming clear` removes it. Crater progress kept until done. | `NuclearEvents`, `FORGET_AFTER_S`, `FalloutModel`, `RadiationTicker` | Save: the compact field, crater progress, the world-clock history (rule 4) | No one-step drop of the dosimeter at day 7; the ground near ground zero stays measurably hot, decaying. |
-| 9 | `doFireTick false` (rule 11). | `strike/StrikeRules`, `Craters`, `DebrisEntity`, `FuelFires`, `ScarQueue`, `FarLods`, `FrontLods`, `client/nuclear/NukeAfter` | Save and packet: `Detonation.blockFire` (`doFireTick` at detonation, defaults to lit), PROTOCOL bump | No permanent static flames on such servers; the firestorm is still drawn and heard. |
+| 9 | `doFireTick false` (rule 11). | `strike/StrikeRules`, `Craters`, `DebrisEntity`, `ScarQueue`, `FarLods`, `FrontLods`, `client/nuclear/NukeAfter` | Save and packet: `Detonation.blockFire` (`doFireTick` at detonation, defaults to lit), PROTOCOL bump | No permanent static flames on such servers; the firestorm is still drawn and heard. |
 | 10 | Conventional strikes recorded on the server and sent to late joiners and on a seek. | `strike/`, `S2C.Blast`, `IncomingClient` | Packet and record, PROTOCOL bump | A friend joining sees the clouds still up. |
 
 Guide (both languages, with the PRs that change behavior): `nuke.md` "Time" states the principle in its player form
@@ -538,7 +538,7 @@ replays, dimensions). Most player-visible first; the "Fix" column names the §9 
 | 7 | Dedicated server, player offline | Sickness advances offline (login at the fatal stage); burns are frozen offline; hearing is cured by relogging | 6 | common |
 | 8 | Flashback pause, `/tick freeze` | Conventional blast clouds, ground shake and crater smoke keep running (`client/IncomingClient.java:232,259,264,270`) while particles, trails and the nuke hold | 7 | common for filming |
 | 9 | Flashback export, pause, freeze | Heat shimmer runs on the wall clock (`client/fx/layer/HeatPass.java:644,733`) | 7 | creators |
-| 10 | A missile hit | The crater fuel fire burns 16 real minutes and stays loud ("burns forever") | the time principle keeps the law; whether `FuelFires`' 16 min is right is a separate law check | every game |
+| 10 | A missile hit | The crater fuel fire burns 16 real minutes and stays loud ("burns forever") | the time principle keeps the law; whether `FuelPool`'s 16 min is right is a separate law check | every game |
 | 11 | Sleep during a show | Fires, rain and fallout stay at the minute of the sleep while the sky jumped hours | 2 | common in single-player |
 | 12 | Late joiner after a conventional strike | The server keeps each strike's clouds and burning craters (`strike/StrikeClouds`) and sends them on join, dimension change and respawn; a Flashback seek rebuilds them at their motion age | 10 | common on servers |
 | 13 | Day-length mods that set `dayTime` themselves | Without detonations the server does not send its clock, so the client's hearing clock counts vanilla steps (`ClientClock.java:30`, `NuclearStrikes.java:355`) | 2 | depends on the mod |
@@ -602,7 +602,7 @@ Every mismatch of §10, by its fix or its reason:
 | 7 | Dedicated server, player offline | #783 |
 | 8 | Flashback pause, `/tick freeze` | #776 |
 | 9 | Shimmer on the wall clock | #776 |
-| 10 | The missile's crater fire burns 16 real minutes | Not a time defect: the principle keeps the law (its last fifth is never compressed, rule 5). Whether `FuelFires`' 16 min is right is a law check of its own, outside this note. |
+| 10 | The missile's crater fire burns 16 real minutes | Not a time defect: the principle keeps the law (its last fifth is never compressed, rule 5). Whether `FuelPool`'s 16 min is right is a law check of its own, outside this note. |
 | 11 | Sleep during a show | #778 (shows end, fires move on), #782 (air), #785 (fallout on the ground) |
 | 12 | Late joiner after a conventional strike | #786 |
 | 13 | Day mods setting `dayTime`: no clock without detonations | #778 (the clock packet reaches every player once a second) |

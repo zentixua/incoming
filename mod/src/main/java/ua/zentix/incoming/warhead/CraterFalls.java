@@ -95,33 +95,6 @@ public final class CraterFalls {
     }
 
     /**
-     * Collapse rubble: vanilla keeps the falling-block picture while suppressing the item drop on impact, and with
-     * {@code stays} off the placement too. {@code stays}: the strike's {@code world.debris_stay} ({@link BlastArea#rules}), decided once: vanilla saves the
-     * cancelled placement with the entity, so a rule changed while it falls does not reach it.
-     */
-    static void markRubble(FallingBlockEntity falling, boolean stays) {
-        falling.dropItem = false;
-        if (!stays) falling.disableDrop();
-    }
-
-    /**
-     * A falling block starting at {@code from} would be admitted live ({@link #settle}): room under the area and world
-     * limits and the position entity-ticking. Collapse (not vanilla falling sand) asks before spawning one and places the
-     * block itself otherwise ({@link StrikeCollapse}).
-     */
-    boolean room(ServerLevel level, BlockPos from) {
-        prune(level);
-        if (live.size() >= TOTAL_CAP || !level.isPositionEntityTicking(from)) return false;
-        boolean in = false;
-        for (Zone z : zones.values()) {
-            if (!z.contains(from)) continue;
-            if (z.live >= LIVE_CAP) return false;
-            in = true;
-        }
-        return in;
-    }
-
-    /**
      * {@code falling} began at {@code from} (already empty). Above area limit, place immediately on support and
      * return {@code true} (no entity entry), otherwise admit live. Where blocks tick but entities do not (level
      * 32: edge, not-yet-grown blast area as {@code AreaLoader} grows entity-ticking rings with ready neighbors,

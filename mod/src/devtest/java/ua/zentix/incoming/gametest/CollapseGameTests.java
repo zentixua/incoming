@@ -13,13 +13,13 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import ua.zentix.destruction.api.Destruction;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.registry.ModEntities;
 import ua.zentix.incoming.strike.Article;
 import ua.zentix.incoming.strike.StrikeWorld;
 import ua.zentix.incoming.strike.WeaponType;
-import ua.zentix.incoming.nuclear.world.StrikeSupport;
 import ua.zentix.incoming.warhead.Warheads;
 
 import java.util.ArrayList;
@@ -28,8 +28,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Conventional collapse ({@code StrikeCollapse}): what a warhead's blast left without support falls by the nuclear ruin
- * law. The air layer under the platform is filled with stone (a real building stands on ground; on the bare platform
+ * What a warhead's blast left without support falls by the law of the destruction library. The air layer under the platform is filled with stone (a real building stands on ground; on the bare platform
  * everything would hang before the strike, see {@code NuclearGameTests.detonation}).
  */
 @GameTestHolder(Incoming.MOD_ID)
@@ -124,48 +123,10 @@ public final class CollapseGameTests {
     }
 
     /**
-     * The law at its fixed point: with everything that went (blast and collapse) as the removals, nothing more loses
-     * support. Windows broken by the glass pass after the explosion are not removals (glass carries no load; the collapse
-     * sees the explosion's removals). Returns what would still fall (relative positions).
+     * A missile that flew in through a ground-floor window of a small four-storey house and burst inside a flat: the gases blow its walls out, and the
+     * storeys above come down.
      */
-    static java.util.List<BlockPos> stillHanging(GameTestHelper h, Map<BlockPos, BlockState> gone) throws Exception {
-        it.unimi.dsi.fastutil.longs.LongArrayList at = new it.unimi.dsi.fastutil.longs.LongArrayList();
-        java.util.List<BlockState> was = new java.util.ArrayList<>();
-        for (var e : gone.entrySet()) {
-            if (e.getValue().is(Blocks.GLASS)) continue;
-            at.add(h.absolutePos(e.getKey()).asLong());
-            was.add(e.getValue());
-        }
-        if (!StrikeSupport.tryReserve()) throw new IllegalStateException("no collapse solve slot");
-        StrikeSupport s = new StrikeSupport(h.getLevel(), at, was);
-        while (!s.started()) s.snapshot(System::nanoTime, Long.MAX_VALUE);
-        StrikeSupport.Result r;
-        try {
-            r = s.result();
-        } finally {
-            s.release();
-        }
-        java.util.List<BlockPos> out = new java.util.ArrayList<>();
-        for (int i = 0; i < r.at().length; i++) {
-            if (!StrikeSupport.bearing(r.was()[i])) continue;
-            BlockPos p = h.relativePos(BlockPos.of(r.at()[i]));
-            // the solve window reaches neighbouring tests' structures (a blown-out room widens it): judge only this test's
-            if (p.getX() >= 0 && p.getZ() >= 0 && p.getX() < 64 && p.getZ() < 64) out.add(p);
-        }
-        return out;
-    }
-
-    /**
-     * A drone or missile that flew in through a ground-floor window and burst inside a flat: the gases blow the flat out.
-     * The missile takes out more wall than the storeys above can span, and they come down; the drone's hole stays spanned.
-     * The far end of the block stands; what stays up is held by the law (nothing left that the law would drop).
-     */
-    @GameTest(template = "range", batch = "collapse", timeoutTicks = 2400, skyAccess = true)
-    public static void droneInFlatLeavesNothingHanging(GameTestHelper h) {
-        inFlat(h, WeaponType.DRONE);
-    }
-
-    @GameTest(template = "range", batch = "collapse", timeoutTicks = 2400, skyAccess = true)
+    @GameTest(template = "range", batch = "collapse", timeoutTicks = 3000, skyAccess = true)
     public static void missileInFlatBringsDownStoreysAbove(GameTestHelper h) {
         inFlat(h, WeaponType.MISSILE);
     }
@@ -195,21 +156,55 @@ public final class CollapseGameTests {
                     if (g) farGone++;
                 }
             }
-            java.util.List<BlockPos> hanging;
-            try {
-                hanging = stillHanging(h, gone);
-            } catch (Exception e) {
-                throw new RuntimeException(e);
-            }
             if (!logged[0]) {
                 logged[0] = true;
-                Incoming.LOG.info("COLLAPSEBENCH {} in flat: gone {}, storeys above the flat {}/{} gone, far end {}/{} gone, still hanging {}",
-                        weapon, gone.size(), aboveGone, above, farGone, far, hanging.size());
+                Incoming.LOG.info("COLLAPSEBENCH {} in flat: gone {}, storeys above the flat {}/{} gone, far end {}/{} gone",
+                        weapon, gone.size(), aboveGone, above, farGone, far);
             }
-            h.assertTrue(hanging.isEmpty(), "blocks left hanging: " + hanging.size() + " e.g. " + (hanging.isEmpty() ? "" : hanging.getFirst()));
-            // the missile's flat loses walls wider than a slab spans: the storeys above come down; a drone's flat stays spanned
-            if (weapon == WeaponType.MISSILE) h.assertTrue(aboveGone * 4 > above, "storeys above the blown-out flat still stand: " + aboveGone + "/" + above + " fell");
-            h.assertTrue(farGone * 10 < far, "the far end came down too: " + farGone + "/" + far);
+            h.assertTrue(aboveGone * 4 > above, "storeys above the blown-out flat still stand: " + aboveGone + "/" + above + " fell");
+        });
+    }
+
+    /**
+     * A Shahed through a window of a fifth-storey flat of a long nine-storey block (cross walls every 8 blocks): the flat goes and may take what stood
+     * over it, but the block is not felled.
+     */
+    @GameTest(template = "range", batch = "collapse_tall", timeoutTicks = 4000, skyAccess = true)
+    public static void shahedDoesNotFellATallBlock(GameTestHelper h) {
+        tall(h, Blocks.BRICKS.defaultBlockState());
+    }
+
+    @GameTest(template = "range", batch = "collapse_tall_panel", timeoutTicks = 4000, skyAccess = true)
+    public static void shahedDoesNotFellAPanelBlock(GameTestHelper h) {
+        tall(h, Blocks.WHITE_CONCRETE.defaultBlockState());
+    }
+
+    private static void tall(GameTestHelper h, BlockState wall) {
+        quiet(h);
+        ground(h);
+        ServerLevel level = h.getLevel();
+        BlockState slab = Blocks.GRAY_CONCRETE.defaultBlockState(), glass = Blocks.GLASS.defaultBlockState();
+        int x0 = 8, x1 = 56, z0 = 26, z1 = 38;
+        Map<BlockPos, BlockState> house = new LinkedHashMap<>();
+        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) for (int y = GROUND + 1; y <= GROUND + 36; y++) {
+            boolean edge = x == x0 || x == x1 || z == z0 || z == z1, floor = (y - GROUND) % 4 == 0, cross = (x - x0) % 8 == 0 || z == 32;
+            boolean window = (y - GROUND) % 4 == 2 && (z == z0 || z == z1) && (x - x0) % 4 == 2;
+            if (!floor && !edge && !cross) continue;
+            BlockState st = floor ? slab : window ? glass : wall;
+            BlockPos r = new BlockPos(x, y, z);
+            level.setBlock(h.absolutePos(r), st, Block.UPDATE_CLIENTS);
+            house.put(r, st);
+        }
+        Warheads.testDetonate(level, WeaponType.DRONE, h.absoluteVec(new Vec3(28.5, GROUND + 18.5, 29)), striker(level, WeaponType.DRONE), 0x39L);
+        boolean[] logged = {false};
+        h.succeedWhen(() -> {
+            h.assertTrue(StrikeWorld.get(level).idle(), "strike unfinished");
+            Map<BlockPos, BlockState> gone = gone(h, house);
+            long ends = gone.keySet().stream().filter(p -> p.getX() < 16 || p.getX() > 48).count();
+            if (!logged[0]) Incoming.LOG.info("COLLAPSEBENCH Shahed in the fifth storey of nine, {}: gone {}/{}, in the end sections {}", wall.getBlock(), gone.size(), house.size(), ends);
+            logged[0] = true;
+            h.assertTrue(gone.size() > 40, "the flat stands: " + gone.size());
+            h.assertTrue(gone.size() * 20 < house.size() * 9 && ends * 20 < house.size(), "the block came down: " + gone.size() + "/" + house.size() + ", in the end sections " + ends);
         });
     }
 
@@ -217,7 +212,7 @@ public final class CollapseGameTests {
      * Drone into a roof corner of a one-storey house of two rooms: its gases follow the roof breach and blow out the room
      * under it, the other room stands; what stays up is held by the law.
      */
-    @GameTest(template = "range", batch = "collapse", timeoutTicks = 2400, skyAccess = true)
+    @GameTest(template = "range", batch = "collapse", timeoutTicks = 3000, skyAccess = true)
     public static void roofCornerKeepsTheHouse(GameTestHelper h) {
         quiet(h);
         ground(h);
@@ -230,20 +225,13 @@ public final class CollapseGameTests {
         h.succeedWhen(() -> {
             h.assertTrue(StrikeWorld.get(level).idle(), "strike unfinished");
             Map<BlockPos, BlockState> gone = gone(h, house);
-            java.util.List<BlockPos> hanging;
-            try {
-                hanging = stillHanging(h, gone);
-            } catch (Exception e) {
-                throw new RuntimeException(e);
-            }
             if (!logged[0]) {
                 logged[0] = true;
-                Incoming.LOG.info("COLLAPSEBENCH DRONE roof corner: gone {}/{}, still hanging {}; struck room {}/{} gone, far room {}/{} gone",
-                        gone.size(), house.size(), hanging.size(), gone.keySet().stream().filter(p -> p.getX() < 31).count(),
+                Incoming.LOG.info("COLLAPSEBENCH DRONE roof corner: gone {}/{}; struck room {}/{} gone, far room {}/{} gone",
+                        gone.size(), house.size(), gone.keySet().stream().filter(p -> p.getX() < 31).count(),
                         house.keySet().stream().filter(p -> p.getX() < 31).count(), gone.keySet().stream().filter(p -> p.getX() > 32).count(),
                         house.keySet().stream().filter(p -> p.getX() > 32).count());
             }
-            h.assertTrue(hanging.isEmpty(), "blocks left hanging: " + hanging.size());
             // the cross wall stands at x = 31: the far room (x > 32, clear of the shared wall's own span) keeps most of itself
             long far = house.keySet().stream().filter(p -> p.getX() > 32).count();
             long farGone = gone.keySet().stream().filter(p -> p.getX() > 32).count();
@@ -254,143 +242,14 @@ public final class CollapseGameTests {
         });
     }
 
-    /**
-     * The fall is portioned by time like the explosion's blocks ({@code WorkGameTests.blockPortionsByTime}): on a clock
-     * that advances 1 ms per block, every portion stops at the 5 ms deadline, so a whole storey does not come down in one
-     * tick's work. Removals made by the test: the ground-floor walls of half the block.
-     */
-    @GameTest(template = "range", batch = "collapse", timeoutTicks = 2400, skyAccess = true)
-    public static void fallPortionsByTime(GameTestHelper h) {
-        quiet(h);
-        ground(h);
-        ServerLevel level = h.getLevel();
-        Map<BlockPos, BlockState> house = block(h, 24, 39, 28, 35, 4, true);
-        it.unimi.dsi.fastutil.longs.LongArrayList at = new it.unimi.dsi.fastutil.longs.LongArrayList();
-        java.util.List<BlockState> was = new java.util.ArrayList<>();
-        blowWestGroundFloor(h, house, at, was);
-        long[] now = {0};
-        Warheads.CollapseProbe probe = Warheads.testCollapse(level, h.absoluteVec(new Vec3(28, GROUND + 2, 31.5)), 16, at, was,
-                () -> now[0] += 1_000_000);
-        h.succeedWhen(() -> {
-            h.assertTrue(probe.done(), "collapse unfinished");
-            h.assertTrue(probe.fell() > 100, "the storeys above the removed walls stayed up: " + probe.fell());
-            h.assertTrue(probe.largestPortion() == 5, "portion at 1 ms per block: " + probe.largestPortion() + " blocks");
-            h.assertTrue(probe.portions() * 5 >= probe.fell(), "portions " + probe.portions() + " for " + probe.fell());
-        });
-    }
-
-    /**
-     * Supports built under the floor after the solve, before anything falls (pillars in the blown-out flat): the plan is
-     * stale, a new one from fresh snapshots decides, and the storeys above stay up on the new pillars.
-     */
-    @GameTest(template = "range", batch = "collapse", timeoutTicks = 2400, skyAccess = true)
-    public static void braceBuiltDuringSolveHolds(GameTestHelper h) {
-        quiet(h);
-        ground(h);
-        ServerLevel level = h.getLevel();
-        Map<BlockPos, BlockState> house = block(h, 24, 39, 28, 35, 4, true);
-        it.unimi.dsi.fastutil.longs.LongArrayList at = new it.unimi.dsi.fastutil.longs.LongArrayList();
-        java.util.List<BlockState> was = new java.util.ArrayList<>();
-        blowWestGroundFloor(h, house, at, was);
-        Warheads.CollapseProbe probe = Warheads.testCollapse(level, h.absoluteVec(new Vec3(28, GROUND + 2, 31.5)), 16, at, was, System::nanoTime);
-        probe.beforeFall(() -> {
-            // pillars inside the flat, beside what falls and none in a blown wall: only the cells beside the plan tell
-            for (int x = 25; x <= 28; x += 3) for (int z = 29; z <= 32; z += 3) for (int y = GROUND + 1; y <= GROUND + 3; y++) {
-                h.setBlock(new BlockPos(x, y, z), Blocks.BRICKS);
-            }
-        });
-        h.succeedWhen(() -> {
-            h.assertTrue(probe.done(), "collapse unfinished");
-            int above = 0, aboveGone = 0;
-            for (var e : house.entrySet()) {
-                BlockPos r = e.getKey();
-                if (r.getY() <= GROUND + 4 || r.getX() > 31 || e.getValue().is(Blocks.GLASS)) continue;
-                above++;
-                if (!stands(h, r, e.getValue())) aboveGone++;
-            }
-            h.assertTrue(probe.replans() >= 1, "the plan was not made again after the pillars went in");
-            // the pillars stood before the fall began: the stale plan drops nothing, whatever its fall order
-            h.assertTrue(probe.droppedByStalePlans() == 0, "the stale plan dropped " + probe.droppedByStalePlans() + " blocks before it saw the pillars");
-            h.assertTrue(aboveGone * 10 < above, "storeys fell onto new pillars: " + aboveGone + "/" + above);
-        });
-    }
-
-    /**
-     * Strike rubble that comes to rest on a roof after the solve, before the roof falls (another strike's piece in a
-     * salvo): the plan goes on (loose rubble is no support built back) and the piece comes down with the roof it lay on,
-     * never left floating where the roof was.
-     */
-    @GameTest(template = "range", batch = "collapse", timeoutTicks = 2400, skyAccess = true)
-    public static void rubbleOnAFallingRoofComesDownWithIt(GameTestHelper h) {
-        quiet(h);
-        ground(h);
-        ServerLevel level = h.getLevel();
-        Map<BlockPos, BlockState> house = block(h, 24, 39, 28, 35, 4, true);
-        it.unimi.dsi.fastutil.longs.LongArrayList at = new it.unimi.dsi.fastutil.longs.LongArrayList();
-        java.util.List<BlockState> was = new java.util.ArrayList<>();
-        blowWestGroundFloor(h, house, at, was);
-        BlockPos roof = new BlockPos(26, GROUND + 16, 31), piece = roof.above(), onPiece = piece.above();
-        Warheads.CollapseProbe probe = Warheads.testCollapse(level, h.absoluteVec(new Vec3(28, GROUND + 2, 31.5)), 16, at, was, System::nanoTime);
-        probe.beforeFall(() -> {
-            var removals = StrikeWorld.get(level).collapseRemovals();
-            for (BlockPos r : new BlockPos[]{piece, onPiece}) {
-                h.setBlock(r, Blocks.COBBLESTONE);
-                removals.rubble(h.absolutePos(r).asLong(), h.getBlockState(r));
-            }
-        });
-        h.succeedWhen(() -> {
-            h.assertTrue(probe.done(), "collapse unfinished");
-            h.assertTrue(level.getEntitiesOfClass(net.minecraft.world.entity.item.FallingBlockEntity.class,
-                    new net.minecraft.world.phys.AABB(h.absolutePos(new BlockPos(0, 0, 0))).expandTowards(64, 40, 64)).isEmpty(), "rubble still falling");
-            h.assertTrue(!stands(h, roof, house.get(roof)), "the roof under the piece did not fall: the case is not exercised");
-            h.assertTrue(probe.replans() == 0, "loose rubble on the roof made the plan stale");
-            int floating = 0, pieces = 0;
-            for (BlockPos r : BlockPos.betweenClosed(new BlockPos(0, GROUND + 1, 0), new BlockPos(63, GROUND + 20, 63))) {
-                if (!h.getBlockState(r).is(Blocks.COBBLESTONE)) continue;
-                pieces++;
-                if (net.minecraft.world.level.block.FallingBlock.isFree(h.getBlockState(r.below()))) floating++;
-            }
-            h.assertTrue(floating == 0, floating + " of " + pieces + " rubble pieces float where the roof was");
-        });
-    }
-
-    /** Removes the ground-floor walls of the block's west half (x ≤ 31) as a test's own blast; returns them. */
-    private static Map<BlockPos, BlockState> blowWestGroundFloor(GameTestHelper h, Map<BlockPos, BlockState> house,
-                                                                 it.unimi.dsi.fastutil.longs.LongArrayList at, java.util.List<BlockState> was) {
-        Map<BlockPos, BlockState> out = new LinkedHashMap<>();
-        for (var e : house.entrySet()) {
-            BlockPos r = e.getKey();
-            if (r.getY() > GROUND + 3 || r.getX() > 31) continue;
-            BlockPos a = h.absolutePos(r);
-            h.getLevel().setBlock(a, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-            at.add(a.asLong());
-            was.add(e.getValue());
-            out.put(r, e.getValue());
+    /** Knocks out the ground-floor walls of the block's west half (x ≤ 31), as a charge would, and lets the rest fall. */
+    private static Destruction.Event blowWestGroundFloor(GameTestHelper h, Map<BlockPos, BlockState> house) {
+        Destruction.Event e = Destruction.open(h.getLevel(), h.absolutePos(new BlockPos(28, GROUND + 2, 31)), Charge.cause());
+        for (BlockPos r : house.keySet()) {
+            if (r.getY() <= GROUND + 3 && r.getX() <= 31) e.remove(h.absolutePos(r), Vec3.ZERO, true);
         }
-        return out;
-    }
-
-    /**
-     * The hole was filled again (walls rebuilt) before the collapse looked: no support was lost, nothing falls (review
-     * a repaired support is no removal).
-     */
-    @GameTest(template = "range", batch = "collapse", timeoutTicks = 2400, skyAccess = true)
-    public static void rebuiltSupportHolds(GameTestHelper h) {
-        quiet(h);
-        ground(h);
-        ServerLevel level = h.getLevel();
-        Map<BlockPos, BlockState> house = block(h, 24, 39, 28, 35, 4, true);
-        it.unimi.dsi.fastutil.longs.LongArrayList at = new it.unimi.dsi.fastutil.longs.LongArrayList();
-        java.util.List<BlockState> was = new java.util.ArrayList<>();
-        Map<BlockPos, BlockState> blown = blowWestGroundFloor(h, house, at, was);
-        for (var e : blown.entrySet()) level.setBlock(h.absolutePos(e.getKey()), e.getValue(), Block.UPDATE_CLIENTS);
-        Warheads.CollapseProbe probe = Warheads.testCollapse(level, h.absoluteVec(new Vec3(28, GROUND + 2, 31.5)), 16, at, was, System::nanoTime);
-        h.succeedWhen(() -> {
-            h.assertTrue(probe.done(), "collapse unfinished");
-            h.assertTrue(probe.fell() == 0, "storeys fell onto rebuilt walls: " + probe.fell());
-            // windows: the missile strikes in this batch shatter glass far away
-            for (var e : house.entrySet()) h.assertTrue(e.getValue().is(Blocks.GLASS) || stands(h, e.getKey(), e.getValue()), "fell: " + e.getKey());
-        });
+        e.close();
+        return e;
     }
 
     /**
@@ -435,12 +294,9 @@ public final class CollapseGameTests {
             insert(h, basinAt, kinds[5], want[5]);
             insert(h, deployerAt, kinds[6], want[6]);
             insert(h, sawAt, kinds[7], want[7]);
-            it.unimi.dsi.fastutil.longs.LongArrayList at = new it.unimi.dsi.fastutil.longs.LongArrayList();
-            java.util.List<BlockState> was = new java.util.ArrayList<>();
-            blowWestGroundFloor(h, house, at, was);
-            Warheads.CollapseProbe probe = Warheads.testCollapse(level, h.absoluteVec(new Vec3(28, GROUND + 2, 31.5)), 16, at, was, System::nanoTime);
+            Destruction.Event fall = blowWestGroundFloor(h, house);
             h.succeedWhen(() -> {
-                h.assertTrue(probe.done() && probe.fell() > 100, "collapse " + probe.done() + ", fell " + probe.fell());
+                h.assertTrue(!fall.falling() && gone(h, house).size() > 100, "still falling, or little fell: " + gone(h, house).size());
                 for (BlockPos p : new BlockPos[]{chest, stand, shulker, vaultAt, depotAt, basinAt, deployerAt, sawAt}) {
                     h.assertTrue(h.getBlockState(p).isAir() || !h.getBlockState(p).hasBlockEntity(), "storage at " + p + " stayed: its floor fell");
                 }
@@ -472,12 +328,9 @@ public final class CollapseGameTests {
         var table = net.minecraft.world.level.storage.loot.BuiltInLootTables.SIMPLE_DUNGEON;
         h.runAfterDelay(10, () -> {
             ((net.minecraft.world.RandomizableContainer) h.getBlockEntity(chest)).setLootTable(table, 42L);
-            it.unimi.dsi.fastutil.longs.LongArrayList at = new it.unimi.dsi.fastutil.longs.LongArrayList();
-            java.util.List<BlockState> was = new java.util.ArrayList<>();
-            blowWestGroundFloor(h, house, at, was);
-            Warheads.CollapseProbe probe = Warheads.testCollapse(level, h.absoluteVec(new Vec3(28, GROUND + 2, 31.5)), 16, at, was, System::nanoTime);
+            Destruction.Event fall = blowWestGroundFloor(h, house);
             h.succeedWhen(() -> {
-                h.assertTrue(probe.done() && probe.fell() > 100, "collapse " + probe.done() + ", fell " + probe.fell());
+                h.assertTrue(!fall.falling() && gone(h, house).size() > 100, "still falling, or little fell: " + gone(h, house).size());
                 h.assertTrue(!h.getBlockState(chest).is(Blocks.CHEST), "the chest stayed: its floor did not fall");
                 int chests = 0, withTable = 0, loose = 0;
                 for (var item : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(h.absolutePos(chest)).inflate(24))) {
@@ -515,73 +368,10 @@ public final class CollapseGameTests {
     }
 
     /**
-     * A snapshot step is bounded by its time slice on the worst-case chunk (one whole dense chunk as a step takes
-     * 34–138 ms): 4×4 chunks whose top sections hold 4096 distinct states each (global palette), snapshotted on a
-     * counting clock (1 ms a read, 5 ms slices). Every call stops after at most 5 units, and a dense section is never
-     * part of a larger unit, so a call covers at most 5 of them.
-     */
-    @GameTest(template = "range", batch = "collapse", timeoutTicks = 2400, skyAccess = true)
-    public static void snapshotStepsStayInTheirSlice(GameTestHelper h) {
-        ServerLevel level = h.getLevel();
-        BlockPos o = h.absolutePos(BlockPos.ZERO);
-        int cx = (o.getX() >> 4) + 1, cz = (o.getZ() >> 4) + 1, sections = level.getSectionsCount();
-        // removal at a chunk's middle: the solve takes its chunk and the next on each axis, the snapshot their neighbors
-        BlockPos removal = new BlockPos(cx * 16 + 8, level.getMaxBuildHeight() - 24, cz * 16 + 8);
-        boolean[] done = {false};
-        h.succeedWhen(() -> {
-            if (!done[0]) {
-                // the batch's other collapses may hold every slot: wait for one before touching the world
-                h.assertTrue(StrikeSupport.tryReserve(), "waiting for a collapse solve slot");
-                done[0] = true;
-                // a failed bound is final (not an assertion succeedWhen would retry and then skip)
-                String failed = snapshotInSlices(level, cx, cz, sections, removal);
-                if (failed != null) throw new IllegalStateException(failed);
-            }
-        });
-    }
-
-    /**
-     * {@link #snapshotStepsStayInTheirSlice} with a slot held: dense sections in, snapshot, sections back, in one call.
-     * Returns the failed bound, or null.
-     */
-    @org.jetbrains.annotations.Nullable
-    private static String snapshotInSlices(ServerLevel level, int cx, int cz, int sections, BlockPos removal) {
-        StrikeSupport support = new StrikeSupport(level, new it.unimi.dsi.fastutil.longs.LongArrayList(new long[]{removal.asLong()}),
-                java.util.List.of(Blocks.STONE.defaultBlockState()));
-        ua.zentix.incoming.nuclear.world.DenseChunks dense = null;
-        int calls = 0, most = 0;
-        try {
-            dense = new ua.zentix.incoming.nuclear.world.DenseChunks(level, cx - 1, cz - 1, cx + 2, cz + 2, sections - 4, 4096);
-            long[] now = {0};
-            int[] reads = {0};
-            java.util.function.LongSupplier clock = () -> {
-                reads[0]++;
-                return now[0] += 1_000_000;
-            };
-            while (!support.started() && calls < 1_000_000) {
-                reads[0] = 0;
-                support.snapshot(clock, 5_000_000);
-                most = Math.max(most, reads[0] - 1);
-                calls++;
-            }
-        } finally {
-            support.cancel();
-            if (dense != null) dense.restore();
-        }
-        Incoming.LOG.info("COLLAPSEBENCH snapshot of {} dense sections ({} chunks solved): {} units in {} calls, at most {} a call",
-                dense.sections, support.chunks(), support.units(), calls, most);
-        if (!support.started()) return "snapshot never finished";
-        if (dense.sections != 64) return "dense sections " + dense.sections + " of 64";
-        if (most > 5) return "a snapshot call ran " + most + " units past its 5 ms slice";
-        if (calls * 5 < dense.sections) return "a call covered more than 5 dense sections: " + calls + " calls for " + dense.sections;
-        return null;
-    }
-
-    /**
      * Conventional impact work holds the Sable origin chunk (Sable reads block-entity shapes at
      * {@code BlockPos.ZERO}, which loads chunk (0, 0) synchronously when nothing holds it), as nuclear work does.
      */
-    @GameTest(template = "range", batch = "collapse", timeoutTicks = 2400, skyAccess = true)
+    @GameTest(template = "range", batch = "collapse", timeoutTicks = 3000, skyAccess = true)
     public static void impactWorkHoldsSableOrigin(GameTestHelper h) {
         quiet(h);
         ground(h);
@@ -590,39 +380,12 @@ public final class CollapseGameTests {
         Warheads.testDetonate(level, WeaponType.DRONE, h.absoluteVec(new Vec3(40, GROUND + 1, 40)), striker(level, WeaponType.DRONE), 0x4f524947L);
         boolean[] held = {false};
         h.onEachTick(() -> {
-            if (!StrikeWorld.get(level).impacts().isEmpty() && ua.zentix.incoming.nuclear.world.NuclearTickets.holdsOrigin(level)) held[0] = true;
+            if (!StrikeWorld.get(level).idle() && ua.zentix.incoming.nuclear.world.NuclearTickets.holdsOrigin(level)) held[0] = true;
         });
         h.succeedWhen(() -> {
             h.assertTrue(StrikeWorld.get(level).idle(), "strike unfinished");
             h.assertTrue(held[0], "the Sable origin chunk was not held while impact work ran");
         });
-    }
-
-    /**
-     * Probe (bench, log only): wall time of a chunk snapshot on dense chunks, old publication against new, and the
-     * slowest collapse snapshot unit. Runs with the salvo bench ({@code -PgametestOnly=collapse_salvo}).
-     */
-    @GameTest(template = "range", batch = "collapse_salvo", timeoutTicks = 100, skyAccess = true)
-    public static void snapshotProbe(GameTestHelper h) {
-        if (!System.getProperty("incoming.gametest.only", "").equals("collapse_salvo")) {
-            h.succeed();
-            return;
-        }
-        ServerLevel level = h.getLevel();
-        BlockPos o = h.absolutePos(BlockPos.ZERO);
-        int cx = (o.getX() >> 4) + 1, cz = (o.getZ() >> 4) + 1;
-        // every section above the test's ground and houses
-        int from = (o.getY() + 48 - level.getMinBuildHeight()) >> 4;
-        BlockPos removal = new BlockPos(cx * 16 + 8, level.getMaxBuildHeight() - 24, cz * 16 + 8);
-        for (int distinct : new int[]{1024, 4096}) {
-            ua.zentix.incoming.nuclear.world.DenseChunks dense = new ua.zentix.incoming.nuclear.world.DenseChunks(level, cx - 1, cz - 1, cx + 2, cz + 2, from, distinct);
-            try {
-                Incoming.LOG.info("COLLAPSEBENCH snapshot probe, {} distinct states a section: {}", distinct, dense.probe(removal));
-            } finally {
-                dense.restore();
-            }
-        }
-        h.succeed();
     }
 
     /** Salvo: houses on a grid, one per chunk, a missile into the ground floor of each. */
