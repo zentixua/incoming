@@ -33,7 +33,7 @@ import org.joml.Vector3f;
 @Mod(value = "collapseprobe", dist = Dist.CLIENT) public class Film {
     static final int BY = 64, FPS = 30; static final Mat[] M = Mat.values();
     private boolean opened, built; private int ticks, frame = -1, hit; private long clock; private Sim sim; private Scenes.Scene sc; private Process ff; private OutputStream out;
-    private final Random rnd = new Random(3); private long drawNs; private int drawMax; private float shake;
+    private final Random rnd = new Random(3); private long drawNs, drawSum; private int draws; private int drawMax; private float shake;
 
     public Film() { if (P.MODE.equals("film")) NeoForge.EVENT_BUS.register(this); }
 
@@ -153,7 +153,7 @@ import org.joml.Vector3f;
             float k = Math.min(1, (sim.time - s.t) / .2f); k = k * k * (3 - 2 * k); Vector3f p = new Vector3f(s.from).lerp(new Vector3f(sim.px[s.v] + .5f, sim.py[s.v] + .5f, sim.pz[s.v] + .5f), k);
             Quaternionf q = new Quaternionf(s.q).slerp(nearest(s.q), k); for (Direction d : Direction.values()) c += quad(bb, face(sim.mat[s.v], d), d, q, p.x, p.y + BY, p.z, cam, null, 0);
         }
-        var md = bb.build(); long u = System.nanoTime() - t; drawNs = Math.max(drawNs, u); drawMax = Math.max(drawMax, c); if (md != null) RenderType.cutoutMipped().draw(md);
+        var md = bb.build(); long u = System.nanoTime() - t; drawNs = Math.max(drawNs, u); drawSum += u; draws++; drawMax = Math.max(drawMax, c); if (md != null) RenderType.cutoutMipped().draw(md);
     }
     /** the closest of the 24 cube orientations */
     private static Quaternionf nearest(Quaternionf q) {
@@ -169,7 +169,7 @@ import org.joml.Vector3f;
     private void shot() throws Exception {
         if (frame < 0) return; var mc = Minecraft.getInstance();
         try (var im = Screenshot.takeScreenshot(mc.getMainRenderTarget())) { int[] px = im.getPixelsRGBA(); var bf = ByteBuffer.allocate(px.length * 4).order(ByteOrder.LITTLE_ENDIAN); bf.asIntBuffer().put(px); out.write(bf.array()); }
-        if (++frame % 30 == 0) System.out.printf("FILM %s %d s, pieces %d, faces max %d, build max %.1f ms%n", P.SCENE, frame / 30, sim.bodies.size(), drawMax, drawNs / 1e6);
+        if (++frame % 30 == 0) System.out.printf("FILM %s %d s, pieces %d, faces max %d, build max %.1f avg %.1f ms%n", P.SCENE, frame / 30, sim.bodies.size(), drawMax, drawNs / 1e6, drawSum / 1e6 / Math.max(1, draws));
         if (frame >= sc.dur() * FPS) { out.close(); ff.waitFor(); System.out.println("FILM done"); System.out.flush(); Runtime.getRuntime().halt(0); }
     }
 }

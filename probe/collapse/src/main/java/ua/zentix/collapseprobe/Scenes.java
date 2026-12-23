@@ -24,7 +24,7 @@ final class Scenes {
             case "flats_shahed" -> flats().scene(12, -60, 66, 26, 15, new Hit(1, 36.5f, 18, 21.5f, 50, .1f, -.6f, 1));
             case "bridge" -> bridge().scene(10, -68, 62, 20, 6, new Hit(1, 49.4f, 5, 22.5f, 150, 1, -.3f, .1f));
             case "house" -> house().scene(8, -55, 24, 10, 3, new Hit(1, 24.5f, 3.2f, 24, 50, .3f, -1, .5f));
-            default -> tower().scene(12, -22, 70, 24, 15, new Hit(1, 28.5f, 2.5f, 28.5f, 150, -1, -.2f, .1f));
+            default -> tower().scene(12, -22, 62, 22, 16, new Hit(1, 28.5f, 2.5f, 28.5f, 150, -1, -.2f, .1f));
         };
     }
 

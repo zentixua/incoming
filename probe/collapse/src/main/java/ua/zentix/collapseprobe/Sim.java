@@ -121,7 +121,7 @@ final class Sim {
             if (st[i] != 0 || dg[i] <= 0) { u[i] = 0; continue; }
             double f = M[mat[i]].w + imp[i]; ff += f * f / dg[i]; r[i] = f - ap[i]; z[i] = p[i] = r[i] / dg[i]; rz += r[i] * z[i];
         }
-        for (int c = 0; c < it && rz > 1e-6 * ff; c++) {
+        for (int c = 0; c < it && rz > (it > 1000 ? 1e-6 : 1e-4) * ff; c++) {
             mul(p, ap); double pa = 0; for (int i = 0; i < n; i++) pa += p[i] * ap[i];
             double al = rz / pa, r2 = 0;
             for (int i = 0; i < n; i++) if (dg[i] > 0) { u[i] += al * p[i]; r[i] -= al * ap[i]; z[i] = r[i] / dg[i]; r2 += r[i] * z[i]; }
@@ -133,17 +133,22 @@ final class Sim {
         for (int e = 0; e < m; e++) if (on[e]) { double f = bk[e] * (x[bi[e]] - x[bj[e]]); y[bi[e]] += f; y[bj[e]] -= f; }
     }
     private void structure(float dt) {
+        // nothing broke, no new load and nothing overloaded: the loads are the same as last time
+        boolean load = false; for (double d : imp) if (d > 0) { load = true; break; }
+        if (!load && !loaded0 && !changed) return;
+        changed = false; loaded0 = load; boolean over = false;
         detach(); solve(120);
         List<Integer> crush = new ArrayList<>();
         for (int e = 0; e < m; e++) if (on[e]) {
             double f = bk[e] * (u[bj[e]] - u[bi[e]]), q = ba[e] == 2 ? (f > 0 ? f / cap[e] : -f / capT[e]) : Math.abs(f) / cap[e];
-            if (q <= 1) continue;
+            if (q <= 1) continue; over = true;
             dmg[e] += (float) ((q - 1) * dt * 9 + dt * .8);
             if (dmg[e] > 1) { on[e] = false; if (ba[e] == 2 && f > 0) crush.add(rnd.nextBoolean() ? bi[e] : bj[e]); }
         }
         for (int i : crush) if (st[i] == 0) { free(i); st[i] = GONE; crumb(i, new Vector3f(px[i] + .5f, py[i] + .5f, pz[i] + .5f), 0, 0, 0); }
-        Arrays.fill(imp, 0); detach();
+        Arrays.fill(imp, 0); detach(); changed |= over;
     }
+    private boolean changed, loaded0;
     private void detach() {
         boolean[] seen = new boolean[n]; int[] q = new int[n]; int t = 0;
         for (int i = 0; i < n; i++) if (st[i] == 0 && py[i] == 0) { seen[i] = true; q[t++] = i; }
@@ -208,7 +213,7 @@ final class Sim {
                         if (s > best) { best = s; bx = dx * g; bz = dz * g; }
                     }
                 }
-                if (best > 0) { for (int[] c : f.getValue()) on[c[1]] = false; topple = new Topple(f.getValue().get(0)[0], (float) bx, (float) bz); return; }
+                if (best > 0) { for (int[] c : f.getValue()) on[c[1]] = false; changed = true; topple = new Topple(f.getValue().get(0)[0], (float) bx, (float) bz); return; }
             }
         }
     }
@@ -218,7 +223,7 @@ final class Sim {
     private Vector3f centre(int v) { return new Vector3f(px[v] + .5f, py[v] + .5f, pz[v] + .5f); }
     private void free(int i) {
         grid[id(px[i], py[i], pz[i])] = -1; dirty.add(sec(px[i], py[i], pz[i])); removed.add(new int[]{i, px[i], py[i], pz[i]});
-        for (int e : nb[i]) on[e] = false; imp[i] = 0;
+        for (int e : nb[i]) if (on[e]) { on[e] = false; changed = true; } imp[i] = 0;
     }
     private void crumb(int v, Vector3f p, float x, float y, float z) { crumbs.add(new float[]{v, p.x, p.y, p.z, x, y, z}); }
     private Vector3f com(int[] g, Pos p) {
@@ -340,6 +345,7 @@ final class Sim {
         Arrays.sort(o, Comparator.comparingDouble(k -> w[k].y)); remove(b);
         for (int k : o) {
             int v = b.v[k], x = fl(w[k].x), z = fl(w[k].z), y = Math.max(0, fl(w[k].y + .25f));
+            if (M[mat[v]] == Mat.GLASS) { st[v] = GONE; crumb(v, w[k], 0, 0, 0); continue; }
             if (!in(x, 0, z)) { st[v] = GONE; continue; }
             while (at(x, y, z) >= 0) y++; while (y > 0 && at(x, y - 1, z) < 0) y--;
             for (int s = 0; s < 8; s++) {
