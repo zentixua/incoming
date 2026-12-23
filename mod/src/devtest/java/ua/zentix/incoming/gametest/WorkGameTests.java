@@ -413,7 +413,7 @@ public final class WorkGameTests {
      * The wave reaching the body is its blast-wind throw or its damage: whether a hit body loses health is the injury
      * law's per-body fate ({@code BlastBody.fate}, from the body's random UUID), and a lucky pig lost nothing (local repro).
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "work_craft", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20000, batch = "work_craft", skyAccess = true)
     public static void craftBlocksGoRightAfterDamage(GameTestHelper h) {
         if (!ModList.get().isLoaded("sable")) {
             h.succeed();
@@ -428,7 +428,7 @@ public final class WorkGameTests {
                 a.getX(), a.getY(), a.getZ(), b.getX(), b.getY(), b.getZ()));
         Vec3 c = Vec3.atBottomCenterOf(h.absolutePos(CENTER));
         List<BlockPos> plot = new ArrayList<>();
-        long[] at = {-1}, damaged = {-1}, detonatedAt = {-1};
+        long[] at = {-1}, damaged = {-1}, detonatedAt = {-1}, reachedAt = {0};
         var body = new net.minecraft.world.entity.animal.Pig(net.minecraft.world.entity.EntityType.PIG, level) {
             @Override public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
                 if (source.is(ua.zentix.incoming.registry.ModDamageTypes.STRIKE)) {
@@ -462,7 +462,10 @@ public final class WorkGameTests {
             if (detonatedAt[0] >= 0 && damaged[0] < 0 && trace.size() < 40) trace.add((level.getGameTime() - detonatedAt[0]) + ":"
                     + plot.stream().filter(p -> !level.getBlockState(p).isAir()).count() + "/"
                     + String.format(Locale.ROOT, "%.2f", net.minecraft.world.level.Explosion.getSeenPercent(c.add(0, 1 + 1e-5, 0), body)));
-            if (damaged[0] < 0 || checked[0] || level.getGameTime() < damaged[0] + 10) return;
+            if (damaged[0] < 0 || checked[0]) return;
+            // the hull's opening is counted beside the tick: half a second of the clock too, a test server's ticks run far faster than the game's
+            if (reachedAt[0] == 0) reachedAt[0] = System.nanoTime();
+            if (level.getGameTime() < damaged[0] + 10 || System.nanoTime() - reachedAt[0] < 500_000_000L) return;
             checked[0] = true;
             for (BlockPos p : plot) if (!level.getBlockState(p).isAir()) left.add(p + " " + level.getBlockState(p));
         };
