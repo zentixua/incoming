@@ -12,7 +12,7 @@
 
 Both sides play the same strike in the same world, air, light and sky, from the same camera. A frame is taken at its exact effect second
 however long it takes to draw (sandbox `film`), so a slow machine loses none. Output: mod/run/versus/<clip>.mp4, one side alone in
-mod/run/versus/<side>/<clip>.mp4 (`-shaders` for the shader pack); what exists is not filmed again without --again, so a run that was cut
+mod/run/versus/<side>/<clip>.mp4 (`-shaders` for the shader pack), a trial's in a folder of its own beside them; what exists is not filmed again without --again, so a run that was cut
 short goes on. The old version is built in a worktree of its own (mod/run/versus/tree-<version>) with this tree's sandbox laid over it.
 Clips under shaders need the instance with Photon (INCOMING_SHADERPACK names another pack) and are left out with --no-shaders.
 Exit code 1 when a clip failed.
@@ -57,7 +57,10 @@ def old_tree(version: str) -> Path:
         subprocess.run(["git", "-C", ROOT, "worktree", "add", "--detach", tree, version], check=True)
     for f in SANDBOX:
         shutil.copy2(ROOT / f, tree / f)
+    has = subprocess.run(["git", "-C", tree, "ls-files", *STUBS], capture_output=True, text=True, check=True).stdout.split()
     for f, text in STUBS.items():
+        if f in has:
+            continue
         (tree / f).parent.mkdir(parents=True, exist_ok=True)
         (tree / f).write_text(text)
     return tree
@@ -103,7 +106,7 @@ class Side:
         self.start(kind)
         take = "vs_" + name.replace("-", "_")
         start, end = clip["film"]
-        r = self.sandbox("fx", *RESET, "walk 0", *clip["setup"], f"zoom {clip.get('zoom', 1)}", "cam 40 6 0 0", "wait 80", f"cam {clip['cam']}",
+        r = self.sandbox("fx", *RESET, *clip["setup"], f"zoom {clip.get('zoom', 1)}", "cam 40 6 0 0", "wait 80", f"cam {clip['cam']}",
                          f"time {clip.get('day', 'day')}", "wait 40", f"film {take} {self.a.fps} {start} {end}", clip["effect"])
         out = self.tree / "mod" / "run" / "sandbox" / "fx" / "out" / take
         if r.returncode:
@@ -142,7 +145,7 @@ def main() -> int:
     ap.add_argument("--only", help="clips by name, with commas")
     ap.add_argument("--size", default="1920x1080", help="of one side")
     ap.add_argument("--fps", type=float, default=30)
-    ap.add_argument("--to", type=float, help="cut every clip at this effect second (a trial)")
+    ap.add_argument("--to", type=float, help="cut every clip at this effect second (a trial), a second after its beginning at the least")
     ap.add_argument("--side", choices=["old", "now"], help="film this side alone")
     ap.add_argument("--again", action="store_true", help="film what exists too")
     ap.add_argument("--no-shaders", action="store_true")
@@ -170,7 +173,9 @@ def main() -> int:
     jobs.sort(key=lambda j: ("plain", "shaders", "heavy").index(j[1]))
     if a.to:
         for n in want:
-            clips[n]["film"][1] = min(a.to, clips[n]["film"][1])
+            start, end = clips[n]["film"]
+            clips[n]["film"][1] = min(max(a.to, start + 1), end)
+    out = OUT if (a.size, a.fps, a.to, a.cpu) == ("1920x1080", 30, None, False) else OUT / f"trial-{a.size}-{a.fps:g}{f'-to{a.to:g}' if a.to else ''}{'-cpu' if a.cpu else ''}"
     names = [a.old.removeprefix("v"), "now"]
     failed = set()
     # one version after the other: a card holds one client, and each start costs a minute
@@ -182,7 +187,7 @@ def main() -> int:
         side = Side(names[i], tree, a)
         try:
             for name, kind, file in jobs:
-                to = OUT / names[i] / f"{file}.mp4"
+                to = out / names[i] / f"{file}.mp4"
                 if to.exists() and not a.again:
                     continue
                 t0 = time.time()
@@ -201,12 +206,12 @@ def main() -> int:
         finally:
             side.stop()
     for name, _, file in jobs:
-        sides = [OUT / n / f"{file}.mp4" for n in names]
+        sides = [out / n / f"{file}.mp4" for n in names]
         if file in failed or not all(s.exists() for s in sides):
             continue
         clip = clips[name]
-        join(file, clip["title"] + (", shaders" if file != name else "") + (f" ({clip['note']})" if clip.get("note") else ""), sides, names, a.size, OUT / f"{file}.mp4")
-        print(OUT / f"{file}.mp4", flush=True)
+        join(file, clip["title"] + (", shaders" if file != name else "") + (f" ({clip['note']})" if clip.get("note") else ""), sides, names, a.size, out / f"{file}.mp4")
+        print(out / f"{file}.mp4", flush=True)
     return 1 if failed else 0
 
 

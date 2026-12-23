@@ -80,6 +80,7 @@ bool coarser(int b, vec3 c, out vec4 l, out vec4 g) {
     l = vec4(0); g = vec4(0); int n = br[b].par; if (n < 0) return false; vec3 p = upf(b, c); if (!locate(n, p) || br[n].org.w != br[b].org.w + 1) return false;
     return mean(n, clamp((p + 1.) * .5, 0., 8.999), l, g);
 }
+uniform bool ALONE;                         // bricks just made: each lights all its nodes, until the frame's own light takes the finer ones'
 const float FIRELIT = .25;                  // presentation: fire light above it is held back (1: .35, 10: .63), share of white
 void main() {
     int bi = list[OFS + int(gl_WorkGroupID.x)]; ivec3 q; if (!ringed(q)) return;
@@ -93,7 +94,7 @@ void main() {
     }
     // where finer bricks hold the place its light is theirs, made after them: each level finds its own a little otherwise, and where one ends the
     // picture had a straight edge. So both sides go over into each other within a node
-    vec3 there = c; int held = RIM == 1 ? -1 : finer(bi, there);
+    vec3 there = c; int held = RIM == 1 || ALONE ? -1 : finer(bi, there);
     if (RIM == 2) {
         vec4 l, g; if (held < 0 || live[held].near == 0u || !mean(held, (there + 1.) * .5, l, g)) return;
         l.z = texelFetch(LIT, nodeTexel(bi, q), 0).z; imageStore(LIGHT, nodeTexel(bi, q), l); imageStore(GLOW, nodeTexel(bi, q), g); return;

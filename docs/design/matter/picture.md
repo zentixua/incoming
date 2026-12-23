@@ -52,7 +52,8 @@ The sun's depth of every node is found each step. The sky and the ground, which 
 The sky's light fades on its way down by colour, as the matter's albedo has it (diffusion: √((1 − a)(1 − 0.6a))): under dust it is warm, not blue. The
 air before a dark underside gives light too, 3 % of the horizon's over 300 m, more than the matter there does. All the way to the horizon it is the
 horizon's colour; near, it is daylight scattered once, by what haze and clean air take of each colour: with the game's saturated horizon for it the
-middle of a raid's clouds was blue-black. Deep inside, a share of daylight is always left, dark and warm (`LAST`, presentation).
+middle of a raid's clouds was blue-black. Deep inside, a share of daylight is always left, dark and warm (`LAST`, presentation); none
+where no sky light reaches the eye, so smoke in a shut room stays dark.
 
 **Where the cells change size** the picture has no edge. Three things go over from one size to the next within a node of the border, on both sides:
 the light (coarse nodes take that of the finer ones in their place, the ring round the finer ones that of the coarser, `light.csh`); how far before

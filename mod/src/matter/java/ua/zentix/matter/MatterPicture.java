@@ -46,10 +46,11 @@ public final class MatterPicture {
      * @param before from a place relative to this eye to last frame's -1..1 square; null where there was none
      * @param pixel  angle of a pixel of the half-resolution picture, rad
      * @param air    haze, clean air and weather, 1/m, and 1/height of the haze
+     * @param outside share of the open sky's light at the eye, 0 in a shut room
      * @param seconds the matter moved on since the view's last frame: none in a frozen world, whatever the frame took
      * @param fog    the world's fog where it is thick (water, lava, Nether, blindness): start and end, m, 1 for an upright drum; end 0: none
      */
-    public record View(float eyeX, float eyeY, float eyeZ, float[] rays, float[] before, float pixel, float[] sunLight, float[] skyLight, float[] dust, float[] air, float[] airLight, float[] fog,
+    public record View(float eyeX, float eyeY, float eyeZ, float[] rays, float[] before, float pixel, float[] sunLight, float[] skyLight, float[] dust, float[] air, float[] airLight, float outside, float[] fog,
                        float seconds, int frame) {}
 
     /** Textures and the past of one view: the frame, each camera feed. */
@@ -285,7 +286,7 @@ public final class MatterPicture {
         int n = made.size(); ByteBuffer b = e.stream.room(4 * n); for (Brick k : made) b.putInt(k.slot);
         MatterStream.after(); e.stream.to(list, 0, 0, 4 * n); GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, seen);
         for (Brick k : made) GL43C.glClearBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, GL30C.GL_R32UI, k.slot * 32L, 32, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (ByteBuffer) null);
-        buffers(); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, list); prepareLight(n); light.i("TURN", -1); nodes(light, n);
+        buffers(); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, list); prepareLight(n); light.i("TURN", -1); light.i("ALONE", 1); nodes(light, n); light.i("ALONE", 0);
     }
 
     private void buffers() {
@@ -391,7 +392,7 @@ public final class MatterPicture {
             q.f4("PIX", w, h, v.pixel * (f ? 2 : 1), v.frame); int n = v.frame / sparse % 16 + 1;
             boolean still = f || keep <= 1; q.f4("JIT", still ? 0 : halton(n, 2), still ? 0 : halton(n, 3), v.seconds, 0);
             GL20C.glUniform1fv(q.at("AGE"), age); q.i("LIGHTS", ballCount); q.f("FIRE", fire(fires, v.eyeX, v.eyeY, v.eyeZ)); GL20C.glUniform3fv(q.at("BOX0"), box0); GL20C.glUniform3fv(q.at("BOX1"), box1); GL20C.glUniform3fv(q.at("SUN"), sun); GL20C.glUniform3fv(q.at("SUNC"), v.sunLight); GL20C.glUniform3fv(q.at("SKYC"), v.skyLight);
-            GL20C.glUniform4fv(q.at("AIR"), v.air); q.f4("AIRC", v.airLight[0], v.airLight[1], v.airLight[2], 0); q.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
+            GL20C.glUniform4fv(q.at("AIR"), v.air); q.f4("AIRC", v.airLight[0], v.airLight[1], v.airLight[2], v.outside); q.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
             tex(0, distance); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(3, lit); MatterGl.read(5, carried[0]); MatterGl.read(6, carried[1]); MatterGl.read(7, noise); MatterGl.read(8, glow); MatterGl.read(9, flow);
             q.f("DETAIL", detail); GL20C.glUniform2f(q.at("LIFE"), e.time / PHASE, 0);
             int[] a = area(v.rays, v.eyeX, v.eyeY, v.eyeZ, box0, box1, w, h, 16);

@@ -170,7 +170,7 @@ public final class Burst {
     }
 
     /**
-     * The stem: what of the heat and soot of {@code out} stays with the ground, and with it crater's dust, goes up from there after the ball. Given at
+     * The stem: what of the heat and soot of {@code out} stays with the ground, and with it crater's dust, goes up from there with the ball and long after it. Given at
      * once with the ball it all left in one puff, whose head parted from a thread within ten seconds. {@code few}: in half the time, so that a raid's step has
      * no more sources than it can pay for.
      */

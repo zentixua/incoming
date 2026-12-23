@@ -33,7 +33,7 @@ FX_OUT = ROOT / "mod" / "run" / "sandbox" / "fx" / "out"
 OUT = ROOT / "mod" / "run" / "matter_scenes"
 LOST_TICKS = 40
 # every view starts from the same state, whatever ran before it
-RESET = ["clear", "turn 0", "zoom 1", "track off", "later off", "rejoin off", "weather clear", "air standard", "scenery grass"]
+RESET = ["clear", "turn 0", "walk 0", "zoom 1", "track off", "later off", "rejoin off", "weather clear", "air standard", "scenery grass"]
 
 
 def views(spec: dict, only: str | None, core: bool, heavy: bool) -> list:

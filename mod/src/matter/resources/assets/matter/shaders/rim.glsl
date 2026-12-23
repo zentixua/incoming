@@ -1,4 +1,5 @@
-// A brick's nodes in two dispatches of one group each: RIM 0 the 8^3 inside it, RIM 1 the ring of the apron around them. A node of the ring
+// A brick's nodes in dispatches of one group each: RIM 0 the 8^3 inside it, RIM 1 the ring of the apron around them; RIM 2, light alone: the 8^3 again,
+// those where finer bricks are. A node of the ring
 // lies inside the brick beside where there is one, and is taken from there: made once, the same on both sides.
 layout(local_size_x = 512) in;
 uniform int RIM;
