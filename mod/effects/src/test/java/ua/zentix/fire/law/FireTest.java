@@ -62,6 +62,18 @@ class FireTest {
         return hold;
     }
 
+    /** What burns through falls burning on what is under it: lit at one block of its ridge in a wind that keeps the flames up there, the house burns down all the same. */
+    @Test
+    void aFireOnTheRoofComesDown() {
+        Yard y = new Yard().house(0, 0);
+        int fuel = y.fuel();
+        y.start(7);
+        y.fire.windX = 4;
+        y.fire.light(7, 13, 4, 0);
+        y.burn(Yard.STEP, 1200);
+        assertTrue(y.fuel() < .6 * fuel, y.fuel() + " of " + fuel + " blocks left");
+    }
+
     /** A wind may blow out some and leave others; what it leaves burns on. */
     @Test
     void oneIsBlownOutAndItsNeighbourBurnsOn() {
