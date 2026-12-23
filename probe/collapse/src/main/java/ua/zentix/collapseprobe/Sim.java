@@ -12,42 +12,44 @@ import org.joml.Vector3f;
  * under them, slender or off-balance remains topple, rubble comes to rest in the grid.
  * Input is only "these blocks are gone"; {@link #blast} is the probe's stand-in for the mod's own blast.
  */
-final class Sim {
-    static final int STANDING = 0, BODY = 1, GONE = 2, RUBBLE = 3, SETTLING = 4;
+public final class Sim {
+    public static final int STANDING = 0, BODY = 1, GONE = 2, RUBBLE = 3, SETTLING = 4;
     static final float G = 11.3f, DT = 1 / 60f, CM = 2.4f, MARGIN = 1.7f;
     private static final Mat[] M = Mat.values();
     private static final int[][] N6 = {{1, 0, 0}, {0, 0, 1}, {0, 1, 0}, {-1, 0, 0}, {0, 0, -1}, {0, -1, 0}};
 
-    final int nx, ny, nz, n;
-    final int[] px, py, pz, mat;
-    final byte[] st;
-    final int[] grid;
-    float time;
+    private static final int[][] EDGES = {{0, 1, 1}, {0, 1, -1}, {1, 1, 0}, {-1, 1, 0}, {1, 0, 1}, {1, 0, -1}};
+
+    public final int nx, ny, nz, n;
+    public final int[] px, py, pz, mat;
+    public final byte[] st;
+    public final int[] grid;
+    public float time;
     // world edits since the last drain: cell removed (voxel, x, y, z) and voxel at rest in a cell
-    final List<int[]> removed = new ArrayList<>(), placed = new ArrayList<>();
+    public final List<int[]> removed = new ArrayList<>(), placed = new ArrayList<>();
     /** crumbled blocks for particles: voxel, x, y, z, vx, vy, vz */
-    final List<float[]> crumbs = new ArrayList<>();
+    public final List<float[]> crumbs = new ArrayList<>();
     /** places where a piece broke on a blow: x, y, z, strength 0..1 */
-    final List<float[]> dust = new ArrayList<>();
-    final Set<Body> bodies = new LinkedHashSet<>();
-    final List<Settling> settling = new ArrayList<>();
+    public final List<float[]> dust = new ArrayList<>();
+    public final Set<Body> bodies = new LinkedHashSet<>();
+    public final List<Settling> settling = new ArrayList<>();
     long nsStructure, nsPhysics, nsBodies;
     private final Random rnd;
-    private final float[] str;
+    private final float[] str, whole; private final boolean[] fixed;
     // bonds
     private final int m; private final int[] bi, bj, ba; private final float[] bk, cap, capT, dmg; private final boolean[] on;
     private final int[][] nb;
     private final double[] u, imp; private final boolean[] tag;
     private final double[] r, p, ap, dg, gk, z;
 
-    static final class Body {
-        int id; int[] v; float[] o; float mass, radius, born; int still;
-        final Vector3f pos = new Vector3f(), vel = new Vector3f(), ang = new Vector3f(), lv = new Vector3f(), la = new Vector3f();
-        final Quaternionf rot = new Quaternionf();
-        Object mesh;
-        Vector3f at(int k) { return rot.transform(new Vector3f(o[k * 3], o[k * 3 + 1], o[k * 3 + 2])).add(pos); }
+    public static final class Body {
+        public int id; public int[] v; public float[] o; public float mass, radius, born; int still;
+        public final Vector3f pos = new Vector3f(), vel = new Vector3f(), ang = new Vector3f(), lv = new Vector3f(), la = new Vector3f();
+        public final Quaternionf rot = new Quaternionf();
+        public Object mesh;
+        public Vector3f at(int k) { return rot.transform(new Vector3f(o[k * 3], o[k * 3 + 1], o[k * 3 + 2])).add(pos); }
     }
-    static final class Settling { int v; Vector3f from; Quaternionf q; float t; }
+    public static final class Settling { public int v; public Vector3f from; public Quaternionf q; public float t; }
 
     // Jolt
     private static boolean loaded;
@@ -56,25 +58,31 @@ final class Sim {
     private final Map<Integer, Integer> sections = new HashMap<>(); private final Set<Integer> dirty = new HashSet<>();
     private final RVec3 tp = new RVec3(); private final Quat tq = new Quat(); private final Vec3 tl = new Vec3(), ta = new Vec3();
 
-    static synchronized void load(java.nio.file.Path so) {
+    public static synchronized void load(java.nio.file.Path so) {
         if (loaded) return; loaded = true;
         System.load(so.toString());
         JoltPhysicsObject.startCleaner(); Jolt.registerDefaultAllocator(); Jolt.newFactory(); Jolt.registerTypes();
     }
 
-    Sim(int nx, int ny, int nz, Map<Integer, Mat> vox, long seed, int threads) {
+    public Sim(int nx, int ny, int nz, Map<Integer, Mat> vox, long seed, int threads) {
         this.nx = nx; this.ny = ny; this.nz = nz; n = vox.size(); rnd = new Random(seed);
-        px = new int[n]; py = new int[n]; pz = new int[n]; mat = new int[n]; st = new byte[n]; str = new float[n];
+        px = new int[n]; py = new int[n]; pz = new int[n]; mat = new int[n]; st = new byte[n]; str = new float[n]; fixed = new boolean[n]; whole = new float[n]; Arrays.fill(whole, 1);
         grid = new int[nx * ny * nz]; Arrays.fill(grid, -1);
         int i = 0;
         for (var e : vox.entrySet()) {
             int k = e.getKey(); px[i] = k % nx; pz[i] = k / nx % nz; py[i] = k / nx / nz; mat[i] = e.getValue().ordinal();
             str[i] = .85f + .3f * rnd.nextFloat(); grid[k] = i++;
         }
-        int[] a = new int[n * 3], b = new int[n * 3], c = new int[n * 3]; int cnt = 0;
+        int[] a = new int[n * 9], b = new int[n * 9], c = new int[n * 9]; int cnt = 0;
         for (i = 0; i < n; i++) for (int d = 0; d < 3; d++) {
             int j = at(px[i] + N6[d][0], py[i] + N6[d][1], pz[i] + N6[d][2]);
             if (j >= 0) { a[cnt] = i; b[cnt] = j; c[cnt++] = d; }
+        }
+        // blocks that touch only along an edge hold each other too: Minecraft roofs are stairs of such blocks
+        for (i = 0; i < n; i++) for (int[] d : EDGES) {
+            int x = px[i], y = py[i], z = pz[i], j = at(x + d[0], y + d[1], z + d[2]); if (j < 0) continue;
+            boolean f = d[0] == 0 ? at(x, y + d[1], z) >= 0 || at(x, y, z + d[2]) >= 0 : d[1] == 0 ? at(x + d[0], y, z) >= 0 || at(x, y, z + d[2]) >= 0 : at(x + d[0], y, z) >= 0 || at(x, y + d[1], z) >= 0;
+            if (!f) { a[cnt] = i; b[cnt] = j; c[cnt++] = 3; }
         }
         m = cnt; bi = Arrays.copyOf(a, m); bj = Arrays.copyOf(b, m); ba = Arrays.copyOf(c, m);
         bk = new float[m]; cap = new float[m]; capT = new float[m]; dmg = new float[m]; on = new boolean[m]; Arrays.fill(on, true);
@@ -85,6 +93,15 @@ final class Sim {
             bk[e] = ba[e] == 2 ? 2 * A.kv * B.kv / (A.kv + B.kv) : 2 * A.kh * B.kh / (A.kh + B.kh);
         }
         u = new double[n]; imp = new double[n]; tag = new boolean[n]; r = new double[n]; p = new double[n]; ap = new double[n]; dg = new double[n]; gk = new double[n]; z = new double[n];
+        // what had no way to the ground before the event is held by its middle, where it hung
+        boolean[] seen = new boolean[n]; int[] q0 = new int[n]; int t0 = 0;
+        for (i = 0; i < n; i++) if (py[i] == 0) { fixed[i] = seen[i] = true; q0[t0++] = i; }
+        flood(q0, 0, t0, seen);
+        for (i = 0; i < n; i++) if (!seen[i]) {
+            seen[i] = true; q0[0] = i; int t = flood(q0, 0, 1, seen); double X = 0, Y = 0, Z = 0; for (int k = 0; k < t; k++) { X += px[q0[k]]; Y += py[q0[k]]; Z += pz[q0[k]]; }
+            int best = i; double bd = 1e18; for (int k = 0; k < t; k++) { int v = q0[k]; double d = Math.pow(px[v] - X / t, 2) + Math.pow(py[v] - Y / t, 2) + Math.pow(pz[v] - Z / t, 2); if (d < bd) { bd = d; best = v; } }
+            fixed[best] = true;
+        }
         solve(3000);
         for (int e = 0; e < m; e++) {
             double f = bk[e] * (u[bj[e]] - u[bi[e]]); Mat A = M[mat[bi[e]]], B = M[mat[bj[e]]]; float s = Math.min(str[bi[e]], str[bj[e]]);
@@ -105,15 +122,15 @@ final class Sim {
     private final Object[] keep;
 
     private int id(int x, int y, int z) { return x + nx * (z + nz * y); }
-    boolean in(int x, int y, int z) { return x >= 0 && y >= 0 && z >= 0 && x < nx && y < ny && z < nz; }
-    int at(int x, int y, int z) { return in(x, y, z) ? grid[id(x, y, z)] : -1; }
+    public boolean in(int x, int y, int z) { return x >= 0 && y >= 0 && z >= 0 && x < nx && y < ny && z < nz; }
+    public int at(int x, int y, int z) { return in(x, y, z) ? grid[id(x, y, z)] : -1; }
     private static int fl(float f) { return (int) Math.floor(f); }
     private int sec(int x, int y, int z) { return (x >> 3) | (y >> 3) << 8 | (z >> 3) << 16; }
 
     // ---- load ----
     private void solve(int it) {
         Arrays.fill(gk, 0); Arrays.fill(dg, 0);
-        for (int i = 0; i < n; i++) if (st[i] == 0 && py[i] == 0) dg[i] = gk[i] = 3 * M[mat[i]].kv;
+        for (int i = 0; i < n; i++) if (st[i] == 0 && fixed[i]) dg[i] = gk[i] = 3 * M[mat[i]].kv;
         for (int e = 0; e < m; e++) if (on[e]) { dg[bi[e]] += bk[e]; dg[bj[e]] += bk[e]; }
         mul(u, ap); double rz = 0, ff = 0;
         for (int i = 0; i < n; i++) {
@@ -151,7 +168,7 @@ final class Sim {
     private boolean changed, loaded0;
     private void detach() {
         boolean[] seen = new boolean[n]; int[] q = new int[n]; int t = 0;
-        for (int i = 0; i < n; i++) if (st[i] == 0 && py[i] == 0) { seen[i] = true; q[t++] = i; }
+        for (int i = 0; i < n; i++) if (st[i] == 0 && fixed[i]) { seen[i] = true; q[t++] = i; }
         flood(q, 0, t, seen);
         for (int i = 0; i < n; i++) if (st[i] == 0 && !seen[i]) {
             seen[i] = true; q[0] = i; int[] c = Arrays.copyOf(q, flood(q, 0, 1, seen));
@@ -258,7 +275,7 @@ final class Sim {
     }
     private final Map<Body, Integer> jid = new IdentityHashMap<>();
     private void remove(Body b) { int j = jid.remove(b); bif.removeBody(j); bif.destroyBody(j); bodies.remove(b); gone.add(b); }
-    final List<Body> gone = new ArrayList<>();
+    public final List<Body> gone = new ArrayList<>();
     private static long key(int x, int y, int z) { return (x + 4096L) << 40 | (y + 4096L) << 20 | (z + 4096L); }
     /** greedy boxes: centre and half extents */
     private static List<float[]> boxes(Map<Long, Integer> cells) {
@@ -372,14 +389,32 @@ final class Sim {
             for (int k = 1; k < c; k++) { float f = k / (float) c; int g = at(fl(h.x() + d.x * f), fl(h.y() + d.y * f), fl(h.z() + d.z * f)); if (g >= 0 && g != i && g != last) { last = g; sh += M[mat[g]].br; } }
             double I = Math.pow(rb / Math.max(L, .7), 1.6) * Math.pow(.62, sh); if (I > M[mat[i]].br * str[i]) kill.add(new float[]{i, (float) I, d.x / L, d.y / L, d.z / L, L});
         }
-        for (float[] k : kill) {
-            int i = (int) k[0]; free(i); float sp = Math.min(20, 5 * k[1] / M[mat[i]].w); Vector3f v = new Vector3f(k[2] * sp, k[3] * sp + 1.5f, k[4] * sp);
-            if (M[mat[i]] == Mat.GLASS || k[5] < rb * .38 || rnd.nextFloat() < .45f) { st[i] = GONE; crumb(i, centre(i), v.x, v.y, v.z); }
-            else body(new int[]{i}, x -> centre(x), centre(i), new Quaternionf(), v, new Vector3f(rnd.nextFloat() * 8 - 4, rnd.nextFloat() * 8 - 4, rnd.nextFloat() * 8 - 4));
-        }
-        active = true; return kill.size();
+        open();
+        for (float[] k : kill) { int i = (int) k[0]; float sp = Math.min(20, 5 * k[1] / M[mat[i]].w); remove(px[i], py[i], pz[i], k[2] * sp, k[3] * sp + 1.5f, k[4] * sp, k[5] < rb * .38); }
+        close(); return kill.size();
     }
-    boolean active; private int steps;
+
+    // ---- the calls of contracts.md, in cells of this box; all from the thread that calls step() ----
+    int open; private float opened;
+    /** an event begins; until it closes nothing loses support, knocked-out pieces already fly */
+    public void open() { open++; opened = time; active = true; }
+    /** the block is knocked out with a speed in blocks a second; crushed: nothing but crumbs is left of it. False: no such block */
+    public boolean remove(int x, int y, int z, float vx, float vy, float vz, boolean crushed) {
+        int i = at(x, y, z); if (i < 0 || st[i] != STANDING && st[i] != RUBBLE) return false; Vector3f c = centre(i); free(i); active = true;
+        if (M[mat[i]] == Mat.GLASS || crushed || rnd.nextFloat() < .45f) { st[i] = GONE; crumb(i, c, vx, vy, vz); }
+        else body(new int[]{i}, q -> new Vector3f(c), c, new Quaternionf(), new Vector3f(vx, vy, vz), new Vector3f(rnd.nextFloat() * 8 - 4, rnd.nextFloat() * 8 - 4, rnd.nextFloat() * 8 - 4));
+        return true;
+    }
+    /** the front has passed: support is solved from the next step on */
+    public void close() { if (open > 0) open--; changed = true; }
+    /** fire, water: the share of strength left, 0..1, counted from the whole block; 0 = burnt through, gone without a piece */
+    public void weakened(int x, int y, int z, float left) {
+        int i = at(x, y, z); if (i < 0 || st[i] != STANDING) return; active = true;
+        if (left <= 0) { free(i); st[i] = GONE; return; }
+        if (left >= whole[i]) return; float k = left / whole[i]; whole[i] = left; changed = true;
+        for (int e : nb[i]) { cap[e] *= k; capT[e] *= k; if (!tag[i]) tag[i] = true; }
+    }
+    public boolean active; private int steps;
 
     private void colliders() {
         for (int s : dirty) {
@@ -398,10 +433,11 @@ final class Sim {
     }
 
     /** one 1/60 s step */
-    void step() {
+    public void step() {
         time += DT; if (!active) return; steps++; long a = System.nanoTime();
-        if (steps % 9 == 0) stability();
-        if (steps % 3 == 0) structure(.05f);
+        if (open > 0 && time - opened > 1) { open = 0; changed = true; System.err.println("collapse: event left open for 20 ticks, closed"); }
+        if (open == 0 && steps % 9 == 0) stability();
+        if (open == 0 && steps % 3 == 0) structure(.05f);
         if (steps % 6 == 0) for (int i = 0; i < n; i++) if (st[i] == RUBBLE && py[i] > 0 && at(px[i], py[i] - 1, pz[i]) < 0) {
             Vector3f c = centre(i); free(i); body(new int[]{i}, v -> new Vector3f(c), c, new Quaternionf(), new Vector3f(), new Vector3f());
         }
@@ -437,5 +473,7 @@ final class Sim {
         for (int k = 0; k < q.v.length; k++) { Vector3f p = q.at(k); int j = at(fl(p.x), fl(p.y - .75f), fl(p.z)); if (j >= 0 && st[j] == 0) under.add(j); }
         if (under.isEmpty()) return; double f = Math.min(150, q.mass * dv / (G * DT) * .6 / under.size()); for (int j : under) imp[j] = Math.max(imp[j], f);
     }
-    int count(int s) { int c = 0; for (byte b : st) if (b == s) c++; return c; }
+    /** frees the native side; the object is dead afterwards */
+    public void free() { for (int j : jid.values()) { bif.removeBody(j); bif.destroyBody(j); } jid.clear(); bodies.clear(); for (int j : sections.values()) { bif.removeBody(j); bif.destroyBody(j); } sections.clear(); active = false; }
+    public int count(int s) { int c = 0; for (byte b : st) if (b == s) c++; return c; }
 }
