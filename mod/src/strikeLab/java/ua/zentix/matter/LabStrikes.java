@@ -34,11 +34,15 @@ final class LabStrikes {
                 : Burst.of(new Charge(kg, f(set, "carbon", 0), FuelPool.Fuel.JP10, f(set, "fuel", 0)), ground, hob, f(set, "fly", 0), 0, 0, (long) f(set, "seed", 5));
         waves = source.wave() != null && f(set, "wave", 1) > 0; first = (int) f(set, "e0", 0); last = (int) Math.min(f(set, "e1", 99), source.emitters().size());
         many = (int) f(set, "many", 1); places = new float[3 * many]; pent = new double[many]; Random random = new Random(9);
+        float[] at = at(set); places[0] = at[0]; places[1] = at[1];
         for (int k = 1; k < many; k++) {
             double r = f(set, "radius", 250) * Math.sqrt(random.nextDouble()), turn = random.nextDouble() * 2 * Math.PI;
-            places[3 * k] = (float) (r * Math.cos(turn)); places[3 * k + 1] = (float) (r * Math.sin(turn)); places[3 * k + 2] = f(set, "over", 30) * k / many;
+            places[3 * k] = at[0] + (float) (r * Math.cos(turn)); places[3 * k + 1] = at[1] + (float) (r * Math.sin(turn)); places[3 * k + 2] = f(set, "over", 30) * k / many;
         }
     }
+
+    /** Where the strikes are, {@code at=x:z}, m: the game's are anywhere in the coarsest bricks, of a kilometre, and what shows at their sides is not seen from the middle of one. */
+    static float[] at(Map<String, String> set) { String[] p = set.getOrDefault("at", "0:0").split(":"); return new float[]{Float.parseFloat(p[0]), Float.parseFloat(p[1])}; }
 
     private static float f(Map<String, String> s, String k, float d) { return LabScenes.f(s, k, d); }
 

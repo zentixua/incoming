@@ -4,6 +4,7 @@ import com.mojang.logging.LogUtils;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
 import org.slf4j.Logger;
@@ -32,6 +33,14 @@ public final class Base {
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, WorldClock::onServerTick);
         NeoForge.EVENT_BUS.addListener(WorldClock::onServerTickPre);
         NeoForge.EVENT_BUS.addListener(WorldClock::onCommand);
+    }
+
+    /**
+     * The running library's version, from its mods.toml: the version of its packets. As with any mod's, a client whose library is not the
+     * server's is refused at login by the game's own words, which name both, and never stumbles over a changed packet in play.
+     */
+    public static String version() {
+        return ModList.get().getModContainerById(ID).orElseThrow().getModInfo().getVersion().toString();
     }
 
     public static ResourceLocation id(String path) {

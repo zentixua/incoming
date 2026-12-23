@@ -9,18 +9,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** How coarse the cells are kept when bricks run short ({@link MatterEngine#tight}): enough, no more, and not for longer than the shortage lasts. */
 class MatterBudgetTest {
     private static final int SLOTS = 640, FEW = 205, LAG = 20;
+    private int slots = SLOTS, few = FEW;
 
     /** A cloud that would fill {@code need} bricks with cells of the size asked for, and leaves finer bricks only {@link #LAG} steps after it was told to. */
-    private static final class Cloud {
+    private final class Cloud {
         final ArrayDeque<Double> told = new ArrayDeque<>();
         float tight = 1, most = 1;
         double used = 100;
 
         void step(double need) {
-            double wanted = Math.min(need / Math.pow(tight, 2), SLOTS);
+            double wanted = Math.min(need / Math.pow(tight, 2), slots);
             told.add(wanted); double due = told.size() > LAG ? told.remove() : used;
             used = wanted > used ? wanted : Math.max(Math.min(used, due), wanted);      // finer bricks come at once
-            tight = MatterEngine.tight(tight, (float) (1 - used / SLOTS), (float) (Math.max(used - wanted, 0) / SLOTS), (int) used, FEW);
+            tight = MatterEngine.tight(tight, (float) (1 - used / slots), (float) (Math.max(used - wanted, 0) / slots), (int) used, few);
             most = Math.max(most, tight);
         }
     }
@@ -33,6 +34,17 @@ class MatterBudgetTest {
         for (int i = 0; i < 200; i++) c.step(need);
         assertTrue(c.most < 1.5 * enough, "cells " + c.most + " times coarser, enough " + enough);
         assertTrue(c.used > .5 * SLOTS && c.used < .95 * SLOTS, "bricks " + c.used);
+    }
+
+    /** A small cloud in an engine that got fewer bricks than the setting's, for the card is full: its cells come to rest, and are not made finer and coarser in turn. */
+    @Test
+    void anEngineOfFewerBricksComesToRest() {
+        slots = MatterMemory.LEAST; few = MatterMemory.few(FEW, slots, SLOTS);
+        for (int need : new int[]{40, 60, 100, 150, 220}) {
+            Cloud c = new Cloud(); int turns = 0; float before = 0;
+            for (int i = 0; i < 300; i++) { float was = c.tight; c.step(need); float d = c.tight - was; if (d * before < 0) turns++; if (d != 0) before = d; }
+            assertTrue(turns <= 4, need + " bricks: " + turns + " turns");
+        }
     }
 
     /** Once the shortage is over fine cells are asked for again within a few seconds (matter there already stays as it is until it moves on). */

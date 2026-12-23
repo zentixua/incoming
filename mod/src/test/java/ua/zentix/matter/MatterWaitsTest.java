@@ -20,7 +20,7 @@ class MatterWaitsTest {
     /** Where such calls are and why they do not wait, or never run in the game. */
     private static final Map<String, Integer> KNOWN = Map.of(
             "MatterStream", 8,      // the mapped memory itself: fences asked with no time to wait, but for checks
-            "MatterCost", 4,        // stamps, taken once the driver says they are there; whether they are, for the log of calls
+            "MatterCost", 5,        // stamps, taken once the driver says they are there; whether they are, for the log of calls
             "Costs", 3,             // stamps of the works of a step, taken once the driver says they are there
             "MatterGl", 2,          // a new texture without glClearTexImage; the lab's watch
             "MatterEngine", 1,      // held(): checks

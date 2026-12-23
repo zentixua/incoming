@@ -14,14 +14,16 @@ final class MatterCost {
     private static final int WINDOW = 30, RING = 8;
 
     private final GpuWatch watch = new GpuWatch(GlUtil.getRenderer());
-    private final int[] queries = new int[2 * RING];
-    private final boolean[] waiting = new boolean[RING], own = new boolean[RING], unseen = new boolean[RING];
+    private final int[] queries = new int[3 * RING];
+    private final boolean[] waiting = new boolean[RING], own = new boolean[RING], unseen = new boolean[RING], parted = new boolean[RING];
     /** Render thread's time between a pair of stamps, ns: while a driver compiles the engine's programs (seconds on a cold cache) the card idles. */
     private final long[] busy = new long[RING];
     private boolean begun;
     private int next, frames;
-    private double sum;
-    double coarser = 1, last;
+    private double sum, steps;
+    double coarser = CELLS > 0 ? CELLS : 1, last;
+    /** Checks: cells this many times the setting's whatever they cost, {@code -Dmatter.cells=1}: what a frame costs with fine ones, and how they look. */
+    private static final double CELLS = Double.parseDouble(System.getProperty("matter.cells", "0"));
 
     private final Surroundings around;
 
@@ -31,11 +33,14 @@ final class MatterCost {
     float angle() { return (float) (around.settings().angle() * (!around.live() && watch.state() == GpuWatch.State.WATCHING ? 1 : coarser)); }
 
     /** {@code own}: the player's view, which ends a frame; a camera feed's time belongs to the frame it is drawn for. */
-    void begin(boolean own) { read(); begun = !waiting[next]; if (begun) { this.own[next] = own; busy[next] = System.nanoTime(); GL33.glQueryCounter(queries[2 * next], GL33.GL_TIMESTAMP); } }
+    void begin(boolean own) { read(); begun = !waiting[next]; if (begun) { this.own[next] = own; parted[next] = false; busy[next] = System.nanoTime(); GL33.glQueryCounter(queries[3 * next], GL33.GL_TIMESTAMP); } }
+
+    /** The frame's share of a step and the light of a solution are done, what follows is the picture. */
+    void picture() { if (begun) { parted[next] = true; GL33.glQueryCounter(queries[3 * next + 2], GL33.GL_TIMESTAMP); } }
 
     /** {@code unseen}: it was a frame of a joiner's past, many steps in one. Its time says nothing of what the matter costs once it is
      * shown, and larger cells would change the height of the clouds; only a stall is watched for. */
-    void end(boolean unseen) { if (!begun) return; begun = false; this.unseen[next] = unseen; GL33.glQueryCounter(queries[2 * next + 1], GL33.GL_TIMESTAMP); busy[next] = System.nanoTime() - busy[next]; waiting[next] = true; next = (next + 1) % RING; }
+    void end(boolean unseen) { if (!begun) return; begun = false; this.unseen[next] = unseen; GL33.glQueryCounter(queries[3 * next + 1], GL33.GL_TIMESTAMP); busy[next] = System.nanoTime() - busy[next]; waiting[next] = true; next = (next + 1) % RING; }
 
     /** The card stalled for so long that the matter is off for the session. */
     boolean off() { return watch.state() == GpuWatch.State.OFF; }
@@ -44,18 +49,19 @@ final class MatterCost {
     String why() { return "a frame took " + Math.round(watch.cause()) + " ms on the graphics card (" + watch.renderer() + "), near the driver's 2 s reset"; }
 
     /** Checks: frames of the pass the card has not finished. */
-    int queued() { int n = 0; for (int i = 0; i < RING; i++) if (waiting[i] && GL15.glGetQueryObjecti(queries[2 * i + 1], GL15.GL_QUERY_RESULT_AVAILABLE) == 0) n++; return n; }
+    int queued() { int n = 0; for (int i = 0; i < RING; i++) if (waiting[i] && GL15.glGetQueryObjecti(queries[3 * i + 1], GL15.GL_QUERY_RESULT_AVAILABLE) == 0) n++; return n; }
 
     private void read() {
         for (int i = 0; i < RING; i++) {
-            if (!waiting[i] || GL15.glGetQueryObjecti(queries[2 * i + 1], GL15.GL_QUERY_RESULT_AVAILABLE) == 0) continue;
-            waiting[i] = false; last = (GL33.glGetQueryObjectui64(queries[2 * i + 1], GL15.GL_QUERY_RESULT) - GL33.glGetQueryObjectui64(queries[2 * i], GL15.GL_QUERY_RESULT)) / 1e6;
+            if (!waiting[i] || GL15.glGetQueryObjecti(queries[3 * i + 1], GL15.GL_QUERY_RESULT_AVAILABLE) == 0) continue;
+            waiting[i] = false; long from = GL33.glGetQueryObjectui64(queries[3 * i], GL15.GL_QUERY_RESULT), to = GL33.glGetQueryObjectui64(queries[3 * i + 1], GL15.GL_QUERY_RESULT); last = (to - from) / 1e6;
+            double step = parted[i] ? (GL33.glGetQueryObjectui64(queries[3 * i + 2], GL15.GL_QUERY_RESULT) - from) / 1e6 : last;
             double made = busy[i] / 1e6;
             if (watch.sample(card(last, made)) != null) Matter.LOG.warn("[matter] a frame took the graphics card {} ms: {}", Math.round(last), watch.state());
             // a video export is not real time: its frames keep the setting's cells
             if (!watch.watched() || !around.live() || unseen[i] || made > MADE) continue;
-            sum += last;
-            if (own[i] && ++frames == WINDOW) { coarser = watch.state() == GpuWatch.State.FLOOR ? MOST : next(coarser, sum / WINDOW, around.settings().budget()); frames = 0; sum = 0; }
+            sum += last; steps += step;
+            if (own[i] && ++frames == WINDOW) { coarser = CELLS > 0 ? CELLS : watch.state() == GpuWatch.State.FLOOR ? MOST : next(coarser, sum / WINDOW, steps / WINDOW, around.settings().budget()); frames = 0; sum = steps = 0; }
         }
     }
 
@@ -65,9 +71,18 @@ final class MatterCost {
     /** What of {@code ms} between the stamps was the card's own stall, when the render thread took {@code made} ms of them. */
     static double card(double ms, double made) { return Math.max(ms - made, 0); }
 
-    /** Cells after a window of frames of {@code ms} against {@code budget}: larger at once, smaller again slowly and only with room to spare. */
-    static double next(double coarser, double ms, double budget) {
-        return Math.clamp(ms > budget ? coarser * Math.min(Math.sqrt(ms / budget), 1.4) : ms < .6 * budget ? coarser * .96 : coarser, 1, MOST);
+    /** What the steps may always take of the budget, however dear the picture is. */
+    private static final double STEPS = .4;
+
+    /**
+     * Cells after a window of frames of {@code ms}, of them {@code step} for the steps and the light, against {@code budget}: larger at once, smaller again slowly and only with room
+     * to spare. Larger cells make the steps cheaper, for there are fewer bricks. The picture goes by the pixels: with cells four times as large its rays read a cloud an eighth to a
+     * fifth less close by, about the same far off ({@code run.sh check count=1}). So the steps answer for what is theirs: held against the whole frame, a house's smoke had cells
+     * four times too large for good and gained little by it.
+     */
+    static double next(double coarser, double ms, double step, double budget) {
+        double may = Math.max(budget - (ms - step), STEPS * budget);
+        return Math.clamp(step > may ? coarser * Math.min(Math.sqrt(step / may), 1.4) : step < .75 * may ? coarser * .96 : coarser, 1, MOST);
     }
 
     void close() { GL15.glDeleteQueries(queries); }
