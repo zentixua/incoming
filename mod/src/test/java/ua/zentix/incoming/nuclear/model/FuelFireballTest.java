@@ -1,5 +1,6 @@
 package ua.zentix.incoming.nuclear.model;
 
+import ua.zentix.blast.law.FuelBall;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.strike.WeaponType;
 
@@ -7,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The impulse of the fuel ball at the place ({@link FuelFireball.Sweep#exposure}, BLASTSEQ D18): the ball grows from the ground, floats up to 0,75·D
+ * The impulse of the fuel ball at the place ({@link FuelBall.Sweep#exposure}, BLASTSEQ D18): the ball grows from the ground, floats up to 0,75·D
  *  and leaves with the wind, therefore the impulse is at the place where the ball was, and the less, the less of its combustion the place was in ball.
  * Previously, the server burned the hemisphere D/2 at the point of impact with a full impulse: the crown above the rising ball - never, the grass below it -
  * as in the ball all the burning.
@@ -15,12 +16,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class FuelFireballTest {
     private static final double ALPHA = 0.15;
 
-    private static FuelFireball.Sweep ball(WeaponType w, double windX) {
-        return FuelFireball.Sweep.of(FuelFireball.ballKg(w.spec().fuelAtImpact()), 0, windX, 0, ALPHA);
+    private static FuelBall.Sweep ball(WeaponType w, double windX) {
+        return FuelBall.Sweep.of(FuelBall.ballKg(w.spec().fuelAtImpact()), 0, windX, 0, ALPHA);
     }
 
     private static double full(WeaponType w) {
-        return FuelFireball.exposure(FuelFireball.ballKg(w.spec().fuelAtImpact()));
+        return FuelBall.exposure(FuelBall.ballKg(w.spec().fuelAtImpact()));
     }
 
     /**
@@ -44,7 +45,7 @@ class FuelFireballTest {
     @Test
     void canopyAboveTheRisenBallBurns() {
         for (WeaponType w : new WeaponType[]{WeaponType.DRONE, WeaponType.MISSILE}) {
-            double d = FuelFireball.diameter(FuelFireball.ballKg(w.spec().fuelAtImpact()));
+            double d = FuelBall.diameter(FuelBall.ballKg(w.spec().fuelAtImpact()));
             double q = ball(w, 0).exposure(0, d, 0);
             assertTrue(PulseIgnition.share(q, PulseIgnition.Fuel.LEAVES) > (w == WeaponType.MISSILE ? 0.95 : 0.4), w + ": foliage at height D, " + q);
         }
@@ -54,8 +55,8 @@ class FuelFireballTest {
     @Test
     void windCarriesTheBallDownwind() {
         for (WeaponType w : new WeaponType[]{WeaponType.DRONE, WeaponType.MISSILE}) {
-            FuelFireball.Sweep b = ball(w, 5);
-            double r = 0.5 * FuelFireball.diameter(FuelFireball.ballKg(w.spec().fuelAtImpact()));
+            FuelBall.Sweep b = ball(w, 5);
+            double r = 0.5 * FuelBall.diameter(FuelBall.ballKg(w.spec().fuelAtImpact()));
             double down = b.exposure(r, 0.5, 0), up = b.exposure(-r, 0.5, 0);
             assertTrue(down > 1.3 * up, w + ": downwind " + down + ", against " + up);
             assertTrue(b.x()[b.x().length - 1] > 0.3 * r, w + ": the ball went downwind to " + b.x()[b.x().length - 1] + " m");
@@ -70,7 +71,7 @@ class FuelFireballTest {
     void exposureIsContinuousAndEndsAtReach() {
         for (WeaponType w : new WeaponType[]{WeaponType.DRONE, WeaponType.MISSILE}) {
             for (double wind : new double[]{0, 5}) {
-                FuelFireball.Sweep b = ball(w, wind);
+                FuelBall.Sweep b = ball(w, wind);
                 double prev = b.exposure(0, 0.5, 0);
                 for (double x = 0.05; x < 60; x += 0.05) {
                     double q = b.exposure(x, 0.5, 0);
@@ -78,7 +79,7 @@ class FuelFireballTest {
                     prev = q;
                 }
                 int last = b.r().length - 1;
-                double reach = Math.hypot(b.x()[last], b.z()[last]) + 1.5 * FuelFireball.diameter(FuelFireball.ballKg(w.spec().fuelAtImpact()));
+                double reach = Math.hypot(b.x()[last], b.z()[last]) + 1.5 * FuelBall.diameter(FuelBall.ballKg(w.spec().fuelAtImpact()));
                 for (double a = 0; a < 2 * Math.PI; a += Math.PI / 16) {
                     for (double y = 0.5; y < 3 * reach; y += 1) {
                         double q = b.exposure((reach + 0.5) * Math.cos(a), y, (reach + 0.5) * Math.sin(a));
@@ -92,7 +93,7 @@ class FuelFireballTest {
     /** Without fuel, there is no ball: there is no momentum anywhere. */
     @Test
     void noFuelNoBall() {
-        FuelFireball.Sweep b = FuelFireball.Sweep.of(0, 0, 5, 0, ALPHA);
+        FuelBall.Sweep b = FuelBall.Sweep.of(0, 0, 5, 0, ALPHA);
         assertEquals(0, b.exposure(0, 0.5, 0));
     }
 }

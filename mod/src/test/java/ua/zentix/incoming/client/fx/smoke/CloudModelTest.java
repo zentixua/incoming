@@ -4,7 +4,7 @@ import ua.zentix.base.api.Stability;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.BlastSource;
 import ua.zentix.incoming.nuclear.model.BlackBody;
-import ua.zentix.incoming.nuclear.model.FuelFireball;
+import ua.zentix.blast.law.FuelBall;
 import ua.zentix.incoming.strike.WeaponType;
 
 import java.util.ArrayList;
@@ -74,7 +74,7 @@ class CloudModelTest {
     void fuelFireballFollowsCcps() {
         for (WeaponType w : new WeaponType[]{WeaponType.DRONE, WeaponType.MISSILE}) {
             CloudModel m = model(w, CloudModel.Air.STANDARD);
-            double mass = ua.zentix.incoming.nuclear.model.FuelFireball.ballKg(BlastSource.of(w, false).fuelKg());
+            double mass = ua.zentix.blast.law.FuelBall.ballKg(BlastSource.of(w, false).fuelKg());
             assertEquals(5.8 * Math.cbrt(mass), m.fuelBall, 1e-9);
             assertEquals(0.45 * Math.cbrt(mass), m.fuelBallSeconds, 1e-9);
             assertEquals(1, m.radius(0) / (0.5 * m.fuelBall), 0.15, w + ": initial radius " + m.radius(0) + " versus CCPS fireball " + 0.5 * m.fuelBall);
@@ -289,7 +289,7 @@ class CloudModelTest {
     }
 
     /**
-     * The fireball igniting server blocks ({@link FuelFireball.Sweep}, {@code Craters.ignite}) is the same one players see
+     * The fireball igniting server blocks ({@link FuelBall.Sweep}, {@code Craters.ignite}) is the same one players see
      * (BLASTSEQ D18): radius and center height at every burning step exactly match the visual fuel fireball; wind drift
      * is within a meter or 15 % of visual drift (the visual follows cloud thermal motion; server uses wind at fireball-center height).
      */
@@ -299,7 +299,7 @@ class CloudModelTest {
             for (double wind : new double[]{0, 2, 5, 10}) {
                 CloudModel.Air air = air(Stability.D, wind * 0.8, wind * 0.6, 0.5);
                 CloudModel m = model(w, air);
-                FuelFireball.Sweep ball = FuelFireball.Sweep.of(FuelFireball.ballKg(m.source.fuelKg()), m.hob, air.windX(), air.windZ(), air.shear());
+                FuelBall.Sweep ball = FuelBall.Sweep.of(FuelBall.ballKg(m.source.fuelKg()), m.hob, air.windX(), air.windZ(), air.shear());
                 for (int i = 0; i < ball.r().length; i++) {
                     double t = (i + 0.5) * ball.dt();
                     String at = w + ", wind " + wind + " m/s, " + t + " s";

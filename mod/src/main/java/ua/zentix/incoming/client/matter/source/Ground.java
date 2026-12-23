@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.matter.source;
 
+import ua.zentix.blast.client.Soil;
 import ua.zentix.matter.source.Amounts;
 import ua.zentix.matter.source.Dust;
 import ua.zentix.scene.Scene;
@@ -11,6 +12,8 @@ import ua.zentix.incoming.nuclear.model.DustModel;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Ground as a source of dust: what a charge digs out of it and what a wave's wind lifts off it. Densities, grains and dust colours are
@@ -23,7 +26,7 @@ public enum Ground {
     SOIL(Matter.DIRT, CraterModel.Soil.DRY, DustModel.Surface.FIELD),
     /** Earth under grass: the wave gets a little soil where it tears the turf. */
     TURF(Matter.DIRT, CraterModel.Soil.DRY, DustModel.Surface.COVERED),
-    /** Rock, concrete, paving, and all below that is hard: a wave lifts the little dust that lies on it ({@link #SETTLED}). */
+    /** Rock, concrete, paving, and all below that is hard: a wave lifts the little dust that lies on it . */
     STONE(Matter.STONE, CraterModel.Soil.ROCK, null),
     /** Built-up ground: a nuclear wave frees the dust of what it destroys. */
     TOWN(Matter.STONE, CraterModel.Soil.ROCK, null),
@@ -39,8 +42,12 @@ public enum Ground {
     final DustModel.Surface surface;
     /** Its dust as the engine takes it. */
     public final Dust dust;
+    /** It as a charge digs it. */
+    final Soil dug;
     /** By ordinal: the kinds a wave of ours has rows for ({@link GroundWave}). */
     static final List<Dust> DUSTS = Arrays.stream(values()).map(g -> g.dust).toList();
+    /** The kinds a charge's wave takes dust from, and how it lies there. */
+    static final Map<Dust, Scene.Lies> LIES = Arrays.stream(values()).filter(g -> g.lies() != null).collect(Collectors.toUnmodifiableMap(g -> g.dust, Ground::lies));
 
     Ground(Matter matter, CraterModel.Soil soil, @Nullable DustModel.Surface surface) {
         this.matter = matter;
@@ -49,11 +56,7 @@ public enum Ground {
         boolean water = matter == Matter.WATER;
         // drops are no dust: they take next to no light, a thick cloud of them is white
         dust = water ? Dust.WATER : Dust.of(name().toLowerCase(Locale.ROOT), matter.r, matter.g, matter.b, matter == Matter.SNOW, true, Dust.DAMP);
-    }
-
-    /** Crushed by a charge rather than dug: its dust is the crushed fines, and nothing flies as a curtain of grains. */
-    boolean hard() {
-        return !matter.loose && this != WATER;
+        dug = water ? Soil.WATER : new Soil(dust, matter.density, matter.fines, matter.clods, matter.grain, matter.grainDensity, matter.loose);
     }
 
     /** Surface under a nuclear wave: {@link #surface}, and for what is built its paving with the debris dust. */
@@ -66,19 +69,6 @@ public enum Ground {
     Amounts dust(double fine, double coarse) {
         return this == SNOW ? Amounts.matter(0, 0, 0, fine + coarse) : Amounts.matter(0, fine, coarse, 0);
     }
-
-    /**
-     * Soil the torn turf frees, kg/m², by the vertical optical depth of the dust it gives (est.; no measurement gives the soil a front
-     * frees from turf). Seen along the ground through a layer a metre or two thick, more of it is an opaque bright strip, which footage
-     * of fields does not show. Dust merely lying on the grass stays in it.
-     */
-    static final double TORN = 0.0125 / DustModel.K_MIX;
-
-    /**
-     * Fine dust that lies on what is hard and dry, kg/m²: between two editions' figures for streets with little traffic, 2.5 g (AP-42, 13.2.1, 1996) and
-     * 0.6 g, which a nuclear wave finds there ({@link DustModel.Surface#HARD}). presentation: twice that, so that a wave is seen to run along a street.
-     */
-    static final double SETTLED = 0.0012;
 
     /** How the libraries' waves take its dust; null: it gives none. */
     @Nullable

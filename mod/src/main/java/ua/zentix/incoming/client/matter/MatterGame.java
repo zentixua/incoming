@@ -25,7 +25,6 @@ import ua.zentix.incoming.client.matter.source.Jets;
 import ua.zentix.matter.source.MatterSource;
 import ua.zentix.incoming.client.matter.source.NuclearHaze;
 import ua.zentix.matter.source.Shape;
-import ua.zentix.incoming.client.matter.source.WaterBurst;
 import ua.zentix.incoming.client.nuclear.ClientNuclear;
 import ua.zentix.incoming.client.nuclear.PallField;
 import ua.zentix.incoming.nuclear.Detonation;
@@ -132,7 +131,7 @@ public final class MatterGame {
         Charge c = new Charge(source.chargeKg(), source.explosive().freeCarbon(), source.fuel(), source.fuelKg());
         long born = BlastTime.ticks() - late; int raid = 0; for (Matter.Event e : MATTER.events()) { long b = Math.round(e.born() * 20); if (e.source().wave() != null && born >= b && born - b < 40) raid++; }
         boolean few = raid >= RAID || at.distanceTo(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()) > FAR;
-        if (g == Ground.WATER) burst(add(WaterBurst.of(c, depth, water, v.x, v.z, seed), new Vec3(at.x, ground, at.z), ground, late, seed), model);
+        if (g == Ground.WATER) burst(add(Burst.inWater(c, depth, water, v.x, v.z, few, seed), new Vec3(at.x, ground, at.z), ground, late, seed), model);
         else burst(add(Burst.of(c, g, at.y - ground, v.x, v.y, v.z, few, open(at, ground), seed), at, ground, late, seed), model);
     }
 
@@ -164,7 +163,7 @@ public final class MatterGame {
     }
 
     /** Water thrown by the part {@code kg} TNT of a bomb's charge that reaches it from the ground below. */
-    private static MatterSource column(double kg, double freeCarbon, long seed) { return WaterBurst.of(Charge.bare(kg, freeCarbon), 0, 0, 0, 0, seed); }
+    private static MatterSource column(double kg, double freeCarbon, long seed) { return Burst.inWater(Charge.bare(kg, freeCarbon), 0, Double.POSITIVE_INFINITY, 0, 0, false, seed); }
 
     /** Gas of a bomb held in the ground leaving through its bore, as strong in the air as {@code airKg} TNT. */
     public static void vent(BuriedBlast law, double airKg, double freeCarbon, GroundMaterial material, Vec3 at, double bore, long late, long seed) {

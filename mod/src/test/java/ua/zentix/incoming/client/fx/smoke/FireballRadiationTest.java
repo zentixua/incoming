@@ -3,7 +3,7 @@ package ua.zentix.incoming.client.fx.smoke;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.BlastSource;
 import ua.zentix.incoming.nuclear.model.BlackBody;
-import ua.zentix.incoming.nuclear.model.FuelFireball;
+import ua.zentix.blast.law.FuelBall;
 import ua.zentix.incoming.strike.WeaponType;
 
 import java.util.function.DoubleUnaryOperator;
@@ -125,7 +125,7 @@ class FireballRadiationTest {
     void fuelCoolingSharesTheFuelRadiationBudget() {
         for (WeaponType w : new WeaponType[]{WeaponType.DRONE, WeaponType.MISSILE}) {
             CloudModel m = new CloudModel(BlastSource.of(w, false), CloudModel.Air.STANDARD);
-            double budget = CloudModel.RADIANT * FuelFireball.ballKg(m.source.fuelKg()) * m.source.fuel().heatJPerKg;
+            double budget = CloudModel.RADIANT * FuelBall.ballKg(m.source.fuelKg()) * m.source.fuel().heatJPerKg;
             double burning = integrate(0, m.fuelBallSeconds, t -> area(m.fuelBallRadius(t))
                     * FireballRadiation.SIGMA * Math.pow(CloudModel.FUEL_BALL_K, 4));
             double tail = integrate(m.burnSeconds, m.fireSeconds, t -> area(m.ballRadius(t))

@@ -1,27 +1,27 @@
-package ua.zentix.incoming.nuclear.model;
+package ua.zentix.blast.law;
 
 /**
  * Fuel-tank fireball at impact (CCPS 1994, “Guidelines for Evaluating the Characteristics of Vapor Cloud Explosions,
  * Flash Fires and BLEVEs”): diameter D = 5.8·M^⅓ m, burn time t = 0.45·M^⅓ s (M — kg fuel, up to 30 t), surface emission
  * 200–350 kW/m² — midpoint {@link #SURFACE_POWER}. Not all fuel burns in the ball: {@link #POOL_SHARE} remains in the
- * crater. One law for the server (what the ball ignites) and client visuals and sound ({@code CloudModel}).
+ * crater. One law for what the ball ignites and for how it looks.
  */
-public final class FuelFireball {
+public final class FuelBall {
     /** Ball surface emission, W/m²: midpoint of 200–350 kW/m² (CCPS). */
     public static final double SURFACE_POWER = 275e3;
-    /** Joules per calorie: ignition fluence uses cal/cm², as for nuclear ({@link ThermalModel#ignite}). */
+    /** Joules per calorie: fluence that ignites is given in cal/cm². */
     private static final double J_PER_CAL_CM2 = 4.1868e4;
     /**
      * Share of impact fuel remaining in the crater and burning there instead of spraying into the fireball: Sandia
      * experiments with a ~1/42-scale C-141 wing hitting sand and clay (Tieszen, Attaway, “Fuel dispersal in high-speed
      * aircraft/soil impact scenarios”, SAND95-2529, 1996, OSTI 188568) — from nearly zero retained at grazing impact to 25–50 %
-     * at steep impact. Shahed hits at 60°, missile at 45° — steep; use the lower edge: experiments had no charge, whereas a
-     * warhead explosion beside the tank ejects fuel from the crater (⚠ estimate within the range). The rest forms the ball
+     * at steep impact. The lower edge is used: experiments had no charge, whereas one going off beside the tank
+     * ejects fuel from the crater (⚠ estimate within the range). The rest forms the ball
      * ({@link #ballKg}).
      */
     public static final double POOL_SHARE = 0.25;
 
-    private FuelFireball() {}
+    private FuelBall() {}
 
     /** Fuel from {@code fuelKg} kg at impact burning in the ball, kg: all except crater share ({@link #POOL_SHARE}). */
     public static double ballKg(double fuelKg) {
@@ -85,9 +85,7 @@ public final class FuelFireball {
 
     /**
      * Ball path over the burn — position and size per step ({@link #radius}, {@link #height}, wind drift at center height:
-     * u(z) = u₁₀·(z/10)^α, as for the cloud) — and its effect on a nearby position. One ball for client visuals
-     * ({@code CloudModel}: same growth and rise; drift there uses the cloud thermal centered on the ball, differing from this
-     * by less than a meter) and server ignition ({@code Craters.ignite}). Meters from the blast point.
+     * u(z) = u₁₀·(z/10)^α, as for the cloud) — and its effect on a nearby position. Meters from the blast point.
      *
      * @param x  ball center per step, x
      * @param y  center height
@@ -119,7 +117,7 @@ public final class FuelFireball {
 
         /**
          * Thermal fluence at (px, py, pz) m from the blast point, cal/cm²: inside the ball, surface emission
-         * {@link #SURFACE_POWER} (as {@link FuelFireball#exposure}); outside, the fraction subtended by the ball, (r/d)²
+         * {@link #SURFACE_POWER} (as {@link FuelBall#exposure}); outside, the fraction subtended by the ball, (r/d)²
          * (sphere before a face directed toward it; ⚠ upper estimate, as inside — face inclination ignored). A ball risen above
          * the position keeps illuminating it, more weakly; a position the ball never occupied receives almost no fluence.
          */

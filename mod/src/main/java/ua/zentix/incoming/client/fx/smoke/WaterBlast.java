@@ -1,10 +1,7 @@
 package ua.zentix.incoming.client.fx.smoke;
 
-import ua.zentix.incoming.nuclear.model.WaterModel;
-
 /**
- * Conventional explosion on water (projectile bursts at surface or below), without Minecraft: spray column (plume), curtain fall,
- * mist base surge, foam and ring wave on water. Meters, seconds, kilograms TNT.
+ * Conventional explosion on water (projectile bursts at surface or below), without Minecraft: fall of its column, foam and ring wave on water. Meters, seconds, kilograms TNT.
  * <ul>
  * <li><b>Size</b>: Swisdak table (“Explosion Effects and Properties, Part II: Explosion Effects in Water”,
  * NSWC/WOL TR 76-116, 1978, ch. 14, table 14): maximum TNT column height and radius, H/W^⅓ and R/W^⅓ against scaled
@@ -28,9 +25,8 @@ import ua.zentix.incoming.nuclear.model.WaterModel;
  * <li><b>Water</b>: same charge-energy share lifts column water as at Baker (Glasstone and Dolan, §2.52: ~1 million t
  * to 1.8 km at 23 kt): m·g·H/2 ∝ W, m = m_B·(W/W_B)·(H_B/H) (⚠ assumption: same share for nuclear and conventional bursts),
  * ~50 t for Shahed;
- * spray extinction from drop radius {@link #DROP_R} m: 3/(2ρr) m²/kg (geometric optics). Falling column
- * leaves mist, share {@link #MIST} of fine drops ({@link #MIST_DROP_R}), as a base-surge ring to {@link #surgeReach}, {@link #surgeTop}
- * high. Drawn by the matter engine ({@code matter.source.WaterBurst}).</li>
+ * spray extinction from drop radius {@link #DROP_R} m: 3/(2ρr) m²/kg (geometric optics). The column
+ * and its mist are the explosions library's ({@code matter.source.Burst#inWater}); here, where and when its water lands.</li>
  * <li><b>On water</b>: foam where water landed (bubbly water, ⚠ decays over {@link #FOAM_S} s, est.), and wave from
  * explosion cavity: ring travels at group velocity for wavelength equal to column-base diameter, in shallow water no
  * faster than √(gD) ({@link #waveRadius}).</li>
@@ -51,15 +47,6 @@ public final class WaterBlast {
     static final double BAKER_WATER_KG = 1e9, BAKER_TOP = 1800;
     /** Column drop radius, m (est.: millimeter spray). */
     static final double DROP_R = 0.5e-3;
-    /** Column water share remaining as mist when falling (est.: 1–5%). */
-    public static final double MIST = 0.02;
-    /**
-     * Mist drop radius, m. Only drops settling slower than surge lifetime over water remain airborne after column fall:
-     * Stokes v = 2ρgr²/(9μ) gives 0.3 m/s for 50 µm (3 m over 10 s with meter-scale surge height;
-     * at Re ≈ 2 Stokes overestimates ~10%: Gunn, Kinzer 1949 measured 0.27 m/s for 0.1 mm drop); millimeter column drops
-     * fall at ~4 m/s and immediately enter water (size is est., by settling speed).
-     */
-    public static final double MIST_DROP_R = 50e-6;
     static final double G = 9.80665;
     /**
      * Column jets: minimum maximum-speed share (water uniform in speed from it to full; slower is dome
@@ -77,8 +64,6 @@ public final class WaterBlast {
     /** Water-foam decay time, s (e-folding; ⚠ est.: wind whitecaps last seconds, explosion-aerated water is deeper). */
     static final double FOAM_S = 15;
 
-    /** Charge, kg TNT. */
-    private final double kg;
     /** Column height and radius, m; rise time to apex, s; water, kg; charge depth and water depth below it, m. */
     public final double height, radius, rise, water, depth, waterDepth;
     /** Maximum jet speed (at centers), m/s; jet-cone half-angle, rad. */
@@ -92,7 +77,6 @@ public final class WaterBlast {
      * @param waterDepth water depth below explosion, m (unknown is infinity: deep)
      */
     public WaterBlast(double tntKg, double depthM, double waterDepth) {
-        kg = tntKg;
         depth = Math.max(0, depthM);
         this.waterDepth = waterDepth > 0 ? waterDepth : Double.POSITIVE_INFINITY;
         double cube = Math.cbrt(Math.max(tntKg, 0)), scaled = tntKg > 0 ? depth / Math.pow(tntKg, 0.25) : 0;
@@ -148,19 +132,6 @@ public final class WaterBlast {
     /** Jet flight time for speed share s at angle a from vertical, s: out and back to surface. */
     double flight(double s, double a) {
         return 2 * s * speed * Math.cos(a) / G;
-    }
-
-    /** When water starts falling into water, s: slowest jet. */
-    public double landing() {
-        return flight(SPEED_MIN, cone);
-    }
-
-    public double surgeReach() {
-        return WaterModel.surgeReach(kg / 1e6);
-    }
-
-    public double surgeTop() {
-        return Math.max(1, WaterModel.surgeTop(kg / 1e6));
     }
 
     /** Column jet count (directions over all angles and circle). */

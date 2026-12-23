@@ -24,7 +24,7 @@ import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.nuclear.model.BlastDamage;
 import ua.zentix.incoming.nuclear.model.BlastModel;
 import ua.zentix.incoming.nuclear.model.CraterModel;
-import ua.zentix.incoming.nuclear.model.FuelFireball;
+import ua.zentix.blast.law.FuelBall;
 import ua.zentix.incoming.nuclear.model.PulseIgnition;
 import ua.zentix.incoming.nuclear.world.BlockResponse;
 import ua.zentix.incoming.strike.StrikeWorld;
@@ -152,8 +152,8 @@ public final class BlastGameTests {
         onlyIgnition(h);
         Vec3 at = Vec3.atBottomCenterOf(h.absolutePos(CENTER));
         WeaponSpec spec = weapon.spec();
-        double ballKg = FuelFireball.ballKg(spec.fuelAtImpact());
-        double r = FuelFireball.diameter(ballKg) / 2, wet = Math.sqrt(spec.pool().cells() / Math.PI);
+        double ballKg = FuelBall.ballKg(spec.fuelAtImpact());
+        double r = FuelBall.diameter(ballKg) / 2, wet = Math.sqrt(spec.pool().cells() / Math.PI);
         BlockState leaves = Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
         // logs: 16 rays, 3–20 m; thin - between them, 2,5 m to the edge of the ball
         for (int i = 0; i < 16; i++) {

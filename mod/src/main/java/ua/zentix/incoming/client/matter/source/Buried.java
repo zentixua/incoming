@@ -1,5 +1,7 @@
 package ua.zentix.incoming.client.matter.source;
 
+import ua.zentix.blast.client.LandBlast;
+import ua.zentix.blast.client.Shot;
 import ua.zentix.matter.source.Amounts;
 import ua.zentix.matter.source.Dust;
 import ua.zentix.matter.source.Emitter;
@@ -9,7 +11,6 @@ import ua.zentix.matter.source.Shape;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.nuclear.model.CraterModel;
 import ua.zentix.incoming.warhead.BuriedBlast;
-import ua.zentix.incoming.warhead.EjectaLaw;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -41,27 +42,27 @@ public final class Buried {
         return of(b, freeCarbon, ground, bore, Double.POSITIVE_INFINITY, seed);
     }
 
-    /** As above; {@code open} as {@link Burst#of(Charge, Ground, double, double, double, double, boolean, double, long)}. */
+    /** As above; {@code open} as in {@link LandBlast.Place}. */
     public static MatterSource of(BuriedBlast b, double freeCarbon, Ground ground, double bore, double open, long seed) {
-        // ground only: in water a charge throws a column (WaterBurst)
+        // ground only: in water a charge throws a column (Burst.inWater)
         if (!(b.tnt() > 0) || ground == Ground.WATER) return MatterSource.NONE;
         List<Emitter> out = new ArrayList<>();
         double air = b.airCharge(bore);
         Front wave = null;
         if (b.breaches()) {
             double r = b.craterRadius(ground.soil), kg = b.craterVolume(ground.soil) * ground.matter.density;
-            Burst.products(out, air, freeCarbon, 0, Burst.ballDust(ground, kg), ground, seed);
-            Burst.crater(out, kg, r, ground, 0, EjectaLaw.ANGLE_DEG + STEEPER * Math.max(0, b.scaledDepth()), false, false, seed + 2);
+            LandBlast.products(out, Shot.bare(air, freeCarbon), ground.dug, kg, seed);
+            LandBlast.thrown(out, ground.dug, kg, r, 0, LandBlast.STEEP + STEEPER * Math.max(0, b.scaledDepth()), false, false, seed + 2);
             // the gas in the air runs along the ground, and its share of dust was measured over surface bursts: it gets the crater a surface burst of that
             // charge digs. What the depth adds to the crater goes up with the throw (est.)
-            Burst.skirt(out, Math.min(kg, CraterModel.chargeVolume(air, ground.soil) * ground.matter.density), r, air, ground, 0, open, seed + 3);
-            wave = GroundWave.chemical(air, 0, r);
+            LandBlast.skirt(out, ground.dug, Math.min(kg, CraterModel.chargeVolume(air, ground.soil) * ground.matter.density), r, air, 0, open, seed + 3);
+            wave = LandBlast.wave(Ground.LIES, air, 0, r);
         } else {
             shaken(out, b, ground, seed + 7);
             double vented = 0;
             if (bore > 0) {
                 vented = vent(out, b, freeCarbon, ground, bore, seed);
-                wave = GroundWave.chemical(air, 0, Math.sqrt(bore / Math.PI));
+                wave = LandBlast.wave(Ground.LIES, air, 0, Math.sqrt(bore / Math.PI));
             }
             if (b.subsides()) {
                 // the roof of the cavity falls stone by stone up to the ground: the last of it as deep as the cavity's volume leaves
@@ -109,11 +110,11 @@ public final class Buried {
     /** Gas leaving through the bore at the speed of sound (choked) until the cavity's is out; returns when that is, s. */
     private static double vent(List<Emitter> out, BuriedBlast b, double freeCarbon, Ground ground, double bore, long seed) {
         double heat = b.tnt() * CloudModel.HE_HEAT * VENTED_HEAT, r = Math.sqrt(bore / Math.PI);
-        Amounts a = Amounts.heat(heat).plus(Amounts.gas(b.tnt() * Burst.PRODUCT_GAS));
+        Amounts a = Amounts.heat(heat).plus(Amounts.gas(b.tnt() * LandBlast.GAS));
         double s = a.gas() / (bore * CloudAir.SOUND);
         double fines = 2 * Math.PI * r * b.depth() * BORE_WALL * ground.matter.density * ground.matter.fines;
         a = a.plus(Amounts.matter(b.tnt() * freeCarbon * CloudModel.SOOT_SURVIVES * Grains.SOOT, 0, 0, 0))
-                .plus(ground.dust(fines * Grains.MIX_FINE, fines * Grains.MIX_COARSE)).plus(Amounts.push(0, b.tnt() * Burst.PRODUCT_GAS * CloudAir.SOUND, 0));
+                .plus(ground.dust(fines * Grains.MIX_FINE, fines * Grains.MIX_COARSE)).plus(Amounts.push(0, b.tnt() * LandBlast.GAS * CloudAir.SOUND, 0));
         out.add(Emitter.of(a, 0, s, 8, new Emitter.Course() {
             @Override
             public double share(double f) {

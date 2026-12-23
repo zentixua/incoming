@@ -4,24 +4,20 @@ import ua.zentix.matter.source.Amounts;
 import ua.zentix.matter.source.Dust;
 import ua.zentix.matter.source.Front;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
-import ua.zentix.incoming.nuclear.model.BlastLitter;
 import ua.zentix.incoming.nuclear.model.BlastModel;
-import ua.zentix.incoming.nuclear.model.ChemicalFront;
 import ua.zentix.incoming.nuclear.model.DustModel;
 import ua.zentix.incoming.nuclear.model.HobBlast;
 import ua.zentix.incoming.nuclear.model.WaterModel;
 import ua.zentix.base.api.StandardAtmosphere;
 
-import java.util.function.DoubleFunction;
 import java.util.function.DoublePredicate;
 
 /**
- * Dust the blast wave's wind lifts from the ground, by distance and by kind of ground: straight between nodes of distance, so its total
+ * Dust a detonation's wind lifts from the ground, by distance and by kind of ground (a charge's: {@code LandBlast.wave}): straight between nodes of distance, so its total
  * over uniform ground is exact ({@link Front#total}). The mass is {@link DustModel}'s (Gaj and Small's entrainment, Kuhl's layer).
  * <p>
  * The wind lifts dust only where the wave passes over open ground. The engine gives a column of ground its dust on the first surface
  * under open sky and nowhere else, so nothing rises inside a closed house; smoke and dust still blow in through an opening with the air.
- * No push goes with it: behind a conventional front the air moves by about a decimetre and returns, below any grid cell.
  */
 public final class GroundWave {
     private GroundWave() {}
@@ -29,48 +25,11 @@ public final class GroundWave {
     static final int NODES = 48;
     /** No wave weaker than this lifts seen dust, psi: the search for its reach starts here. */
     private static final double WEAKEST_PSI = 0.1;
-    /**
-     * Share of the entrainment law's dust a conventional wave leaves in the air (est.). The law is held to winds of a second and more; behind a
-     * conventional front they last hundredths of one, and most of what they stir falls back. Whole, it gave ten times the dust of the burst
-     * itself, a bright floor that footage of strikes on sand does not show: there the main mass is the burst's.
-     */
-    private static final double SHORT = 0.2;
-    /** Inner edge of the wave's dust, m, and the surface overpressure below which the wind behind the front no longer entrains soil, psi (est.). */
-    private static final double INNER = 0.1, OUTER_PSI = 0.3;
-
     /** Spray of a nuclear wave's wind over water, 1/m where it stands as a wall: one sees 60 m in it (est.). */
     private static final double SPRAY = 3.912 / 60;
     /** Buoyancy of heated ground over the square of the layer height it gives, 1/s³. */
     private static final double KINEMATIC = Grains.G / StandardAtmosphere.T0 * DustModel.LAPSE / (2 * (1 + 2 * DustModel.ENTRAIN));
     private static final DustModel.Column NO_SOIL = new DustModel.Column(1, 0, 0, 1, 0, 0, 0, 0, 0, 1);
-
-    /** Wave of {@code tnt} kg TNT at {@code hob} m above the ground, from {@code inner} m (the crater's edge) out. */
-    static Front chemical(double tnt, double hob, double inner) {
-        double kt = CloudModel.equivalentKt(tnt), outer = HobBlast.rangeFor(OUTER_PSI, hob, kt);
-        double ball = Burst.BALL_R * Math.cbrt(tnt);
-        ChemicalFront front = ChemicalFront.cached(tnt, hob <= ball);
-        // loose soil at the last distance asked: most kinds are held to it
-        double[] where = {-1};
-        DustModel.Column[] there = {null};
-        DoubleFunction<DustModel.Column> field = r -> {
-            if (where[0] != r) there[0] = DustModel.chemical(where[0] = r, hob, kt, ball, DustModel.Surface.FIELD);
-            return there[0];
-        };
-        return build(hob, kt, Math.max(inner, INNER), outer, (g, r) -> {
-            if (g.hard()) {
-                // the wind that lifts loose soil takes what lies there, and no more
-                DustModel.Column c = field.apply(r);
-                return new Node(Math.min(SHORT * c.mass(), Ground.SETTLED), c);
-            }
-            if (g.surface == null) return null;
-            DustModel.Column c = g.surface == DustModel.Surface.FIELD ? field.apply(r) : DustModel.chemical(r, hob, kt, ball, g.surface);
-            if (g != Ground.TURF) return new Node(SHORT * c.mass(), c);
-            // grass gives a little of the soil it held, by how hard the front tears it
-            double tears = BlastLitter.tearing(front, r, hob);
-            double torn = tears > 0 ? tears * Math.min(Ground.TORN, field.apply(r).mass()) : 0;
-            return new Node(torn, c);
-        });
-    }
 
     /** Wave of a nuclear burst of {@code kt} kilotons in air of visibility {@code visibilityM}, out to where its dust is seen. */
     static Front nuclear(double kt, double hob, boolean surfaceBurst, double visibilityM, double inner) {

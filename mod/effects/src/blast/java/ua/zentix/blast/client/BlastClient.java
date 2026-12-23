@@ -8,7 +8,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -85,7 +84,10 @@ public final class BlastClient {
         Material of = BlockFacts.of(under).material();
         Vec3 from = wet ? at.add(0, -s.high(), 0) : at;
         boolean liquid = !under.getFluidState().isEmpty();
-        MatterSource source = wet ? WaterBlast.of(s, seed) : LandBlast.of(s, liquid ? Dust.WATER : Scene.dust(under), of == Material.SOIL || under.is(BlockTags.SNOW), under.is(Blocks.GRASS_BLOCK), Scene.grounds(), seed);
+        Shot shot = Shot.bare(s.kg(), Shot.TNT);
+        boolean few = burning.size() >= MANY || at.distanceTo(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()) > FAR_OFF;
+        MatterSource source = wet ? WaterBlast.of(shot, -s.high(), s.water(), WaterBlast.LOWER, few, seed)
+                : LandBlast.of(shot, place(s, liquid ? Soil.WATER : soil(under, of), few), seed);
         Matter.Event cloud = Scene.add(source, from, wet ? from.y : at.y - s.high(), age, seed).sudden();
         double shines = wet ? s.kg() * Water.vents(s.kg(), -s.high()) : s.kg();
         if (shines > .1) {
@@ -96,6 +98,21 @@ public final class BlastClient {
         if (age >= NEWS) return;
         heard(s, at, wet, seed);
         Bits.crater(s, at, seed);
+    }
+
+    /** Soil goes in fewer jets while so many others burn, and this far off, m. */
+    private static final int MANY = 6;
+    private static final double FAR_OFF = 400;
+
+    private static Soil soil(BlockState under, Material of) {
+        Dust dust = Scene.dust(under);
+        return (of != Material.SOIL && !under.is(BlockTags.SNOW) ? Soil.ROCK : dust == Dust.SAND ? Soil.SAND : dust == Dust.SNOW ? Soil.SNOW : Soil.EARTH).of(dust);
+    }
+
+    /** Its crater by the law of charges: a radius of .325·∛W, half as deep; rock gives a fifth less. */
+    private static LandBlast.Place place(Shown.Seen s, Soil soil, boolean few) {
+        double hole = s.digs() ? .325 * Math.cbrt(s.kg()) * (soil.loose() ? 1 : .8) : 0;
+        return new LandBlast.Place(soil, s.high(), hole, Math.PI / 2 * hole * hole * hole, Double.POSITIVE_INFINITY, few, Scene.grounds());
     }
 
     private record Glow(Fireball ball) implements Matter.Glow {

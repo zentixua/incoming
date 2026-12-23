@@ -1,6 +1,6 @@
 package ua.zentix.incoming.client.fx.smoke;
 
-import ua.zentix.incoming.nuclear.model.FuelFireball;
+import ua.zentix.blast.law.FuelBall;
 
 import java.util.function.DoubleUnaryOperator;
 
@@ -46,7 +46,7 @@ record FireballRadiation(double heJoules, double heTimeScale, double fuel, doubl
         double scale = Math.min(Math.cbrt(kg), m.heBallSeconds / PULSE_END);
         // χr = 0.3, the same estimate used for thermal buoyancy. TNO Yellow Book (2005), 6.91–6.93, 6.119:
         // Fs = 0.00325 Psv^0.32, about 0.314 at 1.6 MPa. ⚠ A crashed tank is not a measured BLEVE at that pressure.
-        double fuel = emissivity(CloudModel.RADIANT * FuelFireball.ballKg(m.source.fuelKg()) * m.source.fuel().heatJPerKg, fuelEnergy);
+        double fuel = emissivity(CloudModel.RADIANT * FuelBall.ballKg(m.source.fuelKg()) * m.source.fuel().heatJPerKg, fuelEnergy);
         return new FireballRadiation(VISIBLE_SHARE * TNT_J_PER_KG * kg, scale, fuel, fuelLast ? fuel : 0);
     }
 

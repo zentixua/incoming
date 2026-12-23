@@ -16,7 +16,7 @@ import net.minecraft.world.phys.Vec3;
 import ua.zentix.base.api.Cause;
 import ua.zentix.fire.Fires;
 import ua.zentix.incoming.nuclear.model.CraterModel;
-import ua.zentix.incoming.nuclear.model.FuelFireball;
+import ua.zentix.blast.law.FuelBall;
 import ua.zentix.incoming.nuclear.model.PulseIgnition;
 import ua.zentix.incoming.registry.ModTags;
 import ua.zentix.incoming.strike.ImpactCost;
@@ -30,7 +30,7 @@ import java.util.function.BooleanSupplier;
 
 /**
  * Ground effects after charge wave: conventional crater ({@link CraterModel#chargeRadius}) and tank-fuel fireball
- * ignition ({@link FuelFireball}). Each is a separate impact-queue work unit after main explosion; crater fuel is
+ * ignition ({@link FuelBall}). Each is a separate impact-queue work unit after main explosion; crater fuel is
  * {@code Warheads}'.
  */
 final class Craters {
@@ -50,9 +50,9 @@ final class Craters {
     private Craters() {}
 
     /**
-     * Fuel-fireball fire: {@code fuelKg} kg at impact, {@link FuelFireball#ballKg} burning as 5.8·M^⅓ m diameter
-     * ball, same visible ball ({@link FuelFireball.Sweep}: grows from ground, rises to 0.75·D, drifts with world
-     * wind). Exposure at site integrates ball over entire burn ({@link FuelFireball.Sweep#exposure}): full
+     * Fuel-fireball fire: {@code fuelKg} kg at impact, {@link FuelBall#ballKg} burning as 5.8·M^⅓ m diameter
+     * ball, same visible ball ({@link FuelBall.Sweep}: grows from ground, rises to 0.75·D, drifts with world
+     * wind). Exposure at site integrates ball over entire burn ({@link FuelBall.Sweep#exposure}): full
      * surface flux inside, lower outside. Former server ball was a stationary D/2 hemisphere at impact with full
      * exposure inside: ignored canopy above risen ball, burned all grass left early in burn (BLASTSEQ D18). Air
      * traversal from impact while exposure ≥ {@link PulseIgnition#FLOOR} (no ball behind surviving wall); each
@@ -60,7 +60,7 @@ final class Craters {
      * PulseIgnition#share}: leaves, paper, grass, fabric via {@code pulse_*}; untagged mod blocks readily ignited
      * by vanilla, spread ≥ {@link #THIN_SPREAD}, as grass, ⚠ approximation); fuel rain falls on is wet and does not ignite
      * ({@link Warheads#soaked}). Thick wood does not ignite: seconds
-     * heat less than a millimeter. Crater fuel ({@link FuelFireball#POOL_SHARE}) burns on blocks where it settles
+     * heat less than a millimeter. Crater fuel ({@link FuelBall#POOL_SHARE}) burns on blocks where it settles
      * ({@code Warheads}'); wood it flows to ignites by game rules.
      * <p>
      * The fuel block itself burns ({@link Fires}), never the stone or sand beside it. At Shahed impact, one fifth dry grass and three quarters foliage ignite, less toward
@@ -71,8 +71,8 @@ final class Craters {
      */
     static void ignite(ServerLevel level, BlastArea area, BooleanSupplier happened, Vec3 pos, double fuelKg, Cause cause) {
         // with doFireTick off nothing is lit
-        if (FuelFireball.ballKg(fuelKg) <= 0 || !ua.zentix.incoming.strike.StrikeRules.fireBurnsOut(level)) return;
-        StrikeWorld.get(level).impacts().add(level, new Ignition(area.retain(), happened, pos, FuelFireball.ballKg(fuelKg), cause));
+        if (FuelBall.ballKg(fuelKg) <= 0 || !ua.zentix.incoming.strike.StrikeRules.fireBurnsOut(level)) return;
+        StrikeWorld.get(level).impacts().add(level, new Ignition(area.retain(), happened, pos, FuelBall.ballKg(fuelKg), cause));
     }
 
     /**
@@ -87,7 +87,7 @@ final class Craters {
         private final double ballKg;
         private final Cause cause;
         /** Ball path calculated in first work unit when world wind matches visible ball. */
-        private FuelFireball.Sweep ball;
+        private FuelBall.Sweep ball;
         /** Air-cell exposure calculated once on traversal insertion. */
         private final Long2DoubleOpenHashMap pulse = new Long2DoubleOpenHashMap();
         private final LongOpenHashSet seen = new LongOpenHashSet();
@@ -132,7 +132,7 @@ final class Craters {
         private int start(ServerLevel level) {
             Air air = Air.of(level);
             double alpha = Stability.alpha(air.stability()), u = air.wind().at(10, alpha);
-            ball = FuelFireball.Sweep.of(ballKg, 0, u * air.wind().x(), u * air.wind().z(), alpha);
+            ball = FuelBall.Sweep.of(ballKg, 0, u * air.wind().x(), u * air.wind().z(), alpha);
             BlockPos start = BlockPos.containing(pos);
             if (!happened.getAsBoolean() || !Terrain.ready(level, start)) return 0;
             if (!passes(level, start, level.getBlockState(start))) start = start.above();
@@ -209,7 +209,7 @@ final class Craters {
     }
 
     /** Exposure of {@code ball} from blast {@code pos} at cell {@code at} center, cal/cm². */
-    private static double exposure(FuelFireball.Sweep ball, Vec3 pos, BlockPos at) {
+    private static double exposure(FuelBall.Sweep ball, Vec3 pos, BlockPos at) {
         return ball.exposure(at.getX() + 0.5 - pos.x, at.getY() + 0.5 - pos.y, at.getZ() + 0.5 - pos.z);
     }
 

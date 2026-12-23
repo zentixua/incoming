@@ -13,7 +13,7 @@ paths:
 # Conventional fireball
 
 The fireball of ordinary weapons (`fx/smoke/CloudModel`): size, rise, temperature, light, heat, burn times, crater fuel. The smoke and
-dust it leaves are the matter engine's (`matter.md`, amounts in `client/matter/source/Burst`); other blast effects:
+dust it leaves are the matter engine's (`matter.md`), given by the explosions library's laws (`blast.md`; `client/matter/source/Burst` only names charge, fuel, ground and crater); other blast effects:
 `client-blast-fx.md`.
 
 ## Law

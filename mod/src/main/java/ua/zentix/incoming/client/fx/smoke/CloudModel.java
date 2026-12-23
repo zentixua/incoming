@@ -5,7 +5,7 @@ import ua.zentix.base.api.LocalWind;
 import ua.zentix.base.api.Stability;
 import ua.zentix.incoming.nuclear.model.BlackBody;
 import ua.zentix.incoming.nuclear.model.CraterModel;
-import ua.zentix.incoming.nuclear.model.FuelFireball;
+import ua.zentix.blast.law.FuelBall;
 import ua.zentix.incoming.nuclear.model.FuelPool;
 
 /**
@@ -68,7 +68,7 @@ public final class CloudModel {
     /** Fuel-fireball heat share lost to radiation: 0.25–0.4 (CCPS), midpoint, est. */
     public static final double RADIANT = 0.3;
     /** Fuel-ball black body, K: 275 kW/m² (midpoint of CCPS 200–350) = σT⁴. */
-    public static final double FUEL_BALL_K = Math.pow(FuelFireball.SURFACE_POWER / 5.670374e-8, 0.25);
+    public static final double FUEL_BALL_K = Math.pow(FuelBall.SURFACE_POWER / 5.670374e-8, 0.25);
     /** Explosive ball: start and end of life, K (⚠ est.: no visible-temperature measurements by age). */
     public static final double HE_BALL_HOT = 3000, HE_BALL_END = 1500;
     /**
@@ -97,26 +97,6 @@ public final class CloudModel {
     /** Loose crater-soil share becoming airborne dust finer than ~50 µm, est. (cohesive material: {@code BlastTarget.Matter#fines}). */
     public static final double DUST_LOFTED = 0.02;
     /**
-     * Partition of the fine dust the charge itself lofts (destroyed-material fines and surface dust under the fireball) among
-     * the buoyant cap, the stem between cap and ground, and the non-buoyant ground skirt (the ring the products push out along the ground): COMBIC
-     * (Hoock et al., ARL-TR-1831, AD-A383001, app. B-2.1, table B-9, dry cohesive soil: small-particle “fireball” 0.00253
-     * and stem 0.00734 of the apparent crater mass; the skirt is 1.875 times their sum) gives cap 0.089, stem 0.259 and
-     * skirt 0.652; other COMBIC soils give a cap share within 0.023 of it (dry-to-moist sandy 0.067, wet cohesive 0.066, wet sand 0.063). WES TR EL-85-12
-     * (AD-A169267, §63, §77) measured it: the upper buoyant part is black burn products with little dust, the dust lies
-     * low (14.5–18.4 m for 6.8–11.3 kg C-4 where the visible top is 30 m). Dust of the wave beyond the fireball is not part of this
-     * partition ({@code matter.source.GroundWave}).
-     */
-    public static final double CAP_SHARE = 0.00253 / ((0.00253 + 0.00734) * 2.875),
-            STEM_SHARE = 0.00734 / ((0.00253 + 0.00734) * 2.875), SKIRT_SHARE = 1.875 / 2.875;
-
-    /**
-     * Nuclear-explosion energy share in blast: ~0.5 (Glasstone, Dolan, “The Effects of Nuclear Weapons”, 1977, §1.24:
-     * about half blast, a third light, the rest radiation); HE TNT equivalent is the blast itself. Ground pressure from
-     * W kg TNT matches a ground nuclear W/0.5 kg: Brode ({@code HobBlast}) versus Kinney–Graham
-     * ({@code BlastModel}) gives yield ratios 1.4–2.4 over 1–50 psi for 6–1000 kg (CloudModelTest).
-     */
-    public static final double NUCLEAR_BLAST_SHARE = 0.5;
-    /**
      * No crater above this fireball-radius share, as for nuclear explosions
      * ({@code CraterModel.formsCrater}: Glasstone and Dolan, 0.1 ball radius); HE uses the detonation-product ball
      * ({@link #heBall}). ⚠ Our sources give no HE experimental threshold: Kinney and Graham (1985) only state that a charge above
@@ -133,11 +113,11 @@ public final class CloudModel {
      */
     public static final double GLOW_FULL_K = 1200;
     /**
-     * Impact fuel share remaining in the crater to burn out (shared with server, {@link FuelFireball#POOL_SHARE}): the ball
-     * burns the rest ({@link FuelFireball#ballKg}), determining its size, cloud-rise heat and soot; crater heat and soot
+     * Impact fuel share remaining in the crater to burn out (shared with server, {@link FuelBall#POOL_SHARE}): the ball
+     * burns the rest ({@link FuelBall#ballKg}), determining its size, cloud-rise heat and soot; crater heat and soot
      * leave in a fire plume ({@code FireSmoke.pool}).
      */
-    public static final double POOL_SHARE = FuelFireball.POOL_SHARE;
+    public static final double POOL_SHARE = FuelBall.POOL_SHARE;
     /** Maximum cloud lifetime, s (beyond this it is haze over the area). */
     public static final double LIFE_MAX = 3600;
 
@@ -213,7 +193,7 @@ public final class CloudModel {
 
     /** Total-heat buoyancy, m⁴/s²; F = 3B/(4π). */
     public final double buoyancy;
-    /** A charge's burst on water (spray column, {@code matter.source.WaterBurst}). */
+    /** A charge's burst on water (spray column, {@code matter.source.Burst#inWater}). */
     public final boolean quenched;
     /**
      * A quenched burst without a fuel ball: the column takes the detonation products, so their gas is as cold as the air once the ball
@@ -258,7 +238,7 @@ public final class CloudModel {
         this(source, air, false);
     }
 
-    /** {@code onWater}: water explosion, no soil crater (water becomes spray, {@code matter.source.WaterBurst}). */
+    /** {@code onWater}: water explosion, no soil crater (water becomes spray, {@code matter.source.Burst#inWater}). */
     public CloudModel(BlastSource source, Air air, boolean onWater) {
         this(source, air, onWater, 0);
     }
@@ -274,11 +254,6 @@ public final class CloudModel {
         return tntKg > 0 && hobM <= CRATER_HOB * 1.7 * Math.cbrt(tntKg);
     }
 
-    /** Nuclear yield, kt, with the same ground pressure as {@code tntKg} kg TNT ({@link #NUCLEAR_BLAST_SHARE}). */
-    public static double equivalentKt(double tntKg) {
-        return Math.max(0, tntKg) * 1e-6 / NUCLEAR_BLAST_SHARE;
-    }
-
     /** Explosion at {@code target}, height {@code hobM} above it: a crater only if the charge digs one ({@link #CRATER_HOB}). */
     public CloudModel(BlastSource source, Air air, BlastTarget target, double hobM) {
         boolean onWater = target.family() == BlastTarget.Family.WATER;
@@ -288,13 +263,13 @@ public final class CloudModel {
         this.target = target;
         this.hob = Math.max(0, hobM);
         // the ball burns fuel excluding the crater share; its heat and soot belong to the crater fire plume
-        double ballKg = FuelFireball.ballKg(source.fuelKg());
+        double ballKg = FuelBall.ballKg(source.fuelKg());
         double fuelHeat = ballKg * source.fuel().heatJPerKg * (1 - RADIANT);
         double heat = source.chargeKg() * HE_HEAT + fuelHeat;
         buoyancy = G * heat / (RHO * CP * T_AIR);
         capless = quenched && ballKg <= 0;
-        fuelBall = FuelFireball.diameter(ballKg);
-        fuelBallSeconds = FuelFireball.seconds(ballKg);
+        fuelBall = FuelBall.diameter(ballKg);
+        fuelBallSeconds = FuelBall.seconds(ballKg);
         heBall = 1.7 * Math.cbrt(source.chargeKg());
         heBallSeconds = 0.2 * Math.pow(source.chargeKg(), 0.35);
         burnSeconds = Math.max(fuelBallSeconds, heBallSeconds);
@@ -488,9 +463,9 @@ public final class CloudModel {
         return t < heBallSeconds ? heBall * (0.3 + 0.7 * (1 - Math.exp(-t / (0.05 * heBallSeconds)))) : 0;
     }
 
-    /** Fuel-ball radius at age t, m (0 when dark): {@link FuelFireball#radius}, same ball causes server burns. */
+    /** Fuel-ball radius at age t, m (0 when dark): {@link FuelBall#radius}, same ball causes server burns. */
     public double fuelBallRadius(double t) {
-        return FuelFireball.radius(fuelBall, fuelBallSeconds, t);
+        return FuelBall.radius(fuelBall, fuelBallSeconds, t);
     }
 
     /** One body's light for {@link #ballLight} (called every frame on render thread, no new arrays). */
@@ -535,19 +510,19 @@ public final class CloudModel {
     }
 
     /**
-     * Center of ball of radius r growing from explosion point, above it, m: {@link FuelFireball#onGround} (front F physics.md:
+     * Center of ball of radius r growing from explosion point, above it, m: {@link FuelBall#onGround} (front F physics.md:
      * hemispherical placement at an airburst is unjustified).
      */
     double onGround(double r) {
-        return FuelFireball.onGround(r, hob);
+        return FuelBall.onGround(r, hob);
     }
 
     /**
-     * Burning fuel-ball rise by age t, m: {@link FuelFireball#lift} (to 0.75·D at burn end). Detonation-product ball
+     * Burning fuel-ball rise by age t, m: {@link FuelBall#lift} (to 0.75·D at burn end). Detonation-product ball
      * inside fuel ball rises with it; without fuel, 0: product rise is the cooling ball ({@link #cooling}).
      */
     double lift(double t) {
-        return FuelFireball.lift(fuelBall, fuelBallSeconds, t, hob);
+        return FuelBall.lift(fuelBall, fuelBallSeconds, t, hob);
     }
 
     /**

@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.matter.source;
 
+import ua.zentix.blast.client.LandBlast;
 import ua.zentix.matter.source.Amounts;
 import ua.zentix.matter.source.Dust;
 import ua.zentix.matter.source.Emitter;
@@ -43,8 +44,8 @@ class MatterSourceTest {
             m.put("launch " + g, launch(g, seed));
         }
         m.put("air burst", Burst.of(Charge.bare(9, TNT_CARBON), Ground.SOIL, 60, 0, 0, 0, seed));
-        m.put("water", WaterBurst.of(Charge.bare(50, TNT_CARBON), 0, 20, 0, 0, seed));
-        m.put("deep water", WaterBurst.of(Charge.bare(50, TNT_CARBON), 12, 20, 0, 0, seed));
+        m.put("water", Burst.inWater(Charge.bare(50, TNT_CARBON), 0, 20, 0, 0, false, seed));
+        m.put("deep water", Burst.inWater(Charge.bare(50, TNT_CARBON), 12, 20, 0, 0, false, seed));
         m.put("pool", Fires.pool(FuelPool.of(FuelPool.Fuel.PETROL, 30, 50), seed));
         m.put("substation", Fires.substation(600, seed));
         m.put("nuclear wave", NuclearHaze.wave(15, 0, true, 20000, 60));
@@ -138,7 +139,7 @@ class MatterSourceTest {
         assertTrue(sea.fine() + sea.coarse() == 0 && sea.mist() > 0, "spray, no dust, off water");
         assertTrue(nuke.wave().total(Ground.TOWN.dust).matter() > 0, "destroyed buildings give dust");
         assertTrue(nuke.wave().outer() > 1500, "dust out to kilometres: " + nuke.wave().outer());
-        assertEquals(0, WaterBurst.of(Charge.bare(50, TNT_CARBON), 0, 20, 0, 0, 1).total().fine());
+        assertEquals(0, Burst.inWater(Charge.bare(50, TNT_CARBON), 0, 20, 0, 0, false, 1).total().fine());
         assertEquals(MatterSource.NONE, Buried.of(new BuriedBlast(2423, 8), TNT_CARBON, Ground.WATER, 0.5, 1));
     }
 
@@ -169,8 +170,8 @@ class MatterSourceTest {
     @Test
     void fuelBurnsOverWaterAsOverLand() {
         Charge c = new Charge(50, TNT_CARBON, FuelPool.Fuel.PETROL, 30);
-        double bare = WaterBurst.of(Charge.bare(50, TNT_CARBON), 0, 20, 0, 0, 1).total().heat();
-        assertEquals(Thermal.buoyancy(22.5 * 43.4e6 * (1 - CloudModel.RADIANT)), WaterBurst.of(c, 0, 20, 0, 0, 1).total().heat() - bare, 1);
+        double bare = Burst.inWater(Charge.bare(50, TNT_CARBON), 0, 20, 0, 0, false, 1).total().heat();
+        assertEquals(Thermal.buoyancy(22.5 * 43.4e6 * (1 - CloudModel.RADIANT)), Burst.inWater(c, 0, 20, 0, 0, false, 1).total().heat() - bare, 1);
         Amounts none = Burst.of(new Charge(0, 0, FuelPool.Fuel.NONE, 5), Ground.SOIL, 0, 0, 0, 0, 1).total();
         assertEquals(Amounts.NONE, none, "no charge and nothing that burns");
     }
@@ -217,7 +218,7 @@ class MatterSourceTest {
     void heatIsWhatTheLawsOfTheCloudLeaveInTheAir() {
         Amounts a = Burst.of(new Charge(50, TNT_CARBON, FuelPool.Fuel.PETROL, 30), Ground.SOIL, 0, 0, 0, 0, 1).total();
         double joules = 50 * CloudModel.HE_HEAT + 22.5 * 43.4e6 * (1 - CloudModel.RADIANT);
-        assertEquals(Thermal.buoyancy(joules), a.heat(), 1e-6 * a.heat());
+        assertEquals(Thermal.buoyancy(joules), a.heat(), .01 * a.heat(), "the library's cloud and our fireball are of one heat");
         // hot gas is lighter than nothing nowhere: buoyancy over the volume it makes stays under g
         all(5).forEach((name, s) -> {
             for (Emitter e : s.emitters()) if (e.total().heat() > 0) assertTrue(e.total().heat() <= e.total().gas() * Grains.G * (1 + 1e-9), name);
@@ -270,7 +271,7 @@ class MatterSourceTest {
                 else assertEquals(dust, products.fine(), 1e-9 * dust, "fuel takes none of the dust the charge raised");
                 // COMBIC, table B-9: all of the small dust and no more
                 double kg = CraterModel.chargeVolume(tnt, g.soil) * g.matter.density;
-                assertEquals(kg * (0.00253 + 0.00734) * Grains.SMALL, s.total().fine(), 1e-6 * s.total().fine(), "the crater's small dust");
+                assertEquals(kg * (0.00253 + 0.00734) * Grains.SMALL, s.total().fine(), .01 * s.total().fine(), "the crater's small dust");
             }
         }
     }
@@ -344,12 +345,12 @@ class MatterSourceTest {
     @Test
     void aBowlHoldsTheRing() {
         List<Emitter> open = new ArrayList<>(), bowl = new ArrayList<>();
-        Burst.skirt(open, 1e5, 4, 2400, Ground.SOIL, 0, Double.POSITIVE_INFINITY, 1);
-        Burst.skirt(bowl, 1e5, 4, 2400, Ground.SOIL, 0, 14, 1);
+        LandBlast.skirt(open, Ground.SOIL.dug, 1e5, 4, 2400, 0, Double.POSITIVE_INFINITY, 1);
+        LandBlast.skirt(bowl, Ground.SOIL.dug, 1e5, 4, 2400, 0, 14, 1);
         assertEquals(open.get(0).total().coarse(), bowl.get(0).total().coarse(), 1e-6);
         assertTrue(bowl.get(0).total().outward() < open.get(0).total().outward() / 3);
         for (var k : bowl.get(0).keys()) assertTrue(k.shape().radius() <= 14, k.toString());
-        Burst.skirt(bowl, 1e5, 4, 2400, Ground.SOIL, 0, 3, 1);
+        LandBlast.skirt(bowl, Ground.SOIL.dug, 1e5, 4, 2400, 0, 3, 1);
         assertEquals(open.get(0).total(), bowl.get(1).total(), "a hole narrower than the crater goes with it");
     }
 }

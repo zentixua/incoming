@@ -291,27 +291,6 @@ public final class DustModel {
     }
 
     /**
-     * Conventional charge (chemical HE) blast dust layer: same entrainment, Kuhl layer during blast phase, inflow and bins
-     * as nuclear ({@link #column}), with nuclear yield giving the same ground pressure ({@code yieldKt}, see
-     * {@code client.fx.smoke.CloudModel#equivalentKt}). HE has no ground-heating flash (fireball — milliseconds):
-     * heated-ground top {@code buoyant} is zero; after the phase, air turbulence grows the layer — handled by the conventional
-     * blast cloud. {@code ballM} is charge fireball radius, m (stem inflow, {@link Column#stemFrom}).
-     * <p>
-     * Law outside its data range: Gaj &amp; Small entrainment was derived for a steady boundary layer, whereas charges of
-     * tens of kilograms have a milliseconds-long blast phase (nuclear and MISERS BLUFF experiments — tenths of a second);
-     * at such times entrainment is probably overestimated. Surface is {@link Surface#REFERENCE} soil, as for nuclear blasts:
-     * grass holds soil (entrainment threshold from 3 m/s) and gives less dust.
-     */
-    public static Column chemical(double groundM, double hobM, double yieldKt, double ballM) {
-        return chemical(groundM, hobM, yieldKt, ballM, Surface.FIELD);
-    }
-
-    /** The same over {@code surface} ({@link Surface#FIELD} — bare soil, {@link Surface#COVERED} — grass, stone). */
-    public static Column chemical(double groundM, double hobM, double yieldKt, double ballM, Surface surface) {
-        return column(Math.max(0, groundM), Math.max(0, hobM), yieldKt, 0, ballM, surface, SALTATION_S);
-    }
-
-    /**
      * Saltation development e-folding time for a conventional charge, s: Gaj &amp; Small describes steady-layer flux, whereas
      * grains need to accelerate and start ejecting others (Anderson, Haff, “Simulation of eolian saltation”, Science 241,
      * 1988: flux approaches steady state in about a second; saturation length — meters, Andreotti et al., 2010).

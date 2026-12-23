@@ -58,7 +58,7 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`. Explosions, falls and fires
 - Entry has no explosion, only impact knockback (`BunkerImpact`); shaft gases are `S2C.Vent`. `BombGameTests`.
 
 ## Fuel fireball and ignition (`Craters.ignite`)
-- `FuelFireball` is one ball with the client (`CloudModelTest.serverFireballIsTheBallThePlayerSees`).
+- `FuelBall` (explosions library) is one ball with the client (`CloudModelTest.serverFireballIsTheBallThePlayerSees`).
 - Soaked fuel never ignites (Kerr et al. 1971). `Warheads.soaked` uses `MOTION_BLOCKING_NO_LEAVES`, not `isRainingAt`,
   which leaves crown sides dry (`RainCrownGameTests`). The crater pool burns in rain regardless.
 - Ignition walks near-to-far (largest-impulse order would stop in the air above a risen ball), capped at column and
