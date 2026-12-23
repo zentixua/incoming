@@ -13,7 +13,7 @@ class PropagationBoundaryTest {
                 ClassLoader.getPlatformClassLoader()) {
             @Override
             protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
-                if (name.startsWith("net.minecraft.") || name.equals("ua.zentix.incoming.util.Air")) {
+                if (name.startsWith("net.minecraft.") || name.equals("ua.zentix.base.api.Air")) {
                     throw new ClassNotFoundException("World dependency in sound: " + name);
                 }
                 return super.loadClass(name, resolve);

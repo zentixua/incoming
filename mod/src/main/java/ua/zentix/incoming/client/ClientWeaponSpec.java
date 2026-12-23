@@ -17,7 +17,7 @@ import ua.zentix.incoming.strike.Article;
 import ua.zentix.incoming.strike.ThrustCurve;
 import ua.zentix.incoming.strike.WeaponSpec;
 import ua.zentix.incoming.strike.WeaponType;
-import ua.zentix.incoming.util.StandardAtmosphere;
+import ua.zentix.base.api.StandardAtmosphere;
 
 import java.util.List;
 import java.util.function.Supplier;

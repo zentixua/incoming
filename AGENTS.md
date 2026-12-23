@@ -108,7 +108,7 @@ tick budget.
 - New `/incoming` commands or syntax also update Almighty's notes `data/incoming/almighty/notes/strikes.md`. Munition
   recipes use Create with a vanilla fallback via `neoforge:mod_loaded`.
 - Units: block = meter; speeds in blocks/tick (per weapon: `entity.md`; g = 0.0245 blocks/tick²; sound 17.15
-  blocks/tick). Shared world air: `util/Air`. Nuclear model in meters/seconds/kilotons, converted by `Detonation` with
+  blocks/tick). Shared world air: `ua.zentix.base.api.Air`. Nuclear model in meters/seconds/kilotons, converted by `Detonation` with
   `effects_scale`. World clock `WorldClock`: 1000 ticks = 1 hour of the day.
 - **Never read unloaded chunks from tick:** `getBlockState`, `clip`, vanilla `explode`, even
   `TicketController.forceChunk` load synchronously and stall the server for seconds; `hasChunk`/`isLoaded` include

@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import ua.zentix.base.inside.Events;
 import ua.zentix.base.inside.Facts;
 import ua.zentix.base.inside.Lanes;
+import ua.zentix.base.inside.SeaLevels;
 
 /**
  * What every part shares: facts of blocks, the cause of an event, the one writer of blocks, the work of a tick, running events. It breaks, burns
@@ -24,6 +25,7 @@ public final class Base {
         Facts.register(bus);
         Lanes.register(bus);
         Events.register(bus);
+        SeaLevels.register(bus);
     }
 
     public static ResourceLocation id(String path) {

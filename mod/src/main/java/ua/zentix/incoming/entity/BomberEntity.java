@@ -28,7 +28,8 @@ import ua.zentix.incoming.strike.RoundEnd;
 import ua.zentix.incoming.strike.WeaponSpec;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.target.Target;
-import ua.zentix.incoming.util.Air;
+import ua.zentix.base.api.Air;
+import ua.zentix.incoming.util.SoundWeather;
 import ua.zentix.incoming.util.Terrain;
 
 import java.util.UUID;
@@ -93,7 +94,7 @@ public class BomberEntity extends StrikeProjectile {
      */
     private boolean watched(ServerLevel level) {
         double reach2 = FarFlights.range() * FarFlights.range();
-        var weather = Air.weather(level);
+        var weather = SoundWeather.of(level);
         for (var player : level.players()) {
             if (player.position().subtract(position()).horizontalDistanceSqr() <= reach2
                     || Hearing.audible(this, player.position(), weather)) return true;

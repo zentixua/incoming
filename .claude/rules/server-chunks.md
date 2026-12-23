@@ -25,7 +25,7 @@ Never reading unloaded chunks from tick: AGENTS.md. This rule holds the pitfalls
   an empty map). Pre-1.18 or wrong-length maps are unknown terrain; `below_zero_retrogen` alone is fine. A failure is
   `UNKNOWN` for `RETRY_TICKS`, no WARN per tick; an I/O error is not an absent chunk. A disk read creates an empty region
   file, as vanilla does.
-- Sea level is `Terrain.sea(level)` (client: `S2C.SeaLevel`, resent for mid-session Flashback recordings); every height
+- Sea level is `Sea.of(level)` (base library; client: the server's word, resent for mid-session Flashback recordings); every height
   above sea starts there. `Air.SEA` only for level-free laws (`SeaLevelTest` counts its uses).
 - World wind changes on game ticks (`Wind.DAY`), not the world's day (not physical, guide `not-physical.md`): a sleep or
   `/time` jump would swing smoke, plumes and fallout at once (`WindTest.windStaysOnGameTicks`).

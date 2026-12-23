@@ -1,6 +1,6 @@
 package ua.zentix.incoming.client.fx.smoke;
 
-import ua.zentix.incoming.util.Stability;
+import ua.zentix.base.api.Stability;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.ClientWeaponSpec;
 import ua.zentix.incoming.client.fx.plume.Motor;
@@ -101,7 +101,7 @@ class LaunchJetTest {
         var stage = ClientWeaponSpec.of(WeaponType.MISSILE).airframe(false).far().stage(FlightPhase.BOOST);
         Motor m = stage.motor();
         var trail = stage.trail();
-        double flame = stage.flame(ua.zentix.incoming.util.Air.SEA, ua.zentix.incoming.util.Air.SEA).flame(), morton = LaunchJet.mortonLength(m);
+        double flame = stage.flame(ua.zentix.base.api.Air.SEA, ua.zentix.base.api.Air.SEA).flame(), morton = LaunchJet.mortonLength(m);
         double[] look = new double[ua.zentix.incoming.client.fx.plume.TrailModel.LOOK];
         for (double v : new double[]{3, 10, 30}) {
             double inv = ua.zentix.incoming.client.fx.plume.TrailModel.inverseSpeed(v, 0);

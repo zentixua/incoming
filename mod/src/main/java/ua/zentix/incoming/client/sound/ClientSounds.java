@@ -16,6 +16,7 @@ import ua.zentix.incoming.client.ClientWeaponSpec;
 import ua.zentix.incoming.client.flight.FlightTrack;
 import ua.zentix.incoming.client.flight.FlightTracks;
 import ua.zentix.incoming.sound.Propagation;
+import ua.zentix.incoming.util.SoundWeather;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -212,7 +213,7 @@ public final class ClientSounds {
     private static List<Voice> hear(Minecraft mc) {
         Vec3 ear = mc.gameRenderer.getMainCamera().getPosition();
         Entity camera = mc.getCameraEntity();
-        Propagation.Weather weather = ua.zentix.incoming.util.Air.weather(mc.level);
+        Propagation.Weather weather = SoundWeather.of(mc.level);
         List<Voice> voices = new ArrayList<>();
         double tick = now();
         double[] roots = new double[1];

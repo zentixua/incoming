@@ -7,6 +7,7 @@ import ua.zentix.incoming.client.fx.FuelBurn;
 import ua.zentix.incoming.sound.Noise;
 import ua.zentix.incoming.sound.Propagation;
 import ua.zentix.incoming.strike.Hearing;
+import ua.zentix.incoming.util.SoundWeather;
 
 /**
  * A recording supplies the fire's timbre; the burning fuel supplies its envelope, at emission time. Its sound is one
@@ -66,7 +67,7 @@ final class CraterFire {
     /** One tick: is it heard now ({@link #hear}); false — the fire is over (or the world changed). */
     boolean tick(Minecraft mc) {
         if (mc.level != world) return false;
-        return hear(mc.gameRenderer.getMainCamera().getPosition(), ua.zentix.incoming.util.Air.weather(world));
+        return hear(mc.gameRenderer.getMainCamera().getPosition(), SoundWeather.of(world));
     }
 
     /**

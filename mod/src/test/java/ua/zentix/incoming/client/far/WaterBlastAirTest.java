@@ -3,9 +3,9 @@ package ua.zentix.incoming.client.far;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.smoke.Condensation;
 import ua.zentix.incoming.strike.WeaponType;
-import ua.zentix.incoming.util.Air;
-import ua.zentix.incoming.util.Stability;
-import ua.zentix.incoming.util.Wind;
+import ua.zentix.base.api.Air;
+import ua.zentix.base.api.Stability;
+import ua.zentix.base.api.Wind;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;

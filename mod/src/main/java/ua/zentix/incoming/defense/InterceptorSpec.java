@@ -4,7 +4,7 @@ import ua.zentix.incoming.guidance.Ballistics;
 import ua.zentix.incoming.strike.Article;
 import ua.zentix.incoming.strike.FlightScale;
 import ua.zentix.incoming.strike.WeaponSpec;
-import ua.zentix.incoming.util.Air;
+import ua.zentix.base.api.Air;
 
 /**
  * SAM spec: radar and engagement ranges, missile flight values, and the real article's specifications ({@link
@@ -80,7 +80,7 @@ public record InterceptorSpec(double radarRange, double engageRange, int railTic
 
     /**
      * The missile does not fly above this many blocks over the world's sea level {@code sea}
-     * ({@code util/Terrain.sea}): upper altitude boundary ({@link Passport#altitudeMax}).
+     * ({@code Sea.of}): upper altitude boundary ({@link Passport#altitudeMax}).
      */
     public double ceiling(int sea) {
         return sea + passport.altitudeMax();

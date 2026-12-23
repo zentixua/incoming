@@ -39,7 +39,7 @@ import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.registry.ModDamageTypes;
 import ua.zentix.incoming.strike.StrikeOwner;
 import ua.zentix.incoming.util.Terrain;
-import ua.zentix.incoming.util.Wind;
+import ua.zentix.base.api.Wind;
 
 import java.util.UUID;
 

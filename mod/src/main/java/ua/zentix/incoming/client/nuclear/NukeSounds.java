@@ -39,6 +39,7 @@ import ua.zentix.incoming.nuclear.model.HearingModel;
 import ua.zentix.incoming.nuclear.radiation.Shielding;
 import ua.zentix.incoming.registry.ModSounds;
 import ua.zentix.incoming.sound.Propagation;
+import ua.zentix.incoming.util.SoundWeather;
 import ua.zentix.incoming.warhead.GroundMaterial;
 
 import java.util.ArrayList;
@@ -334,7 +335,7 @@ public final class NukeSounds {
                 clatter(level, r);
             }
             plays.clear();
-            clatter.tick(a.ticks(0), ear.x, ear.y, ear.z, ua.zentix.incoming.util.Air.weather(level), plays, arrivalTrace);
+            clatter.tick(a.ticks(0), ear.x, ear.y, ear.z, SoundWeather.of(level), plays, arrivalTrace);
             for (Clatter.Play play : plays) {
                 Sources.Source s = play.kind() == Clatter.GLASS ? Sources.RUIN_GLASS : Sources.RUIN_CLATTER;
                 float v = Clatter.volume(play, s.fileLufs(), s.law());

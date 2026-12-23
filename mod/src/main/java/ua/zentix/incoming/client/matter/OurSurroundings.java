@@ -25,16 +25,14 @@ import ua.zentix.scene.Scene;
 
 /** What we tell the matter engine: our clock of the air, wind, light and settings, and our ground. */
 final class OurSurroundings extends OurLand implements Surroundings {
-    /** World wind near the ground over the wind of its height (est.). */
-    private static final double WIND = .45;
     private static final boolean DIAG = Boolean.getBoolean("incoming.nukeDiag");
 
     @Override public double now(float partial) { return TickTime.at(BlastTime.ticks(), partial) / 20; }
 
     @Override
     public Wind wind(ClientLevel level, double ago) {
-        var w = ua.zentix.incoming.util.Wind.at(level.getGameTime() - Math.round(ago * 20));
-        return new Wind(w.x() * w.speed() * WIND, w.z() * w.speed() * WIND);
+        var w = ua.zentix.base.api.Wind.at(level.getGameTime() - Math.round(ago * 20)).low();
+        return new Wind(w.x() * w.speed(), w.z() * w.speed());
     }
 
     @Override
