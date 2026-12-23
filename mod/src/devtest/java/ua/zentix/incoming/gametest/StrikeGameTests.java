@@ -2949,7 +2949,7 @@ public final class StrikeGameTests {
         // pipes) is split by ticks the same way on any machine; on a busy machine by wall-clock time the craters
         // slumped in turn, not at once.
         net.minecraft.server.MinecraftServer server = level.getServer();
-        ua.zentix.incoming.work.WorkScheduler.useImpactClock(server, ua.zentix.incoming.nuclear.world.WorkClock.counting(1_000_000L));
+        ua.zentix.incoming.work.WorkScheduler.useImpactClock(server, ua.zentix.base.api.WorkClock.counting(1_000_000L));
         afterTest(h, () -> ua.zentix.incoming.work.WorkScheduler.useImpactClock(server, ua.zentix.incoming.work.WorkScheduler.newImpactClock()));
         for (Vec3 c : charges) Warheads.bunker(level, c, c.add(0, 14, 0), null, null);
         // Only its own strip: the pads of neighboring batches are 5 blocks away, and their falling blocks (after a

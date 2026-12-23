@@ -1,8 +1,7 @@
-package ua.zentix.incoming.work;
+package ua.zentix.base.api;
 
 import net.minecraft.server.level.ServerLevel;
 import org.junit.jupiter.api.Test;
-import ua.zentix.incoming.nuclear.world.WorkClock;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -434,7 +433,7 @@ class UnitQueueTest {
         WorkClock clock = WorkClock.decaying(() -> now[0], 1);
         clock.start(20 * MS);
         queue.work(null, 0, clock);
-        // WorkScheduler shares this expenditure across its early and late windows.
+        // WorkBudget shares this expenditure across its early and late windows.
         clock.resume(30 * MS - clock.usedThisTickNanos(), () -> true, 0);
         clock.allowLateStart();
         queue.work(null, 0, clock);

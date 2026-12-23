@@ -10,9 +10,9 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.entity.StrikeProjectile;
 import ua.zentix.incoming.nuclear.world.StrikeRemovals;
-import ua.zentix.incoming.nuclear.world.WorkClock;
+import ua.zentix.base.api.WorkClock;
 import ua.zentix.incoming.registry.ModAttachments;
-import ua.zentix.incoming.work.UnitQueue;
+import ua.zentix.base.api.UnitQueue;
 import ua.zentix.incoming.work.WorkScheduler;
 
 import java.util.ArrayList;
@@ -37,7 +37,7 @@ public final class StrikeWorld {
     private final AreaLoader areas = new AreaLoader();
     private final ImpactCost impactCost = new ImpactCost();
     private final FlightLog flightLog = new FlightLog();
-    /** Impact work units: {@link WorkScheduler.Lane#IMPACT} lane of shared tick budget. */
+    /** Impact work units: {@code IMPACT} lane of {@link WorkScheduler}, a part of shared tick budget. */
     private final UnitQueue impacts = new UnitQueue();
     private final StrikeRemovals collapseRemovals = new StrikeRemovals();
     /** Approach-strip areas ({@link FlightTickets#holdApproach}): center → projectiles whose strips cross it. */

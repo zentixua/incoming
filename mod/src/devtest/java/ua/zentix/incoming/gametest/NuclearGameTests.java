@@ -54,7 +54,7 @@ import ua.zentix.incoming.nuclear.world.CraterJob;
 import ua.zentix.incoming.nuclear.world.NuclearWorld;
 import ua.zentix.incoming.nuclear.world.NukeSeen;
 import ua.zentix.incoming.nuclear.world.ScarQueue;
-import ua.zentix.incoming.nuclear.world.WorkClock;
+import ua.zentix.base.api.WorkClock;
 import ua.zentix.incoming.nuclear.world.RuinWorkers;
 import ua.zentix.incoming.nuclear.world.ThermalShadow;
 import ua.zentix.incoming.registry.ModAttachments;

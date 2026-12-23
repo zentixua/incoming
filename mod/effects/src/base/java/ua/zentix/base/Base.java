@@ -1,8 +1,10 @@
 package ua.zentix.base;
 
+import com.mojang.logging.LogUtils;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import org.slf4j.Logger;
 import ua.zentix.base.inside.Events;
 import ua.zentix.base.inside.Facts;
 import ua.zentix.base.inside.Lanes;
@@ -16,9 +18,11 @@ public final class Base {
     /** The library's own id, one for all its parts. A part with an entry of its own adds another {@code @Mod} class with it. */
     public static final String ID = "zentix_effects";
 
+    public static final Logger LOG = LogUtils.getLogger();
+
     public Base(IEventBus bus) {
         Facts.register(bus);
-        Lanes.register();
+        Lanes.register(bus);
         Events.register(bus);
     }
 

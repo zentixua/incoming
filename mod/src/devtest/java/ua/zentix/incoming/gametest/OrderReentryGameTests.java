@@ -36,7 +36,7 @@ import ua.zentix.incoming.grid.PowerGrid;
 import ua.zentix.incoming.guidance.BombDrop;
 import ua.zentix.incoming.nuclear.NuclearEvents;
 import ua.zentix.incoming.nuclear.NuclearStrikes;
-import ua.zentix.incoming.nuclear.world.WorkClock;
+import ua.zentix.base.api.WorkClock;
 import ua.zentix.incoming.registry.ModEntities;
 import ua.zentix.incoming.registry.ModItems;
 import ua.zentix.incoming.strike.Loadout;

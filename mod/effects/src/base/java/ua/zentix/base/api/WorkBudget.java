@@ -1,14 +1,44 @@
 package ua.zentix.base.api;
 
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import ua.zentix.base.inside.Lanes;
 
 /** The work all parts together may do in a server tick, and the threads they share. One budget: parts divide it, nobody adds to it. */
 public final class WorkBudget {
     private WorkBudget() {}
+
+    /**
+     * @param most   of the tick's budget it takes at most, 0..1
+     * @param leaves of the budget it leaves to lanes behind it while they have work, 0..1
+     * @param early  it also works before the worlds tick, in the time the simulation will not need: for what a player waits to see. A window that is
+     *               short costs nothing; the one after the worlds is always there
+     */
+    public record Share(double most, double leaves, boolean early) {}
+
+    /** Work in many short units with a queue of its own, such as a {@link UnitQueue} a world. */
+    public interface Lane {
+        /** Whether it has work: lanes before it then leave it its part. */
+        boolean pending(MinecraftServer server);
+
+        /** Its clock: one a server, kept with the overworld ({@link WorkClock#decaying}). */
+        WorkClock clock(MinecraftServer server);
+
+        /**
+         * Works until the clock stops it: {@link WorkClock#canStart} before each unit, {@link WorkClock#end} after it. Once or twice a tick.
+         *
+         * @param levels every world, beginning with another one each tick
+         */
+        void work(MinecraftServer server, List<ServerLevel> levels, WorkClock clock);
+
+        /** The lane's last window in this tick is over. */
+        default void after(MinecraftServer server, List<ServerLevel> levels) {}
+    }
 
     /** Work that waits, done in units of a fraction of a millisecond. */
     @FunctionalInterface
@@ -21,10 +51,81 @@ public final class WorkBudget {
      * Registers a lane, once, at setup.
      *
      * @param order lower goes first: 0 what a player sees break, 100 what follows it, 200 what nobody waits for
-     * @param share of the tick's work it may take at most while others wait, 0..1
+     */
+    public static void lane(ResourceLocation id, int order, Share share, Lane lane) {
+        Lanes.add(id, order, share, lane);
+    }
+
+    /**
+     * The simple kind, after the worlds only.
+     *
+     * @param share of the tick's work it may take at most, 0..1
      */
     public static void lane(ResourceLocation id, int order, double share, Worker worker) {
-        Lanes.add(id, order, share, worker);
+        lane(id, order, new Share(share, 0, false), new Simple(worker));
+    }
+
+    private static final class Simple implements Lane {
+        private final Worker worker;
+        /** One server runs in a game at a time; what it holds are measurements, not the world's state. */
+        private final WorkClock clock = WorkClock.decaying(.5);
+        private boolean waits;
+
+        Simple(Worker worker) {
+            this.worker = worker;
+        }
+
+        @Override
+        public boolean pending(MinecraftServer server) {
+            return waits;
+        }
+
+        @Override
+        public WorkClock clock(MinecraftServer server) {
+            return clock;
+        }
+
+        @Override
+        public void work(MinecraftServer server, List<ServerLevel> levels, WorkClock clock) {
+            do {
+                long began = clock.begin();
+                waits = worker.unit(server);
+                clock.end(began);
+            } while (waits && clock.canStart());
+        }
+    }
+
+    /** The mod that has a setting for it says how much a tick may take, ns; 30 ms without it. */
+    public static void perTick(LongSupplier nanos) {
+        Lanes.budget(nanos);
+    }
+
+    public static long perTick() {
+        return Lanes.budget();
+    }
+
+    /** Time of all lanes in the server's tick of this number, ns; the last 100 are kept. */
+    public static long ownNanos(int tick) {
+        return Lanes.ownNanos(tick);
+    }
+
+    /**
+     * What a lane has spent in a tick.
+     *
+     * @param nanos  both windows
+     * @param before of it, before the worlds
+     * @param early  that window was open
+     */
+    public record Spent(long nanos, long before, boolean early) {}
+
+    /** This tick so far. */
+    public static Spent spent(MinecraftServer server, ResourceLocation lane) {
+        return Lanes.spent(server, lane);
+    }
+
+    /** The game had chunks to unload this tick whether it had time or not. */
+    public static boolean unloadDebt(MinecraftServer server) {
+        return Lanes.timing(server).hasUnloadDebt();
     }
 
     /**

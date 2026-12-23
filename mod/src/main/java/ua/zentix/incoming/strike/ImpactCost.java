@@ -3,7 +3,7 @@ package ua.zentix.incoming.strike;
 import net.minecraft.server.level.ServerLevel;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.warhead.ExplosionStage;
-import ua.zentix.incoming.work.UnitQueue;
+import ua.zentix.base.api.UnitQueue;
 
 import java.util.Arrays;
 import java.util.Locale;

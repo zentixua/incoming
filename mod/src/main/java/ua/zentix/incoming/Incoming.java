@@ -198,20 +198,18 @@ public final class Incoming {
         NeoForge.EVENT_BUS.addListener(RadiationTicker::onHeal);
         NeoForge.EVENT_BUS.addListener(BlockResponse::onTagsUpdated);
 
-        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, WorkScheduler::onServerTickPre);
-        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, WorkScheduler::onLevelTickPre);
+        WorkScheduler.register();
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.work.ChunkDelivery::onLevelTickPre);
-        NeoForge.EVENT_BUS.addListener(WorkScheduler::onServerTick);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, WorkScheduler::onServerTickEnd);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, ua.zentix.incoming.work.ChunkLoadPace::onTickStart);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ua.zentix.incoming.work.ChunkLoadPace::onTickEnd);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.work.ChunkLoadPace::onChunkData);
         NeoForge.EVENT_BUS.addListener(StallWatch::onTickPre);
-        NeoForge.EVENT_BUS.addListener(StallWatch::onTickPost);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, StallWatch::onTickPost);
         if (ua.zentix.incoming.nuclear.world.NukeDiag.ON) {
             // Run diagnostics (-Dincoming.nukeDiag=true): long-tick stacks; without the property, no listeners or thread.
             NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.nuclear.world.NukeDiag::onTickPre);
-            NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.nuclear.world.NukeDiag::onTickPost);
+            NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ua.zentix.incoming.nuclear.world.NukeDiag::onTickPost);
         }
         NeoForge.EVENT_BUS.addListener(Blackouts::onChunkLoad);
         NeoForge.EVENT_BUS.addListener(Blackouts::onChunkUnload);

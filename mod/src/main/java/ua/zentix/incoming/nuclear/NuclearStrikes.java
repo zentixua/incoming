@@ -24,7 +24,7 @@ import ua.zentix.incoming.nuclear.radiation.FlashEyes;
 import ua.zentix.incoming.nuclear.radiation.RadiationTicker;
 import ua.zentix.incoming.util.Terrain;
 import ua.zentix.incoming.nuclear.world.NuclearWorld;
-import ua.zentix.incoming.nuclear.world.WorkClock;
+import ua.zentix.base.api.WorkClock;
 import ua.zentix.incoming.registry.ModEntities;
 import ua.zentix.incoming.strike.AreaLoader;
 import ua.zentix.incoming.strike.FlightTickets;
