@@ -291,8 +291,9 @@ public final class MatterEngine {
     public void work(double share) {
         while (!work.isEmpty() && (share >= 1 || taken == 0 || taken + work.peek().share / 2 <= share * planned)) {
             buffers();
-            MatterGl.read(1, a); MatterGl.mark(null); Work w = work.poll(); taken += w.share; w.run.run();
-            if (w.alone && slice > 0) return;
+            MatterGl.read(1, a); MatterGl.mark(null); Work w = work.poll(); taken += w.share; boolean made = !grid.fresh.isEmpty(); w.run.run();
+            // a step before the matter comes makes nothing and need not be shared
+            if (w.alone && slice > 0 && (made || !grid.fresh.isEmpty())) return;
         }
     }
 

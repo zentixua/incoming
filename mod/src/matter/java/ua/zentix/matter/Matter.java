@@ -353,6 +353,9 @@ public final class Matter {
 
     /** What a frame gives to a new cloud's bricks, ns: half of the longest frame a strike may cause. */
     private static final long SLICE = 4_000_000;
+    /** Steps begun since a cloud's shared one: the first ones make up for its frames singly, or the picture would stop there instead. */
+    private int since = CALM;
+    private static final int CALM = 8;
 
     /** Whether this frame is the one for the sky. */
     boolean readsSky() { return begun.sky(); }
@@ -399,6 +402,7 @@ public final class Matter {
         frame = Math.max(0, now - lastNow); shown = past ? 0 : Math.min(1, shown + (float) frame); lastNow = now;
         long began = System.nanoTime(); boolean slow = !EXACT && !past && pass.cost().last > SLOW;
         step = STEP;
+        boolean begins = false; if (since < CALM && !past && !EXACT) most = 1;
         if (!engine.starting()) for (int k = 0; ; k++) {
             double t = start + engine.end(); boolean coarse = past && (rough || events.stream().noneMatch(s -> young(s.age(t, now))));
             engine.law.finest = coarse ? 2 : 0;
@@ -442,13 +446,15 @@ public final class Matter {
             }
             long before = EXACT ? System.nanoTime() : 0;
             engine.begin(step, in); if (EXACT || past) engine.work(1);
-            if (engine.starting()) break;       // the next one would finish it in this frame
+            // a new cloud's bricks are made now and opened in the next frames; a step after it in this frame would do all at once
+            if (engine.starting()) { engine.slice = SLICE; engine.work(0); engine.slice = 0; if (engine.starting()) { begins = true; since = 0; break; } }
+            since++;
             if (EXACT) { org.lwjgl.opengl.GL11.glFinish(); LOG.info("[matter] step to {} of {}: {} ms, {} bricks, cells kept {} times coarser", engine.end(), now - start, (System.nanoTime() - before) / 1_000_000, engine.bricksInUse(), engine.tight()); }
         }
         caught = now - start - engine.end() < 3 * STEP;
         MatterCalls.mark(null); blocks.read(); MatterCalls.mark("blocks");
         // the works of a step are shared by the frames until the next one is due; the matter moves on with its velocity meanwhile
-        engine.slice = EXACT || past ? 0 : SLICE; engine.work((now - start - engine.end() + frame) / step); engine.slice = 0;
+        if (!begins) { engine.slice = EXACT || past ? 0 : SLICE; engine.work((now - start - engine.end() + frame) / step); engine.slice = 0; }
         engine.picture.since(past ? 0 : (float) Math.clamp(now - start - engine.time(), 0, 2 * step));
         if (!past) drop(s -> !Double.isNaN(s.given) && s.over(s.given));      // the past may begin again
         idle = events.isEmpty() && engine.bricksInUse() == 0;

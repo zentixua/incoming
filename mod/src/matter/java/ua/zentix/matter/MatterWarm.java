@@ -43,8 +43,8 @@ final class MatterWarm {
     private static final float STEP = .05f;
     private static int left = STEPS;
     /** It ends sooner where the processor draws, ns. */
-    private static final long MOST = 6_000_000_000L;
-    private static long spent;
+    private static final long MOST = 3_000_000_000L;
+    private static long spent, ended;
     private static @Nullable MatterEngine engine;
     private static @Nullable GameBlocks blocks;
     private static MatterPicture.@Nullable Screen screen;
@@ -55,14 +55,15 @@ final class MatterWarm {
      * tiny screen nobody sees. That runs the game's own reading of blocks, which only this thread may do, and makes the driver finish its programs.
      */
     static void rehearse(@Nullable ClientLevel level, Surroundings around) {
-        if (left == 0) return;
+        // the ticks a slow frame owes come at once: they would make the next one slower still
+        if (left == 0 || System.nanoTime() - ended < 5_000_000) return;
         BlockPos p = Minecraft.getInstance().gameRenderer.getMainCamera().getBlockPosition();
         if (level == null || level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null) { stop(); return; }
         MatterCalls.begin(); int program = GL11C.glGetInteger(GL20C.GL_CURRENT_PROGRAM); GlKeep keep = new GlKeep(); keep.clear();
         long began = System.nanoTime();
         try { step(level, p, around); spent += System.nanoTime() - began; if (spent > MOST) left = 0; } catch (RuntimeException | OutOfMemoryError x) {
-            Matter.LOG.warn("[matter] rehearsal given up", x); left = 0;
-        } finally { if (left == 0) stop(); keep.restore(); GL20C.glUseProgram(program); MatterCalls.mark("rehearsal"); MatterCalls.end(l -> Matter.LOG.info("[matter] rehearsal {}: {}", left, l)); if (left == 0) MatterCalls.clear(); }
+            Matter.LOG.warn("[matter] rehearsal given up", x); left = 0; if (engine == null) MatterGl.freeMemory();       // half an engine; there is no other
+        } finally { if (left == 0) stop(); keep.restore(); GL20C.glUseProgram(program); MatterCalls.mark("rehearsal"); MatterCalls.end(l -> Matter.LOG.info("[matter] rehearsal {}: {}", left, l)); if (left == 0) MatterCalls.clear(); ended = System.nanoTime(); }
     }
 
     private static void step(ClientLevel level, BlockPos p, Surroundings around) {

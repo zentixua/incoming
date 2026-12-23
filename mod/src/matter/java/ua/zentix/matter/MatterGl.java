@@ -47,10 +47,15 @@ final class MatterGl {
 
     /** Everything at once, what a constructor that failed half way left included. */
     static void freeAll() {
+        freeMemory(); for (int p : PROGRAMS) GL20C.glDeleteProgram(p);
+        PROGRAMS.clear(); KEPT.clear();
+    }
+
+    /** The textures and buffers alone; the programs stay. */
+    static void freeMemory() {
         for (int t : TEXTURES.keySet()) GL11C.glDeleteTextures(t);
         for (int b : BUFFERS.keySet()) GL15C.glDeleteBuffers(b);
-        for (int p : PROGRAMS) GL20C.glDeleteProgram(p);
-        TEXTURES.clear(); BUFFERS.clear(); PROGRAMS.clear(); KEPT.clear();
+        TEXTURES.clear(); BUFFERS.clear();
     }
 
     /** Errors others left behind are not the engine's. */
