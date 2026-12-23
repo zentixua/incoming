@@ -162,9 +162,10 @@ void main() {
 #ifdef FRONT
             two = fract(float(i) * .61803) < MIX.x || MIX.x >= 1.;
 #endif
-            int h = b; vec3 lc = (nodeOf(h, high) + cellsOf(h, EYE + d * s) * .5) * NODES, now_ = vec3(lc.xy, lc.z * 2. - float(high)); vec4 fl = textureLod(FLOW, lc, 0.); READ(1);
-            vec3 gone = abs(fl.xyz * age) / CELL[l]; float room = 2. - max(gone.x, max(gone.y, gone.z));                          // the nodes vouch for two cells around, less what the matter moved since
-            bool empty_ = fl.w * cell < 1e-5 && room > 1.;
+            // no compiler knows that these stay the same from sample to sample: it would read them once a brick and keep a dozen numbers through the loop, a block of registers more (NIL is 0)
+            int h = b + int(NIL) * i; vec3 lc = (nodeOf(h, high) + cellsOf(h, EYE + d * s) * .5) * NODES, now_ = vec3(lc.xy, lc.z * 2. - float(high)); vec4 fl = textureLod(FLOW, lc, 0.); READ(1);
+            vec3 gone = abs(fl.xyz * age) / CELL[br[h].org.w]; float room = 2. - max(gone.x, max(gone.y, gone.z));                          // the nodes vouch for two cells around, less what the matter moved since
+            float cell = CELL[br[h].org.w].x; bool empty_ = fl.w * cell < 1e-5 && room > 1.;
 #ifdef FRONT
             // the way on is for both solutions: a burst that only the other has is not to be stepped over
             if (empty_ && seenOr > 0) { empty_ = textureLod(FLOW, vec3(lc.xy, lc.z + .5 - float(high)), 0.).w * cell < 1e-5; READ(1); }

@@ -174,7 +174,7 @@ class AutopilotPropertiesTest {
     }
 
     /**
-     * A Shahed already in its dive gets another target, 20 to 400 blocks away in any direction, at least 25 blocks above
+     * A Shahed already in its dive gets another target, 2 to 400 blocks away in any direction, at least 25 blocks above
      * the ground: the dive ends, it levels out, and the new target is reached by an approach of its own. Two in a
      * thousand, too low for the next dive or with the target some 25° aside, still come down 10 to 20 blocks beside it.
      */
@@ -194,7 +194,7 @@ class AutopilotPropertiesTest {
             for (; c.tick < 3000; c.tick++) {
                 if (!moved && c.phase == FlightPhase.TERMINAL && c.pos.y <= when) {
                     moved = true;
-                    double a = r.nextDouble(Math.PI * 2), d = r.nextDouble(20, 400);
+                    double a = r.nextDouble(Math.PI * 2), d = r.nextDouble(2, 400);
                     aim = aim.add(Math.cos(a) * d, 0, Math.sin(a) * d);
                     drone.retarget(c);
                 }
