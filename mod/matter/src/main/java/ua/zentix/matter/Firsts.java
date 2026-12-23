@@ -25,7 +25,7 @@ final class Firsts {
     boolean may(String program) {
         if (met.contains(program)) return true;
         if (now.size() >= most) return false;
-        met.add(program); now.add(program); return true;
+        met.add(program); now.add(program); MatterCalls.first(program); return true;
     }
 
     /** Frames of the rehearsal without a new program after which none is waited for: one that some state of the world never asks for may hold no event. */
