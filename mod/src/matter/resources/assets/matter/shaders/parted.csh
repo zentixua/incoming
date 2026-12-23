@@ -7,6 +7,7 @@ layout(rg32f, binding = 0) uniform writeonly image3D R;
 layout(binding = 0) uniform sampler3D U;
 layout(binding = 1) uniform sampler3D A;
 const float GIVE = 1. / 16.;            // 1/m2: air beside a body gives way to a pressure instead of letting it grow: in a pocket whose walls move no flow is without divergence
+const float SLOT = .25;                 // the same in a slot of one cell, by its height: what a slab drives out of it goes off within two cells
 vec4 nx(ivec3 q) { int b = bi; ivec3 n = q; if (find(b, n)) return texelFetch(U, tex(b, n), 0); return texelFetch(U, tex(bi, q), 0); }
 void main() {
     cell(); ivec3 t = tex(bi, c); vec3 h = CELL[br[bi].org.w]; const ivec3 X = ivec3(1, 0, 0), Y = ivec3(0, 1, 0), Z = ivec3(0, 0, 1);
@@ -16,7 +17,8 @@ void main() {
 #ifdef SOLID
     if (bodied(bi)) {
         vec3 b = texelFetch(BODY, t, 0).xyz, b1 = vec3(texelFetch(BODY, t + X, 0).x, texelFetch(BODY, t + Y, 0).y, texelFetch(BODY, t + Z, 0).z);
-        float took = dot(b + b1, vec3(1)); if (took > 0.) kind = kind < .5 ? -1. : 2. + GIVE * min(took, 1.);
+        float took = dot(b + b1, vec3(1)); vec3 slot = (1. - a.xyz) * (1. - a1) / (h * h);      // shut on both sides: narrower than the cells can tell
+        if (took > 0.) kind = kind < .5 ? -1. : 2. + min(took, 1.) * max(GIVE, SLOT * max(slot.x, max(slot.y, slot.z)));
     }
 #endif
     a = whole(bi, t, a); a1 = vec3(whole(bi, t + X, vec4(a1.x)).x, whole(bi, t + Y, vec4(a1.y)).y, whole(bi, t + Z, vec4(a1.z)).z);

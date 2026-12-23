@@ -642,6 +642,34 @@ public final class MatterEngine {
     /** For checks: all soot, fine, coarse dust (m²), heat (m⁴/s²), mist and thrown grains (m²) in the finest cells there are; reads the whole volumes back. */
     double[] held() { return held(null); }
 
+    /** For checks: the {@code n} fastest cells, no two within 3 m: place, cell, velocity, pressure, what is open of its low and high faces, its air, what bodies take
+     * of the low ones (w: inside one), the gas given and the distance to the nearest solid. Reads the whole volumes back. */
+    String fastest(int n) {
+        int side = ax * PAD * ay * PAD * az * PAD; java.nio.FloatBuffer v = org.lwjgl.system.MemoryUtil.memAllocFloat(side * 4), o = org.lwjgl.system.MemoryUtil.memAllocFloat(side * 4), q = org.lwjgl.system.MemoryUtil.memAllocFloat(side), t = org.lwjgl.system.MemoryUtil.memCallocFloat(side * 4);
+        GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, u); GL11C.glGetTexImage(GL12C.GL_TEXTURE_3D, 0, GL11C.GL_RGBA, GL11C.GL_FLOAT, v);
+        GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, a); GL11C.glGetTexImage(GL12C.GL_TEXTURE_3D, 0, GL11C.GL_RGBA, GL11C.GL_FLOAT, o);
+        GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, p); GL11C.glGetTexImage(GL12C.GL_TEXTURE_3D, 0, GL11C.GL_RED, GL11C.GL_FLOAT, q); bodies.taken(t);
+        record Cell(double speed, Brick b, int x, int y, int z, int at) { double mid(int i) { return i == 1 ? (b.y * 16 + y + .5) * MatterGrid.UP[b.level] : (i == 0 ? b.x * 16 + x + .5 : b.z * 16 + z + .5) * MatterGrid.ACROSS[b.level]; } }
+        List<Cell> all = new ArrayList<>();
+        for (Brick b : grid.at) {
+            if (b == null) continue; int up = b.level == 0 ? 1 : MatterGrid.ratioUp(b.level - 1); List<Cell> here = new ArrayList<>();
+            for (int z = 0; z < 16; z++) for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) {
+                if (b.child[(x >> 3) + 2 * (y * up >> 4) + 4 * (z >> 3)] != null) continue;
+                int k = b.slot % ax * PAD + 1 + x + ax * PAD * (b.slot / ax % ay * PAD + 1 + y + ay * PAD * (b.slot / (ax * ay) * PAD + 1 + z));
+                here.add(new Cell(Math.sqrt(v.get(4 * k) * v.get(4 * k) + v.get(4 * k + 1) * v.get(4 * k + 1) + v.get(4 * k + 2) * v.get(4 * k + 2)), b, x, y, z, k));
+            }
+            here.sort(java.util.Comparator.comparingDouble(c -> -c.speed)); all.addAll(here.subList(0, Math.min(8, here.size())));
+        }
+        all.sort(java.util.Comparator.comparingDouble(c -> -c.speed)); List<Cell> told = new ArrayList<>(); StringBuilder s = new StringBuilder(); int[] on = {4, 4 * ax * PAD, 4 * ax * PAD * ay * PAD};
+        for (Cell c : all) {
+            if (told.size() == n) break; if (told.stream().anyMatch(d -> Math.abs(d.mid(0) - c.mid(0)) + Math.abs(d.mid(1) - c.mid(1)) + Math.abs(d.mid(2) - c.mid(2)) < 3)) continue; told.add(c); int k = 4 * c.at;
+            s.append(String.format(java.util.Locale.ROOT, "%n   %.0f m/s at %.2f %.2f %.2f cell %.1f: u %.0f %.0f %.0f p %.1f low %.2f %.2f %.2f high %.2f %.2f %.2f air %.2f body %.2f %.2f %.2f %.0f given %.1f solid at %.2f m", c.speed, c.mid(0), c.mid(1), c.mid(2), MatterGrid.ACROSS[c.b.level], v.get(k), v.get(k + 1), v.get(k + 2), q.get(c.at),
+                    o.get(k), o.get(k + 1), o.get(k + 2), o.get(k + on[0]), o.get(k + on[1] + 1), o.get(k + on[2] + 2), o.get(k + 3), t.get(k), t.get(k + 1), t.get(k + 2), t.get(k + 3), v.get(k + 3), bodies.near(c.mid(0), c.mid(1), c.mid(2))));
+        }
+        for (java.nio.FloatBuffer f : List.of(v, o, q, t)) org.lwjgl.system.MemoryUtil.memFree(f);
+        return s.toString();
+    }
+
     /** The same of the cells whose middle lies in a box (low x, y, z, high x, y, z; engine coordinates); then the coarsest level among them, their
      * volume, m³, and by soot and fine dust the sums of height, east, south, distance² across and height². */
     double[] held(double @org.jetbrains.annotations.Nullable [] box) {

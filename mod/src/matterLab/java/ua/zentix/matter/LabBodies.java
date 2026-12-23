@@ -58,7 +58,7 @@ final class LabBodies {
     private static double matter(MatterEngine e, double... box) { double[] h = e.held(box.length == 0 ? null : box); return h[0] + h[1] + h[2] + h[4]; }
 
     static void run(File out, Map<String, String> set) throws Exception {
-        List<String> only = set.containsKey("only") ? Arrays.asList(set.get("only").split(",")) : List.of("piston", "rain", "jump", "pile", "slab", "fog"); boolean bad = false;
+        List<String> only = set.containsKey("only") ? Arrays.asList(set.get("only").split(",")) : List.of("piston", "rain", "jump", "pile", "storeys", "slab", "fog"); boolean bad = false;
         if (only.contains("piston")) bad |= piston(out, set);
         if (only.contains("rain")) bad |= rain(out);
         if (only.contains("jump")) bad |= jump(out);
@@ -67,6 +67,7 @@ final class LabBodies {
             Map<String, String> pit = new java.util.HashMap<>(Map.of("n", "300", "pit", "1", "one", "1", "seed", "4", "angle", ".045", "dust", "1", "end", "3")); pit.putAll(set);
             bad |= pile(out, set); if (!set.containsKey("n")) bad |= pile(out, pit);
         }
+        if (only.contains("storeys")) bad |= storeys(out, set);
         if (only.contains("slab")) bad |= slab(out, set);
         if (only.contains("fog")) bad |= fog(out, set);
         if (only.contains("price")) price(out, set);
@@ -199,6 +200,29 @@ final class LabBodies {
             if (set.containsKey("shoot")) lab.save(with ? "pile" : "pile-without", 1); e.close();
         }
         return bad;
+    }
+
+    /**
+     * Storeys that come down on one another: plates of 10 x 1 x 8 m leave the ceilings they touched and land 3 m lower on floors of blocks, in an open house full of dust. What is
+     * squeezed out from under them and drawn in over them stays of the order of their speed.
+     */
+    private static boolean storeys(File out, Map<String, String> set) throws Exception {
+        LabWorld w = new LabWorld(-32, -32, 64, 64, -8, 32); for (int i = 0; i < 4; i++) w.box(-6, 4 + 5 * i, -5, 6, 5 + 5 * i, 5, 2);
+        MatterLab lab = new MatterLab(w, 400, out); MatterEngine e = lab.engine; e.law.angle = .04f; e.eye(0, 9, -24); List<Bodies.Held> all = new ArrayList<>();
+        for (int i = 0; i < 4; i++) all.add(new Bodies.Held(Solid.box(10, 1, 8), new Solid.Pose()));
+        double fastest = 0, speed = 0, div = 0, most = 0, given = 0; long broken = 0, t0 = System.nanoTime();
+        for (int k = 0; k < 32; k++) {
+            for (int i = 0; i < 4; i++) {
+                double t = Math.max(k * .05 - .2 - .1 * i, 0), v = 4 + 24 * t, y = 3.5 + 5 * i - 4 * t - 12 * t * t; Solid.Pose p = new Solid.Pose(); p.when = e.time(); p.y = Math.max(y, .5 + 5 * i);
+                if (t > 0 && y > .5 + 5 * i) { p.vy = -v; fastest = Math.max(fastest, v); } all.get(i).pose = p;
+            }
+            e.solids(new ArrayList<>(all)); e.step(.05f, k == 0 ? smoke(0, 9, 0, 7, 9, 6, .1, Dust.GREY) : List.of()); double held = matter(e); if (k == 0) given = held;
+            speed = Math.max(speed, e.topSpeed); div = Math.max(div, e.worstDivergence); most = Math.max(most, held); broken += e.broken;
+            if (set.containsKey("log")) System.out.printf(Locale.ROOT, "t %.2f speed %.0f div %.1f held %.1f bounded %d%s%n", e.time(), e.topSpeed, e.worstDivergence, held, e.bounded, set.containsKey("where") ? e.fastest(2) : "");
+        }
+        boolean fails = speed > 5 * fastest || most > 1.01 * given || matter(e) < .97 * given || broken > 0 || e.bounded > 0;
+        System.out.printf(Locale.ROOT, "storeys: %s; fastest body %.0f m/s, air %.0f, divergence %.0f 1/s, held at most %.1f, at last %.1f of %.1f m² (%+.2f %%), broken %d, held back by the net %d times, %.0f s%n", fails ? "FAILS" : "holds", fastest, speed, div, most, matter(e), given, 100 * (most / given - 1), broken, e.bounded, (System.nanoTime() - t0) / 1e9);
+        if (set.containsKey("shoot")) lab.save("storeys", 1); e.close(); return fails;
     }
 
     /** A van of two boxes, 12 m/s, through 3 m of fog. */
