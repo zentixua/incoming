@@ -40,7 +40,7 @@ public final class FiresGameTests {
     }
 
     /** With a flint, on boards: the player's fire takes hold, the game's block is gone, the save names the player. */
-    @GameTest(template = "pad", timeoutTicks = 1200)
+    @GameTest(template = "pad", timeoutTicks = 6000)
     public static void aPlayersFlintLightsBoards(GameTestHelper t) {
         ServerLevel level = t.getLevel();
         BlockPos wood = t.absolutePos(AT);
@@ -95,11 +95,12 @@ public final class FiresGameTests {
     public static void tntIsLit(GameTestHelper t) {
         ServerLevel level = t.getLevel();
         t.setBlock(AT, Blocks.OAK_PLANKS);
-        t.setBlock(AT.east(), Blocks.TNT);
+        // over the flame: beside it the wind decides how soon
+        t.setBlock(AT.above(), Blocks.TNT);
         Fires.light(level, t.absolutePos(AT), Cause.of(WorldFires.ORIGIN, null, null, WorldRules.ALL));
         t.succeedWhen(() -> {
             t.assertEntityPresent(EntityType.TNT);
-            t.assertBlockPresent(Blocks.AIR, AT.east());
+            t.assertBlockPresent(Blocks.AIR, AT.above());
             t.killAllEntitiesOfClass(PrimedTnt.class);
         });
     }

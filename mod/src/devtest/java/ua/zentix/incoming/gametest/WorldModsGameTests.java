@@ -24,6 +24,7 @@ import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.entity.StrikeProjectile;
 import ua.zentix.incoming.registry.ModDamageTypes;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.BiConsumer;
@@ -102,7 +103,9 @@ public final class WorldModsGameTests {
         tick.set(true, h.getLevel().getServer());
         StrikeGameTests.afterTest(h, () -> tick.set(ticked, h.getLevel().getServer()));
         craft(h, (level, craft) -> {
-            for (BlockPos p : List.copyOf(Craft.plotCells(craft))) if (level.getBlockState(p).is(Blocks.OAK_PLANKS)) level.setBlockAndUpdate(p.above(), Blocks.FIRE.defaultBlockState());
+            List<BlockPos> deck = new ArrayList<>();
+            for (BlockPos p : Craft.plotCells(craft)) if (level.getBlockState(p).is(Blocks.OAK_PLANKS)) deck.add(p.above());
+            for (BlockPos p : deck) level.setBlockAndUpdate(p, Blocks.FIRE.defaultBlockState());
         });
     }
 

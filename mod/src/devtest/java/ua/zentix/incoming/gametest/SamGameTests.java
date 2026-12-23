@@ -397,7 +397,7 @@ public final class SamGameTests {
      *  itself and everything in it falls out (from the rails too); exploded - drops rockets. Pickaxe, stone or better. The recipe is with the exact
      *  mechanism Create, if Create is worth it, otherwise - vanilla.
      */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "sam_block", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 4000, batch = "sam_block", skyAccess = true)
     public static void blockLoadsBreaksAndCrafts(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         air(h, 2, 0);

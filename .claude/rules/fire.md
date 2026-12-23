@@ -26,6 +26,7 @@ as a charred frame, leaves, wool and thin boards are gone. The tests in `FireTes
 
 ## The world's half (`Fires`, `inside/`) and the client's (`client/`)
 - `Fires.warm` is a flame that is not ours touching a block; a block of the game that answers fire itself (`onCaughtFire`: TNT) is told, not burnt.
+- A cause is numbered only with what it warms: numbers are kept while the world runs, and every explosion is a cause.
 - `Fires` is all others may call. One `Field` a level, in a non-persistent attachment, steps every 10 ticks on the lane `fire` of `WorkBudget`; a place whose chunk is not ready
   waits. The save is `Burnt`, an attachment of the chunk: three ints a cell and the causes once.
 - Burnt blocks stay the blocks they are: no blocks of ours, so any mod's wood burns and removing the mod leaves whole blocks. `Seen` is what a client knows, one number a place
