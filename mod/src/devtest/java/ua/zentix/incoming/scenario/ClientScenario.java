@@ -704,7 +704,7 @@ public final class ClientScenario {
     }
 
     /**
-     * Volumetric mushroom ({@code MushroomField}): ground 15 kt at 10 km (north, or first clockwise direction with land);
+     * The mushroom of the volume engine: ground 15 kt at 10 km (north, or first clockwise direction with land);
      * viewer in the air 200 blocks above ground looks slightly upward at ground zero; frames {@code pall_mushroom_<seconds>s}
      * from 2 s to 4 minutes show the ball rolling into a ring, cap rising and spreading, stem and skirt; repeat at seconds
      * 22 and 72, 2 s after 20 and 70, to show how cap billows moved and changed. At night ({@code INCOMING_MUSHROOM=night}),

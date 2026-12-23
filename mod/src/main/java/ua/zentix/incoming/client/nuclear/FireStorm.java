@@ -85,8 +85,6 @@ public final class FireStorm {
 
     // ---------------------------------------------------------------- laws (shared with shader, pall.glsl)
 
-    /** Wind drift of the column grows with height: at height h, h·(1 + h/hb), in units of wind speed relative to rise speed. */
-    static final double BEND_HEIGHT = 200;
     /**
      * Ground-level column half-width is this cell fraction, then grows by {@link #SPREAD} blocks per block of rise (air
      * entrainment): cell columns stand separately at ground level, merging into common haze higher up.
@@ -109,11 +107,6 @@ public final class FireStorm {
     /** Map level where cell width is {@code w} ({@code fireLod}). */
     static double lod(double w, double cell) {
         return log2(Math.max(2 * w / cell, 1));
-    }
-
-    /** Map level for glow at height {@code h}: light from the entire area of width ~2h ({@code fireGlowLod}). */
-    static double glowLod(double h, double cell) {
-        return log2(Math.max(2 * Math.max(h, 6) / cell, 1));
     }
 
     /** Vertical column profile: from lowlands (up to 40 blocks below ground zero) to the top, spreading into haze ({@code fireColumn}). */
@@ -148,15 +141,6 @@ public final class FireStorm {
      */
     static double risen(double ageS, double topM) {
         return ageS <= 0 ? 0 : Math.min(1, ageS * UPDRAFT_MS / topM);
-    }
-
-    /**
-     * Column smoke feed at height {@code h} above ground ({@code fireRisen}): feed {@code g} below the column head at
-     * {@code top}·{@code b}/{@code g} ({@link #risen} share in channel B), none above; the head is a soft cap a fifth of its height.
-     */
-    static double feedAt(double h, double top, double g, double b) {
-        double head = top * Math.max(0, Math.min(1, b / Math.max(g, 1e-6)));
-        return g * (1 - smooth(0.8 * head, head + 1, h));
     }
 
     // ---------------------------------------------------------------- grid
@@ -329,12 +313,6 @@ public final class FireStorm {
     /** Largest cell flame in the latest map, burning share of the cell's area (0 — grid not ready or nothing burns). */
     double peakFlame() {
         return peakFlame;
-    }
-
-    /** Mean flame over the fire zone in the latest map, fraction of full strength (0 — grid not ready or nothing burns). */
-    double meanFlame() {
-        int n = cells();
-        return n == 0 ? 0 : burning / n;
     }
 
     /** Detonation whirls (empty — grid not ready). */

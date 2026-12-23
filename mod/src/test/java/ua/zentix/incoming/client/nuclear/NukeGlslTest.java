@@ -57,24 +57,6 @@ class NukeGlslTest {
         }
     }
 
-    /** Light of the ball on the edge of the world ({@code nukeBallFace}) - law {@link NukeBall#ballFace}. */
-    @Test
-    void ballFaceMatchesJava() {
-        GlslFunction f = GlslFunction.parse(GLSL, "nukeBallFace");
-        for (double nv = -1; nv <= 1; nv += 0.25) {
-            for (double vy : new double[]{-0.1, 0, 0.15, 0.7}) {
-                for (double ny : new double[]{-1, 0, 1}) {
-                    for (double sd : new double[]{0, 0.05, 0.4, 0.8, 3}) {
-                        for (double[] pall : new double[][]{{1, 0}, {0.3, 0.25}}) {
-                            Map<String, Double> args = Map.of("nv", nv, "vy", vy, "ny", ny, "sd", sd, "albedo", 0.2, "through", pall[0], "diffuse", pall[1]);
-                            assertEquals(NukeBall.ballFace(nv, vy, ny, sd, 0.2, pall[0], pall[1]), f.call(args), 1e-6, args.toString());
-                        }
-                    }
-                }
-            }
-        }
-    }
-
     /**
      * 15 kt in the air, viewer at 4 km, clear (complaint 18.10: in the first seconds the “second sun” gives sharp shadows across the entire
      *  map). According to physics, the ball in the second maximum is a disk at ~6° at a height of ~9°, the light on the edge of it is ~250 times brighter than noon
@@ -85,13 +67,14 @@ class NukeGlslTest {
      */
     @Test
     void ballLightsWhatFacesAway() {
+        GlslFunction f = GlslFunction.parse(GLSL, "nukeBallFace");
         double kt = 15, hob = Yield.optimalBurstHeight(kt), range = 4000, sd = Sight.KOSCHMIEDER * Math.hypot(range, hob) / ThermalModel.VISIBILITY_CLEAR;
         for (double t : new double[]{FireballModel.secondMaximumSeconds(kt), 2}) {
-            MushroomModel.Shape s = MushroomModel.shape(t, kt, hob, false, 0);
+            MushroomModel.Shape s = MushroomModel.shape(t, kt, hob, false);
             double d = Math.hypot(range, s.capY()), vy = s.capY() / d, flat = Math.sqrt(1 - vy * vy);
             double e = BlackBody.luminance(MushroomModel.edgeTemperature(t, kt, false)) * s.capR() * s.capR() / (d * d);
-            double toward = e * NukeBall.ballFace(flat, vy, 0, sd, 0.2, 1, 0), away = e * NukeBall.ballFace(-flat, vy, 0, sd, 0.2, 1, 0);
-            double side = e * NukeBall.ballFace(0, vy, 0, sd, 0.2, 1, 0), top = e * NukeBall.ballFace(vy, vy, 1, sd, 0.2, 1, 0);
+            double toward = e * face(f, flat, vy, 0, sd), away = e * face(f, -flat, vy, 0, sd);
+            double side = e * face(f, 0, vy, 0, sd), top = e * face(f, vy, vy, 1, sd);
             String at = String.format(Locale.ROOT, "%.2f s: to the ball %.1f, away %.2f, sideways %.2f, top %.2f noon", t, toward, away, side, top);
             if (t < 1) {
                 assertTrue(toward > 150 && toward < 300, at);
@@ -103,6 +86,10 @@ class NukeGlslTest {
         }
     }
 
+    private static double face(GlslFunction f, double nv, double vy, double ny, double sd) {
+        return f.call(Map.of("nv", nv, "vy", vy, "ny", ny, "sd", sd, "albedo", 0.2, "through", 1.0, "diffuse", 0.0));
+    }
+
     /**
      * Light of the ball on the world ({@code fx_nuke}): decline from the middle - like {@link MushroomModel#light}; the world pixel under
      *  is like {@link NukeBall#relit}. Without the light of the ball, the pixel is the same (the shadow is the same fraction on the screen); the light falls according to the
@@ -112,7 +99,7 @@ class NukeGlslTest {
     @Test
     void ballLightMatchesJava() {
         GlslFunction falloff = GlslFunction.parse(GLSL, "nukeBallFalloff");
-        MushroomModel.Shape s = MushroomModel.shape(3, 15, 0, true, 1e9);
+        MushroomModel.Shape s = MushroomModel.shape(3, 15, 0, true);
         double lum = ua.zentix.base.api.BlackBody.luminance(ua.zentix.incoming.nuclear.model.FlashLight.temperature(3, 15, true, s.capR()));
         for (double d : new double[]{0, 100, s.capR(), 500, 2000, 9000}) {
             double r = s.capR();

@@ -80,7 +80,7 @@ public final class Mushroom {
         }
 
         /** At {@code t} s of the law, metres. */
-        MushroomModel.Shape law(double t) { return MushroomModel.shape(Math.max(t, .05), kt, hob, surface, 0, null); }
+        MushroomModel.Shape law(double t) { return MushroomModel.shape(Math.max(t, .05), kt, hob, surface); }
 
         Body body(double t) {
             double from = Math.max(t * pace, .05), to = from + .5; MushroomModel.Shape a = law(from), b = law(to); double half = .5 * (a.top() - a.capBottom()), y = a.capBottom() + half, next = .5 * (b.top() + b.capBottom());

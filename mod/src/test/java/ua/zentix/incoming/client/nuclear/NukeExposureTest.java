@@ -101,7 +101,7 @@ class NukeExposureTest {
                     double contrast = Math.clamp(ball[0] + 1, 0, 1);
                     double lo = 1 + (percentile(d, ball[0], 0.1) - 1) * contrast * ball[1];
                     double hi = 1 + (percentile(d, ball[0], 0.9) - 1) * contrast * ball[1];
-                    MushroomModel.Shape shape = MushroomModel.shape(t, y, hob, surface, 0);
+                    MushroomModel.Shape shape = MushroomModel.shape(t, y, hob, surface);
                     double core = ua.zentix.incoming.nuclear.model.FlashLight.coreTemperature(shape, y, surface), share = ua.zentix.incoming.nuclear.model.FlashLight.edgeShare(shape, y, surface, core);
                     double amb = FireballModel.AMBIENT_K, dT = core - amb;
                     for (double adapt : new double[]{DAY, NIGHT}) {
@@ -191,27 +191,6 @@ class NukeExposureTest {
             assertEquals(1, fx.split(java.util.regex.Pattern.quote(m[0]), -1).length - 1, "pall.glsl contains this line once: " + m[0]);
             assertTrue(mismatches(fx.replace(m[0], m[1])).contains(m[2]), "mutation “" + m[0] + "» → «" + m[1] + "” passed the comparison");
         }
-    }
-
-    /**
-     * The airlight is vanilla's drawn sky along the pixel (LevelRenderer sky disc 16 above the eye, radius 512, FogRenderer
-     * FOG_SKY: start 0, end = render distance, cylinder distance, fog.glsl smoothstep), independently recomputed here: the
-     * zenith is almost the sky colour, the horizon the fog colour, below the horizon and past the disc's rim the clear colour.
-     */
-    @Test
-    void airlightIsVanillasSkyAlongThePixel() {
-        double[] sky = {0.47, 0.65, 1.0}, fog = {0.75, 0.85, 1.0};
-        double r = 192;
-        for (double deg : new double[]{90, 60, 30, 10, 3, 1.5, 0, -10}) {
-            double e = Math.toRadians(deg);
-            double[] a = NukeExposure.airLight(Math.cos(e), Math.sin(e), 0, sky, fog, r);
-            // vertex distance on the disc: 16 at the centre, 512 at the rim (horizontal 512), linear between
-            double h = deg > 0 ? 16 / Math.tan(e) : Double.POSITIVE_INFINITY, d = 16 + 496 * h / 512;
-            double x = Math.min(d / r, 1), t = h >= 512 ? 1 : x * x * (3 - 2 * x);
-            for (int c = 0; c < 3; c++) assertEquals(sky[c] + (fog[c] - sky[c]) * t, a[c], 1e-12, deg + "°, channel " + c);
-        }
-        assertEquals(0.47 + 0.28 * 0.0197, NukeExposure.airLight(0, 1, 0, sky, fog, r)[0], 1e-3, "zenith: the sky colour");
-        assertArrayEquals(fog, NukeExposure.airLight(1, 0.01, 0, sky, fog, r), 1e-12, "horizon: the fog colour");
     }
 
 }

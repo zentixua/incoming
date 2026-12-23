@@ -22,7 +22,6 @@ class NukeLightSourceTest {
             Map.entry("nuclear/NukePall.java", new String[]{"into.exposure = (float) NukeLight.frameExposure()", "f.exposure = SKY.exposure",
                     "float daylight = (float) NukeLight.daylight()", "f.flash.set((float) NukeLight.daylight()"}),
             Map.entry("nuclear/NukeBall.java", new String[]{"FlashLight.source(s,", "FlashLight.temperature(s.t()", "BALL[0] * exposure", "NukeLight.frameExposure()"}),
-            Map.entry("nuclear/CloudPuffs.java", new String[]{"FlashLight.source(s,"}),
             Map.entry("nuclear/NukeRenderer.java", new String[]{"FlashLight.source(s,", "exposure = NukeLight.exposure()", "NukeLight.camera(a).seen()"}),
             Map.entry("fx/layer/NukePass.java", new String[]{"safeGetUniform(\"NukeExposure\").set(f.exposure, f.bodyExposure)",
                     "safeGetUniform(\"PallFlash\").set(f.flash.x"}));

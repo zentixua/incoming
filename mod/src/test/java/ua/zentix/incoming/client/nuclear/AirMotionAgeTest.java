@@ -71,14 +71,12 @@ class AirMotionAgeTest {
         double[] a = new double[2], b = new double[2];
         for (double t : new double[]{600, 3000, 12_000, 30_000}) {
             for (double r : new double[]{300, 1500, 3000}) {
-                assertEquals(real.dustTau(r, 200, t + jump, PallField.Water.DRY), moved.dustTau(r, 200, t, PallField.Water.DRY), 1e-9, "dust at " + r + ", " + t);
+                assertEquals(real.tau(r, 200, 0, Double.POSITIVE_INFINITY, 0, t + jump, PallField.Water.DRY), moved.tau(r, 200, 0, Double.POSITIVE_INFINITY, 0, t, PallField.Water.DRY), 1e-9, "dust at " + r + ", " + t);
                 assertEquals(real.ashRate(r, 0, t + jump, PallField.Water.DRY) > 0, moved.ashRate(r, 0, t, PallField.Water.DRY) > 0, "ash at " + r + ", " + t);
                 real.source(r, 0, t + jump, a);
                 moved.source(r, 0, t, b);
                 assertEquals(a[0], b[0], 1e-9, "drift at " + r);
             }
-            // the fires are on the strike clock, untouched by the motion mapping
-            assertEquals(real.fireLight(t), moved.fireLight(t), 1e-12);
         }
     }
 
@@ -93,15 +91,15 @@ class AirMotionAgeTest {
         double real = 25 * 60 * 20, r = 1500;
         // someone awake: the count stays; M is the real age
         assertEquals(real, c.motion(real, 0) * 20, 1e-6);
-        assertTrue(pall.dustTau(r, 0, real, PallField.Water.DRY) > 0.05, "the dust at 1.5 km at 25 min: " + pall.dustTau(r, 0, real, PallField.Water.DRY));
+        assertTrue(pall.tau(r, 0, 0, Double.POSITIVE_INFINITY, 0, real, PallField.Water.DRY) > 0.05, "the dust at 1.5 km at 25 min: " + pall.tau(r, 0, 0, Double.POSITIVE_INFINITY, 0, real, PallField.Water.DRY));
         assertTrue(pall.visible(real));
-        assertNotNull(MushroomModel.shape(20 * 60, 15, 0, true, 3000), "the mushroom is up at 20 min");
+        assertNotNull(MushroomModel.shape(20 * 60, 15, 0, true), "the mushroom is up at 20 min");
         // everyone slept: M has the night
         double offset = c.motion(0, NIGHT) * 20;
         assertEquals(NIGHT_TICKS, offset, 1e-6);
         pall.motion(t -> t + offset);
-        assertEquals(0, pall.dustTau(r, 0, real, PallField.Water.DRY), 1e-12, "dust at 1.5 km after the night");
+        assertEquals(0, pall.tau(r, 0, 0, Double.POSITIVE_INFINITY, 0, real, PallField.Water.DRY), 1e-12, "dust at 1.5 km after the night");
         assertFalse(pall.visible(real), "the pall still shows after the night");
-        assertNull(MushroomModel.shape(20 * 60 + offset / 20, 15, 0, true, 3000), "the mushroom after the night");
+        assertNull(MushroomModel.shape(20 * 60 + offset / 20, 15, 0, true), "the mushroom after the night");
     }
 }

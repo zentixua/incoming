@@ -79,11 +79,7 @@ public final class NukeBall {
         Detonation d = a.d;
         // the mushroom is in the air: its motion age (real time plus the jumps counted since the detonation)
         double t = a.airSeconds(partial);
-        // ground front reach (skirt is dust at the stem base, no farther than the front)
-        double front = d.metres(d.frontRadius(a.ticks(partial)));
-        double hob = Math.max(0, d.hobMetres());
-        return MushroomModel.shape(t, d.yieldKt(), hob, d.surface(), Math.sqrt(Math.max(0, front * front - hob * hob)),
-                ua.zentix.incoming.nuclear.model.StemDust.ready(d.yieldKt(), hob, d.surface(), d.visibility()));
+        return MushroomModel.shape(t, d.yieldKt(), Math.max(0, d.hobMetres()), d.surface());
     }
 
     /**
@@ -140,31 +136,6 @@ public final class NukeBall {
                     (float) (airSigma / d.scale())));
         }
         return seen;
-    }
-
-    /**
-     * Ball light on a world face ({@code nukeBallFace} in {@code nuke.glsl}), fraction of ball light on a white wall facing it
-     * without air: direct beam e^(−σd) by face cosine {@code nv}; air-scattered light is combined direct and
-     * scattered transmission ({@link ThermalModel#transmittance}, Glasstone fig. 7.104) minus direct, from sky around the ball, onto
-     * the face by (1 + nv)/2 (est.) (forward scatter lights from the ball side); ball light reflected by ground of albedo {@code albedo}
-     * onto horizontal (ball elevation sine {@code vy}) uses the face's visible ground share, (1 − ny)/2. Under
-     * pall — direct and scattered near the ball through pall ({@code through}), and pall-scattered light downward onto horizontal
-     * ({@code diffuse} per unit light above pall), onto face by (1 + ny)/2; without pall — 1 and 0. {@code sd} is air σd to
-     * the ball (σ = 3.912/V).
-     * <p>
-     * Without scatter and reflection, faces turned away from the ball stayed in daylight alone, while faces toward it at 3–5 km
-     * from 15 kt at the second maximum were ~250 times brighter than noon (18.10 complaint: "second sun", hard shadows over the whole
-     * map): in clear weather at 4 km, scattered light is 0.2 of ball light (direct 0.46); ground reflects one fifth of the light
-     * falling on it. Below ~0.05 V (1 km in clear weather), Glasstone's formula gives less transmittance than direct light — no scattered light
-     * there, leaving ground reflection (deviation: nearby direct light is already much stronger).
-     */
-    static double ballFace(double nv, double vy, double ny, double sd, double albedo, double through, double diffuse) {
-        double direct = Math.exp(-sd);
-        double scattered = Math.max(ThermalModel.transmittance(Math.max(sd, 0), Sight.KOSCHMIEDER) - direct, 0);
-        double beam = direct * Math.max(nv, 0) + scattered * 0.5 * (1 + nv);
-        double ground = direct * Math.max(vy, 0) + scattered * 0.5 * (1 + vy);
-        double sky = (direct + scattered) * diffuse;
-        return beam * through + sky * 0.5 * (1 + ny) + albedo * (ground * through + sky) * 0.5 * (1 - ny);
     }
 
     /**

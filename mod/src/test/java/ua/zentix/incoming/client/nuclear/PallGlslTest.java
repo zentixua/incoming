@@ -104,16 +104,18 @@ class PallGlslTest {
             assertEquals(PallLight.display(v), display.call(Map.of("v", v)), 1e-6 * (1 + v), "v = " + v);
         }
         assertEquals(PallLight.CROSS, scalar(GLSL, "PALL_CROSS"), 0);
-        assertEquals(PallLight.LAND, scalar(GLSL, "PALL_LAND"), 0);
     }
 
-    /** The mist of a Wilson cloud ({@code PALL_MIST_W}, {@code PALL_MIST_G}) scatters so that a thick layer of it has the colour of spray ({@link CloudPuffs#SPRAY}). */
+    /** The mist of a Wilson cloud ({@code PALL_MIST_W}, {@code PALL_MIST_G}) scatters so that a thick layer of it has the colour of spray (two-stream reflectance of a semi-infinite layer). */
     @Test
     void mistIsTheColourOfSpray() {
         double g = scalar(GLSL, "PALL_MIST_G");
-        assertEquals(PallLight.truncated(PallLight.MIST_G), g, 1e-7);
         double[] w = vec3(GLSL, "PALL_MIST_W");
-        for (int c = 0; c < 3; c++) assertEquals((CloudPuffs.SPRAY >> (16 - 8 * c) & 0xFF) / 255.0, PallLight.display(PallLight.reflectance(w[c], g)), 0.5 / 255 + 1e-4, "channel " + c);
+        int spray = 0xE6EAED;
+        for (int c = 0; c < 3; c++) {
+            double q = 1 - w[c] * g, u = 2 * Math.sqrt(3 * (1 - w[c]) * q) / (3 * q);
+            assertEquals((spray >> (16 - 8 * c) & 0xFF) / 255.0, PallLight.display((1 - u) / (1 + u)), 0.5 / 255 + 1e-4, "channel " + c);
+        }
     }
 
     /**
@@ -161,12 +163,4 @@ class PallGlslTest {
         return new double[]{Double.parseDouble(p[0].strip()), Double.parseDouble(p[1].strip()), Double.parseDouble(p[2].strip())};
     }
 
-    /** Glow of a burning city on what stands over it ({@code fireGlowLod}): the same as {@link FireStorm#glowLod}. */
-    @Test
-    void fireGlowMatchesJava() {
-        GlslFunction glow = GlslFunction.parse(GLSL, "fireGlowLod");
-        for (double h = -60; h <= 400; h += 0.5) for (double cell : new double[]{4, 32}) {
-            assertEquals(FireStorm.glowLod(h, cell), glow.call(Map.of("h", h, "cell", cell)), 1e-9, "h = " + h);
-        }
-    }
 }

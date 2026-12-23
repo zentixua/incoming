@@ -147,7 +147,7 @@ class SurveyCostProbeTest {
         int gs = 0, fs = 0;
         try {
             g = PallGround.class.getDeclaredMethod("survey", double.class, double.class, double.class, Sightline.Heights.class,
-                    FarTerrain.Water.class, FarTerrain.Water.class, FarTerrain.Water.class, int.class);
+                    FarTerrain.Water.class, FarTerrain.Water.class, int.class);
             f = FireStorm.class.getDeclaredMethod("survey", FireStorm.Surface.class, BurstWater.class, Vec3.class, double.class, int.class);
             java.lang.reflect.Field a = PallGround.class.getDeclaredField("TICK_BUDGET"), b = FireStorm.class.getDeclaredField("TICK_BUDGET");
             a.setAccessible(true);
@@ -170,14 +170,14 @@ class SurveyCostProbeTest {
      * budget for rereads, shared evenly, youngest first; here all are the same age); terrain reads counted in the world.
      */
     private static void tick(List<Live> all, World w, Sightline.Heights heights, FarTerrain.Water water, FarTerrain.Water hard,
-                             FarTerrain.Water sand, FireStorm.Surface surface, Vec3 eye, double ticks) {
+                             FireStorm.Surface surface, Vec3 eye, double ticks) {
         try {
             int left = GROUND_SHARE;
             for (int i = 0, n = all.size(); i < n; i++) {
                 Live l = all.get(i);
                 double seen = Math.hypot(eye.x - l.d().burst().x, eye.z - l.d().burst().z);
-                if (GROUND_BUDGET == null) l.ground().survey(ticks, 0, seen, heights, water, hard, sand);
-                else left -= (int) GROUND_BUDGET.invoke(l.ground(), ticks, 0.0, seen, heights, water, hard, sand, share(left, i, n, PallGround.PER_TICK));
+                if (GROUND_BUDGET == null) l.ground().survey(ticks, 0, seen, heights, water, hard);
+                else left -= (int) GROUND_BUDGET.invoke(l.ground(), ticks, 0.0, seen, heights, water, hard, share(left, i, n, PallGround.PER_TICK));
             }
             left = STORM_SHARE;
             for (int i = 0, n = all.size(); i < n; i++) {
@@ -197,7 +197,7 @@ class SurveyCostProbeTest {
 
     /** {@link #TICKS} ticks with {@code changes} raid chunks a tick (a crater at tick 600 when raiding): mean ms, p99 ms, reads a tick. */
     private static double[] phase(List<Live> all, World w, Sightline.Heights heights, FarTerrain.Water water, FarTerrain.Water hard,
-                                  FarTerrain.Water sand, FireStorm.Surface surface, Vec3 eye, double from, int changes, java.util.Random raid) {
+                                  FireStorm.Surface surface, Vec3 eye, double from, int changes, java.util.Random raid) {
         long reads0 = w.reads;
         long[] nanos = new long[TICKS];
         for (int t = 0; t < TICKS; t++) {
@@ -206,7 +206,7 @@ class SurveyCostProbeTest {
             for (int c = 0; c < changes; c++) changed(raid.nextInt(2 * RENDER_CHUNKS) - RENDER_CHUNKS, raid.nextInt(2 * RENDER_CHUNKS) - RENDER_CHUNKS);
             if (changes > 0 && t == 600) w.crater(150, -90);
             long s = System.nanoTime();
-            tick(all, w, heights, water, hard, sand, surface, eye, from + t);
+            tick(all, w, heights, water, hard, surface, eye, from + t);
             nanos[t] = System.nanoTime() - s;
         }
         long[] sorted = nanos.clone();
@@ -226,10 +226,6 @@ class SurveyCostProbeTest {
             double h = w.at(x, z);
             return Double.isNaN(h) ? Double.NaN : h > 90 ? 1 : 0;
         };
-        FarTerrain.Water sand = (x, z) -> {
-            double h = w.at(x, z);
-            return Double.isNaN(h) ? Double.NaN : 0;
-        };
         FireStorm.Surface surface = (x, z) -> {
             double h = w.at(x, z);
             if (Double.isNaN(h)) return FireStorm.Surface.UNKNOWN;
@@ -243,14 +239,14 @@ class SurveyCostProbeTest {
         java.util.Random raid = new java.util.Random(7);
         for (int t = 0; t < WARM; t++) {
             tickChanges();
-            tick(all, w, heights, water, hard, sand, surface, eye, ticks + t);
+            tick(all, w, heights, water, hard, surface, eye, ticks + t);
         }
-        double[] quiet = phase(all, w, heights, water, hard, sand, surface, eye, ticks + WARM, 0, raid);
-        double[] busy = phase(all, w, heights, water, hard, sand, surface, eye, ticks + WARM + TICKS, CHANGES_PER_TICK, raid);
+        double[] quiet = phase(all, w, heights, water, hard, surface, eye, ticks + WARM, 0, raid);
+        double[] busy = phase(all, w, heights, water, hard, surface, eye, ticks + WARM + TICKS, CHANGES_PER_TICK, raid);
         // the crater is learned by both (the old sweep reaches it within 6.4 s)
         for (int t = 0; t < 400; t++) {
             tickChanges();
-            tick(all, w, heights, water, hard, sand, surface, eye, ticks + WARM + 2 * TICKS + t);
+            tick(all, w, heights, water, hard, surface, eye, ticks + WARM + 2 * TICKS + t);
         }
         String when = CHUNK == null ? "before" : "after";
         System.out.println(String.format(Locale.ROOT, "SURVEYCOST %s, %d detonations, quiet (maps known, nothing changes): %.3f ms/tick mean, %.3f p99; terrain reads %.0f/tick",

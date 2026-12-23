@@ -137,7 +137,7 @@ public final class DustModel {
      * Stem inflow: within {@link #STEM_M}·∛(Y/15) m of the epicenter (weaker beyond halfway), from
      * {@link #STEM_FROM_S}·∛(Y/15) s for an airburst (immediate for a ground-touching ball; smooth between one and two ball
      * radii), e-folding over {@link #STEM_S} s. Estimate: Takakura at 300 m — “the sky began to lighten” after minutes.
-     * The stem receives this dust ({@link StemDust}).
+     * The stem receives this dust.
      */
     public static final double STEM_M = 1000, STEM_FROM_S = 10, STEM_S = 90;
     /** cal/cm² → J/m². */
@@ -342,7 +342,7 @@ public final class DustModel {
     /**
      * Dust age (seconds since front arrival) when stem inflow starts ({@link Column#stemFrom}): axial ball downdraft
      * suppresses inflow in the first seconds for a burst whose ball (radius {@code ballM}) does not touch ground;
-     * a ground-touching ball (surface and low burst) carries dust up immediately ({@link StemDust}).
+     * a ground-touching ball (surface and low burst) carries dust up immediately.
      */
     public static double stemFrom(double hobM, double yieldKt, double ballM) {
         return STEM_FROM_S * Math.cbrt(yieldKt / 15) * smooth(ballM, 2 * ballM, Math.max(0, hobM));

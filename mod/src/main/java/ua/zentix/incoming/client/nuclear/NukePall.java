@@ -1,6 +1,5 @@
 package ua.zentix.incoming.client.nuclear;
 
-import ua.zentix.base.api.Sightline;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.resources.sounds.SoundInstance;
@@ -37,15 +36,6 @@ public final class NukePall {
     private static final NukePass.Frame FRAME = new NukePass.Frame();
     /** Slot dust-wall parameters ({@link BlastWall#slot}): the Wilson cloud for the frame, the head at the camera. */
     private static final float[] WALL = new float[BlastWall.SLOT], WALL_TICK = new float[BlastWall.SLOT];
-    /** Thick-dust color (dust-wall color): the reference dry loamy soil under grass and forest. */
-    public static final double[] DUST = {0.60, 0.53, 0.45};
-    /**
-     * Desert-dust single-scattering albedo ω at the red, green and blue display channels (610, 550, 465 nm), linear between
-     * AERONET desert-dust ω 0.92 at 440 nm and 0.97 at 670 nm (Dubovik et al. 2002, J. Atmos. Sci. 59: Bahrain, Solar Village, Cape Verde),
-     * and its thick-layer color (R∞ of ω after delta-Eddington with g = {@link PallLight#DUST_G}):
-     * dust lofted from sand.
-     */
-    static final double[] SAND_OMEGA = {0.957, 0.944, 0.925}, SAND = {0.705, 0.669, 0.626};
     /** Sun through the air for {@link #sky} (client thread). */
     private static final double[] THROUGH_AIR = new double[3];
     /** Frame light ({@link #frame}). */
@@ -66,7 +56,7 @@ public final class NukePall {
         return IncomingConfig.CLIENT.effectsQuality.get() != IncomingConfig.Client.EffectsQuality.OFF && !ua.zentix.incoming.client.matter.MatterPass.failed() && IncomingConfig.CLIENT.soundMuffling.get();
     }
 
-    /** Client tick: pall at camera — sound and ash; volume noise (pall and mushroom) in the background from the first detonation. */
+    /** Client tick: pall at camera — sound and ash. */
     static void tick(ClientLevel level, Vec3 cam, @Nullable Sightline.Heights heights) {
         List<ClientNuclear.Active> all = ClientNuclear.detonations();
         FireStorms.tick(all);
@@ -290,10 +280,9 @@ public final class NukePall {
         /** Minecraft's sky colour on screen ({@code ClientLevel.getSkyColor}): the sky disc vanilla draws. */
         final float[] shown = new float[3];
         /**
-         * On-screen sky light (white wall), eye adaptation to it ({@code Sight.adapted}: mushroom glow and ball light
-         * into the frame), and resulting fire glow strength on dust ({@link CloudPuffs#glowOnSmoke}).
+         * Eye adaptation ({@code Sight.adapted}): glow of the ball into the frame.
          */
-        float base, exposure;
+        float exposure;
     }
 
     /**
@@ -349,8 +338,6 @@ public final class NukePall {
             into.top[c] = up ? sunLight(1, into.sky[c], weather) : 0;
             into.sun[c] = (float) (THROUGH_AIR[c] * into.top[c]);
         }
-        // wall reflection and fire glow (on screen) add to on-screen sky light — this value
-        into.base = ambient;
         // mushroom glow is a black body at real brightness (noon white wall = 1): into frame at the frame's one exposure
         // (NukeLight.frameExposure; the ball's own film curve cancels it, so only the light it casts changes)
         into.exposure = (float) NukeLight.frameExposure();
@@ -362,7 +349,7 @@ public final class NukePall {
             into.top[c] *= daylight;
             into.sun[c] *= daylight;
         }
-            }
+    }
 
     /** The eye's veil below this share of white is not drawn (under half a screen step at its peak). */
     static final double VEIL_FLOOR = 0.002;

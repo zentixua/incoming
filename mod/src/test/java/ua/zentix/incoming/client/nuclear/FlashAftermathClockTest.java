@@ -15,7 +15,6 @@ import net.neoforged.fml.loading.LoadingModList;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import ua.zentix.incoming.client.matter.MatterGame;
 import ua.zentix.incoming.client.fx.Effects;
 import ua.zentix.incoming.client.matter.MatterGame;
 import ua.zentix.incoming.net.S2C;
@@ -85,6 +84,7 @@ class FlashAftermathClockTest {
                 water.verify(() -> NukeWater.resolve(any(), eq(level)));
                 light.verify(() -> NukeLight.detonation(level));
                 matter.verify(() -> MatterGame.nuclear(any()));
+                matter.verify(() -> MatterGame.nuclear(any()));
                 assertEquals(1, echoes.constructed().size());
                 var clock = ArgumentCaptor.forClass(DoubleUnaryOperator.class);
                 flash.verify(() -> FlashAftermath.detonation(eq(det), clock.capture(), eq(0.0)));
@@ -123,6 +123,7 @@ class FlashAftermathClockTest {
                 flash.verify(() -> FlashAftermath.detonation(eq(other), any(DoubleUnaryOperator.class), eq(0.0)));
                 water.verify(() -> NukeWater.resolve(any(), eq(level)));
                 light.verify(() -> NukeLight.detonation(level));
+                matter.verify(() -> MatterGame.nuclear(any()));
                 assertEquals(1, echoes.constructed().size());
                 var active = ClientNuclear.detonations().getFirst();
                 active.tick();

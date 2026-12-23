@@ -527,16 +527,6 @@ public final class PallField {
         return smoke.widen(d.metres(along));
     }
 
-    /** Fire light from below 0..1: the fires' flame from the flash to burning out ({@link FireStorm#flame} at the nominal peak). */
-    double fireLight(double ticks) {
-        return FireStorm.flame(clockSeconds(ticks), FireStorm.PEAK_S);
-    }
-
-    /** Fire light beneath mushroom 0..1 (at ground zero; {@link #fireLight}): 0 if no fire zone. */
-    double fireBelow(double ticks) {
-        return fireReach > 0 ? fireLight(ticks) : 0;
-    }
-
     /**
      * Whether anything remains of pall at {@code ticks}: haze (smoke parcels), dust while the front crosses the
      * table and until settled everywhere (spray settles before dust), base surge.
@@ -625,74 +615,6 @@ public final class PallField {
         layers(dx, dz, ticks, water, l);
         double lift = Math.max(floorUp, 0), a = from - lift, b = to - lift;
         return l[0] * between(a, b, l[2]) + l[1] * between(a, b, l[7]) + l[3] * between(a, b, l[4]) + l[5] * between(a, b, l[6]);
-    }
-
-    /**
-     * Vertical optical depth of the ground dust and spray over (dx, dz), ground to top, wall head and pall alike
-     * ({@link #carpet}); without fire haze or base surge: what blankets the ground.
-     */
-    public double dustTau(double dx, double dz, double ticks, Water water) {
-        double[] c = carpetScratch;
-        carpet(dx, dz, ticks, water, c);
-        return c[0] + c[2];
-    }
-
-    /** {@link #carpet} parameters (its readers run on the client thread): no new array per mushroom per frame. */
-    private final double[] carpetScratch = new double[4], carpetAt = new double[2];
-
-    /**
-     * The ground layer over (dx, dz) from the law, into {@code out}: vertical optical depth of the dust (soil's share of the
-     * ground, over hard ground only its debris dust) and its top (blocks), optical depth of the spray and its top. One layer
-     * from the front inward: no split into wall head and pall.
-     */
-    private void carpet(double dx, double dz, double ticks, Water water, double[] out) {
-        out[0] = out[2] = 0;
-        out[1] = out[3] = 1;
-        double[] w = carpetAt;
-        source(dx, dz, ticks, w);
-        double u = Math.hypot(w[0], w[1]) / reach;
-        if (u >= 1) return;
-        int i = bin(u * reach);
-        double age = seconds(i, ticks);
-        if (age <= 0) return;
-        double wet = water.at(w[0], w[1]), e = edge(u);
-        out[0] = columns[i].depth(age) * (1 - wet) * soil(i, water.hard(w[0], w[1])) * e;
-        out[1] = Math.max(d.blocks(columns[i].height(age)), MIN_TOP_BLOCKS);
-        out[3] = Math.max(sprayTop(sprayFrom[i], age), 1);
-        out[2] = perBlock(SIGMA_SPRAY) * spray[i] * sprayEnvelope(age) * wet * e * column(0) * out[3];
-    }
-
-    /** Optical depth of the ground dust at the stem foot from above: 3 % of the light passes ({@link #footLayer}). */
-    static final double FOOT_DEPTH = 3.5;
-
-    /**
-     * The dust layer the stem foot rises from, {@code r} blocks from ground zero, averaged over four sides (wind drift
-     * shifts the layer): the law's ground layer ({@link #carpet}), extinction 1/block ({@code out[0]}; at height ×
-     * {@link #profile}), and its top, blocks ({@code out[1]}; weighted by extinction fractions). No layer — 0 and 1. Inflow turns
-     * it into the stem.
-     * <p>
-     * presentation: the dust's depth is held softly under {@link #FOOT_DEPTH}. The bare law at the wall (30–1500) is tens of times
-     * denser than the stem, and its inflow would raise a bell hundreds of metres high around it; past the hold the layer is
-     * opaque either way.
-     */
-    public void footLayer(double r, double ticks, Water water, double[] out) {
-        double[] c = carpetScratch;
-        double sigma = 0, top = 0;
-        for (int k = 0; k < 4; k++) {
-            double dx = k == 0 ? r : k == 1 ? -r : 0, dz = k == 2 ? r : k == 3 ? -r : 0;
-            carpet(dx, dz, ticks, water, c);
-            double dust = held(c[0]) / (column(0) * c[1]), mist = c[2] / (column(0) * c[3]);
-            sigma += dust + mist;
-            top += dust * c[1] + mist * c[3];
-        }
-        out[0] = sigma / 4;
-        out[1] = sigma > 0 ? top / sigma : 1;
-    }
-
-    /** Depth tau held softly under {@link #FOOT_DEPTH} (thin layers unchanged). */
-    static double held(double tau) {
-        double x = Math.pow(tau / FOOT_DEPTH, 8);
-        return Double.isInfinite(x) ? FOOT_DEPTH : tau / Math.pow(1 + x, 0.125);
     }
 
     /**

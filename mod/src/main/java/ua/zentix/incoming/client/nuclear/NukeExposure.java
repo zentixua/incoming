@@ -132,23 +132,6 @@ public final class NukeExposure {
         return Math.pow(Math.min(1, 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]), 1 / 2.2);
     }
 
-    /**
-     * Airlight along view direction (x, y, z; y up, unit length) — copy of {@code pallAirLightOf} in {@code pall.glsl}: the sky vanilla
-     * draws there without its sun, moon and stars, from the frame's sky colour {@code sky} and fog colour {@code fog} (on screen)
-     * and render distance {@code renderDistance} (sky fog end, blocks). Vanilla's sky disc 16 above the eye (radius 512) fogged
-     * by its interpolated cylinder distance, smoothstep 0 → render distance; past the rim and below the horizon, the fog colour.
-     * Depends on the pixel's own direction only: no sun, nothing drawn beside the pixel.
-     */
-    static double[] airLight(double x, double y, double z, double[] sky, double[] fog, double renderDistance) {
-        double across = Math.hypot(x, z);
-        if (y <= 0 || across * 16 >= 512 * y) return fog.clone();
-        double d = 16 + (512 - 16) * (16 * across / y) / 512;
-        double t = d < renderDistance ? smoothstep(0, renderDistance, d) : 1;
-        double[] out = new double[3];
-        for (int c = 0; c < 3; c++) out[c] = sky[c] + (fog[c] - sky[c]) * t;
-        return out;
-    }
-
     private static double smoothstep(double a, double b, double v) {
         double t = Math.min(Math.max((v - a) / (b - a), 0), 1);
         return t * t * (3 - 2 * t);

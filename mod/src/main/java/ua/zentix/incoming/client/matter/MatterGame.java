@@ -235,7 +235,7 @@ public final class MatterGame {
 
         @Override
         public void at(double age, double[] out) {
-            Detonation d = a.d; out[3] = 0; MushroomModel.Shape s = MushroomModel.shape(age / d.scale(), d.yieldKt(), d.hobMetres(), d.surface(), 0, null); if (s == null) return;
+            Detonation d = a.d; out[3] = 0; MushroomModel.Shape s = MushroomModel.shape(age / d.scale(), d.yieldKt(), d.hobMetres(), d.surface()); if (s == null) return;
             FlashLight.source(s, d.yieldKt(), d.surface(), LIGHT); if (LIGHT[3] < DARK) return;
             out[0] = 0; out[1] = d.blocks(s.capY()); out[2] = 0; out[3] = d.blocks(s.capR()); System.arraycopy(LIGHT, 0, out, 4, 3);
         }

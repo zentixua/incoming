@@ -91,7 +91,7 @@ public final class FlashLight {
 
     private static double profileCore(double t, double yieldKt, boolean surface) {
         // Cap radius is independent of burst height and stem dust; avoid constructing the dust table.
-        MushroomModel.Shape s = MushroomModel.shape(t, yieldKt, 0, surface, 0, null);
+        MushroomModel.Shape s = MushroomModel.shape(t, yieldKt, 0, surface);
         return FireballModel.AMBIENT_K + (temperature(t, yieldKt, surface, s.capR()) - FireballModel.AMBIENT_K)
                 / MushroomModel.edgeShare(t, yieldKt, surface);
     }

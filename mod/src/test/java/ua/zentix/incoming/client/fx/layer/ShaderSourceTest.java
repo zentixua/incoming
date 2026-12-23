@@ -315,7 +315,7 @@ class ShaderSourceTest {
       * quotes (relative to the file) the three loaders of the build read differently: NeoForge — as {@code
       * namespace:path} next to the shader, Forgified Fabric API (Fabric Rendering, {@code
       * ShaderProgramImportProcessorMixin}) adds to it the shader's namespace once more ({@code
-      * incoming:incoming:fx_pall.fsh} — the program is not created), and Veil on rebuild glues it to the path of the
+      * incoming:incoming:fx_nuke.fsh} — the program is not created), and Veil on rebuild glues it to the path of the
       * file itself.
       * build: the light at the base of the stem went without the table (host log 3.8.0).
      */
@@ -341,7 +341,7 @@ class ShaderSourceTest {
       * Every {@code core} program as vanilla hands it out (the {@code #moj_import} files in their places) passes
       * parsing and printing by Veil (the glsl-processor of the version that is in the Sable build's Veil). Otherwise
       * Veil writes ERROR “Couldn't load vanilla shader” and leaves the shader without its rebuild. So it was with
-      * {@code fx_pall}: “#” in a comment the parser counts as a node label, and with a label the printer takes the hash
+      * “#” in a comment the parser counts as a node label, and with a label the printer takes the hash
       * of each function, and the hash of {@code return;} without a value throws ({@code GlslReturnNode.hashCode}, NPE).
      */
     @Test
@@ -422,7 +422,7 @@ class ShaderSourceTest {
     /**
       * Every module-level variable that is not a constant, uniform or stage input/output starts with a value (#656): a
       * program whose main never assigns one reads whatever the register held — zero on NVIDIA, anything on other drivers.
-      * Mesa reported 20 such globals of {@code fx_pall.glsl} read uninitialized in five nuclear programs (gMushes is a loop
+      * Mesa reported 20 such globals read uninitialized in five nuclear programs (gMushes is a loop
       * bound, gSunK a cache key).
      */
     @Test

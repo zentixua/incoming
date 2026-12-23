@@ -17,7 +17,7 @@ class BlastGustTest {
 
     /**
      * Wind - Friedlander in place: zero before the front, immediately behind it - the wind of the Rankine-Hugoniot model, zero towards the end of the phase and then
-     * reverse; the path of the air is its integral (the same one that carries the dust of the head of the wall: the share of {@link BlastWall#carriedShare}), to the
+     * reverse; the path of the air is its integral (the same one that carries the dust of the head of the wall: u·e^(1 − u) of the way), to the
      *  end of the phase U·t₊/e.
      */
     @Test
@@ -33,7 +33,7 @@ class BlastGustTest {
             double end = g.u0 * g.phase * Math.exp(-1);
             assertEquals(end, g.path(g.arrival + g.phase), 1e-6 * end, r + ": path per phase");
             for (double x = 0.1; x <= 1; x += 0.1)
-                assertEquals(BlastWall.carriedShare(x) * end, g.path(g.arrival + x * g.phase), 1e-6 * end, r + ": path like dust heads");
+                assertEquals(x * Math.exp(1 - x) * end, g.path(g.arrival + x * g.phase), 1e-6 * end, r + ": path like dust heads");
         }
     }
 
