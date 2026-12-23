@@ -22,7 +22,7 @@ layout(std430, binding = 6) readonly buffer Balls { ivec4 nBall; Ball ball[]; };
 layout(binding = 3) uniform sampler3D OPEN;                  // near the eye, a texel a block, wrapped: green, the light lamps leave there (composite.csh)
 uniform vec4 OPENAT; uniform vec3 OPENWRAP;                  // its low corner, given; where that corner lies in it
 uniform float DAY;                                           // light of the open sky on a surface, theirs being 1
-uniform float LAMPS;                                         // how bright they are to the eye; 0: none shines there
+uniform int LAMPS;                                           // 1: some shine there
 uniform vec3 SUN;
 uniform int TURN;                           // whose turn it is to look at the sky and the ground again, 0 to 3; -1: every node's
 #define LIVE 4
@@ -75,13 +75,14 @@ bool coarser(int b, vec3 c, out vec4 l, out vec3 g) {
     l /= sum; g /= sum; return true;
 }
 // Light of the world's lamps at p. The game says how much is left after the way through the air, a level a block, and where it grows; what
-// the matter on that way takes is the engine's. Coloured as the game lights a wall; half a wall's, as it comes from one side (est.).
+// the matter on that way takes is the engine's. Coloured as the game lights a wall; half a wall's, as it comes from one side (est.), and as
+// little adapted to the dark as the game's walls are.
 float level(ivec3 q, ivec3 z) { READ(1); return any(lessThan(q, ivec3(0))) || any(greaterThanEqual(q, z)) ? 0. : texelFetch(OPEN, (q + ivec3(OPENWRAP)) % z, 0).g; }
 vec3 lamps(vec3 p, int L) {
     ivec3 z = textureSize(OPEN, 0), q = ivec3(floor(p - OPENAT.xyz)); float v = level(q, z); if (v <= 0.) return vec3(0);
     vec3 d = vec3(0); for (int a = 0; a < 3; a++) { ivec3 o = ivec3(0); o[a] = 1; float hi = level(q + o, z), lo = level(q - o, z); d[a] = max(hi - v, 0.) - max(lo - v, 0.); }
     float n = length(d), f = v / (4. - 3. * v), way = n > 0. ? depth(p, d / n, L, 4, 3, max((1. - v) * 15., .5)) : 0.;
-    return pow(vec3(f, f * ((f * .6 + .4) * .6 + .4), f * (f * f * .6 + .4)), vec3(2.2)) * .5 * LAMPS * exp(-.42 * way);
+    return pow(vec3(f, f * ((f * .6 + .4) * .6 + .4), f * (f * f * .6 + .4)), vec3(2.2)) * .5 * exp(-.42 * way);
 }
 const float FIRELIT = .25;                  // presentation: fire light above it is held back (1: .35, 10: .63), share of white
 void main() {
@@ -132,7 +133,7 @@ void main() {
         // smoke lit by a fire stays under the fire itself on the screen, and what is lit ten times more is still seen brighter: added up and
         // cut at white, all of a cloud at night was one flat orange. Once: a coarser neighbour's light is held back already
         float lit = max(glow.x, max(glow.y, glow.z)); if (lit > FIRELIT) glow *= pow(lit / FIRELIT, -.75);
-        if (LAMPS > 0. && sky * DAY < 1.) glow += lamps(p, L) * (1. - sky * DAY);      // the game too lets a lamp add nothing to a noon's light
+        if (LAMPS > 0 && sky * DAY < 1.) glow += lamps(p, L) * (1. - sky * DAY);      // the game too lets a lamp add nothing to a noon's light
     }
     // stretched detail reads as fur: the phase the flow has pulled less is seen more
     float late = abs(2. * fract(lives(pos(bi, c), 0, h.x)) - 1.), w[2] = float[2](1. - late, late);

@@ -70,7 +70,7 @@ final class MatterDraw {
             MatterPicture.Open open = n == null ? null : new MatterPicture.Open(n.texture(), (float) (n.x() - matter.originX), n.y(), (float) (n.z() - matter.originZ),
                     Math.floorMod(n.x(), n.across()), Math.floorMod(n.y(), n.up()), Math.floorMod(n.z(), n.across()), n.day());
             // the solution, its bricks and the lights change by steps; the sun no faster
-            if (e != lit || e.time() != litAt) { e.picture.shine(way.x, way.y, way.z, matter.lights(f.exposure()), open, n != null && n.lamps() ? (float) f.exposure() : 0); lit = e; litAt = e.time(); }
+            if (e != lit || e.time() != litAt) { e.picture.shine(way.x, way.y, way.z, matter.lights(f.exposure()), n != null && n.lamps() ? open : null); lit = e; litAt = e.time(); }
             Vector3f a = ray(rays, 0, 0), b = ray(rays, 0, 4f / screen.height);
             long time = System.nanoTime(); double shown = matter.shownAt(); float moved = (float) Math.clamp(shown - in.lastShown, 0, 1);
             // a jump of the eye leaves nothing of the past to use

@@ -234,11 +234,11 @@ public final class MatterPicture {
      *
      * @param sunX,sunY,sunZ direction to the sun or the moon, length 1
      */
-    public void shine(float sunX, float sunY, float sunZ, List<Ball> lights) { shine(sunX, sunY, sunZ, lights, null, 0); }
+    public void shine(float sunX, float sunY, float sunZ, List<Ball> lights) { shine(sunX, sunY, sunZ, lights, null); }
 
-    /** @param open light on the blocks near the eye, whose lamps light the matter too, {@code lamps} times as bright; 0: none shines there */
-    void shine(float sunX, float sunY, float sunZ, List<Ball> lights, @Nullable Open open, float lamps) {
-        this.open = open; this.lamps = open == null ? 0 : lamps;
+    /** @param lamps light on the blocks near the eye where lamps shine there: they light the matter too */
+    void shine(float sunX, float sunY, float sunZ, List<Ball> lights, @Nullable Open lamps) {
+        this.lamps = lamps;
         turn = sun[0] * sunX + sun[1] * sunY + sun[2] * sunZ < .99999f || turn < 0 ? 4 : turn + 1 & 3;
         sun[0] = sunX; sun[1] = sunY; sun[2] = sunZ;
         if (e.total == 0) { turn = -1; return; }
@@ -256,8 +256,7 @@ public final class MatterPicture {
         shadow();
     }
 
-    private @Nullable Open open;
-    private float lamps;
+    private @Nullable Open lamps;
 
     private void prepareLight(int n) {
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 4, e.live);
@@ -267,7 +266,7 @@ public final class MatterPicture {
         MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(5, carried[0]); MatterGl.read(6, carried[1]);
         MatterGl.write(0, lit, MatterGl.RGBA16F); MatterGl.write(1, glow, MatterGl.RGBA16F); MatterGl.write(2, flow, MatterGl.RGBA16F);
         MatterGl.read(8, lit); MatterGl.read(9, glow); MatterGl.read(10, flow);
-        light.f("LAMPS", lamps); if (lamps > 0) { light.f("DAY", open.day); light.f4("OPENAT", open.x, open.y, open.z, 1); light.f3("OPENWRAP", open.wx, open.wy, open.wz); MatterGl.read(3, open.texture); }
+        light.i("LAMPS", lamps == null ? 0 : 1); if (lamps != null) { light.f("DAY", lamps.day); light.f4("OPENAT", lamps.x, lamps.y, lamps.z, 1); light.f3("OPENWRAP", lamps.wx, lamps.wy, lamps.wz); MatterGl.read(3, lamps.texture); }
     }
 
     /** Light in bricks made within a step: {@code list} is a buffer for their slots. */
@@ -367,7 +366,7 @@ public final class MatterPicture {
             if (v.before != null) GL20C.glUniformMatrix4fv(q.at("PREV"), false, v.before);
             q.f4("PIX", w, h, v.pixel * (f ? 2 : 1), v.frame); int n = v.frame / sparse % 16 + 1;
             boolean still = f || keep <= 1; q.f4("JIT", still ? 0 : halton(n, 2), still ? 0 : halton(n, 3), v.seconds, 0);
-            GL20C.glUniform1fv(q.at("AGE"), age); q.i("LIGHTS", ballCount + (lamps > 0 ? 1 : 0)); GL20C.glUniform3fv(q.at("BOX0"), box0); GL20C.glUniform3fv(q.at("BOX1"), box1); GL20C.glUniform3fv(q.at("SUN"), sun); GL20C.glUniform3fv(q.at("SUNC"), v.sunLight); GL20C.glUniform3fv(q.at("SKYC"), v.skyLight);
+            GL20C.glUniform1fv(q.at("AGE"), age); q.i("LIGHTS", ballCount + (lamps == null ? 0 : 1)); GL20C.glUniform3fv(q.at("BOX0"), box0); GL20C.glUniform3fv(q.at("BOX1"), box1); GL20C.glUniform3fv(q.at("SUN"), sun); GL20C.glUniform3fv(q.at("SUNC"), v.sunLight); GL20C.glUniform3fv(q.at("SKYC"), v.skyLight);
             GL20C.glUniform4fv(q.at("AIR"), v.air); q.f4("AIRC", v.airLight[0], v.airLight[1], v.airLight[2], 0); q.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
             tex(0, distance); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(3, lit); MatterGl.read(5, carried[0]); MatterGl.read(6, carried[1]); MatterGl.read(7, noise); MatterGl.read(8, glow); MatterGl.read(9, flow);
             q.f("DETAIL", detail); GL20C.glUniform2f(q.at("LIFE"), e.time / PHASE, 0);
