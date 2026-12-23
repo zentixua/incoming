@@ -30,7 +30,7 @@ public final class MatterStream {
         final int buffer = GL15C.glGenBuffers(), size; final ByteBuffer map; int used; long fence;
 
         Piece(int size, int way, boolean lasting) {
-            this.size = size; GL15C.glBindBuffer(GL21C.GL_PIXEL_UNPACK_BUFFER, buffer); int flags = way | ARBBufferStorage.GL_MAP_PERSISTENT_BIT | ARBBufferStorage.GL_MAP_COHERENT_BIT;
+            this.size = size; MatterCalls.first("mapped memory"); GL15C.glBindBuffer(GL21C.GL_PIXEL_UNPACK_BUFFER, buffer); int flags = way | ARBBufferStorage.GL_MAP_PERSISTENT_BIT | ARBBufferStorage.GL_MAP_COHERENT_BIT;
             if (lasting) {
                 ARBBufferStorage.glBufferStorage(GL21C.GL_PIXEL_UNPACK_BUFFER, size, flags | (way == READ ? ARBBufferStorage.GL_CLIENT_STORAGE_BIT : 0));
                 map = GL30C.glMapBufferRange(GL21C.GL_PIXEL_UNPACK_BUFFER, 0, size, flags); if (map == null) throw new IllegalStateException("the driver maps no memory");

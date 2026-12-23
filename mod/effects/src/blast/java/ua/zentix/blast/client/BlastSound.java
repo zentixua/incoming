@@ -68,7 +68,20 @@ public final class BlastSound {
 
     /** Echoes of a charge's wave, if our own sources still have room for them: to be told of the ear while the wave is on its way. */
     public static @Nullable BlastEchoes echoes(BlastMix.Charge c, Vec3 pos, long seed, OwnSources.Clock clock) {
-        return BlastEchoes.sharing(clock, pos, new TerrainEcho.Blast() {
+        return BlastEchoes.sharing(clock, pos, wave(c), FAR, seed);
+    }
+
+    /**
+     * What a landing asks the world for its sound, asked and thrown away: the open way to the ear, an echo's ray. A mod whose blasts must not cost the first frame calls
+     * it a few times at world entry.
+     */
+    public static void rehearse(ClientLevel level, Vec3 ear, Vec3 at, BlastMix.Charge c, int ray) {
+        SoundFilters.WORLD.open(ear, at);
+        BlastEchoes.rehearse(level, ear, at, wave(c), ray);
+    }
+
+    private static TerrainEcho.Blast wave(BlastMix.Charge c) {
+        return new TerrainEcho.Blast() {
             @Override
             public double arrivalTicks(double blocks) {
                 return 20 * arrival(c.works(), blocks);
@@ -78,7 +91,7 @@ public final class BlastSound {
             public double pressure(double blocks) {
                 return BlastMix.pressure(c, blocks);
             }
-        }, FAR, seed);
+        };
     }
 
     /**

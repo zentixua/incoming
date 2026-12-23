@@ -8,7 +8,7 @@ paths:
 
 Models, clocks M/S, packets and flash marks on the server: `nuclear.md`. Pall volume pass: `client-pall.md`; the
 wave's ground dust and the fire-zone haze are drawn by the matter engine (`matter.md`); shader import
-rules: `client-blast-fx.md`.
+rules: `client-glsl.md`.
 
 ## Mushroom and fireball (design and the full list: `docs/design/nuke-mushroom.md`)
 - The mushroom is a volume in the pall pass (`fx_pall`); table `MushroomField`, shader `include/mushroom.glsl` + `mush*`

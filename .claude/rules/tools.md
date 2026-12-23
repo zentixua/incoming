@@ -69,7 +69,7 @@ steps: skill `release`. The live sandbox: skill `sandbox`; other client runs: sk
   length are numbers in the script.
 - Sounds: `build_sounds.py [sections]` builds all sounds from CC0/CC BY Freesound recordings, public-domain/CC BY
   archive media (`EXTERNAL`, cache `tools/.sound-cache`) and `synth_mod_sounds.py`; writes `sounds.json` and
-  `SOUND-CREDITS.md` (`client-sound.md`). `freesound.py login|fetch`: OAuth2 login kept outside the repository
+  `SOUND-CREDITS.md` (`client-sound-assets.md`). `freesound.py login|fetch`: OAuth2 login kept outside the repository
   (`~/.config/incoming`); downloaded originals need no login. `audition_sounds.py`: offline near/far, small-speaker and
   overlap check, read-only (`docs/sound-audition.md`).
 - Generators (never edit their output by hand): `gen_textures.py` (fixed seed; each group has its own random

@@ -337,6 +337,7 @@ public final class IncomingClient {
             nukeWarmed = true;
             net.minecraft.Util.backgroundExecutor().execute(ClientNuclear::warm);
             net.minecraft.Util.backgroundExecutor().execute(ua.zentix.incoming.client.matter.MatterGame::warm);
+            net.minecraft.Util.backgroundExecutor().execute(StrikeWarm::run);
         }
     }
 

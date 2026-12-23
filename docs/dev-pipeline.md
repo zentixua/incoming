@@ -37,7 +37,7 @@ saved test world and each change goes into it in seconds.
 - F3+T reloads textures, models, sounds, language files and the mod's shaders; Iris reloads a shader pack with R;
   `/reload` reloads data. Values tuned by eye live in the config files, which the game rereads when they change.
 - Vanilla commands set the scene: `/tp`, `/time set`, `/weather`; `/tick freeze` holds a moment (entities,
-  particles and the mod's nuclear show stand still; ordinary strike smoke runs on) and `/tick step <ticks>` moves it.
+  particles, strike smoke and the nuclear show stand still) and `/tick step <ticks>` moves it.
 - Logic is held by GameTest (section 3); the client is for what a test cannot judge: picture, sound, feel.
 
 `tools/dev_client.sh` runs this loop without a screen, for agents: the same `runClient` on a headless display, whose

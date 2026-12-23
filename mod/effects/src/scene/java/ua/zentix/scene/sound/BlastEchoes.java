@@ -268,6 +268,11 @@ public class BlastEchoes {
         traceSlowest = Math.max(traceSlowest, System.nanoTime() - t0);
     }
 
+    /** One ray of an echo of a blast at {@code at}, thrown away. */
+    public static void rehearse(ClientLevel level, Vec3 ear, Vec3 at, TerrainEcho.Blast blast, int ray) {
+        TerrainEcho.ray(ground(level), ray % TerrainEcho.RAYS, TerrainEcho.RAYS, TerrainEcho.RANGE, ear.x, ear.y, ear.z, at.x, at.y, at.z, blast, new ArrayList<>());
+    }
+
     /** Height map without void below the world (its top is the world bottom). */
     private static Sightline.Heights ground(ClientLevel level) {
         Sightline.Heights h = Scene.heights(level);
