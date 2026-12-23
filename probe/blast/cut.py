@@ -36,6 +36,9 @@ def main(scene, distance):
         n = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", film], capture_output=True, text=True).stdout)
         a, on = sound(scene, kind)
         b = bang(film)
+        print(scene, kind, "picture bang frame", b)
+        if kind == "new":
+            b = round(LEAD * FPS) + 1  # the flash is the first frame after LEAD; the largest change comes later
         off = on / 48000 - (b / FPS + (distance / 343 if kind == "new" else 0))  # sound time minus film time
         first = max(0, int((off + CUT) * 48000))
         cut = a[first:first + int((n - CUT) * 48000)].copy()
