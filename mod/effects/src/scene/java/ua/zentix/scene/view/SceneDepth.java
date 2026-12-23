@@ -54,6 +54,9 @@ public final class SceneDepth {
      * channel; the surface's own light and transmittance are {@link SeeThrough#glass}.
      */
     private static int hard = -1;
+    /** The first channel as if no flame stood in the frame ({@link OwnLight}), made with the first of them; filled in this frame. */
+    private static int bare = -1;
+    private static boolean bared;
     /**
      * Framebuffer the layer draws through: the frame's colour with {@link #hard}, attached anew on every bind. A texture name
      * says nothing about the texture behind it: a GUI-scale change recreates the main target at the same size and the
@@ -88,7 +91,7 @@ public final class SceneDepth {
     public static int update(Matrix4f projection, int depth, int w, int h, boolean primary) {
         ShaderInstance s = shader;
         last = 0;
-        see = false;
+        see = bared = false;
         boolean was = lastOk;
         lastOk = false;
         previousValid = false;
@@ -115,6 +118,12 @@ public final class SceneDepth {
         lodDrawn = lod;
         GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, fbo);
         RenderSystem.viewport(0, 0, width, height);
+        int flames = OwnLight.after(w, h);
+        if (flames > 0) {
+            if (bare < 0) bare = image(bare, GL30.GL_R32F, GL11.GL_RED, GL11.GL_FLOAT, w, h);
+            GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT1, GlConst.GL_TEXTURE_2D, bare, 0);
+            GL20.glDrawBuffers(new int[]{GL30.GL_COLOR_ATTACHMENT0, GL30.GL_COLOR_ATTACHMENT1});
+        }
         // every pixel writes the layer's hardware depth; the depth function is restored after
         int func = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
         RenderSystem.enableDepthTest();
@@ -126,6 +135,8 @@ public final class SceneDepth {
         RenderSystem.setShaderTexture(1, lod ? LOD.texture : depth);
         RenderSystem.setShaderTexture(2, surfaceDepth);
         RenderSystem.setShaderTexture(3, mode == SeeThrough.Mode.NONE ? idle() : SeeThrough.glass());
+        RenderSystem.setShaderTexture(4, flames > 0 ? OwnLight.before() : depth);
+        RenderSystem.setShaderTexture(5, flames > 0 ? flames : depth);
         s.safeGetUniform("InvProj").set(projection.invert(INVERSE));
         s.safeGetUniform("LodInvProj").set(lod ? LOD.inverseProjection : INVERSE);
         s.safeGetUniform("LodDepth").set(lod ? 1f : 0f, LOD.negativeOneToOne ? 1f : 0f, LOD.empty, lod && LOD.pinsWorldDepth ? 1f : 0f);
@@ -138,6 +149,10 @@ public final class SceneDepth {
         b.addVertex(-1, 1, 0);
         MeshData mesh = b.build();
         if (mesh != null) BufferUploader.drawWithShader(mesh);
+        if (flames > 0) {
+            GL20.glDrawBuffers(new int[]{GL30.GL_COLOR_ATTACHMENT0});
+            bared = true;
+        }
         GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, previous);
         RenderSystem.viewport(VIEWPORT[0], VIEWPORT[1], VIEWPORT[2], VIEWPORT[3]);
         RenderSystem.depthFunc(func);
@@ -307,6 +322,11 @@ public final class SceneDepth {
         }
     }
 
+    /** Distance to the world behind this frame's flames; the ordinary one with none, or in a view they were not kept for. */
+    public static int bare() {
+        return bared ? bare : texture;
+    }
+
     /** Whether this frame's scene depth holds an LOD mod's far ground ({@link LodDepth}). */
     public static boolean lod() {
         return lodDrawn;
@@ -441,6 +461,7 @@ public final class SceneDepth {
         width = w;
         height = h;
         hard = image(hard, GL30.GL_DEPTH_COMPONENT32F, GL11.GL_DEPTH_COMPONENT, GL11.GL_FLOAT, w, h);
+        if (bare >= 0) image(bare, GL30.GL_R32F, GL11.GL_RED, GL11.GL_FLOAT, w, h);
         for (int i = 0; i < 2; i++) {
             if (!ensureOne(i, w, h)) {
                 Base.LOG.error("Effects layer: depth texture {}×{} not created, no soft edges", w, h);
@@ -482,8 +503,8 @@ public final class SceneDepth {
     public static final class ViewState {
         private int[] FBOS = {-1, -1};
         private int[] TEXTURES = {-1, -1};
-        private int hard = -1, layerFbo = -1;
-        private boolean see;
+        private int hard = -1, bare = -1, layerFbo = -1;
+        private boolean see, bared;
         private int fbo = -1;
         private int texture = -1;
         private int width;
@@ -498,15 +519,17 @@ public final class SceneDepth {
         private long nextDiag;
 
         public void close() {
-            for (int t : new int[]{TEXTURES[0], TEXTURES[1], hard}) if (t > 0) GlStateManager._deleteTexture(t);
+            for (int t : new int[]{TEXTURES[0], TEXTURES[1], hard, bare}) if (t > 0) GlStateManager._deleteTexture(t);
             for (int f : new int[]{FBOS[0], FBOS[1], layerFbo}) if (f > 0) GlStateManager._glDeleteFramebuffers(f);
         }
 
         public void swap() {
             int t;
             t = SceneDepth.hard; SceneDepth.hard = hard; hard = t;
+            t = SceneDepth.bare; SceneDepth.bare = bare; bare = t;
             t = SceneDepth.layerFbo; SceneDepth.layerFbo = layerFbo; layerFbo = t;
             boolean b = SceneDepth.see; SceneDepth.see = see; see = b;
+            b = SceneDepth.bared; SceneDepth.bared = bared; bared = b;
             int[] oldFBOS = SceneDepth.FBOS;
             SceneDepth.FBOS = FBOS;
             FBOS = oldFBOS;

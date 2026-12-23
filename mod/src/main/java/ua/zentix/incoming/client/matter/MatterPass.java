@@ -17,6 +17,7 @@ import org.lwjgl.opengl.GL20;
 import ua.zentix.incoming.client.far.FarView;
 import ua.zentix.incoming.client.fx.layer.Empty3D;
 import ua.zentix.scene.view.FxViews;
+import ua.zentix.scene.view.OwnLight;
 import ua.zentix.incoming.client.nuclear.NukeBall;
 import ua.zentix.scene.view.SceneDepth;
 
@@ -62,7 +63,7 @@ public final class MatterPass {
     public static void draw(ClientLevel level, int scene, int glass, int pall, Matrix4f viewProjection, Vec3 eye, float partial, double exposure, float[] far, float[] fog) {
         var target = Minecraft.getInstance().getMainRenderTarget(); MatterPass.far = far; MatterPass.exposure = exposure;
         if (pall != 0) NukeBall.places(eye, partial, PLACES);
-        MatterGame.MATTER.draw(view, new Matter.Frame(level, eye, partial, viewProjection, FxViews.width(target.width), FxViews.height(target.height), !FxViews.secondary(), exposure, scene, glass, pall, PLACES, fog));
+        MatterGame.MATTER.draw(view, new Matter.Frame(level, eye, partial, viewProjection, FxViews.width(target.width), FxViews.height(target.height), !FxViews.secondary(), exposure, scene, glass, pall, PLACES, OwnLight.take(), fog));
     }
 
     /** The matter in front of a depth to the layer's quads ({@code matter_front.glsl}); call before the program draws. */

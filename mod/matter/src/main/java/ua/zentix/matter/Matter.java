@@ -197,6 +197,17 @@ public final class Matter {
         void at(double age, double[] out);
     }
 
+    /**
+     * Flames in the frame, laid among the matter: what stands before them hides them, what is behind shows through as far as they let it, and the sun's
+     * shadow does not darken them.
+     *
+     * @param light   texture: their light in display values, multiplied by their cover, and the cover
+     * @param further texture, RGBA8: the same of flames behind those, with air between
+     * @param at      texture, RGBA16F: metres from the eye and cover of the first, of the second
+     * @param behind  texture: as {@link Frame#distance}, with nothing of them in it
+     */
+    public record Shine(int light, int further, int at, int behind) {}
+
     /** One view about to be drawn.
      *
      * @param own      the player's view, which moves the matter on; others look on
@@ -206,9 +217,10 @@ public final class Matter {
      * @param glass    texture: light and transmittance of that surface; 0: the frame has none
      * @param among    texture: clouds in the frame that are not the engine's, light in display values and transmittance; 0: none
      * @param places   where at most four of those stand, eight numbers each ({@code PLACES} in composite.csh), the rest 0
+     * @param shine    flames in the frame, null: none
      * @param fog      the world's fog where it is thick (water, lava, Nether, blindness): start and end, m, 1 for an upright drum; end 0: none
      */
-    public record Frame(ClientLevel level, Vec3 eye, float partial, Matrix4f camera, int width, int height, boolean own, double exposure, int distance, int glass, int among, float[] places, float[] fog) {}
+    public record Frame(ClientLevel level, Vec3 eye, float partial, Matrix4f camera, int width, int height, boolean own, double exposure, int distance, int glass, int among, float[] places, @Nullable Shine shine, float[] fog) {}
 
     /** The matter in front of a depth, for who draws after it ({@code matter_front.glsl}): share shown, the volume, the picture. */
     public record Seen(float shown, int front, int picture) {}

@@ -10,6 +10,9 @@ uniform sampler2D Sampler1;
 uniform sampler2D Sampler2;
 // the see-through surfaces (SeeThrough, scene_see): own light X (rgb), transmittance T (a); T 0 — covered, not see-through
 uniform sampler2D Sampler3;
+// the world's depth before the frame's flames and right after them (OwnLight); the same texture: none
+uniform sampler2D Sampler4;
+uniform sampler2D Sampler5;
 
 uniform mat4 InvProj;
 uniform mat4 LodInvProj;
@@ -25,7 +28,9 @@ uniform vec4 See;
 const float PINNED = 1.0 - 2.0 / 16777215.0;
 
 // r: the distance that hides the layer; g: to the nearest surface, see-through or not (the world's where there is none)
-out vec4 fragColor;
+layout(location = 0) out vec4 fragColor;
+// the first of them behind a flame
+layout(location = 1) out float bare;
 
 float along(mat4 inverseProjection, vec2 ndc, float z) {
     vec4 view = inverseProjection * vec4(ndc, z, 1.0);
@@ -75,6 +80,9 @@ void main() {
         }
     }
     fragColor = vec4(dist, surface, 0.0, 1.0);
+    // what hides the layer here is a flame's own depth, to the bit: smoke shines through it, and goes on to the world
+    float flame = texelFetch(Sampler5, px, 0).r, was = texelFetch(Sampler4, px, 0).r;
+    bare = hard == flame && was != flame ? worldAt(uv, ndc, was) : dist;
     // the layer's hardware depth: the opaque world, and what hides the layer in front of it
     gl_FragDepth = hard;
 }
