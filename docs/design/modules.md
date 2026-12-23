@@ -42,7 +42,7 @@ A change of a type changes this section in the same PR. SI units everywhere, pla
 - `Heat`: `Pulse` (energy with the place of its source, so a wall shades what is behind it) or `Fall` (fuel, embers or a burning charge that comes down: kg, place, spread).
 - `Consequences`: receivers a mod registers once for its origin, found by the event's `Cause` (code cannot be saved, a fire after a restart must still find them): `heat`, `weakened`, `charred`, `moved`. Default: nothing. A library never looks for another or for a mod.
 - `OwnExplosions`: marks an explosion a library started and every claim question, with its `Cause`.
-- `BlockWriter`: the only way a library changes the world: asks claims with the `Cause` (one refusal closes that chunk for the event), leaves a chunk that is not ready (`ready` tells it from a refusal) and a block that is another now. Neighbours react to `set` only when told: `wake`. `exploded` removes with the
+- `BlockWriter`: the only way a library changes the world: asks claims with the `Cause` (one refusal closes that chunk for the event), leaves a chunk that is not ready (`ready` tells it from a refusal) and a block that is another now. Neighbours react to `set` only when told: `wake`. `watch`: a mod that keeps something about blocks beside the game (far terrain, light at the edge of what is loaded) is told every change. `exploded` removes with the
   vanilla `Explosion` (drop rule, the block's own reaction). `may` answers beforehand.
 - `Running`: the one list of running events: state to those near, late joiners included, each with its age; `send` for what moves every tick, `newcomers` for what a late joiner then gets.
 - `WorkBudget`: one per server, sized by the mod that has a setting for it; a part registers a lane: a simple worker, or one with a queue (`UnitQueue`), its own `WorkClock` and an early window before the worlds tick; `background` for laws on a shot.
@@ -50,7 +50,7 @@ A change of a type changes this section in the same PR. SI units everywhere, pla
 - `WorldClock`: the clock of what stays on the ground, saved with the world; an event's own clock is its part's.
 - `Shock`: the law of the wave in air (peak, impulse, phase, arrival, reflection), used by blast, destruction, hearing and the nuke.
 - `Scene`: the only `Matter` of the client (`host`: Incoming lends its engine; without it the scene runs a plain one), `add` a source, `dust` of a block, `lamps` (they light smoke, and blocks through the game's own light engine), `paint` for flames before glass and smoke, `flash`, `shake`, `sound` with its delay by distance, `add(Body)` for a moving solid.
-- Still to be moved from Incoming, each with its type: `Air` (wind, density, sound), `Clocks`, `Craft` (a place on a craft to the world and back; until then the writer must not be given places of a craft), light and notices to far-terrain mods.
+- Still to be moved from Incoming: sound laws with the scene's real mix; `Craft` (a place on a craft to the world and back; until then the writer must not be given places of a craft). Its delivery of whole chunks, pace of loading, recovery clock and light repair stay with it: only the nuke and the blackout use them.
 
 ## Calls between parts
 1. blast -> destruction. Pure, no allocation on the hot path: `ask(BlockWindow, pos, Load)` breaks or not, share let through, starting speed; `contact(BlockWindow, face, axis, depth, kg)` the hole,

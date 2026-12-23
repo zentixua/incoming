@@ -1,7 +1,10 @@
 package ua.zentix.base.api;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.BiConsumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
@@ -20,6 +23,21 @@ import ua.zentix.base.inside.Shots;
 public final class BlockWriter {
     /** Clients see it, neighbours keep their shape and do not react: a law decided all of it. */
     private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+
+    private static final List<BiConsumer<ServerLevel, List<BlockPos>>> WATCHERS = new CopyOnWriteArrayList<>();
+
+    /**
+     * For a mod that keeps something about blocks beside the game (pictures of far terrain, light at the edge of what is loaded): is told the places after
+     * each change, in the same call, while their chunks are certainly in memory. At setup; the server's thread.
+     */
+    public static void watch(BiConsumer<ServerLevel, List<BlockPos>> told) {
+        WATCHERS.add(told);
+    }
+
+    private static List<BlockPos> tell(ServerLevel level, List<BlockPos> changed) {
+        if (!changed.isEmpty()) for (var w : WATCHERS) w.accept(level, Collections.unmodifiableList(changed));
+        return changed;
+    }
 
     private final ServerLevel level;
     private final Claims claims;
@@ -88,7 +106,7 @@ public final class BlockWriter {
                 done.add(p);
             }
         }
-        return done;
+        return tell(level, done);
     }
 
     /**
@@ -114,7 +132,7 @@ public final class BlockWriter {
             }
         }
         for (Drop d : drops) Block.popResource(level, d.at, d.stack);
-        return done;
+        return tell(level, done);
     }
 
     /** Lets the neighbours of changed places react as the game does: sand falls, water flows, a torch drops, wire goes dark. */

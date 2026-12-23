@@ -137,6 +137,17 @@ public final class Incoming {
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.work.BlockLighting::onLoad);
         // After the mod releases its tickets and work: finish generation started before exit (otherwise the unload loop hangs).
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ua.zentix.incoming.util.StopDrain::onServerStopping);
+        // what the libraries change: light at the edge of what is loaded is saved, far terrain redraws
+        ua.zentix.base.api.BlockWriter.watch((level, places) -> {
+            var chunks = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+            for (var p : places) chunks.add(net.minecraft.world.level.ChunkPos.asLong(p));
+            long at = level.getGameTime() + ua.zentix.incoming.compat.DhUpdates.SETTLE;
+            chunks.forEach(c -> {
+                var chunk = new net.minecraft.world.level.ChunkPos(c);
+                ua.zentix.incoming.work.BlockLighting.changed(level, chunk);
+                ua.zentix.incoming.compat.DhUpdates.mark(level, chunk, at);
+            });
+        });
         // flight and the blast wave are never jumped: a jump counted during a front waits for it to cross
         ua.zentix.base.api.WorldClock.holdJumpsWhile(ua.zentix.incoming.nuclear.NuclearStrikes::frontCrossing);
         // a held night seen by someone awake on waking: strikes born during the hold drop it

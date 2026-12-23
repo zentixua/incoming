@@ -223,7 +223,10 @@ public final class BaseGameTests {
         level.setBlockAndUpdate(p, Blocks.BRICKS.defaultBlockState());
         level.setBlockAndUpdate(p.above(), Blocks.TORCH.defaultBlockState());
         var writer = BlockWriter.of(level, cause());
+        List<BlockPos> told = new ArrayList<>();
+        BlockWriter.watch((l, places) -> told.addAll(places));
         var done = writer.set(new BlockWriter.Portion().add(p, Blocks.BRICKS.defaultBlockState(), Blocks.AIR.defaultBlockState()));
+        t.assertTrue(told.contains(p), "who watches is told");
         t.assertTrue(level.getBlockState(p.above()).is(Blocks.TORCH), "nothing reacts by itself");
         writer.wake(done);
         t.assertTrue(level.getBlockState(p.above()).isAir(), "a torch without its block drops when woken");
