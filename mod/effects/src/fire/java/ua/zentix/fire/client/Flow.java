@@ -287,8 +287,9 @@ final class Flow {
      *
      * @param m from places relative to the eye to the screen
      * @param behind depth of what stands there already
+     * @param since the last step, s: so far the gas has gone on
      */
-    void draw(Matrix4f m, double eyeX, double eyeY, double eyeZ, int behind, double time) {
+    void draw(Matrix4f m, double eyeX, double eyeY, double eyeZ, int behind, double time, double since) {
         read(0, v[0]);
         read(1, s[0]);
         read(3, map);
@@ -297,7 +298,8 @@ final class Flow {
         GlStateManager._bindTexture(behind);
         GlStateManager._glUseProgram(draw);
         GlStateManager._glBindVertexArray(vao);
-        GL20.glUniform1f(name(draw, "t"), (float) time);
+        GL20.glUniform1f(name(draw, "t"), (float) (time + since));
+        GL20.glUniform1f(name(draw, "since"), (float) since);
         GL20.glUniform1f(name(draw, "h"), 1f / fine);
         GL20.glUniform3f(name(draw, "org"), near(x0), near(y0), near(z0));
         GL20.glUniform3f(name(draw, "lo"), (float) (x0 - eyeX), (float) (y0 - eyeY), (float) (z0 - eyeZ));

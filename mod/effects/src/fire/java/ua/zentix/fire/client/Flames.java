@@ -183,7 +183,7 @@ final class Flames {
             int[] part = part(b.flow.part().move(eye.reverse()), m, main.width, main.height);
             if (part[2] <= 0 || part[3] <= 0) continue;
             RenderSystem.enableScissor(part[0], part[1], part[2], part[3]);
-            b.flow.draw(m, eye.x, eye.y, eye.z, behind.getDepthTextureId(), time);
+            b.flow.draw(m, eye.x, eye.y, eye.z, behind.getDepthTextureId(), time, owed);
         }
         RenderSystem.disableScissor();
         RenderSystem.depthFunc(GL11.GL_LEQUAL);

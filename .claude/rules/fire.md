@@ -42,6 +42,7 @@ as a charred frame, leaves, wool and thin boards are gone. The tests in `FireTes
 - `Flames` keeps burning blocks in boxes of flowing gas (`Flow`): a block stays in its box while it burns, or its flame would start anew. Cells are 1/6 m near, coarser far, 5 million in all. A box grows with room to
   spare, one new volume a frame; a volume given up is deleted some frames later (`Flow.sweep`), because deleting one the card still works on stops the frame.
   Only tiles of eight cells that fire reaches (`Flames.reach`) are solved and looked through, so an empty corner of a box costs memory only; a tile fire has left is cleared.
+  Steps are 1/30 s; between two the picture carries the solved gas on by its own speed (`since` in draw.fsh), or the flame stands still in every second frame of 60.
   It draws before glass, water and smoke and writes depth, so the smoke behind stays behind.
 - `Hearths` joins burning blocks into sources of smoke, light, embers (`Ember`, a particle of ours without a registry entry) and sound; in a town they grow until 48 are enough.
   On blocks a source shines from each side its flames are on, in the air there and with its whole strength (the game takes the strongest light, not the sum): a lamp in the middle of a wall
