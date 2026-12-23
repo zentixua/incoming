@@ -149,7 +149,7 @@ public final class BlockWriter {
         // no ready(): round a craft's plot there are no chunks, and Sable answers for them
         for (BlockPos p : at) if (level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) != null && craft.equals(Craft.containingId(level, new ChunkPos(p)))) by.computeIfAbsent(there(p), k -> new ArrayList<>()).add(p);
         List<BlockPos> asked = new ArrayList<>(by.keySet()), open = new ArrayList<>();
-        filter(asked);
+        claims.over(asked);
         for (BlockPos p : asked) open.addAll(by.get(p));
         return explode(decided, open, explosion, this::there);
     }
