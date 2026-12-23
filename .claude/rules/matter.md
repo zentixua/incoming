@@ -57,7 +57,7 @@ The engine is a product of its own inside this repository; Incoming is its first
 ## Ground
 - Heights come from `Land.top`, ours `Terrain.dustTop`. The server never sends clients `MOTION_BLOCKING_NO_LEAVES`: reading it answers the world's bottom,
   and dust is born there unseen (`ClientHeightmapTest`).
-- Waves read their ground in pieces shortly before the front; a wave wider than `Waves.WIDE` takes one of the few large maps.
+- Waves read their ground in small pieces, what the front reaches now at once and what comes next within 1 ms a frame; a wave wider than `Waves.WIDE` takes one of the few large maps.
 
 ## Bricks and cost
 - The Effects setting gives bricks, cell angle and time (`OurSurroundings.settings`); a slow card gets larger cells, never less matter. When
