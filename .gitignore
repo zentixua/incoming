@@ -7,6 +7,10 @@ mod/build/
 mod/matter/build/
 mod/effects/build/
 mod/effects/run/
+mod/explosions/build/
+mod/explosions/run/
+mod/fires/build/
+mod/fires/run/
 mod/run/
 mod/runs/
 tools/.sound-cache/

@@ -1,0 +1,99 @@
+// A mod over the libraries that changes the whole world's explosions or fires (docs/design/modules.md): thin, no laws of its own.
+// A mod is its code, its mods.toml and a line of build.gradle.
+apply plugin: 'java-library'
+apply plugin: 'net.neoforged.moddev'
+evaluationDependsOn(':matter')
+evaluationDependsOn(':effects')
+
+group = 'ua.zentix'
+// one version and one release for all mods of the family
+version = rootProject.version
+base { archivesName = "zentix_${project.name}" }
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+def matter = project(':matter').sourceSets
+def effects = project(':effects').sourceSets
+def parts = ['main', 'base', 'scene', 'destruction', 'fire', 'blast'].collect { effects[it] }
+def libraries = files(matter.main.output, parts.collect { it.output })
+
+repositories {
+    mavenCentral()
+    exclusiveContent {
+        forRepository { maven { url = 'https://maven.ryanhcode.dev/releases' } }
+        filter { includeGroupAndSubgroups 'dev.ryanhcode' }
+    }
+}
+
+sourceSets {
+    main {
+        compileClasspath += libraries
+        runtimeClasspath += libraries
+    }
+    // GameTests, not in the jar
+    lab {
+        compileClasspath += sourceSets.main.output + libraries
+        runtimeClasspath += sourceSets.main.output + libraries
+    }
+}
+
+neoForge {
+    if (project.hasProperty('noRecompile')) {
+        enable {
+            version = project.neo_version
+            disableRecompilation = true
+        }
+    } else {
+        version = project.neo_version
+    }
+    parchment {
+        mappingsVersion = project.parchment_mappings_version
+        minecraftVersion = project.parchment_minecraft_version
+    }
+    mods {
+        zentix_matter { sourceSet(matter.main) }
+        zentix_effects { parts.each { sourceSet(it) } }
+        "zentix_${project.name}" {
+            sourceSet(sourceSets.main)
+            sourceSet(sourceSets.lab)
+        }
+    }
+    runs {
+        // a dedicated server with this mod and the libraries: explosionsTest, firesTest
+        "${project.name}Test" {
+            type = 'gameTestServer'
+            sourceSet = sourceSets.lab
+            gameDirectory = project.file('run/gametest')
+            systemProperty 'neoforge.enabledGameTestNamespaces', "zentix_${project.name}"
+        }
+        configureEach { logLevel = org.slf4j.event.Level.INFO }
+    }
+}
+neoForge.addModdingDependenciesTo(sourceSets.lab)
+tasks.matching { it.name.startsWith('run') && it.hasProperty('gameDirectory') }.configureEach { doFirst { project.delete(new File(gameDirectory.get().asFile, 'world')) } }
+
+dependencies {
+    // in the jar the effects library carries it; class folders do not
+    labRuntimeOnly "dev.ryanhcode.sable-companion:sable-companion-common-${minecraft_version}:${sable_companion_version}"
+    jarJar project(':matter')
+    jarJar project(':effects')
+}
+
+def metadata = tasks.register('generateModMetadata', ProcessResources) {
+    def values = [
+        minecraft_version_range: minecraft_version_range, neo_version: neo_version, loader_version_range: loader_version_range,
+        libraries_range: libraries_range, mod_license: mod_license, mod_authors: mod_authors, mod_url: mod_url,
+        mod_version: project.version.toString(), mod_id: "zentix_${project.name}".toString(),
+    ]
+    inputs.properties values
+    expand values
+    from 'src/main/templates'
+    into layout.buildDirectory.dir('generated/sources/modMetadata')
+}
+sourceSets.main.resources.srcDir metadata
+neoForge.ideSyncTask metadata
+
+tasks.named('jar', Jar) { from(rootProject.file('../LICENSE')) }
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.compilerArgs += ['-Xlint:all,-processing,-serial,-classfile,-this-escape', '-Xmaxerrs', '1000', '-Werror']
+}

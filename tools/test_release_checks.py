@@ -257,8 +257,8 @@ class ReleaseTests(unittest.TestCase):
                 self.assertFalse(passes(True, (reused if job not in mod else checked) | {job: "skipped"}), job)
 
     def test_local_client_is_rejected_before_touching_files(self):
-        with patch.dict(os.environ, {"GITHUB_ACTIONS": "false"}):
-            with self.assertRaisesRegex(ValueError, "only on GitHub Actions"):
+        with patch.dict(os.environ, {"GITHUB_ACTIONS": "false", "CLAUDE_CODE_REMOTE": "false"}):
+            with self.assertRaisesRegex(ValueError, "only in the cloud"):
                 clean_install.smoke(Path("does-not-exist.jar"), client=True)
 
     def test_changelog_and_jar_come_from_selected_tag(self):

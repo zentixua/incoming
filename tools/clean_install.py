@@ -2,7 +2,9 @@
 """Smoke-test the built jar in fresh production NeoForge directories, without optional mods.
 
 Server: python3 tools/clean_install.py mod/build/libs/incoming-<version>.jar
-Server + client: the same command with --client, on a GitHub runner (software rendering only).
+Server + client: the same command with --client, in the cloud (software rendering only).
+With the mods of the world's explosions and fires: --beside <jar> <jar>, then two clients, and what the two mods change
+is done before them. --world-of <released jar>: the world is first made and struck with that Incoming alone.
 All files and logs are retained under mod/run/clean-install-*. No launcher instance is read.
 """
 import argparse
@@ -27,7 +29,7 @@ def wait_for(process, log, pattern, timeout, other=None):
         if process.poll() is not None:
             raise RuntimeError(f"Process exited with {process.returncode} before {pattern}; see {log}")
         if other is not None and other.poll() is not None:
-            raise RuntimeError(f"Client exited with {other.returncode}; see {log.parent.parent / 'client.log'}")
+            raise RuntimeError(f"Client exited with {other.returncode}; see the client's log beside {log.parent.parent}")
         if log.exists() and re.search(pattern, log.read_text(errors="replace")):
             return
         time.sleep(1)
@@ -46,23 +48,14 @@ def terminate(process):
             process.wait(timeout=10)
 
 
-def smoke(jar, client=False):
-    if client and (os.environ.get("GITHUB_ACTIONS") != "true"
-                   or os.environ.get("LIBGL_ALWAYS_SOFTWARE") != "true"):
-        raise ValueError("Client smoke runs only on GitHub Actions with LIBGL_ALWAYS_SOFTWARE=true")
-    props = properties()
-    check_jar(jar, props["mod_version"])
-    java = str(Path(os.environ["JAVA_HOME"]) / "bin/java") if os.environ.get("JAVA_HOME") else "java"
-    launch_env = os.environ.copy()
-    if Path(java).is_absolute():
-        launch_env["PATH"] = str(Path(java).parent) + os.pathsep + launch_env.get("PATH", "")
-    run = ROOT / "mod/run"
-    run.mkdir(exist_ok=True)
-    work = Path(tempfile.mkdtemp(prefix="clean-install-", dir=run))
-    print(f"Clean installation logs: {work}", flush=True)
+def software():
+    cloud = os.environ.get("GITHUB_ACTIONS") == "true" or os.environ.get("CLAUDE_CODE_REMOTE") == "true"
+    return cloud and os.environ.get("LIBGL_ALWAYS_SOFTWARE") == "true"
+
+
+def make_server(work, neo, java):
     server = work / "server"
     server.mkdir()
-    neo = props["neo_version"]
     url = f"https://maven.neoforged.net/releases/net/neoforged/neoforge/{neo}/neoforge-{neo}-installer.jar"
     installer = work / "installer.jar"
     with urlopen(url, timeout=60) as response, installer.open("wb") as output:
@@ -70,9 +63,6 @@ def smoke(jar, client=False):
     with (work / "installer.log").open("w") as log:
         subprocess.run([java, "-jar", str(installer), "--installServer"], cwd=server,
                        stdout=log, stderr=subprocess.STDOUT, check=True, timeout=600)
-    mods = server / "mods"
-    mods.mkdir(exist_ok=True)
-    shutil.copy2(jar, mods / jar.name)
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
@@ -87,47 +77,153 @@ def smoke(jar, client=False):
     config = server / "config"
     config.mkdir(exist_ok=True)
     (config / "neoforge-server.toml").write_text("advertiseDedicatedServerToLan=false\n")
-    server_process = client_process = None
-    try:
-        with (work / "server.log").open("w") as log:
-            server_process = subprocess.Popen(["bash", "run.sh", "nogui"], cwd=server, stdin=subprocess.PIPE,
-                                              stdout=log, stderr=subprocess.STDOUT, text=True,
-                                              env=launch_env, start_new_session=True)
-        server_log = server / "logs/latest.log"
-        wait_for(server_process, server_log, r'Done \([0-9.,]+s\)!', 240)
-        print("Clean production server: ready", flush=True)
-        if client:
-            client_dir = work / "client"
-            (client_dir / "mods").mkdir(parents=True)
-            shutil.copy2(jar, client_dir / "mods" / jar.name)
-            # The first-run accessibility screen otherwise blocks Quick Play before it connects.
-            (client_dir / "options.txt").write_text("onboardAccessibility:false\nskipMultiplayerWarning:true\n")
-            print("Preparing and starting the clean production client", flush=True)
-            # PortableMC installs the production loader and libraries; it adds no test mods or dev classpath.
-            command = ["xvfb-run", "-a", "uv", "run", "--with", "portablemc[certifi]==4.4.1", "portablemc",
-                       "--main-dir", str(work / "launcher"), "--work-dir", str(client_dir), "start",
-                       "--jvm", java, "--jvm-args=-Xms512m -Xmx3G -XX:ActiveProcessorCount=2",
-                       "--username", "SmokeTest", "--resolution", "640x480", "--server", "127.0.0.1",
-                       "--server-port", str(port), f"neoforge:{neo}"]
-            with (work / "client.log").open("w") as log:
-                client_process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
-            wait_for(server_process, server_log, r"SmokeTest joined the game", 600, client_process)
-            print("Clean production client: joined the clean server without optional mods", flush=True)
-            terminate(client_process)
-            client_process = None
-        server_process.stdin.write("stop\n")
-        server_process.stdin.flush()
-        if server_process.wait(timeout=60) != 0:
+    return server, port
+
+
+def install(jars, game):
+    mods = game / "mods"
+    shutil.rmtree(mods, ignore_errors=True)
+    mods.mkdir(parents=True)
+    for jar in jars:
+        shutil.copy2(jar, mods / jar.name)
+
+
+class Server:
+    """A production server with these jars; its console takes commands."""
+
+    def __init__(self, work, server, jars, env, name="server"):
+        install(jars, server)
+        self.log = server / "logs/latest.log"
+        self.log.unlink(missing_ok=True)
+        with (work / f"{name}.log").open("w") as log:
+            self.process = subprocess.Popen(["bash", "run.sh", "nogui"], cwd=server, stdin=subprocess.PIPE,
+                                            stdout=log, stderr=subprocess.STDOUT, text=True, env=env, start_new_session=True)
+
+    def ready(self):
+        self.wait(r'Done \([0-9.,]+s\)!', 240)
+
+    def wait(self, pattern, timeout, client=None):
+        wait_for(self.process, self.log, pattern, timeout, client)
+
+    def say(self, *commands):
+        for command in commands:
+            self.process.stdin.write(command + "\n")
+        self.process.stdin.flush()
+
+    def until(self, condition, said, timeout):
+        """Asks the game until `execute if <condition>` holds."""
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if self.process.poll() is not None:
+                raise RuntimeError(f"Server exited before: {said}; see {self.log}")
+            self.say(f"execute if {condition} run say {said}")
+            time.sleep(1)
+            if f"[Server] {said}" in self.log.read_text(errors="replace"):
+                return
+        raise RuntimeError(f"Never so: {said}; see {self.log}")
+
+    def stop(self):
+        self.say("stop")
+        if self.process.wait(timeout=60) != 0:
             raise RuntimeError("Production server failed during shutdown")
-        print("Clean production server: PASS (startup and clean shutdown, only the built Incoming jar)", flush=True)
+
+
+def start_client(work, name, jars, port, neo, java):
+    """PortableMC installs the production loader and libraries; it adds no test mods or dev classpath."""
+    client = work / name
+    install(jars, client)
+    # The first-run accessibility screen otherwise blocks Quick Play before it connects.
+    (client / "options.txt").write_text("onboardAccessibility:false\nskipMultiplayerWarning:true\nrenderDistance:4\n")
+    command = ["xvfb-run", "-a", "uv", "run", "--with", "portablemc[certifi]==4.4.1", "python", str(ROOT / "tools/portablemc_run.py"),
+               "--main-dir", str(work / "launcher"), "--work-dir", str(client), "start",
+               "--jvm", java, "--jvm-args=-Xms512m -Xmx3G -XX:ActiveProcessorCount=2",
+               "--username", name, "--resolution", "640x480", "--server", "127.0.0.1",
+               "--server-port", str(port), f"neoforge:{neo}"]
+    with (work / f"{name}.log").open("w") as log:
+        return subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+
+
+# the flat world of make_server: bedrock at -64, grass at -61, feet at -60
+def old_world(server):
+    """What Incoming leaves in a world: a struck place, a launcher, saved data."""
+    server.say("forceload add -64 -64 64 64", "setblock 6 -60 -20 incoming:fixed_launcher",
+               "fill 20 -60 20 26 -56 26 minecraft:oak_planks hollow", "incoming salvo missile 2 0 at 23 -60 23 from -60 -60")
+    server.until("block 23 -56 23 minecraft:air", "the old Incoming has struck", 120)
+    time.sleep(5)
+
+
+def two_mods(server, clients):
+    """TNT goes off by the world's laws in a house, a fire takes boards by ours; the clients see it and stay."""
+    server.say("forceload add -64 -64 64 64", "gamerule doFireTick true",
+               "fill -20 -60 20 -14 -56 26 minecraft:oak_planks hollow", "summon minecraft:tnt -17 -59 23 {fuse:40}",
+               "fill -20 -60 -20 -16 -57 -16 minecraft:oak_planks", "setblock -18 -56 -18 minecraft:fire",
+               "tp @a -6 -60 0 90 0")
+    server.until("block -17 -60 23 minecraft:air", "the charge broke the floor", 60)
+    # ours leaves nothing of the game's fire on burning boards, and burns the top of the pile away
+    server.until("block -18 -57 -18 minecraft:air", "the boards have burnt", 180)
+    for client in clients:
+        if client.poll() is not None:
+            raise RuntimeError(f"Client exited with {client.returncode}")
+    server.until("entity One", "One is here", 10)
+    server.until("entity Two", "Two is here", 10)
+
+
+def smoke(jar, client=False, beside=(), world_of=None):
+    if client and not software():
+        raise ValueError("Client smoke runs only in the cloud with LIBGL_ALWAYS_SOFTWARE=true")
+    props = properties()
+    check_jar(jar, props["mod_version"])
+    java = str(Path(os.environ["JAVA_HOME"]) / "bin/java") if os.environ.get("JAVA_HOME") else "java"
+    launch_env = os.environ.copy()
+    if Path(java).is_absolute():
+        launch_env["PATH"] = str(Path(java).parent) + os.pathsep + launch_env.get("PATH", "")
+    run = ROOT / "mod/run"
+    run.mkdir(exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix="clean-install-", dir=run))
+    print(f"Clean installation logs: {work}", flush=True)
+    neo = props["neo_version"]
+    directory, port = make_server(work, neo, java)
+    jars = [jar, *beside]
+    server, clients = None, []
+    try:
+        if world_of:
+            server = Server(work, directory, [world_of], launch_env, "server-before")
+            server.ready()
+            old_world(server)
+            server.stop()
+            shutil.copy2(server.log, work / "game-before.log")
+            print(f"World made by {world_of.name}", flush=True)
+        server = Server(work, directory, jars, launch_env)
+        server.ready()
+        print("Clean production server: ready", flush=True)
+        if world_of:
+            server.until("block 6 -60 -20 incoming:fixed_launcher", "the launcher of the old world stands", 30)
+            server.until("block 23 -56 23 minecraft:air", "its struck house is as it was", 10)
+            print("Old world: opened", flush=True)
+        if client:
+            for name in ("One", "Two") if beside else ("SmokeTest",):
+                print(f"Preparing and starting the clean production client {name}", flush=True)
+                clients.append(start_client(work, name, jars, port, neo, java))
+                server.wait(rf"{name} joined the game", 600, clients[-1])
+            print("Clean production client: joined the clean server without optional mods", flush=True)
+            if beside:
+                two_mods(server, clients)
+                print("The world's explosions and fires: PASS before two clients", flush=True)
+            while clients:
+                terminate(clients.pop())
+        server.stop()
+        print(f"Clean production server: PASS (startup and clean shutdown, only {', '.join(j.name for j in jars)})", flush=True)
     finally:
-        terminate(client_process)
-        terminate(server_process)
+        for process in clients:
+            terminate(process)
+        terminate(server and server.process)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("jar", type=Path)
     parser.add_argument("--client", action="store_true")
+    parser.add_argument("--beside", type=Path, nargs="+", default=[])
+    parser.add_argument("--world-of", type=Path)
     args = parser.parse_args()
-    smoke(args.jar.resolve(), args.client)
+    smoke(args.jar.resolve(), args.client, [jar.resolve() for jar in args.beside], args.world_of and args.world_of.resolve())

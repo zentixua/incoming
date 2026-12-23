@@ -15,6 +15,14 @@ planned happens and is right, with no line of code for that case. Every part has
 
 Mods: Incoming (all; only its strikes; nuke, blackout, weapons); Explosions mod (explosions + destruction); Fires mod (fires + destruction). All with volume.
 
+## The mods of the world's explosions and fires
+`mod/explosions` and `mod/fires` (working ids `zentix_explosions`, `zentix_fires`, provisional until the first release) hold no law of their own: which events are theirs, whose they are, and what follows from them.
+- Explosions: all ordinary ones, but what an author's tag leaves out, `zentix_explosions:keeps_its_explosion` for entity types (what explodes) and for damage types (an explosion without an entity). A mod lists its own there, so neither
+  needs the other; Incoming lists its rounds and strikes.
+- Fires: every block of the game's fire warms what it touches (`Fires.warm`) by the law of a touching flame instead of the game's chance; once something burns, our fire goes on and the game's block goes, except on what
+  feeds a fire for ever (a hearth). Lava, lightning, flint, dispensers and other mods' fire need no case of their own: all end in that block. Campfires light nothing, burning mobs and arrows stay the game's, and so does fire on a Create craft: our fires do not reach into one.
+- Together: the explosions mod hands its heat to fires when it finds that mod; without it an explosion that lights leaves the game's fire.
+
 ## Rules of the border
 - Volume depends on nothing of ours. Calls go down only: explosions -> destruction; all -> base; fires reach destruction through the caller; client halves -> volume through scene.
 - Libraries never look for each other or for installed mods. A mod registers once what follows from its own events (heat, weakened block), found by the origin in the `Cause`, so Incoming + Explosions mod leaves TNT fire vanilla.
