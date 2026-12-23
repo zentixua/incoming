@@ -27,7 +27,7 @@ public interface LabScene {
         return 8;
     }
 
-    Map<String, LabScene> ALL = Map.ofEntries(Map.entry("deep", new DeepCharge(2400, 10)), Map.entry("flats", KnockedOut.CORNER), Map.entry("cut", KnockedOut.CUT), Map.entry("cottage", KnockedOut.COTTAGE), Map.entry("blast", BlastScene.FIELD), Map.entry("blast-house", BlastScene.HOUSE), Map.entry("blast-inside", BlastScene.INSIDE),
+    Map<String, LabScene> ALL = Map.ofEntries(Map.entry("deep", new DeepCharge(2400, 10)), Map.entry("front", new FrontStrike(50, 29.5, 9.5)), Map.entry("flats", KnockedOut.CORNER), Map.entry("cut", KnockedOut.CUT), Map.entry("cottage", KnockedOut.COTTAGE), Map.entry("blast", BlastScene.FIELD), Map.entry("blast-house", BlastScene.HOUSE), Map.entry("blast-inside", BlastScene.INSIDE),
             Map.entry("blast-pond", BlastScene.POND), Map.entry("blast-pool", BlastScene.POOL), Map.entry("example", new LabScene() {
         @Override
         public void build(ServerLevel level, BlockPos at) {
