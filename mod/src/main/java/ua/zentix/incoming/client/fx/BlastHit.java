@@ -23,7 +23,7 @@ import java.util.Locale;
 
 /**
  * Conventional blast front at the player's body — the same laws as the nuclear wave ({@code NukeSounds.Schedule.hit}): hearing by
- * wave energy at the ear ({@link HearingModel#exposure(double, double)}: a conventional blast phase lasts milliseconds,
+ * wave energy at the ear ({@link ua.zentix.base.api.sound.Exposure#of(double, double)}: a conventional blast phase lasts milliseconds,
  * the entire wave is audible), and body impulse ({@link CameraShake#sway}: diffraction loading and wind behind the front over the positive phase,
  * {@code BodySway}) — with the head on the neck: the camera sways with the head as well as body lean. Pressure and phase are Kinney–Graham ({@link BlastModel}) at the body, rather than the camera: the projectile camera orbits
  * the blast, the player stands aside.

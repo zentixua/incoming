@@ -565,6 +565,16 @@ class BlastVoicesTest {
         return out;
     }
 
+    /** A strike is heard no farther than the server tells of it, and fades out on the way there. */
+    @Test
+    void aStrikeFadesOutWhereTheServerStopsTellingOfIt() {
+        for (WeaponType w : WeaponType.values()) {
+            BlastSource s = BlastSource.of(w, false);
+            if (s.chargeKg() <= 0 || s.underground()) continue;
+            assertEquals(BlastSounds.range(s), ua.zentix.blast.client.BlastSound.range(BlastSounds.charge(s)), 1e-6, w.name());
+        }
+    }
+
     private static void raid(int cap, float[][][] energy, float[][] max) {
         BlastSource drone = BlastSource.of(WeaponType.DRONE, false);
         double pitch = BlastMix.pitch(drone.chargeKg()), r0 = Math.min(32_000, HearingModel.audibleRangeM(drone.chargeKg()));

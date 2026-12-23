@@ -12,6 +12,7 @@ import net.minecraft.world.phys.Vec3;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Running;
+import ua.zentix.blast.law.Fireball;
 
 /**
  * What clients are told of explosions: kilograms and place, never a look. Charges that go off in one tick within each other's fireball
@@ -37,14 +38,6 @@ public final class Shown {
     public static final int LASTS = 1200;
     /** Told this far, m for the cube root of a kilogram, and at most: where it is still heard (est.). */
     private static final double REACH = 120, FURTHEST = 1000;
-    /** The fireball, m for the cube root of a kilogram. */
-    public static final double BALL = 1.7;
-
-    /** How long the ball burns, s. */
-    public static double burns(double kg) {
-        return .2 * Math.pow(kg, .35);
-    }
-
     private record News(Cause cause, Vec3 at, Seen seen) {}
     private record Told(Running.Event<Seen> event, long until) {}
 
@@ -62,7 +55,7 @@ public final class Shown {
         for (int i = 0; i < news.size(); i++) {
             News n = news.get(i);
             double both = n.seen.kg + s.kg;
-            if (n.at.distanceTo(at) > BALL * Math.cbrt(both) || n.seen.water > 0 != s.water > 0) continue;
+            if (n.at.distanceTo(at) > Fireball.BALL * Math.cbrt(both) || n.seen.water > 0 != s.water > 0) continue;
             double f = s.kg / both;
             Seen big = f > .5 ? s : n.seen;
             news.set(i, new News(n.cause, n.at.lerp(at, f), new Seen((float) both, (float) Mth.lerp(f, n.seen.high, s.high), big.water, n.seen.digs || s.digs, big.ground)));

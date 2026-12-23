@@ -1,6 +1,5 @@
 package ua.zentix.scene.sound;
 
-import ua.zentix.base.api.Sightline;
 import com.mojang.logging.LogUtils;
 import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import net.minecraft.Util;

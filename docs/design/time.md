@@ -545,7 +545,7 @@ replays, dimensions). Most player-visible first; the "Fix" column names the §9 
 | 14 | Day 7 of a detonation | Fallout drops to zero in one step when the detonation is forgotten; unfinished crater progress is dropped | 8 | every long game |
 | 15 | `/tick freeze` | The world clock keeps counting real time on frozen ticks (`WorldClock.java:112-125`) | 2 (rule 9) | rare |
 | 16 | Day mods stepping more than one tick at a time | A step of +N every M ticks counts N plus the real floor already credited: a 24-hour day as +10 every 720 ticks runs 2× (`WorldClock.java:107-111`) | 2: subtract the real time credited since the last step | rare |
-| 17 | `/tick rate`, `/tick sprint`, Flashback speed | The client assumes 20 ticks per second (`ClientNuclear.java:213,266-270`, `client/sound/OwnSources.java:380`) | 7: the tick manager's tick length | rare |
+| 17 | `/tick rate`, `/tick sprint`, Flashback speed | The client assumes 20 ticks per second (`ClientNuclear.java:213,266-270`, the library's `scene/sound/OwnSources`) | 7: the tick manager's tick length | rare |
 | 18 | Long days | Wind changes every 24 000 game ticks (`base/api/Wind.java`): 72 winds per world day under a 24-hour day | limit: the wind stays on game ticks, so a sleep never swings the live wind in one tick | low |
 | 19 | Other packs | Sea level fixed at 63 (`base/api/Air.java`, `WaterDecal.SEA_LEVEL`); `randomTickSpeed 0` disables lamp relight in Sable plots (`grid/block/Unlit.java:55`) | read the level's sea level | rare |
 | 20 | 24-hour day | `restore_spread_seconds` is world-clock time but its tooltip says seconds | fix the tooltip | common |

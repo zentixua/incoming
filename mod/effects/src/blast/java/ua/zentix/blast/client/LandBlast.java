@@ -100,7 +100,7 @@ public final class LandBlast {
     static void products(List<Emitter> out, Shot c, double high, Amounts taken, Dust dust, long seed) {
         double kg = c.kg();
         if (!(kg > 0)) return;
-        double w = Math.cbrt(kg), volume = kg * GAS * 1500 / 1212, free = Math.cbrt(volume * 3 / (4 * Math.PI)), r = Math.min(Shown.BALL * w, free * Math.cbrt(1 + Math.clamp(1 - high / free, 0, 1)));
+        double w = Math.cbrt(kg), volume = kg * GAS * 1500 / 1212, free = Math.cbrt(volume * 3 / (4 * Math.PI)), r = Math.min(Fireball.BALL * w, free * Math.cbrt(1 + Math.clamp(1 - high / free, 0, 1)));
         Amounts a = Amounts.heat(kg * Fireball.HE_HEAT).plus(Amounts.gas(kg * GAS)).plus(Amounts.matter(kg * c.carbon() * LEFT * SOOT, 0, 0, 0)).plus(taken).plus(Amounts.outward(kg * STIR / Amounts.RHO));
         out.add(Emitter.of(a, 0, .02 * w, 6, course(f -> Math.pow(f, 1.5), f -> {
             double now = r * Math.sqrt(Math.max(f, .02));

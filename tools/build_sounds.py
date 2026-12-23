@@ -32,7 +32,7 @@ How each sound is built:
 - motor loops (Shahed, missile, B-2, falling bomb, wind, rain): a stationary recording segment looped seamlessly
   (tail crossfaded into the start); the client loops it indefinitely and controls volume, pitch and Doppler;
 - explosions (blasts section): originals in near, mid, far and low-hit perspectives; the client mixes by pressure
-  and air at the ear, pitch by charge (client/sound/BlastMix), terrain echoes (client/sound/BlastEchoes). No soft limiter:
+  and air at the ear, pitch by charge (blast/client/BlastMix), terrain echoes (scene/sound/BlastEchoes). No soft limiter:
   EBU R128 momentary loudness (master); a transparent peak limiter at most 6 dB deep; impact from the first file sample;
 - sounds that cannot be recorded (bunker-buster drilling, tinnitus, target lock): synthesis from synth_mod_sounds.py.
 Sounds are mono (Minecraft spatializes only mono).
@@ -966,7 +966,7 @@ def bomber():
 # ================================================================ explosions
 
 # Explosion perspective loudness, LUFS (maximum momentary, EBU R128; low hit uses unweighted dB): every variant
-# mastered exactly to it (level); client mixes perspectives by distance using the same numbers (client/sound/BlastMix).
+# mastered exactly to it (level); client mixes perspectives by distance using the same numbers (blast/client/BlastMix).
 NEAR_LUFS, MID_LUFS, FAR_LUFS, SUB_DB = -13.5, -13.5, -15.0, -10.0
 
 # Explosion recordings: (id, start, end, channel); three perspectives of the same explosion from each: near, mid

@@ -101,7 +101,7 @@ public final class Deafness {
     private Deafness() {}
 
     /**
-     * The wave reached the ear: {@code exposure} — its audible energy, dB·s ({@link HearingModel#exposure(double, double)}, minus
+     * The wave reached the ear: {@code exposure} — its audible energy, dB·s ({@link ua.zentix.base.api.sound.Exposure#of(double, double)}, minus
      * path losses), {@code kpa} — ear pressure, {@code seed} — blast seed (eardrums rupture identically
      * on replaying the same blast).
      */

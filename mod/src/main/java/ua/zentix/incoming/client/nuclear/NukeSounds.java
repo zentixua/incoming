@@ -487,7 +487,7 @@ public final class NukeSounds {
         }
 
         /**
-         * Hearing: audible energy at player ear ({@link HearingModel#exposure(double, double)}: wave with model positive phase
+         * Hearing: audible energy at player ear ({@link ua.zentix.base.api.sound.Exposure#of(double, double)}: wave with model positive phase
          * {@code tPlus}, s; phase fractions of a second or longer uses shock energy), minus path loss: hill/shadow
          * attenuate pressure and highs more strongly; front A-energy is at 1–3 kHz, so use low loss plus high share
          * ({@link Outdoor#pressureHighs}: excluding ground, whose reflection is already in wave pressure). Eardrums use pressure with

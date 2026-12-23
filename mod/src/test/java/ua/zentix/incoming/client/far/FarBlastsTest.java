@@ -31,7 +31,7 @@ class FarBlastsTest {
         constructor.setAccessible(true);
         var collect = FarBlasts.class.getDeclaredMethod("light", eventType, FarView.class, FarSprites.class,
                 ua.zentix.incoming.client.fx.layer.FxLights.class, double.class, double.class, double.class,
-                double.class, double.class, double.class);
+                double.class, double.class, double.class, double.class);
         collect.setAccessible(true);
         var balls = ua.zentix.incoming.client.fx.layer.FxLights.class.getDeclaredField("balls");
         balls.setAccessible(true);
@@ -48,9 +48,22 @@ class FarBlastsTest {
                     ua.zentix.incoming.warhead.GroundMaterial.DIRT, 1L, false, m.source, null);
             var lights = new ua.zentix.incoming.client.fx.layer.FxLights();
             // The actual FarBlasts.light path, one hundred hidden strikes: neither occupy a slot nor draw the body before returning.
-            for (int i = 0; i < 100; i++) collect.invoke(null, event, day, null, lights, t * 20, 0, 0, 200, 200, 0);
+            for (int i = 0; i < 100; i++) collect.invoke(null, event, day, null, lights, t * 20, 0, 0, 200, 200, 0, 0);
             assertEquals(new org.joml.Matrix4f().zero(), balls.get(lights), "hidden fireballs do not enable FxLights: " + w);
         }
+    }
+
+    /** Two in one mine: the tops of the columns between them, 50 m over both, hide nothing; seen from far off, a covered burst stays hidden. */
+    @Test
+    void aBallInAMineIsSeenAcrossIt() {
+        ua.zentix.base.api.Sightline.Heights land = (x, z) -> 70;
+        assertTrue(FarBlasts.covered(land, 0, 20, 0));
+        assertFalse(FarBlasts.covered(land, 0, 70, 0));
+        double line = ua.zentix.base.api.Sightline.trace(land, 0, 20, 0, 40, 21, 0).hidden();
+        assertTrue(line > 40, "the tops alone would hide it");
+        assertEquals(1, FarBlasts.visible(2, 3, FarBlasts.body(line, true, 40, 200)), 1e-12);
+        assertEquals(line, FarBlasts.body(line, true, 400, 200), "far off");
+        assertEquals(line, FarBlasts.body(line, false, 40, 200), "a hill before an open burst");
     }
 
     /** The visible front follows the law from the first frame rather than jumping to the column radius; no dark rim at the edge. */

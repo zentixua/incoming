@@ -10,9 +10,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.Tags;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.Air;
@@ -158,7 +160,15 @@ public final class BlastSound {
 
     /** The wave is at the ear now, farther than {@link Outdoor#NEAR}, by {@code way}; what came of it. */
     public static Outdoor.Heard far(BlastMix.Charge c, Vec3 pos, Outdoor.Path way, long seed) {
-        return far(FAR, BlastMix.v640(c), BlastMix.pitch(c.kg()), Exposure.audible(c.works()), pos, way, seed);
+        return far(FAR, BlastMix.v640(c), BlastMix.pitch(c.kg()), range(c), pos, way, seed);
+    }
+
+    /** A server tells of a blast no farther than this, m: its sound fades out towards it. */
+    private static final double FURTHEST = 32_000;
+
+    /** How far off a charge is heard on a quiet night, m. */
+    public static double range(BlastMix.Charge c) {
+        return Math.min(FURTHEST, Exposure.audible(c.works()));
     }
 
     /**
@@ -204,6 +214,7 @@ public final class BlastSound {
     /** ISO 9613-2, 7.3.1: 1 is loose and swallows highs, 0 is hard and gives sound back. */
     public static double porous(BlockState ground) {
         if (!ground.getFluidState().isEmpty()) return 0;
+        if (ground.is(Tags.Blocks.GRAVELS)) return .5;
         return ground.is(BlockTags.SNOW) || BlockFacts.of(ground).material() == Material.SOIL ? 1 : 0;
     }
 
@@ -212,9 +223,11 @@ public final class BlastSound {
         return last.isEmpty() ? "" : last + (lastEchoes == null ? "" : "; " + lastEchoes.describe()) + "; " + Ear.describe();
     }
 
+    /** Another place in time: what was on its way to the ear is not any more. */
     public static void reset() {
         last = "";
         lastEchoes = null;
+        BlastClient.hush();
     }
 
     private static Vec3 ear() {
@@ -237,7 +250,13 @@ public final class BlastSound {
             this.high = high;
             this.ground = ground;
             this.seed = seed;
-            echoes = ear().distanceTo(at) < Outdoor.NEAR ? echoes(charge, at, seed, clock) : null;
+            echoes = ear().distanceTo(at) < Outdoor.NEAR && open(at) ? echoes(charge, at, seed, clock) : null;
+        }
+
+        /** The land gives echoes to what goes off under the sky, not to a blast in a mine. */
+        private static boolean open(Vec3 at) {
+            ClientLevel level = Minecraft.getInstance().level;
+            return level != null && level.getBrightness(LightLayer.SKY, BlockPos.containing(at.add(0, 1, 0))) > 0;
         }
 
         /** Once a client tick; true: there is nothing more to come. {@code wave} is told once how far off and how strong, Pa, it came. */

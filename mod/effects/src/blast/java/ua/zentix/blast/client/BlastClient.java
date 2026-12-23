@@ -7,6 +7,7 @@ import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -115,7 +116,7 @@ public final class BlastClient {
         if (shines > .1) {
             ClientLevel level = Minecraft.getInstance().level;
             double high = wet ? 0 : s.high();
-            Matter.Glow glow = fires.show(level, from, shines, high, wet || liquid, age, seed);
+            Matter.Glow glow = fires.show(level, from, shines, high, wet || under.getFluidState().is(FluidTags.WATER), age, seed);
             if (glow == null) {
                 Air air = Air.of(level);
                 Fireball ball = new Fireball(shines, 0, 0, high, SiteAir.of(air, air.humidity()));
@@ -188,6 +189,11 @@ public final class BlastClient {
 
     private static final List<Later> LATER = new ArrayList<>();
     private static WeakReference<ClientLevel> in = new WeakReference<>(null);
+
+    /** Nothing more is on its way to the ear. */
+    static void hush() {
+        LATER.clear();
+    }
 
     /** The world left takes its sounds along, before the first of a new one. */
     private static void of(ClientLevel level) {

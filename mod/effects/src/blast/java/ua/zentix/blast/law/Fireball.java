@@ -54,6 +54,14 @@ public class Fireball {
     /** Fuel-ball black body, K: 275 kW/m² (midpoint of CCPS 200–350) = σT⁴. */
     public static final double FUEL_BALL_K = Math.pow(FuelBall.SURFACE_POWER / 5.670374e-8, 0.25);
     /** Explosive ball: start and end of life, K (⚠ est.: no visible-temperature measurements by age). */
+    /** Radius of the ball of a charge's own products, m for the cube root of a kilogram. */
+    public static final double BALL = 1.7;
+
+    /** How long that ball burns, s. */
+    public static double burns(double kg) {
+        return 0.2 * Math.pow(kg, 0.35);
+    }
+
     public static final double HE_BALL_HOT = 3000, HE_BALL_END = 1500;
     /** Cloud stays visible while transverse center optical depth exceeds this (contrast threshold 0.02). */
     public static final double SEEN = 0.02;
@@ -119,8 +127,8 @@ public class Fireball {
         buoyancy = G * heat / (RHO * CP * T_AIR);
         fuelBall = FuelBall.diameter(this.fuel);
         fuelBallSeconds = FuelBall.seconds(this.fuel);
-        heBall = 1.7 * Math.cbrt(kg);
-        heBallSeconds = 0.2 * Math.pow(kg, 0.35);
+        heBall = BALL * Math.cbrt(kg);
+        heBallSeconds = burns(kg);
         burnSeconds = Math.max(fuelBallSeconds, heBallSeconds);
         // initial volume: heat maintains ball temperature (ideal gas at equal pressure gives g' = g·(1 − T_a/T))
         double ballK = this.fuel > 0 ? FUEL_BALL_K : HE_BALL_END;
@@ -372,7 +380,7 @@ public class Fireball {
     }
 
     /**
-     * Post-apex Briggs spread (open country, class {@link Air#spread}), horizontal and vertical σ,
+     * Post-apex Briggs spread (open country, class {@code Air.spread}), horizontal and vertical σ,
      * m, over travel x = u·t, but no shorter than travel in 1 m/s wind: calm air mixes too.
      */
     static double spreadH(int cls, double x) {
