@@ -67,6 +67,8 @@ public class RocketEntity extends StrikeProjectile {
      */
     @Nullable
     private Vec3 landing;
+    /** Trajectory time of {@link #landing}, ticks; NaN when the path never comes there. */
+    private double landingAt = Double.NaN;
     /** Origin, initial velocity, and flight duration of the current trajectory. */
     @Nullable
     private Vec3 start;
@@ -204,6 +206,9 @@ public class RocketEntity extends StrikeProjectile {
         }
         if (start == null) solve(position(), impactAt);
 
+        // Virtual flight ends right at the landing point, short of a whole step: the same path, only later on it.
+        if (!Double.isNaN(landingAt) && t < landingAt && position().distanceToSqr(at(landingAt)) < 1.0e-6) t = landingAt;
+
         // Displaced from trajectory (materialized above terrain): solve again from current position.
         if (position().distanceToSqr(at(t)) > 0.25) {
             resolve(position(), impactAt);
@@ -295,6 +300,13 @@ public class RocketEntity extends StrikeProjectile {
     /** Where the rocket lands: point on descending trajectory; if no trajectory yet, target point. */
     private Vec3 landing() {
         return landing != null ? landing : impactAt != null ? impactAt : tracker.point();
+    }
+
+    /** The rocket keeps to its path; only where that path ends moves, and the path is long enough for it. */
+    @Override
+    protected void flyOn(Vec3 point) {
+        super.flyOn(point);
+        landing = impactAt = point;
     }
 
     /** Step correction beyond the nose step ({@link #drift}): places the rocket exactly on its path. */
@@ -426,6 +438,7 @@ public class RocketEntity extends StrikeProjectile {
         double k = path.arrival(start, to);
         flightTicks = Double.isNaN(k) ? Math.max(1, path.ticks()) : Math.max(1, (int) Math.ceil(k));
         landing = Double.isNaN(k) ? to : path.at(k);
+        landingAt = k;
     }
 
     @Override
