@@ -111,7 +111,7 @@ Falling pieces, a craft, a door: solids that are no blocks of the grid. Who uses
 - **Hand-over.** A body at block places shuts what those blocks shut. It stays where it stopped until the blocks changed by then are read, 1 s at most.
 - **Light** reads the same openness, so a body shades smoke as blocks do; the shadow on the ground is the world's own matter.
 - **Price.** 64 bodies a step, those that look largest to the eye first. Only bricks a body touches are drawn (`solid.csh`), and only while there are some do the programs with `SOLID` run; without bodies the matter is equal to the byte and
-  nothing is held on the card. With them: a volume of 4 bytes a cell, two passes more. In the lab 64 pieces in one cloud touch 159 of 250 bricks and make a step 30-40 % longer, 8 pieces about 15 % (the CPU renderer; no card has been asked). The thread lists them in 1-3 ms a step; what the first
+  nothing is held on the card. With them: a volume of 4 bytes a cell, two passes more. In the lab 64 pieces in one cloud touch 159 of 250 bricks and make a step 30-40 % longer, 8 pieces 15-20 % (the CPU renderer; no card has been asked). The thread lists them in 1-3 ms a step; what the first
   listing costs is spent at world entry (`Bodies.warm`).
 
 What holds, by `run.sh bodies` (`docs/design/matter/bodies-slab.png`, `bodies-fog.png`: a cut through the smoke, above without the body, below with it; `.jpg`: the picture):
