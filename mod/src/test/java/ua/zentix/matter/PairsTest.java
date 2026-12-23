@@ -9,27 +9,44 @@ import org.junit.jupiter.api.Test;
 
 /** The clock of the two solutions the picture lies between ({@link Pairs}): frames as {@code Matter.advance} and {@code MatterDraw.draw} make them. */
 class PairsTest {
-    /** Most of the picture's share a frame's solution change may move by itself; how late a solution was at worst, s; what one frame took of a step's works at most; when the first was shown, s. All but the last after half a second: a cloud's first solutions are late. */
-    private record Seen(double leap, double late, double most, double first) {}
+    /** Most of the picture's share a frame's solution change may move by itself; how late a solution was at worst, s; what one frame took of a step's works at most; when the first was shown, s; longest time without another solution, s, and from the first of them. All but the first shown and the gap after half a second: a cloud's first solutions are late. */
+    private record Seen(double leap, double late, double most, double first, double gap) {}
 
-    /** The solver's step is done when the share worked is 1; a frame shows after it worked. */
-    private static Seen run(double seconds, IntToDoubleFunction frame, IntToDoubleFunction step) {
-        double end = 0, time = 0, from = Double.NaN, to = 0, begun = 0, length = 0, share = 1, leap = 0, late = 0, most = 0, first = -1, pace = frame.applyAsDouble(0); int steps = 0, frames = 0; boolean busy = false;
+    /** Shares of the passes of a step, as {@code MatterEngine.begin} gives them. */
+    private static final double[] WORKS = {.14, .11, .11, .1, .16, .15, .17, .06};
+
+    private static Seen run(double seconds, IntToDoubleFunction frame, IntToDoubleFunction step) { return run(seconds, frame, step, 0); }
+
+    /** {@code prepares}: frames that prepare a step before its first pass, the one it begins in among them; none: that takes no time. */
+    private static Seen run(double seconds, IntToDoubleFunction frame, IntToDoubleFunction step, int prepares) {
+        double end = 0, time = 0, from = Double.NaN, to = 0, begun = 0, length = 0, leap = 0, late = 0, most = 0, first = -1, last = 0, gap = 0, pace = frame.applyAsDouble(0);
+        int steps = 0, frames = 0, prepare = 0, work = WORKS.length; MatterEngine.Pace spread = new MatterEngine.Pace();
         for (double t = 0; t < seconds; ) {
-            double f = frame.applyAsDouble(frames++), s = step.applyAsDouble(steps); pace += (f - pace) * .1; boolean single = pace < .05;
-            if (!single || !busy && time == to) while (Pairs.begins(t, end, s = step.applyAsDouble(steps), single)) { begun = t; end += s; length = s; steps++; busy = true; share = 0; if (single) break; time = end; }
-            if (busy) {
-                double w = single ? Math.min(Pairs.worked(t, f, begun, end - length), 1) : 1; if (t > .5) most = Math.max(most, w - share); share = w;
-                if (share >= 1) { busy = false; time = end; }
+            double f = frame.applyAsDouble(frames++), took = 0; pace += (f - pace) * .1; boolean single = pace < .05; double behind = Math.max(t + .05 + Pairs.lead(single) - end, 0);
+            if (Pairs.free(single, prepare > 0 || work < WORKS.length, time != to)) while (Pairs.begins(t, end, single)) {
+                length = single && behind - .05 > .2 ? .1 : step.applyAsDouble(steps); steps++; begun = t; end += length;
+                if (single) { prepare = prepares; work = 0; if (prepares == 0) spread.ready(0); break; }
+                time = end;
             }
-            if (!busy && Pairs.due(t, to, time)) {
+            if (single && (prepare > 0 || work < WORKS.length)) {
+                double share = Pairs.worked(t, f, begun, end - length); boolean all = Pairs.hurries(behind, .05);
+                if (prepare > 0 && --prepare == 0) spread.ready(share);
+                if (prepare == 0) {
+                    double at = all ? 1 : spread.at(share), done = 0; for (int i = 0; i < work; i++) done += WORKS[i];
+                    while (work < WORKS.length && (at >= 1 || work == 0 || done + WORKS[work] / 2 <= at)) { took += WORKS[work]; done += WORKS[work++]; }
+                    if (work == WORKS.length) time = end;
+                }
+            }
+            if (t > .5) most = Math.max(most, took);
+            if (prepare == 0 && work == WORKS.length && Pairs.due(t, to, time)) {
                 // the pair before had come to its later solution, which is the earlier one now
                 if (!Double.isNaN(from)) { if (t > .5) late = Math.max(late, t - to); if (t <= to + f) leap = Math.max(leap, 1 - Pairs.share(from, to, t)); }
-                if (first < 0) first = t; from = to; to = time;
+                if (first < 0) first = t;
+                gap = Math.max(gap, t - last); last = t; from = to; to = time;
             }
             t += f;
         }
-        return new Seen(leap, late, most, first);
+        return new Seen(leap, late, most, first, Math.max(gap, seconds - last));
     }
 
     @Test
@@ -44,6 +61,21 @@ class PairsTest {
     @Test
     void theFramesShareTheWorks() {
         assertTrue(run(5, i -> 1 / 60., i -> .05).most < .6); assertTrue(run(5, i -> 1 / 144., i -> .05).most < .25);
+    }
+
+    /** Where every frame began a step over the last one's works, a raid's smoke stood still, or was never seen. */
+    @Test
+    void aSolutionIsShownHoweverLongAStepIsPrepared() {
+        for (double fps : new double[]{25, 30, 40, 60, 90}) for (int prepares = 1; prepares <= 5; prepares++) {
+            Seen s = run(8, i -> 1 / fps, i -> .05, prepares); double least = Math.max(.1, (prepares + 1) / fps);
+            assertTrue(s.first >= 0 && s.gap <= least + 1.01 / fps, fps + " fps, " + prepares + " frames: " + s);
+        }
+    }
+
+    /** No frame takes much more of a step than one of three. */
+    @Test
+    void aPreparedStepIsSharedToo() {
+        for (double fps : new double[]{60, 75, 90, 144}) { Seen s = run(5, i -> 1 / fps, i -> .05, 1); assertTrue(s.most < .56, fps + " fps: " + s); assertTrue(s.late < 1 / fps + 1e-6, fps + " fps: " + s); }
     }
 
     /** Sooner than when a solution was shown half a step after its own time. */

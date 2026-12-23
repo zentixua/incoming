@@ -141,6 +141,8 @@ public final class MatterPicture {
     /** All the matter of both solutions, and of each. */
     private final float[] box0 = new float[3], box1 = new float[3]; private final float[][] low = {{1e9f, 1e9f, 1e9f}, {1e9f, 1e9f, 1e9f}}, high = {{-1e9f, -1e9f, -1e9f}, {-1e9f, -1e9f, -1e9f}};
     private int ballCount;
+    /** Fires and lamps that light each half. */
+    private final int[] lights = new int[2];
 
     /** Extra {@code #define} lines, for the lab's counters. */
     static String[] defines = {};
@@ -308,9 +310,9 @@ public final class MatterPicture {
         turn = sun[0] * sunX + sun[1] * sunY + sun[2] * sunZ < .99999f || turn < 0 ? 4 : turn + 1 & 3;
         sun[0] = sunX; sun[1] = sunY; sun[2] = sunZ;
         pace[late] = turns.since(1); back = again == 0 && !Double.isNaN(from) ? pace[late ^ 1] : pace[late];
-        if (e.total == 0) { turn = -1; made.clear(); for (int i = 0; i <= NEAR; i++) squares[4 * (late * (NEAR + 1) + i) + 3] = 0; low[late] = new float[]{1e9f, 1e9f, 1e9f}; high[late] = new float[]{-1e9f, -1e9f, -1e9f}; return; }
+        if (e.total == 0) { turn = -1; this.lights[late] = 0; made.clear(); for (int i = 0; i <= NEAR; i++) squares[4 * (late * (NEAR + 1) + i) + 3] = 0; low[late] = new float[]{1e9f, 1e9f, 1e9f}; high[late] = new float[]{-1e9f, -1e9f, -1e9f}; return; }
         MatterGl.mark(null);
-        fires = List.copyOf(lights); int n = ballCount = Math.min(lights.size(), 64); ByteBuffer b = e.stream.room(16 + n * 32); b.putInt(n).putInt(0).putInt(0).putInt(0);
+        fires = List.copyOf(lights); int n = ballCount = Math.min(lights.size(), 64); this.lights[late] = n + (lamps == null ? 0 : 1); ByteBuffer b = e.stream.room(16 + n * 32); b.putInt(n).putInt(0).putInt(0).putInt(0);
         for (Ball l : lights.subList(0, n)) for (float f : new float[]{l.x, l.y, l.z, l.radius, l.r, l.g, l.b, 0}) b.putFloat(f);
         e.stream.to(balls, 0, 0, 16 + n * 32);
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, seen);
@@ -323,6 +325,7 @@ public final class MatterPicture {
         for (int l = MatterGrid.LEVELS - 1; l >= 0; l--) if (e.count[l] > 0) { light.i("OFS", e.offset[l]); over(e.count[l]); }     // where a level ends its light is the coarser one's
         MatterGl.mark("rim");
         int x = e.ax * NODES, y = e.ay * NODES, z = e.az * NODES;
+        GL42C.glMemoryBarrier(GL42C.GL_TEXTURE_UPDATE_BARRIER_BIT);       // both were written as images
         for (int i = 0; i < 2; i++) GL43C.glCopyImageSubData(carried[i], GL12C.GL_TEXTURE_3D, 0, 0, 0, 0, spots[i], GL12C.GL_TEXTURE_3D, 0, 0, 0, late * z, x, y, z);
         shadow();
     }
@@ -497,7 +500,7 @@ public final class MatterPicture {
             if (v.before != null) GL20C.glUniformMatrix4fv(q.at("PREV"), false, v.before);
             q.f4("PIX", w, h, v.pixel * (f ? 2 : 1), v.frame); int n = v.frame / sparse % 16 + 1;
             boolean still = f || keep <= 1; q.f4("JIT", still ? 0 : halton(n, 2), still ? 0 : halton(n, 3), v.seconds, 0);
-            q.f2("AGES", (float) (shown - from), (float) (shown - to)); q.f2("GOS", (float) (pace[late ^ 1] * (shown - from) / (1 - SPREAD)), (float) ((shown < to ? back : pace[late]) * (shown - to) / (1 - SPREAD))); q.f2("MIX", share, again); GL20C.glUniform2i(q.at("HALVES"), late ^ 1, late); q.i("LIGHTS", ballCount + (lamps == null ? 0 : 1)); q.f("FIRE", fire(fires, v.eyeX, v.eyeY, v.eyeZ)); GL20C.glUniform3fv(q.at("BOX0"), box0); GL20C.glUniform3fv(q.at("BOX1"), box1); GL20C.glUniform3fv(q.at("SUN"), sun); GL20C.glUniform3fv(q.at("SUNC"), v.sunLight); GL20C.glUniform3fv(q.at("SKYC"), v.skyLight);
+            q.f2("AGES", (float) (shown - from), (float) (shown - to)); q.f2("GOS", (float) (pace[late ^ 1] * (shown - from) / (1 - SPREAD)), (float) ((shown < to ? back : pace[late]) * (shown - to) / (1 - SPREAD))); q.f2("MIX", share, again); GL20C.glUniform2i(q.at("HALVES"), late ^ 1, late); q.i("LIGHTS", this.lights[0] + this.lights[1]); q.f("FIRE", fire(fires, v.eyeX, v.eyeY, v.eyeZ)); GL20C.glUniform3fv(q.at("BOX0"), box0); GL20C.glUniform3fv(q.at("BOX1"), box1); GL20C.glUniform3fv(q.at("SUN"), sun); GL20C.glUniform3fv(q.at("SUNC"), v.sunLight); GL20C.glUniform3fv(q.at("SKYC"), v.skyLight);
             GL20C.glUniform4fv(q.at("AIR"), v.air); q.f4("AIRC", v.airLight[0], v.airLight[1], v.airLight[2], v.outside); q.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
             tex(0, distance); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(3, lit); MatterGl.read(5, spots[0]); MatterGl.read(6, spots[1]); MatterGl.read(7, noise); MatterGl.read(8, glow); MatterGl.read(9, flow);
             q.f("DETAIL", detail);

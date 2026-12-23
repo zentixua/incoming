@@ -32,7 +32,8 @@ void main() {
     for (int k = 0; k < 2; k++) {
         vec4 a = vec4(0); if (any_) a = textureLod(S, halfAt((vec3(br[b].base.xyz) + 1. + upf(bi, vec3(c) + .5)) / SZ, k), 0.);
         imageStore(O, tex(bi, c) + ivec3(0, 0, k * int(SZ.z)), a);
-        if (g == 0 && gl_LocalInvocationIndex < 8u) seen[(k * n + bi) * 8 + int(gl_LocalInvocationIndex)] = b >= 0 ? seen[(k * n + b) * 8 + br[bi].poct] : 0u;
+        // a brick as high as its parent stands beside both the lower and the upper eighth of it
+        int i = int(gl_LocalInvocationIndex); if (g == 0 && i < 8) seen[(k * n + bi) * 8 + i] = b >= 0 ? seen[(k * n + b) * 8 + (br[bi].poct | (RAT[br[bi].org.w].y < 1.5 ? i & 2 : 0))] : 0u;
     }
 }
 #endif

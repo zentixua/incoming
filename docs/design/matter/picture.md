@@ -103,8 +103,10 @@ the roof, then held in; from inside, the burning pieces fall and go out: ![game]
 - The place in the noise is read from both and goes from the one's to the other's, one read more in a sample with detail. Mixed as two pictures the lumps blur, 20 times a second.
   A phase that began again between the two is taken from the ray's own solution, where it has no share.
 - One table of bricks serves both. A brick made meanwhile takes what its parent shows of each (`halves.csh`) and has its own light with the next solution.
-- So the solver runs ahead (`Pairs`): a step whose works the frames share is begun 1.7 steps before its end, when the solution before it is shown and .3 of a step has gone. Sources are laws of
-  their age and are asked ahead. What bursts while the solver is ahead gives at once what it owes, and is seen from the next pair on. A solution that comes late leaves the last one going on with its velocity.
+- So the solver runs ahead (`Pairs`): a step whose works the frames share is begun .05 s before the time shown reaches its beginning, and is done by then: three frames at 60. None begins over a
+  solution that was not shown yet: where preparing takes several frames each would else take the place of the last, and the smoke would stand still. Too late, the rest of a step comes in one frame.
+  Sources are laws of their age and are asked ahead. What bursts while the solver is ahead gives at once what it owes, and is seen from the next pair on: in smoke that stands (steps of .1 s) at
+  most .15 s after the flash and whole after .2 (computed). A solution that comes late leaves the last one going on with its velocity.
 
 ## March, past, composite
 - What light meets in a cell (soot, dust, water by their colours and weights) is summed once a step into one volume (`look.csh`); a sample reads it

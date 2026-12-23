@@ -38,6 +38,15 @@ class MatterShaderTest {
         }
     }
 
+    /** An image unit {@code GlKeep} does not put back is another mod's lost. */
+    @Test
+    void imageUnitsArePutBack() throws Exception {
+        for (File f : Objects.requireNonNull(new File(Objects.requireNonNull(MatterGl.class.getResource("/assets/matter/shaders")).toURI()).listFiles((d, n) -> n.endsWith("sh")))) {
+            Matcher m = Pattern.compile("binding = (\\d+)\\)\\s*uniform\\s+(?:\\w+\\s+)*u?image\\w+").matcher(MatterGl.source(f.getName()));
+            while (m.find()) assertTrue(Integer.parseInt(m.group(1)) < GlKeep.IMAGES, f.getName() + ": " + m.group());
+        }
+    }
+
     private static final Pattern BUFFER = Pattern.compile("(?<!readonly )\\bbuffer\\s+\\w+\\s*\\{([^}]*)}"), MEMBER = Pattern.compile("(\\w+)\\s*(?:\\[\\w*])?\\s*;");
 
     /**

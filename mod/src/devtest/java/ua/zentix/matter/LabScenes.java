@@ -359,7 +359,7 @@ final class LabScenes {
         /** To {@code t}, engine time, in a frame of {@code frame} s with steps of {@code step}; true: another solution came. */
         boolean frame(double t, float frame, float step) {
             MatterEngine e = lab.engine; MatterPicture p = e.picture; boolean single = frame < step; lab.relight = false;
-            if (!single || !e.busy() && (e.time() == p.to() || e.bricksInUse() == 0)) while (Pairs.begins(t, e.end(), step, single)) { begun = t; List<Release> now = gives.apply(step); e.begin(step, now); if (single) break; }
+            if (Pairs.free(single, e.busy(), e.time() != p.to() && e.bricksInUse() > 0)) while (Pairs.begins(t, e.end(), single)) { begun = t; List<Release> now = gives.apply(step); e.begin(step, now); if (single) break; }
             e.work(single ? Pairs.worked(t, frame, begun, e.end() - step) : 1);
             boolean due = !e.busy() && Pairs.due(t, p.to(), e.time()); if (due) shine(); p.at(Math.min(t, p.to() + 2 * step)); return due;
         }
