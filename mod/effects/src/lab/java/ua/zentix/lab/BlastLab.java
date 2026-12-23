@@ -13,10 +13,15 @@ import ua.zentix.destruction.law.Stuffs;
 final class BlastLab {
     private BlastLab() {}
 
+    @SuppressWarnings("deprecation")
+    private static boolean resists(BlockState s) {
+        return s.getBlock().getExplosionResistance() >= 1200;
+    }
+
     static Stuff facts(BlockState s) {
         if (s.isAir()) return Stuff.AIR;
         if (!s.getFluidState().isEmpty()) return Blast.WATER;
-        if (s.getBlock().getExplosionResistance() >= 1200) return Stuffs.FIRM;
+        if (resists(s)) return Stuffs.FIRM;
         if (s.is(Blocks.BRICKS)) return Stuffs.BRICK;
         if (s.is(BlockTags.LEAVES)) return Stuffs.LEAVES;
         if (s.is(BlockTags.PLANKS)) return Stuffs.BOARDS;

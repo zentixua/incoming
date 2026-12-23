@@ -29,6 +29,8 @@ public final class BlastGameTests {
 
     static {
         TAKEOVER.register(NeoForge.EVENT_BUS);
+        // the server has started before the tests are loaded
+        Blast.warm();
     }
 
     /** A floor of {@code half} blocks round a corner in the air, its chunks kept loaded. */
@@ -82,12 +84,12 @@ public final class BlastGameTests {
                 floor(test, at, 8, Blocks.COBBLESTONE);
                 fill(level, o.offset(-1, 0, -5), o.offset(1, 1, 4), Blocks.COBBLESTONE);
                 fill(level, o.offset(0, 0, -4), o.offset(0, 1, 4), Blocks.AIR);
-                level.setBlockAndUpdate(o.offset(0, 0, 4), Blocks.COBBLESTONE_SLAB.defaultBlockState());
+                level.setBlockAndUpdate(o.offset(0, 0, 0), Blocks.COBBLESTONE_SLAB.defaultBlockState());
                 level.setBlockAndUpdate(o.offset(0, 0, -4), Blocks.WATER.defaultBlockState());
                 walls[at] = count(level, o.offset(-8, -6, -8), o.offset(8, 2, 8), Blocks.COBBLESTONE);
             });
             test.runAfterDelay(t + 40, () -> {
-                shot[at] = tnt(level, o.getX() + .5, o.getY() + .5, o.getZ() + 4.5, 80);
+                shot[at] = tnt(level, o.getX() + .5, o.getY() + .5, o.getZ() + .5, 80);
                 for (int i = 0; i < 8; i++) tnt(level, o.getX() + .5, o.getY(), o.getZ() - 3.5, 5);
             });
             test.runAfterDelay(t + 48, () -> {
@@ -122,7 +124,7 @@ public final class BlastGameTests {
             });
             test.runAfterDelay(begin, () -> {
                 TAKEOVER.runs = 0;
-                TAKEOVER.spent = TAKEOVER.longest = 0;
+                TAKEOVER.spent = TAKEOVER.longest = TAKEOVER.law = 0;
                 tnt(level, o.getX() - .5, o.getY(), o.getZ() - .5, 2);
             });
             for (int i = 1; i < 460; i++) test.runAfterDelay(begin + i, () -> {
@@ -131,9 +133,9 @@ public final class BlastGameTests {
                 t[2] += took;
                 if (took > 50_000_000) t[3]++;
             });
-            test.runAfterDelay(begin + 470, () -> told.add(String.format(java.util.Locale.ROOT, "%s: worst tick %.0f ms, ticks over 50 ms %d, all ticks %.0f ms; dirt left %d, tnt left %d; blasts %d, longest %.1f ms, together %.0f ms, waiting %d",
+            test.runAfterDelay(begin + 470, () -> told.add(String.format(java.util.Locale.ROOT, "%s: worst tick %.0f ms, ticks over 50 ms %d, all ticks %.0f ms; dirt left %d, tnt left %d; blasts %d, longest %.1f ms, together %.0f ms (law %.0f), waiting %d",
                         ours ? "ours" : "game", t[1] / 1e6, t[3], t[2] / 1e6, count(level, o.offset(-20, -6, -20), o.offset(20, -1, 20), Blocks.DIRT), count(level, o, o.offset(9, 4, 9), Blocks.TNT),
-                        TAKEOVER.runs, TAKEOVER.longest / 1e6, TAKEOVER.spent / 1e6, TAKEOVER.waiting(level))));
+                        TAKEOVER.runs, TAKEOVER.longest / 1e6, TAKEOVER.spent / 1e6, TAKEOVER.law / 1e6, TAKEOVER.waiting(level))));
         }
         test.runAfterDelay(1100, () -> {
             told.forEach(s -> System.out.println("LAB 500 tnt, " + s));
