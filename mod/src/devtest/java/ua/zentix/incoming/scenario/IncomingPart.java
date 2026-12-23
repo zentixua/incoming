@@ -683,10 +683,9 @@ final class IncomingPart implements SandboxPart {
                         sync.setAccessible(true);
                         var player = server.getPlayerList().getPlayer(id);
                         sync.invoke(null, player);
-                        // what a joiner learns with a chunk: its burning fuel, its substation's oil
+                        // what a joiner learns with a chunk: its substation's oil
                         net.minecraft.world.level.ChunkPos.rangeClosed(new net.minecraft.world.level.ChunkPos(BlockPos.containing(box.site())), 2).forEach(c -> {
                             var sent = new net.neoforged.neoforge.event.level.ChunkWatchEvent.Sent(player, server.overworld().getChunk(c.x, c.z), server.overworld());
-                            ua.zentix.incoming.warhead.FuelFires.onChunkSent(sent);
                             ua.zentix.incoming.grid.Substations.onChunkSent(sent);
                         });
                     } catch (ReflectiveOperationException ex) {
