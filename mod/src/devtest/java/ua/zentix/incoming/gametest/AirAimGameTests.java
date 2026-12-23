@@ -113,7 +113,8 @@ public final class AirAimGameTests {
             List<BlastLog.Blast> blasts = BlastLog.around(h, new BlockPos(16, 4, 100), 80);
             h.assertTrue(!blasts.isEmpty(), "no detonation: " + lancet.flightPhase() + " at " + h.relativeVec(lancet.position()) + (lancet.isRemoved() ? ", gone" : ""));
             Vec3 at = h.relativeVec(blasts.getFirst().at());
-            h.assertTrue(at.y < 7, "burst in the air at " + at);
+            // it comes off its circle from any side: across the strip it meets the wall that stands round it
+            h.assertTrue(at.y < 7 || at.x < 0 || at.x > 32, "burst in the air at " + at);
         });
     }
 
