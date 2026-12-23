@@ -436,6 +436,8 @@ final class Sandbox {
             ArrivalScene.tick();
             raidNext(mc);
             advance(mc);
+            // exact matter: the matter does not depend on the window, so between a take's frames nobody looks at a small one is drawn
+            if (EXACT && capture != null && effectTick >= 0 && capture.next < capture.times.length) quiet(capture.times[capture.next] * 20 - (tick - effectTick) > 12);
             if (!busy()) nextFromInbox();
         } catch (RuntimeException ex) {
             Incoming.LOG.error("SANDBOX failed", ex);
