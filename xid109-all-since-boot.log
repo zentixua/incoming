@@ -1,0 +1,5 @@
+2026-12-23T10:25:56+02:00 host kernel: NVRM: Xid (PCI:0000:01:00): 109, pid=60113, name=java, channel 0x00000033, errorString CTX SWITCH TIMEOUT, Info 0x2dc036
+2026-12-23T10:46:10+02:00 host kernel: NVRM: Xid (PCI:0000:01:00): 109, pid=70641, name=java, channel 0x00000036, errorString CTX SWITCH TIMEOUT, Info 0x28c038
+2026-12-23T10:46:14+02:00 host kernel: NVRM: Xid (PCI:0000:01:00): 109, pid=70641, name=java, channel 0x00000036, errorString CTX SWITCH TIMEOUT, Info 0x20c038
+2026-12-23T10:52:26+02:00 host kernel: NVRM: Xid (PCI:0000:01:00): 109, pid=79634, name=java, channel 0x00000036, errorString CTX SWITCH TIMEOUT, Info 0x28c038
+2026-12-23T10:54:19+02:00 host kernel: NVRM: Xid (PCI:0000:01:00): 109, pid=82525, name=java, channel 0x00000036, errorString CTX SWITCH TIMEOUT, Info 0x3dc038
