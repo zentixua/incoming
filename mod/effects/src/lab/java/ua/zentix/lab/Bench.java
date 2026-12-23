@@ -27,13 +27,16 @@ public final class Bench {
     private static final int COPIES = Integer.getInteger("lab.bench", 0), HITS = Integer.getInteger("lab.hits", 0);
     private final SplittableRandom rnd = new SplittableRandom(7);
     private int hit, through;
-    private final double[] ms = new double[4000];
+    private final double[] ms = new double[2000 + 2 * HITS + 300];
     private long began;
     private int tick, from;
 
     public Bench() {
         if (COPIES == 0) return;
-        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, (ServerTickEvent.Pre e) -> began = System.nanoTime());
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, (ServerTickEvent.Pre e) -> {
+            began = System.nanoTime();
+            strikes(e.getServer().overworld());
+        });
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, (ServerTickEvent.Post e) -> after(e.getServer().overworld()));
     }
 
@@ -46,6 +49,12 @@ public final class Bench {
         BlockHitResult at = l.clip(new ClipContext(from, from.add(0, -4, -60), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
         if (at.getType() == HitResult.Type.MISS) through++;
         else Detonation.of(at.getLocation(), 50, House.cause()).on(at.getDirection().getOpposite(), 0).flying(new Vec3(0, 0, -1), List.of()).go(l, a -> {});
+    }
+
+    private void strikes(ServerLevel l) {
+        if (from == 0 || hit >= HITS || tick % 2 != 0) return;
+        hit++;
+        for (int i = 0; i < COPIES; i++) strike(l, place(l, i));
     }
 
     private void after(ServerLevel l) {
@@ -70,14 +79,10 @@ public final class Bench {
                 e.close();
             }
         }
-        if (from > 0 && hit < HITS && tick % 2 == 0) {
-            hit++;
-            for (int i = 0; i < COPIES; i++) strike(l, place(l, i));
-        }
         if (from == 0 || tick < from + 40 || hit < HITS) return;
         boolean busy = false;
         for (int i = 0; i < COPIES; i++) busy |= Destruction.falls(l, place(l, i), 5);
-        if (busy && tick < from + 1500) return;
+        if (busy && tick < from + 2 * HITS + 1500) return;
         double[] run = Arrays.copyOfRange(ms, from, tick), rest = Arrays.copyOfRange(ms, from - 60, from);
         StringBuilder slow = new StringBuilder();
         for (int i = 0; i < run.length; i++) if (run[i] > 25) slow.append(String.format(" %d:%.0f", i, run[i]));
@@ -89,8 +94,9 @@ public final class Bench {
             int left = 0;
             BlockPos o = place(l, i);
             for (BlockPos p : BlockPos.betweenClosed(o, o.offset(32, 35, 12))) if (!l.getBlockState(p).isAir()) left++;
-            System.out.println("BENCH house " + i + ": " + left + " blocks in its place after " + HITS + " charges, " + through + " flew through, " + FallGameTests.hanging(l, o, 33, 36, 13) + " hang");
+            System.out.println("BENCH house " + i + ": " + left + " blocks in its place after " + HITS + " charges, " + FallGameTests.hanging(l, o, 33, 36, 13) + " hang");
         }
+        if (HITS > 0) System.out.println("BENCH " + through + " charges flew through all houses");
         System.out.flush();
         Runtime.getRuntime().halt(0);
     }

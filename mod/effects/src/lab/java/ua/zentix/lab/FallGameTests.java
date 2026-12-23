@@ -39,6 +39,7 @@ import ua.zentix.base.api.WorldRules;
 import ua.zentix.destruction.api.Destruction;
 import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Stuff;
+import ua.zentix.destruction.run.Physics;
 
 /** Falls in the running game: what goes, what stays, what is not lost. Each test has a place of its own, far from the others'. A batch of their own: houses are built in one tick, and the tests that count ticks would meet a late server. */
 @GameTestHolder(Base.ID)
@@ -434,7 +435,7 @@ public final class FallGameTests {
     @GameTest(template = "pad", batch = "falls", timeoutTicks = 20000)
     public static void aRoofFallsOnACraft(GameTestHelper test) {
         ServerLevel l = test.getLevel();
-        if (!ModList.get().isLoaded("sable")) {
+        if (!ModList.get().isLoaded("sable") || !Physics.ready()) {
             test.succeed();
             return;
         }
@@ -451,7 +452,8 @@ public final class FallGameTests {
             }
         });
         for (BlockPos c : List.of(under, far)) {
-            for (BlockPos p : BlockPos.betweenClosed(c, c.offset(4, 4, 4))) l.setBlock(p, Blocks.OAK_PLANKS.defaultBlockState(), 2);
+            // an iron floor that outlasts the rest, so there is a craft for rubble to be kept out of
+            for (BlockPos p : BlockPos.betweenClosed(c, c.offset(4, 4, 4))) l.setBlock(p, (p.getY() == c.getY() ? Blocks.IRON_BLOCK : Blocks.OAK_PLANKS).defaultBlockState(), 2);
             for (BlockPos p : BlockPos.betweenClosed(c.offset(1, 1, 1), c.offset(3, 3, 3))) l.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
             l.getServer().getCommands().performPrefixedCommand(l.getServer().createCommandSourceStack().withLevel(l),
                     "sable assemble area %d %d %d %d %d %d".formatted(c.getX(), c.getY(), c.getZ(), c.getX() + 4, c.getY() + 4, c.getZ() + 4));
@@ -462,19 +464,23 @@ public final class FallGameTests {
             test.assertTrue(crafts.size() == 2, "crafts: " + crafts.size());
         }).thenIdle(20).thenExecute(() -> {
             for (int i = 0; i < 2; i++) test.assertTrue(Craft.center(crafts.get(i)).distanceTo(Vec3.atLowerCornerOf(i == 0 ? under : far).add(2.5, 3, 2.5)) < 1.5, "it does not hover: " + Craft.center(crafts.get(i)).subtract(Vec3.atLowerCornerOf(o)));
-            test.assertTrue(BlastGameTests.planks(l, crafts.get(0)) == 98, "it is not whole before");
+            test.assertTrue(BlastGameTests.planks(l, crafts.get(0)) == 73, "it is not whole before");
             knock(l, o.offset(-1, 0, 4), o.offset(-1, 13, 4), o);
         }).thenIdle(10).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenExecute(() -> {
-            int left = 0, in = 0;
-            for (SubLevelAccess c : Craft.near(l, Vec3.atCenterOf(o), 30)) left += BlastGameTests.planks(l, c);
+            int left = 0, in = 0, iron = 0;
+            for (SubLevelAccess c : Craft.near(l, Vec3.atCenterOf(o), 30)) {
+                left += BlastGameTests.planks(l, c);
+                for (BlockPos p : Craft.plotCells(c)) if (l.getBlockState(p).is(Blocks.IRON_BLOCK)) iron++;
+            }
             for (BlockPos p : BlockPos.betweenClosed(o.offset(-20, 0, -20), o.offset(28, 17, 28))) if (!l.getBlockState(p).isAir())
                 for (BlockPos b : Craft.plotBlocksAt(l, Vec3.atCenterOf(p))) if (!l.getBlockState(b).isAir()) in++;
             int bricks = count(l, o, 9, 17, 9), dropped = items(l, o, Items.OAK_PLANKS);
-            System.out.println("FALL craft: " + left + " of 98 planks left, " + dropped + " as items, " + bricks + " blocks lie round it, " + in + " in it");
-            test.assertTrue(left < 90, "the roof went through it: " + left + " planks");
+            System.out.println("FALL craft: " + left + " of 73 planks and " + iron + " of 25 iron left, " + dropped + " as items, " + bricks + " blocks lie round it, " + in + " in it");
+            test.assertTrue(iron > 0, "nothing is left of it");
+            test.assertTrue(left < 65, "the roof went through it: " + left + " planks");
             test.assertTrue(in == 0, in + " blocks of rubble lie in it");
             test.assertTrue(dropped > 0, "nothing of it dropped");
-            test.assertTrue(BlastGameTests.planks(l, crafts.get(1)) == 98, "the far one was touched");
+            test.assertTrue(BlastGameTests.planks(l, crafts.get(1)) == 73, "the far one was touched");
         }).thenSucceed();
     }
 

@@ -208,12 +208,17 @@ public final class Solids implements Motion {
         s.spin.set(a.getX(), a.getY(), a.getZ());
     }
 
+    @Override
+    public void speed(Piece s, org.joml.Vector3f v) {
+        bodies.setLinearVelocity(s.body, new Vec3(v.x, v.y, v.z));
+    }
+
     // ---- bodies of others ----
 
     /** It does not fall here: its owner sees to that. Standing blocks hold it, so one that lies on the ground is crushed and not pushed through. */
     @Override
     public void put(Hull h) {
-        if (h.changed) {
+        if (h.changed || h.body == -1) {
             remove(h);
             h.changed = false;
             boxes.open(1, 1, 1);

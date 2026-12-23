@@ -89,6 +89,10 @@ public final class Wreck {
     private final Consequences to;
     private final BlockWriter writer;
     private final Crafts crafts = new Crafts();
+    /** Blocks of craft that gave way, still to be taken out. */
+    private final java.util.ArrayDeque<Crafts.Blow> aboard = new java.util.ArrayDeque<>();
+    /** How far from its middle an event's first blocks fly out, for craft beside it, blocks. */
+    private static final double STARTS = 16;
     private final Running.Event<FallPackets.Whole> shown;
     /**
      * An event broke something here: the chunks round it stay in memory until it is over. A fall that heat or water began goes on where the
@@ -252,7 +256,7 @@ public final class Wreck {
             unclosed();
         }
         if (ticks % 20 == 0) items.clear();
-        boolean busy = !orders.isEmpty() || !changes.isEmpty() || !edge.isEmpty() || (run == null ? still.size > 0 || opens > 0 : run.active());
+        boolean busy = !orders.isEmpty() || !aboard.isEmpty() || !changes.isEmpty() || !edge.isEmpty() || (run == null ? still.size > 0 || opens > 0 : run.active());
         idle = busy ? 0 : idle + 1;
         count(t);
         return idle <= LINGERS;
@@ -293,7 +297,12 @@ public final class Wreck {
             return;
         }
         refresh();
-        var hulls = run.pieces.isEmpty() ? List.<Hull>of() : crafts.near(level, run, room());
+        List<Hull> hulls = List.of();
+        if (!run.pieces.isEmpty()) hulls = crafts.near(level, run, room());
+        // blocks knocked out now fly at once, and one may start right beside a craft
+        else if (!orders.isEmpty()) hulls = crafts.near(level, run, new AABB(centre).inflate(STARTS));
+        else crafts.none();
+        List<Hull> near = hulls;
         List<Runnable> now = orders;
         orders = new ArrayList<>();
         ahead = false;
@@ -301,7 +310,7 @@ public final class Wreck {
             long t = System.nanoTime();
             boolean due = run.due();
             for (Runnable r : now) r.run();
-            run.hulls(hulls);
+            run.hulls(near);
             // blocks knocked out leave the world before the long look at what stood on them
             run.wait = !due && run.due();
             for (int i = 0; i < STEPS; i++) run.step();
@@ -434,6 +443,17 @@ public final class Wreck {
 
     /** Writes a few changes; false: nothing waits. */
     boolean write() {
+        if (!aboard.isEmpty()) {
+            long t = System.nanoTime();
+            Crafts.Blow b = aboard.peek();
+            int n = Math.min(32, b.broken().size());
+            List<BlockPos> some = b.broken().subList(0, n);
+            writer.brokenOn(b.id(), b.seen(), some);
+            some.clear();
+            if (b.broken().isEmpty()) aboard.poll();
+            count(t);
+            return true;
+        }
         if (changes.isEmpty()) {
             if (edge.isEmpty()) return false;
             // what stood by a block that is gone hears of it once all are gone: torches drop, water and sand run
@@ -557,7 +577,7 @@ public final class Wreck {
     private void aboard() {
         for (Crafts.Blow b : crafts.blows()) {
             if (b.speed().lengthSqr() > 1e-6) Craft.push(b.sub(), b.at(), b.speed());
-            if (!b.broken().isEmpty()) writer.brokenOn(b.id(), b.broken());
+            if (!b.broken().isEmpty()) aboard.add(b);
         }
     }
 

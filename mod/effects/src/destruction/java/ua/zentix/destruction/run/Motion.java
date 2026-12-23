@@ -23,6 +23,9 @@ public interface Motion {
     /** Place, turn and speeds of the body into the piece. */
     void read(Piece p);
 
+    /** Gives its body this speed. */
+    void speed(Piece p, org.joml.Vector3f v);
+
     /** Sets a body that is not of the fall where its owner has it, with its speeds; made anew when its shape changed. */
     void put(Hull h);
 

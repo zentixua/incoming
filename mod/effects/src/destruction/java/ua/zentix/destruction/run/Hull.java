@@ -34,6 +34,8 @@ public final class Hull {
 
     /** Since {@link #place}, or since it was asked for: how often a piece touched it, the sum of the places, in its frame; cells broken, three numbers each. */
     private int touches;
+    /** What the pieces lost to it, weight times m/s. */
+    private final Vector3f blows = new Vector3f();
     private final Vector3f touched = new Vector3f();
     public final IntArrayList broken = new IntArrayList();
 
@@ -56,21 +58,32 @@ public final class Hull {
         speedWas.set(speed.set(vx, vy, vz));
         touches = 0;
         touched.zero();
+        blows.zero();
         broken.clear();
     }
 
-    /** What the pieces gave it since it was placed, m/s; {@code where}: the middle of the blows in its frame. False: nothing touched it. */
+    /**
+     * What the pieces gave it since it was placed, m/s; {@code where}: the middle of the blows in its frame. False: nothing touched it. The ground and walls
+     * stop it here too, but that is its owner's business: only so much of the change counts as the pieces themselves lost, along each axis.
+     */
     public boolean given(Vector3f change, Vector3f where) {
         if (touches == 0) return false;
         speed.sub(speedWas, change);
+        change.set(less(change.x, blows.x / mass), less(change.y, blows.y / mass), less(change.z, blows.z / mass));
+        blows.zero();
         touched.div(touches, where).add(x0, y0, z0);
         touches = 0;
         return true;
     }
 
+    private static float less(float a, float b) {
+        return a * b <= 0 ? 0 : Math.copySign(Math.min(Math.abs(a), Math.abs(b)), a);
+    }
+
     /** Reads its blocks if that is still to be done and sets the body where its owner has it; false: nothing solid in it. */
     boolean ready() {
         if (cells == null) read();
+        else if (changed) weigh();
         turn.transform(at.set(mid).mul(scale)).add(corner);
         return mass > 0;
     }
@@ -128,6 +141,7 @@ public final class Hull {
 
     /** Adds the blocks of it that touch a block of a piece with its middle at {@code p}, which is changed. */
     void near(Vector3f p, IntSet out) {
+        if (at.distanceSquared(p) > (radius + 1.5f) * (radius + 1.5f)) return;
         in(p);
         float r = .75f / scale;
         for (int k = 0; k < 7; k++) {
@@ -138,7 +152,7 @@ public final class Hull {
 
     private static final int[] SX = {0, 1, -1, 0, 0, 0, 0}, SY = {0, 0, 0, 1, -1, 0, 0}, SZ = {0, 0, 0, 0, 0, 1, -1};
 
-    /** The load on one of its blocks, in weights as the support law counts: what bears less is broken. */
+    /** The load on one of its blocks, in weights as the support law counts: what bears less is broken. Its body and weight are made anew before the next tick. */
     boolean press(int cell, double load) {
         touches++;
         int x = cell % w, y = cell / w / d, z = cell / w % d;
@@ -153,9 +167,9 @@ public final class Hull {
         return true;
     }
 
-    /** After a tick that broke something. */
-    void broke() {
-        if (changed && !broken.isEmpty()) weigh();
+    /** A piece of this weight changed its speed by {@code (x, y, z)} on it. */
+    void struck(float weight, float x, float y, float z) {
+        blows.sub(weight * x, weight * y, weight * z);
     }
 
     // read and written by the physics, which lives in a class loader and so in a package of its own

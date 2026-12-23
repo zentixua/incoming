@@ -17,6 +17,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.state.BlockState;
@@ -162,19 +163,27 @@ public final class BlockWriter {
 
     private static final int HEARD = 8;
 
-    /** Breaks these blocks of a craft without an explosion: contents and drops fall out as when a block loses its hold. Asks as {@link #on} does. */
-    public List<BlockPos> brokenOn(UUID craft, List<BlockPos> at) {
+    /**
+     * Breaks these blocks of a craft without an explosion: contents and drops fall out as when a block loses its hold. Asks as {@link #on} does; a place where
+     * another block stands than in the window the law decided by is left. The drops of one call are put together.
+     */
+    public List<BlockPos> brokenOn(UUID craft, BlockWindow decided, List<BlockPos> at) {
         List<BlockPos> done = new ArrayList<>();
+        List<Drop> drops = new ArrayList<>();
+        boolean falls = level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS);
         for (BlockPos p : on(craft, at)) {
             BlockState was = level.getBlockState(p);
-            if (was.isAir()) continue;
-            Block.dropResources(was, level, p, level.getBlockEntity(p), null, ItemStack.EMPTY);
+            if (was.isAir() || !was.is(decided.at(p.getX(), p.getY(), p.getZ()).getBlock())) continue;
+            Pois.knownAround(level, p, was);
+            List<ItemStack> out = falls ? Block.getDrops(was, level, p, level.getBlockEntity(p)) : List.of();
             if (!level.setBlock(p, was.getFluidState().createLegacyBlock(), Block.UPDATE_ALL)) continue;
+            for (ItemStack s : out) drop(drops, s, there(p));
             // the sound and bits of a few are enough for all of them
             if (done.size() < HEARD) level.levelEvent(LevelEvent.PARTICLES_DESTROY_BLOCK, p, Block.getId(was));
             Shots.changedAround(level, p);
             done.add(p);
         }
+        for (Drop d : drops) Block.popResource(level, d.at, d.stack);
         return done;
     }
 

@@ -142,6 +142,7 @@ public final class Track {
             w.number(p.id);
             w.number(p.size());
             cells(w, p);
+            w.number(Math.round(p.drag * Shown.DRAGS));
             f.write(w);
         }
         w.put(END);
@@ -230,6 +231,8 @@ public final class Track {
         f.turn.set(p.bornTurn);
         f.speed.set(p.bornSpeed);
         f.spin.set(p.bornSpin);
+        f.drag = p.drag;
+        w.number(Math.round(p.drag * Shown.DRAGS));
         f.write(w);
         seen.put(p.id, f);
     }
