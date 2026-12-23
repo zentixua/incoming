@@ -672,8 +672,6 @@ public final class Warheads {
         private final UUID owner;
         private final GroundMaterial mat;
         private final BlastArea area;
-        /** The charge at a craft, by our own staged explosion; empty: the charge goes by the libraries ({@link #tick}). */
-        private final List<StagedExplosion> main;
         private final Cause cause;
         /** The face the warhead stands on or in; null: it hangs in the air. */
         @Nullable
@@ -688,9 +686,6 @@ public final class Warheads {
             this.pos = pos;
             WeaponSpec spec = weapon.spec();
             double held = chargeReach(spec.charge(), spec.fuelAtImpact());
-            // Craft nearby: vanilla-ray craft explosion reads farther ({@code StagedExplosion.crafts}).
-            float craft = StagedExplosion.craftPower(level, pos, spec.charge());
-            if (craft > 0) held = Math.max(held, StagedExplosion.craftReach(craft));
             this.area = BlastArea.hold(level, pos, held, impact);
             try {
                 this.direct = direct;
@@ -723,9 +718,6 @@ public final class Warheads {
                 StrikeClouds.send(level, pos, reach,
                         new S2C.Blast(kind, pos, mat.ordinal(), (float) pos.y, seed, Optional.ofNullable(direct).map(Entity::getUUID), weapon.id(), axis,
                                 true, support, show, StrikeClouds.around(level, pos)), StrikeClouds.surface(level, pos));
-                // Warhead bursts at impact face: breaches slab over void (SlabBreach); craft
-                // hull is not world obstacle.
-                main = onCraft && spec.charge() > 0 ? List.of(charge(level, area, pos, spec.charge(), SlabBreach.Placement.NONE, axis, direct, owner)) : List.of();
                 this.holed = holed;
                 this.face = support.orElse(null);
                 area.struckBy(direct);
@@ -754,15 +746,11 @@ public final class Warheads {
 
         /** The charge went off (a claim handler did not cancel it). */
         private boolean happened() {
-            return onCraft ? !main.isEmpty() && main.getFirst().happened() : shot.happened();
+            return shot.happened();
         }
 
         @Override
         public boolean tick(ServerLevel level) {
-            if (onCraft) {
-                if (!main.isEmpty()) aftermath(level);
-                return false;
-            }
             if (!(weapon.spec().charge() > 0)) return false;
             if (!shot.over(level)) return true;
             if (!happened()) return false;
@@ -774,7 +762,7 @@ public final class Warheads {
 
         @Override
         public void stopping(ServerLevel level) {
-            if (!onCraft && weapon.spec().charge() > 0) shot.now(level);
+            if (weapon.spec().charge() > 0) shot.now(level);
         }
 
         /** The charge as the explosions library takes it: on the face it struck, after what the body punched through. */
@@ -783,7 +771,8 @@ public final class Warheads {
             // the picture and the sound of a strike are our own ({@link S2C.Blast})
             double kg = weapon.spec().charge();
             // in the hole its own body has punched it is open on both sides
-            if (face == null || holed.contains(BlockPos.containing(pos))) return Detonation.of(pos, kg, cause).flying(axis, holed).by(direct, by).unseen();
+            Vec3 there = inPlots ? Craft.toWorld(level, pos) : pos;
+            if (face == null || holed.contains(BlockPos.containing(pos))) return Detonation.of(there, kg, cause).flying(axis, holed).by(direct, by).unseen();
             Vec3 in = face.normal();
             // it goes off on contact: a nose a part of a block in is still a charge on the face, a hair outside it
             Vec3 at = face.lift() > 0 ? pos.subtract(in.scale(face.lift() + SKIN)) : pos;
@@ -793,20 +782,19 @@ public final class Warheads {
         /** What follows the charge and is ours: fuel, wreck parts, fragments. */
         private void aftermath(ServerLevel level) {
             if (weapon.spec().fuelAtImpact() > 0 && !onCraft && area.rules().fire()) {
-                Craters.ignite(level, area, main, this::happened, pos, weapon.spec().fuelAtImpact(), cause);
+                Craters.ignite(level, area, List.of(), this::happened, pos, weapon.spec().fuelAtImpact(), cause);
                 // the rest runs into the crater and burns there
                 FuelPool pool = weapon.spec().pool();
                 if (!mat.isWater()) Consequences.of(cause).heat(level, new Heat.Fall(Heat.Fuel.LIQUID, FUEL_BURNS * pool.cells() * pool.seconds(), pos,
                         Math.sqrt(pool.cells() / Math.PI)), cause);
             }
-            unit(level, area, main, ImpactCost.Kind.DEBRIS, "Debris",
+            unit(level, area, List.of(), ImpactCost.Kind.DEBRIS, "Debris",
                     l -> !happened() ? 0 : DebrisSpawner.blast(l, weapon, pos, mat, onCraft, area.rules(), owner));
             FragmentModel fragments = FragmentModel.of(weapon.spec());
             // In Sable plot grid, rays would hit craft blocks: fragments do not break craft.
-            if (fragments != null && !inPlots) FragmentStrike.queue(level, area, main, this::happened, fragments, pos, axis, seed, direct, owner,
+            if (fragments != null && !inPlots) FragmentStrike.queue(level, area, List.of(), this::happened, fragments, pos, axis, seed, direct, owner,
                     area.rules().shatterGlass(), area.rules().blockDamage());
             // elsewhere the explosions library breaks the windows its wave reaches
-            if (onCraft && area.rules().shatterGlass()) Shatter.queue(level, area, main, pos, Shatter.Wave.of(pos, weapon.spec().charge()));
         }
 
         @Override

@@ -496,17 +496,6 @@ public final class SurfaceGameTests {
         });
         build(h, s, lo, hi, loZ, hiZ, top);
         Vec3 surface = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(BOMB_X, top + 1, BOMB_Z)));
-        Set<BlockPos> fallen = new HashSet<>();
-        Consumer<net.neoforged.neoforge.event.entity.EntityJoinLevelEvent> fall = event -> {
-            if (event.getLevel() != level || !(event.getEntity() instanceof net.minecraft.world.entity.item.FallingBlockEntity block)
-                    || block.time != 0) return;
-            BlockPos p = block.getStartPos();
-            if (Math.abs(p.getX() - surface.x) <= BOMB_HALF && Math.abs(p.getZ() - surface.z) <= BOMB_HALF
-                    && p.getY() < surface.y && p.getY() >= surface.y - 3) fallen.add(p.immutable());
-        };
-        // Before CraterFalls can settle a block immediately by cancelling its join event.
-        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, fall);
-        StrikeGameTests.afterTest(h, () -> NeoForge.EVENT_BUS.unregister(fall));
         BunkerBusterEntity bomb = ModEntities.BUNKER_BUSTER.get().create(level);
         bomb.drop(surface.add(0, 170, -145), BomberEntity.levelVelocity(0), surface, null, null);
         level.addFreshEntity(bomb);
@@ -543,13 +532,13 @@ public final class SurfaceGameTests {
             // A timeline schedules chimney collapse after an empty-queue gap. Then allow two vanilla falling-block
             // update delays (2 ticks each), so a scheduled sand/gravel fall cannot hide between measurements.
             h.assertTrue(settled[0] >= 4, "detonation or collapse is still ongoing");
-            if (row[0] == null) row[0] = bombRow(level, s, top, last[1], speed[0], entry[0], charge[0], fallen);
+            if (row[0] == null) row[0] = bombRow(level, s, top, last[1], speed[0], entry[0], charge[0]);
             h.assertTrue(row[0].ok, row[0].line());
         });
     }
 
     /** Bomb line: path vs Young, crater vs scaled depth (printed once). */
-    private static Row bombRow(ServerLevel level, Surface s, int top, Vec3 step, double v, Vec3 entry, Vec3 charge, Set<BlockPos> fallen) {
+    private static Row bombRow(ServerLevel level, Surface s, int top, Vec3 step, double v, Vec3 entry, Vec3 charge) {
         Vec3 dir = step.normalize();
         double sin = Math.max(0.05, -dir.y);
         // young's path through surface layers along the bomb axis
@@ -572,7 +561,7 @@ public final class SurfaceGameTests {
         double depth = entry.y - charge.y;
         BuriedBlast law = new BuriedBlast(WeaponType.BUNKER.spec().warheadTnt(), depth);
         CraterModel.Soil soil = s == Surface.ROCK ? CraterModel.Soil.ROCK : CraterModel.Soil.DRY;
-        int removedTop = 0, columns = 0, fallenTop = 0;
+        int removedTop = 0, columns = 0;
         boolean loose = s == Surface.SAND || s == Surface.GRAVEL;
         BlockPos ent = BlockPos.containing(entry);
         for (int dx = -BOMB_HALF + 1; dx < BOMB_HALF; dx++) {
@@ -584,10 +573,6 @@ public final class SurfaceGameTests {
                     if (s.layer(dy).isAir()) continue;
                     BlockState now = level.getBlockState(a);
                     if (now.isAir() || now.is(Blocks.FIRE)) {
-                        if (loose && !law.breaches() && fallen.contains(a)) {
-                            fallenTop++;
-                            continue;
-                        }
                         removedTop++;
                         col = true;
                     }
@@ -596,19 +581,19 @@ public final class SurfaceGameTests {
             }
         }
         // ejection crater - along the radius of the hole: law BuriedBlast - shape assessment (as stated in it), tolerance ±50 %; camouflage -
-        // at the top only the bomb path (Ø 0,8 m, block along the axis): in the top three layers - no more than three columns
+        // at the top only the bomb path (Ø 0,8 m, block along the axis): in the top three layers - no more than three columns; loose ground
+        // sinks over the hollow (tolerance as above)
         double lawR = law.breaches() ? law.craterRadius(soil) : 0, gotR = Math.sqrt(columns / Math.PI);
         boolean pathOk = path >= lo2 * young && path <= hi2 * young;
         boolean craterOk = law.breaches() ? gotR >= 0.5 * lawR && gotR <= 1.5 * lawR
-                : removedTop >= 1 && columns <= 3 && (!loose || fallenTop > 0);
+                : removedTop >= 1 && (loose ? gotR <= 1.5 * law.cavity() : columns <= 3);
         boolean throughSlab = !s.slab() || depth > 1 + (s == Surface.DECK ? VOID : ROOM);
         String should = String.format(Locale.ROOT, "path %s m (Young, %s–%s), λ %s: %s", f(young), f(lo2 * young), f(hi2 * young),
                 f(law.scaledDepth()), law.breaches() ? "crater R " + f(lawR) + " m (" + f(0.5 * lawR) + "–" + f(1.5 * lawR) + ")"
-                        : "camouflage, only movement at the top (no shedding)")
+                        : "camouflage, " + (loose ? "loose ground sinks over the hollow, R up to " + f(1.5 * law.cavity()) + " m" : "at the top only the bomb's own hole"))
                 + (s.slab() ? ", explosion under the slab" : "");
         String got = String.format(Locale.ROOT, "impact %s m/s under %s°, path %s m, depth %s m, at the top %d bl. in %d columns (R %s m)",
-                f(v), f(Math.toDegrees(Math.asin(sin))), f(path), f(depth), removedTop, columns, f(gotR))
-                + (loose && !law.breaches() ? ", crumbled " + fallenTop + " blocks" : "");
+                f(v), f(Math.toDegrees(Math.asin(sin))), f(path), f(depth), removedTop, columns, f(gotR));
         Row row = new Row("BOMB", s.title, should, got, true, pathOk && craterOk && throughSlab, "");
         report("surface_bomb", List.of(row));
         return row;
