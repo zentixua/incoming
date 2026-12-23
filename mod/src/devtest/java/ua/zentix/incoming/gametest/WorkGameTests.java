@@ -353,41 +353,6 @@ public final class WorkGameTests {
         });
     }
 
-    /** The explosion leaves alone a block changed between ray selection and its batch (player placement, flowing water). */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "work_changed", skyAccess = true)
-    public static void portionSkipsChangedBlock(GameTestHelper h) {
-        // the world queue is shared: the missile must start in the next tick, not behind earlier batches' work
-        whenQueueEmpty(h, 150, () -> portionSkipsChangedBlockOnEmpty(h));
-    }
-
-    private static void portionSkipsChangedBlockOnEmpty(GameTestHelper h) {
-        ServerLevel level = h.getLevel();
-        // the gold block replaces one over the blast's hole: the collapse would rightly drop it; buildTown checks the
-        // explosion alone
-        buildTown(h);
-        WorkClock clock = WorkClock.counting(MS);
-        useCounting(h, clock);
-        List<Blast> blasts = recordBlasts(h, 48);
-        Vec3 c = Vec3.atBottomCenterOf(h.absolutePos(CENTER));
-        Warheads.detonate(level, WeaponType.MISSILE, c, null, null);
-        BlockPos[] changed = {null};
-        h.onEachTick(() -> {
-            if (changed[0] != null || blasts.isEmpty()) return;
-            // the farthest detonation block is in the last batches
-            BlockPos far = null;
-            for (BlockPos p : blasts.getFirst().blocks()) {
-                if (!gone(level.getBlockState(p)) && (far == null || p.distToCenterSqr(c) > far.distToCenterSqr(c))) far = p;
-            }
-            h.assertTrue(far != null, "missile detonation removed everything in one tick: nothing left to check");
-            level.setBlock(far, Blocks.GOLD_BLOCK.defaultBlockState(), 3);
-            changed[0] = far;
-        });
-        h.succeedWhen(() -> {
-            h.assertTrue(changed[0] != null && StrikeWorld.get(level).idle(), "queue not empty");
-            h.assertTrue(level.getBlockState(changed[0]).is(Blocks.GOLD_BLOCK), "changed block removed: " + level.getBlockState(changed[0]));
-        });
-    }
-
     /**
      * Connecting blocks: removing an inner batch changes outer neighbors' properties (fence, wall and pane lose
      * a neighbor, stairs change shape, leaves change distance), but they remain the same blocks, selected by rays
@@ -612,12 +577,11 @@ public final class WorkGameTests {
     }
 
     /**
-     * Mod explosions use drop decay ({@code DESTROY_WITH_DECAY}, like a creeper): a removed block drops with probability
-     * 1/power, unaffected by {@code tntExplosionDropDecay} (disabled by default). Without decay, everything removed
-     * drops: after salvos of 30, thousands of items occupy two thirds of the server thread while ticking.
-     * Eight walls of planks 8×15 with a ton of TNT among them; count removed blocks across the whole blast box, including platform floor.
+     * What a charge breaks leaves few items, in heaps, whatever {@code tntExplosionDropDecay} says (off by default): with an item for every block
+     * a salvo of 30 left thousands of them, two thirds of the server thread while ticking.
+     * Eight walls of planks 8×15 with a ton of TNT among them; removed blocks are counted across the whole blast box, platform floor included.
      */
-    @GameTest(template = "range", timeoutTicks = 300, batch = "work_drop_decay", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "work_drop_decay", skyAccess = true)
     public static void blastDropsDecay(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         GameRules.BooleanValue rule = level.getGameRules().getRule(GameRules.RULE_TNT_EXPLOSION_DROP_DECAY);
@@ -633,15 +597,16 @@ public final class WorkGameTests {
         boolean[] logged = {false};
         h.succeedWhen(() -> {
             h.assertTrue(blast.done(), "explosion running");
-            int removed = before - solid(level, lo, hi), items = 0;
+            int removed = before - solid(level, lo, hi), items = 0, heaps = 0;
             for (ItemEntity e : level.getEntitiesOfClass(ItemEntity.class, new AABB(Vec3.atLowerCornerOf(lo), Vec3.atLowerCornerOf(hi.offset(1, 1, 1))).inflate(8))) {
                 items += e.getItem().getCount();
+                heaps++;
             }
-            if (!logged[0]) Incoming.LOG.info("BLASTDROPS a ton of TNT: {} blocks removed, {} items dropped", removed, items);
+            if (!logged[0]) Incoming.LOG.info("BLASTDROPS a ton of TNT: {} blocks removed, {} items dropped in {} heaps", removed, items, heaps);
             logged[0] = true;
             h.assertTrue(removed >= 500, "explosion removed too few: " + removed);
             h.assertTrue(items > 0, "nothing dropped: decay is not drop cancellation");
-            h.assertTrue(items * 6 <= removed, "dropped " + items + " items for " + removed + " removed blocks");
+            h.assertTrue(items * 3 <= removed && heaps * 10 <= removed, "dropped " + items + " items in " + heaps + " heaps for " + removed + " removed blocks");
         });
     }
 

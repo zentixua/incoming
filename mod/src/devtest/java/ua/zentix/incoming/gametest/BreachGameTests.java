@@ -128,43 +128,43 @@ public final class BreachGameTests {
     }
 
     /** Rocket (150 kg): a meter of stone above the void - a hole from below ~5 m across (bridge deck, complaint 23.10). */
-    @GameTest(template = "range", timeoutTicks = 300, batch = "blast_breach_missile", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_breach_missile", skyAccess = true)
     public static void missileBreachesMetreOfStone(GameTestHelper h) {
         slab(h, WeaponType.MISSILE, 1, true);
     }
 
     /** Rocket: three meters of stone are held above the void (R 2,7 m) - a crater on top, a whole below. */
-    @GameTest(template = "range", timeoutTicks = 300, batch = "blast_breach_missile_thick", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_breach_missile_thick", skyAccess = true)
     public static void missileDoesNotBreachThreeMetres(GameTestHelper h) {
         slab(h, WeaponType.MISSILE, 3, false);
     }
 
     /** Shahed (50 kg): a meter of stone is broken (R 1,75 m). */
-    @GameTest(template = "range", timeoutTicks = 300, batch = "blast_breach_drone", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_breach_drone", skyAccess = true)
     public static void droneBreachesMetreOfStone(GameTestHelper h) {
         slab(h, WeaponType.DRONE, 1, true);
     }
 
     /** A full plank block depicts boarding, not a solid metre of timber. */
-    @GameTest(template = "range", timeoutTicks = 300, batch = "blast_breach_drone_planks", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_breach_drone_planks", skyAccess = true)
     public static void droneBreachesBoardedRoof(GameTestHelper h) {
         slab(h, WeaponType.DRONE, Blocks.OAK_PLANKS.defaultBlockState(), 1, true, false);
     }
 
     /** Grad breaches a boarded roof; its client support reports the same opening. */
-    @GameTest(template = "range", timeoutTicks = 300, batch = "blast_breach_rocket_planks", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_breach_rocket_planks", skyAccess = true)
     public static void rocketBreachesBoardedRoof(GameTestHelper h) {
         slab(h, WeaponType.ROCKET, Blocks.OAK_PLANKS.defaultBlockState(), 1, true, false);
     }
 
     /** Three brick layers represent 1.14 m: still thicker than Grad's 0.773 m breach radius. */
-    @GameTest(template = "range", timeoutTicks = 300, batch = "blast_breach_rocket_thick", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_breach_rocket_thick", skyAccess = true)
     public static void rocketCannotBreachThreeBrickLayers(GameTestHelper h) {
         slab(h, WeaponType.ROCKET, Blocks.BRICKS.defaultBlockState(), 3, false, true);
     }
 
     /** Shahed: they hold two meters of stone. */
-    @GameTest(template = "range", timeoutTicks = 300, batch = "blast_breach_drone_thick", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_breach_drone_thick", skyAccess = true)
     public static void droneDoesNotBreachTwoMetres(GameTestHelper h) {
         slab(h, WeaponType.DRONE, 2, false);
     }

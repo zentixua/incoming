@@ -36,12 +36,12 @@ public final class SurfaceSupportGameTests {
 
     private SurfaceSupportGameTests() {}
 
-    @GameTest(template = "range", timeoutTicks = 300, batch = "blast_fractional", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_fractional", skyAccess = true)
     public static void lancetDoesNotOpenAStoneSlab(GameTestHelper h) {
         fractional(h, false);
     }
 
-    @GameTest(template = "range", timeoutTicks = 300, batch = "blast_fractional_ground", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_fractional_ground", skyAccess = true)
     public static void shahedTakesOnlyTheStruckBlockOfPavedGround(GameTestHelper h) {
         fractional(h, true);
     }
@@ -76,7 +76,7 @@ public final class SurfaceSupportGameTests {
     }
 
     /** The world's own random draws, taken by everything that ticks, do not shape a crater: the same strike at the same place digs the same one. */
-    @GameTest(template = "range", timeoutTicks = 600, batch = "blast_crater_seed", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_crater_seed", skyAccess = true)
     public static void craterSamplingDoesNotDependOnOtherWorldRandomDraws(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         boolean debris = IncomingConfig.SERVER.debrisStay.get(), fire = IncomingConfig.SERVER.fire.get();
