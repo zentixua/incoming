@@ -47,7 +47,7 @@ A change of a type changes this section in the same PR. SI units everywhere, pla
 - `Running`: the one list of running events: state to those near, late joiners included, each with its age; `send` for what moves every tick, `newcomers` for what a late joiner then gets.
 - `WorkBudget`: one per server, sized by the mod that has a setting for it; a part registers a lane: a simple worker, or one with a queue (`UnitQueue`), its own `WorkClock` and an early window before the worlds tick; `background` for laws on a shot.
 - `Shock`: the law of the wave in air (peak, impulse, phase, arrival, reflection), used by blast, destruction, hearing and the nuke.
-- `Scene`: the only `Matter` of the client (`host`: Incoming lends its engine; without it the scene runs a plain one), `add` a source, `dust` of a block, `lamps`, `flash`, `shake`, `sound` with its delay by distance, `add(Body)` for a moving solid.
+- `Scene`: the only `Matter` of the client (`host`: Incoming lends its engine; without it the scene runs a plain one), `add` a source, `dust` of a block, `lamps` (they light smoke, and blocks through the game's own light engine), `paint` for flames before glass and smoke, `flash`, `shake`, `sound` with its delay by distance, `add(Body)` for a moving solid.
 - Still to be moved from Incoming, each with its type: `Air` (wind, density, sound), `Clocks`, `Craft` (a place on a craft to the world and back; until then the writer must not be given places of a craft), light and notices to far-terrain mods.
 
 ## Calls between parts
