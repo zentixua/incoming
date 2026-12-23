@@ -225,7 +225,7 @@
     },
     "substation": {
       "asks": "Oil of a substation without power: a thin black column from the flame on, leaning and widening with the wind for as long as it burns.",
-      "setup": ["scenery grass", "air standard real", "server setblock 0 65 0 incoming:substation", "server incoming grid blackout 0 65 0 16"],
+      "setup": ["scenery grass", "air standard real", "server incoming grid restore", "server setblock 0 65 0 incoming:substation", "later 0.5 server incoming grid blackout 0 65 0 16"],
       "effect": "blast drone 1",
       "views": {
         "side": {"core": true, "cam": "45 1.6 0 8", "at": [5, 15, 30, 60]}

@@ -87,6 +87,7 @@ import java.util.Locale;
  *       once) the server fills this box with the block ({@code minecraft:} id, {@code air} to break or dig), so a wall falls, a pit
  *       opens or a door closes while the smoke is there; blocks from the point, y 0 the first above the ground; several may
  *       be armed; {@code later off} disarms them and puts the replaced blocks back;</li>
+ *   <li>{@code later <s> server <command>} — the same for a server command: what {@code clear} would put out (a substation's oil);</li>
  *   <li>{@code trace <s>} — every frame for that many seconds of the clock, a {@code SANDBOX trace} log line: the view's
  *       yaw, the pall's rung and histories, its last GPU time and each cloud's volume slot ({@code trace 0} stops);</li>
  *   <li>{@code zoom <k>} — zoom ×k (1–256; 1 — no zoom): the field of view k times narrower (tangent of the half-angle), as in Ok Zoomer, —
@@ -328,6 +329,10 @@ record SandboxCommand(Verb verb, List<String> args) {
                 if (args.size() > 2 && number(2) < number(1)) throw new IllegalArgumentException("turn end >= its start");
             }
             case LATER -> {
+                if (args.size() > 2 && args.get(1).equals("server")) {
+                    if (number(0) < 0) throw new IllegalArgumentException("later <effect second ≥ 0> server <command>");
+                    break;
+                }
                 need(1, 8);
                 if (args.getFirst().equals("off")) {
                     need(1, 1);

@@ -213,7 +213,7 @@ final class Sandbox {
     private String rejoin;
     private double rejoinAt;
     private int rejoinDone = -1;
-    /** {@code later}: a box of blocks the server sets at an effect second; done — the effect it already ran for. */
+    /** {@code later}: a box of blocks the server sets, or its command, at an effect second; done — the effect it already ran for. */
     private static final class Later {
         SandboxCommand c;
         int done;
@@ -2065,6 +2065,10 @@ final class Sandbox {
     }
 
     private void later(SandboxCommand c) {
+        if (c.args().get(1).equals("server")) {
+            server(String.join(" ", c.args().subList(2, c.args().size())));
+            return;
+        }
         BlockPos s = BlockPos.containing(site.x, GROUND + 1, site.z);
         BlockPos a = s.offset((int) c.number(1), (int) c.number(2), (int) c.number(3)), b = s.offset((int) c.number(4), (int) c.number(5), (int) c.number(6));
         onServer(false, server -> {

@@ -69,8 +69,9 @@ class SandboxCommandTest {
         assertFalse(SandboxCommand.parse("later 20 10 1 -4 10 3 -2 air").effect());
         assertFalse(SandboxCommand.parse("later now 6 -6 -2 11 -1 2 air").effect());
         SandboxCommand.parse("later off");
+        SandboxCommand.parse("later 0.5 server incoming grid blackout 0 65 0 16");
         SandboxCommand.parse("later 5 10 1 -1 10 1 -1 oak_door[facing=west,half=lower]");
-        for (String bad : List.of("later", "later 5", "later -1 0 0 0 1 1 1 air", "later 5 3 0 0 1 1 1 air", "later 5 0 0 0 0.5 1 1 air",
+        for (String bad : List.of("later", "later 5", "later 5 server", "later -1 server say x", "later -1 0 0 0 1 1 1 air", "later 5 3 0 0 1 1 1 air", "later 5 0 0 0 0.5 1 1 air",
                 "later 5 -30 0 -30 30 5 30 air", "later 5 0 0 90 1 1 91 air", "later 5 0 0 0 1 1 1 air;stop", "later off 1"))
             assertThrows(IllegalArgumentException.class, () -> SandboxCommand.parse(bad), bad);
         assertEquals("sand", SandboxCommand.parse("real missile on sand").on());
