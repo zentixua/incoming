@@ -18,6 +18,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import ua.zentix.fire.Fires;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.nuclear.model.BlastDamage;
@@ -383,15 +384,15 @@ public final class BlastGameTests {
             h.assertTrue(StrikeWorld.get(level).impacts().isEmpty(), "hit queue is not empty");
             int canopy = 0;
             for (BlockPos p : crown) {
-                if (level.getBlockState(p.above()).getBlock() instanceof BaseFireBlock) canopy++;
-                if (level.getBlockState(p.below()).getBlock() instanceof BaseFireBlock) canopy++;
+                if (Fires.burns(level, p)) canopy++;
             }
             Set<BlockPos> fuelCells = new HashSet<>();
             for (BlockPos p : FuelFires.get(level).cells()) if (Vec3.atCenterOf(p).distanceTo(at) < 24) fuelCells.add(p);
             int fires = 0, thin = 0, solid = 0, floor = 0, plant = 0, fuel = 0;
             double far = 0;
             for (BlockPos p : BlockPos.betweenClosed(h.absolutePos(CENTER.offset(-24, -1, -24)), h.absolutePos(CENTER.offset(24, 6, 24)))) {
-                if (!(level.getBlockState(p).getBlock() instanceof BaseFireBlock)) continue;
+                boolean flame = level.getBlockState(p).getBlock() instanceof BaseFireBlock;
+                if (!flame && !Fires.burns(level, p)) continue;
                 // fire fuel crater - on the floor at the impact, on its cells: it should stand on the ground
                 if (fuelCells.contains(p)) {
                     fuel++;
@@ -401,22 +402,14 @@ public final class BlastGameTests {
                 }
                 fires++;
                 far = Math.max(far, Vec3.atCenterOf(p).distanceTo(at));
-                boolean byThin = false, bySolid = false;
-                for (Direction d : Direction.values()) {
-                    BlockState n = level.getBlockState(p.relative(d));
-                    if (n.is(Blocks.OAK_LEAVES) || n.is(Blocks.HAY_BLOCK)) byThin = true;
-                    else if (n.is(Blocks.OAK_LOG)) bySolid = true;
-                }
-                // fire in place of the plant - the plant itself burns; otherwise, a fire on a hard floor that does not burn itself (sand,
-                //  stone, turf) is a fire “on the ground” next to the fuel
-                BlockPos below = p.below();
-                BlockState under = level.getBlockState(below);
+                BlockState burning = level.getBlockState(p);
+                // the fuel itself burns; a flame of its own beside it stands on ground that does not burn
                 if (plants.contains(p)) plant++;
-                else if (under.isFaceSturdy(level, below, Direction.UP) && !under.isFlammable(level, below, Direction.UP)) floor++;
-                else if (byThin) thin++;
-                else if (bySolid) solid++;
+                else if (flame) floor++;
+                else if (burning.is(Blocks.OAK_LEAVES) || burning.is(Blocks.HAY_BLOCK)) thin++;
+                // the log at the crater stands in burning fuel
+                else if (burning.is(Blocks.OAK_LOG)) solid += Vec3.atCenterOf(p).distanceTo(at) > 2 ? 1 : 0;
                 else floor++;
-
             }
             String got = String.format(Locale.ROOT, "%s: fire ball %d (for a thin %d, plants %d, for logs %d, on an empty floor %d) up to %.1f m (ball %.1f m), in the crown on %d m - %d, fuel cells %d (law %d)",
                     weapon, fires, thin, plant, solid, floor, far, r, crownY, canopy, fuel, spec.pool().cells());
@@ -477,16 +470,9 @@ public final class BlastGameTests {
         return placed;
     }
 
-    /** How many fire cells do the {@code fuel} blocks have (along the edge). */
+    /** How many of the {@code fuel} blocks burn. */
     private static int firesAt(ServerLevel level, List<BlockPos> fuel) {
-        Set<BlockPos> fires = new HashSet<>();
-        for (BlockPos p : fuel) {
-            for (Direction d : Direction.values()) {
-                BlockPos q = p.relative(d);
-                if (level.getBlockState(q).getBlock() instanceof BaseFireBlock) fires.add(q);
-            }
-        }
-        return fires.size();
+        return (int) fuel.stream().filter(p -> Fires.burns(level, p)).count();
     }
 
     /**

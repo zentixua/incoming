@@ -14,6 +14,8 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
+import ua.zentix.base.api.Cause;
+import ua.zentix.fire.Fires;
 import ua.zentix.incoming.claim.BlockGate;
 import ua.zentix.incoming.nuclear.model.CraterModel;
 import ua.zentix.incoming.nuclear.model.FuelFireball;
@@ -116,18 +118,16 @@ final class Craters {
      * heat less than a millimeter. Crater fuel ({@link FuelFireball#POOL_SHARE}) burns on blocks where it settles
      * ({@link FuelFires}); wood it flows to ignites by game rules.
      * <p>
-     * Fire on fuel itself ({@link #light}): shapeless plants (grass/flowers) burn in place; solid fuel has flame
-     * in adjacent air if vanilla fire attaches to it (above its top or without solid floor), rather than standing
-     * on nearby stone/sand. At Shahed impact, one fifth dry grass and three quarters foliage ignite, less toward
+     * The fuel block itself burns ({@link Fires}), never the stone or sand beside it. At Shahed impact, one fifth dry grass and three quarters foliage ignite, less toward
      * edge; missile almost all grass/leaves inside, leaves also at 1.5 radii (quarter) and canopy above ball;
      * fabric rarely ({@code FuelFireballTest}). Queue traversal ({@link Ignition}) after {@code after} explosions
      * if explosion {@code happened}. The caller holds the strike's {@code world.fire} ({@link BlastArea#rules}); none with
      * {@code doFireTick} off ({@link ua.zentix.incoming.strike.StrikeRules#fireBurnsOut}).
      */
-    static void ignite(ServerLevel level, BlastArea area, List<StagedExplosion> after, BooleanSupplier happened, Vec3 pos, double fuelKg) {
-        // the ball lights ordinary game fire: with doFireTick off it would stand forever
+    static void ignite(ServerLevel level, BlastArea area, List<StagedExplosion> after, BooleanSupplier happened, Vec3 pos, double fuelKg, Cause cause) {
+        // with doFireTick off nothing is lit
         if (FuelFireball.ballKg(fuelKg) <= 0 || !ua.zentix.incoming.strike.StrikeRules.fireBurnsOut(level)) return;
-        StrikeWorld.get(level).impacts().add(level, new Ignition(area.retain(), after, happened, pos, FuelFireball.ballKg(fuelKg)));
+        StrikeWorld.get(level).impacts().add(level, new Ignition(area.retain(), after, happened, pos, FuelFireball.ballKg(fuelKg), cause));
     }
 
     /**
@@ -141,6 +141,7 @@ final class Craters {
         private final BooleanSupplier happened;
         private final Vec3 pos;
         private final double ballKg;
+        private final Cause cause;
         /** Ball path calculated in first work unit when world wind matches visible ball. */
         private FuelFireball.Sweep ball;
         /** Air-cell exposure calculated once on traversal insertion. */
@@ -157,12 +158,13 @@ final class Craters {
         private final Long2IntOpenHashMap tops = new Long2IntOpenHashMap();
         private int cells;
 
-        Ignition(BlastArea area, List<StagedExplosion> after, BooleanSupplier happened, Vec3 pos, double ballKg) {
+        Ignition(BlastArea area, List<StagedExplosion> after, BooleanSupplier happened, Vec3 pos, double ballKg, Cause cause) {
             this.area = area;
             this.after = after;
             this.happened = happened;
             this.pos = pos;
             this.ballKg = ballKg;
+            this.cause = cause;
         }
 
         @Override
@@ -226,7 +228,7 @@ final class Craters {
                             double share = Warheads.soaked(level, n) ? 0 : PulseIgnition.share(q, fuel(level, n, s, dir.getOpposite()));
                             burns.put(key, share > 0 && level.random.nextDouble() < share);
                         }
-                        if (burns.get(key) && !lit.contains(key) && light(level, area.claims(), p, here, n.immutable(), s, dir)) lit.add(key);
+                        if (burns.get(key) && lit.add(key) && area.claims().allows(level, n.immutable())) Fires.light(level, n.immutable(), cause);
                     }
                     if (seen.add(n.asLong())) {
                         if (n.getY() > startY && n.getY() > ceiling(level, n.getX(), n.getZ())) continue;
@@ -287,22 +289,6 @@ final class Craters {
             return PulseIgnition.Fuel.SOLID;
         }
         return s.getFireSpreadSpeed(level, at, face) >= THIN_SPREAD ? PulseIgnition.Fuel.GRASS : PulseIgnition.Fuel.SOLID;
-    }
-
-    /**
-     * Fire on {@code fuel} ({@code s}) whose face meets fireball air {@code air} ({@code here}) from {@code dir}:
-     * no collision shape means fire in place (vanilla also burns it this way); otherwise fire in air cell only if
-     * attached to fuel beneath or with no floor (wall fire). No fire over stone, sand, rails beside fuel: vanilla
-     * fire with solid floor renders on floor and would burn sand. Returns whether placed.
-     */
-    private static boolean light(ServerLevel level, BlockGate gate, BlockPos air, BlockState here, BlockPos fuel, BlockState s, Direction dir) {
-        // Shapeless plant (grass, flowers, crops, sugar cane): vanilla-style fire in place.
-        if (s.getCollisionShape(level, fuel).isEmpty() && s.getFluidState().isEmpty()) return gate.allows(level, fuel) && Warheads.igniteIn(level, fuel);
-        if (!here.isAir()) return false;
-        BlockPos below = air.below();
-        if (dir != Direction.DOWN && level.getBlockState(below).isFaceSturdy(level, below, Direction.UP)) return false;
-        BlockPos at = air.immutable();
-        return gate.allows(level, at) && Warheads.igniteAt(level, at);
     }
 
     private static boolean passes(ServerLevel level, BlockPos p, BlockState s) {

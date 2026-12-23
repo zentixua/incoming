@@ -29,6 +29,8 @@ import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Craft;
+import ua.zentix.fire.Fires;
+import ua.zentix.incoming.warhead.StrikeWiring;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.api.ClaimQuery;
 import ua.zentix.incoming.claim.Claims;
@@ -326,24 +328,18 @@ public class DebrisEntity extends Entity {
     }
 
     /**
-     * Burning part landed: fire at its place only where it touches fuel and the world's fire burns out (doFireTick), with fire
-     * allowed by the strike's rules and the claim where it lands; on stone and ground it burns out by itself.
+     * Burning part landed: the fuel it touches catches, with fire allowed by the strike's rules, the world (doFireTick) and the
+     * claim there; on stone and ground it burns out by itself.
      */
     private void ignite(ServerLevel level, BlockPos pos) {
-        if (!rules.fire() || !StrikeRules.fireBurnsOut(level) || !touchesFuel(level, pos) || !level.getBlockState(pos).isAir()) return;
-        BlockState fire = net.minecraft.world.level.block.BaseFireBlock.getState(level, pos);
-        if (!fire.canSurvive(level, pos)) return;
-        if (!Claims.allows(level, new ClaimQuery(level, this, ModDamageTypes.source(level, ModDamageTypes.DEBRIS, this, null), position()), pos)) return;
-        level.setBlock(pos, fire, 3);
-    }
-
-    /** Fuel nearby: fire here will keep burning rather than go out by itself. */
-    private static boolean touchesFuel(ServerLevel level, BlockPos pos) {
+        if (!rules.fire() || !StrikeRules.fireBurnsOut(level)) return;
         for (Direction d : DIRECTIONS) {
             BlockPos n = pos.relative(d);
-            if (level.getBlockState(n).isFlammable(level, n, d.getOpposite())) return true;
+            if (!level.getBlockState(n).isFlammable(level, n, d.getOpposite())) continue;
+            if (!Claims.allows(level, new ClaimQuery(level, this, ModDamageTypes.source(level, ModDamageTypes.DEBRIS, this, null), position()), n)) continue;
+            Fires.light(level, n, StrikeWiring.cause(rules, owner, getType()));
+            return;
         }
-        return false;
     }
 
     /** A kept wreck is written to its chunk; flying debris and block pieces never are ({@link ModEntities#DEBRIS}). */

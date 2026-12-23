@@ -105,6 +105,7 @@ public final class Incoming {
         // advancements and statistics (progress.Progress): no legacy ids to alias
         Progress.register(modBus);
 
+        ua.zentix.incoming.warhead.StrikeWiring.register();
         NeoForge.EVENT_BUS.addListener(IncomingCommand::register);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.util.SignalEdge::onLevelTick);
         NeoForge.EVENT_BUS.addListener(Progress::onReleased);

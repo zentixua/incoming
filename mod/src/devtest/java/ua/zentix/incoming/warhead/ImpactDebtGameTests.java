@@ -56,7 +56,7 @@ public final class ImpactDebtGameTests {
         for (int y = 0; y < 5; y++) for (int z = 0; z < 5; z++) level.setBlock(wall.offset(0, y, z), Blocks.OAK_PLANKS.defaultBlockState(), 2);
         Vec3 oldAt = Vec3.atCenterOf(h.absolutePos(new BlockPos(32, 28, 32)));
         BlastArea oldArea = BlastArea.hold(level, oldAt, 14);
-        Tracked ignition = new Tracked(new Craters.Ignition(oldArea.retain(), List.of(), () -> true, oldAt, 300));
+        Tracked ignition = new Tracked(new Craters.Ignition(oldArea.retain(), List.of(), () -> true, oldAt, 300, StrikeWiring.cause(oldArea.rules(), null, null)));
         Tracked shatter = new Tracked(new Shatter(oldArea.retain(), List.of(), oldAt,
                 new Shatter.Box(ModTags.SHATTERS, h.absolutePos(new BlockPos(16, 11, 16)), h.absolutePos(new BlockPos(47, 11, 47)))));
         oldArea.release(level);

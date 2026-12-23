@@ -13,6 +13,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import ua.zentix.fire.Fires;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.entity.DebrisEntity;
@@ -93,15 +94,9 @@ public final class FireTickGameTests {
         Warheads.detonate(level, weapon, at, null, null);
         h.succeedWhen(() -> {
             h.assertTrue(StrikeWorld.get(level).idle(), "the strike is not over");
-            Set<BlockPos> cells = new HashSet<>(FuelFires.get(level).cells());
             Set<BlockPos> fires = new HashSet<>();
-            for (BlockPos p : fuel) {
-                for (Direction d : Direction.values()) {
-                    BlockPos q = p.relative(d);
-                    if (!cells.contains(q) && level.getBlockState(q).getBlock() instanceof BaseFireBlock) fires.add(q.immutable());
-                }
-            }
-            String got = "doFireTick off, frozen-fire override " + frozenLit + ": ball radius " + r + " m, fires beside the leaves (not fuel cells) "
+            for (BlockPos p : fuel) if (Fires.burns(level, p)) fires.add(p);
+            String got = "doFireTick off, frozen-fire override " + frozenLit + ": ball radius " + r + " m, leaves on fire "
                     + fires.size();
             Incoming.LOG.info("FIRETICK {}", got);
             if (frozenLit) h.assertTrue(fires.size() >= 4, got);
@@ -146,7 +141,7 @@ public final class FireTickGameTests {
         StrikeGameTests.afterTest(h, debris::discard);
         h.succeedWhen(() -> {
             h.assertTrue(debris.isRemoved() || debris.lying(), "the debris has not landed");
-            boolean fire = level.getBlockState(spot).getBlock() instanceof BaseFireBlock;
+            boolean fire = Fires.burns(level, hay);
             String got = "doFireTick off, frozen-fire override " + frozenLit + ": burning debris beside hay left fire " + fire;
             Incoming.LOG.info("FIRETICK {}", got);
             h.assertTrue(fire == frozenLit, got);

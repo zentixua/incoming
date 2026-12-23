@@ -729,8 +729,7 @@ public final class Warheads {
                 this.face = support.orElse(null);
                 area.struckBy(direct);
                 StrikeRules may = area.rules();
-                this.cause = new Cause(UUID.randomUUID(), ORIGIN, owner, direct == null ? null : direct.getType(),
-                        new WorldRules(may.blockDamage(), may.shatterGlass(), may.fire(), may.debrisStay(), may.collapse()));
+                this.cause = StrikeWiring.cause(may, owner, direct == null ? null : direct.getType());
                 StrikeWorld.get(level).live().put(cause.event(), new StrikeWorld.Live(may, area::show));
             } catch (RuntimeException e) {
                 // a failed setup releases its own holder; jobs it already queued keep theirs (the round's impact work ends with the last)
@@ -804,7 +803,7 @@ public final class Warheads {
         /** What follows the charge and is ours: fuel, wreck parts, fragments. */
         private void aftermath(ServerLevel level) {
             if (weapon.spec().fuelAtImpact() > 0 && !onCraft && area.rules().fire()) {
-                Craters.ignite(level, area, main, this::happened, pos, weapon.spec().fuelAtImpact());
+                Craters.ignite(level, area, main, this::happened, pos, weapon.spec().fuelAtImpact(), cause);
                 // Crater fuel after crater: settles on bottom, burns as block fire while available.
                 unit(level, area, main, ImpactCost.Kind.GROUND, "Fuel fire", l -> {
                     if (!happened()) return 0;

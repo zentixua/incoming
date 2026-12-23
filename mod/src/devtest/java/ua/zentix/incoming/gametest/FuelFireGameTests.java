@@ -125,7 +125,8 @@ public final class FuelFireGameTests {
             int n = cells(level, at).size();
             most[0] = Math.max(most[0], n);
             long t = level.getGameTime();
-            if (t < born + Math.round(16 * law.seconds()) && t > born + 40) {
+            // it runs into the crater once the last block has left it: some ticks more on a server that does not wait for the clock
+            if (t < born + Math.round(16 * law.seconds()) && (!ever.isEmpty() || t > born + 100)) {
                 h.assertTrue(n == law.cells(), String.format(Locale.ROOT, "%s: at %.0f s, %d of %d cells are burning", weapon, (t - born) / 20.0, n, law.cells()));
             }
             if (n == 0 && !ever.isEmpty() && out[0] == Long.MIN_VALUE) out[0] = t;
