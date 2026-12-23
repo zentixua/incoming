@@ -28,6 +28,11 @@ final class Firsts {
         met.add(program); now.add(program); return true;
     }
 
+    /** Frames of the rehearsal without a new program after which none is waited for: one that some state of the world never asks for may hold no event. */
+    private static final int STUCK = 200;
+
+    boolean stuck() { return frames - all > STUCK; }
+
     boolean met(String program) { return met.contains(program); }
 
     /** A frame of the rehearsal begins; {@code last}: how long the game's frame before it was, ms. */

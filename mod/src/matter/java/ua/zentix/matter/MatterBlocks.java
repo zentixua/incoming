@@ -96,6 +96,9 @@ public interface MatterBlocks {
     /** Names the bricks filled before that would now be filled otherwise: read since, or their blocks changed. Each once; those left when {@code enough} says so come the next time. */
     default void reread(Place to, java.util.function.BooleanSupplier enough) {}
 
+    /** What {@link #fill} last gave for the brick is what its blocks are now: no change of them waits to be read. */
+    default boolean current(int level, int bx, int by, int bz) { return true; }
+
     /** The engine keeps the brick no longer. */
     default void release(int level, int bx, int by, int bz) {}
 

@@ -65,7 +65,7 @@ final class MatterGl {
 
     private static int empty(int format, int x, int y, int z) {
         int t = texture(GL11C.glGenTextures(), format, (long) x * y * z); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, t);
-        GL42C.glTexStorage3D(GL12C.GL_TEXTURE_3D, 1, format, x, y, z); clear(t, format, x, y, z); return t;
+        GL42C.glTexStorage3D(GL12C.GL_TEXTURE_3D, 1, format, x, y, z); wipe(t, format, x, y, z); return t;
     }
 
     /** Everything at once, what a constructor that failed half way left included. */
@@ -173,8 +173,8 @@ final class MatterGl {
         return t;
     }
 
-    /** A new texture holds whatever was in its memory, not-a-numbers included. */
-    private static void clear(int t, int format, int x, int y, int z) {
+    /** Fills a volume with nothing: a new one holds whatever was in its memory, not-a-numbers included. */
+    static void wipe(int t, int format, int x, int y, int z) {
         boolean whole = format == GL30C.GL_R16UI;
         var can = org.lwjgl.opengl.GL.getCapabilities();
         if (can.glClearTexImage != 0) {
@@ -182,6 +182,7 @@ final class MatterGl {
                     whole ? GL11C.GL_UNSIGNED_SHORT : format == R32F ? GL11C.GL_FLOAT : GL11C.GL_UNSIGNED_BYTE, (java.nio.ByteBuffer) null);
             return;
         }
+        GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, t);
         java.nio.ByteBuffer none = org.lwjgl.system.MemoryUtil.memCalloc(x * y, 4);
         GL11C.glPixelStorei(GL11C.GL_UNPACK_ALIGNMENT, 1);
         for (int k = 0; k < z; k++)

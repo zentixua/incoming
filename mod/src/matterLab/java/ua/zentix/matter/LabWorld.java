@@ -4,7 +4,7 @@ import ua.zentix.matter.source.Dust;
 
 import java.nio.ByteBuffer;
 
-/** A box of whole blocks on flat ground for the lab: the engine's coordinates are block coordinates. */
+/** A box of whole blocks on flat ground for the lab: the engine's coordinates are block coordinates. After {@link #changed} the engine reads the blocks anew. */
 final class LabWorld implements MatterBlocks {
     final int x0, z0, nx, ny, nz, floor;
     final byte[] block;
@@ -60,8 +60,27 @@ final class LabWorld implements MatterBlocks {
     @Override
     public boolean solid(int level, int bx, int by, int bz) { return (by + 1) * MatterGrid.UP[level] * 16 <= floor; }
 
-    private final ua.zentix.matter.blocks.LabCells cells = new ua.zentix.matter.blocks.LabCells(this::full);
+    private ua.zentix.matter.blocks.LabCells cells = new ua.zentix.matter.blocks.LabCells(this::full);
+    private final java.util.Set<java.util.List<Integer>> asked = new java.util.LinkedHashSet<>();
+    /** Steps until the blocks changed last are read; below 0: they are. */
+    private int waits = -1;
+
+    /** Blocks were set; the engine meets them {@code steps} steps later, as the game's do some frames after. */
+    void changed(int steps) { waits = steps; }
 
     @Override
-    public boolean fill(int level, int bx, int by, int bz, ByteBuffer out) { if (hills != null) { GameBlocks.estimate(level, bx, by, bz, hills, null, out); return true; } out.put(0, cells.brick(level, bx, by, bz)); return true; }
+    public void reread(Place to, java.util.function.BooleanSupplier enough) {
+        if (waits < 0 || waits-- > 0) return;
+        var was = cells; cells = new ua.zentix.matter.blocks.LabCells(this::full);
+        for (var b : java.util.List.copyOf(asked)) if (!java.util.Arrays.equals(was.brick(b.get(0), b.get(1), b.get(2), b.get(3)), cells.brick(b.get(0), b.get(1), b.get(2), b.get(3)))) to.brick(b.get(0), b.get(1), b.get(2), b.get(3));
+    }
+
+    @Override
+    public boolean current(int level, int bx, int by, int bz) { return waits < 0; }
+
+    @Override
+    public void release(int level, int bx, int by, int bz) { asked.remove(java.util.List.of(level, bx, by, bz)); }
+
+    @Override
+    public boolean fill(int level, int bx, int by, int bz, ByteBuffer out) { if (hills != null) { GameBlocks.estimate(level, bx, by, bz, hills, null, out); return true; } asked.add(java.util.List.of(level, bx, by, bz)); out.put(0, cells.brick(level, bx, by, bz)); return true; }
 }

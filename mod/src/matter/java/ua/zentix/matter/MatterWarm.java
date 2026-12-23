@@ -19,6 +19,7 @@ import ua.zentix.matter.source.Unevenness;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -66,11 +67,25 @@ final class MatterWarm {
         if (level == null || level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null) { stop(); return; }
         MatterCalls.begin(); int program = GL11C.glGetInteger(GL20C.GL_CURRENT_PROGRAM); GlKeep keep = new GlKeep(); keep.clear();
         long began = System.nanoTime(); MatterGl.FIRSTS.begin(Minecraft.getInstance().getFrameTimeNs() / 1e6);
-        try { step(level, p, around); spent += System.nanoTime() - began; frames++; if (spent > MOST && all() || frames > PATIENCE) left = 0; } catch (RuntimeException | OutOfMemoryError x) {
+        try { step(level, p, around); spent += System.nanoTime() - began; frames++; if (spent > MOST && all() || frames > PATIENCE || !all() && MatterGl.FIRSTS.stuck()) left = 0; } catch (RuntimeException | OutOfMemoryError x) {
             Matter.LOG.warn("[matter] rehearsal given up", x); left = 0; if (engine == null) MatterGl.freeMemory();       // half an engine; there is no other
         } finally {
             if (left == 0) stop(); keep.restore(); GL20C.glUseProgram(program); MatterGl.FIRSTS.end((System.nanoTime() - began) / 1e6); if (left == 0) told();
             MatterCalls.mark("rehearsal"); MatterCalls.end(l -> Matter.LOG.info("[matter] rehearsal {}: {}", left, l)); if (left == 0) MatterCalls.clear(); }
+    }
+
+    /**
+     * Open air over even ground wherever the player stands: under the Nether's roof or deep in a mine the engine makes no brick, and hardly a program would run. The game's
+     * blocks are still read, for that code runs here first too; what they say is not used.
+     */
+    record Meadow(MatterBlocks of, float ground) implements MatterBlocks {
+        @Override public float height(float x, float z) { of.height(x, z); return ground; }
+        @Override public ua.zentix.matter.source.Dust kind(float x, float z) { of.kind(x, z); return Dust.EARTH; }
+        @Override public boolean full(int x, int y, int z) { of.full(x, y, z); return false; }
+        @Override public boolean solid(int level, int bx, int by, int bz) { of.solid(level, bx, by, bz); return false; }
+        @Override public boolean fill(int level, int bx, int by, int bz, ByteBuffer out) { of.fill(level, bx, by, bz, out); for (int i = 0; i < out.capacity(); i += 4) out.putInt(i, -1); return true; }
+        @Override public boolean ready(int level, int bx, int by, int bz, java.util.function.BooleanSupplier enough) { return of.ready(level, bx, by, bz, enough); }
+        @Override public void release(int level, int bx, int by, int bz) { of.release(level, bx, by, bz); }
     }
 
     /** Whether this is another frame than the last one asked in: a slow frame owes several ticks. */
@@ -94,7 +109,7 @@ final class MatterWarm {
     private static void step(ClientLevel level, BlockPos p, Surroundings around) {
         if (engine == null) {
             if (!MatterEngine.stock(BRICKS, 2)) return;
-            left = STEPS; turn = 0; blocks = new GameBlocks(false); engine = new MatterEngine(BRICKS, blocks); screen = new MatterPicture.Screen(32, 18);
+            left = STEPS; turn = 0; blocks = new GameBlocks(false); engine = new MatterEngine(BRICKS, new Meadow(blocks, p.getY())); screen = new MatterPicture.Screen(32, 18);
             distance = MatterGl.texture(GL11C.glGenTextures(), GL30C.GL_R32F, 32 * 18); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, distance); GL42C.glTexStorage2D(GL11C.GL_TEXTURE_2D, 1, GL30C.GL_R32F, 32, 18);
             // everything 100 m away
             int bound = GL11C.glGetInteger(GL30C.GL_DRAW_FRAMEBUFFER_BINDING), frame = GL30C.glGenFramebuffers(); GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, frame);
@@ -109,6 +124,9 @@ final class MatterWarm {
         if (turn > 0) draw(ex, ey, ez);
         light = true; if (turn % STEPS == 0) engine.wave(new Front(new double[]{1, 60}, new double[]{0, 2}, new double[]{1, 1}, new double[]{2, 2}, List.of(Dust.EARTH), new double[][]{{.3, .3}}, new double[][]{{.1, .1}}, new double[][]{{0, 0}}, new double[2], 1), ex, ez, 0, 1);
         Amounts a = Amounts.matter(5, 10, 2, 0).plus(Amounts.heat(2e5)).plus(Amounts.push(0, 40, 0));
+        // a slab falls through it every other step: the programs with a body are others than those without
+        Solid.Pose at = new Solid.Pose(); at.x = ex; at.y = ey + 3; at.z = ez; at.vy = -4; at.wx = 1; at.when = engine.end() + STEP;
+        engine.solids((turn & 2) == 0 ? new ArrayList<>() : new ArrayList<>(List.of(new Bodies.Held(Solid.box(3, 1, 3), at))));
         engine.begin(STEP, List.of(new Release(ex, ey + 2, ez, Shape.ball(0, 0, 0, 2), a, .5f, turn, Dust.EARTH, false)));
         for (int i = 0; i < 8; i++) { blocks.walls(ex + i, ey + 1, ez); blocks.open(ex + i, ey + 1, ez, ex + i, ey + 20 + turn, ez + 30); }
         blocks.read(); share = 0; prepare(); turn++; if (left > 1 || all()) left--;

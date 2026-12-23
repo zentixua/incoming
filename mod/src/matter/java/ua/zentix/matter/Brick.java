@@ -25,6 +25,8 @@ final class Brick {
     java.nio.ByteBuffer cells;
     /** A shut face has air on both sides, or some cell's air is apart: the picture has walls to ask about. */
     boolean walls;
+    /** A moving body is drawn into it ({@link Bodies}). */
+    boolean body;
     /** Height, engine metres, over which every cell and face of it and its apron is wholly open air. */
     float clear = Float.POSITIVE_INFINITY;
     /** Its blocks were read ({@link MatterGrid#read}) and leave no air in it, nor in a finer brick there: it need not be kept. */
@@ -35,10 +37,12 @@ final class Brick {
         near[13] = this;
     }
 
+    int flags() { return (walls ? 1 : 0) | (body ? 2 : 0); }
+
     void write(int[] out, int at, int bx, int by, int bz) {
         Arrays.fill(out, at, at + MatterGrid.WORDS, 0);
         out[at] = x; out[at + 1] = y; out[at + 2] = z; out[at + 3] = level;
-        out[at + 4] = bx; out[at + 5] = by; out[at + 6] = bz; out[at + 7] = walls ? 1 : 0;
+        out[at + 4] = bx; out[at + 5] = by; out[at + 6] = bz; out[at + 7] = flags();
         out[at + 8] = parent == null ? -1 : parent.slot;
         out[at + 9] = octant; out[at + 10] = kids;
         for (int i = 0; i < 8; i++) out[at + 12 + i] = child[i] == null ? -1 : child[i].slot;
