@@ -119,6 +119,8 @@ neoForge {
             gameDirectory = project.file('run/server')
             systemProperty 'lab.bench', System.getenv('LAB_BENCH') ?: '0'
             systemProperty 'lab.hits', System.getenv('LAB_HITS') ?: '0'
+            systemProperty 'lab.builds', System.getenv('LAB_BUILDS') ?: ''
+            systemProperty 'lab.build', System.getenv('LAB_BUILD') ?: ''
             programArgument '--nogui'
         }
         partsClient {
@@ -163,6 +165,14 @@ tasks.register('partsTestMods', Sync) {
 tasks.matching { it.name == 'runPartsTest' }.configureEach { dependsOn 'partsTestMods' }
 // a new world each time, as in mod/build.gradle
 tasks.matching { it.name == 'runPartsTest' }.configureEach { doFirst { project.delete(project.file('run/gametest/world')) } }
+// the bench builds near the bottom of the world: in an ordinary one that is inside rock, where a charge never reaches the house
+tasks.matching { it.name == 'runPartsServer' }.configureEach {
+    doFirst {
+        project.delete(project.file('run/server/world'))
+        project.file('run/server').mkdirs()
+        project.file('run/server/server.properties').text = 'level-type=minecraft\\:flat\ngenerate-structures=false\nspawn-monsters=false\nspawn-animals=false\nmax-tick-time=-1\n'
+    }
+}
 
 // Pictures of the fire (CC0, tools/bake_fx), the rumble and the credits of all recordings (tools/build_sounds.py) have one home, Incoming's assets.
 tasks.named('processSceneResources') {

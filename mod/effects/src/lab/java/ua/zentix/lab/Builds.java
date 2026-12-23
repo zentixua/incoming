@@ -69,7 +69,7 @@ record Builds(int charges, double lasts) implements LabScene {
         else Detonation.of(at.getLocation(), KG, House.cause()).on(at.getDirection().getOpposite(), 0).flying(new Vec3(0, 0, 1), List.of()).fuel(FUEL).go(l, a -> done.run());
     }
 
-    private static Path chosen() {
+    static Path chosen() {
         return all().stream().filter(f -> ONE.isEmpty() || f.getFileName().toString().equals(ONE + ".nbt")).findFirst().orElseThrow(() -> new IllegalStateException("no building " + ONE + " in LAB_BUILDS=" + FOLDER));
     }
 
@@ -87,6 +87,13 @@ record Builds(int charges, double lasts) implements LabScene {
 
     @Override
     public Vec3 eye() {
+        // the sandbox puts the eye in its place before it builds
+        if (size.equals(Vec3i.ZERO)) try {
+            var of = NbtIo.readCompressed(chosen(), NbtAccounter.unlimitedHeap()).getList("size", Tag.TAG_INT);
+            size = new Vec3i(of.getInt(0), of.getInt(1), of.getInt(2));
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
         double far = Math.max(30, Math.max(size.getX(), size.getY()) * .9);
         return new Vec3(size.getX() / 2. - far * .6, size.getY() * .35 + 3, -far);
     }

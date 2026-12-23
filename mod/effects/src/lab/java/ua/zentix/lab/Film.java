@@ -52,6 +52,7 @@ public final class Film {
     private volatile boolean filming, built;
     private boolean opened;
     private int ticks, frame, told;
+    private int settled;
     private long clock, drawn, worst;
     private int most;
     private Process ffmpeg;
@@ -107,7 +108,10 @@ public final class Film {
             scene.build(l, o);
             built = true;
         });
-        if (ticks < 160 || !built || !mc.levelRenderer.hasRenderedAllSections()) return;
+        if (ticks < 160 || !built || !round(mc)) return;
+        // the game looks for what is seen when the eye moves, and here it stands still: land that came after its last look would stay a hole
+        if (settled++ % 20 == 0) mc.levelRenderer.needsUpdate();
+        if (settled < 60 || !mc.levelRenderer.hasRenderedAllSections()) return;
         try {
             new File("film").mkdirs();
             var t = mc.getMainRenderTarget();
@@ -120,6 +124,14 @@ public final class Film {
         clock = Util.getNanos();
         Util.timeSource = () -> clock;
         filming = true;
+    }
+
+    /** Whether the land round the eye has come. */
+    private static boolean round(Minecraft mc) {
+        var at = mc.player.chunkPosition();
+        int far = mc.options.getEffectiveRenderDistance() - 1;
+        for (int x = -far; x <= far; x++) for (int z = -far; z <= far; z++) if (x * x + z * z <= far * far && !mc.level.getChunkSource().hasChunk(at.x + x, at.z + z)) return false;
+        return true;
     }
 
     private void before(RenderFrameEvent.Pre e) {

@@ -99,7 +99,7 @@ public final class Events {
         final long born;
         final Set<UUID> told = new HashSet<>();
         S state;
-        @Nullable Supplier<S> newcomers;
+        @Nullable Supplier<@Nullable S> newcomers;
         boolean fresh = true, changed, over;
 
         Event(ServerLevel level, Running.Type<S> type, Cause cause, Vec3 at, double reach, long born, S state) {
@@ -116,7 +116,7 @@ public final class Events {
         @Override public Cause cause() { return cause; }
         @Override public Vec3 at() { return at; }
         @Override public S state() { return state; }
-        @Override public void newcomers(Supplier<S> now) { newcomers = now; }
+        @Override public void newcomers(Supplier<@Nullable S> now) { newcomers = now; }
         @Override public boolean live() { return !over; }
         @Override public void end() { over = true; }
 
@@ -155,13 +155,19 @@ public final class Events {
 
     private static <S> void tell(ServerLevel level, Event<S> e) {
         Set<UUID> here = new HashSet<>();
+        boolean later = false;
         for (ServerPlayer p : level.players()) {
             here.add(p.getUUID());
             boolean told = e.told.contains(p.getUUID());
             double dx = p.getX() - e.at.x, dz = p.getZ() - e.at.z, far = told ? e.reach * LEAVES : e.reach;
             boolean near = !e.over && dx * dx + dz * dz <= far * far;
             if (near && !told) {
-                PacketDistributor.sendToPlayer(p, new Began(e.id, e.type, e.cause, e.at, level.getGameTime() - e.born, e.newcomers == null ? e.state : e.newcomers.get()));
+                S now = e.newcomers == null ? e.state : e.newcomers.get();
+                if (now == null) {
+                    later = true;
+                    continue;
+                }
+                PacketDistributor.sendToPlayer(p, new Began(e.id, e.type, e.cause, e.at, level.getGameTime() - e.born, now));
                 e.told.add(p.getUUID());
             } else if (near && e.changed) PacketDistributor.sendToPlayer(p, new Changed(e.id, e.type, e.state));
             else if (!near && told) {
@@ -171,7 +177,8 @@ public final class Events {
         }
         // who went to another world has lost it with the old one
         e.told.retainAll(here);
-        e.fresh = e.changed = false;
+        e.fresh = later;
+        e.changed = false;
     }
 
     // ---- client ----

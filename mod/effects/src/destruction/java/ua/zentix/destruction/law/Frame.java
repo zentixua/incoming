@@ -62,6 +62,11 @@ public final class Frame {
     private final boolean[] on;
     private final double[] u, r, p, ap, dg, s, lo, piv;
     private boolean changed;
+    /** The load is being worked out: rounds made, the seconds it took so far, how far off it is and the whole load; pushes that came meanwhile wait for the next one. */
+    private boolean solving;
+    private int round;
+    private double waited, off, all;
+    private final double[] felt;
     private final int[][] levels;
 
     /**
@@ -241,6 +246,7 @@ public final class Frame {
         torn = new boolean[n];
         left = new double[n];
         push = new double[n];
+        felt = new double[n];
         rests = new double[n];
         askew = new double[n];
         up = new int[n];
@@ -483,8 +489,11 @@ public final class Frame {
 
     private void take(int i) {
         here[i] = false;
+        // a load half worked out is of another building now
+        changed |= solving;
+        solving = false;
         grid[id(x[i], y[i], z[i])] = -1;
-        push[i] = 0;
+        push[i] = felt[i] = 0;
         for (int k = first[i]; k < first[i + 1]; k++) {
             int e = bonds[k];
             if (!on[e]) continue;
@@ -558,7 +567,7 @@ public final class Frame {
 
     /** Nothing will change until something new happens. */
     public boolean quiet() {
-        return !changed;
+        return !changed && !solving;
     }
 
     /** Something happened to the block or beside it. */
@@ -578,10 +587,43 @@ public final class Frame {
     /** {@code dt} seconds: bonds give and break, balance is checked, what lost its way to the ground is let go. False: nothing to do. */
     public boolean step(double dt) {
         if (!changed) return false;
-        changed = false;
-        double[] tip = balance(false);
-        release(tip);
+        begin();
         solve(150, 1e-4);
+        give(dt);
+        return true;
+    }
+
+    /**
+     * The same in portions, for who must not wait: a large building's load takes several calls of at most {@code work} blocks times rounds, and its bonds give when
+     * it is known. What happens meanwhile is seen by the next load; if it changed the building, this one starts again from where it came to.
+     */
+    public boolean step(double dt, long work) {
+        if (!solving) {
+            if (!changed) return false;
+            begin();
+            load();
+            solving = true;
+        }
+        waited += dt;
+        if (!rounds((int) Math.max(8, work / Math.max(1, n)), 150, 1e-4)) return true;
+        solving = false;
+        double took = waited;
+        waited = 0;
+        give(took);
+        return true;
+    }
+
+    private void begin() {
+        changed = false;
+        release(balance(false));
+        for (int i = 0; i < n; i++) {
+            felt[i] = Math.max(felt[i], push[i]);
+            push[i] = 0;
+        }
+    }
+
+    /** The load is known: what it is too much for gives, breaks, is let go. */
+    private void give(double dt) {
         boolean over = false, pushed = false;
         int from = crushed.size();
         for (int e = 0; e < m; e++) if (on[e]) {
@@ -605,14 +647,13 @@ public final class Frame {
             if (here[crushed.get(k)]) take(crushed.get(k));
             else crushed.remove(k);
         }
-        for (int i = 0; i < n; i++) if (push[i] > 0) {
-            push[i] = 0;
+        for (int i = 0; i < n; i++) if (felt[i] > 0) {
+            felt[i] = 0;
             pushed = true;
         }
         release(null);
         // a load taken off again must be solved once more
         changed |= over | pushed;
-        return true;
     }
 
     private int flood(int[] q, int t, boolean[] seen) {
@@ -654,6 +695,13 @@ public final class Frame {
     // ---- load: conjugate gradients, columns solved exactly as the preconditioner ----
 
     private void solve(int most, double fine) {
+        load();
+        rounds(most, most, fine);
+    }
+
+    /** What stands and what it carries now. */
+    private void load() {
+        round = 0;
         Arrays.fill(dg, 0);
         for (int i = 0; i < n; i++) if (here[i] && fixed[i]) dg[i] = 3 * stuff[i].hold().stiffUp();
         for (int e = 0; e < m; e++) if (on[e]) {
@@ -668,13 +716,14 @@ public final class Frame {
             if (piv[i] < 1e-9 * Math.max(1e-9, dg[i])) piv[i] = Math.max(1e-9, dg[i]);
         }
         times(u, ap);
-        double rz = 0, all = 0;
+        double rz = 0;
+        all = 0;
         for (int i = 0; i < n; i++) {
             if (!here[i] || dg[i] <= 0) {
                 u[i] = r[i] = 0;
                 continue;
             }
-            double f = stuff[i].hold().weight() + push[i] + rests[i];
+            double f = stuff[i].hold().weight() + felt[i] + rests[i];
             all += f * f / dg[i];
             r[i] = f - ap[i];
         }
@@ -683,7 +732,17 @@ public final class Frame {
             p[i] = s[i];
             rz += r[i] * s[i];
         }
-        for (int c = 0; c < most && rz > fine * all; c++) {
+        off = rz;
+    }
+
+    /** At most {@code now} rounds of {@code most}. True: the load is known. */
+    private boolean rounds(int now, int most, double fine) {
+        double rz = off;
+        for (; round < most && rz > fine * all; round++) {
+            if (now-- == 0) {
+                off = rz;
+                return false;
+            }
             times(p, ap);
             double pa = 0;
             for (int i = 0; i < n; i++) pa += p[i] * ap[i];
@@ -699,6 +758,7 @@ public final class Frame {
             for (int i = 0; i < n; i++) p[i] = s[i] + be * p[i];
             rounds++;
         }
+        return true;
     }
 
     long rounds;
