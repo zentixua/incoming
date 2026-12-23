@@ -2,8 +2,8 @@
 #include vel
 #include page
 #include node
-// Light that reaches the nodes. LIGHT: depth of matter and blocks toward the sun, openness to the sky, the share of the
-// detail's second phase, light of the sunlit ground. GLOW: light of fires, flashes and lamps; w: size of the cells here, m, going over from
+// Light that reaches the nodes. LIGHT: depth of matter and blocks toward the sun, openness to the sky, how far the turn
+// to the detail's second phase is (0 to 1, and beyond), light of the sunlit ground. GLOW: light of fires, flashes and lamps; w: size of the cells here, m, going over from
 // one level's to the next's. FLOW: velocity,
 // and the densest matter around.
 #include rim
@@ -27,6 +27,7 @@ uniform float DAY;                                           // light of the ope
 uniform int LAMPS;                                           // 1: some shine there
 uniform vec3 EYE;
 uniform vec3 SUN;
+uniform vec2 LIFE;                  // turns of the detail's phases so far; how much of the second phase shows (Turns)
 uniform int TURN;                           // whose turn it is to look at the sky and the ground again, 0 to 3; -1: every node's
 #define LIVE 4
 #include live
@@ -129,7 +130,7 @@ void main() {
     for (int i = 0; i < 7; i++) { READ(1); if (texelFetch(A, tex(bi, ivec3(clamp(floor(c + SIDE[i]), -1., 16.))), 0).w > .3) { p = c + SIDE[i]; break; } }
     p = pos(bi, p);
     float sun = 20., sky = 0., low = 0.; vec3 glow = vec3(0);
-    float size = h.x;
+    float size = h.x * exp2(.25 * float(br[bi].grain));       // a brick that begins or ends has its parent's; on the nodes, or lumps would end at its faces
     vec4 over, by; if (RIM == 1 && m > 1e-6 && coarser(bi, c, over, by)) { sun = over.x; sky = over.y; low = over.w; glow = by.rgb; size = by.w; m = max(m, over.z); }
     else if (m > 1e-6 && (held < 0 || live[held].near == 0u)) {
         sun = depth(p, SUN, L, 5, 5, 1e9);
@@ -163,18 +164,14 @@ void main() {
         // Lamps with it: a fire of blocks is a lamp too, and its light held back but once would come twice
         float lit = max(glow.x, max(glow.y, glow.z)); if (lit > FIRELIT) glow *= pow(lit / FIRELIT, -.75);
     }
-    // stretched detail reads as fur: the phase the flow has pulled less is seen more
-    float late = abs(2. * fract(lives(pos(bi, c), 0, h.x)) - 1.), w[2] = float[2](1. - late, late);
-    for (int f = 0; f < 2; f++) {
-        mat3 j = mat3(1.);
-        for (int a = 0; a < 3; a++) {
-            ivec3 e = ivec3(0); e[a] = 1; ivec3 x = min(q + e, 9), y = max(q - e, 0); vec3 z;
-            if (f == 0) { z = texelFetch(C0, nodeTexel(bi, x), 0).xyz - texelFetch(C0, nodeTexel(bi, y), 0).xyz; } else { z = texelFetch(C1, nodeTexel(bi, x), 0).xyz - texelFetch(C1, nodeTexel(bi, y), 0).xyz; }
-            j[a] += z / (float(x[a] - y[a]) * 2. * h[a]);
-        }
-        float k = max((dot(j[0], j[0]) + dot(j[1], j[1]) + dot(j[2], j[2])) / 3., 1.); w[f] /= k * k; READ(6);
-    }
-    imageStore(LIGHT, nodeTexel(bi, q), vec4(sun, sky, w[1] / max(w[0] + w[1], 1e-6), low));
+    // each lump's own moment, by waves of six metres that go with the phase that leaves; march.csh takes the share from it at the frame's time. The same in every
+    // level up to cells of a metre, or a piece that goes to coarser cells would turn at once; there nodes cut the waves short, so they are given higher: as many
+    // lumps turn in any tenth of the time
+    vec3 y;
+    if (mod(LIFE.x, 2.) < .5) { y = texelFetch(C1, nodeTexel(bi, q), 0).xyz; } else { y = texelFetch(C0, nodeTexel(bi, q), 0).xyz; } READ(1);
+    float o = max(1., h.x), high = 1.1 + 2.9 * min(h.x * h.x, 1.); y = (pos(bi, c) + y) * 1.05 / o + LIFE.x * 1.7;
+    float turn = .5 + .5 * clamp(high * (1.1 * sin(y.x + 1.3 * sin(y.z * .8)) * sin(y.y * 1.1 + sin(y.x * .7)) + .66 * sin(y.z * 1.2 + 1.1 * sin(y.y * .9))), -1., 1.);
+    imageStore(LIGHT, nodeTexel(bi, q), vec4(sun, sky, (LIFE.y - SPREAD * turn) / (1. - SPREAD), low));
     imageStore(GLOW, nodeTexel(bi, q), vec4(glow, size));
     imageStore(FLOW, nodeTexel(bi, q), vec4(velAt(U, bi, c), m)); READ(3);
 #ifdef COUNT
