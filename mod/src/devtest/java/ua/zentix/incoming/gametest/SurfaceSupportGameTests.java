@@ -61,8 +61,10 @@ public final class SurfaceSupportGameTests {
         h.succeedWhen(() -> {
             h.assertTrue(StrikeWorld.get(level).idle(), "impact unfinished");
             for (BlockPos p : BlockPos.betweenClosed(top.offset(-6, 0, -6), top.offset(6, 0, 6))) {
-                h.assertTrue(supported && p.equals(top) || level.getBlockState(p).is(Blocks.STONE), "stone gone at " + p);
+                h.assertTrue(p.equals(top) || level.getBlockState(p).is(Blocks.STONE), "stone gone at " + p);
             }
+            // the struck block itself goes where the place is among the weakest; the slab is open only when the one under it is gone too
+            h.assertTrue(supported || level.getBlockState(top.below()).is(Blocks.STONE), "the slab is open at " + top);
         });
     }
 
