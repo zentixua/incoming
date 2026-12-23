@@ -22,8 +22,10 @@ public record Stuff(String name, Form form, double density, double thickness, do
     public enum Form {
         /** Nothing solid: air, water, fire. */
         VOID,
-        /** Hangs on or stands by itself: a torch, a flower, leaves. */
+        /** Hangs on or stands by itself: a torch, a flower, a fence. */
         LOOSE,
+        /** Crown of a tree: hangs on its own wood, holds nothing up and never ties one tree to the next. */
+        CROWN,
         /** Part of a plate held by what crosses it: walls, floors, roofs. */
         PLATE,
         /** A pane in its own frame: spans one block. */

@@ -36,7 +36,7 @@ public final class Stuffs {
     public static final Stuff DOOR = new Stuff("door", Form.PANE, 700, .04, 5e6, .1, .05, 1, Cut.POOR, false, 0, new Hold(.1, .3, .3, 4, .05, .05));
     public static final Stuff ROCK = plate("rock", 2600, 1, 2e6, 0, Cut.ROCK, true, new Hold(1.6, 8, 4, 90, 1.6, 1.4));
     public static final Stuff SOIL = plate("soil", 1700, 1, 3e4, 0, Cut.EARTH, true, new Hold(1.2, 2.2, .8, 30, .8, .5));
-    public static final Stuff LEAVES = loose("leaves", 6, 27e3, .5, .05);
+    public static final Stuff LEAVES = new Stuff("leaves", Form.CROWN, 6, 1, 27e3, .05, .02, .5, Cut.EARTH, false, 0, new Hold(.05, .02, .02, .1, .1, .1));
     /** Grass, flowers, crops: they bend and stay long after a wall has gone. */
     public static final Stuff PLANT = loose("plant", 1, 140e3, .1, 0);
     /** Torches, lanterns, pots, carpets. */

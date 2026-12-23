@@ -132,4 +132,39 @@ class FallTest {
             if (left < .2) assertTrue(fell > 40);
         }
     }
+
+    @Test
+    void hillsAndWoodsStayWhenACraterIsDug() {
+        Town t = Buildings.hills();
+        for (int[] at : new int[][]{{0, 0}, {14, 9}, {-20, 15}, {25, -25}, {8, -30}}) {
+            int top = Buildings.height(at[0], at[1]) + 1;
+            Removals r = Opening.contact(t, at[0] + .5, top, at[1] + .5, 0, -1, 0, 0, 450, 1, new Removals());
+            Fall f = go("hills, 450 kg at " + at[0] + " " + at[1], t, r);
+            int soil = 0;
+            for (int[] b : f.fell) if (t.at(b[0], b[1], b[2]).natural()) soil++;
+            assertTrue(soil < 40, "ground that fell in: " + soil);
+            for (int[] b : f.fell) if (t.at(b[0], b[1], b[2]) == Stuffs.LOG) assertTrue(Math.hypot(b[0] - at[0], b[2] - at[1]) < 10, "only trees by the hole");
+        }
+    }
+
+    @Test
+    void aFelledTreeFallsAlone() {
+        Town t = Buildings.hills();
+        int x = 0, z = 0, y = 0;
+        search:
+        for (x = 14; x < 30; x++) for (z = -8; z < 8; z++) if (t.at(x, y = Buildings.height(x, z) + 1, z) == Stuffs.LOG) break search;
+        Fall f = go("one trunk cut", t, box(t, x, y, z, x, y + 1, z));
+        assertTrue(f.fell.size() > 20 && f.fell.size() < 90, "one tree");
+    }
+
+    @Test
+    void aHouseOnASlopeLosesItsWallAndNotTheHill() {
+        Town t = new Town();
+        for (int x = -20; x < 30; x++) for (int z = -20; z < 30; z++) t.box(x, 0, z, x, Math.max(0, 6 + x / 3), z, Stuffs.SOIL);
+        t.box(0, 6, 0, 9, 13, 8, Stuff.AIR);
+        for (int x = 0; x < 10; x++) for (int z = 0; z < 9; z++) if (x == 0 || z == 0 || x == 9 || z == 8) t.box(x, Math.min(6, 7 + x / 3), z, x, 11, z, Stuffs.BRICK);
+        t.box(0, 12, 0, 9, 12, 8, Stuffs.CONCRETE);
+        Fall f = go("house in a slope, two walls", t, box(t, 0, 6, 0, 9, 10, 0));
+        for (int[] b : f.fell) assertTrue(!t.at(b[0], b[1], b[2]).natural() || b[1] > 5, "hill fell");
+    }
 }

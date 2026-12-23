@@ -46,4 +46,29 @@ public final class Buildings {
         for (int x : new int[]{0, 17, 35, 53, 69}) t.box(x, 0, 1, x + 1, 10, 5, Stuffs.MASONRY);
         return t;
     }
+
+    /** Hills of soil on rock with a cave under them and a wood on top, 80 × 80. */
+    public static Town hills() {
+        Town t = new Town();
+        t.ground = Stuffs.ROCK;
+        for (int x = -40; x < 40; x++) for (int z = -40; z < 40; z++) {
+            int top = height(x, z);
+            for (int y = 0; y <= top; y++) if (!cave(x, y, z)) t.set(x, y, z, y > top - 3 ? Stuffs.SOIL : Stuffs.ROCK);
+        }
+        for (int x = -36; x < 38; x += 4) for (int z = -36; z < 38; z += 4) {
+            int tx = x + (int) (Break.hash(x, 1, z) * 3), tz = z + (int) (Break.hash(x, 2, z) * 3), y = height(tx, tz) + 1, h = 5 + (int) (Break.hash(x, 3, z) * 3);
+            for (int i = -2; i <= 2; i++) for (int k = -2; k <= 2; k++) for (int j = h - 2; j <= h + 1; j++) if (Math.abs(i) + Math.abs(k) < (j > h - 1 ? 2 : 4) && t.at(tx + i, y + j, tz + k) == Stuff.AIR) t.set(tx + i, y + j, tz + k, Stuffs.LEAVES);
+            t.box(tx, y, tz, tx, y + h - 1, tz, Stuffs.LOG);
+        }
+        return t;
+    }
+
+    public static int height(int x, int z) {
+        return (int) (12 + 7 * Math.sin(x * .11) * Math.cos(z * .09) + 3 * Math.sin(x * .31 + z * .23));
+    }
+
+    private static boolean cave(int x, int y, int z) {
+        double a = x * .2, b = (y - 7) * .45, c = Math.sin(z * .15) * 2;
+        return (a - c) * (a - c) + b * b < 1.6;
+    }
 }

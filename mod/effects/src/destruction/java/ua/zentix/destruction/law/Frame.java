@@ -29,6 +29,8 @@ public final class Frame {
     private static final double SLENDER = 6.5;
     /** Blocks above a cut that are too low to topple. */
     private static final int LOW = 5;
+    /** How far a crown is followed from its wood, blocks: past its own rim, to see where the next tree begins. */
+    private static final int CROWN = 6;
     /** Most blocks looked at; a building larger than this is held where the look stopped. */
     public static final int MOST = 60_000;
 
@@ -61,12 +63,24 @@ public final class Frame {
         Stuff s = c.at(x, y, z);
         if (s.form() == Stuff.Form.FIRM) return true;
         if (!s.natural()) return false;
-        int under = 0;
-        for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
-            Stuff b = c.at(x + i, y - 1, z + j);
-            if (b.natural() || b.form() == Stuff.Form.FIRM) under++;
-        }
-        return under >= 7;
+        if (count(c, x, y - 1, z, 1) >= 7) return true;
+        // the edge of a slope or a cliff: deep under it, and broad; a wall of the same stone is narrow
+        for (int d = 1; d <= 4; d++) if (!earth(c.at(x, y - d, z))) return false;
+        return count(c, x, y - 1, z, 2) >= 11;
+    }
+
+    private static boolean earth(Stuff s) {
+        return s.natural() || s.form() == Stuff.Form.FIRM;
+    }
+
+    private static int count(Cells c, int x, int y, int z, int r) {
+        int n = 0;
+        for (int i = -r; i <= r; i++) for (int j = -r; j <= r; j++) if (earth(c.at(x + i, y, z + j))) n++;
+        return n;
+    }
+
+    private static boolean holds(Stuff s) {
+        return part(s) && s.form() != Stuff.Form.CROWN;
     }
 
     private static boolean part(Stuff s) {
@@ -94,6 +108,8 @@ public final class Frame {
         int w = x1 - x0 + 1, h = y1 - y0 + 1, d = z1 - z0 + 1;
         long[] seen = new long[(w * h * d >> 6) + 1];
         int[] q = new int[1024];
+        // steps through a crown since the last wood
+        byte[] leafy = new byte[1024];
         int t = 0;
         for (int i = 0; i < seeds; i++) for (int k = -1; k < 6; k++) {
             int cx = sx[i] + (k < 0 ? 0 : SIDE[k][0]) - x0, cy = sy[i] + (k < 0 ? 0 : SIDE[k][1]) - y0, cz = sz[i] + (k < 0 ? 0 : SIDE[k][2]) - z0;
@@ -101,21 +117,31 @@ public final class Frame {
             int id = cy + h * (cz + d * cx);
             if ((seen[id >> 6] >> id & 1) != 0 || !part(cells.at(cx + x0, cy + y0, cz + z0))) continue;
             seen[id >> 6] |= 1L << id;
-            if (t == q.length) q = Arrays.copyOf(q, t * 2);
+            if (t == q.length) {
+                q = Arrays.copyOf(q, t * 2);
+                leafy = Arrays.copyOf(leafy, t * 2);
+            }
             q[t++] = id;
         }
         for (int i = 0; i < t && t < MOST; i++) {
             int id = q[i], cy = id % h, cz = id / h % d, cx = id / h / d;
             // the ground is not looked into: it holds
             if (ground(cells, cx + x0, cy + y0, cz + z0)) continue;
-            for (int k = 0; k < 18; k++) {
+            boolean crown = cells.at(cx + x0, cy + y0, cz + z0).form() == Stuff.Form.CROWN;
+            if (crown && leafy[i] >= CROWN) continue;
+            for (int k = 0; k < (crown ? 6 : 18); k++) {
                 int[] o = k < 6 ? SIDE[k] : EDGE[k - 6];
                 int nx = cx + o[0], ny = cy + o[1], nz = cz + o[2];
                 if (nx < 0 || ny < 0 || nz < 0 || nx >= w || ny >= h || nz >= d) continue;
                 int j = ny + h * (nz + d * nx);
                 if ((seen[j >> 6] >> j & 1) != 0 || !part(cells.at(nx + x0, ny + y0, nz + z0))) continue;
+                if (crown && cells.at(nx + x0, ny + y0, nz + z0).form() != Stuff.Form.CROWN) continue;
                 seen[j >> 6] |= 1L << j;
-                if (t == q.length) q = Arrays.copyOf(q, t * 2);
+                if (t == q.length) {
+                    q = Arrays.copyOf(q, t * 2);
+                    leafy = Arrays.copyOf(leafy, t * 2);
+                }
+                leafy[t] = (byte) (crown ? leafy[i] + 1 : 0);
                 q[t++] = j;
             }
         }
@@ -166,20 +192,22 @@ public final class Frame {
             grid[id(x[i], y[i], z[i])] = i;
             fixed[i] = ground(cells, x[i], y[i], z[i]);
         }
-        // where the look stopped, the rest of the building goes on: held there
+        // where the look stopped, the rest of the building goes on: held there; a leaf is held by the wood of the next tree, not by its leaves
         for (int i = 0; i < n; i++) if (!fixed[i]) for (int[] o : SIDE) {
-            if (at(x[i] + o[0], y[i] + o[1], z[i] + o[2]) < 0 && part(cells.at(x[i] + o[0], y[i] + o[1], z[i] + o[2]))) {
+            if (at(x[i] + o[0], y[i] + o[1], z[i] + o[2]) < 0 && holds(cells.at(x[i] + o[0], y[i] + o[1], z[i] + o[2]))) {
                 fixed[i] = true;
                 break;
             }
         }
+        int[] tree = trees();
+        for (int i = 0; i < n; i++) if (tree[i] == OUTSIDE) fixed[i] = true;
         int[] ta = new int[n * 9], tb = new int[n * 9];
         byte[] tk = new byte[n * 9];
         int c = 0;
         for (int i = 0; i < n; i++) {
             for (int k = 0; k < 3; k++) {
                 int j = at(x[i] + SIDE[k][0], y[i] + SIDE[k][1], z[i] + SIDE[k][2]);
-                if (j < 0 || fixed[i] && fixed[j]) continue;
+                if (j < 0 || fixed[i] && fixed[j] || tree[i] != tree[j] && (tree[i] != 0 && tree[j] != 0)) continue;
                 ta[c] = i;
                 tb[c] = j;
                 if (k == 2) up[i] = c;
@@ -188,7 +216,7 @@ public final class Frame {
             for (int k = 0; k < 6; k++) {
                 int[] o = EDGE[k];
                 int j = at(x[i] + o[0], y[i] + o[1], z[i] + o[2]);
-                if (j < 0 || fixed[i] && fixed[j]) continue;
+                if (j < 0 || fixed[i] && fixed[j] || tree[i] != tree[j] && (tree[i] != 0 && tree[j] != 0)) continue;
                 boolean corner = o[0] != 0 && at(x[i] + o[0], y[i], z[i]) >= 0 || o[1] != 0 && at(x[i], y[i] + o[1], z[i]) >= 0 || o[2] != 0 && at(x[i], y[i], z[i] + o[2]) >= 0;
                 if (corner) continue;
                 ta[c] = i;
@@ -236,7 +264,8 @@ public final class Frame {
             if (kind[e] == 2) {
                 bears[e] = (Math.min(i.crush(), j.crush()) / 4 + STANDING * Math.max(0, f)) * k;
                 hangs[e] = (Math.min(i.pull(), j.pull()) + HANGING * Math.max(0, -f)) * k;
-            } else bears[e] = (Math.min(i.shear(), j.shear()) + HANGING * .6 * Math.abs(f) + RUBS * Math.min(above(a[e]), above(b[e]))) * k;
+            } else if (stuff[a[e]].form() == Stuff.Form.CROWN || stuff[b[e]].form() == Stuff.Form.CROWN) bears[e] = Math.min(i.shear(), j.shear()) + 1.2 * Math.abs(f);
+            else bears[e] = (Math.min(i.shear(), j.shear()) + HANGING * .6 * Math.abs(f) + RUBS * Math.min(above(a[e]), above(b[e]))) * k;
         }
         int most = 0, least = Integer.MAX_VALUE;
         for (int i = 0; i < n; i++) {
@@ -251,6 +280,54 @@ public final class Frame {
             many[i] = 0;
         }
         for (int i = 0; i < n; i++) levels[y[i] - least][many[y[i] - least]++] = i;
+    }
+
+    private static final int OUTSIDE = -1;
+
+    /**
+     * To which wood each block of a crown belongs, the nearest through leaves, so a felled tree does not hang on its neighbours: numbers
+     * from 1 for the wood of the look with its leaves, {@link #OUTSIDE} for leaves of a tree beyond it, 0 for all else.
+     */
+    private int[] trees() {
+        int[] tree = new int[n], q = new int[n];
+        int t = 0, trees = 0;
+        boolean[] crown = new boolean[n];
+        for (int i = 0; i < n; i++) crown[i] = stuff[i].form() == Stuff.Form.CROWN;
+        for (int i = 0; i < n; i++) if (crown[i]) for (int[] o : SIDE) {
+            int j = at(x[i] + o[0], y[i] + o[1], z[i] + o[2]);
+            if (j < 0 || crown[j] || tree[j] != 0 || fixed[j]) continue;
+            // all that is joined to this wood
+            trees++;
+            int[] w = new int[]{j};
+            int c = 1;
+            tree[j] = trees;
+            for (int k = 0; k < c; k++) for (int e = 0; e < 18; e++) {
+                int[] d = e < 6 ? SIDE[e] : EDGE[e - 6];
+                int v = at(x[w[k]] + d[0], y[w[k]] + d[1], z[w[k]] + d[2]);
+                if (v < 0 || crown[v] || fixed[v] || tree[v] != 0) continue;
+                tree[v] = trees;
+                if (c == w.length) w = Arrays.copyOf(w, c * 2);
+                w[c++] = v;
+            }
+        }
+        for (int i = 0; i < n; i++) if (crown[i]) {
+            for (int[] o : SIDE) {
+                int j = at(x[i] + o[0], y[i] + o[1], z[i] + o[2]);
+                if (j >= 0 && !crown[j] && tree[j] != 0) {
+                    tree[i] = tree[j];
+                    break;
+                }
+            }
+            if (tree[i] == 0 && fixed[i]) tree[i] = OUTSIDE;
+            if (tree[i] != 0) q[t++] = i;
+        }
+        for (int k = 0; k < t; k++) for (int[] o : SIDE) {
+            int j = at(x[q[k]] + o[0], y[q[k]] + o[1], z[q[k]] + o[2]);
+            if (j < 0 || !crown[j] || tree[j] != 0) continue;
+            tree[j] = tree[q[k]];
+            q[t++] = j;
+        }
+        return tree;
     }
 
     /** What had no way to the ground before the event hangs by its middle, where it hung. */
@@ -397,6 +474,11 @@ public final class Frame {
     /** Something happened to the block or beside it. */
     public boolean touched(int node) {
         return touched[node];
+    }
+
+    /** Held by the ground or by what lies outside the look. */
+    public boolean held(int node) {
+        return fixed[node];
     }
 
     public boolean stands(int node) {

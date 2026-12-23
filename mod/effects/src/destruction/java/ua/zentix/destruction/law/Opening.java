@@ -13,8 +13,8 @@ import ua.zentix.destruction.law.Stuff.Form;
 public final class Opening {
     /** Cast TNT, kg/m³: how far the charge's own body reaches. */
     private static final double TNT = 1650;
-    /** Least turn into the face at which a way out counts as the rear face, not as the next hump of the ground. */
-    private static final double INTO = .3;
+    /** Least turn into the face at which a way out counts as the rear face, not as the next hump of the ground: on a slope the ground comes out sooner. */
+    private static final double INTO = .3, INTO_GROUND = .75;
     /** Half of the charge drives the wall at the speed of its products, m/s: what the broken-out mass shares (Gurney energy of TNT 2.4 km/s). */
     private static final double DRIVE = 1200;
 
@@ -64,7 +64,7 @@ public final class Opening {
             double in = d < 1e-6 ? 1 : (dx * ax + dy * ay + dz * az) / d;
             // the struck block itself is entered straight on
             boolean first = d < .87;
-            if (first || in >= INTO) {
+            if (first || in >= (s.natural() ? INTO_GROUND : INTO)) {
                 double t = first ? straight : through(cells, cx, cy, cz, dx / d, dy / d, dz / d, cut, reach);
                 if (t >= 0) {
                     double share = first ? 0 : t;

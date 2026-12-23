@@ -115,7 +115,7 @@ public final class Break {
         double p = gas ? peak : onFace(peak, cos), i = impulse * p / peak;
         double weak = uneven(x, y, z), resist, mass = s.mass(), limit;
 
-        if (s.form() == Form.LOOSE) {
+        if (s.form() == Form.LOOSE || s.form() == Form.CROWN) {
             resist = s.bend() * weak;
             limit = s.turn();
         } else if (s.form() == Form.PANE) {
@@ -126,7 +126,7 @@ public final class Break {
             double thick = 0, strong = 0;
             int layers = 0, dx = DX[way], dy = DY[way], dz = DZ[way];
             mass = 0;
-            for (Stuff b = s; layers < DEEP && b.form() != Form.VOID && b.form() != Form.LOOSE; ) {
+            for (Stuff b = s; layers < DEEP && b.solid(); ) {
                 if (b.form() == Form.FIRM) return pack(false, way, 0, 0, 0);
                 thick += b.thickness();
                 strong += b.bend() * b.thickness();
