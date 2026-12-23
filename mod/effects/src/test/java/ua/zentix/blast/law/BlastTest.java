@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import ua.zentix.base.api.Material;
 import ua.zentix.base.api.Shock;
 import ua.zentix.destruction.law.Buildings;
 import ua.zentix.destruction.law.Cells;
@@ -366,5 +367,21 @@ class BlastTest {
         assertEquals(0, Charge.vents(64, 40));
         assertEquals(Charge.MOST, Charge.ofPower(1e6));
         assertEquals(Charge.MOST, Charge.ofPower(Double.POSITIVE_INFINITY));
+    }
+
+    /** Gone into a floor a metre thick a charge opens as wide a hole as on it; less of the floor bends, for it is pushed from both sides. */
+    @Test
+    void chargeInAPlateOpensNoLessThanOnIt() {
+        for (Material m : new Material[]{Material.BOARDS, Material.BRICK, Material.CONCRETE}) for (double kg : new double[]{3, 10, 30, 100}) {
+            Stuff s = Stuff.of(m, 1);
+            Cells floor = (x, y, z) -> y == -1 || Math.max(Math.abs(x), Math.abs(z)) > 12 && y < 0 || y < -6 ? s : Stuff.AIR;
+            int on = 0;
+            for (double deep : new double[]{0, .1, .3, .5, .7, .9}) {
+                Blast b = new Blast();
+                b.run(floor, .5, .02, .5, kg, 0, -1, 0, deep, Blast.CRATER);
+                if (deep == 0) on = b.contact.size;
+                assertTrue(b.contact.size >= .9 * on, m.name() + ", " + kg + " kg " + deep + " m in: " + b.contact.size + " of " + on);
+            }
+        }
     }
 }
