@@ -58,8 +58,8 @@ strikes: `client-smoke.md`; the effects layer: `client-fx.md`.
 - Visible flame light (far oil body, light on particles and world) comes from luminous soot (`FirePlume.flameLight`:
   140 kW/m² luminous part per Mudan–Croce, flicker ⚠ 200 K, ~0.1 of a white wall, orange), not `FLAME_K` of the mean
   flow.
-- Minecraft fire on blocks, strike-ignited included, is the game's: the mod neither smokes nor inspects it (Artem 26.10;
-  AGENTS.md mod boundaries). Mod hearths are fuel only (`FireSmoke.Fuel`): crater fuel and a knocked-out substation's
+- Blocks a strike set alight burn by the fires library, flames, smoke and light included (`fire.md`): nothing here draws
+  them. Other fire on blocks is the game's or the fires mod's (AGENTS.md mod boundaries). Mod hearths are fuel only (`FireSmoke.Fuel`): crater fuel and a knocked-out substation's
   transformer oil (`FireSmoke.Fuel.OIL`, ~3.6 MW, while `SubstationBlock.out`; a later joiner learns it from the
   block's random tick, `ClientHooks.substation`). Hearth flames and burning debris light particles and puffs
   (`FireSmoke.lights`, `Exhaust.lights` → `FxLights`).
