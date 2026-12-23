@@ -1,4 +1,4 @@
-package ua.zentix.destruction.run;
+package ua.zentix.destruction.jolt;
 
 import com.github.stephengold.joltjni.BodyCreationSettings;
 import com.github.stephengold.joltjni.BodyInterface;
@@ -23,17 +23,16 @@ import com.github.stephengold.joltjni.enumerate.EOverrideMassProperties;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import ua.zentix.destruction.run.Boxes;
+import ua.zentix.destruction.run.Motion;
+import ua.zentix.destruction.run.Piece;
 
 /**
  * The physics side of an event: pieces as rigid bodies, standing blocks as fixed shapes, eight blocks a side, made only where a piece
- * comes near and dropped when nothing has been there for a while.
+ * comes near and dropped when nothing has been there for a while. Lives in a class loader of its own
+ * ({@link ua.zentix.destruction.run.Physics}): nothing else may name it or a class of Jolt.
  */
-final class Solids {
-    /** Is the cell solid, from the event's origin. */
-    interface Full {
-        boolean at(int x, int y, int z);
-    }
-
+public final class Solids implements Motion {
     private static final int FIXED = 0, MOVING = 1;
     private static boolean loaded;
 
@@ -52,8 +51,8 @@ final class Solids {
     private final Vec3 l = new Vec3(), a = new Vec3();
     private int tick;
 
-    /** Loads the native library once; throws {@link LinkageError} if this machine cannot: the caller then goes without motion. */
-    static synchronized void load(java.nio.file.Path library) {
+    /** Loads the native library once; throws {@link LinkageError} if this machine cannot. */
+    public static synchronized void load(java.nio.file.Path library) {
         if (loaded) return;
         System.load(library.toAbsolutePath().toString());
         JoltPhysicsObject.startCleaner();
@@ -63,11 +62,7 @@ final class Solids {
         loaded = true;
     }
 
-    static synchronized boolean ready() {
-        return loaded;
-    }
-
-    Solids(Full full, float gravity, int most) {
+    public Solids(Full full, float gravity, int most) {
         this.full = full;
         var layers = new BroadPhaseLayerInterfaceTable(2, 2);
         layers.mapObjectToBroadPhaseLayer(FIXED, FIXED);
@@ -89,13 +84,14 @@ final class Solids {
         return (long) (x & 0x1FFFFF) << 42 | (long) (y & 0x1FFFFF) << 21 | z & 0x1FFFFF;
     }
 
-    void changed(int x, int y, int z) {
+    @Override
+    public void changed(int x, int y, int z) {
         long k = key(x >> 3, y >> 3, z >> 3);
         if (used.containsKey(k)) stale.add(k);
     }
 
-    /** The sections a ball of radius {@code r} touches must stand before the next step. */
-    void near(float x, float y, float z, float r) {
+    @Override
+    public void near(float x, float y, float z, float r) {
         for (int i = floor(x - r) >> 3; i <= floor(x + r) >> 3; i++) for (int j = floor(y - r) >> 3; j <= floor(y + r) >> 3; j++)
             for (int k = floor(z - r) >> 3; k <= floor(z + r) >> 3; k++) {
                 long s = key(i, j, k);
@@ -158,7 +154,8 @@ final class Solids {
 
     // ---- pieces ----
 
-    void add(Piece s) {
+    @Override
+    public void add(Piece s) {
         int x0 = Integer.MAX_VALUE, y0 = x0, z0 = x0, x1 = Integer.MIN_VALUE, y1 = x1, z1 = x1;
         for (int k = 0; k < s.block.length; k++) {
             x0 = Math.min(x0, s.lx[k]);
@@ -189,12 +186,14 @@ final class Solids {
         s.body = bodies.createAndAddBody(body, EActivation.Activate);
     }
 
-    void remove(Piece s) {
+    @Override
+    public void remove(Piece s) {
         bodies.removeBody(s.body);
         bodies.destroyBody(s.body);
     }
 
-    void read(Piece s) {
+    @Override
+    public void read(Piece s) {
         bodies.getPositionAndRotation(s.body, p, q);
         bodies.getLinearAndAngularVelocity(s.body, l, a);
         s.at.set((float) p.xx(), (float) p.yy(), (float) p.zz());
@@ -203,7 +202,8 @@ final class Solids {
         s.spin.set(a.getX(), a.getY(), a.getZ());
     }
 
-    void step(float dt) {
+    @Override
+    public void step(float dt) {
         if (!stale.isEmpty()) {
             for (long s : stale) build(s);
             stale.clear();
@@ -219,8 +219,8 @@ final class Solids {
         }
     }
 
-    /** Frees the native side. */
-    void close() {
+    @Override
+    public void close() {
         for (int b : sections.values()) {
             bodies.removeBody(b);
             bodies.destroyBody(b);

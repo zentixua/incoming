@@ -1,21 +1,20 @@
-// Builds and tests the laws alone, without Minecraft, until the :effects subproject exists.
+// The laws and the running event without Minecraft, for the gallery and the bench. Tests run in mod/ (:effects:test).
+// First: cd ../../mod && ./gradlew :effects:joltData
 plugins { id 'java' }
 repositories { maven { url = 'https://maven-central.storage-download.googleapis.com/maven2' }; mavenCentral() }
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 def src = '../../mod/effects/src'
-sourceSets { main.java.srcDirs = ["$src/destruction/java"]; test.java.srcDirs = ["$src/test/java", 'gallery/java'] }
-def jolt = '8.0.0'
-configurations { joltNative }
-tasks.register('unpackJolt', Copy) {
-    from({ configurations.joltNative.collect { zipTree(it) } }) { include '**/*.so' }
-    eachFile { path = name }
-    includeEmptyDirs = false
-    into 'build/native'
+sourceSets { 
+    main {
+        java { srcDirs = ["$src/destruction/java"]; include 'ua/zentix/destruction/law/**', 'ua/zentix/destruction/run/**', 'ua/zentix/destruction/jolt/**' }
+        resources.srcDirs = ['../../mod/effects/build/generated/jolt']
+    }
+    test.java.srcDirs = ["$src/test/java", 'gallery/java']
 }
-tasks.register('classpath') { dependsOn 'testClasses', 'unpackJolt'; doLast { file('build/classpath').text = sourceSets.test.runtimeClasspath.asPath } }
+def jolt = '8.0.0'
+tasks.register('classpath') { dependsOn 'testClasses'; doLast { file('build/classpath').text = sourceSets.test.runtimeClasspath.asPath } }
 dependencies {
-    implementation "com.github.stephengold:jolt-jni-Linux64:${jolt}"
-    joltNative("com.github.stephengold:jolt-jni-Linux64:${jolt}:ReleaseSp") { transitive = false }
+    compileOnly "com.github.stephengold:jolt-jni-Linux64:${jolt}"
     implementation 'it.unimi.dsi:fastutil:8.5.12'
     implementation 'org.joml:joml:1.10.5'
     testImplementation platform('org.junit:junit-bom:5.11.4')
@@ -23,4 +22,4 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 tasks.withType(JavaCompile) { options.compilerArgs += ['-Xlint:all', '-Werror']; options.encoding = 'UTF-8' }
-test { dependsOn 'unpackJolt'; systemProperty 'jolt', file('build/native/libjoltjni.so').path; useJUnitPlatform(); testLogging { showStandardStreams = true; exceptionFormat = 'full' } }
+test { systemProperty 'jolt', file('build/jolt').path; useJUnitPlatform(); testLogging { showStandardStreams = true; exceptionFormat = 'full' } }

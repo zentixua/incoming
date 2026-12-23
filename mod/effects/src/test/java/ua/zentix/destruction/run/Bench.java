@@ -10,7 +10,7 @@ import ua.zentix.destruction.law.Buildings;
 /** Several nine-storey blocks at once on two threads: how far behind the clock they fall. args: library copies */
 final class Bench {
     public static void main(String[] a) throws Exception {
-        Collapse.load(Path.of(a[0]));
+        Physics.load(Path.of(a[0]));
         for (int warm = 0; warm < 2; warm++) go(1, warm > 0);
         for (int i = 1; i < a.length; i++) go(Integer.parseInt(a[i]), true);
         System.exit(0);

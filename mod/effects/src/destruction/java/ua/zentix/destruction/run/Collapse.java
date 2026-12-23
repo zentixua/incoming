@@ -65,7 +65,7 @@ public final class Collapse {
     /** Where each lying block is, by number. */
     private int[] liesX = new int[256], liesY = new int[256], liesZ = new int[256];
     private Frame frame;
-    private final Solids solids;
+    private final Motion solids;
     private final SplittableRandom rnd;
     private final int reach, most;
     private int open, steps, ids;
@@ -84,16 +84,7 @@ public final class Collapse {
         this.most = most;
         rnd = new SplittableRandom(seed);
         now.defaultReturnValue(-2);
-        solids = new Solids((x, y, z) -> at(x + x0, y + y0, z + z0).solid(), G, most);
-    }
-
-    /** Loads the physics library; {@link LinkageError}: go by {@link Fall} instead. */
-    public static void load(java.nio.file.Path library) {
-        Solids.load(library);
-    }
-
-    public static boolean ready() {
-        return Solids.ready();
+        solids = Physics.make((x, y, z) -> at(x + x0, y + y0, z + z0).solid(), G, most);
     }
 
     // ---- blocks as they are now ----

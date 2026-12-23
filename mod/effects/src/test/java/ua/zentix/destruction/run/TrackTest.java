@@ -19,7 +19,7 @@ import ua.zentix.destruction.law.Town;
 class TrackTest {
     @BeforeAll
     static void physics() {
-        Collapse.load(Path.of(System.getProperty("jolt")));
+        Physics.load(Path.of(System.getProperty("jolt")));
     }
 
     static Collapse flats() {

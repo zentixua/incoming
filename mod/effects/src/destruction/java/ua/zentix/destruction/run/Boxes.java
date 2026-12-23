@@ -1,15 +1,15 @@
 package ua.zentix.destruction.run;
 
 /** Few boxes that cover a set of cells: shapes for the physics. */
-final class Boxes {
-    int size;
+public final class Boxes {
+    public int size;
     /** Least corner and extent of each, six numbers. */
-    int[] at = new int[6 * 32];
+    public int[] at = new int[6 * 32];
     private boolean[] left = new boolean[512];
     private int w, h, d;
 
     /** Clears a grid of the given size to be filled with {@link #put}. */
-    void open(int w, int h, int d) {
+    public void open(int w, int h, int d) {
         this.w = w;
         this.h = h;
         this.d = d;
@@ -19,11 +19,11 @@ final class Boxes {
         size = 0;
     }
 
-    void put(int x, int y, int z) {
+    public void put(int x, int y, int z) {
         left[x + w * (z + d * y)] = true;
     }
 
-    void cover() {
+    public void cover() {
         for (int y = 0; y < h; y++) for (int z = 0; z < d; z++) for (int x = 0; x < w; x++) {
             if (!left[x + w * (z + d * y)]) continue;
             int a = 1, b = 1, c = 1;

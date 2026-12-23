@@ -24,7 +24,9 @@ public final class Piece {
     final Vector3f bornAt = new Vector3f(), bornSpeed = new Vector3f(), bornSpin = new Vector3f();
     final Quaternionf bornTurn = new Quaternionf();
     final Vector3f speedWas = new Vector3f(), spinWas = new Vector3f();
-    int body, still;
+    /** Number of its body in the {@link Motion}. */
+    public int body;
+    int still;
 
     Piece(int id, int parent, int[] block, int[] lx, int[] ly, int[] lz, float cx, float cy, float cz, float mass, float radius, float born) {
         this.id = id;

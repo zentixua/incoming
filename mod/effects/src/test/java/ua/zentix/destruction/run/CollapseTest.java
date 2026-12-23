@@ -16,7 +16,7 @@ import ua.zentix.destruction.law.Town;
 class CollapseTest {
     @BeforeAll
     static void physics() {
-        Collapse.load(Path.of(System.getProperty("jolt")));
+        Physics.load(Path.of(System.getProperty("jolt")));
     }
 
     static int box(Collapse c, int x0, int y0, int z0, int x1, int y1, int z1) {

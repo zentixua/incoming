@@ -1,0 +1,27 @@
+package ua.zentix.destruction.run;
+
+/** The physics under an event: pieces as rigid bodies among fixed blocks. Made by {@link Physics}; places are from the event's origin. */
+public interface Motion {
+    /** Is the cell solid. */
+    interface Full {
+        boolean at(int x, int y, int z);
+    }
+
+    /** The cell became solid or free. */
+    void changed(int x, int y, int z);
+
+    /** What a ball of radius {@code r} touches must stand before the next step. */
+    void near(float x, float y, float z, float r);
+
+    void add(Piece p);
+
+    void remove(Piece p);
+
+    /** Place, turn and speeds of the body into the piece. */
+    void read(Piece p);
+
+    void step(float dt);
+
+    /** Frees the native side. */
+    void close();
+}
