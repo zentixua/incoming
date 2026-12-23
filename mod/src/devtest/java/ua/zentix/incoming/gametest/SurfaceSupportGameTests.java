@@ -54,7 +54,8 @@ public final class SurfaceSupportGameTests {
         BlockPos top = h.absolutePos(C.above(3));
         BlockState stone = Blocks.STONE.defaultBlockState();
         for (BlockPos p : BlockPos.betweenClosed(top.offset(-6, -3, -6), top.offset(6, 0, 6))) {
-            level.setBlock(p, p.getY() == top.getY() ? stone : supported ? Blocks.DIRT.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            // two metres over the void: one is near the law's limit, and its blocks are unevenly strong by their place in the world
+            level.setBlock(p, p.getY() == top.getY() || !supported && p.getY() == top.getY() - 1 ? stone : supported ? Blocks.DIRT.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
         }
         Warheads.detonate(level, supported ? WeaponType.DRONE : WeaponType.LOITER, Vec3.atBottomCenterOf(top.above()), null, null);
         h.succeedWhen(() -> {
