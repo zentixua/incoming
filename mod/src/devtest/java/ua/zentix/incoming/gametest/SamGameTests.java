@@ -419,6 +419,7 @@ public final class SamGameTests {
         h.setBlock(below, Blocks.HOPPER);
         h.setBlock(above, Blocks.HOPPER);
         int before = sam.stockCount() + sam.ready();
+        SamBlockEntity[] again = new SamBlockEntity[1];
         h.startSequence()
                 .thenExecute(() -> {
                     // make room: SAM places missiles on rails (2), stock - 30
@@ -448,11 +449,15 @@ public final class SamGameTests {
                             + dropped(level, box, ModItems.INTERCEPTOR.get().getDefaultInstance()) + " from " + loaded);
                     level.getEntitiesOfClass(ItemEntity.class, box).forEach(ItemEntity::discard);
                     // explosion nearby: SAM breaks, missiles fall out
-                    SamBlockEntity again = sam(h, at, null, 5);
+                    again[0] = sam(h, at, null, 5);
                     Vec3 c = Vec3.atCenterOf(h.absolutePos(at));
                     level.explode(null, c.x + 1, c.y, c.z, 4f, Level.ExplosionInteraction.BLOCK);
-                    h.assertTrue(level.getBlockState(h.absolutePos(at)).isAir(), "SAM survived an explosion nearby");
-                    h.assertTrue(again.isRemoved(), "the SAM block entity remains");
+                })
+                // at once in the game, a few ticks later by the laws of the explosions mod
+                .thenWaitUntil(() -> h.assertTrue(level.getBlockState(h.absolutePos(at)).isAir(), "SAM survived an explosion nearby"))
+                .thenExecute(() -> {
+                    AABB box = new AABB(h.absolutePos(at)).inflate(3);
+                    h.assertTrue(again[0].isRemoved(), "the SAM block entity remains");
                     h.assertTrue(dropped(level, box.inflate(3), ModItems.INTERCEPTOR.get().getDefaultInstance()) == 5, "exploded SAM did not drop missiles");
                     // recipe: with Create - precise mechanism, without it - vanilla; both SAM and anti-aircraft missile
                     var recipes = level.getServer().getRecipeManager();
