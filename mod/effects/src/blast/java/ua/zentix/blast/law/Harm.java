@@ -1,5 +1,7 @@
 package ua.zentix.blast.law;
 
+import ua.zentix.base.api.Shock;
+
 /**
  * What a wave does to a body: Glasstone and Dolan 1977, ch. 12 (lungs by pressure, blows by the speed it is thrown at), shares of
  * bodies as lognormal curves. Each body has its luck, 0..1: worst luck dies at the edge of death, the rest lose health by how near it was.

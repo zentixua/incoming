@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import ua.zentix.base.api.Shock;
 import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Stuff;
 import ua.zentix.destruction.law.Stuffs;

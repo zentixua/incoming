@@ -4,17 +4,18 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.LongConsumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.block.BaseFireBlock;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import ua.zentix.base.api.BlockWindow;
+import ua.zentix.base.api.BlockWriter;
+import ua.zentix.base.api.Cause;
 import ua.zentix.blast.law.Blast;
-import ua.zentix.destruction.Destruction;
-import ua.zentix.destruction.game.Falls;
+import ua.zentix.destruction.api.Destruction;
 
 /**
  * The front of one blast on its way through the blocks: hands them to destruction tick by tick, nearest first, and tells it when it has
@@ -27,7 +28,7 @@ final class Front {
     private final ServerLevel level;
     private final Explosion x;
     private final boolean fire;
-    private final Falls.Event event;
+    private final Destruction.Event event;
     private final long[] place;
     private final float[] seconds, vx, vy, vz;
     private final boolean[] crushed;
@@ -39,10 +40,10 @@ final class Front {
      *
      * @param allowed places left after claims and other mods had their say
      */
-    Front(ServerLevel level, Explosion x, Blast blast, List<BlockPos> allowed, boolean fire) {
+    Front(ServerLevel level, Explosion x, Cause cause, BlockWindow window, Blast blast, List<BlockPos> allowed) {
         this.level = level;
         this.x = x;
-        this.fire = fire;
+        fire = cause.may().burns();
         Set<BlockPos> left = new HashSet<>(allowed);
         int n = 0, max = Math.min(blast.size, left.size());
         place = new long[max];
@@ -55,7 +56,7 @@ final class Front {
         for (int i = 0; i < blast.size; i++) {
             BlockPos p = BlockPos.of(blast.place[i]);
             if (!left.remove(p)) continue;
-            if (Reaction.own(level.getBlockState(p))) {
+            if (Reaction.own(window.at(p.getX(), p.getY(), p.getZ()))) {
                 own.add(p);
                 continue;
             }
@@ -68,19 +69,13 @@ final class Front {
         }
         count = n;
         // what another mod added to the list goes the game's way too
-        for (BlockPos p : left) if (level.isLoaded(p)) own.add(p);
-        List<ItemStack> drops = new ArrayList<>();
-        List<BlockPos> where = new ArrayList<>();
-        for (BlockPos p : own) level.getBlockState(p).onExplosionHit(level, p, x, (stack, at) -> {
-            drops.add(stack);
-            where.add(at.immutable());
-        });
-        for (int i = 0; i < drops.size(); i++) Block.popResource(level, where.get(i), drops.get(i));
-        event = n == 0 ? null : Destruction.falls(level).open(level, BlockPos.containing(x.center()), x.getIndirectSourceEntity());
+        own.addAll(left);
+        if (!own.isEmpty()) BlockWriter.of(level, cause).exploded(window, own, x);
+        event = n == 0 ? null : Destruction.open(level, BlockPos.containing(x.center()), cause);
     }
 
     /** Every block this front takes away. */
-    void each(java.util.function.LongConsumer to) {
+    void each(LongConsumer to) {
         for (int i = 0; i < count; i++) to.accept(place[i]);
     }
 

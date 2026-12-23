@@ -1,6 +1,7 @@
 package ua.zentix.blast.law;
 
 import java.util.Arrays;
+import ua.zentix.base.api.Shock;
 import ua.zentix.destruction.law.Break;
 import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Removals;
@@ -80,7 +81,7 @@ public final class Wave {
             int count = gather(cells, n, limit, hole);
             if (count == 0) break;
             count = turn(cells, count, limit);
-            for (int k = 0; k < count; k++) if (solid[layer[k]] == 1) strike(cells, layer[k], in[k], late[k], out);
+            for (int k = 0; k < count; k++) if (solid[layer[k]] == 1) hit(cells, layer[k], in[k], late[k], out);
         }
     }
 
@@ -200,7 +201,7 @@ public final class Wave {
         return solid[i] == 1 || solid[i] == 3;
     }
 
-    private void strike(Cells cells, int i, float p, float q, Broken out) {
+    private void hit(Cells cells, int i, float p, float q, Broken out) {
         if (p <= .002f) return;
         int yz = side * side, x = ox + i / yz, y = oy + i / side % side, z = oz + i % side;
         double dx = x + .5 - cx, dy = y + .5 - cy, dz = z + .5 - cz, d = Math.max(.1, Math.sqrt(dx * dx + dy * dy + dz * dz)), near = Math.max(.5, d - .5);

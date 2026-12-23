@@ -5,14 +5,17 @@ import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import java.lang.reflect.Field;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.WeakHashMap;
 import java.util.function.Predicate;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -21,9 +24,15 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.util.ObfuscationReflectionHelper;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.event.EventHooks;
+import net.neoforged.neoforge.registries.datamaps.DataMapsUpdatedEvent;
+import ua.zentix.base.Base;
+import ua.zentix.base.api.Cause;
+import ua.zentix.base.api.OwnExplosions;
+import ua.zentix.base.api.WorldRules;
 import ua.zentix.blast.law.Blast;
 import ua.zentix.blast.law.Charge;
 import ua.zentix.destruction.law.Stuff;
@@ -38,6 +47,7 @@ public final class Takeover {
     /** Most of a tick the queue takes, ns; one blast is always run. */
     private static final long LIMIT = 10_000_000;
     private static final Field FIRE = ObfuscationReflectionHelper.findField(Explosion.class, "fire");
+    private static final ResourceLocation ORIGIN = Base.id("explosions");
 
     /** One explosion waiting for its turn. */
     private record Waiting(Explosion explosion, List<LivingEntity> bodies) {}
@@ -64,11 +74,11 @@ public final class Takeover {
         }
     }
 
-    /** Kept with its level and gone with it. */
-    private final Map<ServerLevel, ArrayDeque<Waiting>> queues = new WeakHashMap<>();
-    /** One answer per state, asked thousands of times a blast. */
-    private final Map<BlockState, Stuff> known = new Reference2ObjectOpenHashMap<>();
-    private final Map<ServerLevel, Going> going = new WeakHashMap<>();
+    /** By level, until it unloads. */
+    private final Map<ServerLevel, ArrayDeque<Waiting>> queues = new IdentityHashMap<>();
+    /** One answer per state, asked thousands of times a blast. Never cleared but replaced: in a single-player game the client's thread tells of new data too. */
+    private volatile Map<BlockState, Stuff> known = new Reference2ObjectOpenHashMap<>();
+    private final Map<ServerLevel, Going> going = new IdentityHashMap<>();
     private final Predicate<Explosion> ours;
     private final Blast blast = new Blast();
     /** Set while the list of blocks is offered to other mods. */
@@ -87,14 +97,20 @@ public final class Takeover {
     public void register(IEventBus bus) {
         bus.addListener(EventPriority.HIGHEST, this::detonate);
         bus.addListener(this::tick);
-        bus.addListener((TagsUpdatedEvent e) -> known.clear());
+        bus.addListener((LevelEvent.Unload e) -> {
+            if (!(e.getLevel() instanceof ServerLevel level)) return;
+            queues.remove(level);
+            going.remove(level);
+        });
+        bus.addListener((TagsUpdatedEvent e) -> known = new Reference2ObjectOpenHashMap<>());
+        bus.addListener((DataMapsUpdatedEvent e) -> known = new Reference2ObjectOpenHashMap<>());
         bus.addListener((ServerAboutToStartEvent e) -> Util.backgroundExecutor().execute(Blast::warm));
     }
 
     private void detonate(ExplosionEvent.Detonate e) {
         Explosion x = e.getExplosion();
         if (x == offered || !(e.getLevel() instanceof ServerLevel level) || !(x.radius() > 0)
-                || x.getBlockInteraction() == Explosion.BlockInteraction.TRIGGER_BLOCK || !ours.test(x)) return;
+                || x.getBlockInteraction() == Explosion.BlockInteraction.TRIGGER_BLOCK || OwnExplosions.is(x) || !ours.test(x)) return;
         List<LivingEntity> bodies = new ArrayList<>();
         e.getAffectedEntities().removeIf(b -> b instanceof LivingEntity body && bodies.add(body));
         e.getAffectedBlocks().clear();
@@ -129,16 +145,19 @@ public final class Takeover {
 
     private void run(ServerLevel level, Waiting w) {
         Explosion x = w.explosion;
-        double cx = x.center().x, cy = x.center().y, cz = x.center().z, kg = Charge.ofPower(x.radius());
-        World world = new World(level, s -> known.computeIfAbsent(s, Matter::of), going.computeIfAbsent(level, k -> new Going()).until, (int) Math.floor(cx), (int) Math.floor(cy), (int) Math.floor(cz));
-        boolean ground = world.at((int) Math.floor(cx), (int) Math.floor(cy - .3), (int) Math.floor(cz)).solid();
+        double kg = Charge.ofPower(x.radius());
+        Going g = going.computeIfAbsent(level, k -> new Going());
+        BlockPos middle = BlockPos.containing(x.center());
+        Map<BlockState, Stuff> answers = known;
+        World world = new World(level, s -> answers.computeIfAbsent(s, Matter::of), g.until, middle.getX(), middle.getY(), middle.getZ());
+        double cx = x.center().x, cy = x.center().y, cz = x.center().z;
+        boolean ground = world.stuff((int) Math.floor(cx), (int) Math.floor(cy - .3), (int) Math.floor(cz)).solid();
         long t0 = System.nanoTime();
-        blast.run(world, cx, cy, cz, kg, 0, ground ? -1 : 0, 0, Blast.CRATER);
-        t0 = System.nanoTime() - t0;
-        law += t0;
+        blast.run(world::stuff, cx, cy, cz, kg, 0, ground ? -1 : 0, 0, Blast.CRATER);
+        law += System.nanoTime() - t0;
         Bodies.harm(level, x, blast, w.bodies);
         if (!x.interactsWithBlocks()) return;
-        // offered the way the game does: claims and other mods strike out what must stay
+        // offered the way the game does: claims and other mods take out what must stay
         List<BlockPos> list = x.getToBlow();
         x.clearToBlow();
         for (int i = 0; i < blast.size; i++) list.add(BlockPos.of(blast.place[i]));
@@ -148,8 +167,10 @@ public final class Takeover {
         } finally {
             offered = null;
         }
-        Going g = going.get(level);
-        Front front = new Front(level, x, blast, list, lights(x));
+        Entity by = x.getDirectSourceEntity();
+        Cause cause = Cause.of(ORIGIN, x.getIndirectSourceEntity() instanceof Player p ? p : null, by == null ? null : by.getType(),
+                new WorldRules(true, true, lights(x), true, true));
+        Front front = new Front(level, x, cause, world, blast, list);
         x.clearToBlow();
         front.each(p -> g.until.put(p, level.getGameTime() + Going.TICKS));
         if (front.tick()) g.fronts.add(front);

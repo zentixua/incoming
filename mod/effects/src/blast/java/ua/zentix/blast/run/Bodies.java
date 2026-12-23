@@ -1,7 +1,7 @@
 package ua.zentix.blast.run;
 
 import java.lang.reflect.Field;
-import java.util.List;
+import java.util.Collection;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
@@ -30,7 +30,7 @@ final class Bodies {
         }
     }
 
-    static void harm(ServerLevel level, Explosion x, Blast blast, List<LivingEntity> bodies) {
+    static void harm(ServerLevel level, Explosion x, Blast blast, Collection<LivingEntity> bodies) {
         for (LivingEntity b : bodies) {
             if (b.isRemoved() || b.level() != level || b.ignoreExplosion(x)) continue;
             double bx = b.getX(), bz = b.getZ(), peak = 0, impulse = 0;

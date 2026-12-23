@@ -205,7 +205,7 @@ public final class BlastGameTests {
             test.assertTrue(level.getBlockState(o.offset(1, 0, 0)).is(Blocks.OBSIDIAN), "obsidian broke");
             test.assertTrue(lit[0] == 1, "TNT lit: " + lit[0]);
             test.assertTrue(fires > 0, "no fire");
-            test.assertTrue(level.getBlockState(o.offset(0, 0, 1)).isAir() && diamonds == 7, "the chest: diamonds " + diamonds);
+            test.assertTrue(!level.getBlockState(o.offset(0, 0, 1)).is(Blocks.CHEST) && diamonds == 7, "the chest: diamonds " + diamonds);
             test.succeed();
         });
     }

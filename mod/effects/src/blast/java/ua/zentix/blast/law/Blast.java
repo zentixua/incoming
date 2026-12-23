@@ -3,12 +3,12 @@ package ua.zentix.blast.law;
 import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import java.util.Arrays;
+import ua.zentix.base.api.Material;
 import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Cut;
 import ua.zentix.destruction.law.Opening;
 import ua.zentix.destruction.law.Removals;
 import ua.zentix.destruction.law.Stuff;
-import ua.zentix.destruction.law.Stuffs;
 
 /**
  * One explosion from its kilograms and place: what it opens by touch, what its wave breaks, what its gases press out, in the order it
@@ -78,14 +78,15 @@ public final class Blast {
      * would otherwise wait for the compiler, 50 ms in one tick.
      */
     public static void warm() {
+        Stuff soil = Stuff.of(Material.SOIL, 1), glass = Stuff.of(Material.GLASS, 1), boards = Stuff.of(Material.BOARDS, 1), brick = Stuff.of(Material.BRICK, 1);
         Blast b = new Blast();
         long until = System.nanoTime() + 1_500_000_000L;
         for (int k = 0; k < 600 && System.nanoTime() < until; k++) {
             int gap = k % 7;
             Cells yard = (x, y, z) -> {
-                if (y < 0) return Stuffs.SOIL;
+                if (y < 0) return soil;
                 boolean wall = Math.max(Math.abs(x), Math.abs(z)) == 5 && y < 4, roof = y == 4 && Math.max(Math.abs(x), Math.abs(z)) <= 5;
-                return !wall && !roof || x == 5 && z == gap - 3 ? Stuff.AIR : x == 2 && y == 1 ? Stuffs.GLASS : roof ? Stuffs.BOARDS : Stuffs.BRICK;
+                return !wall && !roof || x == 5 && z == gap - 3 ? Stuff.AIR : x == 2 && y == 1 ? glass : roof ? boards : brick;
             };
             b.run(yard, k % 3 == 0 ? 8.5 : .5, .06, .5, 8 + 4 * gap, 0, -1, 0, CRATER);
         }
