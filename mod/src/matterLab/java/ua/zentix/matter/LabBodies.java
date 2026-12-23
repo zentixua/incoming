@@ -66,24 +66,25 @@ final class LabBodies {
 
     private static double f(Map<String, String> set, String k, double or) { return set.containsKey(k) ? Double.parseDouble(set.get(k)) : or; }
 
-    /** A shaft 6 m across with holes at its foot; the slab comes down it at a steady speed. In each kind of cells, thick and thin, slow and fast, level and by the side. */
+    /** Matter counts as over the slab from half a cell over its middle on. A shaft with holes at its foot; the slab comes down it at a steady speed. In each kind of cells, thick and thin, slow and fast, level and by the side. */
     private static boolean piston(File out, Map<String, String> set) throws Exception {
         record Case(double speed, double thick, int finest, float step) {}
         List<Case> all = set.containsKey("speed") || set.containsKey("thick") || set.containsKey("finest") ? List.of(new Case(f(set, "speed", 4), f(set, "thick", 1), (int) f(set, "finest", 0), (float) f(set, "step", .05)))
                 : List.of(new Case(4, 1, 0, .05f), new Case(1.3, 1, 0, .05f), new Case(15, 1, 0, .05f), new Case(15, 1, 0, .1f), new Case(40, 1, 0, .05f), new Case(4, .4, 0, .05f), new Case(4, 1, 1, .05f), new Case(4, 1, 2, .05f));
         boolean bad = false;
         for (Case c : all) {
-            LabWorld w = new LabWorld(-32, -32, 64, 64, -8, 32); w.box(-5, 0, -5, 5, 24, 5, 2); w.box(-3, 0, -3, 3, 24, 3, 0); w.box(-5, 0, -2, 5, 2, 2, 0);
+            // walls on the planes of the cells, and a cell left under the slab at the end: one cell cannot hold what is over and under it apart
+            int r = c.finest == 2 ? 4 : 3; LabWorld w = new LabWorld(-32, -32, 64, 64, -8, 32); w.box(-r - 2, 0, -r - 2, r + 2, 24, r + 2, 2); w.box(-r, 0, -r, r, 24, r, 0); w.box(-r - 2, 0, -2, r + 2, 2, 2, 0);
             MatterLab lab = new MatterLab(w, 256, out); MatterEngine e = lab.engine; e.law.finest = c.finest; e.law.angle = .05f; e.eye(0, 10, -20);
-            double top = 14, half = c.thick / 2; Course course = (t, p) -> { p.y = Math.max(top - c.speed * Math.max(t - .5, 0), 1 + half); p.vy = t > .5 && p.y > 1 + half ? -c.speed : 0; };
-            Solid slab = Solid.box(3, half, 3); Bodies.Held held = new Bodies.Held(slab, pose(course, 0)); double given = 0, before = 0, most = 0; double end = .5 + (top - 1 - half) / c.speed; int steps = (int) Math.ceil(Math.min(end + .3, 12) / c.step); long t0 = System.nanoTime();
+            double top = 14, half = c.thick / 2, foot = Math.max(1, MatterGrid.ACROSS[c.finest]); Course course = (t, p) -> { p.y = Math.max(top - c.speed * Math.max(t - .5, 0), foot + half); p.vy = t > .5 && p.y > foot + half ? -c.speed : 0; };
+            Solid slab = Solid.box(r, half, r); Bodies.Held held = new Bodies.Held(slab, pose(course, 0)); double given = 0, before = 0, most = 0, up = MatterGrid.ACROSS[c.finest] / 2; double end = .5 + (top - foot - half) / c.speed; int steps = (int) Math.ceil(Math.min(end + .3, 12) / c.step); long t0 = System.nanoTime();
             for (int k = 0; k < steps; k++) {
-                double t = k * c.step; List<Release> now = k == 0 ? smoke(0, 6.5, 0, 3, 5.5, 3, .3, Dust.GREY) : List.of();
+                double t = k * c.step; List<Release> now = k == 0 ? smoke(0, 6.5, 0, r, 5.5, r, .3, Dust.GREY) : List.of();
                 if (set.containsKey("without")) e.solids(new ArrayList<>()); else { held.pose = pose(course, t + c.step); e.solids(new ArrayList<>(List.of(held))); }
                 e.step(c.step, now); if (k == 0) given = matter(e);
-                double y = pose(course, t + c.step).y; if (t < .5) before = matter(e, -3, y, -3, 3, W, 3);
-                most = Math.max(most, matter(e, -3, y + (k == 0 ? W : 0), -3, 3, W, 3) - before);
-                if (set.containsKey("log")) System.out.printf(Locale.ROOT, "t %.2f y %.2f over %.3f inside %.3f held %.3f div %.2f speed %.0f bricks %s%n", t + c.step, y, matter(e, -3, y + half, -3, 3, W, 3), matter(e, -3, y - half, -3, 3, y + half, 3), matter(e), e.worstDivergence, e.topSpeed, Arrays.toString(e.bricksByLevel()));
+                double y = pose(course, t + c.step).y + up; if (t < .5) before = matter(e, -r, y, -r, r, W, r);
+                most = Math.max(most, matter(e, -r, y + (k == 0 ? W : 0), -r, r, W, r) - before);
+                if (set.containsKey("log")) System.out.printf(Locale.ROOT, "t %.2f y %.2f over %.3f inside %.3f held %.3f div %.2f speed %.0f bricks %s%n", t + c.step, y, matter(e, -r, y - up + half, -r, r, W, r), matter(e, -r, y - up - half, -r, r, y - up + half, r), matter(e), e.worstDivergence, e.topSpeed, Arrays.toString(e.bricksByLevel()));
             }
             double held_ = matter(e); boolean fails = Math.abs(held_ / given - 1) > .01 || most > .02 * given; bad |= fails;
             System.out.printf(Locale.ROOT, "piston %.1f m/s, %.1f m thick, cells %.1f m, steps %.2f s: %s; went through it %.2f %%, held %.2f of %.2f m² (%+.2f %%), %.0f s%n", c.speed, c.thick, MatterGrid.ACROSS[c.finest], c.step, fails ? "FAILS" : "holds", 100 * most / given, held_, given, 100 * (held_ / given - 1), (System.nanoTime() - t0) / 1e9);
@@ -93,7 +94,104 @@ final class LabBodies {
         return bad;
     }
 
-    private static boolean slab(File out, Map<String, String> set) throws Exception { return false; }
-    private static boolean fog(File out, Map<String, String> set) throws Exception { return false; }
-    private static void price(File out, Map<String, String> set) throws Exception { }
+    /** Matter inside a level box, in its cells that lie wholly in it. */
+    private static double inside(MatterEngine e, Solid.Pose p, double hx, double hy, double hz) { double h = .25; return matter(e, p.x - hx + h, p.y - hy + h, p.z - hz + h, p.x + hx - h, p.y + hy - h, p.z + hz - h); }
+
+    /** A hall without a front wall, smoke 6 m deep in it; the slab falls freely from 9 m, lies half a second as a body, then as blocks. The last layer under it has no way out within the step it lands in: it is in it for that one step. */
+    private static boolean slab(File out, Map<String, String> set) throws Exception {
+        List<java.awt.image.BufferedImage> cuts = new ArrayList<>(); boolean bad = false; MatterLab last = null; double spin = f(set, "spin", 0);
+        for (boolean with : set.containsKey("one") ? new boolean[]{true} : new boolean[]{false, true}) {
+            LabWorld w = new LabWorld(-32, -32, 64, 64, -8, 32); w.box(-8, 0, -7, 8, 12, 8, 2); w.box(-7, 0, -7, 7, 12, 7, 0);
+            MatterLab lab = new MatterLab(w, 320, out); MatterEngine e = lab.engine; e.law.angle = .03f; float[] c = {-4, 5.5f, -21, 0, 4.2f, 0, 50}; e.eye(c[0], c[1], c[2]); if (last != null) lab.sheet.addAll(last.sheet);
+            double start = .3, high = 9.5, fall = Math.sqrt(2 * (high - .5) / 9.81), rest = start + fall; Solid slab = Solid.box(3, .5, 3);
+            Course course = (t, p) -> { double a = Math.clamp(t - start, 0, fall); p.y = high - 9.81 / 2 * a * a; boolean falls = t > start && t < rest; p.vy = falls ? -9.81 * a : 0; if (falls && spin != 0) { p.turn.rotationX(spin * a); p.wx = spin; } };
+            Bodies.Held held = new Bodies.Held(slab, pose(course, 0)); double given = 0, most = 0, stood = 0; int blocksAt = (int) Math.ceil((rest + .5) / .05), steps = blocksAt + 10; long t0 = System.nanoTime(); boolean placed = false;
+            for (int k = 0; k < steps; k++) {
+                double t = k * .05; List<Release> now = k == 0 ? smoke(0, 3, 0, 7, 3, 7, .13, Dust.GREY) : List.of();
+                if (k == blocksAt) { w.box(-3, 0, -3, 3, 1, 3, 2); w.changed(3); lab.upload(); held.stopped = e.time(); placed = true; }
+                held.pose = pose(course, t + .05); if (with) e.solids(new ArrayList<>(held.gone ? List.of() : List.of(held)));
+                e.step(.05f, now); if (k == 0) given = matter(e);
+                Solid.Pose p = pose(course, t + .05); double in = inside(e, p, 3, .5, 3); if (placed) stood = Math.max(stood, in); else if (k > 0) most = Math.max(most, in);
+                if (set.containsKey("log")) System.out.printf(Locale.ROOT, "t %.2f y %.2f inside %.4f over %.3f held %.3f speed %.0f bricks %d drawn %d gone %s%n", t + .05, p.y, in, matter(e, -3, p.y + .5, -3, 3, p.y + 2.5, 3), matter(e), e.topSpeed, e.bricksInUse(), e.bodies.bricks, held.gone);
+                lab.boxes = placed ? new float[0] : shown(slab, p);
+                for (double at : new double[]{start + .7 * fall, start + .9 * fall, rest + .35, rest + .9}) if (Math.abs(t + .05 - at) <= .025) { lab.shoot(c[0], c[1], c[2], c[3], c[4], c[5], c[6]); cuts.add(slice(e, w, placed ? null : slab, p, -8, -1, 8, 11, .13)); }
+            }
+            double held_ = matter(e), off = held_ / given - 1; boolean fails = with && (Math.abs(off) > .01 || spin == 0 && most > .005 * given || stood > .003 * given || !held.gone || e.bodies.on()); bad |= fails;
+            System.out.printf(Locale.ROOT, "slab %s: %s; most in its place while it fell %.2f %%, from body to blocks %.2f %%; held %.2f of %.2f m² (%+.2f %%), %.0f s%n", with ? "as a body" : "unseen", !with ? "as before" : fails ? "FAILS" : "holds", 100 * most / given, 100 * stood / given, held_, given, 100 * off, (System.nanoTime() - t0) / 1e9);
+            e.close(); last = lab;
+        }
+        last.save(set.getOrDefault("name", "slab"), 4); sheet(cuts, 4, new File(out, set.getOrDefault("name", "slab") + "-cut.png")); return bad;
+    }
+
+    /** A van of two boxes, 12 m/s, through 3 m of fog. */
+    private static boolean fog(File out, Map<String, String> set) throws Exception {
+        List<java.awt.image.BufferedImage> cuts = new ArrayList<>(); boolean bad = false; MatterLab last = null; double speed = f(set, "speed", 12);
+        for (boolean with : set.containsKey("one") ? new boolean[]{true} : new boolean[]{false, true}) {
+            MatterLab lab = new MatterLab(new LabWorld(-48, -48, 96, 96, -8, 24), 320, out); MatterEngine e = lab.engine; e.law.angle = .02f; float[] c = {-17, 11, -13, 2, 0, 0, 58}; e.eye(c[0], c[1], c[2]); if (last != null) lab.sheet.addAll(last.sheet);
+            Solid van = new Solid(List.of(new Solid.Box(-.75, 1.25, 0, 2.25, 1.25, 1), new Solid.Box(2.25, .75, 0, .75, .75, 1))); Course course = (t, p) -> { p.x = -19 + speed * t; p.vx = speed; };
+            Bodies.Held held = new Bodies.Held(van, pose(course, 0)); double given = 0, most = 0; int steps = (int) (34 / speed / .05); long t0 = System.nanoTime(); lab.light = MatterLab.Light.DAY;
+            for (int k = 0; k < steps; k++) {
+                double t = k * .05; held.pose = pose(course, t + .05); if (with) e.solids(new ArrayList<>(List.of(held)));
+                e.step(.05f, k == 0 ? smoke(0, 1.5, 0, 14, 1.5, 7, .08, Dust.WATER) : List.of()); if (k == 0) given = matter(e);
+                Solid.Pose p = pose(course, t + .05); if (k > 0) most = Math.max(most, matter(e, p.x - 3, 0, -1, p.x + 1.5, 2.5, 1)); lab.boxes = shown(van, p);
+                for (double at : new double[]{-2, 7}) if (Math.abs(p.x - at) <= speed * .025) { lab.shoot(c[0], c[1], c[2], c[3], c[4], c[5], c[6]); cuts.add(slice(e, lab.world, van, p, -16, -.5, 16, 7, .08)); }
+            }
+            double held_ = matter(e), off = held_ / given - 1; boolean fails = with && (Math.abs(off) > .01 || most > .003 * given); bad |= fails;
+            System.out.printf(Locale.ROOT, "fog, a van %s: %s; most in its place %.2f %%; held %.2f of %.2f m² (%+.2f %%), %.0f s%n", with ? "as a body" : "unseen", !with ? "as before" : fails ? "FAILS" : "holds", 100 * most / given, held_, given, 100 * off, (System.nanoTime() - t0) / 1e9);
+            e.close(); last = lab;
+        }
+        last.save("fog", 2); sheet(cuts, 2, new File(out, "fog-cut.png")); return bad;
+    }
+
+    /** What the card and the thread spend with {@code n=64} pieces of a house falling through one cloud, and without, on the same bricks; the last line's sum tells whether two runs are one. */
+    private static void price(File out, Map<String, String> set) throws Exception {
+        int n = (int) f(set, "n", 64), steps = (int) f(set, "steps", 10); MatterLab lab = new MatterLab(new LabWorld(-64, -64, 128, 128, -8, 40), 512, out); MatterEngine e = lab.engine; e.law.angle = .02f; e.eye(0, 6, -30);
+        java.util.Random r = new java.util.Random(5); List<Bodies.Held> all = new ArrayList<>(); double[][] at = new double[n][];
+        for (int i = 0; i < n; i++) { at[i] = new double[]{r.nextDouble(-20, 20), r.nextDouble(6, 16), r.nextDouble(-20, 20), r.nextDouble(-2, 2), r.nextDouble(-2, 2)}; all.add(new Bodies.Held(Solid.box(r.nextInt(1, 4), .5, r.nextInt(1, 4)), new Solid.Pose())); }
+        for (int k = 0; k < 3; k++) e.step(.05f, k == 0 ? smoke(0, 5, 0, 20, 5, 20, .05, Dust.GREY) : List.of());
+        MatterGl.Watch watch = MatterGl.watch = new MatterGl.Watch();
+        for (boolean with : new boolean[]{false, true}) {
+            watch.sum(); double[] cpu = new double[steps]; int bricks = 0, touched = 0, tests = 0, bodies = 0, parts = e.steps; double had = matter(e);
+            for (int k = 0; k < steps; k++) {
+                double t = k * .05; if (with) { for (int i = 0; i < n; i++) { Solid.Pose p = all.get(i).pose; double[] a = at[i]; p.when = e.time() + .05; p.x = a[0]; p.y = Math.max(a[1] - 6 * t, .5); p.z = a[2]; p.vy = p.y > .5 ? -6 : 0; p.wx = p.y > .5 ? a[3] : 0; p.wz = p.y > .5 ? a[4] : 0; p.turn.rotationXYZ(a[3] * t, 0, a[4] * t); } e.solids(new ArrayList<>(all)); }
+                e.step(.05f, List.of()); bricks += e.bricksInUse(); touched += e.bodies.bricks; tests += e.bodies.tests; bodies += e.bodies.bodies; cpu[k] = e.bodies.nanos / 1e6; e.bodies.nanos = 0;
+            }
+            Arrays.sort(cpu); Map<String, Double> ms = watch.sum(); double sum = ms.values().stream().mapToDouble(Double::doubleValue).sum(); StringBuilder b = new StringBuilder(); ms.forEach((k, v) -> b.append(String.format(Locale.ROOT, " %s %.1f", k, v / steps)));
+            System.out.printf(Locale.ROOT, "price %d bodies: bricks %d, with a body %d, boxes looked at %d (a box at a moment in a brick), parts %.1f; a step %.0f ms on this renderer:%s; the thread lists the bodies in %.2f ms (middle step; worst %.2f); held %+.3f %%%n",
+                    bodies / steps, bricks / steps, touched / steps, tests / steps, (e.steps - parts) / (double) steps, sum / steps, b, cpu[steps / 2], cpu[steps - 1], 100 * (matter(e) / had - 1));
+        }
+        MatterGl.watch = null; System.out.printf("price sum %08x%n", sum(e)); e.close();
+    }
+
+    /** A check sum of the matter. */
+    private static int sum(MatterEngine e) {
+        int x = e.ax * MatterEngine.PAD, y = e.ay * MatterEngine.PAD, z = e.az * MatterEngine.PAD; java.nio.ByteBuffer b = org.lwjgl.system.MemoryUtil.memAlloc(x * y * z * 8);
+        org.lwjgl.opengl.GL11C.glBindTexture(org.lwjgl.opengl.GL12C.GL_TEXTURE_3D, e.m); org.lwjgl.opengl.GL11C.glGetTexImage(org.lwjgl.opengl.GL12C.GL_TEXTURE_3D, 0, org.lwjgl.opengl.GL11C.GL_RGBA, org.lwjgl.opengl.GL30C.GL_HALF_FLOAT, b);
+        java.util.zip.CRC32 c = new java.util.zip.CRC32(); c.update(b); org.lwjgl.system.MemoryUtil.memFree(b); return (int) c.getValue();
+    }
+
+    /** The smoke in the plane z = 0 of a box, white none, black thick; brown the bodies' and the blocks' cells. */
+    private static java.awt.image.BufferedImage slice(MatterEngine e, LabWorld w, Solid s, Solid.Pose p, double x0, double y0, double x1, double y1, double thick) {
+        int ax = e.ax * MatterEngine.PAD, ay = e.ay * MatterEngine.PAD, az = e.az * MatterEngine.PAD, px = 24, nx = (int) ((x1 - x0) * px), ny = (int) ((y1 - y0) * px);
+        java.nio.FloatBuffer v = org.lwjgl.system.MemoryUtil.memAllocFloat(ax * ay * az * 4); org.lwjgl.opengl.GL11C.glBindTexture(org.lwjgl.opengl.GL12C.GL_TEXTURE_3D, e.m);
+        org.lwjgl.opengl.GL11C.glGetTexImage(org.lwjgl.opengl.GL12C.GL_TEXTURE_3D, 0, org.lwjgl.opengl.GL11C.GL_RGBA, org.lwjgl.opengl.GL11C.GL_FLOAT, v); java.awt.image.BufferedImage i = new java.awt.image.BufferedImage(nx, ny, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        Quaterniond back = s == null ? null : new Quaterniond(p.turn).conjugate();
+        for (int k = 0; k < nx * ny; k++) {
+            double x = x0 + (k % nx + .5) / px, y = y1 - (k / nx + .5) / px, z = .25, d = 0;
+            for (int l = 0; l < MatterGrid.LEVELS; l++) {
+                double h = MatterGrid.ACROSS[l], u = MatterGrid.UP[l]; int cx = (int) Math.floor(x / h), cy = (int) Math.floor(y / u), cz = (int) Math.floor(z / h); Brick b = e.grid.get(l, cx >> 4, cy >> 4, cz >> 4); if (b == null) continue;
+                int at = 4 * (b.slot % e.ax * 18 + 1 + (cx & 15) + ax * (b.slot / e.ax % e.ay * 18 + 1 + (cy & 15) + ay * (b.slot / (e.ax * e.ay) * 18 + 1 + (cz & 15)))); d = v.get(at) + v.get(at + 1) + v.get(at + 2); break;
+            }
+            int g = (int) (255 * Math.exp(-1.5 * d / thick)), c = g << 16 | g << 8 | g; boolean solid = w.full((int) Math.floor(x), (int) Math.floor(y), 0);
+            if (s != null) { org.joml.Vector3d q = back.transform(new org.joml.Vector3d(x - p.x, y - p.y, z - p.z)); for (Solid.Box b : s.boxes()) solid |= Math.abs(q.x - b.x()) < b.halfX() && Math.abs(q.y - b.y()) < b.halfY() && Math.abs(q.z - b.z()) < b.halfZ(); }
+            i.setRGB(k % nx, k / nx, solid ? 0xB07A48 : c);
+        }
+        org.lwjgl.system.MemoryUtil.memFree(v); return i;
+    }
+
+    private static void sheet(List<java.awt.image.BufferedImage> all, int across, File to) throws Exception {
+        int w = all.get(0).getWidth() + 8, h = all.get(0).getHeight() + 8; java.awt.image.BufferedImage s = new java.awt.image.BufferedImage(w * across, h * ((all.size() + across - 1) / across), java.awt.image.BufferedImage.TYPE_INT_RGB);
+        for (int i = 0; i < all.size(); i++) s.getGraphics().drawImage(all.get(i), i % across * w, i / across * h, null);
+        javax.imageio.ImageIO.write(s, "png", to);
+    }
 }

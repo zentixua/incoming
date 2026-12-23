@@ -56,6 +56,8 @@ final class Bodies {
     private double from, to;
     /** Counts of the last drawing, for checks: bodies, bricks, boxes at moments in the bricks' lists. */
     int bodies, bricks, tests;
+    /** Checks: the render thread's time to list the bodies, summed. */
+    long nanos;
 
     Bodies(MatterEngine engine) { this.engine = engine; }
 
@@ -156,6 +158,7 @@ final class Bodies {
 
     /** Bodies in the largest first, as many as a step takes, of those that touch a brick; by brick the boxes near it. */
     private void draw(double from, double to, boolean again) {
+        long began = System.nanoTime();
         this.from = from; this.to = to; data.n = lists.n = 0; bodies = tests = 0;
         IdentityHashMap<Brick, List<Integer>> near = new IdentityHashMap<>();
         List<Held> order = new ArrayList<>(all); if (order.size() > MOST) order.sort(java.util.Comparator.comparingDouble(h -> -seen(h, engine.eyeX, engine.eyeY, engine.eyeZ)));
@@ -182,7 +185,7 @@ final class Bodies {
         int boxes = (work.size() * ENTRY), list = boxes + data.n;
         IntArray head = new IntArray();
         for (Brick b : work) { List<Integer> of = near.getOrDefault(b, List.of()); head.add(b.slot); head.add(list + lists.n); head.add(of.size()); head.add(opened.contains(b) ? 1 : 0); for (int i : of) lists.add(boxes + i * BOX); tests += of.size(); }
-        send(head); opened.clear();
+        nanos += System.nanoTime() - began; send(head); opened.clear();
         MatterGl.Program q = engine.solid; q.use();
         MatterGl.write(0, engine.u, MatterGl.RGBA16F); MatterGl.write(1, engine.a, GL11C.GL_RGBA8); MatterGl.write(2, taken, GL11C.GL_RGBA8);
         GL43C.glDispatchCompute(work.size() * 27, 1, 1); MatterGl.barrier(); MatterGl.mark("solid");

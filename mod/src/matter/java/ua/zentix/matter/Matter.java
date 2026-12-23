@@ -234,7 +234,7 @@ public final class Matter {
             // what it did before it was made nobody knows: the past of a joiner runs without it
             if (t < b.born) continue;
             Solid.Pose p = b.last == null ? b.pose(t, now) : b.last.on(b.last.when);
-            p.x -= originX; p.z -= originZ; p.when = to;
+            p.x -= originX; p.z -= originZ; p.when = to; if (!p.sound()) continue;
             if (b.held == null) b.held = new Bodies.Held(b.solid, p); else b.held.pose = p;
             if (b.stopping && Double.isNaN(b.held.stopped)) b.held.stopped = engine.end();
             at.add(b.held);

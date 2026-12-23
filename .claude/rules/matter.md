@@ -37,6 +37,12 @@ The engine is a product of its own inside this repository; Incoming is its first
 - A new event gives a `MatterSource`; it never draws anything and never touches cells. Amounts follow from the charge, fuel and
   ground (`Amounts`, `Ground`), never from the wanted picture.
 
+## Moving solids
+- `Matter.add(Solid, Motion)` gives a `Body`; `stop()` when it is gone or is blocks. Add it in the tick its blocks go, stop it in the tick they are set: the engine keeps the place shut until it has read them (`Bodies`, `MatterBlocks.current`).
+- A brick with a body has `Brick.body`; its openness on the card is the blocks' less the bodies' share, and `whole()` (`body.glsl`) gives the blocks' again: matter is carried with it, the pressure with the rest. Programs that need both
+  are listed in `MatterEngine.AMONG` and compiled a second time with `SOLID`; a new solver pass that reads openness decides which of the two it means.
+- `run.sh bodies` holds it; without bodies `.state` files stay equal to the byte.
+
 ## Time
 - A step is 0.05 s, shared out over the frames until the next one is due (`begin`, `work`). Between steps the picture moves on with
   the matter's velocity.

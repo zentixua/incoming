@@ -99,11 +99,28 @@ flows through it. Distant terrain without blocks gives the ground height. Doors 
 Falling pieces, a craft, a door: solids that are no blocks of the grid. Who uses the engine gives each as one box or a few with its motion (`Matter.add(Solid, Motion)`).
 - **Wall and speed.** Each step the bodies are drawn over the openness of the blocks: a face keeps the share the body leaves open, and its flux is the open share
   times the air's speed plus the shut share times the body's own speed there, turn included. The pressure solves for the open share only, so a body pushes the air
-  ahead and draws it in behind through the divergence it brings.
+  ahead and draws it in behind through the divergence it brings. Practice: open shares of cells and faces in the pressure, scripted solids as infinitely heavy ones (Batty, Bertails, Bridson 2007), shares of faces rather than of cells
+  (Ng, Min, Gibou 2009), the obstacle's own speed at its faces and nothing carried into it (Crane, Llamas, Tariq, GPU Gems 3, ch. 30). Boxes give the shares directly, so there is no level set.
 - **No smoke through it.** Matter crosses a face with that whole flux, so what lies ahead of a body moves with it. The body is drawn over the whole way of the coming step: a fast
-  one skips no cell. What rounding still leaves in its cells goes back out through its nearest side.
+  one skips no cell, and one faster than 4 m a step cuts the step. What rounding still leaves in its cells goes back out through its nearest side, up to 4 cells away. Round a body the matter's ways along one axis are kept in
+  order (`ordered`, `adv_m.csh`): where the air parts by more than a cell in a step they would cross and make matter (10-27 % at 15-40 m/s).
 - **Thin bodies.** A face is shut by what crosses the line between the middles of its two cells, as for blocks, so a slab thinner than a cell still shuts it.
-- **Hand-over.** A body at block places shuts what those blocks shut. It stays where it stopped until the blocks changed by then are read.
+  A box counts where the middle one of its three sizes is at least half a cell: a sheet of any thickness does, a beam under 0.25 m never, at coarser cells more are left out. A cell that a body stands across cannot
+  tell its two sides apart, so against a wall or a floor smoke may pass within one cell.
+- **Hand-over.** A body at block places shuts what those blocks shut. It stays where it stopped until the blocks changed by then are read, 1 s at most.
+- **Light** reads the same openness, so a body shades smoke as blocks do; the shadow on the ground is the world's own matter.
+- **Price.** 64 bodies a step, those that look largest to the eye first. Only bricks a body touches are drawn (`solid.csh`), and only while there are some do the programs with `SOLID` run; without bodies the matter is equal to the byte and
+  nothing is held on the card. With them: a volume of 4 bytes a cell, two passes more. In the lab 64 pieces in one cloud touch 151 of 251 bricks and make a step a sixth longer; the thread lists them in about 1 ms.
+
+What holds, by `run.sh bodies` (`docs/design/matter/bodies-slab.png`, `bodies-fog.png`: a cut through the smoke, above without the body, below with it; `.jpg`: the picture):
+
+| | without a body | with it |
+|---|---|---|
+| slab 6 x 1 x 6 m falls into a smoky hall, turns into blocks: smoke in its place at the hand-over | 4.7 % of all, then lost in the blocks | none; 0.01 % off in all |
+| van, 12 m/s, through fog: fog in its place | 2.0 % | none |
+| slab that fills a shaft, 1.3-40 m/s, 0.4-1 m thick, cells of 0.5-2 m: smoke that got past it | all it meets | under 1 % |
+
+The last layer under a slab that lands on a floor (0.4 % of the hall's smoke) has no way out in that step; it goes out over the slab in the next.
 
 ## 6. The picture
 - **March** at half resolution: a sample reads the finest level whose cell is not under the pixel's footprint; empty

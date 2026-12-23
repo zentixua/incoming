@@ -58,6 +58,9 @@ public record Solid(List<Box> boxes) {
         /** Speed of that middle, m/s, and spin about it, rad/s round the world's axes. */
         public double vx, vy, vz, wx, wy, wz;
 
+        /** Every number of it is one. */
+        boolean sound() { return Double.isFinite(x + y + z + vx + vy + vz + wx + wy + wz + turn.x + turn.y + turn.z + turn.w); }
+
         /** The pose at {@code t} if speed and spin stay. */
         Pose on(double t) {
             Pose p = new Pose(); double d = t - when, w = Math.sqrt(wx * wx + wy * wy + wz * wz);
