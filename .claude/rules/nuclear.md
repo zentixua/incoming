@@ -78,7 +78,7 @@ Ground fallout and fields: `fallout.md`. Design and deviations: `docs/DESIGN-nuk
   by `secondsAt` at the crossing: limit, a mob first dosed while unloaded returns sick, one already sick is frozen),
   fallout and rain on a player (`BodyClockGameTests.falloutHoldsThePlayersClock`), `FlashBurns`. Cause ids are per
   dimension (`CrossDimensionCauseTest`).
-- The ear is the client's (`client-sound.md`), kept on the server (`radiation/Ears`, opaque tag ≤ `C2S.Ear.EAR_BYTES`,
+- The ear is the client's (`client-hearing.md`), kept on the server (`radiation/Ears`, opaque tag ≤ `C2S.Ear.EAR_BYTES`,
   `S2C.Ear` on login).
 - `flash/` (DESIGN-nuke §3.7): `FlashChar` (tags `nuke_chars`/`nuke_soots`, tier by light × angle, one-int mark with a
   6-bit block hash; all 32 bits used), `FlashMarks` (chunk attachment; `MAX_CHARS`/`MAX_SHADOWS`/`MAX_LAYERS`, lowest
