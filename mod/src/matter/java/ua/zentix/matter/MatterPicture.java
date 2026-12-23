@@ -234,11 +234,11 @@ public final class MatterPicture {
      *
      * @param sunX,sunY,sunZ direction to the sun or the moon, length 1
      */
-    public void shine(float sunX, float sunY, float sunZ, List<Ball> lights) { shine(sunX, sunY, sunZ, lights, null); }
+    public void shine(float sunX, float sunY, float sunZ, List<Ball> lights) { shine(sunX, sunY, sunZ, lights, null, 0, 0, 0); }
 
-    /** @param lamps light on the blocks near the eye where lamps shine there: they light the matter too */
-    void shine(float sunX, float sunY, float sunZ, List<Ball> lights, @Nullable Open lamps) {
-        this.lamps = lamps;
+    /** @param lamps light on the blocks near the eye where lamps shine there: they light the matter too; {@code eyeX, eyeY, eyeZ}: the eye */
+    void shine(float sunX, float sunY, float sunZ, List<Ball> lights, @Nullable Open lamps, float eyeX, float eyeY, float eyeZ) {
+        this.lamps = lamps; lampsEye[0] = eyeX; lampsEye[1] = eyeY; lampsEye[2] = eyeZ;
         turn = sun[0] * sunX + sun[1] * sunY + sun[2] * sunZ < .99999f || turn < 0 ? 4 : turn + 1 & 3;
         sun[0] = sunX; sun[1] = sunY; sun[2] = sunZ;
         if (e.total == 0) { turn = -1; return; }
@@ -257,6 +257,7 @@ public final class MatterPicture {
     }
 
     private @Nullable Open lamps;
+    private final float[] lampsEye = new float[3];
 
     private void prepareLight(int n) {
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 4, e.live);
@@ -266,7 +267,7 @@ public final class MatterPicture {
         MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(5, carried[0]); MatterGl.read(6, carried[1]);
         MatterGl.write(0, lit, MatterGl.RGBA16F); MatterGl.write(1, glow, MatterGl.RGBA16F); MatterGl.write(2, flow, MatterGl.RGBA16F);
         MatterGl.read(8, lit); MatterGl.read(9, glow); MatterGl.read(10, flow);
-        light.i("LAMPS", lamps == null ? 0 : 1); if (lamps != null) { light.f("DAY", lamps.day); light.f4("OPENAT", lamps.x, lamps.y, lamps.z, 1); light.f3("OPENWRAP", lamps.wx, lamps.wy, lamps.wz); MatterGl.read(3, lamps.texture); }
+        light.i("LAMPS", lamps == null ? 0 : 1); if (lamps != null) { light.f("DAY", lamps.day); light.f3("EYE", lampsEye[0], lampsEye[1], lampsEye[2]); light.f4("OPENAT", lamps.x, lamps.y, lamps.z, 1); light.f3("OPENWRAP", lamps.wx, lamps.wy, lamps.wz); MatterGl.read(3, lamps.texture); }
     }
 
     /** Light in bricks made within a step: {@code list} is a buffer for their slots. */

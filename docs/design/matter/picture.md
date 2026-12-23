@@ -43,7 +43,9 @@ node inside a block answers for the air beside it. The march adds what a node ca
 sun and in its creases.
 
 **Lamps** (`light.csh` `lamps`). The game's block light near the eye (`Surroundings.Near`) says how bright the lamps leave a place and, by where it
-grows, which way they are; what the matter on that way takes is ours. It adds nothing where the open sky already lights as much. Soot of a closed room
+grows, which way they are; what the matter on that way takes is ours. It ends 30 to 40 blocks from the eye (18 to 24 up and down), inside
+the box the game gives, adds nothing where the open sky already lights as much, and does not add to a fire's light, which is a lamp's too: the greater
+of the two holds. Where the game gives no box (a world without a sky: Nether, End) lamps light no matter. Soot of a closed room
 is still black: light goes centimetres into it.
 
 The sun's depth of every node is found each step. The sky and the ground, which change slowly, are read by a quarter of the nodes in turn
@@ -112,7 +114,7 @@ Texture reads, counted by `check count=1` (strike of 150 kg, 210-300 bricks):
 | inside | 165-315 | 165-315 | all |
 
 At 2560 x 1600 a frame has 512 000 rays: about 150 million reads with matter over the whole screen, 70-95 million at 90 m. The light
-takes 130 reads a node, 31 a cell, 27-39 million for 210-300 bricks, once a step. At 50-100 billion filtered reads of a half-float
+takes 130 reads a node (a node in lamp light up to 19 more steps: 7 of the box, 12 of the way; by count, not measured), 31 a cell, 27-39 million for 210-300 bricks, once a step. At 50-100 billion filtered reads of a half-float
 volume a second (est., RTX 4060 laptop) that is 1.5-3 ms and 0.7-1.9 ms a frame, and 0.3-0.8 ms a step; `run.sh strike … bench=1`
 measures it on a GPU.
 

@@ -96,6 +96,12 @@ public final class FireSmoke {
     private void burn() {
         own = fuel.plume(blocks);
         flame = own.flameHeight();
+        // crater fuel burns as the world's fire blocks; the oil's flame is ours alone and stands no higher than a ceiling over it
+        if (burning == null && world != null) {
+            ClientLevel level = world;
+            BlockPos at = BlockPos.containing(x, y, z);
+            flame = under(flame, y - at.getY(), up -> level.getBlockState(at.above(up)).isCollisionShapeFullBlock(level, at.above(up)));
+        }
     }
 
     /** Once per client tick: sources every {@link #PERIOD} ticks of a running level ({@code runs}); a new world clears them. */
@@ -312,6 +318,12 @@ public final class FireSmoke {
             out.flame(dx, f.y - cam.y, dz, f.flame, across, radius, FirePlume.FLAME_LUMINANCE * view.exposure() * t, t, view.pixel(), r, g, b, w,
                     FLAME_ON_SCREEN, frame, FAR_LIGHT);
         }
+    }
+
+    /** Height of a flame that begins {@code from} above its block's foot, cut by the first full block over it, m. */
+    static double under(double flame, double from, java.util.function.IntPredicate full) {
+        for (int up = 1; up < from + flame; up++) if (full.test(up)) return up - from;
+        return flame;
     }
 
     /** Share of a flame's body that is ours to draw, {@code far} being what the world no longer does: with no fire blocks there is nothing else. */
