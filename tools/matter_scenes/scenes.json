@@ -216,8 +216,8 @@
     },
     "late": {
       "asks": "A player who joins 20 s after the strike sees the cloud of `late/seen` as those who saw it from the start.",
-      "setup": ["scenery grass"],
-      "effect": "blast missile 1",
+      "setup": ["air standard real"],
+      "effect": "real missile",
       "views": {
         "seen": {"core": true, "cam": "150 1.6 0 40", "at": [22, 30, 60]},
         "joined": {"core": true, "cam": "150 1.6 0 40", "at": [22, 30, 60], "more": ["rejoin join 20"]}
