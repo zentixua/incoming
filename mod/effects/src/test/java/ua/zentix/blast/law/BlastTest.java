@@ -179,7 +179,7 @@ class BlastTest {
         for (int a = -4; a <= 4; a++) for (int b = 0; b < 4; b++) for (int c = -4; c <= 4; c++) if (y.at(a, b, c) == Stuffs.BRICK) walls++;
         String told = "share in / hole / on / over: " + in.room.share + " " + hole.room.share + " " + on.room.share + " " + over.room.share + "; walls " + count(in, y, Stuffs.BRICK) + " " + count(hole, holed, Stuffs.BRICK) + " " + count(on, y, Stuffs.BRICK) + " of " + walls;
         System.out.println(told);
-        assertEquals(1, in.room.share, told);
+        assertEquals(1, in.room.share, 1e-9, told);
         assertEquals(0, over.room.share, told);
         assertTrue(hole.room.share > .3 && hole.room.share < .6 && on.room.share > .3 && on.room.share < .6, told);
         assertTrue(count(hole, holed, Stuffs.BRICK) > walls / 2 && count(on, y, Stuffs.BRICK) <= count(hole, holed, Stuffs.BRICK), told);
@@ -202,6 +202,59 @@ class BlastTest {
         assertTrue(far > 6 && far < 14, "" + far);
         assertEquals(before.size, at.size, 5);
         assertTrue(before.size > 50 && before.size < in.size, before.size + " of " + in.size);
+    }
+
+    /** Nine storeys, four sections, a door in every wall across. */
+    private static Yard doors() {
+        Yard y = new Yard();
+        for (int f = 0; f < 9; f++) for (int x = 0; x < 33; x++) for (int z = 0; z < 13; z++) {
+            boolean side = x == 0 || z == 0 || x == 32 || z == 12, wall = side || x % 8 == 0 && z != 6 || z == 4 && x % 8 != 3;
+            for (int k = 0; k < 3; k++) if (wall) y.box(x, f * 4 + k, z, x, f * 4 + k, z, side && k == 1 && (x + z) % 4 > 1 && x % 8 != 0 ? Stuffs.GLASS : Stuffs.BRICK);
+            y.box(x, f * 4 + 3, z, x, f * 4 + 3, z, Stuffs.CONCRETE);
+        }
+        return y;
+    }
+
+    /** Doors do not make one room of a storey: 50 kg on the front takes the rooms by it, whether they are there or not. */
+    @Test
+    void gasesGoThroughADoorThinner() {
+        Yard y = doors();
+        Blast b = new Blast();
+        b.run(y, 4.5, 9.5, -.05, 50, 0, 0, 1, 1);
+        int far = 0;
+        for (int i = 0; i < b.size; i++) if (y.at(Room.x(b.place[i]), Room.y(b.place[i]), Room.z(b.place[i])) != Stuffs.GLASS) far = Math.max(far, Room.x(b.place[i]));
+        System.out.println("doors, 50 kg: " + b.size + " broken, brick and floors to " + far + " m, room " + b.room.volume + " m3");
+        assertTrue(far > 7 && far <= 20 && b.size > 100, b.size + " to " + far);
+        assertEquals(66, b.room.volume, 6);
+    }
+
+    /** From touching the front to a metre off it the gases that get in only grow less, without a leap. */
+    @Test
+    void nextToAWallIsNearlyOnIt() {
+        Yard y = doors();
+        double last = 1;
+        for (double off = .05; off < 1; off += .05) {
+            Blast b = new Blast();
+            b.run(y, 12.5, 9.5, -off, 50, 0, 0, off <= ua.zentix.destruction.law.Opening.ball(50) ? 1 : 0, 1);
+            if (off == .05) assertTrue(b.room.share > .2, "" + b.room.share);
+            else assertTrue(b.room.share < last + .05 && b.room.share > last - .2, off + " m: " + b.room.share + " after " + last);
+            last = b.room.share;
+        }
+    }
+
+    /** A cave of a thousand narrow places costs no more than the wave does. */
+    @Test
+    void gasesOfACaveAreQuick() {
+        Cells cave = (x, y, z) -> y > 6 || y < -6 || Math.floorMod(x * 73856093 ^ y * 19349663 ^ z * 83492791, 100) < 45 ? Stuffs.ROCK : Stuff.AIR;
+        Room r = new Room();
+        long best = Long.MAX_VALUE;
+        for (int k = 0; k < 8; k++) {
+            long t = System.nanoTime();
+            r.run(cave, .5, .5, .5, 2000, new ua.zentix.destruction.law.Removals(), new it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap(), (a, b, c, d, e, f, g) -> {});
+            best = Math.min(best, System.nanoTime() - t);
+        }
+        System.out.printf("gases in a cave: %.1f ms, share %.2f, %.0f m3%n", best / 1e6, r.share, r.volume);
+        assertTrue(best < 150e6, best / 1e6 + " ms");
     }
 
     /** Over a hollow under a metre of stone a charge makes its hole and no more: the gases have gone before it opens. */
