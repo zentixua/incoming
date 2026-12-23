@@ -163,7 +163,8 @@ like the best real footage, and the world remembers it.
   never looks for installed mods, so nobody's world changes by surprise.
 - **Fire lit by a strike** burns by our fire system; until that exists it is ordinary game fire, and custom smoke and
   heat come only from our sources (blast cloud, crater fuel, substation oil, the nuke).
-- **General laws.** A library has no weapon words and no special case for one effect: a case that needs one shows a
+- **A sandbox of simple laws.** We write laws, never scenarios: a scenario comes out of the laws meeting each other, so a
+  case nobody planned is right too. A library has no weapon words and no special case for one effect: a case that needs one shows a
   wrong law, and the law is fixed.
 - **Proven on strikes first:** a new part becomes good on strikes in Incoming before it ships as a mod of its own.
 - Compatibility through loader channels (NeoForge events, tags, data maps, configs, vanilla identity). Integrations are
