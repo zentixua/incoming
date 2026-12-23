@@ -27,7 +27,7 @@ public final class Mushroom {
 
     /** Moments of the rise. */
     private static final int KEYS = 160;
-    /** Places round the ring the lift and the water are given in: at first they are one ball. */
+    /** Places round the ring the lift is given in: at first they are one ball. */
     private static final int LOBES = 8;
     /** Hot gas has next to no weight, and moving aside half its own volume of air it gains 2g at most, m/s²: a ball comes to its speed no sooner. */
     private static final double GAIN = 2 * 9.81;
@@ -50,7 +50,7 @@ public final class Mushroom {
         Rise r = new Rise(kt, Math.max(0, hob), surface, scale, pace, windX, windZ); List<Emitter> all = new ArrayList<>();
         double soil = MushroomModel.soil(kt, hob, surface); if (soil > 0 && earth != Ground.WATER) all.add(soil(r, soil, earth));
         if (earth == Ground.WATER) all.addAll(water(r));
-        all.add(gas(r)); all.addAll(lift(r)); all.addAll(thin(r)); all.addAll(drops(r));
+        all.add(gas(r)); all.addAll(lift(r)); all.addAll(thin(r)); all.add(drops(r));
         return MatterSource.of(all);
     }
 
@@ -96,14 +96,16 @@ public final class Mushroom {
             return new Body(y * scale, a.capR() * taken * scale, half * taken * scale, Math.max(0, (next - y) / (to - from)) * scale * pace * (1 - Math.exp(-t / start)));
         }
 
+        static double share(double[] sum, int i) { return i == KEYS ? 1 : (sum[i] - sum[0]) / (sum[KEYS] - sum[0]); }
+
         /** {@code total} given round the ring, {@code wide} times as wide, by the shares {@code sum} of the moments. */
-        List<Emitter> ring(Amounts total, double[] sum, double wide, double turned, double uneven, long seed) {
+        List<Emitter> ring(Amounts total, double[] sum, double wide, double turned, long seed) {
             List<Emitter> ring = new ArrayList<>();
             for (int n = 0; n < LOBES; n++) {
                 double turn = 2 * Math.PI * (n + turned) / LOBES; List<Emitter.Key> keys = new ArrayList<>();
-                for (int i = 0; i <= KEYS; i++) keys.add(new Emitter.Key(age[i], i == KEYS ? 1 : (sum[i] - sum[0]) / (sum[KEYS] - sum[0]),
+                for (int i = 0; i <= KEYS; i++) keys.add(new Emitter.Key(age[i], share(sum, i),
                         ball(i, wide * at[i].ringR() * Math.cos(turn), wide * at[i].ringR() * Math.sin(turn), at[i].ringA(), at[i].ringB())));
-                ring.add(new Emitter(total.times(1. / LOBES), keys, Dust.GREY, uneven, seed + n));
+                ring.add(new Emitter(total.times(1. / LOBES), keys, Dust.GREY, 0, seed + n));
             }
             return ring;
         }
@@ -120,7 +122,7 @@ public final class Mushroom {
             double t = r.age[i]; Body at = r.body(t), before = r.body(.5 * t), mid = r.body(.5 * (t + r.age[i - 1]));
             spent += STABLE * mid.volume() * mid.w * (t - r.age[i - 1]); sum[i] = Math.max(sum[i - 1], Math.max(0, at.momentum() - before.momentum()) / (.5 * t) + spent);
         }
-        return r.ring(new Amounts(0, 0, 0, 0, 0, sum[KEYS], 0, 0, 0, 0, 0), sum, WIDE, .25, 0, 5);
+        return r.ring(new Amounts(0, 0, 0, 0, 0, sum[KEYS], 0, 0, 0, 0, 0), sum, WIDE, .25, 5);
     }
 
     /** What the cloud widens by as the air thins with height: the engine's air is as dense everywhere, so there it is air that comes in. */
@@ -130,7 +132,7 @@ public final class Mushroom {
             Body a = r.body(r.age[i - 1]), b = r.body(r.age[i]); double wide = b.y / r.scale / THIN;
             sum[i] = sum[i - 1] + Math.max(0, b.y - a.y) / r.scale / THIN * b.volume() * Math.exp(wide);
         }
-        return r.ring(new Amounts(0, 0, 0, 0, 0, 0, sum[KEYS], 0, 0, 0, 0), sum, 1, .5, 0, 15);
+        return r.ring(new Amounts(0, 0, 0, 0, 0, 0, sum[KEYS], 0, 0, 0, 0), sum, 1, .5, 15);
     }
 
     /**
@@ -172,11 +174,13 @@ public final class Mushroom {
     }
 
     /**
-     * Water of the air that the cloud takes in as it rolls and rises: drops of it are what whitens the cap. Born where the ring takes the air in, as many as
-     * the cap holds by {@link MushroomModel.Shape#capDrops}; the flow carries them on.
+     * Water of the air that the cloud takes in as it rolls and rises: drops of it are what whitens the cap. The air comes in from below, up the middle of the
+     * ring, and there its water turns to drops, as many as the cap holds by {@link MushroomModel.Shape#capDrops}; the flow carries them up and over the cap.
+     * Round the ring's outside the air goes down past the cloud: drops born there stay behind and hang under the cap as a curtain.
      */
-    private static List<Emitter> drops(Rise r) {
+    private static Emitter drops(Rise r) {
         double[] sum = new double[KEYS + 1]; for (int i = 0; i <= KEYS; i++) sum[i] = Math.max(i == 0 ? 0 : sum[i - 1], r.at[i].capDrops() * MushroomModel.capVolume(r.at[i]));
-        return r.ring(Amounts.matter(0, 0, 0, (sum[KEYS] - sum[0]) * r.scale * r.scale), sum, 1, .75, .6, 25);
+        List<Emitter.Key> keys = new ArrayList<>(); for (int i = 0; i <= KEYS; i++) keys.add(new Emitter.Key(r.age[i], Rise.share(sum, i), r.ball(i, 0, 0, r.at[i].ringA(), r.at[i].ringB())));
+        return new Emitter(Amounts.matter(0, 0, 0, (sum[KEYS] - sum[0]) * r.scale * r.scale), keys, Dust.GREY, .6, 25);
     }
 }
