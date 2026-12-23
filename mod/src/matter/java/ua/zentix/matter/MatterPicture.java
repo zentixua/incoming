@@ -443,7 +443,7 @@ public final class MatterPicture {
             MatterGl.barrier(); MatterGl.mark(f ? "front" : "march");
         }
         int was = s.turn, is = s.turn ^= 1;
-        resolve.use(); GL20C.glUniformMatrix4fv(resolve.at("RAYS"), false, v.rays); resolve.f4("PIX", s.halfW, s.halfH, 0, 0); resolve.f("KEEP", s.fresh || v.before == null ? 1 : keep); s.fresh = false;
+        resolve.use(); GL20C.glUniformMatrix4fv(resolve.at("RAYS"), false, v.rays); resolve.f4("PIX", s.halfW, s.halfH, v.pixel, 0); resolve.f("KEEP", s.fresh || v.before == null ? 1 : keep); s.fresh = false;
         tex(0, s.now); tex(1, s.aux); tex(2, s.past[was]); tex(3, s.pastAux[was]); image(0, s.past[is], GL30C.GL_RGBA16F); image(1, s.pastAux[is], GL30C.GL_RGBA16F);
         tex(4, distance); GL20C.glUniform2i(resolve.at("HALF"), keep > 1 ? sparse / 2 : 0, v.frame & 3);
         int[] o = both(part, s.held[is]); s.held[is] = part; GL20C.glUniform4iv(resolve.at("AREA"), part); GL20C.glUniform2i(resolve.at("FROM"), o[0], o[1]);

@@ -8,7 +8,7 @@ layout(binding = 1) uniform sampler2D AUX;
 layout(binding = 2) uniform sampler2D WAS;
 layout(binding = 3) uniform sampler2D WASA;
 layout(binding = 4) uniform sampler2D DIST;
-uniform vec4 PIX;
+uniform vec4 PIX;                                           // size, angle of a pixel
 uniform mat4 RAYS;
 #include reach
 uniform float KEEP;                                         // frames a still picture is averaged over; 1: no past
@@ -17,8 +17,18 @@ uniform ivec4 AREA;                                         // where there may b
 uniform ivec2 FROM;                                         // first pixel of the dispatch, which also empties what an earlier frame left around
 // The first pixel at or after p in the rows and columns that have rays, where every fourth has one.
 ivec2 first(ivec2 p) { if (HALF.x == 2) p += (p - turnOf()) & 1; return p; }
+// The rays around the group's pixels, read once for all of them: matter, and its distance and the scene's.
+const int FAR = 6, HELD = 8 + 2 * FAR;
+shared vec4 rays_[HELD * HELD]; shared vec2 away_[HELD * HELD];
 void main() {
-    ivec2 q = ivec2(gl_GlobalInvocationID.xy) + FROM, all_ = ivec2(PIX.xy) - 1, low = AREA.xy, hi = AREA.zw - 1; if (any(greaterThan(q, all_))) return;
+    ivec2 q = ivec2(gl_GlobalInvocationID.xy) + FROM, all_ = ivec2(PIX.xy) - 1, low = AREA.xy, hi = AREA.zw - 1, held = ivec2(gl_WorkGroupID.xy) * 8 + FROM - FAR;
+    int need = HALF.x == 2 ? 0 : FAR - 1 - min(HALF.x, 1);          // the wide window is for the fewest rays only
+    for (int k = int(gl_LocalInvocationIndex); k < HELD * HELD; k += 64) {
+        ivec2 o = ivec2(k % HELD, k / HELD), p = held + o; if (any(lessThan(min(o, HELD - 1 - o), ivec2(need))) || any(lessThan(p, low)) || any(greaterThan(p, hi)) || !rayed(p)) continue;
+        rays_[k] = texelFetch(NOW, p, 0); away_[k] = texelFetch(AUX, p, 0).xy;
+    }
+    barrier();
+    if (any(greaterThan(q, all_))) return;
     if (any(lessThan(q, low)) || any(greaterThan(q, hi))) { imageStore(O, q, vec4(0, 0, 0, 1)); imageStore(OA, q, vec4(12000, 0, 12000, 0)); return; }
     vec4 c = texelFetch(NOW, q, 0), x = texelFetch(AUX, q, 0), m = vec4(0), m2 = vec4(0), soft = vec4(0); float n = 0., sw = 0.; bool own = rayed(q);
     if (!own) {                                             // of the rays beside, the one whose scene is nearest to this pixel's
@@ -28,17 +38,23 @@ void main() {
         for (int k = 0; k < most; k++) { ivec2 p = g0 + by * ivec2(k % row, k / row); if (any(greaterThan(p, q + 1)) || !rayed(p) || any(lessThan(p, low)) || any(greaterThan(p, hi))) continue; vec4 a = texelFetch(AUX, p, 0); float g = abs(a.y - e); if (g < best) { best = g; x = a; c = texelFetch(NOW, p, 0); } }
         x.x = min(x.x, e); x.y = e;
     }
-    int R = 1 + min(HALF.x, 1);                                     // few rays judge the past badly: a wider window on the chessboard
+    vec2 pu = x.zw + (vec2(q) + .5) / PIX.xy; float moved = length(x.zw * PIX.xy);
+    // Of rays two pixels apart the window holds four, six or nine by its place among them: its bounds jump from pixel to pixel, and a past that is cut to
+    // them every frame got that net of dots. Close to the eye, where a pixel is a few centimetres and nothing is as small, matter that moves is judged by a
+    // window so wide and soft that its place does not matter
+    float broad = HALF.x == 2 ? smoothstep(.25, 2., moved) * smoothstep(.08, .03, x.x * PIX.z) : 0.;
+    int R = broad > 0. ? 6 : 1 + min(HALF.x, 1);                    // few rays judge the past badly: a wider window on the chessboard
     int by = max(HALF.x, 1); ivec2 f0 = first(q - R) - q;
     for (int j = f0.y; j <= R; j += by) for (int i = f0.x; i <= R; i += by) {
-        ivec2 p = clamp(q + ivec2(i, j), low, hi); if (!rayed(p)) continue; vec4 v = texelFetch(NOW, p, 0), a = texelFetch(AUX, p, 0);
+        ivec2 p = clamp(q + ivec2(i, j), low, hi); if (!rayed(p)) continue; int k = (p.y - held.y) * HELD + p.x - held.x; vec4 v = rays_[k]; vec2 a = away_[k];
         // the same scene behind, or both see matter well before it
         if (abs(a.y - x.y) > .08 * max(a.y, x.y) + .3 && max(a.x, x.x) > .7 * min(a.y, x.y)) continue;
-        float w = exp(-.7 * float(i * i + j * j)); m += v; m2 += v * v; n += 1.; soft += w * v; sw += w;
+        float r2 = float(i * i + j * j), w = exp(-mix(.7, .35, broad) * r2), z = mix(max(abs(i), abs(j)) > 2 ? 0. : 1., exp(-.07 * r2), broad);
+        m += z * v; m2 += z * v * v; n += z; soft += w * v; sw += w;
     }
     if (n == 0.) { n = sw = 1.; m = soft = c; m2 = c * c; }
     m /= n; vec4 dev = sqrt(max(m2 / n - m * m, 0.)); soft /= sw;
-    vec2 pu = x.zw + (vec2(q) + .5) / PIX.xy; float age = 0.; vec4 old = vec4(0);
+    float age = 0.; vec4 old = vec4(0);
     if (KEEP > 1. && all(greaterThan(pu, vec2(0))) && all(lessThan(pu, vec2(1)))) {
         vec2 f = pu * PIX.xy - .5, b = floor(f); f -= b; float s = 0.;
         for (int k = 0; k < 4; k++) {
@@ -49,10 +65,10 @@ void main() {
         }
         if (s > .05) { old /= s; age *= 1. / s; if (s < .6) age *= s; } else age = 0.;
     }
-    float moved = length((pu - (vec2(q) + .5) / PIX.xy) * PIX.xy), wide = mix(2.6, 1.3, clamp(moved * .5, 0., 1.));
+    float wide = mix(2.6, 1.3, clamp(moved * .5, 0., 1.));
     vec4 lo = m - dev * wide - .004, up = m + dev * wide + .004, kept = clamp(old, lo, up);
     age *= 1. - .75 * clamp(length((old - kept) / (abs(up - lo) + .02)), 0., 1.);
-    float fresh = own ? 1. : HALF.x == 2 ? .25 : .5; age = min(age + fresh, mix(KEEP, min(KEEP, 8.), clamp(moved * .5, 0., 1.)));   // a moving past is resampled each frame: a shorter one stays sharp
-    vec4 now = mix(soft, c, own ? clamp((age - 2.) / 6., 0., 1.) : 0.);
+    float fresh = mix(own ? 1. : HALF.x == 2 ? .25 : .5, .5, broad); age = min(age + fresh, mix(KEEP, min(KEEP, 8.), clamp(moved * .5, 0., 1.)));   // a moving past is resampled each frame: a shorter one stays sharp
+    vec4 now = mix(soft, c, own ? clamp((age - 2.) / 6., 0., 1.) * (1. - broad) : 0.);
     imageStore(O, q, mix(kept, now, min(fresh / age, 1.))); imageStore(OA, q, vec4(x.y, age, x.x, 0));
 }

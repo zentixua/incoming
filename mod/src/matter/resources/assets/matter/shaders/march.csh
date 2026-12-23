@@ -129,8 +129,10 @@ void main() {
             }
             bool apart, far_; vec3 at_ = (h.base + within(h.b, h.walls, c, apart)) / SZ; vec4 a = textureLod(S, at_, 0.); READ(1);
             vec4 li = textureLod(LIGHT, lc, 0.); READ(1);
-            // one phase of the detail a sample, by its share: the past averages them, and only for a moment (two mixed blur)
-            vec4 c0; if (fract(j + float(i) * .61803) < smoothstep(.3, .7, li.z)) { c0 = textureLod(C1, lc, 0.); } else { c0 = textureLod(C0, lc, 0.); } READ(1);
+            // while the detail's phases turn, their two thresholds are summed by shares whose squares make one: as broken as either alone, where a mean
+            // would be blurred. One of them drawn by lot for each ray was grain, which stood as a net of dots where dust close by moves
+            vec4 c0 = vec4(0), c1; float to1 = smoothstep(.3, .7, li.z); if (to1 < 1.) { c0 = textureLod(C0, lc, 0.); READ(1); } if (to1 > 0.) { c1 = textureLod(C1, lc, 0.); READ(1); if (to1 >= 1.) c0 = c1; }
+            bool two = to1 > 0. && to1 < 1.; if (two) c0.w = mix(c0.w, c1.w, to1); vec2 share = normalize(vec2(1. - to1, to1));
             float k = DETAIL * c0.w, g = WIDE * min(k, 1.), fold = 1.;
             if (h.up >= 0 && g > .02 && !apart) {
                 vec3 ua = (h.upBase + within(h.up, h.upWalls, x / h.upCell - h.upOrg, far_)) / SZ; a = mix(a, textureLod(S, ua, 0.), g); READ(1);
@@ -146,7 +148,8 @@ void main() {
             if (k > .02) {
                 vec3 x0 = x + c0.xyz;
                 vec3 to = SUN * cell * .18;
-                float nz = billow(x0, wa, cell), e0 = broken(e, fl.w, nz, got, k);
+                float nz = billow(x0, wa, cell); if (two) nz = share.x * nz + share.y * billow(x + c1.xyz, wa, cell);
+                float e0 = broken(e, fl.w, nz, got, k);
                 if (e0 * cell < 1e-5) { TICK(bare); st = min(st * 1.6, wide); continue; }
                 // a front inside the step: back, and on in short steps, so that every ray finds the same surface
                 if (e0 * st > .1 + .8 * (1. - T) && st > cell * SHORT) { TICK(backs); s -= st; st = max(st * .35, cell * SHORT); 
@@ -154,7 +157,7 @@ void main() {
                     continue; }
                 lifted(li, h, c, d, fl.w * cell, T, nodes);
                 // the billow's own shade: what the detail adds or takes on the way to the sun, a fold and no deeper however dense it is
-                float more = 0.; if (T * e0 * st > .03) { float n1 = billow(x0 + to, wa, cell); more = min((broken(e, fl.w, n1, got, k) - e) * cell * 1.6, FOLD); }
+                float more = 0.; if (T * e0 * st > .03) { float n1 = billow(x0 + to, wa, cell); if (two) n1 = share.x * n1 + share.y * billow(x + c1.xyz + to, wa, cell); more = min((broken(e, fl.w, n1, got, k) - e) * cell * 1.6, FOLD); }
                 float pit = max(-nz, 0.) * k * min(fl.w * cell, 1.5);
                 li.x = max(li.x + more, li.x * .25) + .9 * pit; fold = exp(-.25 * max(more, 0.) - .6 * pit); li.y *= fold; e = e0;
             } else
