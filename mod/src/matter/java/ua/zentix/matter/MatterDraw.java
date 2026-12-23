@@ -38,7 +38,7 @@ final class MatterDraw {
 
     /** Client tick: compiles one more of its programs until all are there, so that no event waits for them. */
     void prepare() {
-        if (ready || failed || !GL.getCapabilities().OpenGL43) return;
+        if (ready || failed || !GL.getCapabilities().OpenGL43 || !MatterWarm.anew()) return;
         MatterWarm.begin();
         int program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         try {
@@ -48,11 +48,14 @@ final class MatterDraw {
 
     boolean failed() { return failed; }
 
+    /** All its programs are there. */
+    boolean ready() { return ready && !failed; }
+
     void draw(MatterView in, Matter.Frame f) {
         in.drawn = false;
         if (failed || f.distance() < 0) return;
         if (!GL.getCapabilities().OpenGL43) { off("needs OpenGL 4.3, this driver has " + GL11.glGetString(GL11.GL_VERSION), Surroundings.Failure.NO_GL, null); return; }
-        MatterCalls.begin(); GlKeep keep = new GlKeep(); keep.clear(); MatterCalls.mark("keep");
+        MatterCalls.card(l -> Matter.LOG.info("[matter] {}", l)); MatterCalls.begin(); GlKeep keep = new GlKeep(); keep.clear(); MatterCalls.mark("keep");
         try {
             if (cost().off()) { off(cost().why(), Surroundings.Failure.STALLED, null); return; }
             Vec3 eye = f.eye(); cost().begin(f.own()); MatterCalls.mark("cost");
@@ -60,7 +63,7 @@ final class MatterDraw {
             if (f.own()) matter.advance(f.level(), eye, f.partial());
             MatterEngine e = matter.engine; if (f.own() && e != null && matter.readsSky()) { matter.around.sky(f); MatterCalls.mark("sky"); return; }
             if (e != null && e.bricksInUse() == 0) lost(e, f);
-            if (e == null || e.bricksInUse() == 0) return;
+            if (e == null || e.bricksInUse() == 0 || e.preparing() && !e.seen()) return;
             int width = f.width(), height = f.height(); MatterPicture.Screen screen = in.screen;
             if (screen == null || screen.width != width || screen.height != height) { if (screen != null) screen.close(); MatterGl.forgetErrors(); in.screen = screen = null; in.screen = screen = new MatterPicture.Screen(width, height); MatterGl.check("a view of " + width + " x " + height); }
             Matrix4f rays = new Matrix4f(f.camera()).invert();
@@ -83,9 +86,9 @@ final class MatterDraw {
             e.picture.draw(view, new MatterPicture.Behind(f.distance(), f.glass(), f.glass() == 0 ? 0 : f.distance(), 0, open, f.among(), f.places()), screen);
             in.was.set(f.camera()); in.wasEye = eye;
             GL42.glMemoryBarrier(GL42.GL_TEXTURE_FETCH_BARRIER_BIT);
-            MatterCalls.mark(null); lay(screen); MatterCalls.mark("lay");
+            MatterGl.mark(null); lay(screen); MatterGl.mark("lay");
             in.drawn = true;
-            tell(e, f, view, screen);
+            tell(e, f, view, screen); MatterCalls.mark("tell");
         } catch (RuntimeException | OutOfMemoryError x) {
             off(String.valueOf(x.getMessage()), Surroundings.Failure.BROKEN, x);
         } finally {
@@ -152,8 +155,8 @@ final class MatterDraw {
         long now = System.nanoTime();
         if (now - second < every(matter.youngest(), matter.around.tells()) * 1e9 || !(Math.max(e.totals[0] + e.totals[1] + e.totals[2], e.given) > 1)) return;
         second = now; if (sight == null) sight = new MatterSight();
-        sight.ask(e, v, f.distance(), screen, String.format(Locale.ROOT, "[matter] t=%.2f bricks=%d %s matter=%.0f/%.0f/%.0f given=%.0f top=%.0f divergence=%.2f speed=%.0f bounded=%d broken=%d wind=%.1f/%.1f gpu=%.1f ms cells=%.2f tight=%.2f read=%.2f s ago refused=%d full=%d eye=%.0f/%.0f/%.0f held=%d MB",
+        sight.ask(e, v, f.distance(), screen, String.format(Locale.ROOT, "[matter] t=%.2f bricks=%d %s matter=%.0f/%.0f/%.0f given=%.0f top=%.0f divergence=%.2f speed=%.0f bounded=%d broken=%d wind=%.1f/%.1f gpu=%.1f ms cells=%.2f tight=%.2f read=%.2f s ago refused=%d full=%d eye=%.0f/%.0f/%.0f held=%d MB behind=%.2f",
                 e.time(), e.bricksInUse(), Arrays.toString(e.bricksByLevel()), e.totals[0], e.totals[1], e.totals[2], e.given, e.top, e.worstDivergence, e.topSpeed, e.bounded, e.broken, e.law.windX, e.law.windZ,
-                cost().last, cost().coarser, e.tight(), e.time() - e.read, e.grid.refused, e.grid.full(), v.eyeX(), v.eyeY(), v.eyeZ(), MatterGl.held() >> 20));
+                cost().last, cost().coarser, e.tight(), e.time() - e.read, e.grid.refused, e.grid.full(), v.eyeX(), v.eyeY(), v.eyeZ(), MatterGl.held() >> 20, matter.behind));
     }
 }
