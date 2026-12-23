@@ -41,7 +41,7 @@ void place(inout int b, inout ivec3 q) {    // the cell, or the parent cell wher
 bool held(ivec3 q) { return all(greaterThanEqual(q, ivec3(-1))) && all(lessThanEqual(q, ivec3(16))); }
 vec4 uAt(ivec3 q) {
     if (held(q)) return texelFetch(U, base + q, 0);
-    ivec3 q0 = q; int b = bi; place(b, q); if (b < 0) return vec4(wind(pos(bi, vec3(q0) + .5)), 0); return texelFetch(U, tex(b, q), 0);
+    ivec3 q0 = q; int b = bi; place(b, q); if (b < 0) return vec4(wind(pos(bi, vec3(q0) + .5), CELL[br[bi].org.w].x), 0); return texelFetch(U, tex(b, q), 0);
 }
 float openAt(ivec3 q) {
     if (held(q)) return whole(bi, base + q, texelFetch(A, base + q, 0))[AX];

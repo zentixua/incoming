@@ -45,9 +45,9 @@ void main() {
 #endif
                     continue;
                 }
-                if (b < 0) { v[a] = wind(pos(bi, p))[a]; continue; }
+                if (b < 0) { v[a] = wind(pos(bi, p), CELL[br[bi].org.w].x)[a]; continue; }
                 vec3 p1 = upf(bi, p);
-                if (locate(b, p1)) { p1[a] += .5; v[a] = lin(T, b, p1)[a]; } else v[a] = wind(pos(bi, p))[a];
+                if (locate(b, p1)) { p1[a] += .5; v[a] = lin(T, b, p1)[a]; } else v[a] = wind(pos(bi, p), CELL[br[bi].org.w].x)[a];
             }
         }
     }

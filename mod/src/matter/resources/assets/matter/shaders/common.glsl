@@ -19,7 +19,19 @@ uniform vec3 RAT[8];        // parent cell over own cell
 uniform vec3 SZ;            // atlas size in texels
 uniform float DT;
 uniform vec4 WIND;          // xz wind at height w, y ground height
-vec3 wind(vec3 p) { return vec3(WIND.x, 0., WIND.z) * pow(clamp(p.y - WIND.y, .5, 1e4) / WIND.w, .15); }
+uniform vec4 GUST[12], SWAY[12];    // eddies of the wind (Gusts): wave number and phase; motion m/s and turn rad/s
+// The eddies cells of h metres can hold, and with them how fast they change where the wind carries them.
+vec3 gust(vec3 p, float h, out vec3 change) {
+    vec3 v = vec3(0); change = v;
+    for (int i = 0; i < 12; i++) {
+        float n = length(GUST[i].xyz), w = clamp(1.5708 / (n * h) - 1., 0., 1.); if (w <= 0.) break;      // from four cells a wave to eight; the long ones come first
+        float t = dot(GUST[i].xyz, p) + GUST[i].w; v += SWAY[i].xyz * w * sin(t); change += SWAY[i].xyz * w * SWAY[i].w * cos(t);
+    }
+    return v;
+}
+vec3 mean(vec3 p) { return vec3(WIND.x, 0., WIND.z) * pow(clamp(p.y - WIND.y, .5, 1e4) / WIND.w, .15); }
+// The world's wind at p for cells of h metres.
+vec3 wind(vec3 p, float h) { vec3 change; return mean(p) + gust(p, h, change); }
 ivec3 oct(int o) { return ivec3(o & 1, (o >> 1) & 1, o >> 2); }
 int nbi(ivec3 o) { return o.x + 1 + 3 * (o.y + 1) + 9 * (o.z + 1); }
 ivec3 tex(int b, ivec3 c) { return br[b].base.xyz + 1 + c; }
