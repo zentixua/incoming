@@ -28,6 +28,11 @@ public final class Fire {
 
         /** No longer a cell of this fire. */
         default void forgotten(Cell cell) {}
+
+        /** Whether fire of this number passes from block to block; else only what was lit burns. */
+        default boolean spreads(int by) {
+            return true;
+        }
     }
 
     /** Where a flame reaches and how much of its heat arrives: most above it, least below. */
@@ -201,6 +206,12 @@ public final class Fire {
     public void out() {
         glow.clear();
         for (Cell c : burning()) out(c);
+    }
+
+    /** A short gust: what has just caught goes out, a flame that has hold does not. Fuel that lies burning is no candle. */
+    public void puff(int x, int y, int z) {
+        Cell c = cells.get(Place.key(x, y, z));
+        if (c != null && c.stage == Cell.Stage.BURNS && c.stuff != Stuff.POOL && c.flames() < .6) out(c);
     }
 
     /** It goes out at once, blown or put out; what has charred stays so. */
@@ -412,10 +423,11 @@ public final class Fire {
     private void touch(Cell b) {
         if (b.near == null || (b.look -= dt) <= 0) look(b);
         double much = b.stuff == Stuff.LEAVES ? .8 : b.stuff == Stuff.GRASS ? .5 : 1, beside = 0;
+        boolean spreads = told.spreads(b.by);
         for (int i = 0; i < b.near.length; i++) {
             Cell o = b.near[i];
             if (!o.dead && o.stage == Cell.Stage.BURNS) beside += REACH.get(b.way[i]).share;
-            if (o.dead || o.stage == Cell.Stage.BURNS || o.stage == Cell.Stage.BURNT) continue;
+            if (!spreads || o.dead || o.stage == Cell.Stage.BURNS || o.stage == Cell.Stage.BURNT) continue;
             // fuel lies on what is under it: its flame touches that
             double all = b.stuff == Stuff.POOL && REACH.get(b.way[i]).y < 0 ? 3 * much : much;
             o.in += (b.still ? REACH.get(b.way[i]).share : lean[b.way[i]]) * all;
@@ -465,7 +477,7 @@ public final class Fire {
 
     private void gather(Cell b) {
         double f = b.flames();
-        if (b.dead || f <= 0 || open(b) == 0) return;
+        if (b.dead || f <= 0 || open(b) == 0 || !told.spreads(b.by)) return;
         // a town in flames is seen more coarsely than a house
         int size = burning.size() > 2000 ? 3 : 2;
         Glow g = together.computeIfAbsent(Place.key(b.x >> size, b.y >> size, b.z >> size), k -> new Glow());
@@ -613,6 +625,7 @@ public final class Fire {
 
     /** What is left of a block burning through falls and lies burning on what is under it: the way of a fire down. */
     private void fall(Cell c) {
+        if (!told.spreads(c.by)) return;
         int y = c.y - 1;
         while (y > c.y - FAR && place.at(c.x, y, c.z) == Stuff.AIR) y--;
         Cell o = cell(c.x, y, c.z);

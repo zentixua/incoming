@@ -11,6 +11,7 @@ final class Yard {
     final Map<Long, Stuff> blocks = new HashMap<>();
     Fire fire;
     int gone;
+    boolean spreads = true;
 
     Yard put(int x, int y, int z, Stuff s) {
         if (s == Stuff.AIR) blocks.remove(Place.key(x, y, z));
@@ -23,9 +24,17 @@ final class Yard {
     }
 
     Fire start(long seed) {
-        fire = new Fire(this::get, c -> {
-            gone++;
-            put(c.x, c.y, c.z, Stuff.AIR);
+        fire = new Fire(this::get, new Fire.Told() {
+            @Override
+            public void gone(Cell c) {
+                gone++;
+                put(c.x, c.y, c.z, Stuff.AIR);
+            }
+
+            @Override
+            public boolean spreads(int by) {
+                return spreads;
+            }
         }, seed);
         return fire;
     }

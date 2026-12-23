@@ -88,6 +88,50 @@ class FireTest {
         assertEquals(1, y.burning());
     }
 
+    /** A puff ends what has just caught, and only that. */
+    @Test
+    void aPuffEndsASmallFlameOnly() {
+        Yard y = new Yard().put(0, 0, 0, Stuff.LOG);
+        y.start(7);
+        y.fire.light(0, 0, 0, 0);
+        y.fire.step(Yard.STEP);
+        y.fire.puff(0, 0, 0);
+        assertEquals(0, y.burning());
+        y.fire.light(0, 0, 0, 0);
+        while (y.burning() > 0 && y.fire.at(0, 0, 0).flames() < .9) y.fire.step(Yard.STEP);
+        y.fire.puff(0, 0, 0);
+        assertEquals(1, y.burning());
+    }
+
+    /** What ends under water is told as put out, what burns out is not: the one steams. */
+    @Test
+    void whatWaterEndsLooksWet() {
+        Yard y = new Yard().put(0, 0, 0, Stuff.LOG).put(9, 0, 0, Stuff.LOG);
+        y.start(7);
+        y.fire.light(0, 0, 0, 0);
+        y.fire.light(9, 0, 0, 0);
+        y.fire.step(Yard.STEP);
+        y.fire.douse(0, 0, 0, 1);
+        y.fire.step(Yard.STEP);
+        int out = y.fire.at(0, 0, 0).looks();
+        assertTrue(Looks.flames(out) == 0 && Looks.wet(out));
+        y.burn(Yard.STEP, 1200);
+        assertFalse(Looks.wet(y.fire.at(9, 0, 0).looks()));
+    }
+
+    /** Where fire may not pass on, a house loses the block that was lit and no other. */
+    @Test
+    void fireThatMayNotSpreadStaysWhereItWasLit() {
+        Yard y = new Yard().house(0, 0);
+        int fuel = y.fuel();
+        y.spreads = false;
+        y.start(7);
+        y.spark();
+        int lit = y.burning();
+        y.burn(Yard.STEP, 1200);
+        assertTrue(y.fuel() >= fuel - lit, fuel - y.fuel() + " blocks gone of " + lit + " lit");
+    }
+
     @Test
     void theStepChangesLittle() {
         double[] out = new double[2];

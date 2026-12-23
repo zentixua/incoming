@@ -23,6 +23,7 @@ public final class FireClient {
             Minecraft.getInstance().levelRenderer.setBlockDirty(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), state);
         });
         Hearths hearths = new Hearths();
+        Seen.quenched(hearths::quenched);
         Flames flames = new Flames();
         Flow.begin();
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> hearths.tick());

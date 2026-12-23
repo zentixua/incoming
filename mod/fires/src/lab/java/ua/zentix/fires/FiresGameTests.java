@@ -172,6 +172,22 @@ public final class FiresGameTests {
         });
     }
 
+    /** With the setting off a fire block still lights what it touches, and that burns alone. */
+    @GameTest(template = "pad", batch = "kept", timeoutTicks = 4000)
+    public static void aFireThatMayNotSpreadTakesOneBlock(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        WorldFires.SPREADS.set(false);
+        BlockPos a = t.absolutePos(AT), b = a.east();
+        level.setBlockAndUpdate(a, Blocks.WHITE_WOOL.defaultBlockState());
+        level.setBlockAndUpdate(b, Blocks.WHITE_WOOL.defaultBlockState());
+        Fires.light(level, a, OrdinaryFire.NOBODY);
+        t.startSequence().thenWaitUntil(() -> t.assertTrue(!Fires.burns(level, a), "it still burns")).thenExecute(() -> {
+            boolean whole = level.getBlockState(b).is(Blocks.WHITE_WOOL) && !Fires.burns(level, b);
+            WorldFires.SPREADS.set(true);
+            t.assertTrue(whole, "it went on to the next");
+        }).thenSucceed();
+    }
+
     @GameTest(template = "pad", batch = "ruled", timeoutTicks = 400)
     public static void theWorldsRuleHolds(GameTestHelper t) {
         ServerLevel level = t.getLevel();
