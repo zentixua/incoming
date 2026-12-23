@@ -203,8 +203,9 @@ public final class Matter {
      *
      * @param light texture: their light in display values, multiplied by their cover (alpha says nothing)
      * @param at    texture: metres from the eye times that cover, and the cover
+     * @param behind texture: as {@link Frame#distance}, with nothing of them in it
      */
-    public record Shine(int light, int at) {}
+    public record Shine(int light, int at, int behind) {}
 
     /** One view about to be drawn.
      *

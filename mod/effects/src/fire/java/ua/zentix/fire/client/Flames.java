@@ -164,14 +164,8 @@ final class Flames {
         // the far ones first: a near flame is thin and lets them through
         seen.sort(Comparator.comparingDouble((Blaze b) -> -b.distance(eye)));
         var main = Minecraft.getInstance().getMainRenderTarget();
-        if (behind == null || behind.width != main.width || behind.height != main.height || behind.isStencilEnabled() != main.isStencilEnabled()) {
-            if (behind != null) behind.destroyBuffers();
-            behind = new TextureTarget(main.width, main.height, true, Minecraft.ON_OSX);
-            // depth is copied only between the same formats
-            if (main.isStencilEnabled()) behind.enableStencil();
-        }
-        behind.copyDepthFrom(main);
-        OwnLight.begin(main);
+        behind = OwnLight.depthOf(behind, main);
+        OwnLight.begin(main, behind.getDepthTextureId());
         Matrix4f m = new Matrix4f(e.getProjectionMatrix()).mul(e.getModelViewMatrix());
         RenderSystem.enableBlend();
         GlStateManager._blendFuncSeparate(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ZERO, GL11.GL_ONE);

@@ -27,5 +27,5 @@ void main(){
   }
   if(T>.995) discard; md/=mw; // where the eye sees it: its near face
   vec3 c=pow(1.-exp(-L),vec3(1./2.2)); float cover=max(1.-T,max(c.r,c.g)*.85); o=vec4(c,cover); light=o; place=vec4(cover*md,cover,0.,cover);
-  vec4 h=M*vec4(d*md,1.); gl_FragDepth=T>.1?z:min(z,h.z/h.w*.5+.5);
+  vec4 h=M*vec4(d*md,1.); gl_FragDepth=T>.75?z:min(z,h.z/h.w*.5+.5);
 }

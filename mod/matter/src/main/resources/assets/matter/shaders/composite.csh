@@ -68,10 +68,10 @@ vec4 beforeFlame(ivec2 q, vec2 uv, float g, float e, vec4 c) {
     vec2 at = (vec2(q) + .5) * .5 - .5, s = vec2(0); float sum = 0.; ivec2 m = ivec2(floor(at + .5));
     for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
         ivec2 p = m + ivec2(i, j); if (any(lessThan(p, PARTS.xy)) || any(greaterThanEqual(p, PARTS.zw)) || !rayed(p)) continue;
-        vec4 v = imageLoad(PARTED, p), all_ = imageLoad(RAYED, p); vec2 o = vec2(p) - at; float off = (v.z - g) / (.04 * g + .2), w = v.w * (1. - all_.a) * exp(-.5 * dot(o, o)) / (1. + off * off); s += w * vec2(log(max(v.x, .02)) / min(log(max(all_.a, .02)), -1e-4), v.y / max(all_.r + all_.g + all_.b, 1e-5)); sum += w;
+        vec4 v = imageLoad(PARTED, p), all_ = imageLoad(RAYED, p); if (!(v.y >= 0.)) continue; vec2 o = vec2(p) - at; float off = (v.z - g) / (.04 * g + .2), w = v.w * (1. - all_.a) * exp(-.5 * dot(o, o)) / (1. + off * off); s += w * vec2(log(max(v.x, .02)) / min(log(max(all_.a, .02)), -1e-4), v.y / max(all_.r + all_.g + all_.b, 1e-5)); sum += w;
     }
     if (sum < 1e-4) return before(uv, g, e, c);
-    s = clamp(s / sum, 0., 1.); return vec4(c.rgb * s.y, exp(s.x * log(max(c.a, 1e-5))));
+    s = clamp(s / sum, 0., 1.); return vec4(c.rgb * s.y, max(c.a, (exp(s.x * log(max(c.a, .02))) - .02) / .98));   // the floor of the shares above
 }
 uniform ivec4 AREA; uniform ivec2 FROM;                     // pixels that can show matter: first, one past the last; first pixel of the dispatch
 void main() {
@@ -103,17 +103,18 @@ void main() {
     }
     // Among the matter the parts are divided in the values they are laid in: a thin part before a dark cloud, brightened with the
     // whole matter's cover, would shine.
-    vec3 others = vec3(0); bool parted = false; vec3 own = c.rgb; if (MODE.y == 0) own = shownLight(c.rgb, 1. - c.a);
+    vec3 others = vec3(0); float veil = 1.; bool parted = false; vec3 own = c.rgb; if (MODE.y == 0) own = shownLight(c.rgb, 1. - c.a);
     if (MODE.z == 1) {
         vec4 x = textureLod(AMONG, uv, 0.);
         if (x.a >= 0. && x.a < .998) {
-            vec4 a = before(uv, min(face(d), e), e, c); if (MODE.y == 0) a.rgb = min(shownLight(a.rgb, 1. - a.a), own);
+            float stands = face(d); if (stands < flameAt) veil = x.a;
+            vec4 a = before(uv, min(stands, e), e, c); if (MODE.y == 0) a.rgb = min(shownLight(a.rgb, 1. - a.a), own);
             own = a.rgb + x.a * (own - a.rgb); others = x.rgb * (a.a - c.a); parted = true;
         }
     }
     if (flame.a > .004 && c.a < .999) {                         // what is behind a flame shows through it, and only what is before it hides it
         vec4 a = beforeFlame(q, uv, min(flameAt, e), e, c); if (MODE.y == 0) a.rgb = min(shownLight(a.rgb, 1. - a.a), own);
-        own = a.rgb + (1. - flame.a) * (own - a.rgb); others = (1. - flame.a) * others + flame.rgb * (a.a - c.a); parted = true;
+        own = a.rgb + (1. - flame.a) * (own - a.rgb); others = (veil < 1. ? 1. : 1. - flame.a) * others + veil * flame.rgb * (a.a - c.a); parted = true;
     }
     if (MODE.x == 1) {                                          // the matter behind a pane is seen through it, its own light only by what stands before it
         float g = reach(texelFetch(GLASSD, q, 0).y, d); vec4 x = texelFetch(GLASS, q, 0);
