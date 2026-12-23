@@ -50,8 +50,8 @@ public final class Falls {
             if (w.collect()) continue;
             w.free();
             all.remove(i--);
-            DestructionMod.LOG.debug("Fall {} at {}: {} ticks, {} blocks moved, {} pieces at most; server {} ms, worst portion {}; laws {} ms, late {} ticks; {} KB told", w.id, w.centre.toShortString(), w.ticks, w.moved, w.most,
-                    w.nsServer / 1_000_000, w.worstServer / 1e6, w.nsLaws / 1_000_000, w.late, w.bytes / 1024);
+            DestructionMod.LOG.debug("Fall {} at {}: {} ticks, {} blocks moved, {} pieces at most; server {} ms, worst portion {}; laws {} ms (frame {}, physics {}, longest {}), late {} ticks; {} KB told", w.id, w.centre.toShortString(), w.ticks, w.moved, w.most,
+                    w.nsServer / 1_000_000, w.worstServer / 1e6, w.nsLaws / 1_000_000, w.nsFrame / 1_000_000, w.nsPhysics / 1_000_000, w.longest / 1_000_000, w.late, w.bytes / 1024);
         }
         // between two ticks: players who came up have been told how things stand by then
         server.tell(new TickTask(server.getTickCount(), () -> all.forEach(Wreck::order)));

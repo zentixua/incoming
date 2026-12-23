@@ -295,7 +295,7 @@ final class LabBodies {
                 e.step(.05f, List.of()); bricks += e.bricksInUse(); touched += e.bodies.bricks; tests += e.bodies.tests; bodies += e.bodies.bodies; cpu[k] = e.bodies.nanos / 1e6; e.bodies.nanos = 0;
             }
             Arrays.sort(cpu); Map<String, Double> ms = watch.sum(); double sum = ms.values().stream().mapToDouble(Double::doubleValue).sum(); StringBuilder b = new StringBuilder(); ms.forEach((k, v) -> b.append(String.format(Locale.ROOT, " %s %.1f", k, v / steps)));
-            System.out.printf(Locale.ROOT, "price %d bodies: bricks %d, with a body %d, boxes looked at %d (a box at a moment in a brick), parts %.1f; a step %.0f ms on this renderer:%s; the thread lists the bodies in %.2f ms (middle step; worst %.2f); held %+.3f %%%n",
+            System.out.printf(Locale.ROOT, "price %d bodies: bricks %d, with a body %d, boxes looked at %d (a box at a moment in a group of cells), parts %.1f; a step %.0f ms on this renderer:%s; the thread lists the bodies in %.2f ms (middle step; worst %.2f); held %+.3f %%%n",
                     bodies / steps, bricks / steps, touched / steps, tests / steps, (e.steps - parts) / (double) steps, sum / steps, b, cpu[steps / 2], cpu[steps - 1], 100 * (matter(e) / had - 1));
         }
         MatterGl.watch = null; System.out.printf("price sum %08x%n", sum(e)); e.close();

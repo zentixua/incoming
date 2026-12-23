@@ -112,6 +112,8 @@ final class GameBlocks implements MatterBlocks {
 
     /** An event stood under a roof: what is not read yet is asked block by block. One stood deep: ground under the surface may hold air. */
     private boolean roofed, deep;
+    /** For the rehearsal: as where an event stood in a building. */
+    void roofed() { roofed = true; }
     /** Ground of the last event. */
     private int stood;
 

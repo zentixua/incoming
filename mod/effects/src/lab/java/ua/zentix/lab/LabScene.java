@@ -45,5 +45,5 @@ public interface LabScene {
         @Override public Vec3 eye() { return new Vec3(14, 9, -12); }
         @Override public Vec3 target() { return new Vec3(14, 0, 3); }
     }), Map.entry("fire", new FireScene()), Map.entry("fire-pool", new PoolScene()), Map.entry("fire-room", new RoomScene()), Map.entry("together", TogetherScene.WOOD), Map.entry("together-brick", TogetherScene.BRICK),
-        Map.entry("house", Together.HOUSE), Map.entry("fires", Together.FIRES), Map.entry("raid", Together.RAID));
+        Map.entry("house", Together.HOUSE), Map.entry("fires", Together.FIRES), Map.entry("raid", Together.RAID), Map.entry("build", new Builds(3, 14)));
 }

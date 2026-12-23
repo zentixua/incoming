@@ -84,7 +84,7 @@ public final class Matter {
         private @Nullable DoubleUnaryOperator burning;
         private @Nullable DoubleFunction<Front> left;
         private @Nullable Glow glow;
-        private boolean sudden, wide, vast, live;
+        private boolean sudden, steady, wide, vast, live;
         /** Age up to which its matter was given, s; NaN before the first step. */
         private double given = Double.NaN;
         /** Age at which it could have begun, but a step already had enough to do; NaN: it did not wait. */
@@ -114,6 +114,9 @@ public final class Matter {
 
         /** It throws its matter within tenths of a second: in a room its steps are halved. */
         public Event sudden() { sudden = true; return this; }
+
+        /** A piece of what goes on for long, as a breath of a fire: its cloud has its shape, and its beginning asks for no short steps. */
+        public Event steady() { steady = true; return this; }
 
         /** Its matter is born over a stretch of land: the walls round its middle do not hold it. */
         public Event wide() { wide = true; return this; }
@@ -484,12 +487,20 @@ public final class Matter {
 
     /** What a frame gives to preparing a step, ns, and 1 ms more to the blocks; up to twice that while the matter falls behind. No frame may be more than 8 ms longer by the engine. */
     private static final long SLICE = 2_500_000;
+    /** The same in a frame of over {@link #STEP} s, ns: it takes whole steps, but a first look at a house of many bricks in one of them would make the next as long. */
+    private static final long LONG = 10_000_000;
+
+    /** Time a slow frame still has for preparing, ns: as {@link #SLICE}, up to twice {@link #LONG} while the matter falls behind. */
+    private long left(long opened) { return (long) (LONG * Math.min(1 + behind / STEP, 2)) - (System.nanoTime() - opened); }
+
+    /** Goes on with the step in a slow frame: its passes all at once, but what prepares them only while the frame has time. */
+    private void through(long opened) { engine.through(Math.max(left(opened), 1_000_000)); }
 
     /** Volumes of a new engine that a frame makes: the first matter comes some five frames later instead of stopping one for all of them. */
     private static final int VOLUMES = 4;
     private long stocking, stocked, viewing;
 
-    /** How far the matter is behind the moment shown, s, more than the step under way. */
+    /** How far the matter is behind the moment shown, s, more than the step under way, or than a slow frame's own time. */
     double behind;
     /** Behind by more, s, the steps are twice as long. */
     private static final double LAG = .2;
@@ -575,16 +586,20 @@ public final class Matter {
         long began = System.nanoTime(); boolean slow = !EXACT && !past && pass.cost().last > SLOW;
         step = taken;
         // one step at a time, and none while the last is on its way, or its preparation and its passes would come all in this frame; slow frames have to
-        pace += (Math.min(frame, .25) - pace) * .1; boolean single = !EXACT && !past && pace < STEP; double late = Math.max(now + STEP + Pairs.lead(single) - start - engine.end(), 0); behind = Math.max(late - STEP, 0);
+        pace += (Math.min(frame, .25) - pace) * .1; boolean single = !EXACT && !past && pace < STEP; double late = Math.max(now + STEP + Pairs.lead(single) - start - engine.end(), 0); behind = Math.max(late - STEP - (single ? 0 : frame), 0);
+        boolean whole = !single && !EXACT && !past; boolean made = whole && engine.busy(); if (made) through(opened);
         // a solution that waits for its time is still in the solver's volumes
-        if (Pairs.free(single, engine.busy(), engine.bricksInUse() > 0 && engine.time() != engine.picture.to())) for (int k = 0; ; k++) {
+        if (whole ? !engine.busy() : Pairs.free(single, engine.busy(), engine.bricksInUse() > 0 && engine.time() != engine.picture.to())) for (int k = 0; ; k++) {
+            if (whole && k > 0) { through(opened); if (engine.busy()) break; made = true; }
             double t = start + engine.end(); boolean coarse = past && (rough || events.stream().noneMatch(s -> young(s.age(t, now))));
             engine.law.finest = coarse ? 2 : 0;
             // a client that cannot prepare so many steps takes longer ones: smoke in slow motion would be worse, and so would longer frames
-            step = coarse || single && behind > LAG || events.stream().noneMatch(s -> early(s.age(t, now), s.wave == null || s.source.wave() == null ? 0 : s.source.wave().end())) ? 2 * STEP : STEP;
+            step = coarse || !past && !EXACT && behind > LAG || events.stream().noneMatch(s -> !s.steady && early(s.age(t, now), s.wave == null || s.source.wave() == null ? 0 : s.source.wave().end())) ? 2 * STEP : STEP;
             if (step == STEP) for (Event s : events) if (s.sudden && indoors(s.age(t, now)) < step && inside(s, s.age(t, now), t)) step = STEP / 2;
+            // two that a slow frame owes come as one: only the last is seen, and where the card makes the frames long two of them would make the next as long
+            if (whole && step == STEP && Pairs.begins(now, t + STEP, false)) step = 2 * STEP;
             if (k > 0 && (slow || !EXACT && System.nanoTime() - began > FULL * 1e6)) break;
-            if (!EXACT && k >= most || !Pairs.begins(now, t, single)) break;
+            if (!EXACT && k >= most || !Pairs.begins(now, t, single) || whole && !Pairs.another(made, left(opened), engine.prepared())) break;
             MatterCalls.mark("pace"); List<Release> in = new ArrayList<>();
             // the wind of that moment: a joiner's past had its own
             Surroundings.Wind w = around.wind(level, Math.max(now - t, 0));
@@ -632,7 +647,9 @@ public final class Matter {
         // blocks that went since the step began may be read before its later parts: the bodies they are now stand there from then on
         if (!past && bodies.stream().anyMatch(b -> b.held == null)) solids(now, engine.end());
         // the works of a step are shared by the frames until the next one is due; the matter moves on with its velocity meanwhile
-        engine.slice = single ? Math.max((long) Math.min(SLICE * (1 + behind / STEP), 2 * SLICE) + 1_000_000 - (System.nanoTime() - opened), 1_000_000) : 0; engine.work(single ? Pairs.worked(now, frame, begunAt, start + engine.end() - step) : 1); engine.slice = 0;
+        if (whole) through(opened); else {
+            engine.slice = single ? Math.max((long) Math.min(SLICE * (1 + behind / STEP), 2 * SLICE) + 1_000_000 - (System.nanoTime() - opened), 1_000_000) : 0; engine.work(single ? Pairs.worked(now, frame, begunAt, start + engine.end() - step) : 1); engine.slice = 0;
+        }
         // a cloud's first step is late by nature: whole in the burst's own frame it would hold that up
         if (single && engine.picture.lit() && !engine.preparing() && Pairs.hurries(late, STEP)) engine.work(1);
         moment = now - start;

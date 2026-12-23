@@ -38,6 +38,77 @@ class FallTest {
         }
     }
 
+    /** Nodes let go until the frame is still, the load worked out in portions of {@code rounds}; {@code late}: also taken away between two portions. */
+    private static Set<Integer> letGo(Town t, Removals r, int rounds, Removals late, double push) {
+        Frame f = Frame.around(t, r.x, r.y, r.z, r.size, 48);
+        for (int i = 0; i < r.size; i++) f.remove(r.x[i], r.y[i], r.z[i]);
+        Set<Integer> fell = new HashSet<>();
+        int k = 0;
+        for (; k < 200_000 && !f.quiet(); k++) {
+            if (rounds == 0) f.step(.05);
+            else f.step(.05, (long) rounds * f.n);
+            // in the middle of the first load, or before it when it comes whole
+            if (k == 0) {
+                for (int i = 0; i < late.size; i++) f.remove(late.x[i], late.y[i], late.z[i]);
+                if (push > 0) for (int i = 0; i < f.n; i++) if (f.y[i] == 6) f.press(i, push);
+            }
+            for (Frame.Loose l : f.loose) for (int i : l.nodes()) fell.add(i);
+            f.loose.clear();
+            fell.addAll(f.crushed);
+            f.crushed.clear();
+        }
+        assertTrue(k < 200_000, "still at last");
+        return fell;
+    }
+
+    @Test
+    void aLoadInPortionsIsTheSameLoad() {
+        Town t = Buildings.flats();
+        Removals hole = box(t, 0, 0, 0, 12, 3, 4), more = box(t, 0, 0, 5, 12, 3, 6), none = new Removals();
+        int whole = letGo(t, hole, 0, none, 0).size(), parts = letGo(t, hole, 8, none, 0).size();
+        assertTrue(whole > 100 && Math.abs(parts - whole) <= whole * .1, whole + " fall at once, " + parts + " in portions");
+        int both = letGo(t, hole, 0, more, 0).size(), between = letGo(t, hole, 8, more, 0).size();
+        assertTrue(Math.abs(between - both) <= both * .1, both + " fall with more gone, " + between + " when it went between two portions");
+        // a blow that comes while the load is worked out is felt
+        assertTrue(letGo(t, none(t), 8, none, 0).isEmpty() && !letGo(t, none(t), 8, none, 3000).isEmpty());
+    }
+
+    /** A server that stops in the middle of a load leaves nothing overloaded standing. */
+    @Test
+    void aFallEndedBetweenPortionsIsEnded() {
+        Town t = Buildings.flats();
+        Removals r = box(t, 0, 0, 0, 12, 3, 4);
+        Frame f = Frame.around(t, r.x, r.y, r.z, r.size, 48);
+        for (int i = 0; i < r.size; i++) f.remove(r.x[i], r.y[i], r.z[i]);
+        f.step(.05, 8L * f.n);
+        assertTrue(!f.quiet() && f.loose.isEmpty());
+        int whole = go("ended at once", t, r).fell.size(), late = Fall.finish(t, f).fell.size();
+        assertTrue(f.quiet() && Math.abs(late - whole) <= whole * .1, whole + " fall, " + late + " of one ended between portions");
+    }
+
+    /** A building that something is taken from all the time gets its answer too. */
+    @Test
+    void aBuildingThatLosesBlocksAllTheTimeStillFalls() {
+        Town t = Buildings.flats();
+        Removals r = box(t, 0, 0, 0, 12, 3, 4), top = box(t, 0, 20, 0, 23, 24, 11);
+        Frame f = Frame.around(t, r.x, r.y, r.z, r.size, 48);
+        for (int i = 0; i < r.size; i++) f.remove(r.x[i], r.y[i], r.z[i]);
+        int fell = 0;
+        for (int k = 0; k < 80; k++) {
+            f.remove(top.x[top.size - 1 - k], top.y[top.size - 1 - k], top.z[top.size - 1 - k]);
+            f.step(.05, 8L * f.n);
+            fell += f.loose.stream().mapToInt(l -> l.nodes().length).sum() + f.crushed.size();
+            f.loose.clear();
+            f.crushed.clear();
+        }
+        assertTrue(fell > 50, fell + " let go in four seconds");
+    }
+
+    /** A scratch: something to wake the building with. */
+    private static Removals none(Town t) {
+        return box(t, 0, 3, 0, 0, 3, 0);
+    }
+
     @Test
     void aHoleOverADoorHolds() {
         Town t = Buildings.cottage();

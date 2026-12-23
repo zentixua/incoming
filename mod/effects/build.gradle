@@ -110,6 +110,7 @@ neoForge {
             sourceSet = sourceSets.lab
             gameDirectory = project.file('run/gametest')
             systemProperty 'neoforge.enabledGameTestNamespaces', 'zentix_effects'
+            systemProperty 'lab.builds', System.getenv('LAB_BUILDS') ?: ''
         }
         // cost of falls in the game loop: lab/Bench.java
         partsServer {
@@ -119,6 +120,8 @@ neoForge {
             systemProperty 'lab.bench', System.getenv('LAB_BENCH') ?: '0'
             systemProperty 'lab.hits', System.getenv('LAB_HITS') ?: '0'
             systemProperty 'lab.fires', System.getenv('LAB_FIRES') ?: ''
+            systemProperty 'lab.builds', System.getenv('LAB_BUILDS') ?: ''
+            systemProperty 'lab.build', System.getenv('LAB_BUILD') ?: ''
             programArgument '--nogui'
         }
         partsClient {
@@ -127,6 +130,9 @@ neoForge {
             gameDirectory = project.file(System.getenv('LAB_DIR') ?: 'run/client')
             // a clip of a scene of the lab (lab/Film.java): LAB_FILM=flats xvfb-run ./gradlew runPartsClient
             systemProperty 'lab.film', System.getenv('LAB_FILM') ?: ''
+            // the scene `build`: a building of a folder of structure files (lab/Builds.java)
+            systemProperty 'lab.builds', System.getenv('LAB_BUILDS') ?: ''
+            systemProperty 'lab.build', System.getenv('LAB_BUILD') ?: ''
             // tools/parts_shots.sh: a scene of the lab played and photographed without anyone at the keyboard
             ['scene', 'shots', 'day', 'hurry', 'pace'].each { if (System.getenv("LAB_${it.toUpperCase()}")) systemProperty "zentix.lab.$it", System.getenv("LAB_${it.toUpperCase()}") }
             // tools/parts_cost.sh: scenes one after another in real time, for the frame bench (tools/stand) to measure
@@ -160,6 +166,14 @@ tasks.register('partsTestMods', Sync) {
 tasks.matching { it.name == 'runPartsTest' }.configureEach { dependsOn 'partsTestMods' }
 // a new world each time, as in mod/build.gradle
 tasks.matching { it.name == 'runPartsTest' }.configureEach { doFirst { project.delete(project.file('run/gametest/world')) } }
+// the bench builds near the bottom of the world: in an ordinary one that is inside rock, where a charge never reaches the house
+if (System.getenv('LAB_BENCH')) tasks.matching { it.name == 'runPartsServer' }.configureEach {
+    doFirst {
+        project.delete(project.file('run/server/world'))
+        project.file('run/server').mkdirs()
+        project.file('run/server/server.properties').text = 'level-type=minecraft\\:flat\ngenerate-structures=false\nspawn-monsters=false\nspawn-animals=false\nmax-tick-time=-1\n'
+    }
+}
 
 // Pictures of the fire (CC0, tools/bake_fx), the rumble and the credits of all recordings (tools/build_sounds.py) have one home, Incoming's assets.
 tasks.named('processSceneResources') {

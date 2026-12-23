@@ -141,4 +141,36 @@ class PairsTest {
         assertEquals(-1, Matter.ahead(m -> Math.min(m, 0), -1, 0), 0, "before it began its clock is asked as it is");
         assertTrue(Double.isNaN(Matter.ahead(m -> Double.NaN, 5, 4)), "a forgotten clock stays forgotten");
     }
+
+    /**
+     * Frames longer than a step, as {@code Matter.advance} takes them: {@code parts} of a step, each prepared in pieces of 1 ms for {@code prepares} ms.
+     * Shares of the frames that had a new solution to show and how far, s, the last one is behind the end; with a long quiet time before.
+     */
+    private static double[] slow(double frame, int parts, int prepares) {
+        long[] clock = {0}; Works works = new Works(() -> clock[0]); double end = 0, time = 0, to = 0, behind = 0; int shown = 0, frames = 200;
+        for (int k = 0; k < frames; k++) {
+            double t = k * frame; long opened = clock[0]; behind = Math.max(t - end - frame, 0); double way = Math.min(1 + behind / .05, 2);
+            java.util.function.LongSupplier left = () -> (long) (10e6 * way) - (clock[0] - opened); Runnable through = () -> works.go(1, Math.max(left.getAsLong(), 1_000_000), true, w -> w.run().run());
+            boolean made = works.busy(); if (made) through.run();
+            if (!works.busy()) { time = end; for (int i = 0; i < 3; i++) {
+                if (i > 0) { through.run(); if (works.busy()) break; made = true; time = end; }
+                if (!Pairs.begins(t, end, false) || !Pairs.another(made, left.getAsLong(), works.prepared())) break;
+                for (int p = 0; p < parts; p++) { for (int j = 0; j < prepares; j++) works.prepare(() -> clock[0] += 1_000_000); for (double w : WORKS) works.add(new Works.Work(0, w, () -> {}, false)); }
+                works.begun(LIGHT); end += behind > .2 || Pairs.begins(t, end + .05, false) ? .1 : .05;
+            } }
+            through.run(); if (!works.busy()) time = end;
+            if (!works.busy() && time != to) { shown++; to = time; }
+            clock[0] += 1_000_000;
+        }
+        return new double[]{shown / (double) frames, frames * frame - to};
+    }
+
+    /** A step whose preparation takes more than a slow frame has goes on in the next, all its parts, and what it makes is shown. */
+    @Test
+    void aSlowFrameLeavesNoStepForGood() {
+        for (double frame : new double[]{.055, .06, .1}) for (int parts = 1; parts <= 3; parts++) for (int prepares : new int[]{0, 3, 8, 14}) {
+            double[] s = slow(frame, parts, prepares); String is = frame + " s, " + parts + " parts of " + prepares + " ms: shown " + s[0] + ", behind " + s[1];
+            if (parts * prepares <= 14) { assertTrue(s[0] > .45, is); assertTrue(s[1] < .45, is); } else assertTrue(s[0] > .15, is);
+        }
+    }
 }

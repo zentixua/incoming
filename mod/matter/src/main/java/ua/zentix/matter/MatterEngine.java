@@ -342,29 +342,24 @@ public final class MatterEngine {
     private List<Release> owed = new ArrayList<>();
 
     /** A part of a step still to be taken: matter first, then velocity, then pressure; frames share them out. */
-    private final java.util.ArrayDeque<Work> work = new java.util.ArrayDeque<>();
-    /** A part of a step and what it takes on the card by {@link Costs}; {@code kind} -1: work of the render thread. */
-    private record Work(int kind, double share, Runnable run, boolean alone) {}
+    private final Works works = new Works(System::nanoTime);
     /** What the works take on this card. */
     final Costs costs = new Costs();
 
     /** What the render thread gives in a frame to the pieces that prepare a step, ns: it stops at the first piece past it and goes on in the next frame; 0: no limit. */
     long slice;
-    private long until;
 
     /** A step, or a later part of one, is still to be prepared: no other step may begin, or all of it would come at once. */
-    boolean preparing() { for (Work w : work) if (w.alone) return true; return false; }
+    boolean preparing() { return works.preparing(); }
 
     /** The card has bricks to show. */
     boolean seen() { return total > 0; }
 
     /** Some works of the step begun last are still to come. */
-    boolean busy() { return !work.isEmpty(); }
+    boolean busy() { return works.busy(); }
 
-    /** Shares of the works taken and of all of the step begun last, and its end, engine time. */
-    private double taken, planned, end;
-    /** Whether a pass of it was taken; the share of the last frame. */
-    private boolean passes; private double before;
+    /** End of the step begun last, engine time. */
+    private double end;
 
     /** The moving solids from the next step on, in the engine's coordinates and time. */
     void solids(List<Bodies.Held> now) { bodies.set(now); }
@@ -385,34 +380,24 @@ public final class MatterEngine {
         /** Whether a frame that may be {@code at} of the step's cost {@code planned} takes the work of {@code next} beside the {@code taken}: the first always, else one whose middle lies before that. */
         static boolean takes(double at, double taken, double next, double planned, boolean first) { return at >= 1 || first || taken + next / 2 <= at * planned; }
     }
-    private final Pace pace = new Pace();
 
-    /** Takes the works of the step whose middle lies before {@code share} of it, 0..1, the first at once; what prepares it, or a part of it, only while the frame has
-     * time for that. The passes of a step prepared late are still spread. */
-    public void work(double share) {
-        until = slice > 0 ? System.nanoTime() + slice : Long.MAX_VALUE;
-        boolean one = false;
-        while (!work.isEmpty()) {
-            if (work.peek().alone) {
-                if (one && enough()) break;
-                take(); one = true; if (!passes) pace.ready(before);
-            } else {
-                double at = share >= 1 && slice == 0 ? 1 : pace.at(share);
-                if (!Pace.takes(at, taken, work.peek().share, planned, !passes)) break;
-                passes = true; take();
-            }
-        }
-        before = share;
-    }
+    /** Takes the works of the step that have their time at {@code share} of it, 0..1 ({@link Works#go}). */
+    public void work(double share) { works.go(share, slice, false, this::take); }
+
+    /** Goes on with a step whose passes come all at once, for the frame is longer than a step: only what prepares it, or a part of it, keeps to {@code slice} ns. */
+    void through(long slice) { works.go(1, slice, true, this::take); }
+
+    /** What the render thread took to prepare the last step that is done, ns. */
+    long prepared() { return works.prepared(); }
 
     /** For checks: hears of the matter ({@link #m}, {@link #n} or the volumes it is in meanwhile) after each pass that may change it. */
     interface Watch { void after(String pass, int m, int n); }
     @org.jetbrains.annotations.Nullable Watch watch;
     private void watch(String pass, int m, int n) { if (watch != null) watch.after(pass, m, n); }
 
-    private void take() { buffers(); MatterGl.read(1, a); MatterGl.mark(null); Work w = work.poll(); taken += w.share; boolean told = w.kind >= 0 && (total > 0 || w.alone); if (told) costs.begin(w.kind); w.run.run(); if (told) costs.end(); }
+    private void take(Works.Work w) { buffers(); MatterGl.read(1, a); MatterGl.mark(null); boolean told = w.kind() >= 0 && (total > 0 || w.alone()); if (told) costs.begin(w.kind()); w.run().run(); if (told) costs.end(); }
 
-    private void prepare(Runnable run) { work.add(new Work(-1, 0, run, true)); }
+    private void prepare(Runnable run) { works.prepare(run); }
 
     private void buffers() {
         int[] all = {bricks, lists, sources, sums, edges, live, touch.buffer()};
@@ -436,15 +421,15 @@ public final class MatterEngine {
             // of the step after this one only its likely length is known
             float next = i < n - 1 ? d : dt;
             prepare(() -> { MatterCalls.mark(null); listen(d); MatterCalls.mark("listen"); grid.pass(); budget(); MatterCalls.mark("budget"); });
-            prepare(() -> room(given, 0)); prepare(() -> front(d)); prepare(this::opening); prepare(this::settle); work.add(new Work(Costs.SOURCES, costs.of(Costs.SOURCES), () -> sources(d, given), true));
+            prepare(() -> room(given, 0)); prepare(() -> front(d)); prepare(this::opening); prepare(this::settle); works.add(new Works.Work(Costs.SOURCES, costs.of(Costs.SOURCES), () -> sources(d, given), true));
             add(Costs.MATTER, () -> matter(d));
             for (int k = 1; k < 3; k++) { int pass = k; add(pass == 1 ? Costs.SECOND : Costs.THIRD, () -> transport(pass)); }
             add(Costs.GIVE, () -> give(d));
-            work.add(new Work(Costs.CARRY, costs.of(Costs.CARRY), () -> { if (total > 0) { show(); picture.carry(d, dt, waves); } else picture.clear(); steps++; time += d; gusts.pass(d, law.windX, law.windZ); }, false));
+            works.add(new Works.Work(Costs.CARRY, costs.of(Costs.CARRY), () -> { if (total > 0) { show(); picture.carry(d, dt, waves); } else picture.clear(); steps++; time += d; gusts.pass(d, law.windX, law.windZ); }, false));
             add(Costs.VELOCITY, () -> velocity(next)); add(Costs.PRESSURE, this::pressure); add(Costs.AVERAGE, () -> { average(u, 1); aprons(u, LAST); measure(next); });
         }
         // the light of the solution comes in the last of the step's frames, after its works
-        taken = before = 0; passes = false; planned = costs.of(Costs.LIGHT); for (Work w : work) planned += w.share;
+        works.begun(costs.of(Costs.LIGHT));
     }
 
     /** Sources the next step can still take beside what is owed. */
@@ -462,7 +447,7 @@ public final class MatterEngine {
         return part;
     }
 
-    private void add(int kind, Runnable run) { work.add(new Work(kind, costs.of(kind), () -> { if (total > 0) run.run(); }, false)); }
+    private void add(int kind, Runnable run) { works.add(new Works.Work(kind, costs.of(kind), () -> { if (total > 0) run.run(); }, false)); }
 
     /** Parts a step needs for a release: gas fills at most an eighth of its cells, its push carries the air at most four metres. */
     private double parts(Release r, float dt) {
@@ -472,10 +457,10 @@ public final class MatterEngine {
     }
 
     /** The frame's time for preparing is up. */
-    private boolean enough() { return System.nanoTime() > until; }
+    private boolean enough() { return works.enough(); }
 
     /** The rest of a piece: first in the next frame. */
-    private void later(Runnable rest) { work.addFirst(new Work(-1, 0, rest, true)); }
+    private void later(Runnable rest) { works.later(rest); }
 
     private void room(List<Release> now, int from) {
         if (from == 0 && grid.freeSlots() == grid.slots) { given = dust = 0; clouds++; clean(); }
