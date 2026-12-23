@@ -45,12 +45,40 @@ final class MatterGl {
     static void free(int... textures) { for (int t : textures) if (TEXTURES.remove(t) != null) GL11C.glDeleteTextures(t); }
     static void freeBuffers(int... buffers) { for (int b : buffers) if (BUFFERS.remove(b) != null) GL15C.glDeleteBuffers(b); }
 
+    /** Volumes made ahead for {@link #volume}, by format and size: the driver takes in the memory of a whole engine for 10 to 20 ms. */
+    private static final Map<List<Integer>, java.util.ArrayDeque<Integer>> SPARE = new HashMap<>();
+
+    /** Makes one of the volumes {@code of} (format, x, y, z) ahead; false: all are there. */
+    static boolean stock(int[][] of) {
+        Map<List<Integer>, Integer> met = new HashMap<>();
+        for (int[] v : of) {
+            List<Integer> k = List.of(v[0], v[1], v[2], v[3]); java.util.ArrayDeque<Integer> have = SPARE.computeIfAbsent(k, x -> new java.util.ArrayDeque<>());
+            if (met.merge(k, 1, Integer::sum) > have.size()) { have.add(empty(v[0], v[1], v[2], v[3])); return true; }
+        }
+        return false;
+    }
+
+    /** Frees what was made ahead and never taken. */
+    static boolean stocked() { return SPARE.values().stream().anyMatch(l -> !l.isEmpty()); }
+
+    static void unstock() { for (var l : SPARE.values()) for (int t : l) free(t); SPARE.clear(); }
+
+    private static int empty(int format, int x, int y, int z) {
+        int t = texture(GL11C.glGenTextures(), format, (long) x * y * z); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, t);
+        GL42C.glTexStorage3D(GL12C.GL_TEXTURE_3D, 1, format, x, y, z); wipe(t, format, x, y, z); return t;
+    }
+
     /** Everything at once, what a constructor that failed half way left included. */
     static void freeAll() {
+        freeMemory(); for (int p : PROGRAMS) GL20C.glDeleteProgram(p);
+        PROGRAMS.clear(); KEPT.clear(); FIRSTS.forget(); used = null;
+    }
+
+    /** The textures and buffers alone; the programs stay. */
+    static void freeMemory() {
         for (int t : TEXTURES.keySet()) GL11C.glDeleteTextures(t);
         for (int b : BUFFERS.keySet()) GL15C.glDeleteBuffers(b);
-        for (int p : PROGRAMS) GL20C.glDeleteProgram(p);
-        TEXTURES.clear(); BUFFERS.clear(); PROGRAMS.clear(); KEPT.clear();
+        TEXTURES.clear(); BUFFERS.clear(); SPARE.clear();
     }
 
     /** Errors others left behind are not the engine's. */
@@ -63,11 +91,11 @@ final class MatterGl {
     }
 
     static final class Program {
-        final int id; final String name;
+        final int id; final String name, key;
         private final Map<String, Integer> places = new HashMap<>();
 
         Program(String name, String... defines) {
-            this.name = name;
+            this.name = name; key = key(name, defines);
             StringBuilder head = new StringBuilder();
             for (String d : defines) head.append("#define ").append(d.replace("_", " ")).append('\n');
             String text = source(name + ".csh");
@@ -82,7 +110,7 @@ final class MatterGl {
         }
 
         int at(String uniform) { return places.computeIfAbsent(uniform, u -> GL20C.glGetUniformLocation(id, u)); }
-        void use() { GL20C.glUseProgram(id); }
+        void use() { GL20C.glUseProgram(id); used = this; }
         void i(String u, int v) { GL20C.glUniform1i(at(u), v); }
         void f(String u, float v) { GL20C.glUniform1f(at(u), v); }
         void f3(String u, float x, float y, float z) { GL20C.glUniform3f(at(u), x, y, z); }
@@ -95,8 +123,19 @@ final class MatterGl {
 
     /** The program of a file, compiled once a session. */
     static Program program(String name, String... defines) {
-        return KEPT.computeIfAbsent(name + String.join(";", defines), k -> new Program(name, defines));
+        return KEPT.computeIfAbsent(key(name, defines), k -> new Program(name, defines));
     }
+
+    private static String key(String name, String... defines) { return defines.length == 0 ? name : name + ":" + String.join(";", defines); }
+
+    static final Firsts FIRSTS = new Firsts();
+    private static @org.jetbrains.annotations.Nullable Program used;
+
+    /** Runs the program in use over so many groups. */
+    static void run(int x, int y, int z) { if (x > 0 && y > 0 && z > 0 && (used == null || FIRSTS.may(used.key))) GL43C.glDispatchCompute(x, y, z); }
+
+    /** The programs that are there and never ran. */
+    static List<String> strangers() { return KEPT.keySet().stream().filter(k -> !FIRSTS.met(k)).sorted().toList(); }
 
     /** Text of a shader of {@code assets/matter/shaders} with its {@code #include name} lines replaced by the files. */
     static String source(String file) {
@@ -124,15 +163,13 @@ final class MatterGl {
     }
 
     static int volume(int format, int x, int y, int z, boolean linear) {
-        int t = texture(GL11C.glGenTextures(), format, (long) x * y * z);
+        java.util.ArrayDeque<Integer> made = SPARE.get(List.of(format, x, y, z)); int t = made == null || made.isEmpty() ? empty(format, x, y, z) : made.poll();
         GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, t);
-        GL42C.glTexStorage3D(GL12C.GL_TEXTURE_3D, 1, format, x, y, z);
         int f = linear ? GL11C.GL_LINEAR : GL11C.GL_NEAREST;
         GL11C.glTexParameteri(GL12C.GL_TEXTURE_3D, GL11C.GL_TEXTURE_MIN_FILTER, f);
         GL11C.glTexParameteri(GL12C.GL_TEXTURE_3D, GL11C.GL_TEXTURE_MAG_FILTER, f);
         for (int a : new int[]{GL11C.GL_TEXTURE_WRAP_S, GL11C.GL_TEXTURE_WRAP_T, GL12C.GL_TEXTURE_WRAP_R})
             GL11C.glTexParameteri(GL12C.GL_TEXTURE_3D, a, GL12C.GL_CLAMP_TO_EDGE);
-        wipe(t, format, x, y, z);
         return t;
     }
 
