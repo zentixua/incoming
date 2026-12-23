@@ -92,7 +92,7 @@ def main():
     text = folder / "log.txt"
     left = [x[x.index("LAB left ") + 9:] for x in text.read_text(errors="replace").splitlines() if "LAB left " in x] if text.exists() else []
     if left:
-        print("\nBlocks left in their place, scene by scene: " + "; ".join(left))
+        print("\nBlocks left in their place: " + "; ".join(left))
 
 
 if __name__ == "__main__":

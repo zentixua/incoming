@@ -68,7 +68,7 @@ record Together(List<BlockPos> flats, List<BlockPos> houses, List<Vec3> charges,
     private static List<Vec3> street() {
         var all = new ArrayList<Vec3>();
         for (int i = 0; i < 40; i++) {
-            if (i % 2 == 0) all.add(new Vec3((i < 20 ? -36.5 : -13.5) + i * 1.6, 2.5 + i * 7 % 28, 30));
+            if (i % 2 == 0) all.add(new Vec3((i < 20 ? -36.5 : -25.5) + i * 1.6, 1.5 + i / 2 * 4 % 9 * 4, 30));
             else {
                 BlockPos h = VILLAGE.get(i / 2 % VILLAGE.size());
                 all.add(new Vec3(h.getX() + 1 + i * 3 % 10, 1.5, h.getZ() - 5));
@@ -105,6 +105,7 @@ record Together(List<BlockPos> flats, List<BlockPos> houses, List<Vec3> charges,
         }
         Vec3 o = Vec3.atLowerCornerOf(at);
         int[] tick = {0};
+        var buildings = List.copyOf(stood);
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Pre e) -> {
             int now = tick[0]++, one = now / gap;
             if (now % gap == 0 && one < charges.size()) {
@@ -115,10 +116,10 @@ record Together(List<BlockPos> flats, List<BlockPos> houses, List<Vec3> charges,
                         .go(level, a -> System.out.println("LAB charge " + one + " " + a));
             }
             // tools/parts_cost.py reads it
-            if (now == (int) (lasts * 20) - 30) for (int i = 0; i < stood.size(); i++) {
-                var was = stood.get(i);
+            if (now == (int) (lasts * 20) - 60) for (int i = 0; i < buildings.size(); i++) {
+                var was = buildings.get(i);
                 long left = was.entrySet().stream().filter(b -> level.getBlockState(b.getKey()) == b.getValue()).count();
-                System.out.println("LAB left " + (i < flats.size() ? "flats " + i : "house " + (i - flats.size())) + ": " + left + " of " + was.size());
+                System.out.println("LAB left " + (flats.isEmpty() ? "house: " : "raid: ") + (i < flats.size() ? "flats " + i : "house " + (i - flats.size())) + " " + left + " of " + was.size());
             }
         });
     }
