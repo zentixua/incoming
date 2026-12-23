@@ -8,7 +8,7 @@ layout(binding = 1) uniform sampler2D AUX;
 layout(binding = 2) uniform sampler2D WAS;
 layout(binding = 3) uniform sampler2D WASA;
 layout(binding = 4) uniform sampler2D DIST;
-uniform vec4 PIX;                                           // size, angle of a pixel
+uniform vec4 PIX;                                           // size, angle of a pixel, seconds since the last frame
 uniform mat4 RAYS;
 #include reach
 uniform float KEEP;                                         // frames a still picture is averaged over; 1: no past
@@ -40,9 +40,9 @@ void main() {
     }
     vec2 pu = x.zw + (vec2(q) + .5) / PIX.xy; float moved = length(x.zw * PIX.xy);
     // Of rays two pixels apart the window holds four, six or nine by its place among them: its bounds jump from pixel to pixel, and grain whose past is cut
-    // to them every frame stood as a net of dots, close by and in motion. There the past is judged by a window so wide and soft that its place does not
+    // to them every frame stood as a net of dots, close by and in motion, towards the eye too. There the past is judged by a window so wide and soft that its place does not
     // matter; only where rays are grain, that is differ from the next as much as from any: where they agree there are folds to be kept
-    float one = x.x * PIX.z, broad = HALF.x == 2 ? smoothstep(.05, .5, moved) * (1. - smoothstep(.03, .08, one)) : 0.;       // m a pixel covers
+    float one = x.x * PIX.z, slides = smoothstep(.05, .5, moved), broad = HALF.x == 2 ? max(slides, step(1e-6, PIX.w)) * (1. - smoothstep(.03, .08, one)) : 0.;       // one: m a pixel covers
     int R = broad > 0. ? FAR : 1 + min(HALF.x, 1);                  // few rays judge the past badly: a wider window on the chessboard
     int by = max(HALF.x, 1); ivec2 f0 = first(q - R) - q; const vec3 EYES = vec3(.2126, .7152, .0722);
     vec4 wm = vec4(0), wm2 = vec4(0), ws = vec4(0); float wn = 0., wsn = 0., step_ = 0., steps = 0.;       // the wide window's; how far rays are from the next, squared
@@ -80,7 +80,7 @@ void main() {
     float wide = mix(2.6, 1.3, clamp(moved * .5, 0., 1.));
     vec4 lo = m - dev * wide - .004, up = m + dev * wide + .004, kept = clamp(old, lo, up);
     age *= 1. - .75 * clamp(length((old - kept) / (abs(up - lo) + .02)), 0., 1.);
-    float fresh = mix(own ? 1. : HALF.x == 2 ? .25 : .5, .5, broad); age = min(age + fresh, mix(KEEP, min(KEEP, 8.), clamp(moved * .5, 0., 1.)));   // a moving past is resampled each frame: a shorter one stays sharp
-    vec4 now = mix(soft, c, own ? clamp((age - 2.) / 6., 0., 1.) * (1. - broad) : 0.);
+    float fresh = mix(own ? 1. : HALF.x == 2 ? .25 : .5, .5, broad * slides); age = min(age + fresh, mix(KEEP, min(KEEP, 8.), clamp(moved * .5, 0., 1.)));   // a moving past is resampled each frame: a shorter one stays sharp
+    vec4 now = mix(soft, c, own ? clamp((age - 2.) / 6., 0., 1.) * (1. - broad * slides) : 0.);
     imageStore(O, q, mix(kept, now, min(fresh / age, 1.))); imageStore(OA, q, vec4(x.y, age, x.x, 0));
 }

@@ -96,8 +96,8 @@ the roof, then held in; from inside, the burning pieces fall and go out: ![game]
   judged by a window of 5 x 5 pixels: the four fresh neighbours alone cut it into scales. With one ray in four pixels that window holds 4, 6 or
   9 rays by its place among them, so its bounds jump from pixel to pixel, and grain in dust that moves close to the eye was cut to them: a net of dots.
   There (a pixel under 3 to 8 cm) a soft window 13 pixels wide judges, but only where rays are grain: a ray differs from the next as much as from any.
-  Where neighbours agree there are folds, and the wide window blurred them (at 20 m 0.42 of the detail kept for 0.57; with this test 0.55). What stands
-  still never gets it. A group of 8 x 8 pixels reads its rays once for all, about 3 reads a pixel, fewer than the 5 x 5 window alone took.
+  Where neighbours agree there are folds, and the wide window blurred them (at 20 m 0.42 of the detail kept for 0.57; with this test 0.55). With
+  time held and the eye still nothing gets it. A group of 8 x 8 pixels reads its rays once for all, about 3 reads a pixel, fewer than the 5 x 5 window alone took.
 - An empty place beside matter costs one read: a node knows the densest matter two cells around, and the ray skips them.
 - New pixels start from their neighbours, not from noise.
 - The composite weighs the four rays by the surface behind them, only as far as the matter reaches that surface.
