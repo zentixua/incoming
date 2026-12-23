@@ -19,7 +19,7 @@ public final class Glow {
     private static final int EVERY = 4, CHANGES = 12;
     /** A flame flickers: a change by less is not worth building sections. */
     private static final int STEP = 2;
-    /** Levels in one look at most: a fire that takes hold lights a yard within a second, and all at once it was a switch. */
+    /** Levels in one look, or one more for the last: a fire that takes hold lights a yard within a second, and all at once it was a switch. */
     private static final int RAMP = 4;
     /** Share of a white wall at noon that is still seen at night, where a lamp's light ends (est.). */
     private static final double SEEN = .01;
