@@ -93,7 +93,7 @@ public final class Water {
     }
 
     /** The part of a charge {@code deep} m under water that still works in the air above (est.): none from a third of a scaled metre on. */
-    static double vents(double kg, double deep) {
+    public static double vents(double kg, double deep) {
         return Math.max(0, 1 - deep / (.35 * Math.cbrt(kg)));
     }
 }

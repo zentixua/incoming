@@ -1,9 +1,14 @@
 package ua.zentix.lab.client;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.concurrent.Semaphore;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -27,8 +32,10 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import ua.zentix.base.Base;
 import ua.zentix.lab.LabScene;
 
@@ -43,6 +50,18 @@ public final class Stage {
 
     private final LabScene scene;
     private final String[] shots = System.getProperty("zentix.lab.shots", "1,4").split(",");
+    /** A clip as well: seconds of it, 0: none. */
+    private final double clip = Double.parseDouble(System.getProperty("zentix.lab.clip", "0"));
+    /**
+     * From the start on the game goes by the pictures, not by the clock: a frame is a tick, for a clip two thirds of one. So a scene on the CPU, a second a
+     * frame, is the same scene.
+     */
+    private static final int FPS = 30;
+    private final Semaphore go = new Semaphore(0), done = new Semaphore(0);
+    private volatile boolean paced;
+    private long clock;
+    private int frame, told;
+    private Process ffmpeg;
     private boolean opened;
     private int ticks, began = -1, taken;
 
@@ -55,6 +74,14 @@ public final class Stage {
         }
         NeoForge.EVENT_BUS.addListener(this::open);
         NeoForge.EVENT_BUS.addListener(this::tick);
+        NeoForge.EVENT_BUS.addListener((RenderFrameEvent.Pre e) -> pace());
+        NeoForge.EVENT_BUS.addListener((RenderFrameEvent.Post e) -> shown());
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Pre e) -> {
+            if (paced) go.acquireUninterruptibly();
+        });
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> {
+            if (paced) done.release();
+        });
     }
 
     private void open(ScreenEvent.Init.Post e) {
@@ -85,24 +112,68 @@ public final class Stage {
             });
         }
         look(mc);
-        if (began < 0 && ticks > 60 && mc.levelRenderer.hasRenderedAllSections()) {
-            began = ticks;
-            mc.getSingleplayerServer().execute(() -> scene.start(world, O));
+        if (began >= 0 || ticks <= 60 || !mc.levelRenderer.hasRenderedAllSections()) return;
+        began = ticks;
+        if (clip > 0) film(mc);
+        clock = Util.getNanos();
+        Util.timeSource = () -> clock;
+        paced = true;
+    }
+
+    private int rate() {
+        return clip > 0 ? FPS : 20;
+    }
+
+    private void pace() {
+        if (!paced) return;
+        clock += 1_000_000_000L / rate();
+        while (told <= frame * 20 / rate()) {
+            if (told++ == 0) Minecraft.getInstance().getSingleplayerServer().execute(() -> scene.start(Minecraft.getInstance().getSingleplayerServer().overworld(), O));
+            go.release();
+            done.acquireUninterruptibly();
         }
-        if (began < 0 || ticks - began < Double.parseDouble(shots[taken]) * 20) return;
-        try (var picture = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
-            File out = new File(String.format(Locale.ROOT, "shots/%s-%05.1f.png", System.getProperty("zentix.lab.scene"), Double.parseDouble(shots[taken])));
-            out.getParentFile().mkdirs();
-            picture.writeToFile(out);
-            System.out.println("LAB shot " + out.getAbsolutePath());
-        } catch (java.io.IOException x) {
-            throw new java.io.UncheckedIOException(x);
+    }
+
+    private void shown() {
+        if (!paced) return;
+        double now = (double) frame++ / rate();
+        Minecraft mc = Minecraft.getInstance();
+        boolean shot = taken < shots.length && now >= Double.parseDouble(shots[taken]);
+        try (var picture = shot || clip > 0 ? Screenshot.takeScreenshot(mc.getMainRenderTarget()) : null) {
+            if (shot) {
+                File out = new File(String.format(Locale.ROOT, "shots/%s-%05.1f.png", System.getProperty("zentix.lab.scene"), Double.parseDouble(shots[taken++])));
+                out.getParentFile().mkdirs();
+                picture.writeToFile(out);
+                System.out.println("LAB shot " + out.getAbsolutePath());
+            }
+            if (clip > 0) {
+                int[] px = picture.getPixelsRGBA();
+                ByteBuffer b = ByteBuffer.allocate(px.length * 4).order(ByteOrder.LITTLE_ENDIAN);
+                b.asIntBuffer().put(px);
+                ffmpeg.getOutputStream().write(b.array());
+            }
+            if (taken < shots.length || now < clip) return;
+            if (clip > 0) {
+                ffmpeg.getOutputStream().close();
+                ffmpeg.waitFor();
+            }
+        } catch (IOException | InterruptedException x) {
+            throw new IllegalStateException(x);
         }
-        if (++taken == shots.length) {
-            System.out.println("LAB done");
-            taken = 0;
-            began = Integer.MAX_VALUE;
-            Util.ioPool().execute(() -> Runtime.getRuntime().halt(0));
+        System.out.println("LAB done");
+        System.out.flush();
+        Runtime.getRuntime().halt(0);
+    }
+
+    private void film(Minecraft mc) {
+        var t = mc.getMainRenderTarget();
+        File out = new File("shots/" + System.getProperty("zentix.lab.scene") + ".mp4");
+        out.getParentFile().mkdirs();
+        try {
+            ffmpeg = new ProcessBuilder("ffmpeg", "-y", "-nostdin", "-loglevel", "warning", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", t.width + "x" + t.height, "-r", "" + FPS, "-i", "-", "-c:v", "libx264", "-crf", "18",
+                    "-preset", "veryfast", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out.getPath()).redirectErrorStream(true).redirectOutput(new File("shots/ffmpeg.log")).start();
+        } catch (IOException x) {
+            throw new UncheckedIOException(x);
         }
     }
 

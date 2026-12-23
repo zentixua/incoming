@@ -22,7 +22,7 @@ public interface LabScene {
         return new Vec3(2, 3, 0);
     }
 
-    Map<String, LabScene> ALL = Map.of("example", new LabScene() {
+    Map<String, LabScene> ALL = Map.of("blast", BlastScene.FIELD, "blast-house", BlastScene.HOUSE, "blast-pond", BlastScene.POND, "blast-pool", BlastScene.POOL, "example", new LabScene() {
         @Override
         public void build(ServerLevel level, BlockPos at) {
             for (int x = -3; x <= 7; x++) for (int y = 0; y < 5; y++)

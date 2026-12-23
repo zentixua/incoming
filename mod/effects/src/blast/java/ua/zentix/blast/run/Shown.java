@@ -1,0 +1,75 @@
+package ua.zentix.blast.run;
+
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import ua.zentix.base.Base;
+import ua.zentix.base.api.Cause;
+import ua.zentix.base.api.Running;
+
+/**
+ * What clients are told of explosions: kilograms and place, never a look. Charges that go off in one tick within each other's fireball
+ * are one explosion to the eye and the ear.
+ */
+public final class Shown {
+    /**
+     * @param kg    TNT
+     * @param high  of the charge over the ground or the water's surface, m; below it in water
+     * @param water depth of the water at the place, m; 0: on land
+     * @param digs  soil was thrown out
+     * @param ground the block under it
+     */
+    public record Seen(float kg, float high, float water, boolean digs, BlockState ground) {}
+
+    public static final Running.Type<Seen> TYPE = Running.type(Base.id("explosion"), StreamCodec.composite(ByteBufCodecs.FLOAT, Seen::kg, ByteBufCodecs.FLOAT, Seen::high,
+            ByteBufCodecs.FLOAT, Seen::water, ByteBufCodecs.BOOL, Seen::digs, ByteBufCodecs.idMapper(Block.BLOCK_STATE_REGISTRY), Seen::ground, Seen::new));
+    /** Whoever comes within this many ticks still finds its smoke. */
+    private static final int LASTS = 1200;
+    /** Told this far, m for the cube root of a kilogram, and at most: where it is still heard (est.). */
+    private static final double REACH = 120, FURTHEST = 1000;
+    /** The fireball, m for the cube root of a kilogram. */
+    public static final double BALL = 1.7;
+
+    private record News(Cause cause, Vec3 at, Seen seen) {}
+    private record Told(Running.Event<Seen> event, long until) {}
+
+    private final List<News> news = new ArrayList<>();
+    private final List<Told> told = new ArrayList<>();
+
+    /** Loads the class, and so registers its event. */
+    public static void load() {}
+
+    public static double reach(double kg) {
+        return Math.min(FURTHEST, REACH * Math.cbrt(kg));
+    }
+
+    void add(Cause cause, Vec3 at, Seen s) {
+        for (int i = 0; i < news.size(); i++) {
+            News n = news.get(i);
+            double both = n.seen.kg + s.kg;
+            if (n.at.distanceTo(at) > BALL * Math.cbrt(both) || n.seen.water > 0 != s.water > 0) continue;
+            double f = s.kg / both;
+            Seen big = f > .5 ? s : n.seen;
+            news.set(i, new News(n.cause, n.at.lerp(at, f), new Seen((float) both, (float) Mth.lerp(f, n.seen.high, s.high), big.water, n.seen.digs || s.digs, big.ground)));
+            return;
+        }
+        news.add(new News(cause, at, s));
+    }
+
+    /** Once a tick, after its explosions. */
+    void tick(ServerLevel level) {
+        long now = level.getGameTime();
+        for (News n : news) told.add(new Told(Running.start(level, TYPE, n.cause, n.at, reach(n.seen.kg), n.seen), now + LASTS));
+        news.clear();
+        told.removeIf(t -> {
+            if (now >= t.until) t.event.end();
+            return !t.event.live();
+        });
+    }
+}
