@@ -20,6 +20,8 @@ as a charred frame, leaves, wool and thin boards are gone. The tests in `FireTes
   another load). Never add a scan of the world to every step.
 - One lit block must light the next before it is burnt out: a flame with none beside it uses its fuel slowly (`ALONE`). Stronger heat sideways cures it too, but doubles the
   first minute, which has to stay small.
+- Flames go up; the way down is what falls (`fall`): a block that burnt through drops burning on the first block under it. Without it a fire on a roof or on top of a heap in a wind
+  takes only the row it was lit at.
 - Flames go round wood but not through stone or a whole pane (`walled`). Water stops a block with the fuel it has left: it keeps its strength and burns again when dry.
 - Every cell carries `by`, the caller's number for who is behind it, from block to block. `Cell.Saved` is all a save needs. A block that is no longer what the cell says drops its cell.
 - A hall over 6000 places of air counts as open: no smoke layer anywhere in it.
