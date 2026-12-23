@@ -1,6 +1,7 @@
 ---
 paths:
   - "mod/effects/**"
+  - "mod/sandbox/**"
   - "mod/gradle/library.gradle"
   - "mod/settings.gradle"
   - "mod/gradle/world_mod.gradle"
@@ -28,6 +29,8 @@ Who does what, imports, shared types and calls: `docs/design/modules.md`. The en
   Without Incoming, to see that a part lives alone: `tools/parts_shots.sh <scene> [seconds,…]` plays a `LabScene` in a flat world and photographs it (a part adds its scenes to `LabScene.ALL`). A run has a name of its own: an unqualified task runs in every project that has it.
 - What the parts cost together, by the real clock: `tools/parts_cost.sh <name> [scenes]` (`lab/client/Cost.java`, scenes `house`, `fires`, `raid` of `lab/Together.java`; Sodium,
   shader packs and Voxy by its variables). Numbers count only from the laptop's card; its first scene is the session's first blast, cold, so `blast` stands twice.
+- `mod/sandbox` (`zentix_sandbox`): the live sandbox, a development mod in nobody's jar. It depends on none of our mods or libraries; they depend on it from their
+  development sets only (`effects` lab, Incoming's `devtest`) and bring their words as a `SandboxPart`. What only one mod needs never goes into it.
 - Unit tests of a part: `mod/effects/src/test`.
 - The mods over the libraries (`mod/explosions`, `mod/fires`) share `gradle/world_mod.gradle`. Each alone: `./gradlew :explosions:runExplosionsTest`, `:fires:runFiresTest`. Beside Incoming: any run with `-PworldMods`
   (`WorldModsGameTests`, batches `world_mods_.*`). Real jars, a world of a released Incoming and two clients: `tools/clean_install.py <incoming jar> --beside <jar> <jar> --client --world-of <released jar>`.

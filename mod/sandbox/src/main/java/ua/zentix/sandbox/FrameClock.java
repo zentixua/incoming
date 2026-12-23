@@ -1,4 +1,4 @@
-package ua.zentix.incoming.scenario.trailer;
+package ua.zentix.sandbox;
 
 import net.minecraft.Util;
 import net.minecraft.client.DeltaTracker;

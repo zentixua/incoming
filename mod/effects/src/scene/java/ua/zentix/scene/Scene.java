@@ -89,6 +89,18 @@ public final class Scene {
         return m.seen(m.view());
     }
 
+    /** The engine takes every step now, however long a frame is: how films and pictures are made ({@code matter.exact}), never a player's game. */
+    public static boolean exact() {
+        return host().matter().exact();
+    }
+
+    /** All smoke, dust, moving solids, sounds, shake and flashes are gone, as in a world just entered: a lab begins anew. */
+    public static void clear() {
+        host().matter().reset();
+        BODIES.clear();
+        Senses.forget();
+    }
+
     /** The kind of dust a block gives, ground or wall: what soil turns into in the air is decided here once. */
     public static Dust dust(BlockState block) {
         if (block.is(BlockTags.SAND)) return Dust.SAND;

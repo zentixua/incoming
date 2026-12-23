@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Effects sandbox: a client with only the mod (optionally Iris with the host shader pack, DH) in a flat world, without a window
+# Live sandbox: a client with any set of mods (by default Incoming; optionally Iris with the host shader pack, DH) in a flat world, without a window
 # (tools/nested_kwin.sh --virtual), runs until stopped; commands play effects in seconds, code changes through
-# hot swap, resources through reload, without a new client. Scenario: Sandbox (mod/src/devtest); commands:
-# SandboxCommand; client directory: mod/run/sandbox; frames and audio: mod/run/sandbox/fx/out/<name>/.
+# hot swap, resources through reload, without a new client. The sandbox itself knows no mod (mod/sandbox: Sandbox, its words Words);
+# what a mod plays in it is a SandboxPart of the mod's development code (Incoming's: IncomingPart, SandboxCommand; the parts': LabPart). Client directory: mod/run/sandbox; frames and audio: mod/run/sandbox/fx/out/<name>/.
 #
-#   tools/sandbox.sh start [shaders|sodium] [dh] [gpu] [--wait] [--size 1280x720]   background client (laptop job
+#   tools/sandbox.sh start [--mods incoming] [--jars …] [shaders|sodium] [dh] [gpu] [--wait] [--size 1280x720]   background client (laptop job
 #                                          sandbox-<tree>), returns when the world is ready.
 #                                          Default (no shaders, no dh): vanilla, on a shared GPU slot when one is free
 #                                          (tools/gpu_lease.sh: up to 3 vanilla clients, none while the lease is held or
@@ -20,7 +20,10 @@
 #                                          Artem's game starts, renewing the lease; other sessions' jobs without GPU do not stop it
 #                                          INCOMING_CPU_ONLY=1 shaders: the pack on the CPU where there is no GPU (cloud);
 #                                          INCOMING_SHADERPACK=<file in the instance's shaderpacks>: this pack, not the host's;
-#                                          --exact: a screen larger than the window, for `film` (tools/matter_scenes/versus.py);
+#                                          --exact: a screen larger than the window, for `film`;
+#                                          --mods a,b: which mods of mod/settings.gradle run (incoming, …; none: only the
+#                                          libraries with their scenes, which are always there);
+#                                          --jars 'create-*.jar,…': mods of others from the instance's folder, by pattern;
 #                                          INCOMING_SANDBOX_START=<s>: how long the world may take to come (300)
 #   tools/sandbox.sh fx '<command>' …      /fx commands in sequence (blast drone, cam 60 10 90 8, time night, clear, …),
 #                                          each waits for its result
@@ -113,6 +116,7 @@ mods_check() {
   local dir=$1 need=() miss=() p
   [ -n "${INCOMING_SHADERS:-}" ] && need+=('sodium-neoforge-*.jar' 'iris-neoforge-*.jar')
   [ -n "${INCOMING_DH:-}" ] && need+=('DistantHorizons-*.jar')
+  local jars; IFS=, read -ra jars <<<"${INCOMING_SANDBOX_JARS:-}"; need+=("${jars[@]}")
   for p in "${need[@]}"; do compgen -G "$dir/$p" >/dev/null || miss+=("$p"); done
   [ ${#miss[@]} -eq 0 ] && return 0
   echo "missing mode mods ($(IFS=' '; echo "${miss[*]}")) in $dir: Gradle takes them from $(python3 "$ROOT/tools/paths.py" MODS 2>/dev/null || echo 'the instance mods directory') (MC_DIR or -PmcModsDir) — place them there or run without shaders/dh" >&2
@@ -130,11 +134,11 @@ swap() {
   mark_active
   stamp=$(mktemp -p "$RUN" .swap.XXXX)
   n0=$(hotswap_n); n0=${n0:-0}
-  (cd "$ROOT/mod" && INCOMING_SANDBOX=1 ./gradlew compileJava compileStrikeLabJava compileDevtestJava processResources processDevtestResources -q --console=plain) || { rm -f "$stamp"; return 2; }
+  (cd "$ROOT/mod" && INCOMING_SANDBOX=1 INCOMING_SANDBOX_MODS=$(cat "$FX/mods" 2>/dev/null) ./gradlew sandboxClasses -q --console=plain) || { rm -f "$stamp"; return 2; }
   mark_active
   done_ms=$(date +%s%3N)
-  classes=$(find "$ROOT"/mod/{.,matter,effects}/build/classes/java -name '*.class' -newer "$stamp" | wc -l)
-  res=$(find "$ROOT"/mod/{.,matter,effects}/build/resources -type f -newer "$stamp" 2>/dev/null | wc -l)
+  classes=$(find "$ROOT"/mod/{.,*}/build/classes/java -name '*.class' -newer "$stamp" 2>/dev/null | wc -l)
+  res=$(find "$ROOT"/mod/{.,*}/build/resources -type f -newer "$stamp" 2>/dev/null | wc -l)
   rm -f "$stamp"
   if [ "$classes" -gt 0 ]; then
     # The agent caught up with the build: a scan started after Gradle finishes has no pending swaps (HotswapAgent, *.idle)
@@ -228,6 +232,8 @@ OPT
 fresh_fx() {
   mkdir -p "$RUN/logs" "$FX"
   rm -f "$FX/ready" "$FX/stopped" "$FX/active"
+  # the mods of this client: `swap` builds the same
+  echo "${INCOMING_SANDBOX_MODS:-incoming}" > "$FX/mods"
   # renderer of this client for `shot` (a CPU take records sound separately); a vanilla client writes its own at launch
   rm -f "$FX/renderer"
 }
@@ -280,11 +286,15 @@ start() {
       soft) ;;
       --size) size=$2; shift ;;
       --exact) exact=1 ;;
+      --mods) export INCOMING_SANDBOX_MODS=$2; shift ;;
+      --jars) export INCOMING_SANDBOX_JARS=$2; shift ;;
       *) echo "unknown parameter: $1" >&2; exit 2 ;;
     esac
     shift
   done
   running && { echo "sandbox is already running ($UNIT)"; exit 0; }
+  # no GPU at all: the matter engine would fall seconds behind the frame, a picture of nothing a player sees
+  [ -e /dev/dri ] || export INCOMING_MATTER=${INCOMING_MATTER:-exact}
   # Vanilla rendering on a shared GPU slot, else the CPU (decided at client launch: tools/soft_gl.sh vanilla_display), unless
   # the frame needs the GPU to itself (shader pack, DH, a frame-time sample: exclusive lease)
   # (INCOMING_CPU_ONLY=1, a machine without a GPU: a shader pack's picture on the CPU too, seconds a frame)
