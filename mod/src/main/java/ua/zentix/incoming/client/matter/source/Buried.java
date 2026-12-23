@@ -38,6 +38,11 @@ public final class Buried {
      * The event's point is on the ground above the charge.
      */
     public static MatterSource of(BuriedBlast b, double freeCarbon, Ground ground, double bore, long seed) {
+        return of(b, freeCarbon, ground, bore, Double.POSITIVE_INFINITY, seed);
+    }
+
+    /** As above; {@code open} as {@link Burst#of(Charge, Ground, double, double, double, double, boolean, double, long)}. */
+    public static MatterSource of(BuriedBlast b, double freeCarbon, Ground ground, double bore, double open, long seed) {
         // ground only: in water a charge throws a column (WaterBurst)
         if (!(b.tnt() > 0) || ground == Ground.WATER) return MatterSource.NONE;
         List<Emitter> out = new ArrayList<>();
@@ -49,7 +54,7 @@ public final class Buried {
             Burst.crater(out, kg, r, ground, 0, EjectaLaw.ANGLE_DEG + STEEPER * Math.max(0, b.scaledDepth()), false, false, seed + 2);
             // the gas in the air runs along the ground, and its share of dust was measured over surface bursts: it gets the crater a surface burst of that
             // charge digs. What the depth adds to the crater goes up with the throw (est.)
-            Burst.skirt(out, Math.min(kg, CraterModel.chargeVolume(air, ground.soil) * ground.matter.density), r, air, ground, 0, seed + 3);
+            Burst.skirt(out, Math.min(kg, CraterModel.chargeVolume(air, ground.soil) * ground.matter.density), r, air, ground, 0, open, seed + 3);
             wave = GroundWave.chemical(air, 0, r);
         } else {
             shaken(out, b, ground, seed + 7);

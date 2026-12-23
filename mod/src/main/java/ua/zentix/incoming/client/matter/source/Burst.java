@@ -78,11 +78,14 @@ public final class Burst {
      * went off. The event's point is the charge.
      */
     public static MatterSource of(Charge c, Ground ground, double hob, double vx, double vy, double vz, long seed) {
-        return of(c, ground, hob, vx, vy, vz, false, seed);
+        return of(c, ground, hob, vx, vy, vz, false, Double.POSITIVE_INFINITY, seed);
     }
 
-    /** As above; {@code few}: the crater's soil in one stream a class of speed, the same totals, for far strikes and raids. */
-    public static MatterSource of(Charge c, Ground ground, double hob, double vx, double vy, double vz, boolean few, long seed) {
+    /**
+     * As above; {@code few}: the crater's soil in one stream a class of speed, the same totals, for far strikes and raids;
+     * {@code open}: how far the ground lies open round it, m, to the walls of the bowl it stands in ({@link #skirt}).
+     */
+    public static MatterSource of(Charge c, Ground ground, double hob, double vx, double vy, double vz, boolean few, double open, long seed) {
         if (!(c.tnt() > 0) && !(c.fuelKg() > 0)) return MatterSource.NONE;
         List<Emitter> out = new ArrayList<>();
         double h = Math.max(0, hob), crater = CraterModel.chargeRadius(c.tnt(), ground.soil);
@@ -95,7 +98,7 @@ public final class Burst {
         fuel(out, c, h, vx, vy, vz, ground, seed + 1);
         if (digs) {
             crater(out, kg, crater, ground, -h, EjectaLaw.ANGLE_DEG, few, true, seed + 2);
-            skirt(out, kg, crater, c.tnt(), ground, -h, seed + 3);
+            skirt(out, kg, crater, c.tnt(), ground, -h, open, seed + 3);
         }
         Front wave = c.tnt() > 0 ? GroundWave.chemical(c.tnt(), h, digs ? crater : 0) : null;
         return new MatterSource(out, wave);
@@ -240,9 +243,13 @@ public final class Burst {
         return SKIRT_R0 * 2 * Math.cbrt(Math.max(tnt, 0));
     }
 
-    /** Coarse dust the products push out along the ground: a ring running from the crater to {@link #skirtRadius} in half a second. */
-    static void skirt(List<Emitter> out, double kg, double r, double tnt, Ground ground, double floor, long seed) {
-        double reach = skirtRadius(tnt), s = SKIRT_S, h = SKIRT_BORN * SKIRT_TOP * Math.cbrt(tnt);
+    /**
+     * Coarse dust the products push out along the ground: a ring running from the crater to {@link #skirtRadius} in half a second. The walls of a
+     * bowl, {@code open} m away, turn the gas up: the dust stays between them, none is born on the ground above.
+     */
+    static void skirt(List<Emitter> out, double kg, double r, double tnt, Ground ground, double floor, double open, long seed) {
+        // walls nearer than its own crater go with it
+        double reach = open > r ? Math.min(skirtRadius(tnt), open) : skirtRadius(tnt), s = SKIRT_S, h = SKIRT_BORN * SKIRT_TOP * Math.cbrt(tnt);
         double dust = kg * (ground.hard() ? ground.matter.fines * CloudModel.SKIRT_SHARE : SKIRT_DUST);
         if (!(dust > 0) || !(reach > r)) return;
         Amounts a = (ground.hard() ? ground.dust(dust * Grains.MIX_FINE, dust * Grains.MIX_COARSE) : ground.dust(0, dust * Grains.COARSE))

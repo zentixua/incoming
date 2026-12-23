@@ -66,6 +66,25 @@ public class OurLand implements Land {
         return 2 * n > of;
     }
 
+    /** Walls round a strike that stop what runs along the ground: at least so high, m, and so steep, seen from it (est.); looked for so far, m. */
+    private static final double WALL = 2, STEEP = 0.5, LOOK = 48;
+
+    /**
+     * How far the ground lies open round a strike, m: to the farthest of the walls when it stands in a bowl, an old crater or a quarry, else without end.
+     * {@code rise}: the ground so many blocks east and south of it, m above its own.
+     */
+    static double open(java.util.function.ToDoubleBiFunction<Integer, Integer> rise) {
+        if (rise.applyAsDouble(0, 0) > WALL) return Double.POSITIVE_INFINITY;
+        double far = 0;
+        for (int i = 0; i < 8; i++) {
+            double x = Math.cos(i * Math.PI / 4), z = Math.sin(i * Math.PI / 4), d = 2;
+            while (d <= LOOK && rise.applyAsDouble((int) Math.round(d * x), (int) Math.round(d * z)) < Math.max(WALL, STEEP * d)) d++;
+            if (d > LOOK) return Double.POSITIVE_INFINITY;
+            far = Math.max(far, d);
+        }
+        return far;
+    }
+
     /** What lies on top there; beyond the chunks, by the map's colour. */
     static Ground surface(ClientLevel level, int x, int z) {
         LevelChunk c = level.getChunkSource().getChunkNow(x >> 4, z >> 4);

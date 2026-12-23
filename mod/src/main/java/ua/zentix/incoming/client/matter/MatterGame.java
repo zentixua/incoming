@@ -28,6 +28,7 @@ import ua.zentix.incoming.client.matter.source.WaterBurst;
 import ua.zentix.incoming.client.nuclear.ClientNuclear;
 import ua.zentix.incoming.client.nuclear.PallField;
 import ua.zentix.incoming.nuclear.Detonation;
+import ua.zentix.incoming.util.Terrain;
 import ua.zentix.incoming.warhead.BuriedBlast;
 import ua.zentix.incoming.warhead.GroundMaterial;
 
@@ -90,6 +91,13 @@ public final class MatterGame {
         }
     }
 
+    /** How far the ground at height {@code y} lies open round the place, m ({@link OurLand#open}); under a roof the engine itself looks along the walls. */
+    private static double open(Vec3 at, double y) {
+        ClientLevel level = Minecraft.getInstance().level; if (level == null) return Double.POSITIVE_INFINITY;
+        int x = (int) Math.floor(at.x), z = (int) Math.floor(at.z);
+        return OurLand.open((dx, dz) -> { var c = level.getChunkSource().getChunkNow(x + dx >> 4, z + dz >> 4); return c == null ? 0 : Terrain.dustTop(c, x + dx, z + dz) + 1 - y; });
+    }
+
     /** The ground's kind: earth is turf where grass grows on the land round it. */
     private static Ground ground(GroundMaterial material, Vec3 at, double y) {
         Ground g = OurLand.ground(material); ClientLevel level = Minecraft.getInstance().level;
@@ -108,13 +116,13 @@ public final class MatterGame {
         long born = BlastTime.ticks() - late; int raid = 0; for (Matter.Event e : MATTER.events()) { long b = Math.round(e.born() * 20); if (e.source().wave() != null && born >= b && born - b < 40) raid++; }
         boolean few = raid >= RAID || at.distanceTo(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()) > FAR;
         if (g == Ground.WATER) burst(add(WaterBurst.of(c, depth, water, v.x, v.z, seed), new Vec3(at.x, ground, at.z), ground, late, seed), model);
-        else burst(add(Burst.of(c, g, at.y - ground, v.x, v.y, v.z, few, seed), at, ground, late, seed), model);
+        else burst(add(Burst.of(c, g, at.y - ground, v.x, v.y, v.z, few, open(at, ground), seed), at, ground, late, seed), model);
     }
 
     /** A bomb going off under the ground and breaking out of it at {@code top}. */
     public static void buried(BuriedBlast law, CloudModel model, double freeCarbon, GroundMaterial material, Vec3 top, double bore, long late, long seed) {
         Ground g = ground(material, top, top.y);
-        burst(add(g == Ground.WATER ? column(law.airCharge(bore), freeCarbon, seed) : Buried.of(law, freeCarbon, g, bore, seed), top, top.y, late, seed), model);
+        burst(add(g == Ground.WATER ? column(law.airCharge(bore), freeCarbon, seed) : Buried.of(law, freeCarbon, g, bore, open(top, top.y), seed), top, top.y, late, seed), model);
     }
 
     /** The jolt of a bomb the ground held in; its gas and the hollow it leaves are events of their own. */
