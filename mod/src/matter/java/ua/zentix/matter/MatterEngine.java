@@ -717,7 +717,7 @@ public final class MatterEngine {
 
     /** The lab's saved bricks; their content is loaded by the caller. */
     void restore(List<Brick> all) {
-        picture.anew(); grid.restore(all); total = 0; int[] on = new int[8 * grid.slots]; for (Brick b : all) System.arraycopy(ALL, 0, on, 8 * b.slot, 8);
+        picture.anew(); grid.restore(all); total = 0; int[] on = new int[8 * grid.slots]; for (Brick b : all) { System.arraycopy(ALL, 0, on, 8 * b.slot, 8); on[8 * b.slot + 2] = 1; }       // their air is as it was saved, seldom torn
         send(live, on, on.length);
         for (int l = 0; l < MatterGrid.LEVELS; l++) { offset[l] = total; count[l] = grid.levels.get(l).size(); total += count[l]; }
         pagesAt = new int[grid.slots]; pagesUsed = 0; java.util.Arrays.fill(pageOld, (short) 0);
