@@ -413,7 +413,7 @@ public final class WorkGameTests {
      * The wave reaching the body is its blast-wind throw or its damage: whether a hit body loses health is the injury
      * law's per-body fate ({@code BlastBody.fate}, from the body's random UUID), and a lucky pig lost nothing (local repro).
      */
-    @GameTest(template = "range", timeoutTicks = 20000, batch = "work_craft", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "work_craft", skyAccess = true)
     public static void craftBlocksGoRightAfterDamage(GameTestHelper h) {
         if (!ModList.get().isLoaded("sable")) {
             h.succeed();
@@ -428,7 +428,7 @@ public final class WorkGameTests {
                 a.getX(), a.getY(), a.getZ(), b.getX(), b.getY(), b.getZ()));
         Vec3 c = Vec3.atBottomCenterOf(h.absolutePos(CENTER));
         List<BlockPos> plot = new ArrayList<>();
-        long[] at = {-1}, damaged = {-1}, detonatedAt = {-1}, reachedAt = {0};
+        long[] at = {-1}, damaged = {-1}, detonatedAt = {-1}, tickAt = {System.nanoTime()};
         var body = new net.minecraft.world.entity.animal.Pig(net.minecraft.world.entity.EntityType.PIG, level) {
             @Override public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
                 if (source.is(ua.zentix.incoming.registry.ModDamageTypes.STRIKE)) {
@@ -463,9 +463,7 @@ public final class WorkGameTests {
                     + plot.stream().filter(p -> !level.getBlockState(p).isAir()).count() + "/"
                     + String.format(Locale.ROOT, "%.2f", net.minecraft.world.level.Explosion.getSeenPercent(c.add(0, 1 + 1e-5, 0), body)));
             if (damaged[0] < 0 || checked[0]) return;
-            // the hull's opening is counted beside the tick: half a second of the clock too, a test server's ticks run far faster than the game's
-            if (reachedAt[0] == 0) reachedAt[0] = System.nanoTime();
-            if (level.getGameTime() < damaged[0] + 10 || System.nanoTime() - reachedAt[0] < 500_000_000L) return;
+            if (level.getGameTime() < damaged[0] + 10) return;
             checked[0] = true;
             for (BlockPos p : plot) if (!level.getBlockState(p).isAir()) left.add(p + " " + level.getBlockState(p));
         };
@@ -477,6 +475,9 @@ public final class WorkGameTests {
         });
         int[] waited = {0};
         h.onEachTick(() -> {
+            // at the pace of the game: Sable makes the ground solid and the laws are counted beside the tick, and at a test server's hundreds of ticks a
+            // second the craft had fallen through the ground, below the world, before either was ready
+            RuinBackgroundGameTests.gamePace(tickAt);
             // Sable need not finish assembly in the same tick: explode once the platform beneath the craft is empty
             if (at[0] >= 0 || waited[0]++ != 5) return;
             h.assertTrue(level.getBlockState(a).isAir(), "craft not assembled: " + level.getBlockState(a));
@@ -688,7 +689,7 @@ public final class WorkGameTests {
         Blackouts.useClock(server, grid);
         long total = WorkScheduler.totalNanos();
         boolean[] gridBusy = {false}, impacted = {false};
-        int[] shared = {0}, gridWorked = {0};
+        int[] shared = {0}, gridWorked = {0}, more = {0};
         List<String> over = new ArrayList<>();
         Consumer<ServerTickEvent.Pre> before = e -> gridBusy[0] = Blackouts.pending(server);
         Consumer<ServerTickEvent.Post> after = e -> {
@@ -720,7 +721,15 @@ public final class WorkGameTests {
                 // the charges are counted off the server thread first, a different time on every machine: the lights go out into the work that follows
                 .thenWaitUntil(() -> h.assertTrue(impacted[0], "impacts have no work"))
                 .thenExecute(() -> Blackouts.blackout(level, c, 200, 2, -1))
-                .thenWaitUntil(() -> h.assertTrue(StrikeWorld.get(level).idle(), "strikes unfinished"))
+                .thenWaitUntil(() -> {
+                    boolean idle = StrikeWorld.get(level).idle();
+                    // on some machines the salvo's work is over by then: another strike, until both have worked in one tick
+                    if (idle && shared[0] == 0) {
+                        if (!Blackouts.pending(server)) Blackouts.blackout(level, c, 200, 2, -1);
+                        Warheads.testDetonate(level, WeaponType.DRONE, c.add(more[0] % 5 * 6 - 12, 0, 18), null, 6 + more[0]++);
+                    }
+                    h.assertTrue(idle && shared[0] > 0, "strikes unfinished, or salvo and blackout never ran in the same tick: " + more[0] + " more strikes");
+                })
                 .thenExecute(() -> {
                     h.assertTrue(over.isEmpty(), "over budget: " + over);
                     h.assertTrue(shared[0] > 0, "salvo and blackout never ran in the same tick");
