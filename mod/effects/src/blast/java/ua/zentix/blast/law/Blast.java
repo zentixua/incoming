@@ -4,8 +4,11 @@ import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import java.util.Arrays;
 import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Cut;
 import ua.zentix.destruction.law.Opening;
 import ua.zentix.destruction.law.Removals;
+import ua.zentix.destruction.law.Stuff;
+import ua.zentix.destruction.law.Stuffs;
 
 /**
  * One explosion from its kilograms and place: what it opens by touch, what its wave breaks, what its gases press out, in the order it
@@ -14,6 +17,21 @@ import ua.zentix.destruction.law.Removals;
 public final class Blast {
     /** Speed pieces leave with at most, m/s. */
     private static final double FASTEST = 60;
+
+    /**
+     * Not physical: crater of a charge on the ground against the law's (1). The law digs one block for a TNT where the game digs a pit;
+     * at 2 it is about three wide and one deep, the law comes back with 1.
+     */
+    public static final double CRATER = 2;
+    /**
+     * Game rule, not physical: water takes the whole blast, as the game has it. Cannons, farms and moats are built on it. What a window
+     * on the world gives for water and other liquids.
+     */
+    public static final Stuff WATER = new Stuff("water", Stuff.Form.VOID, 1000, 1, 0, 0, 0, 1, Cut.EARTH, false, 0, Stuff.Hold.NONE);
+
+    static boolean water(Stuff s) {
+        return s.form() == Stuff.Form.VOID && s.density() > 0;
+    }
 
     public final Wave wave = new Wave();
     public final Room room = new Room();
@@ -39,7 +57,13 @@ public final class Blast {
         index.clear();
         index.defaultReturnValue(-1);
         contact.clear();
-        if (!(kg > 0)) return;
+        working = 0;
+        room.clear();
+        // a charge in water: bodies are pushed by the caller, nothing breaks
+        if (!(kg > 0) || water(cells.at(Charge.floor(x), Charge.floor(y), Charge.floor(z)))) {
+            wave.clear();
+            return;
+        }
         if (ax != 0 || ay != 0 || az != 0) Opening.contact(cells, x, y, z, ax, ay, az, 0, kg, crater, contact);
         for (int i = 0; i < contact.size; i++) add(contact.x[i], contact.y[i], contact.z[i], 0, contact.vx[i], contact.vy[i], contact.vz[i], contact.crushed[i]);
         working = Charge.working(cells, x, y, z, kg);
@@ -47,6 +71,24 @@ public final class Blast {
         for (int i = 0; i < size; i++) fast.put(place[i], Math.sqrt(vx[i] * vx[i] + vy[i] * vy[i] + vz[i] * vz[i]));
         room.run(cells, x, y, z, kg, fast, (bx, by, bz, t, sx, sy, sz) -> add(bx, by, bz, t, sx, sy, sz, false));
         sort();
+    }
+
+    /**
+     * Runs the laws on a made-up house for about a second, away from the server thread at its start: the first explosion of a world
+     * would otherwise wait for the compiler, 50 ms in one tick.
+     */
+    public static void warm() {
+        Blast b = new Blast();
+        long until = System.nanoTime() + 1_500_000_000L;
+        for (int k = 0; k < 600 && System.nanoTime() < until; k++) {
+            int gap = k % 7;
+            Cells yard = (x, y, z) -> {
+                if (y < 0) return Stuffs.SOIL;
+                boolean wall = Math.max(Math.abs(x), Math.abs(z)) == 5 && y < 4, roof = y == 4 && Math.max(Math.abs(x), Math.abs(z)) <= 5;
+                return !wall && !roof || x == 5 && z == gap - 3 ? Stuff.AIR : x == 2 && y == 1 ? Stuffs.GLASS : roof ? Stuffs.BOARDS : Stuffs.BRICK;
+            };
+            b.run(yard, k % 3 == 0 ? 8.5 : .5, .06, .5, 8 + 4 * gap, 0, -1, 0, CRATER);
+        }
     }
 
     /** Hit twice, a block leaves with both pushes at the first time. */

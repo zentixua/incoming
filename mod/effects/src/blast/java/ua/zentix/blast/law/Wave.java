@@ -69,7 +69,7 @@ public final class Wave {
         oz = Charge.floor(z) - r;
         if (contact != null) for (int i = 0; i < contact.size; i++) {
             int c = cell(contact.x[i], contact.y[i], contact.z[i]);
-            // 2: opened by the hole, 3: dug out
+            // 1: something stands there, 2: opened by the hole, 3: dug out or water, nothing goes through
             if (c >= 0) solid[c] = (byte) (contact.crater[i] ? 3 : 2);
         }
         float hole = contact == null ? 0 : (float) contact.through;
@@ -112,7 +112,8 @@ public final class Wave {
                     // a dark cell is not even read; light from the side finds it later
                     if (p <= 0 && was != 2) continue;
                     if (was == 0) {
-                        if (cells.at(ox + dx + r, oy + dy + r, oz + dz + r) != Stuff.AIR) solid[i] = was = 1;
+                        Stuff c = cells.at(ox + dx + r, oy + dy + r, oz + dz + r);
+                        if (c != Stuff.AIR) solid[i] = was = (byte) (Blast.water(c) ? 3 : 1);
                     }
                     if (was == 1) {
                         // a face is met by the whole wave in front of it, whatever shades the block's neighbours in the wall
@@ -150,19 +151,26 @@ public final class Wave {
     private int turn(Cells cells, int count, double limit) {
         int yz = side * side, lit = count;
         for (int k = 0; k < lit; k++) {
-            int i = layer[k];
-            if (solid[i] == 1) continue;
-            float p = peak[i] * BEND_PEAK, q = impulse[i] * BEND_IMPULSE;
-            if (p < .01f) continue;
-            int x = i / yz - r, y = i / side % side - r, z = i % side - r, n = Math.abs(x) + Math.abs(y) + Math.abs(z);
+            int i = layer[k], x = i / yz - r, y = i / side % side - r, z = i % side - r;
+            boolean dim = in[k] < BEND_PEAK;
+            // in the open there is nothing to turn into: the ways here from the charge are all lit
+            if (!dim && !(x != 0 && shaded(i - Integer.signum(x) * yz) || y != 0 && shaded(i - Integer.signum(y) * side) || z != 0 && shaded(i - Integer.signum(z)))) continue;
+            float p = solid[i] == 1 ? 0 : peak[i] * BEND_PEAK, q = impulse[i] * BEND_IMPULSE;
+            if (!dim && p < .01f) continue;
+            int n = Math.abs(x) + Math.abs(y) + Math.abs(z);
             for (int e = 0; e < 12; e++) {
                 int a = e >> 2, u = (e & 1) * 2 - 1, v = (e & 2) - 1;
                 int ax = a == 2 ? 0 : u, ay = a == 0 ? v : a == 2 ? u : 0, az = a == 0 ? 0 : v, bx = x + ax, by = y + ay, bz = z + az;
                 if (Math.abs(bx) + Math.abs(by) + Math.abs(bz) != n || bx * bx + by * by + bz * bz > limit || bx < -r || by < -r || bz < -r || bx > r || by > r || bz > r) continue;
                 int j = i + ax * yz + ay * side + az, m = slot[j];
-                boolean known = m < count && layer[m] == j;
-                if (known && in[m] >= p || solid[j] == 3) continue;
-                if (shut(cells, a == 2 ? i + ay * side : i + ax * yz) && shut(cells, a == 0 ? i + ay * side : i + az)) continue;
+                boolean known = m < count && layer[m] == j, gives = p >= .01f && solid[j] != 3 && !(known && in[m] >= p);
+                boolean takes = dim && known && m < lit && solid[j] != 1 && solid[i] != 3 && peak[j] * BEND_PEAK > in[k];
+                if (!gives && !takes || shut(cells, a == 2 ? i + ay * side : i + ax * yz) && shut(cells, a == 0 ? i + ay * side : i + az)) continue;
+                if (takes) {
+                    in[k] = peak[j] * BEND_PEAK;
+                    late[k] = Math.max(late[k], impulse[j] * BEND_IMPULSE);
+                }
+                if (!gives) continue;
                 if (known) {
                     in[m] = p;
                     late[m] = Math.max(late[m], q);
@@ -179,9 +187,16 @@ public final class Wave {
         return count;
     }
 
+    private boolean shaded(int i) {
+        return solid[i] != 0 || peak[i] < BEND_PEAK;
+    }
+
     /** Whether something stands in a cell; remembered. */
     private boolean shut(Cells cells, int i) {
-        if (solid[i] == 0 && peak[i] == 0 && cells.at(ox + i / (side * side), oy + i / side % side, oz + i % side) != Stuff.AIR) solid[i] = 1;
+        if (solid[i] == 0 && peak[i] == 0) {
+            Stuff c = cells.at(ox + i / (side * side), oy + i / side % side, oz + i % side);
+            if (c != Stuff.AIR) solid[i] = (byte) (Blast.water(c) ? 3 : 1);
+        }
         return solid[i] == 1 || solid[i] == 3;
     }
 
@@ -197,6 +212,10 @@ public final class Wave {
         double v = Break.speed(a), sx = dx / d + Break.wayX(a), sy = dy / d + Break.wayY(a), sz = dz / d + Break.wayZ(a), l = Math.sqrt(sx * sx + sy * sy + sz * sz);
         if (l < 1e-3) l = 1;
         out.at(x, y, z, seconds(near), sx / l * v, sy / l * v, sz / l * v);
+    }
+
+    void clear() {
+        side = 0;
     }
 
     private int cell(int x, int y, int z) {

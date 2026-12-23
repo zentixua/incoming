@@ -38,14 +38,23 @@ public final class Harm {
         return peak <= 0 ? 0 : Math.min(FASTEST, PUSH * thrown(peak, length(peak, impulse), width));
     }
 
+    /**
+     * How many times more pressure lungs bear in a pulse of {@code seconds} than in a long one (Bowen, Fletcher, Richmond 1968, 70 kg:
+     * 61.5·(1 + 6.76·T^-1.064) psi, T in ms).
+     */
+    static double brief(double seconds) {
+        return 1 + 6.76 * Math.pow(Math.max(1e-6, seconds * 1000), -1.064);
+    }
+
     /** Share of its health a body loses; 1: it dies. */
     public static double share(double peak, double impulse, double width, double luck) {
         if (peak <= 0) return 0;
         // half turned to the wave: pressure and half the wind's
-        double p = peak + .5 * Shock.dynamic(peak), v = thrown(peak, length(peak, impulse), width);
-        double dies = either(part(p, LUNG_DEATH, LUNG_DEATH_B), part(v, BLOW_DEATH, BLOW_DEATH_B));
+        double p = peak + .5 * Shock.dynamic(peak), brief = brief(length(peak, impulse)), v = thrown(peak, length(peak, impulse), width);
+        // not physical: death with half of the relief, for splinters and thrown earth the law leaves out; so it reaches as far as the game's
+        double dies = either(part(p / Math.sqrt(brief), LUNG_DEATH, LUNG_DEATH_B), part(v, BLOW_DEATH, BLOW_DEATH_B));
         if (luck < dies) return 1;
-        double hurt = either(part(p, LUNG_HURT, LUNG_HURT_B), part(v, BLOW_HURT, BLOW_HURT_B));
+        double hurt = either(part(p / brief, LUNG_HURT, LUNG_HURT_B), part(v, BLOW_HURT, BLOW_HURT_B));
         return Math.min(WORST, Math.max(dies, hurt) / Math.max(luck, 1e-9));
     }
 

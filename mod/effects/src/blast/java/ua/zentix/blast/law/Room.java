@@ -33,6 +33,10 @@ public final class Room {
     private double open;
     private Cells cells;
 
+    void clear() {
+        volume = pressure = seconds = 0;
+    }
+
     public static double pressure(double kg, double volume) {
         double thick = kg / volume;
         return Math.min(2.25e6 * Math.pow(thick, .72), G1 * HEAT * thick);
@@ -43,7 +47,7 @@ public final class Room {
      *             opens as it flies off
      */
     public void run(Cells world, double x, double y, double z, double kg, Long2DoubleOpenHashMap wave, Wave.Broken out) {
-        volume = pressure = seconds = 0;
+        clear();
         in.clear();
         gone.clear();
         seen.clear();
@@ -124,6 +128,8 @@ public final class Room {
                 if (in.contains(n)) continue;
                 if (at(n).solid()) {
                     if (seen.add(n)) walls.add(n);
+                } else if (Blast.water(at(n))) {
+                    continue;
                 } else if (covered(x(n), y(n), z(n))) {
                     if (in.size() >= most) return false;
                     in.add(n);

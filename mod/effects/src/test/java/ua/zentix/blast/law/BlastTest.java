@@ -38,7 +38,7 @@ class BlastTest {
 
     static Blast boom(Cells c, double x, double y, double z, double kg) {
         Blast b = new Blast();
-        b.run(c, x, y, z, kg, 0, -1, 0, 1);
+        b.run(c, x, y, z, kg, 0, -1, 0, Blast.CRATER);
         return b;
     }
 
@@ -114,11 +114,31 @@ class BlastTest {
         assertEquals(0, b.wave.shareAt(7.5, 1, .5));
     }
 
+    /** Two to three blocks wide in a field with the game's factor, one block by the law. */
     @Test
-    void fieldKeepsItsSoil() {
-        Blast b = boom(new Yard(), .5, .06, .5, TNT);
-        System.out.println("tnt on soil: " + b.size + " blocks, " + b.contact.radius);
-        assertTrue(b.size >= 1 && b.size < 12, "" + b.size);
+    void craterOfATnt() {
+        for (double scale : new double[]{1, Blast.CRATER}) {
+            Blast b = new Blast();
+            b.run(new Yard(), .5, .06, .5, TNT, 0, -1, 0, scale);
+            int x0 = 99, x1 = -99, deep = 0;
+            for (int i = 0; i < b.size; i++) {
+                x0 = Math.min(x0, Room.x(b.place[i]));
+                x1 = Math.max(x1, Room.x(b.place[i]));
+                deep = Math.max(deep, -Room.y(b.place[i]));
+            }
+            System.out.printf("tnt on soil x%.1f: %d blocks, %d wide, %d deep%n", scale, b.size, x1 - x0 + 1, deep);
+            if (scale == 1) assertEquals(1, b.size); else assertTrue(x1 - x0 >= 1 && x1 - x0 <= 2 && b.size < 12, "wide");
+        }
+    }
+
+    @Test
+    void waterTakesTheBlast() {
+        Yard y = new Yard().box(2, 0, -3, 2, 3, 3, Stuffs.BRICK).box(0, 0, 0, 0, 0, 0, Blast.WATER);
+        Blast b = boom(y, .5, .06, .5, TNT);
+        assertEquals(0, b.size);
+        assertEquals(0, b.wave.peakAt(1.5, .5, .5));
+        Yard moat = new Yard().box(5, 0, -3, 5, 3, 3, Stuffs.GLASS).box(3, 0, -9, 4, 12, 9, Blast.WATER);
+        assertEquals(0, count(boom(moat, .5, .06, .5, TNT), moat, Stuffs.GLASS));
     }
 
     @Test
@@ -157,7 +177,7 @@ class BlastTest {
             while (Harm.share(Shock.peak(r + .1, w), Shock.impulse(r + .1, w), .6, .5) >= 1) r += .1;
             System.out.printf("%.0f kg: half die within %.1f m, push at 3 / 6 / 10 m %.1f %.1f %.1f m/s%n", c[0], r, Harm.push(Shock.peak(3, w), Shock.impulse(3, w), .6),
                     Harm.push(Shock.peak(6, w), Shock.impulse(6, w), .6), Harm.push(Shock.peak(10, w), Shock.impulse(10, w), .6));
-            assertTrue(r > c[1] * .8 && r < c[1] * 1.6, "" + r);
+            assertTrue(r > c[1] * .75 && r < c[1] * 1.3, "" + r);
         }
     }
 
@@ -170,7 +190,7 @@ class BlastTest {
         Blast b = new Blast();
         for (double kg : new double[]{CREEPER, TNT, 50, 450}) {
             long best = Long.MAX_VALUE;
-            for (int k = 0; k < 12; k++) {
+            for (int k = 0; k < (kg > 100 ? 15 : 200); k++) {
                 long t = System.nanoTime();
                 b.run(c, 12.5, .06, .5, kg, 0, -1, 0, 1);
                 best = Math.min(best, System.nanoTime() - t);
@@ -192,5 +212,30 @@ class BlastTest {
             System.out.printf("%.0f kg: boards go to %.1f m, there %.1f kPa %.0f Pa s%n", kg, far, Shock.peak(far, w) / 1000, Shock.impulse(far, w));
             assertTrue(Wave.reach(w) == Wave.FURTHEST || Wave.reach(w) >= far, kg + " kg: " + Wave.reach(w));
         }
+    }
+
+    /** A stack of 500 going off one after another: every one asks about what the ones before it left. */
+    @Test
+    void fiveHundredTnt() {
+        Yard y = new Yard().house(-12, -12, 12, 12, 8, Stuffs.BRICK, Stuffs.CONCRETE);
+        Blast b = new Blast();
+        java.util.Random r = new java.util.Random(1);
+        long all = 0, worst = 0;
+        int broken = 0;
+        for (int k = 0; k < 500; k++) {
+            double x = .5 + r.nextGaussian() * 6, z = .5 + r.nextGaussian() * 6;
+            int top = 12;
+            while (top > -40 && y.at((int) Math.floor(x), top - 1, (int) Math.floor(z)) == Stuff.AIR) top--;
+            long t = System.nanoTime();
+            b.run(y, x, top + .06, z, TNT, 0, -1, 0, Blast.CRATER);
+            t = System.nanoTime() - t;
+            all += t;
+            worst = Math.max(worst, t);
+            for (int i = 0; i < b.size; i++) y.put.put(b.place[i], Stuff.AIR);
+            broken += b.size;
+        }
+        int deep = 0;
+        while (y.at(0, -deep - 1, 0) == Stuff.AIR) deep++;
+        System.out.printf("500 tnt: %.0f ms in all, worst %.1f ms, %d blocks, %d deep%n", all / 1e6, worst / 1e6, broken, deep);
     }
 }
