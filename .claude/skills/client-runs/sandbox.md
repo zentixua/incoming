@@ -42,6 +42,8 @@ list: `SandboxCommand`.
   (`ClientHooks.blast`): game look and sound without server crater/fire/debris, ground intact, repeatable. Height above
   grass gives an airborne point; `house <height> [half-width]` a roof impact with solid stone brick beneath; `house 0`
   removes it. Charge comes from the weapon spec (`BlastSource`); a B-2 bomb cannot detonate without the server.
+- `lab <scene> [cam]`: a scene of the libraries' lab (`LabScene.ALL`: `together`, `together-brick`, `blast-house`, `fire`, …) at a
+  new place, from the scene's own eye (`cam`: the sandbox camera): the libraries' look loop with hot swap, sound and the card.
 - `raid [count] [radius] [seconds-between] [weapon] [water]`: that many packets (default 16 Shaheds over 45 s within
   120 m), a frame inside many strikes' smoke; `water` uses the pond like `blast` (Grad water salvo, scene `grad-day`:
   `raid 12 15 1 rocket water`, `--cam '30 14 0 6'`). `SANDBOX shot` logs fps, layer GPU time

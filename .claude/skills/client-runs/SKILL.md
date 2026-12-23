@@ -12,6 +12,8 @@ client: `.claude/rules/rigs.md`. Reference files here: `sandbox.md` (sandbox com
 ## Which client
 - Look work: the dev client below (look skill, docs/dev-pipeline.md section 2).
 - Frames/WAV at exact effect seconds, before/after against `main` for the PR: the sandbox (`sandbox.md`).
+- A part (blast, destruction, fire, scene, matter in the game) or all at once: the same sandbox, `lab <scene>`; a new scene is one
+  entry of `LabScene.ALL` (`mod/effects/src/lab`).
 - A scripted scene on a real generated world, `SCENARIO` log lines: `tools/client_scenario.sh <scenario> [shaders]
   [dh] [voxy] [lss] [vista] [gpu]` (`scenarios.md`). Run it bare: Gradle writes the launch script, then the client goes
   into its own `laptop_job.sh --soft` unit. Start a second Gradle run in the same tree (GameTest) only after the

@@ -20,7 +20,8 @@ Who does what, imports, shared types and calls: `docs/design/modules.md`. The en
   group and goes into the nested engine of the scenario jar.
 - Incoming takes the libraries as class folders (`libraries` in `build.gradle`), so hot swap and the sandbox see their changes.
 - Runs without Incoming, on `mod/effects/src/lab`: `./gradlew runPartsTest` (dedicated server with GameTests: also catches server code that touches client classes; with `-PmcModsDir=run/ci-mods` Sable is in it too, else the tests of craft pass over), `runPartsClient`;
-  `tools/parts_shots.sh <scene> [seconds,…]` plays a `LabScene` in a flat world and photographs it (a part adds its scenes to `LabScene.ALL`). A run has a name of its own: an unqualified task runs in every project that has it.
+  Look loop of every part: the sandbox, `tools/sandbox.sh start`, then `shot <name> 'lab <scene>' --at 0.5,2` (a live client with hot swap, camera, sound; client-runs skill, `sandbox.md`).
+  Without Incoming, to see that a part lives alone: `tools/parts_shots.sh <scene> [seconds,…]` plays a `LabScene` in a flat world and photographs it (a part adds its scenes to `LabScene.ALL`). A run has a name of its own: an unqualified task runs in every project that has it.
 - What the parts cost together, by the real clock: `tools/parts_cost.sh <name> [scenes]` (`lab/client/Cost.java`, scenes `house`, `fires`, `raid` of `lab/Together.java`; Sodium,
   shader packs and Voxy by its variables). Numbers count only from the laptop's card; its first scene is the session's first blast, cold, so `blast` stands twice.
 - Unit tests of a part: `mod/effects/src/test`.
