@@ -85,7 +85,15 @@ public final class FireSmoke {
 
     /** What a fire gave in its last seconds before the client met it, s, and the part of them given with one strength, s (est.): older smoke has gone with the wind. */
     private static final double COLUMN = 60, COLUMN_PART = 5;
-    private boolean met;
+
+    /**
+     * The client has learned of the fire: one found burning has a column already, and all burn on till the next second is given. At once:
+     * the engine may be through a joiner's unseen past a moment later, and takes no old matter then.
+     */
+    private void met(double now) {
+        for (double s = Math.min(now - start, COLUMN); s > 1; s -= COLUMN_PART) smoke(burning == null ? 1 : burning.applyAsDouble(now - start - s), Math.min(COLUMN_PART, s), s);
+        smoke(burning == null ? 1 : burning.applyAsDouble(now - start), (PERIOD - clock % PERIOD) / 20.0, 0);
+    }
 
     /** {@code seconds} of the fire at the strength {@code share}, begun {@code ago} s ago, to the engine. */
     private void smoke(double share, double seconds, double ago) {
@@ -130,12 +138,6 @@ public final class FireSmoke {
         burning.addAll(POOLS);
         for (FireSmoke f : burning) {
             f.burn();
-            if (!f.met) {
-                f.met = true;
-                // a fire found burning has a column already
-                double age = Math.min(now - f.start - 1, COLUMN);
-                for (double s = age; s > 1; s -= COLUMN_PART) f.smoke(f.burning == null ? 1 : f.burning.applyAsDouble(now - f.start - s), Math.min(COLUMN_PART, s), s);
-            }
             f.smoke(f.blocks, 1, 0);
         }
     }
@@ -182,6 +184,7 @@ public final class FireSmoke {
         FireSmoke f = new FireSmoke(OIL, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 1, now - age);
         f.told = now;
         f.burn();
+        if (level != null) f.met(now);
         OIL_FIRES.put(key, f);
     }
 
@@ -231,6 +234,7 @@ public final class FireSmoke {
         f.burning = burn::share;
         f.burn = burn;
         f.burn();
+        if (level != null) f.met(now);
         POOLS.add(f);
         columns();
         return f;
