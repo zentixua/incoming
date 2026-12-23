@@ -133,7 +133,7 @@ public final class MatterLab {
     }
 
     void log(String s) {
-        MatterEngine e = engine; System.out.printf(Locale.ROOT, "%s t=%.2f bricks=%d %s soot=%.1f dust=%.1f coarse=%.1f heat=%.0f top=%.0f div=%.2f speed=%.0f height=%.1f%n", s, e.time(), e.bricksInUse(), Arrays.toString(e.bricksByLevel()), e.totals[0], e.totals[1], e.totals[2], e.totals[3], e.top, e.worstDivergence, e.topSpeed, e.height);
+        MatterEngine e = engine; System.out.printf(Locale.ROOT, "%s t=%.2f bricks=%d %s soot=%.1f dust=%.1f coarse=%.1f heat=%.0f top=%.0f div=%.2f speed=%.0f height=%.1f refused=%d%n", s, e.time(), e.bricksInUse(), Arrays.toString(e.bricksByLevel()), e.totals[0], e.totals[1], e.totals[2], e.totals[3], e.top, e.worstDivergence, e.topSpeed, e.height, e.grid.refused);
         int err = GL11C.glGetError(); if (err != 0) System.out.println("GL error " + Integer.toHexString(err));
     }
 

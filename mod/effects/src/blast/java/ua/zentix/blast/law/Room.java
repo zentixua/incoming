@@ -31,6 +31,8 @@ public final class Room {
 
     /** How far the gases spread before anything steers them, m for the cube root of the kilograms, and at least (est.). */
     private static final double SPREAD = .5, SPREAD_LEAST = 1.5;
+    /** How long the gases stay dense round a charge in the open, s for the cube root of the kilograms (est.: a fireball stops growing about then). */
+    private static final double STAY = .003;
     /** Ways they are followed. */
     private static final int WAYS = 48;
     private static final double[][] WAY = ways();
@@ -80,7 +82,7 @@ public final class Room {
         way.clear();
         if (hole.through > 0) for (int i = 0; i < hole.size; i++) if (!hole.crater[i]) way.add(key(hole.x[i], hole.y[i], hole.z[i]));
         LongArrayList from = new LongArrayList();
-        share = spread(x, sy == Charge.floor(y) ? y : sy + .05, z, kg, from) * (covered(sx, sy, sz) || hole.through <= 0 ? 1 : hole.through);
+        share = spread(x, sy == Charge.floor(y) ? y : sy + .05, z, kg, from) * (covered(sx, sy, sz) || hole.through <= 0 ? 1 : hole.through * opens(world, hole, kg));
         kg *= share;
         int most = (int) Math.min(LARGEST, kg / THINNEST);
         if (from.isEmpty() || most < 1) return;
@@ -102,15 +104,13 @@ public final class Room {
             }
             // gone before the pressure has evened out over the space: a porch, a bridge; between the two (est.) it holds a part
             double evens = Math.cbrt(volume) / OUT;
-            if (turn == 0) {
-                double held = Math.min(1, 4 * lasts / evens - 3);
-                if (held <= 0) {
-                    pressure = 0;
-                    return;
-                }
-                pressure *= held;
-                seconds = lasts;
+            double held = Math.min(1, 4 * lasts / evens - 3);
+            if (held <= 0) {
+                pressure = 0;
+                return;
             }
+            pressure *= held;
+            if (turn == 0) seconds = lasts;
             when += 2 * evens;
             double speeds = 0;
             LongArrayList broken = new LongArrayList();
@@ -145,30 +145,48 @@ public final class Room {
         }
     }
 
+    /** Part of the time the gases stay round the charge that the hole is open: boards fly off at once, a metre of stone when they have long gone. */
+    private static double opens(Cells world, Removals hole, double kg) {
+        double fast = 0, thick = 1;
+        for (int i = 0; i < hole.size; i++) {
+            double v = Math.sqrt(hole.vx[i] * hole.vx[i] + hole.vy[i] * hole.vy[i] + hole.vz[i] * hole.vz[i]);
+            if (hole.crater[i] || v <= fast) continue;
+            fast = v;
+            thick = Math.max(.05, world.at(hole.x[i], hole.y[i], hole.z[i]).thickness());
+        }
+        double x = fast * STAY * Math.cbrt(kg) / thick;
+        // it opens evenly, from nothing
+        return x < 1 ? x / 2 : 1 - .5 / x;
+    }
+
     /** Where the gases are before anything steers them: the share of the ways that end under a roof, and those places. */
     private double spread(double x, double y, double z, double kg, LongArrayList under) {
         double far = Math.max(SPREAD_LEAST, SPREAD * Math.cbrt(kg));
-        int n = 0;
+        int n = 0, into = 0, passed = 0, slant = 0;
         for (double[] w : WAY) {
             long last = key(Charge.floor(x), Charge.floor(y), Charge.floor(z));
+            boolean holed = false;
             for (double d = .25; d <= far; d += .25) {
                 long next = key(Charge.floor(x + w[0] * d), Charge.floor(y + w[1] * d), Charge.floor(z + w[2] * d));
                 if (next == last) continue;
                 if (at(next).solid() && !way.contains(next)) break;
                 last = next;
+                holed |= way.contains(last);
             }
+            if (way.contains(last)) {
+                slant++;
+                continue;
+            }
+            if (holed) passed++;
             if (!under.contains(last)) {
-                if (way.contains(last)) {
-                    // slantwise into the hole: it goes on through it
-                    n++;
-                    continue;
-                }
                 if (!covered(x(last), y(last), z(last))) continue;
                 under.add(last);
             }
             n++;
+            if (holed) into++;
         }
-        return under.isEmpty() ? 0 : n / (double) WAYS;
+        // slantwise into the hole: it goes on through it, to where the straight ways through it go
+        return under.isEmpty() ? 0 : (n + slant * (passed == 0 ? 1 : into / (double) passed)) / WAYS;
     }
 
     private static double[][] ways() {
