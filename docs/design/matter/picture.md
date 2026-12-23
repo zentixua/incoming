@@ -107,6 +107,8 @@ the roof, then held in; from inside, the burning pieces fall and go out: ![game]
   solution that was not shown yet: where preparing takes several frames each would else take the place of the last, and the smoke would stand still. Too late, the rest of a step comes in one frame.
   Sources are laws of their age and are asked ahead. What bursts while the solver is ahead gives at once what it owes, and is seen from the next pair on: in smoke that stands (steps of .1 s) at
   most .15 s after the flash and whole after .2 (computed). A solution that comes late leaves the last one going on with its velocity.
+- The frames of a step share its time on the card, not a list of shares: how the works compare depends on the card and the bricks, so the card stamps each work and `Costs` keeps its usual time
+  (`works=` in the log). The light of a solution comes in the last frame, after the works, and counts there. A work is not divided: a frame may have half a work more than its part.
 
 ## March, past, composite
 - What light meets in a cell (soot, dust, water by their colours and weights) is summed once a step into one volume (`look.csh`); a sample reads it

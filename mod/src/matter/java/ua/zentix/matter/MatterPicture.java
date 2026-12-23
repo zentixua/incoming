@@ -319,7 +319,7 @@ public final class MatterPicture {
         sun[0] = sunX; sun[1] = sunY; sun[2] = sunZ;
         pace[late] = turns.since(1); back = again == 0 && !Double.isNaN(from) ? pace[late ^ 1] : pace[late];
         if (e.total == 0) { turn = -1; this.lights[late] = 0; made.clear(); for (int i = 0; i <= NEAR; i++) squares[4 * (late * (NEAR + 1) + i) + 3] = 0; low[late] = new float[]{1e9f, 1e9f, 1e9f}; high[late] = new float[]{-1e9f, -1e9f, -1e9f}; return; }
-        MatterGl.mark(null);
+        MatterGl.mark(null); e.costs.begin(Costs.LIGHT);
         fires = List.copyOf(lights); int n = Math.min(lights.size(), 64); this.lights[late] = n + (lamps == null ? 0 : 1); ByteBuffer b = e.stream.room(16 + n * 32); b.putInt(n).putInt(0).putInt(0).putInt(0);
         for (Ball l : lights.subList(0, n)) for (float f : new float[]{l.x, l.y, l.z, l.radius, l.r, l.g, l.b, 0}) b.putFloat(f);
         e.stream.to(balls, 0, 0, 16 + n * 32);
@@ -335,7 +335,7 @@ public final class MatterPicture {
         int x = e.ax * NODES, y = e.ay * NODES, z = e.az * NODES;
         GL42C.glMemoryBarrier(GL42C.GL_TEXTURE_UPDATE_BARRIER_BIT);       // both were written as images
         for (int i = 0; i < 2; i++) GL43C.glCopyImageSubData(carried[i], GL12C.GL_TEXTURE_3D, 0, 0, 0, 0, spots[i], GL12C.GL_TEXTURE_3D, 0, 0, 0, late * z, x, y, z);
-        shadow();
+        shadow(); e.costs.end();
     }
 
     /** Bricks made since the last light. */

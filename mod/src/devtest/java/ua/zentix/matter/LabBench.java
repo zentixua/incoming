@@ -143,6 +143,10 @@ final class LabBench {
             worst.append(String.format(Locale.ROOT, "PLAY %s%s dear frame %d: %.2f =", name, v, i, each.get(i)));
             all.get(i).entrySet().stream().sorted((x, y) -> Double.compare(y.getValue(), x.getValue())).limit(9).forEach(p -> worst.append(String.format(Locale.ROOT, " %s %.2f", p.getKey(), p.getValue()))); worst.append('\n');
         }
+        // how even the frames are that share a step: the mean without the picture's passes, by frames since a solution was lit
+        double[] by = new double[4]; int[] of = new int[4]; int since = 3;
+        for (int i = 0; i < frames; i++) { since = all.get(i).containsKey("light") ? 0 : Math.min(since + 1, 3); double ms = each.get(i); for (String p : List.of("march", "front", "resolve", "composite")) ms -= all.get(i).getOrDefault(p, 0d); by[since] += ms; of[since]++; }
+        System.out.printf(Locale.ROOT, "PLAY %s%s step's part of the frame that lights a solution, 1st, 2nd and later after:", name, v); for (int i = 0; i < 4; i++) System.out.printf(Locale.ROOT, " %.2f", by[i] / Math.max(of[i], 1)); System.out.printf(" ms; works %s%n", e.costs);
         Collections.sort(each); double mean = each.stream().mapToDouble(Double::doubleValue).sum() / frames;
         System.out.printf(Locale.ROOT, "PLAY %s%s %s | a frame %.2f ms (picture %.2f, step and light %.2f) | half under %.2f, 95 of 100 under %.2f, worst %.2f | bricks %d | calls %.2f ms%n", name, v, move, mean, picture / frames, mean - picture / frames,
                 each.get(frames / 2), each.get(frames * 95 / 100), each.get(frames - 1), bricks / (frames + early), cpu / 1e6 / (frames + early));
