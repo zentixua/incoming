@@ -113,6 +113,8 @@ final class MultiplayerScenario {
             house(mc, "built");
             // at the middle of the house, so the front stands in the way wherever the round's own miss takes it
             cmd(mc, String.format(Locale.ROOT, "incoming salvo missile 1 0 at 26.5 %d %d", Y + 5, D / 2));
+            // a client on a CPU draws a frame in a second: the fall lasts long enough for one to leave in the middle of it
+            cmd(mc, "tick rate 8");
         }
         int pieces = DestructionClient.shown().pieces;
         // a slow client may get the whole fall between two of its frames: then only the blocks tell
@@ -123,8 +125,12 @@ final class MultiplayerScenario {
         }
         if (falling < 0 && pieces > 0) falling = 0;
         else if (falling >= 0) falling++;
+        if (attacker && falling == 300) cmd(mc, "tick rate 20");
         if (falling >= 0 && falling < 400 && falling % 20 == 0) Incoming.LOG.info("SCENARIO mp pieces {} at {} of the fall", pieces, falling);
-        if (!attacker && rejoins == 0 && falling == 30) leave(mc);
+        if (!attacker && rejoins == 0 && falling >= 0 && (pieces > 0 || falling == 200)) {
+            Incoming.LOG.info("SCENARIO mp left with {} pieces in the air", pieces);
+            leave(mc);
+        }
         if (falling == 1200) {
             house(mc, "after the fall");
             leave(mc);
@@ -133,7 +139,8 @@ final class MultiplayerScenario {
             house(mc, "entered anew");
             finish(mc, "done");
         }
-        if (t == 2200 && falling < 0) finish(mc, "no fall was seen");
+        if (alphaSeen < 0 && mc.getConnection().getPlayerInfo("Alpha") != null) alphaSeen = t;
+        if (alphaSeen >= 0 && t == alphaSeen + 2400 && falling < 0) finish(mc, "no fall was seen");
     }
 
     private static void build(Minecraft mc) {

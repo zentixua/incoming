@@ -115,6 +115,12 @@ for c in "$A" "$B"; do
 done
 [ "$A" = mp-a ] && exit 0
 # built once, then four times the same: both after the fall, both entered anew
-seen=$(grep -hE "SCENARIO mp house (after|entered)" "$RUN/$A/logs/latest.log" "$RUN/$B/logs/latest.log" | sed 's/.*: //')
+logs=("$RUN/$A/logs/latest.log" "$RUN/$B/logs/latest.log")
+seen=$(grep -hE "SCENARIO mp house (after|entered)" "${logs[@]}" | sed 's/.*: //' || true)
+built=$(grep -hoE "mp house built: [0-9]+" "${logs[@]}" | grep -oE '[0-9]+$' || true)
+left=$(echo "$seen" | head -1 | grep -oE '^[0-9]+' || true)
+# the hole of the missile alone is no fall: a section of the house has to be gone, and one client has to have left while it came down
+[ $((${built:-0} - ${left:-0})) -ge 400 ] || { echo "no section fell: ${built:-?} blocks before, ${left:-?} after" >&2; exit 1; }
+grep -qE "SCENARIO mp left with [1-9]" "${logs[1]}" || { echo "the second client did not leave in the middle of the fall" >&2; exit 1; }
 [ "$(echo "$seen" | wc -l)" = 4 ] && [ "$(echo "$seen" | sort -u | wc -l)" = 1 ] || { echo "the clients and the server do not have the same house" >&2; exit 1; }
 echo "the same house everywhere"
