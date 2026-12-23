@@ -1,7 +1,7 @@
 #!/bin/sh
 # Films a scene of the libraries' lab (mod/effects/src/lab, lab/Film.java) in the game on a virtual screen:
 #   tools/lab_film.sh <scene>   ->  mod/effects/run/film-<scene>/film/<scene>.mp4; log beside it
-# LAB_SIZE: of the picture (default 1280x720); without a graphics card a second of a big fall takes a minute or two.
+# LAB_DAY: time of day, ticks (default 2600). LAB_SIZE: of the picture (default 1280x720); without a graphics card a second of a big fall takes a minute or two.
 set -e
 cd "$(dirname "$0")/../mod"
 dir=effects/run/film-$1
