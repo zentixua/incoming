@@ -175,7 +175,7 @@ public final class SurfaceSupportGameTests {
             IncomingConfig.SERVER.fire.set(fire);
         });
         BlockPos top = h.absolutePos(new BlockPos(32, 11, 32));
-        List<List<BlockPos>> holes = new ArrayList<>();
+        List<List<BlockPos>> holes = new java.util.ArrayList<>();
         Runnable strike = () -> {
             for (BlockPos p : BlockPos.betweenClosed(top.offset(-6, -5, -6), top.offset(6, 0, 6))) level.setBlock(p, Blocks.DIRT.defaultBlockState(), Block.UPDATE_CLIENTS);
             Warheads.testDetonate(level, WeaponType.MISSILE, Vec3.atBottomCenterOf(top.above()), null, 0x415333L);
@@ -183,7 +183,7 @@ public final class SurfaceSupportGameTests {
         strike.run();
         h.succeedWhen(() -> {
             h.assertTrue(StrikeWorld.get(level).idle(), "impact unfinished");
-            List<BlockPos> gone = new ArrayList<>();
+            List<BlockPos> gone = new java.util.ArrayList<>();
             for (BlockPos p : BlockPos.betweenClosed(top.offset(-5, -4, -5), top.offset(5, 0, 5))) if (level.getBlockState(p).isAir()) gone.add(p.immutable());
             holes.add(gone);
             if (holes.size() == 1) {
