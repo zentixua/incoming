@@ -11,14 +11,14 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import ua.zentix.base.api.BlockFacts;
+import ua.zentix.base.api.Material;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.entity.BunkerBusterEntity;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.model.PulseIgnition;
-import ua.zentix.incoming.nuclear.world.BlockResponse;
 import ua.zentix.incoming.nuclear.world.Kindling;
 import ua.zentix.incoming.registry.ModDataMaps;
-import ua.zentix.incoming.registry.ModTags;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.warhead.BreachModel;
 import ua.zentix.incoming.warhead.FuelProbe;
@@ -76,27 +76,18 @@ public final class PackExampleGameTests {
     }
 
     /**
-     * Sheet metal as a light structure ({@link PackExamples#BLOCK_CLASS}, an iron block standing in): its hardness puts it
-     * at 12 psi; tagged {@code incoming:nuke_light} its threshold is 4 psi within the ±15 % spread, as both the nuclear
-     * front ({@link BlockResponse#breaksAt(double, int)}, for a one-block element) and a conventional wave with a long
-     * impulse read it. The before step fills the response cache at 12 psi: the reload must clear it.
+     * Sheet metal by its material ({@link PackExamples#MATERIAL}, packed mud standing in): the waves, the holding up and the rubble
+     * of every blast read it from the entry. The step before fills the cache of facts: the reload must clear it.
      */
     @GameTest(template = "range", batch = "pack_block_class")
-    public static void lightStructureTag(GameTestHelper h) {
-        BlockState block = Blocks.IRON_BLOCK.defaultBlockState();
-        DataPackFixture.run(h, "incoming_test_block_class", Map.of("data/incoming/tags/block/nuke_light.json",
-                        PackExamples.BLOCK_CLASS.replace(PackExamples.SHEET_METAL, "minecraft:iron_block")),
-                () -> h.assertTrue(BlockResponse.of(block).thresholdPsi() == 12f, "iron block before the pack: " + BlockResponse.of(block)),
-                () -> {
-                    BlockResponse r = BlockResponse.of(block);
-                    h.assertTrue(block.is(ModTags.NUKE_LIGHT) && r.thresholdPsi() == 4f && r.kind() == BlockResponse.Kind.BREAK, "tagged: " + r);
-                    for (int seed = 0; seed < 4096; seed++) {
-                        h.assertTrue(r.breaksAt(4 * BlockResponse.JITTER_MAX + 0.01, seed), "holds above 4.6 psi, seed " + seed);
-                        h.assertFalse(r.breaksAt(4 * BlockResponse.JITTER_MIN - 0.01, seed), "breaks below 3.4 psi, seed " + seed);
-                        h.assertTrue(r.breaksAt(4 * BlockResponse.JITTER_MAX + 0.01, 1e6, seed), "conventional wave: holds above 4.6 psi");
-                    }
-                },
-                () -> h.assertTrue(BlockResponse.of(block).thresholdPsi() == 12f, "class left after the pack: " + BlockResponse.of(block)));
+    public static void materialEntry(GameTestHelper h) {
+        BlockState block = Blocks.PACKED_MUD.defaultBlockState();
+        Material own = BlockFacts.of(block).material();
+        DataPackFixture.run(h, "incoming_test_block_class", Map.of("data/zentix_effects/data_maps/block/facts.json",
+                        PackExamples.MATERIAL.replace(PackExamples.SHEET_METAL, "minecraft:packed_mud")),
+                () -> h.assertTrue(own != Material.METAL, "packed mud is metal before the pack"),
+                () -> h.assertTrue(BlockFacts.of(block).material() == Material.METAL, "entry as loaded: " + BlockFacts.of(block)),
+                () -> h.assertTrue(BlockFacts.of(block).material() == own, "material left after the pack: " + BlockFacts.of(block)));
     }
 
     /**
