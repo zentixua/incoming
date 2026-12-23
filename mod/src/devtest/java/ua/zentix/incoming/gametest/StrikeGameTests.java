@@ -2908,7 +2908,7 @@ public final class StrikeGameTests {
             // Then the count, then the shelf, later. Sand and gravel only slump; the area is still open (until the end
             // of the detonation + GRACE) and nothing is falling: a falling block whose place the slumping has already
             // taken would be counted twice.
-            if (loose[0] >= 0 || h.getTick() < 120 || !StrikeWorld.get(level).impacts().isEmpty()
+            if (loose[0] >= 0 || h.getTick() < 120 || !StrikeWorld.get(level).idle()
                     || !level.getEntitiesOfClass(DebrisEntity.class, column, d -> !d.lying()).isEmpty()
                     || !level.getEntitiesOfClass(FallingBlockEntity.class, box).isEmpty()) return;
             loose[0] = looseCount(level, box);
@@ -2927,32 +2927,27 @@ public final class StrikeGameTests {
     }
 
     /**
-     * Three detonations in sand on the strip, 88 blocks apart (the blast areas do not overlap) and in one tick, like a
-     * salvo with a large spread: live falling blocks across all of them — no more than {@link CraterFalls#TOTAL_CAP},
-     * although each area would let out its own {@link CraterFalls#LIVE_CAP}, and more than one area limit at once
-     * (falling at several craters).
+     * Three rockets on sand on the strip, 88 blocks apart (the blast areas do not overlap). When they have gone off, while their areas are
+     * still open, shelves with stacks of sand beside them are taken away in one tick, like a salvo with a large spread: live falling blocks
+     * across all of them are no more than {@link CraterFalls#TOTAL_CAP}, although each area would let out its own
+     * {@link CraterFalls#LIVE_CAP}, and more than one area limit at once.
      */
     @GameTest(template = "runway", timeoutTicks = 400, batch = "crater_falls_salvo", skyAccess = true)
     public static void craterFallsShareWorldCap(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        int[] centres = {40, 128, 216};
-        List<Vec3> charges = new ArrayList<>();
-        for (int z : centres) {
-            // Charge under the sand deeper than the breakthrough (scaled depth ~1.3): the cavity reaches the sand,
-            // which pours into it until the cavity is filled — at three craters at once.
-            BlockPos lo = new BlockPos(4, 1, z - 12), hi = new BlockPos(27, 27, z + 12);
-            sandBed(h, lo, hi, 13);
-            Vec3 charge = Vec3.atCenterOf(h.absolutePos(new BlockPos(16, 10, z)));
-            generateNow(level, new ChunkPos(BlockPos.containing(charge)), 4);
-            charges.add(charge);
+        List<BlockPos> shelves = new ArrayList<>();
+        for (int z : new int[]{40, 128, 216}) {
+            sandBed(h, new BlockPos(4, 1, z - 12), new BlockPos(27, 14, z + 12), 8);
+            for (BlockPos p : BlockPos.betweenClosed(new BlockPos(12, 24, z + 1), new BlockPos(17, 24, z + 6))) {
+                shelves.add(h.absolutePos(p));
+                level.setBlock(h.absolutePos(p), Blocks.STONE_BRICKS.defaultBlockState(), Block.UPDATE_CLIENTS);
+                for (int up = 1; up <= 6; up++) level.setBlock(h.absolutePos(p.above(up)), Blocks.SAND.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+            Vec3 at = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(16, 15, z)));
+            generateNow(level, new ChunkPos(BlockPos.containing(at)), 3);
+            Warheads.testDetonate(level, WeaponType.ROCKET, at, null, z);
         }
-        // The impact-strip clock is a counting one: the work of the three detonations (cavities, fractures, collapse
-        // pipes) is split by ticks the same way on any machine; on a busy machine by wall-clock time the craters
-        // slumped in turn, not at once.
-        net.minecraft.server.MinecraftServer server = level.getServer();
-        ua.zentix.incoming.work.WorkScheduler.useImpactClock(server, ua.zentix.base.api.WorkClock.counting(1_000_000L));
-        afterTest(h, () -> ua.zentix.incoming.work.WorkScheduler.useImpactClock(server, ua.zentix.incoming.work.WorkScheduler.newImpactClock()));
-        for (Vec3 c : charges) Warheads.bunker(level, c, c.add(0, 14, 0), null, null);
+        boolean[] dropped = {false};
         // Only its own strip: the pads of neighboring batches are 5 blocks away, and their falling blocks (after a
         // batch, the neighbors' chunks do not tick — a block hangs) are not about this check
         AABB box = new AABB(Vec3.atLowerCornerOf(h.absolutePos(new BlockPos(0, 1, 0))),
@@ -2960,6 +2955,10 @@ public final class StrikeGameTests {
         long settledBefore = CraterFalls.get(level).settled();
         int[] max = {0};
         h.onEachTick(() -> {
+            if (!dropped[0] && h.getTick() > 5 && StrikeWorld.get(level).idle()) {
+                dropped[0] = true;
+                for (BlockPos p : shelves) level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            }
             int live = level.getEntitiesOfClass(FallingBlockEntity.class, box).size();
             max[0] = Math.max(max[0], live);
             h.assertTrue(live <= CraterFalls.TOTAL_CAP, "live falling blocks " + live + " more than the total limit " + CraterFalls.TOTAL_CAP);

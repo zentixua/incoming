@@ -615,7 +615,7 @@ public final class WorkGameTests {
      * Mod explosions use drop decay ({@code DESTROY_WITH_DECAY}, like a creeper): a removed block drops with probability
      * 1/power, unaffected by {@code tntExplosionDropDecay} (disabled by default). Without decay, everything removed
      * drops: after salvos of 30, thousands of items occupy two thirds of the server thread while ticking.
-     * A 15×8×15 dirt box with a power-16 explosion inside; count removed blocks across the whole blast box, including platform floor.
+     * A 15×8×15 box of planks with a ton of TNT inside; count removed blocks across the whole blast box, including platform floor.
      */
     @GameTest(template = "range", timeoutTicks = 300, batch = "work_drop_decay", skyAccess = true)
     public static void blastDropsDecay(GameTestHelper h) {
@@ -625,7 +625,7 @@ public final class WorkGameTests {
         rule.set(false, level.getServer());
         StrikeGameTests.afterTest(h, () -> rule.set(was, level.getServer()));
         for (BlockPos p : BlockPos.betweenClosed(CENTER.offset(-7, 1, -7), CENTER.offset(7, 8, 7))) {
-            level.setBlock(h.absolutePos(p), Blocks.DIRT.defaultBlockState(), Block.UPDATE_CLIENTS);
+            level.setBlock(h.absolutePos(p), Blocks.OAK_PLANKS.defaultBlockState(), Block.UPDATE_CLIENTS);
         }
         BlockPos lo = h.absolutePos(CENTER.offset(-24, -11, -24)), hi = h.absolutePos(CENTER.offset(24, 24, 24));
         int before = solid(level, lo, hi);
@@ -637,11 +637,10 @@ public final class WorkGameTests {
             for (ItemEntity e : level.getEntitiesOfClass(ItemEntity.class, new AABB(Vec3.atLowerCornerOf(lo), Vec3.atLowerCornerOf(hi.offset(1, 1, 1))).inflate(8))) {
                 items += e.getItem().getCount();
             }
-            if (!logged[0]) Incoming.LOG.info("BLASTDROPS power-16 explosion: {} blocks removed, {} items dropped", removed, items);
+            if (!logged[0]) Incoming.LOG.info("BLASTDROPS a ton of TNT: {} blocks removed, {} items dropped", removed, items);
             logged[0] = true;
             h.assertTrue(removed >= 1000, "explosion removed too few: " + removed);
             h.assertTrue(items > 0, "nothing dropped: decay is not drop cancellation");
-            // 1/16 is about 6 %; with spread margin, no more than a sixth
             h.assertTrue(items * 6 <= removed, "dropped " + items + " items for " + removed + " removed blocks");
         });
     }
@@ -747,11 +746,11 @@ public final class WorkGameTests {
                 .thenExecute(() -> {
                     for (int i = 0; i < 5; i++) {
                         double a = i * Math.PI * 2 / 5;
-                        Charge.at(level, c.add(Math.cos(a) * 14, 0, Math.sin(a) * 14), WeaponType.DRONE.spec().charge());
+                        Warheads.testDetonate(level, WeaponType.DRONE, c.add(Math.cos(a) * 14, 0, Math.sin(a) * 14), null, i);
                     }
-                    Charge.at(level, c, WeaponType.MISSILE.spec().charge());
+                    Warheads.testDetonate(level, WeaponType.MISSILE, c, null, 5);
                 })
-                .thenWaitUntil(() -> h.assertTrue(StrikeWorld.get(level).impacts().isEmpty(), "impact queue not empty"))
+                .thenWaitUntil(() -> h.assertTrue(StrikeWorld.get(level).idle(), "strikes unfinished"))
                 .thenExecute(() -> {
                     h.assertTrue(over.isEmpty(), "over budget: " + over);
                     h.assertTrue(shared[0] > 0, "salvo and blackout never ran in the same tick");
