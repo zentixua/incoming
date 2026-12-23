@@ -488,6 +488,7 @@ public final class OpenAir {
 
     /** Saved only for secondary views; swapping leaves the primary draw path and operation order unchanged. */
     public static final class ViewState {
+        private final MovingLight.Box moving = new MovingLight.Box();
         private int texture = -1;
         private ByteBuffer section;
         private byte[] mirror;
@@ -508,6 +509,7 @@ public final class OpenAir {
         }
 
         public void swap() {
+            moving.swap();
             int oldtexture = OpenAir.texture;
             OpenAir.texture = texture;
             texture = oldtexture;

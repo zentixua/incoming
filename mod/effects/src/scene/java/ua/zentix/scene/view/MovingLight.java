@@ -32,6 +32,18 @@ public final class MovingLight {
 
     private MovingLight() {}
 
+    /** The box in another view's texture, for {@link OpenAir.ViewState}. */
+    static final class Box {
+        private int x, y, z;
+        private boolean had;
+
+        void swap() {
+            int ox = bx, oy = by, oz = bz; boolean was = MovingLight.had;
+            bx = x; by = y; bz = z; MovingLight.had = had;
+            x = ox; y = oy; z = oz; had = was;
+        }
+    }
+
     /** Whether a moving light is in the texture this frame. */
     static boolean lit() {
         return had;
