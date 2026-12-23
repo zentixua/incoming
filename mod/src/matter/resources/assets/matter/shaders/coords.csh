@@ -70,7 +70,10 @@ void main() {
     b = bi; p = c; v = velAt(U, bi, p) * DT; v = velAt(U, bi, p - .5 * v / h) * DT; p -= clamp(v / h, -14., 14.);
     // presentation: a lump goes with the gas as far as it lives through it, and with the large motion for the rest: fast shear drew it out into strokes
     float torn = sqrt(dot(d[0], d[0]) + dot(d[1], d[1]) + dot(d[2], d[2])); vec3 go = mix(bulk, v, min(1., TEAR / max(torn, 1e-3))), pg = c - clamp(go / h, -14., 14.); int bg = bi;
-    if (locate(bg, pg)) { vec3 t = nodeAt(bg, pg); r0 = textureLod(C0, t, 0.); r1 = textureLod(C1, t, 0.); }
+    if (locate(bg, pg)) {
+        // presentation: from four places a cell away, their mean: neighbours even out, so a lump goes where its gas goes and is not drawn out into a stroke
+        for (int i = 0; i < 4; i++) { vec3 t = nodeAt(bg, pg + vec3(i < 2 ? 1. : -1., (i & 1) == 0 ? 1. : -1., i == 0 || i == 3 ? 1. : -1.)); r0 += .25 * textureLod(C0, t, 0.); r1 += .25 * textureLod(C1, t, 0.); }
+    }
     bool there = locate(b, p); v = go;
     r0.xyz = floor(n) != floor(past) ? begun(past, r2.xyz) : r0.xyz - v;
     r1.xyz = floor(n + .5) != floor(past + .5) ? begun(past + 6.5, r2.xyz) : r1.xyz - v;

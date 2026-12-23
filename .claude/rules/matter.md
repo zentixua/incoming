@@ -71,12 +71,13 @@ The engine is a product of its own inside this repository; Incoming is its first
 - Every upload and reading of the pass goes through `MatterStream` (mapped memory, copies made by the card, fences asked without waiting): `glGetBufferSubData` may
   wait for all queued frames even after its fence, for the driver's own copy queues last. `MatterWaitsTest` counts such calls. How long the render thread is in
   each part: `-Dmatter.calls=true` (lines `[matter] CALLS`, a frame over 8 ms at once), and what each pass costs the card in the game: `-Dmatter.passes=true` (lines `[matter] PASSES`, no waiting), in the lab the line `CALLS` of `bench … busy=N`.
+- Whether matter is lost or made: `StrikeLab sums` (a raid's soot given, summed by the card and read back whole; `hills=`, `sway=`).
 
 ## Picture
 - `march.csh` runs its loop for every pixel in every scene: a value kept through it costs registers, so all rays, whether it is used or not (the night's
   colours alone took 128 to 144 on AMD's compiler and every scene paid). What only some frames need is a program of its own (`NIGHT`).
 - Strokes, hair or combs in the detail: gas keeps its volume, so the map from a place to its carried coordinate must have determinant about 1. Under 0.5 it is a seam,
-  neighbours begun from different seeds and smeared (`coords.csh`: `begun`, `KEPT`); 1 but long and thin is shear (`TEAR`). `StrikeLab view … detail=0` tells the detail from the matter.
+  neighbours begun from different seeds and smeared (`coords.csh`: `begun`, `KEPT`); 1 but long and thin is shear (`TEAR`, and neighbours evened out at each step: 2 : 1 already reads as rows close by). `StrikeLab view … detail=0` tells the detail from the matter.
 - Matter is lit by `Daylight` (sun and sky parted by the air), never by the frame's sky colour; dust albedos come from `Dust.red`/`blue`, never from
   `fx.smoke.Matter.r`/`b`, which are screen colours. Either mistake turns clouds violet.
 - Whatever draws after the engine at a distance asks it how much matter is in front (`matter_front.glsl`, `Matter.seen`, `MatterPass.bindFront`).

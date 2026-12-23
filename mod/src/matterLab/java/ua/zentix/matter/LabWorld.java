@@ -21,8 +21,12 @@ final class LabWorld implements MatterBlocks {
             if (x >= x0 && x < x0 + nx && y >= floor && y < floor + ny && z >= z0 && z < z0 + nz) block[x - x0 + nx * (z - z0 + nz * (y - floor))] = (byte) kind;
     }
 
+    /** Instead of the box: ground as high as this says, its cells made from it as the game makes them from the height map ({@link GameBlocks}). */
+    java.util.function.@org.jetbrains.annotations.Nullable IntBinaryOperator hills;
+
     @Override
     public boolean full(int x, int y, int z) {
+        if (hills != null) return y < hills.applyAsInt(x, z);
         if (x < x0 || x >= x0 + nx || y < floor || y >= floor + ny || z < z0 || z >= z0 + nz) return y < 0;
         return block[x - x0 + nx * (z - z0 + nz * (y - floor))] != 0;
     }
@@ -45,7 +49,7 @@ final class LabWorld implements MatterBlocks {
     Dust ground = Dust.EARTH;
 
     @Override
-    public float height(float x, float z) { int y = floor + ny; while (y > floor && !full((int) Math.floor(x), y - 1, (int) Math.floor(z))) y--; return y; }
+    public float height(float x, float z) { if (hills != null) return hills.applyAsInt((int) Math.floor(x), (int) Math.floor(z)); int y = floor + ny; while (y > floor && !full((int) Math.floor(x), y - 1, (int) Math.floor(z))) y--; return y; }
 
     @Override
     public Dust kind(float x, float z) {
@@ -59,5 +63,5 @@ final class LabWorld implements MatterBlocks {
     private final ua.zentix.matter.blocks.LabCells cells = new ua.zentix.matter.blocks.LabCells(this::full);
 
     @Override
-    public boolean fill(int level, int bx, int by, int bz, ByteBuffer out) { out.put(0, cells.brick(level, bx, by, bz)); return true; }
+    public boolean fill(int level, int bx, int by, int bz, ByteBuffer out) { if (hills != null) { GameBlocks.estimate(level, bx, by, bz, hills, null, out); return true; } out.put(0, cells.brick(level, bx, by, bz)); return true; }
 }
