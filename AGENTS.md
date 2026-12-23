@@ -192,7 +192,7 @@ mod jar.
   `fallout.md`; `nuclear-world.md` (ruins, zone behind the wave, player chunk delivery); `nuclear-settle.md` (ruin
   settling); `grid.md` (blackout, lamps, chunk light).
 - `libraries.md` (the libraries' projects, jars and runs); `destruction.md` (what breaks, falls and lies: laws, running fall, pieces);
-  `fire.md` (fires: the law of burning blocks).
+  `blast.md` (explosions: laws, takeover of ordinary ones, look and sound); `fire.md` (fires: the law of burning blocks).
 - `settings.md` (settings kinds, map scale); `server-chunks.md` (chunks, tickets, world exit, entities, ground);
   `sable.md`; `dh.md` (Distant Horizons/LSS terrain, distant LODs); `voxy.md` (Voxy via Roxy).
 - `client.md` (client ticks, heightmaps, Iris, camera); `client-fx.md` (particles, effects layer, light); `client-views.md`

@@ -20,5 +20,5 @@ maxFps:260
 enableVsync:false
 bobView:false
 O
-LAB_FILM=$1 LAB_DIR=run/film-$1 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 ${LAB_SIZE:-1280x720}x24" ./gradlew runPartsClient > "$dir/log.txt" 2>&1 || true
+LAB_FILM=$1 LAB_DIR=run/film-$1 LIBGL_ALWAYS_SOFTWARE=1 INCOMING_MATTER_BRICKS=${INCOMING_MATTER_BRICKS:-192} xvfb-run -a -s "-screen 0 ${LAB_SIZE:-1280x720}x24" ./gradlew runPartsClient > "$dir/log.txt" 2>&1 || true
 grep -E 'FILM|Exception|ERROR' "$dir/log.txt" | tail -20

@@ -1,9 +1,12 @@
 package ua.zentix.lab.client;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.concurrent.Semaphore;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -27,8 +30,10 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import ua.zentix.base.Base;
 import ua.zentix.lab.LabScene;
 
@@ -43,6 +48,11 @@ public final class Stage {
 
     private final LabScene scene;
     private final String[] shots = System.getProperty("zentix.lab.shots", "1,4").split(",");
+    /** From the start on the game goes by the pictures, not by the clock: a frame is a tick. So a scene on the CPU, a second a frame, is the same scene. */
+    private final Semaphore go = new Semaphore(0), done = new Semaphore(0);
+    private volatile boolean paced;
+    private long clock;
+    private int frame, told;
     private boolean opened;
     private int ticks, began = -1, taken;
 
@@ -55,6 +65,14 @@ public final class Stage {
         }
         NeoForge.EVENT_BUS.addListener(this::open);
         NeoForge.EVENT_BUS.addListener(this::tick);
+        NeoForge.EVENT_BUS.addListener((RenderFrameEvent.Pre e) -> pace());
+        NeoForge.EVENT_BUS.addListener((RenderFrameEvent.Post e) -> shown());
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Pre e) -> {
+            if (paced) go.acquireUninterruptibly();
+        });
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> {
+            if (paced) done.release();
+        });
     }
 
     private void open(ScreenEvent.Init.Post e) {
@@ -85,25 +103,41 @@ public final class Stage {
             });
         }
         look(mc);
-        if (began < 0 && ticks > 60 && mc.levelRenderer.hasRenderedAllSections()) {
-            began = ticks;
-            mc.getSingleplayerServer().execute(() -> scene.start(world, O));
+        if (began >= 0 || ticks <= 60 || !mc.levelRenderer.hasRenderedAllSections()) return;
+        began = ticks;
+        clock = Util.getNanos();
+        Util.timeSource = () -> clock;
+        paced = true;
+    }
+
+    private void pace() {
+        if (!paced) return;
+        clock += 50_000_000;
+        while (told <= frame) {
+            if (told++ == 0) Minecraft.getInstance().getSingleplayerServer().execute(() -> scene.start(Minecraft.getInstance().getSingleplayerServer().overworld(), O));
+            go.release();
+            done.acquireUninterruptibly();
         }
-        if (began < 0 || ticks - began < Double.parseDouble(shots[taken]) * 20) return;
-        try (var picture = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
-            File out = new File(String.format(Locale.ROOT, "shots/%s-%05.1f.png", System.getProperty("zentix.lab.scene"), Double.parseDouble(shots[taken])));
+    }
+
+    private void shown() {
+        if (!paced) return;
+        double now = frame++ / 20.;
+        Minecraft mc = Minecraft.getInstance();
+        if (taken < shots.length && now >= Double.parseDouble(shots[taken])) {
+            File out = new File(String.format(Locale.ROOT, "shots/%s-%05.1f.png", System.getProperty("zentix.lab.scene"), Double.parseDouble(shots[taken++])));
             out.getParentFile().mkdirs();
-            picture.writeToFile(out);
+            try (var picture = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
+                picture.writeToFile(out);
+            } catch (IOException x) {
+                throw new UncheckedIOException(x);
+            }
             System.out.println("LAB shot " + out.getAbsolutePath());
-        } catch (java.io.IOException x) {
-            throw new java.io.UncheckedIOException(x);
         }
-        if (++taken == shots.length) {
-            System.out.println("LAB done");
-            taken = 0;
-            began = Integer.MAX_VALUE;
-            Util.ioPool().execute(() -> Runtime.getRuntime().halt(0));
-        }
+        if (taken < shots.length) return;
+        System.out.println("LAB done");
+        System.out.flush();
+        Runtime.getRuntime().halt(0);
     }
 
     private void look(Minecraft mc) {
