@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.sound;
 
+import ua.zentix.base.api.SiteAir;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 import ua.zentix.scene.sound.Loudness;
@@ -18,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CraterFireTest {
     private static CloudModel model(WeaponType weapon) {
-        return new CloudModel(BlastSource.of(weapon, false), CloudModel.Air.STANDARD);
+        return new CloudModel(BlastSource.of(weapon, false), SiteAir.STANDARD);
     }
 
     @Test
@@ -144,7 +145,7 @@ class CraterFireTest {
     @Test
     void noFuelOrWaterMeansNoFireSound() {
         CloudModel dry = model(WeaponType.ROCKET);
-        CloudModel water = new CloudModel(BlastSource.of(WeaponType.DRONE, false), CloudModel.Air.STANDARD, true);
+        CloudModel water = new CloudModel(BlastSource.of(WeaponType.DRONE, false), SiteAir.STANDARD, true);
         for (CloudModel m : new CloudModel[]{dry, water}) {
             assertEquals(0, CraterFire.heat(ua.zentix.incoming.client.fx.FuelBurn.at(m.pool, net.minecraft.core.BlockPos.ZERO), 1, 0));
             assertEquals(0, CraterFire.heat(ua.zentix.incoming.client.fx.FuelBurn.at(m.pool, net.minecraft.core.BlockPos.ZERO), 30, 0));

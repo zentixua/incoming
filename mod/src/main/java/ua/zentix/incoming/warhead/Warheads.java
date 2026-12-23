@@ -34,7 +34,7 @@ import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.model.FuelPool;
 import ua.zentix.incoming.nuclear.model.BlastModel;
 import ua.zentix.incoming.nuclear.model.CraterModel;
-import ua.zentix.incoming.nuclear.model.FuelFireball;
+import ua.zentix.blast.law.FuelBall;
 import ua.zentix.incoming.nuclear.model.GroundShock;
 import ua.zentix.incoming.nuclear.model.HearingModel;
 import ua.zentix.incoming.registry.ModDamageTypes;
@@ -360,7 +360,7 @@ public final class Warheads {
      */
     static double chargeReach(double tntKg, double fuelKg) {
         double crater = 2 * CraterModel.chargeRadius(tntKg, CraterModel.Soil.WET) + 1;
-        return Math.max(breakReach(tntKg), Math.max(crater, FuelFireball.diameter(FuelFireball.ballKg(fuelKg)) / 2)) + EDGE;
+        return Math.max(breakReach(tntKg), Math.max(crater, FuelBall.diameter(FuelBall.ballKg(fuelKg)) / 2)) + EDGE;
     }
 
     /**

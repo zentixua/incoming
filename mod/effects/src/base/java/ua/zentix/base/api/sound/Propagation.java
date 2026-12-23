@@ -9,7 +9,7 @@ package ua.zentix.base.api.sound;
  * (upward refraction).</li>
  * <li>Ground is meadow ({@link #MEADOW}, G = 1: grass, forest, farmland — most of Minecraft); source, receiver and middle
  * regions use height-dependent formulas a′–d′ of table 3.</li>
- * <li>Daytime shadow zone uses the distant-blast law ({@code client.sound.Outdoor}): rays touch ground at
+ * <li>Daytime shadow zone uses the distant-blast law ({@link Outdoor}): rays touch ground at
  * r = √(2R)·(√hs + √hr), reaching 10 dB depth at 63 Hz and 20 dB from 2 kHz at 4r (even octave interpolation).</li>
  * <li>Audible while ear sound exceeds background in at least one octave ({@link #margin}): noise masks only within its
  * band (Fletcher critical bands, 1940; narrower than octaves above 500 Hz, so octave threshold is conservative), making

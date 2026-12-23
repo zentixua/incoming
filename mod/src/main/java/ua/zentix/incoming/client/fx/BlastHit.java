@@ -1,5 +1,8 @@
 package ua.zentix.incoming.client.fx;
 
+import ua.zentix.base.api.sound.Exposure;
+import ua.zentix.base.api.sound.Outdoor;
+import ua.zentix.base.api.Sightline;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -7,10 +10,8 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.far.FarTerrain;
-import ua.zentix.incoming.client.far.Sightline;
 import ua.zentix.incoming.client.nuclear.Deafness;
-import ua.zentix.incoming.client.sound.BlastSounds;
-import ua.zentix.incoming.client.sound.Outdoor;
+import ua.zentix.blast.client.BlastSound;
 import ua.zentix.scene.sound.SoundFilters;
 import ua.zentix.incoming.nuclear.model.BlastModel;
 import ua.zentix.incoming.nuclear.model.BodySway;
@@ -22,7 +23,7 @@ import java.util.Locale;
 
 /**
  * Conventional blast front at the player's body — the same laws as the nuclear wave ({@code NukeSounds.Schedule.hit}): hearing by
- * wave energy at the ear ({@link HearingModel#exposure(double, double)}: a conventional blast phase lasts milliseconds,
+ * wave energy at the ear ({@link ua.zentix.base.api.sound.Exposure#of(double, double)}: a conventional blast phase lasts milliseconds,
  * the entire wave is audible), and body impulse ({@link CameraShake#sway}: diffraction loading and wind behind the front over the positive phase,
  * {@code BodySway}) — with the head on the neck: the camera sways with the head as well as body lean. Pressure and phase are Kinney–Graham ({@link BlastModel}) at the body, rather than the camera: the projectile camera orbits
  * the blast, the player stands aside.
@@ -45,7 +46,7 @@ public final class BlastHit {
         double d = Math.max(0.5, body.distanceTo(pos));
         ShockAtBody shock = ShockAtBody.chemical(s.chargeKg(), s.surface(), d);
         double pa = shock.pressurePa(), tPlus = shock.positiveSeconds();
-        double exposure = HearingModel.exposure(pa, tPlus);
+        double exposure = Exposure.of(pa, tPlus);
         if (IncomingConfig.CLIENT.nukeTinnitus.get()) hurtEars(pos, ground, body, d, pa, tPlus, seed);
         // camera tremor at impact — presentation, by wave pressure and impulse at the body (also when riding or swimming: the hit is felt)
         double tremor = CameraShake.tremor(pa, shock.impulsePaSeconds(), late, seed);
@@ -88,12 +89,12 @@ public final class BlastHit {
         double lost = 0, highs = 1;
         if (level != null) {
             double z = Sightline.trace(FarTerrain.of(level), pos.x, pos.y + 1, pos.z, body.x, body.y, body.z).pathDifference();
-            Outdoor.Path path = BlastSounds.path(d, z, 1, ground.porosity);
+            Outdoor.Path path = BlastSound.way(d, z, 1, ground.porosity);
             if (path != null) {
                 lost = Outdoor.pressureLoss(path);
                 highs = Outdoor.pressureHighs(path);
             }
         }
-        Deafness.blast(HearingModel.exposure(pa, tPlus) - lost + 20 * Math.log10(Math.max(1e-3, highs)), pa / 1000 * Math.pow(10, -lost / 20), seed);
+        Deafness.blast(Exposure.of(pa, tPlus) - lost + 20 * Math.log10(Math.max(1e-3, highs)), pa / 1000 * Math.pow(10, -lost / 20), seed);
     }
 }

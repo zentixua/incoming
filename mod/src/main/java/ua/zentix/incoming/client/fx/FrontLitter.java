@@ -23,8 +23,8 @@ import ua.zentix.incoming.nuclear.model.ChemicalFront;
  * its terminal fall speed and lands half a metre away (laws below; tuft lift enhanced as presentation). Detachment sites —
  * dust detachment law ({@link BlastLitter#tearsCover}: u* behind the front above the turf threshold); launch speed —
  * foliage tuft drag under phase wind ({@link BlastLitter#kick}); timing — front arrival at the site
- * ({@link ChemicalFront}). Dust belongs to the matter engine ({@code matter.source.GroundWave}), not here: off bare soil, sand and snow, and the soil
- * the torn turf frees ({@code matter.source.Ground.TORN}).
+ * ({@link ChemicalFront}). Dust belongs to the matter engine ({@code LandBlast.wave} of the explosions library), not here: off bare soil, sand and snow, and the soil
+ * the torn turf frees.
  * <p>
  * Pieces are {@link Fragments} (leaf with block texture and colour: grass green, foliage from its tree), launching at the
  * imparted velocity into still air (phase lasts milliseconds, less than a tick), then gliding down. Count is a visual sample

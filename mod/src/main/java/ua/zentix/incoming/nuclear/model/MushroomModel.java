@@ -1,5 +1,6 @@
 package ua.zentix.incoming.nuclear.model;
 
+import ua.zentix.base.api.BlackBody;
 /**
  * Volume mushroom (DESIGN-nuke, steps M1, M2): fireball and cap shape, dome, stem and skirt, their matter and temperature over
  * time. Meters, seconds, kilotons; heights above ground beneath epicenter. Cap is the fireball itself ({@link FireballModel}:

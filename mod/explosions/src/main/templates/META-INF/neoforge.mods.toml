@@ -11,6 +11,9 @@ authors = "${mod_authors}"
 displayURL = "${mod_url}"
 description = '''Every ordinary explosion of the world, of the game and of other mods, goes by one set of laws: its wave, what it breaks and what falls after it.'''
 
+[[mixins]]
+config = "zentix_explosions.mixins.json"
+
 [[dependencies.${mod_id}]]
 modId = "neoforge"
 type = "required"

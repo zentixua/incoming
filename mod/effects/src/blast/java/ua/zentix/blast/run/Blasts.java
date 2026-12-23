@@ -58,6 +58,7 @@ import ua.zentix.blast.BlastMod;
 import ua.zentix.blast.api.Detonation;
 import ua.zentix.blast.law.Blast;
 import ua.zentix.blast.law.Charge;
+import ua.zentix.blast.law.Fireball;
 import ua.zentix.blast.law.Water;
 import ua.zentix.blast.law.Wave;
 import ua.zentix.blast.law.Worn;
@@ -514,8 +515,8 @@ public final class Blasts {
     /** Before the front takes a block: what burns must still be there. Water leaves none of it. */
     private static void heat(ServerLevel level, Vec3 at, Shown.Seen s, Cause cause) {
         if (s.water() > 0) return;
-        double ball = Shown.BALL * Math.cbrt(s.kg());
-        Consequences.of(cause).heat(level, new Heat.Pulse(at, HEAT * s.kg(), Shown.burns(s.kg()), LIGHTS * ball), cause);
+        double ball = Fireball.BALL * Math.cbrt(s.kg());
+        Consequences.of(cause).heat(level, new Heat.Pulse(at, HEAT * s.kg(), Fireball.burns(s.kg()), LIGHTS * ball), cause);
     }
 
     /** What lies under it, and how far. */

@@ -2,6 +2,7 @@
 paths:
   - "mod/src/main/resources/assets/incoming/sounds/**"
   - "mod/src/main/resources/assets/incoming/sounds.json"
+  - "mod/effects/src/*/resources/assets/zentix_effects/sounds/**"
   - "tools/build_sounds.py"
   - "tools/synth_mod_sounds.py"
   - "tools/freesound.py"
@@ -10,7 +11,8 @@ paths:
 
 # Sound files
 
-The recordings and how `tools/build_sounds.py` builds them. The engine side (laws, mix, channels, OpenAL):
+The recordings and how `tools/build_sounds.py` builds them: Incoming's own, and an explosion's, which lie in the blast library
+(`EXPLOSION`: `blast.near` of the script is `explosion.near` there). The engine side (laws, mix, channels, OpenAL):
 `client-sound.md`.
 
 ## Loudness lives in the files
@@ -32,7 +34,7 @@ The recordings and how `tools/build_sounds.py` builds them. The engine side (law
   Another pitch needs another recording: body and exhaust resonances move with pitch (a Shahed sped up to blade pitch
   sounded like flies). The Shahed loop is a powered paraglider (single cylinder firing at the MD-550 shaft frequency);
   `SoundAssetsTest` pins its strongest tone to the spec's shaft rate.
-- Perspectives of one explosion share a seed (vanilla picks a weighted `nextInt` variant), so `blast.near`/`mid`/`far`
+- Perspectives of one explosion share a seed (vanilla picks a weighted `nextInt` variant), so `explosion.near`/`mid`/`far`
   have equal variant counts (`SoundAssetsTest`).
 - Mono only (Minecraft cannot position stereo; `SoundAssetsTest`). Conventional echoes come from terrain through our own
   sources (`BlastEchoes`), not stereo recordings: one or the other, else echo doubles. libsndfile crashes on one large

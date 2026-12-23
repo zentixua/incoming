@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.fx.smoke;
 
+import ua.zentix.base.api.SiteAir;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.layer.RibbonNoise;
@@ -44,7 +45,7 @@ class PuffsTrailTest {
 
     @Test
     void stripsHoldThePuffsMatterAndTaperAtTheEnds() {
-        Puffs p = new Puffs(CloudModel.Air.STANDARD, 0.2f, 0.19f, 0.18f, 5);
+        Puffs p = new Puffs(SiteAir.STANDARD, 0.2f, 0.19f, 0.18f, 5);
         double soot = 1e-4, total = 0;
         // a piece flying at ~10 m/s, a puff every 0.1 s
         for (int i = 0; i < 12; i++) {
@@ -67,7 +68,7 @@ class PuffsTrailTest {
 
     @Test
     void aStillSourceStillLaysAColumnAndALonePuffIsAShortStrip() {
-        Puffs p = new Puffs(CloudModel.Air.STANDARD, 0.6f, 0.58f, 0.55f, 6);
+        Puffs p = new Puffs(SiteAir.STANDARD, 0.6f, 0.58f, 0.55f, 6);
         p.add(0, 0, 0, 0, 0, CloudModel.T_AIR_K, 0.3, 0, 2, 1, Double.NaN);
         List<Piece> one = frame(p, 0.2);
         int end = RibbonNoise.END_PIECES;
@@ -107,11 +108,11 @@ class PuffsTrailTest {
      */
     @Test
     void puffsLeaveWithTheirMatterFadedOut() {
-        Puffs still = new Puffs(CloudModel.Air.STANDARD, 0.2f, 0.19f, 0.18f, 1);
+        Puffs still = new Puffs(SiteAir.STANDARD, 0.2f, 0.19f, 0.18f, 1);
         double watts = FirePlume.BLOCK_WATTS * 0.1;
         double[] a = endsAtExpiry(still, 10, 0.1, t -> still.add(0, 1, 0, t, FirePlume.CONVECTIVE * watts, CloudModel.T_AIR_K + 300, 0.5,
                 FirePlume.SOOT_PER_JOULE * watts, 0, 0, Double.NaN));
-        Puffs spent = new Puffs(CloudModel.Air.STANDARD, 0.60f, 0.58f, 0.55f, 2);
+        Puffs spent = new Puffs(SiteAir.STANDARD, 0.60f, 0.58f, 0.55f, 2);
         double[] b = endsAtExpiry(spent, 3.5, 0.1, t -> spent.add(0, 400 - 20 * t, 0, t, 0, CloudModel.T_AIR_K, 0.3, 0, 25 * 0.1, 1, Double.NaN));
         System.out.printf(java.util.Locale.ROOT, "TRAILEND still piece: %d expiries, old-end depth mean %.4f worst %.4f; spent booster: %d, mean %.4f worst %.4f%n",
                 (int) a[0], a[1], a[2], (int) b[0], b[1], b[2]);
@@ -126,11 +127,11 @@ class PuffsTrailTest {
      */
     @Test
     void piecesAreNoShorterThanTheTrailIsWide() {
-        Puffs still = new Puffs(CloudModel.Air.STANDARD, 0.2f, 0.19f, 0.18f, 11);
+        Puffs still = new Puffs(SiteAir.STANDARD, 0.2f, 0.19f, 0.18f, 11);
         double watts = FirePlume.BLOCK_WATTS * 0.1;
         for (double t = 0; t < 10; t += 0.1)
             still.add(0, 1, 0, t, FirePlume.CONVECTIVE * watts, CloudModel.T_AIR_K + 300, 0.5, FirePlume.SOOT_PER_JOULE * watts, 0, 0, Double.NaN);
-        Puffs spent = new Puffs(CloudModel.Air.STANDARD, 0.60f, 0.58f, 0.55f, 12);
+        Puffs spent = new Puffs(SiteAir.STANDARD, 0.60f, 0.58f, 0.55f, 12);
         for (double t = 0; t < 3.5; t += 0.1) spent.add(0, 400 - 20 * t, 0, t, 0, CloudModel.T_AIR_K, 0.3, 0, 25 * 0.1, 1, Double.NaN);
         for (Puffs p : List.of(still, spent)) {
             List<Piece> pieces = frame(p, 10);
@@ -153,7 +154,7 @@ class PuffsTrailTest {
      */
     @Test
     void aRunEndsAsATubeEnds() {
-        Puffs p = new Puffs(CloudModel.Air.STANDARD, 0.2f, 0.19f, 0.18f, 5);
+        Puffs p = new Puffs(SiteAir.STANDARD, 0.2f, 0.19f, 0.18f, 5);
         for (int i = 0; i < 12; i++) p.add(i, 20 - 0.2 * i, 0, 0.1 * i, 2e4, 600, 0.5, 1e-3, 0, 0, Double.NaN);
         List<Piece> pieces = frame(p, 1.25);
         int end = RibbonNoise.END_PIECES;
@@ -181,7 +182,7 @@ class PuffsTrailTest {
 
     @Test
     void aSourcesTrailsNeverJoin() {
-        Puffs p = new Puffs(CloudModel.Air.STANDARD, 0.2f, 0.19f, 0.18f, 7);
+        Puffs p = new Puffs(SiteAir.STANDARD, 0.2f, 0.19f, 0.18f, 7);
         // two drops a metre apart, their puffs interleaved in birth order
         for (int i = 0; i < 5; i++) {
             p.add(0, i, 10, 0, 0.1 * i, 1e4, 600, 0.3, 1e-4, 0, 0, Double.NaN);
@@ -196,7 +197,7 @@ class PuffsTrailTest {
         try {
             List<Puffs> raid = new ArrayList<>();
             for (int s = 0; s < 40; s++) {
-                Puffs p = new Puffs(CloudModel.Air.STANDARD, 0.2f, 0.19f, 0.18f, s);
+                Puffs p = new Puffs(SiteAir.STANDARD, 0.2f, 0.19f, 0.18f, s);
                 raid.add(p);
                 for (int i = 0; i < 100; i++) p.add(i % 20, s * 50 + i, 5, 0, 0.01 * i, 1e4, 600, 0.3, 1e-4, 0, 0, Double.NaN);
             }
