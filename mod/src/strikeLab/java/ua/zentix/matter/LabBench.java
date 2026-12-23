@@ -41,6 +41,8 @@ final class LabBench {
     private static void marches(MatterLab lab, String scene, String name, Map<String, String> set) throws Exception {
         MatterEngine e = lab.engine; String[] all = set.get("march").split(","); int frames = (int) LabScenes.f(set, "frames", 40); float past = LabScenes.f(set, "since", .02f);        // the game draws between two solutions
         e.picture.shine(lab.light.to()[0], lab.light.to()[1], lab.light.to()[2], List.of()); lab.relight = false; e.picture.since(past);
+        // the game shows a moment between two solutions: half the rays see one, half the other
+        if (!set.containsKey("alone")) { e.step(.05f, List.of()); e.picture.shine(lab.light.to()[0], lab.light.to()[1], lab.light.to()[2], List.of()); e.picture.at(e.picture.to() - .025); }
         for (String v : set.getOrDefault("view", "near").split(",")) {
             float[] c = LabScenes.camera(scene, v, 0); double[][] ms = new double[all.length][4], apart = new double[all.length][]; java.awt.image.BufferedImage first = null; e.eye(c[0], c[1], c[2]);
             for (int round = 0; round < 2; round++) for (int m = 0; m < all.length; m++) {
