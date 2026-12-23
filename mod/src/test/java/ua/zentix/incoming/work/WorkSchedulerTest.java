@@ -40,15 +40,15 @@ class WorkSchedulerTest {
 
     @Test
     void impactTakesAllUnlessLowerLanesWait() {
-        assertEquals(TOTAL, Lanes.cap(TOTAL, WorkScheduler.IMPACT_SHARE, 0, false));
-        assertEquals(20 * MS, Lanes.cap(TOTAL, WorkScheduler.IMPACT_SHARE, 0, true));
+        assertEquals(TOTAL, TickReserve.cap(TOTAL, WorkScheduler.IMPACT_SHARE, 0, false));
+        assertEquals(20 * MS, TickReserve.cap(TOTAL, WorkScheduler.IMPACT_SHARE, 0, true));
     }
 
     @Test
     void lowerLaneGetsWhatIsLeftUpToItsCap() {
-        assertEquals(GRID_CAP, Lanes.cap(TOTAL, WorkScheduler.GRID_ONLY, 0, false));
-        assertEquals(2 * MS, Lanes.cap(TOTAL, WorkScheduler.GRID_ONLY, 28 * MS, false));
-        assertEquals(0, Lanes.cap(TOTAL, WorkScheduler.GRID_ONLY, 45 * MS, false), "the higher lane exceeded its deadline: no negative allowance");
+        assertEquals(GRID_CAP, TickReserve.cap(TOTAL, WorkScheduler.GRID_ONLY, 0, false));
+        assertEquals(2 * MS, TickReserve.cap(TOTAL, WorkScheduler.GRID_ONLY, 28 * MS, false));
+        assertEquals(0, TickReserve.cap(TOTAL, WorkScheduler.GRID_ONLY, 45 * MS, false), "the higher lane exceeded its deadline: no negative allowance");
     }
 
     /**
@@ -57,14 +57,14 @@ class WorkSchedulerTest {
      */
     @Test
     void nuclearLeavesGridItsShareWhileGridWaits() {
-        assertEquals(TOTAL, Lanes.cap(TOTAL, WorkScheduler.NUCLEAR_SHARE, 0, false));
-        assertEquals(26 * MS, Lanes.cap(TOTAL, WorkScheduler.NUCLEAR_SHARE, 0, true));
-        assertEquals(0, Lanes.cap(TOTAL, WorkScheduler.NUCLEAR_SHARE, 28 * MS, true), "impacts and the blackout reserve exhausted the allowance");
+        assertEquals(TOTAL, TickReserve.cap(TOTAL, WorkScheduler.NUCLEAR_SHARE, 0, false));
+        assertEquals(26 * MS, TickReserve.cap(TOTAL, WorkScheduler.NUCLEAR_SHARE, 0, true));
+        assertEquals(0, TickReserve.cap(TOTAL, WorkScheduler.NUCLEAR_SHARE, 28 * MS, true), "impacts and the blackout reserve exhausted the allowance");
         WorkClock nuclear = WorkClock.counting(MS), grid = WorkClock.counting(MS);
         for (int tick = 0; tick < 50; tick++) {
-            nuclear.start(Lanes.cap(TOTAL, WorkScheduler.NUCLEAR_SHARE, 0, true));
+            nuclear.start(TickReserve.cap(TOTAL, WorkScheduler.NUCLEAR_SHARE, 0, true));
             while (nuclear.canStart()) nuclear.end(nuclear.begin());
-            grid.start(Lanes.cap(TOTAL, WorkScheduler.GRID_ONLY, nuclear.usedThisTickNanos(), false));
+            grid.start(TickReserve.cap(TOTAL, WorkScheduler.GRID_ONLY, nuclear.usedThisTickNanos(), false));
             while (grid.canStart()) grid.end(grid.begin());
             assertTrue(nuclear.usedThisTickNanos() + grid.usedThisTickNanos() <= TOTAL + 2 * MS);
         }
@@ -135,9 +135,9 @@ class WorkSchedulerTest {
     void tickStaysWithinTotalPlusOneUnitPerLane() {
         WorkClock impact = WorkClock.counting(MS), grid = WorkClock.counting(MS);
         for (int tick = 0; tick < 50; tick++) {
-            impact.start(Lanes.cap(TOTAL, WorkScheduler.IMPACT_SHARE, 0, true));
+            impact.start(TickReserve.cap(TOTAL, WorkScheduler.IMPACT_SHARE, 0, true));
             while (impact.canStart()) impact.end(impact.begin());
-            grid.start(Lanes.cap(TOTAL, WorkScheduler.GRID_ONLY, impact.usedThisTickNanos(), false));
+            grid.start(TickReserve.cap(TOTAL, WorkScheduler.GRID_ONLY, impact.usedThisTickNanos(), false));
             while (grid.canStart()) grid.end(grid.begin());
             long used = impact.usedThisTickNanos() + grid.usedThisTickNanos();
             assertTrue(used <= TOTAL + 2 * MS, "tick " + used / MS + " ms");
@@ -154,12 +154,12 @@ class WorkSchedulerTest {
         long[] now = {0};
         WorkClock impact = WorkClock.decaying(() -> now[0], 0.5);
         WorkClock grid = WorkClock.counting(MS);
-        impact.start(Lanes.cap(TOTAL, WorkScheduler.IMPACT_SHARE, 0, true));
+        impact.start(TickReserve.cap(TOTAL, WorkScheduler.IMPACT_SHARE, 0, true));
         long began = impact.begin();
         now[0] += 280 * MS;
         impact.end(began);
         assertFalse(impact.canStart());
-        grid.start(Lanes.cap(TOTAL, WorkScheduler.GRID_ONLY, impact.usedThisTickNanos(), false));
+        grid.start(TickReserve.cap(TOTAL, WorkScheduler.GRID_ONLY, impact.usedThisTickNanos(), false));
         assertTrue(grid.canStart());
         grid.end(grid.begin());
         assertFalse(grid.canStart(), "the blackout deadline passed: only one work unit");
@@ -177,7 +177,7 @@ class WorkSchedulerTest {
             long work = 0, maxTick = 0;
             for (int tick = 0; tick < 600; tick++) {
                 long start = now[0], deadline = start + 50 * MS;
-                long early = reserve.earlyNanos(Lanes.cap(TOTAL, WorkScheduler.IMPACT_SHARE, 0, true), now[0], deadline);
+                long early = reserve.earlyNanos(TickReserve.cap(TOTAL, WorkScheduler.IMPACT_SHARE, 0, true), now[0], deadline);
                 impact.start(early, () -> now[0] < deadline, 0);
                 while (impact.canStart(0)) {
                     long began = impact.begin(); now[0] += MS / 4; impact.end(began, 0);
@@ -210,7 +210,7 @@ class WorkSchedulerTest {
         WorkClock clock = WorkClock.decaying(() -> now[0], 0.5);
         clock.start(10 * MS);
         long began = clock.begin(); now[0] += 35 * MS; clock.end(began);
-        clock.resume(Lanes.cap(TOTAL, WorkScheduler.NUCLEAR_SHARE, clock.usedThisTickNanos(), false), () -> true, 0);
+        clock.resume(TickReserve.cap(TOTAL, WorkScheduler.NUCLEAR_SHARE, clock.usedThisTickNanos(), false), () -> true, 0);
         assertFalse(clock.canStart());
         assertEquals(35 * MS, clock.usedThisTickNanos());
         assertEquals(1, clock.ticksWorked());
@@ -231,7 +231,7 @@ class WorkSchedulerTest {
             reserve.observe(50 * MS);
             assertEquals(0, reserve.earlyNanos(TOTAL, 0, deadline));
             WorkClock clock = WorkClock.decaying(() -> now[0], 0.5);
-            clock.start(Lanes.untilTick(TOTAL, now[0], deadline), () -> now[0] < deadline, 2 * MS);
+            clock.start(TickReserve.untilTick(TOTAL, now[0], deadline), () -> now[0] < deadline, 2 * MS);
             while (clock.canStart()) {
                 long began = clock.begin();
                 now[0] += MS / 4;
@@ -240,6 +240,6 @@ class WorkSchedulerTest {
             assertTrue(now[0] <= Math.max(mandatory * MS, deadline) + MS / 4, "deadline plus one last unit");
             assertTrue(clock.usedThisTickNanos() <= TOTAL);
         }
-        assertEquals(TOTAL, Lanes.untilTick(TOTAL, 0, 100 * MS), "the work cap still applies");
+        assertEquals(TOTAL, TickReserve.untilTick(TOTAL, 0, 100 * MS), "the work cap still applies");
     }
 }

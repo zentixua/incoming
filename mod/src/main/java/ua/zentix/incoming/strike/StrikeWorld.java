@@ -37,7 +37,7 @@ public final class StrikeWorld {
     private final AreaLoader areas = new AreaLoader();
     private final ImpactCost impactCost = new ImpactCost();
     private final FlightLog flightLog = new FlightLog();
-    /** Impact work units: {@link WorkScheduler.Lane#IMPACT} lane of shared tick budget. */
+    /** Impact work units: {@code IMPACT} lane of {@link WorkScheduler}, a part of shared tick budget. */
     private final UnitQueue impacts = new UnitQueue();
     private final StrikeRemovals collapseRemovals = new StrikeRemovals();
     /** Approach-strip areas ({@link FlightTickets#holdApproach}): center → projectiles whose strips cross it. */

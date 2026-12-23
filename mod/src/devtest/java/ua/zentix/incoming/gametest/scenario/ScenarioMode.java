@@ -46,7 +46,7 @@ final class ScenarioMode {
     static synchronized void paceServer() {
         if (paced) return;
         paced = true;
-        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> {
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, (ServerTickEvent.Post e) -> {
             // parkNanos wakes up earlier (chunk tasks wake up the server thread): wait until the deadline in a loop
             long deadline = lastTick + 50_000_000L, left;
             while ((left = deadline - System.nanoTime()) > 0) LockSupport.parkNanos(left);

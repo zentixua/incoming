@@ -385,7 +385,7 @@ public final class Blackouts {
     // ---------------------------------------------------------------- events
 
     /**
-     * Blackout in all dimensions uses the common tick-budget {@link WorkScheduler.Lane#GRID} lane: no more than
+     * Blackout in all dimensions uses the common tick-budget {@code GRID} lane of {@link WorkScheduler}: no more than
      * {@code WorkScheduler.GRID_SHARE} of the total budget and no more than higher lanes left. {@code levels} starts with
      * the next dimension, like nuclear queues.
      *

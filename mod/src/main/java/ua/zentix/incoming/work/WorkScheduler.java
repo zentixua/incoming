@@ -6,7 +6,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import ua.zentix.base.api.WorkBudget;
 import ua.zentix.base.api.WorkClock;
-import ua.zentix.base.inside.Lanes;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.grid.Blackouts;
@@ -140,7 +139,8 @@ public final class WorkScheduler {
      */
     public static void onServerTickEnd(ServerTickEvent.Post e) {
         MinecraftServer server = e.getServer();
-        long impact = WorkBudget.usedNanos(server, IMPACT), nuclear = WorkBudget.usedNanos(server, NUCLEAR), grid = WorkBudget.usedNanos(server, GRID);
+        WorkBudget.Spent hits = WorkBudget.spent(server, IMPACT);
+        long impact = hits.nanos(), nuclear = WorkBudget.spent(server, NUCLEAR).nanos(), grid = WorkBudget.spent(server, GRID).nanos();
         long[] times = server.getTickTimesNanos();
         long last = times[Math.floorMod(server.getTickCount() - 1, times.length)];
         WINDOW[0]++;
@@ -149,11 +149,10 @@ public final class WorkScheduler {
         WINDOW[3] += impact;
         WINDOW[4] += nuclear;
         WINDOW[5] += grid;
-        long early = Lanes.earlyNanos(server, IMPACT);
-        if (Lanes.hadEarly(server, IMPACT)) WINDOW[6]++;
-        WINDOW[7] += early;
-        WINDOW[8] += Math.max(0, impact - early);
-        if (Lanes.timing(server).hasUnloadDebt()) WINDOW[9]++;
+        if (hits.early()) WINDOW[6]++;
+        WINDOW[7] += hits.before();
+        WINDOW[8] += Math.max(0, impact - hits.before());
+        if (WorkBudget.unloadDebt(server)) WINDOW[9]++;
         if (WINDOW[0] < REPORT_TICKS) return;
         long n = WINDOW[0];
         String pace = ChunkLoadPace.of(server).report();

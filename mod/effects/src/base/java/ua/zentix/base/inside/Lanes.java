@@ -19,6 +19,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
@@ -103,8 +104,8 @@ public final class Lanes {
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, Lanes::beforeWorld);
         // after what other listeners of the tick have put into the queues, before what tells clients of it
         NeoForge.EVENT_BUS.addListener(EventPriority.LOW, Lanes::afterWorlds);
-        // other mods' work after the worlds counts into the reserve
-        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, Lanes::end);
+        // the last of all, so registered after every mod's own: their work after the worlds counts into the reserve
+        bus.addListener((FMLCommonSetupEvent s) -> s.enqueueWork(() -> NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, Lanes::end)));
     }
 
     public static synchronized void add(ResourceLocation id, int order, WorkBudget.Share share, WorkBudget.Lane work) {
@@ -128,20 +129,11 @@ public final class Lanes {
         return OWN[Math.floorMod(tick, OWN.length)];
     }
 
-    public static long usedNanos(MinecraftServer server, ResourceLocation lane) {
+    public static WorkBudget.Spent spent(MinecraftServer server, ResourceLocation lane) {
         Run r = state(server).runs.get(lane);
-        return r == null ? 0 : r.used();
+        return r == null ? new WorkBudget.Spent(0, 0, false) : new WorkBudget.Spent(r.used(), r.earlyUsed, r.early);
     }
 
-    public static long earlyNanos(MinecraftServer server, ResourceLocation lane) {
-        Run r = state(server).runs.get(lane);
-        return r == null || !r.early ? 0 : r.earlyUsed;
-    }
-
-    public static boolean hadEarly(MinecraftServer server, ResourceLocation lane) {
-        Run r = state(server).runs.get(lane);
-        return r != null && r.early;
-    }
 
     public static TickTiming timing(MinecraftServer server) {
         return state(server).timing;
@@ -149,22 +141,6 @@ public final class Lanes {
 
     private static State state(MinecraftServer server) {
         return server.overworld().getData(STATE);
-    }
-
-    /**
-     * What a lane may spend in a tick, ns.
-     *
-     * @param used         spent by other lanes already
-     * @param othersBehind lanes after it have work: it leaves them their part
-     */
-    public static long cap(long total, WorkBudget.Share share, long used, boolean othersBehind) {
-        long rest = total - used - (othersBehind ? Math.round(total * share.leaves()) : 0);
-        return Math.min((long) (total * share.most()), Math.max(0, rest));
-    }
-
-    /** The window must end at the server's absolute deadline, even when there was no early one. */
-    public static long untilTick(long cap, long now, long tickDeadline) {
-        return Math.min(cap, Math.max(0, tickDeadline - now));
     }
 
     /** The worlds, beginning with another one each tick. */
@@ -200,7 +176,7 @@ public final class Lanes {
             WorkClock clock = lane.work.clock(server);
             if (clock.isCounting()) continue;
             // others may get work while the worlds tick: leave them their part before they have any
-            long cap = cap(budget(), lane.share, s.usedBut(lane), true);
+            long cap = TickReserve.cap(budget(), lane.share, s.usedBut(lane), true);
             long allowed = sprint ? cap : e.hasTime() ? s.timing.reserve.earlyNanos(cap, Util.getNanos(), server.getNextTickTime()) : 0;
             if (allowed <= 0) continue; // the unit it may always do stays for the window after the worlds
             Run r = s.run(lane);
@@ -225,17 +201,17 @@ public final class Lanes {
             Run r = s.run(lane);
             boolean behind = false;
             for (int j = i + 1; j < LANES.size() && !behind; j++) behind = LANES.get(j).work.pending(server);
-            long cap = cap(budget(), lane.share, s.usedBut(lane), behind);
+            long cap = TickReserve.cap(budget(), lane.share, s.usedBut(lane), behind);
             if (r.early && r.clock == clock) {
                 // this is still the same tick: no second decay, budget or counters
                 long left = Math.max(0, cap - clock.usedThisTickNanos());
-                if (!sprint) left = untilTick(left, Util.getNanos(), server.getNextTickTime());
+                if (!sprint) left = TickReserve.untilTick(left, Util.getNanos(), server.getNextTickTime());
                 // a short early window is no debt: topping it up to BUSY after an autosave would overrun the schedule by several units
                 clock.resume(left, spare, 0);
                 // if the early work kept to its allowance, the last unit may start what has just come in
                 if (r.earlyUsed <= r.earlyBudget && clock.usedThisTickNanos() < cap) clock.allowLateStart();
             } else {
-                if (lane.share.early() && !clock.isCounting() && !sprint && spare.getAsBoolean()) cap = untilTick(cap, Util.getNanos(), server.getNextTickTime());
+                if (lane.share.early() && !clock.isCounting() && !sprint && spare.getAsBoolean()) cap = TickReserve.untilTick(cap, Util.getNanos(), server.getNextTickTime());
                 clock.start(cap, spare, BUSY);
                 r.clock = clock;
             }

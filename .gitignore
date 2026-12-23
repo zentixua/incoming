@@ -13,6 +13,8 @@ tools/.sound-cache/
 tools/.trailer-cache/
 /logs/
 mod/logs/
+mod/effects/logs/
+mod/matter/logs/
 scratch/
 fzc/
 .idea/

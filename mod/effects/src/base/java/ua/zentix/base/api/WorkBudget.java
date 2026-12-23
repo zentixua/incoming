@@ -109,9 +109,23 @@ public final class WorkBudget {
         return Lanes.ownNanos(tick);
     }
 
-    /** What a lane has spent this tick, ns, both windows. */
-    public static long usedNanos(MinecraftServer server, ResourceLocation lane) {
-        return Lanes.usedNanos(server, lane);
+    /**
+     * What a lane has spent in a tick.
+     *
+     * @param nanos  both windows
+     * @param before of it, before the worlds
+     * @param early  that window was open
+     */
+    public record Spent(long nanos, long before, boolean early) {}
+
+    /** This tick so far. */
+    public static Spent spent(MinecraftServer server, ResourceLocation lane) {
+        return Lanes.spent(server, lane);
+    }
+
+    /** The game had chunks to unload this tick whether it had time or not. */
+    public static boolean unloadDebt(MinecraftServer server) {
+        return Lanes.timing(server).hasUnloadDebt();
     }
 
     /**
