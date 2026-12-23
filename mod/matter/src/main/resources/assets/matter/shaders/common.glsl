@@ -74,5 +74,5 @@ float rnd(uvec3 v) {
 }
 // Stochastic rounding to half floats: plain rounding loses matter, or makes it. at: another number each time.
 vec4 grain(vec4 x, uvec3 at) { vec4 e = exp2(floor(log2(max(abs(x), vec4(6.2e-5)))) - 10.); return floor(x / e + rnd(at)) * e; }
-// More of it comes to texel t: what is there and what comes are never the same twice.
+// More of it comes to texel t: what is there and what comes are hardly ever the same twice.
 vec4 grown(vec4 was, vec4 more, ivec3 t) { return grain(was + more, uvec3(t) + floatBitsToUint(vec3(was.x + more.x + more.y, was.y + more.z + more.w, was.z + was.w))); }
