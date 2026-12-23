@@ -1,0 +1,2 @@
+гру 23 10:46:10 host kernel: NVRM: Xid (PCI:0000:01:00): 109, pid=70641, name=java, channel 0x00000036, errorString CTX SWITCH TIMEOUT, Info 0x28c038
+гру 23 10:46:14 host kernel: NVRM: Xid (PCI:0000:01:00): 109, pid=70641, name=java, channel 0x00000036, errorString CTX SWITCH TIMEOUT, Info 0x20c038
