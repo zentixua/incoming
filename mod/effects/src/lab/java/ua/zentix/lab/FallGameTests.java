@@ -115,7 +115,8 @@ public final class FallGameTests {
             for (ItemEntity i : l.getEntitiesOfClass(ItemEntity.class, new AABB(o).inflate(20))) if (i.getItem().is(Items.DIAMOND)) diamonds += i.getItem().getCount();
             test.assertTrue(diamonds == 7, "diamonds " + diamonds);
             test.assertTrue(!z.isAlive() || z.getHealth() < health, "nothing struck the zombie");
-            test.assertTrue(l.getBlockState(o.offset(7, 2, 3)).isAir(), "the torch hangs in the air");
+            // rubble may lie in its place
+            test.assertTrue(!l.getBlockState(o.offset(7, 2, 3)).is(Blocks.WALL_TORCH), "the torch hangs in the air");
             test.assertTrue(hanging(l, o, 9, 10, 7) == 0, "blocks hang in the air");
         }).thenSucceed();
     }

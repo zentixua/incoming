@@ -4,6 +4,8 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -203,6 +205,53 @@ public final class FallsShown {
         return new PieceMesh(states, stood, lx, ly, lz, cx, cy, cz);
     }
 
+    private static boolean sees(Frustum view, double x, double y, double z, float r) {
+        return view.isVisible(new AABB(x - r, y - r, z - r, x + r, y + r, z + r));
+    }
+
+    private record Wanted(One of, Shown.Part part) {}
+
+    /**
+     * Faces of the pieces that come into sight. A house that lets go needs thousands in one frame, for its blocks are gone in that frame: the
+     * game's other threads help, and this one takes part, so it never waits for a thread that is busy with something else.
+     */
+    private void meshes(Frustum view) {
+        List<Wanted> wanted = new ArrayList<>();
+        Vector3f at = new Vector3f();
+        int blocks = 0;
+        for (One o : all.values()) for (Shown.Part p : o.shown.parts.values()) {
+            if (o.meshes.containsKey(p.id) || !sees(view, o.shown.x0 + p.at(at).x, o.shown.y0 + at.y, o.shown.z0 + at.z, p.radius + 1)) continue;
+            wanted.add(new Wanted(o, p));
+            blocks += p.block.length;
+        }
+        if (wanted.isEmpty()) return;
+        wanted.sort((a, b) -> b.part.block.length - a.part.block.length);
+        PieceMesh[] made = new PieceMesh[wanted.size()];
+        AtomicInteger next = new AtomicInteger();
+        CountDownLatch left = new CountDownLatch(made.length);
+        Runnable work = () -> {
+            for (int i; (i = next.getAndIncrement()) < made.length; ) {
+                Shown.Part p = wanted.get(i).part;
+                try {
+                    made[i] = mesh(wanted.get(i).of.shown, p.block, p.lx, p.ly, p.lz, p.cx, p.cy, p.cz);
+                } catch (RuntimeException e) {
+                    DestructionMod.LOG.warn("Destruction: a piece is not drawn", e);
+                    made[i] = new PieceMesh(new BlockState[0], new BlockPos[0], new int[0], new int[0], new int[0], 0, 0, 0);
+                } finally {
+                    left.countDown();
+                }
+            }
+        };
+        for (int i = Math.min(3, Math.min(made.length - 1, blocks / 200)); i > 0; i--) Util.backgroundExecutor().execute(work);
+        work.run();
+        try {
+            left.await();
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
+        for (int i = 0; i < made.length; i++) wanted.get(i).of.meshes.put(wanted.get(i).part.id, made[i]);
+    }
+
     void draw(Vec3 eye, Frustum view) {
         if (all.isEmpty()) return;
         long t = System.nanoTime();
@@ -214,15 +263,14 @@ public final class FallsShown {
         Vector3f at = new Vector3f();
         int now = mc.levelRenderer.getTicks();
         java.util.Set<RenderType> used = new java.util.LinkedHashSet<>();
+        meshes(view);
         for (One o : all.values()) {
             Shown s = o.shown;
             for (Shown.Part p : s.parts.values()) {
                 p.at(at);
                 double x = s.x0 + at.x, y = s.y0 + at.y, z = s.z0 + at.z;
-                float r = p.radius + 1;
-                if (!view.isVisible(new AABB(x - r, y - r, z - r, x + r, y + r, z + r))) continue;
+                if (!sees(view, x, y, z, p.radius + 1)) continue;
                 PieceMesh m = o.meshes.get(p.id);
-                if (m == null) o.meshes.put(p.id, m = mesh(s, p.block, p.lx, p.ly, p.lz, p.cx, p.cy, p.cz));
                 if (m.lit < 0 || now - m.lit > 3) {
                     m.lit = now + (p.id & 1);
                     Vector3f c = new Vector3f();
