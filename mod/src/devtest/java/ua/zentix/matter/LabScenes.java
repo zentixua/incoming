@@ -321,8 +321,8 @@ final class LabScenes {
     }
 
     /**
-     * A camera in motion past a saved state, 60 frames a second: {@code move=still|turn|walk}, {@code live=1} lets the matter go on, a step every {@code pace=3} frames, shared by them ({@code whole=1}: taken at once).
-     * Turn: half a turn away and back in 0.2 s, then still. Prints how far each picture is from one gathered over 64 frames.
+     * A camera in motion past a saved state, 60 frames a second: {@code move=still|turn|walk|pan}, {@code live=1} lets the matter go on, a step every {@code pace=3} frames, shared by them ({@code whole=1}: taken at once).
+     * Turn: half a turn away and back in 0.2 s, then still. Pan: {@code degrees=120} a second. {@code eye=x:y:z:tx:ty:tz:fov}; {@code truth=N}: the last instant of a live film again, N frames of full rays. Prints how far each picture is from one gathered over 64 frames.
      */
     static void film(File out, Map<String, String> set) throws Exception {
         LabState.Head h = LabState.head(new File(set.get("state"))); MatterLab lab = new MatterLab(world(h.scene()), h.slots(), out); LabState.load(lab.engine, new File(set.get("state")));

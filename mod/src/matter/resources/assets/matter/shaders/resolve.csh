@@ -8,7 +8,7 @@ layout(binding = 1) uniform sampler2D AUX;
 layout(binding = 2) uniform sampler2D WAS;
 layout(binding = 3) uniform sampler2D WASA;
 layout(binding = 4) uniform sampler2D DIST;
-uniform vec4 PIX;                                           // size, angle of a pixel, seconds since the last frame
+uniform vec4 PIX;                                           // size, angle of a pixel, 1 while the matter goes on, falling to 0 once it stands
 uniform mat4 RAYS;
 #include reach
 uniform float KEEP;                                         // frames a still picture is averaged over; 1: no past
@@ -20,6 +20,8 @@ ivec2 first(ivec2 p) { if (HALF.x == 2) p += (p - turnOf()) & 1; return p; }
 // The rays around the group's pixels, read once for all of them: matter, and its distance and the scene's.
 const int FAR = 6, HELD = 8 + 2 * FAR;
 shared vec4 rays_[HELD * HELD]; shared vec2 away_[HELD * HELD];
+// The same scene behind, or both see matter well before it.
+bool alike(vec2 a, vec2 x) { return abs(a.y - x.y) <= .08 * max(a.y, x.y) + .3 || max(a.x, x.x) <= .7 * min(a.y, x.y); }
 void main() {
     ivec2 q = ivec2(gl_GlobalInvocationID.xy) + FROM, all_ = ivec2(PIX.xy) - 1, low = AREA.xy, hi = AREA.zw - 1, held = ivec2(gl_WorkGroupID.xy) * 8 + FROM - FAR;
     int need = HALF.x == 2 ? 0 : FAR - 1 - min(HALF.x, 1);          // the wide window is for the fewest rays only
@@ -42,20 +44,22 @@ void main() {
     // Of rays two pixels apart the window holds four, six or nine by its place among them: its bounds jump from pixel to pixel, and grain whose past is cut
     // to them every frame stood as a net of dots, close by and in motion, towards the eye too. There the past is judged by a window so wide and soft that its place does not
     // matter; only where rays are grain, that is differ from the next as much as from any: where they agree there are folds to be kept
-    float one = x.x * PIX.z, slides = smoothstep(.05, .5, moved), broad = HALF.x == 2 ? max(slides, step(1e-6, PIX.w)) * (1. - smoothstep(.03, .08, one)) : 0.;       // one: m a pixel covers
-    int R = broad > 0. ? FAR : 1 + min(HALF.x, 1);                  // few rays judge the past badly: a wider window on the chessboard
-    int by = max(HALF.x, 1); ivec2 f0 = first(q - R) - q; const vec3 EYES = vec3(.2126, .7152, .0722);
+    float one = x.x, slides = smoothstep(.05, .5, moved), broad = HALF.x == 2 ? max(slides, PIX.w) : 0.; int R = 1 + min(HALF.x, 1), by = max(HALF.x, 1); ivec2 f0 = first(q - R) - q;       // few rays judge the past badly: a wider window on the chessboard
+    if (broad > 0.) {                                               // one: m a pixel covers at the nearest matter beside, for a ray through a hole in it reports none
+        for (int j = f0.y; j <= R; j += by) for (int i = f0.x; i <= R; i += by) { ivec2 p = clamp(q + ivec2(i, j), low, hi); if (!rayed(p)) continue; vec2 a = away_[(p.y - held.y) * HELD + p.x - held.x]; if (alike(a, x.xy)) one = min(one, a.x); }
+        one *= PIX.z; broad *= 1. - smoothstep(.03, .08, one); if (broad > 0.) { R = FAR; f0 = first(q - R) - q; }
+    }
+    const vec3 EYES = vec3(.2126, .7152, .0722);
     vec4 wm = vec4(0), wm2 = vec4(0), ws = vec4(0); float wn = 0., wsn = 0., step_ = 0., steps = 0.;       // the wide window's; how far rays are from the next, squared
     for (int j = f0.y; j <= R; j += by) for (int i = f0.x; i <= R; i += by) {
         ivec2 p = clamp(q + ivec2(i, j), low, hi); if (!rayed(p)) continue; int k = (p.y - held.y) * HELD + p.x - held.x; vec4 v = rays_[k]; vec2 a = away_[k];
-        // the same scene behind, or both see matter well before it
-        if (abs(a.y - x.y) > .08 * max(a.y, x.y) + .3 && max(a.x, x.x) > .7 * min(a.y, x.y)) continue;
+        if (!alike(a, x.xy)) continue;
         float r2 = float(i * i + j * j);
         if (max(abs(i), abs(j)) <= 2) { float w = exp(-.7 * r2); m += v; m2 += v * v; n += 1.; soft += w * v; sw += w; }
         if (broad > 0.) {
             float w = exp(-.07 * r2), u = exp(-.35 * r2); wm += w * v; wm2 += w * v * v; wn += w; ws += u * v; wsn += u;
-            if (i + 2 <= R && p.x + 2 <= hi.x) { vec3 o = rays_[k + 2].rgb - v.rgb; step_ += w * dot(o * o, EYES); steps += w; }
-            if (j + 2 <= R && p.y + 2 <= hi.y) { vec3 o = rays_[k + 2 * HELD].rgb - v.rgb; step_ += w * dot(o * o, EYES); steps += w; }
+            if (i + 2 <= R && p.x + 2 <= hi.x && alike(away_[k + 2], x.xy)) { vec3 o = rays_[k + 2].rgb - v.rgb; step_ += w * dot(o * o, EYES); steps += w; }
+            if (j + 2 <= R && p.y + 2 <= hi.y && alike(away_[k + 2 * HELD], x.xy)) { vec3 o = rays_[k + 2 * HELD].rgb - v.rgb; step_ += w * dot(o * o, EYES); steps += w; }
         }
     }
     if (n == 0.) { n = sw = 1.; m = soft = c; m2 = c * c; }

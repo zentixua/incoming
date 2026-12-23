@@ -30,6 +30,7 @@ tools/matter_lab/run.sh view /tmp/v state=/tmp/m/strike-2.0.state view=near,mid,
                        # ball=x:y:z:radius:r:g:b: a fire among the matter. States of one call are of one scene
 tools/matter_lab/run.sh film /tmp/f state=… move=turn|walk|still     # frame by frame, how far from a 64-frame picture
 tools/matter_lab/run.sh film /tmp/f state=… live=1                   # 60 frames a second, the matter goes on
+                       # move=pan degrees=120: a second; eye= as in view; truth=20: the last instant again, 20 frames of full rays
 tools/matter_lab/run.sh check /tmp/c state=… count=1                 # texture reads a node and a pixel, samples (taken back, in holes, in clear air); define=A,B_.1
 tools/matter_lab/run.sh check /tmp/c state=…                         # matter with and without the detail, front volume against rays
 tools/matter_lab/run.sh fall /tmp/f                                  # every kind of matter falls through the levels: fails when 1 % is lost or made

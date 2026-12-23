@@ -89,7 +89,7 @@ the roof, then held in; from inside, the burning pieces fall and go out: ![game]
 ## March, past, composite
 - What light meets in a cell (soot, dust, water by their colours and weights) is summed once a step into one volume (`look.csh`); a sample reads it
   in place of the matter's two.
-- One jittered ray for every second pixel of the half-resolution picture, a chessboard that turns over each frame (`sparse`), from brick to brick by their links; eighths of a brick that hold nothing are
+- One jittered ray for every fourth pixel of the half-resolution picture, another of the four each frame (`sparse`), from brick to brick by their links; eighths of a brick that hold nothing are
   skipped (`walk.glsl`). Coarser levels begin at a dithered range.
 - **Fronts.** A step of half a cell cuts lobes finer than itself at random depths; averaged over frames that looks like brush
   strokes. So a step that turns out too opaque is taken back and repeated in short ones (down to .08 cell); every ray finds the
@@ -105,9 +105,10 @@ the roof, then held in; from inside, the burning pieces fall and go out: ![game]
 - The jitter pattern wanders from frame to frame: a pattern that stands leaves its columns as stripes in dense haze. The past is
   judged by a window of 5 x 5 pixels: the four fresh neighbours alone cut it into scales. With one ray in four pixels that window holds 4, 6 or
   9 rays by its place among them, so its bounds jump from pixel to pixel, and grain in dust that moves close to the eye was cut to them: a net of dots.
-  There (a pixel under 3 to 8 cm) a soft window 13 pixels wide judges, but only where rays are grain: a ray differs from the next as much as from any.
+  There (a pixel of the half picture under 3 to 8 cm) a soft window 13 pixels wide judges, but only where rays are grain: a ray differs from the next as much as from any.
   Where neighbours agree there are folds, and the wide window blurred them (at 20 m 0.42 of the detail kept for 0.57; with this test 0.55). With
-  time held and the eye still nothing gets it. A group of 8 x 8 pixels reads its rays once for all, about 3 reads a pixel, fewer than the 5 x 5 window alone took.
+  time held (24 frames on) and the eye still nothing gets it. A group of 8 x 8 pixels reads its rays once for all, about 3 reads a pixel, fewer than the 5 x 5 window alone took;
+  the wide one goes over 36 to 49 of them.
 - An empty place beside matter costs one read: a node knows the densest matter two cells around, and the ray skips them.
 - New pixels start from their neighbours, not from noise.
 - The composite weighs the four rays by the surface behind them, only as far as the matter reaches that surface.
