@@ -4,6 +4,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.phys.Vec3;
+import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.strike.WeaponSpec;
 import org.jetbrains.annotations.Nullable;
 
@@ -163,35 +164,59 @@ public final class Route {
 
     /**
      * How a craft turns, for {@link #flown}: turn radius, roll-in distance before the turn ({@link
-     * WeaponSpec.Envelope#onset}), and its target reapproach ({@link Autopilot.Reapproach}): a target inside the turn
-     * circle by more than {@code margin}, beyond {@link #band} horizontally, is flown past and come back to;
-     * {@code extending}: the autopilot already flies past it. Within the band the dive takes the target unless it is not
-     * yet {@code committed} and cannot reach it, one {@code lead} on ({@link Autopilot#diveReaches}), from path angle
-     * {@code pitch} (degrees, positive down) and {@code below} blocks above it; then it too is flown past and come back
-     * to, down to {@code reattackMin}.
+     * WeaponSpec.Envelope#onset}), and its target reapproach, by the autopilot's own test ({@code Autopilot.next}): a
+     * target inside the turn circle by more than {@code margin}, beyond the attack's swing ({@link
+     * WeaponSpec.Attack#swing}), or one its dive, not yet {@code committed}, cannot reach from the {@code height} it
+     * arrives at ({@link Autopilot#diveReaches}), is flown past and come back to; {@code extending}: the autopilot
+     * already flies past it.
      */
-    public record Turning(double radius, double onset, double reattackMin, double lead, double margin, boolean extending, boolean committed, double pitch,
-                          double below) {
-        /** Range within which the reapproach asks whether the dive reaches the target ({@code Autopilot.next}). */
-        double band() {
-            return committed ? reattackMin : reattackMin + lead;
-        }
+    public record Turning(double radius, double onset, WeaponSpec.Attack attack, double margin, boolean extending, boolean committed, Height height) {
+        /** An attack nothing cancels, whatever the turn circle. */
+        private static final WeaponSpec.Attack ANY = new WeaponSpec.Attack(Double.POSITIVE_INFINITY, 0, 0, 0);
 
         /** Turns of {@code radius}, no reapproach (a bomber's release, a loitering orbit). */
         public static Turning of(double radius) {
-            return new Turning(radius, 0, Double.POSITIVE_INFINITY, 0, 0, false, true, 0, 0);
+            return new Turning(radius, 0, ANY, 0, false, true, Height.level(0, 0));
         }
 
         /**
-         * The airframe's cruise turns at {@code speed} with its reapproach, {@code extending} now or not, its dive
-         * {@code committed} or not (a pop-up attack always is, {@link Autopilot#divesFromCruise}), at path angle
-         * {@code pitch} {@code below} blocks above the target.
+         * The airframe's cruise turns at {@code speed} with its reapproach, {@code extending} now or not, in flight phase
+         * {@code phase}, at path angle {@code pitch} (degrees, positive down) {@code below} blocks above the target.
          */
-        public static Turning of(WeaponSpec.Airframe air, double speed, boolean extending, boolean committed, double pitch, double below) {
+        public static Turning of(WeaponSpec.Airframe air, double speed, boolean extending, FlightPhase phase, double pitch, double below) {
             WeaponSpec.Envelope e = air.handling().cruise();
             WeaponSpec.Attack a = air.attack();
-            return new Turning(e.radius(speed), e.onset(speed), a.reattackMin(), a.diveLead(), air.reachPad(), extending,
-                    committed || !Autopilot.divesFromCruise(air), pitch, below);
+            boolean committed = Autopilot.committed(phase);
+            Height height = a.popsUp() && !committed ? Height.settling(air, speed, pitch, below) : Height.level(pitch, below);
+            return new Turning(e.radius(speed), e.onset(speed), a, air.reachPad(), extending, committed, height);
+        }
+    }
+
+    /**
+     * Height above the target along the path ahead: from path angle {@code pitch}, {@code below} blocks above it, the
+     * path bends down on {@code bend} (blocks, the push a winged airframe allows itself) to the descent angle {@code
+     * descent} and goes down to {@code floor}. A missile leaves its launch climbing at 20° and, pushing by half a g, rises
+     * some 300 blocks before it comes down to its cruise height: a target near the launcher is met from high above.
+     */
+    public record Height(double pitch, double below, double bend, double descent, double floor) {
+        /** Flown as now all the way. */
+        static Height level(double pitch, double below) {
+            return new Height(pitch, below, 0, 0, 0);
+        }
+
+        /** The airframe's return to its cruise height within its cruise push, climb and descent angles. */
+        static Height settling(WeaponSpec.Airframe air, double speed, double pitch, double below) {
+            WeaponSpec.Handling h = air.handling();
+            return new Height(Math.max(pitch, -h.climbAngle()), below, speed * speed / h.cruise().push(0), h.descentAngle(), air.cruiseHeight());
+        }
+
+        /** {path angle, degrees, positive down; blocks above the target} after {@code length} blocks of path. */
+        double[] after(double length) {
+            if (bend <= 0 || length <= 0) return new double[] {pitch, below};
+            double from = Math.toRadians(pitch), arc = Math.min(length, bend * Math.max(0, Math.toRadians(descent) - from));
+            double to = from + arc / bend;
+            double high = below + bend * (Math.cos(to) - Math.cos(from)) - (length - arc) * Math.sin(to);
+            return high <= floor ? new double[] {0, floor} : new double[] {Math.toDegrees(to), high};
         }
     }
 
@@ -239,7 +264,7 @@ public final class Route {
             Vec3 q = ahead.get(i);
             boolean last = i + 1 == ahead.size();
             if (last) {
-                double out = extension(x, z, dx, dz, q.x, q.z, t);
+                double out = extension(x, z, dx, dz, q.x, q.z, t, len);
                 len += out;
                 x += dx * out;
                 z += dz * out;
@@ -252,13 +277,24 @@ public final class Route {
                 // The target inside the plain turn circle but on the autopilot's circle within its margin (or the
                 // margin passed by the corner model above): the craft cannot turn onto it and flies out to the turn's
                 // reach and back, as the reapproach does; within the reattack range it dives straight.
-                double out = flyOut(x, z, dx, dz, q.x, q.z, t);
+                double out = flyOut(x, z, dx, dz, q.x, q.z, t, len);
                 if (out <= 0) return straight(len, x, z, q, line);
                 len += out;
                 x += dx * out;
                 z += dz * out;
                 arc = turnThenStraight(x, z, dx, dz, q.x, q.z, radius);
                 if (arc == null) return straight(len, x, z, q, line);
+            }
+            if (last && arc[3] > 0) {
+                // On course at the end of the turn, closer than where it began: a dive that no longer reaches the target
+                // from there flies past it and comes back.
+                double tx = q.x - arc[1] * arc[3], tz = q.z - arc[2] * arc[3], turned = arc[0] - arc[3];
+                double out = extension(tx, tz, arc[1], arc[2], q.x, q.z, t, len + turned);
+                double[] back = out <= 0 ? null : turnThenStraight(tx + arc[1] * out, tz + arc[2] * out, arc[1], arc[2], q.x, q.z, radius);
+                if (back != null) {
+                    len += turned + out;
+                    arc = back;
+                }
             }
             if (last && line != null) {
                 line[0] = q.x - arc[1] * arc[3];
@@ -295,12 +331,12 @@ public final class Route {
      * inside the turn circle (its centre {@code onset} ahead and one radius aside) by more than the margin, beyond the
      * reattack range, or while already extending, out until it is {@link Autopilot#turnReach} away; else 0.
      */
-    private static double extension(double x, double z, double dx, double dz, double qx, double qz, Turning t) {
+    private static double extension(double x, double z, double dx, double dz, double qx, double qz, Turning t, double len) {
         double px = qx - x, pz = qz - z, d2 = px * px + pz * pz, r = t.radius();
         double reach = Math.hypot(t.onset(), r) + r;
-        double band = t.band();
-        if (d2 <= band * band && !dives(px, pz, dx, dz, t)) return out(px, pz, dx, dz, reach);
-        if (d2 <= t.reattackMin() * t.reattackMin()) return 0;
+        double band = t.committed() ? t.attack().reattackMin() : t.attack().asks(), swing = t.attack().swing(t.committed());
+        if (d2 <= band * band && !dives(px, pz, dx, dz, t, len)) return out(px, pz, dx, dz, reach);
+        if (d2 <= swing * swing) return 0;
         if (!t.extending() || d2 >= reach * reach) {
             double side = dx * pz - dz * px >= 0 ? 1 : -1;
             double cx = px - dx * t.onset() + side * dz * r, cz = pz - dz * t.onset() - side * dx * r;
@@ -314,20 +350,23 @@ public final class Route {
      * Fly-out past target (qx, qz) to the turn's reach regardless of the circle test; 0 within the reattack range where
      * the dive takes it.
      */
-    private static double flyOut(double x, double z, double dx, double dz, double qx, double qz, Turning t) {
+    private static double flyOut(double x, double z, double dx, double dz, double qx, double qz, Turning t, double len) {
         double px = qx - x, pz = qz - z;
-        if (px * px + pz * pz <= t.reattackMin() * t.reattackMin() && dives(px, pz, dx, dz, t)) return 0;
+        double swing = t.attack().swing(t.committed());
+        if (px * px + pz * pz <= swing * swing && dives(px, pz, dx, dz, t, len)) return 0;
         return out(px, pz, dx, dz, Math.hypot(t.onset(), t.radius()) + t.radius());
     }
 
     /**
-     * Within the reattack range the craft turns or dives onto the target (px, pz) relative to here, heading (dx, dz),
-     * without flying out, as the autopilot decides ({@link Turning}, {@code Autopilot.next}): committed, behind, or
+     * The craft turns or dives onto the target (px, pz) relative to here, after {@code len} blocks of path, heading (dx,
+     * dz), without flying out, as the autopilot decides ({@link Turning}, {@code Autopilot.next}): committed, behind, or
      * reached by the dive.
      */
-    private static boolean dives(double px, double pz, double dx, double dz, Turning t) {
+    private static boolean dives(double px, double pz, double dx, double dz, Turning t, double len) {
         if (t.committed()) return true;
-        return px * dx + pz * dz < 0 || Autopilot.diveReaches(Math.sqrt(px * px + pz * pz), t.below(), t.pitch(), t.reattackMin(), t.lead(), t.margin());
+        if (px * dx + pz * dz < 0) return true;
+        double[] at = t.height().after(len);
+        return Autopilot.diveReaches(Math.sqrt(px * px + pz * pz), at[1], at[0], t.attack().diveRadius(), t.attack().diveLead(), t.margin());
     }
 
     /** Straight distance along (dx, dz) until the point (px, pz) relative to here is {@code reach} away. */

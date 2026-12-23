@@ -116,8 +116,7 @@ public final class MissileAutopilot {
         boolean diving = c.phase() == FlightPhase.TERMINAL;
         Autopilot.Turn turn = diving ? diveTurn : cruiseTurn;
         WeaponSpec.Attack attack = air.attack();
-        boolean outOfTurn = reapproach.update(c, nav, n, attack, air.reachPad(), c.flight().flown(turn.envelope()), finalLeg,
-                Autopilot.divesFromCruise(air));
+        boolean outOfTurn = reapproach.update(c, nav, n, attack, air.reachPad(), c.flight().flown(turn.envelope()), finalLeg);
         if (outOfTurn && (c.phase() == FlightPhase.TERMINAL || c.phase() == FlightPhase.POP_UP)) c.setPhase(FlightPhase.CRUISE);
         // The attack is flown in the vertical plane: it starts once the turn onto the target is done (a pop-up pulls
         // with the whole limit and would leave the turn none). A missile still turning at the pop-up range pops up
