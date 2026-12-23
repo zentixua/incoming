@@ -378,9 +378,11 @@ public final class BlastGameTests {
         BlockPos o = floor(test, 10, 34, Blocks.STONE);
         fill(level, o.offset(-30, 0, 0), o.offset(30, 0, 0), Blocks.TNT);
         pulses.clear();
-        test.runAfterDelay(5, () -> tnt(level, o.getX() - 30.5, o.getY(), o.getZ() + .5, 1));
+        // from end to end: TNT lights and burns only in chunks that live
+        when(test, o.offset(-31, 0, 0), () -> when(test, o.offset(31, 0, 0), () -> tnt(level, o.getX() - 30.5, o.getY(), o.getZ() + .5, 1)));
         test.succeedWhen(() -> {
-            test.assertTrue(count(level, o.offset(-30, 0, 0), o.offset(30, 0, 0), Blocks.TNT) == 0, "TNT is left");
+            int left = count(level, o.offset(-30, 0, 0), o.offset(30, 0, 0), Blocks.TNT);
+            test.assertTrue(left == 0, "TNT is left: " + left + " after " + pulses.size() + " blasts, lit " + level.getEntitiesOfClass(PrimedTnt.class, new AABB(o).inflate(64)).size() + ", its chunk ticks: " + level.isPositionEntityTicking(o.offset(-31, 0, 0)));
             test.assertTrue(level.getEntitiesOfClass(PrimedTnt.class, new AABB(o).inflate(64)).isEmpty(), "still burning");
             double a = 1e9, b = -1e9;
             for (Lit l : pulses) {
