@@ -11,3 +11,5 @@ rm $J/P.java $J/Film.java $J/SimTest.java; rm -r ext/probe/collapse/src/main/res
 rm $T/fire/Blaze.java $T/Film.java   # the stand-in for this part, and the blast's film
 # falling pieces stay as dark as their blocks were
 sed -i 's/Vec3 low, Vec3 cam) {/Vec3 low, Vec3 cam, float k) {/; s/setColor(s, s, s, 1)/setColor(s * k, s * k, s * k, 1)/; s/quad(bb, m.face\[i\], b.rot, p, low, cam)/quad(bb, m.face[i], b.rot, p, low, cam, site.blaze.dark(m.block[i]))/; s/quad(bb, f, q, p, low, cam)/quad(bb, f, q, p, low, cam, site.blaze.dark(s.v))/' $T/scene/Pieces.java
+# sparks only: flames are drawn as one body, never a picture for each
+sed -i "s/rnd.nextInt(4) == 0 ? ParticleTypes.LAVA : ParticleTypes.FLAME/ParticleTypes.LAVA/; s@h.watts() / 6e5) level@h.watts() / 4e6) level@; s/kg \* .018/kg * .028/" $T/scene/Picture.java

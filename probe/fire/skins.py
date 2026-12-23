@@ -23,8 +23,8 @@ for n, share in ((1, .18), (2, .42), (3, .68), (4, .90)):
         k = 17 + int(15 * grain[x][y]) + (9 if (x + int(3 * big(x, y))) % 5 == 0 else 0); px[x, y] = (k + 3, k + 1, k, 255)   # cracks along the grain of the wood
     im.save(out / f"char_{n}.png")
 # embers live in the cracks of the char; they breathe over eight frames
-for n, share in ((1, .06), (2, .16)):
-    im = Image.new("RGBA", (16, 16 * 8)); px = im.load(); hot = sorted((abs(small(x, y) - .5) + .35 * grain[y][x], x, y) for x in range(16) for y in range(16))[:int(256 * share)]
+for n, share in ((1, .05), (2, .12)):
+    im = Image.new("RGBA", (16, 16 * 8)); px = im.load(); hot = sorted((abs(small(x, y) - .5) + .07 * grain[y][x], x, y) for x in range(16) for y in range(16))[:int(256 * share)]
     import math
     for f in range(8):
         for i, (_, x, y) in enumerate(hot):

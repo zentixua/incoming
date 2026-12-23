@@ -21,6 +21,7 @@ public final class Marks {
     private static final Map<Long, Mark> ALL = new ConcurrentHashMap<>(); private static final Set<Long> CHANGED = ConcurrentHashMap.newKeySet();
     static void put(BlockPos p, @Nullable Mark m) { Mark was = m == null ? ALL.remove(p.asLong()) : ALL.put(p.asLong(), m); if (!Objects.equals(was, m)) CHANGED.add(SectionPos.asLong(p)); }
     static @Nullable Mark at(BlockPos p) { return ALL.isEmpty() ? null : ALL.get(p.asLong()); }
+    static void burning(Flames.Burning to) { ALL.forEach((k, m) -> { if (m.flame > 0) to.face(BlockPos.of(k), m.open, m.flame / 3.); }); }
     /** Sections to build anew since the last call. */
     public static List<Long> changed() { var l = List.copyOf(CHANGED); l.forEach(CHANGED::remove); return l; }
 }

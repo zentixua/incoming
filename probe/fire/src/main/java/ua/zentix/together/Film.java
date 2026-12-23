@@ -31,7 +31,7 @@ import ua.zentix.together.scene.*;
     private static final int FPS = 30; private static final BlockPos O = new BlockPos(0, 64, 0); private static final double LIT = .4, END = Double.parseDouble(System.getProperty("probe.end", "30"));
     private final double[] shots = Arrays.stream(System.getProperty("probe.shots", "").split(",")).filter(s -> !s.isBlank()).mapToDouble(Double::parseDouble).toArray();
     private boolean opened; private int ticks, frame = -1; private long clock; private volatile Site site; private Picture picture; private Pieces pieces; private Process ff; private OutputStream out; private PrintWriter log;
-    private double serverMs, passMax; private int served; private boolean lit; private final Set<BlockPos> lamps = new HashSet<>();
+    private double serverMs, passMax; private int served; private boolean lit; private final ua.zentix.together.fire.Flames flames = new ua.zentix.together.fire.Flames(); private final Set<BlockPos> lamps = new HashSet<>();
 
     public Film() { NeoForge.EVENT_BUS.register(this); NeoForge.EVENT_BUS.register(Scene.ONE); }
 
@@ -54,7 +54,7 @@ import ua.zentix.together.scene.*;
         var mc = Minecraft.getInstance(); if (mc.level == null || mc.player == null) return; ticks++;
         if (ticks == 1) { mc.options.hideGui = true; serve(() -> { world().setDayTime(Long.getLong("probe.day", 10200)); return 0; }); }
         if (ticks == 60) serve(() -> { House.build(world(), O); Garden.plant(world(), O); Hearthside.build(world(), O); return 0; });
-        if (ticks == 160) { Together.model(); site = serve(() -> new Site(world(), House.box(O), 7, 2)); site.blaze.pace = Double.parseDouble(System.getProperty("probe.pace", "7")); site.blaze.burn.windX = Scene.ONE.wind.x(); site.blaze.burn.windZ = Scene.ONE.wind.z(); site.running.start(site.blaze); picture = new Picture(site); NeoForge.EVENT_BUS.register(pieces = new Pieces(site)); }
+        if (ticks == 160) { Together.model(); site = serve(() -> new Site(world(), House.box(O), 7, 2)); site.blaze.pace = Double.parseDouble(System.getProperty("probe.pace", "7")); site.blaze.burn.windX = Scene.ONE.wind.x(); site.blaze.burn.windZ = Scene.ONE.wind.z(); site.running.start(site.blaze); picture = new Picture(site); NeoForge.EVENT_BUS.register(pieces = new Pieces(site)); flames.windX = Scene.ONE.wind.x(); flames.windZ = Scene.ONE.wind.z(); NeoForge.EVENT_BUS.register(flames); }
         if (ticks > 220 && frame < 0 && mc.levelRenderer.hasRenderedAllSections()) start(mc);
     }
     private void start(Minecraft mc) throws Exception {
@@ -80,7 +80,7 @@ import ua.zentix.together.scene.*;
         for (var c : done) if (mc.level.getBlockState(c.at()) != c.state()) { mc.level.setBlock(c.at(), c.state(), 2 | 16); if (!c.state().isAir()) say(t, "land", Vec3.atCenterOf(c.at()), 1); }
         var low = Vec3.atLowerCornerOf(site.wreck.low); for (float[] c : site.wreck.sim.crumbs) say(t, "break", low.add(c[1], c[2], c[3]), 1); for (float[] c : site.wreck.sim.dust) say(t, "blow", low.add(c[0], c[1], c[2]), c[3]);
         if (frame % 15 == 0) for (var h : site.blaze.state()) say(t, "fire", h.at(), h.watts());
-        picture.frame(1. / FPS);
+        flames.step(1. / FPS); picture.frame(1. / FPS);
     }
     /** What the library will do on the client: build anew the sections whose blocks changed their look, and light the place by its flames (client side only: the world has no such blocks). */
     private void looks(Minecraft mc) {

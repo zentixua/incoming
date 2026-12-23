@@ -12,10 +12,12 @@ ordinary blocks, falling by destruction's model, smoke by the volume engine. Bui
 ## For the common scene
 Take `src/main/java/ua/zentix/together/fire/` in place of the stand-in `fire/Blaze` (same calls: `heat`, `moved`, `tick`, `state`, `burning`; new: `light(pos)`,
 `pace`, `dark(piece)`) and `src/main/resources/assets/together/textures/block/`. Each frame the client builds anew the sections in `Marks.changed()`
-(`Film.looks`). `fetch.sh` shows the three-word change that keeps falling pieces dark.
+(`Film.looks`), steps `Flames` (`flames.step(dt)`, registered on the game bus) and gives it the wind. `fetch.sh` shows the three-word change that keeps falling pieces dark.
 
 ## What it teaches
 - Char over any block works by the loader's own channel: every block model is wrapped (`ModelEvent.ModifyBakingResult`), the place's look comes through
   `getModelData`. The world's blocks stay what they were, no block of ours is needed, falling pieces and other mods' wood included.
+- Flames are one body for the whole fire, not a picture on each block: burning faces give gas to a coarse field (half a block) round the fire, it rises,
+  lies under eaves, leans with the wind; the shader cuts tongues out of it. Drawn before the smoke and into depth, so smoke behind a flame stays behind it.
 - Skins lie at the very depth of the face they cover, so they do not flicker at a distance.
 - The law's outcome does not depend on the length of its step (0.1 s and 1.2 s burn the same house in the same time).
