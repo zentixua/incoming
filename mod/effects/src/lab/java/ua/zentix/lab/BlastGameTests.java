@@ -612,13 +612,16 @@ public final class BlastGameTests {
         });
     }
 
-    /** From deep under the ground nothing comes out: no harm above, no heat. */
+    /** From deep under the ground nothing comes out: no harm above, no heat; but it goes into a cave it breaks through to. */
     @GameTest(template = "pad", batch = "buried", timeoutTicks = 1200)
     public static void buriedChargeIsQuietAbove(GameTestHelper test) {
         ServerLevel level = test.getLevel();
         on = false;
         BlockPos o = floor(test, 28, 12, Blocks.STONE);
         LivingEntity sheep = still(level, EntityType.SHEEP, o.getX() + 2.5, o.getY(), o.getZ() + .5);
+        fill(level, o.offset(-6, -12, -6), o.offset(6, -1, 6), Blocks.STONE);
+        fill(level, o.offset(-3, -9, -3), o.offset(3, -7, 3), Blocks.AIR);
+        LivingEntity miner = still(level, EntityType.SHEEP, o.getX() + 2.5, o.getY() - 9, o.getZ() + 2.5);
         int[] went = new int[1];
         when(test, o, () -> {
             pulses.clear();
@@ -627,6 +630,7 @@ public final class BlastGameTests {
         test.succeedWhen(() -> {
             test.assertTrue(went[0] == 1, "still counted");
             test.assertTrue(sheep.getHealth() == sheep.getMaxHealth() && pulses.isEmpty(), "it came out: " + sheep.getHealth() + ", " + pulses.size());
+            test.assertTrue(!miner.isAlive(), "the cave under it is untouched: " + miner.getHealth());
         });
     }
 

@@ -215,6 +215,19 @@ class BlastTest {
         }
     }
 
+    /** A bomb in rock goes into the bunker it breaks through to, whole walls in it included, and into none further off. */
+    @Test
+    void bombGoesIntoABunkerNearIt() {
+        for (int gap : new int[]{4, 14}) {
+            Yard y = new Yard().box(-20, -40, -20, 20, -1, 20, Stuffs.ROCK).box(-5, -10 - gap - 4, -5, 5, -10 - gap - 1, 5, Stuff.AIR).box(-5, -10 - gap - 4, 3, 5, -10 - gap - 1, 3, Stuffs.BRICK);
+            Blast b = new Blast();
+            b.run(y, .5, .05, .5, 1000, 0, -1, 0, 10, 1);
+            System.out.printf("bomb, bunker %d m under it: %.0f kg into it, %d of 44 of its wall, up %.0f kg%n", gap, b.inside == null ? 0 : b.inside.out, count(b, y, Stuffs.BRICK), b.out);
+            assertEquals(gap == 4, b.inside != null);
+            assertEquals(gap == 4, count(b, y, Stuffs.BRICK) > 30);
+        }
+    }
+
     @Test
     void porchHoldsNoGas() {
         Yard y = new Yard().box(-3, 3, -3, 3, 3, 3, Stuffs.BOARDS);

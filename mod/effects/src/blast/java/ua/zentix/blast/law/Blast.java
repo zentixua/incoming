@@ -3,7 +3,9 @@ package ua.zentix.blast.law;
 import it.unimi.dsi.fastutil.HashCommon;
 import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.Arrays;
+import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Material;
 import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Cut;
@@ -46,6 +48,14 @@ public final class Blast {
     /** Charge that works into the open, kg. */
     public double working;
 
+    /** What went from under the ground into a hollow it broke through to: a blast of its own there, its blocks are among these; null: nothing did. */
+    public @Nullable Blast inside;
+    /** Where it began. */
+    public double x, y, z;
+    /** Ways looked along for such a hollow, and the step, m. */
+    private static final int LOOKS = 400;
+    private static final double STEP = .2;
+
     public int size;
     public long[] place = new long[256];
     public float[] seconds = new float[256], vx = new float[256], vy = new float[256], vz = new float[256];
@@ -75,6 +85,10 @@ public final class Blast {
         out = kg;
         room.clear();
         wave.clear();
+        inside = null;
+        this.x = x;
+        this.y = y;
+        this.z = z;
         if (!(kg > 0)) return;
         // a point on a face may round into the block: the charge lies before it
         for (int i = 0; i < 4 && (ax != 0 || ay != 0 || az != 0) && cells.at(Charge.floor(x), Charge.floor(y), Charge.floor(z)).solid(); i++) {
@@ -89,7 +103,7 @@ public final class Blast {
             return;
         }
         if (ax != 0 || ay != 0 || az != 0) Opening.contact(cells, x, y, z, ax, ay, az, deep, kg, crater, contact);
-        else dig(cells, x, y, z, kg, crater);
+        else if (crater > 0) dig(cells, x, y, z, kg, crater);
         for (int i = 0; i < contact.size; i++) add(contact.x[i], contact.y[i], contact.z[i], 0, contact.vx[i], contact.vy[i], contact.vz[i], contact.crushed[i] || contact.crater[i] && scattered(contact.x[i], contact.y[i], contact.z[i]));
         out = kg * Charge.vents(kg, deep);
         if (out > .1) {
@@ -98,7 +112,56 @@ public final class Blast {
             for (int i = 0; i < size; i++) fast.put(place[i], Math.sqrt(vx[i] * vx[i] + vy[i] * vy[i] + vz[i] * vz[i]));
             room.run(cells, x, y, z, out, contact, fast, (bx, by, bz, t, sx, sy, sz) -> add(bx, by, bz, t, sx, sy, sz, false));
         }
+        if (deep > 0) into(cells, x, y, z, kg, ax, ay, az, deep);
         sort();
+    }
+
+    /**
+     * What does not come out of the ground stays in it, unless the charge has cut its way to a cave or a bunker: then it goes there, by the
+     * thinnest way, less what cutting it took ({@link Removals#through} has the same measure for a wall).
+     */
+    private void into(Cells cells, double x, double y, double z, double kg, double ax, double ay, double az, double deep) {
+        if (contact.size == 0) return;
+        LongOpenHashSet cut = new LongOpenHashSet();
+        for (int i = 0; i < contact.size; i++) cut.add(Room.key(contact.x[i], contact.y[i], contact.z[i]));
+        double[] cuts = new double[Cut.values().length];
+        for (Cut c : Cut.values()) cuts[c.ordinal()] = c.depth(kg, Cut.INSIDE);
+        double cx = x + ax * deep, cy = y + ay * deep, cz = z + az * deep, far = cuts[Cut.EARTH.ordinal()] + 1, least = 1, ex = 0, ey = 0, ez = 0;
+        for (int i = 0; i < LOOKS; i++) {
+            double up = 1 - 2 * (i + .5) / LOOKS, flat = Math.sqrt(1 - up * up), turn = i * Math.PI * (3 - Math.sqrt(5)), wx = flat * Math.cos(turn), wz = flat * Math.sin(turn), used = 0;
+            for (double d = 0; d < far && used < least; d += STEP) {
+                double px = cx + wx * d, py = cy + up * d, pz = cz + wz * d;
+                // back out by the face it went in at
+                if ((px - x) * ax + (py - y) * ay + (pz - z) * az < .5) break;
+                int bx = Charge.floor(px), by = Charge.floor(py), bz = Charge.floor(pz);
+                Stuff s = cells.at(bx, by, bz);
+                if (s.solid()) {
+                    if (!cut.contains(Room.key(bx, by, bz))) break;
+                    used += STEP * s.thickness() / cuts[s.cut().ordinal()];
+                } else if (used > 0) {
+                    least = used;
+                    ex = bx + .5;
+                    ey = by + .5;
+                    ez = bz + .5;
+                    break;
+                }
+            }
+        }
+        double in = (kg - out) * (1 - least * least * least);
+        if (least >= 1 || in < .1) return;
+        inside = new Blast();
+        // the charge itself is not there: it digs nothing
+        inside.run((bx, by, bz) -> cut.contains(Room.key(bx, by, bz)) ? Stuff.AIR : cells.at(bx, by, bz), ex, ey, ez, in, 0, 0, 0, 0);
+        for (int i = 0; i < inside.size; i++) {
+            long k = inside.place[i];
+            add(Room.x(k), Room.y(k), Room.z(k), inside.seconds[i], inside.vx[i], inside.vy[i], inside.vz[i], inside.crushed[i]);
+        }
+    }
+
+    /** The memory of its waves goes to the next one; bodies are not asked about it after this. */
+    public void free() {
+        wave.free();
+        if (inside != null) inside.free();
     }
 
     /**

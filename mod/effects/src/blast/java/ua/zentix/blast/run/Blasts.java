@@ -350,6 +350,7 @@ public final class Blasts {
         List<? extends Entity> bodies = w.bodies != null && kg == w.kg ? w.bodies : Bodies.round(level, w.x(), at, Wave.FURTHEST, w.order != null, BlockWriter.of(level, w.cause));
         if (w.order != null) bodies = told(level, w, blocks, bodies);
         Bodies.harm(level, w.author, at, Math.cbrt(blast.out / Charge.PER_POWER), blast, bodies);
+        if (blast.inside instanceof Blast in) Bodies.harm(level, w.author, new Vec3(in.x, in.y, in.z), Math.cbrt(in.out / Charge.PER_POWER), in, bodies);
         World world = world(level, g, BlockPos.containing(at));
         if (Water.in(world::stuff, at.x, at.y, at.z)) Bodies.swimmers(level, w.author, world::stuff, kg, BlockWriter.of(level, w.cause));
         if (blast.out > .1) {
@@ -457,7 +458,7 @@ public final class Blasts {
             if (blast == null) breaks.add(() -> w.order.then.accept(Detonation.Answer.REFUSED));
             else {
                 List<BlockPos> blocks = reaches(level, w, w.at, w.kg, c.seen, blast, g);
-                blast.wave.free();
+                blast.free();
                 if (c.crafts != null) c.crafts.go(level, w);
                 for (BlockPos p : blocks) g.until.put(p.asLong(), level.getGameTime() + Going.TICKS);
                 breaks.add(() -> {

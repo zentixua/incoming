@@ -92,7 +92,7 @@ final class Crafts {
             if (into == null) h.blast.run(cells, h.at.x, h.at.y, h.at.z, kg, 0, 0, 0, crater);
             else h.blast.run(cells, h.at.x, h.at.y, h.at.z, kg, into.getStepX(), into.getStepY(), into.getStepZ(), crater);
             if ((long) h.box.getXSpan() * h.box.getYSpan() * h.box.getZSpan() <= WEIGHED) push(h, cells);
-            h.blast.wave.free();
+            h.blast.free();
         }
     }
 
