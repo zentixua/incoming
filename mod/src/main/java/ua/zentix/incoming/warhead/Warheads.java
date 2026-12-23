@@ -678,6 +678,8 @@ public final class Warheads {
         private boolean asked;
         /** What became of the charge; null: not known yet. */
         private Detonation.@Nullable Answer answer;
+        /** The charge's last block has left the world. */
+        private boolean gone;
         private int waited, after;
 
         SurfaceBlast(ServerLevel level, WeaponType weapon, Vec3 pos, @Nullable Entity direct, @Nullable UUID ownerId, long seed,
@@ -766,16 +768,17 @@ public final class Warheads {
             if (answer == null) return true;
             if (!happened()) return false;
             // the crater first: fuel runs into it, fragments and glass meet what the wave has left
-            if (++after == AFTER) aftermath(level);
+            if (!gone) return ++waited < DEFERRED_GIVE_UP_TICKS;
+            if (++after == 1) aftermath(level);
             // the ground is held until all that lost its support lies: the round's work ends and far terrain is told then
-            return after <= AFTER || after < FALLS_AT_MOST && Destruction.falls(level, BlockPos.containing(pos), Mth.ceil(FALLS_WITHIN));
+            return after < FALLS_AT_MOST && Destruction.falls(level, BlockPos.containing(pos), Mth.ceil(FALLS_WITHIN));
         }
 
         /** Sets the charge off once its ground is in memory. */
         private boolean ask(ServerLevel level) {
             if (!area.ready(level)) return false;
             asked = true;
-            detonation(level).go(level, a -> answer = a);
+            detonation(level).go(level, a -> answer = a, () -> gone = true);
             return true;
         }
 
@@ -830,7 +833,6 @@ public final class Warheads {
          * Ticks from the charge to its aftermath (est.): by then the wave and the gases of a room have taken their blocks out. Earlier, fragments
          * would crack a wall that is about to go, and a block that has become another one is left standing.
          */
-        private static final int AFTER = 12;
         /** Falls are waited for so long at most, ticks (est.), and so near, blocks. */
         private static final int FALLS_AT_MOST = 1200;
         private static final double FALLS_WITHIN = 32;
