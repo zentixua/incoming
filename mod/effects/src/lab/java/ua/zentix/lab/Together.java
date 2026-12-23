@@ -32,12 +32,12 @@ import ua.zentix.fire.inside.Field;
  * @param flats   nine-storey blocks, their corners
  * @param houses  wooden houses, their corners
  * @param charges where the charges come from, one every {@code gap} ticks: each flies on south and goes off on the first block in its way, so one that
- *                finds a hole goes in; none: the houses are alight and have burnt for {@value #BURNT} s
+ *                finds a hole goes in, and one with nothing in its way comes down {@value #FALLS} blocks on; none: the houses are alight and have burnt for {@value #BURNT} s
  * @param stood   blocks of the buildings, each building apart
  */
 record Together(List<BlockPos> flats, List<BlockPos> houses, List<Vec3> charges, int gap, Vec3 eye, Vec3 target, double lasts, List<Map<BlockPos, BlockState>> stood) implements LabScene {
     private static final ResourceLocation ORIGIN = Base.id("lab_together");
-    private static final double KG = 50, FUEL = 8, BURNT = 55, FAR = 64;
+    private static final double KG = 50, FUEL = 8, BURNT = 55, FAR = 64, FALLS = 20;
 
     static {
         Consequences.register(ORIGIN, new Consequences() {
@@ -111,6 +111,11 @@ record Together(List<BlockPos> flats, List<BlockPos> houses, List<Vec3> charges,
             if (now % gap == 0 && one < charges.size()) {
                 Vec3 from = o.add(charges.get(one));
                 BlockHitResult hit = level.clip(new ClipContext(from, from.add(0, 0, FAR), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
+                if (hit.getType() == HitResult.Type.MISS) {
+                    // what it flew at is gone: it comes down, so that every raid has the same number of blasts
+                    Vec3 on = from.add(0, 0, FALLS);
+                    hit = level.clip(new ClipContext(on, on.add(0, -FAR, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
+                }
                 if (hit.getType() == HitResult.Type.MISS) System.out.println("LAB charge " + one + " flew through");
                 else Detonation.of(hit.getLocation(), KG, cause()).on(hit.getDirection().getOpposite(), 0).flying(new Vec3(0, 0, 1), List.of()).fuel(FUEL)
                         .go(level, a -> System.out.println("LAB charge " + one + " " + a));
