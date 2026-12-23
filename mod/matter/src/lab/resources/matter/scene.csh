@@ -7,7 +7,7 @@ layout(rgba8, binding = 2) uniform writeonly image2D OUT_;
 layout(binding = 0) uniform usampler3D BL;
 layout(binding = 1) uniform sampler2D M;
 uniform int PASS; layout(binding = 2) uniform sampler2D K;
-uniform vec3 TURF, EYE, SUN, SUNC, SKYC, HOR, LO; uniform float EXPO; uniform vec4 BALL; uniform vec3 BALLC; uniform mat4 RAYS; uniform vec4 PIX;
+uniform vec3 TURF, EYE, SUN, SUNC, SKYC, HOR, LO; uniform float EXPO; uniform vec4 BOX[60]; uniform int BOXES; uniform vec4 BALL; uniform vec3 BALLC; uniform mat4 RAYS; uniform vec4 PIX;
 // The game's own display (EXPO 0; shown.glsl). Linear light of matter with this share of the frame lost, in the frame's display values.
 vec3 shownLight(vec3 light, float lost) {
     vec3 c = light / max(lost, 1e-4); c += .15 * max(dot(c, vec3(.2126, .7152, .0722)) - 1., 0.); c = pow(max(c, 0.), vec3(.4545455)); float k = max(max(c.r, c.g), c.b);
@@ -17,6 +17,17 @@ vec3 shownLight(vec3 light, float lost) {
 float h31(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 vec3 sky(vec3 d) { float s = max(dot(d, SUN), 0.); return mix(HOR, vec3(.62, .8, 1.2) * SKYC, pow(max(d.y, 0.), .5)) + SUNC * (.03 * pow(s, 6.) + .06 * pow(s, 64.) + 6. * smoothstep(.99996, .99999, s)); }
 bool full(ivec3 c) { ivec3 q = c - ivec3(LO), s = textureSize(BL, 0); if (any(lessThan(q, ivec3(0))) || any(greaterThanEqual(q, s))) return c.y < 0; return texelFetch(BL, q, 0).r > 0u; }
+// Nearest moving box on the way: distance and side.
+float boxed(vec3 p, vec3 d, float most, out vec3 n) {
+    n = vec3(0);
+    for (int i = 0; i < BOXES; i++) {
+        vec4 a = BOX[4 * i], b = BOX[4 * i + 1], c = BOX[4 * i + 2]; mat3 R = transpose(mat3(a.xyz, b.xyz, c.xyz)); vec3 o = R * p + vec3(a.w, b.w, c.w), w = R * d; w += vec3(equal(w, vec3(0))) * 1e-7;
+        vec3 u = (-BOX[4 * i + 3].xyz - o) / w, v = (BOX[4 * i + 3].xyz - o) / w, lo = min(u, v), hi = max(u, v); float in_ = max(lo.x, max(lo.y, lo.z)), out_ = min(hi.x, min(hi.y, hi.z));
+        if (out_ <= max(in_, 0.) || in_ <= 0. || in_ >= most) continue;
+        most = in_; vec3 side = -sign(w) * vec3(equal(lo, vec3(in_))); n = transpose(R) * side;
+    }
+    return most;
+}
 void main() {
     ivec2 q = ivec2(gl_GlobalInvocationID); if (any(greaterThanEqual(vec2(q), PIX.xy))) return;
     if (PASS == 1) { vec4 m = texelFetch(M, q, 0); vec3 o = imageLoad(C, q).rgb * texelFetch(K, q, 0).r * m.a + m.rgb; if (EXPO == 0.) { imageStore(OUT_, q, vec4(shownLight(m.rgb, 1. - m.a) + pow(min(imageLoad(C, q).rgb, 1.), vec3(1. / 2.2)) * m.a * pow(texelFetch(K, q, 0).r, .4545454), 1)); return; }
@@ -30,8 +41,10 @@ void main() {
     }
     float g = d.y < 0. ? -EYE.y / d.y : 1e6; vec3 gp = EYE + d * g;
     if (g < min(e, 15000.) && !(all(greaterThan(gp.xz, LO.xz)) && all(lessThan(gp.xz, hi.xz)))) { hit = true; e = g; n = vec3(0, 1, 0); }
-    if (hit) { vec3 p = EYE + d * e - n * .01; vec3 al = p.y > -.02 - 1. && n.y > .5 && p.y < 0. && p.y > -.5 ? TURF : (p.y < 0. ? vec3(.2, .135, .085) : vec3(.36, .32, .27)); float fade = exp(-e / 120.); al *= mix(1., .75 + .5 * h31(floor(p * 4.)), fade) * (.85 + .3 * h31(floor(p) + .5));
+    vec3 bn; float bd_ = boxed(EYE, d, e, bn); bool solid = bd_ < e; if (solid) { hit = true; e = bd_; n = bn; }
+    if (hit) { vec3 p = EYE + d * e - n * .01; vec3 al = p.y > -.02 - 1. && n.y > .5 && p.y < 0. && p.y > -.5 ? TURF : (p.y < 0. ? vec3(.2, .135, .085) : vec3(.36, .32, .27)); if (solid) al = vec3(.42, .3, .2); float fade = exp(-e / 120.); al *= mix(1., .75 + .5 * h31(floor(p * 4.)), fade) * (.85 + .3 * h31(floor(p) + .5));
         vec3 sp = floor(p + n * .5) + .5; float sh = 1.; vec3 x = p + n * .02; vec3 iv = 1. / SUN; ivec3 c = ivec3(floor(x)); vec3 tm = (vec3(c) + max(sign(SUN), 0.) - x) * iv, dl = abs(iv); for (int i = 0; i < 60; i++) { if (full(c)) { sh = 0.; break; } int k = tm.x < tm.y ? (tm.x < tm.z ? 0 : 2) : (tm.y < tm.z ? 1 : 2); tm[k] += dl[k]; c[k] += int(sign(SUN[k])); }
+        vec3 none; if (boxed(x, SUN, 60., none) < 60.) sh = 0.;
         o = al * (SUNC * max(dot(n, SUN), 0.) * sh + SKYC * (.6 + .4 * n.y)); if (BALL.w > 0.) { vec3 bl = BALL.xyz - p; float bd = max(dot(bl, bl), BALL.w * BALL.w); o += al * BALLC * max(dot(n, bl) / sqrt(bd), 0.) * BALL.w * BALL.w / bd; } o = mix(HOR, o, exp(-e / 4000.)); }
     imageStore(C, q, vec4(o, 1)); vec4 ax = RAYS * vec4(0, 0, 1, 1); imageStore(D, q, vec4(e * dot(d, normalize(ax.xyz / ax.w))));
 }

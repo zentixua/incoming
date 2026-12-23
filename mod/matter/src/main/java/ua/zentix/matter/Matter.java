@@ -132,6 +132,43 @@ public final class Matter {
         private double age(double t, double now) { double own = clock == null ? Double.NaN : clock.getAsDouble(); return Double.isNaN(own) ? t - born : own - (now - t); }
     }
 
+    /** A solid in the air ({@link Matter#add(Solid, Solid.Motion)}) until {@link #stop}. */
+    public final class Body {
+        private final Solid solid; private final Solid.Motion motion; private final double born = around.now(0); private final @Nullable ClientLevel level = Minecraft.getInstance().level;
+        private @Nullable DoubleSupplier clock;
+        private Bodies.@Nullable Held held;
+        private boolean live, stopping;
+        /** Where it was when it was stopped, in the world. */
+        private @Nullable Solid.Pose last;
+
+        private Body(Solid solid, Solid.Motion motion) { this.solid = solid; this.motion = motion; }
+
+        /** It moves by a clock of its own, s; NaN: the clock has forgotten it, and it goes on by the air's. */
+        public Body clock(DoubleSupplier time) { clock = time; return this; }
+
+        /**
+         * It moves no more: it is gone, or blocks stand in its place now. Its {@link Solid.Motion} is asked a last time; the air stays shut there until the blocks
+         * changed by now are read.
+         */
+        public void stop() {
+            if (!live || stopping) return;
+            stopping = true; double now = around.now(0); last = pose(now, now); last.still();
+        }
+
+        /** Whether it still stands in the air's way. */
+        public boolean live() { return live; }
+        public Solid solid() { return solid; }
+
+        /** Its pose at {@code t} of the air's clock, which stands at {@code now}, s; {@code when} by the air's clock. */
+        private Solid.Pose pose(double t, double now) {
+            double own = clock == null ? Double.NaN : clock.getAsDouble(), asked = Double.isNaN(own) ? t : own - (now - t); Solid.Pose p = new Solid.Pose(); p.when = asked;
+            motion.at(asked, p); double old = Math.clamp(asked - p.when, -GUESS, GUESS); p.when = asked - old; p = p.on(asked); p.when = t; return p;
+        }
+    }
+
+    /** A pose older or newer than this is not moved on by its speed any farther, s. */
+    private static final double GUESS = .5;
+
     /** A ball of light among the matter. */
     public interface Glow {
         /** Age after which it is dark, s. */
@@ -182,19 +219,51 @@ public final class Matter {
         return e;
     }
 
+    private final List<Body> bodies = new ArrayList<>();
+
+    /**
+     * A solid that matter does not pass: it pushes the air aside where it goes and draws it in behind. Add it in the tick its blocks go: they stand until the change is
+     * read, so its place is never open. Where no matter is it costs only the question where it is; of very many the {@link Bodies#MOST} that look largest count.
+     */
+    public Body add(Solid solid, Solid.Motion motion) {
+        Body b = new Body(solid, motion); if (none || pass.failed()) return b;
+        b.live = true; bodies.add(b); return b;
+    }
+
+    private void leave(Predicate<Body> which) { bodies.removeIf(b -> { if (!which.test(b)) return false; b.live = false; return true; }); }
+
+    /** The solids at engine time {@code to}, the end of the coming step. */
+    private void solids(double now, double to) {
+        if (bodies.isEmpty()) { engine.solids(new ArrayList<>()); return; }
+        leave(b -> b.held != null && b.held.gone); List<Bodies.Held> at = new ArrayList<>(); double t = start + to;
+        for (Body b : bodies) {
+            // what it did before it was made nobody knows: a joiner's past runs without it; an engine behind the clock has it standing where it began, for the blocks it was are read already
+            if (t < b.born && past) continue;
+            Solid.Pose p = b.last == null ? b.pose(Math.max(t, b.born), now) : b.last.on(b.last.when); if (t < b.born) p.still();
+            p.x -= originX; p.z -= originZ; p.when = to; if (!p.sound()) continue; p.tame(Bodies.far(b.solid));
+            if (b.held == null) b.held = new Bodies.Held(b.solid, p); else b.held.pose = p;
+            if (b.stopping && Double.isNaN(b.held.stopped)) b.held.stopped = engine.end();
+            at.add(b.held);
+        }
+        engine.solids(at);
+    }
+
     private void drop(Predicate<Event> which) { events.removeIf(e -> { if (!which.test(e)) return false; e.live = false; return true; }); }
 
     /** The events something may still come of. */
     public Collection<Event> events() { return Collections.unmodifiableList(events); }
 
     /** Another world, or none: nothing carries over. */
-    public void reset() { drop(e -> true); shown = 1; world = null; free("reset"); }
+    public void reset() { drop(e -> true); leave(b -> true); shown = 1; world = null; free("reset"); }
 
     /** Begins anew at the present age of every event, as for a joiner: the air's clock has jumped, what hung in the air has moved on unseen. */
     public void again() {
         if (engine != null) { engine.close(); engine = null; }
-        idle = true; past = false; for (Event s : events) { s.given = Double.NaN; s.wave = null; s.pent = 0; }
+        anew(); idle = true; past = false; for (Event s : events) { s.given = Double.NaN; s.wave = null; s.pent = 0; }
     }
+
+    /** The engine's time begins again: bodies that only waited for their blocks are gone. */
+    private void anew() { leave(b -> b.stopping); for (Body b : bodies) b.held = null; }
 
     /** Where the wind of the last {@code age} s took what hung in the air, m. */
     private Vec3 carried(ClientLevel level, double age) {
@@ -207,7 +276,7 @@ public final class Matter {
     private void free(String why) {
         boolean kept = engine != null || pass.holds(); long held = MatterGl.held();
         if (engine != null) { engine.close(); engine = null; }
-        blocks = null; idle = true; waited = 0; past = false; ClientGas.close(); pass.release();
+        anew(); blocks = null; idle = true; waited = 0; past = false; ClientGas.close(); pass.release();
         if (kept) LOG.info("[matter] {}: {} MB freed, {} bytes held", why, held >> 20, MatterGl.held());
     }
 
@@ -220,9 +289,9 @@ public final class Matter {
     /** Every client tick, paused or not: another world's matter goes at once, all of it once the air has been clean for {@link #CLEAN}. */
     public void tick(@Nullable ClientLevel level) {
         if (world != null && world != level) leave(level);
-        drop(s -> s.level != level);
+        drop(s -> s.level != level); leave(b -> b.level != level || b.stopping && !any());
         none = !around.on(); if (!none) { pass.prepare(); MatterWarm.tick(level); }
-        if (none) { drop(s -> true); free("effects quality is off"); }
+        if (none) { drop(s -> true); leave(b -> true); free("effects quality is off"); }
         long now = System.nanoTime();
         if (any()) cleanSince = now;
         else if ((engine != null || pass.holds()) && now - cleanSince > CLEAN) free("clean air");
@@ -310,7 +379,7 @@ public final class Matter {
 
     /** Every event begins anew in a new engine. */
     private void afresh() {
-        engine.close(); engine = null; begun.afresh(); for (Event s : events) { s.given = Double.NaN; s.wave = null; s.pent = 0; }
+        engine.close(); engine = null; anew(); begun.afresh(); for (Event s : events) { s.given = Double.NaN; s.wave = null; s.pent = 0; }
     }
 
     /** The clock when the unseen past began, and the engine's time then; {@code rough}: fine steps were given up for it; {@code caught}: it is as old as the world. */
@@ -373,17 +442,18 @@ public final class Matter {
         waited = 0;
         // never while an event waits for its first matter (a fall, a delay): it would wait for ever
         if (engine == null || idle) {
-            if (engine != null && bricks != Integer.getInteger("matter.bricks", around.settings().bricks())) { engine.close(); engine = null; }
+            if (engine != null && bricks != Integer.getInteger("matter.bricks", around.settings().bricks())) { engine.close(); engine = null; anew(); }
             originX = (int) Math.floor(eye.x / 1024) * 1024; originZ = (int) Math.floor(eye.z / 1024) * 1024;
             if (engine == null) { blocks = new GameBlocks(EXACT); bricks = Integer.getInteger("matter.bricks", around.settings().bricks()); engine = new MatterEngine(bricks, blocks); engine.wait = EXACT; idle = true; if (begun.made(!EXACT && around.live())) { past = false; return; } }
             else if (begun.waits()) return;
             double first = now;
-            for (Event s : events) first = Math.min(first, now - s.age(now, now));
+            long seed = 0; for (Event s : events) { double born = now - s.age(now, now); if (born <= first) { first = born; seed = s.seed; } }
             if (gone) first = now;
             // a past begun again keeps what it has learned of the card
             if (!past) { rough = false; steps = 1; pass.cost().last = 0; }
             start = Math.max(first, now - PAST) - engine.end(); past = now - first > 1; caught = false;
             pastSince = now; pastFrom = engine.end(); spent = gained = 0;
+            Surroundings.Wind w = around.wind(level, now - first); engine.gusts.begin(seed, originX, originZ, start + engine.end() - first, w.x(), w.z());
         }
         MatterCalls.mark(null); blocks.frame(level, originX, originZ, eye); MatterCalls.mark("blocks");
         engine.eye((float) (eye.x - originX), (float) eye.y, (float) (eye.z - originZ));
@@ -437,11 +507,13 @@ public final class Matter {
                 s.given = until;
             }
             long before = EXACT ? System.nanoTime() : 0;
-            engine.begin(step, in); if (EXACT || past) engine.work(1);
+            solids(now, engine.end() + step); engine.begin(step, in); if (EXACT || past) engine.work(1);
             if (EXACT) { org.lwjgl.opengl.GL11.glFinish(); LOG.info("[matter] step to {} of {}: {} ms, {} bricks, cells kept {} times coarser, speed {}, divergence {}, broken {}", engine.end(), now - start, (System.nanoTime() - before) / 1_000_000, engine.bricksInUse(), engine.tight(), engine.topSpeed, engine.worstDivergence, engine.broken); }
         }
         caught = now - start - engine.end() < 3 * STEP;
         MatterCalls.mark(null); blocks.read(); MatterCalls.mark("blocks");
+        // blocks that went since the step began may be read before its later parts: the bodies they are now stand there from then on
+        if (!past && bodies.stream().anyMatch(b -> b.held == null)) solids(now, engine.end());
         // the works of a step are shared by the frames until the next one is due; the matter moves on with its velocity meanwhile
         engine.work((now - start - engine.end() + frame) / step);
         engine.picture.since(past ? 0 : (float) Math.clamp(now - start - engine.time(), 0, 2 * step));

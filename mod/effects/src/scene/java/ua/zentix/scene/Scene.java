@@ -2,7 +2,9 @@ package ua.zentix.scene;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.sounds.SoundEvent;
@@ -16,6 +18,7 @@ import ua.zentix.base.api.BlockFacts;
 import ua.zentix.base.api.Material;
 import ua.zentix.base.api.Shock;
 import ua.zentix.matter.Matter;
+import ua.zentix.matter.Solid;
 import ua.zentix.matter.Surroundings.Lamps;
 import ua.zentix.matter.source.Dust;
 import ua.zentix.matter.source.MatterSource;
@@ -113,21 +116,37 @@ public final class Scene {
         public double vx, vy, vz, wx, wy, wz;
     }
 
-    /** Bodies that stand in the way of matter now. The engine does not take them yet: they are kept here for it. */
-    private static final List<Body> BODIES = new ArrayList<>();
+    private static final Map<Body, Matter.Body> BODIES = new IdentityHashMap<>();
 
     /** Add it in the frame its blocks vanish. */
     public static void add(Body body) {
-        BODIES.add(body);
+        if (body.boxes().isEmpty()) return;
+        // the engine has let go of those of another world itself
+        BODIES.values().removeIf(b -> !b.live());
+        Host h = host();
+        var solid = new Solid(body.boxes().stream().map(b -> new Solid.Box(b.x(), b.y(), b.z(), b.halfX(), b.halfY(), b.halfZ())).toList());
+        Pose at = new Pose();
+        BODIES.put(body, h.matter().add(solid, (t, to) -> {
+            body.pose(at);
+            // where it is drawn in this frame; the engine moves it on from there
+            to.when = h.now() + Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false) / 20.;
+            to.x = at.x;
+            to.y = at.y;
+            to.z = at.z;
+            to.turn.set(at.turn);
+            to.vx = at.vx;
+            to.vy = at.vy;
+            to.vz = at.vz;
+            to.wx = at.wx;
+            to.wy = at.wy;
+            to.wz = at.wz;
+        }));
     }
 
     /** Remove it in the frame blocks stand in its place, or when it is gone. */
     public static void remove(Body body) {
-        BODIES.remove(body);
-    }
-
-    static List<Body> bodies() {
-        return BODIES;
+        Matter.Body b = BODIES.remove(body);
+        if (b != null) b.stop();
     }
 
     // ---- light ----

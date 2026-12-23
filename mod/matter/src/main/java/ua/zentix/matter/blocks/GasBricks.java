@@ -349,6 +349,14 @@ public final class GasBricks {
         return n;
     }
 
+    /** Whether the brick's bytes are missing or behind the world. */
+    public boolean behind(Brick b) {
+        if (b.stale || b.assembling) return true;
+        for (long s : changedSections)
+            if (x(s) >= b.x0 && x(s) <= b.x1 && y(s) >= b.y0 && y(s) <= b.y1 && z(s) >= b.z0 && z(s) <= b.z1) return true;
+        return false;
+    }
+
     /** A block of the client's world changed (after the change). */
     void blockChanged(int x, int y, int z) {
         long section = key(x >> 4, y >> 4, z >> 4);

@@ -22,7 +22,8 @@ record BlastScene(BiConsumer<ServerLevel, BlockPos> builds, Vec3 tnt, Vec3 eye, 
             if (y == 5 || side) level.setBlockAndUpdate(at.offset(x, y, z), (y == 5 ? Blocks.OAK_PLANKS : (x + z) % 3 == 0 && y > 0 && y < 3 ? Blocks.GLASS : Blocks.BRICKS).defaultBlockState());
         }
     }, new Vec3(.5, 0, .5), new Vec3(-16, 4, -18), new Vec3(4, 4, 0));
-    static final BlastScene INSIDE = new BlastScene(HOUSE.builds, new Vec3(7.5, 0, .5), HOUSE.eye, HOUSE.target);
+    /** Seen from upwind: the dust of the house goes away from the camera. */
+    static final BlastScene INSIDE = new BlastScene(HOUSE.builds, new Vec3(7.5, 0, .5), new Vec3(-14, 5, 20), new Vec3(8, 6, 0));
     static final BlastScene POND = pond(3), POOL = pond(1);
 
     private static BlastScene pond(int deep) {

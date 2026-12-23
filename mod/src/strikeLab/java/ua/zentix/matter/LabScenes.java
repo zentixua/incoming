@@ -116,6 +116,18 @@ final class LabScenes {
         }
     }
 
+    /** A far rocket's smoke, given beside a corner of the coarse cells round its bricks: it stays where it was given. */
+    static void corner() {
+        for (float[] at : new float[][]{{-15.2f, 65.8f, -128.4f, 500}, {-11.1f, 1, 489.7f, 0}, {-746.3f, 1, -535, 0}}) {
+            LabWorld w = new LabWorld(-64, -64, 128, 128, -16, 32); MatterEngine e = new MatterEngine(256, w); e.wait = true; e.law.windX = 0; e.law.angle = .011f; e.eye(0, 67, at[3]);
+            for (int k = 0; k < 3; k++) e.step(.05f, k > 0 ? List.of() : List.of(new Release(at[0], at[1], at[2], Shape.ball(0, 0, 0, 1.8), new Amounts(355, 0, 0, 0, 0, 230, 28, 0, 0, 0, 0), 0, 7, Ground.TURF.dust, false)));
+            double all = e.held()[0], near = e.held(new double[]{at[0] - 24, at[1] - 24, at[2] - 24, at[0] + 24, at[1] + 24, at[2] + 24})[0];
+            System.out.printf(Locale.ROOT, "corner at %.0f %.0f %.0f: soot %.0f of 355, %.0f of it within 24 m; bricks %s%n", at[0], at[1], at[2], all, near, Arrays.toString(e.bricksByLevel()));
+            if (Math.abs(all - 355) > 4 || near < 350) { System.out.println("FAILED"); System.exit(1); }
+            e.close();
+        }
+    }
+
     /** Smoke blown into a tunnel whose blocks are read late (0, 1 and 3 steps): it goes in, the later the less, and none of it is lost. */
     static void tunnel() {
         for (int lag : new int[]{0, 1, 3}) {

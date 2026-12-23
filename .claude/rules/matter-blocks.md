@@ -48,7 +48,7 @@ every frame.
   only on the worker, and a failing one is taken as full if it hides its neighbours, else as air. Tags `matter:gas_passes` (leaves, fences,
   bars, grates, scaffolding) and `matter:gas_holds` (powder snow: empty collision). Fluids have no collision and still hold:
   sources and waterlogged blocks wholly, a stream up to its height.
-- Not seen: Sable craft (their blocks are in a distant plot), entities, moving pistons.
+- Not seen: Sable craft (their blocks are in a distant plot), entities, moving pistons. Whoever knows such a body gives it to the engine (`Matter.add(Solid, Motion)`, `matter.md`).
 
 ## Provider (`GasBricks`, `ClientBlocks`, `ClientGas`)
 - The game thread copies palettes only (the client's sole writer of them); shapes, cells and bytes are the worker's, one
