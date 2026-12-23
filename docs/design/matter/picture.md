@@ -121,6 +121,7 @@ the roof, then held in; from inside, the burning pieces fall and go out: ![game]
   in place of the matter's two.
 - One jittered ray for every fourth pixel of the half-resolution picture, another of the four each frame (`sparse`), from brick to brick by their links; eighths of a brick that hold nothing are
   skipped (`walk.glsl`). Coarser levels begin at a dithered range.
+  After the light every eighth passes what it holds up to all above it (`raise.csh`): the ray comes down from the coarsest brick, and that one's own cells do not know of smoke in a room apart.
 - **Fronts.** A step of half a cell cuts lobes finer than itself at random depths; averaged over frames that looks like brush
   strokes. So a step that turns out too opaque is taken back and repeated in short ones (down to .08 cell); every ray finds the
   same surface. A faint sample may not stand for a long step either: the limit is an optical depth of .1 at the front, more
