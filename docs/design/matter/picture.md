@@ -21,16 +21,23 @@ light and transmittance in front of a point (layer quads, probes, glass).
 - Billows are round lobes with creases (cell noise, squared distance), 4 octaves in one texture, tiled at 1024, 64 and 4 m:
   the same billow in every level.
 - The noise is read where the gas was when its phase began. A sheared lump is a hair within half a second (a ring's shear is 5-10
-  per second), so two phases of 0.4 s are renewed in turn and each sample reads one, by its age and stretch. Lives of
-  different length side by side do not work: where they meet, coordinates tear into hair and rings.
-- Both phases begin at a slow coordinate, carried 1.6 s by the flow three levels coarser: it holds the bulk motion and hardly any
-  shear, so a lump stays itself from phase to phase. The moment of renewal varies over tens of metres (`node.glsl` `lives`):
-  renewed everywhere at once, the whole cloud changes its face together.
-- Where the flow deforms the cloud fast the slow coordinate begins again after two short lives or one (`MatterPicture.kept`, by the fastest gas over
-  the cloud's height): a jet along a street at 30 m/s pulls even it into hair, and so does a near burst of 16 m/s that is 9 m high. The short lives
-  stay as they are: a step of 0.05 s would renew shorter ones in view.
-- Neighbours renew at most 0.1 of a life apart (`node.glsl` `lives`): where the seeds differ the slow coordinate smears over about 3 m, and that has to
-  pass while the phase has no share in the picture. At 0.3 it was a comb of rays on the whole lobe.
+  per second), so a lump follows its own gas only for a while: its way apart from the bulk's (the flow three levels coarser) fades with 0.25 s
+  (`coords.csh` `LATE`, presentation). An eddy moves it and does not draw it out. When this was done by beginning again every 0.4 s, the pattern sprang back each time.
+- The bulk shears too, only slower, and a coordinate that never began again would have to let the gas slide through the pattern. So two phases are renewed in
+  turn, each on a new piece of the noise, after 0.4 s in a burst or a jet and up to 3.2 s in a cloud that only rises (`MatterPicture.life`: the fastest gas over the
+  cloud's height, without steps, as a fire at a limit would flicker).
+- The cloud never changes its face at once. Each lump, some 6 m wide (from cells of 2 m on, as many cells), turns from one phase to the other at a moment of its own that goes with the gas
+  (`light.csh`): at any time some are turning, most show one piece. The two mixed over the whole cloud all the while blur its caps; turned everywhere at
+  once a fire's smoke jumped every 0.8 s. The turn goes on in every frame (`GO`), not with the solutions, evenly in the time
+  that is shown (`Turns`): a new solution comes up to a step late, so a turn begins a step after what left began again; another pace comes by and by, so that a strike
+  does not turn the calm cloud beside it at once. `StrikeLab fire` and
+  `tools/matter_lab/jumps.py` measure it: no frame may differ from the last by over 1.35 of the median round it.
+- All levels carry one pattern: a coarse node goes on from what the finest brick at its place carries (`coords.csh` `deep`). Each level for itself drifted apart, and
+  a brick that gave way to coarser cells changed its pattern, metres wide, within one frame.
+- Lumps are drawn below the cell, so the same smoke has larger ones in larger cells. A brick begins and ends with the lumps of its parent and moves to its own and back
+  over four steps (`Brick.grain`, in the size its nodes carry, so lumps do not end at a face); one that a source makes in clear air has its own at once, and one whose slot is needed goes at once.
+- No brick is made finer than is asked for at its place, and one that stands goes only when a tenth less would be asked too (`MatterEngine.levelFor`). Else a
+  neighbour's claim made them again a step after they went, forty at a time. One that is asked for stays while matter beside is about to enter it (`Brick.leaves`).
 - Fire light on matter above a quarter of white is held back (`light.csh` `FIRELIT`) and shaded by the billows' folds: cut at white, a
   cloud at night was one flat orange, brighter than its fire.
 - A cell's own share moves the surface by less than a cell, too little for lumps two to four cells wide: broken matter takes 0.7
@@ -55,8 +62,18 @@ is still black: light goes centimetres into it.
 The sun's depth of every node is found each step. The sky and the ground, which change slowly, are read by a quarter of the nodes in turn
 (`TURN` in `light.csh`; at once where matter is new or the sun moved): 45 % fewer reads, at most 4 levels of 255 off at 0.5 s.
 
-The sky's light fades on its way down by colour, as the matter's albedo has it (diffusion: √((1 − a)(1 − 0.6a))): under dust it is warm, not blue. Dust of albedo 0.7 is the measure (0.42 of the depth), `light.csh`, in the matter's own share: walls shade all alike); paler matter, spray and snow, passes more on and stays white in the shade. What is
-still blue on a dark underside is the air before it: at 330 m at noon 15, 21 and 31 of 255 over 42, 37 and 33.
+The sky's light fades on its way down by colour, as the matter's albedo has it (diffusion: √((1 − a)(1 − 0.6a))): under dust it is warm, not blue. Dust of albedo 0.7 is the
+measure (0.42 of the depth, `light.csh`, in the matter's own share: walls shade all alike); paler matter, spray and snow, passes more on and stays
+white in the shade. The
+air before a dark underside gives light too, 3 % of the horizon's over 300 m, more than the matter there does. All the way to the horizon it is the
+horizon's colour; near, it is daylight scattered once, by what haze and clean air take of each colour: with the game's saturated horizon for it the
+middle of a raid's clouds was blue-black. Deep inside, a share of daylight is always left, dark and warm (`LAST`, presentation); none
+where no sky light reaches the eye, so smoke in a shut room stays dark.
+
+**Where the cells change size** the picture has no edge. Three things go over from one size to the next within a node of the border, on both sides:
+the light (coarse nodes take that of the finer ones in their place, the ring round the finer ones that of the coarser, `light.csh`); how far before
+a dense sample the light is looked for; and which waves the detail has. The last two go by a size of cells kept on the nodes. Each cell size alone
+finds its light a little otherwise, and a border seen along its plane stood as a straight edge in the smoke.
 
 **Colour of the light** (`client/far/Daylight`). The light on open ground is the game's; `Daylight` parts it into the sun's beam and the sky by the
 mod's own air: what clean air takes out of the beam comes back from the sky, half of it down, and four fifths of what haze takes. Overhead
