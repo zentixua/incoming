@@ -1,7 +1,7 @@
 #version 430
 // Burning gas seen from the camera: thin and bright where it meets the air, duller and folded inside.
 layout(binding=0) uniform sampler3D V; layout(binding=1) uniform sampler3D S; layout(binding=2) uniform sampler2D D; layout(binding=3) uniform sampler3D A; layout(binding=4) uniform sampler3D NO;
-uniform mat4 I, M; uniform vec3 lo, size, org, from, upto; uniform float t, h, since; out vec4 o;
+uniform mat4 I, M; uniform vec3 lo, size, org, from, upto; uniform float t, h, since; layout(location=0) out vec4 o; layout(location=1) out vec4 own;   // own: the share that is light of its own (OwnLight)
 const float FINE=.35, THICK=7., GLOWS=6.;
 // r: what was solved, carried on by its own speed to this frame, or the flame would stand between two steps
 float flame(vec3 p, vec3 v, float r){
@@ -23,8 +23,8 @@ void main(){
     r=flame(p,v,r); if(r<=.03) continue;
     float hot=clamp(r*.9+(texture(NO,(p+org-vec3(0,t*4.5,0))/vec3(1.6,2.8,1.6)).r-.5)*.7,0.,1.), k; vec3 em;
     em=mix(mix(vec3(1.,.085,.003),vec3(1.,.22,.014),smoothstep(.10,.42,hot)),vec3(1.,.44,.06),smoothstep(.42,.95,hot))*mix(.22,1.,hot*hot)*GLOWS; k=smoothstep(.03,.30,r)*THICK*(.12+1.1*hot*hot);
-    float q=exp(-k*STEP); L+=T*em*(1.-q); T*=q; if(T<.75&&front<0.) front=x;
+    float q=exp(-k*STEP); L+=T*em*(1.-q); T*=q; if(T<.25&&front<0.) front=x;
   }
-  if(T>.995) discard; vec3 c=pow(1.-exp(-L),vec3(1./2.2)); float cover=max(1.-T,max(c.r,c.g)*.85); o=vec4(c,cover);
+  if(T>.995) discard; vec3 c=pow(1.-exp(-L),vec3(1./2.2)); float cover=max(1.-T,max(c.r,c.g)*.85); o=vec4(c,cover); own=vec4(cover,0.,0.,cover);
   vec4 h=M*vec4(d*front,1.); gl_FragDepth=front<0.?z:min(z,h.z/h.w*.5+.5);
 }

@@ -27,6 +27,7 @@ import ua.zentix.matter.Solid;
 import ua.zentix.matter.Surroundings.Lamps;
 import ua.zentix.matter.source.Dust;
 import ua.zentix.matter.source.MatterSource;
+import ua.zentix.scene.view.OwnLight;
 
 /**
  * What the client halves of the parts draw and sound through: the one volume of smoke and dust, one light on it, one shake, one ear. A part says what
@@ -238,6 +239,7 @@ public final class Scene {
     /** The host calls it once a frame, at the place in the frame said above. */
     public static void painted(RenderLevelStageEvent e) {
         if (PAINTERS.isEmpty()) return;
+        OwnLight.take();
         // the game has put its view away by the end of the level, and a shader pack leaves depth writes off
         var view = RenderSystem.getModelViewStack();
         view.pushMatrix().set(e.getModelViewMatrix());

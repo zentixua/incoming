@@ -88,16 +88,20 @@ public final class Glow {
             cells.put(cell, place);
             wanted.mergeInt(place, light, Math::max);
         });
+        var gone = new LongArrayList();
+        for (long p : LIT.keySet()) if (!wanted.containsKey(p)) gone.add(p);
         var changed = new LongArrayList();
-        for (long p : LIT.keySet().toLongArray()) if (!wanted.containsKey(p) && changed.size() < CHANGES) {
-            LIT.remove(p);
-            changed.add(p);
-        }
+        // new ones first, a few places kept for the old: a fire whose lamps all move would go dark in between
+        int most = CHANGES - Math.min(gone.size(), CHANGES / 4);
         for (var e : wanted.long2IntEntrySet()) {
-            if (changed.size() >= CHANGES) break;
+            if (changed.size() >= most) break;
             if (Math.abs(LIT.get(e.getLongKey()) - e.getIntValue()) < STEP) continue;
             LIT.put(e.getLongKey(), e.getIntValue());
             changed.add(e.getLongKey());
+        }
+        for (long p : gone) if (changed.size() < CHANGES) {
+            LIT.remove(p);
+            changed.add(p);
         }
         for (long p : changed) level.getLightEngine().checkBlock(BlockPos.of(p));
     }

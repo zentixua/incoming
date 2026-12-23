@@ -206,9 +206,10 @@ public final class Matter {
      * @param glass    texture: light and transmittance of that surface; 0: the frame has none
      * @param among    texture: clouds in the frame that are not the engine's, light in display values and transmittance; 0: none
      * @param places   where at most four of those stand, eight numbers each ({@code PLACES} in composite.csh), the rest 0
+     * @param shines   texture, red: the share of each pixel that is light of its own, a flame's, which no shadow darkens; 0: none
      * @param fog      the world's fog where it is thick (water, lava, Nether, blindness): start and end, m, 1 for an upright drum; end 0: none
      */
-    public record Frame(ClientLevel level, Vec3 eye, float partial, Matrix4f camera, int width, int height, boolean own, double exposure, int distance, int glass, int among, float[] places, float[] fog) {}
+    public record Frame(ClientLevel level, Vec3 eye, float partial, Matrix4f camera, int width, int height, boolean own, double exposure, int distance, int glass, int among, float[] places, int shines, float[] fog) {}
 
     /** The matter in front of a depth, for who draws after it ({@code matter_front.glsl}): share shown, the volume, the picture. */
     public record Seen(float shown, int front, int picture) {}

@@ -28,6 +28,7 @@ import ua.zentix.base.api.Wind;
 import ua.zentix.fire.inside.Seen;
 import ua.zentix.fire.law.Looks;
 import ua.zentix.matter.GlKeep;
+import ua.zentix.scene.view.OwnLight;
 
 /** The flames of all fires in sight: burning blocks that stand together share a box of flowing gas ({@link Flow}), finer near the eye. */
 final class Flames {
@@ -170,7 +171,7 @@ final class Flames {
             if (main.isStencilEnabled()) behind.enableStencil();
         }
         behind.copyDepthFrom(main);
-        main.bindWrite(true);
+        OwnLight.begin(main);
         Matrix4f m = new Matrix4f(e.getProjectionMatrix()).mul(e.getModelViewMatrix());
         RenderSystem.enableBlend();
         GlStateManager._blendFuncSeparate(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ZERO, GL11.GL_ONE);
@@ -187,6 +188,7 @@ final class Flames {
             b.flow.draw(m, eye.x, eye.y, eye.z, behind.getDepthTextureId(), time, owed);
         }
         RenderSystem.disableScissor();
+        OwnLight.end(main);
         RenderSystem.depthFunc(GL11.GL_LEQUAL);
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableBlend();

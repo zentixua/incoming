@@ -17,6 +17,7 @@ layout(binding = 8) uniform sampler3D OPEN;                   // near the eye, a
 uniform vec4 OPENAT; uniform vec3 OPENWRAP;                  // its low corner, given; where that corner lies in it
 uniform float DAY;                                           // light of the open sky on a surface, lamps' brightest 1
 layout(binding = 9) uniform sampler2D AMONG;                 // clouds not the engine's: light in display values and transmittance, any size
+layout(binding = 10) uniform sampler2D SHINES;               // red: the share of the pixel that is light of its own; no texture reads 0
 uniform vec4 PLACES[8];                                      // where they stand, two each: axis xz from the eye, radii of the cap and below | the cap's bottom
 #include front
 #include shown
@@ -80,7 +81,7 @@ void main() {
         if (tau > 0.) {
             float lost = SUNSHARE * (1. - exp(-.42 * tau));
             if (FOG.y > 0.) lost *= 1. - smoothstep(FOG.x, FOG.y, FOG.z > .5 ? e * max(length(d.xz), abs(d.y)) : e);      // no shadow on what the world's fog hides
-            if (lost > .004) kept = 1. - lost * daylight(q, d * e, e);
+            if (lost > .004) kept = 1. - lost * daylight(q, d * e, e) * (1. - texelFetch(SHINES, q, 0).r);
         }
     }
     // Among the matter the parts are divided in the values they are laid in: a thin part before a dark cloud, brightened with the
