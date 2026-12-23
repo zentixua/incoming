@@ -91,6 +91,14 @@ neoForge {
             gameDirectory = project.file('run/gametest')
             systemProperty 'neoforge.enabledGameTestNamespaces', 'zentix_effects'
         }
+        // cost of falls in the game loop: lab/Bench.java
+        partsServer {
+            server()
+            sourceSet = sourceSets.lab
+            gameDirectory = project.file('run/server')
+            systemProperty 'lab.bench', System.getenv('LAB_BENCH') ?: '0'
+            programArgument '--nogui'
+        }
         partsClient {
             client()
             sourceSet = sourceSets.lab

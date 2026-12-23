@@ -295,7 +295,7 @@ final class Wreck {
         }
     }
 
-    /** Pieces strike whoever is in their way: by speed and weight. Game numbers. */
+    /** Pieces hit whoever is in their way: by speed and weight. Game numbers. */
     private void blows() {
         if (run.pieces.isEmpty()) return;
         float x0 = 1e9f, y0 = 1e9f, z0 = 1e9f, x1 = -1e9f, y1 = -1e9f, z1 = -1e9f;

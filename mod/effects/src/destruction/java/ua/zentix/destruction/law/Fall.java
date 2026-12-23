@@ -10,7 +10,7 @@ import java.util.Set;
 
 /**
  * The end of a fall without the motion: for falls nobody sees, for a server that stops in the middle of one, for ruins planned ahead.
- * Same {@link Frame} as a fall that is shown; parts drop straight down, or lie down the way they tip, strike what is under them and
+ * Same {@link Frame} as a fall that is shown; parts drop straight down, or lie down the way they tip, hit what is under them and
  * leave {@link Stuff#rubble} of their blocks in a pile.
  */
 public final class Fall {
@@ -76,7 +76,7 @@ public final class Fall {
             for (Frame.Loose l : frame.loose) {
                 for (int i : l.nodes()) leave(i);
                 all.add(l);
-                strike(l, blows);
+                hit(l, blows);
             }
             frame.loose.clear();
         }
@@ -95,7 +95,7 @@ public final class Fall {
         fell.add(new int[]{frame.x[i], frame.y[i], frame.z[i]});
     }
 
-    private void strike(Frame.Loose l, Map<Integer, double[]> blows) {
+    private void hit(Frame.Loose l, Map<Integer, double[]> blows) {
         // the lowest block of each column meets the first standing one under it
         Map<Long, Integer> bottoms = new HashMap<>();
         double weight = 0;
