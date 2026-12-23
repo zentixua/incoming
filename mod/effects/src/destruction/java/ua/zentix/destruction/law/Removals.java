@@ -12,6 +12,9 @@ public final class Removals {
     /** Thrown out of the crater, not through the hole. */
     public boolean[] crater = new boolean[64];
 
+    /** Share of the charge's blast that goes on through where the block was, 0..1. */
+    public float[] lets = new float[64];
+
     /** Ground that stays in its place but is torn off the ground beside it ({@link Cells#loosened}): x, y, z of each. */
     public int[] loosened = new int[0];
     public int torn;
@@ -47,6 +50,7 @@ public final class Removals {
             vz = Arrays.copyOf(vz, n);
             crushed = Arrays.copyOf(crushed, n);
             crater = Arrays.copyOf(crater, n);
+            lets = Arrays.copyOf(lets, n);
         }
         x[size] = px;
         y[size] = py;
@@ -55,6 +59,7 @@ public final class Removals {
         vy[size] = (float) sy;
         vz[size] = (float) sz;
         crushed[size] = dust;
+        lets[size] = 0;
         crater[size++] = dug;
     }
 }

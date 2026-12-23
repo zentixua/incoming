@@ -118,8 +118,8 @@ public final class Room {
         way.clear();
         for (var w : wave.long2DoubleEntrySet()) way.put(w.getLongKey(), opens(w.getDoubleValue(), world.at(x(w.getLongKey()), y(w.getLongKey()), z(w.getLongKey())), kg));
         if (hole.through > 0) {
-            double by = hole.through * opens(world, hole, kg);
-            for (int i = 0; i < hole.size; i++) if (!hole.crater[i]) way.put(key(hole.x[i], hole.y[i], hole.z[i]), by);
+            double by = opens(world, hole, kg);
+            for (int i = 0; i < hole.size; i++) if (!hole.crater[i]) way.put(key(hole.x[i], hole.y[i], hole.z[i]), hole.lets[i] * by);
         } else for (int i = 0; i < hole.size; i++) way.remove(key(hole.x[i], hole.y[i], hole.z[i]));
         LongArrayList from = new LongArrayList();
         DoubleArrayList shares = new DoubleArrayList();
