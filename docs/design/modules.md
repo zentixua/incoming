@@ -50,7 +50,7 @@ A change of a type changes this section in the same PR. SI units everywhere, pla
 - `WorldClock`: the clock of what stays on the ground, saved with the world; an event's own clock is its part's.
 - `Shock`: the law of the wave in air (peak, impulse, phase, arrival, reflection), used by blast, destruction, hearing and the nuke.
 - `Scene`: the only `Matter` of the client (`host`: Incoming lends its engine; without it the scene runs a plain one), `add` a source, `dust` of a block, `lamps` (they light smoke, and blocks through the game's own light engine), `paint` for flames before glass and smoke, `flash`, `shake`, `sound` with its delay by distance (every event of every part and mod in one mix, `scene/sound/Ear`: one ceiling, quiet ones become a rumble), `add(Body)` for a moving solid.
-- `Craft`: craft of Create Aeronautics (Sable): a place on one to the world and back, craft near a place, whether a place is in the far corner where their blocks lie. The writer refuses such places.
+- `Craft`: craft of Create Aeronautics (Sable): a place on one to the world and back, craft near a place, whether a place is in the far corner where their blocks lie. `push`: a speed given to it at a point, `plotCells` its blocks. The writer refuses such places except through `explodedOn`, which asks claims about where they are in the world.
 - `base/api/sound`: how a sound of known power comes to an ear (air, ground, shadow, background), the same for a server that asks who hears it and a client that plays it.
 - Stay in Incoming, as only the nuke, the blackout or engines use them: its delivery of whole chunks, pace of loading, recovery clock, light repair, engine sounds, terrain echo, the law of deafness.
 
@@ -59,7 +59,8 @@ A change of a type changes this section in the same PR. SI units everywhere, pla
    the share that goes in, the crater (callable on the client too); `support(BlockWindow, removals)` what will fall and the pile it leaves, without motion, for the nuke and for falls nobody sees.
    Then blast offers the whole list to claims and to `Detonate`. Then `open(Cause)` -> event, `event.remove(portion, speeds)` nearest first in one front with the bodies (pieces fly at once), `event.close()`:
    support starts. Blast closes when the front has left the zone where it breaks walls, not after far glass, else a house hangs in the air; an event left open closes itself after 20 ticks (est.) with a log line. All blasts of one tick over one area ask before any removes; destruction keeps the list of open events. Also `sweep(Load.Field)` for far glass.
-   A mod -> blast: `Detonation.of(at, kg, cause)`, then what is known (`flying` with the blocks it pierced, `on` a face and how deep, `fuel`, `by` whom, `unseen` if the mod shows it itself), `go(level, answer)`.
+   A mod -> blast: `Detonation.of(at, kg, cause)`, then what is known (`flying` with the blocks it pierced, `on` a face and how deep, `fuel`, `by` whom, `unseen` if the mod shows it itself), `go(level, answer, gone)`; `gone` comes when the last block it took has left the world: light and break nothing there earlier.
+   blast -> destruction, far away: `Destruction.sweep(level, Load.Field, Cause)`: only glass on the street goes, as the wave comes to it; a charge does it by itself.
    All charges of one tick are counted over the same world and only then break it. Fuses, the way into the target, fragments and what fuel does stay with the mod: blast only gives `Heat.Fall`.
 2. fire -> destruction: `weakened` or removed, through `Consequences`, wired by the caller.
 3. blast -> its caller: `Heat`; the caller hands it to fire, to vanilla fire or to nobody.

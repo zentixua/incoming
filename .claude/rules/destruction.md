@@ -10,10 +10,10 @@ paths:
 All that happens to blocks: what breaks, what loses its support, the fall as real rigid pieces, the pile. Borders and calls: `docs/design/modules.md`.
 
 ## Parts
-- `api/Destruction`: what others call. `cells(window)` for the laws; `open(level, at, cause)` → `remove`…, `close`; `weakened`, `falls`, `finish`.
+- `api/Destruction`: what others call. `cells(window)` for the laws; `open(level, at, cause)` → `remove`…, `close`; `weakened`, `falls`, `finish`; `sweep` for a wave far away, where only glass gives way.
 - `law/`: pure, no game classes, any thread. `Break` (a wave or gas on one block), `Opening` (a charge that touches), `Frame` (support), `Fall` (the end of a fall without motion).
 - `run/`: the running fall, no game classes. `Collapse` steps it at 1/60 s; `Track` turns a tick into bytes, `Shown` reads them on the client, both go on between by `Flight`. `Physics` loads Jolt, only `jolt/` names it.
-- `game/`: `Wreck` one running fall in the world, `Falls` all of them, `Seen` its window, `Materials` the base's facts as the laws read them.
+- `game/`: `Wreck` one running fall in the world, `Falls` all of them, `Seen` its window, `Materials` the base's facts as the laws read them, `Panes` the far glass.
 - `client/`: `FallsShown` (pieces), `PieceMesh`, `Struck` (dust and sound of blows), `InTheWay` (big pieces as walls to smoke).
 
 ## Laws
@@ -28,6 +28,7 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
 - A block that bent and held keeps its strain (`Break.strain`, `game/Cracks`, saved with the chunk, worn as the game's own cracks); it weakens the block for the next blast, not for the support law, whose bonds stand too close to their limits.
 - Contact: a hole is as wide as the charge breaches deep (FM 5-250), in natural stone too where the way out is covered; only a way out into the open is held to a narrow cone, or slopes would blow out sideways. A charge in the ground opens a cellar on any side of it.
 - A charge deep in a mass (`Opening.contact` with `deep`): a hollow, the broken ground fills it from below (`BULKING`), what is left is how far the ground over it sinks. Those columns are `Removals.loosened` and go on by `Destruction.Event.loosen` (or `take`): ground in its place without side bonds (`Cells.loosened`), so `Frame` drops it with what stands on it, whole blocks kept (`Stuff.kept`). Crowns are followed over edges as well as faces: players lay leaves corner to corner.
+- Far glass is written plainly, without a fall, unless something stood on it: a quick look finds what is joined to nothing below the glass (`Panes.rests`), its neighbours' glass counted in, `Fall.after` then answers for that chunk, one building at a time (it takes 20 to 200 ms of the threads falls share), and it goes by an event (a greenhouse, a floor on glass). `Panes` looks at loaded chunks only, from the middle outwards, and breaks what open air touches within 8 blocks, when the wave comes. Glass inside houses is the business of the near wave. A refused write is no error: a claim keeps its windows. Shards and sound are of a house front, not of a pane.
 - Dust and sound come from `Collapse.Blow`, the energy lost in a contact, never from a guess at how a house falls. Every place that takes energy from a piece adds a blow, once.
 
 - Strength of house walls is set by whole houses, not by a wall alone (`FacadeTest`, Jarrett): between floors and cross walls a front is several times stronger than the same wall free. One block of brick or stone is a wall 0.25 or 0.30 m thick; its heap is larger than that, for the look.

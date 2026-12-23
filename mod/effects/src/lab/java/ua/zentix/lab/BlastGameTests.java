@@ -1,5 +1,9 @@
 package ua.zentix.lab;
 
+import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Stuff;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -38,6 +42,9 @@ import ua.zentix.base.api.Consequences;
 import ua.zentix.base.api.Heat;
 import ua.zentix.base.api.OwnExplosions;
 import ua.zentix.base.api.WorldRules;
+import net.neoforged.fml.ModList;
+import dev.ryanhcode.sable.companion.SubLevelAccess;
+import ua.zentix.base.api.Craft;
 import ua.zentix.blast.api.Detonation;
 import ua.zentix.destruction.api.Destruction;
 import ua.zentix.blast.law.Blast;
@@ -211,7 +218,7 @@ public final class BlastGameTests {
     }
 
     /** TNT in a brick house takes it apart; a creeper with mobGriefing off hurts and breaks nothing; a wind charge is left alone. */
-    @GameTest(template = "pad", batch = "house", timeoutTicks = 400)
+    @GameTest(template = "pad", batch = "house", timeoutTicks = 2000)
     public static void houseCreeperAndRules(GameTestHelper test) {
         ServerLevel level = test.getLevel();
         on = true;
@@ -227,10 +234,11 @@ public final class BlastGameTests {
         test.startSequence().thenWaitUntil(() -> test.assertTrue(level.isPositionEntityTicking(o), "its chunks are not ready")).thenIdle(5).thenExecute(() -> {
             level.explode(null, o.getX() + 12.5, o.getY() + .1, o.getZ() + 9.5, 3, Level.ExplosionInteraction.NONE);
             tnt(level, o.getX() + .5, o.getY(), o.getZ() + .5, 5);
-        }).thenIdle(35).thenExecute(() -> {
+            // ticks here do not wait for the clock, the laws beside them do
+        }).thenIdle(20).thenWaitUntil(() -> {
             int left = count(level, o.offset(-5, 0, -4), o.offset(5, 4, 4), Blocks.BRICKS);
             float health = sheep.getHealth();
-            System.out.println("LAB house: " + left + " of " + before + " bricks left; sheep at 3.5 m of a harmless-to-blocks creeper has " + health);
+            if (left < before * .6) System.out.println("LAB house: " + left + " of " + before + " bricks left; sheep at 3.5 m of a harmless-to-blocks creeper has " + health);
             test.assertTrue(left < before * .6, "the house stands: " + left + " of " + before);
             test.assertTrue(health < sheep.getMaxHealth(), "the sheep is unhurt");
             test.assertTrue(level.getBlockState(o.offset(12, -1, 9)).is(Blocks.DIRT), "a blast that breaks nothing dug");
@@ -405,9 +413,11 @@ public final class BlastGameTests {
         BlockPos o = floor(test, 10, 34, Blocks.STONE);
         fill(level, o.offset(-30, 0, 0), o.offset(30, 0, 0), Blocks.TNT);
         pulses.clear();
-        test.runAfterDelay(5, () -> tnt(level, o.getX() - 30.5, o.getY(), o.getZ() + .5, 1));
+        // from end to end: TNT lights and burns only in chunks that live
+        when(test, o.offset(-31, 0, 0), () -> when(test, o.offset(31, 0, 0), () -> tnt(level, o.getX() - 30.5, o.getY(), o.getZ() + .5, 1)));
         test.succeedWhen(() -> {
-            test.assertTrue(count(level, o.offset(-30, 0, 0), o.offset(30, 0, 0), Blocks.TNT) == 0, "TNT is left");
+            int left = count(level, o.offset(-30, 0, 0), o.offset(30, 0, 0), Blocks.TNT);
+            test.assertTrue(left == 0, "TNT is left: " + left + " after " + pulses.size() + " blasts, lit " + level.getEntitiesOfClass(PrimedTnt.class, new AABB(o).inflate(64)).size() + ", its chunk ticks: " + level.isPositionEntityTicking(o.offset(-31, 0, 0)));
             test.assertTrue(level.getEntitiesOfClass(PrimedTnt.class, new AABB(o).inflate(64)).isEmpty(), "still burning");
             double a = 1e9, b = -1e9;
             for (Lit l : pulses) {
@@ -476,15 +486,21 @@ public final class BlastGameTests {
         on = false;
         BlockPos o = floor(test, 13, 20, Blocks.DIRT);
         List<Detonation.Answer> told = new ArrayList<>();
+        int[] left = new int[2];
         test.runAfterDelay(5, () -> {
             heard.clear();
-            for (int k = 0; k < 2; k++) Detonation.of(Vec3.atBottomCenterOf(o), 60, cause()).go(level, told::add);
+            for (int k = 0; k < 2; k++) Detonation.of(Vec3.atBottomCenterOf(o), 60, cause()).go(level, told::add, () -> {
+                for (BlockPos p : heard.getFirst().blocks) if (!level.getBlockState(p).isAir()) left[0]++;
+                left[1]++;
+            });
         });
         test.runAfterDelay(6, () -> BLASTS.await(level));
         test.succeedWhen(() -> {
             test.assertTrue(told.equals(List.of(Detonation.Answer.WENT_OFF, Detonation.Answer.WENT_OFF)), "answers: " + told);
             test.assertTrue(heard.size() == 2 && heard.getFirst().kg == 60, "heard: " + heard);
             test.assertTrue(!heard.getFirst().blocks.isEmpty() && heard.getLast().blocks.isEmpty(), "blocks: " + heard);
+            // a clod may have come to lie there since
+            test.assertTrue(left[1] == 2 && left[0] <= 4, "told " + left[1] + " times that the blocks have gone, " + left[0] + " still stood");
         });
     }
 
@@ -562,6 +578,59 @@ public final class BlastGameTests {
         });
     }
 
+    /** Windows far beyond the broken walls: those on the street go, nearest first, not all of them, and not the tank inside a house or the glass of a claim. */
+    @GameTest(template = "pad", batch = "glass", timeoutTicks = 2000)
+    public static void windowsGoFarAway(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        on = false;
+        BlockPos o = floor(test, 23, 60, Blocks.STONE);
+        int[] far = {-56, -40, -28, 28, 40, 56};
+        for (int x : far) {
+            BlockPos h = o.offset(x, 0, 0);
+            fill(level, h.offset(-3, 0, -4), h.offset(3, 5, 4), Blocks.STONE_BRICKS);
+            fill(level, h.offset(-2, 0, -3), h.offset(2, 4, 3), Blocks.AIR);
+            for (int side : new int[]{-3, 3}) fill(level, h.offset(side, 1, -2), h.offset(side, 3, 2), Blocks.GLASS);
+            level.setBlock(h.offset(0, 0, 0), Blocks.GLASS.defaultBlockState(), Block.UPDATE_CLIENTS);
+        }
+        // a roof that stands on glass alone, across a border of chunks
+        BlockPos green = o.offset(0, 0, 34);
+        fill(level, green.offset(-4, 0, -4), green.offset(4, 3, 4), Blocks.GLASS);
+        fill(level, green.offset(-3, 0, -3), green.offset(3, 3, 3), Blocks.AIR);
+        fill(level, green.offset(-4, 4, -4), green.offset(4, 4, 4), Blocks.STONE_BRICKS);
+        // two storeys, each on glass alone
+        BlockPos tower = o.offset(0, 0, -34);
+        for (int k = 0; k < 2; k++) {
+            fill(level, tower.offset(-3, 4 * k, -3), tower.offset(3, 4 * k + 2, 3), Blocks.GLASS);
+            fill(level, tower.offset(-2, 4 * k, -2), tower.offset(2, 4 * k + 2, 2), Blocks.AIR);
+            fill(level, tower.offset(-3, 4 * k + 3, -3), tower.offset(3, 4 * k + 3, 3), Blocks.STONE_BRICKS);
+        }
+        BlockPos kept = o.offset(-28, 0, 0);
+        claim = new AABB(kept).inflate(6, 20, 6);
+        long[] when = new long[2];
+        test.runAfterDelay(5, () -> Detonation.of(Vec3.atBottomCenterOf(o), 100, cause()).go(level, a -> when[0] = level.getGameTime()));
+        int[] waited = new int[1];
+        test.succeedWhen(() -> {
+            test.assertTrue(when[0] > 0 && waited[0]++ > 200, "still going");
+            StringBuilder told = new StringBuilder();
+            int[] left = new int[far.length];
+            for (int i = 0; i < far.length; i++) {
+                BlockPos h = o.offset(far[i], 0, 0);
+                left[i] = count(level, h.offset(-3, 1, -2), h.offset(3, 3, 2), Blocks.GLASS);
+                told.append(far[i]).append(": ").append(left[i]).append(" of 30; ");
+                test.assertTrue(Math.abs(far[i]) < 40 || level.getBlockState(h).is(Blocks.GLASS), "glass inside a house went at " + far[i]);
+            }
+            int roof = count(level, green.offset(-4, 4, -4), green.offset(4, 4, 4), Blocks.STONE_BRICKS), glass = count(level, green.offset(-4, 0, -4), green.offset(4, 3, 4), Blocks.GLASS);
+            told.append("greenhouse: ").append(glass).append(" glass, ").append(roof).append(" of 81 of the roof up; ");
+            int floors = count(level, tower.offset(-3, 3, -3), tower.offset(3, 3, 3), Blocks.STONE_BRICKS) + count(level, tower.offset(-3, 7, -3), tower.offset(3, 7, 3), Blocks.STONE_BRICKS);
+            told.append("tower: ").append(floors).append(" of 98 of its floors up; ");
+            claim = null;
+            System.out.println("LAB glass, 100 kg: " + told);
+            test.assertTrue(glass < 60 && roof == 0 && floors == 0, "a roof hangs without its glass: " + told);
+            test.assertTrue(left[2] == 30, "claimed glass went: " + told);
+            test.assertTrue(left[3] < 10 && left[4] < 30, "windows stand: " + told);
+        });
+    }
+
     /** On whichever face of a wall a charge lies, the wall stands between it and those behind it. */
     @GameTest(template = "pad", batch = "faces", timeoutTicks = 1200)
     public static void wallShadesFromEverySide(GameTestHelper test) {
@@ -586,21 +655,108 @@ public final class BlastGameTests {
         });
     }
 
-    /** From deep under the ground nothing comes out: no harm above, no heat. */
+    /** From deep under the ground nothing comes out: no harm above, no heat; but it goes into a cave it breaks through to. */
     @GameTest(template = "pad", batch = "buried", timeoutTicks = 1200)
     public static void buriedChargeIsQuietAbove(GameTestHelper test) {
         ServerLevel level = test.getLevel();
         on = false;
         BlockPos o = floor(test, 28, 12, Blocks.STONE);
         LivingEntity sheep = still(level, EntityType.SHEEP, o.getX() + 2.5, o.getY(), o.getZ() + .5);
+        fill(level, o.offset(-6, -12, -6), o.offset(6, -1, 6), Blocks.STONE);
+        fill(level, o.offset(-3, -9, -3), o.offset(3, -7, 3), Blocks.AIR);
+        LivingEntity miner = still(level, EntityType.SHEEP, o.getX() + 2.5, o.getY() - 9, o.getZ() + 2.5);
         int[] went = new int[1];
         when(test, o, () -> {
             pulses.clear();
-            Detonation.of(Vec3.atBottomCenterOf(o), 64, cause()).on(Direction.DOWN, 5).go(level, a -> went[0]++);
+            Detonation.of(Vec3.atBottomCenterOf(o), 64, cause()).on(Direction.DOWN, 5).flying(new Vec3(0, -1, 0), List.of(o.below(), o.below(2), o.below(3), o.below(4), o.below(5))).go(level, a -> went[0]++);
         });
         test.succeedWhen(() -> {
             test.assertTrue(went[0] == 1, "still counted");
             test.assertTrue(sheep.getHealth() == sheep.getMaxHealth() && pulses.isEmpty(), "it came out: " + sheep.getHealth() + ", " + pulses.size());
+            test.assertTrue(!miner.isAlive(), "the cave under it is untouched: " + miner.getHealth());
+        });
+    }
+
+    /** Free glass goes up to one distance, near and far wave alike, and that grows with the charge. */
+    @GameTest(template = "pad", batch = "panes", timeoutTicks = 20000)
+    public static void glassGoesWithoutAGap(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        on = false;
+        double[] kg = {3, 6.4, 50}, least = {12, 16, 44};
+        BlockPos[] o = new BlockPos[3];
+        for (int k = 0; k < 3; k++) {
+            o[k] = floor(test, 33 + k, 64, Blocks.GRASS_BLOCK);
+            for (int d = 4; d <= 80; d += 2) {
+                // round about, so that none stands in the lee of another
+                double turn = d * 2.4;
+                BlockPos p = o[k].offset((int) Math.round(d * Math.cos(turn)), 0, (int) Math.round(d * Math.sin(turn)));
+                level.setBlock(p.below(), Blocks.GRASS_BLOCK.defaultBlockState(), Block.UPDATE_CLIENTS);
+                level.setBlock(p, Blocks.GLASS.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+            int n = k;
+            when(test, o[k], () -> Detonation.of(Vec3.atBottomCenterOf(o[n]), kg[n], cause()).go(level));
+        }
+        int[] waited = new int[1];
+        test.succeedWhen(() -> {
+            test.assertTrue(waited[0]++ > 600, "still going");
+            StringBuilder told = new StringBuilder();
+            for (int k = 0; k < 3; k++) {
+                int first = 999, last = 0;
+                for (int d = 4; d <= 80; d += 2) {
+                    double turn = d * 2.4;
+                    if (level.getBlockState(o[k].offset((int) Math.round(d * Math.cos(turn)), 0, (int) Math.round(d * Math.sin(turn)))).is(Blocks.GLASS)) first = Math.min(first, d);
+                    else last = d;
+                }
+                told.append(kg[k]).append(" kg: all to ").append(first - 2).append(", some to ").append(last).append("; ");
+                test.assertTrue(first - 2 >= least[k] && last < 2.2 * first, "glass goes unevenly: " + told);
+            }
+            System.out.println("LAB panes: " + told);
+        });
+    }
+
+    /** A wall that held a charge is cracked, and the same charge again brings it down. */
+    @GameTest(template = "pad", batch = "cracks", timeoutTicks = 20000)
+    public static void crackedWallFallsTheNextTime(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        on = false;
+        BlockPos o = floor(test, 32, 24, Blocks.OBSIDIAN);
+        BlockPos a = o.offset(-6, 0, 8), b = o.offset(6, 5, 8);
+        fill(level, a, b, Blocks.STONE_BRICKS);
+        int[] left = new int[8], gone = new int[1];
+        Runnable[] go = new Runnable[1];
+        double[] most = new double[1];
+        go[0] = () -> Detonation.of(Vec3.atBottomCenterOf(o), 9, cause()).go(level, x -> {}, () -> {
+            left[gone[0]++] = count(level, a, b, Blocks.STONE_BRICKS);
+            if (gone[0] == 1) {
+                Cells c = Destruction.cracked(level, BoundingBox.fromCorners(a, b), (x, y, z) -> Stuff.AIR);
+                for (BlockPos p : BlockPos.betweenClosed(a, b)) most[0] = Math.max(most[0], c.strain(p.getX(), p.getY(), p.getZ()));
+            }
+            if (gone[0] < left.length) go[0].run();
+        });
+        when(test, o, () -> go[0].run());
+        test.succeedWhen(() -> {
+            test.assertTrue(gone[0] == left.length, "still going");
+            System.out.println("LAB cracks: bent " + most[0] + ", of 78 left after each " + Arrays.toString(left));
+            test.assertTrue(most[0] >= .2, "no cracks: " + most[0]);
+            test.assertTrue(left[0] == 78 && left[7] < 78, "cracks do not add up: " + Arrays.toString(left));
+        });
+    }
+
+    /** Over a hollow deep in the ground the ground sinks, and what stands on it with it; a claim's ground stays. */
+    @GameTest(template = "pad", batch = "sinks", timeoutTicks = 20000)
+    public static void groundSinksOverADeepCharge(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        on = false;
+        BlockPos o = floor(test, 31, 16, Blocks.DIRT);
+        fill(level, o.offset(-16, -24, -16), o.offset(16, -1, 16), Blocks.DIRT);
+        boolean[] gone = new boolean[1];
+        when(test, o, () -> Detonation.of(Vec3.atBottomCenterOf(o), 1000, cause()).on(Direction.DOWN, 11).go(level, a -> {}, () -> gone[0] = true));
+        test.succeedWhen(() -> {
+            test.assertTrue(gone[0], "still going");
+            int top = 289 - count(level, o.offset(-8, -1, -8), o.offset(8, -1, 8), Blocks.DIRT), rim = count(level, o.offset(-16, -1, -16), o.offset(-15, -1, 16), Blocks.DIRT);
+            test.assertTrue(top > 8, "nothing sank: " + top);
+            test.assertTrue(rim == 66, "the ground far from it went too: " + rim);
+            System.out.println("LAB sinks: " + top + " of 289 columns lower");
         });
     }
 
@@ -619,5 +775,58 @@ public final class BlastGameTests {
             test.assertTrue(went[0] && dug > 10, "left undone, dug " + dug);
             test.succeed();
         });
+    }
+
+    /** A craft beside a charge is broken by the same law and thrown aside; one behind a wall is not. Without Sable there is nothing to see. */
+    @GameTest(template = "pad", batch = "craft", timeoutTicks = 1200)
+    public static void craftIsHurtByTheSameLaw(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        if (!ModList.get().isLoaded("sable")) {
+            test.succeed();
+            return;
+        }
+        on = false;
+        BlockPos o = floor(test, 30, 24, Blocks.OBSIDIAN), open = o.offset(4, 1, -2), shut = o.offset(-9, 1, -2), struck = o.offset(18, 1, -2);
+        fill(level, o.offset(-3, 0, -8), o.offset(-3, 9, 8), Blocks.OBSIDIAN);
+        List<SubLevelAccess> crafts = new ArrayList<>();
+        Vec3[] stood = new Vec3[2];
+        int[] had = new int[1];
+        when(test, o, () -> {
+            for (BlockPos c : List.of(open, shut, struck)) {
+                fill(level, c, c.offset(4, 4, 4), Blocks.OAK_PLANKS);
+                fill(level, c.offset(1, 1, 1), c.offset(3, 3, 3), Blocks.AIR);
+                var server = level.getServer();
+                server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withLevel(level),
+                        "sable assemble area %d %d %d %d %d %d".formatted(c.getX(), c.getY(), c.getZ(), c.getX() + 4, c.getY() + 4, c.getZ() + 4));
+            }
+        });
+        int[] waited = new int[1];
+        test.succeedWhen(() -> {
+            if (crafts.isEmpty()) {
+                for (BlockPos c : List.of(open, struck, shut)) crafts.addAll(Craft.near(level, Vec3.atCenterOf(c.offset(2, 2, 2)), 1));
+                if (crafts.size() < 3) crafts.clear();
+                test.assertTrue(!crafts.isEmpty(), "no craft yet");
+                had[0] = planks(level, crafts.getFirst());
+                for (int i = 0; i < 2; i++) stood[i] = Craft.center(crafts.get(i));
+                Detonation.of(Vec3.atBottomCenterOf(o).add(0, 1, 0), 40, cause()).go(level);
+                // a small one goes off in the middle of the third
+                Detonation.of(new Vec3(struck.getX(), struck.getY() + 2.5, struck.getZ() + 2.5), 3, cause()).on(Direction.EAST, 2).go(level);
+            }
+            test.assertTrue(waited[0]++ > 40, "still going");
+            int left = planks(level, crafts.getFirst()), safe = planks(level, crafts.getLast());
+            double moved = Craft.center(crafts.getFirst()).x - stood[0].x;
+            if (waited[0] % 100 == 41) System.out.println("LAB craft: " + left + " of " + had[0] + " planks left, moved " + moved + " m; behind the wall " + safe);
+            test.assertTrue(had[0] == 98 && safe == 98, "had " + had[0] + ", behind the wall " + safe);
+            int in = planks(level, crafts.get(1));
+            test.assertTrue(in < 60, "it did not go off in the craft: " + in);
+            test.assertTrue(left < 98, "the craft is whole");
+            test.assertTrue(left == 0 || moved > .2, "it was not pushed: " + moved);
+        });
+    }
+
+    private static int planks(ServerLevel level, SubLevelAccess craft) {
+        int n = 0;
+        for (BlockPos p : Craft.plotCells(craft)) if (level.getBlockState(p).is(Blocks.OAK_PLANKS)) n++;
+        return n;
     }
 }
