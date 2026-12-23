@@ -369,6 +369,18 @@
       "thickness": 0.25,
       "_comment": "(est.) brick_wall; see _sources. Multiply the shape path once."
     },
+    "minecraft:cracked_nether_bricks": {
+      "kind": "concrete",
+      "s": 1.0,
+      "thickness": 0.25,
+      "_comment": "(est.) brick_wall; see _sources. Multiply the shape path once."
+    },
+    "minecraft:chiseled_nether_bricks": {
+      "kind": "concrete",
+      "s": 1.0,
+      "thickness": 0.25,
+      "_comment": "(est.) brick_wall; see _sources. Multiply the shape path once."
+    },
     "minecraft:red_nether_bricks": {
       "kind": "concrete",
       "s": 1.0,

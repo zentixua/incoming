@@ -67,7 +67,7 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   published). The Grad's fuze sits in its nose tip. The others' sit in the warhead behind the nose: the nose crushes
   against what it cannot break through and the warhead hits that, while what the nose does break through is only a hole
   the warhead passes. Meanwhile the body keeps moving, slowed by the material by Young's penetration law, the same law
-  as for the bomb. So a cruise missile's heavy nose breaks through a plank roof, a window or a thin concrete wall and
+  as for the bomb. So a cruise missile's heavy nose breaks through a plank roof, a window or a thin concrete wall met nearly head-on and
   the missile goes off inside, at the floor or the far wall; a Shahed goes off just under a plank roof and, after a
   window, at the floor or the far wall; a Grad goes off just past the boards it hit; the lighter, slower Lancet goes
   off in a plank roof; a brick or stone wall stops every body, which goes off in the wall. What the body went through
@@ -199,7 +199,7 @@ A building block represents an element made of its material: boarding or a mason
 | Planks, wooden slabs and stairs | 0.04 | Boarding: approximately two 19 mm boards; a half slab gives 20 mm. [USDA Wood Handbook, ch. 17](<https://research.fs.usda.gov/treesearch/37440>). |
 | Wooden doors and trapdoors | 0.20 | Their 3/16-block shape gives 37.5 mm, approximately a 38 mm timber section. [USDA, ch. 17](<https://research.fs.usda.gov/treesearch/37440>). |
 | Wooden fences and fence gates | 0.16 | A quarter-block post gives 40 mm; a 1/8-block rail gives 20 mm. [USDA, ch. 17](<https://research.fs.usda.gov/treesearch/37440>). |
-| Bricks, nether/red nether bricks, mud bricks, and their slabs/stairs/walls | 0.25 | A house wall one brick thick; the same wall a blast wave breaks. |
+| Bricks, nether bricks (cracked and chiseled too), red nether bricks, mud bricks, and their slabs/stairs/walls | 0.25 | A house wall one brick thick; the same wall a blast wave breaks. |
 | Stone bricks, cobblestone, mossy variants, end-stone bricks, deepslate bricks, polished blackstone bricks, and their cracked or slab/stair/wall variants | 0.30 | Dressed or rubble stone masonry; the same wall a blast wave breaks. |
 | Deepslate tiles, and their cracked or slab/stair/wall variants | 0.40 | Stone masonry; chosen within the 350–450 mm range. [Nepal NBC 203, table 7.1(b)](<https://giwmscdnone.gov.np/media/pdf_upload/low-strength-masonry_mwykate.pdf>). |
 | All concrete colours | 0.20 | Reinforced concrete wall or floor element, rounded from 8 inches; it breaches as reinforced concrete (FM 5-250, table B-3). [HUD Residential Structural Design Guide, §4.3](<https://www.govinfo.gov/content/pkg/GOVPUB-HH14-PURL-gpo86806/pdf/GOVPUB-HH14-PURL-gpo86806.pdf>), typical walls 6/8/10 inches. |

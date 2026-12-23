@@ -23,7 +23,7 @@ a number with no direct source.
 
 Outcomes (`ContactPathTest`, `ContactPathGameTests`): a cruise missile's guidance section (about 0.2 t ahead of the
 charge) pierces a plank roof, a window or a 0.2 m concrete wall, and its charge goes off at the next obstacle inside;
-it crushes on a 0.25 m brick wall. A Shahed's fairing crushes on boards; its charge meets them and crosses them while
+it crushes on a 0.25 m brick wall, and on the concrete one when it meets it more than about 15° off head-on. A Shahed's fairing crushes on boards; its charge meets them and crosses them while
 the fuze functions, going off just under the roof; it passes a window and goes off at the far wall or the floor. A
 Grad rocket's nose fuze bursts it just past the boards it touched. The light, slow Lancet stops in a plank roof and goes
 off there. Every body goes off in a one-brick wall. On open ground every charge goes off within 0.2 m of the surface,
