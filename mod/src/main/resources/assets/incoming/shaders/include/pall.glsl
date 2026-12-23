@@ -188,7 +188,7 @@ float pallFloor(sampler2D ground, mat4 S, vec4 G, vec3 dir, float from, float en
     return 1e9;
 }
 
-// Window of outside air near the eye (client/fx/layer/OpenAir), blocks
+// Window of outside air near the eye (scene/view/OpenAir), blocks
 const vec3 PALL_OPEN_SIZE = vec3(160.0, 64.0, 160.0);
 
 // Share of outside air at point p (from the eye): the Minecraft sky light / 15 in the point's block (OpenAir) — haze and dust

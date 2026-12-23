@@ -16,7 +16,7 @@ import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL20;
 import ua.zentix.incoming.client.far.FarView;
 import ua.zentix.incoming.client.fx.layer.Empty3D;
-import ua.zentix.incoming.client.fx.layer.FxViews;
+import ua.zentix.scene.view.FxViews;
 import ua.zentix.incoming.client.nuclear.MushroomField;
 import ua.zentix.scene.view.SceneDepth;
 

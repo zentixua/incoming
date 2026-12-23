@@ -1,8 +1,8 @@
-package ua.zentix.incoming.util;
+package ua.zentix.base.api;
 
 /**
- * Weather visibility range, meters (= blocks), shared by everything: distant visual haze ({@code client.far.Sight}) and
- * nuclear flash transmission through air ({@code nuclear.model.ThermalModel}). Clear — 20 km. Minecraft rain is moderate
+ * Weather visibility range, meters (= blocks), shared by everything: distant haze and the light of
+ * a flash through the air. Clear — 20 km. Minecraft rain is moderate
  * (3–8 mm/h): 5 km; thunderstorm is heavy rain, 1 km (ITU-R P.1814, table 2: rain attenuation 1.076·R^0.67 dB/km,
  * V = 3.91/σ; no thunderstorm observations — estimated from 25–100 mm/h heavy rain, 0.6–1.8 km).
  */

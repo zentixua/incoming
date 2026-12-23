@@ -1,9 +1,9 @@
-package ua.zentix.incoming.compat;
+package ua.zentix.scene.view;
 
 import net.minecraft.core.BlockPos;
 import net.neoforged.fml.ModList;
 import org.jetbrains.annotations.Nullable;
-import ua.zentix.incoming.Incoming;
+import ua.zentix.base.Base;
 
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
@@ -12,8 +12,7 @@ import java.lang.invoke.MethodType;
 /**
  * LambDynamicLights (client): light carried by entities — a held torch, a burning mob, a dropped glowstone — which the
  * Minecraft light engine does not hold. That mod lights blocks by the larger of the engine's block light and its own level
- * ({@code getLightmapWithDynamicLight}), so the nuclear pall takes its level the same way ({@code client/fx/layer/MovingLight}):
- * the pall's dust scatters it and its shadow on the world leaves it.
+ * ({@code getLightmapWithDynamicLight}), so dust in the air takes its level the same way ({@link MovingLight}).
  * <p>
  * Its public runtime class, through reflection: {@code LambDynLights.get()}, {@code getLightSourcesCount()} and
  * {@code getDynamicLightLevel(BlockPos)} (0..15; 0 with dynamic lighting off in its settings). The {@code api} package has
@@ -75,14 +74,14 @@ public final class DynamicLights {
             get = lookup.findStatic(c, "get", MethodType.methodType(c));
             count = lookup.findVirtual(c, "getLightSourcesCount", MethodType.methodType(int.class));
             level = lookup.findVirtual(c, "getDynamicLightLevel", MethodType.methodType(double.class, BlockPos.class));
-            Incoming.LOG.info("LambDynamicLights: light carried by entities lights the nuclear pall's dust");
+            Base.LOG.info("LambDynamicLights: light carried by entities lights the dust in the air");
         } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
             off(ex);
         }
     }
 
     private static void off(Throwable t) {
-        if (count != null || level != null) Incoming.LOG.warn("LambDynamicLights: moving light in the pall off ({})", t.toString());
+        if (count != null || level != null) Base.LOG.warn("LambDynamicLights: moving light in the pall off ({})", t.toString());
         get = count = level = null;
     }
 }

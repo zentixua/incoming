@@ -16,6 +16,7 @@ import ua.zentix.incoming.client.render.FarModels;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.strike.WeaponType;
+import ua.zentix.scene.light.Sight;
 
 import java.util.ArrayList;
 import java.util.List;

@@ -8,6 +8,7 @@ import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 import ua.zentix.incoming.entity.StrikeProjectile;
+import ua.zentix.scene.light.Sight;
 
 /**
  * Frame data for all distant visuals: camera position and direction, world render range, pixel angle, skylight,
@@ -66,38 +67,6 @@ public record FarView(Vec3 camera, Vector3f forward, Vector3f left, Vector3f up,
     }
 
     /**
-     * Screen skylight on airborne matter under open sky (rgb, {@link #sky}). Brightness matches Minecraft light
-     * map on open-sky blocks and particles (block 0, sky 15): effects-layer smoke billows use it rather than
-     * {@link #ambient}, which made white smoke darker at night than nearby moonlit stone despite higher reflectance.
-     * Tint matches Minecraft clouds ({@link ClientLevel#getCloudColor}: white matter in sky), not light map:
-     * map blues linearly with sky darkness ({@code (s, s, 1)} 35 % toward white); at sunset (time 13000, sun 3.5°
-     * below horizon, sky still pink) blue/red ratio is 1.47, nearly night (1.58); clouds blue only after light
-     * goes (sunset 1.07, night 1.5). Smoke and clouds are same matter under same light: shader-pack sunset frame
-     * has grey clouds (blue/red 1.0–1.1), while light-map trail was dark blue.
-     */
-    public static Vector3f sky(net.minecraft.client.renderer.LightTexture light, ClientLevel level, float partial, Vector3f into) {
-        Vec3 cloud = level.getCloudColor(partial);
-        return open(lightmap(light, into), cloud.x, cloud.y, cloud.z, into);
-    }
-
-    /** Open-sky light map (block 0, sky 15), screen rgb. */
-    public static Vector3f lightmap(net.minecraft.client.renderer.LightTexture light, Vector3f into) {
-        int c = light.lightPixels.getPixelRGBA(0, 15);
-        return into.set((c & 0xFF) / 255f, (c >> 8 & 0xFF) / 255f, (c >> 16 & 0xFF) / 255f);
-    }
-
-    /**
-     * Open-sky light on airborne matter: {@code map} light-map brightness with cloud tint (r, g, b), written to into
-     * (may be same vector as map). Clouds without light (zero brightness) — map unchanged.
-     */
-    static Vector3f open(Vector3f map, double r, double g, double b, Vector3f into) {
-        double luma = luma(map.x(), map.y(), map.z()), cloud = luma(r, g, b);
-        if (cloud <= 1e-6) return into.set(map);
-        double k = luma / cloud;
-        return into.set((float) Math.min(1, r * k), (float) Math.min(1, g * k), (float) Math.min(1, b * k));
-    }
-
-    /**
      * Per-channel ratio of airborne-matter light {@code sky} to open-sky light map {@code map}
      * ({@code FxSkyFix}: layer particles and ribbons take world light from map, applying this to sky share).
      */
@@ -109,11 +78,7 @@ public record FarView(Vec3 camera, Vector3f forward, Vector3f left, Vector3f up,
         return b <= 1e-4f ? 1 : a / b;
     }
 
-    private static double luma(double r, double g, double b) {
-        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    }
-
-    /** {@link #sky} brightness (screen): normalizes fireball light on billows ({@code fx.vsh}). */
+    /** {@link WorldLight#open} brightness (screen): normalizes fireball light on billows ({@code fx.vsh}). */
     public float skyLight() {
         return 0.2126f * sky.x() + 0.7152f * sky.y() + 0.0722f * sky.z();
     }

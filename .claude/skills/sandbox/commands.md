@@ -110,7 +110,7 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   take it too, and `real` strikes a fixed seed (same crater and fragments every run).
 - `server <command>`: a server command as the console gives it (`tick freeze`, `tick rate 5`, `execute in
   minecraft:the_nether run tp @a 0 100 0`); `size <W>x<H>`: the window; `pause on|off`: the single-player pause (commands
-  and `wait` go on in it); `snap <name>`: the frame as it stands now, whatever runs, into `fx/out/snap/<name>.png`;
+  and `wait` go on in it); `snap <name>`: the frame as it stands now, whatever runs, into `fx/out/snap/<name>.png`; `snap <name> <distance> [height] [azimuth] [gaze]` the same moment by another camera into a target of its own, as screens, cameras and mirrors of other mods draw it;
   `feed on|off` (start with `INCOMING_VISTA=1`): a television before `cam 45 2 0 9` with the picture of a camera 35 m east.
 - `diag <key>=<value>`: one diagnostic of the pall volume, as the scenario's `diag:` step (`PallSteps`: `rung=N` pins its
   detail, `volume=0` turns it off); it stays set.

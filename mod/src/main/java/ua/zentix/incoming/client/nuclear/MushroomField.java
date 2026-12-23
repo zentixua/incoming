@@ -7,7 +7,7 @@ import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
-import ua.zentix.incoming.client.far.Sight;
+import ua.zentix.scene.light.Sight;
 import ua.zentix.incoming.client.fx.layer.PallPass;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.base.api.BlackBody;
@@ -18,6 +18,7 @@ import ua.zentix.incoming.nuclear.model.HobBlast;
 import ua.zentix.incoming.nuclear.model.MushroomModel;
 import ua.zentix.incoming.nuclear.model.ThermalModel;
 import ua.zentix.incoming.nuclear.model.WaterModel;
+import ua.zentix.scene.view.FxViews;
 
 import java.util.List;
 import java.util.Map;
@@ -202,7 +203,7 @@ public final class MushroomField {
         shadowSun(sun.x, sun.y, sun.z, RAYS);
         shadowAxes(RAYS, AXIS_A, AXIS_B);
         boolean day = sunlit;
-        ClientNuclear.Active[] held = HELD[ua.zentix.incoming.client.fx.layer.FxViews.secondary() ? 1 : 0];
+        ClientNuclear.Active[] held = HELD[ua.zentix.scene.view.FxViews.secondary() ? 1 : 0];
         int n = 0;
         for (int i = 0; i < all.size(); i++) {
             ClientNuclear.Active a = all.get(i);

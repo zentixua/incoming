@@ -37,7 +37,7 @@ uniform int PallFootReady;
 uniform sampler2D Sampler2;
 // billows (R), fine edges (G), seamless tile (VolumeNoise); own texture unit — PallPass
 uniform sampler3D PallNoise;
-// outdoor air near eye (pall.glsl: pallOpen, client/fx/layer/OpenAir); own texture unit
+// outdoor air near eye (pall.glsl: pallOpen, scene/view/OpenAir); own texture unit
 uniform sampler3D PallOpen;
 uniform vec4 PallOpenAt;
 uniform vec3 PallOpenWrap;

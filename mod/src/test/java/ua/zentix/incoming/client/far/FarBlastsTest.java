@@ -12,6 +12,7 @@ import ua.zentix.incoming.client.fx.layer.WaterDecal;
 import ua.zentix.incoming.nuclear.model.ChemicalFront;
 import ua.zentix.incoming.nuclear.model.ShockOptics;
 import ua.zentix.incoming.strike.WeaponType;
+import ua.zentix.scene.light.Sight;
 
 import java.util.List;
 

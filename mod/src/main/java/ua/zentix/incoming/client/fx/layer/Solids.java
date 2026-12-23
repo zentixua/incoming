@@ -19,6 +19,8 @@ import org.lwjgl.opengl.GL21;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.system.MemoryUtil;
+import ua.zentix.scene.view.OpenAir;
+import ua.zentix.scene.view.FxViews;
 
 import java.lang.ref.WeakReference;
 import java.nio.ByteBuffer;
@@ -306,7 +308,7 @@ public final class Solids {
     /**
      * This frame's window to shader {@code s}: texture on unit {@link #UNIT} ({@code HeatSolids}), {@code HeatSolidsAt} —
      * eye-relative lower corner (xyz), window present (w), {@code HeatSolidsWrap} — that corner's texture position. Like
-     * {@link OpenAir#bind}: unit index directly into the program, on every bind.
+     * {@link PallAir#bind}: unit index directly into the program, on every bind.
      */
     static void bind(ShaderInstance s) {
         boolean on = ready && texture >= 0;

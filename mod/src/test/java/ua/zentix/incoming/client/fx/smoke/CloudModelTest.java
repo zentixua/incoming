@@ -246,7 +246,7 @@ class CloudModelTest {
     void fireballFadesIntoSmokeByWhatTheEyeSees() {
         CloudModel m = new CloudModel(new BlastSource(WeaponType.BUNKER, 1340, 0, true, false), SiteAir.STANDARD);
         // sky light: 1 by day, ambient^ADAPT at night (FarView.skyLuminance)
-        double day = 1, night = Math.pow(0.17, ua.zentix.incoming.client.far.Sight.ADAPT);
+        double day = 1, night = Math.pow(0.17, ua.zentix.scene.light.Sight.ADAPT);
         assertTrue(CloudModel.glowShare(m.ballKelvin(1), day) > 0.95, "while burning, fire is visible by day too");
         assertTrue(CloudModel.glowShare(m.ballKelvin(3), day) < 0.15, "smoke by 3 s during the day: " + CloudModel.glowShare(m.ballKelvin(3), day));
         assertTrue(CloudModel.glowShare(m.ballKelvin(3), night) > 0.9, "fire at 3 s at night");

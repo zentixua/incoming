@@ -1,4 +1,4 @@
-package ua.zentix.incoming.client.far;
+package ua.zentix.scene.light;
 
 import org.junit.jupiter.api.Test;
 

@@ -10,6 +10,7 @@ import ua.zentix.incoming.client.render.FarDraw;
 import ua.zentix.incoming.client.render.FarModels;
 import ua.zentix.incoming.client.render.ProjectilePose;
 import ua.zentix.incoming.client.render.WeaponModels;
+import ua.zentix.scene.light.Sight;
 
 import java.util.Arrays;
 

@@ -1,21 +1,17 @@
-package ua.zentix.incoming.client.fx.layer;
+package ua.zentix.scene.view;
 
 import ua.zentix.base.api.sound.Outdoor;
 import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.shaders.ProgramManager;
-import com.mojang.blaze3d.shaders.Uniform;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.lighting.LayerLightEventListener;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
-import org.lwjgl.opengl.GL13;
-import org.lwjgl.opengl.GL20;
 import org.lwjgl.system.MemoryUtil;
 import ua.zentix.matter.MatterStream;
 
@@ -25,7 +21,7 @@ import java.util.Arrays;
 
 /**
  * Outdoor air and block light near the camera: Minecraft skylight and block light in a 160×64×160-block window around the eye,
- * as a 3D texture (RGBA8: skylight / 15, block light / 15, the strike dust's open share, unused). Pall dust and haze, wall head — matter in outdoor air: it enters tunnels, caves and basements
+ * as a 3D texture (RGBA8: skylight / 15, block light / 15, the smoke's and dust's open share, unused). Pall dust and haze, wall head — matter in outdoor air: it enters tunnels, caves and basements
  * only through openings; pall rays (and pall shadow on the world, and pall before layer quads) use field extinction ×
  * this fraction ({@code pall.glsl}: {@code pallOpen}). Without it the pall field depends on height above coarse terrain, and
  * a few-block ray to a wall in a mine below the pall passed through dense dust — underground haze.
@@ -41,8 +37,8 @@ import java.util.Arrays;
  * with LambDynamicLights) is not in the light engine; {@link MovingLight} overlays it near the eye, as the larger of the two,
  * the way that mod lights blocks.
  * <p>
- * Strike smoke and dust ({@code B}, {@code MatterPicture.Open}) lie on the surface leaves and air let them through (the low dust's
- * own ground, {@link ua.zentix.incoming.util.Terrain#dustTop}): above it a voxel is open (1) whatever the leaves left of its
+ * Smoke and dust ({@code B}, {@code MatterPicture.Open}) lie on the surface leaves and air let them through (the low dust's
+ * own ground, {@link ua.zentix.base.api.DustTop#top}): above it a voxel is open (1) whatever the leaves left of its
  * skylight (a forest floor under a closed canopy reads skylight 11 or less); below it (under a roof, in the ground) its skylight,
  * so a room is reached only through its openings. Skylight alone read every forest floor as a room.
  * <p>
@@ -66,12 +62,10 @@ public final class OpenAir {
     static final int FILL = 12;
     /** Sections in the window. */
     static final int SECTIONS = SX * SY * SX;
-    /** Custom texture unit (like pall noise, {@code PallPass.NOISE_UNIT}: ShaderInstance does not bind 3D textures). */
-    static final int UNIT = 13;
 
     private static int texture = -1;
     private static ByteBuffer section;
-    /** Bytes per voxel: skylight, block light, the strike dust's open share, unused (RGBA8). */
+    /** Bytes per voxel: skylight, block light, the smoke's and dust's open share, unused (RGBA8). */
     static final int TEXEL = 4;
     /** One section in texture order before upload. */
     private static final byte[] VOXELS = new byte[TEXEL * 4096];
@@ -133,7 +127,7 @@ public final class OpenAir {
      * Window around {@code eye} for this frame (new sections and {@link #REFRESH} in rotation). Called by the pall pass before
      * its rays; false — no window (shader treats all air as outdoors).
      */
-    static boolean update(ClientLevel level, Vec3 eye) {
+    public static boolean update(ClientLevel level, Vec3 eye) {
         // a skyless dimension (End) has zero skylight everywhere: no window there, all air is outdoors
         if (!level.dimensionType().hasSkyLight() || !ensure()) return ready = false;
         if (level != world.get()) {
@@ -178,7 +172,7 @@ public final class OpenAir {
         allChanged = held >= SECTIONS / 2 && renewed == held ? allChanged + 1 : 0;
         if (engineCopies(allChanged) && !copies) {
             copies = true;
-            ua.zentix.incoming.Incoming.LOG.info("Outdoor air: the light engine hands out a new layer on every read; changed sections wait for the rotation");
+            ua.zentix.base.Base.LOG.info("Outdoor air: the light engine hands out a new layer on every read; changed sections wait for the rotation");
         }
         int n = plan(KEYS, STORED, ex >> 4, ey >> 4, ez >> 4, refreshAt, DUE);
         // the nearest come first; what is left keeps the light it has for some frames more
@@ -210,7 +204,7 @@ public final class OpenAir {
      * {@code ~key}, a section waiting to be read again ({@link #plan}: nearest the eye first), its old light kept until then. The
      * light engine writes a changed section's light into a copy of its layer ({@code LayerLightSectionStorage.getDataLayerToWrite})
      * and shows the copy, so a wall or roof a blast broke, a crater it dug, or a chunk that arrived is a new layer object. The
-     * rotation ({@link #REFRESH}) needs up to {@link #SECTIONS} / {@code REFRESH} frames (seconds at a strike's frame rate) to
+     * rotation ({@link #REFRESH}) needs up to {@link #SECTIONS} / {@code REFRESH} frames (seconds at a blast's frame rate) to
      * reach a section; a fresh crater's dust would wait that long hidden in it as in solid ground ({@code MatterPicture.Open}).
      */
     static long changed(long key, Object skySeen, Object skyNow, Object lampsSeen, Object lampsNow) {
@@ -230,7 +224,7 @@ public final class OpenAir {
      * Lower window bound along an axis of {@code size} with eye in block {@code eye}: section-aligned, eye at least
      * size/2 − 8 blocks from the edge (40 horizontally, 24 vertically).
      */
-    static int start(int eye, int size) {
+    public static int start(int eye, int size) {
         return Math.floorDiv(eye - size / 2 + 8, 16) * 16;
     }
 
@@ -348,7 +342,7 @@ public final class OpenAir {
     }
 
     /**
-     * Section skylight, block light and the strike dust's open share into {@link #VOXELS} ({@link #TEXEL} bytes per voxel; x
+     * Section skylight, block light and the smoke's and dust's open share into {@link #VOXELS} ({@link #TEXEL} bytes per voxel; x
      * fastest, then y, then z — texture order).
      */
     private static void fill(ClientLevel level, LayerLightEventListener sky, LayerLightEventListener block, int sx, int sy, int sz) {
@@ -374,8 +368,8 @@ public final class OpenAir {
             for (int x = 0; x < 16; x++) {
                 // sections without their own data take skylight from the column above (SkyLightSectionStorage): same at every column height
                 int column = data == null ? sky.getLightValue(pos.set(sx * 16 + x, sy * 16, sz * 16 + z)) : -1;
-                // the strike dust's surface in this column (leaves and air pass): open above it
-                int surface = ua.zentix.incoming.util.Terrain.dustTop(chunk, sx * 16 + x, sz * 16 + z) - sy * 16;
+                // the smoke's and dust's surface in this column (leaves and air pass): open above it
+                int surface = ua.zentix.base.api.DustTop.top(chunk, sx * 16 + x, sz * 16 + z) - sy * 16;
                 for (int y = 0; y < 16; y++) {
                     int s = column >= 0 ? column : data.get(x, y, z), k = (z * 16 + y) * 16 + x;
                     v[TEXEL * k] = (byte) (s * 17);
@@ -388,7 +382,7 @@ public final class OpenAir {
     }
 
     /**
-     * The strike dust's open share of a voxel, 0..255 ({@code MatterPicture.Open} maps it): open air above the column's dust
+     * The smoke's and dust's open share of a voxel, 0..255 ({@code MatterPicture.Open} maps it): open air above the column's dust
      * surface ({@code above}), its skylight {@code sky} (0..15) below it.
      */
     static int dustOpen(boolean above, int sky) {
@@ -396,10 +390,10 @@ public final class OpenAir {
     }
 
     /**
-     * Uploaded light-engine voxel at texture voxel (tx, ty, tz): skylight (channel 0), block light (1) or the strike dust's open
+     * Uploaded light-engine voxel at texture voxel (tx, ty, tz): skylight (channel 0), block light (1) or the smoke's and dust's open
      * share (2), 0..255.
      */
-    static int stored(int tx, int ty, int tz, int channel) {
+    public static int stored(int tx, int ty, int tz, int channel) {
         return mirror[TEXEL * ((tz * SIZE_Y + ty) * SIZE_XZ + tx) + channel] & 0xFF;
     }
 
@@ -422,7 +416,7 @@ public final class OpenAir {
      * Debug line part: the window's block light (voxels lit by the light engine, level at the eye block from it and as uploaded
      * with moving light), and {@link MovingLight}.
      */
-    static String describe() {
+    public static String describe() {
         if (!ready) return "lamps: no window";
         int ex = (int) Math.floor(eye.x), ey = (int) Math.floor(eye.y), ez = (int) Math.floor(eye.z);
         boolean in = inside(ex, ey, ez);
@@ -456,38 +450,20 @@ public final class OpenAir {
         return stored(slot(x, SIZE_XZ), slot(y, SIZE_Y), slot(z, SIZE_XZ), 1) / 17;
     }
 
-    static int texture() {
+    public static int texture() {
         return texture;
     }
 
-    /**
-     * This frame's window to shader {@code s} ({@code on} — pall drawn this frame, window valid): texture at unit
-     * {@link #UNIT} ({@code PallOpen}), {@code PallOpenAt} — lower corner relative to frame eye (xyz), window present (w),
-     * {@code PallOpenWrap} — texture position of that corner. Call before shader drawing: numbers are sent by {@code apply},
-     * sampler unit set in the program immediately. A 3D texture on its own unit does not interfere with other
-     * programs: different sampler types are forbidden only on the same unit within one program.
-     */
-    static void bind(ShaderInstance s, boolean on) {
-        bind(s, on, false);
+    /** This frame's window: its low corner in the world in {@code low}, the eye it stands round in the answer; null: none, all air is outdoors. */
+    public static @Nullable Vec3 window(int[] low) {
+        low[0] = x0; low[1] = y0; low[2] = z0;
+        return ready && texture >= 0 ? eye : null;
     }
 
-    static void bind(ShaderInstance s, boolean on, boolean warming) {
-        // Compile with the real RGBA8 window and its linear filtering even before a world can fill it.
-        boolean window = warming && ensure();
-        on &= ready && texture >= 0;
-        s.safeGetUniform("PallOpenAt").set((float) (x0 - eye.x), (float) (y0 - eye.y), (float) (z0 - eye.z), on ? 1f : 0f);
-        s.safeGetUniform("PallOpenWrap").set((float) Math.floorMod(x0, SIZE_XZ), (float) Math.floorMod(y0, SIZE_Y), (float) Math.floorMod(z0, SIZE_XZ));
-        int unit = GlStateManager._getActiveTexture();
-        GlStateManager._activeTexture(GL13.GL_TEXTURE0 + UNIT);
-        GL11.glBindTexture(GL12.GL_TEXTURE_3D, on || window ? texture : Empty3D.texture());
-        GlStateManager._activeTexture(unit);
-        // unit index into the program itself on every bind: Veil recompiles shaders, resetting program
-        // uniforms (a one-time unit assignment would vanish — window sampler on unit 0); restore current program
-        // (ShaderInstance remembers the current program and does not switch)
-        int program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
-        ProgramManager.glUseProgram(s.getId());
-        Uniform.uploadInteger(Uniform.glGetUniformLocation(s.getId(), "PallOpen"), UNIT);
-        ProgramManager.glUseProgram(program);
+    /** The window's texture as programs are compiled for, before a world can fill it. */
+    public static int warm() {
+        ensure();
+        return texture;
     }
 
     private static boolean ensure() {
@@ -513,6 +489,7 @@ public final class OpenAir {
 
     /** Saved only for secondary views; swapping leaves the primary draw path and operation order unchanged. */
     public static final class ViewState {
+        private final MovingLight.Box moving = new MovingLight.Box();
         private int texture = -1;
         private ByteBuffer section;
         private byte[] mirror;
@@ -528,11 +505,12 @@ public final class OpenAir {
         private Vec3 eye = Vec3.ZERO;
         private WeakReference<ClientLevel> world = new WeakReference<>(null);
 
-        void close() {
-            FxViews.textures(texture); org.lwjgl.system.MemoryUtil.memFree(section);
+        public void close() {
+            if (texture > 0) GlStateManager._deleteTexture(texture); org.lwjgl.system.MemoryUtil.memFree(section);
         }
 
         public void swap() {
+            moving.swap();
             int oldtexture = OpenAir.texture;
             OpenAir.texture = texture;
             texture = oldtexture;

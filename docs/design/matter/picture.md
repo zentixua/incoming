@@ -79,7 +79,7 @@ the light (coarse nodes take that of the finer ones in their place, the ring rou
 a dense sample the light is looked for; and which waves the detail has. The last two go by a size of cells kept on the nodes. Each cell size alone
 finds its light a little otherwise, and a border seen along its plane stood as a straight edge in the smoke.
 
-**Colour of the light** (`client/far/Daylight`). The light on open ground is the game's; `Daylight` parts it into the sun's beam and the sky by the
+**Colour of the light** (`scene/light/Daylight`). The light on open ground is the game's; `Daylight` parts it into the sun's beam and the sky by the
 mod's own air: what clean air takes out of the beam comes back from the sky, half of it down, and four fifths of what haze takes. Overhead
 the sky gives 0.17, 0.20 and 0.27 of the light in red, green and blue, so the shade is 1.6 times bluer than red. The frame's own sky colour is 5.3
 times bluer and must not light matter: it is what the eye sees of the sky, saturated by the game, and made clouds violet.

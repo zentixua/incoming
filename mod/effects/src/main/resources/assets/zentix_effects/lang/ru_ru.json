@@ -1,5 +1,13 @@
 {
   "subtitles.zentix_effects.explosion": "Взрыв",
   "death.attack.zentix_effects.smoke": "Дым не выпустил %1$s",
-  "death.attack.zentix_effects.smoke.player": "Дым не выпустил %1$s из боя с %2$s"
+  "death.attack.zentix_effects.smoke.player": "Дым не выпустил %1$s из боя с %2$s",
+  "zentix_effects.configuration.title": "Дым и пыль",
+  "zentix_effects.configuration.section.zentix.effects.client.toml": "Дым и пыль",
+  "zentix_effects.configuration.section.zentix.effects.client.toml.title": "Дым и пыль",
+  "zentix_effects.config.smoke_quality": "Качество дыма",
+  "zentix_effects.config.smoke_quality.tooltip": "Детализация дыма и пыли от взрывов, пожаров и обвалов. LOW легче для слабой видеокарты, HIGH тоньше всего. Каждая настройка сама огрубляется, когда видеокарта не успевает. OFF: дым и пыль не рисуются. Мод, который рисует дым со своими настройками, берёт их.",
+  "zentix_effects.smoke.no_gl": "Дым и пыль взрывов и пожаров не рисуются: драйвер видеокарты не поддерживает OpenGL 4.3. Может помочь более новый драйвер; всё остальное работает",
+  "zentix_effects.smoke.gpu_off": "Дым и пыль взрывов и пожаров не рисуются до перезапуска игры: видеокарта с ними не справилась. Всё остальное работает",
+  "zentix_effects.smoke.failed": "Дым и пыль взрывов и пожаров дали сбой и не рисуются до перезапуска игры. Всё остальное работает, причина записана в лог"
 }

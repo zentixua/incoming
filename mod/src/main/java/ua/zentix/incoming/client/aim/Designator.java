@@ -32,7 +32,7 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.far.FarTerrain;
-import ua.zentix.incoming.client.far.Sight;
+import ua.zentix.scene.light.Sight;
 import ua.zentix.incoming.client.map.TerrainTiles;
 import ua.zentix.incoming.item.DesignatorItem;
 import ua.zentix.incoming.launcher.LauncherLinks;
@@ -209,7 +209,7 @@ public final class Designator {
 
     public static void renderWorld(RenderLevelStageEvent e) {
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || pick == null || !isScoping()) return;
-        if (ua.zentix.incoming.client.fx.layer.FxViews.secondary(e.getCamera())) return;
+        if (ua.zentix.scene.view.FxViews.secondary(e.getCamera())) return;
         AABB box = null;
         if (pick.entity() != null) {
             box = pick.entity().getBoundingBox().inflate(0.25);

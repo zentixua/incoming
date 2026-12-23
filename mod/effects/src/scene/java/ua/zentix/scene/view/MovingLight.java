@@ -1,10 +1,9 @@
-package ua.zentix.incoming.client.fx.layer;
+package ua.zentix.scene.view;
 
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.system.MemoryUtil;
-import ua.zentix.incoming.compat.DynamicLights;
 
 import java.nio.ByteBuffer;
 import java.util.Locale;
@@ -18,7 +17,7 @@ import java.util.Locale;
  * questions per frame instead of one per block, and none while the mod tracks no light. Every frame the previous box is put
  * back to the light engine's light ({@link OpenAir} mirror) and the new one written over it.
  */
-final class MovingLight {
+public final class MovingLight {
     /** Grid step, blocks; grid points per axis; box side, blocks (eye block ± 8). */
     static final int STEP = 2, POINTS = 9, SIZE = (POINTS - 1) * STEP + 1;
     static final float[] GRID = new float[POINTS * POINTS * POINTS];
@@ -33,12 +32,24 @@ final class MovingLight {
 
     private MovingLight() {}
 
+    /** The box in another view's texture, for {@link OpenAir.ViewState}. */
+    static final class Box {
+        private int x, y, z;
+        private boolean had;
+
+        void swap() {
+            int ox = bx, oy = by, oz = bz; boolean was = MovingLight.had;
+            bx = x; by = y; bz = z; MovingLight.had = had;
+            x = ox; y = oy; z = oz; had = was;
+        }
+    }
+
     /** Whether a moving light is in the texture this frame. */
     static boolean lit() {
         return had;
     }
 
-    static void reset() {
+    public static void reset() {
         had = false;
     }
 
@@ -150,7 +161,7 @@ final class MovingLight {
     }
 
     /** Debug line part: sources, questions, highest level, CPU time and upload. */
-    static String describe() {
+    public static String describe() {
         if (sources < 0) return "moving light: no LambDynamicLights";
         return String.format(Locale.ROOT, "moving light: sources %d, asked %d, highest %.1f, %.3f ms, uploaded %d B", sources, asked,
                 highest, nanos / 1e6, uploaded);

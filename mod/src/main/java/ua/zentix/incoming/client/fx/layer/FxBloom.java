@@ -18,6 +18,7 @@ import ua.zentix.incoming.IncomingConfig;
 
 import java.util.Locale;
 import ua.zentix.scene.view.SceneDepth;
+import ua.zentix.scene.view.FxViews;
 
 /**
  * Glow (bloom) of fire, fireball, flash and torch: our own, after the shader pack. The effects layer runs after the
