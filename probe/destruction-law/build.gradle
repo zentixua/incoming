@@ -1,0 +1,13 @@
+// Builds and tests the laws alone, without Minecraft, until the :effects subproject exists.
+plugins { id 'java' }
+repositories { maven { url = 'https://maven-central.storage-download.googleapis.com/maven2' }; mavenCentral() }
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+def src = '../../mod/effects/src'
+sourceSets { main.java.srcDirs = ["$src/destruction/java"]; test.java.srcDirs = ["$src/test/java"] }
+dependencies {
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+tasks.withType(JavaCompile) { options.compilerArgs += ['-Xlint:all', '-Werror']; options.encoding = 'UTF-8' }
+test { useJUnitPlatform(); testLogging { showStandardStreams = true; exceptionFormat = 'full' } }
