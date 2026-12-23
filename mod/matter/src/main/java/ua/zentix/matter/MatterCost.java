@@ -76,7 +76,8 @@ final class MatterCost {
 
     /**
      * Cells after a window of frames of {@code ms}, of them {@code step} for the steps and the light, against {@code budget}: larger at once, smaller again slowly and only with room
-     * to spare. Larger cells make the steps cheaper, for there are fewer bricks; the picture goes by the pixels and costs the same. So the steps answer for what is theirs: held against
+     * to spare. Larger cells make the steps cheaper, for there are fewer bricks; the picture goes by the pixels: with cells
+     * four times as large its rays read a strike's cloud an eighth to a quarter less close by, about the same far off (`run.sh check count=1`), and they are half of its price. So the steps answer for what is theirs: held against
      * the whole frame, a house's smoke had cells four times too large for good and gained nothing by it.
      */
     static double next(double coarser, double ms, double step, double budget) {
