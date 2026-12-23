@@ -136,7 +136,7 @@ final class IncomingPart implements SandboxPart {
                 boolean on = c.args().getFirst().equals("on");
                 box.onServer(s -> ua.zentix.incoming.IncomingConfig.SERVER.collapse.set(on));
             }
-            case DIAG -> PallSteps.apply(c.args().getFirst());
+            case DIAG -> DiagSteps.apply(c.args().getFirst());
             case REJOIN -> {
                 rejoin = c.args().getFirst().equals("off") ? null : c.args().getFirst();
                 rejoinAt = rejoin == null ? 0 : c.number(1);
@@ -250,7 +250,7 @@ final class IncomingPart implements SandboxPart {
 
     @Override
     public String trace() {
-        return "pall: " + ua.zentix.incoming.client.fx.layer.PallPass.trace();
+        return "nuclear light: " + ua.zentix.incoming.client.fx.layer.NukePass.describe();
     }
 
     @Override

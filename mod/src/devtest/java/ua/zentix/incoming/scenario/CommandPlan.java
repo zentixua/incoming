@@ -90,7 +90,7 @@ record CommandPlan(List<Step> steps, int nukeGate, List<Integer> blastGates, int
                 steps.add(new Step(t, Kind.WAVE, c.substring("wave:".length()).strip()));
                 t += 1;
             } else if (c.startsWith("diag:")) {
-                // pall pass diagnostics (PallSteps): rung=N|-1|-2, history=0|1, composite=<bits>, …
+                // diagnostics (DiagSteps): log=N, f3=0|1, key=…
                 steps.add(new Step(t, Kind.DIAG, c.substring("diag:".length()).strip()));
                 t += 1;
             } else if (c.startsWith("pall:")) {

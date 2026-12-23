@@ -1347,7 +1347,7 @@ public final class ClientScenario {
             boolean on = k % 2 == 0;
             at(gpu + 40 * k, () -> ua.zentix.incoming.client.nuclear.NukePall.firestorm(on));
             at(gpu + 40 * k + 35, () -> Incoming.LOG.info("SCENARIO firestorm gpu {}: {}", on ? "with firestorm" : "without firestorm",
-                    ua.zentix.incoming.client.fx.layer.PallPass.describe()));
+                    ua.zentix.incoming.client.fx.layer.NukePass.describe()));
         }
         int after = gpu + 40 * FS_GPU_WINDOWS;
         at(after, () -> ua.zentix.incoming.client.nuclear.NukePall.firestorm(false));
@@ -1427,13 +1427,13 @@ public final class ClientScenario {
         }
     }
 
-    /** A {@code diag:} step: one pall-pass diagnostic ({@link PallSteps}); {@code rdc} also takes a RenderDoc capture. */
+    /** A {@code diag:} step: one pall-pass diagnostic ({@link DiagSteps}); {@code rdc} also takes a RenderDoc capture. */
     private void pallDiag(String arg) {
         if (arg.strip().equals("rdc")) {
             renderDocCapture();
             Incoming.LOG.info("SCENARIO diag {}", arg);
         } else {
-            PallSteps.apply(arg);
+            DiagSteps.apply(arg);
         }
     }
 
@@ -2174,7 +2174,7 @@ public final class ClientScenario {
         for (int t = 20; t <= 20000; t += 20) {
             at(t, () -> {
                 Incoming.LOG.info("SCENARIO smoke sources {}, pall {}, layer {}, {}", ua.zentix.incoming.client.fx.smoke.ThinSmoke.sources(),
-                        ua.zentix.incoming.client.fx.layer.PallPass.describe(), ua.zentix.incoming.client.fx.layer.FxLayer.describeTiming(),
+                        ua.zentix.incoming.client.fx.layer.NukePass.describe(), ua.zentix.incoming.client.fx.layer.FxLayer.describeTiming(),
                         ua.zentix.incoming.client.fx.FireSmoke.describe());
             });
         }
@@ -2414,7 +2414,7 @@ public final class ClientScenario {
                     matterWait = 12;
                 }
                 default -> {
-                    Incoming.LOG.info("SCENARIO matter {} at tick {} pall {}", name, tick, ua.zentix.incoming.client.fx.layer.PallPass.describe());
+                    Incoming.LOG.info("SCENARIO matter {} at tick {} pall {}", name, tick, ua.zentix.incoming.client.fx.layer.NukePass.describe());
                     Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), c -> {});
                     matterWait = 1;
                 }
@@ -2435,7 +2435,7 @@ public final class ClientScenario {
                 Minecraft mc = Minecraft.getInstance();
                 String name = String.format(java.util.Locale.ROOT, "%s_sweep_f%02d", matterName, i);
                 Incoming.LOG.info("SCENARIO matter {} yaw {} pall {}", name, String.format(java.util.Locale.ROOT, "%.1f", yaw),
-                        ua.zentix.incoming.client.fx.layer.PallPass.describe());
+                        ua.zentix.incoming.client.fx.layer.NukePass.describe());
                 // the frame drawn with the previous step's yaw: this event runs after the frame
                 Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), c -> {});
             }
@@ -2488,23 +2488,6 @@ public final class ClientScenario {
             if ("smoke-raid".equals(smokeMode)) {
                 for (int s : System.getenv("INCOMING_RAID_EYE") != null ? new int[]{15, 30, 45, 60, 70, 80, 100, 120, 150}
                         : new int[]{5, 15, 30, 60, 90, 120, 180}) shot(b + 20 * s, "smoke_raid_" + s + "s");
-                // INCOMING_RAID_DIAG_SWEEP "from to": each second a normal shot, one without the pall's world terms (PallDiag 16)
-                // and one without the pall (PallDiag 4), to place a defect in its pass
-                String sweep = System.getenv("INCOMING_RAID_DIAG_SWEEP");
-                if (sweep != null) {
-                    String[] ft = sweep.trim().split("\\s+");
-                    // a llvmpipe frame takes ~1.5 s: each condition holds a second before its shot
-                    for (int sw = Integer.parseInt(ft[0]); sw <= Integer.parseInt(ft[1]); sw += 3) {
-                        int w0 = b + 20 * sw, sec = sw;
-                        at(w0, () -> ua.zentix.incoming.client.fx.layer.PallDiag.composite = 0);
-                        shot(w0 + 18, "sweep_" + sec + "_n");
-                        at(w0 + 20, () -> ua.zentix.incoming.client.fx.layer.PallDiag.composite = 16);
-                        shot(w0 + 38, "sweep_" + sec + "_d16");
-                        at(w0 + 40, () -> ua.zentix.incoming.client.fx.layer.PallDiag.composite = 4);
-                        shot(w0 + 58, "sweep_" + sec + "_d4");
-                        at(w0 + 60, () -> ua.zentix.incoming.client.fx.layer.PallDiag.composite = 0);
-                    }
-                }
                 at(b + 20 * 182, () -> {
                     Incoming.LOG.info("SCENARIO done");
                     Minecraft.getInstance().stop();
@@ -4665,7 +4648,7 @@ public final class ClientScenario {
             }
             // every frame with the pall's state behind it: detail rung, GPU time by part, block light in the window (lamps), moving
             // light (LambDynamicLights) — what the frame shows can be read without guessing
-            Incoming.LOG.info("SCENARIO shot {}: pall {}", name, ua.zentix.incoming.client.fx.layer.PallPass.describe());
+            Incoming.LOG.info("SCENARIO shot {}: pall {}", name, ua.zentix.incoming.client.fx.layer.NukePass.describe());
             if (!ua.zentix.incoming.client.nuclear.ClientNuclear.detonations().isEmpty()) {
                 Incoming.LOG.info("SCENARIO shot {} nuke: {}", name, ua.zentix.incoming.client.nuclear.NukePall.describe());
                 Incoming.LOG.info("SCENARIO shot {} wall: {}", name, ua.zentix.incoming.client.nuclear.WallProbe.describe());
@@ -4703,7 +4686,7 @@ public final class ClientScenario {
         String name = String.format("%s_f%02d", frameName, frameIndex);
         Incoming.LOG.info("SCENARIO frame {} yaw {} pitch {} at {}: pall {}", name, String.format(java.util.Locale.ROOT, "%.1f", mc.player.getYRot()),
                 String.format(java.util.Locale.ROOT, "%.1f", mc.player.getXRot()), xyz(mc.gameRenderer.getMainCamera().getPosition()),
-                ua.zentix.incoming.client.fx.layer.PallPass.describe());
+                ua.zentix.incoming.client.fx.layer.NukePass.describe());
         Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), c -> {});
         frameIndex++;
         frameLeft--;

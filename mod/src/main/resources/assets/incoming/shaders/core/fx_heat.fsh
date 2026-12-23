@@ -1,7 +1,6 @@
 #version 150
 
 #moj_import <incoming:pall.glsl>
-#moj_import <incoming:mushroom.glsl>
 #moj_import <incoming:scene.glsl>
 #moj_import <incoming:heat.glsl>
 #moj_import <incoming:see.glsl>
@@ -25,8 +24,8 @@
 //   ShockOpticsGlslTest), averaged over pixel width at intersection. Near tangency, pixels; away from it, nothing:
 //   front appears as a thin edge ring against sky and ground. No shift below FRONT_SHIFT_MIN.
 // - Light: blast fireball, pool flame, burning debris and substation oil are Lambertian spheres at black-body radiance
-//   (L·R²/max(d², R²), mushBallFace — direct cosine-weighted beam, air-scattered and ground-reflected), as nuclear
-//   fireball world light (fx_pall_composite): block color is pixel divided by open-sky light (relit). Engine flame uses
+//   (L·R²/max(d², R²), nukeBallFace — direct cosine-weighted beam, air-scattered and ground-reflected), as nuclear
+//   fireball world light (fx_nuke): block color is pixel divided by open-sky light (relit). Engine flame uses
 //   three uniform glowing axial segments (core, flame, tail to Draper point): direct light is exact segment integral
 //   above a face (heatSegment); scattered/reflected light as a sphere at each part's center.
 // - Shadows: blocks occlude direct light — world point to source ray through the block window around the eye
@@ -48,7 +47,7 @@ uniform mat4 InvViewProj;
 uniform vec3 PallForward;
 uniform vec3 PallOpenSky;
 uniform vec4 PallFaceShade;
-// air haze and frame fog (as fx_pall_composite): extinction, fog start/end, shape
+// air haze and frame fog (as fx_nuke): extinction, fog start/end, shape
 uniform vec4 Haze;
 // hot gas: column i — eye-relative base (xyz), base radius (w; 0 — absent); axial length, base eddy ℓ, base gas speed,
 // (n₀ − 1)·fluctuation share; axis from base (xyz), radius growth per axis meter; base temperature excess, K, and axial

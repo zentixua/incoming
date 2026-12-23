@@ -14,10 +14,10 @@ uniform sampler2D Sampler0;
 uniform sampler2D Sampler1;
 // atlas of distant models (client/render/FarModels), premultiplied by alpha, with downscaled copies
 uniform sampler2D Sampler3;
-// pall on the frame (PallPass, smaller than the screen): its light up to the world behind the pixel (rgb) and how much it passes (a)
+// fireballs and Wilson clouds on the frame (NukePass): their light up to the world behind the pixel (rgb) and how much they pass (a)
 uniform sampler2D Sampler6;
-// average pall light (rgb); w — 1 if a pall is on the frame
-uniform vec4 PallAmbient;
+// 1: there are some
+uniform float NukeOn;
 // place of the halo far/glow on the sheet (u0, v0, u1, v1; FxAtlas.glow)
 uniform vec4 FxGlow;
 // Ball: frame size (u, v), start (v), number of frames. Fire maps are mixed to alpha-over: without loss of opacity.
@@ -59,7 +59,7 @@ in float softness;
 in float fog;
 in float nearest;
 in float opacity;
-in float pallFront;
+in float nukeFront;
 // the square's place relative to the eye (fx.vsh: its real one)
 in vec3 eyeAt;
 // glow (FxBloom): how many times brighter than shown the light is; 0 — does not glow
@@ -527,17 +527,13 @@ void main() {
     } else if (FxGlowPass.x > 0.5 && emitGain > 0.0) {
         glow = bloomLight(vec4(color.rgb - vertexColor.rgb * lit * cut, color.a), cover, emitGain);
     }
-    if (PallAmbient.w > 0.5) {
-        // the pall in front of the square: its light is dimmed, and what it covers is already its light up to it (a pall on the frame — up to the world).
-        // The square is nearer than the world: in front of it there is no more pall than on the frame up to the world — and its light up to it is the pall's light share
-        // by the share of attenuation on the frame. The average light only fits where there is almost no pall on the frame: otherwise a square behind a
-        // dense pall would come out as a spot of another colour (far away — as light dots on a dark pall)
+    if (NukeOn > 0.5) {
+        // a ball or a shell in front of the square dims it, and what the square covers is already their light: by the square's share of all they cover on the
+        // frame, which reaches up to the world
         vec4 frame = texture(Sampler6, frag / ScreenSize);
-        // invalid pall pixel (NaN, infinity) — there is no pall in front of the square: NaN would give a black square
         if (!pallValid(frame)) frame = vec4(0.0, 0.0, 0.0, 1.0);
-        float front = max(pallFront, frame.a);
-        vec3 before = mix(PallAmbient.rgb, frame.rgb / max(1.0 - frame.a, 1e-3), smoothstep(0.02, 0.15, 1.0 - frame.a));
-        color.rgb = color.rgb * front + color.a * before * (1.0 - front);
+        float front = max(nukeFront, frame.a);
+        color.rgb = color.rgb * front + color.a * frame.rgb * ((1.0 - front) / max(1.0 - frame.a, 1e-3));
         glow *= front;
     }
     if (MatterFrontOn > 0.0) {

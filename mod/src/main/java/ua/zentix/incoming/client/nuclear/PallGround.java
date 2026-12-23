@@ -5,7 +5,7 @@ import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.far.FarTerrain;
 import ua.zentix.incoming.client.far.GroundChanges;
-import ua.zentix.incoming.client.fx.layer.PallPass;
+import ua.zentix.incoming.client.far.Sightline;
 import ua.zentix.incoming.nuclear.Detonation;
 
 import java.util.Arrays;
@@ -581,14 +581,5 @@ public final class PallGround {
 
     float high() {
         return hi;
-    }
-
-    /** For the effects layer: map and its parameters ({@code pall.glsl}: half-side, bottom, top, cell width). */
-    void frame(PallPass.Ground out) {
-        out.params.set((float) half, lo, hi, (float) cell);
-        out.map = map;
-        out.side = SIDE;
-        out.source = this;
-        out.version = version;
     }
 }

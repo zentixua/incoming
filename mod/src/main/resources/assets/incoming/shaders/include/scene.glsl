@@ -1,4 +1,4 @@
-// World behind frame pixel for world-lighting passes (fx_pall_composite — nuclear ball light; fx_heat — conventional
+// World behind frame pixel for world-lighting passes (fx_nuke — nuclear ball light; fx_heat — conventional
 // flash/fire light): position, neighbor-derived normal, Minecraft face shade, lit pixel channel. World distance map
 // (SceneDepth), inverse view/projection, gaze and face shade passed as parameters; requires pall.glsl (pallScene,
 // pallLinear) before this file.

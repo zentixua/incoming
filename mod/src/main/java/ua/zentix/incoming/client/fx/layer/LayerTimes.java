@@ -46,7 +46,7 @@ public final class LayerTimes {
      * tail is charged to them.
      */
     enum Pass {
-        MODELS, DEPTH, WATER, PALL, HEAT, PROBES, QUADS, PROBE, BLOOM;
+        MODELS, DEPTH, WATER, NUKE, HEAT, PROBES, QUADS, PROBE, BLOOM;
 
         final String label = name().toLowerCase(Locale.ROOT);
     }

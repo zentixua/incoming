@@ -11,7 +11,7 @@ import ua.zentix.incoming.nuclear.model.ThermalModel;
  * behind them ({@code fx_pall}, slot parameters — {@link #pallLight}). The ball is the same
  * source that lights the stem and particles ({@link MushroomModel#light}: Lambertian sphere of cap radius, black body at its visible
  * temperature, L·R²/d²); fires use {@link #burn} with the fires' own flame ({@link PallField#fireLight}). This no longer has its own billows (the name remains): mushroom
- * and water column are volumes ({@link MushroomField}); the Wilson cloud is a volume in the pall ({@link BlastWall}); the
+ * and water column are volumes ({@link NukeBall}); the Wilson cloud is a volume in the pall ({@link BlastWall}); the
  * ground dust with its spray and base surge is the matter engine's ({@code matter/source/GroundWave}).
  */
 public final class CloudPuffs {
@@ -71,13 +71,13 @@ public final class CloudPuffs {
     }
 
     /**
-     * Ball and fire light on the dust wall, Wilson cloud and pall behind them for mushroom {@code s} ({@code MushroomField.shape})
+     * Ball and fire light on the dust wall, Wilson cloud and pall behind them for mushroom {@code s} ({@code NukeBall.shape})
      * — used by {@code fx_pall} to light dust (ball — {@link #ball} beam from the cap center; fires — {@link #burn} from below)
      * and by the wall probe. Into {@code into}: cap radius (ball radius for a ball), fires' flame {@code fire}
      * (0..1, {@link PallField#fireLight}: the same fire that lights the haze from below), downwind
      * drift of the cap center, fire-zone edge (blocks), black-body light at the visible cap temperature
      * ({@link FlashLight#source}: linear r, g, b, fractions of a white wall at noon), cap-center height above
-     * ground zero (blocks). Same center as the mushroom body and particle light ({@code MushroomField.centre}). false —
+     * ground zero (blocks). Same center as the mushroom body and particle light ({@code NukeBall.centre}). false —
      * the mushroom no longer (or not yet) exists: ball values zeroed (no light from above), fire light and zone kept — the fires burn on.
      */
     public boolean pallLight(MushroomModel.Shape s, double fire, float[] into) {
@@ -89,7 +89,7 @@ public final class CloudPuffs {
         double y = d.yieldKt();
         FlashLight.source(s, y, d.surface(), BALL);
         into[0] = (float) d.blocks(s.capR());
-        into[2] = (float) MushroomField.driftAlong(d, s);
+        into[2] = (float) NukeBall.driftAlong(d, s);
         for (int i = 0; i < 3; i++) into[4 + i] = (float) BALL[i];
         into[7] = (float) d.blocks(s.capY());
         return true;
@@ -102,7 +102,7 @@ public final class CloudPuffs {
     boolean pallLightNow(ClientNuclear.Active a, float[] into) {
         double t = a.airSeconds(0);
         if (t != nowT) {
-            nowLit = pallLight(MushroomField.shape(a, 0), a.pall.fireLight(a.ticks(0)), now);
+            nowLit = pallLight(NukeBall.shape(a, 0), a.pall.fireLight(a.ticks(0)), now);
             nowT = t;
         }
         System.arraycopy(now, 0, into, 0, now.length);

@@ -30,6 +30,7 @@ import ua.zentix.incoming.client.matter.source.Mushroom;
 import ua.zentix.incoming.client.matter.source.NuclearHaze;
 import ua.zentix.matter.source.Shape;
 import ua.zentix.incoming.client.nuclear.ClientNuclear;
+import ua.zentix.incoming.client.nuclear.NukeLight;
 import ua.zentix.incoming.client.nuclear.PallField;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.FlashLight;
@@ -114,7 +115,9 @@ public final class MatterGame {
         @Override
         public void at(double age, double[] out) {
             out[3] = FarBlasts.held(model, age, out); if ((float) out[3] <= 0) return;
-            model.emittedLight(age, LIGHT); System.arraycopy(LIGHT, 0, out, 4, 3);
+            model.emittedLight(age, LIGHT); // by the frame's one exposure, as the ball itself is
+            double shown = NukeLight.frameExposure() / Math.max(MatterPass.exposure, 1e-9);
+            for (int c = 0; c < 3; c++) out[4 + c] = LIGHT[c] * shown;
         }
     }
 

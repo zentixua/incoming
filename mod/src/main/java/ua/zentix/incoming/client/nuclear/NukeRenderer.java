@@ -39,7 +39,7 @@ import java.util.List;
 
 /**
  * Nuclear strike visuals in the world (DESIGN-nuke §6): amber sky and black rain use their own
- * pass; the fireball, mushroom and water column ({@link MushroomField}), dust wall and Wilson cloud ({@link BlastWall}) are
+ * pass; the fireball, mushroom and water column ({@link NukeBall}), dust wall and Wilson cloud ({@link BlastWall}) are
  * volumes in the effects layer pall pass; light around the ball uses particle lighting and glare with veiling light there ({@link #fireballs}).
  * <p>
  * The far clipping plane in 1.21.1 is 4 × render distance, while a 15 kt mushroom is 10 km tall. Everything
@@ -139,7 +139,7 @@ public final class NukeRenderer {
     // ---------------------------------------------------------------- fireball
 
     /**
-     * Light around the fireball and cap (DESIGN-nuke, step M2) — the mushroom volume draws their body ({@link MushroomField}): the ball
+     * Light around the fireball and cap (DESIGN-nuke, step M2) — the mushroom volume draws their body ({@link NukeBall}): the ball
      * lights frame particles and ribbons ({@link FxLights}: dust and smoke near the ball), and produces glare and veiling light in the eye
      * ({@link FarSprites#eyeLight}), with body visibility probes (occlusion by terrain and buildings, with Distant Horizons LOD,
      * pall and dust wall, other mushrooms' caps and stems). Brightness is a black body at the cap's
@@ -155,20 +155,20 @@ public final class NukeRenderer {
         if (all.isEmpty()) return;
         Vec3 cam = view.camera();
         for (ClientNuclear.Active a : all) {
-            MushroomModel.Shape s = MushroomField.shape(a, view.partial());
+            MushroomModel.Shape s = NukeBall.shape(a, view.partial());
             if (s == null) continue;
             Detonation d = a.d;
             FlashLight.source(s, d.yieldKt(), d.surface(), BALL);
             double adapt = NukeLight.bodyExposure(), exposure = NukeLight.exposure(), surface = BALL[3] * exposure;
             if (surface < 1e-3) continue;
-            MushroomField.centre(a, s, CENTRE);
+            NukeBall.centre(a, s, CENTRE);
             double dx = CENTRE[0] - cam.x, dy = CENTRE[1] - cam.y, dz = CENTRE[2] - cam.z, r = d.blocks(s.capR());
             double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
             // color: particle light is linear per unit brightness; glare and veiling light use screen color, with the brightest channel at 1
             float lr = (float) (BALL[0] / BALL[3]), lg = (float) (BALL[1] / BALL[3]), lb = (float) (BALL[2] / BALL[3]);
             double top = Math.max(BALL[0], Math.max(BALL[1], BALL[2]));
             float cr = (float) Math.pow(BALL[0] / top, 1 / 2.2), cg = (float) Math.pow(BALL[1] / top, 1 / 2.2), cb = (float) Math.pow(BALL[2] / top, 1 / 2.2);
-            double air = MushroomField.air(d, cam, view.range()).transmittance(d.metres(dist), d.metres(dy)), seen = surface * air;
+            double air = NukeBall.air(d, cam, view.range()).transmittance(d.metres(dist), d.metres(dy)), seen = surface * air;
             // ball fire on screen (fraction of white), with fire exposure while the ball is a ball or still bright (rolled dim
             // cap as before, NukeExposure.filmShare): glare and veiling light do not exceed it
             double film = NukeExposure.filmShare(MushroomModel.rollUp(s.t(), d.yieldKt(), d.surface()), BALL[3] * air);

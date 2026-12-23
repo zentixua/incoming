@@ -1,0 +1,240 @@
+package ua.zentix.incoming.client.fx.layer;
+
+import com.mojang.blaze3d.platform.GlConst;
+import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.MeshData;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+import org.joml.Vector4f;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
+import org.lwjgl.opengl.GL30;
+import org.lwjgl.system.MemoryUtil;
+import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.client.nuclear.NukeBallSurface;
+
+import java.nio.FloatBuffer;
+
+/**
+ * Nuclear light on the frame, before the matter engine and the layer's quads: fireballs and Wilson clouds ({@code fx_nuke_ball}: a picture of their own,
+ * which the engine and the quads take too), then flames of a burning city on its surfaces, the balls' light on the world and in the eye and the frame's one
+ * exposure under the flash ({@code fx_nuke}). The cloud, its stem and the smoke of the fires are the matter engine's.
+ */
+public final class NukePass {
+    private NukePass() {}
+
+    /** A storm's map of fires ({@code pall.glsl}: fire storm). */
+    public static final class Fire {
+        public final Matrix4f params = new Matrix4f().zero();
+        /** Ground zero from the eye. */
+        public final Vector3f at = new Vector3f();
+        /** The map, four floats a cell, {@code side} cells wide; it is uploaded when its source or version changes. */
+        @Nullable public float[] map;
+        public int side, version;
+        @Nullable public Object source;
+
+        public void clear() { params.zero(); map = null; source = null; side = 0; }
+
+        boolean on() { return params.m00() > 0 && map != null && side > 0 && map.length >= side * side * 4; }
+    }
+
+    /** One frame's. Colours and lights are linear, a white wall at noon 1, unless said otherwise. */
+    public static final class Frame {
+        /** Detonations drawn, farthest first, a column each ({@code nuke.glsl}); light of the ball's surface and its temperature, K. */
+        public final Matrix4f at = new Matrix4f().zero(), look = new Matrix4f().zero(), shell = new Matrix4f().zero(), glow = new Matrix4f().zero();
+        public int drawn;
+        /** Balls and caps that light the world: place from the eye and radius; light at the surface as the frame shows it, and the air's extinction, 1/block. */
+        public final Matrix4f balls = new Matrix4f().zero(), ballLight = new Matrix4f().zero();
+        public boolean ballsLit;
+        public final Fire fire0 = new Fire(), fire1 = new Fire();
+        /** Exposure of the frame, and of a glowing body in it. */
+        public float exposure = 1, bodyExposure = 1;
+        /** Haze, clean air and weather at the eye, 1/block, and one over the haze's height ({@code pall.glsl}: pallAir); the sky and the fog as shown, with the render distance. */
+        public final Vector4f air = new Vector4f(), airFog = new Vector4f(0, 0, 0, 1);
+        public final Vector3f airSky = new Vector3f();
+        /** Way to the sun, its light and the sky's. */
+        public final Vector3f sun = new Vector3f(0, 1, 0), sunLight = new Vector3f(), skyLight = new Vector3f();
+        public float day;
+        /** Daylight multiplier, day's share for the eye's veil, amber dome; way to the brightest detonation. */
+        public final Vector4f flash = new Vector4f(1, 0, 0, 0);
+        public final Vector3f amber = new Vector3f(0, 1, 0);
+        /** Light of the open sky on a white block, on screen; Minecraft's shade of faces: top, bottom, north, west. */
+        public final Vector3f openSky = new Vector3f(1);
+        public final Vector4f faceShade = new Vector4f(1, .5f, .8f, .6f);
+
+        /** Nothing of detonations: what the pass is prepared with. */
+        public void clear() { drawn = 0; at.zero(); look.zero(); shell.zero(); glow.zero(); balls.zero(); ballLight.zero(); ballsLit = false; fire0.clear(); fire1.clear(); flash.set(1, 0, 0, 0); }
+    }
+
+    static final Frame NONE = new Frame();
+    private static final Matrix4f ZERO = new Matrix4f().zero();
+    @Nullable static ShaderInstance ball, frame;
+
+    private static final Matrix4f INVERSE = new Matrix4f();
+    private static final Vector3f FORWARD = new Vector3f();
+    private static final int[] VIEWPORT = new int[4];
+    private static Targets targets = new Targets();
+    private static GpuTimer GPU = new GpuTimer();
+    private static final int[] FIRE = {-1, -1}, FIRE_VERSION = new int[2], FIRE_SIDE = new int[2], FIRE_NOW = {-1, -1};
+    private static final Object[] FIRE_SOURCE = new Object[2];
+    private static int blank = -1;
+    @Nullable private static FloatBuffer fires;
+
+    /** Pictures of one view. */
+    private static final class Targets {
+        int picture = -1, buffer = -1, copy = -1, w, h, copyW, copyH; boolean broken;
+
+        boolean ready(int w, int h) {
+            if (picture >= 0 && w == this.w && h == this.h) return !broken;
+            int before = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+            if (picture < 0) { picture = texture(GlConst.GL_LINEAR); buffer = GlStateManager.glGenFramebuffers(); }
+            this.w = w; this.h = h;
+            GlStateManager._bindTexture(picture);
+            GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, w, h, 0, GL11.GL_RGBA, GL11.GL_FLOAT, null);
+            GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, buffer);
+            GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GlConst.GL_COLOR_ATTACHMENT0, GlConst.GL_TEXTURE_2D, picture, 0);
+            broken = GlStateManager.glCheckFramebufferStatus(GlConst.GL_FRAMEBUFFER) != GlConst.GL_FRAMEBUFFER_COMPLETE;
+            GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, before);
+            if (broken) Incoming.LOG.error("Nuclear light: picture {}×{} not created, no fireball", w, h);
+            return !broken;
+        }
+
+        /** The frame as it is, to write its lit pixels from. */
+        boolean copied() {
+            int w = VIEWPORT[0] + VIEWPORT[2], h = VIEWPORT[1] + VIEWPORT[3]; if (w <= 0 || h <= 0) return false;
+            if (copy < 0) copy = texture(GlConst.GL_NEAREST);
+            GlStateManager._bindTexture(copy);
+            if (w != copyW || h != copyH) GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, copyW = w, copyH = h, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, null);
+            GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
+            return true;
+        }
+
+        void close() {
+            if (picture >= 0) GlStateManager._deleteTexture(picture);
+            if (buffer >= 0) GlStateManager._glDeleteFramebuffers(buffer);
+            if (copy >= 0) GlStateManager._deleteTexture(copy);
+            picture = buffer = copy = -1;
+        }
+    }
+
+    /** What a secondary view keeps of its own ({@link FxViews}). */
+    public static final class ViewState {
+        private Targets its = new Targets();
+        private GpuTimer time = new GpuTimer();
+
+        void swap() { Targets t = targets; targets = its; its = t; GpuTimer g = GPU; GPU = time; time = g; }
+
+        void close() { its.close(); time.close(); }
+    }
+
+    private static int texture(int filter) {
+        int t = GlStateManager._genTexture(); GlStateManager._bindTexture(t);
+        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, filter);
+        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MAG_FILTER, filter);
+        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_S, GlConst.GL_CLAMP_TO_EDGE);
+        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_T, GlConst.GL_CLAMP_TO_EDGE);
+        return t;
+    }
+
+    /** Balls and shells of the frame drawn last: light in display values and what they pass, before the world behind each pixel. */
+    static int picture() { return targets.picture; }
+
+    /** The fire map of storm {@code k} in this frame, −1: none. */
+    static int fire(int k) { return FIRE_NOW[k]; }
+
+    static void second() { GPU.second(); }
+
+    public static String describe() { return String.format(java.util.Locale.ROOT, "nuclear light %.3f ms (longest %.3f, %d frames)", GPU.lastMean, GPU.lastMax, GPU.lastFrames); }
+
+    /**
+     * @param scene world distance behind each pixel ({@link SceneDepth})
+     * @param haze  the air's extinction and the frame's fog
+     */
+    static boolean draw(Frame f, int scene, Matrix4f view, Matrix4f projection, Vec3 eye, Vector4f haze) {
+        ShaderInstance b = ball, c = frame; if (b == null || c == null || scene < 0) return false;
+        Minecraft mc = Minecraft.getInstance();
+        if (!targets.ready(FxViews.width(mc.getMainRenderTarget().width), FxViews.height(mc.getMainRenderTarget().height))) return false;
+        new Matrix4f(projection).mul(view).invert(INVERSE); view.positiveZ(FORWARD).negate();
+        int none = blank(), fire0 = fire(0, f.fire0), fire1 = fire(1, f.fire1), timing = GPU.begin();
+        int before = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING); GL11.glGetIntegerv(GL11.GL_VIEWPORT, VIEWPORT);
+        RenderSystem.disableDepthTest(); RenderSystem.depthMask(false); RenderSystem.disableBlend(); RenderSystem.colorMask(true, true, true, true);
+
+        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, targets.buffer); RenderSystem.viewport(0, 0, targets.w, targets.h);
+        RenderSystem.setShaderTexture(0, scene); rays(b); places(b, f);
+        b.safeGetUniform("NukeGlow").set(f.glow); b.safeGetUniform("NukeExposure").set(f.exposure, f.bodyExposure);
+        b.safeGetUniform("PallAir").set(f.air.x, f.air.y, f.air.z, f.air.w); b.safeGetUniform("PallAirSky").set(f.airSky.x, f.airSky.y, f.airSky.z);
+        b.safeGetUniform("PallAirFog").set(f.airFog.x, f.airFog.y, f.airFog.z, f.airFog.w); b.safeGetUniform("PallSun").set(f.sun.x, f.sun.y, f.sun.z);
+        b.safeGetUniform("PallSunLight").set(f.sunLight.x, f.sunLight.y, f.sunLight.z); b.safeGetUniform("PallSkyLight").set(f.skyLight.x, f.skyLight.y, f.skyLight.z);
+        quad(b, true);
+
+        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, before); RenderSystem.viewport(VIEWPORT[0], VIEWPORT[1], VIEWPORT[2], VIEWPORT[3]);
+        // blending only attenuates: where a ball brightens the world the pass writes the whole pixel
+        boolean lit = f.ballsLit && targets.copied(), open = lit && mc.level != null && OpenAir.update(mc.level, eye);
+        RenderSystem.enableBlend();
+        RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.SRC_ALPHA, GlStateManager.SourceFactor.ZERO, GlStateManager.DestFactor.ONE);
+        RenderSystem.setShaderTexture(0, targets.picture); RenderSystem.setShaderTexture(1, scene);
+        RenderSystem.setShaderTexture(3, fire0 >= 0 ? fire0 : none); RenderSystem.setShaderTexture(4, fire1 >= 0 ? fire1 : none); RenderSystem.setShaderTexture(9, lit ? targets.copy : none);
+        rays(c); places(c, f);
+        c.safeGetUniform("PallFire0").set(fire0 >= 0 ? f.fire0.params : ZERO); c.safeGetUniform("PallFire1").set(fire1 >= 0 ? f.fire1.params : ZERO);
+        c.safeGetUniform("PallFireAt0").set(f.fire0.at.x, f.fire0.at.y, f.fire0.at.z); c.safeGetUniform("PallFireAt1").set(f.fire1.at.x, f.fire1.at.y, f.fire1.at.z);
+        c.safeGetUniform("Haze").set(haze.x, haze.y, haze.z, haze.w);
+        c.safeGetUniform("PallBalls").set(lit ? f.balls : ZERO); c.safeGetUniform("PallBallLight").set(f.ballLight);
+        c.safeGetUniform("PallOpenSky").set(f.openSky.x, f.openSky.y, f.openSky.z); c.safeGetUniform("PallFaceShade").set(f.faceShade.x, f.faceShade.y, f.faceShade.z, f.faceShade.w);
+        c.safeGetUniform("PallFlash").set(f.flash.x, f.flash.y, f.flash.z, f.flash.w); c.safeGetUniform("PallAmber").set(f.amber.x, f.amber.y, f.amber.z);
+        OpenAir.bind(c, open); SceneDepth.bindSee(c);
+        quad(c, false);
+        RenderSystem.enableDepthTest(); GPU.end(timing);
+        return true;
+    }
+
+    private static void rays(ShaderInstance s) { s.safeGetUniform("InvViewProj").set(INVERSE); s.safeGetUniform("PallForward").set(FORWARD.x, FORWARD.y, FORWARD.z); }
+
+    /** Balls and shells before the layer's quads and probes ({@code nuke.glsl}: nukeThrough). */
+    static void places(ShaderInstance s, Frame f) { s.safeGetUniform("NukeAt").set(f.at); s.safeGetUniform("NukeLook").set(f.look); s.safeGetUniform("NukeShell").set(f.shell); }
+
+    private static void quad(ShaderInstance s, boolean surface) {
+        RenderSystem.setShader(() -> s);
+        BufferBuilder b = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
+        b.addVertex(-1, -1, 0); b.addVertex(1, -1, 0); b.addVertex(1, 1, 0); b.addVertex(-1, 1, 0);
+        MeshData mesh = b.build(); if (mesh == null) return;
+        s.setDefaultUniforms(VertexFormat.Mode.QUADS, RenderSystem.getModelViewMatrix(), RenderSystem.getProjectionMatrix(), Minecraft.getInstance().getWindow()); FxViews.screenSize(s);
+        s.apply(); if (surface) NukeBallSurface.bind(s);
+        BufferUploader.draw(mesh); s.clear(); if (surface) NukeBallSurface.unbind();
+    }
+
+    private static int blank() {
+        if (blank < 0) { blank = texture(GlConst.GL_NEAREST); GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, 1, 1, 0, GL11.GL_RGBA, GL11.GL_FLOAT, new float[4]); }
+        return blank;
+    }
+
+    /** Map {@code f} on the card, −1: none. */
+    private static int fire(int k, Fire f) {
+        FIRE_NOW[k] = -1; if (!f.on()) return -1;
+        if (FIRE[k] < 0) {
+            FIRE[k] = texture(GlConst.GL_LINEAR);
+            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR_MIPMAP_LINEAR);
+            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_S, GL13.GL_CLAMP_TO_BORDER);
+            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_T, GL13.GL_CLAMP_TO_BORDER);
+        }
+        if (f.source != FIRE_SOURCE[k] || f.version != FIRE_VERSION[k] || f.side != FIRE_SIDE[k]) {
+            int n = f.side * f.side * 4;
+            if (fires == null || fires.capacity() < n) { if (fires != null) MemoryUtil.memFree(fires); fires = MemoryUtil.memAllocFloat(n); }
+            fires.clear(); fires.put(f.map, 0, n).flip();
+            GlStateManager._bindTexture(FIRE[k]);
+            GlStateManager._pixelStore(GL11.GL_UNPACK_ROW_LENGTH, 0); GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_ROWS, 0); GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_PIXELS, 0);
+            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, f.side, f.side, 0, GL11.GL_RGBA, GL11.GL_FLOAT, fires); GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D);
+            FIRE_SOURCE[k] = f.source; FIRE_VERSION[k] = f.version; FIRE_SIDE[k] = f.side;
+        }
+        return FIRE_NOW[k] = FIRE[k];
+    }
+}

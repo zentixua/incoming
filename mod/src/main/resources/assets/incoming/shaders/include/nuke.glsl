@@ -115,6 +115,75 @@ float hgDisc(float g, float c, float mu0) {
 
 // Ball light on a facing white wall at d from cap center, same as stem/particle light (MushroomModel.light,
 // CloudPuffs.ball): Lambertian sphere of cap radius, black body at visible temperature, L·R²/d² (surface L)
-float pallBallShare(float radius, float d) {
+float nukeBallShare(float radius, float d) {
     return radius * radius / max(max(d * d, radius * radius), 1e-6);
+}
+
+// Smooth noise 0..1, mean a half: two octaves over whole cells of p
+float nukeHash(vec3 p) {
+    vec3 q = fract(p * 0.1031);
+    q += dot(q, q.zyx + 31.32);
+    return fract((q.x + q.y) * q.z);
+}
+
+float nukeCells(vec3 p) {
+    vec3 b = floor(p), f = p - b, w = f * f * (3.0 - 2.0 * f);
+    vec4 low = vec4(nukeHash(b), nukeHash(b + vec3(1.0, 0.0, 0.0)), nukeHash(b + vec3(0.0, 1.0, 0.0)), nukeHash(b + vec3(1.0, 1.0, 0.0)));
+    vec4 high = vec4(nukeHash(b + vec3(0.0, 0.0, 1.0)), nukeHash(b + vec3(1.0, 0.0, 1.0)), nukeHash(b + vec3(0.0, 1.0, 1.0)), nukeHash(b + vec3(1.0)));
+    vec4 k = mix(low, high, w.z);
+    vec2 m = mix(k.xz, k.yw, w.x);
+    return mix(m.x, m.y, w.y);
+}
+
+float nukeNoise(vec3 p) {
+    return 0.65 * nukeCells(p) + 0.35 * nukeCells(p * 2.13 + 17.7);
+}
+
+// ---------------------------------------------------------------- detonations of the frame (NukePass.Frame), farthest first; column i of each:
+//   at    = (centre of the ball from the eye; its radius, blocks, 0: rolled up)
+//   look  = (how much of the ball is still a ball; its pattern: frame position from -1 (none yet), share; ground under it from the eye)
+//   shell = (Wilson cloud: middle from the eye; radius; half-thickness; extinction in its middle, 1/block, 0: none)
+
+// The ball on the ray: distance (0: the eye is in it), and the share of the pixel it takes, whose width at one block is pixel
+vec2 nukeBall(vec4 at, vec3 dir, float pixel) {
+    if (at.w <= 0.0) return vec2(1e9, 0.0);
+    float along = dot(at.xyz, dir), d2 = dot(at.xyz, at.xyz), r2 = at.w * at.w;
+    if (d2 < r2) return vec2(0.0, 1.0);
+    if (along <= 0.0) return vec2(1e9, 0.0);
+    float off = sqrt(max(d2 - along * along, 0.0)), soft = max(pixel * along, 1e-4);
+    return vec2(along - sqrt(max(r2 - off * off, 0.0)), clamp((at.w - off) / soft + 0.5, 0.0, 1.0));
+}
+
+// The shell where the ray up to end passes it, twice at most: (distance, optical depth, distance, optical depth). It is Gaussian across: the depth of
+// one pass is √π·half-thickness·extinction over the cosine of the ray to it, no less than 0.35; past its rim it fades. None under the ground
+vec4 nukeShell(vec4 at, vec4 look, vec4 shell, vec3 dir, float end) {
+    if (shell.w <= 0.0) return vec4(0.0);
+    vec3 b = vec3(at.x, shell.x, at.z);
+    float along = dot(dir, b), q2 = max(dot(b, b) - along * along, 0.0), r = shell.y, w = max(shell.z, 1e-3);
+    float base = 1.7724539 * w * shell.w;
+    vec4 hit = vec4(0.0);
+    if (q2 < r * r) {
+        float h = sqrt(r * r - q2);
+        float tau = base / max(h / r, 0.35);
+        hit = vec4(along - h, tau, along + h, tau);
+    } else {
+        float x = (sqrt(q2) - r) / w;
+        hit = vec4(along, 2.0 * base / 0.35 * exp(-x * x), 1.0, 0.0);
+    }
+    if (hit.x < 0.0 || hit.x > end || dir.y * hit.x < look.w) hit.y = 0.0;
+    if (hit.z < 0.0 || hit.z > end || dir.y * hit.z < look.w) hit.w = 0.0;
+    return hit;
+}
+
+// What the balls and shells before a point pass of its light; own: the ball round the point is its source and hides nothing
+float nukeThrough(mat4 at, mat4 look, mat4 shell, vec3 dir, float len, bool own) {
+    float through = 1.0;
+    for (int i = 0; i < 4; i++) {
+        vec4 s = nukeShell(at[i], look[i], shell[i], dir, len);
+        through *= exp(-s.y - s.w);
+        if (own && distance(at[i].xyz, dir * len) < 1.5 * at[i].w) continue;
+        vec2 b = nukeBall(at[i], dir, 0.0);
+        if (b.x < len) through *= 1.0 - b.y * look[i].x;
+    }
+    return through;
 }
