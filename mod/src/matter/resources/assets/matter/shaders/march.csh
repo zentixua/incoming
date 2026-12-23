@@ -127,8 +127,7 @@ void main() {
 #ifndef FRONT
         // what waves the detail has goes by the size of cells without a step where a level ends (light.csh), or thin haze showed the border as a straight edge
         float got, size_ = textureLod(GLOW, (vec3(br[b].base.xyz / 18 * 10) + 1. + ((EYE + d * mix(t, te, j)) / CELL[l] - vec3(br[b].org.xyz) * 16.) * .5) * nodes, 0.).w; READ(1); size_ = max(size_, cell * .5);
-        // a brick that begins or ends has its parent's (Brick.grain)
-        float ends = exp2(.25 * float(br[b].grain)); Octaves wa = spread(size_, size_ < cell ? size_ * ends : max(size_, cell * ends), max(t * PIX.z, .002) * 1.2, T < .35 ? size_ * .4 : 0., got);
+        Octaves wa = spread(size_, max(t * PIX.z, .002) * 1.2, T < .35 ? size_ * .4 : 0., got);
 #endif
         for (; s < te && T > .025 && i < 400; s += st) {
 #ifdef FRONT

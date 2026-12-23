@@ -130,7 +130,7 @@ void main() {
     for (int i = 0; i < 7; i++) { READ(1); if (texelFetch(A, tex(bi, ivec3(clamp(floor(c + SIDE[i]), -1., 16.))), 0).w > .3) { p = c + SIDE[i]; break; } }
     p = pos(bi, p);
     float sun = 20., sky = 0., low = 0.; vec3 glow = vec3(0);
-    float size = h.x;
+    float size = h.x * exp2(.25 * float(br[bi].grain));       // a brick that begins or ends has its parent's; on the nodes, or lumps would end at its faces
     vec4 over, by; if (RIM == 1 && m > 1e-6 && coarser(bi, c, over, by)) { sun = over.x; sky = over.y; low = over.w; glow = by.rgb; size = by.w; m = max(m, over.z); }
     else if (m > 1e-6 && (held < 0 || live[held].near == 0u)) {
         sun = depth(p, SUN, L, 5, 5, 1e9);
