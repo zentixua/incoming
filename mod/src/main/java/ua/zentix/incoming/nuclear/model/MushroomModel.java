@@ -139,13 +139,6 @@ public final class MushroomModel {
      * thermal: ring core is hottest).
      */
     public static final double EDGE_HEAT = 0.35;
-    /**
-     * Billow tongues at edge: edge heating ± this fraction of itself, per billow amplitude:
-     * billow protrusion is fresh hot gas from inside, trough already mixed. Ring is ±9 % of core temperature difference; fireball heat
-     * pattern is baked ({@code client/nuclear/NukeBallSurface}), billow tongues only its fraction during rollup
-     * (or full when pattern cannot be read).
-     */
-    public static final double SKIN = 0.09 / EDGE_HEAT;
 
     /**
      * Core temperature-difference share at visible edge, 0..1: full for fireball (nearly isothermal: internal light equalizes
