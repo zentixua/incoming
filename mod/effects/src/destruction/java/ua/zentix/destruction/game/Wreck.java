@@ -9,11 +9,9 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -21,6 +19,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.RandomizableContainer;
@@ -349,7 +348,10 @@ public final class Wreck {
     }
 
     private Seen look() {
-        return seen == null && ticks < FRESH ? seen = shot : (seen = new Seen(level, centre, SEEN, writer));
+        if (seen == null && ticks < FRESH && !wrong) return seen = shot;
+        if (wrong) BlockWindow.stale(level);
+        wrong = false;
+        return seen = shot = new Seen(level, centre, SEEN, writer);
     }
 
     private void look(Seen at, Removals r) {
@@ -497,7 +499,7 @@ public final class Wreck {
                 }
                 if (there.hasBlockEntity()) spill(there, p);
                 portion.add(p, there, there.getFluidState().createLegacyBlock());
-            } else if (ready && there.canBeReplaced()) portion.add(p, there, c.is);
+            } else if (ready && there.canBeReplaced() && lifted(p, c.is)) portion.add(p, there, c.is);
             else {
                 refused(c);
                 continue;
@@ -517,6 +519,25 @@ public final class Wreck {
         }
         count(t);
         return !changes.isEmpty() || !edge.isEmpty();
+    }
+
+    /** Whoever is where rubble comes to rest gets on top of it. False: there is no room over it, so nothing may lie here. */
+    private boolean lifted(BlockPos p, BlockState lies) {
+        var shape = lies.getCollisionShape(level, p);
+        if (shape.isEmpty()) return true;
+        AABB full = shape.bounds().move(p);
+        List<Entity> in = new ArrayList<>();
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, full, v -> v.isAlive() && !v.isSpectator())) {
+            Entity body = e.getRootVehicle();
+            // a seat on a craft is where the craft keeps its blocks, not where one sees it
+            if (Craft.isInPlot(level, body.position())) return false;
+            double up = full.maxY - body.getY();
+            if (up <= 0 || in.contains(body)) continue;
+            if (!level.noCollision(body, body.getBoundingBox().move(0, up, 0))) return false;
+            in.add(body);
+        }
+        for (Entity body : in) body.teleportRelative(0, full.maxY - body.getY(), 0);
+        return true;
     }
 
     /** The world does not take the change: a block that stays where it was is no rubble, rubble without a place is an item. */

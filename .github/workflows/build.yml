@@ -513,8 +513,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
         with:
           cache-read-only: true
+      # without the physics library here, as on a machine it does not know; with it below, and without Sable in the two mods' own runs
       - name: Libraries alone
         working-directory: mod
+        env:
+          LAB_NO_PHYSICS: 'true'
         run: |
           ./gradlew runPartsTest :sandbox:test --console=plain
           grep -E 'All [1-9][0-9]* required tests passed' effects/run/gametest/logs/latest.log
