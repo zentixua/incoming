@@ -44,6 +44,8 @@ as a charred frame, leaves, wool and thin boards are gone. The tests in `FireTes
   Only tiles of eight cells that fire reaches (`Flames.reach`) are solved and looked through, so an empty corner of a box costs memory only; a tile fire has left is cleared.
   It draws before glass, water and smoke and writes depth, so the smoke behind stays behind.
 - `Hearths` joins burning blocks into sources of smoke, light, embers (`Ember`, a particle of ours without a registry entry) and sound; in a town they grow until 48 are enough.
+  Light has pieces of its own, one for each side the flames are on, set in the air there: a lamp in the middle of a wall lights neither the room nor the yard. The game's light loses one a block,
+  and a lamp stands halfway up its wall: grass at the foot of a tall house on fire is dimmer than beside glowstone. That is the game's limit, not a fault of the lamps.
 - Fuel that was poured (`Heat.Fall` LIQUID) is `Stuff.POOL`: its place is air, so ask `Stuff.fits`, never compare the block with the cell's stuff. It runs down from where it lands, a step
   up at most; how long it burns follows from kg and places. Rain and splashes do not put it out, a block, slab or water in its place does.
   `Stuff.HOLDS` is what gas passes but fuel lies on (slabs, stairs, lava).

@@ -27,8 +27,10 @@ final class Hearths {
     private static final double WATTS = 200e3;
     /** kg of wood give 15 MJ, .028 of it soot of 8700 m²/kg and .012 tar of 4500 (Mulholland; est. for a house). */
     private static final double JOULES = 15e6, SOOT = .028 * 8700, TAR = .012 * 4500;
-    /** Seconds between two breaths of smoke; hearths at most: a town in flames is seen in bigger pieces. */
+    /** Seconds between two breaths of smoke; hearths at most, and lights (smoke takes 64 in all): a town in flames is seen in bigger pieces. */
     private static final int BREATH = 10, MOST = 48;
+    /** Edge of the smallest and the largest piece, as a power of two. */
+    private static final int SMALL = 2, LARGE = 6;
     private static final Dust SMOKE = Dust.of("wood smoke", .5, .5, .5);
 
     private record Hearth(Vec3 at, double watts, double radius) {}
@@ -63,44 +65,73 @@ final class Hearths {
     }
 
     private void find(ClientLevel level) {
-        for (int size = 2; ; size++) {
-            int shift = size;
-            var sum = new Long2ObjectLinkedOpenHashMap<double[]>();
-            var free = new BlockPos.MutableBlockPos();
-            Seen.flames(level, (at, flames) -> {
-                int x = BlockPos.getX(at), y = BlockPos.getY(at), z = BlockPos.getZ(at);
-                double[] s = sum.computeIfAbsent(BlockPos.asLong(x >> shift, y >> shift, z >> shift), k -> new double[5 + 4 * SHINES.length]);
-                double hot = flames / 3.;
-                s[0] += x * hot;
-                s[1] += y * hot;
-                s[2] += z * hot;
-                s[3] += hot;
-                s[4]++;
-                for (int i = 0; i < SHINES.length; i++) {
-                    BlockState beside = level.getBlockState(free.set(x, y, z).move(SHINES[i]));
-                    if (beside.isSolidRender(level, free)) continue;
-                    int n = 5 + 4 * i;
-                    s[n] += free.getX() * hot;
-                    s[n + 1] += free.getY() * hot;
-                    s[n + 2] += free.getZ() * hot;
-                    s[n + 3] += hot;
-                }
-            });
-            if (sum.size() > MOST && size < 6) continue;
-            List<Hearth> all = new ArrayList<>(sum.size()), shine = new ArrayList<>();
-            for (double[] s : sum.values()) {
-                double radius = Math.clamp(Math.sqrt(s[4] / Math.PI), .6, 1 << size - 1), faces = 0;
-                all.add(new Hearth(new Vec3(s[0] / s[3] + .5, s[1] / s[3] + .5, s[2] / s[3] + .5), s[3] * WATTS, radius));
-                for (int n = 5; n < s.length; n += 4) faces += s[n + 3];
-                for (int n = 5; n < s.length; n += 4) {
-                    double hot = s[n + 3];
-                    if (hot > LEAST * faces) shine.add(new Hearth(new Vec3(s[n] / hot + .5, s[n + 1] / hot + .5, s[n + 2] / hot + .5), s[3] * WATTS * hot / faces, radius));
-                }
+        var sum = new Long2ObjectLinkedOpenHashMap<double[]>();
+        var free = new BlockPos.MutableBlockPos();
+        Seen.flames(level, (at, flames) -> {
+            int x = BlockPos.getX(at), y = BlockPos.getY(at), z = BlockPos.getZ(at);
+            double[] s = sum.computeIfAbsent(BlockPos.asLong(x >> SMALL, y >> SMALL, z >> SMALL), k -> new double[5 + 4 * SHINES.length]);
+            double hot = flames / 3.;
+            s[0] += x * hot;
+            s[1] += y * hot;
+            s[2] += z * hot;
+            s[3] += hot;
+            s[4]++;
+            for (int i = 0; i < SHINES.length; i++) {
+                BlockState beside = level.getBlockState(free.set(x, y, z).move(SHINES[i]));
+                if (beside.isSolidRender(level, free)) continue;
+                int n = 5 + 4 * i;
+                s[n] += free.getX() * hot;
+                s[n + 1] += free.getY() * hot;
+                s[n + 2] += free.getZ() * hot;
+                s[n + 3] += hot;
             }
-            hearths = all;
-            lights = shine;
-            return;
+        });
+        // smoke and light each take the finest pieces that are few enough: a piece is one source of smoke, but shines to several sides
+        hearths = null;
+        var cells = sum;
+        for (int size = SMALL; ; size++) {
+            boolean last = size == LARGE;
+            if (hearths == null && (cells.size() <= MOST || last)) hearths = joined(cells, size);
+            List<Hearth> shine = shine(cells, size);
+            if (hearths != null && (shine.size() <= MOST || last)) {
+                lights = shine;
+                return;
+            }
+            cells = coarser(cells);
         }
+    }
+
+    private static Long2ObjectLinkedOpenHashMap<double[]> coarser(Long2ObjectLinkedOpenHashMap<double[]> cells) {
+        var to = new Long2ObjectLinkedOpenHashMap<double[]>();
+        cells.forEach((k, s) -> {
+            double[] into = to.computeIfAbsent(BlockPos.asLong(BlockPos.getX(k) >> 1, BlockPos.getY(k) >> 1, BlockPos.getZ(k) >> 1), n -> new double[s.length]);
+            for (int i = 0; i < s.length; i++) into[i] += s[i];
+        });
+        return to;
+    }
+
+    private static List<Hearth> joined(Long2ObjectLinkedOpenHashMap<double[]> cells, int size) {
+        List<Hearth> all = new ArrayList<>(cells.size());
+        for (double[] s : cells.values()) all.add(new Hearth(middle(s, 0), s[3] * WATTS, radius(s, size)));
+        return all;
+    }
+
+    private static List<Hearth> shine(Long2ObjectLinkedOpenHashMap<double[]> cells, int size) {
+        List<Hearth> all = new ArrayList<>();
+        for (double[] s : cells.values()) {
+            double faces = 0;
+            for (int n = 5; n < s.length; n += 4) faces += s[n + 3];
+            for (int n = 5; n < s.length; n += 4) if (s[n + 3] > LEAST * faces) all.add(new Hearth(middle(s, n), s[3] * WATTS * s[n + 3] / faces, radius(s, size)));
+        }
+        return all;
+    }
+
+    private static Vec3 middle(double[] s, int n) {
+        return new Vec3(s[n] / s[n + 3] + .5, s[n + 1] / s[n + 3] + .5, s[n + 2] / s[n + 3] + .5);
+    }
+
+    private static double radius(double[] s, int size) {
+        return Math.clamp(Math.sqrt(s[4] / Math.PI), .6, 1 << size - 1);
     }
 
     private void smoke(Hearth h) {
