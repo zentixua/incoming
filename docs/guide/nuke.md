@@ -66,8 +66,9 @@ with a nuclear warhead still waits 90 seconds before launch, even with early war
 ## How to survive
 
 - **Get underground.** A thick mass of natural ground shelters a closed bunker or cave from the wave, and earth
-  stops light and attenuates radiation. An exposed natural ridge, overhang or wall up to three blocks thick can break
-  when air reaches both sides; narrow natural pillars can topple. A thin natural roof is not the same as deep cover.
+  stops light and attenuates radiation. A roof of one or two blocks over a room caves in close to the burst, whatever
+  it is made of; four blocks and more hold. An exposed natural ridge, overhang or wall up to three blocks thick can break
+  too, and narrow natural pillars can topple.
   A block of stone cuts the radiation of the burst about a hundredfold, a block of earth about thirtyfold. A trench
   or a wall stops what comes straight from the fireball, but not the part
   the air scatters down from the sky.
@@ -149,7 +150,9 @@ Green grass, leaves and flowers char, steam and smoke in the flash but do not ke
 only on dry fuel the light reaches: hay bales, dried kelp blocks, dead bushes, scaffolding,
 bookshelves and lecterns, wool, carpets, beds and banners, in the open or indoors
 behind glass. Wood does not catch from the flash. Where the climate is dry (desert, savanna, badlands), the grass is
-dry and burns as a field. The blast wave blows out some of these fires: none below 2 psi, half above 5 psi. A city
+dry and burns as a field. The blast wave blows out some of these fires: none below 2 psi, half above 5 psi. What still
+burns spreads by itself: a wool carpet behind a window sets the wooden house on fire, the house burns down in minutes and
+may light the one next to it, close by or downwind. Rooms on fire fill with smoke from the ceiling down, water puts the fire out. A city
 burns from the fires lit through its windows; open green country around it does not.
 The wave sweeps away any remaining wisps of smoke from flash-heated surfaces as it reaches them.
 
@@ -236,9 +239,9 @@ it.
 The host or an operator can end everything nuclear at once with `/incoming clear`. Besides aborting strikes in flight,
 it makes the world forget past nuclear blasts: for every player the mushroom cloud, the dust wave and the smoke, the
 firestorm and black rain disappear, and fallout stops irradiating. What the blast already did stays: ruins and
-scorched ground, blocks that are burning (ordinary fire, burning out as usual) and the dose players have taken
+scorched ground, blocks that are burning (they burn on by themselves) and the dose players have taken
 (`/incoming radiation clear` removes it). Everywhere the blast wave had already reached, the ruins are finished as
-without the clear, the fires they start included (ordinary fire): the server keeps applying them to saved chunks there,
+without the clear, the fires they start included: the server keeps applying them to saved chunks there,
 with nobody near and after a restart, a chunk loaded later still gets them, and an unfinished crater is dug to the end. Mobs,
 players and Create Aeronautics craft the wave had already reached still take its hit. Chunks, mobs, players and craft the wave had not
 reached yet stay as they were. The clear's message says how many blasts' ruins are still being finished, and

@@ -46,7 +46,7 @@ public final class Falls {
         if (all.isEmpty()) return;
         for (int i = 0; i < all.size(); i++) {
             Wreck w = all.get(i);
-            if (w.ticks % 40 == 0) w.level.getChunkSource().addRegionTicket(TICKET, new ChunkPos(w.centre), (Wreck.SEEN >> 4) + 1, new ChunkPos(w.centre));
+            if (w.stays && w.ticks % 40 == 0) w.level.getChunkSource().addRegionTicket(TICKET, new ChunkPos(w.centre), (Wreck.SEEN >> 4) + 1, new ChunkPos(w.centre));
             if (w.collect()) continue;
             w.free();
             all.remove(i--);

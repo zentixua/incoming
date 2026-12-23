@@ -204,7 +204,7 @@ public final class RuinGameTests {
                         air++;
                         continue;
                     }
-                    if (y >= 4) {
+                    if (y >= NuclearGameTests.HEAP) {
                         standing++;
                         if (st.is(Blocks.CYAN_CONCRETE)) core++;
                     }
@@ -213,7 +213,7 @@ public final class RuinGameTests {
                 }
             }
         }
-        h.assertTrue(standing * 20 <= built, "tower 21×21 stands: above the rubble " + standing + " blocks of " + built + ", of which the kernels " + core
+        h.assertTrue(standing * 20 <= built, "tower 21×21 stands: above the rubble " + standing + " blocks of " + built + ", of which the kernels " + core + "; " + NuclearGameTests.profile(h, c)
                 + " (at the base of the core " + psi(d, h, c.above(1)) + ")");
         h.succeed();
     }
@@ -297,9 +297,9 @@ public final class RuinGameTests {
     }
 
     /**
-     * Overlap with one hole (a glass block in a slab, a wave knocks it out from above) at ~3 psi: the hole does not cut any cracks.
-     *  Brick slab 9×9 - only glass falls out; the same 15×15, where in the middle the support is further than the span of the brick, -
-     * , too (the support has become less longer than 3); stone 9×9 (soil in the building - masonry without reinforcement, holds,
+     * Overlap with one hole (a glass block in a slab, a wave knocks it out from above) at ~1.1 psi, where the slab itself holds: the hole does not cut any cracks.
+     *  Brick slab 9×9 - only glass falls out; concrete 15×15, where in the middle the support is further than a brick spans, -
+     *  too; stone 9×9 (soil in the building - masonry without reinforcement, holds,
      *  only until the support is lengthened) - no more falls out than the neighbors of the hole. Detonation near the ground: airborne on the site
      *  (scale ~0.02) - in 12 blocks above it, and the bottom of the near wall of the box would be under 5 psi (reflected 12 - the masonry
      *  breaks, the slab loses support), and in a real house 2 km from the air 15 kt the altitude pressure is almost the same.
@@ -307,14 +307,14 @@ public final class RuinGameTests {
     @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_floor_hole", skyAccess = true)
     public static void floorWithHoleHasNoSlits(GameTestHelper h) {
         BlockPos masonry = new BlockPos(40, 12, 4), wide = new BlockPos(40, 12, 16), stone = new BlockPos(40, 12, 34);
-        Detonation d = atPsi(h, new BlockPos(8, 12, 24), false, wide.offset(7, 5, 7), 3);
+        Detonation d = atPsi(h, new BlockPos(8, 12, 24), false, wide.offset(7, 5, 7), 1.1);
         floor(h, masonry, 9, Blocks.STONE_BRICKS, 2, 4);
-        floor(h, wide, 15, Blocks.STONE_BRICKS, 6, 7);
+        floor(h, wide, 15, Blocks.WHITE_CONCRETE, 6, 7);
         floor(h, stone, 9, Blocks.STONE, 2, 4);
         scarAll(h, d, new ColumnScar.Budget(false));
         String at = " (" + psi(d, h, wide.offset(7, 5, 7)) + ")";
         slab(h, masonry, 9, Blocks.STONE_BRICKS, 2, 4, 1, "brick 9×9" + at);
-        slab(h, wide, 15, Blocks.STONE_BRICKS, 6, 7, 1, "brick 15×15" + at);
+        slab(h, wide, 15, Blocks.WHITE_CONCRETE, 6, 7, 1, "concrete 15×15" + at);
         slab(h, stone, 9, Blocks.STONE, 2, 4, 2, "stone 9×9" + at);
         h.succeed();
     }

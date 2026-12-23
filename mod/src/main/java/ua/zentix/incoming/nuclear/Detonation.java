@@ -46,8 +46,8 @@ import ua.zentix.incoming.util.Terrain;
  *                   replayed detonations default to yes, as before
  * @param rain      black rain falls from this detonation's fires ({@code nuclear.black_rain} at detonation): without it no
  *                   rain, its washout or skin contamination; old-version saved or replayed detonations default to yes, as before
- * @param blockFire the server lights the fires as blocks ({@code doFireTick} at detonation, {@code StrikeRules.fireBurnsOut}):
- *                   without it no block fire burns in loaded chunks and the client draws and hears the firestorm there from
+ * @param blockFire the server lights fires in the world ({@code doFireTick} at detonation, {@code StrikeRules.fireBurnsOut}):
+ *                   without it nothing burns in loaded chunks and the client draws and hears the firestorm there from
  *                   its model instead of comparing it with the fire it sees; old-version saved or replayed detonations
  *                   default to yes, as before
  */
@@ -168,8 +168,8 @@ public record Detonation(int id, Vec3 burst, double groundY, double yieldKt, boo
     /** Far-zone threshold: 0.5 psi (glass). */
     public static final double FAR_KPA = BlastModel.kpa(0.5);
     /**
-     * Ruin edge: glass (0.8 psi threshold, variation from 0.85) breaks from reflected pressure on the blast-facing face, starting at 0.68 psi
-     * reflected, i.e. ~0.34 psi incident (weak-wave reflected pressure is twice incident).
+     * Ruin edge: a window facing the burst breaks from about 0.38 psi incident by the shared strength law
+     * ({@link ua.zentix.incoming.nuclear.world.Blast}); everything stronger breaks nearer.
      */
     public static final double RUIN_EDGE_KPA = BlastModel.kpa(0.34);
     /** Below this, wave neither hits nor scares ({@code BlastFront}) nor lofts dust (dust-wall edge): 0.3 psi. */
@@ -250,6 +250,12 @@ public record Detonation(int id, Vec3 burst, double groundY, double yieldKt, boo
     public double positivePhaseSeconds(Vec3 p) {
         double h = heightAbove(p), s = metres(p.distanceTo(burst));
         return HobBlast.positivePhaseSeconds(Math.sqrt(Math.max(0, s * s - h * h)), h, yieldKt);
+    }
+
+    /** Wave at a point as loads on what stands there. */
+    public ua.zentix.incoming.nuclear.model.WaveLoad load(Vec3 p) {
+        double kpa = overpressureKpa(p);
+        return new ua.zentix.incoming.nuclear.model.WaveLoad(kpa * 1000, BlastModel.dynamicPressureKpa(kpa) * along(p) * 1000, positivePhaseSeconds(p));
     }
 
     /** Positive phase on epicenter ground at {@code groundBlocks} blocks ground range, model s. */

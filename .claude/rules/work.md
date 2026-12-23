@@ -6,14 +6,13 @@ paths:
   - "mod/src/test/java/ua/zentix/incoming/work/**"
   - "mod/effects/src/base/java/ua/zentix/base/inside/{Lanes,TickTiming,TickReserve}.java"
   - "mod/effects/src/base/java/ua/zentix/base/api/{WorkBudget,WorkClock,UnitQueue}.java"
-  - "mod/src/main/java/ua/zentix/incoming/client/fx/FireWatch.java"
   - "mod/src/main/java/ua/zentix/incoming/mixin/level/**"
 ---
 
 # Server work budget (`work/`)
 
 - Mass damage includes death, drops and other mods' handlers (≥ ~0.2 ms a mob): it runs as budgeted units
-  (`BlastFront`, `PulseJob`), never one entity loop. A chunk walk charges skipped chunks to its budget (`FireWatch.box`).
+  (`BlastFront`, `PulseJob`), never one entity loop.
 - The common budget lives in the base library (`WorkBudget`, `Lanes`); `WorkScheduler` registers Incoming's lanes in it: one setting `performance.work_ms_per_tick` shared by (`IMPACT`, `NUCLEAR` with prep ≤
   `PREP_SHARE`, `GRID` ≤ `GRID_SHARE`); full cap while `ServerTickEvent.hasTime` or in `/tick sprint`, `Lanes.BUSY` per lane
   behind schedule (visible nuclear ruins get more: `nuclear-world.md`); counting clocks ignore wall time

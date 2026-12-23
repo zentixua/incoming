@@ -1,7 +1,7 @@
 package ua.zentix.incoming.nuclear.world;
 
 /**
- * Glazing along a pulse ray ({@code RuinPlanner.expose}): each window the ray crosses passes {@link #GLASS} of the pulse once,
+ * Glazing along a pulse ray ({@code RuinPlanner.exposed}): each window the ray crosses passes {@link #GLASS} of the pulse once,
  * however many glazing cells of it the voxel walk visits. A window ends only where the ray runs through a cell of positive
  * length that is not glazing: a cell the walk visits at a tie (the ray only touches its edge or corner) does not split one pane.
  */

@@ -137,6 +137,7 @@ public final class Incoming {
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.work.BlockLighting::onLoad);
         // After the mod releases its tickets and work: finish generation started before exit (otherwise the unload loop hangs).
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ua.zentix.incoming.util.StopDrain::onServerStopping);
+        ua.zentix.incoming.nuclear.world.NukeFires.register();
         // what the libraries change: light at the edge of what is loaded is saved, far terrain redraws
         ua.zentix.base.api.BlockWriter.watch((level, places) -> {
             var chunks = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
