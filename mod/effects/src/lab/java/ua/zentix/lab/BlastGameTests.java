@@ -597,6 +597,13 @@ public final class BlastGameTests {
         fill(level, green.offset(-4, 0, -4), green.offset(4, 3, 4), Blocks.GLASS);
         fill(level, green.offset(-3, 0, -3), green.offset(3, 3, 3), Blocks.AIR);
         fill(level, green.offset(-4, 4, -4), green.offset(4, 4, 4), Blocks.STONE_BRICKS);
+        // two storeys, each on glass alone
+        BlockPos tower = o.offset(0, 0, -34);
+        for (int k = 0; k < 2; k++) {
+            fill(level, tower.offset(-3, 4 * k, -3), tower.offset(3, 4 * k + 2, 3), Blocks.GLASS);
+            fill(level, tower.offset(-2, 4 * k, -2), tower.offset(2, 4 * k + 2, 2), Blocks.AIR);
+            fill(level, tower.offset(-3, 4 * k + 3, -3), tower.offset(3, 4 * k + 3, 3), Blocks.STONE_BRICKS);
+        }
         BlockPos kept = o.offset(-28, 0, 0);
         claim = new AABB(kept).inflate(6, 20, 6);
         long[] when = new long[2];
@@ -614,9 +621,11 @@ public final class BlastGameTests {
             }
             int roof = count(level, green.offset(-4, 4, -4), green.offset(4, 4, 4), Blocks.STONE_BRICKS), glass = count(level, green.offset(-4, 0, -4), green.offset(4, 3, 4), Blocks.GLASS);
             told.append("greenhouse: ").append(glass).append(" glass, ").append(roof).append(" of 81 of the roof up; ");
+            int floors = count(level, tower.offset(-3, 3, -3), tower.offset(3, 3, 3), Blocks.STONE_BRICKS) + count(level, tower.offset(-3, 7, -3), tower.offset(3, 7, 3), Blocks.STONE_BRICKS);
+            told.append("tower: ").append(floors).append(" of 98 of its floors up; ");
             claim = null;
             System.out.println("LAB glass, 100 kg: " + told);
-            test.assertTrue(glass < 60 && roof == 0, "a roof hangs without its glass: " + told);
+            test.assertTrue(glass < 60 && roof == 0 && floors == 0, "a roof hangs without its glass: " + told);
             test.assertTrue(left[2] == 30, "claimed glass went: " + told);
             test.assertTrue(left[3] < 10 && left[4] < 30, "windows stand: " + told);
         });

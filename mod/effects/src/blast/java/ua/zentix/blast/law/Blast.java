@@ -67,6 +67,8 @@ public final class Blast {
     public final Long2FloatOpenHashMap bent = new Long2FloatOpenHashMap();
     /** Bent less, a block shows nothing. */
     private static final double SHOWS = .2;
+    /** The world of this run, for {@link #front}. */
+    private Cells asked = Worn.NONE;
     private final Wave.Broken front = new Wave.Broken() {
         @Override
         public void at(int x, int y, int z, double t, double sx, double sy, double sz) {
@@ -75,7 +77,9 @@ public final class Blast {
 
         @Override
         public void held(int x, int y, int z, double strain) {
-            if (strain < SHOWS) return;
+            if (strain < SHOWS || strain < asked.strain(x, y, z) + .01) return;
+            Stuff.Form form = asked.at(x, y, z).form();
+            if (form != Stuff.Form.PLATE && form != Stuff.Form.PANE) return;
             long k = Room.key(x, y, z);
             if (strain > bent.get(k)) bent.put(k, (float) strain);
         }
@@ -106,6 +110,7 @@ public final class Blast {
         room.clear();
         wave.clear();
         inside = null;
+        asked = cells;
         this.x = x;
         this.y = y;
         this.z = z;
@@ -134,6 +139,8 @@ public final class Blast {
         }
         if (deep > 0) into(cells, x, y, z, kg, ax, ay, az, deep);
         for (int i = 0; i < size; i++) bent.remove(place[i]);
+        // the world is not held until the next blast
+        asked = Worn.NONE;
         sort();
     }
 
