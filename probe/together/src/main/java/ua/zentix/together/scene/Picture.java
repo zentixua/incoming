@@ -16,7 +16,7 @@ public final class Picture {
     private static final double SOOT = 8700, TAR = 4500;
     private static final Dust WOOD = Dust.of("wood dust", .66, .57, .45), SMOKE = Dust.of("wood smoke", .50, .50, .50), EARTH = Dust.EARTH;
     /** What a cubic metre of broken wall gives to the air, m² of extinction (est., held to frames: the air of the yard stays seen through). */
-    private static final double DUST = 14;
+    private static final double DUST = 8;
 
     private final Site site; private final Random rnd = new Random(5); private double sinceDust, sinceSmoke; private long seed = 1;
     private final Map<Long, double[]> dust = new HashMap<>(); private List<Blaze.Hearth> hearths = List.of();
@@ -29,7 +29,7 @@ public final class Picture {
     /** Blast: hot products with their soot, earth dust the push lifts, light of the ball. */
     public void burst(Vec3 at, double kg) {
         double c = Math.cbrt(kg), r = 1.5 * c;
-        Emitter ball = Emitter.of(Amounts.heat(kg * 3e6).plus(Amounts.gas(kg * .7)).plus(Amounts.matter(kg * .19 * .03 * 1e4, 0, 0, 0)).plus(Amounts.outward(kg * 200 / Amounts.RHO)), 0, .02 * c, 6, new Emitter.Course() {
+        Emitter ball = Emitter.of(Amounts.heat(kg * 3e6).plus(Amounts.gas(kg * .7)).plus(Amounts.matter(kg * .19 * .018 * 1e4, 0, 0, 0)).plus(Amounts.outward(kg * 200 / Amounts.RHO)), 0, .02 * c, 6, new Emitter.Course() {
             @Override public double share(double f) { return Math.pow(f, 1.5); }
             @Override public Shape shape(double f) { double n = r * Math.sqrt(Math.max(f, .02)); return Shape.ball(0, Math.max(0, .5 * n - at.y + ground()), 0, n); }
         }, WOOD, .9, 11);

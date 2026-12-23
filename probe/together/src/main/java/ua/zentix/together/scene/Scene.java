@@ -26,7 +26,7 @@ public final class Scene implements Surroundings {
     private final Matter matter = new Matter(this);
     private final List<Consumer<Lamps>> lamps = new ArrayList<>();
     private float shake;
-    public Wind wind = new Wind(1.6, -.5);
+    public Wind wind = new Wind(-1.3, 1.4);
     /** time of the last pass on the processor, ms */
     public double passMs;
 

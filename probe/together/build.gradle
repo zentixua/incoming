@@ -14,7 +14,7 @@ sourceSets.main {
     java.srcDirs 'ext/mod/src/matter/java', 'ext/probe/collapse/src/main/java'
     resources.srcDirs 'ext/mod/src/matter/resources'
 }
-def props = [scene: 'house', copies: '1', shots: '', end: '20', day: '10200']
+def props = [scene: 'house', copies: '1', shots: '', end: '23', day: '10200']
 neoForge {
     version = '21.1.264'
     runs {
