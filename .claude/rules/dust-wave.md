@@ -74,7 +74,7 @@ paths:
 - Java readers read the wave as drawn (`DustOneFieldTest`, `DustWaveCopiesTest`): `PallField.drawnTau`
   (`MushroomField.groundUnder`), `drawnTop` (`BlastDust`), `addDrawnEye` (`NukePall.eyeDust`), `DustSources.eyeDepth`
   (adaptation boost on the haze share only: on the textured level it washes white). Sound/medium read
-  `BlastWall.sigma`/`tau` (`nuclear.md`).
+  `BlastWall.sigma`/`tau` (`nuclear-client.md`).
 
 ## Readers
 - Pall rays end at the dust: the dust pass runs first, then `fx_dustwall_limit` writes the depth where resolved dust

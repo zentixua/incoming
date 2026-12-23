@@ -305,7 +305,7 @@ neoForge {
         configureEach {
             systemProperty 'forge.logging.markers', 'REGISTRIES'
             logLevel = org.slf4j.event.Level.INFO
-            // Always-on telemetry in every run (AGENTS.md, "One run answers everything"; deep-debug skill): a JFR ring of
+            // Always-on telemetry in every run (deep-debug skill): a JFR ring of
             // the last 30 minutes, dumped on exit to <run>/run.jfr (default settings, about 1 % CPU; INCOMING_JFR=profile
             // records with the profile settings), and the GC and safepoint log <run>/gc.log. Relative to the run's working
             // directory (its game directory, which ModDevGradle creates for Gradle and IDE launches alike): no logs/ to

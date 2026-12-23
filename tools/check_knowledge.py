@@ -17,8 +17,8 @@ changes what agents know. Checks:
     (Claude Code reads .claude/rules recursively, the list and the hooks do not).
   - The marketplace lists the `incoming` plugin at its folder; the plugin's hooks.json registers knowledge.py for
     SessionStart, InstructionsLoaded and PostToolUse; every hook script named exists.
-  - Rules that must always hold keep their anchor text in their home (ANCHORS), checked where the plugin's skills
-    exist: a rewrite that drops the rule fails here instead of silently.
+  - Rules that must always hold keep their anchor text in their home (ANCHORS), checked where .claude/skills
+    exists: a rewrite that drops the rule fails here instead of silently.
   - Public repository: no IPv4 addresses (except loopback/any/multicast), private mounts, personal e-mail addresses
     or claude.ai links in AGENTS.md, rules or any plugin file.
 Run: python3 tools/check_knowledge.py [repo root]; exit 1 with the list of problems.

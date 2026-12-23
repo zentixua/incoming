@@ -7,8 +7,8 @@ paths:
 # Trailer
 
 `tools/trailer/record.sh [shaders]` shoots the `trailer` client scenario frame by frame at 60 fps; `edit.py` cuts it to
-music (Kevin MacLeod, CC BY) with titles and sound from the log; usage in their headers. `icon_from_frames.py` made the
-old Shahed-against-the-sky icon; the pixel icon replaced it.
+music (Kevin MacLeod, CC BY) with titles and sound from the log; usage in their headers. `icon_from_frames.py` makes an
+icon from a trailer frame; the mod's icon is the pixel icon `docs/media/icon.png`.
 
 ## Pitfalls
 - While the plan's camera waits for chunks to load, the scenario freezes the world (`/tick freeze`); otherwise
