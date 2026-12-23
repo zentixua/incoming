@@ -17,6 +17,7 @@ import org.lwjgl.opengl.GL30;
 import ua.zentix.incoming.Incoming;
 
 import java.util.Arrays;
+import ua.zentix.scene.view.SceneDepth;
 
 /**
  * Visible fraction of a bright source (fireball, fire, plume) in the frame — for its glare and veil. These are light

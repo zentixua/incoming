@@ -1,4 +1,4 @@
-package ua.zentix.incoming.client.render;
+package ua.zentix.scene.view;
 
 import org.joml.Matrix4f;
 
@@ -8,7 +8,7 @@ import java.util.Locale;
 
 /**
  * This frame's terrain depth from a distant rendering mod (LOD), for rendering after the world (effects layer:
- * distant projectiles, flashes and smoke, {@code fx/layer/SceneDepth}): Minecraft hardware depth testing cannot see
+ * distant projectiles, flashes and smoke, {@link SceneDepth}): Minecraft hardware depth testing cannot see
  * LODs (Distant Horizons renders into its own depth texture, Voxy into its own, pinning LODs in Minecraft depth at
  * its far plane). Source is the mod that rendered this frame: {@link DhDepth} (public DH API) or {@link VoxyDepth}
  * (Voxy via Roxy: no API, read fields by reflection only). Both may be installed: take first that rendered.

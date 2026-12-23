@@ -1,16 +1,14 @@
 #version 330
 
-#moj_import <incoming:see.glsl>
-
-// World distance behind pixel along view axis (client/fx/layer/SceneDepth): nearer of Minecraft depth and LOD-mod depth,
-// Distant Horizons or Voxy (Sampler1, client/render/LodDepth); sky is 1e9. With see-through surfaces (SeeThrough): the
+// World distance behind pixel along view axis (scene/view/SceneDepth): nearer of Minecraft depth and LOD-mod depth,
+// Distant Horizons or Voxy (Sampler1, LodDepth); sky is 1e9. With see-through surfaces (SeeThrough): the
 // opaque world (Sampler0, its depth before translucent terrain) hides the layer, the nearest translucent surface (Sampler2)
 // tints what lies behind it. Without them all depth samplers hold the world's depth: the main path exactly.
 uniform sampler2D Sampler0;
 uniform sampler2D Sampler1;
 // depth with translucent terrain (BLEND — the world's now; Fabulous — the translucent target's)
 uniform sampler2D Sampler2;
-// the see-through surfaces (SeeThrough, fx_see): own light X (rgb), transmittance T (a); T 0 — covered, not see-through
+// the see-through surfaces (SeeThrough, scene_see): own light X (rgb), transmittance T (a); T 0 — covered, not see-through
 uniform sampler2D Sampler3;
 
 uniform mat4 InvProj;

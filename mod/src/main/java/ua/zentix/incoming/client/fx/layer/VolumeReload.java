@@ -9,6 +9,7 @@ import org.joml.Vector4f;
 import ua.zentix.incoming.client.nuclear.NukePall;
 
 import java.util.concurrent.CompletableFuture;
+import ua.zentix.scene.view.SceneDepth;
 
 /** Run first-use draws on the render thread while the resource loading screen is up. */
 public final class VolumeReload {
