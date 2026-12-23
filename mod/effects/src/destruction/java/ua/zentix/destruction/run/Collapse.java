@@ -35,6 +35,8 @@ public final class Collapse {
     private static final double LEFT = .5;
     /** What it takes to grind a block to bits, J/kg: as a fall of some eight metres (est.). */
     private static final float CRUSH = 80;
+    /** Of the energy a single block loses as it bounces and rolls on whole: the share that breaks its edges (est.). */
+    private static final float SCUFFED = .1f;
     /** Steps of the frame: every third of ours. */
     private static final int LOOKS = 3;
     /** A piece above this many blocks is a big one: the struck part breaks off it, the rest goes on. */
@@ -46,8 +48,11 @@ public final class Collapse {
     public record Rest(int block, int x, int y, int z, float fx, float fy, float fz, Quaternionf turn) {}
     /** A block ground to bits: its number, place and speed. */
     public record Crumb(int block, float x, float y, float z, float vx, float vy, float vz) {}
-    /** A blow: the place, a block that took it, and the energy, J, that went into breaking and not into motion. Dust and noise follow from it. */
-    public record Blow(float x, float y, float z, int block, float joules) {}
+    /**
+     * A blow: the place, a block that took it, the energy, J, that left the motion, and the part of it that broke something. Noise follows from
+     * the first, dust from the second.
+     */
+    public record Blow(float x, float y, float z, int block, float joules, float broke) {}
 
     /** Origin of all places of pieces: float is not enough far from the middle of the world. */
     public final int x0, y0, z0;
@@ -280,7 +285,7 @@ public final class Collapse {
         py.add(y);
         pz.add(z);
         Vector3f c = new Vector3f(x - x0 + .5f, y - y0 + .5f, z - z0 + .5f);
-        if (crushed) blows.add(new Blow(c.x, c.y, c.z, b, (float) s.mass() * CRUSH));
+        if (crushed) blows.add(new Blow(c.x, c.y, c.z, b, (float) s.mass() * CRUSH, (float) s.mass() * CRUSH));
         double speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
         if (crushed || !s.solid() || s.form() == Stuff.Form.PANE || rnd.nextDouble() > flies(s, speed)) crumbs.add(new Crumb(b, c.x, c.y, c.z, vx, vy, vz));
         else {
@@ -608,7 +613,9 @@ public final class Collapse {
         }
         float moves = p.speed.length() + .5f * p.spin.length();
         p.still = moves < .6f ? p.still + 1 : Math.max(0, p.still - 1);
-        if (p.still <= (s > 40 ? 90 : 18) && !(time - p.born > 5 && moves < 2 && s <= 40)) return true;
+        // slow and long on its way, but on something: at the top of its flight a piece is slow too
+        boolean lain = time - p.born > 5 && moves < 2 && s <= 40 && blow > .5f * G * DT;
+        if (p.still <= (s > 40 ? 90 : 18) && !lain) return true;
         if (s > 12) shatter(p, 5, .85f);
         else settle(p);
         return false;
@@ -624,7 +631,7 @@ public final class Collapse {
                 k = o;
                 c.set(d);
             }
-            blows.add(new Blow(c.x, c.y, c.z, p.block[k], joules / n));
+            blows.add(new Blow(c.x, c.y, c.z, p.block[k], joules / n, joules / n * (s == 1 ? SCUFFED : 1)));
         }
     }
 
@@ -651,7 +658,8 @@ public final class Collapse {
                 continue;
             }
             p.centre(k, c);
-            blows.add(new Blow(c.x, c.y, c.z, p.block[k], (float) stuff[p.block[k]].mass() * p.speedWas.lengthSquared() / 2));
+            float went = (float) stuff[p.block[k]].mass() * p.speedWas.lengthSquared() / 2;
+            blows.add(new Blow(c.x, c.y, c.z, p.block[k], went, went));
             crumbs.add(new Crumb(p.block[k], c.x, c.y, c.z, p.speed.x * .5f, p.speed.y * .3f, p.speed.z * .5f));
         }
         if (m == 0) return;
