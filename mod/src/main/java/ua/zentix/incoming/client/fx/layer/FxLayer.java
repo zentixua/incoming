@@ -303,7 +303,8 @@ public final class FxLayer {
         QUADS.glowTexel(FxBloom.texel(view.pixel(), FxViews.height(mc.getMainRenderTarget().height)));
         WaterDecal.begin(level, e.getCamera());
         NukeWater.decals(view.partial());
-        if (warmup == WATER_PASS && !WaterDecal.active()) WaterDecal.ring(view.camera().x, view.camera().z, 1, 1, NOTHING, NOTHING);
+        // no rings here (a world without sky, the eye in water): this pass waits for a place that has them
+        if (warmup == WATER_PASS && !WaterDecal.active() && !WaterDecal.ring(view.camera().x, view.camera().z, 1, 1, NOTHING, NOTHING)) warmup = PASSES;
         LIGHTS.begin();
         PROBES.begin();
         QUADS.nearestTexels(true);
@@ -324,7 +325,6 @@ public final class FxLayer {
         // lights the world, on screen or not, so turning toward a fire finds its shadows ready
         HeatPass.solids(heat, level, view.camera());
         if (warmup < PASSES) rehearse(warmup, view);
-        else ua.zentix.incoming.client.fx.StrikeRehearsal.frame(level, view);
         PallPass.Frame pall = NukePall.frame(level, view.camera(), view.partial(), VIEW_PROJECTION, FRUSTUM);
         // In-place recompilation can happen outside a resource reload. Stage it on primary frames as well.
         if (!VolumeReload.active() && PallPass.cold()) pall = PallPass.warmupFrame();
@@ -438,6 +438,7 @@ public final class FxLayer {
             Incoming.LOG.info("Effects layer: warm-up {} of {}, {} ms", rehearsed, PASSES, String.format(Locale.ROOT, "%.1f", spent / 1e6));
             return;
         }
+        ua.zentix.incoming.client.fx.StrikeRehearsal.frame(level, view);
         frameNanos += spent;
         frameMax = Math.max(frameMax, spent);
         frames++;

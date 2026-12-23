@@ -4,23 +4,26 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
+import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.far.FarRenderer;
 import ua.zentix.incoming.client.far.FarView;
 import ua.zentix.incoming.client.sound.BlastSounds;
 import ua.zentix.incoming.nuclear.model.ChemicalFront;
 import ua.zentix.incoming.strike.WeaponType;
 
+import java.util.Locale;
+
 /**
  * What a strike asks the world on the client thread as it lands, asked at world entry about the player's surroundings and thrown away: rays
  * of its fragments, litter its wave tears off and its flight, sound's way to the ear, the trails of burning pieces. Nothing is drawn, heard
  * or kept; Java runs all this slowly until it has run it many times, and the first strike of a session took 100 ms of a frame for it. A
- * little every frame, so that no frame of the rehearsal is long either.
+ * little every frame; the log line at its end names the longest step.
  */
 public final class StrikeRehearsal {
     /** A frame's share, ns, and the whole of it (est.: most of the code is compiled by then). */
     static final long FRAME = 1_000_000, ALL = 600_000_000;
     private static final int STEPS = 4;
-    private static long spent;
+    private static long spent, longest;
     private static int turn;
 
     private StrikeRehearsal() {}
@@ -32,10 +35,13 @@ public final class StrikeRehearsal {
         if (level.getChunkSource().getChunkNow(Mth.floor(eye.x) >> 4, Mth.floor(eye.z) >> 4) == null) return;
         long from = System.nanoTime(), now;
         do {
+            long began = System.nanoTime();
             step(turn++, level, view, eye);
             now = System.nanoTime();
+            longest = Math.max(longest, now - began);
         } while (now - from < FRAME);
         spent += now - from;
+        if (spent >= ALL) Incoming.LOG.info("A strike's landing rehearsed: {} steps, the longest {} ms", turn, String.format(Locale.ROOT, "%.1f", longest / 1e6));
     }
 
     private static void step(int n, ClientLevel level, FarView view, Vec3 eye) {
