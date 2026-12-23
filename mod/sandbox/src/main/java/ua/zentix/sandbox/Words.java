@@ -130,7 +130,8 @@ final class Words {
                 if (!c.args().getFirst().matches("[1-9]\\d{2,3}x[1-9]\\d{2,3}")) throw new IllegalArgumentException("size <width>x<height>");
             }
             case "snap" -> {
-                c.need(1, 1);
+                c.need(1, 5);
+                for (int i = 1; i < c.args().size(); i++) c.number(i);
                 if (!c.args().getFirst().matches("[A-Za-z0-9_][A-Za-z0-9_.-]*")) throw new IllegalArgumentException("name — letters, digits, _ . - (not starting with a dot)");
             }
             case "hud", "overlay", "track", "pause" -> {

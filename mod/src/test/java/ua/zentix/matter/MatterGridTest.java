@@ -4,10 +4,13 @@ import org.junit.jupiter.api.Test;
 import ua.zentix.matter.source.Dust;
 
 import java.nio.ByteBuffer;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Where a strike stands on the ground there are cells of every size, whatever the ground's height. */
 class MatterGridTest {
@@ -39,10 +42,42 @@ class MatterGridTest {
     /** Dropped, the neighbour would make it again at the next step: the cloud flashed every six steps. */
     @Test
     void aBrickANeighboursMatterIsAboutToEnterStays() {
-        Brick b = new Brick(0, 0, 0, 0, 0, 1); b.smooth = 5;
-        org.junit.jupiter.api.Assertions.assertTrue(b.leaves(4)); org.junit.jupiter.api.Assertions.assertFalse(b.leaves(20));
-        b.claimed = true; org.junit.jupiter.api.Assertions.assertFalse(b.leaves(4));
-        b.idle = 6; org.junit.jupiter.api.Assertions.assertTrue(b.leaves(4), "empty");
+        Brick b = new Brick(0, 0, 0, 0, 0, 1); b.smooth = 5; b.parent = new Brick(1, 1, 0, 0, 0, 2);
+        assertTrue(b.leaves(4)); assertFalse(b.leaves(20));
+        b.claimed = true; assertFalse(b.leaves(4));
+        b.idle = 6; assertTrue(b.leaves(4), "empty");
+    }
+
+    /** A cloud kilometres high over a strike's: what stands goes on, under parents of its own, and nothing coarse is left for the strike after it. */
+    @Test
+    void theCoarsestLevelsComeAndGoWithTheEventThatNeedsThem() {
+        MatterGrid g = grid(64); List<Brick> all = new java.util.ArrayList<>();
+        for (int[] at : new int[][]{{0, 7}, {-1, 8}, {300, 9}, {-5000, 7}}) all.add(g.make(0, at[0], at[1], -at[0]));
+        assertEquals(0, g.levels.get(MatterGrid.SHALLOW).size()); int before = g.births; g.settle();
+        assertTrue(g.deepen(true)); assertEquals(MatterGrid.LEVELS, g.deep); assertTrue(g.births > before);
+        for (Brick b : all) {
+            Brick k = b; assertEquals(b, g.get(0, b.x, b.y, b.z));
+            for (int l = 0; l < MatterGrid.LEVELS - 1; l++) {
+                assertEquals(l, k.level); Brick up = k.parent; assertEquals(k, up.child[k.octant]);
+                double s = MatterGrid.ACROSS[l], u = MatterGrid.UP[l], w = MatterGrid.ACROSS[l + 1], v = MatterGrid.UP[l + 1];
+                assertTrue(up.x * w <= k.x * s && (up.x + 1) * w >= (k.x + 1) * s && up.y * v <= k.y * u && (up.y + 1) * v >= (k.y + 1) * u && up.z * w <= k.z * s && (up.z + 1) * w >= (k.z + 1) * s);
+                k = up;
+            }
+            assertNull(k.parent);
+        }
+        for (Brick b : g.levels.get(MatterGrid.SHALLOW - 1)) assertTrue(g.dirty[b.slot], "the card hears of its parent");
+        for (List<Brick> l : g.levels) for (Brick b : l) { int kids = 0; for (Brick k : b.child) if (k != null) kids++; assertEquals(kids, b.kids); }
+        assertFalse(g.deepen(false), "matter is still there"); assertEquals(MatterGrid.LEVELS, g.deep);
+        for (List<Brick> l : g.levels) for (Brick b : List.copyOf(l)) g.drop(b);
+        assertTrue(g.deepen(false)); assertEquals(MatterGrid.SHALLOW, g.deep);
+        Brick b = g.make(0, 0, 7, 0); while (b.parent != null) b = b.parent; assertEquals(MatterGrid.SHALLOW - 1, b.level);
+    }
+
+    /** Parents for all or for none: half a tree would leave bricks nobody averages. */
+    @Test
+    void aFullGridWaitsForItsCoarsestLevels() {
+        MatterGrid g = grid(64); for (int i = 0; g.freeSlots() > 5; i++) g.make(7, 40 * i, 0, 0);
+        assertFalse(g.deepen(true)); assertEquals(MatterGrid.SHALLOW, g.deep); assertEquals(0, g.levels.get(MatterGrid.SHALLOW).size());
     }
 
     @Test

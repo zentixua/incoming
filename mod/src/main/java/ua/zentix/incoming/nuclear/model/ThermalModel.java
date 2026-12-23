@@ -1,6 +1,6 @@
 package ua.zentix.incoming.nuclear.model;
 
-import ua.zentix.incoming.util.Visibility;
+import ua.zentix.base.api.Visibility;
 
 /**
  * Thermal fluence: Q = f·Y·10¹²·τ / (4π·(100·R)²) cal/cm², f — thermal energy fraction: 0.35 airburst, 0.18 surface burst.

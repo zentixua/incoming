@@ -13,6 +13,7 @@ import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.base.api.Air;
 import ua.zentix.base.api.Stability;
 import ua.zentix.base.api.Wind;
+import ua.zentix.scene.light.Sight;
 
 import java.util.ArrayList;
 import java.util.List;

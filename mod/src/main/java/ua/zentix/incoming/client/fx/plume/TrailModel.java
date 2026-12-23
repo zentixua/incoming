@@ -7,7 +7,7 @@ import ua.zentix.base.api.Stability;
 import ua.zentix.base.api.Air;
 
 import org.jetbrains.annotations.Nullable;
-import ua.zentix.incoming.client.far.Sight;
+import ua.zentix.scene.light.Sight;
 import ua.zentix.base.api.StandardAtmosphere;
 
 /**

@@ -4,7 +4,6 @@ import ua.zentix.base.api.SiteAir;
 import ua.zentix.matter.Matter;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.strike.WeaponType;
@@ -42,6 +41,8 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import ua.zentix.matter.source.Dust;
+import ua.zentix.base.api.DustTop;
+import java.util.stream.Collectors;
 import java.util.List;
 import java.util.Map;
 
@@ -64,6 +65,7 @@ public final class MatterGame {
 
     /** The libraries' parts put their matter into this engine, never into a second one. */
     public static void share() {
+        ua.zentix.scene.view.FxViews.keep(ua.zentix.incoming.client.fx.layer.LayerView::new);
         BlastClient.fires(MatterGame::ordinary);
         Scene.host(new Scene.Host() {
             @Override public Matter matter() { return MATTER; }
@@ -117,7 +119,7 @@ public final class MatterGame {
     private static double open(Vec3 at, double y) {
         ClientLevel level = Minecraft.getInstance().level; if (level == null) return Double.POSITIVE_INFINITY;
         int x = (int) Math.floor(at.x), z = (int) Math.floor(at.z);
-        return OurLand.open((dx, dz) -> { var c = level.getChunkSource().getChunkNow(x + dx >> 4, z + dz >> 4); return c == null ? 0 : Terrain.dustTop(c, x + dx, z + dz) + 1 - y; });
+        return OurLand.open((dx, dz) -> { var c = level.getChunkSource().getChunkNow(x + dx >> 4, z + dz >> 4); return c == null ? 0 : DustTop.top(c, x + dx, z + dz) + 1 - y; });
     }
 
     /** Earth over a buried bomb is turf where grass grows on the land round it: the block under the point is the bomb's own hole. */

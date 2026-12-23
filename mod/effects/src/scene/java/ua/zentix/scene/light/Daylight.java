@@ -1,4 +1,4 @@
-package ua.zentix.incoming.client.far;
+package ua.zentix.scene.light;
 
 /**
  * The world's open-air light parted into the sun's beam and the sky's own light, linear, by display channel. No Minecraft.

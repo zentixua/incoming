@@ -186,7 +186,7 @@ public final class MatterPicture {
         e = engine;
         coords = program(0); light = program(1); marches[0] = program(2); marches[1] = program(3); marches[2] = program(10); marches[3] = program(11);
         resolve = program(4); composite = program(5); shade = program(6); look = program(7); halves = program(12); halfNodes = program(13);
-        for (MatterGl.Program q : new MatterGl.Program[]{coords, look, light, marches[0], marches[1], marches[2], marches[3], shade, halves, halfNodes}) e.constants(q);
+        constants();
         int x = e.ax * NODES, y = e.ay * NODES, z = e.az * NODES;
         for (int i = 0; i < carried.length; i++) { carried[i] = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); next[i] = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); }
         looks = MatterGl.volume(MatterGl.RGBA16F, e.ax * MatterEngine.PAD, e.ay * MatterEngine.PAD, 2 * e.az * MatterEngine.PAD, true);
@@ -201,6 +201,8 @@ public final class MatterPicture {
         balls = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, 16 + 64 * 32, GL15C.GL_DYNAMIC_DRAW);
         shadowMap = flat(GL30C.GL_RGBA16F, SHADOW, 2 * SHADOW * (NEAR + 1));
     }
+
+    void constants() { for (MatterGl.Program q : new MatterGl.Program[]{coords, look, light, marches[0], marches[1], marches[2], marches[3], shade, resolve, composite, halves, halfNodes}) e.pictured(q); }
 
     /** Bytes of one solution's part of {@link #seen}. */
     private long half() { return e.ax * e.ay * e.az * 32L; }
@@ -219,7 +221,7 @@ public final class MatterPicture {
     void march(String... switches) {
         for (int i = 0; i < 4; i++) {
             String[] s = switches; if (i > 1) s = with(s, "NIGHT"); if (i % 2 == 1) s = with(s, "FRONT");
-            e.constants(marches[i] = MatterGl.program("march", s));
+            e.pictured(marches[i] = MatterGl.program("march", s));
         }
     }
 
@@ -346,9 +348,9 @@ public final class MatterPicture {
         GL42C.glMemoryBarrier(GL42C.GL_BUFFER_UPDATE_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
         buffers(); prepareLight(e.total);
         light.i("TURN", turn > 3 ? -1 : turn); inside(light, e.total); all(); light.i("RIM", 2);
-        for (int l = 1; l < MatterGrid.LEVELS; l++) if (e.count[l] > 0) { light.i("OFS", e.offset[l]); over(e.count[l]); }     // where finer bricks are the light is theirs
+        for (int l = 1; l < e.grid.deep; l++) if (e.count[l] > 0) { light.i("OFS", e.offset[l]); over(e.count[l]); }     // where finer bricks are the light is theirs
         MatterGl.mark("light"); light.i("RIM", 1);
-        for (int l = MatterGrid.LEVELS - 1; l >= 0; l--) if (e.count[l] > 0) { light.i("OFS", e.offset[l]); over(e.count[l]); }     // where a level ends its light is the coarser one's
+        for (int l = e.grid.deep - 1; l >= 0; l--) if (e.count[l] > 0) { light.i("OFS", e.offset[l]); over(e.count[l]); }     // where a level ends its light is the coarser one's
         MatterGl.mark("rim");
         int x = e.ax * NODES, y = e.ay * NODES, z = e.az * NODES;
         GL42C.glMemoryBarrier(GL42C.GL_TEXTURE_UPDATE_BARRIER_BIT);       // both were written as images
@@ -431,7 +433,7 @@ public final class MatterPicture {
             double s = MatterGrid.ACROSS[b.level] * 16, t = MatterGrid.UP[b.level] * 16;
             double[] x = {b.x * s, b.y * t, b.z * s, s, t, s};
             for (int i = 0; i < 3; i++) { box0[i] = (float) Math.min(box0[i], x[i]); box1[i] = (float) Math.max(box1[i], x[i] + x[i + 3]); }
-            if (!b.shades && b.smooth > -20 || b.level > 5) continue;       // not the empty bricks beside matter: they come and go, and one wide one would make the whole square coarse
+            if (!b.shades && b.smooth > -20 || b.level > e.grid.deep - 3) continue;       // not the empty bricks beside matter: they come and go, and one wide one would make the whole square coarse
             for (int i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], x[i]); hi[i] = Math.max(hi[i], x[i] + x[i + 3]); }
         }
         for (int i = 0; i < 3; i++) { this.box0[i] = Double.isNaN(from) ? box0[i] : Math.min(low[0][i], low[1][i]); this.box1[i] = Double.isNaN(from) ? box1[i] : Math.max(high[0][i], high[1][i]); }
@@ -559,7 +561,7 @@ public final class MatterPicture {
         composite.i("MatterFront", 7); GL20C.glUniform3i(composite.at("MODE"), behind.glass != 0 && behind.near != 0 ? 1 : 0, behind.world != 0 ? 1 : 0, behind.among != 0 ? 1 : 0); tex(9, behind.among); if (behind.among != 0) GL20C.glUniform4fv(composite.at("PLACES"), behind.places); image(2, s.others, GL30C.GL_RGBA16F); image(0, s.picture, GL30C.GL_RGBA16F); image(1, s.shadow, GL30C.GL_R8);
         // only where matter or its shadow can be, and where the last frame left some
         int[] seen_ = {Math.max(2 * part[0] - 4, 0), Math.max(2 * part[1] - 4, 0), Math.min(2 * part[2] + 4, s.width), Math.min(2 * part[3] + 4, s.height)}; if (part[2] <= part[0] || part[3] <= part[1]) seen_ = new int[4];
-        float way = squares[4 * NEAR + 3] <= 0 && squares[4 * (2 * NEAR + 1) + 3] <= 0 || sunShare <= 0 ? 0 : Math.min((box1[1] + SOLE) / Math.max(sun[1], .02f), 12000);
+        float way = squares[4 * NEAR + 3] <= 0 && squares[4 * (2 * NEAR + 1) + 3] <= 0 || sunShare <= 0 ? 0 : Math.min((box1[1] + SOLE) / Math.max(sun[1], .02f), e.reach());
         s.area = way > 0 ? both(seen_, area(v.rays, v.eyeX, v.eyeY, v.eyeZ, box0, box1, -sun[0] * way, -sun[1] * way, -sun[2] * way, s.width, s.height, 8)) : seen_;
         if (behind.world != 0) s.area = new int[]{0, 0, s.width, s.height};      // the finished frame is wanted whole
         int[] c = both(s.area, s.laid); s.laid = s.area;

@@ -29,6 +29,7 @@ import ua.zentix.base.api.BlackBody;
 import ua.zentix.incoming.nuclear.model.ChemicalFront;
 import ua.zentix.incoming.nuclear.model.ShockOptics;
 import ua.zentix.incoming.warhead.GroundMaterial;
+import ua.zentix.scene.light.Sight;
 
 import java.util.ArrayDeque;
 import java.util.Arrays;
@@ -804,7 +805,7 @@ public final class FarBlasts {
 
     /** How far the blocks are drawn, m: so far they themselves say what covers a ball. */
     private static double blocks() {
-        return ua.zentix.incoming.client.fx.layer.FxViews.world(Minecraft.getInstance().options.getEffectiveRenderDistance() * 16.0);
+        return ua.zentix.scene.view.FxViews.world(Minecraft.getInstance().options.getEffectiveRenderDistance() * 16.0);
     }
 
     /** Whether the top of the column at a place is over it. */

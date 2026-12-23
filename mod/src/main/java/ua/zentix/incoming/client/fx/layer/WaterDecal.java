@@ -26,6 +26,7 @@ import ua.zentix.scene.view.ShaderPack;
 import java.nio.ByteBuffer;
 import java.util.Locale;
 import ua.zentix.scene.view.SceneDepth;
+import ua.zentix.scene.view.FxViews;
 
 /**
  * Effects layer water decal: dark nuclear wave front ring — ripples under post-front wind, with foam near the epicentre

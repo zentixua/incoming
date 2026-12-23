@@ -14,8 +14,10 @@ struct Brick {
 layout(std430, binding = 0) readonly buffer Bricks { Brick br[]; };
 layout(std430, binding = 1) readonly buffer Lists { int list[]; };
 uniform int OFS;
-uniform vec3 CELL[8];
-uniform vec3 RAT[8];        // parent cell over own cell
+const int LEVELS = 11;      // MatterGrid.LEVELS
+uniform int TOP;            // the coarsest level in use
+uniform vec3 CELL[LEVELS];
+uniform vec3 RAT[LEVELS];   // parent cell over own cell
 uniform vec3 SZ;            // atlas size in texels
 uniform float DT;
 uniform vec4 WIND;          // xz wind at height w, y ground height
@@ -56,7 +58,7 @@ ivec3 up(int b, ivec3 c) { return ivec3(floor((vec3(c + oct(br[b].poct) * 16) + 
 vec3 upf(int b, vec3 p) { return (p + vec3(oct(br[b].poct) * 16)) / RAT[br[b].org.w]; }
 // Moves (b, p) to the finest brick at or above b's level that holds the point; false in untouched air.
 bool locate(inout int b, inout vec3 p) {
-    for (int k = 0; k < 9; k++) {
+    for (int k = 0; k <= LEVELS; k++) {
         ivec3 o = ivec3(floor(p / 16.));
         if (o == ivec3(0)) return true;
         int n = br[b].nb[nbi(clamp(o, -1, 1))];

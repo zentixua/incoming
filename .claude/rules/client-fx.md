@@ -61,7 +61,7 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `client-pall.
   balls, pools, fires, debris collected by `HeatPass` before the quads; projectile torches from the previous frame; the
   previous frame's fire alone over-lit a flash's first frame). `Sight.adapted` only for nukes, `Sight` and the screen
   flash (`ExposureSourceTest`).
-- Sky light on veil and ribbons equals light on blocks in the open (`FarView.sky`: light map sky 15, block 0, ~0.3 at
+- Sky light on veil and ribbons equals light on blocks in the open (`WorldLight.open`: light map sky 15, block 0, ~0.3 at
   night), not `FarView.ambient` (0.17: smoke darker than moonlit stone); the tint is Minecraft's cloud colour
   (`ClientLevel.getCloudColor`), not the light map's (blue at sunset). Particles and ribbons take the map in `fx.vsh`,
   sky share × `FxSkyFix` (`FarViewSkyTest`). Fire light on particles is a share of white (night lives in eye

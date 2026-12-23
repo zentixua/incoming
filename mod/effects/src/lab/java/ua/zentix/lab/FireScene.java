@@ -84,7 +84,9 @@ final class FireScene implements LabScene {
         int pace = Integer.getInteger("zentix.lab.pace", 1);
         long from = level.getGameTime() + after * 20L;
         if (pace > 1) NeoForge.EVENT_BUS.addListener((ServerTickEvent.Pre e) -> {
-            if (level.getGameTime() >= from && level.getGameTime() % 10 == 0) Field.of(level).hurry((pace - 1) * .5);
+            // spread over the ticks: all at once the fire would jump twice a second in the film
+            long tick = level.getGameTime() - from;
+            if (tick >= 0) for (long n = (tick + 1) * (pace - 1) / 10 - tick * (pace - 1) / 10; n > 0; n--) Field.of(level).hurry(.5);
         });
     }
 

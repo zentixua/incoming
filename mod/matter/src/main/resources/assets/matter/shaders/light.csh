@@ -43,7 +43,7 @@ float shut(int b, ivec3 g, int a) { READ(1); return texelFetch(A, tex(b, g - br[
 // Optical depth from p along d: PER cells of each of N levels from L up; a closed face between two cells shuts the way.
 float depth(vec3 p, vec3 d, int L, int PER, int N, float reach) {
     float o = 0., t = 0.;
-    for (int l = L; l < min(L + N, 8); l++) {
+    for (int l = L; l < min(L + N, TOP + 1); l++) {
         float s = CELL[l].x; vec3 x = p + d * t; int b0 = finest(l, x); ivec3 g0 = ivec3(0);
         READ(1);
         if (b0 >= 0) g0 = ivec3(floor(x / CELL[br[b0].org.w]));
@@ -146,7 +146,7 @@ void main() {
         // the ground under the node: matter down to it, and the sun it has left
         float down = 0., s = h.y, t = 0.; vec3 x = p;
         for (int i = 0; i < 6; i++) {
-            x = p - vec3(0, t + .5 * s, 0); int b = finest(min(L + i / 2, 7), x); READ(2); if (b < 0) break;
+            x = p - vec3(0, t + .5 * s, 0); int b = finest(min(L + i / 2, TOP), x); READ(2); if (b < 0) break;
             vec4 a4 = texelFetch(A, tex(b, ivec3(floor(x / CELL[br[b].org.w])) - br[b].org.xyz * 16), 0); if (a4.w < .5) break;
             down += dense(atlas(b, x)) * s * pale; t += s; s *= 1.6;
         }

@@ -1,12 +1,14 @@
-package ua.zentix.incoming.client.fx.layer;
+package ua.zentix.scene.view;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.GlStateManager;
+import java.util.function.Supplier;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11;
@@ -14,24 +16,38 @@ import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.opengl.GL32;
 import org.lwjgl.opengl.GL45;
-import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.client.far.FarRenderer;
-import ua.zentix.incoming.client.far.SmokeRibbons;
-import ua.zentix.incoming.client.matter.MatterPass;
-import ua.zentix.incoming.client.nuclear.NukeLight;
-import ua.zentix.incoming.client.render.PlumeRenderer;
-import ua.zentix.scene.view.SceneDepth;
+import ua.zentix.base.Base;
 
-/** Secondary render scopes. The primary renderer retains its existing storage and draw order. */
+/**
+ * Views of the world besides the player's own: camera feeds, screens, portals. Whoever draws after the world keeps the state of one view in
+ * statics; for the time of another view its own state stands in their place ({@link Kept}). The primary view keeps its storage and draw order.
+ */
 public final class FxViews {
     private static Camera primaryCamera;
     private static RenderTarget primaryTarget;
-    private static SecondaryViews<Target, Saved> views;
+    private static SecondaryViews<Target, Kept> views;
     private static Scope scope;
     private static ClientLevel level;
     private static boolean warned;
 
+    private static @Nullable Supplier<Kept> kept;
+
+    /** What one other view keeps between its frames, of all that draws after the world. */
+    public interface Kept {
+        /** Puts it in the place of what stands now; called again, puts that back. */
+        void swap();
+
+        /** Its turn has begun: it stands in place. */
+        default void entered() {}
+
+        /** The view is gone: frees what it holds of the card. */
+        void close();
+    }
+
     private FxViews() {}
+
+    /** Whoever draws the volume says once what a view keeps; until then other views get nothing of it. */
+    public static void keep(Supplier<Kept> with) { kept = with; }
 
     /** World entry, outside any nested render; Minecraft's getters may be replaced inside a camera render. */
     public static void anchor() {
@@ -52,7 +68,7 @@ public final class FxViews {
 
     public static boolean skipped() { return scope != null && scope.entry == null; }
 
-    /** Before nuclear fog/light sampling or world entity submissions. */
+    /** Before the fog and light of the view are sampled and the world draws. */
     public static void begin(Camera camera) {
         if (!secondary(camera)) {
             resumePrimary();
@@ -64,24 +80,24 @@ public final class FxViews {
         // Fog and entity stages may bind different pipeline FBOs. They are still one camera invocation;
         // AFTER_LEVEL validates its target and skips it if the early target no longer matches.
         if (scope != null && scope.camera == camera) return;
-        Target target = target(draw);
+        Target target = kept == null ? null : target(draw);
         if (views == null && target != null) {
-            views = new SecondaryViews<>(Saved::close);
+            views = new SecondaryViews<>(Kept::close);
             level = currentLevel;
         }
         if (target != null) views.invalidate(key -> key.framebuffer == draw && !key.equals(target));
-        var entry = target == null ? null : views.acquire(target, System.nanoTime(), Saved::new);
+        var entry = target == null ? null : views.acquire(target, System.nanoTime(), kept);
         Scope next = new Scope(scope, camera, draw, entry);
         if (entry != null) {
             entry.value.swap();
-            NukeLight.newView();
+            entry.value.entered();
         }
         scope = next;
         if (entry == null) warn("unsupported depth target or full or recursive view cache");
     }
 
     /** World-stage matrices are copied, since camera mods can restore the outer matrix before AFTER_LEVEL. */
-    static void capture(RenderLevelStageEvent event) {
+    public static void capture(RenderLevelStageEvent event) {
         begin(event.getCamera());
         if (scope == null || scope.entry == null) return;
         scope.modelView.set(event.getModelViewMatrix());
@@ -89,7 +105,7 @@ public final class FxViews {
         scope.captured = true;
     }
 
-    static RenderLevelStageEvent event(RenderLevelStageEvent event) {
+    public static RenderLevelStageEvent event(RenderLevelStageEvent event) {
         if (scope == null || scope.entry == null || !scope.captured || scope.camera != event.getCamera()
                 || !scope.entry.key.equals(target(GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING)))) {
             warn("secondary AFTER_LEVEL without a matching capture/target");
@@ -100,14 +116,14 @@ public final class FxViews {
     }
 
     /** Preserve separate read/draw bindings even when a pass internally binds GL_FRAMEBUFFER. */
-    static void saveTarget() {
+    public static void saveTarget() {
         if (scope == null) return;
         scope.draw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         scope.read = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
         GL11.glGetIntegerv(GL11.GL_VIEWPORT, scope.viewport);
     }
 
-    static void restoreTarget() {
+    public static void restoreTarget() {
         if (scope == null || scope.draw < 0) return;
         GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, scope.draw);
         GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, scope.read);
@@ -115,7 +131,7 @@ public final class FxViews {
         GlStateManager._viewport(v[0], v[1], v[2], v[3]);
     }
 
-    static void end() {
+    public static void end() {
         Scope done = scope;
         if (done == null) return;
         if (done.entry != null) {
@@ -162,7 +178,7 @@ public final class FxViews {
         return scope == null ? primary : Minecraft.getInstance().gameRenderer.getDepthFar() / 4.0;
     }
 
-    static int depth(int primary) { return scope == null || scope.entry == null ? primary : scope.entry.key.depth; }
+    public static int depth(int primary) { return scope == null || scope.entry == null ? primary : scope.entry.key.depth; }
 
     /** Full-view coordinates, including while drawing into the half-resolution smoke or bloom target. */
     public static void screenSize(ShaderInstance shader) {
@@ -172,18 +188,18 @@ public final class FxViews {
         }
     }
 
-    static void textures(int... ids) {
+    public static void textures(int... ids) {
         for (int id : ids) if (id > 0) GlStateManager._deleteTexture(id);
     }
 
-    static void framebuffers(int... ids) {
+    public static void framebuffers(int... ids) {
         for (int id : ids) if (id > 0) GlStateManager._glDeleteFramebuffers(id);
     }
 
     private static void warn(String reason) {
         if (!warned) {
             warned = true;
-            Incoming.LOG.info("Skipping Incoming effects in a secondary view: {}", reason);
+            Base.LOG.info("No smoke or effects in a secondary view: {}", reason);
         }
     }
 
@@ -221,49 +237,17 @@ public final class FxViews {
         final Scope parent;
         final Camera camera;
         final int framebuffer;
-        final SecondaryViews.Entry<Target, Saved> entry;
+        final SecondaryViews.Entry<Target, Kept> entry;
         final Matrix4f modelView = new Matrix4f(), projection = new Matrix4f();
         boolean captured;
         int draw = -1, read;
         final int[] viewport = new int[4];
 
-        Scope(Scope parent, Camera camera, int framebuffer, SecondaryViews.Entry<Target, Saved> entry) {
+        Scope(Scope parent, Camera camera, int framebuffer, SecondaryViews.Entry<Target, Kept> entry) {
             this.parent = parent;
             this.camera = camera;
             this.framebuffer = framebuffer;
             this.entry = entry;
-        }
-    }
-
-    private static final class Saved {
-        final LayerTimes.ViewState timing = new LayerTimes.ViewState();
-        final ua.zentix.incoming.client.far.FarFlightView.ViewState flight = new ua.zentix.incoming.client.far.FarFlightView.ViewState();
-        final ua.zentix.incoming.client.far.FarBlasts.ViewState blasts = new ua.zentix.incoming.client.far.FarBlasts.ViewState();
-        final SceneDepth.ViewState depth = new SceneDepth.ViewState();
-        final PallPass.ViewState pall = new PallPass.ViewState();
-        final HalfPass.ViewState half = new HalfPass.ViewState();
-        final FxBloom.ViewState bloom = new FxBloom.ViewState();
-        final HeatPass.ViewState heat = new HeatPass.ViewState();
-        final OpenAir.ViewState air = new OpenAir.ViewState();
-        final Solids.ViewState solids = new Solids.ViewState();
-        final FxLayer.ViewState layer = new FxLayer.ViewState();
-        final WaterDecal.ViewState water = new WaterDecal.ViewState();
-        final FarRenderer.ViewState far = new FarRenderer.ViewState();
-        final SmokeRibbons.ViewState puffs = new SmokeRibbons.ViewState();
-        final PlumeRenderer.ViewState plumes = new PlumeRenderer.ViewState();
-        final NukeLight.ViewState light = new NukeLight.ViewState();
-        final MatterPass.ViewState matter = new MatterPass.ViewState();
-
-        void swap() {
-            timing.swap(); flight.swap(); blasts.swap();
-            depth.swap(); pall.swap(); half.swap(); bloom.swap(); heat.swap(); air.swap(); solids.swap();
-            layer.swap(); water.swap(); far.swap(); puffs.swap(); plumes.swap(); light.swap(); matter.swap();
-        }
-
-        void close() {
-            timing.close();
-            depth.close(); pall.close(); half.close(); bloom.close(); heat.close(); air.close(); solids.close();
-            layer.close(); water.close(); matter.close();
         }
     }
 }

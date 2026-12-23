@@ -13,6 +13,7 @@ import ua.zentix.incoming.net.S2C;
 import ua.zentix.base.api.Air;
 import ua.zentix.base.api.Stability;
 import ua.zentix.base.api.Wind;
+import ua.zentix.scene.light.Sight;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;

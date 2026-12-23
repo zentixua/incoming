@@ -29,7 +29,7 @@ public final class FireClient {
         NeoForge.EVENT_BUS.addListener((LevelEvent.Unload e) -> {
             if (e.getLevel().isClientSide()) flames.clear();
         });
-        Scene.lamps(hearths::lamps);
+        Scene.lamps(hearths::lamps, hearths::shine);
         Scene.paint(flames::draw);
     }
 }

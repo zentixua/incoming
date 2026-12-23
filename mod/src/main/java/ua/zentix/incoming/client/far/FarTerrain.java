@@ -49,12 +49,12 @@ public final class FarTerrain {
     }
 
     static int dustY(LevelChunk chunk, int x, int z) {
-        return ua.zentix.incoming.util.Terrain.dustTop(chunk, x, z);
+        return ua.zentix.base.api.DustTop.top(chunk, x, z);
     }
 
-    /** Pure column operation for tests ({@link ua.zentix.incoming.util.Terrain#belowCanopy}). */
+    /** Pure column operation for tests ({@link ua.zentix.base.api.DustTop#belowCanopy}). */
     static int belowCanopy(int top, int bottom, boolean leaves, java.util.function.IntPredicate permeable) {
-        return ua.zentix.incoming.util.Terrain.belowCanopy(top, bottom, leaves, permeable);
+        return ua.zentix.base.api.DustTop.belowCanopy(top, bottom, leaves, permeable);
     }
 
     /**

@@ -1,8 +1,9 @@
 ---
 paths:
-  - "mod/src/main/java/ua/zentix/incoming/client/fx/layer/FxViews.java"
-  - "mod/src/main/java/ua/zentix/incoming/client/fx/layer/SecondaryViews.java"
-  - "mod/src/test/java/ua/zentix/incoming/client/fx/layer/SecondaryViewsTest.java"
+  - "mod/effects/src/scene/java/ua/zentix/scene/view/FxViews.java"
+  - "mod/effects/src/scene/java/ua/zentix/scene/view/SecondaryViews.java"
+  - "mod/src/main/java/ua/zentix/incoming/client/fx/layer/LayerView.java"
+  - "mod/src/test/java/ua/zentix/scene/view/SecondaryViewsTest.java"
   - "mod/src/test/java/ua/zentix/incoming/client/fx/layer/PallWatchViewsTest.java"
   - "mod/src/test/java/ua/zentix/incoming/client/far/TrailViewsTest.java"
   - "mod/src/devtest/java/ua/zentix/incoming/scenario/ViewFxScenario.java"
@@ -11,6 +12,9 @@ paths:
 # Secondary camera views of the effects layer
 
 Camera feeds (Vista TVs, other camera mods) are render invocations, not player frames. The layer itself: `client-fx.md`.
+The scene library keeps the scopes (`scene.view.FxViews`: world entry, frame, tick and exit are its own events); whoever draws after the world says what one
+view keeps (`FxViews.keep`): `LayerView` ours, the plain scene its distances, light round the eye, picture and fog. A new static of a frame needs its
+place there.
 
 ## Pitfalls
 - `FxViews` remembers the true primary camera and target outside nested rendering: camera mods can replace both
@@ -31,4 +35,4 @@ Camera feeds (Vista TVs, other camera mods) are render invocations, not player f
 - The GPU watch is per session, not per view (`client-fx.md`, `PallWatchViewsTest`).
 - Fixture: `tools/client_scenario.sh viewfx vista` (`INCOMING_VIEWFX_FEEDS=4` four TVs, `INCOMING_VIEWFX_STRIKES=100`
   raid cost; without `vista` the ordinary renderer). Vista/Moonlight are scenario-only runtime mods: no production
-  dependency or camera-mod mixin.
+  dependency or camera-mod mixin. Without Incoming, or in a second: the sandbox's `snap <name> <distance> …` draws the moment by another camera.

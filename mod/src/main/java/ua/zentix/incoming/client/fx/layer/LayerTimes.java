@@ -12,6 +12,7 @@ import org.lwjgl.opengl.GL30;
 import org.lwjgl.opengl.GL33;
 import org.lwjgl.opengl.GLCapabilities;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.scene.view.FxViews;
 
 import java.util.Arrays;
 import java.util.List;

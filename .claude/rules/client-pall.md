@@ -1,7 +1,7 @@
 ---
 paths:
   - "mod/src/main/java/ua/zentix/incoming/client/fx/layer/PallPass.java"
-  - "mod/src/main/java/ua/zentix/incoming/client/fx/layer/OpenAir.java"
+  - "mod/effects/src/scene/java/ua/zentix/scene/view/OpenAir.java"
   - "mod/src/main/java/ua/zentix/incoming/client/fx/layer/SourceProbes.java"
   - "mod/src/main/resources/assets/incoming/shaders/core/fx_pall*"
   - "mod/src/main/resources/assets/incoming/shaders/core/fx_mush*"
@@ -54,7 +54,7 @@ layer: `client-fx.md`; the wave's ground dust and the fire-zone haze: `matter.md
   (`MushroomGlslTest`; without them a turned-away face stayed at daylight beside a 250-noon side). No shadows from the
   ball at all (a 6° disc: decision). Shines while ground light ≥ `MushroomField.BALL_SEEN`. Under a shader pack the
   block colour is approximate (pack light, not the light map).
-- Block light: `OpenAir` window RGBA8 (sky, block; B: 1 above the surface leaves and air let dust through to, `Terrain.dustTop`, the engine's light on blocks); LambDynamicLights via `compat/DynamicLights` reflection overlays
+- Block light: `OpenAir` window RGBA8 (sky, block; B: 1 above the surface leaves and air let dust through to, `DustTop.top`, the engine's light on blocks); LambDynamicLights via `scene/view/DynamicLights` reflection overlays
   `MovingLight`; the lightmap `LightTexture.lightTexture` is an access-transformed field read by `texelFetch`.
 - Light is linear; the frame holds screen values: convert with a pure power γ 2.2 (`pallDisplay`, `pallLinear`), never
   the piecewise sRGB curve (the product of conversions must be the conversion of the product).
@@ -79,7 +79,7 @@ layer: `client-fx.md`; the wave's ground dust and the fire-zone haze: `matter.md
 - A held section whose light layer the engine replaced (copy-on-write: broken wall, crater; `OpenAir.changed`) is reread nearest
   first; an engine handing a new layer each read (`OpenAir.engineCopies`, window renewed 3 frames running) latches to rotation, one
   INFO line.
-- Outdoor air (`pallOpen`, `fx/layer/OpenAir` sky light / 15 in a 160×64×160 window): at most `OpenAir.FILL` section
+- Outdoor air (`pallOpen`, `scene/view/OpenAir` sky light / 15 in a 160×64×160 window): at most `OpenAir.FILL` section
   reads a frame, unread is open (a fresh window cost 349 ms in one frame, `OpenAirTest`); beyond the window, the share of
   the block where the eye's ray left it. Every new pall matter path goes through `pallOpen`
   (`ShaderSourceTest.pallKnowsWhereTheOpenAirIs`).

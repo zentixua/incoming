@@ -8,12 +8,13 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
+import ua.zentix.base.api.DustTop;
 
 import java.util.function.BiFunction;
 
 /**
  * The surface a conventional blast's dust lies on around it: by direction ({@link #SECTORS}) and radius ({@link #BANDS}), the
- * column's dust top ({@link Terrain#dustTop}: under a canopy the first solid below it) and its class. The client's blast clouds
+ * column's dust top ({@link DustTop#top}: under a canopy the first solid below it) and its class. The client's blast clouds
  * read it from their chunks ({@code FarBlasts.ground}); the server measures the same columns at the blast
  * ({@code S2C.Blast.around}) for clients without those chunks (beyond their view, a replay): a hit on a tower's roof there
  * spread its dust at the roof's height, over the void, as on flat ground.
@@ -69,7 +70,7 @@ public final class DustGround {
 
     /** Dust top (first air above it) and class of a column in a chunk in hand, packed ({@link #surface}, {@link #kind(short)}). */
     public static short read(LevelChunk chunk, int x, int z) {
-        int y = Terrain.dustTop(chunk, x, z);
+        int y = DustTop.top(chunk, x, z);
         return pack(y + 1, kind(chunk.getBlockState(new BlockPos(x, y, z))));
     }
 
