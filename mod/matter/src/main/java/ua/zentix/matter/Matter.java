@@ -24,7 +24,7 @@ import java.util.function.Predicate;
 /**
  * Smoke, dust and haze carried by a solved flow of air: give it sources ({@link #add}), call {@link #tick} every client tick and {@link #draw} in every
  * view after the world. It has its own place in the world, its clock and the events that feed it. One a client: it reads the blocks of the
- * client's level through one shared reader, which must hear of every block that changes ({@link ClientGas#blockChanged}). Render thread.
+ * client's level through one shared reader, so a second one is refused. Render thread.
  */
 public final class Matter {
     static final Logger LOG = LogUtils.getLogger();
@@ -32,7 +32,14 @@ public final class Matter {
     final Surroundings around;
     final MatterDraw pass = new MatterDraw(this);
 
-    public Matter(Surroundings around) { this.around = around; ClientGas.land(around); }
+    /** The client's one. */
+    private static @Nullable Matter only;
+
+    /** @throws IllegalStateException there is one already: its events, clock and reading of the blocks are the client's, share it */
+    public Matter(Surroundings around) {
+        if (only != null) throw new IllegalStateException("a client has one Matter, and that of " + only.around.getClass().getName() + " is there already: add events to it instead of making another for " + around.getClass().getName());
+        only = this; this.around = around; ClientGas.land(around);
+    }
 
     /** Seconds of one step of the flow while an event is early; afterwards the air is slow enough for two of them at once. */
     static final float STEP = .05f;
@@ -65,7 +72,7 @@ public final class Matter {
     /** Seconds since the frame before. */
     private double frame;
     /** Checks: every step is taken and waited for, however slow the frame. */
-    private static final boolean EXACT = Boolean.getBoolean("incoming.matter.exact");
+    private static final boolean EXACT = Boolean.getBoolean("matter.exact");
 
     /**
      * A source at a place. What it is beyond that is said right after {@link Matter#add}, before the next frame.
@@ -205,7 +212,7 @@ public final class Matter {
     }
 
     /** Seconds of clean air after which nothing of the engine is kept: the next event then makes it anew, a hitch no series of them should pay for each time. */
-    private static final long CLEAN = Long.getLong("incoming.matter.clean", 180) * 1_000_000_000L;
+    private static final long CLEAN = Long.getLong("matter.clean", 180) * 1_000_000_000L;
     private long cleanSince;
     /** The player wanted no matter at the last client tick. */
     private boolean none;
@@ -214,7 +221,7 @@ public final class Matter {
     public void tick(@Nullable ClientLevel level) {
         if (world != null && world != level) leave(level);
         drop(s -> s.level != level);
-        none = !around.on(); if (!none) pass.prepare();
+        none = !around.on(); if (!none) { pass.prepare(); MatterWarm.tick(level); }
         if (none) { drop(s -> true); free("effects quality is off"); }
         long now = System.nanoTime();
         if (any()) cleanSince = now;
@@ -303,7 +310,7 @@ public final class Matter {
 
     /** Every event begins anew in a new engine. */
     private void afresh() {
-        engine.close(); engine = null; for (Event s : events) { s.given = Double.NaN; s.wave = null; s.pent = 0; }
+        engine.close(); engine = null; begun.afresh(); for (Event s : events) { s.given = Double.NaN; s.wave = null; s.pent = 0; }
     }
 
     /** The clock when the unseen past began, and the engine's time then; {@code rough}: fine steps were given up for it; {@code caught}: it is as old as the world. */
@@ -321,6 +328,31 @@ public final class Matter {
 
     /** Age from which an event first met at {@code age} gives its matter, s. */
     static double from(double age) { return age > LATE ? age : 0; }
+
+    /**
+     * Frames a new engine has had: its memory is made in the first, what the sky needs is read in the second, its first step comes in the third. All in
+     * one frame would stop the picture just as something bursts; the matter follows its own clock and misses nothing. Checks and films do not wait, and
+     * neither does an engine made afresh within an unseen past: what that past was judged by holds for the one frame only.
+     */
+    static final class Start {
+        private int frames; private boolean afresh;
+
+        /** The next engine takes the place of one closed in an unseen past. */
+        void afresh() { afresh = true; }
+
+        /** An engine was made; whether its first step has to wait. */
+        boolean made(boolean live) { frames = live && !afresh ? 0 : 2; afresh = false; return frames == 0; }
+
+        /** One frame more; whether the first step still has to wait. */
+        boolean waits() { return frames < 2 && ++frames < 2; }
+
+        boolean sky() { return frames == 1; }
+    }
+
+    private final Start begun = new Start();
+
+    /** Whether this frame is the one for the sky. */
+    boolean readsSky() { return begun.sky(); }
 
     /** Brings the matter to this frame's moment. */
     void advance(ClientLevel level, Vec3 eye, float partial) {
@@ -341,9 +373,10 @@ public final class Matter {
         waited = 0;
         // never while an event waits for its first matter (a fall, a delay): it would wait for ever
         if (engine == null || idle) {
-            if (engine != null && bricks != Integer.getInteger("incoming.matter.bricks", around.settings().bricks())) { engine.close(); engine = null; }
+            if (engine != null && bricks != Integer.getInteger("matter.bricks", around.settings().bricks())) { engine.close(); engine = null; }
             originX = (int) Math.floor(eye.x / 1024) * 1024; originZ = (int) Math.floor(eye.z / 1024) * 1024;
-            if (engine == null) { blocks = new GameBlocks(EXACT); bricks = Integer.getInteger("incoming.matter.bricks", around.settings().bricks()); engine = new MatterEngine(bricks, blocks); engine.wait = EXACT; }
+            if (engine == null) { blocks = new GameBlocks(EXACT); bricks = Integer.getInteger("matter.bricks", around.settings().bricks()); engine = new MatterEngine(bricks, blocks); engine.wait = EXACT; idle = true; if (begun.made(!EXACT && around.live())) { past = false; return; } }
+            else if (begun.waits()) return;
             double first = now;
             for (Event s : events) first = Math.min(first, now - s.age(now, now));
             if (gone) first = now;

@@ -294,7 +294,7 @@ public final class FarSprites implements SmokeRibbons.Out {
      * @param half   half-size of the picture, blocks (whether the body grows — in its frames)
      * @param mix    mix of the fire frame with the next (one fragment, with multiplied alpha)
      * @param body   share of the body (visible above terrain, transition to particles, fading)
-     * @param left   share of the body not yet melted into its smoke (its soot goes before its fire)
+     * @param left   share of the body not yet melted into its smoke (its soot is lit as it goes)
      * @param glare  share of glare and veil
      * @param shown  the body on screen in the picture (share of white): glare and veil are not brighter — a ball cooled
      * to soot does not dazzle

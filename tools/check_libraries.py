@@ -11,8 +11,6 @@ import sys
 
 WORDS = re.compile(r"incoming|shahed|lancet|missile|icbm|warhead|nuke|nuclear|weapon|strike|rocket", re.I)
 # "incoming" the ordinary word stays forbidden too: "arriving" says the same and needs no judgement here
-# Old names of the engine's system properties, read until its own neutral ones land (matter.md, Boundary)
-OLD = re.compile(r"incoming\.matter\.\w+")
 ENGINE = re.compile(r"\bnew Matter\(")
 CLIENT = re.compile(r"\b(ua\.zentix\.(scene|matter)|net\.minecraft\.client|com\.mojang\.blaze3d)\.")
 INSIDE = re.compile(r"\bua\.zentix\.base\.inside\.")
@@ -30,7 +28,7 @@ def problems(root):
                 continue
             name = path.relative_to(root).as_posix()
             for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-                word = WORDS.search(OLD.sub("", line))
+                word = WORDS.search(line)
                 if word:
                     found.append(f"{name}:{number}: \"{word.group()}\": a library knows no weapon and no mod that uses it")
                 if folder in BOTH_SIDES and "/client/" not in name and CLIENT.search(line):
