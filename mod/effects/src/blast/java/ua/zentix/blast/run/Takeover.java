@@ -14,6 +14,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
@@ -44,6 +45,7 @@ import ua.zentix.base.api.Consequences;
 import ua.zentix.base.api.Heat;
 import ua.zentix.base.api.OwnExplosions;
 import ua.zentix.base.api.WorkBudget;
+import ua.zentix.base.api.WorkClock;
 import ua.zentix.base.api.WorldRules;
 import ua.zentix.blast.law.Blast;
 import ua.zentix.blast.law.Charge;
@@ -56,11 +58,12 @@ import ua.zentix.destruction.law.Stuff;
  * Makes ordinary explosions, the game's and other mods', go by our laws. The explosion itself is not cancelled: a cancelled one is told
  * to clients all the same, and whoever made it waits for what it reports. In {@link ExplosionEvent.Detonate} its blocks and living
  * bodies are taken from it; everything else it pushes (primed TNT, items, arrows, carts) stays its own, or cannons would shoot
- * elsewhere. The blast is then run from a queue with a limit a tick: hundreds of TNT take more ticks, not longer ones.
+ * elsewhere. The blast is then run from a queue in the common budget of a tick: hundreds of TNT take more ticks, not longer ones.
  */
 public final class Takeover {
-    /** Most of a tick the queue takes, ns; one blast is always run. */
-    private static final long LIMIT = 10_000_000;
+    /** Of the tick's common budget the queue takes at most, and leaves to those behind it: what a blast breaks must fall. Before them all. */
+    private static final WorkBudget.Share SHARE = new WorkBudget.Share(.5, .3, false);
+    private static final int ORDER = -10;
     /** Farthest looked down for the ground, blocks. */
     private static final int LOOKS = 24;
     private static final Field FIRE = ObfuscationReflectionHelper.findField(Explosion.class, "fire");
@@ -124,6 +127,7 @@ public final class Takeover {
     public void register(IEventBus bus) {
         bus.addListener(EventPriority.HIGHEST, this::detonate);
         bus.addListener(this::tick);
+        WorkBudget.lane(origin, ORDER, SHARE, new Turn());
         bus.addListener((LevelEvent.Unload e) -> {
             if (!(e.getLevel() instanceof ServerLevel level)) return;
             queues.remove(level);
@@ -153,20 +157,43 @@ public final class Takeover {
             for (int i = g.heaps.size() - 1; i >= 0; i--) if (g.heaps.get(i).getAsBoolean()) g.heaps.remove(i);
             g.sweep(level);
         }
-        ArrayDeque<Waiting> queue = queues.get(level);
-        if (queue != null && !queue.isEmpty()) {
-            long start = System.nanoTime(), last = start;
-            do {
-                run(level, queue.poll());
-                long now = System.nanoTime();
-                runs++;
-                spent += now - last;
-                longest = Math.max(longest, now - last);
-                last = now;
-            } while (!queue.isEmpty() && last - start < LIMIT);
-            g = going.get(level);
+    }
+
+    /** Runs what waits, in the time all heavy work shares; one blast a tick at least. */
+    private final class Turn implements WorkBudget.Lane {
+        /** One server runs in a game at a time; what it holds are measurements, not the world's state. */
+        private final WorkClock clock = WorkClock.decaying(.5);
+
+        @Override
+        public boolean pending(MinecraftServer server) {
+            for (ArrayDeque<Waiting> q : queues.values()) if (!q.isEmpty()) return true;
+            return false;
         }
-        if (g != null) g.shown.tick(level);
+
+        @Override
+        public WorkClock clock(MinecraftServer server) {
+            return clock;
+        }
+
+        @Override
+        public void work(MinecraftServer server, List<ServerLevel> levels, WorkClock clock) {
+            for (ServerLevel level : levels) {
+                ArrayDeque<Waiting> queue = queues.get(level);
+                while (queue != null && !queue.isEmpty() && clock.canStart()) {
+                    long began = clock.begin();
+                    run(level, queue.poll());
+                    long took = clock.end(began);
+                    runs++;
+                    spent += took;
+                    longest = Math.max(longest, took);
+                }
+            }
+        }
+
+        @Override
+        public void after(MinecraftServer server, List<ServerLevel> levels) {
+            for (var e : going.entrySet()) e.getValue().shown.tick(e.getKey());
+        }
     }
 
     /** Explosions still waiting in a level. */

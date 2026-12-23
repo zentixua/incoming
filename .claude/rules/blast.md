@@ -18,7 +18,7 @@ A charge of any origin, known only by kilograms and place: its wave, gases, harm
 - The game's explosion is never cancelled: its packet carries the push, its maker waits for what it reports. Only blocks and living bodies are taken from it; primed TNT, items, arrows and carts keep the game's push, or cannons shoot elsewhere (`cannonShootsAsBefore`).
 - Blocks that answer an explosion themselves (`Reaction`) get it from the game: TNT lights, another mod's charge goes off. TNT that touches the charge joins it, lit TNT never does.
 - `Going.until` holds what a front has taken and the world still shows: a second blast must not find that wall. It empties by itself; a law that reads the world goes through `World` or `BlockWindow.without`.
-- A single charge is counted in the tick, a heap on a background thread over a shot. `Takeover`'s queue keeps to 10 ms a tick.
+- A single charge is counted in the tick, a heap on a background thread over a shot. `Takeover`'s queue is a lane of the base's common tick budget (`WorkBudget`), before the falls.
 - Heat goes to `Consequences` of the mod that registered the takeover, before the front starts. A library lights nothing itself.
 - Clients are told kilograms, height, water and ground, never a look: a new look needs no new packet. A late joiner gets the smoke at its age, without flash and sound.
 

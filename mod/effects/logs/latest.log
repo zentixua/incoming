@@ -1,0 +1,5 @@
+[23Dec2026 05:42:40.180] [Test worker/WARN] [ua.zentix.base.Base/]: Shutdown: work still draining after 30 s, finishing: []
+[23Dec2026 05:42:40.189] [Test worker/WARN] [ua.zentix.base.Base/]: Shutdown: work still draining after 30 s, finishing: []
+[23Dec2026 05:42:40.194] [Test worker/WARN] [ua.zentix.base.Base/]: Shutdown: work still draining after 30 s, finishing: []
+[23Dec2026 05:42:40.210] [Test worker/WARN] [ua.zentix.base.Base/]: far cancelled: not ready for 6000 ticks
+[23Dec2026 05:42:40.226] [Test worker/WARN] [ua.zentix.base.Base/]: test job cancelled: not ready for 6000 ticks
