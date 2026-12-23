@@ -65,7 +65,7 @@ final class Craters {
      * <p>
      * The fuel block itself burns ({@link Fires}), never the stone or sand beside it. At Shahed impact, one fifth dry grass and three quarters foliage ignite, less toward
      * edge; missile almost all grass/leaves inside, leaves also at 1.5 radii (quarter) and canopy above ball;
-     * fabric rarely ({@code FuelFireballTest}). Queue traversal ({@link Ignition})
+     * fabric rarely ({@code FuelBallTest}). Queue traversal ({@link Ignition})
      * if the charge {@code happened}. The caller holds the strike's {@code world.fire} ({@link BlastArea#rules}); none with
      * {@code doFireTick} off ({@link ua.zentix.incoming.strike.StrikeRules#fireBurnsOut}).
      */

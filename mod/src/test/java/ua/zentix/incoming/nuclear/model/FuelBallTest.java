@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Previously, the server burned the hemisphere D/2 at the point of impact with a full impulse: the crown above the rising ball - never, the grass below it -
  * as in the ball all the burning.
  */
-class FuelFireballTest {
+class FuelBallTest {
     private static final double ALPHA = 0.15;
 
     private static FuelBall.Sweep ball(WeaponType w, double windX) {
