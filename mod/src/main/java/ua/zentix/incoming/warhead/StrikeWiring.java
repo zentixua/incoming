@@ -31,7 +31,7 @@ public final class StrikeWiring implements Consequences {
     @Override
     public void heat(ServerLevel level, Heat heat, Cause cause) {
         // a world where fire stands still gets none
-        if (StrikeRules.fireBurnsOut(level)) Fires.heat(level, heat, cause);
+        Fires.heat(level, heat, cause);
     }
 
     @Override

@@ -109,9 +109,15 @@ public final class Facts {
         if (s.is(BlockTags.LOGS)) return Material.LOG;
         if (wood) return b instanceof EntityBlock ? Material.GOODS : Material.BOARDS;
         if (s.is(BlockTags.MINEABLE_WITH_SHOVEL)) return Material.SOIL;
-        if (s.is(BlockTags.BASE_STONE_OVERWORLD) || s.is(BlockTags.BASE_STONE_NETHER) || s.is(Tags.Blocks.STONES) || s.is(Tags.Blocks.ORES)) return Material.ROCK;
+        if (s.is(BlockTags.BASE_STONE_OVERWORLD) || s.is(BlockTags.BASE_STONE_NETHER) || s.is(Tags.Blocks.STONES) || s.is(Tags.Blocks.ORES) || land(b)) return Material.ROCK;
         if (sound == SoundType.METAL || sound == SoundType.COPPER || sound == SoundType.NETHERITE_BLOCK || sound == SoundType.ANVIL) return Material.METAL;
         return s.requiresCorrectToolForDrops() ? Material.MASONRY : Material.GOODS;
+    }
+
+    /** Rock that whole layers of the world are made of, though no tag of stone names it. */
+    private static boolean land(Block b) {
+        return b == Blocks.SANDSTONE || b == Blocks.RED_SANDSTONE || b == Blocks.END_STONE || b == Blocks.TERRACOTTA || b == Blocks.WHITE_TERRACOTTA || b == Blocks.ORANGE_TERRACOTTA
+                || b == Blocks.YELLOW_TERRACOTTA || b == Blocks.BROWN_TERRACOTTA || b == Blocks.RED_TERRACOTTA || b == Blocks.LIGHT_GRAY_TERRACOTTA;
     }
 
     /** One walks through it. */

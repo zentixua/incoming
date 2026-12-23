@@ -56,6 +56,7 @@ public final class FuelFireGameTests {
         ServerLevel level = h.getLevel();
         // clods on the fuel would put it out: so it is in the game, but it is not what this is about
         BlastGameTests.withoutRubble(h);
+        BlastGameTests.fireTicks(h);
         level.setWeatherParameters(24000, 0, false, false);
         Vec3 at = Vec3.atBottomCenterOf(h.absolutePos(CENTER));
         FuelPool law = weapon.spec().pool();
@@ -86,6 +87,7 @@ public final class FuelFireGameTests {
     @GameTest(template = "range", timeoutTicks = 200, batch = "fuel_fire_water", skyAccess = true)
     public static void fuelOnWaterDoesNotBurn(GameTestHelper h) {
         ServerLevel level = h.getLevel();
+        BlastGameTests.fireTicks(h);
         BlockPos c = h.absolutePos(CENTER);
         for (BlockPos p : BlockPos.betweenClosed(c.offset(-6, -3, -6), c.offset(6, -1, 6))) level.setBlock(p, Blocks.WATER.defaultBlockState(), 2);
         Vec3 at = new Vec3(c.getX() + .5, c.getY() - .1, c.getZ() + .5);

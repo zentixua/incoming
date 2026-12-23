@@ -135,9 +135,10 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`. Published method behind eac
   from `nuclear/model/FuelPool` (`WeaponSpec.pool`), the kilograms are what the library burns over them. Not on water, not on
   craft, not where the owner may not light fire. A crater smaller than the pool overflows (`FuelFireGameTests`).
 - The strike's show (`StrikeShow`) ends with its fuel by the law, whatever puts it out earlier.
-- Conventional strikes light fire only through the library (`StrikeWiring`); with `doFireTick` off (`StrikeRules.fireBurnsOut`)
-  none (`FireTickGameTests`). GameTest server: rule off plus `StrikeRules.lightFrozenFireForTest(true)`
-  (`GameTestShards`); rule tests clear and restore it.
+- Conventional strikes light fire only through the library (`StrikeWiring`); with `doFireTick` off
+  none (`FireTickGameTests`). A GameTest server runs with it off: a test of fire calls `BlastGameTests.fireTicks`; the nuke's
+  own choice is `StrikeRules.lightFrozenFireForTest`
+  (`GameTestShards`).
 
 ## Casing fragments
 - `FragmentModel` (Minecraft-free): Gurney, Mott, Taylor angle; thresholds (DDESB 79 J) the game applies to a hit mob or

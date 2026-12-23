@@ -34,7 +34,7 @@ public final class Break {
 
     private Break() {}
 
-    // ---- the answer: bit 0 breaks, 1-3 way it leaves (0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z), 4-15 share of pressure, 16-27 share of impulse, 32-63 speed ----
+    // ---- the answer: bit 0 breaks, 1-3 way it leaves (0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z), 4-15 share of pressure, 16-27 share of impulse, 32-63 speed, of one that holds its strain ----
     private static long pack(boolean breaks, int way, double peak, double impulse, double speed) {
         return (breaks ? 1 : 0) | (long) way << 1 | Math.round(clamp(peak) * 4095) << 4 | Math.round(clamp(impulse) * 4095) << 16
                 | (long) Float.floatToRawIntBits((float) speed) << 32;
@@ -67,9 +67,14 @@ public final class Break {
         return (a >> 16 & 4095) / 4095.0;
     }
 
+    /** Of a block that holds: share of its bending it has used up by now, 0..1, with what {@link Cells#strain} said before. It shows as cracks. */
+    public static double strain(long a) {
+        return breaks(a) ? 1 : Float.intBitsToFloat((int) (a >>> 32));
+    }
+
     /** Speed the piece leaves with, m/s. */
     public static double speed(long a) {
-        return Float.intBitsToFloat((int) (a >>> 32));
+        return !breaks(a) ? 0 : Float.intBitsToFloat((int) (a >>> 32));
     }
 
     private static double clamp(double v) {
@@ -163,8 +168,8 @@ public final class Break {
                 i = impulse + (i - impulse) * Math.min(1, drains / lasts);
             }
         }
-        double moved = i * i * pulse(p / resist), needed = 2 * MOVING * mass * resist * limit;
-        if (moved < needed) return pack(false, way, 1 - s.cover(), 1 - s.cover(), 0);
+        double was = Math.min(.98, clamp(cells.strain(x, y, z))), moved = i * i * pulse(p / resist), needed = 2 * MOVING * mass * resist * limit * (1 - was);
+        if (moved < needed) return pack(false, way, 1 - s.cover(), 1 - s.cover(), needed > 0 ? was + (1 - was) * moved / needed : 0);
         double speed = Math.min(FASTEST, Math.sqrt(moved - needed) / mass);
         double until = Math.sqrt(2 * s.opens() * mass / p) / (2 * i / p), leak = RUBBLE_LEAK * (1 - Math.sqrt(needed / moved));
         double open = 1 - s.cover() + s.cover() * Math.max(leak, 1 - until), late = 1 - s.cover() + s.cover() * Math.max(leak, until < 1 ? (1 - until) * (1 - until) : 0);

@@ -432,6 +432,15 @@ public final class BlastGameTests {
         });
     }
 
+    /** {@code doFireTick}, off on a GameTest server, is on until the end of the test: without it strikes light nothing. */
+    static void fireTicks(GameTestHelper h) {
+        var server = h.getLevel().getServer();
+        var rule = h.getLevel().getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOFIRETICK);
+        boolean was = rule.get();
+        rule.set(true, server);
+        StrikeGameTests.afterTest(h, () -> rule.set(was, server));
+    }
+
     /** Nothing thrown stays in the world until the end of the test. */
     static void withoutRubble(GameTestHelper h) {
         boolean debris = IncomingConfig.SERVER.debrisStay.get();
@@ -444,6 +453,7 @@ public final class BlastGameTests {
      *  does not remain, the vanilla fire does not grow ({@code doFireTick}).
      */
     private static void onlyIgnition(GameTestHelper h) {
+        fireTicks(h);
         ServerLevel level = h.getLevel();
         boolean debris = IncomingConfig.SERVER.debrisStay.get(), damage = IncomingConfig.SERVER.blockDamage.get();
         IncomingConfig.SERVER.debrisStay.set(false);

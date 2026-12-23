@@ -32,6 +32,11 @@ public interface BlockWindow {
         return Shots.take(level, box);
     }
 
+    /** A shot was found out of date in its own tick: the next one asked for is taken anew. */
+    static void stale(Level level) {
+        Shots.forget(level);
+    }
+
     /** The same place after these blocks ({@link BlockPos#asLong}) are gone. The set is read, not copied. */
     static BlockWindow without(BlockWindow from, LongSet gone) {
         return new BlockWindow() {
