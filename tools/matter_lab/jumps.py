@@ -1,0 +1,20 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["numpy", "pillow"]
+# ///
+"""Whether the pattern of a film changes all at once: the difference of neighbouring frames over the smoke against the median of the 11 frames round it.
+
+uv run tools/matter_lab/jumps.py DIR...   frames f000.png on; the peak and the frames over 1.35.
+"""
+import glob
+import sys
+
+import numpy as np
+from PIL import Image
+
+for d in sys.argv[1:]:
+    f = np.stack([np.asarray(Image.open(p).convert("L"), np.float32) for p in sorted(glob.glob(d + "/f[0-9]*.png"))])
+    smoke = f.std(0) > 3
+    a = np.abs(np.diff(f, axis=0))[:, smoke].mean(1)
+    r = np.array([a[i] / np.median(a[max(i - 5, 0) : i + 6]) for i in range(len(a))])
+    print(f"{d}: {len(f)} frames, smoke on {smoke.mean():.0%}, median {np.median(a):.2f}, peak {r.max():.2f}, over 1.35: {[int(i) + 1 for i in np.where(r > 1.35)[0]]}")

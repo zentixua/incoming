@@ -2,8 +2,8 @@
 #include vel
 #include page
 #include node
-// Light that reaches the nodes. LIGHT: depth of matter and blocks toward the sun, openness to the sky, the share of the
-// detail's second phase, light of the sunlit ground. GLOW: light of fires and flashes. FLOW: velocity,
+// Light that reaches the nodes. LIGHT: depth of matter and blocks toward the sun, openness to the sky, how far the turn
+// to the detail's second phase is (0 to 1, and beyond), light of the sunlit ground. GLOW: light of fires and flashes. FLOW: velocity,
 // and the densest matter around.
 #include rim
 layout(rgba16f, binding = 0) uniform writeonly image3D LIGHT;
@@ -120,18 +120,12 @@ void main() {
         // cut at white, all of a cloud at night was one flat orange. Once: a coarser neighbour's light is held back already
         float lit = max(glow.x, max(glow.y, glow.z)); if (lit > FIRELIT) glow *= pow(lit / FIRELIT, -.75);
     }
-    // stretched detail reads as fur: the phase the flow has pulled less is seen more
-    float late = abs(2. * fract(lives(pos(bi, c), 0, h.x)) - 1.), w[2] = float[2](1. - late, late);
-    for (int f = 0; f < 2; f++) {
-        mat3 j = mat3(1.);
-        for (int a = 0; a < 3; a++) {
-            ivec3 e = ivec3(0); e[a] = 1; ivec3 x = min(q + e, 9), y = max(q - e, 0); vec3 z;
-            if (f == 0) { z = texelFetch(C0, nodeTexel(bi, x), 0).xyz - texelFetch(C0, nodeTexel(bi, y), 0).xyz; } else { z = texelFetch(C1, nodeTexel(bi, x), 0).xyz - texelFetch(C1, nodeTexel(bi, y), 0).xyz; }
-            j[a] += z / (float(x[a] - y[a]) * 2. * h[a]);
-        }
-        float k = max((dot(j[0], j[0]) + dot(j[1], j[1]) + dot(j[2], j[2])) / 3., 1.); w[f] /= k * k; READ(6);
-    }
-    imageStore(LIGHT, nodeTexel(bi, q), vec4(sun, sky, w[1] / max(w[0] + w[1], 1e-6), low));
+    // each lump's own moment, by waves of about three metres that go with the phase that leaves; march.csh takes the share from it at the frame's time
+    float n = fract(LIFE.x), late = abs(2. * n - 1.); vec3 y;
+    if (n < .5) { y = texelFetch(C1, nodeTexel(bi, q), 0).xyz; } else { y = texelFetch(C0, nodeTexel(bi, q), 0).xyz; } READ(1);
+    y = (pos(bi, c) + y) * (2.1 / max(1., h.x * 2.)) + floor(2. * LIFE.x) * 1.7;
+    float turn = .5 + .5 * clamp(1.1 * sin(y.x + 1.3 * sin(y.z * .8)) * sin(y.y * 1.1 + sin(y.x * .7)) + .66 * sin(y.z * 1.2 + 1.1 * sin(y.y * .9)), -1., 1.);
+    imageStore(LIGHT, nodeTexel(bi, q), vec4(sun, sky, (late - SPREAD * turn) / (1. - SPREAD), low));
     imageStore(GLOW, nodeTexel(bi, q), vec4(glow, 0));
     imageStore(FLOW, nodeTexel(bi, q), vec4(velAt(U, bi, c), m)); READ(3);
 #ifdef COUNT

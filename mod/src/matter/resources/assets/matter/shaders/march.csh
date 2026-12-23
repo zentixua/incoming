@@ -23,6 +23,7 @@ uniform vec4 JIT;                                               // place of the 
 #include rays
 uniform ivec4 AREA;                                          // pixels this dispatch covers: first, and one past the last; beyond them there is no matter
 uniform float AGE[8];                                           // seconds since each level was solved
+uniform float GO;                                               // how far the detail's turn went on since then
 uniform vec3 BOX0, BOX1;                                        // all the matter
 uniform int LIGHTS;                                             // fires and flashes among the matter
 #ifdef NIGHT
@@ -130,7 +131,7 @@ void main() {
             bool apart, far_; vec3 at_ = (h.base + within(h.b, h.walls, c, apart)) / SZ; vec4 a = textureLod(S, at_, 0.); READ(1);
             vec4 li = textureLod(LIGHT, lc, 0.); READ(1);
             // one phase of the detail a sample, by its share: the past averages them, and only for a moment (two mixed blur)
-            vec4 c0; if (fract(j + float(i) * .61803) < smoothstep(.3, .7, li.z)) { c0 = textureLod(C1, lc, 0.); } else { c0 = textureLod(C0, lc, 0.); } READ(1);
+            vec4 c0; if (fract(j + float(i) * .61803) < smoothstep(0., 1., li.z + GO)) { c0 = textureLod(C1, lc, 0.); } else { c0 = textureLod(C0, lc, 0.); } READ(1);
             float k = DETAIL * c0.w, g = WIDE * min(k, 1.), fold = 1.;
             if (h.up >= 0 && g > .02 && !apart) {
                 vec3 ua = (h.upBase + within(h.up, h.upWalls, x / h.upCell - h.upOrg, far_)) / SZ; a = mix(a, textureLod(S, ua, 0.), g); READ(1);
