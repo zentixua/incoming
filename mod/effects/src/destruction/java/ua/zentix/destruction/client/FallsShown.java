@@ -1,0 +1,297 @@
+package ua.zentix.destruction.client;
+
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix3f;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+import ua.zentix.destruction.Destruction;
+import ua.zentix.destruction.game.FallPackets;
+import ua.zentix.destruction.game.Materials;
+import ua.zentix.destruction.run.Collapse;
+import ua.zentix.destruction.run.Shown;
+
+/**
+ * The falls a player sees. The server tells a tick of a fall at a time; between two of them the pieces go on by their own speed, never
+ * further than told, so a server that is late shows a slower fall and not a jump.
+ */
+public final class FallsShown {
+    /** Seconds a block takes from where its piece stopped to its cell; longest wait for the world to show it there. */
+    private static final float SETTLES = .2f, WAITS = 1;
+    private static final float TICK = .05f;
+
+    private static final class One {
+        final Shown shown;
+        final Int2ObjectOpenHashMap<PieceMesh> meshes = new Int2ObjectOpenHashMap<>();
+        final List<Settling> settling = new ArrayList<>();
+        float credit;
+
+        One(int x, int y, int z) {
+            shown = new Shown(x, y, z);
+        }
+    }
+
+    private static final class Settling {
+        final Shown.Lies lies;
+        final Quaternionf end;
+        final PieceMesh mesh;
+        float age, there;
+
+        Settling(Shown.Lies lies, PieceMesh mesh) {
+            this.lies = lies;
+            this.mesh = mesh;
+            end = square(lies.turn());
+        }
+    }
+
+    private final Int2ObjectOpenHashMap<One> all = new Int2ObjectOpenHashMap<>();
+    private final RandomSource random = RandomSource.create();
+    private long last;
+    /** For the lab. */
+    public int faces, pieces;
+    public long drawNs;
+
+    void clear() {
+        all.clear();
+    }
+
+    public boolean busy() {
+        return !all.isEmpty();
+    }
+
+    // ---- what the server tells ----
+
+    void told(FallPackets.Fall f) {
+        if (f.kind() == 0) {
+            all.put(f.id(), new One(f.x(), f.y(), f.z()));
+            return;
+        }
+        if (f.kind() == 2) {
+            all.remove(f.id());
+            return;
+        }
+        One o = all.get(f.id());
+        ClientLevel level = Minecraft.getInstance().level;
+        if (o == null || level == null) return;
+        go(o, o.credit);
+        try {
+            o.shown.read(f.told());
+        } catch (IllegalStateException e) {
+            Destruction.LOG.warn("Destruction: a fall is not shown to its end: {}", e.getMessage());
+            all.remove(f.id());
+            return;
+        }
+        o.credit = TICK;
+        changes(level, o);
+    }
+
+    /** Blocks go and bodies come in the same breath. */
+    private void changes(ClientLevel level, One o) {
+        Shown s = o.shown;
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int i = 0; i < s.left.size(); i++) {
+            int b = s.left.getInt(i);
+            p.set(s.liesX[b], s.liesY[b], s.liesZ[b]);
+            BlockState there = level.getBlockState(p);
+            if (!there.isAir() && there.getBlock() == Block.stateById(s.state[b]).getBlock()) level.setBlock(p, there.getFluidState().createLegacyBlock(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        }
+        s.left.clear();
+        for (Shown.Lies l : s.lies) o.settling.add(new Settling(l, mesh(s, new int[]{l.block()}, new int[1], new int[1], new int[1], 0, 0, 0)));
+        // the block looks from now on as it lies: a half, a turned log
+        for (Shown.Lies l : s.lies) s.state[l.block()] = Block.getId(Materials.lies(Block.stateById(s.state[l.block()]), l.turn(), l.block()));
+        s.lies.clear();
+        bits(level, s);
+        o.meshes.keySet().removeIf(id -> !s.parts.containsKey(id));
+    }
+
+    /** Bits and dust in the game's own particles until the shared scene takes them. */
+    private void bits(ClientLevel level, Shown s) {
+        Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        int left = 400;
+        for (Shown.Bit b : s.bits) {
+            double x = s.x0 + b.at().x, y = s.y0 + b.at().y, z = s.z0 + b.at().z, far = eye.distanceToSqr(x, y, z);
+            int n = far < 32 * 32 ? 6 : far < 96 * 96 ? 3 : far < 200 * 200 ? 1 : 0;
+            var bit = new BlockParticleOption(ParticleTypes.BLOCK, Block.stateById(s.state[b.block()]));
+            for (int i = 0; i < n && left > 0; i++, left--)
+                level.addParticle(bit, true, x + spread(.4), y + spread(.4), z + spread(.4), b.speed().x / 20 + spread(.1), b.speed().y / 20 + spread(.1), b.speed().z / 20 + spread(.1));
+        }
+        s.bits.clear();
+        int voices = 3;
+        for (Collapse.Dust d : s.dust) {
+            double x = s.x0 + d.x(), y = s.y0 + d.y(), z = s.z0 + d.z();
+            if (left-- > 0) level.addParticle(ParticleTypes.CAMPFIRE_COSY_SMOKE, true, x + spread(.5), y, z + spread(.5), spread(.12) * d.strength(), .01, spread(.12) * d.strength());
+            if (voices > 0 && d.strength() > .3f && random.nextFloat() < d.strength()) {
+                voices--;
+                level.playLocalSound(x, y, z, SoundType.STONE.getBreakSound(), SoundSource.BLOCKS, 1 + 3 * d.strength(), .4f + .3f * random.nextFloat(), true);
+            }
+        }
+        s.dust.clear();
+    }
+
+    private double spread(double by) {
+        return (random.nextDouble() - random.nextDouble()) * by;
+    }
+
+    // ---- between ----
+
+    private static void go(One o, float dt) {
+        if (dt <= 0) return;
+        o.shown.go(dt);
+        o.credit -= dt;
+    }
+
+    void frame() {
+        long now = Util.getNanos();
+        float dt = Math.min(.1f, (now - last) / 1e9f);
+        last = now;
+        var mc = Minecraft.getInstance();
+        if (all.isEmpty() || mc.level == null || mc.isPaused()) return;
+        for (One o : all.values()) {
+            go(o, Math.min(dt, o.credit));
+            for (int i = o.settling.size() - 1; i >= 0; i--) {
+                Settling s = o.settling.get(i);
+                s.age += dt;
+                // the world shows a block some frames after it has it: till then the body stays
+                if (!mc.level.getBlockState(new BlockPos(s.lies.x(), s.lies.y(), s.lies.z())).isAir()) s.there += dt;
+                if (s.age > SETTLES && s.there > SETTLES || s.age > WAITS) o.settling.remove(i);
+            }
+        }
+    }
+
+    void tick() {}
+
+    // ---- the picture ----
+
+    private static PieceMesh mesh(Shown s, int[] block, int[] lx, int[] ly, int[] lz, float cx, float cy, float cz) {
+        BlockState[] states = new BlockState[block.length];
+        BlockPos[] stood = new BlockPos[block.length];
+        for (int i = 0; i < block.length; i++) {
+            states[i] = Block.stateById(s.state[block[i]]);
+            stood[i] = new BlockPos(s.fromX[block[i]], s.fromY[block[i]], s.fromZ[block[i]]);
+        }
+        return new PieceMesh(states, stood, lx, ly, lz, cx, cy, cz);
+    }
+
+    void draw(Vec3 eye, Frustum view) {
+        if (all.isEmpty()) return;
+        long t = System.nanoTime();
+        var mc = Minecraft.getInstance();
+        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        faces = pieces = 0;
+        Matrix3f turn = new Matrix3f();
+        Quaternionf q = new Quaternionf();
+        Vector3f at = new Vector3f();
+        int now = mc.levelRenderer.getTicks();
+        java.util.Set<RenderType> used = new java.util.LinkedHashSet<>();
+        for (One o : all.values()) {
+            Shown s = o.shown;
+            for (Shown.Part p : s.parts.values()) {
+                p.at(at);
+                double x = s.x0 + at.x, y = s.y0 + at.y, z = s.z0 + at.z;
+                float r = p.radius + 1;
+                if (!view.isVisible(new AABB(x - r, y - r, z - r, x + r, y + r, z + r))) continue;
+                PieceMesh m = o.meshes.get(p.id);
+                if (m == null) o.meshes.put(p.id, m = mesh(s, p.block, p.lx, p.ly, p.lz, p.cx, p.cy, p.cz));
+                if (m.lit < 0 || now - m.lit > 3) {
+                    m.lit = now + (p.id & 1);
+                    Vector3f c = new Vector3f();
+                    for (int k = 0; k < p.block.length; k++) {
+                        p.centre(k, c);
+                        m.light[k] = light(mc.level, s.x0 + c.x, s.y0 + c.y, s.z0 + c.z);
+                    }
+                }
+                put(buffers, used, m, turn.set(p.turn(q)), (float) (x - eye.x), (float) (y - eye.y), (float) (z - eye.z));
+                pieces++;
+            }
+            for (Settling l : o.settling) {
+                float k = Math.min(1, l.age / SETTLES);
+                k = k * k * (3 - 2 * k);
+                Vector3f from = l.lies.from();
+                double x = from.x + (l.lies.x() - s.x0 + .5f - from.x) * k + s.x0, y = from.y + (l.lies.y() - s.y0 + .5f - from.y) * k + s.y0, z = from.z + (l.lies.z() - s.z0 + .5f - from.z) * k + s.z0;
+                if (!view.isVisible(new AABB(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1))) continue;
+                if (l.mesh.lit < 0) {
+                    l.mesh.lit = now;
+                    l.mesh.light[0] = light(mc.level, x, y, z);
+                }
+                put(buffers, used, l.mesh, turn.set(q.set(l.lies.turn()).slerp(l.end, k)), (float) (x - eye.x), (float) (y - eye.y), (float) (z - eye.z));
+            }
+        }
+        for (RenderType type : used) buffers.endBatch(type);
+        drawNs = System.nanoTime() - t;
+    }
+
+    /** Light of the place; inside a block that stands, of the one above it. */
+    private static int light(ClientLevel level, double x, double y, double z) {
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos(x, y, z);
+        for (int up = 0; up < 3 && level.getBlockState(p).isSolidRender(level, p); up++) p.move(0, 1, 0);
+        return LevelRenderer.getLightColor(level, p);
+    }
+
+    private void put(MultiBufferSource buffers, java.util.Set<RenderType> used, PieceMesh m, Matrix3f t, float x, float y, float z) {
+        for (PieceMesh.Layer l : m.layers) {
+            used.add(l.type());
+            VertexConsumer out = buffers.getBuffer(l.type());
+            float[] c = l.corners(), n = l.normals();
+            for (int f = 0; f < l.block().length; f++) {
+                float ax = n[f * 3], ay = n[f * 3 + 1], az = n[f * 3 + 2];
+                float nx = t.m00 * ax + t.m10 * ay + t.m20 * az, ny = t.m01 * ax + t.m11 * ay + t.m21 * az, nz = t.m02 * ax + t.m12 * ay + t.m22 * az;
+                int o = f * PieceMesh.Layer.FACE;
+                // faces turned away are half of all: they are not sent
+                float mx = c[o] + c[o + 16], my = c[o + 1] + c[o + 17], mz = c[o + 2] + c[o + 18];
+                float wx = (t.m00 * mx + t.m10 * my + t.m20 * mz) / 2 + x, wy = (t.m01 * mx + t.m11 * my + t.m21 * mz) / 2 + y, wz = (t.m02 * mx + t.m12 * my + t.m22 * mz) / 2 + z;
+                if (nx * wx + ny * wy + nz * wz > 0 && l.type() == RenderType.solid()) continue;
+                // the game's shades of a block's sides, for any turn
+                float shade = l.shade()[f] ? nx * nx * .6f + nz * nz * .8f + ny * ny * (ny > 0 ? 1 : .5f) : 1;
+                int light = m.light[l.block()[f]];
+                for (int k = 0; k < 4; k++, o += PieceMesh.Layer.CORNER) {
+                    float px = c[o], py = c[o + 1], pz = c[o + 2];
+                    out.addVertex(t.m00 * px + t.m10 * py + t.m20 * pz + x, t.m01 * px + t.m11 * py + t.m21 * pz + y, t.m02 * px + t.m12 * py + t.m22 * pz + z)
+                            .setColor(c[o + 5] * shade, c[o + 6] * shade, c[o + 7] * shade, 1).setUv(c[o + 3], c[o + 4]).setLight(light).setNormal(nx, ny, nz);
+                }
+                faces++;
+            }
+        }
+    }
+
+    /** The nearest turn in which a cube fits the grid. */
+    private static Quaternionf square(Quaternionf q) {
+        Vector3f x = q.transform(new Vector3f(1, 0, 0)), y = q.transform(new Vector3f(0, 1, 0));
+        float ax = Math.abs(x.x), ay = Math.abs(x.y), az = Math.abs(x.z);
+        if (ax >= ay && ax >= az) {
+            x.set(Math.signum(x.x), 0, 0);
+            y.x = 0;
+        } else if (ay >= az) {
+            x.set(0, Math.signum(x.y), 0);
+            y.y = 0;
+        } else {
+            x.set(0, 0, Math.signum(x.z));
+            y.z = 0;
+        }
+        ax = Math.abs(y.x);
+        ay = Math.abs(y.y);
+        az = Math.abs(y.z);
+        if (ax >= ay && ax >= az) y.set(Math.signum(y.x), 0, 0);
+        else if (ay >= az) y.set(0, Math.signum(y.y), 0);
+        else y.set(0, 0, Math.signum(y.z));
+        return new Quaternionf().setFromNormalized(new Matrix3f(x, y, new Vector3f(x).cross(y)));
+    }
+}

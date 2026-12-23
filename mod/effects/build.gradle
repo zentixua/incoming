@@ -94,7 +94,10 @@ neoForge {
         partsClient {
             client()
             sourceSet = sourceSets.lab
-            gameDirectory = project.file('run/client')
+            gameDirectory = project.file(System.getenv('LAB_DIR') ?: 'run/client')
+            // a clip of a scene of the lab (lab/Film.java): LAB_FILM=flats xvfb-run ./gradlew runPartsClient
+            systemProperty 'lab.film', System.getenv('LAB_FILM') ?: ''
+            programArguments.addAll '--width', '1280', '--height', '720'
         }
         configureEach { logLevel = org.slf4j.event.Level.INFO }
     }

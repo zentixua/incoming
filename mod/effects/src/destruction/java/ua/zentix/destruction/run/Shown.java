@@ -17,6 +17,8 @@ public final class Shown {
         /** Numbers of its blocks and their places in the lattice. */
         public final int[] block, lx, ly, lz;
         public final float cx, cy, cz;
+        /** How far its furthest block is from the centre. */
+        public final float radius;
         final Flight flight = new Flight();
         /** What is left of the last correction: fades within a tenth of a second or so, so nothing jumps. */
         final Vector3f off = new Vector3f();
@@ -31,6 +33,9 @@ public final class Shown {
             this.cx = cx;
             this.cy = cy;
             this.cz = cz;
+            float far = 0;
+            for (int k = 0; k < block.length; k++) far = Math.max(far, Vector3f.distanceSquared(lx[k], ly[k], lz[k], cx, cy, cz));
+            radius = (float) Math.sqrt(far);
         }
 
         /** Centre of mass, from the event's origin. */
