@@ -73,6 +73,7 @@ public final class Destruction {
     public static Event open(ServerLevel level, BlockPos at, Cause cause) {
         if (!cause.may().breaks()) return NOTHING;
         Wreck w = DestructionMod.falls().at(level, at, cause);
+        w.stays = true;
         w.open();
         return new Event() {
             private boolean closed;
@@ -134,7 +135,8 @@ public final class Destruction {
 
     /** Heat or water took strength from a block: {@code left} is the share of what it had whole; 0: it goes. */
     public static void weakened(ServerLevel level, BlockPos at, float left, Cause cause) {
-        if (cause.may().breaks()) DestructionMod.falls().at(level, at, cause).weakened(at.getX(), at.getY(), at.getZ(), left);
+        // grass, a crown, a torch: nothing stood on it
+        if (cause.may().breaks() && Materials.of(level.getBlockState(at)).solid()) DestructionMod.falls().at(level, at, cause).weakened(at.getX(), at.getY(), at.getZ(), left);
     }
 
     /** Whether anything falls, or just fell, because of an event within this many blocks of a place. */

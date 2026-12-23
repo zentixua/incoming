@@ -1,6 +1,7 @@
 package ua.zentix.incoming.nuclear.world;
 
 import it.unimi.dsi.fastutil.HashCommon;
+import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
@@ -585,14 +586,19 @@ public final class RuinPlan {
     }
 
     /**
-     * Fire between the flash and the wave still matches the plan: a flammable block now fire or air burned, an air cell now
+     * Fire between the flash and the wave still matches the plan: a block fire consumes, now fire or air, burned, an air cell now
      * fire caught. A block burns away in tens of seconds, while a real building does not burn through in the
      * seconds to a minute before the blast wave; the wave overwrites these cells anyway. Without this, the fires the flash
      * lights near a player kept turning ready plans stale and their ruins came up to 2 s after the wave (1 Mt).
      */
     static BlockState unburnt(BlockState live, BlockState old) {
+        return unburnt(live, old, Fires::consumes);
+    }
+
+    /** The same by another answer to what fire consumes. */
+    static BlockState unburnt(BlockState live, BlockState old, java.util.function.Predicate<BlockState> consumes) {
         if (live == old) return live;
-        if (fire(live) ? old.isAir() || flammable(old) : live.isAir() && flammable(old)) return old;
+        if (fire(live) ? old.isAir() || consumes.test(old) : live.isAir() && consumes.test(old)) return old;
         return live;
     }
 
@@ -605,10 +611,6 @@ public final class RuinPlan {
         if (!e.isCanceled() && e.getLevel() instanceof net.minecraft.server.level.ServerLevel level) {
             level.getChunkAt(e.getPos()).setData(ua.zentix.incoming.registry.ModAttachments.PLAYER_BROKE, true);
         }
-    }
-
-    private static boolean flammable(BlockState s) {
-        return s.isFlammable(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO, net.minecraft.core.Direction.UP);
     }
 
     private static boolean fire(BlockState s) {
@@ -763,15 +765,18 @@ public final class RuinPlan {
         for (int column = 0; column < 256; column++) motion[column] = (short) (chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, column & 15, column >> 4) + 1);
         // biome before blocks: Distant Horizons LOD reads chunk with biome after position writes
         boolean recoloured = biomes != null && ScorchedBiomes.write(level, chunk, biomes);
+        Int2IntOpenHashMap standing = null;
         if (cells.length > 0 || outside != null || fluidTicks.length > 0 || flash != null) {
             // blocks outside plan positions checked before writes: afterward chunk different. Flash layer makes chunk differ
             // from pre-flash plan snapshot, so rescan plan columns from chunk
-            write(level, chunk, t, flash == null && cells.length > 0 && sameBlocks(chunk));
+            standing = standing(level, chunk, budget);
+            write(level, chunk, t, flash == null && cells.length > 0 && standing == null && sameBlocks(chunk), standing);
         } else if (recoloured) {
             DhUpdates.mark(level, chunk.getPos(), level.getGameTime());
         }
         NukeFires.wave(level, chunk, d);
         light(level, chunk, d, budget);
+        if (standing != null) unlit(level, chunk, standing);
         if (ctx != null) ctx.applied(chunk, this, motion);
         // flash scorch with ruins (layer already applied: replace with surviving scorch); old flash traces
         // on changed blocks removed
@@ -795,14 +800,60 @@ public final class RuinPlan {
         if (!current(chunk, (RuinPlan) null)) return -1;
         boolean shotCurrent = ctx.beforeFlash(level, chunk);
         boolean recoloured = biomes != null && ScorchedBiomes.write(level, chunk, biomes);
+        Int2IntOpenHashMap standing = standing(level, chunk, budget);
         if (cells.length > 0) {
-            write(level, chunk, t, sameBlocks(chunk));
+            write(level, chunk, t, standing == null && sameBlocks(chunk), standing);
         } else if (recoloured) {
             DhUpdates.mark(level, chunk.getPos(), level.getGameTime());
         }
         ctx.flashed(chunk, this, shotCurrent);
         ua.zentix.incoming.nuclear.flash.FlashSync.chars(level, chunk, d, flash());
-        return light(level, chunk, d, budget);
+        int lit = light(level, chunk, d, budget);
+        if (standing != null) unlit(level, chunk, standing);
+        return lit;
+    }
+
+    /**
+     * Plants the light sets burning now, or that burn since the flash: the plan holds them burnt, and the write leaves them to the
+     * fire. Where nothing will be lit (the rule, the cap on fires, a strike long past, a copy for distant terrain) they are written
+     * burnt like all the others. Index of the plant's position in {@link #cells} to the key of the place that burns: the top of a
+     * tall plant goes with its foot. Null: none.
+     */
+    @Nullable
+    private Int2IntOpenHashMap standing(ServerLevel level, LevelChunk chunk, ColumnScar.Budget budget) {
+        if (fires.length == 0 || cells.length == 0 || !budget.ignites || !IncomingConfig.SERVER.nukeFires.get()) return null;
+        Int2IntOpenHashMap at = new Int2IntOpenHashMap();
+        int most = IncomingConfig.SERVER.nukeMaxFires.get(), count = budget.fires;
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int c : fires) {
+            if (count >= most) break;
+            int foot = c & KEY_MASK;
+            if (!Fires.burns(level, at(m, c, chunk.getPos().getMinBlockX(), chunk.getPos().getMinBlockZ(), chunk.getMinBuildHeight())) && (c & BLOWN) == 0) count++;
+            for (int key = foot, k; (k = find(key)) >= 0 && burntPlant(k); key = above(key)) at.put(k, foot);
+        }
+        return at.isEmpty() ? null : at;
+    }
+
+    /** A plant the plan holds burnt: nothing but its remains is written in its place. */
+    private boolean burntPlant(int k) {
+        BlockState to = states[(cells[k] >>> STATE_SHIFT) & STATE_MASK];
+        return (cells[k] & SLOW) == 0 && (to.isAir() || to.is(Blocks.DEAD_BUSH)) && Blast.SERVER.get(olds[k]).is(Blast.Props.PLANT);
+    }
+
+    /** Key of the position above ({@link #KEY_MASK}). */
+    private static int above(int key) {
+        return (key >> 8 & 15) < 15 ? key + (1 << 8) : key - (15 << 8) + (1 << SECTION_SHIFT);
+    }
+
+    /** Those of the {@link #standing} plants that did not catch after all (a claim, rain-soaked, not fuel): burnt like the others. */
+    private void unlit(ServerLevel level, LevelChunk chunk, Int2IntOpenHashMap standing) {
+        int x0 = chunk.getPos().getMinBlockX(), z0 = chunk.getPos().getMinBlockZ(), minY = chunk.getMinBuildHeight();
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (var e : standing.int2IntEntrySet()) {
+            if (Fires.burns(level, at(m, e.getIntValue(), x0, z0, minY))) continue;
+            int c = cells[e.getIntKey()];
+            level.setBlock(at(m, c, x0, z0, minY).immutable(), states[(c >>> STATE_SHIFT) & STATE_MASK], Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        }
     }
 
     /** What the light sets burning, on the blocks as they are written now; what the wave leaves of it counts for the detonation. */
@@ -824,16 +875,17 @@ public final class RuinPlan {
     }
 
     /**
-     * @param untouched chunk blocks same as plan snapshot ({@link #sameBlocks})
+     * @param untouched chunk blocks same as plan snapshot ({@link #sameBlocks}) and all of the plan is written
+     * @param standing  positions left as they are ({@link #standing})
      */
-    private void write(ServerLevel level, LevelChunk chunk, long t, boolean untouched) {
+    private void write(ServerLevel level, LevelChunk chunk, long t, boolean untouched, @Nullable Int2IntOpenHashMap standing) {
         PHASES[0] += System.nanoTime() - t;
         t = System.nanoTime();
         // One write in phases, each loop its own small method (Write), so a deoptimisation on a branch first taken at the
         // front (a city chunk after field chunks) costs C2 a small recompile: a single write method compiles to 100-135 kB
         // and recompiles on each such branch (1 Mt over a city at 3 km: six recompiles, 3.85 CPU-s in the 4 s of the
         // front, on cores the client's render thread waits for). RuinWriteShapeTest holds the phase sizes.
-        Write w = new Write(level, chunk);
+        Write w = new Write(level, chunk, standing);
         w.cells();
         if (w.was != null) w.sable();
         w.sectionStatus();
@@ -882,6 +934,8 @@ public final class RuinPlan {
         // Sable sees state immediately before write (over layer, not plan's pre-flash world)
         @Nullable
         final BlockState[] was;
+        @Nullable
+        final Int2IntOpenHashMap standing;
         ChunkHolder holder;
         List<ServerPlayer> players = List.of();
         boolean watched, ticking, whole, sections;
@@ -889,7 +943,8 @@ public final class RuinPlan {
         BlockState slowBlock;
         long slowBlockNanos;
 
-        Write(ServerLevel level, LevelChunk chunk) {
+        Write(ServerLevel level, LevelChunk chunk, @Nullable Int2IntOpenHashMap standing) {
+            this.standing = standing;
             this.level = level;
             this.chunk = chunk;
             pos = chunk.getPos();
@@ -906,7 +961,7 @@ public final class RuinPlan {
         void cells() {
             for (int k = 0; k < cells.length; k++) {
                 int c = cells[k];
-                if ((c & SLOW) != 0) continue;
+                if ((c & SLOW) != 0 || standing != null && standing.containsKey(k)) continue;
                 int i = section(c);
                 LevelChunkSection s = now[i];
                 BlockState state = states[(c >>> STATE_SHIFT) & STATE_MASK];

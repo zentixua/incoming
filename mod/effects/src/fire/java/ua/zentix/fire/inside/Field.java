@@ -153,7 +153,8 @@ public final class Field implements Place, Fire.Told {
         for (Cell c : List.copyOf(in.getData(Burnt.TYPE).cells.values())) {
             BlockPos at = new BlockPos(c.x, c.y, c.z);
             if (!c.stuff.fits(Stuffs.of(in.getBlockState(at)))) {
-                fire.take(c.x, c.y, c.z);
+                // one that burnt through is the law's no more, only on its way out of the world
+                if (fire.take(c.x, c.y, c.z) == null) forgotten(c);
                 gone.remove(at.asLong());
             } else if (c.stage() == Cell.Stage.BURNS && !stays.test(at)) {
                 fire.out(c.x, c.y, c.z);
@@ -164,6 +165,11 @@ public final class Field implements Place, Fire.Told {
 
     public static boolean touched(LevelChunk in) {
         return in.hasData(Burnt.TYPE);
+    }
+
+    public static boolean consumes(BlockState block) {
+        Stuff s = Stuffs.of(block);
+        return s.fuel() || s == Stuff.GLASS;
     }
 
     public void douse(BlockPos at, double radius, double water) {

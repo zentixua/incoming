@@ -204,7 +204,7 @@ public final class RuinGameTests {
                         air++;
                         continue;
                     }
-                    if (y >= 4) {
+                    if (y >= NuclearGameTests.HEAP) {
                         standing++;
                         if (st.is(Blocks.CYAN_CONCRETE)) core++;
                     }
@@ -213,7 +213,7 @@ public final class RuinGameTests {
                 }
             }
         }
-        h.assertTrue(standing * 20 <= built, "tower 21×21 stands: above the rubble " + standing + " blocks of " + built + ", of which the kernels " + core
+        h.assertTrue(standing * 20 <= built, "tower 21×21 stands: above the rubble " + standing + " blocks of " + built + ", of which the kernels " + core + "; " + NuclearGameTests.profile(h, c)
                 + " (at the base of the core " + psi(d, h, c.above(1)) + ")");
         h.succeed();
     }

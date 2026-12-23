@@ -5,6 +5,7 @@ import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Cause;
@@ -40,6 +41,11 @@ public final class Fires {
     /** Whether fire has touched blocks of the chunk: some may have burnt away. */
     public static boolean touched(LevelChunk chunk) {
         return Field.touched(chunk);
+    }
+
+    /** Whether a fire can take the block out of the world: it burns through or bursts. */
+    public static boolean consumes(BlockState block) {
+        return Field.consumes(block);
     }
 
     /** Client: every place it sees burn, by {@link BlockPos#asLong}. Main thread. */

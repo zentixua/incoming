@@ -220,7 +220,7 @@ public final class Break {
             Stuff c = cells.at(cx, cy, cz);
             if (c.form() == Form.FIRM) return k;
             // what is built stands in the ground, however soft it is
-            if (c.natural() && !s.natural()) return k;
+            if (c.natural() && !s.natural() && (cells.at(cx - nx, cy - ny, cz - nz).solid() || cells.at(cx + nx, cy + ny, cz + nz).solid())) return k;
             if (!c.plate() || c.bend() * c.thickness() * c.thickness() < own * .1) return -k;
             if (cells.at(cx - nx, cy - ny, cz - nz).plate() || cells.at(cx + nx * layers, cy + ny * layers, cz + nz * layers).plate()) return k;
         }

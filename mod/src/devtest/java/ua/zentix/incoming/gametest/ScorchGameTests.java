@@ -25,6 +25,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.fire.Fires;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.ThermalModel;
 import ua.zentix.incoming.nuclear.model.Yield;
@@ -534,7 +535,8 @@ public final class ScorchGameTests {
      */
     @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_firetick_off", skyAccess = true)
     public static void flashLightsNoFireWithoutFireTick(GameTestHelper h) {
-        int[] got = flashFires(h, false);
+        int[] got = flashFires(h, false, 20_000);
+        h.assertTrue(got[2] == 0, "with doFireTick off " + got[2] + " plants stand green on scorched ground");
         h.assertTrue(got[0] == 0, "with doFireTick off the flash lit " + got[0] + " fires (they would never go out)");
         h.assertTrue(got[1] > 0, "with doFireTick off the flash scorched no ground: the layer did not run");
         h.succeed();
@@ -543,22 +545,34 @@ public final class ScorchGameTests {
     /** The same flash with {@code doFireTick} on lights its fires as before ({@link #flashLightsNoFireWithoutFireTick}). */
     @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_firetick_on", skyAccess = true)
     public static void flashLightsFireWithFireTick(GameTestHelper h) {
-        int[] got = flashFires(h, true);
+        int[] got = flashFires(h, true, 20_000);
         h.assertTrue(got[0] > 0, "with doFireTick on the flash lit no fire");
+        h.assertTrue(got[2] == 0, got[2] + " plants on scorched ground neither burn nor are burnt");
+        h.succeed();
+    }
+
+    /** Where the cap on fires is used up, dry plants are burnt all the same: none stands green on scorched ground. */
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_cap", skyAccess = true)
+    public static void plantsBurnBeyondTheCapOnFires(GameTestHelper h) {
+        int[] got = flashFires(h, true, 20);
+        h.assertTrue(got[0] > 0 && got[0] < 1000, "a cap of 20 fires, and " + got[0] + " burn");
+        h.assertTrue(got[2] == 0, "beyond the cap on fires " + got[2] + " plants stand green on scorched ground");
         h.succeed();
     }
 
     /**
      * Flash layer over 3 × 3 chunks with {@code doFireTick} = {@code tick}, the strikes' fire choice as in the game (not the
      * GameTest server's frozen-fire override): the detonation takes the rule as {@code NuclearWarhead} does, the layer the
-     * detonation's own fire counter ({@code ScarQueue.budget}); free lane. Returns fires right after the layer and scorched
-     * ground cells.
+     * detonation's own fire counter ({@code ScarQueue.budget}); free lane. At most {@code most} fires. Returns fires right after the layer, scorched
+     * ground cells, and plants on them that neither burn nor are burnt.
      */
-    private static int[] flashFires(GameTestHelper h, boolean tick) {
+    private static int[] flashFires(GameTestHelper h, boolean tick, int most) {
         ServerLevel level = h.getLevel();
         net.minecraft.world.level.GameRules.BooleanValue rule = level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOFIRETICK);
         boolean was = rule.get();
         rule.set(tick, level.getServer());
+        int cap = IncomingConfig.SERVER.nukeMaxFires.get();
+        IncomingConfig.SERVER.nukeMaxFires.set(most);
         ua.zentix.incoming.strike.StrikeRules.lightFrozenFireForTest(false);
         fillBiome(h, 0, 63, DRY_MEADOW);
         plants(h);
@@ -591,17 +605,22 @@ public final class ScorchGameTests {
                 RuinWorkers.awaitForTest(RuinWorkers.Priority.NEAR, 60_000);
             }
             h.assertTrue(flash.appliedChunks() == keys.length, "the layer reached " + flash.appliedChunks() + " of " + keys.length + " chunks");
-            int lit = 0, scorched = 0;
+            int lit = 0, scorched = 0, green = 0;
             for (LevelChunk c : inside) {
                 lit += fires(h, c, 4);
                 scorched += surface(h, c)[0];
+                for (BlockPos p : BlockPos.betweenClosed(c.getPos().getMinBlockX(), ground + 1, c.getPos().getMinBlockZ(), c.getPos().getMaxBlockX(), ground + 1, c.getPos().getMaxBlockZ())) {
+                    BlockState st = level.getBlockState(p);
+                    if ((st.is(Blocks.SHORT_GRASS) || st.is(Blocks.TALL_GRASS)) && !ua.zentix.fire.Fires.burns(level, p)) green++;
+                }
             }
-            Incoming.LOG.info("Flash with doFireTick {}: {} fires, {} scorched cells", tick, lit, scorched);
-            return new int[]{lit, scorched};
+            Incoming.LOG.info("Flash with doFireTick {}: {} fires, {} scorched cells, {} plants untouched", tick, lit, scorched, green);
+            return new int[]{lit, scorched, green};
         } finally {
             ScarQueue.seenForTest(null);
             for (LevelChunk c : inside) Burning.out(level, c);
             rule.set(was, level.getServer());
+            IncomingConfig.SERVER.nukeMaxFires.set(cap);
             ua.zentix.incoming.strike.StrikeRules.lightFrozenFireForTest(true);
         }
     }

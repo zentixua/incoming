@@ -678,7 +678,7 @@ record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees
         /**
          * Toppling: full-cube row from blast-facing face along axis away from epicenter (no thicker than {@link #MAX_TOPPLE}, sky
          * both sides) and height {@code H} above position: the entire row breaks when {@code H/t ≥} {@link #SLENDER} and the wind
-         * bends it off ({@link WaveLoad#bendsOff}) or it is too tall to stand once nothing braces it ({@link WaveLoad#standsAlone}). The strength law sees a plate up to {@link #THICK} deep between its
+         * bends it off ({@link WaveLoad#bendsOff}) or it is too tall to stand now that what braced it is gone ({@link WaveLoad#standsAlone}). The strength law sees a plate up to {@link #THICK} deep between its
          * supports; a tower or a free wall as tall as it stands is this.
          */
         void topple(int wx, int y, int wz, Props p, WaveLoad load, double ex, double ez, int height, IntArrayList out, boolean first) {
@@ -714,7 +714,10 @@ record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees
                 strong += s.bend() * s.thickness();
             }
             double weak = 0.85 + 0.3 * RuinPlanner.hash(w.x0 + wx, y, w.z0 + wz, 23);
-            if (!load.bendsOff(height * Math.sqrt(cos), strong * thick / 6 * weak) && height < WaveLoad.standsAlone(thick) * weak) return;
+            double stands = WaveLoad.standsAlone(thick) * weak;
+            boolean bends = load.bendsOff(height * Math.sqrt(cos), strong * thick / 6 * weak);
+            // what stood as tall before the wave stands on: only what lost its brace is too tall
+            if (!bends && (height < stands || stoodFree(wx, y, wz, fx, fz, bx, bz, height) >= stands)) return;
             for (int i = 0; i < run; i++) {
                 int ax = alongX ? wx + step * i : wx, az = alongX ? wz : wz + step * i;
                 if (w.has(ax, az)) take(ax, y, az, out);
@@ -735,6 +738,24 @@ record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees
                 k++;
             }
             return k;
+        }
+
+        /** Of its free height, how much was free before the wave took anything beside it: up to the first thing gone that held it. */
+        int stoodFree(int wx, int y, int wz, int fx, int fz, int bx, int bz, int height) {
+            int sx = Integer.signum(bz - fz), sz = Integer.signum(bx - fx), dx = Integer.signum(bx - fx), dz = Integer.signum(bz - fz);
+            for (int k = 0; k <= height; k++) {
+                int yy = y + k;
+                if (held(fx, yy, fz) || held(bx, yy, bz) || held(wx + sx, yy, wz + sz) || held(wx - sx, yy, wz - sz)) return k;
+                // a floor behind that hangs on the column now: something carried its far end
+                if (w.air(bx, yy, bz)) continue;
+                for (int j = 1; j <= SEEN && !w.air(bx + dx * j, yy, bz + dz * j); j++) if (held(bx + dx * j, yy, bz + dz * j)) return k;
+            }
+            return height;
+        }
+
+        /** Something that could hold its neighbour stood here, and the wave took it. */
+        private boolean held(int wx, int y, int wz) {
+            return isGone(wx, y, wz) && w.props(wx, y, wz).bearing();
         }
 
         /** Whether the floor from here on away from the column ends at anything but the open air. */

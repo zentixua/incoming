@@ -86,7 +86,7 @@ public final class LightInvariantGameTests {
             if (path.equals("crater_falls")) put(level, made, lamp.offset(1, -1, 0), Blocks.STONE.defaultBlockState());
         }
         LevelChunk chunk = level.getChunk(center.x, center.z);
-        Detonation d = new Detonation(100000, new Vec3(center.getMinBlockX() - 40, 101, center.getMinBlockZ() + 7),
+        Detonation d = new Detonation(100000, new Vec3(center.getMinBlockX() - 12, 101, center.getMinBlockZ() + 7),
                 99, 15, true, level.getGameTime(), 0, 0, 20000, 42, 0.03f, false, 1);
         CompletableFuture<?>[] fence = {fence(level, center, 2)};
         RuinPlan[] plan = {null};

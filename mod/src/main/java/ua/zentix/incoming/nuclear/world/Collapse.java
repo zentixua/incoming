@@ -372,47 +372,68 @@ final class Collapse {
     private static final int SLENDER = 3;
 
     /**
-     * A tower's core or a pier whose floors and walls have fallen: with nothing beside it, taller than masonry of its
+     * A tower's core or a pier whose floors and walls have fallen: with nothing beside it or on it, taller than masonry of its
      * thickness stands ({@link ua.zentix.incoming.nuclear.model.WaveLoad#standsAlone}), it buckles and falls whole from
-     * where it became free.
+     * where it became free. What stood so before the wave stands on, and so does a pillar with something on its top.
      */
     private void alone() {
+        Slender at = new Slender();
         for (int wz = LO - C; wz < HI + C; wz++) {
             for (int wx = LO - C; wx < HI + C; wx++) {
-                int foot = 0, free = 0;
+                // free: height without a neighbour now; was: the longest part of it that had none before
+                int foot = 0, free = 0, bare = 0, was = 0;
                 double thick = Double.MAX_VALUE;
                 for (int y = Math.max(yb, surface + 1); y <= yt + 1; y++) {
-                    double t = y <= yt && standing(wx, y, wz) ? slender(wx, y, wz) : 0;
-                    if (t > 0) {
+                    if (y <= yt && standing(wx, y, wz) && slender(wx, y, wz, at)) {
                         if (free++ == 0) foot = y;
-                        thick = Math.min(thick, t);
+                        thick = Math.min(thick, at.thick);
+                        bare = at.lost ? 0 : bare + 1;
+                        was = Math.max(was, bare);
                         continue;
                     }
-                    if (free > 0 && free > ua.zentix.incoming.nuclear.model.WaveLoad.standsAlone(thick)) {
+                    double stands = free == 0 ? 0 : ua.zentix.incoming.nuclear.model.WaveLoad.standsAlone(thick);
+                    if (free > stands && was <= stands && !standing(wx, y, wz)) {
                         for (int k = foot; k < y; k++) if (!props(wx, k, wz).fixed()) set(gone, idx(wx, k, wz));
                     }
-                    free = 0;
+                    free = bare = was = 0;
                     thick = Double.MAX_VALUE;
                 }
             }
         }
     }
 
-    /** Thickness, m, of the narrow thing the block is part of; 0: it is wide on some side, or natural mass. */
-    private double slender(int wx, int y, int wz) {
-        double thin = Double.MAX_VALUE;
+    /** The narrow thing a block is part of ({@link #slender}). */
+    private static final class Slender {
+        /** Its thickness, m. */
+        double thick;
+        /** Something that stood against it at this height is gone. */
+        boolean lost;
+    }
+
+    /** Whether the block is part of a narrow thing, and of what; wide on some side, or natural mass: no. */
+    private boolean slender(int wx, int y, int wz, Slender to) {
+        int[] ends = new int[4];
+        to.thick = Double.MAX_VALUE;
+        to.lost = false;
         for (int axis = 0; axis < 2; axis++) {
             int dx = 1 - axis, n = 1;
             double t = props(wx, y, wz).stuff().thickness();
             for (int side = -1; side <= 1; side += 2) {
-                for (int k = 1; standing(wx + dx * side * k, y, wz + axis * side * k); k++) {
-                    if (++n > SLENDER) return 0;
+                int k = 1;
+                for (; standing(wx + dx * side * k, y, wz + axis * side * k); k++) {
+                    if (++n > SLENDER) return false;
                     t += props(wx + dx * side * k, y, wz + axis * side * k).stuff().thickness();
                 }
+                ends[axis * 2 + (side + 1) / 2] = k;
             }
-            thin = Math.min(thin, t);
+            to.thick = Math.min(to.thick, t);
         }
-        return thin;
+        for (int z = wz - ends[2]; z <= wz + ends[3]; z++) {
+            for (int x = wx - ends[0]; x <= wx + ends[1]; x++) {
+                if (isGone(x, y, z) && props(x, y, z).bearing() && !felled(idx(x, y, z))) to.lost = true;
+            }
+        }
+        return true;
     }
 
     /** Non-ground load-bearing block unsupported within {@link #C} before/after strike, not yet falling. */

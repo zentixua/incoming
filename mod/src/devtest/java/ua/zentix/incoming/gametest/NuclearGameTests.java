@@ -404,7 +404,7 @@ public final class NuclearGameTests {
     }
 
     /** For the message: what is in the tower in 10 blocks - the core and everything else. */
-    private static String profile(GameTestHelper h, BlockPos c) {
+    static String profile(GameTestHelper h, BlockPos c) {
         StringBuilder out = new StringBuilder("stands at the waist (core/rest):");
         for (int y0 = 0; y0 < TOWER_HEIGHT; y0 += 10) {
             int core = 0, rest = 0;
@@ -420,7 +420,7 @@ public final class NuclearGameTests {
     }
 
     /** Highest a pile of the tower's rubble lies at its foot: half its blocks as a heap of 45° (est.). */
-    private static final int HEAP = 14;
+    static final int HEAP = 14;
 
     /** From the tower there is a blockage and no more than 5% of blocks above it, nothing hangs above the void; how many blocks are above the rubble? */
     private static int towerFell(GameTestHelper h, Detonation d, BlockPos c, int built, String path) {
@@ -713,6 +713,8 @@ public final class NuclearGameTests {
             boolean window = wall && y < 8 && dx * side > 0 && (y % 4 == 1 || y % 4 == 2) && Math.floorMod(dx + dz, 3) == 1;
             h.setBlock(p, window ? Blocks.GLASS : Blocks.BRICKS);
         }
+        // a dry plant burns, bare turf only chars
+        for (int x = 0; x < 64; x++) for (int z = 0; z < 64; z++) if (h.getBlockState(new BlockPos(x, c.getY(), z)).isAir()) h.setBlock(new BlockPos(x, c.getY(), z), Blocks.SHORT_GRASS);
         BlockPos burstAt = c.offset(28 * side, 0, 0);
         h.assertTrue(burstAt.getX() >= 2 && burstAt.getX() <= 61, "explosion beyond the edge of the site: " + burstAt.toShortString());
         Detonation d = atPsi(h, burstAt, false, c.above(4), 4);
@@ -928,12 +930,41 @@ public final class NuclearGameTests {
         for (BlockPos q : rock) if (h.getBlockState(q).isAir()) h.fail("the rock is knocked out: " + q.toShortString());
         for (int dx = 1; dx < 6; dx++) {
             for (int dz = 0; dz < 6; dz++) {
-                for (int y = 5; y < 30; y++) {
+                for (int y = HEAP; y < 30; y++) {
                     BlockState st = h.getBlockState(house.offset(dx, y, dz));
                     if (!st.isAir()) h.fail("the house stands by the cliff: " + st + " in " + house.offset(dx, y, dz).toShortString());
                 }
             }
         }
+        h.succeed();
+    }
+
+    /**
+     * Half a psi takes windows and nothing else. A bare iron mast ten blocks tall and a stone roof on four thin wooden pillars, taller
+     * than such things stand by the law of a bare column, stood so before the wave: with glass broken right beside them they
+     * stand on, and the roof keeps its pillars.
+     */
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_slender", skyAccess = true)
+    public static void whatStoodSlenderStandsOnWhereOnlyWindowsBreak(GameTestHelper h) {
+        BlockPos mast = CENTER.offset(8, 0, -6), hall = CENTER.offset(8, 0, 4);
+        List<BlockPos> stands = new java.util.ArrayList<>(), glass = new java.util.ArrayList<>();
+        for (int y = 0; y < 10; y++) stands.add(mast.above(y));
+        for (BlockPos p : stands) h.setBlock(p, Blocks.IRON_BLOCK);
+        for (int dx = 0; dx < 6; dx++) {
+            for (int dz = 0; dz < 6; dz++) {
+                boolean pillar = dx % 5 == 0 && dz % 5 == 0;
+                for (int y = pillar ? 0 : 7; y < 8; y++) {
+                    stands.add(hall.offset(dx, y, dz));
+                    h.setBlock(hall.offset(dx, y, dz), y < 7 ? Blocks.OAK_PLANKS : Blocks.STONE_BRICKS);
+                }
+            }
+        }
+        for (int y = 0; y < 5; y++) for (int dz = -3; dz < 3; dz++) glass.add(CENTER.offset(5, y, dz * 2));
+        for (BlockPos p : glass) h.setBlock(p, Blocks.GLASS);
+        Detonation d = atPsi(h, CENTER.west(20), false, hall.above(4), .5);
+        scarAll(h, d, new ColumnScar.Budget(false));
+        h.assertTrue(glass.stream().anyMatch(p -> h.getBlockState(p).isAir()), "no glass broke: the wave asked nothing");
+        for (BlockPos p : stands) if (h.getBlockState(p).isAir()) h.fail("half a psi took " + p.toShortString() + " (mast at " + mast.toShortString() + ", hall at " + hall.toShortString() + ")");
         h.succeed();
     }
 
@@ -1695,6 +1726,24 @@ public final class NuclearGameTests {
         scarAll(h, d, new ColumnScar.Budget(true));
         h.assertTrue(fires(h) > 0, "a fresh explosion did not set fire - the check above does not mean anything");
         h.succeed();
+    }
+
+    /** A burning wooden house that the fire weakens falls where the world is loaded; it brings no chunk into memory. */
+    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_fires_load", skyAccess = true)
+    public static void burningLoadsNoChunks(GameTestHelper h) {
+        Burning.allow(h);
+        ServerLevel level = h.getLevel();
+        for (BlockPos p : BlockPos.betweenClosed(CENTER, CENTER.offset(4, 5, 4))) h.setBlock(p, Blocks.OAK_PLANKS);
+        BlockPos at = h.absolutePos(CENTER.offset(2, 5, 2));
+        ua.zentix.base.api.Cause cause = new ua.zentix.base.api.Cause(java.util.UUID.randomUUID(), Incoming.id("nuke"), null, null, ua.zentix.base.api.WorldRules.ALL);
+        int before = level.getChunkSource().getLoadedChunksCount();
+        ua.zentix.base.api.Consequences.of(cause).weakened(level, at, .3f, cause);
+        h.assertTrue(ua.zentix.destruction.api.Destruction.falls(level, at, 4), "no fall looks at what fire weakened");
+        h.runAfterDelay(100, () -> {
+            int now = level.getChunkSource().getLoadedChunksCount();
+            h.assertTrue(now <= before, "the burning house loaded " + (now - before) + " chunks");
+            h.succeed();
+        });
     }
 
     private static int fires(GameTestHelper h) {

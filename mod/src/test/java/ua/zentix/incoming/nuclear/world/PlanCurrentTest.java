@@ -25,27 +25,32 @@ class PlanCurrentTest {
         Bootstrap.bootStrap();
     }
 
+    /** What burns is known from data the game loads: here it is planks. */
+    private static BlockState unburnt(BlockState live, BlockState old) {
+        return RuinPlan.unburnt(live, old, s -> s.is(Blocks.OAK_PLANKS));
+    }
+
     @Test
     void burnedOrBurningFlammableBlockMatchesItsSnapshot() {
         BlockState planks = Blocks.OAK_PLANKS.defaultBlockState();
-        assertSame(planks, RuinPlan.unburnt(Blocks.AIR.defaultBlockState(), planks));
-        assertSame(planks, RuinPlan.unburnt(Blocks.FIRE.defaultBlockState(), planks));
+        assertSame(planks, unburnt(Blocks.AIR.defaultBlockState(), planks));
+        assertSame(planks, unburnt(Blocks.FIRE.defaultBlockState(), planks));
     }
 
     @Test
     void fireInAirMatchesAir() {
         BlockState air = Blocks.AIR.defaultBlockState();
-        assertSame(air, RuinPlan.unburnt(Blocks.FIRE.defaultBlockState(), air));
+        assertSame(air, unburnt(Blocks.FIRE.defaultBlockState(), air));
     }
 
     @Test
     void otherChangesStayChanges() {
         // stone does not burn: a mined or placed block makes the plan stale
         BlockState stone = Blocks.STONE.defaultBlockState(), air = Blocks.AIR.defaultBlockState();
-        assertSame(air, RuinPlan.unburnt(air, stone));
-        assertSame(Blocks.FIRE.defaultBlockState(), RuinPlan.unburnt(Blocks.FIRE.defaultBlockState(), stone));
-        assertSame(stone, RuinPlan.unburnt(stone, air));
-        assertSame(Blocks.OAK_PLANKS.defaultBlockState(), RuinPlan.unburnt(Blocks.OAK_PLANKS.defaultBlockState(), air));
+        assertSame(air, unburnt(air, stone));
+        assertSame(Blocks.FIRE.defaultBlockState(), unburnt(Blocks.FIRE.defaultBlockState(), stone));
+        assertSame(stone, unburnt(stone, air));
+        assertSame(Blocks.OAK_PLANKS.defaultBlockState(), unburnt(Blocks.OAK_PLANKS.defaultBlockState(), air));
     }
 
     @Test

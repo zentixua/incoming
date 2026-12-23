@@ -438,13 +438,12 @@ public final class RuinPlanner {
             boolean bed = s.props(lx, ground, lz).is(Blast.Props.TURF) && (s.shot.cured >> ((lz >> 2) << 2 | lx >> 2) & 1) != 0;
             boolean stripped = ground(s, noise, lx, ground, lz, x, z, q, groundPsi, blockDamage);
             double qFire = Math.min(q, lit);
-            // a dry plant that catches stands and burns by the law of fires; ignition compares exposure facing the fireball
-            // with its threshold: a slope gets no more than that
+            // a dry plant that catches stands and burns by the law of fires, if the write lights it (RuinPlan#standing): the plan
+            // holds it burnt. Ignition compares exposure facing the fireball with its threshold: a slope gets no more than that
             boolean dry = fires && !stripped && qFire >= ThermalModel.ignite(d.yieldKt()) && ground + 1 < s.maxY && s.props(lx, ground + 1, lz).is(Blast.Props.PLANT);
-            if (dry && s.props(lx, ground + 1, lz).fuel() != null) continue;
-            double chance = dry && bed ? PulseIgnition.share(qFire, PulseIgnition.Fuel.GRASS, d.yieldKt()) : 0;
+            double chance = dry && bed && s.props(lx, ground + 1, lz).fuel() == null ? PulseIgnition.share(qFire, PulseIgnition.Fuel.GRASS, d.yieldKt()) : 0;
             if (chance > 0) s.fire(x, ground + 1, z, chance, flash);
-            if (hash(x, ground + 1, z, CATCHES) >= chance) plants(s, noise, lx, ground, lz, x, z, q, stripped);
+            plants(s, noise, lx, ground, lz, x, z, q, stripped);
         }
         return heat;
     }

@@ -170,6 +170,8 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
 - No layer for ruined chunks, chunks loaded after detonation, new chunks over `PLANS_CAP` or under heap pressure, and
   chunks near Sable craft without loaded neighbours, checked before work and before write (`waitsNeighbours`). Layers
   over `TASK_AGE_LIMIT` are abandoned; a layer applied where a plan exists evicts the snapshot.
+- A plan holds every struck plant burnt; the write leaves those it lights (`RuinPlan.standing`) to the fire. So with no fire (the rule, the
+  cap, a late chunk, a copy for distant terrain) no green grass is left on scorched ground.
 - Fires (`NukeFires`): plans hold the places that catch, never fire blocks; writes light them through `Fires.light` after the blocks stand, and
   `Fires.gust` drops the fire of what the ruins replaced and blows out what does not stay. What burnt away between flash and wave does not make a
   plan stale (`RuinPlan.current`: `Fires.touched` and no block broken by a player). Only fire the wave keeps counts.
