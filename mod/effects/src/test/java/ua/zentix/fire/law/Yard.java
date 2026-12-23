@@ -3,6 +3,7 @@ package ua.zentix.fire.law;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Random;
+import java.util.function.IntPredicate;
 
 /** Blocks for a fire to burn, in a map; the ground is stone. */
 final class Yard {
@@ -11,7 +12,7 @@ final class Yard {
     final Map<Long, Stuff> blocks = new HashMap<>();
     Fire fire;
     int gone;
-    boolean spreads = true;
+    IntPredicate spread = by -> true;
 
     Yard put(int x, int y, int z, Stuff s) {
         if (s == Stuff.AIR) blocks.remove(Place.key(x, y, z));
@@ -33,7 +34,7 @@ final class Yard {
 
             @Override
             public boolean spreads(int by) {
-                return spreads;
+                return spread.test(by);
             }
         }, seed);
         return fire;

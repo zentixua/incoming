@@ -605,7 +605,15 @@ public final class Fire {
         c.ember = Math.max(0, c.ember - dt * (.007 + .004 * chance(c, 3)));
         if (c.stage == Cell.Stage.BURNT) return;
         boolean open = open(c) != 0;
-        double q = open ? in + warmth + Math.max(0, gas - .42) * 1.1 : in * .25;
+        double q = in * .25;
+        if (open) {
+            q = in + warmth;
+            Rooms.Room r = gas > .42 ? lights(c) : null;
+            if (r != null) {
+                q += (r.lights() - .42) * 1.1;
+                if (in == 0) c.by = r.by();
+            }
+        }
         c.heat = Math.max(0, c.heat + dt * (q * (1 - c.wet) * dampness(c) / c.stuff.catches - .012 * c.heat));
         c.stage = c.heat > .45 ? Cell.Stage.SMOULDERS : Cell.Stage.WHOLE;
         c.charred = Math.max(c.charred, Cell.rise(.3, 1, c.heat) * .55);
@@ -637,8 +645,25 @@ public final class Fire {
     private double gas(Cell c) {
         if (rooms.gas.isEmpty()) return 0;
         double hot = 0;
-        for (int[] s : SIDES) hot = Math.max(hot, rooms.gas.get(Place.key(c.x + s[0], c.y + s[1], c.z + s[2])));
+        for (int[] s : SIDES) {
+            Rooms.Room r = rooms.gas.get(Place.key(c.x + s[0], c.y + s[1], c.z + s[2]));
+            if (r != null) hot = Math.max(hot, r.heat());
+        }
         return hot;
+    }
+
+    /** The room at its sides whose gas lights it the soonest; null: none is hot enough by fires that may spread. */
+    private Rooms.@Nullable Room lights(Cell c) {
+        Rooms.Room most = null;
+        for (int[] s : SIDES) {
+            Rooms.Room r = rooms.gas.get(Place.key(c.x + s[0], c.y + s[1], c.z + s[2]));
+            if (r != null && r.lights() > (most == null ? .42 : most.lights())) most = r;
+        }
+        return most;
+    }
+
+    boolean spreads(int by) {
+        return told.spreads(by);
     }
 
     /** What sap leaves of the heat: dry leaves flare up, wet ones hardly catch. */

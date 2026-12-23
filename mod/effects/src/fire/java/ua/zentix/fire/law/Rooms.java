@@ -1,7 +1,7 @@
 package ua.zentix.fire.law;
 
 import it.unimi.dsi.fastutil.longs.Long2BooleanOpenHashMap;
-import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -17,9 +17,11 @@ final class Rooms {
      * @param from     height the lower edge of the smoke hangs at
      * @param top      height of the ceiling
      * @param heat     1 is a flame's
+     * @param lights   the part of the heat that may light what is up there: that of fires which spread
+     * @param by       whose flames those are
      * @param openings places its air goes out by
      */
-    record Room(double from, double top, double heat, int openings) {}
+    record Room(double from, double top, double heat, double lights, int by, int openings) {}
 
     /** Places of air looked at for one room: a hall beyond it counts as open, its smoke never comes down to a head. */
     private static final int MOST = 6000;
@@ -27,14 +29,12 @@ final class Rooms {
     private static final int OVERHEAD = 12;
 
     private final Place place;
-    /** Heat of the gas by place, only where it is hot. */
-    Long2DoubleOpenHashMap gas = new Long2DoubleOpenHashMap();
-    /** Height its lower edge hangs at, by the same places: the edge may cross a block, and a head that crouches is under it in the block it stood in. */
-    private Long2DoubleOpenHashMap edge = new Long2DoubleOpenHashMap();
+    /** The room by place, only where its gas is. */
+    Long2ObjectOpenHashMap<Room> gas = new Long2ObjectOpenHashMap<>();
     List<Room> all = List.of();
 
     // ---- the search under way ----
-    private Long2DoubleOpenHashMap found = gas, edges = edge;
+    private Long2ObjectOpenHashMap<Room> found = gas;
     private List<Room> now = List.of();
     private LongOpenHashSet seen = new LongOpenHashSet(), big = seen;
     private Long2BooleanOpenHashMap roofed = new Long2BooleanOpenHashMap();
@@ -43,10 +43,10 @@ final class Rooms {
         this.place = place;
     }
 
-    /** Heat of the smoke at a point, not in the whole block. */
+    /** Heat of the smoke at a point: its edge may cross a block, and a head that crouches is under it in the block it stood in. */
     double at(double x, double y, double z) {
-        long key = Place.key((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z));
-        return y < edge.get(key) ? 0 : gas.get(key);
+        Room r = gas.get(Place.key((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z)));
+        return r == null || y < r.from ? 0 : r.heat;
     }
 
     boolean covered(int x, int y, int z) {
@@ -81,8 +81,7 @@ final class Rooms {
     // ---- finds the rooms anew: begin, every burning cell, end ----
 
     void begin() {
-        found = new Long2DoubleOpenHashMap();
-        edges = new Long2DoubleOpenHashMap();
+        found = new Long2ObjectOpenHashMap<>();
         now = new ArrayList<>();
         seen = new LongOpenHashSet();
         big = new LongOpenHashSet();
@@ -104,7 +103,6 @@ final class Rooms {
 
     void end() {
         gas = found;
-        edge = edges;
         all = now;
         roofed = new Long2BooleanOpenHashMap();
     }
@@ -115,13 +113,13 @@ final class Rooms {
         todo.add(new int[]{x0, y0, z0});
         seen.add(Place.key(x0, y0, z0));
         int walls = 0, openings = 0, low = y0, top = y0;
-        double flames = 0;
+        Flames flames = new Flames(fire);
         boolean hall = false;
         while (!todo.isEmpty() && !hall) {
             int[] a = todo.poll();
             air.add(a);
             Cell pool = fire.at(a[0], a[1], a[2]);
-            if (pool != null) flames += pool.flames();
+            if (pool != null) flames.add(pool);
             hall = air.size() >= MOST;
             low = Math.min(low, a[1]);
             top = Math.max(top, a[1]);
@@ -131,7 +129,7 @@ final class Rooms {
                 if (s != null && (s.shuts || s == Stuff.THIN)) {
                     walls++;
                     Cell c = fire.at(x, y, z);
-                    if (c != null) flames += c.flames();
+                    if (c != null) flames.add(c);
                 } else if (s == null || !inside(x, y, z)) {
                     openings++;
                 } else if (big.contains(Place.key(x, y, z))) {
@@ -146,15 +144,36 @@ final class Rooms {
             for (int[] a : todo) big.add(Place.key(a[0], a[1], a[2]));
             return null;
         }
-        double heat = Math.min(1.2, flames / (.1 * walls + 1.5 * openings + 1));
+        double takes = .1 * walls + 1.5 * openings + 1, heat = Math.min(1.2, flames.all / takes);
         double from = top + 1 - Math.clamp(heat * 1.5, .1, .92) * (top + 1 - low);
+        Room room = new Room(from, top + 1, heat, Math.min(1.2, flames.spread / takes), flames.by, openings);
         for (int[] a : air) {
             if (a[1] + 1 <= from) continue;
-            found.put(Place.key(a[0], a[1], a[2]), heat);
-            edges.put(Place.key(a[0], a[1], a[2]), from);
+            found.put(Place.key(a[0], a[1], a[2]), room);
             for (int[] d : Fire.SIDES) fire.soot(a[0] + d[0], a[1] + d[1], a[2] + d[2], dt * .02 * heat);
         }
-        return new Room(from, top + 1, heat, openings);
+        return room;
+    }
+
+    /** What burns in a room, and of it what may spread. */
+    private static final class Flames {
+        final Fire fire;
+        double all, spread, most;
+        int by;
+
+        Flames(Fire fire) {
+            this.fire = fire;
+        }
+
+        void add(Cell c) {
+            double f = c.flames();
+            all += f;
+            if (f <= 0 || !fire.spreads(c.by)) return;
+            spread += f;
+            if (f <= most) return;
+            most = f;
+            by = c.by;
+        }
     }
 
     private static boolean gas(@Nullable Stuff s) {

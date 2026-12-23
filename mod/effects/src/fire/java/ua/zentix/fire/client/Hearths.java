@@ -63,8 +63,7 @@ final class Hearths {
         }
         if (mc.isPaused()) return;
         ticks++;
-        quenched.values().forEach(this::steam);
-        quenched.clear();
+        steam();
         if (ticks % BREATH == 0) {
             find(mc.level);
             for (Hearth h : hearths) smoke(h);
@@ -146,13 +145,23 @@ final class Hearths {
         s[4]++;
     }
 
+    /** Rain puts out all that began to burn before it at about one time: a wood gives no more pieces of steam than of smoke, and a few hisses. */
+    private void steam() {
+        if (quenched.isEmpty()) return;
+        var pieces = quenched;
+        while (pieces.size() > MOST) pieces = larger(pieces);
+        double hiss = 6. / pieces.size();
+        for (double[] s : pieces.values()) steam(s, random.nextDouble() < hiss);
+        quenched.clear();
+    }
+
     /** White, and gone soon: what water makes of a flame. */
-    private void steam(double[] s) {
+    private void steam(double[] s, boolean hiss) {
         Vec3 at = middle(s, 0);
         double r = Math.max(.6, Math.sqrt(s[4] / Math.PI));
         Amounts a = Amounts.heat(s[3] * STEAM_HEAT).plus(Amounts.matter(0, 0, 0, s[3] * STEAM));
         Scene.add(MatterSource.of(Emitter.steady(a, 0, HISS, Shape.column(0, .2, 0, 0, .8, 0, r), Dust.WATER, .5, ticks)), at, Mth.floor(at.y - r), ticks);
-        Scene.sound(SoundEvents.FIRE_EXTINGUISH, at, 24, (float) Math.min(2, .5 + .3 * s[3]), .7f + random.nextFloat() * .3f, 0);
+        if (hiss) Scene.sound(SoundEvents.FIRE_EXTINGUISH, at, 24, (float) Math.min(2, .5 + .3 * s[3]), .7f + random.nextFloat() * .3f, 0);
     }
 
     private void spark(ClientLevel level, Hearth h) {

@@ -124,12 +124,36 @@ class FireTest {
     void fireThatMayNotSpreadStaysWhereItWasLit() {
         Yard y = new Yard().house(0, 0);
         int fuel = y.fuel();
-        y.spreads = false;
+        y.spread = by -> false;
         y.start(7);
         y.spark();
         int lit = y.burning();
         y.burn(Yard.STEP, 1200);
         assertTrue(y.fuel() >= fuel - lit, fuel - y.fuel() + " blocks gone of " + lit + " lit");
+    }
+
+    /** Hot gas under a low ceiling lights a whole room at once, but not for a fire that may not spread; the blocks it lights are the fire's own. */
+    @Test
+    void gasLightsNothingForFireThatMayNotSpread() {
+        for (boolean spreads : new boolean[] {false, true}) {
+            Yard y = new Yard();
+            for (int x = 0; x < 6; x++) for (int z = 0; z < 6; z++) for (int h = 0; h < 5; h++) {
+                boolean shell = x == 0 || x == 5 || z == 0 || z == 5 || h == 0 || h == 4;
+                if (shell && !(x == 0 && z == 2 && (h == 1 || h == 2))) y.put(x, h, z, Stuff.BOARDS);
+            }
+            int fuel = y.fuel();
+            y.spread = by -> spreads || by != 5;
+            Fire f = y.start(7);
+            for (int i = 0; i < 8; i++) f.light(1 + i % 4, 0, 3 + i / 4, 5);
+            int most = 0;
+            for (double t = 0; t < 1200 && y.burning() > 0; t += Yard.STEP) {
+                f.step(Yard.STEP);
+                most = Math.max(most, y.burning());
+                for (Cell c : f.cells()) if (c.stage() == Cell.Stage.BURNS) assertEquals(5, c.by());
+            }
+            if (spreads) assertTrue(most > 60, most + " burnt at once");
+            else assertTrue(most <= 8 && y.fuel() >= fuel - 8, most + " burnt at once, " + (fuel - y.fuel()) + " blocks gone");
+        }
     }
 
     @Test
@@ -350,7 +374,7 @@ class FireTest {
         Fire f = y.start(1);
         for (int x = 5; x < 55; x += 5) for (int z = 5; z < 55; z += 5) f.light(x, 0, z, 0);
         for (double t = 0; t < 20; t += Yard.STEP) f.step(Yard.STEP);
-        for (int x = 1; x < 59; x++) for (int z = 1; z < 59; z++) assertEquals(0, f.smoke(x, 6, z));
+        for (int x = 1; x < 59; x++) for (int z = 1; z < 59; z++) assertEquals(0, f.smoke(x + .5, 6.9, z + .5));
     }
 
     /** Poured fuel burns its time on stone, whatever rains on it, lies on slabs, falls with what held it and lights the floor it lies on. */

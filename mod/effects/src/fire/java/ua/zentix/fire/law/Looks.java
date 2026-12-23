@@ -28,7 +28,7 @@ public final class Looks {
         return looks >> 7 & 3;
     }
 
-    /** Soaked: flames that end so were put out. */
+    /** Water has just put it out. */
     public static boolean wet(int looks) {
         return (looks & 1 << 9) != 0;
     }

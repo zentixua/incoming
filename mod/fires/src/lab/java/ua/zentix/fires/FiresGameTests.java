@@ -5,6 +5,7 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.gametest.framework.AfterBatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -186,9 +187,13 @@ public final class FiresGameTests {
         Fires.light(level, a, OrdinaryFire.NOBODY);
         t.startSequence().thenWaitUntil(() -> t.assertTrue(!Fires.burns(level, a), "it still burns")).thenExecute(() -> {
             boolean whole = level.getBlockState(b).is(Blocks.WHITE_WOOL) && !Fires.burns(level, b);
-            WorldFires.SPREADS.set(true);
             t.assertTrue(whole, "it went on to the next");
         }).thenSucceed();
+    }
+
+    @AfterBatch(batch = "kept")
+    public static void spreadsAgain(ServerLevel level) {
+        WorldFires.SPREADS.set(true);
     }
 
     @GameTest(template = "pad", batch = "ruled", timeoutTicks = 400)
