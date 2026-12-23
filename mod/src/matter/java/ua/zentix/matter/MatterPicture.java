@@ -195,9 +195,16 @@ public final class MatterPicture {
     /** The matter is another one: no node keeps its light. */
     void anew() { turn = -1; }
 
+    /**
+     * Short lives of the detail for which the slow coordinate is kept when the fastest gas goes at {@code speed} m/s: a jet of 30 m/s in a
+     * street pulls even that one into hair within its 1.6 s. At a drone's 15 m/s and in calm it is kept whole, so clouds that only rise
+     * keep their face (presentation). It begins again while neither phase shows it, however short it is.
+     */
+    static int kept(double speed) { return speed < 17 ? 4 : speed < 25 ? 2 : 1; }
+
     /** Moves what the gas carries for the picture; called by the engine at the end of a step. */
     void carry(float dt, Waves waves) {
-        e.air(coords, dt); coords.i("BIRTH", 0); coords.i("BYBRICK", e.byBrick()); coords.f("CALM", calm); GL20C.glUniform2f(coords.at("LIFE"), e.time / PHASE, dt / PHASE); waves.use(coords, e.time, e.time + dt); MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(3, e.m); MatterGl.read(4, e.n);
+        e.air(coords, dt); coords.i("BIRTH", 0); coords.i("BYBRICK", e.byBrick()); coords.f("CALM", calm); GL20C.glUniform2f(coords.at("LIFE"), e.time / PHASE, dt / PHASE); coords.f("KEPT", kept(e.topSpeed)); waves.use(coords, e.time, e.time + dt); MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(3, e.m); MatterGl.read(4, e.n);
         bind(next); nodes(coords, e.total);
         for (int k = 0; k < 3; k++) { int t = carried[k]; carried[k] = next[k]; next[k] = t; }
     }

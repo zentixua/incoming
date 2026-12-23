@@ -18,6 +18,7 @@ layout(binding = 4) uniform sampler3D S2;
 layout(std430, binding = 6) readonly buffer Touch { int touch[]; };
 uniform int BYBRICK;                        // where the bricks' own lists stand in it: first, how many
 uniform int BIRTH;                          // a new brick takes the parent's
+uniform float KEPT;                         // short lives for which the slow coordinate is kept: 4, fewer in a violent flow
 uniform float CALM;                         // seconds in which broken matter smooths
 // Matter is given in turmoil: how broken what this step gives at x is.
 float given(int b, vec3 x, vec3 h) {
@@ -59,7 +60,7 @@ void main() {
     int a = bi; vec3 x = c; for (int i = 0; i < 3 && br[a].par >= 0; i++) { x = upf(a, x); a = br[a].par; }
     v = velAt(U, a, x) * DT; p -= clamp(v / h, -14., 14.); if (locate(b, p)) r2 = textureLod(C2, nodeAt(b, p), 0.);
     float n = lives(here, 0, h.x), past = n + LIFE.y * QUICK;
-    r2.xyz = floor(n / QUICK) != floor(past / QUICK) ? lifeSeed(past / QUICK) : r2.xyz - v;
+    r2.xyz = floor(n / KEPT) != floor(past / KEPT) ? lifeSeed(past / KEPT) : r2.xyz - v;
     // the phases
     b = bi; p = c; v = velAt(U, bi, p) * DT; v = velAt(U, bi, p - .5 * v / h) * DT; p -= clamp(v / h, -14., 14.);
     if (locate(b, p)) { vec3 t = nodeAt(b, p); r0 = textureLod(C0, t, 0.); r1 = textureLod(C1, t, 0.); }

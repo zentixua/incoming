@@ -200,7 +200,9 @@ public final class FxParticle {
      */
     private void smoke() {
         double now = ua.zentix.incoming.client.fx.smoke.SmokeClock.seconds(0), dt = SMOKE_EVERY / 20.0;
-        smoke.add(smokeChain, x, y, z, now, smokeHeat * dt, SMOKE_KELVIN, 0.3, smokeSoot * dt, 0, 0, Double.NaN);
+        // what was shed lies along the way flown; a billow of it holds the heat of a piece as long as it is wide, not of all of the way
+        double way = Math.sqrt(xd * xd + yd * yd + zd * zd) * SMOKE_EVERY;
+        smoke.add(smokeChain, x, y, z, now, smokeHeat * dt * threadShare(way), SMOKE_KELVIN, SMOKE_R, smokeSoot * dt, 0, 0, Double.NaN);
     }
 
     /**
@@ -208,6 +210,14 @@ public final class FxParticle {
      * its noise gives the detail), and every node is a ribbon piece the frame holds and plans.
      */
     static final int SMOKE_EVERY = 4;
+
+    /** Share of the heat shed over {@code way} m that one billow of the thread holds. */
+    static double threadShare(double way) {
+        return Math.min(1, 2 * SMOKE_R / Math.max(way, 1e-3));
+    }
+
+    /** Radius of that gas at least, m (est.: the wake of a drop the size of a fist). */
+    private static final double SMOKE_R = 0.12;
 
     /** Gas of a burning drop's flame as it leaves it, K (est.: a small flame's tip, as {@code FirePlume.excess} near its top). */
     private static final double SMOKE_KELVIN = 600;

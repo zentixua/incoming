@@ -945,7 +945,7 @@ public final class FarBlasts {
             // fire glow (FxBloom): the model's ball is brighter than its frame on screen by this many times (the frame is shown at its own exposure)
             double hdr = b * view.exposure() / Math.pow(Math.max(FxAtlas.fireLightAt(frame), 1e-3), 2.2);
             out.shaped(bx, by + h, bz, r, sprite, half, FxAtlas.fireballMix(frame), b * view.exposure() * t, t, view.pixel(), c[0], c[1], c[2],
-                    vis * body, vis * e.open, fire, hdr, LIGHT);
+                    vis * body, body, vis * e.open, fire, hdr, LIGHT);
             brightest(view, bx, by + h, bz, vis);
         }
         // the ball is covered by a crest or a building: its light is scattered by the air above the edge — a glow where the place would be

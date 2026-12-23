@@ -8,6 +8,7 @@ import ua.zentix.incoming.client.fx.particle.Fx;
 import ua.zentix.incoming.client.fx.smoke.FirePlume;
 import ua.zentix.incoming.client.fx.smoke.Puffs;
 import ua.zentix.incoming.client.fx.smoke.ThinSmoke;
+import ua.zentix.incoming.nuclear.model.FuelPool;
 import ua.zentix.incoming.warhead.GroundMaterial;
 
 /**
@@ -40,8 +41,9 @@ final class Explosions {
             if (trails) ThinSmoke.add(drops);
             for (int i = 0; i < n; i++) {
                 Vec3 d = dir(rnd, 0.35);
+                double burn = FUEL_DROP_BURN * dropSurface(rnd.nextDouble());
                 Fx.spark().vel(d.scale(0.9 + rnd.nextDouble() * 1.1)).size(0.16f, 0.08f).life(28 + rnd.nextInt(24)).gravity(0.045f).drag(0.985f)
-                        .streak(1.5f).smoke(drops, trails ? FUEL_DROP_BURN * FUEL_SOOT : 0, FUEL_DROP_BURN * FUEL_HEAT * FirePlume.CONVECTIVE, 0.85f)
+                        .streak(1.5f).smoke(drops, trails ? burn * FUEL_SOOT : 0, burn * FUEL_HEAT * FirePlume.CONVECTIVE, 0.85f)
                         .spent().spawn(level, from);
             }
         }
@@ -55,11 +57,22 @@ final class Explosions {
 
 
     /**
-     * A burning drop of the tank's fuel thrown by the blast: fuel burnt per second, kg/s (est.: a fist-sized blob of kerosene
-     * burning out over its few seconds of flight), its soot yield (est.: kerosene-type pool fires 0.04, Tewarson, SFPE Handbook)
-     * and heat of combustion, J/kg: its smoke trail ({@link Fx.Spec#smoke}).
+     * The largest burning drop of the tank's fuel thrown by the blast ({@link Fx.Spec#smoke}): the size of a fist, m across (est.), it burns from its
+     * surface at a pool's rate ({@link FuelPool.Fuel#PETROL}), {@link #HEADWIND} times faster in the air it flies through (est.: forced
+     * convection), kg/s. Its smoke is a thin thread, not the column of a pool.
      */
-    static final double FUEL_DROP_BURN = 0.02, FUEL_SOOT = 0.04, FUEL_HEAT = 43e6;
+    static final double FUEL_DROP = 0.08, HEADWIND = 3, FUEL_DROP_BURN = Math.PI * FUEL_DROP * FUEL_DROP * FuelPool.Fuel.PETROL.poolBurn * HEADWIND;
+    /** Smallest drop that still trails smoke to be seen, share of {@link #FUEL_DROP} across (est.). */
+    static final double FUEL_DROP_LEAST = 0.25;
+
+    /** Burning surface of a thrown drop, share of the largest one's, for u spread evenly over 0..1: fuel breaks up into many small drops and few large (est.). */
+    static double dropSurface(double u) {
+        double d = FUEL_DROP_LEAST + (1 - FUEL_DROP_LEAST) * u * u;
+        return d * d;
+    }
+
+    /** Soot yield of a small flame torn by the wind of its flight, kg/kg (est.: it smokes more than a pool's 0.04), and heat of combustion, J/kg. */
+    static final double FUEL_SOOT = 0.1, FUEL_HEAT = FuelPool.Fuel.PETROL.heatJPerKg;
 
     /** Product sparks of a 50 kg TNT charge (Shahed-136), the count {@link #sparks} scales from (est.). */
     static final double SPARKS_50KG = 70;
