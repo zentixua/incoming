@@ -55,7 +55,7 @@ is still black: light goes centimetres into it.
 The sun's depth of every node is found each step. The sky and the ground, which change slowly, are read by a quarter of the nodes in turn
 (`TURN` in `light.csh`; at once where matter is new or the sun moved): 45 % fewer reads, at most 4 levels of 255 off at 0.5 s.
 
-The sky's light fades on its way down by colour, as the matter's albedo has it (diffusion: √((1 − a)(1 − 0.6a))): under dust it is warm, not blue. What is
+The sky's light fades on its way down by colour, as the matter's albedo has it (diffusion: √((1 − a)(1 − 0.6a))): under dust it is warm, not blue. Dust of albedo 0.7 is the measure (0.42 of the depth); paler matter, spray and snow, passes more on and stays white in the shade. What is
 still blue on a dark underside is the air before it: at 330 m at noon 15, 21 and 31 of 255 over 42, 37 and 33.
 
 **Colour of the light** (`client/far/Daylight`). The light on open ground is the game's; `Daylight` parts it into the sun's beam and the sky by the
