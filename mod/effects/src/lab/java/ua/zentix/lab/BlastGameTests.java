@@ -824,7 +824,7 @@ public final class BlastGameTests {
         });
     }
 
-    private static int planks(ServerLevel level, SubLevelAccess craft) {
+    static int planks(ServerLevel level, SubLevelAccess craft) {
         int n = 0;
         for (BlockPos p : Craft.plotCells(craft)) if (level.getBlockState(p).is(Blocks.OAK_PLANKS)) n++;
         return n;

@@ -42,12 +42,14 @@ import ua.zentix.base.api.BlockWindow;
 import ua.zentix.base.api.BlockWriter;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Consequences;
+import ua.zentix.base.api.Craft;
 import ua.zentix.base.api.Running;
 import ua.zentix.base.api.WorkBudget;
 import ua.zentix.destruction.DestructionMod;
 import ua.zentix.destruction.law.Fall;
 import ua.zentix.destruction.law.Removals;
 import ua.zentix.destruction.run.Collapse;
+import ua.zentix.destruction.run.Hull;
 import ua.zentix.destruction.run.Physics;
 import ua.zentix.destruction.run.Piece;
 import ua.zentix.destruction.run.Track;
@@ -86,6 +88,11 @@ public final class Wreck {
     final Set<BlockPos> places = new HashSet<>();
     private final Consequences to;
     private final BlockWriter writer;
+    private final Crafts crafts = new Crafts();
+    /** Blocks of craft that gave way, still to be taken out. */
+    private final java.util.ArrayDeque<Crafts.Blow> aboard = new java.util.ArrayDeque<>();
+    /** How far from its place an event's first blocks fly out, for craft beside it, blocks. */
+    private static final double STARTS = 16;
     private final Running.Event<FallPackets.Whole> shown;
     /**
      * An event broke something here: the chunks round it stay in memory until it is over. A fall that heat or water began goes on where the
@@ -249,7 +256,7 @@ public final class Wreck {
             unclosed();
         }
         if (ticks % 20 == 0) items.clear();
-        boolean busy = !orders.isEmpty() || !changes.isEmpty() || !edge.isEmpty() || (run == null ? still.size > 0 || opens > 0 : run.active());
+        boolean busy = !orders.isEmpty() || !aboard.isEmpty() || !changes.isEmpty() || !edge.isEmpty() || (run == null ? still.size > 0 || opens > 0 : run.active());
         idle = busy ? 0 : idle + 1;
         count(t);
         return idle <= LINGERS;
@@ -290,6 +297,12 @@ public final class Wreck {
             return;
         }
         refresh();
+        List<Hull> hulls = List.of();
+        if (!run.pieces.isEmpty()) hulls = crafts.near(level, run, room());
+        // blocks knocked out now fly at once, and one may start right beside a craft
+        else if (!orders.isEmpty()) hulls = crafts.near(level, run, begins());
+        else crafts.none();
+        List<Hull> near = hulls;
         List<Runnable> now = orders;
         orders = new ArrayList<>();
         ahead = false;
@@ -297,6 +310,7 @@ public final class Wreck {
             long t = System.nanoTime();
             boolean due = run.due();
             for (Runnable r : now) r.run();
+            run.hulls(near);
             // blocks knocked out leave the world before the long look at what stood on them
             run.wait = !due && run.due();
             for (int i = 0; i < STEPS; i++) run.step();
@@ -305,6 +319,13 @@ public final class Wreck {
             nsLaws += System.nanoTime() - t;
             return news;
         });
+    }
+
+    /** Round every place an event of this fall was at. */
+    private AABB begins() {
+        AABB all = new AABB(centre);
+        for (BlockPos p : places) all = all.minmax(new AABB(p));
+        return all.inflate(STARTS);
     }
 
     /** A block of an event that is not as the shot shows it, and not by this fall: the shot is out of date. */
@@ -357,6 +378,7 @@ public final class Wreck {
         ahead = false;
         bytes += news.length;
         blows();
+        aboard();
         carried();
         for (int b : run.left) moves(new Change(Kind.LEAVES, b, BlockPos.asLong(run.cellX(b), run.cellY(b), run.cellZ(b)), look(b), null));
         for (Collapse.Rest r : run.rests) {
@@ -428,6 +450,17 @@ public final class Wreck {
 
     /** Writes a few changes; false: nothing waits. */
     boolean write() {
+        if (!aboard.isEmpty()) {
+            long t = System.nanoTime();
+            Crafts.Blow b = aboard.peek();
+            int n = Math.min(32, b.broken().size());
+            List<BlockPos> some = b.broken().subList(0, n);
+            writer.brokenOn(b.id(), b.seen(), some);
+            some.clear();
+            if (b.broken().isEmpty()) aboard.poll();
+            count(t);
+            return true;
+        }
         if (changes.isEmpty()) {
             if (edge.isEmpty()) return false;
             // what stood by a block that is gone hears of it once all are gone: torches drop, water and sand run
@@ -533,9 +566,8 @@ public final class Wreck {
         }
     }
 
-    /** Pieces hit whoever is in their way: by speed and weight. Game numbers. */
-    private void blows() {
-        if (run.pieces.isEmpty()) return;
+    /** Where the pieces are now. */
+    private AABB room() {
         float x0 = 1e9f, y0 = 1e9f, z0 = 1e9f, x1 = -1e9f, y1 = -1e9f, z1 = -1e9f;
         for (Piece p : run.pieces) {
             x0 = Math.min(x0, p.at.x - p.radius);
@@ -545,7 +577,21 @@ public final class Wreck {
             y1 = Math.max(y1, p.at.y + p.radius);
             z1 = Math.max(z1, p.at.z + p.radius);
         }
-        AABB box = new AABB(x0, y0, z0, x1, y1, z1).inflate(1).move(run.x0, run.y0, run.z0);
+        return new AABB(x0, y0, z0, x1, y1, z1).move(run.x0, run.y0, run.z0);
+    }
+
+    /** What the pieces did to craft: these are pushed, and lose the blocks that did not bear it; Sable makes of the rest what it will. */
+    private void aboard() {
+        for (Crafts.Blow b : crafts.blows()) {
+            if (b.speed().lengthSqr() > 1e-6) Craft.push(b.sub(), b.at(), b.speed());
+            if (!b.broken().isEmpty()) aboard.add(b);
+        }
+    }
+
+    /** Pieces hit whoever is in their way: by speed and weight. Game numbers. */
+    private void blows() {
+        if (run.pieces.isEmpty()) return;
+        AABB box = room().inflate(1);
         Vector3f c = new Vector3f();
         DamageSource harms = cause.damage(level, DamageTypes.FALLING_BLOCK);
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box, v -> v.isAlive() && !v.isSpectator())) {
