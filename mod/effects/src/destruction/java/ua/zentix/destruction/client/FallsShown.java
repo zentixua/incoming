@@ -3,6 +3,7 @@ package ua.zentix.destruction.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -11,6 +12,7 @@ import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -19,9 +21,11 @@ import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.model.data.ModelData;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -47,7 +51,9 @@ public final class FallsShown {
         final Shown shown;
         final Int2ObjectOpenHashMap<PieceMesh> meshes = new Int2ObjectOpenHashMap<>();
         final List<Settling> settling = new ArrayList<>();
-        final Int2ObjectOpenHashMap<InTheWay> solids = new Int2ObjectOpenHashMap<>();
+        final Int2ObjectOpenHashMap<List<InTheWay>> solids = new Int2ObjectOpenHashMap<>();
+        /** What the models of blocks that left were told of their places, by number; most: nothing. */
+        final Int2ObjectOpenHashMap<ModelData> told = new Int2ObjectOpenHashMap<>();
         final Struck struck;
         float credit;
 
@@ -111,7 +117,7 @@ public final class FallsShown {
     private static void over(@Nullable One o) {
         if (o == null) return;
         o.struck.give();
-        o.solids.values().forEach(Scene::remove);
+        o.solids.values().forEach(w -> w.forEach(Scene::remove));
     }
 
     void told(FallPackets.Tick f) {
@@ -137,6 +143,15 @@ public final class FallsShown {
     private void changes(ClientLevel level, One o) {
         Shown s = o.shown;
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        // before the first of them goes: a model may ask for its neighbours
+        for (int i = 0; i < s.left.size(); i++) {
+            int b = s.left.getInt(i);
+            p.set(s.liesX[b], s.liesY[b], s.liesZ[b]);
+            BlockState there = level.getBlockState(p);
+            ModelData data = there.getBlock() != Block.stateById(s.state[b]).getBlock() ? ModelData.EMPTY : data(level, p.immutable(), there);
+            if (data == ModelData.EMPTY) o.told.remove(b);
+            else o.told.put(b, data);
+        }
         for (int i = 0; i < s.left.size(); i++) {
             int b = s.left.getInt(i);
             p.set(s.liesX[b], s.liesY[b], s.liesZ[b]);
@@ -144,9 +159,11 @@ public final class FallsShown {
             if (!there.isAir() && there.getBlock() == Block.stateById(s.state[b]).getBlock()) level.setBlock(p, there.getFluidState().createLegacyBlock(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
         }
         s.left.clear();
-        for (Shown.Lies l : s.lies) o.settling.add(new Settling(l, mesh(s, new int[]{l.block()}, new int[1], new int[1], new int[1], 0, 0, 0)));
+        for (Shown.Lies l : s.lies) o.settling.add(new Settling(l, mesh(o, new int[]{l.block()}, new int[1], new int[1], new int[1], 0, 0, 0)));
         // the block looks from now on as it lies: a half, a turned log
         for (Shown.Lies l : s.lies) s.state[l.block()] = Block.getId(Materials.lies(Block.stateById(s.state[l.block()]), l.turn(), l.block()));
+        IntOpenHashSet laid = new IntOpenHashSet();
+        for (Shown.Lies l : s.lies) laid.add(l.block());
         s.lies.clear();
         bits(level, s);
         o.struck.take(s);
@@ -154,13 +171,32 @@ public final class FallsShown {
         // smoke goes round a piece from the frame its blocks are gone to the frame they stand again
         o.solids.int2ObjectEntrySet().removeIf(e -> {
             if (s.parts.containsKey(e.getIntKey())) return false;
-            Scene.remove(e.getValue());
+            // broken up in the air, its pieces go on: nothing takes its place
+            boolean lies = false;
+            for (int b : e.getValue().getFirst().blocks()) lies |= laid.contains(b);
+            e.getValue().forEach(lies ? Scene::remove : Scene::vanish);
             return true;
         });
+        Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        Vector3f at = new Vector3f();
         for (Shown.Part part : s.parts.values()) if (part.block.length >= InTheWay.LEAST && !o.solids.containsKey(part.id)) {
-            InTheWay w = new InTheWay(s, part);
+            int others = 0;
+            for (One x : all.values()) for (var w : x.solids.values()) others += w.size();
+            part.at(at);
+            List<InTheWay> w = InTheWay.of(s, part, others, eye.distanceTo(new Vec3(s.x0 + at.x, s.y0 + at.y, s.z0 + at.z)));
+            if (w.isEmpty()) continue;
             o.solids.put(part.id, w);
-            Scene.add(w);
+            w.forEach(Scene::add);
+        }
+    }
+
+    /** What a block's model knows of its place. */
+    private static ModelData data(ClientLevel level, BlockPos p, BlockState there) {
+        try {
+            return Minecraft.getInstance().getBlockRenderer().getBlockModel(there).getModelData(level, p, there, level.getModelData(p));
+        } catch (RuntimeException e) {
+            DestructionMod.LOG.warn("Destruction: {} falls without what its model knew of its place", there, e);
+            return ModelData.EMPTY;
         }
     }
 
@@ -210,14 +246,23 @@ public final class FallsShown {
 
     // ---- the picture ----
 
-    private static PieceMesh mesh(Shown s, int[] block, int[] lx, int[] ly, int[] lz, float cx, float cy, float cz) {
+    private static PieceMesh mesh(One o, int[] block, int[] lx, int[] ly, int[] lz, float cx, float cy, float cz) {
+        Shown s = o.shown;
         BlockState[] states = new BlockState[block.length];
+        ModelData[] data = new ModelData[block.length];
         BlockPos[] stood = new BlockPos[block.length];
         for (int i = 0; i < block.length; i++) {
             states[i] = Block.stateById(s.state[block[i]]);
+            data[i] = o.told.getOrDefault(block[i], ModelData.EMPTY);
             stood[i] = new BlockPos(s.fromX[block[i]], s.fromY[block[i]], s.fromZ[block[i]]);
         }
-        return new PieceMesh(states, stood, lx, ly, lz, cx, cy, cz);
+        try {
+            return new PieceMesh(states, data, stood, lx, ly, lz, cx, cy, cz);
+        } catch (RuntimeException e) {
+            DestructionMod.LOG.warn("Destruction: a piece is not drawn", e);
+            java.util.Arrays.fill(states, Blocks.AIR.defaultBlockState());
+            return new PieceMesh(states, data, stood, lx, ly, lz, cx, cy, cz);
+        }
     }
 
     private static boolean sees(Frustum view, double x, double y, double z, float r) {
@@ -248,10 +293,7 @@ public final class FallsShown {
             for (int i; (i = next.getAndIncrement()) < made.length; ) {
                 Shown.Part p = wanted.get(i).part;
                 try {
-                    made[i] = mesh(wanted.get(i).of.shown, p.block, p.lx, p.ly, p.lz, p.cx, p.cy, p.cz);
-                } catch (RuntimeException e) {
-                    DestructionMod.LOG.warn("Destruction: a piece is not drawn", e);
-                    made[i] = new PieceMesh(new BlockState[0], new BlockPos[0], new int[0], new int[0], new int[0], 0, 0, 0);
+                    made[i] = mesh(wanted.get(i).of, p.block, p.lx, p.ly, p.lz, p.cx, p.cy, p.cz);
                 } finally {
                     left.countDown();
                 }
@@ -281,14 +323,19 @@ public final class FallsShown {
         if (!all.isEmpty()) draw(buffers, sun, eye, view);
     }
 
+    private static final List<RenderType> LAYERS = List.of(RenderType.solid(), RenderType.cutoutMipped(), RenderType.cutout());
+
+    private record Placed(PieceMesh mesh, Matrix3f turn, float x, float y, float z) {}
+
     /** {@code sun}: null for the player's own view, whose turn is the game's; the kinds of drawing used. */
     private java.util.Set<RenderType> draw(MultiBufferSource buffers, @Nullable PoseStack.Pose sun, Vec3 eye, Frustum view) {
         var mc = Minecraft.getInstance();
-        Matrix3f turn = new Matrix3f();
+        List<Placed> placed = new ArrayList<>();
         Quaternionf q = new Quaternionf();
         Vector3f at = new Vector3f();
         int now = mc.levelRenderer.getTicks();
-        java.util.Set<RenderType> used = new java.util.LinkedHashSet<>();
+        // the order a chunk is drawn in: char and moss lie on the solid face under them
+        java.util.Set<RenderType> used = new java.util.LinkedHashSet<>(LAYERS);
         meshes(view);
         for (One o : all.values()) {
             Shown s = o.shown;
@@ -305,7 +352,7 @@ public final class FallsShown {
                         m.light[k] = light(mc.level, s.x0 + c.x, s.y0 + c.y, s.z0 + c.z);
                     }
                 }
-                put(buffers, used, sun, m, turn.set(p.turn(q)), (float) (x - eye.x), (float) (y - eye.y), (float) (z - eye.z));
+                placed.add(new Placed(m, new Matrix3f().set(p.turn(q)), (float) (x - eye.x), (float) (y - eye.y), (float) (z - eye.z)));
                 if (sun == null) pieces++;
             }
             for (Settling l : o.settling) {
@@ -318,9 +365,12 @@ public final class FallsShown {
                     l.mesh.lit = now;
                     l.mesh.light[0] = light(mc.level, x, y, z);
                 }
-                put(buffers, used, sun, l.mesh, turn.set(q.set(l.lies.turn()).slerp(l.end, k)), (float) (x - eye.x), (float) (y - eye.y), (float) (z - eye.z));
+                placed.add(new Placed(l.mesh, new Matrix3f().set(q.set(l.lies.turn()).slerp(l.end, k)), (float) (x - eye.x), (float) (y - eye.y), (float) (z - eye.z)));
             }
         }
+        for (Placed p : placed) for (PieceMesh.Layer l : p.mesh.layers) used.add(l.type());
+        // one kind of drawing after another: every change from one to the next is a draw call of its own
+        for (RenderType type : used) for (Placed p : placed) for (PieceMesh.Layer l : p.mesh.layers) if (l.type() == type) put(buffers, sun, l, p);
         return used;
     }
 
@@ -331,7 +381,12 @@ public final class FallsShown {
         return LevelRenderer.getLightColor(level, p);
     }
 
-    private void put(MultiBufferSource buffers, java.util.Set<RenderType> used, @Nullable PoseStack.Pose sun, PieceMesh m, Matrix3f t, float x, float y, float z) {
+    private void put(MultiBufferSource buffers, @Nullable PoseStack.Pose sun, PieceMesh.Layer l, Placed at) {
+        // ice lets the light through
+        if (sun != null && l.type() == RenderType.translucentMovingBlock()) return;
+        PieceMesh m = at.mesh;
+        Matrix3f t = at.turn;
+        float x = at.x, y = at.y, z = at.z;
         // the way to the sun
         float sx = 0, sy = 0, sz = 0;
         if (sun != null) {
@@ -340,31 +395,26 @@ public final class FallsShown {
             sy = to.m12();
             sz = to.m22();
         }
-        for (PieceMesh.Layer l : m.layers) {
-            // ice lets the light through
-            if (sun != null && l.type() == RenderType.translucentMovingBlock()) continue;
-            used.add(l.type());
-            VertexConsumer out = buffers.getBuffer(l.type());
-            float[] c = l.corners(), n = l.normals();
-            for (int f = 0; f < l.block().length; f++) {
-                float ax = n[f * 3], ay = n[f * 3 + 1], az = n[f * 3 + 2];
-                float nx = t.m00 * ax + t.m10 * ay + t.m20 * az, ny = t.m01 * ax + t.m11 * ay + t.m21 * az, nz = t.m02 * ax + t.m12 * ay + t.m22 * az;
-                int o = f * PieceMesh.Layer.FACE;
-                // faces turned away are half of all: they are not sent
-                float mx = c[o] + c[o + 16], my = c[o + 1] + c[o + 17], mz = c[o + 2] + c[o + 18];
-                float wx = (t.m00 * mx + t.m10 * my + t.m20 * mz) / 2 + x, wy = (t.m01 * mx + t.m11 * my + t.m21 * mz) / 2 + y, wz = (t.m02 * mx + t.m12 * my + t.m22 * mz) / 2 + z;
-                if (l.type() == RenderType.solid() && (sun == null ? nx * wx + ny * wy + nz * wz > 0 : nx * sx + ny * sy + nz * sz < 0)) continue;
-                // the game's shades of a block's sides, for any turn
-                float shade = l.shade()[f] ? nx * nx * .6f + nz * nz * .8f + ny * ny * (ny > 0 ? 1 : .5f) : 1;
-                int light = m.light[l.block()[f]];
-                for (int k = 0; k < 4; k++, o += PieceMesh.Layer.CORNER) {
-                    float px = c[o], py = c[o + 1], pz = c[o + 2];
-                    float qx = t.m00 * px + t.m10 * py + t.m20 * pz + x, qy = t.m01 * px + t.m11 * py + t.m21 * pz + y, qz = t.m02 * px + t.m12 * py + t.m22 * pz + z;
-                    (sun == null ? out.addVertex(qx, qy, qz) : out.addVertex(sun, qx, qy, qz))
-                            .setColor(c[o + 5] * shade, c[o + 6] * shade, c[o + 7] * shade, 1).setUv(c[o + 3], c[o + 4]).setLight(light).setNormal(nx, ny, nz);
-                }
-                if (sun == null) faces++;
+        VertexConsumer out = buffers.getBuffer(l.type());
+        float[] c = l.corners(), n = l.normals();
+        for (int f = 0; f < l.block().length; f++) {
+            float ax = n[f * 3], ay = n[f * 3 + 1], az = n[f * 3 + 2];
+            float nx = t.m00 * ax + t.m10 * ay + t.m20 * az, ny = t.m01 * ax + t.m11 * ay + t.m21 * az, nz = t.m02 * ax + t.m12 * ay + t.m22 * az;
+            int o = f * PieceMesh.Layer.FACE;
+            // faces turned away are half of all: they are not sent
+            float mx = c[o] + c[o + 16], my = c[o + 1] + c[o + 17], mz = c[o + 2] + c[o + 18];
+            float wx = (t.m00 * mx + t.m10 * my + t.m20 * mz) / 2 + x, wy = (t.m01 * mx + t.m11 * my + t.m21 * mz) / 2 + y, wz = (t.m02 * mx + t.m12 * my + t.m22 * mz) / 2 + z;
+            if (l.type() == RenderType.solid() && (sun == null ? nx * wx + ny * wy + nz * wz > 0 : nx * sx + ny * sy + nz * sz < 0)) continue;
+            // the game's shades of a block's sides, for any turn
+            float shade = l.shade()[f] ? nx * nx * .6f + nz * nz * .8f + ny * ny * (ny > 0 ? 1 : .5f) : 1;
+            int light = l.glows()[f] ? LightTexture.FULL_BRIGHT : m.light[l.block()[f]];
+            for (int k = 0; k < 4; k++, o += PieceMesh.Layer.CORNER) {
+                float px = c[o], py = c[o + 1], pz = c[o + 2];
+                float qx = t.m00 * px + t.m10 * py + t.m20 * pz + x, qy = t.m01 * px + t.m11 * py + t.m21 * pz + y, qz = t.m02 * px + t.m12 * py + t.m22 * pz + z;
+                (sun == null ? out.addVertex(qx, qy, qz) : out.addVertex(sun, qx, qy, qz))
+                        .setColor(c[o + 5] * shade, c[o + 6] * shade, c[o + 7] * shade, 1).setUv(c[o + 3], c[o + 4]).setLight(light).setNormal(nx, ny, nz);
             }
+            if (sun == null) faces++;
         }
     }
 

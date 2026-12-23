@@ -24,8 +24,8 @@ import net.neoforged.neoforge.client.model.data.ModelData;
  * left out, corners are darkened as the game darkens them in a wall, so a wall that begins to fall looks as it stood.
  */
 final class PieceMesh {
-    /** Faces of one kind of drawing: nine numbers a corner (place from the centre, u, v, red, green, blue), a normal a face, the block it is of. */
-    record Layer(RenderType type, float[] corners, float[] normals, int[] block, boolean[] shade) {
+    /** Faces of one kind of drawing: nine numbers a corner (place from the centre, u, v, red, green, blue), a normal a face, the block it is of, whether it glows by itself. */
+    record Layer(RenderType type, float[] corners, float[] normals, int[] block, boolean[] shade, boolean[] glows) {
         static final int CORNER = 8, FACE = CORNER * 4;
     }
 
@@ -37,10 +37,11 @@ final class PieceMesh {
     private static final class Open {
         final FloatArrayList corners = new FloatArrayList(), normals = new FloatArrayList();
         final IntArrayList block = new IntArrayList();
-        final List<Boolean> shade = new ArrayList<>();
+        final List<Boolean> shade = new ArrayList<>(), glows = new ArrayList<>();
     }
 
-    PieceMesh(BlockState[] states, BlockPos[] stood, int[] lx, int[] ly, int[] lz, float cx, float cy, float cz) {
+    /** {@code data}: what each block's model was told of its place while it stood there: char, a frame's filling, joined pictures. */
+    PieceMesh(BlockState[] states, ModelData[] data, BlockPos[] stood, int[] lx, int[] ly, int[] lz, float cx, float cy, float cz) {
         int n = states.length;
         light = new int[n];
         Long2IntOpenHashMap at = new Long2IntOpenHashMap(n * 2);
@@ -55,7 +56,7 @@ final class PieceMesh {
             var model = mc.getBlockRenderer().getBlockModel(s);
             long seed = s.getSeed(stood[i]);
             random.setSeed(seed);
-            for (RenderType chunk : model.getRenderTypes(s, random, ModelData.EMPTY)) {
+            for (RenderType chunk : model.getRenderTypes(s, random, data[i])) {
                 Open o = open.computeIfAbsent(RenderTypeHelper.getMovingBlockRenderType(chunk), t -> new Open());
                 for (int d = 0; d < 7; d++) {
                     Direction side = d == 6 ? null : Direction.from3DDataValue(d);
@@ -64,7 +65,7 @@ final class PieceMesh {
                         if (j >= 0 && (states[j].isSolidRender(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) || states[j].getBlock() == s.getBlock() && !s.canOcclude())) continue;
                     }
                     random.setSeed(seed);
-                    for (BakedQuad q : model.getQuads(s, side, random, ModelData.EMPTY, chunk)) face(mc, o, q, s, stood[i], i, lx[i], ly[i], lz[i], cx, cy, cz, at);
+                    for (BakedQuad q : model.getQuads(s, side, random, data[i], chunk)) face(mc, o, q, s, stood[i], i, lx[i], ly[i], lz[i], cx, cy, cz, at);
                 }
             }
         }
@@ -72,8 +73,12 @@ final class PieceMesh {
             Open o = e.getValue();
             if (o.block.isEmpty()) continue;
             boolean[] shade = new boolean[o.shade.size()];
-            for (int i = 0; i < shade.length; i++) shade[i] = o.shade.get(i);
-            layers.add(new Layer(e.getKey(), o.corners.toFloatArray(), o.normals.toFloatArray(), o.block.toIntArray(), shade));
+            boolean[] glows = new boolean[shade.length];
+            for (int i = 0; i < shade.length; i++) {
+                shade[i] = o.shade.get(i);
+                glows[i] = o.glows.get(i);
+            }
+            layers.add(new Layer(e.getKey(), o.corners.toFloatArray(), o.normals.toFloatArray(), o.block.toIntArray(), shade, glows));
             faces += shade.length;
         }
     }
@@ -86,20 +91,23 @@ final class PieceMesh {
         for (int c = 0; c < 4; c++) {
             float px = Float.intBitsToFloat(v[c * 8]), py = Float.intBitsToFloat(v[c * 8 + 1]), pz = Float.intBitsToFloat(v[c * 8 + 2]);
             float dark = corner(at, x, y, z, d, px, py, pz);
+            // red is the lowest byte of a corner's own colour
+            int own = v[c * 8 + 3];
             o.corners.add(x + px - .5f - cx);
             o.corners.add(y + py - .5f - cy);
             o.corners.add(z + pz - .5f - cz);
             o.corners.add(Float.intBitsToFloat(v[c * 8 + 4]));
             o.corners.add(Float.intBitsToFloat(v[c * 8 + 5]));
-            o.corners.add(r * dark);
-            o.corners.add(g * dark);
-            o.corners.add(b * dark);
+            o.corners.add(r * dark * (own & 255) / 255);
+            o.corners.add(g * dark * (own >> 8 & 255) / 255);
+            o.corners.add(b * dark * (own >> 16 & 255) / 255);
         }
         o.normals.add(d.getStepX());
         o.normals.add(d.getStepY());
         o.normals.add(d.getStepZ());
         o.block.add(block);
         o.shade.add(q.isShade());
+        o.glows.add((v[6] & 0xF0) == 0xF0);
     }
 
     /** Darkness of a face's corner between the blocks round it. */

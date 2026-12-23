@@ -129,24 +129,27 @@ public final class ThrownRubbleGameTests {
     /** The same strike on a concrete house and on a brick house: concrete leaves less rubble around it than brick. */
     @GameTest(template = "range", timeoutTicks = 6000, batch = "house_hit", skyAccess = true)
     public static void concreteLeavesLessRubbleThanBrick(GameTestHelper h) {
-        // two of each: what one house throws out is a dozen pieces, give or take
         int[][] at = {{6, 6}, {50, 50}, {6, 50}, {50, 6}};
-        for (int i = 0; i < 4; i++) {
-            house(h, at[i][0], at[i][1], i < 2 ? Blocks.BRICKS : Blocks.GRAY_CONCRETE);
-            strike(h, at[i][0], at[i][1]);
+        int[] around = new int[2];
+        var run = h.startSequence();
+        // two of each, three times: what one house throws out is a dozen pieces, give or take
+        for (int round = 0; round < 3; round++) {
+            run = run.thenExecute(() -> {
+                for (int i = 0; i < 4; i++) {
+                    house(h, at[i][0], at[i][1], i < 2 ? Blocks.BRICKS : Blocks.GRAY_CONCRETE);
+                    strike(h, at[i][0], at[i][1]);
+                }
+            }).thenIdle(20).thenWaitUntil(() -> h.assertTrue(StrikeWorld.get(h.getLevel()).idle(), "strike unfinished")).thenExecute(() -> {
+                for (BlockPos r : BlockPos.betweenClosed(1, FLOOR - 1, 1, 62, FLOOR + 6, 62)) {
+                    int of = h.getBlockState(r).is(Blocks.BRICKS) ? 0 : h.getBlockState(r).is(Blocks.GRAY_CONCRETE) ? 1 : -1;
+                    if (of < 0 || java.util.Arrays.stream(at).anyMatch(a -> r.getX() >= a[0] && r.getX() <= a[0] + 7 && r.getZ() >= a[1] && r.getZ() <= a[1] + 7)) continue;
+                    around[of]++;
+                    h.getLevel().setBlock(h.absolutePos(r), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                }
+                Incoming.LOG.info("RUBBLEMAT brick {}, concrete {} so far", around[0], around[1]);
+            });
         }
-        h.succeedWhen(() -> {
-            h.assertTrue(StrikeWorld.get(h.getLevel()).idle(), "strike unfinished");
-            int brick = 0, concrete = 0;
-            for (BlockPos r : BlockPos.betweenClosed(1, FLOOR - 1, 1, 62, FLOOR + 6, 62)) {
-                if (java.util.Arrays.stream(at).anyMatch(a -> r.getX() >= a[0] && r.getX() <= a[0] + 7 && r.getZ() >= a[1] && r.getZ() <= a[1] + 7)) continue;
-                if (h.getBlockState(r).is(Blocks.BRICKS)) brick++;
-                else if (h.getBlockState(r).is(Blocks.GRAY_CONCRETE)) concrete++;
-            }
-            String got = String.format(Locale.ROOT, "rubble around brick %d, concrete %d", brick, concrete);
-            Incoming.LOG.info("RUBBLEMAT {}", got);
-            h.assertTrue(brick > concrete, got);
-        });
+        run.thenExecute(() -> h.assertTrue(around[0] > around[1], "rubble around brick " + around[0] + ", concrete " + around[1])).thenSucceed();
     }
 
     /** With {@code world.debris_stay} off, no thrown piece is placed. */
