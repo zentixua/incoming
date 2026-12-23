@@ -1,0 +1,162 @@
+package ua.zentix.destruction.run;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.Set;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import ua.zentix.destruction.law.Buildings;
+import ua.zentix.destruction.law.Stuffs;
+import ua.zentix.destruction.law.Town;
+
+class CollapseTest {
+    @BeforeAll
+    static void physics() {
+        Collapse.load(Path.of(System.getProperty("jolt")));
+    }
+
+    static int box(Collapse c, int x0, int y0, int z0, int x1, int y1, int z1) {
+        int n = 0;
+        for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) if (c.remove(x, y, z, 0, 1, -3, false)) n++;
+        return n;
+    }
+
+    /** What the lists of changes add up to. */
+    static final class World {
+        final Set<Long> gone = new HashSet<>(), lies = new HashSet<>();
+        int most, bits;
+
+        void take(Collapse c) {
+            for (int b : c.left) if (!lies.remove(Town.key(c.cellX(b) - c.x0, c.cellY(b) - c.y0, c.cellZ(b) - c.z0))) gone.add(Town.key(c.cellX(b) - c.x0, c.cellY(b) - c.y0, c.cellZ(b) - c.z0));
+            for (Collapse.Rest r : c.rests) assertTrue(lies.add(Town.key(r.x() - c.x0, r.y() - c.y0, r.z() - c.z0)), "two blocks in one cell");
+            most = Math.max(most, c.pieces.size());
+            bits += c.crumbs.size();
+            c.taken();
+        }
+    }
+
+    static World run(String name, Collapse c) {
+        World w = new World();
+        w.take(c);
+        int k = 0;
+        long worst = 0, at = System.nanoTime();
+        for (; k < 60 * 60 && c.active(); k++) {
+            long t = System.nanoTime();
+            c.step();
+            worst = Math.max(worst, System.nanoTime() - t);
+            w.take(c);
+        }
+        double all = (System.nanoTime() - at) / 1e6;
+        System.out.printf("%-26s %.1f s long, %4d gone, %4d lie, %4d bits, %4d pieces at most; %.0f ms (frame %.0f, physics %.0f, pieces %.0f), worst step %.1f ms%n", name, k / 60.0, w.gone.size(),
+                w.lies.size(), w.bits, w.most, all, c.nsFrame / 1e6, c.nsPhysics / 1e6, c.nsPieces / 1e6, worst / 1e6);
+        assertFalse(c.active(), "still running after a minute");
+        return w;
+    }
+
+    @Test
+    void theEndOfABlockComesDown() {
+        Collapse c = new Collapse(Buildings.flats(), 0, 0, 0, 48, 3000, 1);
+        c.open();
+        box(c, 0, 0, 0, 5, 7, 11);
+        c.close();
+        World w = run("flats, two lower storeys", c);
+        assertTrue(w.gone.size() > 1200 && w.lies.size() > 150);
+        for (long k : w.gone) assertTrue((k >> 40) - 4096 < 24, "the far end stands");
+        c.free();
+    }
+
+    @Test
+    void theTowerFallsOver() {
+        Collapse c = new Collapse(Buildings.tower(), 0, 0, 0, 48, 3000, 1);
+        c.open();
+        box(c, 0, 1, 0, 6, 5, 3);
+        c.close();
+        World w = run("tower, foot cut", c);
+        int far = 0;
+        for (long k : w.lies) if ((k & 0xFFFFF) - 4096 < -10) far++;
+        assertTrue(far > 60, "falls toward the cut: " + far);
+        c.free();
+    }
+
+    @Test
+    void nothingFallsWhileOpenAndAnUnclosedEventClosesItself() {
+        Collapse c = new Collapse(Buildings.cottage(), 0, 0, 0, 48, 3000, 1);
+        c.open();
+        for (int y = 0; y < 2; y++) box(c, -1, y, -1, 11, y, 9);
+        int out = c.left.size();
+        for (int i = 0; i < 50; i++) c.step();
+        assertEquals(out, c.left.size());
+        World w = run("cottage, left open", c);
+        assertTrue(c.late && w.gone.size() > 250);
+        c.free();
+    }
+
+    @Test
+    void aSecondEventJoins() {
+        Collapse c = new Collapse(Buildings.flats(), 0, 0, 0, 48, 3000, 1);
+        c.open();
+        box(c, 0, 0, 0, 5, 7, 11);
+        c.close();
+        World w = new World();
+        for (int i = 0; i < 60; i++) {
+            c.step();
+            w.take(c);
+        }
+        c.open();
+        assertTrue(box(c, 30, 0, 0, 36, 3, 11) > 50);
+        c.close();
+        World v = run("flats, the other end later", c);
+        int right = 0;
+        for (long k : v.gone) if ((k >> 40) - 4096 > 29) right++;
+        assertTrue(right > 1000, "second end: " + right);
+        c.free();
+    }
+
+    @Test
+    void aStopGivesTheEnd() {
+        Collapse c = new Collapse(Buildings.flats(), 0, 0, 0, 48, 3000, 1);
+        c.open();
+        box(c, 0, 0, 0, 5, 7, 11);
+        c.close();
+        World w = new World();
+        for (int i = 0; i < 90; i++) {
+            c.step();
+            w.take(c);
+        }
+        assertFalse(c.pieces.isEmpty());
+        c.finish();
+        w.take(c);
+        assertFalse(c.active());
+        assertTrue(w.lies.size() > 100);
+        c.free();
+    }
+
+    @Test
+    void aFarPlaceIsTheSame() {
+        Town t = Buildings.tower();
+        int far = 20_000_000;
+        Collapse c = new Collapse((x, y, z) -> t.at(x - far, y, z + far), far, 0, -far, 48, 3000, 1);
+        c.open();
+        box(c, far, 1, -far, far + 6, 5, -far + 3);
+        c.close();
+        assertTrue(run("tower, 20 million away", c).lies.size() > 100);
+        c.free();
+    }
+
+    @Test
+    void fireTakesThePosts() {
+        Town t = new Town().box(0, 6, 0, 8, 6, 8, Stuffs.BOARDS);
+        for (int x : new int[]{0, 8}) for (int z : new int[]{0, 8}) t.box(x, 0, z, x, 5, z, Stuffs.LOG);
+        Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+        for (float left : new float[]{.8f, .2f}) {
+            for (int x : new int[]{0, 8}) for (int z : new int[]{0, 8}) for (int y = 0; y < 6; y++) c.weakened(x, y, z, left);
+            World w = run("posts at " + left, c);
+            assertEquals(left < .5f, w.gone.size() > 60);
+        }
+        c.free();
+    }
+}

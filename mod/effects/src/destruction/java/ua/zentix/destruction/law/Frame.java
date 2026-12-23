@@ -46,7 +46,7 @@ public final class Frame {
     private final int x0, y0, z0, w, h, d;
     private final int[] grid;
     private final boolean[] here, fixed, touched;
-    private final double[] left, push;
+    private final double[] left, push, rests;
     private final int m;
     private final int[] a, b, first, bonds, up;
     private final byte[] kind;
@@ -152,6 +152,7 @@ public final class Frame {
         touched = new boolean[n];
         left = new double[n];
         push = new double[n];
+        rests = new double[n];
         up = new int[n];
         grid = new int[w * h * d];
         Arrays.fill(grid, -1);
@@ -352,9 +353,50 @@ public final class Frame {
         }
     }
 
+    /** Rubble came to rest on the block, or left it again (negative): its weight stays until then. */
+    public void rest(int node, double weight) {
+        if (!here[node]) return;
+        rests[node] = Math.max(0, rests[node] + weight);
+        changed = true;
+    }
+
+    /**
+     * Takes over what the bonds of a former look at the same building bear and have suffered: a second event looks again, and must not
+     * find the damage of the first one to be how the building always stood.
+     */
+    public void inherit(Frame old) {
+        for (int e = 0; e < m; e++) {
+            int i = old.at(x[a[e]], y[a[e]], z[a[e]]), j = old.at(x[b[e]], y[b[e]], z[b[e]]);
+            if (i < 0 || j < 0 || old.fixed[i] && old.fixed[j]) continue;
+            for (int k = old.first[i]; k < old.first[i + 1]; k++) {
+                int f = old.bonds[k];
+                if (old.a[f] != i || old.b[f] != j) continue;
+                stiff[e] = old.stiff[f];
+                whole[e] = old.whole[f];
+                bears[e] = old.bears[f];
+                hangs[e] = old.hangs[f];
+                on[e] = old.on[f];
+            }
+        }
+        for (int i = 0; i < n; i++) {
+            int j = old.at(x[i], y[i], z[i]);
+            if (j < 0) continue;
+            left[i] = old.left[j];
+            rests[i] = old.rests[j];
+            touched[i] |= old.touched[j];
+            fixed[i] = old.fixed[j];
+        }
+        changed = true;
+    }
+
     /** Nothing will change until something new happens. */
     public boolean quiet() {
         return !changed;
+    }
+
+    /** Something happened to the block or beside it. */
+    public boolean touched(int node) {
+        return touched[node];
     }
 
     public boolean stands(int node) {
@@ -460,7 +502,7 @@ public final class Frame {
                 u[i] = r[i] = 0;
                 continue;
             }
-            double f = stuff[i].hold().weight() + push[i];
+            double f = stuff[i].hold().weight() + push[i] + rests[i];
             all += f * f / dg[i];
             r[i] = f - ap[i];
         }

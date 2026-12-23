@@ -1,11 +1,11 @@
 package ua.zentix.destruction.law;
 
 /** Reference buildings of the support law. */
-final class Buildings {
+public final class Buildings {
     private Buildings() {}
 
     /** Nine storeys, 37 × 12: brick outside, brick cross walls, concrete floors, windows. */
-    static Town flats() {
+    public static Town flats() {
         Town t = new Town();
         for (int f = 0; f < 9; f++) {
             int y = f * 4;
@@ -19,7 +19,7 @@ final class Buildings {
     }
 
     /** Stone tower 7 × 7, 38 high, board floors. */
-    static Town tower() {
+    public static Town tower() {
         Town t = new Town();
         for (int y = 0; y < 38; y++) for (int x = 0; x < 7; x++) for (int z = 0; z < 7; z++) {
             boolean out = x == 0 || z == 0 || x == 6 || z == 6;
@@ -30,7 +30,7 @@ final class Buildings {
     }
 
     /** Wooden house 11 × 9 under a roof of steps that touch along their edges alone. */
-    static Town cottage() {
+    public static Town cottage() {
         Town t = new Town();
         for (int y = 0; y < 5; y++) for (int x = 0; x < 11; x++) for (int z = 0; z < 9; z++) {
             boolean out = x == 0 || z == 0 || x == 10 || z == 8, post = (x == 0 || x == 10) && (z == 0 || z == 8);
@@ -41,7 +41,7 @@ final class Buildings {
     }
 
     /** Stone bridge on five piers. */
-    static Town bridge() {
+    public static Town bridge() {
         Town t = new Town().box(0, 11, 0, 70, 11, 6, Stuffs.CONCRETE);
         for (int x : new int[]{0, 17, 35, 53, 69}) t.box(x, 0, 1, x + 1, 10, 5, Stuffs.MASONRY);
         return t;

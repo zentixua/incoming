@@ -4,10 +4,23 @@ repositories { maven { url = 'https://maven-central.storage-download.googleapis.
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 def src = '../../mod/effects/src'
 sourceSets { main.java.srcDirs = ["$src/destruction/java"]; test.java.srcDirs = ["$src/test/java", 'gallery/java'] }
+def jolt = '8.0.0'
+configurations { joltNative }
+tasks.register('unpackJolt', Copy) {
+    from({ configurations.joltNative.collect { zipTree(it) } }) { include '**/*.so' }
+    eachFile { path = name }
+    includeEmptyDirs = false
+    into 'build/native'
+}
+tasks.register('classpath') { dependsOn 'testClasses', 'unpackJolt'; doLast { file('build/classpath').text = sourceSets.test.runtimeClasspath.asPath } }
 dependencies {
+    implementation "com.github.stephengold:jolt-jni-Linux64:${jolt}"
+    joltNative("com.github.stephengold:jolt-jni-Linux64:${jolt}:ReleaseSp") { transitive = false }
+    implementation 'it.unimi.dsi:fastutil:8.5.12'
+    implementation 'org.joml:joml:1.10.5'
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 tasks.withType(JavaCompile) { options.compilerArgs += ['-Xlint:all', '-Werror']; options.encoding = 'UTF-8' }
-test { useJUnitPlatform(); testLogging { showStandardStreams = true; exceptionFormat = 'full' } }
+test { dependsOn 'unpackJolt'; systemProperty 'jolt', file('build/native/libjoltjni.so').path; useJUnitPlatform(); testLogging { showStandardStreams = true; exceptionFormat = 'full' } }
