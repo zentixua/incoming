@@ -90,11 +90,11 @@ The engine is a product of its own inside this repository; Incoming is its first
 - Whether matter is lost or made: `StrikeLab sums` (a raid's soot given, summed by the card and read back whole; `hills=`, `sway=`).
 
 ## Picture
-- `march.csh` runs its loop for every pixel in every scene: a value kept through it costs registers, so all rays, whether it is used or not (the night's
-  colours alone took 128 to 144 on AMD's compiler and every scene paid). What only some frames need is a program of its own (`NIGHT`).
-  Cards work on fewer rays at once past certain counts: with 144, on an RTX 4060, any one of three pieces of the loop taken out, whichever, gave the same 1.7 of 6.2 ms and two together no more; with 112 the
-  loop as it is takes 4.7. So look at the count before the work: `tools/matter_lab/registers.py march` (AMD's compiler; NVIDIA's driver tells none; `march:NOFOLD` with switches) names it and what is live at
-  the fullest place. Compilers move what does not change in a loop out of it and keep it: a value from uniforms alone comes ready as one, and a packing they can see through is undone (`NIL`).
+- `march.csh` runs its loop for every pixel in every scene: a value kept through it costs registers, so all rays, used or not (the night's
+  colours alone took 128 to 144 on AMD's compiler). What only some frames need is a program of its own (`NIGHT`).
+  Cards work on fewer rays at once past certain counts: with 144, on an RTX 4060, any one of three pieces of the loop taken out gave the same 1.7 of 6.2 ms and two no more; with 112 the
+  loop as it is takes 4.7 (96 now). So look at the count before the work: `tools/matter_lab/registers.py march` (AMD's compiler; NVIDIA's driver tells none; `march:NOFOLD` with switches) names it and what is live at
+  the fullest place. Compilers move what does not change in a loop out of it and keep it: a value from uniforms alone comes ready as one, a packing they can see through is undone, and what holds for a brick is read once and kept, unless its index seems to change (`NIL`).
 - Strokes, hair or combs in the detail: gas keeps its volume, so the map from a place to its carried coordinate must have determinant about 1. Under 0.5 it is a seam,
   neighbours begun from different seeds and smeared (`coords.csh` begins a phase again everywhere at once, while it is not seen: `Turns`); 1 but long and thin is shear (`TEAR`, and neighbours evened out at each step: 2 : 1 already reads as rows close by). `StrikeLab view … detail=0` tells the detail from the matter.
 - Matter is lit by `Daylight` (sun and sky parted by the air), never by the frame's sky colour; dust albedos come from `Dust.red`/`blue`, never from

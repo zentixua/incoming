@@ -12,22 +12,31 @@ class MatterCostTest {
     void aSlowCardGetsLargerCellsUntilItKeepsUpAndNeverSwings() {
         double c = 1, before = 0; int turns = 0;
         for (int i = 0; i < 200; i++) {
-            double n = MatterCost.next(c, 28 / (c * c), 28 / (c * c), 7);          // cost falls with the square of the cell
+            double n = MatterCost.next(c, 28 / (c * c), 28 / (c * c), 16, 7);          // cost falls with the square of the cell
             if ((n - c) * before < 0) turns++;
             if (n != c) before = n - c;
             c = n;
         }
         assertTrue(28 / (c * c) <= 7.01, "keeps up: " + c); assertTrue(turns <= 1, "settles");
-        assertEquals(1, MatterCost.next(1, 1, 1, 7)); assertEquals(MatterCost.MOST, MatterCost.next(4, 900, 900, 7));
+        assertEquals(1, MatterCost.next(1, 1, 1, 16, 7)); assertEquals(MatterCost.MOST, MatterCost.next(4, 900, 900, 900, 7));
     }
 
     /** A house's smoke over the budget by its picture, which larger cells do not make cheaper: they come back from a burst's first seconds. A raid's steps still get theirs. */
     @Test
     void thePictureDoesNotCoarsenTheCells() {
-        double c = MatterCost.MOST; for (int i = 0; i < 60; i++) { double step = 1.3 + .9 / c; c = MatterCost.next(c, 7.2 + step, step, 7); }
+        double c = MatterCost.MOST; for (int i = 0; i < 60; i++) { double step = 1.3 + .9 / c; c = MatterCost.next(c, 7.2 + step, step, 9, 7); }
         assertTrue(c < 1.5, "" + c);
-        c = 1; for (int i = 0; i < 60; i++) { double step = 9 + 6 / c; c = MatterCost.next(c, 11 + step, step, 7); }
+        c = 1; for (int i = 0; i < 60; i++) { double step = 9 + 6 / c; c = MatterCost.next(c, 11 + step, step, 25, 7); }
         assertEquals(MatterCost.MOST, c);
+    }
+
+    /** A house's smoke whose steps take a fifth of the card keeps about the same cells at 30 frames a second as at 120, though a frame then holds four times as much of a step. */
+    @Test
+    void cellsDoNotGoByTheFrameRate() {
+        for (double fps : new double[]{30, 60, 120}) {
+            double c = 1; for (int i = 0; i < 100; i++) { double step = 200 / fps / Math.sqrt(c); c = MatterCost.next(c, 5.3 + step, step, 1000 / fps, 7); }
+            assertTrue(c < 1.3, fps + " frames a second: " + c);
+        }
     }
 
     /** Seconds a driver takes to compile are no stall of the card; a stall is, whatever the thread did. */
