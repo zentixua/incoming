@@ -18,7 +18,7 @@ class MatterShaderTest {
 
     /**
      * Two kinds of samplers on one texture unit are an error of OpenGL (4.3 core, 7.10) that NVIDIA lets pass; Mesa gives both the same texture.
-     * {@code GlKeep} puts back units 0 to 10.
+     * {@code GlKeep} puts back its {@code UNITS}.
      */
     @Test
     void aTextureUnitTakesOneKindOfSampler() throws Exception {
@@ -31,7 +31,7 @@ class MatterShaderTest {
                 // the one without a unit of its own gets 7 from MatterPicture
                 if (m.group(1) == null) assertEquals("MatterFront", m.group(3), f.getName());
                 int unit = m.group(1) == null ? 7 : Integer.parseInt(m.group(1));
-                assertTrue(unit <= 10, f.getName() + ": " + m.group(3));
+                assertTrue(unit < GlKeep.UNITS, f.getName() + ": " + m.group(3));
                 String other = units.put(unit, m.group(2) + " " + m.group(3));
                 assertTrue(other == null, f.getName() + ": unit " + unit + " has " + other + " and " + m.group(3));
             }
