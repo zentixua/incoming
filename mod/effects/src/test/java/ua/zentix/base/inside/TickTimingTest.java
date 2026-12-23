@@ -1,4 +1,4 @@
-package ua.zentix.incoming.work;
+package ua.zentix.base.inside;
 
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import org.junit.jupiter.api.Test;
@@ -7,12 +7,12 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class ImpactTimingTest {
+class TickTimingTest {
     private static final long MS = 1_000_000L;
 
     @Test void optionalSavingIsNotMandatorySimulation() {
         long[] now = {0};
-        ImpactTiming timing = new ImpactTiming(() -> now[0]);
+        TickTiming timing = new TickTiming(() -> now[0]);
         timing.begin(() -> true);
         now[0] += 40 * MS;
         timing.push("chunk_unload");
@@ -30,7 +30,7 @@ class ImpactTimingTest {
 
     @Test void unloadDebtStaysInReserveAndSuppliersStayLazy() {
         long[] now = {0};
-        ImpactTiming timing = new ImpactTiming(() -> now[0]);
+        TickTiming timing = new TickTiming(() -> now[0]);
         timing.begin(() -> false);
         timing.push(() -> { throw new AssertionError("evaluated section supplier"); });
         timing.push("chunk_unload");
@@ -50,15 +50,15 @@ class ImpactTimingTest {
 
     @Test void unloadDebtMatchesWorkVanillaDoesWithoutHasTime() {
         var drops = new LongOpenHashSet(new long[]{42});
-        assertFalse(ImpactTiming.hasMandatoryUnloads(drops, pos -> 1, List.of()), "generation-held holder is skipped");
-        assertTrue(ImpactTiming.hasMandatoryUnloads(drops, pos -> 0, List.of()), "releasable holder or stale ID is removed");
-        assertFalse(ImpactTiming.hasMandatoryUnloads(drops, pos -> 1, Collections.nCopies(2000, 0)), "callbacks wait for hasTime");
-        assertTrue(ImpactTiming.hasMandatoryUnloads(drops, pos -> 1, Collections.nCopies(2001, 0)), "excess callbacks run even without hasTime");
+        assertFalse(TickTiming.hasMandatoryUnloads(drops, pos -> 1, List.of()), "generation-held holder is skipped");
+        assertTrue(TickTiming.hasMandatoryUnloads(drops, pos -> 0, List.of()), "releasable holder or stale ID is removed");
+        assertFalse(TickTiming.hasMandatoryUnloads(drops, pos -> 1, Collections.nCopies(2000, 0)), "callbacks wait for hasTime");
+        assertTrue(TickTiming.hasMandatoryUnloads(drops, pos -> 1, Collections.nCopies(2001, 0)), "excess callbacks run even without hasTime");
     }
 
     @Test void lateMandatoryWorkAndAnOuterProfilerPopAreNotOptionalSaving() {
         long[] now = {0};
-        ImpactTiming timing = new ImpactTiming(() -> now[0]);
+        TickTiming timing = new TickTiming(() -> now[0]);
         timing.begin(() -> true);
         now[0] += 30 * MS;
         timing.push("chunk_unload");

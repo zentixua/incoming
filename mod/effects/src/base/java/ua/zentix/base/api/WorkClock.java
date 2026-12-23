@@ -1,4 +1,4 @@
-package ua.zentix.incoming.nuclear.world;
+package ua.zentix.base.api;
 
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
@@ -13,13 +13,13 @@ import java.util.function.LongSupplier;
  * advances only through work, each unit costs the same, so queue decisions do not depend on machine speed.
  * <p>
  * Estimate decays per unit, so at one unit per tick (heavy unit, GC pause, external stall within
- * unit) it decays slowly: a 20 ms spike keeps blackout queue at one unit per tick for dozens of ticks.
+ * unit) it decays slowly: a 20 ms spike keeps a queue at one unit per tick for dozens of ticks.
  * Cheap, steady-unit queues use {@link #decaying}: estimate also fades each tick.
  */
 public final class WorkClock {
     /** Estimate decay per work unit. */
     private static final double DECAY = 0.95;
-    /** Tick time always available: clocks outside server tick (nuke preparation with own deadline) and tests. */
+    /** Tick time always available: clocks outside server tick, with a deadline of their own, and tests. */
     private static final BooleanSupplier ALWAYS = () -> true;
 
     private final LongSupplier time;
@@ -52,10 +52,10 @@ public final class WorkClock {
     private boolean[] starved = new boolean[0];
     /**
      * Per-tick decay of a starved kind's estimate. A kind estimate falls only with its own units; a kind that runs after
-     * other work (flash layer after pulse, front and seen ruins) is refused by one slow unit's estimate on every tick and
+     * other work is refused by one slow unit's estimate on every tick and
      * never gets the sample that would lower it (review of #663: one 5 ms unit, 4 ms left each tick, 0.2 ms units: 0
-     * admissions in 120 ticks). Halving per starved tick, as the decaying clocks do for every estimate (impacts, blackouts,
-     * preparation): an outlier is retried within a few ticks; a unit that really is slow raises the estimate again.
+     * admissions in 120 ticks). Halving per starved tick, as the decaying clocks do for every estimate (cheap,
+     * steady units): an outlier is retried within a few ticks; a unit that really is slow raises the estimate again.
      */
     static final double STARVED_DECAY = 0.5;
     /** Some work already done this tick (always run one unit, otherwise an extremely long one would halt queue). */
@@ -98,9 +98,9 @@ public final class WorkClock {
      * New tick: deadline {@code budgetNanos} from now while server has tick time ({@code spare}: vanilla
      * {@code ServerTickEvent.hasTime}, used for vanilla chunk unloading); without it, only {@code busyNanos}.
      * No time when server is behind schedule: world tick over 50 ms, catch-up after stall, chunk
-     * tasks between ticks consuming time before next tick. A host's salvo on such a server would add
-     * the full 30 ms budget every tick (TPS 7–10); here a short deadline still lets queues progress: nuke
-     * wave hits one mob per unit, so one unit per tick would stretch it over minutes.
+     * tasks between ticks consuming time before next tick. A salvo on such a server would add
+     * the full 30 ms budget every tick (TPS 7–10); here a short deadline still lets queues progress: a
+     * wave that hits one mob per unit would last minutes at one unit per tick.
      */
     public void start(long budgetNanos, BooleanSupplier spare, long busyNanos) {
         // counting clocks advance only through work: wall-clock spare tick time is irrelevant, otherwise flight scenarios
@@ -148,7 +148,7 @@ public final class WorkClock {
 
     /**
      * Whether another work unit fits before deadline (short deadline without spare tick time). First unit each tick
-     * always runs even past deadline ({@link ua.zentix.incoming.work.WorkScheduler}: a lower
+     * always runs even past deadline ({@link WorkBudget}: a lower
      * lane may receive no remainder of common budget).
      */
     public boolean canStart() {
@@ -182,7 +182,7 @@ public final class WorkClock {
 
     /**
      * Like {@link #canStart()}, but without spare tick time extend short deadline by {@code extraBusyNanos} (no later than
-     * full deadline): work visible to player this tick (chunk ruins on screen) progresses even on a server
+     * full deadline): work visible to player this tick (what stands on screen) progresses even on a server
      * behind schedule. With spare time, same as {@link #canStart()}.
      */
     public boolean canStartVisible(long extraBusyNanos) {

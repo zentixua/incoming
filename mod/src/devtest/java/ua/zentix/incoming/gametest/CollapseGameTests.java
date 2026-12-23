@@ -678,7 +678,7 @@ public final class CollapseGameTests {
         long[] lane = {0, 0, 0};
         int[] ticks = {0};
         h.onEachTick(() -> {
-            long ns = ua.zentix.incoming.work.WorkScheduler.ownNanos(server.getTickCount() - 1);
+            long ns = ua.zentix.base.api.WorkBudget.ownNanos(server.getTickCount() - 1);
             ticks[0]++;
             lane[0] = Math.max(lane[0], ns);
             lane[1] += ns;

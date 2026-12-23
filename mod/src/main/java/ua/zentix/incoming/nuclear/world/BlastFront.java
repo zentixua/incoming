@@ -1,5 +1,6 @@
 package ua.zentix.incoming.nuclear.world;
 
+import ua.zentix.base.api.WorkClock;
 import dev.ryanhcode.sable.companion.SubLevelAccess;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;

@@ -10,12 +10,12 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.nuclear.world.WorkClock;
+import ua.zentix.base.api.WorkClock;
 import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.strike.StrikeWorld;
-import ua.zentix.incoming.work.ImpactTiming;
-import ua.zentix.incoming.work.TickReserve;
-import ua.zentix.incoming.work.UnitQueue;
+import ua.zentix.base.inside.TickTiming;
+import ua.zentix.base.inside.TickReserve;
+import ua.zentix.base.api.UnitQueue;
 import ua.zentix.incoming.work.WorkScheduler;
 
 import java.util.function.Consumer;
@@ -34,7 +34,7 @@ public final class ImpactScheduleGameTests {
         for (int mandatory : new int[]{40, 43, 47}) {
             long[] now = {0};
             WorkClock clock = WorkClock.decaying(() -> now[0], 0.5);
-            ImpactTiming timing = new ImpactTiming(() -> now[0]);
+            TickTiming timing = new TickTiming(() -> now[0]);
             TickReserve reserve = new TickReserve();
             reserve.observe(mandatory * MS);
             int busy = 0;
@@ -84,7 +84,7 @@ public final class ImpactScheduleGameTests {
         Consumer<ServerTickEvent.Post> observe = e -> {
             // The test starts after the worlds of its first tick; the new clock takes effect next Pre.
             if (++posts[0] == 1 || seen[0] >= 4) return;
-            ImpactTiming timing = server.overworld().getData(ModAttachments.IMPACT_TIMING);
+            TickTiming timing = ua.zentix.base.inside.Lanes.timing(server);
             int count = timing.chunkUnloadSections();
             if (count == 0) errors.add("no vanilla chunk_unload in server tick " + server.getTickCount());
             sections[0] += count;

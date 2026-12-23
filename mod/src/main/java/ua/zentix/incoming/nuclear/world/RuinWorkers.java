@@ -1,10 +1,10 @@
 package ua.zentix.incoming.nuclear.world;
 
+import ua.zentix.base.api.WorkBudget;
 import net.minecraft.server.MinecraftServer;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
-import ua.zentix.incoming.work.WorkScheduler;
 
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executor;
@@ -49,7 +49,7 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class RuinWorkers {
     /**
-     * External tick time (server tick minus mod lanes, {@link WorkScheduler#ownNanos}) above {@code 50 − work_ms_per_tick +}
+     * External tick time (server tick minus mod lanes, {@link WorkBudget#ownNanos}) above {@code 50 − work_ms_per_tick +}
      * {@link #MARGIN_MS} reduces active threads: server cannot hold 20 TPS even with mod lanes
      * using exactly their budget; below {@code 50 − work_ms_per_tick −} {@link #MARGIN_MS} increases them. Own lanes do not
      * count: budgeted by design; full tick (41–49 ms, up to 30 nuke) would reduce pool to one thread
@@ -346,7 +346,7 @@ public final class RuinWorkers {
         long[] times = server.getTickTimesNanos();
         long sum = 0;
         int n = Math.min(ADAPT_EVERY, times.length);
-        for (int i = 1; i <= n; i++) sum += Math.max(0, times[Math.floorMod(tick - i, times.length)] - WorkScheduler.ownNanos(tick - i));
+        for (int i = 1; i <= n; i++) sum += Math.max(0, times[Math.floorMod(tick - i, times.length)] - WorkBudget.ownNanos(tick - i));
         double ms = sum / (double) n / 1e6;
         double room = TICK_MS - IncomingConfig.SERVER.workBudgetMs.get();
         double idle = idleCores();
