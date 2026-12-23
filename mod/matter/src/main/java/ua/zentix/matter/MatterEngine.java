@@ -56,11 +56,18 @@ public final class MatterEngine {
     private record Reading(MatterStream.Answer answer, int[] born, double asked) {}
 
     public final Law law = new Law();
+    final Gusts gusts = new Gusts();
     final MatterGrid grid;
-    private final MatterBlocks blocks;
+    final MatterBlocks blocks;
     final int ax, ay, az;
     private final MatterGl.Program wake, still, wave, push, advU, advM, srcM, curl, force, weigh, restrict, apron, pInit, parted, smooth, project, birth, stats;
+    /** Draws the moving bodies over the openness; brings what is left in them out. */
+    final MatterGl.Program solid, out;
     private final MatterGl.Program[] all;
+    /** The programs a body changes, by those without: they run only while one stands among the bricks. */
+    private final java.util.Map<MatterGl.Program, MatterGl.Program> among = new java.util.HashMap<>();
+    /** Moving solids. */
+    final Bodies bodies = new Bodies(this);
     /** Velocity and two scratch volumes, matter twice, pressure, openness, pages. */
     final int u, u1, phi, p, a, page;
     int m, m1;
@@ -89,7 +96,7 @@ public final class MatterEngine {
     int steps;
     float time;
     final int[] low = new int[3 * MatterGrid.LEVELS];
-    private float eyeX, eyeY, eyeZ;
+    float eyeX, eyeY, eyeZ;
     /** Sums of the last reading over the finest cells: soot, dust, coarse dust, heat; for checks. */
     public final double[] totals = new double[4];
     /** Soot the sources gave since the air was last clean, m² (what the walls, the wind and thinning took since is missing from {@link #totals}), and the engine time the last reading was asked at. */
@@ -99,6 +106,8 @@ public final class MatterEngine {
     public double height;
     /** Cells that hold no number. */
     public long broken;
+    /** Fastest air of the last reading in bricks without a moving solid, m/s; the most it may be in those with one; readings in which it was held at that. */
+    private double free; private float limit; public int bounded;
     /** Highest finest-level brick with matter, for checks. */
     public float top;
 
@@ -110,6 +119,7 @@ public final class MatterEngine {
         force = MatterGl.program("force"); restrict = MatterGl.program("restrict"); apron = MatterGl.program("apron"); pInit = MatterGl.program("p_init");
         parted = MatterGl.program("parted"); smooth = MatterGl.program("smooth"); project = MatterGl.program("project"); birth = MatterGl.program("birth"); stats = MatterGl.program("stats");
         all = new MatterGl.Program[]{wake, still, wave, push, advU, advM, srcM, weigh, curl, force, restrict, apron, pInit, parted, smooth, project, birth, stats};
+        solid = MatterGl.program("solid"); out = MatterGl.program("out"); for (String o : AMONG) among.put(MatterGl.program(o), MatterGl.program(o, SOLID));
         int x = ax * PAD, y = ay * PAD, z = az * PAD;
         u = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); u1 = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); phi = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true);
         m = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); m1 = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); n = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); n1 = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true);
@@ -124,16 +134,25 @@ public final class MatterEngine {
         live = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * 32L, GL15C.GL_DYNAMIC_COPY); touch = new Touch(grid.slots);
         found = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * STAT * 4L, GL15C.GL_DYNAMIC_COPY); answer = BufferUtils.createByteBuffer(grid.slots * STAT * 4);
         for (MatterGl.Program q : all) constants(q);
+        for (MatterGl.Program q : among.values()) constants(q); constants(solid); constants(out);
         picture = new MatterPicture(this); MatterGl.check("the matter of " + grid.slots + " bricks");
     }
 
-    private static final String[] PROGRAMS = {"wake", "still", "wave", "push", "adv_u", "adv_m", "src_m", "weigh", "curl", "force", "restrict", "apron", "p_init", "parted", "smooth", "project", "birth", "stats"};
+    private static final String[] PROGRAMS = {"wake", "still", "wave", "push", "adv_u", "adv_m", "src_m", "weigh", "curl", "force", "restrict", "apron", "p_init", "parted", "smooth", "project", "birth", "stats", "solid", "out"};
+    /** Of these, what the bodies change; and the word that turns it on. */
+    private static final String[] AMONG = {"adv_m", "adv_u", "force", "restrict", "apron", "parted", "project", "stats"};
+    private static final String SOLID = "SOLID_1";
     private static int prepared;
+
+    /** The program as the step needs it. */
+    private MatterGl.Program now(MatterGl.Program q) { return bodies.on() ? among.getOrDefault(q, q) : q; }
 
     /** Compiles the next program an engine needs; false: all are there. */
     static boolean prepare() {
         if (prepared < PROGRAMS.length) MatterGl.program(PROGRAMS[prepared]);
-        else if (!MatterPicture.prepare(prepared - PROGRAMS.length)) return false;
+        else if (prepared < PROGRAMS.length + AMONG.length) MatterGl.program(AMONG[prepared - PROGRAMS.length], SOLID);
+        else if (prepared == PROGRAMS.length + AMONG.length) Bodies.warm();
+        else if (!MatterPicture.prepare(prepared - PROGRAMS.length - AMONG.length - 1)) return false;
         prepared++;
         return true;
     }
@@ -151,7 +170,7 @@ public final class MatterEngine {
     /** Frees everything on the GPU, and lets go of the blocks it asked for: another engine may go on with the same provider. */
     public void close() {
         grid.release();
-        MatterGl.free(u, u1, phi, p, a, page, m, m1, n, n1); MatterGl.freeBuffers(bricks, lists, sources, sums, spare, edges, live, found); touch.close(); waves.close(); picture.close();
+        MatterGl.free(u, u1, phi, p, a, page, m, m1, n, n1); MatterGl.freeBuffers(bricks, lists, sources, sums, spare, edges, live, found); touch.close(); waves.close(); bodies.close(); picture.close();
         for (Reading r : readings) r.answer.free();
         stream.close();
     }
@@ -275,6 +294,9 @@ public final class MatterEngine {
     /** Shares of the works taken and of all of the step begun last, and its end, engine time. */
     private double taken, planned, end;
 
+    /** The moving solids from the next step on, in the engine's coordinates and time. */
+    void solids(List<Bodies.Held> now) { bodies.set(now); }
+
     /** Moves everything {@code dt} on at once, with what the causes give meanwhile. */
     public void step(float dt, List<Release> now) { begin(dt, now); work(1); }
 
@@ -292,6 +314,7 @@ public final class MatterEngine {
     private void buffers() {
         int[] all = {bricks, lists, sources, sums, edges, live, touch.buffer()};
         for (int i = 0; i < all.length; i++) GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, i, all[i]);
+        if (bodies.on()) bodies.bind();
     }
 
     /** Begins the step to {@code dt} later, with what the causes give meanwhile; the one before is finished first. Violent moments are cut into shorter parts. */
@@ -300,16 +323,20 @@ public final class MatterEngine {
         int fine = 0; while (fine < 4 && grid.levels.get(fine).isEmpty()) fine++;
         double hard = topSpeed * dt / (4 * Math.max(MatterGrid.ACROSS[fine], 1));   // the fastest gas crosses at most about four of the finest cells a step
         if (!owed.isEmpty()) { owed.addAll(now); now = owed; owed = new ArrayList<>(); }      // the oldest first
+        now = now.stream().map(r -> r.roofed() ? r : r.fitted(blocks, MatterGrid.ACROSS[levelFor(r)], dt, law.windX, law.windZ)).toList();
         double[] parts = new double[now.size()];
         for (int i = 0; i < parts.length; i++) hard = Math.max(hard, parts[i] = parts(now.get(i), dt));
+        hard = Math.max(hard, bodies.parts(grid, time, dt));
         int n = (int) Math.clamp(Math.ceil(hard), 1, Math.clamp(WORK / Math.max(grid.slots - grid.freeSlots(), 1), 1, PARTS));
         List<Release> given = share(now, parts, n, owed); float d = dt / n;
         for (int i = 0; i < n; i++) {
+            // of the step after this one only its likely length is known
+            float next = i < n - 1 ? d : dt;
             work.add(new Work(.14, () -> matter(d, given)));
             for (int k = 1; k < 3; k++) { int pass = k; add(.11, () -> transport(pass)); }
             add(.1, () -> give(d));
-            work.add(new Work(.16, () -> { if (total > 0) { show(); picture.carry(d, waves); } steps++; time += d; }));       // the light that follows counts here
-            add(.15, this::velocity); add(.17, this::pressure); add(.06, () -> { average(u, 1); aprons(u, LAST); measure(); });
+            work.add(new Work(.16, () -> { if (total > 0) { show(); picture.carry(d, waves); } steps++; time += d; gusts.pass(d, law.windX, law.windZ); }));       // the light that follows counts here
+            add(.15, () -> velocity(next)); add(.17, this::pressure); add(.06, () -> { average(u, 1); aprons(u, LAST); measure(); });
         }
         taken = planned = 0; for (Work w : work) planned += w.share;
     }
@@ -348,24 +375,28 @@ public final class MatterEngine {
         for (Release s : now) { room(s); given += s.amounts().soot(); }
         MatterCalls.mark("room"); waves.room(this, time, time + dt, blocks); MatterCalls.mark("waves");
         settle(); MatterCalls.mark("settle");
+        if (bodies.on()) MatterStream.after();       // the openness was drawn into: its new bricks are written after that
         blocks.reread((l, x, y, z) -> { Brick b = grid.get(l, x, y, z); if (b != null) open(b); else grid.opened(l, x, y, z); }); MatterCalls.mark("reread");
         if (total == 0) return;
+        boolean drawn = bodies.before(time, dt); MatterCalls.mark("bodies");
         frame(dt);
         upload(now); MatterCalls.mark("sources");
         buffers(); MatterGl.read(1, a);
+        if (drawn) aprons(u, LAST);          // both sides of a brick's edge must know the same speed
         rouse(dt); transport(0);
     }
 
     /** One axis of the three. */
     private void transport(int k) {
         int[] axes = steps % 2 == 0 ? new int[]{0, 2, 1} : new int[]{2, 0, 1}, done = new int[3]; for (int i = 0; i < k; i++) done[axes[i]] = 1;
-        advM.use(); advM.f4("LAW", law.fall, law.stable, law.cooling, law.drop);
+        MatterGl.Program advM = now(this.advM); advM.use(); advM.f4("LAW", law.fall, law.stable, law.cooling, law.drop);
         int[] matter = {m, m1, u1, m1}, more = {n, n1, phi, n1};
         MatterGl.read(0, u); MatterGl.read(2, matter[k]); MatterGl.write(0, matter[k + 1], MatterGl.RGBA16F); MatterGl.read(3, more[k]); MatterGl.write(1, more[k + 1], MatterGl.RGBA16F);
         advM.i("AX", axes[k]); advM.i("SEED", steps * 3 + k); advM.i3("DONE", done[0], done[1], done[2]); advM.i("WIPE", k == 1 ? 1 : 0);
         // the finest level first: the coarser one takes what crosses its edge
         for (int l = 0; l < MatterGrid.LEVELS; l++) if (count[l] > 0) { advM.i("OFS", offset[l]); GL43C.glDispatchCompute(count[l] * 16, 1, 1); MatterGl.barrier(); org.lwjgl.opengl.GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT); }
         MatterGl.mark("adv_m");
+        if (k == 2 && bodies.on()) bodies.out(m1, n1, u1);
     }
 
     /** What the causes give, and the coarser levels' share of it all. */
@@ -398,19 +429,25 @@ public final class MatterEngine {
         MatterGl.mark("wake");
     }
 
-    private void velocity() {
-        advU.use(); MatterGl.read(0, u); advU.i("MODE", 0); MatterGl.write(0, phi, MatterGl.RGBA16F); over(advU, 8);
+    private void velocity(float next) {
+        MatterGl.Program advU = now(this.advU), force = now(this.force); advU.use(); MatterGl.read(0, u); advU.i("MODE", 0); MatterGl.write(0, phi, MatterGl.RGBA16F); over(advU, 8);
         aprons(phi, 1);
         advU.use(); MatterGl.read(0, u); MatterGl.read(2, phi); advU.i("MODE", 1); MatterGl.write(0, u1, MatterGl.RGBA16F); over(advU, 8);
         if (law.confinement > 0) { aprons(u1, 1); curl.use(); MatterGl.read(0, u1); MatterGl.write(0, phi, MatterGl.RGBA16F); over(curl, 8); aprons(phi, 0); }
         force.use(); force.f("LOAD", law.load); force.f4("FORCE", law.confinement, law.dustWeight, law.calmClean, law.calmMatter);
         MatterGl.read(0, u1); MatterGl.read(2, m); MatterGl.read(3, phi); MatterGl.read(4, n); MatterGl.write(0, u, MatterGl.RGBA16F); over(force, 8);
         if (touch.groups() > 0) { GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, sums); touched(push); }
+        bodies.after(time, next); airs(next);
         average(u, 1); aprons(u, 3);      // the pressure asks the bricks beside themselves
     }
 
+    /** Air beside slow bodies may be this fast, m/s: gas set free there is. */
+    private static final double CALM = 120;
+
     /** Coarse to fine: each level starts from the pressure of the one above and only has to find its own detail. */
     private void pressure() {
+        MatterGl.Program parted = now(this.parted), project = now(this.project), apron = now(this.apron);
+        if (bodies.on()) { limit = (float) (CALM + 4 * bodies.fastest + 2 * Math.min(free, 400)); project.use(); project.f("LIMIT", limit); apron.use(); apron.f("LIMIT", limit); }
         for (int l = MatterGrid.LEVELS - 1; l >= 0; l--) {
             if (count[l] == 0) continue;
             boolean root = l == MatterGrid.LEVELS - 1;
@@ -437,7 +474,7 @@ public final class MatterEngine {
         q.i("OFS", 0); GL43C.glDispatchCompute(total * groups, 1, 1); MatterGl.barrier(); MatterGl.mark(q.name); }
 
     private void average(int t, int what) {
-        restrict.use(); restrict.i("WHAT", what); MatterGl.read(0, t); MatterGl.write(0, t, MatterGl.RGBA16F);
+        MatterGl.Program restrict = now(this.restrict); restrict.use(); restrict.i("WHAT", what); MatterGl.read(0, t); MatterGl.write(0, t, MatterGl.RGBA16F);
         for (int l = 1; l < MatterGrid.LEVELS; l++) if (count[l] > 0) { restrict.i("OFS", offset[l]); GL43C.glDispatchCompute(count[l] * 8, 1, 1); MatterGl.barrier(); }
         MatterGl.mark("average");
     }
@@ -446,20 +483,27 @@ public final class MatterEngine {
     private static final int LAST = 4;
 
     private void aprons(int t, int what) {
-        apron.use(); apron.i("WHAT", what == LAST ? 1 : what); MatterGl.read(0, t); MatterGl.write(0, t, MatterGl.RGBA16F);
+        MatterGl.Program apron = now(this.apron); apron.use(); apron.i("WHAT", what == LAST ? 1 : what); MatterGl.read(0, t); MatterGl.write(0, t, MatterGl.RGBA16F);
         for (int l = MatterGrid.LEVELS - 1; l >= 0; l--) if (count[l] > 0) { if (l == 0 && what == LAST) apron.i("WHAT", 3); apron.i("OFS", offset[l]); GL43C.glDispatchCompute(count[l] * 31, 1, 1); MatterGl.barrier(); }
         MatterGl.mark("apron");
     }
 
-    private void frame(float dt) { for (MatterGl.Program q : all) air(q, dt); }
+    private void frame(float dt) { for (MatterGl.Program q : all) air(q, dt); aired = false; airs(dt); }
 
-    void air(MatterGl.Program q, float dt) { q.use(); q.f("DT", dt); q.f4("WIND", law.windX, law.ground, law.windZ, law.windHeight); }
+    /** The programs with bodies know the air of this step. */
+    private boolean aired;
+    /** They must before one runs: the first body may come in the middle of a step. */
+    private void airs(float dt) { if (aired || !bodies.on() && !bodies.any()) return; aired = true; for (MatterGl.Program q : among.values()) air(q, dt); }
+
+    void air(MatterGl.Program q, float dt) { q.use(); q.f("DT", dt); wind(q); }
+
+    private void wind(MatterGl.Program q) { q.f4("WIND", law.windX, law.ground, law.windZ, law.windHeight); gusts.give(q, law.windX, law.windZ); }
 
     private void upload(List<Release> now) {
         int n = Math.min(now.size(), MOST);
         ByteBuffer b = BufferUtils.createByteBuffer(16 + n * Release.BYTES);       // read again below, so not in the card's sight yet
         b.putInt(n).putInt(0).putInt(0).putInt(0);
-        for (int i = 0; i < n; i++) { int l = levelFor(now.get(i)); now.get(i).write(b, MatterGrid.ACROSS[l] * MatterGrid.ACROSS[l] * MatterGrid.UP[l]); }
+        for (int i = 0; i < n; i++) now.get(i).write(b, MatterGrid.ACROSS[levelFor(now.get(i))]);
         b.flip(); touch.sort(grid, now, n, stream); for (int i = 0; i < n; i++) b.putFloat(16 + i * Release.BYTES + Release.CLEAR, touch.clear(i)); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 6, touch.buffer());
         stream.room(b.remaining()).put(0, b, 0, b.remaining()); stream.to(sources, 0, 0, b.remaining());
     }
@@ -503,7 +547,7 @@ public final class MatterEngine {
         MatterCalls.mark("open");
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 0, bricks); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, spare);
         MatterGl.mark("(cpu)");
-        birth.use(); birth.f4("WIND", law.windX, law.ground, law.windZ, law.windHeight); birth.i("OFS", 0);
+        birth.use(); wind(birth); birth.i("OFS", 0);
         MatterGl.read(1, a);
         for (int l = MatterGrid.LEVELS - 1; l >= 0; l--) {
             int n = 0;
@@ -525,9 +569,14 @@ public final class MatterEngine {
         open.clear(); boolean known = blocks.fill(b.level, b.x, b.y, b.z, open); open.clear();
         stream.room(open.capacity()).put(0, open, 0, open.capacity()); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, a);
         stream.image(GL12C.GL_TEXTURE_3D, 0, b.slot % ax * PAD, b.slot / ax % ay * PAD, b.slot / (ax * ay) * PAD, PAD, PAD, PAD, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE);
-        boolean walls = walls(open); MatterGrid.read(b, known, open); b.clear = clear(b, open); open.clear(); if (walls == b.walls) return;
-        b.walls = walls; stream.room(4).putInt(0, walls ? 1 : 0); stream.to(bricks, ((long) b.slot * MatterGrid.WORDS + 7) * 4, 0, 4);
+        boolean walls = walls(open); MatterGrid.read(b, known, open); b.clear = clear(b, open); open.clear(); bodies.opened(b); if (walls == b.walls) return;
+        b.walls = walls; flags(b);
     }
+
+    private void flags(Brick b) { stream.room(4).putInt(0, b.flags()); stream.to(bricks, ((long) b.slot * MatterGrid.WORDS + 7) * 4, 0, 4); }
+
+    /** A body is drawn into the brick, or none any more. */
+    void flag(Brick b, boolean body) { if (body == b.body) return; b.body = body; flags(b); }
 
     /** {@link Brick#clear} of a brick with these cells. */
     static float clear(Brick b, ByteBuffer open) {
@@ -583,7 +632,7 @@ public final class MatterEngine {
         boolean ask = readings.size() <= 4; GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, found);
         GL43C.glClearBufferData(GL43C.GL_SHADER_STORAGE_BUFFER, GL30C.GL_R32UI, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (ByteBuffer) null);
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, found);
-        stats.use(); stats.f("FALL", law.drop); stats.f4("EPS", law.faint, law.tepid, 2, 0); MatterGl.read(0, u); MatterGl.read(2, m); MatterGl.read(4, n); over(stats, 8);
+        MatterGl.Program stats = now(this.stats); stats.use(); if (bodies.on()) stats.f("LIMIT", limit); stats.f("FALL", law.drop); stats.f4("EPS", law.faint, law.tepid, 2, 0); MatterGl.read(0, u); MatterGl.read(2, m); MatterGl.read(4, n); over(stats, 8);
         org.lwjgl.opengl.GL42C.glMemoryBarrier(org.lwjgl.opengl.GL42C.GL_BUFFER_UPDATE_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
         if (!ask) return;
         int[] born = new int[grid.slots];
@@ -638,7 +687,7 @@ public final class MatterEngine {
 
     /** Neighbours where matter comes near a side, fewer where a brick has nothing to show. */
     private void act(IntBuffer d, int[] born) {
-        java.util.Arrays.fill(totals, 0); worstDivergence = 0; topSpeed = 0; broken = 0; height = 0; top = -1e9f;
+        java.util.Arrays.fill(totals, 0); worstDivergence = 0; topSpeed = 0; free = 0; broken = 0; boolean held = false; height = 0; top = -1e9f;
         List<Brick> now = new ArrayList<>();
         for (Brick b : grid.at) if (b != null && b.born == born[b.slot]) now.add(b);
         now.sort(java.util.Comparator.comparingInt(b -> -b.level));
@@ -649,7 +698,8 @@ public final class MatterEngine {
             int sides = d.get(i + 2); broken += d.get(i + 10); double cell = MatterGrid.ACROSS[b.level] * MatterGrid.ACROSS[b.level] * MatterGrid.UP[b.level]; height += (d.get(i + 11) & 0xffffffffL) / 50. * cell;
             for (int k = 0; k < 4; k++) totals[k] += (d.get(i + 4 + k) & 0xffffffffL) / 1e5 * cell;
             if (b.kids == 0) {
-                worstDivergence = Math.max(worstDivergence, (d.get(i + 8) & 0xffffffffL) / 1e4); topSpeed = Math.max(topSpeed, (d.get(i + 9) & 0xffffffffL) / 100.);
+                worstDivergence = Math.max(worstDivergence, (d.get(i + 8) & 0xffffffffL) / 1e4); double speed = (d.get(i + 9) & 0x7fffffff) / 100.; topSpeed = Math.max(topSpeed, speed);
+                if (!b.body) free = Math.max(free, speed); held |= d.get(i + 9) < 0;
                 if (tau > .02) top = Math.max(top, (b.y + 1) * MatterGrid.UP[b.level] * 16);
             }
             b.shades = tau > (b.shades ? 5e-4f : 1e-3f);        // 1 % of the sun through the whole brick
@@ -681,6 +731,7 @@ public final class MatterEngine {
                 }
             if (b.full || b.idle > 5 || b.smooth > (grid.freeSlots() < grid.slots / 5 ? 4 : 20) && b.level < MatterGrid.LEVELS - 1) gone.add(b);
         }
+        if (held && bodies.on()) bounded++;
         height /= Math.max(totals[0] + totals[1], 1e-9);
         Collections.reverse(gone);  // finest first
         for (Brick b : gone) if (grid.at[b.slot] == b && grid.loose(b)) grid.drop(b);
