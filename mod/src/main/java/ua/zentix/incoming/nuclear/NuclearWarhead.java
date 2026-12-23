@@ -207,7 +207,7 @@ public final class NuclearWarhead {
             // mobs get sick like players (undead and armor stands do not); a mob loaded late was dosed at the burst, as long
             // ago as the detonation's own strike clock says (its body had that one cause then)
             if (RadiationTicker.affectsMob(living)) RadiationTicker.addDose(living, gy, d, late
-                    ? NuclearEvents.get(level).seconds(d, level) / ua.zentix.incoming.util.WorldClock.SECONDS_PER_TICK : 0);
+                    ? NuclearEvents.get(level).seconds(d, level) / ua.zentix.base.api.WorldClock.SECONDS_PER_TICK : 0);
         } else if (rem >= 1000) {
             StrikeOwner.hurt(living, ModDamageTypes.source(level, ModDamageTypes.RADIATION, null, attacker), Float.MAX_VALUE);
         } else if (rem >= 400) {

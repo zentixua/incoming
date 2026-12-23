@@ -2,9 +2,12 @@ package ua.zentix.base;
 
 import com.mojang.logging.LogUtils;
 import net.minecraft.resources.ResourceLocation;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.common.NeoForge;
 import org.slf4j.Logger;
+import ua.zentix.base.api.WorldClock;
 import ua.zentix.base.inside.Events;
 import ua.zentix.base.inside.Facts;
 import ua.zentix.base.inside.Lanes;
@@ -26,6 +29,9 @@ public final class Base {
         Lanes.register(bus);
         Events.register(bus);
         SeaLevels.register(bus);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, WorldClock::onServerTick);
+        NeoForge.EVENT_BUS.addListener(WorldClock::onServerTickPre);
+        NeoForge.EVENT_BUS.addListener(WorldClock::onCommand);
     }
 
     public static ResourceLocation id(String path) {

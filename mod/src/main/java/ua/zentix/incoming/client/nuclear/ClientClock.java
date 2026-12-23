@@ -2,7 +2,7 @@ package ua.zentix.incoming.client.nuclear;
 
 import net.minecraft.client.multiplayer.ClientLevel;
 import ua.zentix.incoming.net.S2C;
-import ua.zentix.incoming.util.WorldClock;
+import ua.zentix.base.api.WorldClock;
 
 import java.lang.ref.WeakReference;
 

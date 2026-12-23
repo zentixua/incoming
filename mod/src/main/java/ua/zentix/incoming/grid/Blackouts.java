@@ -17,7 +17,7 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.api.ClaimQuery;
 import ua.zentix.incoming.warhead.Warheads;
 import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.util.WorldClock;
+import ua.zentix.base.api.WorldClock;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.api.GridOutageEvent;
 import ua.zentix.incoming.api.GridRestoreEvent;

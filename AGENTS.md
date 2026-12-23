@@ -150,7 +150,7 @@ like the best real footage, and the world remembers it.
   `CUSTOM`), performance, convenience (`settings.md`). Not done by design: damage sliders, a small "game-size" nuke
   default, smoke or fire shorter than its law.
 - **Time** (`docs/design/time.md`): what a strike puts into the air lives in real time; what stays on the ground (fires,
-  contamination, blackouts, injuries) runs real during the show, then at the world's rate (`util/WorldClock`).
+  contamination, blackouts, injuries) runs real during the show, then at the world's rate (`base/api/WorldClock`).
 - **Physics deviations** only by preset scale, Artem's decision or a presentation call; each marked "not physical" in
   code and in the guide's deviation list.
 

@@ -1,4 +1,4 @@
-package ua.zentix.incoming.util;
+package ua.zentix.base.api;
 
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -10,7 +10,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.neoforge.event.CommandEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
-import ua.zentix.incoming.Incoming;
+import ua.zentix.base.Base;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -35,10 +35,9 @@ import java.util.function.Predicate;
  * Three readings:
  * <ul>
  *     <li>{@link #now} — the clock with every jump: what nobody sees change (doses, injuries, outages, repairs);</li>
- *     <li>{@link #rateClock} — the clock without jumps: the world's rate alone, for a strike's clock after its show
- *     ({@link StrikeClock});</li>
+ *     <li>{@link #rateClock} — the clock without jumps: the world's rate alone, for an event's clock after its show;</li>
  *     <li>per dimension, {@link #counted} — jumps that fell while nobody in that dimension was awake (spectators and idle
- *     players are awake); they move the strikes there and end their shows. A jump with someone awake is {@link #unseen}:
+ *     players are awake); they move the events there and end their shows. A jump with someone awake is {@link #unseen}:
  *     it moves only what nobody sees change. A jump that falls while a blast front crosses the dimension
  *     ({@link #holdJumpsWhile}) waits for the front to end, then counts only if nobody there is awake by then (the sleepers
  *     woke with the skip); otherwise it is unseen. Fixed-time dimensions (Nether, End) count no jumps.</li>
@@ -48,7 +47,7 @@ import java.util.function.Predicate;
  * meaning: under a vanilla day both clocks advance together.
  */
 public final class WorldClock extends SavedData {
-    private static final String NAME = Incoming.MOD_ID + "_world_clock";
+    private static final String NAME = Base.ID + "_world_clock";
     /** World-clock ticks per hour of the day. */
     public static final double HOUR = 1000;
     /** World-clock seconds per world-clock tick: an hour is 1000 ticks. */
@@ -96,7 +95,7 @@ public final class WorldClock extends SavedData {
                 new Factory<>(() -> new WorldClock(overworld.getGameTime(), overworld.getGameTime()), WorldClock::load, null), NAME);
     }
 
-    /** {@code seen} is told when a held jump turns out seen ({@link #settle}): strikes born during the hold drop it. */
+    /** {@code seen} is told when a held jump turns out seen ({@link #settle}): events born during the hold drop it. */
     public static void onHeldSeen(java.util.function.ObjDoubleConsumer<ServerLevel> seen) {
         heldSeen = seen;
     }
@@ -125,7 +124,7 @@ public final class WorldClock extends SavedData {
         return (long) Math.floor(now(level));
     }
 
-    /** World clock without jumps, ticks: the world's rate alone ({@link StrikeClock}). */
+    /** World clock without jumps, ticks: the world's rate alone. */
     public static double rateClock(Level level) {
         return level.getServer() == null ? level.getGameTime() : get(level.getServer()).rateTicks;
     }
@@ -136,7 +135,7 @@ public final class WorldClock extends SavedData {
     }
 
     /**
-     * The jumps counted in {@code level}'s dimension rose this tick: its players are told at once, so the strikes' air they
+     * The jumps counted in {@code level}'s dimension rose this tick: its players are told at once, so the events' air they
      * wake to is already as old as the night made it.
      */
     public static boolean countedRose(Level level) {
@@ -144,7 +143,7 @@ public final class WorldClock extends SavedData {
         return j != null && j.roseAt == level.getGameTime();
     }
 
-    /** Jumps counted in {@code level}'s dimension so far (nobody there awake), ticks: they move its strikes. */
+    /** Jumps counted in {@code level}'s dimension so far (nobody there awake), ticks: they move its events. */
     public static double counted(Level level) {
         Jumps j = jumps(level);
         return j == null ? 0 : j.counted;
@@ -152,7 +151,7 @@ public final class WorldClock extends SavedData {
 
     /**
      * Jumps not counted in {@code level}'s dimension so far (someone there awake), ticks: they move only what nobody sees
-     * change; a clock of such a state adds them to its strike clock.
+     * change; a clock of such a state adds them to its event clock.
      */
     public static double unseen(Level level) {
         Jumps j = jumps(level);
@@ -164,7 +163,7 @@ public final class WorldClock extends SavedData {
         return level.getServer() == null ? null : get(level.getServer()).jumps.get(level.dimension().location().toString());
     }
 
-    /** What a strike clock reads in {@code level} now ({@link StrikeClock}). */
+    /** What a event clock reads in {@code level} now. */
     public static Reading reading(Level level) {
         return new Reading(level.getGameTime(), rateClock(level), counted(level));
     }
@@ -400,7 +399,7 @@ public final class WorldClock extends SavedData {
 
     /**
      * A jump held by a front, once it has crossed: counted if nobody in the dimension is awake now; otherwise it is a jump
-     * someone sees (unseen). Those who slept through the skip woke with it and are watching the strike, so moving its air,
+     * someone sees (unseen). Those who slept through the skip woke with it and are watching the event, so moving its air,
      * fires or show now would change them in front of a player (rule 7).
      */
     private void settle(MinecraftServer server) {
@@ -455,7 +454,7 @@ public final class WorldClock extends SavedData {
         setDirty();
     }
 
-    static WorldClock load(CompoundTag tag, HolderLookup.Provider registries) {
+    public static WorldClock load(CompoundTag tag, HolderLookup.Provider registries) {
         double ticks = tag.getDouble("ticks");
         // saved before the clock without jumps: it starts where the clock is (only its differences are read)
         WorldClock c = new WorldClock(ticks, tag.contains("rate_ticks") ? tag.getDouble("rate_ticks") : ticks);

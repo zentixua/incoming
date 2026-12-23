@@ -153,14 +153,14 @@ public final class FuelFireGameTests {
     public static void aCountedNightBurnsTheCraterFuelOut(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         net.minecraft.server.MinecraftServer server = level.getServer();
-        ua.zentix.incoming.util.WorldClock clock = ua.zentix.incoming.util.WorldClock.get(server);
+        ua.zentix.base.api.WorldClock clock = ua.zentix.base.api.WorldClock.get(server);
         String dim = level.dimension().location().toString();
         java.util.Map<String, double[]> saved = new java.util.HashMap<>();
         for (ServerLevel l : server.getAllLevels()) saved.put(l.dimension().location().toString(), clock.jumpsForTest(l.dimension().location().toString()));
         Vec3 at = Vec3.atBottomCenterOf(h.absolutePos(CENTER));
         calm(h);
         StrikeGameTests.afterTest(h, () -> {
-            ua.zentix.incoming.util.WorldClock.holdJumpsWhile(ua.zentix.incoming.nuclear.NuclearStrikes::frontCrossing);
+            ua.zentix.base.api.WorldClock.holdJumpsWhile(ua.zentix.incoming.nuclear.NuclearStrikes::frontCrossing);
             saved.forEach(clock::restoreJumpsForTest);
         });
         FuelPool law = WeaponType.DRONE.spec().pool();
@@ -182,7 +182,7 @@ public final class FuelFireGameTests {
                 unseen[0] = t;
             } else if (unseen[0] != Long.MIN_VALUE && t - unseen[0] >= 20) {
                 // a night nobody saw: counted
-                ua.zentix.incoming.util.WorldClock.holdJumpsWhile(l -> false);
+                ua.zentix.base.api.WorldClock.holdJumpsWhile(l -> false);
                 clock.recordAwakeForTest(server);
                 clock.jumpForTest(server, 8000);
                 h.assertTrue(clock.jumpsForTest(dim)[0] == saved.get(dim)[0] + 8000, "the night was not counted: "

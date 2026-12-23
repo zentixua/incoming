@@ -7,7 +7,7 @@ import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.strike.StrikeClouds;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.base.api.Air;
-import ua.zentix.incoming.util.WorldClock;
+import ua.zentix.base.api.WorldClock;
 
 import java.util.ArrayList;
 import java.util.List;

@@ -806,7 +806,7 @@ public final class S2C {
     }
 
     /**
-     * The server's world clocks ({@code util.WorldClock}) and this dimension's detonation clock anchors
+     * The server's world clocks ({@code WorldClock}) and this dimension's detonation clock anchors
      * ({@code util.StrikeClock}, {@code nuclear.NuclearEvents.Anchor}). Sent to every player once a second, also with no
      * detonations (the hearing clock follows it), when a show ends and on entry: the whole state in one packet, so the last
      * one (all a Flashback snapshot keeps) restores it after a replay seek; a lagging server pulls a client that ran ahead

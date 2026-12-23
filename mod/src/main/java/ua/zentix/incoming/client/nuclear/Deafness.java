@@ -43,7 +43,7 @@ import java.util.WeakHashMap;
  */
 public final class Deafness {
     /** World-clock ticks per hour. */
-    private static final double HOUR_TICKS = ua.zentix.incoming.util.WorldClock.HOUR;
+    private static final double HOUR_TICKS = ua.zentix.base.api.WorldClock.HOUR;
     /**
      * Ringing loop volume for a tone as loud as world sound ({@link HearingModel#ringing} 1) (est.); at the ring's ceiling the
      * loop plays under the quiet ambience ({@code SoundAssetsTest.ringingPlaysUnderTheQuietAmbience}).
