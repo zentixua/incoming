@@ -8,7 +8,7 @@ import org.jetbrains.annotations.Nullable;
  * What a block is made of, one shared object per material: laws compare and read, never allocate. A block of a building stands for
  * a real element (a brick wall, a floor slab), so its {@link #thickness} is that element's, not one metre.
  * <p>
- * Densities are handbook values. Thickness: 0.38-0.40 m masonry wall, 0.20 m reinforced slab, boards on a frame 0.04 m, glazing
+ * Densities are handbook values. Thickness: 0.25-0.30 m masonry wall, 0.20 m reinforced slab, boards on a frame 0.04 m, glazing
  * 0.008 m. Bending strengths are effective (est.); what they are checked against is in the destruction part.
  *
  * @param name     its name in data ({@link #named})
@@ -66,8 +66,9 @@ public record Material(String name, Form form, double density, double thickness,
     public static final Material UNKNOWN = known(new Material("unknown", Form.FIRM, 0, 1, 0, 0, 0, 1, Breach.REINFORCED, false, 0, Hold.NONE));
     public static final Material FIRM = known(new Material("firm", Form.FIRM, 3000, 1, 0, 0, 0, 1, Breach.REINFORCED, false, 0, new Hold(1.6, 90, 90, 900, 2, 2)));
 
-    public static final Material BRICK = plate("brick", 1800, .38, 1.2e6, 0, Breach.ROCK, false, new Hold(1, 4, 2.5, 30, 1, 1));
-    public static final Material MASONRY = plate("masonry", 2200, .40, 1.2e6, 0, Breach.ROCK, false, new Hold(1.3, 5, 3, 60, 1.4, 1.2));
+    /** A house wall one brick thick, as the houses of the damage tables have; the strength with the arch it makes between floors (est., by those tables). */
+    public static final Material BRICK = heap(plate("brick", 1800, .25, 1.7e6, 0, Breach.ROCK, false, new Hold(1, 4, 2.5, 30, 1, 1)), .53);
+    public static final Material MASONRY = heap(plate("masonry", 2200, .30, 1.6e6, 0, Breach.ROCK, false, new Hold(1.3, 5, 3, 60, 1.4, 1.2)), .56);
     /** Reinforced: bending steel gives long before it is lost. */
     public static final Material CONCRETE = plate("concrete", 2400, .20, 8.4e6, .2, Breach.REINFORCED, false, new Hold(1.2, 5, 7, 60, 1.7, 1.3));
     /** Boards on their frame; the frame's weight counts in the density. */
@@ -88,6 +89,11 @@ public record Material(String name, Form form, double density, double thickness,
     /** Torches, lanterns, pots, carpets. */
     public static final Material TRIFLE = loose("trifle", 1.5, 11e3, .1, 0);
     public static final Material FENCE = loose("fence", 12, 60e3, .3, .15);
+
+    /** presentation: more of it stays than the thin wall had, so a heap lies where a house stood. */
+    private static Material heap(Material m, double rubble) {
+        return known(new Material(m.name, m.form, m.density, m.thickness, m.bend, m.turn, m.opens, m.cover, m.breach, m.natural, rubble, m.hold));
+    }
 
     private static Material plate(String name, double density, double thickness, double bend, double turn, Breach breach, boolean natural, Hold hold) {
         // broken masonry lies about 1.4 times looser than it stood

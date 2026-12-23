@@ -39,6 +39,8 @@ final class Front {
     private final boolean[] crushed;
     private final BlockState[] was;
     private final int count;
+    /** Ground over a hollow, torn off when the last block has gone: it sinks. */
+    private final List<BlockPos> torn = new ArrayList<>();
     private int next, ticks, after;
 
     /**
@@ -81,6 +83,10 @@ final class Front {
         // what another mod added to the list goes the game's way too
         own.addAll(left);
         if (!own.isEmpty()) BlockWriter.of(level, cause).exploded(window, own, x);
+        for (int i = 0; i < blast.contact.torn; i++) torn.add(new BlockPos(blast.contact.loosened[3 * i], blast.contact.loosened[3 * i + 1], blast.contact.loosened[3 * i + 2]));
+        // a hollow that claims have kept shut lets nothing sink
+        if (n == 0) torn.clear();
+        else if (!torn.isEmpty()) filter.accept(torn);
         event = n == 0 ? null : Destruction.open(level, BlockPos.containing(x.center()), cause);
     }
 
@@ -105,7 +111,7 @@ final class Front {
             // the event closes itself after a second: whatever is late goes with the last portion
             for (; next < count && (seconds[next] <= now || ticks >= 15); next++)
                 event.remove(BlockPos.of(place[next]), new Vec3(vx[next], vy[next], vz[next]), crushed[next]);
-            if (next == count) event.close();
+            if (next == count) close();
             return next < count || fire;
         }
         if (!fire) return false;
@@ -118,6 +124,11 @@ final class Front {
     void finish() {
         if (next >= count) return;
         for (; next < count; next++) event.remove(BlockPos.of(place[next]), new Vec3(vx[next], vy[next], vz[next]), crushed[next]);
+        close();
+    }
+
+    private void close() {
+        torn.forEach(event::loosen);
         event.close();
     }
 

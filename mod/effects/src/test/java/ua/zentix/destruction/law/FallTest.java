@@ -259,4 +259,19 @@ class FallTest {
             assertTrue(f.n < 3000, "looks at " + f.n);
         }
     }
+
+    /** What stands on ground that sinks over a deep charge goes down with it, and the ground beside stays. */
+    @Test
+    void aHouseSinksWithItsGround() {
+        Town t = new Town().house(-2, -2, 5, 5, 4, Stuffs.BRICK, Stuffs.CONCRETE);
+        Removals r = Opening.contact(t, 8.5, 0, .5, 0, -1, 0, 14, 2400, 1, new Removals());
+        assertTrue(r.torn > 200);
+        assertEquals(0, go("house beside the hollow", t, r).fell.stream().filter(b -> b[1] >= 0).count());
+        r = Opening.contact(t.set(0, 0, 0, Stuffs.BRICK), .5, 1, .5, 0, -1, 0, 15, 2400, 1, new Removals());
+        Fall f = go("house over the hollow", t, r);
+        int house = 0, soil = 0;
+        for (int[] b : f.fell) if (b[1] >= 0) house++;
+        else soil++;
+        assertTrue(house > 60 && soil >= r.torn * .95, house + " of the house, " + soil + " of the ground, torn " + r.torn);
+    }
 }

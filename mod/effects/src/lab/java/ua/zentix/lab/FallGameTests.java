@@ -17,10 +17,12 @@ import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.levelgen.structure.templatesystem.JigsawReplacementProcessor;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
@@ -32,6 +34,8 @@ import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Consequences;
 import ua.zentix.base.api.WorldRules;
 import ua.zentix.destruction.api.Destruction;
+import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Stuff;
 
 /** Falls in the running game: what goes, what stays, what is not lost. Each test has a place of its own, far from the others'. A batch of their own: houses are built in one tick, and the tests that count ticks would meet a late server. */
 @GameTestHolder(Base.ID)
@@ -116,6 +120,46 @@ public final class FallGameTests {
             test.assertTrue(after < before && after > before / 3, "blocks " + before + " -> " + after);
             test.assertTrue(l.getBlockState(o.offset(2, 30, 6)).isAir() || air == 0, "the corner still stands");
             test.assertTrue(air == 0, air + " blocks hang in the air");
+        }).thenSucceed();
+    }
+
+    /** Cracks are kept with the block they are in, count for the next blast and go with the block. */
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 200)
+    public static void cracksStayWithTheirBlock(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        BlockPos p = test.absolutePos(new BlockPos(1, 2, 1));
+        l.setBlockAndUpdate(p, Blocks.BRICKS.defaultBlockState());
+        Destruction.Event e = Destruction.open(l, p, House.cause());
+        e.crack(p, .5);
+        e.crack(p, .3);
+        e.crack(p.above(), .5);
+        e.close();
+        Cells none = (x, y, z) -> Stuff.AIR;
+        BoundingBox box = new BoundingBox(p).inflatedBy(2);
+        Cells c = Destruction.cracked(l, box, none);
+        test.assertTrue(c.strain(p.getX(), p.getY(), p.getZ()) == .5, "the crack is not kept");
+        test.assertTrue(c.strain(p.getX(), p.getY() + 1, p.getZ()) == 0, "air is cracked");
+        l.setBlockAndUpdate(p, Blocks.STONE.defaultBlockState());
+        test.assertTrue(Destruction.cracked(l, box, none) == none, "another block has the crack");
+        test.succeed();
+    }
+
+    /** The ground over a charge under a house sinks, and the end of the house with it. */
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 20000)
+    public static void theGroundSinksOverADeepCharge(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        BlockPos o = place(test, 21).above(26);
+        // the test world is four blocks deep
+        for (BlockPos p : BlockPos.betweenClosed(o.offset(-14, -26, -14), o.offset(20, -1, 26))) l.setBlock(p, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        House.flats(l, o, 17, 13, 5);
+        int before = count(l, o, 17, 20, 13);
+        test.startSequence().thenIdle(2).thenExecute(() -> DeepCharge.go(l, o.offset(2, 0, 9), 2400, 10)).thenIdle(20).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenExecute(() -> {
+            int after = count(l, o, 17, 20, 13), sunk = 0;
+            // the pit is full of the house by now
+            for (BlockPos p : BlockPos.betweenClosed(o.offset(-1, -1, 6), o.offset(5, -1, 12))) if (!l.getBlockState(p).is(Blocks.STONE)) sunk++;
+            System.out.println("FALL deep charge: " + before + " blocks, " + after + " after, " + sunk + " of 49 sunk");
+            test.assertTrue(after < before - 100, "the house stands");
+            test.assertTrue(sunk > 10, "the ground stands");
         }).thenSucceed();
     }
 
@@ -212,6 +256,63 @@ public final class FallGameTests {
         int gone = n;
         test.startSequence().thenIdle(10).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling"))
                 .thenExecute(() -> test.assertTrue(count(l, o, 17, 14, 9) == before - gone, "left " + count(l, o, 17, 14, 9) + " of " + before + ", knocked out " + gone)).thenSucceed();
+    }
+
+    /** A fall lives on for a while, and the next event beside it joins it: what was built meanwhile is there for it too. */
+    @GameTest(template = "pad", batch = "meanwhile", timeoutTicks = 20000)
+    public static void whatIsBuiltWhileAFallRunsBreaks(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        BlockPos o = place(test, 22), wall = o.offset(16, 0, 0);
+        House.cottage(l, o);
+        knock(l, o, o.offset(8, 2, 6), o);
+        test.startSequence().thenIdle(20).thenExecute(() -> {
+            for (BlockPos p : BlockPos.betweenClosed(wall, wall.offset(0, 5, 9))) l.setBlockAndUpdate(p, Blocks.BRICKS.defaultBlockState());
+            knock(l, wall, wall.offset(0, 5, 9), wall);
+        }).thenIdle(10).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenExecute(() -> {
+            int left = 0;
+            for (BlockPos p : BlockPos.betweenClosed(wall.above(3), wall.offset(0, 5, 9))) if (l.getBlockState(p).is(Blocks.BRICKS)) left++;
+            test.assertTrue(left == 0, left + " bricks of the new wall stand");
+        }).thenSucceed();
+    }
+
+    /** A house set and hit in one tick, after somebody has looked at the place in it: it breaks all the same. */
+    @GameTest(template = "pad", batch = "same_tick", timeoutTicks = 20000)
+    public static void whatIsBuiltAndHitInOneTickBreaks(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        BlockPos o = place(test, 24);
+        test.startSequence().thenIdle(3).thenExecute(() -> {
+            Destruction.open(l, o, House.cause()).close();
+            for (BlockPos p : BlockPos.betweenClosed(o, o.offset(0, 5, 9))) l.setBlockAndUpdate(p, Blocks.BRICKS.defaultBlockState());
+            knock(l, o, o.offset(0, 5, 9), o);
+        }).thenIdle(10).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenExecute(() -> {
+            int left = 0;
+            for (BlockPos p : BlockPos.betweenClosed(o.above(3), o.offset(0, 5, 9))) if (l.getBlockState(p).is(Blocks.BRICKS)) left++;
+            test.assertTrue(left == 0, left + " bricks stand");
+        }).thenSucceed();
+    }
+
+    /** Blocks knocked out in one tick of a big house leave the world at once, not after the long look at what stood on them. */
+    @GameTest(template = "pad", batch = "at_once", timeoutTicks = 20000)
+    public static void blocksKnockedOutGoAtOnce(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        BlockPos o = place(test, 23);
+        House.flats(l, o, 33, 13, 9);
+        List<BlockPos> out = new ArrayList<>();
+        for (BlockPos p : BlockPos.betweenClosed(o, o.offset(12, 5, 6))) if (!l.getBlockState(p).isAir() && out.size() < 180) out.add(p.immutable());
+        long[] at = new long[1];
+        List<Integer> left = new ArrayList<>();
+        var s = test.startSequence().thenIdle(40).thenExecute(() -> {
+            var event = Destruction.open(l, o, House.cause());
+            out.forEach(p -> event.remove(p, Vec3.ZERO, false));
+            event.close();
+            at[0] = l.getGameTime();
+        });
+        for (int i = 0; i < 10; i++) s = s.thenIdle(1).thenExecute(() -> left.add((int) out.stream().filter(p -> !l.getBlockState(p).isAir()).count()));
+        s.thenExecute(() -> {
+            System.out.println("FALL at once: of " + out.size() + " left by tick " + left);
+            // ticks here are far shorter than in play, the laws take as long
+            test.assertTrue(left.get(9) == 0, "still there after ten ticks: " + left);
+        }).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenSucceed();
     }
 
     /** What the lab's mod hears of the blocks that move. */
