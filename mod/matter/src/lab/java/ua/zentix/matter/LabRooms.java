@@ -202,6 +202,7 @@ final class LabRooms {
             if (k % 10 == 9) System.out.printf(Locale.ROOT, "falls t %.2f (%.0f s) dt %.3f bricks %s speed %.0f div %.1f: fine dust %.0f of %.0f, %+.2f %%%n", e.time(), (System.nanoTime() - t0) / 1e9, dt, java.util.Arrays.toString(e.bricksByLevel()), e.topSpeed, e.worstDivergence, given * (1 + off), given, 100 * off);
             if (balance != null) { for (Release q : now) told += q.amounts().fine(); if (k % 5 == 4) { balance.print(String.format(Locale.ROOT, "step %d given %.0f", k, told), 6); told = 0; } }
         }
+        double[] is = e.held(); double y = is[10] / Math.max(is[0] + is[1], 1e-9), high = Math.sqrt(Math.max(is[14] / Math.max(is[0] + is[1], 1e-9) - y * y, 0)), wide = Math.sqrt(is[13] / Math.max(is[0] + is[1], 1e-9)); System.out.printf(Locale.ROOT, "falls: the middle of the dust %.2f m high, spread up %.2f, across %.1f m%n", y, high, wide);
         boolean fails = most > 5e-4 || least < -5e-4 || e.broken > 0; System.out.printf(Locale.ROOT, "falls: %s; fine dust held %+.3f to %+.3f %% off what was given, %.0f s%n", fails ? "FAILS" : "holds", 100 * least, 100 * most, (System.nanoTime() - t0) / 1e9);
         if (balance != null) balance.close(); e.close(); return fails;
     }

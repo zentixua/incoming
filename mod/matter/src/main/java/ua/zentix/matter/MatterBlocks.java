@@ -50,14 +50,46 @@ public interface MatterBlocks {
      * burst raises no dust in the street; all of them a closed room.
      */
     default int walls(double x, double y, double z) {
-        int bx = (int) Math.floor(x), bz = (int) Math.floor(z), n = 0; double from = y + .5;
-        while (from < y + DEEP && full(bx, (int) Math.floor(from), bz)) from++;
+        int n = 0; double from = above(x, y, z);
         for (int i = -1; i <= 1; i++) for (int j = 0; j <= 1; j++) for (int k = -1; k <= 1; k++) {
             if (i == 0 && j == 0 && k == 0) continue;
             double s = HALL / Math.sqrt(i * i + j * j + k * k);
             if (way(x, from, z, x + s * i, from + s * j, z + s * k) != Double.POSITIVE_INFINITY) n++;
         }
         return n;
+    }
+
+    /** Height from which a burst at the place looks round: it may lie in the floor. */
+    private double above(double x, double y, double z) {
+        int bx = (int) Math.floor(x), bz = (int) Math.floor(z); double from = y + .5;
+        while (from < y + DEEP && full(bx, (int) Math.floor(from), bz)) from++;
+        return from;
+    }
+
+    /** Offsets beside a way at which it is looked along again, m, and the width each stands for. */
+    double[] BESIDE = {0, 1, -1, 2, -2, 4, -4, 8, -8}, WIDE = {1, 1, 1, 1.5, 1.5, 3, 3, 4, 4};
+
+    /**
+     * How wide the way out is from the place, m²: over the {@link #WAYS} together, the cross-section of the air that goes {@link #HALL} m on in each. A door is 2, the sky over a
+     * courtyard hundreds, a closed room 0. Counted no farther than {@code enough}.
+     */
+    default double opening(double x, double y, double z, double enough) {
+        double from = above(x, y, z), sum = 0;
+        for (int j = 1; j >= 0; j--) for (int i = -1; i <= 1; i++) for (int k = -1; k <= 1; k++) {
+            if (i == 0 && j == 0 && k == 0) continue;
+            double len = Math.sqrt(i * i + j * j + k * k), dx = i / len, dy = j / len, dz = k / len, flat = Math.hypot(dx, dz);
+            // across the way: level, and square to both
+            double ux = flat > 0 ? -dz / flat : 1, uz = flat > 0 ? dx / flat : 0, vx = -dy * uz, vy = dx * -uz + dz * ux, vz = dy * ux;
+            // to the side asked anew: a kept answer (open) is one for some blocks round. One opening: a line beside the way that goes on from one that does, or a door in the next wall would show the field behind it
+            boolean[][] goes = new boolean[BESIDE.length][BESIDE.length];
+            for (int a = 0; a < BESIDE.length; a++) for (int b = 0; b < BESIDE.length; b++) {
+                if (a + b > 0 && !(a > 0 && goes[Math.max(a - 2, 0)][b]) && !(b > 0 && goes[a][Math.max(b - 2, 0)])) continue;
+                double p = BESIDE[a], q = BESIDE[b], sx = x + p * ux + q * vx, sy = from + q * vy, sz = z + p * uz + q * vz;
+                if (a + b > 0 && way(x, from, z, sx, sy, sz) != Double.POSITIVE_INFINITY || !open(sx, sy, sz, sx + HALL * dx, sy + HALL * dy, sz + HALL * dz)) continue;
+                goes[a][b] = true; if ((sum += WIDE[a] * WIDE[b]) >= enough) return sum;
+            }
+        }
+        return sum;
     }
 
     /** Nothing full stands between a and b; may be as old as half a second. */
