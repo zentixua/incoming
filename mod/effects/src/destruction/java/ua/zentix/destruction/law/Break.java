@@ -22,9 +22,9 @@ public final class Break {
     /** Part of the mass that moves with the middle of the plate (UFC 3-340-02 table 3-12, 0.66 for a one-way strip in the plastic range). */
     private static final double MOVING = .66;
     /** Furthest a support is looked for, blocks; beyond it the plate counts as held there. */
-    static final int SPAN = 12;
+    public static final int SPAN = 12;
     /** Blocks deep a plate may be; thicker is a mass: it does not bend, only contact opens it. */
-    static final int DEEP = 4;
+    public static final int DEEP = 4;
     /** Drag keeps pieces below this in the first metres (est.). */
     private static final double FASTEST = 60;
     /** Share of the wave that passes through a wall broken to rubble before it has moved away (est.). */
@@ -111,10 +111,19 @@ public final class Break {
      * a zero way means still gas pressing all round, not reflected.
      */
     public static long ask(Cells cells, int x, int y, int z, double peak, double impulse, double wx, double wy, double wz) {
-        Stuff s = cells.at(x, y, z);
-        if (s.form() == Form.VOID) return pack(false, 0, 1, 1, 0);
         boolean gas = wx == 0 && wy == 0 && wz == 0;
-        int way = gas ? thinWay(cells, x, y, z) : faceWay(cells, x, y, z, wx, wy, wz);
+        if (cells.at(x, y, z).form() == Form.VOID) return pack(false, 0, 1, 1, 0);
+        return ask(cells, x, y, z, peak, impulse, wx, wy, wz, gas, gas ? thinWay(cells, x, y, z) : faceWay(cells, x, y, z, wx, wy, wz));
+    }
+
+    /** The same for still gas that stands denser on one side: it presses along {@code way} (0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z), into the open face there. */
+    public static long press(Cells cells, int x, int y, int z, double peak, double impulse, int way) {
+        if (cells.at(x, y, z).form() == Form.VOID) return pack(false, 0, 1, 1, 0);
+        return ask(cells, x, y, z, peak, impulse, 0, 0, 0, true, way);
+    }
+
+    private static long ask(Cells cells, int x, int y, int z, double peak, double impulse, double wx, double wy, double wz, boolean gas, int way) {
+        Stuff s = cells.at(x, y, z);
         if (s.form() == Form.FIRM || !(peak > 0) || !(impulse > 0)) return pack(false, way, 1 - s.cover(), 1 - s.cover(), 0);
         double cos = gas ? 1 : wx * DX[way] + wy * DY[way] + wz * DZ[way];
         double p = gas ? peak : onFace(peak, cos), i = impulse * p / peak;
