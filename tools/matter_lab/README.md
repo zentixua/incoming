@@ -36,6 +36,8 @@ tools/matter_lab/run.sh fall /tmp/f                                  # every kin
 tools/matter_lab/run.sh corner /tmp/f                                # a far source beside a corner of the coarsest cells: its smoke stays with it
 tools/matter_lab/run.sh tunnel /tmp/f                                # blocks that arrive late: smoke still goes into a tunnel, none is lost
 tools/matter_lab/run.sh examples /tmp/e only=fog                      # campfire, chimney, fog, storm (all without `only`; a minute or two each): general sources alone, checked, with pictures
+tools/matter_lab/run.sh bodies /tmp/b only=slab                       # moving solids: piston (what gets past a slab in a shaft; speed= thick= finest= step= for one case), slab (falls, turns into blocks), fog (a van drives through), pile (a heap of bodies crushed into one another: the air must stay about as fast as they are), storeys (plates come down on one another), rest (a piece that all but stands makes no wind); fails by numbers, with pictures and cuts
+tools/matter_lab/run.sh bodies /tmp/b only=price n=64                 # what so many bodies add: bricks, passes, the thread; its sum is the same on every run
 tools/matter_lab/run.sh bench /tmp/b state=/tmp/s/strike-1.0.state view=near march=now,PLAIN,A+B_.1 save=1
                        # a GPU: the march alone with sets of switches the shader knows (`#ifdef A`, `B` as .1), in turn, twice; ms, how far
                        # the picture is from the first set's, `save=1` the pictures. PLAIN, no detail, is always there: the detail's share
