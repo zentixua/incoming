@@ -90,7 +90,7 @@ public final class StrikeService {
     public static Result launch(ServerLevel level, WeaponType weapon, Target target, Vec3 point, float approachYaw,
                                 @Nullable UUID owner, boolean siren, Loadout.Nuke nuke, Waypoints via, @Nullable LaunchOrigin from,
                                 @Nullable RoundRef round) {
-        return launch(level, weapon, target, point, approachYaw, owner, siren, nuke, via, from, 0, round);
+        return launch(level, weapon, target, point, approachYaw, owner, siren, nuke, via, from, 0, round, null);
     }
 
     /**
@@ -99,15 +99,18 @@ public final class StrikeService {
      */
     public static Result launch(ServerLevel level, WeaponType weapon, Target target, Vec3 point, float approachYaw,
                                 @Nullable UUID owner, boolean siren, Loadout.Nuke nuke, Waypoints via, @Nullable LaunchOrigin from, double lane) {
-        return launch(level, weapon, target, point, approachYaw, owner, siren, nuke, via, from, lane, null);
+        return launch(level, weapon, target, point, approachYaw, owner, siren, nuke, via, from, lane, null, null);
     }
 
-    /** Salvo projectile in its lane as order round {@code round} (null: outside the order lifecycle). */
+    /** The place an order is at, before a round's scatter and miss; {@code aloft}: {@link StrikeProjectile#hangs} for it, null: not known yet. */
+    public record Ordered(Vec3 at, @Nullable Boolean aloft) {}
+
+    /** Salvo projectile in its lane as order round {@code round} (null: outside the order lifecycle); {@code ordered}: null for {@code point} itself. */
     public static Result launch(ServerLevel level, WeaponType weapon, Target target, Vec3 point, float approachYaw,
                                 @Nullable UUID owner, boolean siren, Loadout.Nuke nuke, Waypoints via, @Nullable LaunchOrigin from, double lane,
-                                @Nullable RoundRef round) {
+                                @Nullable RoundRef round, @Nullable Ordered ordered) {
         ServerPlayer shooter = owner == null ? null : level.getServer().getPlayerList().getPlayer(owner);
-        return launch(level, weapon, target, point, approachYaw, owner, shooter, siren, nuke, via, from, lane, round);
+        return launch(level, weapon, target, point, approachYaw, owner, shooter, siren, nuke, via, from, lane, round, ordered);
     }
 
     /**
@@ -123,12 +126,12 @@ public final class StrikeService {
     public static Result launchBy(ServerLevel level, WeaponType weapon, Target target, Vec3 point, float approachYaw,
                                   ServerPlayer shooter, boolean siren, Loadout.Nuke nuke, Waypoints via, @Nullable LaunchOrigin from,
                                   @Nullable RoundRef round) {
-        return launch(level, weapon, target, point, approachYaw, shooter.getUUID(), shooter, siren, nuke, via, from, 0, round);
+        return launch(level, weapon, target, point, approachYaw, shooter.getUUID(), shooter, siren, nuke, via, from, 0, round, null);
     }
 
     private static Result launch(ServerLevel level, WeaponType weapon, Target target, Vec3 point, float approachYaw, @Nullable UUID owner,
                                  @Nullable ServerPlayer shooter, boolean siren, Loadout.Nuke nuke, Waypoints via, @Nullable LaunchOrigin from,
-                                 double lane, @Nullable RoundRef round) {
+                                 double lane, @Nullable RoundRef round, @Nullable Ordered ordered) {
         if (shooter != null && shooter.level() != level) shooter = null;
         WeaponSpec spec = weapon.spec();
         FixedLauncherBlockEntity fixed = null;
@@ -146,7 +149,7 @@ public final class StrikeService {
         }
         boolean ok = false;
         try {
-            Result r = launch(level, weapon, target, point, approachYaw, owner, shooter, siren, nuke, via, from, fixed, lane, round);
+            Result r = launch(level, weapon, target, point, approachYaw, owner, shooter, siren, nuke, via, from, fixed, lane, round, ordered != null ? ordered : new Ordered(point, null));
             ok = r.ok();
             return r;
         } finally {
@@ -157,7 +160,7 @@ public final class StrikeService {
 
     private static Result launch(ServerLevel level, WeaponType weapon, Target target, Vec3 point, float approachYaw, @Nullable UUID owner,
                                  @Nullable ServerPlayer shooter, boolean siren, Loadout.Nuke nuke, Waypoints via, @Nullable LaunchOrigin from,
-                                 @Nullable FixedLauncherBlockEntity fixed, double lane, @Nullable RoundRef round) {
+                                 @Nullable FixedLauncherBlockEntity fixed, double lane, @Nullable RoundRef round, Ordered ordered) {
         if (siren) StrikeWorld.get(level).newOrder(owner, weapon);
         WeaponSpec spec = weapon.spec();
         // This launch's miss (spec): aim at shifted target, relative offset for entity.
@@ -180,6 +183,7 @@ public final class StrikeService {
         };
         if (p == null) return Result.FAILED;
         p.setNuclear(warhead);
+        p.ordered(level, ordered.at(), ordered.aloft());
         if (siren && IncomingConfig.SERVER.earlyWarning.get()) p.armSiren(spec.sirenLead());
         int eta = p.etaTicks();
         if (!p.isVirtual()) {
