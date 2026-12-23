@@ -15,10 +15,14 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import ua.zentix.incoming.client.fx.layer.NukePass;
 import ua.zentix.incoming.client.map.TerrainTiles;
+import ua.zentix.incoming.client.fx.smoke.FirePlume;
 import ua.zentix.incoming.client.matter.MatterGame;
+import ua.zentix.incoming.client.matter.source.NuclearHaze;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.world.Kindling;
 import ua.zentix.incoming.registry.ModTags;
+import ua.zentix.matter.Surroundings;
+import ua.zentix.matter.source.Emitter;
 
 import java.util.Comparator;
 import java.util.List;
@@ -29,7 +33,7 @@ import java.util.Locale;
  * a fire slot (map and parameters for {@code pall.glsl}), storm bounds, and up to four fire whirls per frame. No separate packet:
  * everything follows detonation age; the storm fades where the server is not burning (trust, {@link FireStorm#trust}).
  */
-final class FireStorms {
+public final class FireStorms {
     /**
      * On-screen fire color (sooty flame), tuned by eye: not a black body — green as at ~1 500 K, blue
      * as at ~2 000 K ({@code BlackBody}); a 1 100 K black body on screen would be 1, 0.26, 0. The glow beneath haze
@@ -99,7 +103,43 @@ final class FireStorms {
     private static void smoke(ClientNuclear.Active a, long time) {
         FireStorm s = a.storm; double gate = s.gate(); if (!enabled || s.cells() == 0 || gate < .01) return;
         s.refresh(a.ticks(0)); if (s.version() == 0) return;
-        MatterGame.columns(a.d, s.map(), FireStorm.CHANNELS, s.side(), s.cell(), gate, SMOKE_SIGMA_M * FireStorm.UPDRAFT_MS, GIVE_TICKS / 20., a.d.seed() + time);
+        long seed = a.d.seed() + time;
+        MatterGame.columns(a.d, give(a.d, s.map(), s.side(), s.cell(), s.whirls(), gate, a.ticks(0) / 20, GIVE_TICKS / 20., seed), seed);
+    }
+
+    /** What a storm gives to the air during {@code seconds} s from {@code t} s after the burst, by its map of fires and its whirls. */
+    static List<Emitter> give(Detonation d, float[] map, int side, double cell, List<FireStorm.Whirl> whirls, double gate, double t, double seconds, long seed) {
+        List<Emitter> all = NuclearHaze.columns(map, FireStorm.CHANNELS, side, cell, gate, SMOKE_SIGMA_M * FireStorm.UPDRAFT_MS, seconds, seed);
+        for (FireStorm.Whirl w : whirls) {
+            double strong = gate * w.strength(t) * w.fire(t);
+            if (strong > .05) all.add(NuclearHaze.whirl(w.baseX(t) - d.burst().x, w.baseZ(t) - d.burst().z, w.radius(), w.height(), strong, FireStorm.UPDRAFT_MS, seconds, seed + all.size()));
+        }
+        return all;
+    }
+
+    /** Fires across a storm that light the smoke, by their own flames; the engine takes a few dozen lights in all. */
+    private static final int LAMPS = 4;
+    private static final double[] FLAME = new double[4];
+
+    /** The storms' fires as lights among the matter: from below they light their own smoke and the cloud over it. */
+    public static void lamps(Surroundings.Lamps to) {
+        if (!enabled) return;
+        for (ClientNuclear.Active a : ClientNuclear.detonations()) {
+            FireStorm s = a.storm; double gate = s.gate(), t = a.ticks(0) / 20; if (s.cells() == 0 || gate < .01) continue;
+            s.refresh(a.ticks(0)); if (s.version() == 0) continue;
+            shine(a.d, s.map(), s.side(), s.cell(), s.whirls(), gate, t, to);
+        }
+    }
+
+    /** As much light as flames over the burning ground give: seen from afar, a ball of that area is as bright. */
+    static void shine(Detonation d, float[] map, int side, double cell, List<FireStorm.Whirl> whirls, double gate, double t, Surroundings.Lamps to) {
+        FirePlume.flameLight(FLAME);
+        for (NuclearHaze.Fire f : NuclearHaze.gather(map, FireStorm.CHANNELS, side, cell, gate, LAMPS))
+            to.at(d.burst().x + f.x(), d.groundY() + .5 * NuclearHaze.FLAMES, d.burst().z + f.z(), Math.sqrt(f.burning() / Math.PI), FLAME[0], FLAME[1], FLAME[2]);
+        for (FireStorm.Whirl w : whirls) {
+            double strong = gate * w.strength(t) * w.fire(t), r = w.radius() * strong;
+            if (strong > .05) to.at(w.baseX(t), d.groundY() + r, w.baseZ(t), r, FLAME[0], FLAME[1], FLAME[2]);
+        }
     }
 
     private static final List<ClientNuclear.Active> SURVEYS = new java.util.ArrayList<>();

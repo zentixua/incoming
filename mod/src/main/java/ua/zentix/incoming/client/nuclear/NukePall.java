@@ -16,7 +16,7 @@ import org.joml.Vector4f;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.far.FarView;
 import ua.zentix.scene.light.Sight;
-import ua.zentix.incoming.client.far.Sightline;
+import ua.zentix.base.api.Sightline;
 import ua.zentix.incoming.client.fx.layer.NukePass;
 import ua.zentix.scene.sound.SoundFilters;
 import ua.zentix.incoming.nuclear.Detonation;

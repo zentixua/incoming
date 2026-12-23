@@ -1,8 +1,10 @@
 package ua.zentix.incoming.client.matter.source;
 
+import ua.zentix.blast.client.WaterBlast;
 import ua.zentix.incoming.nuclear.model.CloudModel;
 import ua.zentix.incoming.nuclear.model.FireballModel;
 import ua.zentix.incoming.nuclear.model.MushroomModel;
+import ua.zentix.incoming.nuclear.model.WaterModel;
 import ua.zentix.matter.source.Amounts;
 import ua.zentix.matter.source.Dust;
 import ua.zentix.matter.source.Emitter;
@@ -47,6 +49,7 @@ public final class Mushroom {
     public static MatterSource of(double kt, double hob, boolean surface, double scale, double pace, double windX, double windZ, Ground earth) {
         Rise r = new Rise(kt, Math.max(0, hob), surface, scale, pace, windX, windZ); List<Emitter> all = new ArrayList<>();
         double soil = MushroomModel.soil(kt, hob, surface); if (soil > 0 && earth != Ground.WATER) all.add(soil(r, soil, earth));
+        if (earth == Ground.WATER) all.addAll(water(r));
         all.add(gas(r)); all.addAll(lift(r)); all.addAll(thin(r)); all.addAll(drops(r));
         return MatterSource.of(all);
     }
@@ -148,6 +151,16 @@ public final class Mushroom {
         MushroomModel.Shape s = r.law(1); double kg = SOIL * r.kt * part * r.scale * r.scale;
         Shape ball = Shape.ball(0, s.capR() * .5 * r.scale, 0, s.capR() * .8 * r.scale);
         return new Emitter(earth.dust(kg * Grains.MIX_FINE, kg * Grains.MIX_COARSE), List.of(new Emitter.Key(0, 0, ball), new Emitter.Key(1 / r.pace, 1, ball)), earth.dust, .6, 4);
+    }
+
+    /** Tonnes of drops that fly up for each square metre of the column's side (est.: it is as white as it can be, and its fall drives out a surge one does not see through). */
+    private static final double SPRAY = .1;
+
+    /** The column of a burst on water ({@link WaterModel}): its water flies up at the speed that carries it so high, and falls. */
+    private static List<Emitter> water(Rise r) {
+        double wet = WaterModel.wetBurst(r.hob, r.kt); if (wet < .05) return List.of();
+        double high = WaterModel.columnHeight(r.kt) * wet * r.scale, across = WaterModel.columnRadius(r.kt) * r.scale;
+        return WaterBlast.thrown(high, across, 1000 * SPRAY * 2 * across * high, false, 35);
     }
 
     /**

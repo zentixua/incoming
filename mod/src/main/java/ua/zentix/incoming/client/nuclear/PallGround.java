@@ -5,7 +5,7 @@ import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.far.FarTerrain;
 import ua.zentix.incoming.client.far.GroundChanges;
-import ua.zentix.incoming.client.far.Sightline;
+import ua.zentix.base.api.Sightline;
 import ua.zentix.incoming.nuclear.Detonation;
 
 import java.util.Arrays;

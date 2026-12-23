@@ -4,6 +4,7 @@ import ua.zentix.incoming.client.matter.source.Ground;
 import ua.zentix.incoming.client.matter.source.Mushroom;
 import ua.zentix.incoming.client.matter.source.NuclearHaze;
 import ua.zentix.incoming.client.nuclear.PallField;
+import ua.zentix.incoming.client.nuclear.LabStorm;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.CloudModel;
 import ua.zentix.incoming.nuclear.model.FireballModel;
@@ -31,9 +32,9 @@ final class LabMushroom {
     static void run(File out, Map<String, String> set) throws Exception {
         float kt = LabScenes.f(set, "kt", 15), size = LabScenes.f(set, "size", .125f), hob = LabScenes.f(set, "hob", 0), dt = LabScenes.f(set, "dt", .1f), end = LabScenes.f(set, "end", 120);
         pace = LabScenes.f(set, "pace", 1); boolean surface = hob == 0; double r = FireballModel.maxRadius(kt, surface), top = (hob + CloudModel.stabilizedTop(kt)) * size;
-        float X = LabScenes.f(set, "x", 0), Z = LabScenes.f(set, "z", 0); int base = (int) LabScenes.f(set, "base", 0); LabWorld w = new LabWorld((int) X - 64, (int) Z - 64, 128, 128, base - 16, base + 32); w.ground = Ground.TURF.dust; w.hills = (x, z) -> base; MatterLab lab = new MatterLab(w, (int) LabScenes.f(set, "slots", 256), out); MatterEngine e = lab.engine; e.law.ground = base;
+        float X = LabScenes.f(set, "x", 0), Z = LabScenes.f(set, "z", 0); int base = (int) LabScenes.f(set, "base", 0); LabWorld w = new LabWorld((int) X - 64, (int) Z - 64, 128, 128, base - 16, base + 32); Ground earth = LabScenes.f(set, "water", 0) > 0 ? Ground.WATER : Ground.TURF; w.ground = earth.dust; w.hills = (x, z) -> base; MatterLab lab = new MatterLab(w, (int) LabScenes.f(set, "slots", 256), out); MatterEngine e = lab.engine; e.law.ground = base;
         e.law.windX = LabScenes.f(set, "wind", 0); e.law.stable = LabScenes.f(set, "stable", e.law.stable); e.law.angle = LabScenes.f(set, "angle", .011f); e.law.finest = (int) LabScenes.f(set, "finest", 4);
-        List<Emitter> all = new ArrayList<>(Mushroom.of(kt, hob, surface, size, pace, e.law.windX, 0, Ground.TURF).emitters());
+        List<Emitter> all = new ArrayList<>(Mushroom.of(kt, hob, surface, size, pace, e.law.windX, 0, earth).emitters());
         // as the game has it: its wave and the smoke of its fires
         if (LabScenes.f(set, "game", 0) > 0) {
             Detonation d = new Detonation(1, new Vec3(0, hob * size, 0), 0, kt, surface, 0, 0, e.law.windX, 20_000, 0, size, true, 1, 6000, true);
@@ -55,6 +56,23 @@ final class LabMushroom {
                 lab.frames = 4; float law = (float) CloudModel.top(e.time() * pace, hob, kt, surface) * size; if (set.containsKey("eye")) lab.shoot(X, base + 30, Z - far, X, base + 130, Z, 50); else lab.shoot(0, 2, -1.7f * law, 0, .5f * law, 0, 50); lab.save("mushroom", 4);
             }
         }
+    }
+
+    /** The fires of a burning town after a detonation: {@code from} s after the burst (default: to the middle of the first whirl), by night and by day. */
+    static void storm(File out, Map<String, String> set) throws Exception {
+        float size = LabScenes.f(set, "size", .1f), dt = LabScenes.f(set, "dt", .1f), end = LabScenes.f(set, "end", 30), x = LabScenes.f(set, "x", 700.5f); int base = 65;
+        LabWorld w = new LabWorld((int) x - 64, -64, 128, 128, base - 16, base + 32); w.ground = Ground.TOWN.dust; w.hills = (a, b) -> base; MatterLab lab = new MatterLab(w, (int) LabScenes.f(set, "slots", 448), out); MatterEngine e = lab.engine;
+        e.law.ground = base; e.law.windX = LabScenes.f(set, "wind", 5); e.law.finest = (int) LabScenes.f(set, "finest", 2); e.vast = true; float far = LabScenes.f(set, "dist", 350); e.eye(x, base + 30, -far);
+        Detonation d = new Detonation(1, new Vec3(x, base, 0), base, LabScenes.f(set, "kt", 15), true, 0, 0, e.law.windX, 20_000, 0, size, true, 1, 6000, true);
+        LabStorm s = new LabStorm(d); double from = LabScenes.f(set, "from", (float) s.whirl() - end); int n = 0;
+        while (e.time() < end) {
+            List<Release> now = new ArrayList<>(); for (Emitter o : s.give(from + e.time(), dt, 7 + n)) { Release l = Release.of(o, x, base, 0, 0, dt); if (l != null) now.add(l); }
+            e.step(dt, now); if (++n % 20 == 0) lab.log("storm");
+        }
+        lab.lamps = new ArrayList<>(); s.shine(from + end, (a, b, c, r, red, green, blue) -> lab.lamps.add(new MatterPicture.Ball((float) a, (float) b, (float) c, (float) r, (float) red, (float) green, (float) blue)));
+        System.out.println("lamps " + lab.lamps); lab.frames = 8;
+        for (String l : set.getOrDefault("lights", "noon,dark").split(",")) { lab.light = MatterLab.Light.of(l); lab.shoot(x, base + 30, -far, x, base + 60, 0, 60); lab.shoot(x + 60, base + 3, -.4f * far, x, base + 40, 0, 70); }
+        lab.save("storm", 2);
     }
 
     /** Where the cloud's own water and dust are, beside the law, in metres of life: half-width by height, and the top 2 % of it. */

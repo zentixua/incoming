@@ -1,8 +1,8 @@
 package ua.zentix.incoming.client.nuclear;
 
 import org.junit.jupiter.api.Test;
-import ua.zentix.incoming.client.far.Sight;
-import ua.zentix.incoming.nuclear.model.BlackBody;
+import ua.zentix.scene.light.Sight;
+import ua.zentix.base.api.BlackBody;
 import ua.zentix.incoming.nuclear.model.FireballModel;
 import ua.zentix.incoming.nuclear.model.MushroomModel;
 import ua.zentix.incoming.nuclear.model.ThermalModel;
@@ -113,7 +113,7 @@ class NukeGlslTest {
     void ballLightMatchesJava() {
         GlslFunction falloff = GlslFunction.parse(GLSL, "nukeBallFalloff");
         MushroomModel.Shape s = MushroomModel.shape(3, 15, 0, true, 1e9);
-        double lum = ua.zentix.incoming.nuclear.model.BlackBody.luminance(ua.zentix.incoming.nuclear.model.FlashLight.temperature(3, 15, true, s.capR()));
+        double lum = ua.zentix.base.api.BlackBody.luminance(ua.zentix.incoming.nuclear.model.FlashLight.temperature(3, 15, true, s.capR()));
         for (double d : new double[]{0, 100, s.capR(), 500, 2000, 9000}) {
             double r = s.capR();
             assertEquals(MushroomModel.light(s, 15, true, d) / lum, falloff.call(Map.of("d2", d * d, "r2", r * r)), 1e-9, "d = " + d);

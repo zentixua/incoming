@@ -40,6 +40,7 @@ public final class StrikeLab {
             case "check" -> LabScenes.check(set);
             case "seam" -> LabScenes.seam(out, set);
             case "mushroom" -> LabMushroom.run(out, set);
+            case "storm" -> LabMushroom.storm(out, set);
             case "film" -> LabScenes.film(out, set);
             case "fire" -> LabScenes.fire(out, set);
             default -> LabScenes.run(args[0], out, set);

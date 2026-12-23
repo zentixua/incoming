@@ -134,6 +134,9 @@ public final class WaterModel {
         return COLUMN_RADIUS * bakerScale(yieldKt);
     }
 
+    /** How high the column of a surface burst rises, m. */
+    public static double columnHeight(double yieldKt) { return COLUMN_TOP * SURFACE_COLUMN * bakerScale(yieldKt); }
+
     /** Column wall thickness, m. */
     public static double columnWall(double yieldKt) {
         return COLUMN_WALL * columnRadius(yieldKt);

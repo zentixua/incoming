@@ -22,6 +22,9 @@ import org.lwjgl.opengl.GL30;
 import org.lwjgl.system.MemoryUtil;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.nuclear.NukeBallSurface;
+import ua.zentix.scene.view.FxViews;
+import ua.zentix.scene.view.OpenAir;
+import ua.zentix.scene.view.SceneDepth;
 
 import java.nio.FloatBuffer;
 
@@ -191,7 +194,7 @@ public final class NukePass {
         c.safeGetUniform("PallBalls").set(lit ? f.balls : ZERO); c.safeGetUniform("PallBallLight").set(f.ballLight);
         c.safeGetUniform("PallOpenSky").set(f.openSky.x, f.openSky.y, f.openSky.z); c.safeGetUniform("PallFaceShade").set(f.faceShade.x, f.faceShade.y, f.faceShade.z, f.faceShade.w);
         c.safeGetUniform("PallFlash").set(f.flash.x, f.flash.y, f.flash.z, f.flash.w); c.safeGetUniform("PallAmber").set(f.amber.x, f.amber.y, f.amber.z);
-        OpenAir.bind(c, open); SceneDepth.bindSee(c);
+        PallAir.bind(c, open); SceneDepth.bindSee(c);
         quad(c, false);
         RenderSystem.enableDepthTest(); GPU.end(timing);
         return true;

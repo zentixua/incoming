@@ -220,10 +220,9 @@ public final class MatterGame {
         if (d.fires()) HAZE.add(new Haze(d.id(), by(d, add(NuclearHaze.fires(PallField.parcels(d), d.scale()), at, d.groundY(), late, d.seed())).emitting(m -> ClientNuclear.strikeAt(d.id(), m))));
     }
 
-    /** What the fire zone's burning cells give during the coming {@code seconds} s ({@link NuclearHaze#columns}). */
-    public static void columns(Detonation d, float[] map, int width, int side, double cell, double gate, double smoke, double seconds, long seed) {
-        MatterSource s = NuclearHaze.columns(map, width, side, cell, gate, smoke, seconds, seed);
-        if (!s.emitters().isEmpty()) add(s, new Vec3(d.burst().x, d.groundY(), d.burst().z), d.groundY(), 0, seed).wide().vast();
+    /** What a detonation's fires give during the coming seconds ({@link NuclearHaze#columns}, {@link NuclearHaze#whirl}). */
+    public static void columns(Detonation d, List<ua.zentix.matter.source.Emitter> fires, long seed) {
+        if (!fires.isEmpty()) add(MatterSource.of(fires), new Vec3(d.burst().x, d.groundY(), d.burst().z), d.groundY(), 0, seed).wide().vast();
     }
 
     /** The light of a detonation's fireball, by the black body its outside is ({@link FlashLight}). */
