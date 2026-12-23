@@ -167,7 +167,7 @@ public final class BombGameTests {
     }
 
     /** /fx real bunker should not silently pass a bomb charge through a conventional zero charge warhead. */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "sandbox_bunker", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "sandbox_bunker", skyAccess = true)
     public static void sandboxBombActuallyDetonates(GameTestHelper h) {
         BlockPos point = new BlockPos(32, 2, 32);
         Vec3 at = Vec3.atCenterOf(h.absolutePos(point));

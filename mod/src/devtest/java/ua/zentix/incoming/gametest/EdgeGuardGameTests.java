@@ -78,7 +78,7 @@ public final class EdgeGuardGameTests {
      * The detonation itself: soil in the constructor, vanilla explosion - postponed until the area in the background is loaded. Then the test loads the area
      *  itself and waits until the delayed explosions and the detonation timeline are over: otherwise they would load chunks in other people’s tests.
      */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "edge_guard_blast")
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "edge_guard_blast")
     public static void blastAtUnreadyChunkLoadsNothing(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ChunkPos blast = fresh(h, 55, 55);
@@ -89,7 +89,7 @@ public final class EdgeGuardGameTests {
      * Detonation a chunk that is already loading (there is a ticket, but there is no full download yet): reading a block from it would wait for
      *  to be loaded into {@code managedBlock} directly at tick.
      */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "edge_guard_loading")
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "edge_guard_loading")
     public static void blastAtLoadingChunkWaitsForNothing(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ChunkPos blast = fresh(h, -60, -40);

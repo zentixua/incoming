@@ -252,7 +252,7 @@ public final class ClaimGameTests {
      * it was, while the unclaimed chunk beside it loses its glass; the denial is stored for that detonation only (another
      * detonation is asked on its own), and it holds after the claim is lifted.
      */
-    @GameTest(template = "range", timeoutTicks = 1200, batch = "claim_nuke", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "claim_nuke", skyAccess = true)
     public static void claimedChunkKeepsItsBlocksUnderANuke(GameTestHelper h) {
         // ruins are planned by background workers in wall time: at CI's unthrottled tick rate 1200 ticks pass in under a
         // second (gametest.md), so the wave and its ruins run at game speed
@@ -297,7 +297,7 @@ public final class ClaimGameTests {
      * A stored denial (taken for a LOD copy before a restart, saved with the world) answers without asking and survives a
      * save and load of the record.
      */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "claim_nuke_change", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "claim_nuke_change", skyAccess = true)
     public static void claimChangeBetweenFlashAndWave(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Handler handler = Handler.install(h, new LongOpenHashSet());

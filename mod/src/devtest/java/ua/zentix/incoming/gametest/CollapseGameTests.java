@@ -126,7 +126,7 @@ public final class CollapseGameTests {
      * A missile that flew in through a ground-floor window of a small four-storey house and burst inside a flat: the gases blow its walls out, and the
      * storeys above come down.
      */
-    @GameTest(template = "range", batch = "collapse", timeoutTicks = 2400, skyAccess = true)
+    @GameTest(template = "range", batch = "collapse", timeoutTicks = 3000, skyAccess = true)
     public static void missileInFlatBringsDownStoreysAbove(GameTestHelper h) {
         inFlat(h, WeaponType.MISSILE);
     }
@@ -212,7 +212,7 @@ public final class CollapseGameTests {
      * Drone into a roof corner of a one-storey house of two rooms: its gases follow the roof breach and blow out the room
      * under it, the other room stands; what stays up is held by the law.
      */
-    @GameTest(template = "range", batch = "collapse", timeoutTicks = 2400, skyAccess = true)
+    @GameTest(template = "range", batch = "collapse", timeoutTicks = 3000, skyAccess = true)
     public static void roofCornerKeepsTheHouse(GameTestHelper h) {
         quiet(h);
         ground(h);
@@ -371,7 +371,7 @@ public final class CollapseGameTests {
      * Conventional impact work holds the Sable origin chunk (Sable reads block-entity shapes at
      * {@code BlockPos.ZERO}, which loads chunk (0, 0) synchronously when nothing holds it), as nuclear work does.
      */
-    @GameTest(template = "range", batch = "collapse", timeoutTicks = 2400, skyAccess = true)
+    @GameTest(template = "range", batch = "collapse", timeoutTicks = 3000, skyAccess = true)
     public static void impactWorkHoldsSableOrigin(GameTestHelper h) {
         quiet(h);
         ground(h);

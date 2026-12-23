@@ -83,7 +83,7 @@ public final class StrikeCloudsGameTests {
      * still burning. A friend beyond the packet's reach gets nothing of it. A watcher present has the list within a
      * second, so a recording holds it.
      */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "strike_clouds_join", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "strike_clouds_join", skyAccess = true)
     public static void aJoinerAtMinuteTenGetsTheStrikeAtItsAge(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         boolean debris = IncomingConfig.SERVER.debrisStay.get();

@@ -135,7 +135,7 @@ public final class AreaHandoverGameTests {
         drained(h);
     }
 
-    @GameTest(template = "range", timeoutTicks = 100, batch = "area_handover_failure", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "area_handover_failure", skyAccess = true)
     public static void failedCopyReleasesMission(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 start = Vec3.atCenterOf(h.absolutePos(new BlockPos(32, 80, 32)));

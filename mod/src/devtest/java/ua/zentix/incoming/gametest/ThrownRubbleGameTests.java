@@ -129,13 +129,20 @@ public final class ThrownRubbleGameTests {
     /** The same strike on a concrete house and on a brick house: concrete leaves less rubble around it than brick. */
     @GameTest(template = "range", timeoutTicks = 6000, batch = "house_hit", skyAccess = true)
     public static void concreteLeavesLessRubbleThanBrick(GameTestHelper h) {
-        house(h, 6, 28, Blocks.BRICKS);
-        house(h, 50, 28, Blocks.GRAY_CONCRETE);
-        strike(h, 6, 28);
-        strike(h, 50, 28);
+        // two of each: what one house throws out is a dozen pieces, give or take
+        int[][] at = {{6, 6}, {50, 50}, {6, 50}, {50, 6}};
+        for (int i = 0; i < 4; i++) {
+            house(h, at[i][0], at[i][1], i < 2 ? Blocks.BRICKS : Blocks.GRAY_CONCRETE);
+            strike(h, at[i][0], at[i][1]);
+        }
         h.succeedWhen(() -> {
             h.assertTrue(StrikeWorld.get(h.getLevel()).idle(), "strike unfinished");
-            int brick = outside(h, 6, 28, Blocks.BRICKS)[0], concrete = outside(h, 50, 28, Blocks.GRAY_CONCRETE)[0];
+            int brick = 0, concrete = 0;
+            for (BlockPos r : BlockPos.betweenClosed(1, FLOOR - 1, 1, 62, FLOOR + 6, 62)) {
+                if (java.util.Arrays.stream(at).anyMatch(a -> r.getX() >= a[0] && r.getX() <= a[0] + 7 && r.getZ() >= a[1] && r.getZ() <= a[1] + 7)) continue;
+                if (h.getBlockState(r).is(Blocks.BRICKS)) brick++;
+                else if (h.getBlockState(r).is(Blocks.GRAY_CONCRETE)) concrete++;
+            }
             String got = String.format(Locale.ROOT, "rubble around brick %d, concrete %d", brick, concrete);
             Incoming.LOG.info("RUBBLEMAT {}", got);
             h.assertTrue(brick > concrete, got);

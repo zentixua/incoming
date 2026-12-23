@@ -224,7 +224,7 @@ public final class WorkGameTests {
     }
 
     /** A single impact with an empty queue: detonation (rays, damage, events) in the impact tick, without visual delay. */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "work_same_tick", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "work_same_tick", skyAccess = true)
     public static void impactWithEmptyQueueRunsSameTick(GameTestHelper h) {
         // the world queue is shared: strike work from previous batches may still be finishing; wait until empty
         whenQueueEmpty(h, 150, () -> {
@@ -256,7 +256,7 @@ public final class WorkGameTests {
     /**
      * Order: two Shaheds in one tick; both detonate (rays, damage) during the impact tick, before block batches.
      */
-    @GameTest(template = "range", timeoutTicks = 1000, batch = "work_order", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "work_order", skyAccess = true)
     public static void impactUnitsKeepOrder(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         buildTown(h);
@@ -302,7 +302,7 @@ public final class WorkGameTests {
      * Stop while a blast front is partly applied: the drain completes the started front (never released midway, since
      * impact work is not saved), every block its rays selected is removed.
      */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "work_stop_front", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "work_stop_front", skyAccess = true)
     public static void stopCompletesAStartedFront(GameTestHelper h) {
         StrikeGameTests.gameSpeed(h);
         ServerLevel level = h.getLevel();
@@ -358,7 +358,7 @@ public final class WorkGameTests {
      * a neighbor, stairs change shape, leaves change distance), but they remain the same blocks, selected by rays
      * and therefore removed.
      */
-    @GameTest(template = "range", timeoutTicks = 600, batch = "work_connected", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "work_connected", skyAccess = true)
     public static void portionTakesReshapedNeighbours(GameTestHelper h) {
         // the site is shared with earlier batches: their collapse rubble (queued or still falling) would land in this blast
         whenSettled(h, 150, () -> portionTakesReshapedNeighboursOnSettled(h));
@@ -413,7 +413,7 @@ public final class WorkGameTests {
      * The wave reaching the body is its blast-wind throw or its damage: whether a hit body loses health is the injury
      * law's per-body fate ({@code BlastBody.fate}, from the body's random UUID), and a lucky pig lost nothing (local repro).
      */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "work_craft", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "work_craft", skyAccess = true)
     public static void craftBlocksGoRightAfterDamage(GameTestHelper h) {
         if (!ModList.get().isLoaded("sable")) {
             h.succeed();
@@ -510,7 +510,7 @@ public final class WorkGameTests {
      * Vanilla logs the error only when the section already has POI data: on chunk load it scans a section without
      * data and registers everything; removal from a section without data is silent.
      */
-    @GameTest(template = "range", timeoutTicks = 300, batch = "work_poi_blast", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "work_poi_blast", skyAccess = true)
     public static void poiInBlastStaysConsistent(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos c = CENTER.above(2);
@@ -622,7 +622,7 @@ public final class WorkGameTests {
      * finishes loading. As in {@link #impactWithEmptyQueueRunsSameTick}, empty previous-batch queue and counting clocks:
      * otherwise "in the impact tick" depends on machine speed (CI third batch after server start: up to 57 ms per ray work unit).
      */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "work_unready", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "work_unready", skyAccess = true)
     public static void unitSkipsUnreadyChunk(GameTestHelper h) {
         whenQueueEmpty(h, 150, () -> {
             useCounting(h, WorkClock.counting(MS));

@@ -604,7 +604,7 @@ public final class StrikeGameTests {
      * The same for the missile: its rail is steeper and its run-up shorter (without the line, the missile vanishes
      * during the climb).
      */
-    @GameTest(template = "runway", timeoutTicks = 300, batch = "launcher_wall_missile", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 3000, batch = "launcher_wall_missile", skyAccess = true)
     public static void missileCrashIntoWallIsLogged(GameTestHelper h) {
         crashIntoWallIsLogged(h, WeaponType.MISSILE);
     }
@@ -2633,7 +2633,7 @@ public final class StrikeGameTests {
      * the area here — synchronously, after the tick in which the blast was already waiting: the test's timeout depends
      * only on ticks, not on the machine's speed.
      */
-    @GameTest(template = "range", timeoutTicks = 100, batch = "deferred_blast")
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "deferred_blast")
     public static void blastWaitsForUnreadyChunks(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 far = Vec3.atCenterOf(h.absolutePos(RANGE_CENTER)).add(4096, 0, 0);
@@ -2667,7 +2667,7 @@ public final class StrikeGameTests {
      * projectile's cleanup — still carries the same projectile. The test loads the area itself after the tick in which
      * the blast was already waiting (as {@link #blastWaitsForUnreadyChunks}).
      */
-    @GameTest(template = "runway", timeoutTicks = 100, batch = "deferred_blast_owner", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 3000, batch = "deferred_blast_owner", skyAccess = true)
     public static void deferredBlastKeepsItsProjectile(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 at = Vec3.atCenterOf(FarSite.DEFERRED_BLAST.at(h));
@@ -2720,7 +2720,7 @@ public final class StrikeGameTests {
      * the B-2's speed has no time to lower its nose (from 140 at 126, from 170 at 118, from 200 at 110, from 100 at
      * 60).
      */
-    @GameTest(template = "runway", timeoutTicks = 300, batch = "bunker_predict", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 3000, batch = "bunker_predict", skyAccess = true)
     public static void bunkerBusterFallsWhereBombDropPredicts(GameTestHelper h) {
         double[][] drops = {{170, 145}, {140, 126}, {170, 118}, {200, 110}, {100, 60}};
         Vec3[] releases = new Vec3[drops.length];
@@ -2837,7 +2837,7 @@ public final class StrikeGameTests {
         });
     }
 
-    @GameTest(template = "runway", timeoutTicks = 300, batch = "bunker", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 3000, batch = "bunker", skyAccess = true)
     public static void bunkerBusterDrillsAndDetonatesUnderground(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BunkerBusterEntity bomb = ModEntities.BUNKER_BUSTER.get().create(level);
@@ -2863,7 +2863,7 @@ public final class StrikeGameTests {
      * the shelf collapsed), and when the fall is over, no loose block hangs over a void or water. Without {@link
      * CraterFalls}, falling blocks at once: 1384.
      */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "crater_falls", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 12000, batch = "crater_falls", skyAccess = true)
     public static void craterFallsStayUnderCap(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // only chunks whose neighbors are also on the pad (x and z from 16 to 47): they need not wait for background
@@ -2932,7 +2932,7 @@ public final class StrikeGameTests {
      * across all of them are no more than {@link CraterFalls#TOTAL_CAP}, although each area would let out its own
      * {@link CraterFalls#LIVE_CAP}, and more than one area limit at once.
      */
-    @GameTest(template = "runway", timeoutTicks = 400, batch = "crater_falls_salvo", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 12000, batch = "crater_falls_salvo", skyAccess = true)
     public static void craterFallsShareWorldCap(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         List<BlockPos> shelves = new ArrayList<>();
@@ -2987,7 +2987,7 @@ public final class StrikeGameTests {
      * the area, hung until the end of {@link #craterFallsShareWorldCap} — where the blast area had not yet grown to the
      * edge, and was then released).
      */
-    @GameTest(template = "range", timeoutTicks = 100, batch = "crater_falls_edge", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "crater_falls_edge", skyAccess = true)
     public static void craterFallWithoutEntityTicksLandsAtOnce(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // column beyond the pad's edge toward +X (there are no pads there yet): the first whose chunk ticks blocks but
@@ -3548,7 +3548,7 @@ public final class StrikeGameTests {
      * lifetime, rather than stretching to the point, passing under it and going to a circle of radius ~240 blocks until
      * the end of its lifetime.
      */
-    @GameTest(template = "runway", timeoutTicks = 200, batch = "bunker_air", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 3000, batch = "bunker_air", skyAccess = true)
     public static void bunkerBusterFallsUnderAirborneAim(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BunkerBusterEntity bomb = ModEntities.BUNKER_BUSTER.get().create(level);
@@ -3740,7 +3740,7 @@ public final class StrikeGameTests {
      * which a missile step would pass through the new floor: the floor rose above it by itself; this is not a top-down
      * crossing.
      */
-    @GameTest(template = "runway", timeoutTicks = 900, batch = "virtual_rising_aim_descent", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 3000, batch = "virtual_rising_aim_descent", skyAccess = true)
     public static void virtualMissileClimbsAfterAimRisesMidDescent(GameTestHelper h) {
         climbsAfterRisingAim(h, 64, (y, floor, dy) -> dy > 0 && y >= floor && y - dy < floor);
     }

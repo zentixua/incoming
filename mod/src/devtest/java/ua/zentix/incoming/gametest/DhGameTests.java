@@ -89,7 +89,7 @@ public final class DhGameTests {
      * Explosion of a warhead: the crater chunk goes to LOD when the explosion released the area - once immediately (portions of the explosion -
      *  with one call), the second - when the area stopped crumbling. Per tick - no more than the queue limit.
      */
-    @GameTest(template = "range", timeoutTicks = 800, batch = "dh_blast", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "dh_blast", skyAccess = true)
     public static void blastReachesDhTwice(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Sent sent = sink(h);

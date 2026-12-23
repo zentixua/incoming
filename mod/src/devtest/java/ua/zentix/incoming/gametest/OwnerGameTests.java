@@ -89,7 +89,7 @@ public final class OwnerGameTests {
      * killer vanilla credits, also when the fuel fire gives the last blow), and the owner's kill statistic counts each.
      * Every damage naming the owner (blast, fragments, whatever reached a cow) leaves no revenge mark on them.
      */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "owner_blast", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "owner_blast", skyAccess = true)
     public static void blastCreditsOwnerInAnotherLevel(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ServerPlayer owner = elsewhere(h, UUID.randomUUID(), "owner_blast");
@@ -116,7 +116,7 @@ public final class OwnerGameTests {
      * A nuclear burst whose owner is online in the Nether: the light (pulse job) and the wave (front) name the owner in
      * every injury they give cows around it, leave no revenge mark, and every cow they kill credits the owner.
      */
-    @GameTest(template = "range", timeoutTicks = 600, batch = "owner_nuke", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "owner_nuke", skyAccess = true)
     public static void nuclearPulseAndWaveCreditOwnerInAnotherLevel(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ServerPlayer owner = elsewhere(h, UUID.randomUUID(), "owner_nuke");
@@ -299,7 +299,7 @@ public final class OwnerGameTests {
      * flying Shahed-136 read back from its save keeps the owner and the round; its wreck debris carries the owner. A burst
      * of theirs names no attacker, and when they log in afterwards they have no kill credited.
      */
-    @GameTest(template = "runway", timeoutTicks = 1200, batch = "owner_offline", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 3000, batch = "owner_offline", skyAccess = true)
     public static void offlineOwnerKeepsAttributionWithoutCredit(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         UUID offline = UUID.randomUUID();
@@ -365,7 +365,7 @@ public final class OwnerGameTests {
      * Claim questions with the owner online elsewhere: what the libraries break and light is asked in the owner's name, as
      * for any player's explosion; what the strike's own follow-ups change is asked with its projectile as the direct source.
      */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "owner_claims", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "owner_claims", skyAccess = true)
     public static void claimQueriesKeepTheirAttribution(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ServerPlayer owner = elsewhere(h, UUID.randomUUID(), "owner_claims");

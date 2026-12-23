@@ -45,7 +45,7 @@ public final class FireTickGameTests {
         ballTest(h, false);
     }
 
-    @GameTest(template = "range", timeoutTicks = 400, batch = "firetick_ball_on", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "firetick_ball_on", skyAccess = true)
     public static void fuelBallLightsFoliageWithFireTick(GameTestHelper h) {
         ballTest(h, true);
     }

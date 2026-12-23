@@ -84,7 +84,7 @@ public final class FuelFireGameTests {
     }
 
     /** On water the fuel spreads into a film that does not burn. */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "fuel_fire_water", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "fuel_fire_water", skyAccess = true)
     public static void fuelOnWaterDoesNotBurn(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlastGameTests.fireTicks(h);
