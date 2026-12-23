@@ -102,9 +102,9 @@ public final class Blasts {
             return author.x;
         }
 
-        /** The game's own explosions dig for show; who asks for a charge by kilograms gets the crater of the law. */
+        /** One scale for all that goes off on a face, or a block of TNT would dig the pit of a charge ten times its size; below ground the law digs wide enough. */
         double crater() {
-            return order == null ? Blast.CRATER : 1;
+            return order != null && order.what.deep() > 0 ? 1 : Blast.CRATER;
         }
     }
 

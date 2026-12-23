@@ -43,7 +43,7 @@ what you see and hear.
 | Breaks planks, doors, fences up to | ≈8.5 m | ≈1.3 m | ≈18 m | ≈2.2 m | — | — |
 | Breaks brick and stone walls up to | ≈5 m | ≈0.8 m | ≈10 m | ≈1.3 m | — | — |
 | Breaks concrete walls up to | ≈3.6 m | ≈0.6 m | ≈7.6 m | ≈0.9 m | — | — |
-| Crater in soil, across | ≈2.4 m | ≈0.9 m | ≈3.5 m | ≈1.2 m | — | — |
+| Crater in soil, across | ≈4.8 m | ≈1.9 m | ≈6.9 m | ≈2.4 m | — | — |
 | Fuel left at impact | ≈30 kg | none | ≈275 kg | none | none | — |
 | Real speed | 185 km/h | 110 km/h, ≈300 in a dive | ≈900 km/h | ≈690 m/s at burnout | ≈510 m/s at impact (calculated) | — |
 | Goes through stone | — | — | — | — | ≈4 m in the game, ≈8–9 m in real life | — |
@@ -95,10 +95,11 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   included, a head, a bed) never lands as rubble: it breaks and drops as in any explosion. What the charge crushed in contact or the body went through
   is shattered and leaves no block. Rubble lands only where claims let the strike change blocks; with
   `world.debris_stay` off no rubble lands.
-- **The crater** follows the law for a charge on the ground: about 0.65·∛W metres across and a quarter of that deep,
+- **The crater** follows the law for a charge on the ground, 0.65·∛W metres across and a quarter of that deep, made twice as large (not
+  physical: by the law a block of TNT digs a single block of a metre), the same for every explosion of the game: about 1.3·∛W metres across,
   a little smaller in rock, a little larger in waterlogged ground under water; dry sand and the gravel of a rail bed dig
-  like soil. A crater is only dug where the blast is at the ground. A missile crater is a pit two to three blocks across
-  and about a block deep at this charge.
+  like soil. A crater is only dug where the blast is at the ground. A missile crater is a pit up to seven blocks across
+  and two deep at this charge. A bomb that goes off under the ground digs by the law alone.
 - **Paving on a solid backing** cannot bend like a free wall. It is excavated with its backing, using the crater
   law for its material. In cohesive stone and concrete, a fraction of a block is saved as surface damage and shown
   with pale fresh aggregate, small material chips and an uneven scorched edge, plus nearby cracks.

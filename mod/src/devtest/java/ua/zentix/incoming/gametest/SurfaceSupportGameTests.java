@@ -13,6 +13,8 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import ua.zentix.incoming.nuclear.model.CraterModel;
+import ua.zentix.blast.law.Blast;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.nuclear.model.BlastDamage;
@@ -42,12 +44,14 @@ public final class SurfaceSupportGameTests {
     }
 
     @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_fractional_ground", skyAccess = true)
-    public static void shahedTakesOnlyTheStruckBlockOfPavedGround(GameTestHelper h) {
+    public static void shahedDigsPavedGroundByItsCrater(GameTestHelper h) {
         fractional(h, true);
     }
 
     private static void fractional(GameTestHelper h, boolean supported) {
         ServerLevel level = h.getLevel();
+        // paving on the ground cannot bend like a free wall: nothing goes but the crater in its material
+        double reach = supported ? 1 + Blast.CRATER * CraterModel.chargeRadius(WeaponType.DRONE.spec().charge(), CraterModel.Soil.ROCK) : .5;
         boolean debris = IncomingConfig.SERVER.debrisStay.get();
         IncomingConfig.SERVER.debrisStay.set(false);
         StrikeGameTests.afterTest(h, () -> IncomingConfig.SERVER.debrisStay.set(debris));
@@ -61,7 +65,7 @@ public final class SurfaceSupportGameTests {
         h.succeedWhen(() -> {
             h.assertTrue(StrikeWorld.get(level).idle(), "impact unfinished");
             for (BlockPos p : BlockPos.betweenClosed(top.offset(-6, 0, -6), top.offset(6, 0, 6))) {
-                h.assertTrue(p.equals(top) || level.getBlockState(p).is(Blocks.STONE), "stone gone at " + p);
+                h.assertTrue(p.closerThan(top, reach) || level.getBlockState(p).is(Blocks.STONE), "stone gone at " + p);
             }
             // the struck block itself goes where the place is among the weakest; the slab is open only when the one under it is gone too
             h.assertTrue(supported || level.getBlockState(top.below()).is(Blocks.STONE), "the slab is open at " + top);

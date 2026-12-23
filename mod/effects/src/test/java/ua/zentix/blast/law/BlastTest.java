@@ -138,6 +138,23 @@ class BlastTest {
         }
     }
 
+    /** The larger crater opens no floor the cut does not go through. */
+    @Test
+    void largerCraterOpensNoFloor() {
+        for (Material m : new Material[]{Material.BRICK, Material.CONCRETE}) for (int place = 0; place < 60; place++) {
+            int at = place * 40;
+            Stuff s = Stuff.of(m, 1);
+            Cells floor = (x, y, z) -> y == -1 || y < -8 ? s : Stuff.AIR;
+            int[] gone = new int[2];
+            for (int i = 0; i < 2; i++) {
+                Blast b = new Blast();
+                b.run(floor, at + .5, .02, .5, 3, 0, -1, 0, i == 0 ? 1 : Blast.CRATER);
+                gone[i] = b.size;
+            }
+            assertEquals(gone[0], gone[1], m + " at " + at);
+        }
+    }
+
     @Test
     void waterTakesTheBlast() {
         Yard y = new Yard().box(2, 0, -3, 2, 3, 3, Stuffs.BRICK).box(0, 0, 0, 0, 0, 0, Blast.WATER);

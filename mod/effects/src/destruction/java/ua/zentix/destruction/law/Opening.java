@@ -102,7 +102,7 @@ public final class Opening {
             // crater, measured from the face: s into it, in metres of this material, q along it
             double ex = x + .5 - fx, ey = y + .5 - fy, ez = z + .5 - fz, into = ex * ax + ey * ay + ez * az;
             double qx = ex - ax * into, qy = ey - ay * into, qz = ez - az * into, q = Math.sqrt(qx * qx + qy * qy + qz * qz);
-            double rc = soil * s.cut().crater, k = s.thickness(), u = q / rc;
+            double rc = soil * (deep > 0 ? 1 : own(cells, x, y, z, ax, ay, az, scale)) * s.cut().crater, k = s.thickness(), u = q / rc;
             if (u >= 1) continue;
             double bowl = rc / 2 * (1 - u * u), left = bowl - (into - .5) * k;
             if (into < -rc - .5 || left <= (.2 + .6 * Break.hash(x, y, z)) * k) continue;
@@ -111,10 +111,11 @@ public final class Opening {
         }
         // a bowl of about half a block always takes the struck one, or a field stays whole by chance
         if (out.size == 0 && straight < 0 && soil > 0) {
-            double rc = soil * out.struck.cut().crater;
+            int x = floor(fx + ax * .02), y = floor(fy + ay * .02), z = floor(fz + az * .02);
+            double rc = soil * (deep > 0 ? 1 : own(cells, x, y, z, ax, ay, az, scale)) * out.struck.cut().crater;
             if (Math.PI / 4 * rc * rc * rc >= .4) {
                 double v = 1.5 * Math.sqrt(9.81 * rc);
-                out.add(floor(fx + ax * .02), floor(fy + ay * .02), floor(fz + az * .02), -ax * v, -ay * v, -az * v, false, true);
+                out.add(x, y, z, -ax * v, -ay * v, -az * v, false, true);
             }
         }
         if (deep > 0) cavity(cells, cx, cy, cz, deep, kg, out);
@@ -129,6 +130,11 @@ public final class Opening {
         out.depth = out.radius / 2;
         out.volume = straight >= 0 ? 0 : Math.PI / 2 * out.radius * out.radius * out.depth;
         return out;
+    }
+
+    /** Share of the enlarged crater of a charge on the face for a block: the last one before a free rear face goes by the law alone, or the enlarging would open slabs and walls no cut goes through. */
+    private static double own(Cells cells, int x, int y, int z, double ax, double ay, double az, double scale) {
+        return scale > 1 && !cells.at(x + (int) Math.round(ax), y + (int) Math.round(ay), z + (int) Math.round(az)).solid() ? 1 / scale : 1;
     }
 
     /**
