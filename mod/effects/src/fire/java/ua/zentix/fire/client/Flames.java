@@ -20,6 +20,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
+import org.joml.Vector4f;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.system.MemoryUtil;
@@ -92,6 +93,7 @@ final class Flames {
     private final Map<Integer, Map<BlockState, boolean[]>> shapes = new HashMap<>();
     private @Nullable ClientLevel level;
     private @Nullable TextureTarget behind;
+    private final @Nullable Price price = Price.ON ? new Price() : null;
     private double time, owed, last;
     private long looked;
 
@@ -109,12 +111,12 @@ final class Flames {
         if (level == null || !GL.getCapabilities().OpenGL44) return;
         Vec3 eye = e.getCamera().getPosition();
         long tick = level.getGameTime();
-        if (tick >= looked + 4 || tick < looked) {
+        boolean look = tick >= looked + 4 || tick < looked;
+        if (look) {
             looked = tick;
             gather(level, eye);
         }
         Flow.sweep();
-        fit(level, eye);
         // the world's time: it stands with a pause, and a film that is slow to draw still flows right
         double now = (tick + e.getPartialTick().getGameTimeDeltaPartialTick(false)) / 20.;
         owed = Math.clamp(owed + now - last, 0, 2 * STEP + 1e-6);
@@ -123,12 +125,25 @@ final class Flames {
         // Iris and Sodium go on from their own idea of the context
         GlKeep keep = new GlKeep();
         keep.clear();
+        fit(level, eye);
+        if (look) read(level);
         Wind wind = Wind.at(level).low();
+        List<Blaze> seen = new ArrayList<>();
+        for (Blaze b : blazes) {
+            AABB gas = b.flow == null ? null : b.flow.part();
+            if (gas != null && e.getFrustum().isVisible(gas)) seen.add(b);
+        }
+        if (price != null) price.stamp();
         for (; owed >= STEP; owed -= STEP) {
             time = (time + STEP) % 3600;
             for (Blaze b : blazes) if (b.flow != null) b.flow.step(STEP, time, wind.x() * wind.speed(), wind.z() * wind.speed());
         }
-        paint(e, eye);
+        if (price != null) price.stamp();
+        paint(e, eye, seen);
+        if (price != null) {
+            price.stamp();
+            price.end(seen.size(), blazes.stream().mapToInt(b -> b.flow == null ? 0 : b.flow.tiles()).sum());
+        }
         keep.restore();
         BufferUploader.invalidate();
     }
@@ -142,11 +157,7 @@ final class Flames {
         level = null;
     }
 
-    private void paint(RenderLevelStageEvent e, Vec3 eye) {
-        List<Blaze> seen = new ArrayList<>();
-        for (Blaze b : blazes) {
-            if (b.flow != null && e.getFrustum().isVisible(new AABB(b.flow.x0, b.flow.y0, b.flow.z0, b.flow.x0 + b.flow.bx, b.flow.y0 + b.flow.by, b.flow.z0 + b.flow.bz))) seen.add(b);
-        }
+    private void paint(RenderLevelStageEvent e, Vec3 eye, List<Blaze> seen) {
         if (seen.isEmpty()) return;
         // the far ones first: a near flame is thin and lets them through
         seen.sort(Comparator.comparingDouble((Blaze b) -> -b.distance(eye)));
@@ -167,12 +178,35 @@ final class Flames {
         RenderSystem.depthFunc(GL11.GL_ALWAYS);
         RenderSystem.depthMask(true);
         RenderSystem.disableCull();
-        for (Blaze b : seen) b.flow.draw(m, eye.x, eye.y, eye.z, behind.getDepthTextureId(), time);
+        for (Blaze b : seen) {
+            // a small flame far away does not ask every pixel of the screen
+            int[] part = part(b.flow.part().move(eye.reverse()), m, main.width, main.height);
+            if (part[2] <= 0 || part[3] <= 0) continue;
+            RenderSystem.enableScissor(part[0], part[1], part[2], part[3]);
+            b.flow.draw(m, eye.x, eye.y, eye.z, behind.getDepthTextureId(), time);
+        }
+        RenderSystem.disableScissor();
         RenderSystem.depthFunc(GL11.GL_LEQUAL);
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableBlend();
         RenderSystem.enableCull();
         RenderSystem.activeTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0);
+    }
+
+    /** The part of the screen a box takes, in pixels: corner and size. */
+    private static int[] part(AABB box, Matrix4f m, int width, int height) {
+        float x0 = 1, y0 = 1, x1 = -1, y1 = -1;
+        for (int k = 0; k < 8; k++) {
+            Vector4f c = m.transform(new Vector4f((float) ((k & 1) == 0 ? box.minX : box.maxX), (float) ((k & 2) == 0 ? box.minY : box.maxY), (float) ((k & 4) == 0 ? box.minZ : box.maxZ), 1));
+            // a corner beside or behind the eye: it may be anywhere
+            if (c.w < .1f) return new int[] {0, 0, width, height};
+            x0 = Math.min(x0, c.x / c.w);
+            y0 = Math.min(y0, c.y / c.w);
+            x1 = Math.max(x1, c.x / c.w);
+            y1 = Math.max(y1, c.y / c.w);
+        }
+        int left = (int) Math.floor(Math.clamp(x0 * .5 + .5, 0, 1) * width), low = (int) Math.floor(Math.clamp(y0 * .5 + .5, 0, 1) * height);
+        return new int[] {left, low, (int) Math.ceil(Math.clamp(x1 * .5 + .5, 0, 1) * width) - left, (int) Math.ceil(Math.clamp(y1 * .5 + .5, 0, 1) * height) - low};
     }
 
     /** Which box each burning block belongs to; it stays there as long as it burns, so no flame starts anew. */
@@ -210,6 +244,9 @@ final class Flames {
             return true;
         });
         blazes.sort(Comparator.comparingDouble(b -> b.distance(eye)));
+    }
+
+    private void read(ClientLevel level) {
         // those read longest ago first: a town has more blocks than one frame can read
         List<Blaze> old = new ArrayList<>(blazes);
         old.sort(Comparator.comparingLong(b -> b.read));
@@ -287,6 +324,7 @@ final class Flames {
     private void write(ClientLevel level, Blaze b, Flow f) {
         var p = new BlockPos.MutableBlockPos();
         var known = shapes.computeIfAbsent(f.fine, k -> new HashMap<>());
+        boolean moved = f.fading();
         int from = Integer.MAX_VALUE, to = -1, fine = f.fine, low = Math.max(1, fine / 3);
         for (int z = 0, at = 0; z < f.bz; z++) {
             for (int y = 0; y < f.by; y++) {
@@ -296,6 +334,7 @@ final class Flames {
                     if (s == b.was[at] && burning == b.wasBurning[at]) continue;
                     boolean fresh = b.was[at] == null;
                     b.was[at] = s;
+                    moved |= burning == 0 != (b.wasBurning[at] == 0);
                     b.wasBurning[at] = burning;
                     // a new volume is empty as it is
                     if (fresh && burning == 0 && s.isAir()) continue;
@@ -319,6 +358,29 @@ final class Flames {
             }
         }
         if (to >= 0) f.blocks(b.cells, from * fine, (to + 1) * fine);
+        if (!moved) return;
+        Wind wind = Wind.at(level).low();
+        f.solve(reach(b.wasBurning, f), wind.x() * wind.speed(), wind.z() * wind.speed());
+    }
+
+    /** Blocks of the box that the flames of its burning blocks may come to: as much room as a box leaves round them. */
+    private static boolean[] reach(byte[] burning, Flow f) {
+        boolean[] in = new boolean[burning.length];
+        for (int i = 0; i < in.length; i++) in[i] = burning[i] != 0;
+        spread(in, 1, f.bx, SIDE, SIDE);
+        spread(in, f.bx, f.by, UNDER, OVER);
+        spread(in, f.bx * f.by, f.bz, SIDE, SIDE);
+        return in;
+    }
+
+    /** Along one axis, {@code step} places from one to the next and {@code n} of them: so many back and on. */
+    private static void spread(boolean[] in, int step, int n, int back, int on) {
+        boolean[] was = in.clone();
+        for (int i = 0; i < in.length; i++) {
+            if (!was[i]) continue;
+            int at = i / step % n;
+            for (int k = Math.max(0, at - back); k <= Math.min(n - 1, at + on); k++) in[i + (k - at) * step] = true;
+        }
     }
 
     /** Cells of a block that are solid; the last: none is. */
