@@ -52,7 +52,7 @@ public final class WorldExplosions {
                 Fires.moved(level, from, to, piece, cause);
             }
         });
-        new Takeover(ORIGIN, WorldExplosions::ours).register(NeoForge.EVENT_BUS);
+        new Takeover(ORIGIN, WorldExplosions::ours, PointBlank::spares).register(NeoForge.EVENT_BUS);
     }
 
     /**

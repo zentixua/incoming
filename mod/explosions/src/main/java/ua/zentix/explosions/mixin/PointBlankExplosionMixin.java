@@ -33,4 +33,9 @@ abstract class PointBlankExplosionMixin extends Explosion {
         PointBlank.gone(this);
         ci.cancel();
     }
+
+    @Inject(method = "explode()V", at = @At("RETURN"))
+    private void zentix_explosions$gone(CallbackInfo ci) {
+        if (level instanceof ServerLevel) PointBlank.gone(this);
+    }
 }

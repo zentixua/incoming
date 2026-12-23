@@ -1,6 +1,7 @@
 package ua.zentix.explosions;
 
 import java.lang.reflect.Constructor;
+import java.util.Arrays;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
@@ -11,6 +12,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Marker;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.Level;
@@ -32,17 +34,42 @@ public final class OtherModsGameTests {
     @GameTest(template = "pad", batch = "point_blank", timeoutTicks = 4000)
     public static void aGrenadeOfPointBlankIsTaken(GameTestHelper t) {
         with(t, POINT_BLANK, true, (level, at) -> {
-            Item grenade = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath(POINT_BLANK, "grenade"));
-            Entity thrown = new Marker(EntityType.MARKER, level);
-            thrown.setPos(at);
-            grenade.getClass().getMethod("explodeProjectile", Entity.class).invoke(grenade, thrown);
+            grenade(level, at);
             t.assertTrue(PointBlank.shown(), "its own picture is still sent");
+        });
+    }
+
+    private static void grenade(ServerLevel level, Vec3 at) throws ReflectiveOperationException {
+        Item grenade = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath(POINT_BLANK, "grenade"));
+        Entity thrown = new Marker(EntityType.MARKER, level);
+        thrown.setPos(at);
+        grenade.getClass().getMethod("explodeProjectile", Entity.class).invoke(grenade, thrown);
+    }
+
+    /** Its author lets no cat come to harm; a pig beside it is not spared. */
+    @GameTest(template = "pad", batch = "point_blank_cat", timeoutTicks = 4000)
+    public static void aGrenadeOfPointBlankSparesACat(GameTestHelper t) {
+        Mob[] beside = new Mob[2];
+        with(t, POINT_BLANK, true, (level, at) -> {
+            for (int i = 0; i < 2; i++) {
+                beside[i] = (i == 0 ? EntityType.CAT : EntityType.PIG).create(level);
+                beside[i].setPos(at.add(i == 0 ? 1.5 : -1.5, 0, 0));
+                beside[i].setNoAi(true);
+                level.addFreshEntity(beside[i]);
+            }
+            grenade(level, at);
+        }, () -> {
+            t.assertTrue(beside[0].isAlive() && beside[0].getHealth() == beside[0].getMaxHealth(), "the cat is hurt");
+            t.assertTrue(beside[1].getHealth() < beside[1].getMaxHealth(), "the pig is not hurt");
         });
     }
 
     @GameTest(template = "pad", batch = "cannon_shell", timeoutTicks = 4000)
     public static void aCannonsShellIsTaken(GameTestHelper t) {
-        with(t, CANNONS, true, (level, at) -> t.assertTrue(Takeover.took(cannon("munitions.ShellExplosion", level, at, 4)), "its own cloud is still sent"));
+        with(t, CANNONS, true, (level, at) -> {
+            t.assertTrue(Takeover.took(cannon("munitions.ShellExplosion", level, at, 4)), "not taken");
+            t.assertTrue(Arrays.stream(Class.forName("rbasamoyai.createbigcannons.CreateBigCannons").getDeclaredMethods()).anyMatch(m -> m.getName().contains("zentix_explosions$shown")), "its own cloud is still sent");
+        });
     }
 
     @GameTest(template = "pad", batch = "cannon_hit", timeoutTicks = 4000)
@@ -69,6 +96,10 @@ public final class OtherModsGameTests {
     }
 
     private static void with(GameTestHelper t, String mod, boolean ours, Goes goes) {
+        with(t, mod, ours, goes, () -> {});
+    }
+
+    private static void with(GameTestHelper t, String mod, boolean ours, Goes goes, Runnable after) {
         if (!ModList.get().isLoaded(mod)) {
             t.succeed();
             return;
@@ -82,6 +113,6 @@ public final class OtherModsGameTests {
             } catch (ReflectiveOperationException e) {
                 throw new IllegalStateException(e);
             }
-        }).thenIdle(20).thenExecute(() -> t.assertTrue(ours == Blasts.ALL.runs > before, Blasts.ALL.runs - before + " blasts of ours")).thenSucceed();
+        }).thenIdle(20).thenExecute(() -> t.assertTrue(ours == Blasts.ALL.runs > before, Blasts.ALL.runs - before + " blasts of ours")).thenExecute(after).thenSucceed();
     }
 }
