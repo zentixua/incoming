@@ -21,7 +21,7 @@ import java.util.List;
 final class Waves {
     static final int SIDE = 128, LARGE = 512, MOST = 16, FEW = 8, NODES = 64, PIECE = 16;
     private static final float WIDE = 600;
-    /** Seconds before the front that the ground may be read, and the time a frame gives to what no front has reached yet, ns. */
+    /** Seconds before the front that the ground may be read, and the time a frame, however many steps it takes, gives to what no front has reached yet, ns. */
     private static final double AHEAD = 1.5;
     private static final long BUDGET = 1_000_000;
 
@@ -41,7 +41,7 @@ final class Waves {
             outer = (float) law.outer(); cell = 2 * outer / side; map = new float[side * side * 4];
             for (int j = 0; j < side; j += PIECE) for (int i = 0; i < side; i += PIECE) {
                 double x0 = i * cell - outer, z0 = j * cell - outer, w = PIECE * cell;
-                double near = Math.hypot(Math.max(Math.max(x0, -x0 - w), 0), Math.max(Math.max(z0, -z0 - w), 0)), far = Math.hypot(Math.max(Math.abs(x0), Math.abs(x0 + w)), Math.max(Math.abs(z0), Math.abs(z0 + w)));
+                double near = Math.hypot(Math.max(Math.max(x0, -x0 - w), 0), Math.max(Math.max(z0, -z0 - w), 0)) - cell, far = Math.hypot(Math.max(Math.abs(x0), Math.abs(x0 + w)), Math.max(Math.abs(z0), Math.abs(z0 + w)));
                 if (near < outer) pieces.add(new Piece(i, j, at(law, law.arrival(), near), at(law, law.arrival(), far) + at(law, law.duration(), far)));
             }
             pieces.sort(java.util.Comparator.comparingDouble(Piece::from));
@@ -91,15 +91,20 @@ final class Waves {
     /** Sets the pace at which the wave reaches age {@code until} over the {@code dt} s from engine time {@code from}. */
     void steer(Object wave, double from, float dt, double until) { Wave w = (Wave) wave; w.age = w.ageAt(from); w.since = from; w.rate = Math.max((until - w.age) / dt, 0); }
 
+    private long left = BUDGET;
+
+    /** A new frame. */
+    void frame() { left = BUDGET; }
+
     /** Reads the pieces of ground the fronts reach until {@code until}, engine time, and in what is left of the frame's time those they reach next. */
     private void read(double until, MatterBlocks ground) {
         long began = System.nanoTime();
         for (Wave w : waves) while (w.next() < w.ageAt(until)) read(w, ground);
-        while (System.nanoTime() - began < BUDGET) {
+        while (left > 0) {
             Wave first = null; double least = AHEAD;
             for (Wave w : waves) { double wait = (w.next() - w.ageAt(until)) / Math.max(w.rate, 1); if (wait < least) { least = wait; first = w; } }
             if (first == null) return;
-            read(first, ground);
+            read(first, ground); long now = System.nanoTime(); left -= now - began; began = now;
         }
     }
 

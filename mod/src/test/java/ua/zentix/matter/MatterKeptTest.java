@@ -11,7 +11,7 @@ class MatterKeptTest {
     @Test
     void onlyAFlowThatDeformsShortensTheSlowCoordinate() {
         assertEquals(4, MatterPicture.kept(0, 0));
-        assertEquals(4, MatterPicture.kept(15, 40));
+        assertEquals(4, MatterPicture.kept(15, 40)); assertEquals(4, MatterPicture.kept(12, 0));      // mist alone
         assertEquals(1, MatterPicture.kept(16, 9));         // a near burst after 1 s: combed lobes
         assertEquals(2, MatterPicture.kept(17, 13));        // after 2 s: rows of scales
         assertEquals(1, MatterPicture.kept(31, 12));        // a jet in a street

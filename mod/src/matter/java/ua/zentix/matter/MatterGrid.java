@@ -99,7 +99,7 @@ final class MatterGrid {
     /** Bricks that would go soon by themselves, those missed least first; they go at once where new matter finds no slot. */
     private final java.util.ArrayDeque<Brick> spare = new java.util.ArrayDeque<>();
 
-    /** Bricks of the last reading that may give way: empty, finer than is asked for now, or no different from their parent. */
+    /** Bricks of the last reading that may give way, the first of them first: empty, finer than is asked for now, or no different from their parent. */
     void spare(List<Brick> bricks) { spare.clear(); spare.addAll(bricks); }
 
     /** How many could give way now. */
@@ -172,7 +172,8 @@ final class MatterGrid {
         return true;
     }
 
-    private static final int[] FACES = {12, 14, 10, 16, 4, 22};
+    /** Place in {@link Brick#near} of the neighbour on each side, in the order of {@link Brick#sides}. */
+    static final int[] FACES = {12, 14, 10, 16, 4, 22};
 
     private static boolean touches(Brick k, Brick b) {
         int up = ratioUp(k.level), x0 = b.x * 2, y0 = b.y * up, z0 = b.z * 2;

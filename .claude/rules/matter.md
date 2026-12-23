@@ -61,7 +61,7 @@ The engine is a product of its own inside this repository; Incoming is its first
 
 ## Bricks and cost
 - The Effects setting gives bricks, cell angle and time (`OurSurroundings.settings`); a slow card gets larger cells, never less matter. When
-  bricks run short all cells grow (`tight`), and bricks that would go soon (empty, finer than asked for, even) give their slot to new matter at once (`MatterGrid.spare`). A step costs by the brick, so a brick that holds nothing is the first thing to look for
+  bricks run short all cells grow (`tight`), and bricks that would go soon (empty, finer than asked for, even) give their slot to new matter at once (`MatterGrid.spare`), those beside busy cells (`Brick.claimed`) last. A step costs by the brick, so a brick that holds nothing is the first thing to look for
   (`run.sh bench … facts=1`). Fine bricks whose blocks were read and are full are dropped and remembered (`MatterGrid.full`) until `reread` names them, never by an estimate (`run.sh tunnel`); a brick
   of cells over 1 m may look full over a closed room, so it is never dropped for that. A new brick count is taken when the air is clean.
 - A brick goes to coarser cells once its matter is even (`fine` of `stats.csh`: soot, dust and mist over their neighbours' mean). A kind of matter left
@@ -104,7 +104,7 @@ The engine is a product of its own inside this repository; Incoming is its first
 - Whose fault: `run.sh examples` plays a campfire, a chimney, fog and a dust storm made with the engine's general types alone; each fails by numbers.
 - The CPU renderer gives the same bytes on every run: a change that must not change the matter is held to equal `.state` files (`strike … states=1`) of before and after.
 - No frame may be made about 8 ms longer (`docs/design/matter-engine.md`, section 8). What the thread does itself is measured here too: `JAVA_TOOL_OPTIONS=-Dmatter.calls=true tools/sandbox.sh start --size 320x180`,
-  then `open`, `waves`, `records`, `sky` of the `CALLS of` lines (the names of the card's work are the CPU renderer's time). A new engine takes three frames (`Matter.begun`); a wave reads
+  then `open`, `waves`, `records`, `sky` of the `CALLS of` lines (the names of the card's work are the CPU renderer's time). A new engine takes three frames (`Matter.Start`; one made afresh in an unseen past does not, or that past is judged again each frame); a wave reads
   ground ahead of its front within `Waves.BUDGET`; surfaces are read once a frame (`GameBlocks.near`, `far`, `Columns`). Code first run as a strike lands is 20 to 50 times slower than later:
   new work of that moment on the thread belongs into `MatterWarm`.
 - The CPU renderer says nothing about frame cost: judge it on a real GPU (`rigs.md`).

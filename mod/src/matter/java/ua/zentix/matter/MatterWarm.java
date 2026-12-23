@@ -32,7 +32,8 @@ final class MatterWarm {
 
     /** Client tick: a little ground at the eye, for the first few ticks in a world. It is the game's own code too, which only this thread may run. */
     static void tick(@Nullable ClientLevel level) {
-        if (level == null || ticks == 0) return;
+        if (ticks == 0) return;
+        if (level == null) { GROUND.leave(); return; }
         BlockPos p = Minecraft.getInstance().gameRenderer.getMainCamera().getBlockPosition(); if (level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null) return;
         GROUND.warm(level, p); if (--ticks == 0) GROUND.leave();
     }

@@ -203,18 +203,18 @@ final class GameBlocks implements MatterBlocks {
 
     /** First surfaces under a brick's cells and one beside them, sampled up to 4 × 4 a cell, with the least and most over each cell and over all. */
     static final class Columns {
-        final int k, n, lowest, highest; final int[] h, least = new int[18 * 18], most = new int[18 * 18];
+        final int k, n, highest; final int[] h, least = new int[18 * 18], most = new int[18 * 18];
 
         Columns(int l, int bx, int bz, java.util.function.IntBinaryOperator top) {
             float s = MatterGrid.ACROSS[l]; k = (int) Math.clamp(s, 1, 4); n = 19 * k; h = new int[n * n];
             for (int z = 0; z < n; z++) for (int x = 0; x < n; x++) h[z * n + x] = top.applyAsInt((int) Math.floor((bx * 16 - 2 + (x + .5f) / k) * s), (int) Math.floor((bz * 16 - 2 + (z + .5f) / k) * s));
-            int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
+            int high = Integer.MIN_VALUE;
             for (int z = 0; z < 18; z++) for (int x = 0; x < 18; x++) {
                 int a = Integer.MAX_VALUE, b = Integer.MIN_VALUE;
                 for (int j = -1; j < k; j++) for (int i = -1; i < k; i++) { int v = h[((z + 1) * k + j) * n + (x + 1) * k + i]; a = Math.min(a, v); b = Math.max(b, v); }
-                least[z * 18 + x] = a; most[z * 18 + x] = b; low = Math.min(low, a); high = Math.max(high, b);
+                least[z * 18 + x] = a; most[z * 18 + x] = b; high = Math.max(high, b);
             }
-            lowest = low; highest = high;
+            highest = high;
         }
     }
 

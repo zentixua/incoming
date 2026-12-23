@@ -202,7 +202,7 @@ public final class MatterPicture {
      * keeps its face (presentation). It begins again while neither phase shows it, however short it is.
      */
     static int kept(double speed, double size) {
-        double rate = speed / Math.max(size, 5);
+        double rate = size > 0 ? speed / Math.max(size, 5) : 0;       // mist alone has no such height
         return speed >= 25 || rate > 1.4 ? 1 : speed >= 17 || rate > .8 ? 2 : 4;
     }
 

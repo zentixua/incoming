@@ -161,7 +161,7 @@ public final class MatterEngine {
     public float time() { return time; }
 
     /** The eye chooses the finest level kept at a distance; it never changes the flow otherwise. */
-    public void eye(float x, float y, float z) { eyeX = x; eyeY = y; eyeZ = z; }
+    public void eye(float x, float y, float z) { eyeX = x; eyeY = y; eyeZ = z; waves.frame(); }
 
     /** How much coarser than {@link Law#angle} everything is kept, so that the bricks suffice; finer while a few clouds leave most of them unused. */
     float tight = 1;
@@ -665,7 +665,11 @@ public final class MatterEngine {
             if (b.idle > 0) empty.add(b); else if (!fed && b.smooth > 0 && b.level < MatterGrid.LEVELS - 1) (want > b.level ? finer : even).add(b);
             if (want > b.level && !fed) going.add(b);
         }
-        empty.addAll(finer); empty.addAll(even); grid.spare(empty);
+        empty.addAll(finer); empty.addAll(even);
+        // what matter is about to enter gives way last: it is made again soon. Kept for good it cost 13 % of a near burst's finest bricks after 1 s
+        for (Brick b : now) b.claimed = false;
+        for (Brick b : now) for (int k = 0; k < 6; k++) if ((b.sides >> k & 1) != 0) { Brick q = b.near[MatterGrid.FACES[k]]; if (q != null) q.claimed = true; }
+        empty.sort(java.util.Comparator.comparing(b -> b.claimed)); grid.spare(empty);
         for (Brick b : now) {
             if (grid.at[b.slot] != b) continue;       // gave way to one before it
             if (b.sides != 0)
