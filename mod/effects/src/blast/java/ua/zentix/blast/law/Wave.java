@@ -1,0 +1,242 @@
+package ua.zentix.blast.law;
+
+import java.util.Arrays;
+import ua.zentix.destruction.law.Break;
+import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Removals;
+import ua.zentix.destruction.law.Stuff;
+
+/**
+ * The wave through blocks: a front that grows cell by cell from the charge. Every cell takes from the cells between it and the charge,
+ * by how the way from the charge crosses them; a block in the way answers {@link Break#ask} with what it lets on, and the wave turns
+ * into the shade from the side. One pass whatever the charge, no rays: near cells are not asked twice, far ones are not missed.
+ * <p>
+ * Runs on a snapshot, off the server thread. {@link #peakAt} and {@link #impulseAt} stay readable for bodies afterwards. One instance is
+ * reused by its thread.
+ */
+public final class Wave {
+    /**
+     * What the weakest wall, boards, still gives way to at some pressure and momentum, kPa and Pa·s: (p - 8)·(i - 95) = 800, drawn just
+     * outside what {@link Break} answers for charges from 1 kg to 5 t (tested). Glass goes further and is swept by a simpler rule.
+     */
+    private static final double SOFT_P = 8, SOFT_I = 95, SOFT = 800;
+    /** Furthest the front is followed, blocks. */
+    public static final int FURTHEST = 64;
+    /** What is left of the wave a metre further round a corner (est.; behind a wall as high as the way to it about a third is left, UFC 3-340-02). */
+    private static final float BEND_PEAK = .85f, BEND_IMPULSE = .9f;
+
+    /** What the front does to one block. */
+    public interface Broken {
+        void at(int x, int y, int z, double seconds, double vx, double vy, double vz);
+    }
+
+    private int r, side, ox, oy, oz;
+    private double cx, cy, cz, kg;
+    /** Shares of the open wave behind each cell; what reaches a solid one from outside is not kept. */
+    private float[] peak = new float[0], impulse = new float[0];
+    private byte[] solid = new byte[0];
+    /** Where in the layer a cell stands, true only if the layer says so too. */
+    private int[] slot = new int[0];
+    private float[] arrival;
+    private int[] layer = new int[1024];
+    private float[] in = new float[1024], late = new float[1024];
+
+    /**
+     * @param kg working charge ({@link Charge#working})
+     * @param contact what the charge opened by touch; its hole lets {@link Removals#through} on
+     */
+    public void run(Cells cells, double x, double y, double z, double kg, Removals contact, Broken out) {
+        cx = x;
+        cy = y;
+        cz = z;
+        this.kg = kg;
+        r = reach(kg);
+        side = 2 * r + 1;
+        int all = side * side * side;
+        if (peak.length < all) {
+            peak = new float[all];
+            impulse = new float[all];
+            solid = new byte[all];
+            slot = new int[all];
+        } else {
+            Arrays.fill(peak, 0, all, 0);
+            Arrays.fill(impulse, 0, all, 0);
+            Arrays.fill(solid, 0, all, (byte) 0);
+        }
+        arrival = Shock.arrival(2 * r, kg);
+        ox = Charge.floor(x) - r;
+        oy = Charge.floor(y) - r;
+        oz = Charge.floor(z) - r;
+        if (contact != null) for (int i = 0; i < contact.size; i++) {
+            int c = cell(contact.x[i], contact.y[i], contact.z[i]);
+            // 2: opened by the hole, 3: dug out
+            if (c >= 0) solid[c] = (byte) (contact.crater[i] ? 3 : 2);
+        }
+        float hole = contact == null ? 0 : (float) contact.through;
+        int start = cell(Charge.floor(x), Charge.floor(y), Charge.floor(z));
+        peak[start] = impulse[start] = 1;
+        double limit = (r + .5) * (r + .5);
+        for (int n = 1; n <= 3 * r; n++) {
+            int count = gather(cells, n, limit, hole);
+            if (count == 0) break;
+            count = turn(cells, count, limit);
+            for (int k = 0; k < count; k++) if (solid[layer[k]] == 1) strike(cells, layer[k], in[k], late[k], out);
+        }
+    }
+
+    /** Blocks to follow the front of a working charge to. */
+    static int reach(double kg) {
+        int m = 2;
+        while (m < FURTHEST) {
+            double p = Shock.peak(m, kg) / 1000 - SOFT_P, i = Shock.impulse(m, kg) - SOFT_I;
+            if (p <= 0 || i <= 0 || p * i < SOFT) break;
+            m++;
+        }
+        return m;
+    }
+
+    /** The cells n steps from the charge that anything can reach, with what comes straight to them. */
+    private int gather(Cells cells, int n, double limit, float hole) {
+        int count = 0, yz = side * side;
+        for (int dx = -Math.min(n, r); dx <= Math.min(n, r); dx++) {
+            int left = n - Math.abs(dx);
+            for (int dy = -Math.min(left, r); dy <= Math.min(left, r); dy++) {
+                int rest = left - Math.abs(dy);
+                if (rest > r || dx * dx + dy * dy + rest * rest > limit) continue;
+                for (int s = rest == 0 ? 1 : -1; s <= 1; s += 2) {
+                    int dz = rest * s, i = (dx + r) * yz + (dy + r) * side + dz + r;
+                    int px = i - Integer.signum(dx) * yz, py = i - Integer.signum(dy) * side, pz = i - Integer.signum(dz);
+                    float wx = Math.abs(dx) / (float) n, wy = Math.abs(dy) / (float) n, wz = rest / (float) n;
+                    float p = wx * peak[px] + wy * peak[py] + wz * peak[pz], q = wx * impulse[px] + wy * impulse[py] + wz * impulse[pz];
+                    byte was = solid[i];
+                    // a dark cell is not even read; light from the side finds it later
+                    if (p <= 0 && was != 2) continue;
+                    if (was == 0) {
+                        if (cells.at(ox + dx + r, oy + dy + r, oz + dz + r) != Stuff.AIR) solid[i] = was = 1;
+                    }
+                    if (was == 1) {
+                        // a face is met by the whole wave in front of it, whatever shades the block's neighbours in the wall
+                        p = Math.max(p, Math.max(wx > 0 && solid[px] != 1 ? peak[px] : 0, Math.max(wy > 0 && solid[py] != 1 ? peak[py] : 0, wz > 0 && solid[pz] != 1 ? peak[pz] : 0)));
+                        q = Math.max(q, Math.max(wx > 0 && solid[px] != 1 ? impulse[px] : 0, Math.max(wy > 0 && solid[py] != 1 ? impulse[py] : 0, wz > 0 && solid[pz] != 1 ? impulse[pz] : 0)));
+                    } else {
+                        if (was == 2) {
+                            p = Math.max(p, hole);
+                            q = Math.max(q, hole);
+                        } else if (was == 3) p = q = 0;
+                        peak[i] = p;
+                        impulse[i] = q;
+                    }
+                    count = add(count, i, p, q);
+                }
+            }
+        }
+        return count;
+    }
+
+    private int add(int count, int i, float p, float q) {
+        if (count == layer.length) {
+            layer = Arrays.copyOf(layer, count * 2);
+            in = Arrays.copyOf(in, count * 2);
+            late = Arrays.copyOf(late, count * 2);
+        }
+        slot[i] = count;
+        layer[count] = i;
+        in[count] = p;
+        late[count] = q;
+        return count + 1;
+    }
+
+    /** Into the shade from the side: between cells equally far from the charge that touch by an edge, past an open corner. */
+    private int turn(Cells cells, int count, double limit) {
+        int yz = side * side, lit = count;
+        for (int k = 0; k < lit; k++) {
+            int i = layer[k];
+            if (solid[i] == 1) continue;
+            float p = peak[i] * BEND_PEAK, q = impulse[i] * BEND_IMPULSE;
+            if (p < .01f) continue;
+            int x = i / yz - r, y = i / side % side - r, z = i % side - r, n = Math.abs(x) + Math.abs(y) + Math.abs(z);
+            for (int e = 0; e < 12; e++) {
+                int a = e >> 2, u = (e & 1) * 2 - 1, v = (e & 2) - 1;
+                int ax = a == 2 ? 0 : u, ay = a == 0 ? v : a == 2 ? u : 0, az = a == 0 ? 0 : v, bx = x + ax, by = y + ay, bz = z + az;
+                if (Math.abs(bx) + Math.abs(by) + Math.abs(bz) != n || bx * bx + by * by + bz * bz > limit || bx < -r || by < -r || bz < -r || bx > r || by > r || bz > r) continue;
+                int j = i + ax * yz + ay * side + az, m = slot[j];
+                boolean known = m < count && layer[m] == j;
+                if (known && in[m] >= p || solid[j] == 3) continue;
+                if (shut(cells, a == 2 ? i + ay * side : i + ax * yz) && shut(cells, a == 0 ? i + ay * side : i + az)) continue;
+                if (known) {
+                    in[m] = p;
+                    late[m] = Math.max(late[m], q);
+                } else {
+                    shut(cells, j);
+                    count = add(count, j, p, q);
+                }
+            }
+        }
+        for (int k = 0; k < count; k++) if (solid[layer[k]] != 1) {
+            peak[layer[k]] = in[k];
+            impulse[layer[k]] = late[k];
+        }
+        return count;
+    }
+
+    /** Whether something stands in a cell; remembered. */
+    private boolean shut(Cells cells, int i) {
+        if (solid[i] == 0 && peak[i] == 0 && cells.at(ox + i / (side * side), oy + i / side % side, oz + i % side) != Stuff.AIR) solid[i] = 1;
+        return solid[i] == 1 || solid[i] == 3;
+    }
+
+    private void strike(Cells cells, int i, float p, float q, Broken out) {
+        if (p <= .002f) return;
+        int yz = side * side, x = ox + i / yz, y = oy + i / side % side, z = oz + i % side;
+        double dx = x + .5 - cx, dy = y + .5 - cy, dz = z + .5 - cz, d = Math.max(.1, Math.sqrt(dx * dx + dy * dy + dz * dz)), near = Math.max(.5, d - .5);
+        long a = Break.ask(cells, x, y, z, Shock.peak(near, kg) * p, Shock.impulse(near, kg) * q, dx / d, dy / d, dz / d);
+        peak[i] = (float) (p * Break.peakShare(a));
+        impulse[i] = (float) (q * Break.impulseShare(a));
+        if (!Break.breaks(a)) return;
+        // half along the wave, half the way the wall gives
+        double v = Break.speed(a), sx = dx / d + Break.wayX(a), sy = dy / d + Break.wayY(a), sz = dz / d + Break.wayZ(a), l = Math.sqrt(sx * sx + sy * sy + sz * sz);
+        if (l < 1e-3) l = 1;
+        out.at(x, y, z, seconds(near), sx / l * v, sy / l * v, sz / l * v);
+    }
+
+    private int cell(int x, int y, int z) {
+        x -= ox;
+        y -= oy;
+        z -= oz;
+        return x < 0 || y < 0 || z < 0 || x >= side || y >= side || z >= side ? -1 : (x * side + y) * side + z;
+    }
+
+    /** When the front has gone {@code d} metres. */
+    public double seconds(double d) {
+        int m = (int) d;
+        if (m >= arrival.length - 1) return arrival[arrival.length - 1] + (d - arrival.length + 1) / Shock.SOUND;
+        return arrival[m] + (arrival[m + 1] - arrival[m]) * (d - m);
+    }
+
+    /** Overpressure of the wave that came to a place, Pa; 0: none or out of reach. */
+    public double peakAt(double x, double y, double z) {
+        int c = cell(Charge.floor(x), Charge.floor(y), Charge.floor(z));
+        return c < 0 ? 0 : peak[c] * Shock.peak(away(x, y, z), kg);
+    }
+
+    /** Impulse of the wave that came to a place, Pa·s. */
+    public double impulseAt(double x, double y, double z) {
+        int c = cell(Charge.floor(x), Charge.floor(y), Charge.floor(z));
+        return c < 0 ? 0 : impulse[c] * Shock.impulse(away(x, y, z), kg);
+    }
+
+    /** Share of the open wave that came to a place, 0..1. */
+    public double shareAt(double x, double y, double z) {
+        int c = cell(Charge.floor(x), Charge.floor(y), Charge.floor(z));
+        return c < 0 ? 0 : peak[c];
+    }
+
+    private double away(double x, double y, double z) {
+        return Math.max(.3, Math.sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy) + (z - cz) * (z - cz)));
+    }
+
+    /** Blocks the front was followed to. */
+    public int radius() {
+        return r;
+    }
+}

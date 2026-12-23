@@ -1,0 +1,196 @@
+package ua.zentix.blast.law;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.HashMap;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Stuff;
+import ua.zentix.destruction.law.Stuffs;
+
+class BlastTest {
+    static final double TNT = Charge.ofPower(4), CREEPER = Charge.ofPower(3);
+
+    /** Soil below 0, blocks put on it. */
+    static final class Yard implements Cells {
+        final Map<Long, Stuff> put = new HashMap<>();
+        boolean ground = true;
+
+        @Override
+        public Stuff at(int x, int y, int z) {
+            Stuff s = put.get(Room.key(x, y, z));
+            return s != null ? s : ground && y < 0 ? Stuffs.SOIL : Stuff.AIR;
+        }
+
+        Yard box(int x0, int y0, int z0, int x1, int y1, int z1, Stuff s) {
+            for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) put.put(Room.key(x, y, z), s);
+            return this;
+        }
+
+        /** Hollow box: walls and roof, its floor the ground. */
+        Yard house(int x0, int z0, int x1, int z1, int high, Stuff wall, Stuff roof) {
+            box(x0, 0, z0, x1, high - 1, z1, wall).box(x0, high, z0, x1, high, z1, roof);
+            return box(x0 + 1, 0, z0 + 1, x1 - 1, high - 1, z1 - 1, Stuff.AIR);
+        }
+    }
+
+    static Blast boom(Cells c, double x, double y, double z, double kg) {
+        Blast b = new Blast();
+        b.run(c, x, y, z, kg, 0, -1, 0, 1);
+        return b;
+    }
+
+    static int count(Blast b, Cells c, Stuff s) {
+        int n = 0;
+        for (int i = 0; i < b.size; i++) if (c.at(Room.x(b.place[i]), Room.y(b.place[i]), Room.z(b.place[i])) == s) n++;
+        return n;
+    }
+
+    @Test
+    void placesPack() {
+        for (int[] p : new int[][]{{0, 0, 0}, {-5, -64, 7}, {29_999_999, 319, -29_999_999}}) {
+            long k = Room.key(p[0], p[1], p[2]);
+            assertEquals(p[0], Room.x(k));
+            assertEquals(p[1], Room.y(k));
+            assertEquals(p[2], Room.z(k));
+        }
+    }
+
+    @Test
+    void surfacesTurnTheWaveBack() {
+        Yard y = new Yard();
+        assertEquals(1, Charge.working(y, .5, 30, .5, 1), .01);
+        assertEquals(1.8, Charge.working(y, .5, .1, .5, TNT) / TNT, .01);
+        y.box(1, 0, -9, 1, 9, 9, Stuffs.BRICK);
+        assertTrue(Charge.working(y, .5, .1, .5, TNT) / TNT > 2.2);
+    }
+
+    @Test
+    void openWaveIsTheSameAllRound() {
+        Blast b = boom(new Yard(), .5, .5, .5, TNT);
+        for (int r = 2; r < b.wave.radius(); r += 3) {
+            assertEquals(1, b.wave.shareAt(.5 + r, 1.5, .5), .01);
+            assertEquals(b.wave.peakAt(.5 + r, .5, .5), b.wave.peakAt(.5, .5, .5 - r), 1);
+        }
+    }
+
+    /** The same house turned and mirrored breaks the same way, but for the unevenness of its material. */
+    @Test
+    void sameOnEverySide() {
+        int[] side = new int[4];
+        for (int k = 0; k < 40; k++) {
+            Yard y = new Yard();
+            y.house(-7, -7, 7, 7, 4, Stuffs.BRICK, Stuffs.BRICK);
+            int up = k;
+            Cells c = (a, b, d) -> y.at(a, b, d);
+            Blast b = boom((p, q, s) -> c.at(p - up * 100, q, s), .5 + up * 100, .06, .5, TNT);
+            for (int i = 0; i < b.size; i++) {
+                int px = Room.x(b.place[i]) - up * 100, pz = Room.z(b.place[i]);
+                if (px == 7) side[0]++;
+                if (px == -7) side[1]++;
+                if (pz == 7) side[2]++;
+                if (pz == -7) side[3]++;
+            }
+        }
+        System.out.println("walls of a brick house: " + java.util.Arrays.toString(side));
+        for (int s : side) assertTrue(s > 0 && Math.abs(s - side[0]) < .15 * side[0], java.util.Arrays.toString(side));
+    }
+
+    @Test
+    void wallShadesAndTheWaveTurnsRoundIt() {
+        Yard y = new Yard().box(4, 0, -5, 4, 7, 5, Stuffs.FIRM);
+        Blast b = boom(y, .5, .5, .5, TNT);
+        double right = b.wave.shareAt(6.5, 1, .5), later = b.wave.shareAt(14.5, 1, .5), free = b.wave.shareAt(-13.5, 1, .5);
+        System.out.printf("behind a wall: 2 m %.2f, 10 m %.2f, open %.2f%n", right, later, free);
+        assertTrue(right < .25 && later > right && later < .8 && free > .99);
+    }
+
+    @Test
+    void closedCellarKeepsItIn() {
+        Yard y = new Yard().house(-4, -4, 4, 4, 4, Stuffs.FIRM, Stuffs.FIRM);
+        Blast b = boom(y, .5, .5, .5, TNT);
+        assertEquals(0, b.wave.shareAt(7.5, 1, .5));
+    }
+
+    @Test
+    void fieldKeepsItsSoil() {
+        Blast b = boom(new Yard(), .5, .06, .5, TNT);
+        System.out.println("tnt on soil: " + b.size + " blocks, " + b.contact.radius);
+        assertTrue(b.size >= 1 && b.size < 12, "" + b.size);
+    }
+
+    @Test
+    void creeperAtAWall() {
+        for (Stuff s : new Stuff[]{Stuffs.BOARDS, Stuffs.BRICK, Stuffs.MASONRY, Stuffs.CONCRETE}) {
+            Yard y = new Yard().box(2, 0, -6, 2, 4, 6, s);
+            Blast b = boom(y, .5, .06, .5, CREEPER);
+            System.out.println("creeper, " + s.name() + " wall at 1.5 m: " + count(b, y, s));
+        }
+        Yard brick = new Yard().box(2, 0, -6, 2, 4, 6, Stuffs.BRICK);
+        assertTrue(count(boom(brick, .5, .06, .5, CREEPER), brick, Stuffs.BRICK) > 3);
+    }
+
+    @Test
+    void tntInAHouseOpensIt() {
+        for (Stuff s : new Stuff[]{Stuffs.BOARDS, Stuffs.BRICK, Stuffs.CONCRETE}) {
+            Yard y = new Yard().house(-5, -4, 5, 4, 4, s, Stuffs.BOARDS).box(-5, 1, 0, -5, 2, 1, Stuffs.GLASS).box(5, 0, 0, 5, 1, 0, Stuff.AIR);
+            Blast b = boom(y, .5, .06, .5, TNT);
+            System.out.printf("tnt in a %s house: %d walls, %d roof, room %.0f m3 %.0f kPa %.0f ms%n", s.name(), count(b, y, s), count(b, y, Stuffs.BOARDS), b.room.volume, b.room.pressure / 1000, b.room.seconds * 1000);
+            assertTrue(count(b, y, Stuffs.BOARDS) > 40);
+            for (int i = 1; i < b.size; i++) assertTrue(b.seconds[i] >= b.seconds[i - 1]);
+        }
+    }
+
+    @Test
+    void porchHoldsNoGas() {
+        Yard y = new Yard().box(-3, 3, -3, 3, 3, 3, Stuffs.BOARDS);
+        assertEquals(0, boom(y, .5, .5, .5, TNT).room.pressure);
+    }
+
+    /** Death in the open near where the game has it: 20 damage within 4.3 m of TNT, 2.6 m of a creeper. */
+    @Test
+    void deathReachesAsFarAsTheGames() {
+        for (double[] c : new double[][]{{TNT, 4.3}, {CREEPER, 2.6}}) {
+            double r = 0, w = c[0] * 1.8;
+            while (Harm.share(Shock.peak(r + .1, w), Shock.impulse(r + .1, w), .6, .5) >= 1) r += .1;
+            System.out.printf("%.0f kg: half die within %.1f m, push at 3 / 6 / 10 m %.1f %.1f %.1f m/s%n", c[0], r, Harm.push(Shock.peak(3, w), Shock.impulse(3, w), .6),
+                    Harm.push(Shock.peak(6, w), Shock.impulse(6, w), .6), Harm.push(Shock.peak(10, w), Shock.impulse(10, w), .6));
+            assertTrue(r > c[1] * .8 && r < c[1] * 1.6, "" + r);
+        }
+    }
+
+    @Test
+    void cost() {
+        Yard y = new Yard().house(-5, -4, 5, 4, 4, Stuffs.BRICK, Stuffs.BOARDS);
+        Stuff[] flat = new Stuff[160 * 160 * 160];
+        for (int i = 0; i < flat.length; i++) flat[i] = y.at(i / 25600 - 80, i / 160 % 160 - 80, i % 160 - 80);
+        Cells c = (a, b, d) -> a < -80 || b < -80 || d < -80 || a >= 80 || b >= 80 || d >= 80 ? Stuff.UNKNOWN : flat[((a + 80) * 160 + b + 80) * 160 + d + 80];
+        Blast b = new Blast();
+        for (double kg : new double[]{CREEPER, TNT, 50, 450}) {
+            long best = Long.MAX_VALUE;
+            for (int k = 0; k < 12; k++) {
+                long t = System.nanoTime();
+                b.run(c, 12.5, .06, .5, kg, 0, -1, 0, 1);
+                best = Math.min(best, System.nanoTime() - t);
+            }
+            System.out.printf("%.0f kg: %d blocks round, %.2f ms, %d broken%n", kg, b.wave.radius(), best / 1e6, b.size);
+        }
+    }
+
+    /** How far the weakest wall gives way: the front need not be followed further. */
+    @Test
+    void frontIsFollowedAsFarAsAnythingBreaks() {
+        for (double kg : new double[]{1, CREEPER, TNT, 65, 450, 5000}) {
+            double w = kg * 1.8, far = 0;
+            for (double r = 1; r < 200; r += .25) {
+                Yard y = new Yard();
+                y.house(-7, -4, 7, 4, 4, Stuffs.BOARDS, Stuffs.BOARDS);
+                for (int x = -6; x <= 6; x += 3) if (ua.zentix.destruction.law.Break.breaks(ua.zentix.destruction.law.Break.ask(y, x, 2, -4, Shock.peak(r, w), Shock.impulse(r, w), 0, 0, 1))) far = r;
+            }
+            System.out.printf("%.0f kg: boards go to %.1f m, there %.1f kPa %.0f Pa s%n", kg, far, Shock.peak(far, w) / 1000, Shock.impulse(far, w));
+            assertTrue(Wave.reach(w) == Wave.FURTHEST || Wave.reach(w) >= far, kg + " kg: " + Wave.reach(w));
+        }
+    }
+}
