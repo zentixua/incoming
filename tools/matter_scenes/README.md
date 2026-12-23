@@ -18,6 +18,17 @@ Output: `mod/run/matter_scenes/<label>/`. In the cloud (Mesa on 4 CPUs) a view t
 and look at the sheets as they appear. To compare trees, copy a label folder from the other tree's
 `mod/run/matter_scenes/`.
 
+Two versions side by side, as film (needs ffmpeg; frames at their exact second, so a slow machine loses none):
+
+```sh
+uv run tools/matter_scenes/versus.py                          # every clip of clips.json: 3.15.2 | this tree, 1920x1080 a side, 30 frames/s
+uv run tools/matter_scenes/versus.py --only street --again
+uv run tools/matter_scenes/versus.py --cpu --size 640x360 --fps 6 --to 3 --only water    # a trial without a GPU
+```
+
+It builds the old version in a worktree of its own (`mod/run/versus/tree-v3.15.2`), lays this tree's sandbox over it and films both on the GPU under the
+lease; the clips are `mod/run/versus/<clip>.mp4`. Cut short, the next run goes on where it stopped.
+
 - **Judging.** Put the sheet beside footage of the same kind of event, not beside an earlier version. Stills show shape,
   colour, seams and what the walls do; flicker, crawl and abrupt appearance need `--clip` and
   `tools/clip_metrics.py`.
