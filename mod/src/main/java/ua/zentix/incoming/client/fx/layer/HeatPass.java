@@ -765,6 +765,18 @@ public final class HeatPass {
         return AREA.of(f, view, projection, f.adapted(), visible).count > 0;
     }
 
+    /**
+     * A frame without light or shift takes the pass once, unseen ({@code FxLayer}): a ball without light over the middle of the screen,
+     * so every pixel is written back as read. False: no pass can run.
+     */
+    static boolean rehearse(Frame f) {
+        if (shader == null) return false;
+        f.lights.setColumn(0, new Vector4f(0, -4, 0, 0.01f));
+        f.lightColor.setColumn(0, new Vector4f(0, 0, 0, 0));
+        AREA.middle();
+        return true;
+    }
+
     /** This frame's area (after {@link #needed}; checks). */
     static HeatArea area() {
         return AREA;

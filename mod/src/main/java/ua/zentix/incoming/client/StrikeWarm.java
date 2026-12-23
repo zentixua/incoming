@@ -1,0 +1,81 @@
+package ua.zentix.incoming.client;
+
+import net.neoforged.fml.ModList;
+import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.client.fx.BlastSource;
+import ua.zentix.incoming.client.sound.BlastMix;
+import ua.zentix.incoming.client.sound.BlastPulse;
+import ua.zentix.scene.sound.Envelope;
+import ua.zentix.incoming.nuclear.model.BlastLitter;
+import ua.zentix.incoming.nuclear.model.ShockAtBody;
+import ua.zentix.incoming.strike.WeaponType;
+
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * The code of a strike's picture and sound outside the matter engine, made ready in the background at world entry, unseen and unheard: a
+ * class is read, patched by the loader and defined at its first use, and Java runs a method slowly until it has run it many times. Both fell
+ * into the first strike's frame. The laws of the cloud: {@code MatterGame#warm}; what asks the world: {@code StrikeRehearsal}; the
+ * shaders: {@code FxLayer}.
+ */
+public final class StrikeWarm {
+    /** Packages a landing strike runs through, without the ones other mods' classes are needed for. */
+    static final List<String> PACKAGES = List.of("client.far", "client.fx", "client.fx.layer", "client.fx.particle", "client.fx.plume", "client.fx.smoke",
+            "client.matter", "client.matter.source", "client.sound", "nuclear.model", "warhead", "util");
+    private static final String ROOT = "ua.zentix.incoming.";
+
+    private StrikeWarm() {}
+
+    /** Call once per launch, off the client thread. */
+    public static void run() {
+        long start = System.nanoTime();
+        int classes = classes();
+        double laws = laws();
+        Incoming.LOG.info("A strike's code made ready in {} s: {} classes{}", String.format(Locale.ROOT, "%.1f", (System.nanoTime() - start) / 1e9), classes,
+                Double.isNaN(laws) ? " (a law gave no number)" : "");
+    }
+
+    static boolean wanted(String name) {
+        int dot = name.lastIndexOf('.');
+        return dot > ROOT.length() && name.startsWith(ROOT) && PACKAGES.contains(name.substring(ROOT.length(), dot));
+    }
+
+    /** Defines the classes without running their initializers, which may belong to the client thread; one that cannot load says so where it is used. */
+    private static int classes() {
+        int n = 0;
+        ClassLoader loader = StrikeWarm.class.getClassLoader();
+        for (var c : ModList.get().getModFileById(Incoming.MOD_ID).getFile().getScanResult().getClasses()) {
+            String name = c.clazz().getClassName();
+            if (!wanted(name)) continue;
+            try {
+                Class.forName(name, false, loader);
+                n++;
+            } catch (ClassNotFoundException | LinkageError e) {
+                Incoming.LOG.debug("Not made ready: {}", name, e);
+            }
+        }
+        return n;
+    }
+
+    /** What the blast's sound and litter compute as it lands, by the weapons' own charges over the distances a strike is met at. */
+    static double laws() {
+        double sum = 0;
+        long until = System.nanoTime() + 700_000_000L;
+        for (int i = 0; i < 40 && System.nanoTime() < until; i++) {
+            for (WeaponType w : WeaponType.values()) {
+                BlastSource s = BlastSource.of(w, false);
+                if (!(s.chargeKg() > 0) || s.chargeKg() > 2000) continue;
+                double d = 15 + 12 * i;
+                double pa = BlastMix.pressure(s, d), phase = BlastMix.phase(s, d);
+                sum += BlastMix.at(s, d).near() + BlastMix.loudness(pa) + ShockAtBody.chemical(s.chargeKg(), s.surface(), d).hashCode() % 2;
+                for (int k = 1; k < 20; k++) sum += BlastLitter.kick(20 * k, phase, 2);
+                short[] track = BlastPulse.render(pa, phase, 1);
+                float[] x = new float[track.length];
+                for (int k = 0; k < x.length; k++) x[k] = track[k] / 32768f;
+                sum += Envelope.of(x, BlastPulse.RATE).length + Envelope.energy(x, BlastPulse.RATE).length;
+            }
+        }
+        return sum;
+    }
+}

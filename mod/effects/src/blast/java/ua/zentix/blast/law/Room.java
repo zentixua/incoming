@@ -118,8 +118,8 @@ public final class Room {
         way.clear();
         for (var w : wave.long2DoubleEntrySet()) way.put(w.getLongKey(), opens(w.getDoubleValue(), world.at(x(w.getLongKey()), y(w.getLongKey()), z(w.getLongKey())), kg));
         if (hole.through > 0) {
-            double by = hole.through * opens(world, hole, kg);
-            for (int i = 0; i < hole.size; i++) if (!hole.crater[i]) way.put(key(hole.x[i], hole.y[i], hole.z[i]), by);
+            double by = opens(world, hole, kg);
+            for (int i = 0; i < hole.size; i++) if (!hole.crater[i]) way.put(key(hole.x[i], hole.y[i], hole.z[i]), hole.lets[i] * by);
         } else for (int i = 0; i < hole.size; i++) way.remove(key(hole.x[i], hole.y[i], hole.z[i]));
         LongArrayList from = new LongArrayList();
         DoubleArrayList shares = new DoubleArrayList();
@@ -665,6 +665,8 @@ public final class Room {
                 lets = 1;
                 holed = false;
             }
+            // what a hole does not let by stays before it
+            if (holed && covered(x(before), y(before), z(before))) sum += gets(under, shares, before, (1 - lets) / WAYS);
             if (way.containsKey(last)) {
                 slant += lets;
                 continue;
@@ -672,12 +674,7 @@ public final class Room {
             if (holed) passed++;
             if (!covered(x(last), y(last), z(last))) continue;
             if (holed) into++;
-            int i = under.indexOf(last);
-            if (i < 0) {
-                under.add(last);
-                shares.add(lets / WAYS);
-            } else shares.set(i, shares.getDouble(i) + lets / WAYS);
-            sum += lets / WAYS;
+            sum += gets(under, shares, last, lets / WAYS);
         }
         // slantwise into the hole: it goes on through it, to where the straight ways through it go
         if (sum <= 0) {
@@ -687,6 +684,15 @@ public final class Room {
         }
         double more = slant / WAYS * (passed == 0 ? 1 : into / (double) passed);
         for (int i = 0; i < shares.size(); i++) shares.set(i, shares.getDouble(i) * (1 + more / sum));
+    }
+
+    private static double gets(LongArrayList under, DoubleArrayList shares, long cell, double share) {
+        int i = under.indexOf(cell);
+        if (i < 0) {
+            under.add(cell);
+            shares.add(share);
+        } else shares.set(i, shares.getDouble(i) + share);
+        return share;
     }
 
     private static double[][] ways() {
