@@ -2,10 +2,12 @@ package ua.zentix.matter;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.Random;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** How the detail renews itself ({@link MatterPicture#life}, {@link MatterPicture#shown}): sooner in a violent flow, and never all at once. */
+/** How the detail renews itself ({@link MatterPicture#life}, {@link Turns}): sooner in a violent flow, and never all at once. */
 class MatterLifeTest {
     /** A cloud that only rises keeps its face; what deforms fast is renewed before it is hair. Nothing leaps between: a fire at some limit would flicker. */
     @Test
@@ -16,31 +18,41 @@ class MatterLifeTest {
         for (double v = 0; v < 40; v += .05) { double a = MatterPicture.life(v, 9), b = MatterPicture.life(v + .05, 9); assertTrue(b <= a && b > .9 * a, "at " + v); }
     }
 
-    /** At any life and any frame rate a half ends with a step, its turn is over by the step before, and no frame turns more than its share of what is left. */
+    private static double part(double x) { return Math.clamp(x, 0, 1); }
+
+    /** Frames at 60 a second see each solution {@code late} steps after its time, as the game shows it. The most of a turn one frame made; {@code life} by the time. */
+    private static double most(double late, java.util.function.DoubleUnaryOperator life, java.util.function.DoubleSupplier step) {
+        Turns t = new Turns(); double time = 0, was = Double.NaN, most = 0, now = 0; t.step(step.getAsDouble(), life.applyAsDouble(0));
+        for (int n = 0; n < 400; n++) {
+            double dt = step.getAsDouble(), arrives = time + dt + late * dt;
+            for (; now < arrives; now += 1 / 60.) { double s = part(t.second() + t.since(now - time)); if (!Double.isNaN(was)) most = Math.max(most, Math.abs(s - was)); was = s; }
+            boolean second = t.ended % 2 == 0; double seen = part(t.second() + t.since(arrives - time));
+            if (t.step(dt, life.applyAsDouble(time))) assertEquals(second ? 0 : 1, seen, 1e-4, "a phase that begins again was seen");
+            time += dt;
+        }
+        return most;
+    }
+
+    /** Whenever a solution comes, up to a step late, no frame turns more than an even turn does. */
     @Test
-    void theTurnIsOverBeforeAPhaseBeginsAgain() {
-        for (double by = .003; by <= 1. / 6 + 1e-9; by += .0011) {
-            double lives = 0, was = 1;
-            for (int step = 0; step < 900; step++) {
-                double to = MatterPicture.after(lives, by, by), end = MatterPicture.shown(lives, by, by); boolean ends = Math.floor(2 * to) != Math.floor(2 * lives);
-                assertTrue(to > lives && to <= lives + by + 1e-9);
-                if (ends) { assertEquals(Math.rint(2 * to), 2 * to); assertEquals(Math.rint(end), MatterPicture.shown(lives, by, 0), 1e-4, "a phase that begins again was seen, by " + by); }
-                for (int f = 0; f <= 4; f++) { double s = MatterPicture.shown(lives, by, by * f / 4); assertTrue(s >= 0 && s <= 1 && Math.abs(s - was) <= .5 * by / (1 - 2 * by) + 1e-4, "a leap by " + by); was = s; }
-                lives = to;
-            }
+    void aSolutionThatComesLateLeapsNowhere() {
+        for (double dt : new double[]{.05, 1 / 15., .1}) for (double life : new double[]{.4, 1, 3.2}) for (double late = 0; late <= 1; late += .25) {
+            double even = 1 / 60. / Math.max(life / 2 - dt, 2 * dt); assertEquals(even, most(late, x -> life, () -> dt), .02 * even + 1e-6, "step " + dt + ", life " + life + ", late " + late);
         }
     }
 
-    /** Parts of a step may be of any length after one another: none makes a phase begin again that is still seen, and the clock always goes on. */
+    /** A strike beside a calm cloud, and steps cut into parts: the pattern of the calm cloud turns faster, and in no frame leaps. */
     @Test
-    void unequalStepsWaitForTheTurn() {
-        java.util.Random r = new java.util.Random(5); double lives = 0, last = .1; int ends = 0;
-        for (int step = 0; step < 20000; step++) {
-            double by = r.nextInt(3) == 0 ? 1. / 6 : .004 + .1 * r.nextDouble(), to = MatterPicture.after(lives, last, by), was = MatterPicture.shown(lives, last, 0);
-            assertTrue(to >= lives && to <= lives + by + 1e-9);
-            if (Math.floor(2 * to + 1e-9) != Math.floor(2 * lives + 1e-9)) { ends++; assertEquals(Math.rint(was), was, 1e-4); }
-            lives = to; last = by;
+    void aStrikeBesideACalmCloudDoesNotTurnItAtOnce() {
+        for (int seed = 0; seed < 40; seed++) {
+            Random r = new Random(seed); double at = 4 + 2 * r.nextDouble();
+            assertTrue(most(.5, t -> t > at && t < at + 5 ? .4 : 3.2, () -> .1) < .13); assertTrue(most(.5, t -> t > at && t < at + 5 ? .4 : 3.2, () -> r.nextInt(3) == 0 ? .1 : .1 / (1 + r.nextInt(4))) < .3);
         }
-        assertTrue(ends > 1000);
+    }
+
+    @Test
+    void theSeedsAreWholeAgainWhenTheCountIs() {
+        assertEquals(0, 1300 * 5.13 % 13, 1e-6);
+        Turns t = new Turns(); t.ended = 2599; t.gone = 1; t.step(.1, 1); assertEquals(0, t.ended);
     }
 }

@@ -18,7 +18,8 @@ final class Brick {
     int smooth;
     /**
      * How far its detail is drawn as the parent's, in fourths: lumps are drawn below the cell, so the same smoke had others in finer cells, and a brick that came
-     * or went changed them at once, metres wide. It begins and ends as its parent.
+     * or went changed them at once, metres wide. It begins and ends as its parent, but
+     * for one that a source makes in clear air.
      */
     int grain = 4;
     /** Sides its matter comes near, as the last reading said: neighbours are wanted there. A bit each. */

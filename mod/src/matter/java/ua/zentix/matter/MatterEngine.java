@@ -293,7 +293,7 @@ public final class MatterEngine {
         for (int x = floor(x0 / s); x <= floor(x1 / s); x++) for (int y = floor(y0 / t); y <= floor(y1 / t); y++) for (int z = floor(z0 / s); z <= floor(z1 / s); z++) {
             if (round != null && !meets(x * s, y * t, z * s, s, t, round)) continue;
             int before = grid.births; Brick b = grid.make(level, x, y, z);
-            for (; b != null; b = b.parent) { if (b.born > before) b.grain = 0; b.idle = Math.min(b.idle, -6); b.smooth = -20; }
+            for (; b != null; b = b.parent) { if (b.born > before && (b.parent == null || !b.parent.shades)) b.grain = 0; b.idle = Math.min(b.idle, -6); b.smooth = -20; }
         }
     }
 
@@ -665,7 +665,10 @@ public final class MatterEngine {
         stream.image(GL12C.GL_TEXTURE_3D, 0, b.slot % ax * PAD, b.slot / ax % ay * PAD, b.slot / (ax * ay) * PAD, PAD, PAD, PAD, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE); MatterCalls.mark("send");
     }
 
-    private void flags(Brick b) { stream.room(4).putInt(0, b.flags()); stream.to(bricks, ((long) b.slot * MatterGrid.WORDS + 7) * 4, 0, 4); }
+    private void flags(Brick b) { word(b, 7, b.flags()); }
+
+    /** One word of a brick's record ({@link Brick#write}); a brick not on the card yet sends all of it soon. */
+    private void word(Brick b, int at, int is) { stream.room(4).putInt(0, is); stream.to(bricks, ((long) b.slot * MatterGrid.WORDS + at) * 4, 0, 4); }
 
     /** A body is drawn into the brick, or none any more. */
     void flag(Brick b, boolean body) { if (body == b.body) return; b.body = body; flags(b); }
@@ -806,7 +809,7 @@ public final class MatterEngine {
             // a source holds its bricks for a second after it fed them (smooth < 0); when bricks run short those finer than asked for go at once
             if (want > b.level && b.smooth < 0 && grid.freeSlots() < grid.slots / 4) b.smooth = 0;
             b.smooth = plain || want > b.level ? b.smooth + 1 : Math.min(b.smooth, 0);
-            int grain = Math.clamp(b.grain + (b.smooth > 0 ? 1 : -1), 0, 4); if (grain != b.grain) { b.grain = grain; grid.dirty[b.slot] = grid.changed = true; }
+            int grain = Math.clamp(b.grain + (b.smooth > 0 ? 1 : -1), 0, 4); if (grain != b.grain) { b.grain = grain; word(b, 11, grain); }
             b.sides = busy && want <= b.level && b.smooth < 8 ? sides & 63 : 0;
             if (b.idle > 0) empty.add(b); else if (!fed && b.smooth > 0 && b.level < MatterGrid.LEVELS - 1) (want > b.level ? finer : even).add(b);
             if (want > b.level && !fed) going.add(b);

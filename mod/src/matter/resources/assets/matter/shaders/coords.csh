@@ -20,7 +20,8 @@ uniform int BYBRICK;                        // where the bricks' own lists stand
 uniform int BIRTH;                          // a new brick takes the parent's
 const float TEAR = 3.;                      // 1/s, the fastest shear a lump follows whole
 const float LATE = .25;                     // s in which a lump comes back to the way of its bulk
-uniform vec2 LIFE;                          // lives of the phases before the step and after it
+uniform int AGAIN;                          // the phase that begins again with this step, 1 or 2; 0: none
+uniform float PIECE;                        // of the noise, on which it does
 uniform float CALM;                         // seconds in which broken matter smooths
 // Matter is given in turmoil: how broken what this step gives at x is.
 float given(int b, vec3 x, vec3 h) {
@@ -68,7 +69,7 @@ void main() {
     if (RIM == 1 && beside(bi, q, at) >= 0) { imageStore(O0, to, imageLoad(O0, at)); imageStore(O1, to, imageLoad(O1, at)); imageStore(O2, to, imageLoad(O2, at)); return; }
     // the bulk's way, eight cells wide: jets and rings are not in it
     int a = bi; vec3 x = c; for (int i = 0; i < 3 && br[a].par >= 0; i++) { x = upf(a, x); a = br[a].par; }
-    vec3 bulk = velAt(U, a, x) * DT; float n = LIFE.x, past = LIFE.y;
+    vec3 bulk = velAt(U, a, x) * DT;
     // the phases
     mat3 d; for (int i = 0; i < 3; i++) { vec3 e = vec3(0); e[i] = 1.; d[i] = (velAt(U, bi, c + e) - velAt(U, bi, c - e)) / (2. * h[i]); }
     b = bi; p = c; v = velAt(U, bi, p) * DT; v = velAt(U, bi, p - .5 * v / h) * DT; p -= clamp(v / h, -14., 14.);
@@ -82,8 +83,8 @@ void main() {
     bool there = locate(b, p); if (there) deep(b, p); v = go;
     // presentation: a lump goes with its gas and all the while comes back to the bulk's way, so an eddy moves it and never pulls it into hair, and nothing has to begin again for that
     vec3 back = r2.xyz * (1. - exp(-DT / LATE)); r2.xyz -= back + v - bulk;
-    r0.xyz = floor(n) != floor(past) ? lifeSeed(past) + r2.xyz : r0.xyz - v - back;
-    r1.xyz = floor(n + .5) != floor(past + .5) ? lifeSeed(past + 6.5) + r2.xyz : r1.xyz - v - back;
+    r0.xyz = AGAIN == 1 ? lifeSeed(PIECE) + r2.xyz : r0.xyz - v - back;
+    r1.xyz = AGAIN == 2 ? lifeSeed(PIECE) + r2.xyz : r1.xyz - v - back;
     if (!there) r0.w = r1.w = 0.; else if (r0.w + r1.w > 0.) { vec2 w = brokenAt(b, p); r0.w = w.x; r1.w = w.y; }
     vec3 w = vec3(d[1].z - d[2].y, d[2].x - d[0].z, d[0].y - d[1].x);
     // the wind's own shear breaks nothing; an eddy of twice the size turns 2^(2/3) times slower and lives as much longer (Kolmogorov), so a cloud in

@@ -367,7 +367,8 @@ final class LabScenes {
             if (e.end() < from) { e.step(step, now); continue; }
             double end = e.end(); float seen = e.time(); e.begin(step, now);
             for (int k = 0; k < pace; k++, n++) {
-                e.work((k + 1.) / pace); e.picture.since((float) (end + (k + 1.) / 30 - e.time())); lab.relight = e.time() != seen; seen = e.time(); if (lab.relight) System.out.println("frame " + n + " bricks " + java.util.Arrays.toString(e.bricksByLevel()));
+                e.work((k + 1.) / pace); e.picture.since((float) (end + step + k / 30. - e.time()));       // as the game: a step begins when its time is over
+                lab.relight = e.time() != seen; seen = e.time(); if (lab.relight) System.out.println("frame " + n + " bricks " + java.util.Arrays.toString(e.bricksByLevel()));
                 var i = lab.frame(c, was, n, 1 / 30f, true); was = c; javax.imageio.ImageIO.write(i, "png", new File(out, String.format("f%03d.png", n)));
             }
         }
