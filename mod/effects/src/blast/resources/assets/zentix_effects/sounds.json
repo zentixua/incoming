@@ -1,0 +1,102 @@
+{
+  "explosion.near": {
+    "subtitle": "subtitles.zentix_effects.explosion",
+    "sounds": [
+      {
+        "name": "zentix_effects:explosion/near_1",
+        "preload": true
+      },
+      {
+        "name": "zentix_effects:explosion/near_2",
+        "preload": true
+      },
+      {
+        "name": "zentix_effects:explosion/near_3",
+        "preload": true
+      },
+      {
+        "name": "zentix_effects:explosion/near_4",
+        "preload": true
+      },
+      {
+        "name": "zentix_effects:explosion/near_5",
+        "preload": true
+      },
+      {
+        "name": "zentix_effects:explosion/near_6",
+        "preload": true
+      }
+    ]
+  },
+  "explosion.mid": {
+    "subtitle": "subtitles.zentix_effects.explosion",
+    "sounds": [
+      {
+        "name": "zentix_effects:explosion/mid_1",
+        "preload": true
+      },
+      {
+        "name": "zentix_effects:explosion/mid_2",
+        "preload": true
+      },
+      {
+        "name": "zentix_effects:explosion/mid_3",
+        "preload": true
+      },
+      {
+        "name": "zentix_effects:explosion/mid_4",
+        "preload": true
+      },
+      {
+        "name": "zentix_effects:explosion/mid_5",
+        "preload": true
+      },
+      {
+        "name": "zentix_effects:explosion/mid_6",
+        "preload": true
+      }
+    ]
+  },
+  "explosion.far": {
+    "subtitle": "subtitles.zentix_effects.explosion",
+    "sounds": [
+      {
+        "name": "zentix_effects:explosion/far_1",
+        "preload": true
+      },
+      {
+        "name": "zentix_effects:explosion/far_2",
+        "preload": true
+      },
+      {
+        "name": "zentix_effects:explosion/far_3",
+        "preload": true
+      },
+      {
+        "name": "zentix_effects:explosion/far_4",
+        "preload": true
+      },
+      {
+        "name": "zentix_effects:explosion/far_5",
+        "preload": true
+      },
+      {
+        "name": "zentix_effects:explosion/far_6",
+        "preload": true
+      }
+    ]
+  },
+  "explosion.low": {
+    "subtitle": "subtitles.zentix_effects.explosion",
+    "sounds": [
+      {
+        "name": "zentix_effects:explosion/sub_1",
+        "preload": true
+      },
+      {
+        "name": "zentix_effects:explosion/sub_2",
+        "preload": true
+      }
+    ]
+  }
+}

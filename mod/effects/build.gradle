@@ -108,6 +108,9 @@ neoForge {
             systemProperty 'lab.film', System.getenv('LAB_FILM') ?: ''
             // tools/parts_shots.sh: a scene of the lab played and photographed without anyone at the keyboard
             ['scene', 'shots', 'day'].each { if (System.getenv("LAB_${it.toUpperCase()}")) systemProperty "zentix.lab.$it", System.getenv("LAB_${it.toUpperCase()}") }
+            // on the CPU the engine would fall behind the game's clock and skip: every step is made, however long it takes
+            if (System.getenv('LIBGL_ALWAYS_SOFTWARE')) systemProperty 'incoming.matter.exact', 'true'
+            if (System.getenv('INCOMING_MATTER_BRICKS')) systemProperty 'incoming.matter.bricks', System.getenv('INCOMING_MATTER_BRICKS')
             if (System.getenv('LAB_SCENE') || System.getenv('LAB_FILM')) {
                 def size = (System.getenv('LAB_SIZE') ?: '1280x720').split('x')
                 programArguments.addAll '--width', size[0], '--height', size[1]
@@ -122,3 +125,18 @@ neoForge {
 }
 // a new world each time, as in mod/build.gradle
 tasks.matching { it.name == 'runPartsTest' }.configureEach { doFirst { project.delete(project.file('run/gametest/world')) } }
+
+// Pictures of the fire (CC0, tools/bake_fx) and the recordings of explosions (assets/incoming/sounds/credits.txt) have one home; they move here
+// when Incoming draws and sounds its explosions through this part.
+tasks.named('processBlastResources') {
+    def assets = rootProject.file('src/main/resources/assets/incoming')
+    from("$assets/textures/fx/particle") {
+        include 'fireball_*.png', 'fireballv_*.png'
+        into 'assets/zentix_effects/textures/fireball'
+    }
+    from("$assets/sounds") {
+        include 'blast_near_*.ogg', 'blast_mid_*.ogg', 'blast_far_*.ogg', 'blast_sub_*.ogg', 'credits.txt'
+        rename 'blast_(.*)', '$1'
+        into 'assets/zentix_effects/sounds/explosion'
+    }
+}
