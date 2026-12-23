@@ -40,6 +40,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.Set;
 import java.util.HashSet;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
 
 /**
@@ -430,9 +431,12 @@ public final class SurfaceGameTests {
         List<Row> rows = new ArrayList<>();
         h.succeedWhen(() -> {
             h.assertTrue(StrikeWorld.get(level).idle(), "the impact is in progress");
-            // the wave reaches the glass out there after the strike's own work, on other threads: judged when the nearest has gone or long after
+            // the wave reaches the glass out there after the strike's own work, on other threads and in no order: judged when both near ones have gone, or
+            // long after by the clock (an idle server runs a thousand ticks in milliseconds)
             if (idle[0] < 0) idle[0] = h.getTick();
-            h.assertTrue(h.getTick() > idle[0] + 1000 || level.getBlockState(panes.get(1)).isAir() && h.getTick() > idle[0] + 100, "the wave is on its way");
+            boolean near = level.getBlockState(panes.get(0)).isAir() && level.getBlockState(panes.get(1)).isAir();
+            if (!near) LockSupport.parkNanos(1_000_000);
+            h.assertTrue(h.getTick() > idle[0] + (near ? 100 : 1000), "the wave is on its way");
             if (rows.isEmpty()) nearbyRows(level, weapon, tnt, panes, glass, rows);
             for (Row row : rows) h.assertTrue(row.ok, row.line());
         });
