@@ -35,7 +35,6 @@ import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
-import ua.zentix.incoming.nuclear.world.StrikeSupport;
 import ua.zentix.blast.run.Blasts;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
@@ -121,7 +120,7 @@ public final class WorkGameTests {
         Vec3 c = Vec3.atCenterOf(h.absolutePos(CENTER));
         List<Blast> out = new ArrayList<>();
         Consumer<ExplosionEvent.Detonate> on = e -> {
-            // radius 0: a collapse's protection query (StrikeCollapse lets claim handlers keep positions), not a blast
+            // radius 0: a fall's protection query (claim handlers keep positions), not a blast
             if (e.getLevel() != level || e.getExplosion().center().distanceTo(c) > range || e.getExplosion().radius() <= 0) return;
             Set<BlockPos> solid = new HashSet<>();
             for (BlockPos p : e.getAffectedBlocks()) if (!level.getBlockState(p).isAir()) solid.add(p.immutable());
@@ -177,17 +176,6 @@ public final class WorkGameTests {
         if (gone(s)) return true;
         for (BlockState rim : GroundMaterial.DIRT.debris()) if (s.is(rim.getBlock())) return true;
         return false;
-    }
-
-    /**
-     * The collapse solve runs in wall time on background workers (about 0.1 s on CI) while the server runs thousands of
-     * ticks a second, so a test counting ticks through a collapse finishes the solve every tick: its outcome then follows
-     * the counting clocks, not the runner's speed.
-     */
-    private static void settleSolves(GameTestHelper h) {
-        h.onEachTick(() -> {
-            if (!StrikeSupport.awaitSolvesForTest(60_000)) throw new GameTestAssertException("collapse solve did not finish within 60 s");
-        });
     }
 
     private static void useCounting(GameTestHelper h, WorkClock clock) {
@@ -455,83 +443,6 @@ public final class WorkGameTests {
     }
 
     /**
-     * The custom ray loop selects the same blocks as vanilla {@code explode()}: same seed; platform containing stone,
-     * water, obsidian, glass and ore; vanilla and bomb calculators (weakened blocks); all rays in one work unit or
-     * batches of 128. Non-destructive explosion: the same platform for every run.
-     */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "work_rays", skyAccess = true)
-    public static void raysMatchVanilla(GameTestHelper h) {
-        ServerLevel level = h.getLevel();
-        BlockPos c = h.absolutePos(CENTER);
-        BlockState[] mix = {Blocks.STONE.defaultBlockState(), Blocks.WATER.defaultBlockState(), Blocks.OBSIDIAN.defaultBlockState(),
-                Blocks.GLASS.defaultBlockState(), Blocks.IRON_ORE.defaultBlockState(), Blocks.AIR.defaultBlockState(), Blocks.OAK_PLANKS.defaultBlockState()};
-        java.util.Random pick = new java.util.Random(7);
-        for (int x = -9; x <= 9; x++) for (int y = 0; y <= 9; y++) for (int z = -9; z <= 9; z++) {
-            if (x == 0 && z == 0 && y <= 1) continue;
-            level.setBlock(c.offset(x, y, z), mix[pick.nextInt(mix.length)], 2);
-        }
-        // water does not flow: otherwise the world would change between explosions (and between 128-ray work units), and runs
-        // would compare different worlds
-        net.minecraft.world.level.levelgen.structure.BoundingBox box = net.minecraft.world.level.levelgen.structure.BoundingBox.fromCorners(
-                c.offset(-10, -1, -10), c.offset(10, 10, 10));
-        level.getFluidTicks().clearArea(box);
-        List<BlockState> before = new ArrayList<>();
-        for (BlockPos p : BlockPos.betweenClosed(c.offset(-10, -1, -10), c.offset(10, 10, 10))) before.add(level.getBlockState(p));
-        Set<BlockPos> weakened = new HashSet<>();
-        for (BlockPos p : BlockPos.betweenClosed(c.offset(-3, 0, -3), c.offset(3, 3, 3))) if (pick.nextBoolean()) weakened.add(p.immutable());
-        net.minecraft.world.level.ExplosionDamageCalculator bunker = new net.minecraft.world.level.ExplosionDamageCalculator() {
-            @Override
-            public java.util.Optional<Float> getBlockExplosionResistance(net.minecraft.world.level.Explosion explosion,
-                    net.minecraft.world.level.BlockGetter reader, BlockPos p, BlockState state, net.minecraft.world.level.material.FluidState fluid) {
-                return weakened.contains(p) ? java.util.Optional.of(0f) : super.getBlockExplosionResistance(explosion, reader, p, state, fluid);
-            }
-        };
-        Vec3 at = Vec3.atCenterOf(c.above());
-        record Run(boolean vanilla, int rays, boolean weak) {}
-        List<Run> runs = List.of(new Run(true, 1352, false), new Run(false, 1352, false), new Run(false, 128, false),
-                new Run(true, 1352, true), new Run(false, 128, true));
-        List<Set<BlockPos>> seen = new ArrayList<>();
-        List<Warheads.Probe> probes = new ArrayList<>();
-        Consumer<ExplosionEvent.Detonate> on = e -> {
-            if (e.getLevel() != level || e.getExplosion().center().distanceTo(at) > 0.01) return;
-            Set<BlockPos> set = new HashSet<>();
-            for (BlockPos p : e.getAffectedBlocks()) set.add(p.immutable());
-            seen.add(set);
-        };
-        NeoForge.EVENT_BUS.addListener(on);
-        StrikeGameTests.afterTest(h, () -> NeoForge.EVENT_BUS.unregister(on));
-        // one explosion at a time: the next starts after the previous one finishes selection
-        int[] started = {0};
-        h.onEachTick(() -> {
-            if (started[0] > seen.size() || started[0] >= runs.size() || !StrikeWorld.get(level).impacts().isEmpty()) return;
-            Run r = runs.get(started[0]++);
-            probes.add(Warheads.testRays(level, at, 6, r.weak() ? bunker : null, 12345L, r.vanilla(), r.rays()));
-        });
-        h.succeedWhen(() -> {
-            h.assertTrue(seen.size() == runs.size() && StrikeWorld.get(level).impacts().isEmpty(), "explosions " + seen.size());
-            int i0 = 0;
-            for (BlockPos p : BlockPos.betweenClosed(c.offset(-10, -1, -10), c.offset(10, 10, 10))) {
-                if (level.getBlockState(p) != before.get(i0++)) throw new GameTestAssertException("platform changed at " + p.immutable() + ": runs compared different worlds");
-            }
-            h.assertTrue(seen.get(0).size() > 100, "rays selected too few: " + seen.get(0).size());
-            for (int i = 1; i < runs.size(); i++) {
-                Set<BlockPos> want = runs.get(i).weak() ? seen.get(3) : seen.get(0);
-                if (!seen.get(i).equals(want)) {
-                    Set<BlockPos> extra = new HashSet<>(seen.get(i));
-                    extra.removeAll(want);
-                    Set<BlockPos> missing = new HashSet<>(want);
-                    missing.removeAll(seen.get(i));
-                    throw new GameTestAssertException(runs.get(i) + ": extra " + extra.size() + ", missing " + missing.size() + " of " + want.size());
-                }
-            }
-            h.assertFalse(seen.get(3).equals(seen.get(0)), "bomb calculator changed nothing: empty check");
-            for (int i = 0; i < runs.size(); i++) {
-                h.assertTrue(probes.get(i).vanilla() == runs.get(i).vanilla(), runs.get(i) + ": explosion path differs from the requested path");
-            }
-        });
-    }
-
-    /**
      * Explosion near an assembled Sable craft: the hull goes in the tick the wave reaches the body behind it (a craft shades
      * nothing, blast.md), not after the whole world front ends.
      * The wave reaching the body is its blast-wind throw or its damage: whether a hit body loses health is the injury
@@ -628,75 +539,6 @@ public final class WorkGameTests {
     }
 
     /**
-     * Craft within ray reach but farther than 1.3 power (air rays reach ~1.73 power): use the vanilla explosion path;
-     * otherwise Sable's mixin would neither push the craft nor remove its blocks. Reach power × 1.3 + 1 fails the test.
-     */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "work_craft_reach", skyAccess = true)
-    public static void craftInRayReachGoesVanilla(GameTestHelper h) {
-        if (!ModList.get().isLoaded("sable")) {
-            h.succeed();
-            return;
-        }
-        ServerLevel level = h.getLevel();
-        float power = 8;
-        // nearest craft edge 12 blocks away: beyond 1.3 × 8 + 1, closer than a ray of up to 10.4 power travels in air (~13.9)
-        BlockPos base = CENTER.offset(12, 0, -1);
-        for (int x = 0; x < 3; x++) for (int y = 0; y < 3; y++) for (int z = 0; z < 3; z++) h.setBlock(base.offset(x, y, z), Blocks.OAK_PLANKS);
-        BlockPos a = h.absolutePos(base), b = h.absolutePos(base.offset(2, 2, 2));
-        level.getServer().getCommands().performPrefixedCommand(level.getServer().createCommandSourceStack().withLevel(level).withPermission(4)
-                .withSuppressedOutput(), String.format(Locale.ROOT, "sable assemble area %d %d %d %d %d %d",
-                a.getX(), a.getY(), a.getZ(), b.getX(), b.getY(), b.getZ()));
-        Vec3 at = Vec3.atBottomCenterOf(h.absolutePos(CENTER)).add(0, 1, 0);
-        int[] waited = {0};
-        Warheads.Probe[] blast = {null};
-        h.onEachTick(() -> {
-            if (blast[0] != null || waited[0]++ != 5) return;
-            h.assertTrue(level.getBlockState(a).isAir(), "craft not assembled: " + level.getBlockState(a));
-            h.assertTrue(at.distanceTo(Vec3.atLowerCornerOf(a)) > power * 1.3 + 1, "craft inside the old reach: nothing to check");
-            blast[0] = Warheads.testRays(level, at, power, null, 1L, false, 128);
-        });
-        h.succeedWhen(() -> {
-            h.assertTrue(blast[0] != null && blast[0].done(), "explosion not finished");
-            h.assertTrue(blast[0].vanilla(), "craft within ray reach but custom path used");
-        });
-    }
-
-    /**
-     * Block batches use time: counting clocks (1 ms per block, 5 ms deadline) give exactly 5 blocks per batch; a block
-     * over 10 ms (11 ms per block) gives a one-block batch and a "removing block took" line (first five per strike logged).
-     * Every block chosen by rays is removed.
-     */
-    @GameTest(template = "range", timeoutTicks = 600, batch = "work_portion_time", skyAccess = true)
-    public static void blockPortionsByTime(GameTestHelper h) {
-        ServerLevel level = h.getLevel();
-        BlockPos[] centres = {CENTER.offset(-14, -6, 0), CENTER.offset(14, -6, 0)};
-        for (BlockPos c : centres) {
-            for (BlockPos p : BlockPos.betweenClosed(c.offset(-5, -5, -5), c.offset(5, 5, 5))) {
-                level.setBlock(h.absolutePos(p), Blocks.DIRT.defaultBlockState(), 2);
-            }
-        }
-        List<Blast> blasts = recordBlasts(h, 48);
-        long[] fast = {0}, slow = {0};
-        Warheads.Probe quick = Warheads.testBlast(level, Vec3.atCenterOf(h.absolutePos(centres[0])), 6, true, false,
-                () -> fast[0] += MS, 5 * MS);
-        Warheads.Probe heavy = Warheads.testBlast(level, Vec3.atCenterOf(h.absolutePos(centres[1])), 6, true, false,
-                () -> slow[0] += 11 * MS, 5 * MS);
-        h.succeedWhen(() -> {
-            h.assertTrue(quick.done() && heavy.done() && blasts.size() == 2, "explosions " + blasts.size());
-            int blocks = 0;
-            for (Blast b : blasts) {
-                for (BlockPos p : b.blocks()) h.assertTrue(gone(level.getBlockState(p)), "selected by rays but not removed: " + p);
-                blocks += b.blocks().size();
-            }
-            h.assertTrue(blocks > 60, "rays selected too few: " + blocks);
-            h.assertTrue(quick.largestPortion() == 5, "batch at 1 ms per block: " + quick.largestPortion() + " blocks");
-            h.assertTrue(quick.slowBlocks() == 0, "slow blocks at 1 ms: " + quick.slowBlocks());
-            h.assertTrue(heavy.largestPortion() == 1, "batch at 11 ms per block: " + heavy.largestPortion() + " blocks");
-            h.assertTrue(heavy.slowBlocks() > BLAST_SLOW_LOGGED, "slow blocks " + heavy.slowBlocks());
-        });
-    }
-
-    /**
      * The mod explosion removes POIs absent from world POI data (a map city pasted without {@code setBlock}), without
      * PoiSection "never registered" errors or stale records at removed positions. Villager workstations come in pairs
      * within a section: one placed through the world (recorded), the other directly into the section (unrecorded).
@@ -752,8 +594,7 @@ public final class WorkGameTests {
             // POI additions through the world run as a server task; by this tick they are recorded
             for (BlockPos p : registered) h.assertTrue(level.getPoiManager().getType(p).isPresent(), "setup: not recorded " + p.toShortString());
             for (BlockPos p : bare) h.assertTrue(level.getPoiManager().getType(p).isEmpty(), "setup: recorded " + p.toShortString());
-            long[] t = {0};
-            Warheads.Probe probe = Warheads.testBlast(level, Vec3.atCenterOf(h.absolutePos(c)), 6, true, false, () -> t[0] += MS, 5 * MS);
+            Charge probe = Charge.at(level, Vec3.atCenterOf(h.absolutePos(c)), 65);
             long[] doneAt = {-1};
             h.succeedWhen(() -> {
                 h.assertTrue(probe.done(), "explosion running");
@@ -769,9 +610,6 @@ public final class WorkGameTests {
             });
         });
     }
-
-    /** Number of "removing block took" lines per strike (as in {@code BlastArea.SLOW_BLOCKS_LOGGED}). */
-    private static final int BLAST_SLOW_LOGGED = 5;
 
     /**
      * Mod explosions use drop decay ({@code DESTROY_WITH_DECAY}, like a creeper): a removed block drops with probability
@@ -791,7 +629,7 @@ public final class WorkGameTests {
         }
         BlockPos lo = h.absolutePos(CENTER.offset(-24, -11, -24)), hi = h.absolutePos(CENTER.offset(24, 24, 24));
         int before = solid(level, lo, hi);
-        Warheads.Probe blast = Warheads.testBlast(level, Vec3.atCenterOf(h.absolutePos(CENTER.above(4))), 16, true, false, System::nanoTime, 5 * MS);
+        Charge blast = Charge.at(level, Vec3.atCenterOf(h.absolutePos(CENTER.above(4))), 1000);
         boolean[] logged = {false};
         h.succeedWhen(() -> {
             h.assertTrue(blast.done(), "explosion running");
@@ -812,171 +650,6 @@ public final class WorkGameTests {
         int n = 0;
         for (BlockPos p : BlockPos.betweenClosed(lo, hi)) if (!level.getBlockState(p).isAir()) n++;
         return n;
-    }
-
-    /**
-     * Vanilla path (as near a craft): damage uses the entity list after {@code ExplosionEvent.Detonate}, delivered
-     * in mod work units (the mod's {@code Detonate} handler takes the list; vanilla {@code explode()} iterates an empty list).
-     * A cow removed from the list by a handler is unharmed; its neighbor is injured.
-     */
-    @GameTest(template = "range", timeoutTicks = 300, batch = "work_handoff", skyAccess = true)
-    public static void vanillaPathDamagesDetonateList(GameTestHelper h) {
-        ServerLevel level = h.getLevel();
-        Vec3 at = Vec3.atBottomCenterOf(h.absolutePos(CENTER)).add(0, 1, 0);
-        net.minecraft.world.entity.animal.Cow spared = h.spawn(net.minecraft.world.entity.EntityType.COW, CENTER.offset(-3, 1, 0));
-        net.minecraft.world.entity.animal.Cow hit = h.spawn(net.minecraft.world.entity.EntityType.COW, CENTER.offset(3, 1, 0));
-        boolean[] listed = {false};
-        Consumer<ExplosionEvent.Detonate> on = e -> {
-            if (e.getLevel() != level || e.getExplosion().center().distanceTo(at) > 0.01) return;
-            listed[0] = e.getAffectedEntities().remove(spared);
-        };
-        NeoForge.EVENT_BUS.addListener(on);
-        StrikeGameTests.afterTest(h, () -> NeoForge.EVENT_BUS.unregister(on));
-        Warheads.Probe blast = Warheads.testBlast(level, at, 4, false, true, System::nanoTime, 5 * MS);
-        h.succeedWhen(() -> {
-            h.assertTrue(blast.done(), "explosion not finished");
-            h.assertTrue(listed[0], "cow absent from Detonate list: nothing to check");
-            h.assertTrue(blast.vanilla(), "explosion did not use the vanilla path");
-            h.assertTrue(blast.handedDamage(), "vanilla explode() loop dealt damage rather than mod work units");
-            h.assertTrue(spared.isAlive() && spared.getHealth() == spared.getMaxHealth(), "entity removed from the list was injured: " + spared.getHealth());
-            h.assertTrue(!hit.isAlive() || hit.getHealth() < hit.getMaxHealth(), "cow in the list was not injured");
-        });
-    }
-
-    /**
-     * Explosion near a Sable craft: a craft block removed from the selection by an {@code ExplosionEvent.Detonate}
-     * handler remains; other selected craft blocks are removed in the tick when entity damage finishes
-     * (real clocks: explosion work units may extend into subsequent ticks).
-     */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "work_handoff_craft", skyAccess = true)
-    public static void craftBlockLeftByDetonateStays(GameTestHelper h) {
-        if (!ModList.get().isLoaded("sable")) {
-            h.succeed();
-            return;
-        }
-        ServerLevel level = h.getLevel();
-        BlockPos base = CENTER.offset(3, 0, -2);
-        for (int x = 0; x < 3; x++) for (int y = 0; y < 3; y++) for (int z = 0; z < 5; z++) h.setBlock(base.offset(x, y, z), Blocks.OAK_PLANKS);
-        BlockPos a = h.absolutePos(base), b = h.absolutePos(base.offset(2, 2, 4));
-        level.getServer().getCommands().performPrefixedCommand(level.getServer().createCommandSourceStack().withLevel(level).withPermission(4)
-                .withSuppressedOutput(), String.format(Locale.ROOT, "sable assemble area %d %d %d %d %d %d",
-                a.getX(), a.getY(), a.getZ(), b.getX(), b.getY(), b.getZ()));
-        Vec3 c = Vec3.atBottomCenterOf(h.absolutePos(CENTER)).add(0, 1, 0);
-        BlockPos[] kept = {null};
-        List<BlockPos> plot = new ArrayList<>();
-        Consumer<ExplosionEvent.Detonate> onBlast = e -> {
-            if (e.getLevel() != level || e.getExplosion().center().distanceTo(c) > 0.01) return;
-            for (BlockPos p : e.getAffectedBlocks()) {
-                if (!Craft.inPlotGrid(level, new ChunkPos(p)) || level.getBlockState(p).isAir()) continue;
-                if (kept[0] == null) kept[0] = p.immutable();
-                else plot.add(p.immutable());
-            }
-            if (kept[0] != null) e.getAffectedBlocks().remove(kept[0]);
-        };
-        Warheads.Probe[] blast = {null};
-        List<String> wrong = new ArrayList<>();
-        boolean[] checked = {false};
-        Consumer<ServerTickEvent.Post> afterScheduler = e -> {
-            if (blast[0] == null || blast[0].picking() || checked[0]) return;
-            checked[0] = true;
-            if (kept[0] != null && level.getBlockState(kept[0]).isAir()) wrong.add("block removed from the selection was destroyed: " + kept[0]);
-            for (BlockPos p : plot) if (!level.getBlockState(p).isAir()) wrong.add("not removed: " + p + " " + level.getBlockState(p));
-        };
-        NeoForge.EVENT_BUS.addListener(onBlast);
-        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, afterScheduler);
-        StrikeGameTests.afterTest(h, () -> {
-            NeoForge.EVENT_BUS.unregister(onBlast);
-            NeoForge.EVENT_BUS.unregister(afterScheduler);
-        });
-        int[] waited = {0};
-        h.onEachTick(() -> {
-            if (blast[0] != null || waited[0]++ != 5) return;
-            h.assertTrue(level.getBlockState(a).isAir(), "craft not assembled: " + level.getBlockState(a));
-            blast[0] = Warheads.testBlast(level, c, 4, true, false, System::nanoTime, 5 * MS);
-        });
-        h.succeedWhen(() -> {
-            h.assertTrue(checked[0] && blast[0].done(), "no explosion");
-            h.assertTrue(kept[0] != null && !plot.isEmpty(), "rays selected too few craft blocks: " + (kept[0] == null ? 0 : 1 + plot.size()));
-            h.assertTrue(blast[0].vanilla(), "craft did not use the vanilla path");
-            h.assertTrue(wrong.isEmpty(), wrong.toString());
-        });
-    }
-
-    /**
-     * Craft hull shields from explosion as in vanilla: a glass wall (Sable craft) between explosion and cow. Vanilla
-     * {@code level.explode} damages entities before removing blocks, leaving the shielded cow almost unharmed; the
-     * mod (vanilla path, damage in its work units) injures the cow no more, although rays select the wall and remove
-     * it by explosion end. Removing craft blocks during splitting, before damage, leaves the cow unshielded and kills it.
-     */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "work_craft_shield", skyAccess = true)
-    public static void craftHullShieldsLikeVanilla(GameTestHelper h) {
-        if (!ModList.get().isLoaded("sable")) {
-            h.succeed();
-            return;
-        }
-        ServerLevel level = h.getLevel();
-        // mod A, vanilla B: 24 blocks apart, beyond each other's ray and damage reach (2 × power)
-        BlockPos oA = CENTER.offset(0, 0, -12), oB = CENTER.offset(0, 0, 12);
-        float power = 4;
-        net.minecraft.world.entity.animal.Cow[] cows = new net.minecraft.world.entity.animal.Cow[2];
-        BlockPos[] walls = new BlockPos[2];
-        Vec3[] centers = new Vec3[2];
-        for (int i = 0; i < 2; i++) {
-            BlockPos o = i == 0 ? oA : oB;
-            BlockPos w = o.offset(1, 0, -1);
-            for (int y = 0; y < 3; y++) for (int z = 0; z < 3; z++) h.setBlock(w.offset(0, y, z), Blocks.GLASS);
-            BlockPos a = h.absolutePos(w), b = h.absolutePos(w.offset(0, 2, 2));
-            level.getServer().getCommands().performPrefixedCommand(level.getServer().createCommandSourceStack().withLevel(level).withPermission(4)
-                    .withSuppressedOutput(), String.format(Locale.ROOT, "sable assemble area %d %d %d %d %d %d",
-                    a.getX(), a.getY(), a.getZ(), b.getX(), b.getY(), b.getZ()));
-            walls[i] = a;
-            centers[i] = Vec3.atBottomCenterOf(h.absolutePos(o)).add(0, 1.5, 0);
-            cows[i] = h.spawn(net.minecraft.world.entity.EntityType.COW, o.offset(4, 0, 0));
-            cows[i].setNoAi(true);
-        }
-        List<BlockPos> plot = new ArrayList<>();
-        Consumer<ExplosionEvent.Detonate> onBlast = e -> {
-            if (e.getLevel() != level || e.getExplosion().center().distanceTo(centers[0]) > 0.01) return;
-            for (BlockPos p : e.getAffectedBlocks()) {
-                if (Craft.inPlotGrid(level, new ChunkPos(p)) && !level.getBlockState(p).isAir()) plot.add(p.immutable());
-            }
-        };
-        Warheads.Probe[] blast = {null};
-        float[] health = {-1, -1};
-        Consumer<ServerTickEvent.Post> afterScheduler = e -> {
-            if (blast[0] == null || blast[0].picking() || health[0] >= 0) return;
-            health[0] = cows[0].getHealth();
-            health[1] = cows[1].getHealth();
-        };
-        NeoForge.EVENT_BUS.addListener(onBlast);
-        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, afterScheduler);
-        StrikeGameTests.afterTest(h, () -> {
-            NeoForge.EVENT_BUS.unregister(onBlast);
-            NeoForge.EVENT_BUS.unregister(afterScheduler);
-            WorkScheduler.useImpactClock(level.getServer(), WorkScheduler.newImpactClock());
-        });
-        int[] waited = {0};
-        h.onEachTick(() -> {
-            if (blast[0] != null || waited[0]++ != 5) return;
-            for (BlockPos w : walls) h.assertTrue(level.getBlockState(w).isAir(), "craft not assembled: " + level.getBlockState(w));
-            // counting clocks: the whole mod explosion runs this tick; craft cannot move between rays and damage
-            WorkScheduler.useImpactClock(level.getServer(), WorkClock.counting(MS));
-            blast[0] = Warheads.testBlast(level, centers[0], power, true, true, System::nanoTime, 5 * MS);
-            level.explode(null, ModDamageTypes.source(level, ModDamageTypes.STRIKE, null, null), null,
-                    centers[1].x, centers[1].y, centers[1].z, power, false, Level.ExplosionInteraction.TNT);
-        });
-        h.succeedWhen(() -> {
-            h.assertTrue(health[0] >= 0 && blast[0].done(), "no explosion");
-            h.assertTrue(blast[0].vanilla(), "craft did not use the vanilla path");
-            float max = cows[1].getMaxHealth();
-            // unshielded, a cow 3.5 blocks from a power-4 explosion dies; shielded, it takes 1 damage
-            h.assertTrue(health[1] >= max - 1.5f, "vanilla: shielded cow injured " + health[1] + " of " + max + ": hull does not shield, nothing to check");
-            h.assertTrue(plot.size() >= 3, "rays selected too few hull blocks: " + plot.size());
-            List<String> left = new ArrayList<>();
-            for (BlockPos p : plot) if (!level.getBlockState(p).isAir()) left.add(p + " " + level.getBlockState(p));
-            h.assertTrue(left.isEmpty(), "selected hull not removed: " + left);
-            h.assertTrue(health[0] >= health[1] - 0.01f, "mod: shielded cow injured more than in vanilla: " + health[0] + " versus " + health[1]);
-        });
     }
 
     /**
@@ -1074,9 +747,9 @@ public final class WorkGameTests {
                 .thenExecute(() -> {
                     for (int i = 0; i < 5; i++) {
                         double a = i * Math.PI * 2 / 5;
-                        Warheads.testCharge(level, c.add(Math.cos(a) * 14, 0, Math.sin(a) * 14), WeaponType.DRONE.spec().charge());
+                        Charge.at(level, c.add(Math.cos(a) * 14, 0, Math.sin(a) * 14), WeaponType.DRONE.spec().charge());
                     }
-                    Warheads.testCharge(level, c, WeaponType.MISSILE.spec().charge());
+                    Charge.at(level, c, WeaponType.MISSILE.spec().charge());
                 })
                 .thenWaitUntil(() -> h.assertTrue(StrikeWorld.get(level).impacts().isEmpty(), "impact queue not empty"))
                 .thenExecute(() -> {

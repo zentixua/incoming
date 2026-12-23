@@ -10,26 +10,22 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.base.api.Cause;
 import ua.zentix.fire.Fires;
-import ua.zentix.incoming.claim.BlockGate;
 import ua.zentix.incoming.nuclear.model.CraterModel;
 import ua.zentix.incoming.nuclear.model.FuelFireball;
 import ua.zentix.incoming.nuclear.model.PulseIgnition;
 import ua.zentix.incoming.registry.ModTags;
 import ua.zentix.incoming.strike.ImpactCost;
 import ua.zentix.incoming.strike.StrikeWorld;
-import ua.zentix.incoming.nuclear.world.CraterJob;
 import ua.zentix.base.api.Air;
 import ua.zentix.base.api.Stability;
 import ua.zentix.incoming.util.Terrain;
 import ua.zentix.base.api.UnitQueue;
 
-import java.util.List;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -54,57 +50,6 @@ final class Craters {
     private Craters() {}
 
     /**
-     * Crater of {@code tntKg} kg TNT at {@code pos}: same bowl/rim as nuclear ({@link CraterJob#digColumn}),
-     * ground only; wave breaks structures above. Sub-block bowl uses randomly added whole blocks (mean volume
-     * follows law: Lancet/Grad yield a one-block hole or none). No crater if burst is higher above ground than
-     * crater depth (roof, floor). Returns columns checked.
-     */
-    static int dig(ServerLevel level, BlockGate gate, Vec3 pos, double tntKg, GroundMaterial mat, long seed) {
-        CraterModel.Soil soil = mat.soil();
-        return dig(level, gate, pos, CraterModel.chargeRadius(tntKg, soil), CraterModel.chargeDepth(tntKg, soil), mat, RandomSource.create(seed));
-    }
-
-    /**
-     * Crater at {@code pos}, {@code rc} radius/{@code depth} depth in blocks (same bowl/rim). Returns columns
-     * checked.
-     */
-    static int dig(ServerLevel level, BlockGate gate, Vec3 pos, double rc, double depth, GroundMaterial mat) {
-        return dig(level, gate, pos, rc, depth, mat, level.random);
-    }
-
-    private static int dig(ServerLevel level, BlockGate gate, Vec3 pos, double rc, double depth, GroundMaterial mat, RandomSource random) {
-        if (depth <= 0) return 0;
-        int cx = Mth.floor(pos.x), cz = Mth.floor(pos.z);
-        if (!Terrain.neighbourhoodReady(level, cx >> 4, cz >> 4)) return 0;
-        int top = Terrain.height(level, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, cx, cz);
-        int ground = CraterJob.naturalSurface(level, cx, cz, top);
-        ground = SurfaceBlocks.excavationTop(level, cx, cz, ground, top, pos.y);
-        if (!CraterModel.digs(depth, pos.y - ground)) return 0;
-        double outer = 2 * rc + 1;
-        CraterJob.Profile profile = new CraterJob.Profile() {
-            @Override
-            public double depth(double r) {
-                return CraterModel.bowl(r, rc, depth);
-            }
-
-            @Override
-            public double rim(double r) {
-                return CraterModel.rim(r, rc, depth);
-            }
-        };
-        double phase = random.nextDouble() * Math.PI * 2;
-        int n = Mth.ceil(outer), columns = 0;
-        for (int x = cx - n; x <= cx + n; x++) {
-            for (int z = cz - n; z <= cz + n; z++) {
-                if (!Terrain.neighbourhoodReady(level, x >> 4, z >> 4)) continue;
-                CraterJob.digColumn(level, x, z, pos, outer, phase, profile, mat.debris(), null, CraterJob.Mode.DIG, random, gate);
-                columns++;
-            }
-        }
-        return columns;
-    }
-
-    /**
      * Fuel-fireball fire: {@code fuelKg} kg at impact, {@link FuelFireball#ballKg} burning as 5.8·M^⅓ m diameter
      * ball, same visible ball ({@link FuelFireball.Sweep}: grows from ground, rises to 0.75·D, drifts with world
      * wind). Exposure at site integrates ball over entire burn ({@link FuelFireball.Sweep#exposure}): full
@@ -120,14 +65,14 @@ final class Craters {
      * <p>
      * The fuel block itself burns ({@link Fires}), never the stone or sand beside it. At Shahed impact, one fifth dry grass and three quarters foliage ignite, less toward
      * edge; missile almost all grass/leaves inside, leaves also at 1.5 radii (quarter) and canopy above ball;
-     * fabric rarely ({@code FuelFireballTest}). Queue traversal ({@link Ignition}) after {@code after} explosions
-     * if explosion {@code happened}. The caller holds the strike's {@code world.fire} ({@link BlastArea#rules}); none with
+     * fabric rarely ({@code FuelFireballTest}). Queue traversal ({@link Ignition})
+     * if the charge {@code happened}. The caller holds the strike's {@code world.fire} ({@link BlastArea#rules}); none with
      * {@code doFireTick} off ({@link ua.zentix.incoming.strike.StrikeRules#fireBurnsOut}).
      */
-    static void ignite(ServerLevel level, BlastArea area, List<StagedExplosion> after, BooleanSupplier happened, Vec3 pos, double fuelKg, Cause cause) {
+    static void ignite(ServerLevel level, BlastArea area, BooleanSupplier happened, Vec3 pos, double fuelKg, Cause cause) {
         // with doFireTick off nothing is lit
         if (FuelFireball.ballKg(fuelKg) <= 0 || !ua.zentix.incoming.strike.StrikeRules.fireBurnsOut(level)) return;
-        StrikeWorld.get(level).impacts().add(level, new Ignition(area.retain(), after, happened, pos, FuelFireball.ballKg(fuelKg), cause));
+        StrikeWorld.get(level).impacts().add(level, new Ignition(area.retain(), happened, pos, FuelFireball.ballKg(fuelKg), cause));
     }
 
     /**
@@ -137,7 +82,6 @@ final class Craters {
      */
     static final class Ignition implements UnitQueue.Job {
         private final BlastArea area;
-        private final List<StagedExplosion> after;
         private final BooleanSupplier happened;
         private final Vec3 pos;
         private final double ballKg;
@@ -158,9 +102,8 @@ final class Craters {
         private final Long2IntOpenHashMap tops = new Long2IntOpenHashMap();
         private int cells;
 
-        Ignition(BlastArea area, List<StagedExplosion> after, BooleanSupplier happened, Vec3 pos, double ballKg, Cause cause) {
+        Ignition(BlastArea area, BooleanSupplier happened, Vec3 pos, double ballKg, Cause cause) {
             this.area = area;
-            this.after = after;
             this.happened = happened;
             this.pos = pos;
             this.ballKg = ballKg;
@@ -170,11 +113,6 @@ final class Craters {
         @Override
         public boolean ready(ServerLevel level) {
             return area.ready(level);
-        }
-
-        @Override
-        public boolean blocked() {
-            return Warheads.pending(after);
         }
 
         @Override

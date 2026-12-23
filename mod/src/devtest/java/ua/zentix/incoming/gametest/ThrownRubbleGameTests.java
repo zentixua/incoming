@@ -21,7 +21,7 @@ import ua.zentix.incoming.warhead.Warheads;
 import java.util.Locale;
 
 /**
- * Rubble of the walls a blast broke ({@code warhead.ThrownRubble}): an 8×8 house (walls of one material, a flat roof,
+ * Rubble of the walls a blast broke: an 8×8 house (walls of one material, a flat roof,
  * smooth stone floor, so only the walls' own material is counted), a Shahed diving into its roof. Pieces of the walls
  * the room's gases blew out land around the house, every piece on something; a heavy roof the wave broke lies inside;
  * concrete leaves less than brick.
@@ -104,7 +104,7 @@ public final class ThrownRubbleGameTests {
     /**
      * A Shahed onto a brick roof goes off in it: the wave drives the roof's broken blocks down into the room, where its
      * pieces lie, and the gases through the breach throw the walls out. Whether a broken block lands as a piece is its
-     * position's hash at the brick share ({@link ua.zentix.incoming.nuclear.world.StrikeSupport#rubbleOf}), and the test
+     * position's hash at the brick share, and the test
      * runs at a random origin, so one house ends with 0 to 6 pieces inside (mean 2) and none in 7 of 40 runs: four houses,
      * too far apart for one blast to reach another, all end empty in about one run of 1000 (est.; 20 of 20 runs passed).
      */

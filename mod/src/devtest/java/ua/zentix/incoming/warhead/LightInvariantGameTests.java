@@ -47,7 +47,7 @@ public final class LightInvariantGameTests {
     public static Collection<TestFunction> tests() {
         List<TestFunction> tests = new ArrayList<>();
         for (String path : List.of("setblock", "edge_flags", "ruins", "ruins_dark_snapshot", "ruins_pending_dark",
-                "blackout", "restore", "shatter", "fragments", "staged", "fire_quench", "crater_falls", "packets")) {
+                "blackout", "restore", "fragments", "staged", "fire_quench", "crater_falls", "packets")) {
             tests.add(new TestFunction("light_invariant_" + path, "light_invariant." + path, "incoming:range", Rotation.NONE,
                     1200, 0, true, false, 1, 1, true, h -> loaded(h, path)));
         }
@@ -107,8 +107,6 @@ public final class LightInvariantGameTests {
                     } else if (path.equals("blackout") || path.equals("restore")) {
                         ChunkLights.applyInPlace(level, chunk, true, Integer.MAX_VALUE, 0, true, new LongArrayList(), null);
                         if (path.equals("restore")) ChunkLights.applyInPlace(level, chunk, false, Integer.MAX_VALUE, 0, true, new LongArrayList(), null);
-                    } else if (path.equals("shatter")) {
-                        h.assertTrue(Warheads.shatter(level, Vec3.atCenterOf(lamps.getFirst()), 16, 2, 6, ModTags.SHATTERS) > 0, "shatter removed nothing");
                     } else if (path.equals("fragments")) {
                         fragments[0] = Warheads.testFragments(level, WeaponType.ROCKET, Vec3.atCenterOf(lamps.getFirst()), new Vec3(0, 1, 0), 1234);
                     } else if (path.equals("crater_falls")) {
@@ -123,7 +121,7 @@ public final class LightInvariantGameTests {
                         spawned.forEach(net.minecraft.world.entity.Entity::discard);
                         for (int y = 0; y < 5; y++) made.add(lamps.getFirst().offset(1, y, 0));
                     } else if (path.equals("staged")) {
-                        Warheads.testBlast(level, Vec3.atCenterOf(lamps.getFirst()), 8, true, false, System::nanoTime, 2_000_000);
+                        Warheads.testDetonate(level, WeaponType.DRONE, Vec3.atCenterOf(lamps.getFirst()), null, 8);
                     } else {
                         for (BlockPos p : lamps) level.setBlock(p, Blocks.AIR.defaultBlockState(), path.equals("edge_flags")
                                 ? Warheads.EDGE_FLAGS : Block.UPDATE_ALL);

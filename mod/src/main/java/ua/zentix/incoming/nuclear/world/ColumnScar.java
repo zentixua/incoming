@@ -90,7 +90,7 @@ public final class ColumnScar {
 
     /**
      * Replace a block keeping what it holds: no clearing and no loot-table removal, so the old block's {@code onRemove}
-     * spills its contents as when a player breaks it (a conventional collapse, {@code StrikeCollapse}); otherwise as
+     * spills its contents as when a player breaks it; otherwise as
      * {@link #replace}.
      */
     public static void replaceKeeping(ServerLevel level, BlockPos pos, BlockState old, BlockState with) {

@@ -78,10 +78,7 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
 - `Collapse` has no unbounded connectivity pass (chunk seams, one more traversal of cost): structures unsupported before
   the strike cascade only from broken blocks (`nothingHangsAfterTheWave`, `towerWithPoolFalls`); a window rescan per
   cascade instead of `reroute` costs +40–50 %.
-- Conventional strikes reuse `Collapse` through `StrikeSupport` (`warhead.md`): live snapshots with overlapping removals
-  put back (`RuinWindow.restoring`), `Collapse.solve(w, blasts)` without `Detonation`: no third round, no cascade of
-  pre-unsupported structures (one drone otherwise dropped a whole platform roof), no `land()`. Support-rule changes hit
-  both.
+- `Collapse` serves only the nuke; conventional strikes fall by the destruction library (`destruction.md`).
 - `CraterJob` never starts at a column's top ground-tagged block (terracotta floors, roof gardens). The crater plane is
   saved once after the survey; a crater dug before it keeps per-column ground. An unfinished crater keeps digging after
   `NuclearEvents.prune` (restored from `past`).

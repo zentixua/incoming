@@ -7,44 +7,29 @@ import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Consequences;
 import ua.zentix.base.api.Heat;
 import ua.zentix.base.api.OwnExplosions;
-import ua.zentix.base.api.WorldRules;
 import ua.zentix.blast.api.Detonation;
 import ua.zentix.destruction.api.Destruction;
+import ua.zentix.incoming.nuclear.model.BlastDamage;
+import ua.zentix.incoming.nuclear.world.BlockResponse;
 import ua.zentix.incoming.strike.StrikeRules;
-import net.minecraft.core.Holder;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.BlockTags;
-import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
-import net.minecraft.util.RandomSource;
-import net.minecraft.world.damagesource.DamageType;
-import net.minecraft.world.effect.MobEffect;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.ExplosionDamageCalculator;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.claim.Writes;
 import ua.zentix.incoming.IncomingConfig;
-import ua.zentix.incoming.grid.Blackouts;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.model.FuelPool;
 import ua.zentix.incoming.nuclear.model.BlastModel;
@@ -52,11 +37,8 @@ import ua.zentix.incoming.nuclear.model.CraterModel;
 import ua.zentix.incoming.nuclear.model.FuelFireball;
 import ua.zentix.incoming.nuclear.model.GroundShock;
 import ua.zentix.incoming.nuclear.model.HearingModel;
-import ua.zentix.incoming.nuclear.world.ColumnScar;
 import ua.zentix.incoming.registry.ModDamageTypes;
-import ua.zentix.incoming.registry.ModDataMaps;
 import ua.zentix.incoming.registry.ModParticles;
-import ua.zentix.incoming.registry.ModTags;
 import ua.zentix.incoming.strike.ImpactCost;
 import ua.zentix.incoming.strike.StrikeClouds;
 import ua.zentix.incoming.strike.StrikeOwner;
@@ -66,27 +48,19 @@ import ua.zentix.incoming.strike.ImpactWork;
 import ua.zentix.incoming.strike.RoundRef;
 import ua.zentix.incoming.strike.WeaponSpec;
 import ua.zentix.incoming.strike.WeaponType;
-import ua.zentix.incoming.nuclear.world.CraterJob;
 import ua.zentix.incoming.util.Terrain;
 import ua.zentix.base.api.UnitQueue;
 
-import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
-import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import java.util.function.LongSupplier;
-import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
 
 /**
- * Warheads. Server timeline handles destruction/damage: main vanilla {@link Explosion} (claims respected, Sable
- * pushes craft itself), crater, crater fuel, glass, debris, casing fragments, sonic-speed blast wave. Client builds all
- * visuals/sound from {@link S2C.Blast}: particles, flash, distance-delayed sound, shake.
+ * Warheads. A strike's charge goes off through the explosions library ({@link Detonation}: wave, gases, crater, falls,
+ * glass, bodies, craft); ours are its fuel, debris and casing fragments. The client builds all visuals/sound from {@link S2C.Blast}: particles, flash, distance-delayed sound, shake.
  */
 public final class Warheads {
     /** Sound/blast front: 343 m/s = 17.15 blocks/tick. */
@@ -214,207 +188,20 @@ public final class Warheads {
     }
 
     /**
-     * Vanilla blast without sound/particles (client supplies delayed sound/visual): TNT destruction rules, custom
-     * damage type (“airstrike victim”), claims/Sable normal. Impact-queue work units ({@link StagedExplosion})
-     * under shared tick budget, ready chunks only.
-     *
-     * @param area timeline area covering this explosion, or null to acquire own
-     * @param after explosions required to finish first (main strike); remove blocks once same-area/same-tick
-     * explosions selected rays/damaged entities ({@link BlastArea#peersPicking})
-     */
-    static StagedExplosion explode(ServerLevel level, @Nullable BlastArea area, List<StagedExplosion> after, Vec3 at, float power,
-                                   boolean fire, @Nullable Entity direct, @Nullable UUID owner, @Nullable ExplosionDamageCalculator calculator) {
-        BlastArea held = area != null ? area.retain() : BlastArea.hold(level, at, reach(power));
-        boolean blocks = held.rules().blockDamage();
-        boolean burns = fire && held.rules().fire();
-        StagedExplosion job = new StagedExplosion(held, after, at, power, burns, blocks, direct, owner, calculator);
-        held.queued(job, level.getGameTime());
-        StrikeWorld.get(level).impacts().add(level, job);
-        return job;
-    }
-
-    /**
-     * Tests: nondestructive blast (ray selection visible in {@code ExplosionEvent.Detonate}), {@code
-     * level.random} seeded {@code seed} before rays, vanilla {@code explode()} or own {@code raysPerUnit} loop.
-     */
-    public static Probe testRays(ServerLevel level, Vec3 at, float power, @Nullable ExplosionDamageCalculator calculator, long seed,
-                                 boolean vanilla, int raysPerUnit) {
-        StagedExplosion job = new StagedExplosion(BlastArea.hold(level, at, reach(power)), List.of(), at, power, false, false, null, null, calculator);
-        job.seed = seed;
-        job.forceVanilla = vanilla;
-        job.raysPerUnit = raysPerUnit;
-        StrikeWorld.get(level).impacts().add(level, job);
-        return new Probe(job);
-    }
-
-    /**
-     * Tests: blast (destruction {@code blocks}), vanilla {@code explode()} ({@code vanilla}, like craft) or own
-     * loop, block portions on {@code clock} with {@code portionNanos} deadline.
-     */
-    public static Probe testBlast(ServerLevel level, Vec3 at, float power, boolean blocks, boolean vanilla, LongSupplier clock,
-                                  long portionNanos) {
-        StagedExplosion job = new StagedExplosion(BlastArea.hold(level, at, reach(power)), List.of(), at, power, false, blocks, null, null, null);
-        job.forceVanilla = vanilla;
-        job.clock = clock;
-        job.portionNanos = portionNanos;
-        StrikeWorld.get(level).impacts().add(level, job);
-        return new Probe(job);
-    }
-
-    /**
-     * Tests: collapse ({@link StrikeCollapse}) after removals the test made itself ({@code removedAt}: {@link BlockPos#asLong},
-     * {@code removedWas}: states before), fall portions on {@code clock}.
-     */
-    public static CollapseProbe testCollapse(ServerLevel level, Vec3 centre, double reach, it.unimi.dsi.fastutil.longs.LongArrayList removedAt,
-                                             List<BlockState> removedWas, LongSupplier clock) {
-        BlastArea area = BlastArea.hold(level, centre, reach);
-        area.trackCollapse(level, List.of(), centre);
-        for (int i = 0; i < removedAt.size(); i++) area.recordRemoved(removedAt.getLong(i), removedWas.get(i));
-        StrikeCollapse job = new StrikeCollapse(area, List.of(), centre);
-        area.release(level);
-        job.clock = clock;
-        StrikeWorld.get(level).impacts().add(level, job);
-        return new CollapseProbe(job);
-    }
-
-    /** Tests: result of {@link #testCollapse}. */
-    public static final class CollapseProbe {
-        private final StrikeCollapse job;
-
-        private CollapseProbe(StrikeCollapse job) {
-            this.job = job;
-        }
-
-        public boolean done() {
-            return job.stats.finished;
-        }
-
-        /** Blocks the collapse dropped. */
-        public int fell() {
-            return job.stats.dropped;
-        }
-
-        public int liveRubble() {
-            return job.stats.live;
-        }
-
-        public int directRubble() {
-            return job.stats.direct;
-        }
-
-        public int portions() {
-            return job.stats.portions;
-        }
-
-        public int largestPortion() {
-            return job.stats.largestPortion;
-        }
-
-        /** Plans made again after the world changed under one. */
-        public int replans() {
-            return job.stats.replans;
-        }
-
-        /** Blocks a plan had already dropped when it was found stale. */
-        public int droppedByStalePlans() {
-            return job.stats.droppedByStale;
-        }
-
-        /** Run {@code r} on the server thread when the solve is in and before anything falls (tests: change the world then). */
-        public void beforeFall(Runnable r) {
-            job.beforeFall = r;
-        }
-    }
-
-    /** Tests: result of {@link #testBlast} or {@link #testRays}. */
-    public static final class Probe {
-        private final StagedExplosion job;
-
-        private Probe(StagedExplosion job) {
-            this.job = job;
-        }
-
-        public boolean done() {
-            return job.done();
-        }
-
-        /** Used vanilla {@code explode()} (craft nearby or requested). */
-        public boolean vanilla() {
-            return job.vanilla();
-        }
-
-        /** Still selecting rays/damaging entities (not removing world blocks). */
-        public boolean picking() {
-            return job.picking();
-        }
-
-        /** Vanilla path handed damage to mod: own units hit {@code Detonate} entities, not {@code explode()} loop. */
-        public boolean handedDamage() {
-            return job.handedDamage();
-        }
-
-        /** World block portions. */
-        public int portions() {
-            return job.portions;
-        }
-
-        /** Largest portion, blocks. */
-        public int largestPortion() {
-            return job.largestPortion;
-        }
-
-        /** Blocks exceeding {@code SLOW_BLOCK_NANOS} per blast. */
-        public int slowBlocks() {
-            return job.slowBlocks();
-        }
-
-        /** Obstacle-breach removals ({@link SlabBreach}). */
-        public int breached() {
-            return job.breached;
-        }
-
-        /** Share of the charge's gases in its room: 1 around the charge, the breaching rays' share behind a breach; 0 none. */
-        public double roomGasShare() {
-            return job.roomGasShare();
-        }
-    }
-
-    /** {@code ExplosionEvent.Detonate}, {@code HIGHEST}: a craft blast's block list before claim handlers edit it. */
-    public static void onDetonateFirst(net.neoforged.neoforge.event.level.ExplosionEvent.Detonate event) {
-        StagedExplosion.onDetonateFirst(event);
-    }
-
-    /** {@code ExplosionEvent.Detonate}, {@code LOWEST}: vanilla craft-blast damage handed to mod units. */
-    public static void onDetonate(net.neoforged.neoforge.event.level.ExplosionEvent.Detonate event) {
-        StagedExplosion.onDetonate(event);
-    }
-
-    /** Whether all {@code after} explosions finished. */
-    static boolean pending(List<StagedExplosion> after) {
-        for (StagedExplosion e : after) if (!e.done()) return true;
-        return false;
-    }
-
-    /**
-     * One impact work unit queued after {@code after} explosions (main strike), when {@code area} ready.
+     * One impact work unit, when {@code area} is ready.
      *
      * @param work completed count (blocks/debris) for measurement
      */
-    static void unit(ServerLevel level, BlastArea area, List<StagedExplosion> after, ImpactCost.Kind kind, String what,
+    static void unit(ServerLevel level, BlastArea area, ImpactCost.Kind kind, String what,
                      ToIntFunction<ServerLevel> work) {
-        StrikeWorld.get(level).impacts().add(level, new Unit(area.retain(), after, kind, what, work));
+        StrikeWorld.get(level).impacts().add(level, new Unit(area.retain(), kind, what, work));
     }
 
-    private record Unit(BlastArea area, List<StagedExplosion> after, ImpactCost.Kind kind, String what,
+    private record Unit(BlastArea area, ImpactCost.Kind kind, String what,
                         ToIntFunction<ServerLevel> work) implements UnitQueue.Job {
         @Override
         public boolean ready(ServerLevel level) {
             return area.ready(level);
-        }
-
-        @Override
-        public boolean blocked() {
-            return pending(after);
         }
 
         @Override
@@ -479,35 +266,6 @@ public final class Warheads {
     }
 
     /**
-     * Break all {@code tag} in box around {@code center} immediately, without queue ({@link Shatter}: ready
-     * chunks only, no neighbor updates at loaded edge). Tests.
-     *
-     * @return broken blocks
-     */
-    public static int shatter(ServerLevel level, Vec3 center, int radius, int below, int above, TagKey<Block> tag) {
-        return Shatter.now(level, center, Shatter.Box.around(center, radius, below, above, tag));
-    }
-
-    /**
-     * Immediately shatter glass with surface {@code tntKg} kg TNT wave, no queue ({@link Shatter.Wave}). Tests.
-     *
-     * @return shattered glass count
-     */
-    public static int shatterGlass(ServerLevel level, Vec3 center, double tntKg) {
-        return shatterGlass(level, center, tntKg, null);
-    }
-
-    /** {@link #shatterGlass}, collecting the glass sound sources sent into {@code sent} (tests). */
-    public static int shatterGlass(ServerLevel level, Vec3 center, double tntKg, @Nullable List<S2C.Clatter> sent) {
-        return Shatter.now(level, center, Shatter.Wave.of(center, tntKg), sent);
-    }
-
-    /** Glass-shattering reach of {@code tntKg} kg TNT wave, blocks. */
-    public static double glassReach(double tntKg) {
-        return Shatter.Wave.of(Vec3.ZERO, tntKg).radius();
-    }
-
-    /**
      * Ready-chunk margin around block changed without neighbor updates ({@link #EDGE_FLAGS}): block plus
      * Sable-read neighbors, one-block margin.
      */
@@ -541,87 +299,53 @@ public final class Warheads {
     // ================================================================ Shahed, missile, Grad, Lancet
 
     /**
-     * Physical {@code tntKg} kg TNT charge explosion ({@link StagedExplosion}: Kinney–Graham wave, block
-     * pressure–impulse curve, room gases, {@code BlastBody}) in impact-queue work units.
-     */
-    static StagedExplosion charge(ServerLevel level, BlastArea area, Vec3 at, double tntKg, SlabBreach.Placement placement,
-                                  @Nullable Vec3 axis, @Nullable Entity direct, @Nullable UUID owner) {
-        boolean blocks = area.rules().blockDamage();
-        StagedExplosion job = new StagedExplosion(area.retain(), List.of(), at, tntKg, placement, axis, blocks, direct, owner);
-        area.queued(job, level.getGameTime());
-        StrikeWorld.get(level).impacts().add(level, job);
-        return job;
-    }
-
-    /** Tests: physical {@code tntKg} kg TNT charge explosion with own area. */
-    public static Probe testCharge(ServerLevel level, Vec3 at, double tntKg) {
-        BlastArea area = BlastArea.hold(level, at, chargeReach(tntKg, 0));
-        Probe probe = new Probe(charge(level, area, at, tntKg, SlabBreach.Placement.NONE, null, null, null));
-        area.release(level);
-        return probe;
-    }
-
-    /**
-     * Tests: buried {@code tntKg} kg TNT (ground-penetrating bomb), wave/breach into voids ({@link SlabBreach});
-     * area {@code reach} blocks (like bomb, not whole surface-wave reach).
-     */
-    public static Probe testBuriedCharge(ServerLevel level, Vec3 at, double tntKg, double reach) {
-        return testPlaced(level, at, tntKg, SlabBreach.Placement.BURIED, reach);
-    }
-
-    /** Tests: {@code tntKg} kg TNT on face (warhead impact), area {@code reach}. */
-    public static Probe testSurfaceCharge(ServerLevel level, Vec3 at, double tntKg, double reach) {
-        return testSurfaceCharge(level, at, tntKg, reach, S2C.Blast.DOWN);
-    }
-
-    /** Tests: same with warhead impact {@code axis} (oblique/side wall hit). */
-    public static Probe testSurfaceCharge(ServerLevel level, Vec3 at, double tntKg, double reach, Vec3 axis) {
-        return testPlaced(level, at, tntKg, SlabBreach.Placement.SURFACE, reach, axis);
-    }
-
-    private static Probe testPlaced(ServerLevel level, Vec3 at, double tntKg, SlabBreach.Placement placement, double reach) {
-        return testPlaced(level, at, tntKg, placement, reach, S2C.Blast.DOWN);
-    }
-
-    private static Probe testPlaced(ServerLevel level, Vec3 at, double tntKg, SlabBreach.Placement placement, double reach, Vec3 axis) {
-        BlastArea area = BlastArea.hold(level, at, reach);
-        Probe probe = new Probe(charge(level, area, at, tntKg, placement, axis, null, null));
-        area.release(level);
-        return probe;
-    }
-
-    /**
      * Impact-axis support for {@code tntKg} kg TNT contacting face at {@code at} ({@link SlabBreach#support}):
-     * same breach-rule explosion as charge {@link StagedExplosion} (no calculator, power is break reach), but no
-     * events, since it breaks nothing.
+     * for the client's picture; breaks nothing, so no events.
      */
     public static Optional<S2C.Blast.Support> support(ServerLevel level, Vec3 at, double tntKg, @Nullable Vec3 axis, @Nullable Entity direct) {
-        Explosion e = new Explosion(level, direct, null, null, at.x, at.y, at.z, (float) StagedExplosion.breakReach(tntKg), false,
+        Explosion e = new Explosion(level, direct, null, null, at.x, at.y, at.z, (float) breakReach(tntKg), false,
                 Explosion.BlockInteraction.KEEP, ModParticles.NONE.get(), ModParticles.NONE.get(), ua.zentix.incoming.registry.ModSounds.SILENT);
         return SlabBreach.support(level, at, tntKg, axis, e, new ExplosionDamageCalculator());
     }
 
-    /** Tests: open-field {@code psi}-threshold break reach of charge (lowest jitter), blocks. */
+    /** Farthest a {@code tntKg} charge's wave breaks anything: the weakest block at the lowest spread, blocks. */
+    private static double breakReach(double tntKg) {
+        return breakReach(BlockResponse.FRAGILE_PSI, tntKg) + 1;
+    }
+
+    /** As {@code BlockResponse.breaksAt} at the lowest spread: pressure and impulse divided by {@code JITTER_MIN}. */
+    private static boolean breaksOpen(double r, double tntKg, double pcKpa) {
+        double j = BlockResponse.JITTER_MIN;
+        return BlastDamage.breaks(BlastModel.surfaceOverpressureKpa(r, tntKg) / j, BlastModel.chemicalImpulse(r, tntKg, true) / j, pcKpa);
+    }
+
+    /** Open-field break reach of a charge for a {@code psi} threshold at the lowest spread, blocks. */
     public static double breakReach(double psi, double tntKg) {
-        return StagedExplosion.reachFor(psi, tntKg);
+        double pc = BlastModel.kpa(psi), lo = 0.05, hi = 1e4;
+        if (!breaksOpen(lo, tntKg, pc)) return 0;
+        for (int i = 0; i < 60; i++) {
+            double m = Math.sqrt(lo * hi);
+            if (breaksOpen(m, tntKg, pc)) lo = m;
+            else hi = m;
+        }
+        return lo;
     }
 
     /** Physical mod blast charge, kg TNT; 0 vanilla/other ({@code ExplosionEvent} handlers). */
     public static double chargeOf(Explosion e) {
-        double kg = StagedExplosion.chargeOf(e);
-        return kg > 0 ? kg : OwnExplosions.kg(e);
+        return OwnExplosions.kg(e);
     }
 
     /** Game time a mod strike explosion's show ends ({@link StrikeShow}); {@link Long#MIN_VALUE} for vanilla/other explosions. */
     public static long showOf(ServerLevel level, Explosion e) {
         StrikeWorld.Live strike = strikeOf(level, e);
-        return strike != null ? strike.show().getAsLong() : StagedExplosion.showOf(e);
+        return strike != null ? strike.show().getAsLong() : Long.MIN_VALUE;
     }
 
     /** World rules a mod strike explosion runs under ({@link ua.zentix.incoming.strike.StrikeRules}); null for vanilla/other explosions. */
     public static ua.zentix.incoming.strike.@Nullable StrikeRules rulesOf(ServerLevel level, Explosion e) {
         StrikeWorld.Live strike = strikeOf(level, e);
-        return strike != null ? strike.rules() : StagedExplosion.rulesOf(e);
+        return strike != null ? strike.rules() : null;
     }
 
     /** The strike whose charge the explosions library sets off with {@code e}; null: none of ours. */
@@ -631,12 +355,12 @@ public final class Warheads {
     }
 
     /**
-     * Charge strike area: wave rays ({@link StagedExplosion#breakReach}), crater rim, fuel ball; farther bodies
+     * Charge strike area: the wave ({@link #breakReach}), crater rim, fuel ball; farther bodies
      * damaged where world loaded.
      */
     static double chargeReach(double tntKg, double fuelKg) {
         double crater = 2 * CraterModel.chargeRadius(tntKg, CraterModel.Soil.WET) + 1;
-        return Math.max(StagedExplosion.breakReach(tntKg), Math.max(crater, FuelFireball.diameter(FuelFireball.ballKg(fuelKg)) / 2)) + EDGE;
+        return Math.max(breakReach(tntKg), Math.max(crater, FuelFireball.diameter(FuelFireball.ballKg(fuelKg)) / 2)) + EDGE;
     }
 
     /**
@@ -652,15 +376,14 @@ public final class Warheads {
     /** Tests: {@code weapon} warhead fragments from {@code at} with {@code axis}, no explosion/area. */
     public static FragmentStrike testFragments(ServerLevel level, WeaponType weapon, Vec3 at, Vec3 axis, long seed) {
         FragmentModel model = java.util.Objects.requireNonNull(FragmentModel.of(weapon.spec()), "weapon has no fragments");
-        return FragmentStrike.queue(level, null, List.of(), () -> true, model, at, axis, seed, null, null,
+        return FragmentStrike.queue(level, null, () -> true, model, at, axis, seed, null, null,
                 IncomingConfig.SERVER.shatterGlass.get(), IncomingConfig.SERVER.blockDamage.get());
     }
 
     /**
-     * Warhead ground explosion: spec charge ({@link WeaponSpec#charge}) wave/gases/bodies (main explosion), then
-     * conventional crater, tank-fuel ball ignition ({@link WeaponSpec#fuelAtImpact}), crater fuel as block fire
-     * while burning (the fires library), debris, casing fragments ({@link FragmentStrike}), glass. No secondary
-     * detonations/fire rings: only fuel/burning debris secondary effects.
+     * Warhead ground explosion: the spec charge ({@link WeaponSpec#charge}) by the explosions library, then the tank-fuel ball's
+     * ignition ({@link WeaponSpec#fuelAtImpact}), crater fuel by the fires library, debris, casing fragments ({@link FragmentStrike}).
+     * No secondary detonations or fire rings: only fuel and burning debris.
      */
     static final class SurfaceBlast implements Timeline {
         private final WeaponType weapon;
@@ -782,17 +505,17 @@ public final class Warheads {
         /** What follows the charge and is ours: fuel, wreck parts, fragments. */
         private void aftermath(ServerLevel level) {
             if (weapon.spec().fuelAtImpact() > 0 && !onCraft && area.rules().fire()) {
-                Craters.ignite(level, area, List.of(), this::happened, pos, weapon.spec().fuelAtImpact(), cause);
+                Craters.ignite(level, area, this::happened, pos, weapon.spec().fuelAtImpact(), cause);
                 // the rest runs into the crater and burns there
                 FuelPool pool = weapon.spec().pool();
                 if (!mat.isWater()) Consequences.of(cause).heat(level, new Heat.Fall(Heat.Fuel.LIQUID, FUEL_BURNS * pool.cells() * pool.seconds(), pos,
                         Math.sqrt(pool.cells() / Math.PI)), cause);
             }
-            unit(level, area, List.of(), ImpactCost.Kind.DEBRIS, "Debris",
+            unit(level, area, ImpactCost.Kind.DEBRIS, "Debris",
                     l -> !happened() ? 0 : DebrisSpawner.blast(l, weapon, pos, mat, onCraft, area.rules(), owner));
             FragmentModel fragments = FragmentModel.of(weapon.spec());
             // In Sable plot grid, rays would hit craft blocks: fragments do not break craft.
-            if (fragments != null && !inPlots) FragmentStrike.queue(level, area, List.of(), this::happened, fragments, pos, axis, seed, direct, owner,
+            if (fragments != null && !inPlots) FragmentStrike.queue(level, area, this::happened, fragments, pos, axis, seed, direct, owner,
                     area.rules().shatterGlass(), area.rules().blockDamage());
             // elsewhere the explosions library breaks the windows its wave reaches
         }
@@ -803,10 +526,6 @@ public final class Warheads {
             area.release(level);
         }
 
-        /**
-         * Ticks from the charge to its aftermath (est.): by then the wave and the gases of a room have taken their blocks out. Earlier, fragments
-         * would crack a wall that is about to go, and a block that has become another one is left standing.
-         */
         /** Falls are waited for so long at most, ticks (est.), and so near, blocks. */
         private static final int FALLS_AT_MOST = 1200;
         private static final double FALLS_WITHIN = 32;

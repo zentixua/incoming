@@ -120,54 +120,6 @@ public final class EdgeGuardGameTests {
     }
 
     /**
-     * The glass of the unready neighboring chunk remains: {@code setBlock} would update the shape of the neighbor and load it. The glass
-     *  inside the chunk is broken.
-     */
-    @GameTest(template = "range", batch = "edge_guard_glass")
-    public static void shatterKeepsGlassNextToUnreadyChunk(GameTestHelper h) {
-        ServerLevel level = h.getLevel();
-        ChunkPos c = fresh(h, -45, -65);
-        ChunkPos east = new ChunkPos(c.x + 1, c.z);
-        // level 33: chunk is fully loaded, neighbors are below full load
-        level.getChunkSource().addRegionTicket(HOLD, c, 0, c);
-        try {
-            LevelChunk chunk = level.getChunk(c.x, c.z);
-            h.assertFalse(Terrain.ready(level, east.x, east.z), "neighbor " + east + " ready - the check will not check anything");
-            // above the relief: natural glass within the scope of inspection will not be included in the bill
-            int y = level.getMaxBuildHeight() - 8;
-            BlockPos edge = new BlockPos(c.getMaxBlockX(), y, c.getMiddleBlockZ());
-            BlockPos inner = new BlockPos(c.getMiddleBlockX(), y, c.getMiddleBlockZ());
-            // directly to the section: setBlock would update the neighbor itself
-            LevelChunkSection section = chunk.getSection(chunk.getSectionIndex(y));
-            section.setBlockState(edge.getX() & 15, y & 15, edge.getZ() & 15, Blocks.GLASS.defaultBlockState());
-            section.setBlockState(inner.getX() & 15, y & 15, inner.getZ() & 15, Blocks.GLASS.defaultBlockState());
-            // two connected panels in 2 and 1 block from a neighbor: the knocked-out far one changes the shape of the near one, which reads the neighbor
-            BlockPos pane = edge.offset(-1, 0, 2), paneNear = edge.offset(0, 0, 2);
-            section.setBlockState(pane.getX() & 15, y & 15, pane.getZ() & 15, Blocks.GLASS_PANE.defaultBlockState().setValue(CrossCollisionBlock.EAST, true));
-            section.setBlockState(paneNear.getX() & 15, y & 15, paneNear.getZ() & 15, Blocks.GLASS_PANE.defaultBlockState().setValue(CrossCollisionBlock.WEST, true));
-            // panel, door, boards in 3, 2 and 1 block from a neighbor: a knocked-out panel wakes up the door, the door checks the
-            // redstone signal, and the boards conduct it - their neighbors are read, that is, the neighboring chunk
-            BlockPos signal = edge.offset(-2, 0, -2), door = edge.offset(-1, 0, -2), planks = edge.offset(0, 0, -2);
-            section.setBlockState(signal.getX() & 15, y & 15, signal.getZ() & 15, Blocks.GLASS_PANE.defaultBlockState());
-            section.setBlockState(door.getX() & 15, y & 15, door.getZ() & 15, Blocks.OAK_DOOR.defaultBlockState());
-            section.setBlockState(door.getX() & 15, (y + 1) & 15, door.getZ() & 15, Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
-            section.setBlockState(planks.getX() & 15, y & 15, planks.getZ() & 15, Blocks.OAK_PLANKS.defaultBlockState());
-
-            int broken = Warheads.shatter(level, Vec3.atCenterOf(inner), 10, 2, 2, ModTags.SHATTERS);
-
-            h.assertFalse(Terrain.ready(level, east.x, east.z), "broken glass at the edge loaded the neighboring chunk " + east);
-            h.assertTrue(section.getBlockState(edge.getX() & 15, y & 15, edge.getZ() & 15).is(Blocks.GLASS), "unprepared neighbor's glass broken");
-            h.assertTrue(section.getBlockState(pane.getX() & 15, y & 15, pane.getZ() & 15).is(Blocks.GLASS_PANE), "panel in 2 blocks from an unfinished neighbor is knocked out");
-            h.assertTrue(section.getBlockState(signal.getX() & 15, y & 15, signal.getZ() & 15).isAir(), "the door panel is not knocked out");
-            h.assertTrue(section.getBlockState(inner.getX() & 15, y & 15, inner.getZ() & 15).isAir(), "the glass inside the chunk is not broken");
-            h.assertTrue(broken == 2, "knocked out " + broken + " (waiting for 2: glass inside and panel by the door)");
-        } finally {
-            level.getChunkSource().removeRegionTicket(HOLD, c, 0, c);
-        }
-        h.succeed();
-    }
-
-    /**
      * The log of a fallen trunk in the second block from an unready neighbor is not placed: to replace the block Sable reads neighbors
      *  places, for solid ones - and their neighbors, and would load the neighbor directly in the call. The log is placed in the middle of the chunk.
      */

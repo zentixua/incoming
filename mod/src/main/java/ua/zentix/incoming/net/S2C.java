@@ -446,7 +446,7 @@ public final class S2C {
     }
 
     /**
-     * A conventional destruction sound source ({@code client.sound.Clatter}): glass a charge's wave broke ({@code Shatter})
+     * A conventional destruction sound source ({@code client.sound.Clatter}): glass a charge's wave broke (recordings only)
      * or a debris piece landing ({@code DebrisEntity}). The client turns it into sound power by the clatter law and sums
      * arrivals at its ear by power.
      *

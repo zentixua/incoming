@@ -54,7 +54,7 @@ sources (`sound/`, `client/sound/`). Every blast of any part or mod enters throu
   falls) use `Sources`: spec source power (sourced or `(est.)`), ISO 9613 path, `Loudness`, arrival at sound speed. No
   manual ranges (`ClientSounds.at` with volume > 1). Vanilla `LINEAR` attenuation fixes the distance at `play()` from
   the volume (max(volume, 1) × 16): a sound ramping up from 0 uses `Attenuation.NONE` and its own law.
-- Conventional glass (`Shatter`), collapse falls (`S2C.Collapse.fall`) and landing debris/boosters (`S2C.Clatter`) go
+- Landing debris/boosters (`S2C.Clatter`; in older recordings also glass and collapse falls, `S2C.Collapse.fall`) go
   through the nuclear `Clatter` (`StrikeClatter`, conventional ceiling); cavity subsidence (`fall` 0) keeps the quake.
 - `Clatter` and `FireRoar` use Minecraft-free source laws: power is a share of dislodged energy (`Clatter.watts`:
   m(v²/2 + g·h) × `IMPACT_EFFICIENCY` over √(2h/g)) or flame heat (`FLAME_EFFICIENCY`), path `Propagation`, nuclear

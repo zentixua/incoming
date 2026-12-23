@@ -67,5 +67,4 @@ advance, on site, from disk and in any chunk order.
   (`FireballModel.thermalFraction`; pulse 10·t_max).
 
 ## Conventional strikes
-`StrikeSupport` runs the same `Collapse` on live snapshots (`destruction.md`): no third round, no cascade of
-structures unsupported before the strike, no `land()`. A change to the support rules changes both.
+Conventional strikes do not use it: they break and fall by the destruction library (`mod/effects/src/destruction`).

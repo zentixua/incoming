@@ -2,7 +2,6 @@ package ua.zentix.incoming.strike;
 
 import net.minecraft.server.level.ServerLevel;
 import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.warhead.ExplosionStage;
 import ua.zentix.base.api.UnitQueue;
 
 import java.util.Arrays;
@@ -18,22 +17,12 @@ import java.util.Locale;
 public final class ImpactCost {
     /** Impact work kind. */
     public enum Kind {
-        /** Vanilla explosions: start ({@code ExplosionEvent.Start}, craft query) and rays. */
-        RAYS("explosions: rays"),
-        /** Vanilla explosions: process ray selection, block removal portions, drops, fire. */
-        BLOCKS("explosions: blocks"),
-        /** Blast-wave shattered glass and foliage. */
-        GLASS("glass"),
         /** Debris entities. */
         DEBRIS("debris"),
-        /** Other: crater, crater fuel fire, bomb cavity and roof collapse. */
-        GROUND("fire and ground"),
-        /** Vanilla explosions: entity collection, {@code ExplosionEvent.Detonate}, damage, knockback. */
-        HITS("explosions: Detonate and damage"),
+        /** Fire of the fuel ball. */
+        GROUND("fire"),
         /** Casing fragments: rays, damage, glass, chips ({@code warhead.FragmentStrike}). */
-        FRAGMENTS("fragments"),
-        /** What lost support falls ({@code warhead.StrikeCollapse}): snapshots, preparation, fall, landings; count: blocks fallen. */
-        COLLAPSE("collapse");
+        FRAGMENTS("fragments");
 
         private final String label;
 
@@ -58,8 +47,6 @@ public final class ImpactCost {
 
     private final long[] nanos = new long[Kind.values().length];
     private final int[] counts = new int[Kind.values().length];
-    /** Explosion stages per tick ({@link ExplosionStage}). */
-    private final long[] rayStages = new long[ExplosionStage.values().length];
     private long total;
     private long lastLog = Long.MIN_VALUE / 2;
     private int slowSinceLog;
@@ -78,9 +65,6 @@ public final class ImpactCost {
     private long seriesMaxUnit;
     private long seriesMaxTick;
     private int seriesSlowTicks;
-    /** Series collapse: blocks fallen, longest collapse unit. */
-    private int seriesCollapsed;
-    private long seriesCollapseMax;
     private long tickUnitsNanos;
 
     /** Work of {@code kind} took {@code took} ns and completed {@code count} (explosions, blocks, debris). */
@@ -91,20 +75,11 @@ public final class ImpactCost {
         seriesNanos += took;
         seriesMaxUnit = Math.max(seriesMaxUnit, took);
         tickUnitsNanos += took;
-        if (kind == Kind.COLLAPSE) {
-            seriesCollapsed += count;
-            seriesCollapseMax = Math.max(seriesCollapseMax, took);
-        }
     }
 
     /** Strike (blast area) released: add to series summary. */
     public void strikeDone() {
         seriesStrikes++;
-    }
-
-    /** Explosion stages per work unit, ns ({@link ExplosionStage}). */
-    public void addRayStages(long[] stages) {
-        for (int i = 0; i < stages.length; i++) rayStages[i] += stages[i];
     }
 
     /** Impact step (explosion start or timeline tick) took {@code took} ns total, including its work kinds. */
@@ -121,12 +96,12 @@ public final class ImpactCost {
         }
         if (seriesStart < 0 || !idle || now - seriesLastWork < SERIES_QUIET_TICKS) return;
         Incoming.LOG.info(String.format(Locale.ROOT,
-                "Impact series summary (%s): strikes %d, units %d, total %.1f ms, longest unit %.1f ms, longest tick %.1f ms, ticks over 50 ms %d, over %d ticks; collapse: %d blocks fell, longest unit %.1f ms",
+                "Impact series summary (%s): strikes %d, units %d, total %.1f ms, longest unit %.1f ms, longest tick %.1f ms, ticks over 50 ms %d, over %d ticks",
                 level.dimension().location(), seriesStrikes, seriesUnits, seriesNanos / 1e6, seriesMaxUnit / 1e6, seriesMaxTick / 1e6,
-                seriesSlowTicks, seriesLastWork - seriesStart + 1, seriesCollapsed, seriesCollapseMax / 1e6));
+                seriesSlowTicks, seriesLastWork - seriesStart + 1));
         seriesStart = -1;
-        seriesStrikes = seriesUnits = seriesSlowTicks = seriesCollapsed = 0;
-        seriesNanos = seriesMaxUnit = seriesMaxTick = seriesCollapseMax = 0;
+        seriesStrikes = seriesUnits = seriesSlowTicks = 0;
+        seriesNanos = seriesMaxUnit = seriesMaxTick = 0;
     }
 
     /** Server tick end: log slow tick, reset counters; log long impact queue waits too. */
@@ -145,12 +120,6 @@ public final class ImpactCost {
                     if (parts.length() > 0) parts.append(", ");
                     parts.append(k.label).append(' ').append(nanos[k.ordinal()] / 1_000_000).append(" ms (").append(counts[k.ordinal()]).append(')');
                 }
-                parts.append("; explosion steps [");
-                for (ExplosionStage st : ExplosionStage.values()) {
-                    if (st.ordinal() > 0) parts.append(", ");
-                    parts.append(st.label).append(' ').append(rayStages[st.ordinal()] / 1_000_000);
-                }
-                parts.append(" ms]");
                 Incoming.LOG.warn("Impacts ({}): {} ms in a tick — {}; queued {}; such ticks since the last line: {}",
                         level.dimension().location(), total / 1_000_000, parts, queue.size(), slowSinceLog);
                 lastLog = now;
@@ -163,6 +132,5 @@ public final class ImpactCost {
         tickUnitsNanos = 0;
         Arrays.fill(nanos, 0);
         Arrays.fill(counts, 0);
-        Arrays.fill(rayStages, 0);
     }
 }
