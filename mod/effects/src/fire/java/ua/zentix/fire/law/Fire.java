@@ -28,6 +28,11 @@ public final class Fire {
 
         /** No longer a cell of this fire. */
         default void forgotten(Cell cell) {}
+
+        /** Whether fire of this number passes from block to block; else only what was lit burns. */
+        default boolean spreads(int by) {
+            return true;
+        }
     }
 
     /** Where a flame reaches and how much of its heat arrives: most above it, least below. */
@@ -135,9 +140,9 @@ public final class Fire {
         return open;
     }
 
-    /** Heat of the smoke a head at this place would be in; 0: the air is good. */
-    public double smoke(int x, int y, int z) {
-        return rooms.gas.get(Place.key(x, y, z));
+    /** Heat of the smoke a head at this point is in; 0: the air is good. */
+    public double smoke(double x, double y, double z) {
+        return rooms.at(x, y, z);
     }
 
     // ---- what is done to it ----
@@ -201,6 +206,12 @@ public final class Fire {
     public void out() {
         glow.clear();
         for (Cell c : burning()) out(c);
+    }
+
+    /** A short gust: what has just caught goes out, a flame that has hold does not. Fuel that lies burning is no candle. */
+    public void puff(int x, int y, int z) {
+        Cell c = cells.get(Place.key(x, y, z));
+        if (c != null && c.stage == Cell.Stage.BURNS && c.stuff != Stuff.POOL && c.flames() < .6) out(c);
     }
 
     /** It goes out at once, blown or put out; what has charred stays so. */
@@ -412,10 +423,11 @@ public final class Fire {
     private void touch(Cell b) {
         if (b.near == null || (b.look -= dt) <= 0) look(b);
         double much = b.stuff == Stuff.LEAVES ? .8 : b.stuff == Stuff.GRASS ? .5 : 1, beside = 0;
+        boolean spreads = told.spreads(b.by);
         for (int i = 0; i < b.near.length; i++) {
             Cell o = b.near[i];
             if (!o.dead && o.stage == Cell.Stage.BURNS) beside += REACH.get(b.way[i]).share;
-            if (o.dead || o.stage == Cell.Stage.BURNS || o.stage == Cell.Stage.BURNT) continue;
+            if (!spreads || o.dead || o.stage == Cell.Stage.BURNS || o.stage == Cell.Stage.BURNT) continue;
             // fuel lies on what is under it: its flame touches that
             double all = b.stuff == Stuff.POOL && REACH.get(b.way[i]).y < 0 ? 3 * much : much;
             o.in += (b.still ? REACH.get(b.way[i]).share : lean[b.way[i]]) * all;
@@ -465,7 +477,7 @@ public final class Fire {
 
     private void gather(Cell b) {
         double f = b.flames();
-        if (b.dead || f <= 0 || open(b) == 0) return;
+        if (b.dead || f <= 0 || open(b) == 0 || !told.spreads(b.by)) return;
         // a town in flames is seen more coarsely than a house
         int size = burning.size() > 2000 ? 3 : 2;
         Glow g = together.computeIfAbsent(Place.key(b.x >> size, b.y >> size, b.z >> size), k -> new Glow());
@@ -593,7 +605,15 @@ public final class Fire {
         c.ember = Math.max(0, c.ember - dt * (.007 + .004 * chance(c, 3)));
         if (c.stage == Cell.Stage.BURNT) return;
         boolean open = open(c) != 0;
-        double q = open ? in + warmth + Math.max(0, gas - .42) * 1.1 : in * .25;
+        double q = in * .25;
+        if (open) {
+            q = in + warmth;
+            Rooms.Room r = gas > .42 ? lights(c) : null;
+            if (r != null) {
+                q += (r.lights() - .42) * 1.1;
+                if (in == 0) c.by = r.by();
+            }
+        }
         c.heat = Math.max(0, c.heat + dt * (q * (1 - c.wet) * dampness(c) / c.stuff.catches - .012 * c.heat));
         c.stage = c.heat > .45 ? Cell.Stage.SMOULDERS : Cell.Stage.WHOLE;
         c.charred = Math.max(c.charred, Cell.rise(.3, 1, c.heat) * .55);
@@ -613,6 +633,7 @@ public final class Fire {
 
     /** What is left of a block burning through falls and lies burning on what is under it: the way of a fire down. */
     private void fall(Cell c) {
+        if (!told.spreads(c.by)) return;
         int y = c.y - 1;
         while (y > c.y - FAR && place.at(c.x, y, c.z) == Stuff.AIR) y--;
         Cell o = cell(c.x, y, c.z);
@@ -624,8 +645,25 @@ public final class Fire {
     private double gas(Cell c) {
         if (rooms.gas.isEmpty()) return 0;
         double hot = 0;
-        for (int[] s : SIDES) hot = Math.max(hot, rooms.gas.get(Place.key(c.x + s[0], c.y + s[1], c.z + s[2])));
+        for (int[] s : SIDES) {
+            Rooms.Room r = rooms.gas.get(Place.key(c.x + s[0], c.y + s[1], c.z + s[2]));
+            if (r != null) hot = Math.max(hot, r.heat());
+        }
         return hot;
+    }
+
+    /** The room at its sides whose gas lights it the soonest; null: none is hot enough by fires that may spread. */
+    private Rooms.@Nullable Room lights(Cell c) {
+        Rooms.Room most = null;
+        for (int[] s : SIDES) {
+            Rooms.Room r = rooms.gas.get(Place.key(c.x + s[0], c.y + s[1], c.z + s[2]));
+            if (r != null && r.lights() > (most == null ? .42 : most.lights())) most = r;
+        }
+        return most;
+    }
+
+    boolean spreads(int by) {
+        return told.spreads(by);
     }
 
     /** What sap leaves of the heat: dry leaves flare up, wet ones hardly catch. */

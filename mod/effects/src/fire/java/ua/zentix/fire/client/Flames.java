@@ -11,6 +11,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -138,7 +139,7 @@ final class Flames {
         // a hair before its time, or frames of just a step would by turns get none and two
         for (; owed > STEP - 1e-4; owed = Math.max(0, owed - STEP)) {
             time = (time + STEP) % 3600;
-            for (Blaze b : blazes) if (b.flow != null) b.flow.step(STEP, time, wind.x() * wind.speed(), wind.z() * wind.speed());
+            Flow.step(blazes.stream().map(b -> b.flow).filter(Objects::nonNull).toList(), STEP, time, wind.x() * wind.speed(), wind.z() * wind.speed());
         }
         if (price != null) price.stamp();
         paint(e, eye, seen);

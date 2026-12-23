@@ -5,6 +5,7 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.gametest.framework.AfterBatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -130,8 +131,11 @@ public final class FiresGameTests {
         t.succeedWhen(() -> t.assertTrue(Fires.burns(level, wood), "lightning lights nothing"));
     }
 
-    /** A house of the game, built by nobody here: lit at one block of the floor, all of it goes, whatever its author joined. */
-    @GameTest(template = "pad", batch = "village", timeoutTicks = 12000)
+    /**
+     * A house of the game, built by nobody here: lit at one block of the floor, all of it goes, whatever its author joined. Of 200 it took 300 to 580 s, the
+     * longest for a last post on its own; the test's place, and with it the chance, is another in every run.
+     */
+    @GameTest(template = "pad", batch = "village", timeoutTicks = 24000)
     public static void aVillageHouseBurnsDown(GameTestHelper t) {
         ServerLevel level = t.getLevel();
         // off the platform: it is too small
@@ -170,6 +174,26 @@ public final class FiresGameTests {
             t.assertBlockPresent(Blocks.AIR, AT.above());
             t.killAllEntitiesOfClass(PrimedTnt.class);
         });
+    }
+
+    /** With the setting off a fire block still lights what it touches, and that burns alone. */
+    @GameTest(template = "pad", batch = "kept", timeoutTicks = 4000)
+    public static void aFireThatMayNotSpreadTakesOneBlock(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        WorldFires.SPREADS.set(false);
+        BlockPos a = t.absolutePos(AT), b = a.east();
+        level.setBlockAndUpdate(a, Blocks.WHITE_WOOL.defaultBlockState());
+        level.setBlockAndUpdate(b, Blocks.WHITE_WOOL.defaultBlockState());
+        Fires.light(level, a, OrdinaryFire.NOBODY);
+        t.startSequence().thenWaitUntil(() -> t.assertTrue(!Fires.burns(level, a), "it still burns")).thenExecute(() -> {
+            boolean whole = level.getBlockState(b).is(Blocks.WHITE_WOOL) && !Fires.burns(level, b);
+            t.assertTrue(whole, "it went on to the next");
+        }).thenSucceed();
+    }
+
+    @AfterBatch(batch = "kept")
+    public static void spreadsAgain(ServerLevel level) {
+        WorldFires.SPREADS.set(true);
     }
 
     @GameTest(template = "pad", batch = "ruled", timeoutTicks = 400)

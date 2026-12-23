@@ -124,7 +124,7 @@ public final class MatterPicture {
     public record Open(int texture, float x, float y, float z, float wx, float wy, float wz, float day) {}
 
     private final MatterEngine e;
-    private final MatterGl.Program coords, look, light, wide, resolve, composite, shade, halves, halfNodes, place;
+    private final MatterGl.Program coords, look, light, wide, resolve, composite, shade, halves, halfNodes, place, raise;
     /** The march over the frame and the one for what is drawn among the matter: by day, then the same with the colours of a night; the first of both again for a frame with flames in it. */
     private final MatterGl.Program[] marches = new MatterGl.Program[6];
     /*
@@ -179,12 +179,13 @@ public final class MatterPicture {
             case 14 -> MatterGl.program("wide");
             case 15 -> MatterGl.program("place");
             case 16 -> MatterGl.program("march", with(defines, "FLAMES"));
-            default -> MatterGl.program("march", with(with(defines, "NIGHT"), "FLAMES"));
+            case 17 -> MatterGl.program("march", with(with(defines, "NIGHT"), "FLAMES"));
+            default -> MatterGl.program("raise");
         };
     }
 
     /** Compiles program {@code i} of the picture; false: there is none. */
-    static boolean prepare(int i) { if (i < 18) program(i); return i < 18; }
+    static boolean prepare(int i) { if (i < 19) program(i); return i < 19; }
 
     private static String[] with(String[] switches, String one) { String[] all = java.util.Arrays.copyOf(switches, switches.length + 1); all[switches.length] = one; return all; }
 
@@ -196,7 +197,7 @@ public final class MatterPicture {
     MatterPicture(MatterEngine engine) {
         e = engine;
         coords = program(0); light = program(1); marches[0] = program(2); marches[1] = program(3); marches[2] = program(10); marches[3] = program(11); marches[4] = program(16); marches[5] = program(17);
-        resolve = program(4); composite = program(5); shade = program(6); look = program(7); halves = program(12); halfNodes = program(13); wide = program(14); place = program(15);
+        resolve = program(4); composite = program(5); shade = program(6); look = program(7); halves = program(12); halfNodes = program(13); wide = program(14); place = program(15); raise = program(18);
         constants();
         int x = e.ax * NODES, y = e.ay * NODES, z = e.az * NODES;
         for (int i = 0; i < carried.length; i++) { carried[i] = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); next[i] = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); }
@@ -213,7 +214,7 @@ public final class MatterPicture {
         shadowMap = flat(GL30C.GL_RGBA16F, SHADOW, 2 * SHADOW * (NEAR + 1));
     }
 
-    void constants() { for (MatterGl.Program q : new MatterGl.Program[]{coords, look, light, marches[0], marches[1], marches[2], marches[3], marches[4], marches[5], shade, resolve, composite, halves, halfNodes, place}) e.pictured(q); }
+    void constants() { for (MatterGl.Program q : new MatterGl.Program[]{coords, look, light, marches[0], marches[1], marches[2], marches[3], marches[4], marches[5], shade, resolve, composite, halves, halfNodes, place, raise}) e.pictured(q); }
 
     /** Bytes of one solution's part of {@link #seen}. */
     private long half() { return e.ax * e.ay * e.az * 32L; }
@@ -363,6 +364,7 @@ public final class MatterPicture {
         MatterGl.mark("light"); light.i("RIM", 1);
         for (int l = e.grid.deep - 1; l >= 0; l--) if (e.count[l] > 0) { light.i("OFS", e.offset[l]); over(e.count[l]); }     // where a level ends its light is the coarser one's
         MatterGl.mark("rim");
+        raise(late); MatterGl.mark("raise");
         int x = e.ax * NODES, y = e.ay * NODES, z = e.az * NODES;
         GL42C.glMemoryBarrier(GL42C.GL_TEXTURE_UPDATE_BARRIER_BIT);       // both were written as images
         for (int i = 0; i < 4; i++) GL43C.glCopyImageSubData(carried[i < 2 ? i : i + 1], GL12C.GL_TEXTURE_3D, 0, 0, 0, 0, spots[i], GL12C.GL_TEXTURE_3D, 0, 0, 0, late * z, x, y, z);
@@ -402,6 +404,12 @@ public final class MatterPicture {
         halves.use(); halves.i("OFS", 0); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.write(0, looks, MatterGl.RGBA16F); over(27 * n);
         halfNodes.use(); halfNodes.i("OFS", 0); int[] all = {lit, glow, flow, spots[0], spots[1], spots[2], spots[3]}; for (int i = 0; i < all.length; i++) { MatterGl.read(2 + i, all[i]); MatterGl.write(i, all[i], MatterGl.RGBA16F); } over(8 * n);
     }
+
+    /** Bricks are new: a coarser one may have come over finer ones that hold matter in either half. */
+    void raised() { GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 5, seen); raise(0); raise(1); }
+
+    /** What the bricks hold counts in all above them, in one half. */
+    private void raise(int half) { raise.use(); raise.i("OFS", 0); raise.i("HIGH", half); over(e.total); }
 
     /** Bricks whose light is still their parents'. */
     void made(List<Brick> fresh) { made.addAll(fresh); }

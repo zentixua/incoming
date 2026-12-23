@@ -4,8 +4,8 @@ package ua.zentix.fire.law;
 public final class Looks {
     private Looks() {}
 
-    static int of(int charred, int soot, int ember, int flames) {
-        return charred | soot << 3 | ember << 5 | flames << 7;
+    static int of(int charred, int soot, int ember, int flames, boolean wet) {
+        return charred | soot << 3 | ember << 5 | flames << 7 | (wet ? 1 << 9 : 0);
     }
 
     /** 0..4. */
@@ -26,5 +26,10 @@ public final class Looks {
     /** 0..3. */
     public static int flames(int looks) {
         return looks >> 7 & 3;
+    }
+
+    /** Water has just put it out. */
+    public static boolean wet(int looks) {
+        return (looks & 1 << 9) != 0;
     }
 }

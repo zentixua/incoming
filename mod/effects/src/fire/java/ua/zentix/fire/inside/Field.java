@@ -199,6 +199,14 @@ public final class Field implements Place, Fire.Told {
             if (p.distSqr(at) <= radius * radius && fire.at(p.getX(), p.getY(), p.getZ()) != null) fire.douse(p.getX(), p.getY(), p.getZ(), water);
     }
 
+    /** A puff of wind, m round. */
+    void puff(BlockPos at, int radius) {
+        fresh();
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-radius, -radius, -radius), at.offset(radius, radius, radius)))
+            if (p.distSqr(at) <= radius * radius) fire.puff(p.getX(), p.getY(), p.getZ());
+        if (!fire.busy()) show();
+    }
+
     /** All of it goes out with the next step, which also tells the players. */
     public void out() {
         out = true;
@@ -209,8 +217,8 @@ public final class Field implements Place, Fire.Told {
         return c != null && c.stage() == Cell.Stage.BURNS;
     }
 
-    public double smoke(BlockPos at) {
-        return fire.smoke(at.getX(), at.getY(), at.getZ());
+    public double smoke(Vec3 at) {
+        return fire.smoke(at.x, at.y, at.z);
     }
 
     /** Whether anything burns or fills with smoke. */
@@ -355,6 +363,12 @@ public final class Field implements Place, Fire.Told {
     }
 
     // ---- the law's world ----
+
+    @Override
+    public boolean spreads(int by) {
+        Cause cause = causes.get(by);
+        return Consequences.of(cause).spreads(cause);
+    }
 
     /** Asked anew by everyone who comes from outside: a chunk may have gone since. */
     private void fresh() {
