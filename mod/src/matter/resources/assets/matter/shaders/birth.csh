@@ -1,5 +1,5 @@
 #include common
-// A new brick takes the parent's matter (a slope inside each parent cell that keeps its total) and velocity.
+// A new brick takes the parent's matter, all of it whatever its blocks are, and velocity.
 layout(local_size_x = 6, local_size_y = 6, local_size_z = 6) in;
 layout(rgba16f, binding = 0) uniform writeonly image3D M;
 layout(rgba16f, binding = 1) uniform writeonly image3D V;
@@ -9,7 +9,7 @@ layout(binding = 3) uniform sampler3D S2;
 layout(binding = 0) uniform sampler3D U;
 layout(binding = 1) uniform sampler3D A;
 layout(binding = 2) uniform sampler3D S;
-// A cell of the parent with the slope that keeps its total.
+// A cell of the parent with a slope: at d from its middle.
 vec4 split(sampler3D t, int b, ivec3 q, vec3 d) {
     vec4 o = texelFetch(t, tex(b, q), 0), m = o;
     for (int a = 0; a < 3; a++) {
@@ -18,17 +18,30 @@ vec4 split(sampler3D t, int b, ivec3 q, vec3 d) {
     }
     return m;
 }
+int bi = 0;
+// Air of a cell that the parent cell's matter may go into: an even byte is a room apart from it.
+float air(ivec3 c) { float w = texelFetch(A, tex(bi, c), 0).w; return (int(w * 255. + .5) & 1) == 1 ? w : 0.; }
+// The share of the cell in its parent cell's matter, times their number, and where the middle of all that air is. The shares follow the air of these very cells, never the
+// parent's: it may know other ground (read at another time, or only guessed here), and by its air matter was made or lost at every birth. Where none has air
+// the filled ones hold it until fill() moves it to the nearest open cell.
+float share(ivec3 c, vec3 mid, out vec3 at) {
+    ivec3 n = ivec3(RAT[br[bi].org.w] + .5), k = ivec3(floor(vec3(c) / vec3(n))) * n; float own = air(c), sum = 0., shut = 0., all_ = 0., many = 0.; at = vec3(0);
+    for (int z = 0; z < n.z; z++) for (int y = 0; y < n.y; y++) for (int x = 0; x < n.x; x++) {
+        ivec3 i = k + ivec3(x, y, z); if (any(lessThan(i, ivec3(-1))) || any(greaterThan(i, ivec3(16)))) continue;      // of the apron what is there
+        many += 1.; float w = air(i); sum += w; at += w * ((vec3(x, y, z) + .5) / vec3(n) - .5);
+        float any_ = texelFetch(A, tex(bi, i), 0).w; all_ += any_; if (any_ <= 0.) shut += 1.;
+    }
+    if (sum > 0.) { at /= sum; return own * many / sum; }
+    at = mid; float w = texelFetch(A, tex(bi, c), 0).w; return shut > 0. ? (w <= 0. ? many / shut : 0.) : w * many / all_;
+}
 vec4 lin(sampler3D t, int b, vec3 p) { return textureLod(t, (vec3(br[b].base.xyz) + 1. + p) / SZ, 0.); }
 void main() {
-    int g = int(gl_WorkGroupID.x), bi = list[OFS + g / 27]; g %= 27;
+    int g = int(gl_WorkGroupID.x); bi = list[OFS + g / 27]; g %= 27;
     ivec3 c = ivec3(gl_LocalInvocationID) + 6 * ivec3(g % 3, (g / 3) % 3, g / 9) - 1; vec4 a4 = texelFetch(A, tex(bi, c), 0), m = vec4(0), m2 = vec4(0), u = vec4(0);
     int b = br[bi].par;
-    // an even byte: a room apart from the parent cell's air, so its matter is not here
-    if (b >= 0 && a4.w > 0. && (int(a4.w * 255. + .5) & 1) == 1) {
-        vec3 p = upf(bi, vec3(c) + .5); ivec3 q = ivec3(floor(p)); vec3 d = p - vec3(q) - .5; int b0 = b;
-        q = clamp(q, 0, 15);
-        m = split(S, b, q, d); m2 = split(S2, b, q, d);
-        float w = texelFetch(A, tex(b, q), 0).w; w = a4.w / max(w, .05); m *= w; m2 *= w;
+    if (b >= 0) {
+        vec3 p = upf(bi, vec3(c) + .5), at; ivec3 q = ivec3(floor(p)); vec3 d = p - vec3(q) - .5; float w = share(c, d, at); q = clamp(q, 0, 15);
+        if (w > 0.) { m = split(S, b, q, d - at) * w; m2 = split(S2, b, q, d - at) * w; }
     }
     for (int a = 0; a < 3; a++) {
         if (a4[a] <= 0.) continue;
