@@ -34,7 +34,7 @@ uniform float FIRE;                                             // their light a
 #endif
 uniform vec3 FOG;                                               // the world's fog where it is thick: start, end (0: none), 1 for an upright drum
 #ifdef FLAMES
-layout(binding = 12) uniform sampler2D FLAMEAT;                 // flames in the frame: distance times cover, cover
+layout(rg16f, binding = 3) uniform readonly image2D FLAMEAT;    // flames in the frame: distance times cover, cover; the game knows no texture unit past the eleventh
 layout(rgba16f, binding = 2) uniform writeonly image2D OF;      // of the matter this ray saw, what stands before the flame: share of its depth, of its light; the flame's distance; how much matter there was
 #endif
 uniform vec4 AIR, AIRC;                                         // air: haze, clean, weather 1/m, 1/height of haze; its light
@@ -111,7 +111,7 @@ void main() {
 #endif
     float t = 0., T = 1., ct = dot(d, SUN), md = 0., carry = j, fine = .5; vec3 C = vec3(0);
 #ifdef FLAMES
-    float flame = 0., Tb = 1.; vec3 Cb = vec3(0); { vec2 f = texelFetch(FLAMEAT, clamp(ivec2(uv * vec2(full)), ivec2(0), full - 1), 0).rg; if (f.g > .004) flame = f.r / f.g; }
+    float flame = 0., Tb = 1.; vec3 Cb = vec3(0); { vec2 f = imageLoad(FLAMEAT, clamp(ivec2(uv * vec2(full)), ivec2(0), full - 1)).rg; if (f.g > .004) flame = f.r / f.g; }
 #endif
     float hidden = 1.; if (FOG.z > .5) hidden = max(length(d.xz), abs(d.y));
     vec4 ph; { float g = .62; for (int o = 0; o < 4; o++) { ph[o] = mix((1. - g * g) / pow(1. + g * g - 2. * g * ct, 1.5), .91 / pow(1.09 + .6 * ct, 1.5), .4) * .25; g *= .5; } }
