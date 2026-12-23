@@ -1,0 +1,11 @@
+#version 430
+layout(local_size_x=8,local_size_y=8,local_size_z=8) in;
+uniform ivec3 N; uniform float dt, t, h; uniform vec3 org;
+layout(binding=0) uniform sampler3D V;   // velocity m/s, pressure memory
+layout(binding=1) uniform sampler3D S;   // reaction 1..0, heat, soot
+layout(binding=2) uniform sampler3D B;   // solid 1/0, burning 0..1 of the solid
+layout(binding=3) uniform sampler3D X;   // spare
+layout(binding=4) uniform sampler3D NO;  // noise
+float solid(ivec3 c){ if(c.y<0) return 1.; if(any(lessThan(c,ivec3(0)))||any(greaterThanEqual(c,N))) return 0.; return texelFetch(B,c,0).r; }
+vec4 at(sampler3D s, ivec3 c){ return texelFetch(s,clamp(c,ivec3(0),N-1),0); }
+const ivec3 D[6]=ivec3[6](ivec3(1,0,0),ivec3(-1,0,0),ivec3(0,1,0),ivec3(0,-1,0),ivec3(0,0,1),ivec3(0,0,-1));

@@ -196,15 +196,19 @@ public final class MatterPicture {
     void anew() { turn = -1; }
 
     /**
-     * Short lives of the detail for which the slow coordinate is kept when the fastest gas goes at {@code speed} m/s: a jet of 30 m/s in a
-     * street pulls even that one into hair within its 1.6 s. At a drone's 15 m/s and in calm it is kept whole, so clouds that only rise
-     * keep their face (presentation). It begins again while neither phase shows it, however short it is.
+     * Short lives of the detail for which the slow coordinate is kept when the fastest gas goes at {@code speed} m/s in a cloud whose matter is
+     * {@code size} m high in the mean: what pulls lumps into hair is how fast the flow deforms them, speed over size. A jet of 30 m/s in a
+     * street does it within one life, a near burst of 16 m/s and 9 m too, of 17 m/s and 13 m in two (combed lobes after 1 s, rows of scales after 2); a cloud that only rises
+     * keeps its face (presentation). It begins again while neither phase shows it, however short it is.
      */
-    static int kept(double speed) { return speed < 17 ? 4 : speed < 25 ? 2 : 1; }
+    static int kept(double speed, double size) {
+        double rate = size > 0 ? speed / Math.max(size, 5) : 0;       // mist alone has no such height
+        return speed >= 25 || rate > 1.4 ? 1 : speed >= 17 || rate > .8 ? 2 : 4;
+    }
 
     /** Moves what the gas carries for the picture; called by the engine at the end of a step. */
     void carry(float dt, Waves waves) {
-        e.air(coords, dt); coords.i("BIRTH", 0); coords.i("BYBRICK", e.byBrick()); coords.f("CALM", calm); GL20C.glUniform2f(coords.at("LIFE"), e.time / PHASE, dt / PHASE); coords.f("KEPT", kept(e.topSpeed)); waves.use(coords, e.time, e.time + dt); MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(3, e.m); MatterGl.read(4, e.n);
+        e.air(coords, dt); coords.i("BIRTH", 0); coords.i("BYBRICK", e.byBrick()); coords.f("CALM", calm); GL20C.glUniform2f(coords.at("LIFE"), e.time / PHASE, dt / PHASE); coords.f("KEPT", kept(e.topSpeed, e.height)); waves.use(coords, e.time, e.time + dt); MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(3, e.m); MatterGl.read(4, e.n);
         bind(next); nodes(coords, e.total);
         for (int k = 0; k < 3; k++) { int t = carried[k]; carried[k] = next[k]; next[k] = t; }
     }
@@ -228,6 +232,18 @@ public final class MatterPicture {
         coords.use(); coords.i("BIRTH", 1); bind(carried); nodes(coords, n);
     }
 
+    private List<Ball> fires = List.of();
+
+    /** Light of the fires at a place, share of white, by the law that lights the matter ({@code light.csh}) but through clear air. */
+    static float fire(List<Ball> fires, double x, double y, double z) {
+        double sum = 0;
+        for (Ball b : fires) {
+            double dx = b.x - x, dy = b.y - y, dz = b.z - z, u = Math.min(b.radius / Math.max(Math.sqrt(dx * dx + dy * dy + dz * dz), 1e-3), 1);
+            sum += Math.max(b.r, Math.max(b.g, b.b)) * .5 * (1 - Math.sqrt(1 - u * u));
+        }
+        return (float) sum;
+    }
+
     /**
      * Light for every view, after the frame's last step or when the sun or a light changed.
      *
@@ -238,7 +254,7 @@ public final class MatterPicture {
         sun[0] = sunX; sun[1] = sunY; sun[2] = sunZ;
         if (e.total == 0) { turn = -1; return; }
         MatterGl.mark(null);
-        int n = ballCount = Math.min(lights.size(), 64); ByteBuffer b = e.stream.room(16 + n * 32); b.putInt(n).putInt(0).putInt(0).putInt(0);
+        fires = List.copyOf(lights); int n = ballCount = Math.min(lights.size(), 64); ByteBuffer b = e.stream.room(16 + n * 32); b.putInt(n).putInt(0).putInt(0).putInt(0);
         for (Ball l : lights.subList(0, n)) for (float f : new float[]{l.x, l.y, l.z, l.radius, l.r, l.g, l.b, 0}) b.putFloat(f);
         e.stream.to(balls, 0, 0, 16 + n * 32);
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, seen);
@@ -277,8 +293,22 @@ public final class MatterPicture {
 
     private void pages(MatterGl.Program q) { GL30C.glUniform3iv(q.at("PLO"), e.low); MatterGl.read(4, e.page); }
 
+    /** Engine time at which the square was last as large as the matter asks, give or take a step. */
+    private float filled;
+
+    /** Half the width of the square: it grows a step a frame, and shrinks a step once it was too large for a second, so that the shadow's edge does not jump. */
+    private float held(float was, float asked) {
+        if (was <= 0 || asked > was * .8f || filled > e.time) filled = e.time;
+        if (was <= 0) return asked;
+        float step = (float) Math.pow(2, .25);
+        if (asked > was * 1.01f) return Math.min(was * step, asked);
+        if (e.time - filled < 1) return was;
+        filled = e.time - .8f; return was / step;
+    }
+
     /** The matter as a square across the sun sees it, round the bricks that hold it. */
     private void shadow() {
+        float was = at[3];
         double[] lo = {1e9, 1e9, 1e9}, hi = {-1e9, -1e9, -1e9};
         for (int i = 0; i < 3; i++) { box0[i] = 1e9f; box1[i] = -1e9f; }
         for (Brick b : e.grid.at) {
@@ -286,14 +316,14 @@ public final class MatterPicture {
             double s = MatterGrid.ACROSS[b.level] * 16, t = MatterGrid.UP[b.level] * 16;
             double[] x = {b.x * s, b.y * t, b.z * s, s, t, s};
             for (int i = 0; i < 3; i++) { box0[i] = (float) Math.min(box0[i], x[i]); box1[i] = (float) Math.max(box1[i], x[i] + x[i + 3]); }
-            if (b.idle > 0 || b.level > 5) continue;
+            if (!b.shades && b.smooth > -20 || b.level > 5) continue;       // not the empty bricks beside matter: they come and go, and one wide one would make the whole square coarse
             for (int i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], x[i]); hi[i] = Math.max(hi[i], x[i] + x[i + 3]); }
         }
         at[3] = 0;
         if (hi[0] < lo[0]) return;
         double r = 0; for (int i = 0; i < 3; i++) { at[i] = (float) ((lo[i] + hi[i]) / 2); r += (hi[i] - lo[i]) * (hi[i] - lo[i]) / 4; }
         // a texel keeps its place in the world while the square grows by steps
-        at[3] = (float) Math.pow(2, Math.ceil(Math.log(Math.sqrt(r)) / Math.log(2) * 4) / 4);
+        at[3] = held(was, (float) Math.pow(2, Math.ceil(Math.log(Math.sqrt(r)) / Math.log(2) * 4) / 4));
         float k = (float) Math.sqrt(1 - sun[1] * sun[1]); if (k < 1e-3f) { su[0] = 1; su[1] = su[2] = 0; } else { su[0] = sun[2] / k; su[1] = 0; su[2] = -sun[0] / k; }
         sv[0] = sun[1] * su[2] - sun[2] * su[1]; sv[1] = sun[2] * su[0] - sun[0] * su[2]; sv[2] = sun[0] * su[1] - sun[1] * su[0];
         float step = 2 * at[3] / SHADOW;
@@ -358,7 +388,7 @@ public final class MatterPicture {
             if (v.before != null) GL20C.glUniformMatrix4fv(q.at("PREV"), false, v.before);
             q.f4("PIX", w, h, v.pixel * (f ? 2 : 1), v.frame); int n = v.frame / sparse % 16 + 1;
             boolean still = f || keep <= 1; q.f4("JIT", still ? 0 : halton(n, 2), still ? 0 : halton(n, 3), v.seconds, 0);
-            GL20C.glUniform1fv(q.at("AGE"), age); q.i("LIGHTS", ballCount); GL20C.glUniform3fv(q.at("BOX0"), box0); GL20C.glUniform3fv(q.at("BOX1"), box1); GL20C.glUniform3fv(q.at("SUN"), sun); GL20C.glUniform3fv(q.at("SUNC"), v.sunLight); GL20C.glUniform3fv(q.at("SKYC"), v.skyLight);
+            GL20C.glUniform1fv(q.at("AGE"), age); q.i("LIGHTS", ballCount); q.f("FIRE", fire(fires, v.eyeX, v.eyeY, v.eyeZ)); GL20C.glUniform3fv(q.at("BOX0"), box0); GL20C.glUniform3fv(q.at("BOX1"), box1); GL20C.glUniform3fv(q.at("SUN"), sun); GL20C.glUniform3fv(q.at("SUNC"), v.sunLight); GL20C.glUniform3fv(q.at("SKYC"), v.skyLight);
             GL20C.glUniform4fv(q.at("AIR"), v.air); q.f4("AIRC", v.airLight[0], v.airLight[1], v.airLight[2], 0); q.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
             tex(0, distance); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(3, lit); MatterGl.read(5, carried[0]); MatterGl.read(6, carried[1]); MatterGl.read(7, noise); MatterGl.read(8, glow); MatterGl.read(9, flow);
             q.f("DETAIL", detail); GL20C.glUniform2f(q.at("LIFE"), e.time / PHASE, 0);

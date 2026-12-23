@@ -26,6 +26,12 @@ public final class Cell {
     Cell[] near;
     int[] way;
     double look;
+    /** Under a roof on all its open sides: no wind lays its flames over. */
+    boolean still;
+    /** Dampness of the place, for what grows. */
+    double damp;
+    /** {@link #looks} as last told. */
+    int shown;
 
     Cell(int x, int y, int z, Stuff stuff, boolean alive) {
         this.x = x;
@@ -101,6 +107,13 @@ public final class Cell {
     /** 0..1: how its char glows. */
     public double ember() {
         return ember;
+    }
+
+    /** All that is seen of it, in few steps so that it is told seldom: charred 0..4, soot 0..3, ember 0..2, flames 0..3 ({@link Looks}). 0: nothing. */
+    public int looks() {
+        double glow = ember * charred;
+        int flames = stage != Stage.BURNS ? 0 : flames() < .45 ? 1 : flames() < .8 ? 2 : 3;
+        return Looks.of((int) Math.round(charred * 4), (int) Math.round(soot * 3), glow > .75 ? 2 : glow > .3 ? 1 : 0, flames);
     }
 
     /** Nothing happens to it by itself any more: only its look is worth keeping until new heat or water comes. */

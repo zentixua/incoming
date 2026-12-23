@@ -11,20 +11,19 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** The fireball melting into the engine's smoke ({@code fx.fsh}, {@code ballCover}): its own soot goes before its fire. */
+/** The fireball melting into the engine's smoke ({@code fx.fsh}, {@code ballSoot}): its own soot is lit as the sky begins to show through it. */
 class BallCoverGlslTest {
-    private static double cover(double a, double light, double share) throws IOException {
+    private static double soot(double a, double light, double share) throws IOException {
         String text = Files.readString(Path.of("src/main/resources/assets/incoming/shaders/core/fx.fsh")).replaceAll("//[^\n]*", "");
-        return share * GlslFunction.parse(text, "ballCover").call(Map.of("a", a, "light", light, "share", share));
+        return GlslFunction.parse(text, "ballSoot").call(Map.of("a", a, "light", light, "share", share));
     }
 
     @Test
-    void sootGoesBeforeFire() throws IOException {
-        assertEquals(1, cover(1, 0.1, 1), 1e-9);            // the burning ball is whole
-        // a third of the way out dark soot is a faint film; what glows keeps its cover
-        assertTrue(cover(1, 0.05, 1 / 3.) < 0.13);
-        assertEquals(1 / 3., cover(1, 1, 1 / 3.), 1e-9);
-        assertTrue(cover(0.4, 0.6, 0.5) <= 0.2 + 1e-9);     // never more than the frame has
+    void onlySootOfAMeltingBallIsLit() throws IOException {
+        assertEquals(0, soot(1, 0.1, 1), 1e-9);             // the burning ball stays as its frame is
+        assertEquals(0, soot(1, 1, 0.3), 1e-9);             // so does what glows itself
+        assertEquals(0, soot(0, 0, 0.3), 1e-9);             // nothing is lit where nothing is
+        assertTrue(soot(1, 0.05, 0.3) > soot(1, 0.05, 0.6) && soot(1, 0.05, 0.6) > 0.3);
     }
 
     /** The share melted reaches the shader in the ball's vertices (Look.x) and no other quad's. */

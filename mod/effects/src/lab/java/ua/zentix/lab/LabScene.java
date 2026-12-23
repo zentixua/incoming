@@ -1,6 +1,5 @@
 package ua.zentix.lab;
 
-import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -28,8 +27,8 @@ public interface LabScene {
         return 8;
     }
 
-    Map<String, LabScene> ALL = and(Map.of("deep", new DeepCharge(2400, 10)), Map.of("flats", KnockedOut.CORNER, "cut", KnockedOut.CUT, "cottage", KnockedOut.COTTAGE, "blast", BlastScene.FIELD, "blast-house", BlastScene.HOUSE, "blast-inside", BlastScene.INSIDE,
-            "blast-pond", BlastScene.POND, "blast-pool", BlastScene.POOL, "example", new LabScene() {
+    Map<String, LabScene> ALL = Map.ofEntries(Map.entry("deep", new DeepCharge(2400, 10)), Map.entry("flats", KnockedOut.CORNER), Map.entry("cut", KnockedOut.CUT), Map.entry("cottage", KnockedOut.COTTAGE), Map.entry("blast", BlastScene.FIELD), Map.entry("blast-house", BlastScene.HOUSE), Map.entry("blast-inside", BlastScene.INSIDE),
+            Map.entry("blast-pond", BlastScene.POND), Map.entry("blast-pool", BlastScene.POOL), Map.entry("example", new LabScene() {
         @Override
         public void build(ServerLevel level, BlockPos at) {
             for (int x = -3; x <= 7; x++) for (int y = 0; y < 5; y++)
@@ -40,17 +39,10 @@ public interface LabScene {
         public void start(ServerLevel level, BlockPos at) {
             Example.pop(level, Vec3.atLowerCornerOf(at).add(2, 1, -.5), 1);
         }
-    }, "lamps", new LabScene() { // client/LampCheck
+    }), Map.entry("lamps", new LabScene() { // client/LampCheck
         @Override public void build(ServerLevel level, BlockPos at) {}
         @Override public void start(ServerLevel level, BlockPos at) {}
         @Override public Vec3 eye() { return new Vec3(14, 9, -12); }
         @Override public Vec3 target() { return new Vec3(14, 0, 3); }
-    }));
-
-    /** {@link Map#of} takes ten. */
-    private static Map<String, LabScene> and(Map<String, LabScene> a, Map<String, LabScene> b) {
-        Map<String, LabScene> all = new HashMap<>(a);
-        all.putAll(b);
-        return Map.copyOf(all);
-    }
+    }), Map.entry("fire", new FireScene()));
 }
