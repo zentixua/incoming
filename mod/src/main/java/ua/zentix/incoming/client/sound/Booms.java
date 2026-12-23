@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.sound;
 
+import ua.zentix.base.api.sound.Outdoor;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.client.flight.FlightTrack;
 import ua.zentix.incoming.nuclear.model.BlastModel;

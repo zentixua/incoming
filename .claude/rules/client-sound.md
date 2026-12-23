@@ -8,8 +8,8 @@ paths:
 
 # Sound engine
 
-Sound laws, mix, channels and OpenAL. In the libraries: the way to the ear (`base/api/sound`: `Propagation`, `Air`, `Spectrum`) and what one client has once
-(`scene/sound`: `Ear`, the only holder of `Mix`, `BlastVoices`, `Rumble`; `Loudness`, `Envelopes`, `SoundFilters`…). Here: engines and other
+Sound laws and OpenAL. Explosions, the mix, its voices and channels: `client-sound-blast.md`. In the libraries: the way to the ear (`base/api/sound`: `Propagation`, `Outdoor`, `Air`, `Spectrum`; `BlastPulse`, the wave at the ear; `Exposure`, its dose) and what one client has once
+(`scene/sound`: `Ear`, the only holder of `Mix`, `BlastVoices`, `Rumble`; `Loudness`, `Envelopes`, `SoundFilters`, terrain echo `BlastEchoes`, own sources `OwnSources`…), and how an explosion sounds (`blast/client`: `BlastSound`, `BlastMix`), the same for a strike and for TNT. Here: engines and other
 sources (`sound/`, `client/sound/`). Every blast of any part or mod enters through `Ear` (parts: `Scene.sound`), or its share of the ceiling is wrong; `ClientSounds.init` says which channels it holds outside the mix, which recordings it mixes (one the mix does not know counts as full for 30 s), its rumble (Sound Physics' rates go by sound id) and its law of hearing
 (times the scene's own, from `Scene.ear`). Files and `build_sounds.py`: `client-sound-assets.md`.
 
@@ -63,69 +63,6 @@ sources (`sound/`, `client/sound/`). Every blast of any part or mod enters throu
   log distance rings (within 0.5 dB of the exact sum, `FireRoarTest`) and follows the modelled storm (`FireStorm.map`,
   the pall's flame) and real local fire, not the server's fire count.
 
-## Explosions
-- One front at every range: near (`BlastEffects.Timeline`), far (`FarBlasts`) and echo (`BlastSounds.echoes`) wait for
-  `FarBlasts.arrivalTicks` (`ChemicalFront`) from the explosion point, not d/343 from 1.5 m up (the 640 m edge lagged
-  18–130 ms). A roll evicted past `FarBlasts.CAP` waits in `FarBlasts.SOUNDS`. Bomb events use one voice per range:
-  within 640 m the near model (`Timeline` waits `SOUND_WAIT` regardless of visual life, so ground entry and collapse
-  are not cut and a listener leaving the edge still hears one voice); beyond, the event cloud's roll
-  (`FarBlasts.Event.voice`: entry/collapse as an underground thud from a share of impact energy, `BlastEffects.thud`;
-  gas vent by its charge). `BombSoundWaitTest`.
-- Mix (`Mix`): game volume is half the decibels of total ear level; the ceiling applies to the sum. Mix weight grows
-  above 1 psi up to eardrum-rupture onset, 5 psi (`BlastMix.loudness`, `TOP_PA`; layer and bomb-sound volumes may exceed 1 before the factor): capped at 1 psi a Grad hit at 13 m
-  sounded like one at 50 m (`MixTest.nearerArrivalStandsOutOfABarrage`); uncapped, a point-blank B-2 pushes all else
-  ~40 dB down. Blasts keep this half-pressure-decibel law (`BlastMix`, `Outdoor`): at 1 psi as loud as vanilla TNT at
-  10–30 m. Perspectives of one recording add by amplitude; separate recordings (`Mix.Kind.APART`/`OWN`) by power.
-- One shared window gain L = min(1, 1/H), H = (Σ h_b²)^½, h_b a blast's peak held until its recordings fall under
-  `Mix.FLOOR` (the strike law's background; not the loudest variant's length: `theChosenVariantEndsTheHold`); share
-  Q_b = L·p_b²/(Σp²)^½, factor k_b² = L·p_b/(Σp²)^½ (`Mix.Blast.factor`). A hold to the recording's end keeps later
-  blasts down behind a quiet tail (`aQuietTailHoldsNothing`); a fixed hold pumps a rumble back
-  (`aLoneTailIsNeverLifted`); a per-blast gain cannot keep both lone decay and no-raise. Tests: `aBlastAloneFollowsItsDecay`,
-  `aLaterBlastNeverRaisesAnEarlierOne`, `nearStaysOverAHundredFar`. L rises at `Mix.RELEASE` (= `Ducking.RELEASE`)
-  from where it is (`staggeredEndsKeepTheReleaseGoing`); with nothing playing it returns at once. Presentation (HDR
-  audio, Wwise, Frostbite), masking by loudness only.
-- Perspectives and bomb sounds are ticking `MixedShot` (volume each tick, self-removing); ear hit and own
-  echoes use `OwnSources.play(…, blast::factor)`. Echoes are delayed layers of their blast (`BlastEchoes.bus`); EFX reverb
-  is outside the mix. The mix starts at actual sound start (`Mix.Blast.late`, `OwnSources.Anchor`). Current level follows
-  the envelope (`Envelope.of`: loudest 400 ms window containing the tick; `Envelopes` max over variants, read on
-  reload), an upper estimate. The nuke has no mix. `MixTest.gradSalvoStaysUnderTheCeiling`: peaks pass full scale only
-  on the hit tick (near and chest hits start at the first sample); OpenAL Soft's limiter, enabled automatically on integer output,
-  catches them.
-- Channels (`BlastVoices`, like motor `VoiceBudget`): without a ceiling the engine silently refuses (`SoundEngine.play`
-  logs "Failed to create new sound handle" only in dev), losing near sounds in a raid. OpenAL Soft: 255 mono, 247 static
-  (`Library.init`); our `OwnSources.MAX` use the same 256, leaving 236 (`BlastVoices.reach`, `Ear.deviceSources`
-  on engine load: the engine-constructor event has no context). `BlastVoices.cap` = 236 minus motors, rumble, fire, nuke, world (est.), yield reserve. Crater ejecta
-  falls are one-shot blasts in this budget (`BlastSounds.oneShot`), not world sounds.
-- A channel is held while `ChannelAccess.ChannelHandle.isStopped` is false (`Sound.held`): `stop()` sets a flag, the
-  engine frees the channel next tick in a later sound-thread task, and `instanceToChannel` keeps entries up to 20 ticks:
-  count free channels by `isStopped`, not map size. Eviction frees nothing at once.
-- Admission (`admit`): enough engine channels free now; with yielding voices not yet returned, within `cap + HEADROOM`;
-  yielding quieter voices restores both our ceiling and the world reserve `SPARE`; a newcomer quieter than all keeps
-  `GROUP` free for the loudest. Otherwise it joins rumble at the same power. `BlastVoices.reserve` (once a tick): when
-  free channels plus returning ones fall under `SPARE + GROUP`, the quietest yield early, only those a blast as loud as
-  the loudest would evict (attacks, the first 400 ms, yield only to twice the loudness; ended recordings first), never
-  the loudest (it yielded to its own reserve mid-attack). Channel virtualization, not masking. Tests:
-  `BlastVoicesTest.reserveNeverYieldsTheLoudestNorAProtectedAttack`, `theReserveBelongsToTheLoudest`,
-  `stressSceneOf300KeepsTheNearVoice`. `SCENARIO blast-sound` reports `voices`.
-- Rumble (`Rumble`): voiceless blasts sum by power into 4 `blast.rumble` loops (cos²/sin² between neighbours); a member is
-  k_b² × the blast's engine-voice energy (`Mix.Blast.voiced`, without own sources) by the playing variant's profile (`Envelope.energy`, last
-  400 ms; the ceiling envelope rose before impact), × obstruction, minus f² × still-fading voices (`Member.power`);
-  engine-refused sounds join in full at once. Voices and loops share the sound engine's tick (`SoundEngine.tickCount`):
-  loops compute in `Ear.RumbleLoop`, before `ClientTickEvent.Post` (on client tick, a handover lagged a tick).
-  A yielding voice stays full one tick (`Rumble.voice`); a new loop starts at power after fading (`Rumble.potential`)
-  with its volume primed (`AmbientLoop.prime`); a voiceless member sets channel volume at once (`RumbleLoop.now`).
-  `MixedShotTest.minecraftTickOrderKeepsTheHandoverPower`, `BlastVoicesTest.raidStaysUnderTheCeilingAndTheNearKeepsItsVoice`.
-- Rumble never reenters the mix. Pitch is members' power-weighted mean; highs from actual contributions, not `potential`
-  (no members yet: incoming members' timbre). Quarters play while they have audible members (`Rumble.plays`), no
-  loop-file or per-loop threshold (a sound between two loops splits in half); a loop idle `Rumble.HOLD` is released.
-- Quarter variants come from the sound seed (`Quarters.seed`; Minecraft picks a variant by the first weighted
-  `nextInt`). Scatter seeds over `long`: `LegacyRandomSource`'s first values for small seeds are nearly equal; seeds
-  0–4095 give neither 0 nor 1 from `nextInt(4)`, so a small-seed search silently returns the fallback and loops share a
-  file.
-- Terrain echo is never copies of one seed on a delay grid (10 ms = a 100 Hz comb): a face returns smooth noise
-  over its arrival spread (`TerrainEcho.Reflection.spread`), sample-accurate delays, FFT convolution (`EchoMix`); comb
-  measure `EchoMixTest.comb` (autocorrelation at 2–50 ms, threshold 0.1).
-
 ## Crater fire
 - `CraterFire`: a continuous fire recording at native speed; level from `Sources.poolFlame` (`POOL_FLAME_EFFICIENCY`,
   gas-flare (est.) proxy, source in its comment; the city storm keeps `FLAME_EFFICIENCY`) and ISO 9613; duration and
@@ -159,7 +96,7 @@ sources (`sound/`, `client/sound/`). Every blast of any part or mod enters throu
   so SPR's model would make distant hits near. Our direct filter (`Muffled`) replaces SPR's (`SoundFilters.direct`,
   `SoundFiltersTest`); `AL_AIR_ABSORPTION_FACTOR`, which SPR sets on every sound, resets to 0 (`ownPath`), else highs are
   cut twice; `update_moving_sounds` reapplies SPR every few ticks, and `SoundFilters.loops` in `ClientTickEvent.Post`
-  restores ours (`SoundFilters.OWN`). Rate 0 for every `incoming:` sound in its `sound_rates.properties` (README; no `*`)
+  restores ours (`SoundFilters.OWN`). Rate 0 for every `incoming:` and `zentix_effects:` sound in its `sound_rates.properties` (README; no `*`)
   removes its reflections over our echo. Other sounds stay SPR's: our deafness/pall multiplies its filter
   (`SoundFilters.Spr`: a source has one direct filter and the pall muffles for minutes), read from `SoundPhysics.directFilter0` by reflection at `PlaySoundSourceEvent` (same task as
   `play()`); other loops keep its start filter (`SPR_AT_START`).

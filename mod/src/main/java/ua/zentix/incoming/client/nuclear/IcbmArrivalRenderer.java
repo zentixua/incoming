@@ -7,7 +7,7 @@ import ua.zentix.incoming.client.far.FarView;
 import ua.zentix.scene.light.Sight;
 import ua.zentix.incoming.client.fx.ClientAir;
 import ua.zentix.incoming.nuclear.IcbmArrival;
-import ua.zentix.incoming.nuclear.model.BlackBody;
+import ua.zentix.base.api.BlackBody;
 import ua.zentix.incoming.nuclear.model.ReentryGlow;
 import ua.zentix.incoming.strike.WeaponSpec;
 

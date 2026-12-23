@@ -13,7 +13,6 @@ import ua.zentix.incoming.client.matter.source.Fires;
 import ua.zentix.incoming.client.matter.source.Ground;
 import ua.zentix.matter.source.MatterSource;
 import ua.zentix.matter.source.Shape;
-import ua.zentix.incoming.client.matter.source.WaterBurst;
 import ua.zentix.incoming.nuclear.model.FuelPool;
 import ua.zentix.incoming.warhead.BuriedBlast;
 
@@ -248,7 +247,7 @@ final class LabScenes {
             case "shahed" -> Burst.of(new Charge(50, tnt, FuelPool.Fuel.PETROL, 30), g, 0, 49, -86, 0, 12);
             case "missile" -> Burst.of(new Charge(150, rdx, FuelPool.Fuel.JP10, 275), g, 0, 177, -177, 0, 13);
             case "buster" -> Buried.of(new BuriedBlast(2423, g == Ground.STONE ? 6 : 10), tnt, g, Math.PI * .16, 14);
-            case "water" -> WaterBurst.of(new Charge(150, rdx, FuelPool.Fuel.JP10, 275), 0, 20, 177, 0, 15);
+            case "water" -> Burst.inWater(new Charge(150, rdx, FuelPool.Fuel.JP10, 275), 0, 20, 177, 0, false, 15);
             case "collapse" -> Collapse.of(g, 400, 8, 9, 16);
             case "vent" -> Buried.vented(new BuriedBlast(2423, 40), tnt, g, Math.PI * .16, 17);
             case "entry" -> Burst.thrown(g, ua.zentix.incoming.warhead.BunkerImpact.entryVolume(.8), 1.6, 18);

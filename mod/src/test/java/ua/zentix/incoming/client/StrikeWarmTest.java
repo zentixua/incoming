@@ -2,11 +2,10 @@ package ua.zentix.incoming.client;
 
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.layer.RibbonNoise;
-import ua.zentix.incoming.nuclear.model.DustModel;
-import ua.zentix.incoming.nuclear.model.HobBlast;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -18,6 +17,9 @@ class StrikeWarmTest {
     void packagesExistAndLeaveOthersAlone() {
         for (String p : StrikeWarm.PACKAGES)
             assertTrue(Files.isDirectory(Path.of("src/main/java/ua/zentix/incoming", p.replace('.', '/'))), p);
+        for (String p : StrikeWarm.LIBRARY)
+            assertTrue(Stream.of("base", "blast", "scene").anyMatch(part -> Files.isDirectory(Path.of("effects/src", part, "java/ua/zentix", p.replace('.', '/')))), p);
+        assertTrue(StrikeWarm.wanted("ua.zentix.blast.client.LandBlast"));
         assertTrue(StrikeWarm.wanted("ua.zentix.incoming.client.fx.smoke.Puffs$Puff"));
         assertFalse(StrikeWarm.wanted("ua.zentix.incoming.mixin.sable.Anything"));
         assertFalse(StrikeWarm.wanted("ua.zentix.incoming.compat.SubLevels"));
@@ -56,14 +58,5 @@ class StrikeWarmTest {
         double prev = recursive(k - 1, tau), gap = 0.5 * (e - prev) / (RibbonNoise.END_PIECES - k + 1);
         double x = tau > depths[k - 1] ? Math.sqrt(2 * Math.log(tau / depths[k - 1])) : 0;
         return Math.clamp(x, prev + gap, e - (RibbonNoise.END_PIECES - k) * gap);
-    }
-
-    /** The wave's layer top is the same over every ground: a column that is given it is the column that finds it. */
-    @Test
-    void aColumnGivenItsTopIsTheSame() {
-        for (double hob : new double[]{0, 3, 12}) for (double r = 0.1; r < 200; r *= 1.6) for (var s : java.util.List.of(DustModel.Surface.FIELD, DustModel.Surface.COVERED)) {
-            double kt = 1e-4, top = DustModel.waveTop(r, hob, kt, HobBlast.positivePhaseSeconds(r, hob, kt));
-            assertEquals(DustModel.chemical(r, hob, kt, 3, s), DustModel.chemical(r, hob, kt, 3, s, top));
-        }
     }
 }

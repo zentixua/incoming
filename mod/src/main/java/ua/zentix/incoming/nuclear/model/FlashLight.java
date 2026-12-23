@@ -1,5 +1,6 @@
 package ua.zentix.incoming.nuclear.model;
 
+import ua.zentix.base.api.BlackBody;
 /** Nuclear visible light before camera exposure. No server energy, burn or retinal-injury state. */
 public final class FlashLight {
     /** (est.) Sky glare at unit transmitted pulse, inherited screen calibration; no separate shelter shares. */

@@ -1,5 +1,6 @@
 package ua.zentix.incoming.guidance;
 
+import ua.zentix.base.api.Sightline;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;

@@ -2,7 +2,7 @@ package ua.zentix.incoming.client.fx.plume;
 
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.scene.light.Sight;
-import ua.zentix.incoming.nuclear.model.BlackBody;
+import ua.zentix.base.api.BlackBody;
 import ua.zentix.base.api.StandardAtmosphere;
 
 import java.util.Map;

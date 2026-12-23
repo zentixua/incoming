@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.fx.particle;
 
+import ua.zentix.blast.law.Thermal;
 import ua.zentix.incoming.client.fx.ClientAir;
 import ua.zentix.base.api.Air;
 import ua.zentix.incoming.util.OpenBox;

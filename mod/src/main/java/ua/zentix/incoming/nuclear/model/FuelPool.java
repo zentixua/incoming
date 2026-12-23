@@ -1,7 +1,9 @@
 package ua.zentix.incoming.nuclear.model;
 
+import ua.zentix.blast.law.FuelBall;
+
 /**
- * Fuel remaining in the crater after the fireball ({@link FuelFireball#POOL_SHARE}), burning as a thin layer on soil.
+ * Fuel remaining in the crater after the fireball ({@link FuelBall#POOL_SHARE}), burning as a thin layer on soil.
  * One law for the strike's fuel: on how many blocks and how long it burns.
  * Without Minecraft.
  * <p>
@@ -57,10 +59,10 @@ public record FuelPool(double kg, double radius, double seconds, double watts, F
 
     /**
      * Tank fuel {@code fuel} at impact, {@code fuelKg} kg, with charge {@code chargeKg} kg TNT, on ground: fraction
-     * {@link FuelFireball#POOL_SHARE} remains across the charge crater disk. No fuel or charge — {@link #NONE}.
+     * {@link FuelBall#POOL_SHARE} remains across the charge crater disk. No fuel or charge — {@link #NONE}.
      */
     public static FuelPool of(Fuel fuel, double fuelKg, double chargeKg) {
-        double kg = FuelFireball.POOL_SHARE * Math.max(0, fuelKg);
+        double kg = FuelBall.POOL_SHARE * Math.max(0, fuelKg);
         double radius = CraterModel.chargeRadius(chargeKg, CraterModel.Soil.DRY);
         double burn = THIN_LAYER * fuel.poolBurn * Math.PI * radius * radius;
         if (kg <= 0 || burn <= 0) return NONE;

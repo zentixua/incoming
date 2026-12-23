@@ -1,6 +1,11 @@
 package ua.zentix.incoming.client.far;
 
+import ua.zentix.base.api.SiteAir;
+import ua.zentix.base.api.sound.Outdoor;
+import ua.zentix.base.api.Sightline;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.core.BlockPos;
 import ua.zentix.base.api.Sea;
 import ua.zentix.incoming.client.matter.MatterGame;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -19,9 +24,8 @@ import ua.zentix.incoming.client.fx.smoke.ThinSmoke;
 import ua.zentix.incoming.client.fx.smoke.WaterBlast;
 import ua.zentix.incoming.client.sound.Acoustics;
 import ua.zentix.incoming.client.sound.BlastSounds;
-import ua.zentix.incoming.client.sound.Outdoor;
 import ua.zentix.incoming.net.S2C;
-import ua.zentix.incoming.nuclear.model.BlackBody;
+import ua.zentix.base.api.BlackBody;
 import ua.zentix.incoming.nuclear.model.ChemicalFront;
 import ua.zentix.incoming.nuclear.model.ShockOptics;
 import ua.zentix.incoming.warhead.GroundMaterial;
@@ -132,8 +136,9 @@ public final class FarBlasts {
         final boolean near;
         /**
          * Whose rumble is heard at a distance: usually the explosion itself ({@link #source}); for a cloud without its own charge (a bomb's entry into the ground,
-         * a collapse of the vault) — the share of the impact energy that went into the air, as a dull thud from underground.
+         * a collapse of the vault) — the share of the impact energy that went into the air, as a dull thud from underground; null — it is heard elsewhere.
          */
+        @Nullable
         final BlastSource voice;
         boolean soundPending;
         /**
@@ -146,6 +151,8 @@ public final class FarBlasts {
         long traced;
         /** From the last ray: by how many blocks it is visible above the source; the path difference through the edge. */
         double hidden, path;
+        /** Something is over the burst: a crown, a roof, a mine's rock ({@link #body}). No light of the sky reaches it: nor does its own reach the sky. */
+        boolean covered, shut;
         /** The ball in the drawing is not covered by blocks (share of rays, {@link #clear}): the glare and veil at the eye are not cut by depth. */
         float open = 1;
         /** What the walls round the burst leave its ball, m ({@link #room}); infinite in the open. */
@@ -157,11 +164,11 @@ public final class FarBlasts {
         ChemicalFront front;
 
         Event(ClientLevel level, BlastSource source, CloudModel model, double x, double y, double z, GroundMaterial ground, long seed,
-              boolean near, BlastSource voice, @Nullable Resent resent) {
+              boolean near, @Nullable BlastSource voice, @Nullable Resent resent) {
             this.level = level;
             this.source = source;
             this.voice = voice;
-            this.soundWait = (long) Math.ceil(BlastSounds.range(voice) / Acoustics.SPEED);
+            this.soundWait = voice == null ? 0 : (long) Math.ceil(BlastSounds.range(voice) / Acoustics.SPEED);
             this.model = model;
             this.x = x;
             this.y = y;
@@ -173,7 +180,7 @@ public final class FarBlasts {
             // while its front has not yet reached the ear (FarBlasts.cloud decides)
             this.born = BlastTime.ticks() - (resent == null ? 0 : (int) resent.ticks());
             this.near = near;
-            this.soundPending = !near;
+            this.soundPending = !near && voice != null;
             // Fuel in the crater burns as fire on the server's blocks: its smoke and sound come with it in a packet (BlastEffects.fuelFire)
         }
 
@@ -364,13 +371,33 @@ public final class FarBlasts {
         // a resent strike's rumble plays only if its front is still on the way to the ear (a player out of a portal 2 s
         // after a hit 3 km away hears it at 8.7 s), never one that has passed
         if (resent != null && e.soundPending) e.soundPending = stillHeard(e.soundFront(), e.blastDistanceTo(camera()), resent.ticks());
-        trace(e, FarTerrain.of(level), camera());
-        clear(e, camera(), resent == null ? 0 : (int) resent.ticks());
+        enter(e, resent == null ? 0 : (int) resent.ticks());
+        return model;
+    }
+
+    private static void enter(Event e, int age) {
+        e.covered = covered(FarTerrain.of(e.level), e.x, e.y + LIFT, e.z);
+        e.shut = e.covered && e.level.dimensionType().hasSkyLight() && e.level.getBrightness(LightLayer.SKY, BlockPos.containing(e.x, e.y + LIFT, e.z)) == 0;
+        trace(e, FarTerrain.of(e.level), camera());
+        clear(e, camera(), age);
         admit(EVENTS, e, CAP, old -> {
             old.alive = false;
             if (old.soundPending) SOUNDS.addLast(old);
         });
-        if (model.condensationSeconds() > 0) ThinSmoke.add(new Fog(e));
+        if (e.model.condensationSeconds() > 0) ThinSmoke.add(new Fog(e));
+    }
+
+    /**
+     * The fire of an explosion that is no strike, {@code kg} of TNT {@code high} m over the ground, in the same picture as a strike's: ball, glare, light on the land,
+     * front, fog, rings on water. Its matter and its sound are the library's.
+     */
+    public static CloudModel ordinary(ClientLevel level, Vec3 at, double kg, double high, boolean water, double age, long seed) {
+        BlastSource source = new BlastSource(null, kg, 0, true, false);
+        GroundMaterial ground = water ? GroundMaterial.WATER : GroundMaterial.STONE;
+        CloudModel model = new CloudModel(source, air(level, at), BlastTarget.of(ground, kg, high), high);
+        int ticks = (int) Math.round(20 * age);
+        Event e = new Event(level, source, model, at.x, at.y, at.z, ground, seed, near(at), null, new Resent(ticks, ClientAir.now(), Float.NaN));
+        enter(e, ticks);
         return model;
     }
 
@@ -477,7 +504,7 @@ public final class FarBlasts {
         ClientLevel level = Minecraft.getInstance().level;
         BlastSource source = BlastSource.of(p);
         GroundMaterial mat = GroundMaterial.byId(p.material());
-        if (level == null) return new CloudModel(source, CloudModel.Air.STANDARD, BlastTarget.of(mat, source.chargeKg(), 0), 0);
+        if (level == null) return new CloudModel(source, SiteAir.STANDARD, BlastTarget.of(mat, source.chargeKg(), 0), 0);
         double hob = overSurface(level, p.pos());
         return new CloudModel(source, air(level, p.pos()), target(p, mat, source.chargeKg(), hob), hob);
     }
@@ -486,17 +513,17 @@ public final class FarBlasts {
      * Air at the explosion place: the world's air ({@link ClientAir}) with the wind at the place's ground ({@link ClientAir#site}: a street, crowns,
      * a hill); humidity — the air's own, at the water too ({@link #humidity}); over the water — the field.
      */
-    public static CloudModel.Air air(ClientLevel level, Vec3 pos) {
+    public static SiteAir air(ClientLevel level, Vec3 pos) {
         return air(level, pos, null);
     }
 
     /** Same for a resent strike: the world air of its moment, over the ground before its crater ({@link Resent}). */
-    public static CloudModel.Air air(ClientLevel level, Vec3 pos, @Nullable Resent resent) {
+    public static SiteAir air(ClientLevel level, Vec3 pos, @Nullable Resent resent) {
         net.minecraft.core.BlockPos at = net.minecraft.core.BlockPos.containing(pos);
         boolean water = !level.getFluidState(at).isEmpty() || !level.getFluidState(at.below()).isEmpty();
         ua.zentix.base.api.Air air = resent == null ? ClientAir.now() : resent.air();
         // the place's correction is measured from the surface under the explosion (under a crown — from the ground beneath it): the cloud's heights are measured from the same surface too
-        return CloudModel.Air.of(air, humidity(air),
+        return SiteAir.of(air, humidity(air),
                 water ? ua.zentix.base.api.LocalWind.OPEN : ClientAir.site(pos.x, pos.y - overSurface(level, pos, resent), pos.z, air));
     }
 
@@ -730,7 +757,7 @@ public final class FarBlasts {
     private static void clear(Event e, Vec3 eye, double age) {
         double r = e.ballRadius();
         if (r <= 0) return;
-        if (e.distanceTo(eye) > ua.zentix.scene.view.FxViews.world(Minecraft.getInstance().options.getEffectiveRenderDistance() * 16.0)) {
+        if (e.distanceTo(eye) > blocks()) {
             e.open = 1;
             return;
         }
@@ -774,6 +801,24 @@ public final class FarBlasts {
         out[0] += sx * c + ux * n;
         out[1] += uy * n;
         out[2] += sz * c + uz * n;
+    }
+
+    /** How far the blocks are drawn, m: so far they themselves say what covers a ball. */
+    private static double blocks() {
+        return ua.zentix.scene.view.FxViews.world(Minecraft.getInstance().options.getEffectiveRenderDistance() * 16.0);
+    }
+
+    /** Whether the top of the column at a place is over it. */
+    static boolean covered(Sightline.Heights heights, double x, double y, double z) {
+        return heights.at((int) Math.floor(x), (int) Math.floor(z)) > y + 0.5;
+    }
+
+    /**
+     * The line under which the terrain covers a ball {@code d} m off, over its base. Tops of columns know nothing of what is under them: between two places in one mine
+     * they would stand a mountain. Of a covered burst among drawn blocks these speak alone, by rays ({@link #clear}) and by depth.
+     */
+    static double body(double line, boolean covered, double d, double blocks) {
+        return covered && d <= blocks ? 0 : line;
     }
 
     private static void trace(Event e, Sightline.Heights heights, Vec3 eye) {
@@ -829,8 +874,8 @@ public final class FarBlasts {
             e.glows = age < e.ballTicks();
             // the line below which the explosion point is covered by the terrain — above the base (depth also cuts bodies in the drawing)
             double line = e.hidden > 0 ? LIFT + e.hidden : 0;
-            sky(e, view, out, age, bx, by, bz, d, line);
-            light(e, view, out, lights, age, bx, by, bz, d, line);
+            if (!e.shut) sky(e, view, out, age, bx, by, bz, d, line);
+            light(e, view, out, lights, age, bx, by, bz, d, line, body(line, e.covered, d, blocks()));
         }
     }
 
@@ -859,7 +904,7 @@ public final class FarBlasts {
             if (r > 0) {
                 e.model.emittedLight(t, BB);
                 double held = held(e, r, law, e.model.ballX(t), e.model.ballHeight(t) - LIFT, e.model.ballZ(t), partial), h = LIFT + (e.model.ballHeight(t) - LIFT) * held;
-                if (BB[3] > 0) f.light(bx + e.model.ballX(t) * held, by + h, bz + e.model.ballZ(t) * held, r, BB[0], BB[1], BB[2], air, h);
+                if (BB[3] > 0) f.light(bx + e.model.ballX(t) * held, by + h, bz + e.model.ballZ(t) * held, r, BB[0], BB[1], BB[2], air, h, !e.shut || e.open > 0);
             }
             // the thermal's hot gas — where its smoke is (carried by the wind)
             double cr = e.model.radius(t), ch = e.model.height(t);
@@ -911,7 +956,7 @@ public final class FarBlasts {
      * frames.
      */
     private static void light(Event e, FarView view, FarSprites out, FxLights lights, double age, double bx, double by, double bz, double d,
-                              double line) {
+                              double line, double edge) {
         double t = view.air(d, by);
         double ticks = e.ballTicks();
         if (ticks <= 0 || age >= ticks || t < Sight.THRESHOLD) return;
@@ -937,7 +982,7 @@ public final class FarBlasts {
         bx += e.model.ballX(s) * held;
         bz += e.model.ballZ(s) * held;
         double h = LIFT + (e.ballHeight(age) - LIFT) * held, b = e.brightness(age);
-        double vis = visible(h, r, line), hidden = 1 - vis * e.open;
+        double vis = visible(h, r, edge), hidden = 1 - vis * e.open;
         float[] c = e.colour(age);
         // For a visible body, the source's flux onto particles is the same as onto the world.
         // The fire's brightness limit on the smoke it lights — presentation from the fire frame, without the day/night multiplier body.
@@ -952,7 +997,7 @@ public final class FarBlasts {
         }
         // the ball is covered by a crest or a building: its light is scattered by the air above the edge — a glow where the place would be
         // visible while the ball glows; at any distance, like the glare (up close, behind a house, one flash alone is not enough on screen)
-        if (hidden > 0) halo(view, out, bx, by + Math.max(line, h), bz, HALO_SIZE * r, b * body * hidden, fire, t, c);
+        if (hidden > 0 && !e.shut) halo(view, out, bx, by + Math.max(line, h), bz, HALO_SIZE * r, b * body * hidden, fire, t, c);
     }
 
     /** The brightest body of the frame — for the log: the numbers of {@link Sight#light} of the last drawn one (in {@link #LIGHT}). */
@@ -1089,6 +1134,8 @@ public final class FarBlasts {
 
         private static final class Optics {
             double hidden, path;
+        /** Something is over the burst: a crown, a roof, a mine's rock ({@link #body}). No light of the sky reaches it: nor does its own reach the sky. */
+        boolean covered, shut;
             float open = 1;
             boolean glows = true;
             long traced = -RETRACE;

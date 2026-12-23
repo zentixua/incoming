@@ -1,5 +1,9 @@
 package ua.zentix.incoming.client.fx;
 
+import ua.zentix.scene.sound.BlastEchoes;
+import ua.zentix.blast.client.BlastSound;
+import ua.zentix.scene.sound.Ear;
+import ua.zentix.scene.sound.OwnSources;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import ua.zentix.incoming.client.nuclear.Deafness;
@@ -19,14 +23,12 @@ import ua.zentix.incoming.client.fx.particle.Fx;
 import ua.zentix.incoming.client.fx.smoke.BlastTarget;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.client.fx.smoke.Ejecta;
-import ua.zentix.incoming.client.sound.BlastEchoes;
 import ua.zentix.incoming.client.sound.BlastSounds;
 import ua.zentix.incoming.client.sound.StrikeClatter;
-import ua.zentix.incoming.client.sound.OwnSources;
 import ua.zentix.incoming.defense.InterceptorSpec;
 import ua.zentix.incoming.net.S2C;
 import net.minecraft.world.level.block.state.BlockState;
-import ua.zentix.incoming.nuclear.model.BlackBody;
+import ua.zentix.base.api.BlackBody;
 import ua.zentix.incoming.nuclear.model.ChemicalFront;
 import ua.zentix.incoming.nuclear.model.CraterModel;
 import ua.zentix.incoming.util.Particles;
@@ -173,7 +175,7 @@ public final class BlastEffects {
     /**
      * Sound and shock front: triggers once at the listener (camera) on arrival — sound; at the player's
      * body — hearing effects and body sway ({@link BlastHit}). A conventional blast ({@code source} not null) sounds according to its charge
-     * ({@link BlastSounds#arrive}); its echoes seek slopes as the front travels ({@link BlastEchoes}).
+     * ({@link BlastSound#arrive}); its echoes seek slopes as the front travels ({@link BlastEchoes}).
      */
     abstract static class Timeline implements Effects.Effect {
         final Vec3 pos;
@@ -201,8 +203,8 @@ public final class BlastEffects {
         static final int SOUND_WAIT = 60;
         private boolean arrived, hit, over;
         private long bornTick = Long.MIN_VALUE, lastTick = Long.MIN_VALUE;
-        /** Blast clock used by echoes and the ear impulse to wait for direct sound to start ({@link BlastSounds#clock}). */
-        private final OwnSources.Clock clock = BlastSounds.clock();
+        /** Blast clock used by echoes and the ear impulse to wait for direct sound to start ({@link Ear#clock}). */
+        private final OwnSources.Clock clock = Ear.clock();
 
         Timeline(Vec3 pos, GroundMaterial mat, long seed, @Nullable BlastSource source) {
             this(pos, mat, seed, source, true);
@@ -216,7 +218,7 @@ public final class BlastEffects {
             this.random = RandomSource.create(seed);
             this.source = source;
             // an underground blast sends no wave into the air (gases leave the bore in their own packet): no echoes or body impulse
-            this.echoes = source == null || !heard || source.underground() ? null : BlastSounds.echoes(source, pos, seed, clock);
+            this.echoes = source == null || !heard || source.underground() ? null : BlastSound.echoes(BlastSounds.charge(source), pos, seed, clock);
             this.front = source == null || source.underground() || source.chargeKg() <= 0 ? null : ChemicalFront.cached(source.chargeKg(), source.surface());
         }
 
@@ -274,12 +276,12 @@ public final class BlastEffects {
 
 
         /**
-         * Front at the listener: a conventional blast uses charge-based sound ({@link BlastSounds#arrive}).
+         * Front at the listener: a conventional blast uses charge-based sound ({@link BlastSound#arrive}).
          *
          * @param band front band: 1 — within 17 blocks, 2 — 17..34 …
          */
         void arrive(ClientLevel level, int band) {
-            if (source != null) BlastSounds.arrive(source, pos, seed, clock, echoes);
+            if (source != null) BlastSound.arrive(BlastSounds.charge(source), pos, seed, clock, echoes);
         }
 
         /**
@@ -666,7 +668,7 @@ public final class BlastEffects {
             }
         }
 
-        /** Breakout — blast sound for the charge share that enters the air ({@link BlastSounds#arrive}); deeper down — a muffled thud. */
+        /** Breakout — blast sound for the charge share that enters the air ({@link BlastSound#arrive}); deeper down — a muffled thud. */
         @Override
         void arrive(ClientLevel level, int band) {
             if (inside) return;

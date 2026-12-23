@@ -1,5 +1,6 @@
 package ua.zentix.incoming.strike;
 
+import ua.zentix.base.api.SiteAir;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
@@ -40,10 +41,10 @@ class StrikeCloudsTest {
     /** No cloud of any weapon outlives the record: on land, on water (spray mist), in calm night air and in wind. */
     @Test
     void everyCloudEndsWithinTheRecordsLife() {
-        CloudModel.Air night = new CloudModel.Air(0.02, 0.3, 0, 0.3, 5, 1), windy = new CloudModel.Air(0.01, 12, 3, 0.1, 1, 0.5);
+        SiteAir night = new SiteAir(0.02, 0.3, 0, 0.3, 5, 1), windy = new SiteAir(0.01, 12, 3, 0.1, 1, 0.5);
         for (WeaponType w : WeaponType.values()) {
             if (!(w.spec().charge() > 0)) continue;
-            for (CloudModel.Air air : List.of(CloudModel.Air.STANDARD, night, windy)) {
+            for (SiteAir air : List.of(SiteAir.STANDARD, night, windy)) {
                 CloudModel land = new CloudModel(BlastSource.of(w, false), air);
                 assertEquals(CloudModel.LIFE_MAX, StrikeClouds.LIFE_S, "the record lives as long as the longest cloud");
                 assertTrue(land.life <= StrikeClouds.LIFE_S, w + ": fire " + land.life + " s");
@@ -158,7 +159,7 @@ class StrikeCloudsTest {
     @Test
     void aCloudBuildsAtAnAgeCheaply() {
         // printed, not asserted: shared CI runners make wall time no test measure (gametest.md)
-        CloudModel.Air air = new CloudModel.Air(0.012, 6, 2, 0.14, 3, 0.5);
+        SiteAir air = new SiteAir(0.012, 6, 2, 0.14, 3, 0.5);
         WeaponType[] weapons = {WeaponType.DRONE, WeaponType.MISSILE, WeaponType.ROCKET};
         for (int i = 0; i < 30; i++) new CloudModel(BlastSource.of(weapons[i % 3], false), air).height(600);
         int n = 300;

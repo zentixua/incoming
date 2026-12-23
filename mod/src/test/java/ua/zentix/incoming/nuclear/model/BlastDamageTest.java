@@ -1,5 +1,6 @@
 package ua.zentix.incoming.nuclear.model;
 
+import ua.zentix.blast.law.FuelBall;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -182,10 +183,10 @@ class BlastDamageTest {
         assertEquals(1.2, CraterModel.chargeRadius(50, CraterModel.Soil.DRY), 0.01);
         assertEquals(0.6, CraterModel.chargeDepth(50, CraterModel.Soil.DRY), 0.01);
         assertEquals(Math.PI / 4 * Math.pow(1.2, 3), CraterModel.chargeVolume(50, CraterModel.Soil.DRY), 0.02);
-        assertEquals(18.0, FuelFireball.diameter(30), 0.1);
-        assertEquals(1.40, FuelFireball.seconds(30), 0.01);
-        assertEquals(9.2, FuelFireball.exposure(30), 0.2);
+        assertEquals(18.0, FuelBall.diameter(30), 0.1);
+        assertEquals(1.40, FuelBall.seconds(30), 0.01);
+        assertEquals(9.2, FuelBall.exposure(30), 0.2);
         // ball burns three quarters of the fuel to impact: Shahed 22,5 kg from 30
-        assertEquals(22.5, FuelFireball.ballKg(30), 1e-9);
+        assertEquals(22.5, FuelBall.ballKg(30), 1e-9);
     }
 }

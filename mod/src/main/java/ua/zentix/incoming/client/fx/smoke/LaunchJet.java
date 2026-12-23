@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.fx.smoke;
 
+import ua.zentix.blast.law.Thermal;
 import ua.zentix.incoming.client.fx.plume.Motor;
 
 /**

@@ -1,5 +1,6 @@
 package ua.zentix.incoming.nuclear.model;
 
+import ua.zentix.base.api.BlackBody;
 import ua.zentix.base.api.StandardAtmosphere;
 
 /**

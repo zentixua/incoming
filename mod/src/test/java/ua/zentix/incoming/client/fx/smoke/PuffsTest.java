@@ -1,5 +1,7 @@
 package ua.zentix.incoming.client.fx.smoke;
 
+import ua.zentix.blast.law.Thermal;
+import ua.zentix.base.api.SiteAir;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -42,7 +44,7 @@ class PuffsTest {
      */
     @Test
     void debrisPuffRisesAndFades() {
-        Puffs p = new Puffs(CloudModel.Air.STANDARD, 0.2f, 0.2f, 0.2f, 1);
+        Puffs p = new Puffs(SiteAir.STANDARD, 0.2f, 0.2f, 0.2f, 1);
         double watts = FirePlume.BLOCK_WATTS * 0.1;
         p.add(0, 10, 0, 0, FirePlume.CONVECTIVE * watts, 800, 0.5, FirePlume.SOOT_PER_JOULE * watts, 0, 0, Double.NaN);
         assertEquals(1, p.size());
@@ -58,7 +60,7 @@ class PuffsTest {
     /** The smoldering aerosol becomes dust with the same attenuation: the thickness of the billows is its mass × its attenuation. */
     @Test
     void aerosolKeepsItsOwnExtinction() {
-        Puffs p = new Puffs(CloudModel.Air.STANDARD, 0.71f, 0.68f, 0.65f, 2);
+        Puffs p = new Puffs(SiteAir.STANDARD, 0.71f, 0.68f, 0.65f, 2);
         double kg = 0.2, k = 4.4e3;
         p.add(0, 0, 0, 0, 1e6, 600, 3, 0, kg, k, Double.NaN);
         Blob b = whole(frame(p, 1));
@@ -69,7 +71,7 @@ class PuffsTest {
     /** The wave sweeps away the smoke: after the deadline there is no release. A source without new emissions ends on its own when the released ones have melted. */
     @Test
     void waveEndsThePuffAndTheSourceEndsByItself() {
-        Puffs p = new Puffs(CloudModel.Air.STANDARD, 0.7f, 0.7f, 0.7f, 3);
+        Puffs p = new Puffs(SiteAir.STANDARD, 0.7f, 0.7f, 0.7f, 3);
         p.add(0, 0, 0, 0, 1e6, 600, 3, 0, 0.2, 4.4e3, 2.0);
         assertFalse(frame(p, 0.5).isEmpty());
         assertFalse(p.ended(), "just fed, release alive");
@@ -77,7 +79,7 @@ class PuffsTest {
         assertTrue(frame(p, 2.1).isEmpty(), "the wave passed - the smoke remained");
         assertTrue(p.ended(), "without emissions longer than QUIET and without living ones - the end");
         // thinner than the threshold from the very beginning - not an outlier
-        p = new Puffs(CloudModel.Air.STANDARD, 0.7f, 0.7f, 0.7f, 4);
+        p = new Puffs(SiteAir.STANDARD, 0.7f, 0.7f, 0.7f, 4);
         p.add(0, 0, 0, 0, 1e3, 600, 3, 1e-9, 0, 0, Double.NaN);
         assertEquals(0, p.size());
     }
@@ -85,7 +87,7 @@ class PuffsTest {
     /** Thermals of close buoyancy and radius - one calculation (thousands of steps RK4 for release would cost frames). */
     @Test
     void similarPuffsShareOneThermal() {
-        Thermal a = Puffs.thermal(CloudModel.Air.STANDARD, 1.0e5, 800, 0.5), b = Puffs.thermal(CloudModel.Air.STANDARD, 1.1e5, 810, 0.52);
+        Thermal a = Puffs.thermal(SiteAir.STANDARD, 1.0e5, 800, 0.5), b = Puffs.thermal(SiteAir.STANDARD, 1.1e5, 810, 0.52);
         assertSame(a, b);
     }
 }

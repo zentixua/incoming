@@ -1,5 +1,6 @@
 package ua.zentix.scene.view;
 
+import ua.zentix.base.api.sound.Outdoor;
 import com.mojang.blaze3d.platform.GlStateManager;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
