@@ -22,8 +22,8 @@ The checklists below are a menu of probes and where they live; take what the que
 
 ## Checklist: server (ticks, freezes, stutter)
 
-Where: netcup (Crafty test server 25571 or `./gradlew runServer`), not the cloud: JFR `ExecutionSample` barely works
-in the cloud VM. Never touch the play servers (25565–25567) or their worlds without Artem's word.
+Where: netcup (`./gradlew runServer`, or a Crafty test server on a golden copy: `game-servers` skill), not the cloud:
+JFR `ExecutionSample` barely works in the cloud VM. Never touch the play servers (25565–25567) or their worlds without Artem's word.
 
 - **Always on in every Gradle run and `prod_client.py`** (build.gradle): a JFR ring of the last 30 minutes dumped on
   exit to `<run dir>/run.jfr` and the GC/safepoint log `<run dir>/gc.log` (`prod_client.py`: in its `logs/`); while running, `jcmd <pid> JFR.dump
@@ -109,7 +109,7 @@ client-scenario.md) before it is called the player's.
 - His positions and teleports over time, game mode, distance to the event point.
 - jar sha256 on the server and on his side, pack version.
 - Clocks: MC log and laptop in Warsaw time (UTC+1 in winter, UTC+2 in summer), file mtimes in UTC.
-- Then a bot repeat on test server 25571 following his scenario (same coordinates, moments, mode) with the whole
+- Then a bot repeat on a test server (never a play server) following his scenario (same coordinates, moments, mode) with the whole
   server checklist at once.
 
 ## Checklist: logic and behavior (not performance)
