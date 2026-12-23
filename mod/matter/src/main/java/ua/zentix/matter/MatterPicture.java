@@ -522,6 +522,22 @@ public final class MatterPicture {
         tex(0, distance); tex(1, s.past[s.turn]); MatterGl.read(2, e.m); MatterGl.read(3, e.n);
     }
 
+    /**
+     * Light of the air before the matter, and how much it is night, 0 to 1 (a full moon's sky: .09, the sun just down: .3). All the way to the horizon that light is the horizon's; over some
+     * hundred metres it is daylight scattered once, as much of each colour as the air takes (haze by the power 1.3 of the wavelength, clean air by 4.08, at 610, 550 and 465 nm), as bright.
+     * With the game's saturated horizon for it the dark side of a cloud 100 m off was blue-black.
+     */
+    private static float[] near(View v) {
+        float[] haze = {.874f, 1, 1.244f}, clean = {.655f, 1, 1.98f}, y = {.2126f, .7152f, .0722f}, c = new float[4]; float sum = 0, air = 0, light = 0;
+        for (int i = 0; i < 3; i++) {
+            c[i] = (v.sunLight[i] / 1.6f + v.skyLight[i]) * (v.air[0] * haze[i] + v.air[1] * clean[i] + v.air[2]);
+            sum += c[i] * y[i]; air += v.airLight[i] * y[i]; light += (v.sunLight[i] + v.skyLight[i]) * y[i];
+        }
+        float n = Math.clamp((light - .1f) / (DUSK - .1f), 0, 1); c[3] = 1 - n * n * (3 - 2 * n);
+        for (int i = 0; i < 3; i++) { c[i] *= air / Math.max(sum, 1e-9f); if (light < DUSK) c[i] += (v.airLight[i] - c[i]) * c[3]; }
+        return c;
+    }
+
     /** Tells {@code q} what lies between the two solutions at the time shown ({@code march.csh}). */
     private void between(MatterGl.Program q, double from, float share) {
         q.f2("AGES", (float) (shown - from), (float) (shown - to)); float[] go = new float[4];
@@ -551,7 +567,7 @@ public final class MatterPicture {
             q.f4("PIX", w, h, v.pixel * (f ? 2 : 1), v.frame); int n = v.frame / sparse % 16 + 1;
             boolean still = f || keep <= 1; q.f4("JIT", still ? 0 : halton(n, 2), still ? 0 : halton(n, 3), v.seconds, 0);
             between(q, from, share); q.i("LIGHTS", this.lights[0] + this.lights[1]); q.f("FIRE", fire(fires, v.eyeX, v.eyeY, v.eyeZ)); GL20C.glUniform3fv(q.at("BOX0"), box0); GL20C.glUniform3fv(q.at("BOX1"), box1); GL20C.glUniform3fv(q.at("SUN"), sun); GL20C.glUniform3fv(q.at("SUNC"), v.sunLight); GL20C.glUniform3fv(q.at("SKYC"), v.skyLight);
-            GL20C.glUniform4fv(q.at("AIR"), v.air); q.f4("AIRC", v.airLight[0], v.airLight[1], v.airLight[2], v.outside); q.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
+            GL20C.glUniform4fv(q.at("AIR"), v.air); GL20C.glUniform4fv(q.at("NEARC"), near(v)); q.f3("NODES", 1.8f / (e.ax * MatterEngine.PAD), 1.8f / (e.ay * MatterEngine.PAD), .9f / (e.az * MatterEngine.PAD)); q.f4("AIRC", v.airLight[0], v.airLight[1], v.airLight[2], v.outside); q.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
             tex(0, distance); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(3, lit); MatterGl.read(5, places[0]); MatterGl.read(6, places[1]); MatterGl.read(7, noise); MatterGl.read(8, glow); MatterGl.read(9, flow); MatterGl.read(10, places[2]); MatterGl.read(11, places[3]);
             q.f("DETAIL", detail);
             int[] a = area(v.rays, v.eyeX, v.eyeY, v.eyeZ, box0, box1, w, h, 16);

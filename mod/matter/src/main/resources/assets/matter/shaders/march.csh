@@ -31,6 +31,8 @@ uniform int LIGHTS;                                             // fires, flashe
 uniform float FIRE;                                             // their light at the eye, share of white
 #endif
 uniform vec3 FOG;                                               // the world's fog where it is thick: start, end (0: none), 1 for an upright drum
+uniform vec3 NODES;                                             // a place in the nodes' volumes is (node + c / 2) of these (node.glsl)
+uniform vec4 NEARC;                                             // light of the air before the matter; how much it is night, 0..1 (MatterPicture.near)
 uniform vec4 AIR, AIRC;                                         // air: haze, clean, weather 1/m, 1/height of haze; its light
 #ifdef COUNT
 layout(std430, binding = 7) buffer Count { uint cnt[12]; };
@@ -61,21 +63,18 @@ vec3 within(int b, bool walls, vec3 c, out bool apart) {
     }
     return c;
 }
-// A brick as a sample in it needs it. Read for each sample: kept through the loop, it costs a card more in registers than the reads do.
-struct Held { int b, up; bool walls, upWalls; vec3 cell, org, base, node, upCell, upOrg, upBase; };
-int high = 0;                           // the half this ray sees
-Held hold(int b) {
-    Held h; ivec4 o = br[b].org, a = br[b].base; h.b = b; h.up = br[b].par; h.walls = walled(b); h.cell = CELL[o.w]; h.org = vec3(o.xyz) * 16.; h.base = vec3(a.xyz) + 1.; h.node = vec3(inHalf(a.xyz / 18 * 10, high)) + 1.;
-    h.upWalls = false; h.upCell = vec3(1); h.upOrg = h.upBase = vec3(0);
-    if (h.up >= 0) { ivec4 p = br[h.up].org, q = br[h.up].base; h.upWalls = walled(h.up); h.upCell = CELL[p.w]; h.upOrg = vec3(p.xyz) * 16.; h.upBase = vec3(q.xyz) + 1.; }
-    return h;
-}
+// Where a sample's brick lies is read for each sample, and again where it is needed again: kept, it costs a card more in registers than the reads do.
+// high: the half of the volumes the ray sees.
+vec3 cellsOf(int b, vec3 x) { return x / CELL[br[b].org.w] - vec3(br[b].org.xyz) * 16.; }          // a place in the brick's cells
+vec3 nodeOf(int b, int high) { return vec3(inHalf(br[b].base.xyz / 18 * 10, high)) + 1.; }
+vec4 cellAt(int b, vec3 c, int high, out bool apart) { bool w = walled(b); return textureLod(S, halfAt((vec3(br[b].base.xyz) + 1. + within(b, w, c, apart)) / SZ, high), 0.); }
 // The light is known at places two cells apart: in dense matter the face the ray sees has that of the air before it, not of the dark inside.
-void lifted(inout vec4 li, Held h, vec3 c, vec3 d, float m, float T, vec3 nodes) {
-    if (m * h.cell.x <= .25 || T <= .05) return;
+// lc: its place in the nodes' volumes.
+void lifted(inout vec4 li, int b, int high, vec3 lc, vec3 d, float m, float T) {
+    if (m * CELL[br[b].org.w].x <= .25 || T <= .05) return;
     // how far before goes by a size of cells that has no step where a level ends: there the picture had a straight edge
-    float size = textureLod(GLOW, (h.node + c * .5) * nodes, 0.).w, dense = m * size; READ(1); if (dense <= .5) return;
-    vec4 o = textureLod(LIGHT, (h.node + clamp(c - d * 3. * size / h.cell, -1., 17.) * .5) * nodes, 0.); READ(1); float k = smoothstep(.5, 1.5, dense);
+    float size = textureLod(GLOW, lc, 0.).w, dense = m * size; READ(1); if (dense <= .5) return;
+    vec4 o = textureLod(LIGHT, clamp(lc - d * 1.5 * size / CELL[br[b].org.w] * NODES, (nodeOf(b, high) - .5) * NODES, (nodeOf(b, high) + 8.5) * NODES), 0.); READ(1); float k = smoothstep(.5, 1.5, dense);
     li.x = mix(li.x, min(li.x, o.x - log(T)), k); li.yw = mix(li.yw, max(li.yw, o.yw), k);
 }
 // The sky's light on matter that a fire lights too. The blue of a night is what the eye makes of light too weak for colour: beside a fire it sees the
@@ -87,64 +86,73 @@ vec3 beside(vec3 sky, vec3 fire, float night) {
     return mix(sky, vec3(.3 * s), k);       // presentation: .3
 }
 #endif
+float acrossOf(vec3 d, int l) { d = abs(d) / CELL[l]; return 1. / max(d.x, max(d.y, d.z)); }
+float foot(float t) { return max(t * PIX.z, .002) * 1.2; }        // of the detail's finest lumps on their way in the eighth that begins at t, m
 float along(float x) { if (abs(x) < 1e-4) return 1. - .5 * x; return (1. - exp(-x)) / x; }
-void main() {
+// The pixel of this ray, and its place in the frame. Asked for again at the end: what a ray keeps through its loop costs registers all the way.
+ivec2 pixel() {
     ivec2 q = ivec2(gl_GlobalInvocationID.xy);
 #ifndef FRONT
     if (HALF.x == 1) q.x = q.x * 2 + ((q.y + HALF.y) & 1); else if (HALF.x == 2) q = q * 2 + turnOf();
 #endif
-    q += AREA.xy; if (any(greaterThanEqual(q, AREA.zw))) return;
-    vec2 uv = (vec2(q) + .5 + JIT.xy) / PIX.xy; vec4 r = RAYS * vec4(uv * 2. - 1., 1., 1.); vec3 d = normalize(r.xyz / r.w);
+    return q + AREA.xy;
+}
+vec2 placeOf(ivec2 q) { return (vec2(q) + .5 + JIT.xy) / PIX.xy; }
+void main() {
+    float t = 0., T = 1., md = 0., end, stop, j; vec3 C = vec3(0), d; uvec2 phases; bool two;     // two: the ray sees the second solution
+    {
+    ivec2 q = pixel(); if (any(greaterThanEqual(q, AREA.zw))) return;
+    vec2 uv = placeOf(q); vec4 r = RAYS * vec4(uv * 2. - 1., 1., 1.); d = normalize(r.xyz / r.w);
     d += vec3(equal(d, vec3(0))) * 1e-6; vec3 inv = 1. / d;
 #ifdef FRONT
-    float end = 4000., j = .5; int slice = 0;
+    end = 4000.; j = .5;
 #else
-    ivec2 full = textureSize(DIST, 0); float end = min(reach(texelFetch(DIST, clamp(ivec2(uv * vec2(full)), ivec2(0), full - 1), 0).x, d), REACH);
+    ivec2 full = textureSize(DIST, 0); end = min(reach(texelFetch(DIST, clamp(ivec2(uv * vec2(full)), ivec2(0), full - 1), 0).x, d), REACH);
     vec2 grid = gridOf(q);      // even among this frame's rays
-    float j = fract(52.9829189 * fract(dot(grid + 5.588238 * mod(PIX.w, 64.), vec2(.06711056, .00583715))));   // even in space; it wanders, or its columns stand as stripes in dense haze
+    j = fract(52.9829189 * fract(dot(grid + 5.588238 * mod(PIX.w, 64.), vec2(.06711056, .00583715))));   // even in space; it wanders, or its columns stand as stripes in dense haze
 #endif
-    float t = 0., T = 1., ct = dot(d, SUN), md = 0., carry = j, fine = .5; vec3 C = vec3(0);
-    float hidden = 1.; if (FOG.z > .5) hidden = max(length(d.xz), abs(d.y));
-    vec4 ph; { float g = .62; for (int o = 0; o < 4; o++) { ph[o] = mix((1. - g * g) / pow(1. + g * g - 2. * g * ct, 1.5), .91 / pow(1.09 + .6 * ct, 1.5), .4) * .25; g *= .5; } }
-    vec3 b0 = (BOX0 - EYE) * inv, b1 = (BOX1 - EYE) * inv, bn = min(b0, b1), bx = max(b0, b1); float stop = min(end, min(bx.x, min(bx.y, bx.z))); t = max(max(bn.x, bn.y), max(bn.z, 0.)); float first = t;     // never back behind the eye
-#ifdef NIGHT
-    float night = 1. - smoothstep(.1, .25, dot(SUNC + SKYC, vec3(.2126, .7152, .0722)));     // a full moon's sky: .09, the sun just down: .3; by .25 MatterPicture.DUSK
-#endif
-    // The air before the matter gives light too. All the way to the horizon that light is the horizon's; over some hundred metres it is daylight scattered once,
-    // as much of each colour as the air takes (haze by the power 1.3 of the wavelength, clean air by 4.08, at 610, 550 and 465 nm), as bright. With the game's
-    // saturated horizon for it the dark side of a cloud 100 m off was blue-black
-    vec3 near = (SUNC / 1.6 + SKYC) * (AIR.x * vec3(.874, 1., 1.244) + AIR.y * vec3(.655, 1., 1.98) + AIR.z);
-    near *= dot(AIRC.rgb, vec3(.2126, .7152, .0722)) / max(dot(near, vec3(.2126, .7152, .0722)), 1e-9);
-#ifdef NIGHT
-    near = mix(near, AIRC.rgb, night);
-#endif
+    float ct = dot(d, SUN); vec4 ph; { float g = .62; for (int o = 0; o < 4; o++) { ph[o] = mix((1. - g * g) / pow(1. + g * g - 2. * g * ct, 1.5), .91 / pow(1.09 + .6 * ct, 1.5), .4) * .25; g *= .5; } }
+    phases = packed_(ph);
+    vec3 b0 = (BOX0 - EYE) * inv, b1 = (BOX1 - EYE) * inv, bn = min(b0, b1), bx = max(b0, b1); stop = min(end, min(bx.x, min(bx.y, bx.z))); t = max(max(bn.x, bn.y), max(bn.z, 0.));
     // a ray sees one of the two solutions all its way, the second with its share: the past averages them, and once its time has come every ray sees the second.
     // Here is no noise and no past in front of other things: there each sample of a ray sees one of them, each of its own, and so the ray their mean
-    int bricks = int(SZ.x * SZ.y * SZ.z / 5832. + .5) * 8;
 #ifdef FRONT
-    if (MIX.x > 0. && MIX.x < 1.) { seenOr = bricks; } else { seenAt = (MIX.x > 0. ? HALVES.y : HALVES.x) * bricks; }
-    float age, go;
+    two = MIX.x >= 1.;
 #else
 #ifdef SAME
-    bool two = MIX.x >= .5;
+    two = MIX.x >= .5;
 #else
-    bool two = later(q, PIX.w, MIX.x);
+    two = later(q, PIX.w, MIX.x);
 #endif
-    float age = two ? AGES.y : AGES.x, go = two ? GOS.y : GOS.x;        // by name: read by index they cost a card more
-    high = two ? HALVES.y : HALVES.x; seenAt = high * bricks;
 #endif
+    }
+    float carry = j, fine = .5, first = t;     // never back behind the eye
+#ifdef FRONT
+    ivec2 q = pixel(); int slice = 0;
+#endif
+    // Of the solution seen; by name, for read by index they cost a card more, and asked for each time
+#define high (two ? HALVES.y : HALVES.x)
+#define age (two ? AGES.y : AGES.x)
+#define go (two ? GOS.y : GOS.x)
+#define night NEARC.w
+#define SEEN (int(SZ.x * SZ.y * SZ.z / 5832. + .5) * 8)
     int b = -1, i = 0, nn = 0;
     for (int n = 0; n < 260 && t < stop && T > .025; n++) {
-        nn = n; vec3 p = EYE + d * (t + 1e-3), lo, size; int l, L = clamp(int(floor(log2(max(t * PIX.z, .25) * 4.) + j - .5)), 0, TOP); bool any_ = walk(p, L, 2e-5, b, l, lo, size);
-        float te = min(ahead((lo + step(0., d) * size - EYE) * inv, t), stop);
+        nn = n; vec3 p = EYE + d * (t + 1e-3), lo, size; int l, L = clamp(int(floor(log2(max(t * PIX.z, .25) * 4.) + j - .5)), 0, TOP);
+#ifdef FRONT
+        if (MIX.x > 0. && MIX.x < 1.) { seenOr = SEEN; } else { seenAt = high * SEEN; }
+#else
+        seenAt = high * SEEN;
+#endif
+        bool any_ = walk(p, L, 2e-5, b, l, lo, size);
+        float te = min(ahead((lo + step(0., d) * size - EYE) / d, t), stop);
         if (!any_) { t = max(te, t + 1e-2) + 1e-3; continue; }
         // cells of the coarse levels are flat: across, how far a ray goes in one of them
-        vec3 per = abs(d) / CELL[l]; float cell = CELL[l].x, across = 1. / max(per.x, max(per.y, per.z)), most = min(cell, across), st = most * fine, s = t + st * carry, wide = st;
-        vec3 nodes = 1.8 / (SZ * vec3(1, 1, 2));       // nodeAt(b, c) is (node + c / 2) * nodes
+        float cell = CELL[l].x, most = min(cell, acrossOf(d, l)), st = most * fine, s = t + st * carry, wide = st;
 #ifndef FRONT
         // what waves the detail has goes by the size of cells without a step where a level ends (light.csh), or thin haze showed the border as a straight edge
-        float got, size_ = textureLod(GLOW, (vec3(inHalf(br[b].base.xyz / 18 * 10, high)) + 1. + ((EYE + d * mix(t, te, j)) / CELL[l] - vec3(br[b].org.xyz) * 16.) * .5) * nodes, 0.).w; READ(1); size_ = max(size_, cell * .5);
-        Octaves wa = spread(size_, max(t * PIX.z, .002) * 1.2, T < .35 ? size_ * .4 : 0., got);
+        float got, size_ = textureLod(GLOW, (vec3(inHalf(br[b].base.xyz / 18 * 10, high)) + 1. + ((EYE + d * mix(t, te, j)) / CELL[l] - vec3(br[b].org.xyz) * 16.) * .5) * NODES, 0.).w; READ(1); size_ = max(size_, cell * .5);
+        Octaves wa = spread(size_, foot(t), T < .35 ? size_ * .4 : 0., got);
 #endif
         for (; s < te && T > .025 && i < 400; s += st) {
 #ifdef FRONT
@@ -152,24 +160,29 @@ void main() {
 #endif
             i += 1;
 #ifdef FRONT
-            { bool two = fract(float(i) * .61803) < MIX.x || MIX.x >= 1.; age = two ? AGES.y : AGES.x; go = two ? GOS.y : GOS.x; high = two ? HALVES.y : HALVES.x; }
+            two = fract(float(i) * .61803) < MIX.x || MIX.x >= 1.;
 #endif
-            vec3 x = EYE + d * s; Held h = hold(b); vec3 c = x / h.cell - h.org, lc = (h.node + c * .5) * nodes, now_ = vec3(lc.xy, lc.z * 2. - float(high)); vec4 fl = textureLod(FLOW, lc, 0.); READ(1);
+            int h = b; vec3 lc = (nodeOf(h, high) + cellsOf(h, EYE + d * s) * .5) * NODES, now_ = vec3(lc.xy, lc.z * 2. - float(high)); vec4 fl = textureLod(FLOW, lc, 0.); READ(1);
             vec3 gone = abs(fl.xyz * age) / CELL[l]; float room = 2. - max(gone.x, max(gone.y, gone.z));                          // the nodes vouch for two cells around, less what the matter moved since
-            if (fl.w * cell < 1e-5 && room > 1.) { TICK(clear); s += room * across - st; continue; }
-            if (age != 0.) {                                    // between two solutions the matter goes with its velocity: on from the first, back from the second
-                x -= fl.xyz * age; c = x / h.cell - h.org;
-                if (any(lessThan(c, vec3(-.5))) || any(greaterThan(c, vec3(16.5)))) { int bb = finest(l, x); READ(1); if (bb < 0) continue; h = hold(bb); c = x / h.cell - h.org; }
-                lc = (h.node + c * .5) * nodes;
+            bool empty_ = fl.w * cell < 1e-5 && room > 1.;
+#ifdef FRONT
+            // the way on is for both solutions: a burst that only the other has is not to be stepped over
+            if (empty_ && seenOr > 0) { empty_ = textureLod(FLOW, vec3(lc.xy, lc.z + .5 - float(high)), 0.).w * cell < 1e-5; READ(1); }
+#endif
+            if (empty_) { TICK(clear); s += room * acrossOf(d, l) - st; continue; }
+            bool apart, far_; vec4 a; {
+                vec3 x = EYE + d * s - fl.xyz * age, c = cellsOf(h, x);
+                if (age != 0.) {                                // between two solutions the matter goes with its velocity: on from the first, back from the second
+                    if (any(lessThan(c, vec3(-.5))) || any(greaterThan(c, vec3(16.5)))) { h = finest(l, x); READ(1); if (h < 0) continue; c = cellsOf(h, x); }
+                    lc = (nodeOf(h, high) + c * .5) * NODES;
+                }
+                a = cellAt(h, c, high, apart); READ(1);
             }
-            bool apart, far_; vec3 at_ = halfAt((h.base + within(h.b, h.walls, c, apart)) / SZ, high); vec4 a = textureLod(S, at_, 0.); READ(1);
             vec4 li = textureLod(LIGHT, lc, 0.); READ(1);
             // one phase of the detail a sample, by its share: the past averages them, and only for a moment (two mixed blur)
             bool second = fract(j + float(i) * .61803) < smoothstep(0., 1., li.z + go); vec4 c0; if (second) { c0 = textureLod(C1, now_, 0.); } else { c0 = textureLod(C0, now_, 0.); } READ(1);
             float k = DETAIL * min(c0.w, 1.), g = WIDE * min(k, 1.), fold = 1.;
-            if (h.up >= 0 && g > .02 && !apart) {
-                vec3 ua = halfAt((h.upBase + within(h.up, h.upWalls, x / h.upCell - h.upOrg, far_)) / SZ, high); a = mix(a, textureLod(S, ua, 0.), g); READ(1);
-            }
+            if (g > .02 && !apart) { int up_ = br[h].par; if (up_ >= 0) { a = mix(a, cellAt(up_, cellsOf(up_, EYE + d * s - fl.xyz * age), high, far_), g); READ(1); } }
             float e = a.w;
             if (e * cell < 1e-5) { TICK(bare); st = min(st * 1.6, most); continue; }
             wide = most * clamp(mix(.6, .3, smoothstep(.05, .4, T)) / (max(fl.w, e) * cell), mix(1., LONG, smoothstep(.01, .12, e / max(fl.w, e))), 2.5);
@@ -186,13 +199,13 @@ void main() {
 #endif
                 vec3 x0 = EYE + d * s + c0.xyz;
                 vec3 to = SUN * cell * .18;
-                float nz = billow(x0, wa, size_), e0 = broken(e, fl.w, nz, got, k);
+                float nz = billow(x0, wa, size_, foot(t)), e0 = broken(e, fl.w, nz, got, k);
                 if (e0 * cell < 1e-5) { TICK(bare); st = min(st * 1.6, wide); continue; }
                 // a front inside the step: back, and on in short steps, so that every ray finds the same surface
                 if (e0 * st > .1 + .8 * (1. - T) && st > cell * SHORT) { TICK(backs); s -= st; st = max(st * .35, cell * SHORT); 
                     s = max(s, first - (1. - j) * st);
                     continue; }
-                lifted(li, h, c, d, fl.w, T, nodes);
+                lifted(li, h, high, lc, d, fl.w, T);
                 // the billow's own shade: what the detail adds or takes on the way to the sun, a fold and no deeper however dense it is
                 float more = 0.;
 #ifdef NOFOLD
@@ -200,14 +213,15 @@ void main() {
 #else
                 if (T * e0 * st > .03)
 #endif
-                { float n1 = billow(x0 + to, wa, size_); more = min((broken(e, fl.w, n1, got, k) - e) * cell * 1.6, FOLD); }
+                { float n1 = billow(x0 + to, wa, size_, foot(t)); more = min((broken(e, fl.w, n1, got, k) - e) * cell * 1.6, FOLD); }
                 float pit = max(-nz, 0.) * k * min(fl.w * cell, 1.5);
                 li.x = max(li.x + more, li.x * .25) + .9 * pit; fold = exp(-.25 * max(more, 0.) - .6 * pit); li.y *= fold; e = e0;
             } else
 #endif
-            lifted(li, h, c, d, fl.w, T, nodes);
+            lifted(li, h, high, lc, d, fl.w, T);
             vec3 al = a.rgb / a.w, sc = vec3(0), ap = al, gl = vec3(0); float am = 1., ex_ = 1.;
             if (LIGHTS > 0) { gl = textureLod(GLOW, lc, 0.).rgb * fold * fold; /* presentation: twice the sky's shade, the fire is behind the folds */ READ(1); }
+            vec4 ph = whole(phases);
             for (int o = 0; o < 4; o++) { sc += am * ap * ph[o] * exp(-ex_ * li.x); am *= .78; ex_ *= .4; ap *= al; }
             vec3 ms = al / (1.25 - .25 * al);
             // the sky's light comes down from grain to grain, and at each the matter keeps its share of every colour: under dust little blue is left.
@@ -219,7 +233,7 @@ void main() {
                 plain = mix(ms, vec3(dot(ms, vec3(.2126, .7152, .0722))), night); if (LIGHTS > 0) open = beside(open, gl, night); }
 #endif
             sc = sc * 1.7 * SUNC + plain * open + ms * gl;     // SUNC: the beam by 1.6
-            float air = exp(-s * (AIR.x * along(d.y * s * AIR.w) + AIR.y + AIR.z)); vec3 veil = mix(AIRC.rgb, near, air); if (FOG.y > 0.) air *= 1. - smoothstep(FOG.x, FOG.y, s * hidden); sc = mix(veil, sc, air);
+            float air = exp(-s * (AIR.x * along(d.y * s * AIR.w) + AIR.y + AIR.z)); vec3 veil = mix(AIRC.rgb, NEARC.rgb, air); if (FOG.y > 0.) air *= 1. - smoothstep(FOG.x, FOG.y, s * (FOG.z > .5 ? max(length(d.xz), abs(d.y)) : 1.)); sc = mix(veil, sc, air);
             float thick = e * st, w = T * (1. - exp(-thick)); C += w * sc; T -= w; md += w * s; st = min(thick < .07 + .5 * (1. - T) ? st * 1.6 : st, wide);
         }
         carry = clamp((s - te) / st, 0., 1.); fine = min(st / most, 1.); t = te + 1e-3;
@@ -230,9 +244,9 @@ void main() {
 #else
     if (any(isnan(C)) || any(isinf(C))) { C = vec3(0); T = 1.; mw = 0.; }
     // the motion is that of the gas at the mean depth: summed over the ray it kept three values through the loop
-    float at = end; vec3 mv = vec3(0); if (mw > 1e-6) { at = md / mw; int b = finest(0, EYE + d * at); if (b >= 0) { Held h = hold(b); mv = textureLod(FLOW, (h.node + ((EYE + d * at) / h.cell - h.org) * .5) * 1.8 / (SZ * vec3(1, 1, 2)), 0.).xyz; } }
-    vec4 was = PREV * vec4(d * at - mv * JIT.z, 1.); vec2 pu = vec2(-9.); if (was.w > 0.) pu = was.xy / was.w * .5 + .5 - uv;
-    imageStore(O, q, vec4(C, T)); imageStore(OD, q, vec4(at, end, pu));
+    float at = end; vec3 mv = vec3(0); if (mw > 1e-6) { at = md / mw; int b = finest(0, EYE + d * at); if (b >= 0) { mv = textureLod(FLOW, (nodeOf(b, high) + cellsOf(b, EYE + d * at) * .5) * NODES, 0.).xyz; } }
+    vec4 was = PREV * vec4(d * at - mv * JIT.z, 1.); vec2 pu = vec2(-9.); if (was.w > 0.) pu = was.xy / was.w * .5 + .5 - placeOf(pixel());
+    ivec2 q = pixel(); imageStore(O, q, vec4(C, T)); imageStore(OD, q, vec4(at, end, pu));
 #endif
 #ifdef COUNT
     atomicAdd(cnt[2], 1u); atomicAdd(cnt[6], uint(i)); atomicAdd(cnt[7], uint(nn)); atomicAdd(cnt[3], reads); atomicAdd(cnt[8], backs); atomicAdd(cnt[9], bare); atomicAdd(cnt[10], clear); if (mw > 0.) { atomicAdd(cnt[4], 1u); atomicAdd(cnt[5], reads); }

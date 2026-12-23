@@ -21,9 +21,9 @@ void main() {
     ivec3 q = ivec3(gl_LocalInvocationID) + 5 * oct(g % 8), to = nodeTexel(bi, q); vec3 c = vec3(q) * 2. - 1., here = pos(bi, c); vec4 r[2][4];
     for (int k = 0; k < 2; k++) {
         // at a solution's own time to the last bit what it has, whichever pair it is shown in
-        bool its = abs(AGES[k]) < 1e-5; vec3 v = its ? vec3(0) : texelFetch(FLOW, inHalf(to, HALVES[k]), 0).xyz * AGES[k], p = c - v / CELL[br[bi].org.w]; int b = bi;
+        bool its = abs(AGES[k]) < 1e-5; vec3 v = its ? vec3(0) : texelFetch(FLOW, inHalf(to, HALVES[k]), 0).xyz * AGES[k], own = c - v / CELL[br[bi].org.w], p = own; int b = bi;
         // the brick's own nodes as far as they go: a coarser brick beside it has the same a little otherwise
-        if ((any(lessThan(p, vec3(-1))) || any(greaterThan(p, vec3(17)))) && !locate(b, p)) { b = bi; p = clamp(p, -1., 17.); }
+        if ((any(lessThan(p, vec3(-1))) || any(greaterThan(p, vec3(17)))) && !locate(b, p)) { b = bi; p = clamp(own, -1., 17.); }
         vec3 at = halfAt(nodeAt(b, p), HALVES[k]);
         if (its) { ivec3 t = inHalf(to, HALVES[k]); r[k] = vec4[4](texelFetch(C0, t, 0), texelFetch(C1, t, 0), texelFetch(Q0, t, 0), texelFetch(Q1, t, 0)); }
         else r[k] = vec4[4](textureLod(C0, at, 0.), textureLod(C1, at, 0.), textureLod(Q0, at, 0.), textureLod(Q1, at, 0.));
