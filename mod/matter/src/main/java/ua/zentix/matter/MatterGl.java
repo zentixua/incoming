@@ -171,8 +171,14 @@ final class MatterGl {
         int b = GL15C.glGenBuffers(); buffer(b, target, bytes, usage); return b;
     }
 
-    /** Gives a buffer new storage. */
-    static void buffer(int b, int target, long bytes, int usage) { GL15C.glBindBuffer(target, b); GL15C.glBufferData(target, bytes, usage); BUFFERS.put(b, bytes); }
+    /**
+     * Gives a buffer new storage, all of it 0: it would hold whatever was in its memory. The first bricks are lit before a frame has counted its fires,
+     * and a count left there by someone else kept the card busy for seconds until the driver stopped it (Xid 109).
+     */
+    static void buffer(int b, int target, long bytes, int usage) {
+        GL15C.glBindBuffer(target, b); GL15C.glBufferData(target, bytes, usage); BUFFERS.put(b, bytes);
+        GL43C.glClearBufferData(target, GL30C.GL_R32UI, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (java.nio.ByteBuffer) null);
+    }
 
     static final int RGBA16F = GL30C.GL_RGBA16F, R32F = GL30C.GL_R32F;
 
