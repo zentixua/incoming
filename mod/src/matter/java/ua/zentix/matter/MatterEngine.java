@@ -653,6 +653,8 @@ public final class MatterEngine {
             int want = levelFor(b); if (want > b.level) leaving++;
             // no detail over the neighbours' mean: the parent says the same
             boolean plain = b.level >= 1 && fine < Math.max(.02f * tau, law.faint) || b.level == 0 && fine < Math.max(.03f * tau, law.faint);
+            // a source keeps the bricks it feeds for a second; when bricks run short not those of cells finer than it would now ask for
+            if (want > b.level && b.smooth < 0 && grid.freeSlots() < grid.slots / 4) b.smooth = 0;
             b.smooth = plain || want > b.level ? b.smooth + 1 : Math.min(b.smooth, 0);
             if (busy && want <= b.level && b.smooth < 8)
                 for (int k = 0; k < 6; k++) if ((sides >> k & 1) != 0) {

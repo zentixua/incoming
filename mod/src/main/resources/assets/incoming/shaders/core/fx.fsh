@@ -121,6 +121,12 @@ vec4 fireFrames(vec2 uv, vec2 dx, vec2 dy, float m, vec4 sheet, vec4 flowSheet, 
     return mix(textureGrad(Sampler0, uv0, dx, dy), textureGrad(Sampler0, uv1, dx, dy), m);
 }
 
+// The ball as it melts into the smoke, shown by `share`: the frame's own soot goes before its fire. The matter engine holds that soot, in
+// the shape it has by now; fading with the fire it stood outside the cloud as a dark film on the sky
+float ballCover(float a, float light, float share) {
+    return mix(min(light, a), a, share);
+}
+
 // Smoke and dust particles (FxQuads.softTexels): a texel larger than a screen pixel is sampled smoothly — from one pixel
 // per texel (level 0) to two (level −1). Sampled by the nearest texel, a 64-pixel billow beside the eye draws flat texel
 // squares 40–60 pixels wide with staircase edges. The smooth read is clamped into the sprite's atlas cell (SOFT_CELL =
@@ -486,6 +492,7 @@ void main() {
         tex = fireFrames(texCoord0, dx, dy, opacity, FxFlame, FxFlameFlow, true);
     } else if (nearest > 0.55) {
         tex = fireFrames(texCoord0, dx, dy, opacity, FxFireball, FxFireFlow, false);
+        tex.a = ballCover(tex.a, max(tex.r, max(tex.g, tex.b)), vertexColor.a);
     } else if (nearest < -0.5) {
         tex = textureGrad(Sampler3, texCoord0, dx, dy);
     } else {
