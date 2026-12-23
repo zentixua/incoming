@@ -366,16 +366,15 @@ public final class SurfaceGameTests {
         } else {
             // crater in its environment; concrete roads - the environment is no softer than rock and no more than a crater in the ground
             CraterModel.Soil soil = s == Surface.PAVED ? CraterModel.Soil.ROCK : s.soil();
-            double rc = Blast.CRATER * CraterModel.chargeRadius(tnt, soil), depth = Blast.CRATER * CraterModel.chargeDepth(tnt, soil);
+            // only bare ground is dug larger than the law
+            double larger = s == Surface.PAVED ? 1 : Blast.CRATER, rc = larger * CraterModel.chargeRadius(tnt, soil), depth = larger * CraterModel.chargeDepth(tnt, soil);
             double[] one = lawBlocks(rc, depth);
             // data - 0,6–1,45 of the scope of the law; whole blocks - another 2σ random addition
             double mean = count * one[0], sigma = Math.sqrt(count * one[1]);
-            double upper = s == Surface.PAVED ? count * lawBlocks(Blast.CRATER * CraterModel.chargeRadius(tnt, CraterModel.Soil.DRY),
-                    Blast.CRATER * CraterModel.chargeDepth(tnt, CraterModel.Soil.DRY))[0] : mean;
+            double upper = s == Surface.PAVED ? count * lawBlocks(CraterModel.chargeRadius(tnt, CraterModel.Soil.DRY),
+                    CraterModel.chargeDepth(tnt, CraterModel.Soil.DRY))[0] : mean;
             double cap = ua.zentix.incoming.registry.ModDataMaps.Penetrability.of(s.layer(0)).thickness();
-            // a bowl shallower than a metre is in the paving alone, thinner towards its edge
-            double lower = s == Surface.PAVED ? Math.min(mean, count * 0.8 * cap * Math.PI * rc * rc) : mean;
-            int lo = (int) Math.max(0, Math.floor(0.6 * lower - 2 * sigma)), hi = (int) Math.ceil(1.45 * upper + 2 * sigma);
+            int lo = (int) Math.max(0, Math.floor(0.6 * mean - 2 * sigma)), hi = (int) Math.ceil(1.45 * upper + 2 * sigma);
             // After a thin cohesive cap, loose soil still rounds up by a whole metre with its fractional probability.
             double deepest = cap + Math.max(0, Mth.ceil(1.3 * depth - cap));
             should = String.format(Locale.ROOT, "%d–%d material m³ (law %s), Ø %s m, material depth ≤ %s m", lo, hi, f(mean), f(2 * rc), f(deepest));

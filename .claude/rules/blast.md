@@ -38,7 +38,7 @@ A charge of any origin, known only by kilograms and place: its wave, gases, harm
 - Clients are told kilograms, height, water and ground, never a look: a new look needs no new packet. A late joiner gets the smoke at its age, without flash and sound.
 
 ## Numbers
-- Kilograms: 0.3 · power³. Factors that serve play and not physics are marked "not physical" at the constant: the size of the crater (`Blast.CRATER`, one for every charge on a face, else a block of TNT digs the pit of a cruise missile; a charge set off below ground digs by the law), the harm in water, the height of the water column.
+- Kilograms: 0.3 · power³. Factors that serve play and not physics are marked "not physical" at the constant: the size of the crater (`Blast.CRATER`, one for every charge on a face, else a block of TNT digs the pit of a cruise missile; of the ground alone, `Opening.enlarged`: a bowl keeps the wave out, so a house beside it would be spared; a charge set off below ground digs by the law), the harm in water, the height of the water column.
 - Push of a matter source is speed times the volume of its shape; grains have weight only through the engine, so jets of soil and water get the speed they leave with and the engine lets them fall.
 - Off ground the rain has soaked the wave lifts nothing but snow (`Front.soaked`, asked once at the burst, `Scene.soaked`); the crater and broken blocks were dry inside.
 - The wave lifts dust by how it lies on each kind of ground (`Scene.Lies`, the kinds are the host's: `Scene.Host.grounds`): loose soil by the law, paving and roofs only the 1.2 g/m² settled there. A host with kinds of its own must name them there, or its ground gives nothing.

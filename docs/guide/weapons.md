@@ -96,7 +96,7 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   is shattered and leaves no block. Rubble lands only where claims let the strike change blocks; with
   `world.debris_stay` off no rubble lands.
 - **The crater** follows the law for a charge on the ground, 0.65·∛W metres across and a quarter of that deep, made twice as large (not
-  physical: by the law a block of TNT digs a single block of a metre), the same for every explosion of the game: about 1.3·∛W metres across,
+  physical: by the law a block of TNT digs a single block of a metre), the same for every explosion of the game: about 1.3·∛W metres across. Only ground is dug so wide; what people build loses what the law takes. It is
   a little smaller in rock, a little larger in waterlogged ground under water; dry sand and the gravel of a rail bed dig
   like soil. A crater is only dug where the blast is at the ground. A missile crater is a pit up to seven blocks across
   and two deep at this charge. A bomb that goes off under the ground digs by the law alone.
@@ -356,7 +356,7 @@ cube root of the charge (all radii here are estimates with a wide range, U.S. Ar
   cobblestone or gravel out to about 10 blocks (chests and other blocks without a material entry stay), and brings down parts of the roofs of tunnels and caves out to about 27 blocks.
   Gas and dust shoot out of the hole the bomb made, and the ground shakes. If the charge is less than about 17 blocks
   deep, the cavity roof caves in all the way up a second later and leaves a pit on the surface.
-- Shallower than about 13 blocks it blows a crater open: near the surface as wide as a surface blast would make, widest
+- Shallower than about 13 blocks it blows a crater open: near the surface as wide as the law gives for a surface blast, without the doubling, widest
   (about one and a half times that) at around half that depth, and shrinking to nothing towards 13 blocks. The closer to the surface, the more of the charge goes into
   the air: blast wave, broken windows and the cloud above are those of a surface blast of that part of the charge.
 - Anything in a void next to the charge, a bunker room or a cave, takes the blast wave and the gas pressure like a

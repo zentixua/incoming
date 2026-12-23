@@ -44,13 +44,13 @@ public final class SurfaceSupportGameTests {
     }
 
     @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_fractional_ground", skyAccess = true)
-    public static void shahedDigsPavedGroundByItsCrater(GameTestHelper h) {
+    public static void shahedDigsRockOverGroundByItsCrater(GameTestHelper h) {
         fractional(h, true);
     }
 
     private static void fractional(GameTestHelper h, boolean supported) {
         ServerLevel level = h.getLevel();
-        // paving on the ground cannot bend like a free wall: nothing goes but the crater in its material
+        // a layer of rock on the ground cannot bend like a free wall: nothing goes but the crater in its material
         double reach = supported ? 1 + Blast.CRATER * CraterModel.chargeRadius(WeaponType.DRONE.spec().charge(), CraterModel.Soil.ROCK) : .5;
         boolean debris = IncomingConfig.SERVER.debrisStay.get();
         IncomingConfig.SERVER.debrisStay.set(false);

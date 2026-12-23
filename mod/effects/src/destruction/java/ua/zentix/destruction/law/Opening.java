@@ -63,7 +63,7 @@ public final class Opening {
         double c = deep > 0 ? Cut.INSIDE : Cut.ON_FACE;
         double[] cut = new double[Cut.values().length];
         for (Cut m : Cut.values()) cut[m.ordinal()] = m.depth(kg, c);
-        double soil = crater(kg, deep) * scale;
+        double law = crater(kg, deep), soil = law * scale, built = Math.min(1, scale);
         double reach = Math.max(cut[Cut.EARTH.ordinal()] + 1, soil > 0 ? soil + deep + 1 : 0);
         int[] end = new int[3];
         double straight = through(cells, cx, cy, cz, ax, ay, az, 1, cut, reach, 0, end);
@@ -102,7 +102,7 @@ public final class Opening {
             // crater, measured from the face: s into it, in metres of this material, q along it
             double ex = x + .5 - fx, ey = y + .5 - fy, ez = z + .5 - fz, into = ex * ax + ey * ay + ez * az;
             double qx = ex - ax * into, qy = ey - ay * into, qz = ez - az * into, q = Math.sqrt(qx * qx + qy * qy + qz * qz);
-            double rc = soil * (deep > 0 ? 1 : own(cells, x, y, z, ax, ay, az, scale)) * s.cut().crater, k = s.thickness(), u = q / rc;
+            double rc = law * (deep > 0 || out.struck.natural() && enlarged(cells, s, x, y, z, ax, ay, az, into) ? scale : built) * s.cut().crater, k = s.thickness(), u = q / rc;
             if (u >= 1) continue;
             double bowl = rc / 2 * (1 - u * u), left = bowl - (into - .5) * k;
             if (into < -rc - .5 || left <= (.2 + .6 * Break.hash(x, y, z)) * k) continue;
@@ -112,7 +112,7 @@ public final class Opening {
         // a bowl of about half a block always takes the struck one, or a field stays whole by chance
         if (out.size == 0 && straight < 0 && soil > 0) {
             int x = floor(fx + ax * .02), y = floor(fy + ay * .02), z = floor(fz + az * .02);
-            double rc = soil * (deep > 0 ? 1 : own(cells, x, y, z, ax, ay, az, scale)) * out.struck.cut().crater;
+            double rc = law * (deep > 0 || enlarged(cells, out.struck, x, y, z, ax, ay, az, .5) ? scale : built) * out.struck.cut().crater;
             if (Math.PI / 4 * rc * rc * rc >= .4) {
                 double v = 1.5 * Math.sqrt(9.81 * rc);
                 out.add(x, y, z, -ax * v, -ay * v, -az * v, false, true);
@@ -126,15 +126,19 @@ public final class Opening {
             out.vy[i] = (float) (out.vy[i] * k);
             out.vz[i] = (float) (out.vz[i] * k);
         }
-        out.radius = soil * out.struck.cut().crater;
+        out.radius = law * (out.struck.natural() ? scale : built) * out.struck.cut().crater;
         out.depth = out.radius / 2;
         out.volume = straight >= 0 ? 0 : Math.PI / 2 * out.radius * out.radius * out.depth;
         return out;
     }
 
-    /** Share of the enlarged crater of a charge on the face for a block: the last one before a free rear face goes by the law alone, or the enlarging would open slabs and walls no cut goes through. */
-    private static double own(Cells cells, int x, int y, int z, double ax, double ay, double az, double scale) {
-        return scale > 1 && !cells.at(x + (int) Math.round(ax), y + (int) Math.round(ay), z + (int) Math.round(az)).solid() ? 1 / scale : 1;
+    /**
+     * Whether the enlarging of a charge on the face counts for a block: it is of the ground alone. What people build goes by the law, or a house beside the charge would lose its
+     * wall to the bowl and be spared the wave, which a bowl keeps out; so does rock that stands over the face, and the last block before a free rear face,
+     * which no cut goes through. Under paving the ground goes by the law too: no hollow is left beneath it.
+     */
+    private static boolean enlarged(Cells cells, Stuff s, int x, int y, int z, double ax, double ay, double az, double into) {
+        return s.natural() && (into > 0 || s.cut() == Cut.EARTH) && cells.at(x + (int) Math.round(ax), y + (int) Math.round(ay), z + (int) Math.round(az)).solid();
     }
 
     /**

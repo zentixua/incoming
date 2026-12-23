@@ -155,6 +155,25 @@ class BlastTest {
         }
     }
 
+    /** A house beside the charge gets no less for the larger crater: its wall is not the ground's. */
+    @Test
+    void largerCraterSparesNoHouse() {
+        for (Stuff wall : new Stuff[]{Stuffs.BRICK, Stuff.of(Material.CONCRETE, 1), Stuff.of(Material.ROCK, 1)}) for (double kg : new double[]{TNT, 50, 150}) for (int gap = 1; gap <= 2; gap++) {
+            int[] house = new int[2];
+            double[] behind = new double[2];
+            for (int i = 0; i < 2; i++) {
+                Yard y = new Yard().house(gap, -5, gap + 10, 5, 4, wall, wall);
+                Blast b = new Blast();
+                b.run(y, .5, .06, .5, kg, 0, -1, 0, i == 0 ? 1 : Blast.CRATER);
+                for (int k = 0; k < b.size; k++) if (Room.y(b.place[k]) >= 0) house[i]++;
+                behind[i] = b.wave.shareAt(gap + 1.5, 1, .5);
+            }
+            String where = wall.name() + ", " + kg + " kg, " + gap + " off";
+            assertEquals(house[0], house[1], .1 * house[0] + 1, where);
+            assertEquals(behind[0], behind[1], .1 * behind[0] + .01, where);
+        }
+    }
+
     @Test
     void waterTakesTheBlast() {
         Yard y = new Yard().box(2, 0, -3, 2, 3, 3, Stuffs.BRICK).box(0, 0, 0, 0, 0, 0, Blast.WATER);

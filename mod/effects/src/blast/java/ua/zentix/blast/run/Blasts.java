@@ -6,6 +6,7 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -110,8 +111,8 @@ public final class Blasts {
 
     record Order(Detonation what, Consumer<Detonation.Answer> then, Runnable gone) {}
 
-    /** Told when the world no longer shows the blocks of a front. */
-    private record Emptying(Front front, Runnable then) {}
+    /** Told when the world no longer shows the blocks of a front, nor those {@code shared} of its hole that an earlier charge has taken. */
+    private record Emptying(@Nullable Front front, long[] shared, Runnable then) {}
 
     /**
      * Fronts under way in a level, and the blocks they have taken that the world still shows: destruction takes them out some ticks later, and
@@ -134,7 +135,8 @@ public final class Blasts {
             if (emptying.isEmpty()) return List.of();
             List<Emptying> out = new ArrayList<>();
             emptying.removeIf(m -> {
-                if (m.front.stands(until::containsKey)) return false;
+                if (m.front != null && m.front.stands(until::containsKey)) return false;
+                for (long p : m.shared) if (until.containsKey(p)) return false;
                 out.add(m);
                 return true;
             });
@@ -490,6 +492,7 @@ public final class Blasts {
             Blast blast = answer(c.laws, w);
             if (blast == null) breaks.add(() -> w.order.then.accept(Detonation.Answer.REFUSED));
             else {
+                long[] shared = w.breaks ? Arrays.stream(blast.place, 0, blast.size).filter(g.until::containsKey).toArray() : new long[0];
                 List<BlockPos> blocks = reaches(level, w, w.at, w.kg, c.seen, blast, g);
                 blast.free();
                 if (c.crafts != null) c.crafts.go(level, w);
@@ -497,8 +500,8 @@ public final class Blasts {
                 breaks.add(() -> {
                     Front front = w.breaks ? goes(level, w, blocks, c.left, blast, g) : null;
                     w.order.then.accept(Detonation.Answer.WENT_OFF);
-                    if (front == null) w.order.gone.run();
-                    else g.emptying.add(new Emptying(front, w.order.gone));
+                    if (front == null && shared.length == 0) w.order.gone.run();
+                    else g.emptying.add(new Emptying(front, shared, w.order.gone));
                 });
             }
             if (++reached == all.size()) queue(level).addAll(breaks);
