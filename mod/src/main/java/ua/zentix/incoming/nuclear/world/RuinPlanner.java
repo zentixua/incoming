@@ -647,6 +647,7 @@ public final class RuinPlanner {
         Blast.Props under = s.props(lx, ground, lz);
         boolean bush = !stripped && hash(x, y, z, 43) < DEAD_BUSH && (under.is(Blast.Props.DIRT) || under.is(Blast.Props.SAND));
         s.set(lx, y, lz, bush ? DEAD_BUSH_STATE : AIR);
+        if (!stripped) s.burnt.add(BlockPos.asLong(x, y, z));
     }
 
     /**
@@ -810,6 +811,8 @@ public final class RuinPlanner {
         private final Int2ObjectOpenHashMap<BlockState> changes = new Int2ObjectOpenHashMap<>();
         /** Fuel the light may set burning: place and chance; what reaches one place by several ways adds up. */
         final LongArrayList fires = new LongArrayList();
+        /** Plants the light burnt, by their foot; what the wind tore off with the turf is not among them. */
+        final it.unimi.dsi.fastutil.longs.LongOpenHashSet burnt = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
         final it.unimi.dsi.fastutil.doubles.DoubleArrayList fireChance = new it.unimi.dsi.fastutil.doubles.DoubleArrayList();
         /** Toppled-tree logs in neighboring chunks: position (height from surface at replacement) and state. */
         final LongArrayList outside = new LongArrayList();
@@ -888,9 +891,12 @@ public final class RuinPlanner {
                 if (hash(fx, fy, fz, CATCHES) >= fireChance.getDouble(k)) continue;
                 boolean stays = NukeFires.stays(ctx.d, fx, fy, fz);
                 if (!stays && !flashLayer) continue;
-                while (fy > minY && get(fx & 15, fy, fz & 15).isAir()) fy--;
-                Blast.Props fuel = props(fx & 15, fy, fz & 15);
-                if (fuel.fuel() == null && !fuel.is(Blast.Props.FLAMMABLE)) continue;
+                // a plant the light burnt is planned as its remains and burns where it stood
+                if (!burnt.contains(f)) {
+                    while (fy > minY && get(fx & 15, fy, fz & 15).isAir()) fy--;
+                    Blast.Props fuel = props(fx & 15, fy, fz & 15);
+                    if (fuel.fuel() == null && !fuel.is(Blast.Props.FLAMMABLE)) continue;
+                }
                 burning.merge(key(fx & 15, fy, fz & 15), stays ? 0 : RuinPlan.BLOWN, (a, b) -> a & b);
             }
             ChunkPos pos = new ChunkPos(chunkX, chunkZ);

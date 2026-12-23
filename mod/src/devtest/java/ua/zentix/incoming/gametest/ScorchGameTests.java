@@ -546,7 +546,7 @@ public final class ScorchGameTests {
     @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_firetick_on", skyAccess = true)
     public static void flashLightsFireWithFireTick(GameTestHelper h) {
         int[] got = flashFires(h, true, 20_000);
-        h.assertTrue(got[0] > 0, "with doFireTick on the flash lit no fire");
+        h.assertTrue(got[0] > 500, "with doFireTick on the flash lit " + got[0] + " fires in a dry meadow");
         h.assertTrue(got[2] == 0, got[2] + " plants on scorched ground neither burn nor are burnt");
         h.succeed();
     }
@@ -837,6 +837,7 @@ public final class ScorchGameTests {
             int i = k >> 12, c = k & 4095;
             int want = Block.getId(expected[i].getBlockState(c & 15, c >> 8, (c >> 4) & 15));
             if (live[k] == want) continue;
+            if (burning(chunk, c & 15, chunk.getMinBuildHeight() + (i << 4) + (c >> 8), (c >> 4) & 15)) continue;
             if (want == world[k] && live[k] == flashed[k]) {
                 kept[0]++;
                 continue;
@@ -937,6 +938,14 @@ public final class ScorchGameTests {
         return n;
     }
 
+    /** A plant on fire, or the top of one: the plan holds what the fire will leave of it. */
+    private static boolean burning(LevelChunk chunk, int x, int y, int z) {
+        BlockPos at = chunk.getPos().getBlockAt(x, y, z);
+        BlockState st = chunk.getBlockState(at);
+        return (st.is(Blocks.SHORT_GRASS) || st.is(Blocks.TALL_GRASS)) && chunk.getLevel() instanceof ServerLevel level
+                && (Fires.burns(level, at) || Fires.burns(level, at.below()));
+    }
+
     /** Places and cells of the biome where the chunk is not the same as sections {@code expected} (before 4 examples), or null. */
     @Nullable
     private static String differ(LevelChunk chunk, LevelChunkSection[] expected) {
@@ -968,7 +977,7 @@ public final class ScorchGameTests {
                 for (int z = 0; z < 16; z++) {
                     for (int x = 0; x < 16; x++) {
                         BlockState was = live[i].getBlockState(x, y, z), want = expected[i].getBlockState(x, y, z);
-                        if (withBlocks && was != want && blocks++ < 4) out.append(String.format(Locale.ROOT, " [x %d y %d z %d: %s | %s]", x, y0 + y, z, was, want));
+                        if (withBlocks && was != want && !burning(chunk, x, y0 + y, z) && blocks++ < 4) out.append(String.format(Locale.ROOT, " [x %d y %d z %d: %s | %s]", x, y0 + y, z, was, want));
                     }
                 }
             }
