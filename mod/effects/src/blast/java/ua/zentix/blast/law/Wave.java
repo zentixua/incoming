@@ -86,7 +86,7 @@ public final class Wave {
     }
 
     /** Blocks to follow the front of a working charge to. */
-    static int reach(double kg) {
+    public static int reach(double kg) {
         int m = 2;
         while (m < FURTHEST) {
             double p = Shock.peak(m, kg) / 1000 - SOFT_P, i = Shock.impulse(m, kg) - SOFT_I;

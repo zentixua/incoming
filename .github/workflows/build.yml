@@ -465,6 +465,16 @@ jobs:
         run: |
           ./gradlew runPartsTest --console=plain
           grep -E 'All [1-9][0-9]* required tests passed' effects/run/gametest/logs/latest.log
+      - uses: actions/cache@v5
+        with:
+          path: mod/run/ci-mods
+          key: runtime-mods-${{ hashFiles('tools/fetch_runtime_mods.py') }}
+      - name: Libraries with craft
+        working-directory: mod
+        run: |
+          python3 ../tools/fetch_runtime_mods.py run/ci-mods
+          ./gradlew runPartsTest -PmcModsDir=run/ci-mods --console=plain
+          grep -E 'All [1-9][0-9]* required tests passed' effects/run/gametest/logs/latest.log
       - name: Failure logs
         if: failure()
         uses: actions/upload-artifact@v6

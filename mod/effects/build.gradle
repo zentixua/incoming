@@ -48,6 +48,8 @@ def companion = "dev.ryanhcode.sable-companion:sable-companion-common-${minecraf
 dependencies {
     (['lab', 'test'] + parts.keySet()).each { add("${it}CompileOnly", "$companion:$sable_companion_version") }
     ['lab', 'test'].each { add("${it}RuntimeOnly", "$companion:$sable_companion_version") }
+    // to push a craft (Craft.Body): the companion has no call for it
+    baseCompileOnly("dev.ryanhcode.sable:sable-common-${minecraft_version}:${sable_version}") { transitive = false }
     // a range, not an exact version: Sable carries the same companion with its own range, and FML picks one version
     // suitable for all — exactly [1.6.0] would not let in a game with Sable that brings 1.6.1
     jarJar(companion) {
@@ -135,6 +137,12 @@ neoForge {
         }
     }
 }
+// -PmcModsDir=<folder>, as in mod/build.gradle: GameTests with Sable's craft; without it they pass over them
+tasks.register('partsTestMods', Sync) {
+    if (project.findProperty('mcModsDir')) from(rootProject.file(project.findProperty('mcModsDir'))) { include 'sable-neoforge-*.jar' }
+    into 'run/gametest/mods'
+}
+tasks.matching { it.name == 'runPartsTest' }.configureEach { dependsOn 'partsTestMods' }
 // a new world each time, as in mod/build.gradle
 tasks.matching { it.name == 'runPartsTest' }.configureEach { doFirst { project.delete(project.file('run/gametest/world')) } }
 
