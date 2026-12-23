@@ -81,6 +81,26 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
 
     Release times(double k) { return new Release(x, y, z, shape, amounts.times(k), uneven, seed, dust, roofed); }
 
+    /**
+     * What a step of {@code dt} s gives, born in cells {@code across} m wide in the wind {@code windX}, {@code windZ}. A hot place narrower than a cell would warm
+     * all of the lowest one a little and creep along the ground. Its plume is known: at x m downwind it stands
+     * 1.6·F^⅓·x^⅔/u high and .6 of that is its half-width (Briggs 1975), F its buoyancy a second over π, u the wind. So its smoke is given along that way, up
+     * to where it is as wide as five cells, at most twelve cells downwind (a weak one
+     * that creeps even so is left as it is, and one with a roof over that way too): the solver spreads a thinner one to that width, and it hardly rises (measured: over
+     * 3.6 MW it stood 9.6 m high after 26 s in cells of 4 m, 18.7 m in cells of 1 m).
+     */
+    Release fitted(MatterBlocks blocks, double across, double dt, double windX, double windZ) {
+        if (shape.kind() != Shape.Kind.COLUMN || shape.ax() != 0 || shape.az() != 0 || !(amounts.heat() > 0) || 2 * shape.radius() >= across || shape.ay() <= 0) return this;
+        // no more gas than its warmth makes, and no push: a plume, not a jet
+        if (amounts.gas() > amounts.heat() / 9 || amounts.pushX() != 0 || amounts.pushY() != 0 || amounts.pushZ() != 0) return this;
+        double u = Math.max(Math.hypot(windX, windZ), .5), rise = 1.6 * Math.cbrt(amounts.heat() / dt / Math.PI) / u;
+        double x = Math.min(Math.pow(2.5 * across / .6 / rise, 1.5), 12 * across), up = rise * Math.pow(x, 2 / 3.);
+        if (up <= Math.max(shape.ay(), x >= 12 * across ? 2 * across : 0)) return this;
+        double foot = y + .5, open = Double.POSITIVE_INFINITY;
+        if (blocks.way(this.x, foot, z, this.x, y + up, z) != open || blocks.way(this.x, foot, z, this.x + x * windX / u, y + up, z + x * windZ / u) != open) return this;
+        return new Release(this.x, y, z, Shape.column(shape.x(), shape.y(), shape.z(), x * windX / u, up, x * windZ / u, shape.radius()), amounts, uneven, seed, dust, roofed);
+    }
+
     /** Farthest the shape reaches from its place: x0 y0 z0 x1 y1 z1. */
     void box(float[] b) {
         float r = (float) shape.radius() * (shape.kind() == Shape.Kind.BALL ? 1.35f : 1), up = shape.kind() == Shape.Kind.DISC || shape.kind() == Shape.Kind.RING ? (float) shape.height() : shape.height() > 0 ? (float) shape.height() : r;
@@ -92,11 +112,8 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
     }
 
     /** Volume of the shape, m³. */
-    float volume() { return volume(.1); }
-
-    /** Volume of cells {@code h} m wide the shape covers at least: it is never born narrower than a cell. */
-    private float volume(double h) {
-        double r = Math.max(shape.radius(), h);
+    float volume() {
+        double h = .1, r = Math.max(shape.radius(), h);
         return (float) switch (shape.kind()) {
             case BALL, JET -> 4.19 * r * r * r;
             case DISC, RING -> Math.PI * (r * r - shape.inner() * shape.inner()) * Math.max(shape.height(), h);
@@ -104,8 +121,8 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
         };
     }
 
-    /** @param cell volume of the cells it is born in, m³ */
-    void write(ByteBuffer b, float cell) {
+    /** @param born width of the cells it is made for, m */
+    void write(ByteBuffer b, float born) {
         b.putFloat(x).putFloat(y).putFloat(z).putFloat((float) shape.radius());
         b.putFloat((float) shape.ax()).putFloat((float) shape.ay()).putFloat((float) shape.az()).putInt(shape.kind().ordinal());
         b.putFloat((float) amounts.soot()).putFloat((float) amounts.fine()).putFloat((float) amounts.coarse()).putFloat((float) amounts.heat());
@@ -113,6 +130,6 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
         b.putFloat((float) amounts.mist()).putFloat((float) amounts.grains()).putFloat((float) (d * dust.red())).putFloat((float) (d * dust.blue()));
         b.putFloat((float) amounts.pushX()).putFloat((float) amounts.pushY()).putFloat((float) amounts.pushZ()).putFloat((float) amounts.outward());
         b.putFloat((float) shape.inner()).putFloat((float) shape.height()).putFloat(uneven).putInt(seed);
-        b.putFloat((float) amounts.gas()).putFloat(1e8f / Math.max(volume(Math.cbrt(cell)), 8 * cell)).putFloat(roofed ? 1 : 0).putFloat(Float.POSITIVE_INFINITY);
+        b.putFloat((float) amounts.gas()).putFloat(born).putFloat(roofed ? 1 : 0).putFloat(Float.POSITIVE_INFINITY);
     }
 }

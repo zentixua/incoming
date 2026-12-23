@@ -36,7 +36,8 @@ light and transmittance in front of a point (layer quads, probes, glass).
 - A cell's own share moves the surface by less than a cell, too little for lumps two to four cells wide: broken matter takes 0.7
   of its share from the parent cell (`WIDE`), a band twice as wide with the same matter.
 - `w` of the carried coordinates is how broken the matter is: made by shear and wherever a source or a wave gives matter,
-  carried by the gas, spent in `calm` seconds. Old haze is smooth, a young front is crisp. It is carried by the matter, not by
+  carried by the gas, spent in `calm` seconds. Both go by the cell: an eddy twice as wide turns 2^⅔ times slower and lives as much longer
+  (Kolmogorov), so a raid's cloud in cells of 8 m keeps its billows; cells over 16 m go as those of 16. Old haze is smooth, a young front is crisp. It is carried by the matter, not by
   volume: clean air has no say, or outlines, where air and matter mix, would go smooth first.
 
 ## Light
@@ -47,6 +48,9 @@ sun and in its creases.
 
 The sun's depth of every node is found each step. The sky and the ground, which change slowly, are read by a quarter of the nodes in turn
 (`TURN` in `light.csh`; at once where matter is new or the sun moved): 45 % fewer reads, at most 4 levels of 255 off at 0.5 s.
+
+The sky's light fades on its way down by colour, as the matter's albedo has it (diffusion: √((1 − a)(1 − 0.6a))): under dust it is warm, not blue. What is
+still blue on a dark underside is the air before it: at 330 m at noon 15, 21 and 31 of 255 over 42, 37 and 33.
 
 **Colour of the light** (`client/far/Daylight`). The light on open ground is the game's; `Daylight` parts it into the sun's beam and the sky by the
 mod's own air: what clean air takes out of the beam comes back from the sky, half of it down, and four fifths of what haze takes. Overhead
@@ -91,6 +95,9 @@ the roof, then held in; from inside, the burning pieces fall and go out: ![game]
   `matter_front.glsl`), so a trail behind the cloud is hidden and one in it fades.
   The volume is coarse, so it only gives the share of the matter that stands before the quad; shape and light are the
   composite's own picture (`matterFrontSeen`). With the volume's light alone a fireball behind soot showed as a smooth disc in it.
+- The shadow is drawn in squares of 384 texels across the sun (`MatterPicture.shadow`, `shade.csh`): one round all the matter, and once that is
+  over 1.5 times as wide, squares round the eye of 96, 384 and 1536 m to a side before it, each fading into the next. With one alone, two strikes
+  3 km apart drew the shadow at the eye in cells of 16 m, a dark patch with straight edges. A frame draws only those in use: one for a lone cloud.
 - The shadow takes only light the surface has from the open sky (`Behind.open`, in the game `OpenAir`): nothing in a room, and
   lamps keep theirs.
 
@@ -125,7 +132,7 @@ without a view (`memory on the card`): measured there at 512, 640 and 1024 brick
 | MEDIUM | 448 | 1.8 M | 214 MB | 51 MB | 265 MB |
 | HIGH | 640 | 2.6 M | 306 MB | 51 MB | 357 MB |
 
-Fixed: waves, noise, page table, shadow map and the buffers of the sources. Each view adds its frames, 17 bytes a pixel and 48 a half-resolution pixel: 12 MB at
+Moving solids add 23 KB a brick (7, 10, 15 MB) from the first body that meets matter until the engine closes. Fixed: waves, noise, page table, shadow map and the buffers of the sources. Each view adds its frames, 17 bytes a pixel and 48 a half-resolution pixel: 12 MB at
 854 x 480, 59 MB at 1920 x 1080, 117 MB at 2560 x 1600. A brick: 365 KB are 18³ cells (one of its neighbours all round) of 64 bytes
 (two copies of velocity and of the two matter volumes and the vortex force in half floats, pressure in a full one, block faces), 46 KB
 what light meets in each cell (`look.csh`), 70 KB the picture's nodes, 8 KB what passes between levels.

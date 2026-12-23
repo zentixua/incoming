@@ -21,7 +21,7 @@ public final class StrikeLab {
     }
 
     public static void main(String[] args) throws Exception {
-        if (args[0].equals("examples")) { MatterLab.main(args); return; }
+        if (args[0].equals("examples") || args[0].equals("bodies")) { MatterLab.main(args); return; }
         MatterLab.window(); File out = new File(args[1]); out.mkdirs(); Map<String, String> set = MatterLab.settings(args);
         light("noon", .02f, 1, .02f, 1); light("evening", .98f, .1736f, .02f, 1); light("dark", .98f, -.17f, .02f, 0);
         if (set.containsKey("count")) MatterPicture.defines = new String[]{"COUNT"};
@@ -31,6 +31,7 @@ public final class StrikeLab {
             case "bench" -> LabBench.run(out, set);
             case "fall" -> LabScenes.fall(out, set);
             case "tunnel" -> LabScenes.tunnel();
+            case "corner" -> LabScenes.corner();
             case "late" -> LabScenes.late(out, set);
             case "view" -> LabScenes.view(out, set);
             case "check" -> LabScenes.check(set);

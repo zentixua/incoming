@@ -47,7 +47,8 @@ final class InTheWay implements Scene.Body {
             b.open(w, h, d);
             for (int y = 0; y < h; y++) for (int z = 0; z < d; z++) for (int x = 0; x < w; x++) if (in[x + w * (z + d * y)] > full) b.put(x, y, z);
             b.cover();
-            if (b.size > MOST && side < 16) continue;
+            // none: a thin slope is in no cell by half
+            if ((b.size > MOST || b.size == 0) && side < 16) continue;
             all.clear();
             for (int i = 0; i < b.size; i++) {
                 int o = 6 * i;
