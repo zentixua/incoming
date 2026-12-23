@@ -1,0 +1,68 @@
+# The split into libraries and mods
+
+Goal: one universal chain of cause and effect. A missile, TNT, a fireplace or another mod's launcher gives a cause; the same laws decide what breaks, falls, burns
+and smokes. It is a sandbox of simple laws: we write laws, never scenarios, and scenarios come out of the laws meeting each other. The test: something nobody
+planned happens and is right, with no line of code for that case. Every part has one responsibility and can be used without the others' weapons.
+
+## Who does what
+| Part | Its work | Not its work |
+|---|---|---|
+| Volume (client, own jar) | shows matter, heat and push as smoke, dust, fog | where they come from |
+| Explosions | wave, gases, harm to mobs and players, fireball, flash, blast sound, heat given, dust lifted by the wave | whether a block breaks |
+| Destruction | strength, what breaks, crater, thrown and falling pieces (one model), support, blows below, rubble pile, its dust and sound | why the load came |
+| Fires | what burns, spread, soot, charring, putting out, flames, roar, its smoke | falling of what burnt through |
+| Base, with a client half (scene) | block facts, air and wind, clocks, work budget, chunk readiness, one block writer (claims, light, far terrain), the cause of an event; client: the one volume engine, light, sound mix | no look or gameplay of its own |
+
+Mods: Incoming (all; only its strikes; nuke, blackout, weapons); Explosions mod (explosions + destruction); Fires mod (fires + destruction). All with volume.
+
+## Rules of the border
+- Volume depends on nothing of ours. Calls go down only: explosions -> destruction; all -> base; fires reach destruction through the caller; client halves -> volume through scene.
+- Libraries never look for each other or for installed mods. A mod registers once what follows from its own events (heat, weakened block), found by the origin in the `Cause`, so Incoming + Explosions mod leaves TNT fire vanilla.
+- Explosions -> destruction: ask, offer the list to claims, then an open event that removes blocks in portions and starts support when closed; plus a load field for far glass.
+- Laws work on snapshots of blocks, not only on the live world: the nuke keeps its own planner and uses the same laws.
+- Every fire cell, fall and explosion keeps its cause in the save; that is how "only ours" is told apart. World mods never take our own explosions twice; other mods' ordinary explosions are taken by default, with a tag list of exceptions (install it and any weapon mod is transformed). Three levels for a foreign weapon: alone = vanilla; with our mods = taken over, charge estimated from the
+  vanilla power; direct integration through the API = real charge, direction, place of burst. The libraries' licence must allow the third level: it is decided before
+  publishing, and until then no foreign GPL code goes into a library.
+- Every library keeps a small documented `api` package apart from its inside, with an example that uses nothing else. After the first release it changes only by addition or with a new major version.
+- Two nested jars: volume, and one effects library with the other parts as modules inside, borders held by the compiler. Each library is a Gradle subproject with its real version: a jar of a bare source set gets a hash for a version, and the loader cannot merge the copies of two mods. One version and release for all mods. Test: mods of mixed versions.
+- Neutral new ids, old public ones still read. Libraries add no blocks, items or entities (the falling-piece prototype may challenge this).
+
+## Imports
+May import: base -> Minecraft, NeoForge; scene -> base, matter; destruction, fire -> base (client halves: scene); blast -> base, destruction (client half: scene);
+Incoming and world mods -> all. Nothing else; the class path of each subproject holds it. No weapon, nuke or `incoming` word in a library.
+
+## Shared types (in base, written first)
+- `Cause`: who (player, entity, block or none), an id of the event, its origin (which mod), and `WorldRules`: what the world allows, taken when the event is ordered. Saved with every running fire, fall and pool.
+- `Blocks` (a window): block states of a box, readable off the server thread; from the live world or from a snapshot. **All laws take this, never `ServerLevel`.** Answers whether a place
+  has changed since the shot was taken.
+- `BlockFacts`: strength class, mass, thickness, span, side stiffness, limits for tension and shear, fuel class, alive or dry, soil, natural ground or built, what it becomes in a pile; by tags and a data map, one answer per state for all parts.
+- `Load`: peak pressure, impulse, duration, direction; or contact charge in kg on a face. Which face, and whether the back is free. SI units.
+- `LoadField`: load as a function of place and time, for wide sweeps (glass).
+- `Heat`: a pulse (energy on a surface, with the place or way of its source, so a wall shades what is behind it) or fuel (kg, kind, place, spread).
+- `Consequences`: receivers a mod registers once for its origin, found by the event's `Cause` (code cannot be saved, a fire after a restart must still find them): heat, lost support, sources for the picture. Default: nothing. A library never looks for another or for a mod.
+- `BlockWriter`: the only way a library changes the world: asks claims with the `Cause`, waits for ready chunks, never the craft plot grid, light, notice to far-terrain mods, budget. Has a way "removed by an
+  explosion" with the vanilla `Explosion` (drop rule, the block's own reaction). Can answer beforehand whether a place may be changed for a `Cause`.
+- `Running`: the one list of running events; sends their state to late joiners.
+- `WorkBudget`: one per server; parts register lanes with a share; one lane is for background threads. `Air`: wind, density, sound; `Clocks`. `Shock`: the law of the wave in air (pressure, impulse,
+  phase, arrival), used by blast, destruction, hearing and the nuke. `Craft`: a place on a craft to the world and back.
+
+## Calls between parts
+1. blast -> destruction. Pure, no allocation on the hot path: `ask(Blocks, pos, Load)` breaks or not, share let through, starting speed; `contact(Blocks, face, axis, depth, kg)` the hole,
+   the share that goes in, the crater (callable on the client too); `support(Blocks, removals)` what will fall and the pile it leaves, without motion, for the nuke and for falls nobody sees.
+   Then blast offers the whole list to claims and to `Detonate`. Then `open(Cause, Consequences)` -> event, `event.remove(portion, speeds)` nearest first in one front with the bodies (pieces fly at once), `event.close()`:
+   support starts. Blast closes when the front has left the zone where it breaks walls, not after far glass, else a house hangs in the air; an event left open closes itself after 20 ticks (est.) with a log line. All blasts of one tick over one area ask before any removes; destruction keeps the list of open events. Also `sweep(LoadField)` for far glass.
+2. fire -> destruction: `weakened(place, share of strength left, Cause)` or removed, through `Consequences`, wired by the caller.
+3. blast -> its caller: `Heat`; the caller hands it to fire, to vanilla fire or to nobody.
+4. destruction, on commit: removed blocks -> support -> falling pieces -> blows on what is below -> one rubble pile, in the same running event.
+5. client: each part gives `MatterSource`s, lights and sounds to scene; scene holds the only `Matter`. Every running event sends its state to a late joiner.
+6. Base marks every explosion a library started and every claim question; the explosions mod takes only unmarked ones, all ordinary ones by default, exceptions by tag.
+
+7. Matter for the picture: nothing is counted twice. Crater soil: destruction's pure law, computed on the client by blast and put into one source with its soot. Broken walls, falls and the pile:
+   destruction's own dust from what was really removed, crater soil excluded. Blast adds gases, soot and what the wave lifts from ground left whole. scene alone turns soil into matter. One source per fire, pool, pile or front, never per block:
+   at most 1024 sources act in a step, the card's budget is common. Light inside smoke is given only by the owner of the flame.
+
+8. One ear, one shake and one flash per client live in scene; blast and the nuke give the dose and the light.
+9. Ore and contents are never lost: a broken block drops by the explosion's rule (one list per event) or gives its item when its rubble is mined; chests and machines spill where they stood.
+
+10. From the joint scene (probe/together): `Consequences.moved(from, to, piece)`, so fire travels with a flying wall and goes on in the pile; whoever changes a block's look (charring) tells destruction, so its pieces look
+   the same; blast gives its `Heat` before blocks are removed; the block gone and the piece born reach the client in one packet; the tick of the burst itself is portioned (one house took 49 ms in one tick).
