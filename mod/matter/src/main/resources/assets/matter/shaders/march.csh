@@ -111,7 +111,7 @@ void main() {
 #endif
     float t = 0., T = 1., ct = dot(d, SUN), md = 0., carry = j, fine = .5; vec3 C = vec3(0);
 #ifdef FLAMES
-    float flame = 0., Tb = 1.; vec3 Cb = vec3(0); { vec2 f = imageLoad(FLAMEAT, clamp(ivec2(uv * vec2(full)), ivec2(0), full - 1)).rg; if (f.g > .004) flame = f.r / f.g; }
+    float flame = 0., Tb = 1., Cb = 0.; { vec2 f = imageLoad(FLAMEAT, clamp(ivec2(uv * vec2(full)), ivec2(0), full - 1)).rg; if (f.g > .004) flame = f.r / f.g; }
 #endif
     float hidden = 1.; if (FOG.z > .5) hidden = max(length(d.xz), abs(d.y));
     vec4 ph; { float g = .62; for (int o = 0; o < 4; o++) { ph[o] = mix((1. - g * g) / pow(1. + g * g - 2. * g * ct, 1.5), .91 / pow(1.09 + .6 * ct, 1.5), .4) * .25; g *= .5; } }
@@ -230,14 +230,14 @@ void main() {
             float air = exp(-s * (AIR.x * along(d.y * s * AIR.w) + AIR.y + AIR.z)); vec3 veil = mix(AIRC.rgb, near, air); if (FOG.y > 0.) air *= 1. - smoothstep(FOG.x, FOG.y, s * hidden); sc = mix(veil, sc, air);
             float thick = e * st, w = T * (1. - exp(-thick)); C += w * sc; T -= w;
 #ifdef FLAMES
-            if (s < flame) { Cb = C; Tb = T; }
+            if (s < flame) { Cb = C.r + C.g + C.b; Tb = T; }
 #endif
             md += w * s; st = min(thick < .07 + .5 * (1. - T) ? st * 1.6 : st, wide);
         }
         carry = clamp((s - te) / st, 0., 1.); fine = min(st / most, 1.); t = te + 1e-3;
     }
 #ifdef FLAMES
-    if (flame > 0.) { vec3 one_ = vec3(1); imageStore(OF, q, vec4(log(max(Tb, 1e-4)) / min(log(max(T, 1e-4)), -1e-4), dot(Cb, one_) / max(dot(C, one_), 1e-5), flame, 1. - T)); } else imageStore(OF, q, vec4(0));
+    if (flame > 0.) { imageStore(OF, q, vec4(log(max(Tb, 1e-4)) / min(log(max(T, 1e-4)), -1e-4), Cb / max(C.r + C.g + C.b, 1e-5), flame, 1. - T)); } else imageStore(OF, q, vec4(0));
 #endif
     float mw = 1. - T; if (T < .025 * 1.4) { C /= 1. - T; T = 0.; }
 #ifdef FRONT
