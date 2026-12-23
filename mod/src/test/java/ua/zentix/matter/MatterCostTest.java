@@ -35,17 +35,21 @@ class MatterCostTest {
     void cellsDoNotGoByTheFrameRate() {
         for (double fps : new double[]{30, 60, 120}) {
             double c = 1; for (int i = 0; i < 100; i++) { double step = 216 / fps / Math.sqrt(c);      // 7.2 ms a frame at 30, measured
-                c = MatterCost.next(c, 5.3 + step, step, 1000 / fps, 7); }
-            assertTrue(c < 1.3, fps + " frames a second: " + c);
+                c = MatterCost.next(c, 5.5 + step, step, 1000 / fps, 7); }
+            assertTrue(c < 1.05, fps + " frames a second: " + c);
         }
     }
 
-    /** A card so slow that the smoke itself makes the frames long: the steps get no more of a frame than the budget, and no more for the frames growing. */
+    /** A card so slow that the smoke itself makes the frames long: the steps get no more of a frame than one and a half budgets, and no more for the frames growing. */
     @Test
     void theSmokesOwnFramesDoNotLoosenTheRule() {
         double c = 1, step = 0; for (int i = 0; i < 200; i++) { step = 24 / c; c = MatterCost.next(c, 5 + step, step, 25 + step, 12); }
-        assertTrue(step <= 12.01, "steps " + step + " ms of a frame, cells " + c);
+        assertTrue(step <= 18.01, "steps " + step + " ms of a frame, cells " + c);
     }
+
+    /** The card's waiting for the thread is no cost of a step; a step ten times as dear as usual is seen at once. */
+    @Test
+    void onlyWaitingIsTakenOff() { assertEquals(5.5, MatterCost.steps(7.2, 5.5, 4)); assertEquals(26, MatterCost.steps(30, 3, 4)); assertEquals(4, MatterCost.steps(4, 5, 3)); assertEquals(9, MatterCost.steps(9, Double.NaN, 3)); }
 
     /** Seconds a driver takes to compile are no stall of the card; a stall is, whatever the thread did. */
     @Test

@@ -37,9 +37,13 @@ final class Costs {
         if (n == 0) { ms[kind] = sample; missing--; } else ms[kind] *= sample > ms[kind] ? 1 + pace : 1 - pace;
     }
 
+    private double worked;
+    /** What the works begun since the last call usually take, ms; NaN: not all are measured yet. */
+    double worked() { double w = missing > 0 ? Double.NaN : worked; worked = 0; return w; }
+
     /** The work begins; with no stamp free it goes unmeasured. */
     void begin(int kind) {
-        read(); if (next - oldest == RING) { open = -1; return; }
+        read(); worked += ms[kind]; if (next - oldest == RING) { open = -1; return; }
         open = next % RING; kinds[open] = kind; GL33C.glQueryCounter(queries[2 * open], GL33C.GL_TIMESTAMP);
     }
 

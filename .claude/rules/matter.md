@@ -51,7 +51,7 @@ The engine is a product of its own inside this repository; Incoming is its first
 - `run.sh bodies` holds the bodies; without them, and without torn air, `.state` files stay equal to the byte.
 
 ## Time
-- A step is 0.05 s, shared out over the frames until the next one is due (`begin`, `work`). The picture lies between the last two
+- A step is 0.05 s, 0.1 s where nothing young bursts (`Event.steady`: a fire's breath), shared out over the frames (`begin`, `work`). The picture lies between the last two
   solutions (`Pairs`, halves of the volumes in z), so nothing seen jumps when a new one comes. The detail has two pairs of phases, a long-lived one and one renewed soon where the flow
   tears (`coords.csh` `torn`): never one pace for the whole cloud by its fastest gas, that was a jerk 4 times a second (`picture.md`).
 - An event ages by the air's clock (`BlastTime`), or by its own (`Event.clock`: a detonation's motion age M). Nuclear fires burn by the strike
@@ -137,9 +137,9 @@ The engine is a product of its own inside this repository; Incoming is its first
   its memory four volumes a frame by `MatterEngine.stock`; one made afresh in an unseen past does not wait, or that past is judged again each frame). What prepares a step (bricks, waves, blocks, records)
   runs in pieces by a clock (`Matter.SLICE`, `MatterEngine.enough`) and goes on in the next frame. Until all of it is there nothing of the step is on the card: a new brick's cells wait in `Brick.cells`
   while another is still shown from its slot. The passes keep their order, so the matter is the same to the last bit (`StrikeLab pieces`). New work of a step goes into such a piece and asks `enough()`.
-  An unseen past and frames over 0.05 s run without the clock, or they would never catch up. `behind=` in the log is how far preparation lags, s: over 0.1 for long means there is too much work for the clock.
-  Surfaces are kept between frames, the wider the cells the longer (`GameBlocks.columns`), distant ones until their chunk changes. Code first run as a strike lands is 20 to 50 times slower than later:
-  new work of that moment on the thread belongs into `MatterWarm`, which after joining takes real steps of a small engine nobody sees.
+  An unseen past has no clock: it would never catch up; frames over 0.05 s take whole steps, two due as one, prepared by a clock too (`through`). `behind=` in the log: how far it lags, s; over 0.1 for long: too much work.
+  Surfaces are kept between frames, the wider the cells the longer (`GameBlocks.columns`), distant ones until their chunk changes. Code first run as a strike lands is 20 to 100 times slower than later:
+  it belongs into `MatterWarm`, steps of a small unseen engine after joining.
 - A driver finishes a program at its first run and holds the frame for it. Every dispatch goes through `MatterGl.run`; in the rehearsal it lets `Firsts.FEW` new programs a frame, and the first
   event waits for the rest (`MatterWarm.waits`), so a new program needs a run in the rehearsal: the log line `rehearsal over` names what never ran, and the longest frame. The programs that lay
   the cloud on the frame run there too (`MatterLay`), and a view's pictures are made ahead (`MatterDraw.stock`). A `long frame` line of `CALLS` ends with its causes: `first:` what was made or run for the first
