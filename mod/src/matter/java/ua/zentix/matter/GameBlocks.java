@@ -64,10 +64,10 @@ final class GameBlocks implements MatterBlocks {
         while (exact && bricks.pending() > 0) await();
     }
 
-    /** Strikes change blocks every frame: only the chunks they name are asked again, and all now and then, for some go by the nearest chunk held. */
     /** Never {@code clear}: the store keeps its largest size and wipes all of it, 24 ms in one frame of a landing. */
     private void drop() { if (!far.isEmpty()) far = new Long2ObjectOpenHashMap<>(); }
 
+    /** Strikes change blocks every frame: only the chunks they name are asked again, and all now and then, for some go by the nearest chunk held. */
     private void forget() {
         long now = ClientGas.land().changes(), t = System.nanoTime(); if (farAt == now && !(stale && t - farSince > 2e9)) return;
         stale = farAt != now;

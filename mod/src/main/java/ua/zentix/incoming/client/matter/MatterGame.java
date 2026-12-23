@@ -117,7 +117,7 @@ public final class MatterGame {
      */
     public static double warm() {
         double sum = 0; long until = System.nanoTime() + 1_500_000_000L;
-        for (int i = 60; i >= 0 && (i == 0 || System.nanoTime() < until); i--) for (WeaponType w : WeaponType.values()) {
+        for (int i = 60; i >= 0; i = i > 0 && System.nanoTime() > until ? 0 : i - 1) for (WeaponType w : WeaponType.values()) {
             BlastSource s = BlastSource.of(w, false); if (i > 0) s = new BlastSource(w, s.chargeKg() * (1 + .003 * i), s.fuelKg(), true, false);
             if (!(s.chargeKg() > 0) || s.chargeKg() > 2000) continue;
             CloudModel m = new CloudModel(s, CloudModel.Air.STANDARD);

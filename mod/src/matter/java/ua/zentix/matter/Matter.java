@@ -356,7 +356,7 @@ public final class Matter {
 
     /** Volumes of a new engine that a frame makes: the first matter comes some five frames later instead of stopping one for all of them. */
     private static final int VOLUMES = 4;
-    private long stocking;
+    private long stocking, stocked;
 
     /** How far the matter is behind the moment shown, s, more than the step under way. */
     double behind;
@@ -394,8 +394,8 @@ public final class Matter {
             originX = (int) Math.floor(eye.x / 1024) * 1024; originZ = (int) Math.floor(eye.z / 1024) * 1024;
             if (engine == null && !EXACT && around.live() && !begun.afresh) {
                 // where frames are long the smoke would come late: the rest at once
-                if (!MatterGl.stocked()) stocking = System.nanoTime();
-                if (!MatterEngine.stock(Integer.getInteger("matter.bricks", around.settings().bricks()), System.nanoTime() - stocking > 100_000_000 ? 100 : VOLUMES)) return;
+                long t = System.nanoTime(); if (t - stocked > 500_000_000) stocking = t; stocked = t;      // not since one given up, or the rehearsal's
+                if (!MatterEngine.stock(Integer.getInteger("matter.bricks", around.settings().bricks()), t - stocking > 100_000_000 ? 100 : VOLUMES)) return;
             }
             if (engine == null) { blocks = new GameBlocks(EXACT); bricks = Integer.getInteger("matter.bricks", around.settings().bricks()); engine = new MatterEngine(bricks, blocks); engine.wait = EXACT; idle = true; if (begun.made(!EXACT && around.live())) { past = false; return; } }
             else if (begun.waits()) return;
