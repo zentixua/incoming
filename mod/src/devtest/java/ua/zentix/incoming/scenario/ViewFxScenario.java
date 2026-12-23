@@ -33,6 +33,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import ua.zentix.sandbox.Sandbox;
+import ua.zentix.scene.view.SceneDepth;
 
 /** Real Vista TV fixtures in a disposable flat world; reflection keeps Vista optional, even in devtest. */
 final class ViewFxScenario {

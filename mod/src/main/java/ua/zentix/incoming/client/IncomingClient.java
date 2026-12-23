@@ -61,7 +61,6 @@ import ua.zentix.incoming.client.nuclear.NukeHud;
 import ua.zentix.incoming.client.nuclear.NukeRenderer;
 import ua.zentix.incoming.client.nuclear.NukeSky;
 import ua.zentix.incoming.client.render.DebrisRenderer;
-import ua.zentix.incoming.client.render.LodDepth;
 import ua.zentix.incoming.client.render.FarModels;
 import ua.zentix.incoming.client.render.FixedLauncherRenderer;
 import ua.zentix.incoming.client.render.InterceptorRenderer;
@@ -112,7 +111,6 @@ public final class IncomingClient {
         modBus.addListener(IncomingClient::reloadListeners);
         modBus.addListener(IncomingClient::blockColors);
         TerrainTiles.init(modBus);
-        LodDepth.init();
         // Voxy (via Roxy) and its classes are available at client setup; LOD Server Support overwrites chunks the mod
         // sent to Voxy: detect this and request them again
         modBus.addListener((net.neoforged.fml.event.lifecycle.FMLClientSetupEvent e) -> {

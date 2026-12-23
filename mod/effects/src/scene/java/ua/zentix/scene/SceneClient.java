@@ -1,16 +1,19 @@
 package ua.zentix.scene;
 
-import java.lang.invoke.MethodHandleProxies;
-import java.lang.invoke.MethodHandles;
-import java.util.function.BooleanSupplier;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import java.io.IOException;
+import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
+import net.neoforged.neoforge.client.event.RegisterShadersEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.client.event.sound.SoundEngineLoadEvent;
@@ -20,11 +23,17 @@ import ua.zentix.base.Base;
 import ua.zentix.scene.sound.Ear;
 import ua.zentix.scene.sound.Envelopes;
 import ua.zentix.scene.sound.SoundFilters;
+import ua.zentix.scene.view.LodDepth;
+import ua.zentix.scene.view.SceneDepth;
+import ua.zentix.scene.view.SeeThrough;
+import ua.zentix.scene.view.ShaderPack;
 
 @Mod(value = Base.ID, dist = Dist.CLIENT)
 public final class SceneClient {
     public SceneClient(IEventBus mod) {
         mod.addListener((RegisterClientReloadListenersEvent e) -> e.registerReloadListener(Envelopes.INSTANCE));
+        mod.addListener(SceneClient::shaders);
+        LodDepth.init();
         mod.addListener((SoundEngineLoadEvent e) -> {
             SoundFilters.engineLoaded();
             Ear.engineLoaded();
@@ -42,26 +51,23 @@ public final class SceneClient {
         });
         NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent e) -> {
             // a shader pack draws into buffers of its own until the frame is done
-            var here = pack() ? RenderLevelStageEvent.Stage.AFTER_LEVEL : RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES;
+            var here = ShaderPack.on() ? RenderLevelStageEvent.Stage.AFTER_LEVEL : RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES;
             if (e.getStage() == here && !Scene.lent()) Scene.painted(e);
         });
         NeoForge.EVENT_BUS.addListener((ViewportEvent.ComputeCameraAngles e) -> Senses.camera(e));
     }
 
-    private static BooleanSupplier pack;
+    private static void shaders(RegisterShadersEvent e) {
+        shader(e, "scene_depth", s -> SceneDepth.shader = s, "smoke cuts hard into the ground and far terrain does not hide it");
+        shader(e, "scene_see", s -> SeeThrough.shader = s, "what is behind stained glass, ice and water stays hidden by them");
+    }
 
-    /** Whether Iris draws the world by a shader pack now: by its public API, which may not be there. */
-    private static boolean pack() {
-        if (pack == null) {
-            pack = () -> false;
-            try {
-                Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
-                Object iris = api.getMethod("getInstance").invoke(null);
-                pack = MethodHandleProxies.asInterfaceInstance(BooleanSupplier.class, MethodHandles.publicLookup().unreflect(api.getMethod("isShaderPackInUse")).bindTo(iris));
-            } catch (ReflectiveOperationException | LinkageError e) {
-                // no Iris
-            }
+    private static void shader(RegisterShadersEvent e, String name, Consumer<ShaderInstance> to, String without) {
+        to.accept(null);
+        try {
+            e.registerShader(new ShaderInstance(e.getResourceProvider(), ResourceLocation.fromNamespaceAndPath(Base.ID, name), DefaultVertexFormat.POSITION), to);
+        } catch (IOException ex) {
+            Base.LOG.error("Shader {} failed to load: {}", name, without, ex);
         }
-        return pack.getAsBoolean();
     }
 }

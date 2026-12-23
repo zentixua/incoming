@@ -45,6 +45,7 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.function.Supplier;
+import ua.zentix.scene.view.SceneDepth;
 
 /**
  * The nuclear volumes (mushroom, firestorm, Wilson cloud), in three effects layer passes (before particle quads):

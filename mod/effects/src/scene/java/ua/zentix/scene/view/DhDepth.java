@@ -1,9 +1,9 @@
-package ua.zentix.incoming.client.render;
+package ua.zentix.scene.view;
 
 import net.neoforged.fml.ModList;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
-import ua.zentix.incoming.Incoming;
+import ua.zentix.base.Base;
 
 import java.util.Locale;
 
@@ -58,7 +58,7 @@ public final class DhDepth implements LodDepth.Source {
             return SOURCE;
         } catch (LinkageError e) {
             // DH API lacks required classes or methods: game loads, distant smoke is not hidden by LODs.
-            Incoming.LOG.warn("Distant Horizons: API differs from the one the mod was built for — DH terrain does not hide distant smoke and blasts", e);
+            Base.LOG.warn("Distant Horizons: API differs from the one the mod was built for — DH terrain does not hide distant smoke and blasts", e);
             return null;
         }
     }
@@ -83,8 +83,8 @@ public final class DhDepth implements LodDepth.Source {
             described = LodDepth.describe(f.forward, f.negativeOneToOne, f.empty, along(out.inverseProjection, f.forward ? 0 : 1, f.negativeOneToOne),
                     String.format(Locale.ROOT, " (DH planes %.1f to %.0f), LOD drawn by %s", f.near, f.far, f.foreign ? "the shader pack" : "DH"));
             // Invalid frame projection (DH planes coincide, matrix unset): layer treats this frame's LODs as without DH.
-            if (usable) Incoming.LOG.info("Distant Horizons depth for the effects layer: {}", described);
-            else Incoming.LOG.warn("Distant Horizons depth for the effects layer: DH projection is not invertible ({}), DH terrain ignored", described);
+            if (usable) Base.LOG.info("Distant Horizons depth for the effects layer: {}", described);
+            else Base.LOG.warn("Distant Horizons depth for the effects layer: DH projection is not invertible ({}), DH terrain ignored", described);
         }
         out.how = described;
         if (!usable) return false;
@@ -100,7 +100,7 @@ public final class DhDepth implements LodDepth.Source {
         return foreign && forward && negativeOneToOne;
     }
 
-    /** View-axis distance (blocks) from a DH depth texture value, as {@code along} in {@code fx_depth}. */
+    /** View-axis distance (blocks) from a DH depth texture value, as {@code along} in {@code scene_depth}. */
     static float along(Matrix4f inverseProjection, float depth, boolean negativeOneToOne) {
         inverseProjection.transform(VIEW.set(0, 0, negativeOneToOne ? depth * 2 - 1 : depth, 1));
         return -VIEW.z / VIEW.w;

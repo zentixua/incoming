@@ -4,8 +4,8 @@ paths:
   - "mod/src/main/java/ua/zentix/incoming/client/LssVoxyWatch.java"
   - "mod/src/main/java/ua/zentix/incoming/compat/LodSections.java"
   - "mod/src/main/java/ua/zentix/incoming/compat/CopyLight.java"
-  - "mod/src/main/java/ua/zentix/incoming/client/render/LodDepth.java"
-  - "mod/src/main/java/ua/zentix/incoming/client/render/VoxyDepth.java"
+  - "mod/effects/src/scene/java/ua/zentix/scene/view/LodDepth.java"
+  - "mod/effects/src/scene/java/ua/zentix/scene/view/VoxyDepth.java"
   - "mod/src/main/java/ua/zentix/incoming/compat/Voxy*.java"
   - "mod/src/main/java/ua/zentix/incoming/client/map/Voxy*.java"
   - "mod/src/test/java/me/cortex/voxy/**"
@@ -21,14 +21,14 @@ Distant-terrain source stack, DH and the `DhUpdates`/`FarLods`/`FrontLods` chang
   mixins; a missing class/field logs once and disables that feature. Check against the 0.2.16 jar (GitHub is 0.2.20 and
   differs). Tests use fake same-name classes (`src/test/java/me/cortex/voxy`) with only what we read.
 
-## Depth (`client/render/VoxyDepth` behind `LodDepth`)
+## Depth (`scene/view/VoxyDepth` behind `LodDepth`)
 - Texture `pipeline.fb.getDepthTex()`, projection `getViewport().projection` (near 8–16, far 48 km, forward, NDC −1..1);
   `frameId` says whether it rendered this frame. Under a shader pack Voxy uses the same projection (`vxProj`).
 - Where Minecraft rendered, Voxy writes the near plane (a "world here" marker, not a LOD at 16 blocks, or all smoke past
-  16 blocks hides: `LodDepth.View.world`, `fx_depth` `LodWorld`); with a pack it restores the clear value later. Without
+  16 blocks hides: `LodDepth.View.world`, `scene_depth` `LodWorld`); with a pack it restores the clear value later. Without
   a pack (or `renderToVanillaDepth`) Voxy copies LODs into vanilla depth, far ones clamped one 24-bit step below 1: such
   a pixel is a LOD, distance from Voxy depth (`pinsWorldDepth`, `PINNED`; else `excludeLodsFromVanillaDepth`). Read
-  nearest-texel (mixing on a hill edge invents a distance). Off: `-Dincoming.lodDepth.voxy=false`. Readout: log "Voxy
+  nearest-texel (mixing on a hill edge invents a distance). Off: `-Dzentix.lodDepth.voxy=false`. Readout: log "Voxy
   depth for the effects layer", `SCENARIO … depth:`; `tools/client_scenario.sh <scenario> voxy`.
 
 ## Terrain (`client/map/VoxyTerrain`)

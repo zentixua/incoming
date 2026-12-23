@@ -1,4 +1,4 @@
-package ua.zentix.incoming.client.fx.layer;
+package ua.zentix.scene.view;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.GlConst;
@@ -10,13 +10,13 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.opengl.GL33;
-import ua.zentix.incoming.Incoming;
+import ua.zentix.base.Base;
 
 /**
  * See-through blocks in front of the effects layer: stained and tinted glass, ice, water, slime, honey, a nether portal hide
  * nothing behind them, they tint it. The layer draws after the world ({@code AFTER_LEVEL}), when translucent terrain has
  * already written its depth: tested against that depth, the mushroom, smoke and fire behind a window would vanish. So the
- * opaque world's depth is copied before translucent terrain, and right after it one pass ({@code fx_see}) records where
+ * opaque world's depth is copied before translucent terrain, and right after it one pass ({@code scene_see}) records where
  * translucent terrain partly covers a pixel, with its own light X and the share T it lets through: the frame there is
  * {@code X + T·world}. {@link SceneDepth} turns them into the distance the layer is hidden by and the nearest surface. A
  * layer fragment behind the surface is laid as {@code T·light + opacity·X} ({@code see.glsl}): exactly the surface laid
@@ -43,7 +43,7 @@ public final class SeeThrough {
     public enum Mode {
         NONE, BLEND, FABULOUS;
 
-        /** For {@code fx_depth}: the mode number. */
+        /** For {@code scene_depth}: the mode number. */
         float code() {
             return ordinal();
         }
@@ -54,13 +54,13 @@ public final class SeeThrough {
     /** Frame colour before translucent terrain ({@link Mode#BLEND}). */
     private static final Copy BEFORE = new Copy();
     /**
-     * The see-through surfaces of the frame ({@code fx_see}): own light X (rgb) and transmittance T (a) where translucent
+     * The see-through surfaces of the frame ({@code scene_see}): own light X (rgb) and transmittance T (a) where translucent
      * terrain partly covers a pixel; (0, 0, 0, 0) elsewhere, read as fully covered: the layer is hidden there, as on main.
      */
     private static final Copy GLASS = new Copy();
-    /** {@code fx_see}: the surfaces from the frame after translucent terrain. */
+    /** {@code scene_see}: the surfaces from the frame after translucent terrain. */
     @Nullable
-    static net.minecraft.client.renderer.ShaderInstance shader;
+    public static net.minecraft.client.renderer.ShaderInstance shader;
     /** Frames between captures that look for a see-through surface while none is on screen. */
     private static final int PROBE = 4;
     private static int probe;
@@ -87,14 +87,13 @@ public final class SeeThrough {
      * {@code AFTER_BLOCK_ENTITIES} and {@code AFTER_TRANSLUCENT_BLOCKS} of the primary view: the opaque world is complete
      * before the first, translucent terrain after the second.
      */
-    static void capture(RenderLevelStageEvent e) {
-        if (FxViews.secondary(e.getCamera()) || FxViews.secondary()) return;
+    public static void capture(RenderLevelStageEvent e) {
         boolean first = e.getStage() == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES;
         if (first) {
             started = captured = false;
             mode = Mode.NONE;
         }
-        if (!wanted || broken || WaterDecal.shaderPack()) {
+        if (!wanted || broken || ShaderPack.on()) {
             DRAWN.end();
             return;
         }
@@ -251,13 +250,13 @@ public final class SeeThrough {
     }
 
     /** The primary layer drew this frame ({@code true}) or had nothing to draw: whether the next frame copies. */
-    static void drew(boolean drew) {
-        if (!FxViews.secondary()) wanted = drew;
+    public static void drew(boolean drew) {
+        wanted = drew;
     }
 
     /** How this frame's translucent terrain was laid ({@link Mode#NONE}: no copies, or a secondary view). */
     static Mode mode() {
-        return captured && !FxViews.secondary() ? mode : Mode.NONE;
+        return captured ? mode : Mode.NONE;
     }
 
     /** The opaque world's depth (both modes). */
@@ -277,14 +276,14 @@ public final class SeeThrough {
     }
 
     /** End of the primary frame's layer: the next frame copies again only if wanted. */
-    static void endFrame() {
-        if (!FxViews.secondary()) started = captured = false;
+    public static void endFrame() {
+        started = captured = false;
     }
 
     private static boolean fail(String why) {
         broken = true;
         captured = started = false;
-        Incoming.LOG.warn("Effects layer: {}; effects behind see-through blocks stay hidden by them", why);
+        Base.LOG.warn("Effects layer: {}; effects behind see-through blocks stay hidden by them", why);
         return false;
     }
 

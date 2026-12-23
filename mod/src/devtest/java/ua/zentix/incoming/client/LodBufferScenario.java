@@ -205,8 +205,8 @@ public final class LodBufferScenario {
         if (e.getStage() != net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage.AFTER_LEVEL || phase < 0 || phase > 1) return;
         if (witnessYield != yield) { witnessYield = yield; visibleBaseline = 0; visibleLogged = false; }
         if (phase == 1 && visibleLogged) return;
-        var view = new ua.zentix.incoming.client.render.LodDepth.View();
-        if (!ua.zentix.incoming.client.render.LodDepth.current(view)) return;
+        var view = new ua.zentix.scene.view.LodDepth.View();
+        if (!ua.zentix.scene.view.LodDepth.current(view)) return;
         var camera = Minecraft.getInstance().gameRenderer.getMainCamera();
         int z = (int) Math.floor(radius(yield) / 16);
         Vec3 delta = new Vec3(8, 120.5, z * 16 + 8).subtract(camera.getPosition());

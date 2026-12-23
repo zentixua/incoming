@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.nuclear.NukeLight;
 
 import java.lang.reflect.Field;
+import ua.zentix.scene.view.SceneDepth;
 
 import static org.junit.jupiter.api.Assertions.*;
 

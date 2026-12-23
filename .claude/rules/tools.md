@@ -49,7 +49,7 @@ steps: skill `release`. The live sandbox: skill `sandbox`; other client runs: sk
 - `pall_froxel_sum_gl.py`, `pall_froxel_tile_change_probe.py`, `nuclear_volume_warmup_gl.py`: run on changes to the pall's
   near volume or its warm-up (`pall_harness.py` is their shared setup).
 - `see_through_check.sh`: run on changes to the effects layer's depth or composites (`SceneDepth`, `SeeThrough`,
-  `fx_depth`, `see.glsl`); frames scored by `see_through.py`; `see_through_gl.py` the same shaders without a game.
+  `scene_depth`, `see.glsl`); frames scored by `see_through.py`; `see_through_gl.py` the same shaders without a game.
 - `look_gate/run.sh <name> <tree> [scenes]`: picture-and-sound gate under Iris with the whole build, for a final check
   only; hearing always without deafening, sampled in the reference's order and in its game-time air; a run's validity is
   `check.py` on the log (CI `Шлагбаум`: `test_check.py`).
