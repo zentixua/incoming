@@ -1,7 +1,7 @@
 package ua.zentix.incoming.nuclear;
 
 import ua.zentix.incoming.util.StrikeClock;
-import ua.zentix.incoming.util.WorldClock;
+import ua.zentix.base.api.WorldClock;
 
 /**
  * A detonation's show: its first {@link #SHOW_S} seconds (flash, wave, mushroom, the fires taking hold; Hiroshima's

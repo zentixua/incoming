@@ -10,6 +10,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.LiquidBlock;
+import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.api.ClaimQuery;
 import ua.zentix.incoming.nuclear.model.BlastDamage;
 import ua.zentix.incoming.nuclear.model.BlastModel;
@@ -45,7 +46,6 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.EventHooks;
 import org.jetbrains.annotations.Nullable;
-import ua.zentix.incoming.compat.SubLevels;
 import ua.zentix.incoming.nuclear.world.StrikeSupport;
 import ua.zentix.base.api.WorkClock;
 import ua.zentix.incoming.registry.ModDamageTypes;
@@ -183,7 +183,7 @@ final class StagedExplosion implements UnitQueue.Job {
      * vanilla {@link #power} blast (bunker-buster, ground entry, tests).
      */
     private final double charge;
-    /** World wave center: Sable craft explosion world position ({@link SubLevels#toWorld}). */
+    /** World wave center: Sable craft explosion world position ({@link Craft#toWorld}). */
     private Vec3 centre;
     /** Charge explosion reach for any block break/body wave damage, blocks. */
     private final double breakReach, hitReach;
@@ -442,7 +442,7 @@ final class StagedExplosion implements UnitQueue.Job {
         // everything; after 30-shot salvos, thousands of items would consume two thirds of server thread). Level.explode uses
         // game rule: BLOCK uses blockExplosionDropDecay, enabled by default.
         Level.ExplosionInteraction interaction = blocks ? Level.ExplosionInteraction.BLOCK : Level.ExplosionInteraction.NONE;
-        if (SubLevels.inPlotGrid(level, new ChunkPos(BlockPos.containing(at)))) {
+        if (Craft.inPlotGrid(level, new ChunkPos(BlockPos.containing(at)))) {
             counts.vanilla++;
             explosion = level.explode(direct, ModDamageTypes.source(level, ModDamageTypes.STRIKE, direct, StrikeOwner.online(level, owner)), calculator,
                     at.x, at.y, at.z, power, fire, interaction, ModParticles.NONE.get(), ModParticles.NONE.get(), ModSounds.SILENT);
@@ -464,7 +464,7 @@ final class StagedExplosion implements UnitQueue.Job {
         double reach = Warheads.reach(power);
         counts.craftQueries++;
         if (seed != null) level.random.setSeed(seed);
-        if (forceVanilla || SubLevels.mayHaveCraftNear(level, at, reach)) return vanilla(level, e);
+        if (forceVanilla || Craft.mayHaveCraftNear(level, at, reach)) return vanilla(level, e);
         t = System.nanoTime();
         level.gameEvent(null, GameEvent.EXPLODE, at);
         time(ExplosionStage.GAME_EVENT, t);
@@ -605,7 +605,7 @@ final class StagedExplosion implements UnitQueue.Job {
      */
     private boolean startCharge(ServerLevel level) {
         long t = System.nanoTime();
-        if (SubLevels.inPlotGrid(level, new ChunkPos(BlockPos.containing(at)))) centre = SubLevels.toWorld(level, at);
+        if (Craft.inPlotGrid(level, new ChunkPos(BlockPos.containing(at)))) centre = Craft.toWorld(level, at);
         Explosion.BlockInteraction destroy = blocks ? Explosion.BlockInteraction.DESTROY_WITH_DECAY : Explosion.BlockInteraction.KEEP;
         source = ModDamageTypes.source(level, ModDamageTypes.STRIKE, direct, StrikeOwner.online(level, owner));
         Explosion e = new Explosion(level, direct, source, null, centre.x, centre.y, centre.z, power, false, destroy,
@@ -1019,17 +1019,17 @@ final class StagedExplosion implements UnitQueue.Job {
     private boolean scanCrafts(ServerLevel level) {
         if (craftScan == null) {
             frontCraftPower = craftPower(level, centre, charge);
-            craftScan = frontCraftPower > 0 ? SubLevels.near(level, centre, breakReach(charge)) : List.of();
+            craftScan = frontCraftPower > 0 ? Craft.near(level, centre, breakReach(charge)) : List.of();
         }
         int cells = 0;
         while (scanCraft < craftScan.size()) {
             var sub = craftScan.get(scanCraft);
-            if (craftCells == null) craftCells = SubLevels.plotCells(sub).iterator();
+            if (craftCells == null) craftCells = Craft.plotCells(sub).iterator();
             while (craftCells.hasNext()) {
                 BlockPos p = craftCells.next();
-                if (Terrain.ready(level, p) && Objects.equals(sub.getUniqueId(), SubLevels.containingId(level, new ChunkPos(p)))
+                if (Terrain.ready(level, p) && Objects.equals(sub.getUniqueId(), Craft.containingId(level, new ChunkPos(p)))
                         && !level.getBlockState(p).getCollisionShape(level, p).isEmpty())
-                    nearestCraft = Math.min(nearestCraft, SubLevels.blockRangeSqr(sub, p, centre));
+                    nearestCraft = Math.min(nearestCraft, Craft.blockRangeSqr(sub, p, centre));
                 if (++cells >= 256) return false;
             }
             if (Double.isFinite(nearestCraft)) craftFront.add(new CraftFront(sub.getUniqueId(), nearestCraft, frontCraftPower));
@@ -1193,8 +1193,8 @@ final class StagedExplosion implements UnitQueue.Job {
      */
     static float craftPower(Level level, Vec3 centre, double tntKg) {
         double reach = breakReach(tntKg), far = 0;
-        if (!SubLevels.mayHaveCraftNear(level, centre, reach)) return 0;
-        for (var sub : SubLevels.near(level, centre, reach)) {
+        if (!Craft.mayHaveCraftNear(level, centre, reach)) return 0;
+        for (var sub : Craft.near(level, centre, reach)) {
             AABB box = sub.boundingBox().toMojang();
             double dx = Math.max(Math.abs(box.minX - centre.x), Math.abs(box.maxX - centre.x));
             double dy = Math.max(Math.abs(box.minY - centre.y), Math.abs(box.maxY - centre.y));
@@ -1234,8 +1234,8 @@ final class StagedExplosion implements UnitQueue.Job {
 
         @Override
         public boolean shouldBlockExplode(Explosion explosion, BlockGetter reader, BlockPos pos, BlockState state, float power) {
-            if (state.isAir() || !craftId.equals(SubLevels.containingId(level, new ChunkPos(pos)))) return false;
-            double r = Math.max(0.25, SubLevels.toWorld(level, pos.getCenter()).distanceTo(centre));
+            if (state.isAir() || !craftId.equals(Craft.containingId(level, new ChunkPos(pos)))) return false;
+            double r = Math.max(0.25, Craft.toWorld(level, pos.getCenter()).distanceTo(centre));
             return BlockResponse.of(state).breaksAt(BlastModel.psi(BlastModel.surfaceOverpressureKpa(r, tnt)),
                     BlastModel.chemicalImpulse(r, tnt, true), Mth.murmurHash3Mixer(Long.hashCode(pos.asLong())));
         }
@@ -1360,7 +1360,7 @@ final class StagedExplosion implements UnitQueue.Job {
             Long2BooleanOpenHashMap plotChunk = new Long2BooleanOpenHashMap();
             for (BlockPos p : e.getToBlow()) {
                 long chunk = ChunkPos.asLong(SectionPos.blockToSectionCoord(p.getX()), SectionPos.blockToSectionCoord(p.getZ()));
-                boolean inPlot = plotChunk.computeIfAbsent(chunk, c -> SubLevels.inPlotGrid(level, new ChunkPos(c)));
+                boolean inPlot = plotChunk.computeIfAbsent(chunk, c -> Craft.inPlotGrid(level, new ChunkPos(c)));
                 if (!inPlot) {
                     world.add(p);
                     continue;
@@ -1369,7 +1369,7 @@ final class StagedExplosion implements UnitQueue.Job {
                 if (!fire && s.isAir()) continue;
                 plot.add(p);
                 plotBlocks.add(s.getBlock());
-                if (!craftOwners.containsKey(chunk)) craftOwners.put(chunk, SubLevels.containingId(level, new ChunkPos(chunk)));
+                if (!craftOwners.containsKey(chunk)) craftOwners.put(chunk, Craft.containingId(level, new ChunkPos(chunk)));
             }
         }
         e.clearToBlow();
@@ -1394,7 +1394,7 @@ final class StagedExplosion implements UnitQueue.Job {
         for (int i = 0; i < crafts.size(); i++) {
             BlockPos p = crafts.get(i);
             long chunk = ChunkPos.asLong(SectionPos.blockToSectionCoord(p.getX()), SectionPos.blockToSectionCoord(p.getZ()));
-            boolean owner = same.computeIfAbsent(chunk, c -> Objects.equals(craftOwners.get(c), SubLevels.containingId(level, new ChunkPos(c))));
+            boolean owner = same.computeIfAbsent(chunk, c -> Objects.equals(craftOwners.get(c), Craft.containingId(level, new ChunkPos(c))));
             if (owner && level.getBlockState(p).is(craftBlocks.get(i))) part.add(p);
         }
         crafts = List.of();

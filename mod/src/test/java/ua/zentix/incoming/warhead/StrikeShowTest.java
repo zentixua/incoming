@@ -2,7 +2,7 @@ package ua.zentix.incoming.warhead;
 
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.strike.WeaponType;
-import ua.zentix.incoming.util.Stability;
+import ua.zentix.base.api.Stability;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;

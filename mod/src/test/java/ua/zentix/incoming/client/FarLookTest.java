@@ -2,7 +2,7 @@ package ua.zentix.incoming.client;
 
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.ClientWeaponSpec.FarLook;
-import ua.zentix.incoming.util.Air;
+import ua.zentix.base.api.Air;
 import ua.zentix.incoming.client.fx.plume.Flame;
 import ua.zentix.incoming.client.ClientWeaponSpec.Stage;
 import ua.zentix.incoming.entity.FlightPhase;
@@ -87,7 +87,7 @@ class FarLookTest {
             ua.zentix.incoming.client.fx.plume.TrailModel.Trail t = ua.zentix.incoming.client.fx.plume.TrailModel.Trail.of(m, 4);
             for (double h = 0; h <= CRUISE_CEILING; h += 250)
                 assertTrue(!ua.zentix.incoming.client.fx.plume.TrailModel.contrail(t, Air.SEA + h,
-                        new Air(new ua.zentix.incoming.util.Wind(0, 0), ua.zentix.incoming.util.Stability.D, 1)), w + " contrail at " + h + " m");
+                        new Air(new ua.zentix.base.api.Wind(0, 0), ua.zentix.base.api.Stability.D, 1)), w + " contrail at " + h + " m");
         }
     }
 

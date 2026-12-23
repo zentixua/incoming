@@ -3,6 +3,7 @@ package ua.zentix.incoming.client.render;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.Sea;
 import ua.zentix.incoming.client.ClientWeaponSpec;
 import ua.zentix.incoming.client.far.FarView;
 import ua.zentix.incoming.client.far.Sight;
@@ -61,7 +62,7 @@ public class InterceptorRenderer extends EntityRenderer<InterceptorEntity> {
         // no flame while it rises unpowered after the cold ejection
         if (lit < 0) return null;
         boolean boost = lit <= InterceptorSpec.SAM.boostTicks();
-        Flame f = FlameModel.at(boost ? ClientWeaponSpec.SAM_BOOST : ClientWeaponSpec.SAM_SUSTAIN, e.getY() - ua.zentix.incoming.util.Terrain.sea(e.level()));
+        Flame f = FlameModel.at(boost ? ClientWeaponSpec.SAM_BOOST : ClientWeaponSpec.SAM_SUSTAIN, e.getY() - Sea.of(e.level()));
         if (f == null || !(e.level() instanceof ClientLevel level)) return null;
         return new Exhaust.Plume(0, (float) -InterceptorSpec.SAM.noseLength(), f, 1);
     }

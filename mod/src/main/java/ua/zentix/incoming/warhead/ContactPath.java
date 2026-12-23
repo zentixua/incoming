@@ -74,7 +74,7 @@ public final class ContactPath {
     public static Burst burst(ServerLevel level, ua.zentix.incoming.strike.WeaponType weapon, Vec3 contact, Vec3 dir) {
         var spec = weapon.spec();
         Article article = spec.striker().article();
-        if (article.impact() == null || !ua.zentix.incoming.compat.SubLevels.near(level, contact, 1).isEmpty()) return new Burst(contact, List.of());
+        if (article.impact() == null || !ua.zentix.base.api.Craft.near(level, contact, 1).isEmpty()) return new Burst(contact, List.of());
         return burst(level, article, spec.fuze(), contact, dir, article.impact().speed());
     }
 

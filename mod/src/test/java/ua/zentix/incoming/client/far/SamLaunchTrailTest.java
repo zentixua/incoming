@@ -10,9 +10,9 @@ import ua.zentix.incoming.client.fx.layer.FxQuads;
 import ua.zentix.incoming.client.fx.layer.RibbonNoise;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.net.S2C;
-import ua.zentix.incoming.util.Air;
-import ua.zentix.incoming.util.Stability;
-import ua.zentix.incoming.util.Wind;
+import ua.zentix.base.api.Air;
+import ua.zentix.base.api.Stability;
+import ua.zentix.base.api.Wind;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;

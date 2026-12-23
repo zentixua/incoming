@@ -14,6 +14,7 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.compat.SubLevels;
 import ua.zentix.incoming.entity.StrikeProjectile;
 import ua.zentix.incoming.util.Terrain;
@@ -48,8 +49,8 @@ public final class TargetPicker {
         Vec3 blockWorld = null;
         SubLevelAccess aircraft = null;
         if (block.getType() != HitResult.Type.MISS) {
-            aircraft = SubLevels.containing(level, block.getLocation());
-            blockWorld = aircraft != null ? SubLevels.toWorld(level, block.getLocation()) : block.getLocation();
+            aircraft = Craft.containing(level, block.getLocation());
+            blockWorld = aircraft != null ? Craft.toWorld(level, block.getLocation()) : block.getLocation();
         }
 
         // Search entities only up to obstacle.

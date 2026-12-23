@@ -29,6 +29,7 @@ import ua.zentix.incoming.strike.FarFlights;
 import ua.zentix.incoming.strike.Hearing;
 import ua.zentix.incoming.strike.WeaponSpec;
 import ua.zentix.incoming.strike.VirtualFlights;
+import ua.zentix.incoming.util.SoundWeather;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -92,7 +93,7 @@ public final class FarFlightsGameTests {
         Missile visible = new Missile(level, eye.add(6000, 0, 0));
         Missile tracked = new Missile(level, eye.add(21, 0, 0));
         List<StrikeProjectile> own = List.of(audible, visible, tracked);
-        var weather = ua.zentix.incoming.util.Air.weather(level);
+        var weather = SoundWeather.of(level);
         h.assertTrue(Hearing.audible(audible, eye, weather) && !Hearing.audible(visible, eye, weather), "unexpected hearing conditions");
         var map = level.getChunkSource().chunkMap;
         var entry = map.new TrackedEntity(tracked, 64, 1, true);
@@ -143,7 +144,7 @@ public final class FarFlightsGameTests {
                     map.entityMap.put(p.getId(), tracked);
                 }
             }
-            Propagation.Weather weather = ua.zentix.incoming.util.Air.weather(level);
+            Propagation.Weather weather = SoundWeather.of(level);
             h.assertTrue(S2C.FarFlights.PERIOD == 2 && S2C.FarFlights.FAR_PERIOD == 4, "packet periods changed");
             for (boolean noPlayer : new boolean[]{false, true}) {
                 for (boolean silent : new boolean[]{false, true}) {

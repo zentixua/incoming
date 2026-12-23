@@ -42,6 +42,18 @@ sourceSets {
     }
 }
 neoForge.addModdingDependenciesTo(sourceSets.lab)
+
+// Sable's craft (MIT): without Sable its built-in stub answers "no craft"
+def companion = "dev.ryanhcode.sable-companion:sable-companion-common-${minecraft_version}"
+dependencies {
+    (['lab', 'test'] + parts.keySet()).each { add("${it}CompileOnly", "$companion:$sable_companion_version") }
+    ['lab', 'test'].each { add("${it}RuntimeOnly", "$companion:$sable_companion_version") }
+    // a range, not an exact version: Sable carries the same companion with its own range, and FML picks one version
+    // suitable for all — exactly [1.6.0] would not let in a game with Sable that brings 1.6.1
+    jarJar(companion) {
+        version { strictly "[${sable_companion_version},2.0)"; prefer sable_companion_version }
+    }
+}
 tasks.named('jar', Jar) { from(all) }
 
 // Destruction's rigid bodies: Jolt (MIT) goes into the jar as data, its classes too, and is loaded apart (run/Physics.java)

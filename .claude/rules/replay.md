@@ -68,7 +68,7 @@ Flashback (0.39.10 is the last for 1.21.1; ARR, never redistribute) with Flashba
   lists). Removing, retyping or reordering needs a new packet ID, the old one kept on the client decoding into the new
   record. Live connections need the same mod version anyway (`IncomingNetwork.version`).
 - A packet nothing sends any more, but that shipped, stays registered with an empty handler and its samples
-  (`NukeMaterialSources`, `NukeMaterial`); a shipped field nothing reads stays in the codec (`NukeSync.materials`,
+  (`NukeMaterialSources`, `NukeMaterial`; `SeaLevel` still hands its value to the library, which has its own packet); a shipped field nothing reads stays in the codec (`NukeSync.materials`,
   `NukeDetonation.ground`).
 - Guard `S2CGoldenTest`: byte samples per format in `src/test/resources/s2c-golden/<id>.<n>.hex` (last = current; if
   absent the test writes it and fails: verify and commit). The codec must decode each and write exactly the latest.

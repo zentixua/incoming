@@ -1,6 +1,6 @@
 package ua.zentix.incoming.client.matter.source;
 
-import ua.zentix.incoming.util.StandardAtmosphere;
+import ua.zentix.base.api.StandardAtmosphere;
 
 /** Air at the ground. */
 final class CloudAir {

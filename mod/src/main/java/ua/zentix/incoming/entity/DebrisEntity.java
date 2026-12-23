@@ -28,10 +28,10 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.api.ClaimQuery;
 import ua.zentix.incoming.claim.Claims;
-import ua.zentix.incoming.compat.SubLevels;
 import ua.zentix.incoming.strike.StrikeOwner;
 import ua.zentix.incoming.strike.StrikeRules;
 import ua.zentix.incoming.registry.ModDamageTypes;
@@ -462,7 +462,7 @@ public class DebrisEntity extends Entity {
             z0 = Mth.floor(box.minZ);
             z1 = Mth.floor(box.maxZ - EDGE);
             y0 = Mth.floor(box.minY - EDGE) - 1;
-            if (!scan(e.level(), true) || SubLevels.mayHaveCraftNear(e.level(), e.position(), CRAFT_REACH)) return;
+            if (!scan(e.level(), true) || Craft.mayHaveCraftNear(e.level(), e.position(), CRAFT_REACH)) return;
             x = e.getX();
             y = e.getY();
             z = e.getZ();
@@ -474,7 +474,7 @@ public class DebrisEntity extends Entity {
             if (!on) return slept = false;
             slept = on = (e.tickCount + e.getId()) % RECHECK != 0 && e.getDeltaMovement().lengthSqr() <= STILL
                     && e.getX() == x && e.getY() == y && e.getZ() == z && scan(e.level(), false)
-                    && !SubLevels.mayHaveCraftNear(e.level(), e.position(), CRAFT_REACH);
+                    && !Craft.mayHaveCraftNear(e.level(), e.position(), CRAFT_REACH);
             return on;
         }
 

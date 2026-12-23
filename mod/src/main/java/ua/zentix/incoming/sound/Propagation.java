@@ -81,7 +81,7 @@ public final class Propagation {
      * @param rain     rain 0..1
      * @param thunder  thunderstorm 0..1
      * @param shadow   0..1 — upward sound refraction into the shadow zone ({@link #refraction})
-     * @param humidity surface relative humidity 0..1 ({@code util.Air#surfaceHumidity}): air absorbs highs
+     * @param humidity surface relative humidity 0..1 ({@code Air#surfaceHumidity}): air absorbs highs
      */
     public record Weather(double day, double rain, double thunder, double shadow, double humidity) {
         public static final Weather NIGHT = new Weather(0, 0, 0, 0), NOON = new Weather(1, 0, 0, 1);
@@ -108,7 +108,7 @@ public final class Propagation {
      * (E–F, clear night) bends them down — no shadow; smooth between D and E. Wind (upwind shadow, none downwind) ignored.
      */
     public static double refraction(double stability) {
-        return Math.max(0, Math.min(1, ua.zentix.incoming.util.Stability.E - stability));
+        return Math.max(0, Math.min(1, ua.zentix.base.api.Stability.E - stability));
     }
 
     /**

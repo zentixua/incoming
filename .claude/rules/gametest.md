@@ -136,7 +136,7 @@ Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `Climb
   y −1373): hold it by teleporting every tick through `PhysicsPipeline` (`Hold`). Sable's `sub_level` commands do not
   parse UUID selectors here (silent failure): use the pipeline and `SubLevelContainer.removeSubLevel`; remove every
   craft a test made (a falling one broke a later timing-paced `collapse` test). Velocity set via the pipeline is
-  reported (`getVelocity`) but not integrated horizontally: read laws from reported velocity. `SubLevels.center` is not
+  reported (`getVelocity`) but not integrated horizontally: read laws from reported velocity. `Craft.center` is not
   vertically centred: compare horizontally.
 
 ## Strike checks

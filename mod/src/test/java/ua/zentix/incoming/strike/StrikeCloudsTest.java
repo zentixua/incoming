@@ -11,9 +11,9 @@ import ua.zentix.incoming.client.fx.BlastSource;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.client.fx.smoke.WaterBlast;
 import ua.zentix.incoming.net.S2C;
-import ua.zentix.incoming.util.Air;
-import ua.zentix.incoming.util.WorldClock;
-import ua.zentix.incoming.util.Wind;
+import ua.zentix.base.api.Air;
+import ua.zentix.base.api.WorldClock;
+import ua.zentix.base.api.Wind;
 
 import java.util.ArrayList;
 import java.util.List;

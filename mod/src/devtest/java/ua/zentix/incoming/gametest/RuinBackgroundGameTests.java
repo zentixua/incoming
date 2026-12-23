@@ -698,7 +698,7 @@ public final class RuinBackgroundGameTests {
                     Incoming.LOG.info("Ruins at the edge: {} places, without neighbors and with neighbors - the same thing", plan[0].changedBlocks());
                 })
                 .thenExecute(() -> assembleCraft(h))
-                .thenWaitUntil(() -> h.assertFalse(!sable() || ua.zentix.incoming.compat.SubLevels.near(level, craftCentre(h), 8).isEmpty(), "craft going"))
+                .thenWaitUntil(() -> h.assertFalse(!sable() || ua.zentix.base.api.Craft.near(level, craftCentre(h), 8).isEmpty(), "craft going"))
                 .thenExecute(() -> craftChunkWaits(h, x, plan[0]))
                 .thenSucceed();
     }
@@ -975,7 +975,7 @@ public final class RuinBackgroundGameTests {
                 .thenExecute(() -> {
                     if (!foreign[0]) assembleCraft(h);
                 })
-                .thenWaitUntil(() -> h.assertFalse(sable() && !foreign[0] && ua.zentix.incoming.compat.SubLevels.near(level, craftCentre(h), 8).isEmpty(),
+                .thenWaitUntil(() -> h.assertFalse(sable() && !foreign[0] && ua.zentix.base.api.Craft.near(level, craftCentre(h), 8).isEmpty(),
                         "craft going"))
                 .thenExecute(() -> {
                     if (!sable() || foreign[0]) return;

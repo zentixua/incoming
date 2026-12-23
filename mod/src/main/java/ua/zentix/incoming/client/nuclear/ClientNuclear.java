@@ -166,7 +166,7 @@ public final class ClientNuclear {
          */
         public double clockTicksAt(double realTicks) {
             double within = Math.min(1, realTicks - ticks(0));
-            double rate = ClientClock.rateClock() + within * ClientClock.pace() * ua.zentix.incoming.util.WorldClock.REAL_RATE;
+            double rate = ClientClock.rateClock() + within * ClientClock.pace() * ua.zentix.base.api.WorldClock.REAL_RATE;
             return strikeClock(realTicks).strike(realTicks, rate, ClientClock.counted()) * 20;
         }
 
@@ -188,7 +188,7 @@ public final class ClientNuclear {
         public ua.zentix.incoming.nuclear.model.SmokeParcels.Clock parcelClock(double realTicks) {
             StrikeClock c = strikeClock(realTicks);
             double within = Math.min(1, realTicks - ticks(0));
-            double rate = ClientClock.rateClock() + within * ClientClock.pace() * ua.zentix.incoming.util.WorldClock.REAL_RATE;
+            double rate = ClientClock.rateClock() + within * ClientClock.pace() * ua.zentix.base.api.WorldClock.REAL_RATE;
             double jumps = ClientClock.counted(), m = c.motion(realTicks, jumps);
             return new ua.zentix.incoming.nuclear.model.SmokeParcels.Clock() {
                 @Override

@@ -1,4 +1,4 @@
-package ua.zentix.incoming.util;
+package ua.zentix.base.api;
 
 /**
  * Pasquill surface-air stability (A–F, here 0..5 with fractional classes), wind profile and Briggs rural smoke dispersion —

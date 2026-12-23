@@ -717,7 +717,7 @@ public final class StressDirector {
 
     /** UUID assembled craft: Sable can complete it not in the same tick - we are looking for up to a second. */
     private void findCraft(MinecraftServer s, int attempt) {
-        var subs = ua.zentix.incoming.compat.SubLevels.near(s.overworld(), craftCenter, 8);
+        var subs = ua.zentix.base.api.Craft.near(s.overworld(), craftCenter, 8);
         if (!subs.isEmpty()) {
             craftId = subs.get(0).getUniqueId();
             log("craft %s assembled from %.0f %.0f %.0f", craftId, craftCenter.x, craftCenter.y, craftCenter.z);
@@ -739,14 +739,14 @@ public final class StressDirector {
             problems.add("step skipped: strike on a craft, the craft is not built");
             return;
         }
-        var sub = ua.zentix.incoming.compat.SubLevels.byId(s.overworld(), craftCenter, craftId);
+        var sub = ua.zentix.base.api.Craft.byId(s.overworld(), craftCenter, craftId);
         if (sub == null) {
             problems.add("step skipped: strike on a craft, craft " + craftId + " is gone");
             return;
         }
-        Vec3 c = ua.zentix.incoming.compat.SubLevels.center(sub);
+        Vec3 c = ua.zentix.base.api.Craft.center(sub);
         log("craft %s y %.0f %.0f %.0f", craftId, c.x, c.y, c.z);
-        var aim = new ua.zentix.incoming.strike.ServerActions.Aim(new Target.OfSubLevel(ua.zentix.incoming.compat.SubLevels.toPlot(sub, c)), c, null);
+        var aim = new ua.zentix.incoming.strike.ServerActions.Aim(new Target.OfSubLevel(ua.zentix.base.api.Craft.toPlot(sub, c)), c, null);
         // the stand director is like an operator’s team: without rules and ammunition from the inventory
         ua.zentix.incoming.strike.ServerActions.strike(p, ua.zentix.incoming.strike.WeaponType.MISSILE, missiles, 6, aim,
                 ua.zentix.incoming.strike.Loadout.Nuke.DEFAULT, ua.zentix.incoming.strike.Waypoints.NONE, null, false);

@@ -25,10 +25,10 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
-import ua.zentix.incoming.util.WorldClock;
+import ua.zentix.base.api.Craft;
+import ua.zentix.base.api.WorldClock;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
-import ua.zentix.incoming.compat.SubLevels;
 import ua.zentix.incoming.entity.CruiseMissileEntity;
 import ua.zentix.incoming.entity.IcbmEntity;
 import ua.zentix.incoming.entity.LauncherEntity;
@@ -2147,7 +2147,7 @@ public final class NuclearGameTests {
         boolean fires = IncomingConfig.SERVER.nukeFires.get();
         h.startSequence()
                 .thenWaitUntil(() -> {
-                    List<SubLevelAccess> near = SubLevels.near(level, craft, 8);
+                    List<SubLevelAccess> near = Craft.near(level, craft, 8);
                     h.assertFalse(near.isEmpty(), "craft is not assembled");
                     sub[0] = near.getFirst();
                 })
@@ -2178,7 +2178,7 @@ public final class NuclearGameTests {
 
     /** The boards in plot craft are around its center. */
     private static int aircraftPlanks(ServerLevel level, SubLevelAccess sub) {
-        BlockPos c = BlockPos.containing(SubLevels.toPlot(sub, SubLevels.center(sub)));
+        BlockPos c = BlockPos.containing(Craft.toPlot(sub, Craft.center(sub)));
         int n = 0;
         for (BlockPos p : BlockPos.betweenClosed(c.offset(-6, -6, -6), c.offset(6, 6, 6))) {
             if (level.getBlockState(p).is(Blocks.OAK_PLANKS)) n++;
