@@ -41,6 +41,8 @@ public final class Collapse {
     private static final float SCUFFED = .1f;
     /** Steps of the frame: every third of ours. */
     private static final int LOOKS = 3;
+    /** Blocks times rounds of the load in one look at the frame, 10-20 ms: a house is done in one, a large building in several, and what is in the air goes on. */
+    private static final long WORK = 700_000;
     /** A piece above this many blocks is a big one: the struck part breaks off it, the rest goes on. */
     private static final int BIG = 120;
     /** Standing blocks this far round the middle of a craft hold it, m. */
@@ -540,7 +542,7 @@ public final class Collapse {
             due = false;
             look();
         }
-        if (open == 0 && !due && frame != null && steps % LOOKS == 0 && frame.step(LOOKS * DT)) {
+        if (open == 0 && !due && frame != null && steps % LOOKS == 0 && frame.step(LOOKS * DT, WORK)) {
             for (int i : frame.crushed) {
                 int k = leave(frame.x[i], frame.y[i], frame.z[i], frame.stuff[i]);
                 crumbs.add(new Crumb(k, frame.x[i] - x0 + .5f, frame.y[i] - y0 + .5f, frame.z[i] - z0 + .5f, 0, 0, 0));

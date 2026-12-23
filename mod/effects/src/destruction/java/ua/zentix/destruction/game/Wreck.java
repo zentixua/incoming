@@ -128,7 +128,7 @@ public final class Wreck {
     private Seen seen;
     private int numbers, opened;
     /** For the log and the bench: ns on the server thread and in the laws, ticks the laws were late, blocks moved. */
-    long nsServer, nsLaws, worstServer, bytes;
+    long nsServer, nsLaws, nsFrame, nsPhysics, longest, worstServer, bytes;
     int late, ticks, moved, most;
 
     Wreck(int id, ServerLevel level, BlockPos centre, Cause cause) {
@@ -152,8 +152,9 @@ public final class Wreck {
         if (track != null) shown.newcomers(this::whole);
     }
 
-    /** Everything in the air as the players who follow the fall have it. */
-    private FallPackets.Whole whole() {
+    /** Everything in the air as the players who follow the fall have it; null while the laws are at work on it: the tick does not wait for them. */
+    private FallPackets.@Nullable Whole whole() {
+        if (job != null && !job.isDone()) return null;
         if (job != null && !ahead) {
             byte[] news = result();
             if (news == null) return new FallPackets.Whole(centre, NOTHING);
@@ -315,7 +316,10 @@ public final class Wreck {
             for (int i = 0; i < STEPS; i++) run.step();
             for (; known < run.count; known++) look(known, shot.state(run.fromX[known], run.fromY[known], run.fromZ[known]));
             byte[] news = track.tick(STEPS * Collapse.DT);
-            nsLaws += System.nanoTime() - t;
+            nsLaws += t = System.nanoTime() - t;
+            longest = Math.max(longest, t);
+            nsFrame = run.nsFrame;
+            nsPhysics = run.nsPhysics;
             return news;
         });
     }

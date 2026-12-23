@@ -7,6 +7,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.inside.Events;
 
 /**
@@ -53,8 +54,8 @@ public final class Running {
          * {@link Watcher#began}. It is not kept: with {@link #newcomers} a late joiner gets where things stand.
          */
         void send(CustomPacketPayload news);
-        /** The state a player who comes up is given, asked then; {@link #state} without it. */
-        void newcomers(Supplier<S> now);
+        /** The state a player who comes up is given, asked then; {@link #state} without it. Null: not to be told right now, asked again on the next tick. */
+        void newcomers(Supplier<@Nullable S> now);
         void end();
         boolean live();
     }
