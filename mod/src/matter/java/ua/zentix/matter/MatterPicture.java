@@ -205,8 +205,11 @@ public final class MatterPicture {
     /** Whose nodes look at the sky again at the next light: 0 to 3; below 0 or above 3: all, none holds anything yet or the sun moved on. */
     private int turn = -1;
 
+    /** There is no matter. */
+    void clear() { turns.clear(); }
+
     /** The matter is another one: no node keeps its light. */
-    void anew() { turn = -1; }
+    void anew() { turn = -1; turns.clear(); }
 
     private final Turns turns = new Turns();
     /** {@code node.glsl}. */
@@ -222,10 +225,10 @@ public final class MatterPicture {
         return Math.clamp(.4 / (violent * violent), .4, 3.2);
     }
 
-    /** Moves what the gas carries for the picture; called by the engine at the end of a step. */
-    void carry(float dt, Waves waves) {
+    /** Moves what the gas carries for the picture; called by the engine at the end of a part {@code dt} of a step of {@code whole} seconds. */
+    void carry(float dt, float whole, Waves waves) {
         e.air(coords, dt); coords.i("BIRTH", 0); coords.i("BYBRICK", e.byBrick()); coords.f("CALM", calm); 
-int was = turns.ended; boolean again = turns.step(dt, life(e.topSpeed, e.height));
+        int was = turns.ended; boolean again = turns.step(dt, whole, life(e.topSpeed, e.height));
         coords.i("AGAIN", again ? 1 + (was + 1) % 2 : 0); coords.f("PIECE", (was + 1) / 2 + (was % 2 == 0 ? 7 : 0)); waves.use(coords, e.time, e.time + dt); MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(3, e.m); MatterGl.read(4, e.n);
         bind(next); nodes(coords, e.total);
         for (int k = 0; k < 3; k++) { int t = carried[k]; carried[k] = next[k]; next[k] = t; }

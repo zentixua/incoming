@@ -390,7 +390,7 @@ public final class MatterEngine {
             add(.14, () -> matter(d));
             for (int k = 1; k < 3; k++) { int pass = k; add(.11, () -> transport(pass)); }
             add(.1, () -> give(d));
-            work.add(new Work(.16, () -> { if (total > 0) { show(); picture.carry(d, waves); } steps++; time += d; gusts.pass(d, law.windX, law.windZ); }));       // the light that follows counts here
+            work.add(new Work(.16, () -> { if (total > 0) { show(); picture.carry(d, dt, waves); } else picture.clear(); steps++; time += d; gusts.pass(d, law.windX, law.windZ); }));       // the light that follows counts here
             add(.15, () -> velocity(next)); add(.17, this::pressure); add(.06, () -> { average(u, 1); aprons(u, LAST); measure(next); });
         }
         taken = planned = 0; for (Work w : work) planned += w.share;

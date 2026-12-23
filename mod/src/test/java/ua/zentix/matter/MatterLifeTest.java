@@ -22,12 +22,12 @@ class MatterLifeTest {
 
     /** Frames at 60 a second see each solution {@code late} steps after its time, as the game shows it. The most of a turn one frame made; {@code life} by the time. */
     private static double most(double late, java.util.function.DoubleUnaryOperator life, java.util.function.DoubleSupplier step) {
-        Turns t = new Turns(); double time = 0, was = Double.NaN, most = 0, now = 0; t.step(step.getAsDouble(), life.applyAsDouble(0));
+        Turns t = new Turns(); double time = 0, was = Double.NaN, most = 0, now = 0; { double d = step.getAsDouble(); t.step(d, d, life.applyAsDouble(0)); }
         for (int n = 0; n < 400; n++) {
             double dt = step.getAsDouble(), arrives = time + dt + late * dt;
             for (; now < arrives; now += 1 / 60.) { double s = part(t.second() + t.since(now - time)); if (!Double.isNaN(was)) most = Math.max(most, Math.abs(s - was)); was = s; }
             boolean second = t.ended % 2 == 0; double seen = part(t.second() + t.since(arrives - time));
-            if (t.step(dt, life.applyAsDouble(time))) assertEquals(second ? 0 : 1, seen, 1e-4, "a phase that begins again was seen");
+            if (t.step(dt, dt, life.applyAsDouble(time))) assertEquals(second ? 0 : 1, seen, 1e-4, "a phase that begins again was seen");
             time += dt;
         }
         return most;
@@ -39,6 +39,25 @@ class MatterLifeTest {
         for (double dt : new double[]{.05, 1 / 15., .1}) for (double life : new double[]{.4, 1, 3.2}) for (double late = 0; late <= 1; late += .25) {
             double even = 1 / 60. / Math.max(life / 2 - dt, 2 * dt); assertEquals(even, most(late, x -> life, () -> dt), .02 * even + 1e-6, "step " + dt + ", life " + life + ", late " + late);
         }
+    }
+
+    /** All the parts of a cut step are worked in the frames after the whole of it, each after the one before. */
+    @Test
+    void thePartsOfAStepLeapNowhere() {
+        for (double whole : new double[]{.05, .1}) for (int parts = 1; parts <= 6; parts++) for (double life : new double[]{.4, 1, 3.2}) {
+            double d = whole / parts, time = 0, now = 0, was = Double.NaN, most = 0; Turns t = new Turns(); t.step(d, whole, life);
+            for (int n = 0; n < 600; n++) {
+                for (; now < time + whole + d / 2; now += 1 / 60.) { double s = part(t.second() + t.since(now - time)); if (!Double.isNaN(was)) most = Math.max(most, Math.abs(s - was)); was = s; }
+                t.step(d, whole, life); time += d;
+            }
+            assertEquals(1 / 60. / Math.max(life / 2 - whole, 2 * whole), most, .003, "step " + whole + " in " + parts + ", life " + life);
+        }
+    }
+
+    /** A blast in air that is clean again does not begin at the pace of the calm cloud that was there. */
+    @Test
+    void aNewCloudHasItsOwnPaceAtOnce() {
+        Turns t = new Turns(); for (int i = 0; i < 20; i++) t.step(.05, .05, 3.2); double calm = t.rate; t.clear(); t.step(.05, .05, .4); assertTrue(t.rate > 5 * calm);
     }
 
     /** A strike beside a calm cloud, and steps cut into parts: the pattern of the calm cloud turns faster, and in no frame leaps. */
@@ -53,6 +72,6 @@ class MatterLifeTest {
     @Test
     void theSeedsAreWholeAgainWhenTheCountIs() {
         assertEquals(0, 1300 * 5.13 % 13, 1e-6);
-        Turns t = new Turns(); t.ended = 2599; t.gone = 1; t.step(.1, 1); assertEquals(0, t.ended);
+        Turns t = new Turns(); t.ended = 2599; t.gone = 1; t.step(.1, .1, 1); assertEquals(0, t.ended);
     }
 }

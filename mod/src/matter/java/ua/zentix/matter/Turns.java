@@ -2,8 +2,9 @@ package ua.zentix.matter;
 
 /**
  * The clock of the detail's two phases (docs/design/matter/picture.md). In turn one leaves and the other takes its place, lump by lump, and then what left begins
- * again unseen. How far the turn is goes on evenly in the time that is shown: a new solution, a step of another length or another pace moves its speed, never itself.
- * What begins again does so with a solution, and frames show that only up to a step later, so the next turn waits for a step.
+ * again unseen. How far the turn is goes on evenly in the time that is shown: a new solution leaps nowhere, and another pace
+ * comes by and by.
+ * What begins again does so with a solution, and frames show that up to a whole step later, the parts of a cut step too, so the next turn waits as long.
  */
 final class Turns {
     /** Turns that ended. While the count is even the second phase leaves. */
@@ -13,13 +14,16 @@ final class Turns {
     /** Turns a second. */
     double rate;
 
-    /** Goes on by a step of {@code dt} seconds towards phases that live {@code life} seconds. True: a turn is over, and the phase that left begins again with this step. */
-    boolean step(double dt, double life) {
+    /** The cloud is gone: the next one has its own pace at once. */
+    void clear() { rate = 0; }
+
+    /** Goes on by {@code dt} seconds, a part of a step of {@code whole}, towards phases that live {@code life} seconds. True: a turn is over, and the phase that left begins again with this step. */
+    boolean step(double dt, double whole, double life) {
         gone += rate * dt; boolean over = gone >= 1 - 1e-6;
-        double want = 1 / Math.max(.5 * life - dt, 2 * dt);
+        double want = 1 / Math.max(.5 * life - whole, 2 * whole);
         // a strike beside a calm cloud makes it turn faster by and by, not at once
-        rate = Math.min(rate == 0 ? want : Math.clamp(want, rate * Math.exp(-dt / .3), rate * Math.exp(dt / .15)), 1 / (2 * dt));
-        if (over) { ended = (ended + 1) % 2600; gone = -rate * dt; }        // after so many the seeds are whole again
+        rate = Math.min(rate == 0 ? want : Math.clamp(want, rate * Math.exp(-dt / .3), rate * Math.exp(dt / .15)), 1 / (2 * whole));
+        if (over) { ended = (ended + 1) % 2600; gone = -rate * whole; }        // after so many the seeds are whole again
         return over;
     }
 
