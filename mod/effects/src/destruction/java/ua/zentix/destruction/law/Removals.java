@@ -1,0 +1,49 @@
+package ua.zentix.destruction.law;
+
+import java.util.Arrays;
+
+/** Blocks a law takes away, each with the speed it leaves with; plain arrays, reusable. */
+public final class Removals {
+    public int size;
+    public int[] x = new int[64], y = new int[64], z = new int[64];
+    public float[] vx = new float[64], vy = new float[64], vz = new float[64];
+    /** Nothing is left of it but dust. */
+    public boolean[] crushed = new boolean[64];
+    /** Thrown out of the crater, not through the hole. */
+    public boolean[] crater = new boolean[64];
+
+    /** What a charge on a face did: share of its blast that goes on through the hole (0: no hole). */
+    public double through;
+    /** Crater in the struck material: radius and depth, m, of material (0: none); its bowl, m³. */
+    public double radius, depth, volume;
+    /** The struck material; null if the charge touches nothing. */
+    public Stuff struck;
+
+    public void clear() {
+        size = 0;
+        through = radius = depth = volume = 0;
+        struck = null;
+    }
+
+    public void add(int px, int py, int pz, double sx, double sy, double sz, boolean dust, boolean dug) {
+        if (size == x.length) {
+            int n = size * 2;
+            x = Arrays.copyOf(x, n);
+            y = Arrays.copyOf(y, n);
+            z = Arrays.copyOf(z, n);
+            vx = Arrays.copyOf(vx, n);
+            vy = Arrays.copyOf(vy, n);
+            vz = Arrays.copyOf(vz, n);
+            crushed = Arrays.copyOf(crushed, n);
+            crater = Arrays.copyOf(crater, n);
+        }
+        x[size] = px;
+        y[size] = py;
+        z[size] = pz;
+        vx[size] = (float) sx;
+        vy[size] = (float) sy;
+        vz[size] = (float) sz;
+        crushed[size] = dust;
+        crater[size++] = dug;
+    }
+}

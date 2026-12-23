@@ -22,7 +22,12 @@ public interface LabScene {
         return new Vec3(2, 3, 0);
     }
 
-    Map<String, LabScene> ALL = Map.of("example", new LabScene() {
+    /** How long a film of it is ({@code tools/lab_film.sh}), s; it starts after the first. */
+    default double lasts() {
+        return 8;
+    }
+
+    Map<String, LabScene> ALL = Map.of("flats", KnockedOut.CORNER, "cut", KnockedOut.CUT, "cottage", KnockedOut.COTTAGE, "example", new LabScene() {
         @Override
         public void build(ServerLevel level, BlockPos at) {
             for (int x = -3; x <= 7; x++) for (int y = 0; y < 5; y++)

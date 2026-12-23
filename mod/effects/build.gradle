@@ -44,6 +44,39 @@ sourceSets {
 neoForge.addModdingDependenciesTo(sourceSets.lab)
 tasks.named('jar', Jar) { from(all) }
 
+// Destruction's rigid bodies: Jolt (MIT) goes into the jar as data, its classes too, and is loaded apart (run/Physics.java)
+def jolt = '8.0.0'
+def machines = [linux64: 'Linux64', linuxarm64: 'Linux_ARM64', windows64: 'Windows64', mac64: 'MacOSX64', macarm64: 'MacOSX_ARM64']
+configurations {
+    joltClasses { transitive = false }
+    machines.keySet().each { create("jolt_$it") { transitive = false } }
+}
+def joltData = tasks.register('joltData', Sync) {
+    from(configurations.joltClasses) {
+        into 'META-INF/jolt'
+        rename { 'classes.zip' }
+    }
+    machines.keySet().each { name ->
+        from({ configurations["jolt_$name"].collect { zipTree(it) } }) {
+            include '**/*.so', '**/*.dll', '**/*.dylib'
+            eachFile { path = "META-INF/jolt/$name/${it.name}" }
+        }
+    }
+    includeEmptyDirs = false
+    into layout.buildDirectory.dir('generated/jolt')
+}
+sourceSets.destruction.resources.srcDir joltData
+dependencies {
+    def group = 'com.github.stephengold'
+    joltClasses "$group:jolt-jni-Linux64:$jolt"
+    destructionCompileOnly("$group:jolt-jni-Linux64:$jolt") { transitive = false }
+    machines.each { name, artifact -> add("jolt_$name", "$group:jolt-jni-$artifact:$jolt:ReleaseSp") }
+}
+test {
+    systemProperty 'jolt', layout.buildDirectory.dir('jolt').get().asFile.path
+    maxHeapSize = '2g'
+}
+
 neoForge {
     accessTransformers.from file('src/base/resources/META-INF/accesstransformer.cfg')
     mods {
@@ -59,15 +92,32 @@ neoForge {
             gameDirectory = project.file('run/gametest')
             systemProperty 'neoforge.enabledGameTestNamespaces', 'zentix_effects'
         }
+        // cost of falls in the game loop: lab/Bench.java
+        partsServer {
+            server()
+            sourceSet = sourceSets.lab
+            gameDirectory = project.file('run/server')
+            systemProperty 'lab.bench', System.getenv('LAB_BENCH') ?: '0'
+            programArgument '--nogui'
+        }
         partsClient {
             client()
             sourceSet = sourceSets.lab
-            gameDirectory = project.file('run/client')
+            gameDirectory = project.file(System.getenv('LAB_DIR') ?: 'run/client')
+            // a clip of a scene of the lab (lab/Film.java): LAB_FILM=flats xvfb-run ./gradlew runPartsClient
+            systemProperty 'lab.film', System.getenv('LAB_FILM') ?: ''
             // tools/parts_shots.sh: a scene of the lab played and photographed without anyone at the keyboard
             ['scene', 'shots', 'day'].each { if (System.getenv("LAB_${it.toUpperCase()}")) systemProperty "zentix.lab.$it", System.getenv("LAB_${it.toUpperCase()}") }
-            if (System.getenv('LAB_SCENE')) programArguments.addAll '--width', '1280', '--height', '720'
+            if (System.getenv('LAB_SCENE') || System.getenv('LAB_FILM')) {
+                def size = (System.getenv('LAB_SIZE') ?: '1280x720').split('x')
+                programArguments.addAll '--width', size[0], '--height', size[1]
+            }
         }
-        configureEach { logLevel = org.slf4j.event.Level.INFO }
+        configureEach {
+            logLevel = org.slf4j.event.Level.INFO
+            // as on a machine the physics library does not know: falls end at once
+            systemProperty 'zentix.physics.off', System.getenv('LAB_NO_PHYSICS') ?: 'false'
+        }
     }
 }
 // a new world each time, as in mod/build.gradle
