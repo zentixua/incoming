@@ -526,13 +526,17 @@ public final class Wreck {
         var shape = lies.getCollisionShape(level, p);
         if (shape.isEmpty()) return true;
         AABB full = shape.bounds().move(p);
+        List<Entity> in = new ArrayList<>();
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, full, v -> v.isAlive() && !v.isSpectator())) {
             Entity body = e.getRootVehicle();
+            // a seat on a craft is where the craft keeps its blocks, not where one sees it
+            if (Craft.isInPlot(level, body.position())) return false;
             double up = full.maxY - body.getY();
-            if (up <= 0) continue;
+            if (up <= 0 || in.contains(body)) continue;
             if (!level.noCollision(body, body.getBoundingBox().move(0, up, 0))) return false;
-            body.teleportRelative(0, up, 0);
+            in.add(body);
         }
+        for (Entity body : in) body.teleportRelative(0, full.maxY - body.getY(), 0);
         return true;
     }
 

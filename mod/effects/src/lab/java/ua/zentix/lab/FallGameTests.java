@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
@@ -318,10 +317,10 @@ public final class FallGameTests {
         knock(l, o.offset(0, 0, 1), o.offset(16, 2, 12), o);
         int[] worst = {0};
         test.startSequence().thenIdle(10).thenWaitUntil(() -> {
-            worst[0] = Math.max(worst[0], (int) in.stream().filter(Mob::isInWall).count());
+            worst[0] = Math.max(worst[0], (int) in.stream().filter(e -> !l.noCollision(e, e.getBoundingBox().deflate(.01))).count());
             test.assertTrue(!Destruction.falls(l, o, 60), "still falling");
         }).thenExecute(() -> {
-            int stuck = (int) in.stream().filter(Mob::isInWall).count(), up = (int) in.stream().filter(e -> e.getY() > o.getY() + .5).count();
+            int stuck = (int) in.stream().filter(e -> !l.noCollision(e, e.getBoundingBox().deflate(.01))).count(), up = (int) in.stream().filter(e -> e.getY() > o.getY() + .5).count();
             System.out.println("FALL bodies: of " + in.size() + " stuck " + stuck + " (at worst " + worst[0] + "), on the rubble " + up);
             in.forEach(Mob::discard);
             test.assertTrue(stuck == 0, stuck + " stuck in the rubble");
@@ -336,23 +335,25 @@ public final class FallGameTests {
         House.flats(l, o, 33, 13, 9);
         List<BlockPos> out = new ArrayList<>();
         for (BlockPos p : BlockPos.betweenClosed(o, o.offset(12, 5, 6))) if (!l.getBlockState(p).isAir() && out.size() < 180) out.add(p.immutable());
-        long[] at = new long[1];
-        List<Integer> left = new ArrayList<>();
-        var s = test.startSequence().thenIdle(40).thenExecute(() -> {
+        List<BlockPos> rest = new ArrayList<>(), stand = new ArrayList<>(out);
+        for (BlockPos p : BlockPos.betweenClosed(o, o.offset(32, 35, 12))) if (!l.getBlockState(p).isAir() && !out.contains(p)) rest.add(p.immutable());
+        // by the order of things and by shares, not by a clock: how long the laws take is the machine's matter
+        long[] at = new long[2];
+        test.startSequence().thenIdle(40).thenExecute(() -> {
             var event = Destruction.open(l, o, House.cause());
             out.forEach(p -> event.remove(p, Vec3.ZERO, false));
             event.close();
-            at[0] = l.getGameTime();
-        });
-        // a tick here is over in a few milliseconds while the laws take as long as in play, so these ten last as long as they do there
-        for (int i = 0; i < 10; i++) s = s.thenIdle(1).thenExecute(() -> {
-            LockSupport.parkNanos(50_000_000);
-            left.add((int) out.stream().filter(p -> !l.getBlockState(p).isAir()).count());
-        });
-        s.thenExecute(() -> {
-            System.out.println("FALL at once: of " + out.size() + " left by tick " + left);
+            at[0] = System.nanoTime();
+        }).thenWaitUntil(() -> {
+            // once gone is gone: rubble may lie down there later
+            stand.removeIf(p -> l.getBlockState(p).isAir());
+            test.assertTrue(stand.isEmpty(), stand.size() + " stand");
+        }).thenExecute(() -> at[1] = System.nanoTime())
+                .thenWaitUntil(() -> test.assertTrue(rest.stream().anyMatch(p -> l.getBlockState(p).isAir()), "nothing else falls")).thenExecute(() -> {
+            double first = (at[1] - at[0]) / 1e6, look = (System.nanoTime() - at[1]) / 1e6;
+            System.out.printf("FALL at once: %d left in %.0f ms, the first of the rest %.0f ms later%n", out.size(), first, look);
             // without the physics library a fall is one look, so all goes when it is over
-            test.assertTrue(!Physics.ready() || left.get(9) == 0, "still there after ten ticks: " + left);
+            test.assertTrue(!Physics.ready() || look > first, "they waited for the look at what stood on them: " + first + " ms, the rest " + look + " ms later");
         }).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenSucceed();
     }
 
