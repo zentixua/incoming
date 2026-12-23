@@ -23,6 +23,8 @@ public final class Glow {
     private static final double SEEN = .01;
 
     private static final Long2IntOpenHashMap LIT = new Long2IntOpenHashMap();
+    /** Lamps put out while the server's light of a chunk near them comes in. */
+    private static final Long2IntOpenHashMap AWAY = new Long2IntOpenHashMap();
 
     private Glow() {}
 
@@ -34,10 +36,44 @@ public final class Glow {
     /** The world is another one now, its light engine with it. */
     static void forget() {
         LIT.clear();
+        AWAY.clear();
     }
 
-    static void tick(ClientLevel level) {
-        if (level.getGameTime() % EVERY != 0) return;
+    /**
+     * The server's light of a chunk is about to take the place of the client's, and it knows no lamps: what they gave would be gone there, and stay for
+     * good in the chunks beside it. So lamps whose light may cross this chunk go out before, and {@link #back} lights them again, all before a frame.
+     */
+    public static void away(ClientLevel level, int chunkX, int chunkZ) {
+        for (long p : LIT.keySet().toLongArray())
+            if (Math.abs((BlockPos.getX(p) >> 4) - chunkX) <= 1 && Math.abs((BlockPos.getZ(p) >> 4) - chunkZ) <= 1) AWAY.put(p, LIT.remove(p));
+        if (AWAY.isEmpty()) return;
+        for (long p : AWAY.keySet()) level.getLightEngine().checkBlock(BlockPos.of(p));
+        level.getLightEngine().runLightUpdates();
+    }
+
+    /** The server's light is with the engine, which takes it in at the end of a run. */
+    public static void back(ClientLevel level) {
+        if (AWAY.isEmpty()) return;
+        level.getLightEngine().runLightUpdates();
+        LIT.putAll(AWAY);
+        for (long p : AWAY.keySet()) level.getLightEngine().checkBlock(BlockPos.of(p));
+        AWAY.clear();
+    }
+
+    /** The chunk goes, and its lamps' light must not stay in the chunks beside it. */
+    static void unload(ClientLevel level, int chunkX, int chunkZ) {
+        boolean any = false;
+        for (long p : LIT.keySet().toLongArray()) if (BlockPos.getX(p) >> 4 == chunkX && BlockPos.getZ(p) >> 4 == chunkZ) {
+            LIT.remove(p);
+            level.getLightEngine().checkBlock(BlockPos.of(p));
+            any = true;
+        }
+        if (any) level.getLightEngine().runLightUpdates();
+    }
+
+    /** @param clock ticks of the client, which stand with a pause only */
+    static void tick(ClientLevel level, long clock) {
+        if (clock % EVERY != 0) return;
         var wanted = new Long2IntOpenHashMap();
         // a place stays the lamp's while it is good: light that jumps from block to block flickers
         var cells = new Long2LongOpenHashMap();

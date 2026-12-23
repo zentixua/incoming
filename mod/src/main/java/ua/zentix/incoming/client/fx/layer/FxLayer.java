@@ -224,6 +224,7 @@ public final class FxLayer {
                     if (view != null) {
                         if (!ua.zentix.incoming.client.nuclear.ClientNuclear.isEmpty())
                             ua.zentix.incoming.client.nuclear.NukeRenderer.renderView(view);
+                        if (WaterDecal.shaderPack()) Scene.painted(view);
                         draw(view);
                         ua.zentix.incoming.client.nuclear.NukeRenderer.renderRainView(view);
                     }

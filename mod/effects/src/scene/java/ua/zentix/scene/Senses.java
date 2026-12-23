@@ -67,7 +67,7 @@ final class Senses {
             if (mc.level == null) return;
         }
         if (mc.isPaused()) return;
-        Glow.tick(mc.level);
+        Glow.tick(mc.level, (long) clock);
         clock++;
         deaf *= Math.pow(.5, 1 / DEAF);
         shake *= Math.pow(.5, 1 / SHAKE);

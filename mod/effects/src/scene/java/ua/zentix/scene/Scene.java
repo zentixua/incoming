@@ -1,5 +1,6 @@
 package ua.zentix.scene;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -142,7 +143,8 @@ public final class Scene {
 
     /**
      * For flames and the like, which are not smoke: draws after blocks and creatures, before glass, water and smoke. Test the depth and write it, so that
-     * smoke behind a flame stays behind it. The main target is bound; leave the state of the game's renderer as it was.
+     * smoke behind a flame stays behind it. The main target and the event's view are set, depth is tested and written; leave the state as it was.
+     * Under a shader pack this comes after the finished frame, water and glass included, still before smoke.
      */
     public static void paint(Consumer<RenderLevelStageEvent> painter) {
         PAINTERS.add(painter);
@@ -150,7 +152,16 @@ public final class Scene {
 
     /** The host calls it once a frame, at the place in the frame said above. */
     public static void painted(RenderLevelStageEvent e) {
+        if (PAINTERS.isEmpty()) return;
+        // the game has put its view away by the end of the level, and a shader pack leaves depth writes off
+        var view = RenderSystem.getModelViewStack();
+        view.pushMatrix().set(e.getModelViewMatrix());
+        RenderSystem.applyModelViewMatrix();
+        RenderSystem.enableDepthTest();
+        RenderSystem.depthMask(true);
         for (var p : PAINTERS) p.accept(e);
+        view.popMatrix();
+        RenderSystem.applyModelViewMatrix();
     }
 
     /**
