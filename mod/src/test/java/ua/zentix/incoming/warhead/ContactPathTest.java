@@ -13,13 +13,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The fuze path over cells as the data map gives them (planks 0.04 m, brick 0.38 m, concrete 0.2 m, glazing 0.008 m,
+ * The fuze path over cells as the data map gives them (planks 0.04 m, brick 0.25 m, concrete 0.2 m, glazing 0.008 m,
  * dirt 1 m): which element each warhead's charge meets and where it goes off ({@link ContactPath#plan}).
  */
 class ContactPathTest {
     private static final ContactPath.Cell PLANKS = new ContactPath.Cell(1, 0.04, Penetration.Kind.ROCK, 1.5);
     private static final ContactPath.Cell GLASS = new ContactPath.Cell(1, 0.008, Penetration.Kind.ROCK, 1);
-    private static final ContactPath.Cell BRICK = new ContactPath.Cell(1, 0.38, Penetration.Kind.CONCRETE, 1);
+    private static final ContactPath.Cell BRICK = new ContactPath.Cell(1, 0.25, Penetration.Kind.CONCRETE, 1);
     private static final ContactPath.Cell CONCRETE = new ContactPath.Cell(1, 0.2, Penetration.Kind.CONCRETE, 0.84);
     private static final ContactPath.Cell DIRT = new ContactPath.Cell(1, 1, Penetration.Kind.SOIL, 12);
     private static final ContactPath.Cell AIR = ContactPath.Cell.air(1);
@@ -64,7 +64,7 @@ class ContactPathTest {
 
     /**
      * The missile's guidance section (about 0.2 t ahead of the charge) pierces boards and a 0.2 m concrete wall, so its
-     * charge goes off at the next obstacle; it crushes on a 0.38 m brick wall and the charge goes off in it.
+     * charge goes off at the next obstacle; it crushes on a 0.25 m brick wall and the charge goes off in it.
      */
     @Test
     void missilePiercesBoardsAndThinConcreteNotBrick() {

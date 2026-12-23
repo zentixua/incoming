@@ -15,15 +15,15 @@ a number with no direct source.
 
 | Item | Published method | Mapping onto blocks |
 |---|---|---|
-| Body path through a material | Young, *Penetration Equations*, Sandia SAND97-2426 (1997): depth D = f(S, N, m/A, V), the layered form (§6.1), and the light-body corrections (app. A, eqs. A-3.3/A-3.4: K = 0.46·m^0.15 below 182 kg in rock and concrete, K = 0.27·m^0.4 below 27 kg in soil) | Each block crossed is one layer. Its S and its represented thickness come from the data map `incoming:penetration`: planks 0.04 m (USDA Wood Handbook ch. 17 for the thickness; S = 1.5 from Young §4.5, stacked plywood sheets, "use with caution"), brick 0.38 m, concrete 0.2 m, glazing 8 mm (sources in the map). The path inside a block's collision shape is multiplied by that thickness once. |
+| Body path through a material | Young, *Penetration Equations*, Sandia SAND97-2426 (1997): depth D = f(S, N, m/A, V), the layered form (§6.1), and the light-body corrections (app. A, eqs. A-3.3/A-3.4: K = 0.46·m^0.15 below 182 kg in rock and concrete, K = 0.27·m^0.4 below 27 kg in soil) | Each block crossed is one layer. Its S and its represented thickness come from the data map `incoming:penetration`: planks 0.04 m (USDA Wood Handbook ch. 17 for the thickness; S = 1.5 from Young §4.5, stacked plywood sheets, "use with caution"), brick 0.25 m and stone masonry 0.30 m (the walls of the destruction library, one number for both), concrete 0.2 m, glazing 8 mm (sources in the map). The path inside a block's collision shape is multiplied by that thickness once. |
 | Speed inside a layer | Young's layer law v = v₀·√(1 − x/D), constant deceleration | The time across a layer is 2x/(v_in + v_out). |
-| Where the charge rides, and what the fuze meets | Riera, *On the stress analysis of structures subjected to aircraft impact forces* (1968): a soft missile crushes at the face, F = P_c(x) + μ(x)·v², while its dense rear section moves on at nearly the impact speed | Each warhead states the distance from the nose tip to the front of its charge (`Article.Charge.nose`, est. per article in `WeaponSpec`) and where its fuze sits (`tipFuze`). A nose fuze (Grad's MRV-U) meets matter at first contact, and the charge stays its distance behind the tip. A fuze in the warhead meets matter where the charge does: the airframe ahead of it pierces an element only if its own mass passes it by Young and the element is no thicker than the nose; otherwise it crushes at the face and the charge closes on it at the body's speed. |
+| Where the charge rides, and what the fuze meets | Riera, *On the stress analysis of structures subjected to aircraft impact forces* (1968): a soft missile crushes at the face, F = P_c(x) + μ(x)·v², while its dense rear section moves on at nearly the impact speed | Each warhead states the distance from the nose tip to the front of its charge (`Article.Charge.nose`, est. per article in `WeaponSpec`) and where its fuze sits (`tipFuze`). A nose fuze (Grad's MRV-U) meets matter at first contact, and the charge stays its distance behind the tip. A fuze in the warhead meets matter where the charge does: the airframe ahead of it pierces an element only if its own mass passes it by Young and the element is no thicker than the nose; and it comes out with at least 0.28 of its speed (est.: a slower one is a wreck the charge runs into at once); otherwise it crushes at the face and the charge closes on it at the body's speed. |
 | Fuze function time | Not published for these fuzes. Grad's MRV-U instantaneous setting is faster than its shortest delay, 1–5 ms (Arcus JSC). The US M739/M557 manuals say only "superquick". | 0.5 ms (est.) after the fuze meets matter, for every warhead (`WeaponSpec.CONTACT_FUZE`). The burst is the front of the charge then. |
 | Airframe nose | Young's nose factor N for a flat or zero-length nose (eq. 3.7 with L = 0): N = 0.56 | Bodies without a penetrator use it; the airframe ahead of a warhead-fuzed charge is a body of its own, with the article's dry mass shared along its length (est.; an upper bound, since a fairing or a seeker is lighter than the average). |
 
 Outcomes (`ContactPathTest`, `ContactPathGameTests`): a cruise missile's guidance section (about 0.2 t ahead of the
 charge) pierces a plank roof, a window or a 0.2 m concrete wall, and its charge goes off at the next obstacle inside;
-it crushes on a 0.38 m brick wall. A Shahed's fairing crushes on boards; its charge meets them and crosses them while
+it crushes on a 0.25 m brick wall. A Shahed's fairing crushes on boards; its charge meets them and crosses them while
 the fuze functions, going off just under the roof; it passes a window and goes off at the far wall or the floor. A
 Grad rocket's nose fuze bursts it just past the boards it touched. The light, slow Lancet stops in a plank roof and goes
 off there. Every body goes off in a one-brick wall. On open ground every charge goes off within 0.2 m of the surface,
@@ -31,10 +31,10 @@ so craters keep their law.
 
 Limits of the published method, and what is home-made:
 - **Young's validity.** SAND97-2426 §3: the penetrator stays intact (an airframe does not), results are questionable
-  below about three calibres of penetration (a Shahed's three calibres are 1.5 m, against 4–38 cm elements), and glass
+  below about three calibres of penetration (a Shahed's three calibres are 1.5 m, against 4–40 cm elements), and glass
   is outside its material list. The Young numbers here decide only whether a thin element stops a body; the result is
   marked est.
-- **A block stands for a thin element.** A block is a metre of world but stands for a 4 cm board or a 38 cm wall. No
+- **A block stands for a thin element.** A block is a metre of world but stands for a 4 cm board or a 25 cm wall. No
   published voxel method covers this, so the data map states it per material. Glass S = 1 is home-made.
 - **Concrete layers** use Young's soil and rock layering (§6.1), not the concrete-structure layering of §6.2 (thin
   layers with air on both sides lose about half their effective thickness). It matters only for a delay fuze.

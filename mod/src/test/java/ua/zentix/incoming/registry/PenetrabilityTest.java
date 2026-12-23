@@ -3,6 +3,7 @@ package ua.zentix.incoming.registry;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import org.junit.jupiter.api.Test;
+import ua.zentix.base.api.Material;
 import ua.zentix.incoming.warhead.BreachModel;
 import ua.zentix.incoming.warhead.Penetration;
 import ua.zentix.incoming.strike.WeaponType;
@@ -47,7 +48,10 @@ class PenetrabilityTest {
         var brick = read(values.get("minecraft:bricks").toString());
         double radius = brick.breaching().radius(WeaponType.ROCKET.spec().charge(), BreachModel.UNTAMPED);
         assertTrue(brick.thickness() < radius);
-        assertTrue(3 * brick.thickness() > radius);
+        assertTrue(4 * brick.thickness() > radius);
+        // one wall for the fuze, the bomb and the blast: what the destruction library breaks is as thick as what the body meets
+        assertEquals(Material.BRICK.thickness(), brick.thickness());
+        assertEquals(Material.MASONRY.thickness(), read(values.get("#minecraft:stone_bricks").toString()).thickness());
         for (var value : values.entrySet()) {
             var json = value.getValue().getAsJsonObject();
             if (json.has("thickness")) assertTrue(json.get("_comment").getAsString().contains("(est.)"), value.getKey());
