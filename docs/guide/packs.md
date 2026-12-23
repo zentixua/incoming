@@ -456,53 +456,16 @@ With it the B-2's bomb goes about 4 blocks into this concrete at game flight spe
 `REAL`), where it goes through about 20 blocks of vanilla concrete. A cruise missile's warhead blows through a wall of up to 2
 blocks of it into the room behind, a Shahed-136's through 1 block, a Grad rocket's or a Lancet's through none.
 
-### Blast classes: `incoming:nuke_*` tags
+### Strength against a blast: the `facts` data map
 
-A nuclear wave breaks buildings by the strength of what they are made of: a block's material, how thick the wall is, how
-far it spans between its supports and what holds it. There is no fixed pressure per block: a brick wall fails at 2 to 10
-psi by its span, a board wall at 1 to 2, a window at about 0.4 to 1. The material comes from the block data map
-`zentix_effects:facts` (below), and a block without an entry is judged by its own traits.
+Every blast wave, of a conventional warhead and of a nuclear one, breaks buildings by the strength of what they are made of: a
+block's material, how thick the wall is, how far it spans between its supports and what holds it. There is no fixed pressure
+per block: under the long push of a nuclear wave a brick wall fails at 2 to 10 psi by its span, a board wall at 1 to 2, a window at
+about 0.4 to 1; the short wave of a conventional charge needs more, because the wall has to be pushed far enough to give way.
+The same materials decide what holds up a building after the hit and how much of it is left as rubble.
 
-The tags of this section set the pressures for the wave of conventional warheads that go by classes. The threshold of each
-block varies by ±15 % with its position, so a row of the same blocks does not break along a straight line, and a short wave also
-needs enough impulse. A conventional warhead's wave breaks a wall
-block out to the range where Jarrett's houses were damaged beyond repair (level B): the longer the load, the lower the
-pressure it needs, down to about 5 psi for masonry; glass breaks at its own threshold. A nuclear burst reads from them
-which blocks are natural ground and plants, and how tree trunks fall.
-
-| Tag | Breaks at | Vanilla blocks in it |
-|---|---|---|
-| `incoming:nuke_fragile` | 0.8 psi | glass and panes, torches, lanterns, candles, flower pots, cobwebs, snow layers |
-| `incoming:nuke_plants` | 8 psi, when the wave strips the turf; the light of a nuclear burst burns them farther out | grass, ferns, flowers, saplings, crops, vines |
-| `incoming:nuke_light` | 4 psi | doors, fences, trapdoors, planks, wool, beds, signs, chests, barrels, bookshelves |
-| `incoming:nuke_reinforced` | 24 psi | concrete (reinforced concrete) |
-| `incoming:nuke_masonry` | 12 psi | bricks, stone bricks, cobblestone, smooth stone |
-| `incoming:nuke_ground` | 15 psi, but thick ground withstands the wave and shields what is behind it; a crater digs it out | dirt, sand, gravel, stone, deepslate, terracotta, ores, ice |
-
-A block in several of them takes the first in this order: `nuke_ground`, `nuke_fragile`, `nuke_plants`, then leaves
-(`minecraft:leaves`, 2 psi), tree trunks (`minecraft:logs`, which fall by the blowdown of a forest:
-`incoming:nuke_conifers` as a conifer stand, which takes more, the rest as broadleaf trees), `nuke_light`,
-`nuke_reinforced`, `nuke_masonry`. A block in none of them breaks by its hardness: up to 0.5 at 1 psi, up to 3 at 5 psi, up to 6 at
-12 psi, up to 9 at 25 psi, anything harder never. Blocks of hardness 50 or more and unbreakable blocks (obsidian,
-bedrock) never break, whatever their tags. The flash of a nuclear burst marks the faces it lights: it chars
-`incoming:nuke_chars` black (wood, wool, hay) and leaves soot on `incoming:nuke_soots` (masonry, concrete, terracotta).
-
-A mod's sheet-metal wall as a light structure, in `data/incoming/tags/block/nuke_light.json`:
-
-```json
-{
-  "values": [
-    { "id": "examplemod:sheet_metal_wall", "required": false }
-  ]
-}
-```
-
-A conventional wave then breaks a wall of it one block thick at about 4 psi (3.4 to 4.6 by its position) instead of the threshold of its
-hardness, 12 psi for a block as hard as an iron block. Keep `"required": false` on blocks of other mods: when such a
-mod is not installed, an entry without it empties the whole tag, Incoming's own doors, planks and chests included. In
-the data map a block that does not exist only skips its own entry.
-
-The same wall for the nuclear wave, in `data/zentix_effects/data_maps/block/facts.json`:
+The material comes from the block data map `zentix_effects:facts`, and a block without an entry is judged by its own
+traits. A mod's sheet-metal wall, in `data/zentix_effects/data_maps/block/facts.json`:
 
 ```json
 {
@@ -513,7 +476,21 @@ The same wall for the nuclear wave, in `data/zentix_effects/data_maps/block/fact
 ```
 
 Materials: `brick`, `masonry`, `concrete`, `boards`, `log`, `roof`, `goods`, `metal`, `glass`, `door`, `rock`,
-`terracotta`, `soil`, `leaves`, `plant`, `trifle`, `fence`, `firm` (never breaks).
+`terracotta`, `soil`, `leaves`, `plant`, `trifle`, `fence`, `firm` (never breaks). In a data map a block that does not exist
+only skips its own entry.
+
+### Land in a nuclear burst: `incoming:nuke_*` tags
+
+| Tag | What a nuclear burst does with it | Vanilla blocks in it |
+|---|---|---|
+| `incoming:nuke_ground` | natural ground: the crater digs it, the wave lifts its dust | dirt, sand, gravel, stone, deepslate, terracotta, ores, ice |
+| `incoming:nuke_plants` | the light burns it, and the wave strips it from about 8 psi | grass, ferns, flowers, saplings, crops, vines |
+| `incoming:nuke_conifers` | tree trunks that fall as a conifer stand, which takes more wind; other `minecraft:logs` fall as broadleaf trees | spruce |
+| `incoming:nuke_chars` | faces lit by the flash char black | wood, wool, hay |
+| `incoming:nuke_soots` | faces lit by the flash take on soot | masonry, concrete, terracotta |
+
+Keep `"required": false` on blocks of other mods in a tag: when such a mod is not installed, an entry without it empties
+the whole tag, Incoming's own blocks included.
 
 ### Ignition: `incoming:pulse_*` tags
 
@@ -543,7 +520,7 @@ A mod's straw bale as dry fuel, in `data/incoming/tags/block/pulse_dry.json`:
 ```
 
 A nuclear flash then sets it alight like a hay bale, and a fuel fireball like dry grass if the mod makes the bale
-flammable, as hay is. To break it like a hay bale too, put it in `incoming:nuke_light` as well.
+flammable, as hay is. To break it like a hay bale too, give it the material `goods` in the `facts` data map.
 
 ## Items from other mods
 

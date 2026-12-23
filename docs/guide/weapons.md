@@ -82,19 +82,17 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   concrete wall is too little for those walls, which stand while the windows, doors and plank roof go; through a plank
   roof about a third of its gases get in, enough for brick and wooden walls but not concrete. The gases can never push
   harder than their heat allows.
-- **Pieces of broken walls** fly out and land as blocks of their own material. The wave throws a wall it breaks by
-  the push it gives it (its reflected impulse over the wall's weight per square metre); a room's gases push a wall out
-  until it has moved its own thickness and the gases escape around it. Brick blown out by a Shahed's gases lands around the
-  house, up to about six blocks from its walls; a heavy roof the charge goes off in is driven down into the room and
-  lies there; planks are light and fly farther, those next to the charge up to a couple of hundred
-  blocks; brick walls the wave alone breaks fall near their foot. How much of a
-  broken wall lands as blocks depends on what a block of it stands for: about two blocks in five for brick and stone
-  walls, one in five for concrete, one in twenty for planks. Pieces are drawn in flight and the block appears where
-  they land; a piece that hits a mob or a player, or is driven into the ground behind it, leaves no block. A block that
-  lands as rubble drops no item. A block with something of its own (a chest or other storage, modded storage
-  included, a head, a bed) never lands as rubble: it breaks and drops as in any explosion. What the charge crushed in contact or the body went through
-  is shattered and leaves no block. Rubble lands only where claims let the strike change blocks; with
-  `world.debris_stay` off no rubble lands.
+- **Pieces of broken walls** fly out as real bodies: they turn, strike the ground and each other, roll and come to rest in
+  a heap of blocks of their own material. The wave throws a wall it breaks by the push it gives it (its reflected impulse over
+  the wall's weight per square metre); a room's gases push a wall out until it has moved its own thickness and the
+  gases escape around it. How much of a broken wall flies as whole blocks depends on what a block of it stands for: about two
+  blocks in three for brick and stone walls, one in three for concrete, one in fifteen for planks. The rest goes to bits,
+  and the harder the wall is thrown, the more of it does, so a close wall is mostly dust and splinters while a
+  farther one lies in a heap at its foot. Light pieces are held back by the air. A piece that falls or flies into a mob or a
+  player hurts it. A block that lands as rubble drops no item, one that goes to bits sometimes does. A block with something of
+  its own (a chest or other storage, modded storage included, a head, a bed) never lands as rubble: it breaks and drops as in
+  any explosion. What the charge crushed in contact or the body went through is shattered and leaves no block. Rubble
+  lands only where claims let the strike change blocks; with `world.debris_stay` off no rubble lands.
 - **The crater** follows the law for a charge on the ground: about 0.65·∛W metres across and a quarter of that deep,
   a little smaller in rock, a little larger in waterlogged ground under water; dry sand and the gravel of a rail bed dig
   like soil. A crater is only dug where the blast is at the ground. A missile crater is a pit two to three blocks across
@@ -123,18 +121,18 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   bomb, which explodes deep in the ground, breaches into a bunker or cave up to about 8 m of rock away. The manual's
   rule is meant to be sure of a breach, so a real charge may break somewhat more. What the hole leaves without support
   falls (next point).
-- **Collapse.** What the blast leaves without support falls, by the same rule as nuclear ruins. A block stands while it
-  rests on something that reaches the ground, or is held from the side no farther than its span: about 6 blocks for
-  stone, brick and concrete, 4 for planks; glass and sand hold nothing up. Brick and stone-brick walls hold over a hole
-  only as an arch: over a hole the blast made, the bricks in a triangle above it fall and the wall above stands (a
-  3-wide hole loses one brick, an 8-wide one a triangle three rows high); concrete holds as a beam. Natural ground stays as it is, and so does
-  a build these spans could not hold even before the hit (a roof wider than about 12 blocks without columns, a floating
-  platform): it loses only what the blast broke. A Shahed that
-  flies into a flat blows the flat out, and the storeys above usually still span it; a missile in the same flat takes
-  out more wall than they can span, and the part of the building above comes down right after the blast, in its dust.
-  A hit on a roof corner blows out the room under it; the rooms beyond its inner walls stand. Overlapping hits can bring a roof down together by
-  cutting several points of its support. A fallen block lands at the foot as rubble of its own material, spread a
-  little around, by the same share as pieces of broken walls. You see those blocks fall, and dust rises over the parts that collapse.
+- **Collapse.** Every block of a building carries what stands on it and passes the load on to the ground, by the strength of
+  its material: concrete and metal hold the most, planks little, glass almost nothing. When a blast takes blocks out, their
+  load goes to the neighbours. What can bear it stands, what cannot gives way, and the load moves on, so a house may stand
+  for a moment, sag and come down storey by storey. There are no scripts for kinds of buildings: a wall over
+  a door-wide hole stands, a part left on a foot too narrow leans and topples, and a flat blown out by a
+  Shahed usually leaves the storeys above on the walls around it, while a missile in the same flat takes out enough of
+  them for the part above to come down. Hits add up: a second one meets a house the first has weakened. Only what the
+  blast touched can fall, and the state before the hit is the measure: a build that no real wall could hold (a wide roof without
+  columns, a floating platform) stands until it is hit and then loses what the blast broke and what
+  that held up. Natural ground stays as it is, except the ground over a hollow blown under it.
+  What falls, falls as whole parts: they break when they strike, knock out what they land on, and raise dust
+  where they strike. The heap that is left is rubble of the building's own blocks. The same laws bring down the houses in a nuclear wave.
   With `world.debris_stay` off, falling rubble disappears on landing. Fallen chests, barrels, shulker boxes, modded storage such as Create
   vaults or depots, and other blocks with something of their own (signs, banners, heads, beds) drop as when broken, even when empty, and never land as rubble.
   Shulker boxes keep their name and contents. A chest, barrel or dispenser with unopened structure loot drops as
