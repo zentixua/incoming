@@ -197,4 +197,19 @@ class FallTest {
         Town pole = new Town().box(0, 0, 0, 0, 19, 0, Stuffs.LOG);
         assertTrue(go("pole, its top", pole, box(pole, 0, 19, 0, 0, 19, 0)).fell.isEmpty());
     }
+
+    /** A slab of plain stone on a stalk is a roof and not the ground. */
+    @Test
+    void aStoneRoofIsNotTheGround() {
+        Town t = new Town().box(3, 0, 3, 4, 6, 4, Stuffs.LOG).box(0, 7, 0, 7, 9, 7, Stuffs.ROCK);
+        assertTrue(go("stone roof on a stalk", t, box(t, 3, 2, 3, 4, 3, 4)).fell.size() > 150);
+    }
+
+    /** Leaves laid corner to corner go with their trunk. */
+    @Test
+    void leavesOverEdgesFollowTheTrunk() {
+        Town t = new Town().box(0, 0, 0, 0, 8, 0, Stuffs.LOG);
+        for (int k = 1; k <= 4; k++) t.box(k, 8 + k, 0, k, 8 + k, 0, Stuffs.LEAVES).box(-k, 8 + k, 0, -k, 8 + k, 0, Stuffs.LEAVES);
+        assertEquals(5 + 8, go("tree of corners", t, box(t, 0, 2, 0, 0, 3, 0)).fell.size(), "the trunk above the cut and all its leaves");
+    }
 }
