@@ -32,6 +32,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import ua.zentix.sandbox.Sandbox;
 
 /** Real Vista TV fixtures in a disposable flat world; reflection keeps Vista optional, even in devtest. */
 final class ViewFxScenario {
@@ -52,7 +53,7 @@ final class ViewFxScenario {
     private float feedYaw, feedPitch;
 
     ViewFxScenario() {
-        new Sandbox();
+        Sandbox.open();
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, this::fog);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, this::before);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, this::after);

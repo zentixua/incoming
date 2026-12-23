@@ -153,6 +153,9 @@ final class GameBlocks implements MatterBlocks {
     }
 
     @Override
+    public boolean near(float x, float z) { return chunk((int) Math.floor(x) + originX >> 4, (int) Math.floor(z) + originZ >> 4) != null; }
+
+    @Override
     public boolean full(int x, int y, int z) {
         LevelChunk c = chunk(x + originX >> 4, z + originZ >> 4);
         // over the first block in the column that stops anything there is no full one; most of what is asked lies there

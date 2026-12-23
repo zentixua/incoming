@@ -85,6 +85,8 @@ public final class Field implements Place, Fire.Told {
     /** What was told of a block's strength and char, in tenths. */
     private final Long2ObjectLinkedOpenHashMap<int[]> said = new Long2ObjectLinkedOpenHashMap<>();
     private long last;
+    /** Asked for by {@link #out}. */
+    private boolean out;
     /** Burnt through and not yet out of the world: a step goes on when all of it is. */
     private final ArrayDeque<Cell> due = new ArrayDeque<>();
     /** Blocks taken out in one unit of work. */
@@ -195,6 +197,11 @@ public final class Field implements Place, Fire.Told {
         int r = Mth.ceil(radius);
         for (BlockPos p : BlockPos.betweenClosed(at.offset(-r, -r, -r), at.offset(r, r, r)))
             if (p.distSqr(at) <= radius * radius && fire.at(p.getX(), p.getY(), p.getZ()) != null) fire.douse(p.getX(), p.getY(), p.getZ(), water);
+    }
+
+    /** All of it goes out with the next step, which also tells the players. */
+    public void out() {
+        out = true;
     }
 
     public boolean burns(BlockPos at) {
@@ -497,7 +504,7 @@ public final class Field implements Place, Fire.Told {
         double dt = Math.min(LONGEST, (now - last) / 20.);
         last = now;
         if (dt <= 0) return false;
-        if (fire.idle()) {
+        if (fire.idle() && !out) {
             // the next fire asks the claims anew
             refused.clear();
             writers.clear();
@@ -506,7 +513,8 @@ public final class Field implements Place, Fire.Told {
             return false;
         }
         fire.off = !level.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK);
-        if (fire.off) fire.out();
+        if (fire.off || out) fire.out();
+        out = false;
         begin(dt);
         return true;
     }
@@ -704,6 +712,13 @@ public final class Field implements Place, Fire.Told {
     public int burning() {
         int n = 0;
         for (Cell c : fire.cells()) if (c.stage() == Cell.Stage.BURNS) n++;
+        return n;
+    }
+
+    /** For tests: burning blocks nearer than so many metres; those of others may burn elsewhere, or wait at the edge of what is in memory. */
+    public int burning(BlockPos at, int near) {
+        int n = 0;
+        for (Cell c : fire.cells()) if (c.stage() == Cell.Stage.BURNS && at.closerThan(new BlockPos(c.x, c.y, c.z), near)) n++;
         return n;
     }
 }

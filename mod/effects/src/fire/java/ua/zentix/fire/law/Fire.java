@@ -51,6 +51,11 @@ public final class Fire {
     /** Glow of one burning block a metre off, as a share of a touching flame's heat (game number: a wall 3 m off catches in still air, 4 m off does not). */
     private static final double GLOW = .045;
     private static final double FAR = 12;
+    /**
+     * How fast fuel goes where no other flame feeds this one: a small fire burns slowly. Game number: the least with which one block of boards or logs lights the
+     * next before it is burnt out, whatever its chance; without it every other fire lit at one block dies.
+     */
+    private static final double ALONE = .6;
     /** Seconds between two looks at rooms, at the glow and at what stands round a flame: all change slowly. */
     private static final double SLOW = 3;
 
@@ -404,9 +409,10 @@ public final class Fire {
     /** What the flames of one block give to those they touch. */
     private void touch(Cell b) {
         if (b.near == null || (b.look -= dt) <= 0) look(b);
-        double much = b.stuff == Stuff.LEAVES ? .8 : b.stuff == Stuff.GRASS ? .5 : 1;
+        double much = b.stuff == Stuff.LEAVES ? .8 : b.stuff == Stuff.GRASS ? .5 : 1, beside = 0;
         for (int i = 0; i < b.near.length; i++) {
             Cell o = b.near[i];
+            if (!o.dead && o.stage == Cell.Stage.BURNS) beside += REACH.get(b.way[i]).share;
             if (o.dead || o.stage == Cell.Stage.BURNS || o.stage == Cell.Stage.BURNT) continue;
             // fuel lies on what is under it: its flame touches that
             double all = b.stuff == Stuff.POOL && REACH.get(b.way[i]).y < 0 ? 3 * much : much;
@@ -414,6 +420,7 @@ public final class Fire {
             o.by = b.by;
             wake(o);
         }
+        b.alone = beside < .08;
         for (int up = 1; up <= 3; up++) soot(b.x, b.y + up, b.z, dt * .012 * b.flames() / up);
     }
 
@@ -561,7 +568,7 @@ public final class Fire {
 
     private void burn(Cell c, double in, double warmth, double gas) {
         if (c.stage == Cell.Stage.BURNS) {
-            c.fuel -= dt / c.stuff.burns * (1 - .8 * c.wet) * (.75 + .5 * chance(c, 1));
+            c.fuel -= dt / c.stuff.burns * (c.alone ? ALONE : 1) * (1 - .8 * c.wet) * (.75 + .5 * chance(c, 1));
             c.charred = Math.max(c.charred, .55 + .45 * Cell.rise(1, .35, c.fuel));
             if (c.fuel <= 0) {
                 if (chance(c, 2) < c.stuff.stays) {

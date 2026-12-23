@@ -36,6 +36,15 @@ class MatterGridTest {
     }
 
     /** Ground just under the surface gets no fine bricks once it was seen, and gets them again when it is dug. */
+    /** Dropped, the neighbour would make it again at the next step: the cloud flashed every six steps. */
+    @Test
+    void aBrickANeighboursMatterIsAboutToEnterStays() {
+        Brick b = new Brick(0, 0, 0, 0, 0, 1); b.smooth = 5;
+        org.junit.jupiter.api.Assertions.assertTrue(b.leaves(4)); org.junit.jupiter.api.Assertions.assertFalse(b.leaves(20));
+        b.claimed = true; org.junit.jupiter.api.Assertions.assertFalse(b.leaves(4));
+        b.idle = 6; org.junit.jupiter.api.Assertions.assertTrue(b.leaves(4), "empty");
+    }
+
     @Test
     void aBrickFullOfBlocksIsNotMadeAgainUntilItIsDug() {
         MatterGrid g = grid(64); Brick b = g.make(0, 0, 7, 0); assertNotNull(b); int free = g.freeSlots();

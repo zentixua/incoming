@@ -96,6 +96,17 @@ closes a cell of any size. A closed room is not air of a coarse cell: only air c
 appears with its own (empty) air when 1 m cells come. A broken wall or a dug pit changes the openness, and the next step
 flows through it. Distant terrain without blocks gives the ground height. Doors need no rule: a door is a face.
 
+### Air shut in, and blocks that change
+A blast in a house, its crater and the walls that fall after it are where a flow runs away first. Four laws keep it (`run.sh rooms`):
+- **Shut air gives way.** Gas made in a room without an outlet has no pressure that solves it, so a pressure begun from the last step's grew unseen, and all of it acted in one step when a wall went (35 to 184 m/s). In a brick
+  with such air (`Brick.under`) a cell that has a wall and a shut face over it takes the term of a pocket between bodies (`GIVE`, 1/16 1/m², at most 1/16 of the cell's own openings, `SHARE`; est., not physical). Air under open sky has none, on the ground beside a house or over a cave either.
+- **Gas keeps its amount in coarse cells.** `restrict.csh` hands up the gas made, spread over the coarse cell's air as the card holds it: a hole of a few blocks under solid ground is less air than the least a byte can say (1/255), and the mean over the fine cells'
+  air gave the coarsest cell many times the gas there was, a pressure of 14 900 there and jets of 900 m/s 30 m away.
+- **Torn air makes no matter.** Where the flow parts by more than half a cell in a step (`tears`, `stats.csh`) the next step keeps the ways of the matter in order there, as beside a body: else more is taken from a cell than it holds.
+- **Filled cells give theirs away.** What a cell held when blocks came to stand in it goes to the nearest open cell, up to four cells away (`filled.csh`; where finer bricks hold the place, they give theirs; at the edge of a level a cell whose only way leads over it loses its own), and air stands still at a face that was shut.
+
+**Net:** `Runaway` looks at each reading and logs `[matter] RUNAWAY` at once: soot over 1.1 times what was given, air over 250 m/s for .4 s, or cells that hold no number.
+
 ### Moving bodies
 Falling pieces, a craft, a door: solids that are no blocks of the grid. Who uses the engine gives each as one box or a few with its motion (`Matter.add(Solid, Motion)`).
 - **Wall and speed.** Each step the bodies are drawn over the openness of the blocks: a face keeps the share the body leaves open, and its flux is the open share
@@ -114,7 +125,7 @@ Falling pieces, a craft, a door: solids that are no blocks of the grid. Who uses
   down on another, or leaves its ceiling, drove air at 300 m/s through it, 15 times its own speed; now at about twice. A cell shut in by a body keeps the pressure round it for when it opens.
 - **Net.** In a brick with a body the air is held at 120 m/s + 4 times the fastest body + twice the fastest air elsewhere; `bounded` in the log line counts the readings that met it, 0 in every lab scene; gas of a blast that is faster only beside a body is cut by it. No point of a body counts as faster than 400 m/s.
 - **What falls** (coarse dust, thrown grains) lies down on a body as on the ground and leaves the air.
-- **Hand-over.** A body at block places shuts what those blocks shut. It stays where it stopped until the blocks changed by then are read, 1 s at most.
+- **Hand-over.** A body at block places shuts what those blocks shut. It stays where it stopped until the blocks changed by then are read, 1 s at most (`Body.stop`). One that breaks in the air leaves no blocks: `Body.vanish` opens its place at the next step.
 - **Light** reads the same openness, so a body shades smoke as blocks do; the shadow on the ground is the world's own matter.
 - **Price.** 64 bodies a step, those that look largest to the eye first. Only bricks a body touches are drawn (`solid.csh`), and only while there are some do the programs with `SOLID` run; without bodies the matter is equal to the byte and
   nothing is held on the card. With them: a volume of 4 bytes a cell, two passes more. In the lab 64 pieces in one cloud touch 159 of 250 bricks and make a step 30-40 % longer, 8 pieces 15-20 % (the CPU renderer; no card has been asked). The thread lists them in 1-3 ms a step; what the first

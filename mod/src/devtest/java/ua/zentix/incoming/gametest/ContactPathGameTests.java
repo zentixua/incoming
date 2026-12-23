@@ -58,7 +58,7 @@ public final class ContactPathGameTests {
         h.succeed();
     }
 
-    /** A brick wall (0.38 m) stops a drone, a Lancet and a Grad inside it: their charges go off in the wall, nothing holed. */
+    /** A brick wall (0.25 m) stops a drone, a Lancet and a Grad inside it: their charges go off in the wall, nothing holed. */
     @GameTest(template = "range", timeoutTicks = 20, batch = "contact_path", skyAccess = true)
     public static void brickWallStopsContactFuzes(GameTestHelper h) {
         fill(h, Blocks.BRICKS, 30, 12, 28, 30, 16, 36);
