@@ -33,7 +33,7 @@ import java.util.Arrays;
  * <p>
  * Block light ({@code G}, from the same client light engine) is what torches, lamps and other light-emitting blocks put into
  * that air: the pall's dust scatters it (a glow around a lamp in the haze) and the pall's shadow on the world
- * leaves the share of a pixel's light that came from them ({@code fx_nuke}). Light carried by entities (a torch held
+ * leaves the share of a pixel's light that came from them (the pass that shades it). Light carried by entities (a torch held
  * with LambDynamicLights) is not in the light engine; {@link MovingLight} overlays it near the eye, as the larger of the two,
  * the way that mod lights blocks.
  * <p>
