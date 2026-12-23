@@ -169,6 +169,9 @@ public final class BaseGameTests {
     public static void explodedDropsAndReacts(GameTestHelper t) {
         ServerLevel level = t.getLevel();
         BlockPos chest = t.absolutePos(new BlockPos(1, 2, 1)), tnt = chest.offset(1, 0, 0), ore = chest.offset(2, 0, 0);
+        // a place whose neighbours are still loading is refused
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) level.getChunk((ore.getX() >> 4) + x, (ore.getZ() >> 4) + z);
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) level.getChunk((chest.getX() >> 4) + x, (chest.getZ() >> 4) + z);
         level.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
         ((ChestBlockEntity) level.getBlockEntity(chest)).setItem(0, new ItemStack(Items.DIAMOND, 7));
         level.setBlockAndUpdate(tnt, Blocks.TNT.defaultBlockState());

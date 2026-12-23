@@ -9,6 +9,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.block.Block;
@@ -70,6 +71,11 @@ public final class BlockWriter {
     /** Takes out of the list what may not be changed. */
     public void filter(List<BlockPos> at) {
         claims.filter(at);
+    }
+
+    /** Takes out of the list the bodies claims protect from such an event. */
+    public void spare(List<? extends Entity> bodies) {
+        claims.spare(bodies);
     }
 
     /** Changes that go into the world together, in the order added. */

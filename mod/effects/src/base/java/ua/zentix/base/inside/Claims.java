@@ -9,6 +9,7 @@ import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.EventHooks;
 import ua.zentix.base.api.Cause;
@@ -55,9 +56,7 @@ public final class Claims {
     }
 
     private List<BlockPos> ask(List<BlockPos> at) {
-        BlockPos first = at.getFirst();
-        // listeners read the world round the centre and may act there (Create Diesel Generators burns fuel within 2 blocks): the middle of a ready chunk, in air
-        var question = new ClaimQuestion(level, cause, new Vec3((first.getX() & ~15) + 8.5, level.getMaxBuildHeight() - 2.5, (first.getZ() & ~15) + 8.5));
+        var question = question(at.getFirst());
         List<BlockPos> list = question.getToBlow();
         list.addAll(at);
         EventHooks.onExplosionDetonate(level, question, new ArrayList<>(), 0);
@@ -66,5 +65,20 @@ public final class Claims {
         List<BlockPos> kept = new ArrayList<>(left.size());
         for (BlockPos p : at) if (left.contains(p)) kept.add(p); else refused.add(ChunkPos.asLong(p));
         return kept;
+    }
+
+    /** Takes out bodies that may not be hurt. */
+    public void spare(List<? extends Entity> bodies) {
+        if (bodies.isEmpty()) return;
+        List<Entity> list = new ArrayList<>(bodies);
+        EventHooks.onExplosionDetonate(level, question(bodies.getFirst().blockPosition()), list, 0);
+        if (list.size() == bodies.size()) return;
+        Set<Entity> left = new HashSet<>(list);
+        bodies.removeIf(b -> !left.contains(b));
+    }
+
+    /** Listeners read the world round the centre and may act there (Create Diesel Generators burns fuel within 2 blocks): the middle of a ready chunk, in air. */
+    private ClaimQuestion question(BlockPos near) {
+        return new ClaimQuestion(level, cause, new Vec3((near.getX() & ~15) + 8.5, level.getMaxBuildHeight() - 2.5, (near.getZ() & ~15) + 8.5));
     }
 }

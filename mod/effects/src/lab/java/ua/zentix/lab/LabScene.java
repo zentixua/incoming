@@ -27,7 +27,8 @@ public interface LabScene {
         return 8;
     }
 
-    Map<String, LabScene> ALL = Map.of("flats", KnockedOut.CORNER, "cut", KnockedOut.CUT, "cottage", KnockedOut.COTTAGE, "example", new LabScene() {
+    Map<String, LabScene> ALL = Map.ofEntries(Map.entry("flats", KnockedOut.CORNER), Map.entry("cut", KnockedOut.CUT), Map.entry("cottage", KnockedOut.COTTAGE), Map.entry("blast", BlastScene.FIELD), Map.entry("blast-house", BlastScene.HOUSE), Map.entry("blast-inside", BlastScene.INSIDE),
+            Map.entry("blast-pond", BlastScene.POND), Map.entry("blast-pool", BlastScene.POOL), Map.entry("example", new LabScene() {
         @Override
         public void build(ServerLevel level, BlockPos at) {
             for (int x = -3; x <= 7; x++) for (int y = 0; y < 5; y++)
@@ -38,10 +39,10 @@ public interface LabScene {
         public void start(ServerLevel level, BlockPos at) {
             Example.pop(level, Vec3.atLowerCornerOf(at).add(2, 1, -.5), 1);
         }
-    }, "lamps", new LabScene() { // client/LampCheck
+    }), Map.entry("lamps", new LabScene() { // client/LampCheck
         @Override public void build(ServerLevel level, BlockPos at) {}
         @Override public void start(ServerLevel level, BlockPos at) {}
         @Override public Vec3 eye() { return new Vec3(14, 9, -12); }
         @Override public Vec3 target() { return new Vec3(14, 0, 3); }
-    }, "fire", new FireScene());
+    }), Map.entry("fire", new FireScene()));
 }
