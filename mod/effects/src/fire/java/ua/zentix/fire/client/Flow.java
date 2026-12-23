@@ -13,6 +13,7 @@ import java.util.Objects;
 import java.util.Random;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.Util;
+import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
@@ -31,8 +32,8 @@ import org.lwjgl.system.MemoryUtil;
  * out (Stam's stable fluids with MacCormack for what is seen, vorticity confinement, a few Jacobi steps with the last pressure as the first guess).
  */
 final class Flow {
-    private static final String[] PARTS = {"curl", "advect", "div", "jacobi", "project", "fill"};
-    private static final int CURL = 0, ADVECT = 1, DIV = 2, JACOBI = 3, PROJECT = 4, FILL = 5, PRESSURE = 10;
+    private static final String[] PARTS = {"curl", "advect", "div", "jacobi", "project", "fill", "clear"};
+    private static final int CURL = 0, ADVECT = 1, DIV = 2, JACOBI = 3, PROJECT = 4, FILL = 5, CLEAR = 6, PRESSURE = 10;
     /** Seconds a parcel burns; how fast it cools, 1/s; its lift, m/s² (hot gas: 1.7 g); curl; push off the face, m/s²; swelling, 1/s: tuned by the picture. */
     private static final float LIFE = .85f, COOL = 1.5f, LIFT = 17, SWIRL = 5, GUSH = 30, SWELL = 2.5f;
 
@@ -46,12 +47,29 @@ final class Flow {
     private static final ArrayDeque<Gone> GONE = new ArrayDeque<>();
     private static long frame;
 
-    private record Gone(long frame, int[] textures) {}
+    private record Gone(long frame, int[] textures, int buffer) {
+        void delete() {
+            GL11.glDeleteTextures(textures);
+            GL15.glDeleteBuffers(buffer);
+        }
+    }
 
     /** Corner and size in blocks; cells in a metre; size in cells. */
     final int x0, y0, z0, bx, by, bz, fine, nx, ny, nz;
     private final int[] v, s, x;
     private final int blocks, curl;
+    /** Tiles of {@link #TILE} cells: how many each way, on the card those that are solved, those fire has left, and a map of them for the picture. */
+    static final int TILE = 8;
+    private final int tx, ty, tz, solved, map;
+    /** By tile: 0 still air, else one more than the ticks its gas may still live. */
+    private final byte[] lives;
+    private int many;
+    /** Nothing was solved yet: the air of the whole box is to be given its wind. */
+    private boolean fresh = true;
+    private boolean fading;
+    private int[] list = new int[0];
+    /** The part that is solved, in blocks from the corner. */
+    private final int[] low = new int[3], high = new int[3];
 
     /** @param from the box before this one, whose gas stays where it is; it must be of the same fineness to be kept, and is given up */
     Flow(int x0, int y0, int z0, int bx, int by, int bz, int fine, @Nullable Flow from) {
@@ -71,6 +89,12 @@ final class Flow {
         x = new int[] {gas(), gas()};
         curl = gas();
         blocks = volume(nx, ny, nz, GL30.GL_RG8);
+        tx = (nx + TILE - 1) / TILE;
+        ty = (ny + TILE - 1) / TILE;
+        tz = (nz + TILE - 1) / TILE;
+        lives = new byte[tx * ty * tz];
+        map = volume(tx, ty, tz, GL30.GL_R8);
+        solved = GL15.glGenBuffers();
         if (from == null) return;
         if (from.fine == fine) {
             int[] a = {Math.max(x0, from.x0), Math.max(y0, from.y0), Math.max(z0, from.z0)};
@@ -82,7 +106,114 @@ final class Flow {
                 }
             }
         }
+        // the gas that came along lives on for a while
+        if (from.fine == fine) {
+            for (int i = 0; i < from.lives.length; i++) {
+                if (from.lives[i] == 0) continue;
+                int[] a = {i % from.tx * TILE + (from.x0 - x0) * fine, i / from.tx % from.ty * TILE + (from.y0 - y0) * fine, i / from.tx / from.ty * TILE + (from.z0 - z0) * fine};
+                for (int z = Math.max(0, a[2] / TILE); z < tz && z * TILE < a[2] + TILE; z++) {
+                    for (int y = Math.max(0, a[1] / TILE); y < ty && y * TILE < a[1] + TILE; y++) {
+                        for (int x = Math.max(0, a[0] / TILE); x < tx && x * TILE < a[0] + TILE; x++) lives[x + tx * (y + ty * z)] = LAST;
+                    }
+                }
+            }
+        }
         from.free();
+    }
+
+    /** Looks at the fire from one time to the next for which gas without fire under it lives on: 1.5 s at five a second. */
+    private static final byte LAST = 8;
+
+    /**
+     * Where fire is within reach; the rest of the box is still air, and costs nothing.
+     *
+     * @param reach by block of the box, x first, then y, then z
+     */
+    void solve(boolean[] reach, double windX, double windZ) {
+        boolean[] on = new boolean[lives.length];
+        for (int z = 0, i = 0; z < bz; z++) {
+            for (int y = 0; y < by; y++) {
+                for (int x = 0; x < bx; x++, i++) {
+                    if (!reach[i]) continue;
+                    for (int c = z * fine / TILE; c <= (z * fine + fine - 1) / TILE; c++) {
+                        for (int b = y * fine / TILE; b <= (y * fine + fine - 1) / TILE; b++) {
+                            for (int a = x * fine / TILE; a <= (x * fine + fine - 1) / TILE; a++) on[a + tx * (b + ty * c)] = true;
+                        }
+                    }
+                }
+            }
+        }
+        int[] all = new int[lives.length], left = new int[lives.length];
+        int gone = 0;
+        many = 0;
+        fading = false;
+        Arrays.fill(low, Integer.MAX_VALUE);
+        Arrays.fill(high, 0);
+        ByteBuffer seen = MemoryUtil.memCalloc(lives.length);
+        for (int i = 0; i < lives.length; i++) {
+            boolean was = fresh || lives[i] > 0;
+            if (on[i]) lives[i] = LAST;
+            else if (lives[i] > 0) lives[i]--;
+            int[] at = {i % tx, i / tx % ty, i / tx / ty};
+            int name = at[0] | at[1] << 10 | at[2] << 20;
+            if (lives[i] == 0) {
+                if (was) left[gone++] = name;
+                continue;
+            }
+            fading |= !on[i];
+            all[many++] = name;
+            seen.put(i, (byte) 255);
+            int[] size = {bx, by, bz};
+            for (int k = 0; k < 3; k++) {
+                low[k] = Math.min(low[k], at[k] * TILE / fine);
+                high[k] = Math.max(high[k], Math.min(size[k], (at[k] * TILE + TILE + fine - 1) / fine));
+            }
+        }
+        if (gone > 0) {
+            tiles(Arrays.copyOf(left, gone));
+            int p = STEP[CLEAR];
+            for (int[] pair : new int[][] {{v[0], s[0]}, {v[1], s[1]}, {x[0], x[1]}, {curl, curl}}) {
+                GlStateManager._glUseProgram(p);
+                boolean air = pair[0] == v[0] || pair[0] == v[1];
+                GL20.glUniform3f(name(p, "wind"), air ? (float) windX : 0, 0, air ? (float) windZ : 0);
+                dispatch(p, 0, 0, gone, pair);
+            }
+            done();
+        }
+        fresh = false;
+        int[] now = Arrays.copyOf(all, many);
+        if (gone == 0 && Arrays.equals(now, list)) {
+            MemoryUtil.memFree(seen);
+            return;
+        }
+        list = now;
+        tiles(now);
+        plain();
+        read(0, map);
+        GL12.glTexSubImage3D(GL12.GL_TEXTURE_3D, 0, 0, 0, 0, tx, ty, tz, GL11.GL_RED, GL11.GL_UNSIGNED_BYTE, seen);
+        read(0, 0);
+        GlStateManager._pixelStore(GL11.GL_UNPACK_ALIGNMENT, 4);
+        MemoryUtil.memFree(seen);
+    }
+
+    /** Gas without fire under it is left: {@link #solve} is to be asked again though the fire stays as it is. */
+    boolean fading() {
+        return fading || fresh;
+    }
+
+    private void tiles(int[] list) {
+        GL15.glBindBuffer(GL43.GL_SHADER_STORAGE_BUFFER, solved);
+        GL15.glBufferData(GL43.GL_SHADER_STORAGE_BUFFER, list.length == 0 ? new int[1] : list, GL15.GL_DYNAMIC_DRAW);
+    }
+
+    /** Corners of the part where gas is, in the world. */
+    @Nullable AABB part() {
+        return many == 0 ? null : new AABB(x0 + low[0], y0 + low[1], z0 + low[2], x0 + high[0], y0 + high[1], z0 + high[2]);
+    }
+
+    /** Tiles that are solved. */
+    int tiles() {
+        return many;
     }
 
     int cells() {
@@ -90,24 +221,23 @@ final class Flow {
     }
 
     void free() {
-        GONE.add(new Gone(frame, new int[] {v[0], v[1], s[0], s[1], x[0], x[1], blocks, curl}));
+        GONE.add(new Gone(frame, new int[] {v[0], v[1], s[0], s[1], x[0], x[1], blocks, curl, map}, solved));
     }
 
     /** Once a frame: deletes what was given up long enough ago. */
     static void sweep() {
         frame++;
-        while (!GONE.isEmpty() && GONE.peek().frame <= frame - DONE) GL11.glDeleteTextures(GONE.poll().textures);
+        while (!GONE.isEmpty() && GONE.peek().frame <= frame - DONE) GONE.poll().delete();
     }
 
     /** Deletes all that was given up, at once. */
     static void sweepAll() {
-        while (!GONE.isEmpty()) GL11.glDeleteTextures(GONE.poll().textures);
+        while (!GONE.isEmpty()) GONE.poll().delete();
     }
 
     /** Solid and burning, two bytes a cell, x first, then y, then z; layers {@code from..to} of z, in cells. */
     void blocks(ByteBuffer cells, int from, int to) {
-        for (int k : new int[] {GL11.GL_UNPACK_ROW_LENGTH, GL11.GL_UNPACK_SKIP_ROWS, GL11.GL_UNPACK_SKIP_PIXELS, GL12.GL_UNPACK_IMAGE_HEIGHT, GL12.GL_UNPACK_SKIP_IMAGES}) GlStateManager._pixelStore(k, 0);
-        GlStateManager._pixelStore(GL11.GL_UNPACK_ALIGNMENT, 1);
+        plain();
         read(0, blocks);
         GL12.glTexSubImage3D(GL12.GL_TEXTURE_3D, 0, 0, 0, from, nx, ny, to - from, GL30.GL_RG, GL11.GL_UNSIGNED_BYTE, MemoryUtil.memSlice(cells, from * nx * ny * 2, (to - from) * nx * ny * 2));
         read(0, 0);
@@ -115,6 +245,7 @@ final class Flow {
     }
 
     void step(double dt, double time, double windX, double windZ) {
+        if (many == 0) return;
         read(2, blocks);
         read(4, noise);
         read(0, v[0]);
@@ -160,6 +291,7 @@ final class Flow {
     void draw(Matrix4f m, double eyeX, double eyeY, double eyeZ, int behind, double time) {
         read(0, v[0]);
         read(1, s[0]);
+        read(3, map);
         read(4, noise);
         GlStateManager._activeTexture(GL13.GL_TEXTURE2);
         GlStateManager._bindTexture(behind);
@@ -170,6 +302,8 @@ final class Flow {
         GL20.glUniform3f(name(draw, "org"), near(x0), near(y0), near(z0));
         GL20.glUniform3f(name(draw, "lo"), (float) (x0 - eyeX), (float) (y0 - eyeY), (float) (z0 - eyeZ));
         GL20.glUniform3f(name(draw, "size"), bx, by, bz);
+        GL20.glUniform3f(name(draw, "from"), low[0], low[1], low[2]);
+        GL20.glUniform3f(name(draw, "upto"), high[0], high[1], high[2]);
         float[] all = new float[16];
         GL20.glUniformMatrix4fv(name(draw, "M"), false, m.get(all));
         GL20.glUniformMatrix4fv(name(draw, "I"), false, new Matrix4f(m).invert().get(all));
@@ -179,26 +313,32 @@ final class Flow {
         GlStateManager._glBindVertexArray(0);
     }
 
-    private static void run(int part, double dt, double time, Flow f, int... out) {
-        int p = STEP[part];
-        GlStateManager._glUseProgram(p);
-        GL20.glUniform3i(name(p, "N"), f.nx, f.ny, f.nz);
-        GL20.glUniform1f(name(p, "dt"), (float) dt);
-        GL20.glUniform1f(name(p, "t"), (float) time);
-        GL20.glUniform1f(name(p, "h"), 1f / f.fine);
-        GL20.glUniform3f(name(p, "org"), near(f.x0), near(f.y0), near(f.z0));
-        for (int i = 0; i < out.length; i++) GL42.glBindImageTexture(i, out[i], 0, true, 0, GL15.GL_WRITE_ONLY, GL30.GL_RGBA16F);
-        GL43.glDispatchCompute((f.nx + 7) / 8, (f.ny + 7) / 8, (f.nz + 7) / 8);
-        GL42.glMemoryBarrier(GL42.GL_TEXTURE_FETCH_BARRIER_BIT | GL42.GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL42.GL_TEXTURE_UPDATE_BARRIER_BIT);
+    private void run(int part, double dt, double time, int... out) {
+        GlStateManager._glUseProgram(STEP[part]);
+        dispatch(STEP[part], dt, time, many, out);
     }
 
-    private void run(int part, double dt, double time, int... out) {
-        run(part, dt, time, this, out);
+    private void dispatch(int p, double dt, double time, int tiles, int[] out) {
+        GL20.glUniform3i(name(p, "N"), nx, ny, nz);
+        GL20.glUniform1f(name(p, "dt"), (float) dt);
+        GL20.glUniform1f(name(p, "t"), (float) time);
+        GL20.glUniform1f(name(p, "h"), 1f / fine);
+        GL20.glUniform3f(name(p, "org"), near(x0), near(y0), near(z0));
+        GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, 0, solved);
+        for (int i = 0; i < out.length; i++) GL42.glBindImageTexture(i, out[i], 0, true, 0, GL15.GL_WRITE_ONLY, GL30.GL_RGBA16F);
+        GL43.glDispatchCompute(tiles, 1, 1);
+        GL42.glMemoryBarrier(GL42.GL_TEXTURE_FETCH_BARRIER_BIT | GL42.GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL42.GL_TEXTURE_UPDATE_BARRIER_BIT);
     }
 
     /** Far from the middle of the world a float has no room for parts of a metre. */
     private static float near(int v) {
         return Math.floorMod(v, 1024);
+    }
+
+    /** Bytes go to the card as they lie. */
+    private static void plain() {
+        for (int k : new int[] {GL11.GL_UNPACK_ROW_LENGTH, GL11.GL_UNPACK_SKIP_ROWS, GL11.GL_UNPACK_SKIP_PIXELS, GL12.GL_UNPACK_IMAGE_HEIGHT, GL12.GL_UNPACK_SKIP_IMAGES}) GlStateManager._pixelStore(k, 0);
+        GlStateManager._pixelStore(GL11.GL_UNPACK_ALIGNMENT, 1);
     }
 
     private static void done() {
@@ -260,8 +400,7 @@ final class Flow {
         noise = volume(n, n, n, GL30.GL_R8);
         ByteBuffer b = MemoryUtil.memAlloc(n * n * n);
         b.put(0, READY.join());
-        GlStateManager._pixelStore(GL11.GL_UNPACK_ALIGNMENT, 1);
-        for (int k : new int[] {GL11.GL_UNPACK_ROW_LENGTH, GL11.GL_UNPACK_SKIP_ROWS, GL11.GL_UNPACK_SKIP_PIXELS, GL12.GL_UNPACK_IMAGE_HEIGHT, GL12.GL_UNPACK_SKIP_IMAGES}) GlStateManager._pixelStore(k, 0);
+        plain();
         read(0, noise);
         GL12.glTexSubImage3D(GL12.GL_TEXTURE_3D, 0, 0, 0, 0, n, n, n, GL11.GL_RED, GL11.GL_UNSIGNED_BYTE, b);
         read(0, 0);
