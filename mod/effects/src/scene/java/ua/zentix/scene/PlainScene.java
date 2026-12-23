@@ -19,6 +19,7 @@ import ua.zentix.matter.MatterView;
 import ua.zentix.matter.Surroundings;
 import ua.zentix.scene.light.WorldLight;
 import ua.zentix.scene.view.FxViews;
+import ua.zentix.scene.view.LateWeather;
 import ua.zentix.scene.view.LodDepth;
 import ua.zentix.scene.view.OpenAir;
 import ua.zentix.scene.view.SceneDepth;
@@ -130,7 +131,7 @@ final class PlainScene implements Surroundings, Scene.Host {
         } else if (stage == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
             FxViews.resumePrimary();
             boolean wants = matter.wants(); SeeThrough.drew(wants);
-            try { if (wants) draw(e); } finally { SeeThrough.endFrame(); LodDepth.endFrame(); }
+            try { if (wants) draw(e); } finally { SeeThrough.endFrame(); LodDepth.endFrame(); LateWeather.draw(e); }
         }
     }
 

@@ -47,6 +47,11 @@ layer call the same three stages; only the player's own view captures.
   pane under dense pall keeps its unattenuated X; piston-moved glass is no surface; an effect's first frame tests world
   depth. Checks: `tools/see_through_check.sh` (sandbox `pane`), `tools/see_through_gl.py`.
 
+## Rain and snow (`LateWeather`)
+- The game draws them within ten blocks of the eye and before the layer, which then hid them: a cloud stood in the rain like a picture pasted over it. While the layer draws
+  (`SeeThrough.wanted`), the game's own call is held at its head (`LevelRendererMixin`) and made after the layer. Not under a shader pack or in a camera mod's view:
+  there smoke still covers the drops. Smoke nearer than the drops does not hide them.
+
 ## Half resolution (`HalfPass`, GPU Gems 3 ch. 23)
 - Soft quads at least `HalfPass.WIDE` (24 px) across (smoke ribbons by width, veil cells, eye glare) draw into an
   RGBA16F half target (premultiplied light, alpha transmittance), laid once (`fx_half_composite`) with depth-aware

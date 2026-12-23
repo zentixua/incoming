@@ -16,6 +16,7 @@ import org.joml.Vector3f;
 import org.joml.Vector4f;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.scene.Scene;
+import ua.zentix.scene.view.LateWeather;
 import ua.zentix.scene.view.LodDepth;
 import ua.zentix.scene.view.SceneDepth;
 import ua.zentix.scene.view.SeeThrough;
@@ -246,6 +247,7 @@ public final class FxLayer {
         } finally {
             SeeThrough.endFrame();
             LodDepth.endFrame();
+            LateWeather.draw(e);
             ua.zentix.incoming.client.render.PlumeRenderer.endFrame();
         }
     }
