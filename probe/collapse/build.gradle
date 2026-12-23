@@ -1,0 +1,37 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.147'
+}
+version = '0.0.1'
+group = 'ua.zentix.collapseprobe'
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+repositories {
+    maven { url = 'https://maven-central.storage-download.googleapis.com/maven2' }
+    mavenCentral()
+}
+neoForge {
+    version = '21.1.264'
+    runs {
+        client {
+            client()
+            gameDirectory = project.file('run')
+            systemProperty 'probe.scene', System.getenv('PROBE_SCENE') ?: 'tower'
+            systemProperty 'probe.mode', System.getenv('PROBE_MODE') ?: 'film'
+            systemProperty 'probe.copies', System.getenv('PROBE_COPIES') ?: '1'
+            programArguments.addAll '--width', '1280', '--height', '720'
+            jvmArgument '-Xmx4g'
+        }
+    }
+    mods { collapseprobe { sourceSet(sourceSets.main) } }
+}
+def jolt = '8.0.0'
+dependencies {
+    implementation "com.github.stephengold:jolt-jni-Linux64:${jolt}"
+    additionalRuntimeClasspath "com.github.stephengold:jolt-jni-Linux64:${jolt}"
+    additionalRuntimeClasspath "com.github.stephengold:jolt-jni-Linux64:${jolt}:ReleaseSp"
+}
+tasks.register('simTest', JavaExec) {
+    classpath = sourceSets.main.runtimeClasspath + configurations.additionalRuntimeClasspath
+    mainClass = 'ua.zentix.collapseprobe.SimTest'
+    args((System.getenv('PROBE_SCENE') ?: 'tower').split(','))
+}
