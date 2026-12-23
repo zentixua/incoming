@@ -5,9 +5,7 @@
 // with light and share of the scene seen in front of each depth (front.glsl), for whatever else is drawn among the matter.
 #ifdef FRONT
 layout(local_size_x = 4, local_size_y = 4) in;
-layout(rgba16f, binding = 0) uniform image3D O;
-uniform vec2 HERE;                                              // this solution's share; 1: over what the other left there
-void put(ivec3 q, vec4 c) { c *= HERE.x; if (HERE.y > 0.) c += imageLoad(O, q); imageStore(O, q, c); }
+layout(rgba16f, binding = 0) uniform writeonly image3D O;
 #else
 layout(local_size_x = 8, local_size_y = 8) in;
 layout(rgba16f, binding = 0) uniform writeonly image2D O;       // light in front of the scene, share of the scene seen
@@ -25,7 +23,7 @@ uniform vec4 JIT;                                               // place of the 
 #include rays
 uniform ivec4 AREA;                                          // pixels this dispatch covers: first, and one past the last; beyond them there is no matter
 // The time shown lies between two solutions, the first and the second of what follows: seconds since each was solved (the second: below 0 until its time); how far the detail's turn
-// went on since; the half of the volumes each has. MIX.x: the share of the second; MIX.y: phases of the detail that began again between them, 1 + 2.
+// went on since; the half of the volumes each has. MIX.x: the share of the second; MIX.y: phases of the detail that began again between them, a bit each.
 uniform vec2 AGES, MIX; uniform vec4 GOS; uniform ivec2 HALVES;
 uniform vec3 BOX0, BOX1;                                        // all the matter
 uniform int LIGHTS;                                             // fires, flashes and lamps among the matter
@@ -120,18 +118,21 @@ void main() {
 #ifdef NIGHT
     near = mix(near, AIRC.rgb, night);
 #endif
-    // a ray sees one of the two solutions all its way, the second with its share: the past averages them, and once its time has come every ray sees the second
+    // a ray sees one of the two solutions all its way, the second with its share: the past averages them, and once its time has come every ray sees the second.
+    // Here is no noise and no past in front of other things: there each sample of a ray sees one of them, each of its own, and so the ray their mean
+    int bricks = int(SZ.x * SZ.y * SZ.z / 5832. + .5) * 8;
 #ifdef FRONT
-    int one = HERE.y > 0. || MIX.x >= 1. ? 1 : 0;
+    if (MIX.x > 0. && MIX.x < 1.) { seenOr = bricks; } else { seenAt = (MIX.x > 0. ? HALVES.y : HALVES.x) * bricks; }
+    float age, go;
 #else
 #ifdef SAME
-    int one = int(MIX.x >= .5);
+    bool two = MIX.x >= .5;
 #else
-    int one = later(q, PIX.w, MIX.x) ? 1 : 0;
+    bool two = later(q, PIX.w, MIX.x);
 #endif
+    float age = two ? AGES.y : AGES.x, go = two ? GOS.y : GOS.x;        // by name: read by index they cost a card more
+    high = two ? HALVES.y : HALVES.x; seenAt = high * bricks;
 #endif
-    high = HALVES[one]; seenAt = high * int(SZ.x * SZ.y * SZ.z / 5832. + .5) * 8;
-#define AGE AGES[one]
     int b = -1, i = 0, nn = 0;
     for (int n = 0; n < 260 && t < stop && T > .025; n++) {
         nn = n; vec3 p = EYE + d * (t + 1e-3), lo, size; int l, L = clamp(int(floor(log2(max(t * PIX.z, .25) * 4.) + j - .5)), 0, TOP); bool any_ = walk(p, L, 2e-5, b, l, lo, size);
@@ -147,21 +148,25 @@ void main() {
 #endif
         for (; s < te && T > .025 && i < 400; s += st) {
 #ifdef FRONT
-            for (; slice < 32 && exp2(float(slice) * 12. / 31.) - 1. < s; slice++) put(ivec3(q, slice), vec4(C, T));
+            for (; slice < 32 && exp2(float(slice) * 12. / 31.) - 1. < s; slice++) imageStore(O, ivec3(q, slice), vec4(C, T));
 #endif
-            i += 1; vec3 x = EYE + d * s; Held h = hold(b); vec3 c = x / h.cell - h.org, lc = (h.node + c * .5) * nodes; vec4 fl = textureLod(FLOW, lc, 0.); READ(1);
-            vec3 gone = abs(fl.xyz * AGE) / CELL[l]; float room = 2. - max(gone.x, max(gone.y, gone.z));                          // the nodes vouch for two cells around, less what the matter moved since
+            i += 1;
+#ifdef FRONT
+            { bool two = fract(float(i) * .61803) < MIX.x || MIX.x >= 1.; age = two ? AGES.y : AGES.x; go = two ? GOS.y : GOS.x; high = two ? HALVES.y : HALVES.x; }
+#endif
+            vec3 x = EYE + d * s; Held h = hold(b); vec3 c = x / h.cell - h.org, lc = (h.node + c * .5) * nodes, now_ = vec3(lc.xy, lc.z * 2. - float(high)); vec4 fl = textureLod(FLOW, lc, 0.); READ(1);
+            vec3 gone = abs(fl.xyz * age) / CELL[l]; float room = 2. - max(gone.x, max(gone.y, gone.z));                          // the nodes vouch for two cells around, less what the matter moved since
             if (fl.w * cell < 1e-5 && room > 1.) { TICK(clear); s += room * across - st; continue; }
-            if (AGE != 0.) {                                    // between two solutions the matter goes with its velocity: on from the first, back from the second
-                x -= fl.xyz * AGE; c = x / h.cell - h.org;
+            if (age != 0.) {                                    // between two solutions the matter goes with its velocity: on from the first, back from the second
+                x -= fl.xyz * age; c = x / h.cell - h.org;
                 if (any(lessThan(c, vec3(-.5))) || any(greaterThan(c, vec3(16.5)))) { int bb = finest(l, x); READ(1); if (bb < 0) continue; h = hold(bb); c = x / h.cell - h.org; }
                 lc = (h.node + c * .5) * nodes;
             }
             bool apart, far_; vec3 at_ = halfAt((h.base + within(h.b, h.walls, c, apart)) / SZ, high); vec4 a = textureLod(S, at_, 0.); READ(1);
             vec4 li = textureLod(LIGHT, lc, 0.); READ(1);
             // one phase of the detail a sample, by its share: the past averages them, and only for a moment (two mixed blur)
-            bool second = fract(j + float(i) * .61803) < smoothstep(0., 1., li.z + GOS[one]); vec4 c0; if (second) { c0 = textureLod(C1, lc, 0.); } else { c0 = textureLod(C0, lc, 0.); } READ(1);
-            int phase = int(second); float k = DETAIL * min(c0.w, 1.), g = WIDE * min(k, 1.), fold = 1.;
+            bool second = fract(j + float(i) * .61803) < smoothstep(0., 1., li.z + go); vec4 c0; if (second) { c0 = textureLod(C1, now_, 0.); } else { c0 = textureLod(C0, now_, 0.); } READ(1);
+            float k = DETAIL * min(c0.w, 1.), g = WIDE * min(k, 1.), fold = 1.;
             if (h.up >= 0 && g > .02 && !apart) {
                 vec3 ua = halfAt((h.upBase + within(h.up, h.upWalls, x / h.upCell - h.upOrg, far_)) / SZ, high); a = mix(a, textureLod(S, ua, 0.), g); READ(1);
             }
@@ -174,24 +179,12 @@ void main() {
 #endif
             if (T < .1) k = 0.;                                 // behind nine tenths of cover nobody sees it
             if (k > .02) {
-                // the place in the noise goes from the one solution's to the other's, so nothing is put back when the next takes over; two pictures of the noise mixed would blur
                 // where the flow has drawn its lumps out the pair that is renewed soon stands in
-#ifdef NOSHORT
-                if (false)
-#else
-                if (c0.w > 1. && fract(j + float(i) * .75488) < c0.w - 1.)
+#ifndef NOSHORT
+                if (c0.w > 1. && fract(j + float(i) * .75488) < c0.w - 1.) {
+                    vec4 c1 = textureLod(Q0, now_, 0.); READ(1); if (fract(j + float(i) * .61803) < smoothstep(0., 1., c1.w)) { c1 = textureLod(Q1, now_, 0.); READ(1); } c0.xyz = c1.xyz; }
 #endif
-                {
-                    vec4 c1 = textureLod(Q0, lc, 0.); READ(1); phase = 2; if (fract(j + float(i) * .61803) < smoothstep(0., 1., c1.w + GOS[one + 2])) { c1 = textureLod(Q1, lc, 0.); READ(1); phase = 3; } c0.xyz = c1.xyz; }
-                vec3 x0 = x + c0.xyz;
-                float share = one == 1 ? 1. - MIX.x : MIX.x;
-#ifdef NOWAY
-                share = 0.;
-#endif
-                if (share > 0. && (int(MIX.y) >> phase & 1) == 0) {
-                    vec3 xo = EYE + d * s - fl.xyz * AGES[1 - one], lo_ = (h.node + clamp(xo / h.cell - h.org, -1., 17.) * .5) * nodes, co; lo_.z += .5 - float(high); if (phase > 1) { if (phase > 2) { co = textureLod(Q1, lo_, 0.).xyz; } else { co = textureLod(Q0, lo_, 0.).xyz; } } else if (phase > 0) { co = textureLod(C1, lo_, 0.).xyz; } else { co = textureLod(C0, lo_, 0.).xyz; } READ(1);
-                    x0 = mix(x0, xo + co, share);
-                }
+                vec3 x0 = EYE + d * s + c0.xyz;
                 vec3 to = SUN * cell * .18;
                 float nz = billow(x0, wa, size_), e0 = broken(e, fl.w, nz, got, k);
                 if (e0 * cell < 1e-5) { TICK(bare); st = min(st * 1.6, wide); continue; }
@@ -201,7 +194,13 @@ void main() {
                     continue; }
                 lifted(li, h, c, d, fl.w, T, nodes);
                 // the billow's own shade: what the detail adds or takes on the way to the sun, a fold and no deeper however dense it is
-                float more = 0.; if (T * e0 * st > .03) { float n1 = billow(x0 + to, wa, size_); more = min((broken(e, fl.w, n1, got, k) - e) * cell * 1.6, FOLD); }
+                float more = 0.;
+#ifdef NOFOLD
+                if (false)
+#else
+                if (T * e0 * st > .03)
+#endif
+                { float n1 = billow(x0 + to, wa, size_); more = min((broken(e, fl.w, n1, got, k) - e) * cell * 1.6, FOLD); }
                 float pit = max(-nz, 0.) * k * min(fl.w * cell, 1.5);
                 li.x = max(li.x + more, li.x * .25) + .9 * pit; fold = exp(-.25 * max(more, 0.) - .6 * pit); li.y *= fold; e = e0;
             } else
@@ -227,7 +226,7 @@ void main() {
     }
     float mw = 1. - T; if (T < .025 * 1.4) { C /= 1. - T; T = 0.; }
 #ifdef FRONT
-    for (; slice < 32; slice++) put(ivec3(q, slice), vec4(C, T));
+    for (; slice < 32; slice++) imageStore(O, ivec3(q, slice), vec4(C, T));
 #else
     if (any(isnan(C)) || any(isinf(C))) { C = vec3(0); T = 1.; mw = 0.; }
     // the motion is that of the gas at the mean depth: summed over the ray it kept three values through the loop
