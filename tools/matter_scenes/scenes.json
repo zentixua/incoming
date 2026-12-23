@@ -208,7 +208,7 @@
     },
     "room-closed": {
       "asks": "A Shahed-136 in a closed concrete room: the room fills, nothing passes the walls, the smoke stays and thins only by settling.",
-      "setup": ["air standard real"],
+      "setup": ["air standard real", "later 0.5 -4 3 -4 -4 3 -4 sea_lantern", "later 0.5 -4 3 4 -4 3 4 sea_lantern", "later 0.5 4 3 -4 4 3 -4 sea_lantern", "later 0.5 4 3 4 4 3 4 sea_lantern"],
       "effect": "real drone sealed",
       "views": {
         "in": {"core": true, "cam": "3 1.6 0 0", "at": [1, 3, 8, 15, 30, 60]}
