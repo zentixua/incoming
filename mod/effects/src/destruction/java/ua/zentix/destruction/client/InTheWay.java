@@ -9,24 +9,37 @@ import ua.zentix.destruction.run.Boxes;
 import ua.zentix.destruction.run.Shown;
 import ua.zentix.scene.Scene;
 
-/** A big piece as smoke and dust meet it: a few boxes that move with it. */
+/** A big piece as smoke and dust meet it, or a part of one: a few boxes that move with it. A piece of a house keeps its rooms open: floors and walls are boxes of their own. */
 final class InTheWay implements Scene.Body {
     /** Smaller pieces are no wall to a cloud, blocks. */
     static final int LEAST = 16;
-    private static final int MOST = 8;
+    /** Boxes a body may have, and a piece with its rooms: a storey or five of flats, ten metres across, take some fifty. */
+    private static final int MOST = 8, ROOMS = 64;
+    /** Bodies of all falls at once (the engine takes 64): past this many a new piece is one body, coarse, its rooms shut. */
+    private static final int MANY = 40;
+    /** Further than this smoke's own cells are too wide for a room, blocks. */
+    private static final double FAR = 96;
 
     private final Shown event;
     private final Shown.Part part;
     private final List<Scene.Box> boxes;
 
-    InTheWay(Shown event, Shown.Part part) {
+    private InTheWay(Shown event, Shown.Part part, List<Scene.Box> boxes) {
         this.event = event;
         this.part = part;
-        boxes = boxes(part);
+        this.boxes = boxes;
+    }
+
+    /** The piece in as many bodies as it takes, the largest boxes first; {@code others}: bodies there are already, {@code away}: blocks from the eye. */
+    static List<InTheWay> of(Shown event, Shown.Part part, int others, double away) {
+        List<Scene.Box> all = boxes(part, others < MANY && away < FAR ? ROOMS : MOST);
+        List<InTheWay> out = new ArrayList<>();
+        for (int i = 0; i < all.size(); i += MOST) out.add(new InTheWay(event, part, List.copyOf(all.subList(i, Math.min(all.size(), i + MOST)))));
+        return out;
     }
 
     /** The piece's own cells if few boxes hold them; else cells twice as wide, full where half of them is, and so on. */
-    private static List<Scene.Box> boxes(Shown.Part p) {
+    static List<Scene.Box> boxes(Shown.Part p, int most) {
         int n = p.block.length, x0 = Integer.MAX_VALUE, y0 = x0, z0 = x0, x1 = Integer.MIN_VALUE, y1 = x1, z1 = x1;
         for (int i = 0; i < n; i++) {
             x0 = Math.min(x0, p.lx[i]);
@@ -48,7 +61,7 @@ final class InTheWay implements Scene.Body {
             for (int y = 0; y < h; y++) for (int z = 0; z < d; z++) for (int x = 0; x < w; x++) if (in[x + w * (z + d * y)] > full) b.put(x, y, z);
             b.cover();
             // none: a thin slope is in no cell by half
-            if ((b.size > MOST || b.size == 0) && side < 16) continue;
+            if ((b.size > most || b.size == 0) && side < 16) continue;
             all.clear();
             for (int i = 0; i < b.size; i++) {
                 int o = 6 * i;
@@ -58,8 +71,13 @@ final class InTheWay implements Scene.Body {
                 all.add(new Scene.Box((ax + bx - 1) / 2 - p.cx, (ay + by - 1) / 2 - p.cy, (az + bz - 1) / 2 - p.cz, (bx - ax) / 2, (by - ay) / 2, (bz - az) / 2));
             }
             all.sort(Comparator.comparingDouble(q -> -q.halfX() * q.halfY() * q.halfZ()));
-            return List.copyOf(all.subList(0, Math.min(MOST, all.size())));
+            return List.copyOf(all.subList(0, Math.min(most, all.size())));
         }
+    }
+
+    /** Numbers of the piece's blocks. */
+    int[] blocks() {
+        return part.block;
     }
 
     @Override

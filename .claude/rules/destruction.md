@@ -15,6 +15,8 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
 - `run/`: the running fall, no game classes. `Collapse` steps it at 1/60 s; `Track` turns a tick into bytes, `Shown` reads them on the client, both go on between by `Flight`. `Physics` loads Jolt, only `jolt/` names it.
 - `game/`: `Wreck` one running fall in the world, `Falls` all of them, `Seen` its window, `Materials` the base's facts as the laws read them, `Panes` the far glass.
 - `client/`: `FallsShown` (pieces), `PieceMesh`, `Struck` (dust and sound of blows), `InTheWay` (big pieces as walls to smoke).
+  A piece of a house is hollow to smoke: floors and walls are boxes of their own, eight a body, as many bodies as it takes; past `InTheWay.MANY` bodies a new piece is one coarse block. One that breaks up in the air vanishes (`Scene.vanish`), one that comes to rest is removed when its blocks stand (`Scene.remove`).
+  A block's model is asked for its place before the first block of a tick goes (`One.told`) and keeps the answer on its way: char, a frame's filling, joined pictures. Without it a burnt wall turns clean as it falls (scene `charred`). A quad's own colour and full light count too.
 
 ## Laws
 - No building types, no scripts, no special cases: a wrong fall means a wrong law or a wrong `Material`. Tuned against `FallTest`'s buildings and `probe/destruction-law/gallery`, which must all still hold after a change.
