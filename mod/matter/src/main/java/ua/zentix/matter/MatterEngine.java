@@ -184,27 +184,34 @@ public final class MatterEngine {
     /** The events there are, or one about to begin, make a cloud kilometres high: the next step has the coarsest levels too, until the air is clean again. */
     public boolean vast;
 
-    private void deepen() {
-        int was = grid.deep; if (!grid.deepen(vast) || grid.deep == was) return;
-        constants();
-    }
+    private void deepen() { int was = grid.deep; if (grid.deepen(vast) && grid.deep != was) constants(); }
+
+    /** Levels the picture knows of: it looks for matter from the coarsest down, so it hears of new ones only as their pages come ({@link #settle}). */
+    private int drawn = MatterGrid.SHALLOW;
+
+    private void drawn() { if (drawn != grid.deep) { drawn = grid.deep; picture.constants(); } }
 
     /** As far as matter is drawn, m. */
-    float reach() { return grid.deep > MatterGrid.SHALLOW ? 48000 : 12000; }
+    float reach() { return drawn > MatterGrid.SHALLOW ? 48000 : 12000; }
 
     private void constants() {
         for (MatterGl.Program q : all) constants(q);
-        for (MatterGl.Program q : among.values()) constants(q); constants(solid); constants(out); if (picture != null) picture.constants();
+        for (MatterGl.Program q : among.values()) constants(q); constants(solid); constants(out);
     }
 
     /** What every program of the engine knows about the grid. */
-    void constants(MatterGl.Program q) {
+    private void constants(MatterGl.Program q) { constants(q, grid.deep); }
+
+    /** The same for a program of the picture. */
+    void pictured(MatterGl.Program q) { constants(q, drawn); }
+
+    private void constants(MatterGl.Program q, int deep) {
         float[] cell = new float[3 * MatterGrid.LEVELS], ratio = new float[3 * MatterGrid.LEVELS];
         for (int l = 0; l < MatterGrid.LEVELS; l++) {
             cell[3 * l] = cell[3 * l + 2] = MatterGrid.ACROSS[l]; cell[3 * l + 1] = MatterGrid.UP[l];
             ratio[3 * l] = ratio[3 * l + 2] = 2; ratio[3 * l + 1] = MatterGrid.ratioUp(l);
         }
-        q.use(); GL20C.glUniform3fv(q.at("CELL"), cell); GL20C.glUniform3fv(q.at("RAT"), ratio); q.i("TOP", grid.deep - 1); q.f("REACH", reach()); q.f3("SZ", ax * PAD, ay * PAD, az * PAD);
+        q.use(); GL20C.glUniform3fv(q.at("CELL"), cell); GL20C.glUniform3fv(q.at("RAT"), ratio); q.i("TOP", deep - 1); q.f("REACH", reach()); q.f3("SZ", ax * PAD, ay * PAD, az * PAD);
     }
 
     /** Frees everything on the GPU, and lets go of the blocks it asked for: another engine may go on with the same provider. */
@@ -663,7 +670,7 @@ public final class MatterEngine {
 
     /** Brings the GPU's records, pages and lists up to the grid and fills the bricks made since the last step. */
     private void settle() {
-        if (!grid.changed) return;
+        if (!grid.changed) { drawn(); return; }
         leave(); MatterStream.after(); int many = 0, words = MatterGrid.WORDS * 4; for (int s = 0; s < grid.slots; s++) if (grid.dirty[s] && grid.at[s] != null) many++;
         ByteBuffer b = stream.room(Math.max(many, 1) * words); IntBuffer records = b.asIntBuffer(); int at = 0;
         for (int s = 0; s < grid.slots; s++) {
@@ -694,7 +701,7 @@ public final class MatterEngine {
         int[] turned = new int[old + seen]; int n1 = 0;
         for (int i = 0; i < old; i++) if (pageNew[was[i]] == 0) { turned[n1++] = was[i]; pageOld[was[i]] = 0; }
         for (int i = 0; i < seen; i++) { if (pageOld[now[i]] != slot[i]) { turned[n1++] = now[i]; pageOld[now[i]] = slot[i]; } pageNew[now[i]] = 0; }
-        pages(turned, n1);
+        pages(turned, n1); drawn();
         pagesAt = now; pagesUsed = seen; MatterCalls.mark("pages");
         // from here on the card shows these bricks
         for (int i = 0; i < shown.length; i++) shown[i] = grid.at[i] != null && grid.at[i].cells == null;
@@ -780,7 +787,7 @@ public final class MatterEngine {
 
     /** The lab's saved bricks; their content is loaded by the caller. */
     void restore(List<Brick> all) {
-        picture.anew(); grid.restore(all); vast = grid.deep > MatterGrid.SHALLOW; constants(); total = 0; int[] on = new int[8 * grid.slots]; for (Brick b : all) { System.arraycopy(ALL, 0, on, 8 * b.slot, 8); on[8 * b.slot + 2] = 1; }       // their air is as it was saved, seldom torn
+        picture.anew(); grid.restore(all); vast = grid.deep > MatterGrid.SHALLOW; constants(); drawn(); total = 0; int[] on = new int[8 * grid.slots]; for (Brick b : all) { System.arraycopy(ALL, 0, on, 8 * b.slot, 8); on[8 * b.slot + 2] = 1; }       // their air is as it was saved, seldom torn
         send(live, on, on.length);
         for (int l = 0; l < grid.deep; l++) { offset[l] = total; count[l] = grid.levels.get(l).size(); total += count[l]; }
         pagesAt = new int[grid.slots]; pagesUsed = 0; java.util.Arrays.fill(pageOld, (short) 0);

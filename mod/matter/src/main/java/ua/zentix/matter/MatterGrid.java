@@ -178,6 +178,8 @@ final class MatterGrid {
         int to = all ? LEVELS : SHALLOW, was = deep; if (to == deep) return true;
         if (!all) { if (freeCount < slots) return false; deep = to; return true; }
         List<Brick> roots = List.copyOf(levels.get(deep - 1)); if (freeCount < (to - deep) * roots.size()) return false;
+        // all or none, so what a parent may be refused for is asked before the first is made
+        for (Brick b : roots) for (int l = was, x = b.x, y = b.y, z = b.z; l < to; l++) { x >>= 1; z >>= 1; if (ratioUp(l - 1) == 2) y >>= 1; if (solid(l, x, y, z)) return false; }
         deep = to; for (Brick b : roots) under(b, make_(was, b.x >> 1, ratioUp(was - 1) == 2 ? b.y >> 1 : b.y, b.z >> 1));
         return true;
     }

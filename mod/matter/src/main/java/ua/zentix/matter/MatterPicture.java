@@ -183,7 +183,7 @@ public final class MatterPicture {
         shadowMap = flat(GL30C.GL_RGBA16F, SHADOW, SHADOW * (NEAR + 1));
     }
 
-    void constants() { for (MatterGl.Program q : new MatterGl.Program[]{coords, look, light, marches[0], marches[1], marches[2], marches[3], shade, resolve, composite}) e.constants(q); }
+    void constants() { for (MatterGl.Program q : new MatterGl.Program[]{coords, look, light, marches[0], marches[1], marches[2], marches[3], shade, resolve, composite}) e.pictured(q); }
 
     private int counts;
 
@@ -199,7 +199,7 @@ public final class MatterPicture {
     void march(String... switches) {
         for (int i = 0; i < 4; i++) {
             String[] s = switches; if (i > 1) s = with(s, "NIGHT"); if (i % 2 == 1) s = with(s, "FRONT");
-            e.constants(marches[i] = MatterGl.program("march", s));
+            e.pictured(marches[i] = MatterGl.program("march", s));
         }
     }
 

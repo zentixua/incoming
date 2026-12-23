@@ -12,7 +12,8 @@ bool walk(vec3 p, int L, float faint, inout int b, out int l, out vec3 lo, out v
     bool holds = true;
     for (int i = 0; i <= TOP; i++) {
         ivec3 o = ivec3(greaterThanEqual(g, vec3(.5))); size = CELL[l] * 8.; lo = (vec3(br[k].org.xyz * 2) + vec3(o)) * size;
-        if (uintBitsToFloat(seen[k * 8 + o.x + 2 * o.y + 4 * o.z]) * CELL[l].x < faint) { holds = false; break; }
+        // a small cloud's mean over cells of hundreds of metres is less than their numbers hold, and their first mean comes a step after them: their finer bricks are asked
+        if (uintBitsToFloat(seen[k * 8 + o.x + 2 * o.y + 4 * o.z]) * CELL[l].x < faint && (l < 8 || br[k].child[o.x + 2 * o.y + 4 * o.z] < 0)) { holds = false; break; }
         if (l <= L) break;
         g.xz = g.xz * 2. - vec2(o.xz); if (RAT[l - 1].y < 1.5) { o.y = 0; } else { g.y = g.y * 2. - float(o.y); }
         int c = br[k].child[o.x + 2 * o.y + 4 * o.z]; if (c < 0) break;

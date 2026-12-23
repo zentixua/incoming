@@ -49,7 +49,7 @@ kept between steps; openness of the faces and air share (blocks). Water mist and
 **Three levels more for a cloud kilometres high:** 128 × 32, 256 × 64 and 512 × 128 m (`MatterGrid.LEVELS`), in use only from the step in which an event
 marked `Event.vast()` begins until the air is clean (`MatterGrid.deepen`: the bricks there are get parents at once). Without such an event the engine solves and
 draws with the eight, to the same bit. With them matter is drawn to 48 km (`REACH`), else to 12; their cells stand on the first surfaces, never on blocks read;
-lumps in cells over 80 m come from a tiling of 16 km (`detail.glsl` `BROAD`). The page window of a level is 32 bricks high: over 4 km from the eye the march finds
+the picture hears of the new levels as their pages come (`run.sh vast` checks that smoke in the air stays seen); lumps in cells over 80 m come from a tiling of 16 km (`detail.glsl` `BROAD`). The page window of a level is 32 bricks high: over 4 km from the eye the march finds
 matter through the coarsest one, and the light of a node there asks the coarser bricks.
 
 **One matter, nested levels.** Where level L exists, level L+1 exists too and holds its average (two-way nesting). So:

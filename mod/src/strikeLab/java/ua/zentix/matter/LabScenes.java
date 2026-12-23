@@ -133,6 +133,21 @@ final class LabScenes {
 
     private static byte[][] only(byte[][] all, boolean[] of) { byte[][] r = all.clone(); for (int i = 0; i < r.length; i++) if (!of[i % of.length]) r[i] = null; return r; }
 
+    /** Smoke in the air when an event kilometres high begins is seen in every frame while its step gets the coarsest levels piece by piece. */
+    static void vast() throws Exception {
+        LabWorld w = new LabWorld(-64, -64, 128, 128, -16, 32); MatterLab lab = new MatterLab(w, 128, new File(".")); MatterEngine e = lab.engine; e.eye(0, 8, -40); lab.width = 160; lab.height = 90;
+        for (int k = 0; k < 10; k++) e.step(.05f, List.of(new Release(0, 6, 0, Shape.ball(0, 0, 0, 3), new Amounts(300, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), 0, 7, Ground.TURF.dust, false)));
+        double before = cover(lab), least = 1; int frames = 0; e.vast = true; e.begin(.05f, List.of()); e.slice = 1; boolean between = false;
+        for (double share = 0; e.busy(); share += .1, frames++) { e.work(share); between |= e.grid.deep > MatterGrid.SHALLOW && e.grid.changed; least = Math.min(least, cover(lab)); }
+        boolean good = before > .02 && between && least > .8 * before && e.bricksByLevel().length == MatterGrid.LEVELS && e.bricksByLevel()[MatterGrid.LEVELS - 1] > 0;
+        System.out.printf(Locale.ROOT, "%s: cover %.4f before, at least %.4f in %d frames, bricks %s%n", good ? "vast" : "FAILED vast", before, least, frames, Arrays.toString(e.bricksByLevel())); if (!good) System.exit(1);
+    }
+
+    private static double cover(MatterLab lab) {
+        lab.screen().forget(); lab.frame(new float[]{0, 8, -40, 0, 8, 0, 60}, null, 0, 0, false); float[] p = pixels(lab.screen().picture, lab.width, lab.height); double a = 0;
+        for (int i = 3; i < p.length; i += 4) a += 1 - p[i]; return a * 4 / p.length;
+    }
+
     /** A step prepared a piece a frame gives the same matter as one prepared at once, and until it is whole the matter seen stays as it was. */
     static void pieces() {
         MatterEngine[] e = new MatterEngine[2]; int most = 0;
