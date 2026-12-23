@@ -79,7 +79,11 @@ final class PlainScene implements Surroundings, Scene.Host {
         try {
             matter.draw(matter.view(), new Matter.Frame(mc.level, e.getCamera().getPosition(), partial, new Matrix4f(e.getProjectionMatrix()).mul(e.getModelViewMatrix()),
                     target.width, target.height, true, 1, distance, SceneDepth.see() ? SceneDepth.glass() : 0, 0, new float[32], fog));
-        } finally { SceneDepth.unbindLayer(); }
+        } finally {
+            SceneDepth.unbindLayer();
+            // the pass leaves depth writes off, and the game clears the depth for the hand next
+            RenderSystem.depthMask(true);
+        }
         target.bindWrite(true);
     }
 }

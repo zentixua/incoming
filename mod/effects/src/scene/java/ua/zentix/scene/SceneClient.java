@@ -58,7 +58,7 @@ public final class SceneClient {
     }
 
     private static void shaders(RegisterShadersEvent e) {
-        shader(e, "scene_depth", s -> SceneDepth.shader = s, "smoke cuts hard into the ground and far terrain does not hide it");
+        shader(e, "scene_depth", s -> SceneDepth.shader = s, "no smoke or dust is drawn");
         shader(e, "scene_see", s -> SeeThrough.shader = s, "what is behind stained glass, ice and water stays hidden by them");
     }
 
