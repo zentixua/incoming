@@ -14,7 +14,7 @@
     "water": {"title": "Cruise missile in water", "setup": [], "effect": "blast missile 1 water", "cam": "60 1.6 0 14", "film": [0, 12]},
     "substation": {"title": "Burning substation", "setup": ["air standard real"], "effect": "real drone substation", "cam": "45 1.6 0 14", "film": [10, 40]},
     "launch": {"title": "Cruise missile launch", "setup": ["air standard real"], "effect": "launch missile", "cam": "70 2 90 14", "film": [0.5, 20]},
-    "haze-1km": {"title": "Nuclear haze, 1 km", "note": "the mushroom is the old one", "setup": [], "effect": "nuke 15 air near 1000 dry", "cam": "60 15 0 5", "film": [-0.5, 20], "heavy": true},
-    "haze-3km": {"title": "Nuclear haze, 3 km", "note": "the mushroom is the old one", "setup": [], "effect": "nuke 15 air near 3000 dry", "cam": "60 15 0 5", "film": [-0.5, 20], "heavy": true}
+    "haze-1km": {"title": "Nuclear haze, 1 km, from 120 m up", "note": "the mushroom is the old one", "setup": [], "effect": "nuke 15 air near 1000 dry", "cam": "200 120 0 5", "film": [-1.5, 20], "heavy": true},
+    "haze-3km": {"title": "Nuclear haze, 3 km", "note": "the mushroom is the old one", "setup": [], "effect": "nuke 15 air near 3000 dry", "cam": "60 15 0 5", "film": [-3, 20], "heavy": true}
   }
 }

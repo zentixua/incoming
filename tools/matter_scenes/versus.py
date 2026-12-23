@@ -160,6 +160,8 @@ def main() -> int:
         for n in clips:
             print(f"{n}: {clips[n]['title']}, {clips[n]['film'][0]} to {clips[n]['film'][1]} s{', also with shaders' if clips[n].get('shaders') else ''}")
         return 0
+    if not 1 <= a.fps <= 60:
+        ap.error("--fps is 1 to 60")
     if not shutil.which("ffmpeg"):
         ap.error("needs ffmpeg")
     # on the CPU the engine has few cells and every step of it is waited for
