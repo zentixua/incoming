@@ -30,6 +30,7 @@ import ua.zentix.incoming.nuclear.model.ShockOptics;
 
 import java.nio.FloatBuffer;
 import java.util.Arrays;
+import ua.zentix.scene.view.SceneDepth;
 
 /**
  * Conventional-weapon flash/fire light on world and air shimmer above fire/ball: full-frame pass after pall and

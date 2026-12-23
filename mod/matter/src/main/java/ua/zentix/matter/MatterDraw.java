@@ -30,8 +30,6 @@ final class MatterDraw {
     private boolean failed;
     private int width, height;
     private long second;
-    private MatterEngine lit;
-    private double litAt;
 
     private MatterCost cost;
     MatterCost cost() { return cost == null ? cost = new MatterCost(matter.around) : cost; }
@@ -85,8 +83,10 @@ final class MatterDraw {
             MatterPicture.Open open = n == null ? null : new MatterPicture.Open(n.texture(), (float) (n.x() - matter.originX), n.y(), (float) (n.z() - matter.originZ),
                     Math.floorMod(n.x(), n.across()), Math.floorMod(n.y(), n.up()), Math.floorMod(n.z(), n.across()), n.day());
             // the solution, its bricks and the lights change by steps; the sun no faster
-            if (e != lit || e.time() != litAt) { e.picture.shine(way.x, way.y, way.z, matter.lights(f.exposure()), n != null && n.lamps() ? open : null,
-                    (float) (eye.x - matter.originX), (float) eye.y, (float) (eye.z - matter.originZ)); lit = e; litAt = e.time(); }
+            if (matter.due()) e.picture.shine(way.x, way.y, way.z, matter.lights(f.exposure()), n != null && n.lamps() ? open : null,
+                    (float) (eye.x - matter.originX), (float) eye.y, (float) (eye.z - matter.originZ));
+            if (Double.isNaN(e.picture.at()) || !e.picture.lit()) return;
+            matter.show();
             Vector3f a = ray(rays, 0, 0), b = ray(rays, 0, 4f / screen.height);
             long time = System.nanoTime(); double shown = matter.shownAt(); float moved = (float) Math.clamp(shown - in.lastShown, 0, 1);
             // a jump of the eye leaves nothing of the past to use
@@ -124,7 +124,7 @@ final class MatterDraw {
     boolean holds() { return own.screen != null; }
 
     /** Frees what the player's view keeps. */
-    void release() { own.close(); lit = null; if (sight != null) sight.close(); sight = null; }
+    void release() { own.close(); if (sight != null) sight.close(); sight = null; }
 
     /** Whether the eye was put elsewhere since the last frame, {@code seconds} ago: faster than anything flies that carries a camera. */
     static boolean jumped(double metres, double seconds) { return metres > Math.max(8, 1000 * seconds); }
@@ -155,8 +155,8 @@ final class MatterDraw {
         long now = System.nanoTime();
         if (now - second < every(matter.youngest(), matter.around.tells()) * 1e9 || !(Math.max(e.totals[0] + e.totals[1] + e.totals[2], e.given) > 1)) return;
         second = now; if (sight == null) sight = new MatterSight();
-        sight.ask(e, v, f.distance(), screen, String.format(Locale.ROOT, "[matter] t=%.2f bricks=%d %s matter=%.0f/%.0f/%.0f soot given=%.0f dust given=%.0f raised=%.0f top=%.0f divergence=%.2f speed=%.0f bounded=%d broken=%d wind=%.1f/%.1f gpu=%.1f ms cells=%.2f tight=%.2f read=%.2f s ago refused=%d full=%d eye=%.0f/%.0f/%.0f held=%d MB behind=%.2f",
+        sight.ask(e, v, f.distance(), screen, String.format(Locale.ROOT, "[matter] t=%.2f bricks=%d %s matter=%.0f/%.0f/%.0f soot given=%.0f dust given=%.0f raised=%.0f top=%.0f divergence=%.2f speed=%.0f bounded=%d broken=%d wind=%.1f/%.1f gpu=%.1f ms cells=%.2f tight=%.2f read=%.2f s ago refused=%d full=%d eye=%.0f/%.0f/%.0f held=%d MB behind=%.2f works=%s ms",
                 e.time(), e.bricksInUse(), Arrays.toString(e.bricksByLevel()), e.totals[0], e.totals[1], e.totals[2], e.givenThen, e.dustThen, e.raised, e.top, e.worstDivergence, e.topSpeed, e.bounded, e.broken, e.law.windX, e.law.windZ,
-                cost().last, cost().coarser, e.tight(), e.time() - e.read, e.grid.refused, e.grid.full(), v.eyeX(), v.eyeY(), v.eyeZ(), MatterGl.held() >> 20, matter.behind));
+                cost().last, cost().coarser, e.tight(), e.time() - e.read, e.grid.refused, e.grid.full(), v.eyeX(), v.eyeY(), v.eyeZ(), MatterGl.held() >> 20, matter.behind, e.costs));
     }
 }

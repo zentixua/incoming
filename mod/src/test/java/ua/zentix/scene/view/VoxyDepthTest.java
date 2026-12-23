@@ -1,4 +1,4 @@
-package ua.zentix.incoming.client.render;
+package ua.zentix.scene.view;
 
 import me.cortex.voxy.client.core.VoxyRenderSystem;
 import me.cortex.voxy.client.core.rendering.Viewport;
@@ -86,8 +86,8 @@ class VoxyDepthTest {
         // a label read as LOD puts a "ground" in 16 blocks behind each world pixel: the smoke in 30 blocks in front of the
         //  wall in 100 would disappear
         assertEquals(VOXY_NEAR, along(out.inverseProjection, out.world), 0.1f);
-        // therefore fx_depth skips both cleaning and marking
-        assertTrue(fxDepth().contains("abs(lod - LodWorld) > 1e-7"), "fx_depth does not skip the peace mark");
+        // therefore scene_depth skips both cleaning and marking
+        assertTrue(fxDepth().contains("abs(lod - LodWorld) > 1e-7"), "scene_depth does not skip the peace mark");
     }
 
     @Test
@@ -95,7 +95,7 @@ class VoxyDepthTest {
         // Voxy without a shaderpack places LOD further than the far plane Minecraft into its depth by 2 step 24 bit NDC is closer to the
         //  plane (blit_texture_depth_cutout: min(FAR − 2/(2²⁴−1), z)), in texture - step below 1
         Matcher m = Pattern.compile("PINNED = 1\\.0 - (\\d+)\\.0 / 16777215\\.0").matcher(fxDepth());
-        assertTrue(m.find(), "in fx_depth there is no threshold pressed LOD");
+        assertTrue(m.find(), "in scene_depth there is no threshold pressed LOD");
         double pinned = 1 - Integer.parseInt(m.group(1)) / 16777215.0;
         double unit = 1 / 16777215.0;
         double written = Math.round((1 - 2 * unit + 1) / 2 / unit) * unit;
@@ -119,6 +119,6 @@ class VoxyDepthTest {
     }
 
     private static String fxDepth() throws IOException, URISyntaxException {
-        return Files.readString(Path.of(VoxyDepthTest.class.getResource("/assets/incoming/shaders/core/fx_depth.fsh").toURI()));
+        return Files.readString(Path.of(VoxyDepthTest.class.getResource("/assets/zentix_effects/shaders/core/scene_depth.fsh").toURI()));
     }
 }

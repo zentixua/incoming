@@ -33,6 +33,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import ua.zentix.sandbox.Sandbox;
+import ua.zentix.scene.view.SceneDepth;
 
 /** Real Vista TV fixtures in a disposable flat world; reflection keeps Vista optional, even in devtest. */
 final class ViewFxScenario {
@@ -244,7 +245,7 @@ final class ViewFxScenario {
         Object fx = field(layer + "FxViews$Saved", saved, "layer");
         String nuke = "ua.zentix.incoming.client.nuclear.NukeLight$ViewState";
         outer = List.of(field(nuke, light, "prepared"), field(nuke, light, "exposure"),
-                field(nuke, light, "bodyExposure"), field(layer + "SceneDepth$ViewState", depth, "current"),
+                field(nuke, light, "bodyExposure"), field("ua.zentix.scene.view.SceneDepth$ViewState", depth, "current"),
                 new org.joml.Matrix4f((org.joml.Matrix4f) field(layer + "PallPass$ViewState", pall, "PREVIOUS")),
                 field(layer + "FxLayer$ViewState", fx, "FOG"),
                 new org.joml.Matrix4f((org.joml.Matrix4f) field("ua.zentix.incoming.client.render.ScreenProjection", null, "VIEW_PROJ")));
@@ -262,7 +263,7 @@ final class ViewFxScenario {
         String nuclear = "ua.zentix.incoming.client.nuclear.NukeLight";
         String layer = "ua.zentix.incoming.client.fx.layer.";
         return List.of(field(nuclear, null, "prepared"), field(nuclear, null, "exposure"),
-                field(nuclear, null, "bodyExposure"), field(layer + "SceneDepth", null, "current"),
+                field(nuclear, null, "bodyExposure"), field("ua.zentix.scene.view.SceneDepth", null, "current"),
                 new org.joml.Matrix4f((org.joml.Matrix4f) field(layer + "PallPass", null, "PREVIOUS")),
                 field(layer + "FxLayer", null, "FOG"),
                 new org.joml.Matrix4f((org.joml.Matrix4f) field("ua.zentix.incoming.client.render.ScreenProjection", null, "VIEW_PROJ")));
