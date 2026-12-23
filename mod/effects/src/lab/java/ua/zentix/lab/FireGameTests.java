@@ -131,6 +131,28 @@ public final class FireGameTests {
     }
 
     @GameTest(template = "pad", batch = "fires_hurried")
+    public static void fuelBurnsOnStoneRunsDownAndGoesOut(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos o = t.absolutePos(new BlockPos(0, 1, 0));
+        // a step: the fuel lands on it and runs down
+        for (int x = 0; x < 5; x++) for (int z = 0; z < 5; z++) for (int y = 0; y < 2; y++) level.setBlockAndUpdate(o.offset(x, y, z), (y == 0 || x < 2 ? Blocks.STONE : Blocks.AIR).defaultBlockState());
+        Fires.heat(level, new Heat.Fall(Heat.Fuel.LIQUID, 5, Vec3.atCenterOf(o.offset(1, 4, 2)), 1.3), cause(true));
+        int low = 0, high = 0;
+        for (int x = 0; x < 5; x++) for (int z = 0; z < 5; z++) {
+            if (Fires.burns(level, o.offset(x, 1, z)) && x >= 2) low++;
+            if (Fires.burns(level, o.offset(x, 2, z)) && x < 2) high++;
+        }
+        t.assertTrue(low > 0 && high > 0 && low + high == 5, low + " burn below, " + high + " above");
+        Fires.douse(level, o.offset(2, 1, 2), 3, 1);
+        Field.of(level).hurry(30);
+        int after = Field.of(level).burning();
+        t.assertTrue(after >= 5, "water does not put fuel out: " + after);
+        Field.of(level).hurry(120);
+        for (BlockPos p : BlockPos.betweenClosed(o, o.offset(4, 3, 4))) t.assertTrue(!Fires.burns(level, p), "it burnt out");
+        t.succeed();
+    }
+
+    @GameTest(template = "pad", batch = "fires_hurried")
     public static void smokeGoesWithTheFire(GameTestHelper t) {
         ServerLevel level = t.getLevel();
         for (BlockPos p : BlockPos.betweenClosed(0, 1, 0, 4, 5, 4)) {

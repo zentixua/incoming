@@ -246,7 +246,8 @@ final class Flames {
                     from = Math.min(from, z);
                     to = z;
                     boolean[] shape = s.isAir() ? null : known.computeIfAbsent(s, k -> shape(k, level, p, fine));
-                    boolean thin = shape != null && shape[fine * fine * fine];
+                    // burning fuel lies in a place of air
+                    boolean thin = shape == null || shape[fine * fine * fine];
                     for (int k = 0; k < fine; k++) {
                         for (int j = 0; j < fine; j++) {
                             for (int i = 0; i < fine; i++) {

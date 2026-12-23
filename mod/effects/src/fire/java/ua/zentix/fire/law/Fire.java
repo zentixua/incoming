@@ -72,7 +72,8 @@ public final class Fire {
     private Work work = Work.NONE;
     private double dt;
     private int next, count, kept;
-    private boolean lives;
+    /** Of the last step done; {@code living}: of the one under way. */
+    private boolean lives, living;
     private final List<Cell> burning = new ArrayList<>();
     private final double[] lean = new double[REACH.size()];
     private Long2ObjectLinkedOpenHashMap<Glow> together = new Long2ObjectLinkedOpenHashMap<>();
@@ -102,6 +103,13 @@ public final class Fire {
 
     public Collection<Cell> cells() {
         return Collections.unmodifiableCollection(cells.values());
+    }
+
+    /** Those that burn, between two steps. */
+    public List<Cell> burning() {
+        List<Cell> all = new ArrayList<>();
+        for (Cell c : active) if (!c.dead && c.stage == Cell.Stage.BURNS) all.add(c);
+        return all;
     }
 
     public @Nullable Cell at(int x, int y, int z) {
@@ -154,9 +162,26 @@ public final class Fire {
     /** Water, 0..1 of what soaks a block; three quarters put it out. */
     public void douse(int x, int y, int z, double water) {
         Cell c = cell(x, y, z);
-        if (c == null) return;
+        if (c == null || c.stuff == Stuff.POOL) return;
         c.wet = Math.min(1, c.wet + water);
         wake(c);
+    }
+
+    /** Burning fuel comes to lie in a place of air, enough for {@code seconds}: it lights what is round it, and water does not put it out. */
+    public void pour(int x, int y, int z, double seconds, int by) {
+        if (place.at(x, y, z) != Stuff.AIR) return;
+        Cell c = cells.get(Place.key(x, y, z));
+        if (c == null || c.stuff != Stuff.POOL) {
+            c = new Cell(x, y, z, Stuff.POOL, false);
+            c.fuel = 0;
+            set(c);
+        }
+        c.stage = Cell.Stage.BURNS;
+        c.fuel = Math.min(1, c.fuel + seconds / Stuff.POOL.burns);
+        c.by = by;
+        tell(c);
+        // grass under it is gone at once, and the fuel sinks to the soil
+        if (place.at(x, y - 1, z) == Stuff.GRASS) light(x, y - 1, z, by);
     }
 
     /** Smoke went by. */
@@ -223,7 +248,7 @@ public final class Fire {
             lean[i] = r.share * (wind < .1 ? 1 : Math.max(.03, 1 + (r.x * windX + r.z * windZ) / wind / r.far * Math.min(1.5, wind * .28)));
         }
         burning.clear();
-        lives = false;
+        living = false;
         start(Work.TOUCH);
     }
 
@@ -303,6 +328,7 @@ public final class Fire {
                 // those woken meanwhile stand behind
                 active.subList(kept, count).clear();
                 work = Work.NONE;
+                lives = living;
                 return true;
             }
         }
@@ -315,7 +341,7 @@ public final class Fire {
         Cell c = cells.get(key);
         if (c != null) return c;
         Stuff s = place.at(x, y, z);
-        if (s == null || s == Stuff.AIR || s == Stuff.WATER) return null;
+        if (s == null || s == Stuff.AIR || s == Stuff.HOLDS || s == Stuff.WATER) return null;
         boolean alive = s == Stuff.LEAVES || s == Stuff.GRASS;
         if (s == Stuff.LOG) {
             Boolean grows = grows(x, y, z);
@@ -352,7 +378,9 @@ public final class Fire {
         for (int i = 0; i < b.near.length; i++) {
             Cell o = b.near[i];
             if (o.dead || o.stage == Cell.Stage.BURNS || o.stage == Cell.Stage.BURNT) continue;
-            o.in += (b.still ? REACH.get(b.way[i]).share : lean[b.way[i]]) * much;
+            // fuel lies on what is under it: its flame touches that
+            double all = b.stuff == Stuff.POOL && REACH.get(b.way[i]).y < 0 ? 3 * much : much;
+            o.in += (b.still ? REACH.get(b.way[i]).share : lean[b.way[i]]) * all;
             o.by = b.by;
             wake(o);
         }
@@ -375,7 +403,7 @@ public final class Fire {
         b.still = true;
         for (int[] d : SIDES) {
             Stuff s = place.at(b.x + d[0], b.y + d[1], b.z + d[2]);
-            if (s == Stuff.WATER) b.wet = 1;
+            if (s == Stuff.WATER && b.stuff != Stuff.POOL) b.wet = 1;
             else if (s != null && !s.shuts && !rooms.covered(b.x + d[0], b.y + d[1], b.z + d[2])) b.still = false;
         }
         b.near = near.toArray(Cell[]::new);
@@ -453,13 +481,17 @@ public final class Fire {
         Stuff now = place.at(c.x, c.y, c.z);
         if (now == null) {
             // not in memory: all of it waits, what burns too
-            lives |= c.stage == Cell.Stage.BURNS;
+            living |= c.stage == Cell.Stage.BURNS;
             // one only warm is not worth waiting for
             if (c.shown == 0 && c.stage != Cell.Stage.BURNS) take(c.x, c.y, c.z);
             return;
         }
-        if (now != c.stuff) {
+        if (!c.stuff.fits(now)) {
             take(c.x, c.y, c.z);
+            return;
+        }
+        if (c.stuff == Stuff.POOL) {
+            pool(c);
             return;
         }
         double warmth = c.stuff.fuel() || c.stuff == Stuff.GLASS ? glow.get(Place.key(c.x, c.y, c.z)) : 0, gas = gas(c);
@@ -475,7 +507,26 @@ public final class Fire {
         c.wet = Math.max(0, c.wet - dt * .004);
         if (c.dead) return;
         tell(c);
-        lives |= c.stage == Cell.Stage.BURNS || c.ember > 0;
+        living |= c.stage == Cell.Stage.BURNS || c.ember > 0;
+    }
+
+    private void pool(Cell c) {
+        c.in = 0;
+        double was = c.fuel;
+        c.fuel -= dt / c.stuff.burns;
+        // it looks the same for minutes, but a save must know how much is left
+        if ((int) (was * 100) != (int) (c.fuel * 100)) told.changed(c);
+        Stuff under = place.at(c.x, c.y - 1, c.z);
+        if (c.fuel <= 0) {
+            take(c.x, c.y, c.z);
+        } else if (under == Stuff.AIR) {
+            // what it lay on is gone
+            take(c.x, c.y, c.z);
+            pour(c.x, c.y - 1, c.z, c.fuel * c.stuff.burns, c.by);
+        } else {
+            tell(c);
+        }
+        living = true;
     }
 
     private void burn(Cell c, double in, double warmth, double gas) {

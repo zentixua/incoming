@@ -8,13 +8,18 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Comparator;
 import java.util.List;
+import java.util.PriorityQueue;
+import java.util.Set;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
@@ -64,6 +69,8 @@ public final class Field implements Place, Fire.Told {
     private final Map<UUID, Integer> numbers = new HashMap<>();
     /** One for a cause: a chunk that refused it refuses it to the end. */
     private final Int2ObjectOpenHashMap<BlockWriter> writers = new Int2ObjectOpenHashMap<>();
+    /** Fuel that was poured and has not asked the claims yet. */
+    private final LongOpenHashSet poured = new LongOpenHashSet();
     /** Protected places: they do not burn. */
     private final LongOpenHashSet refused = new LongOpenHashSet();
     /** What a piece in the air carries, by its cause and the place it left. */
@@ -185,8 +192,12 @@ public final class Field implements Place, Fire.Told {
         return true;
     }
 
-    /** Burning things land on what is highest under them. A pool of liquid on stone does not burn yet. */
+    /** Burning things land on what is highest under them. */
     private void fall(Heat.Fall f, int by) {
+        if (f.fuel() == Heat.Fuel.LIQUID) {
+            pool(f, by);
+            return;
+        }
         RandomSource random = RandomSource.create(BlockPos.containing(f.at()).asLong());
         int n = Mth.clamp(Mth.ceil(f.kg() * (f.fuel() == Heat.Fuel.CHARGE ? 4 : 2)), 1, 64);
         for (int i = 0; i < n; i++) {
@@ -200,6 +211,56 @@ public final class Field implements Place, Fire.Told {
                 break;
             }
         }
+    }
+
+    /** kg of a thin layer of fuel on the ground that burn on a square metre in a second: petrol, a fifth of a deep pool's (Babrauskas; Mealy 2011). */
+    private static final double LAYER = .011;
+
+    /** Fuel falls to what is under it, runs down and lies on as many places as it was strewn over: the fewer there are, the longer each burns. */
+    private void pool(Heat.Fall f, int by) {
+        int x = Mth.floor(f.at().x), y = Mth.floor(f.at().y), z = Mth.floor(f.at().z);
+        // it may be told from inside the block that was hit
+        for (int k = 0; k < 2 && at(x, y, z) != Stuff.AIR; k++) y++;
+        // and it floats
+        for (int k = 0; k < 64 && at(x, y, z) == Stuff.WATER; k++) y++;
+        if (at(x, y, z) != Stuff.AIR) return;
+        y = lands(x, y, z);
+        if (y == Integer.MIN_VALUE) return;
+        int most = Mth.clamp((int) Math.round(Math.PI * f.spread() * f.spread()), 1, 256);
+        int x0 = x, z0 = z;
+        PriorityQueue<int[]> edge = new PriorityQueue<>(Comparator.<int[]>comparingInt(p -> p[1]).thenComparingInt(p -> (p[0] - x0) * (p[0] - x0) + (p[2] - z0) * (p[2] - z0)));
+        LongOpenHashSet seen = new LongOpenHashSet();
+        List<int[]> lies = new ArrayList<>();
+        edge.add(new int[]{x, y, z});
+        seen.add(BlockPos.asLong(x, y, z));
+        while (!edge.isEmpty() && lies.size() < most) {
+            int[] p = edge.poll();
+            lies.add(p);
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                int a = p[0] + d[0], c = p[2] + d[1], b = p[1];
+                // splashes reach a step up
+                if (at(a, b, c) != Stuff.AIR) b++;
+                if (at(a, b, c) != Stuff.AIR || (b = lands(a, b, c)) == Integer.MIN_VALUE || !seen.add(BlockPos.asLong(a, b, c))) continue;
+                edge.add(new int[]{a, b, c});
+            }
+        }
+        double seconds = f.kg() / (LAYER * lies.size());
+        for (int i = 0; i < lies.size(); i++) {
+            int[] p = lies.get(i);
+            poured.add(BlockPos.asLong(p[0], p[1], p[2]));
+            // the edge is thin and goes out first
+            fire.pour(p[0], p[1], p[2], seconds * (1.2 - .4 * (i + .5) / lies.size()), by);
+        }
+    }
+
+    /** Height of the air over what is under a place; none within reach: the least int. */
+    private int lands(int x, int y, int z) {
+        for (int k = 0; k < 64; k++, y--) {
+            Stuff under = at(x, y - 1, z);
+            if (under == null) break;
+            if (under != Stuff.AIR) return y;
+        }
+        return Integer.MIN_VALUE;
     }
 
     public void moved(BlockPos from, @Nullable BlockPos to, int piece, Cause cause) {
@@ -292,7 +353,7 @@ public final class Field implements Place, Fire.Told {
     /** Another block stands there than the one that burnt: it is new. */
     void another(BlockPos at, BlockState now) {
         Cell c = fire.at(at.getX(), at.getY(), at.getZ());
-        if (c == null || Stuffs.of(now) == c.stuff) return;
+        if (c == null || c.stuff.fits(Stuffs.of(now))) return;
         fresh();
         fire.take(at.getX(), at.getY(), at.getZ());
         if (!fire.busy()) show();
@@ -382,6 +443,8 @@ public final class Field implements Place, Fire.Told {
         if (fire.idle()) {
             // the next fire asks the claims anew
             refused.clear();
+            if (!toldFar.isEmpty()) far(List.of());
+            toldFar.clear();
             return false;
         }
         begin(dt);
@@ -400,14 +463,23 @@ public final class Field implements Place, Fire.Told {
     private void finish() {
         // a protected place that caught goes out at once and never burns again
         Int2ObjectOpenHashMap<List<BlockPos>> ask = new Int2ObjectOpenHashMap<>();
-        for (Cell c : news) if (c.stage() == Cell.Stage.BURNS && !said.containsKey(BlockPos.asLong(c.x, c.y, c.z))) ask.computeIfAbsent(c.by(), k -> new ArrayList<>()).add(new BlockPos(c.x, c.y, c.z));
+        for (Cell c : news) if (c.stage() == Cell.Stage.BURNS && c.stuff != Stuff.POOL && !said.containsKey(BlockPos.asLong(c.x, c.y, c.z))) ask.computeIfAbsent(c.by(), k -> new ArrayList<>()).add(new BlockPos(c.x, c.y, c.z));
+        for (long k : poured.toLongArray()) {
+            BlockPos p = BlockPos.of(k);
+            Cell c = fire.at(p.getX(), p.getY(), p.getZ());
+            if (c == null || c.stuff != Stuff.POOL) poured.remove(k);
+            else ask.computeIfAbsent(c.by(), x -> new ArrayList<>()).add(p);
+        }
         ask.int2ObjectEntrySet().forEach(e -> {
             List<BlockPos> may = new ArrayList<>(e.getValue());
             writer(e.getIntKey()).filter(may);
             LongOpenHashSet good = new LongOpenHashSet();
             may.forEach(p -> good.add(p.asLong()));
             for (BlockPos p : e.getValue()) {
-                if (good.contains(p.asLong()) || chunk(p.getX(), p.getZ()) == null || !writer(e.getIntKey()).ready(p)) continue;
+                boolean yes = good.contains(p.asLong());
+                if (!yes && (chunk(p.getX(), p.getZ()) == null || !writer(e.getIntKey()).ready(p))) continue;
+                poured.remove(p.asLong());
+                if (yes) continue;
                 refused.add(p.asLong());
                 fire.take(p.getX(), p.getY(), p.getZ());
             }
@@ -417,10 +489,15 @@ public final class Field implements Place, Fire.Told {
         tell.forEach(this::tell);
         due.addAll(gone.values());
         show();
+        long now = level.getGameTime();
+        if (now - lastFar >= FAR_EVERY || now < lastFar) {
+            lastFar = now;
+            far(gathered());
+        }
     }
 
     private void tell(Cell c) {
-        if (fire.at(c.x, c.y, c.z) != c) return;
+        if (fire.at(c.x, c.y, c.z) != c || c.stuff == Stuff.POOL) return;
         int[] was = said.computeIfAbsent(BlockPos.asLong(c.x, c.y, c.z), k -> new int[]{10, 0});
         int left = (int) Math.ceil(c.strength() * 10), charred = (int) (c.charred() * 10);
         if (left == was[0] && charred == was[1]) return;
@@ -495,7 +572,7 @@ public final class Field implements Place, Fire.Told {
     private void show(ChunkWatchEvent.Sent e) {
         IntArrayList l = new IntArrayList();
         for (Cell c : e.getChunk().getData(Burnt.TYPE).cells.values()) {
-            if (c.looks() == 0 || Stuffs.of(e.getChunk().getBlockState(spot.set(c.x, c.y, c.z))) != c.stuff) continue;
+            if (c.looks() == 0 || !c.stuff.fits(Stuffs.of(e.getChunk().getBlockState(spot.set(c.x, c.y, c.z))))) continue;
             l.add(Seen.Change.place(c.x, c.y, c.z));
             l.add(c.looks());
         }
@@ -509,6 +586,44 @@ public final class Field implements Place, Fire.Told {
             while (fire.busy() || !due.isEmpty()) unit();
             begin(EVERY / 20.);
         }
+    }
+
+    /** Ticks between two looks for {@link Seen.Far}; how far they are told, m; how many to one player. */
+    private static final int FAR_EVERY = 40, FAR = 1500, FAR_MOST = 48;
+    private final Set<UUID> toldFar = new HashSet<>();
+    private long lastFar;
+
+    /** Smoke of a fire is seen from much further than its blocks: players whose chunks do not reach it are told where it burns. */
+    private void far(List<double[]> all) {
+        for (ServerPlayer p : level.players()) {
+            List<Seen.Far> to = new ArrayList<>();
+            for (double[] a : all) {
+                double x = a[0] / a[3] + .5, y = a[1] / a[3] + .5, z = a[2] / a[3] + .5;
+                if (p.distanceToSqr(x, y, z) > (double) FAR * FAR || p.getChunkTrackingView().contains(new ChunkPos(Mth.floor(x) >> 4, Mth.floor(z) >> 4))) continue;
+                to.add(new Seen.Far((float) x, (float) y, (float) z, (float) a[3], (float) Math.sqrt(a[4] / Math.PI)));
+            }
+            to.sort(Comparator.comparingDouble(f -> p.distanceToSqr(f.x(), f.y(), f.z())));
+            // an empty list once: the last of them went out or came near
+            if (!to.isEmpty()) toldFar.add(p.getUUID());
+            else if (!toldFar.remove(p.getUUID())) continue;
+            PacketDistributor.sendToPlayer(p, new Seen.Fars(List.copyOf(to.subList(0, Math.min(FAR_MOST, to.size())))));
+        }
+    }
+
+    /** Burning blocks by cubes of 16: sums of place by flames, of flames, and their number. */
+    private List<double[]> gathered() {
+        Long2ObjectLinkedOpenHashMap<double[]> by = new Long2ObjectLinkedOpenHashMap<>();
+        for (Cell c : fire.burning()) {
+            double f = c.flames();
+            if (f <= 0) continue;
+            double[] s = by.computeIfAbsent(BlockPos.asLong(c.x >> 4, c.y >> 4, c.z >> 4), k -> new double[5]);
+            s[0] += c.x * f;
+            s[1] += c.y * f;
+            s[2] += c.z * f;
+            s[3] += f;
+            s[4]++;
+        }
+        return List.copyOf(by.values());
     }
 
     /** For tests: burning blocks. */

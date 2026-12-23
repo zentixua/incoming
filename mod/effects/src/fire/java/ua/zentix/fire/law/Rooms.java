@@ -85,7 +85,7 @@ final class Rooms {
         boolean any = false;
         for (int[] s : Fire.SIDES) {
             int x = b.x + s[0], y = b.y + s[1], z = b.z + s[2];
-            if (seen.contains(Place.key(x, y, z)) || place.at(x, y, z) != Stuff.AIR || !inside(x, y, z)) continue;
+            if (seen.contains(Place.key(x, y, z)) || !gas(place.at(x, y, z)) || !inside(x, y, z)) continue;
             Room r = room(fire, x, y, z, dt);
             if (r != null) now.add(r);
             any = true;
@@ -110,6 +110,8 @@ final class Rooms {
         while (!todo.isEmpty() && !hall) {
             int[] a = todo.poll();
             air.add(a);
+            Cell pool = fire.at(a[0], a[1], a[2]);
+            if (pool != null) flames += pool.flames();
             hall = air.size() >= MOST;
             low = Math.min(low, a[1]);
             top = Math.max(top, a[1]);
@@ -142,5 +144,9 @@ final class Rooms {
             for (int[] d : Fire.SIDES) fire.soot(a[0] + d[0], a[1] + d[1], a[2] + d[2], dt * .02 * heat);
         }
         return new Room(from, top + 1, heat, openings);
+    }
+
+    private static boolean gas(@Nullable Stuff s) {
+        return s == Stuff.AIR || s == Stuff.HOLDS;
     }
 }

@@ -47,6 +47,8 @@ final class Hearths {
         if (++ticks % BREATH == 0) {
             hearths = find(mc.level);
             for (Hearth h : hearths) smoke(h);
+            // of the far ones only smoke is seen
+            for (Seen.Far f : Seen.far(mc.level)) smoke(new Hearth(new Vec3(f.x(), f.y(), f.z()), f.blocks() * WATTS, Math.max(.6, f.radius())));
         }
         for (Hearth h : hearths) {
             if (random.nextDouble() < h.watts / 8e7) spark(mc.level, h);
