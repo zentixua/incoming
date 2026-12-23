@@ -81,11 +81,13 @@ public final class ThinSmoke {
         float w = SmokeOptics.DROP_W;
         double perMetre = area / SmokeOptics.dustK(w, w, w) / (2 * sigma * RibbonNoise.endMatter(tau));
         int n = RibbonNoise.END_PIECES;
+        double[] at = new double[n + 1], share = new double[n + 1];
+        RibbonNoise.end(tau, at, share);
         for (int side = -1; side <= 1; side += 2) {
             for (int m = 1; m <= n; m++) {
                 int ka = side < 0 ? n - m + 1 : m - 1, kb = side < 0 ? n - m : m;
-                double a = side * RibbonNoise.endAt(ka, tau) * sigma, b = side * RibbonNoise.endAt(kb, tau) * sigma;
-                out.strip(x, y + a, z, sigma, 0, perMetre * RibbonNoise.endShare(ka, tau), x, y + b, z, sigma, 0, perMetre * RibbonNoise.endShare(kb, tau),
+                double a = side * at[ka] * sigma, b = side * at[kb] * sigma;
+                out.strip(x, y + a, z, sigma, 0, perMetre * share[ka], x, y + b, z, sigma, 0, perMetre * share[kb],
                         w, w, w, a, b, age, age);
             }
         }

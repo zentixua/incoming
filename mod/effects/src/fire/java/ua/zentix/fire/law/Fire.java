@@ -56,6 +56,8 @@ public final class Fire {
      * next before it is burnt out, whatever its chance; without it every other fire lit at one block dies.
      */
     private static final double ALONE = .6;
+    /** What falls burning off a block that burnt through: up to so much of the heat that lights a block, by its chance. Game number: a fire on a roof comes down into the house. */
+    private static final double BRAND = 1.6;
     /** Seconds between two looks at rooms, at the glow and at what stands round a flame: all change slowly. */
     private static final double SLOW = 3;
 
@@ -577,6 +579,7 @@ public final class Fire {
                     c.near = null;
                 } else {
                     go(c);
+                    if (c.stuff != Stuff.LEAVES && c.stuff != Stuff.GRASS) fall(c);
                 }
             } else if (c.wet >= .7) {
                 // put out: what is left of it still holds, and can burn again when it is dry
@@ -606,6 +609,15 @@ public final class Fire {
     private void go(Cell c) {
         take(c.x, c.y, c.z);
         told.gone(c);
+    }
+
+    /** What is left of a block burning through falls and lies burning on what is under it: the way of a fire down. */
+    private void fall(Cell c) {
+        int y = c.y - 1;
+        while (y > c.y - FAR && place.at(c.x, y, c.z) == Stuff.AIR) y--;
+        Cell o = cell(c.x, y, c.z);
+        if (o == null || !o.stuff.fuel() || o.stage == Cell.Stage.BURNS || o.stage == Cell.Stage.BURNT) return;
+        warm(c.x, y, c.z, BRAND * chance(c, 4) * o.stuff.catches, c.by);
     }
 
     /** The hottest gas at its sides. */

@@ -389,6 +389,13 @@ jobs:
           sudo apt-get install -y xvfb libgl1-mesa-dri
           tools/sandbox.sh check
 
+      # On the same CPU display, about a minute: the eye goes away from old smoke over houses and comes back over ground that is
+      # only guessed; the matter engine's bricks are dropped and made again, and soot and dust stay within 1 % of what was given, also
+      # where the only smoke is in shut rooms.
+      - name: Matter kept while the eye moves
+        timeout-minutes: 6
+        run: tools/matter_lab/run.sh rooms "$RUNNER_TEMP/far" only=far guess=0
+
       - name: Sandbox logs
         if: failure()
         uses: actions/upload-artifact@v6

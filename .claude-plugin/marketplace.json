@@ -1,6 +1,6 @@
 {
   "name": "zentixua-incoming",
-  "description": "Agent skills for working on the Incoming mod",
+  "description": "Agent hooks for working on the Incoming mod",
   "owner": {
     "name": "zentixua"
   },

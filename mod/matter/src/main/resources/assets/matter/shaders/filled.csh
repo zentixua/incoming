@@ -3,6 +3,8 @@
 // Blocks came to stand in air: the matter of the cells they fill goes to the nearest open one, at most DEEP away, of two as near the one its air flows to; no
 // way leads through a wall that stood before, for such cells hold nothing. WHAT 0: finds the ways; 1: the open cells take it; 2: it is gone from the
 // filled ones, and no air moves through a face that is shut now.
+// WHAT 3: finer bricks go, and the cells of their parents take all they hold. The averages (restrict.csh) leave out rooms apart; with the brick that alone knew
+// them their matter was lost.
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 8) in;
 layout(rgba16f, binding = 0) uniform image3D M;
 layout(rgba16f, binding = 1) uniform image3D N;
@@ -21,6 +23,12 @@ void main() {
         ivec3 x = tex(b, q); vec4 a = texelFetch(A, x, 0); imageStore(V, x, mix(vec4(0), imageLoad(V, x), greaterThan(a, vec4(0))));
         if (a.w <= 0.) { imageStore(M, x, vec4(0)); imageStore(N, x, vec4(0)); }
         return;
+    }
+    if (WHAT == 3) {
+        int g = int(gl_WorkGroupID.x), b = list[OFS + g / 2], up = br[b].par; ivec3 r = ivec3(RAT[br[b].org.w] + .5), k = ivec3(gl_LocalInvocationID) + ivec3(0, 8 * (g & 1), 0); k *= r; if (k.y > 15) return;
+        vec4 m = vec4(0), n = vec4(0); for (int z = 0; z < r.z; z++) for (int y = 0; y < r.y; y++) for (int x = 0; x < r.x; x++) { ivec3 t = tex(b, k + ivec3(x, y, z)); m += imageLoad(M, t); n += imageLoad(N, t); }
+        ivec3 q = ivec3(floor(upf(b, vec3(k) + .5))), t = tex(up, q); float w = 1. / float(r.x * r.y * r.z); imageStore(M, t, m * w); imageStore(N, t, n * w);
+        if (any(notEqual(m, vec4(0))) || any(notEqual(n, vec4(0)))) { int o = blockOf(q); atomicOr(live[up].hold[o >> 5], 1u << (o & 31)); } return;
     }
     int bi = list[OFS + int(gl_WorkGroupID.x >> 3)]; ivec3 c = ivec3(gl_LocalInvocationID) + 8 * oct(int(gl_WorkGroupID.x & 7u)), t = tex(bi, c);
     if (WHAT == 0) {

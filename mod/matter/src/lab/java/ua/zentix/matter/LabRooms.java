@@ -27,6 +27,10 @@ final class LabRooms {
         if (only.contains("house")) bad |= house(out, set);
         if (only.contains("crater")) bad |= crater(out, set);
         if (only.contains("apart")) bad |= apart(out, set);
+        if (only.contains("born")) bad |= born(out, set);
+        if (only.contains("thin")) bad |= thin(out, set);
+        if (only.contains("street")) bad |= street(out, set);
+        if (only.contains("far")) { bad |= far(out, set, false); bad |= far(out, set, true); }
         if (bad) System.exit(1);
     }
 
@@ -100,6 +104,92 @@ final class LabRooms {
         double[] h = e.held(null); boolean fails = late > 60 || most > 1.01 || broken > 0 || lost(h, floats);
         System.out.printf(Locale.ROOT, "apart: %s; air at most %.0f m/s, half a second after the last blast %.0f, divergence %.1f 1/s, soot and fine dust held at most %.3f of what was given, at last %.3f, broken %d, %.0f s%n", fails ? "FAILS" : "holds", speed, late, div, most, (h[0] + h[1]) / floats, broken, (System.nanoTime() - t0) / 1e9);
         e.close(); return fails;
+    }
+
+    /** Smoke and dust hang among houses while the eye goes away and comes back, so bricks are made and given up all the time; their blocks are known {@code late} steps after they are asked for. */
+    private static boolean born(File out, Map<String, String> set) throws Exception {
+        LabWorld w = new LabWorld(-64, -64, 128, 128, -8, 32); w.late = (int) f(set, "late", 2);
+        for (int i = 0; i < 9; i++) { int x = -26 + 18 * (i % 3), z = -26 + 18 * (i / 3); w.box(x, 0, z, x + 11, 7, z + 10, 2); w.box(x + 1, 0, z + 1, x + 10, 6, z + 9, 0); w.box(x + 4, 0, z, x + 6, 2, z + 1, 0); w.box(x + 3, -3, z - 4, x + 7, 0, z - 2, 0); }
+        MatterLab lab = new MatterLab(w, (int) f(set, "bricks", 160), out); MatterEngine e = lab.engine; e.law.windX = (float) f(set, "windx", 1); e.law.windZ = .5f; e.law.angle = (float) f(set, "angle", .03); lab.upload(); Balance balance = new Balance(e); long t0 = System.nanoTime();
+        for (int k = 0; e.time() < f(set, "end", 4); k++) {
+            e.eye(-10, 5, -40); e.law.angle = (float) (k / (int) f(set, "beat", 25) % 2 == 0 ? .03 : .12);
+            e.step(.1f, k > 0 ? List.of() : List.of(new Release(6, 5, 6, Shape.ball(0, 0, 0, 16), new Amounts(1000, 1000, 200, 0, 0, 0, 0, 0, 0, 0, 0), 0, 7, Dust.GREY, false)));
+            if (k % (int) f(set, "tell", 10) == 9) balance.print(String.format(Locale.ROOT, "t %.2f (%.0f s) bricks %s tight %.1f", e.time(), (System.nanoTime() - t0) / 1e9, java.util.Arrays.toString(e.bricksByLevel()), e.tight()), (int) f(set, "most", 8));
+        }
+        double[] h = e.held(); boolean fails = Math.abs(h[0] - 1000) > 10 || Math.abs(h[1] - 1000) > 10;
+        System.out.printf(Locale.ROOT, "born: %s; soot %.1f, fine dust %.1f of 1000 m2, %.0f s%n", fails ? "FAILS" : "holds", h[0], h[1], (System.nanoTime() - t0) / 1e9);
+        balance.close(); e.close(); return fails;
+    }
+
+    /** Old smoke in the coarsest cells, millionths of a square metre in a cubic one: what is read of it against the sum of the cells themselves. */
+    private static boolean thin(File out, Map<String, String> set) throws Exception {
+        double least = 9, most = 0;
+        for (double[] of : new double[][] {{f(set, "soot", 20000), f(set, "size", 600)}, {1000, 400}}) {
+            MatterLab lab = new MatterLab(new LabWorld(-64, -64, 128, 128, -8, 32), (int) f(set, "bricks", 160), out); MatterEngine e = lab.engine; e.law.windX = 3.4f; e.law.windZ = -3; e.law.angle = .5f; e.eye(0, 10, 0); lab.upload();
+            for (int k = 0; e.time() < f(set, "end", 2); k++) {
+                e.step(.1f, k > 0 ? List.of() : List.of(new Release(6, (float) of[1] / 2, 6, Shape.ball(0, 0, 0, (float) of[1]), new Amounts(of[0], of[0], 0, 0, 0, 0, 0, 0, 0, 0, 0), 0, 7, Dust.GREY, false)));
+                if (k % 10 != 9) continue;
+                double[] h = e.held(); double read = e.totals[0] / h[0]; least = Math.min(least, read); most = Math.max(most, read);
+                System.out.printf(Locale.ROOT, "thin t %.1f bricks %s: soot %.0f of %.0f, read %.0f%n", e.time(), java.util.Arrays.toString(e.bricksByLevel()), h[0], of[0], e.totals[0]);
+            }
+            e.close();
+        }
+        boolean fails = !(least > .99 && most < 1.01);
+        System.out.printf(Locale.ROOT, "thin: %s; soot read %.3f to %.3f of what the cells hold%n", fails ? "FAILS" : "holds", least, most);
+        return fails;
+    }
+
+    /** A tower of nine storeys and four houses; charges against them, walls that break, then only fires that smoke before them, in too few bricks. What every pass makes and loses. */
+    private static boolean street(File out, Map<String, String> set) throws Exception {
+        LabWorld w = new LabWorld(-64, -64, 128, 128, -8, 40); w.late = (int) f(set, "late", 2); w.box(-16, 0, 6, 17, 36, 19, 2); for (int y = 0; y < 9; y++) for (int x = 0; x < 4; x++) w.box(-15 + 8 * x, 4 * y, 7, -8 + 8 * x, 4 * y + 3, 18, 0);
+        for (int y = 0; y < 9; y++) for (int x = 0; x < 8; x++) w.box(-14 + 4 * x, 4 * y + 1, 6, -12 + 4 * x, 4 * y + 3, 7, 0);
+        for (int i = 0; i < 4; i++) { int x = -30 + 16 * i; w.box(x, 0, -18, x + 11, 7, -8, 2); w.box(x + 1, 0, -17, x + 10, 6, -9, 0); w.box(x + 4, 0, -18, x + 6, 2, -17, 0); }
+        MatterLab lab = new MatterLab(w, (int) f(set, "bricks", 192), out); MatterEngine e = lab.engine; e.law.windX = (float) f(set, "windx", 3.4); e.law.windZ = (float) f(set, "windz", -3); e.law.angle = (float) f(set, "angle", .02); e.eye(-52, 16, -60); lab.upload();
+        double kg = f(set, "kg", 25), told = 0, given = 0, floats = 0; int charges = (int) f(set, "charges", 16), gap = (int) f(set, "gap", 5); Random r = new Random((long) f(set, "seed", 7)); long t0 = System.nanoTime(); Balance balance = new Balance(e);
+        Emitter blast = Emitter.steady(Amounts.heat(kg * 1.31e6).plus(Amounts.gas(kg * .7)).plus(Amounts.matter(kg * 57, kg * 60, kg * 40, 0)).plus(Amounts.outward(kg * 163)), 0, .1, Shape.ball(0, 0, 0, 1.5), Dust.GREY, .9, 3);
+        Emitter fire = Emitter.steady(Amounts.heat(6e6).plus(Amounts.matter(3000, 600, 0, 0)), .2, 60, Shape.ball(0, 1, 0, 1.5), Dust.GREY, .5, 1);
+        for (int k = 0; e.time() < f(set, "end", 20); k++) {
+            double t = e.time(); float dt = k < charges * gap + 20 ? .05f : .1f; List<Release> now = new ArrayList<>(); boolean broke = false;
+            for (int i = 0; i < charges; i++) {
+                double age = t - i * gap * .05; if (age < -1e-3) continue; boolean tower = i % 2 == 0; int x = tower ? -14 + i * 29 / charges : -26 + i / 2 % 4 * 16, y = tower ? 2 + i * 4 % 28 : 1, z = tower ? 5 : -19;
+                Release q = Release.of(blast, x + .5, y + .5, z, Math.max(age, 0), age + dt); if (q != null) now.add(q);
+                if (i % 4 < 2) { q = Release.of(fire, x + .5, tower ? 0 : 1, z, Math.max(age, 0), age + dt); if (q != null) now.add(q); }
+                if (k == i * gap + 1) { w.box(x - 2, y - 1, z, x + 3, y + 3, z + 4, 0); broke = true; }
+                if (k == i * gap + 6) { for (int n = 0; n < 60; n++) { int a = x - 7 + r.nextInt(15), b = r.nextInt(tower ? 34 : 7), c = z - 4 + r.nextInt(12); w.box(a, b, c, a + 1, b + 1, c + 1, 0); w.box(a, 0, c - 6, a + 1, 1, c - 5, 2); } broke = true; }
+            }
+            if (broke) { w.changed(1); lab.upload(); }
+            for (Release q : now) { given += q.amounts().soot(); floats += q.amounts().fine(); }
+            e.step(dt, now);
+            if (e.time() >= told + f(set, "tell", 2) - 1e-3) { told = e.time(); balance.print(String.format(Locale.ROOT, "t %.2f (%.0f s) given %.0f/%.0f speed %.0f div %.1f bricks %s tight %.1f", told, (System.nanoTime() - t0) / 1e9, given, floats, e.topSpeed, e.worstDivergence, java.util.Arrays.toString(e.bricksByLevel()), e.tight()), (int) f(set, "most", 8)); }
+        }
+        double held = e.held()[0]; boolean fails = held > 1.001 * given || e.broken > 0;
+        System.out.printf(Locale.ROOT, "street: %s; soot held %.0f of %.0f m2, broken %d%n", fails ? "FAILS" : "holds", held, given, e.broken); balance.close(); e.close(); return fails;
+    }
+
+    /**
+     * Houses on uneven ground, old smoke that lies over them, some in their rooms, and a fire by the eye, which goes 3 km away, half way back and home, so the fine levels are dropped and made again; {@code guess}: meanwhile the place is not loaded and new bricks take flat ground of that height for it. Their blocks are known {@code late} steps after
+     * they are asked for ({@code shut}: smoke only in rooms without a door, and no fire, so that no coarse brick knows of it): a parent and the brick made of it may say otherwise how much air there is. Held against given at every step.
+     */
+    private static boolean far(File out, Map<String, String> set, boolean shut) throws Exception {
+        LabWorld w = new LabWorld(-128, -128, 256, 256, -8, 40); w.late = shut ? 0 : (int) f(set, "late", 3); Random r = new Random((long) f(set, "seed", 5));
+        for (int z = -128; z < 128; z += 4) for (int x = -128; x < 128; x += 4) w.box(x, 0, z, x + 4, (int) (3 + 3 * Math.sin(x * .05) * Math.cos(z * .07) + r.nextInt(2)), z + 4, 1);
+        for (int i = 0; i < 9; i++) { int x = -40 + 30 * (i % 3), z = -40 + 30 * (i / 3), y = (int) w.height(x + 5, z + 5); w.box(x, 0, z, x + 11, y + 7, z + 10, 2); w.box(x + 1, y, z + 1, x + 10, y + 6, z + 9, 0); if (!shut) w.box(x + 4, y, z, x + 6, y + 2, z + 1, 0); }
+        MatterLab lab = new MatterLab(w, (int) f(set, "bricks", 128), out); MatterEngine e = lab.engine; e.law.windX = 3.4f; e.law.windZ = -2; e.law.angle = (float) f(set, "angle", .02); lab.upload(); long t0 = System.nanoTime();
+        double given = 0, floats = 0, most = 0, worst = 0, before = 0; Balance balance = set.containsKey("balance") ? new Balance(e) : null; int[] ends = {(int) f(set, "near", 8), (int) f(set, "away", 9), (int) f(set, "half", 5), (int) f(set, "back", 5)}; for (int i = 1; i < 4; i++) ends[i] += ends[i - 1]; float[] eyes = {-30, -3000, -(float) f(set, "eye", 400), -30}; String[] where = {"near", "away", "half way", "back"};
+        Emitter fire = Emitter.steady(Amounts.heat(6e6).plus(Amounts.matter(3000, 600, 0, 0)), 0, 60, Shape.ball(0, 1, 0, 1.5), Dust.GREY, .5, 1);
+        // dust the wave of a blast lifts, m2 from each m2
+        if (!shut) e.wave(new ua.zentix.matter.source.Front(new double[]{1, 60}, new double[]{0, .3}, new double[]{.1, .1}, new double[]{6, 6}, List.of(Dust.EARTH), new double[][]{{f(set, "lift", .3), f(set, "lift", .3)}}, new double[][]{{0, 0}}, new double[][]{{0, 0}}, new double[2], 1), 0, 0, 0, 5);
+        for (int k = 0, at = 0; k < ends[3]; k++) {
+            if (k == ends[0] && set.containsKey("guess")) w.leave((int) f(set, "guess", 0)); if (k == ends[2]) w.arrive(); while (k >= ends[at]) at++;
+            e.eye(eyes[at], 20, -30); List<Release> now = new ArrayList<>(); double t = e.time(); float dt = .1f; if (k == 0 && !shut) now.add(new Release(0, 8, 0, Shape.ball(0, 0, 0, 40), new Amounts(20000, 20000, 0, 0, 0, 0, 0, 0, 0, 0, 0), 0, 7, Dust.GREY, false));
+            if (k == w.late + 2) for (int i = 0; i < 9; i++) { float x = -34.5f + 30 * (i % 3), z = -35 + 30 * (i / 3); now.add(new Release(x, w.height(x, z) - 4, z, Shape.ball(0, 0, 0, 1.5), new Amounts(300, 300, 0, 0, 0, 0, 0, 0, 0, 0, 0), 0, 8 + i, Dust.GREY, false)); } if (!shut) now.add(Release.of(fire, eyes[at] + 40, 8, 8, t, t + dt));
+            for (Release q : now) { given += q.amounts().soot(); floats += q.amounts().fine(); }
+            e.step(dt, now); double[] h = e.held(); double dust = k < ends[0] - 1 ? h[1] : floats + e.raised, off = given == 0 ? 0 : Math.max(h[0] / given, h[1] / dust) - 1, low = given == 0 ? 0 : Math.min(h[0] / given, h[1] / dust) - 1; most = Math.max(most, off); worst = Math.min(worst, low);
+            if (Math.abs(h[0] / given - 1 - before) > .001 || k + 1 == ends[at]) System.out.printf(Locale.ROOT, "far step %d t %.2f (%.0f s) eye %s bricks %s: soot %.0f of %.0f, fine dust %.0f of %.0f, %.0f of it raised%n", k, e.time(), (System.nanoTime() - t0) / 1e9, where[at], java.util.Arrays.toString(e.bricksByLevel()), h[0], given, h[1], dust, e.raised);
+            if (balance != null) { if (Math.abs(h[0] / given - 1 - before) > .001) balance.print("step " + k, 6); else { balance.passes.clear(); balance.places.clear(); } } before = h[0] / given - 1;
+        }
+        boolean fails = most > .01 || worst < -.01; System.out.printf(Locale.ROOT, "far%s: %s; soot and fine dust held %+.2f to %+.2f %% off what was given, %.0f s%n", shut ? ", shut rooms" : "", fails ? "FAILS" : "holds", 100 * worst, 100 * most, (System.nanoTime() - t0) / 1e9);
+        if (balance != null) balance.close(); e.close(); return fails;
     }
 
     /** Soot and fine dust, m², stay in the air; coarse dust lies down on the floor meanwhile. */

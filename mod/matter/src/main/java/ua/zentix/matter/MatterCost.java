@@ -43,6 +43,9 @@ final class MatterCost {
     /** What stalled the card, for the log. */
     String why() { return "a frame took " + Math.round(watch.cause()) + " ms on the graphics card (" + watch.renderer() + "), near the driver's 2 s reset"; }
 
+    /** Checks: frames of the pass the card has not finished. */
+    int queued() { int n = 0; for (int i = 0; i < RING; i++) if (waiting[i] && GL15.glGetQueryObjecti(queries[2 * i + 1], GL15.GL_QUERY_RESULT_AVAILABLE) == 0) n++; return n; }
+
     private void read() {
         for (int i = 0; i < RING; i++) {
             if (!waiting[i] || GL15.glGetQueryObjecti(queries[2 * i + 1], GL15.GL_QUERY_RESULT_AVAILABLE) == 0) continue;
