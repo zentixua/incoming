@@ -174,7 +174,7 @@ final class Crafts {
             for (int i = 0; i < h.blast.size; i++) all.add(BlockPos.of(h.blast.place[i]));
             // chunks closed to the explosion: the craft's own, and those it is over
             List<BlockPos> blocks = new ArrayList<>(all);
-            blocks.removeIf(p -> w.shut().contains(ChunkPos.asLong(p)) || w.shut().contains(ChunkPos.asLong(BlockPos.containing(Craft.toWorld(level, Vec3.atCenterOf(p))))));
+            blocks.removeIf(p -> level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null || w.shut().contains(ChunkPos.asLong(p)) || w.shut().contains(ChunkPos.asLong(BlockPos.containing(Craft.toWorld(level, Vec3.atCenterOf(p))))));
             if (blocks.isEmpty()) continue;
             w.author().spare(level, blocks);
             BlockWriter.of(level, w.cause()).explodedOn(h.id, h.window, blocks, w.x());

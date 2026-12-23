@@ -1,5 +1,9 @@
 package ua.zentix.lab;
 
+import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Stuff;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -593,6 +597,13 @@ public final class BlastGameTests {
         fill(level, green.offset(-4, 0, -4), green.offset(4, 3, 4), Blocks.GLASS);
         fill(level, green.offset(-3, 0, -3), green.offset(3, 3, 3), Blocks.AIR);
         fill(level, green.offset(-4, 4, -4), green.offset(4, 4, 4), Blocks.STONE_BRICKS);
+        // two storeys, each on glass alone
+        BlockPos tower = o.offset(0, 0, -34);
+        for (int k = 0; k < 2; k++) {
+            fill(level, tower.offset(-3, 4 * k, -3), tower.offset(3, 4 * k + 2, 3), Blocks.GLASS);
+            fill(level, tower.offset(-2, 4 * k, -2), tower.offset(2, 4 * k + 2, 2), Blocks.AIR);
+            fill(level, tower.offset(-3, 4 * k + 3, -3), tower.offset(3, 4 * k + 3, 3), Blocks.STONE_BRICKS);
+        }
         BlockPos kept = o.offset(-28, 0, 0);
         claim = new AABB(kept).inflate(6, 20, 6);
         long[] when = new long[2];
@@ -610,9 +621,11 @@ public final class BlastGameTests {
             }
             int roof = count(level, green.offset(-4, 4, -4), green.offset(4, 4, 4), Blocks.STONE_BRICKS), glass = count(level, green.offset(-4, 0, -4), green.offset(4, 3, 4), Blocks.GLASS);
             told.append("greenhouse: ").append(glass).append(" glass, ").append(roof).append(" of 81 of the roof up; ");
+            int floors = count(level, tower.offset(-3, 3, -3), tower.offset(3, 3, 3), Blocks.STONE_BRICKS) + count(level, tower.offset(-3, 7, -3), tower.offset(3, 7, 3), Blocks.STONE_BRICKS);
+            told.append("tower: ").append(floors).append(" of 98 of its floors up; ");
             claim = null;
             System.out.println("LAB glass, 100 kg: " + told);
-            test.assertTrue(glass < 60 && roof == 0, "a roof hangs without its glass: " + told);
+            test.assertTrue(glass < 60 && roof == 0 && floors == 0, "a roof hangs without its glass: " + told);
             test.assertTrue(left[2] == 30, "claimed glass went: " + told);
             test.assertTrue(left[3] < 10 && left[4] < 30, "windows stand: " + told);
         });
@@ -661,6 +674,71 @@ public final class BlastGameTests {
             test.assertTrue(went[0] == 1, "still counted");
             test.assertTrue(sheep.getHealth() == sheep.getMaxHealth() && pulses.isEmpty(), "it came out: " + sheep.getHealth() + ", " + pulses.size());
             test.assertTrue(!miner.isAlive(), "the cave under it is untouched: " + miner.getHealth());
+        });
+    }
+
+    /** Free glass goes up to one distance, near and far wave alike, and that grows with the charge. */
+    @GameTest(template = "pad", batch = "panes", timeoutTicks = 20000)
+    public static void glassGoesWithoutAGap(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        on = false;
+        double[] kg = {3, 6.4, 50}, least = {12, 16, 44};
+        BlockPos[] o = new BlockPos[3];
+        for (int k = 0; k < 3; k++) {
+            o[k] = floor(test, 33 + k, 64, Blocks.GRASS_BLOCK);
+            for (int d = 4; d <= 80; d += 2) {
+                // round about, so that none stands in the lee of another
+                double turn = d * 2.4;
+                BlockPos p = o[k].offset((int) Math.round(d * Math.cos(turn)), 0, (int) Math.round(d * Math.sin(turn)));
+                level.setBlock(p.below(), Blocks.GRASS_BLOCK.defaultBlockState(), Block.UPDATE_CLIENTS);
+                level.setBlock(p, Blocks.GLASS.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+            int n = k;
+            when(test, o[k], () -> Detonation.of(Vec3.atBottomCenterOf(o[n]), kg[n], cause()).go(level));
+        }
+        int[] waited = new int[1];
+        test.succeedWhen(() -> {
+            test.assertTrue(waited[0]++ > 600, "still going");
+            StringBuilder told = new StringBuilder();
+            for (int k = 0; k < 3; k++) {
+                int first = 999, last = 0;
+                for (int d = 4; d <= 80; d += 2) {
+                    double turn = d * 2.4;
+                    if (level.getBlockState(o[k].offset((int) Math.round(d * Math.cos(turn)), 0, (int) Math.round(d * Math.sin(turn)))).is(Blocks.GLASS)) first = Math.min(first, d);
+                    else last = d;
+                }
+                told.append(kg[k]).append(" kg: all to ").append(first - 2).append(", some to ").append(last).append("; ");
+                test.assertTrue(first - 2 >= least[k] && last < 2.2 * first, "glass goes unevenly: " + told);
+            }
+            System.out.println("LAB panes: " + told);
+        });
+    }
+
+    /** A wall that held a charge is cracked, and the same charge again brings it down. */
+    @GameTest(template = "pad", batch = "cracks", timeoutTicks = 20000)
+    public static void crackedWallFallsTheNextTime(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        on = false;
+        BlockPos o = floor(test, 32, 24, Blocks.OBSIDIAN);
+        BlockPos a = o.offset(-6, 0, 8), b = o.offset(6, 5, 8);
+        fill(level, a, b, Blocks.STONE_BRICKS);
+        int[] left = new int[8], gone = new int[1];
+        Runnable[] go = new Runnable[1];
+        double[] most = new double[1];
+        go[0] = () -> Detonation.of(Vec3.atBottomCenterOf(o), 9, cause()).go(level, x -> {}, () -> {
+            left[gone[0]++] = count(level, a, b, Blocks.STONE_BRICKS);
+            if (gone[0] == 1) {
+                Cells c = Destruction.cracked(level, BoundingBox.fromCorners(a, b), (x, y, z) -> Stuff.AIR);
+                for (BlockPos p : BlockPos.betweenClosed(a, b)) most[0] = Math.max(most[0], c.strain(p.getX(), p.getY(), p.getZ()));
+            }
+            if (gone[0] < left.length) go[0].run();
+        });
+        when(test, o, () -> go[0].run());
+        test.succeedWhen(() -> {
+            test.assertTrue(gone[0] == left.length, "still going");
+            System.out.println("LAB cracks: bent " + most[0] + ", of 78 left after each " + Arrays.toString(left));
+            test.assertTrue(most[0] >= .2, "no cracks: " + most[0]);
+            test.assertTrue(left[0] == 78 && left[7] < 78, "cracks do not add up: " + Arrays.toString(left));
         });
     }
 
