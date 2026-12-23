@@ -1,6 +1,7 @@
 package ua.zentix.destruction.run;
 
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.ArrayList;
@@ -62,6 +63,8 @@ public final class Collapse {
     private final Long2ObjectOpenHashMap<Stuff> pending = new Long2ObjectOpenHashMap<>();
     private final IntArrayList px = new IntArrayList(), py = new IntArrayList(), pz = new IntArrayList();
     private final IntArrayList rubble = new IntArrayList();
+    /** At rest since the last {@link #taken}: they stay so till then, or the lists would tell a rest and a new fall in one breath. */
+    private final IntOpenHashSet fresh = new IntOpenHashSet();
     /** Where each lying block is, by number. */
     private int[] liesX = new int[256], liesY = new int[256], liesZ = new int[256];
     private Frame frame;
@@ -263,6 +266,7 @@ public final class Collapse {
     public void taken() {
         left.clear();
         rests.clear();
+        fresh.clear();
         crumbs.clear();
         dust.clear();
         born.clear();
@@ -426,7 +430,7 @@ public final class Collapse {
     private void slip() {
         for (int i = rubble.size() - 1; i >= 0; i--) {
             int b = rubble.getInt(i), x = liesX[b], y = liesY[b], z = liesZ[b];
-            if (at(x, y - 1, z).solid()) continue;
+            if (fresh.contains(b) || at(x, y - 1, z).solid()) continue;
             leave(x, y, z, stuff[b]);
             piece(0, new int[]{b}, new int[1], new int[1], new int[1], new int[]{0}, 1, new Vector3f(x - x0 + .5f, y - y0 + .5f, z - z0 + .5f), 0, 0, 0, new Quaternionf(),
                     new Vector3f(), new Vector3f());
@@ -612,6 +616,7 @@ public final class Collapse {
             liesY[b] = y;
             liesZ[b] = z;
             rubble.add(b);
+            fresh.add(b);
             solids.changed(x - x0, y - y0, z - z0);
             if (frame != null) carry(x, y, z, stuff[b].hold().weight());
             rests.add(new Rest(b, x, y, z, c[k].x, c[k].y, c[k].z, new Quaternionf(p.turn)));
