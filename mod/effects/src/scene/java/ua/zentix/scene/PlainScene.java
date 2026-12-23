@@ -35,6 +35,7 @@ final class PlainScene implements Surroundings, Scene.Host {
         return new Wind(w.x() * w.speed(), w.z() * w.speed());
     }
     @Override public void lights(Lamps to) { Scene.lights(to); }
+    @Override public ua.zentix.matter.source.Dust kind(net.minecraft.world.level.block.state.BlockState block) { return Scene.ground(block); }
     @Override public Sky sky(Matter.Frame f) {
         float a = f.level().getSunAngle(f.partial()); Vector3f sun = new Vector3f(-Mth.sin(a), Mth.cos(a), 0); double up = Math.max(sun.y, .03);
         float[] beam = new float[3], sky = new float[3], share = {.17f, .20f, .27f}, thick = {.09f, .13f, .24f}, c = RenderSystem.getShaderFogColor();

@@ -85,7 +85,7 @@ public final class BlastClient {
         Material of = BlockFacts.of(under).material();
         Vec3 from = wet ? at.add(0, -s.high(), 0) : at;
         boolean liquid = !under.getFluidState().isEmpty();
-        MatterSource source = wet ? WaterBlast.of(s, seed) : LandBlast.of(s, liquid ? Dust.WATER : Scene.dust(under), of == Material.SOIL || under.is(BlockTags.SNOW), under.is(Blocks.GRASS_BLOCK), seed);
+        MatterSource source = wet ? WaterBlast.of(s, seed) : LandBlast.of(s, liquid ? Dust.WATER : Scene.dust(under), of == Material.SOIL || under.is(BlockTags.SNOW), under.is(Blocks.GRASS_BLOCK), Scene.grounds(), seed);
         Matter.Event cloud = Scene.add(source, from, wet ? from.y : at.y - s.high(), age, seed).sudden();
         double shines = wet ? s.kg() * Water.vents(s.kg(), -s.high()) : s.kg();
         if (shines > .1) {

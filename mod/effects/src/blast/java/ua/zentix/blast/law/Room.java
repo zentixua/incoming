@@ -221,7 +221,8 @@ public final class Room {
                 if (covered(x(w), y(w), z(w))) enter(w);
                 else for (int s = 0, once = 1; s < 6; s++) {
                     int c = in.get(step(w, s));
-                    if (c < 0) continue;
+                    // a cell of this turn is looked round below
+                    if (c < 0 || c >= was) continue;
                     next[6 * c + (s ^ 1)] = OPEN;
                     if (once-- > 0) leaks.add(c);
                 }

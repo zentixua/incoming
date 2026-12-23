@@ -9,6 +9,7 @@ import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
@@ -42,6 +43,11 @@ public final class Scene {
 
         /** The engine's clock, s ({@link ua.zentix.matter.Surroundings#now}). */
         double now();
+
+        /** The kinds of ground it tells the engine of ({@link ua.zentix.matter.blocks.Land#kind}), by how their dust lies; what gives none is left out. */
+        default Map<Dust, Lies> grounds() {
+            return GROUNDS;
+        }
     }
 
     public static void host(Host with) {
@@ -91,7 +97,22 @@ public final class Scene {
         return m == Material.SOIL ? Dust.EARTH : m == Material.BOARDS || m == Material.LOG || m == Material.DOOR || m == Material.GOODS ? WOOD : m == Material.BRICK ? BRICK : Dust.GREY;
     }
 
-    private static final Dust WOOD = Dust.of("wood", .66, .57, .45), BRICK = Dust.of("brick", .74, .62, .55);
+    private static final Dust WOOD = Dust.of("wood", .66, .57, .45), BRICK = Dust.of("brick", .74, .62, .55), TURF = Dust.of("turf", .60, .53, .45);
+
+    /** How the dust of open ground lies: loose, under a turf, or a little of it settled on what is hard, such as paving and roofs. */
+    public enum Lies { LOOSE, SAND, SNOW, TURF, SETTLED }
+
+    private static final Map<Dust, Lies> GROUNDS = Map.of(Dust.EARTH, Lies.LOOSE, Dust.SAND, Lies.SAND, Dust.SNOW, Lies.SNOW, TURF, Lies.TURF, Dust.GREY, Lies.SETTLED, WOOD, Lies.SETTLED, BRICK, Lies.SETTLED);
+
+    public static Map<Dust, Lies> grounds() {
+        return host().grounds();
+    }
+
+    /** The kind of ground a block is where no mod has kinds of its own. */
+    static Dust ground(BlockState block) {
+        if (!block.getFluidState().isEmpty()) return Dust.WATER;
+        return block.is(Blocks.GRASS_BLOCK) || block.is(Blocks.PODZOL) || block.is(Blocks.MYCELIUM) || block.is(BlockTags.LEAVES) ? TURF : dust(block);
+    }
 
     /**
      * A solid that moves through the air, such as a falling piece of a wall: smoke goes round it. Plain boxes; the biggest and nearest count.
