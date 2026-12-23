@@ -181,6 +181,7 @@ public final class MatterEngine {
 
     /** The eye chooses the finest level kept at a distance; it never changes the flow otherwise. */
     public void eye(float x, float y, float z) { eyeX = x; eyeY = y; eyeZ = z; waves.frame(); }
+    void eyeAt(float[] to) { to[0] = eyeX; to[1] = eyeY; to[2] = eyeZ; }
 
     /** How much coarser than {@link Law#angle} everything is kept, so that the bricks suffice; finer while a few clouds leave most of them unused. */
     float tight = 1;
