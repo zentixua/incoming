@@ -315,6 +315,10 @@ public final class Collapse {
         p.spin.set(spin);
         p.speedWas.set(speed);
         p.spinWas.set(spin);
+        p.bornAt.set(p.at);
+        p.bornTurn.set(p.turn);
+        p.bornSpeed.set(speed);
+        p.bornSpin.set(spin);
         solids.add(p);
         pieces.add(p);
         born.add(p);

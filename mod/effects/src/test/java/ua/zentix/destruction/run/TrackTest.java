@@ -1,0 +1,130 @@
+package ua.zentix.destruction.run;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Random;
+import java.util.Set;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import ua.zentix.destruction.law.Buildings;
+import ua.zentix.destruction.law.Town;
+
+class TrackTest {
+    @BeforeAll
+    static void physics() {
+        Collapse.load(Path.of(System.getProperty("jolt")));
+    }
+
+    static Collapse flats() {
+        Collapse c = new Collapse(Buildings.flats(), 5, 3, -7, 48, 3000, 1);
+        c.open();
+        for (int x = 0; x < 12; x++) for (int y = 0; y < 8; y++) for (int z = 0; z < 12; z++) c.remove(x, y, z, 0, 1, -4, false);
+        c.close();
+        return c;
+    }
+
+    @Test
+    void playersSeeWhatTheServerDoes() {
+        Collapse c = flats();
+        Track t = new Track(c, b -> c.stuff[b].name().hashCode() & 0xFFFF);
+        Shown s = new Shown(5, 3, -7), late = null;
+        Set<Long> there = new HashSet<>(), here = new HashSet<>();
+        long all = 0;
+        int most = 0, ticks = 0;
+        double worst = 0, sum = 0;
+        long n = 0;
+        int[] second = new int[200];
+        for (; c.active() && ticks < 1200; ticks++) {
+            for (int i = 0; i < 3; i++) c.step();
+            byte[] w = t.tick(.05f);
+            for (int b : c.left) there.remove(Town.key(c.cellX(b), c.cellY(b), c.cellZ(b)));
+            for (Collapse.Rest r : c.rests) there.add(Town.key(r.x(), r.y(), r.z()));
+            c.taken();
+            s.go(.05f);
+            s.read(w);
+            if (late != null) {
+                late.go(.05f);
+                late.read(w);
+            }
+            if (ticks == 60) {
+                late = new Shown(5, 3, -7);
+                late.read(t.whole());
+                assertEquals(s.parts.keySet(), late.parts.keySet());
+            }
+            for (int b : s.left) here.remove(Town.key(s.liesX[b], s.liesY[b], s.liesZ[b]));
+            for (Shown.Lies l : s.lies) here.add(Town.key(l.x(), l.y(), l.z()));
+            s.left.clear();
+            s.lies.clear();
+            all += w.length;
+            most = Math.max(most, w.length);
+            second[ticks / 20] += w.length;
+            assertEquals(c.pieces.size(), s.parts.size());
+            for (Piece p : c.pieces) {
+                Shown.Part q = s.parts.get(p.id);
+                assertTrue(Arrays.equals(p.block, q.block) && Arrays.equals(p.lx, q.lx));
+                double off = q.flight.at.distance(p.at);
+                worst = Math.max(worst, off);
+                sum += off;
+                n++;
+            }
+        }
+        System.out.printf("%d ticks, %d blocks: %d KB in all, busiest second %d KB, busiest tick %d KB; error %.2f on average, %.2f at worst%n", ticks, c.count, all / 1024, Arrays.stream(second).max().getAsInt() / 1024,
+                most / 1024, sum / n, worst);
+        assertEquals(there, here);
+        assertTrue(worst < .3);
+        c.free();
+    }
+
+    @Test
+    void numbersComeBack() {
+        Random r = new Random(3);
+        Wire w = new Wire();
+        Quaternionf[] q = new Quaternionf[50];
+        for (int i = 0; i < 50; i++) {
+            q[i] = new Quaternionf(r.nextFloat() - .5f, r.nextFloat() - .5f, r.nextFloat() - .5f, r.nextFloat() - .5f).normalize();
+            w.turn(q[i]);
+            w.signed(i * i * (i % 2 == 0 ? 1 : -1));
+            w.bits(i & 7, 3);
+            w.flush();
+            w.speed(new Vector3f(i - 25, .1f * i, 0));
+        }
+        Wire v = new Wire(w.done());
+        for (int i = 0; i < 50; i++) {
+            Quaternionf t = new Quaternionf();
+            v.turn(t, true);
+            assertEquals(1, Math.abs(t.dot(q[i])), 1e-4);
+            assertEquals(i * i * (i % 2 == 0 ? 1 : -1), v.signed());
+            assertEquals(i & 7, v.bits(3));
+            v.align();
+            Vector3f s = new Vector3f();
+            v.speed(s, true);
+            assertEquals(i - 25, s.x, .4);
+        }
+    }
+
+    @Test
+    void aBrokenPacketIsRefused() {
+        Collapse c = flats();
+        c.step();
+        byte[] w = new Track(c, b -> 1).tick(.05f);
+        c.free();
+        assertThrows(IllegalStateException.class, () -> new Shown(5, 3, -7).read(Arrays.copyOf(w, w.length / 2)));
+        Random r = new Random(1);
+        for (int i = 0; i < 300; i++) {
+            byte[] bad = w.clone();
+            for (int k = 0; k < 3; k++) bad[r.nextInt(Math.min(400, bad.length))] = (byte) r.nextInt();
+            try {
+                new Shown(5, 3, -7).read(bad);
+            } catch (IllegalStateException fine) {
+                // refused, not a crash of another kind
+            }
+        }
+    }
+}

@@ -21,6 +21,8 @@ public final class Piece {
     public final Quaternionf turn = new Quaternionf();
 
     final float born;
+    final Vector3f bornAt = new Vector3f(), bornSpeed = new Vector3f(), bornSpin = new Vector3f();
+    final Quaternionf bornTurn = new Quaternionf();
     final Vector3f speedWas = new Vector3f(), spinWas = new Vector3f();
     int body, still;
 
