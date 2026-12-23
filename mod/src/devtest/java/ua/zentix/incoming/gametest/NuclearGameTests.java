@@ -570,7 +570,8 @@ public final class NuclearGameTests {
         Detonation d = detonation(h, CENTER, Yield.optimalBurstHeight(15) * 0.3, 15, 0.3f);
         scarAll(h, d, new ColumnScar.Budget(false));
         for (int dz = 2; dz <= 8; dz++) {
-            for (int y = 5; y < height; y++) {
+            // under that lies the heap of what fell, of the same blocks
+            for (int y = HEAP; y < height; y++) {
                 BlockState st = h.getBlockState(c.offset(-1, y, dz));
                 if (!st.isAir()) h.fail("a blank wall on the border of the chunks stands: " + st + " on " + y + " block, " + c.offset(-1, y, dz).toShortString());
             }
