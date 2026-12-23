@@ -15,7 +15,7 @@ import ua.zentix.destruction.api.Destruction;
 record KnockedOut(int floors, BlockPos from, BlockPos to, Vec3 blow, Vec3 eye, Vec3 target, double lasts) implements LabScene {
     static final KnockedOut CORNER = new KnockedOut(9, new BlockPos(0, 0, 4), new BlockPos(11, 6, 12), new Vec3(5, 2, 14), new Vec3(48, 20, 60), new Vec3(14, 12, 6), 12);
     static final KnockedOut CUT = new KnockedOut(9, BlockPos.ZERO, new BlockPos(32, 3, 12), new Vec3(16, 0, 6), new Vec3(48, 22, 60), new Vec3(16, 12, 6), 12);
-    static final KnockedOut COTTAGE = new KnockedOut(0, BlockPos.ZERO, new BlockPos(8, 2, 1), new Vec3(4, 1, -2), new Vec3(-7, 6, -13), new Vec3(4, 3, 3), 8);
+    static final KnockedOut COTTAGE = new KnockedOut(0, BlockPos.ZERO, new BlockPos(8, 2, 4), new Vec3(4, 1, -2), new Vec3(-7, 6, -13), new Vec3(4, 3, 3), 8);
 
     @Override
     public void build(ServerLevel level, BlockPos at) {
