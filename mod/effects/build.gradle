@@ -137,13 +137,13 @@ neoForge {
         }
     }
 }
-// a new world each time, as in mod/build.gradle
 // -PmcModsDir=<folder>, as in mod/build.gradle: GameTests with Sable's craft; without it they pass over them
 tasks.register('partsTestMods', Sync) {
     if (project.findProperty('mcModsDir')) from(rootProject.file(project.findProperty('mcModsDir'))) { include 'sable-neoforge-*.jar' }
     into 'run/gametest/mods'
 }
 tasks.matching { it.name == 'runPartsTest' }.configureEach { dependsOn 'partsTestMods' }
+// a new world each time, as in mod/build.gradle
 tasks.matching { it.name == 'runPartsTest' }.configureEach { doFirst { project.delete(project.file('run/gametest/world')) } }
 
 // Pictures of the fire (CC0, tools/bake_fx) and the recordings of explosions (assets/incoming/sounds/credits.txt) have one home; they move here

@@ -625,7 +625,7 @@ public final class BlastGameTests {
         int[] went = new int[1];
         when(test, o, () -> {
             pulses.clear();
-            Detonation.of(Vec3.atBottomCenterOf(o), 64, cause()).on(Direction.DOWN, 5).go(level, a -> went[0]++);
+            Detonation.of(Vec3.atBottomCenterOf(o), 64, cause()).on(Direction.DOWN, 5).flying(new Vec3(0, -1, 0), List.of(o.below(), o.below(2), o.below(3), o.below(4), o.below(5))).go(level, a -> went[0]++);
         });
         test.succeedWhen(() -> {
             test.assertTrue(went[0] == 1, "still counted");
@@ -660,13 +660,13 @@ public final class BlastGameTests {
             return;
         }
         on = false;
-        BlockPos o = floor(test, 30, 24, Blocks.OBSIDIAN), open = o.offset(4, 1, -2), shut = o.offset(-9, 1, -2);
+        BlockPos o = floor(test, 30, 24, Blocks.OBSIDIAN), open = o.offset(4, 1, -2), shut = o.offset(-9, 1, -2), struck = o.offset(18, 1, -2);
         fill(level, o.offset(-3, 0, -8), o.offset(-3, 9, 8), Blocks.OBSIDIAN);
         List<SubLevelAccess> crafts = new ArrayList<>();
         Vec3[] stood = new Vec3[2];
         int[] had = new int[1];
         when(test, o, () -> {
-            for (BlockPos c : List.of(open, shut)) {
+            for (BlockPos c : List.of(open, shut, struck)) {
                 fill(level, c, c.offset(4, 4, 4), Blocks.OAK_PLANKS);
                 fill(level, c.offset(1, 1, 1), c.offset(3, 3, 3), Blocks.AIR);
                 var server = level.getServer();
@@ -677,18 +677,22 @@ public final class BlastGameTests {
         int[] waited = new int[1];
         test.succeedWhen(() -> {
             if (crafts.isEmpty()) {
-                for (BlockPos c : List.of(open, shut)) crafts.addAll(Craft.near(level, Vec3.atCenterOf(c.offset(2, 2, 2)), 1));
-                if (crafts.size() < 2) crafts.clear();
+                for (BlockPos c : List.of(open, struck, shut)) crafts.addAll(Craft.near(level, Vec3.atCenterOf(c.offset(2, 2, 2)), 1));
+                if (crafts.size() < 3) crafts.clear();
                 test.assertTrue(!crafts.isEmpty(), "no craft yet");
                 had[0] = planks(level, crafts.getFirst());
                 for (int i = 0; i < 2; i++) stood[i] = Craft.center(crafts.get(i));
                 Detonation.of(Vec3.atBottomCenterOf(o).add(0, 1, 0), 40, cause()).go(level);
+                // a small one goes off in the middle of the third
+                Detonation.of(new Vec3(struck.getX(), struck.getY() + 2.5, struck.getZ() + 2.5), 3, cause()).on(Direction.EAST, 2).go(level);
             }
             test.assertTrue(waited[0]++ > 40, "still going");
             int left = planks(level, crafts.getFirst()), safe = planks(level, crafts.getLast());
             double moved = Craft.center(crafts.getFirst()).x - stood[0].x;
             if (waited[0] % 100 == 41) System.out.println("LAB craft: " + left + " of " + had[0] + " planks left, moved " + moved + " m; behind the wall " + safe);
             test.assertTrue(had[0] == 98 && safe == 98, "had " + had[0] + ", behind the wall " + safe);
+            int in = planks(level, crafts.get(1));
+            test.assertTrue(in < 60, "it did not go off in the craft: " + in);
             test.assertTrue(left < 98, "the craft is whole");
             test.assertTrue(left == 0 || moved > .2, "it was not pushed: " + moved);
         });

@@ -139,6 +139,8 @@ public final class Blast {
                     if (!cut.contains(Room.key(bx, by, bz))) break;
                     used += STEP * s.thickness() / cuts[s.cut().ordinal()];
                 } else if (used > 0) {
+                    // a slope beside it is no hollow
+                    if (!Room.roofed(cells, bx, by, bz)) break;
                     least = used;
                     ex = bx + .5;
                     ey = by + .5;

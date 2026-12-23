@@ -307,7 +307,7 @@ public final class Blasts {
                 return;
             }
         }
-        Crafts crafts = Crafts.round(level, at, w.kg, Vec3.ZERO, w.crater());
+        Crafts crafts = Crafts.round(level, at, w.kg, List.of(), w.crater());
         if (w.kg > BIG || crafts != null) {
             beside(level, w, at, w.kg, null, crafts, g);
             return;
@@ -416,19 +416,26 @@ public final class Blasts {
                 BlockWindow pierced = holes.isEmpty() ? left : BlockWindow.without(left, holes);
                 Shown.Seen seen = seen(pierced, (a, b, c) -> now.computeIfAbsent(pierced.at(a, b, c), Matter::of), at, w.kg);
                 CompletableFuture<Blast> answer = new CompletableFuture<>();
-                Crafts crafts = Crafts.round(level, at, w.kg, way, w.crater());
+                Crafts crafts = Crafts.round(level, at, w.kg, d.pierced(), w.crater());
                 all.add(new Counted(w, left, seen, crafts, answer));
                 laws.add(() -> WorkBudget.background(() -> {
-                    Cells cells = cells(pierced);
                     Direction into = d.into();
+                    Cells there = cells(left), open = cells(pierced);
+                    // the shaft a body has made in what it stands in is its way in, not a hollow: behind the face all is as it was
+                    Cells cells = into == null || holes.isEmpty() ? open : (a, b, c) -> into.getStepX() * (a + .5 - at.x) + into.getStepY() * (b + .5 - at.y) + into.getStepZ() * (c + .5 - at.z) > 0 ? there.at(a, b, c) : open.at(a, b, c);
                     Blast big = new Blast();
                     if (into == null) big.run(cells, at.x, at.y, at.z, w.kg, 0, grounded(cells, at) ? -1 : 0, 0, w.crater());
+                    else if (crafts != null && !face(cells, at, into)) {
+                        // the face is a craft's: to the world the charge hangs in the air, where it has got to
+                        Vec3 in = at.add(Vec3.atLowerCornerOf(into.getNormal()).scale(d.deep()));
+                        big.run(cells, in.x, in.y, in.z, w.kg, 0, 0, 0, w.crater());
+                    }
                     else big.run(cells, at.x, at.y, at.z, w.kg, into.getStepX(), into.getStepY(), into.getStepZ(), d.deep(), w.crater());
                     if (!holes.isEmpty()) {
                         for (long l : holes) big.pierced(BlockPos.getX(l), BlockPos.getY(l), BlockPos.getZ(l), way.x * PIERCED, way.y * PIERCED, way.z * PIERCED);
                         big.sort();
                     }
-                    if (crafts != null) crafts.count(big, matter());
+                    if (crafts != null) crafts.count(big, way, matter());
                     return big;
                 }));
             }
@@ -470,6 +477,12 @@ public final class Blasts {
             }
             if (++reached == all.size()) queue(level).addAll(breaks);
         }
+    }
+
+    /** Whether the world has something behind a face. */
+    private static boolean face(Cells cells, Vec3 at, Direction into) {
+        for (double k = 0; k < .8; k += .2) if (cells.at(Mth.floor(at.x + k * into.getStepX()), Mth.floor(at.y + k * into.getStepY()), Mth.floor(at.z + k * into.getStepZ())).solid()) return true;
+        return false;
     }
 
     /** One answer per state, for one thread. */
@@ -518,14 +531,14 @@ public final class Blasts {
         if (heap != null) for (long l : heap) g.until.put(l, level.getGameTime() + Going.TICKS);
         BlockWindow.Shot shot = BlockWindow.shot(level, new BoundingBox(BlockPos.containing(at)).inflatedBy(Wave.FURTHEST + 2));
         BlockWindow left = BlockWindow.without(shot, new LongOpenHashSet(g.until.keySet()));
-        Crafts crafts = known != null ? known : Crafts.round(level, at, kg, Vec3.ZERO, w.crater());
+        Crafts crafts = known != null ? known : Crafts.round(level, at, kg, List.of(), w.crater());
         Map<BlockState, Stuff> now = this.known;
         Shown.Seen seen = seen(left, (a, b, c) -> now.computeIfAbsent(left.at(a, b, c), Matter::of), at, kg);
         CompletableFuture<Blast> laws = WorkBudget.background(() -> {
             Cells cells = cells(left);
             Blast big = new Blast();
             big.run(cells, at.x, at.y, at.z, kg, 0, grounded(cells, at) ? -1 : 0, 0, w.crater());
-            if (crafts != null) crafts.count(big, matter());
+            if (crafts != null) crafts.count(big, Vec3.ZERO, matter());
             return big;
         });
         g.last = laws;

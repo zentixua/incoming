@@ -230,6 +230,10 @@ public final class Room {
     }
 
     private boolean covered(int x, int y, int z) {
+        return roofed(cells, x, y, z);
+    }
+
+    static boolean roofed(Cells cells, int x, int y, int z) {
         for (int k = 1; k <= ROOF; k++) if (cells.at(x, y + k, z).solid()) return true;
         return false;
     }

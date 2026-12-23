@@ -210,7 +210,8 @@ public final class Craft {
     }
 
     /**
-     * A blow that gives the whole craft this speed, and a spin if it does not go through its centre. Server thread.
+     * A blow that gives the whole craft this speed, and a spin if it does not go through its centre; less if it flies so fast already that more would
+     * take it through walls. Server thread.
      *
      * @param plot  where it hits, in the craft's frame
      * @param speed m/s, in the craft's frame
@@ -224,12 +225,17 @@ public final class Craft {
         }
     }
 
+    /** Fastest a push makes a craft, m/s: Sable's bodies pass through walls beyond it (est.). */
+    private static final double FASTEST = 30;
+
     /** Sable itself, beyond its companion: loaded only when there is a craft to push. */
     private static final class Body {
         static void push(SubLevelAccess sub, Vec3 plot, Vec3 speed) {
             if (!(sub instanceof dev.ryanhcode.sable.sublevel.ServerSubLevel body)) return;
             var handle = dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle.of(body);
-            if (handle != null && handle.isValid()) handle.applyImpulseAtPoint(plot, speed.scale(body.getMassTracker().getMass()));
+            if (handle == null || !handle.isValid()) return;
+            double left = Math.min(1, (FASTEST - handle.getLinearVelocity(new org.joml.Vector3d()).length()) / speed.length());
+            if (left > 0) handle.applyImpulseAtPoint(plot, speed.scale(left * body.getMassTracker().getMass()));
         }
     }
 

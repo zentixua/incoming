@@ -132,12 +132,12 @@ public final class BlockWriter {
     public List<BlockPos> exploded(BlockWindow decided, List<BlockPos> at, Explosion explosion) {
         List<BlockPos> asked = new ArrayList<>(at);
         filter(asked);
-        return explode(decided, asked, explosion, p -> p);
+        return tell(level, explode(decided, asked, explosion, p -> p));
     }
 
     /**
      * As {@link #exploded}, for blocks of a craft, given where they lie in its frame. Protection is asked about the places they have in the world now; the
-     * drops fall there. Sable sees each block go and makes of the rest what it will.
+     * drops fall there. Those who {@link #watch} the world's blocks are not told: these are not among them. A craft above or below the world's bounds stays whole. Sable sees each block go and makes of the rest what it will.
      *
      * @param craft {@link Craft#uniqueId}: a place that belongs to another craft by now, or to none, is left
      */
@@ -170,7 +170,7 @@ public final class BlockWriter {
             }
         }
         for (Drop d : drops) Block.popResource(level, d.at, d.stack);
-        return tell(level, done);
+        return done;
     }
 
     /** Lets the neighbours of changed places react as the game does: sand falls, water flows, a torch drops, wire goes dark. */
