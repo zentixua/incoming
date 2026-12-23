@@ -76,7 +76,7 @@ The engine is a product of its own inside this repository; Incoming is its first
   A cell of a nuclear wave's map is about 40 m: where the chunks are loaded it is the mean of points 7 m apart (`Waves.patch`), or one house would give the dust of the whole cell. Large maps are read in pieces of 8 cells: one of 16 took 20 ms of a frame.
 
 ## Bricks and cost
-- The Effects setting gives bricks, cell angle and time (`OurSurroundings.settings`); a slow card gets larger cells, never less matter. When
+- The Effects setting gives bricks, cell angle and time (`OurSurroundings.settings`); a slow card gets larger cells, never less matter. Larger cells save the steps' time, not the picture's, so only the steps' part of a frame is held against the budget (`MatterCost.next`); `-Dmatter.cells=1` holds the cells whatever they cost. When
   bricks run short all cells grow (`tight`), and bricks that would go soon (empty, finer than asked for, even) give their slot to new matter at once (`MatterGrid.spare`) but never those a neighbour's matter is about to enter, unless finer than asked for (`Brick.claimed`, `leaves`): dropped, the neighbour makes them again a step later, blocky, and those begun together did so in one beat, a flash of the whole cloud every six steps. A step costs by the brick, so a brick that holds nothing is the first thing to look for
   (`run.sh bench … facts=1`). Fine bricks whose blocks were read and are full are dropped and remembered (`MatterGrid.full`) until `reread` names them, never by an estimate (`run.sh tunnel`); a brick
   of cells over 1 m may look full over a closed room, so it is never dropped for that. A new brick count is taken when the air is clean.

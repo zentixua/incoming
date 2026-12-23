@@ -12,13 +12,22 @@ class MatterCostTest {
     void aSlowCardGetsLargerCellsUntilItKeepsUpAndNeverSwings() {
         double c = 1, before = 0; int turns = 0;
         for (int i = 0; i < 200; i++) {
-            double n = MatterCost.next(c, 28 / (c * c), 7);          // cost falls with the square of the cell
+            double n = MatterCost.next(c, 28 / (c * c), 28 / (c * c), 7);          // cost falls with the square of the cell
             if ((n - c) * before < 0) turns++;
             if (n != c) before = n - c;
             c = n;
         }
         assertTrue(28 / (c * c) <= 7.01, "keeps up: " + c); assertTrue(turns <= 1, "settles");
-        assertEquals(1, MatterCost.next(1, 1, 7)); assertEquals(MatterCost.MOST, MatterCost.next(4, 900, 7));
+        assertEquals(1, MatterCost.next(1, 1, 1, 7)); assertEquals(MatterCost.MOST, MatterCost.next(4, 900, 900, 7));
+    }
+
+    /** A house's smoke over the budget by its picture, which larger cells do not make cheaper: they come back from a burst's first seconds. A raid's steps still get theirs. */
+    @Test
+    void thePictureDoesNotCoarsenTheCells() {
+        double c = MatterCost.MOST; for (int i = 0; i < 60; i++) { double step = 1.3 + .9 / c; c = MatterCost.next(c, 7.2 + step, step, 7); }
+        assertTrue(c < 1.5, "" + c);
+        c = 1; for (int i = 0; i < 60; i++) { double step = 9 + 6 / c; c = MatterCost.next(c, 11 + step, step, 7); }
+        assertEquals(MatterCost.MOST, c);
     }
 
     /** Seconds a driver takes to compile are no stall of the card; a stall is, whatever the thread did. */
