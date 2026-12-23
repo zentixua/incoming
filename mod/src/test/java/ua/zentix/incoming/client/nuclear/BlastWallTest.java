@@ -455,7 +455,7 @@ class BlastWallTest {
         StringBuilder rows = new StringBuilder();
         for (double kt : new double[]{1, 15, 1000}) {
             Detonation d = new Detonation(1, new Vec3(0, 64, 0), 64, kt, true, 0, 0, 0, 20_000, 7, 1f, false, 1f);
-            assertTrue(BlastWall.condenses(d, ua.zentix.incoming.util.Air.SURFACE_CLEAR), kt + " kt: clear-weather air");
+            assertTrue(BlastWall.condenses(d, ua.zentix.base.api.Air.SURFACE_CLEAR), kt + " kt: clear-weather air");
             assertTrue(BlastWall.condenses(d, 1), kt + " kt: rain");
             assertTrue(!BlastWall.condenses(d, 0.1), kt + " kt: desert air");
             double lo = 0, hi = 1;

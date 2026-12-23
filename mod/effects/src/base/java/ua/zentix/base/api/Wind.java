@@ -1,7 +1,9 @@
-package ua.zentix.incoming.util;
+package ua.zentix.base.api;
+
+import net.minecraft.world.level.Level;
 
 /**
- * World wind shared by everything: nuclear cloud/fallout drift ({@code NuclearWarhead}), client smoke, dust and plumes,
+ * World wind shared by everything: clouds and what falls out of them, client smoke, dust and plumes,
  * projectile flight drift. Depends only on game time, so server and client compute identically without a packet.
  * Each {@link #DAY} game ticks has its own wind: uniform direction, speed 5–15 m/s; between them, smoothly turns and
  * changes strength as a vector (reversal passes through calm).
@@ -11,7 +13,7 @@ package ua.zentix.incoming.util;
  * day in one tick, and a wind on that clock would swing smoke, plumes, flight drift and fallout at once (guide
  * {@code not-physical.md}, {@code WindTest.windStaysOnGameTicks}).
  * <p>
- * Wind is above the surface layer at height {@link #REFERENCE}, carrying the nuclear cloud. Below it, weakens by
+ * Wind is above the surface layer at height {@link #REFERENCE}, where high clouds drift. Below it, weakens by
  * u(z) = U·(z/{@link #REFERENCE})^p ({@link #at(double, double)}); p from stability class ({@link Stability#alpha}:
  * 0.07 by day to 0.55 on clear nights, EPA via Irwin 1979). Profile measured in surface layer, extended here to 1 km
  * reference height, the usual daytime mixing-layer upper bound (est.): at ground level (10 m), neutral wind is half,
@@ -25,8 +27,9 @@ public record Wind(double direction, double speed) {
     public static final double REFERENCE = 1000;
     /** Profile not extended below this height above ground (grass/shrub roughness), m. */
     static final double FLOOR = 1;
+    private static final double LOW = .45;
     /** Wind period, game ticks: one vanilla day (not physical, see the class note). */
-    static final long DAY = 24_000;
+    public static final long DAY = 24_000;
     /** Speed: SLOWEST to SLOWEST + SPREAD, m/s. */
     static final double SLOWEST = 5, SPREAD = 10;
 
@@ -43,6 +46,16 @@ public record Wind(double direction, double speed) {
     public double at(double height, double alpha) {
         double z = Math.max(FLOOR, Math.min(height, REFERENCE));
         return speed * Math.pow(z / REFERENCE, alpha);
+    }
+
+    /** The world's wind now: the same on both sides. */
+    public static Wind at(Level level) {
+        return at(level.getGameTime());
+    }
+
+    /** What smoke and fire near the ground feel: a share of the wind above (est.), one for both, so that a fire spreads where its smoke goes. */
+    public Wind low() {
+        return new Wind(direction, speed * LOW);
     }
 
     /** Unit direction x component. */

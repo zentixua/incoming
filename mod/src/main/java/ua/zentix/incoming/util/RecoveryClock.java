@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import java.util.Objects;
+import ua.zentix.base.api.WorldClock;
 
 /**
  * The clock of a state with several causes ({@code docs/design/time.md} §8.3, rule 8): a body's hearing, burns and

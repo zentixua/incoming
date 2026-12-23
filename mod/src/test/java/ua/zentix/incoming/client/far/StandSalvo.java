@@ -7,9 +7,9 @@ import ua.zentix.incoming.entity.LauncherRack;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.strike.WeaponSpec;
 import ua.zentix.incoming.strike.WeaponType;
-import ua.zentix.incoming.util.Air;
-import ua.zentix.incoming.util.Stability;
-import ua.zentix.incoming.util.Wind;
+import ua.zentix.base.api.Air;
+import ua.zentix.base.api.Stability;
+import ua.zentix.base.api.Wind;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;

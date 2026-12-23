@@ -22,7 +22,7 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`. Published method behind eac
 
 ## Craft and vanilla explosion paths
 - Mixins on `Explosion.explode` never see our loop, nor do wrappers of `ServerLevel.explode` (Sable's plot transfer).
-  So a craft within ray reach (`SubLevels.mayHaveCraftNear`) or a broken companion → whole vanilla `explode` in unit 1;
+  So a craft within ray reach (`Craft.mayHaveCraftNear`) or a broken companion → whole vanilla `explode` in unit 1;
   centred on a craft or in the plot grid → whole `level.explode`. Damage stays portioned: our `Detonate` handler at
   `LOWEST` takes and clears the entity list (vanilla damage near an airship cost 181.6 ms in one tick). Craft blocks go
   in one step after damage (intact hull shields, as vanilla), only if the block matches disassembly.

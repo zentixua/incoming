@@ -16,7 +16,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.jetbrains.annotations.Nullable;
-import ua.zentix.incoming.compat.SubLevels;
+import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.registry.ModAttachments;
 
 import java.util.Comparator;
@@ -220,7 +220,7 @@ public final class ArrivalTickets {
         slot.seenIn = level.dimension();
         slot.seenAt = now.toLong();
         // No loading tickets in Sable plot grid (Sable chunk holders there), as for respawn sites.
-        if (!jumped || slot.respawn || SubLevels.inPlotGrid(level, now) || coveredByPlayers(level, now, Math.min(DISTANCE - 2, viewDistance))) return false;
+        if (!jumped || slot.respawn || Craft.inPlotGrid(level, now) || coveredByPlayers(level, now, Math.min(DISTANCE - 2, viewDistance))) return false;
         arrive(level, now, who, slot);
         return true;
     }
@@ -243,7 +243,7 @@ public final class ArrivalTickets {
         if (!needed(level)) return;
         ChunkPos chunk = new ChunkPos(pos);
         // Bed on craft: Sable respawns at its own world point; plot grid must have no tickets.
-        if (SubLevels.inPlotGrid(level, chunk)) return;
+        if (Craft.inPlotGrid(level, chunk)) return;
         awaitRespawn(level, chunk, p.getUUID(), p.getData(ModAttachments.ARRIVAL.get()));
     }
 

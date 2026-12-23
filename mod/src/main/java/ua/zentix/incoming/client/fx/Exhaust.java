@@ -7,10 +7,11 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.Sea;
 import ua.zentix.incoming.client.ClientWeaponSpec;
 import ua.zentix.incoming.client.far.FarBlasts;
 import ua.zentix.incoming.client.far.FarView;
-import ua.zentix.incoming.util.Air;
+import ua.zentix.base.api.Air;
 import ua.zentix.incoming.client.fx.plume.Flame;
 import ua.zentix.incoming.client.fx.plume.FlameModel;
 import ua.zentix.incoming.client.fx.plume.NozzleGlow;
@@ -42,7 +43,6 @@ import ua.zentix.incoming.entity.RocketEntity;
 import ua.zentix.incoming.entity.SpentBoosterEntity;
 import ua.zentix.incoming.entity.StrikeProjectile;
 import ua.zentix.incoming.util.Local;
-import ua.zentix.incoming.util.Terrain;
 
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -106,7 +106,7 @@ public final class Exhaust {
         ClientWeaponSpec.ClientAirframe a = nozzles(e);
         // booster thrust share follows the curve (rise, decay toward separation), with fractional ticks: plume fades without steps
         ClientWeaponSpec.Stage stage = a.far().stage(e.flightPhase(), e.phaseAge() + partial, e.airframe().thrust());
-        Flame f = stage.flame(e.getY(), Terrain.sea(level));
+        Flame f = stage.flame(e.getY(), Sea.of(level));
         if (f == null) return null;
         ClientWeaponSpec.At n = a.nozzle(stage);
         return new Plume((float) n.y(), (float) n.z(), f, 1);
@@ -266,7 +266,7 @@ public final class Exhaust {
     private static void collar(ClientLevel level, StrikeProjectile e, double radius, double ahead) {
         RandomSource r = level.random;
         // humidity from the world atmosphere (weather), as for trails and clouds
-        ua.zentix.incoming.util.Air air = ua.zentix.incoming.util.Air.of(level);
+        ua.zentix.base.api.Air air = ua.zentix.base.api.Air.of(level);
         double mach = VapourCollar.mach(e.speed() * 20, e.getY() - air.sea());
         if (!VapourCollar.forms(mach, air.humidity())) return;
         collarWisps = Wisps.shared(collarWisps, 0xC011A2L);
@@ -312,7 +312,7 @@ public final class Exhaust {
         if (puffs(jet)) jetPuff(level, e, back, jet);
         if (!igniting(lit) || IGNITED.putIfAbsent(e, Boolean.TRUE) != null) return;
         Vec3 nozzle = e.position().add(back.scale(InterceptorSpec.SAM.noseLength()));
-        burst(level, FlameModel.at(ClientWeaponSpec.SAM_BOOST, e.getY() - Terrain.sea(level)), nozzle, back, 1);
+        burst(level, FlameModel.at(ClientWeaponSpec.SAM_BOOST, e.getY() - Sea.of(level)), nozzle, back, 1);
     }
 
     /** Ticks after launch within which a client seeing the missile shows the canister puff (later: met in flight, no puff). */
@@ -398,7 +398,7 @@ public final class Exhaust {
     /** The boost-stage plume of the projectile's motor at its altitude (start bursts), or null — no boost motor. */
     @Nullable
     private static Flame boostFlame(StrikeProjectile e, ClientLevel level) {
-        return nozzles(e).far().stage(FlightPhase.BOOST).flame(e.getY(), Terrain.sea(level));
+        return nozzles(e).far().stage(FlightPhase.BOOST).flame(e.getY(), Sea.of(level));
     }
 
     // ---------------------------------------------------------------- debris

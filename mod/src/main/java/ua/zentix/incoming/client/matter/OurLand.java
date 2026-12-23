@@ -11,6 +11,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.material.MapColor;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.Sea;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.far.GroundChanges;
 import ua.zentix.incoming.client.map.TerrainTiles;
@@ -42,7 +43,7 @@ public class OurLand implements Land {
 
     @Override public Dust farKind(int x, int z) { return kind(TerrainTiles.color(x, z)).dust; }
     @Override public Dust kind(BlockState block) { return ground(block).dust; }
-    @Override public int sea(ClientLevel level) { return Terrain.sea(level); }
+    @Override public int sea(ClientLevel level) { return Sea.of(level); }
     @Override public long changes() { return GroundChanges.head(); }
     @Override public boolean since(long changes, Area to) { return GroundChanges.since(changes, to::changed); }
     @Override public boolean passes(BlockState block) { return block.is(PASSES); }

@@ -55,4 +55,16 @@ class OldNamespaceTest {
         OldNamespace.adoptSavedData(world.resolve("data"));
         assertFalse(Files.exists(world.resolve("data")));
     }
+
+    @Test
+    void libraryTakesItsDataOnce(@TempDir Path data) throws IOException {
+        Files.writeString(data.resolve("incoming_world_clock.dat"), "clock");
+        Files.writeString(data.resolve("incoming_grid.dat"), "ours");
+        OldNamespace.giveToLibrary(data);
+        assertEquals("clock", Files.readString(data.resolve("zentix_effects_world_clock.dat")));
+        assertTrue(Files.exists(data.resolve("incoming_grid.dat")));
+        Files.writeString(data.resolve("incoming_world_clock.dat"), "older");
+        OldNamespace.giveToLibrary(data);
+        assertEquals("clock", Files.readString(data.resolve("zentix_effects_world_clock.dat")));
+    }
 }

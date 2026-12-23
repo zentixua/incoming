@@ -87,6 +87,7 @@ import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.target.Target;
 import ua.zentix.incoming.target.TargetPicker;
 import ua.zentix.incoming.target.TargetTracker;
+import ua.zentix.incoming.util.SoundWeather;
 import ua.zentix.incoming.util.Terrain;
 import net.minecraft.world.entity.Entity;
 import ua.zentix.incoming.util.Local;
@@ -1519,7 +1520,7 @@ public final class StrikeGameTests {
         Vec3 start = ua.zentix.incoming.util.Nbt.getVec(tag, "start"), v0 = ua.zentix.incoming.util.Nbt.getVec(tag, "v0");
         // the path — by the same law as the projectile's: gravity, drag, the world's wind (there is no firing data — the wind entirely)
         var path = ua.zentix.incoming.guidance.Ballistics.fly(start, v0, WeaponSpec.ROCKET.airframe().drag(),
-                ua.zentix.incoming.guidance.Ballistics.Wind.of(ua.zentix.incoming.util.Air.of(level)), point.y - 64, flightTicks + 400);
+                ua.zentix.incoming.guidance.Ballistics.Wind.of(ua.zentix.base.api.Air.of(level)), point.y - 64, flightTicks + 400);
         double arc = path.at(11).distanceTo(path.at(t));
         for (int k = 11; k < flightTicks; k++) arc += path.at(k + 1).distanceTo(path.at(k));
         double cruise = WeaponSpec.ROCKET.airframe().cruiseSpeed();
@@ -2023,7 +2024,7 @@ public final class StrikeGameTests {
             var flights = FarFlights.flights(level);
             h.assertTrue(flights.stream().anyMatch(f -> f.getUUID().equals(r.getUUID()) && f.isVirtual()), "rocket is not among those flying outside the world");
             Vec3 at = r.position();
-            Propagation.Weather weather = ua.zentix.incoming.util.Air.weather(level);
+            Propagation.Weather weather = SoundWeather.of(level);
             double heard = Hearing.range(r, 0, weather);
             h.assertTrue(heard > 50 && heard < 0.5 * FarFlights.range(), "heard on inertia up to " + heard);
             // only its own rocket: other checks' projectiles fly in the batch and in the CI shard too
@@ -3275,7 +3276,7 @@ public final class StrikeGameTests {
         StrikeProjectile[] last = {bomber};
         int[] offWorld = {0};
         String[] fault = {null};
-        var weather = ua.zentix.incoming.util.Air.weather(level);
+        var weather = SoundWeather.of(level);
         h.onEachTick(() -> {
             if (fault[0] != null) return;
             StrikeProjectile seen = level.getEntity(id) instanceof StrikeProjectile p ? p

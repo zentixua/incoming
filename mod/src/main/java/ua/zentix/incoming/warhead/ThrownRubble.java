@@ -11,7 +11,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
-import ua.zentix.incoming.compat.SubLevels;
+import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.nuclear.world.ColumnScar;
 import ua.zentix.incoming.nuclear.world.StrikeSupport;
 import ua.zentix.incoming.strike.ImpactCost;
@@ -209,7 +209,7 @@ final class ThrownRubble implements UnitQueue.Job {
     private static boolean writable(ServerLevel level, int x, int z, Long2BooleanOpenHashMap cache) {
         long c = ChunkPos.asLong(x >> 4, z >> 4);
         if (cache.containsKey(c)) return cache.get(c);
-        boolean ok = Terrain.neighbourhoodReady(level, x >> 4, z >> 4) && !SubLevels.inPlotGrid(level, new ChunkPos(c));
+        boolean ok = Terrain.neighbourhoodReady(level, x >> 4, z >> 4) && !Craft.inPlotGrid(level, new ChunkPos(c));
         cache.put(c, ok);
         return ok;
     }

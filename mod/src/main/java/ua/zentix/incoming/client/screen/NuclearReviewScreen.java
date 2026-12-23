@@ -11,7 +11,7 @@ import ua.zentix.incoming.net.C2S;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.model.ImpactPreview;
 import ua.zentix.incoming.strike.NuclearReview;
-import ua.zentix.incoming.util.Wind;
+import ua.zentix.base.api.Wind;
 
 import java.util.Locale;
 

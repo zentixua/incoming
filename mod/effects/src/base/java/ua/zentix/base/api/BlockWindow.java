@@ -25,7 +25,8 @@ public interface BlockWindow {
 
     /**
      * What stands in {@code box} now. Main thread of the level's side; the shot itself is read on any thread. Takes whole sections and shares them
-     * with everyone who asks in the same tick, so a generous box costs little.
+     * with everyone who asks in the same tick, so a generous box costs little:
+     * what {@link BlockWriter} changes is seen at once, what the game or another mod changes after the first asker of the tick, from the next tick on.
      */
     static Shot shot(Level level, BoundingBox box) {
         return Shots.take(level, box);

@@ -10,9 +10,9 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.registry.ModAttachments;
-import ua.zentix.incoming.util.Air;
+import ua.zentix.base.api.Air;
 import ua.zentix.incoming.util.Terrain;
-import ua.zentix.incoming.util.WorldClock;
+import ua.zentix.base.api.WorldClock;
 import ua.zentix.incoming.warhead.FuelFires;
 
 import java.util.ArrayDeque;

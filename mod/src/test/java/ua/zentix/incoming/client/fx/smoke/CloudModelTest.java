@@ -1,6 +1,6 @@
 package ua.zentix.incoming.client.fx.smoke;
 
-import ua.zentix.incoming.util.Stability;
+import ua.zentix.base.api.Stability;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.BlastSource;
 import ua.zentix.incoming.nuclear.model.BlackBody;

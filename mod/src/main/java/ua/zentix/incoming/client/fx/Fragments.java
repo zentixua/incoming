@@ -19,7 +19,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import it.unimi.dsi.fastutil.longs.Long2BooleanOpenHashMap;
-import ua.zentix.incoming.compat.SubLevels;
+import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.util.OpenBox;
 import net.neoforged.neoforge.client.extensions.common.IClientBlockExtensions;
 import org.joml.Quaternionf;
@@ -96,7 +96,7 @@ public final class Fragments {
     private static long tick;
     private static final RandomSource RANDOM = RandomSource.create();
     /**
-     * This tick's answer whether a Sable craft may be near a 16-block cell ({@link SubLevels#mayHaveCraftNear}): a piece
+     * This tick's answer whether a Sable craft may be near a 16-block cell ({@link Craft#mayHaveCraftNear}): a piece
      * there moves through vanilla's {@code Particle.move}, which Sable wraps to collide with craft; elsewhere a piece in open
      * air skips the block sweep ({@link Fragment#move}). Keyed by cell, cleared every tick: pieces fly in clusters.
      */
@@ -226,7 +226,7 @@ public final class Fragments {
         int cx = Mth.floor(x / CRAFT_CELL), cy = Mth.floor(y / CRAFT_CELL), cz = Mth.floor(z / CRAFT_CELL);
         long key = BlockPos.asLong(cx, cy, cz);
         if (CRAFT.containsKey(key)) return CRAFT.get(key);
-        boolean near = SubLevels.mayHaveCraftNear(level, new Vec3((cx + 0.5) * CRAFT_CELL, (cy + 0.5) * CRAFT_CELL, (cz + 0.5) * CRAFT_CELL),
+        boolean near = Craft.mayHaveCraftNear(level, new Vec3((cx + 0.5) * CRAFT_CELL, (cy + 0.5) * CRAFT_CELL, (cz + 0.5) * CRAFT_CELL),
                 CRAFT_CELL / 2.0 + CRAFT_MARGIN);
         CRAFT.put(key, near);
         return near;

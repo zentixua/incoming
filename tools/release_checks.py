@@ -27,6 +27,19 @@ def properties(root=ROOT):
                 if "=" in line and not line.lstrip().startswith("#"))
 
 
+def bundled(jar, expected):
+    """Exactly the expected jars lie inside, each with its license, and theirs in turn."""
+    nested = [name for name in jar.namelist() if name.startswith("META-INF/jarjar/") and name.endswith(".jar")]
+    if len(nested) != len(expected) or any(sum(library in name for name in nested) != 1 for library in expected):
+        raise ValueError(f"Unexpected bundled libraries: {nested}")
+    for library, inside in expected.items():
+        name = next(name for name in nested if library in name)
+        with zipfile.ZipFile(io.BytesIO(jar.read(name))) as inner:
+            if "LICENSE" not in inner.namelist():
+                raise ValueError(f"Missing license in {name}")
+            bundled(inner, inside)
+
+
 def check_jar(path, version=None):
     with zipfile.ZipFile(path) as jar:
         names = jar.namelist()
@@ -50,14 +63,7 @@ def check_jar(path, version=None):
         for line in credits.splitlines():
             if "https://freesound.org/s/" in line and "https://creativecommons.org/" not in line:
                 raise ValueError(f"Missing direct sound license URI: {line}")
-        nested = [name for name in names if name.startswith("META-INF/jarjar/") and name.endswith(".jar")]
-        if len(nested) != 3 or any(sum(library in name for name in nested) != 1
-                                   for library in ("sable-companion", "zentix_matter", "zentix_effects")):
-            raise ValueError(f"Unexpected bundled libraries: {nested}")
-        for name in nested:
-            with zipfile.ZipFile(io.BytesIO(jar.read(name))) as library:
-                if "LICENSE" not in library.namelist():
-                    raise ValueError(f"Missing license in {name}")
+        bundled(jar, {"zentix_matter": {}, "zentix_effects": {"sable-companion": {}}})
     print(f"Production jar contents and metadata: PASS ({Path(path).name})")
 
 

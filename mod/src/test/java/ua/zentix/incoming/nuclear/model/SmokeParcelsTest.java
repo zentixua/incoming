@@ -3,7 +3,7 @@ package ua.zentix.incoming.nuclear.model;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.nuclear.NukeClock;
 import ua.zentix.incoming.util.StrikeClock;
-import ua.zentix.incoming.util.WorldClock;
+import ua.zentix.base.api.WorldClock;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;

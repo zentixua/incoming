@@ -1,8 +1,8 @@
 package ua.zentix.incoming.client.fx.smoke;
 
 import ua.zentix.incoming.client.fx.BlastSource;
-import ua.zentix.incoming.util.LocalWind;
-import ua.zentix.incoming.util.Stability;
+import ua.zentix.base.api.LocalWind;
+import ua.zentix.base.api.Stability;
 import ua.zentix.incoming.nuclear.model.BlackBody;
 import ua.zentix.incoming.nuclear.model.CraterModel;
 import ua.zentix.incoming.nuclear.model.FuelFireball;
@@ -179,21 +179,21 @@ public final class CloudModel {
         }
 
         /** Windless standard atmosphere for checks. */
-        public static final Air STANDARD = of(ua.zentix.incoming.util.Air.CALM, 0.5);
+        public static final Air STANDARD = of(ua.zentix.base.api.Air.CALM, 0.5);
 
         /**
-         * Air at the explosion site from world air ({@link ua.zentix.incoming.util.Air}, shared by flight, sound and smoke): stability
+         * Air at the explosion site from world air ({@link ua.zentix.base.api.Air}, shared by flight, sound and smoke): stability
          * N, wind-profile exponent and spread class from its stability class ({@link Stability}), wind at 10 m
          * above ground, humidity from it (saturated in rain; the same at water, {@code FarBlasts.humidity}).
          *
          * @param humidity humidity at the explosion site, 0..1
          */
-        public static Air of(ua.zentix.incoming.util.Air air, double humidity) {
+        public static Air of(ua.zentix.base.api.Air air, double humidity) {
             return of(air, humidity, LocalWind.OPEN);
         }
 
         /** Same with local near-ground wind {@code site}. */
-        public static Air of(ua.zentix.incoming.util.Air air, double humidity, LocalWind site) {
+        public static Air of(ua.zentix.base.api.Air air, double humidity, LocalWind site) {
             double c = air.stability(), u = air.wind().at(10, Stability.alpha(c));
             return new Air(air.brunt(), u * air.wind().x(), u * air.wind().z(), Stability.alpha(c), (int) Math.round(c), humidity, site);
         }

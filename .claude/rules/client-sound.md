@@ -42,7 +42,7 @@ AGENTS.md). Files and `build_sounds.py`: `client-sound-assets.md`.
   Supersonic projectiles are silent outside the Mach cone; cone arrival brings an N-wave (`Booms`, Carlson,
   `sound/SonicBoom`, `Outdoor.pressureVolume`); the early root is not played. Doppler unlimited, pitch within 0.5…2.
   Path history `Hearing.MAX_DELAY`; nothing carried beyond `Hearing.RANGE`.
-- Path air uses world surface humidity (`util/Air.surfaceHumidity`) via `Propagation.Weather.humidity` and
+- Path air uses world surface humidity (`base/api/Air.surfaceHumidity`) via `Propagation.Weather.humidity` and
   `SoundFilters.air` (5 kHz). `sound/Air` (20 °C, 70 %) are the recordings' conditions, used for air already in a
   distant recording (`Emission.heardAt`, `Weather.recorded`) and for explosion perspective changes (`BlastMix.AIR_4K`).
   The weather is the same on server and client. `PropagationTest.airFollowsWorldHumidity`.
