@@ -9,7 +9,7 @@ import ua.zentix.base.api.Consequences;
 import ua.zentix.base.api.Heat;
 import ua.zentix.destruction.game.Cracks;
 
-/** Walls of four materials, cracked the more the further to one side; with a fire before them or without. */
+/** A wall of logs and planks, cracked the more the further to one side; with a fire before them or without. */
 record CrackScene(boolean fire) implements LabScene {
     private static final Block[] OF = {Blocks.OAK_PLANKS, Blocks.OAK_LOG, Blocks.SPRUCE_PLANKS, Blocks.OAK_LOG};
 
