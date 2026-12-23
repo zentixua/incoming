@@ -72,7 +72,7 @@ void main() {
     if (broad > 0. && steps > 0.) {
         wm /= wn; vec4 of = max(wm2 / wn - wm * wm, 0.); float dim = .2 * (1. - smoothstep(.015, .03, one));       // the closer, the wider a fold
         // what crosses the screen so fast shows no folds, and the edges of lobes pass for them: there the window stays
-        broad *= max(1. - smoothstep(.1 + dim, .4 + dim, 1. - step_ / steps / max(2. * dot(of.rgb, EYES), 1e-9)), smoothstep(4., 16., mn)); of = sqrt(of);
+        broad *= max(1. - smoothstep(.1 + dim, .4 + dim, 1. - step_ / steps / max(2. * dot(of.rgb, EYES), 1e-9)), smoothstep(.01, .04, mn * PIX.z)); of = sqrt(of);
         ws = clamp(ws / wsn, wm - .7 * of, wm + .7 * of);           // a lone bright ray is no spot either
         m = mix(m, wm, broad); dev = mix(dev, of, broad);
     } else broad = 0.;
@@ -88,7 +88,7 @@ void main() {
         }
         if (s > .05) { old /= s; age *= 1. / s; if (s < .6) age *= s; } else age = 0.;
     }
-    float fast = broad * smoothstep(4., 16., moved), wide = mix(mix(2.6, 1.3, clamp(moved * .5, 0., 1.)), .3, fast);   // pasts of near and far lobes side by side are a net too: a fast picture keeps to the window
+    float fast = broad * smoothstep(.01, .04, moved * PIX.z), wide = mix(mix(2.6, 1.3, clamp(moved * .5, 0., 1.)), .3, fast);   // pasts of near and far lobes side by side are a net too: a fast picture keeps to the window
     vec4 lo = m - dev * wide - .004, up = m + dev * wide + .004, kept = clamp(old, lo, up);
     age *= 1. - .75 * clamp(length((old - kept) / (abs(up - lo) + .02)), 0., 1.);
     float fresh = mix(own ? 1. : HALF.x == 2 ? .25 : .5, .5, broad * slides); age = min(age + fresh, mix(KEEP, min(KEEP, 8.), clamp(moved * .5, 0., 1.)));   // a moving past is resampled each frame: a shorter one stays sharp
