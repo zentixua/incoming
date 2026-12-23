@@ -128,7 +128,7 @@ What holds, by `run.sh bodies` (`docs/design/matter/bodies-slab.png`, `bodies-fo
 | 64 bodies of up to 8 boxes that touch and overlap fall at up to 27 m/s and grind in a heap: fastest air | 550-890 m/s without the give | 38 m/s, nothing made |
 | 300 of them for the 64 places, in a pit, cells of 0.5 and 1 m | 6300 m/s without the give | 58 m/s, nothing made |
 | four storeys of 10 x 8 m that leave their ceilings and land on the next, 12 m/s | 52 m/s without the slot's term | 33 m/s, nothing made |
-| a piece of 12 x 8 m that all but stands on uneven blocks for 20 s, wind 2 m/s: fastest air past the wind | 5.4 m/s without it | 5.1 m/s |
+| a piece of 12 x 8 m that all but stands on uneven blocks for 20 s, wind 2 m/s: fastest air past the wind | 5.4 m/s without it | 5.1 m/s; .07 % of the dust lost a second, as much with the piece quite still |
 | corner of a nine-storey block, hundreds of pieces at up to 21 m/s, in the game | 298 m/s and the net met 12 times without the slot's term | 39 to 44 m/s, the net never met; the dust held is .4 % under what was given |
 | slab that fills a shaft, 1.3-40 m/s, 0.4-1 m thick, cells of 0.5-2 m: smoke that got past it | all it meets | under 1 % |
 
