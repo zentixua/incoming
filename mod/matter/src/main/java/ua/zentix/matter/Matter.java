@@ -331,7 +331,7 @@ public final class Matter {
 
     /**
      * Frames a new engine has had: its memory is made in the first, what the sky needs is read in the second, its first step comes in the third. All in
-     * one frame would stop the picture just as a strike lands; the matter follows its own clock and misses nothing. Checks and films do not wait, and
+     * one frame would stop the picture just as something bursts; the matter follows its own clock and misses nothing. Checks and films do not wait, and
      * neither does an engine made afresh within an unseen past: what that past was judged by holds for the one frame only.
      */
     static final class Start {
