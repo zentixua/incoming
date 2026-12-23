@@ -267,7 +267,7 @@ public final class MatterPicture {
         MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(5, carried[0]); MatterGl.read(6, carried[1]);
         MatterGl.write(0, lit, MatterGl.RGBA16F); MatterGl.write(1, glow, MatterGl.RGBA16F); MatterGl.write(2, flow, MatterGl.RGBA16F);
         MatterGl.read(8, lit); MatterGl.read(9, glow); MatterGl.read(10, flow);
-        light.f("LAMPS", lamps); if (lamps > 0) { light.f("DAY", open.day); light.f4("OPENAT", open.x, open.y, open.z, 1); light.f3("OPENWRAP", open.wx, open.wy, open.wz); MatterGl.read(11, open.texture); }
+        light.f("LAMPS", lamps); if (lamps > 0) { light.f("DAY", open.day); light.f4("OPENAT", open.x, open.y, open.z, 1); light.f3("OPENWRAP", open.wx, open.wy, open.wz); MatterGl.read(3, open.texture); }
     }
 
     /** Light in bricks made within a step: {@code list} is a buffer for their slots. */

@@ -310,6 +310,7 @@ class MatterSourceTest {
     @Test
     void grainsArePalerThanTheCloudTheyMake() {
         for (Ground g : Ground.values()) {
+            if (g == Ground.WATER) continue;      // drops, no grains: waterIsAsWhiteAsSpray
             float r = g.matter.r, b = g.matter.b;
             assertTrue(g.dust.red() > 0 && g.dust.red() < 1 && g.dust.blue() > 0 && g.dust.blue() < 1, g + " " + g.dust.red() + " " + g.dust.blue());
             // display ratio to the power 2.2 is the ratio of light, which a thick layer gives by albedo to the power 1.4 to 2
@@ -327,5 +328,11 @@ class MatterSourceTest {
                 for (Path p : files.toList()) assertFalse(Files.readString(p).contains("net.minecraft"), p.toString());
             }
         }
+    }
+
+    /** Drops take next to no light: with an albedo of dust the column of a burst in water stood slate-grey beside its own white spray. */
+    @Test
+    void waterIsAsWhiteAsSpray() {
+        assertTrue(Ground.WATER.dust.red() >= 0.93 && Ground.WATER.dust.blue() >= Ground.WATER.dust.red(), Ground.WATER.dust.toString());
     }
 }

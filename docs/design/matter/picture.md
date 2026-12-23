@@ -42,6 +42,10 @@ light are each traced through matter and block faces; a closed face shuts the wa
 node inside a block answers for the air beside it. The march adds what a node cannot hold: the billow's own shade toward the
 sun and in its creases.
 
+**Lamps** (`light.csh` `lamps`). The game's block light near the eye (`Surroundings.Near`) says how bright the lamps leave a place and, by where it
+grows, which way they are; what the matter on that way takes is ours. It adds nothing where the open sky already lights as much. Soot of a closed room
+is still black: light goes centimetres into it.
+
 The sun's depth of every node is found each step. The sky and the ground, which change slowly, are read by a quarter of the nodes in turn
 (`TURN` in `light.csh`; at once where matter is new or the sun moved): 45 % fewer reads, at most 4 levels of 255 off at 0.5 s.
 
