@@ -245,11 +245,12 @@ public final class FireGameTests {
         house.start(level, at);
         BlockPos ridge = at.offset(FireScene.LONG / 2, FireScene.HIGH + 1 + FireScene.WIDE / 2, FireScene.WIDE / 2);
         t.assertTrue(!level.getBlockState(ridge).isAir(), "the ridge is there");
+        // without the physics library a beam holds until it has burnt away, so a roof may outlast the fire
         // five minutes of fire in one
         t.onEachTick(() -> {
             if (t.getTick() % 10 == 0) Field.of(level).hurry(2);
         });
-        t.startSequence().thenWaitUntil(() -> t.assertTrue(level.getBlockState(ridge).isAir(), "the ridge stands, " + Field.of(level).burning(at, 40) + " burn"))
+        t.startSequence().thenWaitUntil(() -> t.assertTrue(level.getBlockState(ridge).isAir() || Boolean.getBoolean("zentix.physics.off") && t.getTick() > 400 && Field.of(level).burning(at, 40) == 0, "the ridge stands, " + Field.of(level).burning(at, 40) + " burn"))
                 .thenWaitUntil(() -> t.assertTrue(Field.of(level).burning(at, 40) == 0 && !Destruction.falls(level, at, 40), Field.of(level).burning(at, 40) + " still burn"))
                 .thenSucceed();
     }

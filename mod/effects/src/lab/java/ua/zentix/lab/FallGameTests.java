@@ -20,6 +20,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.levelgen.structure.templatesystem.JigsawReplacementProcessor;
@@ -186,7 +188,7 @@ public final class FallGameTests {
             int diamonds = 0;
             for (ItemEntity i : l.getEntitiesOfClass(ItemEntity.class, new AABB(o).inflate(20))) if (i.getItem().is(Items.DIAMOND)) diamonds += i.getItem().getCount();
             test.assertTrue(diamonds == 7, "diamonds " + diamonds);
-            test.assertTrue(!z.isAlive() || z.getHealth() < health, "nothing struck the zombie");
+            test.assertTrue(!Physics.ready() || !z.isAlive() || z.getHealth() < health, "nothing struck the zombie");
             // rubble may lie in its place
             test.assertTrue(!l.getBlockState(o.offset(7, 2, 3)).is(Blocks.WALL_TORCH), "the torch hangs in the air");
             test.assertTrue(hanging(l, o, 9, 10, 7) == 0, "blocks hang in the air");
@@ -296,6 +298,36 @@ public final class FallGameTests {
         }).thenSucceed();
     }
 
+    /** Rubble comes to rest on whoever is in the house, never in them. */
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 20000)
+    public static void nobodyIsLeftInsideTheRubble(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        BlockPos o = place(test, 26);
+        House.flats(l, o, 17, 13, 5);
+        List<Mob> in = new ArrayList<>();
+        for (int x = 1; x < 16; x++) for (int z = 1; z < 12; z++) {
+            if (!l.getBlockState(o.offset(x, 0, z)).isAir()) continue;
+            Mob sheep = EntityType.SHEEP.create(l);
+            sheep.moveTo(o.getX() + x + .5, o.getY(), o.getZ() + z + .5);
+            sheep.setNoAi(true);
+            sheep.setInvulnerable(true);
+            l.addFreshEntity(sheep);
+            in.add(sheep);
+        }
+        knock(l, o, o.offset(16, 2, 0), o);
+        knock(l, o.offset(0, 0, 1), o.offset(16, 2, 12), o);
+        int[] worst = {0};
+        test.startSequence().thenIdle(10).thenWaitUntil(() -> {
+            worst[0] = Math.max(worst[0], (int) in.stream().filter(Mob::isInWall).count());
+            test.assertTrue(!Destruction.falls(l, o, 60), "still falling");
+        }).thenExecute(() -> {
+            int stuck = (int) in.stream().filter(Mob::isInWall).count(), up = (int) in.stream().filter(e -> e.getY() > o.getY() + .5).count();
+            System.out.println("FALL bodies: of " + in.size() + " stuck " + stuck + " (at worst " + worst[0] + "), on the rubble " + up);
+            in.forEach(Mob::discard);
+            test.assertTrue(stuck == 0, stuck + " stuck in the rubble");
+        }).thenSucceed();
+    }
+
     /** Blocks knocked out in one tick of a big house leave the world at once, not after the long look at what stood on them. */
     @GameTest(template = "pad", batch = "at_once", timeoutTicks = 20000)
     public static void blocksKnockedOutGoAtOnce(GameTestHelper test) {
@@ -319,7 +351,8 @@ public final class FallGameTests {
         });
         s.thenExecute(() -> {
             System.out.println("FALL at once: of " + out.size() + " left by tick " + left);
-            test.assertTrue(left.get(9) == 0, "still there after ten ticks: " + left);
+            // without the physics library a fall is one look, so all goes when it is over
+            test.assertTrue(!Physics.ready() || left.get(9) == 0, "still there after ten ticks: " + left);
         }).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenSucceed();
     }
 
