@@ -5,12 +5,12 @@ layout(local_size_x = 8, local_size_y = 8) in;
 layout(rgba16f, binding = 0) uniform writeonly image2D O;
 layout(binding = 2) uniform sampler3D S;    // look.csh
 float dense(vec3 at) { return textureLod(S, at, 0.).w; }
-uniform vec4 AT; uniform vec3 SUN, SU, SV; uniform float SIZE;
+uniform vec4 AT; uniform vec3 SUN, SU, SV; uniform float SIZE, AHEAD, DEEP; uniform int ROW;     // m from the first matter to the centre, and to the last matter; first row of the square
 #define READ(n)
 #include walk
 void main() {
-    ivec2 q = ivec2(gl_GlobalInvocationID.xy); vec2 f = ((vec2(q) + .5) / SIZE * 2. - 1.) * AT.w; vec3 o = AT.xyz + SU * f.x + SV * f.y + SUN * AT.w, d = -SUN;
-    d += vec3(equal(d, vec3(0))) * 1e-6; vec3 inv = 1. / d; float t = 0., end = 2. * AT.w, tau = 0., m = 0., a = end; int w = -1, L = clamp(int(floor(log2(4. * AT.w / SIZE) + 1.5)), 0, 7);
+    ivec2 q = ivec2(gl_GlobalInvocationID.xy); vec2 f = ((vec2(q) + .5) / SIZE * 2. - 1.) * AT.w; vec3 o = AT.xyz + SU * f.x + SV * f.y + SUN * AHEAD, d = -SUN;
+    d += vec3(equal(d, vec3(0))) * 1e-6; vec3 inv = 1. / d; float t = 0., end = DEEP, tau = 0., m = 0., a = end; int w = -1, L = clamp(int(floor(log2(4. * AT.w / SIZE) + 1.5)), 0, 7);
     for (int n = 0; n < 160 && t < end && tau < 12.; n++) {
         vec3 p = o + d * (t + 1e-3), lo, size; int l; bool any_ = walk(p, L, 1e-4, w, l, lo, size); int b = w;
         float te = min(ahead((lo + step(0., d) * size - o) * inv, t), end);
@@ -20,5 +20,5 @@ void main() {
         t = te + 1e-3;
     }
     if (tau > 0.) m /= tau;
-    imageStore(O, q, vec4(a, max(2. * m - a, a + 1.), tau, 0));
+    imageStore(O, q + ivec2(0, ROW), vec4(a, max(2. * m - a, a + 1.), tau, 0));
 }

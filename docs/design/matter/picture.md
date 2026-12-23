@@ -101,6 +101,9 @@ the roof, then held in; from inside, the burning pieces fall and go out: ![game]
   `matter_front.glsl`), so a trail behind the cloud is hidden and one in it fades.
   The volume is coarse, so it only gives the share of the matter that stands before the quad; shape and light are the
   composite's own picture (`matterFrontSeen`). With the volume's light alone a fireball behind soot showed as a smooth disc in it.
+- The shadow is drawn in squares of 384 texels across the sun (`MatterPicture.shadow`, `shade.csh`): one round all the matter, and once that is
+  over 1.5 times as wide, squares round the eye of 96, 384 and 1536 m to a side before it, each fading into the next. With one alone, two strikes
+  3 km apart drew the shadow at the eye in cells of 16 m, a dark patch with straight edges. A frame draws only those in use: one for a lone cloud.
 - The shadow takes only light the surface has from the open sky (`Behind.open`, in the game `OpenAir`): nothing in a room, and
   lamps keep theirs.
 

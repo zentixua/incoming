@@ -23,7 +23,7 @@ import java.util.List;
  */
 public final class MatterPicture {
     /** Nodes of a brick's side in the light volumes, with the apron. */
-    private static final int NODES = 10, NOISE = 128, SHADOW = 384, FRONT_SLICES = 32, FRONT_STEP = 8;
+    private static final int NODES = 10, NOISE = 128, SHADOW = 384, NEAR = 3, FRONT_SLICES = 32, FRONT_STEP = 8;
     /** Seconds a phase of the detail lives, and in which broken matter smooths once it is calm. */
     private static final float PHASE = 1.6f;
     public float calm = 14;
@@ -160,7 +160,7 @@ public final class MatterPicture {
         GL43C.glDispatchCompute(NOISE / 8, NOISE / 8, NOISE / 8); MatterGl.barrier();
         seen = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, e.grid.slots * 32L, GL15C.GL_DYNAMIC_COPY);
         balls = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, 16 + 64 * 32, GL15C.GL_DYNAMIC_DRAW);
-        shadowMap = flat(GL30C.GL_RGBA16F, SHADOW, SHADOW);
+        shadowMap = flat(GL30C.GL_RGBA16F, SHADOW, SHADOW * (NEAR + 1));
     }
 
     private int counts;
@@ -315,7 +315,16 @@ public final class MatterPicture {
         filled = e.time - .8f; return was / step;
     }
 
-    /** The matter as a square across the sun sees it, round the bricks that hold it. */
+    /** The shadow's squares, centre and half width each (0: not drawn): the near ones, then the one round all the matter. */
+    private final float[] squares = new float[4 * (NEAR + 1)];
+    /** Strength of each square over the next, and where the matter begins before its centre on the sun's way, m. */
+    private final float[] on = new float[NEAR + 1], ahead = new float[NEAR + 1];
+
+    /**
+     * The matter as squares across the sun see it: one round the bricks that hold it, and once that is much wider than a near one (events far
+     * apart), those around the eye before it, 96, 384 and 1536 m to a side of the eye. One square alone would show the shadow at the eye by cells
+     * of 16 m because of a cloud two kilometres away.
+     */
     private void shadow() {
         float was = at[3];
         double[] lo = {1e9, 1e9, 1e9}, hi = {-1e9, -1e9, -1e9};
@@ -335,10 +344,21 @@ public final class MatterPicture {
         at[3] = held(was, (float) Math.pow(2, Math.ceil(Math.log(Math.sqrt(r)) / Math.log(2) * 4) / 4));
         float k = (float) Math.sqrt(1 - sun[1] * sun[1]); if (k < 1e-3f) { su[0] = 1; su[1] = su[2] = 0; } else { su[0] = sun[2] / k; su[1] = 0; su[2] = -sun[0] / k; }
         sv[0] = sun[1] * su[2] - sun[2] * su[1]; sv[1] = sun[2] * su[0] - sun[0] * su[2]; sv[2] = sun[0] * su[1] - sun[1] * su[0];
-        float step = 2 * at[3] / SHADOW;
-        for (float[] a : new float[][]{su, sv}) { float c = a[0] * at[0] + a[1] * at[1] + a[2] * at[2], d = Math.round(c / step) * step - c; for (int i = 0; i < 3; i++) at[i] += a[i] * d; }
-        shade.use(); pages(shade); GL20C.glUniform4fv(shade.at("AT"), at); GL20C.glUniform3fv(shade.at("SUN"), sun); GL20C.glUniform3fv(shade.at("SU"), su); GL20C.glUniform3fv(shade.at("SV"), sv); shade.f("SIZE", SHADOW);
-        MatterGl.read(2, looks); image(0, shadowMap, GL30C.GL_RGBA16F); GL43C.glDispatchCompute(SHADOW / 8, SHADOW / 8, 1); MatterGl.barrier(); MatterGl.mark("shade");
+        double front = 0, deep = 0;     // from the first of the matter on the sun's way to the last
+        for (int i = 0; i < 3; i++) { front += Math.max(sun[i] * (double) box0[i], sun[i] * (double) box1[i]); deep += Math.abs(sun[i]) * ((double) box1[i] - box0[i]); }
+        float[] whole = at.clone();
+        for (int n = 0; n <= NEAR; n++) {
+            float half = n < NEAR ? 96 << 2 * n : whole[3], x = whole[3] / half; on[n] = n == NEAR ? 1 : Math.clamp((x - 1.5f) / 1.5f, 0, 1); squares[4 * n + 3] = 0;
+            if (on[n] <= 0) continue;
+            e.eyeAt(at); if (n == NEAR) System.arraycopy(whole, 0, at, 0, 3);
+            at[3] = half; float step = 2 * half / SHADOW;
+            for (float[] a : new float[][]{su, sv}) { float c = a[0] * at[0] + a[1] * at[1] + a[2] * at[2], d = Math.round(c / step) * step - c; for (int i = 0; i < 3; i++) at[i] += a[i] * d; }
+            ahead[n] = (float) (front - sun[0] * (double) at[0] - sun[1] * (double) at[1] - sun[2] * (double) at[2]); System.arraycopy(at, 0, squares, 4 * n, 4);
+            shade.use(); pages(shade); GL20C.glUniform4fv(shade.at("AT"), at); GL20C.glUniform3fv(shade.at("SUN"), sun); GL20C.glUniform3fv(shade.at("SU"), su); GL20C.glUniform3fv(shade.at("SV"), sv);
+            shade.f("SIZE", SHADOW); shade.f("AHEAD", ahead[n]); shade.f("DEEP", (float) deep); shade.i("ROW", SHADOW * n);
+            MatterGl.read(2, looks); image(0, shadowMap, GL30C.GL_RGBA16F); GL43C.glDispatchCompute(SHADOW / 8, SHADOW / 8, 1);
+        }
+        MatterGl.barrier(); MatterGl.mark("shade");
     }
 
     private static void image(int unit, int texture, int format) { GL42C.glBindImageTexture(unit, texture, 0, false, 0, GL15C.GL_WRITE_ONLY, format); }
@@ -416,7 +436,7 @@ public final class MatterPicture {
         if (o[2] > o[0] && o[3] > o[1]) GL43C.glDispatchCompute((o[2] - o[0] + 7) / 8, (o[3] - o[1] + 7) / 8, 1);
         MatterGl.barrier(); MatterGl.mark("resolve");
         composite.use(); composite.f4("PIX", s.width, s.height, 0, 0); composite.f3("EYE", v.eyeX, v.eyeY, v.eyeZ); GL20C.glUniformMatrix4fv(composite.at("RAYS"), false, v.rays);
-        GL20C.glUniform4fv(composite.at("AT"), at); GL20C.glUniform3fv(composite.at("SUN"), sun); GL20C.glUniform3fv(composite.at("SU"), su); GL20C.glUniform3fv(composite.at("SV"), sv); composite.f("SUNSHARE", sunShare); composite.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
+        GL20C.glUniform4fv(composite.at("AT"), squares); GL20C.glUniform1fv(composite.at("ON"), on); GL20C.glUniform1fv(composite.at("AHEAD"), ahead); GL20C.glUniform3fv(composite.at("SUN"), sun); GL20C.glUniform3fv(composite.at("SU"), su); GL20C.glUniform3fv(composite.at("SV"), sv); composite.f("SUNSHARE", sunShare); composite.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
         tex(0, distance); tex(1, s.past[is]); tex(2, s.pastAux[is]); tex(3, shadowMap); tex(4, behind.glass); tex(5, behind.near); tex(6, behind.world); MatterGl.read(7, s.front);
         Open open = behind.open; composite.f4("OPENAT", open == null ? 0 : open.x, open == null ? 0 : open.y, open == null ? 0 : open.z, open == null ? 0 : 1);
         if (open != null) { composite.f3("OPENWRAP", open.wx, open.wy, open.wz); composite.f("DAY", open.day); MatterGl.read(8, open.texture); }
