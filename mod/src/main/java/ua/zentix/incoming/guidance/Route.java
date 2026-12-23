@@ -197,8 +197,8 @@ public final class Route {
          */
         public static Turning of(WeaponSpec.Airframe air, double speed, boolean extending, FlightPhase phase, double pitch, double below) {
             WeaponSpec.Envelope e = air.handling().cruise();
-            WeaponSpec.Attack a = air.attack();
             boolean committed = Autopilot.committed(phase);
+            WeaponSpec.Attack a = committed ? air.attack() : air.attack().at(speed);
             return new Turning(e.radius(speed), e.onset(speed), a.swing(committed), a.diveLead(), air.reachPad(), extending,
                     committed || a.popsUp(), pitch, below);
         }
