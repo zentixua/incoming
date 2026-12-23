@@ -73,8 +73,11 @@ public enum Ground {
      */
     static final double TORN = 0.0125 / DustModel.K_MIX;
 
-    /** Fine dust that lies on what is hard and dry, kg/m²: the median of streets with little traffic, busy ones have a sixth of it (AP-42, 13.2.1, 1996). */
-    static final double SETTLED = 0.0025;
+    /**
+     * Fine dust that lies on what is hard and dry, kg/m²: between two editions' figures for streets with little traffic, 2.5 g (AP-42, 13.2.1, 1996) and
+     * 0.6 g, which a nuclear wave finds there ({@link DustModel.Surface#HARD}). presentation: twice that, so that a wave is seen to run along a street.
+     */
+    static final double SETTLED = 0.0012;
 
     /** How the libraries' waves take its dust; null: it gives none. */
     @Nullable

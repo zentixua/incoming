@@ -37,7 +37,7 @@ record StreetScene() implements LabScene {
 
     @Override
     public Vec3 eye() {
-        return new Vec3(-42, 7, 2);
+        return new Vec3(-30, 1.7, 2);
     }
 
     @Override

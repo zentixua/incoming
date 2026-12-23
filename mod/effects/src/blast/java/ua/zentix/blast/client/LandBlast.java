@@ -155,10 +155,10 @@ final class LandBlast {
             TOP = {.15, .147, .136, .114, .105, .121, .153, .189, .226, .276, .324}, TORN = {.0123, .0123, .0123, .0123, .0123, .0123, .0121, .0114, .009, .0026, 0};
 
     /**
-     * Fine dust that lies on what is hard and dry under the sky, kg/m²: the median of streets with little traffic, busy ones have a sixth of it (AP-42,
-     * 13.2.1, 1996). The same wind takes it, but no more than there is.
+     * Fine dust that lies on what is hard and dry under the sky, kg/m²: for streets with little traffic AP-42, 13.2.1, has 2.5 g in 1996 and 0.6 g in
+     * 2011. presentation: twice the later one, so that a wave is seen to run along a street. The same wind takes it, but no more than there is.
      */
-    private static final double SETTLED = .0025;
+    private static final double SETTLED = .0012;
 
     static Front wave(Map<Dust, Scene.Lies> round, double kg, double high, double hole) {
         double w = Math.cbrt(kg), grows = Math.pow(kg, .2);
