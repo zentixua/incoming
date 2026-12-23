@@ -121,8 +121,8 @@ public final class FireGameTests {
         ChunkPos far = new ChunkPos((t.absolutePos(BlockPos.ZERO).getX() >> 4) + 4000, 0);
         LevelChunk chunk = level.getChunk(far.x, far.z);
         BlockPos a = new BlockPos(far.getMinBlockX(), 100, far.getMinBlockZ());
-        // without the shapes of its neighbours: asking for them loads the next chunk
-        level.setBlock(a, Blocks.WHITE_WOOL.defaultBlockState(), 2 | 16);
+        // past the world: a block set as usual, and what mods add to that, asks for its neighbours and loads the next chunk
+        chunk.getSection(chunk.getSectionIndex(a.getY())).setBlockState(a.getX() & 15, a.getY() & 15, a.getZ() & 15, Blocks.WHITE_WOOL.defaultBlockState());
         t.assertTrue(level.getChunkSource().getChunkNow(far.x - 1, far.z) == null, "a neighbour is there before the light");
         Fires.light(level, a, cause(true));
         t.assertTrue(Fires.burns(level, a), "it does not stand lit");
