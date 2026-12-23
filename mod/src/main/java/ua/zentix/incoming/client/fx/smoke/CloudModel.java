@@ -41,7 +41,7 @@ import ua.zentix.incoming.nuclear.model.FuelPool;
  * <b>Crater fuel.</b> Fuel not sprayed into the ball remains in the crater, soaking the ground and burning out there:
  * share {@link #POOL_SHARE}, shared server law {@link FuelPool} (area is the crater circle, thin-layer burning):
  * ~2.5 min at ~2 MW for Shahed, ~16 min at ~3 MW for missile. The server decides where it burns: Minecraft fire on blocks where
- * fuel landed and drained ({@code warhead/FuelFires}); above it, its flame ({@link FirePlume}) while
+ * fuel landed and drained (recordings before the fires library); above it, its flame ({@link FirePlume}) while
  * it burns ({@code FireSmoke.pool}).
  * <p>
  * Detonations above {@link #CRATER_HOB} product-ball radii (airbursts) form no crater. Church supplies only the stabilized cloud's size
@@ -235,7 +235,7 @@ public final class CloudModel {
     /** Ball radius at burn end, m, and its center height then. */
     final double burnRadius, burnHeight;
     /**
-     * Crater fuel ({@link FuelPool}; server decides where it burns: fire on blocks, {@code warhead/FuelFires}):
+     * Crater fuel ({@link FuelPool}; server decides where it burns: fire on blocks, recordings before the fires library):
      * law, mass, kg; radius, m; burn duration, s; heat release, W (0 means no fuel).
      */
     public final FuelPool pool;

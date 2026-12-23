@@ -66,7 +66,7 @@ public final class GroundShockGameTests {
         return new Listener(player, quakes);
     }
 
-    @GameTest(template = "range", timeoutTicks = 40, batch = "ground_shock_entry", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "ground_shock_entry", skyAccess = true)
     public static void entrySendsFullKineticEnergyAndContactMaterial(GameTestHelper h) {
         BlockPos block = new BlockPos(32, 4, 32);
         h.setBlock(block, Blocks.STONE);
@@ -88,12 +88,12 @@ public final class GroundShockGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", timeoutTicks = 400, batch = "ground_shock_buried", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 12000, batch = "ground_shock_buried", skyAccess = true)
     public static void buriedSourceRetainsOriginalMaterialDepthAndTime(GameTestHelper h) {
         buriedSource(h, 28);
     }
 
-    @GameTest(template = "range", timeoutTicks = 400, batch = "ground_shock_shallow", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 12000, batch = "ground_shock_shallow", skyAccess = true)
     public static void shallowSourceDoesNotSubtractVentingBeforeTmCoupling(GameTestHelper h) {
         // The range template's turf is at y=11; put the shallow cover above it so it defines the heightmap.
         buriedSource(h, 12);

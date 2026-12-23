@@ -13,7 +13,7 @@ import java.util.List;
 
 /**
  * Conventional strike destruction at the listener through the nuclear strike's mechanism ({@link Clatter}): glass a
- * charge's wave broke ({@code warhead.Shatter}), the material a collapse dropped ({@code warhead.StrikeCollapse}) and
+ * charge's wave broke and the material a collapse dropped (both only in recordings of older versions) and
  * debris pieces landing ({@code entity.DebrisEntity}). Each source's sound power is the clatter law ({@link Clatter#watts});
  * arrivals at the ear sum by power into quarters, so a missile's hundreds of windows or a salvo's collapses take a
  * bounded number of channels. Volume up to the conventional ceiling ({@link Sources#GLASS}).

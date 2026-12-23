@@ -52,9 +52,8 @@ smoke thinner than an engine's cell, the `FarBlasts` event, strikes the client d
 - Every conventional effect, smoke source and trail ages on motion age M (`docs/design/time.md` §8.3 rule 2):
   `BlastTime`, the smoke clock (`SmokeClock`, compared only as differences) and trail births (`TrailPoints.age`) move by an unseen
   jump once, when `ClientClock.set` reports it (`fx/CountedJump`), with no crossfade; a counted jump is at least an hour, past
-  `CloudModel.LIFE_MAX` and every trail's life; the engine starts anew at the present ages (`MatterGame.jump`). Crater fuel ages
-  alike on both sides: server cells (`warhead/FuelFires.follow`), the smoke source (`FireSmoke.jump`: ends where its law ran out)
-  and its roar (`BlastSounds.jump`); crater fuel burns within its show, where S is M; an oil fire burns on while its substation is
+  `CloudModel.LIFE_MAX` and every trail's life; the engine starts anew at the present ages (`MatterGame.jump`). Crater fuel of old recordings
+  ages with its smoke source (`FireSmoke.jump`: ends where its law ran out) and its roar (`BlastSounds.jump`); an oil fire burns on while its substation is
   out. A new source must not hold its own clock that skips jumps.
 
 ## Look reference

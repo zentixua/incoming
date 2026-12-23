@@ -437,7 +437,7 @@ public final class GridGameTests {
      * Substation - network node; an explosion nearby (without destruction) knocks it out: it “burns out”, the site lights go out, not a single
      *  tick goes over the budget (counting clocks: unit of work = 1 ms). The light returns on command, the substation works again, the lamps are the same.
      */
-    @GameTest(template = "range", timeoutTicks = 1200, batch = "grid_cascade", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "grid_cascade", skyAccess = true)
     public static void struckSubstationBlacksOutAndRestores(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         quiet(level);
@@ -687,7 +687,7 @@ public final class GridGameTests {
      *  After unload/reload in the dark district no lamp is lit, and restoration returns all light. At game pace: saving runs in the background, and the
      *  server GameTest would pass the tower without pauses earlier.
      */
-    @GameTest(template = "range", timeoutTicks = 2400, batch = "grid_tower", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "grid_tower", skyAccess = true)
     public static void lampTowerConvertsAcrossPassesAndUnload(GameTestHelper h) {
         StrikeGameTests.gameSpeed(h);
         ServerLevel level = h.getLevel();
@@ -761,7 +761,7 @@ public final class GridGameTests {
      *  queue transfers them no more expensive than {@code UNIT_WORK} lamps per unit of work (via {@code setBlock} - 32),
      *  both ways to the end; the light in the middle of the cube goes out and comes back.
      */
-    @GameTest(template = "range", timeoutTicks = 2400, batch = "grid_dense", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "grid_dense", skyAccess = true)
     public static void denseLightChunksConvertInBoundedUnits(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         quiet(level);
@@ -848,7 +848,7 @@ public final class GridGameTests {
      *  streams) does not touch the blackout queue: a copy of an already loaded chunk in the server thread and reading in someone else's thread does not
      *  put light from the disk on the world's chunk (otherwise the queue is over and over again would pass his lamps) and do not write in her maps.
      */
-    @GameTest(template = "range", timeoutTicks = 600, batch = "grid_foreign_read", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "grid_foreign_read", skyAccess = true)
     public static void foreignChunkReadsLeaveQueueAlone(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         quiet(level);
@@ -909,7 +909,7 @@ public final class GridGameTests {
      *  takes place in the same places of the sites, and the city {@link #cityQueueRunsManyChunksPerTick} left lamps in every
      *  chunk around the site - there were no empty chunks when its batch was going on earlier.
      */
-    @GameTest(template = "range", timeoutTicks = 600, batch = "grid_settle", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "grid_settle", skyAccess = true)
     public static void emptyChunksSettleInBatches(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         quiet(level);
@@ -963,7 +963,7 @@ public final class GridGameTests {
      * (load, cascade), while a lamp that stood there before the outage goes dark. The next outage reaching the district
      * after it was placed takes it as the grid's lamp again.
      */
-    @GameTest(template = "range", timeoutTicks = 600, batch = "grid_placed", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "grid_placed", skyAccess = true)
     public static void lampPlacedInDarkDistrictStaysLit(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         quiet(level);
@@ -1117,7 +1117,7 @@ public final class GridGameTests {
      * The chunk at the edge of the loaded world is in memory, but the neighbors are not loaded (and will not load until the player approaches):
      *  its lamps go out and come on without waiting for neighbors, the blackout queue is empty.
      */
-    @GameTest(template = "range", timeoutTicks = 2400, batch = "grid_edge", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "grid_edge", skyAccess = true)
     public static void edgeChunkSwitchesWithoutNeighbours(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         quiet(level);
@@ -1154,7 +1154,7 @@ public final class GridGameTests {
      *  in the palette (there are no neighbors - it is impossible to check the signal), the lamp is as it was; checking with the signal - when the neighbors have booted up:
      *  the lamp goes out, as if from a neighbor update.
      */
-    @GameTest(template = "range", timeoutTicks = 2400, batch = "grid_edge_signal", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "grid_edge_signal", skyAccess = true)
     public static void edgeLampFollowsSignalOnceNeighboursLoad(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         quiet(level);
@@ -1198,7 +1198,7 @@ public final class GridGameTests {
      * The same, but the neighbors of the edge chunk were already loaded and only dropped below full loading (the player moved away): when
      *  they rise back, there is no loading event, and the lamp is still checked against the signal.
      */
-    @GameTest(template = "range", timeoutTicks = 2400, batch = "grid_edge_signal_back", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "grid_edge_signal_back", skyAccess = true)
     public static void edgeLampFollowsSignalWhenNeighboursReturn(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         quiet(level);

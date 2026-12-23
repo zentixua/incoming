@@ -44,6 +44,18 @@ class OpeningTest {
         for (int i = 0; i < r.size; i++) assertTrue(r.vz[i] < 0, "crater of a wall flies back out");
     }
 
+    /** Three blocks of brick are 0.75 m of it, and 50 kg cut 1.76 m: the way out is open, though it lies three blocks away. */
+    @Test
+    void aThickWallThatIsCutThroughOpensToItsLastBlock() {
+        Removals r = hit(new Town().box(-10, 0, 0, 10, 20, 2, Stuffs.BRICK), .5, 10.5, 0, 0, 0, 1, 0, 50);
+        assertTrue(r.through > 0);
+        for (int z = 0; z < 3; z++) {
+            boolean open = false;
+            for (int i = 0; i < r.size; i++) open |= r.x[i] == 0 && r.y[i] == 10 && r.z[i] == z;
+            assertTrue(open, "layer " + z);
+        }
+    }
+
     @Test
     void theSoilThrownMatchesTheBowl() {
         Removals r = hit(new Town(), .5, 0, .5, 0, -1, 0, 0, 1000);

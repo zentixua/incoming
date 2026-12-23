@@ -57,7 +57,7 @@ sections = [
     ("Strikes and nuclear detonations", r"Incoming/\]: (Strike:|Nuclear detonation|ICBM)"),
     ("Collapse: replans, stops, claim-kept plans", r"Incoming/\]: Collapse at .* (replanned|stopped|kept standing)"),
     # Vanilla lateness accumulates between reports; include nearby strikes and slow ticks, excluding chat.
-    ("Server lateness", r"^(?!.*(\[CHAT\]|\]: (\[Not Secure\] )?<)).*(Can't keep up|Incoming/\]: (Strike:|Impacts \(|Strike summary \(|Impact series summary \(|Blast: removing block|Nuclear tick|Server thread stalled)|Teleported)"),
+    ("Server lateness", r"^(?!.*(\[CHAT\]|\]: (\[Not Secure\] )?<)).*(Can't keep up|Incoming/\]: (Strike:|Impacts \(|Strike summary \(|Impact series summary \(|Nuclear tick|Server thread stalled)|Teleported)"),
     ("Projectiles: lost targets, self-destruction, interceptions", r"Incoming/\]: Projectiles: "),
     ("Legacy datapack migration", r"Incoming/\]: (Disabling old datapacks|Datapack settings moved|Removed objectives of the old datapack)"),
     ("Unknown sounds", r"Unable to play unknown soundEvent|Missing sound for event: (incoming|snassets):"),

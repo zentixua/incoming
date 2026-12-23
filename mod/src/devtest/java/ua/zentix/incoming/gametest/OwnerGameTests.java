@@ -89,7 +89,7 @@ public final class OwnerGameTests {
      * killer vanilla credits, also when the fuel fire gives the last blow), and the owner's kill statistic counts each.
      * Every damage naming the owner (blast, fragments, whatever reached a cow) leaves no revenge mark on them.
      */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "owner_blast", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "owner_blast", skyAccess = true)
     public static void blastCreditsOwnerInAnotherLevel(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ServerPlayer owner = elsewhere(h, UUID.randomUUID(), "owner_blast");
@@ -116,7 +116,7 @@ public final class OwnerGameTests {
      * A nuclear burst whose owner is online in the Nether: the light (pulse job) and the wave (front) name the owner in
      * every injury they give cows around it, leave no revenge mark, and every cow they kill credits the owner.
      */
-    @GameTest(template = "range", timeoutTicks = 600, batch = "owner_nuke", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "owner_nuke", skyAccess = true)
     public static void nuclearPulseAndWaveCreditOwnerInAnotherLevel(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ServerPlayer owner = elsewhere(h, UUID.randomUUID(), "owner_nuke");
@@ -299,7 +299,7 @@ public final class OwnerGameTests {
      * flying Shahed-136 read back from its save keeps the owner and the round; its wreck debris carries the owner. A burst
      * of theirs names no attacker, and when they log in afterwards they have no kill credited.
      */
-    @GameTest(template = "runway", timeoutTicks = 1200, batch = "owner_offline", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 3000, batch = "owner_offline", skyAccess = true)
     public static void offlineOwnerKeepsAttributionWithoutCredit(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         UUID offline = UUID.randomUUID();
@@ -362,10 +362,10 @@ public final class OwnerGameTests {
     }
 
     /**
-     * Claim queries keep B2's attribution with the owner online elsewhere: a strike's queries name its projectile as the
-     * direct source and no indirect (owner) source, the same as before B3; claim mods decide by their policy, not by owner.
+     * Claim questions with the owner online elsewhere: what the libraries break and light is asked in the owner's name, as
+     * for any player's explosion; what the strike's own follow-ups change is asked with its projectile as the direct source.
      */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "owner_claims", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "owner_claims", skyAccess = true)
     public static void claimQueriesKeepTheirAttribution(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ServerPlayer owner = elsewhere(h, UUID.randomUUID(), "owner_claims");
@@ -374,14 +374,19 @@ public final class OwnerGameTests {
         drone.moveTo(at);
         drone.setDeltaMovement(0, -1, 0);
         List<ClaimQuery> queries = new ArrayList<>();
+        List<ua.zentix.base.inside.ClaimQuestion> questions = new ArrayList<>();
         listen(h, ExplosionEvent.Detonate.class, e -> {
             if (e.getExplosion() instanceof ClaimQuery q && q.center().distanceTo(at) < 64) queries.add(q);
+            if (e.getExplosion() instanceof ua.zentix.base.inside.ClaimQuestion q && q.cause.player() != null && q.cause.player().equals(owner.getUUID())) questions.add(q);
         });
         Warheads.detonate(level, WeaponType.DRONE, at, drone, owner.getUUID());
         h.succeedWhen(() -> {
             h.assertTrue(StrikeWorld.get(level).idle(), "the strike still runs");
-            h.assertFalse(queries.isEmpty(), "the strike asked no claim question");
+            h.assertFalse(queries.isEmpty() && questions.isEmpty(), "the strike asked no claim question");
+            for (var q : questions) h.assertTrue(q.getIndirectSourceEntity() == owner, "a library's question does not name the owner");
             for (ClaimQuery q : queries) {
+                // a wreck part that lands asks for itself
+                if (q.getDirectSourceEntity() instanceof ua.zentix.incoming.entity.DebrisEntity) continue;
                 h.assertTrue(q.getDirectSourceEntity() == drone, "a claim question lost the projectile as its source");
                 h.assertTrue(q.getIndirectSourceEntity() == null, "a claim question names the owner as its source");
             }

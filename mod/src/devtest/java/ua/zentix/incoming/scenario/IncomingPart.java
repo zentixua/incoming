@@ -170,7 +170,6 @@ final class IncomingPart implements SandboxPart {
         // the world's list of past strikes and burning craters: the next strike would send it all back to the client
         box.onServer(server -> {
             server.overworld().removeData(ua.zentix.incoming.registry.ModAttachments.STRIKE_CLOUDS.get());
-            server.overworld().removeData(ua.zentix.incoming.registry.ModAttachments.FUEL_FIRES.get());
         });
         // SAM ({@code sam}): loaded, it would shoot down the projectiles of the next effects
         BlockPos s = BlockPos.containing(box.site());

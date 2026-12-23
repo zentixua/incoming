@@ -212,7 +212,7 @@ public final class FireSmoke {
     }
 
     /**
-     * Crater fuel burns as Minecraft fire on cells (server, {@code warhead/FuelFires}) under {@code burn}, with the law's heat
+     * Crater fuel burns as Minecraft fire on cells (server, recordings before the fires library) under {@code burn}, with the law's heat
      * and fuel soot, age-based {@link FuelBurn#share} ({@code age} s already since impact): a client source
      * above the burning cells' centroid; flame lights smoke and world. Cell fire is the blocks themselves.
      */

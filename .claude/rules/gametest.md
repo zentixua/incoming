@@ -70,9 +70,8 @@ Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `Climb
   settlement layouts, chunk I/O, `RuinWorkers`, then `InstantChunks.settle`), counting clocks (shared and
   `usePreparationClockForTest`) and `work.OpenLoadPace`; its 60 s wall limit only catches hangs. At 50 ms/tick,
   `nuke_prep_border`'s plan readiness otherwise follows the runner.
-- A conventional collapse solves on `Util.backgroundExecutor` in wall time (~0.1 s on CI) while an idle GameTest server
-  runs 100 ticks in about a millisecond: a test whose tick deadline spans a collapse finishes the solve every tick
-  (`StrikeSupport.awaitSolvesForTest`, `WorkGameTests.settleSolves`).
+- A big charge and a fall are counted on background threads in wall time while an idle GameTest server runs 100 ticks in about a millisecond: wait for
+  the end of the work, never a number of ticks (`StrikeWorld.idle()`, which waits for the falls too; for a bare charge `gametest/Charge.done`).
 - Never assert a fixed tick latency for a wall-time-bounded burst: `dh_front` uses a separate per-preparation send clock
   (stationary: exact section deadline); `dh_front_budget` charges a full send budget per copy (one section per tick).
   Production stays `System.nanoTime`; both wait for completed async copies before arming the front.
@@ -143,29 +142,16 @@ Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `Climb
 - `SurfaceGameTests` (batches `surface_<weapon>`, `surface_<weapon>_nearby`, `surface_bomb`) runs the real strike path
   (`Warheads.detonate` with a weapon entity, axis from the spec impact angle; the bomb dropped by a B-2) over seven
   surfaces against sourced laws and data spread; `grep SURFACEBENCH` in the shard log; each row prints once. Sub-block
-  craters (Lancet, Grad) sum grid strikes with 2σ of random whole-block addition (`lawBlocks`); cohesive media count
-  removed volume + saved damaged depth (`SurfaceDamage`); a block fraction is not a hole; slabs over void follow
+  craters (Lancet, Grad) sum grid strikes with 2σ of random whole-block addition (`lawBlocks`); slabs over void follow
   `BreachModel` (table B-3). Fixed seeds and `blast_crater_seed`: see `warhead.md`.
-- Strike completion is `StrikeWorld.idle()`, not empty `impacts()` (the bomb timeline schedules collapse at tick 22).
-  Sand/gravel pits include fall into the cavity: wait for timeline and crater falls, count `FallingBlockEntity` from
-  spawn (before `CraterFalls` may place it), separate from ejection; the camouflet's three-column displacement limit
-  stays and fallen count is not a radius adjustment.
+- Strike completion is `StrikeWorld.idle()`, not empty `impacts()`: the strike holds its ground until all that fell near it lies.
 - Position hashes move with the platform: threshold jitter ±15 % (`BlockResponse.jitterAt`) moves the edge −17…+22 %.
   `WorldNoise` patches span 12+ blocks: compare zones several patches wide (`scorchFadesOutwardInPatches`).
-  Compare a block with its own threshold, posts at fixed fractions of its radius (`BlastGameTests.radiusTest`).
-  `BlastGameTests.layPosts` puts posts on ray steps (`sampledPosts`): an even 16³ grid has no zero-component rays, so a
-  block may fall between all rays; `surface_layout` keeps the reproducing position and 31 offsets. A post's share is
-  what the law reads: its nearest 0.3 m ray sample over `ownRange` (spread divides pressure and impulse); the nearest
-  face over Jarrett's range of the spread threshold put a +15 % rocket board post 1.5 m out at 0.74; the law
-  reads it at 1.8 m, its own edge (`surface_rocket_nearby`: intact in 7 of 120).
-- Thrown rubble is a position hash at its element's share (`StrikeSupport.rubbleOf`, brick 0.43): a claim about a few
-  pieces sums several far-apart houses (`brickRoofFallsIntoTheRoom`: one roof leaves none inside in 7 of 40 runs).
+- Rubble lies where the fall's physics puts it: a claim about a few pieces sums several far-apart houses (`brickRoofFallsIntoTheRoom`).
 - Hits aim by spec miss (`WeaponSpec.Route#miss`, Shahed axial σ 3 m): compare with `aimPoint`, not the target.
-- After a blast, rubble (`Collapse`, world-hash landing) or fire may fill a broken block's spot: assert the block is
-  gone, not air. A broken full block lands back on its cell as itself for 12 % of positions
-  (`RuinPlanner.leavesRubble`): a lone test block sits where it leaves none (`blastBreaksLightKeepsMasonryFellsTrees`);
-  plan each step over the untouched chunk (`minedPlankMakesPlanStaleBeforeTheFlash`). "Every chosen position ends empty"
-  holds only with `WorkGameTests.explosionOnly` (`buildTown`); with collapse on, ~1 town salvo in 8 leaves bricks there.
+- After a blast, rubble or fire may fill a broken block's spot: assert the block is gone, not air. In nuclear ruins a broken full block lands back on
+  its cell as itself for 12 % of positions (`RuinPlanner.leavesRubble`): a lone test block sits where it leaves none
+  (`blastBreaksLightKeepsMasonryFellsTrees`); plan each step over the untouched chunk (`minedPlankMakesPlanStaleBeforeTheFlash`).
 - `BlastBody.hit` loses health by per-body fate (`BlastBody.fate`, body UUID + wave id): record the throw (`push`) to
   prove a hit (`craftBlocksGoRightAfterDamage`).
 - Nuclear ground traces follow seeded noise plus coordinate grain (`RuinPlanner`, world seed 0): a fixture needing a
@@ -184,10 +170,9 @@ Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `Climb
 - `-PscenarioRealChunks` alone exposes area waits and sync waits for ticket-requested chunks.
 - Work lanes (root 1) count work (`WorkBudgetWatch`): each flight's tick budget is checked; "explosion" comes from
   `ExplosionEvent.Start` in impact work. Removal of the chosen block is recorded by `BlockEvent.NeighborNotifyEvent`
-  with air or fire (debris falls in before batches finish); `StagedExplosion` skips a position whose block changed.
+  with air or fire (debris falls in before batches finish); a changed block is skipped by the charge.
   Chosen is the explosion's own `Detonate` list; the strike's `ClaimQuery` detonates (crater, collapse, fire, rubble
-  landing) offer candidates and are only logged: a crater cell dug less than a metre into cohesive ground stays as saved
-  damage (`CraterJob.digColumn` `damagedPos`, `SurfaceDamage`; `drone_far.mob.quarry.1`–`4` left 1–3 of them standing).
+  landing) offer candidates and are only logged.
 - The world is deleted before launch. Flight before detonation must not touch `level.random` (shared by the batch); bomb
   drilling does, so its baseline ends at ground entry.
 - New disturbances append to `Scenario.Disturbance`; new weapons/target types shift everything: rerecord. Flaws fixed by

@@ -71,7 +71,6 @@ public final class FragmentStrike implements UnitQueue.Job {
 
     @Nullable
     private final BlastArea area;
-    private final List<StagedExplosion> after;
     private final BooleanSupplier happened;
     private final FragmentModel model;
     private final Vec3 centre, axis;
@@ -95,10 +94,9 @@ public final class FragmentStrike implements UnitQueue.Job {
     private int glassBroken, chipped;
     private boolean done;
 
-    private FragmentStrike(@Nullable BlastArea area, List<StagedExplosion> after, BooleanSupplier happened, FragmentModel model, Vec3 centre,
+    private FragmentStrike(@Nullable BlastArea area, BooleanSupplier happened, FragmentModel model, Vec3 centre,
                            Vec3 axis, long seed, @Nullable Entity direct, @Nullable UUID owner, boolean glassRule, boolean blockRule) {
         this.area = area;
-        this.after = after;
         this.happened = happened;
         this.model = model;
         this.centre = centre;
@@ -111,13 +109,13 @@ public final class FragmentStrike implements UnitQueue.Job {
     }
 
     /**
-     * Queue the strike's fragments as impacts: after the explosions {@code after}, if the main one happened ({@code
+     * Queue the strike's fragments as impacts: once the charge has gone off ({@code
      * happened}).
      */
-    static FragmentStrike queue(ServerLevel level, @Nullable BlastArea area, List<StagedExplosion> after, BooleanSupplier happened,
+    static FragmentStrike queue(ServerLevel level, @Nullable BlastArea area, BooleanSupplier happened,
                                 FragmentModel model, Vec3 centre, Vec3 axis, long seed, @Nullable Entity direct, @Nullable UUID owner,
                                 boolean glassRule, boolean blockRule) {
-        FragmentStrike job = new FragmentStrike(area == null ? null : area.retain(), after, happened, model, centre, axis, seed, direct, owner,
+        FragmentStrike job = new FragmentStrike(area == null ? null : area.retain(), happened, model, centre, axis, seed, direct, owner,
                 glassRule, blockRule);
         StrikeWorld.get(level).impacts().add(level, job);
         return job;
@@ -126,11 +124,6 @@ public final class FragmentStrike implements UnitQueue.Job {
     @Override
     public boolean ready(ServerLevel level) {
         return area == null || area.ready(level);
-    }
-
-    @Override
-    public boolean blocked() {
-        return Warheads.pending(after);
     }
 
     @Override

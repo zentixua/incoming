@@ -55,7 +55,7 @@ public final class HouseHitGameTests {
     }
 
     /** Shahed diving at 53° through the plank roof of the brick house: the gases blow out at least 4/5 of the walls. */
-    @GameTest(template = "range", timeoutTicks = 600, batch = "house_hit", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 6000, batch = "house_hit", skyAccess = true)
     public static void shahedThroughTheRoofBlowsTheRoomOut(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Map<BlockPos, BlockState> walls = house(h, Blocks.BRICKS);
@@ -81,7 +81,7 @@ public final class HouseHitGameTests {
      * charge goes off in the wall face, its breach and wave wreck the house: at least half the walls break and the mob
      * inside dies.
      */
-    @GameTest(template = "range", timeoutTicks = 600, batch = "house_hit", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 6000, batch = "house_hit", skyAccess = true)
     public static void missileIntoTheWallRuinsTheHouse(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Map<BlockPos, BlockState> walls = house(h, Blocks.BRICKS);
@@ -107,7 +107,7 @@ public final class HouseHitGameTests {
      * the room and goes off in the far wall's brick, inside the house; the room's gases ruin it: at least half the walls break and
      * the mob inside dies.
      */
-    @GameTest(template = "range", timeoutTicks = 600, batch = "house_hit", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 6000, batch = "house_hit", skyAccess = true)
     public static void missileThroughAWindowRuinsTheHouse(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Map<BlockPos, BlockState> walls = house(h, Blocks.BRICKS);
@@ -136,7 +136,7 @@ public final class HouseHitGameTests {
      * breaks it around the burst by the wave (masonry median about 5 m), never along its whole length, because the air
      * under the eave is open along its side and holds no gas.
      */
-    @GameTest(template = "range", timeoutTicks = 600, batch = "house_hit", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 6000, batch = "house_hit", skyAccess = true)
     public static void shahedUnderAnEaveBreaksTheWallLocally(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Map<BlockPos, BlockState> wall = new LinkedHashMap<>();

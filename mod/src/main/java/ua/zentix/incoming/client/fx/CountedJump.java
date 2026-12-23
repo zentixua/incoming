@@ -10,7 +10,7 @@ import ua.zentix.incoming.client.sound.BlastSounds;
  * strikes age by it at once ({@code docs/design/time.md} §8.3, rules 2 and 7). Their air lives on the motion age M:
  * fireballs ({@link BlastTime}), the thin smoke's clock ({@link SmokeClock}) and trails ({@link FarFlightView}). Their crater fuel burns in place within its show, where
  * the strike clock is M, so it ages alike: its smoke source ({@link FireSmoke#jump}) and its roar ({@link BlastSounds#jump}),
- * as the server's cells do ({@code warhead/FuelFires}). Nobody watched, so no crossfade. The matter engine begins anew at the later age
+ * as the server's cells do (recordings before the fires library). Nobody watched, so no crossfade. The matter engine begins anew at the later age
  * ({@link MatterGame#jump}). The detonations read the count
  * themselves ({@code ClientNuclear.Active#motionTicksAt}).
  */

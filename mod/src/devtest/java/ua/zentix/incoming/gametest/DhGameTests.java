@@ -20,6 +20,8 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.strike.StrikeWorld;
+import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.compat.DhUpdates;
 import ua.zentix.incoming.grid.ChunkLights;
@@ -87,16 +89,16 @@ public final class DhGameTests {
      * Explosion of a warhead: the crater chunk goes to LOD when the explosion released the area - once immediately (portions of the explosion -
      *  with one call), the second - when the area stopped crumbling. Per tick - no more than the queue limit.
      */
-    @GameTest(template = "range", timeoutTicks = 800, batch = "dh_blast", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "dh_blast", skyAccess = true)
     public static void blastReachesDhTwice(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Sent sent = sink(h);
         Vec3 at = Vec3.atCenterOf(h.absolutePos(CENTER.below(2)));
         ChunkPos crater = new ChunkPos(BlockPos.containing(at));
         long start = level.getGameTime();
-        Warheads.Probe blast = Warheads.testBlast(level, at, 6, true, false, System::nanoTime, 5_000_000L);
+        Warheads.testDetonate(level, WeaponType.DRONE, at, null, 7);
         h.succeedWhen(() -> {
-            h.assertTrue(blast.done(), "the explosion didn't end");
+            h.assertTrue(StrikeWorld.get(level).idle(), "the explosion didn't end");
             h.assertTrue(sent.count(crater) >= 2, "chunk crater went to LOD " + sent.count(crater) + " times");
             long first = sent.first(crater);
             h.assertTrue(first > start, "the chunk left before the explosion");
