@@ -1,6 +1,9 @@
 package ua.zentix.incoming.sound;
 
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.sound.Air;
+import ua.zentix.base.api.sound.Propagation;
+import ua.zentix.base.api.sound.Spectrum;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.strike.ThrustCurve;
 

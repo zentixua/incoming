@@ -3,6 +3,8 @@ package ua.zentix.incoming.client.sound;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.stream.IntStream;
+import ua.zentix.scene.sound.Loudness;
+import ua.zentix.scene.sound.PowerMix;
 
 /**
  * Which projectile-engine layers hold an OpenAL channel (without Minecraft, covered by a unit test).

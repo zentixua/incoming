@@ -25,7 +25,7 @@ class AirTest {
         // near the ground (sound): clear - reference 70%, in the rain it is saturated, as at the top
         assertEquals(Air.SURFACE_CLEAR, day.surfaceHumidity(), 1e-12);
         assertEquals(1, rain.surfaceHumidity(), 1e-12);
-        assertEquals(ua.zentix.incoming.sound.Air.HUMIDITY / 100, Air.SURFACE_CLEAR, 1e-12, "distant sounds are recorded in this air");
+        assertEquals(ua.zentix.base.api.sound.Air.HUMIDITY / 100, Air.SURFACE_CLEAR, 1e-12, "distant sounds are recorded in this air");
         assertEquals(Air.SURFACE_CLEAR + (1 - Air.SURFACE_CLEAR) / 2, Air.of(NOON, 1, 0.5, 0).surfaceHumidity(), 1e-12);
         assertTrue(night.brunt() >= day.brunt(), "the night is no less stable (neutral in strong winds)");
     }
