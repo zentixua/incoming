@@ -168,7 +168,8 @@ public final class FireGameTests {
         BlockPos at = t.absolutePos(new BlockPos(2, 2, 2));
         level.setBlockAndUpdate(at, Blocks.OAK_LOG.defaultBlockState());
         Fires.light(level, at, cause(true));
-        Field.of(level).hurry(200);
+        // a log alone burns for up to 245 s
+        Field.of(level).hurry(260);
         t.assertTrue(!Fires.burns(level, at), "it burnt out");
         level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState());
         level.setBlockAndUpdate(at, Blocks.OAK_LOG.defaultBlockState());
