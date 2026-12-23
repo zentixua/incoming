@@ -85,7 +85,7 @@ final class MatterDraw {
             // the solution, its bricks and the lights change by steps; the sun no faster
             if (matter.due()) e.picture.shine(way.x, way.y, way.z, matter.lights(f.exposure()), n != null && n.lamps() ? open : null,
                     (float) (eye.x - matter.originX), (float) eye.y, (float) (eye.z - matter.originZ));
-            if (f.own()) cost().picture();
+            cost().picture();
             if (Double.isNaN(e.picture.at()) || !e.picture.lit()) return;
             matter.show();
             Vector3f a = ray(rays, 0, 0), b = ray(rays, 0, 4f / screen.height);
