@@ -44,4 +44,12 @@ class MatterBudgetTest {
         while (c.tight > 1 && steps < 1000) { c.step(300); steps++; }
         assertTrue(steps <= 60, steps + " steps");
     }
+
+    /** A step prepared in a frame of a second, after which the clock is set back: it still ends in its own time. All smoke stood still for good. */
+    @Test
+    void aLongFrameWhileAStepIsPreparedDoesNotStopIt() {
+        MatterEngine.Pace p = new MatterEngine.Pace(); p.ready(18);
+        assertTrue(p.at(.1) < .1); assertTrue(p.at(1) >= 1);
+        p.ready(.9); assertTrue(p.at(.95) < .2, "a step prepared late is still spread"); assertTrue(p.at(1.25) >= 1);
+    }
 }

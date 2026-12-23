@@ -14,7 +14,7 @@ bool holds(int bi, ivec3 k, bool away) {
     if (h.z == 2u) {                        // the level ends here: the parent's block
         int p = br[bi].par; if (p < 0) return false;
         ivec3 q = up(bi, (k + s * 4) * 4 + 2) >> 2, t = q >> 2; if (t != ivec3(0)) { p = br[p].nb[nbi(clamp(t, -1, 1))]; if (p < 0) return false; }
-        q &= 3; return (!away || live[p].fast != 0u) && bitOf(live[p].hold, q.x + 4 * q.y + 16 * q.z);
+        q &= 3; return (!away || (live[p].fast & 1u) != 0u) && bitOf(live[p].hold, q.x + 4 * q.y + 16 * q.z);
     }
     return (!away || h.z == 1u) && bitOf(h.xy, k.x + 4 * k.y + 16 * k.z);
 }
@@ -33,7 +33,7 @@ void main() {
     if (WHAT == 0) { int k = int(gl_WorkGroupID.x) * 64 + i; if (k < TOUCHED) { int g = touch[4 * k]; uvec2 m = eighthOf(g & 7); atomicOr(live[g >> 3].hold.x, m.x); atomicOr(live[g >> 3].hold.y, m.y); } return; }
     int bi = list[OFS + int(gl_WorkGroupID.x)];
     if (WHAT == 1) {
-        if (i < 27) { int n = br[bi].nb[i]; if (i == 13) n = bi; around[i] = uvec3(0, 0, 2); if (n >= 0) around[i] = uvec3(live[n].hold, live[n].fast); }
+        if (i < 27) { int n = br[bi].nb[i]; if (i == 13) n = bi; around[i] = uvec3(0, 0, 2); if (n >= 0) around[i] = uvec3(live[n].hold, live[n].fast & 1u); }
         if (i < 2) woken[i] = 0u;
         barrier();
         ivec3 o = ivec3(i & 3, i >> 2 & 3, i >> 4); bool on = false;
@@ -46,6 +46,6 @@ void main() {
     } else if (i == 0) {
         uvec2 m = live[bi].awake; for (int k = 0; k < 27; k++) { int n = br[bi].nb[k]; if (n >= 0) m |= live[n].awake; }
         if (br[bi].par >= 0) m |= live[br[bi].par].awake;                   // where the level ends the apron is the parent's
-        live[bi].near = live[bi].near << 1 & 6u | uint((m.x | m.y) != 0u); live[bi].hold = uvec2(0); live[bi].fast = 0u;
+        live[bi].near = live[bi].near << 1 & 6u | uint((m.x | m.y) != 0u); live[bi].hold = uvec2(0); live[bi].fast = (live[bi].fast & 2u) << 1;
     }
 }

@@ -17,11 +17,11 @@ public final class StrikeLab {
         // a clear midnight: the light map under open sky with the tint of clouds (FarView.sky), linear
         float[] light = beam > 0 ? new float[]{1, 1, 1} : new float[]{.078f, .078f, .19f};
         Daylight.part(to[1], beam, light, sun, sky); for (int c = 0; c < 3; c++) sun[c] *= 1.6f;
-        MatterLab.Light.make(name, x, y, z, sun, sky, new float[]{.45f * open, .62f * open, open}, 0);
+        MatterLab.Light.make(name, x, y, z, sun, sky, new float[]{.53f * open, .70f * open, open}, 0);
     }
 
     public static void main(String[] args) throws Exception {
-        if (args[0].equals("examples") || args[0].equals("bodies")) { MatterLab.main(args); return; }
+        if (args[0].equals("examples") || args[0].equals("bodies") || args[0].equals("rooms")) { MatterLab.main(args); return; }
         MatterLab.window(); File out = new File(args[1]); out.mkdirs(); Map<String, String> set = MatterLab.settings(args);
         light("noon", .02f, 1, .02f, 1); light("evening", .98f, .1736f, .02f, 1); light("dark", .98f, -.17f, .02f, 0);
         if (set.containsKey("count")) MatterPicture.defines = new String[]{"COUNT"};

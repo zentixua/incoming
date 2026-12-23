@@ -52,6 +52,21 @@ class SandboxCommandTest {
         assertThrows(IllegalArgumentException.class, () -> SandboxCommand.parse("raid 4 60 2 tank"));
     }
 
+    /** Films: every frame's second, the last one included; the walk, the lit street and the substation. */
+    @Test
+    void parsesFilms() {
+        assertArrayEquals(new double[] {10, 10.5, 11, 11.5, 12}, SandboxCommand.parse("film a 2 10 12").filmed(), 1e-9);
+        assertEquals(1801, SandboxCommand.parse("film a 30 0 60").filmed().length);
+        assertEquals(-.5, SandboxCommand.parse("film a 30 -0.5 20").filmed()[0]);
+        assertThrows(IllegalArgumentException.class, () -> SandboxCommand.parse("film a 30 5 5"));
+        assertThrows(IllegalArgumentException.class, () -> SandboxCommand.parse("film ../a 30 0 5"));
+        assertFalse(SandboxCommand.parse("walk 5.6 1 12").effect());
+        assertThrows(IllegalArgumentException.class, () -> SandboxCommand.parse("walk 5 3 1"));
+        assertTrue(SandboxCommand.parse("real missile street").street());
+        assertTrue(SandboxCommand.parse("real drone substation").substation());
+        assertThrows(IllegalArgumentException.class, () -> SandboxCommand.parse("real drone substation 2"));
+    }
+
     /** The game's own state: the server's commands, the window, the pause and a frame of whatever stands. */
     @Test
     void parsesCommandsOfTheGamesState() {

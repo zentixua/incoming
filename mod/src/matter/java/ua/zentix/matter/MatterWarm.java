@@ -129,6 +129,7 @@ final class MatterWarm {
         // a slab falls through it every other step: the programs with a body are others than those without
         Solid.Pose at = new Solid.Pose(); at.x = ex; at.y = ey + 3; at.z = ez; at.vy = -4; at.wx = 1; at.when = engine.end() + STEP;
         engine.solids((turn & 2) == 0 ? new ArrayList<>() : new ArrayList<>(List.of(new Bodies.Held(Solid.box(3, 1, 3), at))));
+        if (!MatterGl.FIRSTS.met("filled")) engine.change();
         engine.begin(STEP, List.of(new Release(ex, ey + 2, ez, Shape.ball(0, 0, 0, 2), a, .5f, turn, Dust.EARTH, false)));
         for (int i = 0; i < 8; i++) { blocks.walls(ex + i, ey + 1, ez); blocks.open(ex + i, ey + 1, ez, ex + i, ey + 20 + turn, ez + 30); }
         blocks.read(); share = 0; prepare(); turn++; if (left > 1 || all()) left--;
@@ -146,7 +147,7 @@ final class MatterWarm {
         Matrix4f rays = new Matrix4f().perspective(1, 16 / 9f, .1f, 1000).lookAlong(0, 0, 1, 0, 1, 0).invert();
         float lit = (drawings++ & 1) == 0 ? 1 : .05f;       // by day and by night: the picture has programs of its own for each
         MatterPicture.View view = new MatterPicture.View(ex, ey + 2, ez - 15, rays.get(new float[16]), null, .06f, new float[]{lit, lit, lit}, new float[]{.3f * lit, .4f * lit, .5f * lit}, new float[]{.62f, .5f, .37f}, new float[]{1e-4f, 2e-5f, 0, 1 / 1200f},
-                new float[]{.5f, .6f, .7f}, new float[3], STEP, turn);
+                new float[]{.5f, .6f, .7f}, 1, new float[3], STEP, turn);
         engine.picture.draw(view, new MatterPicture.Behind(distance, 0, 0, 0, null, 0, null), screen);
         // the log's own question to the card has a program too
         if (sight == null) sight = new MatterSight();
@@ -172,7 +173,7 @@ final class MatterWarm {
             for (int l = 0; l < MatterGrid.LEVELS; l++) {
                 Brick b = new Brick(0, l, i, 0, -i, i);
                 GameBlocks.estimate(l, i, 0, -i, (x, z) -> 3 + (x * 31 + z * 17 + seed & 7), (i & 7) == 0 ? (x, y, z) -> (x + y + z & 3) == 0 : null, cells);
-                MatterGrid.read(b, true, cells); b.walls = MatterEngine.walls(cells); b.clear = MatterEngine.clear(b, cells); b.write(words, 0, 0, 0, 0); sum += words[7] + b.clear;
+                MatterGrid.read(b, true, cells); b.walls = MatterEngine.walls(cells); b.under = MatterEngine.under(cells); b.clear = MatterEngine.clear(b, cells); b.write(words, 0, 0, 0, 0); sum += words[7] + b.clear;
             }
             for (int k = 0; k < 64; k++) sum += Unevenness.ground(.6, seed, k * 3.7, i * 1.3);
         }
