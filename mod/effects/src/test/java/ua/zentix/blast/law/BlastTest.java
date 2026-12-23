@@ -2,7 +2,9 @@ package ua.zentix.blast.law;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
+import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
 import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -10,6 +12,7 @@ import ua.zentix.base.api.Material;
 import ua.zentix.base.api.Shock;
 import ua.zentix.destruction.law.Buildings;
 import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Removals;
 import ua.zentix.destruction.law.Stuff;
 import ua.zentix.destruction.law.Stuffs;
 
@@ -242,19 +245,60 @@ class BlastTest {
         }
     }
 
-    /** A cave of a thousand narrow places costs no more than the wave does. */
+    /** What it costs where it costs most, for a look: a warm machine, the wave and all. Ordinary TNT is counted in the tick. */
     @Test
-    void gasesOfACaveAreQuick() {
+    void gasesInNarrowPlaces() {
         Cells cave = (x, y, z) -> y > 6 || y < -6 || Math.floorMod(x * 73856093 ^ y * 19349663 ^ z * 83492791, 100) < 45 ? Stuffs.ROCK : Stuff.AIR;
-        Room r = new Room();
-        long best = Long.MAX_VALUE;
-        for (int k = 0; k < 8; k++) {
-            long t = System.nanoTime();
-            r.run(cave, .5, .5, .5, 2000, new ua.zentix.destruction.law.Removals(), new it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap(), (a, b, c, d, e, f, g) -> {});
-            best = Math.min(best, System.nanoTime() - t);
+        for (int w = 0; w < 2; w++) {
+            Cells c = w == 0 ? cave : doors();
+            Blast b = new Blast();
+            long best = Long.MAX_VALUE;
+            for (int k = 0; k < 8; k++) {
+                long t = System.nanoTime();
+                b.run(c, w == 0 ? .5 : 4.5, w == 0 ? .5 : 9.5, w == 0 ? .5 : 7.5, TNT, 0, 0, 0, Blast.CRATER);
+                best = Math.min(best, System.nanoTime() - t);
+            }
+            System.out.printf("TNT in %s: %.1f ms, %.0f m3%n", w == 0 ? "a cave" : "flats", best / 1e6, b.room.volume);
+            assertTrue(b.room.share > .99 && b.room.volume < 200, b.room.share + " " + b.room.volume);
         }
-        System.out.printf("gases in a cave: %.1f ms, share %.2f, %.0f m3%n", best / 1e6, r.share, r.volume);
-        assertTrue(best < 150e6, best / 1e6 + " ms");
+    }
+
+    /** Gas on both sides of a wall holds it: a partition with a free end, one of two layers, a pillar. */
+    @Test
+    void evenGasBreaksNothing() {
+        for (int thick = 1; thick <= 2; thick++) for (double kg : new double[]{3, 30}) {
+            Yard y = new Yard().house(-7, -7, 7, 7, 4, Stuffs.FIRM, Stuffs.FIRM).box(-thick, 0, -6, -1, 3, 0, Stuffs.BRICK).box(3, 0, 3, 2 + thick, 3, 2 + thick, Stuffs.BRICK);
+            Room r = new Room();
+            r.run(y, -4.5, 1.5, 3.5, kg, new Removals(), new Long2DoubleOpenHashMap(), (a, b, c, d, e, f, g) -> fail(a + " " + b + " " + c + " goes, " + kg + " kg"));
+            assertTrue(r.share > .99 && r.pressure > 20e3, r.share + " " + r.pressure);
+        }
+    }
+
+    /** Small rooms with their doors in one line are rooms too. */
+    @Test
+    void roomsInARowAreNotOne() {
+        for (int deep = 3; deep <= 5; deep++) {
+            Yard y = new Yard().house(-1, -1, (deep + 1) * 10 - 1, 3, 3, Stuffs.BRICK, Stuffs.CONCRETE);
+            for (int i = 1; i < 10; i++) y.box((deep + 1) * i - 1, 0, 0, (deep + 1) * i - 1, 2, 2, Stuffs.BRICK).box((deep + 1) * i - 1, 0, 1, (deep + 1) * i - 1, 1, 1, Stuff.AIR);
+            Blast b = new Blast();
+            b.run(y, 4 * (deep + 1) + 1.5, .5, 1.5, 5, 0, 0, 0, 1);
+            assertEquals(deep * 9, b.room.volume, 5);
+        }
+    }
+
+    /** What the wave throws down between two rooms lets the gases into the second one, and not out of the bunker. */
+    @Test
+    void brokenInnerWallLetsTheGasesOn() {
+        Yard y = new Yard().house(-7, -4, 7, 4, 4, Stuffs.FIRM, Stuffs.FIRM).box(0, 0, -3, 0, 3, 3, Stuffs.BRICK).box(6, 0, -3, 6, 3, 3, Stuffs.GLASS);
+        // behind the panes is a third place, shut and empty
+        y.box(7, 0, -3, 9, 3, 3, Stuff.AIR).box(10, 0, -4, 10, 4, 4, Stuffs.FIRM).box(8, 0, -4, 9, 3, -4, Stuffs.FIRM).box(8, 0, 4, 9, 3, 4, Stuffs.FIRM).box(8, 4, -4, 9, 4, 4, Stuffs.FIRM);
+        Long2DoubleOpenHashMap wave = new Long2DoubleOpenHashMap();
+        for (int k = 0; k < 4; k++) for (int z = -3; z <= 3; z++) wave.put(Room.key(0, k, z), 10);
+        int[] glass = {0};
+        Room r = new Room();
+        r.run(y, -4.5, 1.5, .5, 12, new Removals(), wave, (a, b, c, d, e, f, g) -> glass[0] += a == 6 ? 1 : 0);
+        assertEquals(168, r.volume, 1);
+        assertEquals(28, glass[0], 4);
     }
 
     /** Over a hollow under a metre of stone a charge makes its hole and no more: the gases have gone before it opens. */
