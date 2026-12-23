@@ -76,6 +76,12 @@ public final class Blast {
         room.clear();
         wave.clear();
         if (!(kg > 0)) return;
+        // a point on a face may round into the block: the charge lies before it
+        for (int i = 0; i < 4 && (ax != 0 || ay != 0 || az != 0) && cells.at(Charge.floor(x), Charge.floor(y), Charge.floor(z)).solid(); i++) {
+            x -= ax * .05;
+            y -= ay * .05;
+            z -= az * .05;
+        }
         if (Water.in(cells, x, y, z)) {
             // nothing breaks; bodies in the water are Water's, those above it get what comes out
             double under = Water.depth(cells, x, y, z), out = kg * Water.vents(kg, under);
@@ -90,7 +96,7 @@ public final class Blast {
             working = Charge.working(cells, x, y, z, out);
             wave.run(cells, x, y, z, working, contact, (bx, by, bz, t, sx, sy, sz) -> add(bx, by, bz, t, sx, sy, sz, false));
             for (int i = 0; i < size; i++) fast.put(place[i], Math.sqrt(vx[i] * vx[i] + vy[i] * vy[i] + vz[i] * vz[i]));
-            room.run(cells, x, y, z, out, fast, (bx, by, bz, t, sx, sy, sz) -> add(bx, by, bz, t, sx, sy, sz, false));
+            room.run(cells, x, y, z, out, contact, fast, (bx, by, bz, t, sx, sy, sz) -> add(bx, by, bz, t, sx, sy, sz, false));
         }
         sort();
     }

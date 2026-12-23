@@ -259,6 +259,23 @@ public final class Wave {
         return c < 0 ? 0 : peak[c];
     }
 
+    /**
+     * Kilograms in the open that would give the wave that came out to the rim: what a cellar or a closed house kept in is missing. Far away the
+     * wave heals behind what it went round, so the mean over the sky decides.
+     */
+    public double beyond() {
+        if (side == 0) return 0;
+        double all = 0;
+        int n = 0;
+        for (int k = 0; k < 48; k++) {
+            double up = Math.sin(Math.PI / 2 * (k % 3 + .5) / 3), flat = Math.sqrt(1 - up * up), turn = Math.PI / 8 * (k / 3), d = r - 1;
+            all += shareAt(cx + d * flat * Math.cos(turn), cy + .5 + d * up, cz + d * flat * Math.sin(turn));
+            n++;
+        }
+        double share = Math.min(1, all / n);
+        return kg * share * share * share;
+    }
+
     private double away(double x, double y, double z) {
         return Math.max(.3, Math.sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy) + (z - cz) * (z - cz)));
     }

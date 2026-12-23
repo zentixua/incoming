@@ -25,7 +25,7 @@ public final class Ordered {
 
     private Ordered() {}
 
-    public static void go(ServerLevel level, Detonation d, Consumer<Detonation.Answer> then) {
+    public static void go(ServerLevel level, Detonation d, Consumer<Detonation.Answer> then, Runnable gone) {
         BlockPos at = BlockPos.containing(d.at());
         if (level.getChunkSource().getChunkNow(at.getX() >> 4, at.getZ() >> 4) == null) {
             then.accept(Detonation.Answer.NOT_READY);
@@ -43,6 +43,6 @@ public final class Ordered {
         }
         // on a face the point is in the block itself or before it by the way the numbers round: the wave begins before it
         Vec3 open = d.into() == null ? d.at() : d.at().relative(d.into(), -OFF);
-        Blasts.ALL.ask(level, new Blasts.Waiting(new Author(x), cause, open, d.kg(), null, List.of(), cause.may().breaks(), new LongOpenHashSet(), new Blasts.Order(d, then)));
+        Blasts.ALL.ask(level, new Blasts.Waiting(new Author(x), cause, open, d.kg(), null, List.of(), cause.may().breaks(), new LongOpenHashSet(), new Blasts.Order(d, then, gone)));
     }
 }

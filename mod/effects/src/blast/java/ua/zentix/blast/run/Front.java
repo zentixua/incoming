@@ -6,10 +6,12 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.LongConsumer;
+import java.util.function.LongPredicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.block.BaseFireBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.base.api.BlockWindow;
 import ua.zentix.base.api.BlockWriter;
@@ -35,6 +37,7 @@ final class Front {
     private final long[] place;
     private final float[] seconds, vx, vy, vz;
     private final boolean[] crushed;
+    private final BlockState[] was;
     private final int count;
     private int next, ticks, after;
 
@@ -57,6 +60,7 @@ final class Front {
         vy = new float[max];
         vz = new float[max];
         crushed = new boolean[max];
+        was = new BlockState[max];
         List<BlockPos> own = new ArrayList<>();
         for (int i = 0; i < blast.size; i++) {
             BlockPos p = BlockPos.of(blast.place[i]);
@@ -65,6 +69,7 @@ final class Front {
                 own.add(p);
                 continue;
             }
+            was[n] = window.at(p.getX(), p.getY(), p.getZ());
             place[n] = blast.place[i];
             seconds[n] = blast.seconds[i];
             vx[n] = blast.vx[i];
@@ -82,6 +87,15 @@ final class Front {
     /** Every block this front takes away. */
     void each(LongConsumer to) {
         for (int i = 0; i < count; i++) to.accept(place[i]);
+    }
+
+    /** Whether blocks it takes are still in the world. One of the same kind may have come to lie in the place of one that went: the end of the fall decides. */
+    boolean stands(LongPredicate shown) {
+        if (count == 0) return false;
+        if (next < count) return true;
+        if (!event.falling()) return false;
+        for (int i = 0; i < count; i++) if (shown.test(place[i]) && level.getBlockState(BlockPos.of(place[i])) == was[i]) return true;
+        return false;
     }
 
     /** One tick; false: over. */

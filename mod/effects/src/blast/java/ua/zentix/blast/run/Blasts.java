@@ -58,6 +58,7 @@ import ua.zentix.blast.law.Blast;
 import ua.zentix.blast.law.Charge;
 import ua.zentix.blast.law.Water;
 import ua.zentix.blast.law.Wave;
+import ua.zentix.destruction.api.Destruction;
 import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Stuff;
 
@@ -104,7 +105,10 @@ public final class Blasts {
         }
     }
 
-    record Order(Detonation what, Consumer<Detonation.Answer> then) {}
+    record Order(Detonation what, Consumer<Detonation.Answer> then, Runnable gone) {}
+
+    /** Told when the world no longer shows the blocks of a front. */
+    private record Emptying(Front front, Runnable then) {}
 
     /**
      * Fronts under way in a level, and the blocks they have taken that the world still shows: destruction takes them out some ticks later, and
@@ -119,8 +123,20 @@ public final class Blasts {
         /** Charges asked for in this tick. */
         List<Waiting> asked = new ArrayList<>();
         CompletableFuture<?> last = CompletableFuture.completedFuture(null);
+        final List<Emptying> emptying = new ArrayList<>();
         final Long2LongOpenHashMap until = new Long2LongOpenHashMap();
         final Shown shown = new Shown();
+
+        List<Emptying> emptied() {
+            if (emptying.isEmpty()) return List.of();
+            List<Emptying> out = new ArrayList<>();
+            emptying.removeIf(m -> {
+                if (m.front.stands(until::containsKey)) return false;
+                out.add(m);
+                return true;
+            });
+            return out;
+        }
 
         /** Forgets what the world shows as gone: what comes to lie there next is a block again. */
         void sweep(ServerLevel level) {
@@ -185,6 +201,8 @@ public final class Blasts {
             g.fronts.removeIf(f -> !f.tick());
             for (int i = g.beside.size() - 1; i >= 0; i--) if (g.beside.get(i).getAsBoolean()) g.beside.remove(i);
             g.sweep(level);
+            // what is told may ask for more
+            for (Emptying m : g.emptied()) m.then.run();
             if (!g.asked.isEmpty()) salvo(level, g);
         }
     }
@@ -337,6 +355,8 @@ public final class Blasts {
             if (w.order == null || w.order.what.shown()) g.shown.add(w.cause, at, seen);
             heat(level, at, seen, w.cause);
         }
+        Far far = Far.of(at, blast);
+        if (far != null) Destruction.sweep(level, far, w.cause);
         if (w.order != null && w.order.what.fuel() > 0)
             Consequences.of(w.cause).heat(level, new Heat.Fall(Heat.Fuel.LIQUID, w.order.what.fuel(), at, STREWN * Math.cbrt(w.order.what.fuel())), w.cause);
         return blocks;
@@ -436,8 +456,10 @@ public final class Blasts {
                 blast.wave.free();
                 for (BlockPos p : blocks) g.until.put(p.asLong(), level.getGameTime() + Going.TICKS);
                 breaks.add(() -> {
-                    if (w.breaks) goes(level, w, blocks, c.left, blast, g);
+                    Front front = w.breaks ? goes(level, w, blocks, c.left, blast, g) : null;
                     w.order.then.accept(Detonation.Answer.WENT_OFF);
+                    if (front == null) w.order.gone.run();
+                    else g.emptying.add(new Emptying(front, w.order.gone));
                 });
             }
             if (++reached == all.size()) queue(level).addAll(breaks);
@@ -515,10 +537,11 @@ public final class Blasts {
         w.author.spare(level, places);
     }
 
-    private void goes(ServerLevel level, Waiting w, List<BlockPos> list, BlockWindow window, Blast blast, Going g) {
+    private Front goes(ServerLevel level, Waiting w, List<BlockPos> list, BlockWindow window, Blast blast, Going g) {
         list.addAll(w.weak);
         Front front = new Front(level, w.x(), w.cause, window, blast, list, places -> allowed(level, w, places));
         front.each(p -> g.until.put(p, level.getGameTime() + Going.TICKS));
         if (front.tick()) g.fronts.add(front);
+        return front;
     }
 }

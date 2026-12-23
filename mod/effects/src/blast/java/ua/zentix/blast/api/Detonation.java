@@ -76,7 +76,15 @@ public record Detonation(Vec3 at, double kg, Cause cause, Vec3 way, @Nullable Di
      * @param then told once, on the server thread: at once if it does not go off, else when it does; never if the world closes before
      */
     public void go(ServerLevel level, Consumer<Answer> then) {
-        Ordered.go(level, this, then);
+        go(level, then, () -> {});
+    }
+
+    /**
+     * @param gone called once after it went off, when the last block it took has left the world, some ticks later: what is put there now, a fire or a crack,
+     *             does not get in the way of its front. Never if the world closes before
+     */
+    public void go(ServerLevel level, Consumer<Answer> then, Runnable gone) {
+        Ordered.go(level, this, then, gone);
     }
 
     public void go(ServerLevel level) {

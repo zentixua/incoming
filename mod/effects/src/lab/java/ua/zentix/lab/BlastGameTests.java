@@ -449,15 +449,21 @@ public final class BlastGameTests {
         on = false;
         BlockPos o = floor(test, 13, 20, Blocks.DIRT);
         List<Detonation.Answer> told = new ArrayList<>();
+        int[] left = new int[2];
         test.runAfterDelay(5, () -> {
             heard.clear();
-            for (int k = 0; k < 2; k++) Detonation.of(Vec3.atBottomCenterOf(o), 60, cause()).go(level, told::add);
+            for (int k = 0; k < 2; k++) Detonation.of(Vec3.atBottomCenterOf(o), 60, cause()).go(level, told::add, () -> {
+                for (BlockPos p : heard.getFirst().blocks) if (!level.getBlockState(p).isAir()) left[0]++;
+                left[1]++;
+            });
         });
         test.runAfterDelay(6, () -> BLASTS.await(level));
         test.succeedWhen(() -> {
             test.assertTrue(told.equals(List.of(Detonation.Answer.WENT_OFF, Detonation.Answer.WENT_OFF)), "answers: " + told);
             test.assertTrue(heard.size() == 2 && heard.getFirst().kg == 60, "heard: " + heard);
             test.assertTrue(!heard.getFirst().blocks.isEmpty() && heard.getLast().blocks.isEmpty(), "blocks: " + heard);
+            // a clod may have come to lie there since
+            test.assertTrue(left[1] == 2 && left[0] <= 4, "told " + left[1] + " times that the blocks have gone, " + left[0] + " still stood");
         });
     }
 
@@ -532,6 +538,42 @@ public final class BlastGameTests {
         test.succeedWhen(() -> {
             test.assertTrue(went[0] == 100 && BLASTS.waiting(level) == 0, "went off: " + went[0]);
             System.out.printf("LAB hundred: longest turn %.1f ms, worst tick %.0f ms%n", BLASTS.longest / 1e6, worst[0] / 1e6);
+        });
+    }
+
+    /** Windows far beyond the broken walls: those on the street go, nearest first, not all of them, and not the tank inside a house or the glass of a claim. */
+    @GameTest(template = "pad", batch = "glass", timeoutTicks = 2000)
+    public static void windowsGoFarAway(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        on = false;
+        BlockPos o = floor(test, 23, 60, Blocks.STONE);
+        int[] far = {-56, -40, -28, 28, 40, 56};
+        for (int x : far) {
+            BlockPos h = o.offset(x, 0, 0);
+            fill(level, h.offset(-3, 0, -4), h.offset(3, 5, 4), Blocks.STONE_BRICKS);
+            fill(level, h.offset(-2, 0, -3), h.offset(2, 4, 3), Blocks.AIR);
+            for (int side : new int[]{-3, 3}) fill(level, h.offset(side, 1, -2), h.offset(side, 3, 2), Blocks.GLASS);
+            level.setBlock(h.offset(0, 0, 0), Blocks.GLASS.defaultBlockState(), Block.UPDATE_CLIENTS);
+        }
+        BlockPos kept = o.offset(-28, 0, 0);
+        claim = new AABB(kept).inflate(6, 20, 6);
+        long[] when = new long[2];
+        test.runAfterDelay(5, () -> Detonation.of(Vec3.atBottomCenterOf(o), 100, cause()).go(level, a -> when[0] = level.getGameTime()));
+        int[] waited = new int[1];
+        test.succeedWhen(() -> {
+            test.assertTrue(when[0] > 0 && waited[0]++ > 200, "still going");
+            StringBuilder told = new StringBuilder();
+            int[] left = new int[far.length];
+            for (int i = 0; i < far.length; i++) {
+                BlockPos h = o.offset(far[i], 0, 0);
+                left[i] = count(level, h.offset(-3, 1, -2), h.offset(3, 3, 2), Blocks.GLASS);
+                told.append(far[i]).append(": ").append(left[i]).append(" of 30; ");
+                test.assertTrue(Math.abs(far[i]) < 40 || level.getBlockState(h).is(Blocks.GLASS), "glass inside a house went at " + far[i]);
+            }
+            claim = null;
+            System.out.println("LAB glass, 100 kg: " + told);
+            test.assertTrue(left[2] == 30, "claimed glass went: " + told);
+            test.assertTrue(left[3] < 10 && left[4] < 30, "windows stand: " + told);
         });
     }
 
