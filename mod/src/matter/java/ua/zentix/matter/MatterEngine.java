@@ -435,7 +435,7 @@ public final class MatterEngine {
         force.use(); force.f("LOAD", law.load); force.f4("FORCE", law.confinement, law.dustWeight, law.calmClean, law.calmMatter);
         MatterGl.read(0, u1); MatterGl.read(2, m); MatterGl.read(3, phi); MatterGl.read(4, n); MatterGl.write(0, u, MatterGl.RGBA16F); over(force, 8);
         if (touch.groups() > 0) { GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, sums); touched(push); }
-        bodies.after(time, next);
+        bodies.after(time, next); airs(next);
         average(u, 1); aprons(u, 3);      // the pressure asks the bricks beside themselves
     }
 
@@ -445,7 +445,7 @@ public final class MatterEngine {
     /** Coarse to fine: each level starts from the pressure of the one above and only has to find its own detail. */
     private void pressure() {
         MatterGl.Program parted = now(this.parted), project = now(this.project), apron = now(this.apron);
-        if (bodies.on()) { limit = (float) (CALM + 4 * bodies.fastest + 2 * free); project.use(); project.f("LIMIT", limit); apron.use(); apron.f("LIMIT", limit); }
+        if (bodies.on()) { limit = (float) (CALM + 4 * bodies.fastest + 2 * Math.min(free, 400)); project.use(); project.f("LIMIT", limit); apron.use(); apron.f("LIMIT", limit); }
         for (int l = MatterGrid.LEVELS - 1; l >= 0; l--) {
             if (count[l] == 0) continue;
             boolean root = l == MatterGrid.LEVELS - 1;
@@ -486,7 +486,12 @@ public final class MatterEngine {
         MatterGl.mark("apron");
     }
 
-    private void frame(float dt) { for (MatterGl.Program q : all) air(q, dt); if (bodies.on() || bodies.any()) for (MatterGl.Program q : among.values()) air(q, dt); }
+    private void frame(float dt) { for (MatterGl.Program q : all) air(q, dt); aired = false; airs(dt); }
+
+    /** The programs with bodies know the air of this step. */
+    private boolean aired;
+    /** They must before one runs: the first body may come in the middle of a step. */
+    private void airs(float dt) { if (aired || !bodies.on() && !bodies.any()) return; aired = true; for (MatterGl.Program q : among.values()) air(q, dt); }
 
     void air(MatterGl.Program q, float dt) { q.use(); q.f("DT", dt); q.f4("WIND", law.windX, law.ground, law.windZ, law.windHeight); }
 
@@ -623,7 +628,7 @@ public final class MatterEngine {
         boolean ask = readings.size() <= 4; GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, found);
         GL43C.glClearBufferData(GL43C.GL_SHADER_STORAGE_BUFFER, GL30C.GL_R32UI, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (ByteBuffer) null);
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, found);
-        MatterGl.Program stats = now(this.stats); stats.use(); stats.f("FALL", law.drop); stats.f4("EPS", law.faint, law.tepid, 2, 0); MatterGl.read(0, u); MatterGl.read(2, m); MatterGl.read(4, n); over(stats, 8);
+        MatterGl.Program stats = now(this.stats); stats.use(); if (bodies.on()) stats.f("LIMIT", limit); stats.f("FALL", law.drop); stats.f4("EPS", law.faint, law.tepid, 2, 0); MatterGl.read(0, u); MatterGl.read(2, m); MatterGl.read(4, n); over(stats, 8);
         org.lwjgl.opengl.GL42C.glMemoryBarrier(org.lwjgl.opengl.GL42C.GL_BUFFER_UPDATE_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
         if (!ask) return;
         int[] born = new int[grid.slots];
@@ -717,8 +722,8 @@ public final class MatterEngine {
             int sides = d.get(i + 2); broken += d.get(i + 10); double cell = MatterGrid.ACROSS[b.level] * MatterGrid.ACROSS[b.level] * MatterGrid.UP[b.level]; height += (d.get(i + 11) & 0xffffffffL) / 50. * cell;
             for (int k = 0; k < 4; k++) totals[k] += (d.get(i + 4 + k) & 0xffffffffL) / 1e5 * cell;
             if (b.kids == 0) {
-                worstDivergence = Math.max(worstDivergence, (d.get(i + 8) & 0xffffffffL) / 1e4); double speed = (d.get(i + 9) & 0xffffffffL) / 100.; topSpeed = Math.max(topSpeed, speed);
-                if (!b.body) free = Math.max(free, speed); else held |= speed > .98 * limit;
+                worstDivergence = Math.max(worstDivergence, (d.get(i + 8) & 0xffffffffL) / 1e4); double speed = (d.get(i + 9) & 0x7fffffff) / 100.; topSpeed = Math.max(topSpeed, speed);
+                if (!b.body) free = Math.max(free, speed); held |= d.get(i + 9) < 0;
                 if (tau > .02) top = Math.max(top, (b.y + 1) * MatterGrid.UP[b.level] * 16);
             }
             boolean busy = tau > law.faint || heat > law.tepid;

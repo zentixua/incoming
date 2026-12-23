@@ -104,8 +104,7 @@ final class Bodies {
 
     /** The moments of a body's way between two engine times, close enough for the farthest point of it. */
     static List<Solid.Pose> way(Held h, double from, double to) {
-        Solid.Pose p = h.shown == null ? h.pose : h.shown; double far = 0;
-        for (Solid.Box b : h.solid.boxes()) far = Math.max(far, reach(b));
+        Solid.Pose p = h.shown == null ? h.pose : h.shown; double far = far(h.solid);
         double way = (to - from) * speed(p, far); int n = 1 + (int) Math.min(REACH - 1, Math.ceil(way / STRIDE)); if (way < 1e-6) n = 1;
         List<Solid.Pose> out = new ArrayList<>(n); for (int i = 0; i < n; i++) out.add(p.on(n == 1 ? to : from + (to - from) * i / (n - 1)));
         return out;
@@ -117,7 +116,7 @@ final class Bodies {
     double parts(MatterGrid grid, double now, double dt) {
         double most = 0;
         for (Held h : all) {
-            Solid.Pose p = h.pose; double far = 0; for (Solid.Box b : h.solid.boxes()) far = Math.max(far, reach(b));
+            Solid.Pose p = h.pose; double far = far(h.solid);
             double need = speed(p, far) * dt / (STRIDE * (MOMENTS - 1)); if (need <= Math.max(most, 1)) continue;
             Solid.Pose a = p.on(now), b = p.on(now + dt); boolean[] meets = {false};
             double[] low = {Math.min(a.x, b.x) - far, Math.min(a.y, b.y) - far, Math.min(a.z, b.z) - far}, high = {Math.max(a.x, b.x) + far, Math.max(a.y, b.y) + far, Math.max(a.z, b.z) + far};
@@ -126,6 +125,9 @@ final class Bodies {
         }
         return most;
     }
+
+    /** From the body's middle to its farthest corner. */
+    static double far(Solid s) { double far = 0; for (Solid.Box b : s.boxes()) far = Math.max(far, reach(b)); return far; }
 
     /** From the body's middle to the farthest corner of a box. */
     private static double reach(Solid.Box b) { return Math.sqrt(b.x() * b.x() + b.y() * b.y() + b.z() * b.z()) + Math.sqrt(b.halfX() * b.halfX() + b.halfY() * b.halfY() + b.halfZ() * b.halfZ()); }
@@ -199,7 +201,7 @@ final class Bodies {
                 for (int l = 0; l < MatterGrid.LEVELS; l++) if (counts(b, MatterGrid.ACROSS[l])) at(grid, l, p.low, p.high, ROUND, k -> { near.computeIfAbsent(k, x -> new ArrayList<>()).add(p.first); here[0] = true; });
                 if (here[0]) any[0] = true; else data.n -= BOX;
             }
-            if (any[0]) { bodies++; double far = 0; for (Solid.Box b : h.solid.boxes()) far = Math.max(far, reach(b)); fastest = Math.max(fastest, speed(h.shown, far)); }
+            if (any[0]) { bodies++; double far = far(h.solid); fastest = Math.max(fastest, speed(h.shown, far)); }
         }
         return near;
     }

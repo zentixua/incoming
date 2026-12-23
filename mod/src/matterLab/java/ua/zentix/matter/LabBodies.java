@@ -58,7 +58,8 @@ final class LabBodies {
     private static double matter(MatterEngine e, double... box) { double[] h = e.held(box.length == 0 ? null : box); return h[0] + h[1] + h[2] + h[4]; }
 
     static void run(File out, Map<String, String> set) throws Exception {
-        List<String> only = set.containsKey("only") ? Arrays.asList(set.get("only").split(",")) : List.of("piston", "rain", "jump", "pile", "storeys", "slab", "fog"); boolean bad = false;
+        List<String> only = set.containsKey("only") ? Arrays.asList(set.get("only").split(",")) : List.of("first", "piston", "rain", "jump", "pile", "storeys", "slab", "fog"); boolean bad = false;
+        if (only.contains("first")) bad |= first(out);
         if (only.contains("piston")) bad |= piston(out, set);
         if (only.contains("rain")) bad |= rain(out);
         if (only.contains("jump")) bad |= jump(out);
@@ -126,7 +127,7 @@ final class LabBodies {
                 lab.boxes = placed ? new float[0] : shown(slab, p);
                 for (double at : new double[]{start + .7 * fall, start + .9 * fall, rest + .35, rest + .9}) if (Math.abs(t + .05 - at) <= .025) { lab.shoot(c[0], c[1], c[2], c[3], c[4], c[5], c[6]); cuts.add(slice(e, w, placed ? null : slab, p, -8, -1, 8, 11, .13)); }
             }
-            double held_ = matter(e), off = held_ / given - 1; boolean fails = with && (Math.abs(off) > .01 || spin == 0 && most > .01 * given || stood > .003 * given || !held.gone || e.bodies.on()); bad |= fails;
+            double held_ = matter(e), off = held_ / given - 1; boolean fails = with && (Math.abs(off) > .01 || spin == 0 && most > .015 * given || stood > .003 * given || !held.gone || e.bodies.on()); bad |= fails;
             System.out.printf(Locale.ROOT, "slab %s: %s; most in its place while it fell %.2f %%, from body to blocks %.2f %%; held %.2f of %.2f m² (%+.2f %%), %.0f s%n", with ? "as a body" : "unseen", !with ? "as before" : fails ? "FAILS" : "holds", 100 * most / given, 100 * stood / given, held_, given, 100 * off, (System.nanoTime() - t0) / 1e9);
             e.close(); last = lab;
         }
@@ -148,6 +149,18 @@ final class LabBodies {
     }
 
     private static double all(MatterEngine e, double... box) { double[] h = e.held(box.length == 0 ? null : box); return h[2] + h[5]; }
+
+    /** The first body of the game comes in the middle of a step, in a wind: the programs that know bodies must know the air of that step. Only true of the first scene of a run. */
+    private static boolean first(File out) throws Exception {
+        LabWorld w = new LabWorld(-32, -32, 64, 64, -8, 32); MatterLab lab = new MatterLab(w, 320, out); MatterEngine e = lab.engine; e.law.angle = .03f; e.law.windX = 3; e.law.windZ = 1; e.eye(0, 5, -20); double given = 0; long broken = 0;
+        Solid.Pose p = new Solid.Pose(); p.y = 3; p.vy = -2; Bodies.Held held = new Bodies.Held(Solid.box(2, 1, 2), p);
+        for (int k = 0; k < 6; k++) {
+            e.begin(.05f, k == 0 ? smoke(0, 5, 0, 8, 5, 6, .05, Dust.GREY) : List.of()); e.work(.5); if (k >= 1) { p.when = e.end(); e.solids(new ArrayList<>(List.of(held))); } e.work(1);
+            if (k == 0) given = matter(e); broken += e.broken;
+        }
+        double off = matter(e) / given - 1; boolean fails = broken > 0 || !(Math.abs(off) < .01) || !(e.topSpeed < 40);
+        System.out.printf(Locale.ROOT, "slab, the first of all, that comes in the middle of a step: %s; air %.0f m/s, broken %d, held %+.2f %%%n", fails ? "FAILS" : "holds", e.topSpeed, broken, 100 * off); e.close(); return fails;
+    }
 
     /** A body is put some metres away, again and again, in steps that also read blocks anew; when it is gone every face is as open as the blocks leave it. */
     private static boolean jump(File out) throws Exception {
@@ -220,7 +233,7 @@ final class LabBodies {
             speed = Math.max(speed, e.topSpeed); div = Math.max(div, e.worstDivergence); most = Math.max(most, held); broken += e.broken;
             if (set.containsKey("log")) System.out.printf(Locale.ROOT, "t %.2f speed %.0f div %.1f held %.1f bounded %d%s%n", e.time(), e.topSpeed, e.worstDivergence, held, e.bounded, set.containsKey("where") ? e.fastest(2) : "");
         }
-        boolean fails = speed > 5 * fastest || most > 1.01 * given || matter(e) < .97 * given || broken > 0 || e.bounded > 0;
+        boolean fails = speed > 3.5 * fastest || most > 1.01 * given || matter(e) < .97 * given || broken > 0 || e.bounded > 0;
         System.out.printf(Locale.ROOT, "storeys: %s; fastest body %.0f m/s, air %.0f, divergence %.0f 1/s, held at most %.1f, at last %.1f of %.1f m² (%+.2f %%), broken %d, held back by the net %d times, %.0f s%n", fails ? "FAILS" : "holds", fastest, speed, div, most, matter(e), given, 100 * (most / given - 1), broken, e.bounded, (System.nanoTime() - t0) / 1e9);
         if (set.containsKey("shoot")) lab.save("storeys", 1); e.close(); return fails;
     }

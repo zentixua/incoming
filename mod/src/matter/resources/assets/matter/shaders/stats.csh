@@ -23,6 +23,9 @@ void main() {
     for (int i = 0; i < 8; i++) {
         ivec3 c = 2 * ivec3(gl_LocalInvocationID) + oct(i) + 8 * o, t = tex(bi, c); vec4 s = vec4(0), u = texelFetch(U, t, 0), a = whole(bi, t, texelFetch(A, t, 0));
         lW = max(lW, uint(length(u.xyz - wind(pos(bi, vec3(c) + .5))) * 100.));
+#ifdef SOLID
+        if (bodied(bi) && any(greaterThanEqual(abs(u.xyz), vec3(.999 * LIMIT)))) lW |= 0x80000000u;      // the net holds it
+#endif
         vec3 a1 = vec3(texelFetch(A, t + X, 0).x, texelFetch(A, t + Y, 0).y, texelFetch(A, t + Z, 0).z), u1 = vec3(texelFetch(U, t + X, 0).x, texelFetch(U, t + Y, 0).y, texelFetch(U, t + Z, 0).z);
         a1 = vec3(whole(bi, t + X, vec4(a1.x)).x, whole(bi, t + Y, vec4(a1.y)).y, whole(bi, t + Z, vec4(a1.z)).z);
         lV = max(lV, uint(abs(dot((a1 * u1 - a.xyz * u.xyz) / h, vec3(1)) - u.w * a.w) * 1e4 * step(1e-3, a.w)));

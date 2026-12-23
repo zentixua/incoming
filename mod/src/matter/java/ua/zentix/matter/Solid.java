@@ -61,9 +61,9 @@ public record Solid(List<Box> boxes) {
         /** It stands where it is. */
         void still() { vx = vy = vz = wx = wy = wz = 0; }
 
-        /** No faster than the flow can be, whatever is said. */
-        void tame() {
-            double v = Math.sqrt(vx * vx + vy * vy + vz * vz) / 400, w = Math.sqrt(wx * wx + wy * wy + wz * wz) / 60;
+        /** No point of it, up to {@code far} m from its middle, moves or turns faster than the flow can, whatever is said. */
+        void tame(double far) {
+            double v = Math.sqrt(vx * vx + vy * vy + vz * vz) / 400, w = Math.sqrt(wx * wx + wy * wy + wz * wz) * far / 400;
             if (v > 1) { vx /= v; vy /= v; vz /= v; } if (w > 1) { wx /= w; wy /= w; wz /= w; }
         }
 

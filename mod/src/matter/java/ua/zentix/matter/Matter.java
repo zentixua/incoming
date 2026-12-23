@@ -240,7 +240,7 @@ public final class Matter {
             // what it did before it was made nobody knows: a joiner's past runs without it; an engine behind the clock has it standing where it began, for the blocks it was are read already
             if (t < b.born && past) continue;
             Solid.Pose p = b.last == null ? b.pose(Math.max(t, b.born), now) : b.last.on(b.last.when); if (t < b.born) p.still();
-            p.x -= originX; p.z -= originZ; p.when = to; if (!p.sound()) continue; p.tame();
+            p.x -= originX; p.z -= originZ; p.when = to; if (!p.sound()) continue; p.tame(Bodies.far(b.solid));
             if (b.held == null) b.held = new Bodies.Held(b.solid, p); else b.held.pose = p;
             if (b.stopping && Double.isNaN(b.held.stopped)) b.held.stopped = engine.end();
             at.add(b.held);

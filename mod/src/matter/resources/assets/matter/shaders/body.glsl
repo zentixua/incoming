@@ -7,7 +7,7 @@ bool bodied(int b) { return (br[b].base.w & 2) != 0; }
 vec4 whole(int b, ivec3 t, vec4 a) { if (bodied(b)) a.xyz += texelFetch(BODY, t, 0).xyz; return a; }
 // Share of it that no body takes: the air there answers the pressure.
 vec3 airy(int b, vec4 a, vec4 w) { return bodied(b) ? a.xyz / max(w.xyz, vec3(1e-3)) : vec3(1); }
-uniform float LIMIT;         // of the air in a brick with a body, m/s: a net under the pressure, never met by sound numbers
+uniform float LIMIT;         // of the air in a brick with a body, m/s: a net under the pressure
 #else
 #define whole(b, t, a) (a)
 #define airy(b, a, w) vec3(1)
