@@ -171,15 +171,21 @@ public final class CollapseGameTests {
      */
     @GameTest(template = "range", batch = "collapse_tall", timeoutTicks = 4000, skyAccess = true)
     public static void shahedDoesNotFellATallBlock(GameTestHelper h) {
-        tall(h, Blocks.BRICKS.defaultBlockState());
+        tall(h, Blocks.BRICKS.defaultBlockState(), false);
     }
 
     @GameTest(template = "range", batch = "collapse_tall_panel", timeoutTicks = 4000, skyAccess = true)
     public static void shahedDoesNotFellAPanelBlock(GameTestHelper h) {
-        tall(h, Blocks.WHITE_CONCRETE.defaultBlockState());
+        tall(h, Blocks.WHITE_CONCRETE.defaultBlockState(), false);
     }
 
-    private static void tall(GameTestHelper h, BlockState wall) {
+    /** The same block with a doorway in every inner wall: the gases go through the flats, and still do not fell it. */
+    @GameTest(template = "range", batch = "collapse_tall_doors", timeoutTicks = 4000, skyAccess = true)
+    public static void shahedDoesNotFellATallBlockWithDoors(GameTestHelper h) {
+        tall(h, Blocks.BRICKS.defaultBlockState(), true);
+    }
+
+    private static void tall(GameTestHelper h, BlockState wall, boolean doors) {
         quiet(h);
         ground(h);
         ServerLevel level = h.getLevel();
@@ -190,6 +196,8 @@ public final class CollapseGameTests {
             boolean edge = x == x0 || x == x1 || z == z0 || z == z1, floor = (y - GROUND) % 4 == 0, cross = (x - x0) % 8 == 0 || z == 32;
             boolean window = (y - GROUND) % 4 == 2 && (z == z0 || z == z1) && (x - x0) % 4 == 2;
             if (!floor && !edge && !cross) continue;
+            boolean door = (y - GROUND) % 4 <= 2 && (z == 32 ? (x - x0) % 8 == 4 : (x - x0) % 8 == 0 && (z == 29 || z == 35));
+            if (doors && !floor && !edge && door) continue;
             BlockState st = floor ? slab : window ? glass : wall;
             BlockPos r = new BlockPos(x, y, z);
             level.setBlock(h.absolutePos(r), st, Block.UPDATE_CLIENTS);
@@ -201,7 +209,7 @@ public final class CollapseGameTests {
             h.assertTrue(StrikeWorld.get(level).idle(), "strike unfinished");
             Map<BlockPos, BlockState> gone = gone(h, house);
             long ends = gone.keySet().stream().filter(p -> p.getX() < 16 || p.getX() > 48).count();
-            if (!logged[0]) Incoming.LOG.info("COLLAPSEBENCH Shahed in the fifth storey of nine, {}: gone {}/{}, in the end sections {}", wall.getBlock(), gone.size(), house.size(), ends);
+            if (!logged[0]) Incoming.LOG.info("COLLAPSEBENCH Shahed in the fifth storey of nine, {}, doors {}: gone {}/{}, in the end sections {}", wall.getBlock(), doors, gone.size(), house.size(), ends);
             logged[0] = true;
             h.assertTrue(gone.size() > 40, "the flat stands: " + gone.size());
             h.assertTrue(gone.size() * 20 < house.size() * 9 && ends * 20 < house.size(), "the block came down: " + gone.size() + "/" + house.size() + ", in the end sections " + ends);
