@@ -38,7 +38,7 @@ final class MatterDraw {
 
     /** Client tick: compiles one more of its programs until all are there, so that no event waits for them. */
     void prepare() {
-        if (ready || failed || !GL.getCapabilities().OpenGL43) return;
+        if (ready || failed || !GL.getCapabilities().OpenGL43 || !MatterWarm.anew()) return;
         MatterWarm.begin();
         int program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         try {

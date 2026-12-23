@@ -58,6 +58,9 @@ public interface MatterBlocks {
         return n;
     }
 
+    /** Nothing full stands between a and b; may be as old as half a second. */
+    default boolean open(double ax, double ay, double az, double bx, double by, double bz) { return way(ax, ay, az, bx, by, bz) == Double.POSITIVE_INFINITY; }
+
     /** Way round a beam, an eave or the wall above a hole, m (est.). */
     double[] ROUND = {2, 4};
 

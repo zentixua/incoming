@@ -7,6 +7,7 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.matter.blocks.BlockGas;
@@ -122,7 +123,7 @@ final class GameBlocks implements MatterBlocks {
     }
 
     /** The air is clean: what stood is forgotten. */
-    void clean() { roofed = deep = false; }
+    void clean() { roofed = deep = false; ways.clear(); }
 
     /** The first surface; in a world with a ceiling the floor nearest to the event's height. */
     private int ground(int x, int z) {
@@ -154,7 +155,23 @@ final class GameBlocks implements MatterBlocks {
     @Override
     public boolean full(int x, int y, int z) {
         LevelChunk c = chunk(x + originX >> 4, z + originZ >> 4);
-        return c != null && BlockGas.solid(c.getBlockState(at.set(x + originX, y, z + originZ)));
+        // over the first block in the column that stops anything there is no full one; most of what is asked lies there
+        return c != null && y <= c.getHeight(Heightmap.Types.MOTION_BLOCKING, x + originX & 15, z + originZ & 15) && BlockGas.solid(c.getBlockState(at.set(x + originX, y, z + originZ)));
+    }
+
+    /** Two places to a block and to four, whether the air between them was open, and when that is asked again. A raid's fires ask for the same ways at every step. */
+    private record Way(int ax, int ay, int az, int bx, int by, int bz) {}
+    private record Seen(boolean open, long until) {}
+    private final java.util.Map<Way, Seen> ways = new java.util.HashMap<>();
+
+    @Override
+    public boolean open(double ax, double ay, double az, double bx, double by, double bz) {
+        if (exact) return MatterBlocks.super.open(ax, ay, az, bx, by, bz);
+        Way w = new Way((int) Math.floor(ax), (int) Math.floor(ay), (int) Math.floor(az), (int) Math.floor(bx / 4), (int) Math.floor(by / 4), (int) Math.floor(bz / 4));
+        long t = System.nanoTime(); Seen s = ways.get(w); if (s != null && t < s.until) return s.open;
+        if (ways.size() > 4096) ways.clear();
+        boolean open = MatterBlocks.super.open(ax, ay, az, bx, by, bz);
+        ways.put(w, new Seen(open, t + 250_000_000 + Math.floorMod(w.hashCode() * 31L, 250_000_000L))); return open;       // not all in one step again
     }
 
     /** Ground an event may open, m. */
@@ -227,17 +244,20 @@ final class GameBlocks implements MatterBlocks {
 
     /** First surfaces under a brick's cells and one beside them, sampled up to 4 × 4 a cell, with the least and most over each cell and over all. */
     static final class Columns {
-        final int k, n; int highest; final long made = System.nanoTime(); private final int l, bx, bz; private final java.util.function.IntBinaryOperator top; private int row; final int[] h, least = new int[18 * 18], most = new int[18 * 18];
+        final int k, n; int highest; final long made = System.nanoTime(); private final int l, bx, bz; private final java.util.function.IntBinaryOperator top; private int cell; final int[] h, least = new int[18 * 18], most = new int[18 * 18];
 
         Columns(int l, int bx, int bz, java.util.function.IntBinaryOperator top) {
             this.l = l; this.bx = bx; this.bz = bz; this.top = top; k = (int) Math.clamp(MatterGrid.ACROSS[l], 1, 4); n = 19 * k; h = new int[n * n];
         }
 
-        /** Asks for the surfaces row by row, one at least, until {@code enough} says so; whether all are known. */
+        /** Asks for the surfaces eight by eight until {@code enough} says so; whether all are known. */
         boolean go(java.util.function.BooleanSupplier enough) {
-            if (row == n) return true;
+            if (cell == n * n) return true;
             float s = MatterGrid.ACROSS[l];
-            for (int from = row; row < n; row++) { if (row > from && enough.getAsBoolean()) return false; int z = row; for (int x = 0; x < n; x++) h[z * n + x] = top.applyAsInt((int) Math.floor((bx * 16 - 2 + (x + .5f) / k) * s), (int) Math.floor((bz * 16 - 2 + (z + .5f) / k) * s)); }
+            for (int from = cell; cell < n * n; cell++) {
+                if (cell > from && cell % 8 == 0 && enough.getAsBoolean()) return false;       // the first look at far ground takes long
+                h[cell] = top.applyAsInt((int) Math.floor((bx * 16 - 2 + (cell % n + .5f) / k) * s), (int) Math.floor((bz * 16 - 2 + (cell / n + .5f) / k) * s));
+            }
             int high = Integer.MIN_VALUE;
             for (int z = 0; z < 18; z++) for (int x = 0; x < 18; x++) {
                 int a = Integer.MAX_VALUE, b = Integer.MIN_VALUE;

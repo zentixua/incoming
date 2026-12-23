@@ -342,7 +342,7 @@ public final class MatterEngine {
         int fine = 0; while (fine < 4 && grid.levels.get(fine).isEmpty()) fine++;
         double hard = topSpeed * dt / (4 * Math.max(MatterGrid.ACROSS[fine], 1));   // the fastest gas crosses at most about four of the finest cells a step
         if (!owed.isEmpty()) { owed.addAll(now); now = owed; owed = new ArrayList<>(); }      // the oldest first
-        now = now.stream().map(r -> r.roofed() ? r : r.fitted(blocks, MatterGrid.ACROSS[levelFor(r)], dt, law.windX, law.windZ)).toList();
+        MatterCalls.mark(null); now = now.stream().map(r -> r.roofed() ? r : r.fitted(blocks, MatterGrid.ACROSS[levelFor(r)], dt, law.windX, law.windZ)).toList(); MatterCalls.mark("fitted");
         double[] parts = new double[now.size()];
         for (int i = 0; i < parts.length; i++) hard = Math.max(hard, parts[i] = parts(now.get(i), dt));
         int n = (int) Math.clamp(Math.ceil(hard), 1, Math.clamp(WORK / Math.max(grid.slots - grid.freeSlots(), 1), 1, PARTS));
@@ -431,7 +431,7 @@ public final class MatterEngine {
         MatterGl.read(0, u); MatterGl.read(2, matter[k]); MatterGl.write(0, matter[k + 1], MatterGl.RGBA16F); MatterGl.read(3, more[k]); MatterGl.write(1, more[k + 1], MatterGl.RGBA16F);
         advM.i("AX", axes[k]); advM.i("SEED", steps * 3 + k); advM.i3("DONE", done[0], done[1], done[2]); advM.i("WIPE", k == 1 ? 1 : 0);
         // the finest level first: the coarser one takes what crosses its edge
-        for (int l = 0; l < MatterGrid.LEVELS; l++) if (count[l] > 0) { advM.i("OFS", offset[l]); GL43C.glDispatchCompute(count[l] * 16, 1, 1); MatterGl.barrier(); org.lwjgl.opengl.GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT); }
+        for (int l = 0; l < MatterGrid.LEVELS; l++) if (count[l] > 0) { advM.i("OFS", offset[l]); MatterGl.run(count[l] * 16, 1, 1); MatterGl.barrier(); org.lwjgl.opengl.GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT); }
         MatterGl.mark("adv_m");
     }
 
@@ -454,13 +454,13 @@ public final class MatterEngine {
     private void show() { int t = m; m = m1; m1 = t; t = n; n = n1; n1 = t; }
 
     /** A group for each eighth of a brick the step's sources reach. */
-    private void touched(MatterGl.Program q) { q.use(); GL43C.glDispatchCompute(touch.groups(), 1, 1); MatterGl.barrier(); MatterGl.mark(q.name); }
+    private void touched(MatterGl.Program q) { q.use(); MatterGl.run(touch.groups(), 1, 1); MatterGl.barrier(); MatterGl.mark(q.name); }
 
     /** Finds where this step has anything to carry, and empties what fell asleep. */
     private void rouse(float dt) {
         int bar = GL43C.GL_SHADER_STORAGE_BARRIER_BIT; wake.use(); waves.use(wake, time, time + dt); wake.i("OFS", 0);
-        wake.i("WHAT", 0); wake.i("TOUCHED", touch.groups()); if (touch.groups() > 0) { GL43C.glDispatchCompute((touch.groups() + 63) / 64, 1, 1); org.lwjgl.opengl.GL42C.glMemoryBarrier(bar); }
-        for (int w = 1; w < 3; w++) { wake.i("WHAT", w); GL43C.glDispatchCompute(total, 1, 1); org.lwjgl.opengl.GL42C.glMemoryBarrier(bar); }
+        wake.i("WHAT", 0); wake.i("TOUCHED", touch.groups()); if (touch.groups() > 0) { MatterGl.run((touch.groups() + 63) / 64, 1, 1); org.lwjgl.opengl.GL42C.glMemoryBarrier(bar); }
+        for (int w = 1; w < 3; w++) { wake.i("WHAT", w); MatterGl.run(total, 1, 1); org.lwjgl.opengl.GL42C.glMemoryBarrier(bar); }
         still.use(); MatterGl.write(0, m, MatterGl.RGBA16F); MatterGl.write(1, m1, MatterGl.RGBA16F); MatterGl.write(2, n, MatterGl.RGBA16F); MatterGl.write(3, n1, MatterGl.RGBA16F); over(still, 8);
         MatterGl.mark("wake");
     }
@@ -482,30 +482,30 @@ public final class MatterEngine {
             if (count[l] == 0) continue;
             boolean root = l == MatterGrid.LEVELS - 1;
             pInit.use(); pInit.i("OFS", offset[l]); pInit.i("DETAIL", 1); MatterGl.read(0, p); MatterGl.write(0, p, MatterGl.R32F);
-            GL43C.glDispatchCompute(count[l] * 27, 1, 1); MatterGl.barrier(); MatterGl.mark("p_init");
-            parted.use(); parted.i("OFS", offset[l]); MatterGl.read(0, u); MatterGl.write(0, phi, GL30C.GL_RG32F); GL43C.glDispatchCompute(count[l] * 8, 1, 1); MatterGl.barrier(); MatterGl.mark("parted");
+            MatterGl.run(count[l] * 27, 1, 1); MatterGl.barrier(); MatterGl.mark("p_init");
+            parted.use(); parted.i("OFS", offset[l]); MatterGl.read(0, u); MatterGl.write(0, phi, GL30C.GL_RG32F); MatterGl.run(count[l] * 8, 1, 1); MatterGl.barrier(); MatterGl.mark("parted");
             smooth.use(); smooth.i("OFS", offset[l]); MatterGl.read(0, p); MatterGl.write(0, p, MatterGl.R32F); MatterGl.write(1, phi, GL30C.GL_RG32F);
             int n = root ? 12 : law.sweeps;
             for (int k = 0; k < 2 * n; k++) {
                 smooth.i("COL", k & 1); smooth.f("OM", k < 2 || k >= 2 * n - 2 ? 1 : law.over);
-                GL43C.glDispatchCompute(count[l] * 8, 1, 1); MatterGl.barrier();
+                MatterGl.run(count[l] * 8, 1, 1); MatterGl.barrier();
             }
             MatterGl.mark("smooth"); project.use(); project.i("OFS", offset[l]); MatterGl.read(2, p); MatterGl.write(0, u, MatterGl.RGBA16F);
-            GL43C.glDispatchCompute(count[l] * 8, 1, 1); MatterGl.barrier();
+            MatterGl.run(count[l] * 8, 1, 1); MatterGl.barrier();
             MatterGl.mark("project"); apron.use(); apron.i("OFS", offset[l]); apron.i("WHAT", 2); MatterGl.read(0, u); MatterGl.read(2, p); MatterGl.write(0, u, MatterGl.RGBA16F);
-            GL43C.glDispatchCompute(count[l] * 31, 1, 1); MatterGl.barrier(); MatterGl.mark("p_apron");
+            MatterGl.run(count[l] * 31, 1, 1); MatterGl.barrier(); MatterGl.mark("p_apron");
         }
         pInit.use(); pInit.i("DETAIL", 0); MatterGl.read(0, p); MatterGl.write(0, p, MatterGl.R32F);
-        for (int l = 0; l < MatterGrid.LEVELS; l++) if (count[l] > 0) { pInit.i("OFS", offset[l]); GL43C.glDispatchCompute(count[l] * 27, 1, 1); MatterGl.barrier(); }
+        for (int l = 0; l < MatterGrid.LEVELS; l++) if (count[l] > 0) { pInit.i("OFS", offset[l]); MatterGl.run(count[l] * 27, 1, 1); MatterGl.barrier(); }
         MatterGl.mark("p_init");
     }
 
     void over(MatterGl.Program q, int groups) {
-        q.i("OFS", 0); GL43C.glDispatchCompute(total * groups, 1, 1); MatterGl.barrier(); MatterGl.mark(q.name); }
+        q.i("OFS", 0); MatterGl.run(total * groups, 1, 1); MatterGl.barrier(); MatterGl.mark(q.name); }
 
     private void average(int t, int what) {
         restrict.use(); restrict.i("WHAT", what); MatterGl.read(0, t); MatterGl.write(0, t, MatterGl.RGBA16F);
-        for (int l = 1; l < MatterGrid.LEVELS; l++) if (count[l] > 0) { restrict.i("OFS", offset[l]); GL43C.glDispatchCompute(count[l] * 8, 1, 1); MatterGl.barrier(); }
+        for (int l = 1; l < MatterGrid.LEVELS; l++) if (count[l] > 0) { restrict.i("OFS", offset[l]); MatterGl.run(count[l] * 8, 1, 1); MatterGl.barrier(); }
         MatterGl.mark("average");
     }
 
@@ -514,7 +514,7 @@ public final class MatterEngine {
 
     private void aprons(int t, int what) {
         apron.use(); apron.i("WHAT", what == LAST ? 1 : what); MatterGl.read(0, t); MatterGl.write(0, t, MatterGl.RGBA16F);
-        for (int l = MatterGrid.LEVELS - 1; l >= 0; l--) if (count[l] > 0) { if (l == 0 && what == LAST) apron.i("WHAT", 3); apron.i("OFS", offset[l]); GL43C.glDispatchCompute(count[l] * 31, 1, 1); MatterGl.barrier(); }
+        for (int l = MatterGrid.LEVELS - 1; l >= 0; l--) if (count[l] > 0) { if (l == 0 && what == LAST) apron.i("WHAT", 3); apron.i("OFS", offset[l]); MatterGl.run(count[l] * 31, 1, 1); MatterGl.barrier(); }
         MatterGl.mark("apron");
     }
 
@@ -585,7 +585,7 @@ public final class MatterEngine {
             if (n == 0) continue;
             send(spare, list, n);
             birth.use(); MatterGl.read(0, u); MatterGl.read(2, m); MatterGl.write(0, m, MatterGl.RGBA16F); MatterGl.write(1, u, MatterGl.RGBA16F); MatterGl.write(2, p, MatterGl.R32F); MatterGl.read(3, this.n); MatterGl.write(3, this.n, MatterGl.RGBA16F);
-            GL43C.glDispatchCompute(n * 27, 1, 1); MatterGl.barrier();
+            MatterGl.run(n * 27, 1, 1); MatterGl.barrier();
             picture.born(n);
             stream.room(32).asIntBuffer().put(ALL); MatterStream.after(); for (int i = 0; i < n; i++) stream.to(live, list[i] * 32L, 0, 32);
         }
