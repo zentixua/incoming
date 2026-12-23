@@ -222,16 +222,21 @@ public final class MatterEngine {
     public float tight() { return tight; }
     int byBrick() { return touch.byBrick(); }
 
-    private int levelFor(float x, float y, float z) {
+    private int levelFor(float x, float y, float z) { return levelFor(x, y, z, 1); }
+
+    private int levelFor(float x, float y, float z, float slack) {
         float d = (float) Math.sqrt((x - eyeX) * (x - eyeX) + (y - eyeY) * (y - eyeY) + (z - eyeZ) * (z - eyeZ));
         int l = law.finest;
-        while (l < MatterGrid.LEVELS - 1 && MatterGrid.ACROSS[l + 1] < law.angle * tight * d) l++;
+        while (l < MatterGrid.LEVELS - 1 && MatterGrid.ACROSS[l + 1] < law.angle * tight / slack * d) l++;
         return l;
     }
 
-    private int levelFor(Brick b) {
-        float s = MatterGrid.ACROSS[b.level] * 16, t = MatterGrid.UP[b.level] * 16;
-        return levelFor(clamp(eyeX, b.x * s, b.x * s + s), clamp(eyeY, b.y * t, b.y * t + t), clamp(eyeZ, b.z * s, b.z * s + s));
+    /** A brick that stands is too fine only where a tenth less would be asked too: what is asked wavers with the bricks there are, and it came and went with that. */
+    private int levelFor(Brick b) { return levelFor(b.level, b.x, b.y, b.z, 1.1f); }
+
+    private int levelFor(int level, int x, int y, int z, float slack) {
+        float s = MatterGrid.ACROSS[level] * 16, t = MatterGrid.UP[level] * 16;
+        return levelFor(clamp(eyeX, x * s, x * s + s), clamp(eyeY, y * t, y * t + t), clamp(eyeZ, z * s, z * s + s), slack);
     }
 
     private static float clamp(float v, float lo, float hi) { return Math.max(lo, Math.min(hi, v)); }
@@ -287,8 +292,8 @@ public final class MatterEngine {
         float s = MatterGrid.ACROSS[level] * 16, t = MatterGrid.UP[level] * 16;
         for (int x = floor(x0 / s); x <= floor(x1 / s); x++) for (int y = floor(y0 / t); y <= floor(y1 / t); y++) for (int z = floor(z0 / s); z <= floor(z1 / s); z++) {
             if (round != null && !meets(x * s, y * t, z * s, s, t, round)) continue;
-            Brick b = grid.make(level, x, y, z);
-            for (; b != null; b = b.parent) { b.idle = Math.min(b.idle, -6); b.smooth = -20; }
+            int before = grid.births; Brick b = grid.make(level, x, y, z);
+            for (; b != null; b = b.parent) { if (b.born > before) b.grain = 0; b.idle = Math.min(b.idle, -6); b.smooth = -20; }
         }
     }
 
@@ -801,6 +806,7 @@ public final class MatterEngine {
             // a source holds its bricks for a second after it fed them (smooth < 0); when bricks run short those finer than asked for go at once
             if (want > b.level && b.smooth < 0 && grid.freeSlots() < grid.slots / 4) b.smooth = 0;
             b.smooth = plain || want > b.level ? b.smooth + 1 : Math.min(b.smooth, 0);
+            int grain = Math.clamp(b.grain + (b.smooth > 0 ? 1 : -1), 0, 4); if (grain != b.grain) { b.grain = grain; grid.dirty[b.slot] = grid.changed = true; }
             b.sides = busy && want <= b.level && b.smooth < 8 ? sides & 63 : 0;
             if (b.idle > 0) empty.add(b); else if (!fed && b.smooth > 0 && b.level < MatterGrid.LEVELS - 1) (want > b.level ? finer : even).add(b);
             if (want > b.level && !fed) going.add(b);
@@ -816,7 +822,9 @@ public final class MatterEngine {
                 for (int k = 0; k < 6; k++) if ((b.sides >> k & 1) != 0) {
                     int e = (k & 1) * 2 - 1, n = k >> 1;
                     int x = b.x + (n == 0 ? e : 0), y = b.y + (n == 1 ? e : 0), z = b.z + (n == 2 ? e : 0);
-                    { Brick q = grid.make(b.level, x, y, z); if (q != null && q.idle > 0) q.idle = 0; }
+                    // no finer than is asked for there: such a brick went after five steps and was asked for again at once, forty of them in time with each other
+                    int l = b.level; for (; l < MatterGrid.LEVELS - 1 && grid.get(l, x, y, z) == null && levelFor(l, x, y, z, 1) > l; l++) { y = MatterGrid.ratioUp(l) == 2 ? y >> 1 : y; x >>= 1; z >>= 1; }
+                    { Brick q = grid.make(l, x, y, z); if (q != null && q.idle > 0) q.idle = 0; }
                 }
             if (b.full || b.idle > 5 || b.smooth > (grid.freeSlots() < grid.slots / 5 ? 4 : 20) && b.level < MatterGrid.LEVELS - 1) gone.add(b);
         }

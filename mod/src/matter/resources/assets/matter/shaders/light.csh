@@ -121,11 +121,13 @@ void main() {
         // cut at white, all of a cloud at night was one flat orange. Once: a coarser neighbour's light is held back already
         float lit = max(glow.x, max(glow.y, glow.z)); if (lit > FIRELIT) glow *= pow(lit / FIRELIT, -.75);
     }
-    // each lump's own moment, by waves of about three metres that go with the phase that leaves; march.csh takes the share from it at the frame's time
+    // each lump's own moment, by waves of six metres that go with the phase that leaves; march.csh takes the share from it at the frame's time. The same in every
+    // level up to cells of a metre, or a piece that goes to coarser cells would turn at once; there nodes cut the waves short, so they are given higher: as many
+    // lumps turn in any tenth of the time
     vec3 y;
     if (fract(LIFE.x) < .5) { y = texelFetch(C1, nodeTexel(bi, q), 0).xyz; } else { y = texelFetch(C0, nodeTexel(bi, q), 0).xyz; } READ(1);
-    y = (pos(bi, c) + y) * (2.1 / max(1., h.x * 2.)) + floor(2. * LIFE.x) * 1.7;
-    float turn = .5 + .5 * clamp(1.1 * sin(y.x + 1.3 * sin(y.z * .8)) * sin(y.y * 1.1 + sin(y.x * .7)) + .66 * sin(y.z * 1.2 + 1.1 * sin(y.y * .9)), -1., 1.);
+    float o = max(1., h.x), high = 1.1 + 2.9 * min(h.x * h.x, 1.); y = (pos(bi, c) + y) * 1.05 / o + floor(2. * LIFE.x) * 1.7;
+    float turn = .5 + .5 * clamp(high * (1.1 * sin(y.x + 1.3 * sin(y.z * .8)) * sin(y.y * 1.1 + sin(y.x * .7)) + .66 * sin(y.z * 1.2 + 1.1 * sin(y.y * .9))), -1., 1.);
     imageStore(LIGHT, nodeTexel(bi, q), vec4(sun, sky, (LIFE.y - SPREAD * turn) / (1. - SPREAD), low));
     imageStore(GLOW, nodeTexel(bi, q), vec4(glow, 0));
     imageStore(FLOW, nodeTexel(bi, q), vec4(velAt(U, bi, c), m)); READ(3);

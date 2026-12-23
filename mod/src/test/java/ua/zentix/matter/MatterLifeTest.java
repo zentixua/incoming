@@ -22,12 +22,25 @@ class MatterLifeTest {
         for (double by = .003; by <= 1. / 6 + 1e-9; by += .0011) {
             double lives = 0, was = 1;
             for (int step = 0; step < 900; step++) {
-                double to = MatterPicture.after(lives, by), end = MatterPicture.shown(lives, by, by); boolean ends = Math.floor(2 * to) != Math.floor(2 * lives);
+                double to = MatterPicture.after(lives, by, by), end = MatterPicture.shown(lives, by, by); boolean ends = Math.floor(2 * to) != Math.floor(2 * lives);
                 assertTrue(to > lives && to <= lives + by + 1e-9);
                 if (ends) { assertEquals(Math.rint(2 * to), 2 * to); assertEquals(Math.rint(end), MatterPicture.shown(lives, by, 0), 1e-4, "a phase that begins again was seen, by " + by); }
                 for (int f = 0; f <= 4; f++) { double s = MatterPicture.shown(lives, by, by * f / 4); assertTrue(s >= 0 && s <= 1 && Math.abs(s - was) <= .5 * by / (1 - 2 * by) + 1e-4, "a leap by " + by); was = s; }
                 lives = to;
             }
         }
+    }
+
+    /** Parts of a step may be of any length after one another: none makes a phase begin again that is still seen, and the clock always goes on. */
+    @Test
+    void unequalStepsWaitForTheTurn() {
+        java.util.Random r = new java.util.Random(5); double lives = 0, last = .1; int ends = 0;
+        for (int step = 0; step < 20000; step++) {
+            double by = r.nextInt(3) == 0 ? 1. / 6 : .004 + .1 * r.nextDouble(), to = MatterPicture.after(lives, last, by), was = MatterPicture.shown(lives, last, 0);
+            assertTrue(to >= lives && to <= lives + by + 1e-9);
+            if (Math.floor(2 * to + 1e-9) != Math.floor(2 * lives + 1e-9)) { ends++; assertEquals(Math.rint(was), was, 1e-4); }
+            lives = to; last = by;
+        }
+        assertTrue(ends > 1000);
     }
 }

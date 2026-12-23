@@ -16,6 +16,11 @@ final class Brick {
     boolean shades;
     /** Steps in a row in which its matter had no detail over the parent. */
     int smooth;
+    /**
+     * How far its detail is drawn as the parent's, in fourths: lumps are drawn below the cell, so the same smoke had others in finer cells, and a brick that came
+     * or went changed them at once, metres wide. It begins and ends as its parent.
+     */
+    int grain = 4;
     /** Sides its matter comes near, as the last reading said: neighbours are wanted there. A bit each. */
     int sides;
     /** Matter of the brick beside it is about to enter, as the last reading said. */
@@ -44,7 +49,7 @@ final class Brick {
         out[at] = x; out[at + 1] = y; out[at + 2] = z; out[at + 3] = level;
         out[at + 4] = bx; out[at + 5] = by; out[at + 6] = bz; out[at + 7] = flags();
         out[at + 8] = parent == null ? -1 : parent.slot;
-        out[at + 9] = octant; out[at + 10] = kids;
+        out[at + 9] = octant; out[at + 10] = kids; out[at + 11] = grain;
         for (int i = 0; i < 8; i++) out[at + 12 + i] = child[i] == null ? -1 : child[i].slot;
         for (int i = 0; i < 27; i++) out[at + 20 + i] = near[i] == null ? -1 : near[i].slot;
     }

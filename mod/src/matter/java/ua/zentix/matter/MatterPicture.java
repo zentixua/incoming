@@ -222,8 +222,14 @@ public final class MatterPicture {
         return Math.clamp(.4 / (violent * violent), .4, 3.2);
     }
 
-    /** The clock of the phases after a step of {@code by} lives. A phase begins again only with a step, so every half of a life ends with one. */
-    static double after(double lives, double by) { double end = Math.floor(2 * lives + 1) / 2; return lives + by > end - 1e-6 ? end : lives + by; }
+    /**
+     * The clock of the phases after a step of {@code by} lives, when the one before took {@code last}. A phase begins again only with a step, so every half of a
+     * life ends with one, and only when its turn was over: parts of a step are not equally long, and a long one after a short one waits for the next.
+     */
+    static double after(double lives, double last, double by) {
+        double end = Math.floor(2 * lives + 1e-9) / 2 + .5; if (lives + by < end - 1e-6) return lives + by;
+        return 2 * lives % 1 >= 1 - 2 * last - 1e-6 ? end : Math.max(lives, end - by);
+    }
 
     /**
      * How much of the second phase shows {@code more} lives after the step of {@code by} that ended at {@code lives}. The turn is over a step before the half ends:
@@ -236,7 +242,7 @@ public final class MatterPicture {
     /** Moves what the gas carries for the picture; called by the engine at the end of a step. */
     void carry(float dt, Waves waves) {
         e.air(coords, dt); coords.i("BIRTH", 0); coords.i("BYBRICK", e.byBrick()); coords.f("CALM", calm); 
-        pace = Math.min(1 / life(e.topSpeed, e.height), 1 / (6. * dt)); by = dt * pace; double now = after(lives, by); GL20C.glUniform2f(coords.at("LIFE"), (float) lives, (float) now); waves.use(coords, e.time, e.time + dt); MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(3, e.m); MatterGl.read(4, e.n);
+        pace = Math.min(1 / life(e.topSpeed, e.height), 1 / (6. * dt)); double last = by; by = dt * pace; double now = after(lives, last, by); GL20C.glUniform2f(coords.at("LIFE"), (float) lives, (float) now); waves.use(coords, e.time, e.time + dt); MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(3, e.m); MatterGl.read(4, e.n);
         bind(next); nodes(coords, e.total);
         lives = now % 1300;       // of which the seeds are whole again
         for (int k = 0; k < 3; k++) { int t = carried[k]; carried[k] = next[k]; next[k] = t; }

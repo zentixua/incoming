@@ -26,11 +26,17 @@ light and transmittance in front of a point (layer quads, probes, glass).
 - The bulk shears too, only slower, and a coordinate that never began again would have to let the gas slide through the pattern. So two phases are renewed in
   turn, each on a new piece of the noise, after 0.4 s in a burst or a jet and up to 3.2 s in a cloud that only rises (`MatterPicture.life`: the fastest gas over the
   cloud's height, without steps, as a fire at a limit would flicker). The clock runs on when the pace changes.
-- The cloud never changes its face at once. Each lump, some 3 m wide, turns from one phase to the other at a moment of its own that goes with the gas
+- The cloud never changes its face at once. Each lump, some 6 m wide (from cells of 2 m on, as many cells), turns from one phase to the other at a moment of its own that goes with the gas
   (`light.csh`): at any time some are turning, most show one piece. The two mixed over the whole cloud all the while blur its caps; turned everywhere at
   once a fire's smoke jumped every 0.8 s. The turn goes on in every frame (`GO`), not with the solutions, and is over
   a step before the half ends, which is always with a step: the phase that begins again has no place in the noise before (`MatterPicture.after`, `shown`). `StrikeLab fire` and
   `tools/matter_lab/jumps.py` measure it: no frame may differ from the last by over 1.35 of the median round it.
+- All levels carry one pattern: a coarse node goes on from what the finest brick at its place carries (`coords.csh` `deep`). Each level for itself drifted apart, and
+  a brick that gave way to coarser cells changed its pattern, metres wide, within one frame.
+- Lumps are drawn below the cell, so the same smoke has larger ones in larger cells. A brick begins and ends with the lumps of its parent and moves to its own and back
+  over four steps (`Brick.grain`).
+- No brick is made finer than is asked for at its place, and one that stands goes only when a tenth less would be asked too (`MatterEngine.levelFor`). Else a
+  neighbour's claim made them again a step after they went, forty at a time.
 - Fire light on matter above a quarter of white is held back (`light.csh` `FIRELIT`) and shaded by the billows' folds: cut at white, a
   cloud at night was one flat orange, brighter than its fire.
 - A cell's own share moves the surface by less than a cell, too little for lumps two to four cells wide: broken matter takes 0.7

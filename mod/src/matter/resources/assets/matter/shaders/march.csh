@@ -114,7 +114,7 @@ void main() {
         vec3 per = abs(d) / CELL[l]; float cell = CELL[l].x, across = 1. / max(per.x, max(per.y, per.z)), most = min(cell, across), st = most * fine, s = t + st * carry, wide = st;
         vec3 nodes = 1.8 / SZ;       // nodeAt(b, c) is (node + c / 2) * nodes
 #ifndef FRONT
-        float got; Octaves wa = spread(cell, max(t * PIX.z, .002) * 1.2, T < .35 ? cell * .4 : 0., got);
+        float got; Octaves wa = spread(cell, cell * exp2(.25 * float(br[b].grain)), max(t * PIX.z, .002) * 1.2, T < .35 ? cell * .4 : 0., got);
 #endif
         for (; s < te && T > .025 && i < 400; s += st) {
 #ifdef FRONT

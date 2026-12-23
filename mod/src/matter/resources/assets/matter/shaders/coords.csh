@@ -50,6 +50,14 @@ vec2 brokenAt(int b, vec3 p) {
     }
     return w / s;
 }
+// Moves (b, p) on to the finest brick under it. A coarse node goes on from what the fine ones there carry: one pattern in all levels, so a brick that gives way
+// to coarser cells, and rays that take one level here and the next beside, show the same.
+void deep(inout int b, inout vec3 p) {
+    for (int k = 0; k < 8 && br[b].kids > 0; k++) {
+        vec3 f = p * RAT[br[b].org.w - 1]; ivec3 o = clamp(ivec3(floor(f / 16.)), ivec3(0), ivec3(1)); int n = br[b].child[o.x + 2 * o.y + 4 * o.z]; if (n < 0) return;
+        b = n; p = f - vec3(o) * 16.;
+    }
+}
 void main() {
     int bi = list[OFS + int(gl_WorkGroupID.x)]; ivec3 q, at; if (!ringed(q)) return;
     vec3 c = vec3(q) * 2. - 1., p = c, v, h = CELL[br[bi].org.w], here = pos(bi, c); vec4 r0 = vec4(0), r1 = vec4(0), r2 = vec4(0); int b = bi; ivec3 to = nodeTexel(bi, q);
@@ -67,10 +75,11 @@ void main() {
     // presentation: a lump goes with the gas as far as it lives through it, and with the large motion for the rest: fast shear drew it out into strokes
     float torn = sqrt(dot(d[0], d[0]) + dot(d[1], d[1]) + dot(d[2], d[2])); vec3 go = mix(bulk, v, min(1., TEAR / max(torn, 1e-3))), pg = c - clamp(go / h, -14., 14.); int bg = bi;
     if (locate(bg, pg)) {
+        deep(bg, pg);
         // presentation: from four places a cell away, their mean: neighbours even out, so a lump goes where its gas goes and is not drawn out into a stroke
         for (int i = 0; i < 4; i++) { vec3 t = nodeAt(bg, pg + vec3(i < 2 ? 1. : -1., (i & 1) == 0 ? 1. : -1., i == 0 || i == 3 ? 1. : -1.)); r0 += .25 * textureLod(C0, t, 0.); r1 += .25 * textureLod(C1, t, 0.); r2 += .25 * textureLod(C2, t, 0.); }
     }
-    bool there = locate(b, p); v = go;
+    bool there = locate(b, p); if (there) deep(b, p); v = go;
     // presentation: a lump goes with its gas and all the while comes back to the bulk's way, so an eddy moves it and never pulls it into hair, and nothing has to begin again for that
     vec3 back = r2.xyz * (1. - exp(-DT / LATE)); r2.xyz -= back + v - bulk;
     r0.xyz = floor(n) != floor(past) ? lifeSeed(past) + r2.xyz : r0.xyz - v - back;
