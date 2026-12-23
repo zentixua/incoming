@@ -196,15 +196,19 @@ public final class MatterPicture {
     void anew() { turn = -1; }
 
     /**
-     * Short lives of the detail for which the slow coordinate is kept when the fastest gas goes at {@code speed} m/s: a jet of 30 m/s in a
-     * street pulls even that one into hair within its 1.6 s. At a drone's 15 m/s and in calm it is kept whole, so clouds that only rise
-     * keep their face (presentation). It begins again while neither phase shows it, however short it is.
+     * Short lives of the detail for which the slow coordinate is kept when the fastest gas goes at {@code speed} m/s in a cloud whose matter is
+     * {@code size} m high in the mean: what pulls lumps into hair is how fast the flow deforms them, speed over size. A jet of 30 m/s in a
+     * street does it within one life, a near burst of 16 m/s and 9 m too, of 17 m/s and 13 m in two (combed lobes after 1 s, rows of scales after 2); a cloud that only rises
+     * keeps its face (presentation). It begins again while neither phase shows it, however short it is.
      */
-    static int kept(double speed) { return speed < 17 ? 4 : speed < 25 ? 2 : 1; }
+    static int kept(double speed, double size) {
+        double rate = speed / Math.max(size, 5);
+        return speed >= 25 || rate > 1.4 ? 1 : speed >= 17 || rate > .8 ? 2 : 4;
+    }
 
     /** Moves what the gas carries for the picture; called by the engine at the end of a step. */
     void carry(float dt, Waves waves) {
-        e.air(coords, dt); coords.i("BIRTH", 0); coords.i("BYBRICK", e.byBrick()); coords.f("CALM", calm); GL20C.glUniform2f(coords.at("LIFE"), e.time / PHASE, dt / PHASE); coords.f("KEPT", kept(e.topSpeed)); waves.use(coords, e.time, e.time + dt); MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(3, e.m); MatterGl.read(4, e.n);
+        e.air(coords, dt); coords.i("BIRTH", 0); coords.i("BYBRICK", e.byBrick()); coords.f("CALM", calm); GL20C.glUniform2f(coords.at("LIFE"), e.time / PHASE, dt / PHASE); coords.f("KEPT", kept(e.topSpeed, e.height)); waves.use(coords, e.time, e.time + dt); MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(3, e.m); MatterGl.read(4, e.n);
         bind(next); nodes(coords, e.total);
         for (int k = 0; k < 3; k++) { int t = carried[k]; carried[k] = next[k]; next[k] = t; }
     }
