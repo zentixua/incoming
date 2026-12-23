@@ -13,4 +13,14 @@ class GlowTest {
         assertEquals(15, Glow.level(3, 5), "no more than the game's brightest");
         assertTrue(Glow.level(.2, 1) < Glow.level(.4, 1));
     }
+
+    @Test
+    void aLampComesAndGoesInSteps() {
+        assertEquals(4, Glow.toward(0, 13), "never at once");
+        assertEquals(8, Glow.toward(4, 13));
+        assertEquals(13, Glow.toward(8, 13), "and to the end, not a level short of it");
+        assertEquals(13, Glow.toward(13, 14), "a flicker builds no sections");
+        assertEquals(9, Glow.toward(13, 0));
+        assertEquals(0, Glow.toward(1, 0), "out is out");
+    }
 }

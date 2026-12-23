@@ -191,6 +191,32 @@ class CollapseTest {
         }
     }
 
+    /** A brick block that skips over the grass and stays whole draws no trail of dust; the same block that goes to bits gives all it has. */
+    @Test
+    void aBlockThatStaysWholeMakesLittleDust() {
+        for (boolean crushed : new boolean[]{false, true}) {
+            float took = 0, broke = 0;
+            for (int seed = 1; seed < 8; seed++) {
+                Collapse c = new Collapse((x, y, z) -> y < 0 ? Stuffs.SOIL : x == 0 && y == 2 && z == 0 ? Stuffs.BRICK : Stuff.AIR, 0, 0, 0, 200, 3000, seed);
+                c.open();
+                c.remove(0, 2, 0, 15, 2, 0, crushed);
+                c.close();
+                for (int t = 0; t < 2000 && (c.active() || t == 0); t++) {
+                    c.step();
+                    boolean bits = !c.crumbs.isEmpty() && !crushed;
+                    for (Collapse.Blow b : c.blows) if (!bits) {
+                        took += b.joules();
+                        broke += b.broke();
+                    }
+                    c.taken();
+                }
+                c.free();
+            }
+            assertTrue(took > 10_000, "took " + took);
+            assertTrue(crushed ? broke == took : broke < .15 * took, broke + " of " + took);
+        }
+    }
+
     @Test
     void theTowerFallsOver() {
         Collapse c = new Collapse(Buildings.tower(), 0, 0, 0, 48, 3000, 1);
