@@ -376,7 +376,7 @@ public final class OpenAir {
     }
 
     /** Whether this frame's window holds block light: from the light engine or carried by entities ({@link MovingLight}). */
-    static boolean lamps() {
+    public static boolean lamps() {
         return ready && (lit > 0 || MovingLight.lit());
     }
 

@@ -231,6 +231,15 @@
         "side": {"core": true, "cam": "45 1.6 0 8", "at": [5, 15, 30, 60]}
       }
     },
+    "street-lamps": {
+      "asks": "Night, lamps along the street: the dust round each lamp is lit by it and dims with the way through it, never a black hole beside a lit wall.",
+      "setup": ["scenery street", "later now -24 3 4 -24 3 4 sea_lantern", "later now -12 3 4 -12 3 4 sea_lantern", "later now 12 3 4 12 3 4 sea_lantern", "later now 24 3 4 24 3 4 sea_lantern"],
+      "day": "night",
+      "effect": "blast missile 1",
+      "views": {
+        "along": {"core": true, "cam": "45 1.6 270 4", "at": [3, 8, 20]}
+      }
+    },
     "launch-grad": {
       "asks": "Grad from its launcher: a low cloud of dust and smoke behind and under the tubes, drifting off as one.",
       "setup": ["scenery grass", "air standard real"],

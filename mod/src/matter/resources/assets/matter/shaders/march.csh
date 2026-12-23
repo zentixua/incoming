@@ -24,7 +24,7 @@ uniform vec4 JIT;                                               // place of the 
 uniform ivec4 AREA;                                          // pixels this dispatch covers: first, and one past the last; beyond them there is no matter
 uniform float AGE[8];                                           // seconds since each level was solved
 uniform vec3 BOX0, BOX1;                                        // all the matter
-uniform int LIGHTS;                                             // fires and flashes among the matter
+uniform int LIGHTS;                                             // fires, flashes and lamps among the matter
 uniform vec3 FOG;                                               // the world's fog where it is thick: start, end (0: none), 1 for an upright drum
 uniform vec4 AIR, AIRC;                                         // air: haze, clean, weather 1/m, 1/height of haze; its light
 #ifdef COUNT
