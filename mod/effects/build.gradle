@@ -166,7 +166,7 @@ tasks.matching { it.name == 'runPartsTest' }.configureEach { dependsOn 'partsTes
 // a new world each time, as in mod/build.gradle
 tasks.matching { it.name == 'runPartsTest' }.configureEach { doFirst { project.delete(project.file('run/gametest/world')) } }
 // the bench builds near the bottom of the world: in an ordinary one that is inside rock, where a charge never reaches the house
-tasks.matching { it.name == 'runPartsServer' }.configureEach {
+if (System.getenv('LAB_BENCH')) tasks.matching { it.name == 'runPartsServer' }.configureEach {
     doFirst {
         project.delete(project.file('run/server/world'))
         project.file('run/server').mkdirs()

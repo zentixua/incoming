@@ -63,7 +63,7 @@ public final class Frame {
     private final double[] u, r, p, ap, dg, s, lo, piv;
     private boolean changed;
     /** The load is being worked out: rounds made, the seconds it took so far, how far off it is and the whole load; pushes that came meanwhile wait for the next one. */
-    private boolean solving;
+    private boolean solving, anew;
     private int round;
     private double waited, off, all;
     private final double[] felt;
@@ -491,6 +491,7 @@ public final class Frame {
         here[i] = false;
         // a load half worked out is of another building now
         changed |= solving;
+        anew |= solving;
         solving = false;
         grid[id(x[i], y[i], z[i])] = -1;
         push[i] = felt[i] = 0;
@@ -558,10 +559,12 @@ public final class Frame {
             if (j < 0) continue;
             left[i] = old.left[j];
             rests[i] = old.rests[j];
+            push[i] = Math.max(old.push[j], old.felt[j]);
             askew[i] = old.askew[j];
             touched[i] |= old.touched[j];
             fixed[i] = old.fixed[j] && !torn[i];
         }
+        waited = old.waited;
         changed = true;
     }
 
@@ -586,7 +589,10 @@ public final class Frame {
 
     /** {@code dt} seconds: bonds give and break, balance is checked, what lost its way to the ground is let go. False: nothing to do. */
     public boolean step(double dt) {
-        if (!changed) return false;
+        if (quiet()) return false;
+        // one half worked out is done anew, and whole
+        solving = anew = false;
+        waited = 0;
         begin();
         solve(150, 1e-4);
         give(dt);
@@ -605,10 +611,14 @@ public final class Frame {
             solving = true;
         }
         waited += dt;
-        if (!rounds((int) Math.max(8, work / Math.max(1, n)), 150, 1e-4)) return true;
+        // a building that changes all the time would never get its answer: begun anew, it is worked out to the end after a while
+        int now = anew && waited > .2 ? 150 : (int) Math.max(8, work / Math.max(1, n));
+        if (!rounds(now, 150, 1e-4)) return true;
         solving = false;
-        double took = waited;
+        // not all it took to know it: a bond overloaded just now must not give at once
+        double took = Math.min(waited, .5);
         waited = 0;
+        anew = false;
         give(took);
         return true;
     }

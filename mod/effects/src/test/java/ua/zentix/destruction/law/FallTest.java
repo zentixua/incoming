@@ -73,6 +73,37 @@ class FallTest {
         assertTrue(letGo(t, none(t), 8, none, 0).isEmpty() && !letGo(t, none(t), 8, none, 3000).isEmpty());
     }
 
+    /** A server that stops in the middle of a load leaves nothing overloaded standing. */
+    @Test
+    void aFallEndedBetweenPortionsIsEnded() {
+        Town t = Buildings.flats();
+        Removals r = box(t, 0, 0, 0, 12, 3, 4);
+        Frame f = Frame.around(t, r.x, r.y, r.z, r.size, 48);
+        for (int i = 0; i < r.size; i++) f.remove(r.x[i], r.y[i], r.z[i]);
+        f.step(.05, 8L * f.n);
+        assertTrue(!f.quiet() && f.loose.isEmpty());
+        int whole = go("ended at once", t, r).fell.size(), late = Fall.finish(t, f).fell.size();
+        assertTrue(f.quiet() && Math.abs(late - whole) <= whole * .1, whole + " fall, " + late + " of one ended between portions");
+    }
+
+    /** A building that something is taken from all the time gets its answer too. */
+    @Test
+    void aBuildingThatLosesBlocksAllTheTimeStillFalls() {
+        Town t = Buildings.flats();
+        Removals r = box(t, 0, 0, 0, 12, 3, 4), top = box(t, 0, 20, 0, 23, 24, 11);
+        Frame f = Frame.around(t, r.x, r.y, r.z, r.size, 48);
+        for (int i = 0; i < r.size; i++) f.remove(r.x[i], r.y[i], r.z[i]);
+        int fell = 0;
+        for (int k = 0; k < 80; k++) {
+            f.remove(top.x[top.size - 1 - k], top.y[top.size - 1 - k], top.z[top.size - 1 - k]);
+            f.step(.05, 8L * f.n);
+            fell += f.loose.stream().mapToInt(l -> l.nodes().length).sum() + f.crushed.size();
+            f.loose.clear();
+            f.crushed.clear();
+        }
+        assertTrue(fell > 50, fell + " let go in four seconds");
+    }
+
     /** A scratch: something to wake the building with. */
     private static Removals none(Town t) {
         return box(t, 0, 3, 0, 0, 3, 0);
