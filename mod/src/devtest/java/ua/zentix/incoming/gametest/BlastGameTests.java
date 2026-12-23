@@ -243,7 +243,10 @@ public final class BlastGameTests {
                 h.assertTrue(far >= r - 2.5, got);
                 // it burns the crown above the rising ball (BLASTSEQ D18: before the server’s ball stood as a hemisphere D/2 at the impact)
                 h.assertTrue(canopy >= 5, got);
-            } else h.assertTrue(fires == 0, got);
+            } else {
+                // no ball of fuel: the charge's own heat lights what is thin beside it (Blasts.HEAT), and that burns for longer than a test
+                h.assertTrue(far <= 4, got);
+            }
         });
     }
 
@@ -371,7 +374,7 @@ public final class BlastGameTests {
     }
 
     @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_fire_rocket", skyAccess = true)
-    public static void rocketWithoutFuelLightsNothing(GameTestHelper h) {
+    public static void rocketWithoutFuelLightsOnlyThinFuelBesideIt(GameTestHelper h) {
         fireTest(h, WeaponType.ROCKET);
     }
 
