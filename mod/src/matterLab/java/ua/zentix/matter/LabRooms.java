@@ -30,7 +30,7 @@ final class LabRooms {
         if (only.contains("born")) bad |= born(out, set);
         if (only.contains("thin")) bad |= thin(out, set);
         if (only.contains("street")) bad |= street(out, set);
-        if (only.contains("far")) bad |= far(out, set);
+        if (only.contains("far")) { bad |= far(out, set, false); bad |= far(out, set, true); }
         if (bad) System.exit(1);
     }
 
@@ -168,27 +168,27 @@ final class LabRooms {
 
     /**
      * Houses on uneven ground, old smoke that lies over them, some in their rooms, and a fire by the eye, which goes 3 km away, half way back and home, so the fine levels are dropped and made again; {@code guess}: meanwhile the place is not loaded and new bricks take flat ground of that height for it. Their blocks are known {@code late} steps after
-     * they are asked for: a parent and the brick made of it may say otherwise how much air there is. Held against given at every step.
+     * they are asked for ({@code shut}: smoke only in rooms without a door, and no fire, so that no coarse brick knows of it): a parent and the brick made of it may say otherwise how much air there is. Held against given at every step.
      */
-    private static boolean far(File out, Map<String, String> set) throws Exception {
-        LabWorld w = new LabWorld(-128, -128, 256, 256, -8, 40); w.late = (int) f(set, "late", 3); Random r = new Random((long) f(set, "seed", 5));
+    private static boolean far(File out, Map<String, String> set, boolean shut) throws Exception {
+        LabWorld w = new LabWorld(-128, -128, 256, 256, -8, 40); w.late = shut ? 0 : (int) f(set, "late", 3); Random r = new Random((long) f(set, "seed", 5));
         for (int z = -128; z < 128; z += 4) for (int x = -128; x < 128; x += 4) w.box(x, 0, z, x + 4, (int) (3 + 3 * Math.sin(x * .05) * Math.cos(z * .07) + r.nextInt(2)), z + 4, 1);
-        for (int i = 0; i < 9; i++) { int x = -40 + 30 * (i % 3), z = -40 + 30 * (i / 3), y = (int) w.height(x + 5, z + 5); w.box(x, 0, z, x + 11, y + 7, z + 10, 2); w.box(x + 1, y, z + 1, x + 10, y + 6, z + 9, 0); w.box(x + 4, y, z, x + 6, y + 2, z + 1, 0); }
+        for (int i = 0; i < 9; i++) { int x = -40 + 30 * (i % 3), z = -40 + 30 * (i / 3), y = (int) w.height(x + 5, z + 5); w.box(x, 0, z, x + 11, y + 7, z + 10, 2); w.box(x + 1, y, z + 1, x + 10, y + 6, z + 9, 0); if (!shut) w.box(x + 4, y, z, x + 6, y + 2, z + 1, 0); }
         MatterLab lab = new MatterLab(w, (int) f(set, "bricks", 128), out); MatterEngine e = lab.engine; e.law.windX = 3.4f; e.law.windZ = -2; e.law.angle = (float) f(set, "angle", .02); lab.upload(); long t0 = System.nanoTime();
         double given = 0, floats = 0, most = 0, worst = 0, before = 0; Balance balance = set.containsKey("balance") ? new Balance(e) : null; int[] ends = {(int) f(set, "near", 8), (int) f(set, "away", 9), (int) f(set, "half", 5), (int) f(set, "back", 5)}; for (int i = 1; i < 4; i++) ends[i] += ends[i - 1]; float[] eyes = {-30, -3000, -(float) f(set, "eye", 400), -30}; String[] where = {"near", "away", "half way", "back"};
         Emitter fire = Emitter.steady(Amounts.heat(6e6).plus(Amounts.matter(3000, 600, 0, 0)), 0, 60, Shape.ball(0, 1, 0, 1.5), Dust.GREY, .5, 1);
-        // dust the wave of a blast lifts, .3 m2 from each m2
-        e.wave(new ua.zentix.matter.source.Front(new double[]{1, 60}, new double[]{0, .3}, new double[]{.1, .1}, new double[]{6, 6}, List.of(Dust.EARTH), new double[][]{{.3, .3}}, new double[][]{{0, 0}}, new double[][]{{0, 0}}, new double[2], 1), 0, 0, 0, 5);
+        // dust the wave of a blast lifts, m2 from each m2
+        if (!shut) e.wave(new ua.zentix.matter.source.Front(new double[]{1, 60}, new double[]{0, .3}, new double[]{.1, .1}, new double[]{6, 6}, List.of(Dust.EARTH), new double[][]{{f(set, "lift", .3), f(set, "lift", .3)}}, new double[][]{{0, 0}}, new double[][]{{0, 0}}, new double[2], 1), 0, 0, 0, 5);
         for (int k = 0, at = 0; k < ends[3]; k++) {
             if (k == ends[0] && set.containsKey("guess")) w.leave((int) f(set, "guess", 0)); if (k == ends[2]) w.arrive(); while (k >= ends[at]) at++;
-            e.eye(eyes[at], 20, -30); List<Release> now = new ArrayList<>(); double t = e.time(); float dt = .1f; if (k == 0) now.add(new Release(0, 8, 0, Shape.ball(0, 0, 0, 40), new Amounts(20000, 20000, 0, 0, 0, 0, 0, 0, 0, 0, 0), 0, 7, Dust.GREY, false));
-            if (k == w.late + 2) for (int i = 0; i < 9; i++) { float x = -34.5f + 30 * (i % 3), z = -35 + 30 * (i / 3); now.add(new Release(x, w.height(x, z) - 4, z, Shape.ball(0, 0, 0, 1.5), new Amounts(300, 300, 0, 0, 0, 0, 0, 0, 0, 0, 0), 0, 8 + i, Dust.GREY, false)); } now.add(Release.of(fire, eyes[at] + 40, 8, 8, t, t + dt));
+            e.eye(eyes[at], 20, -30); List<Release> now = new ArrayList<>(); double t = e.time(); float dt = .1f; if (k == 0 && !shut) now.add(new Release(0, 8, 0, Shape.ball(0, 0, 0, 40), new Amounts(20000, 20000, 0, 0, 0, 0, 0, 0, 0, 0, 0), 0, 7, Dust.GREY, false));
+            if (k == w.late + 2) for (int i = 0; i < 9; i++) { float x = -34.5f + 30 * (i % 3), z = -35 + 30 * (i / 3); now.add(new Release(x, w.height(x, z) - 4, z, Shape.ball(0, 0, 0, 1.5), new Amounts(300, 300, 0, 0, 0, 0, 0, 0, 0, 0, 0), 0, 8 + i, Dust.GREY, false)); } if (!shut) now.add(Release.of(fire, eyes[at] + 40, 8, 8, t, t + dt));
             for (Release q : now) { given += q.amounts().soot(); floats += q.amounts().fine(); }
-            e.step(dt, now); double[] h = e.held(); double dust = k < ends[0] - 1 ? h[1] : floats + e.raised, off = Math.max(h[0] / given, h[1] / dust) - 1, low = Math.min(h[0] / given, h[1] / dust) - 1; most = Math.max(most, off); worst = Math.min(worst, low);
+            e.step(dt, now); double[] h = e.held(); double dust = k < ends[0] - 1 ? h[1] : floats + e.raised, off = given == 0 ? 0 : Math.max(h[0] / given, h[1] / dust) - 1, low = given == 0 ? 0 : Math.min(h[0] / given, h[1] / dust) - 1; most = Math.max(most, off); worst = Math.min(worst, low);
             if (Math.abs(h[0] / given - 1 - before) > .001 || k + 1 == ends[at]) System.out.printf(Locale.ROOT, "far step %d t %.2f (%.0f s) eye %s bricks %s: soot %.0f of %.0f, fine dust %.0f of %.0f, %.0f of it raised%n", k, e.time(), (System.nanoTime() - t0) / 1e9, where[at], java.util.Arrays.toString(e.bricksByLevel()), h[0], given, h[1], dust, e.raised);
             if (balance != null) { if (Math.abs(h[0] / given - 1 - before) > .001) balance.print("step " + k, 6); else { balance.passes.clear(); balance.places.clear(); } } before = h[0] / given - 1;
         }
-        boolean fails = most > .01 || worst < -.01; System.out.printf(Locale.ROOT, "far: %s; soot and fine dust held %+.2f to %+.2f %% off what was given, %.0f s%n", fails ? "FAILS" : "holds", 100 * worst, 100 * most, (System.nanoTime() - t0) / 1e9);
+        boolean fails = most > .01 || worst < -.01; System.out.printf(Locale.ROOT, "far%s: %s; soot and fine dust held %+.2f to %+.2f %% off what was given, %.0f s%n", shut ? ", shut rooms" : "", fails ? "FAILS" : "holds", 100 * worst, 100 * most, (System.nanoTime() - t0) / 1e9);
         if (balance != null) balance.close(); e.close(); return fails;
     }
 
