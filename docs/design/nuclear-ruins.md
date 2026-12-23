@@ -15,7 +15,8 @@ advance, on site, from disk and in any chunk order.
   positive phase, the whole overpressure on a closed room or the drag of the wind on what the wave flows round.
 - The law sees 7 blocks around the asked one (`Blast.SEEN`; farther counts as held), so any chunk's plan gives the same
   answer. A plate is up to 4 blocks deep (`THICK`) and goes through its whole thickness; thicker is a mass and stands:
-  a bunker with 4 blocks of roof holds, 2 blocks over a room cave in.
+  a bunker with 4 blocks of roof holds, 2 blocks over a room cave in. A pane (glass, a door) spans its own cell, so it
+  breaks before a mass too (glass set in a floor or in the face of a thick wall), and what it covered answers for itself.
 - Tall narrow elements (≤ 6 along the axis, ground ≤ 4; `H ≥ 4t`, H counted while air is behind) topple when the wind
   bends them off at the foot, or when the wave took what braced them and they are too tall to stand alone (Greenhill's
   height, `WaveLoad.standsAlone`). What stood as tall before the wave, or carries something on its top, stands on.

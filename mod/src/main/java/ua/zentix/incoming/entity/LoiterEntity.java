@@ -187,6 +187,13 @@ public class LoiterEntity extends StrikeProjectile {
         cruiseAlt = Math.max(cruiseAlt, tracker.point().y + AIR.cruiseHeight());
     }
 
+    /** The dive goes on to a farther point: that is no miss of the old one. */
+    @Override
+    protected void flyOn(Vec3 point) {
+        super.flyOn(point);
+        closest = Double.MAX_VALUE;
+    }
+
     @Override
     protected void serverTick(ServerLevel level) {
         Vec3 aim = updateTarget(level);
