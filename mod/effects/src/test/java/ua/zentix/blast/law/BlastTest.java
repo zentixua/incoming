@@ -256,4 +256,40 @@ class BlastTest {
         System.out.printf("heap of 500 tnt: %d blocks, %d deep, %d wide, %d ms%n", b.size, deep, 2 * wide + 1, t / 1_000_000);
         assertTrue(b.size > 1500 && deep >= 5, b.size + " blocks, " + deep + " deep");
     }
+
+    /** In water a TNT reaches bodies far beyond its reach in air, a deep one further; a wall or a dry gap stops it. */
+    @Test
+    void waterCarriesTheShock() {
+        Yard sea = new Yard().box(-2, -12, -2, 40, -1, 2, Blast.WATER);
+        double[] out = new double[2];
+        double man = .6 * .6 * 1.8, cod = .5 * .3 * .3;
+        for (double deep : new double[]{1.5, 6}) for (double r : new double[]{4, 7, 10, 15, 20, 30}) {
+            Water.hit(sea, .5, -deep, .5, TNT, .5 + r, -deep, .5, man, .5, out);
+            double m = out[0];
+            Water.hit(sea, .5, -deep, .5, TNT, .5 + r, -deep, .5, cod, .5, out);
+            System.out.printf("tnt %.1f m deep, body at %.0f m: a man loses %.2f, a cod %.2f, pushed %.1f m/s%n", deep, r, m, out[0], out[1]);
+        }
+        Water.hit(sea, .5, -6, .5, TNT, 6.5, -6, .5, man, .5, out);
+        assertEquals(1, out[0]);
+        Water.hit(sea, .5, -1.5, .5, TNT, 30.5, -1.5, .5, man, .5, out);
+        assertTrue(out[0] < .5);
+        for (Stuff s : new Stuff[]{Stuffs.BRICK, Stuff.AIR}) {
+            Yard cut = new Yard().box(-2, -12, -2, 40, -1, 2, Blast.WATER).box(5, -12, -2, 5, -1, 2, s);
+            Water.hit(cut, .5, -6, .5, TNT, 10.5, -6, .5, man, .5, out);
+            assertEquals(0, out[0]);
+        }
+    }
+
+    /** What comes out of the water: much from a puddle, nothing from the deep. */
+    @Test
+    void deepWaterKeepsTheAirQuiet() {
+        double[] at = new double[2];
+        for (int k = 0; k < 2; k++) {
+            Yard pond = new Yard().box(-6, -4, -6, 6, -1, 6, Blast.WATER);
+            Blast b = boom(pond, .5, k == 0 ? -.2 : -3.5, .5, TNT);
+            assertEquals(0, b.size);
+            at[k] = b.wave.peakAt(5.5, 1, .5);
+        }
+        assertTrue(at[0] > 20_000 && at[1] == 0, at[0] + " " + at[1]);
+    }
 }

@@ -45,6 +45,7 @@ import ua.zentix.base.api.WorkBudget;
 import ua.zentix.base.api.WorldRules;
 import ua.zentix.blast.law.Blast;
 import ua.zentix.blast.law.Charge;
+import ua.zentix.blast.law.Water;
 import ua.zentix.blast.law.Wave;
 import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Stuff;
@@ -191,6 +192,7 @@ public final class Takeover {
         blast.run(world::stuff, cx, cy, cz, Charge.ofPower(x.radius()), 0, ground ? -1 : 0, 0, Blast.CRATER);
         law += System.nanoTime() - t0;
         Bodies.harm(level, x, x.center(), x.radius(), blast, w.bodies);
+        if (Water.in(world::stuff, cx, cy, cz)) Bodies.swimmers(level, x, world::stuff, Charge.ofPower(x.radius()));
         if (x.interactsWithBlocks()) goes(level, x, world, blast, g);
     }
 

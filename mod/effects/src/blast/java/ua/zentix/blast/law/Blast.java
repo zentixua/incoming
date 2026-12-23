@@ -64,9 +64,12 @@ public final class Blast {
         contact.clear();
         working = 0;
         room.clear();
-        // a charge in water: bodies are pushed by the caller, nothing breaks
-        if (!(kg > 0) || water(cells.at(Charge.floor(x), Charge.floor(y), Charge.floor(z)))) {
-            wave.clear();
+        wave.clear();
+        if (!(kg > 0)) return;
+        if (Water.in(cells, x, y, z)) {
+            // nothing breaks; bodies in the water are Water's, those above it get what comes out
+            double deep = Water.depth(cells, x, y, z), out = kg * Water.vents(kg, deep);
+            if (out > .1) wave.run(cells, x, y + deep + .05, z, out, null, (bx, by, bz, t, sx, sy, sz) -> {});
             return;
         }
         if (ax != 0 || ay != 0 || az != 0) Opening.contact(cells, x, y, z, ax, ay, az, 0, kg, crater, contact);

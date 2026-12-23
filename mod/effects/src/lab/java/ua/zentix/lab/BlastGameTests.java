@@ -7,6 +7,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.item.ItemStack;
@@ -209,6 +210,34 @@ public final class BlastGameTests {
             test.assertTrue(lit[0] == 1, "TNT lit: " + lit[0]);
             test.assertTrue(fires > 0, "no fire");
             test.assertTrue(!level.getBlockState(o.offset(0, 0, 1)).is(Blocks.CHEST) && diamonds == 7, "the chest: diamonds " + diamonds);
+            test.succeed();
+        });
+    }
+
+    /** TNT in a pond kills the fish of the pond and not those of the next one, and digs nothing. */
+    @GameTest(template = "pad", batch = "pond", timeoutTicks = 100)
+    public static void fishOfOnePond(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        on = true;
+        BlockPos o = floor(test, 6, 20, Blocks.STONE);
+        fill(level, o.offset(-10, -4, -3), o.offset(4, -1, 3), Blocks.WATER);
+        fill(level, o.offset(6, -4, -3), o.offset(12, -1, 3), Blocks.WATER);
+        int before = count(level, o.offset(-20, -6, -20), o.offset(20, -1, 20), Blocks.STONE);
+        LivingEntity[] fish = new LivingEntity[2];
+        for (int k = 0; k < 2; k++) {
+            var cod = EntityType.COD.create(level);
+            cod.setNoAi(true);
+            cod.moveTo(o.getX() + (k == 0 ? -4.5 : 8.5), o.getY() - 2, o.getZ() + .5);
+            level.addFreshEntity(cod);
+            fish[k] = cod;
+        }
+        test.runAfterDelay(5, () -> tnt(level, o.getX() + 1.5, o.getY() - 3, o.getZ() + .5, 5));
+        test.runAfterDelay(30, () -> {
+            System.out.println("LAB pond: near fish " + fish[0].getHealth() + ", next pond's " + fish[1].getHealth());
+            test.assertTrue(!fish[0].isAlive(), "the fish at 6 m lives");
+            test.assertTrue(fish[1].getHealth() == fish[1].getMaxHealth(), "the wall let the shock through");
+            test.assertTrue(count(level, o.offset(-20, -6, -20), o.offset(20, -1, 20), Blocks.STONE) == before, "a charge in water dug");
+            fish[1].discard();
             test.succeed();
         });
     }

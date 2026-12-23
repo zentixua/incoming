@@ -7,10 +7,13 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Explosion;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.util.ObfuscationReflectionHelper;
 import ua.zentix.blast.law.Blast;
 import ua.zentix.blast.law.Harm;
+import ua.zentix.blast.law.Water;
+import ua.zentix.destruction.law.Cells;
 
 /** Living bodies in a wave. Hurt through the game's own {@code hurt}: armour, enchantments, shields and difficulty keep their part. */
 final class Bodies {
@@ -56,6 +59,23 @@ final class Bodies {
             b.setDeltaMovement(b.getDeltaMovement().add(way.normalize().scale(v)));
             b.hurtMarked = true;
             b.onExplosionHit(x.getDirectSourceEntity());
+        }
+    }
+
+    /** Those who swim in the water a charge went off in. */
+    static void swimmers(ServerLevel level, Explosion x, Cells cells, double kg) {
+        Vec3 at = x.center();
+        double[] hit = new double[2];
+        for (LivingEntity b : level.getEntitiesOfClass(LivingEntity.class, AABB.ofSize(at, 2 * Water.FURTHEST, 2 * Water.FURTHEST, 2 * Water.FURTHEST), LivingEntity::isInWater)) {
+            if (b.ignoreExplosion(x)) continue;
+            AABB box = b.getBoundingBox();
+            double y = b.getY(Math.min(.5, .5 * b.getFluidTypeHeight(b.getMaxHeightFluidType()) / Math.max(.1, b.getBbHeight())));
+            Water.hit(cells, at.x, at.y, at.z, kg, b.getX(), y, b.getZ(), box.getXsize() * box.getYsize() * box.getZsize(), .25 + .5 * level.random.nextDouble(), hit);
+            if (hit[0] * HEALTH >= .5) b.hurt(source(x), (float) (HEALTH * hit[0]));
+            double v = hit[1] / 20 * (1 - b.getAttributeValue(Attributes.EXPLOSION_KNOCKBACK_RESISTANCE));
+            if (v < .01) continue;
+            b.setDeltaMovement(b.getDeltaMovement().add(new Vec3(b.getX() - at.x, y - at.y, b.getZ() - at.z).normalize().scale(v)));
+            b.hurtMarked = true;
         }
     }
 }
