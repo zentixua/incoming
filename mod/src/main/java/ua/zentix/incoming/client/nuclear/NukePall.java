@@ -26,9 +26,8 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Client pall after the shock wave ({@link PallField}): what the effects layer renders ({@link #frame} — up to two most
- * noticeable detonations and frame light for {@link PallPass}, with frame mushrooms in the same rays, {@link MushroomField}),
- * and what pall does at the camera — muffles sound ({@link #muffle}) and sheds ash ({@link NukeAsh}). No separate packet:
+ * Client pall after the shock wave ({@link PallField}): the frame's nuclear light for the effects layer ({@link #frame}: fireballs, Wilson
+ * clouds and the storms' fires for {@link NukePass}), and what pall does at the camera — muffles sound ({@link #muffle}) and sheds ash ({@link NukeAsh}). No separate packet:
  * the field follows the detonation model.
  */
 public final class NukePall {
@@ -38,12 +37,12 @@ public final class NukePall {
     private static final NukePass.Frame FRAME = new NukePass.Frame();
     /** Slot dust-wall parameters ({@link BlastWall#slot}): the Wilson cloud for the frame, the head at the camera. */
     private static final float[] WALL = new float[BlastWall.SLOT], WALL_TICK = new float[BlastWall.SLOT];
-    /** Thick-dust color ({@code DUST} in {@code fx_pall.glsl}, dust-wall color): the reference dry loamy soil under grass and forest. */
+    /** Thick-dust color (dust-wall color): the reference dry loamy soil under grass and forest. */
     public static final double[] DUST = {0.60, 0.53, 0.45};
     /**
      * Desert-dust single-scattering albedo ω at the red, green and blue display channels (610, 550, 465 nm), linear between
      * AERONET desert-dust ω 0.92 at 440 nm and 0.97 at 670 nm (Dubovik et al. 2002, J. Atmos. Sci. 59: Bahrain, Solar Village, Cape Verde),
-     * and its thick-layer color ({@code SAND} in {@code fx_pall.glsl}: R∞ of ω after delta-Eddington with g = {@link PallLight#DUST_G}):
+     * and its thick-layer color (R∞ of ω after delta-Eddington with g = {@link PallLight#DUST_G}):
      * dust lofted from sand.
      */
     static final double[] SAND_OMEGA = {0.957, 0.944, 0.925}, SAND = {0.705, 0.669, 0.626};
@@ -205,12 +204,17 @@ public final class NukePall {
         near.removeIf(a -> !shown(a, partial));
         f.drawn = Math.min(near.size(), NukeBall.BALLS);
         // farthest first; the free columns are the last
+        double high = 0;
         for (int i = 0; i < f.drawn; i++) {
             ClientNuclear.Active a = near.get(f.drawn - 1 - i);
             NukeBall.write(a, i, eye, partial, f);
-            if (a.wall.slot(a.seconds(partial), WALL))
-                f.shell.setColumn(i, COLUMN.set((float) (a.d.groundY() - eye.y) + WALL[19], WALL[16], WALL[17], WALL[18]));
+            if (!a.wall.slot(a.seconds(partial), WALL)) continue;
+            float y = (float) (a.d.groundY() - eye.y) + WALL[19];
+            f.shell.setColumn(i, COLUMN.set(y, WALL[16], WALL[17], WALL[18]));
+            if (WALL[18] > 0) high = Math.max(high, y + 0.85 * WALL[16]);
         }
+        // the sun at a low angle is brighter up there than at the eye: the highest shell's, for all of them
+        if (high > 0) { SKY.sunAt(SKY.eyeUp + high, BEAM); f.sunLight.set(BEAM[0], BEAM[1], BEAM[2]); }
         boolean flashed = f.flash.x < 1 || f.flash.z > 0;
         return f.drawn > 0 || f.ballsLit || fires || flashed ? f : null;
     }
@@ -267,13 +271,13 @@ public final class NukePall {
         final float[] top = new float[3];
         /** Share of the sun's beam that weather, the horizon and the frame's exposure leave. */
         float beam;
-        /** Eye altitude above sea level (the world's, {@code Sea.of}), blocks: fx_pall's sun height is p.y plus it. */
+        /** Eye altitude above sea level (the world's, {@code Sea.of}), blocks: the shader's sun height is p.y plus it. */
         float eyeUp;
 
         /**
          * Sun light on matter at altitude {@code height} blocks (= m) above sea level (the world's, {@code Sea.of}: one reference for
          * every detonation, cap, pall and wall), per channel, into {@code into}: {@link #top} through the air of its beam
-         * ({@link Sight#sunThroughAir}); the copy in {@code fx_pall} is {@code pallSunBeam(pallSunHeight(p))}.
+         * ({@link Sight#sunThroughAir}); the copy in {@code pall.glsl} is {@code pallSunBeam(pallSunHeight(p))}.
          */
         void sunAt(double height, double[] into) {
             if (top[0] <= 0 && top[1] <= 0 && top[2] <= 0) {
@@ -364,6 +368,7 @@ public final class NukePall {
     static final double VEIL_FLOOR = 0.002;
     /** Copy of the composite's {@code FLASH_VEIL}: Stiles–Holladay 10·E/θ² over a white wall E/π is 31.4·F/θ², × this. */
     static final double FLASH_VEIL = 0.35;
+    private static final double[] BEAM = new double[3];
     private static final org.joml.Vector4f COLUMN = new org.joml.Vector4f();
 
     /**

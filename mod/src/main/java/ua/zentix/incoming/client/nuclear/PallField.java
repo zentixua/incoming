@@ -629,7 +629,7 @@ public final class PallField {
 
     /**
      * Vertical optical depth of the ground dust and spray over (dx, dz), ground to top, wall head and pall alike
-     * ({@link #carpet}); without fire haze or base surge: what blankets the ground ({@code MushroomField.groundUnder}).
+     * ({@link #carpet}); without fire haze or base surge: what blankets the ground.
      */
     public double dustTau(double dx, double dz, double ticks, Water water) {
         double[] c = carpetScratch;
@@ -669,7 +669,7 @@ public final class PallField {
      * The dust layer the stem foot rises from, {@code r} blocks from ground zero, averaged over four sides (wind drift
      * shifts the layer): the law's ground layer ({@link #carpet}), extinction 1/block ({@code out[0]}; at height ×
      * {@link #profile}), and its top, blocks ({@code out[1]}; weighted by extinction fractions). No layer — 0 and 1. Inflow turns
-     * it into the stem ({@code MushroomField.foot}).
+     * it into the stem.
      * <p>
      * presentation: the dust's depth is held softly under {@link #FOOT_DEPTH}. The bare law at the wall (30–1500) is tens of times
      * denser than the stem, and its inflow would raise a bell hundreds of metres high around it; past the hold the layer is

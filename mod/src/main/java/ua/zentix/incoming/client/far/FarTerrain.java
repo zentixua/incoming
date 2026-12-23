@@ -97,7 +97,7 @@ public final class FarTerrain {
 
     /**
      * Sand on top of the column, 1 or 0 ({@link Double#NaN} — unknown), for the colour of nuclear dust: what the wave lofts there is desert
-     * sand rather than the reference loamy soil under grass and forest ({@code SAND} and {@code DUST} in {@code fx_pall}). In the client's
+     * sand rather than the reference loamy soil under grass and forest. In the client's
      * chunks — the soil block under the canopy ({@link #dustY}: {@code minecraft:sand} tag — sand, red sand, suspicious sand; a snow layer on top
      * is not sand); further — the terrain tile's map colour {@code SAND} or {@code COLOR_ORANGE} (red sand) (⚠ coarse: sandstone and birch
      * planks share {@code SAND}, orange wool {@code COLOR_ORANGE}; hard ones are hard ground anyway, {@link #hard}). Water is not sand.

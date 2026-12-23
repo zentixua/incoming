@@ -19,14 +19,14 @@ class GpuWatchTest {
     @Test
     void framesWithinBudgetsDoNothing() {
         GpuWatch w = new GpuWatch(GPU);
-        for (double ms : new double[]{0, 7.9, 13.8, 19.2, 41.7, PallPass.Quality.HIGH.budget * 4, 249.9, Double.NaN}) assertNull(w.sample(ms), "at " + ms);
+        for (double ms : new double[]{0, 7.9, 13.8, 19.2, 41.7, 28, 249.9, Double.NaN}) assertNull(w.sample(ms), "at " + ms);
         assertEquals(GpuWatch.State.WATCHING, w.state());
     }
 
     /** One frame ten times the HIGH budget holds the floor; a later frame near the driver's limit turns the volume off, once. */
     @Test
     void slowFrameFloorsThenStallTurnsOff() {
-        assertTrue(GpuWatch.FLOOR_MS >= 10 * PallPass.Quality.HIGH.budget && GpuWatch.OFF_MS <= 1000, "thresholds");
+        assertTrue(GpuWatch.FLOOR_MS >= 70 && GpuWatch.OFF_MS <= 1000, "thresholds");
         GpuWatch w = new GpuWatch(GPU);
         assertEquals(GpuWatch.State.FLOOR, w.sample(300));
         assertEquals(300, w.cause());

@@ -177,7 +177,7 @@ public final class NukeRenderer {
             // the ball's light on layer particles and smoke at the frame's one exposure, as on the world and the pall
             double framed = BALL[3] * NukeLight.frameExposure();
             lights.add(dx, dy, dz, r, framed, Math.min(1, Math.pow(framed, 1 / 2.2)), lr, lg, lb);
-            // glare follows how the frame sees the surface: with ball exposure set by it through the air (mushAt in fx_pall), and overexposure
+            // glare follows how the frame sees the surface: with ball exposure set by it through the air (fx_nuke_ball), and overexposure
             double body = BALL[3] * adapt * air;
             double exposed = (film * body * NukeExposure.gain(body, adapt) + (1 - film) * seen) * (FxViews.secondary() ? 1 : NukeFlash.overexposure(a, view.partial()));
             // by day the pall composite draws the eye's veil (flashVeil, scaled by the Flash setting itself); this quad keeps

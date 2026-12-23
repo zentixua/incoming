@@ -5,7 +5,6 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.far.FarTerrain;
-import ua.zentix.incoming.client.fx.layer.PallPass;
 import ua.zentix.incoming.nuclear.Detonation;
 
 import java.lang.reflect.Method;
@@ -258,22 +257,6 @@ class SurveyCostProbeTest {
                 when, all.size(), quiet[0], quiet[1], quiet[2]));
         System.out.println(String.format(Locale.ROOT, "SURVEYCOST %s, %d detonations, raid (%d changed chunks a tick, a crater): %.3f ms/tick mean, %.3f p99; terrain reads %.0f/tick",
                 when, all.size(), CHANGES_PER_TICK, busy[0], busy[1], busy[2]));
-        // the shader's inputs: filled maps and fuel
-        PallPass.Ground out = new PallPass.Ground();
-        for (Live l : all) {
-            l.ground().fill();
-            l.ground().frame(out);
-            long h = 1125899906842597L;
-            for (int i = 0; i < 128 * 128 * 4; i++) h = 31 * h + Float.floatToIntBits(out.map[i]);
-            FireStorm.Grid g = l.storm().grid();
-            double half = g.side() * g.cell() / 2;
-            long f = 1125899906842597L;
-            for (int c : g.index()) {
-                double x = l.d().burst().x + (c % g.side() + 0.5) * g.cell() - half, z = l.d().burst().z + (c / g.side() + 0.5) * g.cell() - half;
-                f = 31 * f + Double.doubleToLongBits(l.storm().fuelAt(x, z));
-            }
-            System.out.println(String.format(Locale.ROOT, "SURVEYMAP %d %.0f kt: map %016x fuel %016x", l.d().id(), l.d().yieldKt(), h, f));
-        }
         if (CHUNK != null) {
             // before the fix ~25 000 reads a tick for these eleven, quiet or not; a known quiet world now reads only the slow retry of
             // ground still unknown (a few cells a tick per detonation), a raid stays within the shared budget (2 x 128 cells of 16

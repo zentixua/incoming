@@ -19,8 +19,8 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * Firestorm above the burning city ("cinema-level nuke" plan, step 4): what burns at distance and how — a client model without
- * world access or a packet, like the pall ({@link PallField}). Drawn by the pall volume ({@code fx/layer/PallPass}: smoke columns,
- * glow from below, fire whirls) and surface flame ({@code fx_pall_composite}).
+ * world access or a packet, like the pall ({@link PallField}). Its heat and smoke are given to the matter engine
+ * ({@link FireStorms}), its surface flame is drawn by {@code fx_nuke}.
  * <p>
  * <b>Sources.</b> Ignition sites are grouped into sources on a {@link #CELL}-block grid. Burning cell fraction uses the same
  * law as the server and sound ({@link FireField#chance}, {@code RuinPlanner.kindling}): light ignites dry fuel, fuel holds fire over

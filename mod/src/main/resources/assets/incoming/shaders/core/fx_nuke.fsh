@@ -102,7 +102,7 @@ vec3 flames(sampler2D map, vec3 at, mat4 F, vec3 p, float dist, float pixel) {
 }
 
 // World pixel at full in the fireball light added on normal n, display share kept under the pall shadow: per channel relit,
-// above white toward white (PALL_CROSS, like matter light in fx_pall; far above it washed white, pallOverWhite), no brighter
+// above white toward white (PALL_CROSS; far above it washed white, pallOverWhite), no brighter
 // than 1 with the same hue
 vec3 ballLitWorld(ivec2 full, vec3 n, float kept, vec3 added) {
     vec3 world = texelFetch(Sampler9, full, 0).rgb, open = PallOpenSky * faceShade(PallFaceShade, n);

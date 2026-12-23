@@ -415,7 +415,6 @@ class BlastWallTest {
         }
         s.base = ambient;
         s.exposure = (float) Sight.adapted(1, ambient);
-        s.glowOnSmoke = (float) CloudPuffs.glowOnSmoke(ambient);
         return s;
     }
 

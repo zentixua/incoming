@@ -44,7 +44,7 @@ public final class SceneDepth {
     public static ShaderInstance shader;
     /**
      * Two distance textures, this frame's and the previous one ({@link #previous}): the pall accumulation checks that history it
-     * reprojects came from the same place ({@code fx_pall_resolve}).
+     * reprojects came from the same place.
      */
     private static int[] FBOS = {-1, -1}, TEXTURES = {-1, -1};
     private static int fbo = -1, texture = -1, width, height, current;

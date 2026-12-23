@@ -1,4 +1,4 @@
-// A nuclear fireball on the frame: its film exposure, its baked surface and its light on the world's faces. Copies of MushroomField and
+// A nuclear fireball on the frame: its film exposure, its baked surface and its light on the world's faces. Copies of NukeBall and
 // NukeExposure (NukeGlslTest). Exposure: a ball is hundreds to thousands of white walls bright, and the frame would clip it to a flat disk;
 // the camera is exposed for the fire while it is a ball or still bright, core brightness L on the curve K·L^β, then hands over to the
 // frame's own exposure (presentation).
@@ -25,7 +25,7 @@ float nukeOctV(float x, float y, float z) {
     return 0.5 * (z / s + 1.0);
 }
 
-// Sphere-surface pattern visibility at frame position f (MushroomField.ballSurface): absent before luminosity minimum (f = −1),
+// Sphere-surface pattern visibility at frame position f (NukeBall.ballSurface): absent before luminosity minimum (f = −1),
 // surface is smooth front; emerges through clearing front by breakaway (f = 0) (FireballModel.unmasked)
 float nukeBallContrast(float f) {
     return clamp(f + 1.0, 0.0, 1.0);
@@ -37,14 +37,14 @@ float nukeBallFalloff(float d2, float r2) {
     return r2 / max(d2, r2);
 }
 
-// Ball light on world face as share of air-free ball light on facing white wall (MushroomField.ballFace): direct
+// Ball light on world face as share of air-free ball light on facing white wall (NukeBall.ballFace): direct
 // beam e^(−σd), face cosine (nv between face normal and ball direction); air-scattered is total direct/diffuse
 // pulse light transmitted (Glasstone 1964, fig. 7.104: e^(−(D/V)^0.544), D/V = σd/3.912)
 // minus direct, from sky around ball, face share (1 + nv)/2 (est.: forward scatter comes from ball side); plus
 // ball light reflected from ground of albedo albedo onto horizontal, face ground share (1 − ny)/2. Under
 // pall: direct/air-scattered ball light passes through it (through, e^(−τ/μ)); pall downward-scattered horizontal light diffuse per
 // overhead light unit, face sky share (1 + ny)/2. vy is sine of ball elevation above point horizon. No terrain/building
-// shadows. Closer than ~0.05 V, Glasstone formula below direct gives no diffuse contribution (MushroomField.ballFace).
+// shadows. Closer than ~0.05 V, Glasstone formula below direct gives no diffuse contribution (NukeBall.ballFace).
 float nukeBallFace(float nv, float vy, float ny, float sd, float albedo, float through, float diffuse) {
     float direct = exp(-sd);
     float scattered = max(exp(-pow(max(sd, 0.0) / 3.912, 0.544)) - direct, 0.0);
@@ -92,7 +92,7 @@ vec3 nukeFilm3(vec3 x) {
 }
 
 // Ball on screen (NukeExposure.cap): surface light e (linear, eye adaptation adapt), exposed for same surface,
-// caps ball light on surroundings (Wilson-cloud shell in fx_pall)
+// caps ball light on surroundings (Wilson-cloud shell)
 vec3 nukeBallCap(vec3 e, float adapt) {
     return nukeFilm3(e * nukeBallGain(dot(e, vec3(0.2126, 0.7152, 0.0722)), adapt));
 }

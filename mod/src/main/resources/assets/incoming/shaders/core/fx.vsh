@@ -116,9 +116,8 @@ vec3 balls(vec3 p) {
     return sum;
 }
 
-// light of a burning city from below at point p (from the camera): flames from the whole area ~2h wide under it, as
-// glow on the pall
-// (fx_pall), by half: a particle is lit from below only on one side; near the ground — stronger, higher up the
+// light of a burning city from below at point p (from the camera): flames from the whole area ~2h wide under it,
+// by half: a particle is lit from below only on one side; near the ground — stronger, higher up the
 // smoke between them dims it
 vec3 firelight(sampler2D map, vec3 at, mat4 F, vec3 p) {
     if (F[0].x <= 0.0) return vec3(0.0);

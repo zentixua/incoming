@@ -20,7 +20,7 @@ import java.util.stream.IntStream;
  * the pall consists of ({@link PallField}: dust over land, spray over water; the shader samples where the material was lofted). The third
  * is the hard share of the ground ({@link FarTerrain#hard}: rock, roofs, roads, ice, snow — no soil on top): the wave lofts only debris
  * dust there ({@code DustModel.Surface.PAVED}), so the dust-wall head and the pall thin over it. The fourth is the sand share of the
- * ground ({@link FarTerrain#sand}, like the hard share a fraction of the sampled columns): what colour the lofted dust has — desert sand ({@code SAND} in {@code fx_pall}) or the reference loamy
+ * ground ({@link FarTerrain#sand}, like the hard share a fraction of the sampled columns): what colour the lofted dust has — desert sand or the reference loamy
  * soil under grass and forest ({@code DUST}).
  * <p>
  * A square of {@link #SIDE}² cells around ground zero covers pall at its source ({@link PallField#sourceExtent}: table,
@@ -43,7 +43,7 @@ import java.util.stream.IntStream;
  * </ul>
  * If nothing is known, the whole map follows ground zero: its elevation, and a sea burst is over sea (as for the firestorm,
  * {@link FireStorm#survey}). Refill the map at most once per second and only after learning something (changed water resolution beneath
- * ground zero — immediately); upload by {@link #version} ({@code PallPass}, RGBA16F: height, water, hard ground, sand). Per-frame cost:
+ * ground zero — immediately); upload by {@link #version} (RGBA16F: height, water, hard ground, sand). Per-frame cost:
  * map samples along rays into empty space and a water sample per ray step in the stem's foot and over fires, where water exists below; per-tick cost — up to
  * {@link #PER_TICK} cells of four columns while cells are new or changed, at most {@link #TICK_BUDGET} for all detonations
  * together, none once the map is known.

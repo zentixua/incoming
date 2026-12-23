@@ -370,7 +370,7 @@ public final class FarSprites implements SmokeRibbons.Out {
     /**
      * Glare and veil of a bright body ({@link #light}) without the body itself: the body is drawn by the volume (a nuke
      * fireball —
-     * in the pall pass, {@code fx_pall}); the light at the eye is here, with the body's visibility probe ({@link
+     * in the nuclear light pass, {@code fx_nuke_ball}); the light at the eye is here, with the body's visibility probe ({@link
      * SourceProbes}: world,
      * pall and dust wall, mushrooms in front of it).
      *

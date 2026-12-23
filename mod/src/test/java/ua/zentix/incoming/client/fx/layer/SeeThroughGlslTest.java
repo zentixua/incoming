@@ -184,7 +184,7 @@ class SeeThroughGlslTest {
     @Test
     void everyPassThatLaysTheLayerLooksThroughTheSurface() throws IOException {
         Path core = Path.of("src/main/resources/assets/incoming/shaders/core");
-        for (String shader : new String[]{"fx.fsh", "fx_pall_composite.fsh", "fx_probe.fsh", "fx_heat.fsh"}) {
+        for (String shader : new String[]{"fx.fsh", "fx_nuke.fsh", "fx_probe.fsh", "fx_heat.fsh"}) {
             String s = Files.readString(core.resolve(shader));
             assertTrue(s.contains("#moj_import <incoming:see.glsl>") && s.contains("FxSee > 0.5"), shader);
         }

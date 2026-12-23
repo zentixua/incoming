@@ -32,9 +32,8 @@ import java.util.Locale;
 final class FireStorms {
     /**
      * On-screen fire color (sooty flame), tuned by eye: not a black body — green as at ~1 500 K, blue
-     * as at ~2 000 K ({@code BlackBody}); a 1 100 K black body on screen would be 1, 0.26, 0. Fire colors in the pall
-     * ({@code FIRE} in {@code fx_pall.glsl} and {@code NukePall.FIRE}, ~2 100 K), the whirl ({@code WHIRL_FIRE}) and fire glow
-     * beneath haze ({@code fireLight} in {@code NukePall.light}) are separate.
+     * as at ~2 000 K ({@code BlackBody}); a 1 100 K black body on screen would be 1, 0.26, 0. The glow beneath haze
+     * ({@code fireLight} in {@code NukePall.light}) is separate.
      */
     static final float FIRE_R = 1.0f, FIRE_G = 0.42f, FIRE_B = 0.11f;
     /**
@@ -43,8 +42,8 @@ final class FireStorms {
      */
     static final double FLAME_NIGHT = 1.0, FLAME_DAY = 0.6;
     /**
-     * Glow from below on smoke and pall at night (per mean flame beneath the point, at ground level: smoke attenuates it above — {@code storm} in
-     * {@code fx_pall.glsl}; over continuous fire the smoke bottom is orange, the pall underside dim red, darker over weakly burning
+     * Glow from below on smoke and pall at night (per mean flame beneath the point, at ground level: smoke attenuates it above;
+     * over continuous fire the smoke bottom is orange, the pall underside dim red, darker over weakly burning
      * districts); by day use {@link #GLOW_DAY} of it (barely visible against the sky).
      */
     static final double GLOW_NIGHT = 3, GLOW_DAY = 0.12;
@@ -149,7 +148,7 @@ final class FireStorms {
 
     /**
      * Fire glow from below per unit mean flame beneath the point, at ground level (on screen, {@link #GLOW_NIGHT}): fire-model
-     * trust {@code gate}, night {@code night} 0..1. For pall ({@code storm}) and mushrooms ({@code MushroomField#fire}).
+     * trust {@code gate}, night {@code night} 0..1.
      */
     static double glow(double gate, double night) {
         return gate * GLOW_NIGHT * (GLOW_DAY + (1 - GLOW_DAY) * night);

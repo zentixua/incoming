@@ -32,6 +32,12 @@ public final class NukeBall {
     private static final double[] BALL = new double[4], CENTRE = new double[3], BALL_WEIGHT = new double[BALLS], SURFACE = new double[2];
     private static final Vector4f COLUMN = new Vector4f();
 
+    /** Luminance of the ball beside the frame's white at which it is gone from the picture, and from which it is whole. */
+    private static final double DIM = 1, WHOLE = 6;
+
+    /** Share of the ball in the picture at luminance {@code l}, white being 1. */
+    static double bright(double l) { double x = Math.clamp(Math.log(Math.max(l, 1e-9) / DIM) / Math.log(WHOLE / DIM), 0, 1); return x * x * (3 - 2 * x); }
+
     /** The ball of {@code a} into column {@code i} of the frame; false: it has rolled up, or there is none. */
     static boolean write(ClientNuclear.Active a, int i, Vec3 eye, float partial, NukePass.Frame f) {
         Detonation d = a.d; MushroomModel.Shape s = shape(a, partial); float ground = (float) (d.groundY() - eye.y);
@@ -42,6 +48,8 @@ public final class NukeBall {
             return false;
         }
         centre(a, s, CENTRE); FlashLight.source(s, d.yieldKt(), d.surface(), BALL);
+        // a ball no brighter than what stands round it is dark gas, and that is the smoke's to show
+        left *= bright((.2126 * BALL[0] + .7152 * BALL[1] + .0722 * BALL[2]) * NukeLight.frameExposure());
         ballSurface(s.t(), d.hobMetres(), d.yieldKt(), d.surface(), NukeBallSurface.rises(), SURFACE);
         f.at.setColumn(i, COLUMN.set((float) (CENTRE[0] - eye.x), (float) (CENTRE[1] - eye.y), (float) (CENTRE[2] - eye.z), (float) d.blocks(s.capR())));
         f.look.setColumn(i, COLUMN.set((float) left, (float) SURFACE[0], (float) SURFACE[1], ground));

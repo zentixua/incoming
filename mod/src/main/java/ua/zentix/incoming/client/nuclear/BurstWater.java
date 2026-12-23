@@ -7,7 +7,7 @@ import java.util.Locale;
 /**
  * Water beneath the detonation ({@link NukeWater#resolve}): whether ground zero is over water and how much of a "water burst" it is
  * ({@link WaterModel#wetBurst}); while unresolved, check each tick, then keep it fixed: the water column does not appear or
- * disappear midway through the detonation. The crowned column is in the mushroom volume ({@link MushroomField}), the base surge in the pall
+ * disappear midway through the detonation. The crowned column is not drawn yet, the base surge in the pall
  * ({@link PallField#water}).
  */
 final class BurstWater {

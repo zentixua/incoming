@@ -31,10 +31,9 @@ import ua.zentix.scene.view.SceneDepth;
  * centre and over the upper half of a surrounding circle (like block rays within render distance, {@code FarBlasts#clear}: the lower
  * disc near ground is hidden by ground below the source itself), then compares with distance to its front half, using the
  * same softness as its layer body. Glare quad reads its probe in the layer vertex shader ({@code fx.vsh}) by index
- * ({@link FxQuads#seenBy}). An off-screen source is invisible to the screen probe — caller rays decide visibility there. World depth cannot see the nuclear pall,
- * the matter engine's dust and mushroom volumes (fireball behind dust, another cap or stem) — the probe also
- * takes their transmission (pall to source front, {@code pall_front.glsl}, same code and parameters as layer
- * quads; mushrooms to its centre), in and out of frame; the source's own cap does not hide it. The layer does not clip glare and veil by pall or mushrooms again: eye
+ * ({@link FxQuads#seenBy}). An off-screen source is invisible to the screen probe — caller rays decide visibility there. World depth cannot see the
+ * matter engine's smoke and dust nor another fireball ({@code nukeThrough}) — the probe also takes their transmission up to
+ * the source, in and out of frame. The layer does not clip glare and veil by them again: eye
  * light comes from the source, rather than quad corners.
  */
 public final class SourceProbes {

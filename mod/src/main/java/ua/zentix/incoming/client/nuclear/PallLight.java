@@ -2,7 +2,7 @@ package ua.zentix.incoming.client.nuclear;
 
 /**
  * Light in the pall ("cinema-level nuke" plan, step 7): how dust, haze and mist scatter sunlight, sky light, ball glow and
- * fire light. The shader ({@code fx_pall.glsl}, functions {@code pallDiffuse}, {@code pallK} in {@code pall.glsl}) computes the same
+ * fire light. The shader (functions {@code pallDiffuse}, {@code pallK} in {@code pall.glsl}) computes the same
  * as this code (checked by PallGlslTest); this copy serves tests and frame light ({@link NukePall}).
  * <p>
  * <b>Matter.</b> A particle scatters fraction ω of incident light (single-scattering albedo), with a Henyey–Greenstein
@@ -74,7 +74,7 @@ public final class PallLight {
     }
 
     /**
-     * Light of opaque matter {@code linear} (r, g, b) on screen, into {@code into}, as output by the pall ({@code fx_pall},
+     * Light of opaque matter {@code linear} (r, g, b) on screen, into {@code into}, as output by the shader (
      * end of {@code main}): brighter than white moves toward white ({@link #CROSS}: incandescent white-yellow, not saturated orange), then to
      * screen values ({@link #display}), with a shoulder above 0.6 based on the brightest channel ({@code shoulder}).
      */

@@ -7,17 +7,16 @@ import ua.zentix.incoming.nuclear.model.MushroomModel;
 import ua.zentix.incoming.nuclear.model.ThermalModel;
 
 /**
- * Detonation light on dust (DESIGN-nuke §6): ball above and fires below illuminate the dust wall, Wilson cloud and the pall
- * behind them ({@code fx_pall}, slot parameters — {@link #pallLight}). The ball is the same
+ * Detonation light on dust (DESIGN-nuke §6): ball above and fires below illuminate the dust wall and the Wilson cloud
+ * (slot parameters — {@link #pallLight}). The ball is the same
  * source that lights the stem and particles ({@link MushroomModel#light}: Lambertian sphere of cap radius, black body at its visible
- * temperature, L·R²/d²); fires use {@link #burn} with the fires' own flame ({@link PallField#fireLight}). This no longer has its own billows (the name remains): mushroom
- * and water column are volumes ({@link NukeBall}); the Wilson cloud is a volume in the pall ({@link BlastWall}); the
- * ground dust with its spray and base surge is the matter engine's ({@code matter/source/GroundWave}).
+ * temperature, L·R²/d²); fires use {@link #burn} with the fires' own flame ({@link PallField#fireLight}). The mushroom and the
+ * ground dust are the matter engine's ({@code matter/source/Mushroom}, {@code GroundWave}); the Wilson cloud is {@link BlastWall}'s.
  */
 public final class CloudPuffs {
     /** Cap black-body light: r, g, b, brightness (client thread). */
     private static final double[] BALL = new double[4];
-    /** Over water: spray and mist near the ground (its color continues into the pall over water — {@code MIST} in {@code fx_pall}). */
+    /** Over water: spray and mist near the ground. */
     static final int SPRAY = 0xE6EAED;
     /** Incandescent light within the smoke, and billow glow strength over the smoke. */
     private static final double GLOW_IN_SMOKE = 0.85, EMISSIVE = 0.3;
@@ -46,7 +45,7 @@ public final class CloudPuffs {
     /**
      * Ball light on a white wall facing it, in fractions of a white wall at noon (without eye adaptation), from slot parameters
      * ({@link #pallLight}: black-body radius and brightness) at distance {@code d} from its center — {@link MushroomModel#light}
-     * (same in {@code fx_pall}, {@code pallBallShare}, × eye adaptation); d and radius use the same units.
+     * (× eye adaptation); d and radius use the same units.
      */
     static double ball(double luminance, double radius, double d) {
         return luminance * radius * radius / Math.max(Math.max(d * d, radius * radius), 1e-6);
@@ -72,7 +71,7 @@ public final class CloudPuffs {
 
     /**
      * Ball and fire light on the dust wall, Wilson cloud and pall behind them for mushroom {@code s} ({@code NukeBall.shape})
-     * — used by {@code fx_pall} to light dust (ball — {@link #ball} beam from the cap center; fires — {@link #burn} from below)
+     * — used to light dust (ball — {@link #ball} beam from the cap center; fires — {@link #burn} from below)
      * and by the wall probe. Into {@code into}: cap radius (ball radius for a ball), fires' flame {@code fire}
      * (0..1, {@link PallField#fireLight}: the same fire that lights the haze from below), downwind
      * drift of the cap center, fire-zone edge (blocks), black-body light at the visible cap temperature

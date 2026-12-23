@@ -2,6 +2,9 @@ package ua.zentix.matter;
 
 import ua.zentix.incoming.client.matter.source.Ground;
 import ua.zentix.incoming.client.matter.source.Mushroom;
+import ua.zentix.incoming.client.matter.source.NuclearHaze;
+import ua.zentix.incoming.client.nuclear.PallField;
+import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.CloudModel;
 import ua.zentix.incoming.nuclear.model.FireballModel;
 import ua.zentix.incoming.nuclear.model.MushroomModel;
@@ -9,6 +12,8 @@ import ua.zentix.matter.source.Amounts;
 import ua.zentix.matter.source.Dust;
 import ua.zentix.matter.source.Emitter;
 import ua.zentix.matter.source.Shape;
+
+import net.minecraft.world.phys.Vec3;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -20,12 +25,20 @@ import java.util.Map;
 final class LabMushroom {
     private LabMushroom() {}
 
+    /** Seconds of life in a second of the scene. */
+    private static float pace = 1;
+
     static void run(File out, Map<String, String> set) throws Exception {
         float kt = LabScenes.f(set, "kt", 15), size = LabScenes.f(set, "size", .125f), hob = LabScenes.f(set, "hob", 0), dt = LabScenes.f(set, "dt", .1f), end = LabScenes.f(set, "end", 120);
-        boolean surface = hob == 0; double r = FireballModel.maxRadius(kt, surface), top = (hob + CloudModel.stabilizedTop(kt)) * size;
-        LabWorld w = new LabWorld(-64, -64, 128, 128, -16, 32); w.ground = Dust.EARTH; w.hills = (x, z) -> 0; MatterLab lab = new MatterLab(w, (int) LabScenes.f(set, "slots", 256), out); MatterEngine e = lab.engine;
+        pace = LabScenes.f(set, "pace", 1); boolean surface = hob == 0; double r = FireballModel.maxRadius(kt, surface), top = (hob + CloudModel.stabilizedTop(kt)) * size;
+        LabWorld w = new LabWorld(-64, -64, 128, 128, -16, 32); w.ground = Ground.TURF.dust; w.hills = (x, z) -> 0; MatterLab lab = new MatterLab(w, (int) LabScenes.f(set, "slots", 256), out); MatterEngine e = lab.engine;
         e.law.windX = LabScenes.f(set, "wind", 0); e.law.stable = LabScenes.f(set, "stable", e.law.stable); e.law.angle = LabScenes.f(set, "angle", .011f); e.law.finest = (int) LabScenes.f(set, "finest", 4);
-        List<Emitter> all = Mushroom.of(kt, hob, surface, size, LabScenes.f(set, "pace", 1), e.law.windX, 0, Ground.SOIL).emitters();
+        List<Emitter> all = new ArrayList<>(Mushroom.of(kt, hob, surface, size, pace, e.law.windX, 0, Ground.TURF).emitters());
+        // as the game has it: its wave and the smoke of its fires
+        if (LabScenes.f(set, "game", 0) > 0) {
+            Detonation d = new Detonation(1, new Vec3(0, hob * size, 0), 0, kt, surface, 0, 0, e.law.windX, 20_000, 0, size, true, 1, 6000, true);
+            e.wave(NuclearHaze.wave(d).wave(), 0, 0, 0, 5); all.addAll(NuclearHaze.fires(PallField.parcels(d), size).emitters());
+        }
         float far = (float) (top * LabScenes.f(set, "far", 1.6f)); System.out.printf(Locale.ROOT, "ball %.0f m, top wanted %.0f m, lift %.3g m4/s2%n", r * size, top, all.stream().mapToDouble(x -> x.total().heat()).sum());
         e.vast = top > 2000; e.eye(0, 2, -far);
         String[] shots = set.getOrDefault("shots", "3,6,12,20,30,45,60,90,120,180,240,300").split(","); int shot = 0, n = 0; long t0 = System.nanoTime();
@@ -39,7 +52,7 @@ final class LabMushroom {
             if (n % 40 == 0) lab.log(String.format(Locale.ROOT, "tight %.2f %.0fs", e.tight(), (System.nanoTime() - t0) / 1e9));
             if (shot < shots.length && e.time() >= Float.parseFloat(shots[shot]) - 1e-3) {
                 shot++; profile(e, kt, hob, surface, size, top);
-                lab.frames = 4; float law = (float) CloudModel.top(e.time(), hob, kt, surface) * size; lab.shoot(0, 2, -1.7f * law, 0, .5f * law, 0, 50); lab.save("mushroom", 4);
+                lab.frames = 4; float law = (float) CloudModel.top(e.time() * pace, hob, kt, surface) * size; if (set.containsKey("eye")) lab.shoot(0, 30, -far, 0, 130, 0, 50); else lab.shoot(0, 2, -1.7f * law, 0, .5f * law, 0, 50); lab.save("mushroom", 4);
             }
         }
     }
@@ -49,7 +62,7 @@ final class LabMushroom {
         int n = 24; double[] m = new double[n], r = new double[n]; double all = 0, b = 1e6, step = 1.5 * top / n;
         for (int i = 0; i < n; i++) { double[] h = e.held(new double[]{-b, i * step, -b, b, (i + 1) * step - 1e-3, b}); m[i] = h[4]; all += h[4]; r[i] = Math.sqrt(2 * h[13] / Math.max(h[0] + h[1], 1e-9)); }
         double over = 0; int k = n - 1; while (k > 0 && (over += m[k]) < .02 * all) k--;
-        MushroomModel.Shape s = MushroomModel.shape(e.time(), kt, hob, surface, 0, null); StringBuilder line = new StringBuilder();
+        MushroomModel.Shape s = MushroomModel.shape(e.time() * pace, kt, hob, surface, 0, null); StringBuilder line = new StringBuilder();
         for (int i = 0; i < n; i++) line.append(String.format(Locale.ROOT, " %.0f:%.0f/%.0f%%", (i + .5) * step / size, r[i] / size, 100 * m[i] / all));
         System.out.printf(Locale.ROOT, "PROFILE t=%.0f top %.0f law %.0f, cap radius law %.0f, bottom law %.0f;%s%n", e.time(), (k + 1) * step / size, s.top(), s.capR(), s.capBottom(), line);
     }

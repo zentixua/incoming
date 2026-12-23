@@ -49,7 +49,7 @@ public final class MushroomModel {
     /**
      * NO₂ fraction of cap NOx, (est.): no measurements. Oxidation 2NO + O₂ during 15 kt cap rise gives about 2 % (rate
      * ∝ [NO]², while NO dilutes as cap grows); ozone and oxygen atoms near fireball (G&D §2.123) give more. 0.1 is checked against
-     * observations ({@code MushroomFieldTest}): stabilized 15 kt cap is nearly white in reflected light, transmitted light
+     * observations : stabilized 15 kt cap is nearly white in reflected light, transmitted light
      * brown (Taylor and Minge), light through rolled ring reddish brown (G&D). At 0.3 the stabilized cap would remain
      * beige (blue 0.72 of red); at 0.03 light through ring would be orange-brown (hue 31°), not reddish brown.
      */
@@ -169,7 +169,7 @@ public final class MushroomModel {
      */
     public static final double EDGE_HEAT = 0.35;
     /**
-     * Billow tongues at edge: edge heating ± this fraction of itself, per billow amplitude ({@code MUSH_SKIN} in {@code mushroom.glsl}):
+     * Billow tongues at edge: edge heating ± this fraction of itself, per billow amplitude:
      * billow protrusion is fresh hot gas from inside, trough already mixed. Ring is ±9 % of core temperature difference; fireball heat
      * pattern is baked ({@code client/nuclear/NukeBallSurface}), billow tongues only its fraction during rollup
      * (or full when pattern cannot be read).
@@ -197,7 +197,7 @@ public final class MushroomModel {
     /**
      * Apparent exterior fireball/cap temperature, K: core difference × {@link #edgeShare}. While spherical it uses fireball temperature
      * ({@link FireballModel#temperature}); after rollup, exterior darkens: edge mixes with air, core remains deep inside
-     * cap. Optical depth across ring cross-section (σ' in green, {@code MushroomField.capMatter}) from rollup to
+     * cap. Optical depth across ring cross-section (σ' in green) from rollup to
      * stabilization: 1 kt 5–13, 15 kt 11–36, 1 Mt 37–140; depth to core is half: 1 kt core shines through at night,
      * megaton core does not. Shader attenuates core glow toward eye along the direct path, e^(−τ'); two-stream transport would
      * also release scattered light as e^(−kτ') ({@code PallLight.k}): in red at 30 s, 1 kt would be three times brighter, 15 kt
@@ -230,8 +230,7 @@ public final class MushroomModel {
 
     /**
      * Cap volume, m³: spheroid of its radius and height, (2/3)·π·R²·h; fireball gives its own volume, rolled ring with dome
-     * is 5 % less than the sum of torus and half-dome. The rolled underside ({@code mushRingDist} in {@code mushroom.glsl}:
-     * air jet up through the ring, hollow under the rim) is not subtracted (est.): a quarter of the ring's volume, so NO₂
+     * is 5 % less than the sum of torus and half-dome. The rolled underside (air jet up through the ring, hollow under the rim) is not subtracted (est.): a quarter of the ring's volume, so NO₂
      * concentration would be at most a third higher, within {@link #NO2_SHARE}'s uncertainty (0.03–0.3).
      */
     public static double capVolume(Shape s) {
@@ -295,7 +294,7 @@ public final class MushroomModel {
         // Cap is thermal's vortex ring under dome. Ring: major radius grows from zero (fireball) to fraction of cap radius,
         // edge at cap radius; vertically from cap bottom nearly to top (center capY). Dome is above ring hole,
         // up to cap top; recess underneath near axis receives stem (ring draws air upward through hole).
-        // Billows extend beyond these edges by fraction of smaller ring-cross-section semiaxis (MushroomField.REACH_CAP)
+        // Billows extend beyond these edges by fraction of smaller ring-cross-section semiaxis
         // Cap is fireball rolled into a ring: until quarter of rollup time it is the fireball sphere (no ring, dome
         // inside), then every shape number moves from fireball to cap by same roll share: one shape, no image swap.
         // Surface-burst fireball is a hemisphere: center at ground, bottom below it
@@ -427,7 +426,7 @@ public final class MushroomModel {
     /**
      * Stem radius at height fraction w (0 ground, 1 cap bottom): height average {@code stemR}, one third wider near
      * cap (pulled by ring: at 2 kt cap edge extends beyond stem by a third of its radius), with ground dust flare
-     * {@code flare} beyond stem bottom ({@link #dustFlare}). Same as {@code mushStemR} in {@code mushroom.glsl}.
+     * {@code flare} beyond stem bottom ({@link #dustFlare}).
      */
     public static double stemRadius(double w, double stemR, double flare) {
         double x = clamp(w, 0, 1), base = Math.pow(1 - x, 6);
@@ -442,10 +441,9 @@ public final class MushroomModel {
 
     /**
      * Stem air rise by time t, m: ring draws it up at {@link #STEM_INFLOW} fraction of cloud rise
-     * speed ({@link CloudModel#riseSpeed}), path is its integral, same fraction of top rise. Stem jets rise along it
-     * ({@code stemRise} in {@code mushroom.glsl}) and stop when cloud stabilizes: 15 kt rises
-     * 1.1 km during first minute (initially 24 m/s), total 2.9 km; 1 kt 0.4 km (7 m/s), total 1.7 km. Previously jets used
-     * speed at detonation throughout mushroom lifetime, even above the stabilized cloud.
+     * speed ({@link CloudModel#riseSpeed}), path is its integral, same fraction of top rise. It
+     * stops when cloud stabilizes: 15 kt rises
+     * 1.1 km during first minute (initially 24 m/s), total 2.9 km; 1 kt 0.4 km (7 m/s), total 1.7 km.
      */
     public static double stemRise(double t, double hobM, double yieldKt, boolean surface) {
         return STEM_INFLOW * (CloudModel.top(t, hobM, yieldKt, surface) - CloudModel.top(0, hobM, yieldKt, surface));

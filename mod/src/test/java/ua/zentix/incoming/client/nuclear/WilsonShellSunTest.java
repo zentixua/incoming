@@ -6,15 +6,12 @@ import ua.zentix.scene.light.Sight;
 import ua.zentix.incoming.nuclear.Detonation;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
 import java.util.Arrays;
 import java.util.Locale;
-import java.util.Objects;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The Wilson shell takes the sun at its crossing's altitude, as the mushroom and dust beside it. */
@@ -39,12 +36,8 @@ class WilsonShellSunTest {
                 height, Arrays.toString(ground), Arrays.toString(crossing));
         assertTrue(crossing[1] > 4 * ground[1], fixture);
 
-        String source;
-        try (InputStream in = getClass().getResourceAsStream("/assets/incoming/shaders/include/fx_pall.glsl")) {
-            source = new String(Objects.requireNonNull(in).readAllBytes(), StandardCharsets.UTF_8);
-        }
-        Matcher shell = Pattern.compile("vec4\\s+wilsonLight\\([^)]*\\)\\s*\\{([^}]*)}", Pattern.DOTALL).matcher(source);
-        assertTrue(shell.find(), "Wilson lighting entry point");
-        assertFalse(shell.group(1).contains("PallSunLight"), fixture + "; wilsonLight currently applies the sea-level beam");
+        String frame = Files.readString(Path.of("src/main/java/ua/zentix/incoming/client/nuclear/NukePall.java"));
+        assertTrue(frame.contains("high = Math.max(high, y + 0.85 * WALL[16])") && frame.contains("SKY.sunAt(SKY.eyeUp + high, BEAM)"),
+                fixture + "; the shell takes the beam of the eye's height");
     }
 }

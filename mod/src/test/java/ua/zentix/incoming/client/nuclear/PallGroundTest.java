@@ -5,7 +5,6 @@ import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.far.FarTerrain;
 import ua.zentix.incoming.client.far.GroundChanges;
-import ua.zentix.incoming.client.fx.layer.PallPass;
 import ua.zentix.incoming.nuclear.Detonation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -47,11 +46,9 @@ class PallGroundTest {
         for (double x = -g.half(); x <= g.half(); x += g.half() / 8) {
             for (double z = -g.half(); z <= g.half(); z += g.half() / 8) assertEquals(0, g.at(x, z), 1e-6, x + " " + z);
         }
-        PallPass.Ground out = new PallPass.Ground();
-        g.frame(out);
-        assertEquals(0, out.params.y(), 1e-6);
-        assertEquals(0, out.params.z(), 1e-6);
-        assertTrue(out.params.x() >= PallGround.MIN_CELL * PallGround.SIDE / 2);
+        assertEquals(0, g.low(), 1e-6);
+        assertEquals(0, g.high(), 1e-6);
+        assertTrue(g.half() >= PallGround.MIN_CELL * PallGround.SIDE / 2);
         // and water: explosion on land - land everywhere
         assertFalse(g.hasWater());
         assertTrue(g.hasLand());
@@ -353,9 +350,6 @@ class PallGroundTest {
         assertTrue(g.hasHard());
         assertEquals(1, g.hard(4000, 300), 1e-3);
         assertEquals(0, g.hard(-4000, 300), 1e-3);
-        PallPass.Ground out = new PallPass.Ground();
-        g.frame(out);
-        assertEquals(PallGround.CHANNELS * PallGround.SIDE * PallGround.SIDE, out.map.length);
     }
 
     /**
