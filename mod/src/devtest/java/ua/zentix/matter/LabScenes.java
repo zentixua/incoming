@@ -374,15 +374,15 @@ final class LabScenes {
         boolean camp = set.getOrDefault("fire", "oil").equals("campfire"), strike = set.containsKey("weapon"); LabState.Head h = set.containsKey("state") ? LabState.head(new File(set.get("state"))) : null;
         MatterLab lab = new MatterLab(h != null ? world(h.scene()) : strike ? world(set.getOrDefault("scene", "turf")) : new LabWorld(-64, -64, 128, 128, -8, 24), h != null ? h.slots() : (int) f(set, "slots", strike ? 384 : 256), out);
         lab.width = (int) f(set, "width", 480); lab.height = lab.width * 9 / 16; MatterEngine e = lab.engine; if (h != null) LabState.load(e, new File(set.get("state"))); e.picture.sparse = (int) f(set, "sparse", e.picture.sparse);
-        double from = h != null ? e.time() : f(set, "from", 3), all = from + f(set, "seconds", 6); int n = 0; float step = f(set, "step", 1 / 15f);
+        double from = h != null ? e.time() : f(set, "from", 3), all = from + f(set, "seconds", 6); int n = 0; String[] steps = set.getOrDefault("step", ".0667").split(","); float step = Float.parseFloat(steps[0]);
         MatterSource source = camp ? LabExamples.campfire(all + 1, 3) : LabExamples.oil(all + 1, 7); LabStrikes strikes = strike ? new LabStrikes(set, lab.world, set.getOrDefault("scene", "turf").equals("house")) : null; if (strike) strikes.begin(e);
         e.law.windX = camp ? 1.2f : 3; e.law.windZ = camp ? .3f : 1;
         float[] c = strike ? camera(set.getOrDefault("scene", "turf"), set.getOrDefault("view", "mid"), 0) : camp ? new float[]{3, 1.7f, -13, 2, 5, 0, 65} : new float[]{0, 1.6f, -25, 1.5f, 5, 0, 40}, was = null; e.eye(c[0], c[1], c[2]);
         int fps = (int) f(set, "fps", 30); Clock clock = new Clock(lab, dt -> { List<Release> now = strike ? strikes.now(e, e.end() == 0 ? e.time() : e.end(), dt) : new ArrayList<>();
             if (!strike) for (Emitter m : source.emitters()) { Release r = Release.of(m, 0, 0, 0, e.end(), e.end() + dt); if (r != null) now.add(r); } return now; });
         while (e.end() < from) clock.unseen(step);
-        for (from = e.time(); from + n / (double) fps < all; n++) {
-            boolean came = clock.frame(from + n / (double) fps, 1f / fps, step); if (came) System.out.println("frame " + n + " bricks " + java.util.Arrays.toString(e.bricksByLevel()));
+        int begun = 0; for (from = e.time(); from + n / (double) fps < all; n++) {
+            double end = e.end(); boolean came = clock.frame(from + n / (double) fps, 1f / fps, step); if (e.end() != end) step = Float.parseFloat(steps[++begun % steps.length]); if (came) System.out.println("frame " + n + " bricks " + java.util.Arrays.toString(e.bricksByLevel()));
             var i = lab.frame(c, was, n, 1f / fps, true); was = c; javax.imageio.ImageIO.write(i, "png", new File(out, String.format("f%03d.png", n)));
         }
         System.out.printf("%d frames; fastest %.1f m/s, a life %.2f s%n", n, e.topSpeed, MatterPicture.life(e.topSpeed, e.height));
