@@ -88,7 +88,7 @@ final class MatterDraw {
             GL42.glMemoryBarrier(GL42.GL_TEXTURE_FETCH_BARRIER_BIT);
             MatterGl.mark(null); lay(screen); MatterGl.mark("lay");
             in.drawn = true;
-            tell(e, f, view, screen);
+            tell(e, f, view, screen); MatterCalls.mark("tell");
         } catch (RuntimeException | OutOfMemoryError x) {
             off(String.valueOf(x.getMessage()), Surroundings.Failure.BROKEN, x);
         } finally {

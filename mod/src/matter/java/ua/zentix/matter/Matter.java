@@ -402,7 +402,7 @@ public final class Matter {
             if (engine == null && !EXACT && around.live() && !begun.afresh) {
                 // where frames are long the smoke would come late: the rest at once
                 long t = System.nanoTime(); if (t - stocked > 500_000_000) stocking = t; stocked = t;      // not since one given up, or the rehearsal's
-                if (!MatterEngine.stock(Integer.getInteger("matter.bricks", around.settings().bricks()), t - stocking > 100_000_000 ? 100 : VOLUMES)) return;
+                boolean all = MatterEngine.stock(Integer.getInteger("matter.bricks", around.settings().bricks()), t - stocking > 100_000_000 ? 100 : VOLUMES); MatterCalls.mark("stock"); if (!all) return;
             }
             if (engine == null) { blocks = new GameBlocks(EXACT); bricks = Integer.getInteger("matter.bricks", around.settings().bricks()); engine = new MatterEngine(bricks, blocks); engine.wait = EXACT; idle = true; if (begun.made(!EXACT && around.live())) { past = false; return; } }
             else if (begun.waits()) return;
