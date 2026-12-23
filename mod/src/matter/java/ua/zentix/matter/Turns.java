@@ -21,7 +21,7 @@ final class Turns {
     boolean step(double dt, double whole, double life) {
         gone += rate * dt; boolean over = gone >= 1 - 1e-6;
         double want = 1 / Math.max(.5 * life - whole, 2 * whole);
-        // a strike beside a calm cloud makes it turn faster by and by, not at once
+        // a burst beside a calm cloud makes it turn faster by and by, not at once
         rate = Math.min(rate == 0 ? want : Math.clamp(want, rate * Math.exp(-dt / .3), rate * Math.exp(dt / .15)), 1 / (2 * whole));
         if (over) { ended = (ended + 1) % 2600; gone = -rate * whole; }        // after so many the seeds are whole again
         return over;

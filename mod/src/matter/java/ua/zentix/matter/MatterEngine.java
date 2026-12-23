@@ -23,7 +23,7 @@ import java.util.Set;
 public final class MatterEngine {
     /** Atlas width of a brick with its apron. */
     static final int PAD = 18;
-    static final int PAGE_X = 64, PAGE_Y = 32, PAGE_Z = 64, STAT = 12;
+    static final int PAGE_X = 64, PAGE_Y = 32, PAGE_Z = 64, STAT = 17;
     /** Sources a step takes. */
     static final int MOST = 1024;
 
@@ -53,7 +53,7 @@ public final class MatterEngine {
         public int finest;
     }
 
-    private record Reading(MatterStream.Answer answer, Brick[] of, double asked) {}
+    private record Reading(MatterStream.Answer answer, Brick[] of, double asked, double given, int cloud) {}
 
     public final Law law = new Law();
     final Gusts gusts = new Gusts();
@@ -76,8 +76,8 @@ public final class MatterEngine {
     /** How the state is seen: light, detail, march. */
     public final MatterPicture picture;
     final int bricks, lists, sources, sums, spare;
-    /** What crosses the sides of each brick in a pass of the matter, 16 bytes a face. */
-    private final int edges;
+    /** By brick, side and place on it: what crossed it in the last pass of the transport, 16 bytes a face. */
+    final int edges;
     private long edged;
     /** Which blocks of the bricks have anything to carry ({@code live.glsl}). */
     final int live;
@@ -101,6 +101,10 @@ public final class MatterEngine {
     public final double[] totals = new double[4];
     /** Soot the sources gave since the air was last clean, m² (what the walls, the wind and thinning took since is missing from {@link #totals}), and the engine time the last reading was asked at. */
     double given, read;
+    /** What of it was given by {@link #read}: {@link #totals} are held against this. */
+    double givenThen;
+    /** How often the air was clean before the matter now in it, and before that of the last reading. */
+    private int clouds, cloud;
     public double worstDivergence, topSpeed;
     /** Mean height of soot and fine dust over the ground, m. */
     public double height;
@@ -366,6 +370,11 @@ public final class MatterEngine {
         }
     }
 
+    /** For checks: hears of the matter ({@link #m}, {@link #n} or the volumes it is in meanwhile) after each pass that may change it. */
+    interface Watch { void after(String pass, int m, int n); }
+    @org.jetbrains.annotations.Nullable Watch watch;
+    private void watch(String pass, int m, int n) { if (watch != null) watch.after(pass, m, n); }
+
     private void take() { buffers(); MatterGl.read(1, a); MatterGl.mark(null); Work w = work.poll(); taken += w.share; w.run.run(); }
 
     private void prepare(Runnable run) { work.add(new Work(0, run, true)); }
@@ -433,7 +442,7 @@ public final class MatterEngine {
     private void later(Runnable rest) { work.addFirst(new Work(0, rest, true)); }
 
     private void room(List<Release> now, int from) {
-        if (from == 0 && grid.freeSlots() == grid.slots) given = 0;
+        if (from == 0 && grid.freeSlots() == grid.slots) { given = 0; clouds++; }
         for (int i = from; i < now.size(); i++) {
             if (i > from && enough()) { MatterCalls.mark("room"); later(at(now, i)); return; }
             Release s = now.get(i); room(s); given += s.amounts().soot();
@@ -461,14 +470,14 @@ public final class MatterEngine {
         if (bodies.on()) MatterStream.after();       // the openness was drawn into: its new bricks are written after that
         blocks.reread((l, x, y, z) -> { Brick b = grid.get(l, x, y, z); if (b != null) { open(b); changed.add(b); } else grid.opened(l, x, y, z); }, this::enough); MatterCalls.mark("reread");
         if (total == 0) { changed.clear(); return; }
-        fill(); frame(dt); upload(now); MatterCalls.mark("sources");
+        watch("bricks", m, n); fill(); watch("filled", m, n); frame(dt); upload(now); MatterCalls.mark("sources");
     }
 
     /** The bodies, where there is anything to carry, and the matter's first way with the flow that has no divergence left. */
     private void matter(float dt) {
         MatterCalls.mark(null); boolean drawn = bodies.before(time, dt); MatterCalls.mark("bodies");
         if (drawn) { frame(dt); buffers(); MatterGl.read(1, a); aprons(u, LAST); }          // both sides of a brick's edge must know the same speed
-        rouse(dt); transport(0);
+        rouse(dt); watch("still", m, n); transport(0);
     }
 
     /** Bricks whose blocks changed since the last step. */
@@ -502,6 +511,7 @@ public final class MatterEngine {
         // the finest level first: the coarser one takes what crosses its edge
         for (int l = 0; l < MatterGrid.LEVELS; l++) if (count[l] > 0) { advM.i("OFS", offset[l]); MatterGl.run(count[l] * 16, 1, 1); MatterGl.barrier(); org.lwjgl.opengl.GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT); }
         MatterGl.mark("adv_m");
+        watch("xyz".substring(axes[k], axes[k] + 1), matter[k + 1], more[k + 1]);
         if (k == 2 && bodies.on()) bodies.out(m1, n1, u1);
     }
 
@@ -516,8 +526,9 @@ public final class MatterEngine {
             touched(weigh); org.lwjgl.opengl.GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
             touched(srcM);
         }
+        watch("sources", m1, n1);
         if (waves.running()) { wave.use(); waves.use(wave, time, time + dt); over(wave, 8); }
-        MatterGl.read(3, n1); MatterGl.write(1, n1, MatterGl.RGBA16F); average(m1, 0); aprons(m1, 0);
+        watch("waves", m1, n1); MatterGl.read(3, n1); MatterGl.write(1, n1, MatterGl.RGBA16F); average(m1, 0); aprons(m1, 0); watch("average", m1, n1);
     }
 
     /** From here on the step's matter is the one seen. */
@@ -766,14 +777,15 @@ public final class MatterEngine {
         MatterGl.Program stats = now(this.stats); stats.use(); stats.f("NEXT", next); if (bodies.on()) stats.f("LIMIT", limit); stats.f("FALL", law.drop); stats.f4("EPS", law.faint, law.tepid, 2, 0); MatterGl.read(0, u); MatterGl.read(2, m); MatterGl.read(4, n); over(stats, 8);
         org.lwjgl.opengl.GL42C.glMemoryBarrier(org.lwjgl.opengl.GL42C.GL_BUFFER_UPDATE_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
         if (!ask) return;
-        readings.add(new Reading(stream.ask(found, answer.capacity()), grid.at.clone(), time)); MatterCalls.mark("ask");
+        readings.add(new Reading(stream.ask(found, answer.capacity()), grid.at.clone(), time, given, clouds)); MatterCalls.mark("ask");
     }
 
     void listen(float dt) {
         while (!readings.isEmpty()) {
             Reading r = readings.getFirst();
             if (!r.answer.ready(wait)) return;
-            readings.removeFirst(); r.answer.take(answer); read = r.asked; act(answer.asIntBuffer(), r.of); grains(r.of);
+            if (r.cloud != cloud) { cloud = r.cloud; runaway.anew(); }
+            readings.removeFirst(); r.answer.take(answer); read = r.asked; givenThen = r.given; act(answer.asIntBuffer(), r.of); grains(r.of);
         }
     }
 
@@ -814,14 +826,17 @@ public final class MatterEngine {
     /** Checks run without frames in between: wait for each reading. */
     public boolean wait;
 
+    /** One of the look's sums: whole 32s, and 2⁻²⁴ parts of one. */
+    static double sum(IntBuffer d, int i) { return (d.get(i) & 0xffffffffL) * 32. + (d.get(i + 1) & 0xffffffffL) / 16777216.; }
+
     /** Neighbours where matter comes near a side, fewer where a brick has nothing to show. */
     private void act(IntBuffer d, Brick[] of) {
         java.util.Arrays.fill(totals, 0); worstDivergence = 0; topSpeed = 0; free = 0; broken = 0; boolean held = false; height = 0; top = -1e9f;
         List<Brick> now = new ArrayList<>();
         // the sums are of all the bricks there were when it was asked: some have given their slot to others since, and what they held went on into their parents
         for (Brick b : of) if (b != null) {
-            int i = b.slot * STAT; double cell = MatterGrid.ACROSS[b.level] * MatterGrid.ACROSS[b.level] * MatterGrid.UP[b.level]; height += (d.get(i + 11) & 0xffffffffL) / 50. * cell;
-            for (int k = 0; k < 4; k++) totals[k] += (d.get(i + 4 + k) & 0xffffffffL) / 1e5 * cell;
+            int i = b.slot * STAT; double cell = MatterGrid.ACROSS[b.level] * MatterGrid.ACROSS[b.level] * MatterGrid.UP[b.level]; height += sum(d, i + 15) * cell;
+            for (int k = 0; k < 4; k++) totals[k] += sum(d, i + 7 + 2 * k) * cell;
             if (grid.at[b.slot] == b) now.add(b);
         }
         now.sort(java.util.Comparator.comparingInt(b -> -b.level));
@@ -829,10 +844,10 @@ public final class MatterEngine {
         for (Brick b : now) {
             int i = b.slot * STAT;
             float tau = (d.get(i) & 0xffffffffL) / 1e5f, heat = (d.get(i + 1) & 0xffffffffL) / 1e4f, fine = (d.get(i + 3) & 0xffffffffL) / 1e5f;
-            int sides = d.get(i + 2); broken += d.get(i + 10);
+            int sides = d.get(i + 2); broken += d.get(i + 6);
             if (b.kids == 0) {
-                worstDivergence = Math.max(worstDivergence, (d.get(i + 8) & 0xffffffffL) / 1e4); double speed = (d.get(i + 9) & 0x7fffffff) / 100.; topSpeed = Math.max(topSpeed, speed);
-                if (!b.body) free = Math.max(free, speed); held |= d.get(i + 9) < 0;
+                worstDivergence = Math.max(worstDivergence, (d.get(i + 4) & 0xffffffffL) / 1e4); double speed = (d.get(i + 5) & 0x7fffffff) / 100.; topSpeed = Math.max(topSpeed, speed);
+                if (!b.body) free = Math.max(free, speed); held |= d.get(i + 5) < 0;
                 if (tau > .02) top = Math.max(top, (b.y + 1) * MatterGrid.UP[b.level] * 16);
             }
             b.shades = tau > (b.shades ? 5e-4f : 1e-3f);        // 1 % of the sun through the whole brick
@@ -868,7 +883,7 @@ public final class MatterEngine {
             if (b.leaves(grid.freeSlots() < grid.slots / 5 ? 4 : 20)) gone.add(b);
         }
         if (held && bodies.on()) bounded++;
-        String line = runaway.of(read, read < driven, totals[0], given, topSpeed, worstDivergence, broken); if (line != null) fault = line;
+        String line = runaway.of(read, read < driven, totals[0], givenThen, topSpeed, worstDivergence, broken); if (line != null) fault = line;
         height /= Math.max(totals[0] + totals[1], 1e-9);
         Collections.reverse(gone);  // finest first
         for (Brick b : gone) if (grid.at[b.slot] == b && grid.loose(b)) grid.drop(b);

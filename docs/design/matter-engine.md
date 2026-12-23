@@ -105,7 +105,9 @@ A blast in a house, its crater and the walls that fall after it are where a flow
 - **Torn air makes no matter.** Where the flow parts by more than half a cell in a step (`tears`, `stats.csh`) the next step keeps the ways of the matter in order there, as beside a body: else more is taken from a cell than it holds.
 - **Filled cells give theirs away.** What a cell held when blocks came to stand in it goes to the nearest open cell, up to four cells away (`filled.csh`; where finer bricks hold the place, they give theirs; at the edge of a level a cell whose only way leads over it loses its own), and air stands still at a face that was shut.
 
-**Net:** `Runaway` looks at each reading and logs `[matter] RUNAWAY` at once: soot over 1.1 times what was given, air over 250 m/s for .4 s, or cells that hold no number.
+**Net:** `Runaway` looks at each reading and logs `[matter] RUNAWAY` at once: soot over 1.1 times what was given; soot that comes back, 1 % of what was given and 20 m² less missing than at a reading of the 10 s before (what a wall, the wind or a source without air took never returns); air over
+250 m/s for .4 s; or cells that hold no number. The reading adds the cells up as exact numbers (`stats.csh`: whole 32s and 2⁻²⁴ parts of one in two counters): old smoke lies in cells of 64 m as a few millionths of a square metre in a cubic one, and counted in hundred-thousandths 1000 m² of it read as none and
+20 000 as 22 400 (`run.sh rooms … only=thin`). What each pass makes or loses, and which brick, `Balance` tells in the lab (`only=born`, `only=street`): in rounding, over 10 s of a raid 7 m² of soot in 85 000.
 
 ### Moving bodies
 Falling pieces, a craft, a door: solids that are no blocks of the grid. Who uses the engine gives each as one box or a few with its motion (`Matter.add(Solid, Motion)`).
@@ -125,7 +127,7 @@ Falling pieces, a craft, a door: solids that are no blocks of the grid. Who uses
   down on another, or leaves its ceiling, drove air at 300 m/s through it, 15 times its own speed; now at about twice. A cell shut in by a body keeps the pressure round it for when it opens.
 - **Net.** In a brick with a body the air is held at 120 m/s + 4 times the fastest body + twice the fastest air elsewhere; `bounded` in the log line counts the readings that met it, 0 in every lab scene; gas of a blast that is faster only beside a body is cut by it. No point of a body counts as faster than 400 m/s.
 - **What falls** (coarse dust, thrown grains) lies down on a body as on the ground and leaves the air.
-- **Hand-over.** A body at block places shuts what those blocks shut. It stays where it stopped until the blocks changed by then are read, 1 s at most.
+- **Hand-over.** A body at block places shuts what those blocks shut. It stays where it stopped until the blocks changed by then are read, 1 s at most (`Body.stop`). One that breaks in the air leaves no blocks: `Body.vanish` opens its place at the next step.
 - **Light** reads the same openness, so a body shades smoke as blocks do; the shadow on the ground is the world's own matter.
 - **Price.** 64 bodies a step, those that look largest to the eye first. Only bricks a body touches are drawn (`solid.csh`), and only while there are some do the programs with `SOLID` run; without bodies the matter is equal to the byte and
   nothing is held on the card. With them: a volume of 4 bytes a cell, two passes more. In the lab 64 pieces in one cloud touch 159 of 250 bricks and make a step 30-40 % longer, 8 pieces 15-20 % (the CPU renderer; no card has been asked). The thread lists them in 1-3 ms a step; what the first

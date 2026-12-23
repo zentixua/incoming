@@ -136,7 +136,7 @@ public final class Matter {
         private double age(double t, double now) { double own = clock == null ? Double.NaN : clock.getAsDouble(); return Double.isNaN(own) ? t - born : own - (now - t); }
     }
 
-    /** A solid in the air ({@link Matter#add(Solid, Solid.Motion)}) until {@link #stop}. */
+    /** A solid in the air ({@link Matter#add(Solid, Solid.Motion)}) until {@link #stop}, or {@link #vanish} where no blocks take its place. */
     public final class Body {
         private final Solid solid; private final Solid.Motion motion; private final double born = around.now(0); private final @Nullable ClientLevel level = Minecraft.getInstance().level;
         private @Nullable DoubleSupplier clock;
@@ -151,13 +151,16 @@ public final class Matter {
         public Body clock(DoubleSupplier time) { clock = time; return this; }
 
         /**
-         * It moves no more: it is gone, or blocks stand in its place now. Its {@link Solid.Motion} is asked a last time; the air stays shut there until the blocks
-         * changed by now are read.
+         * It moves no more: blocks stand in its place now. Its {@link Solid.Motion} is asked a last time; the air stays shut there until the blocks
+         * changed by now are read, a second at most.
          */
         public void stop() {
             if (!live || stopping) return;
             stopping = true; double now = around.now(0); last = pose(now, now); last.still();
         }
+
+        /** It is gone and no blocks stand in its place, as a piece that breaks in the air: the next step's air goes through there. Also after {@link #stop}, which then waits no longer, and from its own {@link Solid.Motion}. */
+        public void vanish() { leave(b -> b == this); }
 
         /** Whether it still stands in the air's way. */
         public boolean live() { return live; }
@@ -241,10 +244,10 @@ public final class Matter {
     private void solids(double now, double to) {
         if (bodies.isEmpty()) { engine.solids(new ArrayList<>()); return; }
         leave(b -> b.held != null && b.held.gone); List<Bodies.Held> at = new ArrayList<>(); double t = start + to;
-        for (Body b : bodies) {
+        for (Body b : List.copyOf(bodies)) {        // a motion that is asked may find its body gone, or make others
             // what it did before it was made nobody knows: a joiner's past runs without it; an engine behind the clock has it standing where it began, for the blocks it was are read already
             if (t < b.born && past) continue;
-            Solid.Pose p = b.last == null ? b.pose(Math.max(t, b.born), now) : b.last.on(b.last.when); if (t < b.born) p.still();
+            Solid.Pose p = b.last == null ? b.pose(Math.max(t, b.born), now) : b.last.on(b.last.when); if (!b.live) continue; if (t < b.born) p.still();
             p.x -= originX; p.z -= originZ; p.when = to; if (!p.sound()) continue; p.tame(Bodies.far(b.solid));
             if (b.held == null) b.held = new Bodies.Held(b.solid, p); else b.held.pose = p;
             if (b.stopping && Double.isNaN(b.held.stopped)) b.held.stopped = engine.end();
@@ -476,6 +479,9 @@ public final class Matter {
     /** Whether this frame is the one for the sky. */
     boolean readsSky() { return begun.sky(); }
 
+    /** Nothing moves: no event gives anything and no air is held. What the last event gave moves on after it, until it has thinned away. */
+    static boolean rests(boolean over, boolean engine, boolean idle) { return over && (!engine || idle); }
+
     /** Brings the matter to this frame's moment. */
     void advance(ClientLevel level, Vec3 eye, float partial) {
         if (world != level) {      // another dimension: its matter stays there
@@ -493,7 +499,8 @@ public final class Matter {
         // a joiner's events come before the ground round it does, and the last of them after the first
         if (engine == null && !gone && (around.waits() || events.stream().anyMatch(s -> s.age(now, now) > 1) && !loaded(level, eye))) { if (waited == 0) waited = now; if (now - waited < PATIENCE) return; }
         if (engine != null) waited = 0;       // the frames until there is one do not begin the wait anew
-        if (events.isEmpty()) { waited = 0; return; }
+        if (events.isEmpty()) waited = 0;
+        if (rests(events.isEmpty(), engine != null, idle)) return;
         // before the first matter of a session every program has run, a few a frame: all in the first frame of an event would hold it for seconds
         if (engine == null && !EXACT && around.live()) {
             if (!pass.ready()) { pass.prepare(); return; }
