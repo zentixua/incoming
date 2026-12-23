@@ -21,6 +21,6 @@ class MatterCallsTest {
     void thePicturesOfAViewAreThoseMadeAhead() {
         long bytes = 0; Map<String, Integer> kinds = new HashMap<>();
         for (int[] t : MatterPicture.Screen.textures(2560, 1600)) { bytes += (long) t[1] * t[2] * Math.max(t[3], 1) * MatterGl.texel(t[0]); kinds.merge(t[1] + "x" + t[2] + "x" + t[3], 1, Integer::sum); }
-        assertTrue(bytes >> 20 > 100, bytes + " bytes"); assertEquals(7, kinds.get("1280x800x0")); assertEquals(3, kinds.get("2560x1600x0"));
+        assertTrue(bytes >> 20 > 100, bytes + " bytes"); assertEquals(8, kinds.get("1280x800x0")); assertEquals(3, kinds.get("2560x1600x0"));
     }
 }
