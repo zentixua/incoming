@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 import org.joml.Quaternionf;
@@ -204,7 +205,8 @@ class CollapseTest {
                 for (int t = 0; t < 2000 && (c.active() || t == 0); t++) {
                     c.step();
                     boolean bits = !c.crumbs.isEmpty() && !crushed;
-                    for (Collapse.Blow b : c.blows) if (!bits) {
+                    // without what tore it out
+                    for (Collapse.Blow b : c.blows) if (!bits && b.joules() > 0) {
                         took += b.joules();
                         broke += b.broke();
                     }
@@ -213,8 +215,28 @@ class CollapseTest {
                 c.free();
             }
             assertTrue(took > 10_000, "took " + took);
-            assertTrue(crushed ? broke == took : broke < .15 * took, broke + " of " + took);
+            assertTrue(crushed ? broke >= took : broke < .15 * took, broke + " of " + took);
         }
+    }
+
+    /** A wall that a blast tears out gives dust where it stood, more the harder it is hit, but no more than crushed concrete leaves: at rest only what goes to bits gives any. */
+    @Test
+    void aBlockTornOutGivesDustWhereItStood() {
+        float[] sum = new float[4];
+        float[] speed = {0, 10, 30, 60};
+        for (int i = 0; i < speed.length; i++) for (int seed = 1; seed < 20; seed++) {
+            Collapse c = new Collapse((x, y, z) -> y < 0 ? Stuffs.SOIL : x == 0 && y == 2 && z == 0 ? Stuffs.BRICK : Stuff.AIR, 0, 0, 0, 200, 3000, seed);
+            c.open();
+            c.remove(0, 2, 0, speed[i], 0, 0, false);
+            for (Collapse.Blow b : c.blows) {
+                assertEquals(0, b.joules(), "heard as the blast itself");
+                assertEquals(2.5, b.y(), .01);
+                sum[i] += b.broke() / 19 / (float) Stuffs.BRICK.mass();
+            }
+            c.free();
+        }
+        System.out.println("a brick block torn out at 0, 10, 30, 60 m/s: J/kg that broke it " + Arrays.toString(sum));
+        assertTrue(sum[0] < 20 && sum[1] > sum[0] && sum[1] < 25 && sum[2] > 100 && sum[3] >= sum[2] && sum[3] <= 240.1, Arrays.toString(sum));
     }
 
     @Test

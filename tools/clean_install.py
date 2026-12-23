@@ -4,10 +4,12 @@
 Server: python3 tools/clean_install.py mod/build/libs/incoming-<version>.jar
 Server + client: the same command with --client, in the cloud (software rendering only).
 With the mods of the world's explosions and fires: --beside <jar> <jar>, then two clients, and what the two mods change
-is done before them. --world-of <released jar>: the world is first made and struck with that Incoming alone.
+is done before them. The last of them carries the libraries one version newer than Incoming's: the loader must take
+those for all. --world-of <released jar>: the world is first made and struck with that Incoming alone.
 All files and logs are retained under mod/run/clean-install-*. No launcher instance is read.
 """
 import argparse
+import io
 import json
 import os
 from pathlib import Path
@@ -18,6 +20,7 @@ import socket
 import subprocess
 import tempfile
 import time
+import zipfile
 from urllib.request import urlopen
 
 from release_checks import ROOT, check_jar, properties
@@ -86,6 +89,46 @@ def install(jars, game):
     mods.mkdir(parents=True)
     for jar in jars:
         shutil.copy2(jar, mods / jar.name)
+
+
+def rewrite(data, change):
+    """A copy of this jar, every entry passed through change(name, bytes), which gives its new name and bytes."""
+    out = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(data)) as old, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as new:
+        for name in old.namelist():
+            new.writestr(*change(name, old.read(name)))
+    return out.getvalue()
+
+
+def with_newer_libraries(jar, version, into):
+    """This mod as a later release would carry it: the same libraries, the last number of their version one higher."""
+    major, minor, patch = version.split(".")
+    later = f"{major}.{minor}.{int(patch) + 1}"
+
+    def library(name, data):
+        if name == "META-INF/neoforge.mods.toml":
+            changed = data.replace(f'version = "{version}"'.encode(), f'version = "{later}"'.encode(), 1)
+            if changed == data:
+                raise ValueError(f"No version {version} in {name}")
+            return name, changed
+        return name, data
+
+    def mod(name, data):
+        if name == "META-INF/jarjar/metadata.json":
+            listed = json.loads(data)
+            for entry in listed["jars"]:
+                if entry["identifier"]["group"] == "ua.zentix":
+                    entry["version"] = {"range": f"[{later},)", "artifactVersion": later}
+                    entry["path"] = entry["path"].replace(version, later)
+            return name, json.dumps(listed)
+        if name.startswith("META-INF/jarjar/ua.zentix.") and name.endswith(".jar"):
+            return name.replace(version, later), rewrite(data, library)
+        return name, data
+
+    into.mkdir()
+    newer = into / jar.name
+    newer.write_bytes(rewrite(jar.read_bytes(), mod))
+    return newer, later
 
 
 class Server:
@@ -183,7 +226,9 @@ def smoke(jar, client=False, beside=(), world_of=None):
     print(f"Clean installation logs: {work}", flush=True)
     neo = props["neo_version"]
     directory, port = make_server(work, neo, java)
-    jars = [jar, *beside]
+    jars, later = [jar, *beside], None
+    if beside:
+        jars[-1], later = with_newer_libraries(jars[-1], props["libraries_version"], work / "newer")
     server, clients = None, []
     try:
         if world_of:
@@ -196,6 +241,12 @@ def smoke(jar, client=False, beside=(), world_of=None):
         server = Server(work, directory, jars, launch_env)
         server.ready()
         print("Clean production server: ready", flush=True)
+        if later:
+            listed = (directory / "logs/debug.log").read_text(errors="replace")
+            for library in ("zentix_effects", "zentix_matter"):
+                if not re.search(rf"\s{re.escape(later)} \({library}\)", listed):
+                    raise RuntimeError(f"{library} {later} of {jars[-1].name} was not the one loaded")
+            print(f"Libraries of two versions: {later} loaded for all", flush=True)
         if world_of:
             server.until("block 6 -60 -20 incoming:fixed_launcher", "the launcher of the old world stands", 30)
             server.until("block 23 -56 23 minecraft:air", "its struck house is as it was", 10)

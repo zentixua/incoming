@@ -89,7 +89,7 @@ public final class Seen {
 
     public static void register(IEventBus bus) {
         ATTACHMENTS.register(bus);
-        bus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar("1")
+        bus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar(Base.version())
                 .playToClient(Change.TYPE, Change.CODEC, (c, context) -> take(context.player().level(), c))
                 .playToClient(Fars.TYPE, Fars.CODEC, (f, context) -> context.player().level().getData(SEEN).far = f.all));
         NeoForge.EVENT_BUS.addListener((ChunkEvent.Unload e) -> {

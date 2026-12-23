@@ -63,14 +63,14 @@ final class Struck {
             of.add(Block.stateById(s.state[b.block()]));
         }
         s.blows.clear();
-        if (++ticks % GATHERS == 0) give();
+        if (ticks++ % GATHERS == 0) give();
     }
 
     void give() {
         if (blows.isEmpty()) return;
         List<Integer> order = new ArrayList<>();
         for (int i = 0; i < blows.size(); i++) order.add(i);
-        order.sort((a, b) -> Double.compare(blows.get(b)[3], blows.get(a)[3]));
+        order.sort((a, b) -> Double.compare(strong(blows.get(b)), strong(blows.get(a))));
         int n = Math.min(MOST, order.size());
         for (int i = n; i < order.size(); i++) {
             double[] b = blows.get(order.get(i)), to = null;
@@ -107,12 +107,17 @@ final class Struck {
                     return Shape.ball(b[0], b[1], b[2], radius(f));
                 }
             }, mixed(own), .8, seed + 31L * given + k));
-            if (k < 3) sound(s, b);
         }
+        order.subList(0, n).stream().sorted((a, b) -> Double.compare(blows.get(b)[3], blows.get(a)[3])).limit(3).forEach(i -> sound(of.get(i), blows.get(i)));
         given++;
         if (!out.isEmpty()) Scene.add(MatterSource.of(out), at, at.y, seed + given);
         blows.clear();
         of.clear();
+    }
+
+    /** A wall torn out by an event breaks without a sound of its own. */
+    private static double strong(double[] b) {
+        return Math.max(b[3], b[4]);
     }
 
     private static double radius(double f) {

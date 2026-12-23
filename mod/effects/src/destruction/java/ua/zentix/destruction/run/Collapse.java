@@ -35,7 +35,9 @@ public final class Collapse {
     private static final double LEFT = .5;
     /** What it takes to grind a block to bits, J/kg: as a fall of some eight metres (est.). */
     private static final float CRUSH = 80;
-    /** Of the energy a single block loses as it bounces and rolls on whole: the share that breaks its edges (est.). */
+    /** Most of a blow that can break something, J/kg: crushed concrete leaves a gram of PM10 a kilogram (Costa and others 2025), three times what {@link #CRUSH} gives. */
+    private static final float FINEST = 240;
+    /** Of the energy a single block is torn out of a wall with, or loses as it bounces and rolls on whole: the share that breaks its edges (est.). */
     private static final float SCUFFED = .1f;
     /** Steps of the frame: every third of ours. */
     private static final int LOOKS = 3;
@@ -285,15 +287,20 @@ public final class Collapse {
         py.add(y);
         pz.add(z);
         Vector3f c = new Vector3f(x - x0 + .5f, y - y0 + .5f, z - z0 + .5f);
-        if (crushed) blows.add(new Blow(c.x, c.y, c.z, b, (float) s.mass() * CRUSH, (float) s.mass() * CRUSH));
         double speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
+        // to bits by the blow itself, as at the end of a fall
+        double broke = Math.max(CRUSH, speed * speed / 2);
         if (crushed || !s.solid() || s.form() == Stuff.Form.PANE || rnd.nextDouble() > flies(s, speed)) crumbs.add(new Crumb(b, c.x, c.y, c.z, vx, vy, vz));
         else {
             // what a harder blow gives goes into breaking it: the bits fly that fast, what is left of the block does not
             float slow = speed <= WHOLE ? 1 : (float) (WHOLE / speed) * (.4f + .6f * rnd.nextFloat());
             Vector3f spin = new Vector3f(rnd.nextFloat() * 8 - 4, rnd.nextFloat() * 8 - 4, rnd.nextFloat() * 8 - 4);
             piece(0, new int[]{b}, new int[1], new int[1], new int[1], new int[]{0}, 1, c, 0, 0, 0, new Quaternionf(), new Vector3f(vx, vy, vz).mul(slow), spin);
+            broke = speed * speed / 2 * (1 - slow * slow * (1 - SCUFFED));
         }
+        // what tore it out is heard as the event itself; thrown soil is dust of the crater, which whoever dug it gives
+        if (s.natural()) broke = 0;
+        if (crushed || broke > 0) blows.add(new Blow(c.x, c.y, c.z, b, crushed ? (float) s.mass() * CRUSH : 0, (float) (s.mass() * Math.min(FINEST, broke))));
         return true;
     }
 
@@ -631,7 +638,7 @@ public final class Collapse {
                 k = o;
                 c.set(d);
             }
-            blows.add(new Blow(c.x, c.y, c.z, p.block[k], joules / n, joules / n * (s == 1 ? SCUFFED : 1)));
+            blows.add(new Blow(c.x, c.y, c.z, p.block[k], joules / n, Math.min(joules * (s == 1 ? SCUFFED : 1), p.kg * FINEST) / n));
         }
     }
 
@@ -659,7 +666,7 @@ public final class Collapse {
             }
             p.centre(k, c);
             float went = (float) stuff[p.block[k]].mass() * p.speedWas.lengthSquared() / 2;
-            blows.add(new Blow(c.x, c.y, c.z, p.block[k], went, went));
+            blows.add(new Blow(c.x, c.y, c.z, p.block[k], went, Math.min(went, (float) stuff[p.block[k]].mass() * FINEST)));
             crumbs.add(new Crumb(p.block[k], c.x, c.y, c.z, p.speed.x * .5f, p.speed.y * .3f, p.speed.z * .5f));
         }
         if (m == 0) return;
