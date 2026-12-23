@@ -9,6 +9,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.guidance.MissileAutopilot;
+import ua.zentix.incoming.guidance.MissileForecast;
 import ua.zentix.incoming.guidance.Route;
 import ua.zentix.incoming.nuclear.NuclearStrikes;
 import ua.zentix.incoming.util.Terrain;
@@ -45,7 +46,65 @@ public class CruiseMissileEntity extends StrikeProjectile {
     /** Its autopilot flies past a target inside the turn circle and comes back ({@code MissileAutopilot}). */
     @Override
     protected Route.Turning turning(Vec3 aim) {
-        return Route.Turning.of(airframe(), cruiseSpeed(), autopilot.extending(), flightPhase() == FlightPhase.TERMINAL, flight.pitch(), getY() - aim.y);
+        return Route.Turning.of(airframe(), cruiseSpeed(), autopilot.extending(), flightPhase(), flight.pitch(), getY() - aim.y);
+    }
+
+    /** Flight ahead as last computed ({@link #forecast}); unsaved: computed again after load. */
+    @Nullable
+    private MissileForecast forecast;
+    /** What {@link #forecast} was computed for: {@link #age}, on the launcher or not, target point, route and its passed points. */
+    private int forecastAge, forecastPoint;
+    private boolean forecastWaiting;
+    private Vec3 forecastAim = Vec3.ZERO;
+    @Nullable
+    private Route forecastRoute;
+
+    /** On the launcher, before the rail exit: the flight ahead does not run yet. */
+    private boolean waiting() {
+        return flightPhase() == FlightPhase.READY || flightPhase() == FlightPhase.IGNITION;
+    }
+
+    /** Ticks flown since {@link #forecast} was computed. */
+    private int forecastFlown() {
+        return forecastWaiting ? 0 : age - forecastAge;
+    }
+
+    /**
+     * The rest of the flight, flown ahead by the autopilot itself ({@link MissileForecast}). Computed again once a
+     * twentieth of it has passed, at every turn point and when the target moves by as much: some twenty simulated ticks
+     * per tick of flight at any range.
+     */
+    private MissileForecast forecast() {
+        Vec3 aim = tracker.point();
+        int point = route == null ? 0 : route.index();
+        boolean waiting = waiting();
+        boolean fresh = forecast != null && age >= forecastAge && age - forecastAge <= forecast.ticks() / 20 && forecastWaiting == waiting
+                && forecastRoute == route && forecastPoint == point && aim.distanceTo(forecastAim) <= forecast.blocks() / 20;
+        if (!fresh) {
+            forecast = MissileForecast.of(airframe(), autopilot, flight, position(), waiting ? releaseSpeed() : speed, flightPhase(), phaseAge(), route, aim);
+            forecastAge = age;
+            forecastWaiting = waiting;
+            forecastRoute = route;
+            forecastPoint = point;
+            forecastAim = aim;
+        }
+        return forecast;
+    }
+
+    /** Path to the target as the autopilot will fly it, launch climb and a pass over a target too near included. */
+    @Override
+    protected double pathToAim() {
+        if (tracker == null) return super.pathToAim();
+        MissileForecast f = forecast();
+        return Math.max(position().distanceTo(tracker.point()), f.blocks() * (1 - (double) forecastFlown() / Math.max(1, f.ticks())));
+    }
+
+    @Override
+    public int etaTicks() {
+        if (tracker == null) return 0;
+        int flight = Math.max(0, forecast().ticks() - forecastFlown());
+        // the forecast flies the boost itself: what is left on the launcher comes before it
+        return waiting() ? flight + launchTicksLeft() - AIR.launchProfile().boostTicks() : flight;
     }
 
     public CruiseMissileEntity(EntityType<? extends CruiseMissileEntity> type, Level level) {

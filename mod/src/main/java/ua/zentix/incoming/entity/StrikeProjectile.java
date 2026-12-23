@@ -511,7 +511,7 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
      * heading ({@link Route#flown}): a missile launched away from its target or round a sharp corner turns on hundreds of
      * blocks, which the legs alone leave out of its time to impact and its range.
      */
-    protected final double pathToAim() {
+    protected double pathToAim() {
         Vec3 aim = tracker == null ? position() : tracker.point();
         double flown = pathTo(aim);
         return route != null && !route.finished() ? flown : Math.max(position().distanceTo(aim), flown);

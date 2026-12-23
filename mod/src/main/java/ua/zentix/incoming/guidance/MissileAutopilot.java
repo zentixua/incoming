@@ -1,6 +1,7 @@
 package ua.zentix.incoming.guidance;
 
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.strike.WeaponSpec;
@@ -12,7 +13,7 @@ import ua.zentix.incoming.strike.WeaponSpec;
  * (behind a hill, quarry floor), the missile does not dive but keeps climbing until clear ({@link Autopilot.Sightline}). Launcher start, target, nuclear airburst, and flight
  * step belong to the entity; here only control commands ({@link Craft}).
  */
-public final class MissileAutopilot {
+public class MissileAutopilot {
     /** During climb after booster, at least this many blocks above terrain ahead. */
     private static final double CLIMB_ABOVE_RELIEF = 25;
 
@@ -105,7 +106,7 @@ public final class MissileAutopilot {
         if (c.phase() == FlightPhase.CLIMB) {
             // Turbine gains thrust; missile transitions from ascent to terrain-hugging descent.
             c.throttle(air, air.cruiseSpeed());
-            double terrain = relief.reliefAhead(c, nav, cruiseTurn, air, reapproach.extending());
+            double terrain = terrain(c, aim, nav, cruiseTurn);
             c.holdAltitude(Math.max(terrain + CLIMB_ABOVE_RELIEF, aim.y + air.cruiseHeight()), h, h.cruise());
             // Turbine at cruise: climb speed is slightly lower (altitude/speed exchange); allow 5% for it.
             if (c.speed() >= air.cruiseSpeed() * 0.95 && c.phaseAge() > 40) c.setPhase(FlightPhase.CRUISE);
@@ -116,8 +117,7 @@ public final class MissileAutopilot {
         boolean diving = c.phase() == FlightPhase.TERMINAL;
         Autopilot.Turn turn = diving ? diveTurn : cruiseTurn;
         WeaponSpec.Attack attack = air.attack();
-        boolean outOfTurn = reapproach.update(c, nav, n, attack, air.reachPad(), c.flight().flown(turn.envelope()), finalLeg,
-                Autopilot.divesFromCruise(air));
+        boolean outOfTurn = reapproach.update(c, nav, n, attack, air.reachPad(), c.flight().flown(turn.envelope()), finalLeg);
         if (outOfTurn && (c.phase() == FlightPhase.TERMINAL || c.phase() == FlightPhase.POP_UP)) c.setPhase(FlightPhase.CRUISE);
         // The attack is flown in the vertical plane: it starts once the turn onto the target is done (a pop-up pulls
         // with the whole limit and would leave the turn none). A missile still turning at the pop-up range pops up
@@ -146,13 +146,13 @@ public final class MissileAutopilot {
         switch (c.phase()) {
             case CRUISE -> {
                 c.throttle(air, air.cruiseSpeed());
-                double terrain = relief.reliefAhead(c, nav, turn, air, reapproach.extending());
+                double terrain = terrain(c, aim, nav, turn);
                 c.holdAltitude(Math.max(terrain + air.cruiseHeight(), aim.y + air.cruiseHeight()), h, h.cruise());
             }
             case POP_UP -> {
                 // Popup: spec maximum climb angle (negative nose-up pitch), turbine at cruise; climbing reduces speed.
                 c.throttle(air, air.cruiseSpeed());
-                c.flight().holdPitch(-h.climbAngle(), c.speed(), h.cruise());
+                c.flight().holdPitch(-h.climbAngle(), c.speed(), pull(c, n));
             }
             case TERMINAL -> {
                 // Speed first: the arc is steered with the speed it is flown at.
@@ -163,6 +163,25 @@ public final class MissileAutopilot {
             default -> {}
         }
         Autopilot.steer(c, outOfTurn, n, turn);
+    }
+
+    /**
+     * Cruise envelope the pop-up pulls within: the load the turn onto the target still asks for goes to the turn, down to
+     * {@link Autopilot#PULL_SHARE} for the pull. The pitch plane takes its load first, and a pull from a steep descent
+     * (off the launch climb) lasts until the dive, which takes the whole load again: the last degrees of the turn were
+     * never flown and the dive came down 20 blocks beside the target.
+     */
+    private WeaponSpec.Envelope pull(Craft c, Bearing toNav) {
+        WeaponSpec.Envelope e = air.handling().cruise();
+        double off = Math.toRadians(Math.abs(Mth.wrapDegrees(toNav.yaw() - c.flight().yaw())));
+        double turn = c.speed() * c.flight().forward().horizontalDistance() * off / cruiseTurn.ticks();
+        double left = Math.max(e.accel() * Autopilot.PULL_SHARE, Math.sqrt(Math.max(0, e.accel() * e.accel() - turn * turn)));
+        return new WeaponSpec.Envelope(left, e.roll(), e.lag(), e.jerk(), e.steering(), e.floor());
+    }
+
+    /** Terrain height to account for now ({@link Autopilot.ReliefSensor}); a forecast flies over level ground ({@link MissileForecast}). */
+    double terrain(Craft c, Vec3 aim, Vec3 nav, Autopilot.Turn turn) {
+        return relief.reliefAhead(c, nav, turn, air, reapproach.extending());
     }
 
     /**
