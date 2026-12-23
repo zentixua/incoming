@@ -221,7 +221,7 @@ public final class Matter {
     public void tick(@Nullable ClientLevel level) {
         if (world != null && world != level) leave(level);
         drop(s -> s.level != level);
-        none = !around.on(); if (!none) pass.prepare();
+        none = !around.on(); if (!none) { pass.prepare(); MatterWarm.tick(level); }
         if (none) { drop(s -> true); free("effects quality is off"); }
         long now = System.nanoTime();
         if (any()) cleanSince = now;
@@ -310,7 +310,7 @@ public final class Matter {
 
     /** Every event begins anew in a new engine. */
     private void afresh() {
-        engine.close(); engine = null; for (Event s : events) { s.given = Double.NaN; s.wave = null; s.pent = 0; }
+        engine.close(); engine = null; begun.afresh(); for (Event s : events) { s.given = Double.NaN; s.wave = null; s.pent = 0; }
     }
 
     /** The clock when the unseen past began, and the engine's time then; {@code rough}: fine steps were given up for it; {@code caught}: it is as old as the world. */
@@ -328,6 +328,31 @@ public final class Matter {
 
     /** Age from which an event first met at {@code age} gives its matter, s. */
     static double from(double age) { return age > LATE ? age : 0; }
+
+    /**
+     * Frames a new engine has had: its memory is made in the first, what the sky needs is read in the second, its first step comes in the third. All in
+     * one frame would stop the picture just as a strike lands; the matter follows its own clock and misses nothing. Checks and films do not wait, and
+     * neither does an engine made afresh within an unseen past: what that past was judged by holds for the one frame only.
+     */
+    static final class Start {
+        private int frames; private boolean afresh;
+
+        /** The next engine takes the place of one closed in an unseen past. */
+        void afresh() { afresh = true; }
+
+        /** An engine was made; whether its first step has to wait. */
+        boolean made(boolean live) { frames = live && !afresh ? 0 : 2; afresh = false; return frames == 0; }
+
+        /** One frame more; whether the first step still has to wait. */
+        boolean waits() { return frames < 2 && ++frames < 2; }
+
+        boolean sky() { return frames == 1; }
+    }
+
+    private final Start begun = new Start();
+
+    /** Whether this frame is the one for the sky. */
+    boolean readsSky() { return begun.sky(); }
 
     /** Brings the matter to this frame's moment. */
     void advance(ClientLevel level, Vec3 eye, float partial) {
@@ -350,7 +375,8 @@ public final class Matter {
         if (engine == null || idle) {
             if (engine != null && bricks != Integer.getInteger("matter.bricks", around.settings().bricks())) { engine.close(); engine = null; }
             originX = (int) Math.floor(eye.x / 1024) * 1024; originZ = (int) Math.floor(eye.z / 1024) * 1024;
-            if (engine == null) { blocks = new GameBlocks(EXACT); bricks = Integer.getInteger("matter.bricks", around.settings().bricks()); engine = new MatterEngine(bricks, blocks); engine.wait = EXACT; }
+            if (engine == null) { blocks = new GameBlocks(EXACT); bricks = Integer.getInteger("matter.bricks", around.settings().bricks()); engine = new MatterEngine(bricks, blocks); engine.wait = EXACT; idle = true; if (begun.made(!EXACT && around.live())) { past = false; return; } }
+            else if (begun.waits()) return;
             double first = now;
             for (Event s : events) first = Math.min(first, now - s.age(now, now));
             if (gone) first = now;
