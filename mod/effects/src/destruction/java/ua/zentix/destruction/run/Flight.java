@@ -9,14 +9,22 @@ final class Flight {
     final Quaternionf turn = new Quaternionf();
     /** Lies on something: no gravity. */
     boolean held;
+    /** {@link Piece#drag}. */
+    float drag;
 
     void go(float dt) {
+        if (drag > 0) speed.mul(kept(drag, speed, dt));
         if (!held) speed.y -= Collapse.G * dt;
         at.fma(dt, speed);
         float s = spin.length();
         if (s > 1e-4f) turn.premul(new Quaternionf().rotationAxis(s * dt, spin.x / s, spin.y / s, spin.z / s)).normalize();
         speed.mul(1 - .02f * dt);
         spin.mul(1 - .25f * dt);
+    }
+
+    /** What the air leaves of a speed. */
+    static float kept(float drag, Vector3f speed, float dt) {
+        return 1 / (1 + drag * speed.length() * dt);
     }
 
     void write(Wire w) {

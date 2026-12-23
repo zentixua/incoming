@@ -1,0 +1,12 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "ua.zentix.scene.iris",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "IrisShadowMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}
