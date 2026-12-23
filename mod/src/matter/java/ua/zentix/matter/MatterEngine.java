@@ -77,7 +77,8 @@ public final class MatterEngine {
     public final MatterPicture picture;
     final int bricks, lists, sources, sums, spare;
     /** What crosses the sides of each brick in a pass of the matter, 16 bytes a face. */
-    private final int edges;
+    /** By brick, side and place on it: what crossed it in the last pass of the transport. */
+    final int edges;
     private long edged;
     /** Which blocks of the bricks have anything to carry ({@code live.glsl}). */
     final int live;
@@ -360,6 +361,11 @@ public final class MatterEngine {
         }
     }
 
+    /** For checks: hears of the matter ({@link #m}, {@link #n} or the volumes it is in meanwhile) after each pass that may change it. */
+    interface Watch { void after(String pass, int m, int n); }
+    @org.jetbrains.annotations.Nullable Watch watch;
+    private void watch(String pass, int m, int n) { if (watch != null) watch.after(pass, m, n); }
+
     private void take() { buffers(); MatterGl.read(1, a); MatterGl.mark(null); Work w = work.poll(); taken += w.share; w.run.run(); }
 
     private void prepare(Runnable run) { work.add(new Work(0, run, true)); }
@@ -455,14 +461,14 @@ public final class MatterEngine {
         if (bodies.on()) MatterStream.after();       // the openness was drawn into: its new bricks are written after that
         blocks.reread((l, x, y, z) -> { Brick b = grid.get(l, x, y, z); if (b != null) { open(b); changed.add(b); } else grid.opened(l, x, y, z); }, this::enough); MatterCalls.mark("reread");
         if (total == 0) { changed.clear(); return; }
-        fill(); frame(dt); upload(now); MatterCalls.mark("sources");
+        watch("bricks", m, n); fill(); watch("filled", m, n); frame(dt); upload(now); MatterCalls.mark("sources");
     }
 
     /** The bodies, where there is anything to carry, and the matter's first way with the flow that has no divergence left. */
     private void matter(float dt) {
         MatterCalls.mark(null); boolean drawn = bodies.before(time, dt); MatterCalls.mark("bodies");
         if (drawn) { frame(dt); buffers(); MatterGl.read(1, a); aprons(u, LAST); }          // both sides of a brick's edge must know the same speed
-        rouse(dt); transport(0);
+        rouse(dt); watch("still", m, n); transport(0);
     }
 
     /** Bricks whose blocks changed since the last step. */
@@ -496,6 +502,7 @@ public final class MatterEngine {
         // the finest level first: the coarser one takes what crosses its edge
         for (int l = 0; l < MatterGrid.LEVELS; l++) if (count[l] > 0) { advM.i("OFS", offset[l]); MatterGl.run(count[l] * 16, 1, 1); MatterGl.barrier(); org.lwjgl.opengl.GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT); }
         MatterGl.mark("adv_m");
+        watch("xyz".substring(axes[k], axes[k] + 1), matter[k + 1], more[k + 1]);
         if (k == 2 && bodies.on()) bodies.out(m1, n1, u1);
     }
 
@@ -510,8 +517,9 @@ public final class MatterEngine {
             touched(weigh); org.lwjgl.opengl.GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
             touched(srcM);
         }
+        watch("sources", m1, n1);
         if (waves.running()) { wave.use(); waves.use(wave, time, time + dt); over(wave, 8); }
-        MatterGl.read(3, n1); MatterGl.write(1, n1, MatterGl.RGBA16F); average(m1, 0); aprons(m1, 0);
+        watch("waves", m1, n1); MatterGl.read(3, n1); MatterGl.write(1, n1, MatterGl.RGBA16F); average(m1, 0); aprons(m1, 0); watch("average", m1, n1);
     }
 
     /** From here on the step's matter is the one seen. */

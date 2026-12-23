@@ -70,6 +70,7 @@ final class LabWorld implements MatterBlocks {
 
     @Override
     public void reread(Place to, java.util.function.BooleanSupplier enough) {
+        step++; if (late > 0) for (var b : java.util.List.copyOf(since.keySet())) if (since.get(b) + late == step) to.brick(b.get(0), b.get(1), b.get(2), b.get(3));
         if (waits < 0 || waits-- > 0) return;
         var was = cells; cells = new ua.zentix.matter.blocks.LabCells(this::full);
         for (var b : java.util.List.copyOf(asked)) if (!java.util.Arrays.equals(was.brick(b.get(0), b.get(1), b.get(2), b.get(3)), cells.brick(b.get(0), b.get(1), b.get(2), b.get(3)))) to.brick(b.get(0), b.get(1), b.get(2), b.get(3));
@@ -79,8 +80,17 @@ final class LabWorld implements MatterBlocks {
     public boolean current(int level, int bx, int by, int bz) { return waits < 0; }
 
     @Override
-    public void release(int level, int bx, int by, int bz) { asked.remove(java.util.List.of(level, bx, by, bz)); }
+    public void release(int level, int bx, int by, int bz) { asked.remove(java.util.List.of(level, bx, by, bz)); since.remove(java.util.List.of(level, bx, by, bz)); }
+
+    /** Steps for which a brick asked for is only guessed from the surfaces, as the game's are until they are read. */
+    int late;
+    private int step; private final java.util.Map<java.util.List<Integer>, Integer> since = new java.util.HashMap<>();
 
     @Override
-    public boolean fill(int level, int bx, int by, int bz, ByteBuffer out) { if (hills != null) { GameBlocks.estimate(level, bx, by, bz, hills, null, out); return true; } asked.add(java.util.List.of(level, bx, by, bz)); out.put(0, cells.brick(level, bx, by, bz)); return true; }
+    public boolean fill(int level, int bx, int by, int bz, ByteBuffer out) {
+        if (hills != null) { GameBlocks.estimate(level, bx, by, bz, hills, null, out); return true; }
+        var b = java.util.List.of(level, bx, by, bz); asked.add(b);
+        if (late > 0 && since.computeIfAbsent(b, k -> step) + late > step) { GameBlocks.estimate(level, bx, by, bz, (x, z) -> (int) height(x + .5f, z + .5f), null, out); return false; }
+        out.put(0, cells.brick(level, bx, by, bz)); return true;
+    }
 }
