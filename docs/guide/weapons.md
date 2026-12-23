@@ -434,7 +434,8 @@ over hills (Taylor and Lee 1984); the numbers are estimates. A projectile in fli
 The blast wind tears dust off the ground it runs over, the same way as the wave of a nuclear strike does. Bare dirt, sand, gravel and
 snow give it up easily: a low ring of light dust races out with the wave, then thickens to several blocks and drifts off with the wind.
 Grass holds most of the soil: only where the wave tears the turf does a small part of the soil between the tufts go up, so a meadow is
-left with a light beige haze you can see through. Stone, brick, planks and water give none. A leafy canopy is permeable: the ground
+left with a light beige haze you can see through. From paving, roofs, stone, brick and planks the wave takes only the thin dust that has
+settled there, so in a town a low, light edge of dust runs along the street and over the roofs. Water gives none. A leafy canopy is permeable: the ground
 beneath it supplies the dust. The wave lifts dust only under open sky, so none rises inside a closed house.
 
 Of the dust the crater gives, a small part rises with the hot gas and the thrown soil, and most runs out of the crater along the ground

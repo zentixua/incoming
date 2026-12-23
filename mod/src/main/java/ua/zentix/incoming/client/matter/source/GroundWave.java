@@ -49,6 +49,11 @@ public final class GroundWave {
         double ball = Burst.BALL_R * Math.cbrt(tnt);
         ChemicalFront front = ChemicalFront.cached(tnt, hob <= ball);
         return build(hob, kt, Math.max(inner, INNER), outer, (g, r) -> {
+            if (g.hard()) {
+                // the wind that lifts loose soil takes what lies there, and no more
+                DustModel.Column c = DustModel.chemical(r, hob, kt, ball, DustModel.Surface.FIELD);
+                return new Node(Math.min(SHORT * c.mass(), Ground.SETTLED), c);
+            }
             if (g.surface == null) return null;
             DustModel.Column c = DustModel.chemical(r, hob, kt, ball, g.surface);
             if (g != Ground.TURF) return new Node(SHORT * c.mass(), c);
