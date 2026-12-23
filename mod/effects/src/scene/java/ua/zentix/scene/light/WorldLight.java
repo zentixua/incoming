@@ -45,6 +45,11 @@ public final class WorldLight {
         return sky ? (1 - .55f * level.getRainLevel(partial)) * (1 - .35f * level.getThunderLevel(partial)) : 0;
     }
 
+    /** World skylight 0.12..1: day 1, night 0.17, night thunderstorm 0.12. */
+    public static float ambient(ClientLevel level, float partial) {
+        return Mth.clamp(level.getSkyDarken(partial) * 1.1f - .05f, .12f, 1);
+    }
+
     private static @Nullable Near near(ClientLevel level, Vec3 eye, float day) {
         int[] low = new int[3]; int texture = OpenAir.around(level, eye, low);
         return texture == 0 ? null : new Near(texture, low[0], low[1], low[2], OpenAir.SIZE_XZ, OpenAir.SIZE_Y, day, OpenAir.lamps());

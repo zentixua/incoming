@@ -28,6 +28,7 @@ import ua.zentix.base.api.Wind;
 import ua.zentix.fire.inside.Seen;
 import ua.zentix.fire.law.Looks;
 import ua.zentix.matter.GlKeep;
+import ua.zentix.scene.view.OwnLight;
 
 /** The flames of all fires in sight: burning blocks that stand together share a box of flowing gas ({@link Flow}), finer near the eye. */
 final class Flames {
@@ -163,14 +164,8 @@ final class Flames {
         // the far ones first: a near flame is thin and lets them through
         seen.sort(Comparator.comparingDouble((Blaze b) -> -b.distance(eye)));
         var main = Minecraft.getInstance().getMainRenderTarget();
-        if (behind == null || behind.width != main.width || behind.height != main.height || behind.isStencilEnabled() != main.isStencilEnabled()) {
-            if (behind != null) behind.destroyBuffers();
-            behind = new TextureTarget(main.width, main.height, true, Minecraft.ON_OSX);
-            // depth is copied only between the same formats
-            if (main.isStencilEnabled()) behind.enableStencil();
-        }
-        behind.copyDepthFrom(main);
-        main.bindWrite(true);
+        behind = OwnLight.depthOf(behind, main);
+        OwnLight.begin(main, behind.getDepthTextureId());
         Matrix4f m = new Matrix4f(e.getProjectionMatrix()).mul(e.getModelViewMatrix());
         RenderSystem.enableBlend();
         GlStateManager._blendFuncSeparate(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ZERO, GL11.GL_ONE);
@@ -184,9 +179,11 @@ final class Flames {
             int[] part = part(b.flow.part().move(eye.reverse()), m, main.width, main.height);
             if (part[2] <= 0 || part[3] <= 0) continue;
             RenderSystem.enableScissor(part[0], part[1], part[2], part[3]);
+            OwnLight.next();
             b.flow.draw(m, eye.x, eye.y, eye.z, behind.getDepthTextureId(), time, owed);
         }
         RenderSystem.disableScissor();
+        OwnLight.end(main);
         RenderSystem.depthFunc(GL11.GL_LEQUAL);
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableBlend();

@@ -17,11 +17,13 @@ import ua.zentix.matter.Matter;
 import ua.zentix.matter.MatterSettings;
 import ua.zentix.matter.MatterView;
 import ua.zentix.matter.Surroundings;
+import ua.zentix.scene.light.Sight;
 import ua.zentix.scene.light.WorldLight;
 import ua.zentix.scene.view.FxViews;
 import ua.zentix.scene.view.LateWeather;
 import ua.zentix.scene.view.LodDepth;
 import ua.zentix.scene.view.OpenAir;
+import ua.zentix.scene.view.OwnLight;
 import ua.zentix.scene.view.SceneDepth;
 import ua.zentix.scene.view.SeeThrough;
 
@@ -146,7 +148,7 @@ final class PlainScene implements Surroundings, Scene.Host {
         SceneDepth.bindLayer();
         try {
             matter.draw(view, new Matter.Frame(mc.level, e.getCamera().getPosition(), partial, new Matrix4f(e.getProjectionMatrix()).mul(e.getModelViewMatrix()),
-                    width, height, own, 1, distance, SceneDepth.see() ? SceneDepth.glass() : 0, 0, new float[32], thick));
+                    width, height, own, Sight.exposure(WorldLight.ambient(mc.level, partial), 0), distance, SceneDepth.see() ? SceneDepth.glass() : 0, 0, new float[32], OwnLight.take(), thick));
         } finally {
             SceneDepth.unbindLayer();
             // the pass leaves depth writes off, and the game clears the depth for the hand next
