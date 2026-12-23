@@ -148,19 +148,23 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   tree crowns included, since rain runs down through the leaves; under a roof it stays dry and can. The flash leaves its fire only on what burns: sand, stone,
   earth, metal and rails never burn, and no flames from it are left standing on them. So a Shahed in a town leaves a
   few fires on dry plants near the impact, not a burning circle.
-- **Fuel in the crater**: the last quarter of the fuel stays in the crater and burns there as ordinary Minecraft fire on
-  real blocks: about 5 blocks for the Shahed for about 2.5 minutes, about 9 blocks for the missile for about a quarter of
+- **Fuel in the crater**: the last quarter of the fuel stays in the crater and burns there:
+  about 5 blocks for the Shahed for about 2.5 minutes, about 9 blocks for the missile for about a quarter of
   an hour. The fuel falls to the first solid surface under the impact (the bottom of the crater, the floor under a
   broken roof). The initial spill favors lower surfaces and can splash onto an adjacent one-block step; it does not
   pass through walls. Fuel drains down over edges and does not burn on water. On bare earth
-  or stone the flames stand on top of the block, as on netherrack. The fuel keeps them alight for its whole life, rain
+  or stone the flames stand on top of the block. The fuel keeps them alight for its whole life, rain
   included; a block placed on it or water poured over it puts that part out. If the block under the fuel burns or
   breaks away, the fuel drips down to the next surface, so fuel fire never hangs in the air. Planks, logs and anything
-  else that burns catch fire from it by the game's own rules. Near the end the flames go out from the edge inward, and
+  else that burns catch fire from it. Near the end the flames go out from the edge inward, and
   when the fuel is gone they die, unless something flammable beside them is still burning.
+- **A fire that a strike lit** starts small and grows: it climbs, passes to what stands beside it, and jumps to the next house
+  only close by or downwind. A wooden house burns whole in minutes; leaves, wool and thin boards are gone, logs stay as a
+  charred frame. Rooms fill with smoke from the ceiling down: it chokes whoever stands in it, so crouch below it and get out.
+  Water puts the fire out, best while it is small. Fire that a strike did not light (lightning, lava, flint and steel) stays
+  the game's own, unless you install the separate fires mod.
 - The Grad and the Lancet carry no fuel. A part soaked in fuel burns in flight and on the ground until that fuel is gone (a
-  Shahed's engine about a minute) and starts a fire only where it lands on or beside something that burns. Fire
-  then spreads by the game's own rules. With "Blasts start fires" off, neither the flash nor the fuel leaves fire.
+  Shahed's engine about a minute) and starts a fire only where it lands on or beside something that burns. With "Blasts start fires" off, neither the flash nor the fuel leaves fire.
   There are no scripted secondary explosions.
 - **People and mobs** are hurt by the same wave as in a nuclear strike: pressure on the lungs, being thrown into a
   wall, glass from a window. Close to a Shahed the wave kills; at 30 m in the open it does nothing, but fragments still
@@ -420,7 +424,7 @@ over hills (Taylor and Lee 1984); the numbers are estimates. A projectile in fli
 
 - **Shahed**: a short flash, then a ball of burning petrol about 16 blocks across that burns for about 1.3 seconds and
   glows for about another second as it cools. About a quarter of the petrol stays in the crater, soaked into the soil, and
-  burns for about 2.5 minutes as ordinary fire on about five blocks of the crater floor; at night it lights the ground
+  burns for about 2.5 minutes on about five blocks of the crater floor; at night it lights the ground
   around with an orange glow. Far away, where the fire blocks fade out, the fire is a glowing spot of the same colour
   and brightness, with a glare at night. Its black smoke rises from the fire the whole time and leans downwind. The smoke of the ball, with the dust
   torn up under it, rises well over a hundred blocks as a grey-brown cloud on a column of dust from the ground.
@@ -533,10 +537,8 @@ nearby blocks stay visible and farther ones fade by the cloud's density.
 Fuel left in a crater keeps burning, and so does the oil of a substation the strike knocked out. Black smoke rises over them for as
 long as they burn, leans downwind and stretches out with it; a bigger fire sends it higher, and the smoke of fires side by side joins.
 On a calm night it stays low and drifts flat. At night the flames light the smoke from below. When the fire goes out, the last of the
-smoke drifts away. Blocks the blast sets on fire burn as
-ordinary Minecraft fire and look like any other fire in your game: vanilla, or the way a fire mod you have installed
-draws it. Incoming draws no smoke over fire on blocks, whatever started it; a nuclear detonation's burning city is part
-of the detonation and has its own firestorm.
+smoke drifts away. Blocks the blast sets on fire burn with the same flames and smoke
+([how such a fire spreads](#what-a-blast-does)). Fire of any other origin looks as it does in your game without Incoming.
 
 In a big raid each blast is heard as its share of the din: the nearest one sounds about as loud as it would alone, a
 nearer hit stands out over farther ones, and the far ones lie under it while it can still be heard, then come back up

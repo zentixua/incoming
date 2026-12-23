@@ -13,6 +13,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import ua.zentix.incoming.client.fx.layer.HeatPass;
 import ua.zentix.incoming.client.fx.layer.NukePass;
 import ua.zentix.incoming.client.map.TerrainTiles;
 import ua.zentix.incoming.client.fx.smoke.FirePlume;
@@ -118,7 +119,7 @@ public final class FireStorms {
     }
 
     /** Fires across a storm that light the smoke, by their own flames; the engine takes a few dozen lights in all. */
-    private static final int LAMPS = 4;
+    static final int LAMPS = 4;
     private static final double[] FLAME = new double[4];
 
     /** The storms' fires as lights among the matter: from below they light their own smoke and the cloud over it. */
@@ -127,15 +128,29 @@ public final class FireStorms {
         for (ClientNuclear.Active a : ClientNuclear.detonations()) {
             FireStorm s = a.storm; double gate = s.gate(), t = a.ticks(0) / 20; if (s.cells() == 0 || gate < .01) continue;
             s.refresh(a.ticks(0)); if (s.version() == 0) continue;
-            shine(a.d, s.map(), s.side(), s.cell(), s.whirls(), gate, t, to);
+            shine(a.d, s.fires(), s.whirls(), gate, t, to);
         }
     }
 
+    /**
+     * Light of the storms' fires at the eye (a white wall there, noon 1; {@link HeatPass.Frame#eye}): by it the frame adapts to a burning city as to any other fire,
+     * or at night its glow would be as bright as to an eye that sees only the stars. {@code air}: extinction of the air, 1/block.
+     */
+    public static double eye(Vec3 eye, double air) {
+        AT_EYE[0] = 0;
+        lamps((x, y, z, r, red, green, blue) -> {
+            double d2 = eye.distanceToSqr(x, y, z); AT_EYE[0] += (.2126 * red + .7152 * green + .0722 * blue) * r * r / Math.max(d2, r * r) * Math.exp(-air * Math.sqrt(d2));
+        });
+        return AT_EYE[0];
+    }
+
+    private static final double[] AT_EYE = new double[1];
+
     /** As much light as flames over the burning ground give: seen from afar, a ball of that area is as bright. */
-    static void shine(Detonation d, float[] map, int side, double cell, List<FireStorm.Whirl> whirls, double gate, double t, Surroundings.Lamps to) {
+    static void shine(Detonation d, List<NuclearHaze.Fire> fires, List<FireStorm.Whirl> whirls, double gate, double t, Surroundings.Lamps to) {
         FirePlume.flameLight(FLAME);
-        for (NuclearHaze.Fire f : NuclearHaze.gather(map, FireStorm.CHANNELS, side, cell, gate, LAMPS))
-            to.at(d.burst().x + f.x(), d.groundY() + .5 * NuclearHaze.FLAMES, d.burst().z + f.z(), Math.sqrt(f.burning() / Math.PI), FLAME[0], FLAME[1], FLAME[2]);
+        for (NuclearHaze.Fire f : fires)
+            to.at(d.burst().x + f.x(), d.groundY() + .5 * NuclearHaze.FLAMES, d.burst().z + f.z(), Math.sqrt(gate * f.burning() / Math.PI), FLAME[0], FLAME[1], FLAME[2]);
         for (FireStorm.Whirl w : whirls) {
             double strong = gate * w.strength(t) * w.fire(t), r = w.radius() * strong;
             if (strong > .05) to.at(w.baseX(t), d.groundY() + r, w.baseZ(t), r, FLAME[0], FLAME[1], FLAME[2]);

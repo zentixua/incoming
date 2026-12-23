@@ -164,10 +164,7 @@ The cap stands kilometres above the haze, so it keeps the sun longer than the gr
 cloud turns golden, then red, and the edge of the earth's shadow climbs the stem and the cap; a large cap stays lit for a
 while after sunset on the ground.
 
-Up to four mushroom clouds are drawn at a time: the four that fill the most of your view, wherever they stand on the
-map. Clouds beside you or behind you never take the place of one in front of you. With more than four in view, the
-ones covering the least of the screen are not drawn; a cloud already drawn keeps its place against a slightly larger one,
-and by day a free place goes to a cloud whose shadow alone falls into view.
+Several bursts share one air: their clouds lean with the same wind, meet and merge.
 
 A ground burst leaves a crater and radioactive fallout downwind. Over water the same wave tears up white spray instead of
 dust. The dust rises where the wave passes, and only from ground under the open sky: none is torn up inside a closed
@@ -179,8 +176,8 @@ For the first seconds a thin white condensation shell stands over the wave: the 
 point (Minecraft air is humid enough for it in clear weather and in rain).
 The dust has the colour of the ground it comes from. As the town burns, the smoke of its fires joins it and drifts away
 downwind.
-With **Effects quality** set to OFF, the dust wave and the smoke haze over the burning town are not drawn. Spray drops near you and dust from breaking buildings remain.
-Both need a graphics card with OpenGL 4.3: without it (macOS has none) they are not drawn at any setting, nor is the dust of breaking buildings.
+With **Effects quality** set to OFF, the mushroom cloud, the dust wave and the smoke over the burning town are not drawn. Spray drops near you and dust from breaking buildings remain.
+All of them need a graphics card with OpenGL 4.3: without it (macOS has none) they are not drawn at any setting, nor is the dust of breaking buildings.
 Burns, radiation and falling debris can still hurt you after the flash, so stay under cover and watch your dose.
 
 ![A dust wave approaches beneath the mushroom cloud at dusk](../media/blast-wave-dusk-hq.jpg)

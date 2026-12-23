@@ -6,6 +6,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.far.GroundChanges;
+import ua.zentix.incoming.client.matter.source.NuclearHaze;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.Blowout;
 import ua.zentix.incoming.nuclear.model.FireStormLaw;
@@ -611,6 +612,15 @@ public final class FireStorm {
 
     float[] map() {
         return map;
+    }
+
+    private List<NuclearHaze.Fire> fires = List.of();
+    private int firesOf = -1;
+
+    /** The map's fires side by side as few, at full trust: they light the smoke and the eye. */
+    List<NuclearHaze.Fire> fires() {
+        if (firesOf != version()) { fires = NuclearHaze.gather(map(), CHANNELS, side(), cell(), 1, FireStorms.LAMPS); firesOf = version(); }
+        return fires;
     }
 
     int version() {

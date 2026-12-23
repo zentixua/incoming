@@ -69,9 +69,19 @@ final class LabMushroom {
             List<Release> now = new ArrayList<>(); for (Emitter o : s.give(from + e.time(), dt, 7 + n)) { Release l = Release.of(o, x, base, 0, 0, dt); if (l != null) now.add(l); }
             e.step(dt, now); if (++n % 20 == 0) lab.log("storm");
         }
-        lab.lamps = new ArrayList<>(); s.shine(from + end, (a, b, c, r, red, green, blue) -> lab.lamps.add(new MatterPicture.Ball((float) a, (float) b, (float) c, (float) r, (float) red, (float) green, (float) blue)));
-        System.out.println("lamps " + lab.lamps); lab.frames = 8;
-        for (String l : set.getOrDefault("lights", "noon,dark").split(",")) { lab.light = MatterLab.Light.of(l); lab.shoot(x, base + 30, -far, x, base + 60, 0, 60); lab.shoot(x + 60, base + 3, -.4f * far, x, base + 40, 0, 70); }
+        List<MatterPicture.Ball> fires = new ArrayList<>(); s.shine(from + end, (a, b, c, r, red, green, blue) -> fires.add(new MatterPicture.Ball((float) a, (float) b, (float) c, (float) r, (float) red, (float) green, (float) blue)));
+        lab.frames = 8;
+        for (String l : set.getOrDefault("lights", "noon,dark").split(",")) {
+            lab.light = MatterLab.Light.of(l); boolean dark = l.equals("dark");
+            for (int near = 0; near < 2; near++) {
+                float ex = near > 0 ? x + 60 : x, ey = base + (near > 0 ? 3 : 30), ez = near > 0 ? -.4f * far : -far;
+                // the eye adapts to the fires as in the game (Sight.exposure)
+                double at = 0; for (MatterPicture.Ball f : fires) { double d2 = (f.x() - ex) * (f.x() - ex) + (f.y() - ey) * (f.y() - ey) + (f.z() - ez) * (f.z() - ez); at += (.2126 * f.r() + .7152 * f.g()) * f.radius() * f.radius() / Math.max(d2, f.radius() * f.radius()); }
+                float shown = (float) (1 / ((dark ? 1 / 1200. : 1) + at)); System.out.printf(Locale.ROOT, "storm eye %.4f exposure %.1f%n", at, shown);
+                lab.lamps = fires.stream().map(f -> new MatterPicture.Ball(f.x(), f.y(), f.z(), f.radius(), f.r() * shown, f.g() * shown, f.b() * shown)).toList(); lab.relight = true;
+                if (near > 0) lab.shoot(ex, ey, ez, x, base + 40, 0, 70); else lab.shoot(ex, ey, ez, x, base + 60, 0, 60);
+            }
+        }
         lab.save("storm", 2);
     }
 

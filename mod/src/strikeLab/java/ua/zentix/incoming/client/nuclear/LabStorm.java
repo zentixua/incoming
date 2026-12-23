@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.nuclear;
 
+import ua.zentix.incoming.client.matter.source.NuclearHaze;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.matter.Surroundings;
 import ua.zentix.matter.source.Emitter;
@@ -19,5 +20,5 @@ public final class LabStorm {
 
     public List<Emitter> give(double t, double seconds, long seed) { FireStorm.fill(grid, t * 20, null, map); return FireStorms.give(d, map, grid.side(), grid.cell(), grid.whirls(), 1, t, seconds, seed); }
 
-    public void shine(double t, Surroundings.Lamps to) { FireStorms.shine(d, map, grid.side(), grid.cell(), grid.whirls(), 1, t, to); }
+    public void shine(double t, Surroundings.Lamps to) { FireStorms.shine(d, NuclearHaze.gather(map, FireStorm.CHANNELS, grid.side(), grid.cell(), 1, FireStorms.LAMPS), grid.whirls(), 1, t, to); }
 }
