@@ -76,8 +76,8 @@ bool coarser(int b, vec3 c, out vec4 l, out vec3 g) {
     l /= sum; g /= sum; return true;
 }
 // Light of the world's lamps at p. The game says how much is left after the way through the air, a level a block, and where it grows; what
-// the matter on that way takes is the engine's. Its hue is the game's on a wall, its strength half that, as it comes from one side
-// (est.), and as little adapted to the dark as the game's walls are. The box moves with the eye by 16 blocks: the light ends inside what it holds
+// the matter on that way takes is the engine's. Bright as the game's own table for a wall there (LightTexture, brightness
+// at its default half), and half of it, as it comes from one side (est.); as little adapted to the dark as the game's walls are. The box moves with the eye by 16 blocks: the light ends inside what it holds
 // wherever it stands, or its edge would cut a lamp's glow and move with every step of the player.
 float level(ivec3 q, ivec3 z) { READ(1); return any(lessThan(q, ivec3(0))) || any(greaterThanEqual(q, z)) ? 0. : texelFetch(OPEN, (q + ivec3(OPENWRAP)) % z, 0).g; }
 vec3 lamps(vec3 p, int L) {
@@ -86,7 +86,8 @@ vec3 lamps(vec3 p, int L) {
     ivec3 q = ivec3(floor(p - OPENAT.xyz)); float v = level(q, z); if (v <= 0.) return vec3(0);
     vec3 d = vec3(0); for (int a = 0; a < 3; a++) { ivec3 o = ivec3(0); o[a] = 1; float hi = level(q + o, z), lo = level(q - o, z); d[a] = max(hi - v, 0.) - max(lo - v, 0.); }
     float n = length(d), f = v / (4. - 3. * v), way = n > 0. ? depth(p, d / n, L, 4, 3, max((1. - v) * 15., .5)) : 0.;
-    return pow(vec3(f, f * ((f * .6 + .4) * .6 + .4), f * (f * f * .6 + .4)), vec3(2.2)) * .5 * near * exp(-.42 * way);
+    f *= 1.5; vec3 w = min(vec3(f, f * ((f * .6 + .4) * .6 + .4), f * (f * f * .6 + .4)), 1.), dark = 1. - w; dark *= dark;
+    return pow(mix(w, 1. - dark * dark, .5), vec3(2.2)) * .5 * near * exp(-.42 * way);
 }
 const float FIRELIT = .25;                  // presentation: fire light above it is held back (1: .35, 10: .63), share of white
 void main() {

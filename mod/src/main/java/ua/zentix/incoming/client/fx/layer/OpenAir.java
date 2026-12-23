@@ -184,6 +184,7 @@ public final class OpenAir {
             STORED[slot] = key;
         }
         // sections still waiting hold another place's light (the window moved) or nothing yet: outdoor air until read
+        blank = false;
         for (int k = 0; k < SECTIONS; k++) {
             long key = KEYS[k];
             int sx = SectionPos.x(key), sy = SectionPos.y(key), sz = SectionPos.z(key), slot = slot(sx, sy, sz);
@@ -265,18 +266,23 @@ public final class OpenAir {
         return n;
     }
 
+    /** {@link #VOXELS} hold a waiting section's outdoor air. */
+    private static boolean blank;
+
     /** Section (sx, sy, sz) into window slot {@code slot}: from the light engine, or outdoor air while it waits ({@code placeholder}). */
     private static void load(ClientLevel level, LayerLightEventListener sky, LayerLightEventListener block, int sx, int sy, int sz, int slot,
                              boolean placeholder) {
         SKY_SEEN[slot] = null;
         LAMPS_SEEN[slot] = null;
         if (placeholder) {
-            for (int k = 0; k < 4096; k++) {
+            // a fresh window waits with all its sections in one frame: the same voxels for each
+            for (int k = 0; k < 4096 && !blank; k++) {
                 VOXELS[TEXEL * k] = (byte) 255;
                 VOXELS[TEXEL * k + 1] = 0;
                 VOXELS[TEXEL * k + 2] = (byte) 255;
                 VOXELS[TEXEL * k + 3] = 0;
             }
+            blank = true;
         } else {
             fill(level, sky, block, sx, sy, sz);
             SectionPos at = SectionPos.of(sx, sy, sz);
@@ -289,7 +295,7 @@ public final class OpenAir {
             for (int y = 0; y < 16; y++) {
                 int from = TEXEL * ((z * 16 + y) * 16);
                 System.arraycopy(VOXELS, from, mirror, TEXEL * (((tz + z) * SIZE_Y + ty + y) * SIZE_XZ + tx), TEXEL * 16);
-                for (int b = 1; b < TEXEL * 16; b += TEXEL) if (VOXELS[from + b] != 0) lamps++;
+                if (!placeholder) for (int b = 1; b < TEXEL * 16; b += TEXEL) if (VOXELS[from + b] != 0) lamps++;
             }
         }
         lit += lamps - LIT[slot];
