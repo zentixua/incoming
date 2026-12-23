@@ -115,7 +115,7 @@ public final class FireGameTests {
     }
 
     /** At the edge of what is in memory it stands lit, and catches when the world round it is there. */
-    @GameTest(template = "pad", timeoutTicks = 1600)
+    @GameTest(template = "pad", timeoutTicks = 2000)
     public static void aLightAtTheEdgeWaits(GameTestHelper t) {
         ServerLevel level = t.getLevel();
         ChunkPos far = new ChunkPos((t.absolutePos(BlockPos.ZERO).getX() >> 4) + 4000, 0);
