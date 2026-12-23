@@ -47,7 +47,7 @@ public enum Ground {
     /** By ordinal: the kinds a wave of ours has rows for ({@link GroundWave}). */
     static final List<Dust> DUSTS = Arrays.stream(values()).map(g -> g.dust).toList();
     /** The kinds a charge's wave takes dust from, and how it lies there. */
-    static final Map<Dust, Scene.Lies> LIES = Arrays.stream(values()).filter(g -> g.lies() != null).collect(Collectors.toUnmodifiableMap(g -> g.dust, Ground::lies));
+    public static final Map<Dust, Scene.Lies> LIES = Arrays.stream(values()).filter(g -> g.lies() != null).collect(Collectors.toUnmodifiableMap(g -> g.dust, Ground::lies));
 
     Ground(Matter matter, CraterModel.Soil soil, @Nullable DustModel.Surface surface) {
         this.matter = matter;

@@ -27,7 +27,7 @@ public final class WaterBlast {
     static final double LOWER = .5;
     /** Water by the speed it leaves with, shares of the fastest: the top is a few thin jets, the foot a heavy dome (est.). */
     private static final double[] SPEEDS = {1, .7, .45}, SHARES = {.1, .3, .6}, THICK = {.3, .45, .65};
-    private static final int[] JETS = {4, 7, 9};
+    private static final int[] JETS = {4, 7, 9}, FEW = {3, 4, 5};
     /** Share of its rise in which a jet is all out of the water. */
     private static final double LEAVES = .3;
 
@@ -50,7 +50,7 @@ public final class WaterBlast {
      * @param deep  of the charge under it, m
      * @param water its depth, m
      * @param tall  of the column's height so much; 1: as in life
-     * @param few   one jet a speed, the same in sum: for what is far or one of many
+     * @param few   fewer and thicker jets, the same in sum: for what is far or one of many
      */
     public static MatterSource of(Shot c, double deep, double water, double tall, boolean few, long seed) {
         double kg = c.kg(), air = Water.vents(kg, deep);
@@ -70,7 +70,7 @@ public final class WaterBlast {
         // a puddle has no more than what lies in reach of the gas bubble
         double bubble = .5 * radius, mass = Math.min(LIFTS * tall * tall * kg / height, 1000 * Math.PI * bubble * bubble * Math.max(.2, water)), speed = Math.sqrt(2 * G * height);
         double mouth = Math.max(.5, .15 * radius);
-        for (int c = 0; c < SPEEDS.length; c++) for (int i = 0, jets = few ? 1 : JETS[c]; i < jets; i++) {
+        for (int c = 0; c < SPEEDS.length; c++) for (int i = 0, jets = few ? FEW[c] : JETS[c]; i < jets; i++) {
             // one jet upright, the others round it, each with its own reach
             boolean middle = i == 0;
             double v = speed * SPEEDS[c] * (middle ? 1 : .7 + .35 * Unevenness.hash((int) seed, i, 3, c));
@@ -78,7 +78,7 @@ public final class WaterBlast {
             double lean = .5 * Math.asin(Math.min(1, radius * G / (v * v)));
             double az = 2 * Math.PI * (i + Unevenness.hash((int) seed, i, 1, c)) / Math.max(1, jets - 1), tilt = middle ? .15 * lean : lean * (.4 + .6 * Unevenness.hash((int) seed, i, 2, c));
             double x = Math.cos(az) * Math.sin(tilt), y = Math.cos(tilt), z = Math.sin(az) * Math.sin(tilt);
-            double s = LEAVES * v / G, foot = middle ? 0 : mouth, thick = Math.max(.35, mouth * THICK[c]), way = v * s, end = thick + .05 * way;
+            double s = LEAVES * v / G, foot = middle ? 0 : mouth, thick = Math.max(.35, mouth * THICK[c]) * Math.sqrt((double) JETS[c] / jets), way = v * s, end = thick + .05 * way;
             // the engine's air has no weight of the drops in it: it gets their speed over all the room they fill, then falls as they do
             double push = v * Math.PI * way * (thick * thick + thick * end + end * end) / 3;
             Amounts a = Amounts.grains(mass * SHARES[c] / jets * 3 / (2000 * DROP)).plus(Amounts.push(push * x, push * y, push * z));
