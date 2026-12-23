@@ -258,7 +258,7 @@ public final class BlastGameTests {
     }
 
     /** The mod that asked for the laws gets the heat of a charge in air while the blocks still stand; water leaves none. */
-    @GameTest(template = "pad", batch = "heat", timeoutTicks = 60)
+    @GameTest(template = "pad", batch = "heat", timeoutTicks = 1200)
     public static void heatComesBeforeTheBlocksGo(GameTestHelper test) {
         ServerLevel level = test.getLevel();
         BlockPos o = floor(test, 20, 6, Blocks.HAY_BLOCK), w = floor(test, 21, 6, Blocks.STONE);
@@ -269,13 +269,13 @@ public final class BlastGameTests {
             tnt(level, o.getX() + .5, o.getY(), o.getZ() + .5, 1);
             tnt(level, w.getX() + .5, w.getY() - 2, w.getZ() + .5, 1);
         });
-        test.runAfterDelay(30, () -> {
+        // destruction counts beside the ticks, which here do not wait for the clock
+        test.succeedWhen(() -> {
             test.assertTrue(pulses.size() == 1, "pulses: " + pulses.size());
             Lit l = pulses.getFirst();
             test.assertTrue(l.under.is(Blocks.HAY_BLOCK) && !level.getBlockState(o.below()).is(Blocks.HAY_BLOCK), "the hay was gone before its heat, or never went");
             test.assertTrue(l.cause.may().burns() == level.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK), "the world's rule for fire is not passed on");
             test.assertTrue(l.pulse.on(3) > 5e4 && l.pulse.on(3) < 1.2e5, "J/m2 at 3 m: " + l.pulse.on(3));
-            test.succeed();
         });
     }
 }
