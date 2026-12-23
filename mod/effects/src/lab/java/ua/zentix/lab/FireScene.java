@@ -76,9 +76,15 @@ final class FireScene implements LabScene {
         Cause cause = cause();
         for (int x = 1; x < 3; x++) Fires.light(level, at.offset(x, 0, WIDE - 2), cause);
         Field.of(level).hurry(Integer.getInteger("zentix.lab.hurry", 0));
+        pace(level, 0);
+    }
+
+    /** {@code LAB_PACE}: the fire so many times as fast, after some seconds. */
+    static void pace(ServerLevel level, int after) {
         int pace = Integer.getInteger("zentix.lab.pace", 1);
+        long from = level.getGameTime() + after * 20L;
         if (pace > 1) NeoForge.EVENT_BUS.addListener((ServerTickEvent.Pre e) -> {
-            if (level.getGameTime() % 10 == 0) Field.of(level).hurry((pace - 1) * .5);
+            if (level.getGameTime() >= from && level.getGameTime() % 10 == 0) Field.of(level).hurry((pace - 1) * .5);
         });
     }
 

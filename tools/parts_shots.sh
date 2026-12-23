@@ -4,7 +4,7 @@
 # A scene that checks itself (lamps) prints "LAB … PASS" or fails the script.
 # LAB_DAY: time of day, ticks (default 10200). Clips: tools/lab_film.sh. Without a display: Xvfb and the CPU (Mesa), slow (a second a
 # tick with much smoke) but the same scene: the game waits for its pictures. INCOMING_MATTER_BRICKS (default 192 there): finer smoke for more time.
-# LAB_SOUND=1: also what is heard, run/client/audio.wav; the smoke is then coarse and the window small, nearer to the real pace on a CPU.
+# LAB_SOUND=1: no pictures but what is heard, up to the last second: run/client/audio.wav, at the real pace also on a CPU.
 set -euo pipefail
 cd "$(dirname "$0")/../mod"
 export LAB_SCENE=$1 LAB_SHOTS=${2:-1,4}
@@ -14,7 +14,7 @@ sed -i "s/^soundCategory_master:.*/soundCategory_master:${LAB_SOUND:-0}.0/" "$ru
 size=${LAB_SIZE:-1280x720}
 if [ -n "${LAB_SOUND:-}" ]; then
   printf '[general]\ndrivers = wave\nfrequency = 48000\n[wave]\nfile = %s/audio.wav\n' "$PWD/$run" > "$run/alsoft.conf"
-  export ALSOFT_CONF=$PWD/$run/alsoft.conf INCOMING_MATTER_BRICKS=16 LAB_SIZE=320x180; size=$LAB_SIZE
+  export ALSOFT_CONF=$PWD/$run/alsoft.conf
 fi
 log=$run/lab.log; start=(./gradlew --daemon runPartsClient --console=plain)
 if [ -z "${DISPLAY:-}" ]; then
@@ -22,6 +22,6 @@ if [ -z "${DISPLAY:-}" ]; then
   start=(xvfb-run -a -s "-screen 0 ${size}x24" "${start[@]}")
 fi
 "${start[@]}" > "$log" 2>&1 || true
-grep -a '^.*LAB shot' "$log"
+grep -a '^.*LAB shot' "$log" || true
 grep -aq 'LAB done' "$log" || { grep -aE 'ERROR|Exception|FAILURE' "$log" | head -n 10 >&2; echo "did not finish: mod/$log" >&2; exit 1; }
 ! grep -a 'LAB .*FAIL' "$log" >&2
