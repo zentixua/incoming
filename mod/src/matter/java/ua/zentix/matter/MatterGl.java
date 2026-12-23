@@ -45,7 +45,7 @@ final class MatterGl {
     static void free(int... textures) { for (int t : textures) if (TEXTURES.remove(t) != null) GL11C.glDeleteTextures(t); }
     static void freeBuffers(int... buffers) { for (int b : buffers) if (BUFFERS.remove(b) != null) GL15C.glDeleteBuffers(b); }
 
-    /** Volumes made ahead for {@link #volume}, by format and size: the driver takes in the memory of a whole engine for 10 to 20 ms. */
+    /** Volumes made ahead for {@link #volume}, and pictures for {@link #flat} (depth 0), by format and size: the driver takes in the memory of a whole engine for 10 to 20 ms. */
     private static final Map<List<Integer>, java.util.ArrayDeque<Integer>> SPARE = new HashMap<>();
 
     /** Makes one of the volumes {@code of} (format, x, y, z) ahead; false: all are there. */
@@ -53,7 +53,7 @@ final class MatterGl {
         Map<List<Integer>, Integer> met = new HashMap<>();
         for (int[] v : of) {
             List<Integer> k = List.of(v[0], v[1], v[2], v[3]); java.util.ArrayDeque<Integer> have = SPARE.computeIfAbsent(k, x -> new java.util.ArrayDeque<>());
-            if (met.merge(k, 1, Integer::sum) > have.size()) { have.add(empty(v[0], v[1], v[2], v[3])); return true; }
+            if (met.merge(k, 1, Integer::sum) > have.size()) { have.add(v[3] == 0 ? sheet(v[0], v[1], v[2]) : empty(v[0], v[1], v[2], v[3])); return true; }
         }
         return false;
     }
@@ -63,15 +63,22 @@ final class MatterGl {
 
     static void unstock() { for (var l : SPARE.values()) for (int t : l) free(t); SPARE.clear(); }
 
+    private static int sheet(int format, int w, int h) {
+        int t = texture(GL11C.glGenTextures(), format, (long) w * h); MatterCalls.first("picture"); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, t); GL42C.glTexStorage2D(GL11C.GL_TEXTURE_2D, 1, format, w, h); return t;
+    }
+
+    /** A picture, bound: one made ahead, else a new one. What is in it is anybody's. */
+    static int flat(int format, int w, int h) { java.util.ArrayDeque<Integer> made = SPARE.get(List.of(format, w, h, 0)); int t = made == null || made.isEmpty() ? sheet(format, w, h) : made.poll(); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, t); return t; }
+
     private static int empty(int format, int x, int y, int z) {
-        int t = texture(GL11C.glGenTextures(), format, (long) x * y * z); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, t);
+        int t = texture(GL11C.glGenTextures(), format, (long) x * y * z); MatterCalls.first("volume"); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, t);
         GL42C.glTexStorage3D(GL12C.GL_TEXTURE_3D, 1, format, x, y, z); wipe(t, format, x, y, z); return t;
     }
 
     /** Everything at once, what a constructor that failed half way left included. */
     static void freeAll() {
         freeMemory(); for (int p : PROGRAMS) GL20C.glDeleteProgram(p);
-        PROGRAMS.clear(); KEPT.clear(); FIRSTS.forget(); used = null;
+        PROGRAMS.clear(); KEPT.clear(); DRAWERS.clear(); FIRSTS.forget(); used = null;
     }
 
     /** The textures and buffers alone; the programs stay. */
@@ -136,7 +143,7 @@ final class MatterGl {
     static void run(int x, int y, int z) { if (x > 0 && y > 0 && z > 0 && (used == null || FIRSTS.may(used.key))) GL43C.glDispatchCompute(x, y, z); }
 
     /** The programs that are there and never ran. */
-    static List<String> strangers() { return KEPT.keySet().stream().filter(k -> !FIRSTS.met(k)).sorted().toList(); }
+    static List<String> strangers() { return java.util.stream.Stream.concat(KEPT.keySet().stream(), DRAWERS.keySet().stream()).filter(k -> !FIRSTS.met(k)).sorted().toList(); }
 
     /** Text of a shader of {@code assets/matter/shaders} with its {@code #include name} lines replaced by the files. */
     static String source(String file) {
@@ -151,7 +158,11 @@ final class MatterGl {
         }
     }
 
-    static int picture(String vertex, String fragment) {
+    /** Programs that draw, by name; as the others compiled once a session, and rehearsed. */
+    private static final Map<String, Integer> DRAWERS = new HashMap<>();
+    static int drawer(String name) { return DRAWERS.getOrDefault(name, 0); }
+
+    static int picture(String name, String vertex, String fragment) {
         int id = GL20C.glCreateProgram(); PROGRAMS.add(id); String[] files = {vertex, fragment}; int[] kinds = {GL20C.GL_VERTEX_SHADER, GL20C.GL_FRAGMENT_SHADER};
         for (int i = 0; i < 2; i++) {
             int s = GL20C.glCreateShader(kinds[i]); GL20C.glShaderSource(s, source(files[i])); GL20C.glCompileShader(s);
@@ -160,7 +171,7 @@ final class MatterGl {
         }
         GL20C.glLinkProgram(id);
         if (GL20C.glGetProgrami(id, GL20C.GL_LINK_STATUS) == 0) throw new IllegalStateException("matter/" + vertex + ": " + GL20C.glGetProgramInfoLog(id));
-        return id;
+        DRAWERS.put(name, id); return id;
     }
 
     static int volume(int format, int x, int y, int z, boolean linear) {
@@ -214,7 +225,7 @@ final class MatterGl {
      * and a count left there by someone else kept the card busy for seconds until the driver stopped it (Xid 109).
      */
     static void buffer(int b, int target, long bytes, int usage) {
-        GL15C.glBindBuffer(target, b); GL15C.glBufferData(target, bytes, usage); BUFFERS.put(b, bytes);
+        MatterCalls.first("buffer"); GL15C.glBindBuffer(target, b); GL15C.glBufferData(target, bytes, usage); BUFFERS.put(b, bytes);
         GL43C.glClearBufferData(target, GL30C.GL_R32UI, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (java.nio.ByteBuffer) null);
     }
 

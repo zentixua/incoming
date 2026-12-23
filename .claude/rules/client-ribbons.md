@@ -20,6 +20,9 @@ paths:
 `far/SmokeRibbons`: the frame's ribbon pieces (flight trails, thin smoke) and the veil around the eye. A trail is thinner than a cell
 of the matter engine; all other smoke is the engine's (`matter.md`). Thin sources: `client-smoke.md`; trails: `client-plume.md`.
 
+A node's shape comes from one call for the whole end (`RibbonNoise.end`), its light from `StripJoint`, which keeps the last end's:
+the next piece of the run starts there. Both are exact, without a tolerance (`StripLightTest`).
+
 ## Planning off the client thread
 - `SmokeRibbons.flush` plans with a `Planner`: one daemon thread "Incoming Smoke", started by its first plan, drained
   and stopped by `SmokeRibbons.reset` on world exit and replay seek; `-Dincoming.smoke.inline=true` plans inline.
