@@ -111,7 +111,7 @@ Falling pieces, a craft, a door: solids that are no blocks of the grid. Who uses
 - **Hand-over.** A body at block places shuts what those blocks shut. It stays where it stopped until the blocks changed by then are read, 1 s at most.
 - **Light** reads the same openness, so a body shades smoke as blocks do; the shadow on the ground is the world's own matter.
 - **Price.** 64 bodies a step, those that look largest to the eye first. Only bricks a body touches are drawn (`solid.csh`), and only while there are some do the programs with `SOLID` run; without bodies the matter is equal to the byte and
-  nothing is held on the card. With them: a volume of 4 bytes a cell, two passes more. In the lab 64 pieces in one cloud touch 159 of 250 bricks and make a step some 40 % longer, 8 pieces 15 % (the CPU renderer; no card has been asked). The thread lists them in 1-3 ms a step; what the first
+  nothing is held on the card. With them: a volume of 4 bytes a cell, two passes more. In the lab 64 pieces in one cloud touch 159 of 250 bricks and make a step 30-40 % longer, 8 pieces about 15 % (the CPU renderer; no card has been asked). The thread lists them in 1-3 ms a step; what the first
   listing costs is spent at world entry (`Bodies.warm`).
 
 What holds, by `run.sh bodies` (`docs/design/matter/bodies-slab.png`, `bodies-fog.png`: a cut through the smoke, above without the body, below with it; `.jpg`: the picture):
@@ -239,10 +239,9 @@ the responsibility (a fault is looked for on one side), keeps the code clean, an
   engine is general. The same strike before and after the split gives the same matter.
 - **What a jar of its own still needs.**
   - packing: its own `mods.toml`, a logo and a build of the source set as a jar, or as a jar in ours (`jarJar`), so that two mods share one engine;
-  - its own mixin for changed blocks (`ClientBlockChangeMixin` calls `ClientGas.blockChanged`), and one reader of blocks for several users: `ClientGas` and
-    its `Land` are one a client, so is `Matter`;
+  - one reader of blocks and one `Matter` for several users: `ClientGas`, its `Land` and `Matter` are one a client; a second `Matter` is refused;
   - a default for who brings no light or pass of their own: `Surroundings.sky` from vanilla's sky, the light at the near blocks (ours: `OpenAir`), a hook after
     the level with a copy of the depth as distances (ours: `SceneDepth`), and the reading of the picture by others' shaders (ours: `matter_front.glsl`);
-  - its own names where ours remain: system properties `incoming.matter.*`, the block tags, the lines for the player when it turns itself off;
+  - its own lines for the player when it turns itself off (ours: `OurSurroundings`);
   - one frame of several users: events of two mods in one `Matter`, not two engines on the card.
 - **Not now.** Publishing, a jar of its own, a promise that the API stays, data packs, guides for other authors.

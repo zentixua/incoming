@@ -24,10 +24,8 @@ import java.util.OptionalInt;
 
 /** Our ground for the matter engine: distant terrain ({@link TerrainTiles}), our heights and our kinds of ground. */
 public class OurLand implements Land {
-    /** Gas passes whatever the collision: leaves, fences, bars, carpets, scaffolding. */
-    private static final TagKey<Block> PASSES = TagKey.create(Registries.BLOCK, Incoming.id("gas_passes"));
-    /** Gas is held on every side whatever the collision: powder snow, and what a pack adds. */
-    private static final TagKey<Block> HOLDS = TagKey.create(Registries.BLOCK, Incoming.id("gas_holds"));
+    /** The tags' names before the engine had its own ({@link Land#PASSES}, {@link Land#HOLDS}): packs may still add to them. */
+    private static final TagKey<Block> OLD_PASSES = TagKey.create(Registries.BLOCK, Incoming.id("gas_passes")), OLD_HOLDS = TagKey.create(Registries.BLOCK, Incoming.id("gas_holds"));
 
     @Override public int top(LevelChunk chunk, int x, int z) { return Terrain.dustTop(chunk, x, z); }
 
@@ -45,8 +43,8 @@ public class OurLand implements Land {
     @Override public int sea(ClientLevel level) { return Terrain.sea(level); }
     @Override public long changes() { return GroundChanges.head(); }
     @Override public boolean since(long changes, Area to) { return GroundChanges.since(changes, to::changed); }
-    @Override public boolean passes(BlockState block) { return block.is(PASSES); }
-    @Override public boolean holds(BlockState block) { return block.is(HOLDS); }
+    @Override public boolean passes(BlockState block) { return Land.super.passes(block) || block.is(OLD_PASSES); }
+    @Override public boolean holds(BlockState block) { return Land.super.holds(block) || block.is(OLD_HOLDS); }
 
     /** Ground by the map's colour, far beyond the chunks; unknown: turf, which gives little. */
     private static Ground kind(int color) {

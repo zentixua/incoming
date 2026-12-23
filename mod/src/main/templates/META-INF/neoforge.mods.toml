@@ -24,6 +24,10 @@ file = "META-INF/accesstransformer.cfg"
 [[mixins]]
 config = "incoming.mixins.json"
 
+# The matter engine's own: changed blocks of the client's level.
+[[mixins]]
+config = "matter.mixins.json"
+
 [[dependencies.${mod_id}]]
 modId = "neoforge"
 type = "required"
