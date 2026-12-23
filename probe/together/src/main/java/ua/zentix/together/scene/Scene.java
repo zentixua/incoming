@@ -49,6 +49,8 @@ public final class Scene implements Surroundings {
         float[] beam = new float[3], sky = new float[3], share = {.17f, .20f, .27f}, thick = {.09f, .13f, .24f}, c = RenderSystem.getShaderFogColor();
         float day = Mth.clamp((sun.y + .1f) * 5, 0, 1);
         for (int i = 0; i < 3; i++) { beam[i] = (float) ((1 - share[i]) * Math.exp(-thick[i] / up)) * day; sky[i] = share[i] * (float) Math.max(.35, Math.min(1, up * 1.6)) * (.1f + .9f * day); }
+        // the moon stands across from the sun; vanilla's night is this bright and this blue
+        if (sun.y < -.1f) { sun.negate(); float up2 = Mth.clamp(sun.y * 3, 0, 1); beam = new float[]{.022f * up2, .027f * up2, .04f * up2}; sky = new float[]{.010f, .013f, .022f}; }
         return new Sky(sun, beam, sky, new float[]{lin(c[0]), lin(c[1]), lin(c[2])}, new float[]{1.6e-4f, 1.2e-5f, 0, 1 / 1200f}, null);
     }
     private static float lin(float v) { return (float) Math.pow(Math.max(v, 0), 2.2); }
