@@ -9,3 +9,6 @@ layout(binding=4) uniform sampler3D NO;  // noise
 float solid(ivec3 c){ if(c.y<0) return 1.; if(any(lessThan(c,ivec3(0)))||any(greaterThanEqual(c,N))) return 0.; return texelFetch(B,c,0).r; }
 vec4 at(sampler3D s, ivec3 c){ return texelFetch(s,clamp(c,ivec3(0),N-1),0); }
 const ivec3 D[6]=ivec3[6](ivec3(1,0,0),ivec3(-1,0,0),ivec3(0,1,0),ivec3(0,-1,0),ivec3(0,0,1),ivec3(0,0,-1));
+// only tiles of eight cells that fire reaches are solved: x, y, z in ten bits each
+layout(std430,binding=0) readonly buffer Tiles { uint tile[]; };
+ivec3 cell(){ uint a=tile[gl_WorkGroupID.x]; return ivec3(a&1023u,a>>10&1023u,a>>20)*8+ivec3(gl_LocalInvocationID); }

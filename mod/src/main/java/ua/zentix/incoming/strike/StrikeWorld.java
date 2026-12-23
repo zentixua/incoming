@@ -9,7 +9,6 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.entity.StrikeProjectile;
-import ua.zentix.incoming.nuclear.world.StrikeRemovals;
 import ua.zentix.base.api.WorkClock;
 import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.base.api.UnitQueue;
@@ -39,7 +38,6 @@ public final class StrikeWorld {
     private final FlightLog flightLog = new FlightLog();
     /** Impact work units: {@code IMPACT} lane of {@link WorkScheduler}, a part of shared tick budget. */
     private final UnitQueue impacts = new UnitQueue();
-    private final StrikeRemovals collapseRemovals = new StrikeRemovals();
     /** Approach-strip areas ({@link FlightTickets#holdApproach}): center → projectiles whose strips cross it. */
     private final Map<ChunkPos, Set<UUID>> approach = new HashMap<>();
     /**
@@ -54,6 +52,12 @@ public final class StrikeWorld {
     private final ImpactWork impactWork = new ImpactWork();
     /** Orders started inside another order's request ({@link Orders#admit}): admitted at their due game time. */
     private final List<Deferred> deferred = new ArrayList<>();
+
+    /** Strikes whose charge the explosions library sets off, by the event id of their cause: what our own listeners ask of them. */
+    private final Map<UUID, Live> live = new HashMap<>();
+
+    /** @param show game time the strike's show ends ({@code StrikeShow}) */
+    public record Live(StrikeRules rules, java.util.function.LongSupplier show) {}
 
     private record Deferred(long due, Runnable admit) {}
 
@@ -89,6 +93,10 @@ public final class StrikeWorld {
         return approach;
     }
 
+    public Map<UUID, Live> live() {
+        return live;
+    }
+
     /** Server-thread time used by impacts this tick (slow-tick log). */
     public ImpactCost impactCost() {
         return impactCost;
@@ -100,10 +108,6 @@ public final class StrikeWorld {
      */
     public UnitQueue impacts() {
         return impacts;
-    }
-
-    public StrikeRemovals collapseRemovals() {
-        return collapseRemovals;
     }
 
     /** This world's impact lane: work units while clock permits. */
@@ -227,6 +231,16 @@ public final class StrikeWorld {
     }
 
     /**
+     * Impact work is not saved: what is queued ends now and charges that struck are set off, or the world would keep half a blast. The explosions
+     * library ends those after us; what else would have followed (fuel, fragments, glass) is lost.
+     */
+    public void finish(ServerLevel level) {
+        for (Timeline t : timelines) t.stopping(level);
+        for (Timeline t : pending) t.stopping(level);
+        impacts.finish(level);
+    }
+
+    /**
      * Clear everything without work: timelines/impact queue release areas. For server-stop tests ({@code
      * WorkGameTests.stopFinishesQueue}); leftovers must not reach later tests.
      */
@@ -290,16 +304,18 @@ public final class StrikeWorld {
         // Pending nuclear orders unsaved: refund owners while still online (players saved afterward).
         NuclearKeys.cancelAll(event.getServer(), event.getServer().getPlayerList().getPlayers(), null, "server stopping");
         for (ServerLevel level : event.getServer().getAllLevels()) {
-            // Impact work unsaved: finish started/queued work now, otherwise world would retain explosions
-            // half removed (timelines not yet queuing detonations are lost).
-            if (level.hasData(ModAttachments.STRIKE_WORLD)) get(level).impacts.finish(level);
+            if (level.hasData(ModAttachments.STRIKE_WORLD)) get(level).finish(level);
             for (StrikeProjectile p : level.getEntities(EntityTypeTest.forClass(StrikeProjectile.class), p -> !p.isRemoved())) {
                 p.parkForShutdown(level);
             }
-            releaseAreas(level);
         }
         // last: the endings above and what the finished impacts caused (outages) go out before the world closes
         Orders.deliver(event.getServer());
+    }
+
+    /** After the libraries have finished what was asked of them: they break only what is in memory. */
+    public static void areasOnStopping(ServerStoppingEvent event) {
+        for (ServerLevel level : event.getServer().getAllLevels()) releaseAreas(level);
     }
 
     /**

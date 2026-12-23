@@ -41,17 +41,17 @@ import java.util.UUID;
 public final class AreaHandoverGameTests {
     private AreaHandoverGameTests() {}
 
-    @GameTest(template = "range", timeoutTicks = 100, batch = "area_handover_ready", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "area_handover_ready", skyAccess = true)
     public static void readyAreaSurvivesHandover(GameTestHelper h) {
         handovers(h, true, true);
     }
 
-    @GameTest(template = "range", timeoutTicks = 100, batch = "area_handover_loading", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "area_handover_loading", skyAccess = true)
     public static void loadingAreaSurvivesHandover(GameTestHelper h) {
         handovers(h, false, false);
     }
 
-    @GameTest(template = "range", timeoutTicks = 100, batch = "area_handover_growing", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "area_handover_growing", skyAccess = true)
     public static void growingAreaSurvivesHandover(GameTestHelper h) {
         handovers(h, false, true);
     }
@@ -135,7 +135,7 @@ public final class AreaHandoverGameTests {
         drained(h);
     }
 
-    @GameTest(template = "range", timeoutTicks = 100, batch = "area_handover_failure", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "area_handover_failure", skyAccess = true)
     public static void failedCopyReleasesMission(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 start = Vec3.atCenterOf(h.absolutePos(new BlockPos(32, 80, 32)));

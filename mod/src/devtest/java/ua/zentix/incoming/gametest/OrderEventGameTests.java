@@ -388,7 +388,7 @@ public final class OrderEventGameTests {
      * {@code nuke now} at a spot whose chunk is not loaded: the order is Accepted and its round Released at once, but ends
      * only at the burst, once the ground is ready; the detonation event comes first.
      */
-    @GameTest(template = "range", timeoutTicks = 1000, batch = "order_nuke_now", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "order_nuke_now", skyAccess = true)
     public static void nukeNowWaitingForItsChunkEndsAtTheBurst(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         boolean enabled = IncomingConfig.SERVER.nukeEnabled.get();

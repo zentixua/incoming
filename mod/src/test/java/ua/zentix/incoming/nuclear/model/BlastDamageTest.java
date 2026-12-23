@@ -57,7 +57,7 @@ class BlastDamageTest {
 
     /**
      * Glass is the first block a wave breaks: no class (the 1 psi soft blocks, leaves, logs, walls) breaks below the
-     * glazing pressure however long the load lasts, so the glass reach bounds every block's ({@code StagedExplosion.breakReach}).
+     * glazing pressure however long the load lasts, so the glass reach bounds every block's ({@code Warheads.breakReach}).
      */
     @ParameterizedTest
     @CsvSource({"1, true", "2, false", "4, true", "5, false", "5, true", "8, true", "12, true", "15, true", "24, true", "25, true"})

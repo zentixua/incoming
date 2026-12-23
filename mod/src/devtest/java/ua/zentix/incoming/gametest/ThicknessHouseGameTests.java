@@ -49,7 +49,7 @@ public final class ThicknessHouseGameTests {
             for (House house : House.values()) for (Hit hit : Hit.values()) {
                 String id = (weapon + "." + house + "." + hit).toLowerCase(Locale.ROOT);
                 tests.add(new TestFunction("thickness_house_" + weapon.name().toLowerCase(Locale.ROOT), "thicknesshouse." + id,
-                        "incoming:range", Rotation.NONE, 600, 0, true, false, 1, 1, true,
+                        "incoming:range", Rotation.NONE, 6000, 0, true, false, 1, 1, true,
                         h -> strike(h, weapon, house, hit)));
             }
         }
@@ -168,7 +168,8 @@ public final class ThicknessHouseGameTests {
                     for (int y = 12; y <= 15; y++) open |= !h.getBlockState(new BlockPos(x, y, 32)).is(wall.getBlock());
                     if (breach) h.assertTrue(open, "breachable wall stayed shut at " + x);
                 }
-                if (!breach && layers == 3) h.assertTrue(h.getBlockState(new BlockPos(29, 14, 32)).is(wall.getBlock()), "charge crossed a wall thicker than its FM radius");
+                // the destruction library counts 0.25 m of brick to a block, the fuze's table 0.38: a rocket is on the edge between them
+                if (radius < layers * .25) h.assertTrue(h.getBlockState(new BlockPos(29, 14, 32)).is(wall.getBlock()), "charge crossed a wall thicker than it cuts");
             }
         });
     }

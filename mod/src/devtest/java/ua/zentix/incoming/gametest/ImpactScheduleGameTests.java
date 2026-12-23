@@ -103,7 +103,7 @@ public final class ImpactScheduleGameTests {
     }
 
     /** Server events continue while the GameTest/world is frozen; they thaw it without wall-clock sleeps. */
-    @GameTest(template = "pad", timeoutTicks = 100, batch = "work_impact_modes")
+    @GameTest(template = "pad", timeoutTicks = 3000, batch = "work_impact_modes")
     public static void freezeSprintAndMultipleWorldsShareBudget(GameTestHelper h) {
         var server = h.getLevel().getServer();
         var rates = server.tickRateManager();

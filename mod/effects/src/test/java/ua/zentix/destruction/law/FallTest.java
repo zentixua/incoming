@@ -82,6 +82,16 @@ class FallTest {
         assertTrue(far > 50, "lies toward the cut side: " + far);
     }
 
+    /** Neither land that is not in memory nor a claim stops the count: the tower comes down over the edge of what is seen, and over the top. */
+    @Test
+    void aFallOverTheEdgeOfSightEnds() {
+        Town t = Buildings.tower();
+        Cells seen = (x, y, z) -> z < -4 || y > 60 ? Stuff.UNKNOWN : t.at(x, y, z);
+        Fall f = org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(20), () -> Fall.after(seen, box(t, 0, 1, 0, 6, 5, 3), 48));
+        assertTrue(f.fell.size() > 300 && !f.lies.isEmpty());
+        for (int[] l : f.lies) assertTrue(l[2] >= -4 && l[1] <= 60, "lies where nobody sees");
+    }
+
     @Test
     void aBridgeLosesTheSpansOfItsPier() {
         Town t = Buildings.bridge();

@@ -28,7 +28,7 @@ import java.util.function.ToDoubleFunction;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Laws of what events put into the air: totals kept over any time steps, growth with yield, no wave dust from stone and water. */
+/** Laws of what events put into the air: totals kept over any time steps, growth with yield, wave dust by what lies on the ground. */
 class MatterSourceTest {
     private static final double TNT_CARBON = 5 * 0.5 * 12.011 / 227.13;
 
@@ -119,7 +119,7 @@ class MatterSourceTest {
     }
 
     @Test
-    void stoneAndWaterGiveNoWaveDustAndSandTheMost() {
+    void sandGivesTheMostWaveDustStoneTheLittleOnItAndWaterNone() {
         double last = Double.MAX_VALUE;
         for (Ground g : List.of(Ground.SAND, Ground.SOIL, Ground.TURF)) {
             double dust = wave(150, g).matter();
@@ -127,7 +127,11 @@ class MatterSourceTest {
             last = dust;
         }
         assertTrue(wave(150, Ground.TURF).matter() < 0.2 * wave(150, Ground.SAND).matter(), "little from grass");
-        for (Ground g : List.of(Ground.STONE, Ground.WATER, Ground.BRICK, Ground.WOOD, Ground.TOWN)) assertEquals(0, wave(150, g).matter(), g.name());
+        assertEquals(0, wave(150, Ground.WATER).matter());
+        for (Ground g : List.of(Ground.STONE, Ground.BRICK, Ground.WOOD, Ground.TOWN)) {
+            double dust = wave(150, g).matter();
+            assertTrue(dust > 0 && dust < 0.3 * wave(150, Ground.SOIL).matter(), g + ": " + dust);
+        }
         MatterSource nuke = all(1).get("nuclear wave");
         assertEquals(0, nuke.wave().total(Ground.STONE.dust).matter());
         Amounts sea = nuke.wave().total(Ground.WATER.dust);

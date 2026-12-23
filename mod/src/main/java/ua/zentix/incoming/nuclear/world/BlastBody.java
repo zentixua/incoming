@@ -74,7 +74,7 @@ public final class BlastBody {
 
     /**
      * Wave hitting the body: nuclear detonation ({@link #of(Detonation)}) or conventional charge blast
-     * ({@code warhead.StagedExplosion}). Pressure, dynamic pressure, wind and phase at the body; each has its own reach rules.
+     * (the explosions library has its own, {@code blast.md}). Pressure, dynamic pressure, wind and phase at the body; each has its own reach rules.
      */
     public interface Wave {
         Vec3 centre();

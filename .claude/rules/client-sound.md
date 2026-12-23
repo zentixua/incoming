@@ -54,7 +54,7 @@ sources (`sound/`, `client/sound/`). Every blast of any part or mod enters throu
   falls) use `Sources`: spec source power (sourced or `(est.)`), ISO 9613 path, `Loudness`, arrival at sound speed. No
   manual ranges (`ClientSounds.at` with volume > 1). Vanilla `LINEAR` attenuation fixes the distance at `play()` from
   the volume (max(volume, 1) × 16): a sound ramping up from 0 uses `Attenuation.NONE` and its own law.
-- Conventional glass (`Shatter`), collapse falls (`S2C.Collapse.fall`) and landing debris/boosters (`S2C.Clatter`) go
+- Landing debris/boosters (`S2C.Clatter`; in older recordings also glass and collapse falls, `S2C.Collapse.fall`) go
   through the nuclear `Clatter` (`StrikeClatter`, conventional ceiling); cavity subsidence (`fall` 0) keeps the quake.
 - `Clatter` and `FireRoar` use Minecraft-free source laws: power is a share of dislodged energy (`Clatter.watts`:
   m(v²/2 + g·h) × `IMPACT_EFFICIENCY` over √(2h/g)) or flame heat (`FLAME_EFFICIENCY`), path `Propagation`, nuclear
@@ -129,7 +129,7 @@ sources (`sound/`, `client/sound/`). Every blast of any part or mod enters throu
 ## Crater fire
 - `CraterFire`: a continuous fire recording at native speed; level from `Sources.poolFlame` (`POOL_FLAME_EFFICIENCY`,
   gas-flare (est.) proxy, source in its comment; the city storm keeps `FLAME_EFFICIENCY`) and ISO 9613; duration and
-  decay from `FuelPool.share` at emission; starts from `S2C.FuelFire` at its cell centroid (aged from impact), not the
+  decay from `FuelPool.share` at emission; starts from `S2C.FuelFire` (old recordings) at its cell centroid (aged from impact), not the
   explosion packet (no server: impact point, `BlastEffects.legacyPool`).
 - No loop per fire (a 300-Shahed raid saturated the pool): all fires sum by power into 4 quarter loops (`Quarters`,
   `BlastSounds.fireLoops`; cos²/sin², highs power-averaged), each its own file (`client-sound-assets.md`). Real ear

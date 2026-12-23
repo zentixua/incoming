@@ -1,7 +1,9 @@
 package ua.zentix.blast.client;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import ua.zentix.blast.run.Shown;
 import ua.zentix.matter.source.Amounts;
 import ua.zentix.matter.source.Dust;
@@ -10,6 +12,7 @@ import ua.zentix.matter.source.Front;
 import ua.zentix.matter.source.MatterSource;
 import ua.zentix.matter.source.Shape;
 import ua.zentix.matter.source.Unevenness;
+import ua.zentix.scene.Scene;
 
 /**
  * What a charge on land or over it puts into the air: hot products with their soot, soil of the crater in jets, a skirt of coarse dust along the
@@ -38,14 +41,13 @@ final class LandBlast {
 
     /** Ground as it is dug and lifted. */
     private enum Ground {
-        BARE(1600, .5, 1), GRASS(1600, .5, 0), SAND(1600, 0, 1.06), SNOW(400, 0, 1), HARD(2300, 1, 0);
+        BARE(1600, .5), GRASS(1600, .5), SAND(1600, 0), SNOW(400, 0), HARD(2300, 1);
 
-        final double density, lumps, lifts;
+        final double density, lumps;
 
-        Ground(double density, double lumps, double lifts) {
+        Ground(double density, double lumps) {
             this.density = density;
             this.lumps = lumps;
-            this.lifts = lifts;
         }
 
         Amounts dust(double fine, double coarse) {
@@ -53,8 +55,11 @@ final class LandBlast {
         }
     }
 
-    /** @param soft the ground is soil, sand or snow; {@code grass}: under a turf */
-    static MatterSource of(Shown.Seen s, Dust dust, boolean soft, boolean grass, long seed) {
+    /**
+     * @param soft the ground is soil, sand or snow; {@code grass}: under a turf
+     * @param round the kinds of ground its wave may pass over
+     */
+    static MatterSource of(Shown.Seen s, Dust dust, boolean soft, boolean grass, Map<Dust, Scene.Lies> round, long seed) {
         List<Emitter> out = new ArrayList<>();
         double kg = s.kg(), w = Math.cbrt(kg), high = s.high();
         Ground g = !soft ? Ground.HARD : dust == Dust.SAND ? Ground.SAND : dust == Dust.SNOW ? Ground.SNOW : grass ? Ground.GRASS : Ground.BARE;
@@ -66,7 +71,7 @@ final class LandBlast {
             thrown(out, g, soil, hole, -high, dust, seed);
             skirt(out, g, soil, hole, w, -high, dust, seed);
         }
-        return new MatterSource(out, dust == Dust.WATER || g == Ground.HARD ? null : wave(g, dust, kg, high, hole));
+        return new MatterSource(out, wave(round, kg, high, hole));
     }
 
     private static Amounts small(Ground g, double soil, double share) {
@@ -143,33 +148,51 @@ final class LandBlast {
     /**
      * Dust the wind behind the wave lifts from bare ground, by distance over ∛W, for one kilogram, m² of fine dust on a square metre; it grows as W^.2. From the
      * entrainment law of Gaj and Small 1991, a fifth of it: this wind lasts hundredths of a second (est.). Then when it comes, how long it blows and how
-     * high it leaves the layer, all over ∛W. A turf gives a little where it is torn.
+     * high it leaves the layer, all over ∛W. A turf gives a little where it is torn, sand a little more than soil.
      */
     private static final double[] AT = {.33, .5, .76, 1.16, 1.77, 2.69, 4.09, 6.22, 9.47, 14.4, 21.9}, LIFTS = {95, 53, 26, 10.7, 4.15, 1.75, .76, .31, .098, .016, 0},
             COMES = {0, .0001, .0002, .0005, .0012, .0027, .0057, .0111, .0199, .0338, .0554}, BLOWS = {.0019, .002, .0018, .0015, .0016, .0022, .0031, .004, .0048, .0057, .0064},
             TOP = {.15, .147, .136, .114, .105, .121, .153, .189, .226, .276, .324}, TORN = {.0123, .0123, .0123, .0123, .0123, .0123, .0121, .0114, .009, .0026, 0};
 
-    private static Front wave(Ground g, Dust dust, double kg, double high, double hole) {
+    /**
+     * Fine dust that lies on what is hard and dry under the sky, kg/m²: for streets with little traffic AP-42, 13.2.1, has 2.5 g in 1996 and 0.6 g in
+     * 2011. presentation: twice the later one, so that a wave is seen to run along a street. The same wind takes it, but no more than there is.
+     */
+    private static final double SETTLED = .0012;
+
+    static Front wave(Map<Dust, Scene.Lies> round, double kg, double high, double hole) {
         double w = Math.cbrt(kg), grows = Math.pow(kg, .2);
         int from = 0;
         // under a charge in the air the wind has a long way to the ground
         while (from < AT.length - 2 && AT[from] * w < Math.max(hole, high)) from++;
         int n = AT.length - from;
         double[] r = new double[n], comes = new double[n], blows = new double[n], top = new double[n];
-        double[][] fine = new double[1][n], coarse = new double[1][n], mist = new double[1][n];
+        // the same order in every game
+        List<Dust> kinds = round.keySet().stream().sorted(Comparator.comparing(Dust::name)).toList();
+        double[][] fine = new double[kinds.size()][n], coarse = new double[kinds.size()][n], mist = new double[kinds.size()][n];
         for (int i = 0; i < n; i++) {
             int k = i + from;
             r[i] = AT[k] * w;
             comes[i] = COMES[k] * w;
             blows[i] = BLOWS[k] * w;
             top[i] = TOP[k] * w;
-            double m = g == Ground.GRASS ? TORN[k] : LIFTS[k] * g.lifts * grows;
-            Amounts a = g.dust(m, m * COARSE / FINE);
-            fine[0][i] = a.fine();
-            coarse[0][i] = a.coarse();
-            mist[0][i] = a.mist();
+            double loose = LIFTS[k] * grows;
+            for (int d = 0; d < kinds.size(); d++) {
+                Scene.Lies lies = round.get(kinds.get(d));
+                double m = switch (lies) {
+                    case LOOSE, SNOW -> loose;
+                    case SAND -> 1.06 * loose;
+                    case TURF -> TORN[k];
+                    case SETTLED -> Math.min(SETTLED * FINE, loose);
+                };
+                if (lies == Scene.Lies.SNOW) mist[d][i] = m * (1 + COARSE / FINE);
+                else {
+                    fine[d][i] = m;
+                    coarse[d][i] = m * COARSE / FINE;
+                }
+            }
         }
-        return new Front(r, comes, blows, top, List.of(dust), fine, coarse, mist, new double[n], 60);
+        return new Front(r, comes, blows, top, kinds, fine, coarse, mist, new double[n], 60);
     }
 
     interface Share {

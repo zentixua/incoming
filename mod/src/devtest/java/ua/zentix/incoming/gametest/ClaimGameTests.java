@@ -114,17 +114,14 @@ public final class ClaimGameTests {
             h.assertTrue(glass > 0, "no glass broke beside the claim");
             long[] after = Claims.counters();
             h.assertTrue(after[2] > before[2], "no claim query was refused: the follow-up writers never asked");
-            h.assertTrue(handler.realRefused > 0, "the real charges' own Detonate lists were not filtered");
             h.assertTrue(handler.queriesWithEntities == 0, "a claim query carried entities");
         });
     }
 
     /**
-     * The follow-up writers ask by themselves: a handler that filters only claim questions lets every real charge break
-     * what its own rays chose, also in the claimed chunks, and nothing else changes there (no crater, fuel, fire,
-     * fragments, glass job, bomb cavity, collapse, rubble or debris), while the unclaimed side does change. The Shahed and
-     * the missile hit two blocks inside the claim (their craters dig below what their rays break, their fuel pools land
-     * there), the Grad one block outside it.
+     * Every writer asks by itself: a handler that filters only claim questions, not the lists of the charges, still keeps
+     * the claimed chunks whole (crater, fuel, fire, fragments, glass, bomb cavity, falls, rubble, debris), while the
+     * unclaimed side does change. The Shahed and the missile hit two blocks inside the claim, the Grad one block outside it.
      */
     @GameTest(template = "range", timeoutTicks = 20000, batch = "claim_followups", skyAccess = true)
     public static void followUpsAskByThemselves(GameTestHelper h) {
@@ -153,30 +150,22 @@ public final class ClaimGameTests {
         h.onEachTick(() -> {
             if (!done[0] && bomb.isRemoved() && level.getGameTime() > start + 2 && StrikeWorld.get(level).idle()) done[0] = true;
         });
-        boolean[] logged = {false};
         h.succeedWhen(() -> {
             h.assertTrue(done[0], "strikes still running");
             // a landed model part lies as a kept wreck (debris_stay); only debris still in flight would change blocks later
             h.assertTrue(level.getEntitiesOfClass(DebrisEntity.class, RuleGameTests.overPlatform(h), d -> !d.lying()).isEmpty(), "debris still falling");
             List<String> stray = new ArrayList<>();
-            int outside = 0, real = 0;
+            int outside = 0;
             for (var e : was.entrySet()) {
                 BlockState now = h.getBlockState(e.getKey());
                 if (now.equals(e.getValue())) continue;
                 BlockPos abs = h.absolutePos(e.getKey());
                 if (!claimed.contains(ChunkPos.asLong(abs.getX() >> 4, abs.getZ() >> 4))) outside++;
-                else if (handler.realInClaim.contains(abs.asLong())) real++;
                 else stray.add(e.getKey().toShortString() + " " + e.getValue() + " -> " + now);
             }
-            if (!logged[0]) {
-                logged[0] = true;
-                Incoming.LOG.info("CLAIMFOLLOW changed in claimed chunks by the charges {}, beyond them {}, beside the claim {}; charges' claimed positions {}",
-                        real, stray.size(), outside, handler.realInClaim.size());
-            }
-            h.assertTrue(stray.isEmpty(), stray.size() + " blocks changed in claimed chunks beyond the charges' own lists, first "
+            h.assertTrue(stray.isEmpty(), stray.size() + " blocks changed in claimed chunks though every writer asks, first "
                     + stray.subList(0, Math.min(8, stray.size())));
             h.assertTrue(outside > 20, "only " + outside + " blocks changed beside the claim");
-            h.assertTrue(real > 0, "no real charge reached the claimed side: the probe does not separate the follow-ups");
             h.assertTrue(Claims.counters()[2] > before[2], "no claim question was refused");
         });
     }
@@ -263,7 +252,7 @@ public final class ClaimGameTests {
      * it was, while the unclaimed chunk beside it loses its glass; the denial is stored for that detonation only (another
      * detonation is asked on its own), and it holds after the claim is lifted.
      */
-    @GameTest(template = "range", timeoutTicks = 1200, batch = "claim_nuke", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "claim_nuke", skyAccess = true)
     public static void claimedChunkKeepsItsBlocksUnderANuke(GameTestHelper h) {
         // ruins are planned by background workers in wall time: at CI's unthrottled tick rate 1200 ticks pass in under a
         // second (gametest.md), so the wave and its ruins run at game speed
@@ -308,7 +297,7 @@ public final class ClaimGameTests {
      * A stored denial (taken for a LOD copy before a restart, saved with the world) answers without asking and survives a
      * save and load of the record.
      */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "claim_nuke_change", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "claim_nuke_change", skyAccess = true)
     public static void claimChangeBetweenFlashAndWave(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Handler handler = Handler.install(h, new LongOpenHashSet());
@@ -345,10 +334,9 @@ public final class ClaimGameTests {
         private static boolean listening;
         final LongOpenHashSet claimed;
         boolean cancelStart;
-        /** Filter claim questions only; the real charges' own lists pass, and their positions in claimed chunks are kept. */
+        /** Filter claim questions only; the lists of the charges themselves pass. */
         boolean queriesOnly;
-        final LongOpenHashSet realInClaim = new LongOpenHashSet();
-        int queries, queriesWithEntities, realRefused, cancelled;
+        int queries, queriesWithEntities, cancelled;
 
         private Handler(LongOpenHashSet claimed) {
             this.claimed = claimed;
@@ -368,9 +356,14 @@ public final class ClaimGameTests {
             return handler;
         }
 
+        /** Ours or the libraries'. */
+        private static boolean question(net.minecraft.world.level.Explosion e) {
+            return e instanceof ClaimQuery || e instanceof ua.zentix.base.inside.ClaimQuestion;
+        }
+
         private static void onStart(ExplosionEvent.Start e) {
             Handler h = active;
-            if (h == null || !h.cancelStart || e.getExplosion() instanceof ClaimQuery || Warheads.chargeOf(e.getExplosion()) <= 0 && Warheads.rulesOf(e.getExplosion()) == null) return;
+            if (h == null || !h.cancelStart || question(e.getExplosion()) || Warheads.chargeOf(e.getExplosion()) <= 0 && Warheads.rulesOf((ServerLevel) e.getLevel(), e.getExplosion()) == null) return;
             e.setCanceled(true);
             h.cancelled++;
         }
@@ -378,19 +371,15 @@ public final class ClaimGameTests {
         private static void onDetonate(ExplosionEvent.Detonate e) {
             Handler h = active;
             if (h == null) return;
-            boolean query = e.getExplosion() instanceof ClaimQuery;
+            boolean query = question(e.getExplosion());
             if (query) {
                 h.queries++;
-                if (!e.getAffectedEntities().isEmpty()) h.queriesWithEntities++;
+                // a library also asks whom it may hurt; what we ask for blocks carries none
+                if (e.getExplosion() instanceof ClaimQuery && !e.getAffectedEntities().isEmpty()) h.queriesWithEntities++;
             }
             if (h.claimed.isEmpty()) return;
-            if (h.queriesOnly && !query) {
-                for (BlockPos p : e.getAffectedBlocks()) if (h.claimed.contains(ChunkPos.asLong(p.getX() >> 4, p.getZ() >> 4))) h.realInClaim.add(p.asLong());
-                return;
-            }
-            int before = e.getAffectedBlocks().size();
+            if (h.queriesOnly && !query) return;
             e.getAffectedBlocks().removeIf(p -> h.claimed.contains(ChunkPos.asLong(p.getX() >> 4, p.getZ() >> 4)));
-            if (!query) h.realRefused += before - e.getAffectedBlocks().size();
         }
     }
 

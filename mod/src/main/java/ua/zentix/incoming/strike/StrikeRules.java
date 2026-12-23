@@ -31,8 +31,8 @@ public record StrikeRules(boolean blockDamage, boolean shatterGlass, boolean fir
 
     /**
      * Whether a block fire lit now burns out by itself: the vanilla gamerule {@code doFireTick}. With it off a fire neither
-     * ages nor spreads and stands forever, so strikes, ruins and debris light none; the crater fuel fire, which removes its
-     * own blocks at burn-out ({@code FuelFires}), and the drawn firestorm still burn by their laws. Read when the fire would
+     * ages nor spreads and stands forever, so strikes, ruins and debris light none; the drawn
+     * firestorm still burns by its law. Read when the fire would
      * be placed: the gamerule is the world's, not part of an order.
      */
     public static boolean fireBurnsOut(Level level) {

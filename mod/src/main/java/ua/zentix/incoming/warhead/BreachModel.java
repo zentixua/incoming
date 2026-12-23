@@ -99,7 +99,7 @@ public final class BreachModel {
 
     /**
      * Charge sphere radius for {@code tnt} kg TNT, m: farther from face is not contact; FM gives no standoff
-     * breaching law (air blast applies, {@link StagedExplosion}).
+     * breaching law (air blast applies, {@code ua.zentix.blast}).
      */
     public static double chargeRadius(double tnt) {
         return Math.cbrt(3 * Math.max(tnt, 0) / (4 * Math.PI * TNT_DENSITY));

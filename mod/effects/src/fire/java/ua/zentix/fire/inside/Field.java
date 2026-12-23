@@ -172,6 +172,24 @@ public final class Field implements Place, Fire.Told {
         return s.fuel() || s == Stuff.GLASS;
     }
 
+    public void warm(BlockPos at, double seconds, Cause cause) {
+        if (!cause.may().burns() || !level.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK)) return;
+        fresh();
+        fire.off = false;
+        Stuff s = at(at.getX(), at.getY(), at.getZ());
+        // the stone round a hearth is nothing to keep a cell for
+        if (s != null && s.fuel()) fire.warm(at.getX(), at.getY(), at.getZ(), seconds, number(cause));
+    }
+
+    /** Whether a flame has something left to burn there; so it is said too where it cannot be told now. */
+    public boolean fuel(BlockPos at) {
+        fresh();
+        Stuff s = at(at.getX(), at.getY(), at.getZ());
+        if (s == null) return true;
+        Cell c = fire.at(at.getX(), at.getY(), at.getZ());
+        return s.fuel() && (c == null || c.stage() != Cell.Stage.BURNT);
+    }
+
     public void douse(BlockPos at, double radius, double water) {
         fresh();
         int r = Mth.ceil(radius);
@@ -197,14 +215,14 @@ public final class Field implements Place, Fire.Told {
         if (!cause.may().burns() || !level.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK)) return;
         fresh();
         fire.off = false;
-        int by = number(cause);
+        // a cause gets its number only with what it warms: most explosions reach nothing that burns, and a number is kept while the world runs
         switch (heat) {
-            case Heat.Pulse p -> pulse(p, by);
-            case Heat.Fall f -> fall(f, by);
+            case Heat.Pulse p -> pulse(p, cause);
+            case Heat.Fall f -> fall(f, cause);
         }
     }
 
-    private void pulse(Heat.Pulse p, int by) {
+    private void pulse(Heat.Pulse p, Cause cause) {
         BlockPos at = BlockPos.containing(p.at());
         int r = Mth.ceil(Math.min(p.reach(), 16));
         for (BlockPos q : BlockPos.betweenClosed(at.offset(-r, -r, -r), at.offset(r, r, r))) {
@@ -214,7 +232,7 @@ public final class Field implements Place, Fire.Told {
             double touch = p.on(middle.distanceTo(p.at())) / TOUCH;
             if (touch < .2 || !sees(p.at(), middle, q)) continue;
             // uneven, as splinters and grain are: some of what stands at the same distance catches, some chars
-            fire.warm(q.getX(), q.getY(), q.getZ(), touch * (.3 + 1.4 * RandomSource.create(q.asLong()).nextDouble()), by);
+            fire.warm(q.getX(), q.getY(), q.getZ(), touch * (.3 + 1.4 * RandomSource.create(q.asLong()).nextDouble()), number(cause));
         }
     }
 
@@ -232,9 +250,9 @@ public final class Field implements Place, Fire.Told {
     }
 
     /** Burning things land on what is highest under them. */
-    private void fall(Heat.Fall f, int by) {
+    private void fall(Heat.Fall f, Cause cause) {
         if (f.fuel() == Heat.Fuel.LIQUID) {
-            pool(f, by);
+            pool(f, cause);
             return;
         }
         RandomSource random = RandomSource.create(BlockPos.containing(f.at()).asLong());
@@ -246,7 +264,7 @@ public final class Field implements Place, Fire.Told {
                 Stuff s = at(x, y, z);
                 if (s == null || s == Stuff.WATER) break;
                 if (s == Stuff.AIR) continue;
-                fire.warm(x, y, z, f.fuel() == Heat.Fuel.EMBERS ? 6 : 20, by);
+                fire.warm(x, y, z, f.fuel() == Heat.Fuel.EMBERS ? 6 : 20, number(cause));
                 break;
             }
         }
@@ -256,7 +274,7 @@ public final class Field implements Place, Fire.Told {
     private static final double LAYER = .011;
 
     /** Fuel falls to what is under it, runs down and lies on as many places as it was strewn over: the fewer there are, the longer each burns. */
-    private void pool(Heat.Fall f, int by) {
+    private void pool(Heat.Fall f, Cause cause) {
         int x = Mth.floor(f.at().x), y = Mth.floor(f.at().y), z = Mth.floor(f.at().z);
         // it may be told from inside the block that was hit
         for (int k = 0; k < 2 && at(x, y, z) != Stuff.AIR; k++) y++;
@@ -288,7 +306,7 @@ public final class Field implements Place, Fire.Told {
             int[] p = lies.get(i);
             poured.add(BlockPos.asLong(p[0], p[1], p[2]));
             // the edge is thin and goes out first
-            fire.pour(p[0], p[1], p[2], seconds * (1.2 - .4 * (i + .5) / lies.size()), by);
+            fire.pour(p[0], p[1], p[2], seconds * (1.2 - .4 * (i + .5) / lies.size()), number(cause));
         }
     }
 
@@ -482,6 +500,7 @@ public final class Field implements Place, Fire.Told {
         if (fire.idle()) {
             // the next fire asks the claims anew
             refused.clear();
+            writers.clear();
             if (!toldFar.isEmpty()) far(List.of());
             toldFar.clear();
             return false;
@@ -520,7 +539,10 @@ public final class Field implements Place, Fire.Told {
                 boolean yes = good.contains(p.asLong());
                 if (!yes && (chunk(p.getX(), p.getZ()) == null || !writer(e.getIntKey()).ready(p))) continue;
                 poured.remove(p.asLong());
-                if (yes) continue;
+                if (yes) {
+                    caught(p, e.getIntKey());
+                    continue;
+                }
                 refused.add(p.asLong());
                 fire.take(p.getX(), p.getY(), p.getZ());
             }
@@ -535,6 +557,17 @@ public final class Field implements Place, Fire.Told {
             lastFar = now;
             far(gathered());
         }
+    }
+
+    /** A block that answers fire itself, such as TNT, does not burn: it goes, and does what its author has ruled. */
+    private void caught(BlockPos p, int by) {
+        BlockState now = level.getBlockState(p);
+        if (!Stuffs.answers(now)) return;
+        fire.take(p.getX(), p.getY(), p.getZ());
+        // while it still stands, as the game does it
+        now.onCaughtFire(level, p, null, causes.get(by).player(level));
+        List<BlockPos> went = writer(by).set(new BlockWriter.Portion().add(p, now, now.getFluidState().createLegacyBlock()));
+        writer(by).wake(went);
     }
 
     private void tell(Cell c) {

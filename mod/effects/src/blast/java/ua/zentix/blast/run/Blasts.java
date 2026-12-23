@@ -29,6 +29,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -358,6 +359,8 @@ public final class Blasts {
         if (w.order != null) bodies = told(level, w, blocks, bodies);
         Bodies.harm(level, w.author, at, Math.cbrt(blast.out / Charge.PER_POWER), blast, bodies);
         if (blast.inside instanceof Blast in) Bodies.harm(level, w.author, new Vec3(in.x, in.y, in.z), Math.cbrt(in.out / Charge.PER_POWER), in, bodies);
+        // the game's own explosion has told of itself already
+        if (w.order != null) level.gameEvent(w.x().getDirectSourceEntity(), GameEvent.EXPLODE, at);
         World world = world(level, g, BlockPos.containing(at));
         if (Water.in(world::stuff, at.x, at.y, at.z)) Bodies.swimmers(level, w.author, world::stuff, kg, BlockWriter.of(level, w.cause));
         if (blast.out > .1) {
@@ -365,7 +368,7 @@ public final class Blasts {
             if (w.order == null || w.order.what.shown()) g.shown.add(w.cause, at, seen);
             heat(level, at, seen, w.cause);
         }
-        Far far = Far.of(at, blast);
+        Far far = Far.of(at, blast, w.breaks);
         if (far != null) Destruction.sweep(level, far, w.cause);
         if (w.order != null && w.order.what.fuel() > 0)
             Consequences.of(w.cause).heat(level, new Heat.Fall(Heat.Fuel.LIQUID, w.order.what.fuel(), at, STREWN * Math.cbrt(w.order.what.fuel())), w.cause);

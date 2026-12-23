@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Burning crater fuel as known to the client: server state ({@code S2C.FuelFire}, {@code warhead/FuelFires}) —
+ * Burning crater fuel as known to the client: server state ({@code S2C.FuelFire}, recordings before the fires library) —
  * cells in burnout order and those extinguished early — plus the fuel law ({@link FuelPool}). Supplies smoke source heat
  * ({@link FireSmoke#pool}), position and rumble ({@code CraterFire}): drained fuel moves the source to where it now burns; buried or
  * flooded fuel burns over a smaller area; all finished — source dies out. No Minecraft client dependency.
