@@ -4,6 +4,8 @@ paths:
   - "mod/src/main/java/ua/zentix/incoming/warhead/**"
   - "mod/src/main/java/ua/zentix/incoming/nuclear/world/**"
   - "mod/src/test/java/ua/zentix/incoming/work/**"
+  - "mod/effects/src/base/java/ua/zentix/base/inside/{Lanes,TickTiming,TickReserve}.java"
+  - "mod/effects/src/base/java/ua/zentix/base/api/{WorkBudget,WorkClock,UnitQueue}.java"
   - "mod/src/main/java/ua/zentix/incoming/client/fx/FireWatch.java"
   - "mod/src/main/java/ua/zentix/incoming/mixin/level/**"
 ---
@@ -12,8 +14,8 @@ paths:
 
 - Mass damage includes death, drops and other mods' handlers (≥ ~0.2 ms a mob): it runs as budgeted units
   (`BlastFront`, `PulseJob`), never one entity loop. A chunk walk charges skipped chunks to its budget (`FireWatch.box`).
-- `WorkScheduler`: one setting `performance.work_ms_per_tick` shared by lanes (`IMPACT`, `NUCLEAR` with prep ≤
-  `PREP_SHARE`, `GRID` ≤ `GRID_SHARE`); full cap while `ServerTickEvent.hasTime` or in `/tick sprint`, `BUSY_MS` per lane
+- The common budget lives in the base library (`WorkBudget`, `Lanes`); `WorkScheduler` registers Incoming's lanes in it: one setting `performance.work_ms_per_tick` shared by (`IMPACT`, `NUCLEAR` with prep ≤
+  `PREP_SHARE`, `GRID` ≤ `GRID_SHARE`); full cap while `ServerTickEvent.hasTime` or in `/tick sprint`, `Lanes.BUSY` per lane
   behind schedule (visible nuclear ruins get more: `nuclear-world.md`); counting clocks ignore wall time
   (`WorkSchedulerTest`). Per-lane `WorkClock`: one-unit progress guarantee, admission by estimated cost, no preemption.
   Ready impacts run before the first world tick, new hits may start in Post. Strike timelines enqueue into
@@ -23,11 +25,11 @@ paths:
 - Early impact window = `min(2/3 cap, nextTickTime − now − reserve)` (`TickReserve`, unknown cost or overdue → late
   fallback); it cannot foresee new vanilla or GC stalls. Both windows share one clock (`WorkClock.resume`): an overrun
   forbids Post's last unit; Post is always bounded by the next-tick deadline; freeze stops both. State is an unsaved
-  overworld attachment. `WorkClock.accountWindow` charges readiness checks, bookkeeping and releases (else Post refunds
+  overworld attachment. The lanes' window after the worlds is a LOW listener: it takes up what NORMAL ones queued this tick. `WorkClock.accountWindow` charges readiness checks, bookkeeping and releases (else Post refunds
   early overhead); readiness scans are indivisible (an all-waiting window may exceed its
   allowance).
   GameTests `work_impact_*`.
-- `ImpactTiming` tees `ProfilerFiller` for one tick, restored at LOWEST Post; `chunk_unload` is reserved only when vanilla
+- `TickTiming` tees `ProfilerFiller` for one tick, restored at LOWEST Post; `chunk_unload` is reserved only when vanilla
   must work with `hasTime=false` (removable `toDrop` holders or > 2000 unload callbacks). Don't evaluate section-name
   suppliers. `tickTimesNanos` is written before Post: subtracting both windows understates the reserve.
 - Shutdown (`finish`) drains all runnable work and never cuts started work (jobs are not saved; half-applied edits would

@@ -57,7 +57,7 @@ import ua.zentix.incoming.strike.WeaponSpec;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.nuclear.world.CraterJob;
 import ua.zentix.incoming.util.Terrain;
-import ua.zentix.incoming.work.UnitQueue;
+import ua.zentix.base.api.UnitQueue;
 
 import java.util.ArrayList;
 import java.util.HashSet;

@@ -38,7 +38,7 @@ import ua.zentix.incoming.nuclear.world.RuinPlan;
 import ua.zentix.incoming.nuclear.world.RuinPlanner;
 import ua.zentix.incoming.nuclear.world.RuinWorkers;
 import ua.zentix.incoming.nuclear.world.ScarQueue;
-import ua.zentix.incoming.nuclear.world.WorkClock;
+import ua.zentix.base.api.WorkClock;
 import ua.zentix.incoming.registry.ModAttachments;
 
 import java.io.IOException;
@@ -1384,7 +1384,7 @@ public final class RuinBackgroundGameTests {
             keys.add(chunk.getPos().toLong());
         }
         long late = d.gameTime() + 100_000;
-        ua.zentix.incoming.nuclear.world.WorkClock clock = ua.zentix.incoming.nuclear.world.WorkClock.counting(1_000_000);
+        ua.zentix.base.api.WorkClock clock = ua.zentix.base.api.WorkClock.counting(1_000_000);
         clock.start(0);
         q.work(level, late, clock);
         List<Long> left = keys.stream().filter(k -> "in the ready queue".equals(q.diagState(k, late))).toList();
@@ -1429,7 +1429,7 @@ public final class RuinBackgroundGameTests {
         try {
             q.scanLoaded(d, plans);
             long seenWave = ScarQueue.due(d, seen.getPos()), last = Math.max(seenWave, ScarQueue.due(d, unseen.getPos()));
-            ua.zentix.incoming.nuclear.world.WorkClock clock = ua.zentix.incoming.nuclear.world.WorkClock.counting(1_000_000);
+            ua.zentix.base.api.WorkClock clock = ua.zentix.base.api.WorkClock.counting(1_000_000);
             // all the chunks are in the queue, the wave is still far away
             clock.start(10_000_000_000L);
             q.work(level, seenWave - 60, clock);
@@ -1483,7 +1483,7 @@ public final class RuinBackgroundGameTests {
         try {
             q.scanLoaded(d, new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>());
             long seenWave = ScarQueue.due(d, seen.getPos());
-            ua.zentix.incoming.nuclear.world.WorkClock clock = ua.zentix.incoming.nuclear.world.WorkClock.counting(1_000_000);
+            ua.zentix.base.api.WorkClock clock = ua.zentix.base.api.WorkClock.counting(1_000_000);
             clock.start(10_000_000_000L);
             q.work(level, seenWave - 100, clock);
             q.planAhead(level, seenWave - 100, clock);
@@ -1641,7 +1641,7 @@ public final class RuinBackgroundGameTests {
         try {
             q.offer(chunk, d);
             long wave = ScarQueue.due(d, pos);
-            ua.zentix.incoming.nuclear.world.WorkClock clock = ua.zentix.incoming.nuclear.world.WorkClock.counting(1_000_000);
+            ua.zentix.base.api.WorkClock clock = ua.zentix.base.api.WorkClock.counting(1_000_000);
             clock.start(10_000_000_000L);
             q.work(level, wave - 1, clock);
             h.assertTrue("plan in the background".equals(q.diagState(pos.toLong(), wave)), "the plan is not sent to the background: " + q.diagState(pos.toLong(), wave));

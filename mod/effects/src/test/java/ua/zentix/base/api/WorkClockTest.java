@@ -1,4 +1,4 @@
-package ua.zentix.incoming.nuclear.world;
+package ua.zentix.base.api;
 
 import org.junit.jupiter.api.Test;
 

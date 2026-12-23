@@ -1,5 +1,6 @@
 package ua.zentix.incoming.gametest;
 
+import ua.zentix.base.api.UnitQueue;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -39,7 +40,7 @@ import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.warhead.GroundMaterial;
 import ua.zentix.incoming.compat.SubLevels;
 import ua.zentix.incoming.grid.Blackouts;
-import ua.zentix.incoming.nuclear.world.WorkClock;
+import ua.zentix.base.api.WorkClock;
 import ua.zentix.incoming.registry.ModDamageTypes;
 import ua.zentix.incoming.strike.AreaLoader;
 import ua.zentix.incoming.strike.StrikeWorld;

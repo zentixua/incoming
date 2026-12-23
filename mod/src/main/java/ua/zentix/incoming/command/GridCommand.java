@@ -24,7 +24,7 @@ import ua.zentix.incoming.grid.ChunkSaves;
 import ua.zentix.incoming.grid.Node;
 import ua.zentix.incoming.grid.Outage;
 import ua.zentix.incoming.grid.PowerGrid;
-import ua.zentix.incoming.nuclear.world.WorkClock;
+import ua.zentix.base.api.WorkClock;
 import ua.zentix.incoming.registry.ModAttachments;
 
 import java.util.Locale;

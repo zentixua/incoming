@@ -29,7 +29,7 @@ import ua.zentix.incoming.strike.StrikeWorld;
 import ua.zentix.incoming.strike.Waypoints;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.target.Target;
-import ua.zentix.incoming.work.UnitQueue;
+import ua.zentix.base.api.UnitQueue;
 
 import java.util.ArrayList;
 import java.util.List;

@@ -45,6 +45,7 @@ neoForge.addModdingDependenciesTo(sourceSets.lab)
 tasks.named('jar', Jar) { from(all) }
 
 neoForge {
+    accessTransformers.from file('src/base/resources/META-INF/accesstransformer.cfg')
     mods {
         zentix_matter { sourceSet(matter.main) }
         zentix_effects { (['main', 'lab'] + parts.keySet()).each { sourceSet(sourceSets[it]) } }

@@ -15,7 +15,7 @@ import ua.zentix.incoming.nuclear.radiation.RadiationDose;
 import ua.zentix.incoming.nuclear.radiation.RetinaScars;
 import ua.zentix.incoming.nuclear.world.FarLods;
 import ua.zentix.incoming.nuclear.world.NuclearWorld;
-import ua.zentix.incoming.nuclear.world.WorkClock;
+import ua.zentix.base.api.WorkClock;
 import ua.zentix.incoming.strike.ArrivalTickets;
 import ua.zentix.incoming.strike.CameraLink;
 import ua.zentix.incoming.strike.PickHints;
@@ -150,10 +150,6 @@ public final class ModAttachments {
     /** Overworld: common-budget impact-lane clock ({@link WorkScheduler#impactClock}); not saved. */
     public static final Supplier<AttachmentType<WorkClock>> IMPACT_CLOCK = REGISTER.register("impact_clock",
             () -> AttachmentType.builder(WorkScheduler::newImpactClock).build());
-
-    /** Overworld: measured tick reserve and the two IMPACT windows; discarded on world exit. */
-    public static final Supplier<AttachmentType<ua.zentix.incoming.work.ImpactTiming>> IMPACT_TIMING = REGISTER.register("impact_timing",
-            () -> AttachmentType.builder(() -> new ua.zentix.incoming.work.ImpactTiming()).build());
 
     /** Overworld: pace of the mod's background chunk loads ({@link ua.zentix.incoming.work.ChunkLoadPace}); not saved. */
     public static final Supplier<AttachmentType<ua.zentix.incoming.work.ChunkLoadPace>> CHUNK_LOAD_PACE = REGISTER.register("chunk_load_pace",

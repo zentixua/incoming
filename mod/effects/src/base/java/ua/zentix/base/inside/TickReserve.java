@@ -1,4 +1,4 @@
-package ua.zentix.incoming.work;
+package ua.zentix.base.inside;
 
 /** Recent measured mandatory server work, excluding our lanes and proven optional chunk saving. */
 public final class TickReserve {

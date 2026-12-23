@@ -10,9 +10,9 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.entity.StrikeProjectile;
 import ua.zentix.incoming.nuclear.world.StrikeRemovals;
-import ua.zentix.incoming.nuclear.world.WorkClock;
+import ua.zentix.base.api.WorkClock;
 import ua.zentix.incoming.registry.ModAttachments;
-import ua.zentix.incoming.work.UnitQueue;
+import ua.zentix.base.api.UnitQueue;
 import ua.zentix.incoming.work.WorkScheduler;
 
 import java.util.ArrayList;

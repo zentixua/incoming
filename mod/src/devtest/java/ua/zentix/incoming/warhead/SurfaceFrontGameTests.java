@@ -11,8 +11,8 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.nuclear.world.WorkClock;
-import ua.zentix.incoming.work.UnitQueue;
+import ua.zentix.base.api.WorkClock;
+import ua.zentix.base.api.UnitQueue;
 
 /** Loading failures and the front's arrival times belong to the queue's waits, not the front's work loop. */
 @GameTestHolder(Incoming.MOD_ID)

@@ -18,7 +18,7 @@ import java.util.Map;
  * <p>
  * Measurement only, no behavior changes. Observer thread wakes every {@link #SAMPLE_MS}, compares tick mark, and samples
  * stacks only during a stall. Singleplayer pause (menu) is not a stall. Measurement, not world state (as
- * {@code WorkScheduler.ownNanos}), hence static.
+ * {@code WorkBudget.ownNanos}), hence static.
  */
 public final class StallWatch {
     static final long STALL_MS = 2000;

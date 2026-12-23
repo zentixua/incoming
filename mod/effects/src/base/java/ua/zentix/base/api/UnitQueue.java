@@ -1,8 +1,7 @@
-package ua.zentix.incoming.work;
+package ua.zentix.base.api;
 
 import net.minecraft.server.level.ServerLevel;
-import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.nuclear.world.WorkClock;
+import ua.zentix.base.Base;
 
 import java.util.ArrayList;
 import java.util.ArrayDeque;
@@ -10,7 +9,7 @@ import java.util.Deque;
 import java.util.List;
 
 /**
- * One lane's queue in one world ({@link WorkScheduler}); each job is a chain of short units.
+ * One lane's queue in one world ({@link WorkBudget.Lane}); each job is a chain of short units.
  * Heads run their first unit in enqueue order before any continuations. Continuations take one unit per turn,
  * retaining their rotation between windows and ticks, so an old fire sweep cannot monopolize a new blast front.
  * <p>
@@ -180,7 +179,7 @@ public final class UnitQueue {
                 clock.end(c0, kind);
             }
         } catch (RuntimeException ex) {
-            Incoming.LOG.error("{} failed with an exception and was removed", e.job.describe(), ex);
+            Base.LOG.error("{} failed with an exception and was removed", e.job.describe(), ex);
             return Outcome.DONE;
         }
     }
@@ -191,7 +190,7 @@ public final class UnitQueue {
         // Inactivity, not age: a job that ran units until a moment ago (a light repair waiting one tick for its fence)
         // has not failed to load its area.
         if (now - e.progressed < GIVE_UP_TICKS) return Outcome.SKIPPED;
-        Incoming.LOG.warn("{} cancelled: not ready for {} ticks", e.job.describe(), GIVE_UP_TICKS);
+        Base.LOG.warn("{} cancelled: not ready for {} ticks", e.job.describe(), GIVE_UP_TICKS);
         return Outcome.DONE;
     }
 
@@ -199,7 +198,7 @@ public final class UnitQueue {
         try {
             e.job.end(level);
         } catch (RuntimeException ex) {
-            Incoming.LOG.error("{}: release failed", e.job.describe(), ex);
+            Base.LOG.error("{}: release failed", e.job.describe(), ex);
         }
     }
 
@@ -245,7 +244,7 @@ public final class UnitQueue {
                     List<String> left = new ArrayList<>();
                     for (Entry e : heads) left.add(e.job.describe());
                     for (Entry e : tails) left.add(e.job.describe());
-                    Incoming.LOG.warn("Shutdown: impact work still draining after {} s, finishing: {}", SLOW_DRAIN_NANOS / 1_000_000_000L, left);
+                    Base.LOG.warn("Shutdown: work still draining after {} s, finishing: {}", SLOW_DRAIN_NANOS / 1_000_000_000L, left);
                 }
             }
         } finally {
