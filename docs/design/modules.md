@@ -59,8 +59,8 @@ A change of a type changes this section in the same PR. SI units everywhere, pla
 - `Shock`: the law of the wave in air (peak, impulse, phase, arrival, reflection), used by blast, destruction, hearing and the nuke.
 - `Scene`: the only `Matter` of the client (`host`: Incoming lends its engine; without it the scene runs a plain one), `add` a source, `dust` of a block, `lamps` (they light smoke, and blocks through the game's own light engine), `paint` for flames before glass and smoke, `flash`, `shake`, `sound` with its delay by distance (every event of every part and mod in one mix, `scene/sound/Ear`: one ceiling, quiet ones become a rumble), `add(Body)` for a moving solid.
 - `Craft`: craft of Create Aeronautics (Sable): a place on one to the world and back, craft near a place, whether a place is in the far corner where their blocks lie. `push`: a speed given to it at a point, `plotCells` its blocks. The writer refuses such places except through `explodedOn`, which asks claims about where they are in the world.
-- `base/api/sound`: how a sound of known power comes to an ear (air, ground, shadow, background), the same for a server that asks who hears it and a client that plays it.
-- Stay in Incoming, as only the nuke, the blackout or engines use them: its delivery of whole chunks, pace of loading, recovery clock, light repair, engine sounds, terrain echo, the law of deafness.
+- `base/api/sound`: how a sound of known power comes to an ear (air, ground, shadow, background), the wave as the ear gets it and its dose, the same for a server that asks who hears it and a client that plays it.
+- Stay in Incoming, as only the nuke, the blackout or engines use them: its delivery of whole chunks, pace of loading, recovery clock, light repair, engine sounds, the law of deafness.
 
 ## Calls between parts
 1. blast -> destruction. Pure, no allocation on the hot path: `ask(BlockWindow, pos, Load)` breaks or not, share let through, starting speed; `contact(BlockWindow, face, axis, depth, kg)` the hole,

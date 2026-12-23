@@ -155,7 +155,15 @@ public final class BlastClient {
     private static final List<Later> LATER = new ArrayList<>();
     private static WeakReference<ClientLevel> in = new WeakReference<>(null);
 
+    /** The world left takes its sounds along, before the first of a new one. */
+    private static void of(ClientLevel level) {
+        if (in.refersTo(level)) return;
+        in = new WeakReference<>(level);
+        LATER.clear();
+    }
+
     private static void heard(Shown.Seen s, Vec3 at, long seed) {
+        of(Minecraft.getInstance().level);
         double kg = s.kg();
         // water lets little of the wave out, dull and deep (est.)
         BlastMix.Charge c = s.water() > 0 ? new BlastMix.Charge(Math.max(100, kg), Math.max(.02 * kg, Shock.GROUND * kg * Water.vents(kg, -s.high())), .15)
@@ -166,10 +174,7 @@ public final class BlastClient {
     static {
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
             ClientLevel level = Minecraft.getInstance().level;
-            if (!in.refersTo(level)) {
-                in = new WeakReference<>(level);
-                LATER.clear();
-            }
+            of(level);
             if (level != null && !Minecraft.getInstance().isPaused()) LATER.removeIf(l -> l.sound.tick(level, peak -> {
                 // the push and the blow on the ears come with the wave
                 Scene.shake(Math.min(1, Math.sqrt(peak / 6e4)));
