@@ -116,7 +116,7 @@ void main() {
             vec4 li = textureLod(LIGHT, lc, 0.); READ(1);
             // one phase of the detail a sample, by its share: the past averages them, and only for a moment (two mixed blur)
             vec4 c0; if (fract(j + float(i) * .61803) < smoothstep(.3, .7, li.z)) { c0 = textureLod(C1, lc, 0.); } else { c0 = textureLod(C0, lc, 0.); } READ(1);
-            float k = DETAIL * c0.w, g = WIDE * min(k, 1.);
+            float k = DETAIL * c0.w, g = WIDE * min(k, 1.), fold = 1.;
             if (h.up >= 0 && g > .02 && !apart) {
                 vec3 ua = (h.upBase + within(h.up, h.upWalls, x / h.upCell - h.upOrg, far_)) / SZ; a = mix(a, textureLod(S, ua, 0.), g); READ(1);
             }
@@ -141,12 +141,12 @@ void main() {
                 // the billow's own shade: what the detail adds or takes on the way to the sun, a fold and no deeper however dense it is
                 float more = 0.; if (T * e0 * st > .03) { float n1 = billow(x0 + to, wa); more = min((broken(e, fl.w, n1, got, k) - e) * cell * 1.6, FOLD); }
                 float pit = max(-nz, 0.) * k * min(fl.w * cell, 1.5);
-                li.x = max(li.x + more, li.x * .25) + .9 * pit; li.y *= exp(-.25 * max(more, 0.) - .6 * pit); e = e0;
+                li.x = max(li.x + more, li.x * .25) + .9 * pit; fold = exp(-.25 * max(more, 0.) - .6 * pit); li.y *= fold; e = e0;
             } else
 #endif
             lifted(li, h, c, d, fl.w * cell, T, nodes);
             vec3 al = a.rgb / a.w, sc = vec3(0), ap = al, gl = vec3(0); float am = 1., ex_ = 1.;
-            if (LIGHTS > 0) { gl = textureLod(GLOW, lc, 0.).rgb; READ(1); }
+            if (LIGHTS > 0) { gl = textureLod(GLOW, lc, 0.).rgb * fold * fold; READ(1); }
             for (int o = 0; o < 4; o++) { sc += am * ap * ph[o] * exp(-ex_ * li.x); am *= .78; ex_ *= .4; ap *= al; }
             vec3 ms = al / (1.25 - .25 * al);
             sc = sc * 1.7 * SUNC + ms * (1.35 * (SKYC * li.y + (SUNC * max(SUN.y, 0.) / 1.6 + SKYC) * vec3(.20, .19, .14) * li.w) + gl);     // SUNC: the beam by 1.6

@@ -28,6 +28,8 @@ light and transmittance in front of a point (layer quads, probes, glass).
   renewed everywhere at once, the whole cloud changes its face together.
 - In a violent flow both lives pass up to 2.7 times faster (`MatterPicture.pace`, by the fastest gas): a jet along a street at
   30 m/s pulls even the slow coordinate into hair. Shorter lives everywhere would change the face of calm clouds.
+- Fire light on matter is held back above half of white (`light.csh` `FIRELIT`) and shaded by the billows' folds as the sky's is: cut at
+  white, a cloud at night was one flat orange, brighter than its fire.
 - A cell's own share moves the surface by less than a cell, too little for lumps two to four cells wide: broken matter takes 0.7
   of its share from the parent cell (`WIDE`), a band twice as wide with the same matter.
 - `w` of the carried coordinates is how broken the matter is: made by shear and wherever a source or a wave gives matter,
