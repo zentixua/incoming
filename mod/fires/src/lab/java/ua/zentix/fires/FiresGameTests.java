@@ -1,5 +1,7 @@
 package ua.zentix.fires;
 
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.UUIDUtil;
@@ -7,17 +9,22 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntArrayTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
@@ -88,6 +95,60 @@ public final class FiresGameTests {
                     t.assertTrue(level.getBlockState(log).is(Blocks.OAK_LOG), "no charred log is left");
                     level.setBlockAndUpdate(log.above(), Blocks.FIRE.defaultBlockState());
                 }).thenWaitUntil(() -> t.assertTrue(level.getBlockState(log.above()).isAir(), "it burns on on a burnt log")).thenSucceed();
+    }
+
+    /** Lava, lightning: none has a line of code here, the game puts its fire down for them. */
+    @GameTest(template = "pad", timeoutTicks = 1200)
+    public static void lavaLightsBoards(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos lava = t.absolutePos(AT);
+        for (Direction d : Direction.Plane.HORIZONTAL) level.setBlockAndUpdate(lava.relative(d), Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(lava, Blocks.LAVA.defaultBlockState());
+        List<BlockPos> wood = new ArrayList<>();
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) wood.add(lava.offset(x, 2, z));
+        for (BlockPos p : wood) level.setBlockAndUpdate(p, Blocks.OAK_PLANKS.defaultBlockState());
+        t.onEachTick(() -> {
+            if (level.getFluidState(lava).is(FluidTags.LAVA)) level.getFluidState(lava).randomTick(level, lava, level.random);
+        });
+        t.succeedWhen(() -> t.assertTrue(wood.stream().anyMatch(p -> Fires.burns(level, p)), "lava lights nothing"));
+    }
+
+    @GameTest(template = "pad", timeoutTicks = 1200)
+    public static void lightningLightsBoards(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos wood = t.absolutePos(AT);
+        level.setBlockAndUpdate(wood, Blocks.OAK_PLANKS.defaultBlockState());
+        LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level);
+        bolt.moveTo(Vec3.atBottomCenterOf(wood.above()));
+        level.addFreshEntity(bolt);
+        t.succeedWhen(() -> t.assertTrue(Fires.burns(level, wood), "lightning lights nothing"));
+    }
+
+    /** A house of the game, built by nobody here: lit at one block of the floor, all of it goes, whatever its author joined. */
+    @GameTest(template = "pad", batch = "village", timeoutTicks = 12000)
+    public static void aVillageHouseBurnsDown(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        // off the platform: it is too small
+        BlockPos at = t.absolutePos(BlockPos.ZERO).offset(200, 100, 200);
+        ChunkPos middle = new ChunkPos(at);
+        List<ChunkPos> near = ChunkPos.rangeClosed(middle, 3).toList();
+        for (ChunkPos c : near) {
+            level.setChunkForced(c.x, c.z, true);
+            level.getChunk(c.x, c.z);
+        }
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-8, -1, -8), at.offset(24, -1, 24))) level.setBlock(p, Blocks.GRASS_BLOCK.defaultBlockState(), 2);
+        level.getStructureManager().getOrCreate(ResourceLocation.withDefaultNamespace("village/plains/houses/plains_medium_house_1"))
+                .placeInWorld(level, at, at, new StructurePlaceSettings(), level.random, 2);
+        List<BlockPos> wood = new ArrayList<>();
+        for (BlockPos p : BlockPos.betweenClosed(at, at.offset(16, 16, 16))) if (Fires.fuel(level, p)) wood.add(p.immutable());
+        BlockPos lit = wood.stream().filter(p -> level.getBlockState(p).is(Blocks.OAK_PLANKS) && level.getBlockState(p.above()).isAir()).findFirst().orElseThrow();
+        level.setBlockAndUpdate(lit.above(), Blocks.FIRE.defaultBlockState());
+        t.startSequence().thenWaitUntil(() -> t.assertTrue(Fires.burns(level, lit), "the floor has not caught"))
+                .thenWaitUntil(() -> t.assertTrue(wood.stream().noneMatch(p -> Fires.burns(level, p)), "it still burns")).thenExecute(() -> {
+                    long left = wood.stream().filter(p -> Fires.fuel(level, p)).count();
+                    for (ChunkPos c : near) level.setChunkForced(c.x, c.z, false);
+                    t.assertTrue(left < wood.size() / 5, "of " + wood.size() + " blocks that burn " + left + " are whole");
+                }).thenSucceed();
     }
 
     /** What answers fire itself does so, and is not burnt for boards. */
