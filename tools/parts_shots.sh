@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Plays a lab scene of the libraries in the game without Incoming (mod/effects/src/lab, LabScene) and photographs it:
 #   tools/parts_shots.sh <scene> [seconds,seconds…]      pictures: mod/effects/run/client/shots/<scene>-<s>.png
-# LAB_DAY: time of day, ticks (default 10200). LAB_CLIP=<seconds>: a clip beside them, <scene>.mp4. Without a display: Xvfb and the CPU (Mesa), slow (a second a
+# LAB_DAY: time of day, ticks (default 10200). Clips: tools/lab_film.sh. Without a display: Xvfb and the CPU (Mesa), slow (a second a
 # tick with much smoke) but the same scene: the game waits for its pictures. INCOMING_MATTER_BRICKS (default 192 there): finer smoke for more time.
 set -euo pipefail
 cd "$(dirname "$0")/../mod"

@@ -106,13 +106,20 @@ neoForge {
             // a clip of a scene of the lab (lab/Film.java): LAB_FILM=flats xvfb-run ./gradlew runPartsClient
             systemProperty 'lab.film', System.getenv('LAB_FILM') ?: ''
             // tools/parts_shots.sh: a scene of the lab played and photographed without anyone at the keyboard
-            ['scene', 'shots', 'day', 'clip'].each { if (System.getenv("LAB_${it.toUpperCase()}")) systemProperty "zentix.lab.$it", System.getenv("LAB_${it.toUpperCase()}") }
+            ['scene', 'shots', 'day'].each { if (System.getenv("LAB_${it.toUpperCase()}")) systemProperty "zentix.lab.$it", System.getenv("LAB_${it.toUpperCase()}") }
             // on the CPU the engine would fall behind the game's clock and skip: every step is made, however long it takes
             if (System.getenv('LIBGL_ALWAYS_SOFTWARE')) systemProperty 'incoming.matter.exact', 'true'
             if (System.getenv('INCOMING_MATTER_BRICKS')) systemProperty 'incoming.matter.bricks', System.getenv('INCOMING_MATTER_BRICKS')
-            if (System.getenv('LAB_SCENE') || System.getenv('LAB_FILM')) programArguments.addAll '--width', '1280', '--height', '720'
+            if (System.getenv('LAB_SCENE') || System.getenv('LAB_FILM')) {
+                def size = (System.getenv('LAB_SIZE') ?: '1280x720').split('x')
+                programArguments.addAll '--width', size[0], '--height', size[1]
+            }
         }
-        configureEach { logLevel = org.slf4j.event.Level.INFO }
+        configureEach {
+            logLevel = org.slf4j.event.Level.INFO
+            // as on a machine the physics library does not know: falls end at once
+            systemProperty 'zentix.physics.off', System.getenv('LAB_NO_PHYSICS') ?: 'false'
+        }
     }
 }
 // a new world each time, as in mod/build.gradle

@@ -4,6 +4,8 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -14,22 +16,21 @@ import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix3f;
 import org.joml.Quaternionf;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 import ua.zentix.base.api.Running;
 import ua.zentix.destruction.DestructionMod;
 import ua.zentix.destruction.game.FallPackets;
 import ua.zentix.destruction.game.Materials;
-import ua.zentix.destruction.run.Collapse;
 import ua.zentix.destruction.run.Shown;
+import ua.zentix.scene.Scene;
 
 /**
  * The falls a player sees. The server tells a tick of a fall at a time; between two of them the pieces go on by their own speed, never
@@ -44,10 +45,13 @@ public final class FallsShown {
         final Shown shown;
         final Int2ObjectOpenHashMap<PieceMesh> meshes = new Int2ObjectOpenHashMap<>();
         final List<Settling> settling = new ArrayList<>();
+        final Int2ObjectOpenHashMap<InTheWay> solids = new Int2ObjectOpenHashMap<>();
+        final Struck struck;
         float credit;
 
         One(int x, int y, int z) {
             shown = new Shown(x, y, z);
+            struck = new Struck(new BlockPos(x, y, z));
         }
     }
 
@@ -81,11 +85,31 @@ public final class FallsShown {
         BlockPos o = e.state().origin();
         One one = new One(o.getX(), o.getY(), o.getZ());
         all.put(e.id(), one);
-        told(e.id(), one, e.state().told());
+        try {
+            one.shown.read(e.state().told());
+        } catch (IllegalStateException x) {
+            broken(e.id(), x);
+            return;
+        }
+        // blocks that went before this player came: the server's own word is in the world already, and rubble may lie in their cells
+        one.shown.left.clear();
+        one.credit = TICK;
+        changes(Minecraft.getInstance().level, one);
     }
 
     void ended(Running.Shown<FallPackets.Whole> e) {
-        all.remove(e.id());
+        over(all.remove(e.id()));
+    }
+
+    private void broken(int id, IllegalStateException e) {
+        DestructionMod.LOG.warn("Destruction: a fall is not shown to its end: {}", e.getMessage());
+        over(all.remove(id));
+    }
+
+    private static void over(@Nullable One o) {
+        if (o == null) return;
+        o.struck.give();
+        o.solids.values().forEach(Scene::remove);
     }
 
     void told(FallPackets.Tick f) {
@@ -100,8 +124,7 @@ public final class FallsShown {
         try {
             o.shown.read(news);
         } catch (IllegalStateException e) {
-            DestructionMod.LOG.warn("Destruction: a fall is not shown to its end: {}", e.getMessage());
-            all.remove(id);
+            broken(id, e);
             return;
         }
         o.credit = TICK;
@@ -124,10 +147,22 @@ public final class FallsShown {
         for (Shown.Lies l : s.lies) s.state[l.block()] = Block.getId(Materials.lies(Block.stateById(s.state[l.block()]), l.turn(), l.block()));
         s.lies.clear();
         bits(level, s);
+        o.struck.take(s);
         o.meshes.keySet().removeIf(id -> !s.parts.containsKey(id));
+        // smoke goes round a piece from the frame its blocks are gone to the frame they stand again
+        o.solids.int2ObjectEntrySet().removeIf(e -> {
+            if (s.parts.containsKey(e.getIntKey())) return false;
+            Scene.remove(e.getValue());
+            return true;
+        });
+        for (Shown.Part part : s.parts.values()) if (part.block.length >= InTheWay.LEAST && !o.solids.containsKey(part.id)) {
+            InTheWay w = new InTheWay(s, part);
+            o.solids.put(part.id, w);
+            Scene.add(w);
+        }
     }
 
-    /** Bits and dust in the game's own particles until the shared scene takes them. */
+    /** Bits in the game's own particles; blows give dust and sound ({@link Struck}). */
     private void bits(ClientLevel level, Shown s) {
         Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         int left = 400;
@@ -139,16 +174,6 @@ public final class FallsShown {
                 level.addParticle(bit, true, x + spread(.4), y + spread(.4), z + spread(.4), b.speed().x / 20 + spread(.1), b.speed().y / 20 + spread(.1), b.speed().z / 20 + spread(.1));
         }
         s.bits.clear();
-        int voices = 3;
-        for (Collapse.Dust d : s.dust) {
-            double x = s.x0 + d.x(), y = s.y0 + d.y(), z = s.z0 + d.z();
-            if (left-- > 0) level.addParticle(ParticleTypes.CAMPFIRE_COSY_SMOKE, true, x + spread(.5), y, z + spread(.5), spread(.12) * d.strength(), .01, spread(.12) * d.strength());
-            if (voices > 0 && d.strength() > .3f && random.nextFloat() < d.strength()) {
-                voices--;
-                level.playLocalSound(x, y, z, SoundType.STONE.getBreakSound(), SoundSource.BLOCKS, 1 + 3 * d.strength(), .4f + .3f * random.nextFloat(), true);
-            }
-        }
-        s.dust.clear();
     }
 
     private double spread(double by) {
@@ -193,6 +218,53 @@ public final class FallsShown {
         return new PieceMesh(states, stood, lx, ly, lz, cx, cy, cz);
     }
 
+    private static boolean sees(Frustum view, double x, double y, double z, float r) {
+        return view.isVisible(new AABB(x - r, y - r, z - r, x + r, y + r, z + r));
+    }
+
+    private record Wanted(One of, Shown.Part part) {}
+
+    /**
+     * Faces of the pieces that come into sight. A house that lets go needs thousands in one frame, for its blocks are gone in that frame: the
+     * game's other threads help, and this one takes part, so it never waits for a thread that is busy with something else.
+     */
+    private void meshes(Frustum view) {
+        List<Wanted> wanted = new ArrayList<>();
+        Vector3f at = new Vector3f();
+        int blocks = 0;
+        for (One o : all.values()) for (Shown.Part p : o.shown.parts.values()) {
+            if (o.meshes.containsKey(p.id) || !sees(view, o.shown.x0 + p.at(at).x, o.shown.y0 + at.y, o.shown.z0 + at.z, p.radius + 1)) continue;
+            wanted.add(new Wanted(o, p));
+            blocks += p.block.length;
+        }
+        if (wanted.isEmpty()) return;
+        wanted.sort((a, b) -> b.part.block.length - a.part.block.length);
+        PieceMesh[] made = new PieceMesh[wanted.size()];
+        AtomicInteger next = new AtomicInteger();
+        CountDownLatch left = new CountDownLatch(made.length);
+        Runnable work = () -> {
+            for (int i; (i = next.getAndIncrement()) < made.length; ) {
+                Shown.Part p = wanted.get(i).part;
+                try {
+                    made[i] = mesh(wanted.get(i).of.shown, p.block, p.lx, p.ly, p.lz, p.cx, p.cy, p.cz);
+                } catch (RuntimeException e) {
+                    DestructionMod.LOG.warn("Destruction: a piece is not drawn", e);
+                    made[i] = new PieceMesh(new BlockState[0], new BlockPos[0], new int[0], new int[0], new int[0], 0, 0, 0);
+                } finally {
+                    left.countDown();
+                }
+            }
+        };
+        for (int i = Math.min(3, Math.min(made.length - 1, blocks / 200)); i > 0; i--) Util.backgroundExecutor().execute(work);
+        work.run();
+        try {
+            left.await();
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
+        for (int i = 0; i < made.length; i++) wanted.get(i).of.meshes.put(wanted.get(i).part.id, made[i]);
+    }
+
     void draw(Vec3 eye, Frustum view) {
         if (all.isEmpty()) return;
         long t = System.nanoTime();
@@ -204,15 +276,14 @@ public final class FallsShown {
         Vector3f at = new Vector3f();
         int now = mc.levelRenderer.getTicks();
         java.util.Set<RenderType> used = new java.util.LinkedHashSet<>();
+        meshes(view);
         for (One o : all.values()) {
             Shown s = o.shown;
             for (Shown.Part p : s.parts.values()) {
                 p.at(at);
                 double x = s.x0 + at.x, y = s.y0 + at.y, z = s.z0 + at.z;
-                float r = p.radius + 1;
-                if (!view.isVisible(new AABB(x - r, y - r, z - r, x + r, y + r, z + r))) continue;
+                if (!sees(view, x, y, z, p.radius + 1)) continue;
                 PieceMesh m = o.meshes.get(p.id);
-                if (m == null) o.meshes.put(p.id, m = mesh(s, p.block, p.lx, p.ly, p.lz, p.cx, p.cy, p.cz));
                 if (m.lit < 0 || now - m.lit > 3) {
                     m.lit = now + (p.id & 1);
                     Vector3f c = new Vector3f();

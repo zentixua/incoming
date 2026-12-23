@@ -1,19 +1,26 @@
 package ua.zentix.lab;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Vec3i;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.levelgen.structure.templatesystem.JigsawReplacementProcessor;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
@@ -26,13 +33,17 @@ import ua.zentix.base.api.Consequences;
 import ua.zentix.base.api.WorldRules;
 import ua.zentix.destruction.api.Destruction;
 
-/** Falls in the running game: what goes, what stays, what is not lost. Each test has a place of its own, far from the others'. */
+/** Falls in the running game: what goes, what stays, what is not lost. Each test has a place of its own, far from the others'. A batch of their own: houses are built in one tick, and the tests that count ticks would meet a late server. */
 @GameTestHolder(Base.ID)
 @PrefixGameTestTemplate(false)
 public final class FallGameTests {
+    /** New ground each run: the world may be kept. */
+    private static final int ORIGIN = 100_000 + new java.util.Random().nextInt(1000) * 10_000;
+
     /** The ground of the test world is at -60; chunks are loaded by hand, the pad is only the test's address. */
     private static BlockPos place(GameTestHelper test, int number) {
-        BlockPos o = test.absolutePos(BlockPos.ZERO).offset(200 * number, 0, 400);
+        // not from the test's own address: tests stand in a row, and their places would meet
+        BlockPos o = new BlockPos(ORIGIN + 200 * number, 0, 0);
         for (int x = -7; x <= 9; x++) for (int z = -7; z <= 9; z++) test.getLevel().setChunkForced((o.getX() >> 4) + x, (o.getZ() >> 4) + z, true);
         for (int x = -7; x <= 9; x++) for (int z = -7; z <= 9; z++) test.getLevel().getChunk((o.getX() >> 4) + x, (o.getZ() >> 4) + z);
         return new BlockPos(o.getX(), test.getLevel().getMinBuildHeight() + 4, o.getZ());
@@ -80,7 +91,7 @@ public final class FallGameTests {
         e.close();
     }
 
-    @GameTest(template = "pad", timeoutTicks = 20000)
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 20000)
     public static void aBlockOfFlatsLosesItsCorner(GameTestHelper test) {
         ServerLevel l = test.getLevel();
         BlockPos o = place(test, 1);
@@ -96,7 +107,7 @@ public final class FallGameTests {
         }).thenSucceed();
     }
 
-    @GameTest(template = "pad", timeoutTicks = 20000)
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 20000)
     public static void aCottageFallsOnAZombieAndSpillsItsChest(GameTestHelper test) {
         ServerLevel l = test.getLevel();
         BlockPos o = place(test, 2);
@@ -115,12 +126,13 @@ public final class FallGameTests {
             for (ItemEntity i : l.getEntitiesOfClass(ItemEntity.class, new AABB(o).inflate(20))) if (i.getItem().is(Items.DIAMOND)) diamonds += i.getItem().getCount();
             test.assertTrue(diamonds == 7, "diamonds " + diamonds);
             test.assertTrue(!z.isAlive() || z.getHealth() < health, "nothing struck the zombie");
-            test.assertTrue(l.getBlockState(o.offset(7, 2, 3)).isAir(), "the torch hangs in the air");
+            // rubble may lie in its place
+            test.assertTrue(!l.getBlockState(o.offset(7, 2, 3)).is(Blocks.WALL_TORCH), "the torch hangs in the air");
             test.assertTrue(hanging(l, o, 9, 10, 7) == 0, "blocks hang in the air");
         }).thenSucceed();
     }
 
-    @GameTest(template = "pad", timeoutTicks = 20000)
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 20000)
     public static void whatAPlayerBuiltInTheMeantimeStays(GameTestHelper test) {
         ServerLevel l = test.getLevel();
         BlockPos o = place(test, 3);
@@ -132,7 +144,7 @@ public final class FallGameTests {
         test.startSequence().thenIdle(10).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenExecute(() -> test.assertTrue(l.getBlockState(o).is(Blocks.DIAMOND_BLOCK), "gone")).thenSucceed();
     }
 
-    @GameTest(template = "pad", timeoutTicks = 20000)
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 20000)
     public static void aStoppedServerLeavesNothingInTheAir(GameTestHelper test) {
         ServerLevel l = test.getLevel();
         BlockPos o = place(test, 4);
@@ -148,7 +160,7 @@ public final class FallGameTests {
         }).thenSucceed();
     }
 
-    @GameTest(template = "pad", timeoutTicks = 20000)
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 20000)
     public static void protectedLandStands(GameTestHelper test) {
         ServerLevel l = test.getLevel();
         BlockPos o = place(test, 5);
@@ -172,7 +184,7 @@ public final class FallGameTests {
         }).thenSucceed();
     }
 
-    @GameTest(template = "pad", timeoutTicks = 20000)
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 20000)
     public static void aWorldWithoutFallsKeepsTheRest(GameTestHelper test) {
         ServerLevel l = test.getLevel();
         BlockPos o = place(test, 6);
@@ -202,7 +214,7 @@ public final class FallGameTests {
         });
     }
 
-    @GameTest(template = "pad", timeoutTicks = 20000)
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 20000)
     public static void whoFollowsTheEventHearsWhereBlocksWent(GameTestHelper test) {
         ServerLevel l = test.getLevel();
         BlockPos o = place(test, 7);
@@ -220,4 +232,93 @@ public final class FallGameTests {
             test.assertTrue(CARRIED.size() > 100 && lies > 30 && wrong == 0, CARRIED.size() + " heard of, " + lies + " lie, " + wrong + " of them nowhere");
         }).thenSucceed();
     }
+
+    /** What people build is not made for our laws: the game's own buildings, with their stairs, beds, vines, chains and gaps. */
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 20000)
+    public static void theGamesOwnBuildingsFallAndNothingHangs(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        List<BlockPos> at = new ArrayList<>();
+        List<Vec3i> size = new ArrayList<>();
+        List<Integer> hung = new ArrayList<>(), stood = new ArrayList<>();
+        for (int i = 0; i < BUILDINGS.length; i++) {
+            BlockPos o = place(test, 9 + i);
+            var t = l.getStructureManager().get(ResourceLocation.withDefaultNamespace(BUILDINGS[i])).orElseThrow();
+            t.placeInWorld(l, o, o, new StructurePlaceSettings().addProcessor(JigsawReplacementProcessor.INSTANCE), l.random, 2);
+            Vec3i n = t.getSize();
+            at.add(o);
+            size.add(n);
+            hung.add(hanging(l, o, n.getX(), n.getY(), n.getZ()));
+            stood.add(count(l, o, n.getX(), n.getY(), n.getZ()));
+            // a ball of four metres in a wall, a third along
+            BlockPos hit = o.offset(n.getX() / 3, 2, 0);
+            Destruction.Event e = Destruction.open(l, hit, House.cause());
+            for (BlockPos p : BlockPos.betweenClosed(hit.offset(-4, -2, -4), hit.offset(4, 4, 4))) if (p.closerThan(hit, 4.5) && !l.getBlockState(p).isAir()) e.remove(p.immutable(), Vec3.atLowerCornerOf(p.subtract(hit)), p.getX() % 2 == 0);
+            e.close();
+        }
+        test.startSequence().thenIdle(10).thenWaitUntil(() -> {
+            for (BlockPos o : at) test.assertTrue(!Destruction.falls(l, o, 60), "still falling");
+        }).thenExecute(() -> {
+            StringBuilder wrong = new StringBuilder();
+            for (int i = 0; i < at.size(); i++) {
+                Vec3i n = size.get(i);
+                int now = hanging(l, at.get(i), n.getX(), n.getY() + 4, n.getZ()), left = count(l, at.get(i), n.getX(), n.getY() + 4, n.getZ());
+                System.out.printf("FALL %s: %d -> %d blocks, hanging %d -> %d%n", BUILDINGS[i], stood.get(i), left, hung.get(i), now);
+                if (now > hung.get(i)) wrong.append(BUILDINGS[i]).append(' ').append(now - hung.get(i)).append(' ');
+            }
+            test.assertTrue(wrong.isEmpty(), "hangs: " + wrong);
+        }).thenSucceed();
+    }
+
+    private static int items(ServerLevel l, BlockPos o, net.minecraft.world.item.Item what) {
+        int n = 0;
+        for (ItemEntity i : l.getEntitiesOfClass(ItemEntity.class, new AABB(o).inflate(60))) if (i.getItem().is(what)) n += i.getItem().getCount();
+        return n;
+    }
+
+    /** What is one thing before is one thing after: a chest that falls with its floor, blocks a player takes out of a house on its way down. */
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 20000)
+    public static void nothingIsDoubled(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        BlockPos o = place(test, 20);
+        House.flats(l, o, 17, 9, 4);
+        List<BlockPos> chests = new ArrayList<>(), mined = new ArrayList<>();
+        for (int x = 2; x < 15; x += 3) for (int floor = 1; floor < 4; floor++) for (int z : new int[]{2, 6}) {
+            BlockPos p = o.offset(x, 0, z);
+            while (p.getY() < o.getY() + 60 && !(l.getBlockState(p).isAir() && p.getY() >= o.getY() + 4 * floor)) p = p.above();
+            (z == 2 ? chests : mined).add(p);
+            l.setBlockAndUpdate(p, (z == 2 ? Blocks.CHEST : Blocks.EMERALD_BLOCK).defaultBlockState());
+            if (z == 2) ((ChestBlockEntity) l.getBlockEntity(p)).setItem(0, new ItemStack(Items.DIAMOND, 7));
+        }
+        int gold = 0;
+        for (int x = 1; x < 16; x++) {
+            BlockPos p = o.offset(x, 0, 0);
+            l.setBlockAndUpdate(p.above(5), Blocks.EMERALD_ORE.defaultBlockState());
+            gold++;
+        }
+        int ore = gold;
+        knock(l, o, o.offset(16, 2, 8), o);
+        for (BlockPos p : mined) l.setBlockAndUpdate(p, Blocks.AIR.defaultBlockState());
+        test.startSequence().thenIdle(10).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenExecute(() -> {
+            int chest = items(l, o, Items.CHEST), emerald = items(l, o, Items.EMERALD_BLOCK), ores = items(l, o, Items.EMERALD) + items(l, o, Items.EMERALD_ORE);
+            for (BlockPos p : BlockPos.betweenClosed(o.offset(-20, 0, -20), o.offset(37, 24, 29))) {
+                var s = l.getBlockState(p);
+                if (s.is(Blocks.CHEST)) chest++;
+                if (s.is(Blocks.EMERALD_BLOCK)) emerald++;
+                if (s.is(Blocks.EMERALD_ORE)) ores++;
+            }
+            test.assertTrue(chest == chests.size(), chests.size() + " chests are " + chest);
+            test.assertTrue(items(l, o, Items.DIAMOND) + chestsIn(l, o) * 7 == 7 * chests.size(), "diamonds " + items(l, o, Items.DIAMOND));
+            test.assertTrue(emerald == 0, emerald + " blocks a player took lie there again");
+            test.assertTrue(ores == ore || !l.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS), "ore " + ore + " -> " + ores);
+        }).thenSucceed();
+    }
+
+    private static int chestsIn(ServerLevel l, BlockPos o) {
+        int n = 0;
+        for (BlockPos p : BlockPos.betweenClosed(o.offset(-20, 0, -20), o.offset(37, 24, 29))) if (l.getBlockEntity(p) instanceof ChestBlockEntity c && !c.isEmpty()) n++;
+        return n;
+    }
+
+    private static final String[] BUILDINGS = {"village/plains/houses/plains_big_house_1", "village/plains/houses/plains_temple_3", "village/taiga/houses/taiga_temple_1", "village/desert/houses/desert_temple_1",
+            "village/savanna/houses/savanna_medium_house_1", "village/snowy/houses/snowy_temple_1", "pillager_outpost/watchtower", "shipwreck/with_mast", "woodland_mansion/entrance", "ancient_city/city_center/city_center_2"};
 }

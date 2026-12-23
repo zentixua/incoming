@@ -17,7 +17,7 @@ import ua.zentix.destruction.law.Stuff;
  */
 final class Seen implements Cells {
     private final BlockWindow.Shot shot;
-    private final int cx, cz, wide, bottom, tall;
+    private final int cx, cz, y, wide, bottom, tall;
     private final boolean[] open;
     /** Answers by section, made when first asked for; one thread reads. */
     private final Stuff[][] stuff;
@@ -31,11 +31,25 @@ final class Seen implements Cells {
         shot = BlockWindow.shot(level, new BoundingBox(cx << 4, level.getMinBuildHeight(), cz << 4, (cx + wide << 4) - 1, level.getMaxBuildHeight() - 1, (cz + wide << 4) - 1));
         open = new boolean[wide * wide];
         stuff = new Stuff[wide * wide * tall][];
-        // claims go by chunk: one question for all of them
+        y = at.getY();
+        for (BlockPos p : allowed(writer)) open[(p.getX() >> 4) - cx + wide * ((p.getZ() >> 4) - cz)] = true;
+    }
+
+    /** Claims go by chunk: one question for all of them. */
+    private List<BlockPos> allowed(BlockWriter writer) {
         List<BlockPos> ask = new ArrayList<>(open.length);
-        for (int i = 0; i < open.length; i++) ask.add(new BlockPos((cx + i % wide << 4) + 8, at.getY(), (cz + i / wide << 4) + 8));
+        for (int i = 0; i < open.length; i++) ask.add(new BlockPos((cx + i % wide << 4) + 8, y, (cz + i / wide << 4) + 8));
         writer.filter(ask);
-        for (BlockPos p : ask) open[(p.getX() >> 4) - cx + wide * ((p.getZ() >> 4) - cz)] = true;
+        return ask;
+    }
+
+    /** Whether this writer may change the same places. */
+    boolean same(BlockWriter other) {
+        int n = 0;
+        for (boolean o : open) if (o) n++;
+        List<BlockPos> may = allowed(other);
+        for (BlockPos p : may) if (!open[(p.getX() >> 4) - cx + wide * ((p.getZ() >> 4) - cz)]) return false;
+        return may.size() == n;
     }
 
     /** Is the place inside, with this much round it. */

@@ -57,6 +57,7 @@ class TrackTest {
                 late = new Shown(5, 3, -7);
                 late.read(t.whole());
                 assertEquals(s.parts.keySet(), late.parts.keySet());
+                for (int b = 0; b < late.count; b++) assertTrue(late.liesX[b] == s.liesX[b] && late.liesY[b] == s.liesY[b] && late.liesZ[b] == s.liesZ[b], "block " + b + " lies elsewhere for who came later");
             }
             for (int b : s.left) here.remove(Town.key(s.liesX[b], s.liesY[b], s.liesZ[b]));
             for (Shown.Lies l : s.lies) here.add(Town.key(l.x(), l.y(), l.z()));

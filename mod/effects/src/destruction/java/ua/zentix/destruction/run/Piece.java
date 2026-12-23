@@ -26,6 +26,8 @@ public final class Piece {
     final Vector3f speedWas = new Vector3f(), spinWas = new Vector3f();
     /** Number of its body in the {@link Motion}. */
     public int body;
+    /** Real mass, for the energy of its blows. */
+    float kg;
     int still;
 
     Piece(int id, int parent, int[] block, int[] lx, int[] ly, int[] lz, float cx, float cy, float cz, float mass, float radius, float born) {

@@ -113,6 +113,54 @@
     },
     "minecraft:soul_lantern": {
       "material": "trifle"
+    },
+    "minecraft:smooth_stone": {
+      "material": "concrete"
+    },
+    "minecraft:smooth_stone_slab": {
+      "material": "concrete"
+    },
+    "minecraft:quartz_block": {
+      "material": "concrete"
+    },
+    "minecraft:smooth_quartz": {
+      "material": "concrete"
+    },
+    "minecraft:smooth_quartz_slab": {
+      "material": "concrete"
+    },
+    "minecraft:smooth_quartz_stairs": {
+      "material": "concrete"
+    },
+    "minecraft:quartz_slab": {
+      "material": "concrete"
+    },
+    "minecraft:quartz_stairs": {
+      "material": "concrete"
+    },
+    "minecraft:quartz_bricks": {
+      "material": "concrete"
+    },
+    "minecraft:quartz_pillar": {
+      "material": "concrete"
+    },
+    "minecraft:chiseled_quartz_block": {
+      "material": "concrete"
+    },
+    "minecraft:deepslate_tiles": {
+      "material": "roof"
+    },
+    "minecraft:deepslate_tile_slab": {
+      "material": "roof"
+    },
+    "minecraft:deepslate_tile_stairs": {
+      "material": "roof"
+    },
+    "minecraft:deepslate_tile_wall": {
+      "material": "roof"
+    },
+    "minecraft:cracked_deepslate_tiles": {
+      "material": "roof"
     }
   }
 }

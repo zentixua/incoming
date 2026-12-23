@@ -22,6 +22,7 @@ record BlastScene(BiConsumer<ServerLevel, BlockPos> builds, Vec3 tnt, Vec3 eye, 
             if (y == 5 || side) level.setBlockAndUpdate(at.offset(x, y, z), (y == 5 ? Blocks.OAK_PLANKS : (x + z) % 3 == 0 && y > 0 && y < 3 ? Blocks.GLASS : Blocks.BRICKS).defaultBlockState());
         }
     }, new Vec3(.5, 0, .5), new Vec3(-16, 4, -18), new Vec3(4, 4, 0));
+    static final BlastScene INSIDE = new BlastScene(HOUSE.builds, new Vec3(7.5, 0, .5), HOUSE.eye, HOUSE.target);
     static final BlastScene POND = pond(3), POOL = pond(1);
 
     private static BlastScene pond(int deep) {
@@ -29,6 +30,11 @@ record BlastScene(BiConsumer<ServerLevel, BlockPos> builds, Vec3 tnt, Vec3 eye, 
             for (BlockPos p : BlockPos.betweenClosed(at.offset(-12, -1 - deep, -12), at.offset(12, -1, 12)))
                 level.setBlock(p, (p.getY() < at.getY() - deep || Math.max(Math.abs(p.getX() - at.getX()), Math.abs(p.getZ() - at.getZ())) == 12 ? Blocks.STONE : Blocks.WATER).defaultBlockState(), 2);
         }, new Vec3(.5, -deep, .5), new Vec3(-30, 5, -20), new Vec3(0, 11, 0));
+    }
+
+    @Override
+    public double lasts() {
+        return 9;
     }
 
     @Override
