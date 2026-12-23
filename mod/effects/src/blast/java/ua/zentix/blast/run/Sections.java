@@ -1,0 +1,68 @@
+package ua.zentix.blast.run;
+
+import java.util.Arrays;
+import java.util.Map;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
+import ua.zentix.base.api.BlockWindow;
+import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Stuff;
+
+/**
+ * A window as the laws read it, translated by whole sections as they are touched: a strong wave asks for a million cells, and one by one through
+ * windows laid over windows that took most of its time. For one thread.
+ */
+final class Sections implements Cells {
+    private static final Stuff[] EMPTY = new Stuff[4096];
+
+    static {
+        Arrays.fill(EMPTY, Stuff.AIR);
+    }
+
+    private final BlockWindow window;
+    private final Map<BlockState, Stuff> answers = new Reference2ObjectOpenHashMap<>();
+    private final int x0, y0, z0, x1, y1, z1, nx, ny;
+    private final Stuff[][] sections;
+
+    /** @param box nothing is known outside it */
+    Sections(BlockWindow window, BoundingBox box) {
+        this.window = window;
+        x0 = box.minX();
+        y0 = box.minY();
+        z0 = box.minZ();
+        x1 = box.maxX();
+        y1 = box.maxY();
+        z1 = box.maxZ();
+        nx = (x1 >> 4) - (x0 >> 4) + 1;
+        ny = (y1 >> 4) - (y0 >> 4) + 1;
+        sections = new Stuff[nx * ny * ((z1 >> 4) - (z0 >> 4) + 1)][];
+    }
+
+    @Override
+    public Stuff at(int x, int y, int z) {
+        if (x < x0 || y < y0 || z < z0 || x > x1 || y > y1 || z > z1) return Stuff.UNKNOWN;
+        int i = (x >> 4) - (x0 >> 4) + nx * ((y >> 4) - (y0 >> 4) + ny * ((z >> 4) - (z0 >> 4)));
+        Stuff[] s = sections[i];
+        if (s == null) s = sections[i] = section(x & ~15, y & ~15, z & ~15);
+        return s[(y & 15) << 8 | (z & 15) << 4 | x & 15];
+    }
+
+    private Stuff[] section(int x, int y, int z) {
+        if (window.empty(x, y, z)) return EMPTY;
+        Stuff[] s = new Stuff[4096];
+        BlockState last = null;
+        Stuff of = Stuff.AIR;
+        for (int i = 0; i < 4096; i++) {
+            int a = x + (i & 15), b = y + (i >> 8), c = z + (i >> 4 & 15);
+            if (!window.known(a, b, c)) {
+                s[i] = Stuff.UNKNOWN;
+                continue;
+            }
+            BlockState state = window.at(a, b, c);
+            if (state != last) of = answers.computeIfAbsent(last = state, Matter::of);
+            s[i] = of;
+        }
+        return s;
+    }
+}

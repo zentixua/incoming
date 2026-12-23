@@ -618,7 +618,7 @@ public final class Matter {
                 }
                 if (s.wave != null) engine.wave(s.wave, until, step);
                 if (!fits(in.size(), of.size(), places)) { waiting = true; continue; }
-                if (!s.wide) { MatterCalls.mark("events"); if (!of.isEmpty()) s.pent = Release.indoors(of, blocks, walls(s, age, t), x, s.at.y, z, s.pent); MatterCalls.mark("indoors"); }
+                if (!s.wide) { MatterCalls.mark("events"); if (!of.isEmpty() || s.pent > Release.NONE) s.pent = Release.indoors(of, blocks, walls(s, age, t), x, s.at.y, z, s.pent, step); MatterCalls.mark("indoors"); }
                 in.addAll(of);
                 s.given = until;
             }
@@ -636,7 +636,7 @@ public final class Matter {
         // a cloud's first step is late by nature: whole in the burst's own frame it would hold that up
         if (single && engine.picture.lit() && !engine.preparing() && Pairs.hurries(late, STEP)) engine.work(1);
         moment = now - start;
-        if (!past) drop(s -> !Double.isNaN(s.given) && s.over(s.given));      // the past may begin again
+        if (!past) drop(s -> !Double.isNaN(s.given) && s.over(s.given) && s.pent <= Release.NONE);      // the past may begin again
         idle = events.isEmpty() && engine.bricksInUse() == 0 && !engine.busy();
         if (idle) { blocks.clean(); engine.grid.forget(); ClientGas.close(); }       // no frame comes to free the blocks it read
     }

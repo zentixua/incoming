@@ -43,7 +43,7 @@ Incoming and world mods -> all. Nothing else; the class path of each subproject 
 A change of a type changes this section in the same PR. SI units everywhere, places in blocks. `mod/effects/src/lab` `Example` uses nothing else.
 - `Cause`: id of the event, origin (which mod), who (player, entity type or none) and `WorldRules`: what the world allows, taken when the event is ordered. Saved with every running fire, fall and pool.
 - `BlockWindow`: block states of a box; a `Shot` is readable off the server thread, shares its sections with the other shots of the tick, answers `UNKNOWN` for what is not in memory and whether a place
-  has changed since (`current`); `without` shows it with blocks gone. **All laws take this, never `ServerLevel`.**
+  has changed since (`current`); `without` shows it with blocks gone; `empty` tells when a whole section is air for sure, so a reader passes over it. **All laws take this, never `ServerLevel`.**
 - `BlockFacts`: `Material` (strength, mass, limits, what it becomes in a pile), share of a full block, fuel in kg, alive, wet; one shared object per state, no allocation. The data map `zentix_effects:facts` first, then a guess from the block's traits.
 - `Load`: peak, impulse, seconds, the way it pushes and the face it comes to (a zero way: gas pressing from inside a room). `Load.Contact`: a charge on a face. `Load.Field`: load by place and time, for wide sweeps (glass).
   Whether the back is free is read from the window by the one who answers.

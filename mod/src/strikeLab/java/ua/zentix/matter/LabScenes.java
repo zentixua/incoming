@@ -39,6 +39,7 @@ final class LabScenes {
             w.box(-30, 0, -20, -22, 9, 20, 2);
         }
         if (scene.equals("cell")) { w.box(-6, 0, -6, 7, 12, 7, 2); w.box(-4, 0, -4, 5, 4, 5, 0); }           // the strike goes off inside: a closed room under 8 m of stone, as the sandbox's "sealed"
+        if (scene.equals("door")) { w.box(-5, 0, -5, 6, 5, 6, 2); w.box(-4, 0, -4, 5, 4, 5, 0); w.box(5, 0, 0, 6, 2, 1, 0); }      // the same in a house that still stands, its door open
         if (scene.equals("shut")) { w.box(10, 0, -6, 22, 7, 3, 2); w.box(11, 2, -5, 21, 6, 2, 0); }             // sealed, over the side of a brick of every level; the room is the most air of the cells of 4 m under its roof
         return w;
     }
@@ -227,6 +228,8 @@ final class LabScenes {
                 if (n % every == 0) { System.out.printf(Locale.ROOT, "bench t=%.0f bricks=%d step %.2f ms (worst %.2f) picture %.2f ms (worst %.2f) light %.2f ms%n", e.time(), e.bricksInUse(), spent[0] / 1e6 / every, spent[1] / 1e6, spent[2] / 1e6 / every, spent[3] / 1e6, spent[4] / 1e6 / every); java.util.Arrays.fill(spent, 0); }
             }
             // the house goes to coarse cells and back, as where a player leaves and returns: a second wave asks for fine ones
+            // its wall and a part of the roof are blown out
+            if (scene.equals("door") && !again && set.containsKey("breaks") && e.time() > f(set, "breaks", 0)) { again = true; w.box(5, 0, -4, 6, 4, 5, 0); w.box(0, 4, -4, 6, 5, 5, 0); w.changed(1); lab.upload(); }
             if (scene.equals("shut") && !again && e.time() > 3.8f) { again = true; e.wave(source.wave(), 0, 0, 0, 7); }
             if (scene.equals("shut")) e.law.finest = e.time() > .4f && e.time() < 3.8f ? 3 : 0;
             if (scene.equals("shut") && n % 5 == 0) {
@@ -243,7 +246,7 @@ final class LabScenes {
                 System.out.printf(Locale.ROOT, "t=%.2f given soot %.0f fine %.0f + wave %.0f coarse %.0f + wave %.0f heat %.0f mist %.0f + wave %.0f grains %.0f; held %.0f %.0f %.0f %.0f %.0f %.0f%n", e.time(), given[0], given[1], lifted.fine(), given[2], lifted.coarse(), given[3], given[4], lifted.mist(), given[5], h[0], h[1], h[2], h[3], h[4], h[5]);
             }
             if (n % 10 == 0 && MatterGl.watch != null) System.out.println(LabBench.line("ms a step:", MatterGl.watch.sum(), 10));
-            if (n % 10 == 0) lab.log(String.format("tight=%.2f %.0fs", e.tight(), (System.nanoTime() - t0) / 1e9));
+            if (n % (int) f(set, "log", 10) == 0) lab.log(String.format("tight=%.2f %.0fs", e.tight(), (System.nanoTime() - t0) / 1e9));
             if (!bench && shot < shots.length && e.time() >= shots[shot] - 1e-3) {
                 String name = weapon == null ? scene : weapon + "-" + ground.name().toLowerCase(Locale.ROOT);
                 if (f(set, "states", weapon == null ? 1 : 0) > 0) LabState.save(e, scene, new File(out, String.format("%s-%s.state", name, shots[shot])));
@@ -409,6 +412,7 @@ final class LabScenes {
             javax.imageio.ImageIO.write(i, "png", new File(out, String.format("f%03d.png", n)));
         }
         double[] is = e.held(); System.out.printf(Locale.ROOT, "soot %.0f of %.0f given; fine dust %.0f of %.0f given and %.0f raised (the reading of %.2f s)%n", is[0], e.given, is[1], e.dust, e.raised, e.read);
+        double w = Math.max(is[0] + is[1], 1e-9), y = is[10] / w, x = is[11] / w; System.out.printf(Locale.ROOT, "its middle %.2f m high, %.2f m off, spread up %.2f m; heat %.0f%n", y, x, Math.sqrt(Math.max(is[14] / w - y * y, 0)), is[3]);
         System.out.printf("%d frames; fastest %.1f m/s, a life %.2f s%n", n, e.topSpeed, MatterPicture.life(e.topSpeed, e.height));
     }
 

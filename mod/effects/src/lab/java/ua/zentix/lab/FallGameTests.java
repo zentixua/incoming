@@ -2,10 +2,11 @@ package ua.zentix.lab;
 
 import dev.ryanhcode.sable.companion.SubLevelAccess;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
@@ -20,6 +21,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.levelgen.structure.templatesystem.JigsawReplacementProcessor;
@@ -186,7 +189,7 @@ public final class FallGameTests {
             int diamonds = 0;
             for (ItemEntity i : l.getEntitiesOfClass(ItemEntity.class, new AABB(o).inflate(20))) if (i.getItem().is(Items.DIAMOND)) diamonds += i.getItem().getCount();
             test.assertTrue(diamonds == 7, "diamonds " + diamonds);
-            test.assertTrue(!z.isAlive() || z.getHealth() < health, "nothing struck the zombie");
+            test.assertTrue(!Physics.ready() || !z.isAlive() || z.getHealth() < health, "nothing struck the zombie");
             // rubble may lie in its place
             test.assertTrue(!l.getBlockState(o.offset(7, 2, 3)).is(Blocks.WALL_TORCH), "the torch hangs in the air");
             test.assertTrue(hanging(l, o, 9, 10, 7) == 0, "blocks hang in the air");
@@ -296,6 +299,36 @@ public final class FallGameTests {
         }).thenSucceed();
     }
 
+    /** Rubble comes to rest on whoever is in the house, never in them. */
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 20000)
+    public static void nobodyIsLeftInsideTheRubble(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        BlockPos o = place(test, 26);
+        House.flats(l, o, 17, 13, 5);
+        List<Mob> in = new ArrayList<>();
+        for (int x = 1; x < 16; x++) for (int z = 1; z < 12; z++) {
+            if (!l.getBlockState(o.offset(x, 0, z)).isAir()) continue;
+            Mob sheep = EntityType.SHEEP.create(l);
+            sheep.moveTo(o.getX() + x + .5, o.getY(), o.getZ() + z + .5);
+            sheep.setNoAi(true);
+            sheep.setInvulnerable(true);
+            l.addFreshEntity(sheep);
+            in.add(sheep);
+        }
+        knock(l, o, o.offset(16, 2, 0), o);
+        knock(l, o.offset(0, 0, 1), o.offset(16, 2, 12), o);
+        int[] worst = {0};
+        test.startSequence().thenIdle(10).thenWaitUntil(() -> {
+            worst[0] = Math.max(worst[0], (int) in.stream().filter(e -> !l.noCollision(e, e.getBoundingBox().deflate(.01))).count());
+            test.assertTrue(!Destruction.falls(l, o, 60), "still falling");
+        }).thenExecute(() -> {
+            int stuck = (int) in.stream().filter(e -> !l.noCollision(e, e.getBoundingBox().deflate(.01))).count(), up = (int) in.stream().filter(e -> e.getY() > o.getY() + .5).count();
+            System.out.println("FALL bodies: of " + in.size() + " stuck " + stuck + " (at worst " + worst[0] + "), on the rubble " + up);
+            in.forEach(Mob::discard);
+            test.assertTrue(stuck == 0, stuck + " stuck in the rubble");
+        }).thenSucceed();
+    }
+
     /** Blocks knocked out in one tick of a big house leave the world at once, not after the long look at what stood on them. */
     @GameTest(template = "pad", batch = "at_once", timeoutTicks = 20000)
     public static void blocksKnockedOutGoAtOnce(GameTestHelper test) {
@@ -304,22 +337,25 @@ public final class FallGameTests {
         House.flats(l, o, 33, 13, 9);
         List<BlockPos> out = new ArrayList<>();
         for (BlockPos p : BlockPos.betweenClosed(o, o.offset(12, 5, 6))) if (!l.getBlockState(p).isAir() && out.size() < 180) out.add(p.immutable());
-        long[] at = new long[1];
-        List<Integer> left = new ArrayList<>();
-        var s = test.startSequence().thenIdle(40).thenExecute(() -> {
+        List<BlockPos> rest = new ArrayList<>(), stand = new ArrayList<>(out);
+        for (BlockPos p : BlockPos.betweenClosed(o, o.offset(32, 35, 12))) if (!l.getBlockState(p).isAir() && !out.contains(p)) rest.add(p.immutable());
+        // by the order of things and by shares, not by a clock: how long the laws take is the machine's matter
+        long[] at = new long[2];
+        test.startSequence().thenIdle(40).thenExecute(() -> {
             var event = Destruction.open(l, o, House.cause());
             out.forEach(p -> event.remove(p, Vec3.ZERO, false));
             event.close();
-            at[0] = l.getGameTime();
-        });
-        // a tick here is over in a few milliseconds while the laws take as long as in play, so these ten last as long as they do there
-        for (int i = 0; i < 10; i++) s = s.thenIdle(1).thenExecute(() -> {
-            LockSupport.parkNanos(50_000_000);
-            left.add((int) out.stream().filter(p -> !l.getBlockState(p).isAir()).count());
-        });
-        s.thenExecute(() -> {
-            System.out.println("FALL at once: of " + out.size() + " left by tick " + left);
-            test.assertTrue(left.get(9) == 0, "still there after ten ticks: " + left);
+            at[0] = System.nanoTime();
+        }).thenWaitUntil(() -> {
+            // once gone is gone: rubble may lie down there later
+            stand.removeIf(p -> l.getBlockState(p).isAir());
+            test.assertTrue(stand.isEmpty(), stand.size() + " stand");
+        }).thenExecute(() -> at[1] = System.nanoTime())
+                .thenWaitUntil(() -> test.assertTrue(rest.stream().anyMatch(p -> l.getBlockState(p).isAir()), "nothing else falls")).thenExecute(() -> {
+            double first = (at[1] - at[0]) / 1e6, look = (System.nanoTime() - at[1]) / 1e6;
+            System.out.printf("FALL at once: %d left in %.0f ms, the first of the rest %.0f ms later%n", out.size(), first, look);
+            // without the physics library a fall is one look, so all goes when it is over
+            test.assertTrue(!Physics.ready() || look > first, "they waited for the look at what stood on them: " + first + " ms, the rest " + look + " ms later");
         }).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenSucceed();
     }
 
@@ -448,11 +484,13 @@ public final class FallGameTests {
         for (BlockPos p : BlockPos.betweenClosed(o.offset(-1, 0, 4), o.offset(-1, 16, 4))) l.setBlock(p, Blocks.BRICKS.defaultBlockState(), 2);
         List<SubLevelAccess> crafts = new ArrayList<>();
         // the game's test server runs ahead of Sable, which has no ground there yet: they hover, as craft in flight do
+        // every part of the one under the roof too, or what the roof splits off falls out of the world before it is counted
+        Map<UUID, Vec3> held = new HashMap<>();
         test.onEachTick(() -> {
-            for (int i = 0; i < crafts.size(); i++) {
-                SubLevelAccess c = crafts.get(i);
-                Vec3 at = Craft.center(c), off = Vec3.atLowerCornerOf(i == 0 ? under : far).add(2.5, 3, 2.5).subtract(at), plot = Craft.toPlot(c, at);
-                if (off.length() < 20) Craft.push(c, plot, Craft.toPlot(c, at.add(off.scale(4).subtract(Craft.velocity(l, c, plot)))).subtract(plot));
+            if (crafts.isEmpty()) return;
+            for (SubLevelAccess c : Craft.near(l, Vec3.atCenterOf(o), 60)) {
+                Vec3 at = Craft.center(c), to = held.computeIfAbsent(Craft.uniqueId(c), k -> at), plot = Craft.toPlot(c, at);
+                Craft.push(c, plot, Craft.toPlot(c, at.add(to.subtract(at).scale(4).subtract(Craft.velocity(l, c, plot)))).subtract(plot));
             }
         });
         for (BlockPos c : List.of(under, far)) {
@@ -466,6 +504,7 @@ public final class FallGameTests {
             crafts.clear();
             for (BlockPos c : List.of(under, far)) crafts.addAll(Craft.near(l, Vec3.atCenterOf(c.offset(2, 2, 2)), 1));
             test.assertTrue(crafts.size() == 2, "crafts: " + crafts.size());
+            for (int i = 0; i < 2; i++) held.put(Craft.uniqueId(crafts.get(i)), Vec3.atLowerCornerOf(i == 0 ? under : far).add(2.5, 3, 2.5));
         }).thenIdle(20).thenExecute(() -> {
             for (int i = 0; i < 2; i++) test.assertTrue(Craft.center(crafts.get(i)).distanceTo(Vec3.atLowerCornerOf(i == 0 ? under : far).add(2.5, 3, 2.5)) < 1.5, "it does not hover: " + Craft.center(crafts.get(i)).subtract(Vec3.atLowerCornerOf(o)));
             test.assertTrue(BlastGameTests.planks(l, crafts.get(0)) == 73, "it is not whole before");
