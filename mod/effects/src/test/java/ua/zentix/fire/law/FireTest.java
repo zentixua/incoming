@@ -2,6 +2,7 @@ package ua.zentix.fire.law;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -255,6 +256,41 @@ class FireTest {
         for (int x = 5; x < 55; x += 5) for (int z = 5; z < 55; z += 5) f.light(x, 0, z, 0);
         for (double t = 0; t < 20; t += Yard.STEP) f.step(Yard.STEP);
         for (int x = 1; x < 59; x++) for (int z = 1; z < 59; z++) assertEquals(0, f.smoke(x, 6, z));
+    }
+
+    /** Poured fuel burns its time on stone, whatever rains on it, lies on slabs, falls with what held it and lights the floor it lies on. */
+    @Test
+    void fuelBurnsItsTimeWhereItLies() {
+        Yard y = new Yard().put(0, 0, 0, Stuff.HOLDS).put(5, 0, 0, Stuff.HOLDS);
+        Fire f = y.start(1);
+        f.rain = true;
+        f.pour(0, 1, 0, 60, 0);
+        f.pour(5, 1, 0, 60, 0);
+        f.pour(9, 0, 0, 60, 0);
+        f.pour(5, 0, 0, 60, 0);
+        assertNull(f.at(5, 0, 0), "there is no room in a slab");
+        for (double t = 0; t < 50; t += Yard.STEP) {
+            f.douse(0, 1, 0, 1);
+            f.step(Yard.STEP);
+            if (t < 20 && t + Yard.STEP >= 20) y.put(5, 0, 0, Stuff.AIR);
+            if (t < 30 && t + Yard.STEP >= 30) y.put(9, 0, 0, Stuff.HOLDS);
+        }
+        assertTrue(f.at(0, 1, 0).flames() > 0);
+        assertNull(f.at(5, 1, 0));
+        assertTrue(f.at(5, 0, 0).flames() > 0, "it sank");
+        assertNull(f.at(9, 0, 0), "a slab was laid on it");
+        for (double t = 0; t < 15; t += Yard.STEP) f.step(Yard.STEP);
+        assertNull(f.at(0, 1, 0));
+        assertNull(f.at(5, 0, 0));
+    }
+
+    @Test
+    void fuelLightsTheFloorUnderIt() {
+        Yard y = new Yard().put(0, 0, 0, Stuff.BOARDS);
+        Fire f = y.start(1);
+        f.pour(0, 1, 0, 90, 0);
+        for (double t = 0; t < 80; t += Yard.STEP) f.step(Yard.STEP);
+        assertTrue(y.get(0, 0, 0) == Stuff.AIR || f.at(0, 0, 0).charred() > .5);
     }
 
     @Test

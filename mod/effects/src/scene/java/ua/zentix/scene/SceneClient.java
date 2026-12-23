@@ -1,5 +1,8 @@
 package ua.zentix.scene;
 
+import java.lang.invoke.MethodHandleProxies;
+import java.lang.invoke.MethodHandles;
+import java.util.function.BooleanSupplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.neoforged.api.distmarker.Dist;
@@ -38,8 +41,27 @@ public final class SceneClient {
             if (e.getLevel() instanceof ClientLevel level) Glow.unload(level, e.getChunk().getPos().x, e.getChunk().getPos().z);
         });
         NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent e) -> {
-            if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES && !Scene.lent()) Scene.painted(e);
+            // a shader pack draws into buffers of its own until the frame is done
+            var here = pack() ? RenderLevelStageEvent.Stage.AFTER_LEVEL : RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES;
+            if (e.getStage() == here && !Scene.lent()) Scene.painted(e);
         });
         NeoForge.EVENT_BUS.addListener((ViewportEvent.ComputeCameraAngles e) -> Senses.camera(e));
+    }
+
+    private static BooleanSupplier pack;
+
+    /** Whether Iris draws the world by a shader pack now: by its public API, which may not be there. */
+    private static boolean pack() {
+        if (pack == null) {
+            pack = () -> false;
+            try {
+                Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+                Object iris = api.getMethod("getInstance").invoke(null);
+                pack = MethodHandleProxies.asInterfaceInstance(BooleanSupplier.class, MethodHandles.publicLookup().unreflect(api.getMethod("isShaderPackInUse")).bindTo(iris));
+            } catch (ReflectiveOperationException | LinkageError e) {
+                // no Iris
+            }
+        }
+        return pack.getAsBoolean();
     }
 }
