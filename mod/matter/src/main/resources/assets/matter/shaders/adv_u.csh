@@ -1,6 +1,7 @@
 #include common
 #include cells
 #include vel
+#include body
 // Velocity along itself: MODE 0 semi-Lagrangian; MODE 1 MacCormack correction, clamped (Selle et al. 2008).
 layout(rgba16f, binding = 0) uniform writeonly image3D O;
 layout(binding = 2) uniform sampler3D PHI;
@@ -10,7 +11,7 @@ vec3 k = vec3(0);
 vec3 trace(vec3 p, vec3 v, float s) { v = velAt(U, bi, p - .5 * s * k * v); return clamp(p - s * k * v, p - 14., p + 14.); }
 void main() {
     cell(); if (MODE == 1 && covered()) return; k = DT / CELL[br[bi].org.w];
-    vec4 own = texelFetch(U, tex(bi, c), 0), r = vec4(0); vec4 a4 = texelFetch(A, tex(bi, c), 0);
+    vec4 own = texelFetch(U, tex(bi, c), 0), r = vec4(0); vec4 a4 = whole(bi, tex(bi, c), texelFetch(A, tex(bi, c), 0));
     for (int a = 0; a < 3; a++) {
         if (a4[a] <= 0.) continue;
         vec3 p = vec3(c) + .5; p[a] -= .5;

@@ -1,7 +1,8 @@
 #include common
 #include cells
 #include vel
-// Buoyancy, weight of dust, vorticity confinement and pull of the world wind; the sources' push follows (push.csh).
+#include body
+// Buoyancy, weight of dust, vorticity confinement, pull of the world wind and the change of its eddies; the sources' push follows (push.csh).
 layout(rgba16f, binding = 0) uniform writeonly image3D O;
 layout(binding = 2) uniform sampler3D S;
 layout(binding = 3) uniform sampler3D W;
@@ -15,7 +16,7 @@ vec3 conf(ivec3 q) {
     return FORCE.x * h.x * cross(g / (length(g) + 1e-4), wF(q).xyz);
 }
 void main() {
-    cell(); if (covered()) return; h = CELL[br[bi].org.w]; ivec3 t = tex(bi, c); vec4 u = texelFetch(U, t, 0), a4 = texelFetch(A, t, 0); vec3 f = vec3(0); if (FORCE.x > 0.) f = conf(c);
+    cell(); if (covered()) return; h = CELL[br[bi].org.w]; ivec3 t = tex(bi, c); vec4 u = texelFetch(U, t, 0), a4 = whole(bi, t, texelFetch(A, t, 0)); vec3 f = vec3(0); if (FORCE.x > 0.) f = conf(c);
     vec4 s = texelFetch(S, t, 0), s2 = texelFetch(S2, t, 0); u.w = 0.; float m = clamp((s.x + s.y + s.z + s2.x + s2.y) * h.x * 40., 0., 1.);
     for (int a = 0; a < 3; a++) {
         if (a4[a] <= 0.) { u[a] = 0.; continue; }
@@ -26,7 +27,8 @@ void main() {
             vec4 s1 = texelFetch(S, t - e, 0); float load = LOAD * .5 * (s2.y + texelFetch(S2, t - e, 0).y);
             u.y += DT * (.5 * (s.w + s1.w - FORCE.y * (s.y + s.z + s1.y + s1.z)) - 9.81 * load / (1. + load));
         }
-        u[a] += (wind(x)[a] - u[a]) * min(DT / mix(FORCE.z, FORCE.w, m), 1.);
+        vec3 turn, w = mean(x) + gust(x, h.x, turn);
+        u[a] += turn[a] * DT + (w[a] - u[a]) * min(DT / mix(FORCE.z, FORCE.w, m), 1.);
         u[a] = clamp(u[a], -400., 400.);
     }
     imageStore(O, t, u);

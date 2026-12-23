@@ -101,7 +101,7 @@ public final class Film {
         BlockPos o = new BlockPos(0, GROUND, 0);
         if (ticks == 1) {
             mc.options.hideGui = true;
-            onServer(l -> l.setDayTime(2600));
+            onServer(l -> l.setDayTime(Long.getLong("zentix.lab.day", 2600)));
         }
         if (ticks == 60) onServer(l -> {
             scene.build(l, o);
