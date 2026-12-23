@@ -185,7 +185,7 @@ public final class BlastGameTests {
     }
 
     /** TNT in a brick house takes it apart; a creeper with mobGriefing off hurts and breaks nothing; a wind charge is left alone. */
-    @GameTest(template = "pad", batch = "house", timeoutTicks = 100)
+    @GameTest(template = "pad", batch = "house", timeoutTicks = 400)
     public static void houseCreeperAndRules(GameTestHelper test) {
         ServerLevel level = test.getLevel();
         on = true;
@@ -197,11 +197,11 @@ public final class BlastGameTests {
         sheep.setNoAi(true);
         sheep.moveTo(o.getX() + 12.5, o.getY(), o.getZ() + 13);
         level.addFreshEntity(sheep);
-        test.runAfterDelay(5, () -> {
+        // charges and mobs live only once their chunks do
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(level.isPositionEntityTicking(o), "its chunks are not ready")).thenIdle(5).thenExecute(() -> {
             level.explode(null, o.getX() + 12.5, o.getY() + .1, o.getZ() + 9.5, 3, Level.ExplosionInteraction.NONE);
             tnt(level, o.getX() + .5, o.getY(), o.getZ() + .5, 5);
-        });
-        test.runAfterDelay(40, () -> {
+        }).thenIdle(35).thenExecute(() -> {
             int left = count(level, o.offset(-5, 0, -4), o.offset(5, 4, 4), Blocks.BRICKS);
             float health = sheep.getHealth();
             System.out.println("LAB house: " + left + " of " + before + " bricks left; sheep at 3.5 m of a harmless-to-blocks creeper has " + health);
@@ -209,8 +209,7 @@ public final class BlastGameTests {
             test.assertTrue(health < sheep.getMaxHealth(), "the sheep is unhurt");
             test.assertTrue(level.getBlockState(o.offset(12, -1, 9)).is(Blocks.DIRT), "a blast that breaks nothing dug");
             sheep.discard();
-            test.succeed();
-        });
+        }).thenSucceed();
     }
 
     /** What the game promises players stays: obsidian holds, TNT that stands apart lights, a lighting explosion lights, a chest spills. */
