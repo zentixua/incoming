@@ -1,19 +1,17 @@
 ---
 name: client-runs
-description: "Run a game client for checks: the dev client look loop (tools/dev_client.sh), the effects sandbox (tools/sandbox.sh), headless client scenarios (tools/client_scenario.sh), the full-pack client (tools/prod_client.py), laptop and GPU jobs. Commands, the scenario and sandbox catalogs, environments (laptop, cloud, netcup), measured timings."
+description: "Run a game client for checks: the dev client on a real map (tools/dev_client.sh), headless client scenarios (tools/client_scenario.sh), the full-pack client (tools/prod_client.py), laptop and GPU jobs. Commands, the scenario catalog, environments (laptop, cloud, netcup), measured timings."
 ---
 
 # Client runs
 
 Pitfalls of every client run: `.claude/rules/client-scenario.md`; laptop jobs, GPU lease, nested KWin, full-pack
-client: `.claude/rules/rigs.md`. Reference files here: `sandbox.md` (sandbox commands, `shot`, hot swap),
+client: `.claude/rules/rigs.md`. The live sandbox: skill `sandbox`. Reference file here:
 `scenarios.md` (client scenarios, `commands` steps, log lines).
 
 ## Which client
-- Look work: the dev client below (look skill, docs/dev-pipeline.md section 2).
-- Frames/WAV at exact effect seconds, before/after against `main` for the PR: the sandbox (`sandbox.md`).
-- A part (blast, destruction, fire, scene, matter in the game) or all at once: the same sandbox, `lab <scene>`; a new scene is one
-  entry of `LabScene.ALL` (`mod/effects/src/lab`).
+- Look work on a real map: the dev client below (look skill, docs/dev-pipeline.md section 2).
+- Any effect or part, frames, clips and sound at exact seconds: skill `sandbox`.
 - A scripted scene on a real generated world, `SCENARIO` log lines: `tools/client_scenario.sh <scenario> [shaders]
   [dh] [voxy] [lss] [vista] [gpu]` (`scenarios.md`). Run it bare: Gradle writes the launch script, then the client goes
   into its own `laptop_job.sh --soft` unit. Start a second Gradle run in the same tree (GameTest) only after the

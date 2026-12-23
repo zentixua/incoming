@@ -39,8 +39,8 @@ runs wherever the agent works, a cloud container included (vanilla on the CPU).
 - `tools/dev_client.sh swap` compiles and hot-swaps Java and reloads shaders/textures (F3+T); restart only for
   registrations, static initializers, packet formats or mixins. Numbers tuned by eye live in the config file.
   A held burst keeps what was built at its birth: changes there need a new burst.
-- `tools/dev_client.sh shot <name>` for frames; `tools/sandbox.sh shot` for frames and WAV at exact effect seconds
-  against `main`; Mesa harnesses (`tools/pall_resolve_gl.py`, `tools/see_through_gl.py`) for a shader term alone.
+- `tools/dev_client.sh shot <name>` for frames; the live sandbox (skill `sandbox`) for any part or strike on flat ground: frames, clips
+  and WAV at exact effect seconds, against `main` too; Mesa harnesses (`tools/pall_resolve_gl.py`, `tools/see_through_gl.py`) for a shader term alone.
 - The laptop GPU, shader packs and whole-pack takes (`laptop_job.sh --full --acceptance`) are for the final check or
   when Artem asks.
 

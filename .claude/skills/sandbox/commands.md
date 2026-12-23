@@ -1,12 +1,12 @@
-# Effects sandbox (`tools/sandbox.sh`)
+# Sandbox: options, commands, how it works
 
 An MDG dev client with `devtest` (like JEI's `clientGameTest`) in a flat world; custom parts are only frame-to-file at
 a specified tick and chatless commands (NeoForge has no screenshot client tests, NeoForge #3624). It gives frames/WAV
-at exact effect seconds and before/after against `main` for the PR; the look loop itself is the dev client (SKILL.md).
+at exact effect seconds and before/after against `main` for the PR; a look on a real map is the dev client's (skill `client-runs`).
 Pitfalls: `.claude/rules/client-scenario.md`.
 
 ## Start, stop, check
-- `tools/sandbox.sh start [shaders] [dh] [gpu]`: vanilla (shared GPU slot or CPU, SKILL.md "Vanilla rendering") unless
+- `tools/sandbox.sh start [shaders] [dh] [gpu]`: vanilla (shared GPU slot or CPU, skill `client-runs`, "Vanilla rendering") unless
   `shaders`, `dh` or `gpu`. Mod-only client (sable-companion alongside: not embedded in dev); `shaders` adds
   Sodium/Iris/the host shaderpack from the instance, `dh` Distant Horizons; `sodium` Sodium without a pack. Flat world
   (`Sandbox`: bedrock, stone, dirt, grass, grass top y 64; noon, no weather/mobs; the same world every launch),
