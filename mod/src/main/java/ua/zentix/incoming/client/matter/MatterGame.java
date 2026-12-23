@@ -37,7 +37,10 @@ import ua.zentix.scene.Scene;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.Arrays;
 import java.util.HashMap;
+import ua.zentix.matter.source.Dust;
+import java.util.stream.Collectors;
 import java.util.List;
 import java.util.Map;
 
@@ -63,8 +66,12 @@ public final class MatterGame {
         Scene.host(new Scene.Host() {
             @Override public Matter matter() { return MATTER; }
             @Override public double now() { return OURS.now(0); }
+            @Override public Map<Dust, Scene.Lies> grounds() { return GROUNDS; }
         });
     }
+
+    /** Our kinds of ground as the libraries' waves take them. */
+    private static final Map<Dust, Scene.Lies> GROUNDS = Arrays.stream(Ground.values()).filter(g -> g.lies() != null).collect(Collectors.toUnmodifiableMap(g -> g.dust, Ground::lies));
 
     /** Seconds in which what is thrown at once leaves. */
     private static final double TICK = .05;

@@ -2,6 +2,7 @@ package ua.zentix.incoming.client.matter.source;
 
 import ua.zentix.matter.source.Amounts;
 import ua.zentix.matter.source.Dust;
+import ua.zentix.scene.Scene;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.fx.smoke.BlastTarget.Matter;
 import ua.zentix.incoming.nuclear.model.CraterModel;
@@ -22,9 +23,9 @@ public enum Ground {
     SOIL(Matter.DIRT, CraterModel.Soil.DRY, DustModel.Surface.FIELD),
     /** Earth under grass: the wave gets a little soil where it tears the turf. */
     TURF(Matter.DIRT, CraterModel.Soil.DRY, DustModel.Surface.COVERED),
-    /** Rock, concrete, paving: no wave dust (the goal agreement; its settled dust, 0.6 g/m² by AP-42, is an optical depth under 0.07). */
+    /** Rock, concrete, paving, and all below that is hard: a wave lifts the little dust that lies on it ({@link #SETTLED}). */
     STONE(Matter.STONE, CraterModel.Soil.ROCK, null),
-    /** Built-up ground: no dust from a conventional wave; a nuclear one frees the dust of what it destroys. */
+    /** Built-up ground: a nuclear wave frees the dust of what it destroys. */
     TOWN(Matter.STONE, CraterModel.Soil.ROCK, null),
     BRICK(Matter.BRICK, CraterModel.Soil.ROCK, null),
     WOOD(Matter.WOOD, CraterModel.Soil.DRY, null),
@@ -69,7 +70,26 @@ public enum Ground {
     /**
      * Soil the torn turf frees, kg/m², by the vertical optical depth of the dust it gives (est.; no measurement gives the soil a front
      * frees from turf). Seen along the ground through a layer a metre or two thick, more of it is an opaque bright strip, which footage
-     * of fields does not show. Dust merely lying on the grass is as little as on paving, which gives none.
+     * of fields does not show. Dust merely lying on the grass stays in it.
      */
     static final double TORN = 0.0125 / DustModel.K_MIX;
+
+    /**
+     * Fine dust that lies on what is hard and dry, kg/m²: between two editions' figures for streets with little traffic, 2.5 g (AP-42, 13.2.1, 1996) and
+     * 0.6 g, which a nuclear wave finds there ({@link DustModel.Surface#HARD}). presentation: twice that, so that a wave is seen to run along a street.
+     */
+    static final double SETTLED = 0.0012;
+
+    /** How the libraries' waves take its dust; null: it gives none. */
+    @Nullable
+    public Scene.Lies lies() {
+        return switch (this) {
+            case SAND -> Scene.Lies.SAND;
+            case SOIL -> Scene.Lies.LOOSE;
+            case TURF -> Scene.Lies.TURF;
+            case SNOW -> Scene.Lies.SNOW;
+            case STONE, TOWN, BRICK, WOOD -> Scene.Lies.SETTLED;
+            case WATER -> null;
+        };
+    }
 }

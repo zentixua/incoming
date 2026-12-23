@@ -1,0 +1,7 @@
+{
+  "values": [
+    "incoming:strike",
+    "incoming:nuclear_blast",
+    "incoming:player_nuclear_blast"
+  ]
+}

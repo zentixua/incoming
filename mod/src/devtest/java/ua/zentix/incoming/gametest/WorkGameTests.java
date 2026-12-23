@@ -253,6 +253,15 @@ public final class WorkGameTests {
         h.runAfterDelay(1, () -> whenQueueEmpty(h, ticksLeft - 1, then));
     }
 
+    /** Run {@code then} in the tick of the first recorded detonation. */
+    private static void whenDetonated(GameTestHelper h, List<Blast> blasts, int ticksLeft, Runnable then) {
+        h.runAfterDelay(1, () -> {
+            if (!blasts.isEmpty()) then.run();
+            else if (ticksLeft <= 0) throw new GameTestAssertException("no detonation");
+            else whenDetonated(h, blasts, ticksLeft - 1, then);
+        });
+    }
+
     /**
      * Order: two Shaheds in one tick; both detonate (rays, damage) during the impact tick, before block batches;
      * the first strike's crater, fuel fireball and debris run only once its detonation has removed everything selected
@@ -362,8 +371,8 @@ public final class WorkGameTests {
         h.assertFalse(Terrain.readyAround(level, far, 32), "distant area already loaded");
         Warheads.detonate(level, WeaponType.MISSILE, c, null, null);
         Warheads.detonate(level, WeaponType.DRONE, far, null, null);
-        h.runAfterDelay(1, () -> {
-            h.assertFalse(blasts.isEmpty(), "no detonation");
+        // the first tick of the detonation: it comes once the chunks the blast reaches are ready, usually the next tick
+        whenDetonated(h, blasts, 100, () -> {
             boolean half = blasts.getFirst().blocks().stream().anyMatch(p -> !gone(level.getBlockState(p)));
             h.assertTrue(half, "missile detonation removed everything in one tick: nothing left to finish");
             StrikeWorld.get(level).impacts().finish(level);

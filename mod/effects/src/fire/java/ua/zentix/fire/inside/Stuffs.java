@@ -1,12 +1,16 @@
 package ua.zentix.fire.inside;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.extensions.IBlockExtension;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
 import net.neoforged.neoforge.registries.datamaps.DataMapsUpdatedEvent;
 import ua.zentix.base.api.BlockFacts;
@@ -31,6 +35,22 @@ final class Stuffs {
         int id = Block.getId(s);
         Stuff w = all[id];
         return w != null ? w : (all[id] = read(s));
+    }
+
+    private static final ClassValue<Boolean> ANSWERS = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> block) {
+            try {
+                return block.getMethod("onCaughtFire", BlockState.class, Level.class, BlockPos.class, Direction.class, LivingEntity.class).getDeclaringClass() != IBlockExtension.class;
+            } catch (NoSuchMethodException | LinkageError e) { // a class another mod left broken
+                return false;
+            }
+        }
+    };
+
+    /** Whether its author has ruled what it does when it catches fire. */
+    static boolean answers(BlockState s) {
+        return ANSWERS.get(s.getBlock().getClass());
     }
 
     private static Stuff read(BlockState s) {

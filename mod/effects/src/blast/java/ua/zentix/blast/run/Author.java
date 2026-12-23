@@ -33,7 +33,7 @@ final class Author {
 
     Author(Explosion x) {
         this.x = x;
-        source = (DamageSource) get(SOURCE, x);
+        source = source(x);
         rules = (ExplosionDamageCalculator) get(CALCULATOR, x);
     }
 
@@ -47,6 +47,10 @@ final class Author {
         } catch (IllegalAccessException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    static DamageSource source(Explosion x) {
+        return (DamageSource) get(SOURCE, x);
     }
 
     static boolean lights(Explosion x) {

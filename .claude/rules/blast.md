@@ -38,7 +38,8 @@ A charge of any origin, known only by kilograms and place: its wave, gases, harm
 ## Numbers
 - Kilograms: 0.3 · power³. Factors that serve play and not physics are marked "not physical" at the constant: the size of the crater (`Blast.CRATER`, ordinary explosions only: a charge asked for by kilograms digs by the law), the harm in water, the height of the water column.
 - Push of a matter source is speed times the volume of its shape; grains have weight only through the engine, so jets of soil and water get the speed they leave with and the engine lets them fall.
+- The wave lifts dust by how it lies on each kind of ground (`Scene.Lies`, the kinds are the host's: `Scene.Host.grounds`): loose soil by the law, paving and roofs only the 1.2 g/m² settled there. A host with kinds of its own must name them there, or its ground gives nothing.
 - The fire is drawn after the volume and asks it for its picture and front (`Scene.seen`): smoke before the ball covers it, smoke behind does not.
 
 ## Looking at it
-`tools/parts_shots.sh blast 0.1,0.5,1,2` (also `blast-house`, `blast-inside`, `blast-pond`, `blast-pool`), `tools/lab_film.sh blast`. Without a graphics card the scene is the same, only coarser and slow.
+`tools/parts_shots.sh blast 0.1,0.5,1,2` (also `blast-house`, `blast-inside`, `blast-pond`, `blast-pool`, `blast-street`), `tools/lab_film.sh blast`. Without a graphics card the scene is the same, only coarser and slow.

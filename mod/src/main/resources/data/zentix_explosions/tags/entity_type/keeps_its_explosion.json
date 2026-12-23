@@ -1,0 +1,11 @@
+{
+  "values": [
+    "incoming:drone",
+    "incoming:cruise_missile",
+    "incoming:rocket",
+    "incoming:loiter",
+    "incoming:bomber",
+    "incoming:bunker_buster",
+    "incoming:icbm"
+  ]
+}

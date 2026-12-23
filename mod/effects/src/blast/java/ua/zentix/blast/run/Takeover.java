@@ -7,6 +7,7 @@ import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -48,6 +49,11 @@ public final class Takeover {
         bus.addListener(EventPriority.HIGHEST, this::before);
         // claims have had their say of blocks and bodies
         bus.addListener(EventPriority.LOWEST, this::detonate);
+    }
+
+    /** How those it hurts die: the game keeps it to itself, and an exception may go by it. */
+    public static DamageSource source(Explosion x) {
+        return Author.source(x);
     }
 
     private boolean takes(ExplosionEvent.Detonate e) {
