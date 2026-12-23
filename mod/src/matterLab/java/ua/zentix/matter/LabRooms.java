@@ -161,7 +161,8 @@ final class LabRooms {
             e.step(dt, now);
             if (e.time() >= told + f(set, "tell", 2) - 1e-3) { told = e.time(); balance.print(String.format(Locale.ROOT, "t %.2f (%.0f s) given %.0f/%.0f speed %.0f div %.1f bricks %s tight %.1f", told, (System.nanoTime() - t0) / 1e9, given, floats, e.topSpeed, e.worstDivergence, java.util.Arrays.toString(e.bricksByLevel()), e.tight()), (int) f(set, "most", 8)); }
         }
-        balance.close(); e.close(); return false;
+        double held = e.held()[0]; boolean fails = held > 1.001 * given || e.broken > 0;
+        System.out.printf(Locale.ROOT, "street: %s; soot held %.0f of %.0f m2, broken %d%n", fails ? "FAILS" : "holds", held, given, e.broken); balance.close(); e.close(); return fails;
     }
 
     /** Soot and fine dust, m², stay in the air; coarse dust lies down on the floor meanwhile. */

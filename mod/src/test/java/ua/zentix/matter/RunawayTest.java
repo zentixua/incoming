@@ -38,8 +38,12 @@ class RunawayTest {
     void lossesAndANewStartAreNone() {
         Runaway r = new Runaway(); double given = 0, held = 0;
         for (int i = 0; i < 600; i++) { given += i % 100 < 5 ? 500 : 20; held += i % 100 < 5 ? 480 : 20; if (i % 200 == 199) held *= .8; assertNull(r.of(i * .05, false, held, given, 20, .7, 0), "step " + i); }
-        assertNull(r.of(30, false, 100, 100, 20, .7, 0));
-        assertNull(r.of(2, false, 5000, 5000, 20, .7, 0));
+        r.anew();
+        assertNull(r.of(30, false, 90000, 90000, 20, .7, 0), "a greater cloud after clean air");
+        assertNull(r.of(31, false, 50000, 90000, 20, .7, 0));
+        assertNull(r.of(2, false, 90000, 90000, 20, .7, 0), "time goes back");
+        assertNull(r.of(3, false, 50000, 90000, 20, .7, 0));
+        assertNotNull(r.of(4, false, 60000, 90000, 20, .7, 0), "and what comes back is told");
     }
 
     @Test

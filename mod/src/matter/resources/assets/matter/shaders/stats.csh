@@ -7,7 +7,7 @@
 layout(local_size_x = 4, local_size_y = 4, local_size_z = 4) in;
 layout(binding = 2) uniform sampler3D S;
 layout(binding = 4) uniform sampler3D S2;
-struct Stat { uint tau, stir, sides, fine, div, speed, broken, sum[10]; };     // of soot, fine and coarse dust, heat and height of the matter: whole WHOLEs, then 2⁻²⁴ parts of one
+struct Stat { uint tau, stir, sides, fine, div, speed, broken, sum[10]; };     // of soot, fine and coarse dust, heat and height of the matter: whole WHOLEs, then 2^-24 parts of one
 layout(std430, binding = 3) buffer Stats { Stat st[]; };
 uniform float NEXT;                     // length of the step this air will carry the matter, s
 uniform float FALL;      // of thrown grains, m/s

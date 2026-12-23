@@ -18,7 +18,8 @@ final class MatterGrid {
     final int slots;
     final Brick[] at;
     private final int[] free;
-    private int freeCount, births;
+    private int freeCount;
+    int births;
     /** Bricks asked for that no slot was left for, since the engine began. */
     int refused;
     private final List<Long2ObjectOpenHashMap<Brick>> byPlace = new ArrayList<>();

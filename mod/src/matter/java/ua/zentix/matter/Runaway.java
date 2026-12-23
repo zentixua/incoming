@@ -18,7 +18,7 @@ final class Runaway {
     static final double GAIN = .01, WINDOW = 10;
     /** Time and soot missing of the readings in the window, those that a later one with less missing does not make idle. */
     private final java.util.ArrayDeque<double[]> missing = new java.util.ArrayDeque<>();
-    private double before; private double since = Double.NaN, told = Double.NEGATIVE_INFINITY;
+    private double since = Double.NaN, told = Double.NEGATIVE_INFINITY;
     /** How many times it was told. */
     int times;
 
@@ -31,8 +31,8 @@ final class Runaway {
      */
     @Nullable String of(double time, boolean driven, double held, double given, double speed, double divergence, long broken) {
         if (time < told) told = Double.NEGATIVE_INFINITY;
-        if (given < before || !missing.isEmpty() && time < missing.peekLast()[0]) missing.clear();       // the air was clean again, or the past runs anew
-        before = given; double gained = gained(time, given - held);
+        if (!missing.isEmpty() && time < missing.peekLast()[0]) missing.clear();
+        double gained = gained(time, given - held);
         if (driven || !(speed > FAST)) since = Double.NaN; else if (!(since <= time)) since = time;
         boolean made = given > 0 && (held > MORE * given + SOME || gained > GAIN * given + SOME), fast = time - since > LONG;
         if (!made && !fast && broken == 0 || time - told < AGAIN) return null;
@@ -40,6 +40,9 @@ final class Runaway {
         return String.format(Locale.ROOT, "[matter] RUNAWAY at t=%.2f:%s%s%s; soot held %.0f of %.0f m2 given, %.0f of it gained in %.0f s, speed %.0f m/s, divergence %.1f 1/s, broken cells %d", time, made ? " matter is made" : "",
                 fast ? " air stays fast" : "", broken > 0 ? " cells hold no number" : "", held, given, Math.max(gained, 0), WINDOW, speed, divergence, broken);
     }
+
+    /** The air was clean since the last reading: nothing of what was missing counts any more. */
+    void anew() { missing.clear(); }
 
     /** How much less is missing now than at most in the window. */
     private double gained(double time, double now) {

@@ -31,6 +31,7 @@ tools/matter_lab/run.sh view /tmp/v state=/tmp/m/strike-2.0.state view=near,mid,
 tools/matter_lab/run.sh film /tmp/f state=… move=turn|walk|still     # frame by frame, how far from a 64-frame picture
 tools/matter_lab/run.sh film /tmp/f state=… live=1                   # 60 frames a second, the matter goes on
 tools/matter_lab/run.sh seam /tmp/s weapon=missile view=near from=.5 seconds=.3   # what the picture leaps by when a solution comes, beside what it moves in a frame
+tools/matter_lab/run.sh fire /tmp/f fire=oil from=3 seconds=4          # a steady fire at 30 frames a second (or weapon=missile view=near from=.4; state=…); then `uv run tools/matter_lab/jumps.py /tmp/f`: whether the pattern changes all at once
 tools/matter_lab/run.sh check /tmp/c state=… count=1                 # texture reads a node and a pixel, samples (taken back, in holes, in clear air); define=A,B_.1
 tools/matter_lab/run.sh check /tmp/c state=…                         # matter with and without the detail, front volume against rays
 tools/matter_lab/run.sh fall /tmp/f                                  # every kind of matter falls through the levels: fails when 1 % is lost or made
