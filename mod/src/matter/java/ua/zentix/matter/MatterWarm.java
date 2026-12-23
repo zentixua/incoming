@@ -109,6 +109,8 @@ final class MatterWarm {
     private static void step(ClientLevel level, BlockPos p, Surroundings around) {
         if (engine == null) {
             if (!MatterEngine.stock(BRICKS, 2)) return;
+            // grass is known by itself: any other block is the first to ask the game's own lists of materials, 14 ms once
+            ClientGas.land().kind(net.minecraft.world.level.block.Blocks.BRICKS.defaultBlockState());
             left = STEPS; turn = 0; blocks = new GameBlocks(false); engine = new MatterEngine(BRICKS, new Meadow(blocks, p.getY())); screen = new MatterPicture.Screen(32, 18);
             distance = MatterGl.texture(GL11C.glGenTextures(), GL30C.GL_R32F, 32 * 18); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, distance); GL42C.glTexStorage2D(GL11C.GL_TEXTURE_2D, 1, GL30C.GL_R32F, 32, 18);
             // everything 100 m away

@@ -126,7 +126,7 @@ def main() -> int:
         if a.clip:
             start, end, fps = a.clip
             at = [round(start + i / fps, 3) for i in range(int((end - start) * fps) + 1)]
-        setup = [*RESET, *scene["setup"], f"zoom {view.get('zoom', 1)}"]
+        setup = [*RESET, *scene["setup"], *view.get("more", []), f"zoom {view.get('zoom', 1)}"]
         shot = f"ms_{name}_{vname}".replace("-", "_")
         t0 = time.time()
         dest = base / f"{name}-{vname}{'-clip' if a.clip else ''}"

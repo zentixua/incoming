@@ -46,10 +46,16 @@ light are each traced through matter and block faces; a closed face shuts the wa
 node inside a block answers for the air beside it. The march adds what a node cannot hold: the billow's own shade toward the
 sun and in its creases.
 
+**Lamps** (`light.csh` `lamps`). The game's block light near the eye (`Surroundings.Near`) says how bright the lamps leave a place and, by where it
+grows, which way they are; what the matter on that way takes is ours. It ends 54 to 72 blocks from the eye (18 to 24 up and down), inside
+the box the game gives, adds nothing where the open sky already lights as much, and is held
+back together with a fire's, whose burning blocks are lamps too. Where the game gives no box (a world without a sky: Nether, End) lamps light no matter. Soot of a closed room
+is still black: light goes centimetres into it.
+
 The sun's depth of every node is found each step. The sky and the ground, which change slowly, are read by a quarter of the nodes in turn
 (`TURN` in `light.csh`; at once where matter is new or the sun moved): 45 % fewer reads, at most 4 levels of 255 off at 0.5 s.
 
-The sky's light fades on its way down by colour, as the matter's albedo has it (diffusion: √((1 − a)(1 − 0.6a))): under dust it is warm, not blue. What is
+The sky's light fades on its way down by colour, as the matter's albedo has it (diffusion: √((1 − a)(1 − 0.6a))): under dust it is warm, not blue. Dust of albedo 0.7 is the measure (0.42 of the depth), `light.csh`, in the matter's own share: walls shade all alike); paler matter, spray and snow, passes more on and stays white in the shade. What is
 still blue on a dark underside is the air before it: at 330 m at noon 15, 21 and 31 of 255 over 42, 37 and 33.
 
 **Colour of the light** (`client/far/Daylight`). The light on open ground is the game's; `Daylight` parts it into the sun's beam and the sky by the
@@ -118,7 +124,7 @@ Texture reads, counted by `check count=1` (strike of 150 kg, 210-300 bricks):
 | inside | 165-315 | 165-315 | all |
 
 At 2560 x 1600 a frame has 512 000 rays: about 150 million reads with matter over the whole screen, 70-95 million at 90 m. The light
-takes 130 reads a node, 31 a cell, 27-39 million for 210-300 bricks, once a step. At 50-100 billion filtered reads of a half-float
+takes 130 reads a node (a node in lamp light up to 19 more steps: 7 of the box, 12 of the way; by count, not measured), 31 a cell, 27-39 million for 210-300 bricks, once a step. At 50-100 billion filtered reads of a half-float
 volume a second (est., RTX 4060 laptop) that is 1.5-3 ms and 0.7-1.9 ms a frame, and 0.3-0.8 ms a step; `run.sh strike … bench=1`
 measures it on a GPU.
 
