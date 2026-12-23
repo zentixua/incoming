@@ -55,8 +55,12 @@ public final class FallGameTests {
         return n;
     }
 
-    /** Blocks of the box that nothing holds: no way over touching blocks to the ground. */
+    /** Blocks of the box that nothing holds: no way to the ground over blocks that touch by a face or an edge, as in the law: roofs are stairs. */
     private static int hanging(ServerLevel l, BlockPos o, int w, int h, int d) {
+        return hanging(l, o, w, h, d, null);
+    }
+
+    private static int hanging(ServerLevel l, BlockPos o, int w, int h, int d, StringBuilder told) {
         int nx = w + 40, nz = d + 40;
         boolean[] full = new boolean[nx * nz * h], held = new boolean[full.length];
         var todo = new java.util.ArrayDeque<Integer>();
@@ -70,8 +74,10 @@ public final class FallGameTests {
         }
         while (!todo.isEmpty()) {
             int i = todo.poll(), x = i % nx, z = i / nx % nz, y = i / nx / nz;
-            int[][] by = {{x + 1, y, z}, {x - 1, y, z}, {x, y + 1, z}, {x, y - 1, z}, {x, y, z + 1}, {x, y, z - 1}};
-            for (int[] b : by) {
+            for (int k = 0; k < 27; k++) {
+                int[] b = {x + k % 3 - 1, y + k / 9 - 1, z + k / 3 % 3 - 1};
+                // over a corner alone nothing holds
+                if (Math.abs(b[0] - x) + Math.abs(b[1] - y) + Math.abs(b[2] - z) > 2) continue;
                 if (b[0] < 0 || b[1] < 0 || b[2] < 0 || b[0] >= nx || b[1] >= h || b[2] >= nz) continue;
                 int j = b[0] + nx * (b[2] + nz * b[1]);
                 if (full[j] && !held[j]) {
@@ -83,8 +89,10 @@ public final class FallGameTests {
         int n = 0;
         for (int i = 0; i < full.length; i++) if (full[i] && !held[i]) {
             n++;
-            int x = i % nx, z = i / nx % nz, y = i / nx / nz;
-            System.out.println("FALL hangs: " + l.getBlockState(o.offset(x - 20, y, z - 20)) + " at " + (x - 20) + " " + y + " " + (z - 20));
+            if (told != null && n < 6) {
+                BlockPos p = o.offset(i % nx - 20, i / nx / nz, i / nx % nz - 20);
+                told.append(l.getBlockState(p)).append(" at ").append(p.subtract(o).toShortString()).append("; ");
+            }
         }
         return n;
     }
@@ -265,9 +273,10 @@ public final class FallGameTests {
             StringBuilder wrong = new StringBuilder();
             for (int i = 0; i < at.size(); i++) {
                 Vec3i n = size.get(i);
-                int now = hanging(l, at.get(i), n.getX(), n.getY() + 4, n.getZ()), left = count(l, at.get(i), n.getX(), n.getY() + 4, n.getZ());
+                StringBuilder which = new StringBuilder();
+                int now = hanging(l, at.get(i), n.getX(), n.getY() + 4, n.getZ(), which), left = count(l, at.get(i), n.getX(), n.getY() + 4, n.getZ());
                 System.out.printf("FALL %s: %d -> %d blocks, hanging %d -> %d%n", BUILDINGS[i], stood.get(i), left, hung.get(i), now);
-                if (now > hung.get(i)) wrong.append(BUILDINGS[i]).append(' ').append(now - hung.get(i)).append(' ');
+                if (now > hung.get(i)) wrong.append(BUILDINGS[i]).append(' ').append(now - hung.get(i)).append(": ").append(which);
             }
             test.assertTrue(wrong.isEmpty(), "hangs: " + wrong);
         }).thenSucceed();

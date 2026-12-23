@@ -10,13 +10,24 @@ public final class Charge {
      * creeper (3) 8 kg.
      */
     public static final double PER_POWER = .3;
+    /** Stronger ones count as this, kg: the laws look no further than a street. */
+    public static final double MOST = 1e5;
     /** Part of the charge a solid surface beside it turns back: over ground 1.8 charges in all (TM 5-1300 has 1.7-1.8 on soil). */
     private static final double TURNED = .8;
 
     private Charge() {}
 
     public static double ofPower(double power) {
-        return PER_POWER * power * power * power;
+        return Math.min(MOST, PER_POWER * power * power * power);
+    }
+
+    /**
+     * Share of a charge {@code deep} m under a face that comes out of it as a wave and fire: whole on the face, none from the depth on at which
+     * nothing is thrown out either, 1 m for the cube root of its kilograms (est.).
+     */
+    public static double vents(double kg, double deep) {
+        double left = Math.max(0, 1 - Math.max(0, deep) / Math.cbrt(kg));
+        return left * left * left;
     }
 
     /**

@@ -1,4 +1,4 @@
-"""Structure files (.nbt) to 'x y z name' lines. usage: nbt2txt.py client.jar out_dir path[@turn] ... (paths under data/minecraft/structure)"""
+"""Structure files (.nbt) to 'x y z name' lines. usage: nbt2txt.py client.jar out_dir path[@turn] ... (paths under data/minecraft/structure, or whole ones: data/<mod>/structure/...)"""
 import gzip, io, struct, sys, zipfile, os
 
 def read(f):
@@ -20,9 +20,9 @@ def read(f):
 jar, out = zipfile.ZipFile(sys.argv[1]), sys.argv[2]
 os.makedirs(out, exist_ok=True)
 for p in sys.argv[3:]:
-    raw = jar.read('data/minecraft/structure/' + p + '.nbt')
+    raw = jar.read((p if p.startswith('data/') else 'data/minecraft/structure/' + p) + '.nbt')
     d = read(io.BytesIO(gzip.decompress(raw) if raw[:2] == b'\x1f\x8b' else raw)); pal = d.get('palette') or d['palettes'][0]
-    with open(os.path.join(out, p.replace('/', '-') + '.txt'), 'w') as o:
+    with open(os.path.join(out, p.replace('data/', '').replace('/', '-') + '.txt'), 'w') as o:
         for b in d['blocks']:
             q = pal[b['state']]; n = q['Name'].split(':')[1]
             if n in ('air', 'cave_air', 'structure_void', 'jigsaw', 'structure_block'): continue
