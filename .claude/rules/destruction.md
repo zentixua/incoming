@@ -26,9 +26,13 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
 - A charge deep in a mass (`Opening.contact` with `deep`): a hollow, the broken ground fills it from below (`BULKING`), what is left is how far the ground over it sinks. Those columns are `Removals.loosened` and go on by `Destruction.Event.loosen` (or `take`): ground in its place without side bonds (`Cells.loosened`), so `Frame` drops it with what stands on it, whole blocks kept (`Stuff.kept`). Crowns are followed over edges as well as faces: players lay leaves corner to corner.
 - Dust and sound come from `Collapse.Blow`, the energy lost in a contact, never from a guess at how a house falls. Every place that takes energy from a piece adds a blow, once.
 
+- Strength of house walls is set by whole houses, not by a wall alone (`FacadeTest`, Jarrett): between floors and cross walls a front is several times stronger than the same wall free. One block of brick or stone is a wall 0.25 or 0.30 m thick; its heap is larger than that, for the look.
+
 ## Threads and order of a tick
 - `Wreck.order` starts the laws on a background thread after the tick, `collect` takes the result in the next one; in between nobody else touches `Collapse`, `Track` or `look`. Calls from the server thread go through `orders`.
 - `ServerTickEvent.Post`: `Falls.tick` (HIGH) tells the players, then the budget's lane writes blocks in portions, then the base tells who began to watch. The client takes the blocks out itself when it is told, so a piece and the hole appear in one frame however late the blocks are written.
+- What the front knocks out is told before the long look at what stood on it (`Collapse.due`, `wait`): a look at a big house takes ticks, and the blocks would hang in the blast.
+- A fall lives on for a while and later events join it, so the world is looked at anew for them (`Wreck.refresh`, `Collapse.refresh`): a cell the fall has changed keeps the fall's answer only while the change waits to be written (`owed`) or the world shows the same.
 - A change carries what must stand in the place: another block there belongs to whoever put it, it is left alone. A block the world did not give up is `lost`: it neither lies down nor leaves an item, or it would be doubled.
 - Two events in one house are one fall whoever began them, unless claims answer the two players differently: two falls would each let the same blocks go.
 - Neighbours hear of the holes when the queue is empty: earlier, a torch or sand would act on a half-gone wall.

@@ -45,18 +45,10 @@ class BreakTest {
             System.out.printf("%-9s long wave %.2f psi; reach of 20 / 50 / 200 / 1000 kg: %.1f %.1f %.1f %.1f m%n", s.name(), takes(s), reach(s, 20), reach(s, 50), reach(s, 200), reach(s, 1000));
         between(.3, 1, takes(Stuffs.GLASS));
         between(1, 3, takes(Stuffs.BOARDS));
-        between(4, 10, takes(Stuffs.BRICK));
+        // whole houses: Jarrett 1968, FacadeTest; wall panels: Glasstone 1977, table 5.145
+        between(2.5, 10, takes(Stuffs.BRICK));
         between(5, 15, takes(Stuffs.CONCRETE));
         assertTrue(takes(Stuffs.CONCRETE) > takes(Stuffs.BRICK));
-    }
-
-    /** Jarrett 1968, brick houses: beyond repair past B, demolished within A; one wall's middle goes between the two. */
-    @Test
-    void brickMatchesTheHousesOfJarrett() {
-        for (double kg : new double[]{50, 200, 1000}) {
-            double unit = Math.cbrt(kg) / Math.pow(1 + Math.pow(3175 / kg, 2), 1 / 6.0);
-            between(3.8 * unit * .85, 5.6 * unit * 1.1, reach(Stuffs.BRICK, kg));
-        }
     }
 
     static void between(double lo, double hi, double v) {
