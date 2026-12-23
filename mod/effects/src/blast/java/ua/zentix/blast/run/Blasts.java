@@ -18,7 +18,6 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
-import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
@@ -182,7 +181,10 @@ public final class Blasts {
         });
         bus.addListener((TagsUpdatedEvent e) -> known = new Reference2ObjectOpenHashMap<>());
         bus.addListener((DataMapsUpdatedEvent e) -> known = new Reference2ObjectOpenHashMap<>());
-        bus.addListener((ServerAboutToStartEvent e) -> Util.backgroundExecutor().execute(Blast::warm));
+        bus.addListener((ServerAboutToStartEvent e) -> WorkBudget.background(() -> {
+            Blast.warm();
+            return null;
+        }));
     }
 
     void add(ServerLevel level, Waiting w) {
@@ -365,9 +367,16 @@ public final class Blasts {
         World world = world(level, g, BlockPos.containing(at));
         if (Water.in(world::stuff, at.x, at.y, at.z)) Bodies.swimmers(level, w.author, world::stuff, kg, BlockWriter.of(level, w.cause));
         if (blast.out > .1) {
-            seen = seen.of(blast.out, w.breaks && blast.contact.size > 0);
-            if (w.order == null || w.order.what.shown()) g.shown.add(w.cause, at, seen);
+            seen = seen.of(blast.out, w.breaks && blast.contact.size > 0, seen.water() > 0 ? 1 : blast.wave.away());
+            if (w.order == null || w.order.what.shown()) g.shown.add(w.cause, at, seen, false);
             heat(level, at, seen, w.cause);
+        }
+        // nobody else knows of it, so it is shown whoever shows the charge itself
+        if (blast.inside instanceof Blast in && in.out > .1) {
+            Vec3 there = new Vec3(in.x, in.y, in.z);
+            Shown.Seen s = seen(world, world::stuff, there, in.out).of(in.out, false, in.wave.away());
+            g.shown.add(w.cause, there, s, true);
+            heat(level, there, s, w.cause);
         }
         Far far = Far.of(at, blast, w.breaks);
         if (far != null) Destruction.sweep(level, far, w.cause);
@@ -423,7 +432,8 @@ public final class Blasts {
                 // one look at the cracks serves the charges beside each other
                 if (worn == null || Math.max(Math.abs(at.x - round.x), Math.max(Math.abs(at.y - round.y), Math.abs(at.z - round.z))) > Wave.FURTHEST) worn = cracks(level, round = at, 2 * Wave.FURTHEST + 2);
                 Cells cracks = worn;
-                BlockWindow left = BlockWindow.without(BlockWindow.shot(level, new BoundingBox(BlockPos.containing(at)).inflatedBy(Wave.FURTHEST + 2)), gone);
+                BoundingBox box = new BoundingBox(BlockPos.containing(at)).inflatedBy(Wave.FURTHEST + 2);
+                BlockWindow left = BlockWindow.without(BlockWindow.shot(level, box), gone);
                 // a wall that is protected has no hole
                 List<BlockPos> through = new ArrayList<>(w.breaks ? d.pierced() : List.of());
                 if (!through.isEmpty()) allowed(level, w, through);
@@ -436,7 +446,7 @@ public final class Blasts {
                 all.add(new Counted(w, left, seen, crafts, answer));
                 laws.add(() -> WorkBudget.background(() -> {
                     Direction into = d.into();
-                    Cells there = cells(left), open = cells(pierced);
+                    Cells there = new Sections(left, box), open = holes.isEmpty() ? there : new Sections(pierced, box);
                     // the shaft a body has made in what it stands in is its way in, not a hollow: behind the face all is as it was
                     Cells cells = Worn.of(into == null || holes.isEmpty() ? open : (a, b, c) -> into.getStepX() * (a + .5 - at.x) + into.getStepY() * (b + .5 - at.y) + into.getStepZ() * (c + .5 - at.z) > 0 ? there.at(a, b, c) : open.at(a, b, c), cracks);
                     Blast big = new Blast();
@@ -507,11 +517,6 @@ public final class Blasts {
         return s -> answers.computeIfAbsent(s, Matter::of);
     }
 
-    private static Cells cells(BlockWindow window) {
-        Map<BlockState, Stuff> answers = new Reference2ObjectOpenHashMap<>();
-        return (a, b, c) -> window.known(a, b, c) ? answers.computeIfAbsent(window.at(a, b, c), Matter::of) : Stuff.UNKNOWN;
-    }
-
     /** Before the front takes a block: what burns must still be there. Water leaves none of it. */
     private static void heat(ServerLevel level, Vec3 at, Shown.Seen s, Cause cause) {
         if (s.water() > 0) return;
@@ -527,14 +532,14 @@ public final class Blasts {
             double deep = Water.depth(cells, at.x, at.y, at.z);
             int floor = y;
             while (y - floor < LOOKS && Water.in(cells, at.x, floor - .5, at.z)) floor--;
-            return new Shown.Seen((float) kg, (float) -deep, (float) (deep + at.y - floor), false, window.at(x, y, z));
+            return new Shown.Seen((float) kg, (float) -deep, (float) (deep + at.y - floor), false, window.at(x, y, z), 1);
         }
         for (int k = 0; k < LOOKS; k++) {
             Stuff s = cells.at(x, y - k, z);
             // over water it dries the air like anywhere, but throws no dust
-            if (s.solid() || Water.in(cells, at.x, y - k + .5, at.z)) return new Shown.Seen((float) kg, (float) Math.max(0, at.y - (y - k + 1)), 0, false, window.at(x, y - k, z));
+            if (s.solid() || Water.in(cells, at.x, y - k + .5, at.z)) return new Shown.Seen((float) kg, (float) Math.max(0, at.y - (y - k + 1)), 0, false, window.at(x, y - k, z), 1);
         }
-        return new Shown.Seen((float) kg, LOOKS, 0, false, Blocks.AIR.defaultBlockState());
+        return new Shown.Seen((float) kg, LOOKS, 0, false, Blocks.AIR.defaultBlockState(), 1);
     }
 
     /**
@@ -545,14 +550,14 @@ public final class Blasts {
     private void beside(ServerLevel level, Waiting w, Vec3 at, double kg, @Nullable LongArrayList heap, @Nullable Crafts known, Going g) {
         // no other blast of these ticks may count this TNT again
         if (heap != null) for (long l : heap) g.until.put(l, level.getGameTime() + Going.TICKS);
-        BlockWindow.Shot shot = BlockWindow.shot(level, new BoundingBox(BlockPos.containing(at)).inflatedBy(Wave.FURTHEST + 2));
-        BlockWindow left = BlockWindow.without(shot, new LongOpenHashSet(g.until.keySet()));
+        BoundingBox box = new BoundingBox(BlockPos.containing(at)).inflatedBy(Wave.FURTHEST + 2);
+        BlockWindow left = BlockWindow.without(BlockWindow.shot(level, box), new LongOpenHashSet(g.until.keySet()));
         Crafts crafts = known != null ? known : Crafts.round(level, at, kg, List.of(), w.crater());
         Cells cracks = cracks(level, at, Wave.FURTHEST + 2);
         Map<BlockState, Stuff> now = this.known;
         Shown.Seen seen = seen(left, (a, b, c) -> now.computeIfAbsent(left.at(a, b, c), Matter::of), at, kg);
         CompletableFuture<Blast> laws = WorkBudget.background(() -> {
-            Cells cells = Worn.of(cells(left), cracks);
+            Cells cells = Worn.of(new Sections(left, box), cracks);
             Blast big = new Blast();
             big.run(cells, at.x, at.y, at.z, kg, 0, grounded(cells, at) ? -1 : 0, 0, w.crater());
             if (crafts != null) crafts.count(big, Vec3.ZERO, matter());

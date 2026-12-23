@@ -673,8 +673,9 @@ public final class BlastGameTests {
         });
         test.succeedWhen(() -> {
             test.assertTrue(went[0] == 1, "still counted");
-            test.assertTrue(sheep.getHealth() == sheep.getMaxHealth() && pulses.isEmpty(), "it came out: " + sheep.getHealth() + ", " + pulses.size());
+            test.assertTrue(sheep.getHealth() == sheep.getMaxHealth() && pulses.stream().noneMatch(p -> p.pulse.at().y > o.getY() - 6), "it came out: " + sheep.getHealth() + ", " + pulses);
             test.assertTrue(!miner.isAlive(), "the cave under it is untouched: " + miner.getHealth());
+            test.assertTrue(pulses.size() == 1 && Math.abs(pulses.getFirst().pulse.at().y - o.getY() + 7.5) < 1.6, "no fire in the cave: " + pulses);
         });
     }
 

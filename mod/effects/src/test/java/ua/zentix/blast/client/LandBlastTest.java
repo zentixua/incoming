@@ -11,6 +11,17 @@ import ua.zentix.matter.source.MatterSource;
 import ua.zentix.scene.Scene;
 
 class LandBlastTest {
+    /** Rain binds loose soil and what lies on paving; snow is powder in any weather. */
+    @Test
+    void soakedGroundGivesNothing() {
+        Front dry = LandBlast.wave(Map.of(Dust.EARTH, Scene.Lies.LOOSE, Dust.GREY, Scene.Lies.SETTLED, Dust.SNOW, Scene.Lies.SNOW), 50, 0, .5), wet = dry.soaked();
+        for (Dust d : java.util.List.of(Dust.EARTH, Dust.GREY)) {
+            assertTrue(dry.total(d).fine() > 0);
+            assertEquals(0, wet.total(d).fine() + wet.total(d).coarse());
+        }
+        assertEquals(dry.total(Dust.SNOW).mist(), wet.total(Dust.SNOW).mist());
+    }
+
     /** From what is hard the wave takes what lies there and no more; far off, where it lifts less than that from loose soil, no more than from soil. */
     @Test
     void pavingGivesTheLittleThatLiesOnIt() {
