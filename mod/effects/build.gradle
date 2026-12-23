@@ -120,10 +120,17 @@ neoForge {
             systemProperty 'lab.film', System.getenv('LAB_FILM') ?: ''
             // tools/parts_shots.sh: a scene of the lab played and photographed without anyone at the keyboard
             ['scene', 'shots', 'day', 'hurry', 'pace'].each { if (System.getenv("LAB_${it.toUpperCase()}")) systemProperty "zentix.lab.$it", System.getenv("LAB_${it.toUpperCase()}") }
+            // tools/parts_cost.sh: scenes one after another in real time, for the frame bench (tools/stand) to measure
+            if (System.getenv('LAB_COST')) {
+                systemProperty 'zentix.lab.cost', System.getenv('LAB_COST')
+                systemProperty 'stand.observe', 'true'
+                systemProperty 'matter.calls', 'true'
+                jvmArguments.addAll((System.getenv('LAB_JVM') ?: '-Xmx6g').split(' ').toList())
+            }
             // on the CPU the engine would fall behind the game's clock and skip: every step is made, however long it takes
             if (System.getenv('LIBGL_ALWAYS_SOFTWARE')) systemProperty 'incoming.matter.exact', 'true'
             if (System.getenv('INCOMING_MATTER_BRICKS')) systemProperty 'incoming.matter.bricks', System.getenv('INCOMING_MATTER_BRICKS')
-            if (System.getenv('LAB_SCENE') || System.getenv('LAB_FILM')) {
+            if (System.getenv('LAB_SCENE') || System.getenv('LAB_FILM') || System.getenv('LAB_COST')) {
                 def size = (System.getenv('LAB_SIZE') ?: '1280x720').split('x')
                 programArguments.addAll '--width', size[0], '--height', size[1]
             }
