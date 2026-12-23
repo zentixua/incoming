@@ -33,6 +33,8 @@
 #                                          Each shot sets its own time: --time, default day (noon).
 #                                          The nuke near the camera: shot wall 'nuke 15 near' --cam '60 15 0 5' --at -0.5,0.1,1 —
 #                                          houses from the debris scene; time starts when the front reaches them (client-runs skill)
+#   tools/sandbox.sh clip <name> '<effect>' <seconds> [--fps 30] [--cam …] [--time …]   <name>.mp4 with sound, at true speed however slow
+#                                          the machine is
 #   tools/sandbox.sh restart [start options] stop and start again (after a change that hot swap cannot apply)
 #   tools/sandbox.sh check                 start check (CI): the vanilla client on a CPU display (the client in its own
 #                                          laptop job where a systemd user manager exists), its world and one frame, then stop; code 1 with the
@@ -513,6 +515,29 @@ shot() {
   echo "from command to last frame and audio: $(since "$t0") s"
 }
 
+# A clip with sound: `shot` with a frame every 1/fps s, joined.
+clip() {
+  local name=$1 effect=$2 seconds=$3 fps=30 at rest=()
+  shift 3
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --fps) fps=$2; shift 2 ;;
+      --at) echo "clip: its frames are its own (--fps)" >&2; exit 2 ;;
+      *) rest+=("$1"); shift ;;
+    esac
+  done
+  at=$(awk -v s="$seconds" -v f="$fps" 'BEGIN { if (s <= 0 || f <= 0 || s > 120) exit 1; n = int(s * f + .5); for (i = 0; i < n; i++) printf "%s%.4f", i ? "," : "", i / f }') \
+    || { echo "clip: 0-120 s" >&2; exit 2; }
+  shot "$name" "$effect" --at "$at" --wav "$seconds" "${rest[@]}" | grep -v '^frame: '
+  [ "${PIPESTATUS[0]}" = 0 ] || exit 1
+  local out="$FX/out/$name" sound=()
+  [ -f "$out/$name.wav" ] && sound=(-i "$out/$name.wav" -c:a aac -b:a 160k -shortest)
+  # the frames by their order: a name holds its second to a hundredth only
+  (cd "$out" && ls -v ./*.png | sed "s/.*/file '&'\nduration $(awk -v f="$fps" 'BEGIN { print 1 / f }')/" > frames.txt &&
+    ffmpeg -y -nostdin -loglevel error -f concat -safe 0 -i frames.txt "${sound[@]}" -r "$fps" -c:v libx264 -crf 18 -preset veryfast -pix_fmt yuv420p -movflags +faststart "$name.mp4") || exit 1
+  echo "clip: $out/$name.mp4"
+}
+
 # Start check (CI "Песочница"): the client `start` runs in vanilla mode, prepared the same way, on a CPU display
 # (soft_gl.sh: nested KWin or xvfb-run), until its world is ready and a `blast drone` frame is on disk; then stopped.
 # As with `start`, Gradle prepares outside any ceiling and the client alone goes into a `tools/laptop_job.sh --soft` job
@@ -606,6 +631,7 @@ case "$cmd" in
   fx) for c in "$@"; do fx "$c" || exit 1; done ;;
   swap) swap ;;
   shot) [ $# -ge 2 ] || { echo "shot <name> '<effect>' [--at …] [--wav …] [--cam …]" >&2; exit 2; }; shot "$@" ;;
+  clip) [ $# -ge 3 ] || { echo "clip <name> '<effect>' <seconds> [--fps 30] [--cam …] [--time …]" >&2; exit 2; }; clip "$@" ;;
   _run) run_client "$@" ;;
   *) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 2 ;;
 esac

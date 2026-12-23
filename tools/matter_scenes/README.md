@@ -6,7 +6,7 @@ the matter against walls, openings, pits, distance, night and numbers. `scenes.j
 two branches are compared frame by frame.
 
 ```sh
-tools/sandbox.sh start --wait                          # in the tree under test (cloud: client-runs skill, sandbox.md)
+tools/sandbox.sh start --wait                          # in the tree under test (cloud: sandbox skill)
 uv run tools/matter_scenes/run.py --list
 uv run tools/matter_scenes/run.py mybranch --core      # the short set; without --core every light view
 uv run tools/matter_scenes/run.py mybranch --only pit,street/along
