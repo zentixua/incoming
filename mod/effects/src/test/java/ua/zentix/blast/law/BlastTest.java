@@ -2,13 +2,17 @@ package ua.zentix.blast.law;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
+import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
 import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import ua.zentix.base.api.Material;
 import ua.zentix.base.api.Shock;
 import ua.zentix.destruction.law.Buildings;
 import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Removals;
 import ua.zentix.destruction.law.Stuff;
 import ua.zentix.destruction.law.Stuffs;
 
@@ -178,7 +182,7 @@ class BlastTest {
         for (int a = -4; a <= 4; a++) for (int b = 0; b < 4; b++) for (int c = -4; c <= 4; c++) if (y.at(a, b, c) == Stuffs.BRICK) walls++;
         String told = "share in / hole / on / over: " + in.room.share + " " + hole.room.share + " " + on.room.share + " " + over.room.share + "; walls " + count(in, y, Stuffs.BRICK) + " " + count(hole, holed, Stuffs.BRICK) + " " + count(on, y, Stuffs.BRICK) + " of " + walls;
         System.out.println(told);
-        assertEquals(1, in.room.share, told);
+        assertEquals(1, in.room.share, 1e-9, told);
         assertEquals(0, over.room.share, told);
         assertTrue(hole.room.share > .3 && hole.room.share < .6 && on.room.share > .3 && on.room.share < .6, told);
         assertTrue(count(hole, holed, Stuffs.BRICK) > walls / 2 && count(on, y, Stuffs.BRICK) <= count(hole, holed, Stuffs.BRICK), told);
@@ -201,6 +205,100 @@ class BlastTest {
         assertTrue(far > 6 && far < 14, "" + far);
         assertEquals(before.size, at.size, 5);
         assertTrue(before.size > 50 && before.size < in.size, before.size + " of " + in.size);
+    }
+
+    /** Nine storeys, four sections, a door in every wall across. */
+    private static Yard doors() {
+        Yard y = new Yard();
+        for (int f = 0; f < 9; f++) for (int x = 0; x < 33; x++) for (int z = 0; z < 13; z++) {
+            boolean side = x == 0 || z == 0 || x == 32 || z == 12, wall = side || x % 8 == 0 && z != 6 || z == 4 && x % 8 != 3;
+            for (int k = 0; k < 3; k++) if (wall) y.box(x, f * 4 + k, z, x, f * 4 + k, z, side && k == 1 && (x + z) % 4 > 1 && x % 8 != 0 ? Stuffs.GLASS : Stuffs.BRICK);
+            y.box(x, f * 4 + 3, z, x, f * 4 + 3, z, Stuffs.CONCRETE);
+        }
+        return y;
+    }
+
+    /** Doors do not make one room of a storey: 50 kg on the front takes the rooms by it, whether they are there or not. */
+    @Test
+    void gasesGoThroughADoorThinner() {
+        Yard y = doors();
+        Blast b = new Blast();
+        b.run(y, 4.5, 9.5, -.05, 50, 0, 0, 1, 1);
+        int far = 0;
+        for (int i = 0; i < b.size; i++) if (y.at(Room.x(b.place[i]), Room.y(b.place[i]), Room.z(b.place[i])) != Stuffs.GLASS) far = Math.max(far, Room.x(b.place[i]));
+        System.out.println("doors, 50 kg: " + b.size + " broken, brick and floors to " + far + " m, room " + b.room.volume + " m3");
+        assertTrue(far > 7 && far <= 20 && b.size > 100, b.size + " to " + far);
+        assertEquals(66, b.room.volume, 6);
+    }
+
+    /** From touching the front to a metre off it the gases that get in only grow less, without a leap. */
+    @Test
+    void nextToAWallIsNearlyOnIt() {
+        Yard y = doors();
+        double last = 1;
+        for (double off = .05; off < 1; off += .05) {
+            Blast b = new Blast();
+            b.run(y, 12.5, 9.5, -off, 50, 0, 0, off <= ua.zentix.destruction.law.Opening.ball(50) ? 1 : 0, 1);
+            if (off == .05) assertTrue(b.room.share > .2, "" + b.room.share);
+            else assertTrue(b.room.share < last + .05 && b.room.share > last - .2, off + " m: " + b.room.share + " after " + last);
+            last = b.room.share;
+        }
+    }
+
+    /** What it costs where it costs most, for a look: a warm machine, the wave and all. Ordinary TNT is counted in the tick. */
+    @Test
+    void gasesInNarrowPlaces() {
+        Cells cave = (x, y, z) -> y > 6 || y < -6 || Math.floorMod(x * 73856093 ^ y * 19349663 ^ z * 83492791, 100) < 45 ? Stuffs.ROCK : Stuff.AIR;
+        for (int w = 0; w < 2; w++) {
+            Cells c = w == 0 ? cave : doors();
+            Blast b = new Blast();
+            long best = Long.MAX_VALUE;
+            for (int k = 0; k < 8; k++) {
+                long t = System.nanoTime();
+                b.run(c, w == 0 ? .5 : 4.5, w == 0 ? .5 : 9.5, w == 0 ? .5 : 7.5, TNT, 0, 0, 0, Blast.CRATER);
+                best = Math.min(best, System.nanoTime() - t);
+            }
+            System.out.printf("TNT in %s: %.1f ms, %.0f m3%n", w == 0 ? "a cave" : "flats", best / 1e6, b.room.volume);
+            assertTrue(b.room.share > .99 && b.room.volume < 200, b.room.share + " " + b.room.volume);
+        }
+    }
+
+    /** Gas on both sides of a wall holds it: a partition with a free end, one of two layers, a pillar. */
+    @Test
+    void evenGasBreaksNothing() {
+        for (int thick = 1; thick <= 2; thick++) for (double kg : new double[]{3, 30}) {
+            Yard y = new Yard().house(-7, -7, 7, 7, 4, Stuffs.FIRM, Stuffs.FIRM).box(-thick, 0, -6, -1, 3, 0, Stuffs.BRICK).box(3, 0, 3, 2 + thick, 3, 2 + thick, Stuffs.BRICK);
+            Room r = new Room();
+            r.run(y, -4.5, 1.5, 3.5, kg, new Removals(), new Long2DoubleOpenHashMap(), (a, b, c, d, e, f, g) -> fail(a + " " + b + " " + c + " goes, " + kg + " kg"));
+            assertTrue(r.share > .99 && r.pressure > 20e3, r.share + " " + r.pressure);
+        }
+    }
+
+    /** Small rooms with their doors in one line are rooms too. */
+    @Test
+    void roomsInARowAreNotOne() {
+        for (int deep = 3; deep <= 5; deep++) {
+            Yard y = new Yard().house(-1, -1, (deep + 1) * 10 - 1, 3, 3, Stuffs.BRICK, Stuffs.CONCRETE);
+            for (int i = 1; i < 10; i++) y.box((deep + 1) * i - 1, 0, 0, (deep + 1) * i - 1, 2, 2, Stuffs.BRICK).box((deep + 1) * i - 1, 0, 1, (deep + 1) * i - 1, 1, 1, Stuff.AIR);
+            Blast b = new Blast();
+            b.run(y, 4 * (deep + 1) + 1.5, .5, 1.5, 5, 0, 0, 0, 1);
+            assertEquals(deep * 9, b.room.volume, 5);
+        }
+    }
+
+    /** What the wave throws down between two rooms lets the gases into the second one, and not out of the bunker. */
+    @Test
+    void brokenInnerWallLetsTheGasesOn() {
+        Yard y = new Yard().house(-7, -4, 7, 4, 4, Stuffs.FIRM, Stuffs.FIRM).box(0, 0, -3, 0, 3, 3, Stuffs.BRICK).box(6, 0, -3, 6, 3, 3, Stuffs.GLASS);
+        // behind the panes is a third place, shut and empty
+        y.box(7, 0, -3, 9, 3, 3, Stuff.AIR).box(10, 0, -4, 10, 4, 4, Stuffs.FIRM).box(8, 0, -4, 9, 3, -4, Stuffs.FIRM).box(8, 0, 4, 9, 3, 4, Stuffs.FIRM).box(8, 4, -4, 9, 4, 4, Stuffs.FIRM);
+        Long2DoubleOpenHashMap wave = new Long2DoubleOpenHashMap();
+        for (int k = 0; k < 4; k++) for (int z = -3; z <= 3; z++) wave.put(Room.key(0, k, z), 10);
+        int[] glass = {0};
+        Room r = new Room();
+        r.run(y, -4.5, 1.5, .5, 12, new Removals(), wave, (a, b, c, d, e, f, g) -> glass[0] += a == 6 ? 1 : 0);
+        assertEquals(168, r.volume, 1);
+        assertEquals(28, glass[0], 4);
     }
 
     /** Over a hollow under a metre of stone a charge makes its hole and no more: the gases have gone before it opens. */
@@ -366,5 +464,21 @@ class BlastTest {
         assertEquals(0, Charge.vents(64, 40));
         assertEquals(Charge.MOST, Charge.ofPower(1e6));
         assertEquals(Charge.MOST, Charge.ofPower(Double.POSITIVE_INFINITY));
+    }
+
+    /** Gone into a floor a metre thick a charge opens as wide a hole as on it; less of the floor bends, for it is pushed from both sides. */
+    @Test
+    void chargeInAPlateOpensNoLessThanOnIt() {
+        for (Material m : new Material[]{Material.BOARDS, Material.BRICK, Material.CONCRETE}) for (double kg : new double[]{3, 10, 30, 100}) {
+            Stuff s = Stuff.of(m, 1);
+            Cells floor = (x, y, z) -> y == -1 || Math.max(Math.abs(x), Math.abs(z)) > 12 && y < 0 || y < -6 ? s : Stuff.AIR;
+            int on = 0;
+            for (double deep : new double[]{0, .1, .3, .5, .7, .9}) {
+                Blast b = new Blast();
+                b.run(floor, .5, .02, .5, kg, 0, -1, 0, deep, Blast.CRATER);
+                if (deep == 0) on = b.contact.size;
+                assertTrue(b.contact.size >= .9 * on, m.name() + ", " + kg + " kg " + deep + " m in: " + b.contact.size + " of " + on);
+            }
+        }
     }
 }
