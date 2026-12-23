@@ -282,11 +282,17 @@ public final class NuclearGameTests {
         ServerLevel level = h.getLevel();
         BlockPos tower = CENTER.east(9);
         for (BlockPos p : BlockPos.betweenClosed(tower.offset(-1, 0, -4), tower.offset(1, 3, 4))) h.setBlock(p, Blocks.STONE_BRICKS);
-        List<RuinPlan> plans = scarAll(h, detonation(h, CENTER, 0, 15, 0.025f), new ColumnScar.Budget(false));
+        // every chunk plans from the untouched site, as in the queue (it keeps the old blocks for neighbors): the wind carries bricks over the chunk's edge
+        Detonation d = detonation(h, CENTER, 0, 15, 0.025f);
+        List<LevelChunk> chunks = chunks(h);
+        List<RuinPlan> plans = new java.util.ArrayList<>();
+        for (LevelChunk chunk : chunks) plans.add(RuinPlanner.plan(level, d, chunk));
+        for (int i = 0; i < chunks.size(); i++) h.assertTrue(plans.get(i).apply(level, chunks.get(i), d, new ColumnScar.Budget(false)), "the plan is outdated");
         thrownTower(h, plans, tower);
-        // the tower's own bricks lie in a low pile around its base (Debris: a share of the fallen blocks, drifted downwind)
+        // the tower's own bricks lie in a low pile at its base and downwind (Debris: a share of the fallen blocks; the wind, taken at the chunk's
+        // middle, carries them up to a dozen blocks here)
         int bricks = 0;
-        for (BlockPos p : BlockPos.betweenClosed(tower.offset(-4, 0, -4), tower.offset(4, 2, 4))) if (h.getBlockState(p).is(Blocks.STONE_BRICKS)) bricks++;
+        for (BlockPos p : BlockPos.betweenClosed(tower.offset(-4, 0, -6), tower.offset(14, 2, 6))) if (h.getBlockState(p).is(Blocks.STONE_BRICKS)) bricks++;
         h.assertTrue(bricks > 0, "no rubble of the tower's bricks around " + tower.toShortString());
         for (BlockPos p : BlockPos.betweenClosed(tower.offset(-1, 0, -4), tower.offset(1, 0, 4))) {
             BlockPos q = p.immutable();
