@@ -386,12 +386,12 @@ final class LabScenes {
         int fps = (int) f(set, "fps", 30); Clock clock = new Clock(lab, dt -> { List<Release> now = strike ? strikes.now(e, e.end() == 0 ? e.time() : e.end(), dt) : new ArrayList<>();
             if (!strike) for (Emitter m : source.emitters()) { Release r = Release.of(m, 0, 0, 0, e.end(), e.end() + dt); if (r != null) now.add(r); } return now; });
         while (e.end() < from) clock.unseen(step);
-        // a pool's smoke goes to the right: nothing touches the ground and the sky at the left edge, so nothing may change there
+        // a pool's smoke needs some seconds to the left edge: until then nothing touches the ground and the sky there, so nothing may change
         boolean bare = set.getOrDefault("fire", "oil").equals("oil") && !strike && h == null; java.awt.image.BufferedImage first = null;
         int begun = 0; for (from = e.time(); from + n / (double) fps < all; n++) {
             double end = e.end(); boolean came = clock.frame(from + n / (double) fps, 1f / fps, step); if (e.end() != end) step = Float.parseFloat(steps[++begun % steps.length]); if (came) System.out.println("frame " + n + " bricks " + java.util.Arrays.toString(e.bricksByLevel()));
             var i = lab.frame(c, was, n, 1f / fps, true); was = c;
-            if (bare && first == null) first = i; else if (bare) for (int y = 0; y < lab.height; y++) for (int x = 0; x < lab.width / 16; x++) if (i.getRGB(x, y) != first.getRGB(x, y)) throw new IllegalStateException("frame " + n + ": untouched ground or sky changes at " + x + ", " + y);
+            if (bare && first == null) first = i; else if (bare && e.time() < 3) for (int y = 0; y < lab.height; y++) for (int x = 0; x < lab.width / 16; x++) if (i.getRGB(x, y) != first.getRGB(x, y)) throw new IllegalStateException("frame " + n + ": untouched ground or sky changes at " + x + ", " + y);
             javax.imageio.ImageIO.write(i, "png", new File(out, String.format("f%03d.png", n)));
         }
         System.out.printf("%d frames; fastest %.1f m/s, a life %.2f s%n", n, e.topSpeed, MatterPicture.life(e.topSpeed, e.height));

@@ -3,7 +3,8 @@
 # dependencies = ["numpy", "pillow"]
 # ///
 """Whether the pattern of a film changes all at once: the difference of neighbouring frames over the smoke against the median of the 11 frames round it,
-and frames that show another pattern and go back: pixels over 8 levels from both neighbours, to one side, while those agree within 4.
+and frames that show another pattern and go back: pixels over 8 levels from both neighbours, to one side, while those agree within 4. A pulse (the pattern changes in beats, no single frame far out) shows in `uneven`: by how much the difference
+goes from frame to frame, a share of its mean; .03 in smoke whose pattern keeps to itself, .14 with a jerk 4 times a second.
 
 uv run tools/matter_lab/jumps.py DIR...   frames f000.png on; the peak and the frames over 1.35.
 """
@@ -18,7 +19,7 @@ for d in sys.argv[1:]:
     smoke = f.std(0) > 3
     a = np.abs(np.diff(f, axis=0))[:, smoke].mean(1)
     r = np.array([a[i] / np.median(a[max(i - 5, 0) : i + 6]) for i in range(len(a))])
-    print(f"{d}: {len(f)} frames, smoke on {smoke.mean():.0%}, median {np.median(a):.2f}, peak {r.max():.2f}, over 1.35: {[int(i) + 1 for i in np.where(r > 1.35)[0]]}")
+    print(f"{d}: {len(f)} frames, smoke on {smoke.mean():.0%}, median {np.median(a):.2f}, uneven {np.abs(np.diff(a)).mean() / a.mean():.3f}, peak {r.max():.2f}, over 1.35: {[int(i) + 1 for i in np.where(r > 1.35)[0]]}")
     p, q, back = f[1:-1] - f[:-2], f[1:-1] - f[2:], np.abs(f[2:] - f[:-2])
     b = ((np.abs(p) > 8) & (np.abs(q) > 8) & (p * q > 0) & (back < 4))[:, smoke].mean(1) * 100
     print(f"  there and back: median {np.median(b):.3f} % of the smoke, highest " + ", ".join(f"{b[i]:.2f} at {i + 1}" for i in np.argsort(-b)[:6]))

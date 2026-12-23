@@ -24,10 +24,13 @@ light and transmittance in front of a point (layer quads, probes, glass).
   per second), so a lump follows its own gas only for a while: its way apart from the bulk's (the flow three levels coarser) fades with 0.25 s
   (`coords.csh` `LATE`, presentation). An eddy moves it and does not draw it out. When this was done by beginning again every 0.4 s, the pattern sprang back each time.
 - The bulk shears too, only slower, and a coordinate that never began again would have to let the gas slide through the pattern. So two phases are renewed in
-  turn, each on a new piece of the noise, after 0.4 s in a burst or a jet and up to 3.2 s in a cloud that only rises (`MatterPicture.life`: the fastest gas over the
-  cloud's height, without steps, as a fire at a limit would flicker).
+  turn, each on a new piece of the noise, and there are two such pairs (Neyret 2003, his latencies chosen by place). The first lives 3.2 s (`LONG`) and is what is seen
+  wherever its lumps are whole. The second is renewed after 0.4 s in a burst or a jet, later in a calmer flow (`MatterPicture.life`), and stands in, sample by sample,
+  where the flow has drawn the first one's lumps out: `torn` in `coords.csh` measures that on the carried coordinates themselves, at every node and step.
+- Why by place: one life for the whole cloud, by its fastest gas, let a jet of 7 m/s inside a burning house change the face of the calm smoke over it every
+  0.2 to 0.3 s, a jerk 4 times a second. One long life for all draws out the caps of a burst.
 - The cloud never changes its face at once. Each lump, some 6 m wide (from cells of 2 m on, as many cells), turns from one phase to the other at a moment of its own that goes with the gas
-  (`light.csh`): at any time some are turning, most show one piece. The two mixed over the whole cloud all the while blur its caps; turned everywhere at
+  (`moment` in `node.glsl`): at any time some are turning, most show one piece. The two mixed over the whole cloud all the while blur its caps; turned everywhere at
   once a fire's smoke jumped every 0.8 s. The turn goes on in every frame (`GOS`), not with the solutions, evenly in the time
   that is shown (`Turns`): a new solution comes up to a step late, so a turn begins a step after what left began again; another pace comes by and by, so that a strike
   does not turn the calm cloud beside it at once. `StrikeLab fire` and
@@ -43,7 +46,7 @@ light and transmittance in front of a point (layer quads, probes, glass).
 - A cell's own share moves the surface by less than a cell, too little for lumps two to four cells wide: broken matter takes 0.7
   of its share from the parent cell (`WIDE`), a band twice as wide with the same matter.
 - `w` of the carried coordinates is how broken the matter is: made by shear and wherever a source or a wave gives matter,
-  carried by the gas, spent in `calm` seconds. Both go by the cell: an eddy twice as wide turns 2^⅔ times slower and lives as much longer
+  carried by the gas, spent in `calm` seconds. In the first pair, over 1, it is how far that phase's lumps are drawn out; in the second, the share of its second phase. Both go by the cell: an eddy twice as wide turns 2^⅔ times slower and lives as much longer
   (Kolmogorov), so a raid's cloud in cells of 8 m keeps its billows; cells over 16 m go as those of 16. Old haze is smooth, a young front is crisp. It is carried by the matter, not by
   volume: clean air has no say, or outlines, where air and matter mix, would go smooth first.
 
@@ -173,16 +176,16 @@ measures it on a GPU.
 `MatterGl` counts every texture and buffer it makes; the count is `held` in the log line `[matter] t=…`, and `run.sh bench` prints it
 without a view (`memory on the card`): measured there at 512, 640 and 1024 bricks.
 
-| Effects quality | Bricks | Cells | By the brick, 0.57 MB | Fixed | Together |
+| Effects quality | Bricks | Cells | By the brick, 0.64 MB | Fixed | Together |
 |---|---|---|---|---|---|
-| LOW | 320 | 1.3 M | 184 MB | 56 MB | 240 MB |
-| MEDIUM | 448 | 1.8 M | 258 MB | 56 MB | 314 MB |
-| HIGH | 640 | 2.6 M | 368 MB | 56 MB | 424 MB |
+| LOW | 320 | 1.3 M | 204 MB | 56 MB | 260 MB |
+| MEDIUM | 448 | 1.8 M | 287 MB | 56 MB | 343 MB |
+| HIGH | 640 | 2.6 M | 409 MB | 56 MB | 465 MB |
 
 Moving solids add 23 KB a brick (7, 10, 15 MB) from the first body that meets matter until the engine closes. Fixed: waves, noise, page table, shadow map and the buffers of the sources. Each view adds its frames, 17 bytes a pixel and 48 a half-resolution pixel: 12 MB at
 854 x 480, 59 MB at 1920 x 1080, 117 MB at 2560 x 1600. A brick: 365 KB are 18³ cells (one of its neighbours all round) of 64 bytes
 (two copies of velocity and of the two matter volumes and the vortex force in half floats, pressure in a full one, block faces), 91 KB
-what light meets in each cell (`look.csh`), 125 KB the picture's nodes, both of two solutions, 8 KB what passes between levels.
+what light meets in each cell (`look.csh`), 189 KB the picture's nodes, both of two solutions, 8 KB what passes between levels.
 
 Nothing is made before the first strike. All of it goes when the air has been clean for 3 minutes (a salvo's rounds share one
 engine), when the player goes to another world or leaves, and when the engine is switched off; the log says `[matter] <why>: N MB freed, 0 bytes held`.

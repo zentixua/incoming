@@ -23,7 +23,7 @@ import java.util.List;
  */
 public final class GlKeep {
     /** Texture, storage buffer and image units the engine's programs use. */
-    static final int UNITS = 11, BUFFERS = 8, IMAGES = 5;
+    static final int UNITS = 12, BUFFERS = 8, IMAGES = 7;
     private static final int[] TARGETS = {GL11C.GL_TEXTURE_2D, GL12C.GL_TEXTURE_3D, GL30C.GL_TEXTURE_2D_ARRAY};
     private static final int[] BINDINGS = {GL11C.GL_TEXTURE_BINDING_2D, GL12C.GL_TEXTURE_BINDING_3D, GL30C.GL_TEXTURE_BINDING_2D_ARRAY, GL33C.GL_SAMPLER_BINDING};
     private static final int[] UNPACK = {GL11C.GL_UNPACK_ALIGNMENT, GL11C.GL_UNPACK_ROW_LENGTH, GL11C.GL_UNPACK_SKIP_ROWS, GL11C.GL_UNPACK_SKIP_PIXELS, GL12C.GL_UNPACK_IMAGE_HEIGHT, GL12C.GL_UNPACK_SKIP_IMAGES};

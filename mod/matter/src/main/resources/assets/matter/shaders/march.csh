@@ -26,7 +26,7 @@ uniform vec4 JIT;                                               // place of the 
 uniform ivec4 AREA;                                          // pixels this dispatch covers: first, and one past the last; beyond them there is no matter
 // The time shown lies between two solutions, the first and the second of what follows: seconds since each was solved (the second: below 0 until its time); how far the detail's turn
 // went on since; the half of the volumes each has. MIX.x: the share of the second; MIX.y: phases of the detail that began again between them, 1 + 2.
-uniform vec2 AGES, GOS, MIX; uniform ivec2 HALVES;
+uniform vec2 AGES, MIX; uniform vec4 GOS; uniform ivec2 HALVES;
 uniform vec3 BOX0, BOX1;                                        // all the matter
 uniform int LIGHTS;                                             // fires, flashes and lamps among the matter
 #ifdef NIGHT
@@ -157,7 +157,7 @@ void main() {
             vec4 li = textureLod(LIGHT, lc, 0.); READ(1);
             // one phase of the detail a sample, by its share: the past averages them, and only for a moment (two mixed blur)
             bool second = fract(j + float(i) * .61803) < smoothstep(0., 1., li.z + GOS[one]); vec4 c0; if (second) { c0 = textureLod(C1, lc, 0.); } else { c0 = textureLod(C0, lc, 0.); } READ(1);
-            float k = DETAIL * c0.w, g = WIDE * min(k, 1.), fold = 1.;
+            int phase = int(second); float k = DETAIL * min(c0.w, 1.), g = WIDE * min(k, 1.), fold = 1.;
             if (h.up >= 0 && g > .02 && !apart) {
                 vec3 ua = halfAt((h.upBase + within(h.up, h.upWalls, x / h.upCell - h.upOrg, far_)) / SZ, high); a = mix(a, textureLod(S, ua, 0.), g); READ(1);
             }
@@ -171,10 +171,13 @@ void main() {
             if (T < .1) k = 0.;                                 // behind nine tenths of cover nobody sees it
             if (k > .02) {
                 // the place in the noise goes from the one solution's to the other's, so nothing is put back when the next takes over; two pictures of the noise mixed would blur
+                // where the flow has drawn its lumps out the pair that is renewed soon stands in
+                if (c0.w > 1. && fract(j + float(i) * .75488) < c0.w - 1.) {
+                    vec4 c1 = textureLod(Q0, lc, 0.); READ(1); phase = 2; if (fract(j + float(i) * .61803) < smoothstep(0., 1., c1.w + GOS[one + 2])) { c1 = textureLod(Q1, lc, 0.); READ(1); phase = 3; } c0.xyz = c1.xyz; }
                 vec3 x0 = x + c0.xyz;
                 float share = one == 1 ? 1. - MIX.x : MIX.x;
-                if (share > 0. && (int(MIX.y) >> int(second) & 1) == 0) {
-                    vec3 xo = EYE + d * s - fl.xyz * AGES[1 - one], lo_ = (h.node + clamp(xo / h.cell - h.org, -1., 17.) * .5) * nodes, co; lo_.z += .5 - float(high); if (second) { co = textureLod(C1, lo_, 0.).xyz; } else { co = textureLod(C0, lo_, 0.).xyz; } READ(1);
+                if (share > 0. && (int(MIX.y) >> phase & 1) == 0) {
+                    vec3 xo = EYE + d * s - fl.xyz * AGES[1 - one], lo_ = (h.node + clamp(xo / h.cell - h.org, -1., 17.) * .5) * nodes, co; lo_.z += .5 - float(high); if (phase > 1) { if (phase > 2) { co = textureLod(Q1, lo_, 0.).xyz; } else { co = textureLod(Q0, lo_, 0.).xyz; } } else if (phase > 0) { co = textureLod(C1, lo_, 0.).xyz; } else { co = textureLod(C0, lo_, 0.).xyz; } READ(1);
                     x0 = mix(x0, xo + co, share);
                 }
                 vec3 to = SUN * cell * .18;

@@ -111,7 +111,7 @@ public final class Film {
         try {
             new File("film").mkdirs();
             var t = mc.getMainRenderTarget();
-            ffmpeg = new ProcessBuilder("ffmpeg", "-y", "-nostdin", "-loglevel", "warning", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", t.width + "x" + t.height, "-r", "" + FPS, "-i", "-", "-c:v", "libx264", "-crf", "18", "-preset",
+            ffmpeg = new ProcessBuilder("ffmpeg", "-y", "-nostdin", "-loglevel", "warning", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", t.width + "x" + t.height, "-r", "" + FPS, "-i", "-", "-c:v", "libx264", "-crf", System.getenv().getOrDefault("LAB_CRF", "18"), "-preset",
                     "veryfast", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "film/" + SCENE + ".mp4").redirectErrorStream(true).redirectOutput(new File("film/ffmpeg.log")).start();
         } catch (IOException x) {
             throw new IllegalStateException(x);
@@ -159,7 +159,7 @@ public final class Film {
         worst = Math.max(worst, s.drawNs);
         most = Math.max(most, s.faces);
         if (++frame % FPS == 0) System.out.printf("FILM %s %d s: %d pieces, %d faces, drawing %.1f ms (worst %.1f, most faces %d)%n", SCENE, frame / FPS, s.pieces, s.faces, s.drawNs / 1e6, worst / 1e6, most);
-        if (frame < scene.lasts() * FPS) return;
+        if (frame < Math.min(scene.lasts() * FPS, Integer.parseInt(System.getenv().getOrDefault("LAB_STOP", "100000")))) return;
         try {
             out.close();
             ffmpeg.waitFor();
