@@ -43,6 +43,7 @@ g = namespace["g"]
 namespace["context"]()
 expand = namespace["expand"]
 shaders = root / "mod/src/main/resources/assets/incoming/shaders"
+scene = root / "mod/effects/src/scene/resources/assets/zentix_effects/shaders"
 POST_VERTEX = """#version 150
 in vec4 Position;
 uniform mat4 ProjMat;
@@ -169,7 +170,7 @@ def main():
           f"judged against {STAGE} per stage (active and declared), {COMBINED} combined")
     control()
     bad = []
-    for folder in (shaders / "core", shaders / "program"):
+    for folder in (shaders / "core", scene / "core", shaders / "program"):
         for setup in sorted(folder.glob("*.json")):
             name = f"{folder.name}/{setup.stem}"
             try:

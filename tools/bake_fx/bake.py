@@ -279,7 +279,7 @@ def fireball():
     ds.flame_ignition = 1.5
     # fuel vapors leave the cloud near the ground for the first {INFLOW} combustion: Mantaflow is incompressible and does not expand the gas from heat
     #  reaction, therefore the growth of the ball to D (combustion products are ~7 times more voluminous than vapors) gives an influx, not heating
-    #  center of the cloud vapors - at the height where CCPS places the ball (0,5 · D at the ground and above, FuelFireball): at the ground, the gas would spread
+    #  center of the cloud vapors - at the height where CCPS places the ball (0,5 · D at the ground and above, FuelBall): at the ground, the gas would spread
     #  over it, and the ball would come out as a flat dome-“box”
     flow, fs = flow_sphere(0.15 * D_BALL, 0.35 * D_BALL, "fuel")
     fs.flow_type = "BOTH"

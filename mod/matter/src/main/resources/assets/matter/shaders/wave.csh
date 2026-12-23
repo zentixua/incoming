@@ -8,6 +8,7 @@
 layout(rgba16f, binding = 0) uniform image3D O;
 layout(rgba16f, binding = 1) uniform image3D O2;
 // What was lifted since the air was clean, fine dust in 2^-13 m2: low word, high word. A group adds its sum at once.
+// Rounded by chance: thin dust far out lifts less than half a part a cell and step, and to the nearest all of it went uncounted.
 layout(std430, binding = 3) buffer Lifted { uint low, high; };
 shared uint gL, gW;       // parts, and whole 32 m2: a coarse group under a great wave lifts more than one word of parts holds
 uniform vec4 KIND[12];     // by ground: red, blue of its dust; share that is mist, share of the heat it took that it gives back
@@ -26,7 +27,7 @@ void lift() {
         if (sky < 0.) sky = sight(bi, x, x + vec3(0, 16. * h.y, 0)); if (sky == 0.) break;
         in_ /= top * h.y; vec2 e = share * g.yz * in_, dry = e * (1. - kind.z); s.yz += dry; s.w += warm * t.z * kind.w * in_; s2 += vec4((e.x + e.y) * kind.z, 0, (dry.x + dry.y) * kind.xy); any_ = true;
     }
-    if (any_) { imageStore(O, at, imageLoad(O, at) + s); imageStore(O2, at, imageLoad(O2, at) + s2); if (!covered()) { float v = s.y * h.x * h.y * h.z, w = floor(v / 32.); atomicAdd(gL, uint((v - w * 32.) * 8192. + .5)); if (w > 0.) atomicAdd(gW, uint(w)); } }
+    if (any_) { imageStore(O, at, grown(imageLoad(O, at), s, at)); imageStore(O2, at, grown(imageLoad(O2, at), s2, at)); if (!covered()) { float v = s.y * h.x * h.y * h.z, w = floor(v / 32.); atomicAdd(gL, uint((v - w * 32.) * 8192. + rnd(uvec3(br[bi].org.xyz * 16 + c + 40000) + uint(WAGE[0].y * 997.)))); if (w > 0.) atomicAdd(gW, uint(w)); } }
 }
 void add(uint n) { if (n == 0u) return; uint l = atomicAdd(low, n); if (l + n < l) atomicAdd(high, 1u); }
 void main() {

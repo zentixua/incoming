@@ -4,10 +4,10 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 import ua.zentix.incoming.client.far.FarSprites;
 import ua.zentix.incoming.client.far.FarView;
-import ua.zentix.incoming.client.far.Sight;
+import ua.zentix.scene.light.Sight;
 import ua.zentix.incoming.client.fx.ClientAir;
 import ua.zentix.incoming.nuclear.IcbmArrival;
-import ua.zentix.incoming.nuclear.model.BlackBody;
+import ua.zentix.base.api.BlackBody;
 import ua.zentix.incoming.nuclear.model.ReentryGlow;
 import ua.zentix.incoming.strike.WeaponSpec;
 
@@ -137,7 +137,7 @@ public final class IcbmArrivalRenderer {
         BlackBody.light(kelvin, RGB);
         double max = Math.max(RGB[0], Math.max(RGB[1], RGB[2]));
         float[] c = new float[3];
-        for (int i = 0; i < 3; i++) c[i] = (float) ua.zentix.incoming.client.fx.plume.FlameModel.srgb(RGB[i] / max);
+        for (int i = 0; i < 3; i++) c[i] = (float) ua.zentix.scene.light.Sight.srgb(RGB[i] / max);
         return c;
     }
 

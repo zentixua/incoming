@@ -4,6 +4,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
+import ua.zentix.blast.client.BlastSound;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.far.FarRenderer;
 import ua.zentix.incoming.client.far.FarView;
@@ -63,7 +64,7 @@ public final class StrikeRehearsal {
                 if (n % (2 * STEPS) == 2) FrontLitter.spawn(level, blast, ChemicalFront.cached(s.chargeKg(), true), 2, 0, random);
                 else NearLitter.spawn(level, s.chargeKg(), true, blast, eye, 0, random);
             });
-            default -> BlastSounds.rehearse(level, eye, blast, n);
+            default -> BlastSound.rehearse(level, eye, blast, BlastSounds.charge(BlastSource.of(WeaponType.DRONE, false)), n);
         }
     }
 }

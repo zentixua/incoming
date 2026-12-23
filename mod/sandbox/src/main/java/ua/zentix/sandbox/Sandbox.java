@@ -453,6 +453,8 @@ public final class Sandbox {
     /** {@code snap}: the picture asked for, taken by the next frame. */
     @Nullable
     private String snap;
+    /** Another camera takes it, not the player's: distance, height, bearing, gaze as {@code cam} has them; null: the player's frame. */
+    private double[] snapFrom;
 
     /** A command is running (from a file or chat): waiting, the effect and its frames, reload — the next one waits. */
     private boolean busy() {
@@ -767,7 +769,10 @@ public final class Sandbox {
             case "size" -> { String[] s = c.args().getFirst().split("x"); mc.getWindow().setWindowed(Integer.parseInt(s[0]), Integer.parseInt(s[1])); finish("ok"); }
             // the pause menu's own screen pauses the integrated server; commands from the file still come (onTick)
             case "pause" -> { mc.setScreen(c.args().getFirst().equals("on") ? new net.minecraft.client.gui.screens.PauseScreen(false) : null); finish("ok"); }
-            case "snap" -> snap = c.args().getFirst();
+            case "snap" -> {
+                snapFrom = c.args().size() == 1 ? null : new double[]{c.number(1), c.number(2, camHeight), c.number(3, camBearing), c.number(4, camLook)};
+                snap = c.args().getFirst();
+            }
             case "wait" -> waitUntil = tick + (int) c.number(0);
             default -> finish("error " + c);
         }
@@ -1226,6 +1231,11 @@ public final class Sandbox {
         FrameClock.advanceNext(filmNext);
     }
 
+    private NativeImage fromAside(Minecraft mc, RenderFrameEvent.Post e, double[] from) {
+        double a = Math.toRadians(from[2]), ground = GROUND + 1;
+        return OtherEye.look(mc, e.getPartialTick(), new Vec3(site.x - Math.sin(a) * from[0], ground + from[1], site.z + Math.cos(a) * from[0]), new Vec3(site.x, ground + from[3], site.z));
+    }
+
     private void drawn(RenderFrameEvent.Post e) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || !ready) return;
@@ -1233,7 +1243,7 @@ public final class Sandbox {
         for (SandboxPart p : parts) p.drawn(this);
         if (snap != null) {
             Path to = dir.resolve("out").resolve("snap").resolve(snap + ".png"); snap = null;
-            try (NativeImage image = Screenshot.takeScreenshot(mc.getMainRenderTarget())) { Files.createDirectories(to.getParent()); image.writeToFile(to); finish("ok " + to); }
+            try (NativeImage image = snapFrom == null ? Screenshot.takeScreenshot(mc.getMainRenderTarget()) : fromAside(mc, e, snapFrom)) { Files.createDirectories(to.getParent()); image.writeToFile(to); finish("ok " + to); }
             catch (IOException ex) { finish("error " + ex); }
         }
         float partial = e.getPartialTick().getGameTimeDeltaPartialTick(true);

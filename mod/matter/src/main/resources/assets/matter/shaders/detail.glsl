@@ -4,12 +4,17 @@
 // where a level or a range begins.
 layout(binding = 5) uniform sampler3D C0;       // carried coordinates of two phases; w: how broken the matter is
 layout(binding = 6) uniform sampler3D C1;
+layout(binding = 10) uniform sampler3D Q0;      // the pair that is renewed soon; w: how much of its second phase shows
+layout(binding = 11) uniform sampler3D Q1;
 layout(binding = 7) uniform sampler3D NOISE;
 uniform float DETAIL;                           // strength
 const vec4 PART = vec4(.25, .125, .0625, .03125);
 // Spread of each octave of the tilings at 1024, 64 and 4 m, zero where one has nothing to say. Cells too small for the first have one at 1/4 m in its
 // place: lumps down to 8 mm close to the eye, where one of 12 cm is a hundred pixels wide and the matter looked polished. Three by name: read by index they cost a card a tenth of the march.
-struct Octaves { vec4 a, b, c; };
+// Cells wider than BROAD, in the clouds kilometres high alone, have lumps of half a kilometre and more: a tiling of 16 km in place of the 4 m one, whose
+// lumps are below a pixel there.
+const float BROAD = 80.;
+struct Octaves { vec4 a, b, c; bool broad; };
 bool small(float cell) { return cell < 4.5; }
 // of one tiling, up_ its size ^ .42; got: the variance of all together
 vec4 weights(float tile, float up_, vec4 grow, float cell, float foot, float least, inout float got) {
@@ -21,14 +26,16 @@ vec4 weights(float tile, float up_, vec4 grow, float cell, float foot, float lea
 // cell: the size the lumps are drawn below, by the nodes (light.csh).
 Octaves spread(float cell, float foot, float least, out float got) {
     got = 0.; vec4 grow = vec4(.558644, .417544, .312082, .233257) * .95 * pow(4. * cell, -.42); Octaves o;
-    o.a = small(cell) ? weights(.25, .558644, grow, cell, foot * 4., least, got) : weights(1024., 18.379174, grow, cell, foot, least, got); o.b = weights(64., 5.735820, grow, cell, foot, least, got); o.c = weights(4., 1.790050, grow, cell, foot, least, got); return o;
+    bool broad = TOP > 7 && cell > BROAD && foot > 1.;
+    o.a = small(cell) ? weights(.25, .558644, grow, cell, foot * 4., least, got) : weights(1024., 18.379174, grow, cell, foot, least, got); o.b = weights(64., 5.735820, grow, cell, foot, least, got); o.c = broad ? weights(16384., 58.892700, grow, cell, foot, least, got) : weights(4., 1.790050, grow, cell, foot, least, got);
+    o.broad = broad; return o;
 }
 // Known part of the threshold at a place whose carried coordinates are x.
 float billow(vec3 x, Octaves o, float cell) {
     float n = 0.;
     if (o.a != vec4(0)) { n += dot(o.a, textureLod(NOISE, x * (small(cell) ? 4. : 1. / 1024.) + 140.288, 0.) - .64); READ(1); }
     if (o.b != vec4(0)) { n += dot(o.b, textureLod(NOISE, x * (1. / 64.) + 8.768, 0.) - .64); READ(1); }
-    if (o.c != vec4(0)) { n += dot(o.c, textureLod(NOISE, x * .25 + .548, 0.) - .64); READ(1); }
+    if (o.c != vec4(0)) { n += dot(o.c, textureLod(NOISE, x * (o.broad ? 1. / 16384. : .25) + .548, 0.) - .64); READ(1); }
     return n * 4.6;
 }
 float broken(float e, float m, float n, float got, float k) {

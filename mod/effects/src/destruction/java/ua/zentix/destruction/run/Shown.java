@@ -97,6 +97,9 @@ public final class Shown {
         }
     }
 
+    /** Steps of {@link Piece#drag} on the way. */
+    static final float DRAGS = 1000;
+
     /** One packet of {@link Track}; a broken one throws {@link IllegalStateException}. */
     public void read(byte[] data) {
         Wire w = new Wire(data);
@@ -205,6 +208,7 @@ public final class Shown {
             lz[k] = z += w.signed();
         }
         Part p = new Part(id, block, lx, ly, lz, w.signed() / 256f, w.signed() / 256f, w.signed() / 256f);
+        p.flight.drag = w.number() / DRAGS;
         p.flight.read(w);
         parts.put(id, p);
     }
@@ -230,6 +234,7 @@ public final class Shown {
                 lz[c++] = p.lz[k];
             }
             Part q = new Part(id, block, lx, ly, lz, w.signed() / 256f, w.signed() / 256f, w.signed() / 256f);
+            q.flight.drag = w.number() / DRAGS;
             q.flight.read(w);
             parts.put(id, q);
         }

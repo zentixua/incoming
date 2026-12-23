@@ -6,7 +6,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.FrustumIntersection;
 import org.joml.Vector4f;
 import ua.zentix.incoming.client.far.FarView;
-import ua.zentix.incoming.client.far.Sight;
+import ua.zentix.scene.light.Sight;
 
 /**
  * Per-frame particle inputs: camera, frustum (camera-relative coordinates), air haze, render boundary and fog

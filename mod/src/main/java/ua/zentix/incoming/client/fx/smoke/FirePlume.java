@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.fx.smoke;
 
+import ua.zentix.base.api.BlackBody;
 /**
  * A fire's heat and light over its source, without Minecraft: flame height, hot gas over it, luminous soot. Its smoke is the matter
  * engine's ({@code client.matter.source.Fires}). Metres, seconds, watts.
@@ -63,7 +64,7 @@ public final class FirePlume {
         double weights = 0;
         for (int i = -40; i <= 40; i++) {
             double z = i / 10.0, w = Math.exp(-z * z / 2), t = LUMINOUS_K + FLUCTUATION_K * z;
-            ua.zentix.incoming.nuclear.model.BlackBody.light(t, l);
+            ua.zentix.base.api.BlackBody.light(t, l);
             for (int k = 0; k < 4; k++) sum[k] += w * l[k];
             weights += w;
         }
@@ -74,7 +75,7 @@ public final class FirePlume {
     private static int pack(double[] rgb) {
         double max = Math.max(rgb[0], Math.max(rgb[1], rgb[2]));
         int out = 0;
-        for (int i = 0; i < 3; i++) out = out << 8 | (int) Math.round(255 * ua.zentix.incoming.client.fx.plume.FlameModel.srgb(rgb[i] / max));
+        for (int i = 0; i < 3; i++) out = out << 8 | (int) Math.round(255 * ua.zentix.scene.light.Sight.srgb(rgb[i] / max));
         return out;
     }
 

@@ -251,7 +251,7 @@ Notation: `Y` yield, kt; `R` slant range from explosion center, m (= blocks); `H
 ### 1.4 Thermal pulse — `ThermalModel`
 - Energy density cal/cm²: `Q = f·Y·10¹²·τ / (4π·(100·R)²)`, `f` 0.35 airburst, 0.18 surface, transmittance
   `τ = exp(−(R / V)^0.544)` (direct/diffuse, fit to Glasstone 1964 fig. 7.104), visibility `V` 20 km clear, 5 km rain,
-  1 km thunderstorm, same as distant visuals (`util/Visibility`).
+  1 km thunderstorm, same as distant visuals (`base/api/Visibility`).
 - Range/trace thresholds: first-degree 3, second-degree 5, third-degree 8 cal/cm² (human/mob burns yield-dependent, §4);
   leaves/grass/wool ignition 5–10; wood darkens/smokes 10–15; surface melting/sand glass > 50–100 (near sphere).
 - Skin burns in half people (§4), slant range (clear airburst): 15 kt third-degree ~2.1 km, first ~3.4 km; 1 Mt
@@ -599,7 +599,7 @@ roll 0.75, build hit/roll slowed 0.62/0.7 “eyeballed Sachs” (Sachs from reco
 | `nuke.alarm` | launch to detonation | wartime civil-defense siren recording, steady howl loop, pitch spin-up/down |
 | `nuke.launch` | “here” launch | solid-rocket roar/crackle, fades over 20 s |
 | `nuke.crack` | front arrival, `P` ≥ 1 psi | point-blank front hit (huge explosion/close thunder at native speed + synthesized clatter), three directions, intentionally clipped near epicenter |
-| front hit (`client/sound/BlastPulse`) | front arrival | modeled own-OpenAL-source track from `nuke.boom_far` start: `P`-based rise, listener positive phase, 20 Hz cut (single front click tens of ms, 0.25 s track), hill/shadow highs by `Outdoor`, starts at beginning even frame-late; no own source means distant `nuke.crack_far` recording (same for 2 kt beyond 5 km/15 kt beyond 25 km) |
+| front hit (`base/api/sound/BlastPulse`) | front arrival | modeled own-OpenAL-source track from `nuke.boom_far` start: `P`-based rise, listener positive phase, 20 Hz cut (single front click tens of ms, 0.25 s track), hill/shadow highs by `Outdoor`, starts at beginning even frame-late; no own source means distant `nuke.crack_far` recording (same for 2 kt beyond 5 km/15 kt beyond 25 km) |
 | `nuke.boom_far` | front arrival | distant explosion native-speed recording, then roll |
 | terrain echo | after hit, by geometry | same hit recording from each returning slope, own OpenAL sources below |
 | `nuke.wind` | positive then negative phase | hurricane loop: wind follows pressure (weak wave u = p/ρc), gust/phase decay, weak reverse rarefaction; volume ∝ u (ear wind noise ∝ ρu², Strasberg 1988), full at 33 m/s (hurricane recording) |
@@ -612,7 +612,7 @@ roll 0.75, build hit/roll slowed 0.62/0.7 “eyeballed Sachs” (Sachs from reco
 | `nuke.collapse` | minutes after wave, nearby ruins | support crack, impact cascade, falling rubble, synthesized; with `debris.fall` |
 | secondary explosions | 30 s – 10 min after wave | own Shahed/missile explosions in burning districts (visual/sound front, no destruction) |
 
-**Terrain echo** (`client/sound/TerrainEcho`, `EchoMix`, `OwnSources`; `client/nuclear/NukeEchoes`). While front travels
+**Terrain echo** (`scene/sound/TerrainEcho`, `EchoMix`, `OwnSources`; `client/nuclear/NukeEchoes`). While front travels
 to listener, 72 rays from ear over heightmap (`Sightline.Heights`: client chunks, terrain-map tiles beyond; to 4 km,
 step grows with distance) find faces above ray horizon, visible to ear. Lambertian reflected direct-hit energy share
 `ρ·cos θ₁·Ω/π·(p(r₁)/p(rₑ))²` (θ₁ incidence on heightmap normal, Ω face solid angle at ear, p modeled pressure; near

@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.nuclear;
 
+import ua.zentix.base.api.BlackBody;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
@@ -23,9 +24,9 @@ import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.TickTime;
 import ua.zentix.incoming.client.far.FarSprites;
 import ua.zentix.incoming.client.far.FarView;
-import ua.zentix.incoming.client.far.Sight;
+import ua.zentix.scene.light.Sight;
 import ua.zentix.incoming.client.fx.layer.FxLights;
-import ua.zentix.incoming.client.fx.layer.FxViews;
+import ua.zentix.scene.view.FxViews;
 import ua.zentix.incoming.client.render.FarDraw;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;

@@ -1,11 +1,11 @@
 #version 430
 // Burning gas seen from the camera: thin and bright where it meets the air, duller and folded inside.
 layout(binding=0) uniform sampler3D V; layout(binding=1) uniform sampler3D S; layout(binding=2) uniform sampler2D D; layout(binding=3) uniform sampler3D A; layout(binding=4) uniform sampler3D NO;
-uniform mat4 I, M; uniform vec3 lo, size, org, from, upto; uniform float t; uniform float h; out vec4 o;
+uniform mat4 I, M; uniform vec3 lo, size, org, from, upto; uniform float t, h, since; out vec4 o;
 const float FINE=.35, THICK=7., GLOWS=6.;
-float flame(vec3 p){
-  vec3 q=p/size; float r=texture(S,q).r; if(r<=0.) return 0.; vec3 w=p+org;
-  vec3 v=texture(V,q).xyz; float a=fract(t*3.),b=fract(t*3.+.5);
+// r: what was solved, carried on by its own speed to this frame, or the flame would stand between two steps
+float flame(vec3 p, vec3 v, float r){
+  vec3 w=p+org; float a=fract(t*3.),b=fract(t*3.+.5);
   float n1=texture(NO,(w-v*(a/3.))/1.3+.37*floor(t*3.)).r, n2=texture(NO,(w-v*(b/3.))/1.3+.37*floor(t*3.+.5)+.5).r;
   return r+(mix(n1,n2,abs(1.-2.*a))-.5)*FINE*(1.-r*.6);
 }
@@ -19,8 +19,8 @@ void main(){
     vec3 p=d*x-lo;
     // over tiles without fire at once, by whole steps: the rays' own offsets stay
     ivec3 k3=ivec3(floor(p/(8.*h))); if(texelFetch(A,clamp(k3,ivec3(0),textureSize(A,0)-1),0).r<.5){ vec3 w=((vec3(k3)+step(0.,d))*8.*h-p)*inv; x+=STEP*max(0.,ceil(min(w.x,min(w.y,w.z))/STEP)-1.); continue; }
-    if(texture(S,p/size).r<=.005){ x+=STEP; continue; }
-    float r=flame(p); if(r<=.03) continue;
+    vec3 v=texture(V,p/size).xyz; float r=texture(S,(p-v*since)/size).r; if(r<=.005){ x+=STEP; continue; }
+    r=flame(p,v,r); if(r<=.03) continue;
     float hot=clamp(r*.9+(texture(NO,(p+org-vec3(0,t*4.5,0))/vec3(1.6,2.8,1.6)).r-.5)*.7,0.,1.), k; vec3 em;
     em=mix(mix(vec3(1.,.085,.003),vec3(1.,.22,.014),smoothstep(.10,.42,hot)),vec3(1.,.44,.06),smoothstep(.42,.95,hot))*mix(.22,1.,hot*hot)*GLOWS; k=smoothstep(.03,.30,r)*THICK*(.12+1.1*hot*hot);
     float q=exp(-k*STEP); L+=T*em*(1.-q); T*=q; if(T<.75&&front<0.) front=x;

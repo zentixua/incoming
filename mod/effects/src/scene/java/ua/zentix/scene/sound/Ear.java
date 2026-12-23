@@ -5,6 +5,7 @@ import com.mojang.logging.LogUtils;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.DoubleConsumer;
 import java.util.function.DoubleSupplier;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
@@ -37,6 +38,7 @@ public final class Ear {
     public static final double RUMBLE_LUFS = Loudness.CEILING_LUFS;
 
     private static long ticks;
+    private static DoubleConsumer loud = lufs -> {};
     private static final Mix MIX = new Mix();
     private static final Rumble RUMBLE = new Rumble();
     private static final BlastVoices VOICES = new BlastVoices(RUMBLE);
@@ -147,6 +149,22 @@ public final class Ear {
         LATE.add(new Late(blast, seconds));
     }
 
+    /** A blast's own clock from now on: it goes on while its echoes wait for the sound they answer, however soon its picture ends. */
+    public static OwnSources.Clock clock() {
+        long born = ticks;
+        return partial -> ticks - born + partial;
+    }
+
+    /** Told how loud every blast is as it comes to the ear, LUFS: what else sounds may dip under it. At setup. */
+    public static void loud(DoubleConsumer to) {
+        loud = to;
+    }
+
+    /** A blast of {@code lufs} comes to the ear now. */
+    public static void comes(double lufs) {
+        loud.accept(lufs);
+    }
+
     /** Client tick while the game is not paused. */
     public static void tick() {
         MIX.at(++ticks);
@@ -168,6 +186,8 @@ public final class Ear {
         LATE.clear();
         VOICES.reset();
         RUMBLE.clear();
+        BlastEchoes.reset();
+        OwnSources.reset();
         for (int q = 0; q < LOOPS.length; q++) {
             if (LOOPS[q] != null) LOOPS[q].end();
             LOOPS[q] = null;
@@ -176,6 +196,7 @@ public final class Ear {
 
     /** Sound engine reloaded: voice ceiling follows device sources; old channels went away with it. */
     public static void engineLoaded() {
+        OwnSources.engineLoaded();
         java.util.Arrays.fill(LOOPS, null);
         RUMBLE.clear();
         int[] ms = deviceSources();

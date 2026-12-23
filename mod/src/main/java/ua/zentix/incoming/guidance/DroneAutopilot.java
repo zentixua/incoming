@@ -124,13 +124,12 @@ public final class DroneAutopilot {
         if (ph == FlightPhase.CLIMB) {
             // Propeller at full RPM; speed after booster falls toward cruise.
             c.throttle(air, air.cruiseSpeed());
-            double terrain = relief.reliefAhead(c, nav, turn, air, reapproach.extending());
+            double terrain = relief.reliefAhead(c, nav, turn, air, reapproach.extending(), finalLeg);
             c.holdAltitude(Math.max(cruiseAlt, terrain + ABOVE_RELIEF), h, h.cruise());
             if (c.phaseAge() > 60 && Math.abs(cruiseAlt - c.position().y) < 6) c.setPhase(FlightPhase.CRUISE);
         }
         // Target inside turning circle: cancel dive, continue straight while climbing, and approach again.
-        boolean outOfTurn = reapproach.update(c, nav, n, air.attack(), air.reachPad(), c.flight().flown(turn.envelope()), finalLeg,
-                Autopilot.divesFromCruise(air));
+        boolean outOfTurn = reapproach.update(c, nav, n, air.attack(), air.reachPad(), c.flight().flown(turn.envelope()), finalLeg);
         if (outOfTurn && c.phase() == FlightPhase.TERMINAL) c.setPhase(FlightPhase.CRUISE);
         // Dive as soon as target reaches the required angle, even while still climbing (nearby target, retargeting);
         // check target line last: block trace costs more than other conditions. Do not check during dive: the dive arc lies
@@ -152,7 +151,7 @@ public final class DroneAutopilot {
 
         if (c.phase() == FlightPhase.CRUISE) {
             c.throttle(air, air.cruiseSpeed());
-            double terrain = relief.reliefAhead(c, nav, turn, air, reapproach.extending());
+            double terrain = relief.reliefAhead(c, nav, turn, air, reapproach.extending(), finalLeg);
             double desired = Math.max(Math.max(Math.max(terrain, obstacleTop) + ABOVE_RELIEF, cruiseAlt), aim.y + ABOVE_TARGET);
             // A cancelled dive levels out within its dive envelope (FlightController.flown): at the cruise load a
             // steep nose keeps descending for dozens of blocks and meets the ground beside the target (DroneDiveTest).

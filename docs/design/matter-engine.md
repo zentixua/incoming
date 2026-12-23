@@ -46,6 +46,12 @@ World-aligned cells in bricks of 16³, kept only where matter or stirred air is.
 Per cell: velocity on the three low faces; soot, fine dust, coarse dust as extinction (1/m); buoyancy (m/s²); pressure
 kept between steps; openness of the faces and air share (blocks). Water mist and dust colour: section 6.
 
+**Three levels more for a cloud kilometres high:** 128 × 32, 256 × 64 and 512 × 128 m (`MatterGrid.LEVELS`), in use only from the step in which an event
+marked `Event.vast()` begins until the air is clean (`MatterGrid.deepen`: the bricks there are get parents at once). Without such an event the engine solves and
+draws with the eight, to the same bit. With them matter is drawn to 48 km (`REACH`), else to 12; their cells stand on the first surfaces, never on blocks read;
+the picture hears of the new levels as their pages come (`run.sh vast` checks that smoke in the air stays seen); lumps in cells over 80 m come from a tiling of 16 km (`detail.glsl` `BROAD`). The page window of a level is 32 bricks high: over 4 km from the eye the march finds
+matter through the coarsest one, and the light of a node there asks the coarser bricks.
+
 **One matter, nested levels.** Where level L exists, level L+1 exists too and holds its average (two-way nesting). So:
 - every place has one truth, its finest level; the coarser copies are the same matter seen from further away;
 - dropping a fine brick changes nothing: its average already lives on below it. Adding one splits the coarse cells
@@ -68,7 +74,7 @@ speed would cross more than about four of the finest cells is cut into up to six
 1. **Velocity along itself:** semi-Lagrangian with the MacCormack correction, clamped (Selle et al. 2008).
 2. **Matter and heat:** flux-form semi-Lagrangian, one axis at a time (Lin and Rood 1996), van Leer slopes, each pass
    dividing by the air mass left by the passes before it, so uniform matter stays uniform. A flux stops at a closed face.
-   Total matter is exact at any step length, never negative. Rounding to half floats is stochastic: plain rounding lost
+   Total matter is exact at any step length, never negative. Rounding to half floats is stochastic, in every pass that adds to a cell (`grain`, `grown`): plain rounding lost
    2 % a second in the lab.
 3. **Sources** add matter, heat, gas volume and momentum.
 4. **Forces:** buoyancy of heat, weight of dust and of thrown grains (air full of grains falls as they do), stable air
@@ -118,7 +124,7 @@ Falling pieces, a craft, a door: solids that are no blocks of the grid. Who uses
   ahead and draws it in behind through the divergence it brings. Practice: open shares of cells and faces in the pressure, scripted solids as infinitely heavy ones (Batty, Bertails, Bridson 2007), shares of faces rather than of cells
   (Ng, Min, Gibou 2009), the obstacle's own speed at its faces and nothing carried into it (Crane, Llamas, Tariq, GPU Gems 3, ch. 30). Boxes give the shares directly, so there is no level set.
 - **No smoke through it.** Matter crosses a face with that whole flux, so what lies ahead of a body moves with it. The body is drawn over the whole way of the coming step: a fast
-  one skips no cell up to 16 m a step, and one faster than 4 m a step among the matter cuts the step where the engine has room for it. What rounding still leaves in its cells goes back out through its nearest side, up to 4 cells away. Round a body the matter's ways along one axis are kept in
+  one skips no cell up to 16 m a step, and one faster than 4 m a step among the matter cuts the step where the engine has room for it. What rounding still leaves in its cells goes back out through its nearest side, up to 4 cells away, in the finest cells of a place alone: with the coarse cells' mean beside them it went out twice over the side of a level, and falling pieces of houses made dust of nothing (`run.sh rooms … only=falls`). Round a body the matter's ways along one axis are kept in
   order (`ordered`, `adv_m.csh`): where the air parts by more than a cell in a step they would cross and make matter (10-27 % at 15-40 m/s).
 - **Thin bodies.** A face is shut by what crosses the line between the middles of its two cells, as for blocks, so a slab thinner than a cell still shuts it.
   A box counts where the middle one of its three sizes is at least half a cell: a sheet of any thickness does, a beam under 0.25 m never, at coarser cells more are left out. A cell that a body stands across cannot
@@ -153,8 +159,8 @@ The last layer under a slab that lands on a floor (1.4 % of the hall's smoke) ha
 ## 6. The picture
 - **March** at half resolution: a sample reads the finest level whose cell is not under the pixel's footprint; empty
   bricks are skipped; steps follow the cell. Temporal accumulation as today's pall, with every random choice per sample.
-- **Detail below the cell:** noise carried by the flow (texture coordinates moved with the gas, two phases renewed in
-  turn: Max and Becker 1995; Neyret 2003), its strength by the flow's own shear, so calm haze stays smooth. It only
+- **Detail below the cell:** noise carried by the flow (texture coordinates moved with the gas, phases renewed in
+  turn, sooner where the flow tears: Max and Becker 1995; Neyret 2003), its strength by the flow's own shear, so calm haze stays smooth. It only
   redistributes matter inside a cell.
 - **Light:** the sun's optical depth and the sky's openness are swept on a grid of two cells when the matter moves, not
   per pixel; multiple scattering by octaves (Wrenninge 2013); fireballs, fires and flashes as lights inside the matter. Colour

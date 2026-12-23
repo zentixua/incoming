@@ -45,6 +45,10 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.function.Supplier;
+import ua.zentix.scene.view.SceneDepth;
+import ua.zentix.scene.view.OpenAir;
+import ua.zentix.scene.view.MovingLight;
+import ua.zentix.scene.view.FxViews;
 
 /**
  * The nuclear volumes (mushroom, firestorm, Wilson cloud), in three effects layer passes (before particle quads):
@@ -1055,7 +1059,7 @@ public final class PallPass {
             m.safeGetUniform("PallBodyExposure").set(f.bodyExposure);
             m.safeGetUniform("PallFroxel").set(tile, VOLUME_NEAR, VOLUME_FAR, 0f);
             m.safeGetUniform("PallRayDiag").set((float) PallDiag.rays);
-            if (submits(m, warming)) OpenAir.bind(m, open, warming);
+            if (submits(m, warming)) PallAir.bind(m, open, warming);
             if (pass == 2) {
                 // the previous medium volume in place of world distances (the volume knows no world); the point in each cell
                 // moves every frame
@@ -1177,7 +1181,7 @@ public final class PallPass {
         c.safeGetUniform("PallAmber").set(f.amber.x, f.amber.y, f.amber.z, f.amber.w);
         c.safeGetUniform("PallFaceShade").set(f.faceShade.x, f.faceShade.y, f.faceShade.z, f.faceShade.w);
         if (submits(c, warming)) {
-            OpenAir.bind(c, open, warming);
+            PallAir.bind(c, open, warming);
             SceneDepth.bindSee(c);
         }
         // surface flame flickers by 3D noise

@@ -96,7 +96,7 @@ public final class MatterLab {
         return screen;
     }
 
-    private Matrix4f clip(float[] c) { return new Matrix4f().perspective((float) Math.toRadians(c[6]), (float) width / height, .1f, 1000).mul(new Matrix4f().lookAlong(c[3] - c[0], c[4] - c[1], c[5] - c[2], 0, 1, 0)); }
+    private Matrix4f clip(float[] c) { return new Matrix4f().perspective((float) Math.toRadians(c[6]), (float) width / height, .1f, 40000).mul(new Matrix4f().lookAlong(c[3] - c[0], c[4] - c[1], c[5] - c[2], 0, 1, 0)); }
 
     /** One frame of a camera (eye, target, field of view) after the camera {@code was}; the picture only if asked for. */
     BufferedImage frame(float[] c, float[] was, int n, float seconds, boolean read) {

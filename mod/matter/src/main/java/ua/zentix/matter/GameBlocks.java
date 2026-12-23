@@ -53,7 +53,7 @@ final class GameBlocks implements MatterBlocks {
 
     GameBlocks(boolean exact) { this.exact = exact; }
 
-    /** A frame begins; the origin moves by whole bricks of every level, and only while the engine holds none. */
+    /** A frame begins; the origin moves by whole bricks of every level that is read, and only while the engine holds none. */
     void frame(ClientLevel level, int originX, int originZ, Vec3 eye) {
         if (originX != this.originX || originZ != this.originZ) for (var l : columns) l.clear();
         this.level = level; this.originX = originX; this.originZ = originZ; this.eye = eye; bricks = ClientGas.open(level); chunkX = Integer.MIN_VALUE;
@@ -186,8 +186,15 @@ final class GameBlocks implements MatterBlocks {
      */
     static boolean under(int high, float top) { return top - DUG >= high; }
 
+    /** Cells so wide are not read block by block: the surface says enough of them. */
+    private static boolean broad(int l) { return l >= GasBricks.LEVELS; }
+
+    /** All of the brick and its apron lies over the highest block there can be: no need to look at thousands of columns. */
+    private boolean over(int l, int by) { return (by * 16 - 1) * MatterGrid.UP[l] >= level.getMaxBuildHeight() + 1; }
+
     @Override
     public boolean solid(int l, int bx, int by, int bz) {
+        if (broad(l)) return (by + 1) * MatterGrid.UP[l] * 16 <= level.getMinBuildHeight();
         int s = (int) (MatterGrid.ACROSS[l] * 16), high = (int) ((by + 1) * MatterGrid.UP[l] * 16), step = Math.max(1, s / 8), x0 = bx * s + originX, z0 = bz * s + originZ;
         chunkX = Integer.MIN_VALUE;
         if (high <= level.getMinBuildHeight()) return true;
@@ -207,6 +214,11 @@ final class GameBlocks implements MatterBlocks {
 
     @Override
     public boolean fill(int l, int bx, int by, int bz, ByteBuffer out) {
+        if (broad(l)) {
+            if (over(l, by)) for (int i = 0; i < 18 * 18 * 18; i++) out.putInt(4 * i, -1);
+            else { chunkX = Integer.MIN_VALUE; Columns c = under(l, bx, bz); c.go(() -> false); estimate(l, bx, by, bz, c, null, out); }
+            return true;
+        }
         GasBricks.Brick b = bricks.ask(l, bx + shift(originX, l), by, bz + shift(originZ, l));
         while (exact && b.cells() == null) await();
         MatterCalls.mark("ask");
@@ -218,6 +230,7 @@ final class GameBlocks implements MatterBlocks {
 
     @Override
     public boolean ready(int l, int bx, int by, int bz, java.util.function.BooleanSupplier enough) {
+        if (broad(l)) { if (exact || over(l, by)) return true; chunkX = Integer.MIN_VALUE; return under(l, bx, bz).go(enough); }
         if (exact || bricks.ask(l, bx + shift(originX, l), by, bz + shift(originZ, l)).cells() != null) return true;
         chunkX = Integer.MIN_VALUE; boolean all = under(l, bx, bz).go(enough); MatterCalls.mark("columns"); return all;
     }
@@ -236,12 +249,13 @@ final class GameBlocks implements MatterBlocks {
 
     @Override
     public boolean current(int l, int bx, int by, int bz) {
+        if (broad(l)) return true;
         GasBricks.Brick b = bricks.get(l, bx + shift(originX, l), by, bz + shift(originZ, l));
         return b == null || !bricks.behind(b) && !read.contains(b);
     }
 
     @Override
-    public void release(int l, int bx, int by, int bz) { bricks.release(l, bx + shift(originX, l), by, bz + shift(originZ, l)); }
+    public void release(int l, int bx, int by, int bz) { if (!broad(l)) bricks.release(l, bx + shift(originX, l), by, bz + shift(originZ, l)); }
 
     /** The block there is known and lets gas through. */
     private boolean open(int x, int y, int z) {

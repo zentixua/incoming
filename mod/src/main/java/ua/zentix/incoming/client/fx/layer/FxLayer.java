@@ -16,17 +16,22 @@ import org.joml.Vector3f;
 import org.joml.Vector4f;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.scene.Scene;
+import ua.zentix.scene.view.LodDepth;
+import ua.zentix.scene.view.SceneDepth;
+import ua.zentix.scene.view.SeeThrough;
+import ua.zentix.scene.view.ShaderPack;
 import ua.zentix.incoming.client.far.FarBlasts;
 import ua.zentix.incoming.client.far.FarRenderer;
-import ua.zentix.incoming.client.far.Sight;
+import ua.zentix.scene.light.Sight;
 import ua.zentix.incoming.client.far.FarView;
 import ua.zentix.incoming.client.fx.smoke.SmokeClock;
 import ua.zentix.incoming.client.fx.particle.FxPool;
 import ua.zentix.incoming.client.matter.MatterPass;
 import ua.zentix.incoming.client.nuclear.NukePall;
 import ua.zentix.incoming.client.nuclear.NukeWater;
-import ua.zentix.incoming.client.render.LodDepth;
 import ua.zentix.incoming.client.render.FarDraw;
+import ua.zentix.scene.light.WorldLight;
+import ua.zentix.scene.view.FxViews;
 
 import java.io.IOException;
 import java.lang.management.GarbageCollectorMXBean;
@@ -88,9 +93,10 @@ public final class FxLayer {
 
     private FxLayer() {}
 
+    static { SceneDepth.tells = Boolean.getBoolean("incoming.nukeDiag"); }
+
     /** Mod bus: layer shaders and scene depth (again on resource reload). */
     public static void registerShaders(RegisterShadersEvent e) {
-        FxViews.clear();
         try {
             e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx"), FxQuads.FORMAT), s -> {
                 shader = s;
@@ -99,18 +105,6 @@ public final class FxLayer {
         } catch (IOException ex) {
             shader = null;
             Incoming.LOG.error("Effects layer shader failed to load: no smoke, fire, mushroom cloud or far rendering", ex);
-        }
-        try {
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_depth"), DefaultVertexFormat.POSITION), s -> SceneDepth.shader = s);
-        } catch (IOException ex) {
-            SceneDepth.shader = null;
-            Incoming.LOG.error("Scene depth shader failed to load: smoke has no soft edges and is not hidden by Distant Horizons LODs", ex);
-        }
-        try {
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_see"), DefaultVertexFormat.POSITION), s -> SeeThrough.shader = s);
-        } catch (IOException ex) {
-            SeeThrough.shader = null;
-            Incoming.LOG.error("See-through shader failed to load: effects behind stained glass, ice and water stay hidden by them", ex);
         }
         try {
             e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_probe"), SourceProbes.FORMAT), s -> SourceProbes.shader = s);
@@ -210,8 +204,8 @@ public final class FxLayer {
         // before and after translucent terrain: the opaque world and the see-through surfaces for the layer to look through them
         if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || e.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
             // under a shader pack this stage draws into the pack's own buffers: there the flames wait for the finished frame
-            if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES && !WaterDecal.shaderPack()) Scene.painted(e);
-            SeeThrough.capture(e);
+            if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES && !ShaderPack.on()) Scene.painted(e);
+            if (!FxViews.secondary(e.getCamera()) && !FxViews.secondary()) SeeThrough.capture(e);
             return;
         }
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES && e.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
@@ -226,7 +220,7 @@ public final class FxLayer {
                     if (view != null) {
                         if (!ua.zentix.incoming.client.nuclear.ClientNuclear.isEmpty())
                             ua.zentix.incoming.client.nuclear.NukeRenderer.renderView(view);
-                        if (WaterDecal.shaderPack()) Scene.painted(view);
+                        if (ShaderPack.on()) Scene.painted(view);
                         draw(view);
                         ua.zentix.incoming.client.nuclear.NukeRenderer.renderRainView(view);
                     }
@@ -247,7 +241,7 @@ public final class FxLayer {
         }
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
         try {
-            if (WaterDecal.shaderPack()) Scene.painted(e);
+            if (ShaderPack.on()) Scene.painted(e);
             draw(e);
         } finally {
             SeeThrough.endFrame();
@@ -336,18 +330,19 @@ public final class FxLayer {
         lastQuads = QUADS.size();
         if (QUADS.size() == 0 && pall == null && !WaterDecal.active() && !hot && !MatterPass.wants()) {
             PallPass.reset();
-            SeeThrough.drew(false);
+            if (!FxViews.secondary()) SeeThrough.drew(false);
             // the quiet world before the first strike: nothing of the layer is measured in this frame
             ua.zentix.incoming.client.fx.StrikeRehearsal.frame(level, view);
             return;
         }
-        SeeThrough.drew(true);
+        if (!FxViews.secondary()) SeeThrough.drew(true);
         // probe (LayerTimes): time marks at pass boundaries; a drain frame — with a drain for each and with the quad
         // parts
         boolean drained = LayerTimes.begin();
         int models = FarRenderer.renderModels();
         LayerTimes.mark(LayerTimes.Pass.MODELS);
-        int scene = SceneDepth.update(e.getProjectionMatrix());
+        var frame = mc.getMainRenderTarget();
+        int scene = SceneDepth.update(e.getProjectionMatrix(), FxViews.depth(frame.getDepthTextureId()), FxViews.width(frame.width), FxViews.height(frame.height), !FxViews.secondary());
         LayerTimes.mark(LayerTimes.Pass.DEPTH);
         // from here the layer is hidden by the opaque world, not by see-through blocks in front of it
         SceneDepth.bindLayer();
@@ -403,8 +398,8 @@ public final class FxLayer {
             s.safeGetUniform("FxBalls").set(LIGHTS.balls);
             sun(s, level, view.partial());
             // particles and ribbons take world light from the light map: at its sky share — the substance's tint in air
-            // (FarView.sky)
-            Vector3f fix = FarView.fix(view.sky(), FarView.lightmap(light, SKY_MAP), SKY_FIX);
+            // (WorldLight.open)
+            Vector3f fix = FarView.fix(view.sky(), WorldLight.lightmap(light, SKY_MAP), SKY_FIX);
             s.safeGetUniform("FxSkyFix").set(fix.x(), fix.y(), fix.z());
             s.safeGetUniform("FxFireball").set(FxAtlas.FIREBALL_U, FxAtlas.FIREBALL_V, FxAtlas.FIREBALL_TOP, (float) FxAtlas.FIREBALL_FRAMES);
             s.safeGetUniform("FxFireFlow").set(FxAtlas.FIREBALL_FLOW_U, FxAtlas.FIREBALL_FLOW_V, FxAtlas.FIREBALL_FLOW_TOP,

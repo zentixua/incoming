@@ -1,5 +1,13 @@
 {
   "subtitles.zentix_effects.explosion": "Explosion",
   "death.attack.zentix_effects.smoke": "%1$s choked on smoke",
-  "death.attack.zentix_effects.smoke.player": "%1$s choked on smoke whilst fighting %2$s"
+  "death.attack.zentix_effects.smoke.player": "%1$s choked on smoke whilst fighting %2$s",
+  "zentix_effects.configuration.title": "Smoke and dust",
+  "zentix_effects.configuration.section.zentix.effects.client.toml": "Smoke and dust",
+  "zentix_effects.configuration.section.zentix.effects.client.toml.title": "Smoke and dust",
+  "zentix_effects.config.smoke_quality": "Smoke quality",
+  "zentix_effects.config.smoke_quality.tooltip": "Detail of the smoke and dust of explosions, fires and collapses. LOW is lighter on a weak graphics card, HIGH is the finest. Each lowers its own detail when the card falls behind. OFF: no smoke or dust is drawn. A mod that draws smoke with settings of its own goes by those.",
+  "zentix_effects.smoke.no_gl": "The smoke and dust of explosions and fires are not drawn: your graphics driver has no OpenGL 4.3. A newer graphics driver may bring them; everything else works",
+  "zentix_effects.smoke.gpu_off": "The smoke and dust of explosions and fires are not drawn until you restart the game: your graphics card stalled on them. Everything else works",
+  "zentix_effects.smoke.failed": "The smoke and dust of explosions and fires failed and are not drawn until you restart the game. Everything else works; the reason is in the log"
 }

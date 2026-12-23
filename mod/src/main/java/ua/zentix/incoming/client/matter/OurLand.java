@@ -18,8 +18,8 @@ import ua.zentix.incoming.client.map.TerrainTiles;
 import ua.zentix.matter.blocks.Land;
 import ua.zentix.matter.source.Dust;
 import ua.zentix.incoming.client.matter.source.Ground;
-import ua.zentix.incoming.util.Terrain;
 import ua.zentix.incoming.warhead.GroundMaterial;
+import ua.zentix.base.api.DustTop;
 
 import java.util.OptionalInt;
 
@@ -28,7 +28,7 @@ public class OurLand implements Land {
     /** The tags' names before the engine had its own ({@link Land#PASSES}, {@link Land#HOLDS}): packs may still add to them. */
     private static final TagKey<Block> OLD_PASSES = TagKey.create(Registries.BLOCK, Incoming.id("gas_passes")), OLD_HOLDS = TagKey.create(Registries.BLOCK, Incoming.id("gas_holds"));
 
-    @Override public int top(LevelChunk chunk, int x, int z) { return Terrain.dustTop(chunk, x, z); }
+    @Override public int top(LevelChunk chunk, int x, int z) { return DustTop.top(chunk, x, z); }
 
     /** Under a canopy the forest floor. */
     @Override
@@ -89,7 +89,7 @@ public class OurLand implements Land {
     /** What lies on top there; beyond the chunks, by the map's colour. */
     static Ground surface(ClientLevel level, int x, int z) {
         LevelChunk c = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
-        return c == null ? kind(TerrainTiles.color(x, z)) : ground(c.getBlockState(new net.minecraft.core.BlockPos(x, Terrain.dustTop(c, x, z), z)));
+        return c == null ? kind(TerrainTiles.color(x, z)) : ground(c.getBlockState(new net.minecraft.core.BlockPos(x, DustTop.top(c, x, z), z)));
     }
 
     static Ground ground(BlockState b) {

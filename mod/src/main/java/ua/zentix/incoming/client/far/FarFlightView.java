@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.far;
 
+import ua.zentix.base.api.Sightline;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -45,6 +46,7 @@ import ua.zentix.incoming.client.render.WeaponModels;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.strike.ThrustCurve;
 import ua.zentix.incoming.strike.WeaponType;
+import ua.zentix.scene.light.Sight;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -855,7 +857,7 @@ public final class FarFlightView {
 
     /** Camera onboard this projectile (first-person view). */
     private static boolean onboard(FlightTrack track) {
-        if (ua.zentix.incoming.client.fx.layer.FxViews.secondary()) return false;
+        if (ua.zentix.scene.view.FxViews.secondary()) return false;
         Minecraft mc = Minecraft.getInstance();
         Entity camera = mc.getCameraEntity();
         return camera != null && mc.options.getCameraType().isFirstPerson() && camera.getUUID().equals(track.id);

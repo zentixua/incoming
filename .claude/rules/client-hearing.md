@@ -12,7 +12,7 @@ paths:
 Deafness and ringing after nuclear and conventional waves. Sound laws and filters: `client-sound.md`.
 
 - Deafness (`client/nuclear/Deafness`, `nuclear/model/HearingModel`): threshold shift follows the wave's A-weighted
-  energy (`exposure(pa, t₊)`; a long nuclear wave counts its shock, peak − 38.7 dB; a conventional positive phase lasts milliseconds, so its
+  energy (`base/api/sound/Exposure`; a long nuclear wave counts its shock, peak − 38.7 dB; a conventional positive phase lasts milliseconds, so its
   whole wave is audible), not peak: a 140 dB peak rule deafens players 70 km from a nuke and a kilometre from a Shahed. `Deafness.gain`/`highs` (cochlear loss with recruitment plus conductive), own
   sources too. Clock `util/RecoveryClock` (time.md rule 8): real during the show (`Deafness.nuke`,
   `ClientNuclear.showEnd`; `Deafness.blast` via `S2C.Blast.show`, `Deafness.announce`), then `ClientClock.rateClock`;

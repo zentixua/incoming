@@ -13,6 +13,7 @@ import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GLCapabilities;
 import org.mockito.MockedStatic;
+import ua.zentix.scene.view.FxViews;
 
 import java.lang.reflect.Field;
 

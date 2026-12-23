@@ -3,6 +3,7 @@ package ua.zentix.incoming.client.far;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
+import ua.zentix.scene.light.Sight;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 

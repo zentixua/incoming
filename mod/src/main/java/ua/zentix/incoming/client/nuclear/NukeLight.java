@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.nuclear;
 
+import ua.zentix.base.api.Sightline;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -13,10 +14,9 @@ import ua.zentix.incoming.client.TickTime;
 import ua.zentix.incoming.client.far.FarBlasts;
 import ua.zentix.incoming.client.far.FarTerrain;
 import ua.zentix.incoming.client.far.FarView;
-import ua.zentix.incoming.client.far.Sight;
-import ua.zentix.incoming.client.far.Sightline;
+import ua.zentix.scene.light.Sight;
 import ua.zentix.incoming.nuclear.Detonation;
-import ua.zentix.incoming.nuclear.model.BlackBody;
+import ua.zentix.base.api.BlackBody;
 import ua.zentix.incoming.nuclear.model.FireballModel;
 import ua.zentix.incoming.nuclear.model.FlashLight;
 import ua.zentix.incoming.nuclear.model.MushroomModel;
@@ -77,7 +77,6 @@ public final class NukeLight {
     }
 
     public static void begin(RenderFrameEvent.Pre e) {
-        ua.zentix.incoming.client.fx.layer.FxViews.outerFrame();
         prepared = false;
     }
 
@@ -86,8 +85,8 @@ public final class NukeLight {
 
     /** Camera setup is complete here; RenderFrameEvent.Pre still has the previous frame's camera position. */
     public static void frame(ViewportEvent.ComputeFogColor e) {
-        ua.zentix.incoming.client.fx.layer.FxViews.begin(e.getCamera());
-        if (ua.zentix.incoming.client.fx.layer.FxViews.skipped()) return;
+        ua.zentix.scene.view.FxViews.begin(e.getCamera());
+        if (ua.zentix.scene.view.FxViews.skipped()) return;
         float partial = (float) e.getPartialTick();
         double at = TickTime.at(ticks, partial);
         if (!fresh(prepared, preparedAt, at)) return;
@@ -113,7 +112,7 @@ public final class NukeLight {
         double lasting = lasting(ambient, lights, ages);
         setting = flashSetting();
         update(now, ambient, fire, lasting);
-        if (!ua.zentix.incoming.client.fx.layer.FxViews.secondary()) NukeFlash.frame();
+        if (!ua.zentix.scene.view.FxViews.secondary()) NukeFlash.frame();
     }
 
     /** Advance the one exposure state from a frame's summed illumination; no wall clock. */

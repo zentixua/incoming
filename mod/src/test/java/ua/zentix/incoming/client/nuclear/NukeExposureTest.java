@@ -1,11 +1,11 @@
 package ua.zentix.incoming.client.nuclear;
 
 import org.junit.jupiter.api.Test;
-import ua.zentix.incoming.nuclear.model.BlackBody;
+import ua.zentix.base.api.BlackBody;
 import ua.zentix.incoming.nuclear.model.FireballModel;
 import ua.zentix.incoming.nuclear.model.MushroomModel;
 import ua.zentix.incoming.nuclear.model.ThermalModel;
-import ua.zentix.incoming.util.Visibility;
+import ua.zentix.base.api.Visibility;
 
 import java.io.IOException;
 import java.io.InputStream;

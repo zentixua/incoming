@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.nuclear;
 
+import ua.zentix.base.api.Sightline;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.phys.Vec3;
@@ -9,7 +10,6 @@ import ua.zentix.incoming.client.matter.MatterGame;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.far.FarTerrain;
 import ua.zentix.incoming.client.far.GroundChanges;
-import ua.zentix.incoming.client.far.Sightline;
 import ua.zentix.incoming.client.fx.CameraShake;
 import ua.zentix.incoming.client.replay.Replay;
 import ua.zentix.scene.sound.SoundFilters;

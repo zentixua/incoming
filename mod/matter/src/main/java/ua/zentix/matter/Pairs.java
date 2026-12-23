@@ -1,0 +1,39 @@
+package ua.zentix.matter;
+
+/**
+ * The clock of the two solutions the picture shows the time between (docs/design/matter/picture.md): when a step is begun, how fast it is worked through, and what share of the
+ * picture the later solution has. The later one has to be there before its time, so the solver runs ahead of the time shown; a solution made waits for its turn.
+ */
+final class Pairs {
+    /** Time, s, that the works of a step have where the frames share them: three frames at 60. A step of a tenth has no more, or a burst in standing smoke would wait for one begun long before it. */
+    static final double WORK = .05;
+
+    private Pairs() {}
+
+    /** Seconds by which the solver's last step may begin after the time shown. Where every frame takes whole steps, {@code single} false, its last ends just after that time. */
+    static double lead(boolean single) { return single ? WORK : 0; }
+
+    /** Whether at {@code t} the step of {@code step} seconds from {@code end} on is due. */
+    static boolean begins(double t, double end, boolean single) { return end <= t + lead(single) + 1e-6; }
+
+    /**
+     * Whether a step may begin at all. Where the frames share the works one that begins finishes the one before and takes the volumes of its solution: under load, where every
+     * frame begins one, none would ever be shown. So the last has to be done, {@code busy}, and to have had its time in the picture, {@code unshown}.
+     */
+    static boolean free(boolean single, boolean busy, boolean unshown) { return !single || !busy && !unshown; }
+
+    /** Whether what is left of a prepared step comes at once in this frame: the solver, {@code late} s behind where a step of {@code step} would now begin, would else lose more and more. */
+    static boolean hurries(double late, double step) { return late >= 2 * step; }
+
+    /**
+     * Share of a step's works to be done by the end of a frame that shows {@code t} and lasts {@code frame}: all in the first frame whose time has reached the step's beginning
+     * {@code from}, where its solution is first asked for. A step begun too late for that, as the first of a cloud, takes two frames' time however long it is: all in one frame would hold that up.
+     */
+    static double worked(double t, double frame, double begun, double from) { double left = from - begun; return (t + frame - begun) / (left > .0125 ? left + frame : .03); }
+
+    /** Whether the solution of {@code next} takes over at {@code t}: the time of the later one shown, {@code to}, has come; NaN: none is shown yet. */
+    static boolean due(double t, double to, double next) { return Double.isNaN(to) || next != to && t >= to - 1e-6; }
+
+    /** The later solution's share of the picture at {@code t}; {@code from} NaN: it is alone. */
+    static double share(double from, double to, double t) { return Double.isNaN(from) || !(to > from) || t >= to ? 1 : Math.clamp((t - from) / (to - from), 0, 1); }
+}

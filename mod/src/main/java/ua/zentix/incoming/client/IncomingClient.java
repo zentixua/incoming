@@ -61,7 +61,6 @@ import ua.zentix.incoming.client.nuclear.NukeHud;
 import ua.zentix.incoming.client.nuclear.NukeRenderer;
 import ua.zentix.incoming.client.nuclear.NukeSky;
 import ua.zentix.incoming.client.render.DebrisRenderer;
-import ua.zentix.incoming.client.render.LodDepth;
 import ua.zentix.incoming.client.render.FarModels;
 import ua.zentix.incoming.client.render.FixedLauncherRenderer;
 import ua.zentix.incoming.client.render.InterceptorRenderer;
@@ -76,7 +75,6 @@ import ua.zentix.incoming.client.screen.MapScreen;
 import ua.zentix.incoming.client.screen.RemoteScreen;
 import ua.zentix.incoming.client.sound.BlastSounds;
 import ua.zentix.incoming.client.sound.ClientSounds;
-import ua.zentix.incoming.client.sound.OwnSources;
 import ua.zentix.scene.sound.SoundFilters;
 import ua.zentix.incoming.client.sound.StrikeClatter;
 import ua.zentix.incoming.entity.DebrisEntity;
@@ -112,7 +110,6 @@ public final class IncomingClient {
         modBus.addListener(IncomingClient::reloadListeners);
         modBus.addListener(IncomingClient::blockColors);
         TerrainTiles.init(modBus);
-        LodDepth.init();
         // Voxy (via Roxy) and its classes are available at client setup; LOD Server Support overwrites chunks the mod
         // sent to Voxy: detect this and request them again
         modBus.addListener((net.neoforged.fml.event.lifecycle.FMLClientSetupEvent e) -> {
@@ -150,8 +147,6 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, ua.zentix.incoming.client.nuclear.NukeLight::frame);
         NeoForge.EVENT_BUS.addListener(NukeSky::fogColor);
         NeoForge.EVENT_BUS.addListener(NukeSky::fog);
-        NeoForge.EVENT_BUS.addListener(OwnSources::frame);
-        NeoForge.EVENT_BUS.addListener(OwnSources::onSource);
         NeoForge.EVENT_BUS.addListener(AnimalSilence::onPlay);
         NeoForge.EVENT_BUS.addListener(ProjectileCamera::angles);
         NeoForge.EVENT_BUS.addListener(ProjectileCamera::fov);
@@ -238,7 +233,6 @@ public final class IncomingClient {
     }
 
     private static void tick(ClientTickEvent.Post e) {
-        ua.zentix.incoming.client.fx.layer.FxViews.resumePrimary();
         Minecraft mc = Minecraft.getInstance();
         ua.zentix.incoming.client.matter.MatterGame.tick(mc.level);
         if (mc.level == null) return;
@@ -294,7 +288,7 @@ public final class IncomingClient {
      * recording position; nuclear detonations retain their age ({@link ClientNuclear#rewound}).
      */
     private static void rewound() {
-        ua.zentix.incoming.client.fx.layer.FxViews.clear();
+        ua.zentix.scene.view.FxViews.clear();
         ClientSounds.reset();
         FlightTracks.reset();
         FarRenderer.reset();
@@ -333,7 +327,6 @@ public final class IncomingClient {
      * thread ({@link ClientNuclear#warm}: dust wall and pall) and what an ordinary strike does.
      */
     private static void login(ClientPlayerNetworkEvent.LoggingIn e) {
-        ua.zentix.incoming.client.fx.layer.FxViews.anchor();
         PallPass.prepare();
         VoxyIngest.login();
         if (!nukeWarmed) {
@@ -353,7 +346,7 @@ public final class IncomingClient {
 
     /** Everything the client holds about the world: sounds, tracks, effects, the nuke, map; world exit (and devtest effects sandbox). */
     public static void resetSession() {
-        ua.zentix.incoming.client.fx.layer.FxViews.clear();
+        ua.zentix.scene.view.FxViews.clear();
         ClientStall.reset();
         VoxyIngest.reset();
         ua.zentix.incoming.client.fx.BlastTime.reset();

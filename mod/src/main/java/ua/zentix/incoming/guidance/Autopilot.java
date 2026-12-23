@@ -1,5 +1,6 @@
 package ua.zentix.incoming.guidance;
 
+import ua.zentix.base.api.Sightline;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
@@ -81,8 +82,8 @@ public final class Autopilot {
      * Reapproach ("extend and come back"): waypoint {@code nav} inside the turn circle (dive miss, target moved
      * sideways, airborne point where the target disappeared) cannot be reached by turning: cancel the attack, fly
      * straight with level wings until the point lies beyond the circle's reach ({@link #turnReach}), then turn back.
-     * Within {@code reattackMin} horizontally the dive's own turn swings onto the point, unless it is a dive from cruise
-     * not yet committed that cannot reach it ({@link #next}, {@link #diveReaches}). Nor for a point inside the circle
+     * Within {@code reattackMin} horizontally the dive's own turn swings onto the point, unless the attack is not yet
+     * committed and its dive cannot reach it ({@link #next}, {@link #diveReaches}). Nor for a point inside the circle
      * by no more than the craft's reach ({@code reach}, {@link WeaponSpec.Airframe#reachPad}): the turn passes within
      * reach of it. A point dead ahead at the roll-in distance lies on the circle, and a hair of sideways offset would
      * otherwise cancel a dive for a tick and cost the pull it needed.
@@ -99,11 +100,9 @@ public final class Autopilot {
         /**
          * Whether to keep straight this tick toward {@code nav}; updates the held extension. Only toward the target
          * ({@code target}): a waypoint is flown by, never extended for, and counts as passed once its perpendicular is
-         * crossed nearby ({@link Route#update}). {@code fromCruise}: the attack is a dive from cruise ({@link
-         * #divesFromCruise}), which takes a point within {@code reattackMin} only where it reaches it ({@link #next}).
+         * crossed nearby ({@link Route#update}).
          */
-        public boolean update(Craft c, Vec3 nav, Bearing toNav, WeaponSpec.Attack attack, double reach, WeaponSpec.Envelope e, boolean target,
-                              boolean fromCruise) {
+        public boolean update(Craft c, Vec3 nav, Bearing toNav, WeaponSpec.Attack attack, double reach, WeaponSpec.Envelope e, boolean target) {
             if (!target) {
                 reset();
                 return false;
@@ -111,8 +110,7 @@ public final class Autopilot {
             // Another point (next waypoint, retarget): a moving target shifts by less than the projectile flies in a tick.
             if (point != null && point.distanceToSqr(nav) > c.speed() * c.speed()) extending = false;
             point = nav;
-            extending = next(extending, c.position(), c.flight(), c.speed(), nav, toNav, attack, reach, e,
-                    !fromCruise || c.phase() == FlightPhase.TERMINAL);
+            extending = next(extending, c.position(), c.flight(), c.speed(), nav, toNav, attack, reach, e, committed(c.phase()));
             return extending;
         }
 
@@ -143,24 +141,29 @@ public final class Autopilot {
         }
     }
 
+    /** The attack is under way: a pop-up begun or a dive ({@link #next}). */
+    public static boolean committed(FlightPhase phase) {
+        return phase == FlightPhase.POP_UP || phase == FlightPhase.TERMINAL;
+    }
+
     /**
      * Next extension state for {@code pos}, nose {@code forward}, speed {@code speed} ({@link Reapproach}, {@link #track}).
-     * Within {@code reattackMin} the dive swings onto the point unless the attack is not yet {@code committed} and the
-     * dive cannot reach a point ahead ({@link #diveReaches}): then the craft flies past and comes back as for a point
-     * inside the turn circle. A point behind is turned toward (an overshot dive's second pass).
+     * An attack not yet {@code committed} whose dive cannot reach a point ahead ({@link #diveReaches}) flies past and
+     * comes back as for a point inside the turn circle: a missile still descending from its launch climb rolls out over a
+     * target 200 blocks ahead and 150 below, and a dive begun there passes 40-60 blocks over it. Otherwise the dive
+     * swings onto a point within {@link WeaponSpec.Attack#swing}, also one behind (an overshot dive's second pass).
      */
     static boolean next(boolean extending, Vec3 pos, FlightController f, double speed, Vec3 nav, Bearing toNav, WeaponSpec.Attack attack,
                         double reach, WeaponSpec.Envelope e, boolean committed) {
-        double range = toNav.horizontal(), reattackMin = attack.reattackMin();
-        if (committed && range <= reattackMin) return false;
-        // A dive from cruise not yet committed answers one response on (Attack.diveLead): within that much more it
-        // commits only where it reaches the point, else flies past and comes back.
-        if (!committed && range <= reattackMin + attack.diveLead()) {
+        double range = toNav.horizontal(), swing = attack.swing(committed);
+        if (committed && range <= swing) return false;
+        // The dive answers one response on (Attack.diveLead).
+        if (!committed && range <= attack.asks()) {
             Vec3 ahead = f.forward();
             // A point behind is turned toward, as one beside: only a dive ahead overshoots it.
             boolean behind = (nav.x - pos.x) * ahead.x + (nav.z - pos.z) * ahead.z < 0;
-            if (!behind && !diveReaches(range, pos.y - nav.y, f.pitch(), reattackMin, attack.diveLead(), reach)) return true;
-            if (range <= reattackMin) return false;
+            if (!behind && !diveReaches(range, pos.y - nav.y, f.pitch(), attack.diveRadius(), attack.diveLead(), reach)) return true;
+            if (range <= swing) return false;
         }
         if (insideTurn(pos, f, speed, nav, e, reach)) return true;
         Vec3 forward = f.forward();
@@ -170,9 +173,7 @@ public final class Autopilot {
 
     /**
      * Whether a dive committed now reaches a point ahead, {@code range} blocks away horizontally and {@code below}
-     * blocks below, within {@code reach}. The radius is the dive load's at the speed the dive commits at (cruise:
-     * {@link WeaponSpec.Attack#reattackMin}); the turn to vertical takes the first part of the dive, while the speed
-     * is still building. The dive takes its whole load in the pitch plane ({@link FlightController}: the turn
+     * blocks below, within {@code reach}. The radius is the dive arc's ({@link WeaponSpec.Attack#diveRadius}). The dive takes its whole load in the pitch plane ({@link FlightController}: the turn
      * gets what is left), pulling the path down on an arc of radius {@code radius} (v²/a at the dive load) from path
      * angle γ ({@code pitch}, degrees, positive down), and holds it vertical once there ({@link
      * FlightController#MAX_PITCH}); turning to vertical takes R·(1 − sin γ) of horizontal travel. A point at least that
@@ -191,15 +192,6 @@ public final class Autopilot {
         double x = radius * sine + range;
         double arc = radius * Math.cos(Math.toRadians(pitch)) - Math.sqrt(Math.max(0, radius * radius - x * x));
         return below <= arc + reach;
-    }
-
-    /**
-     * The airframe attacks by a dive from cruise, committed when the dive window opens (the Shahed), rather than by a
-     * pop-up whose climb and arrival line are planned to reach the target ({@link WeaponSpec.Attack#terminalRange}, the
-     * missile's {@code MissileAutopilot.commit}): only such a dive needs {@link #diveReaches} before it commits.
-     */
-    public static boolean divesFromCruise(WeaponSpec.Airframe air) {
-        return air.attack().terminalRange() <= 0;
     }
 
     /**
@@ -440,12 +432,12 @@ public final class Autopilot {
      * mast or narrow house between them; altitude filtering would smooth the short peak: low-flying missile and salvo Shaheds would hit them.
      */
     public static double reliefAhead(Craft c, Vec3 nav, Turn turn, WeaponSpec.Airframe air) {
-        return measure(c, nav, turn, air, false)[1];
+        return measure(c, nav, turn, air, false, true)[1];
     }
 
     /** {@link Corridor#both} over the predicted path: [highest, needed now, column x, z, its top]. */
-    private static double[] measure(Craft c, Vec3 nav, Turn turn, WeaponSpec.Airframe air, boolean extending) {
-        return Corridor.both(track(c, nav, turn, air.attack(), air.reachPad(), air.reliefLookahead(), extending, divesFromCruise(air)),
+    private static double[] measure(Craft c, Vec3 nav, Turn turn, WeaponSpec.Airframe air, boolean extending, boolean target) {
+        return Corridor.both(track(c, nav, turn, air.attack(), air.reachPad(), air.reliefLookahead(), extending, target),
                 CORRIDOR_HALF_WIDTH,
                 climb(c.speed(), air.handling()), c.reliefSurvey());
     }
@@ -511,12 +503,15 @@ public final class Autopilot {
         private double allowance;
         private Vec3 at;
 
-        /** @param extending the projectile holds a reapproach extension ({@link Reapproach#extending}) */
-        public double reliefAhead(Craft c, Vec3 nav, Turn turn, WeaponSpec.Airframe air, boolean extending) {
+        /**
+         * @param extending the projectile holds a reapproach extension ({@link Reapproach#extending})
+         * @param target {@code nav} is the target, not a waypoint: only a target is flown past and come back to
+         */
+        public double reliefAhead(Craft c, Vec3 nav, Turn turn, WeaponSpec.Airframe air, boolean extending, boolean target) {
             Vec3 pos = c.position();
             double flown = at == null ? 0 : Math.hypot(pos.x - at.x, pos.z - at.z);
             if (at == null || flown >= Math.max(SENSE_STEP, SENSE_TICKS * c.speed())) {
-                double[] m = measure(c, nav, turn, air, extending);
+                double[] m = measure(c, nav, turn, air, extending, target);
                 value = m[1];
                 allowance = Math.max(0, m[4] - m[1]);
                 at = pos;
@@ -534,10 +529,10 @@ public final class Autopilot {
     /**
      * Ground path for {@code lookahead} blocks ahead (x0, z0, x1, z1, …): turns toward {@code nav} are simulated using copied
      * controls ({@link FlightController#copy}) with the same heading law ({@link #steer}, reapproach via
-     * {@link Reapproach}, starting from {@code extending}) for at most {@link #TRACK_TICKS} ticks, then straight. Current horizontal speed:
+     * {@link Reapproach}, toward a {@code target} only, starting from {@code extending}) for at most {@link #TRACK_TICKS} ticks, then straight. Current horizontal speed:
      * conservative during climb/descent.
      */
-    static double[] track(Craft c, Vec3 nav, Turn turn, WeaponSpec.Attack attack, double reach, double lookahead, boolean extending, boolean fromCruise) {
+    static double[] track(Craft c, Vec3 nav, Turn turn, WeaponSpec.Attack attack, double reach, double lookahead, boolean extending, boolean target) {
         Vec3 pos = c.position();
         double[] out = new double[2 * (TRACK_TICKS / TRACK_STEP + 3)];
         int n = 0;
@@ -545,12 +540,12 @@ public final class Autopilot {
         out[n++] = pos.z;
         if (lookahead <= 0) return Arrays.copyOf(out, n);
         FlightController f = c.flight().copy();
-        boolean committed = !fromCruise || c.phase() == FlightPhase.TERMINAL;
+        boolean committed = committed(c.phase());
         double step = Math.max(0.5, c.speed()), x = pos.x, z = pos.z, travelled = 0;
         for (int t = 1; t <= TRACK_TICKS && travelled < lookahead; t++) {
             Vec3 here = new Vec3(x, pos.y, z);
             Bearing toNav = Bearing.of(here, nav);
-            extending = next(extending, here, f, step, nav, toNav, attack, reach, f.flown(turn.envelope()), committed);
+            extending = target && next(extending, here, f, step, nav, toNav, attack, reach, f.flown(turn.envelope()), committed);
             steer(f, step, extending, toNav, turn, false);
             double yaw = Math.toRadians(f.yaw()), d = Math.min(step, lookahead - travelled);
             x -= Math.sin(yaw) * d;

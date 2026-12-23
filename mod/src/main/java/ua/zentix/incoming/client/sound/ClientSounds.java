@@ -1,5 +1,7 @@
 package ua.zentix.incoming.client.sound;
 
+import ua.zentix.scene.sound.OwnSources;
+import ua.zentix.base.api.sound.Outdoor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
@@ -57,8 +59,10 @@ public final class ClientSounds {
     /** Our recordings, channels and law of hearing join the scene's ear. */
     public static void init() {
         Ear.others(OTHERS);
+        // engines dip under a loud blast, anyone's
+        Ear.loud(DUCK::blast);
         Ear.rumble(ModSounds.BLAST_RUMBLE);
-        Envelopes.listen(Stream.of("blast.near", "blast.mid", "blast.far", "blast.sub", "bomb.impact", "bomb.deep", "bomb.vent", "bomb.cave", "bomb.quake",
+        Envelopes.listen(Stream.of("bomb.impact", "bomb.deep", "bomb.vent", "bomb.cave", "bomb.quake",
                 "debris.fall").map(Incoming::id).toList());
         SoundFilters.hearing(new SoundFilters.Hearing() {
             @Override
@@ -81,11 +85,20 @@ public final class ClientSounds {
             public void before(SoundInstance sound) {
                 Deafness.before(sound);
             }
+
+            @Override
+            public float gain(boolean before) {
+                return Deafness.gain();
+            }
+
+            @Override
+            public float highs(boolean before) {
+                return Deafness.highs();
+            }
         });
     }
 
     public static void engineLoaded() {
-        OwnSources.engineLoaded();
         BlastSounds.engineLoaded();
     }
 
@@ -253,11 +266,6 @@ public final class ClientSounds {
         return DUCK.factor();
     }
 
-    /** Blast with direct-sound loudness lufs reached the ear: engines dip ({@link Ducking}). */
-    static void ducked(double lufs) {
-        DUCK.blast(lufs);
-    }
-
     /** What is heard from each projectile this tick: each layer's volume and launch one-shots. */
     private static List<Voice> hear(Minecraft mc) {
         Vec3 ear = mc.gameRenderer.getMainCamera().getPosition();
@@ -398,7 +406,6 @@ public final class ClientSounds {
         DUCK.reset();
         BlastSounds.reset();
         Sources.reset();
-        OwnSources.reset();
     }
 
     /** Conventional all-clear: silence cancelled projectiles; remaining ones (nuclear) keep sounding. */

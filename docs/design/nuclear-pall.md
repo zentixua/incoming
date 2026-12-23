@@ -7,7 +7,7 @@ haze: `docs/design/matter-engine.md`; the nuclear laws: `.claude/rules/nuclear.m
 ## Block light
 
 Block light in the pall: `OpenAir`'s window is RG8 (skylight, block light from the client light engine); with
-LambDynamicLights (`compat/DynamicLights`, reflection on its public runtime class: its `api` package has no level query)
+LambDynamicLights (`scene/view/DynamicLights`, reflection on its public runtime class: its `api` package has no level query)
 `MovingLight` overlays light carried by entities in a 17³ box around the eye (asked on a 2-block grid, interpolated; the
 previous box restored from the CPU mirror each frame). Dust scatters block light by Minecraft's own lightmap
 (`pallLampLight`: linear lightmap(level, 0) over lightmap(0, 0), factor 1 — block light is direction-free); the shadow
@@ -334,7 +334,7 @@ setting …”, a step change in game — DEBUG “Nuclear dust pall: … ms on 
 ## Invalid values
 
 Invalid values do not reach the frame. A distance to the world that is NaN, infinite or behind the eye (another mod's
-LOD depth) is treated as sky (`pallScene`; `fx_depth` takes the DH distance only if it is in front of the eye and
+LOD depth) is treated as sky (`pallScene`; `scene_depth` takes the DH distance only if it is in front of the eye and
 finite). An invalid ray result (`pallValid`: NaN, light above 6·10⁴, transmittance outside 0..1) gets alpha −1; the
 accumulation takes this pixel's past, and without it — a pixel with no pall. Nothing invalid enters the history, the
 frame (`fx_pall_composite`), or the layer's squares (`fx.fsh`): NaN in the blend `ONE, SRC_ALPHA` is a black world
@@ -346,7 +346,7 @@ Pall dust — the substance of outdoor air: attenuation of the field at the ray 
 front of the quads and probes (`pall_front.glsl`: `pallThrough`) and the pall's shadow on the world
 (`fx_pall_composite`, place — the air block in front of the surface) — × the share of outdoor air at the point
 (`pall.glsl`: `pallOpen`): Minecraft's sky light / 15 in the window of 160×64×160 blocks around the eye
-(`fx/layer/OpenAir`, R8 3D on the block of texture 13, by sections modulo the size: at most `OpenAir.FILL` (12) section
+(`scene/view/OpenAir`, R8 3D on the block of texture 13, by sections modulo the size: at most `OpenAir.FILL` (12) section
 reads a frame, missing ones nearest first, then 4 held ones in turn; unread is open air (a whole fresh window cost 349
 ms in one frame; `OpenAirTest`); where there is no chunk — 1; beyond the window — open above the coarse terrain map of
 the slot (the pall beyond the far mouth of an adit is visible from its depth); below it — the share of the block where

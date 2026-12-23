@@ -52,7 +52,7 @@ uniform sampler2D Sampler4;
 uniform mat4 PallFire0;
 uniform mat4 PallFire1;
 uniform sampler3D PallNoise;
-// eye-local outdoor air (pall.glsl: pallOpen, client/fx/layer/OpenAir); own texture unit
+// eye-local outdoor air (pall.glsl: pallOpen, scene/view/OpenAir); own texture unit
 uniform sampler3D PallOpen;
 uniform vec4 PallOpenAt;
 uniform vec3 PallOpenWrap;

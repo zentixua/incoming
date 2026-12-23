@@ -2,7 +2,7 @@
 paths:
   - "mod/src/main/java/ua/zentix/incoming/compat/Dh*.java"
   - "mod/src/main/java/ua/zentix/incoming/client/map/**"
-  - "mod/src/main/java/ua/zentix/incoming/client/render/DhDepth*.java"
+  - "mod/effects/src/scene/java/ua/zentix/scene/view/DhDepth*.java"
   - "mod/src/main/java/ua/zentix/incoming/nuclear/world/FarLods.java"
   - "mod/src/main/java/ua/zentix/incoming/nuclear/world/FarZone.java"
   - "mod/src/main/java/ua/zentix/incoming/nuclear/world/FrontLods.java"
@@ -23,7 +23,7 @@ Voxy reader, depth, `VoxyLods` delivery and LSS's server store: `voxy.md`.
   `tools/client_scenario.sh target-map lss`): single-player uses Voxy. Summary: `TerrainTiles.stats()`.
 - LSS (MIT, soft dep `lss`): subscribe `LSSApi.registerColumnConsumer` in `FMLClientSetupEvent`; any subscriber makes
   LSS download even without Voxy. Columns are summarized on `LSS-ColumnProcessor` (`LssColumns.summarize`, canopy down
-  to ground via `Terrain.canopy`; old columns lack it until `/lss clearcache`). No exception may escape: LSS would
+  to ground via `DustTop.canopy`; old columns lack it until `/lss clearcache`). No exception may escape: LSS would
   resend to everyone.
 - LSS sends only changes on reentry, so columns persist (`incoming/lss-terrain/<server>/world-<seed hash>/<dim>.bin`,
   every 2 min, on exit, shutdown hook waits); file gone but LSS marks kept: empty until `/lss clearcache`. Seed hash
@@ -90,8 +90,8 @@ Voxy reader, depth, `VoxyLods` delivery and LSS's server store: `voxy.md`.
 - DH 3.3.3 never removes per-world generators (`WorldGeneratorInjector`), leaking every world of a session (`leak`: 1.3
   → 2.1 → 2.4 GB): `compat/DhChunks.onServerStopped` clears it via the API jar (no mixin); `ThreadWorldGenParams` keeps
   one previous world until the next generates.
-- Depth (`client/render/DhDepth`, a `LodDepth` source): without a shader pack DH 3.3 uses reverse depth (`REVERSE_Z`,
+- Depth (`scene/view/DhDepth`, a `LodDepth` source): without a shader pack DH 3.3 uses reverse depth (`REVERSE_Z`,
   `setClipPlanes(far, near, true)`, texture 0.5..1, clear 0). No `IDhApiFramebuffer` override (Iris drops it without a
   pack): read DH's matrix as is; `irisPlanes` only for a pack's forward depth (`DhDepthTest`). Readout: log "Distant
   Horizons depth for the effects layer", `SCENARIO … depth:` with LOD share (little in the cloud). NaN, infinite or
-  behind-eye distance means sky (`fx_depth`, `pallScene`).
+  behind-eye distance means sky (`scene_depth`, `pallScene`).

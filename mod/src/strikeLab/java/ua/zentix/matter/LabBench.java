@@ -36,11 +36,14 @@ final class LabBench {
 
     /**
      * The march and the front volume with each set of switches of {@code march=now,BOUND,BOUND+HID_.1}, on one state that stands still, in turn and
-     * twice over (a card's clock moves), and how far each picture is from the first one's.
+     * twice over (a card's clock moves), and how far each picture is from the first one's. The time shown is the middle between two solutions; {@code alone=1}: one
+     * alone, {@code since=} s after it. SAME: every ray sees the same solution; NOWAY: no place in the noise from the other one; NOSHORT: no pair of phases that is renewed soon.
      */
     private static void marches(MatterLab lab, String scene, String name, Map<String, String> set) throws Exception {
         MatterEngine e = lab.engine; String[] all = set.get("march").split(","); int frames = (int) LabScenes.f(set, "frames", 40); float past = LabScenes.f(set, "since", .02f);        // the game draws between two solutions
         e.picture.shine(lab.light.to()[0], lab.light.to()[1], lab.light.to()[2], List.of()); lab.relight = false; e.picture.since(past);
+        // the game shows a moment between two solutions: half the rays see one, half the other
+        if (!set.containsKey("alone")) { e.step(.05f, List.of()); e.picture.shine(lab.light.to()[0], lab.light.to()[1], lab.light.to()[2], List.of()); e.picture.at(e.picture.to() - .025); }
         for (String v : set.getOrDefault("view", "near").split(",")) {
             float[] c = LabScenes.camera(scene, v, 0); double[][] ms = new double[all.length][4], apart = new double[all.length][]; java.awt.image.BufferedImage first = null; e.eye(c[0], c[1], c[2]);
             for (int round = 0; round < 2; round++) for (int m = 0; m < all.length; m++) {
@@ -90,7 +93,7 @@ final class LabBench {
         System.out.printf(Locale.ROOT, "step %s median %.2f worst %.2f ms, %.1f parts, calls %.2f ms on the CPU (it waits for the reading)%n", name, sorted.get(steps / 2), sorted.get(steps - 1), (double) parts / steps, cpu / steps);
         lab.log(name);
         System.out.printf(Locale.ROOT, "memory on the card: %d bricks, %.0f MB%n", e.grid.slots, MatterGl.held() / 1048576.);
-        int[] on = new int[8 * e.grid.slots], n = new int[8], held = new int[8], near = new int[8]; org.lwjgl.opengl.GL15C.glBindBuffer(org.lwjgl.opengl.GL43C.GL_SHADER_STORAGE_BUFFER, e.live); org.lwjgl.opengl.GL15C.glGetBufferSubData(org.lwjgl.opengl.GL43C.GL_SHADER_STORAGE_BUFFER, 0, on);
+        int[] on = new int[8 * e.grid.slots], n = new int[e.grid.deep], held = new int[e.grid.deep], near = new int[e.grid.deep]; org.lwjgl.opengl.GL15C.glBindBuffer(org.lwjgl.opengl.GL43C.GL_SHADER_STORAGE_BUFFER, e.live); org.lwjgl.opengl.GL15C.glGetBufferSubData(org.lwjgl.opengl.GL43C.GL_SHADER_STORAGE_BUFFER, 0, on);
         for (Brick b : e.grid.at) if (b != null) { int s = 8 * b.slot; n[b.level] += Integer.bitCount(on[s + 4]) + Integer.bitCount(on[s + 5]); held[b.level] += Integer.bitCount(on[s]) + Integer.bitCount(on[s + 1]); if (on[s + 3] != 0) near[b.level]++; }
         System.out.println("step " + name + " blocks with matter " + java.util.Arrays.toString(held) + ", awake " + java.util.Arrays.toString(n) + ", bricks near them " + java.util.Arrays.toString(near));
     }
@@ -123,15 +126,11 @@ final class LabBench {
     private static void play(MatterLab lab, String scene, LabStrikes strikes, String name, Map<String, String> set) {
         MatterEngine e = lab.engine; MatterGl.Watch watch = MatterGl.watch; float fps = LabScenes.f(set, "fps", 60); int frames = Math.round(LabScenes.f(set, "play", 2) * fps), early = Math.round(fps / 4); float calm = LabScenes.f(set, "calm", (float) Matter.EARLY);
         String v = set.getOrDefault("view", "near"), move = set.getOrDefault("move", "still"); float[] c = LabScenes.camera(scene, v, 0); e.eye(c[0], c[1], c[2]); e.wait = false;
-        double start = e.end() == 0 ? e.time() : e.end(), end = start, step = .05, shown = start; float lit = -1; java.util.ArrayDeque<Long> ahead = new java.util.ArrayDeque<>(); int busy = (int) LabScenes.f(set, "busy", 0); MatterCalls.on = LabScenes.f(set, "calls", 1) > 0; MatterCalls.every = 1e9; long cpu = 0; int bricks = 0;
+        double start = e.end() == 0 ? e.time() : e.end(), shown = start; LabScenes.Clock clock = new LabScenes.Clock(lab, dt -> strikes.now(e, e.end() == 0 ? e.time() : e.end(), dt)); java.util.ArrayDeque<Long> ahead = new java.util.ArrayDeque<>(); int busy = (int) LabScenes.f(set, "busy", 0); MatterCalls.on = LabScenes.f(set, "calls", 1) > 0; MatterCalls.every = 1e9; long cpu = 0; int bricks = 0;
         for (int k = 0; k < frames + early; k++) {
             if (k == early) MatterCalls.clear();
-            MatterCalls.begin(); long t0 = System.nanoTime(); double now = start + k / (double) fps + step;
-            while (end + (step = strikes.early(end, calm) ? .05 : .1) <= now + 1e-6) { float dt = (float) step; e.work(1); e.begin(dt, strikes.now(e, end, dt)); end += step; }
-            MatterGl.mark(null); e.work((now - end + 1 / fps) / step);
-            float seconds = (float) Math.clamp(now - e.time(), 0, 2 * step); e.picture.since(seconds); lab.relight = false;
-            if (e.time() != lit) { e.picture.shine(lab.light.to()[0], lab.light.to()[1], lab.light.to()[2], List.of()); lit = e.time(); }
-            double at = e.time() + seconds; lab.frame(at(c, move, k), at(c, move, k - 1), k, (float) Math.max(at - shown, 0), false); shown = at; MatterCalls.end(l -> { });
+            MatterCalls.begin(); long t0 = System.nanoTime(); double now = start + k / (double) fps; MatterGl.mark(null);
+            clock.frame(now, 1 / fps, strikes.early(e.end(), calm) ? .05f : .1f); double at = e.picture.at(); lab.frame(at(c, move, k), at(c, move, k - 1), k, (float) Math.max(at - shown, 0), false); shown = at; MatterCalls.end(l -> { });
             // a shader pack's own work: the same picture again
             for (int i = 0; i < busy; i++) lab.frame(at(c, move, k), at(c, move, k), k, 0, false);
             watch.frame(); cpu += System.nanoTime() - t0; bricks += e.bricksInUse();
@@ -140,13 +139,17 @@ final class LabBench {
         }
         MatterCalls.sums(l -> System.out.println("PLAY " + name + v + " busy=" + busy + " " + l)); MatterCalls.on = false;
         List<Map<String, Double>> all = watch.frames().subList(early, frames + early); Map<String, Double> sum = new java.util.TreeMap<>(); List<Double> each = new ArrayList<>(); double picture = 0;
-        for (var f : all) { double ms = 0; for (var p : f.entrySet()) { ms += p.getValue(); sum.merge(p.getKey(), p.getValue(), Double::sum); if (List.of("march", "front", "resolve", "composite").contains(p.getKey())) picture += p.getValue(); } each.add(ms); }
+        for (var f : all) { double ms = 0; for (var p : f.entrySet()) { ms += p.getValue(); sum.merge(p.getKey(), p.getValue(), Double::sum); if (List.of("march", "front", "wide", "resolve", "composite").contains(p.getKey())) picture += p.getValue(); } each.add(ms); }
         // what the dearest frames spent it on
         List<Integer> dear = new ArrayList<>(); for (int i = 0; i < frames; i++) dear.add(i); dear.sort((x, y) -> Double.compare(each.get(y), each.get(x)));
         StringBuilder worst = new StringBuilder(); for (int i : dear.subList(0, 4)) {
             worst.append(String.format(Locale.ROOT, "PLAY %s%s dear frame %d: %.2f =", name, v, i, each.get(i)));
             all.get(i).entrySet().stream().sorted((x, y) -> Double.compare(y.getValue(), x.getValue())).limit(9).forEach(p -> worst.append(String.format(Locale.ROOT, " %s %.2f", p.getKey(), p.getValue()))); worst.append('\n');
         }
+        // how even the frames are that share a step: the mean without the picture's passes, by frames since a solution was lit
+        double[] by = new double[4]; int[] of = new int[4]; int since = 3;
+        for (int i = 0; i < frames; i++) { since = all.get(i).containsKey("light") ? 0 : Math.min(since + 1, 3); double ms = each.get(i); for (String p : List.of("march", "front", "wide", "resolve", "composite")) ms -= all.get(i).getOrDefault(p, 0d); by[since] += ms; of[since]++; }
+        System.out.printf(Locale.ROOT, "PLAY %s%s step's part of the frame that lights a solution, 1st, 2nd and later after:", name, v); for (int i = 0; i < 4; i++) System.out.printf(Locale.ROOT, " %.2f", by[i] / Math.max(of[i], 1)); System.out.printf(" ms; works %s%n", e.costs);
         Collections.sort(each); double mean = each.stream().mapToDouble(Double::doubleValue).sum() / frames;
         System.out.printf(Locale.ROOT, "PLAY %s%s %s | a frame %.2f ms (picture %.2f, step and light %.2f) | half under %.2f, 95 of 100 under %.2f, worst %.2f | bricks %d | calls %.2f ms%n", name, v, move, mean, picture / frames, mean - picture / frames,
                 each.get(frames / 2), each.get(frames * 95 / 100), each.get(frames - 1), bricks / (frames + early), cpu / 1e6 / (frames + early));
@@ -157,7 +160,7 @@ final class LabBench {
     private static void facts(MatterEngine e) {
         int x = e.ax * MatterEngine.PAD, y = e.ay * MatterEngine.PAD, z = e.az * MatterEngine.PAD; FloatBuffer[] v = new FloatBuffer[3]; int[] of = {e.m, e.n, e.u};
         for (int i = 0; i < 3; i++) { v[i] = org.lwjgl.system.MemoryUtil.memAllocFloat(x * y * z * 4); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, of[i]); GL11C.glGetTexImage(GL12C.GL_TEXTURE_3D, 0, GL11C.GL_RGBA, GL11C.GL_FLOAT, v[i]); }
-        for (int l = 0; l < 8; l++) {
+        for (int l = 0; l < e.grid.deep; l++) {
             int[] n = new int[8];
             for (Brick b : e.grid.levels.get(l)) {
                 n[0]++; float whole = 0;

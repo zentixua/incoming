@@ -28,12 +28,19 @@ public final class Collapse {
     public static final float DT = 1 / 60f;
     /** Gravity of the falls, blocks/s²: 9.81 and a little, a fall looks slow on blocks (presentation). */
     static final float G = 11.3f;
+    /** Fastest along the ground a single block may hit something and stay a block, m/s (est.). */
+    private static final double WHOLE = 20;
+    /** Thrown out this fast or faster only {@link #LEFT} of the blocks leave a heap, the rest is bits (est.); m/s. */
+    private static final double TORN = 45;
+    private static final double LEFT = .5;
     /** What it takes to grind a block to bits, J/kg: as a fall of some eight metres (est.). */
     private static final float CRUSH = 80;
     /** Steps of the frame: every third of ours. */
     private static final int LOOKS = 3;
     /** A piece above this many blocks is a big one: the struck part breaks off it, the rest goes on. */
     private static final int BIG = 120;
+    /** Standing blocks this far round the middle of a craft hold it, m. */
+    private static final float HELD = 24;
 
     /** A block that went to rest: its number, the cell, and how it lay the moment before, for the last quarter of a second of the way. */
     public record Rest(int block, int x, int y, int z, float fx, float fy, float fz, Quaternionf turn) {}
@@ -80,6 +87,7 @@ public final class Collapse {
     private int[] liesX = new int[256], liesY = new int[256], liesZ = new int[256];
     private Frame frame;
     private final Motion solids;
+    private final List<Hull> hulls = new ArrayList<>();
     private final SplittableRandom rnd;
     private final int reach, most;
     /** Pieces of the step not looked at yet: they are out of the list and still in the physics. */
@@ -128,7 +136,23 @@ public final class Collapse {
     }
 
     private boolean full(float x, float y, float z) {
-        return at(floor(x) + x0, floor(y) + y0, floor(z) + z0).solid();
+        return at(floor(x) + x0, floor(y) + y0, floor(z) + z0).solid() || hull(x, y, z);
+    }
+
+    /** A craft is in the place. */
+    private boolean hull(float x, float y, float z) {
+        for (Hull h : hulls) if (h.full(x, y, z)) return true;
+        return false;
+    }
+
+    /** The craft near the pieces, each {@link Hull#place placed} where it is now. */
+    public void hulls(List<Hull> near) {
+        for (Hull h : hulls) if (!near.contains(h)) solids.remove(h);
+        hulls.clear();
+        for (Hull h : near) if (h.ready()) {
+            solids.put(h);
+            hulls.add(h);
+        } else solids.remove(h);
     }
 
     private static int floor(float v) {
@@ -257,10 +281,13 @@ public final class Collapse {
         pz.add(z);
         Vector3f c = new Vector3f(x - x0 + .5f, y - y0 + .5f, z - z0 + .5f);
         if (crushed) blows.add(new Blow(c.x, c.y, c.z, b, (float) s.mass() * CRUSH));
-        if (crushed || !s.solid() || s.form() == Stuff.Form.PANE || rnd.nextDouble() > flies(s)) crumbs.add(new Crumb(b, c.x, c.y, c.z, vx, vy, vz));
+        double speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
+        if (crushed || !s.solid() || s.form() == Stuff.Form.PANE || rnd.nextDouble() > flies(s, speed)) crumbs.add(new Crumb(b, c.x, c.y, c.z, vx, vy, vz));
         else {
+            // what a harder blow gives goes into breaking it: the bits fly that fast, what is left of the block does not
+            float slow = speed <= WHOLE ? 1 : (float) (WHOLE / speed) * (.4f + .6f * rnd.nextFloat());
             Vector3f spin = new Vector3f(rnd.nextFloat() * 8 - 4, rnd.nextFloat() * 8 - 4, rnd.nextFloat() * 8 - 4);
-            piece(0, new int[]{b}, new int[1], new int[1], new int[1], new int[]{0}, 1, c, 0, 0, 0, new Quaternionf(), new Vector3f(vx, vy, vz), spin);
+            piece(0, new int[]{b}, new int[1], new int[1], new int[1], new int[]{0}, 1, c, 0, 0, 0, new Quaternionf(), new Vector3f(vx, vy, vz).mul(slow), spin);
         }
         return true;
     }
@@ -270,9 +297,9 @@ public final class Collapse {
         if (now.get(key(x, y, z)) != EMPTY && torn.add(key(x, y, z))) tore = true;
     }
 
-    /** Share of blocks knocked out that fly whole: fewer when there are many pieces already. */
-    private double flies(Stuff s) {
-        return Math.min(1, s.rubble() * 1.2) * Math.min(1, Math.max(.1, 1.5 - 1.5 * pieces.size() / most));
+    /** Share of blocks knocked out that leave as a piece: fewer the harder they are thrown, and when there are many pieces already. */
+    private double flies(Stuff s, double speed) {
+        return Math.min(1, s.rubble() * 1.2) * Math.min(1, Math.max(LEFT, 1 - (1 - LEFT) * (speed - WHOLE) / (TORN - WHOLE))) * Math.min(1, Math.max(.1, 1.5 - 1.5 * pieces.size() / most));
     }
 
     /** Heat or water: share of strength left; 0: gone without a piece. */
@@ -364,6 +391,7 @@ public final class Collapse {
     /** Frees the native side; the event is over. */
     public void free() {
         for (Piece p : pieces) solids.remove(p);
+        hulls(List.of());
         pieces.clear();
         solids.close();
     }
@@ -403,6 +431,9 @@ public final class Collapse {
         }
         Piece p = new Piece(++ids, parent, b, x, y, z, cx, cy, cz, (float) w, (float) Math.sqrt(far), time);
         p.kg = (float) kg;
+        // half the air's density, drag of a tumbling plate, half of its face on average (est.)
+        double drag = .6 * 1.2 * .5 * Math.cbrt((double) n * n) / Math.max(1, kg);
+        p.drag = drag < .002 ? 0 : Math.round(drag * Shown.DRAGS) / Shown.DRAGS;
         p.turn.set(turn);
         turn.transform(p.at.set(cx - ox, cy - oy, cz - oz)).add(place);
         p.speed.set(speed);
@@ -511,11 +542,14 @@ public final class Collapse {
         nsFrame += t1 - t0;
         if (pieces.isEmpty()) return;
         for (Piece p : pieces) {
+            if (p.drag > 0) solids.speed(p, p.speed.mul(Flight.kept(p.drag, p.speed, DT)));
             p.speedWas.set(p.speed);
             p.spinWas.set(p.spin);
             solids.near(p.at.x, p.at.y, p.at.z, p.radius + 1.2f + p.speed.length() * DT);
         }
+        for (Hull h : hulls) solids.near(h.at().x, h.at().y, h.at().z, Math.min(HELD, h.radius()) + h.speed().length() * DT);
         solids.step(DT);
+        for (Hull h : hulls) solids.read(h);
         long t2 = System.nanoTime();
         nsPhysics += t2 - t1;
         List<Piece> was = new ArrayList<>(pieces);
@@ -549,16 +583,23 @@ public final class Collapse {
         int s = p.size();
         if (p.at.y < -400) return false;
         // the blow: change of speed beyond gravity, at the middle and at the rim
-        Vector3f d = new Vector3f(p.speed).sub(p.speedWas).add(0, G * DT, 0);
+        Vector3f d = new Vector3f(p.speed).sub(p.speedWas).add(0, G * DT, 0), change = new Vector3f(d);
         float blow = d.length();
         if (s <= BIG) blow += .5f * p.radius * d.set(p.spin).sub(p.spinWas).length();
-        if (blow > .05f) press(p, blow);
+        if (blow > .05f) press(p, blow, change);
         float lost = p.kg * (p.speedWas.lengthSquared() - p.speed.lengthSquared()) / 2;
-        if (blow > 1 && lost > 500) struck(p, lost);
         boolean young = time - p.born <= .12f;
+        // thrown, not fallen: a wall's worth of brick or board does not come down whole from that and roll on
+        boolean thrown = s == 1 && !young && blow > 3 && Math.hypot(p.speedWas.x, p.speedWas.z) > WHOLE && stuff[p.block[0]].rubble() <= 1;
+        // what goes to bits tells of its energy itself
+        if (blow > 1 && lost > 500 && !thrown) struck(p, lost);
         if (!young && s > 1 && blow > .6f + .6f / (float) Math.sqrt(s)) {
             if (s > BIG) chip(p);
             else shatter(p, s > 40 ? 14 : s > 8 ? 4 : 1, s > 40 ? .95f : .8f);
+            return false;
+        }
+        if (thrown) {
+            shatter(p, 1, 0);
             return false;
         }
         if (s > BIG && !young && (steps + p.id) % 6 == 0 && crushes(p)) {
@@ -680,18 +721,31 @@ public final class Collapse {
     }
 
     /** The load of a blow, or of a weight at rest, on the standing blocks right under the piece. */
-    private void press(Piece p, float blow) {
-        if (frame == null) return;
+    private void press(Piece p, float blow, Vector3f change) {
+        if (frame == null && hulls.isEmpty()) return;
         Vector3f c = new Vector3f();
-        int under = 0;
+        int under = 0, on = 0;
         int[] nodes = new int[Math.min(p.size(), 512)];
-        for (int k = 0; k < p.size() && under < nodes.length; k++) {
+        for (int k = 0; frame != null && k < p.size() && under < nodes.length; k++) {
             p.centre(k, c);
             int i = frame.at(floor(c.x) + x0, floor(c.y - .75f) + y0, floor(c.z) + z0);
             if (i >= 0) nodes[under++] = i;
         }
-        double load = Math.min(150, p.mass * blow / (G * DT) * .6 / Math.max(1, under));
+        List<IntOpenHashSet> hit = new ArrayList<>(hulls.size());
+        for (Hull h : hulls) {
+            var cells = new IntOpenHashSet();
+            hit.add(cells);
+            if (h.at().distance(p.at) > h.radius() + p.radius + 1.5f) continue;
+            for (int k = 0; k < p.size() && cells.size() < 512; k++) h.near(p.centre(k, c), cells);
+            on += cells.size();
+        }
+        double load = Math.min(150, p.mass * blow / (G * DT) * .6 / Math.max(1, under + on));
         for (int i = 0; i < under; i++) frame.press(nodes[i], load);
+        for (int i = 0; on > 0 && i < hulls.size(); i++) {
+            float share = (float) hit.get(i).size() / on;
+            if (share > 0) hulls.get(i).struck(p.mass * share, change.x, change.y, change.z);
+            for (int cell : hit.get(i)) hulls.get(i).press(cell, load);
+        }
     }
 
     private void settle(Piece p) {
@@ -730,6 +784,10 @@ public final class Collapse {
                 y = best;
                 z = bz;
             }
+            if (caught(x, floor(c[k].y + .25f) + y0, y, z)) {
+                crumbs.add(new Crumb(b, c[k].x, c[k].y, c[k].z, 0, 0, 0));
+                continue;
+            }
             now.put(key(x, y, z), b);
             liesX[b] = x;
             liesY[b] = y;
@@ -740,6 +798,12 @@ public final class Collapse {
             if (frame != null) carry(x, y, z, stuff[b].hold().weight());
             rests.add(new Rest(b, x, y, z, c[k].x, c[k].y, c[k].z, new Quaternionf(p.turn)));
         }
+    }
+
+    /** A craft is in the way down, or in the place itself: rubble lies in the world's cells, and there is none for it on a craft or in it. */
+    private boolean caught(int x, int from, int y, int z) {
+        for (int k = Math.max(from, y); k >= y && !hulls.isEmpty(); k--) if (hull(x - x0 + .5f, k - y0 + .5f, z - z0 + .5f)) return true;
+        return false;
     }
 
     private int lowest(int x, int y, int z) {

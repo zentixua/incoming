@@ -21,6 +21,10 @@ final class Quiet {
 
     private Quiet() {}
 
+    static boolean is(Explosion x) {
+        return x.getExplosionSound() != null && x.getExplosionSound().value() == SoundEvents.EMPTY;
+    }
+
     static void make(Explosion x) {
         try {
             SMALL.set(x, NONE);

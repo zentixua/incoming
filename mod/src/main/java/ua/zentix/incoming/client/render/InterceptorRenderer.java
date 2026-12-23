@@ -6,7 +6,6 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Sea;
 import ua.zentix.incoming.client.ClientWeaponSpec;
 import ua.zentix.incoming.client.far.FarView;
-import ua.zentix.incoming.client.far.Sight;
 import ua.zentix.incoming.client.fx.plume.Flame;
 import ua.zentix.incoming.client.fx.plume.FlameModel;
 import com.mojang.blaze3d.vertex.PoseStack;
