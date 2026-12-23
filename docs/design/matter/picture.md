@@ -5,8 +5,8 @@ solver's state and never changes it. The engine: `docs/design/matter-engine.md`.
 
 ```java
 engine.step(...);                                  // the picture's carried fields go with the step
-engine.picture.since(level, seconds);              // each frame: time since the level was solved
-engine.picture.shine(sunX, sunY, sunZ, balls);     // after a frame's steps, or when a light changed
+engine.picture.at(time);                           // each frame: the moment shown, between the last two solutions
+engine.picture.shine(sunX, sunY, sunZ, balls);     // when the later solution's time has come: the next one takes over; at the same time: when a light changed
 engine.picture.draw(view, behind, screen);         // each view; one Screen a view
 ```
 `Screen.picture` is the light to add and the share of the frame kept, or the finished frame when `Behind.world` is given.
@@ -24,11 +24,14 @@ light and transmittance in front of a point (layer quads, probes, glass).
   per second), so a lump follows its own gas only for a while: its way apart from the bulk's (the flow three levels coarser) fades with 0.25 s
   (`coords.csh` `LATE`, presentation). An eddy moves it and does not draw it out. When this was done by beginning again every 0.4 s, the pattern sprang back each time.
 - The bulk shears too, only slower, and a coordinate that never began again would have to let the gas slide through the pattern. So two phases are renewed in
-  turn, each on a new piece of the noise, after 0.4 s in a burst or a jet and up to 3.2 s in a cloud that only rises (`MatterPicture.life`: the fastest gas over the
-  cloud's height, without steps, as a fire at a limit would flicker).
+  turn, each on a new piece of the noise, and there are two such pairs (Neyret 2003, his latencies chosen by place). The first lives 3.2 s (`LONG`) and is what is seen
+  wherever its lumps are whole. The second is renewed after 0.4 s in a burst or a jet, later in a calmer flow (`MatterPicture.life`), and stands in, sample by sample,
+  where the flow has drawn the first one's lumps out: `torn` in `coords.csh` measures that on the carried coordinates themselves, at every node and step.
+- Why by place: one life for the whole cloud, by its fastest gas, let a jet of 7 m/s inside a burning house change the face of the calm smoke over it every
+  0.2 to 0.3 s, a jerk 4 times a second. One long life for all draws out the caps of a burst.
 - The cloud never changes its face at once. Each lump, some 6 m wide (from cells of 2 m on, as many cells), turns from one phase to the other at a moment of its own that goes with the gas
-  (`light.csh`): at any time some are turning, most show one piece. The two mixed over the whole cloud all the while blur its caps; turned everywhere at
-  once a fire's smoke jumped every 0.8 s. The turn goes on in every frame (`GO`), not with the solutions, evenly in the time
+  (`moment` in `node.glsl`): at any time some are turning, most show one piece. The two mixed over the whole cloud all the while blur its caps; turned everywhere at
+  once a fire's smoke jumped every 0.8 s. The turn goes on in every frame (`GOS`), not with the solutions, evenly in the time
   that is shown (`Turns`): a new solution comes up to a step late, so a turn begins a step after what left began again; another pace comes by and by, so that a strike
   does not turn the calm cloud beside it at once. `StrikeLab fire` and
   `tools/matter_lab/jumps.py` measure it: no frame may differ from the last by over 1.35 of the median round it.
@@ -42,8 +45,9 @@ light and transmittance in front of a point (layer quads, probes, glass).
   cloud at night was one flat orange, brighter than its fire.
 - A cell's own share moves the surface by less than a cell, too little for lumps two to four cells wide: broken matter takes 0.7
   of its share from the parent cell (`WIDE`), a band twice as wide with the same matter.
-- `w` of the carried coordinates is how broken the matter is: made by shear and wherever a source or a wave gives matter,
-  carried by the gas, spent in `calm` seconds. Both go by the cell: an eddy twice as wide turns 2^⅔ times slower and lives as much longer
+- `w` of the way apart from the bulk's is how broken the matter is: made by shear and wherever a source or a wave gives matter,
+  carried by the gas, spent in `calm` seconds. The first pair's own `w` is the same, and over 1 how far that phase's lumps are drawn out (it is not carried on, or drawn-out haze would never
+  smooth); the second's is the share of its second phase. How it is made and spent goes by the cell: an eddy twice as wide turns 2^⅔ times slower and lives as much longer
   (Kolmogorov), so a raid's cloud in cells of 8 m keeps its billows; cells over 16 m go as those of 16. Old haze is smooth, a young front is crisp. It is carried by the matter, not by
   volume: clean air has no say, or outlines, where air and matter mix, would go smooth first.
 
@@ -93,6 +97,23 @@ In the game (CPU renderer), a Shahed-136 after 1 and 2 s on turf, sand and stone
 cloud's middle after 2 s 0.91, 0.85, 1.05 at noon, 0.87, 0.84, 0.97 in the evening. Below, a closed room: from outside with pieces and ball passing
 the roof, then held in; from inside, the burning pieces fall and go out: ![game](colour-game.jpg)
 
+## Between two solutions
+- The picture shows the time between two solutions, not the time after one. By one alone it knows only that matter moves: that it thins, grows, mixes and is lit
+  otherwise came all at once, 20 times a second, and a near burst changed three times as much in that frame as in the others (`StrikeLab seam`). No better guess of the future cures that.
+- Each volume the march reads (`looks`, light, glow, flow, the two phases) has two halves in z, one a solution (`node.glsl` `halfAt`). When the time of the later one comes, it is the earlier of
+  the next pair: the same data, so nothing leaps by construction. The solution that waits for its turn is still in the solver's own volumes, there is no third copy.
+- A ray sees one of the two all its way, the later with a share that goes from 0 to 1 over the step (`MIX`), and the past averages them; in it matter goes on from the earlier with its velocity,
+  or back from the later. The front volume has no past and takes the mean of both, the ground's shadow too.
+- The place in the noise is read from both and goes from the one's to the other's, one read more in a sample with detail. Mixed as two pictures the lumps blur, 20 times a second.
+  A phase that began again between the two is taken from the ray's own solution, where it has no share.
+- One table of bricks serves both. A brick made meanwhile takes what its parent shows of each (`halves.csh`) and has its own light with the next solution.
+- So the solver runs ahead (`Pairs`): a step whose works the frames share is begun .05 s before the time shown reaches its beginning, and is done by then: three frames at 60. None begins over a
+  solution that was not shown yet: where preparing takes several frames each would else take the place of the last, and the smoke would stand still. Too late, the rest of a step comes in one frame.
+  Sources are laws of their age and are asked ahead. What bursts while the solver is ahead gives at once what it owes, and is seen from the next pair on: in smoke that stands (steps of .1 s) at
+  most .15 s after the flash and whole after .2 (computed). A solution that comes late leaves the last one going on with its velocity.
+- The frames of a step share its time on the card, not a list of shares: how the works compare depends on the card and the bricks, so the card stamps each work and `Costs` keeps its usual time
+  (`works=` in the log). The light of a solution comes in the last frame, after the works, and counts there. A work is not divided: a frame may have half a work more than its part.
+
 ## March, past, composite
 - What light meets in a cell (soot, dust, water by their colours and weights) is summed once a step into one volume (`look.csh`); a sample reads it
   in place of the matter's two.
@@ -105,7 +126,6 @@ the roof, then held in; from inside, the burning pieces fall and go out: ![game]
 - The detail is a third of the march on a card. It is left out behind nine tenths of cover, and its own shade where a sample gives under 3 %:
   a tenth of a brightness step of 255 near, two tenths in a raid. Measured dearer and not used: noise from coarser levels of the texture, one flat
   loop of samples, the tilings read by index, a brick's record kept from sample to sample.
-- Between two solutions matter goes on with its velocity (`FLOW`).
 - The past is found by the matter's own motion, so the distance a ray reports is never behind the eye: a step back from a dense front stops where the march
   began, or a view from inside loses its past and shows dots. The motion is stored as an offset: a place in half floats is a fifth of a pixel
   off, and a still picture gathered that way breaks into blocks.
@@ -138,7 +158,8 @@ A Shahed's burst in the game at 1.2 s, day and night: ![game](m2-game.jpg)
 In the game's views (CPU renderer; Photon with its `SH_SKYLIGHT` off, which that renderer cannot compile): ![views](m3-views.jpg)
 
 ## Cost
-Texture reads, counted by `check count=1` (strike of 150 kg, 210-300 bricks):
+Texture reads, counted by `check count=1` (strike of 150 kg, 210-300 bricks); the lumps' place in the other solution adds a tenth
+(calm cloud: 122 to 134 a pixel from the middle distance, 130 to 146 near):
 
 | view | a ray | a ray that meets matter | rays in matter |
 |---|---|---|---|
@@ -156,16 +177,16 @@ measures it on a GPU.
 `MatterGl` counts every texture and buffer it makes; the count is `held` in the log line `[matter] t=…`, and `run.sh bench` prints it
 without a view (`memory on the card`): measured there at 512, 640 and 1024 bricks.
 
-| Effects quality | Bricks | Cells | By the brick, 0.48 MB | Fixed | Together |
+| Effects quality | Bricks | Cells | By the brick, 0.64 MB | Fixed | Together |
 |---|---|---|---|---|---|
-| LOW | 320 | 1.3 M | 153 MB | 51 MB | 204 MB |
-| MEDIUM | 448 | 1.8 M | 214 MB | 51 MB | 265 MB |
-| HIGH | 640 | 2.6 M | 306 MB | 51 MB | 357 MB |
+| LOW | 320 | 1.3 M | 204 MB | 56 MB | 260 MB |
+| MEDIUM | 448 | 1.8 M | 287 MB | 56 MB | 343 MB |
+| HIGH | 640 | 2.6 M | 409 MB | 56 MB | 465 MB |
 
 Moving solids add 23 KB a brick (7, 10, 15 MB) from the first body that meets matter until the engine closes. Fixed: waves, noise, page table, shadow map and the buffers of the sources. Each view adds its frames, 17 bytes a pixel and 48 a half-resolution pixel: 12 MB at
 854 x 480, 59 MB at 1920 x 1080, 117 MB at 2560 x 1600. A brick: 365 KB are 18³ cells (one of its neighbours all round) of 64 bytes
-(two copies of velocity and of the two matter volumes and the vortex force in half floats, pressure in a full one, block faces), 46 KB
-what light meets in each cell (`look.csh`), 70 KB the picture's nodes, 8 KB what passes between levels.
+(two copies of velocity and of the two matter volumes and the vortex force in half floats, pressure in a full one, block faces), 91 KB
+what light meets in each cell (`look.csh`), 189 KB the picture's nodes, both of two solutions, 8 KB what passes between levels.
 
 Nothing is made before the first strike. All of it goes when the air has been clean for 3 minutes (a salvo's rounds share one
 engine), when the player goes to another world or leaves, and when the engine is switched off; the log says `[matter] <why>: N MB freed, 0 bytes held`.

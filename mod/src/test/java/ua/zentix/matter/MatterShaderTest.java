@@ -18,7 +18,7 @@ class MatterShaderTest {
 
     /**
      * Two kinds of samplers on one texture unit are an error of OpenGL (4.3 core, 7.10) that NVIDIA lets pass; Mesa gives both the same texture.
-     * {@code GlKeep} puts back units 0 to 10.
+     * {@code GlKeep} puts back its {@code UNITS}.
      */
     @Test
     void aTextureUnitTakesOneKindOfSampler() throws Exception {
@@ -31,10 +31,19 @@ class MatterShaderTest {
                 // the one without a unit of its own gets 7 from MatterPicture
                 if (m.group(1) == null) assertEquals("MatterFront", m.group(3), f.getName());
                 int unit = m.group(1) == null ? 7 : Integer.parseInt(m.group(1));
-                assertTrue(unit <= 10, f.getName() + ": " + m.group(3));
+                assertTrue(unit < GlKeep.UNITS, f.getName() + ": " + m.group(3));
                 String other = units.put(unit, m.group(2) + " " + m.group(3));
                 assertTrue(other == null, f.getName() + ": unit " + unit + " has " + other + " and " + m.group(3));
             }
+        }
+    }
+
+    /** An image unit {@code GlKeep} does not put back is another mod's lost. */
+    @Test
+    void imageUnitsArePutBack() throws Exception {
+        for (File f : Objects.requireNonNull(new File(Objects.requireNonNull(MatterGl.class.getResource("/assets/matter/shaders")).toURI()).listFiles((d, n) -> n.endsWith("sh")))) {
+            Matcher m = Pattern.compile("binding = (\\d+)\\)\\s*uniform\\s+(?:\\w+\\s+)*u?image\\w+").matcher(MatterGl.source(f.getName()));
+            while (m.find()) assertTrue(Integer.parseInt(m.group(1)) < GlKeep.IMAGES, f.getName() + ": " + m.group());
         }
     }
 

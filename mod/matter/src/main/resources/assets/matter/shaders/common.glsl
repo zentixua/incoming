@@ -49,6 +49,8 @@ bool find(inout int b, inout ivec3 c) {
     b = n; c -= o * 16;
     return true;
 }
+// Whether finer bricks hold the place of brick b's cell c: what is there is their mean, and they give and take themselves.
+bool finer(int b, ivec3 c) { int L = br[b].org.w; if (L == 0) return false; ivec3 o = c >> 3; if (RAT[L - 1].y < 1.5) o.y = 0; return br[b].child[o.x + 2 * o.y + 4 * o.z] >= 0; }
 // Cell of the parent level that holds cell c (which may lie outside the brick).
 ivec3 up(int b, ivec3 c) { return ivec3(floor((vec3(c + oct(br[b].poct) * 16) + .5) / RAT[br[b].org.w])); }
 vec3 upf(int b, vec3 p) { return (p + vec3(oct(br[b].poct) * 16)) / RAT[br[b].org.w]; }
@@ -70,3 +72,7 @@ float rnd(uvec3 v) {
     v.x += v.y * v.z;
     return float(v.x & 0xffffu) / 65536.;
 }
+// Stochastic rounding to half floats: plain rounding loses matter, or makes it. at: another number each time.
+vec4 grain(vec4 x, uvec3 at) { vec4 e = exp2(floor(log2(max(abs(x), vec4(6.2e-5)))) - 10.); return floor(x / e + rnd(at)) * e; }
+// More of it comes to texel t: what is there and what comes are hardly ever the same twice.
+vec4 grown(vec4 was, vec4 more, ivec3 t) { return grain(was + more, uvec3(t) + floatBitsToUint(vec3(was.x + more.x + more.y, was.y + more.z + more.w, was.z + was.w))); }
