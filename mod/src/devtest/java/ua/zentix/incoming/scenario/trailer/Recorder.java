@@ -170,7 +170,7 @@ final class Recorder implements SoundEventListener {
 
     /** Mod path filter (air, obstacles): [volume, high share]; without filter - [1, 1]. */
     private static String lowpass(SoundInstance s) {
-        if (s instanceof ua.zentix.incoming.client.sound.SoundFilters.Muffled m) {
+        if (s instanceof ua.zentix.scene.sound.SoundFilters.Muffled m) {
             return String.format(Locale.ROOT, "[%.3f,%.3f]", m.lowpassGain(), m.lowpassHighs());
         }
         return "[1,1]";

@@ -1,4 +1,4 @@
-package ua.zentix.incoming.client.sound;
+package ua.zentix.scene.sound;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -19,17 +19,14 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.event.sound.PlaySoundSourceEvent;
 import net.neoforged.neoforge.client.event.sound.PlayStreamingSourceEvent;
-import net.neoforged.neoforge.client.event.sound.SoundEngineLoadEvent;
 import org.lwjgl.openal.AL10;
 import org.lwjgl.openal.ALC10;
 import org.lwjgl.openal.EXTEfx;
 import org.jetbrains.annotations.Nullable;
-import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.IncomingConfig;
-import ua.zentix.incoming.client.nuclear.Deafness;
-import ua.zentix.incoming.client.nuclear.NukePall;
-import ua.zentix.incoming.client.fx.ClientAir;
-import ua.zentix.incoming.sound.Air;
+import ua.zentix.base.api.sound.Air;
+
+import com.mojang.logging.LogUtils;
+import org.slf4j.Logger;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -38,8 +35,8 @@ import java.util.WeakHashMap;
 
 /**
  * OpenAL EFX low-pass for our sounds: air along the path “absorbs” highs (farther means more muffled), a hill or
- * house between source and ear muffles further, and after a nearby shock wave everything is muffled (deafness);
- * distant sounds are more muffled in the dust pall after a nuclear wave ({@link NukePall#muffle}).
+ * house between source and ear muffles further, and after a nearby shock wave everything is muffled (deafness, {@link Hearing}: also what a mod
+ * puts round the ear, like thick dust).
  * <p>
  * Filtered sound implements {@link Muffled}: one-shots get a filter at start ({@link PlaySoundSourceEvent}),
  * projectile engine each tick ({@link #update}). All OpenAL access runs on sound thread with current context;
@@ -47,9 +44,9 @@ import java.util.WeakHashMap;
  * Our sound paths remain ours with Sound Physics Remastered: each sound plays 3 blocks from ear toward source
  * (or at its retarded audible position); our model computes path volume and highs, whereas it would see only
  * these 3 blocks — distant impact would sound near. So our direct filter replaces its filter ({@link #direct});
- * modpack and player need a 0 entry for every {@code incoming:} sound in its {@code sound_rates.properties}
+ * modpack and player need a 0 entry for every sound of ours in its {@code sound_rates.properties}
  * (README), preventing its reflections over our echoes. Our filter overwrites its new playing-sound evaluations
- * ({@code update_moving_sounds}) every tick ({@link #OWN}). Other sounds use its path: our deafness/pall filter
+ * ({@code update_moving_sounds}) every tick ({@link #OWN}). Other sounds use its path: our hearing's filter
  * multiplies its filter ({@link Spr}); OpenAL source has one direct filter, and ours would otherwise remove
  * barriers from every sound for the pall's minutes.
  */
@@ -61,8 +58,8 @@ public final class SoundFilters {
     private static volatile int filter;
     private static Boolean soundPhysics;
     /**
-     * Sound Physics Remastered filter at the start of others' loops (water, beacon, mod loops): during deafness
-     * and pall we set their filter each tick ({@link #loops}), taking its share from here. Sound thread only;
+     * Sound Physics Remastered filter at the start of others' loops (water, beacon, mod loops): while hearing is
+     * hurt we set their filter each tick ({@link #loops}), taking its share from here. Sound thread only;
      * weak keys — forget sound, entry goes away.
      */
     private static final Map<SoundInstance, float[]> SPR_AT_START = new WeakHashMap<>();
@@ -89,7 +86,72 @@ public final class SoundFilters {
      */
     private static boolean restoreAll;
 
+    private static final Logger LOG = LogUtils.getLogger();
+
+    /** What lies between any sound and the player's mind: hurt ears, dust round the head. Read on the sound thread too. */
+    public interface Hearing {
+        /** Whether air and walls on the way muffle (a player's setting). */
+        default boolean path() {
+            return true;
+        }
+
+        /** Volume and highs left of {@code sound}, 0..1; 1: heard as it is. */
+        float gain(SoundInstance sound);
+
+        float highs(SoundInstance sound);
+
+        /** {@code sound} is the wave's own: heard by the ear as it was before the wave. */
+        default void before(SoundInstance sound) {}
+    }
+
+    private static final Hearing WHOLE = new Hearing() {
+        @Override
+        public float gain(SoundInstance sound) {
+            return 1;
+        }
+
+        @Override
+        public float highs(SoundInstance sound) {
+            return 1;
+        }
+    };
+    /** The scene's own, and that of a mod that knows more, whichever comes first. */
+    private static volatile Hearing simple = WHOLE;
+    private static volatile @Nullable Hearing law;
+
+    /** A mod with its own law of hearing. At setup. */
+    public static void hearing(Hearing law) {
+        SoundFilters.law = law;
+    }
+
+    public static void simple(Hearing own) {
+        simple = own;
+    }
+
+    private static Hearing hearing() {
+        Hearing l = law;
+        return l == null ? simple : l;
+    }
+
+    static void before(SoundInstance sound) {
+        hearing().before(sound);
+    }
+
     private SoundFilters() {}
+
+    private static long wetAt = Long.MIN_VALUE;
+    private static double wet;
+
+    /** Of the air near the ground, once a tick. */
+    private static double humidity() {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null) return Air.HUMIDITY;
+        if (level.getGameTime() != wetAt) {
+            wetAt = level.getGameTime();
+            wet = ua.zentix.base.api.Air.of(level).surfaceHumidity();
+        }
+        return wet;
+    }
 
     /** Sound needing a filter: overall gain and high fraction (0..1). */
     public interface Muffled {
@@ -99,8 +161,8 @@ public final class SoundFilters {
     }
 
     /** Air and barriers on our sound paths enabled (setting); Sound Physics does not override them — path is ours. */
-    static boolean pathEffects() {
-        return IncomingConfig.CLIENT.soundMuffling.get();
+    public static boolean pathEffects() {
+        return hearing().path();
     }
 
     /** Whether Sound Physics Remastered is installed. */
@@ -111,11 +173,11 @@ public final class SoundFilters {
 
     /**
      * High fraction surviving d blocks of air: 5 kHz attenuation at world's surface-air humidity
-     * ({@link ClientAir}: clear — 33 dB/km, rain — 27).
+     * ({@link ua.zentix.base.api.Air#surfaceHumidity}: clear — 33 dB/km, rain — 27).
      */
-    static float air(double d) {
+    public static float air(double d) {
         if (!pathEffects()) return 1;
-        return (float) Math.pow(10, -Air.alphaAt(HIGHS_HZ, ClientAir.now().surfaceHumidity()) * d / 20);
+        return (float) Math.pow(10, -Air.alphaAt(HIGHS_HZ, humidity()) * d / 20);
     }
 
     /**
@@ -124,7 +186,7 @@ public final class SoundFilters {
      * low-flying projectile would alternately block and open it, making distant engine volume flutter. Client
      * world: unloaded chunks are empty, nothing is loaded.
      */
-    static float open(Vec3 from, Vec3 to) {
+    public static float open(Vec3 from, Vec3 to) {
         Minecraft mc = Minecraft.getInstance();
         Player player = mc.player;
         ClientLevel level = mc.level;
@@ -134,7 +196,7 @@ public final class SoundFilters {
     }
 
     /** Sound path from ear: barriers and air (client world and setting; substituted in checks). */
-    interface Path {
+    public interface Path {
         /** Open-path fraction from {@code from} to {@code to} ({@link SoundFilters#open}). */
         float open(Vec3 from, Vec3 to);
 
@@ -143,7 +205,7 @@ public final class SoundFilters {
     }
 
     /** Path in client world. */
-    static final Path WORLD = new Path() {
+    public static final Path WORLD = new Path() {
         @Override
         public float open(Vec3 from, Vec3 to) {
             return SoundFilters.open(from, to);
@@ -156,7 +218,7 @@ public final class SoundFilters {
     };
 
     /** Whether chunk column is loaded on client. */
-    interface Loaded {
+    public interface Loaded {
         boolean at(int cx, int cz);
     }
 
@@ -166,7 +228,7 @@ public final class SoundFilters {
      * unloaded chunk returns air, blocking nothing; tracing to the target would give the same result with an
      * order of magnitude more steps (fire at 1.9 km: ~1900 steps, only first hundreds loaded).
      */
-    static double reach(Vec3 from, Vec3 to, Loaded loaded) {
+    public static double reach(Vec3 from, Vec3 to, Loaded loaded) {
         double dx = to.x - from.x, dz = to.z - from.z;
         int cx = Mth.floor(from.x / 16), cz = Mth.floor(from.z / 16);
         int sx = dx > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1;
@@ -190,7 +252,7 @@ public final class SoundFilters {
     }
 
     /**
-     * {@link #openToward} rays: length (shorter than nearest echo reflections, {@code TerrainEcho.NEAR}: responding
+     * {@link #openToward} rays: length (shorter than the nearest echo reflections: responding
      * slope is not a barrier) and inclinations (along, above, steeply upward), rad.
      */
     private static final double TOWARD_REACH = 12;
@@ -199,16 +261,16 @@ public final class SoundFilters {
     /**
      * Whether ear is open toward {@code azimuth} for a distant source there (slope echoes): fraction of three
      * {@link #TOWARD_REACH}-block rays — along, above and steeply upward — not hitting solid (house: walls and roof;
-     * window: open). For our own sources ({@link OwnSources}): Sound Physics leaves them alone, so also needed
+     * window: open). For sources played past the engine: Sound Physics leaves them alone, so also needed
      * with it; disabled in settings — 1.
      */
-    static float openToward(Vec3 ear, double azimuth) {
-        return IncomingConfig.CLIENT.soundMuffling.get() ? openRays(ear, azimuth) : 1;
+    public static float openToward(Vec3 ear, double azimuth) {
+        return pathEffects() ? openRays(ear, azimuth) : 1;
     }
 
     /**
      * Fraction of {@link #openToward} rays toward {@code azimuth} not hitting solid, independent of sound setting
-     * (wall wind shadow for nuclear wave). No world or player — 1.
+     * (the lee of a wall in a wave's wind). No world or player — 1.
      */
     public static float openRays(Vec3 ear, double azimuth) {
         Minecraft mc = Minecraft.getInstance();
@@ -225,13 +287,13 @@ public final class SoundFilters {
 
     /** Ray through solid blocks, passing foliage. */
     private static final class ThroughLeaves extends ClipContext {
-        ThroughLeaves(Vec3 from, Vec3 to, Player player) {
+        public ThroughLeaves(Vec3 from, Vec3 to, Player player) {
             super(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player);
         }
 
         /**
          * Air first, the leaves tag only for a solid shape: a ray crosses mostly air, and the tag lookup on every block
-         * was 40 % of the sound rays' time during a nuclear front.
+         * was 40 % of the sound rays' time during a great blast's front.
          */
         @Override
         public VoxelShape getBlockShape(BlockState state, BlockGetter level, BlockPos pos) {
@@ -242,20 +304,18 @@ public final class SoundFilters {
     }
 
     /** Gain and highs behind barrier: blocked path 4 dB quieter and muffled (diffraction around it). */
-    static float blockedGain(float open) {
+    public static float blockedGain(float open) {
         return 1 - 0.37f * (1 - open);
     }
 
-    static float blockedHighs(float open) {
+    public static float blockedHighs(float open) {
         return 1 - 0.8f * (1 - open);
     }
 
     // ---------------------------------------------------------------- sound thread
 
-    public static void onEngineLoad(SoundEngineLoadEvent e) {
+    public static void engineLoaded() {
         filter = 0;
-        OwnSources.engineLoaded();
-        BlastSounds.engineLoaded();
     }
 
     public static void onSound(PlaySoundSourceEvent e) {
@@ -274,9 +334,8 @@ public final class SoundFilters {
             gain = m.lowpassGain();
             highs = m.lowpassHighs();
         }
-        float m = NukePall.muffle(sound);
-        gain *= Deafness.gain(sound) * (1 - 0.3f * m);
-        highs *= Math.max(0.01f, Deafness.highs(sound) * (1 - 0.75f * m));
+        gain *= hearing().gain(sound);
+        highs *= Math.max(0.01f, hearing().highs(sound));
         boolean ours = gain < 0.999f || highs < 0.999f;
         // Sound Physics Remastered just set this sound's filter (at start of Channel.play, event immediately
         // afterward in the same sound-thread task)
@@ -305,9 +364,9 @@ public final class SoundFilters {
      * our filter instead of Sound Physics: path is ours, its filter saw only 3 blocks to ear, and ear barrier
      * would count twice; with Sound Physics ({@code soundPhysics}) set ours even without muffling to remove its
      * filter (including when it cannot be read). Others use ours over theirs ({@code spr}, null — absent or
-     * unreadable): deafness and pall are ours, path is theirs.
+     * unreadable): hearing is ours, path is theirs.
      */
-    static float @Nullable [] direct(boolean own, float gain, float highs, boolean soundPhysics, float @Nullable [] spr) {
+    public static float @Nullable [] direct(boolean own, float gain, float highs, boolean soundPhysics, float @Nullable [] spr) {
         boolean ours = gain < 0.999f || highs < 0.999f;
         if (own) return ours || soundPhysics ? new float[]{gain, highs} : null;
         if (!ours) return null;
@@ -315,11 +374,10 @@ public final class SoundFilters {
     }
 
     /** Each tick for playing sound: new filter parameters (engine flies away, hides behind hill). */
-    static void update(SoundInstance sound, float gain, float highs) {
+    public static void update(SoundInstance sound, float gain, float highs) {
         ChannelAccess.ChannelHandle handle = Minecraft.getInstance().getSoundManager().soundEngine.instanceToChannel.get(sound);
         if (handle == null) return;
-        float m = NukePall.muffle(sound);
-        float g = gain * Deafness.gain(sound) * (1 - 0.3f * m), h = highs * Math.max(0.01f, Deafness.highs(sound) * (1 - 0.75f * m));
+        float g = gain * hearing().gain(sound), h = highs * Math.max(0.01f, hearing().highs(sound));
         // sound is ours ({@link Muffled}): path ours, Sound Physics start filter omitted ({@link #direct});
         // {@link #loops} overwrites its new evaluations after this tick
         handle.execute(channel -> {
@@ -330,7 +388,7 @@ public final class SoundFilters {
 
     /**
      * Client tick (after sound tick queues Sound Physics re-evaluations on sound thread): restore our filters
-     * on our sounds while it is present ({@link #OWN}), and deafness/pall filters on others' loops. Source filter
+     * on our sounds while it is present ({@link #OWN}), and hearing's filter on others' loops. Source filter
      * lasts until sound ends, loop lasts until removed: one started before wave would sound clear through hours
      * of deafness; one started in deafness would stay muffled afterward. Set while not 1, and once when 1 again
      * (restore Sound Physics start filter); while present, overwrites Sound Physics loop re-evaluations
@@ -353,8 +411,7 @@ public final class SoundFilters {
                 continue;
             }
             if (!sound.isLooping()) continue;
-            float m = NukePall.muffle(sound);
-            float g = Deafness.gain(sound) * (1 - 0.3f * m), h = Math.max(0.01f, Deafness.highs(sound) * (1 - 0.75f * m));
+            float g = hearing().gain(sound), h = Math.max(0.01f, hearing().highs(sound));
             boolean on = g < 0.999f || h < 0.999f;
             float[] was = LOOPS.get(sound);
             if (!on && was == null && !all) continue;
@@ -392,7 +449,7 @@ public final class SoundFilters {
 
         /** Gain and high fraction it just set on sound; null — absent, disabled or unreadable. */
         @Nullable
-        static float[] now() {
+        public static float[] now() {
             if (!soundPhysics() || !find()) return null;
             try {
                 if (!Boolean.TRUE.equals(get.invoke(enabled))) return null;
@@ -426,7 +483,7 @@ public final class SoundFilters {
         private static void fail(Throwable ex) {
             if (!logged) {
                 logged = true;
-                Incoming.LOG.warn("Sound Physics Remastered filter not readable, deafness and nuclear dust muffling replace it: {}", ex.toString());
+                LOG.warn("Sound Physics Remastered filter not readable, hurt hearing replaces it: {}", ex.toString());
             }
             direct = null;
             tried = true;
@@ -450,7 +507,7 @@ public final class SoundFilters {
             if (AL10.alGetError() != AL10.AL_NO_ERROR) return -1;
             return f;
         } catch (RuntimeException | LinkageError ex) {
-            Incoming.LOG.warn("OpenAL EFX unavailable — no distance muffling or deafness for sounds: {}", ex.toString());
+            LOG.warn("OpenAL EFX unavailable — no distance muffling or deafness for sounds: {}", ex.toString());
             return -1;
         }
     }

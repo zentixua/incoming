@@ -5,10 +5,12 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.scene.sound.Ear;
+import ua.zentix.scene.sound.Loudness;
 import ua.zentix.incoming.sound.Noise;
-import ua.zentix.incoming.sound.Propagation;
+import ua.zentix.base.api.sound.Propagation;
 import ua.zentix.incoming.sound.Spectra;
-import ua.zentix.incoming.sound.Spectrum;
+import ua.zentix.base.api.sound.Spectrum;
 import ua.zentix.incoming.strike.Hearing;
 import ua.zentix.incoming.util.SoundWeather;
 
@@ -29,11 +31,11 @@ import java.util.List;
 public final class Sources {
     /**
      * Source: A-weighted sound power level, dBA; recording spectrum and loudness, LUFS; game loudness law
-     * ({@link Loudness.Law#STRIKE}; the nuclear strike's sounds keep {@link Loudness.Law#NUCLEAR}).
+     * ({@link Loudness.Law#QUARTER}; the nuclear strike's sounds keep {@link Loudness.Law#HALF}).
      */
     public record Source(double lwA, Spectrum spectrum, double fileLufs, Loudness.Law law) {
         Source(double lwA, Spectrum spectrum, double fileLufs) {
-            this(lwA, spectrum, fileLufs, Loudness.Law.STRIKE);
+            this(lwA, spectrum, fileLufs, Loudness.Law.QUARTER);
         }
 
         /** Same source at different power (source law computes it from its own numbers). */
@@ -50,7 +52,7 @@ public final class Sources {
      */
     public static final Source SIREN = new Source(153, Spectra.SIREN, Spectra.SIREN_LUFS);
     /** Nuclear alarm siren — same outdoor siren ({@link #SIREN}), own recording. */
-    public static final Source NUKE_ALARM = new Source(153, Spectra.NUKE_ALARM, Spectra.NUKE_ALARM_LUFS, Loudness.Law.NUCLEAR);
+    public static final Source NUKE_ALARM = new Source(153, Spectra.NUKE_ALARM, Spectra.NUKE_ALARM_LUFS, Loudness.Law.HALF);
     /**
      * Substation arc short circuit: (est.) ~140 dBA (~120 dBA at 10 m; no public sound measurements found for
      * distribution-substation arc faults — order of nearby thunder, whose recording was used to build it).
@@ -69,14 +71,14 @@ public final class Sources {
     public static final Source GRID_POWER_DOWN = new Source(100, Spectra.GRID_POWER_DOWN, Spectra.GRID_POWER_DOWN_LUFS);
     public static final Source GRID_POWER_UP = new Source(100, Spectra.GRID_POWER_UP, Spectra.GRID_POWER_UP_LUFS);
     /** House collapse in nuclear ruins: (est.) ~125 dBA (building demolition ~100–110 dBA at 100 m around it). */
-    public static final Source NUKE_COLLAPSE = new Source(125, Spectra.NUKE_COLLAPSE, Spectra.NUKE_COLLAPSE_LUFS, Loudness.Law.NUCLEAR);
+    public static final Source NUKE_COLLAPSE = new Source(125, Spectra.NUKE_COLLAPSE, Spectra.NUKE_COLLAPSE_LUFS, Loudness.Law.HALF);
     /** Debris fall in ruins: (est.) ~110 dBA. */
-    public static final Source RUIN_DEBRIS = new Source(110, Spectra.DEBRIS_FALL, Spectra.DEBRIS_FALL_LUFS, Loudness.Law.NUCLEAR);
+    public static final Source RUIN_DEBRIS = new Source(110, Spectra.DEBRIS_FALL, Spectra.DEBRIS_FALL_LUFS, Loudness.Law.HALF);
     /**
      * ICBM launch — recording of pad launch; power from first-stage solid motor law in spec
      * ({@link Noise.Rocket#power}, {@code WeaponSpec.ICBM_NOISE}); only recording here.
      */
-    public static final Source NUKE_LAUNCH = new Source(Double.NaN, Spectra.NUKE_LAUNCH, Spectra.NUKE_LAUNCH_LUFS, Loudness.Law.NUCLEAR);
+    public static final Source NUKE_LAUNCH = new Source(Double.NaN, Spectra.NUKE_LAUNCH, Spectra.NUKE_LAUNCH_LUFS, Loudness.Law.HALF);
 
     /**
      * Burning-city flame noise: 10⁻⁶ of heat release becomes sound (est.; no measured fire-storm sound level). It lies
@@ -110,9 +112,9 @@ public final class Sources {
      * Glass blown out by nuclear wave near listener: recording of windows blown out along a street, power from
      * shard energy ({@link Clatter#watts}). Nuclear ceiling ({@link Loudness#ENGINE_LUFS}).
      */
-    public static final Source RUIN_GLASS = new Source(Double.NaN, Spectra.NUKE_GLASS, Spectra.NUKE_GLASS_LUFS, Loudness.Law.NUCLEAR);
+    public static final Source RUIN_GLASS = new Source(Double.NaN, Spectra.NUKE_GLASS, Spectra.NUKE_GLASS_LUFS, Loudness.Law.HALF);
     /** Debris torn off by nuclear wave near listener: fall recording, power from debris energy ({@link Clatter#watts}). */
-    public static final Source RUIN_CLATTER = new Source(Double.NaN, Spectra.DEBRIS_FALL, Spectra.DEBRIS_FALL_LUFS, Loudness.Law.NUCLEAR);
+    public static final Source RUIN_CLATTER = new Source(Double.NaN, Spectra.DEBRIS_FALL, Spectra.DEBRIS_FALL_LUFS, Loudness.Law.HALF);
     /**
      * Conventional strike destruction near the listener through the nuclear mechanism ({@link Clatter}, {@link StrikeClatter}),
      * power from the clatter law: glass a charge's wave broke (the windows recording), material a collapse dropped (the
@@ -126,7 +128,7 @@ public final class Sources {
      * Burning-city roar: large-fire recording, power from burning heat ({@link #FLAME_EFFICIENCY}: model storm and fire in
      * local chunks, {@code NukeAfter}).
      */
-    public static final Source NUKE_FIRE = new Source(Double.NaN, Spectra.NUKE_FIRE, Spectra.NUKE_FIRE_LUFS, Loudness.Law.NUCLEAR);
+    public static final Source NUKE_FIRE = new Source(Double.NaN, Spectra.NUKE_FIRE, Spectra.NUKE_FIRE_LUFS, Loudness.Law.HALF);
 
     /** Sound still travelling to ear: event, position, pitch, source, ticks in transit, who plays it. */
     private record Pending(SoundEvent event, Vec3 at, float pitch, Source source, ClientLevel level, long born, @Nullable Player player) {}

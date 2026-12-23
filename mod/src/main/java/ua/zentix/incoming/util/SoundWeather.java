@@ -2,7 +2,7 @@ package ua.zentix.incoming.util;
 
 import net.minecraft.world.level.Level;
 import ua.zentix.base.api.Air;
-import ua.zentix.incoming.sound.Propagation;
+import ua.zentix.base.api.sound.Propagation;
 
 /** Sound weather from the same world air as flight and smoke; skyless dimensions have no shadow zone. */
 public final class SoundWeather {

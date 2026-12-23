@@ -19,7 +19,7 @@ import ua.zentix.incoming.client.far.FarView;
 import ua.zentix.incoming.client.far.Sight;
 import ua.zentix.incoming.client.far.Sightline;
 import ua.zentix.incoming.client.fx.layer.PallPass;
-import ua.zentix.incoming.client.sound.SoundFilters;
+import ua.zentix.scene.sound.SoundFilters;
 import ua.zentix.incoming.nuclear.Detonation;
 
 import java.util.ArrayList;

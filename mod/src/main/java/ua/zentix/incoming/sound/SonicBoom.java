@@ -1,5 +1,7 @@
 package ua.zentix.incoming.sound;
 
+import ua.zentix.base.api.sound.Air;
+
 /**
  * Supersonic body N-wave at the ear — simplified Carlson method (H. W. Carlson, “Simplified sonic-boom prediction”,
  * NASA TP-1122, 1978, eqs. 1 and 2), without Minecraft:

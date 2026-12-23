@@ -1,13 +1,13 @@
-package ua.zentix.incoming.client.sound;
+package ua.zentix.scene.sound;
 
-import ua.zentix.incoming.sound.Propagation;
+import ua.zentix.base.api.sound.Propagation;
 
 /**
- * Game volume from sound level at the ear — one reference for all mod engine sounds and source-law world sounds.
+ * Game volume from sound level at the ear: one reference for engines and for world sounds with a law of their source.
  * <ul>
- * <li>A level becomes game gain by a law ({@link Law}): strike sounds by {@link Law#STRIKE}, a quarter of the
- * decibels between the ambience the player hears and the ceiling; the nuclear strike's sounds by its own
- * {@link Law#NUCLEAR}. presentation: a mapping to speakers, not a propagation law; not physical.</li>
+ * <li>A level becomes game gain by a law ({@link Law}): as a rule {@link Law#QUARTER}, a quarter of the
+ * decibels between the ambience the player hears and the ceiling; a source whose sounds were built for it by
+ * {@link Law#HALF}. presentation: a mapping to speakers, not a propagation law; not physical.</li>
  * <li>Several sources summed into one voice or loop (crater fires in quarters, all engine layers) sum their real
  * power at the ear first and map once ({@link PowerMix}), as blasts do ({@code Mix}): mapped one by one, N equal
  * sources would play 10·lg N dB louder instead of the law's fraction of it.</li>
@@ -35,38 +35,28 @@ public final class Loudness {
      * Engine-loop and launch one-shot file loudness, LUFS ({@code MOTOR_LUFS} in {@code tools/build_sounds.py},
      * {@code SoundAssetsTest} measures actual files): at the ceiling so game volume does not hit file limit before it.
      */
-    static final double MOTOR_LUFS = CEILING_LUFS;
-    /**
-     * MLRS launch rail exit file loudness, LUFS ({@code ROCKET_LAUNCH_LUFS} in build; presentation): a short impact
-     * cannot reach ceiling without compression — 2 dB lower, hits file limit from
-     * {@code CEILING_LEVEL − 2/SLOPE} ≈ 129 dBA at ear, within ~21 m of the launcher. Booster separation bang and catapult are at
-     * {@link #ENGINE_LUFS}: neither exceeds {@link #REF} where a player can stand: the catapult at one metre, the
-     * separation (in flight, tens of metres out) at two ({@code LoudnessTest}).
-     */
-    static final double ROCKET_LAUNCH_LUFS = MOTOR_LUFS - 2;
+    public static final double MOTOR_LUFS = CEILING_LUFS;
 
     /**
      * The ambience the player hears by day and by night, LUFS (maximum momentary, file level): measured in the friends
      * pack (AmbientSounds 6.3.11, its default regions, plains, scenario WAV 10.12) at −47 and −38.6 LUFS integrated,
      * +4 dB to file level (mono plays into stereo ~4 dB below file loudness, {@code client-sound.md}).
      */
-    static final double AMBIENCE_DAY_LUFS = -43, AMBIENCE_NIGHT_LUFS = -35;
+    public static final double AMBIENCE_DAY_LUFS = -43, AMBIENCE_NIGHT_LUFS = -35;
     /**
-     * Where the quiet-night background ({@link Propagation#NIGHT}) plays under {@link Law#STRIKE}, LUFS: between the
+     * Where the quiet-night background ({@link Propagation#NIGHT}) plays under {@link Law#QUARTER}, LUFS: between the
      * day and night ambience the player hears. presentation.
      */
-    static final double BACKGROUND_LUFS = (AMBIENCE_DAY_LUFS + AMBIENCE_NIGHT_LUFS) / 2;
+    public static final double BACKGROUND_LUFS = (AMBIENCE_DAY_LUFS + AMBIENCE_NIGHT_LUFS) / 2;
     /**
-     * A-level at the ear that plays at the ceiling {@link #CEILING_LUFS} under {@link Law#STRIKE}, dBA (presentation:
-     * an engine as loud as a near blast at 1 psi). Missile and SAM ignition and booster roar near the launcher stay
-     * below it.
+     * A-level at the ear that plays at the ceiling {@link #CEILING_LUFS} under {@link Law#QUARTER}, dBA (presentation:
+     * an engine as loud as a near blast at 1 psi).
      */
-    static final double CEILING_LEVEL = 137;
+    public static final double CEILING_LEVEL = 137;
     /**
-     * Drop of the quiet-night background under {@link #ENGINE_LUFS} in the nuclear strike's law ({@link Law#NUCLEAR}),
-     * dB: 20·lg 200, the level its sounds were built and accepted at.
+     * Drop of the quiet-night background under {@link #ENGINE_LUFS} in {@link Law#HALF}, dB: 20·lg 200.
      */
-    static final double NUCLEAR_DROP = 20 * Math.log10(200);
+    public static final double HALF_DROP = 20 * Math.log10(200);
 
     /**
      * How a level at the ear becomes game gain: a fraction ({@link #slope}) of its decibels, {@link #ENGINE_LUFS} at
@@ -75,27 +65,25 @@ public final class Loudness {
      */
     public enum Law {
         /**
-         * Every strike sound: a quarter of the decibels between the background anchor ({@link #BACKGROUND_LUFS} at
+         * The usual law: a quarter of the decibels between the background anchor ({@link #BACKGROUND_LUFS} at
          * {@link Propagation#NIGHT}) and the ceiling anchor ({@link #CEILING_LUFS} at {@link #CEILING_LEVEL}). Outside
          * spans ~100 dB from quiet night to launch roar, a game ~25 dB from its ambience to its loudest sound (vanilla
-         * TNT nearby); a steeper law left a Shahed-136 or a cruise missile passing 80 m away under a creeper's fuse at
-         * 3 m and AmbientSounds' crickets ({@code LoudnessTest.passingEnginesPlayOverTheAmbience}).
+         * TNT nearby); a steeper law left an engine passing 80 m away under a creeper's fuse at 3 m and AmbientSounds'
+         * crickets ({@code LoudnessTest.passingEnginesPlayOverTheAmbience}).
          */
-        STRIKE((CEILING_LUFS - BACKGROUND_LUFS) / (CEILING_LEVEL - Propagation.NIGHT), CEILING_LEVEL, CEILING_LUFS),
+        QUARTER((CEILING_LUFS - BACKGROUND_LUFS) / (CEILING_LEVEL - Propagation.NIGHT), CEILING_LEVEL, CEILING_LUFS),
         /**
-         * The nuclear strike's world sounds and the ICBM (sirens, launch, ruins, fire storm): half the decibels, the
-         * background {@link #NUCLEAR_DROP} under {@link #ENGINE_LUFS}, ceiling {@link #ENGINE_LUFS}. Their sound is
-         * fixed by design ({@code docs/DESIGN-nuke.md}): they keep the law they were accepted with
-         * ({@code LoudnessTest.nuclearLawKeepsItsNumbers}).
+         * Half the decibels, for sounds built and accepted with it: the
+         * background {@link #HALF_DROP} under {@link #ENGINE_LUFS}, ceiling {@link #ENGINE_LUFS}.
          */
-        NUCLEAR(0.5, Propagation.NIGHT + NUCLEAR_DROP / 0.5, ENGINE_LUFS);
+        HALF(0.5, Propagation.NIGHT + HALF_DROP / 0.5, ENGINE_LUFS);
 
         /** Fraction of the level's decibels heard in game. */
-        final double slope;
+        public final double slope;
         /** A-level at the ear that plays at {@link #ENGINE_LUFS}, dBA. */
-        final double ref;
+        public final double ref;
         /** Ceiling, LUFS, and the same as gain relative to {@link #ENGINE_LUFS}. */
-        final double ceilingLufs, top;
+        public final double ceilingLufs, top;
 
         /** Slope {@code slope}; {@code ceilingLevel} dBA plays at {@code ceilingLufs}. */
         Law(double slope, double ceilingLevel, double ceilingLufs) {
@@ -123,8 +111,8 @@ public final class Loudness {
         }
     }
 
-    /** {@link Law#STRIKE}'s slope, reference and ceiling gain (checks and derived file levels). */
-    static final double SLOPE = Law.STRIKE.slope, REF = Law.STRIKE.ref, TOP = Law.STRIKE.top;
+    /** {@link Law#QUARTER}'s slope, reference and ceiling gain (checks and derived file levels). */
+    public static final double SLOPE = Law.QUARTER.slope, REF = Law.QUARTER.ref, TOP = Law.QUARTER.top;
 
     private Loudness() {}
 
@@ -132,13 +120,13 @@ public final class Loudness {
      * Gain multiplier bringing a {@code lufs} file to {@link #ENGINE_LUFS}: ear level sets game volume, not how
      * loudly the file was built.
      */
-    static double fileGain(double lufs) {
+    public static double fileGain(double lufs) {
         return Math.pow(10, (ENGINE_LUFS - lufs) / 20);
     }
 
-    /** {@link Law#STRIKE} gain ({@link Law#gain}). */
-    static double gain(double level, double margin) {
-        return Law.STRIKE.gain(level, margin);
+    /** {@link Law#QUARTER} gain ({@link Law#gain}). */
+    public static double gain(double level, double margin) {
+        return Law.QUARTER.gain(level, margin);
     }
 
     /**
@@ -146,17 +134,17 @@ public final class Loudness {
      * {@code margin} above it; 0 — inaudible. A factor on game gain after the mapping, so several sources summed into
      * one voice weigh it by their power ({@link PowerMix}).
      */
-    static double fade(double margin) {
+    public static double fade(double margin) {
         return margin > 0 ? Propagation.smoothstep(0, Propagation.FADE, margin) : 0;
     }
 
     /** Minecraft volume (0..1) for gain {@code gain} ({@link #gain}) with a {@code fileLufs} file. */
-    static float volume(double gain, double fileLufs) {
+    public static float volume(double gain, double fileLufs) {
         return (float) Math.min(1, gain * fileGain(fileLufs));
     }
 
     /** Minecraft volume for {@code gain} with an engine or launch file ({@link #MOTOR_LUFS}). */
-    static float motor(double gain) {
+    public static float motor(double gain) {
         return volume(gain, MOTOR_LUFS);
     }
 }

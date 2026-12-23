@@ -1,10 +1,8 @@
 package ua.zentix.incoming.client.sound;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
-import net.minecraft.client.sounds.ChannelAccess;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
@@ -12,10 +10,20 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
+import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.IncomingConfig;
+import ua.zentix.incoming.client.nuclear.Deafness;
+import ua.zentix.incoming.client.nuclear.NukePall;
+import ua.zentix.scene.sound.BlastVoices;
+import ua.zentix.scene.sound.Ear;
+import ua.zentix.scene.sound.Envelopes;
+import ua.zentix.scene.sound.Loudness;
+import ua.zentix.scene.sound.PowerMix;
+import ua.zentix.scene.sound.SoundFilters;
 import ua.zentix.incoming.client.ClientWeaponSpec;
 import ua.zentix.incoming.client.flight.FlightTrack;
 import ua.zentix.incoming.client.flight.FlightTracks;
-import ua.zentix.incoming.sound.Propagation;
+import ua.zentix.base.api.sound.Propagation;
 import ua.zentix.incoming.util.SoundWeather;
 
 import java.util.ArrayList;
@@ -26,7 +34,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.DoubleSupplier;
+import java.util.stream.Stream;
 
 /**
  * Client projectile sound. Each projectile has its own independent set of looping sounds (no shared slots or
@@ -40,6 +48,45 @@ import java.util.function.DoubleSupplier;
  * layers play (hold an OpenAL channel), at most {@link VoiceBudget#CAP} simultaneously.
  */
 public final class ClientSounds {
+    /** Nuke channels: four fire-roar loops, wind feeding the fire, tinnitus, two sirens. */
+    static final int NUKE = 4 + 1 + 1 + 2;
+    /** What the mod plays beside the shared mix ({@link Ear}). */
+    static final BlastVoices.Others OTHERS = new BlastVoices.Others(VoiceBudget.CAP + NUKE, OwnSources.MAX);
+
+    /** Our recordings, channels and law of hearing join the scene's ear. */
+    public static void init() {
+        Ear.others(OTHERS);
+        Envelopes.listen(Stream.of("blast.near", "blast.mid", "blast.far", "blast.sub", "bomb.impact", "bomb.deep", "bomb.vent", "bomb.cave", "bomb.quake",
+                "debris.fall").map(Incoming::id).toList());
+        SoundFilters.hearing(new SoundFilters.Hearing() {
+            @Override
+            public boolean path() {
+                return IncomingConfig.CLIENT.soundMuffling.get();
+            }
+
+            // distant sounds are duller still in the dust pall after a nuclear wave
+            @Override
+            public float gain(SoundInstance sound) {
+                return Deafness.gain(sound) * (1 - 0.3f * NukePall.muffle(sound));
+            }
+
+            @Override
+            public float highs(SoundInstance sound) {
+                return Deafness.highs(sound) * (1 - 0.75f * NukePall.muffle(sound));
+            }
+
+            @Override
+            public void before(SoundInstance sound) {
+                Deafness.before(sound);
+            }
+        });
+    }
+
+    public static void engineLoaded() {
+        OwnSources.engineLoaded();
+        BlastSounds.engineLoaded();
+    }
+
     private static final Map<UUID, Tracked> TRACKS = new HashMap<>();
     /** Engine mix bus of strike engine layers ({@link #mix}). */
     private static final PowerMix STRIKE_BUS = new PowerMix();
@@ -249,22 +296,22 @@ public final class ClientSounds {
     }
 
     /**
-     * Engine mix: every audible strike engine layer's real ear power sums and maps once ({@link Loudness.Law#STRIKE}),
+     * Engine mix: every audible strike engine layer's real ear power sums and maps once ({@link Loudness.Law#QUARTER}),
      * each layer playing its power share ({@link PowerMix}); one projectile alone plays as the law maps it. Mapped layer
      * by layer, a raid's 48 layers summed game powers: 10·lg N dB louder, though the law hears only its fraction of that
      * rise. Masked layers (factor 0) add nothing, as inaudible crater fires. The nuclear strike's ICBM maps alone, as its
-     * law was accepted ({@link Loudness.Law#NUCLEAR}). The channel budget then plays the loudest shares, and the bus's
+     * law was accepted ({@link Loudness.Law#HALF}). The channel budget then plays the loudest shares, and the bus's
      * power left without a channel goes to them ({@link #budget}), as rumble keeps the power of blasts without a voice.
      */
     private static void mix(List<Voice> voices) {
         STRIKE_BUS.clear();
         for (Voice v : voices) {
             EngineSound.Tone t = v.tone;
-            v.weight = t != null && t.law() == Loudness.Law.STRIKE && t.factor() > 0 ? STRIKE_BUS.add(t.level(), t.factor()) : 0;
+            v.weight = t != null && t.law() == Loudness.Law.QUARTER && t.factor() > 0 ? STRIKE_BUS.add(t.level(), t.factor()) : 0;
         }
         for (Voice v : voices) {
             EngineSound.Tone t = v.tone;
-            v.mixed(t == null ? 0 : t.law() == Loudness.Law.STRIKE ? STRIKE_BUS.gain(Loudness.Law.STRIKE, v.weight) : t.gain());
+            v.mixed(t == null ? 0 : t.law() == Loudness.Law.QUARTER ? STRIKE_BUS.gain(Loudness.Law.QUARTER, v.weight) : t.gain());
         }
     }
 
@@ -406,7 +453,7 @@ public final class ClientSounds {
         Vec3 ear = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         float open = SoundFilters.pathEffects() ? SoundFilters.openToward(ear, Math.atan2(source.z - ear.z, source.x - ear.x)) : 1;
         return new Shot(event.getLocation(), SoundSource.MASTER, volume, pitch, RandomSource.create(seed), SoundInstance.Attenuation.NONE,
-                toward(ear, source), false, gain * SoundFilters.blockedGain(open), highs * SoundFilters.blockedHighs(open));
+                Ear.toward(ear, source), false, gain * SoundFilters.blockedGain(open), highs * SoundFilters.blockedHighs(open));
     }
 
     /**
@@ -415,26 +462,6 @@ public final class ClientSounds {
      */
     public static SoundInstance shot(SoundEvent event, Vec3 source, float volume, float pitch, long seed) {
         return shot(event, source, volume, pitch, SoundSource.AMBIENT, RandomSource.create(seed));
-    }
-
-    /**
-     * Blast one-shot in the blast mix ({@link Mix}), not yet handed to the engine ({@link #start}): like
-     * {@link #shot(SoundEvent, Vec3, float, float, long)}, but volume is {@code volume} × its blast's factor in
-     * {@code mix}, recomputed each tick (sound ticks). {@link BlastSounds} hands it to the engine if it has a voice
-     * ({@link BlastVoices}).
-     */
-    static MixedShot blastShot(SoundEvent event, Vec3 source, float volume, float pitch, long seed, DoubleSupplier mix, int life) {
-        Vec3 ear = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        float open = SoundFilters.open(ear, source.add(0, 1.5, 0));
-        float highs = farAir(ear.distanceTo(source)) * SoundFilters.blockedHighs(open);
-        return new MixedShot(event, SoundSource.AMBIENT, volume, pitch, RandomSource.create(seed), toward(ear, source), SoundFilters.blockedGain(open), highs, mix,
-                life);
-    }
-
-    /** Like {@link #blastShot}, but caller supplies path filter ({@link Outdoor}: intervening hill, ground, weather, air). */
-    static MixedShot blastAtEar(SoundEvent event, Vec3 source, float volume, float pitch, long seed, float gain, float highs, DoubleSupplier mix, int life) {
-        Vec3 ear = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        return new MixedShot(event, SoundSource.AMBIENT, volume, pitch, RandomSource.create(seed), toward(ear, source), gain, highs, mix, life);
     }
 
     /** Hand sound to the engine. */
@@ -463,8 +490,8 @@ public final class ClientSounds {
     private static SoundInstance shot(SoundEvent event, Vec3 source, float volume, float pitch, SoundSource category, RandomSource random) {
         Vec3 ear = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         float open = SoundFilters.open(ear, source.add(0, 1.5, 0));
-        float highs = farAir(ear.distanceTo(source)) * SoundFilters.blockedHighs(open);
-        return new Shot(event.getLocation(), category, volume, pitch, random, SoundInstance.Attenuation.NONE, toward(ear, source), false,
+        float highs = Ear.farAir(ear.distanceTo(source)) * SoundFilters.blockedHighs(open);
+        return new Shot(event.getLocation(), category, volume, pitch, random, SoundInstance.Attenuation.NONE, Ear.toward(ear, source), false,
                 SoundFilters.blockedGain(open), highs);
     }
 
@@ -475,117 +502,11 @@ public final class ClientSounds {
     public static void atEar(SoundEvent event, Vec3 source, float volume, float pitch, long seed, float gain, float highs) {
         Vec3 ear = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         play(new Shot(event.getLocation(), SoundSource.AMBIENT, volume, pitch, RandomSource.create(seed), SoundInstance.Attenuation.NONE,
-                toward(ear, source), false, gain, highs));
-    }
-
-    /** Rumble recording highs surviving air: distant recordings are already muffled — air adds at most −12 dB. */
-    static float farAir(double d) {
-        return Math.max(0.25f, SoundFilters.air(d));
-    }
-
-    /** Point 3 blocks from the ear toward the source (if closer, the source itself). */
-    private static Vec3 toward(Vec3 ear, Vec3 source) {
-        Vec3 dir = source.subtract(ear);
-        return dir.lengthSqr() < 9 ? source : ear.add(dir.normalize().scale(3));
+                Ear.toward(ear, source), false, gain, highs));
     }
 
     private static void play(SoundInstance sound) {
         Minecraft.getInstance().getSoundManager().play(sound);
-    }
-
-    /**
-     * Blast one-shot in the mix ({@link Mix}): ticks, and the engine rereads volume each tick — own volume × its
-     * blast factor in the mix (this blast's tail yields to the next instead of holding its initial volume).
-     * Voice yielded its slot ({@link BlastVoices}) — one full-volume tick, then fades over {@link BlastVoices#FADE}
-     * ticks ({@link Rumble#voice}: its power transitions to rumble in those same engine ticks) and goes away.
-     */
-    static final class MixedShot extends AbstractTickableSoundInstance implements SoundFilters.Muffled, BlastVoices.Sound {
-        private final float gain, highs;
-        private final DoubleSupplier mix;
-        /** Ticks until recording end with margin: sound removes itself afterward. */
-        private int life;
-        /** Engine ticks since voice yielded; −1 — playing. */
-        private int fading = -1;
-
-        MixedShot(SoundEvent event, SoundSource category, float volume, float pitch, RandomSource random, Vec3 at, float gain, float highs,
-                  DoubleSupplier mix, int life) {
-            super(event, category, random);
-            this.volume = volume;
-            this.pitch = pitch;
-            this.attenuation = Attenuation.NONE;
-            this.relative = false;
-            this.looping = false;
-            this.delay = 0;
-            this.x = at.x;
-            this.y = at.y;
-            this.z = at.z;
-            this.gain = gain;
-            this.highs = highs;
-            this.mix = mix;
-            this.life = life;
-        }
-
-        @Override
-        public float getVolume() {
-            return super.getVolume() * level();
-        }
-
-        /** Current volume multiplier: mix × yielded voice fade. */
-        float level() {
-            return (float) (mix.getAsDouble() * (fading < 0 ? 1 : Rumble.voice(fading, 0, BlastVoices.FADE)));
-        }
-
-        @Override
-        public void tick() {
-            // engine tick: volume from getVolume, position unchanged; recording ended or voice faded — remove
-            if (fading >= 0 && Rumble.voice(++fading, 0, BlastVoices.FADE) <= 0 || --life <= 0) stop();
-        }
-
-        @Override
-        public void fade() {
-            if (fading < 0) fading = 0;
-        }
-
-        @Override
-        public void cut() {
-            stop();
-        }
-
-        /** Playing: engine accepted and retained a channel (channel shortage, engine restart, zero category slider). */
-        boolean playing() {
-            return !isStopped() && Minecraft.getInstance().getSoundManager().soundEngine.instanceToChannel.containsKey(this);
-        }
-
-        @Override
-        public boolean over() {
-            return !playing();
-        }
-
-        /**
-         * Channel still held by engine: a stopped sound holds it until engine stops the channel in its tick and
-         * sound thread returns it to the pool ({@code ChannelAccess.ChannelHandle.isStopped}); a sound refused by
-         * the engine holds no channel.
-         */
-        @Override
-        public boolean held() {
-            ChannelAccess.ChannelHandle h = Minecraft.getInstance().getSoundManager().soundEngine.instanceToChannel.get(this);
-            return h != null && !h.isStopped();
-        }
-
-        /** Recording volume it was given, before mixing. */
-        float volume0() {
-            return volume;
-        }
-
-        @Override
-        public float lowpassGain() {
-            return gain;
-        }
-
-        @Override
-        public float lowpassHighs() {
-            return highs;
-        }
     }
 
     /** One-shot with a path filter (air, barriers). */

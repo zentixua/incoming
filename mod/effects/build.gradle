@@ -140,6 +140,13 @@ tasks.matching { it.name == 'runPartsTest' }.configureEach { doFirst { project.d
 
 // Pictures of the fire (CC0, tools/bake_fx) and the recordings of explosions (assets/incoming/sounds/credits.txt) have one home; they move here
 // when Incoming draws and sounds its explosions through this part.
+tasks.named('processSceneResources') {
+    from(rootProject.file('src/main/resources/assets/incoming/sounds')) {
+        include 'blast_rumble_*.ogg'
+        rename 'blast_(.*)', '$1'
+        into 'assets/zentix_effects/sounds'
+    }
+}
 tasks.named('processBlastResources') {
     def assets = rootProject.file('src/main/resources/assets/incoming')
     from("$assets/textures/fx/particle") {

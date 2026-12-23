@@ -2,25 +2,29 @@
 paths:
   - "mod/src/main/java/ua/zentix/incoming/client/sound/**"
   - "mod/src/test/java/ua/zentix/incoming/client/sound/**"
+  - "mod/effects/src/scene/java/ua/zentix/scene/sound/**"
+  - "mod/effects/src/base/java/ua/zentix/base/api/sound/**"
 ---
 
 # Sound engine
 
-Client sound laws, mix, channels and OpenAL (`client/sound/`; the Minecraft-free source and path laws are `sound/`,
-AGENTS.md). Files and `build_sounds.py`: `client-sound-assets.md`.
+Sound laws, mix, channels and OpenAL. In the libraries: the way to the ear (`base/api/sound`: `Propagation`, `Air`, `Spectrum`) and what one client has once
+(`scene/sound`: `Ear`, the only holder of `Mix`, `BlastVoices`, `Rumble`; `Loudness`, `Envelopes`, `SoundFilters`…). Here: engines and other
+sources (`sound/`, `client/sound/`). Every blast of any part or mod enters through `Ear` (parts: `Scene.sound`), or its share of the ceiling is wrong; a mod says once
+in `ClientSounds.init` which channels it holds outside the mix, which recordings it mixes (one the mix does not know counts as full for 30 s) and its law of hearing. Files and `build_sounds.py`: `client-sound-assets.md`.
 
 ## Laws
 - Motor volume follows source and path, no "ref/floor/cutoff" curves: part sound power (`sound/Noise`: propeller from
   RPM ∝ entity speed, turbofan by Lighthill, solid rocket as a share of jet power, flow by Curle dipole), recording
-  octaves (`sound/Spectra`, written by `build_sounds.py`) and path (`sound/Propagation`: ISO 9613-1/-2 per octave,
+  octaves (`sound/Spectra`, written by `build_sounds.py`) and path (`Propagation`: ISO 9613-1/-2 per octave,
   daytime shadow, octave background; audible while any octave exceeds it). Convective amplification
   (`Noise.convective`, × C⁻², 0 square to the path where flyovers are certified) in both `Hearing` (server) and
   `Emission` (client), not for the ICBM.
-- `Loudness.Law.STRIKE`: a quarter of the decibels (`SLOPE`) between the quiet-night background `BACKGROUND_LUFS`
+- `Loudness.Law.QUARTER`: a quarter of the decibels (`SLOPE`) between the quiet-night background `BACKGROUND_LUFS`
   (between the day and night ambience measured in game) and `CEILING_LEVEL` 137 dBA at `CEILING_LUFS` (near explosion
   from 1 psi); `ENGINE_LUFS` at `Loudness.REF` (~115 dBA). A steeper law left a Shahed-136 or cruise missile at 80 m at
   the ambience, under a creeper's fuse at 3 m (Artem 10.12; `LoudnessTest.passingEnginesPlayOverTheAmbience`). The nuke
-  keeps `Loudness.Law.NUCLEAR` (half the decibels, ceiling at reference; chosen in `EngineSound.law`, `Sources.Source.law`;
+  keeps `Loudness.Law.HALF` (half the decibels, ceiling at reference; chosen in `EngineSound.law`, `Sources.Source.law`;
   `LoudnessTest.nuclearLawKeepsItsNumbers`).
 - Engine layers sum their real ear power and map once (`ClientSounds.mix`, `PowerMix`); recording share is power;
   masking and the projectile camera are post-mapping factors. Minecraft volume is `Loudness.motor`/`volume`;
@@ -43,7 +47,7 @@ AGENTS.md). Files and `build_sounds.py`: `client-sound-assets.md`.
   `sound/SonicBoom`, `Outdoor.pressureVolume`); the early root is not played. Doppler unlimited, pitch within 0.5…2.
   Path history `Hearing.MAX_DELAY`; nothing carried beyond `Hearing.RANGE`.
 - Path air uses world surface humidity (`base/api/Air.surfaceHumidity`) via `Propagation.Weather.humidity` and
-  `SoundFilters.air` (5 kHz). `sound/Air` (20 °C, 70 %) are the recordings' conditions, used for air already in a
+  `SoundFilters.air` (5 kHz). `base/api/sound/Air` (20 °C, 70 %) are the recordings' conditions, used for air already in a
   distant recording (`Emission.heardAt`, `Weather.recorded`) and for explosion perspective changes (`BlastMix.AIR_4K`).
   The weather is the same on server and client. `PropagationTest.airFollowsWorldHumidity`.
 - World sounds other than motors and blasts (sirens, substation, districts, ruin collapse, ICBM launch, fire roar, crater
@@ -80,7 +84,7 @@ AGENTS.md). Files and `build_sounds.py`: `client-sound-assets.md`.
   `aLaterBlastNeverRaisesAnEarlierOne`, `nearStaysOverAHundredFar`. L rises at `Mix.RELEASE` (= `Ducking.RELEASE`)
   from where it is (`staggeredEndsKeepTheReleaseGoing`); with nothing playing it returns at once. Presentation (HDR
   audio, Wwise, Frostbite), masking by loudness only.
-- Perspectives and bomb sounds are ticking `ClientSounds.MixedShot` (volume each tick, self-removing); ear hit and own
+- Perspectives and bomb sounds are ticking `MixedShot` (volume each tick, self-removing); ear hit and own
   echoes use `OwnSources.play(…, blast::factor)`. Echoes are delayed layers of their blast (`BlastEchoes.bus`); EFX reverb
   is outside the mix. The mix starts at actual sound start (`Mix.Blast.late`, `OwnSources.Anchor`). Current level follows
   the envelope (`Envelope.of`: loudest 400 ms window containing the tick; `Envelopes` max over variants, read on
@@ -89,8 +93,8 @@ AGENTS.md). Files and `build_sounds.py`: `client-sound-assets.md`.
   catches them.
 - Channels (`BlastVoices`, like motor `VoiceBudget`): without a ceiling the engine silently refuses (`SoundEngine.play`
   logs "Failed to create new sound handle" only in dev), losing near sounds in a raid. OpenAL Soft: 255 mono, 247 static
-  (`Library.init`); our `OwnSources.MAX` use the same 256, leaving 236 (`BlastVoices.reach`, `OwnSources.deviceSources`
-  on engine load: the engine-constructor event has no context). `BlastVoices.CAP` = 236 minus motors, rumble, fire, nuke, world (est.), yield reserve. Crater ejecta
+  (`Library.init`); our `OwnSources.MAX` use the same 256, leaving 236 (`BlastVoices.reach`, `Ear.deviceSources`
+  on engine load: the engine-constructor event has no context). `BlastVoices.cap` = 236 minus motors, rumble, fire, nuke, world (est.), yield reserve. Crater ejecta
   falls are one-shot blasts in this budget (`BlastSounds.oneShot`), not world sounds.
 - A channel is held while `ChannelAccess.ChannelHandle.isStopped` is false (`Sound.held`): `stop()` sets a flag, the
   engine frees the channel next tick in a later sound-thread task, and `instanceToChannel` keeps entries up to 20 ticks:
@@ -107,7 +111,7 @@ AGENTS.md). Files and `build_sounds.py`: `client-sound-assets.md`.
   k_b² × the blast's engine-voice energy (`Mix.Blast.voiced`, without own sources) by the playing variant's profile (`Envelope.energy`, last
   400 ms; the ceiling envelope rose before impact), × obstruction, minus f² × still-fading voices (`Member.power`);
   engine-refused sounds join in full at once. Voices and loops share the sound engine's tick (`SoundEngine.tickCount`):
-  loops compute in `BlastSounds.RumbleLoop`, before `ClientTickEvent.Post` (on client tick, a handover lagged a tick).
+  loops compute in `Ear.RumbleLoop`, before `ClientTickEvent.Post` (on client tick, a handover lagged a tick).
   A yielding voice stays full one tick (`Rumble.voice`); a new loop starts at power after fading (`Rumble.potential`)
   with its volume primed (`AmbientLoop.prime`); a voiceless member sets channel volume at once (`RumbleLoop.now`).
   `MixedShotTest.minecraftTickOrderKeepsTheHandoverPower`, `BlastVoicesTest.raidStaysUnderTheCeilingAndTheNearKeepsItsVoice`.
@@ -118,7 +122,7 @@ AGENTS.md). Files and `build_sounds.py`: `client-sound-assets.md`.
   `nextInt`). Scatter seeds over `long`: `LegacyRandomSource`'s first values for small seeds are nearly equal; seeds
   0–4095 give neither 0 nor 1 from `nextInt(4)`, so a small-seed search silently returns the fallback and loops share a
   file.
-- Terrain echo is never copies of one seed on a delay grid (a 10 ms grid is a 100 Hz comb): a face returns smooth noise
+- Terrain echo is never copies of one seed on a delay grid (10 ms = a 100 Hz comb): a face returns smooth noise
   over its arrival spread (`TerrainEcho.Reflection.spread`), sample-accurate delays, FFT convolution (`EchoMix`); comb
   measure `EchoMixTest.comb` (autocorrelation at 2–50 ms, threshold 0.1).
 
@@ -145,10 +149,10 @@ AGENTS.md). Files and `build_sounds.py`: `client-sound-assets.md`.
 ## OpenAL and filters
 - `SoundFilters` (air, obstruction, deafness) attach in `PlaySoundSourceEvent` (sound thread) and last to sound end;
   motors update each tick via `SoundEngine.instanceToChannel`, other loops (water, Nether, beacon, minecart) via
-  `SoundFilters.loops` on client tick while deafness/pall differs from 1 (with Sound Physics every tick, else on a 0.005
+  `SoundFilters.loops` last on client tick while `SoundFilters.Hearing` (deafness, pall) differs from 1 (with Sound Physics every tick, else on a 0.005
   change) and once on return (`restoreLoops`): hearing returns over hours, so a loop started before the wave would
-  stay clear. Reapply after engine restart. AT (`META-INF/accesstransformer.cfg`):
-  `Channel.source`, `SoundManager.soundEngine`, `instanceToChannel`, `SoundEngine.tickCount`.
+  stay clear. Reapply after engine restart. AT: the base library's
+  `accesstransformer.cfg`.
 - Pall muffle (`NukePall.muffle`: dust at ear and along the distance) combines with deafness while the pall is not OFF and
   `sound_muffling` is on.
 - Sound Physics Remastered: our sounds play 3 blocks from the ear (or at the delayed position) with our own path model,
@@ -184,7 +188,7 @@ AGENTS.md). Files and `build_sounds.py`: `client-sound-assets.md`.
 - Nuclear volume follows peak pressure at the ear (`Outdoor.pressureVolume`, as conventional; edge by `Sightline`,
   shadow `Outdoor.shadowFrom`). A distant front (< 1 psi) is a modelled track (`BlastPulse`: one shock, rise
   0.17 Pa·s / P, the listener's KG85 NE phase, 20 Hz cut) on an own source anchored before `play` of `nuke.boom_far`:
-  a file has one rise for all ranges. Hills and shadow cut highs in the track (own filters are ear-local only); air does
+  a file has one rise for all ranges. Hills and shadow cut its highs (own filters are ear-local); air does
   not soften the shock (`farAir` only on the recording). Hit voice is `whole`: late starts play from the beginning (a
   mid-track start has no shock). No free own source: `nuke.crack_far`. Direct hit (`ClientSounds.loudShot`) uses
   `openToward` (12 blocks); farther terrain `Sightline`. Post-front wind is an `AmbientLoop` rising by 1 a tick, ∝ air

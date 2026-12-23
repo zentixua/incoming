@@ -7,14 +7,17 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
+import ua.zentix.scene.sound.Loudness;
+import ua.zentix.scene.sound.PowerMix;
+import ua.zentix.scene.sound.SoundFilters;
 import ua.zentix.incoming.client.ClientWeaponSpec;
 import ua.zentix.incoming.client.flight.FlightTrack;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.registry.ModSounds;
 import ua.zentix.incoming.sound.Noise;
-import ua.zentix.incoming.sound.Propagation;
+import ua.zentix.base.api.sound.Propagation;
 import ua.zentix.incoming.sound.Spectra;
-import ua.zentix.incoming.sound.Spectrum;
+import ua.zentix.base.api.sound.Spectrum;
 import ua.zentix.incoming.strike.WeaponSpec;
 
 import java.util.Locale;
@@ -33,6 +36,15 @@ import java.util.function.Supplier;
  * zero with the same smoothing, without a click.
  */
 public final class EngineSound extends AbstractTickableSoundInstance implements SoundFilters.Muffled {
+    /**
+     * MLRS launch rail exit file loudness, LUFS ({@code ROCKET_LAUNCH_LUFS} in build; presentation): a short impact
+     * cannot reach ceiling without compression — 2 dB lower, hits file limit from
+     * {@code Loudness.CEILING_LEVEL − 2/SLOPE} ≈ 129 dBA at ear, within ~21 m of the launcher. Booster separation bang and catapult are at
+     * {@link Loudness#ENGINE_LUFS}: neither exceeds {@link Loudness#REF} where a player can stand: the catapult at one metre, the
+     * separation (in flight, tens of metres out) at two ({@code LoudnessTest}).
+     */
+    static final double ROCKET_LAUNCH_LUFS = Loudness.MOTOR_LUFS - 2;
+
     /**
      * Distant recordings are near recordings after this many metres of air ({@code tools/build_sounds.py}:
      * {@code FAR_M}): beyond this, a near recording with EFX no longer resembles distant sound (EFX muffles highs
@@ -186,9 +198,9 @@ public final class EngineSound extends AbstractTickableSoundInstance implements 
         return Double.isFinite(change) ? change : 0;
     }
 
-    /** Projectile loudness law: {@link Loudness.Law#STRIKE}, the ICBM {@link Loudness.Law#NUCLEAR} ({@link ClientWeaponSpec#loudness}). */
+    /** Projectile loudness law: {@link Loudness.Law#QUARTER}, the ICBM {@link Loudness.Law#HALF} ({@link ClientWeaponSpec#loudness}). */
     static Loudness.Law law(FlightTrack track) {
-        return track.weapon == null ? Loudness.Law.STRIKE : ClientWeaponSpec.of(track.weapon).loudness();
+        return track.weapon == null ? Loudness.Law.QUARTER : ClientWeaponSpec.of(track.weapon).loudness();
     }
 
     /** Noise of this path's projectile: craft spec (B-2 uses aircraft, its bomb uses bomb). */
@@ -215,7 +227,7 @@ public final class EngineSound extends AbstractTickableSoundInstance implements 
      * gives it its share of all layers, {@link #mixed}).
      */
     record Tone(double level, double factor, Loudness.Law law, double pitch, double highs, double gain) {
-        static final Tone SILENT = new Tone(Double.NEGATIVE_INFINITY, 0, Loudness.Law.STRIKE, 1, 1, 0);
+        static final Tone SILENT = new Tone(Double.NEGATIVE_INFINITY, 0, Loudness.Law.QUARTER, 1, 1, 0);
 
         /** Part ear level {@code part}, dBA, the recording's amplitude share {@code share} of it (shares sum by power to 1). */
         static Tone of(double part, double share, double factor, Loudness.Law law, double pitch, double highs) {
@@ -346,7 +358,7 @@ public final class EngineSound extends AbstractTickableSoundInstance implements 
                 case ROCKET_TUBE -> {
                     // rocket rail exit: sharp “fsh-sh” with crackle; half-second cadence merges into salvo roar
                     double v = shot(motor, Spectra.ROCKET_LAUNCH, e);
-                    if (v >= VoiceBudget.AUDIBLE) ClientSounds.atEar(ModSounds.ROCKET_LAUNCH.get(), at, Loudness.volume(v, Loudness.ROCKET_LAUNCH_LUFS), 0.94f + (float) Math.random() * 0.12f);
+                    if (v >= VoiceBudget.AUDIBLE) ClientSounds.atEar(ModSounds.ROCKET_LAUNCH.get(), at, Loudness.volume(v, EngineSound.ROCKET_LAUNCH_LUFS), 0.94f + (float) Math.random() * 0.12f);
                 }
                 case CATAPULT -> {
                     // loitering munition catapult: piston impact and guide whistle

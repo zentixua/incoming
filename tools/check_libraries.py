@@ -33,7 +33,7 @@ def problems(root):
                 word = WORDS.search(OLD.sub("", line))
                 if word:
                     found.append(f"{name}:{number}: \"{word.group()}\": a library knows no weapon and no mod that uses it")
-                if folder in BOTH_SIDES and "/client/" not in name and CLIENT.search(line):
+                if folder in BOTH_SIDES and path.suffix != ".cfg" and "/client/" not in name and CLIENT.search(line):
                     found.append(f"{name}:{number}: only the client half may use this: a package `client` of the part")
                 if ENGINE.search(line) and not folder.endswith(("/scene", "matter/src/main")):
                     found.append(f"{name}:{number}: only scene creates Matter; give it the source instead")

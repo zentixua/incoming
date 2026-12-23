@@ -5,6 +5,9 @@ import net.minecraft.world.phys.Vec3;
 import java.util.Comparator;
 import java.util.List;
 import java.util.PriorityQueue;
+import ua.zentix.scene.sound.AmbientLoop;
+import ua.zentix.scene.sound.Quarters;
+import ua.zentix.scene.sound.SoundFilters;
 
 /**
  * Barrier rays from ear to crater fires — at most {@link #PER_TICK} per tick regardless of fire count (without
