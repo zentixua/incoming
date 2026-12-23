@@ -603,8 +603,9 @@ record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees
                 }
                 if (Break.breaks(a)) {
                     out.add(idx(wx, y, wz));
-                    // the plate goes whole through its thickness; of what a pane covers only more panes go with it, the rest answers for itself
-                    if (p.stuff().solid()) {
+                    // the plate goes whole through its thickness; behind a pane only more panes
+                    // go with it, the rest answers for itself, and none go sideways when the wave came by another face than the way it leaves
+                    if (p.stuff().solid() && (!pane || open(wx - Break.wayX(a), y - Break.wayY(a), wz - Break.wayZ(a)))) {
                         for (int k = 1; k < THICK; k++) {
                             Stuff next = at(x + Break.wayX(a) * k, y + Break.wayY(a) * k, z + Break.wayZ(a) * k);
                             if (pane ? next.form() != Stuff.Form.PANE : !next.solid()) break;

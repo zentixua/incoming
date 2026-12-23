@@ -109,7 +109,7 @@ public final class RuinGameTests {
 
     /**
      * Glass backed by a mass breaks like any window (6 psi and more here), and the mass stays: flush in a floor (only its top is open), in a niche of a
-     * heap (top and one side open), lining a wall 5 blocks thick. The wave has neither a room nor a way behind such glass.
+     * heap (top and one side open), flush in the face of a wall 6 blocks thick. The wave has neither a room nor a way behind such glass.
      */
     @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_glass_on_mass", skyAccess = true)
     public static void glassOnMassBreaks(GameTestHelper h) {
@@ -118,7 +118,7 @@ public final class RuinGameTests {
         for (BlockPos p : BlockPos.betweenClosed(floor.offset(-4, -4, -4), floor.offset(4, 0, 4))) h.setBlock(p, mass);
         for (BlockPos p : BlockPos.betweenClosed(niche.offset(-4, -5, -4), niche.offset(4, 0, 4))) h.setBlock(p, mass);
         h.setBlock(niche.east(), Blocks.AIR);
-        for (BlockPos p : BlockPos.betweenClosed(wall.offset(-4, -1, 1), wall.offset(4, 1, 5))) h.setBlock(p, mass);
+        for (BlockPos p : BlockPos.betweenClosed(wall.offset(-4, -1, 0), wall.offset(4, 1, 5))) h.setBlock(p, mass);
         List<BlockPos> glass = List.of(floor, niche, wall);
         for (BlockPos p : glass) h.setBlock(p, Blocks.GLASS);
         Detonation d = atPsi(h, CENTER, true, niche, 12);
