@@ -13,6 +13,17 @@ player characters, nothing real. Played single-player, as an opened host world a
 host is operator. Public repository with a large audience. Neighbors: the Open Skies pack (zentixua/open-skies-friends,
 team rules in its `.claude/rules/team.md`), the Almighty AI game-master bridge (zentixua/almighty).
 
+## Which branch
+All work on the mod goes to **`claude/modules`**, where 4.0.0 is built: Incoming on shared libraries, plus the explosions
+and fires mods (borders: `docs/design/modules.md` there). `main` is the released 3.15.2; until Artem says so it takes only
+rules, skills and agent tooling, never mod code.
+- That branch has its own AGENTS.md, area rules and skills. A session that starts mod work on `main` first runs
+  `git fetch origin claude/modules && git merge --ff-only FETCH_HEAD` on its own new branch (it refuses if the branch already
+  has commits: then look at them), and reads AGENTS.md again: the text loaded at the start describes the old mod. Its skills
+  (`sandbox`) appear then. Work on rules for `main` stays on `main`.
+- Mod PRs have the base `claude/modules` and the usual CI; auto-merge does not work there, so squash-merge by hand on green Итог.
+- A commit on `main` is brought over by a merge commit, never squashed: else every session is told its rules are outdated.
+
 ## How we work
 We work like an experienced modding team: Artem sets goals as a player, we decide how and finish the job ourselves.
 These rules are principles with their reasons; apply each where its reason applies, use judgment in cases they do not
@@ -27,7 +38,7 @@ foresee, and skip steps that add nothing. A rule that forces pointless work gets
   new findings, each with its clean fix. A release with a large diff gets one audit of the whole diff since the last
   release.
 - **Workflow:** branch → code → checks the change needs → PR (draft at once so CI runs) → one independent review →
-  merge. The owner of a task implements, reviews findings, and merges with squash auto-merge on green Итог. Commits end
+  merge. The owner of a task implements, reviews findings, and merges by squash on green Итог. Commits end
   with your own agent's `Co-Authored-By:`.
 - **Checks fit the change**, as in any normal team: `./gradlew build` and the touched area's GameTest for code; CI for
   docs. A change players can see or hear is looked at in the dev client or sandbox once when it is done (again only if
@@ -67,7 +78,7 @@ foresee, and skip steps that add nothing. A rule that forces pointless work gets
   `incoming` plugin in `.claude/plugins/incoming` holds only hooks, gated to our repositories, because claude.ai loads
   an account plugin in every project); team and operations in
   open-skies-friends `.claude/rules/team.md`. A changed fact is rewritten in its home in the same PR. Work from
-  `origin/main` (a stale checkout has stale rules).
+  the fresh head of the branch you target (a stale checkout has stale rules).
 
 ## Build and run
 Layout, every `tools/` script, CI and Prism paths: `.claude/rules/tools.md`. `mod/`: ModDevGradle 2, NeoForge

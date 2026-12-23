@@ -327,6 +327,12 @@ class HookTest(unittest.TestCase):
         text = self.context(out)
         self.assertIn("lacks 1 commit", text)
         self.assertIn("+- new rule", text)
+        self.assertIn("worktree add", text)
+        # a branch with work of its own is told to merge, not to leave for the default branch
+        sh(self.repo.root, "git", "commit", "-q", "--allow-empty", "-m", "own work")
+        text = self.context(self.run_hook({"hook_event_name": "SessionStart"}))
+        self.assertIn("Stay on this branch", text)
+        self.assertNotIn("worktree add", text)
 
     def test_memory_lint(self):
         mem = Path(self.tmp.name) / "memory"
