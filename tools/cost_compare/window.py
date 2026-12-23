@@ -1,4 +1,4 @@
-"""ab.py <scene> <from s> <to s> run… : one row per run, plus the window's long frames and the smoke's own numbers"""
+"""window.py <scene> <from s> <to s> run… : one row per run, plus the window's long frames and the smoke's own numbers; of a scene played twice, the last"""
 import os,sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]; sys.path.insert(0,str(ROOT/'tools')); sys.dont_write_bytecode=True
@@ -23,7 +23,7 @@ for name in sys.argv[4:]:
         if q:
             h=[int(x) for x in q[1].split(':')]; k=h[0]*3600+h[1]*60+h[2]+.5-z
             if 0<=k<=60: S.append((k,int(q[3]),int(q[4])/max(int(q[5]),1),float(q[6]),float(q[7]),float(q[8]),float(q[9]),int(q[5])))
-    s=[x for x in S if lo<=x[0]<hi and k is not None and x[0]<=(m['end']-st)/1e9]
+    s=[x for x in S if lo<=x[0]<hi and x[0]<=(m['end']-st)/1e9]
     F=[f['frame'] for f in w]
     print(f"{name:7} FPS {1000*len(w)/sum(F):5.1f} | med frame {med(F):5.1f} thr {med([f['thread'] or 0 for f in w]):4.1f} mean thr {pc.mean([f['thread'] or 0 for f in w]):4.1f} card {med([f['gpu'] or 0 for f in w]):5.1f} mean card {pc.mean([f['gpu'] or 0 for f in w]):5.1f} | smoke {a['smoke and fireball']-b['smoke and fireball']:+.2f} flames {a['flames']-b['flames']:+.2f} pieces {a['falling pieces']-b['falling pieces']:+.2f} game {a['game']-b['game']:+.2f} | worst {max(F):4.0f} >33 {sum(x>33 for x in F)} >50 {sum(x>50 for x in F)} of {len(F)} | bricks med {med([x[1] for x in s])} max {max([x[1] for x in s],default=0)} given {max([x[7] for x in s],default=0)}")
     end=(m['end']-st)/1e9; T=[x for x in S if x[0]<=end]

@@ -3,7 +3,7 @@
 #   tools/parts_cost.sh <name> [scene,scene…]      result: mod/effects/run/cost-<name>/report.md, pictures in cost/, recording.jfr
 # The flames tell what they cost the card in log.txt, lines "[flames] card ms".
 # LAB_MODS: folder of extra mods (Sodium, Iris…); LAB_PACK: a shader pack's file (needs Iris); LAB_CONFIG: a folder laid over config/;
-# LAB_SIZE (2560x1600); LAB_JVM_MORE: JVM options, as -Dmatter.passes=true; LAB_JFC: a JFR settings file (profile).
+# LAB_SIZE (2560x1600); LAB_JVM_MORE: JVM options, as -Dmatter.passes=true; LAB_JFC: a JFR settings file, its full path (profile).
 # On the laptop the client takes the card through laptop_job.sh --gpu --wait; without systemd it runs on Xvfb and the CPU: only a check that it works,
 # its times say nothing about a card.
 set -euo pipefail
