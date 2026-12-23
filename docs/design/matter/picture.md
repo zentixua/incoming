@@ -191,6 +191,9 @@ Moving solids add 23 KB a brick (7, 10, 15 MB) from the first body that meets ma
 (two copies of velocity and of the two matter volumes and the vortex force in half floats, pressure in a full one, block faces), 91 KB
 a solution what light meets in each cell (`look.csh`), 219 KB the picture's nodes, most of them of two solutions, 8 KB what passes between levels.
 
+The setting's count is the most. Before an engine is made the driver is asked how much of the card is free (NVIDIA and AMD tell), and it takes as many bricks as fit beside 300 MB
+kept for the game, 256 at least (`MatterMemory`): a card that runs out moves textures to and fro and holds frames, larger cells do not. The log says `bricks of`.
+
 Nothing is made before the first strike. All of it goes when the air has been clean for 3 minutes (a salvo's rounds share one
 engine), when the player goes to another world or leaves, and when the engine is switched off; the log says `[matter] <why>: N MB freed, 0 bytes held`.
 

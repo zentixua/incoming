@@ -216,7 +216,7 @@ public final class Matter {
     private final List<Event> events = new ArrayList<>();
     @Nullable MatterEngine engine;
     /** The setting's when the engine was made; a new one is taken when the air is clean. */
-    private int bricks;
+    private int bricks, room;        // as the settings ask, and as many as the card has memory for: asked before the first volume of an engine is made
     private @Nullable GameBlocks blocks;
     private @Nullable ClientLevel world;
     int originX, originZ;
@@ -347,6 +347,13 @@ public final class Matter {
 
     /** Moves the matter to the frame's moment, if it is the player's, and lays it over the frame that is bound. All of GL is left as it was. */
     public void draw(MatterView view, Frame frame) { pass.draw(view, frame); }
+
+    private int asked() { return Integer.getInteger("matter.bricks", around.settings().bricks()); }
+
+    private void room() {
+        bricks = asked(); var window = Minecraft.getInstance().getMainRenderTarget(); long free = EXACT || Integer.getInteger("matter.bricks") != null ? -1 : MatterMemory.free();
+        room = MatterMemory.fit(bricks, free, (long) window.width * window.height); LOG.info("[matter] {} bricks of {}; free on the card: {}", room, bricks, free < 0 ? "not known" : free / 1_000_000 + " MB");
+    }
 
     /** What the view's last frame shows of the matter; null: none. */
     public @Nullable Seen seen(MatterView view) { return view.drawn && wants() && view.screen != null ? new Seen(shown, view.screen.front(), view.screen.picture) : null; }
@@ -521,17 +528,17 @@ public final class Matter {
         } else if (engine == null) { MatterWarm.stop(); ClientGas.datum(events.getLast().ground); }
         // never while an event waits for its first matter (a fall, a delay): it would wait for ever
         if (engine == null || idle) {
-            if (engine != null && bricks != Integer.getInteger("matter.bricks", around.settings().bricks())) { engine.close(); engine = null; anew(); }
+            if (engine != null && bricks != asked()) { engine.close(); engine = null; anew(); }
             originX = (int) Math.floor(eye.x / 1024) * 1024; originZ = (int) Math.floor(eye.z / 1024) * 1024;
             if (engine == null && !EXACT && around.live() && !begun.afresh) {
                 // where frames are long the smoke would come late: the rest at once
-                long t = System.nanoTime(); if (t - stocked > 500_000_000) { stocking = t; viewing = 0; } stocked = t;      // not since one given up, or the rehearsal's
-                boolean all = MatterEngine.stock(Integer.getInteger("matter.bricks", around.settings().bricks()), t - stocking > 100_000_000 ? 100 : VOLUMES);
+                long t = System.nanoTime(); if (t - stocked > 500_000_000 || bricks != asked()) { stocking = t; viewing = 0; room(); } stocked = t;      // not since one given up, or the rehearsal's
+                boolean all = MatterEngine.stock(room, t - stocking > 100_000_000 ? 100 : VOLUMES);
                 // the pictures after the volumes, by a clock of their own: at 30 frames a second the volumes alone take all of the first
                 if (all && viewing == 0) { viewing = t; all = false; } else if (all) all = pass.stock(t - viewing > 100_000_000 ? 100 : VOLUMES);
                 MatterCalls.mark("stock"); if (!all) return;
             }
-            if (engine == null) { blocks = new GameBlocks(EXACT); bricks = Integer.getInteger("matter.bricks", around.settings().bricks()); engine = new MatterEngine(bricks, blocks); engine.wait = EXACT; idle = true; if (begun.made(!EXACT && around.live())) { past = false; return; } }
+            if (engine == null) { blocks = new GameBlocks(EXACT); if (room == 0 || bricks != asked()) room(); engine = new MatterEngine(room, blocks); room = 0; engine.wait = EXACT; idle = true; if (begun.made(!EXACT && around.live())) { past = false; return; } }
             else if (begun.waits()) return;
             double first = now;
             long seed = 0; for (Event s : events) { double born = now - s.age(now, now); if (born <= first) { first = born; seed = s.seed; } }

@@ -21,7 +21,9 @@ final class MatterCost {
     private boolean begun;
     private int next, frames;
     private double sum;
-    double coarser = 1, last;
+    double coarser = CELLS > 0 ? CELLS : 1, last;
+    /** Checks: cells this many times the setting's whatever they cost, {@code -Dmatter.cells=1}: what a frame costs with fine ones, and how they look. */
+    private static final double CELLS = Double.parseDouble(System.getProperty("matter.cells", "0"));
 
     private final Surroundings around;
 
@@ -55,7 +57,7 @@ final class MatterCost {
             // a video export is not real time: its frames keep the setting's cells
             if (!watch.watched() || !around.live() || unseen[i] || made > MADE) continue;
             sum += last;
-            if (own[i] && ++frames == WINDOW) { coarser = watch.state() == GpuWatch.State.FLOOR ? MOST : next(coarser, sum / WINDOW, around.settings().budget()); frames = 0; sum = 0; }
+            if (own[i] && ++frames == WINDOW) { coarser = CELLS > 0 ? CELLS : watch.state() == GpuWatch.State.FLOOR ? MOST : next(coarser, sum / WINDOW, around.settings().budget()); frames = 0; sum = 0; }
         }
     }
 
