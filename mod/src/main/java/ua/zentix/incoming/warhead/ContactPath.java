@@ -41,6 +41,12 @@ import java.util.List;
 public final class ContactPath {
     /** Cells walked at most: a missile's nose crossing a roof, a room and a floor before its charge meets the ground. */
     static final int MAX_CELLS = 64;
+    /**
+     * Least share of its speed the airframe ahead of the charge keeps on the far side of what it pierced (est.): a slower one is a
+     * wreck the charge runs into at once, so it counts as crushed. A missile's comes through a 0.2 m concrete wall with a third,
+     * through a wall one brick thick (0.25 m) with a quarter.
+     */
+    private static final double THROUGH = .28;
 
     private ContactPath() {}
 
@@ -231,7 +237,7 @@ public final class ContactPath {
     /**
      * Whether the airframe ahead of the charge ({@code noseBody} at {@code v} m/s, {@code offset} m long) pierces the
      * element of material cells starting at cell {@code from}: the whole element is no thicker than the nose, the nose's
-     * own Young run (one layer law over the element's cells) crosses it, and air follows it.
+     * own Young run (one layer law over the element's cells) crosses it with {@link #THROUGH} of its speed left, and air follows it.
      */
     private static boolean pierces(Penetration.Body noseBody, double v, double offset, Cells cells, List<Cell> read, int from) {
         Penetration.Run nose = new Penetration.Run(noseBody, v);
@@ -239,7 +245,7 @@ public final class ContactPath {
         for (int j = from; j < from + MAX_CELLS; j++) {
             Cell c = cell(cells, read, j);
             if (c == null || c.kind() == Penetration.Kind.STOP) return false;
-            if (c.real() <= 0) return true;
+            if (c.real() <= 0) return nose.speed() >= THROUGH * v;
             thick += c.real();
             if (thick > offset || nose.through(c.kind(), c.s(), c.real()) < c.real() || nose.stopped()) return false;
         }
