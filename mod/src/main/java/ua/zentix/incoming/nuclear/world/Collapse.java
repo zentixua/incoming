@@ -365,6 +365,54 @@ final class Collapse {
             }
         }
         for (int i = 0; i < fall.size(); i++) set(gone, fall.getInt(i));
+        alone();
+    }
+
+    /** Widest column, blocks, that {@link #alone} takes for a slender one. */
+    private static final int SLENDER = 3;
+
+    /**
+     * A tower's core or a pier whose floors and walls have fallen: with nothing beside it, taller than masonry of its
+     * thickness stands ({@link ua.zentix.incoming.nuclear.model.WaveLoad#standsAlone}), it buckles and falls whole from
+     * where it became free.
+     */
+    private void alone() {
+        for (int wz = LO - C; wz < HI + C; wz++) {
+            for (int wx = LO - C; wx < HI + C; wx++) {
+                int foot = 0, free = 0;
+                double thick = Double.MAX_VALUE;
+                for (int y = Math.max(yb, surface + 1); y <= yt + 1; y++) {
+                    double t = y <= yt && standing(wx, y, wz) ? slender(wx, y, wz) : 0;
+                    if (t > 0) {
+                        if (free++ == 0) foot = y;
+                        thick = Math.min(thick, t);
+                        continue;
+                    }
+                    if (free > 0 && free > ua.zentix.incoming.nuclear.model.WaveLoad.standsAlone(thick)) {
+                        for (int k = foot; k < y; k++) if (!props(wx, k, wz).fixed()) set(gone, idx(wx, k, wz));
+                    }
+                    free = 0;
+                    thick = Double.MAX_VALUE;
+                }
+            }
+        }
+    }
+
+    /** Thickness, m, of the narrow thing the block is part of; 0: it is wide on some side, or natural mass. */
+    private double slender(int wx, int y, int wz) {
+        double thin = Double.MAX_VALUE;
+        for (int axis = 0; axis < 2; axis++) {
+            int dx = 1 - axis, n = 1;
+            double t = props(wx, y, wz).stuff().thickness();
+            for (int side = -1; side <= 1; side += 2) {
+                for (int k = 1; standing(wx + dx * side * k, y, wz + axis * side * k); k++) {
+                    if (++n > SLENDER) return 0;
+                    t += props(wx + dx * side * k, y, wz + axis * side * k).stuff().thickness();
+                }
+            }
+            thin = Math.min(thin, t);
+        }
+        return thin;
     }
 
     /** Non-ground load-bearing block unsupported within {@link #C} before/after strike, not yet falling. */
@@ -1024,7 +1072,7 @@ final class Collapse {
                         if (own) landed.add((long) ((wz - LO) << 4 | (wx - LO)) << 40 | (long) (y - yb) << 16 | paletteOf(landedState(w.get(wx, y, wz))));
                         continue;
                     }
-                    if (RuinPlanner.hash(x, y, z, 71) >= Debris.SOLID_SHARE) continue;
+                    if (RuinPlanner.hash(x, y, z, 71) >= p.stuff().rubble()) continue;
                     int fall = Math.min(h, y - below);
                     double[] row = drifts[k * 2 + (p.wood() ? 1 : 0)];
                     double drift = row[fall];

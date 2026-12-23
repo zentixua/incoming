@@ -730,7 +730,7 @@ public final class NuclearPrep {
         return a == null ? null : a.plan();
     }
 
-    /** Ready ruin plan reached by its detonation's wave, with that detonation (its fire choice, {@link RuinContext#blockFires}). */
+    /** Ready ruin plan reached by its detonation's wave, with that detonation. */
     record Arrived(RuinPlan plan, Detonation d) {}
 
     /** {@link #arrivedPlan} with the detonation; null if none. */

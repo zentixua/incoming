@@ -34,6 +34,7 @@ import ua.zentix.incoming.compat.DhUpdates;
 import ua.zentix.incoming.compat.SableTerrain;
 import ua.zentix.incoming.grid.GridLights;
 import ua.zentix.incoming.net.S2C;
+import ua.zentix.fire.Fires;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.flash.FlashChar;
 import ua.zentix.incoming.util.Terrain;
@@ -65,8 +66,8 @@ import java.util.List;
  * latest write's light checks when a whole delivery is pending ({@link ChunkDelivery}). Distant Horizons LODs are
  * queued in the same tick ({@link DhUpdates}). Block entities/POIs change through the world afterward
  * ({@link ColumnScar#replace}: {@code onRemove} and consequences, no inventory drops, deferred data removed).
- * Queue places trunks in neighboring chunks after their ruins. Fires applied with
- * ruins (without {@code setBlock}: wall/tree fire does not wake neighbors), only fire tick scheduled.
+ * Queue places trunks in neighboring chunks after their ruins. What the light set burning is handed to the library of
+ * fires ({@link NukeFires}), block by block, after the blocks are written: a plan holds the places, never fire blocks.
  */
 public final class RuinPlan {
     /** Server chunk heightmaps; index is map type in {@link #heights}. */
@@ -79,6 +80,8 @@ public final class RuinPlan {
     static final int SECTION_SHIFT = 12, STATE_SHIFT = 20, STATE_MASK = 0x3FF;
     /** Position flag: check light after replacement. */
     static final int LIGHT = 1 << 30;
+    /** Fire flag: the wave blows it out, so it is no part of the detonation's count. */
+    static final int BLOWN = 1 << 29;
     /** Position flag: block entity/POI, changed through world. */
     static final int SLOW = 1 << 31;
     /** Distinct states fitting plan palette. */
@@ -139,7 +142,7 @@ public final class RuinPlan {
     private final RuinContext ctx;
     /** Fluid beside changes: position ({@link BlockPos#asLong}) to tick, flowing into breach or draining. */
     private final long[] fluidTicks;
-    /** Fires: position (as {@link #cells}) and fire state from palette. */
+    /** What the light sets burning: place (as {@link #cells}); {@link #BLOWN} where the wave will blow it out (flash layer). */
     private final int[] fires;
     /** Toppled-tree logs in neighboring chunks: position (height by surface at replacement), state. */
     private final LongArrayList outside;
@@ -153,17 +156,7 @@ public final class RuinPlan {
      */
     @Nullable
     private int[] flash;
-    /**
-     * Flash layer ({@link RuinPlanner#flash}): fires wave will extinguish (positions as {@link #fires}, no state,
-     * ascending) excluded from detonation fire count: extinguished with chunk ruins before first tick ({@link #write});
-     * null if none.
-     */
-    @Nullable
-    private int[] blown;
-    /** Sorted fire positions (no state), for lookup; computed on first request. */
-    @Nullable
-    private int[] fireKeys;
-    /** Sections with plan positions/fires (bit per section); computed on first request (server thread). */
+    /** Sections with plan positions (bit per section); computed on first request (server thread). */
     @Nullable
     private long[] sectionBits;
 
@@ -204,29 +197,6 @@ public final class RuinPlan {
         this.moves = pairs;
     }
 
-    /** Wave-blown flash-layer fires (plan-building thread). */
-    void blown(int[] cells) {
-        java.util.Arrays.sort(cells);
-        this.blown = cells;
-    }
-
-    /** Wave extinguishes flash-layer fire at {@code key}: excluded from detonation fire count. */
-    boolean isBlown(int key) {
-        return blown != null && java.util.Arrays.binarySearch(blown, key) >= 0;
-    }
-
-    /** Position (without state) among plan fires. */
-    boolean hasFire(int key) {
-        int[] keys = fireKeys;
-        if (keys == null) {
-            keys = new int[fires.length];
-            for (int k = 0; k < keys.length; k++) keys[k] = fires[k] & KEY_MASK;
-            java.util.Arrays.sort(keys);
-            fireKeys = keys;
-        }
-        return java.util.Arrays.binarySearch(keys, key) >= 0;
-    }
-
     /** Plan position (without state/flags): index in {@link #cells}, otherwise negative. */
     private int find(int key) {
         int lo = 0, hi = cells.length - 1;
@@ -243,49 +213,38 @@ public final class RuinPlan {
     static final int KEY_MASK = (1 << STATE_SHIFT) - 1;
 
     /**
-     * Pre-flash state from {@code live} in chunk bearing this layer: layer fire is air, layer
+     * Pre-flash state from {@code live} in chunk bearing this layer: layer
      * new state restores old; otherwise unchanged (post-flash edits stale ruin plan there).
      */
     BlockState beforeFlash(int key, BlockState live) {
-        if (live.getBlock() instanceof net.minecraft.world.level.block.BaseFireBlock && hasFire(key)) live = Blocks.AIR.defaultBlockState();
         int k = find(key);
         return k >= 0 && live == states[(cells[k] >>> STATE_SHIFT) & STATE_MASK] ? olds[k] : live;
     }
 
-    /** Whether layer has positions/fires in section {@code i} (server thread). */
+    /** Whether layer has positions in section {@code i} (server thread). */
     boolean touches(int i) {
         long[] bits = sectionBits;
         if (bits == null) {
             int top = 0;
             for (int c : cells) top = Math.max(top, section(c));
-            for (int c : fires) top = Math.max(top, section(c));
             bits = new long[(top >> 6) + 1];
             for (int c : cells) set(bits, section(c));
-            for (int c : fires) set(bits, section(c));
             sectionBits = bits;
         }
         return i >= 0 && (i >> 6) < bits.length && bit(bits, i);
     }
 
     /**
-     * Pre-flash world in chunk copy (ruin snapshot, {@link ChunkShot}): layer fire becomes air, positions matching layer's new
+     * Pre-flash world in chunk copy (ruin snapshot, {@link ChunkShot}): positions matching layer's new
      * state restore old; layer-column heightmaps/sky sources rescanned from copy ({@link #rescanCopy}): layer plan's
-     * “after” values omit its fires (fire raises world surface a block), invalid if chunk edited
-     * since layer snapshot. Touched sections ({@link #touches}) get own copies ({@link #copyStates}); null
+     * “after” values are invalid if the chunk was edited since layer snapshot. Touched sections ({@link #touches}) get own
+     * copies ({@link #copyStates}); null
      * means air section. Server thread.
      */
     void unflash(PalettedContainer<BlockState>[] sections, int minY, int[] shotHeights, @Nullable int[] sky) {
         BlockState air = Blocks.AIR.defaultBlockState();
         int[] top = new int[256];
         java.util.Arrays.fill(top, Integer.MIN_VALUE);
-        for (int c : fires) {
-            int column = c & 0xFF;
-            top[column] = Math.max(top[column], minY + (section(c) << 4) + ((c >> 8) & 15));
-            PalettedContainer<BlockState> s = sections[section(c)];
-            if (s != null && s.get(c & 15, (c >> 8) & 15, (c >> 4) & 15).getBlock() instanceof net.minecraft.world.level.block.BaseFireBlock) {
-                s.getAndSetUnchecked(c & 15, (c >> 8) & 15, (c >> 4) & 15, air);
-            }
-        }
         for (int k = 0; k < cells.length; k++) {
             int c = cells[k], i = section(c), column = c & 0xFF;
             top[column] = Math.max(top[column], minY + (i << 4) + ((c >> 8) & 15));
@@ -299,33 +258,6 @@ public final class RuinPlan {
             s.getAndSetUnchecked(c & 15, (c >> 8) & 15, (c >> 4) & 15, olds[k]);
         }
         rescanCopy(sections, minY, shotHeights, sky, top);
-    }
-
-    /**
-     * Detonation flash layer present ({@link FlashScorch#marked}) but plan absent from memory (ruins forgotten,
-     * server restart): fire in owned section copies ({@code own}) becomes air, fire-column heightmaps rescanned from copy.
-     * Server thread.
-     *
-     * @return whether copies contained fire
-     */
-    static boolean unfire(PalettedContainer<BlockState>[] sections, boolean[] own, int minY, int[] heights, @Nullable int[] sky) {
-        BlockState air = Blocks.AIR.defaultBlockState();
-        int[] top = new int[256];
-        java.util.Arrays.fill(top, Integer.MIN_VALUE);
-        boolean any = false;
-        for (int i = 0; i < sections.length; i++) {
-            PalettedContainer<BlockState> s = sections[i];
-            if (s == null || !own[i]) continue;
-            for (int k = 0; k < 4096; k++) {
-                int x = k & 15, y = k >> 8, z = (k >> 4) & 15;
-                if (!(s.get(x, y, z).getBlock() instanceof net.minecraft.world.level.block.BaseFireBlock)) continue;
-                s.getAndSetUnchecked(x, y, z, air);
-                top[z << 4 | x] = Math.max(top[z << 4 | x], minY + (i << 4) + y);
-                any = true;
-            }
-        }
-        if (any) rescanCopy(sections, minY, heights, sky, top);
-        return any;
     }
 
     /**
@@ -590,7 +522,7 @@ public final class RuinPlan {
         if (this == EMPTY) return 0;
         return 64 + 12L * cells.length + 8L * fluidTicks.length + 8L * oldHashes.length + 8L * states.length + 4L * fires.length + 4L * heights.length
                 + 8L * lightAt.length + (prints == null ? 0 : 16L * prints.length) + (outside == null ? 0 : 16L * outside.size()) + (biomes == null ? 0 : 96)
-                + (flash == null ? 0 : 4L * flash.length) + (blown == null ? 0 : 4L * blown.length);
+                + (flash == null ? 0 : 4L * flash.length);
     }
 
     private static int section(int cell) {
@@ -600,12 +532,10 @@ public final class RuinPlan {
     /**
      * Detonation {@code d} plan positions still same as at planning. Plan uses pre-flash world:
      * where detonation flash layer present ({@link RuinContext#flashed}), compare pre-layer world
-     * ({@link #beforeFlash}); layer marked without memory plan ({@link FlashScorch#marked}) means fire read
-     * as air, like snapshot of such chunk ({@link #unfire}).
+     * ({@link #beforeFlash}). What fire has burnt away since passes ({@link #unburnt}).
      */
     boolean current(LevelChunk chunk, Detonation d) {
-        RuinPlan flash = flashOf(chunk);
-        return current(chunk, flash, flash == null && FlashScorch.marked(chunk, d.id()));
+        return current(chunk, flashOf(chunk));
     }
 
     /** Chunk flash layer for checking this ruin plan (null for layer itself). */
@@ -615,11 +545,10 @@ public final class RuinPlan {
         return f == this ? null : f;
     }
 
-    private boolean current(LevelChunk chunk, @Nullable RuinPlan flash, boolean marked) {
+    private boolean current(LevelChunk chunk, @Nullable RuinPlan flash) {
         LevelChunkSection[] now = chunk.getSections();
-        // fire only where this detonation's flash reached the chunk and no player broke a block: a block a player removed
-        // changes the plan
-        boolean lit = (flash != null || marked) && !broken(chunk);
+        // a block a player removed changes the plan
+        boolean lit = Fires.touched(chunk) && !broken(chunk);
         int k = 0;
         while (k < cells.length) {
             int i = section(cells[k]);
@@ -630,7 +559,6 @@ public final class RuinPlan {
                 int c = cells[k];
                 BlockState live = s.getBlockState(c & 15, (c >> 8) & 15, (c >> 4) & 15);
                 if (flash != null) live = flash.beforeFlash(c & KEY_MASK, live);
-                else if (marked && fire(live)) live = Blocks.AIR.defaultBlockState();
                 h = mix(h, lit ? unburnt(live, olds[k]) : live);
             }
             if (h != oldHashes[i]) return false;
@@ -642,7 +570,7 @@ public final class RuinPlan {
     @Nullable
     String staleCells(LevelChunk chunk, Detonation d) {
         RuinPlan flash = flashOf(chunk);
-        boolean marked = flash == null && FlashScorch.marked(chunk, d.id());
+        boolean lit = Fires.touched(chunk) && !broken(chunk);
         LevelChunkSection[] now = chunk.getSections();
         java.util.Map<String, Integer> diff = new java.util.TreeMap<>();
         for (int k = 0; k < cells.length; k++) {
@@ -650,16 +578,15 @@ public final class RuinPlan {
             if (i >= now.length) return "section out of range";
             BlockState live = now[i].getBlockState(c & 15, (c >> 8) & 15, (c >> 4) & 15);
             if (flash != null) live = flash.beforeFlash(c & KEY_MASK, live);
-            else if (marked && fire(live)) live = Blocks.AIR.defaultBlockState();
-            if ((flash != null || marked) && !broken(chunk)) live = unburnt(live, olds[k]);
+            if (lit) live = unburnt(live, olds[k]);
             if (normal(live) != normal(olds[k])) diff.merge(olds[k].getBlock().getDescriptionId() + "→" + live.getBlock().getDescriptionId(), 1, Integer::sum);
         }
         return diff.isEmpty() ? null : diff.toString();
     }
 
     /**
-     * Fire between the flash and the wave (chunks the flash layer reached) still matches the plan: a flammable block now fire or air burned, an air cell now
-     * fire caught. Minecraft fire eats a plank block in seconds, while a real building does not burn through in the
+     * Fire between the flash and the wave still matches the plan: a flammable block now fire or air burned, an air cell now
+     * fire caught. A block burns away in tens of seconds, while a real building does not burn through in the
      * seconds to a minute before the blast wave; the wave overwrites these cells anyway. Without this, the fires the flash
      * lights near a player kept turning ready plans stale and their ruins came up to 2 s after the wave (1 Mt).
      */
@@ -690,15 +617,14 @@ public final class RuinPlan {
 
     /**
      * Ruins in outside-world disk chunk copy for distant Distant Horizons LODs ({@link FarLods}): all plan positions
-     * (including world-path, copy has nothing to wake), optional {@code fires}, without detonation fire counter; copy
-     * does not consume it. Any thread, calling
+     * (including world-path, copy has nothing to wake); nothing burns in a copy. Any thread, calling
      * only copy sections. No darkened lamp twins on disk ({@code ChunkSaves}), so old-state hash uses
      * raw states.
      *
      * @return biome cells changed ({@link ScorchedBiomes#write}); −1 if plan positions differ (chunk
      *          edited since plan), copy invalid
      */
-    int applyToCopy(LevelChunkSection[] sections, boolean fires, net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome> biomeRegistry,
+    int applyToCopy(LevelChunkSection[] sections, net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome> biomeRegistry,
                         int minSection) {
         int k = 0;
         while (k < cells.length) {
@@ -713,28 +639,16 @@ public final class RuinPlan {
             if (h != oldHashes[i]) return -1;
         }
         for (int c : cells) sections[section(c)].setBlockState(c & 15, (c >> 8) & 15, (c >> 4) & 15, states[(c >>> STATE_SHIFT) & STATE_MASK], false);
-        for (int c : fires ? this.fires : NONE) {
-            LevelChunkSection s = sections[section(c)];
-            if (s.getBlockState(c & 15, (c >> 8) & 15, (c >> 4) & 15).isAir()) {
-                s.setBlockState(c & 15, (c >> 8) & 15, (c >> 4) & 15, states[(c >>> STATE_SHIFT) & STATE_MASK], false);
-            }
-        }
         return biomes == null ? 0 : ScorchedBiomes.write(biomeRegistry, sections, minSection, biomes);
     }
 
     /**
-     * For tests: chunk section copies (with biomes) as this plan alone would produce, all positions/fires where
-     * air, without fire counter ({@link #applyToCopy}).
+     * For tests: chunk section copies (with biomes) as this plan alone would produce, all positions ({@link #applyToCopy}).
      */
     public LevelChunkSection[] testAppliedCopy(ServerLevel level, LevelChunk chunk) {
-        return testAppliedCopy(level, chunk, true);
-    }
-
-    /** As {@link #testAppliedCopy(ServerLevel, LevelChunk)}; {@code fires} false as for a past detonation, which ignites nothing. */
-    public LevelChunkSection[] testAppliedCopy(ServerLevel level, LevelChunk chunk, boolean fires) {
         LevelChunkSection[] live = chunk.getSections(), out = new LevelChunkSection[live.length];
         for (int i = 0; i < live.length; i++) out[i] = copyOf(live[i]);
-        if (this != EMPTY && applyToCopy(out, fires, level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME), chunk.getMinSection()) < 0) {
+        if (this != EMPTY && applyToCopy(out, level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME), chunk.getMinSection()) < 0) {
             throw new IllegalStateException("plan does not fit chunk " + chunk.getPos());
         }
         return out;
@@ -819,9 +733,8 @@ public final class RuinPlan {
 
     /**
      * Apply ruins (chunk/neighbors fully loaded, caller checks). Stale plan not applied. Where detonation
-     * flash layer present ({@link FlashScorch}), overwrite with ruins ({@link #write}): layer fire absent
-     * from ruin fires (wave-blown, buried, support removed) extinguished, remainder continues and
-     * receives first tick only now; chunk layer mark cleared.
+     * flash layer present ({@link FlashScorch}), overwrite with ruins ({@link #write}). The wave blows out a share of what
+     * burns in the chunk ({@link NukeFires#wave}).
      *
      * @param d detonation owning ruins: flash scorch uses its layer. Not {@code ctx.d}: prebuilt ruins
      *           use geometry without ID/time ({@code NuclearWarhead.geometry}), while scorch layer must match
@@ -831,41 +744,35 @@ public final class RuinPlan {
     public boolean apply(ServerLevel level, LevelChunk chunk, Detonation d, ColumnScar.Budget budget) {
         if (this == EMPTY) {
             RuinContext kept = NuclearWorld.get(level).ruinsIfKept(d.id());
-            // ruins change no blocks, layer ignited fire: wave extinguishes all (otherwise remains unticked)
-            if (FlashScorch.marked(chunk, d.id())) {
-                RuinPlan flash = kept == null ? null : kept.flashed(chunk.getPos().toLong());
-                write(level, chunk, budget, System.nanoTime(), false, flash, flash == null, false);
-                FlashScorch.unmark(chunk, d.id());
-            }
+            NukeFires.wave(level, chunk, d);
             if (kept != null) kept.finished(chunk.getPos());
             return true;
         }
         long t = System.nanoTime();
         RuinPlan flash = flashOf(chunk);
-        boolean marked = flash == null && FlashScorch.marked(chunk, d.id());
-        if (!current(chunk, flash, marked)) return false;
+        if (!current(chunk, flash)) return false;
         try {
-            return applyCurrent(level, chunk, d, budget, t, flash, marked);
+            return applyCurrent(level, chunk, d, budget, t, flash);
         } finally {
             RuinCost.swap(RuinCost.band(d, chunk.getPos()), System.nanoTime() - t);
         }
     }
 
-    private boolean applyCurrent(ServerLevel level, LevelChunk chunk, Detonation d, ColumnScar.Budget budget, long t, @Nullable RuinPlan flash,
-                                 boolean marked) {
+    private boolean applyCurrent(ServerLevel level, LevelChunk chunk, Detonation d, ColumnScar.Budget budget, long t, @Nullable RuinPlan flash) {
         short[] motion = new short[256];
         for (int column = 0; column < 256; column++) motion[column] = (short) (chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, column & 15, column >> 4) + 1);
         // biome before blocks: Distant Horizons LOD reads chunk with biome after position writes
         boolean recoloured = biomes != null && ScorchedBiomes.write(level, chunk, biomes);
-        if (cells.length > 0 || fires.length > 0 || outside != null || fluidTicks.length > 0 || flash != null || marked) {
+        if (cells.length > 0 || outside != null || fluidTicks.length > 0 || flash != null) {
             // blocks outside plan positions checked before writes: afterward chunk different. Flash layer makes chunk differ
             // from pre-flash plan snapshot, so rescan plan columns from chunk
-            write(level, chunk, budget, t, flash == null && !marked && cells.length > 0 && sameBlocks(chunk), flash, marked, false);
+            write(level, chunk, t, flash == null && cells.length > 0 && sameBlocks(chunk));
         } else if (recoloured) {
             DhUpdates.mark(level, chunk.getPos(), level.getGameTime());
         }
+        NukeFires.wave(level, chunk, d);
+        light(level, chunk, d, budget);
         if (ctx != null) ctx.applied(chunk, this, motion);
-        FlashScorch.unmark(chunk, d.id());
         // flash scorch with ruins (layer already applied: replace with surviving scorch); old flash traces
         // on changed blocks removed
         if (ctx != null) ua.zentix.incoming.nuclear.flash.FlashSync.chars(level, chunk, d, flash());
@@ -874,14 +781,10 @@ public final class RuinPlan {
 
     /**
      * Apply flash layer ({@link RuinPlanner#flash}) at flash, before wave ({@link FlashScorch}; server
-     * thread, chunk fully loaded, neighbors too near Sable craft): positions/fires directly into sections like ruins; players
-     * get same-tick section packets, Distant Horizons LODs updated, face scorch in {@code d} layer. No fire ticks
-     * scheduled: before ruins fire neither grows, spreads nor dies, so pre-flash ruin-plan positions
-     * remain valid whenever ruins applied; {@link #apply} schedules continuing fire. Only wave-surviving fires enter
-     * detonation count ({@link #blown}); wave-blown ones extinguished before first tick. Layer recorded in detonation
-     * ruins ({@link RuinContext#flashed}) for chunk validation/pre-flash snapshots; if
-     * fire ignited, also chunk mark ({@link FlashScorch#mark}): ruins built without layer plan (after
-     * restart) know chunk fire belongs to layer.
+     * thread, chunk fully loaded, neighbors too near Sable craft): positions directly into sections like ruins; players
+     * get same-tick section packets, Distant Horizons LODs updated, face scorch in {@code d} layer. What the light sets
+     * burning burns at once ({@link NukeFires}). Layer recorded in detonation
+     * ruins ({@link RuinContext#flashed}) for chunk validation/pre-flash snapshots.
      *
      * @return fires ignited (including wave-blown); −1 stale layer (positions changed since snapshot): nothing
      *          changed
@@ -889,40 +792,49 @@ public final class RuinPlan {
     int applyFlash(ServerLevel level, LevelChunk chunk, Detonation d, ColumnScar.Budget budget) {
         if (this == EMPTY || ctx == null) return 0;
         long t = System.nanoTime();
-        if (!current(chunk, null, false)) return -1;
+        if (!current(chunk, (RuinPlan) null)) return -1;
         boolean shotCurrent = ctx.beforeFlash(level, chunk);
         boolean recoloured = biomes != null && ScorchedBiomes.write(level, chunk, biomes);
-        int lit = 0;
-        if (cells.length > 0 || fires.length > 0) {
-            lit = write(level, chunk, budget, t, cells.length > 0 && sameBlocks(chunk), null, false, true);
+        if (cells.length > 0) {
+            write(level, chunk, t, sameBlocks(chunk));
         } else if (recoloured) {
             DhUpdates.mark(level, chunk.getPos(), level.getGameTime());
         }
         ctx.flashed(chunk, this, shotCurrent);
-        if (lit > 0) FlashScorch.mark(chunk, d.id());
         ua.zentix.incoming.nuclear.flash.FlashSync.chars(level, chunk, d, flash());
+        return light(level, chunk, d, budget);
+    }
+
+    /** What the light sets burning, on the blocks as they are written now; what the wave leaves of it counts for the detonation. */
+    private int light(ServerLevel level, LevelChunk chunk, Detonation d, ColumnScar.Budget budget) {
+        if (fires.length == 0 || !budget.ignites || !IncomingConfig.SERVER.nukeFires.get()) return 0;
+        int most = IncomingConfig.SERVER.nukeMaxFires.get(), lit = 0;
+        ua.zentix.base.api.Cause cause = NukeFires.cause(level, d);
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int c : fires) {
+            if (budget.fires >= most) break;
+            BlockPos p = at(m, c, chunk.getPos().getMinBlockX(), chunk.getPos().getMinBlockZ(), chunk.getMinBuildHeight()).immutable();
+            if (Fires.burns(level, p)) continue;
+            Fires.light(level, p, cause);
+            if (!Fires.burns(level, p)) continue;
+            lit++;
+            if ((c & BLOWN) == 0) budget.fires++;
+        }
         return lit;
     }
 
     /**
      * @param untouched chunk blocks same as plan snapshot ({@link #sameBlocks})
-     * @param flash     applied chunk flash layer (ruins over it), otherwise null
-     * @param marked    layer marked without memory plan ({@link FlashScorch#marked}): chunk fire belongs to it
-     * @param layer     writing flash layer itself: no fire ticks, only wave-surviving fires counted
-     * @return fires ignited
      */
-    private int write(ServerLevel level, LevelChunk chunk, ColumnScar.Budget budget, long t, boolean untouched, @Nullable RuinPlan flash,
-                      boolean marked, boolean layer) {
+    private void write(ServerLevel level, LevelChunk chunk, long t, boolean untouched) {
         PHASES[0] += System.nanoTime() - t;
         t = System.nanoTime();
         // One write in phases, each loop its own small method (Write), so a deoptimisation on a branch first taken at the
         // front (a city chunk after field chunks) costs C2 a small recompile: a single write method compiles to 100-135 kB
         // and recompiles on each such branch (1 Mt over a city at 3 km: six recompiles, 3.85 CPU-s in the 4 s of the
         // front, on cores the client's render thread waits for). RuinWriteShapeTest holds the phase sizes.
-        Write w = new Write(level, chunk, budget, flash, marked, layer);
+        Write w = new Write(level, chunk);
         w.cells();
-        w.fires();
-        if (w.over) w.quench();
         if (w.was != null) w.sable();
         w.sectionStatus();
         PHASES[1] += System.nanoTime() - t;
@@ -930,7 +842,6 @@ public final class RuinPlan {
         // heightmaps/sky sources from plan; chunk edited since plan outside plan positions (block inside house), or
         // column “before” value differs, so rescan all plan columns from chunk
         if (!untouched || !setHeights(chunk)) rescanColumns(chunk);
-        if (w.lit > 0) w.fireSurface();
         PHASES[2] += System.nanoTime() - t;
         t = System.nanoTime();
         w.deltas();
@@ -953,17 +864,12 @@ public final class RuinPlan {
         dh = System.nanoTime() - dh;
         PHASES[4] += took;
         if (took > slowestWorldNanos) w.slowest(took, dh);
-        return w.lit;
     }
 
     /** One {@link #write} in its phases; fields carry what a later phase reads. Server thread. */
     private final class Write {
         final ServerLevel level;
         final LevelChunk chunk;
-        final ColumnScar.Budget budget;
-        @Nullable
-        final RuinPlan flash;
-        final boolean marked, layer;
         final ChunkPos pos;
         final int x0, z0, minY;
         final BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
@@ -973,19 +879,9 @@ public final class RuinPlan {
         final LevelChunkSection[] now;
         // changed sections and previous emptiness (bit per section, can exceed 64 sections)
         final long[] touched, wasEmpty;
-        // ruins over flash layer: layer fire present in plan positions/ruin fires or extinguished
-        final boolean over, ignites;
         // Sable sees state immediately before write (over layer, not plan's pre-flash world)
         @Nullable
         final BlockState[] was;
-        // extinguished layer fire (rubble, breach, wave-blown) needs light check, since fire emits light
-        LongArrayList quenched;
-        int layerCounted;
-        int lit, n;
-        int[] burning = NONE;
-        BlockState[] fireWas = NO_STATES;
-        LongArrayList out;
-        List<BlockState> outWas;
         ChunkHolder holder;
         List<ServerPlayer> players = List.of();
         boolean watched, ticking, whole, sections;
@@ -993,13 +889,9 @@ public final class RuinPlan {
         BlockState slowBlock;
         long slowBlockNanos;
 
-        Write(ServerLevel level, LevelChunk chunk, ColumnScar.Budget budget, @Nullable RuinPlan flash, boolean marked, boolean layer) {
+        Write(ServerLevel level, LevelChunk chunk) {
             this.level = level;
             this.chunk = chunk;
-            this.budget = budget;
-            this.flash = flash;
-            this.marked = marked;
-            this.layer = layer;
             pos = chunk.getPos();
             x0 = pos.getMinBlockX();
             z0 = pos.getMinBlockZ();
@@ -1007,13 +899,7 @@ public final class RuinPlan {
             now = chunk.getSections();
             touched = new long[(now.length + 63) >> 6];
             wasEmpty = new long[touched.length];
-            over = flash != null || marked;
-            ignites = budget.ignites && IncomingConfig.SERVER.nukeFires.get();
             was = SableTerrain.present() && SableTerrain.watched(level, chunk) ? new BlockState[cells.length] : null;
-            // ruins over layer without plan cannot identify counted chunk fires: return all layer counter took,
-            // then count continuing fire (fresh post-restart counter took none). With layer plan, per position
-            layerCounted = budget.layer.remove(pos.toLong());
-            if (marked) budget.fires = Math.max(0, budget.fires - layerCounted);
         }
 
         /** Plan positions into sections. */
@@ -1025,93 +911,9 @@ public final class RuinPlan {
                 LevelChunkSection s = now[i];
                 BlockState state = states[(c >>> STATE_SHIFT) & STATE_MASK];
                 BlockState live = s.getBlockState(c & 15, (c >> 8) & 15, (c >> 4) & 15);
-                if (over && fire(live) && keepsLayerFire(c, state)) continue;
                 touch(touched, wasEmpty, now, i);
                 s.setBlockState(c & 15, (c >> 8) & 15, (c >> 4) & 15, state, false);
                 if (was != null) was[k] = live;
-            }
-        }
-
-        /**
-         * Layer fire under plan position {@code c}: true where the plan's air keeps ruin fire (the position is left to
-         * {@link #fires}); otherwise records the position for a light check ({@link #quenched}), returns a counted fire
-         * to the detonation counter and returns false, and the write then replaces the fire.
-         */
-        private boolean keepsLayerFire(int c, BlockState state) {
-            // layer fire where plan says air with ruin fire (burned grass) continues, handled by fires below
-            if (state.isAir() && ignites && hasFire(c & KEY_MASK)) return true;
-            if (quenched == null) quenched = new LongArrayList();
-            quenched.add(at(m, c, x0, z0, minY).asLong());
-            if (flash != null && flash.counted(c & KEY_MASK)) budget.fires = Math.max(0, budget.fires - 1);
-            return false;
-        }
-
-        /**
-         * Fires where plan says air, until detonation fire counter exhausted; layer fire on ruin-fire position
-         * continues (ruin type: faces toward post-wave flammable neighbors).
-         */
-        void fires() {
-            if (fires.length > 0 && ignites) {
-                int maxFires = IncomingConfig.SERVER.nukeMaxFires.get();
-                burning = new int[fires.length];
-                fireWas = new BlockState[burning.length];
-                for (int k = 0; k < burning.length; k++) ignite(fires[k], maxFires);
-            }
-            if (layer && layerCounted > 0) budget.layer.put(pos.toLong(), layerCounted);
-        }
-
-        private void ignite(int c, int maxFires) {
-            int i = section(c);
-            LevelChunkSection s = now[i];
-            BlockState fire = states[(c >>> STATE_SHIFT) & STATE_MASK];
-            BlockState live = s.getBlockState(c & 15, (c >> 8) & 15, (c >> 4) & 15);
-            if (!live.isAir()) {
-                if (!over || !fire(live)) return;
-                // layer fire excluded from detonation count (layer predicts wave-blown, or no plan) but retained by ruins
-                // now enters count
-                if (flash == null || !flash.counted(c & KEY_MASK)) budget.fires++;
-                if (live != fire) {
-                    touch(touched, wasEmpty, now, i);
-                    s.setBlockState(c & 15, (c >> 8) & 15, (c >> 4) & 15, fire, false);
-                }
-            } else {
-                if (budget.fires >= maxFires) return;
-                touch(touched, wasEmpty, now, i);
-                s.setBlockState(c & 15, (c >> 8) & 15, (c >> 4) & 15, fire, false);
-                lit++;
-                if (!layer || !isBlown(c & KEY_MASK)) {
-                    budget.fires++;
-                    if (layer) layerCounted++;
-                }
-            }
-            fireWas[n] = live;
-            burning[n++] = c;
-        }
-
-        /** Layer fire absent from both plan positions and ruin fires (wave-blown, support removed) extinguished. */
-        void quench() {
-            Heightmap surface = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE);
-            BlockState air = Blocks.AIR.defaultBlockState();
-            for (int f : flash != null ? flash.fires : fireCells(now)) {
-                int key = f & KEY_MASK, i = section(f);
-                if (i >= now.length) continue;
-                LevelChunkSection s = now[i];
-                BlockState live = s.getBlockState(f & 15, (f >> 8) & 15, (f >> 4) & 15);
-                if (!fire(live) || find(key) >= 0 || ignites && hasFire(key)) continue;
-                touch(touched, wasEmpty, now, i);
-                s.setBlockState(f & 15, (f >> 8) & 15, (f >> 4) & 15, air, false);
-                at(m, f, x0, z0, minY);
-                // fire blocks neither motion nor sky: only world-surface heightmap changes
-                surface.update(f & 15, m.getY(), (f >> 4) & 15, air);
-                if (quenched == null) quenched = new LongArrayList();
-                quenched.add(m.asLong());
-                if (out == null) {
-                    out = new LongArrayList();
-                    outWas = new java.util.ArrayList<>();
-                }
-                out.add(m.asLong());
-                outWas.add(live);
-                if (flash != null && flash.counted(key)) budget.fires = Math.max(0, budget.fires - 1);
             }
         }
 
@@ -1122,15 +924,6 @@ public final class RuinPlan {
                 int c = cells[k];
                 at(m, c, x0, z0, minY);
                 SableTerrain.changed(level, chunk, m.getX(), m.getY(), m.getZ(), was[k], states[(c >>> STATE_SHIFT) & STATE_MASK]);
-            }
-            for (int k = 0; k < n; k++) {
-                at(m, burning[k], x0, z0, minY);
-                SableTerrain.changed(level, chunk, m.getX(), m.getY(), m.getZ(), fireWas[k], states[(burning[k] >>> STATE_SHIFT) & STATE_MASK]);
-            }
-            BlockState air = Blocks.AIR.defaultBlockState();
-            for (int k = 0; out != null && k < out.size(); k++) {
-                m.set(out.getLong(k));
-                SableTerrain.changed(level, chunk, m.getX(), m.getY(), m.getZ(), outWas.get(k), air);
             }
         }
 
@@ -1144,16 +937,6 @@ public final class RuinPlan {
             }
         }
 
-        /** Fire is not air but blocks neither motion nor sky: only world-surface heightmap changes. */
-        void fireSurface() {
-            Heightmap surface = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE);
-            for (int k = 0; k < n; k++) {
-                if (!fireWas[k].isAir()) continue;
-                int c = burning[k];
-                surface.update(c & 15, minY + (section(c) << 4) + ((c >> 8) & 15), (c >> 4) & 15, states[(c >>> STATE_SHIFT) & STATE_MASK]);
-            }
-        }
-
         /** Small changes go as section packets unless a pending whole delivery will carry this write too. */
         void deltas() {
             holder = level.getChunkSource().chunkMap.getVisibleChunkIfPresent(pos.toLong());
@@ -1162,34 +945,18 @@ public final class RuinPlan {
             ticking = watched && holder.getTickingChunk() != null;
             if (ticking) {
                 for (int c : cells) if ((c & SLOW) == 0) changed++;
-                if (out != null) changed += out.size();
-                for (int k = 0; k < n; k++) if (fireWas[k] != states[(burning[k] >>> STATE_SHIFT) & STATE_MASK]) changed++;
             }
             whole = (ticking && ChunkDelivery.whole(changed)) || ChunkDelivery.waiting(level, chunk);
             sections = ticking && !whole;
             if (!sections) return;
             ChunkDelivery.deltas(changed);
             for (int c : cells) if ((c & SLOW) == 0) holder.blockChanged(at(m, c, x0, z0, minY));
-            for (int k = 0; out != null && k < out.size(); k++) holder.blockChanged(m.set(out.getLong(k)));
         }
 
-        /** Light checks in one engine task; new fires tick like newly placed fire and go to delta viewers. */
+        /** Light checks in one engine task. */
         void light() {
-            int extra = quenched == null ? 0 : quenched.size();
-            long[] checks = java.util.Arrays.copyOf(lightAt, lightAt.length + lit + extra);
-            int checked = lightAt.length;
-            for (int k = 0; k < extra; k++) checks[checked++] = quenched.getLong(k);
-            for (int k = 0; k < n; k++) {
-                int c = burning[k];
-                BlockState fire = states[(c >>> STATE_SHIFT) & STATE_MASK];
-                at(m, c, x0, z0, minY);
-                if (fireWas[k].isAir()) checks[checked++] = m.asLong();
-                if (sections && fireWas[k] != fire) holder.blockChanged(m);
-                // fire tick like newly placed fire (FireBlock.onPlace): 30–39 ticks, flash-layer fire starts with ruins
-                if (!layer) level.scheduleTick(m.immutable(), fire.getBlock(), 30 + (int) (RuinPlanner.hash(m.getX(), m.getY(), m.getZ(), 31) * 10));
-            }
             ua.zentix.incoming.work.BlockLighting.changed(level, chunk);
-            checkLight(level.getChunkSource().getLightEngine(), pos, checked == checks.length ? checks : java.util.Arrays.copyOf(checks, checked));
+            checkLight(level.getChunkSource().getLightEngine(), pos, lightAt);
         }
 
         /**
@@ -1310,22 +1077,6 @@ public final class RuinPlan {
         if (bit(touched, i)) return;
         set(touched, i);
         if (now[i].hasOnlyAir()) set(wasEmpty, i);
-    }
-
-    /** Layer fire at {@code key} counted toward detonation fires: layer ignited it, wave does not extinguish it. */
-    private boolean counted(int key) {
-        return hasFire(key) && !isBlown(key);
-    }
-
-    /** Chunk-section fire positions (like {@link #fires}, no state): layer fire with forgotten plan. Server thread. */
-    private static int[] fireCells(LevelChunkSection[] sections) {
-        it.unimi.dsi.fastutil.ints.IntArrayList out = new it.unimi.dsi.fastutil.ints.IntArrayList();
-        for (int i = 0; i < sections.length; i++) {
-            LevelChunkSection s = sections[i];
-            if (s.hasOnlyAir() || !ua.zentix.incoming.util.Palettes.contains(s.getStates(), RuinPlan::fire)) continue;
-            for (int k = 0; k < 4096; k++) if (fire(s.getBlockState(k & 15, k >> 8, (k >> 4) & 15))) out.add(i << SECTION_SHIFT | k);
-        }
-        return out.toIntArray();
     }
 
     /**

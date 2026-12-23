@@ -19,6 +19,8 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
 ## Laws
 - No building types, no scripts, no special cases: a wrong fall means a wrong law or a wrong `Material`. Tuned against `FallTest`'s buildings and `probe/destruction-law/gallery`, which must all still hold after a change.
 - Known limit of `Frame`: it counts how much load a bond carries, not how far, so a one-block rim of a blown-out roof can stand on posts nine blocks apart (scene `blast-inside`). Lowering a material's `shear` does not cure it; a plain term for bending (load times its way) makes failures run through a whole block of flats.
+- `Break`: a pulse that outlasts the plate's own movement (a nuclear wave, a gas explosion) takes the whole plate, a short one only
+  what it is strong enough for around it. Natural ground supports whatever is built into it, however the two materials differ.
 - Only what was touched falls: `Frame` takes the state before the event as the measure, so a player's building that breaks the rules stands until it is hit. Balance too (`askew`): a part topples only when the event left it clearly worse than it stood.
 - Natural material is ground where it is deep or goes on into deep land, as a cave's roof does (`Frame.Ground`); a floor or a roof of plain stone is a part of the building. Land that floated before the event is its own ground (`island`). No bond starts above its own limit.
 - A hole or a crater is measured in metres of the world along the face and in metres of the material only into it: a block of a thin wall is still a metre wide.

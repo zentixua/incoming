@@ -9,11 +9,15 @@ advance, on site, from disk and in any chunk order.
 ## Pressure (`Blast`)
 - Pressure reaches only faces beside sky-connected air: above tops, 4 blocks into openings, and past breaches through
   connected air in columns ± 9. Bunkers, sealed caves and basements stay.
-- Facing surfaces get `max(p, Pr·cos θ)` (walls horizontally, Mach stem).
-- An element of thickness 1–3 along the wave (water at both ends counts as mass: aquarium glass breaks) fails at
-  `P ≥ threshold·k(t)`, k = 1, 2, 3.5. Elements breached at the face fail through. Ground breaks only if thin with sky on
-  both sides. Thresholds per block: `BlockResponse` (`nuke_*` tags or strength).
-- Tall narrow elements (≤ 6 along the axis, ground ≤ 4; `H ≥ 4t`, H counted while air is behind) topple.
+- What breaks is decided by the destruction library's strength law (`destruction.law.Break`), the same as for every other
+  explosion: the block's material, thickness, weight, span and supports. The nuke brings only its load (`WaveLoad`):
+  first the reflected blow on faces turned to the burst until relief from the edges clears it (3S/U), then, through the
+  positive phase, the whole overpressure on a closed room or the drag of the wind on what the wave flows round.
+- The law sees 7 blocks around the asked one (`Blast.SEEN`; farther counts as held), so any chunk's plan gives the same
+  answer. A plate is up to 4 blocks deep (`THICK`) and goes through its whole thickness; thicker is a mass and stands:
+  a bunker with 4 blocks of roof holds, 2 blocks over a room cave in.
+- Tall narrow elements (≤ 6 along the axis, ground ≤ 4; `H ≥ 4t`, H counted while air is behind) topple when the wind
+  bends them off at the foot, or when they are too tall to stand alone (Greenhill's height, `WaveLoad.standsAlone`).
 - Rounds: the second breaks what stood behind first breaches (≤ 6 wide, ground 4); the third goes through all
   neighbours' breaches (`remnants`).
 - Trees (log column with leaves, ≤ `Blast.MAX_TRUNK`) fall only whole, with the chance from `ForestBlowdown`
@@ -30,6 +34,8 @@ advance, on site, from disk and in any chunk order.
   from their chunk do not cross chunk lines (rare).
 - A block falls if the wave removed its support (it was within span, or the distance grew by ≥ 3); falling blocks
   support nobody. Structures unsupported before the strike cascade only from broken blocks; natural arches stand.
+- After the fall a tower core or pier up to 3 blocks wide with nothing left beside it falls if it is taller than it can
+  stand alone (`Collapse.alone`).
 - Leaves without trunks fall; water bodies up to `Collapse.MAX_DRAIN` positions and `DRAIN_WIDTH` wide with a breached
   bottom drain; attached blocks follow; liquids beside a breach tick.
 

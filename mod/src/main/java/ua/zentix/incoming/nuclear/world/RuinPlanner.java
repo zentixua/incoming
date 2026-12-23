@@ -18,7 +18,6 @@ import net.minecraft.world.phys.shapes.Shapes;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.nuclear.Detonation;
-import ua.zentix.incoming.nuclear.model.Blowout;
 import ua.zentix.incoming.nuclear.model.Fragility;
 import ua.zentix.incoming.nuclear.model.PulseIgnition;
 import ua.zentix.incoming.nuclear.model.ThermalModel;
@@ -87,20 +86,15 @@ public final class RuinPlanner {
 
     private static final BlockState DIRT = Blocks.DIRT.defaultBlockState(), COARSE_DIRT = Blocks.COARSE_DIRT.defaultBlockState(),
             PODZOL = Blocks.PODZOL.defaultBlockState(), DEAD_BUSH_STATE = Blocks.DEAD_BUSH.defaultBlockState(),
-            WATER = Blocks.WATER.defaultBlockState(), FIRE = Blocks.FIRE.defaultBlockState(), SOUL_FIRE = Blocks.SOUL_FIRE.defaultBlockState();
+            WATER = Blocks.WATER.defaultBlockState();
     /** Ground marked “snowy” beneath snow ({@code snowy}): no snow above means no snow appearance. */
     private static final BlockState[] SNOWY_GROUND = {Blocks.GRASS_BLOCK.defaultBlockState(), Blocks.PODZOL.defaultBlockState(),
             Blocks.MYCELIUM.defaultBlockState()};
     private static final Direction[] DIRECTIONS = Direction.values();
-    /** Fire faces toward flammable neighbors (like {@code FireBlock.getStateForPlacement}, no downward faces). */
-    private static final Direction[] FIRE_FACE_DIRS = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST, Direction.UP};
-    private static final net.minecraft.world.level.block.state.properties.BooleanProperty[] FIRE_FACES = {BlockStateProperties.NORTH,
-            BlockStateProperties.EAST, BlockStateProperties.SOUTH, BlockStateProperties.WEST, BlockStateProperties.UP};
-
     /** Property-table reset after which own states already present (server thread). */
     private static int ownStates = -1;
 
-    /** States plan writes itself (rubble, fire, ground): properties published with snapshots. */
+    /** States plan writes itself (rubble, ground): properties published with snapshots. */
     static void ensureOwnStates() {
         if (ownStates == Blast.generation) return;
         ownStates = Blast.generation;
@@ -111,18 +105,15 @@ public final class RuinPlanner {
             Blast.ensure(st);
             Blast.ensure(st.setValue(BlockStateProperties.SNOWY, true));
         }
-        for (BlockState st : Blocks.FIRE.getStateDefinition().getPossibleStates()) Blast.ensure(st);
-        for (BlockState st : Blocks.SOUL_FIRE.getStateDefinition().getPossibleStates()) Blast.ensure(st);
     }
 
     private RuinPlanner() {}
 
     /**
-     * For tests: whether a block broken at {@code pos} lands as rubble ({@link Debris#SOLID_SHARE} of broken blocks,
-     * by position). A broken block on the ground falls nowhere, so its rubble lands back on its own cell.
+     * For tests: whether a block broken at {@code pos} lands as rubble (the share its material leaves, by position). A broken block on the ground falls nowhere, so its rubble lands back on its own cell.
      */
-    public static boolean leavesRubble(BlockPos pos) {
-        return hash(pos.getX(), pos.getY(), pos.getZ(), 71) < Debris.SOLID_SHARE;
+    public static boolean leavesRubble(BlockPos pos, BlockState state) {
+        return hash(pos.getX(), pos.getY(), pos.getZ(), 71) < Blast.props(state).stuff().rubble();
     }
 
     /** Position/salt hash as number in [0, 1). */
@@ -283,14 +274,14 @@ public final class RuinPlanner {
     }
 
     /**
-     * For tests: incident ground pressure, psi, where wave can break plant: reflection on exposed
-     * face ({@link Blast#reflected}) reaches lowest plant threshold.
+     * For tests: incident ground pressure, psi, where the wave can tear off a plant: the blow on its exposed face reaches
+     * the weakest plant's strength.
      */
     public static double testPlantBreakPsi() {
-        double lo = 0, hi = BlockResponse.PLANT_PSI;
+        double lo = 0, hi = 50, tears = ua.zentix.base.api.Material.PLANT.bend() * 0.85;
         for (int i = 0; i < 40; i++) {
             double mid = (lo + hi) / 2;
-            if (Blast.reflected(mid) >= BlockResponse.PLANT_PSI * BlockResponse.JITTER_MIN) hi = mid;
+            if (ua.zentix.base.api.Shock.reflected(ua.zentix.incoming.nuclear.model.BlastModel.kpa(mid) * 1000) >= tears) hi = mid;
             else lo = mid;
         }
         return lo;
@@ -355,8 +346,7 @@ public final class RuinPlanner {
     /**
      * Chunk flash layer (any thread): light-only changes at flash, before wave ({@link FlashScorch}).
      * Like {@link #scorch} without pressure: no turf stripping (wave), all light-ignited fires (dry fuel from {@link ThermalModel#ignite},
-     * {@link #kindling}, without wave-blown fraction); fires wave will later extinguish ({@link Blowout}, same hash roll as ruins)
-     * listed in plan ({@link RuinPlan#blown}), extinguished by ruin replacement. Face scorch on blocks unchanged by light, using
+     * {@link #kindling}); what the wave will blow out ({@link NukeFires#stays}) is marked ({@link RuinPlan#BLOWN}). Face scorch on blocks unchanged by light, using
      * chunk/in-memory-neighbor window (absent neighbor means exposed edge face). Where wave breaks nothing, ruins from
      * pre-flash world change same positions to same states (GameTest {@code flashScorchesBeforeTheWaveAndRuinsMatch}): wave
      * replacement adds only wave changes beyond layer.
@@ -402,9 +392,9 @@ public final class RuinPlanner {
 
     /**
      * Ground by columns (any thread): rubble from collapsed structures, stripped turf, light, scorch, burned grass,
-     * burned plants, fires, trinitite and boiled water in fireball. {@code removed}, {@code wood} count
+     * burned plants, dry ones set burning, trinitite and boiled water in fireball. {@code removed}, {@code wood} count
      * removed blocks above column and wooden subset (null none removed: {@link #scorch}). {@code flash} is light only, without
-     * pressure ({@link #flash}): no turf stripping, all light-ignited fires, future wave-blown ones marked.
+     * pressure ({@link #flash}): no turf stripping, all light-ignited fires, what the wave will blow out marked.
      *
      * @return slope-adjusted column ground light for biome tiers
      */
@@ -447,12 +437,14 @@ public final class RuinPlanner {
             // a grass bed is fuel only where the biome cures it (Kindling): green turf chars and smokes, never sustains fire
             boolean bed = s.props(lx, ground, lz).is(Blast.Props.TURF) && (s.shot.cured >> ((lz >> 2) << 2 | lx >> 2) & 1) != 0;
             boolean stripped = ground(s, noise, lx, ground, lz, x, z, q, groundPsi, blockDamage);
-            plants(s, noise, lx, ground, lz, x, z, q, stripped);
-            // ignition compares exposure facing the fireball with its threshold: a slope gets no more than that
             double qFire = Math.min(q, lit);
-            if (fires && bed && !stripped && qFire >= ThermalModel.ignite(d.yieldKt()) && ground + 1 < s.maxY && s.get(lx, ground + 1, lz).isAir()) {
-                fire(s, x, ground + 1, z, PulseIgnition.share(qFire, PulseIgnition.Fuel.GRASS, d.yieldKt()), groundPsi, flash);
-            }
+            // a dry plant that catches stands and burns by the law of fires; ignition compares exposure facing the fireball
+            // with its threshold: a slope gets no more than that
+            boolean dry = fires && !stripped && qFire >= ThermalModel.ignite(d.yieldKt()) && ground + 1 < s.maxY && s.props(lx, ground + 1, lz).is(Blast.Props.PLANT);
+            if (dry && s.props(lx, ground + 1, lz).fuel() != null) continue;
+            double chance = dry && bed ? PulseIgnition.share(qFire, PulseIgnition.Fuel.GRASS, d.yieldKt()) : 0;
+            if (chance > 0) s.fire(x, ground + 1, z, chance, flash);
+            if (hash(x, ground + 1, z, CATCHES) >= chance) plants(s, noise, lx, ground, lz, x, z, q, stripped);
         }
         return heat;
     }
@@ -672,14 +664,8 @@ public final class RuinPlanner {
         for (BlockState st : SNOWY_GROUND) if (under.getBlock() == st.getBlock()) s.set(lx, ground, lz, st.setValue(BlockStateProperties.SNOWY, now));
     }
 
-    /**
-     * Fire at {@code x, y, z} the flash ignites with {@code chance}; the wave leaves {@link Blowout#keep} of it at ground
-     * pressure {@code psi}. {@code flash} means flash layer: it places fire by ignition chance and lists what the wave blows out
-     * (same position roll as ruins); ruins place the kept share ({@link Sections#finish}).
-     */
-    private static void fire(Sections s, int x, int y, int z, double chance, double psi, boolean flash) {
-        s.fire(x, y, z, chance, Blowout.keep(psi), flash);
-    }
+    /** Salt of the roll by place: whether the light sets the fuel there burning. */
+    private static final int CATCHES = 29;
 
     /** Cells a pulse ray crosses from fuel toward the ball before it must be outdoors (room depth to a window). */
     static final int RAY_CELLS = 16;
@@ -691,7 +677,7 @@ public final class RuinPlanner {
      * ball's middle ({@link ThermalShadow#aim}) through the pre-wave window snapshots: only air, glass and panes ({@link GlassPath}:
      * each window once, however obliquely the ray crosses it) and blocks without
      * collision pass, until the ray reaches a point no column covers, where the window terrain shadow takes over
-     * ({@link RuinContext.Grid#share}). The flame stands on the lit fuel ({@link #expose}), in this chunk; chance
+     * ({@link RuinContext.Grid#share}). Fuel that has fallen burns on where it lies ({@link Sections#finish}). Chance
      * {@link PulseIgnition#share(double, PulseIgnition.Fuel, double)}.
      */
     static void kindling(RuinContext.Grid g, Sections s, boolean flash) {
@@ -713,43 +699,37 @@ public final class RuinPlanner {
                     for (int lx = 0; lx < 16; lx++) {
                         BlockState st = shot.get(lx, y, lz);
                         PulseIgnition.Fuel fuel = view.get(st).fuel();
-                        if (fuel == null || s.get(lx, y, lz) != st) continue;
+                        if (fuel == null) continue;
                         int x = x0 + lx, z = z0 + lz;
                         if (inFireball(d, x, y, z)) continue;
                         double free = d.fluence(new Vec3(x + 0.5, y + 0.5, z + 0.5));
                         if (free < onset) continue;
-                        long at = expose(g, shot, view, x, y, z, ball, seen);
-                        if (at == NO_FIRE) continue;
-                        int fx = BlockPos.getX(at), fy = BlockPos.getY(at), fz = BlockPos.getZ(at);
+                        if (!exposed(g, shot, view, x, y, z, ball, seen)) continue;
                         double q = free * seen[0];
-                        if (q < onset) continue;
-                        fire(s, fx, fy, fz, PulseIgnition.share(q, fuel, d.yieldKt()), d.psi(new Vec3(fx + 0.5, fy, fz + 0.5)), flash);
+                        if (q >= onset) s.fire(x, y, z, PulseIgnition.share(q, fuel, d.yieldKt()), flash);
                     }
                 }
             }
         }
     }
 
-    private static final long NO_FIRE = Long.MIN_VALUE;
-
     /**
-     * Pulse path from fuel at {@code x, y, z} toward {@code ball} ({@link #kindling}): fire position or {@link #NO_FIRE};
-     * {@code seen[0]} — share of the free pulse arriving (visible ball share × glass). The flame stands on the fuel that burns:
-     * in the air cell above it, else in its air face neighbor toward the ball (the first cell the walk crosses, if it shares a
-     * face with the fuel), in this chunk; fuel with neither burns no flame. Voxel walk (Amanatides–Woo) through pre-wave snapshots, at most {@link #RAY_CELLS} cells.
+     * Whether the pulse reaches fuel at {@code x, y, z} from {@code ball} ({@link #kindling}); {@code seen[0]} — share of the
+     * free pulse arriving (visible ball share × glass). Fuel burns by a face in the air: the one above it, else the one
+     * toward the ball (the first cell the walk crosses, if it shares a face with the fuel). Voxel walk (Amanatides–Woo)
+     * through pre-wave snapshots, at most {@link #RAY_CELLS} cells.
      */
-    static long expose(RuinContext.Grid g, ChunkShot shot, Blast.PropsView view, int x, int y, int z, Vec3 ball, double[] seen) {
+    static boolean exposed(RuinContext.Grid g, ChunkShot shot, Blast.PropsView view, int x, int y, int z, Vec3 ball, double[] seen) {
         Vec3 from = new Vec3(x + 0.5, y + 0.5, z + 0.5);
-        if (y + 1 >= shot.maxY()) return NO_FIRE;
+        if (y + 1 >= shot.maxY()) return false;
         boolean airAbove = view.get(shot.get(x & 15, y + 1, z & 15)).air();
-        // fuel open to the sky (column top) with air on it: fire there, light as on the ground there; something without
-        // collision on top (a torch) leaves the flame its side toward the ball (the walk below)
+        // fuel open to the sky (column top) with air on it: light as on the ground there
         if (g.shadowHeight(x, z) <= y + 1 && airAbove) {
             seen[0] = g.share(from.add(0, 0.5, 0));
-            return seen[0] > 0 ? BlockPos.asLong(x, y + 1, z) : NO_FIRE;
+            return seen[0] > 0;
         }
         double dx = ball.x - from.x, dy = ball.y - from.y, dz = ball.z - from.z, len = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (len < 1e-6) return NO_FIRE;
+        if (len < 1e-6) return false;
         dx /= len;
         dy /= len;
         dz /= len;
@@ -759,7 +739,7 @@ public final class RuinPlanner {
         double ux = dx == 0 ? Double.POSITIVE_INFINITY : 1 / Math.abs(dx), uy = dy == 0 ? Double.POSITIVE_INFINITY : 1 / Math.abs(dy),
                 uz = dz == 0 ? Double.POSITIVE_INFINITY : 1 / Math.abs(dz);
         int cx = x, cy = y, cz = z;
-        long fire = airAbove ? BlockPos.asLong(x, y + 1, z) : NO_FIRE;
+        boolean face = airAbove;
         GlassPath glass = new GlassPath();
         boolean first = true;
         for (int k = 0; k < RAY_CELLS; k++) {
@@ -779,24 +759,23 @@ public final class RuinPlanner {
             }
             // a cell the ray only touches at a tie (its edge or corner) is not crossed: it neither blocks, lights nor ends the path
             if (Math.min(tx, Math.min(ty, tz)) - t <= GlassPath.TOUCH) continue;
-            if (cy < shot.minY || cy >= shot.maxY()) return NO_FIRE;
+            if (cy < shot.minY || cy >= shot.maxY()) return false;
             ChunkShot c = g.at((cx >> 4) - shot.x, (cz >> 4) - shot.z);
-            if (c == null) return NO_FIRE;
+            if (c == null) return false;
             Blast.Props p = view.get(c.get(cx & 15, cy, cz & 15));
-            if (!p.is(Blast.Props.TRANSMITS)) return NO_FIRE;
+            if (!p.is(Blast.Props.TRANSMITS)) return false;
             glass.enter(t, p.is(Blast.Props.GLAZING));
-            // the flame's side cell: the first cell crossed, if it shares a face with the fuel
-            if (first && fire == NO_FIRE && p.air() && Math.abs(cx - x) + Math.abs(cy - y) + Math.abs(cz - z) == 1 && cx >> 4 == shot.x
-                    && cz >> 4 == shot.z) fire = BlockPos.asLong(cx, cy, cz);
+            // the open side: the first cell crossed, if it shares a face with the fuel
+            if (first && p.air() && Math.abs(cx - x) + Math.abs(cy - y) + Math.abs(cz - z) == 1) face = true;
             first = false;
             // outdoors: no column covers this cell, the window's terrain line decides the rest
             if (g.shadowHeight(cx, cz) <= cy + 1) {
-                if (fire == NO_FIRE) return NO_FIRE;
+                if (!face) return false;
                 seen[0] = glass.pass * g.share(new Vec3(cx + 0.5, cy + 0.5, cz + 0.5));
-                return seen[0] > 0 ? fire : NO_FIRE;
+                return seen[0] > 0;
             }
         }
-        return NO_FIRE;
+        return false;
     }
     /** Toppled trunk: horizontal logs along surface away from epicenter. */
     private static void lay(Sections s, long[] tree, BlockState log) {
@@ -830,13 +809,9 @@ public final class RuinPlanner {
         final int minY, maxY, sections, chunkX, chunkZ;
         /** Changes: section index {@code << 12} | position in section. */
         private final Int2ObjectOpenHashMap<BlockState> changes = new Int2ObjectOpenHashMap<>();
-        /**
-         * Fire candidates: position, ignition probability and wave-surviving fraction ({@link Blowout#keep}); several fuels
-         * lighting one cell combine their ignition first, the cell's blowout applies once.
-         */
+        /** Fuel the light may set burning: place and chance; what reaches one place by several ways adds up. */
         final LongArrayList fires = new LongArrayList();
-        final it.unimi.dsi.fastutil.doubles.DoubleArrayList fireChance = new it.unimi.dsi.fastutil.doubles.DoubleArrayList(),
-                fireKeep = new it.unimi.dsi.fastutil.doubles.DoubleArrayList();
+        final it.unimi.dsi.fastutil.doubles.DoubleArrayList fireChance = new it.unimi.dsi.fastutil.doubles.DoubleArrayList();
         /** Toppled-tree logs in neighboring chunks: position (height from surface at replacement) and state. */
         final LongArrayList outside = new LongArrayList();
         final List<BlockState> outsideState = new ArrayList<>();
@@ -881,12 +856,12 @@ public final class RuinPlanner {
             changed.add(k);
         }
 
-        /** Fire candidate index by position: several fuels lighting one cell ignite it if any does. */
+        /** Index in {@link #fires} by place. */
         private final it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap fireAt = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
-        /** Flash layer: fires by ignition chance, the wave-blown listed; otherwise ruins: fires the wave keeps. */
+        /** Flash layer: all that catches, with a mark on what the wave will blow out; otherwise ruins: what the wave leaves burning. */
         private boolean flashLayer;
 
-        void fire(int x, int y, int z, double chance, double keep, boolean flash) {
+        void fire(int x, int y, int z, double chance, boolean flash) {
             if (chance <= 0) return;
             flashLayer = flash;
             long at = BlockPos.asLong(x, y, z);
@@ -898,41 +873,6 @@ public final class RuinPlanner {
             fireAt.put(at, fires.size());
             fires.add(at);
             fireChance.add(chance);
-            fireKeep.add(keep);
-        }
-
-        /** State at world coordinates after plan: air outside chunk (fire chooses shape from in-chunk neighbors). */
-        private BlockState at(int x, int y, int z) {
-            if (x >> 4 != chunkX || z >> 4 != chunkZ) return AIR;
-            return get(x & 15, y, z & 15);
-        }
-
-        /**
-         * Fire at plan position if survivable (like {@code FireBlock.canSurvive}); null if not. Fire type
-         * like {@code BaseFireBlock.getState}: blue on blue-fire base, normal otherwise; faces toward flammable neighbors.
-         */
-        @Nullable
-        private BlockState fireAt(int x, int y, int z) {
-            if (!at(x, y, z).isAir()) return null;
-            Blast.Props below = view.get(at(x, y - 1, z));
-            BlockState fire;
-            if (below.is(Blast.Props.SOUL_BASE)) {
-                fire = SOUL_FIRE;
-            } else if (!below.is(Blast.Props.FLAMMABLE) && !below.is(Blast.Props.STURDY_UP)) {
-                fire = FIRE;
-                for (int k = 0; k < FIRE_FACES.length; k++) {
-                    Direction dir = FIRE_FACE_DIRS[k];
-                    fire = fire.setValue(FIRE_FACES[k], view.get(at(x + dir.getStepX(), y + dir.getStepY(), z + dir.getStepZ())).is(Blast.Props.FLAMMABLE));
-                }
-            } else {
-                fire = FIRE;
-            }
-            if (below.is(Blast.Props.STURDY_UP)) return fire;
-            if (fire.getBlock() != Blocks.FIRE) return null;
-            for (Direction dir : DIRECTIONS) {
-                if (view.get(at(x + dir.getStepX(), y + dir.getStepY(), z + dir.getStepZ())).is(Blast.Props.FLAMMABLE)) return fire;
-            }
-            return null;
         }
 
         RuinPlan finish(RuinContext ctx, long[] fluidTicks, @Nullable ScorchedBiomes.Cells biomes) {
@@ -941,26 +881,21 @@ public final class RuinPlanner {
             java.util.Arrays.sort(cells);
             int n = 0;
             for (int k = 0; k < cells.length; k++) if (k == 0 || cells[k] != cells[k - 1]) cells[n++] = cells[k];
-            // fires: roll from position hash (plan/detonation match), position where fire survives on ruins
-            IntArrayList fireCells = new IntArrayList(), blown = new IntArrayList();
-            List<BlockState> fireStates = new ArrayList<>();
+            // fires: rolls from position hash (plan/detonation match); fuel that fell burns on in what lies under its place
+            it.unimi.dsi.fastutil.ints.Int2IntLinkedOpenHashMap burning = new it.unimi.dsi.fastutil.ints.Int2IntLinkedOpenHashMap();
             for (int k = 0; k < fires.size(); k++) {
                 long f = fires.getLong(k);
                 int fx = BlockPos.getX(f), fy = BlockPos.getY(f), fz = BlockPos.getZ(f);
-                double roll = hash(fx, fy, fz, 29), chance = fireChance.getDouble(k), kept = chance * fireKeep.getDouble(k);
-                if (roll >= (flashLayer ? chance : kept)) continue;
-                int i = (fy - minY) >> 4;
-                if (i < 0 || i >= sections) continue;
-                BlockState fire = fireAt(fx, fy, fz);
-                if (fire == null) continue;
-                int cell = i << RuinPlan.SECTION_SHIFT | (fy & 15) << 8 | (fz & 15) << 4 | fx & 15;
-                fireCells.add(cell);
-                fireStates.add(fire);
-                // same roll as ruins (their probability chance · keep): wave extinguishes what ruins would not ignite
-                if (roll >= kept) blown.add(cell);
+                if (hash(fx, fy, fz, CATCHES) >= fireChance.getDouble(k)) continue;
+                boolean stays = NukeFires.stays(ctx.d, fx, fy, fz);
+                if (!stays && !flashLayer) continue;
+                while (fy > minY && get(fx & 15, fy, fz & 15).isAir()) fy--;
+                Blast.Props fuel = props(fx & 15, fy, fz & 15);
+                if (fuel.fuel() == null && !fuel.is(Blast.Props.FLAMMABLE)) continue;
+                burning.merge(key(fx & 15, fy, fz & 15), stays ? 0 : RuinPlan.BLOWN, (a, b) -> a & b);
             }
             ChunkPos pos = new ChunkPos(chunkX, chunkZ);
-            if (n == 0 && fireCells.isEmpty() && outside.isEmpty() && fluidTicks.length == 0) return RuinPlan.nothing(ctx, biomes);
+            if (n == 0 && burning.isEmpty() && outside.isEmpty() && fluidTicks.length == 0) return RuinPlan.nothing(ctx, biomes);
             // column tops after ruins: removed/new blocks below change light beyond sky-source change
             int[] topChanged = new int[256];
             java.util.Arrays.fill(topChanged, Integer.MIN_VALUE);
@@ -1004,21 +939,13 @@ public final class RuinPlanner {
                 olds[kept] = was;
                 cells[kept++] = c | idx << RuinPlan.STATE_SHIFT | (light ? RuinPlan.LIGHT : 0) | (slow ? RuinPlan.SLOW : 0);
             }
-            int[] fireOut = new int[fireCells.size()];
-            for (int k = 0; k < fireOut.length; k++) {
-                BlockState fire = fireStates.get(k);
-                int idx = palette.computeIfAbsent(fire, s -> {
-                    states.add((BlockState) s);
-                    return states.size() - 1;
-                });
-                if (idx >= RuinPlan.MAX_STATES) throw new IllegalStateException("Ruins of chunk " + pos + ": more than " + RuinPlan.MAX_STATES + " states");
-                fireOut[k] = fireCells.getInt(k) | idx << RuinPlan.STATE_SHIFT;
-            }
+            int[] fireOut = new int[burning.size()];
+            int at = 0;
+            for (var e : burning.int2IntEntrySet()) fireOut[at++] = e.getIntKey() | e.getIntValue();
             if (kept == 0 && fireOut.length == 0 && outside.isEmpty() && fluidTicks.length == 0) return RuinPlan.nothing(ctx, biomes);
             RuinPlan plan = new RuinPlan(java.util.Arrays.copyOf(cells, kept), hashes, states.toArray(new BlockState[0]), java.util.Arrays.copyOf(olds, kept), fireOut,
                     heights, lightAt.toLongArray(), shot.prints.clone(), shot.normalPrints(view),
                     outside.isEmpty() ? null : outside, outside.isEmpty() ? null : outsideState, ctx, fluidTicks, biomes);
-            if (!blown.isEmpty()) plan.blown(blown.toIntArray());
             if (!moves.isEmpty()) plan.moves(moves.toLongArray());
             return plan;
         }

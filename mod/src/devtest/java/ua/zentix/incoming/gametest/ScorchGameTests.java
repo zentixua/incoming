@@ -12,7 +12,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
-import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoublePlantBlock;
@@ -24,6 +23,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.fire.Fires;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.ThermalModel;
@@ -316,6 +316,7 @@ public final class ScorchGameTests {
      */
     @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_scorch", skyAccess = true)
     public static void flashScorchesBeforeTheWaveAndRuinsMatch(GameTestHelper h) {
+        Burning.allow(h);
         ServerLevel level = h.getLevel();
         fillBiome(h, 0, 63, DRY_MEADOW);
         plants(h);
@@ -416,10 +417,6 @@ public final class ScorchGameTests {
                 h.assertTrue(n[0] > 0, "before the wave in " + name + " no scorched earth; " + setup);
                 h.assertTrue(n[1] > 0, "before the wave in " + name + " no fires; " + setup);
                 h.assertTrue(n[2] < 256, "before the wave in " + name + " the grass is intact; " + setup);
-                // layer fire - no tick until ruins: does not grow and does not go out while the plan of ruins around the world waits for a wave before the outbreak
-                int[] f = fires(h, c, 4);
-                h.assertTrue(f[1] == 0, "before the wave " + f[1] + " from " + f[0] + " fires in " + name + " there is already a tick");
-                h.assertTrue(c.getExistingData(ModAttachments.FLASH_LAYER).orElse(0) == d.id(), "at " + name + " no flash layer marker");
             }
             // wave: A - a queue of ruins (plan in the background), B - a plan ready before the outbreak
             q.offer(a, d);
@@ -437,24 +434,10 @@ public final class ScorchGameTests {
             h.assertTrue(afterA[1] <= before[0] && afterB[1] <= before[1], "after a wave of fires more than with an outbreak: A " + afterA[1] + " from " + before[0]
                     + ", B " + afterB[1] + " from " + before[1]);
             if (d.psi(midB) >= 2.5) h.assertTrue(afterB[1] < before[1], "the wave did not knock down the fire in B: " + afterB[1] + " from " + before[1] + "; " + setup);
-            // with ruins the fire burns further: tick - to each, the layer is unchecked
-            for (LevelChunk c : List.of(a, b)) {
-                int[] f = fires(h, c, 4);
-                h.assertTrue(f[0] == f[1], "after the ruins in " + c.getPos() + " without tick " + (f[0] - f[1]) + " from " + f[0] + " fires");
-                h.assertTrue(c.getExistingData(ModAttachments.FLASH_LAYER).isEmpty(), "after the ruins " + c.getPos() + " flash layer mark remains");
-            }
             Incoming.LOG.info("Flash layer before the wave, ruins after - the same world: {}; fires in A {} → {}, in B {} → {}", setup, before[0], afterA[1], before[1], afterB[1]);
         } finally {
             q.clear(level);
-            // fire of the platform - away: then it would burn and tick in the neighboring batch
-            for (LevelChunk c : inside) {
-                for (int x = c.getPos().getMinBlockX(); x <= c.getPos().getMaxBlockX(); x++) {
-                    for (int z = c.getPos().getMinBlockZ(); z <= c.getPos().getMaxBlockZ(); z++) {
-                        BlockPos p = new BlockPos(x, g.getY(), z);
-                        if (level.getBlockState(p).getBlock() instanceof BaseFireBlock) level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-                    }
-                }
-            }
+            for (LevelChunk c : inside) Burning.out(level, c);
         }
         h.succeed();
     }
@@ -472,6 +455,7 @@ public final class ScorchGameTests {
      */
     @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_busy", skyAccess = true)
     public static void flashLayerBeatsABusyLane(GameTestHelper h) {
+        Burning.allow(h);
         ServerLevel level = h.getLevel();
         fillBiome(h, 0, 63, DRY_MEADOW);
         plants(h);
@@ -537,7 +521,7 @@ public final class ScorchGameTests {
             Incoming.LOG.info("Flash layer on a busy lane: all {} chunks by tick {} ({}), {} fires", keys.length, doneAt - d.gameTime(), setup, lit);
         } finally {
             ScarQueue.seenForTest(null);
-            unfire(level, inside, ground, 4);
+            for (LevelChunk c : inside) Burning.out(level, c);
         }
         h.succeed();
     }
@@ -595,8 +579,6 @@ public final class ScorchGameTests {
         Detonation d = new Detonation(NuclearGameTests.nextId(level), new Vec3(mid.getMiddleBlockX() + 0.5, ground + 1 + 592, mid.getMiddleBlockZ() + 0.5),
                 ground + 1, 15, false, level.getGameTime(), 0, 0, 20_000, 7, 1f, false, 0.35f)
                 .withBlockFire(ua.zentix.incoming.strike.StrikeRules.fireBurnsOut(level));
-        // the rule changes after the burst: the world follows the detonation's choice, as the client does
-        rule.set(!tick, level.getServer());
         long[] keys = inside.stream().mapToLong(c -> c.getPos().toLong()).toArray();
         java.util.Set<Long> view = java.util.Arrays.stream(keys).boxed().collect(java.util.stream.Collectors.toSet());
         ScarQueue.seenForTest(view::contains);
@@ -611,14 +593,14 @@ public final class ScorchGameTests {
             h.assertTrue(flash.appliedChunks() == keys.length, "the layer reached " + flash.appliedChunks() + " of " + keys.length + " chunks");
             int lit = 0, scorched = 0;
             for (LevelChunk c : inside) {
-                lit += fires(h, c, 4)[0];
+                lit += fires(h, c, 4);
                 scorched += surface(h, c)[0];
             }
             Incoming.LOG.info("Flash with doFireTick {}: {} fires, {} scorched cells", tick, lit, scorched);
             return new int[]{lit, scorched};
         } finally {
             ScarQueue.seenForTest(null);
-            unfire(level, inside, ground, 4);
+            for (LevelChunk c : inside) Burning.out(level, c);
             rule.set(was, level.getServer());
             ua.zentix.incoming.strike.StrikeRules.lightFrozenFireForTest(true);
         }
@@ -633,6 +615,7 @@ public final class ScorchGameTests {
      */
     @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_order", skyAccess = true)
     public static void urgentWritesEarliestDeadlineFirst(GameTestHelper h) {
+        Burning.allow(h);
         ServerLevel level = h.getLevel();
         fillBiome(h, 0, 63, Biomes.PLAINS);
         plants(h);
@@ -683,7 +666,7 @@ public final class ScorchGameTests {
                     + (firstDeadline - d.gameTime()) + ", latest " + (lastDeadline - d.gameTime()));
         } finally {
             ScarQueue.seenForTest(null);
-            unfire(level, inside, ground, 4);
+            for (LevelChunk c : inside) Burning.out(level, c);
         }
         h.succeed();
     }
@@ -710,17 +693,14 @@ public final class ScorchGameTests {
      *  over the world with a layer that editing the image returns to the world before the flash ({@code RuinPlan.unflash}: fire - air,
      *  layer places - old, column height maps - from a copy). A field of grass and wooden houses (fire flashes on the roofs; at the
      *  epicenter the wave blows off the roofs) in all chunks entirely on the site; layer - in all at once. The plan of each chunk - in the
-     *  server stream, in the background and from the disk - is the same as in the world before the outbreak (from the disk - as from the disk before the outbreak), and the world after the
-     *  ruins is the same as what the ruins alone would have given: the fire of the layer that the ruins do not have has gone out, the rest is burning with a tick; a place
-     *  which the ruins do not change - like after a layer (light near the wall, which was then demolished by a wave), the stages of the biome - no weaker than the
-     *  layer. Chunk, for whom the ruins of the explosion are completely forgotten (after an idle time, a restart), knows about the layer by the mark: fire in the
-     *  image is air, the ruins stand up, all the fire is ticked, the mark is removed; in the count of explosion fires - the fire that burns
-     *  further (after idle time, the counter is alive, and the fire of the chunk layer that it took leaves the count; after a restart, the counter
-     *  is new). The whole score is the fire of chunks with ruins and the fire of the layer in the score where there are no ruins. A chunk with a mark, whose detonation
-     *  is forgotten and there will be no ruins, gives the tick itself to the fire.
+     *  server stream, in the background and from the disk - is the same as in the world before the outbreak, and the world after the
+     *  ruins is the same as what the ruins alone would have given; a place which the ruins do not change - like after a layer (light near
+     *  the wall, which was then demolished by a wave), the stages of the biome - no weaker than the layer. A chunk whose ruins are
+     *  forgotten (after an idle time, a restart) gets them by a new plan, and nothing new is lit.
      */
     @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_unflash", skyAccess = true)
     public static void ruinsOverFlashWithoutShots(GameTestHelper h) {
+        Burning.allow(h);
         ServerLevel level = h.getLevel();
         fillBiome(h, 0, 63, DRY_MEADOW);
         plants(h);
@@ -772,21 +752,10 @@ public final class ScorchGameTests {
             boolean done = flash.finishForTest(level, d.gameTime() + 10_000);
             h.assertTrue(done && flash.appliedChunks() == n, "the flash layer is stuck in " + flash.appliedChunks() + " chunks of " + n);
             int roofFires = 0, lit = 0;
-            LevelChunk marked = null, forgotten = null, idle = null;
             for (LevelChunk c : inside) {
-                int[] f = fires(h, c, 8);
-                h.assertTrue(f[1] == 0, "fire layer with tick to ruins in " + c.getPos() + ": " + f[1] + " from " + f[0]);
-                lit += f[0];
-                for (int lx = 5; lx <= 10; lx++) {
-                    for (int lz = 5; lz <= 10; lz++) {
-                        if (level.getBlockState(new BlockPos(c.getPos().getMinBlockX() + lx, ground + 5, c.getPos().getMinBlockZ() + lz)).getBlock() instanceof BaseFireBlock) roofFires++;
-                    }
-                }
-                if (f[0] > 0) {
-                    idle = forgotten;
-                    forgotten = marked;
-                    marked = c;
-                }
+                lit += fires(h, c, 8);
+                int x = c.getPos().getMinBlockX(), z = c.getPos().getMinBlockZ();
+                roofFires += Burning.in(level, new BlockPos(x + 5, ground + 4, z + 5), new BlockPos(x + 10, ground + 4, z + 10));
             }
             h.assertTrue(roofFires > 0, "there are no fire flashes on the roofs: there is nothing at home (there are only fires " + lit + ")");
             // stages of the biome after the layer: ruins do not lower them (there was light before), where the wave replaced the ground - they remain
@@ -795,7 +764,6 @@ public final class ScorchGameTests {
                 flashBiomes[i] = biomeLevels(inside.get(i).getSections());
                 flashed[i] = blocks(inside.get(i));
             }
-            h.assertTrue(idle != null, "the flash layer lit the fire in less than three chunks");
             String roofs = roofs(inside, ground, expect);
             // plan of each chunk without pictures before the flash - in three ways
             RuinPlan[] background = new RuinPlan[n];
@@ -810,67 +778,35 @@ public final class ScorchGameTests {
                     if (way == 1) background[i] = p;
                 }
             }
-            // ruins: all chunks, except three, are plans in the background; two more - when the ruins of the explosion are forgotten (only a mark):
-            //  after idle time and after a restart; the last one is completely forgotten
+            // ruins of all chunks but the last by the plans made in the background; the last after the ruins of the explosion are forgotten
             int[] kept = new int[1];
-            for (int i = 0; i < n; i++) {
+            for (int i = 0; i < n - 1; i++) {
                 LevelChunk c = inside.get(i);
-                if (c == marked || c == forgotten || c == idle) continue;
                 h.assertTrue(background[i].apply(level, c, d, budget), "plan " + c.getPos() + " on top of layer is obsolete");
                 // the place that the ruins do not change, but the layer has changed (the light near the wall, which was then demolished by the wave - the slope towards the
-                //  ball on the ground before the wave), remains a trace of the layer; layer fire - no
+                //  ball on the ground before the wave), remains a trace of the layer
                 String diff = overFlash(c, expect[i], world[i], flashed[i], kept), biomes = differ(c, expect[i], flashBiomes[i], false);
                 if (biomes != null) diff = (diff == null ? "" : diff + "; ") + biomes;
                 if (diff != null) h.fail("chunk " + c.getPos() + " after the ruins on top of the layer is not the same as from the ruins alone (world | ruins): " + diff + "; " + roofs);
-                int[] f = fires(h, c, 8);
-                h.assertTrue(f[0] == f[1], "after the ruins in " + c.getPos() + " without tick " + (f[0] - f[1]) + " from " + f[0] + " fires");
-                h.assertTrue(c.getExistingData(ModAttachments.FLASH_LAYER).isEmpty(), "after the ruins " + c.getPos() + " layer mark remains");
             }
             NuclearWorld.get(level).forgetRuinsForTest(d.id());
-            // the ruins of the explosion are forgotten after being idle (RUINS_IDLE), and the counter of explosion fires is alive: the fire of the layer of the chunk that he took,
-            // , leaves the count, the one that burns further enters (otherwise the remaining fire of the layer would be counted twice, and the limit
-            //  would cut out new fires ahead of schedule)
-            h.assertTrue(FlashScorch.marked(idle, d.id()), "the layer fire chunk has no mark");
-            int layerIdle = budget.layerForTest(idle.getPos()), others = budget.firesForTest() - layerIdle;
-            h.assertTrue(layerIdle > 0, "at " + idle.getPos() + " there is no layer fire in the fire count: there is nothing to check");
-            h.assertTrue(RuinPlanner.plan(level, d, idle).apply(level, idle, d, budget), "chunk plan with layer mark (ruins forgotten, counter alive) is outdated");
-            int[] f = fires(h, idle, 8);
-            h.assertTrue(f[0] == f[1], "ruins by layer mark with live counter: no tick " + (f[0] - f[1]) + " from " + f[0] + " fires");
-            h.assertTrue(budget.firesForTest() - others == f[0], "ruins by layer mark with live counter: lit " + f[0] + ", in the count of explosion fires per chunk "
-                    + (budget.firesForTest() - others) + " (layer taken " + layerIdle + ")");
-            h.assertFalse(FlashScorch.marked(idle, d.id()), "ruins according to the layer mark with a live counter: the mark remains");
-            // the entire account of the detonation is what burns in the chunks with ruins, and the fire of the layer that he took, where there are no ruins yet
-            int counted = 0;
-            for (LevelChunk c : inside) counted += c == marked || c == forgotten ? budget.layerForTest(c.getPos()) : fires(h, c, 8)[0];
-            h.assertTrue(budget.firesForTest() == counted, "counting explosion fires " + budget.firesForTest() + ", but burns in cans of ruins "
-                    + "together with the fire of the layer in the account where there are no ruins, " + counted);
-            h.assertTrue(FlashScorch.marked(marked, d.id()), "the layer fire chunk has no mark");
-            RuinPlan alone = RuinPlanner.plan(level, d, marked);
-            // the counter for explosion fires after a restart is new: the fire of the layer that burns next is included in it
-            ColumnScar.Budget restarted = new ColumnScar.Budget(true);
-            h.assertTrue(alone.apply(level, marked, d, restarted), "chunk plan with layer mark (ruins forgotten) is outdated");
-            f = fires(h, marked, 8);
-            h.assertTrue(f[0] == f[1], "ruins by layer mark: no tick " + (f[0] - f[1]) + " from " + f[0] + " fires");
-            h.assertTrue(f[0] > 0 && restarted.firesForTest() == f[0], "ruins by layer mark: lit " + f[0] + ", counting explosion fires "
-                    + restarted.firesForTest());
-            h.assertFalse(FlashScorch.marked(marked, d.id()), "ruins by layer mark: mark left");
-            // chunk with a mark whose detonation is forgotten (the detonation check does not have in NuclearEvents): there will be no ruins - tick fire immediately
-            h.assertTrue(FlashScorch.burnOutForTest(level, forgotten), "the chunk with the mark of the layer of the forgotten explosion did not give the fire a tick");
-            f = fires(h, forgotten, 8);
-            h.assertTrue(f[0] > 0 && f[0] == f[1], "fire layer of forgotten detonation: no tick " + (f[0] - f[1]) + " from " + f[0]);
-            h.assertTrue(forgotten.getExistingData(ModAttachments.FLASH_LAYER).isEmpty(), "fire of the forgotten explosion layer: the mark remains");
-            Incoming.LOG.info("Ruins on top of the flash layer without pictures before the flash are the same: {} chunks, fires of the {} layer (on the roofs of {}), places with a trace of the layer that the ruins do not change, {}; "
-                    + "ruins according to the mark with a live counter: the layer took {}, {} is on; {}", n, lit, roofFires, kept[0], layerIdle, budget.firesForTest() - others, roofs);
+            // after an idle time or a restart: the light's work is the world as it is, what it set burning burns on
+            LevelChunk last = inside.get(n - 1);
+            int burnt = fires(h, last, 8);
+            h.assertTrue(RuinPlanner.plan(level, d, last).apply(level, last, d, budget), "a chunk plan over a forgotten layer is outdated");
+            h.assertTrue(fires(h, last, 8) <= burnt, "the ruins lit " + fires(h, last, 8) + " where the light had lit " + burnt);
+            Incoming.LOG.info("Ruins on top of the flash layer without pictures before the flash are the same: {} chunks, {} blocks set burning (on the roofs {}), "
+                    + "places with a trace of the layer that the ruins do not change, {}; {}", n, lit, roofFires, kept[0], roofs);
         } finally {
             NuclearWorld.get(level).forgetRuinsForTest(d.id());
-            unfire(level, inside, ground, 8);
+            for (LevelChunk c : inside) Burning.out(level, c);
         }
         h.succeed();
     }
 
     /**
      * Chunk blocks after ruins on top of the layer: each place - as in {@code expected} (only ruins) or, if the ruins do not change it
-     *  ({@code expected} = {@code world}, world before the outbreak), - as after the layer ({@code flashed}), except fire. null —
+     *  ({@code expected} = {@code world}, world before the outbreak), - as after the layer ({@code flashed}). null —
      * so; {@code kept} - how many places with a layer trace.
      */
     @Nullable
@@ -882,7 +818,7 @@ public final class ScorchGameTests {
             int i = k >> 12, c = k & 4095;
             int want = Block.getId(expected[i].getBlockState(c & 15, c >> 8, (c >> 4) & 15));
             if (live[k] == want) continue;
-            if (want == world[k] && live[k] == flashed[k] && !(Block.stateById(live[k]).getBlock() instanceof BaseFireBlock)) {
+            if (want == world[k] && live[k] == flashed[k]) {
                 kept[0]++;
                 continue;
             }
@@ -948,37 +884,10 @@ public final class ScorchGameTests {
         return out.toString();
     }
 
-    /** Fire in a chunk from the top of the site to {@code up} blocks above it: total and how many with tick in the schedule. */
-    private static int[] fires(GameTestHelper h, LevelChunk c, int up) {
-        ServerLevel level = h.getLevel();
+    /** Burning blocks of a chunk from the top of the site to {@code up} blocks above it. */
+    private static int fires(GameTestHelper h, LevelChunk c, int up) {
         int ground = h.absolutePos(new BlockPos(0, 11, 0)).getY();
-        int[] n = new int[2];
-        for (int x = c.getPos().getMinBlockX(); x <= c.getPos().getMaxBlockX(); x++) {
-            for (int z = c.getPos().getMinBlockZ(); z <= c.getPos().getMaxBlockZ(); z++) {
-                for (int y = ground; y <= ground + up; y++) {
-                    BlockPos p = new BlockPos(x, y, z);
-                    BlockState st = level.getBlockState(p);
-                    if (!(st.getBlock() instanceof BaseFireBlock)) continue;
-                    n[0]++;
-                    if (level.getBlockTicks().hasScheduledTick(p, st.getBlock())) n[1]++;
-                }
-            }
-        }
-        return n;
-    }
-
-    /** The fire of the chunks is gone (then it would burn and tick in the neighboring batches). */
-    private static void unfire(ServerLevel level, List<LevelChunk> chunks, int ground, int up) {
-        for (LevelChunk c : chunks) {
-            for (int x = c.getPos().getMinBlockX(); x <= c.getPos().getMaxBlockX(); x++) {
-                for (int z = c.getPos().getMinBlockZ(); z <= c.getPos().getMaxBlockZ(); z++) {
-                    for (int y = ground; y <= ground + up; y++) {
-                        BlockPos p = new BlockPos(x, y, z);
-                        if (level.getBlockState(p).getBlock() instanceof BaseFireBlock) level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-                    }
-                }
-            }
-        }
+        return Burning.in(h.getLevel(), c, ground, ground + up);
     }
 
     /**
@@ -992,7 +901,7 @@ public final class ScorchGameTests {
         return after >= before ? new int[]{first, ((first + 3) << 4) + 5} : new int[]{last - 2, ((last - 2) << 4) - 5};
     }
 
-    /** The top of the site in a chunk: scorched earth (earth, burning), fires above it, surviving plants. */
+    /** The top of the site in a chunk: scorched earth, burning turf and plants, plants the light left whole. */
     private static int[] surface(GameTestHelper h, LevelChunk c) {
         ServerLevel level = h.getLevel();
         int ground = h.absolutePos(new BlockPos(0, 11, 0)).getY();
@@ -1001,8 +910,9 @@ public final class ScorchGameTests {
             for (int z = c.getPos().getMinBlockZ(); z <= c.getPos().getMaxBlockZ(); z++) {
                 BlockState top = level.getBlockState(new BlockPos(x, ground, z)), above = level.getBlockState(new BlockPos(x, ground + 1, z));
                 if (top.is(Blocks.DIRT) || top.is(Blocks.COARSE_DIRT) || top.is(Blocks.PODZOL)) n[0]++;
-                if (above.getBlock() instanceof BaseFireBlock) n[1]++;
-                if (above.is(Blocks.SHORT_GRASS) || above.is(Blocks.TALL_GRASS)) n[2]++;
+                boolean burns = !above.is(Blocks.HAY_BLOCK) && !above.is(Blocks.WHITE_WOOL) && Fires.burns(level, new BlockPos(x, ground + 1, z));
+                if (burns || Fires.burns(level, new BlockPos(x, ground, z))) n[1]++;
+                if (!burns && (above.is(Blocks.SHORT_GRASS) || above.is(Blocks.TALL_GRASS))) n[2]++;
             }
         }
         return n;
@@ -1068,6 +978,7 @@ public final class ScorchGameTests {
      */
     @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_kindling", skyAccess = true)
     public static void flashIgnitesOnlyDryFuel(GameTestHelper h) {
+        Burning.allow(h);
         ServerLevel level = h.getLevel();
         fillBiome(h, 0, 63, Biomes.PLAINS);
         plants(h);
@@ -1116,20 +1027,15 @@ public final class ScorchGameTests {
             h.assertTrue(burned > 0, "the flash burned no turf: nothing checked; " + setup);
             h.assertTrue(turf == 0, turf + " fires on green turf; " + setup);
             int bales = 0;
-            for (BlockPos p : hay) if (level.getBlockState(p.above()).getBlock() instanceof BaseFireBlock) bales++;
+            for (BlockPos p : hay) if (Fires.burns(level, p)) bales++;
             h.assertTrue(bales >= 3, "fire on " + bales + " of 4 hay bales; " + setup);
             h.assertTrue(firesIn(level, fx + 9, fz + 3, ground) > 0, "no fire behind the glass; " + setup);
-            // the flame stands on the wool that burns, never on the floor beside it or past the wall
+            // the wool burns, never the floor beside it or what is past the wall
             int onWool = 0;
             for (int[] o : new int[][]{{1, 1}, {3, 1}, {1, 3}, {3, 3}}) {
-                if (level.getBlockState(new BlockPos(fx + 9 + o[0], ground + 2, fz + 3 + o[1])).getBlock() instanceof BaseFireBlock) onWool++;
+                if (Fires.burns(level, new BlockPos(fx + 9 + o[0], ground + 1, fz + 3 + o[1]))) onWool++;
             }
-            int around = 0;
-            for (int x = fx + 8; x <= fx + 14; x++) {
-                for (int z = fz + 2; z <= fz + 8; z++) {
-                    for (int y = ground + 1; y <= ground + 6; y++) if (level.getBlockState(new BlockPos(x, y, z)).getBlock() instanceof BaseFireBlock) around++;
-                }
-            }
+            int around = Burning.in(level, new BlockPos(fx + 8, ground + 1, fz + 2), new BlockPos(fx + 14, ground + 6, fz + 8));
             h.assertTrue(onWool == around, "glass box: " + onWool + " fires on wool of " + around + " in and around it; " + setup);
             h.assertTrue(firesIn(level, fx + 3, fz + 3, ground) == 0, "fire in a closed stone box; " + setup);
             h.assertTrue(firesIn(level, fx + 3, fz + 9, ground) == 0, "fire in or on a plank house; " + setup);
@@ -1138,7 +1044,7 @@ public final class ScorchGameTests {
             h.assertTrue(savannaFires > 64, "cured grass: " + savannaFires + " fires of 256 columns; " + setup);
             Incoming.LOG.info("Flash kindling: {}, green turf 0 fires over {} burned columns, hay {} of 4, savanna {} fires", setup, burned, bales, savannaFires);
         } finally {
-            unfire(level, inside, ground, 8);
+            for (LevelChunk c : inside) Burning.out(level, c);
         }
         h.succeed();
     }
@@ -1177,15 +1083,9 @@ public final class ScorchGameTests {
         }
     }
 
-    /** Fire blocks in and on the box at {@code x, z} ({@link #box}). */
+    /** Burning blocks of the box at {@code x, z} ({@link #box}) and on it. */
     private static int firesIn(ServerLevel level, int x, int z, int ground) {
-        int n = 0;
-        for (int dx = 0; dx < 5; dx++) {
-            for (int dz = 0; dz < 5; dz++) {
-                for (int dy = 1; dy <= 6; dy++) if (level.getBlockState(new BlockPos(x + dx, ground + dy, z + dz)).getBlock() instanceof BaseFireBlock) n++;
-            }
-        }
-        return n;
+        return Burning.in(level, new BlockPos(x, ground + 1, z), new BlockPos(x + 4, ground + 6, z + 4));
     }
 
     /**

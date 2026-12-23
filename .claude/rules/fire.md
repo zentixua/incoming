@@ -27,6 +27,8 @@ as a charred frame, leaves, wool and thin boards are gone. The tests in `FireTes
 ## The world's half (`Fires`, `inside/`) and the client's (`client/`)
 - `Fires` is all others may call. One `Field` a level, in a non-persistent attachment, steps every 10 ticks on the lane `fire` of `WorkBudget`; a place whose chunk is not ready
   waits. The save is `Burnt`, an attachment of the chunk: three ints a cell and the causes once.
+- `light` where the chunks round a place are not in memory stands lit in the save and starts when they are. A caller that writes whole sections past the world tells it with
+  `gust`: cells whose block is another now go, and what its wind denies goes out. `touched` says a chunk's blocks may have burnt away; `seen` is what a client sees burn.
 - Burnt blocks stay the blocks they are: no blocks of ours, so any mod's wood burns and removing the mod leaves whole blocks. `Seen` is what a client knows, one number a place
   (`Looks`), sent when it changes and with the chunk; it drops a mark when another block stands there.
 - Smoke uses up air like water does (`Harm`), so the bubbles warn before it hurts; only then the damage type `zentix_effects:smoke`.

@@ -193,17 +193,25 @@ public final class Fire {
     /** All of it goes out at once, between two steps; what has charred stays so. */
     public void out() {
         glow.clear();
-        for (Cell c : burning()) {
-            if (c.stuff == Stuff.POOL) {
-                take(c.x, c.y, c.z);
-                continue;
-            }
-            c.stage = Cell.Stage.WHOLE;
-            c.heat = 0;
-            c.ember = .25;
-            c.near = null;
-            tell(c);
+        for (Cell c : burning()) out(c);
+    }
+
+    /** It goes out at once, blown or put out; what has charred stays so. */
+    public void out(int x, int y, int z) {
+        Cell c = cells.get(Place.key(x, y, z));
+        if (c != null && c.stage == Cell.Stage.BURNS) out(c);
+    }
+
+    private void out(Cell c) {
+        if (c.stuff == Stuff.POOL) {
+            take(c.x, c.y, c.z);
+            return;
         }
+        c.stage = Cell.Stage.WHOLE;
+        c.heat = 0;
+        c.ember = .25;
+        c.near = null;
+        tell(c);
     }
 
     /** Smoke went by. */
