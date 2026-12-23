@@ -28,6 +28,8 @@ public final class Piece {
     public int body;
     /** Real mass, for the energy of its blows. */
     float kg;
+    /** Share of its speed the air takes per metre of way at any speed, 1/m; 0 where nobody would see it. */
+    float drag;
     int still;
 
     Piece(int id, int parent, int[] block, int[] lx, int[] ly, int[] lz, float cx, float cy, float cz, float mass, float radius, float born) {

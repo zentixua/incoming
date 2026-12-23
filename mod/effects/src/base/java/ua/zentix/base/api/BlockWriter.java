@@ -17,7 +17,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.base.inside.Claims;
@@ -145,13 +147,44 @@ public final class BlockWriter {
      * @param craft {@link Craft#uniqueId}: a place that belongs to another craft by now, or to none, is left
      */
     public List<BlockPos> explodedOn(UUID craft, BlockWindow decided, List<BlockPos> at, Explosion explosion) {
+        return explode(decided, on(craft, at), explosion, this::there);
+    }
+
+    /** Which blocks of a craft may be broken, given where they lie in its frame: as {@link #explodedOn} asks. */
+    public List<BlockPos> on(UUID craft, List<BlockPos> at) {
         Map<BlockPos, List<BlockPos>> by = new LinkedHashMap<>();
         // no ready(): round a craft's plot there are no chunks, and Sable answers for them
         for (BlockPos p : at) if (level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) != null && craft.equals(Craft.containingId(level, new ChunkPos(p)))) by.computeIfAbsent(there(p), k -> new ArrayList<>()).add(p);
         List<BlockPos> asked = new ArrayList<>(by.keySet()), open = new ArrayList<>();
         filter(asked);
         for (BlockPos p : asked) open.addAll(by.get(p));
-        return explode(decided, open, explosion, this::there);
+        return open;
+    }
+
+    private static final int HEARD = 8;
+
+    /**
+     * Breaks these blocks of a craft without an explosion: contents and drops fall out as when a block loses its hold. Asks as {@link #on} does; a place where
+     * another block stands than in the window the law decided by is left. The drops of one call are put together.
+     */
+    public List<BlockPos> brokenOn(UUID craft, BlockWindow decided, List<BlockPos> at) {
+        List<BlockPos> done = new ArrayList<>();
+        List<Drop> drops = new ArrayList<>();
+        boolean falls = level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS);
+        for (BlockPos p : on(craft, at)) {
+            BlockState was = level.getBlockState(p);
+            if (was.isAir() || !was.is(decided.at(p.getX(), p.getY(), p.getZ()).getBlock())) continue;
+            Pois.knownAround(level, p, was);
+            List<ItemStack> out = falls ? Block.getDrops(was, level, p, level.getBlockEntity(p)) : List.of();
+            if (!level.setBlock(p, was.getFluidState().createLegacyBlock(), Block.UPDATE_ALL)) continue;
+            for (ItemStack s : out) drop(drops, s, there(p));
+            // the sound and bits of a few are enough for all of them
+            if (done.size() < HEARD) level.levelEvent(LevelEvent.PARTICLES_DESTROY_BLOCK, p, Block.getId(was));
+            Shots.changedAround(level, p);
+            done.add(p);
+        }
+        for (Drop d : drops) Block.popResource(level, d.at, d.stack);
+        return done;
     }
 
     private BlockPos there(BlockPos plot) {

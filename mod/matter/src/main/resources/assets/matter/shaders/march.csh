@@ -124,7 +124,11 @@ void main() {
 #ifdef FRONT
     int one = HERE.y > 0. || MIX.x >= 1. ? 1 : 0;
 #else
+#ifdef SAME
+    int one = int(MIX.x >= .5);
+#else
     int one = later(q, PIX.w, MIX.x) ? 1 : 0;
+#endif
 #endif
     high = HALVES[one]; seenAt = high * int(SZ.x * SZ.y * SZ.z / 5832. + .5) * 8;
 #define AGE AGES[one]
@@ -172,10 +176,18 @@ void main() {
             if (k > .02) {
                 // the place in the noise goes from the one solution's to the other's, so nothing is put back when the next takes over; two pictures of the noise mixed would blur
                 // where the flow has drawn its lumps out the pair that is renewed soon stands in
-                if (c0.w > 1. && fract(j + float(i) * .75488) < c0.w - 1.) {
+#ifdef NOSHORT
+                if (false)
+#else
+                if (c0.w > 1. && fract(j + float(i) * .75488) < c0.w - 1.)
+#endif
+                {
                     vec4 c1 = textureLod(Q0, lc, 0.); READ(1); phase = 2; if (fract(j + float(i) * .61803) < smoothstep(0., 1., c1.w + GOS[one + 2])) { c1 = textureLod(Q1, lc, 0.); READ(1); phase = 3; } c0.xyz = c1.xyz; }
                 vec3 x0 = x + c0.xyz;
                 float share = one == 1 ? 1. - MIX.x : MIX.x;
+#ifdef NOWAY
+                share = 0.;
+#endif
                 if (share > 0. && (int(MIX.y) >> phase & 1) == 0) {
                     vec3 xo = EYE + d * s - fl.xyz * AGES[1 - one], lo_ = (h.node + clamp(xo / h.cell - h.org, -1., 17.) * .5) * nodes, co; lo_.z += .5 - float(high); if (phase > 1) { if (phase > 2) { co = textureLod(Q1, lo_, 0.).xyz; } else { co = textureLod(Q0, lo_, 0.).xyz; } } else if (phase > 0) { co = textureLod(C1, lo_, 0.).xyz; } else { co = textureLod(C0, lo_, 0.).xyz; } READ(1);
                     x0 = mix(x0, xo + co, share);

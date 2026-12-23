@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Set;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import ua.zentix.destruction.law.Buildings;
@@ -70,6 +72,123 @@ class CollapseTest {
         assertTrue(w.gone.size() > 1200 && w.lies.size() > 150);
         for (long k : w.gone) assertTrue((k >> 40) - 4096 < 24, "the far end stands");
         c.free();
+    }
+
+    /** A slab nine wide on one post, over flat ground. */
+    private static Collapse slab() {
+        return new Collapse((x, y, z) -> y < 0 ? Stuffs.SOIL : y >= 14 && y <= 16 && x >= 0 && x < 9 && z >= 0 && z < 9 || x == -1 && z == 4 && y <= 16 ? Stuffs.BRICK : Stuff.AIR, 0, 0, 0, 48, 3000, 1);
+    }
+
+    /** A hollow box, five wide. */
+    private static Hull craft(Stuff of) {
+        return new Hull((x, y, z) -> x > 100 && x < 104 && y > 0 && y < 4 && z > 0 && z < 4 ? Stuff.AIR : of, 100, 0, 0, 5, 5, 5, 1);
+    }
+
+    @Test
+    void aCraftUnderASlabIsCrushed() {
+        int boards = crushed(Stuffs.BOARDS), metal = crushed(Stuffs.METAL);
+        System.out.println("craft under a slab: broken of 98: boards " + boards + ", metal " + metal);
+        assertTrue(boards > 60 && metal < boards * 3 / 4, boards + " boards, " + metal + " metal");
+    }
+
+    private static int crushed(Stuff of) {
+        Collapse c = slab();
+        c.open();
+        box(c, -1, 0, 4, -1, 13, 4);
+        c.close();
+        Hull h = craft(of);
+        Vector3f given = new Vector3f(), where = new Vector3f();
+        int broken = 0, first = -1;
+        for (int t = 0; t < 1200 && c.active(); t++) {
+            h.place(2, 0, 2, new Quaternionf(), 0, 0, 0);
+            c.hulls(java.util.List.of(h));
+            for (int i = 0; i < 3; i++) c.step();
+            if (h.given(given, where) && first < 0) {
+                first = t;
+                assertTrue(given.y < 0, "pushed " + given);
+            }
+            broken += h.broken.size() / 3;
+            for (Collapse.Rest r : c.rests) assertFalse(h.full(r.x() + .5f, r.y() + .5f, r.z() + .5f), "rubble in the craft");
+            c.taken();
+        }
+        assertTrue(first > 20, "met at tick " + first);
+        c.free();
+        return broken;
+    }
+
+    @Test
+    void aCraftIsStillThereAfterAPauseAndTheGroundIsNoBlow() {
+        Collapse c = new Collapse((x, y, z) -> y < 0 ? Stuffs.SOIL : x == 0 && y == 20 && z == 0 || x == 6 && y == 8 && z == 0 ? Stuffs.BRICK : Stuff.AIR, 0, 0, 0, 48, 3000, 1);
+        Hull h = craft(Stuffs.BOARDS);
+        Vector3f given = new Vector3f(), where = new Vector3f(), all = new Vector3f();
+        for (int t = 0; t < 200; t++) {
+            if (t == 0 || t == 150) {
+                c.open();
+                if (t == 0) c.remove(6, 8, 0, 0, 0, 0, false);
+                else c.remove(0, 20, 0, 12, 0, 0, false);
+                c.close();
+            }
+            boolean pause = t > 100 && t < 150;
+            // it comes down on the ground at 3 m/s all the time: its owner stops it, not the pieces
+            h.place(4, t < 150 ? 0 : 16, -2, new Quaternionf(), 0, t < 150 ? -3 : 0, 0);
+            c.hulls(pause ? java.util.List.of() : java.util.List.of(h));
+            for (int i = 0; i < 3; i++) c.step();
+            boolean touched = h.given(given, where);
+            if (t < 150 && touched) assertTrue(given.y < .1, "a brick on its deck lifts it by " + given.y);
+            if (t >= 150 && touched) all.add(given);
+            c.taken();
+        }
+        assertTrue(all.x > .15 && all.x < .6 && Math.abs(all.y) < .3, "" + all);
+        c.free();
+    }
+
+    @Test
+    void aBlockThatHitsACraftInTheAirGivesItItsSpeed() {
+        Collapse c = new Collapse((x, y, z) -> y < 0 ? Stuffs.SOIL : x == 0 && y == 20 && z == 0 ? Stuffs.BRICK : Stuff.AIR, 0, 0, 0, 48, 3000, 1);
+        c.open();
+        c.remove(0, 20, 0, 12, 0, 0, false);
+        c.close();
+        Hull h = craft(Stuffs.BOARDS);
+        Vector3f given = new Vector3f(), where = new Vector3f(), all = new Vector3f();
+        for (int t = 0; t < 40; t++) {
+            h.place(4, 16, -2, new Quaternionf(), 0, 0, 0);
+            c.hulls(java.util.List.of(h));
+            for (int i = 0; i < 3; i++) c.step();
+            if (h.given(given, where)) all.add(given);
+            c.taken();
+        }
+        // the block weighs 1, the box of boards 98 times .35
+        System.out.println("a block at 12 m/s gave a craft " + all);
+        assertTrue(all.x > .15 && all.x < .6, "" + all);
+        c.free();
+    }
+
+    @Test
+    void aBlockBlownOutDoesNotFlyFar() {
+        for (Stuff of : new Stuff[]{Stuffs.BOARDS, Stuffs.BRICK}) for (int v : new int[]{15, 25, 35, 45, 60}) {
+            StringBuilder s = new StringBuilder();
+            double most = 0;
+            for (int up = 0; up <= 45; up += 15) for (int seed = 1; seed < (of == Stuffs.BOARDS ? 60 : 6); seed++) {
+                Collapse c = new Collapse((x, y, z) -> y < 0 ? Stuffs.SOIL : x == 0 && y == 2 && z == 0 ? of : Stuff.AIR, 0, 0, 0, 200, 3000, seed);
+                c.open();
+                c.remove(0, 2, 0, (float) (v * Math.cos(Math.toRadians(up))), (float) (v * Math.sin(Math.toRadians(up))), 0, false);
+                c.close();
+                String end = "none";
+                for (int t = 0; t < 2000 && c.active(); t++) {
+                    c.step();
+                    for (Collapse.Rest r : c.rests) {
+                        end = "" + r.x();
+                        most = Math.max(most, r.x());
+                    }
+                    for (Collapse.Crumb r : c.crumbs) end = "bits at " + Math.round(r.x());
+                    c.taken();
+                }
+                if (!end.equals("bits at 1")) s.append(" ").append(end);
+                c.free();
+            }
+            assertTrue(most < 75, of.name() + " at " + v + " m/s lies " + most + " m away");
+            System.out.println("one block of " + of.name() + " at " + v + " m/s, 0 to 45 degrees up, lies" + s);
+        }
     }
 
     @Test
