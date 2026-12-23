@@ -431,12 +431,12 @@ public final class Autopilot {
      * mast or narrow house between them; altitude filtering would smooth the short peak: low-flying missile and salvo Shaheds would hit them.
      */
     public static double reliefAhead(Craft c, Vec3 nav, Turn turn, WeaponSpec.Airframe air) {
-        return measure(c, nav, turn, air, false)[1];
+        return measure(c, nav, turn, air, false, true)[1];
     }
 
     /** {@link Corridor#both} over the predicted path: [highest, needed now, column x, z, its top]. */
-    private static double[] measure(Craft c, Vec3 nav, Turn turn, WeaponSpec.Airframe air, boolean extending) {
-        return Corridor.both(track(c, nav, turn, air.attack(), air.reachPad(), air.reliefLookahead(), extending),
+    private static double[] measure(Craft c, Vec3 nav, Turn turn, WeaponSpec.Airframe air, boolean extending, boolean target) {
+        return Corridor.both(track(c, nav, turn, air.attack(), air.reachPad(), air.reliefLookahead(), extending, target),
                 CORRIDOR_HALF_WIDTH,
                 climb(c.speed(), air.handling()), c.reliefSurvey());
     }
@@ -502,12 +502,15 @@ public final class Autopilot {
         private double allowance;
         private Vec3 at;
 
-        /** @param extending the projectile holds a reapproach extension ({@link Reapproach#extending}) */
-        public double reliefAhead(Craft c, Vec3 nav, Turn turn, WeaponSpec.Airframe air, boolean extending) {
+        /**
+         * @param extending the projectile holds a reapproach extension ({@link Reapproach#extending})
+         * @param target {@code nav} is the target, not a waypoint: only a target is flown past and come back to
+         */
+        public double reliefAhead(Craft c, Vec3 nav, Turn turn, WeaponSpec.Airframe air, boolean extending, boolean target) {
             Vec3 pos = c.position();
             double flown = at == null ? 0 : Math.hypot(pos.x - at.x, pos.z - at.z);
             if (at == null || flown >= Math.max(SENSE_STEP, SENSE_TICKS * c.speed())) {
-                double[] m = measure(c, nav, turn, air, extending);
+                double[] m = measure(c, nav, turn, air, extending, target);
                 value = m[1];
                 allowance = Math.max(0, m[4] - m[1]);
                 at = pos;
@@ -525,10 +528,10 @@ public final class Autopilot {
     /**
      * Ground path for {@code lookahead} blocks ahead (x0, z0, x1, z1, …): turns toward {@code nav} are simulated using copied
      * controls ({@link FlightController#copy}) with the same heading law ({@link #steer}, reapproach via
-     * {@link Reapproach}, starting from {@code extending}) for at most {@link #TRACK_TICKS} ticks, then straight. Current horizontal speed:
+     * {@link Reapproach}, toward a {@code target} only, starting from {@code extending}) for at most {@link #TRACK_TICKS} ticks, then straight. Current horizontal speed:
      * conservative during climb/descent.
      */
-    static double[] track(Craft c, Vec3 nav, Turn turn, WeaponSpec.Attack attack, double reach, double lookahead, boolean extending) {
+    static double[] track(Craft c, Vec3 nav, Turn turn, WeaponSpec.Attack attack, double reach, double lookahead, boolean extending, boolean target) {
         Vec3 pos = c.position();
         double[] out = new double[2 * (TRACK_TICKS / TRACK_STEP + 3)];
         int n = 0;
@@ -541,7 +544,7 @@ public final class Autopilot {
         for (int t = 1; t <= TRACK_TICKS && travelled < lookahead; t++) {
             Vec3 here = new Vec3(x, pos.y, z);
             Bearing toNav = Bearing.of(here, nav);
-            extending = next(extending, here, f, step, nav, toNav, attack, reach, f.flown(turn.envelope()), committed);
+            extending = target && next(extending, here, f, step, nav, toNav, attack, reach, f.flown(turn.envelope()), committed);
             steer(f, step, extending, toNav, turn, false);
             double yaw = Math.toRadians(f.yaw()), d = Math.min(step, lookahead - travelled);
             x -= Math.sin(yaw) * d;

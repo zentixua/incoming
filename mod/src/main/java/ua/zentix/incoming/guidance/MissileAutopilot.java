@@ -106,7 +106,7 @@ public class MissileAutopilot {
         if (c.phase() == FlightPhase.CLIMB) {
             // Turbine gains thrust; missile transitions from ascent to terrain-hugging descent.
             c.throttle(air, air.cruiseSpeed());
-            double terrain = terrain(c, aim, nav, cruiseTurn);
+            double terrain = terrain(c, aim, nav, cruiseTurn, finalLeg);
             c.holdAltitude(Math.max(terrain + CLIMB_ABOVE_RELIEF, aim.y + air.cruiseHeight()), h, h.cruise());
             // Turbine at cruise: climb speed is slightly lower (altitude/speed exchange); allow 5% for it.
             if (c.speed() >= air.cruiseSpeed() * 0.95 && c.phaseAge() > 40) c.setPhase(FlightPhase.CRUISE);
@@ -146,7 +146,7 @@ public class MissileAutopilot {
         switch (c.phase()) {
             case CRUISE -> {
                 c.throttle(air, air.cruiseSpeed());
-                double terrain = terrain(c, aim, nav, turn);
+                double terrain = terrain(c, aim, nav, turn, finalLeg);
                 c.holdAltitude(Math.max(terrain + air.cruiseHeight(), aim.y + air.cruiseHeight()), h, h.cruise());
             }
             case POP_UP -> {
@@ -180,8 +180,8 @@ public class MissileAutopilot {
     }
 
     /** Terrain height to account for now ({@link Autopilot.ReliefSensor}); a forecast flies over level ground ({@link MissileForecast}). */
-    double terrain(Craft c, Vec3 aim, Vec3 nav, Autopilot.Turn turn) {
-        return relief.reliefAhead(c, nav, turn, air, reapproach.extending());
+    double terrain(Craft c, Vec3 aim, Vec3 nav, Autopilot.Turn turn, boolean finalLeg) {
+        return relief.reliefAhead(c, nav, turn, air, reapproach.extending(), finalLeg);
     }
 
     /**

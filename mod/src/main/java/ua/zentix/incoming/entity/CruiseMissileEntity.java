@@ -49,15 +49,25 @@ public class CruiseMissileEntity extends StrikeProjectile {
         return Route.Turning.of(airframe(), cruiseSpeed(), autopilot.extending(), flightPhase(), flight.pitch(), getY() - aim.y);
     }
 
+    @Override
+    protected boolean flyingPast() {
+        return autopilot.extending();
+    }
+
     /** Flight ahead as last computed ({@link #forecast}); unsaved: computed again after load. */
     @Nullable
     private MissileForecast forecast;
-    /** What {@link #forecast} was computed for: {@link #age}, on the launcher or not, target point, route and its passed points. */
+    /** What {@link #forecast} was computed for: {@link #age}, on the launcher or not, airburst or not, target point, route and its passed points. */
     private int forecastAge, forecastPoint;
-    private boolean forecastWaiting;
+    private boolean forecastWaiting, forecastAirBurst;
     private Vec3 forecastAim = Vec3.ZERO;
     @Nullable
     private Route forecastRoute;
+
+    /** Nuclear warhead set to burst above the target: it ends the flight on the first pass over it. */
+    private boolean airBurst() {
+        return nuclear != null && nuclear.airBurst();
+    }
 
     /** Ticks flown since {@link #forecast} was computed. */
     private int forecastFlown() {
@@ -74,9 +84,10 @@ public class CruiseMissileEntity extends StrikeProjectile {
         int point = route == null ? 0 : route.index();
         boolean waiting = flightPhase().onLauncher();
         boolean fresh = forecast != null && age >= forecastAge && age - forecastAge <= forecast.ticks() / 20 && forecastWaiting == waiting
-                && forecastRoute == route && forecastPoint == point && aim.distanceTo(forecastAim) <= forecast.blocks() / 20;
+                && forecastRoute == route && forecastAirBurst == airBurst() && forecastPoint == point && aim.distanceTo(forecastAim) <= forecast.blocks() / 20;
         if (!fresh) {
-            forecast = MissileForecast.of(airframe(), autopilot, flight, position(), waiting ? releaseSpeed() : speed, flightPhase(), phaseAge(), route, aim);
+            forecast = MissileForecast.of(airframe(), autopilot, flight, position(), waiting ? releaseSpeed() : speed, flightPhase(), phaseAge(), route, aim, airBurst());
+            forecastAirBurst = airBurst();
             forecastAge = age;
             forecastWaiting = waiting;
             forecastRoute = route;
@@ -140,7 +151,7 @@ public class CruiseMissileEntity extends StrikeProjectile {
         if (launchTick(level)) return;
         Vec3 nav = navPoint(aim);
         // Nuclear warhead, airburst: above the target before reaching ground (the warhead sets burst height).
-        if (nuclear != null && nuclear.airBurst() && onFinalLeg() && armed() && bearingTo(aim).horizontal() <= speed * 2 + 12
+        if (airBurst() && onFinalLeg() && armed() && bearingTo(aim).horizontal() <= MissileForecast.burstRange(speed)
                 && (!isVirtual() || Terrain.ready(level, BlockPos.containing(aim)))) {
             impact(level, aim, null);
             return;

@@ -171,8 +171,8 @@ Unmanned Aircraft: Theory and Practice*: successive loop closure and the reduced
   lead, and the craft would fly over the point with the target inside its turn circle and loop.
 - **Path as flown.** Time to impact and range count the path the law flies (`Route.flown`): a turn circle then the
   tangent to each point, the fillet at each corner, a turn point inside the turn circle passed on the turn, and for a
-  Shahed or missile the reapproach by the autopilot's own test (`Route.Turning`: inside the circle by more than the
-  reach pad, beyond the reattack range, or already extending; out to `turnReach`, then the turn back). A missile
+  Shahed the reapproach by the autopilot's own test (`Route.Turning`: inside the circle by more than the
+  reach pad, beyond the reattack range, or already extending; out to `turnReach`, then the turn back). A craft
   launched away from its target or routed through a hairpin flies up to several times its straight legs, and counting
   the legs would announce it at a fraction of its flight time and give it too little range. Within the reattack range
   the target counts straight once the dive is committed or where it reaches it (path angle and height above the
@@ -181,8 +181,9 @@ Unmanned Aircraft: Theory and Practice*: successive loop closure and the reduced
 - **The missile's forecast.** Whether a missile near its target dives or flies past hangs on its height, speed and turn on
   arrival, and a loop doubles a short flight; geometry with a height profile called it wrong on 3 % of random routes from a
   launcher. So its time to impact and range come from its own launch law and autopilot flown ahead on copies, over level
-  ground at the aim (`MissileForecast`: within 20 ticks on 3000 random routes), again after each twentieth of the flight,
-  about twenty simulated ticks per tick at any range. `Route.lineStart` keeps the geometry with the latched extension.
+  ground at the aim (`MissileForecast`: within 20 ticks on random routes; an airburst ends it on the first pass), again after each twentieth of the flight,
+  about twenty simulated ticks per tick at any range. `Route.lineStart` keeps the geometry with the
+  latched extension for the approach strip.
 - **Route plan.** A turn sharper than 90° onto the final leg ends R·(tan(Δψ/2) − 1) further along it, so the entry
   point moves out by that much, at most to half the route length (`Route.plan` with a radius).
 

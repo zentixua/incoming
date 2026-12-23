@@ -4,6 +4,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.entity.FlightPhase;
+import ua.zentix.incoming.entity.flight.ProximityFuse;
 import ua.zentix.incoming.strike.WeaponSpec;
 
 /**
@@ -21,26 +22,34 @@ public record MissileForecast(int ticks, double blocks) {
     /** Longest flight looked ahead, ticks: a target it cannot catch ends the forecast here. */
     private static final int HORIZON = 12_000;
 
+    /** Horizontal distance from the aim at which an airburst warhead goes off at {@code speed}, blocks. */
+    public static double burstRange(double speed) {
+        return speed * 2 + 12;
+    }
+
     /**
      * @param autopilot decisions of the approach so far; not touched
      * @param flight controls now; not touched
      * @param speed speed now, blocks/tick; on the launcher, the speed it leaves the rail with
      * @param phaseAge ticks in {@code phase}
      * @param route route ahead, null straight to the aim; not touched
+     * @param airBurst the warhead bursts on the first pass over the aim ({@link #burstRange})
      */
     public static MissileForecast of(WeaponSpec.Airframe air, MissileAutopilot autopilot, FlightController flight, Vec3 pos, double speed,
-                                     FlightPhase phase, int phaseAge, @Nullable Route route, Vec3 aim) {
+                                     FlightPhase phase, int phaseAge, @Nullable Route route, Vec3 aim, boolean airBurst) {
         Ahead c = new Ahead(flight.copy(), pos, speed, phase, phaseAge);
         Route way = route == null ? Route.direct() : route.copy();
         MissileAutopilot pilot = new MissileAutopilot(air) {
             @Override
-            double terrain(Craft craft, Vec3 aim, Vec3 nav, Autopilot.Turn turn) {
+            double terrain(Craft craft, Vec3 aim, Vec3 nav, Autopilot.Turn turn, boolean finalLeg) {
                 return aim.y;
             }
         };
         CompoundTag decisions = new CompoundTag();
         autopilot.save(decisions);
         pilot.load(decisions);
+        // off the launcher the fuze arms by distance; later in flight it already has
+        Vec3 from = phase.launching() ? pos : null;
         double blocks = 0;
         int ticks = 0;
         WeaponSpec.LaunchProfile launch = air.launchProfile();
@@ -55,6 +64,11 @@ public record MissileForecast(int ticks, double blocks) {
             c.age++;
             way.update(c.pos, c.speed, air.handling(), aim);
             Vec3 point = way.current();
+            // tested before steering, as the missile itself does
+            if (airBurst && point == null && Math.hypot(aim.x - c.pos.x, aim.z - c.pos.z) <= burstRange(c.speed)
+                    && ProximityFuse.armed(c.phase, c.pos, from)) {
+                return new MissileForecast(ticks, blocks);
+            }
             pilot.fly(c, aim, point == null ? aim : new Vec3(point.x, aim.y, point.z), point == null);
             double left = c.pos.distanceTo(aim);
             if (point == null && left <= c.speed + air.reachPad()) return new MissileForecast(ticks + 1, blocks + left);

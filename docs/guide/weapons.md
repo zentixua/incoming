@@ -299,8 +299,8 @@ missile climbs until the path opens or it needs to commit to the dive. Its pop-u
 target, and it dives onto the target about 60° down. A steep obstacle right next to the target (for example, a
 building 40 blocks taller than the target and 20 blocks away) can take the hit. A missile given a new target closer
 than that dives less steeply, the closer the flatter. If a turn or a new target leaves the target too close to dive
-on, the missile flies on, turns around and comes back. So it does for a target a few hundred blocks from the
-launcher: after launch the missile rises about 300 blocks and reaches such a target too high. A roof or wall can
+on, the missile flies on, turns around and comes back. The same can happen when
+your route points bring it to a target soon after launch: it first rises about 300 blocks and may arrive too high. A roof or wall can
 take the hit when the aim point is inside a closed building. Use the bomb to reach a target beneath a roof.
 
 ## Grad

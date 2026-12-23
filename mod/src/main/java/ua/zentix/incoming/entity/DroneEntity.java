@@ -33,6 +33,11 @@ public class DroneEntity extends StrikeProjectile {
         return Route.Turning.of(airframe(), cruiseSpeed(), autopilot.extending(), flightPhase(), flight.pitch(), getY() - aim.y);
     }
 
+    @Override
+    protected boolean flyingPast() {
+        return autopilot.extending();
+    }
+
     public DroneEntity(EntityType<? extends DroneEntity> type, Level level) {
         super(type, level);
     }

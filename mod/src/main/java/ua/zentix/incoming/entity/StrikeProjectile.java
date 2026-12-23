@@ -989,10 +989,19 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
 
     /**
      * Target area should tick ({@link TargetAreaHold}): at most {@link #AREA_TICK_LEAD} ticks to impact, or projectile
-     * already waiting for area at surface where outside-world path ended. Earlier it only loads.
+     * already waiting for the area (off-world path ended at the surface, or held at the target): a held projectile's
+     * time to impact stands still. Earlier it only loads.
      */
     protected boolean targetAreaTicks() {
-        return grounded != null || etaTicks() <= AREA_TICK_LEAD;
+        return grounded != null || areaWait > 0 || etaTicks() <= AREA_TICK_LEAD;
+    }
+
+    /**
+     * Flying past the target to come back to it ({@code Autopilot.Reapproach}): near it, but not arriving. Its area only
+     * loads until the return, so an off-world projectile does not stop to wait for it.
+     */
+    protected boolean flyingPast() {
+        return false;
     }
 
     /**
@@ -1397,13 +1406,13 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
             return false;
         }
         Vec3 pos = position();
-        boolean near = onFinalLeg() && pos.distanceTo(aim) <= speed + reachPad + 48;
-        if (near && !aimAreaReady(level, aim)) {
+        boolean near = onFinalLeg() && pos.distanceTo(aim) <= speed + reachPad + 48, ready = !near || aimAreaReady(level, aim);
+        if (!ready && !flyingPast()) {
             // Await area loading (ticket acquired on approach).
             return waitForAimArea(aim);
         }
-        if (onFinalLeg() && pos.distanceTo(aim) <= speed + reachPad) {
-            // Target area ticks (otherwise waiting above): reenter at target — VirtualFlights does it this tick.
+        if (ready && onFinalLeg() && pos.distanceTo(aim) <= speed + reachPad) {
+            // Target area ticks (otherwise waiting above or flying past): reenter at target — VirtualFlights does it this tick.
             moveAlong(level, aim, dir);
             arrived = true;
             return true;
