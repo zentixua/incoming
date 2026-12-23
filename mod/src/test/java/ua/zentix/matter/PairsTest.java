@@ -9,8 +9,8 @@ import org.junit.jupiter.api.Test;
 
 /** The clock of the two solutions the picture lies between ({@link Pairs}): frames as {@code Matter.advance} and {@code MatterDraw.draw} make them. */
 class PairsTest {
-    /** Most of the picture's share a frame's solution change may move by itself; how late a solution was at worst, s; what one frame took of a step's works at most; when the first was shown, s; longest time without another solution, s, and from the first of them. All but the first shown and the gap after half a second: a cloud's first solutions are late. */
-    private record Seen(double leap, double late, double most, double first, double gap) {}
+    /** Most of the picture's share a frame's solution change may move by itself; how late a solution was at worst, s; what one frame took of a step's works at most; when the first was shown, s; longest time without another solution, s, and from the first of them; what the first frame took. All but the first shown and the gap after half a second: a cloud's first solutions are late. */
+    private record Seen(double leap, double late, double most, double first, double gap, double burst) {}
 
     /** Shares of the passes of a step, as {@code MatterEngine.begin} gives them. */
     private static final double[] WORKS = {.14, .11, .11, .1, .16, .15, .17, .06};
@@ -19,7 +19,7 @@ class PairsTest {
 
     /** {@code prepares}: frames that prepare a step before its first pass, the one it begins in among them; none: that takes no time. */
     private static Seen run(double seconds, IntToDoubleFunction frame, IntToDoubleFunction step, int prepares) {
-        double end = 0, time = 0, from = Double.NaN, to = 0, begun = 0, length = 0, leap = 0, late = 0, most = 0, first = -1, last = 0, gap = 0, pace = frame.applyAsDouble(0);
+        double end = 0, time = 0, from = Double.NaN, to = 0, begun = 0, length = 0, leap = 0, late = 0, most = 0, first = -1, last = 0, gap = 0, burst = 0, pace = frame.applyAsDouble(0);
         int steps = 0, frames = 0, prepare = 0, work = WORKS.length; MatterEngine.Pace spread = new MatterEngine.Pace();
         for (double t = 0; t < seconds; ) {
             double f = frame.applyAsDouble(frames++), took = 0; pace += (f - pace) * .1; boolean single = pace < .05; double behind = Math.max(t + .05 + Pairs.lead(single) - end, 0);
@@ -29,7 +29,7 @@ class PairsTest {
                 time = end;
             }
             if (single && (prepare > 0 || work < WORKS.length)) {
-                double share = Pairs.worked(t, f, begun, end - length); boolean all = Pairs.hurries(behind, .05);
+                double share = Pairs.worked(t, f, begun, end - length); boolean all = first >= 0 && Pairs.hurries(behind, .05);
                 if (prepare > 0 && --prepare == 0) spread.ready(share);
                 if (prepare == 0) {
                     double at = all ? 1 : spread.at(share), done = 0; for (int i = 0; i < work; i++) done += WORKS[i];
@@ -38,6 +38,7 @@ class PairsTest {
                 }
             }
             if (t > .5) most = Math.max(most, took);
+            if (t == 0) burst = took;
             if (prepare == 0 && work == WORKS.length && Pairs.due(t, to, time)) {
                 // the pair before had come to its later solution, which is the earlier one now
                 if (!Double.isNaN(from)) { if (t > .5) late = Math.max(late, t - to); if (t <= to + f) leap = Math.max(leap, 1 - Pairs.share(from, to, t)); }
@@ -46,7 +47,7 @@ class PairsTest {
             }
             t += f;
         }
-        return new Seen(leap, late, most, first, Math.max(gap, seconds - last));
+        return new Seen(leap, late, most, first, Math.max(gap, seconds - last), burst);
     }
 
     @Test
@@ -80,7 +81,7 @@ class PairsTest {
 
     /** Sooner than when a solution was shown half a step after its own time. */
     @Test
-    void aCloudIsSeenAtOnce() { assertTrue(run(1, i -> 1 / 60., i -> .05).first < .05); }
+    void aCloudIsSeenAtOnce() { assertTrue(run(1, i -> 1 / 60., i -> .05).first < .05); assertTrue(run(1, i -> 1 / 60., i -> .05, 1).burst < .2); }
 
     @Test
     void stepsOfEveryLengthFollowEachOther() {

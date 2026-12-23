@@ -140,7 +140,6 @@ public final class MatterPicture {
     private final float[] sun = {0, 1, 0}, su = new float[3], sv = new float[3], at = new float[4], across = new float[6], upward = new float[6];
     /** All the matter of both solutions, and of each. */
     private final float[] box0 = new float[3], box1 = new float[3]; private final float[][] low = {{1e9f, 1e9f, 1e9f}, {1e9f, 1e9f, 1e9f}}, high = {{-1e9f, -1e9f, -1e9f}, {-1e9f, -1e9f, -1e9f}};
-    private int ballCount;
     /** Fires and lamps that light each half. */
     private final int[] lights = new int[2];
 
@@ -312,7 +311,7 @@ public final class MatterPicture {
         pace[late] = turns.since(1); back = again == 0 && !Double.isNaN(from) ? pace[late ^ 1] : pace[late];
         if (e.total == 0) { turn = -1; this.lights[late] = 0; made.clear(); for (int i = 0; i <= NEAR; i++) squares[4 * (late * (NEAR + 1) + i) + 3] = 0; low[late] = new float[]{1e9f, 1e9f, 1e9f}; high[late] = new float[]{-1e9f, -1e9f, -1e9f}; return; }
         MatterGl.mark(null);
-        fires = List.copyOf(lights); int n = ballCount = Math.min(lights.size(), 64); this.lights[late] = n + (lamps == null ? 0 : 1); ByteBuffer b = e.stream.room(16 + n * 32); b.putInt(n).putInt(0).putInt(0).putInt(0);
+        fires = List.copyOf(lights); int n = Math.min(lights.size(), 64); this.lights[late] = n + (lamps == null ? 0 : 1); ByteBuffer b = e.stream.room(16 + n * 32); b.putInt(n).putInt(0).putInt(0).putInt(0);
         for (Ball l : lights.subList(0, n)) for (float f : new float[]{l.x, l.y, l.z, l.radius, l.r, l.g, l.b, 0}) b.putFloat(f);
         e.stream.to(balls, 0, 0, 16 + n * 32);
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, seen);
