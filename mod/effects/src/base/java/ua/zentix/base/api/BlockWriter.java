@@ -1,0 +1,122 @@
+package ua.zentix.base.api;
+
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import ua.zentix.base.inside.Claims;
+import ua.zentix.base.inside.Shots;
+
+/**
+ * The only way a part changes the world. It asks claim protection as an explosion of the event's cause, never touches a chunk that is not ready, and
+ * leaves alone a block that is no longer the one the law decided about. One writer for one event: a chunk that refused it once refuses it to the end.
+ * What {@link WorldRules} forbid is for the part to know. Server thread.
+ */
+public final class BlockWriter {
+    /** Clients see it, neighbours keep their shape and do not react: a law decided all of it. */
+    private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+
+    private final ServerLevel level;
+    private final Claims claims;
+
+    private BlockWriter(ServerLevel level, Cause cause) {
+        this.level = level;
+        claims = new Claims(level, cause);
+    }
+
+    public static BlockWriter of(ServerLevel level, Cause cause) {
+        return new BlockWriter(level, cause);
+    }
+
+    /** Whether the place may be changed. One question to every claim mod: ask for many at once with {@link #filter}. */
+    public boolean may(BlockPos at) {
+        List<BlockPos> one = new ArrayList<>(List.of(at));
+        filter(one);
+        return !one.isEmpty();
+    }
+
+    /** Takes out of the list what may not be changed. */
+    public void filter(List<BlockPos> at) {
+        claims.filter(at);
+    }
+
+    /** Changes that go into the world together, in the order added. */
+    public static final class Portion {
+        private final List<BlockPos> at = new ArrayList<>();
+        private final List<BlockState> was = new ArrayList<>(), to = new ArrayList<>();
+
+        public Portion add(BlockPos place, BlockState was, BlockState to) {
+            at.add(place.immutable());
+            this.was.add(was);
+            this.to.add(to);
+            return this;
+        }
+
+        public int size() {
+            return at.size();
+        }
+    }
+
+    /**
+     * Writes what may be written; a chest that goes spills where it stood.
+     *
+     * @return the places changed, in order
+     */
+    public List<BlockPos> set(Portion portion) {
+        List<BlockPos> asked = new ArrayList<>(portion.at);
+        filter(asked);
+        List<BlockPos> done = new ArrayList<>(asked.size());
+        for (int i = 0, k = 0; i < portion.at.size() && k < asked.size(); i++) {
+            BlockPos p = portion.at.get(i);
+            if (!p.equals(asked.get(k))) continue;
+            k++;
+            if (level.getBlockState(p) == portion.was.get(i) && level.setBlock(p, portion.to.get(i), FLAGS)) {
+                Shots.changed(level, p);
+                done.add(p);
+            }
+        }
+        return done;
+    }
+
+    /**
+     * Removes blocks as an explosion does: the block's own reaction (TNT lights), drops by the explosion's rule, contents fall out. Protected places
+     * are left. The drops of one call are put together; with {@code KEEP} and {@code TRIGGER_BLOCK} explosions nothing goes.
+     *
+     * @return the places that changed
+     */
+    public List<BlockPos> exploded(List<BlockPos> at, Explosion explosion) {
+        List<BlockPos> asked = new ArrayList<>(at), done = new ArrayList<>(at.size());
+        filter(asked);
+        if (!explosion.interactsWithBlocks()) return done;
+        List<Drop> drops = new ArrayList<>();
+        for (BlockPos p : asked) {
+            BlockState was = level.getBlockState(p);
+            if (was.isAir()) continue;
+            was.onExplosionHit(level, p, explosion, (stack, place) -> drop(drops, stack, place));
+            if (level.getBlockState(p) != was) {
+                Shots.changed(level, p);
+                done.add(p);
+            }
+        }
+        for (Drop d : drops) Block.popResource(level, d.at, d.stack);
+        return done;
+    }
+
+    private record Drop(ItemStack stack, BlockPos at) {}
+
+    /** As vanilla: stacks of up to 16. */
+    private static void drop(List<Drop> drops, ItemStack stack, BlockPos at) {
+        for (int i = 0; i < drops.size(); i++) {
+            Drop d = drops.get(i);
+            if (!ItemEntity.areMergable(d.stack, stack)) continue;
+            drops.set(i, new Drop(ItemEntity.merge(d.stack, stack, 16), d.at));
+            if (stack.isEmpty()) return;
+        }
+        drops.add(new Drop(stack, at.immutable()));
+    }
+}

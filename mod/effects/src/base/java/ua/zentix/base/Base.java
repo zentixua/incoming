@@ -1,13 +1,28 @@
 package ua.zentix.base;
 
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import ua.zentix.base.inside.Events;
+import ua.zentix.base.inside.Facts;
+import ua.zentix.base.inside.Lanes;
 
 /**
- * What every part shares: facts of blocks, the cause of an event, the one writer of blocks, the work of a tick, clocks and
- * air. It breaks, burns and shows nothing by itself. Borders: docs/design/modules.md.
+ * What every part shares: facts of blocks, the cause of an event, the one writer of blocks, the work of a tick, running events. It breaks, burns
+ * and shows nothing by itself. Borders: docs/design/modules.md.
  */
 @Mod(Base.ID)
 public final class Base {
     /** The library's own id, one for all its parts. A part with an entry of its own adds another {@code @Mod} class with it. */
     public static final String ID = "zentix_effects";
+
+    public Base(IEventBus bus) {
+        Facts.register(bus);
+        Lanes.register();
+        Events.register(bus);
+    }
+
+    public static ResourceLocation id(String path) {
+        return ResourceLocation.fromNamespaceAndPath(ID, path);
+    }
 }

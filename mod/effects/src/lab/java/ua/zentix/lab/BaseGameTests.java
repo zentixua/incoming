@@ -1,0 +1,216 @@
+package ua.zentix.lab;
+
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.SlabType;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.ExplosionEvent;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import ua.zentix.base.Base;
+import ua.zentix.base.api.*;
+import ua.zentix.base.inside.EventsCheck;
+
+/** The shared types at work in a world. */
+@GameTestHolder(Base.ID)
+@PrefixGameTestTemplate(false)
+public final class BaseGameTests {
+    private static final Running.Type<Integer> NUMBER = Running.type(Base.id("test_number"), ByteBufCodecs.VAR_INT.cast());
+    private static final Running.Watcher<Integer>[] WATCHER = watcher();
+    private static final AtomicInteger UNITS = new AtomicInteger();
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static Running.Watcher<Integer>[] watcher() {
+        Running.Watcher[] now = new Running.Watcher[1];
+        Running.watch(NUMBER, new Running.Watcher<>() {
+            @Override public void began(Running.Shown<Integer> e) { now[0].began(e); }
+            @Override public void changed(Running.Shown<Integer> e, Integer before) { now[0].changed(e, before); }
+            @Override public void ended(Running.Shown<Integer> e) { now[0].ended(e); }
+        });
+        WorkBudget.lane(Base.id("test"), 200, .1, server -> UNITS.getAndUpdate(n -> Math.max(0, n - 1)) > 1);
+        return now;
+    }
+
+    private static Cause cause() {
+        return Cause.of(Base.id("test"), null, null, WorldRules.ALL);
+    }
+
+    private static void is(GameTestHelper t, Block b, Material m) {
+        BlockFacts f = BlockFacts.of(b.defaultBlockState());
+        t.assertTrue(f.material() == m, b + " is " + f.material().name() + ", not " + m.name());
+    }
+
+    @GameTest(template = "pad")
+    public static void everyBlockHasFacts(GameTestHelper t) {
+        for (Block b : BuiltInRegistries.BLOCK) for (BlockState s : b.getStateDefinition().getPossibleStates()) {
+            BlockFacts f = BlockFacts.of(s);
+            t.assertTrue(f == BlockFacts.of(s) && f.fuel() >= 0 && f.mass() >= 0, s + " has no steady facts");
+        }
+        is(t, Blocks.OAK_PLANKS, Material.BOARDS);
+        is(t, Blocks.OAK_LOG, Material.LOG);
+        is(t, Blocks.CHEST, Material.GOODS);
+        is(t, Blocks.BOOKSHELF, Material.GOODS);
+        is(t, Blocks.WHITE_WOOL, Material.GOODS);
+        is(t, Blocks.OAK_DOOR, Material.DOOR);
+        is(t, Blocks.OAK_FENCE, Material.FENCE);
+        is(t, Blocks.OAK_LEAVES, Material.LEAVES);
+        is(t, Blocks.SHORT_GRASS, Material.PLANT);
+        is(t, Blocks.WHEAT, Material.PLANT);
+        is(t, Blocks.TORCH, Material.TRIFLE);
+        is(t, Blocks.GLASS, Material.GLASS);
+        is(t, Blocks.RED_STAINED_GLASS_PANE, Material.GLASS);
+        is(t, Blocks.BRICKS, Material.BRICK);
+        is(t, Blocks.BRICK_STAIRS, Material.BRICK);
+        is(t, Blocks.COBBLESTONE, Material.MASONRY);
+        is(t, Blocks.STONE_BRICKS, Material.MASONRY);
+        is(t, Blocks.WHITE_CONCRETE, Material.CONCRETE);
+        is(t, Blocks.IRON_BLOCK, Material.METAL);
+        is(t, Blocks.STONE, Material.ROCK);
+        is(t, Blocks.DIAMOND_ORE, Material.ROCK);
+        is(t, Blocks.GRASS_BLOCK, Material.SOIL);
+        is(t, Blocks.SAND, Material.SOIL);
+        is(t, Blocks.BEDROCK, Material.FIRM);
+        is(t, Blocks.WATER, Material.AIR);
+        is(t, Blocks.FIRE, Material.AIR);
+        BlockFacts planks = BlockFacts.of(Blocks.OAK_PLANKS.defaultBlockState()), slab = BlockFacts.of(Blocks.OAK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP));
+        t.assertTrue(planks.fuel() > 10 && slab.fuel() == planks.fuel() / 2 && !planks.alive(), "boards burn by their mass");
+        t.assertTrue(BlockFacts.of(Blocks.CRIMSON_PLANKS.defaultBlockState()).fuel() == 0 && BlockFacts.of(Blocks.STONE.defaultBlockState()).fuel() == 0, "what does not burn has no fuel");
+        t.assertTrue(BlockFacts.of(Blocks.OAK_LEAVES.defaultBlockState()).alive(), "leaves are alive");
+        t.succeed();
+    }
+
+    @GameTest(template = "pad")
+    public static void windowRemembers(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos p = t.absolutePos(new BlockPos(2, 2, 2));
+        level.setBlockAndUpdate(p, Blocks.BRICKS.defaultBlockState());
+        var box = new BoundingBox(p).inflatedBy(20);
+        BlockWindow.Shot shot = BlockWindow.shot(level, box);
+        t.assertTrue(shot.at(p.getX(), p.getY(), p.getZ()).is(Blocks.BRICKS) && shot.current(level, p.getX(), p.getY(), p.getZ()), "the shot shows the block");
+        for (BlockPos q : BlockPos.betweenClosed(p.offset(-20, -4, -20), p.offset(20, 6, 20))) {
+            if (level.getChunkSource().getChunkNow(q.getX() >> 4, q.getZ() >> 4) == null) t.assertTrue(!shot.known(q.getX(), q.getY(), q.getZ()), "a chunk not ready is unknown");
+            else t.assertTrue(shot.at(q.getX(), q.getY(), q.getZ()) == level.getBlockState(q), "the shot is the world at " + q);
+        }
+        BlockWriter.of(level, cause()).set(new BlockWriter.Portion().add(p, Blocks.BRICKS.defaultBlockState(), Blocks.AIR.defaultBlockState()));
+        t.assertTrue(shot.at(p.getX(), p.getY(), p.getZ()).is(Blocks.BRICKS) && !shot.current(level, p.getX(), p.getY(), p.getZ()), "it stays as it was and says so");
+        t.assertTrue(BlockWindow.shot(level, box).at(p.getX(), p.getY(), p.getZ()).isAir(), "a new shot in the same tick sees our change");
+        t.assertTrue(shot.facts(box.maxX() + 1, p.getY(), p.getZ()) == BlockFacts.UNKNOWN, "outside is unknown");
+        var gone = new LongOpenHashSet(new long[]{p.asLong()});
+        t.assertTrue(BlockWindow.without(shot, gone).facts(p.getX(), p.getY(), p.getZ()) == BlockFacts.AIR, "a removed block is air");
+        t.succeed();
+    }
+
+    @GameTest(template = "pad")
+    public static void claimsAreAsked(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos p = t.absolutePos(new BlockPos(2, 2, 2));
+        Cause cause = cause();
+        int[] asked = {0};
+        java.util.function.Consumer<ExplosionEvent.Detonate> claim = e -> {
+            if (!cause.equals(OwnExplosions.cause(e.getExplosion()))) return;
+            t.assertTrue(OwnExplosions.question(e.getExplosion()) && OwnExplosions.is(e.getExplosion()), "a question is known as one");
+            asked[0]++;
+            e.getAffectedBlocks().removeIf(q -> q.getY() == p.getY() && q.getX() >> 4 == p.getX() >> 4 && q.getZ() >> 4 == p.getZ() >> 4);
+        };
+        NeoForge.EVENT_BUS.addListener(ExplosionEvent.Detonate.class, claim);
+        try {
+            BlockState brick = Blocks.BRICKS.defaultBlockState(), air = Blocks.AIR.defaultBlockState();
+            level.setBlockAndUpdate(p, brick);
+            level.setBlockAndUpdate(p.above(), brick);
+            var writer = BlockWriter.of(level, cause);
+            t.assertTrue(writer.set(new BlockWriter.Portion().add(p, brick, air).add(p.above(), brick, air)).isEmpty() && level.getBlockState(p).is(Blocks.BRICKS), "one refusal closes the chunk for the event");
+            int before = asked[0];
+            t.assertTrue(!writer.may(p.above(2)) && asked[0] == before, "a closed chunk is not asked again");
+            BlockPos far = p.offset(100_000, 0, 0);
+            t.assertTrue(!writer.may(far) && level.getChunkSource().getChunkNow(far.getX() >> 4, far.getZ() >> 4) == null, "a chunk not in memory is refused and not loaded");
+            var other = BlockWriter.of(level, cause());
+            t.assertTrue(other.set(new BlockWriter.Portion().add(p, Blocks.STONE.defaultBlockState(), air)).isEmpty(), "a block that is another now is left");
+            t.assertTrue(other.set(new BlockWriter.Portion().add(p, brick, air)).equals(List.of(p)), "nobody minds another event");
+        } finally {
+            NeoForge.EVENT_BUS.unregister(claim);
+        }
+        t.succeed();
+    }
+
+    @GameTest(template = "pad")
+    public static void explodedDropsAndReacts(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos chest = t.absolutePos(new BlockPos(1, 2, 1)), tnt = chest.offset(1, 0, 0), ore = chest.offset(2, 0, 0);
+        level.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
+        ((ChestBlockEntity) level.getBlockEntity(chest)).setItem(0, new ItemStack(Items.DIAMOND, 7));
+        level.setBlockAndUpdate(tnt, Blocks.TNT.defaultBlockState());
+        level.setBlockAndUpdate(ore, Blocks.IRON_ORE.defaultBlockState());
+        Cause cause = cause();
+        Explosion x = OwnExplosions.mark(new Explosion(level, null, chest.getX(), chest.getY(), chest.getZ(), 4, false, Explosion.BlockInteraction.DESTROY), cause);
+        t.assertTrue(OwnExplosions.is(x) && !OwnExplosions.question(x) && OwnExplosions.cause(x) == cause, "our explosion is known");
+        t.assertTrue(BlockWriter.of(level, cause).exploded(List.of(chest, tnt, ore), x).size() == 3, "all three go");
+        var near = new AABB(chest).inflate(4);
+        List<ItemStack> items = new ArrayList<>();
+        level.getEntitiesOfClass(ItemEntity.class, near).forEach(i -> items.add(i.getItem()));
+        t.assertTrue(items.stream().filter(i -> i.is(Items.DIAMOND)).mapToInt(ItemStack::getCount).sum() == 7, "the chest spills: " + items);
+        t.assertTrue(items.stream().anyMatch(i -> i.is(Items.RAW_IRON)), "ore drops: " + items);
+        var lit = level.getEntitiesOfClass(PrimedTnt.class, near);
+        t.assertTrue(lit.size() == 1, "TNT lights");
+        lit.forEach(net.minecraft.world.entity.Entity::discard);
+        t.succeed();
+    }
+
+    @GameTest(template = "pad")
+    public static void causeIsSavedAndSent(GameTestHelper t) {
+        var ops = t.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        for (Cause c : List.of(cause(), new Cause(UUID.randomUUID(), Base.id("test"), UUID.randomUUID(), EntityType.TNT, new WorldRules(true, false, true, false, true)))) {
+            t.assertTrue(Cause.CODEC.parse(ops, Cause.CODEC.encodeStart(ops, c).getOrThrow()).getOrThrow().equals(c), "saved: " + c);
+            var seen = new ArrayList<Running.Shown<Integer>>();
+            WATCHER[0] = new Running.Watcher<>() {
+                @Override public void began(Running.Shown<Integer> e) { seen.add(e); }
+                @Override public void changed(Running.Shown<Integer> e, Integer before) { t.assertTrue(before == 5 && e.state() == 6, "the state changes"); }
+                @Override public void ended(Running.Shown<Integer> e) { seen.remove(e); }
+            };
+            EventsCheck.began(t.getLevel(), -7, NUMBER, c, new Vec3(1, 2, 3), 40, 5);
+            t.assertTrue(seen.size() == 1 && seen.getFirst().cause().equals(c) && t.getLevel().getGameTime() - seen.getFirst().born() == 40, "sent with its age");
+            EventsCheck.changed(t.getLevel(), -7, NUMBER, 6);
+            EventsCheck.ended(t.getLevel(), -7);
+            t.assertTrue(seen.isEmpty(), "ended");
+        }
+        t.succeed();
+    }
+
+    @GameTest(template = "pad")
+    public static void lanesWork(GameTestHelper t) {
+        UNITS.set(1000);
+        t.succeedWhen(() -> t.assertTrue(UNITS.get() == 0, "units left: " + UNITS.get()));
+    }
+
+    @GameTest(template = "pad")
+    public static void exampleRuns(GameTestHelper t) {
+        BlockPos p = t.absolutePos(new BlockPos(2, 2, 2));
+        for (int x = -1; x <= 1; x++) for (int y = 0; y < 2; y++) t.getLevel().setBlockAndUpdate(p.offset(x, y, 0), Blocks.OAK_PLANKS.defaultBlockState());
+        int heat = Example.HEAT.size();
+        t.assertTrue(Example.pop(t.getLevel(), p.getCenter().add(0, 0, -1), 1) == 6 && Example.HEAT.size() == heat + 1, "the example breaks its boards and gives its heat");
+        t.succeed();
+    }
+}

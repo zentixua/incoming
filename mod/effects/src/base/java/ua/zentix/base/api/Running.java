@@ -1,0 +1,72 @@
+package ua.zentix.base.api;
+
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
+import ua.zentix.base.inside.Events;
+
+/**
+ * The one list of events that go on. The server starts one with a state that tells all a client needs to show it from the start; whoever is near, comes
+ * near or joins later gets it with its age. So a part has no packets of its own for this and no code for late joiners. Not saved: a part saves its
+ * events and starts them again. Not for a stream of poses every tick.
+ */
+public final class Running {
+    private Running() {}
+
+    /** @param codec of a state; states are immutable values: a change is a new one */
+    public record Type<S>(ResourceLocation id, StreamCodec<RegistryFriendlyByteBuf, S> codec) {}
+
+    /** Registers a type on both sides, once, at setup. */
+    public static <S> Type<S> type(ResourceLocation id, StreamCodec<RegistryFriendlyByteBuf, S> codec) {
+        return Events.type(new Type<>(id, codec));
+    }
+
+    /**
+     * Starts an event; players hear of it by the end of this tick. Server thread.
+     *
+     * @param reach players within this, on the ground plan, are told, m
+     */
+    public static <S> Event<S> start(ServerLevel level, Type<S> type, Cause cause, Vec3 at, double reach, S state) {
+        return Events.start(level, type, cause, at, reach, 0, state);
+    }
+
+    /** The same for an event {@code age} ticks old already: one read from a save. */
+    public static <S> Event<S> resume(ServerLevel level, Type<S> type, Cause cause, Vec3 at, double reach, long age, S state) {
+        return Events.start(level, type, cause, at, reach, age, state);
+    }
+
+    /** The server's hold of an event. */
+    public interface Event<S> {
+        Cause cause();
+        Vec3 at();
+        S state();
+        /** Tells everyone near by the end of this tick. */
+        void state(S now);
+        void end();
+        boolean live();
+    }
+
+    /** Who shows events of a type on the client; registered once, at client setup. Called on the client's main thread. */
+    public static <S> void watch(Type<S> type, Watcher<S> watcher) {
+        Events.watch(type, watcher);
+    }
+
+    public interface Watcher<S> {
+        void began(Shown<S> event);
+        default void changed(Shown<S> event, S before) {}
+        /** Over, out of reach, or its world is left. */
+        void ended(Shown<S> event);
+    }
+
+    /** An event as the client knows it. */
+    public interface Shown<S> {
+        int id();
+        Cause cause();
+        Vec3 at();
+        S state();
+        /** Game time it began at, ticks: older than now for a late joiner. */
+        long born();
+    }
+}
