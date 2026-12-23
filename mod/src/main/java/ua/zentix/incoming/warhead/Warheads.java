@@ -801,7 +801,7 @@ public final class Warheads {
             return Detonation.of(at, kg, cause).flying(axis, holed).on(Direction.getNearest(in), deep).by(direct, by).unseen();
         }
 
-        /** What follows the charge and is ours: fuel, wreck parts, fragments, glass far away. */
+        /** What follows the charge and is ours: fuel, wreck parts, fragments. */
         private void aftermath(ServerLevel level) {
             if (weapon.spec().fuelAtImpact() > 0 && !onCraft && area.rules().fire()) {
                 Craters.ignite(level, area, main, this::happened, pos, weapon.spec().fuelAtImpact());
@@ -820,7 +820,8 @@ public final class Warheads {
             // In Sable plot grid, rays would hit craft blocks: fragments do not break craft.
             if (fragments != null && !inPlots) FragmentStrike.queue(level, area, main, this::happened, fragments, pos, axis, seed, direct, owner,
                     area.rules().shatterGlass(), area.rules().blockDamage());
-            if (area.rules().shatterGlass()) Shatter.queue(level, area, main, pos, Shatter.Wave.of(pos, weapon.spec().charge()));
+            // elsewhere the explosions library breaks the windows its wave reaches
+            if (onCraft && area.rules().shatterGlass()) Shatter.queue(level, area, main, pos, Shatter.Wave.of(pos, weapon.spec().charge()));
         }
 
         @Override
