@@ -167,9 +167,6 @@ public final class ClientScenario {
     private volatile int waterGround;
     /** client tick when the viewer is transferred to the shooting location found by the server (-1 - the server is still searching). */
     private int waterFoundTick = -1;
-    /** The client has a detailed city for measuring fire ({@code incoming.scenario.city}), null - no. */
-    @org.jetbrains.annotations.Nullable
-    private final FireCity city = FireCity.of(System.getProperty("incoming.scenario.city"));
     /** {@code incoming.server}: join this dedicated server (host:port) instead of opening a world; null in a world. */
     private static final String JOIN = System.getProperty("incoming.server");
 
@@ -373,7 +370,6 @@ public final class ClientScenario {
         if (wall) wallEvents();
         if (debris) debrisEvents();
         if (front) frontEvents();
-        if (city != null) city.tick(tick);
         if (fx != null) fxEvents();
         smokeEvents();
         matterEvents();

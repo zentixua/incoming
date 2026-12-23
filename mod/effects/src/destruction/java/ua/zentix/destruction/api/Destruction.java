@@ -74,6 +74,7 @@ public final class Destruction {
     public static Event open(ServerLevel level, BlockPos at, Cause cause) {
         if (!cause.may().breaks()) return NOTHING;
         Wreck w = DestructionMod.falls().at(level, at, cause);
+        w.stays = true;
         w.open();
         return new Event() {
             private boolean closed;
@@ -135,7 +136,8 @@ public final class Destruction {
 
     /** Heat or water took strength from a block: {@code left} is the share of what it had whole; 0: it goes. */
     public static void weakened(ServerLevel level, BlockPos at, float left, Cause cause) {
-        if (cause.may().breaks()) DestructionMod.falls().at(level, at, cause).weakened(at.getX(), at.getY(), at.getZ(), left);
+        // grass, a crown, a torch: nothing stood on it
+        if (cause.may().breaks() && Materials.of(level.getBlockState(at)).solid()) DestructionMod.falls().at(level, at, cause).weakened(at.getX(), at.getY(), at.getZ(), left);
     }
 
     /** A wave far away, where only glass gives way: windows go as it comes to them, over some ticks, from the middle outwards. What {@code field} answers false for is left. */

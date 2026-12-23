@@ -3,7 +3,6 @@ package ua.zentix.incoming.nuclear.world;
 import net.minecraft.util.BitStorage;
 import net.minecraft.util.ZeroBitStorage;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -100,8 +99,7 @@ public final class ChunkShot {
     }
 
     /**
-     * Pre-flash world snapshot for a chunk with the detonation's flash layer ({@link RuinPlan#unflash},
-     * {@link RuinPlan#unfire}): live section fingerprints normalized for unlit lamps in sections changed by snapshot
+     * Pre-flash world snapshot for a chunk with the detonation's flash layer ({@link RuinPlan#unflash}): live section fingerprints normalized for unlit lamps in sections changed by snapshot
      * adjustment ({@link #liveKnown}) — compare against those, not snapshot blocks; elsewhere snapshot and chunk are
      * identical. null — unmodified snapshot.
      */
@@ -200,11 +198,10 @@ public final class ChunkShot {
     /**
      * In-memory chunk snapshot (server thread): {@code applied} — chunk ruins already applied (their plan, or null if
      * released); {@code flash} — detonation flash layer present ({@link RuinPlan#applyFlash}): snapshot is pre-flash world
-     * ({@link RuinPlan#unflash}), chunk comparison uses live sections; {@code unfire} — layer present without its plan
-     * ({@link FlashScorch#marked}): snapshot treats chunk fire as air ({@link RuinPlan#unfire}).
+     * ({@link RuinPlan#unflash}), chunk comparison uses live sections.
      */
-    static ChunkShot take(LevelChunk chunk, @Nullable RuinContext.Applied applied, @Nullable RuinPlan flash, boolean unfire) {
-        return take(chunk, applied, flash, unfire, true);
+    static ChunkShot take(LevelChunk chunk, @Nullable RuinContext.Applied applied, @Nullable RuinPlan flash) {
+        return take(chunk, applied, flash, true);
     }
 
     /**
@@ -212,14 +209,14 @@ public final class ChunkShot {
      * ({@link #sectionStates}, {@link #ensure}) before a background reader gets the property table.
      */
     @SuppressWarnings("unchecked")
-    static ChunkShot take(LevelChunk chunk, @Nullable RuinContext.Applied applied, @Nullable RuinPlan flash, boolean unfire, boolean publish) {
+    static ChunkShot take(LevelChunk chunk, @Nullable RuinContext.Applied applied, @Nullable RuinPlan flash, boolean publish) {
         LevelChunkSection[] live = chunk.getSections();
         PalettedContainer<BlockState>[] states = (PalettedContainer<BlockState>[]) new PalettedContainer<?>[live.length];
-        boolean[] own = flash != null || unfire ? new boolean[live.length] : null;
+        boolean[] own = flash != null ? new boolean[live.length] : null;
         for (int i = 0; i < live.length; i++) {
             if (live[i].hasOnlyAir()) continue;
             // own copy for flash layer edits (copy() retains the live section's palette resize handler)
-            boolean edit = flash != null ? flash.touches(i) : unfire && ua.zentix.incoming.util.Palettes.contains(live[i].getStates(), FIRE);
+            boolean edit = flash != null && flash.touches(i);
             states[i] = edit ? RuinPlan.copyStates(live[i].getStates()) : live[i].getStates().copy();
             if (own != null) own[i] = edit;
         }
@@ -240,8 +237,7 @@ public final class ChunkShot {
                 livePrints[i] = rawPrint(live[i]);
                 if (own[i]) liveNormals[i] = normalPrint(live[i]);
             }
-            if (flash != null) flash.unflash(states, chunk.getMinBuildHeight(), heights, sky);
-            else RuinPlan.unfire(states, own, chunk.getMinBuildHeight(), heights, sky);
+            flash.unflash(states, chunk.getMinBuildHeight(), heights, sky);
         }
         ChunkPos pos = chunk.getPos();
         int motion = type(Heightmap.Types.MOTION_BLOCKING);
@@ -251,27 +247,19 @@ public final class ChunkShot {
                 applied != null, chunk.getMinBuildHeight(), states, heights, sky, livePrints, liveNormals, own, cured, publish);
     }
 
-    private static final java.util.function.Predicate<BlockState> FIRE = s -> s.getBlock() instanceof BaseFireBlock;
-
     /**
      * Disk chunk snapshot (server thread: publish its states), see {@link DiskShots}; {@code applied} — ruins already stood
      * (chunk was in memory after detonation and dropped below full loading): original world at plan positions comes from
-     * the plan, as in a memory snapshot; {@code flash} — flash layer stood while chunk was in memory: pre-flash world;
-     * {@code unfire} — layer present (mark in chunk data), no plan: fire is air, as in a memory snapshot ({@link #take}).
+     * the plan, as in a memory snapshot; {@code flash} — flash layer stood while chunk was in memory: pre-flash world.
      */
-    static ChunkShot fromDisk(DiskShots.Read read, @Nullable RuinContext.Applied applied, @Nullable RuinPlan flash, boolean unfire) {
+    static ChunkShot fromDisk(DiskShots.Read read, @Nullable RuinContext.Applied applied, @Nullable RuinPlan flash) {
         PalettedContainer<BlockState>[] states = read.states();
         int[] heights = read.heights();
-        if (flash != null || unfire) {
+        if (flash != null) {
             states = states.clone();
-            boolean[] own = new boolean[states.length];
-            for (int i = 0; i < states.length; i++) {
-                own[i] = states[i] != null && (flash != null ? flash.touches(i) : ua.zentix.incoming.util.Palettes.contains(states[i], FIRE));
-                if (own[i]) states[i] = RuinPlan.copyStates(states[i]);
-            }
+            for (int i = 0; i < states.length; i++) if (states[i] != null && flash.touches(i)) states[i] = RuinPlan.copyStates(states[i]);
             heights = heights.clone();
-            if (flash != null) flash.unflash(states, read.minY(), heights, null);
-            else RuinPlan.unfire(states, own, read.minY(), heights, null);
+            flash.unflash(states, read.minY(), heights, null);
         }
         return new ChunkShot(read.pos().x, read.pos().z, 0, applied == null ? null : applied.plan(), applied != null,
                 read.minY(), states, heights, null, null, null, null, read.cured(), true);
@@ -412,8 +400,8 @@ public final class ChunkShot {
                 if (o != null) return o;
             }
             BlockState now = raw(lx, y, lz);
-            // ruin aftermath: fire and spread water occupy former air
-            if (now.getBlock() instanceof BaseFireBlock || !now.getFluidState().isEmpty() && !now.getFluidState().isSource()) return AIR;
+            // ruin aftermath: spread water and what still burns there occupy former air
+            if (now.getBlock() instanceof net.minecraft.world.level.block.BaseFireBlock || !now.getFluidState().isEmpty() && !now.getFluidState().isSource()) return AIR;
             return now;
         }
         return raw(lx, y, lz);

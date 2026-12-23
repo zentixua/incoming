@@ -7,11 +7,11 @@ import ua.zentix.base.api.Shock;
  * bodies as lognormal curves. Each body has its luck, 0..1: worst luck dies at the edge of death, the rest lose health by how near it was.
  */
 public final class Harm {
-    private static final double PSI = 6895;
+    public static final double PSI = 6895;
     /** Death and grave injury of the lungs, Pa, at half of the bodies (table 12.38), with the spread. */
-    private static final double LUNG_DEATH = 62 * PSI, LUNG_DEATH_B = .19, LUNG_HURT = 25 * PSI, LUNG_HURT_B = .32;
+    public static final double LUNG_DEATH = 62 * PSI, LUNG_DEATH_B = .19, LUNG_HURT = 25 * PSI, LUNG_HURT_B = .32;
     /** Death and broken bones by a blow, m/s (table 12.49). */
-    private static final double BLOW_DEATH = 16.5, BLOW_DEATH_B = .4, BLOW_HURT = 5.5, BLOW_HURT_B = .12;
+    public static final double BLOW_DEATH = 16.5, BLOW_DEATH_B = .4, BLOW_HURT = 5.5, BLOW_HURT_B = .12;
     /** Most a survivor loses. */
     private static final double WORST = .95;
     /** Drag area over mass of a standing human, m²/kg; wider bodies weigh more for their area. */

@@ -61,7 +61,7 @@
       "material": "brick"
     },
     "#minecraft:terracotta": {
-      "material": "rock"
+      "material": "terracotta"
     },
     "#minecraft:ice": {
       "material": "rock"
@@ -73,7 +73,7 @@
       "material": "rock"
     },
     "minecraft:calcite": {
-      "material": "rock"
+      "material": "terracotta"
     },
     "minecraft:dripstone_block": {
       "material": "rock"

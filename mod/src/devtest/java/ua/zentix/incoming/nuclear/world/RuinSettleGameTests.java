@@ -89,8 +89,7 @@ public final class RuinSettleGameTests {
             ctx.putDisk(level, DiskShots.parse(level, target, before));
             RuinContext.Grid grid = ctx.cachedGridForTest(level, target);
             RuinPlan plan = RuinPlanner.finish(grid, Collapse.solve(grid));
-            // A past detonation ignites nothing (its fires burned out long ago): expect the plan without its fires.
-            LevelChunkSection[] expected = plan.testAppliedCopy(level, source, false);
+            LevelChunkSection[] expected = plan.testAppliedCopy(level, source);
             return new DiskFixture(target, source, before, d, plan, expected, trace(source, expected));
         }
 
@@ -343,7 +342,7 @@ public final class RuinSettleGameTests {
             DiskShots.Sections result = DiskShots.parseSections(DiskShots.Format.of(level), near.target, saved);
             h.assertTrue(result.skip() == null, "saved chunk cannot be parsed: " + result.skip());
             // cleared while live, the detonation lights its ruins' fires as without the clear
-            h.assertTrue(identical(result.sections(), near.plan.testAppliedCopy(level, near.source, true)),
+            h.assertTrue(identical(result.sections(), near.plan.testAppliedCopy(level, near.source)),
                     "the reached chunk's saved ruins differ from its plan");
             if (map.getVisibleChunkIfPresent(key) != null || map.pendingUnloads.containsKey(key) || p.pending.contains(key) || !p.complete) return;
             if (farReading[0] == null) farReading[0] = map.read(beyond.target);
