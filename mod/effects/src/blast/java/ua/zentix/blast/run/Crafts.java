@@ -1,0 +1,183 @@
+package ua.zentix.blast.run;
+
+import dev.ryanhcode.sable.companion.SubLevelAccess;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.BlockWindow;
+import ua.zentix.base.api.BlockWriter;
+import ua.zentix.base.api.Craft;
+import ua.zentix.blast.law.Blast;
+import ua.zentix.blast.law.Wave;
+import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Stuff;
+
+/**
+ * Craft round a charge. Each is a small world of its own, turned and far away: the same laws run once more over its blocks, with
+ * the charge brought into its frame and as strong as the world let through to it. What it loses goes at once, and Sable makes of the rest what it will:
+ * destruction's falls are for what stands on the ground.
+ */
+final class Crafts {
+    /** A charge this near a block of the hull lies on it, m. */
+    private static final double TOUCHES = .35;
+    /** Cells of its bounds looked through for its mass, at most: a larger craft is hurt all the same, but hardly moves. */
+    private static final int WEIGHED = 200_000;
+
+    private static final class Hull {
+        final SubLevelAccess sub;
+        final UUID id;
+        final BlockWindow window;
+        final BoundingBox box;
+        /** Its bounds in the world; a place of the world and the world's axes, in its frame. */
+        final AABB bounds;
+        final Vec3 from, to, ex, ey, ez;
+        /** What the body went through on its way that is the craft's. */
+        final List<BlockPos> pierced;
+        final Blast blast = new Blast();
+        /** The charge, in its frame. */
+        Vec3 at = Vec3.ZERO;
+        Vec3 push = Vec3.ZERO, pushed = Vec3.ZERO;
+
+        Hull(SubLevelAccess sub, UUID id, BlockWindow window, BoundingBox box, Vec3 from, List<BlockPos> pierced) {
+            this.sub = sub;
+            this.id = id;
+            this.window = window;
+            this.box = box;
+            this.pierced = pierced;
+            this.from = from;
+            bounds = sub.boundingBox().toMojang();
+            to = Craft.toPlot(sub, from);
+            ex = Craft.toPlot(sub, from.add(1, 0, 0)).subtract(to);
+            ey = Craft.toPlot(sub, from.add(0, 1, 0)).subtract(to);
+            ez = Craft.toPlot(sub, from.add(0, 0, 1)).subtract(to);
+        }
+
+        Vec3 turned(Vec3 v) {
+            return ex.scale(v.x).add(ey.scale(v.y)).add(ez.scale(v.z));
+        }
+
+        /** Share of a wave that gets to it: what stands between is the world's business. */
+        double share(Blast b) {
+            return b.wave.shareAt(Mth.clamp(b.x, bounds.minX, bounds.maxX), Mth.clamp(b.y, bounds.minY, bounds.maxY), Mth.clamp(b.z, bounds.minZ, bounds.maxZ));
+        }
+    }
+
+    private final List<Hull> hulls = new ArrayList<>();
+    private final double crater;
+
+    private Crafts(double crater) {
+        this.crater = crater;
+    }
+
+    /** Server thread. Null: none near, as almost always. */
+    static @Nullable Crafts round(ServerLevel level, Vec3 at, double kg, List<BlockPos> pierced, double crater) {
+        double reach = Math.min(Wave.FURTHEST, Wave.reach(1.8 * kg));
+        Crafts out = null;
+        for (SubLevelAccess sub : Craft.near(level, at, reach)) {
+            UUID id = Craft.uniqueId(sub);
+            if (id == null) continue;
+            BoundingBox box = Craft.plotBox(sub);
+            if (out == null) out = new Crafts(crater);
+            out.hulls.add(new Hull(sub, id, BlockWindow.shot(level, box), box, at, pierced.stream().filter(box::isInside).toList()));
+        }
+        return out;
+    }
+
+    /** What the laws do to each; any thread, once the charge has been counted over the world. {@code way}: the body came by it. */
+    void count(Blast world, Vec3 way, Function<BlockState, Stuff> matter) {
+        for (Hull h : hulls) {
+            // in a hangar under the ground it is the blast in there
+            double share = h.share(world), kg = world.working * share * share * share;
+            Vec3 at = new Vec3(world.x, world.y, world.z);
+            if (world.inside instanceof Blast in) {
+                double there = h.share(in), more = in.working * there * there * there;
+                if (more > kg) {
+                    kg = more;
+                    at = new Vec3(in.x, in.y, in.z);
+                }
+            }
+            if (!(kg > .1)) continue;
+            h.at = h.to.add(h.turned(at.subtract(h.from)));
+            Cells cells = (x, y, z) -> h.box.isInside(x, y, z) && !h.pierced.contains(new BlockPos(x, y, z)) ? matter.apply(h.window.at(x, y, z)) : Stuff.AIR;
+            Direction into = touches(cells, h.at, h.turned(way));
+            if (into == null) h.blast.run(cells, h.at.x, h.at.y, h.at.z, kg, 0, 0, 0, crater);
+            else h.blast.run(cells, h.at.x, h.at.y, h.at.z, kg, into.getStepX(), into.getStepY(), into.getStepZ(), crater);
+            if ((long) h.box.getXSpan() * h.box.getYSpan() * h.box.getZSpan() <= WEIGHED) push(h, cells);
+            h.blast.free();
+        }
+    }
+
+    /** The way into the face the charge lies on: the side it flew at if that one touches, else the first of them. Null: it hangs in the air. */
+    private static @Nullable Direction touches(Cells cells, Vec3 at, Vec3 way) {
+        Direction best = null;
+        double most = -2;
+        for (Direction d : Direction.values()) {
+            Vec3 n = Vec3.atLowerCornerOf(d.getNormal()), p = at.add(n.scale(TOUCHES));
+            if (!cells.at(Mth.floor(p.x), Mth.floor(p.y), Mth.floor(p.z)).solid()) continue;
+            double along = n.dot(way);
+            if (along > most) {
+                most = along;
+                best = d;
+            }
+        }
+        return best;
+    }
+
+    /** The wave presses on every face it sees; twice its impulse, as a wall turns it back (est.). */
+    private static void push(Hull h, Cells cells) {
+        double mass = 0, all = 0, fx = 0, fy = 0, fz = 0, px = 0, py = 0, pz = 0;
+        for (BlockPos p : BlockPos.betweenClosed(h.box.minX(), h.box.minY(), h.box.minZ(), h.box.maxX(), h.box.maxY(), h.box.maxZ())) {
+            Stuff s = cells.at(p.getX(), p.getY(), p.getZ());
+            if (!s.solid()) continue;
+            mass += s.mass();
+            Vec3 from = h.at.subtract(p.getX() + .5, p.getY() + .5, p.getZ() + .5);
+            double far = Math.max(.5, from.length());
+            for (Direction d : Direction.values()) {
+                double cos = (from.x * d.getStepX() + from.y * d.getStepY() + from.z * d.getStepZ()) / far;
+                int x = p.getX() + d.getStepX(), y = p.getY() + d.getStepY(), z = p.getZ() + d.getStepZ();
+                if (cos <= 0 || cells.at(x, y, z).solid()) continue;
+                double i = 2 * cos * h.blast.wave.impulseAt(x + .5, y + .5, z + .5);
+                fx -= i * d.getStepX();
+                fy -= i * d.getStepY();
+                fz -= i * d.getStepZ();
+                all += i;
+                px += i * (p.getX() + .5);
+                py += i * (p.getY() + .5);
+                pz += i * (p.getZ() + .5);
+            }
+        }
+        if (!(all > 0) || !(mass > 0)) return;
+        Vec3 v = new Vec3(fx / mass, fy / mass, fz / mass);
+        h.push = v;
+        h.pushed = new Vec3(px / all, py / all, pz / all);
+    }
+
+    /** Into the world; server thread. An explosion of the game has pushed them already, by Sable's own hand. */
+    void go(ServerLevel level, Blasts.Waiting w) {
+        for (Hull h : hulls) {
+            if (w.order() != null && h.push.lengthSqr() > 1e-6) Craft.push(h.sub, h.pushed, h.push);
+            if (!w.breaks()) continue;
+            Set<BlockPos> all = new LinkedHashSet<>(h.pierced);
+            for (int i = 0; i < h.blast.size; i++) all.add(BlockPos.of(h.blast.place[i]));
+            // chunks closed to the explosion: the craft's own, and those it is over
+            List<BlockPos> blocks = new ArrayList<>(all);
+            blocks.removeIf(p -> level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null || w.shut().contains(ChunkPos.asLong(p)) || w.shut().contains(ChunkPos.asLong(BlockPos.containing(Craft.toWorld(level, Vec3.atCenterOf(p))))));
+            if (blocks.isEmpty()) continue;
+            w.author().spare(level, blocks);
+            BlockWriter.of(level, w.cause()).explodedOn(h.id, h.window, blocks, w.x());
+        }
+    }
+}

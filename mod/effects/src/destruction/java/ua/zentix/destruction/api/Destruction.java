@@ -8,6 +8,7 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.base.api.BlockWindow;
 import ua.zentix.base.api.Cause;
+import ua.zentix.base.api.Load;
 import ua.zentix.destruction.DestructionMod;
 import ua.zentix.destruction.game.Cracks;
 import ua.zentix.destruction.game.Materials;
@@ -135,6 +136,11 @@ public final class Destruction {
     /** Heat or water took strength from a block: {@code left} is the share of what it had whole; 0: it goes. */
     public static void weakened(ServerLevel level, BlockPos at, float left, Cause cause) {
         if (cause.may().breaks()) DestructionMod.falls().at(level, at, cause).weakened(at.getX(), at.getY(), at.getZ(), left);
+    }
+
+    /** A wave far away, where only glass gives way: windows go as it comes to them, over some ticks, from the middle outwards. What {@code field} answers false for is left. */
+    public static void sweep(ServerLevel level, Load.Field field, Cause cause) {
+        if (cause.may().glass()) DestructionMod.panes().sweep(level, field, cause);
     }
 
     /** Whether anything falls, or just fell, because of an event within this many blocks of a place. */
