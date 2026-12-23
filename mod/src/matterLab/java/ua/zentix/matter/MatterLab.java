@@ -158,7 +158,8 @@ public final class MatterLab {
         switch (args[0]) {
             case "examples" -> LabExamples.run(out, settings(args));
             case "bodies" -> LabBodies.run(out, settings(args));
-            default -> throw new IllegalArgumentException("the engine's own lab has the scenes examples and bodies");
+            case "rooms" -> LabRooms.run(out, settings(args));
+            default -> throw new IllegalArgumentException("the engine's own lab has the scenes examples, bodies and rooms");
         }
     }
 }
