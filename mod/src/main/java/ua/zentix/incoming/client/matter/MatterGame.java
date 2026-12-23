@@ -46,6 +46,13 @@ import java.util.Map;
 public final class MatterGame {
     private MatterGame() {}
 
+    static {
+        // before the engine's classes read them: the switches by the names they had as ours
+        for (String s : new String[]{"exact", "bricks", "clean", "calls", "unmapped"}) {
+            String old = System.getProperty("incoming.matter." + s); if (old != null && System.getProperty("matter." + s) == null) System.setProperty("matter." + s, old);
+        }
+    }
+
     private static final OurSurroundings OURS = new OurSurroundings();
     public static final Matter MATTER = new Matter(OURS);
 

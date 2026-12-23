@@ -11,13 +11,13 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 /**
- * Checks ({@code -Dincoming.matter.calls=true}, or the lab): how long the render thread is in each part of the matter pass. A call that waits for the
+ * Checks ({@code -Dmatter.calls=true}, or the lab): how long the render thread is in each part of the matter pass. A call that waits for the
  * card costs as much as the frames queued before it, whatever it does itself; {@link MatterGl.Watch} cannot see that, for the card is not idle.
  */
 final class MatterCalls {
     private MatterCalls() {}
 
-    static boolean on = Boolean.getBoolean("incoming.matter.calls");
+    static boolean on = Boolean.getBoolean("matter.calls");
     /** A frame whose calls take longer, ms, is told at once; how often the sums are, s. */
     private static final double LONG = 8;
     static double every = 2;

@@ -4,8 +4,8 @@ paths:
   - "mod/matter/src/main/java/ua/zentix/matter/GameBlocks.java"
   - "mod/src/main/java/ua/zentix/incoming/client/matter/OurLand.java"
   - "mod/src/test/java/ua/zentix/matter/blocks/**"
-  - "mod/src/main/java/ua/zentix/incoming/mixin/level/ClientBlockChangeMixin.java"
-  - "mod/src/main/resources/data/incoming/tags/block/gas_*.json"
+  - "mod/matter/src/main/java/ua/zentix/matter/mixin/BlockChangeMixin.java"
+  - "mod/matter/src/main/resources/data/matter/tags/block/gas_*.json"
   - "mod/src/devtest/java/ua/zentix/incoming/scenario/MatterBlocksScenario.java"
 ---
 
@@ -45,8 +45,8 @@ every frame.
 ## Blocks (`BlockGas`)
 - A block vanilla renders as a full cube holds wholly (mud and soul sand too, whose collision is lower); else its collision
   shape in an empty world, voxels of 1/16, a voxel touched at all is solid. Blocks of dynamic shape run their mod's code:
-  only on the worker, and a failing one is taken as full if it hides its neighbours, else as air. Tags `gas_passes` (leaves, fences,
-  bars, grates, scaffolding) and `gas_holds` (powder snow: empty collision). Fluids have no collision and still hold:
+  only on the worker, and a failing one is taken as full if it hides its neighbours, else as air. Tags `matter:gas_passes` (leaves, fences,
+  bars, grates, scaffolding) and `matter:gas_holds` (powder snow: empty collision). Fluids have no collision and still hold:
   sources and waterlogged blocks wholly, a stream up to its height.
 - Not seen: Sable craft (their blocks are in a distant plot), entities, moving pistons.
 
@@ -57,7 +57,7 @@ every frame.
   assemblies queued stay under `BACKLOG` (solid sections and freeing are not counted: they take microseconds), so a change
   is not behind a first read of a town.
 - The frame budget bounds reading, freeing and distant ground; noting changes and ordering waiting bricks always run whole.
-- Changes come from `ClientLevel.setBlocksDirty`: it runs after the chunk holds the state and also for the player's
+- Changes come from `ClientLevel.setBlocksDirty` (the engine's own mixin, `BlockChangeMixin`): it runs after the chunk holds the state and also for the player's
   predicted changes and their rollback, which `setServerVerifiedBlockState` misses or precedes. Whole chunks: `ChunkEvent.Load`.
 - Bricks are read changed ones first, then fine before coarse, then near before far; one of the flat levels is assembled at
   most every `COARSE_PAUSE` frames, since every arriving chunk touches it.
@@ -67,7 +67,7 @@ every frame.
   all). `far/GroundChanges` only queues columns; their heights are compared a few a frame.
 - Published bytes are shared and never written.
 - `GameBlocks` answers at once: a brick not read yet stands on the first surface of each column, and `reread` names it when
-  its blocks arrive. `-Dincoming.matter.exact` waits for them.
+  its blocks arrive. `-Dmatter.exact` waits for them.
 - Check: `tools/client_scenario.sh matter-blocks [lss|voxy]` (cost per brick, 2000 bricks, ticks to new bytes, known heights); in the engine `INCOMING_MATTER=exact tools/sandbox.sh start`;
   matter held in boxes of the world `INCOMING_MATTER_PROBE="room=x0,y0,z0,x1,y1,z1;…"` (`[probe]` lines of its log); a joiner against a
   client that saw the strike: `tools/matter_lab/run.sh late <out> age=30,300 weapon=shahed`.

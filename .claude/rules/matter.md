@@ -22,10 +22,11 @@ The engine is a product of its own inside this repository; Incoming is its first
 - **Whose fault:** what a plain source shows in the lab, without Incoming, is the engine's; else ours. Fix it on that side; the engine never gets a
   special case for one of our effects.
 - The compiler holds the boundary: `mod/matter` is a Gradle project with Minecraft and NeoForge only on its class path, a jar of its own (mod id
-  `zentix_matter`) nested in Incoming's; its lab and examples (`mod/matter/src/lab`) are built without Incoming too, `mod/src/strikeLab` adds our strikes. Names of system properties (`incoming.matter.*`) and the tags stay ours. What a jar of
-  its own still needs: `docs/design/matter-engine.md`, section 12.
+  `zentix_matter`) nested in Incoming's; its lab and examples (`mod/matter/src/lab`) are built without Incoming too, `mod/src/strikeLab` adds our
+  strikes. Its names are its own: system properties `matter.*`, block tags `matter:gas_*`; the old `incoming.matter.*` and `incoming:gas_*` are still
+  read, by us (`MatterGame`, `OurLand`). What a jar of its own still needs: `docs/design/matter-engine.md`, section 12.
 - The API: `Matter` (`add` a source at a place and get an `Event`; `tick`, `draw`, `seen`), `Surroundings` (clock, wind, light, `Land`, settings),
-  `MatterView` (what one view keeps), `source/`. One `Matter` a client: the reader of blocks is shared.
+  `MatterView` (what one view keeps), `source/`. One `Matter` a client: the reader of blocks is shared; a second is refused with whose the first is.
 
 ## Parts
 - Engine: `MatterEngine`: state, bricks, steps; knows no Minecraft class (the lab runs it without the game). `source/`: what an event gives
@@ -56,11 +57,11 @@ The engine is a product of its own inside this repository; Incoming is its first
 ## Ground
 - Heights come from `Land.top`, ours `Terrain.dustTop`. The server never sends clients `MOTION_BLOCKING_NO_LEAVES`: reading it answers the world's bottom,
   and dust is born there unseen (`ClientHeightmapTest`).
-- Waves read their ground in pieces shortly before the front; a wave wider than `Waves.WIDE` takes one of the few large maps.
+- Waves read their ground in small pieces, what the front reaches now at once and what comes next within 1 ms a frame; a wave wider than `Waves.WIDE` takes one of the few large maps.
 
 ## Bricks and cost
 - The Effects setting gives bricks, cell angle and time (`OurSurroundings.settings`); a slow card gets larger cells, never less matter. When
-  bricks run short all cells grow (`tight`). A step costs by the brick, so a brick that holds nothing is the first thing to look for
+  bricks run short all cells grow (`tight`), and bricks that would go soon (empty, finer than asked for, even) give their slot to new matter at once (`MatterGrid.spare`), those beside busy cells (`Brick.claimed`) last. A step costs by the brick, so a brick that holds nothing is the first thing to look for
   (`run.sh bench … facts=1`). Fine bricks whose blocks were read and are full are dropped and remembered (`MatterGrid.full`) until `reread` names them, never by an estimate (`run.sh tunnel`); a brick
   of cells over 1 m may look full over a closed room, so it is never dropped for that. A new brick count is taken when the air is clean.
 - A brick goes to coarser cells once its matter is even (`fine` of `stats.csh`: soot, dust and mist over their neighbours' mean). A kind of matter left
@@ -69,7 +70,7 @@ The engine is a product of its own inside this repository; Incoming is its first
 - With the engine closed or idle nothing runs per frame.
 - Every upload and reading of the pass goes through `MatterStream` (mapped memory, copies made by the card, fences asked without waiting): `glGetBufferSubData` may
   wait for all queued frames even after its fence, for the driver's own copy queues last. `MatterWaitsTest` counts such calls. How long the render thread is in
-  each part: `-Dincoming.matter.calls=true` (lines `[matter] CALLS`, a frame over 8 ms at once), in the lab the line `CALLS` of `bench … busy=N`.
+  each part: `-Dmatter.calls=true` (lines `[matter] CALLS`, a frame over 8 ms at once), in the lab the line `CALLS` of `bench … busy=N`.
 
 ## Picture
 - Matter is lit by `Daylight` (sun and sky parted by the air), never by the frame's sky colour; dust albedos come from `Dust.red`/`blue`, never from
@@ -102,4 +103,8 @@ The engine is a product of its own inside this repository; Incoming is its first
   slot was left; `read`: how old the allocator's reading is. Do not add `-Dincoming.nukeDiag=true` to look for a fault of timing: it reads whole textures back each second and so waits for the card.
 - Whose fault: `run.sh examples` plays a campfire, a chimney, fog and a dust storm made with the engine's general types alone; each fails by numbers.
 - The CPU renderer gives the same bytes on every run: a change that must not change the matter is held to equal `.state` files (`strike … states=1`) of before and after.
+- No frame may be made about 8 ms longer (`docs/design/matter-engine.md`, section 8). What the thread does itself is measured here too: `JAVA_TOOL_OPTIONS=-Dmatter.calls=true tools/sandbox.sh start --size 320x180`,
+  then `open`, `waves`, `records`, `sky` of the `CALLS of` lines (the names of the card's work are the CPU renderer's time). A new engine takes three frames (`Matter.Start`; one made afresh in an unseen past does not, or that past is judged again each frame); a wave reads
+  ground ahead of its front within `Waves.BUDGET`; surfaces are read once a frame (`GameBlocks.near`, `far`, `Columns`). Code first run as a strike lands is 20 to 50 times slower than later:
+  new work of that moment on the thread belongs into `MatterWarm`.
 - The CPU renderer says nothing about frame cost: judge it on a real GPU (`rigs.md`).
