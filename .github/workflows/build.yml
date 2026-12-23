@@ -99,6 +99,7 @@ jobs:
                 mod/gradlew|mod/gradle/*) mod=true; replayscan=true; stand=true ;;
                 # Probe log lines parsed by tools/look_gate/check.py.
                 mod/src/devtest/java/ua/zentix/incoming/scenario/ProbeScenario.java) mod=true; lookgate=true ;;
+                tools/check_libraries.py) mod=true ;;
                 tools/release_checks.py|tools/prepare_publish.py|tools/test_release_checks.py|tools/ci_reuse.py|tools/test_ci_reuse.py) mod=true; rig=true ;;
                 # Shaders also go through AMD's compiler (tools/amd_shader_check.py).
                 mod/src/main/resources/assets/incoming/shaders/*) mod=true; amd=true ;;
@@ -441,6 +442,37 @@ jobs:
           path: mod/run/gametest/logs/
           if-no-files-found: ignore
 
+  # The libraries (mod/matter, mod/effects) without Incoming: their words, a dedicated server with them alone, their GameTests.
+  libraries:
+    name: Библиотеки
+    needs: changes
+    if: needs.changes.outputs.mod == 'true' && needs.changes.outputs.reuse == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Borders
+        run: python3 tools/check_libraries.py
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: true
+      - name: Libraries alone
+        working-directory: mod
+        run: |
+          ./gradlew runPartsTest --console=plain
+          grep -E 'All [1-9][0-9]* required tests passed' effects/run/gametest/logs/latest.log
+      - name: Failure logs
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: logs-libraries
+          path: mod/effects/run/gametest/logs/
+          if-no-files-found: ignore
+
   # Rig/multiplayer processes stop entirely without orphans (tools/rig_procs.sh), ~4 s; GPU belongs to one session,
   # waiters in order (tools/gpu_lease.sh); sandbox effect latency/mode mods and idle stop (tools/test_sandbox.sh); stray
   # client report (tools/test_stray_clients.sh); no Java or mods.
@@ -620,7 +652,7 @@ jobs:
   # One status per commit: everything required passed; unnecessary checks skipped.
   ci:
     name: Итог
-    needs: [changes, knowledge, build, unit, gametest, lss_gametest, clean_install, sandbox, reuse, store, rig, replayscan, lookgate, stand, amd_shaders]
+    needs: [changes, knowledge, build, unit, gametest, libraries, lss_gametest, clean_install, sandbox, reuse, store, rig, replayscan, lookgate, stand, amd_shaders]
     # Runs after failed/skipped/canceled jobs too: skipped jobs count as success, so “Итог” skipped
     # in a canceled run would be green without build/GameTest — instead it runs and fails in canceled runs.
     if: always()
@@ -629,7 +661,7 @@ jobs:
     steps:
       - name: Required checks passed
         run: |
-          echo 'changes: ${{ needs.changes.result }}; knowledge: ${{ needs.knowledge.result }}; build: ${{ needs.build.result }}; unit tests: ${{ needs.unit.result }}; GameTest: ${{ needs.gametest.result }}; LSS integration: ${{ needs.lss_gametest.result }}; clean install: ${{ needs.clean_install.result }}; sandbox start: ${{ needs.sandbox.result }}; reused checked run: ${{ needs.reuse.result }}; store pages: ${{ needs.store.result }}; rig shutdown: ${{ needs.rig.result }}; replay analysis: ${{ needs.replayscan.result }}; look gate: ${{ needs.lookgate.result }}; scene bench: ${{ needs.stand.result }}; AMD compiler: ${{ needs.amd_shaders.result }}'
+          echo 'changes: ${{ needs.changes.result }}; knowledge: ${{ needs.knowledge.result }}; build: ${{ needs.build.result }}; unit tests: ${{ needs.unit.result }}; GameTest: ${{ needs.gametest.result }}; libraries alone: ${{ needs.libraries.result }}; LSS integration: ${{ needs.lss_gametest.result }}; clean install: ${{ needs.clean_install.result }}; sandbox start: ${{ needs.sandbox.result }}; reused checked run: ${{ needs.reuse.result }}; store pages: ${{ needs.store.result }}; rig shutdown: ${{ needs.rig.result }}; replay analysis: ${{ needs.replayscan.result }}; look gate: ${{ needs.lookgate.result }}; scene bench: ${{ needs.stand.result }}; AMD compiler: ${{ needs.amd_shaders.result }}'
           [ '${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}' = false ]
           # Release: every check ran here, except mod checks reused from the run that passed them on this very tree.
           if [ '${{ github.event_name == 'workflow_dispatch' && inputs.release }}' = true ]; then
@@ -637,7 +669,7 @@ jobs:
               [ "$result" != skipped ]
             done
             [ '${{ needs.reuse.result }}' = success ] || \
-              [ '${{ needs.build.result }} ${{ needs.unit.result }} ${{ needs.gametest.result }} ${{ needs.lss_gametest.result }} ${{ needs.clean_install.result }} ${{ needs.sandbox.result }}' = 'success success success success success success' ]
+              [ '${{ needs.build.result }} ${{ needs.unit.result }} ${{ needs.gametest.result }} ${{ needs.libraries.result }} ${{ needs.lss_gametest.result }} ${{ needs.clean_install.result }} ${{ needs.sandbox.result }}' = 'success success success success success success success' ]
           fi
 
   release:

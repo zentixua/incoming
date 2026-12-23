@@ -154,7 +154,7 @@ before the take moves on, so files are whole when `shot`/`fx` returns.
 
 ## Hot replacement
 Agent `ua.zentix.hotswap.HotswapAgent` (source set `src/sandboxAgent`, not in the jar) watches
-`build/classes/java/{matter,main,matterLab,devtest}` and replaces loaded classes once Gradle finishes writing (`fx/hotswap` number and
+`build/classes/java/*` of the mod and of its libraries (`mod/matter`, `mod/effects`) and replaces loaded classes once Gradle finishes writing (`fx/hotswap` number and
 result). `swap` also reloads resources like F3+T (`fx reload`): shaders, textures, sounds, language; the sound engine
 restarts (`OwnSources` forgotten, `audio.wav` restarted). `reload` ends when the loading screen is gone and the pause
 has ended. Without restart: method bodies, their numbers and javac-inlined constants, new classes. `restart` (~20 s)

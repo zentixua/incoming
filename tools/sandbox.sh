@@ -126,11 +126,11 @@ swap() {
   mark_active
   stamp=$(mktemp -p "$RUN" .swap.XXXX)
   n0=$(hotswap_n); n0=${n0:-0}
-  (cd "$ROOT/mod" && INCOMING_SANDBOX=1 ./gradlew compileJava compileDevtestJava processMatterResources processResources processDevtestResources -q --console=plain) || { rm -f "$stamp"; return 2; }
+  (cd "$ROOT/mod" && INCOMING_SANDBOX=1 ./gradlew compileJava compileStrikeLabJava compileDevtestJava processResources processDevtestResources -q --console=plain) || { rm -f "$stamp"; return 2; }
   mark_active
   done_ms=$(date +%s%3N)
-  classes=$(find "$ROOT"/mod/build/classes/java/{matter,main,matterLab,devtest} -name '*.class' -newer "$stamp" | wc -l)
-  res=$(find "$ROOT"/mod/build/resources/{matter,main,devtest} -type f -newer "$stamp" 2>/dev/null | wc -l)
+  classes=$(find "$ROOT"/mod/{.,matter,effects}/build/classes/java -name '*.class' -newer "$stamp" | wc -l)
+  res=$(find "$ROOT"/mod/{.,matter,effects}/build/resources -type f -newer "$stamp" 2>/dev/null | wc -l)
   rm -f "$stamp"
   if [ "$classes" -gt 0 ]; then
     # The agent caught up with the build: a scan started after Gradle finishes has no pending swaps (HotswapAgent, *.idle)

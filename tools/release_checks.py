@@ -51,11 +51,13 @@ def check_jar(path, version=None):
             if "https://freesound.org/s/" in line and "https://creativecommons.org/" not in line:
                 raise ValueError(f"Missing direct sound license URI: {line}")
         nested = [name for name in names if name.startswith("META-INF/jarjar/") and name.endswith(".jar")]
-        if len(nested) != 1 or "sable-companion" not in nested[0]:
+        if len(nested) != 3 or any(sum(library in name for name in nested) != 1
+                                   for library in ("sable-companion", "zentix_matter", "zentix_effects")):
             raise ValueError(f"Unexpected bundled libraries: {nested}")
-        with zipfile.ZipFile(io.BytesIO(jar.read(nested[0]))) as companion:
-            if "LICENSE" not in companion.namelist():
-                raise ValueError("Missing sable-companion license")
+        for name in nested:
+            with zipfile.ZipFile(io.BytesIO(jar.read(name))) as library:
+                if "LICENSE" not in library.namelist():
+                    raise ValueError(f"Missing license in {name}")
     print(f"Production jar contents and metadata: PASS ({Path(path).name})")
 
 
@@ -109,7 +111,7 @@ def version_label(root=ROOT):
         return
     subprocess.run(["git", "-C", str(root), "fetch", "--no-tags", "--depth=1", "origin", f"refs/tags/v{version}"],
                    check=True, capture_output=True)
-    changed = git("diff", "--name-only", "FETCH_HEAD", "HEAD", "--", "mod/src/main", "mod/src/matter", root=root)
+    changed = git("diff", "--name-only", "FETCH_HEAD", "HEAD", "--", "mod/src/main", "mod/matter/src/main", *(f"mod/effects/src/{part}" for part in ("main", "base", "scene", "destruction", "fire", "blast")), root=root)
     if changed:
         raise ValueError(f"mod_version={version} is released (v{version}), but the mod's sources changed since: move "
                          f"mod_version to the next X.Y.Z-dev ({len(changed.splitlines())} files differ)")

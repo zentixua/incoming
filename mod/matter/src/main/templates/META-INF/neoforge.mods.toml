@@ -1,0 +1,26 @@
+modLoader = "javafml"
+loaderVersion = "${loader_version_range}"
+license = "${mod_license}"
+issueTrackerURL = "${mod_url}/issues"
+
+[[mods]]
+modId = "zentix_matter"
+version = "${library_version}"
+displayName = "Zentix Matter"
+authors = "${mod_authors}"
+displayURL = "${mod_url}"
+description = '''Smoke, dust and fog as one moving volume. A library: it does nothing by itself.'''
+
+[[dependencies.zentix_matter]]
+modId = "neoforge"
+type = "required"
+versionRange = "[${neo_version},)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.zentix_matter]]
+modId = "minecraft"
+type = "required"
+versionRange = "${minecraft_version_range}"
+ordering = "NONE"
+side = "BOTH"

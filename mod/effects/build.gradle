@@ -1,0 +1,70 @@
+// The effects library (docs/design/modules.md): its parts are source sets in one jar, and the class path of each set is the
+// border between them. A part that needs more than its line here crosses a border: ask the border's owner first.
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev'
+}
+apply from: rootProject.file('gradle/library.gradle')
+evaluationDependsOn(':matter')
+
+def matter = project(':matter').sourceSets
+def parts = [
+    base: [],                               // facts, cause, writer, budget, clocks, air: Minecraft and NeoForge only
+    scene: ['base'],                        // its client half: the one Matter, light, ear, shake
+    destruction: ['base', 'scene'],         // scene and matter: client halves only
+    fire: ['base', 'scene'],
+    blast: ['base', 'scene', 'destruction'],
+]
+parts.each { part, uses ->
+    def set = sourceSets.create(part)
+    neoForge.addModdingDependenciesTo(set)
+    uses.each {
+        set.compileClasspath += sourceSets[it].output
+        set.runtimeClasspath += sourceSets[it].output
+    }
+    if (part != 'base') {
+        set.compileClasspath += matter.main.output
+        set.runtimeClasspath += matter.main.output
+    }
+}
+def all = files(parts.keySet().collect { sourceSets[it].output })
+sourceSets {
+    // main has no code: the mod's metadata, and every part in the jar
+    main { runtimeClasspath += all + matter.main.output }
+    // examples and GameTests of the parts, without Incoming; not in the jar
+    lab {
+        compileClasspath += all + matter.main.output
+        runtimeClasspath += sourceSets.main.output + all + matter.main.output
+    }
+    test {
+        compileClasspath += all + matter.main.output
+        runtimeClasspath += all + matter.main.output
+    }
+}
+neoForge.addModdingDependenciesTo(sourceSets.lab)
+tasks.named('jar', Jar) { from(all) }
+
+neoForge {
+    mods {
+        zentix_matter { sourceSet(matter.main) }
+        zentix_effects { (['main', 'lab'] + parts.keySet()).each { sourceSet(sourceSets[it]) } }
+    }
+    // Names of their own: `gradlew runGameTestServer` runs in every project that has it
+    runs {
+        // a dedicated server with the libraries alone: a server class that touches the client stops it at start
+        partsTest {
+            type = 'gameTestServer'
+            sourceSet = sourceSets.lab
+            gameDirectory = project.file('run/gametest')
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'zentix_effects'
+        }
+        partsClient {
+            client()
+            sourceSet = sourceSets.lab
+            gameDirectory = project.file('run/client')
+        }
+        configureEach { logLevel = org.slf4j.event.Level.INFO }
+    }
+}
+// a new world each time, as in mod/build.gradle
+tasks.matching { it.name == 'runPartsTest' }.configureEach { doFirst { project.delete(project.file('run/gametest/world')) } }
