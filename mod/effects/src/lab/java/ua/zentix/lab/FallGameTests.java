@@ -1,11 +1,15 @@
 package ua.zentix.lab;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Vec3i;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -14,6 +18,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.levelgen.structure.templatesystem.JigsawReplacementProcessor;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
@@ -30,9 +36,13 @@ import ua.zentix.destruction.api.Destruction;
 @GameTestHolder(Base.ID)
 @PrefixGameTestTemplate(false)
 public final class FallGameTests {
+    /** New ground each run: the world may be kept. */
+    private static final int ORIGIN = 100_000 + new java.util.Random().nextInt(1000) * 10_000;
+
     /** The ground of the test world is at -60; chunks are loaded by hand, the pad is only the test's address. */
     private static BlockPos place(GameTestHelper test, int number) {
-        BlockPos o = test.absolutePos(BlockPos.ZERO).offset(200 * number, 0, 400);
+        // not from the test's own address: tests stand in a row, and their places would meet
+        BlockPos o = new BlockPos(ORIGIN + 200 * number, 0, 0);
         for (int x = -7; x <= 9; x++) for (int z = -7; z <= 9; z++) test.getLevel().setChunkForced((o.getX() >> 4) + x, (o.getZ() >> 4) + z, true);
         for (int x = -7; x <= 9; x++) for (int z = -7; z <= 9; z++) test.getLevel().getChunk((o.getX() >> 4) + x, (o.getZ() >> 4) + z);
         return new BlockPos(o.getX(), test.getLevel().getMinBuildHeight() + 4, o.getZ());
@@ -221,4 +231,43 @@ public final class FallGameTests {
             test.assertTrue(CARRIED.size() > 100 && lies > 30 && wrong == 0, CARRIED.size() + " heard of, " + lies + " lie, " + wrong + " of them nowhere");
         }).thenSucceed();
     }
+
+    /** What people build is not made for our laws: the game's own buildings, with their stairs, beds, vines, chains and gaps. */
+    @GameTest(template = "pad", timeoutTicks = 20000)
+    public static void theGamesOwnBuildingsFallAndNothingHangs(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        List<BlockPos> at = new ArrayList<>();
+        List<Vec3i> size = new ArrayList<>();
+        List<Integer> hung = new ArrayList<>(), stood = new ArrayList<>();
+        for (int i = 0; i < BUILDINGS.length; i++) {
+            BlockPos o = place(test, 9 + i);
+            var t = l.getStructureManager().get(ResourceLocation.withDefaultNamespace(BUILDINGS[i])).orElseThrow();
+            t.placeInWorld(l, o, o, new StructurePlaceSettings().addProcessor(JigsawReplacementProcessor.INSTANCE), l.random, 2);
+            Vec3i n = t.getSize();
+            at.add(o);
+            size.add(n);
+            hung.add(hanging(l, o, n.getX(), n.getY(), n.getZ()));
+            stood.add(count(l, o, n.getX(), n.getY(), n.getZ()));
+            // a ball of four metres in a wall, a third along
+            BlockPos hit = o.offset(n.getX() / 3, 2, 0);
+            Destruction.Event e = Destruction.open(l, hit, House.cause());
+            for (BlockPos p : BlockPos.betweenClosed(hit.offset(-4, -2, -4), hit.offset(4, 4, 4))) if (p.closerThan(hit, 4.5) && !l.getBlockState(p).isAir()) e.remove(p.immutable(), Vec3.atLowerCornerOf(p.subtract(hit)), p.getX() % 2 == 0);
+            e.close();
+        }
+        test.startSequence().thenIdle(10).thenWaitUntil(() -> {
+            for (BlockPos o : at) test.assertTrue(!Destruction.falls(l, o, 60), "still falling");
+        }).thenExecute(() -> {
+            StringBuilder wrong = new StringBuilder();
+            for (int i = 0; i < at.size(); i++) {
+                Vec3i n = size.get(i);
+                int now = hanging(l, at.get(i), n.getX(), n.getY() + 4, n.getZ()), left = count(l, at.get(i), n.getX(), n.getY() + 4, n.getZ());
+                System.out.printf("FALL %s: %d -> %d blocks, hanging %d -> %d%n", BUILDINGS[i], stood.get(i), left, hung.get(i), now);
+                if (now > hung.get(i)) wrong.append(BUILDINGS[i]).append(' ').append(now - hung.get(i)).append(' ');
+            }
+            test.assertTrue(wrong.isEmpty(), "hangs: " + wrong);
+        }).thenSucceed();
+    }
+
+    private static final String[] BUILDINGS = {"village/plains/houses/plains_big_house_1", "village/plains/houses/plains_temple_3", "village/taiga/houses/taiga_temple_1", "village/desert/houses/desert_temple_1",
+            "village/savanna/houses/savanna_medium_house_1", "village/snowy/houses/snowy_temple_1", "pillager_outpost/watchtower", "shipwreck/with_mast", "woodland_mansion/entrance", "ancient_city/city_center/city_center_2"};
 }

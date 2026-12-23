@@ -1,7 +1,0 @@
-modLoader="javafml"
-loaderVersion="[4,)"
-license="GPL-3.0-only"
-[[mods]]
-modId="collapseprobe"
-version="0.0.1"
-displayName="Collapse probe"

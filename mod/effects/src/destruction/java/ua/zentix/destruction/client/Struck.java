@@ -11,6 +11,7 @@ import ua.zentix.base.api.Material;
 import ua.zentix.destruction.run.Collapse;
 import ua.zentix.destruction.run.Shown;
 import ua.zentix.matter.source.Amounts;
+import ua.zentix.matter.source.Dust;
 import ua.zentix.matter.source.Emitter;
 import ua.zentix.matter.source.MatterSource;
 import ua.zentix.matter.source.Shape;
@@ -36,11 +37,15 @@ final class Struck {
     /** Air driven out from under what falls, m⁴/s a joule: a floor of 480 kg/m² that falls 8 m pushes its 8 m³ aside at half its speed (est.). */
     private static final double PUSH = 1 / 13000.;
 
+    private static final double OWN = .2;
+
     private final Vec3 at;
     private final long seed;
     private final List<double[]> blows = new ArrayList<>();
     private final List<BlockState> of = new ArrayList<>();
     private int ticks, given;
+    /** Of all dust so far: m², and its colours by it. */
+    private double all, red, blue;
 
     Struck(BlockPos origin) {
         at = Vec3.atLowerCornerOf(origin);
@@ -81,13 +86,23 @@ final class Struck {
             double[] b = blows.get(order.get(k));
             BlockState s = of.get(order.get(k));
             double dust = b[3] * DUST * powder(BlockFacts.of(s).material());
-            if (dust > 0) out.add(Emitter.steady(Amounts.matter(0, dust * FINE, dust * (1 - FINE), 0).plus(Amounts.outward(b[3] * PUSH)), 0, GATHERS / 20., Shape.ball(b[0], b[1], b[2], 2), Scene.dust(s), .8, seed + 31L * given + k));
+            Dust own = Scene.dust(s);
+            all += dust;
+            red += dust * own.red();
+            blue += dust * own.blue();
+            if (dust > 0) out.add(Emitter.steady(Amounts.matter(0, dust * FINE, dust * (1 - FINE), 0).plus(Amounts.outward(b[3] * PUSH)), 0, GATHERS / 20., Shape.ball(b[0], b[1], b[2], 2), mixed(own), .8, seed + 31L * given + k));
             if (k < 3) sound(s, b);
         }
         given++;
         if (!out.isEmpty()) Scene.add(MatterSource.of(out), at, at.y, seed + given);
         blows.clear();
         of.clear();
+    }
+
+    /** What falls together is ground together: a house gives one dust, only a little of each blow's own colour is left (est.). */
+    private Dust mixed(Dust own) {
+        double k = OWN, m = (1 - OWN) / all;
+        return new Dust("rubble", (float) (own.red() * k + red * m), (float) (own.blue() * k + blue * m), false, own.warms(), own.damp());
     }
 
     /** Dust of a material beside that of stone for the same energy (est.): wood splits, metal bends, cloth gives what lay in it. */

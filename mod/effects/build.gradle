@@ -107,7 +107,10 @@ neoForge {
             systemProperty 'lab.film', System.getenv('LAB_FILM') ?: ''
             // tools/parts_shots.sh: a scene of the lab played and photographed without anyone at the keyboard
             ['scene', 'shots', 'day'].each { if (System.getenv("LAB_${it.toUpperCase()}")) systemProperty "zentix.lab.$it", System.getenv("LAB_${it.toUpperCase()}") }
-            if (System.getenv('LAB_SCENE') || System.getenv('LAB_FILM')) programArguments.addAll '--width', '1280', '--height', '720'
+            if (System.getenv('LAB_SCENE') || System.getenv('LAB_FILM')) {
+                def size = (System.getenv('LAB_SIZE') ?: '1280x720').split('x')
+                programArguments.addAll '--width', size[0], '--height', size[1]
+            }
         }
         configureEach { logLevel = org.slf4j.event.Level.INFO }
     }

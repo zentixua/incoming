@@ -1,0 +1,34 @@
+---
+paths:
+  - "mod/effects/src/destruction/**"
+  - "mod/effects/src/test/java/ua/zentix/destruction/**"
+  - "probe/destruction-law/**"
+---
+
+# Destruction (`mod/effects/src/destruction`)
+
+All that happens to blocks: what breaks, what loses its support, the fall as real rigid pieces, the pile. Borders and calls: `docs/design/modules.md`.
+
+## Parts
+- `api/Destruction`: what others call. `cells(window)` for the laws; `open(level, at, cause)` → `remove`…, `close`; `weakened`, `falls`, `finish`.
+- `law/`: pure, no game classes, any thread. `Break` (a wave or gas on one block), `Opening` (a charge that touches), `Frame` (support), `Fall` (the end of a fall without motion).
+- `run/`: the running fall, no game classes. `Collapse` steps it at 1/60 s; `Track` turns a tick into bytes, `Shown` reads them on the client, both go on between by `Flight`. `Physics` loads Jolt, only `jolt/` names it.
+- `game/`: `Wreck` one running fall in the world, `Falls` all of them, `Seen` its window, `Materials` the base's facts as the laws read them.
+- `client/`: `FallsShown` (pieces), `PieceMesh`, `Struck` (dust and sound of blows), `InTheWay` (big pieces as walls to smoke).
+
+## Laws
+- No building types, no scripts, no special cases: a wrong fall means a wrong law or a wrong `Material`. Tuned against `FallTest`'s buildings and `probe/destruction-law/gallery`, which must all still hold after a change.
+- Only what was touched falls: `Frame` takes the state before the event as the measure, so a player's building that breaks the rules stands until it is hit.
+- Dust and sound come from `Collapse.Blow`, the energy lost in a contact, never from a guess at how a house falls. Every place that takes energy from a piece adds a blow, once.
+
+## Threads and order of a tick
+- `Wreck.order` starts the laws on a background thread after the tick, `collect` takes the result in the next one; in between nobody else touches `Collapse`, `Track` or `look`. Calls from the server thread go through `orders`.
+- `ServerTickEvent.Post`: `Falls.tick` (HIGH) tells the players, then the budget's lane writes blocks in portions, then the base tells who began to watch. The client takes the blocks out itself when it is told, so a piece and the hole appear in one frame however late the blocks are written.
+- A change carries what must stand in the place: another block there belongs to whoever put it, it is left alone. Neighbours hear of the holes when the queue is empty: earlier, a torch or sand would act on a half-gone wall.
+- A block with contents is `spills()`: it never lies in the pile, its things fall out before it is removed.
+- An event is ended (`finish`) before the server saves for the last time: nothing may be left in the air.
+- `taken()` empties the lists of a tick; a block at rest must not leave again before it (`fresh`), or client and server count different blocks.
+
+## Checks
+- `./gradlew :effects:test`, `./gradlew runPartsTest` (falls in a real world; it ticks far faster than 20 a second), `LAB_BENCH=<n> ./gradlew runPartsServer` (ticks with n nine-storey blocks falling at once),
+  `tools/lab_film.sh <scene>` (a clip of a `LabScene` at true speed, however slow the machine).

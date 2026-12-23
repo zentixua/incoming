@@ -1,0 +1,35 @@
+package ua.zentix.lab;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
+import ua.zentix.destruction.api.Destruction;
+
+/**
+ * A house with a box of its blocks knocked out: what it held falls.
+ *
+ * @param from  first and last corner of the box, from the house's corner
+ * @param blow  where the push comes from
+ * @param floors 0: the cottage
+ */
+record KnockedOut(int floors, BlockPos from, BlockPos to, Vec3 blow, Vec3 eye, Vec3 target, double lasts) implements LabScene {
+    static final KnockedOut CORNER = new KnockedOut(9, new BlockPos(0, 0, 4), new BlockPos(11, 6, 12), new Vec3(5, 2, 14), new Vec3(48, 20, 60), new Vec3(14, 12, 6), 12);
+    static final KnockedOut CUT = new KnockedOut(9, BlockPos.ZERO, new BlockPos(32, 3, 12), new Vec3(16, 0, 6), new Vec3(48, 22, 60), new Vec3(16, 12, 6), 12);
+    static final KnockedOut COTTAGE = new KnockedOut(0, BlockPos.ZERO, new BlockPos(8, 2, 1), new Vec3(4, 1, -2), new Vec3(-7, 6, -13), new Vec3(4, 3, 3), 8);
+
+    @Override
+    public void build(ServerLevel level, BlockPos at) {
+        if (floors == 0) House.cottage(level, at);
+        else House.flats(level, at, 33, 13, floors);
+    }
+
+    @Override
+    public void start(ServerLevel level, BlockPos at) {
+        Destruction.Event e = Destruction.open(level, at.offset(4, 0, 6), House.cause());
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(from), at.offset(to))) {
+            Vec3 way = Vec3.atCenterOf(p).subtract(Vec3.atLowerCornerOf(at)).subtract(blow);
+            e.remove(p.immutable(), way.normalize().scale(18 / (1 + way.length() * .3)), (p.getX() + p.getZ() + p.getY()) % 3 == 0);
+        }
+        e.close();
+    }
+}

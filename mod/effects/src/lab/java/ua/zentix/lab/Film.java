@@ -36,7 +36,6 @@ import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import ua.zentix.base.Base;
-import ua.zentix.destruction.api.Destruction;
 import ua.zentix.destruction.client.DestructionClient;
 
 /**
@@ -48,18 +47,7 @@ public final class Film {
     private static final int FPS = 30, GROUND = 64;
     private static final String SCENE = System.getProperty("lab.film", "");
 
-    /** Where the camera looks and from where, blocks; how long, s. */
-    private record Scene(double w, double d, double high, double far, double from, double up, float lasts) {}
-
-    private static Scene scene() {
-        return switch (SCENE) {
-            case "cottage" -> new Scene(9, 7, 3, 20, 55, 9, 8);
-            case "cut" -> new Scene(33, 13, 12, 62, 60, 22, 14);
-            default -> new Scene(33, 13, 13, 62, 60, 20, 14);
-        };
-    }
-
-    private final Scene scene = scene();
+    private final LabScene scene = LabScene.ALL.get(SCENE);
     private final Semaphore go = new Semaphore(0), done = new Semaphore(0);
     private volatile boolean filming, built;
     private boolean opened;
@@ -70,7 +58,7 @@ public final class Film {
     private OutputStream out;
 
     public Film() {
-        if (SCENE.isEmpty()) return;
+        if (scene == null) return;
         var bus = NeoForge.EVENT_BUS;
         bus.addListener(this::title);
         bus.addListener(this::tick);
@@ -116,8 +104,7 @@ public final class Film {
             onServer(l -> l.setDayTime(2600));
         }
         if (ticks == 60) onServer(l -> {
-            if (SCENE.equals("cottage")) House.cottage(l, o);
-            else House.flats(l, o, 33, 13, 9);
+            scene.build(l, o);
             built = true;
         });
         if (ticks < 160 || !built || !mc.levelRenderer.hasRenderedAllSections()) return;
@@ -135,37 +122,6 @@ public final class Film {
         filming = true;
     }
 
-    /** What happens at which second of the film; server thread. */
-    private static void act(ServerLevel l, int tick) {
-        BlockPos o = new BlockPos(0, GROUND, 0);
-        if (tick != 20) return;
-        Destruction.Event e = Destruction.open(l, o.offset(4, 0, 6), House.cause());
-        BlockPos a, b;
-        Vec3 from;
-        switch (SCENE) {
-            case "cottage" -> {
-                a = o;
-                b = o.offset(8, 2, 1);
-                from = new Vec3(4, 1, -2);
-            }
-            case "cut" -> {
-                a = o;
-                b = o.offset(32, 3, 12);
-                from = new Vec3(16, 0, 6);
-            }
-            default -> {
-                a = o.offset(0, 0, 4);
-                b = o.offset(11, 6, 12);
-                from = new Vec3(5, 2, 14);
-            }
-        }
-        for (BlockPos p : BlockPos.betweenClosed(a, b)) {
-            Vec3 way = new Vec3(p.getX() + .5, p.getY() + .5 - GROUND, p.getZ() + .5).subtract(from);
-            e.remove(p.immutable(), way.normalize().scale(18 / (1 + way.length() * .3)), (p.getX() + p.getZ() + p.getY()) % 3 == 0);
-        }
-        e.close();
-    }
-
     private void before(RenderFrameEvent.Pre e) {
         var mc = Minecraft.getInstance();
         if (!built || mc.player == null) return;
@@ -174,15 +130,15 @@ public final class Film {
             // a tick of the server for a twentieth of a second of film
             while (told < frame * 20 / FPS) {
                 int now = told++;
-                onServer(l -> act(l, now));
+                if (now == 20) onServer(l -> scene.start(l, new BlockPos(0, GROUND, 0)));
                 go.release();
                 done.acquireUninterruptibly();
                 Thread.yield();
             }
         }
-        double t = frame / (double) FPS, a = Math.toRadians(scene.from + t * 1.2), cx = scene.w / 2, cz = scene.d / 2, x = cx + Math.cos(a) * scene.far, y = GROUND + scene.up, z = cz + Math.sin(a) * scene.far;
+        Vec3 eye = scene.eye().add(0, GROUND, 0), to = scene.target().add(0, GROUND, 0).subtract(eye);
         var p = mc.player;
-        p.moveTo(x, y - p.getEyeHeight(), z, (float) Math.toDegrees(Math.atan2(cz - z, cx - x)) - 90, (float) -Math.toDegrees(Math.atan2(GROUND + scene.high - y, Math.hypot(cx - x, cz - z))));
+        p.moveTo(eye.x, eye.y - p.getEyeHeight(), eye.z, (float) Math.toDegrees(Math.atan2(to.z, to.x)) - 90, (float) -Math.toDegrees(Math.atan2(to.y, Math.hypot(to.x, to.z))));
         p.setOldPosAndRot();
         p.setDeltaMovement(Vec3.ZERO);
     }
@@ -203,7 +159,7 @@ public final class Film {
         worst = Math.max(worst, s.drawNs);
         most = Math.max(most, s.faces);
         if (++frame % FPS == 0) System.out.printf("FILM %s %d s: %d pieces, %d faces, drawing %.1f ms (worst %.1f, most faces %d)%n", SCENE, frame / FPS, s.pieces, s.faces, s.drawNs / 1e6, worst / 1e6, most);
-        if (frame < scene.lasts * FPS) return;
+        if (frame < scene.lasts() * FPS) return;
         try {
             out.close();
             ffmpeg.waitFor();
