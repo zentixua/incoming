@@ -367,6 +367,18 @@ final class LabScenes {
             if (e.end() < from) { e.step(step, now); continue; }
             double end = e.end(); float seen = e.time(); e.begin(step, now);
             for (int k = 0; k < pace; k++, n++) {
+                // split=1: what a new solution changes in a still picture: matter alone, then what shine writes (light and velocity together, not told apart)
+                if (set.containsKey("split")) {
+                    double at = end + step + k / 30.; float before = e.time(); java.util.function.DoubleFunction<java.awt.image.BufferedImage> still = age -> { e.picture.since((float) age); java.awt.image.BufferedImage p = null; for (int r = 0; r < 24; r++) p = lab.frame(c, r == 0 ? null : c, 900 + r, 1 / 30f, true); return p; };
+                    e.picture.sparse = 1; lab.relight = false; var a0 = still.apply(at - before); e.work((k + 1.) / pace);
+                    if (e.time() != before) {
+                        var b0 = e.time() - before; var b1 = still.apply(at - e.time());
+                        e.picture.shine(lab.light.to()[0], lab.light.to()[1], lab.light.to()[2], List.of()); var c1 = still.apply(at - e.time()); var d1 = still.apply(at - e.time() + 1 / 30.);
+                        System.out.printf("split %.2f age %.3f whole %.2f density %.2f light %.2f, a frame's own motion %.2f%n", at, at - e.time(), apart(a0, c1), apart(a0, b1), apart(b1, c1), apart(c1, d1));
+                        String at_ = String.format("%.2f", at); javax.imageio.ImageIO.write(a0, "png", new File(out, "a" + at_ + ".png")); javax.imageio.ImageIO.write(b1, "png", new File(out, "b" + at_ + ".png")); javax.imageio.ImageIO.write(c1, "png", new File(out, "c" + at_ + ".png"));
+                    }
+                    n++; continue;
+                }
                 e.work((k + 1.) / pace); e.picture.since((float) (end + step + k / 30. - e.time()));       // as the game: a step begins when its time is over
                 lab.relight = e.time() != seen; seen = e.time(); if (lab.relight) System.out.println("frame " + n + " bricks " + java.util.Arrays.toString(e.bricksByLevel()));
                 var i = lab.frame(c, was, n, 1 / 30f, true); was = c; javax.imageio.ImageIO.write(i, "png", new File(out, String.format("f%03d.png", n)));

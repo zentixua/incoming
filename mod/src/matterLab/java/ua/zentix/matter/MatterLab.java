@@ -104,7 +104,7 @@ public final class MatterLab {
         float[] r = clip(c).invert().get(new float[16]), before = was == null ? null : clip(was).translate(c[0] - was[0], c[1] - was[1], c[2] - was[2]).get(new float[16]);
         scene(0, ex, ey, ez, r);
         if (flat > 0) { float[] d = new float[width * height]; java.util.Arrays.fill(d, flat); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, dist); GL11C.glTexSubImage2D(GL11C.GL_TEXTURE_2D, 0, 0, 0, width, height, GL11C.GL_RED, GL11C.GL_FLOAT, d); }
-        if (was == null || relight) engine.picture.shine(light.to[0], light.to[1], light.to[2], ball == null ? List.of() : List.of(ball));
+        if (was == null && seconds == 0 || relight) engine.picture.shine(light.to[0], light.to[1], light.to[2], ball == null ? List.of() : List.of(ball));
         engine.picture.draw(new MatterPicture.View(ex, ey, ez, r, before, (float) (2 * Math.tan(Math.toRadians(c[6] / 2)) / (height / 2.)), light.sun, light.sky, new float[]{.62f, .5f, .37f},
                 new float[]{1e-4f, 2e-5f, 0, 1 / 1200f}, light.horizon, 1, new float[3], seconds, n), new MatterPicture.Behind(dist, 0, 0, 0, new MatterPicture.Open(open, world.x0, world.floor, world.z0, 0, 0, 0, 1), 0, null), screen);
         if (flat > 0) return null;
