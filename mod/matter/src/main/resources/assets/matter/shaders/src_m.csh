@@ -13,5 +13,5 @@ void main() {
         int i = touch[first + k]; uint n = sum[i]; if (n == 0u || !reached(k)) continue; Src a = src[i]; float f = form(a, bi, c, x, d);
         f *= w * GRAIN / float(n); s += a.m * f; s2 += a.more * f; any_ = true;
     }
-    if (any_) { imageStore(O, t, imageLoad(O, t) + s); imageStore(O2, t, imageLoad(O2, t) + s2); }
+    if (any_) { imageStore(O, t, grown(imageLoad(O, t), s, t)); imageStore(O2, t, grown(imageLoad(O2, t), s2, t)); }
 }

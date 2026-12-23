@@ -396,6 +396,11 @@ jobs:
         timeout-minutes: 6
         run: tools/matter_lab/run.sh rooms "$RUNNER_TEMP/far" only=far guess=0
 
+      # On the CPU display, about a minute: big pieces of houses fall through their own dust; no dust is made or lost.
+      - name: Matter kept while houses fall
+        timeout-minutes: 6
+        run: tools/matter_lab/run.sh rooms "$RUNNER_TEMP/falls" only=falls
+
       - uses: astral-sh/setup-uv@v6
       # A strike by a house at 30 frames a second, two to three minutes: the smoke changes evenly from frame to frame. Its pattern renewed all at once, or a
       # solution shown all at once, was a jerk several times a second (docs/design/matter/picture.md).
