@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
@@ -39,13 +40,20 @@ final class Flow {
     private static final int[] STEP = new int[PARTS.length];
     private static int draw, vao, noise;
     private static final Map<Long, Integer> NAMES = new HashMap<>();
+    /** Frames after which the card is surely done with a volume: deleting one it still works on stops the frame until it is. */
+    private static final int DONE = 8;
+    /** Volumes given up, oldest first, with the frame of it. */
+    private static final ArrayDeque<Gone> GONE = new ArrayDeque<>();
+    private static long frame;
+
+    private record Gone(long frame, int[] textures) {}
 
     /** Corner and size in blocks; cells in a metre; size in cells. */
     final int x0, y0, z0, bx, by, bz, fine, nx, ny, nz;
     private final int[] v, s, x;
     private final int blocks, curl;
 
-    /** @param from the box before this one, whose gas stays where it is; it must be of the same fineness to be kept, and is freed */
+    /** @param from the box before this one, whose gas stays where it is; it must be of the same fineness to be kept, and is given up */
     Flow(int x0, int y0, int z0, int bx, int by, int bz, int fine, @Nullable Flow from) {
         make();
         this.x0 = x0;
@@ -82,7 +90,18 @@ final class Flow {
     }
 
     void free() {
-        GL11.glDeleteTextures(new int[] {v[0], v[1], s[0], s[1], x[0], x[1], blocks, curl});
+        GONE.add(new Gone(frame, new int[] {v[0], v[1], s[0], s[1], x[0], x[1], blocks, curl}));
+    }
+
+    /** Once a frame: deletes what was given up long enough ago. */
+    static void sweep() {
+        frame++;
+        while (!GONE.isEmpty() && GONE.peek().frame <= frame - DONE) GL11.glDeleteTextures(GONE.poll().textures);
+    }
+
+    /** Deletes all that was given up, at once. */
+    static void sweepAll() {
+        while (!GONE.isEmpty()) GL11.glDeleteTextures(GONE.poll().textures);
     }
 
     /** Solid and burning, two bytes a cell, x first, then y, then z; layers {@code from..to} of z, in cells. */
