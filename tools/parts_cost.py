@@ -89,6 +89,10 @@ def main():
         late = sorted(((ms, (t - m["start"]) / 1e9) for t, ms in ticks if m["start"] <= t < m["end"]), reverse=True)[:6]
         over = sum(1 for t, ms in ticks if m["start"] <= t < m["end"] and ms > 50)
         print(f"Frames over 33 ms: {sum(f['frame'] > 33 for f in during)} of {len(during)}. Ticks over 50 ms: {over}. Longest ticks (ms at s): " + ", ".join(f"{ms:.0f} at {s:.2f}" for ms, s in late))
+    text = folder / "log.txt"
+    left = [x[x.index("LAB left ") + 9:] for x in text.read_text(errors="replace").splitlines() if "LAB left " in x] if text.exists() else []
+    if left:
+        print("\nBlocks left in their place, scene by scene: " + "; ".join(left))
 
 
 if __name__ == "__main__":
