@@ -207,7 +207,7 @@ public final class MushroomField {
         int n = 0;
         for (int i = 0; i < all.size(); i++) {
             ClientNuclear.Active a = all.get(i);
-            MushroomModel.Shape s = shape(a, partial);
+            MushroomModel.Shape s = ball(a, partial);
             if (s == null) continue;
             Detonation d = a.d;
             foot(a, s, partial, FOOT_LAYER);
@@ -232,7 +232,7 @@ public final class MushroomField {
             ClientNuclear.Active a = k < n ? all.get(ORDER[k]) : null;
             ROW[k] = a;
             held[k] = a;
-            if (a != null) write(a, shape(a, partial), eye, partial, day, top, into, k * WIDTH * 4);
+            if (a != null) write(a, ball(a, partial), eye, partial, day, top, into, k * WIDTH * 4);
         }
         return n;
     }
@@ -632,6 +632,13 @@ public final class MushroomField {
     }
 
     /** Detonation mushroom at frame time, on its motion age; null — not yet present or dispersed. */
+    /** The fireball without cloud, stem and skirt, which are the matter engine's ({@code Mushroom}): it gives way to them as it rolls up; null: rolled. */
+    private static MushroomModel.@Nullable Shape ball(ClientNuclear.Active a, float partial) {
+        MushroomModel.Shape s = shape(a, partial); if (s == null || MushroomModel.rollUp(s.t(), a.d.yieldKt(), a.d.surface()) >= 1) return null;
+        return new MushroomModel.Shape(s.t(), s.life(), s.top(), s.capBottom(), s.capY(), s.capR(), s.ringR(), s.ringA(), s.ringB(), s.domeY(), s.domeR(), s.domeH(), s.capDrops(), s.capNo2(),
+                s.stemTop(), s.stemR(), 0, 0, s.skirtR(), s.skirtW(), s.skirtH(), 0, s.endTop());
+    }
+
     static MushroomModel.Shape shape(ClientNuclear.Active a, float partial) {
         Detonation d = a.d;
         // the mushroom is in the air: its motion age (real time plus the jumps counted since the detonation)
@@ -913,7 +920,7 @@ public final class MushroomField {
         double wet = a.water.wet(), soil = MushroomModel.soil(y, d.hobMetres(), d.surface()) * (1 - a.water.under());
         double across = 2 * Math.min(ringA, ringB);
         // steam follows water picked up by the rolling ring: absent for the ball
-        double capSigma = capTau(s, capMatter(s, soil, wet * MushroomModel.rollUp(t, y, d.surface()), CAP)) / Math.max(across, 1);
+        double capSigma = capTau(s, capMatter(s, soil, wet * MushroomModel.rollUp(t, y, d.surface()), CAP)) / Math.max(across, 1) * (1 - MushroomModel.rollUp(t, y, d.surface()));
         double skirtSigma = s.skirtTau() / Math.max(2 * d.blocks(Math.min(s.skirtW(), s.skirtH())), 1);
         put(into, o, 0, d.burst().x - eye.x, d.burst().z - eye.z, d.groundY() - eye.y, 1);
         put(into, o, 1, w[0], w[1], d.blocks(s.endTop()), boundR);

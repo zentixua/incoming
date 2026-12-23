@@ -26,11 +26,14 @@ import ua.zentix.incoming.client.matter.source.Fires;
 import ua.zentix.incoming.client.matter.source.Ground;
 import ua.zentix.incoming.client.matter.source.Jets;
 import ua.zentix.matter.source.MatterSource;
+import ua.zentix.incoming.client.matter.source.Mushroom;
 import ua.zentix.incoming.client.matter.source.NuclearHaze;
 import ua.zentix.matter.source.Shape;
 import ua.zentix.incoming.client.nuclear.ClientNuclear;
 import ua.zentix.incoming.client.nuclear.PallField;
 import ua.zentix.incoming.nuclear.Detonation;
+import ua.zentix.incoming.nuclear.model.FlashLight;
+import ua.zentix.incoming.nuclear.model.MushroomModel;
 import ua.zentix.incoming.util.Terrain;
 import ua.zentix.incoming.warhead.BuriedBlast;
 import ua.zentix.incoming.warhead.GroundMaterial;
@@ -208,7 +211,26 @@ public final class MatterGame {
         if (level == NUCLEAR.put(d.id(), level)) return;
         Vec3 at = new Vec3(d.burst().x, d.groundY(), d.burst().z); long late = a.aged();
         HAZE.add(new Haze(d.id(), by(d, add(NuclearHaze.wave(d), at, d.groundY(), late, d.seed())).left(age -> NuclearHaze.left(d, age))));
+        // the cloud goes by the detonation's own clock and size: its law's second is `scale` of ours
+        double wx = Math.cos(d.windDir()) * d.windSpeed(), wz = Math.sin(d.windDir()) * d.windSpeed();
+        by(d, add(Mushroom.of(d.yieldKt(), d.hobMetres(), d.surface(), d.scale(), 1 / d.scale(), wx, wz, OurLand.surface(level, (int) Math.floor(at.x), (int) Math.floor(at.z))), at, d.groundY(), late, d.seed())).vast().glow(new Ball(a));
         if (d.fires()) HAZE.add(new Haze(d.id(), by(d, add(NuclearHaze.fires(PallField.parcels(d), d.scale()), at, d.groundY(), late, d.seed())).emitting(m -> ClientNuclear.strikeAt(d.id(), m))));
+    }
+
+    /** The light of a detonation's fireball, by the black body its outside is ({@link FlashLight}). */
+    private record Ball(ClientNuclear.Active a) implements Matter.Glow {
+        private static final double[] LIGHT = new double[4];
+        /** Dimmer than this beside noon white, it lights no smoke that is seen by day or night. */
+        private static final double DARK = 1e-4;
+
+        @Override public double end() { return ua.zentix.incoming.nuclear.model.CloudModel.stabilizationSeconds(a.d.yieldKt()) * a.d.scale(); }
+
+        @Override
+        public void at(double age, double[] out) {
+            Detonation d = a.d; out[3] = 0; MushroomModel.Shape s = MushroomModel.shape(age / d.scale(), d.yieldKt(), d.hobMetres(), d.surface(), 0, null); if (s == null) return;
+            FlashLight.source(s, d.yieldKt(), d.surface(), LIGHT); if (LIGHT[3] < DARK) return;
+            out[0] = 0; out[1] = d.blocks(s.capY()); out[2] = 0; out[3] = d.blocks(s.capR()); System.arraycopy(LIGHT, 0, out, 4, 3);
+        }
     }
 
     /** It ages with the detonation, which follows the server's clock. */
