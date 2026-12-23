@@ -39,7 +39,7 @@ final class RoomScene implements LabScene {
         @SubscribeEvent
         public void tick(ServerTickEvent.Post e) {
             long t = level.getGameTime() - from;
-            if (t > 1200) { NeoForge.EVENT_BUS.unregister(this); return; }
+            if (t < 0 || t > 1200) { NeoForge.EVENT_BUS.unregister(this); return; }
             if (t % 20 != 0) return;
             double edge = HIGH;
             for (double y = HIGH - .05; y > 0 && Fires.smoke(level, Vec3.atLowerCornerOf(at).add(2.5, y, 4.5)) > .15; y -= .05) edge = y;
