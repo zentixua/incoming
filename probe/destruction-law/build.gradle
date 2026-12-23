@@ -3,7 +3,7 @@ plugins { id 'java' }
 repositories { maven { url = 'https://maven-central.storage-download.googleapis.com/maven2' }; mavenCentral() }
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 def src = '../../mod/effects/src'
-sourceSets { main.java.srcDirs = ["$src/destruction/java"]; test.java.srcDirs = ["$src/test/java"] }
+sourceSets { main.java.srcDirs = ["$src/destruction/java"]; test.java.srcDirs = ["$src/test/java", 'gallery/java'] }
 dependencies {
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
