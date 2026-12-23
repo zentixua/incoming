@@ -226,6 +226,9 @@ public final class WorkGameTests {
     /** A single impact with an empty queue: detonation (rays, damage, events) in the impact tick, without visual delay. */
     @GameTest(template = "range", timeoutTicks = 3000, batch = "work_same_tick", skyAccess = true)
     public static void impactWithEmptyQueueRunsSameTick(GameTestHelper h) {
+        // the libraries count a strong charge beside the tick, in wall time a test's ticks do not wait for.
+        // Not inside whenQueueEmpty: it runs from the test's list of ticks, and thousands of new entries there break the walk over it
+        h.onEachTick(() -> Blasts.ALL.await(h.getLevel()));
         // the world queue is shared: strike work from previous batches may still be finishing; wait until empty
         whenQueueEmpty(h, 150, () -> {
             ServerLevel level = h.getLevel();
@@ -234,8 +237,6 @@ public final class WorkGameTests {
             List<Blast> blasts = recordBlasts(h, 16);
             long t = level.getGameTime();
             Warheads.detonate(level, WeaponType.DRONE, Vec3.atBottomCenterOf(h.absolutePos(CENTER)), null, null);
-            // the libraries count a strong charge beside the tick, in wall time a test's ticks do not wait for
-            h.onEachTick(() -> Blasts.ALL.await(level));
             h.succeedWhen(() -> {
                 h.assertFalse(blasts.isEmpty(), "no detonation");
                 if (blasts.getFirst().gameTime() > t + LATE) h.fail("detonation at tick " + blasts.getFirst().gameTime() + ", impact at " + t);
