@@ -72,17 +72,20 @@ public final class Mushroom {
             this.kt = kt; this.hob = hob; this.surface = surface; this.scale = scale; this.pace = pace; ball = law(1); double end = CloudModel.stabilizationSeconds(kt) / pace, fast = 0;
             for (double t = 0; t < 30; t += .5) fast = Math.max(fast, 2 * (law(t + .5).capY() - law(t).capY()));
             start = fast / GAIN / pace;
-            // the ball stands still at first; what it takes in comes with the wind of its height, as the engine has it (common.glsl mean), and it goes with what it is made of
+            // the ball weighs next to nothing and goes with the wind of its height at once; what it takes in later comes with the wind of its own (common.glsl mean), and the cloud goes with what it is made of
             double volume = body(1 / pace).volume(), share = 0;
             for (int i = 0; i <= KEYS; i++) {
-                double f = (double) i / KEYS; age[i] = end * f * f; at[i] = law(age[i] * pace); double more = Math.max(volume, body(age[i]).volume()); if (i == 0) continue;
-                double aloft = Math.pow(Math.clamp(high(i) * scale, .5, 1e4) / 10, .15), was = share;
-                share = (share * volume + aloft * (more - volume)) / more; volume = more; double way = (age[i] - age[i - 1]) * .5 * (was + share); east[i] = east[i - 1] + windX * way; south[i] = south[i - 1] + windZ * way;
+                double f = (double) i / KEYS; age[i] = end * f * f; at[i] = law(age[i] * pace); double more = Math.max(volume, body(age[i]).volume()); if (i == 0) { share = aloft(0); continue; }
+                double was = share;
+                share = (share * volume + aloft(i) * (more - volume)) / more; volume = more; double way = (age[i] - age[i - 1]) * .5 * (was + share); east[i] = east[i - 1] + windX * way; south[i] = south[i - 1] + windZ * way;
             }
         }
 
         /** The law's cloud rises at full speed at once, hot gas comes to it ({@link #GAIN}): given higher than the gas is yet, water and lift would be a cloud of their own over it. */
         double high(int i) { return ball.capY() + (at[i].capY() - ball.capY()) * (1 - Math.exp(-age[i] / start)); }
+
+        /** Wind at the cloud's height over that at 10 m. */
+        double aloft(int i) { return Math.pow(Math.clamp(high(i) * scale, .5, 1e4) / 10, .15); }
 
         /** At {@code t} s of the law, metres. */
         MushroomModel.Shape law(double t) { return MushroomModel.shape(Math.max(t, .05), kt, hob, surface); }
