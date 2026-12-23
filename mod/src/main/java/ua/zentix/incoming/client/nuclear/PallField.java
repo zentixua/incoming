@@ -223,7 +223,7 @@ public final class PallField {
     }
 
     /** Ground ignition-zone radius, blocks (0 — no fires): haze above it, firestorm inside ({@link FireStorm}). */
-    double fireReach() {
+    public double fireReach() {
         return fireReach;
     }
 

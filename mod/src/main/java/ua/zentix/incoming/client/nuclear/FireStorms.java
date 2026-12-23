@@ -109,7 +109,7 @@ public final class FireStorms {
     }
 
     /** What a storm gives to the air during {@code seconds} s from {@code t} s after the burst, by its map of fires and its whirls. */
-    static List<Emitter> give(Detonation d, float[] map, int side, double cell, List<FireStorm.Whirl> whirls, double gate, double t, double seconds, long seed) {
+    public static List<Emitter> give(Detonation d, float[] map, int side, double cell, List<FireStorm.Whirl> whirls, double gate, double t, double seconds, long seed) {
         List<Emitter> all = NuclearHaze.columns(map, FireStorm.CHANNELS, side, cell, gate, SMOKE_SIGMA_M * FireStorm.UPDRAFT_MS, seconds, seed);
         for (FireStorm.Whirl w : whirls) {
             double strong = gate * w.strength(t) * w.fire(t);
@@ -119,7 +119,7 @@ public final class FireStorms {
     }
 
     /** Fires across a storm that light the smoke, by their own flames; the engine takes a few dozen lights in all. */
-    static final int LAMPS = 4;
+    public static final int LAMPS = 4;
     private static final double[] FLAME = new double[4];
 
     /** The storms' fires as lights among the matter: from below they light their own smoke and the cloud over it. */
@@ -147,7 +147,7 @@ public final class FireStorms {
     private static final double[] AT_EYE = new double[1];
 
     /** As much light as flames over the burning ground give: seen from afar, a ball of that area is as bright. */
-    static void shine(Detonation d, List<NuclearHaze.Fire> fires, List<FireStorm.Whirl> whirls, double gate, double t, Surroundings.Lamps to) {
+    public static void shine(Detonation d, List<NuclearHaze.Fire> fires, List<FireStorm.Whirl> whirls, double gate, double t, Surroundings.Lamps to) {
         FirePlume.flameLight(FLAME);
         for (NuclearHaze.Fire f : fires)
             to.at(d.burst().x + f.x(), d.groundY() + .5 * NuclearHaze.FLAMES, d.burst().z + f.z(), Math.sqrt(gate * f.burning() / Math.PI), FLAME[0], FLAME[1], FLAME[2]);

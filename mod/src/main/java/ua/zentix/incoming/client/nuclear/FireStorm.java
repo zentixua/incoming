@@ -80,7 +80,7 @@ public final class FireStorm {
     /** Smoke emission into columns — cell strength raised to this power: strong sources produce columns, weak ones low haze. */
     static final double COLUMN_POWER = 1.4;
     /** Channels per map cell (RGBA). */
-    static final int CHANNELS = 4;
+    public static final int CHANNELS = 4;
     /** Refill map every this many ticks while fire is catching anywhere, and every this many afterward. */
     static final int FILL_FAST = 4, FILL_SLOW = 20;
 
@@ -183,7 +183,7 @@ public final class FireStorm {
      * Source grid: zone cells (map index), post- and pre-wave strength, ignition and wave arrival (ticks since
      * detonation), decay start (s).
      */
-    record Grid(int side, double cell, int[] index, float[] strength, float[] column, float[] before, float[] start, float[] arrival, float[] peak,
+    public record Grid(int side, double cell, int[] index, float[] strength, float[] column, float[] before, float[] start, float[] arrival, float[] peak,
                 double total, List<Whirl> whirls, double topM) {
         /** Last ignition, ticks since detonation. */
         double lastStart() {
@@ -667,7 +667,7 @@ public final class FireStorm {
      * Map at {@code ticks} on the detonation's clock, in ticks, into {@code out}: RGBA per cell, zero outside the zone; {@code fuel}
      * is the fuel fraction per zone cell ({@link #survey}; null — all fueled).
      */
-    static void fill(Grid g, double ticks, @Nullable float[] fuel, float[] out) {
+    public static void fill(Grid g, double ticks, @Nullable float[] fuel, float[] out) {
         Arrays.fill(out, 0);
         for (int k = 0; k < g.index.length; k++) {
             double age = (ticks - g.start[k]) / 20.0;
@@ -691,7 +691,7 @@ public final class FireStorm {
      * law with district and cell flammability, ignition by flash, partial blowout by wave; whirls. Pure function of the detonation
      * (its seed).
      */
-    static Grid build(Detonation d, double reach) {
+    public static Grid build(Detonation d, double reach) {
         if (reach <= 0) return empty(CELL, 0);
         // Bound map storage, not its physical footprint. Large zones use a coarser feed map;
         // the shader still resolves source columns at sourceCell(), so they do not grow with yield.
