@@ -1300,9 +1300,12 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         boolean onTarget = onFinalLeg() && pos.distanceTo(aim) <= speed + reachPad;
         if (onTarget && armed() && Terrain.readyAlong(level, pos, aim)) {
             // Snapping to a nearby point still crosses every block between the entity and that point.
-            Vec3 contact = blockContact(level, pos, aim);
-            impact(level, contact != null ? burst(level, contact, dir) : aim, null);
-            return false;
+            Vec3 contact = blockContact(level, pos, aim), beyond = contact == null ? beyond(level, aim, dir) : null;
+            if (beyond == null) {
+                impact(level, contact != null ? burst(level, contact, dir) : aim, null);
+                return false;
+            }
+            flyOn(beyond);
         }
         if (exhausted()) {
             // Self-destruct: failed to reach target. Nuclear warhead does not detonate far from target — only body/fuel.
@@ -1364,6 +1367,27 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
 
     /** Blocks the body punched through after its first contact ({@link #burst}): they break with its explosion. */
     private List<BlockPos> holed = List.of();
+
+    /** How far behind a point in open air a round looks for what it flies into, blocks. */
+    private static final double BEYOND = 64;
+
+    /**
+     * What stands behind {@code aim} on the round's way when the point itself hangs in open air: the round's own miss ({@link WeaponSpec.Route#miss})
+     * shifts it off a wall sideways, and an impact fuze fires on matter, not on a point. Null: the point lies on something, the target is no fixed
+     * place, or nothing stands there (an order into the open sky ends at its point).
+     */
+    @Nullable
+    private Vec3 beyond(ServerLevel level, Vec3 aim, Vec3 dir) {
+        if (nuclear != null || !(tracker.target() instanceof Target.Point || tracker.target() instanceof Target.Ground)) return null;
+        Vec3 hit = blockContact(level, aim, Terrain.readyUntil(level, aim, aim.add(dir.scale(BEYOND))));
+        return hit == null || hit.distanceTo(aim) < 1 ? null : hit;
+    }
+
+    /** The round goes on to {@code point}, straight behind the one it was sent to. */
+    protected void flyOn(Vec3 point) {
+        mission().chase(tracker.point().distanceTo(point));
+        settleAim(point);
+    }
 
     /** First contact on an already chunk-checked segment, in world coordinates (Sable returns plot coordinates). */
     @Nullable

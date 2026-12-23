@@ -297,6 +297,13 @@ public class RocketEntity extends StrikeProjectile {
         return landing != null ? landing : impactAt != null ? impactAt : tracker.point();
     }
 
+    /** The rocket keeps to its path; only where that path ends moves, and the path is long enough for it. */
+    @Override
+    protected void flyOn(Vec3 point) {
+        super.flyOn(point);
+        landing = point;
+    }
+
     /** Step correction beyond the nose step ({@link #drift}): places the rocket exactly on its path. */
     @Override
     protected Vec3 drift() {
