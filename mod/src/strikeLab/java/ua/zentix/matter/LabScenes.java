@@ -202,7 +202,7 @@ final class LabScenes {
         String weapon = set.get("weapon"); float calm = f(set, "calm", (float) Matter.EARLY);
         float kg = f(set, "kg", house ? 50 : 150), first = f(set, "dt", .05f), end = f(set, "end", 9);
         String[] from = set.getOrDefault("from", house ? "near" : "mid").split(",");
-        float[] c = weapon != null && !set.containsKey("from") ? strikeCamera(weapon, 0, f(set, "dist", 0)) : camera(scene, from[0], f(set, "dist", 0)); e.eye(c[0], c[1], c[2]);
+        float[] c = weapon != null && !set.containsKey("from") ? strikeCamera(weapon, 0, f(set, "dist", 0)) : camera(scene, from[0], f(set, "dist", 0)); float[] at = LabStrikes.at(set); e.eye(at[0] + c[0], c[1], at[1] + c[2]);
         Ground ground = LabStrikes.ground(set); w.ground = ground.dust;
         // dry ground is darker than its fine dust
         if (ground != Ground.TURF) { var m = ground.matter; lab.turf = new float[]{m.r * .55f, m.g * .5f, m.b * .45f}; }
@@ -248,7 +248,7 @@ final class LabScenes {
                 String name = weapon == null ? scene : weapon + "-" + ground.name().toLowerCase(Locale.ROOT);
                 if (f(set, "states", weapon == null ? 1 : 0) > 0) LabState.save(e, scene, new File(out, String.format("%s-%s.state", name, shots[shot])));
                 shot++;
-                for (String v : from) { c = weapon != null && !set.containsKey("from") ? strikeCamera(weapon, e.time(), f(set, "dist", 0)) : camera(scene, v, f(set, "dist", 0)); lab.shoot(c[0], c[1], c[2], c[3], c[4], c[5], c[6]); }
+                for (String v : from) { c = weapon != null && !set.containsKey("from") ? strikeCamera(weapon, e.time(), f(set, "dist", 0)) : camera(scene, v, f(set, "dist", 0)); lab.shoot(at[0] + c[0], c[1], at[1] + c[2], at[0] + c[3], c[4], at[1] + c[5], c[6]); }
                 lab.save(name, Math.max(3, from.length));
             }
         }

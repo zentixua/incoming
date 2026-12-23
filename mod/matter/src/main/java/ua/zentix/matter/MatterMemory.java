@@ -12,7 +12,7 @@ final class MatterMemory {
 
     /** Bytes of a brick and of what every engine has (docs/design/matter/picture.md), kept free for the game, of the pictures of a view by its pixels. */
     private static final long BRICK = 700_000, FIXED = 62_000_000, SPARE = 300_000_000, PIXEL = 29;
-    /** With fewer a strike near by has cells of metres. */
+    /** With fewer, matter close to the eye has cells of metres. */
     static final int LEAST = 256;
 
     /** Of {@code wanted} bricks as many as fit into {@code free} bytes beside the pictures of a view of so many pixels; below 0: not known, all of them. */
