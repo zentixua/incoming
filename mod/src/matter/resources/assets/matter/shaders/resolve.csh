@@ -88,12 +88,12 @@ void main() {
         }
         if (s > .05) { old /= s; age *= 1. / s; if (s < .6) age *= s; } else age = 0.;
     }
-    float wide = mix(2.6, 1.3, clamp(moved * .5, 0., 1.));
+    float fast = broad * smoothstep(4., 16., moved), wide = mix(mix(2.6, 1.3, clamp(moved * .5, 0., 1.)), .3, fast);   // pasts of near and far lobes side by side are a net too: a fast picture keeps to the window
     vec4 lo = m - dev * wide - .004, up = m + dev * wide + .004, kept = clamp(old, lo, up);
     age *= 1. - .75 * clamp(length((old - kept) / (abs(up - lo) + .02)), 0., 1.);
     float fresh = mix(own ? 1. : HALF.x == 2 ? .25 : .5, .5, broad * slides); age = min(age + fresh, mix(KEEP, min(KEEP, 8.), clamp(moved * .5, 0., 1.)));   // a moving past is resampled each frame: a shorter one stays sharp
     // with no past yet (a quick look round) each lone bright ray, and each few that agree, stood as a dot: until there is one the whole window speaks
-    if (broad > 0.) soft = mix(soft, mix(mix(wf / max(wfn, 1e-6), wm, clamp(age - .5, 0., 1.)), ws, clamp((age - 1.) / 4., 0., 1.)), broad);
+    if (broad > 0.) soft = mix(soft, mix(mix(wf / max(wfn, 1e-6), wm, clamp(age - .5, 0., 1.)), ws, clamp((age - 1.) / 4., 0., 1.) * (1. - fast)), broad);
     vec4 now = mix(soft, c, own ? clamp((age - 2.) / 6., 0., 1.) * (1. - broad * slides) : 0.);
     imageStore(O, q, mix(kept, now, min(fresh / age, 1.))); imageStore(OA, q, vec4(x.y, age, x.x, 0));
 }
