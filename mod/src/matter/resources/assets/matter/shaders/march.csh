@@ -102,7 +102,7 @@ void main() {
     float end = 4000., j = .5; int slice = 0;
 #else
     ivec2 full = textureSize(DIST, 0); float end = min(reach(texelFetch(DIST, clamp(ivec2(uv * vec2(full)), ivec2(0), full - 1), 0).x, d), 12000.);
-    vec2 grid = HALF.x == 2 ? vec2(q >> 1) : HALF.x == 1 ? vec2(q.x >> 1, q.y) : vec2(q);      // even among this frame's rays
+    vec2 grid = gridOf(q);      // even among this frame's rays
     float j = fract(52.9829189 * fract(dot(grid + 5.588238 * mod(PIX.w, 64.), vec2(.06711056, .00583715))));   // even in space; it wanders, or its columns stand as stripes in dense haze
 #endif
     float t = 0., T = 1., ct = dot(d, SUN), md = 0., carry = j, fine = .5; vec3 C = vec3(0);
@@ -124,7 +124,7 @@ void main() {
 #ifdef FRONT
     int one = HERE.y > 0. || MIX.x >= 1. ? 1 : 0;
 #else
-    int one = fract(52.9829189 * fract(dot(grid, vec2(.00583715, .06711056))) + .61803399 * PIX.w) < MIX.x ? 1 : 0;
+    int one = later(q, PIX.w, MIX.x) ? 1 : 0;
 #endif
     high = HALVES[one]; seenAt = high * int(SZ.x * SZ.y * SZ.z / 5832. + .5) * 8; float AGE = AGES[one], share = one == 1 ? 1. - MIX.x : MIX.x, apart_ = AGES[1 - one]; vec3 across_ = vec3(0, 0, float(HALVES[1 - one] - high) * .5);
     int b = -1, i = 0, nn = 0;

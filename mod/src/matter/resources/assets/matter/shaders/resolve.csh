@@ -11,6 +11,7 @@ layout(binding = 4) uniform sampler2D DIST;
 uniform vec4 PIX;
 uniform mat4 RAYS;
 #include reach
+uniform vec2 MIX;                                           // the later solution's share, the frame's number: march.csh
 uniform float KEEP;                                         // frames a still picture is averaged over; 1: no past
 #include rays
 uniform ivec4 AREA;                                         // where there may be matter: first pixel, one past the last
@@ -20,7 +21,7 @@ ivec2 first(ivec2 p) { if (HALF.x == 2) p += (p - turnOf()) & 1; return p; }
 void main() {
     ivec2 q = ivec2(gl_GlobalInvocationID.xy) + FROM, all_ = ivec2(PIX.xy) - 1, low = AREA.xy, hi = AREA.zw - 1; if (any(greaterThan(q, all_))) return;
     if (any(lessThan(q, low)) || any(greaterThan(q, hi))) { imageStore(O, q, vec4(0, 0, 0, 1)); imageStore(OA, q, vec4(12000, 0, 12000, 0)); return; }
-    vec4 c = texelFetch(NOW, q, 0), x = texelFetch(AUX, q, 0), m = vec4(0), m2 = vec4(0), soft = vec4(0); float n = 0., sw = 0.; bool own = rayed(q);
+    vec4 c = texelFetch(NOW, q, 0), x = texelFetch(AUX, q, 0), m = vec4(0), m2 = vec4(0), soft = vec4(0), a0 = vec4(0), a1 = vec4(0); float n = 0., sw = 0., n1 = 0., s1 = 0.; bool own = rayed(q), one = later(q, MIX.y, MIX.x);
     if (!own) {                                             // of the rays beside, the one whose scene is nearest to this pixel's
         vec2 uv = (vec2(q) + .5) / PIX.xy; vec4 r = RAYS * vec4(uv * 2. - 1., 1., 1.); ivec2 full = textureSize(DIST, 0);
         float e = min(reach(texelFetch(DIST, clamp(ivec2(uv * vec2(full)), ivec2(0), full - 1), 0).x, normalize(r.xyz / r.w)), 12000.), best = 1e9;
@@ -34,10 +35,13 @@ void main() {
         ivec2 p = clamp(q + ivec2(i, j), low, hi); if (!rayed(p)) continue; vec4 v = texelFetch(NOW, p, 0), a = texelFetch(AUX, p, 0);
         // the same scene behind, or both see matter well before it
         if (abs(a.y - x.y) > .08 * max(a.y, x.y) + .3 && max(a.x, x.x) > .7 * min(a.y, x.y)) continue;
-        float w = exp(-.7 * float(i * i + j * j)); m += v; m2 += v * v; n += 1.; soft += w * v; sw += w;
+        float w = exp(-.7 * float(i * i + j * j)); m2 += v * v; n += 1.; soft += w * v; sw += w; if (later(p, MIX.y, MIX.x)) { a1 += v; n1 += 1.; s1 += w; } else { a0 += v; }
     }
-    if (n == 0.) { n = sw = 1.; m = soft = c; m2 = c * c; }
-    m /= n; vec4 dev = sqrt(max(m2 / n - m * m, 0.)); soft /= sw;
+    if (n == 0.) { n = sw = 1.; a0 = a1 = soft = c; m2 = c * c; if (one) { n1 = s1 = 1.; a0 = vec4(0); } }
+    // rays see one of two solutions. What lies between those is no doubt about the past: judged with it, the past would lag while both are seen, and give that up all at
+    // once when the next pair begins. So each side has its own mean, the two count by their shares, and which one a ray happened to see makes no noise
+    float n0 = n - n1; vec4 dev = sqrt(max(m2 - (n0 > 0. ? a0 * a0 / n0 : vec4(0)) - (n1 > 0. ? a1 * a1 / n1 : vec4(0)), 0.) / n); soft /= sw;
+    if (n0 > 0. && n1 > 0.) { a0 /= n0; a1 /= n1; vec4 d = a1 - a0; m = a0 + MIX.x * d; soft += (MIX.x - s1 / sw) * d; c += (MIX.x - (one ? 1. : 0.)) * d; } else { m = (a0 + a1) / n; }
     vec2 pu = x.zw + (vec2(q) + .5) / PIX.xy; float age = 0.; vec4 old = vec4(0);
     if (KEEP > 1. && all(greaterThan(pu, vec2(0))) && all(lessThan(pu, vec2(1)))) {
         vec2 f = pu * PIX.xy - .5, b = floor(f); f -= b; float s = 0.;
