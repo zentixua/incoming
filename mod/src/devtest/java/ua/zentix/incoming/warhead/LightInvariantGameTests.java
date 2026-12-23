@@ -47,7 +47,7 @@ public final class LightInvariantGameTests {
     public static Collection<TestFunction> tests() {
         List<TestFunction> tests = new ArrayList<>();
         for (String path : List.of("setblock", "edge_flags", "ruins", "ruins_dark_snapshot", "ruins_pending_dark",
-                "blackout", "restore", "shatter", "fragments", "staged", "fire_quench", "crater_falls", "packets")) {
+                "blackout", "restore", "shatter", "fragments", "staged", "crater_falls", "packets")) {
             tests.add(new TestFunction("light_invariant_" + path, "light_invariant." + path, "incoming:range", Rotation.NONE,
                     1200, 0, true, false, 1, 1, true, h -> loaded(h, path)));
         }
@@ -82,11 +82,11 @@ public final class LightInvariantGameTests {
             }
             for (int y = 0; y <= 2; y++) for (int z = -2; z <= 2; z++)
                 put(level, made, lamp.offset(-2, y, z), Blocks.GLASS.defaultBlockState());
-            put(level, made, lamp, path.equals("fire_quench") ? Blocks.FIRE.defaultBlockState() : Blocks.GLOWSTONE.defaultBlockState());
+            put(level, made, lamp, Blocks.GLOWSTONE.defaultBlockState());
             if (path.equals("crater_falls")) put(level, made, lamp.offset(1, -1, 0), Blocks.STONE.defaultBlockState());
         }
         LevelChunk chunk = level.getChunk(center.x, center.z);
-        Detonation d = new Detonation(100000, new Vec3(center.getMinBlockX() - 40, 101, center.getMinBlockZ() + 7),
+        Detonation d = new Detonation(100000, new Vec3(center.getMinBlockX() - 12, 101, center.getMinBlockZ() + 7),
                 99, 15, true, level.getGameTime(), 0, 0, 20000, 42, 0.03f, false, 1);
         CompletableFuture<?>[] fence = {fence(level, center, 2)};
         RuinPlan[] plan = {null};
@@ -97,8 +97,7 @@ public final class LightInvariantGameTests {
                 .thenExecute(() -> {
                     report(h, path + ":before", center, true);
                     if (path.equals("packets")) packets[0] = ua.zentix.incoming.gametest.LightPacketProbe.attach(h, center);
-                    if (path.startsWith("ruins") || path.equals("fire_quench")) {
-                        if (path.equals("fire_quench")) chunk.setData(ua.zentix.incoming.registry.ModAttachments.FLASH_LAYER, d.id());
+                    if (path.startsWith("ruins")) {
                         if (path.startsWith("ruins_") ) for (BlockPos p : lamps) raw(chunk, p, GridLights.unlit(Blocks.GLOWSTONE.defaultBlockState()));
                         plan[0] = RuinPlanner.planFresh(level, d, chunk, false);
                         if (path.equals("ruins_dark_snapshot")) for (BlockPos p : lamps) raw(chunk, p, Blocks.GLOWSTONE.defaultBlockState());

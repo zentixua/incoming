@@ -15,7 +15,8 @@ import ua.zentix.destruction.law.Stuff.Form;
  * drawn from thickness, weight, strength and span and not from a table per material.</li>
  * <li><b>Leaving.</b> Speed from the momentum left over (Baker 1983, ch. 6). Gas passes once the piece has moved {@link Stuff#opens}.</li>
  * </ol>
- * The middle of a plate goes before its held edges, so holes have ragged stumps at corners and floors. No allocation; the answer is packed.
+ * The middle of a plate goes before its held edges, so holes have ragged stumps at corners and floors; under a load that outlasts the
+ * plate's own movement (gas in a room, a very large far charge) it goes from edge to edge. No allocation; the answer is packed.
  */
 public final class Break {
     private static final double P0 = 101_325, SOUND = 343;
@@ -154,7 +155,7 @@ public final class Break {
             double held = 0, middle = 1, span = 0, drain = SPAN;
             for (int axis = 0; axis < 3; axis++) {
                 if (axis == way >> 1) continue;
-                int a = reach(cells, x, y, z, axis * 2, way, layers, own), b = reach(cells, x, y, z, axis * 2 + 1, way, layers, own);
+                int a = reach(cells, x, y, z, axis * 2, way, layers, s, own), b = reach(cells, x, y, z, axis * 2 + 1, way, layers, s, own);
                 if (a < 0) drain = Math.min(drain, -a);
                 if (b < 0) drain = Math.min(drain, -b);
                 if (a < 0 && b < 0) continue;
@@ -169,9 +170,12 @@ public final class Break {
                 }
                 span = span == 0 ? l : Math.min(span, l);
             }
+            limit = Math.max(thick / 2, s.turn() * Math.max(1, span) / 2);
+            // a pulse still pressing when the plate gives takes it whole; a shorter one is over and only its middle has gone
+            double whole = clamp(2 * i / p / Math.sqrt(2 * limit * mass / p) / 2 - 1);
+            middle += (1 - middle) * whole;
             // held by nothing in its own plane: only its weight keeps it
             resist = held == 0 ? 500 + mass * 9.81 * .6 : moment * held / Math.max(.25, middle) * weak;
-            limit = Math.max(thick / 2, s.turn() * Math.max(1, span) / 2);
             if (!gas && drain < SPAN && p > peak) {
                 double lasts = 2 * i / p, drains = 3 * (drain - .5) / (SOUND * Math.sqrt(1 + 6 * peak / (7 * P0)));
                 i = impulse + (i - impulse) * Math.min(1, drains / lasts);
@@ -218,12 +222,14 @@ public final class Break {
     }
 
     /** Blocks along {@code d} to what holds the plate; negative: to its free edge. */
-    private static int reach(Cells cells, int x, int y, int z, int d, int way, int layers, double own) {
+    private static int reach(Cells cells, int x, int y, int z, int d, int way, int layers, Stuff s, double own) {
         int nx = DX[way], ny = DY[way], nz = DZ[way];
         for (int k = 1; k <= SPAN; k++) {
             int cx = x + DX[d] * k, cy = y + DY[d] * k, cz = z + DZ[d] * k;
             Stuff c = cells.at(cx, cy, cz);
             if (c.form() == Form.FIRM) return k;
+            // what is built stands in the ground, however soft it is
+            if (c.natural() && !s.natural() && (cells.at(cx - nx, cy - ny, cz - nz).solid() || cells.at(cx + nx, cy + ny, cz + nz).solid())) return k;
             if (!c.plate() || c.bend() * c.thickness() * c.thickness() < own * .1) return -k;
             if (cells.at(cx - nx, cy - ny, cz - nz).plate() || cells.at(cx + nx * layers, cy + ny * layers, cz + nz * layers).plate()) return k;
         }

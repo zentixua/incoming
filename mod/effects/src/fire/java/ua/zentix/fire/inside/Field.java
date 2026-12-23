@@ -15,6 +15,7 @@ import java.util.PriorityQueue;
 import java.util.Set;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
@@ -133,7 +134,42 @@ public final class Field implements Place, Fire.Told {
         if (!cause.may().burns() || !level.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK)) return;
         fresh();
         fire.off = false;
-        fire.light(at.getX(), at.getY(), at.getZ(), number(cause));
+        if (ready(at.getX(), at.getZ()) != null) {
+            fire.light(at.getX(), at.getY(), at.getZ(), number(cause));
+            return;
+        }
+        // the law cannot look round it yet: it stands lit until it can
+        LevelChunk in = chunk(at.getX(), at.getZ());
+        Stuff s = in == null || fire.at(at.getX(), at.getY(), at.getZ()) != null ? Stuff.AIR : Stuffs.of(in.getBlockState(at));
+        if (!s.fuel()) return;
+        fire.put(new Cell.Saved(at.getX(), at.getY(), at.getZ(), s, s == Stuff.LEAVES || s == Stuff.GRASS, Cell.Stage.BURNS, 1, 1, 0, 0, 0, 1, number(cause)));
+        changed(fire.at(at.getX(), at.getY(), at.getZ()));
+        show();
+    }
+
+    public void gust(LevelChunk in, Predicate<BlockPos> stays) {
+        if (!in.hasData(Burnt.TYPE)) return;
+        fresh();
+        for (Cell c : List.copyOf(in.getData(Burnt.TYPE).cells.values())) {
+            BlockPos at = new BlockPos(c.x, c.y, c.z);
+            if (!c.stuff.fits(Stuffs.of(in.getBlockState(at)))) {
+                // one that burnt through is the law's no more, only on its way out of the world
+                if (fire.take(c.x, c.y, c.z) == null) forgotten(c);
+                gone.remove(at.asLong());
+            } else if (c.stage() == Cell.Stage.BURNS && !stays.test(at)) {
+                fire.out(c.x, c.y, c.z);
+            }
+        }
+        if (!fire.busy()) show();
+    }
+
+    public static boolean touched(LevelChunk in) {
+        return in.hasData(Burnt.TYPE);
+    }
+
+    public static boolean consumes(BlockState block) {
+        Stuff s = Stuffs.of(block);
+        return s.fuel() || s == Stuff.GLASS;
     }
 
     public void douse(BlockPos at, double radius, double water) {

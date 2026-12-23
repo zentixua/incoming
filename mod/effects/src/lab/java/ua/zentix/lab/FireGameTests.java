@@ -9,6 +9,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -90,6 +91,47 @@ public final class FireGameTests {
             t.assertTrue(burnt.getIntArray("cells").length >= 3 && burnt.getList("causes", 10).toString().contains("fire_test"), "cells and their cause are saved: " + burnt);
             Fires.douse(level, a, 1, 1);
             t.succeed();
+        });
+    }
+
+    /** Blocks written past the world: their fire goes with them; a wind blows out what it denies. */
+    @GameTest(template = "pad", timeoutTicks = 100)
+    public static void aGustForgetsWhatIsGoneAndBlowsOutTheRest(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos a = t.absolutePos(new BlockPos(1, 2, 1)), gone = a, blown = a.above(3), stays = a.above(6);
+        LevelChunk chunk = level.getChunkAt(a);
+        for (BlockPos p : new BlockPos[]{gone, blown, stays}) {
+            level.setBlockAndUpdate(p, Blocks.OAK_LOG.defaultBlockState());
+            Fires.light(level, p, cause(true));
+        }
+        t.assertTrue(Fires.touched(chunk), "a chunk that burns is touched");
+        chunk.getSection(chunk.getSectionIndex(gone.getY())).setBlockState(gone.getX() & 15, gone.getY() & 15, gone.getZ() & 15, Blocks.STONE.defaultBlockState());
+        Fires.gust(level, chunk, p -> !p.equals(blown));
+        t.assertTrue(!Fires.burns(level, gone), "stone burns where a log stood");
+        t.assertTrue(!Fires.burns(level, blown), "it is not blown out");
+        t.assertTrue(Fires.burns(level, stays), "what the wind leaves burns on");
+        Fires.gust(level, chunk, p -> false);
+        t.succeed();
+    }
+
+    /** At the edge of what is in memory it stands lit, and catches when the world round it is there. */
+    @GameTest(template = "pad", timeoutTicks = 1600)
+    public static void aLightAtTheEdgeWaits(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        ChunkPos far = new ChunkPos((t.absolutePos(BlockPos.ZERO).getX() >> 4) + 4000, 0);
+        LevelChunk chunk = level.getChunk(far.x, far.z);
+        BlockPos a = new BlockPos(far.getMinBlockX(), 100, far.getMinBlockZ());
+        // past the world: a block set as usual, and what mods add to that, asks for its neighbours and loads the next chunk
+        chunk.getSection(chunk.getSectionIndex(a.getY())).setBlockState(a.getX() & 15, a.getY() & 15, a.getZ() & 15, Blocks.WHITE_WOOL.defaultBlockState());
+        t.assertTrue(level.getChunkSource().getChunkNow(far.x - 1, far.z) == null, "a neighbour is there before the light");
+        Fires.light(level, a, cause(true));
+        t.assertTrue(Fires.burns(level, a), "it does not stand lit");
+        t.assertTrue(level.getChunkSource().getChunkNow(far.x - 1, far.z) == null, "a neighbour was loaded");
+        t.assertTrue(chunk.writeAttachmentsToNBT(level.registryAccess()).contains("zentix_effects:burnt"), "it is not saved");
+        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) level.setChunkForced(far.x + x, far.z + z, true);
+        t.succeedWhen(() -> {
+            t.assertTrue(level.getBlockState(a).isAir(), "the wool has not burnt away");
+            for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) level.setChunkForced(far.x + x, far.z + z, false);
         });
     }
 

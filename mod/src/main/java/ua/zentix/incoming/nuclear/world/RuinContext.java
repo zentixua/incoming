@@ -97,8 +97,7 @@ final class RuinContext {
         ChunkShot s = shots.getAndMoveToLast(key);
         if (s == null || !s.current(c, a)) {
             RuinPlan flash = flashed.get(key);
-            // flash layer present but plan forgotten (detonation ruins forgotten/restart): snapshot fire is air
-            putShot(key, s = ChunkShot.take(c, a, flash, flash == null && a == null && FlashScorch.marked(c, d.id())));
+            putShot(key, s = ChunkShot.take(c, a, flash));
         }
         return s;
     }
@@ -173,8 +172,7 @@ final class RuinContext {
             DiskShots.Read primed = read.primed(Blast.SERVER);
             Applied a = applied.get(key);
             RuinPlan flash = flashed.get(key);
-            // flash layer present, plan forgotten: snapshot fire is air like in-memory chunk ({@link #shot})
-            putShot(key, ChunkShot.fromDisk(primed, a, flash, flash == null && a == null && FlashScorch.marks(primed.flashLayer(), d.id())));
+            putShot(key, ChunkShot.fromDisk(primed, a, flash));
             putHeights(key, primed.motion());
         }
     }
@@ -506,17 +504,6 @@ final class RuinContext {
             Blast b = ctx.blasts.get(key(ChunkPos.asLong(centre.x + dx, centre.z + dz)));
             return b != null && b.stamp().same(RuinWindow.Stamp.of(window(dx, dz)));
         }
-    }
-
-    /**
-     * Whether a write of detonation {@code d}'s ruins or flash layer (world or LOD copy) lights block fire:
-     * {@code nuclear.fires}, and {@link Detonation#blockFire} ({@code doFireTick} at detonation: with it off the city's
-     * fire would stand forever). The client follows the same flag (the firestorm then drawn from its model), so the world
-     * and the picture agree however the rule changes later. Plans always carry their fire; the write decides
-     * ({@code ScarQueue.budget} for the world).
-     */
-    static boolean blockFires(Detonation d) {
-        return IncomingConfig.SERVER.nukeFires.get() && d.blockFire();
     }
 
     /**

@@ -3,67 +3,51 @@ package ua.zentix.incoming.client.fx;
 import it.unimi.dsi.fastutil.longs.Long2LongMap;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.block.BaseFireBlock;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.chunk.LevelChunkSection;
-import net.minecraft.world.level.chunk.PalettedContainer;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.fire.Fires;
 import ua.zentix.incoming.client.nuclear.ClientNuclear;
 
 import java.util.List;
 import java.util.Locale;
 
 /**
- * Burning nuclear city fire visible to the client: fire blocks in local chunks near detonations (ruin circle plus
- * {@link #NUKE_MARGIN} blocks beyond it, where {@code NukeAfter} counts fire for roar and inward wind), chunk by
- * chunk within {@link #BUDGET_NANOS} per tick (the whole render circle takes seconds; fires change over minutes).
- * The mod does not inspect fire outside detonations: world fire, including conventional-strike ignitions, burns/smokes like all
- * game fire (vanilla or the combustion mod). No detonation means no scan.
+ * Burning nuclear city fire visible to the client: burning blocks of local chunks near detonations (ruin circle plus
+ * {@link #NUKE_MARGIN} blocks beyond it, where {@code NukeAfter} counts fire for roar and inward wind), as the library of fires
+ * tells them ({@link Fires#seen}), grouped by chunk every {@link #PERIOD} ticks: fires change over minutes. The mod does not
+ * count fire outside detonations. No detonation means no count.
  * <p>
- * Sections without fire in their palette are skipped ({@code maybeHas}); others sampled: every {@link #SAMPLE}th block,
- * count ×{@link #SAMPLE}. Full counting ({@code PalettedContainer.count}: all 4096 positions into a new map) would cost milliseconds
- * per tick: detailed cities use a global section palette ({@code maybeHas} always true), while small palettes retain spent fire.
  * This fire lets burning-city sound place nearby fire at its actual position, and scale the distant model ({@code FireField})
  * to actual burning (client does not know server fire settings: fires may be disabled/extinguished).
- * <p>
- * Fire on burning crater-fuel cells is not wood fire ({@link FuelCells}): crater sources carry its heat and soot;
- * excluded from the count.
  */
 public final class FireWatch {
-    /** Fire time per tick, ns (at least one chunk). */
-    static final long BUDGET_NANOS = 100_000;
-    /** Maximum chunks per tick. */
-    static final int MAX_PER_TICK = 8;
-    /** Section sampling: every this many blocks (two x positions out of 16, all y/z). */
-    static final int SAMPLE = 8;
+    /** Ticks between counts. */
+    private static final int PERIOD = 20;
     /** Blocks beyond the ruin circle: how far {@code NukeAfter} counts detonation fire. */
     public static final double NUKE_MARGIN = 64;
-    /** Chunk → (fire count << 16) | fire height above world bottom. */
+    /** Chunk → (fire count << 32) | sum of fire heights above world bottom. */
     private static final Long2LongOpenHashMap SEEN = new Long2LongOpenHashMap();
     @Nullable
     private static ClientLevel level;
-    private static int cursor, total, phase;
-    /** Cost since last scenario line: time in fire ticks, tick count, longest tick (ns), chunks/sections. */
-    private static long spent, ticks, slowest, chunks, scanned;
+    private static int total, wait;
+    /** Cost since last scenario line: time in counts, count of counts, longest (ns). */
+    private static long spent, counts, slowest;
 
     private FireWatch() {}
 
-    /** Another portion of chunks near nuclear detonations within {@code radius} chunks of camera chunk. */
+    /** Fire near nuclear detonations within {@code radius} chunks of camera chunk, counted anew when it is time. */
     public static void tick(ClientLevel lvl, int cx, int cz, int radius) {
-        long t0 = System.nanoTime();
         if (lvl != level) reset();
         level = lvl;
         List<ClientNuclear.Active> nukes = ClientNuclear.detonations();
         if (nukes.isEmpty()) {
-            if (!SEEN.isEmpty()) {
-                SEEN.clear();
-                total = 0;
-            }
+            clear();
             return;
         }
-        // scan only bounds of detonation circles within render square: a distant detonation does not cost a whole-circle scan
+        if (--wait > 0) return;
+        wait = PERIOD;
+        long t0 = System.nanoTime();
         int n = nukes.size();
         double[] bx = new double[n], bz = new double[n], reach = new double[n];
         for (int j = 0; j < n; j++) {
@@ -72,43 +56,28 @@ public final class FireWatch {
             bz[j] = a.d.burst().z;
             reach[j] = a.d.ruinRadius() + NUKE_MARGIN;
         }
+        clear();
         Box box = box(bx, bz, reach, cx, cz, radius);
-        if (box == null) {
-            if (!SEEN.isEmpty()) {
-                SEEN.clear();
-                total = 0;
-            }
-            return;
-        }
-        int w = box.x1 - box.x0 + 1, all = w * (box.z1 - box.z0 + 1);
-        // every step counts toward time, even chunks outside circles: bounds of several detonations can cover almost the whole square
-        for (int k = 0, step = 0; k < MAX_PER_TICK && step < all; step++) {
-            if (step > 0 && System.nanoTime() - t0 > BUDGET_NANOS) break;
-            int i = cursor++ % all;
-            if (cursor >= all) {
-                cursor = 0;
-                phase = (phase + 1) % SAMPLE;
-                prune(lvl, box);
-            }
-            int x = box.x0 + i % w, z = box.z0 + i / w;
-            long key = ChunkPos.asLong(x, z);
-            long was = SEEN.remove(key);
-            total -= (int) (was >>> 16);
-            if (!nuclear(bx, bz, reach, x, z)) continue;
-            k++;
-            LevelChunk chunk = lvl.getChunkSource().getChunk(x, z, false);
-            if (chunk == null) continue;
-            chunks++;
-            long now = scan(chunk, phase);
-            if (now != 0) {
-                SEEN.put(key, now);
-                total += (int) (now >>> 16);
-            }
+        if (box == null) return;
+        int bottom = lvl.getMinBuildHeight();
+        Fires.seen(lvl, at -> {
+            int x = BlockPos.getX(at) >> 4, z = BlockPos.getZ(at) >> 4;
+            if (box.has(x, z)) SEEN.addTo(ChunkPos.asLong(x, z), 1L << 32 | BlockPos.getY(at) - bottom);
+        });
+        for (var it = SEEN.long2LongEntrySet().fastIterator(); it.hasNext(); ) {
+            Long2LongMap.Entry e = it.next();
+            if (nuclear(bx, bz, reach, ChunkPos.getX(e.getLongKey()), ChunkPos.getZ(e.getLongKey()))) total += (int) (e.getLongValue() >>> 32);
+            else it.remove();
         }
         long dt = System.nanoTime() - t0;
         spent += dt;
-        ticks++;
+        counts++;
         slowest = Math.max(slowest, dt);
+    }
+
+    private static void clear() {
+        SEEN.clear();
+        total = 0;
     }
 
     /** Inclusive chunk bounds. */
@@ -148,50 +117,6 @@ public final class FireWatch {
         return false;
     }
 
-    /**
-     * Sampled chunk fire: (count << 16) | mean height; {@code offset} shifts sampling per scan. Burning crater-fuel
-     * cells are excluded: their smoke belongs to the crater source ({@link FuelCells}).
-     */
-    private static long scan(LevelChunk chunk, int offset) {
-        LevelChunkSection[] sections = chunk.getSections();
-        long count = 0, ySum = 0;
-        boolean fuel = FireSmoke.FUEL.inChunk(chunk.getPos().toLong());
-        int bx = chunk.getPos().getMinBlockX(), bz = chunk.getPos().getMinBlockZ(), minY = chunk.getMinBuildHeight();
-        for (int i = 0; i < sections.length; i++) {
-            LevelChunkSection s = sections[i];
-            if (s.hasOnlyAir() || !s.maybeHas(FireWatch::fire)) continue;
-            scanned++;
-            PalettedContainer<BlockState> states = s.getStates();
-            int n = 0;
-            // section index is (y << 8) | (z << 4) | x
-            for (int j = offset; j < 4096; j += SAMPLE) {
-                if (fire(states.get(j & 15, j >> 8, (j >> 4) & 15))
-                        && !(fuel && FireSmoke.FUEL.covers(bx + (j & 15), minY + i * 16 + (j >> 8), bz + ((j >> 4) & 15)))) n++;
-            }
-            n *= SAMPLE;
-            count += n;
-            ySum += (long) n * (i * 16 + 8);
-        }
-        if (count == 0) return 0;
-        return Math.min(count, 0xFFFFFFL) << 16 | (ySum / count) & 0xFFFF;
-    }
-
-    private static boolean fire(BlockState state) {
-        return state.getBlock() instanceof BaseFireBlock;
-    }
-
-    /** Chunks no longer on client or outside scan bounds: their fire is no longer reassessed and would never go out. */
-    private static void prune(ClientLevel lvl, Box box) {
-        for (var it = SEEN.long2LongEntrySet().iterator(); it.hasNext(); ) {
-            Long2LongMap.Entry e = it.next();
-            int x = ChunkPos.getX(e.getLongKey()), z = ChunkPos.getZ(e.getLongKey());
-            if (!box.has(x, z) || lvl.getChunkSource().getChunk(x, z, false) == null) {
-                total -= (int) (e.getLongValue() >>> 16);
-                it.remove();
-            }
-        }
-    }
-
     /** Fire by chunk. */
     public interface Visitor {
         void fire(double x, double y, double z, int count);
@@ -202,7 +127,8 @@ public final class FireWatch {
         int minY = level.getMinBuildHeight();
         for (Long2LongMap.Entry e : SEEN.long2LongEntrySet()) {
             long key = e.getLongKey(), val = e.getLongValue();
-            v.fire(ChunkPos.getX(key) * 16 + 8, minY + (val & 0xFFFF), ChunkPos.getZ(key) * 16 + 8, (int) (val >>> 16));
+int count = (int) (val >>> 32);
+            v.fire(ChunkPos.getX(key) * 16 + 8, minY + (double) (val & 0xFFFFFFFFL) / count, ChunkPos.getZ(key) * 16 + 8, count);
         }
     }
 
@@ -211,19 +137,15 @@ public final class FireWatch {
     }
 
     public static void reset() {
-        SEEN.clear();
-        cursor = total = 0;
+        clear();
+        wait = 0;
         level = null;
     }
 
-    /**
-     * For the {@code SCENARIO} line: per-tick cost since last line (mean/longest, ms), chunks and sections with fire
-     * in palette per tick, total fire; resets counters.
-     */
+    /** For the {@code SCENARIO} line: cost of a count since last line (mean/longest, ms) and total fire; resets counters. */
     public static String describe() {
-        String s = ticks == 0 ? "watch -" : String.format(Locale.ROOT, "watch %.3f/%.3f ms/tick chunks %.1f sections %.1f fire %d",
-                spent / 1e6 / ticks, slowest / 1e6, chunks / (double) ticks, scanned / (double) ticks, total);
-        spent = ticks = slowest = chunks = scanned = 0;
+        String s = counts == 0 ? "watch -" : String.format(Locale.ROOT, "watch %.3f/%.3f ms/count fire %d", spent / 1e6 / counts, slowest / 1e6, total);
+        spent = counts = slowest = 0;
         return s;
     }
 }

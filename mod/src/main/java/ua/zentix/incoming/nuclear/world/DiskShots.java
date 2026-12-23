@@ -60,14 +60,12 @@ final class DiskShots {
     /**
      * Read chunk: sections (null air), first free height by {@link RuinPlan#HEIGHTMAP_TYPES}
      * ({@code kind * 256 + column}); {@code unprimed} maps absent on disk (bit {@code 1 << kind}, values
-     * not yet computed, {@link #primed}); {@code skip} reason invalid (rest empty then); {@code flashLayer}
-     * flash-layer mark in chunk data ({@code FLASH_LAYER}: detonation ID whose layer fire stands without ruins; 0 absent):
-     * snapshot for that detonation reads fire as air, like in-memory chunk snapshot ({@link ChunkShot#fromDisk}).
+     * not yet computed, {@link #primed}); {@code skip} reason invalid (rest empty then).
      */
-    record Read(ChunkPos pos, int minY, PalettedContainer<BlockState>[] states, int[] heights, int unprimed, @Nullable String skip, int flashLayer,
+    record Read(ChunkPos pos, int minY, PalettedContainer<BlockState>[] states, int[] heights, int unprimed, @Nullable String skip,
                 int cured) {
         static Read skipped(ChunkPos pos, String why) {
-            return new Read(pos, 0, empty(), new int[0], 0, why, 0, 0);
+            return new Read(pos, 0, empty(), new int[0], 0, why, 0);
         }
 
         /**
@@ -104,7 +102,7 @@ final class DiskShots {
                     }
                 }
             }
-            return new Read(pos, minY, states, out, 0, null, flashLayer, cured);
+            return new Read(pos, minY, states, out, 0, null, cured);
         }
 
         /**
@@ -130,12 +128,11 @@ final class DiskShots {
 
     /** World data needed for chunk parsing (captured on server thread; parsing itself reads no world). */
     record Format(ChunkMap storage, java.nio.file.Path regions, ResourceKey<Level> dimension, Optional<ResourceKey<MapCodec<? extends ChunkGenerator>>> generator,
-                  int minSection, int sections, int minY, int height, Registry<Biome> biomes, String flashLayerKey) {
+                  int minSection, int sections, int minY, int height, Registry<Biome> biomes) {
         static Format of(ServerLevel level) {
             return new Format(level.getChunkSource().chunkMap, ua.zentix.incoming.util.RegionFiles.folder(level), level.dimension(), level.getChunkSource().getGenerator().getTypeNameForDataFixer(),
                     level.getMinSection(), level.getSectionsCount(), level.getMinBuildHeight(), level.getHeight(),
-                    level.registryAccess().registryOrThrow(Registries.BIOME),
-                    String.valueOf(NeoForgeRegistries.ATTACHMENT_TYPES.getKey(ModAttachments.FLASH_LAYER.get())));
+                    level.registryAccess().registryOrThrow(Registries.BIOME));
         }
     }
 
@@ -163,7 +160,7 @@ final class DiskShots {
         ListTag list = checked.tag.getList("sections", Tag.TAG_COMPOUND);
         int failed = decodeStates(f, list, states);
         if (failed >= 0) return Read.skipped(pos, "section " + failed + " not parsed");
-        return new Read(pos, f.minY, states, heights, unprimed, null, flashLayer(f, checked.tag), cured(f, list, states, heights, unprimed));
+        return new Read(pos, f.minY, states, heights, unprimed, null, cured(f, list, states, heights, unprimed));
     }
 
     private static int decodeStates(Format f, ListTag list, PalettedContainer<BlockState>[] states) {
@@ -219,11 +216,6 @@ final class DiskShots {
             }
             return minY;
         };
-    }
-
-    /** Flash-layer mark in chunk data (attachment, as NeoForge writes {@code neoforge:attachments}); 0 absent. */
-    private static int flashLayer(Format f, CompoundTag tag) {
-        return tag.getCompound(AttachmentHolder.ATTACHMENTS_NBT_KEY).getInt(f.flashLayerKey);
     }
 
     @SuppressWarnings("unchecked")
@@ -356,7 +348,7 @@ final class DiskShots {
             int index = (y - f.minY) >> 4;
             return index < 0 || index >= all.length ? null : all[index].getNoiseBiome(lx >> 2, (y >> 2) & 3, lz >> 2);
         });
-        return new Scorch(sections, new Read(pos, f.minY, states, heights, unprimed, null, flashLayer(f, checked.tag), cured));
+        return new Scorch(sections, new Read(pos, f.minY, states, heights, unprimed, null, cured));
     }
 
     private static Scorch skippedScorch(ChunkPos pos, String why) {

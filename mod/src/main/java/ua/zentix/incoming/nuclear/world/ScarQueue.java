@@ -1450,8 +1450,8 @@ public final class ScarQueue {
 
     /**
      * Claim protection of the chunk's ruins ({@link NuclearClaims}): denied, the chunk keeps its blocks and its ruins are
-     * the empty plan (marked ruined as any chunk the wave left whole; flash-layer fire already there goes out, as under
-     * any empty plan, so it never stands unticked).
+     * the empty plan (marked ruined as any chunk the wave left whole).
+     * What burns there burns by the claim's word to the library of fires.
      */
     private static RuinPlan claimed(ServerLevel level, Detonation d, LevelChunk chunk, RuinPlan plan) {
         if (plan == RuinPlan.EMPTY) return plan;

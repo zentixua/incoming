@@ -11,7 +11,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.fire.inside.Seen;
-import ua.zentix.fire.law.Looks;
 import ua.zentix.matter.Surroundings.Lamps;
 import ua.zentix.matter.source.Amounts;
 import ua.zentix.matter.source.Dust;
@@ -59,9 +58,7 @@ final class Hearths {
         for (int size = 2; ; size++) {
             int shift = size;
             var sum = new Long2ObjectLinkedOpenHashMap<double[]>();
-            Seen.each(level, (one, at) -> {
-                int flames = Looks.flames(one.looks());
-                if (flames == 0) return;
+            Seen.flames(level, (at, flames) -> {
                 int x = BlockPos.getX(at), y = BlockPos.getY(at), z = BlockPos.getZ(at);
                 double[] s = sum.computeIfAbsent(BlockPos.asLong(x >> shift, y >> shift, z >> shift), k -> new double[5]);
                 double hot = flames / 3.;

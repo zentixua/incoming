@@ -1,6 +1,7 @@
 package ua.zentix.fire.inside;
 
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.List;
 import java.util.function.LongConsumer;
@@ -34,6 +35,8 @@ public final class Seen {
 
     /** By chunk, by place. Changed on the main thread only, by whole new maps: the threads that build sections read them. */
     private volatile Long2ObjectOpenHashMap<Long2ObjectOpenHashMap<One>> chunks = new Long2ObjectOpenHashMap<>();
+    /** Of them those that burn, and how high: a town of char is not asked for its flames. Main thread. */
+    private final Long2ObjectOpenHashMap<Long2IntOpenHashMap> flames = new Long2ObjectOpenHashMap<>();
     private static @Nullable LongConsumer listener;
 
     /** Places in a chunk (x, z in four bits each, then y + 2048) and their looks, by turns. */
@@ -97,6 +100,7 @@ public final class Seen {
             var all = seen.chunks.clone();
             all.remove(at);
             seen.chunks = all;
+            seen.flames.remove(at);
         });
     }
 
@@ -106,13 +110,19 @@ public final class Seen {
         var was = all.get(c.chunk.toLong());
         var now = was == null ? new Long2ObjectOpenHashMap<One>() : was.clone();
         var tell = listener;
+        var burn = seen.flames.getOrDefault(c.chunk.toLong(), new Long2IntOpenHashMap());
         for (int i = 0; i + 1 < c.places.size(); i += 2) {
             int p = c.places.getInt(i), looks = c.places.getInt(i + 1);
             BlockPos at = new BlockPos(c.chunk.getBlockX(p & 15), (p >> 8) - 2048, c.chunk.getBlockZ(p >> 4 & 15));
             if (looks == 0) now.remove(at.asLong());
             else now.put(at.asLong(), new One(looks, level.getBlockState(at)));
+            int high = Looks.flames(looks);
+            if (high > 0) burn.put(at.asLong(), high);
+            else burn.remove(at.asLong());
             if (tell != null) tell.accept(at.asLong());
         }
+        if (burn.isEmpty()) seen.flames.remove(c.chunk.toLong());
+        else seen.flames.put(c.chunk.toLong(), burn);
         if (now.isEmpty()) all.remove(c.chunk.toLong());
         else all.put(c.chunk.toLong(), now);
         seen.chunks = all;
@@ -132,8 +142,14 @@ public final class Seen {
         return one == null || !one.of.is(state.getBlock()) ? 0 : one.looks;
     }
 
-    /** Every place in the world the client knows to be burnt or burning. */
-    public static void each(Level level, java.util.function.ObjLongConsumer<One> to) {
-        if (level.hasData(SEEN)) for (var chunk : level.getData(SEEN).chunks.values()) chunk.forEach((at, one) -> to.accept(one, at));
+    /** A place that burns and how high its flames are, 1..3. */
+    @FunctionalInterface
+    public interface Flame {
+        void at(long place, int flames);
+    }
+
+    /** Client: all that burns. */
+    public static void flames(Level level, Flame to) {
+        if (level.hasData(SEEN)) for (var chunk : level.getData(SEEN).flames.values()) chunk.forEach((at, high) -> to.at(at, high));
     }
 }

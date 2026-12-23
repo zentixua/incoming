@@ -324,7 +324,7 @@ public final class StrikeSupport {
             ChunkPos pos = new ChunkPos(c);
             LevelChunk chunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
             if (chunk == null || Craft.inPlotGrid(level, pos)) continue;
-            ChunkShot shot = ChunkShot.take(chunk, null, null, false, false);
+            ChunkShot shot = ChunkShot.take(chunk, null, null, false);
             shots.put(c, shot);
             publishing = shot;
             if (source != null) removals = source.snapshot(c);
