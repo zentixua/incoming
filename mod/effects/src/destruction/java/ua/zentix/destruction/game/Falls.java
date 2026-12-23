@@ -46,7 +46,7 @@ public final class Falls {
         if (all.isEmpty()) return;
         for (int i = 0; i < all.size(); i++) {
             Wreck w = all.get(i);
-            if (w.ticks % 40 == 0) w.level.getChunkSource().addRegionTicket(TICKET, new ChunkPos(w.centre), (Wreck.SEEN >> 4) + 1, new ChunkPos(w.centre));
+            if (w.ticks % 40 == 0) hold(w);
             if (w.collect()) continue;
             w.free();
             all.remove(i--);
@@ -55,6 +55,20 @@ public final class Falls {
         }
         // between two ticks: players who came up have been told how things stand by then
         server.tell(new TickTask(server.getTickCount(), () -> all.forEach(Wreck::order)));
+    }
+
+    /**
+     * What is in memory round the fall stays there. Nothing is loaded and nothing begins to tick for it: a block that ticks beside a chunk still being
+     * made waits for that chunk, and the server with it.
+     */
+    private static void hold(Wreck w) {
+        ChunkPos c = new ChunkPos(w.centre);
+        int far = (Wreck.SEEN >> 4) + 1;
+        for (int z = c.z - far; z <= c.z + far; z++) for (int x = c.x - far; x <= c.x + far; x++) {
+            if (w.level.getChunkSource().getChunkNow(x, z) == null) continue;
+            ChunkPos p = new ChunkPos(x, z);
+            w.level.getChunkSource().addRegionTicket(TICKET, p, 0, p);
+        }
     }
 
     /** A unit of the lane: a few blocks of one fall, the next time of another. */

@@ -196,6 +196,35 @@ public final class RuleGameTests {
         });
     }
 
+    /** With {@code block_damage} off and {@code shatter_glass} on the wave breaks windows from the nearest one out, and nothing else. */
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "rule_glass", skyAccess = true)
+    public static void glassBreaksWithoutBlockDamage(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        keepRules(h);
+        int[] far = {4, 8, 14, 24};
+        for (int d : far) for (int y = 13; y < 15; y++) for (int z = -1; z < 2; z++) {
+            h.setBlock(CENTER.offset(d, y - 12, z), Blocks.GLASS);
+            h.setBlock(CENTER.offset(d, 0, z), Blocks.OAK_PLANKS);
+        }
+        Map<BlockPos, BlockState> was = snapshot(h);
+        setArena(false);
+        run(h, console(h, "rule_glass"), "incoming rule world.shatter_glass true");
+        Warheads.detonate(level, WeaponType.DRONE, Vec3.atBottomCenterOf(h.absolutePos(CENTER)), null, null, RoundRef.of(UUID.randomUUID(), 0, "ruleglass"));
+        long start = level.getGameTime();
+        h.succeedWhen(() -> {
+            h.assertTrue(level.getGameTime() > start + 40 && StrikeWorld.get(level).idle(), "strike still running");
+            List<String> kept = new ArrayList<>(), other = new ArrayList<>();
+            was.forEach((p, s) -> {
+                BlockState now = h.getBlockState(p);
+                if (s.is(Blocks.GLASS)) {
+                    if (now.equals(s)) kept.add(p.toShortString());
+                } else if (!now.equals(s)) other.add(p.toShortString() + " " + s + " -> " + now);
+            });
+            h.assertTrue(kept.isEmpty(), "windows still whole: " + kept);
+            h.assertTrue(other.isEmpty(), "more than glass changed: " + other.subList(0, Math.min(8, other.size())));
+        });
+    }
+
     /**
      * The arena guarantee: with the five {@code world.*} rules and {@code grid.enabled} off when the rounds are made, a
      * conventional impact of every weapon (the B-2's bomb dropped as an entity: its bore too) and a Shahed shot down over

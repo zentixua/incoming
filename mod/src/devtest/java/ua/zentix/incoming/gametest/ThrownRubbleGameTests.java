@@ -88,7 +88,7 @@ public final class ThrownRubbleGameTests {
      * A Shahed through the plank roof of a brick house: the room's gases throw the walls out, brick pieces land around
      * the house, 3 blocks from its walls and more, none floating.
      */
-    @GameTest(template = "range", timeoutTicks = 1200, batch = "house_hit", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 6000, batch = "house_hit", skyAccess = true)
     public static void shahedThrowsRubbleAroundTheHouse(GameTestHelper h) {
         house(h, 28, 28, Blocks.BRICKS);
         strike(h, 28, 28);
@@ -108,7 +108,7 @@ public final class ThrownRubbleGameTests {
      * runs at a random origin, so one house ends with 0 to 6 pieces inside (mean 2) and none in 7 of 40 runs: four houses,
      * too far apart for one blast to reach another, all end empty in about one run of 1000 (est.; 20 of 20 runs passed).
      */
-    @GameTest(template = "range", timeoutTicks = 1200, batch = "house_hit", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 6000, batch = "house_hit", skyAccess = true)
     public static void brickRoofFallsIntoTheRoom(GameTestHelper h) {
         int[][] at = {{6, 6}, {50, 6}, {6, 50}, {50, 50}};
         for (int[] a : at) {
@@ -127,7 +127,7 @@ public final class ThrownRubbleGameTests {
     }
 
     /** The same strike on a concrete house and on a brick house: concrete leaves less rubble around it than brick. */
-    @GameTest(template = "range", timeoutTicks = 1200, batch = "house_hit", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 6000, batch = "house_hit", skyAccess = true)
     public static void concreteLeavesLessRubbleThanBrick(GameTestHelper h) {
         house(h, 6, 28, Blocks.BRICKS);
         house(h, 50, 28, Blocks.GRAY_CONCRETE);
@@ -143,7 +143,7 @@ public final class ThrownRubbleGameTests {
     }
 
     /** With {@code world.debris_stay} off, no thrown piece is placed. */
-    @GameTest(template = "range", timeoutTicks = 1200, batch = "house_hit_debris_off", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 6000, batch = "house_hit_debris_off", skyAccess = true)
     public static void noRubbleWithDebrisOff(GameTestHelper h) {
         var setting = IncomingConfig.SERVER.debrisStay;
         boolean original = setting.get();

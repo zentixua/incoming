@@ -492,8 +492,12 @@ public final class Wreck {
      * in the item unrolled: rolling it may search the world for a structure.
      */
     private void spill(BlockState s, BlockPos p) {
-        if (!level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS) || !writer.may(p)) return;
+        if (!writer.may(p)) return;
         BlockEntity inside = level.getBlockEntity(p);
+        if (!level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS)) {
+            if (inside instanceof RandomizableContainer unopened) unopened.setLootTable(null);
+            return;
+        }
         if (inside instanceof RandomizableContainer unopened && unopened.getLootTable() != null) {
             ItemStack item = new ItemStack(s.getBlock());
             item.applyComponents(inside.collectComponents());

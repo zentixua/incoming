@@ -693,6 +693,7 @@ public final class Warheads {
 
         @Override
         public void end(ServerLevel level) {
+            StrikeWorld.get(level).live().remove(cause.event());
             area.release(level);
         }
 

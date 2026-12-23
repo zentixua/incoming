@@ -308,10 +308,14 @@ public final class StrikeWorld {
             for (StrikeProjectile p : level.getEntities(EntityTypeTest.forClass(StrikeProjectile.class), p -> !p.isRemoved())) {
                 p.parkForShutdown(level);
             }
-            releaseAreas(level);
         }
         // last: the endings above and what the finished impacts caused (outages) go out before the world closes
         Orders.deliver(event.getServer());
+    }
+
+    /** After the libraries have finished what was asked of them: they break only what is in memory. */
+    public static void areasOnStopping(ServerStoppingEvent event) {
+        for (ServerLevel level : event.getServer().getAllLevels()) releaseAreas(level);
     }
 
     /**
