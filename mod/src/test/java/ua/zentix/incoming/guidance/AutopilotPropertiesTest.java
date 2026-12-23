@@ -174,6 +174,75 @@ class AutopilotPropertiesTest {
     }
 
     /**
+     * Missiles leaving a launcher through operator points, 150-600 blocks from the target, the last point 250-450 blocks
+     * from it (scenario {@code missile_rail.point.waypoints}, whose distribution this repeats): the launch climb carries
+     * the missile some 300 blocks up, so it rolls out over a near target too high for its dive. It flies past, comes down
+     * and comes back; every one hits still level ground, at the time the forecast announced at launch ({@link
+     * MissileForecast}); an airburst warhead goes off on the first pass, at its own forecast.
+     */
+    @Test
+    void missilesFromTheRailThroughPointsHit() {
+        fromTheRail(250, 450, 80, 400, 150, 600);
+    }
+
+    /**
+     * The last point 20-250 blocks from the target and a launcher 600-2500 blocks away: the missile rolls out beside or
+     * over its target at any height, also at cruise height.
+     */
+    @Test
+    void missilesThroughAPointBesideTheTargetHit() {
+        fromTheRail(20, 250, 0, 250, 600, 2500);
+    }
+
+    private static void fromTheRail(double nearest, double farthest, double asideMin, double asideMax, double railMin, double railMax) {
+        WeaponSpec.Airframe air = WeaponSpec.MISSILE.airframe();
+        List<String> failures = IntStream.range(0, 3000).parallel().mapToObj(seed -> {
+            SplittableRandom r = new SplittableRandom(seed);
+            double a = r.nextDouble(Math.PI * 2), back = r.nextDouble(nearest, farthest);
+            Vec3 approach = new Vec3(Math.cos(a), 0, Math.sin(a)), across = new Vec3(-approach.z, 0, approach.x);
+            List<Vec3> points = new ArrayList<>();
+            for (int i = 1 + r.nextInt(3); i > 0; i--) {
+                points.addFirst(approach.scale(-back).add(across.scale((r.nextBoolean() ? 1 : -1) * r.nextDouble(asideMin, asideMax))));
+                back += r.nextDouble(200, 500);
+            }
+            Vec3 aim = new Vec3(0, 0.5, 0), rail = approach.scale(-r.nextDouble(railMin, railMax)).add(0, 2.5, 0);
+            float yaw = FlightController.anglesTo(rail, points.getFirst())[0];
+            Vec3 ahead = Vec3.directionFromRotation(0, yaw), gate = rail.add(ahead.scale(64));
+            Route route = Route.operator(points, gate).after(gate, rail);
+            MissileAutopilot missile = new MissileAutopilot(air);
+            FlightController onRail = new FlightController(yaw, -40);
+            int plan = MissileForecast.of(air, missile, onRail, rail, 0, FlightPhase.READY, 0, route, aim, false).ticks();
+            int planBurst = MissileForecast.of(air, missile, onRail, rail, 0, FlightPhase.READY, 0, route, aim, true).ticks();
+            Model c = new Model((x, z) -> 0, rail, 0);
+            c.flight.set(yaw, -40);
+            WeaponSpec.LaunchProfile launch = air.launchProfile();
+            for (int age = 1; age <= launch.boostTicks(); age++) {
+                c.speed = launch.boost(c.flight, c.speed, age);
+                c.pos = c.pos.add(c.flight.forward().scale(c.speed));
+            }
+            c.phase = FlightPhase.CLIMB;
+            c.phaseStart = c.tick = launch.boostTicks();
+            double turn = 0;
+            int burst = -1;
+            for (; c.tick < 3000; c.tick++) {
+                route.update(c.pos, c.speed, air.handling(), aim);
+                Vec3 wp = route.current();
+                if (burst < 0 && wp == null && Math.hypot(c.pos.x, c.pos.z) <= MissileForecast.burstRange(c.speed)) burst = c.tick;
+                missile.fly(c, aim, wp == null ? aim : new Vec3(wp.x, aim.y, wp.z), wp == null);
+                if (wp == null && c.pos.distanceTo(aim) <= c.speed + air.reachPad()) break;
+                c.pos = c.pos.add(c.flight.forward().scale(c.speed));
+                if (c.pos.y < 0) return String.format(Locale.ROOT, "seed %d: ground at %s on tick %d", seed, c.pos, c.tick);
+                if (Math.hypot(c.pos.x, c.pos.z) <= 2 * air.turnRadius(c.speed)) turn += Math.abs(c.flight.yawRate());
+            }
+            // the relief sensor sees the ground, the forecast counts level ground at the aim: a few ticks apart
+            if (Math.abs(c.tick - plan) > 20) return String.format(Locale.ROOT, "seed %d: %d ticks, forecast %d", seed, c.tick, plan);
+            if (Math.abs(burst - planBurst) > 20) return String.format(Locale.ROOT, "seed %d: airburst on tick %d, forecast %d", seed, burst, planBurst);
+            return turn > MAX_TURN ? String.format(Locale.ROOT, "seed %d: circling %.0f°", seed, turn) : null;
+        }).filter(java.util.Objects::nonNull).toList();
+        assertTrue(failures.isEmpty(), failures.size() + " of 3000:\n" + String.join("\n", failures.subList(0, Math.min(15, failures.size()))));
+    }
+
+    /**
      * A thin mast (column 1×1, at 40 above the ground) in the path of the rocket in 600 blocks: a sensor from three points along the course of
      *  does not see the column between the points, and the altitude filter smoothes out the short peak, and with them the rocket at low level hits her.
      * The strip of relief sees it behind {@link WeaponSpec.Airframe#reliefLookahead} blocks, and the rocket manages to gain altitude—
