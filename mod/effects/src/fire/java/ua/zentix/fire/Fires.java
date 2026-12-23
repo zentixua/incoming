@@ -25,6 +25,16 @@ public final class Fires {
         Field.of(level).light(at, cause);
     }
 
+    /**
+     * A flame that is no fire of ours touches a block for so long: what it takes to light it is the block's to say, some seconds for boards.
+     *
+     * @return whether it burns now
+     */
+    public static boolean warm(ServerLevel level, BlockPos at, double seconds, Cause cause) {
+        Field.of(level).warm(at, seconds, cause);
+        return burns(level, at);
+    }
+
     /** Heat of an event: a flash warms what sees it, burning things light what they land on. Give it before the blocks it falls on are removed. */
     public static void heat(ServerLevel level, Heat heat, Cause cause) {
         Field.of(level).heat(heat, cause);
@@ -61,6 +71,11 @@ public final class Fires {
     /** A block left with a piece or came to rest: as {@link ua.zentix.base.api.Consequences#moved}. */
     public static void moved(ServerLevel level, BlockPos from, @Nullable BlockPos to, int piece, Cause cause) {
         Field.of(level).moved(from, to, piece, cause);
+    }
+
+    /** Whether a flame has something left to burn there: not in a block that has burnt out or is protected. True also where the chunk is not ready. */
+    public static boolean fuel(ServerLevel level, BlockPos at) {
+        return Field.of(level).fuel(at);
     }
 
     /** Whether the block burns now. */

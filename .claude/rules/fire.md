@@ -25,6 +25,8 @@ as a charred frame, leaves, wool and thin boards are gone. The tests in `FireTes
 - A trunk is told from a post by leaves over it (`grows`): only what grows burns by the dampness of the place.
 
 ## The world's half (`Fires`, `inside/`) and the client's (`client/`)
+- `Fires.warm` is a flame that is not ours touching a block; a block of the game that answers fire itself (`onCaughtFire`: TNT) is told, not burnt.
+- A cause is numbered only with what it warms: numbers are kept while the world runs, and every explosion is a cause.
 - `Fires` is all others may call. One `Field` a level, in a non-persistent attachment, steps every 10 ticks on the lane `fire` of `WorkBudget`; a place whose chunk is not ready
   waits. The save is `Burnt`, an attachment of the chunk: three ints a cell and the causes once.
 - `light` where the chunks round a place are not in memory stands lit in the save and starts when they are. A caller that writes whole sections past the world tells it with
