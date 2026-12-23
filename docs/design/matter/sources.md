@@ -73,6 +73,10 @@ burning gives its last minute (est.) the same way; since when a substation burns
 A fire narrower than its cells gives its smoke along the way of its plume by Briggs' law (`Release.fitted`), or it would warm the lowest cell and creep
 along the ground: oil at 3.6 MW stood 9.6 m high after 26 s in cells of 4 m, now 12.4, and 18.7 in cells of 1 m.
 
+A source is nowhere narrower than a cell. Beside fine cells a coarse one would therefore see a wider source and, by its volume, take nearly all of it: of a
+rocket at 500 m 11 m² of 355 stayed with it, the rest hung 63 m up in a cell of 64 m. The weights are divided by the volume the source has in such cells (`over`,
+`source.glsl`; check: `run.sh corner`).
+
 What a strike throws stays on its side of the walls. A ball that rises from its burst stops under a roof (`Release.held`) and goes on once the
 roof is broken; a beam, an eave or the wall above a hole is no roof, the cloud goes round it (2 or 4 m, est.). Of 17 ways looked along from a
 burst, 14 ending at full blocks within 24 m make a building (est.; doors and windows allowed): its streams and skirt are born only where the

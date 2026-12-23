@@ -56,8 +56,14 @@ float sight(int b0, vec3 x, vec3 to) {
     }
     return 1.;
 }
-// Weight of a point of cell c in source s, and the way out of its middle.
-float form(Src s, int b, ivec3 c, vec3 x, out vec3 dir) {
+// Weight of a point of cell c in source s, and the way out of its middle. A source is nowhere narrower than a cell, so a coarse cell beside fine ones sees
+// a wider one: over() evens that out, or a cell of 64 m that a rocket's smoke hardly touches would take nearly all of it by its volume.
+float over(Src s, vec3 h) {
+    float r = max(s.p.w, h.x);
+    if (s.kind == DISC || s.kind == RING) { float in_ = clamp(min(s.inner, s.p.w - h.x), 0., r); return (r * r - in_ * in_) * max(s.high, h.y); }
+    return s.kind == COLUMN ? r * r * (length(s.ax) + max(s.p.w, h.y)) : r * r * max(s.kind == BALL && s.high > 0. ? s.high : s.p.w, h.y);
+}
+float shape(Src s, int b, ivec3 c, vec3 x, out vec3 dir) {
     vec3 h = CELL[br[b].org.w], d = x - s.p.xyz; float w;
     if (s.kind == DISC || s.kind == RING) {
         float r = length(d.xz), top = max(s.high, h.y), up = s.x0 > 0. ? max(x.y - s.p.y, 0.) : aboveGround(b, c, h.y);
@@ -66,7 +72,7 @@ float form(Src s, int b, ivec3 c, vec3 x, out vec3 dir) {
         if (s.kind == RING) w *= clamp((r - min(s.inner, s.p.w - h.x)) / h.x + .5, 0., 1.);
     } else {
         if (s.kind == COLUMN) { float f = clamp(dot(d, s.ax) / max(dot(s.ax, s.ax), 1e-6), 0., 1.); d -= s.ax * f; }
-        if (s.kind == BALL && s.high > 0.) d.y *= s.p.w / s.high;
+        d.y *= max(s.p.w, h.x) / max(s.kind == BALL && s.high > 0. ? s.high : s.p.w, h.y);      // the coarsest cells are flat
         float r = length(d); dir = d / (r + 1e-3);
         // the shell its lobes are in: farther out there is nothing, farther in all of it
         if (s.kind == BALL) { if (r >= max(s.p.w * 1.35, h.x) + .5 * h.x) return 0.; if (r <= max(s.p.w * .5, h.x) - .5 * h.x) return 1.; }
@@ -76,6 +82,7 @@ float form(Src s, int b, ivec3 c, vec3 x, out vec3 dir) {
     }
     return w <= 0. ? 0. : w * max(lumps(s.uneven, s.seed, normalize(x - s.p.xyz + 1e-3)), 0.);
 }
+float form(Src s, int b, ivec3 c, vec3 x, out vec3 dir) { float w = shape(s, b, c, x, dir); return w <= 0. ? 0. : w / over(s, CELL[br[b].org.w]); }
 // sight() to a place of source s: open air over s.clear needs no looking.
 float sees_(Src s, int b, vec3 x, vec3 to) {
     if (x.y > s.clear) { if (to.y >= s.clear) return 1.; x += (to - x) * max((x.y - s.clear) / (x.y - to.y) - 1e-4, 0.); }
