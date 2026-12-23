@@ -19,6 +19,8 @@ public final class Glow {
     private static final int EVERY = 4, CHANGES = 12;
     /** A flame flickers: a change by less is not worth building sections. */
     private static final int STEP = 2;
+    /** Levels in one look, or one more for the last: a fire that takes hold lights a yard within a second, and all at once it was a switch. */
+    private static final int RAMP = 4;
     /** Share of a white wall at noon that is still seen at night, where a lamp's light ends (est.). */
     private static final double SEEN = .01;
 
@@ -89,15 +91,15 @@ public final class Glow {
             wanted.mergeInt(place, light, Math::max);
         });
         var changed = new LongArrayList();
-        for (long p : LIT.keySet().toLongArray()) if (!wanted.containsKey(p) && changed.size() < CHANGES) {
-            LIT.remove(p);
-            changed.add(p);
-        }
+        for (long p : LIT.keySet()) if (!wanted.containsKey(p)) wanted.put(p, 0);
         for (var e : wanted.long2IntEntrySet()) {
             if (changed.size() >= CHANGES) break;
-            if (Math.abs(LIT.get(e.getLongKey()) - e.getIntValue()) < STEP) continue;
-            LIT.put(e.getLongKey(), e.getIntValue());
-            changed.add(e.getLongKey());
+            long p = e.getLongKey();
+            int now = LIT.get(p), next = toward(now, e.getIntValue());
+            if (next == now) continue;
+            if (next == 0) LIT.remove(p);
+            else LIT.put(p, next);
+            changed.add(p);
         }
         for (long p : changed) level.getLightEngine().checkBlock(BlockPos.of(p));
     }
@@ -105,6 +107,13 @@ public final class Glow {
     /** The game's light loses one a block: a lamp gets as many as its own light, falling with the square, is seen for. */
     static int level(double radius, double bright) {
         return Mth.clamp((int) Math.round(radius * Math.sqrt(Math.max(0, bright) / SEEN)), 0, 15);
+    }
+
+    /** The next light of a lamp on its way to the wanted one; out goes to the end. */
+    static int toward(int now, int wanted) {
+        int far = Math.abs(wanted - now);
+        if (far < (wanted == 0 ? 1 : STEP)) return now;
+        return far < RAMP + STEP ? wanted : now + (wanted > now ? RAMP : -RAMP);
     }
 
     private static long cell(int x, int y, int z) {
