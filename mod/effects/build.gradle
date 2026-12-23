@@ -48,6 +48,8 @@ def companion = "dev.ryanhcode.sable-companion:sable-companion-common-${minecraf
 dependencies {
     (['lab', 'test'] + parts.keySet()).each { add("${it}CompileOnly", "$companion:$sable_companion_version") }
     ['lab', 'test'].each { add("${it}RuntimeOnly", "$companion:$sable_companion_version") }
+    // to push a craft (Craft.Body): the companion has no call for it
+    baseCompileOnly("dev.ryanhcode.sable:sable-common-${minecraft_version}:${sable_version}") { transitive = false }
     // a range, not an exact version: Sable carries the same companion with its own range, and FML picks one version
     // suitable for all — exactly [1.6.0] would not let in a game with Sable that brings 1.6.1
     jarJar(companion) {
@@ -120,11 +122,18 @@ neoForge {
             systemProperty 'lab.film', System.getenv('LAB_FILM') ?: ''
             // tools/parts_shots.sh: a scene of the lab played and photographed without anyone at the keyboard
             ['scene', 'shots', 'day', 'hurry', 'pace'].each { if (System.getenv("LAB_${it.toUpperCase()}")) systemProperty "zentix.lab.$it", System.getenv("LAB_${it.toUpperCase()}") }
+            // tools/parts_cost.sh: scenes one after another in real time, for the frame bench (tools/stand) to measure
+            if (System.getenv('LAB_COST')) {
+                systemProperty 'zentix.lab.cost', System.getenv('LAB_COST')
+                systemProperty 'stand.observe', 'true'
+                systemProperty 'matter.calls', 'true'
+                jvmArguments.addAll((System.getenv('LAB_JVM') ?: '-Xmx6g').split(' ').toList())
+            }
             // on the CPU the engine would fall behind the game's clock and skip: every step is made, however long it takes
             if (System.getenv('LIBGL_ALWAYS_SOFTWARE')) systemProperty 'matter.exact', 'true'
             if (System.getenv('LAB_SOUND')) systemProperty 'zentix.lab.sound', 'true'
             if (System.getenv('INCOMING_MATTER_BRICKS')) systemProperty 'matter.bricks', System.getenv('INCOMING_MATTER_BRICKS')
-            if (System.getenv('LAB_SCENE') || System.getenv('LAB_FILM')) {
+            if (System.getenv('LAB_SCENE') || System.getenv('LAB_FILM') || System.getenv('LAB_COST')) {
                 def size = (System.getenv('LAB_SIZE') ?: '1280x720').split('x')
                 programArguments.addAll '--width', size[0], '--height', size[1]
             }
@@ -136,6 +145,12 @@ neoForge {
         }
     }
 }
+// -PmcModsDir=<folder>, as in mod/build.gradle: GameTests with Sable's craft; without it they pass over them
+tasks.register('partsTestMods', Sync) {
+    if (project.findProperty('mcModsDir')) from(rootProject.file(project.findProperty('mcModsDir'))) { include 'sable-neoforge-*.jar' }
+    into 'run/gametest/mods'
+}
+tasks.matching { it.name == 'runPartsTest' }.configureEach { dependsOn 'partsTestMods' }
 // a new world each time, as in mod/build.gradle
 tasks.matching { it.name == 'runPartsTest' }.configureEach { doFirst { project.delete(project.file('run/gametest/world')) } }
 
