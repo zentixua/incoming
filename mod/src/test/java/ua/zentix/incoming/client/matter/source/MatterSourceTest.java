@@ -322,7 +322,7 @@ class MatterSourceTest {
 
     @Test
     void packageKnowsNoMinecraft() throws IOException {
-        for (String dir : new String[]{"src/main/java/ua/zentix/incoming/client/matter/source", "src/matter/java/ua/zentix/matter/source"}) {
+        for (String dir : new String[]{"src/main/java/ua/zentix/incoming/client/matter/source", "matter/src/main/java/ua/zentix/matter/source"}) {
             try (var files = Files.list(Path.of(dir))) {
                 for (Path p : files.toList()) assertFalse(Files.readString(p).contains("net.minecraft"), p.toString());
             }

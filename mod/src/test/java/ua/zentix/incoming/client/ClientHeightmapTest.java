@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class ClientHeightmapTest {
     @Test
     void theClientReadsNoHeightmapItIsNotSent() throws IOException {
-        for (String dir : List.of("src/main/java/ua/zentix/incoming/client", "src/matter/java")) try (var files = Files.walk(Path.of(dir))) {
+        for (String dir : List.of("src/main/java/ua/zentix/incoming/client", "matter/src/main/java")) try (var files = Files.walk(Path.of(dir))) {
             List<Path> bad = files.filter(p -> p.toString().endsWith(".java")).filter(p -> {
                 try { return Files.readString(p).matches("(?s).*getHeight\\(Heightmap\\.Types\\.(MOTION_BLOCKING_NO_LEAVES|OCEAN_FLOOR).*"); }
                 catch (IOException e) { throw new java.io.UncheckedIOException(e); }

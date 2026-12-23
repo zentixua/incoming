@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Borders of the libraries (mod/matter, mod/effects) that the compiler cannot hold (docs/design/modules.md):
-no word of a weapon, the nuke or Incoming in what ships, and only `scene` creates the volume engine.
+no word of a weapon, the nuke or Incoming in what ships, only `scene` creates the volume engine, and outside its
+`client` packages a part names nothing of the client.
 
   python3 tools/check_libraries.py [repository]
 """
@@ -13,6 +14,8 @@ WORDS = re.compile(r"incoming|shahed|lancet|missile|icbm|warhead|nuke|nuclear|we
 # Old names of the engine's system properties, read until its own neutral ones land (matter.md, Boundary)
 OLD = re.compile(r"incoming\.matter\.\w+")
 ENGINE = re.compile(r"\bnew Matter\(")
+CLIENT = re.compile(r"\b(ua\.zentix\.(scene|matter)|net\.minecraft\.client|com\.mojang\.blaze3d)\.")
+BOTH_SIDES = ("mod/effects/src/base", "mod/effects/src/destruction", "mod/effects/src/fire", "mod/effects/src/blast")
 SHIPPED = ("mod/matter/src/main", "mod/effects/src/main", "mod/effects/src/base", "mod/effects/src/scene",
            "mod/effects/src/destruction", "mod/effects/src/fire", "mod/effects/src/blast")
 TEXT = {".java", ".json", ".toml", ".cfg", ".mcmeta", ".glsl", ".csh", ".vsh", ".fsh", ".properties"}
@@ -29,6 +32,8 @@ def problems(root):
                 word = WORDS.search(OLD.sub("", line))
                 if word:
                     found.append(f"{name}:{number}: \"{word.group()}\": a library knows no weapon and no mod that uses it")
+                if folder in BOTH_SIDES and "/client/" not in name and CLIENT.search(line):
+                    found.append(f"{name}:{number}: only the client half may use this: a package `client` of the part")
                 if ENGINE.search(line) and not folder.endswith(("/scene", "matter/src/main")):
                     found.append(f"{name}:{number}: only scene creates Matter; give it the source instead")
     return found
