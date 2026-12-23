@@ -38,6 +38,7 @@ public final class Seen {
     /** Of them those that burn, and how high: a town of char is not asked for its flames. Main thread. */
     private final Long2ObjectOpenHashMap<Long2IntOpenHashMap> flames = new Long2ObjectOpenHashMap<>();
     private static @Nullable LongConsumer listener;
+    private static @Nullable Flame quenched;
 
     /** Places in a chunk (x, z in four bits each, then y + 2048) and their looks, by turns. */
     record Change(ChunkPos chunk, IntArrayList places) implements CustomPacketPayload {
@@ -117,6 +118,8 @@ public final class Seen {
             if (looks == 0) now.remove(at.asLong());
             else now.put(at.asLong(), new One(looks, level.getBlockState(at)));
             int high = Looks.flames(looks);
+            int before = burn.get(at.asLong());
+            if (before > 0 && high == 0 && Looks.wet(looks) && quenched != null) quenched.at(at.asLong(), before);
             if (high > 0) burn.put(at.asLong(), high);
             else burn.remove(at.asLong());
             if (tell != null) tell.accept(at.asLong());
@@ -131,6 +134,11 @@ public final class Seen {
     /** Called with every place whose looks changed; one listener, set at client setup. */
     public static void listen(LongConsumer to) {
         listener = to;
+    }
+
+    /** Called with every flame that water put out and how high it was; one listener, set at client setup. */
+    public static void quenched(Flame to) {
+        quenched = to;
     }
 
     /** Any thread. 0: as it always was. */

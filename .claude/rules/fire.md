@@ -15,6 +15,7 @@ as a charred frame, leaves, wool and thin boards are gone. The tests in `FireTes
 - The outcome must not depend on the step (0.1 to 1.2 s give the same house) nor on hash order: cells are kept in a linked map, chance comes from place and seed.
 - Smoke in rooms is two layers per room (`Rooms`), not a simulation: air at the edge of a roof is out of doors, else the smoke of a house gathers under its eaves
   and never fills the room. The client's volume shows the smoke; both must agree on the height of the layer.
+  Harm asks for the smoke at a point (`Fires.smoke`): the eyes of one who stands and of one who crouches are in the same block, and the edge of the layer hangs between them.
 - A step is cut into parts (`begin`, then `work` until true) for `WorkBudget`; how it is cut never shows. Only cells something happens to are looked at (`active`): a cold ruin
   is free. What a flame reaches is found every 3 s and kept as cells, so a town of 38 000 burning blocks costs about 9 ms a tick and a wood of 12 000 about 1 (est., measured beside
   another load). Never add a scan of the world to every step.
@@ -23,6 +24,8 @@ as a charred frame, leaves, wool and thin boards are gone. The tests in `FireTes
 - Flames go up; the way down is what falls (`fall`): a block that burnt through drops burning on the first block under it. Without it a fire on a roof or on top of a heap in a wind
   takes only the row it was lit at.
 - Flames go round wood but not through stone or a whole pane (`walled`). Water stops a block with the fuel it has left: it keeps its strength and burns again when dry.
+- A puff (`Fire.puff`, a wind charge) ends flames below .6 of full strength and leaves the rest and poured fuel: a fire just lit can be blown out, a wall on fire cannot.
+- Whether a fire lights others is asked once for each `by` (`Told.spreads`, `Consequences.spreads`): one that may not burns where it was lit and dies.
 - Every cell carries `by`, the caller's number for who is behind it, from block to block. `Cell.Saved` is all a save needs. A block that is no longer what the cell says drops its cell.
 - A hall over 6000 places of air counts as open: no smoke layer anywhere in it.
 - `glow` carries fire over a gap; blocks lose warmth all the time, which is what makes a distance safe. Raise `GLOW` and whole villages burn.
@@ -45,6 +48,7 @@ as a charred frame, leaves, wool and thin boards are gone. The tests in `FireTes
   Steps are 1/30 s; between two the picture carries the solved gas on by its own speed (`since` in draw.fsh), or the flame stands still in every second frame of 60.
   It draws before glass, water, clouds and particles and writes depth where it covers a quarter, or they would draw over it. Smoke would end at that depth, and its shadow darken it like a wall in the sun, so smoke is given the world behind the flames (`SceneDepth.bare`), the flames are kept apart as well (`OwnLight`) and the engine lays them
   among the smoke as two see-through layers (`Matter.Shine`): each ray tells how much smoke it met before either (`FLAMES` in march.csh). With one layer the thin rim of a near flame stood where the far one behind the smoke does, and vanished in a hard edge. The coarse front volume cannot: smoke a metre before a flame and a metre behind are one to it, and fire shone through smoke in patches.
+- What water ends looks wet (`Looks.wet`), so the client gives steam and a hiss only there (`Seen.quenched`): a flame that burns out leaves none.
 - `Hearths` joins burning blocks into sources of smoke, light, embers (`Ember`, a particle of ours without a registry entry) and sound; in a town they grow until 48 are enough.
   On blocks a source shines from each side its flames are on, in the air there and with its whole strength (the game takes the strongest light, not the sum): a lamp in the middle of a wall
   lights neither the room nor the yard. In smoke it is one light, for smoke takes 64 in all. The game's light loses one a block,

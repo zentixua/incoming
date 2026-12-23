@@ -4,7 +4,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
+import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.common.NeoForge;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Cause;
@@ -19,9 +22,26 @@ public final class WorldFires {
     /** Whose the fires are: saved with them. */
     public static final ResourceLocation ORIGIN = ResourceLocation.fromNamespaceAndPath(ID, "world");
 
-    public WorldFires(IEventBus bus) {
+    private static final ModConfigSpec SPEC;
+    static final ModConfigSpec.BooleanValue SPREADS;
+
+    static {
+        var b = new ModConfigSpec.Builder();
+        SPREADS = b.comment("Ordinary fire passes from block to block and house to house. false: only what was lit burns, a careless hearth takes no house.",
+                        "Fire of explosions and weapons goes by the rules of their own mods; the game rule doFireTick stops all of it.")
+                .define("fire_spreads", true);
+        SPEC = b.build();
+    }
+
+    public WorldFires(IEventBus bus, ModContainer mod) {
+        mod.registerConfig(ModConfig.Type.SERVER, SPEC);
         OrdinaryFire.register(bus, NeoForge.EVENT_BUS);
         Consequences.register(ORIGIN, new Consequences() {
+            @Override
+            public boolean spreads(Cause cause) {
+                return !SPEC.isLoaded() || SPREADS.get();
+            }
+
             @Override
             public void weakened(ServerLevel level, BlockPos at, float left, Cause cause) {
                 Destruction.weakened(level, at, left, cause);

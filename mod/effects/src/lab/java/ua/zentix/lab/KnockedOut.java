@@ -3,6 +3,7 @@ package ua.zentix.lab;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
+import ua.zentix.blast.api.Detonation;
 import ua.zentix.destruction.api.Destruction;
 
 /**
@@ -14,6 +15,34 @@ import ua.zentix.destruction.api.Destruction;
  */
 record KnockedOut(int floors, BlockPos from, BlockPos to, Vec3 blow, Vec3 eye, Vec3 target, double lasts) implements LabScene {
     static final KnockedOut CORNER = new KnockedOut(9, new BlockPos(0, 0, 4), new BlockPos(11, 6, 12), new Vec3(5, 2, 14), new Vec3(48, 20, 60), new Vec3(14, 12, 6), 12);
+    /** The same with smoke in the rooms that fall: it goes down with them. */
+    static final LabScene SMOKY = new LabScene() {
+        @Override
+        public void build(ServerLevel level, BlockPos at) {
+            CORNER.build(level, at);
+        }
+
+        @Override
+        public void start(ServerLevel level, BlockPos at) {
+            for (int s = 4; s < 8; s++) Detonation.of(Vec3.atLowerCornerOf(at).add(4, 4 * s + 1.5, 10), .3, House.cause()).fuel(12).go(level, a -> {});
+            CORNER.start(level, at);
+        }
+
+        @Override
+        public Vec3 eye() {
+            return new Vec3(-14, 16, 44);
+        }
+
+        @Override
+        public Vec3 target() {
+            return new Vec3(8, 14, 8);
+        }
+
+        @Override
+        public double lasts() {
+            return 7;
+        }
+    };
     static final KnockedOut CUT = new KnockedOut(9, BlockPos.ZERO, new BlockPos(32, 3, 12), new Vec3(16, 0, 6), new Vec3(48, 22, 60), new Vec3(16, 12, 6), 12);
     static final KnockedOut COTTAGE = new KnockedOut(0, BlockPos.ZERO, new BlockPos(8, 2, 4), new Vec3(4, 1, -2), new Vec3(-7, 6, -13), new Vec3(4, 3, 3), 8);
 

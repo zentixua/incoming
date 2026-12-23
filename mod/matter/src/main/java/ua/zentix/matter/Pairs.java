@@ -22,6 +22,12 @@ final class Pairs {
      */
     static boolean free(boolean single, boolean busy, boolean unshown) { return !single || !busy && !unshown; }
 
+    /**
+     * Whether a slow frame, which takes steps whole, may begin one more. After one it has done, {@code made}, only if the next is likely done in it too: it has {@code left} for that and the last took
+     * {@code needs}, ns. One left half way has the volumes of the solution just made, and where every frame leaves one none would ever be shown.
+     */
+    static boolean another(boolean made, long left, long needs) { return !made || needs <= left; }
+
     /** Whether what is left of a prepared step comes at once in this frame: the solver, {@code late} s behind where a step of {@code step} would now begin, would else lose more and more. */
     static boolean hurries(double late, double step) { return late >= 2 * step; }
 

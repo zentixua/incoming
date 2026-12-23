@@ -78,6 +78,22 @@ public final class FireGameTests {
     }
 
     @GameTest(template = "pad", timeoutTicks = 200)
+    public static void aWindChargeBlowsOutASmallFire(GameTestHelper t) {
+        BlockPos a = new BlockPos(2, 2, 2);
+        t.setBlock(a, Blocks.OAK_LOG);
+        Fires.light(t.getLevel(), t.absolutePos(a), cause(true));
+        var charge = net.minecraft.world.entity.EntityType.WIND_CHARGE.create(t.getLevel());
+        charge.setPos(net.minecraft.world.phys.Vec3.atCenterOf(t.absolutePos(a.above(2))));
+        charge.setDeltaMovement(0, -1, 0);
+        t.getLevel().addFreshEntity(charge);
+        t.runAfterDelay(20, () -> {
+            t.assertTrue(!Fires.burns(t.getLevel(), t.absolutePos(a)), "it burns on");
+            t.assertBlockPresent(Blocks.OAK_LOG, a);
+            t.succeed();
+        });
+    }
+
+    @GameTest(template = "pad", timeoutTicks = 200)
     public static void aFireIsSavedWithItsChunk(GameTestHelper t) {
         ServerLevel level = t.getLevel();
         BlockPos a = t.absolutePos(new BlockPos(2, 2, 2));
@@ -228,10 +244,10 @@ public final class FireGameTests {
         level.setBlockAndUpdate(wool, Blocks.WHITE_WOOL.defaultBlockState());
         Fires.light(level, wool, cause(true));
         Field.of(level).hurry(12);
-        t.assertTrue(Fires.smoke(level, head) > 0, "smoke under the ceiling");
+        t.assertTrue(Fires.smoke(level, head.getCenter()) > 0, "smoke under the ceiling");
         level.setBlockAndUpdate(wool, Blocks.AIR.defaultBlockState());
         Field.of(level).hurry(5);
-        t.assertTrue(Fires.smoke(level, head) == 0, "it is gone with the fire");
+        t.assertTrue(Fires.smoke(level, head.getCenter()) == 0, "it is gone with the fire");
         t.succeed();
     }
 

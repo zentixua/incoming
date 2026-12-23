@@ -53,21 +53,40 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
     }
 
     /**
-     * What a source standing at the place gives, on its side of the walls.
+     * Speed of a burst's gas in the openings it leaves by, m/s (est.). A big burst's gas of a second through one door went at 1000 to 2900 m/s, and the solver made matter of it
+     * (lab, scene door); the walls of a house break long before its rooms could empty through a door.
+     */
+    static final double VENT = 100;
+    /** Seconds over which the gas that waited comes once there is room, and those in which it cools and shrinks meanwhile (est.). */
+    static final double LEAVES = 1, COOLS = 4;
+    /** Less gas waiting than this, m³, is forgotten. */
+    static final double NONE = 1;
+
+    /**
+     * What a source standing at the place gives, on its side of the walls. New gas leaves only as fast as the openings let it; what cannot waits, and comes from the place once they are
+     * wider, also when the source gives nothing any more.
      *
      * @param walls how many ways from the place end at a wall ({@link MatterBlocks#walls})
-     * @param pent gas that waits behind closed walls, m³
+     * @param pent gas that waits, m³
+     * @param dt   length of the step, s
      * @return the gas that waits now
      */
-    static double indoors(java.util.List<Release> in, MatterBlocks blocks, int walls, double x, double y, double z, double pent) {
-        if (in.isEmpty()) return pent;
+    static double indoors(java.util.List<Release> in, MatterBlocks blocks, int walls, double x, double y, double z, double pent, double dt) {
         in.replaceAll(r -> { Release h = r.held(blocks, x, y, z); return walls < MatterBlocks.INSIDE ? h : h.roof(); });
-        if (walls < MatterBlocks.WAYS) {
-            for (int i = 0; pent > 0 && i < in.size(); i++) if (in.get(i).shape.kind() == Shape.Kind.BALL) { in.set(i, in.get(i).vented(pent)); pent = 0; }
-            return pent;
+        double fresh = 0; for (Release r : in) fresh += Math.max(r.amounts.gas(), 0);
+        double old = pent > NONE ? pent * Math.min(dt / LEAVES, 1) : 0, wants = fresh + old;
+        if (wants <= 0) return 0;
+        // a fire's gas goes through any door
+        double most = walls < MatterBlocks.WAYS && wants <= 2 * VENT * dt ? wants : walls == MatterBlocks.WAYS ? 0 : VENT * dt * blocks.opening(x, y, z, wants / (VENT * dt));
+        double now = Math.min(fresh, most), late = Math.min(old, most - now);
+        if (now < fresh) for (int i = 0; i < in.size(); i++) { double g = in.get(i).amounts.gas(); if (g > 0) in.set(i, in.get(i).vented(g * (now / fresh - 1))); }
+        if (late > 0) {
+            // so wide that the solver takes it in one part of a step (MatterEngine.parts)
+            double r = Math.max(Math.cbrt(2 * late), 1.5);
+            Release gas = new Release((float) x, (float) (y + 1), (float) z, Shape.ball(0, 0, 0, r), Amounts.NONE, 0, 0, ua.zentix.matter.source.Dust.EARTH, walls >= MatterBlocks.INSIDE).vented(late);
+            in.add(gas.held(blocks, x, y, z));
         }
-        for (int i = 0; i < in.size(); i++) { double g = in.get(i).amounts.gas(); if (g > 0) { pent += g; in.set(i, in.get(i).vented(-g)); } }
-        return pent;
+        return fresh - now + (pent > NONE ? pent - late : 0) * Math.exp(-dt / COOLS);
     }
 
     /**
@@ -80,7 +99,7 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
     }
 
     /** The same with the walls counted now. */
-    static double indoors(java.util.List<Release> in, MatterBlocks blocks, double x, double y, double z, double pent) { return in.isEmpty() ? pent : indoors(in, blocks, blocks.walls(x, y, z), x, y, z, pent); }
+    static double indoors(java.util.List<Release> in, MatterBlocks blocks, double x, double y, double z, double pent, double dt) { return in.isEmpty() && pent <= NONE ? 0 : indoors(in, blocks, blocks.walls(x, y, z), x, y, z, pent, dt); }
 
     Release times(double k) { return new Release(x, y, z, shape, amounts.times(k), uneven, seed, dust, roofed); }
 

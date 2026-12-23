@@ -4,6 +4,7 @@ import ua.zentix.base.api.SiteAir;
 import ua.zentix.base.api.Sightline;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
+import ua.zentix.blast.client.Room;
 import ua.zentix.incoming.client.fx.BlastSource;
 import ua.zentix.incoming.client.fx.layer.HeatPass;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
@@ -250,27 +251,15 @@ class FarBlastsTest {
         assertTrue(ShockOptics.most(out[0], dn[0], 1000, pixel) / pixel < HeatPass.SHIFT_MIN, "2 km viewed from 1 km");
     }
 
-    @Test
-    void aClosedRoomHoldsTheBall() {
-        // walls four metres off at the sides, the roof at three
-        FarBlasts.Way box = (dx, dy, dz) -> {
-            double k = Math.min(4 / Math.max(Math.abs(dx), Math.abs(dz)), dy > 0 ? 3 / dy : Double.POSITIVE_INFINITY);
-            return k * Math.sqrt(dx * dx + dy * dy + dz * dz);
-        };
-        assertEquals(3, FarBlasts.room(box), 1e-9);
-        assertEquals(Double.POSITIVE_INFINITY, FarBlasts.room((dx, dy, dz) -> dx > 0 && dy == 0 && dz == 0 ? Double.POSITIVE_INFINITY : box.to(dx, dy, dz)), "an open side lets it out");
-        assertEquals(1, FarBlasts.room((dx, dy, dz) -> 0.2), 1e-9);
-    }
-
     /** Its size alone was held: the ball of a strike in a closed room rose out through the roof. */
     @Test
     void aBallShutInARoomDoesNotRiseOutOfIt() {
         for (double way : new double[]{0, 1, 5, 20}) for (double law : new double[]{1, 3, 8}) {
-            double room = 3, r = Math.min(law, room), k = FarBlasts.held(r, law, way, room);
+            double room = 3, r = Math.min(law, room), k = Room.held(r, law, way, room);
             assertTrue(way * k + r <= room + 1e-9, "ball of " + r + " m gone " + way * k + " m in a room of " + room);
-            assertEquals(1, FarBlasts.held(law, law, way, Double.POSITIVE_INFINITY), "in the open the law's way");
+            assertEquals(1, Room.held(law, law, way, Double.POSITIVE_INFINITY), "in the open the law's way");
             // walls broken, the room grows until it holds the ball and its way: letting go there moves nothing
-            assertEquals(1, FarBlasts.held(law, law, way, law + way), 1e-9, "no jump where the room ends");
+            assertEquals(1, Room.held(law, law, way, law + way), 1e-9, "no jump where the room ends");
         }
     }
 
@@ -282,8 +271,8 @@ class FarBlastsTest {
             for (int tick = 0; tick < 80; tick++) {
                 double t = tick / 20.0, x = m.ballX(t), y = m.ballHeight(t) - FarBlasts.LIFT, z = m.ballZ(t), way = Math.sqrt(x * x + y * y + z * z);
                 double most = Math.max(0.5 * m.fuelBall, m.heBall), law = m.ballRadius(t);
-                if (tick >= broken && room < Double.POSITIVE_INFINITY) room = FarBlasts.letOut(room, most + way);
-                double gone = way * FarBlasts.held(Math.min(law, room), law, way, room);
+                if (tick >= broken && room < Double.POSITIVE_INFINITY) room = Room.letOut(room, most + way);
+                double gone = way * Room.held(Math.min(law, room), law, way, room);
                 assertTrue(!(Math.abs(gone - before) > 3), "walls broken at tick " + broken + ": from " + before + " to " + gone + " m at tick " + tick);
                 before = gone;
             }

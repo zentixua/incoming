@@ -158,8 +158,13 @@ public final class Puffs implements ThinSmoke.Source {
     private double life(Thermal th, double soot, double dust) {
         double ext = CloudModel.SOOT_K * soot + SmokeOptics.dustK(dustR, dustG, dustB) * dust;
         if (tau(th, ext, 0) < CloudModel.SEEN) return 0;
-        double lo = 0, hi = CloudModel.LIFE_MAX;
-        if (tau(th, ext, hi) >= CloudModel.SEEN) return hi;
+        // from its first second on: the rise is followed only as far as it is asked for
+        double lo = 0, hi = 1;
+        while (tau(th, ext, hi) >= CloudModel.SEEN) {
+            if (hi >= CloudModel.LIFE_MAX) return CloudModel.LIFE_MAX;
+            lo = hi;
+            hi = Math.min(2 * hi, CloudModel.LIFE_MAX);
+        }
         for (int i = 0; i < 30; i++) {
             double mid = 0.5 * (lo + hi);
             if (tau(th, ext, mid) >= CloudModel.SEEN) lo = mid;

@@ -31,6 +31,12 @@ final class Hearths {
     private static final int BREATH = 10, MOST = 48;
     private static final Dust SMOKE = Dust.of("wood smoke", .5, .5, .5);
 
+    /**
+     * Water on a burning block: two centimetres of char on its open faces at 500 K above the air hold 9 MJ, which boil 3 kg; a third of it is seen, as drops
+     * of 10 µm, 300 m²/kg (est.), rising with what heat is left. J, m², seconds it comes for.
+     */
+    private static final double STEAM_HEAT = 1e6, STEAM = 300, HISS = 3;
+
     private record Hearth(Vec3 at, double watts, double radius) {}
 
     /** Sides flames shine to, and the least share of a hearth's faces worth a light of its own. */
@@ -44,16 +50,21 @@ final class Hearths {
      */
     private List<Hearth> lights = List.of();
     private int ticks;
+    /** Put out since the last tick, by eights of blocks: sums of x, y, z and flames, and how many. */
+    private final Long2ObjectLinkedOpenHashMap<double[]> quenched = new Long2ObjectLinkedOpenHashMap<>();
     private final RandomSource random = RandomSource.create();
 
     void tick() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) {
             hearths = lights = List.of();
+            quenched.clear();
             return;
         }
         if (mc.isPaused()) return;
-        if (++ticks % BREATH == 0) {
+        ticks++;
+        steam();
+        if (ticks % BREATH == 0) {
             find(mc.level);
             for (Hearth h : hearths) smoke(h);
             // of the far ones only smoke is seen
@@ -120,7 +131,37 @@ final class Hearths {
         // Heskestad's height of the flame, less what hides in the hearth
         double flame = Math.clamp(.235 * Math.pow(h.watts / 1e3, .4) - 2.04 * h.radius, .8, 6);
         Amounts a = Amounts.heat(joules * .7).plus(Amounts.matter(kg * SOOT, kg * TAR, 0, 0));
-        Scene.add(MatterSource.of(Emitter.steady(a, 0, seconds, Shape.column(0, .3, 0, 0, flame, 0, h.radius), SMOKE, .5, ticks)), h.at, Mth.floor(h.at.y - h.radius), ticks);
+        Scene.add(MatterSource.of(Emitter.steady(a, 0, seconds, Shape.column(0, .3, 0, 0, flame, 0, h.radius), SMOKE, .5, ticks)), h.at, Mth.floor(h.at.y - h.radius), ticks).steady();
+    }
+
+    void quenched(long at, int flames) {
+        int x = BlockPos.getX(at), y = BlockPos.getY(at), z = BlockPos.getZ(at);
+        double[] s = quenched.computeIfAbsent(BlockPos.asLong(x >> 1, y >> 1, z >> 1), k -> new double[5]);
+        double hot = flames / 3.;
+        s[0] += x * hot;
+        s[1] += y * hot;
+        s[2] += z * hot;
+        s[3] += hot;
+        s[4]++;
+    }
+
+    /** Rain puts out all that began to burn before it at about one time: a wood gives no more pieces of steam than of smoke, and a few hisses. */
+    private void steam() {
+        if (quenched.isEmpty()) return;
+        var pieces = quenched;
+        while (pieces.size() > MOST) pieces = larger(pieces);
+        double hiss = 6. / pieces.size();
+        for (double[] s : pieces.values()) steam(s, random.nextDouble() < hiss);
+        quenched.clear();
+    }
+
+    /** White, and gone soon: what water makes of a flame. */
+    private void steam(double[] s, boolean hiss) {
+        Vec3 at = middle(s, 0);
+        double r = Math.max(.6, Math.sqrt(s[4] / Math.PI));
+        Amounts a = Amounts.heat(s[3] * STEAM_HEAT).plus(Amounts.matter(0, 0, 0, s[3] * STEAM));
+        Scene.add(MatterSource.of(Emitter.steady(a, 0, HISS, Shape.column(0, .2, 0, 0, .8, 0, r), Dust.WATER, .5, ticks)), at, Mth.floor(at.y - r), ticks);
+        if (hiss) Scene.sound(SoundEvents.FIRE_EXTINGUISH, at, 24, (float) Math.min(2, .5 + .3 * s[3]), .7f + random.nextFloat() * .3f, 0);
     }
 
     private void spark(ClientLevel level, Hearth h) {

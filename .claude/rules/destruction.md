@@ -15,6 +15,8 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
 - `run/`: the running fall, no game classes. `Collapse` steps it at 1/60 s; `Track` turns a tick into bytes, `Shown` reads them on the client, both go on between by `Flight`. `Physics` loads Jolt, only `jolt/` names it.
 - `game/`: `Wreck` one running fall in the world, `Falls` all of them, `Seen` its window, `Materials` the base's facts as the laws read them, `Panes` the far glass.
 - `client/`: `FallsShown` (pieces), `PieceMesh`, `Struck` (dust and sound of blows), `InTheWay` (big pieces as walls to smoke).
+  A piece of a house is hollow to smoke: floors and walls are boxes of their own, eight a body, as many bodies as it takes; past `InTheWay.MANY` bodies a new piece is one coarse block. One that breaks up in the air vanishes (`Scene.vanish`), one that comes to rest is removed when its blocks stand (`Scene.remove`).
+  A block's model is asked for its place before the first block of a tick goes (`One.told`) and keeps the answer on its way: char, a frame's filling, joined pictures. Without it a burnt wall turns clean as it falls (scene `charred`). A quad's own colour and full light count too.
 
 ## Laws
 - No building types, no scripts, no special cases: a wrong fall means a wrong law or a wrong `Material`. Tuned against `FallTest`'s buildings and `probe/destruction-law/gallery`, which must all still hold after a change.
@@ -39,6 +41,7 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
 ## Threads and order of a tick
 - `Wreck.order` starts the laws on a background thread after the tick, `collect` takes the result in the next one; in between nobody else touches `Collapse`, `Track` or `look`. Calls from the server thread go through `orders`.
 - `ServerTickEvent.Post`: `Falls.tick` (HIGH) tells the players, then the budget's lane writes blocks in portions, then the base tells who began to watch. The client takes the blocks out itself when it is told, so a piece and the hole appear in one frame however late the blocks are written.
+- The load of a large building is worked out in portions (`Frame.step` with `work`): pieces in the air do not wait for it, or a tower of 67 000 blocks falls in slow motion. What changes the building in between starts it anew, a press waits for the next one. The server thread never waits for the laws: a newcomer is told on a tick when they are done (`Wreck.whole`, null until then).
 - What the front knocks out is told before the long look at what stood on it (`Collapse.due`, `wait`): a look at a big house takes ticks, and the blocks would hang in the blast.
 - A fall lives on for a while and later events join it, so the world is looked at anew for them (`Wreck.refresh`, `Collapse.refresh`): a cell the fall has changed keeps the fall's answer only while the change waits to be written (`owed`) or the world shows the same.
 - A fall keeps the chunks round it that are in memory (`Falls.hold`, one level-33 ticket each): it loads nothing and makes nothing tick, or a ticking block beside a chunk still being made would stall the server.
@@ -55,5 +58,8 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
 - `taken()` empties the lists of a tick; a block at rest must not leave again before it (`fresh`), or client and server count different blocks.
 
 ## Checks
-- `./gradlew :effects:test`, `./gradlew runPartsTest` (falls in a real world; it ticks far faster than 20 a second; `LAB_NO_PHYSICS=true`: as on a machine without the library, one of the two runs in CI; without `-PmcModsDir=run/ci-mods` there is no Sable and the tests of craft pass over), `LAB_BENCH=<n> ./gradlew runPartsServer` (ticks with n nine-storey blocks falling at once; with `LAB_HITS=<m>` m charges of 50 kg at the front of each, one every other tick),
+- `./gradlew :effects:test`, `./gradlew runPartsTest` (falls in a real world; it ticks far faster than 20 a second; `LAB_NO_PHYSICS=true`: as on a machine without the library, one of the two runs in CI; without `-PmcModsDir=run/ci-mods` there is no Sable and the tests of craft pass over), `LAB_BENCH=<n> ./gradlew runPartsServer` (ticks with n nine-storey blocks falling at once; with `LAB_HITS=<m>` m charges of 50 kg at the front of each, one every other tick; `LAB_BUILDS`, `LAB_BUILD`: a building of people instead; it makes a flat world of its own, in an ordinary one the houses stand in rock; the line "Fall … late" says how far the laws were behind; how much falls differs by half between runs),
   `tools/lab_film.sh <scene>` (a clip of a `LabScene` at true speed, however slow the machine).
+- What people really build: a folder of structure files (`.nbt`, never committed: they belong to their authors; structure mods carry hundreds, flats of the
+  nineties to towers of 67 000 blocks) in `LAB_BUILDS=<folder>`: `runPartsTest` strikes each with one charge of 50 kg and nine more, prints what is left and fails
+  on what hangs; `LAB_BUILD=<name> tools/lab_film.sh build` films one.

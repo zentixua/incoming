@@ -120,7 +120,8 @@ final class MatterWarm {
             GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, bound); GL30C.glDeleteFramebuffers(frame); return;
         }
         int x = Math.floorDiv(p.getX(), 1024) * 1024, z = Math.floorDiv(p.getZ(), 1024) * 1024; float ex = p.getX() - x, ey = p.getY(), ez = p.getZ() - z;
-        blocks.frame(level, x, z, Vec3.atCenterOf(p)); engine.eye(ex, ey, ez); engine.law.ground = ey; engine.law.confinement = .1f;      // its program is there for a host that wants it
+        blocks.frame(level, x, z, Vec3.atCenterOf(p)); blocks.roofed();       // the longer way of reading
+        engine.eye(ex, ey, ez); engine.law.ground = ey; engine.law.confinement = .1f;      // its program is there for a host that wants it
         // a step takes some frames, as in the game
         if (engine.busy()) { blocks.read(); prepare(); if (turn > 1 && !all()) draw(ex, ey, ez); return; }
         if (light) { light = false; around.sky(new Matter.Frame(level, Vec3.atCenterOf(p), 0, new Matrix4f(), 32, 18, false, 1, distance, 0, 0, null, null, new float[3])); MatterCalls.mark("sky"); return; }

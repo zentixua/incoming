@@ -207,6 +207,12 @@ public final class Scene {
         if (b != null) b.stop();
     }
 
+    /** The same for one that nothing takes the place of, as a piece that broke up in the air. */
+    public static void vanish(Body body) {
+        Matter.Body b = BODIES.remove(body);
+        if (b != null) b.vanish();
+    }
+
     // ---- light ----
 
     /** Lights that stay with their owner, asked before each step: flames, embers. They light the smoke round them, and blocks. */

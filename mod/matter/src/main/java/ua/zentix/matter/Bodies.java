@@ -30,8 +30,8 @@ final class Bodies {
     static final double STAYS = .15, WAITS = 1;
     /** Storage buffer and texture unit of the programs with bodies. */
     static final int BUFFER = 7, UNIT = 8;
-    /** Ints of a brick's entry, and of a box at a moment. */
-    private static final int ENTRY = 4, BOX = 24;
+    /** Ints of a brick's entry in {@code out.csh} and in {@code solid.csh}: there with a list for each of its {@link #GROUPS} groups of {@link #SIDE}³ cells; and of a box at a moment. */
+    private static final int ENTRY = 4, GROUPS = 27, SIDE = 6, LISTED = 2 + 2 * GROUPS, BOX = 24;
 
     /** A body of a user: its pose is in engine coordinates, {@code when} engine time. */
     static final class Held {
@@ -56,7 +56,7 @@ final class Bodies {
     /** Bricks whose openness was read from the blocks since the last drawing: no body is in it. */
     private final Set<Brick> opened = none();
     double from, to;
-    /** Counts of the last drawing, for checks: bodies, bricks, boxes at moments in the bricks' lists. */
+    /** Counts of the last drawing, for checks: bodies, bricks, boxes at moments in the lists of their groups of cells. */
     int bodies, bricks, tests;
     /** Speed of the fastest of them, m/s. */
     double fastest;
@@ -122,9 +122,12 @@ final class Bodies {
 
     /** What a drawing has: the boxes at their moments, one after the other, and those of each brick. */
     private final IntArray data = new IntArray(), lists = new IntArray();
+    /** Bounds in the world of each box at its moment: low x, y, z, high x, y, z. */
+    private double[] bounds = new double[384];
     private static final class IntArray {
         int[] a = new int[1024]; int n;
         void add(int v) { if (n == a.length) a = Arrays.copyOf(a, 2 * n); a[n++] = v; }
+        void room(int more) { while (n + more > a.length) a = Arrays.copyOf(a, 2 * a.length); n += more; }
         void add(double v) { add(Float.floatToRawIntBits((float) v)); }
     }
 
@@ -137,6 +140,8 @@ final class Bodies {
         data.add(p.vx - (p.wy * p.z - p.wz * p.y)); data.add(p.vy - (p.wz * p.x - p.wx * p.z)); data.add(p.vz - (p.wx * p.y - p.wy * p.x)); data.add(0.);
         data.add(p.wx); data.add(p.wy); data.add(p.wz); data.add(0.);
         for (int a = 0; a < 3; a++) { double w = 0; for (int i = 0; i < 3; i++) w += Math.abs(r.get(i, a)) * half[i]; double m = c.get(a); low[a] = m - w; high[a] = m + w; }
+        int at = first / BOX * 6; if (at + 6 > bounds.length) bounds = Arrays.copyOf(bounds, 2 * bounds.length);
+        System.arraycopy(low, 0, bounds, at, 3); System.arraycopy(high, 0, bounds, at + 3, 3);
         return new Placed(first / BOX, low, high, b);
     }
 
@@ -227,14 +232,36 @@ final class Bodies {
         nanos += System.nanoTime() - began; if (taken == 0) {
             MatterGl.forgetErrors(); taken = MatterGl.volume(GL11C.GL_RGBA8, engine.ax * MatterEngine.PAD, engine.ay * MatterEngine.PAD, engine.az * MatterEngine.PAD, false); MatterGl.check("moving solids");
         }
-        began = System.nanoTime(); int boxes = (work.size() * ENTRY), list = boxes + data.n;
+        began = System.nanoTime(); int boxes = work.size() * LISTED, list = boxes + data.n;
         IntArray head = new IntArray();
-        for (Brick b : work) { List<Integer> of = near.getOrDefault(b, List.of()); head.add(b.slot); head.add(list + lists.n); head.add(of.size()); head.add(opened.contains(b) ? 1 : 0); for (int i : of) lists.add(boxes + i * BOX); tests += of.size(); }
+        for (Brick b : work) { head.add(b.slot); head.add(opened.contains(b) ? 1 : 0); groups(b, near.getOrDefault(b, List.of()), boxes, list, head); }
         nanos += System.nanoTime() - began; send(head); opened.clear();
         MatterGl.Program q = engine.solid; q.use();
         MatterGl.write(0, engine.u, MatterGl.RGBA16F); MatterGl.write(1, engine.a, GL11C.GL_RGBA8); MatterGl.write(2, taken, GL11C.GL_RGBA8);
         MatterGl.run(work.size() * 27, 1, 1); MatterGl.barrier(); MatterGl.mark("solid");
         if (!on()) wipe();
+    }
+
+    private final int[] count = new int[GROUPS], from_ = new int[GROUPS];
+    private int[] spans = new int[384];
+
+    /**
+     * The boxes each group of a brick's cells looks at: those that may shut a low face of one of them. A face is judged by lines from the middle of the
+     * cell before it to its own cell's middle, over the face's whole width: a cell before the box to half a cell after it.
+     */
+    private void groups(Brick b, List<Integer> of, int boxes, int list, IntArray head) {
+        double s = MatterGrid.ACROSS[b.level], t = MatterGrid.UP[b.level]; Arrays.fill(count, 0); if (spans.length < 6 * of.size()) spans = new int[12 * of.size()];
+        for (int i = 0; i < of.size(); i++) for (int a = 0; a < 3; a++) {
+            double h = a == 1 ? t : s, o = 16. * (a == 0 ? b.x : a == 1 ? b.y : b.z); int at = 6 * of.get(i) + a;
+            // cells from -1, the apron's, to 16; a hundredth more, for the shader counts in floats
+            spans[6 * i + a] = Math.max(0, Math.floorDiv((int) Math.floor(bounds[at] / h - o - 1.01) + 1, SIDE)); spans[6 * i + a + 3] = Math.min(2, Math.floorDiv((int) Math.ceil(bounds[at + 3] / h - o + .51) + 1, SIDE));
+        }
+        for (int pass = 0; pass < 2; pass++) {
+            for (int i = 0; i < of.size(); i++) for (int z = spans[6 * i + 2]; z <= spans[6 * i + 5]; z++) for (int y = spans[6 * i + 1]; y <= spans[6 * i + 4]; y++) for (int x = spans[6 * i]; x <= spans[6 * i + 3]; x++) {
+                int g = x + 3 * y + 9 * z; if (pass == 0) count[g]++; else lists.a[from_[g]++] = boxes + of.get(i) * BOX;
+            }
+            if (pass == 0) for (int g = 0; g < GROUPS; g++) { from_[g] = lists.n; head.add(list + lists.n); head.add(count[g]); lists.room(count[g]); tests += count[g]; }
+        }
     }
 
     /** No body is left: a slot taken by another brick meanwhile must not keep the shadow of one. */

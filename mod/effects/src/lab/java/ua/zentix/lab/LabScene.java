@@ -27,7 +27,7 @@ public interface LabScene {
         return 8;
     }
 
-    Map<String, LabScene> ALL = Map.ofEntries(Map.entry("deep", new DeepCharge(2400, 10)), Map.entry("front", new FrontStrike(50, 29.5, 9.5)), Map.entry("flats", KnockedOut.CORNER), Map.entry("cut", KnockedOut.CUT), Map.entry("cottage", KnockedOut.COTTAGE), Map.entry("blast", BlastScene.FIELD), Map.entry("blast-house", BlastScene.HOUSE), Map.entry("blast-inside", BlastScene.INSIDE), Map.entry("blast-cottage", BlastScene.COTTAGE),
+    Map<String, LabScene> ALL = Map.ofEntries(Map.entry("deep", new DeepCharge(2400, 10)), Map.entry("front", new FrontStrike(50, 29.5, 9.5)), Map.entry("flats", KnockedOut.CORNER), Map.entry("smoky", KnockedOut.SMOKY), Map.entry("charred", new CharredScene()), Map.entry("cut", KnockedOut.CUT), Map.entry("cottage", KnockedOut.COTTAGE), Map.entry("blast", BlastScene.FIELD), Map.entry("blast-house", BlastScene.HOUSE), Map.entry("blast-inside", BlastScene.INSIDE), Map.entry("blast-cottage", BlastScene.COTTAGE),
             Map.entry("blast-bunker", new BunkerScene(500)), Map.entry("blast-pond", BlastScene.POND), Map.entry("blast-pool", BlastScene.POOL), Map.entry("blast-street", new StreetScene()), Map.entry("cracks", new CrackScene(false)), Map.entry("cracks-fire", new CrackScene(true)), Map.entry("example", new LabScene() {
         @Override
         public void build(ServerLevel level, BlockPos at) {
@@ -44,6 +44,6 @@ public interface LabScene {
         @Override public void start(ServerLevel level, BlockPos at) {}
         @Override public Vec3 eye() { return new Vec3(14, 9, -12); }
         @Override public Vec3 target() { return new Vec3(14, 0, 3); }
-    }), Map.entry("fire", new FireScene()), Map.entry("fire-pool", new PoolScene()), Map.entry("together", TogetherScene.WOOD), Map.entry("together-brick", TogetherScene.BRICK),
-        Map.entry("house", Together.HOUSE), Map.entry("fires", Together.FIRES), Map.entry("raid", Together.RAID));
+    }), Map.entry("fire", new FireScene()), Map.entry("fire-pool", new PoolScene()), Map.entry("fire-room", new RoomScene()), Map.entry("together", TogetherScene.WOOD), Map.entry("together-brick", TogetherScene.BRICK),
+        Map.entry("house", Together.HOUSE), Map.entry("fires", Together.FIRES), Map.entry("raid", Together.RAID), Map.entry("build", new Builds(3, 14)));
 }
