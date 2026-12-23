@@ -49,7 +49,7 @@ class SolidTest {
         // far from any matter it cuts no step
         Bodies.Held h = slab(-250, 0); h.pose.x = 500; Bodies all = new Bodies(null); all.set(List.of(h)); assertEquals(0, all.parts(grid, 1, .1)); h.pose.x = 0; assertTrue(all.parts(grid, 1, .1) > 6);
         // a crowded engine does not cut it: the way has no gaps all the same
-        assertEquals(26, Bodies.way(slab(-125, 0), 1, 1.1).size());
+        assertEquals(26, Bodies.way(slab(-124, 0), 1, 1.1).size());
     }
 
     /** A sheet counts however thin it is, a beam from a quarter of a metre at cells of half a metre; coarse cells leave out more. */
