@@ -56,6 +56,11 @@ public final class Takeover {
         return Author.source(x);
     }
 
+    /** Its blast is ours and so is how it looks and sounds: whoever shows it in a way of its own keeps still. */
+    public static boolean took(Explosion x) {
+        return Quiet.is(x);
+    }
+
     private boolean takes(ExplosionEvent.Detonate e) {
         Explosion x = e.getExplosion();
         return e.getLevel() instanceof ServerLevel && x.radius() > 0 && x.getBlockInteraction() != Explosion.BlockInteraction.TRIGGER_BLOCK && !OwnExplosions.is(x) && ours.test(x);
