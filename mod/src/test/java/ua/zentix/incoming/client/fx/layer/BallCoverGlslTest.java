@@ -26,4 +26,17 @@ class BallCoverGlslTest {
         assertEquals(1 / 3., cover(1, 1, 1 / 3.), 1e-9);
         assertTrue(cover(0.4, 0.6, 0.5) <= 0.2 + 1e-9);     // never more than the frame has
     }
+
+    /** The share melted reaches the shader in the ball's vertices (Look.x) and no other quad's. */
+    @Test
+    void theMeltedShareIsWrittenToTheVertex() {
+        FxQuads quads = new FxQuads();
+        quads.begin(new org.joml.Vector3f(-1, 0, 0), new org.joml.Vector3f(0, 1, 0));
+        for (int k = 0; k < 2; k++) {
+            if (k == 0) quads.fireballMix(0.5f, 0.25); else quads.fireballMix(-1);
+            quads.billboard(0, 0, -20, 20, 2, 0, FxAtlas.disc(), 1, 1, 1, 1, 0, 1, 0, 0);
+        }
+        assertEquals(191, org.lwjgl.system.MemoryUtil.memGetByte(quads.address(0) + 36) & 255);
+        assertEquals(0, org.lwjgl.system.MemoryUtil.memGetByte(quads.address(1) + 36));
+    }
 }

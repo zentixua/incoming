@@ -146,7 +146,7 @@ void main() {
 #endif
             lifted(li, h, c, d, fl.w * cell, T, nodes);
             vec3 al = a.rgb / a.w, sc = vec3(0), ap = al, gl = vec3(0); float am = 1., ex_ = 1.;
-            if (LIGHTS > 0) { gl = textureLod(GLOW, lc, 0.).rgb * fold * fold; READ(1); }
+            if (LIGHTS > 0) { gl = textureLod(GLOW, lc, 0.).rgb * fold * fold; /* presentation: twice the sky's shade, the fire is behind the folds */ READ(1); }
             for (int o = 0; o < 4; o++) { sc += am * ap * ph[o] * exp(-ex_ * li.x); am *= .78; ex_ *= .4; ap *= al; }
             vec3 ms = al / (1.25 - .25 * al);
             sc = sc * 1.7 * SUNC + ms * (1.35 * (SKYC * li.y + (SUNC * max(SUN.y, 0.) / 1.6 + SKYC) * vec3(.20, .19, .14) * li.w) + gl);     // SUNC: the beam by 1.6

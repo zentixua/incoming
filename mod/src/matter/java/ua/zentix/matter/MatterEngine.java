@@ -12,7 +12,9 @@ import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Smoke, dust and haze as matter carried by a solved flow of air (docs/design/matter-engine.md). Holds the state on the GPU and
@@ -638,7 +640,7 @@ public final class MatterEngine {
         List<Brick> now = new ArrayList<>();
         for (Brick b : grid.at) if (b != null && b.born == born[b.slot]) now.add(b);
         now.sort(java.util.Comparator.comparingInt(b -> -b.level));
-        List<Brick> gone = new ArrayList<>(); leaving = 0;
+        List<Brick> gone = new ArrayList<>(); Set<Brick> going = new HashSet<>();
         for (Brick b : now) {
             int i = b.slot * STAT;
             float tau = (d.get(i) & 0xffffffffL) / 1e5f, heat = (d.get(i + 1) & 0xffffffffL) / 1e4f, fine = (d.get(i + 3) & 0xffffffffL) / 1e5f;
@@ -653,7 +655,7 @@ public final class MatterEngine {
             int want = levelFor(b);
             // no detail over the neighbours' mean: the parent says the same
             boolean plain = b.level >= 1 && fine < Math.max(.02f * tau, law.faint) || b.level == 0 && fine < Math.max(.03f * tau, law.faint);
-            boolean fed = b.smooth <= -20;        // by this very step
+            boolean fed = b.smooth <= -20;        // since the last reading
             // a source holds its bricks for a second after it fed them (smooth < 0); when bricks run short those finer than asked for go at once
             if (want > b.level && b.smooth < 0 && grid.freeSlots() < grid.slots / 4) b.smooth = 0;
             b.smooth = plain || want > b.level ? b.smooth + 1 : Math.min(b.smooth, 0);
@@ -664,10 +666,11 @@ public final class MatterEngine {
                     { Brick q = grid.make(b.level, x, y, z); if (q != null && q.idle > 0) q.idle = 0; }
                 }
             if (b.full || b.idle > 5 || b.smooth > (grid.freeSlots() < grid.slots / 5 ? 4 : 20) && b.level < MatterGrid.LEVELS - 1) gone.add(b);
-            else if (want > b.level && !fed) leaving++;
+            if (want > b.level && !fed) going.add(b);
         }
         height /= Math.max(totals[0] + totals[1], 1e-9);
         Collections.reverse(gone);  // finest first
-        for (Brick b : gone) if (grid.loose(b)) grid.drop(b);
+        for (Brick b : gone) if (grid.loose(b)) { grid.drop(b); going.remove(b); }
+        leaving = going.size();
     }
 }

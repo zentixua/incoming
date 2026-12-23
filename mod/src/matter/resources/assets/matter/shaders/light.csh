@@ -70,7 +70,7 @@ bool coarser(int b, vec3 c, out vec4 l, out vec3 g) {
     if (sum < .05) return false;
     l /= sum; g /= sum; return true;
 }
-const float FIRELIT = .5;                      // fire light from which on it is held back, share of white
+const float FIRELIT = .25;                  // presentation: fire light above it is held back (1: .35, 10: .63), share of white
 void main() {
     int bi = list[OFS + int(gl_WorkGroupID.x)]; ivec3 q; if (!ringed(q)) return;
     if (live[bi].near == 0u) { imageStore(LIGHT, nodeTexel(bi, q), vec4(20, 0, .5, 0)); imageStore(GLOW, nodeTexel(bi, q), vec4(0)); imageStore(FLOW, nodeTexel(bi, q), vec4(0)); return; }
@@ -116,6 +116,9 @@ void main() {
             if (max(ball[i].c.x, max(ball[i].c.y, ball[i].c.z)) * w < 2e-3) continue;
             glow += ball[i].c.rgb * w * exp(-.42 * depth(p, e / max(r, 1e-3), L, 4, 5, max(r - R, 0.)));
         }
+        // smoke lit by a fire stays under the fire itself on the screen, and what is lit ten times more is still seen brighter: added up and
+        // cut at white, all of a cloud at night was one flat orange. Once: a coarser neighbour's light is held back already
+        float lit = max(glow.x, max(glow.y, glow.z)); if (lit > FIRELIT) glow *= pow(lit / FIRELIT, -.75);
     }
     // stretched detail reads as fur: the phase the flow has pulled less is seen more
     float late = abs(2. * fract(lives(pos(bi, c), 0, h.x)) - 1.), w[2] = float[2](1. - late, late);
@@ -129,9 +132,6 @@ void main() {
         float k = max((dot(j[0], j[0]) + dot(j[1], j[1]) + dot(j[2], j[2])) / 3., 1.); w[f] /= k * k; READ(6);
     }
     imageStore(LIGHT, nodeTexel(bi, q), vec4(sun, sky, w[1] / max(w[0] + w[1], 1e-6), low));
-    // smoke lit by a fire stays under the fire itself on the screen, and what is lit ten times more is still seen brighter: added up and
-    // cut at white, all of a cloud at night was one flat orange (presentation: a fire's frame shows .6 of white)
-    float lit = max(glow.x, max(glow.y, glow.z)); glow *= pow(1. + lit / FIRELIT, -.9);
     imageStore(GLOW, nodeTexel(bi, q), vec4(glow, 0));
     imageStore(FLOW, nodeTexel(bi, q), vec4(velAt(U, bi, c), m)); READ(3);
 #ifdef COUNT

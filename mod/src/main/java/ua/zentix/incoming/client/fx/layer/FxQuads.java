@@ -198,9 +198,12 @@ public final class FxQuads {
         fireballMix(mix, 1);
     }
 
+    /** {@code Normal.y} of fireball frames: in their band of {@code fx.fsh} (0.55…0.68). */
+    private static final byte FIREBALL = 80;
+
     /** The same of a ball of which {@code left} is still shown as it melts into the smoke, 0…1: its own soot goes first ({@code fx.fsh}, {@code ballCover}). */
     public void fireballMix(float mix, double left) {
-        nearest = (byte) (mix < 0 ? 0 : 80);
+        nearest = mix < 0 ? 0 : FIREBALL;
         ribbonLook = mix < 0 ? 0 : (int) Math.round(Mth.clamp(1 - left, 0, 1) * 255);
         opacity = mix < 0 ? 0 : (byte) Math.round(Mth.clamp(mix, 0, 1) * 127);
     }
@@ -338,7 +341,7 @@ public final class FxQuads {
         MemoryUtil.memPutByte(p + 34, opacity);
         boolean ribbon = nearest == RIBBON;
         MemoryUtil.memPutByte(p + 35, ribbon ? ribbonTau : emit);
-        MemoryUtil.memPutInt(p + 36, ribbon ? ribbonLook : 0);
+        MemoryUtil.memPutInt(p + 36, ribbon || nearest == FIREBALL ? ribbonLook : 0);
         if (emit != 0 && !ribbon) {
             glows = true;
             emits[n - 1] = true;

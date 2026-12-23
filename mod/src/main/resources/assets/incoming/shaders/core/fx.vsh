@@ -194,7 +194,8 @@ void main() {
         ribbonLook = vec3(Look.x / 255.0, (Look.y + 256.0 * Look.z) / 20.0, Look.w);
         if (Emit > 0.5) ribbonTau = RIBBON_TAU_MIN * exp((Emit - 1.0) * RIBBON_TAU_STEP);
         ribbonEdge = clamp(sqrt(2.0 * log(max(ribbonTau, RIBBON_EDGE_TAU) / RIBBON_EDGE_TAU)), RIBBON_EDGE_MIN, RIBBON_EDGE_MAX);
-    }    // a fireball: the share of it melted into its smoke (FxQuads.fireballMix)
+    }
+    // a fireball: the share of it melted into its smoke (FxQuads.fireballMix)
     if (Normal.y > 0.55 && Normal.y < 0.68) ribbonLook.x = Look.x / 255.0;
 
     if (ribbon) ribbonSunAcross = vec3(float(((UV2.y & 255) ^ 128) - 128) / 127.0, float(UV2.x >> 8) / 127.0, float(UV2.y >> 8) / 127.0);
