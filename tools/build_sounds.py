@@ -517,7 +517,7 @@ def friedlander(dur, positive, b=1.2):
 # ---------------------------------------------------------------- motor loops
 
 # In-game loudness reference, LUFS (maximum momentary): motor sound with Loudness.REF at the ear
-# (client/sound/Loudness: source power from sound spec and path, a quarter of the level decibels, ≈115 dBA).
+# (scene/sound/Loudness: source power from sound spec and path, a quarter of the level decibels, ≈115 dBA).
 ENGINE_LUFS = -19.0
 # Loudness of all motor loops and launch one-shots, LUFS (maximum momentary, like explosions): one shared value,
 # the in-game ceiling, near explosion perspective (NEAR_LUFS, 1 psi; Loudness.CEILING_LUFS). In-game volume follows
@@ -621,7 +621,7 @@ SPECTRA = {"drone.engine", "loiter.engine", "loiter.dive", "missile.engine", "mi
            "loiter.launch", "booster.separate", "sam.engine", "sam.launch"}
 SPECTRA_GOT = {}
 # World one-shots and loops with volume from the source law (client/sound/Sources: spec sound power, ISO 9613 path,
-# client/sound/Loudness), rather than manual range: Spectra.java stores their spectrum and file loudness
+# scene/sound/Loudness), rather than manual range: Spectra.java stores their spectrum and file loudness
 # (maximum momentary, LUFS), used by the client to normalize to ENGINE_LUFS, the shared reference for all source sounds.
 # No file rebuild needed: --measure measures built files.
 SOURCES_AT = {"siren", "nuke.alarm", "nuke.launch", "grid.fail", "grid.spark", "grid.hum", "grid.power_down",
@@ -1021,7 +1021,7 @@ def blasts():
     variants("debris.fall", "subtitles.incoming.debris", "debris_fall", deb)
 
 
-# Client crater-fire roar sums fire powers into four loops around the ear (client/sound/Quarters), but
+# Client crater-fire roar sums fire powers into four loops around the ear (scene/sound/Quarters), but
 # powers add only for incoherent sounds. One recording in two loops started on the same tick adds by
 # amplitude: a fire between them is 2 dB louder than the power sum (review R8, OpenAL loopback). Offsets of one recording fail:
 # game loop starts are arbitrary, and when their difference matches variant offsets, the sound is identical again. Hence four loops
@@ -1071,7 +1071,7 @@ def crackle(x):
 
 
 def fire():
-    """Crater-fire roar: four loops, one per quarter around the ear (client/sound/Quarters), non-overlapping segments
+    """Crater-fire roar: four loops, one per quarter around the ear (scene/sound/Quarters), non-overlapping segments
     of recording 483323 at native speed, each looped (tail crossfaded into start). Spectrum: 483304 (FIRE_EQ_LO…HI);
     correction smoothed over 1/12 octave, linear and circular, preserving crackling and the loop seam. Four passes:
     octave differences reach 14 dB, one pass cannot align octave edges. All four loops share one loudness (equal powers
@@ -1128,15 +1128,15 @@ def fire():
     variants("blast.fire", "subtitles.incoming.fire", "blast_fire", out, level=0.2)
 
 
-# Explosion-rumble loops (client/sound/Rumble) are at ceiling, like motor loops: client mix sets rumble loudness
-# (BlastSounds.RUMBLE_LUFS); file sets only timbre; one variant per ear quarter, with incoherent quarter noise.
+# Explosion-rumble loops (scene/sound/Rumble) are at ceiling, like motor loops: client mix sets rumble loudness
+# (Ear.RUMBLE_LUFS); file sets only timbre; one variant per ear quarter, with incoherent quarter noise.
 RUMBLE_LUFS = MOTOR_LUFS
 RUMBLE_VARIANTS = 4
 RUMBLE_SECONDS = 8.0
 
 
 def rumble():
-    """Explosion rumble without engine voices (client/sound/Rumble): a hundred-strike raid sounds as a sum in four loops
+    """Explosion rumble without engine voices (scene/sound/Rumble): a hundred-strike raid sounds as a sum in four loops
     around the ear rather than a hundred one-shots. Timbre: far-perspective tails (roll through a kilometer of air),
     no attacks; noise with their mean spectrum (Welch) and random phases gives a steady seamless loop, like motor
     noise_loop. Client members set the envelope each tick, not the file. No recordings: build from built blast_far files (--alone rumble)."""

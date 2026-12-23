@@ -1,4 +1,4 @@
-package ua.zentix.incoming.sound;
+package ua.zentix.base.api.sound;
 
 /**
  * Air sound absorption — ISO 9613-1:1993, eqs. (3)–(5), without Minecraft (unit-tested). Recording conditions:

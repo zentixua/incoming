@@ -13,6 +13,7 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Consequences;
+import ua.zentix.base.api.Heat;
 import ua.zentix.base.api.WorldRules;
 import ua.zentix.destruction.api.Destruction;
 import ua.zentix.fire.Fires;
@@ -35,6 +36,11 @@ final class FireScene implements LabScene {
             @Override
             public void moved(ServerLevel level, BlockPos from, @Nullable BlockPos to, int piece, Cause cause) {
                 Fires.moved(level, from, to, piece, cause);
+            }
+
+            @Override
+            public void heat(ServerLevel level, Heat heat, Cause cause) {
+                Fires.heat(level, heat, cause);
             }
         });
     }

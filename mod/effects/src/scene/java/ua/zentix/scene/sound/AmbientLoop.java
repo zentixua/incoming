@@ -1,4 +1,4 @@
-package ua.zentix.incoming.client.sound;
+package ua.zentix.scene.sound;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
@@ -85,7 +85,7 @@ public class AmbientLoop extends AbstractTickableSoundInstance implements SoundF
     /**
      * Whether it plays: the engine may have refused it (no channels) or removed it (sound restart, category slider at 0).
      * Not {@code SoundManager.isActive}: based on the start record it still considers a channel removed by the slider
-     * ({@code SoundEngine.tickNonPaused}) to be playing (as with {@link SirenSound#playing}).
+     * ({@code SoundEngine.tickNonPaused}) to be playing.
      */
     public boolean playing() {
         return !isStopped() && Minecraft.getInstance().getSoundManager().soundEngine.instanceToChannel.containsKey(this);

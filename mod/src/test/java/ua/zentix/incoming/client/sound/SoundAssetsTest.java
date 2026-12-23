@@ -6,6 +6,11 @@ import com.google.gson.JsonParser;
 import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import net.minecraft.client.sounds.JOrbisAudioStream;
 import org.junit.jupiter.api.Test;
+import ua.zentix.scene.sound.Ear;
+import ua.zentix.scene.sound.Envelope;
+import ua.zentix.scene.sound.Loudness;
+import ua.zentix.scene.sound.Quarters;
+import ua.zentix.scene.sound.Rumble;
 import ua.zentix.incoming.client.nuclear.Deafness;
 import ua.zentix.incoming.nuclear.model.HearingModel;
 import ua.zentix.incoming.strike.WeaponSpec;
@@ -103,7 +108,7 @@ class SoundAssetsTest {
         }
         Quarters mid = new Quarters();
         mid.add(Math.PI / 4, Loudness.REF, 1, 1);
-        double ga = mid.volume(0, Loudness.Law.STRIKE, Loudness.ENGINE_LUFS), gb = mid.volume(1, Loudness.Law.STRIKE, Loudness.ENGINE_LUFS);
+        double ga = mid.volume(0, Loudness.Law.QUARTER, Loudness.ENGINE_LUFS), gb = mid.volume(1, Loudness.Law.QUARTER, Loudness.ENGINE_LUFS);
         for (int i = 0; i < loops.length; i++) {
             for (int j = i + 1; j < loops.length; j++) {
                 double[] cr = new double[size], ci = new double[size];
@@ -231,7 +236,7 @@ class SoundAssetsTest {
 
     /**
      * Files of motors and launches - the volume at which the client expects them ({@link Loudness#MOTOR_LUFS} for events
-     * {@code MOTOR} assembly, {@link Loudness#ROCKET_LAUNCH_LUFS} for launch rail exit of an MLRS projectile, {@link Loudness#ENGINE_LUFS} for
+     * {@code MOTOR} assembly, {@link EngineSound#ROCKET_LAUNCH_LUFS} for launch rail exit of an MLRS projectile, {@link Loudness#ENGINE_LUFS} for
      *  clap of a compartment and catapult): the file is quieter than the calculation - the volume rests on it earlier ceiling, and
      *  sounds the same louder (3.5.0: the impact of igniting the rocket and SAM is closer ~45 m to the launcher). The measure is the highest instantaneous
      *  volume EBU R128, at the hinges - in a circle, as in an assembly.
@@ -249,7 +254,7 @@ class SoundAssetsTest {
         Set<String> checked = new HashSet<>(motor);
         checked.addAll(oneShots);
         for (String ev : checked) {
-            double want = motor.contains(ev) ? ev.equals("rocket.launch") ? Loudness.ROCKET_LAUNCH_LUFS : Loudness.MOTOR_LUFS : Loudness.ENGINE_LUFS;
+            double want = motor.contains(ev) ? ev.equals("rocket.launch") ? EngineSound.ROCKET_LAUNCH_LUFS : Loudness.MOTOR_LUFS : Loudness.ENGINE_LUFS;
             for (JsonElement s : json.getAsJsonObject(ev).getAsJsonArray("sounds")) {
                 String name = s.isJsonObject() ? s.getAsJsonObject().get("name").getAsString() : s.getAsString();
                 String file = ASSETS + "sounds/" + name.substring("incoming:".length()) + ".ogg";
@@ -284,7 +289,7 @@ class SoundAssetsTest {
         for (JsonElement s : json.getAsJsonObject("blast.rumble").getAsJsonArray("sounds")) {
             String name = s.isJsonObject() ? s.getAsJsonObject().get("name").getAsString() : s.getAsString();
             String file = ASSETS + "sounds/" + name.substring("incoming:".length()) + ".ogg";
-            assertEquals(BlastSounds.RUMBLE_LUFS, momentaryMax(file, true), 0.5, file + ": volume, LUFS");
+            assertEquals(Ear.RUMBLE_LUFS, momentaryMax(file, true), 0.5, file + ": volume, LUFS");
         }
     }
 
