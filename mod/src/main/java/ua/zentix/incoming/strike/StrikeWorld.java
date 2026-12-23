@@ -55,6 +55,12 @@ public final class StrikeWorld {
     /** Orders started inside another order's request ({@link Orders#admit}): admitted at their due game time. */
     private final List<Deferred> deferred = new ArrayList<>();
 
+    /** Strikes whose charge the explosions library sets off, by the event id of their cause: what our own listeners ask of them. */
+    private final Map<UUID, Live> live = new HashMap<>();
+
+    /** @param show game time the strike's show ends ({@code StrikeShow}) */
+    public record Live(StrikeRules rules, java.util.function.LongSupplier show) {}
+
     private record Deferred(long due, Runnable admit) {}
 
     /** Order and round events waiting for delivery ({@link Orders#queue}). */
@@ -87,6 +93,10 @@ public final class StrikeWorld {
     /** Approach-strip areas and holding projectiles ({@link FlightTickets}). */
     Map<ChunkPos, Set<UUID>> approach() {
         return approach;
+    }
+
+    public Map<UUID, Live> live() {
+        return live;
     }
 
     /** Server-thread time used by impacts this tick (slow-tick log). */

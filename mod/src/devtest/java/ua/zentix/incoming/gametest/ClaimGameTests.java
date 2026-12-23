@@ -370,7 +370,7 @@ public final class ClaimGameTests {
 
         private static void onStart(ExplosionEvent.Start e) {
             Handler h = active;
-            if (h == null || !h.cancelStart || e.getExplosion() instanceof ClaimQuery || Warheads.chargeOf(e.getExplosion()) <= 0 && Warheads.rulesOf(e.getExplosion()) == null) return;
+            if (h == null || !h.cancelStart || e.getExplosion() instanceof ClaimQuery || Warheads.chargeOf(e.getExplosion()) <= 0 && Warheads.rulesOf((ServerLevel) e.getLevel(), e.getExplosion()) == null) return;
             e.setCanceled(true);
             h.cancelled++;
         }

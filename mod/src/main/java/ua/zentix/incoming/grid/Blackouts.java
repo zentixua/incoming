@@ -95,7 +95,7 @@ public final class Blackouts {
         // Incoming's claim question is no explosion (api.ClaimQuery)
         if (e.getExplosion() instanceof ClaimQuery) return;
         // a strike's explosion follows the rules its order was made under; any other explosion, the config now
-        StrikeRules rules = Warheads.rulesOf(e.getExplosion());
+        StrikeRules rules = Warheads.rulesOf(level, e.getExplosion());
         if (!(rules != null ? rules : StrikeRules.live()).grid()) return;
         if (e.getExplosion().getBlockInteraction() == Explosion.BlockInteraction.TRIGGER_BLOCK || e.getExplosion().radius() < MIN_BLAST) return;
         Vec3 at = e.getExplosion().center();
@@ -108,7 +108,7 @@ public final class Blackouts {
             if (Vec3.atCenterOf(n.pos()).distanceToSqr(at) <= reach * reach) hit.add(n);
         }
         // a strike's show holds the repairs it causes at real rate (Outage, RecoveryClock)
-        long until = Warheads.showOf(e.getExplosion());
+        long until = Warheads.showOf(level, e.getExplosion());
         hit.forEach(n -> knockOut(level, n, restoreAt(now(level)), -1, until == Long.MIN_VALUE ? Outage.NO_SHOW : until));
     }
 

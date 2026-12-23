@@ -1,6 +1,14 @@
 package ua.zentix.incoming.warhead;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.damagesource.DamageSource;
+import ua.zentix.base.api.Cause;
+import ua.zentix.base.api.OwnExplosions;
+import ua.zentix.base.api.WorldRules;
+import ua.zentix.blast.api.Detonation;
+import ua.zentix.destruction.api.Destruction;
+import ua.zentix.incoming.strike.StrikeRules;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -79,6 +87,9 @@ import java.util.function.ToIntFunction;
 public final class Warheads {
     /** Sound/blast front: 343 m/s = 17.15 blocks/tick. */
     public static final double FRONT_SPEED = BlastModel.SOUND_SPEED / 20;
+
+    /** Whose wiring a strike's consequences follow ({@code Consequences}). */
+    public static final net.minecraft.resources.ResourceLocation ORIGIN = Incoming.id("strike");
 
     private Warheads() {}
 
@@ -593,17 +604,26 @@ public final class Warheads {
 
     /** Physical mod blast charge, kg TNT; 0 vanilla/other ({@code ExplosionEvent} handlers). */
     public static double chargeOf(Explosion e) {
-        return StagedExplosion.chargeOf(e);
+        double kg = StagedExplosion.chargeOf(e);
+        return kg > 0 ? kg : OwnExplosions.kg(e);
     }
 
     /** Game time a mod strike explosion's show ends ({@link StrikeShow}); {@link Long#MIN_VALUE} for vanilla/other explosions. */
-    public static long showOf(Explosion e) {
-        return StagedExplosion.showOf(e);
+    public static long showOf(ServerLevel level, Explosion e) {
+        StrikeWorld.Live strike = strikeOf(level, e);
+        return strike != null ? strike.show().getAsLong() : StagedExplosion.showOf(e);
     }
 
     /** World rules a mod strike explosion runs under ({@link ua.zentix.incoming.strike.StrikeRules}); null for vanilla/other explosions. */
-    public static ua.zentix.incoming.strike.@Nullable StrikeRules rulesOf(Explosion e) {
-        return StagedExplosion.rulesOf(e);
+    public static ua.zentix.incoming.strike.@Nullable StrikeRules rulesOf(ServerLevel level, Explosion e) {
+        StrikeWorld.Live strike = strikeOf(level, e);
+        return strike != null ? strike.rules() : StagedExplosion.rulesOf(e);
+    }
+
+    /** The strike whose charge the explosions library sets off with {@code e}; null: none of ours. */
+    private static StrikeWorld.@Nullable Live strikeOf(ServerLevel level, Explosion e) {
+        Cause cause = OwnExplosions.cause(e);
+        return cause == null ? null : StrikeWorld.get(level).live().get(cause.event());
     }
 
     /**
@@ -648,8 +668,17 @@ public final class Warheads {
         private final UUID owner;
         private final GroundMaterial mat;
         private final BlastArea area;
-        /** Main explosion: other strike work waits for its removals. */
+        /** The charge at a craft, by our own staged explosion; empty: the charge goes by the libraries ({@link #tick}). */
         private final List<StagedExplosion> main;
+        private final Cause cause;
+        /** The face the warhead stands on or in; null: it hangs in the air. */
+        @Nullable
+        private final S2C.Blast.Support face;
+        private final List<BlockPos> holed;
+        private boolean asked;
+        /** What became of the charge; null: not known yet. */
+        private Detonation.@Nullable Answer answer;
+        private int waited, after;
 
         SurfaceBlast(ServerLevel level, WeaponType weapon, Vec3 pos, @Nullable Entity direct, @Nullable UUID ownerId, long seed,
                      ImpactWork.@Nullable Impact impact, List<BlockPos> holed, @Nullable Vec3 heading) {
@@ -693,10 +722,13 @@ public final class Warheads {
                                 true, support, show, StrikeClouds.around(level, pos)), StrikeClouds.surface(level, pos));
                 // Warhead bursts at impact face: breaches slab over void (SlabBreach); craft
                 // hull is not world obstacle.
-                main = spec.charge() > 0 ? List.of(charge(level, area, pos, spec.charge(),
-                        onCraft ? SlabBreach.Placement.NONE : SlabBreach.Placement.SURFACE, axis, direct, owner)) : List.of();
-                if (!main.isEmpty() && !onCraft) main.getFirst().hole(holed);
-                if (!onCraft && area.rules().collapse()) area.trackCollapse(level, main, pos);
+                main = onCraft && spec.charge() > 0 ? List.of(charge(level, area, pos, spec.charge(), SlabBreach.Placement.NONE, axis, direct, owner)) : List.of();
+                this.holed = holed;
+                this.face = support.orElse(null);
+                StrikeRules may = area.rules();
+                this.cause = new Cause(UUID.randomUUID(), ORIGIN, owner, direct == null ? null : direct.getType(),
+                        new WorldRules(may.blockDamage(), may.shatterGlass(), may.fire(), may.debrisStay(), may.collapse()));
+                StrikeWorld.get(level).live().put(cause.event(), new StrikeWorld.Live(may, area::show));
             } catch (RuntimeException e) {
                 // a failed setup releases its own holder; jobs it already queued keep theirs (the round's impact work ends with the last)
                 area.release(level);
@@ -716,22 +748,49 @@ public final class Warheads {
         /** Warhead axis, projectile impact heading. */
         private final Vec3 axis;
 
-        /** Main explosion occurred (claim handler did not cancel). */
+        /** The charge went off (a claim handler did not cancel it). */
         private boolean happened() {
-            return !main.isEmpty() && main.getFirst().happened();
+            return onCraft ? !main.isEmpty() && main.getFirst().happened() : answer == Detonation.Answer.WENT_OFF;
         }
 
         @Override
         public boolean tick(ServerLevel level) {
-            // Post-main work only if explosion happened: claim-canceled blast neither digs nor ignites.
-            if (main.isEmpty()) return false;
-            if (area.rules().blockDamage() && !onCraft) {
-                unit(level, area, main, ImpactCost.Kind.GROUND, "Crater", l -> happened() ? Craters.dig(l, area.claims(), pos, weapon.spec().charge(), mat, seed) : 0);
-                // what the blast left without support falls (the explosion's removals are known once it ends)
-                StrikeCollapse collapse = area.rules().collapse() ? StrikeCollapse.queue(level, area, main, pos) : null;
-                // pieces of the walls the blast broke land around them once what lost support has fallen
-                ThrownRubble.queue(level, area, main, collapse);
+            if (onCraft) {
+                if (!main.isEmpty()) aftermath(level);
+                return false;
             }
+            if (!(weapon.spec().charge() > 0)) return false;
+            if (!asked) {
+                if (!area.ready(level)) return ++waited < DEFERRED_GIVE_UP_TICKS;
+                asked = true;
+                Detonation what = detonation(level);
+                Incoming.LOG.info("DBG go {} face {}", what, face);
+                what.go(level, a -> { answer = a; Incoming.LOG.info("DBG {} {}", what.at(), a); });
+            }
+            // the law of a large charge is counted beside the tick
+            if (answer == null) return true;
+            if (!happened()) return false;
+            // the crater first: fuel runs into it, fragments and glass meet what the wave has left
+            if (++after == AFTER) aftermath(level);
+            // the ground is held until all that lost its support lies: the round's work ends and far terrain is told then
+            return after <= AFTER || after < FALLS_AT_MOST && Destruction.falls(level, BlockPos.containing(pos), Mth.ceil(FALLS_WITHIN));
+        }
+
+        /** The charge as the explosions library takes it: on the face it struck, after what the body punched through. */
+        private Detonation detonation(ServerLevel level) {
+            DamageSource by = ModDamageTypes.source(level, ModDamageTypes.STRIKE, direct, StrikeOwner.online(level, owner));
+            // the picture and the sound of a strike are our own ({@link S2C.Blast})
+            double kg = weapon.spec().charge();
+            if (face == null) return Detonation.of(pos, kg, cause).flying(axis, holed).by(direct, by).unseen();
+            Vec3 in = face.normal();
+            double deep = Math.max(0, face.lift());
+            // the struck point lies on the face, a hair outside it, and the charge so deep behind it
+            Vec3 at = deep > 0 ? pos.subtract(in.scale(deep + SKIN)) : pos;
+            return Detonation.of(at, kg, cause).flying(axis, holed).on(Direction.getNearest(in), deep).by(direct, by).unseen();
+        }
+
+        /** What follows the charge and is ours: fuel, wreck parts, fragments, glass far away. */
+        private void aftermath(ServerLevel level) {
             if (weapon.spec().fuelAtImpact() > 0 && !onCraft && area.rules().fire()) {
                 Craters.ignite(level, area, main, this::happened, pos, weapon.spec().fuelAtImpact());
                 // Crater fuel after crater: settles on bottom, burns as block fire while available.
@@ -750,14 +809,21 @@ public final class Warheads {
             if (fragments != null && !inPlots) FragmentStrike.queue(level, area, main, this::happened, fragments, pos, axis, seed, direct, owner,
                     area.rules().shatterGlass(), area.rules().blockDamage());
             if (area.rules().shatterGlass()) Shatter.queue(level, area, main, pos, Shatter.Wave.of(pos, weapon.spec().charge()));
-            return false;
         }
 
         @Override
         public void end(ServerLevel level) {
+            StrikeWorld.get(level).live().remove(cause.event());
             area.release(level);
         }
 
+        /** Ticks from the charge to its aftermath: its first blocks, the crater's, are gone in the next (est.). */
+        private static final int AFTER = 3;
+        /** Falls are waited for so long at most, ticks (est.), and so near, blocks. */
+        private static final int FALLS_AT_MOST = 1200;
+        private static final double FALLS_WITHIN = 32;
+        /** A point on a face lies so far outside it, blocks. */
+        private static final double SKIN = .05;
     }
 
     // ================================================================ bunker-buster bomb
