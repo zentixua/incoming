@@ -52,6 +52,8 @@ dependencies {
     ['lab', 'test'].each { add("${it}RuntimeOnly", "$companion:$sable_companion_version") }
     // to push a craft (Craft.Body): the companion has no call for it
     baseCompileOnly("dev.ryanhcode.sable:sable-common-${minecraft_version}:${sable_version}") { transitive = false }
+    // Distant Horizons: the depth of its terrain (scene/view/DhDepthApi), if it is there
+    sceneCompileOnly "maven.modrinth:distanthorizonsapi:${dh_api_version}"
     // a range, not an exact version: Sable carries the same companion with its own range, and FML picks one version
     // suitable for all — exactly [1.6.0] would not let in a game with Sable that brings 1.6.1
     jarJar(companion) {

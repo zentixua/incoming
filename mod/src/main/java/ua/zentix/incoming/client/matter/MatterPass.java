@@ -18,6 +18,7 @@ import ua.zentix.incoming.client.far.FarView;
 import ua.zentix.incoming.client.fx.layer.Empty3D;
 import ua.zentix.incoming.client.fx.layer.FxViews;
 import ua.zentix.incoming.client.nuclear.MushroomField;
+import ua.zentix.scene.view.SceneDepth;
 
 /** The matter engine's place in our effects layer: what the layer knows of the frame goes to it, and what lies in front goes back to the layer. */
 public final class MatterPass {

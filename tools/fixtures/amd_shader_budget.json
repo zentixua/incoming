@@ -38,7 +38,7 @@
    "memory_mb": 58,
    "scratch": 0
   },
-  "fx_depth": {
+  "scene_depth": {
    "code_vert": 476,
    "code_frag": 1748,
    "memory_mb": 65,
@@ -128,7 +128,7 @@
    "memory_mb": 127,
    "scratch": 0
   },
-  "fx_see": {
+  "scene_see": {
    "code_vert": 476,
    "code_frag": 504,
    "memory_mb": 58,

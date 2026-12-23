@@ -9,6 +9,7 @@ import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.client.fx.smoke.SmokeClock;
 import ua.zentix.incoming.client.fx.smoke.SmokeOptics;
 import ua.zentix.incoming.client.fx.smoke.ThinSmoke;
+import ua.zentix.scene.view.SceneDepth;
 
 /**
  * The effects layer's smoke ribbons and the veil around the eye, planned per frame: projectile trails ({@code FarFlightView}) and

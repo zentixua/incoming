@@ -10,6 +10,7 @@ import org.joml.Vector3f;
 import org.lwjgl.system.MemoryUtil;
 
 import java.util.Arrays;
+import ua.zentix.scene.view.SceneDepth;
 
 /**
  * Quads for the effects-layer frame: accumulated in reusable off-heap memory, then sorted far to near by their true

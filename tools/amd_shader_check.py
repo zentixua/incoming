@@ -43,6 +43,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SHADERS = ROOT / "mod/src/main/resources/assets/incoming/shaders"
+# the scene library's own programs: judged with ours, which read what they write
+SCENE = ROOT / "mod/effects/src/scene/resources/assets/zentix_effects/shaders"
 BUDGET = ROOT / "tools/fixtures/amd_shader_budget.json"
 RGA_URL = "https://github.com/GPUOpen-Tools/radeon_gpu_analyzer/releases/download/2.13/rga-linux-2.13.tgz"
 RGA_SHA256 = "76da94f739b46ad753c0fd2d887d65aca7f3a4853fbba5b253a2883b77545868"
@@ -182,7 +184,7 @@ class BuildError(Exception):
 
 
 def roots(tree, mc):
-    return {"incoming": tree, "minecraft": mc}
+    return {"incoming": tree, "zentix_effects": SCENE, "minecraft": mc}
 
 
 def expand(source, dirs, seen=None):
@@ -212,6 +214,8 @@ def expand(source, dirs, seen=None):
 def programs(tree):
     """(name, kind) of every program: core shaders by plain name, post programs as program/<name>."""
     found = [(p.stem, "core") for p in sorted((tree / "core").glob("*.json"))]
+    if tree == SHADERS:
+        found += [(p.stem, "core") for p in sorted((SCENE / "core").glob("*.json"))]
     found += [(f"program/{p.stem}", "program") for p in sorted((tree / "program").glob("*.json"))]
     return found
 
@@ -219,7 +223,8 @@ def programs(tree):
 def sources(tree, mc, name, kind):
     """(vertex, fragment) text of a program."""
     dirs = roots(tree, mc)
-    setup = json.loads((tree / kind / (name.split("/")[-1] + ".json")).read_text())
+    setup = tree / kind / (name.split("/")[-1] + ".json")
+    setup = json.loads((setup if setup.exists() else SCENE / kind / setup.name).read_text())
     texts = []
     for key, ext in (("vertex", ".vsh"), ("fragment", ".fsh")):
         space, _, file = setup[key].rpartition(":")

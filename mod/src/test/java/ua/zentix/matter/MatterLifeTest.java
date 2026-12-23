@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** How the detail renews itself ({@link MatterPicture#life}, {@link Turns}): sooner in a violent flow, and never all at once. */
 class MatterLifeTest {
-    /** A cloud that only rises keeps its face; what deforms fast is renewed before it is hair. Nothing leaps between: a fire at some limit would flicker. */
+    /** The pair that stands in for torn lumps: what deforms fast is renewed before it is hair. Nothing leaps between: a fire at some limit would flicker. */
     @Test
     void aFlowThatDeformsShortensTheLife() {
         assertEquals(3.2, MatterPicture.life(0, 0)); assertEquals(3.2, MatterPicture.life(8, 0));      // mist alone

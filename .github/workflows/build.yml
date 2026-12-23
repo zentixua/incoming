@@ -102,7 +102,7 @@ jobs:
                 tools/check_libraries.py) mod=true ;;
                 tools/release_checks.py|tools/prepare_publish.py|tools/test_release_checks.py|tools/ci_reuse.py|tools/test_ci_reuse.py) mod=true; rig=true ;;
                 # Shaders also go through AMD's compiler (tools/amd_shader_check.py).
-                mod/src/main/resources/assets/incoming/shaders/*) mod=true; amd=true ;;
+                mod/src/main/resources/assets/incoming/shaders/*|mod/effects/src/scene/resources/assets/zentix_effects/shaders/*) mod=true; amd=true ;;
                 tools/amd_shader_check.py|tools/test_amd_shader_check.py|tools/fixtures/amd_shader_budget.json|tools/heat_shimmer_gl.py|tools/shader_samplers_gl.py|tools/see_through_gl.py|tools/mushroom_stem_floor_gl.py|tools/ribbon_noise_gl.py|tools/fixtures/ribbon_noise.tsv|tools/matter_front_gl.py|tools/pall_resolve_gl.py) amd=true ;;
                 mod/*|tools/fetch_runtime_mods.py|tools/paths.py|tools/clean_install.py|tools/portablemc_run.py) mod=true ;;
                 # The sandbox's own start (job Песочница) also follows its scripts (sandbox.sh sources the other two).
@@ -395,6 +395,15 @@ jobs:
       - name: Matter kept while the eye moves
         timeout-minutes: 6
         run: tools/matter_lab/run.sh rooms "$RUNNER_TEMP/far" only=far guess=0
+
+      - uses: astral-sh/setup-uv@v6
+      # A strike by a house at 30 frames a second, two to three minutes: the smoke changes evenly from frame to frame. Its pattern renewed all at once, or a
+      # solution shown all at once, was a jerk several times a second (docs/design/matter/picture.md).
+      - name: Smoke changes evenly
+        timeout-minutes: 8
+        run: |
+          tools/matter_lab/run.sh fire "$RUNNER_TEMP/smoke" scene=house weapon=shahed view=near from=1.5 seconds=1.2
+          uv run tools/matter_lab/jumps.py hold=.115 "$RUNNER_TEMP/smoke"
 
       - name: Sandbox logs
         if: failure()

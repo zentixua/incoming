@@ -332,7 +332,7 @@ final class LabScenes {
         if (set.containsKey("crop")) c[6] = f(set, "crop", 60);
         e.eye(c[0], c[1], c[2]);
         LabStrikes strikes = new LabStrikes(set, lab.world, h.scene().equals("house")); strikes.begin(e);
-        java.awt.image.BufferedImage truth = null, last = null; double from = 0; boolean step = false;
+        java.awt.image.BufferedImage truth = null, last = null; double from = e.time(); boolean step = false; Clock clock = live ? new Clock(lab, dt -> strikes.now(e, e.end() == 0 ? e.time() : e.end(), dt)) : null;
         if (!live) { lab.frames = 64; e.picture.keep = 64; int sparse = (int) f(set, "sparse", e.picture.sparse); e.picture.sparse = 1; truth = lab.shoot(c[0], c[1], c[2], c[3], c[4], c[5], c[6]); e.picture.keep = 24; e.picture.sparse = sparse; javax.imageio.ImageIO.write(truth, "png", new File(out, "truth.png")); }
         for (int n = 0; n < frames; n++) {
             float left = (frames - 1 - n) / 60f; float[] k = c.clone();
@@ -340,9 +340,7 @@ final class LabScenes {
             if (move.equals("pan")) { double a = Math.toRadians(f(set, "degrees", 120)) * left, dx = c[3] - c[0], dz = c[5] - c[2]; k[3] = (float) (c[0] + dx * Math.cos(a) - dz * Math.sin(a)); k[5] = (float) (c[2] + dx * Math.sin(a) + dz * Math.cos(a)); }
             if (move.equals("walk")) { k[0] -= 6 * left; k[3] -= 6 * left; }
             if (live) {
-                // as Matter.advance does: a step is begun when its time is over, and its works are shared by the frames until the next
-                float seen = e.time(); if (n % pace == 0) e.begin(pace / 60f, strikes.now(e, e.end() == 0 ? e.time() : e.end(), pace / 60f));
-                e.work(whole ? 1 : (n % pace + 1.) / pace); if (n == 0) from = e.end(); e.picture.since((float) (from + n / 60. - e.time())); lab.relight = e.time() != seen; step = lab.relight;
+                step = clock.frame(from + n / 60., 1 / 60f, pace / 60f);
             }
             var i = lab.frame(k, was, n, live ? 1 / 60f : 0, true); was = k; javax.imageio.ImageIO.write(i, "png", new File(out, String.format("f%03d.png", n)));
             if (truth != null) System.out.printf("%d %.2f%n", n, apart(i, truth)); else if (last != null) System.out.printf("%d%s %.2f from the frame before%n", n, step ? " (step)" : "", apart(i, last));
@@ -352,43 +350,23 @@ final class LabScenes {
         if (live && f(set, "truth", 0) > 0) { lab.relight = false; lab.frames = (int) f(set, "truth", 0); e.picture.keep = 64; e.picture.sparse = 1; javax.imageio.ImageIO.write(lab.shoot(c[0], c[1], c[2], c[3], c[4], c[5], c[6]), "png", new File(out, "truth.png")); }
     }
 
-    /**
-     * The same moment by the solution before, gone on with its velocity, and by the one after: what the picture leaps by when a solution comes, beside what it moves in a 60th of
-     * a second; in levels of 255 over the whole picture. {@code weapon=} a strike, else a burning pool; {@code x=.5} the solution's age when it is first shown, in steps; {@code save=1} both pictures of each step.
-     */
-    static void seam(File out, Map<String, String> set) throws Exception {
-        String sc = set.getOrDefault("scene", "turf"); boolean strike = set.containsKey("weapon"); MatterLab lab = new MatterLab(strike ? world(sc) : new LabWorld(-64, -64, 128, 128, -8, 24), (int) f(set, "slots", 384), out);
-        lab.width = (int) f(set, "width", 480); lab.height = lab.width * 9 / 16; MatterEngine e = lab.engine; e.picture.sparse = 1; e.picture.keep = 1; int rays = (int) f(set, "rays", 8);
-        float step = f(set, "step", .05f), x = f(set, "x", .5f); double from = f(set, "from", 3), all = from + f(set, "seconds", 1);
-        MatterSource source = LabExamples.oil(all + 1, 7); LabStrikes strikes = strike ? new LabStrikes(set, lab.world, sc.equals("house")) : null; if (strike) strikes.begin(e);
-        e.law.windX = 3; e.law.windZ = 1; float[] c = strike ? camera(sc, set.getOrDefault("view", "mid"), 0) : new float[]{0, 1.6f, -25, 1.5f, 5, 0, 40}; e.eye(c[0], c[1], c[2]);
-        String[] names = {"all", "no detail"}; double[][] sum = new double[2][4]; int n = 0; float[][] was = new float[2][], near = new float[2][];
-        while (e.end() < all) {
-            List<Release> now = strike ? strikes.now(e, e.end() == 0 ? e.time() : e.end(), step) : new ArrayList<>();
-            if (!strike) for (Emitter m : source.emitters()) { Release r = Release.of(m, 0, 0, 0, e.end(), e.end() + step); if (r != null) now.add(r); }
-            boolean look = e.end() >= from; if (look) for (int v = 0; v < 2; v++) { near[v] = seen(lab, c, v, (1 + x) * step - 1 / 60f, rays); was[v] = seen(lab, c, v, f(set, "b", 1 + x) * step, rays); }
-            e.begin(step, now); if (f(set, "game", 1) > 0) { float t = e.time(); for (int k = 1; k <= 200 && e.time() == t; k++) e.work(k / 200.); } else e.work(1);
-            e.picture.shine(lab.light.to()[0], lab.light.to()[1], lab.light.to()[2], List.of()); if (!look) continue;
-            for (int v = 0; v < 2; v++) {
-                float[] is = seen(lab, c, v, f(set, "a", x) * step, rays); double jump = 0, move = 0, whole = 0; int k = 0;
-                for (int i = 0; i < is.length; i++) { double a = Math.abs(is[i] - was[v][i]); jump += a; whole += is[i] - was[v][i]; move += Math.abs(was[v][i] - near[v][i]); if (a > 8) k++; }
-                sum[v][0] += jump / is.length; sum[v][1] += move / is.length; sum[v][2] += whole / is.length; sum[v][3] += 100. * k / is.length;
-                if (v == 0 && set.containsKey("save")) { save(lab, was[v], new File(out, String.format("s%03da.png", n))); save(lab, is, new File(out, String.format("s%03db.png", n))); }
-                System.out.printf(Locale.ROOT, "%.2f %-10s leap %.3f, all one way %.3f, move %.3f, over 8: %.2f %%%n", e.time(), names[v], jump / is.length, whole / is.length, move / is.length, 100. * k / is.length);
-            }
-            n++;
+    /** Moves a lab's matter to each frame's moment as {@code Matter.advance} and {@code MatterDraw.draw} do. */
+    static final class Clock {
+        private final MatterLab lab; private final java.util.function.Function<Float, List<Release>> gives; private double begun;
+        Clock(MatterLab lab, java.util.function.Function<Float, List<Release>> gives) { this.lab = lab; this.gives = gives; if (Double.isNaN(lab.engine.picture.to())) { if (lab.engine.time() == 0) lab.engine.picture.rest(0); else shine(); } }
+
+        private void shine() { float[] s = lab.light.to(); lab.engine.picture.shine(s[0], s[1], s[2], List.of()); }
+
+        /** A step nobody sees, but the picture has it. */
+        void unseen(float step) { MatterEngine e = lab.engine; e.step(step, gives.apply(step)); shine(); begun = e.end(); e.picture.at(e.end()); }
+
+        /** To {@code t}, engine time, in a frame of {@code frame} s with steps of {@code step}; true: another solution came. */
+        boolean frame(double t, float frame, float step) {
+            MatterEngine e = lab.engine; MatterPicture p = e.picture; boolean single = frame < step; lab.relight = false;
+            if (Pairs.free(single, e.busy(), e.time() != p.to() && e.bricksInUse() > 0)) while (Pairs.begins(t, e.end(), single)) { begun = t; List<Release> now = gives.apply(step); e.begin(step, now); if (single) break; }
+            e.work(single ? Pairs.worked(t, frame, begun, e.end() - step) : 1);
+            boolean due = !e.busy() && Pairs.due(t, p.to(), e.time()); if (due) shine(); p.at(Math.min(t, p.to() + 2 * step)); return due;
         }
-        for (int v = 0; v < 2; v++) System.out.printf(Locale.ROOT, "MEAN %-10s leap %.3f, all one way %.3f, move %.3f, over 8: %.2f %%%n", names[v], sum[v][0] / n, sum[v][2] / n, sum[v][1] / n, sum[v][3] / n);
-    }
-
-    private static void save(MatterLab lab, float[] g, File to) throws Exception {
-        var i = new java.awt.image.BufferedImage(lab.width, lab.height, java.awt.image.BufferedImage.TYPE_BYTE_GRAY); for (int k = 0; k < g.length; k++) i.getRaster().setSample(k % lab.width, k / lab.width, 0, Math.round(g[k])); javax.imageio.ImageIO.write(i, "png", to);
-    }
-
-    private static float[] seen(MatterLab lab, float[] c, int v, float since, int rays) {
-        MatterPicture p = lab.engine.picture; p.detail = 1 - v; p.since(since); float[] g = new float[lab.width * lab.height]; lab.relight = false;
-        for (int k = 0; k < rays; k++) { lab.screen().forget(); var i = lab.frame(c, c, 1 + k, 0, true); for (int y = 0; y < lab.height; y++) for (int x = 0; x < lab.width; x++) g[x + y * lab.width] += (i.getRGB(x, y) >> 8 & 255) / (float) rays; }
-        p.detail = 1; return g;
     }
 
     /**
@@ -400,22 +378,73 @@ final class LabScenes {
         boolean camp = set.getOrDefault("fire", "oil").equals("campfire"), strike = set.containsKey("weapon"); LabState.Head h = set.containsKey("state") ? LabState.head(new File(set.get("state"))) : null;
         MatterLab lab = new MatterLab(h != null ? world(h.scene()) : strike ? world(set.getOrDefault("scene", "turf")) : new LabWorld(-64, -64, 128, 128, -8, 24), h != null ? h.slots() : (int) f(set, "slots", strike ? 384 : 256), out);
         lab.width = (int) f(set, "width", 480); lab.height = lab.width * 9 / 16; MatterEngine e = lab.engine; if (h != null) LabState.load(e, new File(set.get("state"))); e.picture.sparse = (int) f(set, "sparse", e.picture.sparse);
-        double from = h != null ? e.time() : f(set, "from", 3), all = from + f(set, "seconds", 6); int pace = 2, n = 0; float step = pace / 30f;
+        double from = h != null ? e.time() : f(set, "from", 3), all = from + f(set, "seconds", 6); int n = 0; String[] steps = set.getOrDefault("step", ".0667").split(","); float step = Float.parseFloat(steps[0]);
         MatterSource source = camp ? LabExamples.campfire(all + 1, 3) : LabExamples.oil(all + 1, 7); LabStrikes strikes = strike ? new LabStrikes(set, lab.world, set.getOrDefault("scene", "turf").equals("house")) : null; if (strike) strikes.begin(e);
         e.law.windX = camp ? 1.2f : 3; e.law.windZ = camp ? .3f : 1;
         float[] c = strike ? camera(set.getOrDefault("scene", "turf"), set.getOrDefault("view", "mid"), 0) : camp ? new float[]{3, 1.7f, -13, 2, 5, 0, 65} : new float[]{0, 1.6f, -25, 1.5f, 5, 0, 40}, was = null; e.eye(c[0], c[1], c[2]);
+        int fps = (int) f(set, "fps", 30); Clock clock = new Clock(lab, dt -> { List<Release> now = strike ? strikes.now(e, e.end() == 0 ? e.time() : e.end(), dt) : new ArrayList<>();
+            if (!strike) for (Emitter m : source.emitters()) { Release r = Release.of(m, 0, 0, 0, e.end(), e.end() + dt); if (r != null) now.add(r); } return now; });
+        while (e.end() < from) clock.unseen(step);
+        // a pool's smoke needs some seconds to the left edge: until then nothing touches the ground and the sky there, so nothing may change
+        boolean bare = set.getOrDefault("fire", "oil").equals("oil") && !strike && h == null; java.awt.image.BufferedImage first = null;
+        int begun = 0; for (from = e.time(); from + n / (double) fps < all; n++) {
+            double end = e.end(); boolean came = clock.frame(from + n / (double) fps, 1f / fps, step); if (e.end() != end) step = Float.parseFloat(steps[++begun % steps.length]); if (came) System.out.println("frame " + n + " bricks " + java.util.Arrays.toString(e.bricksByLevel()));
+            var i = lab.frame(c, was, n, 1f / fps, true); was = c;
+            if (bare && first == null) first = i; else if (bare && e.time() < 3) for (int y = 0; y < lab.height; y++) for (int x = 0; x < lab.width / 16; x++) if (i.getRGB(x, y) != first.getRGB(x, y)) throw new IllegalStateException("frame " + n + ": untouched ground or sky changes at " + x + ", " + y);
+            javax.imageio.ImageIO.write(i, "png", new File(out, String.format("f%03d.png", n)));
+        }
+        System.out.printf("%d frames; fastest %.1f m/s, a life %.2f s%n", n, e.topSpeed, MatterPicture.life(e.topSpeed, e.height));
+    }
+
+    /**
+     * The same moment as the end of one pair of solutions and as the beginning of the next: what the picture leaps by when a solution comes, what of it the bricks do that come and
+     * go with it, and what it moves in a 60th of a second; in levels of 255 over the whole picture. {@code weapon=} a strike, else a burning pool; {@code save=1} both pictures of each step.
+     */
+    static void seam(File out, Map<String, String> set) throws Exception {
+        LabState.Head h = set.containsKey("state") ? LabState.head(new File(set.get("state"))) : null; String sc = h != null ? h.scene() : set.getOrDefault("scene", "turf"); boolean strike = h != null || set.containsKey("weapon"); MatterLab lab = new MatterLab(strike ? world(sc) : new LabWorld(-64, -64, 128, 128, -8, 24), h != null ? h.slots() : (int) f(set, "slots", 384), out);
+        lab.width = (int) f(set, "width", 480); lab.height = lab.width * 9 / 16; MatterEngine e = lab.engine; e.picture.sparse = 1; e.picture.keep = 1; int rays = (int) f(set, "rays", 8);
+        float step = f(set, "step", .05f); if (h != null) LabState.load(e, new File(set.get("state"))); double from = h != null ? e.time() + step : f(set, "from", 3), all = from + f(set, "seconds", 1);
+        MatterSource source = LabExamples.oil(all + 1, 7); LabStrikes strikes = strike ? new LabStrikes(set, lab.world, sc.equals("house")) : null; if (strike) strikes.begin(e); if (h == null) e.picture.rest(e.time());
+        e.law.windX = 3; e.law.windZ = 1; float[] c = strike ? camera(sc, set.getOrDefault("view", "mid"), 0) : new float[]{0, 1.6f, -25, 1.5f, 5, 0, 40}; e.eye(c[0], c[1], c[2]);
+        String[] names = {"all", "no detail"}; double[][] sum = new double[2][5]; int n = 0; float[][] was = new float[2][], near = new float[2][], bricks = new float[2][];
         while (e.end() < all) {
             List<Release> now = strike ? strikes.now(e, e.end() == 0 ? e.time() : e.end(), step) : new ArrayList<>();
             if (!strike) for (Emitter m : source.emitters()) { Release r = Release.of(m, 0, 0, 0, e.end(), e.end() + step); if (r != null) now.add(r); }
-            if (e.end() < from) { e.step(step, now); continue; }
-            double end = e.end(); float seen = e.time(); e.begin(step, now);
-            for (int k = 0; k < pace; k++, n++) {
-                e.work((k + 1.) / pace); e.picture.since((float) (end + step + k / 30. - e.time()));       // as the game: a step begins when its time is over
-                lab.relight = e.time() != seen; seen = e.time(); if (lab.relight) System.out.println("frame " + n + " bricks " + java.util.Arrays.toString(e.bricksByLevel()));
-                var i = lab.frame(c, was, n, 1 / 30f, true); was = c; javax.imageio.ImageIO.write(i, "png", new File(out, String.format("f%03d.png", n)));
+            boolean look = e.end() >= from; if (look) for (int v = 0; v < 2; v++) { near[v] = seen(lab, c, v, -1 / 60f, rays); was[v] = seen(lab, c, v, 0, rays); }
+            if (look && set.containsKey("even")) even(lab, c, step, rays, e.time());
+            e.begin(step, now); e.work(1); if (look) for (int v = 0; v < 2; v++) bricks[v] = seen(lab, c, v, 0, rays);
+            e.picture.shine(lab.light.to()[0], lab.light.to()[1], lab.light.to()[2], List.of()); if (!look) continue;
+            for (int v = 0; v < 2; v++) {
+                float[] is = seen(lab, c, v, -step, rays); double jump = 0, move = 0, whole = 0, table = 0; int k = 0;
+                for (int i = 0; i < is.length; i++) { double a = Math.abs(is[i] - was[v][i]); jump += a; whole += is[i] - was[v][i]; move += Math.abs(was[v][i] - near[v][i]); table += Math.abs(bricks[v][i] - was[v][i]); if (a > 8) k++; }
+                sum[v][0] += jump / is.length; sum[v][1] += move / is.length; sum[v][2] += whole / is.length; sum[v][3] += 100. * k / is.length; sum[v][4] += table / is.length;
+                if (v == 0 && set.containsKey("save")) { save(lab, was[v], new File(out, String.format("s%03da.png", n))); save(lab, is, new File(out, String.format("s%03db.png", n))); }
+                System.out.printf(Locale.ROOT, "%.2f %-10s leap %.3f (bricks %.3f), all one way %.3f, move %.3f, over 8: %.2f %%, %d bricks%n", e.time(), names[v], jump / is.length, table / is.length, whole / is.length, move / is.length, 100. * k / is.length, e.bricksInUse());
             }
+            n++;
         }
-        System.out.printf("%d frames; fastest %.1f m/s, a life %.2f s%n", n, e.topSpeed, MatterPicture.life(e.topSpeed, e.height));
+        for (int v = 0; v < 2; v++) System.out.printf(Locale.ROOT, "MEAN %-10s leap %.3f (bricks %.3f), all one way %.3f, move %.3f, over 8: %.2f %%%n", names[v], sum[v][0] / n, sum[v][4] / n, sum[v][2] / n, sum[v][1] / n, sum[v][3] / n);
+    }
+
+    /** The way of the picture through a pair in 60ths of a second, without a past: how much each part of it changes, and how sharp it is there. */
+    private static void even(MatterLab lab, float[] c, float step, int rays, float at) {
+        int n = Math.round(step * 60); float[] last = null; StringBuilder s = new StringBuilder();
+        for (int k = 0; k <= n; k++) {
+            float[] g = seen(lab, c, 0, -step + k / 60f, rays); double d = 0, sharp = 0, fine = 0; int w = lab.width;
+            for (int i = 0; i < g.length; i++) { if (last != null) d += Math.abs(g[i] - last[i]); if (i % w < w - 4 && i / w < lab.height - 4) { fine += Math.abs(g[i] - g[i + 1]) + Math.abs(g[i] - g[i + w]); sharp += Math.abs(g[i] - g[i + 4]) + Math.abs(g[i] - g[i + 4 * w]); } }
+            s.append(String.format(Locale.ROOT, "  %d/%d: change %.3f, steps over 1 and 4 px %.3f %.3f", k, n, d / g.length, fine / g.length, sharp / g.length)); last = g;
+        }
+        System.out.printf(Locale.ROOT, "%.2f even%s%n", at, s);
+    }
+
+    private static void save(MatterLab lab, float[] g, File to) throws Exception {
+        var i = new java.awt.image.BufferedImage(lab.width, lab.height, java.awt.image.BufferedImage.TYPE_BYTE_GRAY); for (int k = 0; k < g.length; k++) i.getRaster().setSample(k % lab.width, k / lab.width, 0, Math.round(g[k])); javax.imageio.ImageIO.write(i, "png", to);
+    }
+
+    private static float[] seen(MatterLab lab, float[] c, int v, float since, int rays) {
+        MatterPicture p = lab.engine.picture; p.detail = 1 - v; p.since(since); float[] g = new float[lab.width * lab.height]; lab.relight = false;
+        for (int k = 0; k < rays; k++) { lab.screen().forget(); var i = lab.frame(c, c, 1 + k, 0, true); for (int y = 0; y < lab.height; y++) for (int x = 0; x < lab.width; x++) g[x + y * lab.width] += (i.getRGB(x, y) >> 8 & 255) / (float) rays; }
+        p.detail = 1; return g;
     }
 
     /** Mean difference of two pictures, levels of 255. */
@@ -435,11 +464,12 @@ final class LabScenes {
             MatterPicture p = lab.engine.picture; lab.width = (int) f(set, "width", 640); lab.height = lab.width * 9 / 16; p.keep = 8; int w = lab.width, ht = lab.height;
             for (String v : set.getOrDefault("view", "mid,near").split(",")) {
                 float[] c = camera(h.scene(), v, 0); String line = new File(st).getName() + " " + v;
-                if (set.containsKey("count")) {
-                    int[] n = p.counted(); lab.flat = 0; lab.screen().forget(); lab.frame(c, null, 0, 0, false); n = p.counted();
-                    System.out.printf("%s: bricks %d, light %.0f reads a node (%.1f a cell), march %.1f a pixel of %d, %.0f in matter (%.0f %% of pixels), samples %.1f (taken back %.1f, bare %.1f, in clear air %.1f), eighths %.1f%n", line, lab.engine.bricksInUse(), n[1] / (double) n[0], n[1] / (double) n[0] * 1000 / 4096, n[3] / (double) n[2], n[2], n[5] / (double) Math.max(n[4], 1), 100. * n[4] / n[2], n[6] / (double) n[2], n[8] / (double) n[2], n[9] / (double) n[2], n[10] / (double) n[2], n[7] / (double) n[2]);
-                    continue;
+                if (set.containsKey("count")) for (int half = 0; half < 2; half++) {        // where the earlier solution's time is, and in the middle of the two
+                    if (v.equals(set.getOrDefault("view", "mid,near").split(",")[0]) && half == 0) { Clock k = new Clock(lab, dt -> List.of()); k.unseen(.05f); k.unseen(.05f); }
+                    p.at(p.to() - (2 - half) * .025); int[] n = p.counted(); lab.flat = 0; lab.screen().forget(); lab.frame(c, null, 0, 0, false); n = p.counted();
+                    System.out.printf("%s, %s: bricks %d, light %.0f reads a node (%.1f a cell), march %.1f a pixel of %d, %.0f in matter (%.0f %% of pixels), samples %.1f (taken back %.1f, bare %.1f, in clear air %.1f), eighths %.1f%n", line, half == 0 ? "one" : "between two", lab.engine.bricksInUse(), n[1] / (double) n[0], n[1] / (double) n[0] * 1000 / 4096, n[3] / (double) n[2], n[2], n[5] / (double) Math.max(n[4], 1), 100. * n[4] / n[2], n[6] / (double) n[2], n[8] / (double) n[2], n[9] / (double) n[2], n[10] / (double) n[2], n[7] / (double) n[2]);
                 }
+                if (set.containsKey("count")) continue;
                 float[][] t = new float[2][];
                 for (int k = 0; k < 2; k++) { p.detail = 1 - k; lab.flat = 1000; lab.screen().forget(); for (int n = 0; n < 8; n++) lab.frame(c, n == 0 ? null : c, n, 0, false); t[k] = pixels(lab.screen().picture, w, ht); }
                 double a = 0, b = 0; for (int i = 3; i < t[0].length; i += 4) { a += 1 - t[0][i]; b += 1 - t[1][i]; }
