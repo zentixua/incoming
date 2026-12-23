@@ -1,5 +1,7 @@
 package ua.zentix.destruction.law;
 
+import ua.zentix.base.api.Material;
+
 /**
  * What a block is made of, one shared object per material: the laws compare and read, never allocate. A block of a building
  * stands for a real element (a brick wall, a floor slab), so its {@link #thickness} is that element's, not one metre.
@@ -51,6 +53,21 @@ public record Stuff(String name, Form form, double density, double thickness, do
 
     public static final Stuff AIR = new Stuff("air", Form.VOID, 0, 0, 0, 0, 0, 0, Cut.EARTH, false, 0, Hold.NONE);
     public static final Stuff UNKNOWN = new Stuff("unknown", Form.FIRM, 0, 1, 0, 0, 0, 1, Cut.REINFORCED, false, 0, Hold.NONE);
+
+    /** A block of a shared material that fills {@code share} of its cell. */
+    public static Stuff of(Material m, double share) {
+        Material.Hold h = m.hold();
+        boolean crown = m == Material.LEAVES;
+        Hold hold = crown ? CROWN : new Hold(h.weight() * share, h.shear() * share, h.pull() * share, h.crush() * share, h.stiffUp() * share, h.stiffSide() * share);
+        return new Stuff(m.name(), crown ? Form.CROWN : Form.valueOf(m.form().name()), m.density() * share, m.thickness(), m.bend(), m.turn(), m.opens(), m.cover(), Cut.valueOf(m.breach().name()), m.natural(), m.rubble(), hold);
+    }
+
+    /** The same thing with something inside: it does not lie in a pile, its contents and itself fall out as items. */
+    public Stuff spills() {
+        return new Stuff(name, form, density, thickness, bend, turn, opens, cover, cut, false, 0, hold);
+    }
+
+    private static final Hold CROWN = new Hold(.05, .02, .02, .1, .1, .1);
 
     /** Part of a building or of the ground: it holds others and stops a wave. */
     public boolean solid() {

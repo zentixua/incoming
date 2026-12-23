@@ -21,6 +21,7 @@ import ua.zentix.incoming.client.fx.FireSmoke;
 import ua.zentix.incoming.client.fx.layer.OpenAir;
 import ua.zentix.incoming.client.nuclear.NukePall;
 import ua.zentix.incoming.compat.FlashbackReplay;
+import ua.zentix.scene.Scene;
 
 /** What we tell the matter engine: our clock of the air, wind, light and settings, and our ground. */
 final class OurSurroundings extends OurLand implements Surroundings {
@@ -56,7 +57,7 @@ final class OurSurroundings extends OurLand implements Surroundings {
         return out;
     }
 
-    @Override public void lights(Lamps to) { FireSmoke.flames(to::at); }
+    @Override public void lights(Lamps to) { FireSmoke.flames(to::at); Scene.lights(to); }
 
     @Override
     public MatterSettings settings() {

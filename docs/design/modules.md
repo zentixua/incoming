@@ -31,27 +31,31 @@ Mods: Incoming (all; only its strikes; nuke, blackout, weapons); Explosions mod 
 May import: base -> Minecraft, NeoForge; scene -> base, matter; destruction, fire -> base (client halves: scene); blast -> base, destruction (client half: scene);
 Incoming and world mods -> all. Nothing else; the class path of each subproject holds it. No weapon, nuke or `incoming` word in a library.
 
-## Shared types (in base, written first)
-- `Cause`: who (player, entity, block or none), an id of the event, its origin (which mod), and `WorldRules`: what the world allows, taken when the event is ordered. Saved with every running fire, fall and pool.
-- `Blocks` (a window): block states of a box, readable off the server thread; from the live world or from a snapshot. **All laws take this, never `ServerLevel`.** Answers whether a place
-  has changed since the shot was taken.
-- `BlockFacts`: strength class, mass, thickness, span, side stiffness, limits for tension and shear, fuel class, alive or dry, soil, natural ground or built, what it becomes in a pile; by tags and a data map, one answer per state for all parts.
-- `Load`: peak pressure, impulse, duration, direction; or contact charge in kg on a face. Which face, and whether the back is free. SI units.
-- `LoadField`: load as a function of place and time, for wide sweeps (glass).
-- `Heat`: a pulse (energy on a surface, with the place or way of its source, so a wall shades what is behind it) or fuel (kg, kind, place, spread).
-- `Consequences`: receivers a mod registers once for its origin, found by the event's `Cause` (code cannot be saved, a fire after a restart must still find them): heat, lost support, sources for the picture. Default: nothing. A library never looks for another or for a mod.
-- `BlockWriter`: the only way a library changes the world: asks claims with the `Cause`, waits for ready chunks, never the craft plot grid, light, notice to far-terrain mods, budget. Has a way "removed by an
-  explosion" with the vanilla `Explosion` (drop rule, the block's own reaction). Can answer beforehand whether a place may be changed for a `Cause`.
-- `Running`: the one list of running events; sends their state to late joiners.
-- `WorkBudget`: one per server; parts register lanes with a share; one lane is for background threads. `Air`: wind, density, sound; `Clocks`. `Shock`: the law of the wave in air (pressure, impulse,
-  phase, arrival), used by blast, destruction, hearing and the nuke. `Craft`: a place on a craft to the world and back.
+## Shared types (`ua.zentix.base.api`; the client half `ua.zentix.scene.Scene`)
+A change of a type changes this section in the same PR. SI units everywhere, places in blocks. `mod/effects/src/lab` `Example` uses nothing else.
+- `Cause`: id of the event, origin (which mod), who (player, entity type or none) and `WorldRules`: what the world allows, taken when the event is ordered. Saved with every running fire, fall and pool.
+- `BlockWindow`: block states of a box; a `Shot` is readable off the server thread, shares its sections with the other shots of the tick, answers `UNKNOWN` for what is not in memory and whether a place
+  has changed since (`current`); `without` shows it with blocks gone. **All laws take this, never `ServerLevel`.**
+- `BlockFacts`: `Material` (strength, mass, limits, what it becomes in a pile), share of a full block, fuel in kg, alive, wet; one shared object per state, no allocation. The data map `zentix_effects:facts` first, then a guess from the block's traits.
+- `Load`: peak, impulse, seconds, the way it pushes and the face it comes to (a zero way: gas pressing from inside a room). `Load.Contact`: a charge on a face. `Load.Field`: load by place and time, for wide sweeps (glass).
+  Whether the back is free is read from the window by the one who answers.
+- `Heat`: `Pulse` (energy with the place of its source, so a wall shades what is behind it) or `Fall` (fuel, embers or a burning charge that comes down: kg, place, spread).
+- `Consequences`: receivers a mod registers once for its origin, found by the event's `Cause` (code cannot be saved, a fire after a restart must still find them): `heat`, `weakened`, `charred`, `moved`. Default: nothing. A library never looks for another or for a mod.
+- `OwnExplosions`: marks an explosion a library started and every claim question, with its `Cause`.
+- `BlockWriter`: the only way a library changes the world: asks claims with the `Cause` (one refusal closes that chunk for the event), leaves a chunk that is not ready (`ready` tells it from a refusal) and a block that is another now. Neighbours react to `set` only when told: `wake`. `exploded` removes with the
+  vanilla `Explosion` (drop rule, the block's own reaction). `may` answers beforehand.
+- `Running`: the one list of running events: state to those near, late joiners included, each with its age; `send` for what moves every tick, `newcomers` for what a late joiner then gets.
+- `WorkBudget`: one per server (Incoming's scheduler still counts apart until it moves in here); a part registers a lane with a share; `background` for laws on a shot.
+- `Shock`: the law of the wave in air (peak, impulse, phase, arrival, reflection), used by blast, destruction, hearing and the nuke.
+- `Scene`: the only `Matter` of the client (`host`: Incoming lends its engine; without it the scene runs a plain one), `add` a source, `dust` of a block, `lamps`, `flash`, `shake`, `sound` with its delay by distance, `add(Body)` for a moving solid.
+- Still to be moved from Incoming, each with its type: `Air` (wind, density, sound), `Clocks`, `Craft` (a place on a craft to the world and back; until then the writer must not be given places of a craft), light and notices to far-terrain mods.
 
 ## Calls between parts
-1. blast -> destruction. Pure, no allocation on the hot path: `ask(Blocks, pos, Load)` breaks or not, share let through, starting speed; `contact(Blocks, face, axis, depth, kg)` the hole,
-   the share that goes in, the crater (callable on the client too); `support(Blocks, removals)` what will fall and the pile it leaves, without motion, for the nuke and for falls nobody sees.
+1. blast -> destruction. Pure, no allocation on the hot path: `ask(BlockWindow, pos, Load)` breaks or not, share let through, starting speed; `contact(BlockWindow, face, axis, depth, kg)` the hole,
+   the share that goes in, the crater (callable on the client too); `support(BlockWindow, removals)` what will fall and the pile it leaves, without motion, for the nuke and for falls nobody sees.
    Then blast offers the whole list to claims and to `Detonate`. Then `open(Cause, Consequences)` -> event, `event.remove(portion, speeds)` nearest first in one front with the bodies (pieces fly at once), `event.close()`:
    support starts. Blast closes when the front has left the zone where it breaks walls, not after far glass, else a house hangs in the air; an event left open closes itself after 20 ticks (est.) with a log line. All blasts of one tick over one area ask before any removes; destruction keeps the list of open events. Also `sweep(LoadField)` for far glass.
-2. fire -> destruction: `weakened(place, share of strength left, Cause)` or removed, through `Consequences`, wired by the caller.
+2. fire -> destruction: `weakened` or removed, through `Consequences`, wired by the caller.
 3. blast -> its caller: `Heat`; the caller hands it to fire, to vanilla fire or to nobody.
 4. destruction, on commit: removed blocks -> support -> falling pieces -> blows on what is below -> one rubble pile, in the same running event.
 5. client: each part gives `MatterSource`s, lights and sounds to scene; scene holds the only `Matter`. Every running event sends its state to a late joiner.
@@ -66,3 +70,6 @@ Incoming and world mods -> all. Nothing else; the class path of each subproject 
 
 10. From the joint scene (probe/together): `Consequences.moved(from, to, piece)`, so fire travels with a flying wall and goes on in the pile; whoever changes a block's look (charring) tells destruction, so its pieces look
    the same; blast gives its `Heat` before blocks are removed; the block gone and the piece born reach the client in one packet; the tick of the burst itself is portioned (one house took 49 ms in one tick).
+
+11. Falling and flying pieces are walls for matter too. Destruction's client gives scene its big pieces as moving solids: boxes with place, turn and speed, small pieces not at all; at most 64, big and near first. A piece becomes a solid in the frame
+   its blocks vanish, and the other way round when it settles, else a hole opens for a moment. Also serves craft and doors. The engine's side: `Matter.add(Solid, Motion)`; until it lands scene keeps the solids and smoke passes them.

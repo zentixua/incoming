@@ -24,7 +24,8 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix3f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
-import ua.zentix.destruction.Destruction;
+import ua.zentix.base.api.Running;
+import ua.zentix.destruction.DestructionMod;
 import ua.zentix.destruction.game.FallPackets;
 import ua.zentix.destruction.game.Materials;
 import ua.zentix.destruction.run.Collapse;
@@ -70,34 +71,37 @@ public final class FallsShown {
     public int faces, pieces;
     public long drawNs;
 
-    void clear() {
-        all.clear();
-    }
-
     public boolean busy() {
         return !all.isEmpty();
     }
 
     // ---- what the server tells ----
 
-    void told(FallPackets.Fall f) {
-        if (f.kind() == 0) {
-            all.put(f.id(), new One(f.x(), f.y(), f.z()));
-            return;
-        }
-        if (f.kind() == 2) {
-            all.remove(f.id());
-            return;
-        }
+    void began(Running.Shown<FallPackets.Whole> e) {
+        BlockPos o = e.state().origin();
+        One one = new One(o.getX(), o.getY(), o.getZ());
+        all.put(e.id(), one);
+        told(e.id(), one, e.state().told());
+    }
+
+    void ended(Running.Shown<FallPackets.Whole> e) {
+        all.remove(e.id());
+    }
+
+    void told(FallPackets.Tick f) {
         One o = all.get(f.id());
+        if (o != null) told(f.id(), o, f.told());
+    }
+
+    private void told(int id, One o, byte[] news) {
         ClientLevel level = Minecraft.getInstance().level;
-        if (o == null || level == null) return;
+        if (level == null) return;
         go(o, o.credit);
         try {
-            o.shown.read(f.told());
+            o.shown.read(news);
         } catch (IllegalStateException e) {
-            Destruction.LOG.warn("Destruction: a fall is not shown to its end: {}", e.getMessage());
-            all.remove(f.id());
+            DestructionMod.LOG.warn("Destruction: a fall is not shown to its end: {}", e.getMessage());
+            all.remove(id);
             return;
         }
         o.credit = TICK;
@@ -176,8 +180,6 @@ public final class FallsShown {
             }
         }
     }
-
-    void tick() {}
 
     // ---- the picture ----
 

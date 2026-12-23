@@ -7,10 +7,18 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.WallTorchBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import ua.zentix.base.Base;
+import ua.zentix.base.api.Cause;
+import ua.zentix.base.api.WorldRules;
 
 /** Buildings of the lab, of plain game blocks. */
 final class House {
     private House() {}
+
+    /** Nobody's event that may do everything. */
+    static Cause cause() {
+        return Cause.of(Base.id("lab"), null, null, WorldRules.ALL);
+    }
 
     private static void set(ServerLevel l, BlockPos o, int x, int y, int z, BlockState s) {
         l.setBlock(o.offset(x, y, z), s, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);

@@ -52,6 +52,8 @@ public final class Collapse {
     public final List<Dust> dust = new ArrayList<>();
     public final List<Piece> born = new ArrayList<>(), gone = new ArrayList<>();
     public float time;
+    /** What lost its support falls; if not, only what is knocked out goes. */
+    public boolean falls = true;
     /** For the bench: time spent on the frame, the physics, the pieces, ns. */
     public long nsFrame, nsPhysics, nsPieces;
 
@@ -219,12 +221,19 @@ public final class Collapse {
             pz.add(z);
             look();
         }
-        frame.weaken(x, y, z, share);
+        if (frame != null) frame.weaken(x, y, z, share);
     }
 
     /** Looks at the building as it stood before the blocks went, then takes them out. */
     private void look() {
         if (px.isEmpty()) return;
+        if (!falls) {
+            px.clear();
+            py.clear();
+            pz.clear();
+            pending.clear();
+            return;
+        }
         boolean known = frame != null;
         for (int i = 0; known && i < px.size(); i++) {
             int x = px.getInt(i), y = py.getInt(i), z = pz.getInt(i);
