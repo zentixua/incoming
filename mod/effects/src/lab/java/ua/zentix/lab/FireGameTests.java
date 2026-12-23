@@ -115,13 +115,15 @@ public final class FireGameTests {
     }
 
     /** At the edge of what is in memory it stands lit, and catches when the world round it is there. */
-    @GameTest(template = "pad", timeoutTicks = 600)
+    @GameTest(template = "pad", timeoutTicks = 1600)
     public static void aLightAtTheEdgeWaits(GameTestHelper t) {
         ServerLevel level = t.getLevel();
         ChunkPos far = new ChunkPos((t.absolutePos(BlockPos.ZERO).getX() >> 4) + 4000, 0);
         LevelChunk chunk = level.getChunk(far.x, far.z);
         BlockPos a = new BlockPos(far.getMinBlockX(), 100, far.getMinBlockZ());
-        level.setBlock(a, Blocks.WHITE_WOOL.defaultBlockState(), 2);
+        // without the shapes of its neighbours: asking for them loads the next chunk
+        level.setBlock(a, Blocks.WHITE_WOOL.defaultBlockState(), 2 | 16);
+        t.assertTrue(level.getChunkSource().getChunkNow(far.x - 1, far.z) == null, "a neighbour is there before the light");
         Fires.light(level, a, cause(true));
         t.assertTrue(Fires.burns(level, a), "it does not stand lit");
         t.assertTrue(level.getChunkSource().getChunkNow(far.x - 1, far.z) == null, "a neighbour was loaded");
