@@ -4,6 +4,8 @@
 // where a level or a range begins.
 layout(binding = 5) uniform sampler3D C0;       // carried coordinates of two phases; w: how broken the matter is
 layout(binding = 6) uniform sampler3D C1;
+layout(binding = 10) uniform sampler3D Q0;      // the pair that is renewed soon; w: how much of its second phase shows
+layout(binding = 11) uniform sampler3D Q1;
 layout(binding = 7) uniform sampler3D NOISE;
 uniform float DETAIL;                           // strength
 const vec4 PART = vec4(.25, .125, .0625, .03125);

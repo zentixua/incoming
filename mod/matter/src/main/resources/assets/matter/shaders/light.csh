@@ -11,7 +11,8 @@ layout(rgba16f, binding = 0) uniform writeonly image3D LIGHT;
 layout(rgba16f, binding = 1) uniform writeonly image3D GLOW;
 layout(rgba16f, binding = 2) uniform writeonly image3D FLOW;
 layout(binding = 2) uniform sampler3D S;    // look.csh
-float dense(vec3 at) { return textureLod(S, at, 0.).w; }
+uniform int HIGH, WAS;                      // the half of the picture's volumes this solution takes, and that of the one before (node.glsl)
+float dense(vec3 at) { return textureLod(S, halfAt(at, HIGH), 0.).w; }
 float pale = 1.;                            // what matter takes of the sky's light, share of what a dust of albedo .7 does; blocks take it all
 layout(binding = 8) uniform sampler3D LIT;
 layout(binding = 9) uniform sampler3D GLOWN;
@@ -27,7 +28,7 @@ uniform float DAY;                                           // light of the ope
 uniform int LAMPS;                                           // 1: some shine there
 uniform vec3 EYE;
 uniform vec3 SUN;
-uniform vec2 LIFE;                  // turns of the detail's phases so far; how much of the second phase shows (Turns)
+uniform vec2 LIFE;                  // turns of the long-lived pair's phases so far; how much of the second phase shows (Turns)
 uniform int TURN;                           // whose turn it is to look at the sky and the ground again, 0 to 3; -1: every node's
 #define LIVE 4
 #include live
@@ -65,7 +66,7 @@ float depth(vec3 p, vec3 d, int L, int PER, int N, float reach) {
     return o;
 }
 void meet(int bi, vec3 c, float m) {        // the eighths this node speaks for
-    for (int i = 0; i < 8; i++) { vec3 o = vec3(oct(i)); if (all(lessThan(c - 2., (o + 1.) * 8.)) && all(greaterThan(c + 2., o * 8.))) atomicMax(seen[bi * 8 + i], floatBitsToUint(m)); }
+    for (int i = 0; i < 8; i++) { vec3 o = vec3(oct(i)); if (all(lessThan(c - 2., (o + 1.) * 8.)) && all(greaterThan(c + 2., o * 8.))) atomicMax(seen[(HIGH * int(SZ.x * SZ.y * SZ.z / 5832. + .5) + bi) * 8 + i], floatBitsToUint(m)); }
 }
 // The finer brick a node lies in, -1 where there is none, and its place there.
 int finer(int b, inout vec3 c) {
@@ -76,7 +77,7 @@ int finer(int b, inout vec3 c) {
 bool mean(int n, vec3 x, out vec4 l, out vec4 g) {
     l = vec4(0); g = vec4(0); vec3 i = min(floor(x), 8.), f = x - i; float sum = 0.;
     for (int k = 0; k < 8; k++) {
-        vec3 o = vec3(oct(k)), w3 = mix(1. - f, f, o); ivec3 t = nodeTexel(n, ivec3(i + o)); float w = w3.x * w3.y * w3.z, m = texelFetch(FLOWN, t, 0).w; if (w <= 0. || m <= 1e-6) continue;
+        vec3 o = vec3(oct(k)), w3 = mix(1. - f, f, o); ivec3 t = inHalf(nodeTexel(n, ivec3(i + o)), HIGH); float w = w3.x * w3.y * w3.z, m = texelFetch(FLOWN, t, 0).w; if (w <= 0. || m <= 1e-6) continue;
         vec4 a = texelFetch(LIT, t, 0); a.z = m; l += w * a; g += w * texelFetch(GLOWN, t, 0); sum += w;
     }
     if (sum < .05) return false;
@@ -87,7 +88,6 @@ bool coarser(int b, vec3 c, out vec4 l, out vec4 g) {
     l = vec4(0); g = vec4(0); int n = br[b].par; if (n < 0) return false; vec3 p = upf(b, c); if (!locate(n, p) || br[n].org.w != br[b].org.w + 1) return false;
     return mean(n, clamp((p + 1.) * .5, 0., 8.999), l, g);
 }
-uniform bool ALONE;                         // bricks just made: each lights all its nodes, until the frame's own light takes the finer ones'
 // Light of the world's lamps at p. The game says how much is left after the way through the air, a level a block, and where it grows; what
 // the matter on that way takes is the engine's. Bright as the game's own table for a wall there (LightTexture, brightness
 // at its default half), and half of it, as it comes from one side (est.); as little adapted to the dark as the game's walls are. The box moves with the eye by 16 blocks: the light ends inside what it holds
@@ -104,24 +104,25 @@ vec3 lamps(vec3 p, int L) {
 }
 const float FIRELIT = .25;                  // presentation: fire light above it is held back (1: .35, 10: .63), share of white
 void main() {
-    int bi = list[OFS + int(gl_WorkGroupID.x)]; ivec3 q; if (!ringed(q)) return;
-    if (live[bi].near == 0u) { imageStore(LIGHT, nodeTexel(bi, q), vec4(20, 0, .5, 0)); imageStore(GLOW, nodeTexel(bi, q), vec4(0)); imageStore(FLOW, nodeTexel(bi, q), vec4(0)); return; }
+    int bi = list[OFS + int(gl_WorkGroupID.x)]; ivec3 q; if (!ringed(q)) return; ivec3 to = inHalf(nodeTexel(bi, q), HIGH), was_ = inHalf(nodeTexel(bi, q), WAS);
+    if (live[bi].near == 0u) { imageStore(LIGHT, to, vec4(20, 0, .5, 0)); imageStore(GLOW, to, vec4(0)); imageStore(FLOW, to, vec4(0)); return; }
     int L = br[bi].org.w; vec3 h = CELL[L], c = vec3(q) * 2. - 1.; float m = 0.; vec4 look = vec4(0);
     if (RIM == 1) {
         ivec3 t; if (beside(bi, q, t) >= 0) {
+            t = inHalf(t, HIGH);
             vec4 f = texelFetch(FLOWN, t, 0); meet(bi, c, f.w);
-            imageStore(LIGHT, nodeTexel(bi, q), texelFetch(LIT, t, 0)); imageStore(GLOW, nodeTexel(bi, q), texelFetch(GLOWN, t, 0)); imageStore(FLOW, nodeTexel(bi, q), f); return;
+            imageStore(LIGHT, to, texelFetch(LIT, t, 0)); imageStore(GLOW, to, texelFetch(GLOWN, t, 0)); imageStore(FLOW, to, f); return;
         }
     }
     // where finer bricks hold the place its light is theirs, made after them: each level finds its own a little otherwise, and where one ends the
     // picture had a straight edge. So both sides go over into each other within a node
-    vec3 there = c; int held = RIM == 1 || ALONE ? -1 : finer(bi, there);
+    vec3 there = c; int held = RIM == 1 ? -1 : finer(bi, there);
     if (RIM == 2) {
         vec4 l, g; if (held < 0 || live[held].near == 0u || !mean(held, (there + 1.) * .5, l, g)) return;
-        l.z = texelFetch(LIT, nodeTexel(bi, q), 0).z; imageStore(LIGHT, nodeTexel(bi, q), l); imageStore(GLOW, nodeTexel(bi, q), g); return;
+        l.z = texelFetch(LIT, to, 0).z; imageStore(LIGHT, to, l); imageStore(GLOW, to, g); return;
     }
     // the cells that touch the node and those a cell farther: a layer one cell thick is matter too
-    for (int i = 0; i < 16; i++) { int b = bi; vec3 x = c + (vec3(oct(i & 7)) * 2. - 1.) * (i < 8 ? .5 : 1.5); if (locate(b, x)) { vec4 a = textureLod(S, (vec3(br[b].base.xyz) + 1. + x) / SZ, 0.); m = max(m, a.w); look += a; } }
+    for (int i = 0; i < 16; i++) { int b = bi; vec3 x = c + (vec3(oct(i & 7)) * 2. - 1.) * (i < 8 ? .5 : 1.5); if (locate(b, x)) { vec4 a = textureLod(S, halfAt((vec3(br[b].base.xyz) + 1. + x) / SZ, HIGH), 0.); m = max(m, a.w); look += a; } }
     READ(16);
     meet(bi, c, m);
     // a node inside blocks answers for the air beside it
@@ -135,8 +136,8 @@ void main() {
     else if (m > 1e-6 && (held < 0 || live[held].near == 0u)) {
         sun = depth(p, SUN, L, 5, 5, 1e9);
         // the sky's light is spread wide and changes slowly: three nodes of four keep what they found in the last three steps
-        bool keep = TURN >= 0 && (q.x + 2 * q.y + 3 * q.z + TURN & 3) != 0 && texelFetch(FLOWN, nodeTexel(bi, q), 0).w > 1e-6;
-        if (keep) { vec4 was = texelFetch(LIT, nodeTexel(bi, q), 0); sky = was.y; low = was.w; } else {
+        bool keep = TURN >= 0 && (q.x + 2 * q.y + 3 * q.z + TURN & 3) != 0 && texelFetch(FLOWN, was_, 0).w > 1e-6;
+        if (keep) { vec4 was = texelFetch(LIT, was_, 0); sky = was.y; low = was.w; } else {
         // by diffusion light fades with sqrt((1 - a)(1 - .6 a)), a the matter's albedo: .42 for a dust of .7. Spray and snow pass more on and are white in the shade too
         vec3 al = min(look.rgb / max(look.w, 1e-9), vec3(1.)), fade = sqrt((1.001 - al) * (1. - .6 * al)); pale = min((fade.r + fade.g + fade.b) / 1.26, 1.);
         sky = exp(-.42 * depth(p, vec3(0, 1, 0), L + 1, 2, 4, 1e9)) * .28;
@@ -164,16 +165,11 @@ void main() {
         // Lamps with it: a fire of blocks is a lamp too, and its light held back but once would come twice
         float lit = max(glow.x, max(glow.y, glow.z)); if (lit > FIRELIT) glow *= pow(lit / FIRELIT, -.75);
     }
-    // each lump's own moment, by waves of six metres that go with the phase that leaves; march.csh takes the share from it at the frame's time. The same in every
-    // level up to cells of a metre, or a piece that goes to coarser cells would turn at once; there nodes cut the waves short, so they are given higher: as many
-    // lumps turn in any tenth of the time
     vec3 y;
     if (mod(LIFE.x, 2.) < .5) { y = texelFetch(C1, nodeTexel(bi, q), 0).xyz; } else { y = texelFetch(C0, nodeTexel(bi, q), 0).xyz; } READ(1);
-    float o = max(1., h.x), high = 1.1 + 2.9 * min(h.x * h.x, 1.); y = (pos(bi, c) + y) * 1.05 / o + LIFE.x * 1.7;
-    float turn = .5 + .5 * clamp(high * (1.1 * sin(y.x + 1.3 * sin(y.z * .8)) * sin(y.y * 1.1 + sin(y.x * .7)) + .66 * sin(y.z * 1.2 + 1.1 * sin(y.y * .9))), -1., 1.);
-    imageStore(LIGHT, nodeTexel(bi, q), vec4(sun, sky, (LIFE.y - SPREAD * turn) / (1. - SPREAD), low));
-    imageStore(GLOW, nodeTexel(bi, q), vec4(glow, size));
-    imageStore(FLOW, nodeTexel(bi, q), vec4(velAt(U, bi, c), m)); READ(3);
+    imageStore(LIGHT, to, vec4(sun, sky, moment(pos(bi, c) + y, h.x, LIFE), low));
+    imageStore(GLOW, to, vec4(glow, size));
+    imageStore(FLOW, to, vec4(velAt(U, bi, c), m)); READ(3);
 #ifdef COUNT
     atomicAdd(cnt[0], 1u); atomicAdd(cnt[1], reads);
 #endif

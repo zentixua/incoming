@@ -4,6 +4,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.phys.Vec3;
+import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.strike.WeaponSpec;
 import org.jetbrains.annotations.Nullable;
 
@@ -52,6 +53,13 @@ public final class Route {
 
     public static Route direct() {
         return new Route(List.of());
+    }
+
+    /** The same route with the same points passed: flown ahead of time without touching this one ({@link MissileForecast}). */
+    Route copy() {
+        Route r = new Route(points, origin, operator);
+        r.next = next;
+        return r;
     }
 
     /** Next turn point, or null if only the target remains. */
@@ -183,15 +191,16 @@ public final class Route {
         }
 
         /**
-         * The airframe's cruise turns at {@code speed} with its reapproach, {@code extending} now or not, its dive
-         * {@code committed} or not (a pop-up attack always is, {@link Autopilot#divesFromCruise}), at path angle
-         * {@code pitch} {@code below} blocks above the target.
+         * The airframe's cruise turns at {@code speed} with its reapproach, {@code extending} now or not, in flight phase
+         * {@code phase}, at path angle {@code pitch} {@code below} blocks above the target. Whether a pop-up attack's
+         * dive reaches the target is asked where it arrives, not here: only its latched {@code extending} counts.
          */
-        public static Turning of(WeaponSpec.Airframe air, double speed, boolean extending, boolean committed, double pitch, double below) {
+        public static Turning of(WeaponSpec.Airframe air, double speed, boolean extending, FlightPhase phase, double pitch, double below) {
             WeaponSpec.Envelope e = air.handling().cruise();
             WeaponSpec.Attack a = air.attack();
-            return new Turning(e.radius(speed), e.onset(speed), a.reattackMin(), a.diveLead(), air.reachPad(), extending,
-                    committed || !Autopilot.divesFromCruise(air), pitch, below);
+            boolean committed = Autopilot.committed(phase);
+            return new Turning(e.radius(speed), e.onset(speed), a.swing(committed), a.diveLead(), air.reachPad(), extending,
+                    committed || a.popsUp(), pitch, below);
         }
     }
 

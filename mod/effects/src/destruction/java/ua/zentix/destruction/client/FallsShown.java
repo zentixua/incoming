@@ -266,11 +266,11 @@ public final class FallsShown {
     }
 
     void draw(Vec3 eye, Frustum view) {
+        faces = pieces = 0;
         if (all.isEmpty()) return;
         long t = System.nanoTime();
         var mc = Minecraft.getInstance();
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
-        faces = pieces = 0;
         Matrix3f turn = new Matrix3f();
         Quaternionf q = new Quaternionf();
         Vector3f at = new Vector3f();

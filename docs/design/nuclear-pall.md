@@ -334,7 +334,7 @@ setting …”, a step change in game — DEBUG “Nuclear dust pall: … ms on 
 ## Invalid values
 
 Invalid values do not reach the frame. A distance to the world that is NaN, infinite or behind the eye (another mod's
-LOD depth) is treated as sky (`pallScene`; `fx_depth` takes the DH distance only if it is in front of the eye and
+LOD depth) is treated as sky (`pallScene`; `scene_depth` takes the DH distance only if it is in front of the eye and
 finite). An invalid ray result (`pallValid`: NaN, light above 6·10⁴, transmittance outside 0..1) gets alpha −1; the
 accumulation takes this pixel's past, and without it — a pixel with no pall. Nothing invalid enters the history, the
 frame (`fx_pall_composite`), or the layer's squares (`fx.fsh`): NaN in the blend `ONE, SRC_ALPHA` is a black world

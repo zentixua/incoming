@@ -28,7 +28,7 @@ final class LabState {
     private static Part[] parts(MatterEngine e) {
         int h = GL30C.GL_HALF_FLOAT, c = GL11C.GL_RGBA;
         return new Part[]{new Part(e.u, c, h, 8), new Part(e.m, c, h, 8), new Part(e.p, GL11C.GL_RED, GL11C.GL_FLOAT, 4), new Part(e.a, c, GL11C.GL_UNSIGNED_BYTE, 4), new Part(e.page, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_SHORT, 2),
-            new Part(e.picture.carried[0], c, h, 8), new Part(e.picture.carried[1], c, h, 8), new Part(e.n, c, h, 8), new Part(e.picture.carried[2], c, h, 8)};
+            new Part(e.picture.carried[0], c, h, 8), new Part(e.picture.carried[1], c, h, 8), new Part(e.n, c, h, 8), new Part(e.picture.carried[2], c, h, 8), new Part(e.picture.carried[3], c, h, 8), new Part(e.picture.carried[4], c, h, 8)};
     }
 
     /** Layers of the texture that belong to the levels in use: a state of the usual levels is the same whatever others there may be. */

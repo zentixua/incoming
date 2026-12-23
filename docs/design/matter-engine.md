@@ -159,8 +159,8 @@ The last layer under a slab that lands on a floor (1.4 % of the hall's smoke) ha
 ## 6. The picture
 - **March** at half resolution: a sample reads the finest level whose cell is not under the pixel's footprint; empty
   bricks are skipped; steps follow the cell. Temporal accumulation as today's pall, with every random choice per sample.
-- **Detail below the cell:** noise carried by the flow (texture coordinates moved with the gas, two phases renewed in
-  turn: Max and Becker 1995; Neyret 2003), its strength by the flow's own shear, so calm haze stays smooth. It only
+- **Detail below the cell:** noise carried by the flow (texture coordinates moved with the gas, phases renewed in
+  turn, sooner where the flow tears: Max and Becker 1995; Neyret 2003), its strength by the flow's own shear, so calm haze stays smooth. It only
   redistributes matter inside a cell.
 - **Light:** the sun's optical depth and the sky's openness are swept on a grid of two cells when the matter moves, not
   per pixel; multiple scattering by octaves (Wrenninge 2013); fireballs, fires and flashes as lights inside the matter. Colour

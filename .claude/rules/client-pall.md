@@ -35,7 +35,7 @@ layer: `client-fx.md`; the wave's ground dust and the fire-zone haze: `matter.md
   distance the pixel's surface would have (`pallSlope`, `pallAhead`: else grazing ground draws an edge every ray row);
   an object thinner than the ray step takes the nearest ray of 4×4 and the noiseless field for the rest (else a rim of
   pall colour along block edges, scenario `pall-mine`). Resolve clamps only within same-distance neighbours.
-- Invalid values never reach the frame: NaN, infinite or behind-eye world distance is sky (`pallScene`; `fx_depth`
+- Invalid values never reach the frame: NaN, infinite or behind-eye world distance is sky (`pallScene`; `scene_depth`
   takes DH distance only if finite and in front); `pallValid` failures get alpha −1 and keep the pixel's past. NaN in
   blend `ONE, SRC_ALPHA` is a black world pixel.
 - `ShaderInstance` binds every texture as 2D: the 3D noise is undeclared in the JSON, on its own unit (7), bound and

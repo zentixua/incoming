@@ -1,4 +1,4 @@
-package ua.zentix.incoming.client.fx.layer;
+package ua.zentix.scene.view;
 
 import com.mojang.blaze3d.platform.GlConst;
 import com.mojang.blaze3d.platform.GlStateManager;

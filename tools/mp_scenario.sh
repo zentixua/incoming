@@ -2,6 +2,8 @@
 # Multiplayer without windows: dedicated server with mod (Create, Sable, Aeronautics) and two clients, each in a nested
 # KWin (tools/nested_kwin.sh). Alpha (operator) hits the player Bravo and at the point and in the middle of the approach he leaves and enters
 # again; Bravo leaves while the shells are flying towards him and returns (scenario - src/devtest/.../MultiplayerScenario).
+#   tools/mp_scenario.sh house: a cruise missile brings down a section of a block of flats, Bravo leaves in mid-fall and returns; at the end all
+#   "SCENARIO mp house" lines after the fall must carry one number (exit 1 if not). Without KWin (the cloud) clients run under Xvfb.
 #   tools/mp_scenario.sh → mod/run/mp-server/logs/latest.log, mod/run/mp-a|mp-b/logs/latest.log, summary at the end
 # Gradle only collects and prepares launches (rigLaunch → mod/build/rig/mp-*.sh) and goes out before the start: live Gradle
 # UDP is a blocking socket on 0.0.0.0, but in the check it does not look into the network - the server and clients go directly from the MDG files.
@@ -13,6 +15,8 @@ RUN="$MOD/run"
 PORT="${INCOMING_MP_PORT:-$(python3 "$ROOT/tools/free_port.py")}"
 export INCOMING_MP_PORT=$PORT
 export JAVA_HOME="${JAVA_HOME:-$(python3 "$ROOT/tools/paths.py" JAVA)}"
+
+case "${1:-}" in "") A=mp-a B=mp-b ;; house) A=mp-house-a B=mp-house-b ;; *) echo "usage: $0 [house]" >&2; exit 2 ;; esac
 
 SERVER="$RUN/mp-server"
 rm -rf "$SERVER/world" "$SERVER/logs"
@@ -32,6 +36,7 @@ view-distance=8
 simulation-distance=8
 motd=incoming-mp
 PROPS
+[ "$A" = mp-a ] || echo 'level-type=minecraft\:flat' >> "$SERVER/server.properties"
 # NeoForge announces a dedicated server in LAN (UDP socket on 0.0.0.0, broadcasting MOTD and port) - checks are disabled
 python3 "$ROOT/tools/rig_config.py" "$SERVER"
 # ops.json: Alpha - operator (offline-UUID, as the server considers it without authorization)
@@ -49,7 +54,7 @@ cd "$MOD"
 # the directory, nickname and script of the client Gradle are read during preparation (-P and environment), each client has its own script;
 # --no-daemon: no live Gradle after preparation, even if ~/.gradle/gradle.properties or GRADLE_OPTS include daemon
 ./gradlew --no-daemon --console=plain -q rigLaunch -PrigRun=runServer -PserverDir=run/mp-server -PrigOut=mp-server
-for c in "Alpha mp-a" "Bravo mp-b"; do
+for c in "Alpha $A" "Bravo $B"; do
   read -r name dir <<< "$c"
   INCOMING_SCENARIO=$dir ./gradlew --no-daemon --console=plain -q rigLaunch -PrigRun=runClientScenario \
     -PscenarioDir="run/$dir" -PscenarioUser="$name" -PrigOut="$dir"
@@ -81,24 +86,41 @@ client() { # directory (aka script)
   rm -rf "$dir/logs" "$dir/screenshots"
   mkdir -p "$dir/logs"
   [ -f "$dir/options.txt" ] || printf 'onboardAccessibility:false\npauseOnLostFocus:false\nrenderDistance:8\nsimulationDistance:8\nsoundCategory_master:0.0\ntutorialStep:none\njoinedFirstServer:true\n' > "$dir/options.txt"
-  rig_spawn "$ROOT/tools/nested_kwin.sh" "wayland-incoming-$1" 960 540 "$RIG/$1.sh" > "$RUN/$1.out" 2>&1
+  if command -v kwin_wayland >/dev/null; then
+    rig_spawn "$ROOT/tools/nested_kwin.sh" "wayland-incoming-$1" 960 540 "$RIG/$1.sh" > "$RUN/$1.out" 2>&1
+  else
+    PIPEWIRE_REMOTE=none PULSE_SERVER=none LIBGL_ALWAYS_SOFTWARE=1 INCOMING_MATTER_BRICKS="${INCOMING_MATTER_BRICKS:-96}" \
+      rig_spawn xvfb-run -a -s "-screen 0 480x270x24" "$RIG/$1.sh" > "$RUN/$1.out" 2>&1
+  fi
 }
-client mp-b
+client "$B"
 B_PID=$RIG_LAST
 # Alpha comes when Bravo is already in the world: script Alpha hits him
 for _ in $(seq 600); do
-  grep -q 'SCENARIO mp joined' "$RUN/mp-b/logs/latest.log" 2>/dev/null && break
+  grep -q 'SCENARIO mp joined' "$RUN/$B/logs/latest.log" 2>/dev/null && break
   kill -0 $B_PID 2>/dev/null || break
   sleep 1
 done
-client mp-a
+grep -q 'SCENARIO mp joined' "$RUN/$B/logs/latest.log" 2>/dev/null || { echo "the first client did not join in 10 minutes: $RUN/$B.out" >&2; exit 1; }
+client "$A"
 A_PID=$RIG_LAST
 wait $A_PID $B_PID || true
 rig_stop $SERVER_PID
 
 echo "== server"
 grep -E "joined the game|left the game|Strike|Projectile|ERROR|Exception|at ua\.zentix" "$SERVER/logs/latest.log" | cut -c1-200 || true
-for c in mp-a mp-b; do
+for c in "$A" "$B"; do
   echo "== $c"
   grep -E "SCENARIO mp|ERROR\] \[ua\.zentix|at ua\.zentix|Exception" "$RUN/$c/logs/latest.log" | cut -c1-200 || true
 done
+[ "$A" = mp-a ] && exit 0
+# built once, then four times the same: both after the fall, both entered anew
+logs=("$RUN/$A/logs/latest.log" "$RUN/$B/logs/latest.log")
+seen=$(grep -hE "SCENARIO mp house (after|entered)" "${logs[@]}" | sed 's/.*: //' || true)
+built=$(grep -hoE "mp house built: [0-9]+" "${logs[@]}" | grep -oE '[0-9]+$' || true)
+left=$(echo "$seen" | head -1 | grep -oE '^[0-9]+' || true)
+# the hole of the missile alone is no fall: a section of the house has to be gone, and one client has to have left while it came down
+[ $((${built:-0} - ${left:-0})) -ge 400 ] || { echo "no section fell: ${built:-?} blocks before, ${left:-?} after" >&2; exit 1; }
+grep -qE "SCENARIO mp left with [1-9]" "${logs[1]}" || { echo "the second client did not leave in the middle of the fall" >&2; exit 1; }
+[ "$(echo "$seen" | wc -l)" = 4 ] && [ "$(echo "$seen" | sort -u | wc -l)" = 1 ] || { echo "the clients and the server do not have the same house" >&2; exit 1; }
+echo "the same house everywhere"

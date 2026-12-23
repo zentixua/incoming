@@ -1,14 +1,17 @@
 #include common
 #include page
+#include node
 // Shadow of the matter: along the sun through a square of width 2 w across it. First and last matter on the way and its depth.
 layout(local_size_x = 8, local_size_y = 8) in;
 layout(rgba16f, binding = 0) uniform writeonly image2D O;
 layout(binding = 2) uniform sampler3D S;    // look.csh
-float dense(vec3 at) { return textureLod(S, at, 0.).w; }
+uniform int HIGH;                           // the solution's half of it
+float dense(vec3 at) { return textureLod(S, halfAt(at, HIGH), 0.).w; }
 uniform vec4 AT; uniform vec3 SUN, SU, SV; uniform float SIZE, AHEAD, DEEP; uniform int ROW;     // m from the first matter to the centre, and to the last matter; first row of the square
 #define READ(n)
 #include walk
 void main() {
+    seenAt = HIGH * int(SZ.x * SZ.y * SZ.z / 5832. + .5) * 8;
     ivec2 q = ivec2(gl_GlobalInvocationID.xy); vec2 f = ((vec2(q) + .5) / SIZE * 2. - 1.) * AT.w; vec3 o = AT.xyz + SU * f.x + SV * f.y + SUN * AHEAD, d = -SUN;
     d += vec3(equal(d, vec3(0))) * 1e-6; vec3 inv = 1. / d; float t = 0., end = DEEP, tau = 0., m = 0., a = end; int w = -1, L = clamp(int(floor(log2(4. * AT.w / SIZE) + 1.5)), 0, TOP);
     for (int n = 0; n < 160 && t < end && tau < 12.; n++) {

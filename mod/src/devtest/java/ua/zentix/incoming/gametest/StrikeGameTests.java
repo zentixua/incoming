@@ -3985,6 +3985,42 @@ public final class StrikeGameTests {
     }
 
     /**
+     * A missile outside the world, too high over a near target for its dive, flies past it and comes back. The target's
+     * area only loads while the missile flies past, some 600 ticks before impact: it must not stop there to wait for an
+     * area that ticks only shortly before impact, or it stands in the air until it is removed. Nobody is near the target.
+     */
+    @GameTest(template = "runway", timeoutTicks = 1500, batch = "virtual_missile_flies_past", skyAccess = true)
+    public static void virtualMissileFliesPastAndComesBack(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ChunkPos chunk = new ChunkPos(FarSite.MISSILE_FLIES_PAST.at(h));
+        // the background generation would outlast the flight on a server ticking without pauses
+        generateNow(level, chunk);
+        Vec3 aim = new Vec3(chunk.getMiddleBlockX() + 0.5, REFERENCE_SEA_LEVEL + 140, chunk.getMiddleBlockZ() + 0.5);
+        CruiseMissileEntity missile = ModEntities.CRUISE_MISSILE.get().create(level);
+        missile.launch(aim.add(0, 0, -150), new Target.Point(aim), aim, null);
+        missile.setPos(aim.x, aim.y + 60, aim.z - 150);
+        missile.setRoute(Route.direct());
+        VirtualFlights.launch(level, missile);
+        UUID id = missile.getUUID();
+        Vec3[] last = {missile.position()};
+        double[] beyond = {0};
+        h.onEachTick(() -> {
+            StrikeProjectile p = VirtualFlights.get(level).flights().stream().filter(f -> f.getUUID().equals(id)).findFirst()
+                    .orElseGet(() -> level.getEntity(id) instanceof StrikeProjectile e && !e.isRemoved() ? e : null);
+            if (p == null) return;
+            last[0] = p.position();
+            beyond[0] = Math.max(beyond[0], p.getZ() - aim.z);
+        });
+        h.succeedWhen(() -> {
+            boolean flying = level.getEntity(id) != null && !level.getEntity(id).isRemoved()
+                    || VirtualFlights.get(level).flights().stream().anyMatch(f -> f.getUUID().equals(id));
+            h.assertFalse(flying, "missile still flying at " + last[0].subtract(aim) + " from the target");
+            h.assertTrue(beyond[0] > 500, "missile did not fly past: " + beyond[0] + " blocks beyond the target");
+            h.assertTrue(last[0].distanceTo(aim) < 16, "missile vanished away from the target: " + last[0].subtract(aim));
+        });
+    }
+
+    /**
      * The target below the relief (3 blocks underground), and beyond it along the course — a cliff 50 blocks higher:
      * the projectile returns to the world at the edge of the target's area (~40 blocks), and it rises above the relief
      * only along its remaining path. A relief 80 blocks ahead — and beyond the target — would lift an MLRS rocket onto
@@ -4195,6 +4231,7 @@ public final class StrikeGameTests {
         ROCKET_TICKING_AIM(4000, 4000),
         ROCKET_HILL_BEYOND(-4000, -4000),
         MISSILE_HILL_BEYOND(-4000, 5200),
+        MISSILE_FLIES_PAST(5200, 5200),
         DEFERRED_BLAST(5200, 0);
 
         private final int dx, dz;

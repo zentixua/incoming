@@ -11,6 +11,7 @@ layout(binding = 4) uniform sampler2D DIST;
 uniform vec4 PIX;                                           // size, angle of a pixel, 1 while the matter goes on, falling to 0 once it stands
 uniform mat4 RAYS;
 #include reach
+uniform vec2 MIX;                                           // the later solution's share, the frame's number: march.csh
 uniform float KEEP;                                         // frames a still picture is averaged over; 1: no past
 #include rays
 uniform ivec4 AREA;                                         // where there may be matter: first pixel, one past the last
@@ -19,7 +20,7 @@ uniform ivec2 FROM;                                         // first pixel of th
 ivec2 first(ivec2 p) { if (HALF.x == 2) p += (p - turnOf()) & 1; return p; }
 // The rays around the group's pixels, read once for all of them: matter, and its distance and the scene's.
 const int FAR = 6, HELD = 8 + 2 * FAR;
-shared vec4 rays_[HELD * HELD]; shared vec2 away_[HELD * HELD];
+shared vec4 rays_[HELD * HELD]; shared vec2 away_[HELD * HELD]; shared float side_[HELD * HELD];       // side_: 1, the later solution's
 // The same scene behind, or both see matter well before it.
 bool alike(vec2 a, vec2 x) { return abs(a.y - x.y) <= .08 * max(a.y, x.y) + .3 || max(a.x, x.x) <= .7 * min(a.y, x.y); }
 void main() {
@@ -27,12 +28,12 @@ void main() {
     int need = HALF.x == 2 ? 0 : FAR - 1 - min(HALF.x, 1);          // the wide window is for the fewest rays only
     for (int k = int(gl_LocalInvocationIndex); k < HELD * HELD; k += 64) {
         ivec2 o = ivec2(k % HELD, k / HELD), p = held + o; if (any(lessThan(min(o, HELD - 1 - o), ivec2(need))) || any(lessThan(p, low)) || any(greaterThan(p, hi)) || !rayed(p)) continue;
-        rays_[k] = texelFetch(NOW, p, 0); away_[k] = texelFetch(AUX, p, 0).xy;
+        rays_[k] = texelFetch(NOW, p, 0); away_[k] = texelFetch(AUX, p, 0).xy; side_[k] = later(p, MIX.y, MIX.x) ? 1. : 0.;
     }
     barrier();
     if (any(greaterThan(q, all_))) return;
     if (any(lessThan(q, low)) || any(greaterThan(q, hi))) { imageStore(O, q, vec4(0, 0, 0, 1)); imageStore(OA, q, vec4(REACH, 0, REACH, 0)); return; }
-    vec4 c = texelFetch(NOW, q, 0), x = texelFetch(AUX, q, 0), m = vec4(0), m2 = vec4(0), soft = vec4(0); float n = 0., sw = 0.; bool own = rayed(q);
+    vec4 c = texelFetch(NOW, q, 0), x = texelFetch(AUX, q, 0), m = vec4(0), m2 = vec4(0), soft = vec4(0), m1 = vec4(0); float n = 0., sw = 0., n1 = 0., s1 = 0.; bool own = rayed(q);
     if (!own) {                                             // of the rays beside, the one whose scene is nearest to this pixel's
         vec2 uv = (vec2(q) + .5) / PIX.xy; vec4 r = RAYS * vec4(uv * 2. - 1., 1., 1.); ivec2 full = textureSize(DIST, 0);
         float e = min(reach(texelFetch(DIST, clamp(ivec2(uv * vec2(full)), ivec2(0), full - 1), 0).x, normalize(r.xyz / r.w)), REACH), best = 1e9;
@@ -56,21 +57,26 @@ void main() {
     }
     const vec3 EYES = vec3(.2126, .7152, .0722);
     vec4 wm = vec4(0), wm2 = vec4(0), ws = vec4(0), wf = vec4(0); float wn = 0., wsn = 0., wfn = 0., step_ = 0., steps = 0.;       // the wide window's; how far rays are from the next, squared
+    vec4 wm1 = vec4(0); float wn1 = 0., ws1 = 0., wf1 = 0., mixed = 0.;                                                       // of it the later solution's; pairs of both
     for (int j = f0.y; j <= R; j += by) for (int i = f0.x; i <= R; i += by) {
         ivec2 p = clamp(q + ivec2(i, j), low, hi); if (!rayed(p)) continue; int k = (p.y - held.y) * HELD + p.x - held.x; vec4 v = rays_[k]; vec2 a = away_[k];
         if (!alike(a, x.xy)) continue;
-        float r2 = float(i * i + j * j);
-        if (max(abs(i), abs(j)) <= 2) { float w = exp(-.7 * r2); m += v; m2 += v * v; n += 1.; soft += w * v; sw += w; }
+        float r2 = float(i * i + j * j), g = side_[k];
+        if (max(abs(i), abs(j)) <= 2) { float w = exp(-.7 * r2); m += v; m2 += v * v; n += 1.; soft += w * v; sw += w; m1 += g * v; n1 += g; s1 += g * w; }
         if (broad > 0.) {
-            float w = exp(-.07 * r2), u = exp(-.35 * r2); wm += w * v; wm2 += w * v * v; wn += w; ws += u * v; wsn += u; u = exp(-.02 * r2); wf += u * v; wfn += u;
-            if (i + 2 <= R && p.x + 2 <= hi.x && alike(away_[k + 2], x.xy)) { vec3 o = rays_[k + 2].rgb - v.rgb; step_ += w * dot(o * o, EYES); steps += w; }
-            if (j + 2 <= R && p.y + 2 <= hi.y && alike(away_[k + 2 * HELD], x.xy)) { vec3 o = rays_[k + 2 * HELD].rgb - v.rgb; step_ += w * dot(o * o, EYES); steps += w; }
+            float w = exp(-.07 * r2), u = exp(-.35 * r2); wm += w * v; wm2 += w * v * v; wn += w; wm1 += g * w * v; wn1 += g * w; ws += u * v; wsn += u; ws1 += g * u; u = exp(-.02 * r2); wf += u * v; wfn += u; wf1 += g * u;
+            if (i + 2 <= R && p.x + 2 <= hi.x && alike(away_[k + 2], x.xy)) { vec3 o = rays_[k + 2].rgb - v.rgb; step_ += w * dot(o * o, EYES); steps += w; mixed += w * abs(side_[k + 2] - g); }
+            if (j + 2 <= R && p.y + 2 <= hi.y && alike(away_[k + 2 * HELD], x.xy)) { vec3 o = rays_[k + 2 * HELD].rgb - v.rgb; step_ += w * dot(o * o, EYES); steps += w; mixed += w * abs(side_[k + 2 * HELD] - g); }
         }
     }
     if (n == 0.) { n = sw = 1.; m = soft = c; m2 = c * c; }
-    m /= n; vec4 dev = sqrt(max(m2 / n - m * m, 0.)); soft /= sw;
+    // Rays see one of two solutions. What lies between those, d, is no doubt about the past: judged with it, the past would lag while both are seen, and give that up
+    // all at once when the next pair begins. So it is taken out of what rays differ by, the two count by their shares, and which one a ray happened to see makes no noise
+    vec4 d = n1 > 0. && n1 < n ? m1 / n1 - (m - m1) / (n - n1) : vec4(0); float of1 = n1 / n;
+    m /= n; vec4 dev = sqrt(max(m2 / n - m * m - of1 * (1. - of1) * d * d, 0.)); m += (MIX.x - of1) * d; soft = soft / sw + (MIX.x - s1 / sw) * d; if (own) c += (MIX.x - side_[(q.y - held.y) * HELD + q.x - held.x]) * d;
     if (broad > 0. && steps > 0.) {
-        wm /= wn; vec4 of = max(wm2 / wn - wm * wm, 0.); float dim = .2 * (1. - smoothstep(.015, .03, one));       // the closer, the wider a fold
+        d = wn1 > .02 * wn && wn1 < .98 * wn ? wm1 / wn1 - (wm - wm1) / (wn - wn1) : vec4(0); of1 = wn1 / wn; step_ = max(step_ - mixed * dot(d.rgb * d.rgb, EYES), 0.);
+        wm /= wn; vec4 of = max(wm2 / wn - wm * wm - of1 * (1. - of1) * d * d, 0.); wm += (MIX.x - of1) * d; ws += (MIX.x * wsn - ws1) * d; wf += (MIX.x * wfn - wf1) * d; float dim = .2 * (1. - smoothstep(.015, .03, one));       // the closer, the wider a fold
         // what crosses the screen so fast shows no folds, and the edges of lobes pass for them: there the window stays
         broad *= max(1. - smoothstep(.1 + dim, .4 + dim, 1. - step_ / steps / max(2. * dot(of.rgb, EYES), 1e-9)), smoothstep(.01, .04, mn * PIX.z)); of = sqrt(of);
         ws = clamp(ws / wsn, wm - .7 * of, wm + .7 * of);           // a lone bright ray is no spot either

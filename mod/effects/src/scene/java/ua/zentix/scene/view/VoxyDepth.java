@@ -1,11 +1,11 @@
-package ua.zentix.incoming.client.render;
+package ua.zentix.scene.view;
 
 import net.neoforged.fml.ModList;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.joml.Vector4f;
-import ua.zentix.incoming.Incoming;
+import ua.zentix.base.Base;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -78,16 +78,16 @@ final class VoxyDepth implements LodDepth.Source {
     static LodDepth.Source init() {
         if (!ModList.get().isLoaded("voxy")) return null;
         // Same frame with and without Voxy depth, for frame comparisons.
-        if (!Boolean.parseBoolean(System.getProperty("incoming.lodDepth.voxy", "true"))) {
-            Incoming.LOG.info("Voxy depth for the effects layer: off (-Dincoming.lodDepth.voxy=false)");
+        if (!Boolean.parseBoolean(System.getProperty("zentix.lodDepth.voxy", "true"))) {
+            Base.LOG.info("Voxy depth for the effects layer: off (-Dzentix.lodDepth.voxy=false)");
             return null;
         }
         try {
             VoxyDepth d = new VoxyDepth(VoxyDepth.class.getClassLoader());
-            Incoming.LOG.info("Voxy depth for the effects layer: classes found, reading its depth texture (read-only)");
+            Base.LOG.info("Voxy depth for the effects layer: classes found, reading its depth texture (read-only)");
             return d;
         } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
-            Incoming.LOG.warn("Voxy: its classes differ from Voxy 0.2.16 the mod reads ({}) — Voxy terrain does not hide distant smoke and blasts", e.toString());
+            Base.LOG.warn("Voxy: its classes differ from Voxy 0.2.16 the mod reads ({}) — Voxy terrain does not hide distant smoke and blasts", e.toString());
             return null;
         }
     }
@@ -124,7 +124,7 @@ final class VoxyDepth implements LodDepth.Source {
                 logged = how;
                 described = LodDepth.describe(!reverse, out.negativeOneToOne, out.empty, nearest(out, reverse),
                         String.format(java.util.Locale.ROOT, ", Minecraft pixels marked %.1f", out.world));
-                Incoming.LOG.info("Voxy depth for the effects layer: {}", described);
+                Base.LOG.info("Voxy depth for the effects layer: {}", described);
             }
             out.source = "Voxy";
             out.how = described;
@@ -132,7 +132,7 @@ final class VoxyDepth implements LodDepth.Source {
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             // Voxy changed: fields exist but values differ; layer proceeds without Voxy LODs, game continues.
             broken = true;
-            Incoming.LOG.warn("Voxy depth for the effects layer: reading Voxy failed ({}), Voxy terrain no longer hides distant smoke and blasts", e.toString());
+            Base.LOG.warn("Voxy depth for the effects layer: reading Voxy failed ({}), Voxy terrain no longer hides distant smoke and blasts", e.toString());
             return false;
         }
     }

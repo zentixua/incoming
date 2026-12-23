@@ -1,4 +1,4 @@
-package ua.zentix.incoming.client.render;
+package ua.zentix.scene.view;
 
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
@@ -28,7 +28,7 @@ class DhDepthTest {
         return clip.z / clip.w * 0.5f + 0.5f;
     }
 
-    /** The distance along the axis of view from depth is as in the {@code fx_depth} shader. */
+    /** The distance along the axis of view from depth is as in the {@code scene_depth} shader. */
     private static float along(Matrix4f inverse, float depth) {
         Vector4f view = inverse.transform(new Vector4f(0, 0, depth * 2 - 1, 1));
         return -view.z / view.w;
@@ -67,7 +67,7 @@ class DhDepthTest {
             assertEquals(d, DhDepth.along(inverse, depth, true), d * 2e-3f, "LOD in " + d + " blocks");
         }
         // a pixel without LOD (cleaning 0) is read “behind the eye”: it is cut off by comparison with empty depth, and if not,
-        //  distance check in fx_depth (only in front of the eye and final)
+        //  distance check in scene_depth (only in front of the eye and final)
         assertTrue(DhDepth.along(inverse, 0, true) < 0);
     }
 

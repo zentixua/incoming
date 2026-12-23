@@ -51,10 +51,12 @@ The engine is a product of its own inside this repository; Incoming is its first
 - `run.sh bodies` holds the bodies; without them, and without torn air, `.state` files stay equal to the byte.
 
 ## Time
-- A step is 0.05 s, shared out over the frames until the next one is due (`begin`, `work`). Between steps the picture moves on with
-  the matter's velocity.
+- A step is 0.05 s, shared out over the frames until the next one is due (`begin`, `work`). The picture lies between the last two
+  solutions (`Pairs`, halves of the volumes in z), so nothing seen jumps when a new one comes. The detail has two pairs of phases, a long-lived one and one renewed soon where the flow
+  tears (`coords.csh` `torn`): never one pace for the whole cloud by its fastest gas, that was a jerk 4 times a second (`picture.md`).
 - An event ages by the air's clock (`BlastTime`), or by its own (`Event.clock`: a detonation's motion age M). Nuclear fires burn by the strike
-  clock S but give their smoke per second of M (`Event.emitting`, `Release.of(…, real)`): released by S alone, a fast day floods the sky. `Event.given` is the age
+  clock S but give their smoke per second of M (`Event.emitting`, `Release.of(…, real)`): released by S alone, a fast day floods the sky. A step is solved up to 0.05 s before its time, and a clock like S
+  knows nothing past the present: `Matter.ahead` goes on at its last pace, or nothing is given. `Event.given` is the age
   up to which its matter was given: a clock that waits or a stalled game neither loses nor repeats matter. A wave is steered to the
   same age (`engine.wave(handle, until, dt)`).
 - A step takes `MatterEngine.MOST` sources. In a raid the strikes it has no place for wait with their `given` where it was and go first in the next

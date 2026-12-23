@@ -6,7 +6,7 @@
     uv run tools/see_through_gl.py
 
 Links every program the see-through path touches and counts its samplers (the pall composite must stay within 16, the
-GL minimum); runs fx_depth on synthetic captures (a pane is looked through, an opaque or depth-only surface and what is
+GL minimum); runs scene_depth on synthetic captures (a pane is looked through, an opaque or depth-only surface and what is
 drawn later hide the layer as before) and the half-resolution distance reduction (a pair from one frame pixel). Exit 1 on a failed check. Known limit printed, not checked:
 two coplanar panes of different transmittance mix across half a half-resolution pixel."""
 import ctypes
@@ -39,6 +39,8 @@ from OpenGL.GL.shaders import compileShader, compileProgram
 ROOT = Path(__file__).resolve().parents[1]
 SHADERS = ROOT / "mod/src/main/resources/assets/incoming/shaders"
 CORE = SHADERS / "core"
+# the surfaces and the distance are the scene library's, their readers ours
+SCENE = ROOT / "mod/effects/src/scene/resources/assets/zentix_effects/shaders/core"
 INCLUDE = SHADERS / "include"
 
 
@@ -75,9 +77,10 @@ def expand(source, seen=None):
 
 
 def link(name):
-    setup = json.loads((CORE / (name + ".json")).read_text())
-    vertex = (CORE / (setup["vertex"].split(":")[-1] + ".vsh")).read_text()
-    fragment = (CORE / (setup["fragment"].split(":")[-1] + ".fsh")).read_text()
+    core = SCENE if name.startswith("scene_") else CORE
+    setup = json.loads((core / (name + ".json")).read_text())
+    vertex = (core / (setup["vertex"].split(":")[-1] + ".vsh")).read_text()
+    fragment = (core / (setup["fragment"].split(":")[-1] + ".fsh")).read_text()
     program = compileProgram(compileShader(expand(vertex), g.GL_VERTEX_SHADER),
                              compileShader(expand(fragment), g.GL_FRAGMENT_SHADER), validate=False)
     return program
@@ -142,7 +145,7 @@ def read(w, h, attachment=0, fmt=g.GL_RGBA):
 
 
 def depth_cases(see, program):
-    """fx_see after translucent terrain, then fx_depth at the layer: which pixels are looked through and which hide it."""
+    """scene_see after translucent terrain, then scene_depth at the layer: which pixels are looked through and which hide it."""
     # frame after translucent terrain (alpha: its coverage) and before it: a 50% pane; an opaque particle drawn before the
     # pane (coverage 1); a depth-only boat mask (coverage 0); the opaque world; a pane with a vanilla particle drawn later
     after = [(0.7, 0.7, 0.7, 0.5), (0.4, 0.4, 0.4, 1.0), (0.8, 0.8, 0.8, 0.0), (0.8, 0.8, 0.8, 0.0), (0.7, 0.7, 0.7, 0.5)]
@@ -162,7 +165,7 @@ def depth_cases(see, program):
     samples = int(np.ravel(g.glGetQueryObjectuiv(query, g.GL_QUERY_RESULT))[0])
     glass_tex = g.glGetFramebufferAttachmentParameteriv(g.GL_FRAMEBUFFER, g.GL_COLOR_ATTACHMENT0, g.GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME)
     check(samples == 2 and abs(glass[0, 3] - 0.5) < 0.01 and abs(glass[0, 0] - 0.3) < 0.01,
-          f"fx_see writes only partly covered pixels, X = after - T*before ({samples} samples, X {glass[0, 0]:.3f}, T {glass[0, 3]:.3f})")
+          f"scene_see writes only partly covered pixels, X = after - T*before ({samples} samples, X {glass[0, 0]:.3f}, T {glass[0, 3]:.3f})")
 
     target(5, 1, [(g.GL_RG32F, g.GL_RG)], depth=True)
     g.glUseProgram(program)
@@ -265,7 +268,7 @@ def half_edges():
 
 context()
 programs = {}
-for name in ("fx_see", "fx_depth", "fx_half_depth", "fx_half_composite", "fx_pall_composite", "fx", "fx_heat", "fx_probe", "fx_water"):
+for name in ("scene_see", "scene_depth", "fx_half_depth", "fx_half_composite", "fx_pall_composite", "fx", "fx_heat", "fx_probe", "fx_water"):
     p = link(name)
     programs[name] = p
     active = [g.glGetActiveUniform(p, i)[0].decode()
@@ -274,7 +277,7 @@ for name in ("fx_see", "fx_depth", "fx_half_depth", "fx_half_composite", "fx_pal
     print(f"{name}: {len(active)} active samplers")
     if name == "fx_pall_composite":
         check(len(active) <= 16, "the pall composite stays within 16 fragment samplers")
-depth_cases(programs["fx_see"], programs["fx_depth"])
+depth_cases(programs["scene_see"], programs["scene_depth"])
 half_cases(programs["fx_half_depth"], programs["fx_half_composite"])
 half_edges()
 if FAILED:
