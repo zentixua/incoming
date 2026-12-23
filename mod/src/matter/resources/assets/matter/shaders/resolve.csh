@@ -45,19 +45,23 @@ void main() {
     // to them every frame stood as a net of dots, close by and in motion, towards the eye too. There the past is judged by a window so wide and soft that its place does not
     // matter; only where rays are grain, that is differ from the next as much as from any: where they agree there are folds to be kept
     float one = x.x, slides = smoothstep(.05, .5, moved), broad = HALF.x == 2 ? max(slides, PIX.w) : 0.; int R = 1 + min(HALF.x, 1), by = max(HALF.x, 1); ivec2 f0 = first(q - R) - q;       // few rays judge the past badly: a wider window on the chessboard
+    ivec2 at = q; vec4 near_ = x;
     if (broad > 0.) {                                               // one: m a pixel covers at the nearest matter beside, for a ray through a hole in it reports none
-        for (int j = f0.y; j <= R; j += by) for (int i = f0.x; i <= R; i += by) { ivec2 p = clamp(q + ivec2(i, j), low, hi); if (!rayed(p)) continue; vec2 a = away_[(p.y - held.y) * HELD + p.x - held.x]; if (alike(a, x.xy)) one = min(one, a.x); }
+        for (int j = f0.y; j <= R; j += by) for (int i = f0.x; i <= R; i += by) { ivec2 p = clamp(q + ivec2(i, j), low, hi); if (!rayed(p)) continue; vec2 a = away_[(p.y - held.y) * HELD + p.x - held.x]; if (alike(a, x.xy) && a.x < one) { one = a.x; at = p; } }
         one *= PIX.z; broad *= 1. - smoothstep(.03, .08, one); if (broad > 0.) { R = FAR; f0 = first(q - R) - q; }
+        // Rays that end in a near lobe have a past, those that slip by it to a far one often none: by its own ray each pixel showed the old picture or the
+        // new, a net again. The nearest matter beside finds the past for all of them
+        if (broad > 0. && at != q) { near_ = vec4(one / PIX.z, x.y, texelFetch(AUX, at, 0).zw); pu = near_.zw + (vec2(q) + .5) / PIX.xy; moved = length(near_.zw * PIX.xy); slides = smoothstep(.05, .5, moved); }
     }
     const vec3 EYES = vec3(.2126, .7152, .0722);
-    vec4 wm = vec4(0), wm2 = vec4(0), ws = vec4(0); float wn = 0., wsn = 0., step_ = 0., steps = 0.;       // the wide window's; how far rays are from the next, squared
+    vec4 wm = vec4(0), wm2 = vec4(0), ws = vec4(0), wf = vec4(0); float wn = 0., wsn = 0., wfn = 0., step_ = 0., steps = 0.;       // the wide window's; how far rays are from the next, squared
     for (int j = f0.y; j <= R; j += by) for (int i = f0.x; i <= R; i += by) {
         ivec2 p = clamp(q + ivec2(i, j), low, hi); if (!rayed(p)) continue; int k = (p.y - held.y) * HELD + p.x - held.x; vec4 v = rays_[k]; vec2 a = away_[k];
         if (!alike(a, x.xy)) continue;
         float r2 = float(i * i + j * j);
         if (max(abs(i), abs(j)) <= 2) { float w = exp(-.7 * r2); m += v; m2 += v * v; n += 1.; soft += w * v; sw += w; }
         if (broad > 0.) {
-            float w = exp(-.07 * r2), u = exp(-.35 * r2); wm += w * v; wm2 += w * v * v; wn += w; ws += u * v; wsn += u;
+            float w = exp(-.07 * r2), u = exp(-.35 * r2); wm += w * v; wm2 += w * v * v; wn += w; ws += u * v; wsn += u; u = exp(-.02 * r2); wf += u * v; wfn += u;
             if (i + 2 <= R && p.x + 2 <= hi.x && alike(away_[k + 2], x.xy)) { vec3 o = rays_[k + 2].rgb - v.rgb; step_ += w * dot(o * o, EYES); steps += w; }
             if (j + 2 <= R && p.y + 2 <= hi.y && alike(away_[k + 2 * HELD], x.xy)) { vec3 o = rays_[k + 2 * HELD].rgb - v.rgb; step_ += w * dot(o * o, EYES); steps += w; }
         }
@@ -76,7 +80,7 @@ void main() {
         for (int k = 0; k < 4; k++) {
             ivec2 o = ivec2(k & 1, k >> 1), p = clamp(ivec2(b) + o, ivec2(0), all_); vec2 a = texelFetch(WASA, p, 0).xy;
             vec2 g = mix(1. - f, f, vec2(o)); float w = g.x * g.y;
-            if (abs(a.x - x.y) > .1 * max(a.x, x.y) + .5 && x.x > .7 * min(a.x, x.y)) w = 0.;
+            if (abs(a.x - x.y) > .1 * max(a.x, x.y) + .5 && near_.x > .7 * min(a.x, x.y)) w = 0.;
             old += w * texelFetch(WAS, p, 0); age += w * a.y; s += w;
         }
         if (s > .05) { old /= s; age *= 1. / s; if (s < .6) age *= s; } else age = 0.;
@@ -85,8 +89,8 @@ void main() {
     vec4 lo = m - dev * wide - .004, up = m + dev * wide + .004, kept = clamp(old, lo, up);
     age *= 1. - .75 * clamp(length((old - kept) / (abs(up - lo) + .02)), 0., 1.);
     float fresh = mix(own ? 1. : HALF.x == 2 ? .25 : .5, .5, broad * slides); age = min(age + fresh, mix(KEEP, min(KEEP, 8.), clamp(moved * .5, 0., 1.)));   // a moving past is resampled each frame: a shorter one stays sharp
-    // with no past yet (a quick look round) each lone bright ray stood as a dot: until there is one the whole window speaks
-    if (broad > 0.) soft = mix(soft, mix(wm, ws, clamp((age - .5) / 4., 0., 1.)), broad);
+    // with no past yet (a quick look round) each lone bright ray, and each few that agree, stood as a dot: until there is one the whole window speaks
+    if (broad > 0.) soft = mix(soft, mix(mix(wf / max(wfn, 1e-6), wm, clamp(age - .5, 0., 1.)), ws, clamp((age - 1.) / 4., 0., 1.)), broad);
     vec4 now = mix(soft, c, own ? clamp((age - 2.) / 6., 0., 1.) * (1. - broad * slides) : 0.);
     imageStore(O, q, mix(kept, now, min(fresh / age, 1.))); imageStore(OA, q, vec4(x.y, age, x.x, 0));
 }
