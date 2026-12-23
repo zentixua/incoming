@@ -79,8 +79,8 @@ public final class Opening {
             double in = d < 1e-6 ? 1 : (dx * ax + dy * ay + dz * az) / d;
             // the struck block itself is entered straight on
             boolean first = d < .87;
-            // a hole is no wider than it could be deep, however thin the wall
-            boolean cone = in >= (s.natural() ? INTO_GROUND : INTO) && (s.natural() || d <= cut[s.cut().ordinal()]);
+            // a hole is no wider than it could be deep, however thin the wall; how deep it goes is counted in material, not in blocks
+            boolean cone = in >= (s.natural() ? INTO_GROUND : INTO) && (s.natural() || d * Math.sqrt(Math.max(0, 1 - in * in)) <= cut[s.cut().ordinal()]);
             // a charge in the ground opens a cellar on whichever side of it, one on a floor of stone a hole as wide as in any other floor
             if (first || cone || s.natural() && (deep > 0 || in >= INTO) && d <= cut[s.cut().ordinal()]) {
                 double t = first ? straight : through(cells, cx, cy, cz, dx / d, dy / d, dz / d, deep > 0 ? 1 : in, cut, reach, d, end);

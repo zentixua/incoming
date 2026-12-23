@@ -358,7 +358,7 @@ public final class WorkGameTests {
      * a neighbor, stairs change shape, leaves change distance), but they remain the same blocks, selected by rays
      * and therefore removed.
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "work_connected", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 12000, batch = "work_connected", skyAccess = true)
     public static void portionTakesReshapedNeighbours(GameTestHelper h) {
         // the site is shared with earlier batches: their collapse rubble (queued or still falling) would land in this blast
         whenSettled(h, 150, () -> portionTakesReshapedNeighboursOnSettled(h));

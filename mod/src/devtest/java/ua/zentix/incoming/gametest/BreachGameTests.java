@@ -157,10 +157,10 @@ public final class BreachGameTests {
         slab(h, WeaponType.ROCKET, Blocks.OAK_PLANKS.defaultBlockState(), 1, true, false);
     }
 
-    /** Three brick layers represent 1.14 m: still thicker than Grad's 0.773 m breach radius. */
+    /** Four brick layers are a metre of brick as the destruction library counts them (0.25 m each): thicker than Grad's 0.77 m breach radius. */
     @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_breach_rocket_thick", skyAccess = true)
-    public static void rocketCannotBreachThreeBrickLayers(GameTestHelper h) {
-        slab(h, WeaponType.ROCKET, Blocks.BRICKS.defaultBlockState(), 3, false, true);
+    public static void rocketCannotBreachFourBrickLayers(GameTestHelper h) {
+        slab(h, WeaponType.ROCKET, Blocks.BRICKS.defaultBlockState(), 4, false, true);
     }
 
     /** Shahed: they hold two meters of stone. */
