@@ -204,7 +204,7 @@ public final class MatterGame {
 
     /** {@code seconds} of a fire on the ground, begun {@code late} ticks ago. */
     public static void fire(double watts, double sootPerJoule, double radius, double x, double y, double z, double seconds, long late) {
-        add(Fires.burning(watts, sootPerJoule, radius, seconds, 7), new Vec3(x, y, z), y, late, 7);
+        add(Fires.burning(watts, sootPerJoule, radius, seconds, 7), new Vec3(x, y, z), y, late, 7).steady();
     }
 
     /** A nuclear detonation: the haze blanket of its wave and of its fires, by its own clock. The mushroom is not the engine's yet. */

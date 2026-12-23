@@ -22,7 +22,7 @@ final class MatterCost {
     private int next, frames;
     private double sum, steps, lengths;
     private long lastOwn;
-    private final double[] length = new double[RING];
+    private final double[] length = new double[RING], works = new double[RING];
     double coarser = CELLS > 0 ? CELLS : 1, last;
     /** Checks: cells this many times the setting's whatever they cost, {@code -Dmatter.cells=1}: what a frame costs with fine ones, and how they look. */
     private static final double CELLS = Double.parseDouble(System.getProperty("matter.cells", "0"));
@@ -37,8 +37,11 @@ final class MatterCost {
     /** {@code own}: the player's view, which ends a frame; a camera feed's time belongs to the frame it is drawn for. */
     void begin(boolean own) { read(); begun = !waiting[next]; if (begun) { this.own[next] = own; length[next] = 0; if (own) { long now = System.nanoTime(); length[next] = Math.min((now - lastOwn) / 1e6, PAUSE); lastOwn = now; } parted[next] = false; busy[next] = System.nanoTime(); GL33.glQueryCounter(queries[3 * next], GL33.GL_TIMESTAMP); } }
 
-    /** The frame's share of a step and the light of a solution are done, what follows is the picture. */
-    void picture() { if (begun) { parted[next] = true; GL33.glQueryCounter(queries[3 * next + 2], GL33.GL_TIMESTAMP); } }
+    /**
+     * The frame's share of a step and the light of a solution are done, what follows is the picture. {@code works}: what its works usually take on the card, ms; NaN: not known. Between the
+     * stamps the card also waits for the thread that prepares the step, the longer the fewer frames there are, and that is no cost of the cells.
+     */
+    void picture(double works) { if (begun) { parted[next] = true; this.works[next] = works; GL33.glQueryCounter(queries[3 * next + 2], GL33.GL_TIMESTAMP); } }
 
     /** {@code unseen}: it was a frame of a joiner's past, many steps in one. Its time says nothing of what the matter costs once it is
      * shown, and larger cells would change the height of the clouds; only a stall is watched for. */
@@ -58,11 +61,12 @@ final class MatterCost {
             if (!waiting[i] || GL15.glGetQueryObjecti(queries[3 * i + 1], GL15.GL_QUERY_RESULT_AVAILABLE) == 0) continue;
             waiting[i] = false; long from = GL33.glGetQueryObjectui64(queries[3 * i], GL15.GL_QUERY_RESULT), to = GL33.glGetQueryObjectui64(queries[3 * i + 1], GL15.GL_QUERY_RESULT); last = (to - from) / 1e6;
             double step = parted[i] ? (GL33.glGetQueryObjectui64(queries[3 * i + 2], GL15.GL_QUERY_RESULT) - from) / 1e6 : last;
+            double all = last; if (parted[i] && works[i] < step) { all -= step - works[i]; step = works[i]; }
             double made = busy[i] / 1e6;
             if (watch.sample(card(last, made)) != null) Matter.LOG.warn("[matter] a frame took the graphics card {} ms: {}", Math.round(last), watch.state());
             // a video export is not real time: its frames keep the setting's cells
             if (!watch.watched() || !around.live() || unseen[i] || made > MADE) continue;
-            sum += last; steps += step; lengths += length[i];
+            sum += all; steps += step; lengths += length[i];
             if (own[i] && ++frames == WINDOW) { coarser = CELLS > 0 ? CELLS : watch.state() == GpuWatch.State.FLOOR ? MOST : next(coarser, sum / WINDOW, steps / WINDOW, lengths / WINDOW, around.settings().budget()); frames = 0; sum = steps = lengths = 0; }
         }
     }
@@ -75,6 +79,8 @@ final class MatterCost {
 
     /** What the steps may always take of the budget, however dear the picture is. */
     private static final double STEPS = .6;
+    /** Budgets the steps may take of a long frame, times. A house's at 30 frames a second take 7.2 ms of 33: a fifth of the card as at 120, but over the whole of a budget of 7. */
+    private static final double SLOWEST = 1.5;
     /** The frame a budget is meant for, ms, and the longest that tells how fast the game runs: a longer one is a pause. */
     private static final double SIXTY = 1000 / 60., PAUSE = 100;
 
@@ -83,10 +89,10 @@ final class MatterCost {
      * to spare. Larger cells make the steps cheaper, for there are fewer bricks. The picture goes by the pixels: with cells four times as large its rays read a cloud an eighth to a
      * fifth less close by, about the same far off ({@code run.sh check count=1}). So the steps answer for what is theirs: held against the whole frame, a house's smoke had cells
      * four times too large for good and gained little by it. There are as many steps a second at any frame rate, so a {@code frame} (ms) of a slow game holds more of them: they count
-     * as spread over frames at 60 a second, or a plain cloud had coarse cells for good at 30. The whole budget is the most they get of any frame: the card may be what makes the game slow.
+     * as spread over frames at 60 a second, or a plain cloud had coarse cells for good at 30. One and a half budgets is the most they get of any frame ({@link #SLOWEST}): the card may be what makes the game slow.
      */
     static double next(double coarser, double ms, double step, double frame, double budget) {
-        double may = Math.max(budget - (ms - step), STEPS * budget); step *= Math.max(Math.min(SIXTY / frame, 1), may / budget);
+        double may = Math.max(budget - (ms - step), STEPS * budget); step *= Math.max(Math.min(SIXTY / frame, 1), may / (SLOWEST * budget));
         return Math.clamp(step > may ? coarser * Math.min(Math.sqrt(step / may), 1.4) : step < .85 * may ? coarser * .96 : coarser, 1, MOST);
     }
 
