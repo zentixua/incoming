@@ -42,7 +42,7 @@ void main() {
     // Of rays two pixels apart the window holds four, six or nine by its place among them: its bounds jump from pixel to pixel, and grain whose past is cut
     // to them every frame stood as a net of dots, close by and in motion. There the past is judged by a window so wide and soft that its place does not
     // matter; only where rays are grain, that is differ from the next as much as from any: where they agree there are folds to be kept
-    float broad = HALF.x == 2 ? smoothstep(.25, 2., moved) * (1. - smoothstep(.03, .08, x.x * PIX.z)) : 0.;
+    float one = x.x * PIX.z, broad = HALF.x == 2 ? smoothstep(.05, .5, moved) * (1. - smoothstep(.03, .08, one)) : 0.;       // m a pixel covers
     int R = broad > 0. ? FAR : 1 + min(HALF.x, 1);                  // few rays judge the past badly: a wider window on the chessboard
     int by = max(HALF.x, 1); ivec2 f0 = first(q - R) - q; const vec3 EYES = vec3(.2126, .7152, .0722);
     vec4 wm = vec4(0), wm2 = vec4(0), ws = vec4(0); float wn = 0., wsn = 0., step_ = 0., steps = 0.;       // the wide window's; how far rays are from the next, squared
@@ -61,7 +61,8 @@ void main() {
     if (n == 0.) { n = sw = 1.; m = soft = c; m2 = c * c; }
     m /= n; vec4 dev = sqrt(max(m2 / n - m * m, 0.)); soft /= sw;
     if (broad > 0. && steps > 0.) {
-        wm /= wn; vec4 of = max(wm2 / wn - wm * wm, 0.); broad *= 1. - smoothstep(.1, .4, 1. - step_ / steps / max(2. * dot(of.rgb, EYES), 1e-9)); of = sqrt(of);
+        wm /= wn; vec4 of = max(wm2 / wn - wm * wm, 0.); float dim = .2 * (1. - smoothstep(.015, .03, one));       // the closer, the wider a fold
+        broad *= 1. - smoothstep(.1 + dim, .4 + dim, 1. - step_ / steps / max(2. * dot(of.rgb, EYES), 1e-9)); of = sqrt(of);
         ws = clamp(ws / wsn, wm - .7 * of, wm + .7 * of);           // a lone bright ray is no spot either
         m = mix(m, wm, broad); dev = mix(dev, of, broad); soft = mix(soft, ws, broad);
     } else broad = 0.;
