@@ -110,6 +110,7 @@ neoForge {
             sourceSet = sourceSets.lab
             gameDirectory = project.file('run/gametest')
             systemProperty 'neoforge.enabledGameTestNamespaces', 'zentix_effects'
+            systemProperty 'lab.builds', System.getenv('LAB_BUILDS') ?: ''
         }
         // cost of falls in the game loop: lab/Bench.java
         partsServer {
@@ -126,6 +127,9 @@ neoForge {
             gameDirectory = project.file(System.getenv('LAB_DIR') ?: 'run/client')
             // a clip of a scene of the lab (lab/Film.java): LAB_FILM=flats xvfb-run ./gradlew runPartsClient
             systemProperty 'lab.film', System.getenv('LAB_FILM') ?: ''
+            // the scene `build`: a building of a folder of structure files (lab/Builds.java)
+            systemProperty 'lab.builds', System.getenv('LAB_BUILDS') ?: ''
+            systemProperty 'lab.build', System.getenv('LAB_BUILD') ?: ''
             // tools/parts_shots.sh: a scene of the lab played and photographed without anyone at the keyboard
             ['scene', 'shots', 'day', 'hurry', 'pace'].each { if (System.getenv("LAB_${it.toUpperCase()}")) systemProperty "zentix.lab.$it", System.getenv("LAB_${it.toUpperCase()}") }
             // tools/parts_cost.sh: scenes one after another in real time, for the frame bench (tools/stand) to measure

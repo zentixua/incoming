@@ -57,3 +57,6 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
 ## Checks
 - `./gradlew :effects:test`, `./gradlew runPartsTest` (falls in a real world; it ticks far faster than 20 a second; `LAB_NO_PHYSICS=true`: as on a machine without the library, one of the two runs in CI; without `-PmcModsDir=run/ci-mods` there is no Sable and the tests of craft pass over), `LAB_BENCH=<n> ./gradlew runPartsServer` (ticks with n nine-storey blocks falling at once; with `LAB_HITS=<m>` m charges of 50 kg at the front of each, one every other tick),
   `tools/lab_film.sh <scene>` (a clip of a `LabScene` at true speed, however slow the machine).
+- What people really build: a folder of structure files (`.nbt`, never committed: they belong to their authors; structure mods carry hundreds, flats of the
+  nineties to towers of 67 000 blocks) in `LAB_BUILDS=<folder>`: `runPartsTest` strikes each with one charge of 50 kg and nine more, prints what is left and fails
+  on what hangs; `LAB_BUILD=<name> tools/lab_film.sh build` films one.

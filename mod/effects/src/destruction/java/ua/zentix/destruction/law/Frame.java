@@ -36,7 +36,7 @@ public final class Frame {
     /** How far a crown is followed from its wood, blocks: past its own rim, to see where the next tree begins. */
     private static final int CROWN = 6;
     /** Most blocks looked at; a building larger than this is held where the look stopped. */
-    public static final int MOST = 60_000;
+    public static final int MOST = 120_000;
 
     /** A part without support; {@code tipX, tipZ}: way it topples, 0 if it only drops. */
     public record Loose(int[] nodes, double tipX, double tipZ) {}

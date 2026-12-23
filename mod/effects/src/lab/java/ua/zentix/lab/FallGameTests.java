@@ -427,6 +427,44 @@ public final class FallGameTests {
         }).thenSucceed();
     }
 
+    /** Buildings of people, from structure files of a folder ({@link Builds}; none in CI): one charge of 50 kg, then nine more. How much goes is printed, to be judged. */
+    @GameTest(template = "pad", batch = "builds", timeoutTicks = 200000)
+    public static void whatPeopleBuiltFallsAndNothingHangs(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        StringBuilder wrong = new StringBuilder();
+        var s = test.startSequence();
+        int number = 30;
+        for (var file : Builds.all()) {
+            BlockPos o = place(test, number++);
+            String name = file.getFileName().toString().replace(".nbt", "");
+            Vec3i[] n = new Vec3i[1];
+            // blocks there, blocks that hung as they were built, when struck, s
+            long[] was = new long[3];
+            int[] off = new int[1];
+            s = s.thenExecute(() -> n[0] = Builds.build(l, file, o)).thenIdle(20).thenExecute(() -> {
+                was[0] = count(l, o, n[0].getX(), n[0].getY(), n[0].getZ());
+                was[1] = hanging(l, o, n[0].getX(), n[0].getY(), n[0].getZ());
+            });
+            for (int round = 0; round < 2; round++) {
+                int first = round == 0 ? 0 : 1, last = round == 0 ? 1 : 10;
+                s = s.thenExecute(() -> {
+                    was[2] = System.nanoTime();
+                    for (int i = first; i < last; i++) Builds.strike(l, o, n[0], i, () -> off[0]++);
+                }).thenWaitUntil(() -> test.assertTrue(off[0] == last, "the charges")).thenIdle(20).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 90), name + " still falls")).thenExecute(() -> {
+                    StringBuilder which = new StringBuilder();
+                    int left = 0;
+                    for (BlockPos p : BlockPos.betweenClosed(o, o.offset(n[0].getX() - 1, n[0].getY() - 1, n[0].getZ() - 1))) if (!l.getBlockState(p).isAir()) left++;
+                    int now = hanging(l, o, n[0].getX(), n[0].getY() + 4, n[0].getZ(), which);
+                    System.out.printf("BUILDS %s %s: %d charges, %d -> %d blocks in its place (%.0f %% gone), hanging %d -> %d, %.1f s%n", name, n[0].toShortString(), last, was[0], left,
+                            100. * (was[0] - left) / was[0], was[1], now, (System.nanoTime() - was[2]) / 1e9);
+                    // a leaf with moss on it, a vine: a few stay where a wall was grown over
+                    if (now > was[1] + 5) wrong.append(name).append(' ').append(now - was[1]).append(": ").append(which).append('\n');
+                });
+            }
+        }
+        s.thenExecute(() -> test.assertTrue(wrong.isEmpty(), "hangs: " + wrong)).thenSucceed();
+    }
+
     private static int items(ServerLevel l, BlockPos o, net.minecraft.world.item.Item what) {
         int n = 0;
         for (ItemEntity i : l.getEntitiesOfClass(ItemEntity.class, new AABB(o).inflate(60))) if (i.getItem().is(what)) n += i.getItem().getCount();
