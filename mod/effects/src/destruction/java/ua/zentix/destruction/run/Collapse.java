@@ -299,7 +299,8 @@ public final class Collapse {
             broke = speed * speed / 2 * (1 - slow * slow * (1 - SCUFFED));
         }
         // what tore it out is heard as the event itself; thrown soil is dust of the crater, which whoever dug it gives
-        if (crushed || broke > 0 && !s.natural()) blows.add(new Blow(c.x, c.y, c.z, b, crushed ? (float) s.mass() * CRUSH : 0, (float) (s.mass() * Math.min(FINEST, broke))));
+        if (s.natural()) broke = 0;
+        if (crushed || broke > 0) blows.add(new Blow(c.x, c.y, c.z, b, crushed ? (float) s.mass() * CRUSH : 0, (float) (s.mass() * Math.min(FINEST, broke))));
         return true;
     }
 

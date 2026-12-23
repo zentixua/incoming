@@ -63,7 +63,7 @@ final class Struck {
             of.add(Block.stateById(s.state[b.block()]));
         }
         s.blows.clear();
-        if (++ticks % GATHERS == 0) give();
+        if (ticks++ % GATHERS == 0) give();
     }
 
     void give() {
@@ -87,7 +87,7 @@ final class Struck {
             to[4] += b[4];
         }
         List<Emitter> out = new ArrayList<>();
-        for (int k = 0, heard = 0; k < n; k++) {
+        for (int k = 0; k < n; k++) {
             double[] b = blows.get(order.get(k));
             BlockState s = of.get(order.get(k));
             double dust = b[4] * DUST * powder(BlockFacts.of(s).material());
@@ -107,8 +107,8 @@ final class Struck {
                     return Shape.ball(b[0], b[1], b[2], radius(f));
                 }
             }, mixed(own), .8, seed + 31L * given + k));
-            if (b[3] > 0 && heard++ < 3) sound(s, b);
         }
+        order.subList(0, n).stream().sorted((a, b) -> Double.compare(blows.get(b)[3], blows.get(a)[3])).limit(3).forEach(i -> sound(of.get(i), blows.get(i)));
         given++;
         if (!out.isEmpty()) Scene.add(MatterSource.of(out), at, at.y, seed + given);
         blows.clear();

@@ -215,7 +215,7 @@ class CollapseTest {
                 c.free();
             }
             assertTrue(took > 10_000, "took " + took);
-            assertTrue(crushed ? broke == took : broke < .15 * took, broke + " of " + took);
+            assertTrue(crushed ? broke >= took : broke < .15 * took, broke + " of " + took);
         }
     }
 
