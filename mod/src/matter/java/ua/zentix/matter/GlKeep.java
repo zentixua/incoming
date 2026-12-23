@@ -61,11 +61,11 @@ final class GlKeep {
 
     void restore() {
         for (int u = 0; u < UNITS; u++) {
-            GL13C.glActiveTexture(GL13C.GL_TEXTURE0 + u);
+            unit(GL13C.GL_TEXTURE0 + u); GlStateManager._bindTexture(units[u * BINDINGS.length]);
             for (int k = 0; k < TARGETS.length; k++) GL11C.glBindTexture(TARGETS[k], units[u * BINDINGS.length + k]);
             GL33C.glBindSampler(u, units[u * BINDINGS.length + TARGETS.length]);
         }
-        GL13C.glActiveTexture(active);
+        unit(active);
         for (int i = 0; i < unpack.length; i++) GL11C.glPixelStorei(UNPACK[i], unpack[i]);
         GL15C.glBindBuffer(GL21C.GL_PIXEL_UNPACK_BUFFER, unpackBuffer);
         for (int i = 0; i < BUFFERS; i++) {
@@ -81,6 +81,12 @@ final class GlKeep {
         GlStateManager._depthMask(writes); GlStateManager._blendFuncSeparate(blend[0], blend[1], blend[2], blend[3]);
         GlStateManager._colorMask(mask[0] != 0, mask[1] != 0, mask[2] != 0, mask[3] != 0); GlStateManager._viewport(view[0], view[1], view[2], view[3]);
     }
+
+    /**
+     * To OpenGL and to the game's cache alike. Whoever drew may have moved only one of them: a cache that takes another unit for the active one
+     * skips the next switch, and the game binds its texture to a unit nobody reads (seen with Sodium: cracks beside a fire came out in a foreign texture).
+     */
+    private static void unit(int unit) { GlStateManager._activeTexture(unit); GL13C.glActiveTexture(unit); }
 
     /** What differs from another reading, in words; empty: nothing. */
     List<String> differs(GlKeep o) {
