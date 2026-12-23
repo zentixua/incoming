@@ -15,7 +15,8 @@ paths:
 
 Narrow rules: `client-views.md` (camera feeds), `client-fx-passes.md` (see-through blocks, half resolution, water
 decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `client-pall.md` (nuclear volume), `dust-wave.md`,
-`client-plume.md` (flame, trail), `client-blast-fx.md`, `client-smoke.md` (cloud volumes).
+`client-plume.md` (flame, trail), `client-blast-fx.md`, `client-smoke.md` (smoke sources, preparation),
+`client-smoke-volume.md` (cloud volumes).
 
 ## The layer
 - Own particles (`fx/particle`, pool `FxPool`) draw in their own layer after the world (`fx/layer/FxLayer`,

@@ -34,8 +34,8 @@ The standard modder loop (docs/dev-pipeline.md, section 2): one dev client in a 
 runs wherever the agent works, a cloud container included (vanilla on the CPU).
 - `tools/dev_client.sh start <save> --from <world>`; a terrain-dependent defect runs in a copy of that real map.
 - Set the scene with vanilla commands (`tools/dev_client.sh cmd`): `/tp`, `/time set`, `/weather`, the strike; hold a
-  moment with `/tick freeze`, move it with `/tick step <ticks>` (nuclear show and particles hold; ordinary strike smoke
-  keeps running).
+  moment with `/tick freeze`, move it with `/tick step <ticks>` (the nuclear show, particles and strike smoke all
+  hold).
 - `tools/dev_client.sh swap` compiles and hot-swaps Java and reloads shaders/textures (F3+T); restart only for
   registrations, static initializers, packet formats or mixins. Numbers tuned by eye live in the config file.
   A held burst keeps what was built at its birth: changes there need a new burst.
@@ -47,7 +47,7 @@ runs wherever the agent works, a cloud container included (vanilla on the CPU).
 ## Judge in motion
 - Compare frames at fixed times and a clip beside the reference and the version Artem last saw. Stills don't judge
   motion; `tools/clip_metrics.py` (`change`, `flicker`, `period --edge`) measures our take and the reference alike.
-- A fresh Claude session that did not build it judges the result against the traits (Codex reviews code only).
+- A fresh Claude session that did not build it judges the result against the traits.
 - Show the conditions the change touches (sizes, water, several at once, the effect's whole life, server settings).
   Quality presets scale the model, never swap in an older one. Under a shader pack the effect works and looks at least
   as good.
