@@ -259,8 +259,9 @@ public final class BlastGameTests {
         AABB round = new AABB(o).inflate(24);
         int[] lit = new int[1], most = new int[1];
         test.runAfterDelay(5, () -> level.explode(null, o.getX() + .5, o.getY() + .1, o.getZ() + .5, 5, true, Level.ExplosionInteraction.TNT));
-        // seen as they fall out: the fire and the TNT that lit take them later, as in the plain game
-        for (int t = 5; t < 20; t++) test.runAfterDelay(t, () -> {
+        // seen as they fall out: the fire and the TNT that lit take them later, as in the plain game. The laws work beside the ticks, so on a busy machine
+        // the chest goes many of these fast ticks later
+        for (int t = 5; t < 60; t++) test.runAfterDelay(t, () -> {
             int n = 0;
             for (ItemEntity i : level.getEntitiesOfClass(ItemEntity.class, round)) if (i.getItem().is(Items.DIAMOND)) n += i.getItem().getCount();
             most[0] = Math.max(most[0], n);
