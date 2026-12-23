@@ -134,7 +134,8 @@ final class Flames {
             if (gas != null && e.getFrustum().isVisible(gas)) seen.add(b);
         }
         if (price != null) price.stamp();
-        for (; owed >= STEP; owed -= STEP) {
+        // a hair before its time, or frames of just a step would by turns get none and two
+        for (; owed > STEP - 1e-4; owed = Math.max(0, owed - STEP)) {
             time = (time + STEP) % 3600;
             for (Blaze b : blazes) if (b.flow != null) b.flow.step(STEP, time, wind.x() * wind.speed(), wind.z() * wind.speed());
         }

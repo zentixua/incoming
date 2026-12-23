@@ -83,18 +83,24 @@ public final class FiresGameTests {
                 .thenExecute(() -> t.assertTrue(level.getBlockState(fire).is(Blocks.FIRE), "the hearth went out")).thenSucceed();
     }
 
-    /** The char stays a log, and the game would keep a fire on it for ever. */
+    /** The char stays a log, and the game would keep a fire on it for ever. Chance, by the place, leaves a log as char or not: so a row of them, one of which is. */
     @GameTest(template = "pad", timeoutTicks = 12000)
     public static void aFireOnABurntLogGoesOut(GameTestHelper t) {
         ServerLevel level = t.getLevel();
-        BlockPos log = t.absolutePos(AT);
-        level.setBlockAndUpdate(log, Blocks.OAK_LOG.defaultBlockState());
-        Fires.light(level, log, Cause.of(WorldFires.ORIGIN, null, null, WorldRules.ALL));
-        t.startSequence().thenWaitUntil(() -> t.assertTrue(Fires.burns(level, log), "not lit")).thenWaitUntil(() -> t.assertTrue(!Fires.burns(level, log) && !Fires.fuel(level, log), "it still burns"))
+        List<BlockPos> logs = new ArrayList<>();
+        for (int y = 0; y < 8; y++) logs.add(t.absolutePos(AT.above(2 * y)));
+        BlockPos[] left = {null};
+        for (BlockPos p : logs) {
+            level.setBlockAndUpdate(p, Blocks.OAK_LOG.defaultBlockState());
+            Fires.light(level, p, Cause.of(WorldFires.ORIGIN, null, null, WorldRules.ALL));
+        }
+        t.startSequence().thenWaitUntil(() -> t.assertTrue(logs.stream().allMatch(p -> Fires.burns(level, p)), "not lit"))
+                .thenWaitUntil(() -> t.assertTrue(logs.stream().noneMatch(p -> Fires.burns(level, p) || Fires.fuel(level, p)), "it still burns"))
                 .thenExecute(() -> {
-                    t.assertTrue(level.getBlockState(log).is(Blocks.OAK_LOG), "no charred log is left");
-                    level.setBlockAndUpdate(log.above(), Blocks.FIRE.defaultBlockState());
-                }).thenWaitUntil(() -> t.assertTrue(level.getBlockState(log.above()).isAir(), "it burns on on a burnt log")).thenSucceed();
+                    for (BlockPos p : logs) if (level.getBlockState(p).is(Blocks.OAK_LOG)) left[0] = p;
+                    t.assertTrue(left[0] != null, "no charred log is left");
+                    level.setBlockAndUpdate(left[0].above(), Blocks.FIRE.defaultBlockState());
+                }).thenWaitUntil(() -> t.assertTrue(level.getBlockState(left[0].above()).isAir(), "it burns on on a burnt log")).thenSucceed();
     }
 
     /** Lava, lightning: none has a line of code here, the game puts its fire down for them. */
