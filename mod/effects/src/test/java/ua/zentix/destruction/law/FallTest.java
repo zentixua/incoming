@@ -186,4 +186,15 @@ class FallTest {
             assertEquals(0, roofLeft(top, 7, 2, 0), "corners of a wall hold a small roof");
         }
     }
+
+    /** Players build what no engineer would: a house beside its own foot, on a stalk. It stood, so a block mined off it does not fell it; half its foot does. */
+    @Test
+    void whatStoodAskewStands() {
+        Town t = new Town().box(0, 0, 0, 2, 5, 2, Stuffs.LOG).box(0, 6, 0, 13, 6, 6, Stuffs.BOARDS).box(1, 7, 0, 13, 12, 0, Stuffs.BOARDS).box(1, 7, 6, 13, 12, 6, Stuffs.BOARDS);
+        for (int[] b : new int[][]{{0, 3, 0}, {2, 1, 2}, {5, 9, 0}, {13, 6, 3}})
+            assertTrue(go("house beside its foot, one block", t, box(t, b[0], b[1], b[2], b[0], b[1], b[2])).fell.size() < 5);
+        assertTrue(go("house beside its foot, the foot", t, box(t, 1, 1, 0, 2, 3, 2)).fell.size() > 150);
+        Town pole = new Town().box(0, 0, 0, 0, 19, 0, Stuffs.LOG);
+        assertTrue(go("pole, its top", pole, box(pole, 0, 19, 0, 0, 19, 0)).fell.isEmpty());
+    }
 }

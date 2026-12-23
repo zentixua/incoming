@@ -19,7 +19,8 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
 ## Laws
 - No building types, no scripts, no special cases: a wrong fall means a wrong law or a wrong `Material`. Tuned against `FallTest`'s buildings and `probe/destruction-law/gallery`, which must all still hold after a change.
 - Known limit of `Frame`: it counts how much load a bond carries, not how far, so a one-block rim of a blown-out roof can stand on posts nine blocks apart (scene `blast-inside`). Lowering a material's `shear` does not cure it; a plain term for bending (load times its way) makes failures run through a whole block of flats.
-- Only what was touched falls: `Frame` takes the state before the event as the measure, so a player's building that breaks the rules stands until it is hit.
+- Only what was touched falls: `Frame` takes the state before the event as the measure, so a player's building that breaks the rules stands until it is hit. Balance too (`askew`): a part topples only when the event left it clearly worse than it stood.
+- Natural material is ground only where it is deep (`Frame.ground`): a floor or a roof of plain stone is a part of the building. Crowns are followed over edges as well as faces: players lay leaves corner to corner.
 - Dust and sound come from `Collapse.Blow`, the energy lost in a contact, never from a guess at how a house falls. Every place that takes energy from a piece adds a blow, once.
 
 ## Threads and order of a tick
