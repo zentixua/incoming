@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.fx.layer;
 
+import ua.zentix.base.api.SiteAir;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.ClientWeaponSpec;
 import ua.zentix.incoming.client.fx.BlastSource;
@@ -21,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class HazeTest {
     /** Pixel with field of view 70° vertically and 1080 lines, rad. */
     static final double PIXEL = Math.toRadians(70) / 1080;
-    private static final CloudModel DRONE = new CloudModel(BlastSource.of(WeaponType.DRONE, false), CloudModel.Air.STANDARD);
+    private static final CloudModel DRONE = new CloudModel(BlastSource.of(WeaponType.DRONE, false), SiteAir.STANDARD);
 
     static HeatPass.Frame frame(double pixel) {
         HeatPass.Frame f = new HeatPass.Frame();

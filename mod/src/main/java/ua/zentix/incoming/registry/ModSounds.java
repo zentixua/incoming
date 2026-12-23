@@ -40,10 +40,6 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> LOITER_ENGINE_FAR = register("loiter.engine.far");
     public static final DeferredHolder<SoundEvent, SoundEvent> LOITER_DIVE = register("loiter.dive");
     public static final DeferredHolder<SoundEvent, SoundEvent> LOITER_LAUNCH = register("loiter.launch");
-    public static final DeferredHolder<SoundEvent, SoundEvent> BLAST_NEAR = register("blast.near");
-    public static final DeferredHolder<SoundEvent, SoundEvent> BLAST_SUB = register("blast.sub");
-    public static final DeferredHolder<SoundEvent, SoundEvent> BLAST_MID = register("blast.mid");
-    public static final DeferredHolder<SoundEvent, SoundEvent> BLAST_FAR = register("blast.far");
     public static final DeferredHolder<SoundEvent, SoundEvent> DEBRIS_FALL = register("debris.fall");
     /** A single debris piece landing: clod or stone, metal weapon part ({@code client.sound.StrikeClatter}). */
     public static final DeferredHolder<SoundEvent, SoundEvent> DEBRIS_LAND = register("debris.land"), DEBRIS_LAND_METAL = register("debris.land_metal");

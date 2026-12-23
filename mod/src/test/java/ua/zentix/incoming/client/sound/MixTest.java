@@ -1,5 +1,8 @@
 package ua.zentix.incoming.client.sound;
 
+import ua.zentix.blast.client.BlastMix;
+import ua.zentix.scene.sound.BlastEchoes;
+import ua.zentix.scene.sound.EchoMix;
 import org.junit.jupiter.api.Test;
 import ua.zentix.scene.sound.Envelope;
 import ua.zentix.scene.sound.Envelopes;
@@ -128,10 +131,10 @@ class MixTest {
         float[] e = flat(1, 40);
         Mix mix = new Mix();
         Mix.Blast far = null;
-        for (int i = 0; i < 10; i++) far = blast(mix, 0, BlastMix.at(rocket, 50), e);
-        Mix.Blast near = blast(mix, 0, BlastMix.at(rocket, 13), e);
+        for (int i = 0; i < 10; i++) far = blast(mix, 0, BlastMix.at(BlastSounds.charge(rocket), 50), e);
+        Mix.Blast near = blast(mix, 0, BlastMix.at(BlastSounds.charge(rocket), 13), e);
         mix.at(1);
-        double pressures = 20 * Math.log10(BlastMix.pressure(rocket, 13) / BlastMix.pressure(rocket, 50));
+        double pressures = 20 * Math.log10(BlastMix.pressure(BlastSounds.charge(rocket), 13) / BlastMix.pressure(BlastSounds.charge(rocket), 50));
         assertEquals(1, mix.heard(), 1e-6, "the barrage fills the ceiling");
         // perspective shares differ by distance (air, crack): within a decibel of the pressure share
         assertEquals(pressures, db(near.heard() / far.heard()), 1, "13 m over 50 m by its pressure share");
@@ -515,7 +518,7 @@ class MixTest {
         int next = 0;
         for (int tick = 0; tick < seconds * 20; tick++) {
             while (next < blasts && at[next] <= tick) {
-                layers[next] = BlastMix.at(rocket, dist[next]);
+                layers[next] = BlastMix.at(BlastSounds.charge(rocket), dist[next]);
                 BlastMix.Layers l = layers[next];
                 mb[next] = mix.blast(tick);
                 if (l.near() > 0) mb[next].add(new Mix.Layer(eNear, pitch, l.near()));
@@ -582,7 +585,8 @@ class MixTest {
     static float[][] load(String name, int count, int rate) throws IOException {
         float[][] out = new float[count][];
         for (int i = 0; i < count; i++) {
-            String path = "/assets/incoming/sounds/" + name + "_" + (i + 1) + ".ogg";
+            // explosions' recordings are the blast library's
+            String path = (name.matches("blast_(near|mid|far|sub)") ? "/assets/zentix_effects/sounds/explosion/" + name.substring(6) : "/assets/incoming/sounds/" + name) + "_" + (i + 1) + ".ogg";
             try (InputStream in = MixTest.class.getResourceAsStream(path)) {
                 assertNotNull(in, path);
                 float[][] pcm = new float[1][];

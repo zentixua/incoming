@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.ClientWeaponSpec;
 import ua.zentix.incoming.client.ClientWeaponSpec.FarLook;
 import ua.zentix.incoming.entity.FlightPhase;
-import ua.zentix.incoming.nuclear.model.BlackBody;
+import ua.zentix.base.api.BlackBody;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.base.api.StandardAtmosphere;
 

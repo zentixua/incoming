@@ -8,6 +8,9 @@ public final class Shock {
     /** Pressure, speed of sound and density of still air at the ground. */
     public static final double P0 = 101_325, SOUND = 343, RHO0 = 1.225;
 
+    /** On hard ground a charge works as this much more of it: the ground gives the wave back, less what digs the crater. */
+    public static final double GROUND = 1.8;
+
     private Shock() {}
 
     /** Incident overpressure at {@code r}, Pa. */

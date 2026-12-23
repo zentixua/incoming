@@ -13,7 +13,7 @@ only: no caps, stems or outlines.
 - **Amounts**, all in units the solver integrates over volume: soot, fine dust, coarse dust, mist and thrown grains as extinction area, m²
   (mass × mass extinction); heat as buoyancy, m⁴/s² (g·Q/(ρ·c_p·T)); gas, m³; push, m⁴/s (momentum over air density), with a part directed
   away from the axis. `Emitter.rate` gives them per second.
-- **Front** (`GroundWave` makes ours): by distance and kind of ground, the dust the blast wind lifts from a square metre, its arrival, duration and layer top.
+- **Front** (`GroundWave` makes a detonation's, `LandBlast.wave` of the explosions library a charge's): by distance and kind of ground, the dust the blast wind lifts from a square metre, its arrival, duration and layer top.
 - **Unevenness**: a weight by direction (for the wave: by place on the ground) from an integer hash of the seed, the same on every client. Where
   a ball throws more it reaches farther, not denser (radius × weight^⅓): a denser patch inside opaque matter is not seen. On the ground more is
   denser. presentation.
@@ -22,25 +22,27 @@ Fine dust is the 3, 15 and 40 µm bins of `DustModel` (settling at most 0.12 m/s
 
 ## Laws
 
+What a charge gives (the first ten rows, and water) is computed by the explosions library, one law for a strike and for a TNT: `LandBlast`, `WaterBlast` in `mod/effects/src/blast`; `Burst` names a strike's charge, fuel, ground and crater.
+
 | Cause | Law | Source |
 |---|---|---|
-| Charge heat | 1.3 MJ/kg TNT left in the air, over 0.02·W^⅓ s (est.) | Church 1969 through `CloudModel.HE_HEAT` |
-| Charge soot | free carbon × 0.03 × 10⁴ m²/kg | EPA/600/R-98/103 through `CloudModel` |
+| Charge heat | 1.3 MJ/kg TNT left in the air, over 0.02·W^⅓ s (est.) | Church 1969 |
+| Charge soot | free carbon × 0.03 × 10⁴ m²/kg | EPA/600/R-98/103 |
 | Charge gas | the volume its heat makes, B/g, and 0.7 m³/kg of products (est.) | constant-pressure heating |
 | Stirring | 0.1 of 2000 m/s of the products' mass, outward (est.) | only its uneven part survives the pressure |
-| Tank fuel | ¾ burns in a ball of 5.8·M^⅓ m over 0.45·M^⅓ s, what is left falling as (1 − t/T)³ (est.: burnt at its surface), 0.3 radiated; flight momentum along the ground kept | CCPS 1994 through `FuelFireball` |
+| Tank fuel | ¾ burns in a ball of 5.8·M^⅓ m over 0.45·M^⅓ s, what is left falling as (1 − t/T)³ (est.: burnt at its surface), 0.3 radiated; flight momentum along the ground kept | CCPS 1994 through `FuelBall` |
 | Fuel soot | pool-fire yield 0.04 × 0.1 (est.) | held to footage: grey-brown clouds, albedo about 0.6 with the crater's dust |
 | Crater dust | mass × 0.00253 with the detonation products, × 0.00734 with the thrown soil, both small, the slowest half of the latter also in the products (est.: such grains stop in millimetres of air and go with the gas; none for the fuel's ball); × 0.0185 coarse along the ground | COMBIC, ARL-TR-1831, table B-9. Plumes over open detonations hold 0.13 to 0.20 kg of PM10 a kilogram of TNT, soil taken in (Aurell et al. 2011 and the optical measurement in J. Air Waste Manage. Assoc., doi 10.1080/10962247.2013.851045); here 0.17 |
 | Stem | 0.3 of the heat and soot of products and fuel, and with it 0.4 of the slowest soil's small dust, goes up from the crater with the ball and after it, over 0.8·B^¼ s (B: buoyancy, m⁴/s²; a missile 16 s, a Shahed-136 10 s), dying down, from a foot 0.8 of the radius the gas fills; in raids and far strikes in half the time (all est.) | what stays in the crater, its soil and the sprayed fuel; COMBIC has three times the cap's dust in the stem. A missile's stem after 15 s is 20 m wide under a head of 68 m; all given at once it was 1 m |
 | Crushed hard ground | fines `Matter.fines`, split in the same proportions; no thrown grains | `BlastTarget.Matter` |
-| Thrown soil | jets at 45° ± 10°, uneven shares, by classes of speed ending at 4, 15, 50, 100 % of the mass (est.): eight, eight, four, and the slowest half as one low column over the crater; in a raid or from 400 m away one stream a class: thin streaks tens of metres long, half the soil low round the crater; slowed as 5 cm clods where soil is cohesive or as one body until it has swept its mass of air (est.); the air of a stream takes its push only until both move together (est.); dust shed on the way up | `EjectaLaw`; drag of a sphere |
+| Thrown soil | jets at 45° ± 10°, uneven shares, by classes of speed ending at 4, 15, 50, 100 % of the mass (est.): eight, eight, four, and the slowest half as one low column over the crater; in a raid or from 400 m away one stream a class: thin streaks tens of metres long, half the soil low round the crater; slowed as 5 cm clods where soil is cohesive or as one body until it has swept its mass of air (est.); the air of a stream takes its push only until both move together (est.); dust shed on the way up | Housen, Schmidt, Holsapple 1983; drag of a sphere |
 | Ground skirt | ring from the crater to 4·W^⅓ m in 0.5 s; in a bowl wider than the crater (walls from 2 m high and steeper than 1:2 all round, est.: `OurLand.open`) to its walls | ASL-CR-80-32 |
-| Wave dust | `DustModel.chemical` by ground: sand threshold 0.28 m/s, bare soil 0.34, snow as soil (white, est.), a fifth of it (est.: the wind lasts hundredths of a second); turf: a twelfth (est.) of the soil torn turf frees, by the excess of the wind's shear over the turf's strength; stone, brick, wood: the same wind takes the dust that lies on them, 1.2 g/m² at most (quiet streets, AP-42: 2.5 in 1996, 0.6 in 2011; presentation: twice `DustModel.Surface.HARD`); water: none | Gaj and Small 1991, Kuhl; `Ground` |
+| Wave dust | by ground, a table of the entrainment law over W^⅓ (`LandBlast.wave`; under a charge high in the air it gives about half of the law's dust): sand threshold 0.28 m/s, bare soil 0.34, snow as soil (white, est.), a fifth of it (est.: the wind lasts hundredths of a second); turf: a twelfth (est.) of the soil torn turf frees, by the excess of the wind's shear over the turf's strength; stone, brick, wood: the same wind takes the dust that lies on them, 1.2 g/m² at most (quiet streets, AP-42: 2.5 in 1996, 0.6 in 2011; presentation: twice `DustModel.Surface.HARD`); water: none | Gaj and Small 1991, Kuhl; `Ground.lies` |
 | Buried burst | crater, heat, soot, skirt and wave by `BuriedBlast`; throw steeper by up to 30° (est.); held in: a choked jet from the bore until the gas is out, then subsidence | `BuriedBlast` |
 | Collapse | 0.32 m²/kg after an 8 m fall, proportional to the fall (est.); air under it leaves sideways at half the fall's speed (est.) | `Collapse.HEATLESS_FINE`; Rittinger |
 | Crater fuel, substation oil | convective 0.7 of the heat and the soot over the flame's height, course of `FuelPool.share` | Heskestad; NFPA 92 |
 | Launch and trail | one law along the path: `LaunchJet.groundShare` of heat, smoke and push goes into the ground's disc with its dust, the rest into the air behind the nozzle | Papanicolaou and List 1988 |
-| Water | jets of drops, then a ring of fine spray as the column falls; fuel burns above it as over land; no dust | `WaterBlast` |
+| Water | twenty jets of drops of three speeds, few and thin the fast, a dome the slow (est.), in raids and far off a dozen thicker ones; then a ring of fine spray as the slow water falls; fuel burns above it as over land; no dust. Ordinary explosions throw it half as high (not physical) | Swisdak 1978; `WaterBlast` of the explosions library |
 | Nuclear wave | `DustModel.column` to where its depth is 0.02, with the flash's heat in the ground given off over 60 s; a town gives debris dust | `DustModel` |
 | Fire-zone haze | depth × 2R × wind × `FireStormLaw.smoke`: what keeps the haze over the zone while the wind carries it away | `SmokeParcels` |
 

@@ -22,6 +22,7 @@ import net.neoforged.neoforge.event.level.ChunkEvent;
 import ua.zentix.base.Base;
 import ua.zentix.scene.sound.Ear;
 import ua.zentix.scene.sound.Envelopes;
+import ua.zentix.scene.sound.OwnSources;
 import ua.zentix.scene.sound.SoundFilters;
 import ua.zentix.scene.view.LodDepth;
 import ua.zentix.scene.view.SceneDepth;
@@ -40,6 +41,8 @@ public final class SceneClient {
         });
         NeoForge.EVENT_BUS.addListener(SoundFilters::onSound);
         NeoForge.EVENT_BUS.addListener(SoundFilters::onStream);
+        NeoForge.EVENT_BUS.addListener(OwnSources::frame);
+        NeoForge.EVENT_BUS.addListener(OwnSources::onSource);
         SoundFilters.simple(Senses.HEARING);
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> Senses.tick());
         // after every law of hearing has moved

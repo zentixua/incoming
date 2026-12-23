@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.sound;
 
+import ua.zentix.blast.client.BlastMix;
 import org.junit.jupiter.api.Test;
 import ua.zentix.scene.sound.Loudness;
 import ua.zentix.incoming.entity.FlightPhase;

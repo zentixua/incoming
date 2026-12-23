@@ -31,6 +31,7 @@ import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL20;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.Base;
+import ua.zentix.blast.law.Fireball;
 import ua.zentix.matter.Matter;
 import ua.zentix.scene.Scene;
 

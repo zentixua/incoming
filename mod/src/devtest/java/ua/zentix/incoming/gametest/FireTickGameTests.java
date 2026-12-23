@@ -17,7 +17,7 @@ import ua.zentix.fire.Fires;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.entity.DebrisEntity;
-import ua.zentix.incoming.nuclear.model.FuelFireball;
+import ua.zentix.blast.law.FuelBall;
 import ua.zentix.incoming.strike.StrikeRules;
 import ua.zentix.incoming.strike.StrikeWorld;
 import ua.zentix.incoming.strike.WeaponType;
@@ -66,7 +66,7 @@ public final class FireTickGameTests {
         });
         Vec3 at = Vec3.atBottomCenterOf(h.absolutePos(CENTER));
         WeaponType weapon = WeaponType.MISSILE;
-        double r = FuelFireball.diameter(FuelFireball.ballKg(weapon.spec().fuelAtImpact())) / 2;
+        double r = FuelBall.diameter(FuelBall.ballKg(weapon.spec().fuelAtImpact())) / 2;
         BlockState leaves = Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
         List<BlockPos> fuel = new ArrayList<>();
         // 16 leaf columns, 3 blocks high, between 3 m and half the ball radius: outside the crater fuel's cells

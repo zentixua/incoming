@@ -29,7 +29,7 @@ final class Bodies {
     static void harm(ServerLevel level, Author a, Vec3 at, double power, Blast blast, Collection<? extends Entity> bodies) {
         Explosion x = a.x;
         for (Entity b : bodies) {
-            if (b.isRemoved() || b.level() != level || b.ignoreExplosion(x)) continue;
+            if (b.isRemoved() || b.level() != level || a.spares(b)) continue;
             double bx = b.getX(), bz = b.getZ(), peak = 0, impulse = 0, open = 0;
             // what reaches the least hidden part of it: feet, middle, eyes
             for (double y : new double[]{b.getY() + .1, b.getY(.5), b.getEyeY()}) {
@@ -90,7 +90,7 @@ final class Bodies {
         double[] hit = new double[2];
         for (Entity e : round(level, x, at, Water.FURTHEST, false, writer)) {
             LivingEntity b = (LivingEntity) e;
-            if (!b.isInWater() || b.ignoreExplosion(x)) continue;
+            if (!b.isInWater() || a.spares(b)) continue;
             AABB box = b.getBoundingBox();
             double y = b.getY(Math.min(.5, .5 * b.getFluidTypeHeight(b.getMaxHeightFluidType()) / Math.max(.1, b.getBbHeight())));
             Water.hit(cells, at.x, at.y, at.z, kg, b.getX(), y, b.getZ(), box.getXsize() * box.getYsize() * box.getZsize(), .25 + .5 * level.random.nextDouble(), hit);

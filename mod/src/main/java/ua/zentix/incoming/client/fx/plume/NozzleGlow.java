@@ -1,7 +1,8 @@
 package ua.zentix.incoming.client.fx.plume;
 
+import ua.zentix.blast.law.Thermal;
 import ua.zentix.incoming.entity.FlightPhase;
-import ua.zentix.incoming.nuclear.model.BlackBody;
+import ua.zentix.base.api.BlackBody;
 import ua.zentix.incoming.strike.ThrustCurve;
 import ua.zentix.base.api.StandardAtmosphere;
 

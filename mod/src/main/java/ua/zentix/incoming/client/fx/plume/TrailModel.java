@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.fx.plume;
 
+import ua.zentix.blast.law.Thermal;
 import net.minecraft.util.Mth;
 import ua.zentix.base.api.Stability;
 

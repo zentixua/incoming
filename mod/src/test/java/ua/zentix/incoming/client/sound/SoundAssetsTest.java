@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.sound;
 
+import ua.zentix.scene.sound.EchoMix;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -39,9 +40,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SoundAssetsTest {
     private static final String ASSETS = "/assets/incoming/";
     /** Angles of one explosion: the option selects one seed, so there are equal numbers of options. */
-    private static final List<String> PERSPECTIVES = List.of("blast.near", "blast.mid", "blast.far");
+    private static final List<String> PERSPECTIVES = List.of("explosion.near", "explosion.mid", "explosion.far");
     /** Explosions are played at the tick of the arrival of the front: the files are parsed in advance, without delay on the first sound. */
-    private static final List<String> PRELOAD = List.of("blast.near", "blast.mid", "blast.far", "blast.sub");
+    private static final List<String> PRELOAD = List.of("explosion.near", "explosion.mid", "explosion.far", "explosion.low");
 
     @Test
     void craterFireHasNoBakedFadeOrSilentLoopBoundary() throws IOException {
@@ -166,6 +167,31 @@ class SoundAssetsTest {
         return out;
     }
 
+    /** The blast library's own: {@code BlastSound} plays them. */
+    @Test
+    void explosionsOfTheLibraryAreWhole() throws IOException {
+        JsonObject json = JsonParser.parseReader(new InputStreamReader(open("/assets/zentix_effects/sounds.json"), StandardCharsets.UTF_8)).getAsJsonObject();
+        for (String p : PRELOAD) {
+            for (JsonElement s : json.getAsJsonObject(p).getAsJsonArray("sounds")) {
+                String name = s.getAsJsonObject().get("name").getAsString();
+                try (InputStream in = open("/assets/zentix_effects/sounds/" + name.substring("zentix_effects:".length()) + ".ogg")) {
+                    assertEquals(1, vorbisChannels(in.readNBytes(4096)), name + ": channels");
+                }
+            }
+        }
+        for (String p : PERSPECTIVES) {
+            assertEquals(variants(json, PERSPECTIVES.get(0)), variants(json, p), "the options for angles are equal: " + p);
+            for (JsonElement s : json.getAsJsonObject(p).getAsJsonArray("sounds")) {
+                assertTrue(!s.isJsonObject() || !s.getAsJsonObject().has("weight"), p + ": weights are equal - otherwise the seed will select different records");
+            }
+        }
+        for (String p : PRELOAD) {
+            for (JsonElement s : json.getAsJsonObject(p).getAsJsonArray("sounds")) {
+                assertTrue(s.isJsonObject() && s.getAsJsonObject().has("preload") && s.getAsJsonObject().get("preload").getAsBoolean(), p + ": preload");
+            }
+        }
+    }
+
     @Test
     void everyEventHasMonoFiles() throws IOException {
         JsonObject json = JsonParser.parseReader(new InputStreamReader(open(ASSETS + "sounds.json"), StandardCharsets.UTF_8)).getAsJsonObject();
@@ -186,17 +212,6 @@ class SoundAssetsTest {
         while (m.find()) registered.add(m.group(1));
         assertTrue(registered.size() > 30);
         assertEquals(registered, json.keySet(), "events ModSounds and sounds.json");
-        for (String p : PERSPECTIVES) {
-            assertEquals(variants(json, PERSPECTIVES.get(0)), variants(json, p), "the options for angles are equal: " + p);
-            for (JsonElement s : json.getAsJsonObject(p).getAsJsonArray("sounds")) {
-                assertTrue(!s.isJsonObject() || !s.getAsJsonObject().has("weight"), p + ": weights are equal - otherwise the seed will select different records");
-            }
-        }
-        for (String p : PRELOAD) {
-            for (JsonElement s : json.getAsJsonObject(p).getAsJsonArray("sounds")) {
-                assertTrue(s.isJsonObject() && s.getAsJsonObject().has("preload") && s.getAsJsonObject().get("preload").getAsBoolean(), p + ": preload");
-            }
-        }
         try (InputStream in = open(ASSETS + "sounds/credits.txt")) {
             assertTrue(new String(in.readAllBytes(), StandardCharsets.UTF_8).contains("freesound.org"));
         }

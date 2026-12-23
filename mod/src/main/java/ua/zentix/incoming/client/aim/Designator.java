@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.aim;
 
+import ua.zentix.base.api.Sightline;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.ryanhcode.sable.companion.SubLevelAccess;
@@ -32,7 +33,6 @@ import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.far.FarTerrain;
 import ua.zentix.incoming.client.far.Sight;
-import ua.zentix.incoming.client.far.Sightline;
 import ua.zentix.incoming.client.map.TerrainTiles;
 import ua.zentix.incoming.item.DesignatorItem;
 import ua.zentix.incoming.launcher.LauncherLinks;

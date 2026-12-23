@@ -64,7 +64,7 @@ public final class BlastVoices {
      * Channels the mod that uses the mix holds outside it: {@code loops} budgeted sounds of the game's engine, {@code own} OpenAL sources played past it.
      */
     public record Others(int loops, int own) {
-        public static final Others NONE = new Others(0, 0);
+        public static final Others NONE = new Others(0, OwnSources.MAX);
     }
     /**
      * Rest of the world, (est.): vanilla during combat — rain (new sound every few ticks, lasting 1–2 s), footsteps

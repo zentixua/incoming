@@ -1,5 +1,6 @@
 package ua.zentix.incoming.nuclear.model;
 
+import ua.zentix.base.api.sound.Exposure;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.strike.WeaponType;
 
@@ -191,11 +192,11 @@ class HearingModelTest {
     void longWaveEnergyIsTheStepEnergy() {
         for (double pa : new double[]{200, 5000, 30_000}) {
             for (double t : new double[]{0.2, 0.6, 1.3}) {
-                assertEquals(HearingModel.exposure(pa), HearingModel.exposure(pa, t), 0.02, pa + " Pa, phase " + t);
+                assertEquals(HearingModel.exposure(pa), Exposure.of(pa, t), 0.02, pa + " Pa, phase " + t);
             }
         }
         // the integral A of the shock energy is the same constant
-        assertEquals(HearingModel.STEP_A, HearingModel.exposure(1, 1e6) - 20 * Math.log10(1 / HearingModel.REFERENCE_PA), 0.01);
+        assertEquals(HearingModel.STEP_A, Exposure.of(1, 1e6) - 20 * Math.log10(1 / Exposure.REFERENCE_PA), 0.01);
     }
 
     /**
@@ -210,8 +211,8 @@ class HearingModelTest {
             assertEquals(0, HearingModel.shift(exposureAt(kg, 1.1 * onset)), 1e-9, kg + " kg: there is no shift beyond the threshold");
             assertTrue(HearingModel.shift(exposureAt(kg, 0.8 * onset)) > 1, kg + " kg: closer to the threshold - shift");
             double pa = 1000 * BlastModel.surfaceOverpressureKpa(onset, kg);
-            assertTrue(HearingModel.exposure(pa, BlastModel.chemicalPhaseSeconds(onset, kg, true)) < HearingModel.exposure(pa), "less jump");
-            assertTrue(20 * Math.log10(pa / HearingModel.REFERENCE_PA) > 160, kg + " kg: peak on the threshold");
+            assertTrue(Exposure.of(pa, BlastModel.chemicalPhaseSeconds(onset, kg, true)) < HearingModel.exposure(pa), "less jump");
+            assertTrue(20 * Math.log10(pa / Exposure.REFERENCE_PA) > 160, kg + " kg: peak on the threshold");
         }
     }
 
@@ -233,7 +234,7 @@ class HearingModelTest {
         for (double kg : new double[]{3, 6.4, 50, 450}) {
             double r = HearingModel.audibleRangeM(kg);
             assertTrue(r > prev, kg + " kg: " + r);
-            assertEquals(HearingModel.QUIET_NIGHT_A + 10 * Math.log10(HearingModel.INTEGRATION_S), HearingModel.blastExposureAt(kg, r), 0.05);
+            assertEquals(Exposure.QUIET_NIGHT_A + 10 * Math.log10(Exposure.INTEGRATION_S), HearingModel.blastExposureAt(kg, r), 0.05);
             prev = r;
         }
         assertTrue(HearingModel.audibleRangeM(450) > 8000);
@@ -241,7 +242,7 @@ class HearingModelTest {
     }
 
     private static double exposureAt(double kg, double m) {
-        return HearingModel.exposure(1000 * BlastModel.surfaceOverpressureKpa(m, kg), BlastModel.chemicalPhaseSeconds(m, kg, true));
+        return Exposure.of(1000 * BlastModel.surfaceOverpressureKpa(m, kg), BlastModel.chemicalPhaseSeconds(m, kg, true));
     }
 
     /** Where is the energy of the charge wave {@code kg} at the ear - the shift threshold, m. */
