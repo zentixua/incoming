@@ -127,6 +127,7 @@ public final class Collapse {
     private int leave(int x, int y, int z, Stuff s) {
         long k = key(x, y, z);
         int old = now.put(k, EMPTY);
+        torn.remove(k);
         solids.changed(x - x0, y - y0, z - z0);
         if (old >= 0) {
             rubble.rem(old);
@@ -217,7 +218,7 @@ public final class Collapse {
 
     /** The ground here stays, but holds on to nothing beside it any more. */
     public void loosen(int x, int y, int z) {
-        if (now.get(key(x, y, z)) == -2 && torn.add(key(x, y, z))) tore = true;
+        if (now.get(key(x, y, z)) != EMPTY && torn.add(key(x, y, z))) tore = true;
     }
 
     /** Share of blocks knocked out that fly whole: fewer when there are many pieces already. */
@@ -279,8 +280,7 @@ public final class Collapse {
 
                 @Override
                 public boolean loosened(int x, int y, int z) {
-                    long k = key(x, y, z);
-                    return torn.contains(k) && now.get(k) == -2;
+                    return torn.contains(key(x, y, z));
                 }
             }, sx, sy, sz, c, reach);
             if (old != null) frame.inherit(old);
@@ -552,7 +552,7 @@ public final class Collapse {
         int m = 0;
         for (int i = 0; i < n; i++) {
             int k = pick[i];
-            if (rnd.nextFloat() <= keep || stuff[p.block[k]].rubble() >= 1) {
+            if (rnd.nextFloat() <= keep || stuff[p.block[k]].rubble() > 1) {
                 pick[m++] = k;
                 continue;
             }

@@ -168,7 +168,7 @@ public final class Break {
                 i = impulse + (i - impulse) * Math.min(1, drains / lasts);
             }
         }
-        double was = clamp(cells.strain(x, y, z)), moved = i * i * pulse(p / resist), needed = 2 * MOVING * mass * resist * limit * (1 - was);
+        double was = Math.min(.98, clamp(cells.strain(x, y, z))), moved = i * i * pulse(p / resist), needed = 2 * MOVING * mass * resist * limit * (1 - was);
         if (moved < needed) return pack(false, way, 1 - s.cover(), 1 - s.cover(), needed > 0 ? was + (1 - was) * moved / needed : 0);
         double speed = Math.min(FASTEST, Math.sqrt(moved - needed) / mass);
         double until = Math.sqrt(2 * s.opens() * mass / p) / (2 * i / p), leak = RUBBLE_LEAK * (1 - Math.sqrt(needed / moved));

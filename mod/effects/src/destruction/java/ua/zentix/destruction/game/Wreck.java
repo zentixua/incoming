@@ -6,6 +6,7 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.HashSet;
@@ -186,8 +187,11 @@ public final class Wreck {
         else still.add(x, y, z, vx, vy, vz, crushed, false);
     }
 
-    public boolean may(BlockPos p) {
-        return writer.may(p);
+    /** Those of the places that may be changed. */
+    public List<BlockPos> allowed(Collection<BlockPos> at) {
+        List<BlockPos> all = new ArrayList<>(at);
+        if (!all.isEmpty()) writer.filter(all);
+        return all;
     }
 
     public void loosen(int x, int y, int z) {

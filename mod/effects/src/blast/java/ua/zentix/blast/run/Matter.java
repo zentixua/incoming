@@ -14,10 +14,10 @@ final class Matter {
 
     private Matter() {}
 
-    /** Each by itself, never a part of a wall: a row of them is no thick mass, the blow goes from one to the next (est.: 100 kPa). */
+    /** Each by itself, never a part of a wall: a row of them is no thick mass, a blow of 100 kPa (est.) sets each off before it has moved. */
     private static Stuff charge() {
         Stuff g = Stuff.of(Material.GOODS, 1);
-        return new Stuff("charge", Stuff.Form.LOOSE, g.density(), 1, 100e3, .1, g.opens(), 1, g.cut(), false, 0, g.hold());
+        return new Stuff("charge", Stuff.Form.LOOSE, g.density(), g.thickness(), 100e3, .005, g.opens(), 1, g.cut(), false, 0, g.hold());
     }
 
     static Stuff of(BlockState s) {

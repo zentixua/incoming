@@ -244,6 +244,34 @@ public final class BlastGameTests {
         });
     }
 
+    /** A block of TNT that stands apart lights from as far as players are used to: a creeper's blast at 4 blocks, TNT's at 6. */
+    @GameTest(template = "pad", batch = "reach", timeoutTicks = 100)
+    public static void tntLightsFromAfar(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        on = true;
+        BlockPos o = floor(test, 7, 20, Blocks.STONE);
+        int[] power = {3, 4}, far = {4, 6}, lit = new int[2];
+        for (int k = 0; k < 2; k++) {
+            int at = k;
+            BlockPos from = o.offset(-8 + 16 * k, 0, -8);
+            AABB there = new AABB(from.offset(0, 0, far[k])).inflate(3);
+            test.runAfterDelay(5 + 30 * k, () -> {
+                level.setBlockAndUpdate(from.offset(0, 0, far[at]), Blocks.TNT.defaultBlockState());
+                level.explode(null, from.getX() + .5, from.getY() + .1, from.getZ() + .5, power[at], Level.ExplosionInteraction.TNT);
+            });
+            test.runAfterDelay(12 + 30 * k, () -> {
+                var primed = level.getEntitiesOfClass(PrimedTnt.class, there);
+                lit[at] = primed.size();
+                primed.forEach(Entity::discard);
+            });
+        }
+        test.runAfterDelay(50, () -> {
+            System.out.println("LAB reach: TNT lit " + lit[0] + " and " + lit[1]);
+            test.assertTrue(lit[0] == 1 && lit[1] == 1, "TNT apart lit: " + lit[0] + ", " + lit[1]);
+            test.succeed();
+        });
+    }
+
     /** TNT in a pond kills the fish of the pond and not those of the next one, and digs nothing. */
     @GameTest(template = "pad", batch = "pond", timeoutTicks = 100)
     public static void fishOfOnePond(GameTestHelper test) {

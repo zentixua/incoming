@@ -6,6 +6,7 @@ import it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -47,7 +48,7 @@ public final class Cracks {
 
     /** Of one chunk, by {@link BlockPos#asLong}. */
     private static final class Here {
-        static final Codec<Here> CODEC = Saved.CODEC.listOf().xmap(l -> {
+        static final Codec<Here> CODEC = Saved.CODEC.listOf().promotePartial(why -> {}).xmap(l -> {
             Here h = new Here();
             for (Saved s : l) h.all.put(s.at, new Crack(s.strain, s.of));
             return h;
@@ -61,6 +62,8 @@ public final class Cracks {
 
     private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS = DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, Base.ID);
     private static final Supplier<AttachmentType<Here>> HERE = ATTACHMENTS.register("cracks", () -> AttachmentType.builder(() -> new Here()).serialize(Here.CODEC, h -> !h.all.isEmpty()).build());
+
+    private record Seen(long at, int stage, double far) {}
 
     /** What a player was told: stage in the low four bits, the tick over them. */
     private final Map<UUID, Long2LongOpenHashMap> told = new HashMap<>();
@@ -135,8 +138,10 @@ public final class Cracks {
     private void show(ServerPlayer p, int now) {
         ServerLevel level = p.serverLevel();
         Long2LongOpenHashMap was = told.get(p.getUUID());
-        // a client that came into another world has forgotten them
-        if (where.put(p.getUUID(), level) != level || was == null) told.put(p.getUUID(), was = new Long2LongOpenHashMap());
+        // a client keeps the cracks of a place through a change of worlds
+        if (was != null && where.get(p.getUUID()) != level) for (long at : was.keySet()) tell(p, at, -1);
+        if (where.put(p.getUUID(), level) != level || was == null) was = new Long2LongOpenHashMap();
+        List<Seen> near = new ArrayList<>();
         Long2LongOpenHashMap is = new Long2LongOpenHashMap();
         BlockPos eye = p.blockPosition();
         int cx = SectionPos.blockToSectionCoord(eye.getX()), cz = SectionPos.blockToSectionCoord(eye.getZ()), r = (NEAR >> 4) + 1;
@@ -151,14 +156,17 @@ public final class Cracks {
                 if (c.getBlockState(at) != e.getValue().of) {
                     it.remove();
                     gone = true;
-                } else if (is.size() < MOST && at.closerThan(eye, NEAR)) {
-                    long stage = Math.min(9, (int) (e.getValue().strain * 10)), old = was.getOrDefault(e.getLongKey(), -1);
-                    boolean fresh = old < 0 || (old & 15) != stage || now - (old >> 4) >= AGAIN;
-                    if (fresh) tell(p, e.getLongKey(), (int) stage);
-                    is.put(e.getLongKey(), fresh ? (long) now << 4 | stage : old);
-                }
+                } else if (at.closerThan(eye, NEAR)) near.add(new Seen(e.getLongKey(), Math.min(9, (int) (e.getValue().strain * 10)), at.distSqr(eye)));
             }
             if (gone) c.setUnsaved(true);
+        }
+        if (near.size() > MOST) near.sort(Comparator.comparingDouble(Seen::far));
+        for (int i = 0; i < Math.min(MOST, near.size()); i++) {
+            Seen s = near.get(i);
+            long old = was.getOrDefault(s.at, -1);
+            boolean fresh = old < 0 || (old & 15) != s.stage || now - (old >> 4) >= AGAIN;
+            if (fresh) tell(p, s.at, s.stage);
+            is.put(s.at, fresh ? (long) now << 4 | s.stage : old);
         }
         for (long at : was.keySet()) if (!is.containsKey(at)) tell(p, at, -1);
         told.put(p.getUUID(), is);

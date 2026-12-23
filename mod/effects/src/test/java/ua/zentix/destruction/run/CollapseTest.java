@@ -191,7 +191,7 @@ class CollapseTest {
     /** A charge deep in the ground: near the surface a crater, deeper the ground sinks in with the house on it, deeper still nothing is seen. */
     @Test
     void aDeepChargeLetsTheGroundSink() {
-        int was = -60;
+        double was = -60;
         for (double deep : new double[]{8, 12, 16, 24, 45}) {
             Town t = new Town().house(-5, -5, 11, 11, 5, Stuffs.BRICK, Stuffs.CONCRETE);
             t.set(0, 5, 0, Stuff.AIR);
@@ -203,17 +203,50 @@ class CollapseTest {
             c.close();
             run("2400 kg, %.0f m deep".formatted(deep), c);
             StringBuilder across = new StringBuilder();
-            int middle = 0;
+            double middle = 0;
             for (int x = -16; x <= 16; x++) {
                 int y = 20;
                 while (y > -60 && !c.at(x, y, 0).solid()) y--;
                 across.append(y + 1).append(' ');
-                if (x == 0) middle = y + 1;
             }
-            System.out.printf("deep %.0f: %d taken, %d torn; %s%n", deep, r.size, r.torn, across);
-            assertTrue(middle >= was && (deep > 30 ? middle == 0 : middle < 0), "surface at " + middle);
-            was = middle;
+            // under the ceiling
+            for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) {
+                int y = 3;
+                while (y > -60 && !c.at(x, y, z).solid()) y--;
+                middle += (y + 1) / 49.;
+            }
+            System.out.printf("deep %.0f: %d taken, %d torn, sunk by %.2f; %s%n", deep, r.size, r.torn, -middle, across);
+            assertTrue(middle >= was && (deep > 30 ? middle == 0 : middle < -.3), "surface at " + middle);
+            // the first is a crater, open to the sky
+            if (deep > 8) was = middle;
             c.free();
         }
+    }
+
+    /** The second charge in the same place, while the first fall still runs, finds the ground that has settled, and sinks it again. */
+    @Test
+    void aSecondDeepChargeSinksTheGroundAgain() {
+        Town t = new Town();
+        Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+        int[] low = new int[2];
+        for (int k = 0; k < 2; k++) {
+            int top = 5;
+            while (!c.at(0, top - 1, 0).solid()) top--;
+            Removals r = Opening.contact(c::at, .5, top, .5, 0, -1, 0, 16, 2400, 1, new Removals());
+            c.open();
+            for (int i = 0; i < r.size; i++) c.remove(r.x[i], r.y[i], r.z[i], r.vx[i], r.vy[i], r.vz[i], r.crushed[i]);
+            for (int i = 0; i < r.torn; i++) c.loosen(r.loosened[3 * i], r.loosened[3 * i + 1], r.loosened[3 * i + 2]);
+            c.close();
+            run("deep charge " + (k + 1), c);
+            for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) {
+                int y = 5;
+                while (y > -60 && !c.at(x, y, z).solid()) y--;
+                low[k] += -1 - y;
+            }
+            System.out.printf("deep charge %d: %d taken, %d torn, 49 columns sunk by %d in all%n", k + 1, r.size, r.torn, low[k]);
+        }
+        assertTrue(low[0] > 49, "the ground stands: " + low[0]);
+        assertTrue(low[1] > 1.4 * low[0], "the second charge did nothing: " + low[1]);
+        c.free();
     }
 }

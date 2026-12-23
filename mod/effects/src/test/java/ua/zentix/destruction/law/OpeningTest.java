@@ -91,4 +91,25 @@ class OpeningTest {
         System.out.printf("150 kg on paving: %d blocks, %.1f from the middle at most, crater r %.1f%n", r.size, wide, r.radius);
         assertTrue(wide <= r.radius + .7);
     }
+
+    /** What stands in one column over a deep charge does not decide for the others: a floor, a shaft, a cave of a few blocks, a cellar. */
+    @Test
+    void aPocketOverADeepChargeChangesLittle() {
+        for (double deep : new double[]{16, 45}) {
+            Town plain = new Town(), shaft = new Town(), brick = new Town(), cave = new Town(), cellar = new Town();
+            for (int y = -13; y < -1; y++) shaft.set(0, y, 0, Stuff.AIR);
+            brick.set(0, -9, 0, Stuffs.BRICK);
+            for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++) {
+                for (int y = -10; y < -7; y++) cave.set(x, y, z, Stuff.AIR);
+                for (int y = -5; y < -1; y++) cellar.set(x, y, z, y == -5 || Math.max(Math.abs(x), Math.abs(z)) == 4 ? Stuffs.BRICK : Stuff.AIR);
+            }
+            Removals r = hit(plain, .5, 0, .5, 0, -1, 0, deep, 2400);
+            for (Town t : new Town[]{shaft, brick, cave, cellar}) {
+                Removals o = hit(t, .5, 0, .5, 0, -1, 0, deep, 2400);
+                System.out.printf("%.0f m deep: %d hollow, %d loosened; with a pocket %d, %d%n", deep, r.size, r.torn, o.size, o.torn);
+                if (deep > 30) assertTrue(o.torn == 0, "a deep charge is felt above");
+                else assertTrue(o.torn > .5 * r.torn && o.size < 1.6 * r.size, "the pocket changed all");
+            }
+        }
+    }
 }

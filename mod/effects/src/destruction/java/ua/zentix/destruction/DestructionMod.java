@@ -47,7 +47,9 @@ public final class DestructionMod {
             cracks.tick(e.getServer());
         });
         bus.addListener((BlockEvent.EntityPlaceEvent e) -> {
-            if (e.getLevel() instanceof ServerLevel l) Cracks.forget(l, e.getPos());
+            if (!(e.getLevel() instanceof ServerLevel l)) return;
+            if (e instanceof BlockEvent.EntityMultiPlaceEvent m) m.getReplacedBlockSnapshots().forEach(b -> Cracks.forget(l, b.getPos()));
+            else Cracks.forget(l, e.getPos());
         });
         bus.addListener((ServerStoppingEvent e) -> falls().finish(null));
         bus.addListener((ServerStoppedEvent e) -> {

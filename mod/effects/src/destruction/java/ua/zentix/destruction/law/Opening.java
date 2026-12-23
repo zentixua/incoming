@@ -24,7 +24,9 @@ public final class Opening {
     /** Half of the charge drives the wall at the speed of its products, m/s: what the broken-out mass shares (Gurney energy of TNT 2.4 km/s). */
     private static final double DRIVE = 1200;
     /** Radius of the hollow a buried charge leaves in soil, m for the cube root of its kilograms; how much more room broken ground takes (est.). */
-    private static final double HOLLOW = .35, BULKING = .3;
+    private static final double HOLLOW = .35, BULKING = .26;
+    /** What is not natural this high, blocks, ends the ground: a cave, a house. */
+    private static final int POCKET = 4;
 
     private Opening() {}
 
@@ -129,30 +131,43 @@ public final class Opening {
         if (r < 1) return;
         Set<Long> taken = new HashSet<>();
         for (int i = 0; i < out.size; i++) taken.add(key(out.x[i], out.y[i], out.z[i]));
-        int n = (int) Math.ceil(r), cover = 0;
-        while (cover < 256 && cells.at(ox, oy + cover + 1, oz).natural()) cover++;
+        int n = (int) Math.ceil(r);
         // from below: broken ground fills the bottom of it first
         List<int[]> hollow = new ArrayList<>();
+        Map<Long, Integer> top = new HashMap<>();
         for (int y = -n; y <= n; y++) for (int x = -n; x <= n; x++) for (int z = -n; z <= n; z++) {
             double dx = ox + x + .5 - cx, dy = oy + y + .5 - cy, dz = oz + z + .5 - cz;
             if (dx * dx + dy * dy + dz * dz > r * r) continue;
             Stuff s = cells.at(ox + x, oy + y, oz + z);
-            if (s.solid() && s.form() != Form.FIRM) hollow.add(new int[]{ox + x, oy + y, oz + z});
+            if (!s.solid() || s.form() == Form.FIRM) continue;
+            hollow.add(new int[]{ox + x, oy + y, oz + z});
+            top.put(key(ox + x, 0, oz + z), oy + y);
         }
-        int filled = (int) (hollow.size() * BULKING * Math.max(0, cover - r) / (4 * r / 3));
+        if (hollow.isEmpty()) return;
+        // where most of the ground over it ends: a narrow shaft or a pocket does not stop what goes on round it
+        List<int[]> columns = new ArrayList<>();
+        for (int[] b : hollow) if (top.get(key(b[0], 0, b[2])) == b[1]) columns.add(new int[]{b[0], b[1], b[2], surface(cells, b[0], b[1], b[2])});
+        int[] ends = columns.stream().mapToInt(c -> c[3]).sorted().toArray();
+        int middle = ends[ends.length / 2];
+        double cover = 0;
+        for (int[] c : columns) for (int y = c[1] + 1; y <= Math.max(c[3], middle); y++) if (cells.at(c[0], y, c[2]).solid()) cover += 1.0 / columns.size();
+        int filled = (int) (hollow.size() * BULKING * cover / (4 * r / 3));
         boolean sinks = filled < hollow.size();
-        Map<Long, Integer> top = new HashMap<>();
+        Set<Long> open = new HashSet<>();
         for (int i = sinks ? filled : 0; i < hollow.size(); i++) {
             int[] b = hollow.get(i);
             if (!taken.contains(key(b[0], b[1], b[2]))) out.add(b[0], b[1], b[2], 0, 0, 0, true, true);
-            top.put(key(b[0], 0, b[2]), b[1]);
+            open.add(key(b[0], 0, b[2]));
         }
-        if (!sinks) return;
-        for (int i = filled; i < hollow.size(); i++) {
-            int[] b = hollow.get(i);
-            if (top.get(key(b[0], 0, b[2])) != b[1]) continue;
-            for (int y = b[1] + 1; y < b[1] + 256 && cells.at(b[0], y, b[2]).natural(); y++) if (!taken.contains(key(b[0], y, b[2]))) out.loosen(b[0], y, b[2]);
-        }
+        if (sinks) for (int[] c : columns) if (open.contains(key(c[0], 0, c[2])))
+            for (int y = c[1] + 1; y <= Math.max(c[3], middle); y++) if (cells.at(c[0], y, c[2]).natural() && !taken.contains(key(c[0], y, c[2]))) out.loosen(c[0], y, c[2]);
+    }
+
+    /** The last natural block up from here, over small pockets and a wall or a floor in the ground. */
+    private static int surface(Cells cells, int x, int y, int z) {
+        int last = y;
+        for (int k = y + 1; k - last <= POCKET && k < y + 256; k++) if (cells.at(x, k, z).natural()) last = k;
+        return last;
     }
 
     private static long key(int x, int y, int z) {

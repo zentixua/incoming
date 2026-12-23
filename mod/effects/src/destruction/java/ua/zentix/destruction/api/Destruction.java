@@ -1,5 +1,7 @@
 package ua.zentix.destruction.api;
 
+import java.util.HashMap;
+import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -45,7 +47,7 @@ public final class Destruction {
          */
         void remove(BlockPos at, Vec3 speed, boolean crushed);
 
-        /** A block that held, bent this far ({@link Break#strain}): it wears cracks, and gives way the sooner next time. Below a fifth nothing is kept. */
+        /** A block that held, bent this far ({@link Break#strain}): it wears cracks, and gives way the sooner next time. Kept when the event closes; below a fifth nothing is. */
         void crack(BlockPos at, double strain);
 
         /** Ground that stays but is torn off the ground beside it, over the hollow of a buried charge ({@link Removals#loosened}). */
@@ -74,6 +76,7 @@ public final class Destruction {
         w.open();
         return new Event() {
             private boolean closed;
+            private final Map<BlockPos, Float> cracked = new HashMap<>();
 
             @Override
             public void remove(BlockPos p, Vec3 v, boolean crushed) {
@@ -83,7 +86,8 @@ public final class Destruction {
 
             @Override
             public void crack(BlockPos p, double strain) {
-                if (strain >= Cracks.SEEN && w.may(p)) Cracks.set(level, p, (float) strain);
+                if (closed) throw new IllegalStateException("the event is closed");
+                if (strain >= Cracks.SEEN) cracked.merge(p.immutable(), (float) strain, Math::max);
             }
 
             @Override
@@ -94,7 +98,11 @@ public final class Destruction {
 
             @Override
             public void close() {
-                if (!closed) w.close();
+                if (!closed) {
+                    w.close();
+                    // claims are asked once for all of them
+                    w.allowed(cracked.keySet()).forEach(p -> Cracks.set(level, p, cracked.get(p)));
+                }
                 closed = true;
             }
 
