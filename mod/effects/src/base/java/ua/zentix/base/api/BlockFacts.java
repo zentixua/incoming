@@ -11,11 +11,13 @@ import ua.zentix.base.inside.Facts;
  * @param share    share of a whole block it fills: a slab half, stairs three quarters
  * @param fuel     kg of it that burn; 0: it does not
  * @param alive    green wood and leaves, which hardly do
+ * @param wet      a liquid fills it or what the block leaves free: by the game's rule it takes a blast whole
  */
-public record BlockFacts(Material material, float share, float fuel, boolean alive) {
-    public static final BlockFacts AIR = new BlockFacts(Material.AIR, 0, 0, false);
+public record BlockFacts(Material material, float share, float fuel, boolean alive, boolean wet) {
+    public static final BlockFacts AIR = new BlockFacts(Material.AIR, 0, 0, false, false);
+    public static final BlockFacts LIQUID = new BlockFacts(Material.AIR, 0, 0, false, true);
     /** Where a window cannot see. */
-    public static final BlockFacts UNKNOWN = new BlockFacts(Material.UNKNOWN, 1, 0, false);
+    public static final BlockFacts UNKNOWN = new BlockFacts(Material.UNKNOWN, 1, 0, false, false);
 
     public static BlockFacts of(BlockState state) {
         return Facts.of(state);

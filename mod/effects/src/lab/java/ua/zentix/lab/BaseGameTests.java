@@ -94,12 +94,17 @@ public final class BaseGameTests {
         is(t, Blocks.GRASS_BLOCK, Material.SOIL);
         is(t, Blocks.SAND, Material.SOIL);
         is(t, Blocks.BEDROCK, Material.FIRM);
+        is(t, Blocks.BARRIER, Material.FIRM);
+        is(t, Blocks.LIGHT, Material.AIR);
+        is(t, Blocks.END_PORTAL, Material.AIR);
+        is(t, Blocks.NETHER_PORTAL, Material.TRIFLE);
         is(t, Blocks.WATER, Material.AIR);
         is(t, Blocks.FIRE, Material.AIR);
         BlockFacts planks = BlockFacts.of(Blocks.OAK_PLANKS.defaultBlockState()), slab = BlockFacts.of(Blocks.OAK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP));
         t.assertTrue(planks.fuel() > 10 && slab.fuel() == planks.fuel() / 2 && !planks.alive(), "boards burn by their mass");
         t.assertTrue(BlockFacts.of(Blocks.CRIMSON_PLANKS.defaultBlockState()).fuel() == 0 && BlockFacts.of(Blocks.STONE.defaultBlockState()).fuel() == 0, "what does not burn has no fuel");
         t.assertTrue(BlockFacts.of(Blocks.OAK_LEAVES.defaultBlockState()).alive(), "leaves are alive");
+        t.assertTrue(BlockFacts.of(Blocks.WATER.defaultBlockState()).wet() && BlockFacts.of(Blocks.OAK_SLAB.defaultBlockState().setValue(SlabBlock.WATERLOGGED, true)).wet() && !planks.wet() && !BlockFacts.AIR.wet(), "water is not air");
         t.succeed();
     }
 
@@ -167,7 +172,11 @@ public final class BaseGameTests {
         Cause cause = cause();
         Explosion x = OwnExplosions.mark(new Explosion(level, null, chest.getX(), chest.getY(), chest.getZ(), 4, false, Explosion.BlockInteraction.DESTROY), cause);
         t.assertTrue(OwnExplosions.is(x) && !OwnExplosions.question(x) && OwnExplosions.cause(x) == cause, "our explosion is known");
-        t.assertTrue(BlockWriter.of(level, cause).exploded(List.of(chest, tnt, ore), x).size() == 3, "all three go");
+        t.assertTrue(BlockWriter.of(level, cause).exploded(BlockWindow.shot(level, new BoundingBox(chest).inflatedBy(4)), List.of(chest, tnt, ore), x).size() == 3, "all three go");
+        level.setBlockAndUpdate(ore, Blocks.STONE.defaultBlockState());
+        var decided = BlockWindow.shot(level, new BoundingBox(ore));
+        level.setBlockAndUpdate(ore, Blocks.BRICKS.defaultBlockState());
+        t.assertTrue(BlockWriter.of(level, cause).exploded(decided, List.of(ore), x).isEmpty() && level.getBlockState(ore).is(Blocks.BRICKS), "a block that is another now is left");
         var near = new AABB(chest).inflate(4);
         List<ItemStack> items = new ArrayList<>();
         level.getEntitiesOfClass(ItemEntity.class, near).forEach(i -> items.add(i.getItem()));
@@ -195,6 +204,43 @@ public final class BaseGameTests {
             EventsCheck.changed(t.getLevel(), -7, NUMBER, 6);
             EventsCheck.ended(t.getLevel(), -7);
             t.assertTrue(seen.isEmpty(), "ended");
+        }
+        t.succeed();
+    }
+
+    @GameTest(template = "pad")
+    public static void unknownEventIsSkipped(GameTestHelper t) {
+        t.assertTrue(EventsCheck.skipsUnknown(t.getLevel(), NUMBER, cause()), "a client without the type reads on");
+        t.succeed();
+    }
+
+    @GameTest(template = "pad")
+    public static void neighboursWake(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos p = t.absolutePos(new BlockPos(2, 2, 2));
+        level.setBlockAndUpdate(p, Blocks.BRICKS.defaultBlockState());
+        level.setBlockAndUpdate(p.above(), Blocks.TORCH.defaultBlockState());
+        var writer = BlockWriter.of(level, cause());
+        var done = writer.set(new BlockWriter.Portion().add(p, Blocks.BRICKS.defaultBlockState(), Blocks.AIR.defaultBlockState()));
+        t.assertTrue(level.getBlockState(p.above()).is(Blocks.TORCH), "nothing reacts by itself");
+        writer.wake(done);
+        t.assertTrue(level.getBlockState(p.above()).isAir(), "a torch without its block drops when woken");
+        t.succeed();
+    }
+
+    @GameTest(template = "pad")
+    public static void claimsAskAboutWhoLeft(GameTestHelper t) {
+        UUID gone = UUID.randomUUID();
+        Cause cause = new Cause(UUID.randomUUID(), Base.id("test"), gone, null, WorldRules.ALL);
+        List<UUID> asked = new ArrayList<>();
+        java.util.function.Consumer<ExplosionEvent.Detonate> claim = e -> {
+            if (cause.equals(OwnExplosions.cause(e.getExplosion()))) asked.add(e.getExplosion().getDirectSourceEntity().getUUID());
+        };
+        NeoForge.EVENT_BUS.addListener(ExplosionEvent.Detonate.class, claim);
+        try {
+            t.assertTrue(BlockWriter.of(t.getLevel(), cause).may(t.absolutePos(new BlockPos(2, 2, 2))) && asked.equals(List.of(gone)), "asked about the player who left: " + asked);
+        } finally {
+            NeoForge.EVENT_BUS.unregister(claim);
         }
         t.succeed();
     }

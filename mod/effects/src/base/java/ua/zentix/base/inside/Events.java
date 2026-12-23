@@ -1,6 +1,6 @@
 package ua.zentix.base.inside;
 
-import io.netty.handler.codec.DecoderException;
+import io.netty.buffer.Unpooled;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -197,6 +197,7 @@ public final class Events {
 
     @SuppressWarnings("unchecked")
     static void began(Level level, Began p) {
+        if (p.of == null) return;
         var e = new Shown<>(p.id, (Running.Type<Object>) p.of, p.cause, p.at, level.getGameTime() - p.age, p.state);
         level.getData(KNOWN).events.put(p.id, e);
         var w = e.watcher();
@@ -225,11 +226,20 @@ public final class Events {
 
     // ---- packets ----
 
-    private static Running.Type<?> read(RegistryFriendlyByteBuf in) {
-        ResourceLocation id = in.readResourceLocation();
-        Running.Type<?> type = TYPES.get(id);
-        if (type == null) throw new DecoderException("unknown running event " + id);
-        return type;
+    /** The state goes with its length: a client that does not know the type skips it and stays connected. */
+    private static void write(RegistryFriendlyByteBuf out, Running.Type<?> type, Object state) {
+        var bytes = new RegistryFriendlyByteBuf(Unpooled.buffer(), out.registryAccess(), out.getConnectionType());
+        try {
+            states(type).encode(bytes, state);
+            out.writeVarInt(bytes.readableBytes()).writeBytes(bytes);
+        } finally {
+            bytes.release();
+        }
+    }
+
+    private static @Nullable Object read(RegistryFriendlyByteBuf in, @Nullable Running.Type<?> type) {
+        var bytes = new RegistryFriendlyByteBuf(in.readSlice(in.readVarInt()), in.registryAccess(), in.getConnectionType());
+        return type == null ? null : states(type).decode(bytes);
     }
 
     @SuppressWarnings("unchecked")
@@ -237,18 +247,18 @@ public final class Events {
         return (StreamCodec<RegistryFriendlyByteBuf, Object>) (StreamCodec<RegistryFriendlyByteBuf, ?>) type.codec();
     }
 
-    record Began(int id, Running.Type<?> of, Cause cause, Vec3 at, long age, Object state) implements CustomPacketPayload {
+    record Began(int id, @Nullable Running.Type<?> of, Cause cause, Vec3 at, long age, @Nullable Object state) implements CustomPacketPayload {
         static final Type<Began> TYPE = new Type<>(Base.id("began"));
         static final StreamCodec<RegistryFriendlyByteBuf, Began> CODEC = StreamCodec.of((out, p) -> {
             out.writeVarInt(p.id).writeResourceLocation(p.of.id());
             Cause.STREAM_CODEC.encode(out, p.cause);
             out.writeVec3(p.at);
             out.writeVarLong(p.age);
-            states(p.of).encode(out, p.state);
+            write(out, p.of, p.state);
         }, in -> {
             int id = in.readVarInt();
-            Running.Type<?> type = read(in);
-            return new Began(id, type, Cause.STREAM_CODEC.decode(in), in.readVec3(), in.readVarLong(), states(type).decode(in));
+            Running.Type<?> type = TYPES.get(in.readResourceLocation());
+            return new Began(id, type, Cause.STREAM_CODEC.decode(in), in.readVec3(), in.readVarLong(), read(in, type));
         });
 
         @Override
@@ -257,15 +267,15 @@ public final class Events {
         }
     }
 
-    record Changed(int id, Running.Type<?> of, Object state) implements CustomPacketPayload {
+    record Changed(int id, @Nullable Running.Type<?> of, @Nullable Object state) implements CustomPacketPayload {
         static final Type<Changed> TYPE = new Type<>(Base.id("changed"));
         static final StreamCodec<RegistryFriendlyByteBuf, Changed> CODEC = StreamCodec.of((out, p) -> {
             out.writeVarInt(p.id).writeResourceLocation(p.of.id());
-            states(p.of).encode(out, p.state);
+            write(out, p.of, p.state);
         }, in -> {
             int id = in.readVarInt();
-            Running.Type<?> type = read(in);
-            return new Changed(id, type, states(type).decode(in));
+            Running.Type<?> type = TYPES.get(in.readResourceLocation());
+            return new Changed(id, type, read(in, type));
         });
 
         @Override

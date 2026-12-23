@@ -22,6 +22,21 @@ public final class EventsCheck {
         Events.began(level, Events.Began.CODEC.decode(b));
     }
 
+    /** An event of a type only the server has, then something else in the same buffer. */
+    public static boolean skipsUnknown(ServerLevel level, Running.Type<Integer> like, Cause cause) {
+        var known = wire(level);
+        Events.Began.CODEC.encode(known, new Events.Began(-8, like, cause, Vec3.ZERO, 0, 5));
+        var b = wire(level);
+        b.writeVarInt(known.readVarInt());
+        known.readResourceLocation();
+        b.writeResourceLocation(ua.zentix.base.Base.id("nobody_knows"));
+        b.writeBytes(known);
+        b.writeVarInt(77);
+        var read = Events.Began.CODEC.decode(b);
+        Events.began(level, read);
+        return read.of() == null && b.readVarInt() == 77;
+    }
+
     public static void changed(ServerLevel level, int id, Running.Type<?> type, Object state) {
         var b = wire(level);
         Events.Changed.CODEC.encode(b, new Events.Changed(id, type, state));

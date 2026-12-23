@@ -1,5 +1,6 @@
 package ua.zentix.scene;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -9,6 +10,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import ua.zentix.matter.Surroundings.Lamps;
@@ -23,6 +25,8 @@ final class Senses {
     /** Deafness halves in these ticks, a shake in those (est.). */
     private static final double DEAF = 60, SHAKE = 5;
     private static double deaf, shake, clock;
+    /** What is on its way belongs to one world. */
+    private static WeakReference<Level> world = new WeakReference<>(null);
 
     private Senses() {}
 
@@ -53,11 +57,13 @@ final class Senses {
     /** Client tick; it stands with the game. */
     static void tick() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null) {
+        if (mc.level == null || !world.refersTo(mc.level)) {
+            world = new WeakReference<>(mc.level);
+            Scene.bodies().clear();
             VOICES.clear();
             FLASHES.clear();
             deaf = shake = 0;
-            return;
+            if (mc.level == null) return;
         }
         if (mc.isPaused()) return;
         clock++;

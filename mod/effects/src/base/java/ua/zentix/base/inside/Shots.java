@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -37,6 +38,12 @@ public final class Shots {
     public static void changed(Level level, BlockPos at) {
         Copies c = TAKEN.get(level);
         if (c != null) c.sections.remove(SectionPos.asLong(at));
+    }
+
+    /** As {@link #changed}, and the neighbours reacted. */
+    public static void changedAround(Level level, BlockPos at) {
+        changed(level, at);
+        for (Direction d : Direction.values()) changed(level, at.relative(d));
     }
 
     public static BlockWindow.Shot take(Level level, BoundingBox box) {
@@ -85,7 +92,7 @@ public final class Shots {
         @Override
         public boolean current(Level level, int x, int y, int z) {
             @Nullable LevelChunk chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
-            return chunk != null && known(x, y, z) && chunk.getBlockState(new BlockPos(x, y, z)) == at(x, y, z);
+            return chunk != null && known(x, y, z) && chunk.getBlockState(new BlockPos(x, y, z)).is(at(x, y, z).getBlock());
         }
     }
 }

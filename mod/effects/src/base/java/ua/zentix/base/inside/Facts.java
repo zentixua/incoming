@@ -66,11 +66,12 @@ public final class Facts {
     private static BlockFacts read(BlockState s) {
         Given given = s.getBlockHolder().getData(MAP);
         Material m = given != null && given.material.isPresent() ? given.material.get() : guess(s);
-        if (m.form() == Material.Form.VOID) return BlockFacts.AIR;
+        boolean wet = !s.getFluidState().isEmpty();
+        if (m.form() == Material.Form.VOID) return wet ? BlockFacts.LIQUID : BlockFacts.AIR;
         float share = share(s, m);
         boolean alive = given != null && given.alive.isPresent() ? given.alive.get() : m == Material.LEAVES || m == Material.PLANT && !(s.getBlock() instanceof DeadBushBlock);
         float fuel = given != null && given.fuel.isPresent() ? given.fuel.get() : burns(s) ? (float) (m.mass() * share * BURNS) : 0;
-        return new BlockFacts(m, share, fuel, alive);
+        return new BlockFacts(m, share, fuel, alive, wet);
     }
 
     @SuppressWarnings("deprecation") // vanilla's own flag, no replacement without a world
@@ -93,7 +94,8 @@ public final class Facts {
         Block b = s.getBlock();
         SoundType sound = s.getSoundType();
         if (b instanceof BaseFireBlock || b instanceof LiquidBlock || b instanceof BubbleColumnBlock) return Material.AIR;
-        if (b.defaultDestroyTime() < 0) return Material.FIRM;
+        // what no tool breaks: a wall if one cannot walk through it; else a portal explosions break, or nothing at all (light, the End's portal)
+        if (b.defaultDestroyTime() < 0) return !open(s) ? Material.FIRM : b.getExplosionResistance() < 1200 ? Material.TRIFLE : Material.AIR;
         if (s.is(BlockTags.LEAVES)) return Material.LEAVES;
         if (b instanceof BushBlock || b instanceof VineBlock || b instanceof GrowingPlantBlock || b instanceof SugarCaneBlock || b instanceof BambooStalkBlock) return Material.PLANT;
         if (b instanceof DoorBlock || b instanceof TrapDoorBlock) return Material.DOOR;

@@ -43,17 +43,22 @@ public final class Lanes {
         LANES.sort(Comparator.comparingInt(Lane::order));
     }
 
+    /** Asked before every unit: a tick that had a millisecond left when we began is late after it. */
+    private static boolean left(long start, BooleanSupplier hasTime) {
+        return System.nanoTime() - start < (hasTime.getAsBoolean() ? FULL : LATE);
+    }
+
     /** Each lane its share first, at least one unit; then what is left, in order. */
     static void run(MinecraftServer server, BooleanSupplier hasTime) {
-        long total = hasTime.getAsBoolean() ? FULL : LATE, start = System.nanoTime();
+        long start = System.nanoTime();
         boolean[] waits = new boolean[LANES.size()];
         for (int i = 0; i < waits.length; i++) {
             Lane lane = LANES.get(i);
             long began = System.nanoTime();
             do waits[i] = lane.worker.unit(server);
-            while (waits[i] && System.nanoTime() - began < lane.share * total && System.nanoTime() - start < total);
+            while (waits[i] && System.nanoTime() - began < lane.share * FULL && left(start, hasTime));
         }
         for (int i = 0; i < waits.length; i++)
-            while (waits[i] && total == FULL && hasTime.getAsBoolean() && System.nanoTime() - start < total) waits[i] = LANES.get(i).worker.unit(server);
+            while (waits[i] && hasTime.getAsBoolean() && left(start, hasTime)) waits[i] = LANES.get(i).worker.unit(server);
     }
 }

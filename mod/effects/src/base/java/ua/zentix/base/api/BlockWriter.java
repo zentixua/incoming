@@ -40,6 +40,14 @@ public final class BlockWriter {
         return !one.isEmpty();
     }
 
+    /**
+     * Whether everything a change here may touch is in memory: the chunk and those round it, which the neighbours' reactions read. A place that is not ready
+     * is refused by every call of the writer; this tells "come back later" from "protected".
+     */
+    public boolean ready(BlockPos at) {
+        return claims.ready(at);
+    }
+
     /** Takes out of the list what may not be changed. */
     public void filter(List<BlockPos> at) {
         claims.filter(at);
@@ -63,7 +71,7 @@ public final class BlockWriter {
     }
 
     /**
-     * Writes what may be written; a chest that goes spills where it stood.
+     * Writes what may be written; a chest that goes spills where it stood. Neighbours do not react: {@link #wake} them when the event is over.
      *
      * @return the places changed, in order
      */
@@ -75,7 +83,7 @@ public final class BlockWriter {
             BlockPos p = portion.at.get(i);
             if (!p.equals(asked.get(k))) continue;
             k++;
-            if (level.getBlockState(p) == portion.was.get(i) && level.setBlock(p, portion.to.get(i), FLAGS)) {
+            if (level.getBlockState(p).is(portion.was.get(i).getBlock()) && level.setBlock(p, portion.to.get(i), FLAGS)) {
                 Shots.changed(level, p);
                 done.add(p);
             }
@@ -85,26 +93,39 @@ public final class BlockWriter {
 
     /**
      * Removes blocks as an explosion does: the block's own reaction (TNT lights), drops by the explosion's rule, contents fall out. Protected places
-     * are left. The drops of one call are put together; with {@code KEEP} and {@code TRIGGER_BLOCK} explosions nothing goes.
+     * are left, and so is a place where another block stands than in the window the law decided by. The drops of one call are put together; with
+     * {@code KEEP} and {@code TRIGGER_BLOCK} explosions nothing goes.
      *
      * @return the places that changed
      */
-    public List<BlockPos> exploded(List<BlockPos> at, Explosion explosion) {
+    public List<BlockPos> exploded(BlockWindow decided, List<BlockPos> at, Explosion explosion) {
         List<BlockPos> asked = new ArrayList<>(at), done = new ArrayList<>(at.size());
         filter(asked);
         if (!explosion.interactsWithBlocks()) return done;
         List<Drop> drops = new ArrayList<>();
         for (BlockPos p : asked) {
             BlockState was = level.getBlockState(p);
-            if (was.isAir()) continue;
+            // the block, not its state: a fence lets go of a neighbour that went before it
+            if (was.isAir() || !was.is(decided.at(p.getX(), p.getY(), p.getZ()).getBlock())) continue;
             was.onExplosionHit(level, p, explosion, (stack, place) -> drop(drops, stack, place));
             if (level.getBlockState(p) != was) {
-                Shots.changed(level, p);
+                Shots.changedAround(level, p);
                 done.add(p);
             }
         }
         for (Drop d : drops) Block.popResource(level, d.at, d.stack);
         return done;
+    }
+
+    /** Lets the neighbours of changed places react as the game does: sand falls, water flows, a torch drops, wire goes dark. */
+    public void wake(List<BlockPos> changed) {
+        for (BlockPos p : changed) {
+            if (!ready(p)) continue;
+            BlockState now = level.getBlockState(p);
+            now.updateNeighbourShapes(level, p, Block.UPDATE_ALL);
+            level.updateNeighborsAt(p, now.getBlock());
+            Shots.changedAround(level, p);
+        }
     }
 
     private record Drop(ItemStack stack, BlockPos at) {}

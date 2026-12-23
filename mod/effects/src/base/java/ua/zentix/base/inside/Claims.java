@@ -1,5 +1,6 @@
 package ua.zentix.base.inside;
 
+import it.unimi.dsi.fastutil.longs.Long2BooleanOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -32,7 +33,9 @@ public final class Claims {
 
     /** Leaves what may be changed, in the same order. A place whose chunk is not ready is refused unasked: a handler that reads it would load it. */
     public void filter(List<BlockPos> at) {
-        at.removeIf(p -> !level.isInWorldBounds(p) || refused.contains(ChunkPos.asLong(p)) || level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null);
+        at.removeIf(p -> !level.isInWorldBounds(p) || refused.contains(ChunkPos.asLong(p)));
+        var ready = new Long2BooleanOpenHashMap();
+        at.removeIf(p -> !ready.computeIfAbsent(ChunkPos.asLong(p), (long c) -> ready(p)));
         if (at.isEmpty()) return;
         List<BlockPos> kept = new ArrayList<>(at.size());
         for (int from = 0; from < at.size(); from += BATCH) kept.addAll(ask(at.subList(from, Math.min(at.size(), from + BATCH))));
@@ -42,10 +45,17 @@ public final class Claims {
         if (!refused.isEmpty()) at.removeIf(p -> refused.contains(ChunkPos.asLong(p)));
     }
 
+    /** The chunk and the eight round it: a block that goes tells its neighbours, wire carries it on, and a read of a chunk that is not ready would load it. */
+    public boolean ready(BlockPos at) {
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++)
+            if (level.getChunkSource().getChunkNow((at.getX() >> 4) + x, (at.getZ() >> 4) + z) == null) return false;
+        return true;
+    }
+
     private List<BlockPos> ask(List<BlockPos> at) {
         BlockPos first = at.getFirst();
-        // listeners read the world round the centre: the middle of a ready chunk, never its edge
-        var question = new ClaimQuestion(level, cause, new Vec3((first.getX() & ~15) + 8.5, first.getY() + .5, (first.getZ() & ~15) + 8.5));
+        // listeners read the world round the centre and may act there (Create Diesel Generators burns fuel within 2 blocks): the middle of a ready chunk, in air
+        var question = new ClaimQuestion(level, cause, new Vec3((first.getX() & ~15) + 8.5, level.getMaxBuildHeight() - 2.5, (first.getZ() & ~15) + 8.5));
         List<BlockPos> list = question.getToBlow();
         list.addAll(at);
         EventHooks.onExplosionDetonate(level, question, new ArrayList<>(), 0);
