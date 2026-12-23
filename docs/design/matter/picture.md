@@ -49,8 +49,15 @@ sun and in its creases.
 The sun's depth of every node is found each step. The sky and the ground, which change slowly, are read by a quarter of the nodes in turn
 (`TURN` in `light.csh`; at once where matter is new or the sun moved): 45 % fewer reads, at most 4 levels of 255 off at 0.5 s.
 
-The sky's light fades on its way down by colour, as the matter's albedo has it (diffusion: √((1 − a)(1 − 0.6a))): under dust it is warm, not blue. What is
-still blue on a dark underside is the air before it: at 330 m at noon 15, 21 and 31 of 255 over 42, 37 and 33.
+The sky's light fades on its way down by colour, as the matter's albedo has it (diffusion: √((1 − a)(1 − 0.6a))): under dust it is warm, not blue. The
+air before a dark underside gives light too, 3 % of the horizon's over 300 m, more than the matter there does. All the way to the horizon it is the
+horizon's colour; near, it is daylight scattered once, by what haze and clean air take of each colour: with the game's saturated horizon for it the
+middle of a raid's clouds was blue-black. Deep inside, a share of daylight is always left, dark and warm (`LAST`, presentation).
+
+**Where the cells change size** the picture has no edge. Three things go over from one size to the next within a node of the border, on both sides:
+the light (coarse nodes take that of the finer ones in their place, the ring round the finer ones that of the coarser, `light.csh`); how far before
+a dense sample the light is looked for; and which waves the detail has. The last two go by a size of cells kept on the nodes. Each cell size alone
+finds its light a little otherwise, and a border seen along its plane stood as a straight edge in the smoke.
 
 **Colour of the light** (`client/far/Daylight`). The light on open ground is the game's; `Daylight` parts it into the sun's beam and the sky by the
 mod's own air: what clean air takes out of the beam comes back from the sky, half of it down, and four fifths of what haze takes. Overhead

@@ -261,7 +261,9 @@ public final class MatterPicture {
         GL43C.glClearBufferData(GL43C.GL_SHADER_STORAGE_BUFFER, GL30C.GL_R32UI, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (ByteBuffer) null);
         GL42C.glMemoryBarrier(GL42C.GL_BUFFER_UPDATE_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
         buffers(); prepareLight(e.total);
-        light.i("TURN", turn > 3 ? -1 : turn); inside(light, e.total); light.i("RIM", 1);
+        light.i("TURN", turn > 3 ? -1 : turn); inside(light, e.total); light.i("RIM", 2);
+        for (int l = 1; l < MatterGrid.LEVELS; l++) if (e.count[l] > 0) { light.i("OFS", e.offset[l]); over(e.count[l]); }     // where finer bricks are the light is theirs
+        MatterGl.mark("light"); light.i("RIM", 1);
         for (int l = MatterGrid.LEVELS - 1; l >= 0; l--) if (e.count[l] > 0) { light.i("OFS", e.offset[l]); over(e.count[l]); }     // where a level ends its light is the coarser one's
         MatterGl.mark("rim");
         shadow();

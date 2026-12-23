@@ -3,7 +3,7 @@
 layout(local_size_x = 512) in;
 uniform int RIM;
 bool ringed(out ivec3 q) {                  // this invocation's node; false: it has none
-    int i = int(gl_LocalInvocationID.x); q = ivec3(i & 7, i >> 3 & 7, i >> 6) + 1; if (RIM == 0) return true;
+    int i = int(gl_LocalInvocationID.x); q = ivec3(i & 7, i >> 3 & 7, i >> 6) + 1; if (RIM != 1) return true;
     if (i >= 488) return false;
     if (i < 200) { q = ivec3(i % 10, i / 10 % 10, i < 100 ? 0 : 9); return true; }
     int k = (i - 200) % 36, z = (i - 200) / 36 + 1; q = k < 10 ? ivec3(k, 0, z) : k < 20 ? ivec3(k - 10, 9, z) : ivec3(k < 28 ? 0 : 9, (k - 20) % 8 + 1, z); return true;
