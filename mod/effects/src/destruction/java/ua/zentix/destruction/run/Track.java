@@ -20,7 +20,7 @@ import org.joml.Vector3f;
 public final class Track {
     /** Error that is let be, blocks: place, and turn at the rim. */
     private static final float NEAR = .1f;
-    static final int BLOCKS = 1, FREE = 2, BREAK = 3, REST = 4, MOVE = 5, BLOWS = 6, BITS = 7, END = 0;
+    static final int BLOCKS = 1, FREE = 2, BREAK = 3, REST = 4, MOVE = 5, BLOWS = 6, BITS = 7, LIE = 8, END = 0;
 
     /** Blows within a cube of this side are told as one, blocks. */
     private static final int CLOSE = 4;
@@ -115,10 +115,26 @@ public final class Track {
         }
     }
 
+    /** Its last cell is not its first. */
+    private boolean lies(int b) {
+        return c.cellX(b) != c.fromX[b] || c.cellY(b) != c.fromY[b] || c.cellZ(b) != c.fromZ[b];
+    }
+
     /** Everything as it is now, for a player who comes later. */
     public byte[] whole() {
         Wire w = new Wire();
         blocks(w, 0, told);
+        w.put(LIE);
+        int n = 0;
+        for (int b = 0; b < told; b++) if (lies(b)) n++;
+        w.number(n);
+        for (int b = 0, last = 0; b < told; b++) if (lies(b)) {
+            w.number(b - last);
+            last = b;
+            w.signed(c.cellX(b) - c.fromX[b]);
+            w.signed(c.cellY(b) - c.fromY[b]);
+            w.signed(c.cellZ(b) - c.fromZ[b]);
+        }
         for (Piece p : c.pieces) {
             Flight f = seen.get(p.id);
             if (f == null) continue;

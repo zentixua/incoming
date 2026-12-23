@@ -16,6 +16,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.levelgen.structure.templatesystem.JigsawReplacementProcessor;
@@ -266,6 +267,56 @@ public final class FallGameTests {
             }
             test.assertTrue(wrong.isEmpty(), "hangs: " + wrong);
         }).thenSucceed();
+    }
+
+    private static int items(ServerLevel l, BlockPos o, net.minecraft.world.item.Item what) {
+        int n = 0;
+        for (ItemEntity i : l.getEntitiesOfClass(ItemEntity.class, new AABB(o).inflate(60))) if (i.getItem().is(what)) n += i.getItem().getCount();
+        return n;
+    }
+
+    /** What is one thing before is one thing after: a chest that falls with its floor, blocks a player takes out of a house on its way down. */
+    @GameTest(template = "pad", timeoutTicks = 20000)
+    public static void nothingIsDoubled(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        BlockPos o = place(test, 20);
+        House.flats(l, o, 17, 9, 4);
+        List<BlockPos> chests = new ArrayList<>(), mined = new ArrayList<>();
+        for (int x = 2; x < 15; x += 3) for (int floor = 1; floor < 4; floor++) for (int z : new int[]{2, 6}) {
+            BlockPos p = o.offset(x, 0, z);
+            while (p.getY() < o.getY() + 60 && !(l.getBlockState(p).isAir() && p.getY() >= o.getY() + 4 * floor)) p = p.above();
+            (z == 2 ? chests : mined).add(p);
+            l.setBlockAndUpdate(p, (z == 2 ? Blocks.CHEST : Blocks.EMERALD_BLOCK).defaultBlockState());
+            if (z == 2) ((ChestBlockEntity) l.getBlockEntity(p)).setItem(0, new ItemStack(Items.DIAMOND, 7));
+        }
+        int gold = 0;
+        for (int x = 1; x < 16; x++) {
+            BlockPos p = o.offset(x, 0, 0);
+            l.setBlockAndUpdate(p.above(5), Blocks.EMERALD_ORE.defaultBlockState());
+            gold++;
+        }
+        int ore = gold;
+        knock(l, o, o.offset(16, 2, 8), o);
+        for (BlockPos p : mined) l.setBlockAndUpdate(p, Blocks.AIR.defaultBlockState());
+        test.startSequence().thenIdle(10).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenExecute(() -> {
+            int chest = items(l, o, Items.CHEST), emerald = items(l, o, Items.EMERALD_BLOCK), ores = items(l, o, Items.EMERALD) + items(l, o, Items.EMERALD_ORE);
+            for (BlockPos p : BlockPos.betweenClosed(o.offset(-20, 0, -20), o.offset(37, 24, 29))) {
+                var s = l.getBlockState(p);
+                if (s.is(Blocks.CHEST)) chest++;
+                if (s.is(Blocks.EMERALD_BLOCK)) emerald++;
+                if (s.is(Blocks.EMERALD_ORE)) ores++;
+            }
+            test.assertTrue(chest == chests.size(), chests.size() + " chests are " + chest);
+            test.assertTrue(items(l, o, Items.DIAMOND) + chestsIn(l, o) * 7 == 7 * chests.size(), "diamonds " + items(l, o, Items.DIAMOND));
+            test.assertTrue(emerald == 0, emerald + " blocks a player took lie there again");
+            test.assertTrue(ores == ore || !l.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS), "ore " + ore + " -> " + ores);
+        }).thenSucceed();
+    }
+
+    private static int chestsIn(ServerLevel l, BlockPos o) {
+        int n = 0;
+        for (BlockPos p : BlockPos.betweenClosed(o.offset(-20, 0, -20), o.offset(37, 24, 29))) if (l.getBlockEntity(p) instanceof ChestBlockEntity c && !c.isEmpty()) n++;
+        return n;
     }
 
     private static final String[] BUILDINGS = {"village/plains/houses/plains_big_house_1", "village/plains/houses/plains_temple_3", "village/taiga/houses/taiga_temple_1", "village/desert/houses/desert_temple_1",

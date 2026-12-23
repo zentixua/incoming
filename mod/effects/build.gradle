@@ -112,7 +112,11 @@ neoForge {
                 programArguments.addAll '--width', size[0], '--height', size[1]
             }
         }
-        configureEach { logLevel = org.slf4j.event.Level.INFO }
+        configureEach {
+            logLevel = org.slf4j.event.Level.INFO
+            // as on a machine the physics library does not know: falls end at once
+            systemProperty 'zentix.physics.off', System.getenv('LAB_NO_PHYSICS') ?: 'false'
+        }
     }
 }
 // a new world each time, as in mod/build.gradle

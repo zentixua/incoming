@@ -75,6 +75,8 @@ public final class Collapse {
     private final Motion solids;
     private final SplittableRandom rnd;
     private final int reach, most;
+    /** Pieces of the step not looked at yet: they are out of the list and still in the physics. */
+    private int waiting;
     private int open, steps, ids;
     private float opened;
 
@@ -218,6 +220,8 @@ public final class Collapse {
             if (open == 0) look();
             return;
         }
+        // what lies loose holds nothing
+        if (now.get(key(x, y, z)) >= 0) return;
         if (frame == null || frame.at(x, y, z) < 0) {
             px.add(x);
             py.add(y);
@@ -240,7 +244,7 @@ public final class Collapse {
         boolean known = frame != null;
         for (int i = 0; known && i < px.size(); i++) {
             int x = px.getInt(i), y = py.getInt(i), z = pz.getInt(i);
-            known = !pending.containsKey(key(x, y, z)) || frame.at(x, y, z) >= 0;
+            known = frame.at(x, y, z) >= 0 || !pending.containsKey(key(x, y, z)) && !at(x, y, z).solid();
         }
         if (!known) {
             Frame old = frame;
@@ -297,7 +301,7 @@ public final class Collapse {
     /**
      * Makes a piece of the {@code n} entries {@code pick} of the given blocks. {@code place}: where the lattice point (ox, oy, oz) is now.
      */
-    private Piece piece(int parent, int[] block, int[] lx, int[] ly, int[] lz, int[] pick, int n, Vector3f place, float ox, float oy, float oz,
+    private void piece(int parent, int[] block, int[] lx, int[] ly, int[] lz, int[] pick, int n, Vector3f place, float ox, float oy, float oz,
                         Quaternionf turn, Vector3f speed, Vector3f spin) {
         int[] b = new int[n], x = new int[n], y = new int[n], z = new int[n];
         double w = 0, mx = 0, my = 0, mz = 0, kg = 0;
@@ -316,6 +320,15 @@ public final class Collapse {
         }
         float cx = (float) (mx / w), cy = (float) (my / w), cz = (float) (mz / w), far = 0;
         for (int i = 0; i < n; i++) far = Math.max(far, (x[i] - cx) * (x[i] - cx) + (y[i] - cy) * (y[i] - cy) + (z[i] - cz) * (z[i] - cz));
+        // more than the physics has room for: small ones go to bits at once
+        if (pieces.size() + waiting > (n <= 12 ? 2 : 3) * most) {
+            Vector3f c = new Vector3f();
+            for (int i = 0; i < n; i++) {
+                turn.transform(c.set(x[i] - ox, y[i] - oy, z[i] - oz)).add(place);
+                crumbs.add(new Crumb(b[i], c.x, c.y, c.z, speed.x, speed.y, speed.z));
+            }
+            return;
+        }
         Piece p = new Piece(++ids, parent, b, x, y, z, cx, cy, cz, (float) w, (float) Math.sqrt(far), time);
         p.kg = (float) kg;
         p.turn.set(turn);
@@ -331,7 +344,6 @@ public final class Collapse {
         solids.add(p);
         pieces.add(p);
         born.add(p);
-        return p;
     }
 
     /** A part of a piece goes on with the piece's own movement at that place. */
@@ -432,8 +444,12 @@ public final class Collapse {
         nsPhysics += t2 - t1;
         List<Piece> was = new ArrayList<>(pieces);
         pieces.clear();
-        for (Piece p : was) if (!lives(p)) drop(p);
-        else pieces.add(p);
+        waiting = was.size();
+        for (Piece p : was) {
+            waiting--;
+            if (!lives(p)) drop(p);
+            else pieces.add(p);
+        }
         nsPieces += System.nanoTime() - t2;
     }
 
@@ -613,7 +629,8 @@ public final class Collapse {
         Arrays.sort(order, (i, j) -> Float.compare(c[i].y, c[j].y));
         for (int k : order) {
             int b = p.block[k], x = floor(c[k].x) + x0, z = floor(c[k].z) + z0, y = floor(c[k].y + .25f) + y0;
-            if (at(x, y, z) == Stuff.UNKNOWN) {
+            // a thing with something inside went as an item when it left
+            if (at(x, y, z) == Stuff.UNKNOWN || stuff[b].rubble() == 0) {
                 crumbs.add(new Crumb(b, c[k].x, c[k].y, c[k].z, 0, 0, 0));
                 continue;
             }

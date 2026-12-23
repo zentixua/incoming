@@ -32,6 +32,7 @@ public final class Physics {
     public static synchronized boolean load(Path folder) {
         if (tried) return maker != null;
         tried = true;
+        if (Boolean.getBoolean("zentix.physics.off")) return false;
         try {
             Class<?> c = Class.forName(OURS + "Solids", true, new Apart(Physics.class.getClassLoader()));
             c.getMethod("load", Path.class).invoke(null, unpack(folder));

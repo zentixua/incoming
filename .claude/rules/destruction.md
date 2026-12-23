@@ -24,11 +24,13 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
 ## Threads and order of a tick
 - `Wreck.order` starts the laws on a background thread after the tick, `collect` takes the result in the next one; in between nobody else touches `Collapse`, `Track` or `look`. Calls from the server thread go through `orders`.
 - `ServerTickEvent.Post`: `Falls.tick` (HIGH) tells the players, then the budget's lane writes blocks in portions, then the base tells who began to watch. The client takes the blocks out itself when it is told, so a piece and the hole appear in one frame however late the blocks are written.
-- A change carries what must stand in the place: another block there belongs to whoever put it, it is left alone. Neighbours hear of the holes when the queue is empty: earlier, a torch or sand would act on a half-gone wall.
+- A change carries what must stand in the place: another block there belongs to whoever put it, it is left alone. A block the world did not give up is `lost`: it neither lies down nor leaves an item, or it would be doubled.
+- Two events in one house are one fall whoever began them, unless claims answer the two players differently: two falls would each let the same blocks go.
+- Neighbours hear of the holes when the queue is empty: earlier, a torch or sand would act on a half-gone wall.
 - A block with contents is `spills()`: it never lies in the pile, its things fall out before it is removed.
 - An event is ended (`finish`) before the server saves for the last time: nothing may be left in the air.
 - `taken()` empties the lists of a tick; a block at rest must not leave again before it (`fresh`), or client and server count different blocks.
 
 ## Checks
-- `./gradlew :effects:test`, `./gradlew runPartsTest` (falls in a real world; it ticks far faster than 20 a second), `LAB_BENCH=<n> ./gradlew runPartsServer` (ticks with n nine-storey blocks falling at once),
+- `./gradlew :effects:test`, `./gradlew runPartsTest` (falls in a real world; it ticks far faster than 20 a second; `LAB_NO_PHYSICS=true`: as on a machine without the library), `LAB_BENCH=<n> ./gradlew runPartsServer` (ticks with n nine-storey blocks falling at once),
   `tools/lab_film.sh <scene>` (a clip of a `LabScene` at true speed, however slow the machine).

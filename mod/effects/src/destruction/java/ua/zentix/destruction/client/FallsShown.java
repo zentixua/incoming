@@ -85,11 +85,25 @@ public final class FallsShown {
         BlockPos o = e.state().origin();
         One one = new One(o.getX(), o.getY(), o.getZ());
         all.put(e.id(), one);
-        told(e.id(), one, e.state().told());
+        try {
+            one.shown.read(e.state().told());
+        } catch (IllegalStateException x) {
+            broken(e.id(), x);
+            return;
+        }
+        // blocks that went before this player came: the server's own word is in the world already, and rubble may lie in their cells
+        one.shown.left.clear();
+        one.credit = TICK;
+        changes(Minecraft.getInstance().level, one);
     }
 
     void ended(Running.Shown<FallPackets.Whole> e) {
         over(all.remove(e.id()));
+    }
+
+    private void broken(int id, IllegalStateException e) {
+        DestructionMod.LOG.warn("Destruction: a fall is not shown to its end: {}", e.getMessage());
+        over(all.remove(id));
     }
 
     private static void over(@Nullable One o) {
@@ -110,8 +124,7 @@ public final class FallsShown {
         try {
             o.shown.read(news);
         } catch (IllegalStateException e) {
-            DestructionMod.LOG.warn("Destruction: a fall is not shown to its end: {}", e.getMessage());
-            over(all.remove(id));
+            broken(id, e);
             return;
         }
         o.credit = TICK;

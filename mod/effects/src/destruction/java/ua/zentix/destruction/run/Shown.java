@@ -108,6 +108,16 @@ public final class Shown {
                     return;
                 }
                 case Track.BLOCKS -> blocks(w);
+                case Track.LIE -> {
+                    int b = 0;
+                    for (int n = w.count(MOST); n > 0; n--) {
+                        b += w.number();
+                        if (b < 0 || b >= count) throw new IllegalStateException("block " + b);
+                        liesX[b] += w.signed();
+                        liesY[b] += w.signed();
+                        liesZ[b] += w.signed();
+                    }
+                }
                 case Track.FREE -> free(w);
                 case Track.BREAK -> breaks(w);
                 case Track.REST -> rest(w);
