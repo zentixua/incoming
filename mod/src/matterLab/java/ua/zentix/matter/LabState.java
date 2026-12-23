@@ -71,6 +71,7 @@ final class LabState {
             for (int b : new int[]{e.bricks, e.lists}) { ByteBuffer d = read(i, e.grid.slots * (b == e.bricks ? MatterGrid.WORDS : 1) * 4); GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, b); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, d); }
             for (Part p : parts(e)) { if (i.available() == 0) break; int[] s = size(p.texture); ByteBuffer d = read(i, s[0] * s[1] * s[2] * p.bytes); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, p.texture); GL12C.glTexSubImage3D(GL12C.GL_TEXTURE_3D, 0, 0, 0, 0, s[0], s[1], s[2], p.format, p.type, d); }
             for (Brick b : all) { b.walls = true; e.open(b); }
+            e.gusts.begin(0, 0, 0, e.time, e.law.windX, e.law.windZ);
             // states of an older lab end here
             try { e.steps = i.readInt(); e.topSpeed = i.readDouble(); e.tight = i.readFloat(); } catch (java.io.EOFException none) { e.steps = 0; }
         }
