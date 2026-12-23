@@ -130,8 +130,11 @@ public final class FiresGameTests {
         t.succeedWhen(() -> t.assertTrue(Fires.burns(level, wood), "lightning lights nothing"));
     }
 
-    /** A house of the game, built by nobody here: lit at one block of the floor, all of it goes, whatever its author joined. */
-    @GameTest(template = "pad", batch = "village", timeoutTicks = 12000)
+    /**
+     * A house of the game, built by nobody here: lit at one block of the floor, all of it goes, whatever its author joined. Of 200 it took 300 to 580 s, the
+     * longest for a last post on its own; the test's place, and with it the chance, is another in every run.
+     */
+    @GameTest(template = "pad", batch = "village", timeoutTicks = 24000)
     public static void aVillageHouseBurnsDown(GameTestHelper t) {
         ServerLevel level = t.getLevel();
         // off the platform: it is too small
