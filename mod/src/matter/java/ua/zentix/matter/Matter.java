@@ -159,7 +159,7 @@ public final class Matter {
             stopping = true; double now = around.now(0); last = pose(now, now); last.still();
         }
 
-        /** It is gone and no blocks stand in its place, as a piece that breaks in the air: the next step's air goes through there. Also after {@link #stop}, which then waits no longer. */
+        /** It is gone and no blocks stand in its place, as a piece that breaks in the air: the next step's air goes through there. Also after {@link #stop}, which then waits no longer, and from its own {@link Solid.Motion}. */
         public void vanish() { leave(b -> b == this); }
 
         /** Whether it still stands in the air's way. */
@@ -244,10 +244,10 @@ public final class Matter {
     private void solids(double now, double to) {
         if (bodies.isEmpty()) { engine.solids(new ArrayList<>()); return; }
         leave(b -> b.held != null && b.held.gone); List<Bodies.Held> at = new ArrayList<>(); double t = start + to;
-        for (Body b : bodies) {
+        for (Body b : List.copyOf(bodies)) {        // a motion that is asked may find its body gone, or make others
             // what it did before it was made nobody knows: a joiner's past runs without it; an engine behind the clock has it standing where it began, for the blocks it was are read already
             if (t < b.born && past) continue;
-            Solid.Pose p = b.last == null ? b.pose(Math.max(t, b.born), now) : b.last.on(b.last.when); if (t < b.born) p.still();
+            Solid.Pose p = b.last == null ? b.pose(Math.max(t, b.born), now) : b.last.on(b.last.when); if (!b.live) continue; if (t < b.born) p.still();
             p.x -= originX; p.z -= originZ; p.when = to; if (!p.sound()) continue; p.tame(Bodies.far(b.solid));
             if (b.held == null) b.held = new Bodies.Held(b.solid, p); else b.held.pose = p;
             if (b.stopping && Double.isNaN(b.held.stopped)) b.held.stopped = engine.end();

@@ -163,13 +163,16 @@ final class LabBodies {
         System.out.printf(Locale.ROOT, "slab, the first of all, that comes in the middle of a step: %s; air %.0f m/s, broken %d, held %+.2f %%%n", fails ? "FAILS" : "holds", e.topSpeed, broken, 100 * off); e.close(); return fails;
     }
 
-    /** A body is put some metres away, again and again, in steps that also read blocks anew; when it is gone every face is as open as the blocks leave it: {@code vanishes} at the first step without it, whatever blocks are still to be read. */
+    /** A body is put some metres away, again and again, in steps that also read blocks anew; when it is gone every face is as open as the blocks leave it: {@code vanishes} at the first step without it, from before the matter moves, while a change of blocks beside it is still to be read. */
     private static boolean jump(File out, boolean vanishes) throws Exception {
-        LabWorld w = new LabWorld(-32, -32, 64, 64, -8, 32); MatterLab lab = new MatterLab(w, 320, out); MatterEngine e = lab.engine; e.law.angle = .03f; e.eye(0, 5, -20); Bodies.Held held = new Bodies.Held(Solid.box(2, 1, 2), new Solid.Pose()); double given = 0;
+        LabWorld w = new LabWorld(-32, -32, 64, 64, -8, 32); MatterLab lab = new MatterLab(w, 320, out); MatterEngine e = lab.engine; e.law.angle = .03f; e.eye(0, 5, -20); Bodies.Held held = new Bodies.Held(Solid.box(2, 1, 2), new Solid.Pose()); double given = 0; boolean late = false;
         for (int k = 0; k < (vanishes ? 29 : 30); k++) {
             Solid.Pose p = new Solid.Pose(); p.when = e.time() + .05; p.x = k / 3 % 2 == 0 ? -9 : 9; p.y = 3 + k / 6 % 2 * 3; p.vx = 5; held.pose = p; if (k == 28 && !vanishes) held.stopped = e.time() - 2;
             if (k % 3 == 0) { w.box(-1 + k / 3 % 3, 0, 0, k / 3 % 3, 1, 1, k % 2 == 0 ? 2 : 0); w.changed(0); }
-            e.solids(new ArrayList<>(vanishes && k == 28 ? List.of() : List.of(held))); e.step(.05f, k == 0 ? smoke(0, 5, 0, 12, 5, 6, .05, Dust.GREY) : List.of()); if (k == 0) given = matter(e);
+            if (vanishes && k == 28) {
+                late = !e.bodies.on(); w.box(8, 3, 0, 9, 4, 1, 2); w.changed(100); e.solids(new ArrayList<>()); e.begin(.05f, List.of()); e.work(.5); late |= e.bodies.on() || w.current(0, 0, 0, 0); e.work(1); continue;
+            }
+            e.solids(new ArrayList<>(List.of(held))); e.step(.05f, k == 0 ? smoke(0, 5, 0, 12, 5, 6, .05, Dust.GREY) : List.of()); if (k == 0) given = matter(e);
         }
         int wrong = 0; int x = e.ax * MatterEngine.PAD, y = e.ay * MatterEngine.PAD, z = e.az * MatterEngine.PAD; java.nio.ByteBuffer is = org.lwjgl.system.MemoryUtil.memAlloc(x * y * z * 4), should = org.lwjgl.system.MemoryUtil.memAlloc(18 * 18 * 18 * 4);
         org.lwjgl.opengl.GL11C.glBindTexture(org.lwjgl.opengl.GL12C.GL_TEXTURE_3D, e.a); org.lwjgl.opengl.GL11C.glGetTexImage(org.lwjgl.opengl.GL12C.GL_TEXTURE_3D, 0, org.lwjgl.opengl.GL11C.GL_RGBA, org.lwjgl.opengl.GL11C.GL_UNSIGNED_BYTE, is);
@@ -177,8 +180,8 @@ final class LabBodies {
             should.clear(); w.fill(b.level, b.x, b.y, b.z, should); int at = b.slot % e.ax * 18 + x * (b.slot / e.ax % e.ay * 18 + y * (b.slot / (e.ax * e.ay) * 18));
             for (int i = 0; i < 18 * 18 * 18; i++) if (is.getInt(4 * (at + i % 18 + x * (i / 18 % 18 + y * (i / 324)))) != should.getInt(4 * i)) wrong++;
         }
-        org.lwjgl.system.MemoryUtil.memFree(is); org.lwjgl.system.MemoryUtil.memFree(should); double off = matter(e) / given - 1; boolean fails = wrong > 0 || !vanishes && !held.gone || Math.abs(off) > .01;
-        System.out.printf(Locale.ROOT, "slab put elsewhere%s: %s; cells not as the blocks leave them: %d; held %+.2f %%%n", vanishes ? ", gone in the air" : "", fails ? "FAILS" : "holds", wrong, 100 * off); e.close(); return fails;
+        org.lwjgl.system.MemoryUtil.memFree(is); org.lwjgl.system.MemoryUtil.memFree(should); double off = matter(e) / given - 1; boolean fails = wrong > 0 || late || !vanishes && !held.gone || Math.abs(off) > .01;
+        System.out.printf(Locale.ROOT, "slab put elsewhere%s: %s; cells not as the blocks leave them: %d%s; held %+.2f %%%n", vanishes ? ", gone in the air" : "", fails ? "FAILS" : "holds", wrong, late ? ", and still shut as the matter moved" : "", 100 * off); e.close(); return fails;
     }
 
     /**
