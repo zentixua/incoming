@@ -53,7 +53,7 @@ public final class MatterEngine {
         public int finest;
     }
 
-    private record Reading(MatterStream.Answer answer, int[] born, double asked) {}
+    private record Reading(MatterStream.Answer answer, Brick[] of, double asked) {}
 
     public final Law law = new Law();
     final MatterGrid grid;
@@ -668,16 +668,14 @@ public final class MatterEngine {
         stats.use(); stats.f("FALL", law.drop); stats.f4("EPS", law.faint, law.tepid, 2, 0); MatterGl.read(0, u); MatterGl.read(2, m); MatterGl.read(4, n); over(stats, 8);
         org.lwjgl.opengl.GL42C.glMemoryBarrier(org.lwjgl.opengl.GL42C.GL_BUFFER_UPDATE_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
         if (!ask) return;
-        int[] born = new int[grid.slots];
-        for (int i = 0; i < born.length; i++) born[i] = grid.at[i] == null ? 0 : grid.at[i].born;
-        readings.add(new Reading(stream.ask(found, answer.capacity()), born, time)); MatterCalls.mark("ask");
+        readings.add(new Reading(stream.ask(found, answer.capacity()), grid.at.clone(), time)); MatterCalls.mark("ask");
     }
 
     private void listen(float dt) {
         while (!readings.isEmpty()) {
             Reading r = readings.getFirst();
             if (!r.answer.ready(wait)) return;
-            readings.removeFirst(); r.answer.take(answer); read = r.asked; act(answer.asIntBuffer(), r.born);
+            readings.removeFirst(); r.answer.take(answer); read = r.asked; act(answer.asIntBuffer(), r.of);
         }
     }
 
@@ -719,17 +717,21 @@ public final class MatterEngine {
     public boolean wait;
 
     /** Neighbours where matter comes near a side, fewer where a brick has nothing to show. */
-    private void act(IntBuffer d, int[] born) {
+    private void act(IntBuffer d, Brick[] of) {
         java.util.Arrays.fill(totals, 0); worstDivergence = 0; topSpeed = 0; broken = 0; height = 0; top = -1e9f;
         List<Brick> now = new ArrayList<>();
-        for (Brick b : grid.at) if (b != null && b.born == born[b.slot]) now.add(b);
+        // the sums are of all the bricks there were when it was asked: some have given their slot to others since, and what they held went on into their parents
+        for (Brick b : of) if (b != null) {
+            int i = b.slot * STAT; double cell = MatterGrid.ACROSS[b.level] * MatterGrid.ACROSS[b.level] * MatterGrid.UP[b.level]; height += (d.get(i + 11) & 0xffffffffL) / 50. * cell;
+            for (int k = 0; k < 4; k++) totals[k] += (d.get(i + 4 + k) & 0xffffffffL) / 1e5 * cell;
+            if (grid.at[b.slot] == b) now.add(b);
+        }
         now.sort(java.util.Comparator.comparingInt(b -> -b.level));
         List<Brick> gone = new ArrayList<>(), empty = new ArrayList<>(), finer = new ArrayList<>(), even = new ArrayList<>(); Set<Brick> going = new HashSet<>();
         for (Brick b : now) {
             int i = b.slot * STAT;
             float tau = (d.get(i) & 0xffffffffL) / 1e5f, heat = (d.get(i + 1) & 0xffffffffL) / 1e4f, fine = (d.get(i + 3) & 0xffffffffL) / 1e5f;
-            int sides = d.get(i + 2); broken += d.get(i + 10); double cell = MatterGrid.ACROSS[b.level] * MatterGrid.ACROSS[b.level] * MatterGrid.UP[b.level]; height += (d.get(i + 11) & 0xffffffffL) / 50. * cell;
-            for (int k = 0; k < 4; k++) totals[k] += (d.get(i + 4 + k) & 0xffffffffL) / 1e5 * cell;
+            int sides = d.get(i + 2); broken += d.get(i + 10);
             if (b.kids == 0) {
                 worstDivergence = Math.max(worstDivergence, (d.get(i + 8) & 0xffffffffL) / 1e4); topSpeed = Math.max(topSpeed, (d.get(i + 9) & 0xffffffffL) / 100.);
                 if (tau > .02) top = Math.max(top, (b.y + 1) * MatterGrid.UP[b.level] * 16);
