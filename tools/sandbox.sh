@@ -19,6 +19,8 @@
 #                                          (shaders), DH (dh): exit 2; Artem is playing: exit 75; runs until stop or
 #                                          Artem's game starts, renewing the lease; other sessions' jobs without GPU do not stop it
 #                                          INCOMING_CPU_ONLY=1 shaders: the pack on the CPU where there is no GPU (cloud);
+#                                          INCOMING_SHADERPACK=<file in the instance's shaderpacks>: this pack, not the host's;
+#                                          --exact: a screen larger than the window, for `film` (tools/matter_scenes/versus.py);
 #                                          INCOMING_SANDBOX_START=<s>: how long the world may take to come (300)
 #   tools/sandbox.sh fx '<command>' …      /fx commands in sequence (blast drone, cam 60 10 90 8, time night, clear, …),
 #                                          each waits for its result
@@ -248,7 +250,7 @@ CONF
     printf 'enableShaders=false\ndisableUpdateMessage=true\n' > "$RUN/config/iris.properties"
   elif [ -n "${INCOMING_SHADERS:-}" ]; then
     local MC; MC="$(python3 "$ROOT/tools/paths.py" MC)"
-    pack="$(sed -n 's/^shaderPack=//p' "$MC/config/iris.properties" 2>/dev/null)"
+    pack="${INCOMING_SHADERPACK:-$(sed -n 's/^shaderPack=//p' "$MC/config/iris.properties" 2>/dev/null)}"
     # Without the shader pack the sandbox would silently run without it: frames "under Iris" would lack the pack
     [ -n "$pack" ] && [ -e "$MC/shaderpacks/$pack" ] \
       || { echo "shaders: no instance shader pack ($MC: iris.properties \"$pack\") — tools/paths.py or MC_DIR" >&2; return 2; }
@@ -265,7 +267,7 @@ CONF
 }
 
 start() {
-  local size=1280x720 opts=() wait= fresh= gpu= sodium=
+  local size=1280x720 opts=() wait= fresh= gpu= sodium= exact=
   while [ $# -gt 0 ]; do
     case "$1" in
       --wait) wait=--wait ;;
@@ -275,6 +277,7 @@ start() {
       gpu) gpu=1 ;;
       soft) ;;
       --size) size=$2; shift ;;
+      --exact) exact=1 ;;
       *) echo "unknown parameter: $1" >&2; exit 2 ;;
     esac
     shift
@@ -322,6 +325,8 @@ start() {
   prepare "$size" "$sodium" || exit $?
   local build; build=$(since "$t0")
   local w=${size%x*} h=${size#*x}
+  # a window with a title bar does not fit a screen of its own size and shrinks
+  [ -n "$exact" ] && w=$((w + 64)) h=$((h + 160))
   local jobmode=--light; [ -n "${INCOMING_SANDBOX_VANILLA:-}" ] && jobmode=--soft
   # without a user manager the job leads its own process group, so `stop` ends the client and its display together
   local own=(); no_user_manager && own=(setsid)

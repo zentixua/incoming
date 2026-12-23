@@ -78,6 +78,9 @@ import java.util.Locale;
  *       who follows it with zoom);</li>
  *   <li>{@code turn <deg/s> [from s] [until s]} — the view turns at this rate from that effect second, by the effect clock, and
  *       holds from {@code until} on (camera-turn clips, a quick turn that stops; {@code turn 0} stops);</li>
+ *   <li>{@code walk <m/s> [from s] [until s]} — the camera goes straight ahead the way it looks, by the effect clock ({@code walk 0} stops);</li>
+ *   <li>{@code film <name> <fps> <from s> <to s>} — the next effect as {@code clip.mp4} (ffmpeg), every frame at its exact second however long it
+ *       takes to draw: client and server go frame by frame, sky clouds start the same;</li>
  *   <li>{@code rejoin seek|join <s>} — at that effect second of every following effect (until {@code rejoin off}) the client
  *       forgets its live state as a Flashback seek does ({@code seek}: {@code IncomingClient.rewound}, the server's cloud list
  *       built again at its ages) or as a player joining late ({@code join}: {@code IncomingClient.resetSession}, then the
@@ -133,7 +136,7 @@ record SandboxCommand(Verb verb, List<String> args) {
     /** {@code later}: the largest box, blocks. */
     static final int LATER_VOLUME = 4096;
 
-    enum Verb { ICBM, ARRIVAL, BLAST, REAL, NUKE, AIRBURST, LAUNCH, FLIGHT, APPROACH, FIRE, SPENT, CAM, STANCE, WEATHER, AIR, TIME, HUD, OVERLAY, ZOOM, TRACK, SHOTS, AGAIN, CLEAR, RELOAD, WAIT, RAID, SAM, HOUSE, SCENERY, SURFACE, TURN, TRACE, UI, COLLAPSE, PANE, MOB, GRAPHICS, DIAG, VANILLA, INBOUND, SERVER, SIZE, PAUSE, SNAP, FEED, REJOIN, LATER }
+    enum Verb { ICBM, ARRIVAL, BLAST, REAL, NUKE, AIRBURST, LAUNCH, FLIGHT, APPROACH, FIRE, SPENT, CAM, STANCE, WEATHER, AIR, TIME, HUD, OVERLAY, ZOOM, TRACK, SHOTS, FILM, WALK, AGAIN, CLEAR, RELOAD, WAIT, RAID, SAM, HOUSE, SCENERY, SURFACE, TURN, TRACE, UI, COLLAPSE, PANE, MOB, GRAPHICS, DIAG, VANILLA, INBOUND, SERVER, SIZE, PAUSE, SNAP, FEED, REJOIN, LATER }
 
     /** An effect (repeated by {@code again} and captured by {@code shots}). */
     boolean effect() {
@@ -185,10 +188,10 @@ record SandboxCommand(Verb verb, List<String> args) {
                 if (verb == Verb.REAL) {
                     if (town() || field() ? args.size() > 3 || args.size() == 3 && !args.get(2).matches("([1-9]|1[0-2])")
                             : on() != null ? args.size() != 3 || !args.get(2).matches("[a-z0-9_]+")
-                            : houses() || roof() || masonry() || block() || sealed() || paved() ? args.size() != 2
+                            : houses() || roof() || masonry() || block() || sealed() || paved() || street() || substation() ? args.size() != 2
                             : pit() > 0 ? pit() < 2 || pit() > 30 || pitRounds() < 1 || pitRounds() > 12
                             : args.size() > 1 && (args.size() != 3 || !List.of("deck", "concrete").contains(args.get(1)) || number(2) < 1 || number(2) > 6)) {
-                        throw new IllegalArgumentException("real <weapon> [deck|concrete <1–6 m> | houses | roof | masonry | town [1–12] | field [1–12] | block | sealed | paved | on <block>"
+                        throw new IllegalArgumentException("real <weapon> [deck|concrete <1–6 m> | houses | roof | masonry | town [1–12] | field [1–12] | block | sealed | paved | street | substation | on <block>"
                                 + " | pit <2–30 m> [1–12]]");
                     }
                     break;
@@ -326,6 +329,18 @@ record SandboxCommand(Verb verb, List<String> args) {
                 if (Math.abs(number(0)) > 720) throw new IllegalArgumentException("turn rate -720..720 degrees per second");
                 if (args.size() > 1 && number(1) < 0) throw new IllegalArgumentException("turn start >= 0 s");
                 if (args.size() > 2 && number(2) < number(1)) throw new IllegalArgumentException("turn end >= its start");
+            }
+            case WALK -> {
+                need(1, 3);
+                if (Math.abs(number(0)) > 50) throw new IllegalArgumentException("walk -50–50 m/s");
+                if (args.size() > 1 && number(1) < 0) throw new IllegalArgumentException("walk start >= 0 s");
+                if (args.size() > 2 && number(2) < number(1)) throw new IllegalArgumentException("walk end >= its start");
+            }
+            case FILM -> {
+                need(4, 4);
+                if (!args.getFirst().matches("[A-Za-z0-9_][A-Za-z0-9_.-]*")) throw new IllegalArgumentException("name — letters, digits, _ . - (not starting with a dot)");
+                if (number(1) < 1 || number(1) > 60) throw new IllegalArgumentException("film: 1–60 frames/s");
+                if (number(3) <= number(2) || number(3) - number(2) > 600) throw new IllegalArgumentException("film <name> <fps> <from s> <to s>, at most 600 s");
             }
             case LATER -> {
                 need(1, 8);
@@ -504,6 +519,24 @@ record SandboxCommand(Verb verb, List<String> args) {
     @org.jetbrains.annotations.Nullable
     String on() {
         return verb == Verb.REAL && args.size() > 2 && args.get(1).equals("on") ? args.get(2) : null;
+    }
+
+    /** {@code real <weapon> street}: the blocks of {@code town} without its markers, lamp posts along the kerbs of both streets. */
+    boolean street() {
+        return verb == Verb.REAL && args.size() > 1 && args.get(1).equals("street");
+    }
+
+    /** {@code real <weapon> substation}: a working substation 2 m from the strike, whose oil then burns. */
+    boolean substation() {
+        return verb == Verb.REAL && args.size() > 1 && args.get(1).equals("substation");
+    }
+
+    /** {@code film}: the seconds of its frames. */
+    double[] filmed() {
+        double fps = number(1), from = number(2);
+        double[] t = new double[(int) Math.floor((number(3) - from) * fps + 1e-6) + 1];
+        for (int i = 0; i < t.length; i++) t[i] = from + i / fps;
+        return t;
     }
 
     boolean concrete() {
