@@ -798,10 +798,9 @@ public final class Warheads {
             // in the hole its own body has punched it is open on both sides
             if (face == null || holed.contains(BlockPos.containing(pos))) return Detonation.of(pos, kg, cause).flying(axis, holed).by(direct, by).unseen();
             Vec3 in = face.normal();
-            double deep = Math.max(0, face.lift());
-            // the struck point lies on the face, a hair outside it, and the charge so deep behind it
-            Vec3 at = deep > 0 ? pos.subtract(in.scale(deep + SKIN)) : pos;
-            return Detonation.of(at, kg, cause).flying(axis, holed).on(Direction.getNearest(in), deep).by(direct, by).unseen();
+            // it goes off on contact: a nose a part of a block in is still a charge on the face, a hair outside it
+            Vec3 at = face.lift() > 0 ? pos.subtract(in.scale(face.lift() + SKIN)) : pos;
+            return Detonation.of(at, kg, cause).flying(axis, holed).on(Direction.getNearest(in), 0).by(direct, by).unseen();
         }
 
         /** What follows the charge and is ours: fuel, wreck parts, fragments. */

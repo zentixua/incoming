@@ -273,6 +273,7 @@ public final class WorkGameTests {
     @GameTest(template = "range", timeoutTicks = 1000, batch = "work_order", skyAccess = true)
     public static void impactUnitsKeepOrder(GameTestHelper h) {
         ServerLevel level = h.getLevel();
+        BlastGameTests.fireTicks(h);
         buildTown(h);
         WorkClock clock = WorkClock.counting(MS);
         useCounting(h, clock);

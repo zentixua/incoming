@@ -458,13 +458,9 @@ public final class BlastGameTests {
         boolean debris = IncomingConfig.SERVER.debrisStay.get(), damage = IncomingConfig.SERVER.blockDamage.get();
         IncomingConfig.SERVER.debrisStay.set(false);
         IncomingConfig.SERVER.blockDamage.set(false);
-        GameRules.BooleanValue tick = level.getGameRules().getRule(GameRules.RULE_DOFIRETICK);
-        boolean ticked = tick.get();
-        tick.set(false, level.getServer());
         StrikeGameTests.afterTest(h, () -> {
             IncomingConfig.SERVER.debrisStay.set(debris);
             IncomingConfig.SERVER.blockDamage.set(damage);
-            tick.set(ticked, level.getServer());
         });
     }
 
