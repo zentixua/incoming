@@ -161,29 +161,13 @@ public final class Wave {
             boolean dim = in[k] < BEND_PEAK;
             // in the open there is nothing to turn into: the ways here from the charge are all lit
             if (!dim && !(x != 0 && shaded(i - Integer.signum(x) * yz) || y != 0 && shaded(i - Integer.signum(y) * side) || z != 0 && shaded(i - Integer.signum(z)))) continue;
-            float p = solid[i] == 1 ? 0 : peak[i] * BEND_PEAK, q = impulse[i] * BEND_IMPULSE;
-            if (!dim && p < .01f) continue;
+            if (!dim && (solid[i] == 1 || peak[i] * BEND_PEAK < .01f)) continue;
             int n = Math.abs(x) + Math.abs(y) + Math.abs(z);
             for (int e = 0; e < 12; e++) {
                 int a = e >> 2, u = (e & 1) * 2 - 1, v = (e & 2) - 1;
                 int ax = a == 2 ? 0 : u, ay = a == 0 ? v : a == 2 ? u : 0, az = a == 0 ? 0 : v, bx = x + ax, by = y + ay, bz = z + az;
                 if (Math.abs(bx) + Math.abs(by) + Math.abs(bz) != n || bx * bx + by * by + bz * bz > limit || bx < -r || by < -r || bz < -r || bx > r || by > r || bz > r) continue;
-                int j = i + ax * yz + ay * side + az, m = slot[j];
-                boolean known = m < count && layer[m] == j, gives = p >= .01f && solid[j] != 3 && !(known && in[m] >= p);
-                boolean takes = dim && known && m < lit && solid[j] != 1 && solid[i] != 3 && peak[j] * BEND_PEAK > in[k];
-                if (!gives && !takes || shut(cells, a == 2 ? i + ay * side : i + ax * yz) && shut(cells, a == 0 ? i + ay * side : i + az)) continue;
-                if (takes) {
-                    in[k] = peak[j] * BEND_PEAK;
-                    late[k] = Math.max(late[k], impulse[j] * BEND_IMPULSE);
-                }
-                if (!gives) continue;
-                if (known) {
-                    in[m] = p;
-                    late[m] = Math.max(late[m], q);
-                } else {
-                    shut(cells, j);
-                    count = add(count, j, p, q);
-                }
+                count = trade(cells, k, i + ax * yz + ay * side + az, dim, a == 2 ? i + ay * side : i + ax * yz, a == 0 ? i + ay * side : i + az, lit, count);
             }
         }
         for (int k = 0; k < count; k++) if (solid[layer[k]] != 1) {
@@ -191,6 +175,34 @@ public final class Wave {
             impulse[layer[k]] = late[k];
         }
         return count;
+    }
+
+    /**
+     * What a lit cell of the layer gives to one beside it, and a dim one takes. On its own: as one method with the loops round it the compiler
+     * worked on it for a second, and the first big charge of a game waited for that.
+     *
+     * @param one another: the two cells between them; both shut, nothing passes
+     * @return cells in the layer now
+     */
+    private int trade(Cells cells, int k, int j, boolean dim, int one, int another, int lit, int count) {
+        int i = layer[k], m = slot[j];
+        float p = solid[i] == 1 ? 0 : peak[i] * BEND_PEAK;
+        boolean known = m < count && layer[m] == j, gives = p >= .01f && solid[j] != 3 && !(known && in[m] >= p);
+        boolean takes = dim && known && m < lit && solid[j] != 1 && solid[i] != 3 && peak[j] * BEND_PEAK > in[k];
+        if (!gives && !takes || shut(cells, one) && shut(cells, another)) return count;
+        if (takes) {
+            in[k] = peak[j] * BEND_PEAK;
+            late[k] = Math.max(late[k], impulse[j] * BEND_IMPULSE);
+        }
+        if (!gives) return count;
+        float q = impulse[i] * BEND_IMPULSE;
+        if (known) {
+            in[m] = p;
+            late[m] = Math.max(late[m], q);
+            return count;
+        }
+        shut(cells, j);
+        return add(count, j, p, q);
     }
 
     private boolean shaded(int i) {

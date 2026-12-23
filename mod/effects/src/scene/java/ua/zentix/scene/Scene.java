@@ -8,8 +8,10 @@ import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -127,6 +129,12 @@ public final class Scene {
     public enum Lies { LOOSE, SAND, SNOW, TURF, SETTLED }
 
     private static final Map<Dust, Lies> GROUNDS = Map.of(Dust.EARTH, Lies.LOOSE, Dust.SAND, Lies.SAND, Dust.SNOW, Lies.SNOW, TURF, Lies.TURF, Dust.GREY, Lies.SETTLED, WOOD, Lies.SETTLED, BRICK, Lies.SETTLED);
+
+    /** Whether rain falls on the land there: a wave lifts nothing off wet ground. In a biome of snow or without rain it never does. */
+    public static boolean soaked(ClientLevel level, Vec3 at) {
+        BlockPos p = BlockPos.containing(at);
+        return level.isRaining() && level.getBiome(p).value().getPrecipitationAt(p) == Biome.Precipitation.RAIN;
+    }
 
     public static Map<Dust, Lies> grounds() {
         return host().grounds();

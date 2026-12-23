@@ -49,6 +49,11 @@ public record Front(double[] r, double[] arrival, double[] duration, double[] to
         return new Front(at, when, lasts, high, kinds, fine, coarse, mist, warms, warm);
     }
 
+    /** The same front over ground soaked by rain: grains that stick together stay where they lie, powder and warmth go up as before. */
+    public Front soaked() {
+        return new Front(r, arrival, duration, top, kinds, new double[kinds.size()][r.length], new double[kinds.size()][r.length], mist, heat, warm);
+    }
+
     /** Dust thinner than this optical depth, seen from above, gets no bricks. */
     public static final float SEEN = .012f;
 
