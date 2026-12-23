@@ -92,10 +92,12 @@ public final class Track {
     private void blows(Wire w) {
         Map<List<Integer>, float[]> by = new LinkedHashMap<>();
         for (Collapse.Blow b : c.blows) {
-            float[] s = by.computeIfAbsent(List.of(Math.floorDiv((int) Math.floor(b.x()), CLOSE), Math.floorDiv((int) Math.floor(b.y()), CLOSE), Math.floorDiv((int) Math.floor(b.z()), CLOSE)), k -> new float[7]);
-            s[0] += b.x() * b.joules();
-            s[1] += b.y() * b.joules();
-            s[2] += b.z() * b.joules();
+            float[] s = by.computeIfAbsent(List.of(Math.floorDiv((int) Math.floor(b.x()), CLOSE), Math.floorDiv((int) Math.floor(b.y()), CLOSE), Math.floorDiv((int) Math.floor(b.z()), CLOSE)), k -> new float[8]);
+            float strong = Math.max(b.joules(), b.broke());
+            s[0] += b.x() * strong;
+            s[1] += b.y() * strong;
+            s[2] += b.z() * strong;
+            s[7] += strong;
             s[3] += b.joules();
             s[6] += b.broke();
             if (b.broke() >= s[4]) { // the dust and its colour are of what broke, not of what bounced beside it
@@ -103,14 +105,14 @@ public final class Track {
                 s[5] = b.block();
             }
         }
-        by.values().removeIf(s -> s[3] < 1000);
+        by.values().removeIf(s -> s[7] < 1000);
         if (by.isEmpty()) return;
         w.put(BLOWS);
         w.number(by.size());
         for (float[] s : by.values()) {
-            w.signed(Math.round(s[0] / s[3] * 4));
-            w.signed(Math.round(s[1] / s[3] * 4));
-            w.signed(Math.round(s[2] / s[3] * 4));
+            w.signed(Math.round(s[0] / s[7] * 4));
+            w.signed(Math.round(s[1] / s[7] * 4));
+            w.signed(Math.round(s[2] / s[7] * 4));
             w.number((int) s[5]);
             w.number(Math.round(s[3] / 500));
             w.number(Math.round(s[6] / 500));
