@@ -23,6 +23,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix3f;
+import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
@@ -331,7 +332,17 @@ public final class FallsShown {
     }
 
     private void put(MultiBufferSource buffers, java.util.Set<RenderType> used, @Nullable PoseStack.Pose sun, PieceMesh m, Matrix3f t, float x, float y, float z) {
+        // the way to the sun
+        float sx = 0, sy = 0, sz = 0;
+        if (sun != null) {
+            Matrix4f to = sun.pose();
+            sx = to.m02();
+            sy = to.m12();
+            sz = to.m22();
+        }
         for (PieceMesh.Layer l : m.layers) {
+            // ice lets the light through
+            if (sun != null && l.type() == RenderType.translucentMovingBlock()) continue;
             used.add(l.type());
             VertexConsumer out = buffers.getBuffer(l.type());
             float[] c = l.corners(), n = l.normals();
@@ -342,7 +353,7 @@ public final class FallsShown {
                 // faces turned away are half of all: they are not sent
                 float mx = c[o] + c[o + 16], my = c[o + 1] + c[o + 17], mz = c[o + 2] + c[o + 18];
                 float wx = (t.m00 * mx + t.m10 * my + t.m20 * mz) / 2 + x, wy = (t.m01 * mx + t.m11 * my + t.m21 * mz) / 2 + y, wz = (t.m02 * mx + t.m12 * my + t.m22 * mz) / 2 + z;
-                if (sun == null && nx * wx + ny * wy + nz * wz > 0 && l.type() == RenderType.solid()) continue;
+                if (l.type() == RenderType.solid() && (sun == null ? nx * wx + ny * wy + nz * wz > 0 : nx * sx + ny * sy + nz * sz < 0)) continue;
                 // the game's shades of a block's sides, for any turn
                 float shade = l.shade()[f] ? nx * nx * .6f + nz * nz * .8f + ny * ny * (ny > 0 ? 1 : .5f) : 1;
                 int light = m.light[l.block()[f]];

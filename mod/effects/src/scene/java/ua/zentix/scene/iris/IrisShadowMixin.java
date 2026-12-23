@@ -1,4 +1,4 @@
-package ua.zentix.scene.mixin;
+package ua.zentix.scene.iris;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Camera;

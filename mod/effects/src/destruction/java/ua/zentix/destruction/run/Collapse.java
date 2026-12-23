@@ -584,15 +584,17 @@ public final class Collapse {
         if (s <= BIG) blow += .5f * p.radius * d.set(p.spin).sub(p.spinWas).length();
         if (blow > .05f) press(p, blow, change);
         float lost = p.kg * (p.speedWas.lengthSquared() - p.speed.lengthSquared()) / 2;
-        if (blow > 1 && lost > 500) struck(p, lost);
         boolean young = time - p.born <= .12f;
+        // thrown, not fallen: a wall's worth of brick or board does not come down whole from that and roll on
+        boolean thrown = s == 1 && !young && blow > 3 && Math.hypot(p.speedWas.x, p.speedWas.z) > WHOLE && stuff[p.block[0]].rubble() <= 1;
+        // what goes to bits tells of its energy itself
+        if (blow > 1 && lost > 500 && !thrown) struck(p, lost);
         if (!young && s > 1 && blow > .6f + .6f / (float) Math.sqrt(s)) {
             if (s > BIG) chip(p);
             else shatter(p, s > 40 ? 14 : s > 8 ? 4 : 1, s > 40 ? .95f : .8f);
             return false;
         }
-        // thrown, not fallen: a wall's worth of brick or board does not come down whole from that and roll on
-        if (s == 1 && !young && blow > 3 && Math.hypot(p.speedWas.x, p.speedWas.z) > WHOLE && stuff[p.block[0]].rubble() <= 1) {
+        if (thrown) {
             shatter(p, 1, 0);
             return false;
         }

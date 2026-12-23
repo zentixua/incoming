@@ -6,7 +6,6 @@
   "client": [
     "BlockLightEngineMixin",
     "ClientPacketListenerMixin",
-    "IrisShadowMixin",
     "LightEngineAccessor"
   ],
   "injectors": {

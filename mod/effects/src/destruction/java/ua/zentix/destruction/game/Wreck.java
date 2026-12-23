@@ -91,7 +91,7 @@ public final class Wreck {
     private final Crafts crafts = new Crafts();
     /** Blocks of craft that gave way, still to be taken out. */
     private final java.util.ArrayDeque<Crafts.Blow> aboard = new java.util.ArrayDeque<>();
-    /** How far from its middle an event's first blocks fly out, for craft beside it, blocks. */
+    /** How far from its place an event's first blocks fly out, for craft beside it, blocks. */
     private static final double STARTS = 16;
     private final Running.Event<FallPackets.Whole> shown;
     /**
@@ -300,7 +300,7 @@ public final class Wreck {
         List<Hull> hulls = List.of();
         if (!run.pieces.isEmpty()) hulls = crafts.near(level, run, room());
         // blocks knocked out now fly at once, and one may start right beside a craft
-        else if (!orders.isEmpty()) hulls = crafts.near(level, run, new AABB(centre).inflate(STARTS));
+        else if (!orders.isEmpty()) hulls = crafts.near(level, run, begins());
         else crafts.none();
         List<Hull> near = hulls;
         List<Runnable> now = orders;
@@ -319,6 +319,13 @@ public final class Wreck {
             nsLaws += System.nanoTime() - t;
             return news;
         });
+    }
+
+    /** Round every place an event of this fall was at. */
+    private AABB begins() {
+        AABB all = new AABB(centre);
+        for (BlockPos p : places) all = all.minmax(new AABB(p));
+        return all.inflate(STARTS);
     }
 
     /** A block of an event that is not as the shot shows it, and not by this fall: the shot is out of date. */
