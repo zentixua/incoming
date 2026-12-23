@@ -134,10 +134,10 @@ public class Fireball {
         double ballK = this.fuel > 0 ? FUEL_BALL_K : HE_BALL_END;
         // thermal heights are relative to explosion point: a burst 100 m above a street is not in street shelter
         thermal = new Thermal(buoyancy, G * (1 - T_AIR / ballK), SIZE_MIN, air.lifted(this.hob));
-        maxRise = thermal.maxRise;
-        topZ = thermal.topZ;
-        topR = thermal.topR;
-        topSeconds = thermal.topSeconds;
+        maxRise = thermal.maxRise();
+        topZ = thermal.topZ();
+        topR = thermal.topR();
+        topSeconds = thermal.topSeconds();
         // cooling: ball at burn end is a thermal with the same heat, its radius and temperature
         boolean fuelLast = this.fuel > 0 && fuelBallSeconds >= heBallSeconds;
         burnRadius = fuelLast ? 0.5 * fuelBall : heBall;

@@ -88,8 +88,9 @@ street. All 17 make a closed room: new gas has nowhere to go and waits. The serv
 the gas that waited come at once (`MatterBlocks.walls`, `Release.indoors`). In a building the first 0.3 s go in half steps (`Matter.indoors`, for an event marked `sudden`): in
 a room of 9 m a whole step takes more out of a cell than it holds and the solver makes up the difference (a Shahed-136's soot 26 % over what it
 gave, in halves 0.6 %). Detonations are left out: their matter is born over kilometres. The
-fireball, still drawn as a picture of its own, stays within the walls of a closed room by the same 17 ways (`FarBlasts.room`), its rise too, until
-one of them opens. Burning drops and sparks collide with blocks and go out where they land (`Fx.Spec.spent`); in a closed room they draw no smoke.
+fireball, still drawn as a picture of its own, would show through walls: in a building (the same 14 of 17 ways, from the middle of the free height at
+the burst) its size and its rise stay within the nearest wall, for ordinary explosions and strikes alike (`Room`), and once the walls break it grows
+out by 2 m a tick (est.). For an eye in the same room it is drawn whole: its gas fills the room, and the walls in sight cut the picture. Burning drops and sparks collide with blocks and go out where they land (`Fx.Spec.spent`); in a closed room they draw no smoke.
 
 A bomb held in the ground shakes dust off loose ground above it (`Buried.shaken`); turf and hard ground give none. A Lancet's launch is one puff.
 
