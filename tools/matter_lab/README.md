@@ -30,6 +30,7 @@ tools/matter_lab/run.sh view /tmp/v state=/tmp/m/strike-2.0.state view=near,mid,
                        # ball=x:y:z:radius:r:g:b: a fire among the matter. States of one call are of one scene
 tools/matter_lab/run.sh film /tmp/f state=… move=turn|walk|still     # frame by frame, how far from a 64-frame picture
 tools/matter_lab/run.sh film /tmp/f state=… live=1                   # 60 frames a second, the matter goes on
+                       # move=pan degrees=120: a second; eye= as in view; truth=20: the last instant again, 20 frames of full rays
 tools/matter_lab/run.sh seam /tmp/s weapon=missile view=near from=.5 seconds=.3   # what the picture leaps by where two solutions hand over to the next two, beside what it moves in a frame (state=…; even=1: how even it goes between them)
 tools/matter_lab/run.sh fire /tmp/f fire=oil from=3 seconds=4          # a steady fire at 30 frames a second (fps=, step=.05 or several in turn; or weapon=missile view=near from=.4; state=…); then `uv run tools/matter_lab/jumps.py /tmp/f`: whether the pattern changes all at once
 tools/matter_lab/run.sh check /tmp/c state=… count=1                 # texture reads a node and a pixel, on a solution's time and between two, samples (taken back, in holes, in clear air); define=A,B_.1
