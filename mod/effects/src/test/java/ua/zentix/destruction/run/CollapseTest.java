@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import ua.zentix.destruction.law.Buildings;
 import ua.zentix.destruction.law.Opening;
 import ua.zentix.destruction.law.Removals;
+import ua.zentix.destruction.law.Stuff;
 import ua.zentix.destruction.law.Stuffs;
 import ua.zentix.destruction.law.Town;
 
@@ -183,6 +184,35 @@ class CollapseTest {
             }
             System.out.printf("house, %.0f kg: %d broken out (%d to dust), %d lie inside, %d outside%n", kg, r.size, dust, in, w.lies.size() - in);
             if (kg == 150) assertTrue(w.lies.size() >= r.size / 3, "nothing is left of a broken house");
+            c.free();
+        }
+    }
+
+    /** A charge deep in the ground: near the surface a crater, deeper the ground sinks in with the house on it, deeper still nothing is seen. */
+    @Test
+    void aDeepChargeLetsTheGroundSink() {
+        int was = -60;
+        for (double deep : new double[]{8, 12, 16, 24, 45}) {
+            Town t = new Town().house(-5, -5, 11, 11, 5, Stuffs.BRICK, Stuffs.CONCRETE);
+            t.set(0, 5, 0, Stuff.AIR);
+            Removals r = Opening.contact(t, .5, 0, .5, 0, -1, 0, deep, 2400, 1, new Removals());
+            Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+            c.open();
+            for (int i = 0; i < r.size; i++) c.remove(r.x[i], r.y[i], r.z[i], r.vx[i], r.vy[i], r.vz[i], r.crushed[i]);
+            for (int i = 0; i < r.torn; i++) c.loosen(r.loosened[3 * i], r.loosened[3 * i + 1], r.loosened[3 * i + 2]);
+            c.close();
+            run("2400 kg, %.0f m deep".formatted(deep), c);
+            StringBuilder across = new StringBuilder();
+            int middle = 0;
+            for (int x = -16; x <= 16; x++) {
+                int y = 20;
+                while (y > -60 && !c.at(x, y, 0).solid()) y--;
+                across.append(y + 1).append(' ');
+                if (x == 0) middle = y + 1;
+            }
+            System.out.printf("deep %.0f: %d taken, %d torn; %s%n", deep, r.size, r.torn, across);
+            assertTrue(middle > was && (deep > 30 ? middle == 0 : middle < 0), "surface at " + middle);
+            was = middle;
             c.free();
         }
     }

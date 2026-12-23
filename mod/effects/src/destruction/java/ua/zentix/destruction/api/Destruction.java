@@ -11,6 +11,7 @@ import ua.zentix.destruction.game.Wreck;
 import ua.zentix.destruction.law.Break;
 import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Opening;
+import ua.zentix.destruction.law.Removals;
 import ua.zentix.destruction.law.Stuff;
 
 /**
@@ -34,6 +35,15 @@ public final class Destruction {
          * @param crushed only bits are left of it
          */
         void remove(BlockPos at, Vec3 speed, boolean crushed);
+
+        /** Ground that stays but is torn off the ground beside it, over the hollow of a buried charge ({@link Removals#loosened}). */
+        void loosen(BlockPos at);
+
+        /** All that a law found, at once. */
+        default void take(Removals r) {
+            for (int i = 0; i < r.size; i++) remove(new BlockPos(r.x[i], r.y[i], r.z[i]), new Vec3(r.vx[i], r.vy[i], r.vz[i]), r.crushed[i]);
+            for (int i = 0; i < r.torn; i++) loosen(new BlockPos(r.loosened[3 * i], r.loosened[3 * i + 1], r.loosened[3 * i + 2]));
+        }
 
         /** Whatever did it has passed: now what lost its support falls. */
         void close();
@@ -60,6 +70,12 @@ public final class Destruction {
             }
 
             @Override
+            public void loosen(BlockPos p) {
+                if (closed) throw new IllegalStateException("the event is closed");
+                w.loosen(p.getX(), p.getY(), p.getZ());
+            }
+
+            @Override
             public void close() {
                 if (!closed) w.close();
                 closed = true;
@@ -75,6 +91,9 @@ public final class Destruction {
     private static final Event NOTHING = new Event() {
         @Override
         public void remove(BlockPos at, Vec3 speed, boolean crushed) {}
+
+        @Override
+        public void loosen(BlockPos at) {}
 
         @Override
         public void close() {}

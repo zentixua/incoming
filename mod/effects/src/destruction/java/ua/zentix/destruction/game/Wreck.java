@@ -186,6 +186,11 @@ public final class Wreck {
         else still.add(x, y, z, vx, vy, vz, crushed, false);
     }
 
+    public void loosen(int x, int y, int z) {
+        if (run != null) orders.add(() -> run.loosen(x, y, z));
+        else still.loosen(x, y, z);
+    }
+
     public void weakened(int x, int y, int z, float share) {
         idle = 0;
         if (run != null) orders.add(() -> run.weakened(x, y, z, share));

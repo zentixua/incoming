@@ -4,4 +4,9 @@ package ua.zentix.destruction.law;
 @FunctionalInterface
 public interface Cells {
     Stuff at(int x, int y, int z);
+
+    /** Ground torn off the ground round it: it stands on what is under it and holds on to nothing beside it. Its stuff is {@link Stuff#kept}. */
+    default boolean loosened(int x, int y, int z) {
+        return false;
+    }
 }

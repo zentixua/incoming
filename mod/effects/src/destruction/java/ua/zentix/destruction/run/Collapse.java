@@ -4,9 +4,12 @@ import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.SplittableRandom;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -65,6 +68,10 @@ public final class Collapse {
     private final Long2IntOpenHashMap now = new Long2IntOpenHashMap();
     /** Knocked out since the last close: the frame still has to see them standing. */
     private final Long2ObjectOpenHashMap<Stuff> pending = new Long2ObjectOpenHashMap<>();
+    /** Ground torn off the ground beside it. */
+    private final LongOpenHashSet torn = new LongOpenHashSet();
+    private boolean tore;
+    private final Map<Stuff, Stuff> kept = new HashMap<>();
     private final IntArrayList px = new IntArrayList(), py = new IntArrayList(), pz = new IntArrayList();
     private final IntArrayList rubble = new IntArrayList();
     /** At rest since the last {@link #taken}: they stay so till then, or the lists would tell a rest and a new fall in one breath. */
@@ -208,6 +215,11 @@ public final class Collapse {
         return true;
     }
 
+    /** The ground here stays, but holds on to nothing beside it any more. */
+    public void loosen(int x, int y, int z) {
+        if (now.get(key(x, y, z)) == -2 && torn.add(key(x, y, z))) tore = true;
+    }
+
     /** Share of blocks knocked out that fly whole: fewer when there are many pieces already. */
     private double flies(Stuff s) {
         return Math.min(1, s.rubble() * 1.2) * Math.min(1, Math.max(.1, 1.5 - 1.5 * pieces.size() / most));
@@ -241,7 +253,8 @@ public final class Collapse {
             pending.clear();
             return;
         }
-        boolean known = frame != null;
+        boolean known = frame != null && !tore;
+        tore = false;
         for (int i = 0; known && i < px.size(); i++) {
             int x = px.getInt(i), y = py.getInt(i), z = pz.getInt(i);
             known = frame.at(x, y, z) >= 0 || !pending.containsKey(key(x, y, z)) && !at(x, y, z).solid();
@@ -256,9 +269,19 @@ public final class Collapse {
                 sy[c] = old.y[i];
                 sz[c++] = old.z[i];
             }
-            frame = Frame.around((x, y, z) -> {
-                Stuff s = pending.get(key(x, y, z));
-                return s != null ? s : at(x, y, z);
+            frame = Frame.around(new Cells() {
+                @Override
+                public Stuff at(int x, int y, int z) {
+                    Stuff s = pending.get(key(x, y, z));
+                    if (s == null) s = Collapse.this.at(x, y, z);
+                    return loosened(x, y, z) ? kept.computeIfAbsent(s, Stuff::kept) : s;
+                }
+
+                @Override
+                public boolean loosened(int x, int y, int z) {
+                    long k = key(x, y, z);
+                    return torn.contains(k) && now.get(k) == -2;
+                }
             }, sx, sy, sz, c, reach);
             if (old != null) frame.inherit(old);
             // rubble that the frame counts as a part now is no loose rubble any more
@@ -523,13 +546,13 @@ public final class Collapse {
         bits(p, all, all.length, size, keep, 1, .8f);
     }
 
-    /** Breaks the picked blocks of a piece into parts of about {@code size}; {@code keep}: share that stays whole. */
+    /** Breaks the picked blocks of a piece into parts of about {@code size}; {@code keep}: share that stays whole, of ground that sinks all. */
     private void bits(Piece p, int[] pick, int n, float size, float keep, float slow, float jitter) {
         Vector3f c = new Vector3f();
         int m = 0;
         for (int i = 0; i < n; i++) {
             int k = pick[i];
-            if (rnd.nextFloat() <= keep) {
+            if (rnd.nextFloat() <= keep || stuff[p.block[k]].rubble() >= 1) {
                 pick[m++] = k;
                 continue;
             }

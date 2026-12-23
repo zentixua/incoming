@@ -66,6 +66,11 @@ public record Stuff(String name, Form form, double density, double thickness, do
         return new Stuff(name, form, density, thickness, bend, turn, opens, cover, cut, false, 0, hold);
     }
 
+    /** The same, and every block of it stays a block when it falls: ground that sinks does not become less. */
+    public Stuff kept() {
+        return new Stuff(name, form, density, thickness, bend, turn, opens, cover, cut, natural, 1, hold);
+    }
+
     /** Part of a building or of the ground: it holds others and stops a wave. */
     public boolean solid() {
         return form == Form.PLATE || form == Form.PANE || form == Form.FIRM;

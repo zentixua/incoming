@@ -17,6 +17,7 @@ import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.levelgen.structure.templatesystem.JigsawReplacementProcessor;
@@ -116,6 +117,25 @@ public final class FallGameTests {
             test.assertTrue(after < before && after > before / 3, "blocks " + before + " -> " + after);
             test.assertTrue(l.getBlockState(o.offset(2, 30, 6)).isAir() || air == 0, "the corner still stands");
             test.assertTrue(air == 0, air + " blocks hang in the air");
+        }).thenSucceed();
+    }
+
+    /** The ground over a charge under a house sinks, and the end of the house with it. */
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 20000)
+    public static void theGroundSinksOverADeepCharge(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        BlockPos o = place(test, 21).above(26);
+        // the test world is four blocks deep
+        for (BlockPos p : BlockPos.betweenClosed(o.offset(-14, -26, -14), o.offset(20, -1, 26))) l.setBlock(p, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        House.flats(l, o, 17, 13, 5);
+        int before = count(l, o, 17, 20, 13);
+        test.startSequence().thenIdle(2).thenExecute(() -> DeepCharge.go(l, o.offset(2, 0, 9), 2400, 10)).thenIdle(20).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenExecute(() -> {
+            int after = count(l, o, 17, 20, 13), sunk = 0;
+            // the pit is full of the house by now
+            for (BlockPos p : BlockPos.betweenClosed(o.offset(-1, -1, 6), o.offset(5, -1, 12))) if (!l.getBlockState(p).is(Blocks.STONE)) sunk++;
+            System.out.println("FALL deep charge: " + before + " blocks, " + after + " after, " + sunk + " of 49 sunk");
+            test.assertTrue(after < before - 100, "the house stands");
+            test.assertTrue(sunk > 10, "the ground stands");
         }).thenSucceed();
     }
 

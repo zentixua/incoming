@@ -1,5 +1,11 @@
 package ua.zentix.destruction.law;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import ua.zentix.destruction.law.Stuff.Form;
 
 /**
@@ -17,6 +23,8 @@ public final class Opening {
     private static final double INTO = .3, INTO_GROUND = .75;
     /** Half of the charge drives the wall at the speed of its products, m/s: what the broken-out mass shares (Gurney energy of TNT 2.4 km/s). */
     private static final double DRIVE = 1200;
+    /** Radius of the hollow a buried charge leaves in soil, m for the cube root of its kilograms; how much more room broken ground takes (est.). */
+    private static final double HOLLOW = .35, BULKING = .3;
 
     private Opening() {}
 
@@ -50,7 +58,7 @@ public final class Opening {
         double[] cut = new double[Cut.values().length];
         for (Cut m : Cut.values()) cut[m.ordinal()] = m.depth(kg, c);
         double soil = crater(kg, deep) * scale;
-        double reach = Math.max(cut[Cut.EARTH.ordinal()] + 1, soil + deep + 1);
+        double reach = Math.max(cut[Cut.EARTH.ordinal()] + 1, soil > 0 ? soil + deep + 1 : 0);
         double straight = through(cells, cx, cy, cz, ax, ay, az, cut, reach, 0);
         if (straight >= 0) out.through = 1 - straight * straight * straight;
 
@@ -94,6 +102,7 @@ public final class Opening {
                 out.add(floor(fx + ax * .02), floor(fy + ay * .02), floor(fz + az * .02), -ax * v, -ay * v, -az * v, false, true);
             }
         }
+        if (deep > 0) cavity(cells, cx, cy, cz, deep, kg, out);
         double each = mass > 0 ? kg * DRIVE / mass : 0;
         for (int i = 0; i < out.size; i++) if (!out.crater[i]) {
             double l = Math.sqrt(out.vx[i] * out.vx[i] + out.vy[i] * out.vy[i] + out.vz[i] * out.vz[i]), k = Math.min(40, l * each) / l;
@@ -105,6 +114,48 @@ public final class Opening {
         out.depth = out.radius / 2;
         out.volume = straight >= 0 ? 0 : Math.PI / 2 * out.radius * out.radius * out.depth;
         return out;
+    }
+
+    /**
+     * A charge inside a mass presses a ball round itself hollow, {@link #HOLLOW}·∛W m in soil (camouflet, about 0.2 m³ for a kilogram; est.
+     * between sand and clay), less in harder material. The roof of the hollow caves in, and the caving climbs until the broken ground,
+     * which takes more room than the whole one, fills it. What is left of the hollow by the time it reaches the surface is how far the
+     * ground sinks, with all that stands on it; if nothing is left, nothing is seen from above.
+     */
+    private static void cavity(Cells cells, double cx, double cy, double cz, double deep, double kg, Removals out) {
+        int ox = floor(cx), oy = floor(cy), oz = floor(cz);
+        double r = Math.min(HOLLOW * Math.cbrt(kg), deep) * cells.at(ox, oy, oz).cut().crater;
+        if (r < 1) return;
+        Set<Long> taken = new HashSet<>();
+        for (int i = 0; i < out.size; i++) taken.add(key(out.x[i], out.y[i], out.z[i]));
+        int n = (int) Math.ceil(r), cover = 0;
+        while (cover < 256 && cells.at(ox, oy + cover + 1, oz).natural()) cover++;
+        // from below: broken ground fills the bottom of it first
+        List<int[]> hollow = new ArrayList<>();
+        for (int y = -n; y <= n; y++) for (int x = -n; x <= n; x++) for (int z = -n; z <= n; z++) {
+            double dx = ox + x + .5 - cx, dy = oy + y + .5 - cy, dz = oz + z + .5 - cz;
+            if (dx * dx + dy * dy + dz * dz > r * r) continue;
+            Stuff s = cells.at(ox + x, oy + y, oz + z);
+            if (s.solid() && s.form() != Form.FIRM) hollow.add(new int[]{ox + x, oy + y, oz + z});
+        }
+        int filled = (int) (hollow.size() * BULKING * Math.max(0, cover - r) / (4 * r / 3));
+        boolean sinks = filled < hollow.size();
+        Map<Long, Integer> top = new HashMap<>();
+        for (int i = sinks ? filled : 0; i < hollow.size(); i++) {
+            int[] b = hollow.get(i);
+            if (!taken.contains(key(b[0], b[1], b[2]))) out.add(b[0], b[1], b[2], 0, 0, 0, true, true);
+            top.put(key(b[0], 0, b[2]), b[1]);
+        }
+        if (!sinks) return;
+        for (int i = filled; i < hollow.size(); i++) {
+            int[] b = hollow.get(i);
+            if (top.get(key(b[0], 0, b[2])) != b[1]) continue;
+            for (int y = b[1] + 1; y < b[1] + 256 && cells.at(b[0], y, b[2]).natural(); y++) if (!taken.contains(key(b[0], y, b[2]))) out.loosen(b[0], y, b[2]);
+        }
+    }
+
+    private static long key(int x, int y, int z) {
+        return (long) (x & 0x3FFFFFF) << 38 | (long) (z & 0x3FFFFFF) << 12 | y & 0xFFF;
     }
 
     /** Brings the point onto the face: back out of the block it lies in, or on to the block it nearly touches. */
