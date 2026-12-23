@@ -34,7 +34,8 @@ class MatterCostTest {
     @Test
     void cellsDoNotGoByTheFrameRate() {
         for (double fps : new double[]{30, 60, 120}) {
-            double c = 1; for (int i = 0; i < 100; i++) { double step = 200 / fps / Math.sqrt(c); c = MatterCost.next(c, 5.3 + step, step, 1000 / fps, 7); }
+            double c = 1; for (int i = 0; i < 100; i++) { double step = 216 / fps / Math.sqrt(c);      // 7.2 ms a frame at 30, measured
+                c = MatterCost.next(c, 5.3 + step, step, 1000 / fps, 7); }
             assertTrue(c < 1.3, fps + " frames a second: " + c);
         }
     }

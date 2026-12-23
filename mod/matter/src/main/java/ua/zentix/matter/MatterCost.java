@@ -74,7 +74,7 @@ final class MatterCost {
     static double card(double ms, double made) { return Math.max(ms - made, 0); }
 
     /** What the steps may always take of the budget, however dear the picture is. */
-    private static final double STEPS = .5;
+    private static final double STEPS = .6;
     /** The frame a budget is meant for, ms, and the longest that tells how fast the game runs: a longer one is a pause. */
     private static final double SIXTY = 1000 / 60., PAUSE = 100;
 
@@ -87,7 +87,7 @@ final class MatterCost {
      */
     static double next(double coarser, double ms, double step, double frame, double budget) {
         double may = Math.max(budget - (ms - step), STEPS * budget); step *= Math.max(Math.min(SIXTY / frame, 1), may / budget);
-        return Math.clamp(step > may ? coarser * Math.min(Math.sqrt(step / may), 1.4) : step < .75 * may ? coarser * .96 : coarser, 1, MOST);
+        return Math.clamp(step > may ? coarser * Math.min(Math.sqrt(step / may), 1.4) : step < .85 * may ? coarser * .96 : coarser, 1, MOST);
     }
 
     void close() { GL15.glDeleteQueries(queries); }
