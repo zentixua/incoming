@@ -352,7 +352,7 @@ public final class WorkGameTests {
                 h.assertFalse(blasts.isEmpty(), "awaiting selection");
                 var selected = blasts.getFirst().blocks();
                 long removed = selected.stream().filter(p -> gone(level.getBlockState(p))).count();
-                h.assertTrue(removed > 0 && removed < selected.size(), "awaiting a partly applied front, removed " + removed);
+                h.assertTrue(removed < selected.size(), "nothing is left of the front to finish");
             }).thenExecute(() -> {
                 var selected = blasts.getFirst().blocks();
                 var impacts = StrikeWorld.get(level).impacts();

@@ -830,7 +830,7 @@ public final class Warheads {
          * Ticks from the charge to its aftermath (est.): by then the wave and the gases of a room have taken their blocks out. Earlier, fragments
          * would crack a wall that is about to go, and a block that has become another one is left standing.
          */
-        private static final int AFTER = 6;
+        private static final int AFTER = 12;
         /** Falls are waited for so long at most, ticks (est.), and so near, blocks. */
         private static final int FALLS_AT_MOST = 1200;
         private static final double FALLS_WITHIN = 32;
