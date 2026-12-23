@@ -1,5 +1,6 @@
 #include common
 #include live
+#include body
 // Aprons: a copy of the neighbour, or the parent level interpolated where the level ends.
 layout(local_size_x = 56) in;               // 1736 apron cells of a brick in 31 groups
 layout(rgba16f, binding = 0) uniform image3D O;
@@ -20,7 +21,7 @@ void main() {
     ivec3 c = q - 1, n = c; int b = bi; vec4 v;
     if (find(b, n)) { if (WHAT == 3) return; ivec3 t = tex(b, n); v = texelFetch(T, t, 0); if (WHAT == 0) imageStore(O2, tex(bi, c), texelFetch(T2, t, 0)); }
     else {
-        vec4 a4 = texelFetch(A, tex(bi, c), 0);
+        vec4 own = texelFetch(A, tex(bi, c), 0), a4 = whole(bi, tex(bi, c), own);
         if (WHAT == 0) {
             vec3 p = vec3(c) + .5; b = br[bi].par; v = vec4(0); vec4 v2 = v;
             if (b >= 0 && a4.w > 0. && (int(a4.w * 255. + .5) & 1) == 1) { p = upf(bi, p); if (locate(b, p)) { v = lin(T, b, p); v2 = lin(T2, b, p); } }      // an even byte: the parent holds other air
@@ -34,7 +35,14 @@ void main() {
                 ivec3 in_ = ivec3(greaterThanEqual(c, ivec3(0))) * ivec3(lessThan(c, ivec3(16))); in_[a] = 1;
                 if (WHAT == 2 && c[a] == 16 && in_ == ivec3(1)) {   // the outer face of the last cell is this level's own
                     ivec3 e = ivec3(0); e[a] = 1;
-                    v[a] = imageLoad(O, tex(bi, c))[a] - (texelFetch(P, tex(bi, c), 0).x - texelFetch(P, tex(bi, c - e), 0).x) / CELL[br[bi].org.w][a];
+                    float g = (texelFetch(P, tex(bi, c), 0).x - texelFetch(P, tex(bi, c - e), 0).x) / CELL[br[bi].org.w][a];
+#ifdef SOLID
+                    g *= airy(bi, own, a4)[a];
+#endif
+                    v[a] = imageLoad(O, tex(bi, c))[a] - g;
+#ifdef SOLID
+                    if (bodied(bi)) v[a] = clamp(v[a], -LIMIT, LIMIT);
+#endif
                     continue;
                 }
                 if (b < 0) { v[a] = wind(pos(bi, p), CELL[br[bi].org.w].x)[a]; continue; }

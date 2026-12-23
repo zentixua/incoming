@@ -96,6 +96,45 @@ closes a cell of any size. A closed room is not air of a coarse cell: only air c
 appears with its own (empty) air when 1 m cells come. A broken wall or a dug pit changes the openness, and the next step
 flows through it. Distant terrain without blocks gives the ground height. Doors need no rule: a door is a face.
 
+### Moving bodies
+Falling pieces, a craft, a door: solids that are no blocks of the grid. Who uses the engine gives each as one box or a few with its motion (`Matter.add(Solid, Motion)`).
+- **Wall and speed.** Each step the bodies are drawn over the openness of the blocks: a face keeps the share the body leaves open, and its flux is the open share
+  times the air's speed plus the shut share times the body's own speed there, turn included. The pressure solves for the open share only, so a body pushes the air
+  ahead and draws it in behind through the divergence it brings. Practice: open shares of cells and faces in the pressure, scripted solids as infinitely heavy ones (Batty, Bertails, Bridson 2007), shares of faces rather than of cells
+  (Ng, Min, Gibou 2009), the obstacle's own speed at its faces and nothing carried into it (Crane, Llamas, Tariq, GPU Gems 3, ch. 30). Boxes give the shares directly, so there is no level set.
+- **No smoke through it.** Matter crosses a face with that whole flux, so what lies ahead of a body moves with it. The body is drawn over the whole way of the coming step: a fast
+  one skips no cell up to 16 m a step, and one faster than 4 m a step among the matter cuts the step where the engine has room for it. What rounding still leaves in its cells goes back out through its nearest side, up to 4 cells away. Round a body the matter's ways along one axis are kept in
+  order (`ordered`, `adv_m.csh`): where the air parts by more than a cell in a step they would cross and make matter (10-27 % at 15-40 m/s).
+- **Thin bodies.** A face is shut by what crosses the line between the middles of its two cells, as for blocks, so a slab thinner than a cell still shuts it.
+  A box counts where the middle one of its three sizes is at least half a cell: a sheet of any thickness does, a beam under 0.25 m never, at coarser cells more are left out. A cell that a body stands across cannot
+  tell its two sides apart, so against a wall or a floor, or where cells change their size, smoke may pass within one cell.
+- **Air shut in.** Where bodies close a pocket and its walls move, no flow is without divergence: the pressure of the next step begins from the last one's and grew without end (6300 m/s in a heap of 26 m/s bodies). As in a real pocket the air there
+  gives way: beside a body the pressure has a term of its own, 1/16 1/m² (`GIVE`, `parted.csh`; est., not physical: air's own is .0035 at a step of .05 s, too stiff for a pocket that opens within a step). A slab that drives air out of a shaft
+  loses 7 % of the jet's speed by it (13 for 14 m/s), more the farther the opening: about half in cells of .5 m at 32 m (est.). In a slot of one cell, shut on both sides, the term is a quarter over its height squared (`SLOT`; est., not physical): there the cells cannot tell how narrow it is, and a storey that comes
+  down on another, or leaves its ceiling, drove air at 300 m/s through it, 15 times its own speed; now at about twice. A cell shut in by a body keeps the pressure round it for when it opens.
+- **Net.** In a brick with a body the air is held at 120 m/s + 4 times the fastest body + twice the fastest air elsewhere; `bounded` in the log line counts the readings that met it, 0 in every lab scene; gas of a blast that is faster only beside a body is cut by it. No point of a body counts as faster than 400 m/s.
+- **What falls** (coarse dust, thrown grains) lies down on a body as on the ground and leaves the air.
+- **Hand-over.** A body at block places shuts what those blocks shut. It stays where it stopped until the blocks changed by then are read, 1 s at most.
+- **Light** reads the same openness, so a body shades smoke as blocks do; the shadow on the ground is the world's own matter.
+- **Price.** 64 bodies a step, those that look largest to the eye first. Only bricks a body touches are drawn (`solid.csh`), and only while there are some do the programs with `SOLID` run; without bodies the matter is equal to the byte and
+  nothing is held on the card. With them: a volume of 4 bytes a cell, two passes more. In the lab 64 pieces in one cloud touch 159 of 250 bricks and make a step 30-40 % longer, 8 pieces 15-20 % (the CPU renderer; no card has been asked). The thread lists them in 1-3 ms a step; what the first
+  listing costs is spent at world entry (`Bodies.warm`).
+
+What holds, by `run.sh bodies` (`docs/design/matter/bodies-slab.png`, `bodies-fog.png`: a cut through the smoke, above without the body, below with it; `.jpg`: the picture):
+
+| | without a body | with it |
+|---|---|---|
+| slab 6 x 1 x 6 m falls into a smoky hall, turns into blocks: smoke in its place at the hand-over | 4.7 % of all, then lost in the blocks | none; 0.01 % off in all |
+| van, 12 m/s, through fog: fog in its place | 2.0 % | none |
+| 64 bodies of up to 8 boxes that touch and overlap fall at up to 27 m/s and grind in a heap: fastest air | 550-890 m/s without the give | 38 m/s, nothing made |
+| 300 of them for the 64 places, in a pit, cells of 0.5 and 1 m | 6300 m/s without the give | 58 m/s, nothing made |
+| four storeys of 10 x 8 m that leave their ceilings and land on the next, 12 m/s | 52 m/s without the slot's term | 33 m/s, nothing made |
+| a piece of 12 x 8 m that all but stands on uneven blocks for 20 s, wind 2 m/s: fastest air past the wind | 5.4 m/s without it | 5.1 m/s; .07 % of the dust lost a second, as much with the piece quite still |
+| corner of a nine-storey block, hundreds of pieces at up to 21 m/s, in the game | 298 m/s and the net met 12 times without the slot's term | 39 to 44 m/s, the net never met; the dust held is .4 % under what was given |
+| slab that fills a shaft, 1.3-40 m/s, 0.4-1 m thick, cells of 0.5-2 m: smoke that got past it | all it meets | under 1 % |
+
+The last layer under a slab that lands on a floor (1.4 % of the hall's smoke) has no way out in that step; it goes out over the slab in the next.
+
 ## 6. The picture
 - **March** at half resolution: a sample reads the finest level whose cell is not under the pixel's footprint; empty
   bricks are skipped; steps follow the cell. Temporal accumulation as today's pall, with every random choice per sample.
