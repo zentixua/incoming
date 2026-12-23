@@ -9,9 +9,12 @@ import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -45,6 +48,7 @@ import ua.zentix.base.api.Consequences;
 import ua.zentix.base.api.Heat;
 import ua.zentix.base.api.WorkBudget;
 import ua.zentix.base.api.WorkClock;
+import ua.zentix.blast.BlastMod;
 import ua.zentix.blast.api.Detonation;
 import ua.zentix.blast.law.Blast;
 import ua.zentix.blast.law.Charge;
@@ -214,7 +218,7 @@ public final class Blasts {
         return queue == null ? 0 : queue.size();
     }
 
-    /** Waits for the laws counted beside the tick: for tests, whose ticks do not wait for the clock. */
+    /** Waits for the laws counted beside the tick: for tests, whose ticks do not wait for the clock. Not for a salvo, which goes on from tick to tick. */
     public void await(ServerLevel level) {
         Going g = going.get(level);
         if (g != null) g.last.join();
@@ -259,24 +263,44 @@ public final class Blasts {
         return cells.at(Mth.floor(at.x), Mth.floor(at.y - .3), Mth.floor(at.z)).solid();
     }
 
-    /** What the laws have said goes into the world. */
+    /** What the laws have said; null and a line in the log: they have failed. */
+    private static @Nullable Blast answer(CompletableFuture<Blast> laws, Waiting w) {
+        try {
+            return laws.join();
+        } catch (CompletionException | CancellationException e) {
+            BlastMod.LOG.error("The laws of a blast of {} kg at {} have failed", w.kg, w.at, e);
+            return null;
+        }
+    }
+
     private void done(ServerLevel level, Waiting w, Vec3 at, double kg, Shown.Seen seen, BlockWindow window, Blast blast, Going g) {
+        List<BlockPos> blocks = reaches(level, w, at, kg, seen, blast, g);
+        if (w.breaks) goes(level, w, blocks, window, blast, g);
+    }
+
+    /**
+     * Wave, heat and picture go into the world; the wave is not asked after this.
+     *
+     * @return blocks that will go
+     */
+    private List<BlockPos> reaches(ServerLevel level, Waiting w, Vec3 at, double kg, Shown.Seen seen, Blast blast, Going g) {
         List<BlockPos> blocks = new ArrayList<>();
         // what an earlier one has taken by now is not there twice
         if (w.breaks) for (int i = 0; i < blast.size; i++) if (!g.until.containsKey(blast.place[i])) blocks.add(BlockPos.of(blast.place[i]));
         allowed(level, w, blocks);
         List<? extends Entity> bodies = w.bodies != null && kg == w.kg ? w.bodies : Bodies.round(level, w.x(), at, Wave.FURTHEST, w.order != null, BlockWriter.of(level, w.cause));
         if (w.order != null) bodies = told(level, w, blocks, bodies);
-        Bodies.harm(level, w.author, at, Math.cbrt(kg / Charge.PER_POWER), blast, bodies);
+        Bodies.harm(level, w.author, at, Math.cbrt(blast.out / Charge.PER_POWER), blast, bodies);
         World world = world(level, g, BlockPos.containing(at));
         if (Water.in(world::stuff, at.x, at.y, at.z)) Bodies.swimmers(level, w.author, world::stuff, kg, BlockWriter.of(level, w.cause));
-        seen = seen.digs(w.breaks && blast.contact.size > 0);
-        if (w.order == null || w.order.what.shown()) g.shown.add(w.cause, at, seen);
-        heat(level, at, seen, w.cause);
+        if (blast.out > .1) {
+            seen = seen.of(blast.out, w.breaks && blast.contact.size > 0);
+            if (w.order == null || w.order.what.shown()) g.shown.add(w.cause, at, seen);
+            heat(level, at, seen, w.cause);
+        }
         if (w.order != null && w.order.what.fuel() > 0)
             Consequences.of(w.cause).heat(level, new Heat.Fall(Heat.Fuel.LIQUID, w.order.what.fuel(), at, STREWN * Math.cbrt(w.order.what.fuel())), w.cause);
-        if (w.breaks) goes(level, w, blocks, window, blast, g);
-        if (w.order != null) w.order.then.accept(Detonation.Answer.WENT_OFF);
+        return blocks;
     }
 
     /** Other mods hear of a charge as of any explosion, and may take blocks and bodies out. */
@@ -291,39 +315,94 @@ public final class Blasts {
     }
 
     private void salvo(ServerLevel level, Going g) {
-        List<Waiting> all = g.asked;
+        Salvo salvo = new Salvo(level, g, g.asked);
         g.asked = new ArrayList<>();
-        LongOpenHashSet gone = new LongOpenHashSet(g.until.keySet());
-        Map<BlockState, Stuff> now = known;
-        List<CompletableFuture<Runnable>> laws = new ArrayList<>();
-        for (Waiting w : all) {
-            Detonation d = w.order.what;
-            Vec3 at = w.at, way = d.way();
-            BlockWindow left = BlockWindow.without(BlockWindow.shot(level, new BoundingBox(BlockPos.containing(at)).inflatedBy(Wave.FURTHEST + 2)), gone);
-            LongOpenHashSet holes = new LongOpenHashSet();
-            for (BlockPos p : d.pierced()) holes.add(p.asLong());
-            BlockWindow pierced = holes.isEmpty() ? left : BlockWindow.without(left, holes);
-            Shown.Seen seen = seen(pierced, (a, b, c) -> now.computeIfAbsent(pierced.at(a, b, c), Matter::of), at, w.kg);
-            laws.add(WorkBudget.background(() -> {
-                Cells cells = cells(pierced);
-                Direction into = d.into();
-                Blast big = new Blast();
-                if (into == null) big.run(cells, at.x, at.y, at.z, w.kg, 0, grounded(cells, at) ? -1 : 0, 0, Blast.CRATER);
-                else big.run(cells, at.x, at.y, at.z, w.kg, into.getStepX(), into.getStepY(), into.getStepZ(), d.deep(), Blast.CRATER);
-                if (!holes.isEmpty()) {
-                    for (long l : holes) big.pierced(BlockPos.getX(l), BlockPos.getY(l), BlockPos.getZ(l), way.x * PIERCED, way.y * PIERCED, way.z * PIERCED);
-                    big.sort();
-                }
-                return () -> done(level, w, at, w.kg, seen, left, big, g);
-            }));
+        g.beside.add(salvo::step);
+        salvo.step();
+    }
+
+    /**
+     * Charges of one tick. Each reaches bodies as soon as it is counted, and its wave is forgotten; blocks go when all are counted. A few at a time:
+     * a strong wave takes tens of megabytes.
+     */
+    private final class Salvo {
+        private static final int AT_ONCE = 8;
+
+        private record Counted(Waiting w, BlockWindow left, Shown.Seen seen, CompletableFuture<Blast> laws) {}
+
+        private final ServerLevel level;
+        private final Going g;
+        private final List<Counted> all = new ArrayList<>();
+        private final List<Supplier<CompletableFuture<Blast>>> laws = new ArrayList<>();
+        private final List<Runnable> breaks = new ArrayList<>();
+        private int begun, queued, reached;
+
+        Salvo(ServerLevel level, Going g, List<Waiting> asked) {
+            this.level = level;
+            this.g = g;
+            LongOpenHashSet gone = new LongOpenHashSet(g.until.keySet());
+            Map<BlockState, Stuff> now = known;
+            for (Waiting w : asked) {
+                Detonation d = w.order.what;
+                Vec3 at = w.at, way = d.way();
+                BlockWindow left = BlockWindow.without(BlockWindow.shot(level, new BoundingBox(BlockPos.containing(at)).inflatedBy(Wave.FURTHEST + 2)), gone);
+                // a wall that is protected has no hole
+                List<BlockPos> through = new ArrayList<>(w.breaks ? d.pierced() : List.of());
+                if (!through.isEmpty()) allowed(level, w, through);
+                LongOpenHashSet holes = new LongOpenHashSet();
+                for (BlockPos p : through) holes.add(p.asLong());
+                BlockWindow pierced = holes.isEmpty() ? left : BlockWindow.without(left, holes);
+                Shown.Seen seen = seen(pierced, (a, b, c) -> now.computeIfAbsent(pierced.at(a, b, c), Matter::of), at, w.kg);
+                CompletableFuture<Blast> answer = new CompletableFuture<>();
+                all.add(new Counted(w, left, seen, answer));
+                laws.add(() -> WorkBudget.background(() -> {
+                    Cells cells = cells(pierced);
+                    Direction into = d.into();
+                    Blast big = new Blast();
+                    if (into == null) big.run(cells, at.x, at.y, at.z, w.kg, 0, grounded(cells, at) ? -1 : 0, 0, Blast.CRATER);
+                    else big.run(cells, at.x, at.y, at.z, w.kg, into.getStepX(), into.getStepY(), into.getStepZ(), d.deep(), Blast.CRATER);
+                    if (!holes.isEmpty()) {
+                        for (long l : holes) big.pierced(BlockPos.getX(l), BlockPos.getY(l), BlockPos.getZ(l), way.x * PIERCED, way.y * PIERCED, way.z * PIERCED);
+                        big.sort();
+                    }
+                    return big;
+                }));
+            }
+            g.last = CompletableFuture.allOf(all.stream().map(Counted::laws).toArray(CompletableFuture[]::new));
         }
-        CompletableFuture<Void> last = CompletableFuture.allOf(laws.toArray(CompletableFuture[]::new));
-        g.last = last;
-        g.beside.add(() -> {
-            if (!last.isDone()) return false;
-            for (CompletableFuture<Runnable> l : laws) queue(level).add(l.join());
-            return true;
-        });
+
+        /** Once a tick; true: over. */
+        boolean step() {
+            for (; begun < all.size() && begun - reached < AT_ONCE; begun++) {
+                CompletableFuture<Blast> to = all.get(begun).laws;
+                laws.set(begun, null).get().whenComplete((b, e) -> {
+                    if (e == null) to.complete(b);
+                    else to.completeExceptionally(e);
+                });
+            }
+            // in the order they were asked for: which of two takes a block must not depend on the machine
+            for (; queued < begun && all.get(queued).laws.isDone(); queued++) {
+                Counted c = all.get(queued);
+                queue(level).add(() -> reach(c));
+            }
+            return queued == all.size();
+        }
+
+        private void reach(Counted c) {
+            Waiting w = c.w;
+            Blast blast = answer(c.laws, w);
+            if (blast == null) breaks.add(() -> w.order.then.accept(Detonation.Answer.REFUSED));
+            else {
+                List<BlockPos> blocks = reaches(level, w, w.at, w.kg, c.seen, blast, g);
+                blast.wave.free();
+                for (BlockPos p : blocks) g.until.put(p.asLong(), level.getGameTime() + Going.TICKS);
+                breaks.add(() -> {
+                    if (w.breaks) goes(level, w, blocks, c.left, blast, g);
+                    w.order.then.accept(Detonation.Answer.WENT_OFF);
+                });
+            }
+            if (++reached == all.size()) queue(level).addAll(breaks);
+        }
     }
 
     private static Cells cells(BlockWindow window) {
@@ -377,12 +456,15 @@ public final class Blasts {
         g.last = laws;
         g.beside.add(() -> {
             if (!laws.isDone()) return false;
-            if (heap != null) for (long l : heap) {
-                BlockPos p = BlockPos.of(l);
-                if (level.isLoaded(p) && level.getBlockState(p).is(Blocks.TNT)) level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-                g.until.remove(l);
-            }
-            queue(level).add(() -> done(level, w, at, kg, seen, left, laws.join(), g));
+            queue(level).add(() -> {
+                Blast blast = answer(laws, w);
+                if (heap != null) for (long l : heap) {
+                    BlockPos p = BlockPos.of(l);
+                    if (blast != null && level.isLoaded(p) && level.getBlockState(p).is(Blocks.TNT)) level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    g.until.remove(l);
+                }
+                if (blast != null) done(level, w, at, kg, seen, left, blast, g);
+            });
             return true;
         });
     }

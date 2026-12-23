@@ -11,6 +11,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.GameRules;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.EventHooks;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.OwnExplosions;
@@ -19,6 +20,9 @@ import ua.zentix.blast.law.Charge;
 
 /** Charges a mod asks for by kilograms. The game's explosion made for them carries the damage, the drops and the events; it is never run or sent. */
 public final class Ordered {
+    /** m */
+    private static final double OFF = .05;
+
     private Ordered() {}
 
     public static void go(ServerLevel level, Detonation d, Consumer<Detonation.Answer> then) {
@@ -37,6 +41,8 @@ public final class Ordered {
             then.accept(Detonation.Answer.REFUSED);
             return;
         }
-        Blasts.ALL.ask(level, new Blasts.Waiting(new Author(x), cause, d.at(), d.kg(), null, List.of(), cause.may().breaks(), new LongOpenHashSet(), new Blasts.Order(d, then)));
+        // on a face the point is in the block itself or before it by the way the numbers round: the wave begins before it
+        Vec3 open = d.into() == null ? d.at() : d.at().relative(d.into(), -OFF);
+        Blasts.ALL.ask(level, new Blasts.Waiting(new Author(x), cause, open, d.kg(), null, List.of(), cause.may().breaks(), new LongOpenHashSet(), new Blasts.Order(d, then)));
     }
 }

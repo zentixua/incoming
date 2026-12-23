@@ -219,6 +219,14 @@ public final class Wave {
         side = 0;
     }
 
+    /** Forgets the wave and gives its memory back: a strong one takes tens of megabytes. */
+    public void free() {
+        side = 0;
+        peak = impulse = new float[0];
+        solid = new byte[0];
+        slot = new int[0];
+    }
+
     private int cell(int x, int y, int z) {
         x -= ox;
         y -= oy;

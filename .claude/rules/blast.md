@@ -22,6 +22,9 @@ A charge of any origin, known only by kilograms and place: its wave, gases, harm
 - Bodies and blocks are taken from the event last (LOWEST), after claim mods. Whatever our laws add beyond the event's own lists (blocks, bodies, fire) is asked through `BlockWriter.filter` and `spare`: claims by chunk.
 - A charge up to power 5 is counted in the tick, a stronger one and a heap on a background thread over a shot. `Blasts`' queue is a lane of the base's common tick budget (`WorkBudget`), before the falls.
 - Charges asked for in one tick are counted over one shot of the world and only then break it (`chargesOfOneTickAreCountedTogether`): a salvo must not depend on its order. The game's `Explosion` made for a charge carries damage, drops and events; it is never run or sent.
+- A salvo is counted a few charges at a time, and each wave is freed once bodies have felt it: a strong one takes tens of megabytes. Only the breaking waits for all.
+- A charge on a face starts just before it, in the open: a point on the face rounds into the wall itself for three of the six directions (`wallShadesFromEverySide`). Of a buried one, wave, fire and sound get only what `Charge.vents`; the crater gets it whole (`buriedChargeIsQuietAbove`).
+- Laws that fail are logged and the charge is answered as refused: they must not throw into the tick.
 - Heat goes to `Consequences` of the cause's origin, before the front starts. A library lights nothing itself.
 - Clients are told kilograms, height, water and ground, never a look: a new look needs no new packet. A late joiner gets the smoke at its age, without flash and sound.
 
