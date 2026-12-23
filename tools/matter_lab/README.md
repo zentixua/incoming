@@ -29,7 +29,9 @@ tools/matter_lab/run.sh view /tmp/v state=/tmp/m/strike-2.0.state view=near,mid,
                        # house also room, pit, top, cell (a strike in a closed room: given against held); crop=30: field of view; eye=0:14:-70:0:12:0:70: eye, target, field of view; frames=8; on=1.5: go on first; save=<file>
                        # ball=x:y:z:radius:r:g:b: a fire among the matter. States of one call are of one scene
 tools/matter_lab/run.sh film /tmp/f state=… move=turn|walk|still     # frame by frame, how far from a 64-frame picture
+tools/matter_lab/run.sh seam /tmp/s weapon=missile view=near from=.5 seconds=.3   # what the picture leaps by when a solution comes, beside what it moves in a frame
 tools/matter_lab/run.sh film /tmp/f state=… live=1                   # 60 frames a second, the matter goes on
+tools/matter_lab/run.sh seam /tmp/s weapon=missile view=near from=.5 seconds=.3   # what the picture leaps by when a solution comes, beside what it moves in a frame
 tools/matter_lab/run.sh check /tmp/c state=… count=1                 # texture reads a node and a pixel, samples (taken back, in holes, in clear air); define=A,B_.1
 tools/matter_lab/run.sh check /tmp/c state=…                         # matter with and without the detail, front volume against rays
 tools/matter_lab/run.sh fall /tmp/f                                  # every kind of matter falls through the levels: fails when 1 % is lost or made

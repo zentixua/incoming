@@ -348,6 +348,45 @@ final class LabScenes {
         }
     }
 
+    /**
+     * The same moment by the solution before, gone on with its velocity, and by the one after: what the picture leaps by when a solution comes, beside what it moves in a 60th of
+     * a second; in levels of 255 over the whole picture. {@code weapon=} a strike, else a burning pool; {@code x=.5} the solution's age when it is first shown, in steps; {@code save=1} both pictures of each step.
+     */
+    static void seam(File out, Map<String, String> set) throws Exception {
+        String sc = set.getOrDefault("scene", "turf"); boolean strike = set.containsKey("weapon"); MatterLab lab = new MatterLab(strike ? world(sc) : new LabWorld(-64, -64, 128, 128, -8, 24), (int) f(set, "slots", 384), out);
+        lab.width = (int) f(set, "width", 480); lab.height = lab.width * 9 / 16; MatterEngine e = lab.engine; e.picture.sparse = 1; e.picture.keep = 1; int rays = (int) f(set, "rays", 8);
+        float step = f(set, "step", .05f), x = f(set, "x", .5f); double from = f(set, "from", 3), all = from + f(set, "seconds", 1);
+        MatterSource source = LabExamples.oil(all + 1, 7); LabStrikes strikes = strike ? new LabStrikes(set, lab.world, sc.equals("house")) : null; if (strike) strikes.begin(e);
+        e.law.windX = 3; e.law.windZ = 1; float[] c = strike ? camera(sc, set.getOrDefault("view", "mid"), 0) : new float[]{0, 1.6f, -25, 1.5f, 5, 0, 40}; e.eye(c[0], c[1], c[2]);
+        String[] names = {"all", "no detail"}; double[][] sum = new double[2][4]; int n = 0; float[][] was = new float[2][], near = new float[2][];
+        while (e.end() < all) {
+            List<Release> now = strike ? strikes.now(e, e.end() == 0 ? e.time() : e.end(), step) : new ArrayList<>();
+            if (!strike) for (Emitter m : source.emitters()) { Release r = Release.of(m, 0, 0, 0, e.end(), e.end() + step); if (r != null) now.add(r); }
+            boolean look = e.end() >= from; if (look) for (int v = 0; v < 2; v++) { near[v] = seen(lab, c, v, (1 + x) * step - 1 / 60f, rays); was[v] = seen(lab, c, v, f(set, "b", 1 + x) * step, rays); }
+            e.begin(step, now); if (f(set, "game", 1) > 0) { float t = e.time(); for (int k = 1; k <= 200 && e.time() == t; k++) e.work(k / 200.); } else e.work(1);
+            e.picture.shine(lab.light.to()[0], lab.light.to()[1], lab.light.to()[2], List.of()); if (!look) continue;
+            for (int v = 0; v < 2; v++) {
+                float[] is = seen(lab, c, v, f(set, "a", x) * step, rays); double jump = 0, move = 0, whole = 0; int k = 0;
+                for (int i = 0; i < is.length; i++) { double a = Math.abs(is[i] - was[v][i]); jump += a; whole += is[i] - was[v][i]; move += Math.abs(was[v][i] - near[v][i]); if (a > 8) k++; }
+                sum[v][0] += jump / is.length; sum[v][1] += move / is.length; sum[v][2] += whole / is.length; sum[v][3] += 100. * k / is.length;
+                if (v == 0 && set.containsKey("save")) { save(lab, was[v], new File(out, String.format("s%03da.png", n))); save(lab, is, new File(out, String.format("s%03db.png", n))); }
+                System.out.printf(Locale.ROOT, "%.2f %-10s leap %.3f, all one way %.3f, move %.3f, over 8: %.2f %%%n", e.time(), names[v], jump / is.length, whole / is.length, move / is.length, 100. * k / is.length);
+            }
+            n++;
+        }
+        for (int v = 0; v < 2; v++) System.out.printf(Locale.ROOT, "MEAN %-10s leap %.3f, all one way %.3f, move %.3f, over 8: %.2f %%%n", names[v], sum[v][0] / n, sum[v][2] / n, sum[v][1] / n, sum[v][3] / n);
+    }
+
+    private static void save(MatterLab lab, float[] g, File to) throws Exception {
+        var i = new java.awt.image.BufferedImage(lab.width, lab.height, java.awt.image.BufferedImage.TYPE_BYTE_GRAY); for (int k = 0; k < g.length; k++) i.getRaster().setSample(k % lab.width, k / lab.width, 0, Math.round(g[k])); javax.imageio.ImageIO.write(i, "png", to);
+    }
+
+    private static float[] seen(MatterLab lab, float[] c, int v, float since, int rays) {
+        MatterPicture p = lab.engine.picture; p.detail = 1 - v; p.since(since); float[] g = new float[lab.width * lab.height]; lab.relight = false;
+        for (int k = 0; k < rays; k++) { lab.screen().forget(); var i = lab.frame(c, c, 1 + k, 0, true); for (int y = 0; y < lab.height; y++) for (int x = 0; x < lab.width; x++) g[x + y * lab.width] += (i.getRGB(x, y) >> 8 & 255) / (float) rays; }
+        p.detail = 1; return g;
+    }
+
     /** Mean difference of two pictures, levels of 255. */
     static double apart(java.awt.image.BufferedImage a, java.awt.image.BufferedImage b) {
         long s = 0; for (int y = 0; y < a.getHeight(); y++) for (int x = 0; x < a.getWidth(); x++) s += Math.abs((a.getRGB(x, y) >> 8 & 255) - (b.getRGB(x, y) >> 8 & 255));
