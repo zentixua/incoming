@@ -101,7 +101,7 @@ public final class BlastGameTests {
         for (Vec3 at : hits) Warheads.detonate(level, WeaponType.MISSILE, at, null, null);
         double law = hits.size() * CraterModel.chargeVolume(tnt, soil);
         h.succeedWhen(() -> {
-            h.assertTrue(StrikeWorld.get(level).impacts().isEmpty(), "hit queue is not empty");
+            h.assertTrue(StrikeWorld.get(level).idle(), "hit queue is not empty");
             int dug = 0;
             double far = 0;
             for (BlockPos p : soilBlocks) {
@@ -194,7 +194,7 @@ public final class BlastGameTests {
         });
         Warheads.detonate(level, weapon, at, null, null);
         h.succeedWhen(() -> {
-            h.assertTrue(StrikeWorld.get(level).impacts().isEmpty(), "hit queue is not empty");
+            h.assertTrue(StrikeWorld.get(level).idle(), "hit queue is not empty");
             int canopy = 0;
             for (BlockPos p : crown) {
                 if (Fires.burns(level, p)) canopy++;
@@ -326,7 +326,7 @@ public final class BlastGameTests {
         });
         Warheads.detonate(level, WeaponType.MISSILE, at, null, null);
         h.succeedWhen(() -> {
-            h.assertTrue(StrikeWorld.get(level).impacts().isEmpty(), "hit queue is not empty");
+            h.assertTrue(StrikeWorld.get(level).idle(), "hit queue is not empty");
             int fires = firesAt(level, leaves);
             Incoming.LOG.info("BLASTBENCH MISSILE under a canopy: fire near the foliage in 23 m - {}", fires);
             h.assertTrue(fires >= 6, "under a canopy near the foliage in 23 m fire " + fires);
@@ -346,7 +346,7 @@ public final class BlastGameTests {
         List<BlockPos> leaves = leafRing(level, ground, 6, 8);
         Warheads.detonate(level, WeaponType.MISSILE, ground.add(0, 6, 0), null, null);
         h.succeedWhen(() -> {
-            h.assertTrue(StrikeWorld.get(level).impacts().isEmpty(), "hit queue is not empty");
+            h.assertTrue(StrikeWorld.get(level).idle(), "hit queue is not empty");
             int fires = firesAt(level, leaves);
             Incoming.LOG.info("BLASTBENCH MISSILE in the air: fire near the foliage on the ground in 6 m - {}", fires);
             h.assertTrue(fires >= 4, "explosion at 6 m above the ground: fire near the foliage " + fires);

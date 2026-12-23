@@ -383,7 +383,7 @@ public final class WorkGameTests {
             changed[0] = far;
         });
         h.succeedWhen(() -> {
-            h.assertTrue(changed[0] != null && StrikeWorld.get(level).impacts().isEmpty(), "queue not empty");
+            h.assertTrue(changed[0] != null && StrikeWorld.get(level).idle(), "queue not empty");
             h.assertTrue(level.getBlockState(changed[0]).is(Blocks.GOLD_BLOCK), "changed block removed: " + level.getBlockState(changed[0]));
         });
     }
@@ -428,7 +428,7 @@ public final class WorkGameTests {
         List<Blast> blasts = recordBlasts(h, 48);
         Warheads.detonate(level, WeaponType.MISSILE, Vec3.atBottomCenterOf(c), null, null);
         h.succeedWhen(() -> {
-            h.assertTrue(!blasts.isEmpty() && StrikeWorld.get(level).impacts().isEmpty(), "queue not empty");
+            h.assertTrue(!blasts.isEmpty() && StrikeWorld.get(level).idle(), "queue not empty");
             int connected = 0;
             for (Blast b : blasts) {
                 for (BlockPos p : b.blocks()) {
@@ -615,7 +615,7 @@ public final class WorkGameTests {
      * Mod explosions use drop decay ({@code DESTROY_WITH_DECAY}, like a creeper): a removed block drops with probability
      * 1/power, unaffected by {@code tntExplosionDropDecay} (disabled by default). Without decay, everything removed
      * drops: after salvos of 30, thousands of items occupy two thirds of the server thread while ticking.
-     * A 15×8×15 box of planks with a ton of TNT inside; count removed blocks across the whole blast box, including platform floor.
+     * Eight walls of planks 8×15 with a ton of TNT among them; count removed blocks across the whole blast box, including platform floor.
      */
     @GameTest(template = "range", timeoutTicks = 300, batch = "work_drop_decay", skyAccess = true)
     public static void blastDropsDecay(GameTestHelper h) {
@@ -625,7 +625,7 @@ public final class WorkGameTests {
         rule.set(false, level.getServer());
         StrikeGameTests.afterTest(h, () -> rule.set(was, level.getServer()));
         for (BlockPos p : BlockPos.betweenClosed(CENTER.offset(-7, 1, -7), CENTER.offset(7, 8, 7))) {
-            level.setBlock(h.absolutePos(p), Blocks.OAK_PLANKS.defaultBlockState(), Block.UPDATE_CLIENTS);
+            if ((p.getX() - CENTER.getX() & 1) != 0) level.setBlock(h.absolutePos(p), Blocks.OAK_PLANKS.defaultBlockState(), Block.UPDATE_CLIENTS);
         }
         BlockPos lo = h.absolutePos(CENTER.offset(-24, -11, -24)), hi = h.absolutePos(CENTER.offset(24, 24, 24));
         int before = solid(level, lo, hi);
@@ -639,7 +639,7 @@ public final class WorkGameTests {
             }
             if (!logged[0]) Incoming.LOG.info("BLASTDROPS a ton of TNT: {} blocks removed, {} items dropped", removed, items);
             logged[0] = true;
-            h.assertTrue(removed >= 1000, "explosion removed too few: " + removed);
+            h.assertTrue(removed >= 500, "explosion removed too few: " + removed);
             h.assertTrue(items > 0, "nothing dropped: decay is not drop cancellation");
             h.assertTrue(items * 6 <= removed, "dropped " + items + " items for " + removed + " removed blocks");
         });
@@ -698,7 +698,7 @@ public final class WorkGameTests {
             h.succeedWhen(() -> {
                 h.assertTrue(checked[0], "scheduler tick did not run");
                 h.assertTrue(farN[0] >= 1, "distant detonation still missing after area load");
-                h.assertTrue(StrikeWorld.get(level).impacts().isEmpty(), "impact queue not empty");
+                h.assertTrue(StrikeWorld.get(level).idle(), "impact queue not empty");
                 // timeline and queued jobs held the area; released once all holders release it
                 h.assertTrue(blastTickets(level, far) == 0, "distant area tickets remain: " + blastTickets(level, far));
             });

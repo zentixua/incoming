@@ -762,7 +762,7 @@ public final class NuclearWorld {
         // from launch to the last settled chunk: ruins and settlement change blocks through the world; conventional
         // impact work too (blasts, collapse falls)
         boolean impacts = level.hasData(ua.zentix.incoming.registry.ModAttachments.STRIKE_WORLD)
-                && !ua.zentix.incoming.strike.StrikeWorld.get(level).impacts().isEmpty();
+                && !ua.zentix.incoming.strike.StrikeWorld.get(level).idle();
         NuclearTickets.holdOrigin(level, ua.zentix.incoming.compat.SableTerrain.present() && (busy() || !events.scheduled().isEmpty() || impacts));
     }
 

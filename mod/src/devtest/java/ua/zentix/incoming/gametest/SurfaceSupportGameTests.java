@@ -58,7 +58,7 @@ public final class SurfaceSupportGameTests {
         }
         Warheads.detonate(level, supported ? WeaponType.DRONE : WeaponType.LOITER, Vec3.atBottomCenterOf(top.above()), null, null);
         h.succeedWhen(() -> {
-            h.assertTrue(StrikeWorld.get(level).impacts().isEmpty(), "impact unfinished");
+            h.assertTrue(StrikeWorld.get(level).idle(), "impact unfinished");
             for (BlockPos p : BlockPos.betweenClosed(top.offset(-6, 0, -6), top.offset(6, 0, 6))) {
                 h.assertTrue(supported && p.equals(top) || level.getBlockState(p).is(Blocks.STONE), "stone gone at " + p);
             }

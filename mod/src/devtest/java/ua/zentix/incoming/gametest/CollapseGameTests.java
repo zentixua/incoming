@@ -174,6 +174,49 @@ public final class CollapseGameTests {
     }
 
     /**
+     * A Shahed through a window of a fifth-storey flat of a long nine-storey block (cross walls every 8 blocks): the flat goes and may take what stood
+     * over it, but the block is not felled.
+     */
+    @GameTest(template = "range", batch = "collapse_tall", timeoutTicks = 4000, skyAccess = true)
+    public static void shahedDoesNotFellATallBlock(GameTestHelper h) {
+        tall(h, Blocks.BRICKS.defaultBlockState());
+    }
+
+    @GameTest(template = "range", batch = "collapse_tall_panel", timeoutTicks = 4000, skyAccess = true)
+    public static void shahedDoesNotFellAPanelBlock(GameTestHelper h) {
+        tall(h, Blocks.WHITE_CONCRETE.defaultBlockState());
+    }
+
+    private static void tall(GameTestHelper h, BlockState wall) {
+        quiet(h);
+        ground(h);
+        ServerLevel level = h.getLevel();
+        BlockState slab = Blocks.GRAY_CONCRETE.defaultBlockState(), glass = Blocks.GLASS.defaultBlockState();
+        int x0 = 8, x1 = 56, z0 = 26, z1 = 38;
+        Map<BlockPos, BlockState> house = new LinkedHashMap<>();
+        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) for (int y = GROUND + 1; y <= GROUND + 36; y++) {
+            boolean edge = x == x0 || x == x1 || z == z0 || z == z1, floor = (y - GROUND) % 4 == 0, cross = (x - x0) % 8 == 0 || z == 32;
+            boolean window = (y - GROUND) % 4 == 2 && (z == z0 || z == z1) && (x - x0) % 4 == 2;
+            if (!floor && !edge && !cross) continue;
+            BlockState st = floor ? slab : window ? glass : wall;
+            BlockPos r = new BlockPos(x, y, z);
+            level.setBlock(h.absolutePos(r), st, Block.UPDATE_CLIENTS);
+            house.put(r, st);
+        }
+        Warheads.testDetonate(level, WeaponType.DRONE, h.absoluteVec(new Vec3(28.5, GROUND + 18.5, 29)), striker(level, WeaponType.DRONE), 0x39L);
+        boolean[] logged = {false};
+        h.succeedWhen(() -> {
+            h.assertTrue(StrikeWorld.get(level).idle(), "strike unfinished");
+            Map<BlockPos, BlockState> gone = gone(h, house);
+            long ends = gone.keySet().stream().filter(p -> p.getX() < 16 || p.getX() > 48).count();
+            if (!logged[0]) Incoming.LOG.info("COLLAPSEBENCH Shahed in the fifth storey of nine, {}: gone {}/{}, in the end sections {}", wall.getBlock(), gone.size(), house.size(), ends);
+            logged[0] = true;
+            h.assertTrue(gone.size() > 40, "the flat stands: " + gone.size());
+            h.assertTrue(gone.size() * 3 < house.size() && ends * 20 < house.size(), "the block came down: " + gone.size() + "/" + house.size() + ", in the end sections " + ends);
+        });
+    }
+
+    /**
      * Drone into a roof corner of a one-storey house of two rooms: its gases follow the roof breach and blow out the room
      * under it, the other room stands; what stays up is held by the law.
      */
@@ -345,7 +388,7 @@ public final class CollapseGameTests {
         Warheads.testDetonate(level, WeaponType.DRONE, h.absoluteVec(new Vec3(40, GROUND + 1, 40)), striker(level, WeaponType.DRONE), 0x4f524947L);
         boolean[] held = {false};
         h.onEachTick(() -> {
-            if (!StrikeWorld.get(level).impacts().isEmpty() && ua.zentix.incoming.nuclear.world.NuclearTickets.holdsOrigin(level)) held[0] = true;
+            if (!StrikeWorld.get(level).idle() && ua.zentix.incoming.nuclear.world.NuclearTickets.holdsOrigin(level)) held[0] = true;
         });
         h.succeedWhen(() -> {
             h.assertTrue(StrikeWorld.get(level).idle(), "strike unfinished");

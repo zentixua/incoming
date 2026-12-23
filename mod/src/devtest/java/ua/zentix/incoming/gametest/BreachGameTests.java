@@ -93,7 +93,7 @@ public final class BreachGameTests {
         Warheads.detonate(level, weapon, at, null, null);
         double hole = breaks ? Math.sqrt(r * r - thickness * thickness) : 0;
         h.succeedWhen(() -> {
-            h.assertTrue(StrikeWorld.get(level).impacts().isEmpty(), "hit queue is not empty");
+            h.assertTrue(StrikeWorld.get(level).idle(), "hit queue is not empty");
             int gone = 0, missed = 0, far = 0, bottomGone = 0;
             for (int dx = -HALF; dx <= HALF; dx++) {
                 for (int dz = -HALF; dz <= HALF; dz++) {
