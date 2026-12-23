@@ -15,7 +15,7 @@ import java.util.Random;
 /**
  * Blocks that shut air in and blocks that change under it, with the engine's own types alone. {@code house}: hot gas is made in a shut house in the first
  * hundredths of a second; its walls stand for a second, then break block by block, and rubble fills cells full of smoke. {@code crater}: gas is made on open ground
- * while a hole of a few blocks opens under it, which the coarse cells hardly see. {@code apart}, only by name, for it takes nine minutes: an old cloud 3 km away and ten blasts along a row of houses that break, in 192 bricks.
+ * while a hole of a few blocks opens under it, which the coarse cells hardly see. {@code falls}: big pieces of houses come down through their own dust across the edges of the levels. {@code apart}, only by name, for it takes nine minutes: an old cloud 3 km away and ten blasts along a row of houses that break, in 192 bricks.
  */
 final class LabRooms {
     private LabRooms() {}
@@ -23,13 +23,14 @@ final class LabRooms {
     private static double f(Map<String, String> set, String k, double or) { return set.containsKey(k) ? Double.parseDouble(set.get(k)) : or; }
 
     static void run(File out, Map<String, String> set) throws Exception {
-        List<String> only = set.containsKey("only") ? List.of(set.get("only").split(",")) : List.of("house", "crater"); boolean bad = false;
+        List<String> only = set.containsKey("only") ? List.of(set.get("only").split(",")) : List.of("house", "crater", "falls"); boolean bad = false;
         if (only.contains("house")) bad |= house(out, set);
         if (only.contains("crater")) bad |= crater(out, set);
         if (only.contains("apart")) bad |= apart(out, set);
         if (only.contains("born")) bad |= born(out, set);
         if (only.contains("thin")) bad |= thin(out, set);
         if (only.contains("street")) bad |= street(out, set);
+        if (only.contains("falls")) bad |= falls(out, set);
         if (only.contains("far")) { bad |= far(out, set, false); bad |= far(out, set, true); }
         if (bad) System.exit(1);
     }
@@ -164,6 +165,45 @@ final class LabRooms {
         }
         double held = e.held()[0]; boolean fails = held > 1.001 * given || e.broken > 0;
         System.out.printf(Locale.ROOT, "street: %s; soot held %.0f of %.0f m2, broken %d%n", fails ? "FAILS" : "holds", held, given, e.broken); balance.close(); e.close(); return fails;
+    }
+
+    /**
+     * Houses fall one after another, each with its dust and the air it drives out, big pieces of them come down through it ({@code bodies=0}: none), and steps of
+     * {@code step} s come among those of half of it, as when a card falls behind. In so few bricks the pieces lie across the edges of the levels. Fine dust held against given at every step; {@code balance=1}: what each pass makes and loses.
+     */
+    private static boolean falls(File out, Map<String, String> set) throws Exception {
+        LabWorld w = new LabWorld(-64, -64, 128, 128, -8, 40); w.late = (int) f(set, "late", 1); Random r = new Random((long) f(set, "seed", 7)); int many = (int) f(set, "many", 9);
+        for (int i = 0; i < 9; i++) { int x = -36 + 24 * (i % 3), z = -36 + 24 * (i / 3); w.box(x, 0, z, x + 16, 16, z + 14, 2); for (int y = 0; y < 4; y++) for (int a = 0; a < 2; a++) w.box(x + 1 + 8 * a, 4 * y, z + 1, x + 7 + 8 * a, 4 * y + 3, z + 13, 0); w.box(x + 3, 0, z, x + 5, 3, z + 1, 0); }
+        MatterLab lab = new MatterLab(w, (int) f(set, "bricks", 110), out); MatterEngine e = lab.engine; e.law.windX = 3.4f; e.law.windZ = -2; e.law.angle = (float) f(set, "angle", .02); e.eye(-60, 12, -60); lab.upload(); long t0 = System.nanoTime();
+        double given = 0, most = 0, least = 0, volume = f(set, "volume", 600), radius = Math.cbrt(3 * volume / (4 * Math.PI)), fall = f(set, "fall", 8), s_ = Math.sqrt(2 * fall / 9.81), push = Math.PI * radius * radius * fall * .5 * 9.81 * s_, fine = f(set, "fine", 60) * volume, told = 0;
+        Emitter dust = Emitter.of(Amounts.matter(0, fine, fine * .4, 0).plus(Amounts.outward(push)), .3 * s_, 1.8 * s_, 8, new Emitter.Course() {
+            @Override public double share(double q) { return q * q * (3 - 2 * q); }
+            @Override public ua.zentix.matter.source.Shape shape(double q) { return Shape.ring(0, 0, radius * (1 + .5 * q), Math.max(.5, .3 * fall)); }
+        }, Dust.GREY, .8, 5);
+        Balance balance = set.containsKey("balance") ? new Balance(e) : null; double[] from = new double[many]; for (int i = 0; i < many; i++) from[i] = i * f(set, "gap", .15); int[] floor = new int[many]; java.util.Arrays.fill(floor, 16);
+        Solid[] solids = new Solid[54]; for (int i = 0; i < 54; i++) solids[i] = i % 6 == 0 ? Solid.box(4, 2.5, 4) : i % 6 < 3 ? Solid.box(4, .5, 3) : Solid.box(2.5, 1.5, 2.5);
+        for (int k = 0; e.time() < f(set, "end", 2.5); k++) {
+            double t = e.time(); float step = (float) f(set, "step", .1), dt = set.containsKey("even") || k % (int) f(set, "every", 3) != 0 ? step / 2 : step; List<Release> now = new ArrayList<>(); boolean broke = false;
+            for (int i = 0; i < many; i++) {
+                int h = i % 9, x = -36 + 24 * (h % 3), z = -36 + 24 * (h / 3); double age = t - from[i]; Release q = Release.of(dust, x + 4 + i / 9 * 3, 1, z + 7, age, age + dt); if (q != null) now.add(q);
+                int top = (int) Math.max(3, 16 - 4.9 * Math.max(age, 0) * Math.max(age, 0)); if (top < floor[i]) { w.box(x, top, z, x + 16, floor[i], z + 14, 0); floor[i] = top; for (int n = 0; n < 60; n++) { int a = x - 2 + r.nextInt(20), b = r.nextInt(4), c = z - 2 + r.nextInt(18); w.box(a, b, c, a + 1, b + 1, c + 1, n % 2 == 0 ? 2 : 0); } broke = true; }
+            }
+            if (broke) { w.changed(1); lab.upload(); }
+            if (f(set, "bodies", 1) > 0) {
+                // walls and floors that tip out and come down, some in one piece as big as a storey
+                List<Bodies.Held> held = new ArrayList<>(); for (int i = 0; i < Math.min(many, 9); i++) for (int n = 0; n < 6; n++) {
+                    double age = t + dt - from[i] - n * .15; if (age < 0) continue; int x = -36 + 24 * (i % 3), z = -36 + 24 * (i / 3); double tall = 4 + 2 * n, down = Math.min(4.9 * age * age, tall - 1); boolean lies = down >= tall - 1;
+                    Solid.Pose p = new Solid.Pose(); p.x = x + 3 + 5 * (n % 3); p.z = z + 3 + 8 * (n / 3) + (lies ? 0 : 1.5 * age); p.y = tall - down + 1; p.vy = lies ? 0 : -9.8 * age; p.vz = lies ? 0 : 1.5; p.when = t + dt; p.turn.rotateX(Math.min(age, 1.2) * .5); p.wx = lies || age > 1.2 ? 0 : .5; if (age < 6) held.add(new Bodies.Held(solids[i * 6 + n], p));
+                }
+                e.solids(held);
+            }
+            for (Release q : now) given += q.amounts().fine();
+            e.step(dt, now); double off = given == 0 ? 0 : e.held()[1] / given - 1; most = Math.max(most, off); least = Math.min(least, off);
+            if (k % 10 == 9) System.out.printf(Locale.ROOT, "falls t %.2f (%.0f s) dt %.3f bricks %s speed %.0f div %.1f: fine dust %.0f of %.0f, %+.2f %%%n", e.time(), (System.nanoTime() - t0) / 1e9, dt, java.util.Arrays.toString(e.bricksByLevel()), e.topSpeed, e.worstDivergence, given * (1 + off), given, 100 * off);
+            if (balance != null) { for (Release q : now) told += q.amounts().fine(); if (k % 5 == 4) { balance.print(String.format(Locale.ROOT, "step %d given %.0f", k, told), 6); told = 0; } }
+        }
+        boolean fails = most > 5e-4 || least < -5e-4 || e.broken > 0; System.out.printf(Locale.ROOT, "falls: %s; fine dust held %+.3f to %+.3f %% off what was given, %.0f s%n", fails ? "FAILS" : "holds", 100 * least, 100 * most, (System.nanoTime() - t0) / 1e9);
+        if (balance != null) balance.close(); e.close(); return fails;
     }
 
     /**

@@ -565,7 +565,7 @@ public final class MatterEngine {
         for (int l = 0; l < grid.deep; l++) if (count[l] > 0) { advM.i("OFS", offset[l]); MatterGl.run(count[l] * 16, 1, 1); MatterGl.barrier(); org.lwjgl.opengl.GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT); }
         MatterGl.mark("adv_m");
         watch("xyz".substring(axes[k], axes[k] + 1), matter[k + 1], more[k + 1]);
-        if (k == 2 && bodies.on()) bodies.out(m1, n1, u1);
+        if (k == 2 && bodies.on()) { bodies.out(m1, n1, u1); watch("out", m1, n1); }
     }
 
     /** What the causes give, and the coarser levels' share of it all. */

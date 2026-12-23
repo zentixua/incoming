@@ -21,22 +21,43 @@ ivec2 first(ivec2 p) { if (HALF.x == 2) p += (p - turnOf()) & 1; return p; }
 // The rays around the group's pixels, read once for all of them: matter, and its distance and the scene's.
 const int FAR = 6, HELD = 8 + 2 * FAR;
 shared vec4 rays_[HELD * HELD]; shared vec2 away_[HELD * HELD]; shared float side_[HELD * HELD];       // side_: 1, the later solution's
+shared uint seen_, close_;                                      // whether any of the rays a pixel of the group judges by met matter; the nearest of it or of the scene, m
 // The same scene behind, or both see matter well before it.
 bool alike(vec2 a, vec2 x) { return abs(a.y - x.y) <= .08 * max(a.y, x.y) + .3 || max(a.x, x.x) <= .7 * min(a.y, x.y); }
+// Distance of the scene at pixel q itself, m.
+float sceneAt(ivec2 q) {
+    vec2 uv = (vec2(q) + .5) / PIX.xy; vec4 r = RAYS * vec4(uv * 2. - 1., 1., 1.); ivec2 full = textureSize(DIST, 0);
+    return min(reach(texelFetch(DIST, clamp(ivec2(uv * vec2(full)), ivec2(0), full - 1), 0).x, normalize(r.xyz / r.w)), REACH);
+}
 void main() {
     ivec2 q = ivec2(gl_GlobalInvocationID.xy) + FROM, all_ = ivec2(PIX.xy) - 1, low = AREA.xy, hi = AREA.zw - 1, held = ivec2(gl_WorkGroupID.xy) * 8 + FROM - FAR;
-    int need = HALF.x == 2 ? 0 : FAR - 1 - min(HALF.x, 1);          // the wide window is for the fewest rays only
+    int need = FAR - 1 - min(HALF.x, 1); uint near0 = 1000000u, met = 0u;
+    if (gl_LocalInvocationIndex == 0u) { seen_ = 0u; close_ = near0; }
+    barrier();
     for (int k = int(gl_LocalInvocationIndex); k < HELD * HELD; k += 64) {
         ivec2 o = ivec2(k % HELD, k / HELD), p = held + o; if (any(lessThan(min(o, HELD - 1 - o), ivec2(need))) || any(lessThan(p, low)) || any(greaterThan(p, hi)) || !rayed(p)) continue;
-        rays_[k] = texelFetch(NOW, p, 0); away_[k] = texelFetch(AUX, p, 0).xy; side_[k] = later(p, MIX.y, MIX.x) ? 1. : 0.;
+        vec4 v = texelFetch(NOW, p, 0); vec2 a = texelFetch(AUX, p, 0).xy; rays_[k] = v; away_[k] = a; side_[k] = later(p, MIX.y, MIX.x) ? 1. : 0.;
+        if (v != vec4(0, 0, 0, 1)) met = 1u; near0 = min(near0, uint(min(a.x, 9000.) * 100.));
+    }
+    bool in_ = all(lessThanEqual(q, all_)) && all(greaterThanEqual(q, low)) && all(lessThanEqual(q, hi)), own = rayed(q); float e = in_ && !own ? sceneAt(q) : REACH;
+    near0 = min(near0, uint(min(e, 9000.) * 100.)); if (met != 0u) atomicOr(seen_, 1u); atomicMin(close_, near0);
+    barrier();
+    // the wide window is for the fewest rays only, and for what is close by (broad, below: no pixel of the group may ask for it where it was not read)
+    bool wide_ = HALF.x == 2 && float(close_) * .01 * PIX.z < .081;
+    if (wide_) for (int k = int(gl_LocalInvocationIndex); k < HELD * HELD; k += 64) {
+        ivec2 o = ivec2(k % HELD, k / HELD), p = held + o; if (all(greaterThanEqual(min(o, HELD - 1 - o), ivec2(need))) || any(lessThan(p, low)) || any(greaterThan(p, hi)) || !rayed(p)) continue;
+        vec4 v = texelFetch(NOW, p, 0); if (v != vec4(0, 0, 0, 1)) atomicOr(seen_, 1u); rays_[k] = v; away_[k] = texelFetch(AUX, p, 0).xy; side_[k] = later(p, MIX.y, MIX.x) ? 1. : 0.;
     }
     barrier();
     if (any(greaterThan(q, all_))) return;
     if (any(lessThan(q, low)) || any(greaterThan(q, hi))) { imageStore(O, q, vec4(0, 0, 0, 1)); imageStore(OA, q, vec4(REACH, 0, REACH, 0)); return; }
-    vec4 c = texelFetch(NOW, q, 0), x = texelFetch(AUX, q, 0), m = vec4(0), m2 = vec4(0), soft = vec4(0), m1 = vec4(0); float n = 0., sw = 0., n1 = 0., s1 = 0.; bool own = rayed(q);
+    if (seen_ == 0u) {                                       // clear air all round: the past would be cut to it anyway
+        if (own) e = sceneAt(q);
+        imageStore(O, q, vec4(0, 0, 0, 1)); imageStore(OA, q, vec4(e, KEEP > 1. ? min(texelFetch(WASA, q, 0).y + 1., KEEP) : 1., e, 0)); return;
+    }
+    vec4 c = texelFetch(NOW, q, 0), x = texelFetch(AUX, q, 0), m = vec4(0), m2 = vec4(0), soft = vec4(0), m1 = vec4(0); float n = 0., sw = 0., n1 = 0., s1 = 0.;
     if (!own) {                                             // of the rays beside, the one whose scene is nearest to this pixel's
-        vec2 uv = (vec2(q) + .5) / PIX.xy; vec4 r = RAYS * vec4(uv * 2. - 1., 1., 1.); ivec2 full = textureSize(DIST, 0);
-        float e = min(reach(texelFetch(DIST, clamp(ivec2(uv * vec2(full)), ivec2(0), full - 1), 0).x, normalize(r.xyz / r.w)), REACH), best = 1e9;
+        float best = 1e9;
         ivec2 g0 = first(q - 1); int by = max(HALF.x, 1), most = HALF.x == 2 ? 4 : 9, row = HALF.x == 2 ? 2 : 3;
         for (int k = 0; k < most; k++) { ivec2 p = g0 + by * ivec2(k % row, k / row); if (any(greaterThan(p, q + 1)) || !rayed(p) || any(lessThan(p, low)) || any(greaterThan(p, hi))) continue; vec4 a = texelFetch(AUX, p, 0); float g = abs(a.y - e); if (g < best) { best = g; x = a; c = texelFetch(NOW, p, 0); } }
         x.x = min(x.x, e); x.y = e;

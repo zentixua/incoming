@@ -141,10 +141,7 @@ int finer(inout ivec3 q, vec3 r) { int b = bi; if (!find(b, q)) return -1; q *= 
 int edgeAt(int b, int side, ivec3 q) { return (b * 2 + side) * 256 + q[(AX + 1) % 3] + 16 * q[(AX + 2) % 3]; }
 // Whether the rows through cell q of brick b were taken in this pass.
 bool rowAwake(int b, ivec3 q) { uvec2 m = live[b].awake; q[AX] = 0; ivec3 e = E * 4; bool r = false; for (int n = 0; n < 4; n++) r = r || bitOf(m, blockOf(q + n * e)); return r; }
-vec4 grain(vec4 x, int more, ivec3 c) {               // stochastic rounding to half floats: plain rounding loses matter
-    vec4 e = exp2(floor(log2(max(abs(x), vec4(6.2e-5)))) - 10.);
-    return floor(x / e + rnd(uvec3(br[bi].org.xyz * 16 + c + 40000) + uvec3(SEED, SEED * 7, AX + more))) * e;
-}
+vec4 grain(vec4 x, int more, ivec3 c) { return grain(x, uvec3(br[bi].org.xyz * 16 + c + 40000) + uvec3(SEED, SEED * 7, AX + more)); }
 void main() {
     int id = int(gl_LocalInvocationIndex), i = id % 17, tile = int(gl_WorkGroupID.x) & 15; row = id / 17; bi = list[OFS + (int(gl_WorkGroupID.x) >> 4)];
     int i1 = (AX + 1) % 3, i2 = (AX + 2) % 3, L = br[bi].org.w; E = ivec3(0); E[AX] = 1; k = DT / CELL[L];
