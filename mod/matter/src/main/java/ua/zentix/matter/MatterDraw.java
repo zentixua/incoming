@@ -97,7 +97,7 @@ final class MatterDraw {
             float[] before = wasEye == null ? null : in.was.translate((float) (eye.x - wasEye.x), (float) (eye.y - wasEye.y), (float) (eye.z - wasEye.z)).get(new float[16]);
             MatterPicture.View view = new MatterPicture.View((float) (eye.x - matter.originX), (float) eye.y, (float) (eye.z - matter.originZ), rays.get(new float[16]), before, a.angle(b),
                     new float[]{light[0] * 1.6f, light[1] * 1.6f, light[2] * 1.6f}, sky.sky(), new float[]{.62f, .5f, .37f}, sky.air(), sky.haze(), in.outside, f.fog(), moved, in.frame++ & 1023);
-            e.picture.draw(view, new MatterPicture.Behind(f.distance(), f.glass(), f.glass() == 0 ? 0 : f.distance(), 0, open, f.among(), f.places(), f.shines()), screen);
+            e.picture.draw(view, new MatterPicture.Behind(f.distance(), f.glass(), f.glass() == 0 ? 0 : f.distance(), 0, open, f.among(), f.places(), f.shine()), screen);
             in.was.set(f.camera()); in.wasEye = eye;
             GL42.glMemoryBarrier(GL42.GL_TEXTURE_FETCH_BARRIER_BIT);
             MatterGl.mark(null); MatterLay.lay(screen, matter.shown); MatterGl.mark("lay");

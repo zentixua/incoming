@@ -108,9 +108,9 @@ public final class MatterPicture {
      * @param world    the frame in display values: {@link Screen#picture} is then the finished frame, else light to add
      * @param among    clouds in the frame that are not the engine's: light in display values and transmittance
      * @param places   where they stand, eight numbers each: composite.csh
-     * @param shines   red: the share of each pixel that is light of its own and takes no shadow
+     * @param shine    flames in the frame, or null
      */
-    public record Behind(int distance, int glass, int near, int world, Open open, int among, float[] places, int shines) {}
+    public record Behind(int distance, int glass, int near, int world, Open open, int among, float[] places, Matter.Shine shine) {}
 
     /**
      * Light on the blocks near the eye, a texel a block, wrapped: sky, lamps, and 1 where nothing but leaves is above.
@@ -568,7 +568,7 @@ public final class MatterPicture {
         tex(0, distance); tex(1, s.past[is]); tex(2, s.pastAux[is]); tex(3, shadowMap); tex(4, behind.glass); tex(5, behind.near); tex(6, behind.world); MatterGl.read(7, s.front);
         Open open = behind.open; composite.f4("OPENAT", open == null ? 0 : open.x, open == null ? 0 : open.y, open == null ? 0 : open.z, open == null ? 0 : 1);
         if (open != null) { composite.f3("OPENWRAP", open.wx, open.wy, open.wz); composite.f("DAY", open.day); MatterGl.read(8, open.texture); }
-        composite.i("MatterFront", 7); GL20C.glUniform3i(composite.at("MODE"), behind.glass != 0 && behind.near != 0 ? 1 : 0, behind.world != 0 ? 1 : 0, behind.among != 0 ? 1 : 0); tex(9, behind.among); tex(10, behind.shines); if (behind.among != 0) GL20C.glUniform4fv(composite.at("PLACES"), behind.places); image(2, s.others, GL30C.GL_RGBA16F); image(0, s.picture, GL30C.GL_RGBA16F); image(1, s.shadow, GL30C.GL_R8);
+        composite.i("MatterFront", 7); GL20C.glUniform3i(composite.at("MODE"), behind.glass != 0 && behind.near != 0 ? 1 : 0, behind.world != 0 ? 1 : 0, behind.among != 0 ? 1 : 0); tex(9, behind.among); tex(10, behind.shine == null ? 0 : behind.shine.light()); tex(11, behind.shine == null ? 0 : behind.shine.at()); composite.i("SHINES", behind.shine == null ? 0 : 1); if (behind.among != 0) GL20C.glUniform4fv(composite.at("PLACES"), behind.places); image(2, s.others, GL30C.GL_RGBA16F); image(0, s.picture, GL30C.GL_RGBA16F); image(1, s.shadow, GL30C.GL_R8);
         // only where matter or its shadow can be, and where the last frame left some
         int[] seen_ = {Math.max(2 * part[0] - 4, 0), Math.max(2 * part[1] - 4, 0), Math.min(2 * part[2] + 4, s.width), Math.min(2 * part[3] + 4, s.height)}; if (part[2] <= part[0] || part[3] <= part[1]) seen_ = new int[4];
         float way = squares[4 * NEAR + 3] <= 0 && squares[4 * (2 * NEAR + 1) + 3] <= 0 || sunShare <= 0 ? 0 : Math.min((box1[1] + SOLE) / Math.max(sun[1], .02f), e.reach());

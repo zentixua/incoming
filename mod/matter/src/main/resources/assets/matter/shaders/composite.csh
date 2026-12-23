@@ -17,7 +17,9 @@ layout(binding = 8) uniform sampler3D OPEN;                   // near the eye, a
 uniform vec4 OPENAT; uniform vec3 OPENWRAP;                  // its low corner, given; where that corner lies in it
 uniform float DAY;                                           // light of the open sky on a surface, lamps' brightest 1
 layout(binding = 9) uniform sampler2D AMONG;                 // clouds not the engine's: light in display values and transmittance, any size
-layout(binding = 10) uniform sampler2D SHINES;               // red: the share of the pixel that is light of its own; no texture reads 0
+layout(binding = 10) uniform sampler2D FLAME;                // flames: light in display values times cover
+layout(binding = 11) uniform sampler2D FLAMEAT;              // their distance times cover, cover
+uniform int SHINES;                                          // those two are given
 uniform vec4 PLACES[8];                                      // where they stand, two each: axis xz from the eye, radii of the cap and below | the cap's bottom
 #include front
 #include shown
@@ -69,6 +71,7 @@ void main() {
         c += w * texelFetch(PIC, p, 0); s += w;
     }
     if (matter) c /= s;
+    vec4 flame = vec4(0); float flameAt = 0.; if (SHINES == 1) { vec2 at = texelFetch(FLAMEAT, q, 0).rg; flame = vec4(texelFetch(FLAME, q, 0).rgb, min(at.y, 1.)); flameAt = at.x / max(at.y, 1e-3); }
     float kept = 1.;
     if (e < 11000.) {
         vec3 at = EYE + d * e; float tau = 0.;
@@ -81,7 +84,7 @@ void main() {
         if (tau > 0.) {
             float lost = SUNSHARE * (1. - exp(-.42 * tau));
             if (FOG.y > 0.) lost *= 1. - smoothstep(FOG.x, FOG.y, FOG.z > .5 ? e * max(length(d.xz), abs(d.y)) : e);      // no shadow on what the world's fog hides
-            if (lost > .004) kept = 1. - lost * daylight(q, d * e, e) * (1. - texelFetch(SHINES, q, 0).r);
+            if (lost > .004) kept = 1. - lost * daylight(q, d * e, e) * (1. - flame.a);
         }
     }
     // Among the matter the parts are divided in the values they are laid in: a thin part before a dark cloud, brightened with the
@@ -93,6 +96,10 @@ void main() {
             vec4 a = before(uv, min(face(d), e), e, c); if (MODE.y == 0) a.rgb = min(shownLight(a.rgb, 1. - a.a), own);
             own = a.rgb + x.a * (own - a.rgb); others = x.rgb * (a.a - c.a); parted = true;
         }
+    }
+    if (flame.a > .004 && c.a < .999) {                         // what is behind a flame shows through it, and only what is before it hides it
+        vec4 a = before(uv, min(flameAt, e), e, c); if (MODE.y == 0) a.rgb = min(shownLight(a.rgb, 1. - a.a), own);
+        own = a.rgb + (1. - flame.a) * (own - a.rgb); others = (1. - flame.a) * others + flame.rgb * (a.a - c.a); parted = true;
     }
     if (MODE.x == 1) {                                          // the matter behind a pane is seen through it, its own light only by what stands before it
         float g = reach(texelFetch(GLASSD, q, 0).y, d); vec4 x = texelFetch(GLASS, q, 0);
