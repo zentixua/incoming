@@ -239,4 +239,21 @@ class BlastTest {
         while (y.at(0, -deep - 1, 0) == Stuff.AIR) deep++;
         System.out.printf("500 tnt: %.0f ms in all, worst %.1f ms, %d blocks, %d deep%n", all / 1e6, worst / 1e6, broken, deep);
     }
+
+    /** 500 TNT in one heap: a pit of tens of blocks, in a time a background thread can give. */
+    @Test
+    void aHeapDigsAPit() {
+        Yard y = new Yard();
+        Blast b = new Blast();
+        long t = System.nanoTime();
+        b.run(y, .5, .06, .5, 500 * TNT, 0, -1, 0, Blast.CRATER);
+        t = System.nanoTime() - t;
+        int deep = 0, wide = 0;
+        for (int i = 0; i < b.size; i++) {
+            deep = Math.max(deep, -net.minecraft.core.BlockPos.getY(b.place[i]));
+            wide = Math.max(wide, net.minecraft.core.BlockPos.getX(b.place[i]));
+        }
+        System.out.printf("heap of 500 tnt: %d blocks, %d deep, %d wide, %d ms%n", b.size, deep, 2 * wide + 1, t / 1_000_000);
+        assertTrue(b.size > 1500 && deep >= 5, b.size + " blocks, " + deep + " deep");
+    }
 }

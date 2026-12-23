@@ -30,7 +30,8 @@ final class Bodies {
         }
     }
 
-    static void harm(ServerLevel level, Explosion x, Blast blast, Collection<LivingEntity> bodies) {
+    /** @param power of the game's explosion that is as strong */
+    static void harm(ServerLevel level, Explosion x, Vec3 at, double power, Blast blast, Collection<LivingEntity> bodies) {
         for (LivingEntity b : bodies) {
             if (b.isRemoved() || b.level() != level || b.ignoreExplosion(x)) continue;
             double bx = b.getX(), bz = b.getZ(), peak = 0, impulse = 0;
@@ -43,13 +44,13 @@ final class Bodies {
             }
             if (peak <= 0) continue;
             double share = Harm.share(peak, impulse, b.getBbWidth(), .25 + .5 * level.random.nextDouble());
-            double near = 1 - Math.min(1, b.position().distanceTo(x.center()) / (2 * x.radius()));
+            double near = 1 - Math.min(1, b.position().distanceTo(at) / (2 * power));
             // past death the game's own amount, for those who have more health than a player
-            double hurt = share < 1 ? HEALTH * share : Math.max(HEALTH, (near * near + near) * 7 * x.radius() + 1);
+            double hurt = share < 1 ? HEALTH * share : Math.max(HEALTH, (near * near + near) * 7 * power + 1);
             if (hurt >= .5) b.hurt(source(x), (float) hurt);
             double v = Harm.push(peak, impulse, b.getBbWidth()) / 20 * (1 - b.getAttributeValue(Attributes.EXPLOSION_KNOCKBACK_RESISTANCE));
             if (v < .01) continue;
-            Vec3 way = b.getBoundingBox().getCenter().subtract(x.center());
+            Vec3 way = b.getBoundingBox().getCenter().subtract(at);
             way = new Vec3(way.x, Math.max(way.y, 0) + .4 * Math.sqrt(way.x * way.x + way.z * way.z), way.z);
             if (way.lengthSqr() < 1e-6) way = new Vec3(0, 1, 0);
             b.setDeltaMovement(b.getDeltaMovement().add(way.normalize().scale(v)));

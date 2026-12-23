@@ -1,6 +1,7 @@
 package ua.zentix.blast.run;
 
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import java.lang.reflect.Field;
 import java.util.ArrayDeque;
@@ -8,6 +9,8 @@ import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
@@ -17,8 +20,13 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.util.ObfuscationReflectionHelper;
@@ -30,11 +38,15 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.registries.datamaps.DataMapsUpdatedEvent;
 import ua.zentix.base.Base;
+import ua.zentix.base.api.BlockWindow;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.OwnExplosions;
+import ua.zentix.base.api.WorkBudget;
 import ua.zentix.base.api.WorldRules;
 import ua.zentix.blast.law.Blast;
 import ua.zentix.blast.law.Charge;
+import ua.zentix.blast.law.Wave;
+import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Stuff;
 
 /**
@@ -60,6 +72,9 @@ public final class Takeover {
         /** Longest wait: a place that never empties was refused, by a player who built there or by a chunk that left. */
         static final int TICKS = 200;
         final List<Front> fronts = new ArrayList<>();
+        /** Heaps whose laws are counted; true: went off. */
+        final List<BooleanSupplier> heaps = new ArrayList<>();
+        CompletableFuture<Blast> last = CompletableFuture.completedFuture(null);
         final Long2LongOpenHashMap until = new Long2LongOpenHashMap();
 
         /** Forgets what the world shows as gone: what comes to lie there next is a block again. */
@@ -122,6 +137,7 @@ public final class Takeover {
         Going g = going.get(level);
         if (g != null) {
             g.fronts.removeIf(f -> !f.tick());
+            for (int i = g.heaps.size() - 1; i >= 0; i--) if (g.heaps.get(i).getAsBoolean()) g.heaps.remove(i);
             g.sweep(level);
         }
         ArrayDeque<Waiting> queue = queues.get(level);
@@ -143,35 +159,96 @@ public final class Takeover {
         return queue == null ? 0 : queue.size();
     }
 
+    /** Waits for the laws of the last heap: for tests, whose ticks do not wait for the clock. */
+    public void await(ServerLevel level) {
+        Going g = going.get(level);
+        if (g != null) g.last.join();
+    }
+
     private void run(ServerLevel level, Waiting w) {
         Explosion x = w.explosion;
-        double kg = Charge.ofPower(x.radius());
         Going g = going.computeIfAbsent(level, k -> new Going());
         BlockPos middle = BlockPos.containing(x.center());
         Map<BlockState, Stuff> answers = known;
         World world = new World(level, s -> answers.computeIfAbsent(s, Matter::of), g.until, middle.getX(), middle.getY(), middle.getZ());
+        if (x.interactsWithBlocks() && world.at(middle.getX(), middle.getY(), middle.getZ()).getFluidState().isEmpty()) {
+            Heap heap = Heap.round(world, middle);
+            if (!heap.blocks.isEmpty()) {
+                List<BlockPos> list = new ArrayList<>();
+                for (long l : heap.blocks) list.add(BlockPos.of(l));
+                list = offer(level, x, list);
+                heap.blocks.clear();
+                for (BlockPos p : list) if (level.getBlockState(p).is(Blocks.TNT)) heap.blocks.add(p.asLong());
+            }
+            if (!heap.blocks.isEmpty()) {
+                together(level, x, heap, g);
+                return;
+            }
+        }
         double cx = x.center().x, cy = x.center().y, cz = x.center().z;
         boolean ground = world.stuff((int) Math.floor(cx), (int) Math.floor(cy - .3), (int) Math.floor(cz)).solid();
         long t0 = System.nanoTime();
-        blast.run(world::stuff, cx, cy, cz, kg, 0, ground ? -1 : 0, 0, Blast.CRATER);
+        blast.run(world::stuff, cx, cy, cz, Charge.ofPower(x.radius()), 0, ground ? -1 : 0, 0, Blast.CRATER);
         law += System.nanoTime() - t0;
-        Bodies.harm(level, x, blast, w.bodies);
-        if (!x.interactsWithBlocks()) return;
-        // offered the way the game does: claims and other mods take out what must stay
+        Bodies.harm(level, x, x.center(), x.radius(), blast, w.bodies);
+        if (x.interactsWithBlocks()) goes(level, x, world, blast, g);
+    }
+
+    /** A heap's blast is too much for a tick: its laws run on a shared thread, over a shot of the world. The heap stands until they are done. */
+    private void together(ServerLevel level, Explosion x, Heap heap, Going g) {
+        heap.middle();
+        double kg = Charge.ofPower(x.radius()) + heap.blocks.size() * Charge.ofPower(Heap.POWER);
+        BlockPos middle = BlockPos.containing(heap.x, heap.y, heap.z);
+        // no other blast of these ticks may count this TNT again
+        for (long l : heap.blocks) g.until.put(l, level.getGameTime() + Going.TICKS);
+        BlockWindow.Shot shot = BlockWindow.shot(level, new BoundingBox(middle).inflatedBy(Wave.FURTHEST + 2));
+        BlockWindow left = BlockWindow.without(shot, new LongOpenHashSet(g.until.keySet()));
+        CompletableFuture<Blast> laws = WorkBudget.background(() -> {
+            Map<BlockState, Stuff> answers = new Reference2ObjectOpenHashMap<>();
+            Cells cells = (a, b, c) -> left.known(a, b, c) ? answers.computeIfAbsent(left.at(a, b, c), Matter::of) : Stuff.UNKNOWN;
+            boolean ground = cells.at(middle.getX(), middle.getY() - 1, middle.getZ()).solid();
+            Blast big = new Blast();
+            big.run(cells, heap.x, heap.y, heap.z, kg, 0, ground ? -1 : 0, 0, Blast.CRATER);
+            return big;
+        });
+        g.last = laws;
+        g.heaps.add(() -> {
+            if (!laws.isDone()) return false;
+            for (long l : heap.blocks) {
+                BlockPos p = BlockPos.of(l);
+                if (level.isLoaded(p) && level.getBlockState(p).is(Blocks.TNT)) level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                g.until.remove(l);
+            }
+            Vec3 at = new Vec3(heap.x, heap.y, heap.z);
+            Bodies.harm(level, x, at, Math.cbrt(kg / Charge.PER_POWER), laws.join(), level.getEntitiesOfClass(LivingEntity.class, AABB.ofSize(at, 2 * Wave.FURTHEST, 2 * Wave.FURTHEST, 2 * Wave.FURTHEST)));
+            goes(level, x, left, laws.join(), g);
+            return true;
+        });
+    }
+
+    /** Asks claims and other mods, the way the game does, what of the list may go. */
+    private List<BlockPos> offer(ServerLevel level, Explosion x, List<BlockPos> places) {
         List<BlockPos> list = x.getToBlow();
         x.clearToBlow();
-        for (int i = 0; i < blast.size; i++) list.add(BlockPos.of(blast.place[i]));
+        list.addAll(places);
         offered = x;
         try {
             EventHooks.onExplosionDetonate(level, x, new ArrayList<>(), x.radius() * 2);
+            return new ArrayList<>(list);
         } finally {
             offered = null;
+            x.clearToBlow();
         }
+    }
+
+    private void goes(ServerLevel level, Explosion x, BlockWindow window, Blast blast, Going g) {
+        List<BlockPos> list = new ArrayList<>(blast.size);
+        for (int i = 0; i < blast.size; i++) list.add(BlockPos.of(blast.place[i]));
+        list = offer(level, x, list);
         Entity by = x.getDirectSourceEntity();
         Cause cause = Cause.of(ORIGIN, x.getIndirectSourceEntity() instanceof Player p ? p : null, by == null ? null : by.getType(),
                 new WorldRules(true, true, lights(x), true, true));
-        Front front = new Front(level, x, cause, world, blast, list);
-        x.clearToBlow();
+        Front front = new Front(level, x, cause, window, blast, list);
         front.each(p -> g.until.put(p, level.getGameTime() + Going.TICKS));
         if (front.tick()) g.fronts.add(front);
     }
