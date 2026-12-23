@@ -45,18 +45,10 @@ class BreakTest {
             System.out.printf("%-9s long wave %.2f psi; reach of 20 / 50 / 200 / 1000 kg: %.1f %.1f %.1f %.1f m%n", s.name(), takes(s), reach(s, 20), reach(s, 50), reach(s, 200), reach(s, 1000));
         between(.3, 1, takes(Stuffs.GLASS));
         between(1, 3, takes(Stuffs.BOARDS));
-        between(4, 10, takes(Stuffs.BRICK));
+        // whole houses: Jarrett 1968, FacadeTest; wall panels: Glasstone 1977, table 5.145
+        between(2.5, 10, takes(Stuffs.BRICK));
         between(5, 15, takes(Stuffs.CONCRETE));
         assertTrue(takes(Stuffs.CONCRETE) > takes(Stuffs.BRICK));
-    }
-
-    /** Jarrett 1968, brick houses: beyond repair past B, demolished within A; one wall's middle goes between the two. */
-    @Test
-    void brickMatchesTheHousesOfJarrett() {
-        for (double kg : new double[]{50, 200, 1000}) {
-            double unit = Math.cbrt(kg) / Math.pow(1 + Math.pow(3175 / kg, 2), 1 / 6.0);
-            between(3.8 * unit * .85, 5.6 * unit * 1.1, reach(Stuffs.BRICK, kg));
-        }
     }
 
     static void between(double lo, double hi, double v) {
@@ -120,5 +112,35 @@ class BreakTest {
             at = System.nanoTime() - at;
         }
         System.out.printf("one ask %.0f ns (%d)%n", at / (double) n, sum & 1);
+    }
+
+    /** What a wall bent and held is not forgotten: hit again and again by the same wave it goes. */
+    @Test
+    void aWallThatHeldGoesInTheEnd() {
+        Town t = new Town().house(0, 0, 9, 9, 3, Stuffs.BRICK, Stuffs.BRICK);
+        double[] was = {0};
+        Cells c = new Cells() {
+            @Override
+            public Stuff at(int x, int y, int z) {
+                return t.at(x, y, z);
+            }
+
+            @Override
+            public double strain(int x, int y, int z) {
+                return was[0];
+            }
+        };
+        double r = 60;
+        while (Break.strain(Break.ask(t, 4, 1, 0, pressure(r, 50), impulse(r, 50), 0, 0, 1)) < .4) r -= .1;
+        int hits = 0;
+        long a;
+        do {
+            a = Break.ask(c, 4, 1, 0, pressure(r, 50), impulse(r, 50), 0, 0, 1);
+            assertTrue(Break.strain(a) > was[0] && Break.strain(a) <= 1);
+            assertTrue(Break.breaks(a) || Break.speed(a) == 0);
+            was[0] = Break.strain(a);
+            hits++;
+        } while (!Break.breaks(a));
+        assertEquals(3, hits, "0.4 of what it can take each time");
     }
 }

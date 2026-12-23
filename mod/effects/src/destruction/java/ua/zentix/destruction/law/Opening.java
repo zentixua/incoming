@@ -1,5 +1,11 @@
 package ua.zentix.destruction.law;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import ua.zentix.destruction.law.Stuff.Form;
 
 /**
@@ -13,10 +19,18 @@ import ua.zentix.destruction.law.Stuff.Form;
 public final class Opening {
     /** Cast TNT, kg/m³: how far the charge's own body reaches. */
     private static final double TNT = 1650;
-    /** Least turn into the face at which a way out counts as the rear face, not as the next hump of the ground: on a slope the ground comes out sooner. */
-    private static final double INTO = .3, INTO_GROUND = .75;
+    /** Least turn into the face at which a way out counts as the rear face. */
+    private static final double INTO = .1;
+    /** In ground, for a way out that nothing covers: less turned, it is the next hump, or a slope where the ground comes out sooner. */
+    private static final double INTO_GROUND = .75;
+    /** Blocks looked over a way out for what covers it. */
+    private static final int COVER = 24;
     /** Half of the charge drives the wall at the speed of its products, m/s: what the broken-out mass shares (Gurney energy of TNT 2.4 km/s). */
     private static final double DRIVE = 1200;
+    /** Radius of the hollow a buried charge leaves in soil, m for the cube root of its kilograms; how much more room broken ground takes (est.). */
+    private static final double HOLLOW = .35, BULKING = .26;
+    /** What is not natural this high, blocks, ends the ground: a cave, a house. */
+    private static final int POCKET = 4;
 
     private Opening() {}
 
@@ -50,8 +64,9 @@ public final class Opening {
         double[] cut = new double[Cut.values().length];
         for (Cut m : Cut.values()) cut[m.ordinal()] = m.depth(kg, c);
         double soil = crater(kg, deep) * scale;
-        double reach = Math.max(cut[Cut.EARTH.ordinal()] + 1, soil + deep + 1);
-        double straight = through(cells, cx, cy, cz, ax, ay, az, cut, reach, 0);
+        double reach = Math.max(cut[Cut.EARTH.ordinal()] + 1, soil > 0 ? soil + deep + 1 : 0);
+        int[] end = new int[3];
+        double straight = through(cells, cx, cy, cz, ax, ay, az, 1, cut, reach, 0, end);
         if (straight >= 0) out.through = 1 - straight * straight * straight;
 
         int r = (int) Math.ceil(reach), bx = floor(cx), by = floor(cy), bz = floor(cz);
@@ -64,10 +79,14 @@ public final class Opening {
             double in = d < 1e-6 ? 1 : (dx * ax + dy * ay + dz * az) / d;
             // the struck block itself is entered straight on
             boolean first = d < .87;
-            if (first || in >= (s.natural() ? INTO_GROUND : INTO)) {
-                double t = first ? straight : through(cells, cx, cy, cz, dx / d, dy / d, dz / d, cut, reach, d);
-                if (t >= 0) {
-                    double share = first ? 0 : t;
+            // a hole is no wider than it could be deep, however thin the wall
+            boolean cone = in >= (s.natural() ? INTO_GROUND : INTO) && (s.natural() || d <= cut[s.cut().ordinal()]);
+            // a charge in the ground opens a cellar on whichever side of it, one on a floor of stone a hole as wide as in any other floor
+            if (first || cone || s.natural() && (deep > 0 || in >= INTO) && d <= cut[s.cut().ordinal()]) {
+                double t = first ? straight : through(cells, cx, cy, cz, dx / d, dy / d, dz / d, deep > 0 ? 1 : in, cut, reach, d, end);
+                if (t >= 0 && (first || cone || covered(cells, end, ax, ay, az))) {
+                    // what is broken small lies near the charge, not only near its line
+                    double share = first ? 0 : Math.min(1, deep > 0 ? t : t / in);
                     double v = 2.2 - 2 * share;
                     double sx = first ? ax : dx / d, sy = first ? ay : dy / d, sz = first ? az : dz / d;
                     out.add(x, y, z, sx * v, sy * v, sz * v, share < .25, false);
@@ -76,10 +95,10 @@ public final class Opening {
                 }
             }
             if (soil <= 0) continue;
-            // crater, measured from the face: s into it, q along it, in metres of this material
+            // crater, measured from the face: s into it, in metres of this material, q along it
             double ex = x + .5 - fx, ey = y + .5 - fy, ez = z + .5 - fz, into = ex * ax + ey * ay + ez * az;
             double qx = ex - ax * into, qy = ey - ay * into, qz = ez - az * into, q = Math.sqrt(qx * qx + qy * qy + qz * qz);
-            double rc = soil * s.cut().crater, k = s.thickness(), u = q * k / rc;
+            double rc = soil * s.cut().crater, k = s.thickness(), u = q / rc;
             if (u >= 1) continue;
             double bowl = rc / 2 * (1 - u * u), left = bowl - (into - .5) * k;
             if (into < -rc - .5 || left <= (.2 + .6 * Break.hash(x, y, z)) * k) continue;
@@ -94,6 +113,7 @@ public final class Opening {
                 out.add(floor(fx + ax * .02), floor(fy + ay * .02), floor(fz + az * .02), -ax * v, -ay * v, -az * v, false, true);
             }
         }
+        if (deep > 0) cavity(cells, cx, cy, cz, deep, kg, out);
         double each = mass > 0 ? kg * DRIVE / mass : 0;
         for (int i = 0; i < out.size; i++) if (!out.crater[i]) {
             double l = Math.sqrt(out.vx[i] * out.vx[i] + out.vy[i] * out.vy[i] + out.vz[i] * out.vz[i]), k = Math.min(40, l * each) / l;
@@ -105,6 +125,61 @@ public final class Opening {
         out.depth = out.radius / 2;
         out.volume = straight >= 0 ? 0 : Math.PI / 2 * out.radius * out.radius * out.depth;
         return out;
+    }
+
+    /**
+     * A charge inside a mass presses a ball round itself hollow, {@link #HOLLOW}·∛W m in soil (camouflet, about 0.2 m³ for a kilogram; est.
+     * between sand and clay), less in harder material. The roof of the hollow caves in, and the caving climbs until the broken ground,
+     * which takes more room than the whole one, fills it. What is left of the hollow by the time it reaches the surface is how far the
+     * ground sinks, with all that stands on it; if nothing is left, nothing is seen from above.
+     */
+    private static void cavity(Cells cells, double cx, double cy, double cz, double deep, double kg, Removals out) {
+        int ox = floor(cx), oy = floor(cy), oz = floor(cz);
+        double r = Math.min(HOLLOW * Math.cbrt(kg), deep) * cells.at(ox, oy, oz).cut().crater;
+        if (r < 1) return;
+        Set<Long> taken = new HashSet<>();
+        for (int i = 0; i < out.size; i++) taken.add(key(out.x[i], out.y[i], out.z[i]));
+        int n = (int) Math.ceil(r);
+        // from below: broken ground fills the bottom of it first
+        List<int[]> hollow = new ArrayList<>();
+        Map<Long, Integer> top = new HashMap<>();
+        for (int y = -n; y <= n; y++) for (int x = -n; x <= n; x++) for (int z = -n; z <= n; z++) {
+            double dx = ox + x + .5 - cx, dy = oy + y + .5 - cy, dz = oz + z + .5 - cz;
+            if (dx * dx + dy * dy + dz * dz > r * r) continue;
+            Stuff s = cells.at(ox + x, oy + y, oz + z);
+            if (!s.solid() || s.form() == Form.FIRM) continue;
+            hollow.add(new int[]{ox + x, oy + y, oz + z});
+            top.put(key(ox + x, 0, oz + z), oy + y);
+        }
+        if (hollow.isEmpty()) return;
+        // where most of the ground over it ends: a narrow shaft or a pocket does not stop what goes on round it
+        List<int[]> columns = new ArrayList<>();
+        for (int[] b : hollow) if (top.get(key(b[0], 0, b[2])) == b[1]) columns.add(new int[]{b[0], b[1], b[2], surface(cells, b[0], b[1], b[2])});
+        int[] ends = columns.stream().mapToInt(c -> c[3]).sorted().toArray();
+        int middle = ends[ends.length / 2];
+        double cover = 0;
+        for (int[] c : columns) for (int y = c[1] + 1; y <= Math.max(c[3], middle); y++) if (cells.at(c[0], y, c[2]).solid()) cover += 1.0 / columns.size();
+        int filled = (int) (hollow.size() * BULKING * cover / (4 * r / 3));
+        boolean sinks = filled < hollow.size();
+        Set<Long> open = new HashSet<>();
+        for (int i = sinks ? filled : 0; i < hollow.size(); i++) {
+            int[] b = hollow.get(i);
+            if (!taken.contains(key(b[0], b[1], b[2]))) out.add(b[0], b[1], b[2], 0, 0, 0, true, true);
+            open.add(key(b[0], 0, b[2]));
+        }
+        if (sinks) for (int[] c : columns) if (open.contains(key(c[0], 0, c[2])))
+            for (int y = c[1] + 1; y <= Math.max(c[3], middle); y++) if (cells.at(c[0], y, c[2]).natural() && !taken.contains(key(c[0], y, c[2]))) out.loosen(c[0], y, c[2]);
+    }
+
+    /** The last natural block up from here, over small pockets and a wall or a floor in the ground. */
+    private static int surface(Cells cells, int x, int y, int z) {
+        int last = y;
+        for (int k = y + 1; k - last <= POCKET && k < y + 256; k++) if (cells.at(x, k, z).natural()) last = k;
+        return last;
+    }
+
+    private static long key(int x, int y, int z) {
+        return (long) (x & 0x3FFFFFF) << 38 | (long) (z & 0x3FFFFFF) << 12 | y & 0xFFF;
     }
 
     /** Brings the point onto the face: back out of the block it lies in, or on to the block it nearly touches. */
@@ -133,9 +208,10 @@ public final class Opening {
 
     /**
      * From the charge along a unit way: material passed as a share of what the charge cuts, when the way ends in open space before the
-     * share is used up; -1 if it does not, or if it comes out before {@code to}: what stands across a room is not cut by contact.
+     * share is used up ({@code end}: that cell; {@code depth}: of a metre of the way what counts, on a face only what goes into it: a charge
+     * breaches as wide as deep, FM 5-250); -1 if it does not, or if it comes out before {@code to}: what stands across a room is not cut by contact.
      */
-    private static double through(Cells cells, double ox, double oy, double oz, double dx, double dy, double dz, double[] cut, double reach, double to) {
+    private static double through(Cells cells, double ox, double oy, double oz, double dx, double dy, double dz, double depth, double[] cut, double reach, double to, int[] end) {
         double t = 1e-4, used = 0, entered = -1;
         while (t < reach + 1) {
             double x = ox + dx * t, y = oy + dy * t, z = oz + dz * t;
@@ -145,9 +221,12 @@ public final class Opening {
             if (s.form() == Form.FIRM) return -1;
             if (s.solid()) {
                 if (entered < 0) entered = t;
-                used += step * s.thickness() / cut[s.cut().ordinal()];
+                used += step * depth * s.thickness() / cut[s.cut().ordinal()];
                 if (used > 1) return -1;
             } else if (entered >= 0) {
+                end[0] = cx;
+                end[1] = cy;
+                end[2] = cz;
                 return t < to ? -1 : used;
             } else if (t > 1.2) {
                 return -1;
@@ -155,6 +234,13 @@ public final class Opening {
             t += step;
         }
         return -1;
+    }
+
+    /** Whether something solid stands over the cell on the side the charge came from: a cellar, a room, not the open. */
+    private static boolean covered(Cells cells, int[] end, double ax, double ay, double az) {
+        double x = end[0] + .5, y = end[1] + .5, z = end[2] + .5;
+        for (int k = 1; k <= COVER; k++) if (cells.at(floor(x - ax * k), floor(y - ay * k), floor(z - az * k)).solid()) return true;
+        return false;
     }
 
     private static double exit(double p, double d, int lo) {

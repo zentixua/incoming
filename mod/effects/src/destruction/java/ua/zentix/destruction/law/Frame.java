@@ -51,7 +51,7 @@ public final class Frame {
 
     private final int x0, y0, z0, w, h, d;
     private final int[] grid;
-    private final boolean[] here, fixed, touched;
+    private final boolean[] here, fixed, touched, torn;
     private final double[] left, push, rests;
     /** How badly what is above the block's level stood on its foot before the event. */
     private final double[] askew;
@@ -81,7 +81,7 @@ public final class Frame {
         }
 
         boolean is(int x, int y, int z) {
-            if (!land(c, x, y, z)) return false;
+            if (c.loosened(x, y, z) || !land(c, x, y, z)) return false;
             if (deep(x, y, z)) return true;
             Boolean was = known.get(key(x, y, z));
             if (was != null) return was;
@@ -238,6 +238,7 @@ public final class Frame {
         here = new boolean[n];
         fixed = new boolean[n];
         touched = new boolean[n];
+        torn = new boolean[n];
         left = new double[n];
         push = new double[n];
         rests = new double[n];
@@ -253,11 +254,12 @@ public final class Frame {
             up[i] = -1;
             even[i] = Break.uneven(x[i], y[i], z[i]);
             grid[id(x[i], y[i], z[i])] = i;
+            torn[i] = cells.loosened(x[i], y[i], z[i]);
             fixed[i] = ground.is(x[i], y[i], z[i]);
         }
         // where the look stopped, the rest of the building goes on: held there; a leaf is held by the wood of the next tree, not by its leaves
         for (int i = 0; i < n; i++) if (!fixed[i]) for (int[] o : SIDE) {
-            if (at(x[i] + o[0], y[i] + o[1], z[i] + o[2]) < 0 && holds(cells.at(x[i] + o[0], y[i] + o[1], z[i] + o[2]))) {
+            if (at(x[i] + o[0], y[i] + o[1], z[i] + o[2]) < 0 && !torn[i] && holds(cells.at(x[i] + o[0], y[i] + o[1], z[i] + o[2]))) {
                 fixed[i] = true;
                 break;
             }
@@ -270,7 +272,7 @@ public final class Frame {
         for (int i = 0; i < n; i++) {
             for (int k = 0; k < 3; k++) {
                 int j = at(x[i] + SIDE[k][0], y[i] + SIDE[k][1], z[i] + SIDE[k][2]);
-                if (j < 0 || fixed[i] && fixed[j] || tree[i] != tree[j] && (tree[i] != 0 && tree[j] != 0)) continue;
+                if (j < 0 || fixed[i] && fixed[j] || k < 2 && torn[i] != torn[j] || tree[i] != tree[j] && (tree[i] != 0 && tree[j] != 0)) continue;
                 ta[c] = i;
                 tb[c] = j;
                 if (k == 2) up[i] = c;
@@ -279,7 +281,7 @@ public final class Frame {
             for (int k = 0; k < 6; k++) {
                 int[] o = EDGE[k];
                 int j = at(x[i] + o[0], y[i] + o[1], z[i] + o[2]);
-                if (j < 0 || fixed[i] && fixed[j] || tree[i] != tree[j] && (tree[i] != 0 && tree[j] != 0)) continue;
+                if (j < 0 || fixed[i] && fixed[j] || torn[i] != torn[j] || tree[i] != tree[j] && (tree[i] != 0 && tree[j] != 0)) continue;
                 boolean corner = o[0] != 0 && at(x[i] + o[0], y[i], z[i]) >= 0 || o[1] != 0 && at(x[i], y[i] + o[1], z[i]) >= 0 || o[2] != 0 && at(x[i], y[i], z[i] + o[2]) >= 0;
                 if (corner) continue;
                 ta[c] = i;
@@ -549,7 +551,7 @@ public final class Frame {
             rests[i] = old.rests[j];
             askew[i] = old.askew[j];
             touched[i] |= old.touched[j];
-            fixed[i] = old.fixed[j];
+            fixed[i] = old.fixed[j] && !torn[i];
         }
         changed = true;
     }
