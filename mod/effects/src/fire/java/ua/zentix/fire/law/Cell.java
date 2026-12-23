@@ -85,6 +85,7 @@ public final class Cell {
 
     /** 0..1: how high its flames stand now; they grow in the first eighth of its time and sink in the last third. */
     public double flames() {
+        if (stage == Stage.BURNS && stuff == Stuff.POOL) return rise(0, .012, fuel);
         return stage != Stage.BURNS ? 0 : (.25 + .75 * rise(0, .12, 1 - fuel) * rise(0, .3, fuel)) * (1 - wet);
     }
 

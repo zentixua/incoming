@@ -26,13 +26,8 @@ final class FireScene implements LabScene {
     static final int LONG = 11, WIDE = 7, HIGH = 4;
 
     static {
-        // all it takes to join the parts: a mod that has both writes the same
+        // all it takes to join the two parts: a mod that has both writes the same
         Consequences.register(ORIGIN, new Consequences() {
-            @Override
-            public void heat(ServerLevel level, Heat heat, Cause cause) {
-                Fires.heat(level, heat, cause);
-            }
-
             @Override
             public void weakened(ServerLevel level, BlockPos at, float left, Cause cause) {
                 Destruction.weakened(level, at, left, cause);
@@ -41,6 +36,11 @@ final class FireScene implements LabScene {
             @Override
             public void moved(ServerLevel level, BlockPos from, @Nullable BlockPos to, int piece, Cause cause) {
                 Fires.moved(level, from, to, piece, cause);
+            }
+
+            @Override
+            public void heat(ServerLevel level, Heat heat, Cause cause) {
+                Fires.heat(level, heat, cause);
             }
         });
     }
