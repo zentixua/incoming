@@ -228,6 +228,18 @@ public final class MatterPicture {
         coords.use(); coords.i("BIRTH", 1); bind(carried); nodes(coords, n);
     }
 
+    private List<Ball> fires = List.of();
+
+    /** Light of the fires at a place, share of white, by the law that lights the matter ({@code light.csh}) but through clear air. */
+    static float fire(List<Ball> fires, double x, double y, double z) {
+        double sum = 0;
+        for (Ball b : fires) {
+            double dx = b.x - x, dy = b.y - y, dz = b.z - z, u = Math.min(b.radius / Math.max(Math.sqrt(dx * dx + dy * dy + dz * dz), 1e-3), 1);
+            sum += Math.max(b.r, Math.max(b.g, b.b)) * .5 * (1 - Math.sqrt(1 - u * u));
+        }
+        return (float) sum;
+    }
+
     /**
      * Light for every view, after the frame's last step or when the sun or a light changed.
      *
@@ -238,7 +250,7 @@ public final class MatterPicture {
         sun[0] = sunX; sun[1] = sunY; sun[2] = sunZ;
         if (e.total == 0) { turn = -1; return; }
         MatterGl.mark(null);
-        int n = ballCount = Math.min(lights.size(), 64); ByteBuffer b = e.stream.room(16 + n * 32); b.putInt(n).putInt(0).putInt(0).putInt(0);
+        fires = List.copyOf(lights); int n = ballCount = Math.min(lights.size(), 64); ByteBuffer b = e.stream.room(16 + n * 32); b.putInt(n).putInt(0).putInt(0).putInt(0);
         for (Ball l : lights.subList(0, n)) for (float f : new float[]{l.x, l.y, l.z, l.radius, l.r, l.g, l.b, 0}) b.putFloat(f);
         e.stream.to(balls, 0, 0, 16 + n * 32);
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, seen);
@@ -358,7 +370,7 @@ public final class MatterPicture {
             if (v.before != null) GL20C.glUniformMatrix4fv(q.at("PREV"), false, v.before);
             q.f4("PIX", w, h, v.pixel * (f ? 2 : 1), v.frame); int n = v.frame / sparse % 16 + 1;
             boolean still = f || keep <= 1; q.f4("JIT", still ? 0 : halton(n, 2), still ? 0 : halton(n, 3), v.seconds, 0);
-            GL20C.glUniform1fv(q.at("AGE"), age); q.i("LIGHTS", ballCount); GL20C.glUniform3fv(q.at("BOX0"), box0); GL20C.glUniform3fv(q.at("BOX1"), box1); GL20C.glUniform3fv(q.at("SUN"), sun); GL20C.glUniform3fv(q.at("SUNC"), v.sunLight); GL20C.glUniform3fv(q.at("SKYC"), v.skyLight);
+            GL20C.glUniform1fv(q.at("AGE"), age); q.i("LIGHTS", ballCount); q.f("FIRE", fire(fires, v.eyeX, v.eyeY, v.eyeZ)); GL20C.glUniform3fv(q.at("BOX0"), box0); GL20C.glUniform3fv(q.at("BOX1"), box1); GL20C.glUniform3fv(q.at("SUN"), sun); GL20C.glUniform3fv(q.at("SUNC"), v.sunLight); GL20C.glUniform3fv(q.at("SKYC"), v.skyLight);
             GL20C.glUniform4fv(q.at("AIR"), v.air); q.f4("AIRC", v.airLight[0], v.airLight[1], v.airLight[2], 0); q.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
             tex(0, distance); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(3, lit); MatterGl.read(5, carried[0]); MatterGl.read(6, carried[1]); MatterGl.read(7, noise); MatterGl.read(8, glow); MatterGl.read(9, flow);
             q.f("DETAIL", detail); GL20C.glUniform2f(q.at("LIFE"), e.time / PHASE, 0);
