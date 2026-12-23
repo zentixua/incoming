@@ -23,7 +23,7 @@ import java.util.Set;
 public final class MatterEngine {
     /** Atlas width of a brick with its apron. */
     static final int PAD = 18;
-    static final int PAGE_X = 64, PAGE_Y = 32, PAGE_Z = 64, STAT = 12;
+    static final int PAGE_X = 64, PAGE_Y = 32, PAGE_Z = 64, STAT = 17;
     /** Sources a step takes. */
     static final int MOST = 1024;
 
@@ -53,7 +53,7 @@ public final class MatterEngine {
         public int finest;
     }
 
-    private record Reading(MatterStream.Answer answer, Brick[] of, double asked) {}
+    private record Reading(MatterStream.Answer answer, Brick[] of, double asked, double given, double dust, int cloud) {}
 
     public final Law law = new Law();
     final Gusts gusts = new Gusts();
@@ -76,8 +76,8 @@ public final class MatterEngine {
     /** How the state is seen: light, detail, march. */
     public final MatterPicture picture;
     final int bricks, lists, sources, sums, spare;
-    /** What crosses the sides of each brick in a pass of the matter, 16 bytes a face. */
-    private final int edges;
+    /** By brick, side and place on it: what crossed it in the last pass of the transport, 16 bytes a face. */
+    final int edges;
     private long edged;
     /** Which blocks of the bricks have anything to carry ({@code live.glsl}). */
     final int live;
@@ -101,6 +101,14 @@ public final class MatterEngine {
     public final double[] totals = new double[4];
     /** Soot the sources gave since the air was last clean, m² (what the walls, the wind and thinning took since is missing from {@link #totals}), and the engine time the last reading was asked at. */
     double given, read;
+    /** What of it was given by {@link #read}: {@link #totals} are held against this. */
+    double givenThen;
+    /** Fine dust, m², that the sources were asked to give; what of it was given by {@link #read}; what the waves had lifted from the ground by then, counted where they do. */
+    double dust, dustThen, raised;
+    /** On the card: what the waves lifted since the air was clean, two words of one number in 2⁻¹³ m². */
+    private final int lifted;
+    /** How often the air was clean before the matter now in it, and before that of the last reading. */
+    private int clouds, cloud;
     public double worstDivergence, topSpeed;
     /** Mean height of soot and fine dust over the ground, m. */
     public double height;
@@ -137,7 +145,8 @@ public final class MatterEngine {
         sums = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, MOST * 4L, GL15C.GL_DYNAMIC_DRAW);
         edges = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, edged = grid.slots * 8192L, GL15C.GL_DYNAMIC_COPY);
         live = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * 32L, GL15C.GL_DYNAMIC_COPY); touch = new Touch(grid.slots);
-        found = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * STAT * 4L, GL15C.GL_DYNAMIC_COPY); answer = BufferUtils.createByteBuffer(grid.slots * STAT * 4);
+        found = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * STAT * 4L + 8, GL15C.GL_DYNAMIC_COPY); answer = BufferUtils.createByteBuffer(grid.slots * STAT * 4 + 8);
+        lifted = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, 8, GL15C.GL_DYNAMIC_COPY); clean();
         for (MatterGl.Program q : all) constants(q);
         for (MatterGl.Program q : among.values()) constants(q); constants(solid); constants(out);
         picture = new MatterPicture(this); MatterGl.unstock(); MatterGl.check("the matter of " + grid.slots + " bricks");
@@ -186,7 +195,7 @@ public final class MatterEngine {
     /** Frees everything on the GPU, and lets go of the blocks it asked for: another engine may go on with the same provider. */
     public void close() {
         grid.release();
-        MatterGl.free(u, u1, phi, p, a, page, m, m1, n, n1); MatterGl.freeBuffers(bricks, lists, sources, sums, spare, edges, live, found); touch.close(); waves.close(); bodies.close(); picture.close();
+        MatterGl.free(u, u1, phi, p, a, page, m, m1, n, n1); MatterGl.freeBuffers(bricks, lists, sources, sums, spare, edges, live, found, lifted); touch.close(); waves.close(); bodies.close(); picture.close();
         for (Reading r : readings) r.answer.free();
         stream.close();
     }
@@ -365,6 +374,11 @@ public final class MatterEngine {
         }
     }
 
+    /** For checks: hears of the matter ({@link #m}, {@link #n} or the volumes it is in meanwhile) after each pass that may change it. */
+    interface Watch { void after(String pass, int m, int n); }
+    @org.jetbrains.annotations.Nullable Watch watch;
+    private void watch(String pass, int m, int n) { if (watch != null) watch.after(pass, m, n); }
+
     private void take() { buffers(); MatterGl.read(1, a); MatterGl.mark(null); Work w = work.poll(); taken += w.share; w.run.run(); }
 
     private void prepare(Runnable run) { work.add(new Work(0, run, true)); }
@@ -432,12 +446,17 @@ public final class MatterEngine {
     private void later(Runnable rest) { work.addFirst(new Work(0, rest, true)); }
 
     private void room(List<Release> now, int from) {
-        if (from == 0 && grid.freeSlots() == grid.slots) given = 0;
+        if (from == 0 && grid.freeSlots() == grid.slots) { given = dust = 0; clouds++; clean(); }
         for (int i = from; i < now.size(); i++) {
             if (i > from && enough()) { MatterCalls.mark("room"); later(at(now, i)); return; }
-            Release s = now.get(i); room(s); given += s.amounts().soot();
+            Release s = now.get(i); room(s); given += s.amounts().soot(); dust += s.amounts().fine();
         }
         MatterCalls.mark("room");
+    }
+
+    /** Nothing was lifted yet. */
+    private void clean() {
+        GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, lifted); GL43C.glClearBufferData(GL43C.GL_SHADER_STORAGE_BUFFER, GL30C.GL_R32UI, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (ByteBuffer) null);
     }
 
     private Runnable at(List<Release> now, int i) { return () -> room(now, i); }
@@ -460,14 +479,14 @@ public final class MatterEngine {
         if (bodies.on()) MatterStream.after();       // the openness was drawn into: its new bricks are written after that
         blocks.reread((l, x, y, z) -> { Brick b = grid.get(l, x, y, z); if (b != null) { open(b); changed.add(b); } else grid.opened(l, x, y, z); }, this::enough); MatterCalls.mark("reread");
         if (total == 0) { changed.clear(); return; }
-        fill(); frame(dt); upload(now); MatterCalls.mark("sources");
+        watch("bricks", m, n); fill(); watch("filled", m, n); frame(dt); upload(now); MatterCalls.mark("sources");
     }
 
     /** The bodies, where there is anything to carry, and the matter's first way with the flow that has no divergence left. */
     private void matter(float dt) {
         MatterCalls.mark(null); boolean drawn = bodies.before(time, dt); MatterCalls.mark("bodies");
         if (drawn) { frame(dt); buffers(); MatterGl.read(1, a); aprons(u, LAST); }          // both sides of a brick's edge must know the same speed
-        rouse(dt); transport(0);
+        rouse(dt); watch("still", m, n); transport(0);
     }
 
     /** Bricks whose blocks changed since the last step. */
@@ -488,6 +507,18 @@ public final class MatterEngine {
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, lists); MatterGl.mark("filled");
     }
 
+    /** The bricks that go give their parents all they hold, the finest first: a parent that goes too gives it on. */
+    private void leave() {
+        if (grid.gone.isEmpty()) return;
+        int[] list = new int[grid.slots]; buffers(); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, spare); filled.use(); filled.i("OFS", 0); filled.i("WHAT", 3); MatterGl.write(0, m, MatterGl.RGBA16F); MatterGl.write(1, n, MatterGl.RGBA16F);
+        for (int l = 0; l < MatterGrid.LEVELS - 1; l++) {
+            int k = 0; for (Brick b : grid.gone) if (b.level == l) { list[k++] = b.slot; Brick p = b.parent; if (grid.at[p.slot] == p && p.clear != Float.NEGATIVE_INFINITY) changed.add(p); }     // it may know the place as filled
+            if (k == 0) continue;
+            MatterStream.after(); send(spare, list, k); MatterGl.run(k * 2, 1, 1); MatterGl.barrier(); org.lwjgl.opengl.GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
+        }
+        GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, lists); MatterGl.mark("filled");
+    }
+
     /**
      * One axis of the three. What is seen stays in {@link #m} and {@link #n} until the step's matter is whole: the passes go through the other copy and
      * two volumes that only the velocity needs.
@@ -501,6 +532,7 @@ public final class MatterEngine {
         // the finest level first: the coarser one takes what crosses its edge
         for (int l = 0; l < MatterGrid.LEVELS; l++) if (count[l] > 0) { advM.i("OFS", offset[l]); MatterGl.run(count[l] * 16, 1, 1); MatterGl.barrier(); org.lwjgl.opengl.GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT); }
         MatterGl.mark("adv_m");
+        watch("xyz".substring(axes[k], axes[k] + 1), matter[k + 1], more[k + 1]);
         if (k == 2 && bodies.on()) bodies.out(m1, n1, u1);
     }
 
@@ -515,8 +547,9 @@ public final class MatterEngine {
             touched(weigh); org.lwjgl.opengl.GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
             touched(srcM);
         }
-        if (waves.running()) { wave.use(); waves.use(wave, time, time + dt); over(wave, 8); }
-        MatterGl.read(3, n1); MatterGl.write(1, n1, MatterGl.RGBA16F); average(m1, 0); aprons(m1, 0);
+        watch("sources", m1, n1);
+        if (waves.running()) { wave.use(); waves.use(wave, time, time + dt); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, lifted); over(wave, 8); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, sums); }
+        watch("waves", m1, n1); MatterGl.read(3, n1); MatterGl.write(1, n1, MatterGl.RGBA16F); average(m1, 0); aprons(m1, 0); watch("average", m1, n1);
     }
 
     /** From here on the step's matter is the one seen. */
@@ -616,7 +649,7 @@ public final class MatterEngine {
     /** Brings the GPU's records, pages and lists up to the grid and fills the bricks made since the last step. */
     private void settle() {
         if (!grid.changed) return;
-        MatterStream.after(); int many = 0, words = MatterGrid.WORDS * 4; for (int s = 0; s < grid.slots; s++) if (grid.dirty[s] && grid.at[s] != null) many++;
+        leave(); MatterStream.after(); int many = 0, words = MatterGrid.WORDS * 4; for (int s = 0; s < grid.slots; s++) if (grid.dirty[s] && grid.at[s] != null) many++;
         ByteBuffer b = stream.room(Math.max(many, 1) * words); IntBuffer records = b.asIntBuffer(); int at = 0;
         for (int s = 0; s < grid.slots; s++) {
             if (!grid.dirty[s] || grid.at[s] == null) continue;
@@ -670,6 +703,7 @@ public final class MatterEngine {
             stream.room(32).asIntBuffer().put(ALL); MatterStream.after(); for (int i = 0; i < n; i++) stream.to(live, list[i] * 32L, 0, 32);
         }
         picture.lit(grid.fresh, spare);        // they are seen before the step's light
+        for (Brick k : grid.fresh) if (k.clear != Float.NEGATIVE_INFINITY) changed.add(k);      // matter of a parent cell whose place they know as filled goes to the open air beside
         buffers(); MatterGl.mark("birth");
         grid.settle();
     }
@@ -765,14 +799,17 @@ public final class MatterEngine {
         MatterGl.Program stats = now(this.stats); stats.use(); stats.f("NEXT", next); if (bodies.on()) stats.f("LIMIT", limit); stats.f("FALL", law.drop); stats.f4("EPS", law.faint, law.tepid, 2, 0); MatterGl.read(0, u); MatterGl.read(2, m); MatterGl.read(4, n); over(stats, 8);
         org.lwjgl.opengl.GL42C.glMemoryBarrier(org.lwjgl.opengl.GL42C.GL_BUFFER_UPDATE_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
         if (!ask) return;
-        readings.add(new Reading(stream.ask(found, answer.capacity()), grid.at.clone(), time)); MatterCalls.mark("ask");
+        GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, lifted); GL15C.glBindBuffer(org.lwjgl.opengl.GL21C.GL_PIXEL_UNPACK_BUFFER, found);
+        org.lwjgl.opengl.GL31C.glCopyBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, org.lwjgl.opengl.GL21C.GL_PIXEL_UNPACK_BUFFER, 0, grid.slots * STAT * 4L, 8); GL15C.glBindBuffer(org.lwjgl.opengl.GL21C.GL_PIXEL_UNPACK_BUFFER, 0);
+        readings.add(new Reading(stream.ask(found, answer.capacity()), grid.at.clone(), time, given, dust, clouds)); MatterCalls.mark("ask");
     }
 
     void listen(float dt) {
         while (!readings.isEmpty()) {
             Reading r = readings.getFirst();
             if (!r.answer.ready(wait)) return;
-            readings.removeFirst(); r.answer.take(answer); read = r.asked; act(answer.asIntBuffer(), r.of); grains(r.of);
+            if (r.cloud != cloud) { cloud = r.cloud; runaway.anew(); }
+            readings.removeFirst(); r.answer.take(answer); read = r.asked; givenThen = r.given; dustThen = r.dust; int w = grid.slots * STAT * 4; raised = ((answer.getInt(w + 4) & 0xffffffffL) * 4294967296. + (answer.getInt(w) & 0xffffffffL)) / 8192; act(answer.asIntBuffer(), r.of); grains(r.of);
         }
     }
 
@@ -813,14 +850,17 @@ public final class MatterEngine {
     /** Checks run without frames in between: wait for each reading. */
     public boolean wait;
 
+    /** One of the look's sums: whole 32s, and 2⁻²⁴ parts of one. */
+    static double sum(IntBuffer d, int i) { return (d.get(i) & 0xffffffffL) * 32. + (d.get(i + 1) & 0xffffffffL) / 16777216.; }
+
     /** Neighbours where matter comes near a side, fewer where a brick has nothing to show. */
     private void act(IntBuffer d, Brick[] of) {
         java.util.Arrays.fill(totals, 0); worstDivergence = 0; topSpeed = 0; free = 0; broken = 0; boolean held = false; height = 0; top = -1e9f;
         List<Brick> now = new ArrayList<>();
         // the sums are of all the bricks there were when it was asked: some have given their slot to others since, and what they held went on into their parents
         for (Brick b : of) if (b != null) {
-            int i = b.slot * STAT; double cell = MatterGrid.ACROSS[b.level] * MatterGrid.ACROSS[b.level] * MatterGrid.UP[b.level]; height += (d.get(i + 11) & 0xffffffffL) / 50. * cell;
-            for (int k = 0; k < 4; k++) totals[k] += (d.get(i + 4 + k) & 0xffffffffL) / 1e5 * cell;
+            int i = b.slot * STAT; double cell = MatterGrid.ACROSS[b.level] * MatterGrid.ACROSS[b.level] * MatterGrid.UP[b.level]; height += sum(d, i + 15) * cell;
+            for (int k = 0; k < 4; k++) totals[k] += sum(d, i + 7 + 2 * k) * cell;
             if (grid.at[b.slot] == b) now.add(b);
         }
         now.sort(java.util.Comparator.comparingInt(b -> -b.level));
@@ -828,10 +868,10 @@ public final class MatterEngine {
         for (Brick b : now) {
             int i = b.slot * STAT;
             float tau = (d.get(i) & 0xffffffffL) / 1e5f, heat = (d.get(i + 1) & 0xffffffffL) / 1e4f, fine = (d.get(i + 3) & 0xffffffffL) / 1e5f;
-            int sides = d.get(i + 2); broken += d.get(i + 10);
+            int sides = d.get(i + 2); broken += d.get(i + 6);
             if (b.kids == 0) {
-                worstDivergence = Math.max(worstDivergence, (d.get(i + 8) & 0xffffffffL) / 1e4); double speed = (d.get(i + 9) & 0x7fffffff) / 100.; topSpeed = Math.max(topSpeed, speed);
-                if (!b.body) free = Math.max(free, speed); held |= d.get(i + 9) < 0;
+                worstDivergence = Math.max(worstDivergence, (d.get(i + 4) & 0xffffffffL) / 1e4); double speed = (d.get(i + 5) & 0x7fffffff) / 100.; topSpeed = Math.max(topSpeed, speed);
+                if (!b.body) free = Math.max(free, speed); held |= d.get(i + 5) < 0;
                 if (tau > .02) top = Math.max(top, (b.y + 1) * MatterGrid.UP[b.level] * 16);
             }
             b.shades = tau > (b.shades ? 5e-4f : 1e-3f);        // 1 % of the sun through the whole brick
@@ -854,6 +894,7 @@ public final class MatterEngine {
         for (Brick b : now) b.claimed = false;
         for (Brick b : now) for (int k = 0; k < 6; k++) if ((b.sides >> k & 1) != 0) { Brick q = b.near[MatterGrid.FACES[k]]; if (q != null && levelFor(q) <= q.level) q.claimed = true; }
         empty.addAll(finer); empty.addAll(even); empty.removeIf(b -> b.claimed); grid.spare(empty);
+        int patience = grid.freeSlots() < grid.slots / 5 ? 4 : 20;      // readings without detail of its own after which a brick goes
         for (Brick b : now) {
             if (grid.at[b.slot] != b) continue;       // gave way to one before it
             if (b.sides != 0)
@@ -864,13 +905,13 @@ public final class MatterEngine {
                     int l = b.level; for (; l < MatterGrid.LEVELS - 1 && grid.get(l, x, y, z) == null && levelFor(l, x, y, z, 1) > l; l++) { y = MatterGrid.ratioUp(l) == 2 ? y >> 1 : y; x >>= 1; z >>= 1; }
                     { Brick q = grid.make(l, x, y, z); if (q != null && q.idle > 0) q.idle = 0; }
                 }
-            if (b.leaves(grid.freeSlots() < grid.slots / 5 ? 4 : 20)) gone.add(b);
+            if (b.leaves(patience)) gone.add(b);
         }
         if (held && bodies.on()) bounded++;
-        String line = runaway.of(read, read < driven, totals[0], given, topSpeed, worstDivergence, broken); if (line != null) fault = line;
+        String line = runaway.of(read, read < driven, totals[0], givenThen, topSpeed, worstDivergence, broken); if (line != null) fault = line;
         height /= Math.max(totals[0] + totals[1], 1e-9);
         Collections.reverse(gone);  // finest first
-        for (Brick b : gone) if (grid.at[b.slot] == b && grid.loose(b)) grid.drop(b);
+        for (Brick b : gone) if (grid.at[b.slot] == b && grid.loose(b) && b.leaves(patience)) grid.drop(b);      // asked again: one it takes from may have gone just now
         going.removeIf(b -> grid.at[b.slot] != b);
         ready = grid.ready(); leaving = 0; for (Brick b : going) if (b.idle <= 0 && b.smooth <= 0 || !grid.loose(b)) leaving++;
     }

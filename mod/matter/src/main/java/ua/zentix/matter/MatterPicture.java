@@ -35,6 +35,8 @@ public final class MatterPicture {
     public int keep = 24;
     /** Pixels of the half-resolution picture that share a ray a frame, the past fills the rest: 1, 2 or 4. */
     public int sparse = 4;
+    /** Until matter that no longer moves counts as standing, s: longer than a late step takes. */
+    private static final double STAND = .4;
 
     /** A light among the matter: a flash, a flame, a lamp. Brightness as the sun's in {@link View}. */
     public record Ball(float x, float y, float z, float radius, float r, float g, float b) {}
@@ -61,6 +63,7 @@ public final class MatterPicture {
         private final int[] past = new int[2], pastAux = new int[2];
         private int turn;
         private boolean fresh = true;
+        private long went = System.nanoTime() - (long) (STAND * 1e9);      // when the matter last moved on
         /** The part of each past, and of the volume in front, that may hold matter: first pixel, one past the last. */
         private final int[][] held = new int[2][]; private int[] heldFront, laid;
         /** The part of the results that is not the untouched frame: first pixel, one past the last. */
@@ -77,6 +80,12 @@ public final class MatterPicture {
             picture = flat(GL30C.GL_RGBA16F, width, height); shadow = flat(GL30C.GL_R8, width, height); others = flat(GL30C.GL_RGBA16F, width, height);
             front = MatterGl.volume(GL30C.GL_RGBA16F, frontW(), frontH(), FRONT_SLICES, true);
             for (int i = 0; i < 2; i++) held[i] = new int[]{0, 0, halfW, halfH}; heldFront = new int[]{0, 0, frontW(), frontH()}; laid = area = new int[]{0, 0, width, height};
+        }
+
+        /** What the constructor takes, to be made ahead ({@link MatterGl#stock}): format, width, height, depth. */
+        static int[][] textures(int width, int height) {
+            int w = (width + 1) / 2, h = (height + 1) / 2, f = GL30C.GL_RGBA16F; int[] half = {f, w, h, 0}, full = {f, width, height, 0};
+            return new int[][]{half, half, half, half, half, half, full, full, {GL30C.GL_R8, width, height, 0}, {f, (w + FRONT_STEP - 1) / FRONT_STEP, (h + FRONT_STEP - 1) / FRONT_STEP, FRONT_SLICES}};
         }
 
         int frontW() { return (halfW + FRONT_STEP - 1) / FRONT_STEP; }
@@ -197,7 +206,7 @@ public final class MatterPicture {
     }
 
     static int flat(int format, int w, int h) {
-        int t = MatterGl.texture(GL11C.glGenTextures(), format, (long) w * h); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, t); GL42C.glTexStorage2D(GL11C.GL_TEXTURE_2D, 1, format, w, h);
+        int t = MatterGl.flat(format, w, h);
         for (int f : new int[]{GL11C.GL_TEXTURE_MIN_FILTER, GL11C.GL_TEXTURE_MAG_FILTER}) GL11C.glTexParameteri(GL11C.GL_TEXTURE_2D, f, GL11C.GL_LINEAR);
         for (int w1 : new int[]{GL11C.GL_TEXTURE_WRAP_S, GL11C.GL_TEXTURE_WRAP_T}) GL11C.glTexParameteri(GL11C.GL_TEXTURE_2D, w1, GL12C.GL_CLAMP_TO_EDGE);
         return t;
@@ -452,8 +461,9 @@ public final class MatterPicture {
             else { image(0, s.now, GL30C.GL_RGBA16F); image(1, s.aux, GL30C.GL_RGBA16F); int few = keep > 1 ? sparse / 2 : 0; GL20C.glUniform2i(q.at("HALF"), few, v.frame & 3); MatterGl.run((across / (few > 0 ? 2 : 1) + 8) / 8, (up / (few == 2 ? 2 : 1) + 8) / 8, 1); }
             MatterGl.barrier(); MatterGl.mark(f ? "front" : "march");
         }
-        int was = s.turn, is = s.turn ^= 1;
-        resolve.use(); GL20C.glUniformMatrix4fv(resolve.at("RAYS"), false, v.rays); resolve.f4("PIX", s.halfW, s.halfH, 0, 0); resolve.f("KEEP", s.fresh || v.before == null ? 1 : keep); s.fresh = false;
+        // a step that is late stops the matter for a few frames: only a world that stands gets the still picture's join, and not at once
+        int was = s.turn, is = s.turn ^= 1; long now = System.nanoTime(); if (v.seconds > 0) s.went = now; float goes = (float) Math.clamp(2 - 2 * (now - s.went) / 1e9 / STAND, 0, 1);
+        resolve.use(); GL20C.glUniformMatrix4fv(resolve.at("RAYS"), false, v.rays); resolve.f4("PIX", s.halfW, s.halfH, v.pixel, goes); resolve.f("KEEP", s.fresh || v.before == null ? 1 : keep); s.fresh = false;
         tex(0, s.now); tex(1, s.aux); tex(2, s.past[was]); tex(3, s.pastAux[was]); image(0, s.past[is], GL30C.GL_RGBA16F); image(1, s.pastAux[is], GL30C.GL_RGBA16F);
         tex(4, distance); GL20C.glUniform2i(resolve.at("HALF"), keep > 1 ? sparse / 2 : 0, v.frame & 3);
         int[] o = both(part, s.held[is]); s.held[is] = part; GL20C.glUniform4iv(resolve.at("AREA"), part); GL20C.glUniform2i(resolve.at("FROM"), o[0], o[1]);
