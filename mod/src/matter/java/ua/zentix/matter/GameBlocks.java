@@ -50,17 +50,6 @@ final class GameBlocks implements MatterBlocks {
 
     GameBlocks(boolean exact) { this.exact = exact; }
 
-    /** The ground of a small brick at {@code eye}, as a frame would read it and forgotten again: {@link MatterWarm}. Asks nothing of the worker. */
-    void warm(ClientLevel level, BlockPos eye) {
-        this.level = level; originX = eye.getX(); originZ = eye.getZ(); near.clear(); topsOf = null; chunkX = Integer.MIN_VALUE;
-        new Columns(1, 0, 0, (x, z) -> top(x + originX, z + originZ)); for (int i = 0; i < 64; i++) kind(i & 7, i >> 3);
-        for (int i = 0; i < 64; i++) top(originX + 4096 + 16 * (i & 7), originZ + 2 * i);       // where no chunk is held
-        far.clear();
-    }
-
-    /** Holds nothing of the world any more. */
-    void leave() { level = null; chunk = null; topsOf = null; tops = null; near.clear(); chunkX = Integer.MIN_VALUE; }
-
     /** A frame begins; the origin moves by whole bricks of every level, and only while the engine holds none. */
     void frame(ClientLevel level, int originX, int originZ, Vec3 eye) {
         this.level = level; this.originX = originX; this.originZ = originZ; this.eye = eye; bricks = ClientGas.open(level); chunkX = Integer.MIN_VALUE;

@@ -48,6 +48,9 @@ final class MatterDraw {
 
     boolean failed() { return failed; }
 
+    /** All its programs are there. */
+    boolean ready() { return ready && !failed; }
+
     void draw(MatterView in, Matter.Frame f) {
         in.drawn = false;
         if (failed || f.distance() < 0) return;
@@ -60,7 +63,7 @@ final class MatterDraw {
             if (f.own()) matter.advance(f.level(), eye, f.partial());
             MatterEngine e = matter.engine; if (f.own() && e != null && matter.readsSky()) { matter.around.sky(f); MatterCalls.mark("sky"); return; }
             if (e != null && e.bricksInUse() == 0) lost(e, f);
-            if (e == null || e.bricksInUse() == 0) return;
+            if (e == null || e.bricksInUse() == 0 || e.starting()) return;
             int width = f.width(), height = f.height(); MatterPicture.Screen screen = in.screen;
             if (screen == null || screen.width != width || screen.height != height) { if (screen != null) screen.close(); MatterGl.forgetErrors(); in.screen = screen = null; in.screen = screen = new MatterPicture.Screen(width, height); MatterGl.check("a view of " + width + " x " + height); }
             Matrix4f rays = new Matrix4f(f.camera()).invert();

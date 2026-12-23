@@ -271,7 +271,13 @@ public final class MatterEngine {
     /** A part of a step still to be taken: matter first, then velocity, then pressure; frames share them out. */
     private final java.util.ArrayDeque<Work> work = new java.util.ArrayDeque<>();
     /** A part of a step and its share of the step's time on the card (est. from the lab's stamps of one near burst). */
-    private record Work(double share, Runnable run) {}
+    private record Work(double share, Runnable run, boolean alone) { Work(double share, Runnable run) { this(share, run, false); } }
+
+    /** Time a frame gives to opening the bricks of a cloud nobody has seen yet, ns; 0: its first step is not shared by frames. */
+    long slice;
+
+    /** The first step of a cloud is still being prepared: nothing to draw, and no step to begin. */
+    boolean starting() { return !work.isEmpty() && work.peek().alone; }
     /** Shares of the works taken and of all of the step begun last, and its end, engine time. */
     private double taken, planned, end;
 
@@ -286,6 +292,7 @@ public final class MatterEngine {
         while (!work.isEmpty() && (share >= 1 || taken == 0 || taken + work.peek().share / 2 <= share * planned)) {
             buffers();
             MatterGl.read(1, a); MatterGl.mark(null); Work w = work.poll(); taken += w.share; w.run.run();
+            if (w.alone && slice > 0) return;
         }
     }
 
@@ -305,7 +312,10 @@ public final class MatterEngine {
         int n = (int) Math.clamp(Math.ceil(hard), 1, Math.clamp(WORK / Math.max(grid.slots - grid.freeSlots(), 1), 1, PARTS));
         List<Release> given = share(now, parts, n, owed); float d = dt / n;
         for (int i = 0; i < n; i++) {
-            work.add(new Work(.14, () -> matter(d, given)));
+            // hundreds of bricks at once would stop the picture just as a strike lands; until the first step is whole nothing of it is seen
+            if (i == 0 && total == 0) {
+                work.add(new Work(0, () -> allocate(d, given), true)); work.add(new Work(0, this::opening, true)); work.add(new Work(0, this::settle, true)); work.add(new Work(.14, () -> begun(d, given)));
+            } else work.add(new Work(.14, () -> { allocate(d, given); settle(); begun(d, given); }));
             for (int k = 1; k < 3; k++) { int pass = k; add(.11, () -> transport(pass)); }
             add(.1, () -> give(d));
             work.add(new Work(.16, () -> { if (total > 0) { show(); picture.carry(d, waves); } steps++; time += d; }));       // the light that follows counts here
@@ -342,12 +352,27 @@ public final class MatterEngine {
      * Allocation, and matter with the flow that has no divergence left. What is seen stays in {@link #m} and {@link #n} until the step's matter is
      * whole: the passes go through the other copy and two volumes that only the velocity needs.
      */
-    private void matter(float dt, List<Release> now) {
+    private void allocate(float dt, List<Release> now) {
         MatterCalls.mark(null); listen(dt); MatterCalls.mark("listen"); grid.pass(); budget();
         if (grid.freeSlots() == grid.slots) given = 0;
         for (Release s : now) { room(s); given += s.amounts().soot(); }
         MatterCalls.mark("room"); waves.room(this, time, time + dt, blocks); MatterCalls.mark("waves");
-        settle(); MatterCalls.mark("settle");
+    }
+
+    /** Opens the new bricks, those over the same ground together, as far as the frame's slice goes; the rest in the next frames. */
+    private void opening() {
+        long until = System.nanoTime() + slice; List<Brick> l = new ArrayList<>(); for (Brick b : grid.fresh) if (!b.opened) l.add(b);
+        l.sort(java.util.Comparator.<Brick>comparingInt(b -> b.level).thenComparingInt(b -> b.x).thenComparingInt(b -> b.z));
+        for (Brick b : l) {
+            if (slice > 0 && System.nanoTime() > until) { work.addFirst(new Work(0, this::opening, true)); break; }
+            open(b);
+        }
+        MatterCalls.mark("open");
+    }
+
+    /** The step's matter sets out. */
+    private void begun(float dt, List<Release> now) {
+        MatterCalls.mark("settle");
         blocks.reread((l, x, y, z) -> { Brick b = grid.get(l, x, y, z); if (b != null) open(b); else grid.opened(l, x, y, z); }); MatterCalls.mark("reread");
         if (total == 0) return;
         frame(dt);
@@ -499,7 +524,7 @@ public final class MatterEngine {
         for (int i = 0; i < seen; i++) { if (pageOld[now[i]] != slot[i]) { turned[n1++] = now[i]; pageOld[now[i]] = slot[i]; } pageNew[now[i]] = 0; }
         pages(turned, n1);
         pagesAt = now; pagesUsed = seen; MatterCalls.mark("pages");
-        for (Brick k : grid.fresh) open(k);
+        for (Brick k : grid.fresh) if (!k.opened) open(k);
         MatterCalls.mark("open");
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 0, bricks); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, spare);
         MatterGl.mark("(cpu)");
@@ -522,6 +547,7 @@ public final class MatterEngine {
 
     /** Uploads what the blocks of a brick let through. */
     void open(Brick b) {
+        b.opened = true;
         open.clear(); boolean known = blocks.fill(b.level, b.x, b.y, b.z, open); open.clear();
         stream.room(open.capacity()).put(0, open, 0, open.capacity()); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, a);
         stream.image(GL12C.GL_TEXTURE_3D, 0, b.slot % ax * PAD, b.slot / ax % ay * PAD, b.slot / (ax * ay) * PAD, PAD, PAD, PAD, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE);

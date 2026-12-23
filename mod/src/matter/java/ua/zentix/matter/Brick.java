@@ -18,6 +18,8 @@ final class Brick {
     int sides;
     /** Matter of the brick beside it is about to enter, as the last reading said. */
     boolean claimed;
+    /** What its blocks let through was sent once. */
+    boolean opened;
     /** A shut face has air on both sides, or some cell's air is apart: the picture has walls to ask about. */
     boolean walls;
     /** Height, engine metres, over which every cell and face of it and its apron is wholly open air. */

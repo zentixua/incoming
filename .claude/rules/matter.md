@@ -106,5 +106,7 @@ The engine is a product of its own inside this repository; Incoming is its first
 - No frame may be made about 8 ms longer (`docs/design/matter-engine.md`, section 8). What the thread does itself is measured here too: `JAVA_TOOL_OPTIONS=-Dmatter.calls=true tools/sandbox.sh start --size 320x180`,
   then `open`, `waves`, `records`, `sky` of the `CALLS of` lines (the names of the card's work are the CPU renderer's time). A new engine takes three frames (`Matter.Start`; one made afresh in an unseen past does not, or that past is judged again each frame); a wave reads
   ground ahead of its front within `Waves.BUDGET`; surfaces are read once a frame (`GameBlocks.near`, `far`, `Columns`). Code first run as a strike lands is 20 to 50 times slower than later:
-  new work of that moment on the thread belongs into `MatterWarm`.
+  new work of that moment on the thread belongs into `MatterWarm`, which after joining takes real steps of a small
+  engine nobody sees. The first step of a cloud is shared by frames (`MatterEngine.starting`, `slice`): bricks made, opened in slices, their records sent, then the passes; nothing is drawn and no
+  step begins meanwhile. Later steps change what is seen, so their bricks open at once.
 - The CPU renderer says nothing about frame cost: judge it on a real GPU (`rigs.md`).

@@ -3,11 +3,23 @@ package ua.zentix.matter;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
+import org.lwjgl.opengl.GL11C;
+import org.lwjgl.opengl.GL20C;
+import org.lwjgl.opengl.GL30C;
+import org.lwjgl.opengl.GL42C;
+import ua.zentix.matter.blocks.ClientGas;
+import ua.zentix.matter.source.Amounts;
+import ua.zentix.matter.source.Dust;
+import ua.zentix.matter.source.Front;
+import ua.zentix.matter.source.Shape;
 import ua.zentix.matter.source.Unevenness;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.List;
 
 /**
  * What the render thread computes for new bricks and for a wave's ground, run before the first event: Java compiles a method only after many runs,
@@ -26,16 +38,64 @@ final class MatterWarm {
         begun = true; Thread t = new Thread(() -> run(ROUNDS), "matter warm-up"); t.setDaemon(true); t.setPriority(Thread.MIN_PRIORITY); t.start();
     }
 
-    /** Ticks still to be used, and what they read with. */
-    private static int ticks = 60;
-    private static final GameBlocks GROUND = new GameBlocks(false);
+    /** Steps the rehearsal takes, one a client tick, and its bricks. */
+    private static final int STEPS = 40, BRICKS = 128;
+    private static final float STEP = .05f;
+    private static int left = STEPS;
+    /** It ends sooner where the processor draws, ns. */
+    private static final long MOST = 6_000_000_000L;
+    private static long spent;
+    private static @Nullable MatterEngine engine;
+    private static @Nullable GameBlocks blocks;
+    private static MatterPicture.@Nullable Screen screen;
+    private static int distance;
 
-    /** Client tick: a little ground at the eye, for the first few ticks in a world. It is the game's own code too, which only this thread may run. */
-    static void tick(@Nullable ClientLevel level) {
-        if (ticks == 0) return;
-        if (level == null) { GROUND.leave(); return; }
-        BlockPos p = Minecraft.getInstance().gameRenderer.getMainCamera().getBlockPosition(); if (level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null) return;
-        GROUND.warm(level, p); if (--ticks == 0) GROUND.leave();
+    /**
+     * Client tick before the session's first event, once the programs are there: a small engine takes a step with a burst at the eye and marches it on a
+     * tiny screen nobody sees. That runs the game's own reading of blocks, which only this thread may do, and makes the driver finish its programs.
+     */
+    static void rehearse(@Nullable ClientLevel level, Surroundings around) {
+        if (left == 0) return;
+        BlockPos p = Minecraft.getInstance().gameRenderer.getMainCamera().getBlockPosition();
+        if (level == null || level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null) { stop(); return; }
+        MatterCalls.begin(); int program = GL11C.glGetInteger(GL20C.GL_CURRENT_PROGRAM); GlKeep keep = new GlKeep(); keep.clear();
+        long began = System.nanoTime();
+        try { step(level, p, around); spent += System.nanoTime() - began; if (spent > MOST) left = 0; } catch (RuntimeException | OutOfMemoryError x) {
+            Matter.LOG.warn("[matter] rehearsal given up", x); left = 0;
+        } finally { if (left == 0) stop(); keep.restore(); GL20C.glUseProgram(program); MatterCalls.mark("rehearsal"); MatterCalls.end(l -> Matter.LOG.info("[matter] rehearsal {}: {}", left, l)); if (left == 0) MatterCalls.clear(); }
+    }
+
+    private static void step(ClientLevel level, BlockPos p, Surroundings around) {
+        if (engine == null) {
+            left = STEPS; blocks = new GameBlocks(false); engine = new MatterEngine(BRICKS, blocks); screen = new MatterPicture.Screen(32, 18);
+            distance = MatterGl.texture(GL11C.glGenTextures(), GL30C.GL_R32F, 32 * 18); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, distance); GL42C.glTexStorage2D(GL11C.GL_TEXTURE_2D, 1, GL30C.GL_R32F, 32, 18);
+            // everything 100 m away
+            int bound = GL11C.glGetInteger(GL30C.GL_DRAW_FRAMEBUFFER_BINDING), frame = GL30C.glGenFramebuffers(); GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, frame);
+            GL30C.glFramebufferTexture2D(GL30C.GL_DRAW_FRAMEBUFFER, GL30C.GL_COLOR_ATTACHMENT0, GL11C.GL_TEXTURE_2D, distance, 0); GL30C.glClearBufferfv(GL11C.GL_COLOR, 0, new float[]{100, 0, 0, 0});
+            GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, bound); GL30C.glDeleteFramebuffers(frame); return;
+        }
+        int x = Math.floorDiv(p.getX(), 1024) * 1024, z = Math.floorDiv(p.getZ(), 1024) * 1024; float ex = p.getX() - x, ey = p.getY(), ez = p.getZ() - z;
+        blocks.frame(level, x, z, Vec3.atCenterOf(p)); engine.eye(ex, ey, ez); engine.law.ground = ey;
+        if (left == STEPS) engine.wave(new Front(new double[]{1, 60}, new double[]{0, 2}, new double[]{1, 1}, new double[]{2, 2}, List.of(Dust.EARTH), new double[][]{{.3, .3}}, new double[][]{{.1, .1}}, new double[][]{{0, 0}}, new double[2], 1), ex, ez, 0, 1);
+        Amounts a = Amounts.matter(5, 10, 2, 0).plus(Amounts.heat(2e5)).plus(Amounts.push(0, 40, 0));
+        engine.begin(STEP, List.of(new Release(ex, ey + 2, ez, Shape.ball(0, 0, 0, 2), a, .5f, left, Dust.EARTH, false)));
+        blocks.read(); engine.work(1);
+        around.sky(new Matter.Frame(level, Vec3.atCenterOf(p), 0, new Matrix4f(), 32, 18, false, 1, distance, 0, 0, null, new float[3])); MatterCalls.mark("sky");
+        engine.picture.shine(0, 1, 0, List.of());
+        Matrix4f rays = new Matrix4f().perspective(1, 16 / 9f, .1f, 1000).lookAlong(0, 0, 1, 0, 1, 0).invert();
+        engine.picture.draw(new MatterPicture.View(ex, ey + 2, ez - 15, rays.get(new float[16]), null, .06f, new float[]{1, 1, 1}, new float[]{.3f, .4f, .5f}, new float[]{.62f, .5f, .37f}, new float[]{1e-4f, 2e-5f, 0, 1 / 1200f},
+                new float[]{.5f, .6f, .7f}, new float[3], STEP, left), new MatterPicture.Behind(distance, 0, 0, 0, null, 0, null), screen);
+        left--;
+    }
+
+    /** The first real event does the rest itself. */
+    static void end() { left = 0; stop(); }
+
+    /** Leaves nothing of the rehearsal on the card or of the world here: at its end, and before an event, which needs the reader of blocks. */
+    static void stop() {
+        if (engine != null) { engine.close(); engine = null; blocks = null; ClientGas.close(); }
+        if (screen != null) { screen.close(); screen = null; }
+        if (distance != 0) { MatterGl.free(distance); distance = 0; }
     }
 
     /** Some sum, so that nothing is left out as unused. */

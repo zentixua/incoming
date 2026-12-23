@@ -178,7 +178,7 @@ public final class Matter {
         if (none || pass.failed() || source.emitters().isEmpty() && source.wave() == null) return e;
         // frames may not be drawn for long: what is over by now is not kept for them; what has a course of its own only its user can tell
         double now = around.now(0); drop(o -> o.burning == null && o.left == null && now - o.born > o.source.end() + PAST);
-        ClientGas.datum(ground); e.live = true; events.add(e);
+        MatterWarm.end(); ClientGas.datum(ground); e.live = true; events.add(e);
         return e;
     }
 
@@ -207,7 +207,7 @@ public final class Matter {
     private void free(String why) {
         boolean kept = engine != null || pass.holds(); long held = MatterGl.held();
         if (engine != null) { engine.close(); engine = null; }
-        blocks = null; idle = true; waited = 0; past = false; ClientGas.close(); pass.release();
+        MatterWarm.stop(); blocks = null; idle = true; waited = 0; past = false; ClientGas.close(); pass.release();
         if (kept) LOG.info("[matter] {}: {} MB freed, {} bytes held", why, held >> 20, MatterGl.held());
     }
 
@@ -221,7 +221,7 @@ public final class Matter {
     public void tick(@Nullable ClientLevel level) {
         if (world != null && world != level) leave(level);
         drop(s -> s.level != level);
-        none = !around.on(); if (!none) { pass.prepare(); MatterWarm.tick(level); }
+        none = !around.on(); if (!none) { pass.prepare(); if (pass.ready() && !EXACT && engine == null && events.isEmpty()) MatterWarm.rehearse(level, around); else MatterWarm.stop(); } else MatterWarm.stop();
         if (none) { drop(s -> true); free("effects quality is off"); }
         long now = System.nanoTime();
         if (any()) cleanSince = now;
@@ -351,6 +351,9 @@ public final class Matter {
 
     private final Start begun = new Start();
 
+    /** What a frame gives to a new cloud's bricks, ns: half of the longest frame a strike may cause. */
+    private static final long SLICE = 4_000_000;
+
     /** Whether this frame is the one for the sky. */
     boolean readsSky() { return begun.sky(); }
 
@@ -395,7 +398,8 @@ public final class Matter {
         engine.law.few = around.settings().few(); engine.law.angle = pass.cost().angle(); steps = steps(steps, pass.cost().last); int most = past ? steps : MOST; float step;
         frame = Math.max(0, now - lastNow); shown = past ? 0 : Math.min(1, shown + (float) frame); lastNow = now;
         long began = System.nanoTime(); boolean slow = !EXACT && !past && pass.cost().last > SLOW;
-        for (int k = 0; ; k++) {
+        step = STEP;
+        if (!engine.starting()) for (int k = 0; ; k++) {
             double t = start + engine.end(); boolean coarse = past && (rough || events.stream().noneMatch(s -> young(s.age(t, now))));
             engine.law.finest = coarse ? 2 : 0;
             step = coarse || events.stream().noneMatch(s -> early(s.age(t, now), s.wave == null || s.source.wave() == null ? 0 : s.source.wave().end())) ? 2 * STEP : STEP;
@@ -438,12 +442,13 @@ public final class Matter {
             }
             long before = EXACT ? System.nanoTime() : 0;
             engine.begin(step, in); if (EXACT || past) engine.work(1);
+            if (engine.starting()) break;       // the next one would finish it in this frame
             if (EXACT) { org.lwjgl.opengl.GL11.glFinish(); LOG.info("[matter] step to {} of {}: {} ms, {} bricks, cells kept {} times coarser", engine.end(), now - start, (System.nanoTime() - before) / 1_000_000, engine.bricksInUse(), engine.tight()); }
         }
         caught = now - start - engine.end() < 3 * STEP;
         MatterCalls.mark(null); blocks.read(); MatterCalls.mark("blocks");
         // the works of a step are shared by the frames until the next one is due; the matter moves on with its velocity meanwhile
-        engine.work((now - start - engine.end() + frame) / step);
+        engine.slice = EXACT || past ? 0 : SLICE; engine.work((now - start - engine.end() + frame) / step); engine.slice = 0;
         engine.picture.since(past ? 0 : (float) Math.clamp(now - start - engine.time(), 0, 2 * step));
         if (!past) drop(s -> !Double.isNaN(s.given) && s.over(s.given));      // the past may begin again
         idle = events.isEmpty() && engine.bricksInUse() == 0;
