@@ -227,16 +227,21 @@ public final class MatterEngine {
     public float tight() { return tight; }
     int byBrick() { return touch.byBrick(); }
 
-    private int levelFor(float x, float y, float z) {
+    private int levelFor(float x, float y, float z) { return levelFor(x, y, z, 1); }
+
+    private int levelFor(float x, float y, float z, float slack) {
         float d = (float) Math.sqrt((x - eyeX) * (x - eyeX) + (y - eyeY) * (y - eyeY) + (z - eyeZ) * (z - eyeZ));
         int l = law.finest;
-        while (l < MatterGrid.LEVELS - 1 && MatterGrid.ACROSS[l + 1] < law.angle * tight * d) l++;
+        while (l < MatterGrid.LEVELS - 1 && MatterGrid.ACROSS[l + 1] < law.angle * tight / slack * d) l++;
         return l;
     }
 
-    private int levelFor(Brick b) {
-        float s = MatterGrid.ACROSS[b.level] * 16, t = MatterGrid.UP[b.level] * 16;
-        return levelFor(clamp(eyeX, b.x * s, b.x * s + s), clamp(eyeY, b.y * t, b.y * t + t), clamp(eyeZ, b.z * s, b.z * s + s));
+    /** A brick that stands is too fine only where a tenth less would be asked too: what is asked wavers with the bricks there are, and it came and went with that. */
+    private int levelFor(Brick b) { return levelFor(b.level, b.x, b.y, b.z, 1.1f); }
+
+    private int levelFor(int level, int x, int y, int z, float slack) {
+        float s = MatterGrid.ACROSS[level] * 16, t = MatterGrid.UP[level] * 16;
+        return levelFor(clamp(eyeX, x * s, x * s + s), clamp(eyeY, y * t, y * t + t), clamp(eyeZ, z * s, z * s + s), slack);
     }
 
     private static float clamp(float v, float lo, float hi) { return Math.max(lo, Math.min(hi, v)); }
@@ -844,9 +849,10 @@ public final class MatterEngine {
             if (want > b.level && !fed) going.add(b);
         }
         // what matter beside is about to enter stays. Dropped, it was made again at the next step from the coarser cells, over and over, and those that
-        // began together did so together: a cloud lost its detail for a step, all at once, every sixth step. Where bricks are short the budget makes the cells coarser
+        // began together did so together: a cloud lost its detail for a step, all at once, every sixth step. Where bricks are short the budget makes the cells coarser,
+        // and a brick finer than is asked for there goes and is not asked for again (below)
         for (Brick b : now) b.claimed = false;
-        for (Brick b : now) for (int k = 0; k < 6; k++) if ((b.sides >> k & 1) != 0) { Brick q = b.near[MatterGrid.FACES[k]]; if (q != null) q.claimed = true; }
+        for (Brick b : now) for (int k = 0; k < 6; k++) if ((b.sides >> k & 1) != 0) { Brick q = b.near[MatterGrid.FACES[k]]; if (q != null && levelFor(q) <= q.level) q.claimed = true; }
         empty.addAll(finer); empty.addAll(even); empty.removeIf(b -> b.claimed); grid.spare(empty);
         for (Brick b : now) {
             if (grid.at[b.slot] != b) continue;       // gave way to one before it
@@ -854,7 +860,9 @@ public final class MatterEngine {
                 for (int k = 0; k < 6; k++) if ((b.sides >> k & 1) != 0) {
                     int e = (k & 1) * 2 - 1, n = k >> 1;
                     int x = b.x + (n == 0 ? e : 0), y = b.y + (n == 1 ? e : 0), z = b.z + (n == 2 ? e : 0);
-                    { Brick q = grid.make(b.level, x, y, z); if (q != null && q.idle > 0) q.idle = 0; }
+                    // no finer than is asked for there: such a brick would go again
+                    int l = b.level; for (; l < MatterGrid.LEVELS - 1 && grid.get(l, x, y, z) == null && levelFor(l, x, y, z, 1) > l; l++) { y = MatterGrid.ratioUp(l) == 2 ? y >> 1 : y; x >>= 1; z >>= 1; }
+                    { Brick q = grid.make(l, x, y, z); if (q != null && q.idle > 0) q.idle = 0; }
                 }
             if (b.leaves(grid.freeSlots() < grid.slots / 5 ? 4 : 20)) gone.add(b);
         }

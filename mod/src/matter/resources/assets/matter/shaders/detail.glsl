@@ -18,7 +18,7 @@ vec4 weights(float tile, float up_, vec4 grow, float cell, float foot, float lea
     float s = dot(w, w); if (s < 4e-4) return vec4(0);
     got += s; return w;
 }
-// own: the brick's cell, which names the tilings; cell: the size the lumps are drawn below, up to twice that (Brick.grain).
+// own: the size of the cells here, which names the tilings; cell: the size the lumps are drawn below, up to twice that (Brick.grain).
 Octaves spread(float own, float cell, float foot, float least, out float got) {
     got = 0.; vec4 grow = vec4(.558644, .417544, .312082, .233257) * .95 * pow(4. * cell, -.42); Octaves o;
     o.a = small(own) ? weights(.25, .558644, grow, cell, foot * 4., least, got) : weights(1024., 18.379174, grow, cell, foot, least, got); o.b = weights(64., 5.735820, grow, cell, foot, least, got); o.c = weights(4., 1.790050, grow, cell, foot, least, got); return o;

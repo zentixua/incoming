@@ -3,7 +3,8 @@
 #include page
 #include node
 // Light that reaches the nodes. LIGHT: depth of matter and blocks toward the sun, openness to the sky, how far the turn
-// to the detail's second phase is (0 to 1, and beyond), light of the sunlit ground. GLOW: light of fires, flashes and lamps. FLOW: velocity,
+// to the detail's second phase is (0 to 1, and beyond), light of the sunlit ground. GLOW: light of fires, flashes and lamps; w: size of the cells here, m, going over from
+// one level's to the next's. FLOW: velocity,
 // and the densest matter around.
 #include rim
 layout(rgba16f, binding = 0) uniform writeonly image3D LIGHT;
@@ -66,17 +67,27 @@ float depth(vec3 p, vec3 d, int L, int PER, int N, float reach) {
 void meet(int bi, vec3 c, float m) {        // the eighths this node speaks for
     for (int i = 0; i < 8; i++) { vec3 o = vec3(oct(i)); if (all(lessThan(c - 2., (o + 1.) * 8.)) && all(greaterThan(c + 2., o * 8.))) atomicMax(seen[bi * 8 + i], floatBitsToUint(m)); }
 }
-// Light at a node of the ring where the level ends: the coarser level's, made before, by its nodes that have any. Both sides of the edge agree.
-bool coarser(int b, vec3 c, out vec4 l, out vec3 g) {
-    l = vec4(0); g = vec3(0); int n = br[b].par; if (n < 0) return false; vec3 p = upf(b, c); if (!locate(n, p) || br[n].org.w != br[b].org.w + 1) return false;
-    vec3 x = clamp((p + 1.) * .5, 0., 8.999), i = floor(x), f = x - i; float sum = 0.;
+// The finer brick a node lies in, -1 where there is none, and its place there.
+int finer(int b, inout vec3 c) {
+    int L = br[b].org.w; if (L == 0) return -1;
+    c *= RAT[L - 1]; ivec3 o = ivec3(floor(c / 16.)); c -= vec3(o) * 16.; return br[b].child[o.x + 2 * o.y + 4 * o.z];
+}
+// Light at node x (in nodes) of brick n, by its nodes that have any, with the densest matter there in place of the phase; false: none has.
+bool mean(int n, vec3 x, out vec4 l, out vec4 g) {
+    l = vec4(0); g = vec4(0); vec3 i = min(floor(x), 8.), f = x - i; float sum = 0.;
     for (int k = 0; k < 8; k++) {
-        vec3 o = vec3(oct(k)), w3 = mix(1. - f, f, o); ivec3 t = nodeTexel(n, ivec3(i + o)); float w = w3.x * w3.y * w3.z; if (texelFetch(FLOWN, t, 0).w <= 1e-6) continue;
-        l += w * texelFetch(LIT, t, 0); g += w * texelFetch(GLOWN, t, 0).rgb; sum += w;
+        vec3 o = vec3(oct(k)), w3 = mix(1. - f, f, o); ivec3 t = nodeTexel(n, ivec3(i + o)); float w = w3.x * w3.y * w3.z, m = texelFetch(FLOWN, t, 0).w; if (w <= 0. || m <= 1e-6) continue;
+        vec4 a = texelFetch(LIT, t, 0); a.z = m; l += w * a; g += w * texelFetch(GLOWN, t, 0); sum += w;
     }
     if (sum < .05) return false;
     l /= sum; g /= sum; return true;
 }
+// Light at a node of the ring where the level ends: the coarser level's, made before, by its nodes that have any. Both sides of the edge agree.
+bool coarser(int b, vec3 c, out vec4 l, out vec4 g) {
+    l = vec4(0); g = vec4(0); int n = br[b].par; if (n < 0) return false; vec3 p = upf(b, c); if (!locate(n, p) || br[n].org.w != br[b].org.w + 1) return false;
+    return mean(n, clamp((p + 1.) * .5, 0., 8.999), l, g);
+}
+uniform bool ALONE;                         // bricks just made: each lights all its nodes, until the frame's own light takes the finer ones'
 // Light of the world's lamps at p. The game says how much is left after the way through the air, a level a block, and where it grows; what
 // the matter on that way takes is the engine's. Bright as the game's own table for a wall there (LightTexture, brightness
 // at its default half), and half of it, as it comes from one side (est.); as little adapted to the dark as the game's walls are. The box moves with the eye by 16 blocks: the light ends inside what it holds
@@ -102,6 +113,13 @@ void main() {
             imageStore(LIGHT, nodeTexel(bi, q), texelFetch(LIT, t, 0)); imageStore(GLOW, nodeTexel(bi, q), texelFetch(GLOWN, t, 0)); imageStore(FLOW, nodeTexel(bi, q), f); return;
         }
     }
+    // where finer bricks hold the place its light is theirs, made after them: each level finds its own a little otherwise, and where one ends the
+    // picture had a straight edge. So both sides go over into each other within a node
+    vec3 there = c; int held = RIM == 1 || ALONE ? -1 : finer(bi, there);
+    if (RIM == 2) {
+        vec4 l, g; if (held < 0 || live[held].near == 0u || !mean(held, (there + 1.) * .5, l, g)) return;
+        l.z = texelFetch(LIT, nodeTexel(bi, q), 0).z; imageStore(LIGHT, nodeTexel(bi, q), l); imageStore(GLOW, nodeTexel(bi, q), g); return;
+    }
     // the cells that touch the node and those a cell farther: a layer one cell thick is matter too
     for (int i = 0; i < 16; i++) { int b = bi; vec3 x = c + (vec3(oct(i & 7)) * 2. - 1.) * (i < 8 ? .5 : 1.5); if (locate(b, x)) { vec4 a = textureLod(S, (vec3(br[b].base.xyz) + 1. + x) / SZ, 0.); m = max(m, a.w); look += a; } }
     READ(16);
@@ -112,8 +130,9 @@ void main() {
     for (int i = 0; i < 7; i++) { READ(1); if (texelFetch(A, tex(bi, ivec3(clamp(floor(c + SIDE[i]), -1., 16.))), 0).w > .3) { p = c + SIDE[i]; break; } }
     p = pos(bi, p);
     float sun = 20., sky = 0., low = 0.; vec3 glow = vec3(0);
-    vec4 over; if (RIM == 1 && m > 1e-6 && coarser(bi, c, over, glow)) { sun = over.x; sky = over.y; low = over.w; }
-    else if (m > 1e-6) {
+    float size = h.x;
+    vec4 over, by; if (RIM == 1 && m > 1e-6 && coarser(bi, c, over, by)) { sun = over.x; sky = over.y; low = over.w; glow = by.rgb; size = by.w; m = max(m, over.z); }
+    else if (m > 1e-6 && (held < 0 || live[held].near == 0u)) {
         sun = depth(p, SUN, L, 5, 5, 1e9);
         // the sky's light is spread wide and changes slowly: three nodes of four keep what they found in the last three steps
         bool keep = TURN >= 0 && (q.x + 2 * q.y + 3 * q.z + TURN & 3) != 0 && texelFetch(FLOWN, nodeTexel(bi, q), 0).w > 1e-6;
@@ -153,7 +172,7 @@ void main() {
     float o = max(1., h.x), high = 1.1 + 2.9 * min(h.x * h.x, 1.); y = (pos(bi, c) + y) * 1.05 / o + LIFE.x * 1.7;
     float turn = .5 + .5 * clamp(high * (1.1 * sin(y.x + 1.3 * sin(y.z * .8)) * sin(y.y * 1.1 + sin(y.x * .7)) + .66 * sin(y.z * 1.2 + 1.1 * sin(y.y * .9))), -1., 1.);
     imageStore(LIGHT, nodeTexel(bi, q), vec4(sun, sky, (LIFE.y - SPREAD * turn) / (1. - SPREAD), low));
-    imageStore(GLOW, nodeTexel(bi, q), vec4(glow, 0));
+    imageStore(GLOW, nodeTexel(bi, q), vec4(glow, size));
     imageStore(FLOW, nodeTexel(bi, q), vec4(velAt(U, bi, c), m)); READ(3);
 #ifdef COUNT
     atomicAdd(cnt[0], 1u); atomicAdd(cnt[1], reads);

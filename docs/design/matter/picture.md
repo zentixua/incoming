@@ -36,6 +36,8 @@ light and transmittance in front of a point (layer quads, probes, glass).
   a brick that gave way to coarser cells changed its pattern, metres wide, within one frame.
 - Lumps are drawn below the cell, so the same smoke has larger ones in larger cells. A brick begins and ends with the lumps of its parent and moves to its own and back
   over four steps (`Brick.grain`); one that a source makes in clear air has its own at once, and one whose slot is needed goes at once.
+- No brick is made finer than is asked for at its place, and one that stands goes only when a tenth less would be asked too (`MatterEngine.levelFor`). Else a
+  neighbour's claim made them again a step after they went, forty at a time. One that is asked for stays while matter beside is about to enter it (`Brick.leaves`).
 - Fire light on matter above a quarter of white is held back (`light.csh` `FIRELIT`) and shaded by the billows' folds: cut at white, a
   cloud at night was one flat orange, brighter than its fire.
 - A cell's own share moves the surface by less than a cell, too little for lumps two to four cells wide: broken matter takes 0.7
@@ -60,8 +62,18 @@ is still black: light goes centimetres into it.
 The sun's depth of every node is found each step. The sky and the ground, which change slowly, are read by a quarter of the nodes in turn
 (`TURN` in `light.csh`; at once where matter is new or the sun moved): 45 % fewer reads, at most 4 levels of 255 off at 0.5 s.
 
-The sky's light fades on its way down by colour, as the matter's albedo has it (diffusion: √((1 − a)(1 − 0.6a))): under dust it is warm, not blue. Dust of albedo 0.7 is the measure (0.42 of the depth), `light.csh`, in the matter's own share: walls shade all alike); paler matter, spray and snow, passes more on and stays white in the shade. What is
-still blue on a dark underside is the air before it: at 330 m at noon 15, 21 and 31 of 255 over 42, 37 and 33.
+The sky's light fades on its way down by colour, as the matter's albedo has it (diffusion: √((1 − a)(1 − 0.6a))): under dust it is warm, not blue. Dust of albedo 0.7 is the
+measure (0.42 of the depth, `light.csh`, in the matter's own share: walls shade all alike); paler matter, spray and snow, passes more on and stays
+white in the shade. The
+air before a dark underside gives light too, 3 % of the horizon's over 300 m, more than the matter there does. All the way to the horizon it is the
+horizon's colour; near, it is daylight scattered once, by what haze and clean air take of each colour: with the game's saturated horizon for it the
+middle of a raid's clouds was blue-black. Deep inside, a share of daylight is always left, dark and warm (`LAST`, presentation); none
+where no sky light reaches the eye, so smoke in a shut room stays dark.
+
+**Where the cells change size** the picture has no edge. Three things go over from one size to the next within a node of the border, on both sides:
+the light (coarse nodes take that of the finer ones in their place, the ring round the finer ones that of the coarser, `light.csh`); how far before
+a dense sample the light is looked for; and which waves the detail has. The last two go by a size of cells kept on the nodes. Each cell size alone
+finds its light a little otherwise, and a border seen along its plane stood as a straight edge in the smoke.
 
 **Colour of the light** (`client/far/Daylight`). The light on open ground is the game's; `Daylight` parts it into the sun's beam and the sky by the
 mod's own air: what clean air takes out of the beam comes back from the sky, half of it down, and four fifths of what haze takes. Overhead

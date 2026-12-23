@@ -304,6 +304,8 @@ final class Sandbox {
         long[] days = new long[0];
         int daySet = -1;
         final List<String> frames = new ArrayList<>();
+        @Nullable
+        Film film;
 
         Capture(String name, double[] times, double wavSeconds, Path out) {
             this.name = name;
@@ -317,7 +319,7 @@ final class Sandbox {
         NeoForge.EVENT_BUS.addListener(this::onScreen);
         // the matter engine takes every step on the CPU: the server waits for the client's ticks, which lockstep() counts by frames
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Pre e) -> {
-            if (!EXACT || !ready) { behind = clientTicks; return; }
+            if (!EXACT && !filming || !ready) { behind = clientTicks; return; }
             // leaving the world, or a client that broke, must not hold the server for ever: no frame takes two minutes
             for (int i = 0; i < 12000 && !leaving && behind >= clientTicks; i++) java.util.concurrent.locks.LockSupport.parkNanos(10_000_000L);
             behind++;
@@ -385,6 +387,19 @@ final class Sandbox {
     /** Client ticks, and the last of them the server has answered, where the matter engine runs exactly. */
     private volatile long clientTicks, behind;
     private volatile boolean leaving;
+    /** A {@code film} runs: the client's clock goes frame by frame ({@link FrameClock}) and the server's with it; this render is one of its frames. */
+    private static volatile boolean filming;
+    private boolean filmFrame;
+    /** Ticks to the next render of the film: set when this one is drawn, so its own time does not count. */
+    private double filmNext;
+    /** The world's game time less {@link #tick} while filming: the server's time packets would move it a tick back and forth. */
+    private long filmTime;
+    /** The window is being brought to the film's exact size: tries so far, −1 — it is not. */
+    private int sizing = -1;
+    /** Camera walk ({@code walk}): speed, m/s, seconds from and until, where it began. */
+    private double walk, walkFrom, walkUntil;
+    @Nullable
+    private Vec3 walkAt;
     private static final java.lang.reflect.Field LAST_MS;
     static {
         try { LAST_MS = net.minecraft.client.DeltaTracker.Timer.class.getDeclaredField("lastMs"); LAST_MS.setAccessible(true); }
@@ -393,7 +408,7 @@ final class Sandbox {
 
     /** A frame with the matter engine's exact steps moves the game by a tick, however long it took to draw. */
     private static void lockstep(Minecraft mc) {
-        if (!ua.zentix.incoming.client.matter.MatterGame.exact()) return;
+        if (filming || !ua.zentix.incoming.client.matter.MatterGame.exact()) return;
         org.lwjgl.opengl.GL11.glFinish();
         try { LAST_MS.setLong(mc.getTimer(), net.minecraft.Util.getMillis() - (long) mc.level.tickRateManager().millisecondsPerTick()); }
         catch (IllegalAccessException e) { throw new IllegalStateException(e); }
@@ -430,6 +445,8 @@ final class Sandbox {
             write(dir.resolve("ready"), String.format(Locale.ROOT, "%.1f", up));
         }
         try {
+            exactSize(mc);
+            if (filming) mc.level.setGameTime(filmTime + tick);
             followWorld();
             rejoinDue();
             laterDue();
@@ -724,6 +741,13 @@ final class Sandbox {
                 turnYaw = Float.NaN;
                 finish("ok");
             }
+            case WALK -> {
+                walk = c.number(0);
+                walkFrom = c.number(1, 0);
+                walkUntil = c.number(2, Double.POSITIVE_INFINITY);
+                walkAt = null;
+                finish("ok");
+            }
             case LATER -> {
                 if (c.args().getFirst().equals("off")) {
                     laters.clear();
@@ -751,7 +775,8 @@ final class Sandbox {
                 traceUntil = traceStart + (long) (c.number(0) * 1e9);
                 finish("ok");
             }
-            case SHOTS -> {
+            case SHOTS, FILM -> {
+                boolean film = c.verb() == SandboxCommand.Verb.FILM;
                 Path out = dir.resolve("out").resolve(c.args().getFirst());
                 try {
                     if (Files.isDirectory(out)) {
@@ -762,6 +787,14 @@ final class Sandbox {
                     Files.createDirectories(out);
                 } catch (IOException ex) {
                     finish("error " + ex);
+                    return;
+                }
+                if (film) {
+                    armed = new Capture(c.args().getFirst(), c.filmed(), 0, out);
+                    armed.film = new Film(out.resolve("clip.mp4"), c.number(1));
+                    pace(20);
+                    quiet(false);
+                    sizing = 0;
                     return;
                 }
                 armed = new Capture(c.args().getFirst(), c.times(), c.number(2, 0), out);
@@ -812,12 +845,14 @@ final class Sandbox {
      * Clear all effects: at the client — as on leaving the world, at the server — projectiles and fire at the point.
      */
     private void clear() {
+        filmOver();
         Minecraft.getInstance().setScreen(null);
         // effects that clear first (nuke … near, camera moves) keep an armed frame take slowed
         pace(paced() ? SOFT_START_RATE : 20);
         raid.clear();
         ArrivalScene.reset();
         turnYaw = Float.NaN;
+        walkAt = null;
         IncomingClient.resetSession();
         server("incoming clear");
         server("kill @e[type=!minecraft:player]");
@@ -1202,6 +1237,11 @@ final class Sandbox {
         Incoming.LOG.info("SANDBOX effect {} at {} tick {} (now {}) audio {}", pendingCmd, xyz(site), at, tick, audioBytes());
         capture = armed;
         armed = null;
+        if (capture != null && capture.film != null) {
+            sameSky();
+            filmTime = gameOffset;
+            filming = true;
+        }
         if (capture != null) {
             // the first frame is already in the past (the detonation is closer than the frames before the front) —
             // sound from this tick, frames — now (their
@@ -1274,6 +1314,12 @@ final class Sandbox {
         if (cap != null && effectTick >= 0 && cap.next >= cap.times.length && tick >= cap.audioTick + Math.round(cap.wavSeconds * 20) + 10) {
             capture = null;
             write(cap.out.resolve("capture.json"), json(cap));
+            if (cap.film != null) {
+                filming = false;
+                String error = cap.film.close();
+                finish(error == null ? "ok " + cap.out : "error " + error);
+                return;
+            }
             // the take's last blast at the ear: what its WAV is measured against
             String sound = ua.zentix.incoming.client.sound.BlastSounds.describe();
             if (!sound.isEmpty()) Incoming.LOG.info("SANDBOX sound {}", sound);
@@ -1430,11 +1476,13 @@ final class Sandbox {
             begin();
             return;
         }
-        if ((c.masonry() || c.town() || c.block() || c.sealed() || c.on() != null || c.pit() > 0) && paved < 0) {
+        if ((c.masonry() || c.town() || c.street() || c.substation() || c.block() || c.sealed() || c.on() != null || c.pit() > 0) && paved < 0) {
             // city: paving around, not lawn; a sealed room: its walls and roof; the client must get them before the
             // blast packet (dust ground and sound paths — at the client)
             paved = tick;
-            if (c.sealed()) {
+            if (c.substation()) {
+                server("setblock %d %d %d incoming:substation".formatted(s.getX() + 2, GROUND + 1, s.getZ()));
+            } else if (c.sealed()) {
                 BlockPos o = BlockPos.containing(site.x, GROUND + 1, site.z);
                 onServer(false, server -> buildSealed(server, o));
             } else if (c.pit() > 0) {
@@ -1448,7 +1496,7 @@ final class Sandbox {
             }
             return;
         }
-        if ((c.masonry() || c.town() || c.block() || c.sealed() || c.on() != null || c.pit() > 0) && tick - paved < 20) return;
+        if ((c.masonry() || c.town() || c.street() || c.substation() || c.block() || c.sealed() || c.on() != null || c.pit() > 0) && tick - paved < 20) return;
         paved = -1;
         pending = Pending.SERVER;
         knownNukes.clear();
@@ -1483,6 +1531,10 @@ final class Sandbox {
                 // does not break through it), top — 8 above the ground
                 if (c.houses() || c.roof() || c.masonry()) buildHouses(server, BlockPos.containing(site));
                 if (c.town()) buildTown(server, BlockPos.containing(site));
+                if (c.street()) {
+                    buildTown(server, BlockPos.containing(site));
+                    lamps(server, BlockPos.containing(site));
+                }
                 if (c.town() || c.field()) markers(server, BlockPos.containing(site));
                 if (c.rounds() > 1) {
                     // a salvo: the rounds at once at the side streets' crossings, none in the marker street (x −3…2)
@@ -1656,6 +1708,18 @@ final class Sandbox {
      */
     private static final double[][] SALVO_AT = {{-16, 0}, {16, 0}, {-16, 16}, {16, 16}, {-16, -16}, {16, -16}, {-32, 0}, {32, 0},
             {-16, 32}, {16, 32}, {-16, -32}, {16, -32}};
+
+    /** Lamp posts on the kerbs of the two streets through {@code o}, 16 m apart, none within 16 m of it. */
+    private static void lamps(MinecraftServer server, BlockPos o) {
+        int y = GROUND + 1;
+        for (int d = -44; d <= 44; d += 16) {
+            if (Math.abs(d) < 16) continue;
+            for (int[] at : new int[][] {{-3, d}, {2, d}, {d, -3}, {d, 2}}) {
+                run(server, "fill %d %d %d %d %d %d minecraft:chain".formatted(o.getX() + at[0], y, o.getZ() + at[1], o.getX() + at[0], y + 3, o.getZ() + at[1]));
+                run(server, "setblock %d %d %d minecraft:lantern".formatted(o.getX() + at[0], y + 4, o.getZ() + at[1]));
+            }
+        }
+    }
 
     /** Contrast markers of {@code real … town|field}. */
     private static void markers(MinecraftServer server, BlockPos o) {
@@ -1841,6 +1905,19 @@ final class Sandbox {
      */
     private void onFrameStart(RenderFrameEvent.Pre e) {
         Minecraft mc = Minecraft.getInstance();
+        if (filming && mc.level != null) mc.level.setGameTime(filmTime + tick);
+        filmFrame = filming && filmDue();
+        if (walk != 0 && effectTick >= 0 && mc.player != null) {
+            if (walkAt == null) walkAt = mc.player.position();
+            double t = (tick - effectTick + e.getPartialTick().getGameTimeDeltaPartialTick(true)) / 20.0;
+            double yaw = Math.toRadians(mc.player.getYRot()), way = walk * Math.max(0, Math.min(t, walkUntil) - walkFrom);
+            Vec3 to = walkAt.add(-Math.sin(yaw) * way, 0, Math.cos(yaw) * way);
+            mc.player.setDeltaMovement(Vec3.ZERO);
+            mc.player.setPos(to);
+            mc.player.xo = mc.player.xOld = to.x;
+            mc.player.yo = mc.player.yOld = to.y;
+            mc.player.zo = mc.player.zOld = to.z;
+        }
         if (turn != 0 && effectTick >= 0 && mc.player != null) {
             if (Float.isNaN(turnYaw)) turnYaw = mc.player.getYRot();
             double t = (tick - effectTick + e.getPartialTick().getGameTimeDeltaPartialTick(true)) / 20.0;
@@ -1861,6 +1938,15 @@ final class Sandbox {
     }
 
     private void onFrame(RenderFrameEvent.Post e) {
+        drawn(e);
+        if (!filming) return;
+        org.lwjgl.opengl.GL11.glFinish();
+        // the fraction is set anew at each frame: here it only has to give whole ticks, whatever up to a tick is lost between two frames
+        ua.zentix.incoming.scenario.trailer.FrameClock.setPartial(.02f);
+        ua.zentix.incoming.scenario.trailer.FrameClock.advanceNext(filmNext);
+    }
+
+    private void drawn(RenderFrameEvent.Post e) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || !ready) return;
         lockstep(mc);
@@ -1881,6 +1967,17 @@ final class Sandbox {
         }
         Capture cap = capture;
         if (cap == null || effectTick < 0 || cap.next >= cap.times.length) return;
+        if (cap.film != null) {
+            if (!filmFrame) return;
+            try (NativeImage image = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
+                cap.film.add(image);
+            } catch (IOException ex) {
+                Incoming.LOG.error("SANDBOX film {} frame {}", cap.name, cap.next, ex);
+            }
+            cap.frames.add(String.format(Locale.ROOT, "{\"t\": %.3f, \"age\": %.3f, \"lost\": %d}", cap.times[cap.next], (tick - effectTick + partial) / 20.0, lost));
+            cap.next++;
+            return;
+        }
         double t = cap.times[cap.next];
         if (cap.next < cap.days.length && cap.days[cap.next] >= 0 && cap.daySet != cap.next) {
             // this frame's time of day, set right after the previous frame: client at once, server so its periodic packet agrees
@@ -1944,7 +2041,7 @@ final class Sandbox {
 
     /** Frames are due (armed or capturing), whatever the current rate: a fast stretch may have raised it to 20. */
     private boolean paced() {
-        return (armed != null && armed.times.length > 0) || (capture != null && capture.next < capture.times.length);
+        return armed != null && armed.film == null && armed.times.length > 0 || capture != null && capture.film == null && capture.next < capture.times.length;
     }
 
     /**
@@ -1968,6 +2065,107 @@ final class Sandbox {
         // the manager itself, not /tick rate: the command's feedback would print into the frames' chat
         Incoming.LOG.info("SANDBOX tick rate {}", String.format(Locale.ROOT, "%.1f", r));
         onServer(false, srv -> srv.tickRateManager().setTickRate((float) r));
+    }
+
+    /** Whether this render is the film's next frame; sets the clock to its exact moment, or to a tick on if that is not reached yet. */
+    private boolean filmDue() {
+        Capture cap = capture;
+        if (cap == null || effectTick < 0 || cap.next >= cap.times.length) return false;
+        // a fast card outruns the server's 20 ticks/s: wait for it
+        for (int i = 0; i < 5000 && !leaving && clientTicks - behind > 1; i++) java.util.concurrent.locks.LockSupport.parkNanos(1_000_000L);
+        double partial = effectTick + cap.times[cap.next] * 20 - tick;
+        if (partial > 1.0001) {
+            filmNext = 1;
+            return false;
+        }
+        ua.zentix.incoming.scenario.trailer.FrameClock.setPartial((float) Math.max(0, Math.min(1, partial)));
+        // ticks to the next frame's: it lies in (tick, tick + 1]
+        filmNext = cap.next + 1 < cap.times.length ? Math.clamp((long) Math.ceil(effectTick + cap.times[cap.next + 1] * 20 - 1e-6) - tick - 1, 0, 1) : 1;
+        return true;
+    }
+
+    /** A film that was cut short: the client's own clock again, ffmpeg ended. */
+    private void filmOver() {
+        filming = false;
+        if (capture != null && capture.film != null) capture.film.close();
+    }
+
+    /** The film's frame is exactly the size asked for, and the ground in it is there: a compositor shrinks a window with a title bar under its screen. */
+    private void exactSize(Minecraft mc) {
+        if (sizing < 0) return;
+        String[] want = System.getProperty("incoming.frame", "").split("x");
+        int w = Integer.parseInt(want[0]), h = Integer.parseInt(want[1]);
+        var target = mc.getMainRenderTarget();
+        if (target.width == w && target.height == h) {
+            // no ground may come into the picture while it is filmed; a minute and more at 32 chunks
+            if (++sizing < 6000 && !aroundLoaded(mc)) return;
+            sizing = -1;
+            finish("ok armed " + w + "x" + h);
+            return;
+        }
+        long window = mc.getWindow().getWindow();
+        if (sizing == 0) org.lwjgl.glfw.GLFW.glfwSetWindowAttrib(window, org.lwjgl.glfw.GLFW.GLFW_DECORATED, org.lwjgl.glfw.GLFW.GLFW_FALSE);
+        if (sizing % 20 == 0) org.lwjgl.glfw.GLFW.glfwSetWindowSize(window, w, h);
+        if (++sizing > 200) {
+            sizing = -1;
+            armed = null;
+            finish("error the frame is " + target.width + "x" + target.height + ", not " + w + "x" + h + ": is the screen smaller?");
+        }
+    }
+
+    /** Vanilla's sky clouds drift with the world renderer's own tick count: every film begins them at the same place. */
+    private static void sameSky() {
+        try {
+            var f = net.minecraft.client.renderer.LevelRenderer.class.getDeclaredField("ticks");
+            f.setAccessible(true);
+            f.setInt(Minecraft.getInstance().levelRenderer, 0);
+        } catch (ReflectiveOperationException ex) {
+            Incoming.LOG.warn("SANDBOX film: sky clouds where they are", ex);
+        }
+    }
+
+    /** Frames to ffmpeg as they are taken: a minute at 1920 × 1080 would be 5 GB of PNG. */
+    private static final class Film {
+        final double fps;
+        private final Path to;
+        @Nullable
+        private Process ffmpeg;
+        private boolean closed;
+
+        Film(Path to, double fps) {
+            this.to = to;
+            this.fps = fps;
+        }
+
+        void add(NativeImage image) throws IOException {
+            if (closed) return;
+            if (ffmpeg == null) {
+                ffmpeg = new ProcessBuilder("ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", image.getWidth() + "x" + image.getHeight(),
+                        "-r", String.format(Locale.ROOT, "%.4f", fps), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "14", "-pix_fmt", "yuv420p", to.toString())
+                        .redirectErrorStream(true).redirectOutput(to.resolveSibling("ffmpeg.log").toFile()).start();
+            }
+            int[] pixels = image.getPixelsRGBA();
+            var bytes = java.nio.ByteBuffer.allocate(pixels.length * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+            bytes.asIntBuffer().put(pixels);
+            ffmpeg.getOutputStream().write(bytes.array());
+        }
+
+        /** Ends the file; what went wrong, or null. */
+        @Nullable
+        String close() {
+            if (closed) return null;
+            closed = true;
+            if (ffmpeg == null) return "no frames";
+            try {
+                ffmpeg.getOutputStream().close();
+                return ffmpeg.waitFor() == 0 ? null : "ffmpeg: " + to.resolveSibling("ffmpeg.log");
+            } catch (IOException ex) {
+                return "ffmpeg: " + ex;
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                return "interrupted";
+            }
+        }
     }
 
     /** Model numbers over the frame: last blast, distant blasts and their sound, sound at the ear, fires, camera. */
