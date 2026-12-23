@@ -37,7 +37,8 @@ public final class DestructionMod {
             falls = new Falls();
         });
         bus.addListener(EventPriority.HIGH, (ServerTickEvent.Post e) -> falls().tick(e.getServer()));
-        bus.addListener((ServerStoppingEvent e) -> falls().finish(null));
+        // last: a mod or a blast that ends now may still take blocks
+        bus.addListener(EventPriority.LOWEST, (ServerStoppingEvent e) -> falls().finish(null));
         bus.addListener((ServerStoppedEvent e) -> falls = null);
         bus.addListener((TagsUpdatedEvent e) -> Materials.forget());
         bus.addListener((DataMapsUpdatedEvent e) -> Materials.forget());

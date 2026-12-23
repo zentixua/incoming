@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import ua.zentix.base.api.Sea;
 import ua.zentix.incoming.client.fx.layer.FxLayer;
 import ua.zentix.incoming.client.fx.layer.HeatPass;
 import ua.zentix.incoming.client.fx.layer.FxLights;
@@ -112,7 +113,7 @@ public final class FarRenderer {
         basis[2].set(camera.getUpVector());
         return new FarView(eye, basis[0], basis[1], basis[2], partial,
                 FarView.depthFar(), pixel, edge, ambient, exposure, FarView.sky(mc.gameRenderer.lightTexture(), level, partial, new org.joml.Vector3f()), range, ua.zentix.incoming.client.fx.layer.FxViews.world(mc.options.getEffectiveRenderDistance() * 16.0),
-                level.effects().getCloudHeight(), level.getRainLevel(partial), Sight.Air.at(eye.y - ua.zentix.incoming.util.Terrain.sea(level), range),
+                level.effects().getCloudHeight(), level.getRainLevel(partial), Sight.Air.at(eye.y - Sea.of(level), range),
                 ua.zentix.incoming.client.fx.layer.FxLayer.daySun(level, partial));
     }
 

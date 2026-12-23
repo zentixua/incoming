@@ -9,9 +9,11 @@ import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -32,11 +34,13 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.registries.datamaps.DataMapsUpdatedEvent;
 import org.jetbrains.annotations.Nullable;
@@ -93,6 +97,11 @@ public final class Blasts {
         Explosion x() {
             return author.x;
         }
+
+        /** The game's own explosions dig for show; who asks for a charge by kilograms gets the crater of the law. */
+        double crater() {
+            return order == null ? Blast.CRATER : 1;
+        }
     }
 
     record Order(Detonation what, Consumer<Detonation.Answer> then) {}
@@ -135,12 +144,17 @@ public final class Blasts {
     public int runs;
     public long spent, longest, law;
 
+    /** Longest wait for the laws when the server stops, ns. */
+    private static final long LAST = 20_000_000_000L;
+
     private Blasts() {}
 
     /** Once, at setup. */
     public void register(IEventBus bus) {
         bus.addListener(this::tick);
         WorkBudget.lane(Base.id("blast"), ORDER, SHARE, new Turn());
+        // after the mods, which may ask for their last charges, before destruction
+        bus.addListener(EventPriority.LOW, (ServerStoppingEvent e) -> finish());
         bus.addListener((LevelEvent.Unload e) -> {
             if (!(e.getLevel() instanceof ServerLevel level)) return;
             queues.remove(level);
@@ -224,6 +238,31 @@ public final class Blasts {
         if (g != null) g.last.join();
     }
 
+    /** Everything asked for and under way ends now, but its fire: a stopping server must not save half a blast. Destruction ends its falls after this. */
+    public void finish() {
+        long until = System.nanoTime() + LAST;
+        for (boolean more = true; more; ) {
+            more = false;
+            for (ServerLevel level : Set.copyOf(going.keySet())) {
+                Going g = going.get(level);
+                if (!g.asked.isEmpty()) salvo(level, g);
+                for (int i = g.beside.size() - 1; i >= 0; i--) if (g.beside.get(i).getAsBoolean()) g.beside.remove(i);
+                if (!g.beside.isEmpty()) LockSupport.parkNanos(500_000);
+            }
+            for (ArrayDeque<Runnable> queue : List.copyOf(queues.values())) while (!queue.isEmpty()) queue.poll().run();
+            for (Going g : going.values()) {
+                for (Front f : g.fronts) f.finish();
+                g.fronts.clear();
+                more |= !g.beside.isEmpty() || !g.asked.isEmpty();
+            }
+            for (ArrayDeque<Runnable> queue : queues.values()) more |= !queue.isEmpty();
+            if (more && System.nanoTime() > until) {
+                BlastMod.LOG.error("Blasts have not ended within {} s of the stop: the rest is dropped", LAST / 1_000_000_000);
+                return;
+            }
+        }
+    }
+
     private World world(ServerLevel level, Going g, BlockPos middle) {
         Map<BlockState, Stuff> answers = known;
         return new World(level, s -> answers.computeIfAbsent(s, Matter::of), g.until, middle.getX(), middle.getY(), middle.getZ());
@@ -254,7 +293,7 @@ public final class Blasts {
             return;
         }
         long t0 = System.nanoTime();
-        blast.run(world::stuff, at.x, at.y, at.z, w.kg, 0, grounded(world::stuff, at) ? -1 : 0, 0, Blast.CRATER);
+        blast.run(world::stuff, at.x, at.y, at.z, w.kg, 0, grounded(world::stuff, at) ? -1 : 0, 0, w.crater());
         law += System.nanoTime() - t0;
         done(level, w, at, w.kg, seen(world, world::stuff, at, w.kg), world, blast, g);
     }
@@ -359,8 +398,8 @@ public final class Blasts {
                     Cells cells = cells(pierced);
                     Direction into = d.into();
                     Blast big = new Blast();
-                    if (into == null) big.run(cells, at.x, at.y, at.z, w.kg, 0, grounded(cells, at) ? -1 : 0, 0, Blast.CRATER);
-                    else big.run(cells, at.x, at.y, at.z, w.kg, into.getStepX(), into.getStepY(), into.getStepZ(), d.deep(), Blast.CRATER);
+                    if (into == null) big.run(cells, at.x, at.y, at.z, w.kg, 0, grounded(cells, at) ? -1 : 0, 0, w.crater());
+                    else big.run(cells, at.x, at.y, at.z, w.kg, into.getStepX(), into.getStepY(), into.getStepZ(), d.deep(), w.crater());
                     if (!holes.isEmpty()) {
                         for (long l : holes) big.pierced(BlockPos.getX(l), BlockPos.getY(l), BlockPos.getZ(l), way.x * PIERCED, way.y * PIERCED, way.z * PIERCED);
                         big.sort();
@@ -450,7 +489,7 @@ public final class Blasts {
         CompletableFuture<Blast> laws = WorkBudget.background(() -> {
             Cells cells = cells(left);
             Blast big = new Blast();
-            big.run(cells, at.x, at.y, at.z, kg, 0, grounded(cells, at) ? -1 : 0, 0, Blast.CRATER);
+            big.run(cells, at.x, at.y, at.z, kg, 0, grounded(cells, at) ? -1 : 0, 0, w.crater());
             return big;
         });
         g.last = laws;

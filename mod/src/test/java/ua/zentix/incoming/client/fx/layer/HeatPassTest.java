@@ -5,7 +5,7 @@ import ua.zentix.incoming.client.ClientWeaponSpec;
 import ua.zentix.incoming.client.fx.plume.Flame;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.strike.WeaponType;
-import ua.zentix.incoming.util.Air;
+import ua.zentix.base.api.Air;
 
 import java.util.Random;
 

@@ -38,10 +38,10 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.claim.Writes;
 import ua.zentix.incoming.IncomingConfig;
-import ua.zentix.incoming.compat.SubLevels;
 import ua.zentix.incoming.grid.Blackouts;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.model.BlastModel;
@@ -708,9 +708,9 @@ public final class Warheads {
                 this.seed = seed;
                 this.axis = heading != null && heading.lengthSqr() > 1e-8 ? heading.normalize() : axis(direct);
                 // Charge on craft: no crater/fuel ball, hull rather than ground. Projectile supplies craft impact point
-                // already in world (StrikeProjectile: SubLevels.toWorld); also check craft whose bounds contain point.
-                inPlots = SubLevels.inPlotGrid(level, new net.minecraft.world.level.ChunkPos(BlockPos.containing(pos)));
-                onCraft = inPlots || !SubLevels.near(level, pos, 1).isEmpty();
+                // already in world (StrikeProjectile: Craft.toWorld); also check craft whose bounds contain point.
+                inPlots = Craft.inPlotGrid(level, new net.minecraft.world.level.ChunkPos(BlockPos.containing(pos)));
+                onCraft = inPlots || !Craft.near(level, pos, 1).isEmpty();
                 // Struck material and whether slab over void: same breach that will remove slab (client target visual).
                 Optional<S2C.Blast.Support> support = onCraft || !(spec.charge() > 0) ? Optional.empty() : support(level, pos, spec.charge(), axis, direct);
                 // the strike's show: the cloud's apex now, extended by the crater fuel's burn-out once it lights (fuelFire)

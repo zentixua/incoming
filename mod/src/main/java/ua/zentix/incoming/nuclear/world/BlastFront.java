@@ -1,5 +1,6 @@
 package ua.zentix.incoming.nuclear.world;
 
+import ua.zentix.base.api.Craft;
 import ua.zentix.base.api.WorkClock;
 import dev.ryanhcode.sable.companion.SubLevelAccess;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
@@ -23,7 +24,6 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.IncomingConfig;
-import ua.zentix.incoming.compat.SubLevels;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.progress.Progress;
 import ua.zentix.incoming.registry.ModAttachments;
@@ -322,7 +322,7 @@ final class BlastFront {
     /** Queue craft whose nearest epicenter point is inside this tick's front ring and under at least 3 psi. */
     private void sweepAircraft(ServerLevel level, Detonation d, double from, double to) {
         if (to <= from) return;
-        for (SubLevelAccess sub : SubLevels.near(level, d.burst(), to)) {
+        for (SubLevelAccess sub : Craft.near(level, d.burst(), to)) {
             AABB box = sub.boundingBox().toMojang();
             Vec3 nearest = new Vec3(Mth.clamp(d.burst().x, box.minX, box.maxX), Mth.clamp(d.burst().y, box.minY, box.maxY),
                     Mth.clamp(d.burst().z, box.minZ, box.maxZ));
@@ -365,7 +365,7 @@ final class BlastFront {
 
         @Override
         public boolean shouldBlockExplode(Explosion explosion, BlockGetter reader, BlockPos pos, BlockState state, float power) {
-            return !state.isAir() && SubLevels.isInPlot(level, pos.getCenter());
+            return !state.isAir() && Craft.isInPlot(level, pos.getCenter());
         }
 
         @Override

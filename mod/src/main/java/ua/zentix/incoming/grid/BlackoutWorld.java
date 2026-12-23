@@ -27,9 +27,9 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.compat.DhUpdates;
-import ua.zentix.incoming.compat.SubLevels;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.world.FarLods;
 import ua.zentix.incoming.nuclear.world.NuclearTickets;
@@ -470,7 +470,7 @@ public final class BlackoutWorld {
 
     /** Whether a block has power: a Sable craft plot always does (its own supply), elsewhere it depends on the district. */
     public static boolean powered(ServerLevel level, BlockPos pos) {
-        return SubLevels.isInPlot(level, Vec3.atCenterOf(pos)) || !PowerGrid.get(level).dark(pos.getX() >> 4, pos.getZ() >> 4, Blackouts.now(level));
+        return Craft.isInPlot(level, Vec3.atCenterOf(pos)) || !PowerGrid.get(level).dark(pos.getX() >> 4, pos.getZ() >> 4, Blackouts.now(level));
     }
 
     /** Counterparts unrelated to blackout: {@link #LAMPS_PER_UNIT} per work unit. */
@@ -482,7 +482,7 @@ public final class BlackoutWorld {
             try {
                 for (int n = 0; n < LAMPS_PER_UNIT && !relight.isEmpty(); n++) {
                     BlockPos pos = BlockPos.of(relight.removeFirstLong());
-                    boolean plot = SubLevels.isInPlot(level, Vec3.atCenterOf(pos));
+                    boolean plot = Craft.isInPlot(level, Vec3.atCenterOf(pos));
                     // chunk ready (otherwise getBlockState loads it immediately); in the world, neighbors too (Sable reads neighbors),
                     // in a plot the craft itself holds neighboring chunks
                     if (!Terrain.ready(level, pos) || !plot && !NuclearTickets.aroundLoaded(level, pos)) {
@@ -514,7 +514,7 @@ public final class BlackoutWorld {
     private static boolean relightReady(ServerLevel level, long c) {
         ChunkPos p = new ChunkPos(c);
         return level.getChunkSource().getChunkNow(p.x, p.z) != null
-                && (SubLevels.containing(level, p) != null || NuclearTickets.neighbourhoodLoaded(level, p));
+                && (Craft.containing(level, p) != null || NuclearTickets.neighbourhoodLoaded(level, p));
     }
 
     /** Return the chunk's waiting counterparts to relighting. */
@@ -535,12 +535,12 @@ public final class BlackoutWorld {
             var box = sub.boundingBox();
             double dx = box.maxX() - box.minX(), dy = box.maxY() - box.minY(), dz = box.maxZ() - box.minZ();
             // bounds are in world space: a craft scaled down in the world is that many times larger in its plot
-            double r = (Math.sqrt(dx * dx + dy * dy + dz * dz) / 2 + 2) / SubLevels.minScale(sub);
-            Vec3 c = SubLevels.toPlot(sub, SubLevels.center(sub));
+            double r = (Math.sqrt(dx * dx + dy * dy + dz * dz) / 2 + 2) / Craft.minScale(sub);
+            Vec3 c = Craft.toPlot(sub, Craft.center(sub));
             for (int cx = Mth.floor(c.x - r) >> 4; cx <= Mth.floor(c.x + r) >> 4; cx++) {
                 for (int cz = Mth.floor(c.z - r) >> 4; cz <= Mth.floor(c.z + r) >> 4; cz++) {
                     // do not touch (or load) a chunk in another plot or outside a plot
-                    if (SubLevels.containing(level, new ChunkPos(cx, cz)) != sub) continue;
+                    if (Craft.containing(level, new ChunkPos(cx, cz)) != sub) continue;
                     if (!(level.getChunk(cx, cz, ChunkStatus.FULL, false) instanceof LevelChunk chunk) || !ChunkLights.anyUnlit(chunk.getSections())) continue;
                     int x0 = cx << 4, z0 = cz << 4;
                     LevelChunkSection[] sections = chunk.getSections();
@@ -939,7 +939,7 @@ public final class BlackoutWorld {
         if (dark && needed) chunk.setData(ModAttachments.GRID_DARK, true);
         // Sable craft plot — through the world: craft physics reads its blocks (the craft itself holds neighboring plot chunks;
         // no neighbors outside the plot — the world's edge is no criterion here); a plot below full loading waits with its pass position
-        boolean world = needed && SubLevels.containing(level, pos) != null;
+        boolean world = needed && Craft.containing(level, pos) != null;
         if (world && level.getChunkSource().getChunkNow(pos.x, pos.z) == null) {
             queued.remove(c);
             plotsWaiting.add(c);

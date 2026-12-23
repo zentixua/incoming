@@ -67,7 +67,7 @@ column), separate from the time question. Change 1 in §9 fixes it; no time prin
 
 - **Real time** is the game's running time: game ticks on the server, unpaused client ticks on the client. Lag,
   `/tick rate` and `/tick freeze` slow or stop it with the rest of the world; single-player pause stops it.
-- **The world's day** is `J/util/WorldClock` (1000 clock ticks = one hour of the day, never slower than real, never
+- **The world's day** is `base/api/WorldClock` (1000 clock ticks = one hour of the day, never slower than real, never
   backward; sleep and `/time add` jump it forward). Its rate k relative to real time: vanilla 72 (an hour in 50 s), a
   2-hour day 12 (an hour in 5 min), a 24-hour day 1, a stopped day 1 (the real-time floor).
 - **The detonation clock** `J/nuclear/NukeClock` is the one place that combines them: real for the 20-minute show
@@ -182,7 +182,7 @@ rate k (vanilla 72, a 2-hour day 12, a 24-hour day 1).
 ## 6. Stories, run through every principle
 
 Twelve stories, vanilla day unless stated; 15 kt surface burst; the mod's wind is 5–15 m/s at 1 km, about half that at
-10 m in neutral air (`J/util/Wind`). Each cell names what the player meets first that he would object to; "ok" means nothing. The chosen principle's stories
+10 m in neutral air (`base/api/Wind`). Each cell names what the player meets first that he would object to; "ok" means nothing. The chosen principle's stories
 are told minute by minute in §8.4.
 
 | Story | P1 | P2 | P3 | P4 | P5 | P6 | P7 | P8 | P9 | P10 | P11 | P12 |
@@ -375,7 +375,7 @@ take it: it is the one decision left to Artem (§11).
    - After a show, S joins the world's rate by a new rate blend: dS/dt = 1 + (k − 1)·u, with u a smoothstep of r / 60 s
      (presentation), r the real seconds since the show's end and k the world's rate without jumps. It never overshoots
      k and never catches up the show. Today's join catches up instead and peaks at 120.8× real under a vanilla day.
-6. **The world's rate k** is the day's measured advance per real time, never below 1 (`util/WorldClock`).
+6. **The world's rate k** is the day's measured advance per real time, never below 1 (`base/api/WorldClock`).
    - When the day stops advancing (the `doDaylightCycle` gamerule, or a mod that holds the time), k keeps the last
      running rate, vanilla 72 if it never ran. Stopping the sun stops the light, not the world.
    - A mod that turns the vanilla cycle off but advances the time itself is measured as running.
@@ -506,7 +506,7 @@ AGENTS.md "Time" would read (replacing the current paragraph):
 > puts into the air (clouds, dust, mushroom, trails, smoke, rain and fallout in flight) lives its whole law in real
 > time and leaves by its own motion; no term of it is ever compressed. What stays in place (fires, contamination,
 > outages, injuries) runs real during the strike's show (20 min for a detonation; a conventional strike until its
-> cloud's apex and its fuel's burn-out), then at the world's rate (`util/WorldClock`: never slower than real, never
+> cloud's apex and its fuel's burn-out), then at the world's rate (`base/api/WorldClock`: never slower than real, never
 > backward; vanilla 72×, day-length mods 1×; a stopped day keeps its last rate), joined by a rate blend. Handoffs
 > carry the state: smoke at its fire's strength, rain and fallout with their carrier. A jump (sleep, `/time add`, a
 > night-skipping `/time set`) with no awake player in the dimension counts once on both and ends a show; with someone
@@ -532,7 +532,7 @@ replays, dimensions). Most player-visible first; the "Fix" column names the §9 
 | 1 | Any nuke, every pack | The dust blanket is drawn see-through from outside a minute after the front (§1.1) | 1 | every game |
 | 2 | Vanilla day, after a nuke | The dust hangs about an hour over the area; a night's sleep does not clear it | its law stays (§8.2); a night everyone sleeps through clears it (3) | every vanilla game |
 | 3 | `doFireTick false` | Ruin, flash, fuel-ball and debris fires (up to 20 000 per detonation) would never go out. Strikes read the gamerule where fire would be placed (`StrikeRules.fireBurnsOut`), nuclear writes follow the detonation's `Detonation.blockFire`: none is lit, and the crater fuel fire removes its own blocks | 9 | common on servers |
-| 4 | `/time set day` at night (the usual op skip) | `dayTime` moves backward and the world clock counts that tick as real (`util/WorldClock.java:106-125`, `ClientClock.java:30`): no night passes for the aftermath | 2 (rule 7: counted as a jump; with the op awake it moves doses, injuries and repairs) | common with ops |
+| 4 | `/time set day` at night (the usual op skip) | `dayTime` moves backward and the world clock counts that tick as real (`base/api/WorldClock.java:106-125`, `ClientClock.java:30`): no night passes for the aftermath | 2 (rule 7: counted as a jump; with the op awake it moves doses, injuries and repairs) | common with ops |
 | 5 | Vanilla day, during the nuke's show | Hearing, burns, sickness and power recover 72× fast while the show runs in real time (§3.1, 1) | 5 | every vanilla game |
 | 6 | Stopped sun (always-noon servers, creative) | Real time: a nuke's firestorm burns 12 real hours, fallout lasts 7 real days | 2 (rule 6) | common |
 | 7 | Dedicated server, player offline | Sickness advances offline (login at the fatal stage); burns are frozen offline; hearing is cured by relogging | 6 | common |
@@ -546,8 +546,8 @@ replays, dimensions). Most player-visible first; the "Fix" column names the §9 
 | 15 | `/tick freeze` | The world clock keeps counting real time on frozen ticks (`WorldClock.java:112-125`) | 2 (rule 9) | rare |
 | 16 | Day mods stepping more than one tick at a time | A step of +N every M ticks counts N plus the real floor already credited: a 24-hour day as +10 every 720 ticks runs 2× (`WorldClock.java:107-111`) | 2: subtract the real time credited since the last step | rare |
 | 17 | `/tick rate`, `/tick sprint`, Flashback speed | The client assumes 20 ticks per second (`ClientNuclear.java:213,266-270`, `client/sound/OwnSources.java:380`) | 7: the tick manager's tick length | rare |
-| 18 | Long days | Wind changes every 24 000 game ticks (`util/Wind.java:23-31`): 72 winds per world day under a 24-hour day | limit: the wind stays on game ticks, so a sleep never swings the live wind in one tick | low |
-| 19 | Other packs | Sea level fixed at 63 (`util/Air.java`, `WaterDecal.SEA_LEVEL`); `randomTickSpeed 0` disables lamp relight in Sable plots (`grid/block/Unlit.java:55`) | read the level's sea level | rare |
+| 18 | Long days | Wind changes every 24 000 game ticks (`base/api/Wind.java`): 72 winds per world day under a 24-hour day | limit: the wind stays on game ticks, so a sleep never swings the live wind in one tick | low |
+| 19 | Other packs | Sea level fixed at 63 (`base/api/Air.java`, `WaterDecal.SEA_LEVEL`); `randomTickSpeed 0` disables lamp relight in Sable plots (`grid/block/Unlit.java:55`) | read the level's sea level | rare |
 | 20 | 24-hour day | `restore_spread_seconds` is world-clock time but its tooltip says seconds | fix the tooltip | common |
 
 Handled correctly (checked): single-player pause, sleep with any sleep share and gradual time-lapse sleep mods (every

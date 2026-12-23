@@ -1,4 +1,4 @@
-package ua.zentix.incoming.util;
+package ua.zentix.base.api;
 
 /**
  * Local ground wind: correction to world wind ({@link Wind}, {@link Air}) from surroundings — {@link #factor} of speed

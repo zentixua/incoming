@@ -35,7 +35,7 @@ import ua.zentix.incoming.strike.StrikeOwner;
 import ua.zentix.incoming.strike.WeaponSpec;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.target.Target;
-import ua.zentix.incoming.util.Air;
+import ua.zentix.base.api.Air;
 import ua.zentix.incoming.util.Nbt;
 import ua.zentix.incoming.util.Terrain;
 import ua.zentix.incoming.warhead.MaterialPath;

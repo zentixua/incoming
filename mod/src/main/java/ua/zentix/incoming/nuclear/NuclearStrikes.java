@@ -15,7 +15,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.util.WorldClock;
+import ua.zentix.base.api.WorldClock;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.entity.IcbmEntity;
 import ua.zentix.incoming.net.S2C;

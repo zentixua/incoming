@@ -6,8 +6,8 @@ import ua.zentix.incoming.defense.InterceptorSpec;
 import ua.zentix.incoming.guidance.Ballistics;
 import ua.zentix.incoming.guidance.BombDrop;
 import ua.zentix.incoming.guidance.FlightController;
-import ua.zentix.incoming.util.Air;
-import ua.zentix.incoming.util.StandardAtmosphere;
+import ua.zentix.base.api.Air;
+import ua.zentix.base.api.StandardAtmosphere;
 
 import java.util.LinkedHashMap;
 import java.util.List;

@@ -10,7 +10,7 @@ import ua.zentix.incoming.nuclear.model.ChemicalFront;
 import ua.zentix.incoming.nuclear.model.DustModel;
 import ua.zentix.incoming.nuclear.model.HobBlast;
 import ua.zentix.incoming.nuclear.model.WaterModel;
-import ua.zentix.incoming.util.StandardAtmosphere;
+import ua.zentix.base.api.StandardAtmosphere;
 
 import java.util.function.DoublePredicate;
 

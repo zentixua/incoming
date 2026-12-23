@@ -6,7 +6,7 @@ import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.MushroomModel;
 import ua.zentix.incoming.util.StrikeClock;
-import ua.zentix.incoming.util.WorldClock;
+import ua.zentix.base.api.WorldClock;
 
 import java.util.List;
 

@@ -2,8 +2,8 @@ package ua.zentix.incoming.client.fx;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import ua.zentix.incoming.util.Air;
-import ua.zentix.incoming.util.LocalWind;
+import ua.zentix.base.api.Air;
+import ua.zentix.base.api.LocalWind;
 
 /**
  * Current client world air ({@link Air#of(net.minecraft.world.level.Level)} — the same as on the server): world wind by
@@ -88,7 +88,7 @@ public final class ClientAir {
         Air a = now();
         LocalWind site = site(x, z);
         double h = site.above(y, a.sea());
-        return a.wind().at(h, ua.zentix.incoming.util.Stability.alpha(a.stability())) * site.overGround(h);
+        return a.wind().at(h, ua.zentix.base.api.Stability.alpha(a.stability())) * site.overGround(h);
     }
 
     /** Wind along x at world height y, blocks per tick. */

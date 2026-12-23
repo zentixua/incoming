@@ -1,13 +1,13 @@
 package ua.zentix.incoming.client.fx.plume;
 
 import net.minecraft.util.Mth;
-import ua.zentix.incoming.util.Stability;
+import ua.zentix.base.api.Stability;
 
-import ua.zentix.incoming.util.Air;
+import ua.zentix.base.api.Air;
 
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.far.Sight;
-import ua.zentix.incoming.util.StandardAtmosphere;
+import ua.zentix.base.api.StandardAtmosphere;
 
 /**
  * Engine trail — one law for all ({@link Trail} — trail spec, {@link Motor} — smoke source).

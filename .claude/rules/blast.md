@@ -24,12 +24,13 @@ A charge of any origin, known only by kilograms and place: its wave, gases, harm
 - Charges asked for in one tick are counted over one shot of the world and only then break it (`chargesOfOneTickAreCountedTogether`): a salvo must not depend on its order. The game's `Explosion` made for a charge carries damage, drops and events; it is never run or sent.
 - A salvo is counted a few charges at a time, and each wave is freed once bodies have felt it: a strong one takes tens of megabytes. Only the breaking waits for all.
 - A charge on a face starts just before it, in the open: a point on the face rounds into the wall itself for three of the six directions (`wallShadesFromEverySide`). Of a buried one, wave, fire and sound get only what `Charge.vents`; the crater gets it whole (`buriedChargeIsQuietAbove`).
+- A stopping server ends every blast (`Blasts.finish`, LOW: after the mods' own ends) and only then the falls (LOWEST).
 - Laws that fail are logged and the charge is answered as refused: they must not throw into the tick.
 - Heat goes to `Consequences` of the cause's origin, before the front starts. A library lights nothing itself.
 - Clients are told kilograms, height, water and ground, never a look: a new look needs no new packet. A late joiner gets the smoke at its age, without flash and sound.
 
 ## Numbers
-- Kilograms: 0.3 · power³. Factors that serve play and not physics are marked "not physical" at the constant: the size of the crater, the harm in water, the height of the water column.
+- Kilograms: 0.3 · power³. Factors that serve play and not physics are marked "not physical" at the constant: the size of the crater (`Blast.CRATER`, ordinary explosions only: a charge asked for by kilograms digs by the law), the harm in water, the height of the water column.
 - Push of a matter source is speed times the volume of its shape; grains have weight only through the engine, so jets of soil and water get the speed they leave with and the engine lets them fall.
 - The fire is drawn after the volume and asks it for its picture and front (`Scene.seen`): smoke before the ball covers it, smoke behind does not.
 

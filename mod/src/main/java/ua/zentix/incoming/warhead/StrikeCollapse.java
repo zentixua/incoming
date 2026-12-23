@@ -27,11 +27,11 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.BlockDropsEvent;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.claim.Claims;
 import ua.zentix.incoming.api.ClaimQuery;
 import ua.zentix.incoming.IncomingConfig;
-import ua.zentix.incoming.compat.SubLevels;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.world.ColumnScar;
 import ua.zentix.incoming.nuclear.world.StrikeRemovals;
@@ -629,7 +629,7 @@ final class StrikeCollapse implements UnitQueue.Job {
     private static boolean writable(ServerLevel level, int x, int z, Long2BooleanOpenHashMap cache) {
         long c = ChunkPos.asLong(x >> 4, z >> 4);
         if (cache.containsKey(c)) return cache.get(c);
-        boolean ok = Terrain.neighbourhoodReady(level, x >> 4, z >> 4) && !SubLevels.inPlotGrid(level, new ChunkPos(c));
+        boolean ok = Terrain.neighbourhoodReady(level, x >> 4, z >> 4) && !Craft.inPlotGrid(level, new ChunkPos(c));
         cache.put(c, ok);
         return ok;
     }

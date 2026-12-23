@@ -25,7 +25,6 @@ import net.neoforged.neoforge.entity.IEntityWithComplexSpawn;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.compat.SubLevels;
 import ua.zentix.incoming.entity.flight.ChunkHold;
 import ua.zentix.incoming.entity.flight.ProximityFuse;
 import ua.zentix.incoming.entity.flight.TargetAreaHold;
@@ -36,7 +35,7 @@ import ua.zentix.incoming.util.Relief;
 import ua.zentix.incoming.guidance.FlightController;
 import ua.zentix.incoming.guidance.Mission;
 import ua.zentix.incoming.guidance.Route;
-import ua.zentix.incoming.util.Air;
+import ua.zentix.base.api.Air;
 import ua.zentix.incoming.util.Local;
 import ua.zentix.incoming.util.Terrain;
 import ua.zentix.incoming.util.TerrainSurvey;
@@ -1370,7 +1369,7 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
     @Nullable
     private Vec3 blockContact(ServerLevel level, Vec3 from, Vec3 to) {
         BlockHitResult hit = level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, this));
-        return hit.getType() == HitResult.Type.MISS ? null : SubLevels.toWorld(level, hit.getLocation());
+        return hit.getType() == HitResult.Type.MISS ? null : ua.zentix.base.api.Craft.toWorld(level, hit.getLocation());
     }
 
     /**

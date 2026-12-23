@@ -19,7 +19,7 @@ import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.client.fx.particle.Fx;
 import ua.zentix.incoming.client.sound.Clatter;
-import ua.zentix.incoming.util.Air;
+import ua.zentix.base.api.Air;
 import org.mockito.ArgumentCaptor;
 
 import static org.mockito.Mockito.*;

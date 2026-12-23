@@ -56,8 +56,8 @@ Flame, thrust, hot nozzle, spent boosters and the trail ribbon; the effects laye
 
 ## Trail
 - The trail is a ribbon along nozzle path points (`FarFlightView`, law `fx/plume/TrailModel`), not puffs; everything
-  age-independent is computed at the point's birth (a frame walks thousands). One world wind (`util/Wind`, client
-  `fx/ClientAir`); place correction `util/LocalWind` per 4-block cell, base from the source itself
+  age-independent is computed at the point's birth (a frame walks thousands). One world wind (`base/api/Wind`, client
+  `fx/ClientAir`); place correction `base/api/LocalWind` per 4-block cell, base from the source itself
   (`ClientAir.site(x, y, z)`): blast clouds and fire trails take it, projectile debris does not.
 - The ground's share of a launch (`fx/smoke/LaunchJet`, Papanicolaou–List, a ramp, only while the booster burns) is the engine's
   matter (`MatterGame.jet`: smoke, heat, push, the dust of the pad); the trail keeps the rest. The jet column to the ground

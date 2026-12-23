@@ -22,8 +22,8 @@ import ua.zentix.incoming.registry.ModTags;
 import ua.zentix.incoming.strike.ImpactCost;
 import ua.zentix.incoming.strike.StrikeWorld;
 import ua.zentix.incoming.nuclear.world.CraterJob;
-import ua.zentix.incoming.util.Air;
-import ua.zentix.incoming.util.Stability;
+import ua.zentix.base.api.Air;
+import ua.zentix.base.api.Stability;
 import ua.zentix.incoming.util.Terrain;
 import ua.zentix.base.api.UnitQueue;
 

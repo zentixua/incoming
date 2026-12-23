@@ -405,11 +405,11 @@ public final class NukePall {
         final float[] top = new float[3];
         /** Share of the sun's beam that weather, the horizon and the frame's exposure leave. */
         float beam;
-        /** Eye altitude above sea level (the world's, {@code util/Terrain.sea}), blocks: fx_pall's sun height is p.y plus it. */
+        /** Eye altitude above sea level (the world's, {@code Sea.of}), blocks: fx_pall's sun height is p.y plus it. */
         float eyeUp;
 
         /**
-         * Sun light on matter at altitude {@code height} blocks (= m) above sea level (the world's, {@code util/Terrain.sea}: one reference for
+         * Sun light on matter at altitude {@code height} blocks (= m) above sea level (the world's, {@code Sea.of}: one reference for
          * every detonation, cap, pall and wall), per channel, into {@code into}: {@link #top} through the air of its beam
          * ({@link Sight#sunThroughAir}); the copy in {@code fx_pall} is {@code pallSunBeam(pallSunHeight(p))}.
          */
@@ -431,7 +431,7 @@ public final class NukePall {
     }
 
     /**
-     * Altitude above sea level (the world's, {@code util/Terrain.sea}) of the highest matter of all detonations, blocks: the mushroom's top with its billows ({@link MushroomField#top}),
+     * Altitude above sea level (the world's, {@code Sea.of}) of the highest matter of all detonations, blocks: the mushroom's top with its billows ({@link MushroomField#top}),
      * or {@link Sight#SUN_TOP} while one has no mushroom (pall and wall only; their sun branches cost per sample, no shadow map).
      * The frame computes sunlight while the sun stands above this height's horizon.
      */

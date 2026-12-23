@@ -20,9 +20,9 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
-import ua.zentix.incoming.compat.SubLevels;
 import ua.zentix.incoming.entity.BomberEntity;
 import ua.zentix.incoming.entity.BunkerBusterEntity;
 import ua.zentix.incoming.entity.FlightPhase;
@@ -287,12 +287,12 @@ final class ScenarioRun {
     private boolean ready() {
         if (s.target() == Scenario.TargetKind.CRAFT && target == null) {
             Vec3 centre = site.origin.add(0, 0.5, 0);
-            List<SubLevelAccess> near = SubLevels.near(level, centre, 8);
+            List<SubLevelAccess> near = Craft.near(level, centre, 8);
             if (near.isEmpty()) {
                 if (tick - craftSince > CRAFT_WAIT) throw new GameTestAssertException("craft didn't get together " + CRAFT_WAIT + " tick");
                 return false;
             }
-            target = new Target.OfSubLevel(SubLevels.toPlot(near.getFirst(), centre));
+            target = new Target.OfSubLevel(Craft.toPlot(near.getFirst(), centre));
         }
         return site.ticking();
     }

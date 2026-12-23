@@ -1,6 +1,6 @@
 package ua.zentix.incoming.nuclear.model;
 
-import ua.zentix.incoming.util.StandardAtmosphere;
+import ua.zentix.base.api.StandardAtmosphere;
 
 /**
  * Light of a reentering ICBM warhead seen from the ground: the air ahead of the cone is shocked to plasma, and a

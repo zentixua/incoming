@@ -7,7 +7,7 @@ import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.NuclearEvents;
 import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.util.RecoveryClock;
-import ua.zentix.incoming.util.WorldClock;
+import ua.zentix.base.api.WorldClock;
 
 /**
  * A body's recovery clock ({@link RecoveryClock}, {@code docs/design/time.md} §8.3 rule 8): radiation sickness and burns

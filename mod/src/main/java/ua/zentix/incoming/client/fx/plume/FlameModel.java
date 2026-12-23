@@ -3,7 +3,7 @@ package ua.zentix.incoming.client.fx.plume;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.far.Sight;
 import ua.zentix.incoming.nuclear.model.BlackBody;
-import ua.zentix.incoming.util.StandardAtmosphere;
+import ua.zentix.base.api.StandardAtmosphere;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
