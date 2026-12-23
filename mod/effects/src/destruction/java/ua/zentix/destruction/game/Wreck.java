@@ -85,6 +85,11 @@ public final class Wreck {
     private final Consequences to;
     private final BlockWriter writer;
     private final Running.Event<FallPackets.Whole> shown;
+    /**
+     * An event broke something here: the chunks round it stay in memory until it is over. A fall that heat or water began goes on where the
+     * world is loaded anyway: a fire that brought new chunks into memory would burn on into them, and so on without end.
+     */
+    public boolean stays;
     /** The world round it. Others change it while this fall runs, so an event that comes later has a new one taken. */
     private Seen shot;
     private int shotAt;

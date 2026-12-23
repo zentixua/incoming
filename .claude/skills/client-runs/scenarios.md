@@ -6,7 +6,7 @@ Scenarios and what each captures are also listed in the script header; classes i
 ## Log lines
 Scenarios log `SCENARIO …` lines: sounds, fps, flash; `far` (distant visuals and the last distant roll; only once
 distant blasts exist); `nuke-sound` (nuclear echo, rays, reflection delay/level, tracks, start anchor `by sound|tick`;
-burning city, own OpenAL sources with obstruction, per-tick `FireWatch` cost); `nuke-layer` every half second while a
+burning city, own OpenAL sources with obstruction, `FireWatch` cost); `nuke-layer` every half second while a
 detonation is live (layer GPU by pass, smoke fill, near dust). Every shot with a detonation also logs `SCENARIO shot …
 nuke:` (`NukePall.describe`) and `… wall:` (devtest `WallProbe`: model time, dust edge − shock radius, wedge/top, fire
 zone and flame, frame sky/exposure, camera biome, and the head colour `NukePall.dustLight` gives on the camera line with
@@ -52,8 +52,8 @@ its soot share, sand share and fire term).
 `INCOMING_SIZE=640x360` (window; like the host laptop: 640×360 window, 1280×720 output), `INCOMING_EXPORT=2560x1440`
 (game frame larger than the window, like Flashback video export: the window reports the output size via reflection on
 `Window.framebufferWidth/Height`, `Minecraft.resizeDisplay` applies it; checks every frame-size consumer: pall,
-`SceneDepth`, layer `ScreenSize`), `INCOMING_CITY=N@tick` (`FireCity`: a detailed city for client-fire measurements, the
-surface section plus N − 1 below per client chunk, global palette, client-only), `INCOMING_PALL` (quality),
+`SceneDepth`, layer `ScreenSize`), 
+`INCOMING_PALL` (quality),
 `INCOMING_SHADERS=1 INCOMING_DH=1` (Iris without a shaderpack plus DH, like the host laptop: `-PmcModsDir` with the
 `fetch_runtime_mods.py` mods plus Sodium/Iris/DH jars of the pack's versions, sha512 from open-skies-friends
 `pack/mods/*.pw.toml`; do not write `iris.properties`). Cloud shaderpack setup: Sodium/Iris (Modrinth) into mods, the

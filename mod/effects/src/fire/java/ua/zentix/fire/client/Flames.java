@@ -213,9 +213,8 @@ final class Flames {
     private void gather(ClientLevel level, Vec3 eye) {
         for (Blaze b : blazes) b.burns.clear();
         List<long[]> homeless = new ArrayList<>();
-        Seen.each(level, (one, at) -> {
-            int flames = Looks.flames(one.looks());
-            if (flames == 0 || eye.distanceToSqr(BlockPos.getX(at), BlockPos.getY(at), BlockPos.getZ(at)) > FAR * FAR) return;
+        Seen.flames(level, (at, flames) -> {
+            if (eye.distanceToSqr(BlockPos.getX(at), BlockPos.getY(at), BlockPos.getZ(at)) > FAR * FAR) return;
             int[] p = {BlockPos.getX(at), BlockPos.getY(at), BlockPos.getZ(at)};
             for (Blaze b : blazes) {
                 if (b.lo[0] <= p[0] && p[0] <= b.hi[0] && b.lo[1] <= p[1] && p[1] <= b.hi[1] && b.lo[2] <= p[2] && p[2] <= b.hi[2]) {

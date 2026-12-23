@@ -82,6 +82,8 @@ public record Material(String name, Form form, double density, double thickness,
     public static final Material GLASS = known(new Material("glass", Form.PANE, 2500, .008, 15e6, .03, .02, 1, Breach.ROCK, false, 0, new Hold(.1, .6, .4, 2, .12, .02)));
     public static final Material DOOR = known(new Material("door", Form.PANE, 700, .04, 5e6, .1, .05, 1, Breach.POOR, false, 0, new Hold(.1, .3, .3, 4, .05, .05)));
     public static final Material ROCK = plate("rock", 2600, 1, 2e6, 0, Breach.ROCK, true, new Hold(1.6, 8, 4, 90, 1.6, 1.4));
+    /** Ground that is laid in walls as often as it is found: a wall of it is a masonry wall, a hill of it is ground. */
+    public static final Material TERRACOTTA = plate("terracotta", 1800, .38, 1.2e6, 0, Breach.ROCK, true, new Hold(1, 4, 2.5, 30, 1, 1));
     public static final Material SOIL = plate("soil", 1700, 1, 3e4, 0, Breach.EARTH, true, new Hold(1.2, 2.2, .8, 30, .8, .5));
     public static final Material LEAVES = known(new Material("leaves", Form.CROWN, 6, 1, 27e3, .05, .02, .5, Breach.EARTH, false, 0, new Hold(.05, .02, .02, .1, .1, .1)));
     /** Grass, flowers, crops: they bend and stay long after a wall has gone. */

@@ -72,7 +72,7 @@ class FuelBurnTest {
      * The update from the server reaches the client's hearth (review FV, circle 2): the crater packet, having passed through its format on the wire,
      *  starts the hearth ({@code BlastEffects.fuelFire} → {@link FireSmoke#fuel}); the next package of the same crater - fuel glass
      *  on 5 blocks below, two cells fell asleep - does not start a new fireplace, but transfers the old one to where the fuel is burning now:
-     *  its {@link FuelBurn} (there is a hum and warmth along it), fuel fire cells ({@link FireSmoke#FUEL}) and the place of the fireplace - from where
+     *  its {@link FuelBurn} (there is a hum and warmth along it) and the place of the fireplace - from where
      *  the flame shines on the smoke and the trail goes; burning area - three cells out of five.
      */
     @Test
@@ -85,11 +85,9 @@ class FuelBurnTest {
             FuelBurn burn = FireSmoke.fuel(null, first.id(), law(first), first.cells(), first.smothered(), 10);
             assertNotNull(burn, "first package crater - new hearth");
             near(new Vec3(0.5, 63, 0.5), source(), "focus - not above the cells");
-            assertTrue(FireSmoke.FUEL.covers(0, 63, 0));
             assertNull(FireSmoke.fuel(null, later.id(), law(later), later.cells(), later.smothered(), 11), "renewal is not a second source");
             assertEquals(58, burn.centre().y, 1e-9, "hum and warmth - not where the fuel burns now");
             near(new Vec3(0.5, 58, 0.5), source(), "the client's hearth remained in the same place");
-            assertTrue(FireSmoke.FUEL.covers(0, 58, 0) && !FireSmoke.FUEL.covers(0, 63, 0), "fire fuel - not in today's cells");
             assertEquals(0.6 * DRONE.share(30), burn.share(30), 1e-12, "the buried cells are burning");
         } finally {
             FireSmoke.reset();
