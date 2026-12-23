@@ -66,7 +66,9 @@ paths:
   `DiveOverOwnAimTest`), and a missile whose pop-up has not begun and whose dive cannot reach the aim from its height
   (off the launch climb, ~300 blocks up; scenario `missile_rail.point.waypoints`); waypoints are
   flown by. Inside means by more than `reachPad`: an aim dead ahead at roll-in distance lies on the circle, and a hair
-  of offset would cancel a dive for a tick (`DroneDiveTest`). Guards: `MissileBuildingGameTests`,
+  of offset would cancel a dive for a tick (`DroneDiveTest`). A retarget ends the dive
+  and decides the attack anew (`retarget` of both autopilots): flown on, the old dive met the ground on its way; a dive off a cancelled
+  one starts faster and with the nose still rising (`Attack.at`, `FlightController.pitchRate`, `droneRetargetedInItsDiveHits`). Guards: `MissileBuildingGameTests`,
   `AutopilotPropertiesTest` (random flights, every one hits).
 - Straight approach only while the nose can finish turning: no bypass of a target-adjacent wall steeper than the
   missile's arrival line (`MissileSightlineTest`), a tall building close to the target (Shahed) or a roof over the target

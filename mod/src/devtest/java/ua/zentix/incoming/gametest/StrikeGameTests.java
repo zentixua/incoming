@@ -2111,6 +2111,20 @@ public final class StrikeGameTests {
     }
 
     /**
+     * Shows the munition to {@code seen} on every tick the test finds it and once more whenever it leaves the world: on a
+     * loaded machine the last ticks of the dive pass unseen, and the last sight of it is then short of where it went off.
+     */
+    private static void watchLoiter(GameTestHelper h, java.util.UUID id, java.util.function.Consumer<LoiterEntity> seen) {
+        OrderStatusGameTests.listen(h, net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent.class, e -> {
+            if (e.getLevel() == h.getLevel() && e.getEntity() instanceof LoiterEntity l && l.getUUID().equals(id)) seen.accept(l);
+        });
+        h.onEachTick(() -> {
+            LoiterEntity l = findLoiter(h.getLevel(), id);
+            if (l != null) seen.accept(l);
+        });
+    }
+
+    /**
      * Target of the loitering munition — in the air 60 blocks above the strip: the circle (another 45 higher) and the
      * dive run over the test site's barrier wall, and the circle of radius 40 is wider than the strip.
      */
@@ -2137,9 +2151,7 @@ public final class StrikeGameTests {
         double[] drift = {0, 0};
         Vec3[] lastPos = {null};
         String[] last = {""};
-        h.onEachTick(() -> {
-            LoiterEntity l = findLoiter(level, id);
-            if (l == null) return;
+        watchLoiter(h, id, l -> {
             lastPos[0] = l.position();
             last[0] = l.flightPhase() + " " + h.relativeVec(l.position()) + " v=" + l.speed();
             if (l.flightPhase() == FlightPhase.LOITER) {
@@ -2190,9 +2202,7 @@ public final class StrikeGameTests {
         double[] beforeDive = {Double.NaN};
         Vec3[] lastPos = {null};
         String[] last = {""};
-        h.onEachTick(() -> {
-            LoiterEntity l = findLoiter(level, id);
-            if (l == null) return;
+        watchLoiter(h, id, l -> {
             lastPos[0] = l.position();
             left[0] = l.rangeLeft();
             if (l.flightPhase() != FlightPhase.TERMINAL) beforeDive[0] = l.rangeLeft();
@@ -2233,12 +2243,10 @@ public final class StrikeGameTests {
         long[] retargeted = {0}, dived = {0};
         Vec3[] lastPos = {null};
         String[] last = {""};
-        h.onEachTick(() -> {
-            LoiterEntity l = findLoiter(level, id);
-            if (l == null) return;
+        watchLoiter(h, id, l -> {
             lastPos[0] = l.position();
             last[0] = l.flightPhase() + " " + h.relativeVec(l.position()) + " v=" + l.speed();
-            if (l.flightPhase() == FlightPhase.LOITER && ++loiter[0] == 60) {
+            if (!l.isRemoved() && l.flightPhase() == FlightPhase.LOITER && ++loiter[0] == 60) {
                 h.assertTrue(l.retarget(new Target.Point(other), other), "did not accept the target");
                 retargeted[0] = level.getGameTime();
             }

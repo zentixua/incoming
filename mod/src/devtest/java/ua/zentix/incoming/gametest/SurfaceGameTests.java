@@ -409,7 +409,8 @@ public final class SurfaceGameTests {
         for (double share : GLASS_AT) {
             BlockPos best = null;
             double bestShare = 0;
-            int dx = 3 + 2 * i++;
+            // aside of the way straight up: a pane that hangs just above the charge has no side to the wave ({@code Panes.breaks}), and 60 m up 3 blocks were too few
+            int dx = 8 + 2 * i++;
             for (int y = c.getY() + 1; y < level.getMaxBuildHeight() - 1; y++) {
                 BlockPos p = new BlockPos(c.getX() + dx, y, c.getZ());
                 double own = BlastModel.rangeForSurfaceOverpressure(BlastModel.kpa(BlockResponse.FRAGILE_PSI * BlockResponse.jitterAt(p)), tnt);

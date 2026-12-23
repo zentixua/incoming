@@ -8,6 +8,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.compat.DhUpdates;
+import ua.zentix.incoming.nuclear.NuclearStrikes;
 import ua.zentix.incoming.registry.ModAttachments;
 
 import java.util.concurrent.CompletableFuture;
@@ -24,6 +25,9 @@ public final class DhAttachmentGameTests {
         var other = level.getServer().getLevel(Level.NETHER);
         h.assertTrue(other != null, "no Nether");
         var chunk = level.getChunkAt(h.absolutePos(new BlockPos(32, 12, 32)));
+        // the copies of a detonation left by an earlier test would wait here too, and nobody acknowledges them
+        NuclearStrikes.resetForTest(level);
+        level.removeData(ModAttachments.DH_UPDATES);
         DhUpdates.testSink(level, (l, c) -> {});
         DhUpdates.testSink(other, (l, c) -> {});
         StrikeGameTests.afterTest(h, () -> {

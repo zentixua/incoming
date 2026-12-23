@@ -174,6 +174,41 @@ class AutopilotPropertiesTest {
     }
 
     /**
+     * A Shahed already in its dive gets another target, 2 to 400 blocks away in any direction, at least 25 blocks above
+     * the ground: the dive ends, it levels out, and the new target is reached by an approach of its own. Two in a
+     * thousand, too low for the next dive or with the target some 25° aside, still come down 10 to 20 blocks beside it.
+     */
+    @Test
+    void droneRetargetedInItsDiveHits() {
+        WeaponSpec.Airframe air = WeaponSpec.DRONE.airframe();
+        List<String> failures = IntStream.range(0, 3000).parallel().mapToObj(seed -> {
+            SplittableRandom r = new SplittableRandom(seed);
+            Vec3 aim = new Vec3(0, 0.5, 0);
+            DroneAutopilot drone = new DroneAutopilot(air);
+            Vec3 start = new Vec3(r.nextDouble(-40, 40), 0, -400);
+            Model c = new Model((x, z) -> 0, new Vec3(start.x, drone.airborneAltitude(start, aim, 0) + r.nextDouble(0, 40), -400), air.cruiseSpeed());
+            drone.setCruiseAlt(c.pos.y);
+            c.flight.set(FlightController.anglesTo(c.pos, new Vec3(0, c.pos.y, 0))[0], 0);
+            double when = r.nextDouble(25, c.pos.y);
+            boolean moved = false;
+            for (; c.tick < 3000; c.tick++) {
+                if (!moved && c.phase == FlightPhase.TERMINAL && c.pos.y <= when) {
+                    moved = true;
+                    double a = r.nextDouble(Math.PI * 2), d = r.nextDouble(2, 400);
+                    aim = aim.add(Math.cos(a) * d, 0, Math.sin(a) * d);
+                    drone.retarget(c);
+                }
+                drone.fly(c, aim, aim, true);
+                if (c.pos.distanceTo(aim) <= c.speed + air.reachPad()) return moved ? null : "seed " + seed + ": never retargeted";
+                c.pos = c.pos.add(c.flight.forward().scale(c.speed));
+                if (c.pos.y < 0) return String.format(Locale.ROOT, "seed %d: ground %.1f blocks from the target on tick %d", seed, c.pos.distanceTo(aim), c.tick);
+            }
+            return "seed " + seed + ": forever";
+        }).filter(java.util.Objects::nonNull).toList();
+        assertTrue(failures.size() <= 6, failures.size() + " of 3000:\n" + String.join("\n", failures.subList(0, Math.min(15, failures.size()))));
+    }
+
+    /**
      * Missiles leaving a launcher through operator points, 150-600 blocks from the target, the last point 250-450 blocks
      * from it (scenario {@code missile_rail.point.waypoints}, whose distribution this repeats): the launch climb carries
      * the missile some 300 blocks up, so it rolls out over a near target too high for its dive. It flies past, comes down
@@ -379,6 +414,7 @@ class AutopilotPropertiesTest {
                 mission.retarget(to.distanceTo(aim));
                 aim = to;
                 if (missile != null) missile.retarget(c, aim);
+                else drone.retarget(c);
             }
             Vec3 nav = aim;
             if (route != null) {

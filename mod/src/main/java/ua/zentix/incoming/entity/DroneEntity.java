@@ -65,6 +65,11 @@ public class DroneEntity extends StrikeProjectile {
     }
 
     @Override
+    protected void onRetarget() {
+        autopilot.retarget(craft);
+    }
+
+    @Override
     protected void serverTick(ServerLevel level) {
         Vec3 aim = updateTarget(level);
         if (launchTick(level)) return;

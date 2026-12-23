@@ -462,7 +462,7 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
             double v = cruiseSpeed(x);
             Envelope dive = handling.dive();
             boolean popUp = impactAngle > 0;
-            return new Attack(dive.radius(v), popUp ? popUpRange(x) : 0, v * dive.delay(dive.accel()), dive.radius(popUp ? diveSpeed(x) : v));
+            return new Attack(dive.radius(v), popUp ? popUpRange(x) : 0, v * dive.delay(dive.accel()), dive.radius(popUp ? diveSpeed(x) : v), v);
         }
 
         /**
@@ -841,9 +841,17 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * ({@code guidance.Autopilot#diveReaches})
      * @param diveRadius radius of the arc the dive pulls down on, blocks: at cruise speed for a dive from cruise (its
      * speed builds slowly through the arc), at dive speed for a pop-up attack (within a few ticks of the commit)
+     * @param speed cruise speed the others are given at, blocks/tick ({@link #at})
      */
-    public record Attack(double reattackMin, double terminalRange, double diveLead, double diveRadius) {
-        public static final Attack NONE = new Attack(0, 0, 0, 0);
+    public record Attack(double reattackMin, double terminalRange, double diveLead, double diveRadius, double speed) {
+        public static final Attack NONE = new Attack(0, 0, 0, 0, 0);
+
+        /** The same for an attack begun at {@code v}, faster than cruise: off a dive just cancelled the next one is as wide. */
+        public Attack at(double v) {
+            if (popsUp() || speed <= 0 || v <= speed) return this;
+            double k = v / speed;
+            return new Attack(reattackMin * k * k, terminalRange, diveLead * k, diveRadius * k * k, v);
+        }
 
         /** The attack is a pop-up planned to reach the target from afar, not a dive straight from cruise (Shahed). */
         public boolean popsUp() {

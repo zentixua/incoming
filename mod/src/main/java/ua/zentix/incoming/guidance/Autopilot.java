@@ -155,6 +155,7 @@ public final class Autopilot {
      */
     static boolean next(boolean extending, Vec3 pos, FlightController f, double speed, Vec3 nav, Bearing toNav, WeaponSpec.Attack attack,
                         double reach, WeaponSpec.Envelope e, boolean committed) {
+        if (!committed) attack = attack.at(speed);
         double range = toNav.horizontal(), swing = attack.swing(committed);
         if (committed && range <= swing) return false;
         // The dive answers one response on (Attack.diveLead).
@@ -162,7 +163,9 @@ public final class Autopilot {
             Vec3 ahead = f.forward();
             // A point behind is turned toward, as one beside: only a dive ahead overshoots it.
             boolean behind = (nav.x - pos.x) * ahead.x + (nav.z - pos.z) * ahead.z < 0;
-            if (!behind && !diveReaches(range, pos.y - nav.y, f.pitch(), attack.diveRadius(), attack.diveLead(), reach)) return true;
+            // Off a cancelled dive the nose is still rising: the new dive starts from where it stops.
+            double path = f.pitch() + Math.min(0, f.pitchRate(speed)) * e.delay(Math.abs(f.normal()));
+            if (!behind && !diveReaches(range, pos.y - nav.y, path, attack.diveRadius(), attack.diveLead(), reach)) return true;
             if (range <= swing) return false;
         }
         if (insideTurn(pos, f, speed, nav, e, reach)) return true;

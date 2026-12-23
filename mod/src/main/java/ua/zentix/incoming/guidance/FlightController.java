@@ -114,6 +114,11 @@ public final class FlightController {
         return normal;
     }
 
+    /** Pitch rate the present acceleration flies at {@code speed}, °/tick (> 0 nose down). */
+    public double pitchRate(double speed) {
+        return Math.toDegrees(normal / Math.max(speed, WeaponSpec.MIN_SPEED));
+    }
+
     public void set(float yaw, float pitch) {
         this.yaw = Mth.wrapDegrees(yaw);
         this.pitch = Mth.clamp(pitch, -MAX_PITCH, MAX_PITCH);
