@@ -334,8 +334,14 @@ public final class MatterEngine {
     /** Engine time at which the step begun last ends. */
     public double end() { return end; }
 
-    /** Share of the step's time at which its preparation was done. */
-    private double readyAt;
+    /** How far the passes of a step may be, 0..1, from the share of its time that has gone: over what was left when its preparation was done. */
+    static final class Pace {
+        private double readyAt;
+        void ready(double share) { readyAt = share; }
+        /** The clock is set back after a long frame; a step prepared in that frame, tens of steps late, would else wait for that share for good, and all the matter with it. */
+        double at(double share) { readyAt = Math.min(readyAt, share); return (share - readyAt) / Math.max(1 - readyAt, .34); }
+    }
+    private final Pace pace = new Pace();
 
     /** Takes the works of the step whose middle lies before {@code share} of it, 0..1, the first at once; what prepares it, or a part of it, only while the frame has
      * time for that. The passes of a step prepared late are still spread. */
@@ -345,9 +351,9 @@ public final class MatterEngine {
         while (!work.isEmpty()) {
             if (work.peek().alone) {
                 if (one && enough()) return;
-                take(); one = true; if (taken == 0) readyAt = share;
+                take(); one = true; if (taken == 0) pace.ready(share);
             } else {
-                double at = share >= 1 && slice == 0 ? 1 : (share - readyAt) / Math.max(1 - readyAt, .34);
+                double at = share >= 1 && slice == 0 ? 1 : pace.at(share);
                 if (at < 1 && taken > 0 && taken + work.peek().share / 2 > at * planned) return;
                 take();
             }
