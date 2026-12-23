@@ -201,11 +201,12 @@ public final class Matter {
      * Flames in the frame, laid among the matter: what stands before them hides them, what is behind shows through as far as they let it, and the sun's
      * shadow does not darken them.
      *
-     * @param light texture: their light in display values, multiplied by their cover (alpha says nothing)
-     * @param at    texture: metres from the eye times that cover, and the cover
-     * @param behind texture: as {@link Frame#distance}, with nothing of them in it
+     * @param light   texture: their light in display values, multiplied by their cover, and the cover
+     * @param further texture, RGBA8: the same of flames behind those, with air between
+     * @param at      texture, RGBA16F: metres from the eye and cover of the first, of the second
+     * @param behind  texture: as {@link Frame#distance}, with nothing of them in it
      */
-    public record Shine(int light, int at, int behind) {}
+    public record Shine(int light, int further, int at, int behind) {}
 
     /** One view about to be drawn.
      *

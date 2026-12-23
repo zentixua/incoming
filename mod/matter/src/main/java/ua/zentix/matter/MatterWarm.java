@@ -52,7 +52,7 @@ final class MatterWarm {
     private static @Nullable MatterEngine engine;
     private static @Nullable GameBlocks blocks;
     private static MatterPicture.@Nullable Screen screen;
-    private static int distance;
+    private static int distance, flames;
     private static @Nullable MatterSight sight;
 
     /**
@@ -113,6 +113,7 @@ final class MatterWarm {
             ClientGas.land().kind(net.minecraft.world.level.block.Blocks.BRICKS.defaultBlockState());
             left = STEPS; turn = 0; blocks = new GameBlocks(false); engine = new MatterEngine(BRICKS, new Meadow(blocks, p.getY())); screen = new MatterPicture.Screen(32, 18);
             distance = MatterGl.texture(GL11C.glGenTextures(), GL30C.GL_R32F, 32 * 18); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, distance); GL42C.glTexStorage2D(GL11C.GL_TEXTURE_2D, 1, GL30C.GL_R32F, 32, 18);
+            flames = MatterGl.flat(GL30C.GL_RGBA16F, 32, 18);
             // everything 100 m away
             int bound = GL11C.glGetInteger(GL30C.GL_DRAW_FRAMEBUFFER_BINDING), frame = GL30C.glGenFramebuffers(); GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, frame);
             GL30C.glFramebufferTexture2D(GL30C.GL_DRAW_FRAMEBUFFER, GL30C.GL_COLOR_ATTACHMENT0, GL11C.GL_TEXTURE_2D, distance, 0); GL30C.glClearBufferfv(GL11C.GL_COLOR, 0, new float[]{100, 0, 0, 0});
@@ -148,7 +149,7 @@ final class MatterWarm {
         float lit = (drawings++ & 1) == 0 ? 1 : .05f;       // by day and by night: the picture has programs of its own for each
         MatterPicture.View view = new MatterPicture.View(ex, ey + 2, ez - 15, rays.get(new float[16]), null, .06f, new float[]{lit, lit, lit}, new float[]{.3f * lit, .4f * lit, .5f * lit}, new float[]{.62f, .5f, .37f}, new float[]{1e-4f, 2e-5f, 0, 1 / 1200f},
                 new float[]{.5f, .6f, .7f}, 1, new float[3], STEP, turn);
-        engine.picture.draw(view, new MatterPicture.Behind(distance, 0, 0, 0, null, 0, null, (drawings & 2) == 0 ? null : new Matter.Shine(distance, distance, distance)), screen);
+        engine.picture.draw(view, new MatterPicture.Behind(distance, 0, 0, 0, null, 0, null, (drawings & 2) == 0 ? null : new Matter.Shine(flames, distance, flames, distance)), screen);
         if (!MatterGl.FIRSTS.met(MatterLay.NAME)) lay();
         // the log's own question to the card has a program too
         if (sight == null) sight = new MatterSight();
@@ -170,7 +171,7 @@ final class MatterWarm {
         if (engine != null) { engine.close(); engine = null; blocks = null; ClientGas.close(); }
         if (screen != null) { screen.close(); screen = null; }
         if (sight != null) { sight.close(); sight = null; }
-        if (distance != 0) { MatterGl.free(distance); distance = 0; }
+        if (distance != 0) { MatterGl.free(distance, flames); distance = flames = 0; }
     }
 
     /** Some sum, so that nothing is left out as unused. */

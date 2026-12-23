@@ -3,84 +3,68 @@ package ua.zentix.scene.view;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL12;
-import org.lwjgl.opengl.GL13;
-import org.lwjgl.opengl.GL20;
+import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL30;
+import org.lwjgl.opengl.GL42;
+import org.lwjgl.opengl.GL44;
 import ua.zentix.matter.Matter;
 
 /**
  * Flames of the frame kept apart as well: smoke is laid later over the finished frame, and only knows by this what of a pixel is a flame, how much of
- * what is behind it lets through and how far it is. Who draws such light among the world ({@code Scene.painted}) draws between {@link #begin} and
- * {@link #end}, with two more colours blended as the first is: the light again, and (cover times metres from the eye, cover, 0, cover). The frame's blending
- * writes no alpha, so the cover is told in green. Their depth stays in the frame's, so that water, glass and particles behind them do not draw over them;
- * smoke goes on to the world behind by {@link SceneDepth#bare}, which knows a flame's depth by the copies of before and after.
+ * what is behind it lets through and how far it is. Two layers a pixel: a flame before the smoke of another one behind it. Who draws such light among the
+ * world ({@code Scene.painted}) draws between {@link #begin} and {@link #end}, and its shader puts what it drew into the images 0 to 2 (draw.fsh), with
+ * {@link #next} before what may lie over it. Its depth stays in the frame's, so that water, glass and particles behind do not draw over it; smoke goes on
+ * to the world behind by {@link SceneDepth#bare}, which knows a flame's depth by the copies of before and after.
  */
 public final class OwnLight {
-    private static final int[] ALL = {GL30.GL_COLOR_ATTACHMENT0, GL30.GL_COLOR_ATTACHMENT1, GL30.GL_COLOR_ATTACHMENT2};
-    private static final float[] NONE = new float[4];
     private static @Nullable TextureTarget after;
-    private static int before, frame, light, place, width, height;
+    private static int before, nearer, further, place, width, height;
     private static boolean drawn;
 
     private OwnLight() {}
 
-    /** The frame's colour and depth with the two beside them, empty at first. {@code was}: a copy of that depth, kept till the smoke is laid. */
+    /** Empty layers for the frame. {@code was}: a copy of its depth, kept till the smoke is laid. OpenGL 4.4. */
     public static void begin(RenderTarget target, int was) {
         before = was;
-        if (light == 0 || width != target.width || height != target.height) {
+        if (nearer == 0 || width != target.width || height != target.height) {
             width = target.width;
             height = target.height;
-            light = texture(light, GL11.GL_RGBA8, GL11.GL_RGBA);
-            place = texture(place, GL30.GL_RG16F, GL30.GL_RG);
+            nearer = texture(nearer, GL11.GL_RGBA8);
+            further = texture(further, GL11.GL_RGBA8);
+            place = texture(place, GL30.GL_RGBA16F);
         }
-        if (frame == 0) frame = GlStateManager.glGenFramebuffers();
-        GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, frame);
-        // attached anew each time: a target made again may get its old names back
-        attach(GL30.GL_COLOR_ATTACHMENT0, target.getColorTextureId());
-        attach(GL30.GL_COLOR_ATTACHMENT1, light);
-        attach(GL30.GL_COLOR_ATTACHMENT2, place);
-        attach(GL30.GL_DEPTH_ATTACHMENT, target.getDepthTextureId());
-        GL20.glDrawBuffers(ALL);
-        if (GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER) != GL30.GL_FRAMEBUFFER_COMPLETE) {
-            // some other mod's format: the light is drawn all the same, and smoke takes it for a part of the world
-            target.bindWrite(true);
-            return;
+        int[] all = {nearer, further, place};
+        for (int i = 0; i < 3; i++) {
+            GL44.glClearTexImage(all[i], 0, GL11.GL_RGBA, GL11.GL_FLOAT, (float[]) null);
+            GL42.glBindImageTexture(i, all[i], 0, false, 0, GL15.GL_READ_WRITE, i < 2 ? GL11.GL_RGBA8 : GL30.GL_RGBA16F);
         }
-        RenderSystem.disableScissor();
-        RenderSystem.colorMask(true, true, true, true);
-        GL30.glClearBufferfv(GL11.GL_COLOR, 1, NONE);
-        GL30.glClearBufferfv(GL11.GL_COLOR, 2, NONE);
-        RenderSystem.viewport(0, 0, target.width, target.height);
+        target.bindWrite(true);
         drawn = true;
     }
 
-    private static void attach(int point, int texture) {
-        GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, point, GL11.GL_TEXTURE_2D, texture, 0);
+    /** What is drawn from here on sees what was drawn. */
+    public static void next() {
+        GL42.glMemoryBarrier(GL42.GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
     }
 
-    private static int texture(int name, int format, int kind) {
-        int its = name == 0 ? GL11.glGenTextures() : name, unit = GlStateManager._getActiveTexture();
-        GL13.glActiveTexture(GL13.GL_TEXTURE0);
-        int was = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, its);
-        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, format, width, height, 0, kind, GL11.GL_UNSIGNED_BYTE, 0L);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, 0);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, was);
-        GL13.glActiveTexture(unit);
+    private static int texture(int name, int format) {
+        if (name != 0) GlStateManager._deleteTexture(name);
+        int its = GlStateManager._genTexture();
+        GlStateManager._bindTexture(its);
+        GL42.glTexStorage2D(GL11.GL_TEXTURE_2D, 1, format, width, height);
+        GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+        GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+        GlStateManager._bindTexture(0);
         return its;
     }
 
     public static void end(RenderTarget target) {
-        if (drawn) {
-            after = depthOf(after, target);
-        }
+        GL42.glMemoryBarrier(GL42.GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL42.GL_TEXTURE_FETCH_BARRIER_BIT);
+        for (int i = 0; i < 3; i++) GL42.glBindImageTexture(i, 0, 0, false, 0, GL15.GL_READ_ONLY, GL11.GL_RGBA8);
+        after = depthOf(after, target);
         target.bindWrite(true);
     }
 
@@ -107,7 +91,7 @@ public final class OwnLight {
 
     /** What was drawn, once, after {@link SceneDepth#update}: it is of the frame now drawn; null: nothing in it shines. */
     public static @Nullable Matter.Shine take() {
-        Matter.Shine its = drawn ? new Matter.Shine(light, place, SceneDepth.bare()) : null;
+        Matter.Shine its = drawn ? new Matter.Shine(nearer, further, place, SceneDepth.bare()) : null;
         drawn = false;
         return its;
     }

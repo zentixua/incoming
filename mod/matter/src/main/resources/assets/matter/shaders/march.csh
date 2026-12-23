@@ -32,8 +32,8 @@ uniform float FIRE;                                             // their light a
 #endif
 uniform vec3 FOG;                                               // the world's fog where it is thick: start, end (0: none), 1 for an upright drum
 #ifdef FLAMES
-layout(rg16f, binding = 3) uniform readonly image2D FLAMEAT;    // flames in the frame: distance times cover, cover; the game knows no texture unit past the eleventh
-layout(rgba16f, binding = 2) uniform writeonly image2D OF;      // the ray when it met the flame: share of the scene seen, light; the flame's distance; 1, or 0 for no flame
+layout(rgba16f, binding = 3) uniform readonly image2D FLAMEAT;  // flames in the frame, two layers: distance, cover; the game knows no texture unit past the eleventh
+layout(rgba16f, binding = 2) uniform writeonly image2D OF;      // the ray when it met the flame: share of the scene seen, light; the flame's distance; 1, or 0 for no flame. The further layer in the right half
 #endif
 uniform vec3 NODES;                                             // a place in the nodes' volumes is (node + c / 2) of these (node.glsl)
 uniform vec4 NEARC;                                             // light of the air before the matter; how much it is night, 0..1 (MatterPicture.near)
@@ -102,6 +102,13 @@ ivec2 pixel() {
     return q + AREA.xy;
 }
 vec2 placeOf(ivec2 q) { return (vec2(q) + .5 + JIT.xy) / PIX.xy; }
+#ifdef FLAMES
+vec4 flames() { ivec2 full = textureSize(DIST, 0); return imageLoad(FLAMEAT, clamp(ivec2(placeOf(pixel()) * vec2(full)), ivec2(0), full - 1)); }
+// Keeps the ray as it is at the flame, and tells of the next; -1: none
+float met(float flame, float T, float light) {
+    vec4 f = flames(); bool far_ = flame == f.z; imageStore(OF, pixel() + ivec2(far_ ? imageSize(OF).x / 2 : 0, 0), vec4(T, light, flame, 1)); return !far_ && f.w > .004 ? f.z : -1.;
+}
+#endif
 void main() {
     float t = 0., T = 1., md = 0., end, stop, j; vec3 C = vec3(0), d; uvec2 phases; bool two;     // two: the ray sees the second solution
     {
@@ -132,7 +139,7 @@ void main() {
     }
     float carry = j, fine = .5, first = t;     // never back behind the eye
 #ifdef FLAMES
-    float flame = 0.; { ivec2 full = textureSize(DIST, 0); vec2 f = imageLoad(FLAMEAT, clamp(ivec2(placeOf(pixel()) * vec2(full)), ivec2(0), full - 1)).rg; if (f.g > .004) flame = f.r / f.g; }
+    float flame; { vec4 f = flames(); flame = f.y > .004 ? f.x : f.w > .004 ? f.z : -1.; imageStore(OF, pixel(), vec4(0)); imageStore(OF, pixel() + ivec2(imageSize(OF).x / 2, 0), vec4(0)); }
 #endif
 #ifdef FRONT
     ivec2 q = pixel(); int slice = 0;
@@ -163,7 +170,7 @@ void main() {
 #endif
         for (; s < te && T > .025 && i < 400; s += st) {
 #ifdef FLAMES
-            if (flame > 0. && s >= flame) { imageStore(OF, pixel(), vec4(T, C.r + C.g + C.b, flame, 1)); flame = -1.; }     // kept to the end it would cost the loop registers
+            if (flame > 0. && s >= flame) flame = met(flame, T, C.r + C.g + C.b);     // kept to the end it would cost the loop registers
 #endif
 #ifdef FRONT
             for (; slice < 32 && exp2(float(slice) * 12. / 31.) - 1. < s; slice++) imageStore(O, ivec3(q, slice), vec4(C, T));
@@ -250,7 +257,7 @@ void main() {
         carry = clamp((s - te) / st, 0., 1.); fine = min(st / most, 1.); t = te + 1e-3;
     }
 #ifdef FLAMES
-    if (flame >= 0.) imageStore(OF, pixel(), vec4(T, C.r + C.g + C.b, flame, step(1e-6, flame)));
+    for (int k = 0; k < 2 && flame > 0.; k++) flame = met(flame, T, C.r + C.g + C.b);
 #endif
     float mw = 1. - T; if (T < .025 * 1.4) { C /= 1. - T; T = 0.; }
 #ifdef FRONT
