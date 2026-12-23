@@ -54,7 +54,7 @@ public final class WorldModsGameTests {
         h.succeed();
     }
 
-    /** A blast that lights, in a wooden house: the mod of explosions passes its heat to the one of fires. */
+    /** An explosion whose author lights, in a wooden house: the game's fire it leaves on the floor becomes ours. */
     @GameTest(template = "runway", batch = "world_mods_house", timeoutTicks = 4000, skyAccess = true)
     public static void aBlastSetsAWoodenHouseOnFire(GameTestHelper h) {
         if (!ModList.get().isLoaded("zentix_explosions") || !ModList.get().isLoaded("zentix_fires")) {
@@ -65,13 +65,13 @@ public final class WorldModsGameTests {
         GameRules.BooleanValue tick = level.getGameRules().getRule(GameRules.RULE_DOFIRETICK);
         boolean ticked = tick.get();
         tick.set(true, level.getServer());
-        BlockPos from = h.absolutePos(AT.offset(-4, 0, -4)), to = h.absolutePos(AT.offset(4, 5, 4));
+        BlockPos from = h.absolutePos(AT.offset(-4, -1, -4)), to = h.absolutePos(AT.offset(4, 5, 4));
         StrikeGameTests.afterTest(h, () -> {
             for (BlockPos p : BlockPos.betweenClosed(from, to)) Fires.douse(level, p.immutable(), 1, 100);
             tick.set(ticked, level.getServer());
         });
-        for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++) for (int y = 0; y <= 5; y++) {
-            boolean shell = Math.max(Math.abs(x), Math.abs(z)) == 4 || y == 5;
+        for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++) for (int y = -1; y <= 5; y++) {
+            boolean shell = Math.max(Math.abs(x), Math.abs(z)) == 4 || y == 5 || y == -1;
             h.setBlock(AT.offset(x, y, z), shell ? Blocks.OAK_PLANKS : Blocks.AIR);
         }
         Vec3 c = Vec3.atBottomCenterOf(h.absolutePos(AT));
