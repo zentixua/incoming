@@ -38,6 +38,9 @@ import ua.zentix.base.api.Consequences;
 import ua.zentix.base.api.Heat;
 import ua.zentix.base.api.OwnExplosions;
 import ua.zentix.base.api.WorldRules;
+import net.neoforged.fml.ModList;
+import dev.ryanhcode.sable.companion.SubLevelAccess;
+import ua.zentix.base.api.Craft;
 import ua.zentix.blast.api.Detonation;
 import ua.zentix.destruction.api.Destruction;
 import ua.zentix.blast.law.Blast;
@@ -643,5 +646,54 @@ public final class BlastGameTests {
             test.assertTrue(went[0] && dug > 10, "left undone, dug " + dug);
             test.succeed();
         });
+    }
+
+    /** A craft beside a charge is broken by the same law and thrown aside; one behind a wall is not. Without Sable there is nothing to see. */
+    @GameTest(template = "pad", batch = "craft", timeoutTicks = 1200)
+    public static void craftIsHurtByTheSameLaw(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        if (!ModList.get().isLoaded("sable")) {
+            test.succeed();
+            return;
+        }
+        on = false;
+        BlockPos o = floor(test, 30, 24, Blocks.OBSIDIAN), open = o.offset(4, 1, -2), shut = o.offset(-9, 1, -2);
+        fill(level, o.offset(-3, 0, -8), o.offset(-3, 9, 8), Blocks.OBSIDIAN);
+        List<SubLevelAccess> crafts = new ArrayList<>();
+        Vec3[] stood = new Vec3[2];
+        int[] had = new int[1];
+        when(test, o, () -> {
+            for (BlockPos c : List.of(open, shut)) {
+                fill(level, c, c.offset(4, 4, 4), Blocks.OAK_PLANKS);
+                fill(level, c.offset(1, 1, 1), c.offset(3, 3, 3), Blocks.AIR);
+                var server = level.getServer();
+                server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withLevel(level),
+                        "sable assemble area %d %d %d %d %d %d".formatted(c.getX(), c.getY(), c.getZ(), c.getX() + 4, c.getY() + 4, c.getZ() + 4));
+            }
+        });
+        int[] waited = new int[1];
+        test.succeedWhen(() -> {
+            if (crafts.isEmpty()) {
+                for (BlockPos c : List.of(open, shut)) crafts.addAll(Craft.near(level, Vec3.atCenterOf(c.offset(2, 2, 2)), 1));
+                if (crafts.size() < 2) crafts.clear();
+                test.assertTrue(!crafts.isEmpty(), "no craft yet");
+                had[0] = planks(level, crafts.getFirst());
+                for (int i = 0; i < 2; i++) stood[i] = Craft.center(crafts.get(i));
+                Detonation.of(Vec3.atBottomCenterOf(o).add(0, 1, 0), 40, cause()).go(level);
+            }
+            test.assertTrue(waited[0]++ > 40, "still going");
+            int left = planks(level, crafts.getFirst()), safe = planks(level, crafts.getLast());
+            double moved = Craft.center(crafts.getFirst()).x - stood[0].x;
+            if (waited[0] % 100 == 41) System.out.println("LAB craft: " + left + " of " + had[0] + " planks left, moved " + moved + " m; behind the wall " + safe);
+            test.assertTrue(had[0] == 98 && safe == 98, "had " + had[0] + ", behind the wall " + safe);
+            test.assertTrue(left < 98, "the craft is whole");
+            test.assertTrue(left == 0 || moved > .2, "it was not pushed: " + moved);
+        });
+    }
+
+    private static int planks(ServerLevel level, SubLevelAccess craft) {
+        int n = 0;
+        for (BlockPos p : Craft.plotCells(craft)) if (level.getBlockState(p).is(Blocks.OAK_PLANKS)) n++;
+        return n;
     }
 }

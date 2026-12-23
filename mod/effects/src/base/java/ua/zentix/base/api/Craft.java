@@ -5,6 +5,7 @@ import dev.ryanhcode.sable.companion.SubLevelAccess;
 import dev.ryanhcode.sable.companion.math.BoundingBox3d;
 import net.minecraft.core.Position;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 import org.jetbrains.annotations.Nullable;
@@ -188,8 +189,8 @@ public final class Craft {
         }
     }
 
-    /** Plot cells enclosing a craft's world bounds. Reading them still requires ready chunks. */
-    public static Iterable<net.minecraft.core.BlockPos> plotCells(SubLevelAccess sub) {
+    /** Box of plot cells enclosing a craft's world bounds. */
+    public static BoundingBox plotBox(SubLevelAccess sub) {
         var b = sub.boundingBox().toMojang();
         double x0 = Double.POSITIVE_INFINITY, y0 = x0, z0 = x0;
         double x1 = Double.NEGATIVE_INFINITY, y1 = x1, z1 = x1;
@@ -199,8 +200,37 @@ public final class Craft {
                 x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); z0 = Math.min(z0, p.z);
                 x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); z1 = Math.max(z1, p.z);
             }
-        return net.minecraft.core.BlockPos.betweenClosed(net.minecraft.core.BlockPos.containing(x0, y0, z0),
-                net.minecraft.core.BlockPos.containing(x1, y1, z1));
+        return BoundingBox.fromCorners(net.minecraft.core.BlockPos.containing(x0, y0, z0), net.minecraft.core.BlockPos.containing(x1, y1, z1));
+    }
+
+    /** Plot cells enclosing a craft's world bounds. Reading them still requires ready chunks. */
+    public static Iterable<net.minecraft.core.BlockPos> plotCells(SubLevelAccess sub) {
+        BoundingBox b = plotBox(sub);
+        return net.minecraft.core.BlockPos.betweenClosed(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ());
+    }
+
+    /**
+     * A blow that gives the whole craft this speed, and a spin if it does not go through its centre. Server thread.
+     *
+     * @param plot  where it hits, in the craft's frame
+     * @param speed m/s, in the craft's frame
+     */
+    public static void push(SubLevelAccess sub, Vec3 plot, Vec3 speed) {
+        if (broken) return;
+        try {
+            Body.push(sub, plot, speed);
+        } catch (RuntimeException | LinkageError e) {
+            fail(e);
+        }
+    }
+
+    /** Sable itself, beyond its companion: loaded only when there is a craft to push. */
+    private static final class Body {
+        static void push(SubLevelAccess sub, Vec3 plot, Vec3 speed) {
+            if (!(sub instanceof dev.ryanhcode.sable.sublevel.ServerSubLevel body)) return;
+            var handle = dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle.of(body);
+            if (handle != null && handle.isValid()) handle.applyImpulseAtPoint(plot, speed.scale(body.getMassTracker().getMass()));
+        }
     }
 
     /** Exact distance to a posed voxel (rotation and scale included), rather than to a hollow craft's bounds. */

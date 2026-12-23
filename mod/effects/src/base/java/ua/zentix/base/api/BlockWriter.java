@@ -2,18 +2,24 @@ package ua.zentix.base.api;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiConsumer;
+import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import ua.zentix.base.inside.Claims;
 import ua.zentix.base.inside.Shots;
 
@@ -124,15 +130,39 @@ public final class BlockWriter {
      * @return the places that changed
      */
     public List<BlockPos> exploded(BlockWindow decided, List<BlockPos> at, Explosion explosion) {
-        List<BlockPos> asked = new ArrayList<>(at), done = new ArrayList<>(at.size());
+        List<BlockPos> asked = new ArrayList<>(at);
         filter(asked);
+        return explode(decided, asked, explosion, p -> p);
+    }
+
+    /**
+     * As {@link #exploded}, for blocks of a craft, given where they lie in its frame. Protection is asked about the places they have in the world now; the
+     * drops fall there. Sable sees each block go and makes of the rest what it will.
+     *
+     * @param craft {@link Craft#uniqueId}: a place that belongs to another craft by now, or to none, is left
+     */
+    public List<BlockPos> explodedOn(UUID craft, BlockWindow decided, List<BlockPos> at, Explosion explosion) {
+        Map<BlockPos, List<BlockPos>> by = new LinkedHashMap<>();
+        for (BlockPos p : at) if (level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) != null && craft.equals(Craft.containingId(level, new ChunkPos(p)))) by.computeIfAbsent(there(p), k -> new ArrayList<>()).add(p);
+        List<BlockPos> asked = new ArrayList<>(by.keySet()), open = new ArrayList<>();
+        filter(asked);
+        for (BlockPos p : asked) open.addAll(by.get(p));
+        return explode(decided, open, explosion, this::there);
+    }
+
+    private BlockPos there(BlockPos plot) {
+        return BlockPos.containing(Craft.toWorld(level, Vec3.atCenterOf(plot)));
+    }
+
+    private List<BlockPos> explode(BlockWindow decided, List<BlockPos> asked, Explosion explosion, UnaryOperator<BlockPos> falls) {
+        List<BlockPos> done = new ArrayList<>(asked.size());
         if (!explosion.interactsWithBlocks()) return done;
         List<Drop> drops = new ArrayList<>();
         for (BlockPos p : asked) {
             BlockState was = level.getBlockState(p);
             // the block, not its state: a fence lets go of a neighbour that went before it
             if (was.isAir() || !was.is(decided.at(p.getX(), p.getY(), p.getZ()).getBlock())) continue;
-            was.onExplosionHit(level, p, explosion, (stack, place) -> drop(drops, stack, place));
+            was.onExplosionHit(level, p, explosion, (stack, place) -> drop(drops, stack, falls.apply(place)));
             if (level.getBlockState(p) != was) {
                 Shots.changedAround(level, p);
                 done.add(p);
