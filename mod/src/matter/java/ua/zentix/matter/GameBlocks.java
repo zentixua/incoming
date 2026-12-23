@@ -54,6 +54,9 @@ final class GameBlocks implements MatterBlocks {
     void warm(ClientLevel level, BlockPos eye) {
         this.level = level; originX = eye.getX(); originZ = eye.getZ(); near.clear(); topsOf = null; chunkX = Integer.MIN_VALUE;
         new Columns(1, 0, 0, (x, z) -> top(x + originX, z + originZ)); for (int i = 0; i < 64; i++) kind(i & 7, i >> 3);
+        // grass is known by itself: any other block is the first to ask the game's own lists of materials, 14 ms once
+        ClientGas.land().kind(net.minecraft.world.level.block.Blocks.BRICKS.defaultBlockState());
+        for (int i = 0; i < 4; i++) Waves.patch(this, MatterWarm.WAVE, 32 * (i & 1), 32 * (i >> 1), 32, 50);
         for (int i = 0; i < 64; i++) top(originX + 4096 + 16 * (i & 7), originZ + 2 * i);       // where no chunk is held
         far.clear();
     }

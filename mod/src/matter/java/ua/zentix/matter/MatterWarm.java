@@ -4,6 +4,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.matter.source.Dust;
+import ua.zentix.matter.source.Front;
 import ua.zentix.matter.source.Unevenness;
 
 import java.nio.ByteBuffer;
@@ -25,6 +27,9 @@ final class MatterWarm {
         if (begun) return;
         begun = true; Thread t = new Thread(() -> run(ROUNDS), "matter warm-up"); t.setDaemon(true); t.setPriority(Thread.MIN_PRIORITY); t.start();
     }
+
+    /** A wide wave over some ground: it asks many points of a cell. */
+    static final Front WAVE = new Front(new double[]{0, 100}, new double[]{0, 1}, new double[]{1, 1}, new double[]{9, 9}, java.util.List.of(Dust.SAND), new double[][]{{1, 1}}, new double[][]{{1, 1}}, new double[][]{{0, 0}}, new double[]{0, 0}, 1);
 
     /** Ticks still to be used, and what they read with. */
     private static int ticks = 60;
