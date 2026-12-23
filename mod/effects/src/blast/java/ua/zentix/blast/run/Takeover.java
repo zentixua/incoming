@@ -3,10 +3,12 @@ package ua.zentix.blast.run;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -18,6 +20,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Consequences;
+import ua.zentix.base.api.Craft;
 import ua.zentix.base.api.OwnExplosions;
 import ua.zentix.base.api.WorldRules;
 import ua.zentix.blast.law.Charge;
@@ -50,6 +53,11 @@ public final class Takeover {
         bus.addListener(EventPriority.LOWEST, this::detonate);
     }
 
+    /** How those it hurts die: the game keeps it to itself, and an exception may go by it. */
+    public static DamageSource source(Explosion x) {
+        return Author.source(x);
+    }
+
     private boolean takes(ExplosionEvent.Detonate e) {
         Explosion x = e.getExplosion();
         return e.getLevel() instanceof ServerLevel && x.radius() > 0 && x.getBlockInteraction() != Explosion.BlockInteraction.TRIGGER_BLOCK && !OwnExplosions.is(x) && ours.test(x);
@@ -66,14 +74,19 @@ public final class Takeover {
         if (!(e.getLevel() instanceof ServerLevel level) || !takes(e)) return;
         List<LivingEntity> bodies = new ArrayList<>();
         e.getAffectedEntities().removeIf(b -> b instanceof LivingEntity body && bodies.add(body));
-        List<BlockPos> blocks = e.getAffectedBlocks(), was = asked == x ? first : List.of();
+        // blocks of a craft lie in a far corner of the world, where our laws do not reach: the game breaks them
+        List<BlockPos> crafts = new ArrayList<>(), blocks = e.getAffectedBlocks(), was = asked == x ? first : List.of();
+        for (BlockPos p : blocks) if (Craft.inPlotGrid(level, new ChunkPos(p))) crafts.add(p);
+        boolean spared = !was.isEmpty() && blocks.isEmpty();
+        blocks.removeAll(Set.copyOf(crafts));
         LongOpenHashSet shut = new LongOpenHashSet();
         for (BlockPos p : was) shut.add(ChunkPos.asLong(p));
         for (BlockPos p : blocks) shut.remove(ChunkPos.asLong(p));
         Author author = new Author(x);
         Blasts.ALL.add(level, new Blasts.Waiting(author, cause(level, x), x.center(), Charge.ofPower(x.radius()), bodies, author.weak(level, blocks),
-                x.interactsWithBlocks() && (was.isEmpty() || !blocks.isEmpty()), shut, null));
+                x.interactsWithBlocks() && !spared, shut, null));
         blocks.clear();
+        blocks.addAll(crafts);
         asked = null;
         first = List.of();
         Quiet.make(x);

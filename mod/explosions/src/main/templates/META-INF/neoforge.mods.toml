@@ -1,0 +1,41 @@
+modLoader = "javafml"
+loaderVersion = "${loader_version_range}"
+license = "${mod_license}"
+issueTrackerURL = "${mod_url}/issues"
+
+[[mods]]
+modId = "${mod_id}"
+version = "${mod_version}"
+displayName = "Zentix Explosions"
+authors = "${mod_authors}"
+displayURL = "${mod_url}"
+description = '''Every ordinary explosion of the world, of the game and of other mods, goes by one set of laws: its wave, what it breaks and what falls after it.'''
+
+[[dependencies.${mod_id}]]
+modId = "neoforge"
+type = "required"
+versionRange = "[${neo_version},)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.${mod_id}]]
+modId = "minecraft"
+type = "required"
+versionRange = "${minecraft_version_range}"
+ordering = "NONE"
+side = "BOTH"
+
+# Our libraries, nested in this jar: when two mods carry them, the loader takes the newest copy this range allows.
+[[dependencies.${mod_id}]]
+modId = "zentix_matter"
+type = "required"
+versionRange = "${libraries_range}"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.${mod_id}]]
+modId = "zentix_effects"
+type = "required"
+versionRange = "${libraries_range}"
+ordering = "AFTER"
+side = "BOTH"

@@ -136,6 +136,13 @@ public final class Field implements Place, Fire.Told {
         fire.light(at.getX(), at.getY(), at.getZ(), number(cause));
     }
 
+    public void warm(BlockPos at, double seconds, Cause cause) {
+        if (!cause.may().burns() || !level.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK)) return;
+        fresh();
+        fire.off = false;
+        fire.warm(at.getX(), at.getY(), at.getZ(), seconds, number(cause));
+    }
+
     public void douse(BlockPos at, double radius, double water) {
         fresh();
         int r = Mth.ceil(radius);
@@ -446,6 +453,7 @@ public final class Field implements Place, Fire.Told {
         if (fire.idle()) {
             // the next fire asks the claims anew
             refused.clear();
+            writers.clear();
             if (!toldFar.isEmpty()) far(List.of());
             toldFar.clear();
             return false;
@@ -484,7 +492,10 @@ public final class Field implements Place, Fire.Told {
                 boolean yes = good.contains(p.asLong());
                 if (!yes && (chunk(p.getX(), p.getZ()) == null || !writer(e.getIntKey()).ready(p))) continue;
                 poured.remove(p.asLong());
-                if (yes) continue;
+                if (yes) {
+                    caught(p, e.getIntKey());
+                    continue;
+                }
                 refused.add(p.asLong());
                 fire.take(p.getX(), p.getY(), p.getZ());
             }
@@ -499,6 +510,17 @@ public final class Field implements Place, Fire.Told {
             lastFar = now;
             far(gathered());
         }
+    }
+
+    /** A block that answers fire itself, such as TNT, does not burn: it goes, and does what its author has ruled. */
+    private void caught(BlockPos p, int by) {
+        BlockState now = level.getBlockState(p);
+        if (!Stuffs.answers(now)) return;
+        fire.take(p.getX(), p.getY(), p.getZ());
+        // while it still stands, as the game does it
+        now.onCaughtFire(level, p, null, causes.get(by).player(level));
+        List<BlockPos> went = writer(by).set(new BlockWriter.Portion().add(p, now, now.getFluidState().createLegacyBlock()));
+        writer(by).wake(went);
     }
 
     private void tell(Cell c) {

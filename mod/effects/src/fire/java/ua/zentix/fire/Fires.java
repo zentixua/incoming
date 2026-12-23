@@ -19,6 +19,16 @@ public final class Fires {
         Field.of(level).light(at, cause);
     }
 
+    /**
+     * A flame that is no fire of ours touches a block for so long: what it takes to light it is the block's to say, some seconds for boards.
+     *
+     * @return whether it burns now
+     */
+    public static boolean warm(ServerLevel level, BlockPos at, double seconds, Cause cause) {
+        Field.of(level).warm(at, seconds, cause);
+        return burns(level, at);
+    }
+
     /** Heat of an event: a flash warms what sees it, burning things light what they land on. Give it before the blocks it falls on are removed. */
     public static void heat(ServerLevel level, Heat heat, Cause cause) {
         Field.of(level).heat(heat, cause);
