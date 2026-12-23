@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.core.BlockPos;
 import ua.zentix.base.api.Sea;
+import ua.zentix.blast.client.Room;
 import ua.zentix.incoming.client.matter.MatterGame;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.phys.Vec3;
@@ -155,8 +156,8 @@ public final class FarBlasts {
         boolean covered, shut;
         /** The ball in the drawing is not covered by blocks (share of rays, {@link #clear}): the glare and veil at the eye are not cut by depth. */
         float open = 1;
-        /** What the walls round the burst leave its ball, m ({@link #room}); infinite in the open. */
-        double room = Double.POSITIVE_INFINITY, roomBefore = Double.POSITIVE_INFINITY;
+        /** What the walls round the burst leave its ball. */
+        final Room room = new Room();
         /** The cloud's source is still needed (the event is alive). */
         boolean alive = true;
         /** Shock-wave front over time ({@link #front}); null — not computed yet. */
@@ -623,7 +624,7 @@ public final class FarBlasts {
                 continue;
             }
             if (e.soundPending) listen(e, heights, ear, age);
-            if (age < e.ballTicks()) shut(e);
+            if (age < e.ballTicks()) e.room.tick(e.level, new Vec3(e.x, e.y, e.z), reach(e));
             if (clock - e.traced >= RETRACE && traces < TRACES_PER_TICK) {
                 trace(e, heights, ear);
                 if (e.glows) clear(e, ear, age);
@@ -656,73 +657,17 @@ public final class FarBlasts {
         lastDelay = age;
     }
 
-    /** How fast a ball let out of its room grows to its size, m a tick (est.: a fuel ball's own first growth, tens of metres a second). */
-    private static final double LET_OUT = 2;
-
-    /** Way from a point to the first block along an offset, m; infinite: none. */
-    interface Way {
-        double to(double dx, double dy, double dz);
-    }
-
-    /**
-     * Room a burst has between closed walls: the nearest of the ways to the sides, up and to the corners between, at least a metre; infinite when
-     * any of them is open for {@link ua.zentix.matter.MatterBlocks#HALL}: a ball in a yard or by a door stays the law's.
-     */
-    static double room(Way way) {
-        double least = Double.POSITIVE_INFINITY;
-        for (int j = 1; j >= 0; j--) for (int i = -1; i <= 1; i++) for (int k = -1; k <= 1; k++) {
-            if (i == 0 && j == 0 && k == 0) continue;
-            double s = ua.zentix.matter.MatterBlocks.HALL / Math.sqrt(i * i + j * j + k * k), d = way.to(s * i, s * j, s * k);
-            if (d == Double.POSITIVE_INFINITY) return d;
-            least = Math.min(least, d);
-        }
-        return Math.max(1, least);
-    }
-
-    /** The ball stays in a closed room until the server has broken its walls, then grows out through them. */
-    private static void shut(Event e) {
-        e.roomBefore = e.room;
-        double now = room(e.level, new Vec3(e.x, e.y + LIFT, e.z));
-        if (now < Double.POSITIVE_INFINITY) e.room = now;
-        else if (e.room < Double.POSITIVE_INFINITY) e.room = letOut(e.room, reach(e));
-    }
-
-    /** Room a tick after the walls broke, m: wider by {@link #LET_OUT}, none once it holds all of {@link #reach}. */
-    static double letOut(double room, double reach) { return room + LET_OUT > reach ? Double.POSITIVE_INFINITY : room + LET_OUT; }
-
-    /** How far from the burst the ball gets by its law now, m: a room that wide holds nothing of it back. */
+    /** How far from the burst the ball gets by its law now, m. */
     private static double reach(Event e) {
         double t = BlastTime.seconds(BlastTime.ticks(), e.born, 1), x = e.model.ballX(t), y = e.model.ballHeight(t) - LIFT, z = e.model.ballZ(t);
         return e.ballRadius() + Math.sqrt(x * x + y * y + z * z);
     }
 
-    /** Room a burst at {@code from} has between closed walls, m ({@link #room(Way)}). */
-    private static double room(ClientLevel level, Vec3 from) {
-        return room((dx, dy, dz) -> {
-            net.minecraft.world.phys.BlockHitResult hit = level.clip(new net.minecraft.world.level.ClipContext(from, from.add(dx, dy, dz),
-                    net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, net.minecraft.world.phys.shapes.CollisionContext.empty()));
-            // a burst that sits in the block it hit knows no room
-            return hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS || hit.isInside() ? Double.POSITIVE_INFINITY : hit.getLocation().distanceTo(from);
-        });
-    }
-
     /** Whether a burst at {@code at} is in a closed room. */
-    public static boolean closed(ClientLevel level, Vec3 at) { return room(level, at.add(0, LIFT, 0)) < Double.POSITIVE_INFINITY; }
-
-    /**
-     * Share of its way from the burst a ball held to radius {@code r} of its law's goes: its top stays under the ceiling and its side within the
-     * walls, so a ball that fills its room does not move.
-     *
-     * @param way  the law's way, m
-     * @param room what the walls leave, m; infinite in the open
-     */
-    static double held(double r, double law, double way, double room) {
-        double k = law > 0 ? r / law : 1;
-        return way * k <= room - r ? k : Math.max(0, room - r) / way;
-    }
+    public static boolean closed(ClientLevel level, Vec3 at) { return Room.closed(level, at); }
 
     private static double held(Event e, double r, double law, double x, double y, double z, float partial) {
-        return held(r, law, Math.sqrt(x * x + y * y + z * z), room(e, partial));
+        return e.room.held(r, law, Math.sqrt(x * x + y * y + z * z), partial);
     }
 
     /** The ball of {@code model} at {@code t} s as its walls leave it: into[0..2] its way from the burst (up: over the ground), m; returns its radius, m. */
@@ -737,12 +682,7 @@ public final class FarBlasts {
 
     /** Radius the walls leave a ball of radius r in the frame, m. */
     private static double within(Event e, double r, float partial) {
-        return Math.min(r, room(e, partial));
-    }
-
-    /** Room the walls leave in the frame, m. */
-    private static double room(Event e, float partial) {
-        return e.roomBefore < e.room && e.room < Double.POSITIVE_INFINITY ? e.roomBefore + (e.room - e.roomBefore) * partial : e.room;
+        return Math.min(r, e.room.at(partial));
     }
 
     /**

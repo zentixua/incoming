@@ -39,7 +39,20 @@ public final class BlastClient {
     /** Told later than this, s, it is over for ear and eye; its smoke is not. */
     private static final double NEWS = .5;
 
-    private record Burning(Vec3 at, double ground, long born, Fireball ball) {}
+    private record Burning(Vec3 at, double ground, long born, Fireball ball, Room room) {
+        /** The ball at {@code t} s as its walls leave it: x, y, z from the burst and radius, m. */
+        double[] held(double t, float partial) {
+            double x = ball.ballX(t), y = ball.ballHeight(t), z = ball.ballZ(t), law = ball.ballRadius(t), r = Math.min(law, room.at(partial));
+            double k = room.held(r, law, Math.sqrt(x * x + y * y + z * z), partial);
+            return new double[]{x * k, y * k, z * k, r};
+        }
+
+        /** Once a tick. */
+        void walls(ClientLevel level) {
+            double t = Math.max(0, level.getGameTime() - born) / 20., x = ball.ballX(t), y = ball.ballHeight(t), z = ball.ballZ(t);
+            room.tick(level, at, ball.ballRadius(t) + Math.sqrt(x * x + y * y + z * z));
+        }
+    }
 
     /** A mod with a picture of fire of its own (its light on the land, its glare, its far sight) that shows every explosion's in it. */
     public interface Fires {
@@ -75,6 +88,10 @@ public final class BlastClient {
             public void ended(Running.Shown<Shown.Seen> e) {}
         });
         // after the volume
+        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
+            ClientLevel level = Minecraft.getInstance().level;
+            if (level != null && !Minecraft.getInstance().isPaused()) burning.forEach(b -> b.walls(level));
+        });
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (RenderLevelStageEvent e) -> {
             if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL && !burning.isEmpty()) draw(e);
         });
@@ -121,8 +138,10 @@ public final class BlastClient {
             if (glow == null) {
                 Air air = Air.of(level);
                 Fireball ball = new Fireball(shines, 0, 0, high, SiteAir.of(air, air.humidity()));
-                glow = new Glow(ball);
-                if (age < ball.fireSeconds) burning.add(new Burning(from, wet ? from.y : at.y - s.high(), e.born(), ball));
+                Burning one = new Burning(from, wet ? from.y : at.y - s.high(), e.born(), ball, new Room());
+                one.walls(level);
+                glow = new Glow(one);
+                if (age < ball.fireSeconds) burning.add(one);
             }
             cloud.glow(glow);
         }
@@ -146,21 +165,18 @@ public final class BlastClient {
         return new LandBlast.Place(soil, s.high(), hole, Math.PI / 2 * hole * hole * hole, Double.POSITIVE_INFINITY, few, Scene.grounds());
     }
 
-    private record Glow(Fireball ball) implements Matter.Glow {
+    private record Glow(Burning of) implements Matter.Glow {
         private static final double[] LIGHT = new double[4];
 
         @Override
         public double end() {
-            return ball.fireSeconds;
+            return of.ball.fireSeconds;
         }
 
         @Override
         public void at(double age, double[] out) {
-            out[0] = ball.ballX(age);
-            out[1] = ball.ballHeight(age);
-            out[2] = ball.ballZ(age);
-            out[3] = ball.ballRadius(age);
-            ball.emittedLight(age, LIGHT);
+            System.arraycopy(of.held(age, 1), 0, out, 0, 4);
+            of.ball.emittedLight(age, LIGHT);
             System.arraycopy(LIGHT, 0, out, 4, 3);
         }
     }
@@ -179,7 +195,8 @@ public final class BlastClient {
             double t = Math.max(0, (now - b.born) / 20), fire = Fireball.glowShare(b.ball.ballKelvin(t), sky);
             if (fire < .01) continue;
             b.ball.emittedLight(t, light);
-            balls.add(new FireDraw.Ball(b.at.add(b.ball.ballX(t), b.ball.ballHeight(t), b.ball.ballZ(t)), b.ground, b.ball.ballRadius(t), b.ball.picture(t), fire, .5 * Math.min(1, light[0] / 6)));
+            double[] held = b.held(t, e.getPartialTick().getGameTimeDeltaPartialTick(false));
+            balls.add(new FireDraw.Ball(b.at.add(held[0], held[1], held[2]), b.ground, held[3], b.ball.picture(t), fire, .5 * Math.min(1, light[0] / 6)));
         }
         draw.draw(e, balls);
     }
