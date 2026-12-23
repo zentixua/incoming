@@ -1,13 +1,15 @@
 package ua.zentix.incoming.client.sound;
 
 import org.junit.jupiter.api.Test;
+import ua.zentix.scene.sound.Loudness;
+import ua.zentix.scene.sound.PowerMix;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Sources summed into one bus ({@link PowerMix}) and the engine bus under the channel budget ({@link VoiceBudget}). */
 class PowerMixTest {
-    private static final Loudness.Law LAW = Loudness.Law.STRIKE;
+    private static final Loudness.Law LAW = Loudness.Law.QUARTER;
 
     /** One source alone plays as the law maps it alone; N equal sources as one N times as powerful. */
     @Test

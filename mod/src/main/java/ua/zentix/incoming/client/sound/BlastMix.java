@@ -1,9 +1,11 @@
 package ua.zentix.incoming.client.sound;
 
+import ua.zentix.scene.sound.Rumble;
+import ua.zentix.scene.sound.Mix;
 import ua.zentix.incoming.client.fx.BlastSource;
 import ua.zentix.incoming.nuclear.model.BlastModel;
 import ua.zentix.incoming.nuclear.model.HearingModel;
-import ua.zentix.incoming.sound.Air;
+import ua.zentix.base.api.sound.Air;
 
 /**
  * What a conventional blast sounds like at distance d, and how loud — from charge and pressure at the ear
@@ -49,7 +51,7 @@ public final class BlastMix {
      */
     public static final double TOP_PA = 1000 * HearingModel.RUPTURE_ONSET_KPA;
     /** Pitch played by Minecraft ({@code SoundEngine.calculatePitch}). */
-    static final double PITCH_MIN = 0.5, PITCH_MAX = 2;
+    static final double PITCH_MIN = Rumble.PITCH_MIN, PITCH_MAX = Rumble.PITCH_MAX;
     /**
      * Air absorption at 4 kHz under recording conditions, dB/m ({@link Air#alpha}: ISO 9613-1, 20 °C, 70 %): controls
      * the far perspective replacing nearer ones — recording calibration (far already contains its own air), not current air.

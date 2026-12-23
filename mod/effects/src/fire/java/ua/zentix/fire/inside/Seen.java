@@ -2,6 +2,7 @@ package ua.zentix.fire.inside;
 
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import java.util.List;
 import java.util.function.LongConsumer;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
@@ -60,9 +61,34 @@ public final class Seen {
         }
     }
 
+    /** Burning blocks that stand together where the player's chunks do not reach. */
+    public record Far(float x, float y, float z, float blocks, float radius) {}
+
+    /** All of them, now: what is not in the list burns no more, or the player sees its blocks. */
+    record Fars(List<Far> all) implements CustomPacketPayload {
+        static final Type<Fars> TYPE = new Type<>(Base.id("far_fires"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Fars> CODEC = StreamCodec.of((b, f) -> b.writeCollection(f.all, (to, x) -> {
+            for (float v : new float[] {x.x, x.y, x.z, x.blocks, x.radius}) to.writeFloat(v);
+        }), b -> new Fars(b.readList(from -> new Far(from.readFloat(), from.readFloat(), from.readFloat(), from.readFloat(), from.readFloat()))));
+
+        @Override
+        public Type<Fars> type() {
+            return TYPE;
+        }
+    }
+
+    private List<Far> far = List.of();
+
+    /** Client: fires beyond the chunks it has. */
+    public static List<Far> far(Level level) {
+        return level.hasData(SEEN) ? level.getData(SEEN).far : List.of();
+    }
+
     public static void register(IEventBus bus) {
         ATTACHMENTS.register(bus);
-        bus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar("1").playToClient(Change.TYPE, Change.CODEC, (c, context) -> take(context.player().level(), c)));
+        bus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar("1")
+                .playToClient(Change.TYPE, Change.CODEC, (c, context) -> take(context.player().level(), c))
+                .playToClient(Fars.TYPE, Fars.CODEC, (f, context) -> context.player().level().getData(SEEN).far = f.all));
         NeoForge.EVENT_BUS.addListener((ChunkEvent.Unload e) -> {
             if (!(e.getLevel() instanceof Level level) || !level.isClientSide() || !level.hasData(SEEN)) return;
             Seen seen = level.getData(SEEN);

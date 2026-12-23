@@ -1,4 +1,4 @@
-package ua.zentix.incoming.client.sound;
+package ua.zentix.scene.sound;
 
 import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import net.minecraft.client.sounds.JOrbisAudioStream;
@@ -15,9 +15,9 @@ import java.io.InputStream;
  */
 public final class Envelope {
     /** Momentary-loudness window, s (BS.1770). */
-    static final double WINDOW = 0.4;
+    public static final double WINDOW = 0.4;
     /** Step is one tick, s. */
-    static final double STEP = 0.05;
+    public static final double STEP = 0.05;
 
     private Envelope() {}
 

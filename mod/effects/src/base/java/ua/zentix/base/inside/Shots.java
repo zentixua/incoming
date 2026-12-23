@@ -40,6 +40,12 @@ public final class Shots {
         if (c != null) c.sections.remove(SectionPos.asLong(at));
     }
 
+    /** Somebody else changed the world after this tick's first asker. */
+    public static void forget(Level level) {
+        Copies c = TAKEN.get(level);
+        if (c != null) c.sections.clear();
+    }
+
     /** As {@link #changed}, and the neighbours reacted. */
     public static void changedAround(Level level, BlockPos at) {
         changed(level, at);

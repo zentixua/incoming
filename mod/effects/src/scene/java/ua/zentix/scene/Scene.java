@@ -200,6 +200,19 @@ public final class Scene {
      */
     public static void sound(SoundEvent sound, Vec3 at, double reach, float volume, float pitch, double after) {
         double away = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceTo(at);
-        if (away <= reach) Senses.sound(sound, at, reach, volume, pitch, after + away / Shock.SOUND);
+        if (away <= reach) Senses.sound(List.of(new Take(sound, volume, pitch, false)), at, reach, after + away / Shock.SOUND);
+    }
+
+    /**
+     * One recording of an event.
+     *
+     * @param volume at the player's ear before the mix; above 1 where the event is louder than its file
+     * @param view   one of several recordings of the same moment (near, far): they add as one sound. The variants of all of them must match by number
+     */
+    public record Take(SoundEvent sound, double volume, float pitch, boolean view) {}
+
+    /** One event heard in several recordings at once, in {@code after} s: the caller knows how loud it comes. Many events share one mix. */
+    public static void sound(List<Take> takes, Vec3 at, double after) {
+        if (!takes.isEmpty()) Senses.sound(List.copyOf(takes), at, 0, after);
     }
 }

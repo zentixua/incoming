@@ -34,7 +34,22 @@ public final class Fall {
 
     /** What falls after the blocks {@code r} are gone; {@code reach}: how far sideways the building is looked at. */
     public static Fall after(Cells before, Removals r, int reach) {
-        Frame f = Frame.around(before, r.x, r.y, r.z, r.size, reach);
+        Set<Long> torn = new HashSet<>();
+        for (int i = 0; i < r.torn; i++) torn.add(key(r.loosened[i * 3], r.loosened[i * 3 + 1], r.loosened[i * 3 + 2]));
+        Map<Stuff, Stuff> kept = new HashMap<>();
+        Cells cells = torn.isEmpty() ? before : new Cells() {
+            @Override
+            public Stuff at(int x, int y, int z) {
+                Stuff s = before.at(x, y, z);
+                return loosened(x, y, z) ? kept.computeIfAbsent(s, Stuff::kept) : s;
+            }
+
+            @Override
+            public boolean loosened(int x, int y, int z) {
+                return torn.contains(key(x, y, z));
+            }
+        };
+        Frame f = Frame.around(cells, r.x, r.y, r.z, r.size, reach);
         Fall out = new Fall(before, f);
         for (int i = 0; i < r.size; i++) {
             f.remove(r.x[i], r.y[i], r.z[i]);

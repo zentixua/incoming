@@ -9,6 +9,7 @@ PLAYER_FACING = (
     "mod/matter/src/main/**",
     "mod/effects/src/scene/**",
     "mod/effects/src/**/client/**",
+    "mod/effects/src/**/sound/**",
     "tools/build_sounds.py",
     "tools/synth_mod_sounds.py",
     "tools/freesound.py",

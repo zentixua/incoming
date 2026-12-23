@@ -57,6 +57,11 @@ final class Seen implements Cells {
         return p.getX() - round >= cx << 4 && p.getZ() - round >= cz << 4 && p.getX() + round < cx + wide << 4 && p.getZ() + round < cz + wide << 4;
     }
 
+    /** Whether the world still shows this block; server thread. */
+    boolean current(ServerLevel level, int x, int y, int z) {
+        return shot.current(level, x, y, z);
+    }
+
     BlockState state(int x, int y, int z) {
         return shot.at(x, y, z);
     }
