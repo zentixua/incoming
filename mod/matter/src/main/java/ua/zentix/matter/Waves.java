@@ -19,7 +19,7 @@ import java.util.List;
  * A wave wider than {@link #WIDE} m gets one of the few large maps.
  */
 final class Waves {
-    static final int SIDE = 128, LARGE = 512, MOST = 16, FEW = 8, NODES = 64, PIECE = 16;
+    static final int SIDE = 128, LARGE = 512, MOST = 16, FEW = 8, NODES = 64;
     private static final float WIDE = 600;
     /** Seconds before the front that the ground may be read, and the time a frame, however many steps it takes, gives to what no front has reached yet, ns. */
     private static final double AHEAD = 1.5;
@@ -32,7 +32,7 @@ final class Waves {
         final Front law; final float x, z, outer, cell, uneven;
         /** Its age is {@code age} at engine time {@code since} and goes on {@code rate} s a second. */
         double age, since, rate = 1;
-        final long seed; final int layer, side; final float[] map; final List<Piece> pieces = new ArrayList<>();
+        final long seed; final int layer, side, piece; final float[] map; final List<Piece> pieces = new ArrayList<>();
         /** Pieces read so far: they are in the front's order. */
         int read;
         /** What a piece's cells have whatever the ground is, by its place among the pieces: another thread works it out ahead. */
@@ -40,10 +40,10 @@ final class Waves {
 
         /** Of each cell of a piece: how uneven its dust lies, and how high. */
         float[] shape(Piece p) {
-            float[] s = new float[PIECE * PIECE * 2]; double patch = Math.min(WIDE / 2 / outer, 1);       // patches grow with the wave, or its cells would even them out
-            for (int j = 0; j < PIECE; j++) for (int i = 0; i < PIECE; i++) {
+            float[] s = new float[piece * piece * 2]; double patch = Math.min(WIDE / 2 / outer, 1);       // patches grow with the wave, or its cells would even them out
+            for (int j = 0; j < piece; j++) for (int i = 0; i < piece; i++) {
                 float dx = (p.i + i + .5f) * cell - outer, dz = (p.j + j + .5f) * cell - outer; double r = Math.hypot(dx, dz); if (r >= outer) continue;
-                int k = (j * PIECE + i) * 2; s[k] = (float) Unevenness.ground(uneven, seed, dx * patch, dz * patch);
+                int k = (j * piece + i) * 2; s[k] = (float) Unevenness.ground(uneven, seed, dx * patch, dz * patch);
                 s[k + 1] = (float) (law.topAt(r) * (.5 + .5 * Unevenness.ground(uneven, seed + 1, dx * patch, dz * patch)));
             }
             return s;
@@ -53,9 +53,10 @@ final class Waves {
 
         Wave(Front law, float x, float z, double since, double age, float uneven, long seed, int layer, int side) {
             this.law = law; this.x = x; this.z = z; this.since = since; this.age = age; this.uneven = uneven; this.seed = seed; this.layer = layer; this.side = side;
+            piece = side == LARGE ? 8 : 16;       // a large map's cells are asked at many points
             outer = (float) law.outer(); cell = 2 * outer / side; map = new float[side * side * 4];
-            for (int j = 0; j < side; j += PIECE) for (int i = 0; i < side; i += PIECE) {
-                double x0 = i * cell - outer, z0 = j * cell - outer, w = PIECE * cell;
+            for (int j = 0; j < side; j += piece) for (int i = 0; i < side; i += piece) {
+                double x0 = i * cell - outer, z0 = j * cell - outer, w = piece * cell;
                 double near = Math.hypot(Math.max(Math.max(x0, -x0 - w), 0), Math.max(Math.max(z0, -z0 - w), 0)) - cell, far = Math.hypot(Math.max(Math.abs(x0), Math.abs(x0 + w)), Math.max(Math.abs(z0), Math.abs(z0 + w)));
                 if (near < outer) pieces.add(new Piece(i, j, at(law, law.arrival(), near), at(law, law.arrival(), far) + at(law, law.duration(), far)));
             }
@@ -130,18 +131,41 @@ final class Waves {
 
     /** Reads the wave's next piece. */
     private void read(Wave w, MatterBlocks ground) {
-        int at = w.read++; Piece p = w.pieces.get(at); float[] m = new float[PIECE * PIECE * 4], s = w.ahead.getAndSet(at, null); if (s == null) s = w.shape(p);
-        for (int j = 0; j < PIECE; j++) for (int i = 0; i < PIECE; i++) {
-            float dx = (p.i + i + .5f) * w.cell - w.outer, dz = (p.j + j + .5f) * w.cell - w.outer; int k = (j * PIECE + i) * 4; double r = Math.hypot(dx, dz);
-            m[k] = ground.height(w.x + dx, w.z + dz);
-            if (r < w.outer) {
-                Dust g = ground.kind(w.x + dx, w.z + dz);
-                Amounts a = w.law.lifted(g, r, 0, 1e9); float u = s[k / 2];
-                m[k + 1] = (float) (a.fine() + a.mist()) * u; m[k + 2] = (float) a.coarse() * u; m[k + 3] = Math.min(s[k / 2 + 1], 999) + 1000 * kind(g);
+        int at = w.read++; Piece p = w.pieces.get(at); int side = w.piece; float[] m = new float[side * side * 4], s = w.ahead.getAndSet(at, null); if (s == null) s = w.shape(p);
+        for (int j = 0; j < side; j++) for (int i = 0; i < side; i++) {
+            float dx = (p.i + i + .5f) * w.cell - w.outer, dz = (p.j + j + .5f) * w.cell - w.outer; int k = (j * side + i) * 4; double r = Math.hypot(dx, dz);
+            if (r >= w.outer) m[k] = ground.height(w.x + dx, w.z + dz);
+            else {
+                Patch g = patch(ground, w.law, w.x + dx, w.z + dz, w.cell, r); m[k] = g.height; float u = s[k / 2];
+                m[k + 1] = g.fine * u; m[k + 2] = g.coarse * u; m[k + 3] = Math.min(s[k / 2 + 1], 999) + 1000 * kind(g.kind);
             }
             System.arraycopy(m, k, w.map, ((p.j + j) * w.side + p.i + i) * 4, 4);
         }
-        upload(w.side == LARGE ? large : map, p.i, p.j, PIECE, PIECE, w.side == LARGE ? w.layer - MOST : w.layer, m);
+        upload(w.side == LARGE ? large : map, p.i, p.j, side, side, w.side == LARGE ? w.layer - MOST : w.layer, m);
+    }
+
+    /** Blocks between the points a cell of the map is asked at, a house's half (est.), and the most of them along its side. */
+    private static final float HALF_HOUSE = 7;
+    private static final int POINTS = 5;
+
+    /** The ground of one cell of a wave's map: its mean height, the dust a square metre of it gives, and the kind that gives most of it. */
+    record Patch(float height, float fine, float coarse, Dust kind) {}
+
+    /** A cell is wider than a house: asked at one point, a lone house would give the dust of its cell's whole width, or none. Far off one point must do. */
+    static Patch patch(MatterBlocks ground, Front law, float x, float z, float cell, double r) {
+        int n = ground.near(x, z) ? Math.clamp((int) Math.ceil(cell / HALF_HOUSE), 1, POINTS) : 1; Dust[] kinds = new Dust[n * n]; int[] times = new int[n * n]; int met = 0; double height = 0;
+        for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) {
+            float px = x + ((i + .5f) / n - .5f) * cell, pz = z + ((j + .5f) / n - .5f) * cell; Dust d = ground.kind(px, pz); int k = 0;
+            height += ground.height(px, pz); while (k < met && kinds[k] != d) k++;
+            if (k == met) kinds[met++] = d;
+            times[k]++;
+        }
+        double fine = 0, coarse = 0, most = -1; Dust kind = kinds[0];
+        for (int k = 0; k < met; k++) {
+            Amounts a = law.lifted(kinds[k], r, 0, 1e9); double share = (double) times[k] / (n * n), f = (a.fine() + a.mist()) * share, c = a.coarse() * share;
+            fine += f; coarse += c; if (f + c > most) { most = f + c; kind = kinds[k]; }
+        }
+        return new Patch((float) (height / (n * n)), (float) fine, (float) coarse, kind);
     }
 
     private static double at(Front law, double[] v, double at) {
@@ -190,7 +214,7 @@ final class Waves {
         for (Wave w : waves) for (Piece p : w.pieces) {
             if (p.from >= w.ageAt(until)) break;
             if (p.until < w.ageAt(from)) continue;
-            for (int j = p.j; j < p.j + PIECE; j += 2) for (int i = p.i; i < p.i + PIECE; i += 2) {
+            for (int j = p.j; j < p.j + w.piece; j += 2) for (int i = p.i; i < p.i + w.piece; i += 2) {
                 int k = (j * w.side + i) * 4;
                 if (w.map[k + 1] + w.map[k + 2] < Front.SEEN) continue;
                 float dx = (i + .5f) * w.cell - w.outer, dz = (j + .5f) * w.cell - w.outer; double r = Math.hypot(dx, dz), a = at(w.law, w.law.arrival(), r);

@@ -38,12 +38,15 @@ The engine is a product of its own inside this repository; Incoming is its first
   ground (`Amounts`, `Ground`), never from the wanted picture.
 
 ## Moving solids
-- `Matter.add(Solid, Motion)` gives a `Body`; `stop()` when it is gone or is blocks. Add it in the tick its blocks go, stop it in the tick they are set: the engine keeps the place shut until it has read them (`Bodies`, `MatterBlocks.current`).
+- `Matter.add(Solid, Motion)` gives a `Body`; `stop()` when it is blocks, `vanish()` when it is gone and none stand in its place (the place opens at the next step, once the blocks it was made of are read). Add it in the tick its blocks go, stop it in the tick they are set: the engine keeps the place shut until it has read them (`Bodies`, `MatterBlocks.current`).
 - A brick with a body has `Brick.body`; its openness on the card is the blocks' less the bodies' share, and `whole()` (`body.glsl`) gives the blocks' again: matter is carried with it, the pressure with the rest. Programs that need both
   are listed in `MatterEngine.AMONG` and compiled a second time with `SOLID`; a new solver pass that reads openness decides which of the two it means.
 - Bodies shut air in, and a pocket whose walls move has no pressure that solves it: beside a body the air gives way (`GIVE`, `parted.csh`). Without it the flow runs away within a second (`run.sh bodies … only=pile`); in a slot of one cell it gives way more (`SLOT`, `only=storeys`). Where a jet is: `LabFastest` (`where=1` with `log=1`).
 - The log's `matter=` counts at most 10/m in a cell (`stats.csh`): young dense dust is under-counted and the number grows as it thins. Whether matter is kept, `held()` tells. `bounded` in a player's log over 0 means the net under it was met: a fault to look for.
-- `run.sh bodies` holds it; without bodies `.state` files stay equal to the byte.
+- Blocks shut air in too: `Brick.under` marks a brick with a shut face over air; there a walled cell under such a face gives way (`parted.csh`), never open air. Ask a flag of a brick by `walled`, `bodied`, `roofed`, never the whole word (`BrickFlagsTest`). A rate a coarse cell gets by its air is an amount over that air as the byte holds it,
+  never a mean of the fine rates: 1/255 is the least a byte says (`restrict.csh`). Changed bricks go through `filled.csh`; a new program must run in the rehearsal (`MatterWarm`, here `MatterEngine.change`) or the first event waits for it.
+- `[matter] RUNAWAY` in a log (`Runaway`) is a fault of the solver: matter was made, or the air stays faster than a source drives it. `run.sh rooms` holds it; which level starts it is seen from the pressure of each level after its sweeps, coarsest first.
+- `run.sh bodies` holds the bodies; without them, and without torn air, `.state` files stay equal to the byte.
 
 ## Time
 - A step is 0.05 s, shared out over the frames until the next one is due (`begin`, `work`). Between steps the picture moves on with
@@ -66,10 +69,11 @@ The engine is a product of its own inside this repository; Incoming is its first
 - Heights come from `Land.top`, ours `Terrain.dustTop`. The server never sends clients `MOTION_BLOCKING_NO_LEAVES`: reading it answers the world's bottom,
   and dust is born there unseen (`ClientHeightmapTest`).
 - Waves read their ground in small pieces, what the front reaches now at once and what comes next within 1 ms a frame; a wave wider than `Waves.WIDE` takes one of the few large maps.
+  A cell of a nuclear wave's map is about 40 m: where the chunks are loaded it is the mean of points 7 m apart (`Waves.patch`), or one house would give the dust of the whole cell. Large maps are read in pieces of 8 cells: one of 16 took 20 ms of a frame.
 
 ## Bricks and cost
 - The Effects setting gives bricks, cell angle and time (`OurSurroundings.settings`); a slow card gets larger cells, never less matter. When
-  bricks run short all cells grow (`tight`), and bricks that would go soon (empty, finer than asked for, even) give their slot to new matter at once (`MatterGrid.spare`), those beside busy cells (`Brick.claimed`) last. A step costs by the brick, so a brick that holds nothing is the first thing to look for
+  bricks run short all cells grow (`tight`), and bricks that would go soon (empty, finer than asked for, even) give their slot to new matter at once (`MatterGrid.spare`) but never those a neighbour's matter is about to enter, unless finer than asked for (`Brick.claimed`, `leaves`): dropped, the neighbour makes them again a step later, blocky, and those begun together did so in one beat, a flash of the whole cloud every six steps. A step costs by the brick, so a brick that holds nothing is the first thing to look for
   (`run.sh bench … facts=1`). Fine bricks whose blocks were read and are full are dropped and remembered (`MatterGrid.full`) until `reread` names them, never by an estimate (`run.sh tunnel`); a brick
   of cells over 1 m may look full over a closed room, so it is never dropped for that. A new brick count is taken when the air is clean.
 - A brick goes to coarser cells once its matter is even (`fine` of `stats.csh`: soot, dust and mist over their neighbours' mean). A kind of matter left
@@ -85,7 +89,7 @@ The engine is a product of its own inside this repository; Incoming is its first
 - `march.csh` runs its loop for every pixel in every scene: a value kept through it costs registers, so all rays, whether it is used or not (the night's
   colours alone took 128 to 144 on AMD's compiler and every scene paid). What only some frames need is a program of its own (`NIGHT`).
 - Strokes, hair or combs in the detail: gas keeps its volume, so the map from a place to its carried coordinate must have determinant about 1. Under 0.5 it is a seam,
-  neighbours begun from different seeds and smeared (`coords.csh`: `begun`, `KEPT`); 1 but long and thin is shear (`TEAR`, and neighbours evened out at each step: 2 : 1 already reads as rows close by). `StrikeLab view … detail=0` tells the detail from the matter.
+  neighbours begun from different seeds and smeared (`coords.csh` begins a phase again everywhere at once, while it is not seen: `Turns`); 1 but long and thin is shear (`TEAR`, and neighbours evened out at each step: 2 : 1 already reads as rows close by). `StrikeLab view … detail=0` tells the detail from the matter.
 - Matter is lit by `Daylight` (sun and sky parted by the air), never by the frame's sky colour; dust albedos come from `Dust.red`/`blue`, never from
   `fx.smoke.Matter.r`/`b`, which are screen colours. Either mistake turns clouds violet.
 - Whatever draws after the engine at a distance asks it how much matter is in front (`matter_front.glsl`, `Matter.seen`, `MatterPass.bindFront`).

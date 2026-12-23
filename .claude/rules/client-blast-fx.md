@@ -44,7 +44,8 @@ strikes: `client-smoke.md`; the effects layer: `client-fx.md`.
   ~2.5 min at ~2 MW, a missile ~16 min). It burns, smokes and lights by the fires
   library (`fire.md`). The rest of this item and the next is only for recordings made before it, which carry `S2C.FuelFire`:
   Minecraft fire on the blocks. From 0.8 of draw distance, where fire blocks melt, the
-  far flame body, and at any range glare and veil, come from `FireSmoke.far` (as substation oil). Flame light on the
+  far flame body, and at any range glare and veil, come from `FireSmoke.far`; substation oil has no fire blocks,
+  its body comes from there at any distance. Flame light on the
   world stays `HeatPass` (`FireSmoke.heat`, from the middle of the burning cells): block light 15 dies within ~14
   blocks, a 2–3 MW flame lights tens of metres at night.
 - Fuel smoke and sound of those recordings start at the client from `S2C.FuelFire` (`BlastEffects.fuelFire` → `FireSmoke.fuel`,

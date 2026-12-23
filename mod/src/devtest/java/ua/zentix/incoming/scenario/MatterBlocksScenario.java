@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.OptionalInt;
+import ua.zentix.sandbox.Sandbox;
 
 /**
  * Gas cells of a real client ({@code matter-blocks}): a town of houses in the sandbox's flat world, the cost of a brick at
@@ -47,7 +48,7 @@ final class MatterBlocksScenario {
     }
 
     MatterBlocksScenario() {
-        new Sandbox();
+        Sandbox.open();
         NeoForge.EVENT_BUS.addListener(this::tick);
         NeoForge.EVENT_BUS.addListener(this::frame);
         steps.add(() -> command("tp @a 144.5 " + (Y + 30) + " 144.5 0 30"));

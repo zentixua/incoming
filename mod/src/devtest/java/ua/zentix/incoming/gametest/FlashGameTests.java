@@ -291,11 +291,11 @@ public final class FlashGameTests {
                         failure = "scorch and wall silhouettes belong to different detonation layers #" + d.id() + " (time " + d.gameTime() + "):" + layers;
                     }
                 }
-            } else if (w.plannedChunks() > 0 || w.prepTiles() > 0) {
+            } else if (NuclearGameTests.left(h, w, d) > 0 || w.prepTiles() > 0) {
                 // preparation releases squares according to readings and background plans - according to the wall clock
                 RuinBackgroundGameTests.gamePace(tickAt);
                 if (level.getGameTime() < d.gameTime() + 2400) return;
-                failure = "preparation did not release the squares: left " + w.plannedChunks() + ", squares " + w.prepTiles();
+                failure = "preparation did not release the squares: left " + NuclearGameTests.left(h, w, d) + ", squares " + w.prepTiles();
             } else {
                 restore.run();
                 h.succeed();

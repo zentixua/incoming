@@ -39,6 +39,18 @@ final class LabFastest {
         return s.toString();
     }
 
+    /** Pressure over the air's density times the step, m²/s, in the finest cells at places. */
+    static String pressure(MatterEngine e, double[]... at) {
+        int PAD = MatterEngine.PAD, ax = e.ax, ay = e.ay; java.nio.FloatBuffer q = org.lwjgl.system.MemoryUtil.memAllocFloat(ax * PAD * ay * PAD * e.az * PAD); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, e.p); GL11C.glGetTexImage(GL12C.GL_TEXTURE_3D, 0, GL11C.GL_RED, GL11C.GL_FLOAT, q); StringBuilder s = new StringBuilder("p");
+        for (double[] p : at) {
+            Brick best = null; int x = 0, y = 0, z = 0;
+            for (Brick b : e.grid.at) if (b != null && (best == null || b.level < best.level)) { double h = MatterGrid.ACROSS[b.level]; int i = (int) Math.floor(p[0] / h) - b.x * 16, j = (int) Math.floor(p[1] / MatterGrid.UP[b.level]) - b.y * 16, k = (int) Math.floor(p[2] / h) - b.z * 16; if (i >= 0 && j >= 0 && k >= 0 && i < 16 && j < 16 && k < 16) { best = b; x = i; y = j; z = k; } }
+            // what is kept is the detail over the coarser levels: a room's walls are not in theirs
+            s.append(best == null ? " -" : String.format(java.util.Locale.ROOT, " %.1f", q.get(best.slot % ax * PAD + 1 + x + ax * PAD * (best.slot / ax % ay * PAD + 1 + y + ay * PAD * (best.slot / (ax * ay) * PAD + 1 + z)))));
+        }
+        org.lwjgl.system.MemoryUtil.memFree(q); return s.toString();
+    }
+
     /** From a point to the nearest box, m; 0 in one. */
     private static double near(Bodies of, double x, double y, double z) {
         double least = Double.POSITIVE_INFINITY;

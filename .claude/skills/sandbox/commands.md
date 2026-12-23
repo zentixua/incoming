@@ -7,7 +7,7 @@ Pitfalls: `.claude/rules/client-scenario.md`.
 
 ## Start, stop, check
 - `tools/sandbox.sh start [shaders] [dh] [gpu]`: vanilla (shared GPU slot or CPU, skill `client-runs`, "Vanilla rendering") unless
-  `shaders`, `dh` or `gpu`. Mod-only client (sable-companion alongside: not embedded in dev); `shaders` adds
+  `shaders`, `dh` or `gpu`. Incoming alone, or the mods of `--mods` and `--jars` (sable-companion alongside: not embedded in dev); `shaders` adds
   Sodium/Iris/the host shaderpack from the instance, `dh` Distant Horizons; `sodium` Sodium without a pack. Flat world
   (`Sandbox`: bedrock, stone, dirt, grass, grass top y 64; noon, no weather/mobs; the same world every launch),
   headless in nested KWin, as a laptop job (unit `incoming-job-sandbox-<tree_id>`). Own `run/sandbox`: installs no mods
@@ -18,7 +18,7 @@ Pitfalls: `.claude/rules/client-scenario.md`.
 - GPU mode takes the session's GPU lease before building (`--wait` joins the queue; refusals and queue: `rigs.md`).
   Finish visuals with `stop`, then `tools/gpu_lease.sh release`; otherwise the lease expires after 10 idle minutes. A
   failed startup releases a newly acquired lease.
-- Matter engine: `INCOMING_MATTER=exact` (every step is taken before the frame, and GL state left changed after the
+- Matter engine: `INCOMING_MATTER=exact`, the default where there is no GPU (every step is taken before the frame, and GL state left changed after the
   pass is an ERROR line); `INCOMING_MATTER_BRICKS=<n>` instead of the setting's, `INCOMING_MATTER_CLEAN=<s>` of clean air before
   its memory goes. A frozen moment (`server tick freeze`, then `cam`, `time`, `pane`, `snap`) gives many frames of one cloud:
   on llvmpipe a step costs 1.5-6 s, a standing frame .2 s.
@@ -36,8 +36,11 @@ Pitfalls: `.claude/rules/client-scenario.md`.
   warm, a `real bunker town 1` shot with two frames and sound 134 s.
 
 ## Commands
-`tools/sandbox.sh fx '<command>'` (a file in `run/sandbox/fx/inbox`, result `*.done`) or `/fx …` in chat; parser and
-list: `SandboxCommand`.
+`tools/sandbox.sh fx '<command>'` (a file in `run/sandbox/fx/inbox`, result `*.done`) or `/fx …` in chat; the lists with
+every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming's: `blast`, `real`, `raid`, `nuke`, `airburst`, `sam`, `launch`, `flight`, `inbound`, `approach`,
+`spent`, `surface`, `icbm`, `arrival`, `ui`, `collapse`, `rejoin`, `diag`, `feed`), `LabPart` (`lab`).
+- `do <server command>`: any mod's effect, run at the point; time from the command, wind of `air`. New ground each time; while a `scenery` or `house` stands it plays there, and what it breaks
+  stays broken until the scenery is set again. A command that fails is the effect's error.
 - `blast <weapon> [seed] [height]`: a client-only explosion packet through the same entry as the server's
   (`ClientHooks.blast`): game look and sound without server crater/fire/debris, ground intact, repeatable. Height above
   grass gives an airborne point; `house <height> [half-width]` a roof impact with solid stone brick beneath; `house 0`
@@ -51,7 +54,8 @@ list: `SandboxCommand`.
 - `real <weapon> [deck|concrete <m> | paved | sealed | on <block>]`: a real warhead explosion (`Warheads.detonate`) on untouched
   ground each time (320-block +X steps; other effects return to the original point). `deck`: bridge centre, a stone
   deck this many metres above a water channel along X, slab breach; `concrete` the same in concrete; `paved` a metre of
-  black concrete on the ground; `sealed` a closed 9×9×4 m room (2 m concrete walls, 8 m stone roof) built 20 ticks
+  black concrete on the ground; `street` the blocks of `town` with lamp posts; `substation` a working one 2 m
+  away, whose oil then burns; `sealed` a closed 9×9×4 m room (2 m concrete walls, 8 m stone roof) built 20 ticks
   before the charge (camera inside: `--cam '3 1.6 0 0'`); `on` that
   block ±48 m round the point, 6 deep.
 - `town [n]` / `field [n]`: a town block or grass with white/black concrete marker pairs along the street, faces
@@ -86,6 +90,8 @@ list: `SandboxCommand`.
 - `later <s>|now <x0> <y0> <z0> <x1> <y1> <z1> <block>`: the server fills a box at that effect second, or at once: a wall
   that opens, a pit dug under standing dust. Coordinates from the point, y 0 the first block above ground, within ±64,
   at most 4096 blocks; `later off` disarms and restores what it replaced.
+- `film <name> <fps> <from s> <to s>`: the next effect as `fx/out/<name>/clip.mp4`, each frame at its exact second (`FrameClock`): client and server go frame by
+  frame, sky clouds start the same. `walk <m/s> [from s] [until s]`: the camera goes straight ahead. Start with `--exact`, or a compositor shrinks the window.
 - `rejoin seek|join <s>`: the effect as a replay seek or a player joining at that second sees it.
 - The hard smoke scenes in one run, each frame at the same second for every branch: `tools/matter_scenes/` (README).
 - `arrival [count] [flash]`: a client-only 12-second terminal sequence (1–128 heads), warning and authoritative
@@ -98,7 +104,7 @@ list: `SandboxCommand`.
   clear|rain` (then `wait 40` for client rain/humidity); `overlay on` (model values over the frame: effect time,
   distance, last and distant explosions, ear sound with pressure/echo/hearing, fires, `describe` lines of the same
   classes as `SCENARIO`; with `near`, front relative to point/eye, pressure at the point, debris/dust streaks
-  `NukeDust.describe`); `clear` removes everything (`IncomingClient.resetSession`, like a world exit).
+  `NukeDust.describe`); `clear` removes everything (each part its own: Incoming's `IncomingClient.resetSession`, like a world exit).
 - `air standard|light|<tick> [real]`: the game time `blast`, `raid`, `fire` and `sam` take their wind at (`Wind.at`;
   standard 6.6 m/s at 10 m, light 2.9 m/s, tick 20842100 is calm); it stays set until changed. `real`: server strikes and launches
   take it too, and `real` strikes a fixed seed (same crater and fragments every run).
@@ -111,7 +117,7 @@ list: `SandboxCommand`.
 
 ## Nuclear effects near the camera: `nuke <kt> [air|ground] near [m] [dry]`
 The `debris` scene without a new client (`dry`: savanna site): at a fresh location a stone-brick house with glass panes
-and a plank roof, a glass-windowed plank house (dry fuel behind north windows, hay bales outside: `Sandbox.furnish`),
+and a plank roof, a glass-windowed plank house (dry fuel behind north windows, hay bales outside: `IncomingPart.furnish`),
 three oaks (`ClientScenario.debrisEvents` layout); the burst `m` north (default 2000). Effect time (`--at`) is front
 arrival at the houses by the client detonation clock; frames from −10 s are allowed. Camera `--cam '60 15 0 5'`. The
 wave is the scenarios' (sound-speed scale 1.0 via `TestScale`): a 15 kt front reaches houses 2 km away in ~4 game
@@ -156,7 +162,7 @@ before the take moves on, so files are whole when `shot`/`fx` returns.
 
 ## Hot replacement
 Agent `ua.zentix.hotswap.HotswapAgent` (source set `src/sandboxAgent`, not in the jar) watches
-`build/classes/java/*` of the mod and of its libraries (`mod/matter`, `mod/effects`) and replaces loaded classes once Gradle finishes writing (`fx/hotswap` number and
+`build/classes/java/*` of the mods it runs, of the libraries and of the sandbox itself and replaces loaded classes once Gradle finishes writing (`fx/hotswap` number and
 result). `swap` also reloads resources like F3+T (`fx reload`): shaders, textures, sounds, language; the sound engine
 restarts (`OwnSources` forgotten, `audio.wav` restarted). `reload` ends when the loading screen is gone and the pause
 has ended. Without restart: method bodies, their numbers and javac-inlined constants, new classes. `restart` (~20 s)
