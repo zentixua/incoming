@@ -81,7 +81,7 @@ game simulated".
 ## 3. Inventory
 
 Grouped by clock (real durations: vanilla day / 24-hour day / stopped day; 15 kt, game preset; conventional clouds
-with `CloudModel.Air(n 0.01, wind 3 or 8 m/s, shear 0.2, stability class 3, humidity 0.5)`; other air inputs move the
+with `SiteAir(n 0.01, wind 3 or 8 m/s, shear 0.2, stability class 3, humidity 0.5)`; other air inputs move the
 numbers by up to a quarter):
 
 **Real time (ticks), all days alike**

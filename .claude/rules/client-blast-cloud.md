@@ -1,18 +1,21 @@
 ---
 paths:
   - "mod/src/main/java/ua/zentix/incoming/client/fx/smoke/CloudModel.java"
-  - "mod/src/main/java/ua/zentix/incoming/client/fx/smoke/FireballRadiation.java"
-  - "mod/src/main/java/ua/zentix/incoming/client/fx/smoke/Thermal.java"
+  - "mod/effects/src/blast/java/ua/zentix/blast/law/Fireball.java"
+  - "mod/effects/src/blast/java/ua/zentix/blast/law/Radiation.java"
+  - "mod/effects/src/blast/java/ua/zentix/blast/law/Thermal.java"
   - "mod/src/main/resources/assets/incoming/textures/fx/particle/fireball*"
   - "mod/src/test/java/ua/zentix/incoming/client/fx/smoke/CloudModelTest.java"
   - "mod/src/test/java/ua/zentix/incoming/client/fx/smoke/ShownLightTest.java"
-  - "mod/src/test/java/ua/zentix/incoming/client/fx/smoke/FireballRadiationTest.java"
+  - "mod/effects/src/test/java/ua/zentix/blast/law/RadiationTest.java"
+  - "mod/effects/src/test/java/ua/zentix/blast/law/FireballTest.java"
   - "mod/src/test/java/ua/zentix/incoming/client/fx/smoke/SootAlbedoTest.java"
 ---
 
 # Conventional fireball
 
-The fireball of ordinary weapons (`fx/smoke/CloudModel`): size, rise, temperature, light, heat, burn times, crater fuel. The smoke and
+One fireball for ordinary explosions and strikes: size, rise, temperature, light, heat and burn times are the explosions library's `Fireball`; `fx/smoke/CloudModel` adds to it what only a strike has (crater fuel, the vapour, the target).
+Who draws it: `BlastClient.fires`. With Incoming an ordinary explosion gets the same event as a strike (`FarBlasts.ordinary`, silent: picture, glare, light on land, front, far sight); without it the library's `FireDraw` draws the same law. The smoke and
 dust it leaves are the matter engine's (`matter.md`), given by the explosions library's laws (`blast.md`; `client/matter/source/Burst` only names charge, fuel, ground and crater); other blast effects:
 `client-blast-fx.md`.
 
@@ -24,11 +27,11 @@ dust it leaves are the matter engine's (`matter.md`), given by the explosions li
 
 ## Fire body and its light
 - Glowing gas (above the Draper point) is the ball, the fire body; it melts into the engine's smoke by the share it
-  still glows (`CloudModel.glowShare(K, sky)`: 798 → 1200 K, B(T) against the sky's light on smoke `SMOKE_SEEN`·sky from
+  still glows (`Fireball.glowShare(K, sky)`: 798 → 1200 K, B(T) against the sky's light on smoke `SMOKE_SEEN`·sky from
   `FarView.skyLuminance`; exactly 0 and 1 beyond the 0.02 contrast threshold both ways, between by the log of the
   ratio). B/(B + s) never reaches 1, and the ball carries tons of dust: 0.04 % of it is a dark clump by day.
   As it melts its own soot goes with the fire and is lit by it (`fx.fsh` `ballSoot`): black, or gone before the fire, it showed the sky as a blue film.
-- The ball's light outward is one flux (`CloudModel.emittedLight`: a grey body with the `FireballRadiation` budget ×
+- The ball's light outward is one flux (`Fireball.emittedLight`: a grey body with the `Radiation` budget ×
   `glowShare(K)`), taken alike by `FxLights`, the world (`FarBlasts.heat` →
   `HeatPass`) and the clouds' glow, independent of sky light (`ShownLightTest`). The body's contrast with day smoke is
   presentation of visibility, not of emission. Below the Draper point the flux fades smoothly within the budget.
@@ -64,9 +67,9 @@ dust it leaves are the matter engine's (`matter.md`), given by the explosions li
   not a halo sprite.
 
 ## Cooling and handoff
-- After burning the ball cools by drawing in air (`CloudModel.cooling`: MTT thermal from the ball's radius and
-  temperature at burn end; radius from the CCPS ball to the heat-holding volume, `CloudModel.handoff`); light is that
+- After burning the ball cools by drawing in air (`Fireball.cooling`: MTT thermal from the ball's radius and
+  temperature at burn end; radius from the CCPS ball to the heat-holding volume, `Fireball.handoff`); light is that
   temperature's black body down to the Draper point.
 - The ball has one place for everything (`ballX`/`ballHeight`/`ballZ`: sprite, light and heat move with the wind). The fuel ball grows from the ground, centre rising exactly to 0.75·D at burn end
   (`fireballGrowsFromTheGroundWithoutJumps`, `fireballTravelsWithTheWind`). An air burst's products ball sits at
-  the burst point (`CloudModel.onGround`: 0.45 R·(1 − hob/R)), not a hemisphere.
+  the burst point (`Fireball.onGround`: 0.45 R·(1 − hob/R)), not a hemisphere.
