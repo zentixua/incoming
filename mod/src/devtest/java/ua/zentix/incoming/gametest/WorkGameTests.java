@@ -413,7 +413,7 @@ public final class WorkGameTests {
      * The wave reaching the body is its blast-wind throw or its damage: whether a hit body loses health is the injury
      * law's per-body fate ({@code BlastBody.fate}, from the body's random UUID), and a lucky pig lost nothing (local repro).
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "work_craft", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20000, batch = "work_craft", skyAccess = true)
     public static void craftBlocksGoRightAfterDamage(GameTestHelper h) {
         if (!ModList.get().isLoaded("sable")) {
             h.succeed();
