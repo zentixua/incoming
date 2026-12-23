@@ -61,10 +61,10 @@ public final class DestructionMod {
         bus.addListener((ServerStoppedEvent e) -> {
             falls = null;
             panes = null;
+            cracks = null;
         });
         bus.addListener((LevelEvent.Unload e) -> {
             if (panes != null && e.getLevel() instanceof ServerLevel level) panes.forget(level);
-            cracks = null;
         });
         bus.addListener((TagsUpdatedEvent e) -> Materials.forget());
         bus.addListener((DataMapsUpdatedEvent e) -> Materials.forget());

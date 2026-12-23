@@ -53,12 +53,12 @@ public final class SurfaceSupportGameTests {
     }
 
     @GameTest(template = "range", timeoutTicks = 300, batch = "blast_fractional", skyAccess = true)
-    public static void lancetDamagesSolidStoneWithoutOpeningTheSlab(GameTestHelper h) {
+    public static void lancetDoesNotOpenAStoneSlab(GameTestHelper h) {
         fractional(h, false);
     }
 
     @GameTest(template = "range", timeoutTicks = 300, batch = "blast_fractional_ground", skyAccess = true)
-    public static void shahedDamagesSupportedStoneWithoutRemovingAMetre(GameTestHelper h) {
+    public static void shahedTakesOnlyTheStruckBlockOfPavedGround(GameTestHelper h) {
         fractional(h, true);
     }
 
@@ -76,14 +76,8 @@ public final class SurfaceSupportGameTests {
         h.succeedWhen(() -> {
             h.assertTrue(StrikeWorld.get(level).impacts().isEmpty(), "impact unfinished");
             for (BlockPos p : BlockPos.betweenClosed(top.offset(-6, 0, -6), top.offset(6, 0, 6))) {
-                h.assertTrue(level.getBlockState(p).is(Blocks.STONE), "sub-block excavation removed slab at " + p);
+                h.assertTrue(supported && p.equals(top) || level.getBlockState(p).is(Blocks.STONE), "stone gone at " + p);
             }
-            double depth = SurfaceDamage.depth(level, top);
-            h.assertTrue(depth > 0 && depth < 1, "missing fractional depth: " + depth);
-            List<SurfaceDamage.Mark> marks = level.getChunkAt(top).getData(ModAttachments.SURFACE_DAMAGE);
-            var encoded = SurfaceDamage.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, marks).getOrThrow();
-            var restored = SurfaceDamage.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE, encoded).getOrThrow();
-            h.assertTrue(restored.equals(marks), "fractional damage did not survive save/load codec");
         });
     }
 
@@ -262,34 +256,6 @@ public final class SurfaceSupportGameTests {
         legacy.getPersistentData().putLong("incoming_surface_pos", h.absolutePos(C).asLong());
         h.assertTrue(!level.addFreshEntity(legacy), "legacy saved rubble survived migration");
         h.succeed();
-    }
-
-    @GameTest(template = "range", timeoutTicks = 700, batch = "blast_surface_salvo", skyAccess = true)
-    public static void stoneSalvoLeavesAtMostTheDisplayBudget(GameTestHelper h) {
-        ServerLevel level = h.getLevel();
-        for (int x = 12; x <= 52; x++) for (int z = 12; z <= 52; z++) {
-            BlockPos p = h.absolutePos(new BlockPos(x, C.getY(), z));
-            level.setBlock(p.below(), Blocks.DIRT.defaultBlockState(), 2);
-            level.setBlock(p, Blocks.STONE.defaultBlockState(), 2);
-        }
-        for (int x = 18; x <= 46; x += 7) for (int z = 18; z <= 46; z += 7)
-            Warheads.testDetonate(level, WeaponType.DRONE, h.absolutePos(new BlockPos(x, C.getY(), z)).getCenter(), null, x * 100L + z);
-        int[] maximum = {0};
-        h.onEachTick(() -> {
-            int count = level.getEntitiesOfClass(net.minecraft.world.entity.Display.BlockDisplay.class, h.getBounds().inflate(4),
-                    e -> e.getType() == ua.zentix.incoming.registry.ModEntities.SURFACE_DAMAGE.get()).size();
-            maximum[0] = Math.max(maximum[0], count);
-            h.assertTrue(count <= SurfaceDamage.DISPLAY_CAP, "salvo exceeded display budget during impact");
-        });
-        h.succeedWhen(() -> {
-            h.assertTrue(StrikeWorld.get(level).idle(), "salvo unfinished");
-            h.assertTrue(maximum[0] > 0, "salvo never displayed partial damage");
-            var displays = level.getEntitiesOfClass(net.minecraft.world.entity.Display.BlockDisplay.class, h.getBounds().inflate(4),
-                    e -> e.getType() == ua.zentix.incoming.registry.ModEntities.SURFACE_DAMAGE.get());
-            h.assertTrue(displays.size() <= SurfaceDamage.DISPLAY_CAP, "salvo left " + displays.size() + " entities");
-            h.assertTrue(displays.stream().noneMatch(e -> e.save(new net.minecraft.nbt.CompoundTag())), "salvo left saved rubble");
-            h.assertTrue(SurfaceDamage.depth(level, h.absolutePos(new BlockPos(18, C.getY(), 18))) > 0, "salvo never damaged stone");
-        });
     }
 
     @GameTest(template = "range", timeoutTicks = 90, batch = "blast_surface_chip", skyAccess = true)

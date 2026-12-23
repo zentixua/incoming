@@ -78,6 +78,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
@@ -678,12 +679,8 @@ public final class Warheads {
         @Nullable
         private final S2C.Blast.Support face;
         private final List<BlockPos> holed;
-        private boolean asked;
-        /** What became of the charge; null: not known yet. */
-        private Detonation.@Nullable Answer answer;
-        /** The charge's last block has left the world. */
-        private boolean gone;
-        private int waited, after;
+        private final Shot shot;
+        private int after;
 
         SurfaceBlast(ServerLevel level, WeaponType weapon, Vec3 pos, @Nullable Entity direct, @Nullable UUID ownerId, long seed,
                      ImpactWork.@Nullable Impact impact, List<BlockPos> holed, @Nullable Vec3 heading) {
@@ -735,6 +732,7 @@ public final class Warheads {
                 StrikeRules may = area.rules();
                 this.cause = StrikeWiring.cause(may, owner, direct == null ? null : direct.getType());
                 StrikeWorld.get(level).live().put(cause.event(), new StrikeWorld.Live(may, area::show));
+                this.shot = new Shot(area, this::detonation);
             } catch (RuntimeException e) {
                 // a failed setup releases its own holder; jobs it already queued keep theirs (the round's impact work ends with the last)
                 area.release(level);
@@ -756,7 +754,7 @@ public final class Warheads {
 
         /** The charge went off (a claim handler did not cancel it). */
         private boolean happened() {
-            return onCraft ? !main.isEmpty() && main.getFirst().happened() : answer == Detonation.Answer.WENT_OFF;
+            return onCraft ? !main.isEmpty() && main.getFirst().happened() : shot.happened();
         }
 
         @Override
@@ -766,28 +764,17 @@ public final class Warheads {
                 return false;
             }
             if (!(weapon.spec().charge() > 0)) return false;
-            if (!asked && !ask(level)) return ++waited < DEFERRED_GIVE_UP_TICKS;
-            // the law of a large charge is counted beside the tick
-            if (answer == null) return true;
+            if (!shot.over(level)) return true;
             if (!happened()) return false;
             // the crater first: fuel runs into it, fragments and glass meet what the wave has left
-            if (!gone) return ++waited < DEFERRED_GIVE_UP_TICKS;
             if (++after == 1) aftermath(level);
             // the ground is held until all that lost its support lies: the round's work ends and far terrain is told then
             return after < FALLS_AT_MOST && Destruction.falls(level, BlockPos.containing(pos), Mth.ceil(FALLS_WITHIN));
         }
 
-        /** Sets the charge off once its ground is in memory. */
-        private boolean ask(ServerLevel level) {
-            if (!area.ready(level)) return false;
-            asked = true;
-            detonation(level).go(level, a -> answer = a, () -> gone = true);
-            return true;
-        }
-
         @Override
         public void stopping(ServerLevel level) {
-            if (!asked && !onCraft && weapon.spec().charge() > 0) ask(level);
+            if (!onCraft && weapon.spec().charge() > 0) shot.now(level);
         }
 
         /** The charge as the explosions library takes it: on the face it struck, after what the body punched through. */
@@ -841,20 +828,49 @@ public final class Warheads {
         private static final double SKIN = .05;
     }
 
+    /** A charge the explosions library sets off once its ground is in memory. */
+    private static final class Shot {
+        private final BlastArea area;
+        private final Function<ServerLevel, Detonation> what;
+        private boolean asked;
+        /** What became of the charge; null: not known yet. */
+        private Detonation.@Nullable Answer answer;
+        /** The charge's last block has left the world. */
+        private boolean gone;
+        private int waited;
+
+        Shot(BlastArea area, Function<ServerLevel, Detonation> what) {
+            this.area = area;
+            this.what = what;
+        }
+
+        /** Asked every tick; true once it is known that it does not go off, or all it broke has left the world. */
+        boolean over(ServerLevel level) {
+            if (!asked && area.ready(level)) now(level);
+            // the law of a large charge is counted beside the tick
+            return gone || answer != null && answer != Detonation.Answer.WENT_OFF || ++waited >= DEFERRED_GIVE_UP_TICKS;
+        }
+
+        /** Sets it off if its ground is ready: the world closes. */
+        void now(ServerLevel level) {
+            if (asked || !area.ready(level)) return;
+            asked = true;
+            what.apply(level).go(level, a -> answer = a, () -> gone = true);
+        }
+
+        boolean happened() {
+            return answer == Detonation.Answer.WENT_OFF;
+        }
+    }
+
     // ================================================================ bunker-buster bomb
 
     /**
-     * Underground bomb charge ({@link WeaponSpec#warheadTnt}) at scaled depth ({@link BuriedBlast}). Immediately
-     * physical charge wave ({@link #charge}) from detonation: nowhere through ground (natural ground casts
-     * shadow), but in bunker/cave/cavity voids it damages bodies/walls, room gases sustain pressure. Then work
-     * units: cavity/crushing zone, tunnel/cave roofs in fracture zone, shallow ejecta crater (plus surface wave
-     * of air-escaped charge share), otherwise bore gases/dust; after ~1 s roof-collapse chimney.
+     * Underground bomb charge ({@link WeaponSpec#warheadTnt}): the explosions library is asked for it under the ground it went into, and digs
+     * the crater or the hollow, sends out the wave that gets out, breaks and drops what stands there. Ours are the picture, the shaking
+     * ground, the gases of the bore and the bodies beside the charge.
      */
     static final class BunkerBlast implements Timeline {
-        /** Cavity roof collapse tick (as before, collapse follows blast by ~1 s, estimate). */
-        static final int CHIMNEY_TICK = 22;
-        /** Fracture-zone layers per work unit. */
-        static final int FRACTURE_SLICES = 1;
         private final Vec3 pos;
         private final Vec3 entry;
         @Nullable
@@ -864,7 +880,7 @@ public final class Warheads {
         private final GroundMaterial ventMat;
         /** Material/depth/time sampled before excavation changes the source column. */
         private final S2C.Quake groundShock;
-        private boolean groundSent;
+        private boolean told;
         private final BuriedBlast law;
         /** Top above charge, excluding own bore. */
         private final int cover;
@@ -873,9 +889,9 @@ public final class Warheads {
         /** Bomb bore cross-section, m². */
         private final double hole;
         private final BlastArea area;
-        /** Charge wave (underground voids and above ground on breakout): other work waits. */
-        private final List<StagedExplosion> main;
-        private int t;
+        private final Cause cause;
+        private final Shot shot;
+        private int after;
 
         BunkerBlast(ServerLevel level, Vec3 pos, Vec3 entry, @Nullable Entity direct, @Nullable UUID ownerId, ImpactWork.@Nullable Impact impact) {
             this.pos = pos;
@@ -894,10 +910,7 @@ public final class Warheads {
             // The TM depth-coupling factor already includes venting: W and scaled depth both use the full charge.
             this.groundShock = new S2C.Quake(pos, law.tnt(), law.depth(), mat.ordinal(), level.getGameTime());
             Vec3 top = new Vec3(pos.x, cover, pos.z);
-            // Area covers ground effects (fractures, chimney, crater); breakout surface wave breaks farther
-            // where loaded (ray ends in unready chunk): 2.4 t wave reaches ~650 blocks, thousands of chunks;
-            // whole strike would wait for their loading.
-            double held = Math.max(law.fracture(), Math.max(law.chimney(), 2 * law.craterRadius(CraterModel.Soil.WET) + 1)) + EDGE;
+            double held = Math.max(law.chimney(), 2 * law.craterRadius(CraterModel.Soil.WET) + 1) + EDGE;
             this.area = BlastArea.hold(level, pos, held, impact);
             try {
 
@@ -910,15 +923,11 @@ public final class Warheads {
                         new S2C.Blast(S2C.Blast.BUNKER, pos, mat.ordinal(), cover, level.random.nextLong(), Optional.ofNullable(direct).map(Entity::getUUID),
                                 WeaponType.BUNKER.id(), S2C.Blast.DOWN, false, Optional.empty(), show, StrikeClouds.around(level, pos), open));
 
-                // One charge: in voids around charge, fraction not escaped to air; above ground, escaped share (at surface,
-                // entire charge as surface wave).
-                List<StagedExplosion> blasts = new ArrayList<>(2);
-                double below = law.breaches() ? law.tnt() - air : law.tnt();
-                // Buried charge tamped: breaches nearby bunker/cave voids (SlabBreach); escaped fraction is wave.
-                if (below > 0) blasts.add(charge(level, area, pos, below, SlabBreach.Placement.BURIED, null, direct, owner));
-                if (law.breaches() && air > 0) blasts.add(charge(level, area, top.add(0, 0.5, 0), air, SlabBreach.Placement.NONE, null, direct, owner));
-                main = List.copyOf(blasts);
-                if (law.breaches() && area.rules().collapse()) area.trackCollapse(level, main, pos);
+                area.struckBy(direct);
+                StrikeRules may = area.rules();
+                this.cause = StrikeWiring.cause(may, owner, direct == null ? null : direct.getType());
+                StrikeWorld.get(level).live().put(cause.event(), new StrikeWorld.Live(may, area::show));
+                this.shot = new Shot(area, this::detonation);
             } catch (RuntimeException e) {
                 // a failed setup releases its own holder; jobs it already queued keep theirs (the round's impact work ends with the last)
                 area.release(level);
@@ -928,76 +937,56 @@ public final class Warheads {
 
         @Override
         public boolean tick(ServerLevel level) {
-            t++;
-            if (t == 1) {
-                boolean blocks = area.rules().blockDamage();
-                // Crushing-zone rock pressure hundreds of MPa: anyone there (bore, void behind wall) cannot survive.
-                unit(level, area, main, ImpactCost.Kind.HITS, "Crush zone", l -> {
-                    if (!happened()) return 0;
-                    return crushBodies(l);
-                });
-                if (blocks) {
-                    // Crater from top before cavity excavates charge column.
-                    if (law.breaches()) unit(level, area, main, ImpactCost.Kind.GROUND, "Ejection crater", l -> happened() ? crater(l) : 0);
-                    // what the breakout wave above ground left without support falls; underground the bomb has its own
-                    // collapse laws (cavity, vaults in the crack zone, roof chimney) and the cavity is dug alongside
-                    if (law.breaches()) ThrownRubble.queue(level, area, main, area.rules().collapse() ? StrikeCollapse.queue(level, area, main, pos) : null);
-                    int r = Mth.ceil(law.crush());
-                    for (int dy = -r; dy <= r; dy++) {
-                        int y = dy;
-                        unit(level, area, main, ImpactCost.Kind.GROUND, "Cavity", l -> happened() ? cavitySlice(l, y) : 0);
-                    }
-                }
-                if (law.breaches()) {
-                    if (area.rules().shatterGlass()) {
-                        Vec3 top = new Vec3(pos.x, cover, pos.z);
-                        Shatter.queue(level, area, main, top, Shatter.Wave.of(top, law.airCharge(hole)));
-                    }
-                } else {
-                    // Cavity gases exit bomb bore.
-                    unit(level, area, main, ImpactCost.Kind.DEBRIS, "Vent", l -> {
-                        if (!happened()) return 0;
-                        double air = law.airCharge(hole);
-                        StrikeClouds.send(l, entry,
-                                Math.max(IncomingConfig.SERVER.farRange.get(), Math.min(IncomingConfig.FAR_RANGE_MAX, HearingModel.audibleRangeM(air))),
-                                new S2C.Vent(entry, ventMat.ordinal(), (float) air));
-                        return 1;
-                    });
-                }
-            }
-            if (t == 2 && area.rules().blockDamage()) {
-                // Fracture-zone roofs next tick: cavities of all same-tick detonations queue first (salvo crater falls
-                // happen together, not sequentially); FRACTURE_SLICES layers per unit (~3 thousand cells/layer; falling rubble/water entering cavity cause neighbor updates).
-                int f = Mth.ceil(law.fracture());
-                for (int dy = -f; dy <= f; dy += FRACTURE_SLICES) {
-                    int lo = dy, hi = Math.min(f, dy + FRACTURE_SLICES - 1);
-                    unit(level, area, main, ImpactCost.Kind.GROUND, "Fractures", l -> {
-                        int n = 0;
-                        for (int y = lo; y <= hi && happened(); y++) n += fractureSlice(l, y);
-                        return n;
-                    });
-                }
-            }
-            if (t == CHIMNEY_TICK && area.rules().collapse() && area.rules().blockDamage() && !law.breaches()) {
-                unit(level, area, main, ImpactCost.Kind.GROUND, "Roof collapse", l -> happened() ? chimney(l) : 0);
-            }
-            // Send as soon as Start accepted the explosion, not after every damage/front work unit finished.
-            // Keep polling if the queue took longer than the chimney timer to start; cancelled/timed-out jobs end it.
-            if (!groundSent && happened()) {
+            boolean over = shot.over(level);
+            // as soon as it went off, before the last block of a large crater
+            if (!told && shot.happened()) {
+                told = true;
+                crushBodies(level);
                 quake(level, groundShock);
-                groundSent = true;
+                // the gases leave by the bomb's bore
+                if (!law.breaches()) {
+                    double air = law.airCharge(hole);
+                    StrikeClouds.send(level, entry,
+                            Math.max(IncomingConfig.SERVER.farRange.get(), Math.min(IncomingConfig.FAR_RANGE_MAX, HearingModel.audibleRangeM(air))),
+                            new S2C.Vent(entry, ventMat.ordinal(), (float) air));
+                }
             }
-            return t < CHIMNEY_TICK || !groundSent && pending(main);
+            if (!over) return true;
+            if (!shot.happened()) return false;
+            return ++after < SurfaceBlast.FALLS_AT_MOST && Destruction.falls(level, BlockPos.containing(pos), Mth.ceil(SurfaceBlast.FALLS_WITHIN));
+        }
+
+        @Override
+        public void stopping(ServerLevel level) {
+            shot.now(level);
+        }
+
+        /** The charge under the face of the ground over it; in an open room or a cave it hangs in the air there. */
+        private Detonation detonation(ServerLevel level) {
+            Detonation d;
+            if (open || cover <= pos.y) d = Detonation.of(pos, law.tnt(), cause);
+            else {
+                Vec3 at = beside(level);
+                d = Detonation.of(at, law.tnt(), cause).on(Direction.DOWN, at.y - pos.y);
+            }
+            return d.by(direct, ModDamageTypes.source(level, ModDamageTypes.STRIKE, direct, StrikeOwner.online(level, owner))).unseen();
+        }
+
+        /** The point of the ground over the charge; the bomb's own bore is no way out for it, so where that is, the ground next to it. */
+        private Vec3 beside(ServerLevel level) {
+            BlockPos top = BlockPos.containing(pos.x, cover - 1, pos.z);
+            BlockPos best = top;
+            for (BlockPos p : BlockPos.withinManhattan(top, 2, 0, 2)) {
+                if (level.getBlockState(p).getCollisionShape(level, p).isEmpty()) continue;
+                best = p.immutable();
+                break;
+            }
+            return new Vec3(best.equals(top) ? pos.x : best.getX() + .5, cover + SurfaceBlast.SKIN, best.equals(top) ? pos.z : best.getZ() + .5);
         }
 
         @Override
         public void end(ServerLevel level) {
             area.release(level);
-        }
-
-        /** Charge wave occurred (not claim-canceled): canceled blast neither digs nor collapses. */
-        private boolean happened() {
-            return !main.isEmpty() && main.getFirst().happened();
         }
 
         /**
@@ -1027,139 +1016,13 @@ public final class Warheads {
             return BunkerCover.inVoid(open);
         }
 
-        /** Bodies in crushing zone. Returns affected count. */
-        private int crushBodies(ServerLevel level) {
+        /** Bodies where the rock itself is crushed, hundreds of MPa: in the bore, in a hollow behind a thin wall. */
+        private void crushBodies(ServerLevel level) {
             double r = law.crush();
-            int n = 0;
             for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(pos, pos).inflate(r), LivingEntity::isAlive)) {
                 if (e.position().distanceTo(pos) > r) continue;
                 StrikeOwner.hurt(e, ModDamageTypes.source(level, ModDamageTypes.SHOCKWAVE, direct, StrikeOwner.online(level, owner)), Float.MAX_VALUE);
-                n++;
             }
-            return n;
-        }
-
-        /**
-         * Layer {@code dy} above charge: cavity (everything not {@link Penetration.Kind#STOP} becomes air),
-         * crushing zone (rock to cobblestone, concrete/masonry to gravel; soil compacts unchanged). Returns
-         * blocks inspected.
-         */
-        private int cavitySlice(ServerLevel level, int dy) {
-            BlockPos c = BlockPos.containing(pos);
-            double rc = law.cavity(), rk = law.crush();
-            int r = Mth.ceil(rk), n = 0;
-            BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
-            Writes writes = new Writes(Block.UPDATE_ALL);
-            for (int dx = -r; dx <= r; dx++) {
-                for (int dz = -r; dz <= r; dz++) {
-                    double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-                    if (d > rk) continue;
-                    p.set(c.getX() + dx, c.getY() + dy, c.getZ() + dz);
-                    if (!level.isInWorldBounds(p) || !Terrain.ready(level, p)) continue;
-                    n++;
-                    BlockState s = level.getBlockState(p);
-                    if (s.isAir()) continue;
-                    ModDataMaps.Penetrability m = ModDataMaps.Penetrability.of(s);
-                    if (m.kind() == Penetration.Kind.STOP || m.kind() == Penetration.Kind.FLUID) continue;
-                    if (d <= rc) {
-                        writes.add(p, s, Blocks.AIR.defaultBlockState());
-                        continue;
-                    }
-                    // Crush mapped rock/masonry, not others (chest, mod mechanism).
-                    BlockState rubble = rubble(s, ModDataMaps.Penetrability.find(s));
-                    if (rubble != null && !s.is(rubble.getBlock())) writes.add(p, s, rubble);
-                }
-            }
-            writes.flush(level, area.claims());
-            return n;
-        }
-
-        /**
-         * Crushing-zone conversion: stone to cobblestone, deepslate to its cobblestone, other
-         * rock/concrete/masonry to gravel (rubble); soil compacts unchanged; unmapped unchanged.
-         */
-        @Nullable
-        private static BlockState rubble(BlockState s, @Nullable ModDataMaps.Penetrability m) {
-            if (m == null) return null;
-            if (s.is(BlockTags.DEEPSLATE_ORE_REPLACEABLES)) return Blocks.COBBLED_DEEPSLATE.defaultBlockState();
-            if (s.is(BlockTags.BASE_STONE_OVERWORLD) || s.is(BlockTags.STONE_ORE_REPLACEABLES)) return Blocks.COBBLESTONE.defaultBlockState();
-            return m.kind() == Penetration.Kind.ROCK || m.kind() == Penetration.Kind.CONCRETE ? Blocks.GRAVEL.defaultBlockState() : null;
-        }
-
-        /**
-         * Fracture-zone {@code dy} layer: tunnel/cave roof (air below natural ground/rock) collapses as
-         * self-falling gravel with probability 1 − r/R of fractures (estimate: near almost always, edge rarely).
-         * Excludes cavity/crushing zone. Returns inspected blocks.
-         */
-        private int fractureSlice(ServerLevel level, int dy) {
-            BlockPos c = BlockPos.containing(pos);
-            double rf = law.fracture(), rk = law.crush();
-            int r = Mth.ceil(rf), n = 0;
-            RandomSource random = level.random;
-            BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos(), up = new BlockPos.MutableBlockPos();
-            Writes writes = new Writes(Block.UPDATE_ALL);
-            for (int dx = -r; dx <= r; dx++) {
-                for (int dz = -r; dz <= r; dz++) {
-                    double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-                    if (d > rf || d <= rk) continue;
-                    p.set(c.getX() + dx, c.getY() + dy, c.getZ() + dz);
-                    up.set(p.getX(), p.getY() + 1, p.getZ());
-                    if (!level.isInWorldBounds(up) || !Terrain.ready(level, p)) continue;
-                    n++;
-                    if (!level.getBlockState(p).isAir()) continue;
-                    BlockState roof = level.getBlockState(up);
-                    if (!roof.is(ModTags.NUKE_GROUND) || random.nextDouble() > 1 - d / rf) continue;
-                    ModDataMaps.Penetrability m = ModDataMaps.Penetrability.of(roof);
-                    if (m.kind() != Penetration.Kind.ROCK && m.kind() != Penetration.Kind.SOIL) continue;
-                    writes.add(up, roof, Blocks.GRAVEL.defaultBlockState());
-                }
-            }
-            writes.flush(level, area.claims());
-            return n;
-        }
-
-        /**
-         * Cavity roof collapses into chimney {@link BuriedBlast#chimney} high (cavity radius): rock above becomes
-         * gravel, falls inside; reaching top causes surface subsidence/dust. Returns inspected blocks.
-         */
-        private int chimney(ServerLevel level) {
-            BlockPos c = BlockPos.containing(pos);
-            double rc = law.cavity();
-            int r = Mth.ceil(rc), top = Math.min(cover, c.getY() + Mth.ceil(law.chimney())), n = 0;
-            BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
-            Writes writes = new Writes(Block.UPDATE_ALL);
-            for (int y = c.getY() + 1; y <= top; y++) {
-                for (int dx = -r; dx <= r; dx++) {
-                    for (int dz = -r; dz <= r; dz++) {
-                        if (dx * dx + dz * dz > rc * rc) continue;
-                        p.set(c.getX() + dx, y, c.getZ() + dz);
-                        if (!level.isInWorldBounds(p) || !Terrain.ready(level, p)) continue;
-                        n++;
-                        BlockState s = level.getBlockState(p);
-                        if (s.isAir()) continue;
-                        ModDataMaps.Penetrability m = ModDataMaps.Penetrability.of(s);
-                        if (m.kind() == Penetration.Kind.STOP || m.kind() == Penetration.Kind.FLUID || s.is(Blocks.GRAVEL)) continue;
-                        writes.add(p, s, Blocks.GRAVEL.defaultBlockState());
-                    }
-                }
-            }
-            writes.flush(level, area.claims());
-            if (law.subsides()) {
-                Vec3 sv = new Vec3(pos.x, cover, pos.z);
-                // Subsidence dust: fraction of ground lost into hole (cavity volume), raised by falling (like crater).
-                double cavity = 4.0 / 3 * Math.PI * Math.pow(rc, 3);
-                StrikeClouds.send(level, sv, IncomingConfig.SERVER.farRange.get(), new S2C.Collapse(sv, ventMat.ordinal(), (float) cavity));
-            }
-            return n;
-        }
-
-        /**
-         * Ejecta crater ({@link BuriedBlast#craterRadius} using bore-mouth ground), same bowl/rim as craters
-         * ({@link Craters#dig}), down to cavity center. Returns columns inspected.
-         */
-        private int crater(ServerLevel level) {
-            CraterModel.Soil soil = ventMat.soil();
-            return Craters.dig(level, area.claims(), new Vec3(pos.x, cover, pos.z), law.craterRadius(soil), law.craterDepth(soil), ventMat);
         }
     }
 

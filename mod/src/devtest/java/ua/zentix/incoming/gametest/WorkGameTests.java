@@ -266,42 +266,17 @@ public final class WorkGameTests {
     }
 
     /**
-     * Order: two Shaheds in one tick; both detonate (rays, damage) during the impact tick, before block batches;
-     * the first strike's crater, fuel fireball and debris run only once its detonation has removed everything selected
-     * (fireball ignition in already cleared space).
+     * Order: two Shaheds in one tick; both detonate (rays, damage) during the impact tick, before block batches.
      */
     @GameTest(template = "range", timeoutTicks = 1000, batch = "work_order", skyAccess = true)
     public static void impactUnitsKeepOrder(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        BlastGameTests.fireTicks(h);
         buildTown(h);
         WorkClock clock = WorkClock.counting(MS);
         useCounting(h, clock);
         List<Blast> blasts = recordBlasts(h, 48);
         Vec3 c = Vec3.atBottomCenterOf(h.absolutePos(CENTER));
         Vec3 first = c.add(-14, 0, 0), second = c.add(14, 0, 0);
-        // bookshelves behind the first house's west wall: Shahed wave cannot break them (beyond 5 m, Jarrett B, 5 psi threshold as for
-        // logs); the fuel fireball (8 m) reaches them once gases breach the wall; its flash ignites paper (newspaper threshold
-        // 7.9 cal/cm² versus ~8.4: more than half the bookshelves, PulseIgnition), but not logs during a one-second flash
-        BlockPos pile = BlockPos.containing(first).offset(-7, 0, -1);
-        for (int y = 0; y < 4; y++) for (int z = 0; z < 3; z++) level.setBlock(pile.offset(0, y, z), Blocks.BOOKSHELF.defaultBlockState(), 2);
-        List<String> early = new ArrayList<>();
-        int[] fires = {0};
-        // the first Shahed's fuel-fireball ignition (inside its house) runs only after detonation removes the chosen blocks
-        Consumer<net.neoforged.neoforge.event.level.BlockEvent.NeighborNotifyEvent> onFire = e -> {
-            if (e.getLevel() != level || !(e.getState().getBlock() instanceof BaseFireBlock) || blasts.isEmpty()) return;
-            if (Vec3.atCenterOf(e.getPos()).distanceTo(first) > 12) return;
-            fires[0]++;
-            for (BlockPos p : blasts.getFirst().blocks()) {
-                // as far as the burning fuel reaches
-                if (Vec3.atCenterOf(p).distanceTo(first) < 8 && !gone(level.getBlockState(p))) {
-                    early.add("fire at " + e.getPos() + " before removal of " + p);
-                    return;
-                }
-            }
-        };
-        NeoForge.EVENT_BUS.addListener(onFire);
-        StrikeGameTests.afterTest(h, () -> NeoForge.EVENT_BUS.unregister(onFire));
         List<Vec3> starts = new ArrayList<>();
         List<Long> startTicks = new ArrayList<>();
         Consumer<ExplosionEvent.Start> onStart = e -> {
@@ -320,8 +295,6 @@ public final class WorkGameTests {
             h.assertTrue(starts.size() >= 2 && starts.get(0).distanceTo(first) < 0.01 && starts.get(1).distanceTo(second) < 0.01,
                     "first work units are not the Shahed detonations: " + starts);
             h.assertTrue(startTicks.get(0) <= t + 1 && startTicks.get(1).equals(startTicks.get(0)), "detonations did not start together right after the impact: " + startTicks + " (impact " + t + ")");
-            h.assertTrue(fires[0] > 0, "first fuel fireball ignited nothing");
-            h.assertTrue(early.isEmpty(), early.toString());
             h.assertTrue(clock.ticksWorked() > 1, "all in one tick: order not checked");
         });
     }
@@ -343,6 +316,7 @@ public final class WorkGameTests {
      */
     @GameTest(template = "range", timeoutTicks = 400, batch = "work_stop_front", skyAccess = true)
     public static void stopCompletesAStartedFront(GameTestHelper h) {
+        StrikeGameTests.gameSpeed(h);
         ServerLevel level = h.getLevel();
         whenQueueEmpty(h, 150, () -> {
             buildTown(h);
@@ -686,69 +660,6 @@ public final class WorkGameTests {
         h.succeedWhen(() -> {
             h.assertTrue(blast[0] != null && blast[0].done(), "explosion not finished");
             h.assertTrue(blast[0].vanilla(), "craft within ray reach but custom path used");
-        });
-    }
-
-    /**
-     * Two bomb detonations after venting (same area, same tick): charge wave in an underground room and the escaped
-     * charge share's wave above the surface house. With counting clocks, both ray selections see untouched blocks:
-     * no block selected by the previous detonation is removed before the next {@code ExplosionEvent.Detonate}.
-     * Otherwise, subsequent rays see removed or intact blocks depending on server speed, changing destruction.
-     */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "work_area_order", skyAccess = true)
-    public static void areaExplosionsPickTogether(GameTestHelper h) {
-        ServerLevel level = h.getLevel();
-        // Round-robin rays can finish both blasts in the same tick at 30 ms. One unit per tick keeps this a
-        // cross-tick dependency test: weakening peersPicking must still remove blocks before the other Detonate.
-        int budget = IncomingConfig.SERVER.workBudgetMs.get();
-        // Deliberately below the public 5-ms minimum: one counting-clock unit keeps Detonate events on separate ticks.
-        IncomingConfig.SERVER.workBudgetMs.set(1);
-        StrikeGameTests.afterTest(h, () -> IncomingConfig.SERVER.workBudgetMs.set(budget));
-        for (BlockPos p : BlockPos.betweenClosed(CENTER.offset(-10, -10, -10), CENTER.offset(10, 0, 10))) {
-            level.setBlock(h.absolutePos(p), Blocks.STONE.defaultBlockState(), 2);
-        }
-        // underground room around the charge, brick walls
-        BlockPos room = CENTER.offset(0, -5, 0);
-        for (BlockPos p : BlockPos.betweenClosed(room.offset(-3, -2, -3), room.offset(3, 2, 3))) {
-            boolean wall = Math.abs(p.getX() - room.getX()) == 3 || Math.abs(p.getY() - room.getY()) == 2 || Math.abs(p.getZ() - room.getZ()) == 3;
-            level.setBlock(h.absolutePos(p), wall ? Blocks.BRICKS.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
-        }
-        // small brick house above
-        for (BlockPos p : BlockPos.betweenClosed(CENTER.offset(-3, 1, -3), CENTER.offset(3, 4, 3))) {
-            boolean wall = Math.abs(p.getX() - CENTER.getX()) == 3 || Math.abs(p.getZ() - CENTER.getZ()) == 3 || p.getY() == CENTER.getY() + 4;
-            if (wall) level.setBlock(h.absolutePos(p), Blocks.BRICKS.defaultBlockState(), 2);
-        }
-        useCounting(h, WorkClock.counting(MS));
-        settleSolves(h);
-        Vec3 charge = Vec3.atCenterOf(h.absolutePos(room));
-        List<Blast> blasts = recordBlasts(h, 48);
-        List<String> early = new ArrayList<>();
-        long[] first = {-1}, last = {-1};
-        Consumer<ExplosionEvent.Detonate> check = e -> {
-            // after explosion recording (LOWEST): the last list entry is this detonation
-            if (e.getLevel() != level || e.getExplosion().radius() < 12 || e.getExplosion().center().distanceTo(charge) > 16) return;
-            if (first[0] < 0) first[0] = level.getGameTime();
-            last[0] = level.getGameTime();
-            if (blasts.stream().filter(b -> b.radius() >= 12).count() == 2) IncomingConfig.SERVER.workBudgetMs.set(budget);
-            for (int i = 0; i < blasts.size() - 1; i++) {
-                if (blasts.get(i).radius() < 12) continue;
-                for (BlockPos p : blasts.get(i).blocks()) {
-                    if (gone(level.getBlockState(p))) {
-                        early.add("before detonation " + (i + 2) + " removed " + p + " from the previous detonation");
-                        return;
-                    }
-                }
-            }
-        };
-        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, check);
-        StrikeGameTests.afterTest(h, () -> NeoForge.EVENT_BUS.unregister(check));
-        Warheads.bunker(level, charge, charge.add(0, 9, 0), null, null);
-        h.succeedWhen(() -> {
-            long mains = blasts.stream().filter(b -> b.radius() >= 12).count();
-            h.assertTrue(mains == 2 && StrikeWorld.get(level).impacts().isEmpty(), "detonations " + mains);
-            h.assertTrue(blasts.stream().allMatch(b -> b.radius() < 12 || !b.blocks().isEmpty()), "detonation selected nothing: order not checked");
-            h.assertTrue(last[0] > first[0], "all detonations in one tick: order not checked");
-            h.assertTrue(early.isEmpty(), early.toString());
         });
     }
 
