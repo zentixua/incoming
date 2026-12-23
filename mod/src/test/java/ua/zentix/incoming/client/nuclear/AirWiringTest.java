@@ -2,7 +2,7 @@ package ua.zentix.incoming.client.nuclear;
 
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.BlastTime;
-import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
+import ua.zentix.incoming.client.fx.smoke.SmokeClock;
 import ua.zentix.incoming.net.S2C;
 
 import java.io.IOException;
@@ -45,15 +45,13 @@ class AirWiringTest {
     @Test
     void theAirReadsTheMotionAge() throws IOException {
         reads("nuclear/MushroomField.java", "static MushroomModel.Shape shape(ClientNuclear.Active a, float partial)", "a.airSeconds(partial)", "a.seconds(");
-        reads("nuclear/DustSources.java", "private static double seconds(ClientNuclear.Active a, float partial)", "a.airSeconds(partial)", "a.seconds(");
         reads("nuclear/CloudPuffs.java", "boolean pallLightNow(ClientNuclear.Active a", "a.airSeconds(0)", "a.seconds(");
-        reads("nuclear/BlastDust.java", "public boolean emit(double seconds", "a.motionTicksAt(shown)", "a.ticks(0) + (");
         String nuke = Files.readString(Path.of(ROOT + "nuclear/ClientNuclear.java"));
         assertTrue(nuke.contains("this.pall.motion(this::motionTicksAt);"), "the pall's dust is not on M");
         assertTrue(nuke.contains("current.motionTicksAt(current.clock.at(partial))"), "scorch smoke is not on M");
         assertTrue(nuke.contains("if (a.airTicks(0) > lifeTicks(a.d)"), "the detonation retires on its real age");
         String jump = body("fx/CountedJump.java", "public static void apply(long ticks)");
-        for (String c : List.of("BlastTime.jump(ticks)", "SmokeGrid.jump(ticks)", "FireSmoke.jump(ticks)", "FarFlightView.jump(ticks)", "BlastSounds.jump(ticks)"))
+        for (String c : List.of("BlastTime.jump(ticks)", "SmokeClock.jump(ticks)", "FireSmoke.jump()", "FarFlightView.jump(ticks)", "BlastSounds.jump(ticks)"))
             assertTrue(jump.contains(c), "CountedJump misses " + c);
     }
 
@@ -67,12 +65,12 @@ class AirWiringTest {
         Object level = new Object();
         ClientNuclear.clock(packet(100, 0), level);
         long blast = BlastTime.ticks();
-        double grid = SmokeGrid.seconds(0);
+        double grid = SmokeClock.seconds(0);
         ClientNuclear.clock(packet(100, 8000), level);
         assertEquals(blast, BlastTime.ticks(), "a night someone saw moved the clouds");
         ClientNuclear.clock(packet(8100, 8000), level);
         assertEquals(blast + 576_000, BlastTime.ticks(), "the blast clock with an 8-hour night");
-        assertEquals(grid + 28_800, SmokeGrid.seconds(0), 1e-9, "the smoke grid with an 8-hour night");
+        assertEquals(grid + 28_800, SmokeClock.seconds(0), 1e-9, "the smoke clock with an 8-hour night");
         ClientNuclear.clock(packet(0, 0), new Object());
         assertEquals(blast + 576_000, BlastTime.ticks(), "another level's count is no jump");
         ClientNuclear.clock(new S2C.NukeClock(1000, List.of(), S2C.NukeClock.Clocks.NONE), new Object());

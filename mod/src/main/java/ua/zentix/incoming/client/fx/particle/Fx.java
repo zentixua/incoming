@@ -173,7 +173,7 @@ public final class Fx {
         boolean prelit;
         /** Emissive overexposure ({@link #hdr}): light brightness relative to the displayed colour. */
         float hdr = 1;
-        boolean collide, smooth;
+        boolean collide, spent, smooth;
         float chainX, chainY, chainZ, chainGap;
         float streak;
         /**
@@ -360,6 +360,12 @@ public final class Fx {
         /** Collides with blocks (hugs ground, does not pass through walls). */
         public Spec collide() {
             collide = true;
+            return this;
+        }
+
+        /** Collides with blocks and goes out where it lands: a burst's burning pieces stay in their room. */
+        public Spec spent() {
+            collide = spent = true;
             return this;
         }
 

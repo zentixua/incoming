@@ -4,7 +4,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
+import ua.zentix.incoming.client.fx.smoke.ThinSmoke;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Smoke planned off the client thread ({@link SmokeRibbons#flush} with a {@link SmokeRibbons.Planner}; LEAN-BG 27.10): each
- * frame draws the previous frame's plan, anchored at its own eye. On the 100-strike raid the planned frame k + 1 draws
+ * frame draws the previous frame's plan, anchored at its own eye. On the smoke of 100 burning craters the planned frame k + 1 draws
  * exactly what the inline frame k drew; with a real worker thread too, and leaving the world while a plan runs drains it.
  */
 class SmokePipelineTest {
@@ -66,17 +66,14 @@ class SmokePipelineTest {
         FarFlightView.reset();
     }
 
-    private static long frameId;
-
-    private static Calls frame(List<SmokeGrid.Source> raid, double now, FarView view) {
+    private static Calls frame(List<ThinSmoke.Source> raid, double now, FarView view) {
         Calls c = new Calls();
-        long id = ++frameId;
-        for (SmokeGrid.Source b : raid) b.emit(now, MatterRows.sink(b, id, view, c));
+        for (ThinSmoke.Source b : raid) SmokeRibbons.draw(b, now, view, c);
         SmokeRibbons.flush();
         return c;
     }
 
-    private static List<Calls> run(List<SmokeGrid.Source> raid, double now, FarView view, SmokeRibbons.Planner planner, int frames) {
+    private static List<Calls> run(List<ThinSmoke.Source> raid, double now, FarView view, SmokeRibbons.Planner planner, int frames) {
         SmokeRibbons.planner(planner);
         SmokeRibbons.reset();
         FarFlightView.reset();
@@ -114,8 +111,8 @@ class SmokePipelineTest {
     @Test
     void secondaryViewCannotStealAPendingPrimaryPlan() {
         double now = 1000;
-        List<SmokeGrid.Source> raid = SmokeRaidTest.raid(now);
-        FarView main = SmokeRaidTest.view(1), other = SmokeRaidTest.view(2);
+        List<ThinSmoke.Source> raid = SmokeRaid.raid(now);
+        FarView main = SmokeRaid.view(1), other = SmokeRaid.view(2);
         Calls expected = run(raid, now, main, DIRECT, 2).get(1);
         final class Delayed implements SmokeRibbons.Planner {
             Runnable pending;
@@ -148,16 +145,16 @@ class SmokePipelineTest {
     @Test
     void plannedFrameDrawsTheInlineFrameOneLater() {
         double now = 1000;
-        List<SmokeGrid.Source> raid = SmokeRaidTest.raid(now);
+        List<ThinSmoke.Source> raid = SmokeRaid.raid(now);
         for (int camera = 1; camera < 3; camera++) {
-            FarView view = SmokeRaidTest.view(camera);
+            FarView view = SmokeRaid.view(camera);
             List<Calls> inline = run(raid, now, view, null, 6), planned = run(raid, now, view, DIRECT, 7);
             assertTrue(planned.getFirst().calls.isEmpty(), "the first frame has no plan yet");
             for (int k = 0; k < inline.size(); k++) {
                 String diff = compare(inline.get(k), planned.get(k + 1), 0, 0, 0, 0);
-                assertEquals(null, diff, SmokeRaidTest.NAMES[camera] + ", frame " + k);
+                assertEquals(null, diff, SmokeRaid.NAMES[camera] + ", frame " + k);
             }
-            System.out.printf(Locale.ROOT, "PIPELINE %s: %d calls, veil %b, identical one frame later%n", SmokeRaidTest.NAMES[camera],
+            System.out.printf(Locale.ROOT, "PIPELINE %s: %d calls, veil %b, identical one frame later%n", SmokeRaid.NAMES[camera],
                     inline.getLast().calls.size(), inline.getLast().veil != null);
         }
     }
@@ -169,8 +166,8 @@ class SmokePipelineTest {
     @Test
     void replayIsAnchoredAtTheCurrentEye() {
         double now = 1000;
-        List<SmokeGrid.Source> raid = SmokeRaidTest.raid(now);
-        FarView first = SmokeRaidTest.view(1);
+        List<ThinSmoke.Source> raid = SmokeRaid.raid(now);
+        FarView first = SmokeRaid.view(1);
         Vector3f f = first.forward();
         Vec3 step = new Vec3(0.5, 0.2, -0.4);
         FarView second = LayerScreen.view(first.camera().add(step), new Vector3f(f));
@@ -195,8 +192,8 @@ class SmokePipelineTest {
     @Test
     void workerThreadMatchesAndDrainsOnWorldExit() {
         double now = 1000;
-        List<SmokeGrid.Source> raid = SmokeRaidTest.raid(now);
-        FarView view = SmokeRaidTest.view(2);
+        List<ThinSmoke.Source> raid = SmokeRaid.raid(now);
+        FarView view = SmokeRaid.view(2);
         List<Calls> inline = run(raid, now, view, null, 4);
         SmokeRibbons.Worker worker = (SmokeRibbons.Worker) SmokeRibbons.worker();
         List<Calls> planned = run(raid, now, view, worker, 5);
@@ -216,13 +213,13 @@ class SmokePipelineTest {
 
     /** A view of the edge camera with the frame half-diagonal edge (radians), pixel angle matching it. */
     private static FarView view(double edge) {
-        FarView v = SmokeRaidTest.view(1);
+        FarView v = SmokeRaid.view(1);
         double pixel = 2 * Math.tan(edge) / Math.hypot(1920, 1080);
         return new FarView(v.camera(), new Vector3f(v.forward()), new Vector3f(v.left()), new Vector3f(v.up()), 0, 1000, pixel, edge, 1, 1,
                 new Vector3f(1, 1, 1), 32000, 192, 192, 0, Sight.Air.at(0, 20000));
     }
 
-    private static List<Calls> run(List<SmokeGrid.Source> raid, double now, List<FarView> views, SmokeRibbons.Planner planner) {
+    private static List<Calls> run(List<ThinSmoke.Source> raid, double now, List<FarView> views, SmokeRibbons.Planner planner) {
         SmokeRibbons.planner(planner);
         SmokeRibbons.reset();
         FarFlightView.reset();
@@ -238,7 +235,7 @@ class SmokePipelineTest {
     @Test
     void occlusionTierCarriesAcrossPlans() {
         double now = 1000;
-        List<SmokeGrid.Source> raid = SmokeRaidTest.raid(now);
+        List<ThinSmoke.Source> raid = SmokeRaid.raid(now);
         List<FarView> views = new ArrayList<>();
         views.add(view(Math.atan(24.0 / 49)));
         for (int k = 0; k < 7; k++) views.add(view(Math.atan(24.0 / 45)));
@@ -255,9 +252,9 @@ class SmokePipelineTest {
     @Test
     void zoomPlansTheFrameAtOnceWithinTheBudget() {
         double now = 1000;
-        List<SmokeGrid.Source> raid = SmokeRaidTest.raid(now);
+        List<ThinSmoke.Source> raid = SmokeRaid.raid(now);
         for (int camera = 0; camera < 3; camera++) {
-            FarView wide = SmokeRaidTest.view(camera);
+            FarView wide = SmokeRaid.view(camera);
             double pixel = wide.pixel() / 4;
             FarView zoom = new FarView(wide.camera(), new Vector3f(wide.forward()), new Vector3f(wide.left()), new Vector3f(wide.up()), 0, 1000,
                     pixel, Math.atan(0.5 * pixel * Math.hypot(1920, 1080)), 1, 1, new Vector3f(1, 1, 1), 32000, 192, 192, 0, Sight.Air.at(0, 20000));
@@ -266,7 +263,7 @@ class SmokePipelineTest {
             for (int k = 0; k < 4; k++) views.add(zoom);
             List<Calls> inline = run(raid, now, views, null), planned = run(raid, now, views, DIRECT);
             for (int k = 1; k < 8; k++) assertEquals(null, compare(inline.get(k - 1), planned.get(k), 0, 0, 0, 0), "wide frame " + k);
-            assertEquals(null, compare(inline.get(8), planned.get(8), 0, 0, 0, 0), SmokeRaidTest.NAMES[camera] + ": the zoomed frame is planned at once");
+            assertEquals(null, compare(inline.get(8), planned.get(8), 0, 0, 0, 0), SmokeRaid.NAMES[camera] + ": the zoomed frame is planned at once");
             for (int k = 9; k < views.size(); k++) assertEquals(null, compare(inline.get(k - 1), planned.get(k), 0, 0, 0, 0), "zoomed frame " + k);
             // the zoomed frame's drawn fill, measured by the screen oracle, keeps the budget
             SmokeRibbons.planner(DIRECT);
@@ -274,10 +271,9 @@ class SmokePipelineTest {
             FarFlightView.reset();
             for (int k = 0; k < 8; k++) frame(raid, now, wide);
             LayerScreen.Screen screen = new LayerScreen.Screen(zoom);
-            frameId++;
-            for (SmokeGrid.Source b : raid) b.emit(now, MatterRows.sink(b, frameId, zoom, screen));
+            for (ThinSmoke.Source b : raid) SmokeRibbons.draw(b, now, zoom, screen);
             SmokeRibbons.flush();
-            assertTrue(screen.fill() <= SmokeRibbons.FILL_BUDGET + 1e-9, SmokeRaidTest.NAMES[camera] + ": zoomed fill " + screen.fill());
+            assertTrue(screen.fill() <= SmokeRibbons.FILL_BUDGET + 1e-9, SmokeRaid.NAMES[camera] + ": zoomed fill " + screen.fill());
         }
     }
 
@@ -288,8 +284,8 @@ class SmokePipelineTest {
     @Test
     void zoomNeverWaitsLongerThanAFrameForASlowPlan() {
         double now = 1000;
-        List<SmokeGrid.Source> raid = SmokeRaidTest.raid(now);
-        FarView wide = SmokeRaidTest.view(0);
+        List<ThinSmoke.Source> raid = SmokeRaid.raid(now);
+        FarView wide = SmokeRaid.view(0);
         double pixel = wide.pixel() / 4;
         FarView zoom = new FarView(wide.camera(), new Vector3f(wide.forward()), new Vector3f(wide.left()), new Vector3f(wide.up()), 0, 1000,
                 pixel, Math.atan(0.5 * pixel * Math.hypot(1920, 1080)), 1, 1, new Vector3f(1, 1, 1), 32000, 192, 192, 0, Sight.Air.at(0, 20000));
@@ -325,9 +321,9 @@ class SmokePipelineTest {
     @Test
     void turnsAndSmallZoomsKeepTheBudget() {
         double now = 1000;
-        List<SmokeGrid.Source> raid = SmokeRaidTest.raid(now);
+        List<ThinSmoke.Source> raid = SmokeRaid.raid(now);
         for (int camera = 0; camera < 3; camera++) {
-            FarView base = SmokeRaidTest.view(camera);
+            FarView base = SmokeRaid.view(camera);
             List<FarView> next = new ArrayList<>();
             for (double degrees : new double[]{5, 15, 30, 60, 90})
                 next.add(LayerScreen.view(base.camera(), new Vector3f(base.forward()).rotateY((float) Math.toRadians(degrees))));
@@ -340,15 +336,14 @@ class SmokePipelineTest {
                 FarFlightView.reset();
                 for (int f = 0; f < 8; f++) frame(raid, now, base);
                 LayerScreen.Screen screen = new LayerScreen.Screen(v);
-                frameId++;
-                for (SmokeGrid.Source b : raid) b.emit(now, MatterRows.sink(b, frameId, v, screen));
+                for (ThinSmoke.Source b : raid) SmokeRibbons.draw(b, now, v, screen);
                 SmokeRibbons.flush();
                 assertTrue(screen.fill() <= SmokeRibbons.FILL_BUDGET + 1e-9, String.format(Locale.ROOT, "%s, forward %s, pixel %.3g: drawn fill %.3f",
-                        SmokeRaidTest.NAMES[camera], v.forward(), v.pixel(), screen.fill()));
+                        SmokeRaid.NAMES[camera], v.forward(), v.pixel(), screen.fill()));
             }
         }
         // outside, a 5° turn: the last plan fits and is drawn re-anchored, one frame behind (not planned at once)
-        FarView base = SmokeRaidTest.view(0), turned = LayerScreen.view(base.camera(), new Vector3f(base.forward()).rotateY((float) Math.toRadians(5)));
+        FarView base = SmokeRaid.view(0), turned = LayerScreen.view(base.camera(), new Vector3f(base.forward()).rotateY((float) Math.toRadians(5)));
         List<FarView> views = new ArrayList<>();
         for (int f = 0; f < 8; f++) views.add(base);
         views.add(turned);
@@ -362,8 +357,8 @@ class SmokePipelineTest {
     @Test
     void cameraBasisIsNeverAPlanningDraw() {
         double now = 1000;
-        List<SmokeGrid.Source> raid = SmokeRaidTest.raid(now);
-        FarView v = SmokeRaidTest.view(1);
+        List<ThinSmoke.Source> raid = SmokeRaid.raid(now);
+        FarView v = SmokeRaid.view(1);
         Runnable[] held = new Runnable[1];
         SmokeRibbons.Planner blocked = new SmokeRibbons.Planner() {
             @Override public void start(Runnable plan) { held[0] = plan; }

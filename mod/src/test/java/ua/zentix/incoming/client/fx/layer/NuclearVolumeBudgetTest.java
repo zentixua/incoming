@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.fx.layer;
 
+import ua.zentix.matter.GpuWatch;
 import com.mojang.blaze3d.pipeline.RenderCall;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.GlConst;
@@ -32,13 +33,9 @@ import org.lwjgl.opengl.GL33;
 import org.mockito.MockedStatic;
 import ua.zentix.incoming.client.nuclear.NukeBallSurface;
 import ua.zentix.incoming.client.nuclear.NukePall;
-import ua.zentix.incoming.client.nuclear.MushroomField;
 import ua.zentix.incoming.compat.FlashbackReplay;
 
 import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
-import java.nio.ByteBuffer;
-import java.nio.FloatBuffer;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -56,7 +53,7 @@ class NuclearVolumeBudgetTest {
     private final Map<Integer, Long> timestamps = new HashMap<>();
     private final List<Runnable> restore = new ArrayList<>();
     private String bound;
-    private long gpuNs, wallDrawNs = 100_000_000L;
+    private long gpuNs, marchNs = 300_000_000L;
 
     private void replace(Class<?> type, Object owner, String name, Object value) throws ReflectiveOperationException {
         Field field = type.getDeclaredField(name);
@@ -70,18 +67,6 @@ class NuclearVolumeBudgetTest {
                 throw new AssertionError(ex);
             }
         });
-    }
-
-    private void saveWallResources() throws ReflectiveOperationException {
-        for (Field field : DustWallPass.class.getDeclaredFields()) {
-            field.setAccessible(true);
-            if (!Modifier.isFinal(field.getModifiers())) {
-                replace(DustWallPass.class, null, field.getName(), field.get(null));
-            } else if (field.get(null) instanceof int[] array) {
-                int[] saved = array.clone();
-                restore.add(() -> System.arraycopy(saved, 0, array, 0, array.length));
-            }
-        }
     }
 
     private ShaderInstance shader(Class<?> owner, String field, String name) throws ReflectiveOperationException {
@@ -158,11 +143,7 @@ class NuclearVolumeBudgetTest {
              var ball = mockStatic(NukeBallSurface.class);
              var depth = mockStatic(SceneDepth.class); var nuke = mockStatic(NukePall.class); var replay = mockStatic(FlashbackReplay.class)) {
             storage.swap();
-            // the dust march's three outputs at their declared order (light 0, depth span 1, interval split 2)
-            gl30.when(() -> GL30.glGetFragDataLocation(anyInt(), eq("wallDepth"))).thenReturn(1);
-            gl30.when(() -> GL30.glGetFragDataLocation(anyInt(), eq("wallSplit"))).thenReturn(2);
             try {
-                saveWallResources();
                 client(minecraft);
                 depth.when(() -> SceneDepth.loadingScene(12, 12)).thenReturn(8);
                 nuke.when(NukePall::quality).thenReturn(PallPass.Quality.HIGH);
@@ -194,88 +175,34 @@ class NuclearVolumeBudgetTest {
                 BufferBuilder builder = mock(BufferBuilder.class);
                 when(t.begin(any(), any())).thenReturn(builder);
                 when(builder.build()).thenReturn(mock(MeshData.class));
-                int[] viewport = new int[2];
-                state.when(() -> GlStateManager._viewport(anyInt(), anyInt(), anyInt(), anyInt())).thenAnswer(call -> {
-                    viewport[0] = call.getArgument(2);
-                    viewport[1] = call.getArgument(3);
-                    return null;
-                });
                 uploader.when(() -> BufferUploader.draw(any())).thenAnswer(call -> {
                     draws.add(bound);
-                    // The rest of the pall costs 5 ms; the wall time is split across all three draws.
+                    // the rays cost what the case sets, the rest of the pall 5 ms
                     if (bound.equals("composite")) gpuNs += 5_000_000L;
-                    if (bound.equals("wall.limit")) {
-                        // the rays' end at the dust: the whole frame
-                        assertArrayEquals(new int[] {12, 12}, viewport);
-                    } else if (bound.startsWith("wall.")) {
-                        int side = (12 + DustWallPass.divisor() - 1) / DustWallPass.divisor(), half = (side + 1) / 2;
-                        // interleaved rays: the march traces half the lattice (packed), the pack lays its three outputs side by side,
-                        // the resolve fills the whole lattice's three thirds
-                        int wide = bound.equals("wall.march") ? half : bound.equals("wall.pack") ? 3 * half : 3 * side;
-                        assertArrayEquals(new int[] {wide, side}, viewport);
-                        gpuNs += wallDrawNs;
-                    }
+                    if (bound.equals("march")) gpuNs += marchNs;
                     return null;
                 });
-                for (String name : List.of("march", "heroMarch", "heroLight", "heroFroxel", "singleMarch", "froxel", "froxelSum", "footLighting", "mushTaus", "shadow", "resolve", "mix", "composite")) {
+                for (String name : List.of("march", "froxel", "froxelSum", "footLighting", "mushTaus", "shadow", "resolve", "mix", "composite")) {
                     shader(PallPass.class, name, name);
                 }
-                for (String name : List.of("march", "pack", "resolve", "limit")) shader(DustWallPass.class, name, "wall." + name);
-                Uniform layer = mock(Uniform.class);
-                when(PallPass.composite.safeGetUniform("PallLayerFrame")).thenReturn(layer);
-                AtomicInteger layerMode = new AtomicInteger();
-                doAnswer(call -> { layerMode.set(call.getArgument(0)); return null; }).when(layer).set(anyInt());
-                doAnswer(call -> { bound = layerMode.get() == 1 ? "layer" : "composite"; return null; })
-                        .when(PallPass.composite).apply();
-                Uniform divisor = mock(Uniform.class), frame = mock(Uniform.class), previousDiv = mock(Uniform.class);
-                Uniform reproject = mock(Uniform.class);
-                when(DustWallPass.resolve.safeGetUniform("DwPrevDiv")).thenReturn(previousDiv);
-                when(DustWallPass.resolve.safeGetUniform("DwReproject")).thenReturn(reproject);
-                when(DustWallPass.march.safeGetUniform("DwDiv")).thenReturn(divisor);
-                when(DustWallPass.march.safeGetUniform("DwFrame")).thenReturn(frame);
-                List<String> all = List.of("shadow", "footLighting", "mushTaus", "froxel", "froxelSum", "heroFroxel", "heroLight", "march", "heroMarch",
-                        "resolve", "mix", "composite", "singleMarch", "wall.march", "wall.pack", "wall.resolve", "wall.limit", "layer", "composite");
+                List<String> all = List.of("shadow", "footLighting", "mushTaus", "froxel", "froxelSum", "march", "resolve", "mix", "composite");
                 PallPass.beginFrame(PallPass.Quality.HIGH);
                 assertFalse(PallPass.available());
                 assertFalse(PallPass.draw(PallPass.warmupFrame(), 8, new Matrix4f(), new Matrix4f(), Vec3.ZERO, new Vector4f()));
                 assertTrue(draws.isEmpty());
                 noise.complete(new byte[][] {{0}, {0}});
-                warm(PallPass.Quality.OFF, all.subList(0, 12));
-                gl12.verify(() -> GL12.glTexImage3D(eq(GL12.GL_TEXTURE_3D), eq(0), eq(GL30.GL_R8), eq(128), eq(128), eq(128),
-                        eq(0), eq(GL11.GL_RED), eq(GL11.GL_UNSIGNED_BYTE), any(ByteBuffer.class)), never());
-                draws.clear();
-                state.clearInvocations(); // LOW also has a 3×3 interleaved pall ray target.
-                warm(PallPass.Quality.HIGH, all);
-                assertTrue(DustWallPass.ready());
-                gl12.verify(() -> GL12.glTexImage3D(eq(GL12.GL_TEXTURE_3D), eq(0), eq(GL30.GL_R8), eq(128), eq(128), eq(128),
-                        eq(0), eq(GL11.GL_RED), eq(GL11.GL_UNSIGNED_BYTE), any(ByteBuffer.class)));
-                // interleaved rays: the march's three outputs hold half the 3×3 lattice (2×3), the pack three times that,
-                // the two histories the whole lattice's three thirds (9×3)
-                state.verify(() -> GlStateManager._texImage2D(eq(GL11.GL_TEXTURE_2D), eq(0), eq(GL30.GL_RGBA16F),
-                        eq(2), eq(3), eq(0), eq(GL11.GL_RGBA), eq(GL11.GL_FLOAT), isNull()), times(3));
-                state.verify(() -> GlStateManager._texImage2D(eq(GL11.GL_TEXTURE_2D), eq(0), eq(GL30.GL_RGBA16F),
-                        eq(6), eq(3), eq(0), eq(GL11.GL_RGBA), eq(GL11.GL_FLOAT), isNull()), times(1));
-                state.verify(() -> GlStateManager._texImage2D(eq(GL11.GL_TEXTURE_2D), eq(0), eq(GL30.GL_RGBA16F),
-                        eq(9), eq(3), eq(0), eq(GL11.GL_RGBA), eq(GL11.GL_FLOAT), isNull()), times(2));
-                gl20.verify(() -> GL20.glDrawBuffers(new int[] {GL30.GL_COLOR_ATTACHMENT0, GL30.GL_COLOR_ATTACHMENT1, GL30.GL_COLOR_ATTACHMENT2}));
-                gl11.verify(GL11::glFinish, times(2));
+                warm(PallPass.Quality.OFF, all);
+                // one preparation for every setting
+                PallPass.beginFrame(PallPass.Quality.HIGH);
+                assertTrue(PallPass.available());
+                gl11.verify(GL11::glFinish, times(1));
 
-                // A changed pall program also invalidates the shared preparation.
+                // a resource reload links programs anew: every one is prepared again, one per display frame
                 when(PallPass.footLighting.getId()).thenReturn(8);
                 assertFalse(PallPass.available());
-                when(PallPass.footLighting.getId()).thenReturn(0);
-                assertTrue(PallPass.available());
-
-                // An in-place relink can reorder the GLSL 150 output locations.
-                when(DustWallPass.march.getId()).thenReturn(9);
-                gl30.when(() -> GL30.glGetFragDataLocation(9, "fragColor")).thenReturn(1);
-                gl30.when(() -> GL30.glGetFragDataLocation(9, "wallDepth")).thenReturn(0);
-                assertFalse(PallPass.available());
-                assertFalse(DustWallPass.ready());
                 draws.clear();
                 PallPass.beginFrame(PallPass.Quality.HIGH);
                 loadOnSeparateFrames(render, all);
-                gl20.verify(() -> GL20.glDrawBuffers(new int[] {GL30.GL_COLOR_ATTACHMENT1, GL30.GL_COLOR_ATTACHMENT0, GL30.GL_COLOR_ATTACHMENT2}));
 
                 gl33.verify(() -> GL33.glQueryCounter(anyInt(), anyInt()), never());
                 assertTrue(timestamps.isEmpty(), "loading frames must never issue a GPU time sample");
@@ -291,7 +218,7 @@ class NuclearVolumeBudgetTest {
                     draw(new PallPass.Frame());
                     // a drawn frame sums the near volume in two draws (its blocks, then the cells)
                     assertEquals(List.of("froxel", "froxelSum", "froxelSum", "march", "resolve", "mix", "composite"), draws);
-                    gl11.verify(GL11::glFinish, times(3));
+                    gl11.verify(GL11::glFinish, times(2));
                 } finally {
                     feed.swap();
                     feed.close();
@@ -302,25 +229,14 @@ class NuclearVolumeBudgetTest {
                 gl12.clearInvocations();
                 PallPass.Frame burst = new PallPass.Frame();
                 burst.quality = PallPass.Quality.HIGH;
-                burst.dustWall.active = true;
                 burst.slot0.m13(1);
                 burst.mushroomCount = 1;
                 burst.mushrooms[3] = 1;
                 burst.mushrooms[4] = 24;
-                int bodyLocation = 47;
-                uniforms.when(() -> Uniform.glGetUniformLocation(anyInt(), eq("PallMushBody[0]"))).thenReturn(bodyLocation);
-                gl20.when(() -> GL20.glUniform4fv(eq(bodyLocation), any(FloatBuffer.class))).thenAnswer(call -> {
-                    FloatBuffer body = call.getArgument(1);
-                    assertEquals(4 * MushroomField.FOOT_COLUMNS, body.remaining());
-                    for (int i = 0; i < body.remaining(); i++) assertEquals(burst.mushrooms[i], body.get(body.position() + i));
-                    return null;
-                });
                 PallPass.beginFrame(burst.quality);
                 assertEquals(GpuWatch.State.WATCHING, PallPass.watch().state());
                 draw(burst);
-                gl20.verify(() -> GL20.glUniform4fv(eq(bodyLocation), any(FloatBuffer.class)));
-                assertEquals(List.of("wall.march", "wall.pack", "wall.resolve", "wall.limit", "mushTaus", "froxel", "froxelSum", "froxelSum", "singleMarch",
-                        "resolve", "layer", "composite"), draws);
+                assertEquals(List.of("mushTaus", "froxel", "froxelSum", "froxelSum", "march", "resolve", "mix", "composite"), draws);
                 state.verify(GlStateManager::_genTexture, never());
                 state.verify(() -> GlStateManager._texImage2D(anyInt(), anyInt(), anyInt(), anyInt(), anyInt(), anyInt(),
                         anyInt(), anyInt(), any()), never());
@@ -330,18 +246,12 @@ class NuclearVolumeBudgetTest {
                 PallPass.beginFrame(burst.quality);
                 assertEquals(GpuWatch.State.FLOOR, PallPass.watch().state());
                 assertEquals(305, PallPass.watch().cause(), 0);
-                clearInvocations(previousDiv, reproject);
-                wallDrawNs = 400_000_000L;
+                marchNs = 1_200_000_000L;
                 burst.mushrooms[4] = 48;
                 draw(burst);
-                gl20.verify(() -> GL20.glUniform4fv(eq(bodyLocation), any(FloatBuffer.class)), times(2));
-                verify(divisor).set(7f);
-                verify(previousDiv).set(4f);
-                verify(reproject).set(0f, 0f, 0f, 1f);
-                verify(frame).set(anyFloat(), eq(80f));
                 replace(PallPass.class, null, "SUBMIT", new long[4]);
                 PallPass.beginFrame(burst.quality);
-                verify(detail).sample(eq(1205d), eq(0d), eq(400d), eq(800d), anyDouble(), anyInt(), anyBoolean(), anyLong());
+                verify(detail).sample(eq(1205d), eq(1200d), anyDouble(), anyInt(), anyBoolean(), anyLong());
                 assertEquals(1205, PallPass.watch().cause(), 0);
                 assertEquals(GpuWatch.State.OFF, PallPass.watch().state());
             } finally {
@@ -350,50 +260,5 @@ class NuclearVolumeBudgetTest {
                 storage.close();
             }
         }
-    }
-
-    @Test
-    void singleBurstRayRequiresExactlyTheMediaItDraws() {
-        PallPass.Frame f = new PallPass.Frame();
-        f.dustWall.active = true;
-        f.slot0.m13(1);
-        f.mushroomCount = 1;
-        assertTrue(f.singleRay());
-        f.whirlShape.m31(0.1f);
-        assertFalse(f.singleRay(), "whirl in the last column");
-        f.whirlShape.zero();
-        f.slot0.m33(1);
-        assertFalse(f.singleRay(), "water under the pall");
-        f.slot0.m33(0);
-        f.slot1.m13(1);
-        assertFalse(f.singleRay(), "second active slot");
-        f.slot1.zero();
-        f.mushroomCount = 2;
-        assertFalse(f.singleRay(), "second body outside the pall slots");
-        f.mushroomCount = 0;
-        assertFalse(f.singleRay(), "a wall without a body");
-        f.mushroomCount = 1;
-        f.dustWall.active = false;
-        assertFalse(f.singleRay(), "no dust pass");
-    }
-
-    @Test
-    void wallBudgetUsesEveryRungAndPreservesThePresetPictures() {
-        PallPass.Detail detail = new PallPass.Detail();
-        int preceding = Integer.MAX_VALUE;
-        for (PallPass.Step step : PallPass.LADDER) {
-            int work = 3600 * step.wallSteps() / (step.wallDiv() * step.wallDiv());
-            assertTrue(work < preceding);
-            preceding = work;
-        }
-        for (PallPass.Quality q : List.of(PallPass.Quality.LOW, PallPass.Quality.MEDIUM, PallPass.Quality.HIGH)) {
-            detail.setting(q);
-            PallPass.Step step = PallPass.LADDER[detail.level];
-            assertEquals(switch (q) { case HIGH -> 4; case MEDIUM -> 5; default -> 6; }, step.wallDiv());
-            assertEquals(switch (q) { case HIGH -> 128; case MEDIUM -> 104; default -> 96; }, step.wallSteps());
-        }
-        detail.floor();
-        assertEquals(7, PallPass.LADDER[detail.level].wallDiv());
-        assertEquals(80, PallPass.LADDER[detail.level].wallSteps());
     }
 }

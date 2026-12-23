@@ -95,8 +95,8 @@ public final class DevHands {
         }
         com.mojang.blaze3d.platform.GlStateManager._glBindFramebuffer(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER, read);
         if (jumps >= 2 && frames > 2) {
-            Incoming.LOG.info(String.format(Locale.ROOT, "DEV pop frame %d luma %.0f/%.0f/%.0f -> %.0f/%.0f/%.0f; dust %s", frames,
-                    lastLuma[0], lastLuma[1], lastLuma[2], l[0], l[1], l[2], ua.zentix.incoming.client.fx.layer.DustWallPass.describe()));
+            Incoming.LOG.info(String.format(Locale.ROOT, "DEV pop frame %d luma %.0f/%.0f/%.0f -> %.0f/%.0f/%.0f; pall %s", frames,
+                    lastLuma[0], lastLuma[1], lastLuma[2], l[0], l[1], l[2], ua.zentix.incoming.client.fx.layer.PallPass.describe()));
         }
         System.arraycopy(l, 0, lastLuma, 0, 3);
     }
@@ -112,8 +112,8 @@ public final class DevHands {
         Minecraft mc = Minecraft.getInstance();
         tick++;
         if (smoke && tick % 10 == 0 && mc.level != null)
-            Incoming.LOG.info("DEV smoke t {} fps {} | {} | {}", mc.level.getGameTime(), mc.getFps(),
-                    ua.zentix.incoming.client.far.FarRenderer.describeSmoke(), ua.zentix.incoming.client.fx.smoke.SmokeGrid.describeSources());
+            Incoming.LOG.info("DEV smoke t {} fps {} | {}", mc.level.getGameTime(), mc.getFps(),
+                    ua.zentix.incoming.client.far.FarRenderer.describeSmoke());
         for (var it = presses.iterator(); it.hasNext(); ) {
             Object[] p = it.next();
             String result = press(mc, (String) p[1]);
@@ -219,10 +219,9 @@ public final class DevHands {
                 done(id, "ok");
             }
             case "smoke" -> {
-                // every smoke source's preparation state, now and twice a second while on (a pop's cause by source)
+                // the ribbons' state, now and twice a second while on
                 smoke = arg.equals("on");
-                Incoming.LOG.info("DEV smoke {} | {}", ua.zentix.incoming.client.far.FarRenderer.describeSmoke(),
-                        ua.zentix.incoming.client.fx.smoke.SmokeGrid.describeSources());
+                Incoming.LOG.info("DEV smoke {}", ua.zentix.incoming.client.far.FarRenderer.describeSmoke());
                 done(id, "ok");
             }
             case "watch" -> {
@@ -230,11 +229,11 @@ public final class DevHands {
                 frames = 0;
                 done(id, "ok " + frames);
             }
-            case "dw" -> {
-                DustWallSteps.apply(arg);
+            case "diag" -> {
+                PallSteps.apply(arg);
                 done(id, "ok");
             }
-            default -> throw new IllegalArgumentException("unknown: " + line + " (cmd, reload, shot, hud, press, dw, age, skip, watch, smoke, describe)");
+            default -> throw new IllegalArgumentException("unknown: " + line + " (cmd, reload, shot, hud, press, diag, age, skip, watch, smoke, describe)");
         }
     }
 

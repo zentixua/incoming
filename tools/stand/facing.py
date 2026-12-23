@@ -6,6 +6,7 @@ PLAYER_FACING = (
     "mod/src/main/java/**/client/**",
     "mod/src/main/java/**/sound/**",
     "mod/src/main/resources/assets/**",
+    "mod/src/matter/**",
     "tools/build_sounds.py",
     "tools/synth_mod_sounds.py",
     "tools/freesound.py",

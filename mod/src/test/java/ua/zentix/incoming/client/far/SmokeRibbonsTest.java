@@ -19,7 +19,7 @@ class SmokeRibbonsTest {
         // eye at sphere center, looking sideways: half transverse optical depth
         org.junit.jupiter.api.Assertions.assertEquals(0.5 * tau0, SmokeRibbons.sightDepth(0, 0, 0, s, s, ext, 1, 0, 0), 1e-9);
         // sphere 10 ahead (a = 10), 3 sideways
-        double a = 10, b = 3, old = tau0 * Math.exp(-0.5 * b * b / (s * s)) * 0.5 * (1 + ua.zentix.incoming.client.fx.smoke.SmokeGrid.erf(a / (Math.sqrt(2) * s)));
+        double a = 10, b = 3, old = tau0 * Math.exp(-0.5 * b * b / (s * s)) * 0.5 * (1 + ua.zentix.incoming.client.fx.smoke.SmokeOptics.erf(a / (Math.sqrt(2) * s)));
         org.junit.jupiter.api.Assertions.assertEquals(old, SmokeRibbons.sightDepth(a, b, 0, s, s, ext, 1, 0, 0), 1e-9);
         // flat layer below eye: downward optical depth ext/(2πσh²) (whole layer below eye); along layer enormous
         double down = SmokeRibbons.sightDepth(0, -18, 0, 40, 1, ext, 0, -1, 0);

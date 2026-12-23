@@ -91,8 +91,8 @@ class TrailPacketTimingTest {
         double[] nozzle = new double[3];
         f.track.at(t, nozzle);
         f.track.offset(t, f.airframe.nozzle(stage), nozzle);
-        f.cloudMotor = stage.flow();
-        f.share = f.cloudMotor == null ? 0 : ua.zentix.incoming.client.fx.smoke.LaunchCloud.groundShare(f.cloudMotor, nozzle[1] - 59, -1);
+        f.jetMotor = stage.flow();
+        f.share = f.jetMotor == null ? 0 : ua.zentix.incoming.client.fx.smoke.LaunchJet.groundShare(f.jetMotor, nozzle[1] - 59, -1);
         f.impinging = f.share > 0;
     };
 

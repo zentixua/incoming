@@ -344,8 +344,8 @@ public final class IncomingConfig {
         /**
          * The one effects setting ({@code ClientConfigMigration} folds the former {@code nuke_dust_quality} and {@code bloom}
          * into it): the volumes' detail (client/fx/layer/PallPass {@code Quality}: nuclear fireball, mushroom, dust wall and
-         * pall, every strike's smoke and dust) and the glow around fire ({@code FxBloom.Mode}). OFF hides the nuclear dust
-         * wall and pall and the glow, and draws the rest at LOW.
+         * pall, every strike's smoke and dust) and the glow around fire ({@code FxBloom.Mode}). OFF hides the strikes'
+         * smoke and dust, the nuclear dust wall and pall and the glow, and draws the rest at LOW.
          */
         public enum EffectsQuality {
             OFF, LOW, MEDIUM, HIGH
@@ -384,14 +384,14 @@ public final class IncomingConfig {
             zoom = b.comment("Designator binocular zoom.")
                     .translation("incoming.config.zoom").defineInRange("zoom", 4.0, 1.5, 10.0);
             effectsQuality = b.comment("Detail of the mod's effects: the smoke and dust of every strike, the nuclear fireball, mushroom cloud (with the",
-                            "water column of a burst on water), the dust wall of the blast wave and the dust and smoke pall after it, all drawn",
+                            "water column of a burst on water), the dust of the blast wave and the smoke of its fires, all drawn",
                             "as volumes, and, while glow is AUTO, the glow around fire, fireballs, flashes and rocket flames. OFF / LOW / MEDIUM / HIGH.",
                             "LOW is lighter on a weak graphics card; HIGH is the finest and its glow is finer close to small flames. Each setting",
                             "lowers its own detail (below LOW too) while the volumes take more graphics card time a frame than the setting",
                             "allows, but not while Flashback exports a video.",
-                            "OFF leaves only the dust close around you and falling ash of a nuclear blast: no dust wall, no pall or base surge",
-                            "(and it does not muffle sounds), no glow around fire while glow is AUTO. The fireball, the mushroom cloud, the water column and the",
-                            "smoke of other strikes stay, at LOW.")
+                            "OFF leaves no smoke or dust of strikes but thin trails, and of a nuclear blast no dust wave and no smoke of its fires",
+                            "(and it does not muffle sounds), no glow around fire while glow is AUTO. Falling ash and fireballs stay; the nuclear fireball,",
+                            "the mushroom cloud and its water column stay at LOW.")
                     .translation("incoming.config.effects_quality").defineEnum(ClientConfigMigration.QUALITY, EffectsQuality.MEDIUM);
             glow = b.comment("The glow around fire, fireballs, flashes and rocket flames. AUTO follows the effects quality (none at OFF, finer",
                             "close to small flames at HIGH); OFF / FAST / FULL set it apart from it.")

@@ -394,14 +394,10 @@ class MushroomGlslTest {
     @Test
     void tableLayoutMatchesJava() {
         Map<String, Double> c = constants();
-        Matcher reads = Pattern.compile("mushBodyTexel\\(data, k, (\\d+)\\)").matcher(GLSL);
+        Matcher reads = Pattern.compile("texelFetch\\(data, ivec2\\((\\d+), k\\), 0\\)").matcher(GLSL);
         int max = -1;
         while (reads.find()) max = Math.max(max, Integer.parseInt(reads.group(1)));
         assertEquals(MushroomField.FOOT, max);
-        assertTrue(GLSL.contains("texelFetch(data, ivec2(column, k), 0)"));
-        assertTrue(GLSL.contains("return PallMushBody[column];"));
-        String ray = read("core/fx_pall_single.fsh");
-        assertTrue(ray.contains("uniform vec4 PallMushBody[" + MushroomField.FOOT_COLUMNS + "];"));
         assertEquals(MushroomField.SHADOW_RECT, c.get("MUSH_SHADOW_RECT").intValue());
         assertEquals(MushroomField.SHADOW_TOP, c.get("MUSH_SHADOW_TOP").intValue());
         assertEquals(MushroomField.FOOT_COLUMNS, c.get("MUSH_FOOT_COLUMNS").intValue());

@@ -118,6 +118,7 @@ public final class Incoming {
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.warhead.SurfaceDamage::onLevelTick);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.warhead.FuelFires::onLevelTick);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.warhead.FuelFires::onChunkSent);
+        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.grid.Substations::onChunkSent);
         // After FuelFires: a crater fire that changed this tick is in the packet.
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.strike.StrikeClouds::onLevelTick);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.warhead.SurfaceDamage::onEntityJoin);

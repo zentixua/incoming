@@ -48,7 +48,7 @@ public final class FxParticle {
     private boolean paper, prelit;
     /** Emissive overexposure ({@link Fx.Spec#hdr}). */
     private float hdr;
-    private boolean collide, smooth;
+    private boolean collide, spent, smooth;
     /** Billow chain ({@link Fx.Spec#chain}): path direction and billow spacing; step 0 — no chain. */
     private float chainX, chainY, chainZ, chainGap;
     private float streak;
@@ -113,6 +113,7 @@ public final class FxParticle {
         prelit = s.prelit;
         hdr = s.hdr;
         collide = s.collide;
+        spent = s.spent;
         smooth = s.smooth;
         chainX = s.chainX;
         chainY = s.chainY;
@@ -168,6 +169,12 @@ public final class FxParticle {
             zd += 0.003 * Mth.cos(age * 0.17f + variant * 1.3f);
         }
         move(level, xd, yd, zd);
+        if (spent && onGround) {
+            // the smoke it drew ends where it lies
+            if (smoke != null && smokeSoot > 0 && (float) age / life <= smokeUntil) smoke();
+            dead = true;
+            return;
+        }
         xd *= drag;
         yd *= drag;
         zd *= drag;
@@ -192,8 +199,10 @@ public final class FxParticle {
      * ({@link Fx.Spec#smoke}); its source ends by itself a second after its last puff ({@code Puffs}).
      */
     private void smoke() {
-        double now = ua.zentix.incoming.client.fx.smoke.SmokeGrid.seconds(0), dt = SMOKE_EVERY / 20.0;
-        smoke.add(smokeChain, x, y, z, now, smokeHeat * dt, SMOKE_KELVIN, 0.3, smokeSoot * dt, 0, 0, Double.NaN);
+        double now = ua.zentix.incoming.client.fx.smoke.SmokeClock.seconds(0), dt = SMOKE_EVERY / 20.0;
+        // what was shed lies along the way flown; a billow of it holds the heat of a piece as long as it is wide, not of all of the way
+        double way = Math.sqrt(xd * xd + yd * yd + zd * zd) * SMOKE_EVERY;
+        smoke.add(smokeChain, x, y, z, now, smokeHeat * dt * threadShare(way), SMOKE_KELVIN, SMOKE_R, smokeSoot * dt, 0, 0, Double.NaN);
     }
 
     /**
@@ -202,10 +211,18 @@ public final class FxParticle {
      */
     static final int SMOKE_EVERY = 4;
 
+    /** Share of the heat shed over {@code way} m that one billow of the thread holds. */
+    static double threadShare(double way) {
+        return Math.min(1, 2 * SMOKE_R / Math.max(way, 1e-3));
+    }
+
+    /** Radius of that gas at least, m (est.: the wake of a drop the size of a fist). */
+    private static final double SMOKE_R = 0.12;
+
     /** Gas of a burning drop's flame as it leaves it, K (est.: a small flame's tip, as {@code FirePlume.excess} near its top). */
     private static final double SMOKE_KELVIN = 600;
 
-    /** Like {@code Particle.move}: 0.2-block bounds, block collisions; vertical collision stops all further motion. */
+    /** Like {@code Particle.move}: 0.2-block bounds, block collisions; landing stops all further motion. */
     private void move(ClientLevel level, double dx, double dy, double dz) {
         if (stopped) return;
         double ix = dx, iy = dy, iz = dz;
@@ -221,7 +238,9 @@ public final class FxParticle {
         x += dx;
         y += dy;
         z += dz;
-        if (Math.abs(iy) >= 1.0E-5F && Math.abs(dy) < 1.0E-5F) stopped = true;
+        // a ceiling stops only the rise: what hits it falls back
+        if (iy > 0 && dy < iy) yd = 0;
+        else if (iy <= -1.0E-5F && Math.abs(dy) < 1.0E-5F) stopped = true;
         onGround = iy != dy && iy < 0;
         if (ix != dx) xd = 0;
         if (iz != dz) zd = 0;

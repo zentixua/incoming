@@ -93,37 +93,6 @@ class BlastGustTest {
         assertEquals(0, into[1], 0, "the client has no explosion - no wind");
     }
 
-    /**
-     * A streak of dust breaks: the first dust is the farthest, on the path of the air from the arrival; the last one is at the break, while the phase is blowing;
-     *  there is no dust before the front; the layer in which it dissolves is zero at the front and grows.
-     */
-    @Test
-    void breachDustLiesAlongTheWind() {
-        Detonation d = ground(1);
-        Vec3 at = new Vec3(1000, 65, 0);
-        BlastGust g = BlastGust.of(d, at, () -> 0);
-        double[] head = new double[4], tail = new double[4];
-        BlastDust.parcel(g, g.arrival, g.arrival - 5, head);
-        assertEquals(0, head[0], 0, "to the front");
-        for (double x = 0.2; x <= 1; x += 0.2) {
-            double t = g.arrival + x * g.phase;
-            BlastDust.parcel(g, g.arrival, t, head);
-            BlastDust.parcel(g, t, t, tail);
-            assertEquals(g.path(t), head[0], 1e-9, "the first dust is on the path of air");
-            assertEquals(0, tail[0], 1e-9, "the last one is at the break");
-            assertTrue(head[1] > 0 && head[3] > 0, "rises and blurs");
-        }
-        // the strip goes into the layer when the layer outgrows it: all of it - while there is no layer, half - when σ of the layer is equal to it, then
-        //  to no longer; the share does not increase with the top of the layer
-        assertEquals(1, BlastDust.apart(2, 0), 0);
-        assertEquals(0.5, BlastDust.apart(2, 2 * Math.sqrt(12)), 1e-12);
-        assertTrue(BlastDust.apart(2, 100) < 0.02);
-        for (double top = 0; top < 200; top += 5) assertTrue(BlastDust.apart(2, top + 5) <= BlastDust.apart(2, top));
-        double groundM = d.metres(1000);
-        assertEquals(0, BlastDust.layerTop(d, groundM, 0), 1e-9);
-        assertTrue(BlastDust.layerTop(d, groundM, 20) > 0 && BlastDust.layerTop(d, groundM, 100) > BlastDust.layerTop(d, groundM, 20));
-    }
-
     /** The clock is read once a tick, whatever the number of pieces asking, and again on the next tick (a replaced record too). */
     @Test
     void clockIsReadOncePerTick() {

@@ -10,7 +10,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.nuclear.material.MaterialBirth;
 import ua.zentix.incoming.nuclear.model.FalloutModel;
 import ua.zentix.incoming.strike.RoundRef;
 import ua.zentix.incoming.util.StrikeClock;
@@ -175,49 +174,6 @@ public final class NuclearEvents extends SavedData {
     private final Map<Integer, Anchor> clocks = new LinkedHashMap<>();
     /** Detonation number → its world-clock history ({@link StrikeHistory}): its strike clock at any past moment. */
     private final Map<Integer, StrikeHistory> histories = new LinkedHashMap<>();
-    private long materialEpoch;
-    public long materialEpoch() { return materialEpoch; }
-    public java.util.Collection<MaterialBirth> currentMaterials() { return materials.values(); }
-    private final Map<Integer, MaterialBirth> materials = new LinkedHashMap<>();
-    private final java.util.ArrayDeque<MaterialBirth> encoding = new java.util.ArrayDeque<>();
-    /** Start at most one new background encoding per tick even when seventeen source maps are sealed together. */
-    public void encodeMaterial() {
-        MaterialBirth birth = encoding.peek();
-        if (birth != null && birth.encoded() != null) {
-            encoding.remove();
-            setDirty(); // a save during encoding wrote sealed inputs; the next one can store compact cells
-        }
-    }
-    public MaterialBirth material(int id) { return materials.get(id); }
-    public List<MaterialBirth> visibleMaterials() {
-        return detonations.stream().map(d -> materials.get(d.id())).filter(java.util.Objects::nonNull).toList();
-    }
-    public void material(int id, MaterialBirth birth) {
-        materialEpoch++;
-        materials.put(id, birth);
-        if (!birth.surveying()) encoding.add(birth);
-        setDirty();
-    }
-    public void forgetMaterial(int id) {
-        if (materials.remove(id) != null) { materialEpoch++; setDirty(); }
-    }
-    public MaterialBirth moveMaterial(int strike, int detonation) {
-        MaterialBirth birth = materials.remove(strike);
-        if (birth != null) {
-            materialEpoch++;
-            materials.put(detonation, birth);
-            setDirty();
-        }
-        return birth;
-    }
-    Map<Integer, UUID> materialIds() {
-        Map<Integer, UUID> ids = new LinkedHashMap<>();
-        for (Detonation d : detonations) {
-            MaterialBirth birth = material(d.id());
-            if (birth != null) ids.put(d.id(), birth.id);
-        }
-        return ids;
-    }
     private int nextId = 1;
     /**
      * First detonation number whose flash, prompt radiation and wave reach bodies loaded later ({@code LateExposure}). A world
@@ -602,12 +558,6 @@ public final class NuclearEvents extends SavedData {
         if (scheduled.remove(s)) setDirty();
     }
 
-    /** A strike called off before its burst: unscheduled, and the ground material surveyed for it is forgotten. */
-    public void cancel(ScheduledStrike s) {
-        unschedule(s);
-        forgetMaterial(s.id());
-    }
-
     public Map<Integer, Integer> craters() {
         return craters;
     }
@@ -689,9 +639,6 @@ public final class NuclearEvents extends SavedData {
         detonations.clear();
         impacts.clear();
         past.clear();
-        materialEpoch++;
-        materials.clear();
-        encoding.clear();
         grounds.clear();
         clocks.clear();
         histories.clear();
@@ -718,7 +665,6 @@ public final class NuclearEvents extends SavedData {
         if (!faded.isEmpty()) {
             detonations.removeAll(faded);
             past.addAll(faded);
-            faded.forEach(d -> forgetMaterial(d.id()));
             for (Detonation d : faded) if (lies.test(d)) grounds.add(d);
             setDirty();
         }
@@ -726,9 +672,6 @@ public final class NuclearEvents extends SavedData {
         java.util.Set<Integer> kept = new java.util.HashSet<>();
         for (Detonation d : detonations) kept.add(d.id());
         for (Detonation d : grounds) kept.add(d.id());
-        // a material whose strike was called off by any path, not only cancel(): nothing will ever read it
-        if (materials.keySet().removeIf(id -> scheduled.stream().noneMatch(s -> s.id() == id)
-                && detonations.stream().noneMatch(d -> d.id() == id))) { materialEpoch++; setDirty(); }
         if (clocks.keySet().removeIf(id -> !kept.contains(id))) setDirty();
         if (histories.keySet().removeIf(id -> !kept.contains(id))) setDirty();
         steps.keySet().removeIf(id -> !kept.contains(id));
@@ -763,17 +706,6 @@ public final class NuclearEvents extends SavedData {
         // saved before order status: detonations from then have no impact work
         if (tag.contains("impacts")) Impact.CODEC.listOf().parse(NbtOps.INSTANCE, tag.get("impacts")).resultOrPartial(Incoming.LOG::error)
                 .ifPresent(l -> l.forEach(i -> e.impacts.put(i.detonation(), i)));
-        var saved = tag.getList("materials", net.minecraft.nbt.Tag.TAG_COMPOUND);
-        for (int i = 0; i < saved.size(); i++) {
-            CompoundTag entry = saved.getCompound(i);
-            try {
-                MaterialBirth birth = MaterialBirth.load(entry);
-                e.materials.put(entry.getInt("source"), birth);
-                if (!entry.contains("map") && !birth.surveying()) e.encoding.add(birth);
-            } catch (RuntimeException ex) {
-                Incoming.LOG.warn("Ignoring invalid ground material entry {} for source {}", i, entry.getInt("source"), ex);
-            }
-        }
         return e;
     }
 
@@ -793,19 +725,6 @@ public final class NuclearEvents extends SavedData {
         histories.forEach((id, h) -> hist.put(String.valueOf(id), h.save()));
         tag.put("clock_history", hist);
         Impact.CODEC.listOf().encodeStart(NbtOps.INSTANCE, List.copyOf(impacts.values())).resultOrPartial(Incoming.LOG::error).ifPresent(t -> tag.put("impacts", t));
-        if (!materials.isEmpty()) {
-            var list = new net.minecraft.nbt.ListTag();
-            materials.forEach((id, birth) -> {
-                try {
-                    CompoundTag entry = birth.save();
-                    entry.putInt("source", id);
-                    list.add(entry);
-                } catch (RuntimeException ex) {
-                    Incoming.LOG.warn("Cannot save ground material for source {}", id, ex);
-                }
-            });
-            tag.put("materials", list);
-        }
         return tag;
     }
 }

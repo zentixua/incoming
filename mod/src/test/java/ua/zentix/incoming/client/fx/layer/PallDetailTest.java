@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.fx.layer;
 
+import ua.zentix.matter.GpuWatch;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -25,7 +26,7 @@ class PallDetailTest {
     private static void frames(PallPass.Detail d, double gpuMs, double rayMs, int frames, long[] clock) {
         for (int i = 0; i < frames; i++) {
             clock[0] += 16 * MS;
-            d.sample(gpuMs, rayMs, 0, 0, d.generation, clock[0]);
+            d.sample(gpuMs, rayMs, d.generation, clock[0]);
         }
     }
 
@@ -82,38 +83,6 @@ class PallDetailTest {
             }
             assertEquals(q.step(), d.level, q + " with passing windows at " + 1.1 * m[0] + " ms");
         }
-    }
-
-    /**
-     * Frames with the conventional volumes alone keep their own GPU budget (Quality.heroBudget): a MEDIUM raid at 8 ms drops
-     * toward the floor where a nuclear frame at 8 ms keeps its rung; a lower setting has the smaller budget and the fewer samples a
-     * pixel, so it is cheaper on every rung.
-     */
-    @Test
-    void volumesAloneKeepTheirOwnBudget() {
-        PallPass.Quality[] q = {PallPass.Quality.LOW, PallPass.Quality.MEDIUM, PallPass.Quality.HIGH};
-        for (int i = 0; i < q.length; i++) {
-            assertTrue(q[i].heroBudget < q[i].budget, q[i] + ": the volumes alone cost less than the nuclear pall may");
-            if (i > 0) assertTrue(q[i - 1].heroBudget < q[i].heroBudget && q[i - 1].heroSamples <= q[i].heroSamples, q[i - 1] + " is cheaper than " + q[i]);
-        assertTrue(PallPass.Quality.LOW.heroSamples < PallPass.Quality.MEDIUM.heroSamples, "LOW takes fewer samples a pixel");
-        }
-        for (boolean alone : new boolean[] {false, true}) {
-            PallPass.Detail d = new PallPass.Detail();
-            long[] clock = {0};
-            d.setting(PallPass.Quality.MEDIUM);
-            d.heroes(alone);
-            frames(d, 8, 2000, clock);
-            if (alone) assertTrue(d.level > PallPass.Quality.MEDIUM.step(), "volumes alone at 8 ms step down from MEDIUM");
-            else assertEquals(PallPass.Quality.MEDIUM.step(), d.level, "a nuclear frame at 8 ms keeps MEDIUM");
-        }
-        // a nuclear pall ending in a raid: the window of its 12 ms frames is not judged against the volumes' budget
-        PallPass.Detail d = new PallPass.Detail();
-        long[] clock = {0};
-        d.setting(PallPass.Quality.MEDIUM);
-        frames(d, 12, 20, clock);
-        d.heroes(true);
-        frames(d, 4, 2000, clock);
-        assertEquals(PallPass.Quality.MEDIUM.step(), d.level, "volumes at 4 ms after a nuclear pall keep MEDIUM");
     }
 
     /** Each interleave order visits every pixel of its n × n block once per n² frames. */
@@ -196,23 +165,6 @@ class PallDetailTest {
         assertEquals(level, d.level);
     }
 
-    @Test
-    void wallWorkChoosesTheFinestFittingRungInBothDirections() {
-        PallPass.Detail d = new PallPass.Detail();
-        d.setting(PallPass.Quality.HIGH);
-        long now = 0;
-        // 14 ms fixed, 8 ms pall rays, 6 ms wall march: rung 1 exceeds 24, rung 2 fits.
-        while (now < 1200 * MS) d.sample(28, 8, 6, 0, d.generation, now += 16 * MS);
-        assertEquals(2, d.level);
-        // 13 ms fixed, 4 ms pall rays, 3 ms wall resolve. At rung 1 these become 13 + 5.14 + 4.69,
-        // above the 21.6 ms promotion threshold. Treating the resolve as fixed would promote.
-        while (now < 10000 * MS) d.sample(20, 4, 0, 3, d.generation, now += 16 * MS);
-        assertEquals(2, d.level);
-        // The same guard must account for the march's larger step cap as well as its extra pixels.
-        while (now < 20000 * MS) d.sample(20, 4, 3, 0, d.generation, now += 16 * MS);
-        assertEquals(2, d.level);
-    }
-
     /**
      * Nailed (client script, video output): setting stage, no matter how long the frame lasts; lowered by the budget - immediately
      *  up to configuration. They released him - again according to the measurements, without those taken before.
@@ -237,7 +189,7 @@ class PallDetailTest {
         assertEquals(PallPass.Quality.MEDIUM.step(), d.level);
         d.setting(PallPass.Quality.HIGH);
         assertTrue(d.pin(false));
-        for (int i = 0; i < 100; i++) assertFalse(d.sample(150, 150, 0, 0, old, clock[0] += 16 * MS), "measurements before nailing do not count");
+        for (int i = 0; i < 100; i++) assertFalse(d.sample(150, 150, old, clock[0] += 16 * MS), "measurements before nailing do not count");
         assertEquals(high, d.level);
         frames(d, 2 * H, 40, clock);
         assertTrue(d.level > high, "released - again on budget");
@@ -254,7 +206,7 @@ class PallDetailTest {
         int before = d.generation;
         d.restart();
         assertEquals(medium, d.level);
-        for (int i = 0; i < 100; i++) assertFalse(d.sample(50, 50, 0, 0, before, clock[0] += 16 * MS));
+        for (int i = 0; i < 100; i++) assertFalse(d.sample(50, 50, before, clock[0] += 16 * MS));
         assertEquals(medium, d.level, "old couples don't count");
         frames(d, 50, 40, clock);
         assertTrue(d.level > medium, "new ones count");
@@ -264,10 +216,10 @@ class PallDetailTest {
     @Test
     void staleSamplesIgnored() {
         PallPass.Detail d = new PallPass.Detail();
-        assertFalse(d.sample(100, 100, 0, 0, d.generation, 0));
+        assertFalse(d.sample(100, 100, d.generation, 0));
         d.setting(PallPass.Quality.MEDIUM);
         int old = d.generation - 1;
-        for (int i = 0; i < 100; i++) assertFalse(d.sample(100, 100, 0, 0, old, i * 16 * MS));
+        for (int i = 0; i < 100; i++) assertFalse(d.sample(100, 100, old, i * 16 * MS));
         assertEquals(PallPass.Quality.MEDIUM.step(), d.level);
     }
 
@@ -339,7 +291,7 @@ class PallDetailTest {
      */
     @Test
     void theFloorCutsThePartsTheOldFloorKept() {
-        PallPass.Step old = new PallPass.Step(2, 22, 2, 6, 96, 1), floor = PallPass.LADDER[FLOOR];
+        PallPass.Step old = new PallPass.Step(2, 22, 2, 1), floor = PallPass.LADDER[FLOOR];
         double rest = 4.7, rays = 8.1, near = 5.4, composite = 8.0;
         double atFloor = rest + rays * floor.cost() / old.cost() + near * floor.volumeCost(PallPass.Quality.MEDIUM.tile) / old.volumeCost(PallPass.Quality.MEDIUM.tile) + composite;
         assertTrue(atFloor <= 0.75 * 27.0, "the floor at Artem's scene: " + atFloor);
@@ -348,7 +300,7 @@ class PallDetailTest {
         d.setting(PallPass.Quality.MEDIUM);
         long now = 0;
         double r2 = 20, n2 = 3, c2 = 5, rest2 = 2.5;
-        for (int i = 0; i < 40; i++) d.sample(rest2 + r2 + n2 + c2, r2, 0, 0, n2, d.generation, now += 16 * MS);
+        for (int i = 0; i < 40; i++) d.sample(rest2 + r2 + n2 + c2, r2, n2, d.generation, now += 16 * MS);
         int to = d.level;
         PallPass.Step from = PallPass.LADDER[PallPass.Quality.MEDIUM.step()];
         java.util.function.IntToDoubleFunction at = k -> rest2 + r2 * PallPass.LADDER[k].cost() / from.cost()
@@ -454,7 +406,7 @@ class PallDetailTest {
             int pair = n % 4;
             if (n >= 3) {
                 int read = (n - 3) % 4;
-                d.sample(cost[read], cost[read], 0, 0, 0, gen[read], d.turned(read), now);
+                d.sample(cost[read], cost[read], 0, gen[read], d.turned(read), now);
             }
             cost[pair] = ms;
             gen[pair] = d.generation;
@@ -484,7 +436,7 @@ class PallDetailTest {
             if (turning) f.frame(inTurn ? 180 * 0.016 : 0, ms, 16 * MS);
             else {
                 f.now += 16 * MS;
-                f.d.sample(ms, ms, 0, 0, f.d.generation, f.now);
+                f.d.sample(ms, ms, f.d.generation, f.now);
             }
             if (f.d.level > start) below += 0.016;
         }

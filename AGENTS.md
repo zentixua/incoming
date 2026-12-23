@@ -71,7 +71,7 @@ foresee, and skip steps that add nothing. A rule that forces pointless work gets
 
 ## Build and run
 Layout, every `tools/` script, CI and Prism paths: `.claude/rules/tools.md`. `mod/`: ModDevGradle 2, NeoForge
-21.1.264, Parchment, Java 21; `src/main` mod, `src/devtest` GameTest/scenarios/bench (not in the jar), `src/test` unit
+21.1.264, Parchment, Java 21; `src/main` mod, `src/matter` the matter engine (own source set, same jar), `src/matterLab` its lab, `src/devtest` GameTest/scenarios/bench (not in the jar), `src/test` unit
 tests, `run/` launch folders (ignored). Artem's playing instance (`tools/paths.py`, `MC_DIR`) supplies
 Create/Sable/Aeronautics for dev runs: never change it, only copies.
 ```sh
@@ -186,10 +186,8 @@ mod jar.
   `sable.md`; `dh.md` (Distant Horizons/LSS terrain, distant LODs); `voxy.md` (Voxy via Roxy).
 - `client.md` (client ticks, heightmaps, Iris, camera); `client-fx.md` (particles, effects layer, light); `client-views.md`
   (camera feeds); `client-fx-passes.md` (see-through, half resolution, water decal); `client-bloom.md`; `client-heat.md`;
-  `client-pall.md` (nuclear pall volume); `client-plume.md` (flame, boosters, trail); `client-blast-fx.md`
-  (fire smoke, puffs, water blast, blast family, ejecta, front litter); `client-blast-cloud.md` (cloud law, fireball);
-  `client-ground-dust.md` (ground dust, stem); `client-smoke.md` (smoke sources, preparation, time); `client-ribbons.md`
-  (ribbon planning, veil); `client-smoke-volume.md` (blast cloud volumes, screen grid, plume rows); `client-low-ground.md`
-  (low dust on the ground); `client-glsl.md` (our GLSL under Veil); `dust-wave.md` (nuclear dust); `client-models.md`
+  `client-pall.md` (mushroom, Wilson cloud and firestorm volume); `client-plume.md` (flame, boosters, trail); `client-blast-fx.md`
+  (fire, puffs, water blast, blast family, ejecta, front litter); `client-blast-cloud.md` (fireball law and frames); `client-smoke.md`
+  (thin smoke, launch jet, strikes the client did not see, time); `client-ribbons.md` (ribbon planning, veil); `matter.md` (matter engine: smoke, dust, haze; `mod/src/matter`, built without Incoming, which only uses it); `matter-blocks.md` (gas cells of blocks for the matter engine); `client-glsl.md` (our GLSL under Veil); `client-models.md`
   (OBJ); `client-sound.md` (sound laws, mix, channels, OpenAL); `client-sound-assets.md` (sound files, build_sounds.py);
   `client-hearing.md` (deafness, ringing); `replay.md` (Flashback).

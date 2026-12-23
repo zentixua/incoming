@@ -1,10 +1,13 @@
 package ua.zentix.incoming.util;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
-import ua.zentix.incoming.nuclear.material.DustMaterial;
 
 import java.util.function.BiFunction;
 
@@ -17,6 +20,22 @@ import java.util.function.BiFunction;
  */
 public final class DustGround {
     private DustGround() {}
+
+    /** A top of turf, earth, moss, mud or clay: dust is there, but the cover holds it. */
+    public static boolean sod(BlockState s) {
+        Block block = s.getBlock();
+        return BuiltInRegistries.BLOCK.wrapAsHolder(block).is(BlockTags.DIRT) || block == Blocks.MOSS_CARPET
+                || block == Blocks.MUD || block == Blocks.CLAY;
+    }
+
+    /** Bare loose ground: earth, sand, gravel and snow. */
+    public static boolean loose(BlockState s) {
+        Block block = s.getBlock();
+        return block == Blocks.DIRT || block == Blocks.COARSE_DIRT || block == Blocks.ROOTED_DIRT || block == Blocks.FARMLAND
+                || block == Blocks.DIRT_PATH || BuiltInRegistries.BLOCK.wrapAsHolder(block).is(BlockTags.SAND)
+                || block == Blocks.GRAVEL || block == Blocks.SNOW || block == Blocks.SNOW_BLOCK || block == Blocks.POWDER_SNOW
+                || block == Blocks.SUSPICIOUS_SAND || block == Blocks.SUSPICIOUS_GRAVEL;
+    }
 
     /** Directions from the blast point: k at angle 2π(k + ½)/SECTORS from x toward z. */
     public static final int SECTORS = 8;
@@ -43,8 +62,8 @@ public final class DustGround {
     /** Class of the top block of a column. */
     public static int kind(BlockState top) {
         if (!top.getFluidState().isEmpty()) return WATER;
-        if (DustMaterial.loose(top)) return LOOSE;
-        if (DustMaterial.sod(top)) return COVERED;
+        if (loose(top)) return LOOSE;
+        if (sod(top)) return COVERED;
         return HARD;
     }
 

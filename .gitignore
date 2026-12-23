@@ -8,6 +8,7 @@ mod/run/
 mod/runs/
 tools/.sound-cache/
 tools/.trailer-cache/
+/logs/
 mod/logs/
 scratch/
 fzc/

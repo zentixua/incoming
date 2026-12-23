@@ -708,7 +708,7 @@ final class HalfPass {
         private boolean failed;
         private Plan PLAN = new Plan();
         private boolean[] soft = new boolean[0];
-        private int[] tiles = new int[0];
+        private int[] tiles = new int[0], trails = new int[0];
         private int[] VIEWPORT = new int[4];
         private int lastLow;
         private int lastFull;
@@ -780,6 +780,9 @@ final class HalfPass {
             int[] oldtiles = HalfPass.tiles;
             HalfPass.tiles = tiles;
             tiles = oldtiles;
+            int[] oldtrails = HalfPass.trails;
+            HalfPass.trails = trails;
+            trails = oldtrails;
             int[] oldVIEWPORT = HalfPass.VIEWPORT;
             HalfPass.VIEWPORT = VIEWPORT;
             VIEWPORT = oldVIEWPORT;

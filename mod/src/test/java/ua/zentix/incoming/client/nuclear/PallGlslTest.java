@@ -71,66 +71,6 @@ class PallGlslTest {
         }
     }
 
-    /**
-     * The pall's table holds one row per slot, the haze ({@link PallField#row} writes {@link PallField#haze} at every node, none over open
-     * sea), the slot points the shader to it ({@link NukePall#tableRows}: S[2].w) and flags water under the pall (S[3].w), and
-     * {@code pallField} reads the smoke parcel over the point (the fire zone's smoke by radius, widened by its shift, at the parcels'
-     * strength by shift, the fire light at the point's own radius), the source water on the fire zone, the water map only with water
-     * under the pall. No dust, spray or base surge is in the pall's shader: they are the dust pass's.
-     */
-    @Test
-    void hazeIsThePallsOnlyRow() {
-        PallField p = new PallField(GROUND);
-        float[] row = new float[4 * PallField.ROWS * PallField.BINS];
-        double[] v = new double[4];
-        boolean haze = false;
-        for (double ticks : new double[]{40, 400, 24000}) {
-            p.row(ticks, true, row);
-            for (int i = 0; i < PallField.BINS; i++) {
-                p.haze(i, ticks, v);
-                for (int k = 0; k < 4; k++) assertEquals((float) v[k], row[4 * i + k], 0, "haze, knot " + i);
-                haze |= v[0] > 0;
-            }
-            p.row(ticks, false, row);
-            for (int i = 0; i < PallField.BINS; i++) assertEquals(0, row[4 * i] + row[4 * i + 2], 0, "haze or fires over open sea, knot " + i);
-        }
-        assertTrue(haze, "no haze in any node");
-        assertEquals(1, PallField.ROWS);
-        for (int k = 0; k < 2; k++) {
-            org.joml.Matrix4f m = new org.joml.Matrix4f();
-            NukePall.tableRows(m, k, true);
-            assertEquals((k + 0.5) / ua.zentix.incoming.client.fx.layer.PallPass.ROWS, m.m23(), 1e-7, "slot " + k + ": haze");
-            assertEquals(1, m.m33(), 0, "slot " + k + ": water flag");
-            NukePall.tableRows(m, k, false);
-            assertEquals(0, m.m33(), 0, "slot " + k + ": land");
-        }
-        assertEquals(2 * PallField.ROWS, ua.zentix.incoming.client.fx.layer.PallPass.ROWS, "table rows - not for two slots");
-        String f = body(GLSL, "PallAt pallField(");
-        assertTrue(f.contains("vec4 haze = texture(table, vec2(min(uh, 1.0), S[2].w));"), "haze - not in its own row");
-        assertEquals(2, occurrences(f, "texture(table"), "the pall reads its one row twice: shape by radius, parcels by travel "
-                + "(a third read put fx_pall_composite over its AMD compiler budget)");
-        assertEquals(2, occurrences(f, "S[2].w)"), "the pall reads one table row");
-        assertTrue(f.contains("float len = S[1].z, down = dot(q, S[2].xy), along = clamp(down, 0.0, len), travel = clamp(down - S[3].x, 0.0, len);")
-                && f.contains("float widen = 1.0 + PALL_PARCEL_SPREAD * travel / max(S[3].x, 1.0);")
-                && f.contains("vec2 source = (q - S[2].xy * along) / widen;"),
-                "the parcel over the point is not the newest one (travel past the zone's downwind edge) across the widened zone");
-        assertTrue(f.contains("float carried = texture(table, vec2((travel / max(len, 1.0) * (PALL_BINS - 1.0) + 0.5) / PALL_BINS, S[2].w)).a;")
-                && f.contains("sh = haze.r * carried * pallEdge(uh)"), "the parcels' strength is not read by shift at its nodes");
-        assertTrue(f.contains("float fire = haze.b * (1.0 - smoothstep(0.85 * S[3].x, 1.05 * S[3].x, length(q)));"),
-                "fire light is not the fires under the point (the zone's fire share, PallField.fire)");
-        assertTrue(f.contains("if (S[3].w > 0.5 && sh + fire > 0.0) {") && f.contains("sh *= 1.0 - pallWater(ground, S, G, source);"),
-                "the haze's source water - read without water under the pall, or not at its source");
-        assertEquals(ua.zentix.incoming.nuclear.model.SmokeParcels.SPREAD, scalar(GLSL, "PALL_PARCEL_SPREAD"), 1e-7);
-        assertEquals(PallField.BINS, scalar(GLSL, "PALL_BINS"), 0);
-        assertEquals(PallField.BINS, ua.zentix.incoming.nuclear.model.SmokeParcels.NODES, "the haze row's nodes are the parcels' drawn nodes");
-        assertEquals(PallField.column(0), ua.zentix.incoming.nuclear.model.SmokeParcels.COLUMN, 1e-12, "the parcels' column is the pall's profile");
-        assertTrue(body(GLSL, "vec2 pallSoil(").contains("if (G.x <= 0.0 || S[1].w < 1.5) return vec2(0.0);"), "soil read without hard ground or sand under the pall");
-        for (String gone : new String[]{"pallWall", "pallSurge", "PallWater", "PallYoung", "wallShare", "froxelEnd"}) {
-            assertEquals(-1, GLSL.indexOf(gone), "pall.glsl still draws ground dust: " + gone);
-            assertEquals(-1, read("include/fx_pall.glsl").indexOf(gone), "fx_pall.glsl still draws ground dust: " + gone);
-        }
-    }
-
     /** The body of the shader function with this beginning of the declaration, spaces - one at a time. */
     private static String body(String source, String header) {
         int at = source.indexOf(header);
@@ -149,18 +89,6 @@ class PallGlslTest {
         for (double x = -1.5; x <= 1.5; x += 0.005) assertEquals(PallField.profile(x), f.call(Map.of("x", x)), 1e-9, "x = " + x);
     }
 
-    @Test
-    void columnMatchesJava() {
-        GlslFunction f = GlslFunction.parse(GLSL, "pallColumn");
-        for (double x = -1.5; x <= 1.5; x += 0.005) assertEquals(PallField.column(x), f.call(Map.of("x", x)), 1e-9, "x = " + x);
-    }
-
-    @Test
-    void edgeMatchesJava() {
-        GlslFunction f = GlslFunction.parse(GLSL, "pallEdge");
-        for (double u = 0; u <= 1.2; u += 0.002) assertEquals(PallField.edge(u), f.call(Map.of("u", u)), 1e-9, "u = " + u);
-    }
-
     /**
      * Water dust pall ({@code MIST} to {@code fx_pall.glsl}) - the same white as the wall of spray above the water
      *  ({@link CloudPuffs#SPRAY}): pall behind the front above the water continues its color, like brown dust - the wall above the land.
@@ -169,24 +97,6 @@ class PallGlslTest {
     void mistIsTheSprayWallColour() {
         double[] mist = vec3(read("include/fx_pall.glsl"), "MIST");
         for (int c = 0; c < 3; c++) assertEquals((CloudPuffs.SPRAY >> (16 - 8 * c) & 0xFF) / 255.0, mist[c], 0.5 / 255, "channel " + c);
-    }
-
-    /**
-     * Billows of the mixed layer ({@code pallMixed}) are the same as in Java ({@link PallField#clumps}, {@link PallField#MIXED}): the
-     * haze is a mixed layer, an even blanket from above.
-     */
-    @Test
-    void blanketMatchesJava() {
-        assertEquals(PallField.MIXED, scalar(GLSL, "PALL_MIXED"), 1e-7);
-        GlslFunction mixed = GlslFunction.parse(GLSL, "pallMixed");
-        for (double shape = 0; shape <= 3.5; shape += 0.05) {
-            for (double m = 0; m <= 1; m += 0.05) {
-                assertEquals(PallField.clumps(shape, m), mixed.call(Map.of("shape", shape, "mixed", m, "PALL_MIXED", PallField.MIXED)), 1e-9);
-            }
-        }
-        String fx = body(read("include/fx_pall.glsl"), "void slot(");
-        assertTrue(fx.contains("mixed = pallMixed(shape, 1.0);") && fx.contains("float h = f.sigma * mix(1.0, mixed, 0.5),"),
-                "haze billows - not the mixed layer's");
     }
 
     @Test
@@ -227,34 +137,6 @@ class PallGlslTest {
                             assertEquals(java, glsl, 1e-5 + 1e-5 * java, "scale " + scale + ", eye " + eyeY + ", t " + t + ", dy " + dy);
                         }
                     }
-                }
-            }
-        }
-    }
-
-    /**
-     * As far as the pall beam goes ({@code pallClip} in {@code fx_pall}): in the exponential layer with attenuation at the eye sigma and thickness
-     * tau vertically, the beam with cosine mu gains thickness 12 to the vertical exactly there; exits the layer without typing 12 - not
-     *  is terminated; almost horizontal - 12/sigma, and never closer. There is no dust in the eye - it does not break off.
-     */
-    @Test
-    void clipWhereDepthReachesTwelve() {
-        GlslFunction f = GlslFunction.parse(read("include/fx_pall.glsl"), "pallClip");
-        assertTrue(f.call(Map.of("sigma", 0.0, "tau", 5.0, "mu", 0.0)) >= 1e6);
-        // the eye is below a rough relief map: there is no thickness under it, there is dust near the eye - like in smooth dust
-        for (double mu : new double[]{0, 0.3, 1}) assertEquals(12 / 0.06, f.call(Map.of("sigma", 0.06, "tau", 0.0, "mu", mu)), 1e-9);
-        for (double sigma : new double[]{0.003, 0.06, 0.5}) {
-            for (double tau : new double[]{0.1, 2, 30, 400}) {
-                for (double mu : new double[]{0, 1e-7, 1e-4, 0.01, 0.1, 0.4, 1}) {
-                    double clip = f.call(Map.of("sigma", sigma, "tau", tau, "mu", mu));
-                    String at = "sigma " + sigma + ", tau " + tau + ", mu " + mu;
-                    assertTrue(clip >= 12 / sigma * (1 - 1e-6), at + ": closer than in flat dust");
-                    if (tau <= 12 * mu) {
-                        assertTrue(clip >= 1e6, at + ": the ray exits the layer without typing 12");
-                        continue;
-                    }
-                    double depth = mu == 0 ? sigma * clip : tau / mu * (1 - Math.exp(-clip * mu * sigma / tau));
-                    assertEquals(12, depth, 1e-3, at);
                 }
             }
         }
@@ -346,8 +228,7 @@ class PallGlslTest {
     /**
      * Desert dust ({@code SAND}) is AERONET desert dust: its thick-layer colour is R∞ of the measured single-scattering albedo
      * ({@link NukePall#SAND_OMEGA}, Dubovik et al. 2002) after delta-Eddington with the dust phase g (forward peak g²), to the colour's
-     * three decimals. Sand's share of lofted mass ({@code pallDustW}) is {@link PallField#sandShare}, with sand and hard ground as fractions of
-     * the ground, as the map holds them.
+     * three decimals.
      */
     @Test
     void sandDustIsDesertDust() {
@@ -356,12 +237,6 @@ class PallGlslTest {
             double w = NukePall.SAND_OMEGA[c], scaled = w * (1 - f) / (1 - w * f);
             assertEquals(NukePall.SAND[c], PallLight.display(PallLight.reflectance(scaled, PallLight.truncated(g))), 6e-4, "channel " + c);
         }
-        assertTrue(GLSL.replaceAll("\\s+", " ").contains("float share = sand / max(1.0 + hard * (paved - 1.0), 1e-6);"),
-                "pallDustW - not PallField.sandShare");
-        assertEquals(1, PallField.sandShare(1, 0, 0.2), 0);
-        assertEquals(0, PallField.sandShare(0, 0.5, 0.2), 0);
-        // half the ground hard (debris dust 0.2 of the soil's mass), the other half sand (map: sand 0.5, hard 0.5): sand is 0.5 / 0.6 of the mass
-        assertEquals(0.5 / 0.6, PallField.sandShare(0.5, 0.5, 0.2), 1e-12);
     }
 
     /**
@@ -372,7 +247,7 @@ class PallGlslTest {
     @Test
     void materialsHaveTheirColours() {
         String fx = read("include/fx_pall.glsl");
-        String[][] materials = {{"DUST", "DUST"}, {"SAND", "DUST"}, {"SMOKE", "DUST"}, {"HAZE", "DUST"}, {"MIST", "MIST"}, {"SOOT", "SOOT"}};
+        String[][] materials = {{"DUST", "DUST"}, {"SAND", "DUST"}, {"MIST", "MIST"}, {"SOOT", "SOOT"}};
         Map<String, Double> full = Map.of("DUST", PallLight.DUST_G, "MIST", PallLight.MIST_G, "SOOT", PallLight.SOOT_G);
         for (String[] m : materials) {
             double g = scalar(GLSL, "PALL_" + m[1] + "_G");
@@ -390,11 +265,10 @@ class PallGlslTest {
         assertEquals(PallLight.LAND, scalar(GLSL, "PALL_LAND"), 0);
         assertEquals(PallLight.SEA, scalar(GLSL, "PALL_SEA"), 0);
         // dust near the camera (NukePall.dustLight) - the same substances and the same flame
-        double[] dust = vec3(fx, "DUST"), smoke = vec3(fx, "SMOKE"), fire = vec3(fx, "FIRE");
+        double[] dust = vec3(fx, "DUST"), fire = vec3(fx, "FIRE");
         for (int c = 0; c < 3; c++) {
             assertEquals(dust[c], NukePall.DUST[c], 0, "channel " + c);
             assertEquals(vec3(fx, "SAND")[c], NukePall.SAND[c], 0, "sand, channel " + c);
-            assertEquals(smoke[c], NukePall.SMOKE[c], 0, "smoke, channel " + c);
             assertEquals(fire[c], NukePall.FIRE[c], 0, "flame, channel " + c);
         }
     }
@@ -524,14 +398,14 @@ class PallGlslTest {
     @Test
     void pallPutsItsLightTogetherOnce() {
         String march = read("include/fx_pall.glsl"), composite = read("core/fx_pall_composite.fsh");
-        assertTrue(march.contains("vec3 fire = min(below + under * (glow + s.fire / max(s.albedo, vec3(1e-7))) + around, gFlame);"),
+        assertTrue(march.contains("vec3 fire = min(below + under * glow + around, gFlame);"),
                 "fire at a point - one amount under the flame limit");
         assertTrue(march.contains("vec3 emit = s.albedo * (field + beams + fire + lamps);"), "point light - scattered, beams, fire and lamps");
         assertTrue(march.contains("vec3 lamps = pallLampsAt(p);"), "lamps once per point, by the window's block light");
         assertTrue(march.contains("+ min(below * exp(-gSootK * self) + (0.5 + 0.75 * PALL_SOOT_G * mv) * glow + around, gFlame);"),
                 "fire on the smoke of the storm - one sum under the flame limit");
         assertTrue(march.contains("burnLight = pallFlame(") && march.contains("s.burn += burnLight;"), "fires under dust - no brighter than flames");
-        assertTrue(march.contains("s.tau += f.column + liftedUp;"), "thickness above a point - the entire column of the layer");
+        assertTrue(march.contains("s.tau += liftedUp;"), "thickness above a point - the entire column of the layer");
         // light pall into the screen - once per channel; glow of mushrooms - film curve on top: sum with pall in linear
         //  (its screen back - once) and into the screen - again per channel
         String shown = body(GLSL, "vec3 pallShown(");
@@ -551,7 +425,7 @@ class PallGlslTest {
         assertEquals(10, occurrences(composite, "pallDisplay("), "every conversion into the screen is counted");
         assertEquals(1, occurrences(body(composite, "vec3 ballLitWorld("), "pallDisplay(pallLinear(kept) * PallFlash.x)"),
                 "the world's own light takes the flash exposure once, in linear light");
-        assertTrue(composite.contains("float kept = mix(1.0, pallDisplay(shade(p, over)), seen * open);")
+        assertTrue(composite.contains("float kept = mix(1.0, pallDisplay(shade(p)), seen * open);")
                         && composite.contains("float open = pallOpenHere(air);") && composite.contains("vec3 air = p - 0.5 * dir;"),
                 "the shadow on the world is on the screen, in the distance it melts into haze and fog, it is not underground");
         assertTrue(composite.contains("if (PallLamps > 0.5) kept = pallKeepLamps(kept, Sampler7, pallSurfaceLevel(PallOpen, PallOpenAt, PallOpenWrap, air), 15.0 * open);"),

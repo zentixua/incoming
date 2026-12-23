@@ -1,0 +1,106 @@
+---
+paths:
+  - "mod/src/matter/**"
+  - "mod/src/matterLab/**"
+  - "mod/src/main/java/ua/zentix/incoming/client/matter/**"
+  - "mod/src/devtest/java/ua/zentix/matter/**"
+  - "mod/src/test/java/ua/zentix/matter/**"
+  - "mod/src/test/java/ua/zentix/incoming/client/matter/**"
+  - "tools/matter_lab/**"
+---
+
+# Matter engine (`mod/src/matter`, `ua.zentix.matter`)
+
+Smoke, dust and haze as matter carried by a solved flow of air on the GPU. Design and laws: `docs/design/matter-engine.md`;
+picture: `docs/design/matter/picture.md`; amounts and sources: `docs/design/matter/sources.md`; what it reads of blocks:
+`matter-blocks.md`. Not the engine's: flash and fireball, sprites of solids, ordinary block fire, the nuclear mushroom.
+
+## Boundary (Artem, 22.12)
+The engine is a product of its own inside this repository; Incoming is its first user. So a fault has one owner, and other mods can use it later.
+- **Engine:** the flow, the bricks, blocks as walls, time and catch-up, light on matter, the picture, its cost. It takes any source of matter, the
+  air, the light and its settings through its public API, and imports nothing of `ua.zentix.incoming`; it has no weapon, fire or nuclear word.
+- **Incoming:** turns strikes, fires, launches and detonations into sources, and gives wind, light, ground and settings.
+- **Whose fault:** what a plain source shows in the lab, without Incoming, is the engine's; else ours. Fix it on that side; the engine never gets a
+  special case for one of our effects.
+- The compiler holds the boundary: `mod/src/matter` is a source set with Minecraft and NeoForge only on its class path, in the same jar; its lab and
+  examples (`mod/src/matterLab`) are built without Incoming too. Names of system properties (`incoming.matter.*`) and the tags stay ours. What a jar of
+  its own still needs: `docs/design/matter-engine.md`, section 12.
+- The API: `Matter` (`add` a source at a place and get an `Event`; `tick`, `draw`, `seen`), `Surroundings` (clock, wind, light, `Land`, settings),
+  `MatterView` (what one view keeps), `source/`. One `Matter` a client: the reader of blocks is shared.
+
+## Parts
+- Engine: `MatterEngine`: state, bricks, steps; knows no Minecraft class (the lab runs it without the game). `source/`: what an event gives
+  (`MatterSource` = emitters + at most one `Front`, dust lifted by distance; `Dust` a kind of it), in metres, seconds, kilograms. `Matter`: events, the
+  clock, the origin. `MatterDraw`: the pass over a view. `MatterCost`: what the card may spend.
+- Ours (`client/matter`): `MatterGame`: strikes, fires, launches and detonations to events; `source/`: their laws. `OurSurroundings`, `OurLand`: what the
+  engine asks. `MatterPass`: its place in the effects layer.
+- A new event gives a `MatterSource`; it never draws anything and never touches cells. Amounts follow from the charge, fuel and
+  ground (`Amounts`, `Ground`), never from the wanted picture.
+
+## Time
+- A step is 0.05 s, shared out over the frames until the next one is due (`begin`, `work`). Between steps the picture moves on with
+  the matter's velocity.
+- An event ages by the air's clock (`BlastTime`), or by its own (`Event.clock`: a detonation's motion age M). Nuclear fires burn by the strike
+  clock S but give their smoke per second of M (`Event.emitting`, `Release.of(…, real)`): released by S alone, a fast day floods the sky. `Event.given` is the age
+  up to which its matter was given: a clock that waits or a stalled game neither loses nor repeats matter. A wave is steered to the
+  same age (`engine.wave(handle, until, dt)`).
+- A step takes `MatterEngine.MOST` sources. In a raid the strikes it has no place for wait with their `given` where it was and go first in the next
+  one (`Matter.fits`); parts of a source the step cannot give are `owed` (`MatterEngine.share`): matter comes later, it is never lost (`MatterRaidTest`).
+- `Matter.again` starts anew at the present ages: a counted jump (`CountedJump` → `MatterGame.jump`). There and after Effects OFF live detonations are read
+  again from `ClientNuclear`; a wave past its end comes back as `GroundWave.left`.
+- A joiner's past runs unseen, then fades in: while a cloud is young (`Matter.YOUNG`) in the steps and cells of a live client, for a rise on
+  cells of 2 m ends 18 % higher; the rest on coarse cells. These frames do not count for the size of the cells (`MatterCost`). One young strike makes the
+  whole step fine. Fine steps go on only while they run `PACE` times faster than the clock (`keepsUp`), and its frames take as many steps as fit in `FULL` ms of the card (`steps`), for at 250 ms `GpuWatch` coarsens the matter for the session: a step takes 9-33 ms on an RTX 4060
+  laptop, and a card that cannot catch up would never show the cloud; it gets the coarse past, and one that is `hopeless` even so lets it go and gives only what is left of the events. The live height itself depends on the eye's distance (300 m against 90: 6 % at 15 s); its first matter waits up to `PATIENCE` for the chunks round the eye.
+- Every random choice comes from the event's seed: clients agree without messages.
+
+## Ground
+- Heights come from `Land.top`, ours `Terrain.dustTop`. The server never sends clients `MOTION_BLOCKING_NO_LEAVES`: reading it answers the world's bottom,
+  and dust is born there unseen (`ClientHeightmapTest`).
+- Waves read their ground in pieces shortly before the front; a wave wider than `Waves.WIDE` takes one of the few large maps.
+
+## Bricks and cost
+- The Effects setting gives bricks, cell angle and time (`OurSurroundings.settings`); a slow card gets larger cells, never less matter. When
+  bricks run short all cells grow (`tight`). A step costs by the brick, so a brick that holds nothing is the first thing to look for
+  (`run.sh bench … facts=1`). Fine bricks whose blocks were read and are full are dropped and remembered (`MatterGrid.full`) until `reread` names them, never by an estimate (`run.sh tunnel`); a brick
+  of cells over 1 m may look full over a closed room, so it is never dropped for that. A new brick count is taken when the air is clean.
+- A brick goes to coarser cells once its matter is even (`fine` of `stats.csh`: soot, dust and mist over their neighbours' mean). A kind of matter left
+  out of that sum loses its cells while it still has a shape: fog was gone after 8 s (`docs/design/matter/mist.jpg`, before and after).
+- Programs are compiled one a client tick from world entry and outlive the engine (`MatterGl.program`): never compile on a blast's frame.
+- With the engine closed or idle nothing runs per frame.
+- Every upload and reading of the pass goes through `MatterStream` (mapped memory, copies made by the card, fences asked without waiting): `glGetBufferSubData` may
+  wait for all queued frames even after its fence, for the driver's own copy queues last. `MatterWaitsTest` counts such calls. How long the render thread is in
+  each part: `-Dincoming.matter.calls=true` (lines `[matter] CALLS`, a frame over 8 ms at once), in the lab the line `CALLS` of `bench … busy=N`.
+
+## Picture
+- Matter is lit by `Daylight` (sun and sky parted by the air), never by the frame's sky colour; dust albedos come from `Dust.red`/`blue`, never from
+  `fx.smoke.Matter.r`/`b`, which are screen colours. Either mistake turns clouds violet.
+- Whatever draws after the engine at a distance asks it how much matter is in front (`matter_front.glsl`, `Matter.seen`, `MatterPass.bindFront`).
+- `GlKeep` puts back every binding and switch the pass touches; a new unit, image or buffer goes into its counts. In exact mode anything left
+  changed is an ERROR line `[matter] left changed`.
+- One texture unit takes one kind of sampler in a program, included files counted (`MatterShaderTest`): NVIDIA may let a clash pass, Mesa then reads
+  the wrong texture without a word (the carried detail once read the waves' ground).
+- `barrier()` orders a group's shared variables only. A buffer one call writes before it and others use after it is a race that the CPU renderer never shows and
+  a card may lose: blocks that `wake.csh` leaves asleep are emptied, so one lost word costs a brick its matter. Work together in shared variables, one call writes (`MatterShaderTest`).
+- Every texture and buffer on the card is made through `MatterGl` (the computer's memory of `MatterStream`, up to about 20 MB, is not counted), which counts the bytes (`held` in the log line) and frees them after clean air, in
+  another world and when the engine goes off. The bytes per setting are in `picture.md`: change them there with the volumes.
+- What a view keeps between frames is its `MatterView`; a camera feed has its own (`Matter.Frame.own` false) and never steps the engine.
+
+## Ground and roofs
+- `GameBlocks.solid` leaves out ground 24 m under the surface by its height alone, one depth for every level (`MatterGridTest`): a coarse brick
+  left out sooner refuses all the fine ones in it. Once an event stands deep under a surface (the Nether, a cave, a tower's ground floor), the
+  chunks' sections are asked instead.
+- Matter that finds no open cell at its birth is lost. Bricks not read yet are guessed from the surface; once an event stands under a roof, from
+  its blocks.
+- In a world with a ceiling a wave's ground is the floor nearest to the event's height.
+
+## Checks
+- Lab without the game: `tools/matter_lab/run.sh`. Game on the CPU: `INCOMING_MATTER=exact tools/sandbox.sh start`; every step is then
+  waited for, 8–10 s of computing a tick at 500 bricks, so ask for few moments; the `[matter]` lines come each second.
+- Every game's log has `[matter]` lines, one a second while an event is younger than 15 s, then one in 10 s. Smoke that is missing: `matter` (soot/fine/coarse the card
+  holds) far under `given` (soot the sources gave since the air was last clear, what has thinned away since included, so judge by the first strike's first seconds) means lost; else `sight`, percent of the view covered by all the solver holds / by what stands before the world /
+  by the picture: the second far under the first is a wrong depth, the third under the second is not drawn, and `missing` counts such rays. `refused`: no
+  slot was left; `read`: how old the allocator's reading is. Do not add `-Dincoming.nukeDiag=true` to look for a fault of timing: it reads whole textures back each second and so waits for the card.
+- Whose fault: `run.sh examples` plays a campfire, a chimney, fog and a dust storm made with the engine's general types alone; each fails by numbers.
+- The CPU renderer gives the same bytes on every run: a change that must not change the matter is held to equal `.state` files (`strike … states=1`) of before and after.
+- The CPU renderer says nothing about frame cost: judge it on a real GPU (`rigs.md`).

@@ -46,15 +46,13 @@ final class TrailPoints {
     final float[] bend = new float[6 * CAPACITY];
     /** Stability class at birth: used for lifetime and spreading alike. */
     final float[] stability = new float[CAPACITY];
-    /** Launch cloud owning point matter (jet struck ground then); null — trail. */
-    final ua.zentix.incoming.client.fx.smoke.LaunchCloud[] cloud = new ua.zentix.incoming.client.fx.smoke.LaunchCloud[CAPACITY];
     /**
-     * Launch-cloud point's matter fraction in nozzle-to-ground jet column ({@code LaunchCloud.column}): while
+     * Matter fraction of a point laid while the jet struck the ground, in the nozzle-to-ground jet column ({@code LaunchJet.column}): while
      * jet strikes ground, from current nozzle position; afterward as it was when jet left ground (this column
      * remains as trail).
      */
     final float[] column = new float[CAPACITY];
-    /** Launch-cloud point's share of its products the ground took ({@code LaunchCloud.groundShare}); the rest is its trail's. */
+    /** Share of a point's products the ground took ({@code LaunchJet.groundShare}); the rest is its trail's. 0: the jet struck none. */
     final float[] ground = new float[CAPACITY];
     /** Previous point record number in same ribbon, or {@link #NONE}. */
     final long[] prev = new long[CAPACITY];
@@ -99,7 +97,6 @@ final class TrailPoints {
         this.style[i] = style;
         this.owner[i] = owner;
         this.prev[i] = prev;
-        cloud[i] = null;
         column[i] = 0;
         ground[i] = 0;
         clearance[i] = Float.POSITIVE_INFINITY;
@@ -142,7 +139,6 @@ final class TrailPoints {
             int i = index(first);
             if (style[i] != null && now - birth[i] < life[i]) return;
             style[i] = null;
-            cloud[i] = null;
             first++;
         }
     }
@@ -170,7 +166,6 @@ final class TrailPoints {
 
     void clear() {
         Arrays.fill(style, null);
-        Arrays.fill(cloud, null);
         first = next;
     }
 }

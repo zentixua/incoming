@@ -1,8 +1,8 @@
 # Nuclear pall volume: design
 
-How the nuclear pall pass (`fx/layer/PallPass`: fire-zone haze, Wilson shell, mushrooms, firestorm) models and draws its
-matter. Editing pitfalls: `.claude/rules/client-pall.md`; nuclear ground dust: `.claude/rules/dust-wave.md`; the
-nuclear laws: `.claude/rules/nuclear.md`. "Squares" are the effects layer's quads.
+How the nuclear pall pass (`fx/layer/PallPass`: Wilson shell, mushrooms, firestorm) models and draws its
+matter. Editing pitfalls: `.claude/rules/client-pall.md`; the wave's ground dust and the fire-zone
+haze: `docs/design/matter-engine.md`; the nuclear laws: `.claude/rules/nuclear.md`. "Squares" are the effects layer's quads.
 
 ## Block light
 
@@ -41,7 +41,7 @@ matter so far; per-frame compositing with blend `ONE, SRC_ALPHA` and a weight by
 (`fx_pall_composite`). The layer's squares then take their share of the pall in front of them (`fx.vsh`, six steps over
 the field without noise, `pall.glsl` — shared by all): otherwise a mushroom and smoke behind thick dust would be drawn
 over it. The pall's light in front of a square is the share of the pall's light in the frame by its share of attenuation
-(`fx.fsh`, `Sampler6`), not the average light: with the average, squares of a dust wall kilometres away, behind thick
+(`fx.fsh`, `Sampler6`), not the average light: with the average, squares kilometres away, behind thick
 pall, came out as light specks on dark pall. The frame's pall alpha is attenuation only; the pall's shadow on the world
 is in `fx_pall_composite` (over the noise-free field at each pixel). With shadow in the alpha, the pall's light in front
 of a square would be divided by the wrong share, and particles in front of shaded ground would come out darker.
@@ -109,7 +109,7 @@ the pack's own light, not the Minecraft light map, and the block's colour is app
 pack desaturates at night, and the overexposure leaves only the hue of the block's colour. Besides the direct beam, the
 ball's light scattered by the air lands on a face (the light that reaches the impulse both directly and scattered
 together, `ThermalModel.transmittance`, without the direct e^(−σd); from the sky around the ball onto a face — (1 +
-n·v)/2, an estimate), and the light reflected by the ground it lights (the ground's albedo under the pall, `pallOver`:
+n·v)/2, an estimate), and the light reflected by the ground it lights (the ground's albedo under the pall:
 without a pall — always `PALL_LAND`, and over water; onto a face — (1 − n.y)/2; nearer than ~0.05 V the Glasstone
 formula is below the direct, so there is no scattered part): `mushBallFace` in `mushroom.glsl` ↔
 `MushroomField.ballFace` (`MushroomGlslTest`). Without them, a face turned away from the ball at 15 kt, at 4 km in the
@@ -130,9 +130,8 @@ them), the pall's ray ends on the terrain below it (`client/nuclear/PallGround`,
 the pall under the ground (for lowlands) hung below the horizon as brown blotches. Not on the plane of the ground under
 the epicentre: a camera in a valley below it looks below the horizon, and the ray goes under the plane right at the eye
 — emptiness without a pall, and a flat cut at the horizon. The height map is 128²
-cells around the epicentre for the pall at the source (`PallField.sourceExtent`: the table, the haze trail, the base
-wave — without drift), the dust wave's reach (`BlastWall.reach`: its fading edge — up to 0.3 psi, twice as far as the
-pall's dust; beyond the map, the wave would stand on the terrain of its edge), and the camera with a margin of 2 km
+cells around the epicentre for the pall at the source (`PallField.sourceExtent`: the dust, the smoke's trail, the base
+wave — without drift), the wave's reach (`BlastWall.reach`: its fading edge — up to 0.3 psi), and the camera with a margin of 2 km
 (`PallGround.AROUND_EYE_M`), no wider than the whole box of the pall (`PallField.extent`); it grows — the map becomes
 larger, the known part stays. It does not grow to the whole drift: in an hour the wind carries dust tens of kilometres
 away, and a map covering the whole box would have coarsened even near the camera, where the layer's floor and the ray's
@@ -151,27 +150,23 @@ ray, it is lowered beneath the ray (down to four cells — as is, again). The co
 within the map's heights (sky above the terrain is one box check). Flame on surfaces is also there (`fx_pall_composite`,
 16 steps).
 
-## Fire-zone haze and water droplets
+## Water droplets
 
-The pall's own matter is the fire-zone haze: the table holds one row per slot (`PallField.row`), `pallField` returns
-`PallAt` for the haze alone, and all ground dust, spray and the base surge are the dust pass's (`DustWallPass`). Water
-droplets (dust the stem's foot inflow lifts over water, the Wilson shell) are white (`MIST` = `CloudPuffs.SPRAY`,
-checked by `PallGlslTest`). Droplets of tens of microns barely absorb and scatter forward (g ≈ 0.85). The light in it is
+Dust the stem's foot inflow lifts over water and the Wilson shell are white (`MIST` = `CloudPuffs.SPRAY`, checked by
+`PallGlslTest`). Droplets of tens of microns barely absorb and scatter forward (g ≈ 0.85). The light in it is
 the same as for the whole pall (below): the table's attenuation is already the delta-Eddington σ' (the forward peak goes
 into unscattered light), and both the view ray (volume step, `fx.vsh`) and the light toward the point use it, while
 droplets scatter with albedo ω' ≈ 0.996 and residual phase g' ≈ 0.46 (`PALL_MIST_W`, `PALL_MIST_G`). Not a “transport
 optical depth” for one light (0.28 of the full) with full scattering at the same residual phase: that counted the
 forward peak twice, and thin water spray glowed up to 3.6 times brighter — a white wall across half the frame for a
 minute. Fires under the matter (`pallBurn`) do not glow over water (× (1 − the water share
-under the point)). The water map is read in `pallField` only if there is water under the pall (slot `S[3].w`) and only
-where haze or fires are: the haze's source on the trail axis (no fires over water) and the ground under the layer; over
-land, not one extra sample.
+under the point)).
 
 ## Two-stream light
 
 Light of the pall (`client/nuclear/PallLight`; in the shader `pallDiffuse`, `pallK` — checked by `PallGlslTest`, the
-physics by `PallLightTest`): the pall above the point and below it is a flat layer by the noise-free table (optical
-depth τ above the point, τc from the floor, `PallAt.slab`), in which two Eddington streams after delta-Eddington. The
+physics by `PallLightTest`): the pall above the point and below it is a flat layer (optical
+depth τ above the point, τc from the floor), in which two Eddington streams after delta-Eddington. The
 solution is in decaying exponentials e^(−kτ) and e^(−k(τc − τ)), k² = 3(1 − ω')(1 − ω'g') (without overflow in a thick
 layer; k ≥ 10⁻³ — and for fog without absorption). Sources: the sun and the ball with its cap — beams from above (the
 strength is what a beam gives on a white wall, with the cosine to vertical at least 0.12: the layer is not infinite, so
@@ -183,14 +178,9 @@ the thick layer (inverting the two-stream reflectance R∞: `DUST`, `SMOKE`, `HA
 1, vanishes: within ±0.05 the beam is shifted entirely to its edge, both in the solution and in transmission
 (`pallBeamMu`). A clamped denominator at the same μ was not a solution: near noon, smoke's light in the layer came out
 several times wrong. g' = g/(1 + g) (dust, smoke and haze g = 0.6, droplets 0.85, soot 0.5). A thick pall takes the
-colours of the dust wall and spray; a thin one glows over its own thickness (“three quarters of light without
+colours of its dust and spray; a thin one glows over its own thickness (“three quarters of light without
 thickness”, the multiple-scattering limit, draws thin fog a white wall). In dense dust the light fades as e^(−kτ): brown
-dusk below, not black and not a flat colour. The layer's floor is the terrain under the point (`pallField`: `floorUp` =
-`pallRelief`, map `PallGround`; the same for the ray, the layer's squares and the shadow on the world). In a valley the
-pall above it is also a layer, with fires and ground at the bottom. Above a hill (terrain higher than the ground under
-the epicentre), the layer rises from its top, as the wind lifts dust up its slope; otherwise a hill a kilometre away
-stood bare above the pall, and behind it dust hung as a wall. With the floor at the epicentre's level, every point below
-it (a viewer in a valley, scenario `pall-low`) was “at the bottom” — in full fire light, with no height difference.
+dusk below, not black and not a flat colour.
 
 ## Linear light and screen values
 
@@ -275,16 +265,14 @@ share one unit.
 
 ## What enters the frame, and its cost
 
-Haze holds until morning, but is not visible in the frame all the time: only detonations with haze in the table, a
+Only detonations with a
 Wilson shell, a mushroom or a firestorm (`NukePall.visible`; ground dust alone takes no slot) and whose box is in the
 view pyramid go into the frame (`NukePall.frame`; without a far plane, the pall is visible beyond 4 draw distances),
 otherwise null, and the layer computes neither pall passes nor `SceneDepth` (if there are no squares either). The
 frame's cost is bounded by construction: rays — the frame's pixels / factor² (LOW — 1/16 and 20 steps; MEDIUM — 1/4 and
 28; HIGH — 1/4 and 48); per step — at most two detonations, each up to 4 noise samples (3 where puffs are finer than the
-ray; 10 in the foot inflow's dust, with its puffs' shadow), 1 table lookup (haze row, `PallField.ROWS`), 1 terrain-map
-lookup (floor); the light — 3 two-stream solutions per step (6 where fires are under the matter; 7 exponentials each,
-without samples); if there is water under the pall, where there is haze or fires, two water-map samples (the haze's
-source, the ground under the point); a pixel without world, up to 26 more terrain-map samples per detonation.
+ray; 10 in the foot inflow's dust, with its puffs' shadow); the light — 3 two-stream solutions per step (6 where fires are under the matter; 7 exponentials each,
+without samples); if there is water under the pall, in the stem's foot and over fires, one water-map sample; a pixel without world, up to 26 more terrain-map samples per detonation.
 Accumulation and output take 9 and 4 samples per pixel. By day the output's shadow: 1 table lookup per detonation, 0–2
 water-map lookups, one two-stream solution (sun and pall-scattered light against the sky without it). Per mushroom: 3
 samples of the mushroom table, and in its shadow tile 4, plus 1 sample of the shadow map. While the ball shines on the
@@ -396,8 +384,7 @@ The Wilson cloud is in the same pall passes (`client/nuclear/BlastWall`, the law
 `PallWilson0/1`, `pallWilson`), not as square puffs: a thin shell whose two passes by the ray are events, like tornadoes
 (light and transmission in advance, into the ray when the step reaches the pass). The quads of the layer take it in
 front of them (`pallWilsonThrough`, in haze at its place). The slot's frame grows to include the shell
-(`NukePall.slot`). The pall draws no ground dust: the dust wall, the settled dust, spray and the base surge are the dust
-pass's (below), and `BlastWall`'s head laws serve only the camera (`NukePall.tick`: dust at the eye, sound). The pall
+(`NukePall.slot`). The pall draws no ground dust; `BlastWall`'s head laws serve only the camera (`NukePall.tick`: visibility, sound). The pall
 and the Wilson cloud far away fade in the air haze like a mushroom (`pallAir`, the frame's air `PallAir` — `Sight.Air`
 in the model's blocks): the share of their opacity that the haze took up to the place (`haze`, `passMatter` in
 `fx_pall`) shows airlight (`pallAirLight`: vanilla's sky along the pixel from the sky/fog colours, added after

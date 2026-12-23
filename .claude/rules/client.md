@@ -10,7 +10,7 @@ Effects layer and particles: `client-fx.md`; models: `client-models.md`; sound: 
 `dh.md`; replay: `replay.md`; client nuke: `nuclear.md`.
 
 ## Pitfalls
-- Moving conventional effects (`Effects` timelines and `BlastTime` stamps, `SmokeGrid`, `FireSmoke`, `FxPool`,
+- Moving conventional effects (`Effects` timelines and `BlastTime` stamps, `SmokeClock`, `FireSmoke`, `FxPool`,
   `Fragments`, `CameraShake` jolt and lean, heat shimmer) run on the client level's tick, `ClientTicks.runs()` (decided
   in pre-tick as vanilla's `TickRateManager.tick` will): pause, `/tick freeze` and a Flashback pause stop them, `/tick
   step` moves them, `/tick rate` paces them (`ClientTicksTest`). Their frame readers use

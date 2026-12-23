@@ -31,8 +31,8 @@ He also said the blast wave and flight cannot follow the day.
 
 Two things show the dust blanket, and neither is the clock:
 
-- The dust's age is real time (the pass's age is `DustSources.source`, `a.seconds(partial)`: ticks / (20 · scale),
-  outside the detonation clock), so the law alone would keep it. Fine dust from 15 kt lives 5673 s (1.6 h, `lifetimeEnd`).
+- The dust's age is real time (the drawing's age is `a.seconds(partial)`: ticks / (20 · scale),
+  outside the detonation clock), so the law alone would keep it. Fine dust from 15 kt lives 5673 s (1.6 h).
 - The inside-sight cap (`PallField.visible`, `:359`, a presentation deviation from #735: "inside old dust you see about
   200 m after one minute and about 700 m after five") is baked into the column's optical depth in the shared table that
   every ray reads (`lifetime`, `:262`). It therefore thins the whole column for every view, not only the view of a camera
@@ -53,7 +53,7 @@ Vertical optical depth τ of the column at 1564 m from 15 kt, and the share of l
 | 65 min | 0.16 (86 %) | 0.02 (98 %) | 0.16 (86 %) |
 
 The drawn column is the law's extinction over the drawn layer top through the transfer. For about five minutes that top is
-still joining the law's rising top (`PallField.LIFETIME_JOIN_S`, the young layer's accepted height), so at one minute the
+still joining the law's rising top (the young layer's accepted height), so at one minute the
 drawn column holds 57 % of the law's τ (13.8 of 24.2).
 
 Between 43 s and 63 s after the front the drawn column goes from 21 % to 55 % see-through (closer in, at 782 m, from 17 % to
@@ -92,8 +92,7 @@ numbers by up to a quarter):
 | Flash, fireball, blast front, damage, ruins, mob panic, EMP arcs | seconds |
 | Mushroom cloud (`MushroomModel.lifeSeconds`) | 1 kt 22 min, 15 kt 27 min |
 | Nuclear dust blanket (`PallField`) | lifts by the law over 1.6 h, but drawn see-through after 1 min (§1.1) |
-| Conventional blast cloud (`CloudModel.life`, capped at 1 h) | wind 3 m/s: Shahed and missile 60 min (cap), Grad 24 min, Lancet 16 min; wind 8 m/s: Shahed 41 min, missile 60, Grad 9, Lancet 6 |
-| Conventional ground dust (`GroundDust.life`) | wind 3 m/s: 3–22 min; wind 8 m/s: 1–9 min |
+| Conventional blast cloud and ground dust (matter engine) | until the air has thinned them below sight: tens of seconds to minutes, by wind and charge |
 | Trails and contrails (`TrailModel`, capped at 1200 s "no longer than an in-game day") | ≤ 20 min |
 | Crater fuel fire (server) and its smoke | Shahed 2.5 min, missile 16 min |
 | Fires lit by blasts, flash fires | vanilla fire rules; with `doFireTick false` none is lit (rule 11) |
@@ -485,9 +484,9 @@ replays. Frame-cost changes are benched where marked.
 
 | # | Change | Code areas | Formats | Player-visible effect |
 |---|---|---|---|---|
-| 1 | The inside-sight cap becomes a camera property (§1.1): it weighs each ray's segment inside the layer by the eye's depth below the local layer top; outside the dust every ray reads the law through the transfer. Not a time change; marked presentation. | `PallField.visible/lifetime`, `dustwall.glsl`, `DustSources`, `DustWallGlslTest`, `PallFieldTest`, `tools/dust_wall_gl.py`; guide `not-physical.md` | none | Every pack: from outside, the blanket stays dark through the show instead of 55 % see-through after a minute; inside, the view is unchanged (200 m → 700 m). Bench: no new work per ray. |
+| 1 | The inside-sight cap becomes a camera property (§1.1): it weighs each ray's segment inside the layer by the eye's depth below the local layer top; outside the dust every ray reads the law through the transfer. Not a time change; marked presentation. | `PallField.visible/lifetime`, the dust's drawing, `PallFieldTest`; guide `not-physical.md` | none | Every pack: from outside, the blanket stays dark through the show instead of 55 % see-through after a minute; inside, the view is unchanged (200 m → 700 m). Bench: no new work per ray. |
 | 2 | Clocks: M and S per strike, the new rate blend (rule 5), counted jumps (rule 7), the measured stopped-day rate (rule 6), the `/time set` rule, the saved counter and show-end anchors. | `WorldClock` (k without jumps, the counter, the stopped rate), `ClientClock`, `NukeClock`, `NukeClockTest` (no overshoot), `NuclearEvents.Anchor`/`endShows`, `ClientNuclear.clockTicksAt`, `S2C.NukeClock` | Clock packet with the counter to every client once a second; `ShowEnd` gains the show's real end; PROTOCOL bump. Save: counter and stopped rate in `WorldClock`, two `Anchor` fields. Old replays: a 20-min show, no jumps | Sleeping alone during a show wakes you to the aftermath at its world age; a night skip with friends awake changes nothing in front of them; a stopped sun no longer turns a 30-min aftermath into 12 real hours. |
-| 3 | The air reads M: dust, mushroom, clouds, ground dust, trails and smoke add counted jumps to their real age. | `DustSources.source`, `ClientNuclear` (mushroom, `CloudPuffs`), `client/fx/smoke` (`SmokeGrid`, `BlastTime`), `FireSmoke`, `TrailModel`; texts `nuclear.md`, `dust-wave.md` | uses change 2 | After a night everyone slept through, the sky is clear of the strike's dust and smoke; otherwise the air runs as today. |
+| 3 | The air reads M: dust, mushroom, clouds, ground dust, trails and smoke add counted jumps to their real age. | the dust's drawing, `ClientNuclear` (mushroom, `CloudPuffs`), `client/fx/smoke` (`SmokeClock`, `BlastTime`), `MatterGame`, `FireSmoke`, `TrailModel`; text `nuclear.md` | uses change 2 | After a night everyone slept through, the sky is clear of the strike's dust and smoke; otherwise the air runs as today. |
 | 4 | Handoffs (rule 4): the haze over and downwind of the fires becomes smoke parcels (emission per real second at the fire's current strength, motion on M), replacing today's plume capped at 2 fire zones; black rain is their rain-out while drawn; fallout and rain deposit arrive on M and age on the ground by arrival age plus S since landing (world-clock history per detonation). | `PallField` (`hazeEnvelope`, `plume`, `PLUME_MAX`), `pall.glsl`, `BlackRainModel`, `FalloutModel`, `RadiationTicker`, `NukeSky` | none (from anchors) | Rain only under drawn smoke, never kilometres ahead of it; fallout with its cloud at the visible wind. Bench under a 24-hour day (worst case: the band out to 22–36 km for 2 h) and a vanilla day. |
 | 5 | Shared states and outages (rule 8); the conventional show (rule 5) sets the hearing clock of a conventional blast. | `RadiationTicker`, `SicknessModel`, `BurnsEffect`/`BurnInjury`, `Deafness`/`HearingModel`, `grid/Outage`, `Blackouts`, `PowerGrid`, `S2C.Blast` (show end); `client-sound.md` | Save: a recovery clock per body and district, old times read as world clock. Packet: blast show end, PROTOCOL bump | During a show, hearing, burns, sickness and power no longer recover 72× fast. |
 | 6 | Bodies age while present; hearing kept across relog. | `RadiationTicker`, `SicknessModel`, `Deafness`, `HearingModel`, `BurnsEffect` | Save: body clock per player and mob. Packet: ear state, PROTOCOL bump | No fatal-stage login after a night offline; relogging no longer cures deafness. |

@@ -79,16 +79,6 @@ class NearLitterTest {
     }
 
     /**
-     * The settling of fine dust is the one with which its weakening melts ({@link DustModel#extinctionAloft}: the slope at the beginning is
-     * Σ k·fraction·v/Σ k·fraction), and not the speed at which the thrown crumb falls.
-     */
-    @Test
-    void fineDustSettlesAsItsExtinction() {
-        double eps = 1e-3, slope = (1 - DustModel.extinctionAloft(eps)) / eps;
-        assertEquals(slope, NearLitter.DUST_SETTLE_MPS, 0.002, "attenuation slope " + slope);
-    }
-
-    /**
      * The litter at the camera goes through the columns only if the front in the circle raises something visible: Shahed in 30 m - yes, “Grad” in
      * 200 m and rocket in 300 m - no (price: law on loose soil - microseconds per place, places - up to a thousand).
      */

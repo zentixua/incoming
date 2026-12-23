@@ -18,6 +18,13 @@ Pitfalls: `.claude/rules/client-scenario.md`.
 - GPU mode takes the session's GPU lease before building (`--wait` joins the queue; refusals and queue: `rigs.md`).
   Finish visuals with `stop`, then `tools/gpu_lease.sh release`; otherwise the lease expires after 10 idle minutes. A
   failed startup releases a newly acquired lease.
+- Matter engine: `INCOMING_MATTER=exact` (every step is taken before the frame, and GL state left changed after the
+  pass is an ERROR line); `INCOMING_MATTER_BRICKS=<n>` instead of the setting's, `INCOMING_MATTER_CLEAN=<s>` of clean air before
+  its memory goes. A frozen moment (`server tick freeze`, then `cam`, `time`, `pane`, `snap`) gives many frames of one cloud:
+  on llvmpipe a step costs 1.5-6 s, a standing frame .2 s.
+- `INCOMING_CPU_ONLY=1` also takes `shaders` and `dh` on the CPU (a look at the picture, never at its cost; 0.5-2 s a frame);
+  `INCOMING_SANDBOX_START=<s>` is the limit of a start (300). A cloud container has no instance: `MC_DIR=<dir>` with `mods`,
+  `shaderpacks` and `config/iris.properties` (`shaderPack=…`).
 - `tools/sandbox.sh check` (CI "Песочница"): the same vanilla client on a CPU display in its own shell, waits for the
   world (`INCOMING_SANDBOX_CHECK_LIMIT`, 900 s), takes one `blast drone` frame and stops; refused while this tree's
   sandbox runs. Laptop warm: build 5 s, world 69 s, done in 84 s (CI: 68, 105, 196 s). That it catches a holder calling
@@ -93,8 +100,12 @@ list: `SandboxCommand`.
 - `air standard|light|<tick> [real]`: the game time `blast`, `raid`, `fire` and `sam` take their wind at (`Wind.at`;
   standard 6.6 m/s at 10 m, light 2.9 m/s, tick 20842100 is calm); it stays set until changed. `real`: server strikes and launches
   take it too, and `real` strikes a fixed seed (same crater and fragments every run).
-- `dw <key>=<value>`: one dust-wave diagnostic, as the scenario's `dw:` step (`DustWallSteps`: `probe=-2` each ray's
-  end, `dump=<name>` the march targets into `run/sandbox/screenshots`, `freezeage=1` a still wave); it stays set.
+- `server <command>`: a server command as the console gives it (`tick freeze`, `tick rate 5`, `execute in
+  minecraft:the_nether run tp @a 0 100 0`); `size <W>x<H>`: the window; `pause on|off`: the single-player pause (commands
+  and `wait` go on in it); `snap <name>`: the frame as it stands now, whatever runs, into `fx/out/snap/<name>.png`;
+  `feed on|off` (start with `INCOMING_VISTA=1`): a television before `cam 45 2 0 9` with the picture of a camera 35 m east.
+- `diag <key>=<value>`: one diagnostic of the pall volume, as the scenario's `diag:` step (`PallSteps`: `rung=N` pins its
+  detail, `volume=0` turns it off); it stays set.
 
 ## Nuclear effects near the camera: `nuke <kt> [air|ground] near [m] [dry]`
 The `debris` scene without a new client (`dry`: savanna site): at a fresh location a stone-brick house with glass panes
@@ -143,7 +154,7 @@ before the take moves on, so files are whole when `shot`/`fx` returns.
 
 ## Hot replacement
 Agent `ua.zentix.hotswap.HotswapAgent` (source set `src/sandboxAgent`, not in the jar) watches
-`build/classes/java/{main,devtest}` and replaces loaded classes once Gradle finishes writing (`fx/hotswap` number and
+`build/classes/java/{matter,main,matterLab,devtest}` and replaces loaded classes once Gradle finishes writing (`fx/hotswap` number and
 result). `swap` also reloads resources like F3+T (`fx reload`): shaders, textures, sounds, language; the sound engine
 restarts (`OwnSources` forgotten, `audio.wav` restarted). `reload` ends when the loading screen is gone and the pause
 has ended. Without restart: method bodies, their numbers and javac-inlined constants, new classes. `restart` (~20 s)

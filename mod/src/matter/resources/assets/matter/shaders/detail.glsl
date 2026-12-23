@@ -1,0 +1,34 @@
+// Billows below the cell. The cell holds e, its densest neighbourhood m. The share e / m is read as the chance that a normal
+// threshold is passed; the octaves drawn here are the known part of it, the octaves left to the cell, to the pixel or to
+// calm are the unknown part and only soften the edge. So the mean over the detail is e whatever is drawn, and nothing jumps
+// where a level or a range begins.
+layout(binding = 5) uniform sampler3D C0;       // carried coordinates of two phases; w: how broken the matter is
+layout(binding = 6) uniform sampler3D C1;
+layout(binding = 7) uniform sampler3D NOISE;
+uniform float DETAIL;                           // strength
+const vec4 PART = vec4(.25, .125, .0625, .03125);
+// Spread of each octave of the tilings at 1024, 64 and 4 m, zero where one has nothing to say. Three by name: read by index they cost a card a tenth of the march.
+struct Octaves { vec4 a, b, c; };
+// of one tiling, up_ its size ^ .42; got: the variance of all together
+vec4 weights(float tile, float up_, vec4 grow, float cell, float foot, float least, inout float got) {
+    vec4 l = tile * PART; if (l.x < least || l.w > 6.5 * cell || l.x < foot) return vec4(0);
+    vec4 w = up_ * grow * smoothstep(vec4(6.5), vec4(3.5), l / cell) * smoothstep(vec4(1.), vec4(2.6), l / foot);
+    float s = dot(w, w); if (s < 4e-4) return vec4(0);
+    got += s; return w;
+}
+Octaves spread(float cell, float foot, float least, out float got) {
+    got = 0.; vec4 grow = vec4(.558644, .417544, .312082, .233257) * .95 * pow(4. * cell, -.42); Octaves o;
+    o.a = weights(1024., 18.379174, grow, cell, foot, least, got); o.b = weights(64., 5.735820, grow, cell, foot, least, got); o.c = weights(4., 1.790050, grow, cell, foot, least, got); return o;
+}
+// Known part of the threshold at a place whose carried coordinates are x.
+float billow(vec3 x, Octaves o) {
+    float n = 0.;
+    if (o.a != vec4(0)) { n += dot(o.a, textureLod(NOISE, x * (1. / 1024.) + 140.288, 0.) - .64); READ(1); }
+    if (o.b != vec4(0)) { n += dot(o.b, textureLod(NOISE, x * (1. / 64.) + 8.768, 0.) - .64); READ(1); }
+    if (o.c != vec4(0)) { n += dot(o.c, textureLod(NOISE, x * .25 + .548, 0.) - .64); READ(1); }
+    return n * 4.6;
+}
+float broken(float e, float m, float n, float got, float k) {
+    float q = clamp(e / max(m, 1e-6), .004, .996), known = min(got * k * k, .985); n *= k * sqrt(known / max(got * k * k, 1e-6));
+    return m / (1. + exp(-(log(q / (1. - q)) + 1.7 * n) / sqrt(1. - known)));
+}

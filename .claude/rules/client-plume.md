@@ -37,7 +37,7 @@ Flame, thrust, hot nozzle, spent boosters and the trail ribbon; the effects laye
 ## Booster
 - Stage thrust over time: `strike/ThrustCurve` (`Airframe.thrust`): rise in 6 ticks, shelf, decline; grain tail burnout
   ⚠ est. 5 % of work, Saint-Robert pressure. Below critical pressure the flame holds and light scales with flow
-  (`Flame.dimmed`): the fully expanded jet law has zero velocity there. Flame, smoke light, launch cloud
+  (`Flame.dimmed`): the fully expanded jet law has zero velocity there. Flame, smoke light, launch dust
   (`Stage.flow`) and sound (`Noise.Rocket.curve`) follow the share; ⚠ the trail does not thin in decline
   (`FlameModelTest.boosterLightFadesWithoutSteps`, `ThrustCurveTest`).
 - Hot nozzle `fx/plume/NozzleGlow`: wall conduction on an explicit grid with the node on the surface, one surface
@@ -59,13 +59,10 @@ Flame, thrust, hot nozzle, spent boosters and the trail ribbon; the effects laye
   age-independent is computed at the point's birth (a frame walks thousands). One world wind (`util/Wind`, client
   `fx/ClientAir`); place correction `util/LocalWind` per 4-block cell, base from the source itself
   (`ClientAir.site(x, y, z)`): blast clouds and fire trails take it, projectile debris does not.
-- Blast dust skirt (`GroundDust`): mass from walled arcs leaves for the open arc of the same ring, puffs run over open
-  ground in unbroken chains (`open`, `CHAIN_STEP`), street-canyon steps (`canyon`, Dobre et al. 2005), walls counted
-  from the ground around (`floor`: a crater rim is no wall).
-- Launch cloud (`fx/smoke/LaunchCloud`): the ground-hitting share of the jet by `groundShare` (Papanicolaou–List, a
-  ramp, only while the booster burns); a jet into a cloud still on the ground feeds it (`joins`): a Grad salvo makes a
-  cloud per ~1.4 s, not per rocket. Near-ground dust by the wall jet `fx/smoke/WallJet` (`WallJetTest`). The jet column
-  to the ground (`LaunchCloud.column`) is laid after the jet leaves the ground (else empty below ~38 m), rises linearly by heat (not physical; else folds) and takes no budget room.
+- The ground's share of a launch (`fx/smoke/LaunchJet`, Papanicolaou–List, a ramp, only while the booster burns) is the engine's
+  matter (`MatterGame.jet`: smoke, heat, push, the dust of the pad); the trail keeps the rest. The jet column to the ground
+  (`LaunchJet.column`) is laid after the jet leaves the ground (else empty below ~38 m), rises linearly by heat (not physical; else
+  folds).
 - Off-frame pieces, nodes and ends are skipped with byte-identical frames (`TrailCullTest`, `TrailCostTest`).
 - Ribbon (`FarSprites.ribbon`, `fx/layer/RibbonNoise`, `fx.fsh` `ribbonAlpha`): a camera-facing strip drawing the law's
   Gaussian tube to `RibbonNoise.EDGE_TAU`. Seen along itself a piece becomes its disc (`endOn`); an eye inside a strip's
@@ -82,8 +79,7 @@ Flame, thrust, hot nozzle, spent boosters and the trail ribbon; the effects laye
   `TURN` off the axis (aligned strung lumps), samples standardized by local spread and kurtosis, octaves under two pixels
   fade to their mean. Break-up is the law's (`TrailModel.torn`, intact while τ₀ ≥ `INTACT`). Colour per opacity from a
   finite two-stream slab (`Smoke.perOpacity`, `GradRibbonTest`). A tube under `Sight.MIN_PIXELS` widens with depth
-  lowered and fades over its last doubling (`RibbonFadeTest`). Puff trails reuse ribbons (`SmokeRibbons.strip`), never
-  `MatterRows` capsules.
+  lowered and fades over its last doubling (`RibbonFadeTest`). Puff trails reuse ribbons (`SmokeRibbons.strip`).
 - Shahed-136 and cruise-missile trails only while the booster burns (`FarLookTest`). Matter nearer the nozzle than the
   torch is still flame (`TrailModel.emerged`, by path flown). Matter per metre is the real flow over the real path
   (`Trail.inverseSpeed`, `FarFlightViewTest.gradTrailCoversTheRealBurnPath`); the Grad's burnout section is laid at game

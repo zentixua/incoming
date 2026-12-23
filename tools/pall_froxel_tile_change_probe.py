@@ -19,8 +19,7 @@ import sys
 
 import numpy as np
 
-import dust_wall_contract_gl as h
-import nuclear_volume_warmup_gl as w
+import pall_harness as h
 
 g = h.g
 W, H, COLUMNS, SLICES = 96, 64, 8, 64
@@ -28,9 +27,9 @@ W, H, COLUMNS, SLICES = 96, 64, 8, 64
 h.context()
 program = h.link("fx_pall_froxel")
 g.glUseProgram(program)
-w.defaults(program, "fx_pall_froxel")
+h.defaults(program, "fx_pall_froxel")
 for unit, sampler in zip((12, 13, 15), ("PallNoise", "PallOpen", "PallBall")):
-    w.volume(program, unit, sampler, 1)
+    h.volume(program, unit, sampler, 1)
 empty = h.texture(*h.rgba, 4, 4, np.zeros((4, 4, 4), np.float32))
 for unit in range(12):
     h.bind(program, unit, empty)

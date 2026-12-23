@@ -3,13 +3,14 @@ package ua.zentix.incoming.client.fx;
 import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
-import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
+import ua.zentix.incoming.client.fx.smoke.SmokeClock;
 import ua.zentix.incoming.nuclear.model.FuelPool;
 import ua.zentix.incoming.strike.WeaponType;
 
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -26,16 +27,15 @@ class CountedJumpTest {
     /** A Shahed's cloud two minutes old lives on; after an 8-hour night it is past its life (and past {@link CloudModel#LIFE_MAX}). */
     @Test
     void aCountedNightClearsAShahedCloud() {
-        CloudModel shahed = new CloudModel(BlastSource.of(WeaponType.DRONE, false), CloudModel.Air.STANDARD);
         long born = BlastTime.ticks();
         for (int i = 0; i < 2400; i++) BlastTime.advance();
         double age = BlastTime.seconds(BlastTime.ticks(), born, 0);
         assertEquals(120, age, 1e-9);
-        assertTrue(age < shahed.life(), "the cloud at 2 min: life " + shahed.life() + " s");
+        assertTrue(age < CloudModel.LIFE_MAX, "the cloud at 2 min: life " + CloudModel.LIFE_MAX + " s");
         BlastTime.jump(NIGHT);
         age = BlastTime.seconds(BlastTime.ticks(), born, 0);
         assertEquals(120 + 8 * 3600, age, 1e-9, "the cloud's age is real plus the counted night");
-        assertTrue(age > shahed.life() && age > CloudModel.LIFE_MAX, "the cloud outlived the night");
+        assertTrue(age > CloudModel.LIFE_MAX, "the cloud outlived the night");
     }
 
     /**
@@ -52,13 +52,12 @@ class CountedJumpTest {
             assertEquals(DRONE.share(61.5), f.blocks, spread(61, 62));
             assertTrue(f.blocks > 0 && Double.isNaN(f.end), "the fire burns two minutes before its law's end");
             double start = f.start;
-            SmokeGrid.jump(NIGHT);
-            FireSmoke.jump(NIGHT);
-            double now = SmokeGrid.seconds(0);
+            SmokeClock.jump(NIGHT);
+            FireSmoke.jump();
             assertEquals(start + DRONE.seconds(), f.end, 1e-9, "the fuel ends where its law ran out, during the night");
-            for (double back : new double[]{0, 1, 100, 600}) assertEquals(0, f.blocksAt(now - back), "smoke " + back + " s downwind after the night");
+            assertEquals(0, f.blocks, "the spent source still smokes");
             tick();
-            assertTrue(f.ended(), "the spent source is still drawn");
+            assertFalse(FireSmoke.all().iterator().hasNext(), "the spent source is still kept");
         } finally {
             FireSmoke.reset();
         }
@@ -70,7 +69,11 @@ class CountedJumpTest {
     }
 
     private static void tick() {
-        SmokeGrid.tick();
-        FireSmoke.tick(null, true);
+        SmokeClock.tick();
+        // the fire's matter goes to the engine, which needs a client
+        try (var matter = org.mockito.Mockito.mockStatic(ua.zentix.incoming.client.matter.MatterGame.class)) {
+            FireSmoke.tick(null, true);
+            assertFalse(matter.isClosed());
+        }
     }
 }

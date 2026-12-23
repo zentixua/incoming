@@ -4,13 +4,12 @@
 // Post-blast pall (client/fx/layer/PallPass): eye ray through a low-resolution pixel to the world behind it (SceneDepth,
 // including Distant Horizons LODs; no world — terrain under pall, PallGround), or pall bounds exit. Steps denser near
 // the start (quadratic), offset by blue noise across frames (accumulation smooths grain, fx_pall_resolve). The pall's matter
-// is the fire-zone haze (tabulated burst field × wind-carried 3D noise billows: coarse, with fine detail where the ray resolves
-// it), firestorm smoke columns and whirls, the Wilson shell and the mushrooms; the ground dust,
-// spray and base surge are the dust pass's (DustWallPass). Light (client/nuclear/PallLight): pall above/below point is a flat
+// is firestorm smoke columns and whirls, the Wilson shell and the mushrooms with the dust their stem's foot lifts; the ground dust,
+// spray, base surge and the fire zone's haze are the matter engine's (client/matter). Light (client/nuclear/PallLight): pall above/below point is a flat
 // slab, with Eddington two-stream transfer after delta-Eddington: sun and ball light (black body, as mushroom body) as beams
 // from above, sky above, fires below from below, ground beneath slab; local billows of the dust the stem's foot inflow lifts
 // (noise samples toward key light) cause shadow or gap: deeper into slab or nearer edge. Toward eye, beams scatter with
-// Henyey–Greenstein phase, diffuse light by Eddington; material uses dust, smoke, haze and mist albedo ω' and asymmetry
+// Henyey–Greenstein phase, diffuse light by Eddington; material uses dust, soot and mist albedo ω' and asymmetry
 // g' (pall.glsl): thin matter glows by optical depth; light in dense matter decays slower than a direct beam. Light in
 // linear shares (transfer linear in radiance); Minecraft frame uses display values:
 // output pall material color (light / opacity) converted to display (pallDisplay), with film-like shoulder above 0.6.
@@ -34,8 +33,6 @@ uniform sampler2D Sampler0;
 // Lifted dust light: azimuth × (radius, height, mushroom), this frame's prepass.
 uniform sampler2D Sampler9;
 uniform int PallFootReady;
-// field table (PallField.row): the haze rows of two slots
-uniform sampler2D Sampler1;
 // 64×64 blue noise (BlueNoise)
 uniform sampler2D Sampler2;
 // billows (R), fine edges (G), seamless tile (VolumeNoise); own texture unit — PallPass
@@ -56,18 +53,6 @@ uniform vec4 PallAir;
 uniform vec3 PallAirSky;
 uniform vec4 PallAirFog;
 uniform mat4 PallSlot0;
-// In a single dry burst only the primary slot exists and there are no whirls.
-#ifdef PALL_SINGLE
-#define Sampler4 Sampler3
-const mat4 PallSlot1 = mat4(0.0);
-const mat4 PallFire1 = mat4(0.0);
-const vec4 PallGlow1 = vec4(0.0);
-const vec4 PallHot1 = vec4(0.0);
-const vec4 PallWilson1 = vec4(0.0);
-const mat4 PallWhirlPos = mat4(0.0);
-const mat4 PallWhirlShape = mat4(0.0);
-const mat4 PallWhirlLean = mat4(0.0);
-#else
 uniform sampler2D Sampler4;
 uniform mat4 PallSlot1;
 uniform mat4 PallFire1;
@@ -77,12 +62,11 @@ uniform vec4 PallWilson1;
 uniform mat4 PallWhirlPos;
 uniform mat4 PallWhirlShape;
 uniform mat4 PallWhirlLean;
-#endif
 uniform vec3 PallMin;
 uniform vec3 PallMax;
 // sun direction (xyz), daytime sun strength 0..1 (w)
 uniform vec4 PallSun;
-// sun/sky light, linear (white wall at noon — 1); fire glow on a white wall beneath haze is in display values. PallSunLight is
+// sun/sky light, linear (white wall at noon — 1); fire glow on a white wall is in display values. PallSunLight is
 // the sun on the ground; matter aloft takes pallSunBeam of its height
 uniform vec3 PallSunLight;
 // sun light above the air, linear (rgb, NukePall.Sky.top: weather, remainder to white after sky light); zero once the sun is
@@ -90,8 +74,8 @@ uniform vec3 PallSunLight;
 uniform vec4 PallSunTop;
 uniform vec3 PallSkyLight;
 uniform vec3 PallFireLight;
-// frame display skylight (white wall: day 1, night as wall billows, FarView.ambient): dust wall adds fire reflection
-// on screen, pall adds its linear difference (pallLift)
+// frame display skylight (white wall: day 1, night as wall billows, FarView.ambient): fire reflection adds
+// on screen, the pall adds its linear difference (pallLift)
 uniform float PallBase;
 // slot pall ball/fire light (CloudPuffs.pallLight): x cap radius (ball radius while a ball), y fire incandescence,
 // z cap-center downwind drift, w fire zone edge (blocks); Hot is black-body radiance at visible cap temperature
@@ -100,7 +84,7 @@ uniform vec4 PallGlow0;
 uniform vec4 PallHot0;
 // reflection strength on smoke at frame skylight (CloudPuffs.glowOnSmoke)
 uniform float PallGlowOnSmoke;
-// x frame index (step jitter), y steps, z frame downscale factor, w eye haze extinction (1/block)
+// x frame index (step jitter), y steps, z frame downscale factor
 uniform vec4 PallFrame;
 // interleaved rays (fx_pall_resolve): x n, yz this frame's ray pixel within each n × n block of the ray frame
 uniform vec4 PallInterleave;
@@ -110,13 +94,9 @@ uniform vec4 PallFroxel;
 // volume passes (fx_pall_froxel): xy full frame size in pixels, z current frame's share of a cell, w 1 if the previous
 // frame's volume exists; previous frame's view-projection and the eye's move since (xyz), as in fx_pall_resolve, and the
 // previous volume's cell width in pixels (w)
-#ifndef PALL_SINGLE
 uniform vec4 PallFroxelFrame;
 uniform mat4 PrevViewProj;
 uniform vec4 PallReproject;
-#endif
-// vertical haze depth at eye: x above, y below to ground (NukePall.eyeDust); with PallFrame.w determines ray reach (pallClip)
-uniform vec2 PallEyeTau;
 // firestorm (client/nuclear/FireStorm, pall.glsl): slot fire maps (R flame, G column smoke, B G × risen share;
 // mips aggregate sources), fire slots, storm bounds (denser ray steps there); frame whirls (up to four, per column:
 // base/core radius; height/strength/seconds/swirl; tilt/flame/seed — PallPass.Frame)
@@ -151,30 +131,16 @@ const float BALL_P_MAX = 2.0;
 uniform float PallExposure;
 // Firebody film exposure remains independent of the camera light at the eye.
 uniform float PallBodyExposure;
-// fireballs lighting the conventional volumes (hero.glsl, as FxLights): column i eye-relative center/radius (0 absent), surface
-// white-wall light (rgb, linear, eye-adapted)
-#ifndef PALL_SINGLE
-uniform mat4 SmokeBalls;
-uniform mat4 SmokeBallLight;
-#endif
-
 out vec4 fragColor;
-#if defined(PALL_HERO) && !defined(PALL_HERO_LIGHT) && !defined(PALL_HERO_GRID)
-// the conventional volumes alone on this ray (hero.glsl: their light with the air in front of each, linear, and their
-// transmittance), beside the whole ray in fragColor: the composite splits each matter at a surface by its own share
-out vec4 heroColor;
-#endif
 
-// Thick-layer color (determines material albedo, pall.glsl: PALL_DUST_W etc.): dust as dust wall (reference dry loamy soil under
+// Thick-layer color (determines material albedo, pall.glsl: PALL_DUST_W etc.): dust as lofted soil (reference dry loamy soil under
 // grass and forest; desert sand dust SAND — from AERONET desert-dust single-scattering albedo ω 0.92 at 440 nm, 0.97 at 670 nm,
-// Dubovik et al. 2002, at 465/550/610 nm, delta-Eddington g = 0.6: NukePall.SAND), smoke, haze; mist white as spray wall over water
-// (CloudPuffs.SPRAY: water pall continues its color)
+// Dubovik et al. 2002, at 465/550/610 nm, delta-Eddington g = 0.6: NukePall.SAND); mist white as spray over water
+// (CloudPuffs.SPRAY)
 const vec3 DUST = vec3(0.60, 0.53, 0.45);
 const vec3 SAND = vec3(0.705, 0.669, 0.626);
-const vec3 SMOKE = vec3(0.30, 0.27, 0.24);
-const vec3 HAZE = vec3(0.44, 0.41, 0.38);
 const vec3 MIST = vec3(0.902, 0.918, 0.929);
-// fire flame beneath wall (CloudPuffs.FIRE)
+// flame of the fires below (CloudPuffs.FIRE)
 const vec3 FIRE = vec3(1.0, 0.541, 0.180);
 // firestorm/whirl column smoke: soot (thick-layer color; albedo PALL_SOOT_W); SOOT_LINEAR is its linear form (pallLinear)
 const vec3 SOOT = vec3(0.21, 0.19, 0.17);
@@ -197,22 +163,11 @@ const vec4 MUSH_PART = vec4(0.05, 0.1, 0.25, 0.6);
 const int MUSH_TAU_N = 48;
 // a ray ends once the background shows through less than this share of the pixel
 const float RAY_EXIT = 0.02;
-// The dust wave in front lets at most this share through behind PallDustSeen's depth (fx_dustwall_limit DW_SEEN_T): there a
-// ray ends once its own transmittance is under RAY_EXIT / DUST_SEEN_T, what it would still gather reaching the eye under
-// RAY_EXIT as at its own exit (the colour the composite draws in front of the dust is the ray's light per opacity: it moves
-// by at most the dropped share, 0.2, toward the matter in front; tools/pall_dust_seen_exit_probe.py). At Artem's Zearth scene (+175 s, MEDIUM floor) the rays spent 3.7 of their 6 ms on a mushroom
-// the dust hid
-const float DUST_SEEN_T = 0.1;
 
 // frame mushrooms and ray interval in each. Every module global starts at its "none" value: a program whose main never
 // sets one reads it as unset, not as whatever the register held (zero on NVIDIA, garbage elsewhere; ShaderSourceTest)
 vec2 gMushSpan[MUSHROOMS] = vec2[MUSHROOMS](vec2(0.0), vec2(0.0), vec2(0.0), vec2(0.0));
 int gMushes = 0;
-#ifdef PALL_SINGLE
-const int PALL_BODIES = 1;
-#else
-const int PALL_BODIES = MUSHROOMS;
-#endif
 vec3 gDir = vec3(0.0, 0.0, -1.0);
 // angle between neighbouring rays of the frame (rad): a pixel's width per block of distance
 float gPixel = 0.0;
@@ -312,7 +267,7 @@ float coarseAt(mat4 S, vec3 q, float fill, float kr, float kg) {
 
 // Pattern backflow near stem: ground air moves inward, then upward. Path length stemRise; turn direction and weak
 // swirl are presentation: no vortex measurements. Two overlapping path segments (Vlachos 2010) keep the map from
-// stretching into smooth arcs. Zero offset outside inflow zone — previous carpet and haze.
+// stretching into smooth arcs. Zero offset outside inflow zone — the ground pattern unchanged.
 vec4 carpetFlow(Mush m, mat4 S, vec3 p) {
     float h = p.y - m.base.y;
     if (h < 0.0 || h >= m.footMerge) return vec4(0.0);
@@ -383,9 +338,7 @@ struct Sample {
     float sigma;
     vec3 albedo;
     float phase;
-    // bottom fire light on slot haze (PallField.row): Σ extinction × ω' × linear fire light
-    vec3 fire;
-    // tabulated slab above point (no noise): depth above, whole-slab depth (pallField: slab, the foot inflow's column), material
+    // slab above point (no noise): depth above, whole-slab depth (the foot inflow's column), material
     // (Σ depth × ω', × g'), water beneath (Σ depth × water share)
     float tau;
     float slab;
@@ -403,12 +356,10 @@ struct Sample {
     float shadeCap;
     float shadeUp;
     float shadeDown;
-    // local pall billows (coarse × fine, mean 1): also billow wide storm smoke — same air mass
-    float clumps;
 };
 
 Sample emptySample() {
-    return Sample(0.0, vec3(0.0), 0.0, vec3(0.0), 0.0, 0.0, vec3(0.0), 0.0, 0.0, vec3(0.0), 0.0, 0.0, vec3(0.0), 0.0, 0.0, 0.0, 0.0, 1.0);
+    return Sample(0.0, vec3(0.0), 0.0, 0.0, 0.0, vec3(0.0), 0.0, 0.0, vec3(0.0), 0.0, 0.0, vec3(0.0), 0.0, 0.0, 0.0, 0.0);
 }
 
 // Slot cap center (CloudPuffs.pallLight): above epicenter at H.w, downwind (S[2].xy) by G.z, as mushroom body
@@ -428,23 +379,19 @@ vec3 pallBallLight(vec4 G, vec4 H, float d) {
     return H.rgb * (PallExposure * pallBallShare(G.x, d));
 }
 
-// Add slot pall at p to s: the fire-zone haze (pallField) and the dust the stem's foot inflow lifts (inflow.w, 1/block, at its
-// mushroom base inflow.xyz; fx_pall_foot lights it); ground, R slot terrain/water map and parameters; G, H slot ball and fire
+// Add slot matter and light at p to s: the dust the stem's foot inflow lifts (inflow.w, 1/block, at its mushroom base inflow.xyz;
+// fx_pall_foot lights it), ball and fire light there; ground, R slot terrain/water map and parameters; G, H slot ball and fire
 // light (PallGlow, PallHot); dir view ray; cone smallest resolved size here (blocks)
 void slot(mat4 S, sampler2D ground, vec4 R, vec4 G, vec4 H, vec3 p, vec3 sunDir, vec3 dir, float cone, vec4 inflow, inout Sample s) {
     if (S[1].w < 0.5) return;
-    // layer floor is local terrain (PallGround map): valley haze is still a slab, fires/ground at its bottom, not epicenter
-    // ground height; no map, epicenter ground
-    float floorUp = pallRelief(ground, S, R, p.xz);
-    PallAt f = pallField(Sampler1, ground, S, R, p, floorUp);
     // Dust lifted by the foot inflow: the soil's colour at the point, spray over water; its own column above the point and slab
-    // (mushFootColumn), so its light is computed with self-shadowing and above the haze it does not become flat gray fill
-    float lifted = 0.0, liftedUp = 0.0, liftedSlab = 0.0, wet = f.wet;
+    // (mushFootColumn), so its light is computed with self-shadowing and it does not become flat gray fill
+    float lifted = 0.0, liftedUp = 0.0, liftedSlab = 0.0, wet = 0.0;
     vec3 dustW = PALL_DUST_W;
+    if (S[3].w > 0.5 && inflow.w + G.y > 0.0) wet = pallWater(ground, S, R, p.xz - S[0].xy);
     if (inflow.w > 0.0 && length(inflow.xz - S[0].xy) < 1.0) {
         vec2 rel = p.xz - S[0].xy;
-        if (S[3].w > 0.5) wet = pallWater(ground, S, R, rel);
-        dustW = pallDustW(pallSoil(ground, S, R, rel).y, 0.0, 1.0, 0.0);
+        dustW = mix(PALL_DUST_W, PALL_SAND_W, pallSand(ground, S, R, rel));
         lifted = inflow.w;
         int k = length(inflow.xz - PallSlot0[0].xy) < 1.0 ? gFoot0 : gFoot1;
         if (k >= 0) {
@@ -457,18 +404,17 @@ void slot(mat4 S, sampler2D ground, vec4 R, vec4 G, vec4 H, vec3 p, vec3 sunDir,
         }
     }
     vec3 liftedW = mix(dustW, PALL_MIST_W, wet);
-    s.tau += f.column + liftedUp;
-    s.slab += f.slab + liftedSlab;
-    s.slabAlbedo += f.slab * PALL_HAZE_W + liftedSlab * liftedW;
-    s.slabPhase += f.slab * PALL_DUST_G + liftedSlab * mix(PALL_DUST_G, PALL_MIST_G, wet);
-    s.water += (f.slab + liftedSlab) * wet;
+    s.tau += liftedUp;
+    s.slab += liftedSlab;
+    s.slabAlbedo += liftedSlab * liftedW;
+    s.slabPhase += liftedSlab * mix(PALL_DUST_G, PALL_MIST_G, wet);
+    s.water += liftedSlab * wet;
     // Ball/fire light on the matter (CloudPuffs.pallLight): ball beam from cap center (pallBallLight, linear, like sun on a facing
     // white wall), bottom fire light (pallBurn); fire strength is smoke reflection (× PallGlowOnSmoke) divided by dust color,
     // added to display skylight, converted to linear by difference (pallLift): thick matter displays the reflected color.
     // Fire light capped at flame (pallFlame): at night above fires, reflection already has flame color; inversion through
     // dust color would give three times flame brightness — matter above 1 and flat (shoulder). Daytime fires under
-    // it barely visible, like their haze glow (NukePall: fireLight). Strength G.y is the fires' own flame (PallField.fireLight,
-    // the haze's fire light): next to none while the wave passes, full only once the fires have grown. No fires on water
+    // it barely visible (NukePall: fireLight). Strength G.y is the fires' own flame (PallField.fireLight): next to none while the wave passes, full only once the fires have grown. No fires on water
     float r = length(p.xz - S[0].xy);
     float burn = pallBurn(r, 0.0, G.y, G.w) * (1.0 - 0.75 * PallSun.w) * (1.0 - wet);
     vec3 toLight = pallBall(S, G, H) - p;
@@ -482,7 +428,7 @@ void slot(mat4 S, sampler2D ground, vec4 R, vec4 G, vec4 H, vec3 p, vec3 sunDir,
     vec3 burnLight = vec3(0.0);
     if (burn > 0.0) burnLight = pallFlame(PallBase, FIRE * (burn * PallGlowOnSmoke) / DUST, FIRE);
     s.burn += burnLight;
-    if (f.sigma + lifted <= 1e-7) return;
+    if (lifted <= 1e-7) return;
     // key light is sun, or while brighter, ball over epicenter or fires below (all nighttime light);
     // fires below mean direction toward them, not ball. Ball/fires share units: linear light on a white wall
     float lit = dot(cap, LUMA), fires = dot(burnLight, LUMA), heat = max(lit, fires);
@@ -499,8 +445,6 @@ void slot(mat4 S, sampler2D ground, vec4 R, vec4 G, vec4 H, vec3 p, vec3 sunDir,
     // fine billows about 1/32 tile: fully visible while ray resolves twice finer (fine is share; 0 when below pixel/step —
     // mean 1, no sample)
     float tile = S[3].y, fine = 1.0 - smoothstep(0.5, 1.0, cone * 32.0 / tile);
-    // billows of the haze: a mixed layer (pallMixed, fluctuations PALL_MIXED of the patches); the freshly lifted inflow dust keeps
-    // its patches
     // footprint of this sample (pixel across, step along) by scale (coarseAt): deviation shares kept, and the variance taken
     // across the pixel that pallThin turns back into transmittance
     float across = length(p) * gPixel, along = max(gStep, across);
@@ -508,13 +452,10 @@ void slot(mat4 S, sampler2D ground, vec4 R, vec4 G, vec4 H, vec3 p, vec3 sunDir,
     vec2 k = sqrt(vec2(keptR, keptG));
     float lost = PALL_BILLOW_VAR * (pallKept(0.0, along, lR) - keptR) + PALL_EDGE_VAR * (pallKept(0.0, along, lG) - keptG);
     float raw = carpetCoarse(S, uvA, uvB, phaseBlend, 0.0, k), detail = fine > 0.0 ? carpetFine(uvA, uvB, phaseBlend) : 1.0;
-    float shape = raw * mix(1.0, detail, fine), mixed = pallMixed(shape, 1.0);
-    s.clumps = mixed;
-    // the haze's billows have a tenth of the shape's contrast (pallMixed, half of it): their lost variance a hundredth
-    float h = f.sigma * mix(1.0, mixed, 0.5), d = lifted * (1.0 - wet) * shape, m = lifted * wet * shape;
+    float shape = raw * mix(1.0, detail, fine);
+    float d = lifted * (1.0 - wet) * shape, m = lifted * wet * shape;
     if (lost > 0.0 && along > 0.0) {
-        float a2 = along * along, hm = 0.5 * PALL_MIXED;
-        h *= pallThin(h * along, f.sigma * f.sigma * a2 * hm * hm * lost);
+        float a2 = along * along;
         // dust and droplets are one field split by the water share: one thinning for their sum
         float thin = pallThin((d + m) * along, lifted * lifted * a2 * lost);
         d *= thin;
@@ -524,26 +465,22 @@ void slot(mat4 S, sampler2D ground, vec4 R, vec4 G, vec4 H, vec3 p, vec3 sunDir,
     // fine; depth deviation sums scales: coarse samples at 0.06 and 0.22 tile toward light, fine four times closer × containing
     // coarse density (nearly constant across a couple fine billows). Coarse shadows give large light/dark masses; fine shadows
     // their nearby edges. Two samples per scale, not one: one cannot distinguish local billow edge from depth, producing
-    // blotches instead of lit/shaded sides. The haze, thin and mixed, casts none
-    if (lifted > 0.0) {
-        vec3 lightUv = keyDir * vec3(1.0, 1.3, 1.0);
-        float clump = clumpShade(raw, carpetCoarse(S, uvA + lightUv * 0.06, uvB + lightUv * 0.06, phaseBlend, 0.0, k),
-                carpetCoarse(S, uvA + lightUv * 0.22, uvB + lightUv * 0.22, phaseBlend, 0.0, k)) * lifted * tile;
-        if (fine > 0.0) {
-            clump += fine * clumpShade(detail, carpetFine(uvA + lightUv * 0.015, uvB + lightUv * 0.015, phaseBlend),
-                    carpetFine(uvA + lightUv * 0.055, uvB + lightUv * 0.055, phaseBlend)) * lifted * raw * (0.25 * tile);
-        }
-        // shadow per light weighted by alignment with key light
-        s.shadeSun += clump * max(dot(keyDir, sunDir), 0.0);
-        s.shadeCap += clump * max(dot(keyDir, lightDir), 0.0);
-        s.shadeUp += clump * max(keyDir.y, 0.0);
-        s.shadeDown += clump * max(-keyDir.y, 0.0);
+    // blotches instead of lit/shaded sides
+    vec3 lightUv = keyDir * vec3(1.0, 1.3, 1.0);
+    float clump = clumpShade(raw, carpetCoarse(S, uvA + lightUv * 0.06, uvB + lightUv * 0.06, phaseBlend, 0.0, k),
+            carpetCoarse(S, uvA + lightUv * 0.22, uvB + lightUv * 0.22, phaseBlend, 0.0, k)) * lifted * tile;
+    if (fine > 0.0) {
+        clump += fine * clumpShade(detail, carpetFine(uvA + lightUv * 0.015, uvB + lightUv * 0.015, phaseBlend),
+                carpetFine(uvA + lightUv * 0.055, uvB + lightUv * 0.055, phaseBlend)) * lifted * raw * (0.25 * tile);
     }
-    vec3 sc = d * dustW + h * PALL_HAZE_W + m * PALL_MIST_W;
-    s.sigma += d + h + m;
-    s.albedo += sc;
-    s.phase += (d + h) * PALL_DUST_G + m * PALL_MIST_G;
-    if (f.fire > 0.0) s.fire += sc * pallFlame(PallBase, f.fire * PallFireLight, PallFireLight / max(PallFireLight.r, 1e-4));
+    // shadow per light weighted by alignment with key light
+    s.shadeSun += clump * max(dot(keyDir, sunDir), 0.0);
+    s.shadeCap += clump * max(dot(keyDir, lightDir), 0.0);
+    s.shadeUp += clump * max(keyDir.y, 0.0);
+    s.shadeDown += clump * max(-keyDir.y, 0.0);
+    s.sigma += d + m;
+    s.albedo += d * dustW + m * PALL_MIST_W;
+    s.phase += d * PALL_DUST_G + m * PALL_MIST_G;
 }
 
 // Pall slab material above/below point by component optical depths: per-channel albedo, asymmetry (a)
@@ -603,6 +540,17 @@ vec2 fireSpot(ivec2 c) {
     return (fract((p.xx + p.yz) * p.zy) - 0.5) * 0.5;
 }
 
+// Billows of the storm's broad smoke at eye-relative p, mean 1: old air is mixed, it keeps PALL_MIXED of the patches' contrast
+float stormBillows(mat4 S, vec3 p, float cone) {
+    float tile = S[3].y, fine = 1.0 - smoothstep(0.5, 1.0, cone * 32.0 / tile);
+    float across = length(p) * gPixel, along = max(gStep, across);
+    vec2 k = sqrt(vec2(pallKept(across, along, tile * PALL_BILLOW_L), pallKept(across, along, tile * PALL_EDGE_L)));
+    vec3 at = clumpUv(S, p, warpAt(S, p));
+    float shape = coarseAt(S, at, 0.0, k.x, k.y);
+    if (fine > 0.0) shape *= mix(1.0, fineAt(at), fine);
+    return pallMixed(shape, 1.0);
+}
+
 // Slot firestorm at eye-relative p: x column-smoke extinction (1/block), y bottom fire glow (light per unit whiteness),
 // z x × column-smoke optical depth toward sun (column self-shadow). Glow comes from the full ~2h-wide area below point
 // (map mip with that cell width), flickering; column is smoke feed below point, drifted with height (fireBend).
@@ -610,9 +558,9 @@ vec2 fireSpot(ivec2 c) {
 // is cell feed × cell area / column area (same smoke), clear between columns; wider columns use the mip with cell size
 // equal to column width: smoke spreads and density falls with area. cone is smallest resolved size, blocks (pixel width,
 // third of step): do not read finer mips — distant columns neither shimmer nor appear as sparse translucent “rain”
-// stripes narrower than a step; they are broad and soft there. clumps are local pall billows (Sample.clumps), also used
-// for broad smoke (columns have their own finer noise).
-vec3 storm(sampler2D map, mat4 S, mat4 F, vec3 p, float cone, float clumps) {
+// stripes narrower than a step; they are broad and soft there. Broad smoke
+// billows as the pall (stormBillows); columns have their own finer noise.
+vec3 storm(sampler2D map, mat4 S, mat4 F, vec3 p, float cone) {
     if (F[0].x <= 0.0) return vec3(0.0);
     float h = p.y - S[0].z, mapCell = F[0].y, cell = fireSourceCell(mapCell), top = F[0].z, t = F[2].z;
     vec2 rel = p.xz - S[0].xy;
@@ -675,7 +623,9 @@ vec3 storm(sampler2D map, mat4 S, mat4 F, vec3 p, float cone, float clumps) {
     }
     if (feed <= 1e-4) return vec3(0.0, glow, 0.0);
     // solid column core, edges break into billows; broad smoke uses pall billows
-    float k = F[2].y * col * mix(pallShape(n, 0.2 + 0.7 * core), clumps, spread);
+    float body = pallShape(n, 0.2 + 0.7 * core);
+    if (spread > 0.0) body = mix(body, stormBillows(S, p, cone), spread);
+    float k = F[2].y * col * body;
     return vec3(k * feed, glow, k * feed * k * tau);
 }
 
@@ -776,23 +726,6 @@ vec4 whirl(int i, vec3 dir, float ta, float tb, float jitter, vec3 lit, vec3 fir
         tr *= a;
     }
     return vec4(light, tr);
-}
-
-// Pall ray reach from eye: beyond depth 12 along ray (e^−12), nothing visible, no steps spent. The pall's own medium at the eye
-// (NukePall.eyeDust: the haze; never the ground dust of the dust pass, which this ray does not draw) is a layer:
-// sigma eye extinction, tau vertical depth toward ray (above eye or below to ground), mu absolute vertical ray cosine.
-// Layer is exponential with same total depth: ray depth tau/mu·(1 − e^(−t·mu·sigma/tau)), capped at tau/mu — a ray leaving
-// the layer before depth 12 (toward cap above ground dust) is not clipped. Near-horizontal, 12/sigma as uniform dust;
-// never clip closer. Eye-density-only clipping cut caps kilometers above thin dust: mushroom vanished when pall covered
-// camera. Mushroom ray is never clipped: transmittance ends it behind dense dust. No depth but eye dust present
-// (eye below coarse terrain map: under trees, between houses) — unknown layer, use 12/sigma
-float pallClip(float sigma, float tau, float mu) {
-    if (sigma <= 1e-4) return 1e6;
-    if (tau <= 0.0) return 12.0 / sigma;
-    if (tau <= 12.0 * mu) return 1e6;
-    float x = 12.0 * mu / tau;
-    if (x < 1e-3) return 12.0 / sigma * (1.0 + 0.5 * x);
-    return -8.317766 * log2(max(1.0 - x, 1e-7)) / (x * sigma);
 }
 
 // Location of ordinary ray step u (0..1) along [t0, t1]: denser near the eye. Every ray has the same layout; a finer
@@ -901,9 +834,6 @@ float gTauEye = 0.0;
 // near sunward billow depth of mushroom gSunK last traced at ray distance gSunAt (mushSunTau); −1: none yet on this ray
 int gSunK = -1;
 float gSunAt = 0.0, gSunNear = 0.0;
-#ifdef PALL_HERO
-#moj_import <incoming:hero.glsl>
-#endif
 
 // Airlight along view direction dir (pallAirLightOf, pall.glsl) from the frame's sky and fog colours
 vec3 pallAirLight(vec3 dir) {
@@ -934,15 +864,6 @@ void passesBefore(float t, inout vec3 light, inout float transmit, inout float h
             gWilsonIn[k] = 1e9;
         }
     }
-#ifdef PALL_HERO
-    // hero volumes: the tile's heroes composited front to back with their own air (heroSetup), entered with the nearest
-    if (gHeroIn <= t) {
-        light += transmit * gHeroLight;
-        haze += transmit * gHeroHaze;
-        transmit *= gHeroTr;
-        gHeroIn = 1e9;
-    }
-#endif
 }
 
 
@@ -982,7 +903,7 @@ void pallLighting(vec3 dir) {
     gMv = -dir.y;
     gSootK = vec3(pallK(PALL_SOOT_W.r, PALL_SOOT_G), pallK(PALL_SOOT_W.g, PALL_SOOT_G), pallK(PALL_SOOT_W.b, PALL_SOOT_G));
     gSootSun = 0.25 * hg(PALL_SOOT_G, gC);
-    // Brightest frame flame, linear: fires beneath wall, slot storm flames, fires beneath haze (their light color).
+    // Brightest frame flame, linear: fires of the zone, slot storm flames, the zone's fire light (its color).
     // Point fire is all fires summed: each capped individually (pallFlame), sum capped again — a point surrounded by flame
     // shines at flame brightness, not higher
     vec3 flame = max(pallLinear3(FIRE), max(pallLinear3(PallFire0[3].rgb), pallLinear3(PallFire1[3].rgb)));
@@ -1000,8 +921,8 @@ vec4 pallSource(vec3 p, float cone, vec4 inflow, out vec3 dustLight) {
     vec3 f0 = vec3(0.0), f1 = vec3(0.0);
     vec2 around0 = vec2(0.0), around1 = vec2(0.0);
     if (all(greaterThanEqual(p, PallFireMin)) && all(lessThanEqual(p, PallFireMax))) {
-        f0 = storm(Sampler3, PallSlot0, PallFire0, p, cone, s.clumps);
-        f1 = storm(Sampler4, PallSlot1, PallFire1, p, cone, s.clumps);
+        f0 = storm(Sampler3, PallSlot0, PallFire0, p, cone);
+        f1 = storm(Sampler4, PallSlot1, PallFire1, p, cone);
         around0 = fireAround(Sampler3, PallSlot0, PallFire0, p, dir, s.sigma);
         around1 = fireAround(Sampler4, PallSlot1, PallFire1, p, dir, s.sigma);
     }
@@ -1034,7 +955,7 @@ vec4 pallSource(vec3 p, float cone, vec4 inflow, out vec3 dustLight) {
         float muC = clamp(s.capUp / capI, 0.12, 1.0);
         beams += s.cap * (0.25 * hg(g, clamp(s.capView / capI, -1.0, 1.0)) * exp(-max(s.tau / muC + s.shadeCap, 0.0)));
     }
-    // Bottom light — fires beneath haze, storm glow — upward diffuse flux: point scatters toward eye by Eddington
+    // Bottom light — the zone's fires, storm glow — upward diffuse flux: point scatters toward eye by Eddington
     // ω'·(1/2 + 3/4·g'·μ) (brighter downward toward fire), beneath-point billow shadow as e^(−kτ) of diffuse light;
     // regional glow from side with its own phase (fireAround), half as from a bright half-space
     vec3 kd = vec3(pallK(w.r, g), pallK(w.g, g), pallK(w.b, g));
@@ -1048,10 +969,9 @@ vec4 pallSource(vec3 p, float cone, vec4 inflow, out vec3 dustLight) {
     }
     if (around0.x > 0.0) around += pallFlame(PallBase, 0.5 * around0.x * PallFire0[3].rgb, PallFire0[3].rgb) * exp(-kd * around0.y);
     if (around1.x > 0.0) around += pallFlame(PallBase, 0.5 * around1.x * PallFire1[3].rgb, PallFire1[3].rgb) * exp(-kd * around1.y);
-    // point fire sums all fires, capped at flame: fires under dust through slab, bottom glow, fires under haze
-    // (s.fire is their light × matter, divide by matter for light), regional glow
+    // point fire sums all fires, capped at flame: fires under dust through slab, bottom glow, regional glow
     vec3 below = burnt(s, g * mv);
-    vec3 fire = min(below + under * (glow + s.fire / max(s.albedo, vec3(1e-7))) + around, gFlame);
+    vec3 fire = min(below + under * glow + around, gFlame);
     vec3 lamps = pallLampsAt(p);
     dustLight = w * (field + beams + fire + lamps);
     vec3 emit = s.albedo * (field + beams + fire + lamps);
@@ -1556,7 +1476,7 @@ vec2 mushSetup(vec3 dir, float scene) {
     gFoot1 = -1;
     gFootSpan0 = gFootSpan1 = vec2(1.0, 0.0);
     gMushes = 0;
-    for (int k = 0; k < PALL_BODIES; k++) {
+    for (int k = 0; k < MUSHROOMS; k++) {
         if (!mushOn(Sampler7, k)) break;
         Mush body = mushLoad(Sampler7, k);
         vec2 sp = mushSpan(body, dir);
@@ -1583,10 +1503,6 @@ vec2 mushSetup(vec3 dir, float scene) {
         m0 = min(m0, sp.x);
         m1 = max(m1, sp.y);
     }
-#ifdef PALL_SINGLE
-    // This draw has precisely one active row, even on rays that miss its bounds.
-    gMushes = 1;
-#endif
     return vec2(m0, m1);
 }
 
@@ -1624,7 +1540,7 @@ void whirlSetup(vec3 dir, float scene, float at) {
         slot(PallSlot1, Sampler6, PallGround1, PallGlow1, PallHot1, mid, sunDir, dir, 1e9, vec4(0.0), m);
         vec3 sun = pallSunAt(mid);
         vec3 lit = scattered(m, PALL_SOOT_G * gMv, sun) + sun * (gSootSun * exp(-m.tau / gMuS));
-        float g0 = storm(Sampler3, PallSlot0, PallFire0, mid, 0.0, 1.0).y, g1 = storm(Sampler4, PallSlot1, PallFire1, mid, 0.0, 1.0).y;
+        float g0 = storm(Sampler3, PallSlot0, PallFire0, mid, 0.0).y, g1 = storm(Sampler4, PallSlot1, PallFire1, mid, 0.0).y;
         vec3 strongest = g0 >= g1 ? PallFire0[3].rgb : PallFire1[3].rgb;
         vec3 glow = pallFlame(PallBase, g0 * PallFire0[3].rgb + g1 * PallFire1[3].rgb, strongest);
         gWhirlLit[i] = vec4(lit, 0.0);
@@ -1650,7 +1566,7 @@ vec4 whirlCell(vec3 q, float t, vec3 flame) {
 
 #if !defined(PALL_FROXEL) && !defined(PALL_FROXEL_SUM)
 #ifndef PALL_MUSH_TAUS
-#if !defined(PALL_FOOT_CACHE) && !defined(PALL_HERO_LIGHT) && !defined(PALL_HERO_ONLY) && !defined(PALL_HERO_GRID)
+#if !defined(PALL_FOOT_CACHE)
 void main() {
     // ray-frame pixel of this target pixel: one per n × n block, the block's pixel taken this frame
     vec2 low = floor(gl_FragCoord.xy) * PallInterleave.x + PallInterleave.yz + 0.5;
@@ -1665,23 +1581,9 @@ void main() {
     gPixel = length(normalize(nextPoint.xyz / nextPoint.w) - dir);
     float axis = max(dot(dir, PallForward), 1e-3);
     float scene = pallScene(depth);
-    // where the dust in front has let DUST_SEEN_T through (along the ray)
-    float seenT = 1e9;
-#ifdef PALL_DUST_SEEN
-    if (PallDustSeen > 0.5) {
-        float seen = texelFetch(Sampler0, clamp(full, ivec2(0), size - 1), 0).g;
-        if (seen < 1e8) seenT = seen / axis;
-    }
-#endif
     vec2 span = pallBox(dir, PallMin, PallMax);
     float jitter = fract(texelFetch(Sampler2, ivec2(mod(low, 64.0)), 0).r + PallFrame.x * 0.618034);
     gJitter = jitter;
-    vec3 eyeMedium = vec3(PallFrame.w, PallEyeTau);
-    float clip = dir.y >= 0.0 ? pallClip(eyeMedium.x, eyeMedium.y, dir.y) : pallClip(eyeMedium.x, eyeMedium.z, -dir.y);
-    // and no closer than half a billow tile: clipping uses mean depth, but eye may lie in a gap (noise cell quarter tile).
-    // In dense dust (meters of visibility), a ray clipped inside a gap never reached its walls, leaving sky visible through
-    // tens of optical depths
-    clip = max(clip, 0.5 * max(max(PallSlot0[3].y, 0.0) * step(0.5, PallSlot0[1].w), max(PallSlot1[3].y, 0.0) * step(0.5, PallSlot1[1].w)));
     if (scene < 1e8) {
         scene /= axis;
     } else {
@@ -1692,7 +1594,7 @@ void main() {
         scene = min(pallFloor(Sampler5, PallSlot0, PallGround0, dir, PallFloorFrom, 1e6, FLOOR_STEPS, jitter),
                 pallFloor(Sampler6, PallSlot1, PallGround1, dir, PallFloorFrom, 1e6, FLOOR_STEPS, jitter));
     }
-    float t0 = span.x, t1 = min(min(span.y, scene), t0 + clip);
+    float t0 = span.x, t1 = min(span.y, scene);
     // the pall nearer than the near volume's far boundary is that volume's (fx_pall_froxel, composited in front of this frame in
     // fx_pall_composite): its rays begin there. Mushrooms, smoke and whirls likewise; the Wilson cloud keeps the whole ray
     float nearT = 0.0;
@@ -1715,7 +1617,6 @@ void main() {
     gFootSpan0 = gFootSpan1 = vec2(1.0, 0.0);
     gWhirlLight = mat4(0.0);
     gWhirlIn = vec4(1e9);
-#ifndef PALL_SINGLE
     whirlSetup(dir, scene, -1.0);
     for (int i = 0; i < 4; i++) {
         // whirls nearer than the near volume's far boundary are that volume's (fx_pall_froxel); this ray takes the rest
@@ -1725,11 +1626,6 @@ void main() {
         gWhirlLight[i] = whirl(i, dir, a, gWhirlSpan[i].y, jitter, gWhirlLit[i].rgb, gWhirlFire[i].rgb, whirlFlame);
         gWhirlIn[i] = a;
     }
-#endif
-#ifdef PALL_HERO
-    // hero volumes from the eye (never the near volume's: froxel cells do not resolve them), before the world behind the pixel
-    heroSetup(dir, scene, jitter, ndc);
-#endif
     // Wilson cloud: up to two shell crossings per slot, likewise when step reaches crossing (before world behind pixel)
     vec4 w0 = pallWilson(PallSlot0, PallWilson0, dir, scene), w1 = pallWilson(PallSlot1, PallWilson1, dir, scene);
     gWilsonLight = mat4(wilsonLight(PallSlot0, PallGlow0, PallHot0, PallWilson0, dir, sunDir, w0.x, w0.y),
@@ -1794,12 +1690,6 @@ void main() {
         // mushroom behind a ray nearly opaque to itself is invisible even in haze (light weighted by transmit)
         bool mushLeft = mk < mSteps && tm < m1 && transmit >= 0.005;
         if (!pallLeft && !mushLeft) break;
-        // behind the dust's DUST_SEEN_T depth what the ray would still gather reaches the eye under RAY_EXIT: the dust in front
-        // (drawn by the composite) hides it; the rest of the pixel stays the ray's transmittance, seen through that dust. The
-        // nearest sample still to come decides (a long pall step across the depth left matter in front of it untaken:
-        // tools/pall_dust_seen_probe.py)
-        float ahead = min(pallLeft ? ta : 1e9, mushLeft ? tm : 1e9);
-        if (ahead > seenT && transmit * DUST_SEEN_T < RAY_EXIT) break;
         if (pallLeft && (!mushLeft || ta <= tm)) {
             // step end: ordinary boundary or storm interval entry; inside, nearest of its grid boundary (or exit) and ordinary
             // boundary: near eye ordinary steps are denser
@@ -1883,178 +1773,8 @@ void main() {
     // float32 fraction sum may exceed 1 by an ulp — pallValid would reject the pixel
     vec4 res = vec4(shown, min(transmit, 1.0));
     fragColor = pallValid(res) ? res : vec4(0.0, 0.0, 0.0, -1.0);
-#ifdef PALL_HERO
-    heroColor = vec4(min(gHeroLight, vec3(6.0e4)), clamp(gHeroTr, 0.0, 1.0));
-#endif
 }
 
-#elif defined(PALL_HERO_ONLY)
-// The conventional volumes alone (fx_pall_hero, PallPass.Frame.heroesOnly): the general ray's result where it has no pall, mushroom,
-// fire, whirl, Wilson cloud or dust wave, which ends with its volumes merged after its empty loop (passesBefore at 1e8)
-void main() {
-    vec2 low = floor(gl_FragCoord.xy) * PallInterleave.x + PallInterleave.yz + 0.5;
-    ivec2 full = ivec2((floor(low) + 0.5) * PallFrame.z);
-    ivec2 size = textureSize(Sampler0, 0);
-    float depth = texelFetch(Sampler0, clamp(full, ivec2(0), size - 1), 0).r;
-    vec2 ndc = (vec2(full) + 0.5) / vec2(size) * 2.0 - 1.0;
-    vec4 farPoint = InvViewProj * vec4(ndc, 1.0, 1.0);
-    vec3 dir = normalize(farPoint.xyz / farPoint.w);
-    vec4 nextPoint = InvViewProj * vec4(ndc + vec2(0.0, 2.0 * PallFrame.z / float(size.y)), 1.0, 1.0);
-    gPixel = length(normalize(nextPoint.xyz / nextPoint.w) - dir);
-    float axis = max(dot(dir, PallForward), 1e-3);
-    // no world behind the pixel: with no detonation slot the general ray finds no pall terrain either (pallFloor: 1e9)
-    float scene = pallScene(depth);
-    if (scene < 1e8) scene /= axis;
-    float jitter = fract(texelFetch(Sampler2, ivec2(mod(low, 64.0)), 0).r + PallFrame.x * 0.618034);
-    gJitter = jitter;
-    pallLighting(dir);
-    heroCarve(dir, scene, axis, ndc);
-    // the volumes and, between and behind them, the screen grid (heroSetup's last pass: to the world)
-    heroSetup(dir, scene, jitter, ndc);
-    vec4 res = vec4(pallShown(gHeroLight, max(1.0 - gHeroTr - gHeroHaze, 0.0)) + gHeroHaze * pallAirLight(dir), min(gHeroTr, 1.0));
-    fragColor = pallValid(res) ? res : vec4(0.0, 0.0, 0.0, -1.0);
-    heroColor = vec4(min(gHeroLight, vec3(6.0e4)), clamp(gHeroTr, 0.0, 1.0));
-}
-
-#elif defined(PALL_HERO_GRID)
-// each cell's history length, the points its value holds (R8, n / 255; PallPass.VOLUME_AGES; the previous lengths are Sampler4,
-// which the grid reads for no fire map). A converged cell is a mean of many frames' points, each taken from the reprojected
-// history bilinearly at a jittered place: its value is spread over about three cells (variance 1/12 + 1/6 cell² a frame,
-// summed over the 0.9 history: ~2.3 cell², sigma ~1.5 cells). A cell with no history (in view after a turn) taking one point
-// of its own cell is a sharp cell with billow grain beside its blurred neighbours: a grid until the history blurs it. A young
-// cell takes more points (GRID_POINTS_NEW, GRID_POINTS_YOUNG) spread over GRID_SPREAD cells, narrowing to its own cell by
-// GRID_YOUNG points, and blends them as a running mean, points / (n + points), never below the converged share
-// PallFroxelFrame.z: from GRID_YOUNG points on a cell is exactly as a converged one. The numbers are tools/hero_grid_gl.py's:
-// a flick back within 1.5 x the still grid's grain from the third frame on every slice (1.38 x; one point unspread: 1.55 x)
-// and on the floor rungs' one slice in four (1.38 x; one point spread: 1.53 x, spread 2: 1.59 x)
-out vec4 fragAge;
-#define GRID_HISTORY_CAP 32.0
-#define GRID_YOUNG 8.0
-#define GRID_POINTS_NEW 4
-#define GRID_POINTS_YOUNG 2
-#define GRID_SPREAD 3.0
-// The screen grid's medium (fx_hero_froxel, PallPass: the near volume's atlases in frames of the conventional volumes alone): each
-// cell's volumes (hero.glsl heroGridCell) at a point jittered across the cell by blue noise and frame, blended into the previous
-// medium reprojected in world space, as the pall's near volume (PALL_FROXEL below, Wronski 2014, Frostbite): an average of many
-// points of the cell without noise. Its slicing reaches the grid's far boundary (PallFroxel.z, HeroTiles.gridFar), the previous
-// volume's its own (HeroGridPrev.x): a boundary moved by a far strike keeps the history. Sampler0 the previous medium, Sampler2 blue
-// noise, Sampler4 the previous history lengths, Sampler7 the volume table and the grid's lists
-void main() {
-    ivec2 at = ivec2(gl_FragCoord.xy);
-    int width = int(PallFroxel.x + 0.5);
-    ivec2 tile = (ivec2(PallFroxelFrame.xy + 0.5) + width - 1) / width;
-    ivec2 cell = at % tile;
-    int k = (at.y / tile.y) * PALL_FROXEL_COLUMNS + at.x / tile.x;
-    float b = texelFetch(Sampler2, (cell + ivec2(17, 29) * k) % 64, 0).r;
-    vec3 j = fract(b + PallFrame.x * vec3(0.8191725, 0.6710436, 0.5497005));
-    vec2 pixel = (vec2(cell) + j.xy) * PallFroxel.x;
-    vec2 ndc = pixel / PallFroxelFrame.xy * 2.0 - 1.0;
-    vec4 farPoint = InvViewProj * vec4(ndc, 1.0, 1.0);
-    vec3 dir = normalize(farPoint.xyz / farPoint.w);
-    float axis = max(dot(dir, PallForward), 1e-3);
-    float z0 = froxelBoundary(PallFroxel, float(k)), z1 = froxelBoundary(PallFroxel, float(k + 1));
-    float t0 = z0 / axis, t1 = z1 / axis;
-    vec3 p = dir * mix(t0, t1, j.z);
-    vec4 before = vec4(-1.0);
-    float rays = 0.0;
-    if (PallFroxelFrame.w > 0.5) {
-        vec4 clip = PrevViewProj * vec4(p + PallReproject.xyz, 1.0);
-        if (clip.w > 1e-3) {
-            // the previous volume in its own cells and slicing (PallReproject.w: its cell width; HeroGridPrev.x: its far boundary)
-            ivec2 tileBefore = textureSize(Sampler0, 0) / ivec2(PALL_FROXEL_COLUMNS, PALL_FROXEL_SLICES / PALL_FROXEL_COLUMNS);
-            vec2 was = (clip.xy / clip.w * 0.5 + 0.5) * PallFroxelFrame.xy / PallReproject.w - 0.5;
-            vec4 F0 = vec4(PallReproject.w, PallFroxel.y, HeroGridPrev.x, 0.0);
-            float first = froxelBoundary(F0, 1.0);
-            float s = clip.w < first ? 0.0 : log(clip.w / F0.y) / froxelGrowth(F0) - 0.5;
-            if (all(greaterThanEqual(was, vec2(-0.5))) && all(lessThanEqual(was, vec2(tileBefore) - 0.5)) && s <= float(PALL_FROXEL_SLICES) - 0.5) {
-                vec4 b0 = froxelLerp(Sampler0, was, s);
-                if (pallValid(vec4(b0.rgb, 0.0)) && b0.w >= 0.0 && b0.w < 6.0e4) {
-                    before = b0;
-                    // the history length where it came from (HeroGridPrev.z 1: the previous atlas has one, a volume of this grid)
-                    rays = HeroGridPrev.z > 0.5 ? 255.0 * froxelLerp(Sampler4, was, s).r : GRID_HISTORY_CAP;
-                }
-            }
-        }
-    }
-    rays = before.w >= 0.0 ? clamp(floor(rays + 0.5), 1.0, GRID_HISTORY_CAP) : 0.0;
-    fragAge = vec4(rays / 255.0);
-    bool young = rays < GRID_YOUNG;
-    // interleaved slices on the coarse rungs (PallFroxel.w), as the pall's near volume
-    int every = int(PallFroxel.w + 0.5);
-    if (every > 1 && before.w >= 0.0 && (k + int(PallFrame.x)) % every != 0) {
-        fragColor = before;
-        return;
-    }
-    // a cell the grid's own matter hid last frame (its previous sums, Sampler3, seen to this cell's front under GRID_HIDDEN) keeps
-    // its value: a ray stops where it is opaque, and so does the grid (a raid seen from inside its smoke hides most cells)
-    if (before.w >= 0.0 && HeroGridPrev.y > 0.5) {
-        vec4 clip = PrevViewProj * vec4(dir * t0 + PallReproject.xyz, 1.0);
-        if (clip.w > 1e-3) {
-            vec2 was = (clip.xy / clip.w * 0.5 + 0.5) * PallFroxelFrame.xy;
-            vec4 F0 = vec4(PallReproject.w, PallFroxel.y, HeroGridPrev.x, 0.0);
-            if (all(greaterThanEqual(was, vec2(0.0))) && all(lessThan(was, PallFroxelFrame.xy))
-                    && froxelNear(Sampler3, F0, was, clip.w).a < GRID_HIDDEN) {
-                fragColor = before;
-                return;
-            }
-        }
-    }
-    // this frame's points: one for a converged cell, more for a young one, spread over the cell (a stratified shift of the
-    // frame's jittered point); divided by the interleave, at least GRID_POINTS_YOUNG without history: on every slice a new cell
-    // takes 4 and a young one 2 for about three frames; on the floor rungs a new cell takes 2 (twice one point a cell, for the
-    // turn's first frame) and a young one keeps the interleave with one, as a converged one
-    int points = 1;
-    if (before.w < 0.0) points = max(GRID_POINTS_NEW / every, GRID_POINTS_YOUNG);
-    else if (young) points = max(GRID_POINTS_YOUNG / every, 1);
-    float spread = mix(GRID_SPREAD, 1.0, clamp(rays / GRID_YOUNG, 0.0, 1.0));
-    vec4 cur = vec4(0.0);
-    for (int i = 0; i < GRID_POINTS_NEW; i++) {
-        if (i >= points) break;
-        vec3 ji = fract(j + float(i) / float(points) * vec3(1.0, 0.6180340, 0.3819660));
-        vec2 pixelI = clamp((vec2(cell) + 0.5 + (ji.xy - 0.5) * spread) * PallFroxel.x, vec2(0.5), PallFroxelFrame.xy - 0.5);
-        vec2 ndcI = pixelI / PallFroxelFrame.xy * 2.0 - 1.0;
-        vec4 farI = InvViewProj * vec4(ndcI, 1.0, 1.0);
-        vec3 dirI = normalize(farI.xyz / farI.w);
-        float axisI = max(dot(dirI, PallForward), 1e-3);
-        pallLighting(dirI);
-        // the cell's width at distance 1: billows finer than the cell average out (heroStep's cone)
-        vec4 farNext = InvViewProj * vec4(((pixelI + vec2(0.0, PallFroxel.x)) / PallFroxelFrame.xy) * 2.0 - 1.0, 1.0, 1.0);
-        gPixel = length(normalize(farNext.xyz / farNext.w) - dirI);
-        gJitter = ji.z;
-        vec4 one = heroGridCell(dirI, z0 / axisI, z1 / axisI, ji.z, ndcI, k);
-        if (all(equal(one.rgb, one.rgb))) one.rgb = min(one.rgb, vec3(5.0e4));
-        if (!pallValid(vec4(one.rgb, 0.0)) || !(one.w >= 0.0 && one.w < 6.0e4)) one = vec4(0.0);
-        cur += one;
-    }
-    cur /= float(points);
-    if (before.w < 0.0) {
-        fragColor = cur;
-        fragAge = vec4(float(points) / 255.0);
-        return;
-    }
-    float share = max(PallFroxelFrame.z, float(points) / (rays + float(points)));
-    fragColor = mix(before, cur, share);
-    fragAge = vec4(min(rays + float(points), GRID_HISTORY_CAP) / 255.0);
-}
-
-#elif defined(PALL_HERO_LIGHT)
-// The volumes' light cache (hero.glsl heroLit): rows are (cloud row, group, z node), columns (cloud, height layer, x node); each
-// texel one node's envelope depths of its group, once a frame for every ray sample to read
-void main() {
-    ivec2 at = ivec2(gl_FragCoord.xy);
-    int k = (at.y / (HERO_LIGHT_GROUPS * HERO_LIGHT_N)) * HERO_PER_ROW + at.x / (HERO_LIGHT_N * HERO_LIGHT_N);
-    int g = (at.y / HERO_LIGHT_N) % HERO_LIGHT_GROUPS;
-    if (k >= int(PallHeroes + 0.5)) {
-        fragColor = vec4(0.0);
-        return;
-    }
-    heroLoad(k);
-    vec3 c = vec3(float(at.x % HERO_LIGHT_N), float((at.x / HERO_LIGHT_N) % HERO_LIGHT_N), float(at.y % HERO_LIGHT_N));
-    vec3 p = heroLightPoint(c);
-    pallLighting(p / max(length(p), 1e-3));
-    // half-float target: depths beyond 6·10⁴ pass no light anyway
-    fragColor = min(heroLightDepths(p, g), vec4(6.0e4));
-}
 #else
 // One table per frame, not one lighting calculation per ray step. The integration reads it only in carried dust.
 void main() {

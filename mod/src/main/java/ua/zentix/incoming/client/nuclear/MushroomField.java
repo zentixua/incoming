@@ -46,25 +46,7 @@ public final class MushroomField {
      * sampler being the dust's ray-frame read: {@code pall.glsl} PALL_LIGHTMAP_ROW).
      */
     public static final int WIDTH = BB_NODES, BB_ROW = MUSHROOMS, LIGHTMAP_ROW = MUSHROOMS + 1;
-    /**
-     * Hero volumes of blast clouds ({@code hero.glsl} HERO_ROW): {@link #HERO_ROWS} rows of 16 clouds, then the screen tile
-     * lists ({@code fx/layer/HeroTiles}, {@link #HERO_LIST_ROWS} rows).
-     */
-    public static final int HERO_ROW = MUSHROOMS + 2, HERO_ROWS = 32, HERO_LIST_ROWS = 96;
-    /**
-     * The screen grid's cluster lists ({@code fx/layer/HeroTiles}, {@code hero_list.glsl} GRID_ROW): {@link #GRID_ROWS} rows after
-     * the tile lists.
-     */
-    public static final int GRID_ROW = HERO_ROW + HERO_ROWS + HERO_LIST_ROWS, GRID_ROWS = 288;
-    /**
-     * The ground under each cloud's low dust ({@code fx/smoke/LowGround}, {@code hero_list.glsl} GROUND_ROW): a cloud a row after
-     * the grid's lists, one block per volume slot ({@code FarBlasts.HERO_CAP}: only clouds' volumes have one, plumes and matter rows
-     * none).
-     */
-    public static final int GROUND_ROW = GRID_ROW + GRID_ROWS,
-            GROUND_ROWS = (ua.zentix.incoming.client.far.FarBlasts.HERO_CAP + ua.zentix.incoming.client.fx.smoke.LowGround.PER_ROW - 1)
-                    / ua.zentix.incoming.client.fx.smoke.LowGround.PER_ROW;
-    public static final int ROWS = GROUND_ROW + GROUND_ROWS;
+    public static final int ROWS = MUSHROOMS + 2;
     /**
      * Billow edge-displacement amplitude — cap, stem, skirt ({@code MUSH_*_LOBES}), in each part's billow units: cap — smaller
      * semiaxis of the ring cross-section; stem — radius at that height; skirt — smaller semiaxis of its cross-section. Cap billows are
@@ -136,9 +118,9 @@ public final class MushroomField {
     private static final double SHADOW_ONLY = 1e6;
     /**
      * Slot retention: a mushroom drawn last frame counts this much more of the screen (no flip-flop between two of equal
-     * size, as the blast-cloud volume slots, {@code FarBlasts.HERO_KEEP}).
+     * size).
      */
-    static final double KEEP = ua.zentix.incoming.client.far.FarBlasts.HERO_KEEP;
+    static final double KEEP = 1.2;
     /** Stem pieces of the body bound ({@link #body}): each a prism around the drift-tilted axis over its height. */
     static final int STEM_PIECES = 4;
     /**
@@ -278,6 +260,21 @@ public final class MushroomField {
                     .append(SIZE[k] < 0 ? "shadow" : String.format(java.util.Locale.ROOT, "%.4f", SIZE[k]));
         }
         return out.append(']').toString();
+    }
+
+    /**
+     * Where this frame's mushrooms stand, for what is laid among them by depth: 8 floats each into {@code out}: the axis' x and z from the
+     * eye, radii of the cap and of what is below it, the cap's bottom from the eye, blocks; the first 0-radius one ends them.
+     */
+    public static void places(Vec3 eye, float partial, float[] out) {
+        java.util.Arrays.fill(out, 0); int at = 0;
+        for (ClientNuclear.Active a : ROW) {
+            MushroomModel.Shape s = a == null ? null : shape(a, partial);
+            if (s == null || at == out.length) continue;
+            centre(a, s, CENTRE);
+            out[at] = (float) (CENTRE[0] - eye.x); out[at + 1] = (float) (CENTRE[2] - eye.z); out[at + 2] = (float) a.d.blocks(s.capR());
+            out[at + 3] = (float) a.d.blocks(Math.max(s.stemR(), 1)); out[at + 4] = (float) (a.d.groundY() + a.d.blocks(s.capBottom()) - eye.y); at += 8;
+        }
     }
 
     private static boolean held(ClientNuclear.Active[] held, ClientNuclear.Active a) {
@@ -1101,13 +1098,13 @@ public final class MushroomField {
     /**
      * Ground reflectance beneath mushroom per channel (rgb into {@code out}, linear, in diffuse light): what stem, skirt and cap
      * underside see below is not bare ground ({@code PALL_LAND}, {@code PALL_SEA} over water), but the top of the wave dust layer
-     * lying on it ({@link PallField#drawnTau}: dust and spray optical depth as the dust wave draws it, no haze, at {@link #GROUND_AT} stem radii from ground zero; (est.) location
+     * lying on it ({@link PallField#dustTau}: dust and spray optical depth, no haze, at {@link #GROUND_AT} stem radii from ground zero; (est.) location
      * is estimated: stem bottom mostly sees nearby ground). Layer above ground uses two streams: ground at τ = 0 toward dust R∞
      * (thick-layer color is dust color itself, {@link NukePall#DUST}; spray over water), as e^(−2kτ) ({@link #slabOver}).
      */
     static void groundUnder(ClientNuclear.Active a, double stemR, float partial, double[] out) {
         double under = a.water.under(), land = PallLight.LAND + (PallLight.SEA - PallLight.LAND) * under, ticks = a.ticks(partial);
-        double tau = a.pall.visible(ticks) ? a.pall.drawnTau(GROUND_AT * stemR, 0, ticks, NukePall.water(a)) : 0;
+        double tau = a.pall.visible(ticks) ? a.pall.dustTau(GROUND_AT * stemR, 0, ticks, NukePall.water(a)) : 0;
         int top = mix(DUST, CloudPuffs.SPRAY, under);
         double g = PallLight.truncated(G);
         for (int i = 0; i < 3; i++) out[i] = slabOver(PallLight.linear(channel(top, i)), g, tau, land);

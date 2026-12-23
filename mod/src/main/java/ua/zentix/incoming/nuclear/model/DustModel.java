@@ -49,6 +49,24 @@ public final class DustModel {
     static final double EXTINCTION_Q = 2, GRAIN_DENSITY = 2650;
     /** Bin mass extinction, m²/kg: k = 3Q / (2ρD). */
     static final double[] K = new double[SIZE_UM.length];
+    /** Bin i's mass share of the mixture, its extinction, m²/kg, and its settling speed, m/s (bins fine to coarse). */
+    public static double share(int i) {
+        return SHARE[i];
+    }
+
+    public static double extinction(int i) {
+        return K[i];
+    }
+
+    public static double settling(int i) {
+        return SETTLE[i];
+    }
+
+    /** Number of size bins. */
+    public static int bins() {
+        return SHARE.length;
+    }
+
     /** Mixture extinction, m²/kg: Σ k·share (≈ 108; MET distribution in the review — 130). */
     public static final double K_MIX;
 
@@ -80,18 +98,6 @@ public final class DustModel {
         return sum;
     }
 
-    /**
-     * Extinction share of the mixture still airborne at the same ∫dt/h: Σ k·share·e^(−v·∫dt/h) / {@link #K_MIX}.
-     * Coarse bins settle first but contribute little extinction (k ∝ 1/D): after a minute, a meters-tall layer retains half
-     * the mass but nearly all extinction. Dust mass supplied by a billow to an image with {@link #K_MIX} extinction uses
-     * this share, not the mass share.
-     */
-    public static double extinctionAloft(double settled) {
-        double sum = 0;
-        for (int i = 0; i < SHARE.length; i++) sum += K[i] * SHARE[i] * Math.exp(-SETTLE[i] * Math.max(settled, 0));
-        return sum / K_MIX;
-    }
-
     /** Schlichting plate roughness K_s, m (Gaj &amp; Small, eq. 7). */
     static final double ROUGHNESS = 0.05;
     /** Soil enters suspension at u* this many entrainment thresholds (Owen 1964, via Gaj &amp; Small §3.2). */
@@ -108,7 +114,7 @@ public final class DustModel {
      * Layer above heated ground: entrainment A, flash energy fraction heating air f_h (review: 0.1–0.3), temperature increase
      * with height in stable morning air γ, K/m (3.5–9.8 K/km), air ρ·c_p, J/(m³·K).
      */
-    static final double ENTRAIN = 0.2, HEAT_SHARE = 0.2, LAPSE = 0.005, RHO_CP = 1206;
+    public static final double ENTRAIN = 0.2, HEAT_SHARE = 0.2, LAPSE = 0.005, RHO_CP = 1206;
     /**
      * Seconds for the layer to reach h_b (estimate: convective speed w* — 1.5 m/s at 1.4 km and ~4 m/s near the epicenter
      * for 15 kt; review §5 — 100–250 m per minute).
@@ -546,6 +552,16 @@ public final class DustModel {
         /** Share of bin i still airborne at {@code age} (without fine removal): settling. */
         double airborne(int i, double age) {
             return Math.exp(-SETTLE[i] * settled(age));
+        }
+
+        /** Share of the lofted extinction of bins {@code from} (with) to {@code to} (without) still in the air at {@code age}. */
+        public double remains(int from, int to, double age) {
+            double all = 0, now = 0;
+            for (int i = from; i < to; i++) {
+                all += K[i] * SHARE[i];
+                now += K[i] * SHARE[i] * airborne(i, age);
+            }
+            return now / all * left(age);
         }
     }
 }

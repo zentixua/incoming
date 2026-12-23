@@ -25,9 +25,20 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
 // Checks only for runs from Gradle (GameTest, client scenario): they do not get into the mod's jar
 sourceSets {
+    // the matter engine: Minecraft and NeoForge only, never ours on its class path (.claude/rules/matter.md, Boundary); in the mod's jar
+    matter {}
+    main {
+        compileClasspath += sourceSets.matter.output
+        runtimeClasspath += sourceSets.matter.output
+    }
+    // the engine's lab and examples, without ours as well
+    matterLab {
+        compileClasspath += sourceSets.matter.output
+        runtimeClasspath += sourceSets.matter.output
+    }
     devtest {
-        compileClasspath += sourceSets.main.output
-        runtimeClasspath += sourceSets.main.output
+        compileClasspath += sourceSets.main.output + sourceSets.matter.output + sourceSets.matterLab.output
+        runtimeClasspath += sourceSets.main.output + sourceSets.matter.output + sourceSets.matterLab.output
     }
     // hot-swap agent of the effects sandbox (tools/sandbox.sh): its own jar for -javaagent, without Minecraft, not part
     // of the mod
@@ -35,8 +46,8 @@ sourceSets {
     // unit tests of the pure parts of the checks (parsing the commands scenario — CommandPlanTest, sandbox commands,
     // agent)
     test {
-        compileClasspath += sourceSets.devtest.output + sourceSets.sandboxAgent.output
-        runtimeClasspath += sourceSets.devtest.output + sourceSets.sandboxAgent.output
+        compileClasspath += sourceSets.matter.output + sourceSets.matterLab.output + sourceSets.devtest.output + sourceSets.sandboxAgent.output
+        runtimeClasspath += sourceSets.matter.output + sourceSets.matterLab.output + sourceSets.devtest.output + sourceSets.sandboxAgent.output
     }
 }
 configurations {
@@ -203,7 +214,7 @@ neoForge {
             systemProperty 'incoming.frame', size.join('x')
             environment 'ALSOFT_CONF', project.file(sandbox ? "${scenarioDir}/alsoft.conf" : 'run/scenario/alsoft.conf').absolutePath
             if (sandbox) {
-                def classes = [sourceSets.main, sourceSets.devtest].collect { it.java.destinationDirectory.get().asFile.absolutePath }
+                def classes = [sourceSets.main, sourceSets.matter, sourceSets.matterLab, sourceSets.devtest].collect { it.java.destinationDirectory.get().asFile.absolutePath }
                 jvmArgument "-javaagent:${project.file('build/sandbox/sandbox-agent.jar').absolutePath}=" +
                         ([project.file("${scenarioDir}/fx/hotswap").absolutePath] + classes).join(';')
                 // JetBrains Runtime (INCOMING_SANDBOX_JAVA; the flag is known to it — tools/sandbox.sh checks it): hot
@@ -216,9 +227,10 @@ neoForge {
             // effects-layer GPU time per pass and part (drain frames, LayerTimes): INCOMING_FX_DRAIN=1 tools/sandbox.sh
             // start
             if (System.getenv('INCOMING_FX_DRAIN')) systemProperty 'incoming.fx.drain', 'true'
-            // the dust wave counts as not ready for this many frames after it first has visible dust (A3: the WARN, and no other dust)
-            if (System.getenv('INCOMING_DUSTWAVE_NOT_READY')) systemProperty 'incoming.dustwave.notReadyFrames', System.getenv('INCOMING_DUSTWAVE_NOT_READY')
             // smoke-salvo with client-side blasts at fixed places and ticks: frames comparable run to run (ClientScenario.fixedSalvo)
+            if (System.getenv('INCOMING_MATTER') == 'exact') systemProperty 'incoming.matter.exact', 'true'
+            if (System.getenv('INCOMING_MATTER_BRICKS')) systemProperty 'incoming.matter.bricks', System.getenv('INCOMING_MATTER_BRICKS')
+            if (System.getenv('INCOMING_MATTER_CLEAN')) systemProperty 'incoming.matter.clean', System.getenv('INCOMING_MATTER_CLEAN')
             if (System.getenv('INCOMING_SMOKE_FIXED')) systemProperty 'incoming.smoke.fixed', 'true'
             // arriving blasts' ground dust built inline on the client thread (A/B against the worker, FarBlasts)
             if (System.getenv('INCOMING_DUST_INLINE')) systemProperty 'incoming.dust.inline', 'true'
@@ -325,11 +337,21 @@ neoForge {
     mods {
         "${mod_id}" {
             sourceSet(sourceSets.main)
+            sourceSet(sourceSets.matter)
+            sourceSet(sourceSets.matterLab)
             sourceSet(sourceSets.devtest)
         }
     }
 }
+neoForge.addModdingDependenciesTo(sourceSets.matter)
+neoForge.addModdingDependenciesTo(sourceSets.matterLab)
 neoForge.addModdingDependenciesTo(sourceSets.devtest)
+// classpath for tools/matter_lab/run.sh (the matter engine on a hidden window, without the game)
+tasks.register('matterLabClasspath') {
+    def cp = sourceSets.devtest.runtimeClasspath, out = layout.buildDirectory.file('matter-lab.classpath')
+    inputs.files cp; outputs.file out
+    doLast { out.get().asFile.text = cp.asPath }
+}
 // unit tests of code that holds data in Minecraft classes (Vec3, NBT), without starting the game
 neoForge.addModdingDependenciesTo(sourceSets.test)
 
@@ -414,6 +436,9 @@ test {
     // Gradle's default 512 MB left a fork no room: MaterialRecommitLatencyTest's 1000 kt grid alone needs 256–384 MB,
     // so whichever classes shared its JVM decided an OutOfMemoryError. Four forks of 1 GB fit CI's 16 GB runner.
     maxHeapSize = '1g'
+    // files outside the source sets that fixture tests compare, and the switch that rewrites them: without these Gradle calls the task up to date
+    inputs.files('../tools/fixtures').withPropertyName('fixtures')
+    inputs.property('record', System.getenv('INCOMING_RECORD') ?: '')
 }
 
 // Mod load order for runs from Gradle. simulated, offroad and aeronautics (all of Create Aeronautics) in their own
@@ -561,6 +586,7 @@ neoForge.ideSyncTask generateModMetadata
 
 // GPL: a copy of the license — in each jar that goes to players
 tasks.named('jar', Jar) {
+    from(sourceSets.matter.output)
     from(file('../LICENSE'))
 }
 
@@ -570,7 +596,7 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 // Enforce the enabled lint categories in shipped code and development checks.
-['compileJava', 'compileDevtestJava'].each { name ->
+['compileMatterJava', 'compileJava', 'compileMatterLabJava', 'compileDevtestJava'].each { name ->
     tasks.named(name, JavaCompile) {
         options.compilerArgs += ['-Werror']
     }
@@ -592,6 +618,6 @@ tasks.register('scenarioJar', Jar) {
     archiveClassifier = 'scenario'
     destinationDirectory = layout.buildDirectory.dir('scenario-libs')
     from(zipTree(tasks.named('jar').flatMap { it.archiveFile }))
-    from(sourceSets.devtest.output)
+    from(sourceSets.devtest.output, sourceSets.matterLab.output)
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
