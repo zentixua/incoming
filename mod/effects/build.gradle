@@ -119,7 +119,7 @@ neoForge {
             // a clip of a scene of the lab (lab/Film.java): LAB_FILM=flats xvfb-run ./gradlew runPartsClient
             systemProperty 'lab.film', System.getenv('LAB_FILM') ?: ''
             // tools/parts_shots.sh: a scene of the lab played and photographed without anyone at the keyboard
-            ['scene', 'shots', 'day'].each { if (System.getenv("LAB_${it.toUpperCase()}")) systemProperty "zentix.lab.$it", System.getenv("LAB_${it.toUpperCase()}") }
+            ['scene', 'shots', 'day', 'hurry', 'pace'].each { if (System.getenv("LAB_${it.toUpperCase()}")) systemProperty "zentix.lab.$it", System.getenv("LAB_${it.toUpperCase()}") }
             // on the CPU the engine would fall behind the game's clock and skip: every step is made, however long it takes
             if (System.getenv('LIBGL_ALWAYS_SOFTWARE')) systemProperty 'incoming.matter.exact', 'true'
             if (System.getenv('INCOMING_MATTER_BRICKS')) systemProperty 'incoming.matter.bricks', System.getenv('INCOMING_MATTER_BRICKS')

@@ -27,6 +27,7 @@ dust it leaves are the matter engine's (`matter.md`, amounts in `client/matter/s
   still glows (`CloudModel.glowShare(K, sky)`: 798 → 1200 K, B(T) against the sky's light on smoke `SMOKE_SEEN`·sky from
   `FarView.skyLuminance`; exactly 0 and 1 beyond the 0.02 contrast threshold both ways, between by the log of the
   ratio). B/(B + s) never reaches 1, and the ball carries tons of dust: 0.04 % of it is a dark clump by day.
+  As it melts its own soot goes with the fire and is lit by it (`fx.fsh` `ballSoot`): black, or gone before the fire, it showed the sky as a blue film.
 - The ball's light outward is one flux (`CloudModel.emittedLight`: a grey body with the `FireballRadiation` budget ×
   `glowShare(K)`), taken alike by `FxLights`, the world (`FarBlasts.heat` →
   `HeatPass`) and the clouds' glow, independent of sky light (`ShownLightTest`). The body's contrast with day smoke is

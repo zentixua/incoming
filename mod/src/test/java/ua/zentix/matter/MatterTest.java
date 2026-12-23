@@ -62,4 +62,14 @@ class MatterTest {
         assertEquals("sight=0.0/0.0/0.0% missing=0.0% shut=0.0%", MatterSight.words(new int[6]));
         assertEquals(1, MatterDraw.every(3, false)); assertEquals(10, MatterDraw.every(60, false)); assertEquals(10, MatterDraw.every(Double.POSITIVE_INFINITY, false));
     }
+
+    /** A strike's engine shares its start over three frames. One made afresh in an unseen past steps at once, or that past would be judged again and the engine made again, each frame. */
+    @Test
+    void anEngineMadeAfreshDoesNotWait() {
+        Matter.Start s = new Matter.Start();
+        assertTrue(s.made(true)); assertFalse(s.sky()); assertTrue(s.waits()); assertTrue(s.sky()); assertFalse(s.waits()); assertFalse(s.sky()); assertFalse(s.waits());
+        s.afresh(); assertFalse(s.made(true)); assertFalse(s.waits());
+        assertTrue(s.made(true));       // the next strike's shares again
+        assertFalse(s.made(false));     // checks and films
+    }
 }

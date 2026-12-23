@@ -17,10 +17,17 @@ public final class Fire {
     /** Down, up, north, south, west, east: the order of {@code Direction}. */
     static final int[][] SIDES = {{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}};
 
-    /** Told when a block burnt through or its glass burst: it holds nothing and should go. */
+    /** Whoever carries the outcome into a world. Called in the middle of a step: write down, do not change the fire. */
     @FunctionalInterface
-    public interface Gone {
+    public interface Told {
+        /** It burnt through or its glass burst: it holds nothing. From now on its {@link Place} must answer air. */
         void gone(Cell cell);
+
+        /** {@link Cell#looks} is another now, or the cell is new. */
+        default void changed(Cell cell) {}
+
+        /** No longer a cell of this fire. */
+        default void forgotten(Cell cell) {}
     }
 
     /** Where a flame reaches and how much of its heat arrives: most above it, least below. */
@@ -48,7 +55,7 @@ public final class Fire {
     private static final double SLOW = 3;
 
     private final Place place;
-    private final Gone gone;
+    private final Told told;
     private final long seed;
     private final Long2ObjectLinkedOpenHashMap<Cell> cells = new Long2ObjectLinkedOpenHashMap<>();
     /** Those something happens to; a burnt wood costs nothing once it is cold. */
@@ -80,13 +87,13 @@ public final class Fire {
 
     /** Wind over the place, m/s. */
     public double windX, windZ;
-    /** How damp what grows here is: 0 a savanna, 1 a wet wood. */
+    /** How damp what grows is where {@link Place#damp} knows no better: 0 a savanna, 1 a wet wood. */
     public double damp = .6;
     public boolean rain;
 
-    public Fire(Place place, Gone gone, long seed) {
+    public Fire(Place place, Told told, long seed) {
         this.place = place;
-        this.gone = gone;
+        this.told = told;
         this.seed = seed;
         rooms = new Rooms(place);
     }
@@ -131,6 +138,7 @@ public final class Fire {
         c.heat = 1;
         c.ember = 1;
         wake(c);
+        tell(c);
     }
 
     /** Heat from outside; {@code much}: seconds of a touching flame. */
@@ -154,13 +162,15 @@ public final class Fire {
     /** Smoke went by. */
     void soot(int x, int y, int z, double much) {
         Cell c = cell(x, y, z);
-        if (c != null) c.soot = Math.min(1, c.soot + much);
+        if (c == null) return;
+        c.soot = Math.min(1, c.soot + much);
+        tell(c);
     }
 
     /** Another part took the block away: its fire goes along. Also for a block that is no longer there. */
     public @Nullable Cell take(int x, int y, int z) {
         Cell c = cells.remove(Place.key(x, y, z));
-        if (c != null) c.dead = true;
+        if (c != null) drop(c);
         return c;
     }
 
@@ -176,8 +186,21 @@ public final class Fire {
 
     private void set(Cell c) {
         Cell was = cells.put(Place.key(c.x, c.y, c.z), c);
-        if (was != null) was.dead = true;
+        if (was != null) drop(was);
+        if (c.alive) c.damp = place.damp(c.x, c.y, c.z, damp);
         wake(c);
+    }
+
+    private void drop(Cell c) {
+        c.dead = true;
+        told.forgotten(c);
+    }
+
+    private void tell(Cell c) {
+        int looks = c.looks();
+        if (looks == c.shown) return;
+        c.shown = looks;
+        told.changed(c);
     }
 
     // ---- the law ----
@@ -213,6 +236,11 @@ public final class Fire {
     /** Whether a step is under way. */
     public boolean busy() {
         return work != Work.NONE;
+    }
+
+    /** Whether a step would change anything; smoke of a fire that is gone still has to go. */
+    public boolean idle() {
+        return active.isEmpty() && rooms.gas.isEmpty() && glow.isEmpty();
     }
 
     /** Whether anything burnt or glowed in the last step. */
@@ -287,7 +315,7 @@ public final class Fire {
         Cell c = cells.get(key);
         if (c != null) return c;
         Stuff s = place.at(x, y, z);
-        if (s == null || s == Stuff.AIR) return null;
+        if (s == null || s == Stuff.AIR || s == Stuff.WATER) return null;
         boolean alive = s == Stuff.LEAVES || s == Stuff.GRASS;
         if (s == Stuff.LOG) {
             Boolean grows = grows(x, y, z);
@@ -295,6 +323,7 @@ public final class Fire {
             alive = grows;
         }
         c = new Cell(x, y, z, s, alive);
+        if (alive) c.damp = place.damp(x, y, z, damp);
         cells.put(key, c);
         wake(c);
         return c;
@@ -323,7 +352,7 @@ public final class Fire {
         for (int i = 0; i < b.near.length; i++) {
             Cell o = b.near[i];
             if (o.dead || o.stage == Cell.Stage.BURNS || o.stage == Cell.Stage.BURNT) continue;
-            o.in += lean[b.way[i]] * much;
+            o.in += (b.still ? REACH.get(b.way[i]).share : lean[b.way[i]]) * much;
             o.by = b.by;
             wake(o);
         }
@@ -342,6 +371,12 @@ public final class Fire {
             if (o == null) continue;
             way[near.size()] = i;
             near.add(o);
+        }
+        b.still = true;
+        for (int[] d : SIDES) {
+            Stuff s = place.at(b.x + d[0], b.y + d[1], b.z + d[2]);
+            if (s == Stuff.WATER) b.wet = 1;
+            else if (s != null && !s.shuts && !rooms.covered(b.x + d[0], b.y + d[1], b.z + d[2])) b.still = false;
         }
         b.near = near.toArray(Cell[]::new);
         b.way = way;
@@ -419,6 +454,8 @@ public final class Fire {
         if (now == null) {
             // not in memory: all of it waits, what burns too
             lives |= c.stage == Cell.Stage.BURNS;
+            // one only warm is not worth waiting for
+            if (c.shown == 0 && c.stage != Cell.Stage.BURNS) take(c.x, c.y, c.z);
             return;
         }
         if (now != c.stuff) {
@@ -432,11 +469,13 @@ public final class Fire {
             if (c.charred < .02 && c.soot < .02 && c.fuel > .98) take(c.x, c.y, c.z);
             return;
         }
-        if (rain && !rooms.covered(c.x, c.y, c.z)) c.wet = Math.min(1, c.wet + dt * .05);
+        if (rain && place.rains(c.x, c.y, c.z) && !rooms.covered(c.x, c.y, c.z)) c.wet = Math.min(1, c.wet + dt * .05);
         if (c.stuff == Stuff.GLASS) glass(c, in, gas);
         else if (c.stuff.fuel()) burn(c, in, warmth, gas);
         c.wet = Math.max(0, c.wet - dt * .004);
-        lives |= !c.dead && (c.stage == Cell.Stage.BURNS || c.ember > 0);
+        if (c.dead) return;
+        tell(c);
+        lives |= c.stage == Cell.Stage.BURNS || c.ember > 0;
     }
 
     private void burn(Cell c, double in, double warmth, double gas) {
@@ -478,7 +517,7 @@ public final class Fire {
 
     private void go(Cell c) {
         take(c.x, c.y, c.z);
-        gone.gone(c);
+        told.gone(c);
     }
 
     /** The hottest gas at its sides. */
@@ -492,7 +531,7 @@ public final class Fire {
     /** What sap leaves of the heat: dry leaves flare up, wet ones hardly catch. */
     private double dampness(Cell c) {
         if (!c.alive) return 1;
-        return c.stuff == Stuff.LOG ? 1 - .9 * damp : damp < .5 ? 3 - 4 * damp : 1.8 - 1.7 * damp;
+        return c.stuff == Stuff.LOG ? 1 - .9 * c.damp : c.damp < .5 ? 3 - 4 * c.damp : 1.8 - 1.7 * c.damp;
     }
 
     /** 0..1, the same for a place, a question and a fire. */

@@ -1,0 +1,113 @@
+package ua.zentix.fire.inside;
+
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import java.util.function.LongConsumer;
+import java.util.function.Supplier;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.ChunkEvent;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
+import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.Base;
+import ua.zentix.fire.law.Looks;
+
+/** What a client knows of burnt blocks: a number for each ({@link Looks}). Those who draw it read it from here; the server only sends. */
+public final class Seen {
+    private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS = DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, Base.ID);
+    private static final Supplier<AttachmentType<Seen>> SEEN = ATTACHMENTS.register("burnt_seen", () -> AttachmentType.builder(() -> new Seen()).build());
+
+    /** How a block looks, and which block it was when that was said: another one put in its place is not burnt. */
+    public record One(int looks, BlockState of) {}
+
+    /** By chunk, by place. Changed on the main thread only, by whole new maps: the threads that build sections read them. */
+    private volatile Long2ObjectOpenHashMap<Long2ObjectOpenHashMap<One>> chunks = new Long2ObjectOpenHashMap<>();
+    private static @Nullable LongConsumer listener;
+
+    /** Places in a chunk (x, z in four bits each, then y + 2048) and their looks, by turns. */
+    record Change(ChunkPos chunk, IntArrayList places) implements CustomPacketPayload {
+        static final Type<Change> TYPE = new Type<>(Base.id("burnt"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Change> CODEC = StreamCodec.of((b, c) -> {
+            b.writeChunkPos(c.chunk);
+            b.writeVarInt(c.places.size());
+            c.places.forEach(b::writeVarInt);
+        }, b -> {
+            ChunkPos at = b.readChunkPos();
+            int n = b.readVarInt();
+            IntArrayList l = new IntArrayList(Math.min(n, 4096));
+            for (int i = 0; i < n; i++) l.add(b.readVarInt());
+            return new Change(at, l);
+        });
+
+        static int place(int x, int y, int z) {
+            return x & 15 | (z & 15) << 4 | y + 2048 << 8;
+        }
+
+        @Override
+        public Type<Change> type() {
+            return TYPE;
+        }
+    }
+
+    public static void register(IEventBus bus) {
+        ATTACHMENTS.register(bus);
+        bus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar("1").playToClient(Change.TYPE, Change.CODEC, (c, context) -> take(context.player().level(), c)));
+        NeoForge.EVENT_BUS.addListener((ChunkEvent.Unload e) -> {
+            if (!(e.getLevel() instanceof Level level) || !level.isClientSide() || !level.hasData(SEEN)) return;
+            Seen seen = level.getData(SEEN);
+            long at = e.getChunk().getPos().toLong();
+            if (!seen.chunks.containsKey(at)) return;
+            var all = seen.chunks.clone();
+            all.remove(at);
+            seen.chunks = all;
+        });
+    }
+
+    private static void take(Level level, Change c) {
+        Seen seen = level.getData(SEEN);
+        var all = seen.chunks.clone();
+        var was = all.get(c.chunk.toLong());
+        var now = was == null ? new Long2ObjectOpenHashMap<One>() : was.clone();
+        var tell = listener;
+        for (int i = 0; i + 1 < c.places.size(); i += 2) {
+            int p = c.places.getInt(i), looks = c.places.getInt(i + 1);
+            BlockPos at = new BlockPos(c.chunk.getBlockX(p & 15), (p >> 8) - 2048, c.chunk.getBlockZ(p >> 4 & 15));
+            if (looks == 0) now.remove(at.asLong());
+            else now.put(at.asLong(), new One(looks, level.getBlockState(at)));
+            if (tell != null) tell.accept(at.asLong());
+        }
+        if (now.isEmpty()) all.remove(c.chunk.toLong());
+        else all.put(c.chunk.toLong(), now);
+        seen.chunks = all;
+    }
+
+    /** Called with every place whose looks changed; one listener, set at client setup. */
+    public static void listen(LongConsumer to) {
+        listener = to;
+    }
+
+    /** Any thread. 0: as it always was. */
+    public static int looks(Level level, BlockPos at, BlockState state) {
+        Seen seen = level.getExistingDataOrNull(SEEN);
+        if (seen == null) return 0;
+        var chunk = seen.chunks.get(ChunkPos.asLong(at));
+        One one = chunk == null ? null : chunk.get(at.asLong());
+        return one == null || !one.of.is(state.getBlock()) ? 0 : one.looks;
+    }
+
+    /** Every place in the world the client knows to be burnt or burning. */
+    public static void each(Level level, java.util.function.ObjLongConsumer<One> to) {
+        if (level.hasData(SEEN)) for (var chunk : level.getData(SEEN).chunks.values()) chunk.forEach((at, one) -> to.accept(one, at));
+    }
+}

@@ -41,7 +41,7 @@ public final class ClientGas {
 
     private static volatile Land land = new Land() {};
 
-    /** What the engine is told of the world beyond the loaded chunks; set once, before the first world. */
+    /** What the engine is told of the world beyond the loaded chunks; set once, by the one {@code Matter}. */
     public static void land(Land of) { land = of; }
 
     public static Land land() { return land; }
@@ -77,9 +77,20 @@ public final class ClientGas {
         bricks.read(eyeX, eyeY, eyeZ, budgetNanos);
     }
 
-    /** Ground (first air) of a chunk column the client does not hold, 4 × 4 heights, z·4 + x ({@link ClientBlocks}). */
-    public static int[] ground(ClientLevel of, int chunkX, int chunkZ) {
-        return new ClientBlocks(of).ground(chunkX, chunkZ);
+    /** A height not asked for yet. */
+    public static final int UNREAD = Integer.MIN_VALUE;
+
+    /** Heights of a chunk column the client does not hold, for {@link #ground}: none read yet. */
+    public static int[] unread() {
+        int[] known = new int[17];
+        java.util.Arrays.fill(known, UNREAD);
+        return known;
+    }
+
+    /** Ground (first air) at a block of such a column, one height for 4 × 4 blocks; read once and kept in {@code known} ({@link #unread}). */
+    public static int ground(ClientLevel of, int x, int z, int[] known) {
+        int i = (z & 15) >> 2 << 2 | (x & 15) >> 2;
+        return known[i] != UNREAD ? known[i] : (known[i] = ClientBlocks.ground(of, x >> 4, z >> 4, i, known));
     }
 
     /** The ground an event says it has, for places nothing else is known of. */
@@ -99,7 +110,7 @@ public final class ClientGas {
         level = null;
     }
 
-    /** A block of a client level was set; the user of the engine must tell of every one: server updates and the player's own predicted ones. */
+    /** A block of a client level was set ({@code BlockChangeMixin}): server updates and the player's own predicted ones. */
     public static void blockChanged(ClientLevel in, BlockPos pos) {
         if (bricks != null && in == level) bricks.blockChanged(pos.getX(), pos.getY(), pos.getZ());
     }

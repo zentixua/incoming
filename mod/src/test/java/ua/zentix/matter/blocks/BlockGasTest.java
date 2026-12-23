@@ -109,7 +109,7 @@ class BlockGasTest {
     @Test
     void tagFilesNameRealBlocks() throws Exception {
         for (String name : List.of("gas_passes", "gas_holds")) {
-            var values = JsonParser.parseString(Files.readString(Path.of("src/main/resources/data/incoming/tags/block/" + name + ".json")))
+            var values = JsonParser.parseString(Files.readString(Path.of("matter/src/main/resources/data/matter/tags/block/" + name + ".json")))
                     .getAsJsonObject().getAsJsonArray("values");
             assertFalse(values.isEmpty());
             for (JsonElement v : values)
