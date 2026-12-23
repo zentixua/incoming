@@ -69,7 +69,7 @@ final class LabStrikes {
         List<Release> now = new ArrayList<>();
         for (int k = 0; k < many; k++) {
             float x = places[3 * k], z = places[3 * k + 1], born = places[3 * k + 2], age = (float) (at - born);
-            if (age + dt <= late + 1e-4 || age > source.end()) continue;
+            if (age + dt <= late + 1e-4 || age > source.end() && pent[k] <= Release.NONE) continue;
             // told late: what it owes comes at once, as in the game
             float from = age <= late + 1e-4 ? 0 : Math.max(age, 0);
             List<Release> of = new ArrayList<>();

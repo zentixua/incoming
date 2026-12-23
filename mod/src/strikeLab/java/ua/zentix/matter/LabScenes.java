@@ -228,6 +228,8 @@ final class LabScenes {
                 if (n % every == 0) { System.out.printf(Locale.ROOT, "bench t=%.0f bricks=%d step %.2f ms (worst %.2f) picture %.2f ms (worst %.2f) light %.2f ms%n", e.time(), e.bricksInUse(), spent[0] / 1e6 / every, spent[1] / 1e6, spent[2] / 1e6 / every, spent[3] / 1e6, spent[4] / 1e6 / every); java.util.Arrays.fill(spent, 0); }
             }
             // the house goes to coarse cells and back, as where a player leaves and returns: a second wave asks for fine ones
+            // its wall and a part of the roof are blown out
+            if (scene.equals("door") && !again && set.containsKey("breaks") && e.time() > f(set, "breaks", 0)) { again = true; w.box(5, 0, -4, 6, 4, 5, 0); w.box(0, 4, -4, 6, 5, 5, 0); w.changed(1); lab.upload(); }
             if (scene.equals("shut") && !again && e.time() > 3.8f) { again = true; e.wave(source.wave(), 0, 0, 0, 7); }
             if (scene.equals("shut")) e.law.finest = e.time() > .4f && e.time() < 3.8f ? 3 : 0;
             if (scene.equals("shut") && n % 5 == 0) {
@@ -410,6 +412,7 @@ final class LabScenes {
             javax.imageio.ImageIO.write(i, "png", new File(out, String.format("f%03d.png", n)));
         }
         double[] is = e.held(); System.out.printf(Locale.ROOT, "soot %.0f of %.0f given; fine dust %.0f of %.0f given and %.0f raised (the reading of %.2f s)%n", is[0], e.given, is[1], e.dust, e.raised, e.read);
+        double w = Math.max(is[0] + is[1], 1e-9), y = is[10] / w, x = is[11] / w; System.out.printf(Locale.ROOT, "its middle %.2f m high, %.2f m off, spread up %.2f m; heat %.0f%n", y, x, Math.sqrt(Math.max(is[14] / w - y * y, 0)), is[3]);
         System.out.printf("%d frames; fastest %.1f m/s, a life %.2f s%n", n, e.topSpeed, MatterPicture.life(e.topSpeed, e.height));
     }
 
