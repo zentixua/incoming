@@ -192,8 +192,10 @@ public final class Sandbox {
     /** An effect waits to start: asked every tick until it calls {@link #begin()}. */
     @Nullable
     private Runnable pending;
-    /** Tick the effect started (−1 — none) and a snapshot. */
-    private int effectTick = -1;
+    /** Tick the effect started ({@link #NONE}: none). */
+    private int effectTick = NONE;
+    /** No effect. Not a negative number: after a client that lost many ticks an effect has begun before tick 0 ({@link #followWorld}). */
+    private static final int NONE = Integer.MIN_VALUE;
     /** World game time less {@link #tick}, and the client ticks lost to it since the effect's start ({@link #followWorld}). */
     private long gameOffset;
     private int lost;
@@ -405,7 +407,7 @@ public final class Sandbox {
             for (SandboxPart p : parts) p.tick(this);
             advance(mc);
             // every step taken: the effect does not depend on the window, so between a take's frames nobody looks at a small one is drawn
-            if (EXACT && capture != null && capture.film == null && effectTick >= 0 && capture.next < capture.times.length) quiet(capture.times[capture.next] * 20 - (tick - effectTick) > 12);
+            if (EXACT && capture != null && capture.film == null && effectTick != NONE && capture.next < capture.times.length) quiet(capture.times[capture.next] * 20 - (tick - effectTick) > 12);
             if (!busy()) nextFromInbox();
         } catch (RuntimeException ex) {
             LOG.error("SANDBOX failed", ex);
@@ -788,7 +790,7 @@ public final class Sandbox {
         // fire ({@code fire}) is on netherrack: the ground is grass again
         server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:grass_block replace minecraft:netherrack", s.getX() - 20, GROUND,
                 s.getZ() - 20, s.getX() + 20, GROUND, s.getZ() + 20));
-        effectTick = -1;
+        effectTick = NONE;
         capture = null;
         // effects that clear first keep an armed sound-only take quiet
         if (armed == null) quiet(false);
@@ -952,7 +954,7 @@ public final class Sandbox {
 
     /** Seconds since the effect began; negative before it, NaN without one. */
     public double age(float partial) {
-        return effectTick < 0 ? Double.NaN : (tick - effectTick + partial) / 20.0;
+        return effectTick == NONE ? Double.NaN : (tick - effectTick + partial) / 20.0;
     }
 
     /** The number of the effect now on the clock: what is done once per effect remembers it. */
@@ -1058,8 +1060,8 @@ public final class Sandbox {
             }
         }
         Capture cap = capture;
-        if (cap != null && cap.audioStart < 0 && effectTick >= 0 && tick >= cap.audioTick) cap.audioStart = audioBytes();
-        if (cap != null && effectTick >= 0 && cap.next >= cap.times.length && tick >= cap.audioTick + Math.round(cap.wavSeconds * 20) + 10) {
+        if (cap != null && cap.audioStart < 0 && effectTick != NONE && tick >= cap.audioTick) cap.audioStart = audioBytes();
+        if (cap != null && effectTick != NONE && cap.next >= cap.times.length && tick >= cap.audioTick + Math.round(cap.wavSeconds * 20) + 10) {
             capture = null;
             write(cap.out.resolve("capture.json"), json(cap));
             if (cap.film != null) {
@@ -1186,7 +1188,7 @@ public final class Sandbox {
         Minecraft mc = Minecraft.getInstance();
         if (filming && mc.level != null) mc.level.setGameTime(filmTime + tick);
         filmFrame = filming && filmDue();
-        if (walk != 0 && effectTick >= 0 && mc.player != null) {
+        if (walk != 0 && effectTick != NONE && mc.player != null) {
             if (walkAt == null) walkAt = mc.player.position();
             double t = (tick - effectTick + e.getPartialTick().getGameTimeDeltaPartialTick(true)) / 20.0;
             double yaw = Math.toRadians(mc.player.getYRot()), way = walk * Math.max(0, Math.min(t, walkUntil) - walkFrom);
@@ -1197,7 +1199,7 @@ public final class Sandbox {
             mc.player.yo = mc.player.yOld = to.y;
             mc.player.zo = mc.player.zOld = to.z;
         }
-        if (turn != 0 && effectTick >= 0 && mc.player != null) {
+        if (turn != 0 && effectTick != NONE && mc.player != null) {
             if (Float.isNaN(turnYaw)) turnYaw = mc.player.getYRot();
             double t = (tick - effectTick + e.getPartialTick().getGameTimeDeltaPartialTick(true)) / 20.0;
             float yaw = (float) (turnYaw + turn * Math.max(0, Math.min(t, turnUntil) - turnFrom));
@@ -1239,11 +1241,11 @@ public final class Sandbox {
         long now = System.nanoTime();
         if (now < traceUntil && mc.player != null) {
             LOG.info(String.format(Locale.ROOT, "SANDBOX trace %.3f s effect %.2f s yaw %.1f fps %d %s", (now - traceStart) * 1e-9,
-                    effectTick >= 0 ? (tick - effectTick + partial) / 20.0 : -1, mc.player.getYRot(), mc.getFps(),
+                    effectTick != NONE ? (tick - effectTick + partial) / 20.0 : -1, mc.player.getYRot(), mc.getFps(),
                     said(SandboxPart::trace)));
         }
         Capture cap = capture;
-        if (cap == null || effectTick < 0 || cap.next >= cap.times.length) return;
+        if (cap == null || effectTick == NONE || cap.next >= cap.times.length) return;
         if (cap.film != null) {
             if (!filmFrame) return;
             try (NativeImage image = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
@@ -1345,7 +1347,7 @@ public final class Sandbox {
     /** Whether this render is the film's next frame; sets the clock to its exact moment, or to a tick on if that is not reached yet. */
     private boolean filmDue() {
         Capture cap = capture;
-        if (cap == null || effectTick < 0 || cap.next >= cap.times.length) return false;
+        if (cap == null || effectTick == NONE || cap.next >= cap.times.length) return false;
         // a fast card outruns the server's 20 ticks/s: wait for it
         for (int i = 0; i < 5000 && !leaving && clientTicks - behind > 1; i++) java.util.concurrent.locks.LockSupport.parkNanos(1_000_000L);
         double partial = effectTick + cap.times[cap.next] * 20 - tick;
@@ -1448,7 +1450,7 @@ public final class Sandbox {
     private void drawOverlay(Minecraft mc, float partial) {
         List<String> lines = new ArrayList<>();
         Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
-        lines.add(String.format(Locale.ROOT, "t %.2f s  eye %.0f m from point  fps %d", effectTick < 0 ? 0 : (tick - effectTick + partial) / 20.0,
+        lines.add(String.format(Locale.ROOT, "t %.2f s  eye %.0f m from point  fps %d", effectTick == NONE ? 0 : (tick - effectTick + partial) / 20.0,
                 eye.distanceTo(site), mc.getFps()));
         for (SandboxPart p : parts) p.overlay(this, partial, lines::add);
         // the interface projection is still set, but vanilla has already removed the view shift along z (−11000):
@@ -1505,7 +1507,7 @@ public final class Sandbox {
      * seconds. Jumps of ten seconds and more are commands ({@code air}), not stalls.
      */
     private void followWorld() {
-        if (effectTick < 0) return;
+        if (effectTick == NONE) return;
         long now = Minecraft.getInstance().level.getGameTime() - tick;
         int d = (int) Math.max(-200, Math.min(200, now - gameOffset));
         gameOffset = now;
@@ -1516,7 +1518,7 @@ public final class Sandbox {
 
     /** {@code later}: sets each armed box once per effect at its second; the blocks stay until {@code later off}. */
     private void laterDue() {
-        if (effectTick < 0) return;
+        if (effectTick == NONE) return;
         for (Later l : laters) {
             if (l.done == plays || (tick - effectTick) / 20.0 < l.c.number(0)) continue;
             l.done = plays;
