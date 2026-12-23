@@ -493,14 +493,14 @@ tasks.matching { it.name.startsWith('run') && it.hasProperty('gameDirectory') }.
 tasks.register('rigLaunch') {
     def runName = project.findProperty('rigRun')
     def out = project.findProperty('rigOut')
-    if (runName) dependsOn { tasks.named(runName as String).get().taskDependencies }
+    if (runName) dependsOn { tasks.getByPath(runName as String).taskDependencies }
     doFirst {
         // without the script's name the old build/rig/<name>.sh would remain, and the check script would start a stale
         // run
         if (!runName || !out) throw new GradleException('rigLaunch needs -PrigRun and -PrigOut')
     }
     doLast {
-        def run = tasks.named(runName as String).get()
+        def run = tasks.getByPath(runName as String) // a library's run too: :effects:runPartsClient
         File dir = layout.buildDirectory.dir('rig').get().asFile
         dir.mkdirs()
         // MDG @file — a copy under its own name: the next rigLaunch of the same run (another stand client) will
@@ -524,7 +524,7 @@ tasks.register('rigLaunch') {
         cmd += (run.args + run.argumentProviders.collectMany { it.asArguments() as List }).collect(own)
         def quote = { String v -> "'" + v.replace("'", "'\\''") + "'" }
         File gameDir = run.gameDirectory.get().asFile
-        writeFmlOverrides(gameDir)
+        if (run.project == project) writeFmlOverrides(gameDir) // a library runs without Create
         File script = new File(dir, "${out}.sh")
         script.text = "#!/usr/bin/env bash\n# ${runName} without Gradle: written by ./gradlew rigLaunch (build.gradle)\n" +
                 "mkdir -p ${quote(gameDir.absolutePath)}/logs && cd ${quote(gameDir.absolutePath)} || exit 1\n" +
