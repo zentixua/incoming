@@ -113,7 +113,7 @@ void main() {
         vec3 per = abs(d) / CELL[l]; float cell = CELL[l].x, across = 1. / max(per.x, max(per.y, per.z)), most = min(cell, across), st = most * fine, s = t + st * carry, wide = st;
         vec3 nodes = 1.8 / SZ;       // nodeAt(b, c) is (node + c / 2) * nodes
 #ifndef FRONT
-        float got; Octaves wa = spread(cell, max(t * PIX.z, .02) * 1.2, T < .35 ? cell * .4 : 0., got);
+        float got; Octaves wa = spread(cell, max(t * PIX.z, .002) * 1.2, T < .35 ? cell * .4 : 0., got);
 #endif
         for (; s < te && T > .025 && i < 400; s += st) {
 #ifdef FRONT
@@ -146,7 +146,7 @@ void main() {
             if (k > .02) {
                 vec3 x0 = x + c0.xyz;
                 vec3 to = SUN * cell * .18;
-                float nz = billow(x0, wa), e0 = broken(e, fl.w, nz, got, k);
+                float nz = billow(x0, wa, cell), e0 = broken(e, fl.w, nz, got, k);
                 if (e0 * cell < 1e-5) { TICK(bare); st = min(st * 1.6, wide); continue; }
                 // a front inside the step: back, and on in short steps, so that every ray finds the same surface
                 if (e0 * st > .1 + .8 * (1. - T) && st > cell * SHORT) { TICK(backs); s -= st; st = max(st * .35, cell * SHORT); 
@@ -154,7 +154,7 @@ void main() {
                     continue; }
                 lifted(li, h, c, d, fl.w * cell, T, nodes);
                 // the billow's own shade: what the detail adds or takes on the way to the sun, a fold and no deeper however dense it is
-                float more = 0.; if (T * e0 * st > .03) { float n1 = billow(x0 + to, wa); more = min((broken(e, fl.w, n1, got, k) - e) * cell * 1.6, FOLD); }
+                float more = 0.; if (T * e0 * st > .03) { float n1 = billow(x0 + to, wa, cell); more = min((broken(e, fl.w, n1, got, k) - e) * cell * 1.6, FOLD); }
                 float pit = max(-nz, 0.) * k * min(fl.w * cell, 1.5);
                 li.x = max(li.x + more, li.x * .25) + .9 * pit; fold = exp(-.25 * max(more, 0.) - .6 * pit); li.y *= fold; e = e0;
             } else
