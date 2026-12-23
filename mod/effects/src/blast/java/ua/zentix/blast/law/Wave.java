@@ -29,6 +29,9 @@ public final class Wave {
     /** What the front does to one block. */
     public interface Broken {
         void at(int x, int y, int z, double seconds, double vx, double vy, double vz);
+
+        /** It held, bent this far by now ({@link Break#strain}). */
+        default void held(int x, int y, int z, double strain) {}
     }
 
     private int r, side, ox, oy, oz;
@@ -86,7 +89,7 @@ public final class Wave {
     }
 
     /** Blocks to follow the front of a working charge to. */
-    static int reach(double kg) {
+    public static int reach(double kg) {
         int m = 2;
         while (m < FURTHEST) {
             double p = Shock.peak(m, kg) / 1000 - SOFT_P, i = Shock.impulse(m, kg) - SOFT_I;
@@ -208,7 +211,10 @@ public final class Wave {
         long a = Break.ask(cells, x, y, z, Shock.peak(near, kg) * p, Shock.impulse(near, kg) * q, dx / d, dy / d, dz / d);
         peak[i] = (float) (p * Break.peakShare(a));
         impulse[i] = (float) (q * Break.impulseShare(a));
-        if (!Break.breaks(a)) return;
+        if (!Break.breaks(a)) {
+            out.held(x, y, z, Break.strain(a));
+            return;
+        }
         // half along the wave, half the way the wall gives
         double v = Break.speed(a), sx = dx / d + Break.wayX(a), sy = dy / d + Break.wayY(a), sz = dz / d + Break.wayZ(a), l = Math.sqrt(sx * sx + sy * sy + sz * sz);
         if (l < 1e-3) l = 1;
@@ -257,6 +263,23 @@ public final class Wave {
     public double shareAt(double x, double y, double z) {
         int c = cell(Charge.floor(x), Charge.floor(y), Charge.floor(z));
         return c < 0 ? 0 : peak[c];
+    }
+
+    /**
+     * Kilograms in the open that would give the wave that came out to the rim: what a cellar or a closed house kept in is missing. Far away the
+     * wave heals behind what it went round, so the mean over the sky decides.
+     */
+    public double beyond() {
+        if (side == 0) return 0;
+        double all = 0;
+        int n = 0;
+        for (int k = 0; k < 48; k++) {
+            double up = Math.sin(Math.PI / 2 * (k % 3 + .5) / 3), flat = Math.sqrt(1 - up * up), turn = Math.PI / 8 * (k / 3), d = r - 1;
+            all += shareAt(cx + d * flat * Math.cos(turn), cy + .5 + d * up, cz + d * flat * Math.sin(turn));
+            n++;
+        }
+        double share = Math.min(1, all / n);
+        return kg * share * share * share;
     }
 
     private double away(double x, double y, double z) {

@@ -83,7 +83,7 @@ public final class WorldModsGameTests {
         });
     }
 
-    /** TNT beside an assembled craft: the library writes nothing into a craft, the game breaks it as it does without the mod. */
+    /** TNT beside an assembled craft: it breaks, by the game's law or by ours. */
     @GameTest(template = "runway", batch = "world_mods_craft", timeoutTicks = 4000, skyAccess = true)
     public static void tntBreaksACraft(GameTestHelper h) {
         craft(h, (level, craft) -> {

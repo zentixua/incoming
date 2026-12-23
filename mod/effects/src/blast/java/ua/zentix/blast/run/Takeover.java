@@ -3,7 +3,6 @@ package ua.zentix.blast.run;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
@@ -20,7 +19,6 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Consequences;
-import ua.zentix.base.api.Craft;
 import ua.zentix.base.api.OwnExplosions;
 import ua.zentix.base.api.WorldRules;
 import ua.zentix.blast.law.Charge;
@@ -74,19 +72,14 @@ public final class Takeover {
         if (!(e.getLevel() instanceof ServerLevel level) || !takes(e)) return;
         List<LivingEntity> bodies = new ArrayList<>();
         e.getAffectedEntities().removeIf(b -> b instanceof LivingEntity body && bodies.add(body));
-        // blocks of a craft lie in a far corner of the world, where our laws do not reach: the game breaks them
-        List<BlockPos> crafts = new ArrayList<>(), blocks = e.getAffectedBlocks(), was = asked == x ? first : List.of();
-        for (BlockPos p : blocks) if (Craft.inPlotGrid(level, new ChunkPos(p))) crafts.add(p);
-        boolean spared = !was.isEmpty() && blocks.isEmpty();
-        blocks.removeAll(Set.copyOf(crafts));
+        List<BlockPos> blocks = e.getAffectedBlocks(), was = asked == x ? first : List.of();
         LongOpenHashSet shut = new LongOpenHashSet();
         for (BlockPos p : was) shut.add(ChunkPos.asLong(p));
         for (BlockPos p : blocks) shut.remove(ChunkPos.asLong(p));
         Author author = new Author(x);
         Blasts.ALL.add(level, new Blasts.Waiting(author, cause(level, x), x.center(), Charge.ofPower(x.radius()), bodies, author.weak(level, blocks),
-                x.interactsWithBlocks() && !spared, shut, null));
+                x.interactsWithBlocks() && (was.isEmpty() || !blocks.isEmpty()), shut, null));
         blocks.clear();
-        blocks.addAll(crafts);
         asked = null;
         first = List.of();
         Quiet.make(x);
