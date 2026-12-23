@@ -53,7 +53,7 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
     }
 
     /**
-     * Speed of a burst's gas in the openings it leaves by, m/s (est.). A missile's gas of a second through one door went at 1000 to 2900 m/s, and the solver made matter of it
+     * Speed of a burst's gas in the openings it leaves by, m/s (est.). A big burst's gas of a second through one door went at 1000 to 2900 m/s, and the solver made matter of it
      * (lab, scene door); the walls of a house break long before its rooms could empty through a door.
      */
     static final double VENT = 100;
