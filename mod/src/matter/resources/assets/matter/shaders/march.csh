@@ -25,7 +25,9 @@ uniform ivec4 AREA;                                          // pixels this disp
 uniform float AGE[8];                                           // seconds since each level was solved
 uniform vec3 BOX0, BOX1;                                        // all the matter
 uniform int LIGHTS;                                             // fires and flashes among the matter
+#ifdef NIGHT
 uniform float FIRE;                                             // their light at the eye, share of white
+#endif
 uniform vec3 FOG;                                               // the world's fog where it is thick: start, end (0: none), 1 for an upright drum
 uniform vec4 AIR, AIRC;                                         // air: haze, clean, weather 1/m, 1/height of haze; its light
 #ifdef COUNT
@@ -72,11 +74,13 @@ void lifted(inout vec4 li, Held h, vec3 c, vec3 d, float dense, float T, vec3 no
 }
 // The sky's light on matter that a fire lights too. The blue of a night is what the eye makes of light too weak for colour: beside a fire it sees the
 // flame's own hue, and what the sky adds is faint and grey; so it is wherever the eye looks, once the fire's light reaches it. Added as it is, the
-// blue turned every cloud lit by a fire pink and violet. By day nothing changes.
+// blue turned every cloud lit by a fire pink and violet. By day nothing changes, and the program of the day has none of it.
+#ifdef NIGHT
 vec3 beside(vec3 sky, vec3 fire, float night) {
     float s = dot(sky, vec3(.2126, .7152, .0722)), k = night * max(smoothstep(.2, 1.5, max(fire.r, max(fire.g, fire.b)) / max(s, 1e-5)), smoothstep(.01, .3, FIRE));
     return mix(sky, vec3(.3 * s), k);       // presentation: .3
 }
+#endif
 float along(float x) { if (abs(x) < 1e-4) return 1. - .5 * x; return (1. - exp(-x)) / x; }
 void main() {
     ivec2 q = ivec2(gl_GlobalInvocationID.xy);
@@ -97,7 +101,9 @@ void main() {
     float hidden = 1.; if (FOG.z > .5) hidden = max(length(d.xz), abs(d.y));
     vec4 ph; { float g = .62; for (int o = 0; o < 4; o++) { ph[o] = mix((1. - g * g) / pow(1. + g * g - 2. * g * ct, 1.5), .91 / pow(1.09 + .6 * ct, 1.5), .4) * .25; g *= .5; } }
     vec3 b0 = (BOX0 - EYE) * inv, b1 = (BOX1 - EYE) * inv, bn = min(b0, b1), bx = max(b0, b1); float stop = min(end, min(bx.x, min(bx.y, bx.z))); t = max(max(bn.x, bn.y), max(bn.z, 0.)); float first = t;     // never back behind the eye
-    float night = 1. - smoothstep(.1, .25, dot(SUNC + SKYC, vec3(.2126, .7152, .0722)));     // a full moon's sky: .09, the sun just down: .3
+#ifdef NIGHT
+    float night = 1. - smoothstep(.1, .25, dot(SUNC + SKYC, vec3(.2126, .7152, .0722)));     // a full moon's sky: .09, the sun just down: .3; by .25 MatterPicture.DUSK
+#endif
     int b = -1, i = 0, nn = 0;
     for (int n = 0; n < 260 && t < stop && T > .025; n++) {
         nn = n; vec3 p = EYE + d * (t + 1e-3), lo, size; int l, L = clamp(int(floor(log2(max(t * PIX.z, .25) * 4.) + j - .5)), 0, 7); bool any_ = walk(p, L, 2e-5, b, l, lo, size);
@@ -158,8 +164,11 @@ void main() {
             if (LIGHTS > 0) { gl = textureLod(GLOW, lc, 0.).rgb * fold * fold; /* presentation: twice the sky's shade, the fire is behind the folds */ READ(1); }
             for (int o = 0; o < 4; o++) { sc += am * ap * ph[o] * exp(-ex_ * li.x); am *= .78; ex_ *= .4; ap *= al; }
             vec3 ms = al / (1.25 - .25 * al);
-            vec3 open = 1.35 * (SKYC * li.y + (SUNC * max(SUN.y, 0.) / 1.6 + SKYC) * vec3(.20, .19, .14) * li.w); vec3 plain = ms;       // by night light the eye sees no hue of the matter: brown dust under a blue sky was violet
-            if (night > 0.) { plain = mix(ms, vec3(dot(ms, vec3(.2126, .7152, .0722))), night); if (LIGHTS > 0) open = beside(open, gl, night); }
+            vec3 open = 1.35 * (SKYC * li.y + (SUNC * max(SUN.y, 0.) / 1.6 + SKYC) * vec3(.20, .19, .14) * li.w), plain = ms;
+#ifdef NIGHT
+            if (night > 0.) {     // by night light the eye sees no hue of the matter: brown dust under a blue sky was violet
+                plain = mix(ms, vec3(dot(ms, vec3(.2126, .7152, .0722))), night); if (LIGHTS > 0) open = beside(open, gl, night); }
+#endif
             sc = sc * 1.7 * SUNC + plain * open + ms * gl;     // SUNC: the beam by 1.6
             float air = exp(-s * (AIR.x * along(d.y * s * AIR.w) + AIR.y + AIR.z)); if (FOG.y > 0.) air *= 1. - smoothstep(FOG.x, FOG.y, s * hidden); sc = mix(AIRC.rgb, sc, air);
             float thick = e * st, w = T * (1. - exp(-thick)); C += w * sc; T -= w; md += w * s; mw += w; mv += w * fl.xyz; st = min(thick < .07 + .5 * (1. - T) ? st * 1.6 : st, wide);

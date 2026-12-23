@@ -109,7 +109,9 @@ public final class MatterPicture {
     public record Open(int texture, float x, float y, float z, float wx, float wy, float wz, float day) {}
 
     private final MatterEngine e;
-    private final MatterGl.Program coords, look, light, resolve, composite, shade; private MatterGl.Program march, front;
+    private final MatterGl.Program coords, look, light, resolve, composite, shade;
+    /** The march over the frame and the one for what is drawn among the matter: by day, then the same with the colours of a night. */
+    private final MatterGl.Program[] marches = new MatterGl.Program[4];
     private final int lit, glow, flow, noise, seen, balls, shadowMap;
     /** The matter as light meets it ({@code look.csh}), in the solver's cells. */
     private final int looks;
@@ -136,18 +138,27 @@ public final class MatterPicture {
             case 6 -> MatterGl.program("shade");
             case 7 -> MatterGl.program("look");
             case 8 -> MatterGl.program("sight");
-            default -> MatterGl.program("noise");
+            case 9 -> MatterGl.program("noise");
+            case 10 -> MatterGl.program("march", with(defines, "NIGHT"));
+            default -> MatterGl.program("march", "NIGHT", "FRONT");
         };
     }
 
     /** Compiles program {@code i} of the picture; false: there is none. */
-    static boolean prepare(int i) { if (i < 10) program(i); return i < 10; }
+    static boolean prepare(int i) { if (i < 12) program(i); return i < 12; }
+
+    private static String[] with(String[] switches, String one) { String[] all = java.util.Arrays.copyOf(switches, switches.length + 1); all[switches.length] = one; return all; }
+
+    /** Light of the sun and the sky under which the eye begins to lose colours ({@code march.csh}). By day the march is one without them: they cost it registers in every step of a ray. */
+    static final float DUSK = .25f;
+
+    static boolean night(float[] sun, float[] sky) { return (sun[0] + sky[0]) * .2126f + (sun[1] + sky[1]) * .7152f + (sun[2] + sky[2]) * .0722f < DUSK; }
 
     MatterPicture(MatterEngine engine) {
         e = engine;
-        coords = program(0); light = program(1); march = program(2);
-        front = program(3); resolve = program(4); composite = program(5); shade = program(6); look = program(7);
-        for (MatterGl.Program q : new MatterGl.Program[]{coords, look, light, march, front, shade}) e.constants(q);
+        coords = program(0); light = program(1); marches[0] = program(2); marches[1] = program(3); marches[2] = program(10); marches[3] = program(11);
+        resolve = program(4); composite = program(5); shade = program(6); look = program(7);
+        for (MatterGl.Program q : new MatterGl.Program[]{coords, look, light, marches[0], marches[1], marches[2], marches[3], shade}) e.constants(q);
         int x = e.ax * NODES, y = e.ay * NODES, z = e.az * NODES;
         for (int i = 0; i < 3; i++) { carried[i] = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); next[i] = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); }
         looks = MatterGl.volume(MatterGl.RGBA16F, e.ax * MatterEngine.PAD, e.ay * MatterEngine.PAD, e.az * MatterEngine.PAD, true);
@@ -174,8 +185,10 @@ public final class MatterPicture {
 
     /** Another march, to compare: the shader with these switches. */
     void march(String... switches) {
-        march = MatterGl.program("march", switches); String[] f = java.util.Arrays.copyOf(switches, switches.length + 1); f[switches.length] = "FRONT"; front = MatterGl.program("march", f);
-        e.constants(march); e.constants(front);
+        for (int i = 0; i < 4; i++) {
+            String[] s = switches; if (i > 1) s = with(s, "NIGHT"); if (i % 2 == 1) s = with(s, "FRONT");
+            e.constants(marches[i] = MatterGl.program("march", s));
+        }
     }
 
     void close() {
@@ -382,8 +395,9 @@ public final class MatterPicture {
     public void draw(View v, Behind behind, Screen s) {
         int distance = behind.distance; int[] part = null; MatterGl.mark(null);
         buffers();
-        for (MatterGl.Program q : new MatterGl.Program[]{march, front}) {
-            boolean f = q == front; int w = f ? s.frontW() : s.halfW, h = f ? s.frontH() : s.halfH;
+        int night = night(v.sunLight, v.skyLight) ? 2 : 0;
+        for (int side = 0; side < 2; side++) {
+            MatterGl.Program q = marches[night + side]; boolean f = side == 1; int w = f ? s.frontW() : s.halfW, h = f ? s.frontH() : s.halfH;
             q.use(); pages(q); q.f3("EYE", v.eyeX, v.eyeY, v.eyeZ); GL20C.glUniformMatrix4fv(q.at("RAYS"), false, v.rays);
             if (v.before != null) GL20C.glUniformMatrix4fv(q.at("PREV"), false, v.before);
             q.f4("PIX", w, h, v.pixel * (f ? 2 : 1), v.frame); int n = v.frame / sparse % 16 + 1;
