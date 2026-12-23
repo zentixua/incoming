@@ -71,6 +71,15 @@ final class Flames {
             return Math.sqrt(new AABB(lo[0], lo[1], lo[2], hi[0] + 1, hi[1] + 1, hi[2] + 1).distanceToSqr(eye));
         }
 
+        /** Corners of the room its flames need. */
+        int[] from() {
+            return new int[] {lo[0] - SIDE, lo[1] - UNDER, lo[2] - SIDE};
+        }
+
+        int[] to() {
+            return new int[] {hi[0] + SIDE + 1, hi[1] + OVER + 1, hi[2] + SIDE + 1};
+        }
+
         void free() {
             if (flow != null) flow.free();
             if (cells != null) MemoryUtil.memFree(cells);
@@ -215,56 +224,60 @@ final class Flames {
         }
     }
 
-    /** Gives the boxes their volumes, the near ones first; one new volume a frame, as many at once would stop it. */
+    /**
+     * Gives the boxes their volumes, the near ones first: each what it needs, and room to grow from the cells that are left over. One new volume a frame, as
+     * many at once would stop it; until its turn a box keeps the old one.
+     */
     private void fit(ClientLevel level, Vec3 eye) {
-        int left = MOST;
+        long left = MOST;
+        int[] fine = new int[blazes.size()];
+        for (int i = 0; i < fine.length; i++) {
+            Blaze b = blazes.get(i);
+            fine[i] = fine(b, b.distance(eye), left);
+            left -= cells(b.from(), b.to(), fine[i]);
+        }
         boolean made = false;
-        for (Blaze b : blazes) {
+        for (int i = 0; i < fine.length; i++) {
+            Blaze b = blazes.get(i);
+            if (fine[i] == 0) {
+                b.free();
+                continue;
+            }
+            int[] lo = b.from(), hi = b.to();
             Flow f = b.flow;
-            left -= fit(b, b.distance(eye), left, !made);
-            if (b.flow == null || b.flow == f) continue;
+            if (f != null) {
+                int[] a = {f.x0, f.y0, f.z0}, c = {f.x0 + f.bx, f.y0 + f.by, f.z0 + f.bz};
+                for (int k = 0; k < 3; k++) {
+                    if (lo[k] < a[k]) a[k] = lo[k] - SPARE;
+                    if (hi[k] > c[k]) c[k] = hi[k] + SPARE;
+                }
+                long more = cells(a, c, fine[i]) - cells(lo, hi, fine[i]);
+                if (more <= left) {
+                    left -= more;
+                    lo = a;
+                    hi = c;
+                }
+            }
+            int bx = hi[0] - lo[0], by = hi[1] - lo[1], bz = hi[2] - lo[2];
+            if (made || f != null && f.fine == fine[i] && f.x0 == lo[0] && f.y0 == lo[1] && f.z0 == lo[2] && f.bx == bx && f.by == by && f.bz == bz) continue;
             made = true;
+            b.flow = f = new Flow(lo[0], lo[1], lo[2], bx, by, bz, fine[i], f);
+            if (b.cells != null) MemoryUtil.memFree(b.cells);
+            b.cells = MemoryUtil.memCalloc(f.cells() * 2);
+            b.was = new BlockState[bx * by * bz];
+            b.wasBurning = new byte[bx * by * bz];
             b.read = looked;
-            write(level, b, b.flow);
+            write(level, b, f);
         }
     }
 
-    /**
-     * Gives the box its place, as fine as the distance and the cells that are left allow; how many it took.
-     *
-     * @param make a new volume may be made; without that the old one stays
-     */
-    private static int fit(Blaze b, double distance, int left, boolean make) {
-        int[] lo = {b.lo[0] - SIDE, b.lo[1] - UNDER, b.lo[2] - SIDE}, hi = {b.hi[0] + SIDE + 1, b.hi[1] + OVER + 1, b.hi[2] + SIDE + 1};
-        Flow f = b.flow;
+    /** Cells in a metre, by the distance and the cells that are left; 0: no room at all. */
+    private static int fine(Blaze b, double distance, long left) {
         // a box a little behind its distance keeps its fineness, or it would start anew at every step of the player
         int fine = distance < 32 ? 6 : distance < 72 ? 4 : 2;
-        if (f != null && f.fine != fine && f.fine == (distance < 40 ? 6 : distance < 84 ? 4 : 2)) fine = f.fine;
-        while (fine > 1 && cells(lo, hi, fine) > left) fine -= fine > 2 ? 2 : 1;
-        if (cells(lo, hi, fine) > left) {
-            b.free();
-            return 0;
-        }
-        if (f != null) {
-            int[] a = {f.x0, f.y0, f.z0}, c = {f.x0 + f.bx, f.y0 + f.by, f.z0 + f.bz};
-            for (int i = 0; i < 3; i++) {
-                a[i] = lo[i] < a[i] ? lo[i] - SPARE : a[i];
-                c[i] = hi[i] > c[i] ? hi[i] + SPARE : c[i];
-            }
-            if (cells(a, c, fine) <= left) {
-                lo = a;
-                hi = c;
-            }
-        }
-        int bx = hi[0] - lo[0], by = hi[1] - lo[1], bz = hi[2] - lo[2];
-        if (f != null && f.fine == fine && f.x0 == lo[0] && f.y0 == lo[1] && f.z0 == lo[2] && f.bx == bx && f.by == by && f.bz == bz) return f.cells();
-        if (!make) return f == null ? 0 : f.cells();
-        b.flow = f = new Flow(lo[0], lo[1], lo[2], bx, by, bz, fine, f);
-        if (b.cells != null) MemoryUtil.memFree(b.cells);
-        b.cells = MemoryUtil.memCalloc(f.cells() * 2);
-        b.was = new BlockState[bx * by * bz];
-        b.wasBurning = new byte[bx * by * bz];
-        return f.cells();
+        if (b.flow != null && b.flow.fine == (distance < 40 ? 6 : distance < 84 ? 4 : 2)) fine = b.flow.fine;
+        while (fine > 0 && cells(b.from(), b.to(), fine) > left) fine -= fine > 2 ? 2 : 1;
+        return fine;
     }
 
     private static long cells(int[] lo, int[] hi, int fine) {
@@ -282,8 +295,11 @@ final class Flames {
                     BlockState s = level.getBlockState(p.set(f.x0 + x, f.y0 + y, f.z0 + z));
                     byte burning = b.burns.get(p.asLong());
                     if (s == b.was[at] && burning == b.wasBurning[at]) continue;
+                    boolean fresh = b.was[at] == null;
                     b.was[at] = s;
                     b.wasBurning[at] = burning;
+                    // a new volume is empty as it is
+                    if (fresh && burning == 0 && s.isAir()) continue;
                     from = Math.min(from, z);
                     to = z;
                     boolean[] shape = s.isAir() ? null : known.computeIfAbsent(s, k -> shape(k, level, p, fine));
