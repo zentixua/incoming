@@ -36,7 +36,7 @@ public final class Blaze implements Running.Event {
     private static final Map<BlockState, Burn.Stuff> KNOWN = new java.util.concurrent.ConcurrentHashMap<>();
     static Burn.Stuff stuff(BlockState s) {
         return s.isAir() ? Burn.Stuff.AIR : KNOWN.computeIfAbsent(s, k -> {
-            Block b = s.getBlock(); SoundType t = s.getSoundType(); if (b instanceof BaseFireBlock || s.canBeReplaced() || s.is(net.minecraft.world.level.block.Blocks.LIGHT)) return Burn.Stuff.AIR;
+            Block b = s.getBlock(); SoundType t = s.getSoundType(); if (b instanceof TallGrassBlock || b instanceof DeadBushBlock) return Burn.Stuff.GRASS; if (b instanceof BaseFireBlock || s.canBeReplaced() || s.is(net.minecraft.world.level.block.Blocks.LIGHT)) return Burn.Stuff.AIR;
             if (t == SoundType.GLASS) return Burn.Stuff.GLASS; if (s.is(BlockTags.LOGS)) return Burn.Stuff.LOG; if (s.is(BlockTags.LEAVES)) return Burn.Stuff.LEAVES; if (s.is(BlockTags.WOOL) || s.is(BlockTags.WOOL_CARPETS)) return Burn.Stuff.CLOTH;
             if (t == SoundType.WOOD || t == SoundType.CHERRY_WOOD) return b instanceof SlabBlock || b instanceof StairBlock || b instanceof FenceBlock || b instanceof DoorBlock || b instanceof TrapDoorBlock ? Burn.Stuff.THIN : Burn.Stuff.BOARDS;
             return s.canOcclude() ? Burn.Stuff.STONE : Burn.Stuff.AIR;

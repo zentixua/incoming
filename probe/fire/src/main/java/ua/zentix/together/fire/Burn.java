@@ -9,7 +9,7 @@ import java.util.*;
 public final class Burn {
     /** What stands in a place. {@code catches}: seconds of a neighbour's full heat it needs; {@code burns}: seconds its fuel lasts; {@code stays}: how often it is left as char. Game numbers, not physical: real wood chars 0.65 mm a minute. */
     public enum Stuff {
-        AIR(0, 0, 0, false), BOARDS(7, 42, .42, true), THIN(7, 46, .16, false), LOG(13, 110, .97, true), LEAVES(2.2, 9, 0, false), CLOTH(3, 16, 0, true), GLASS(0, 0, 0, true), STONE(0, 0, 0, true);
+        AIR(0, 0, 0, false), BOARDS(7, 42, .42, true), THIN(7, 46, .16, false), LOG(13, 110, .97, true), LEAVES(2.2, 9, 0, false), CLOTH(3, 16, 0, true), GRASS(1.2, 5, 0, false), GLASS(0, 0, 0, true), STONE(0, 0, 0, true);
         final double catches, burns, stays; final boolean shuts;
         Stuff(double catches, double burns, double stays, boolean shuts) { this.catches = catches; this.burns = burns; this.stays = stays; this.shuts = shuts; }
         boolean fuel() { return burns > 0; }
@@ -18,8 +18,8 @@ public final class Burn {
     public interface Place { Stuff at(int x, int y, int z); }
     public enum Stage { WHOLE, SMOULDERS, BURNS, BURNT }
     public static final class Cell {
-        public final int x, y, z; public final Stuff stuff; public Stage stage = Stage.WHOLE; double heat, in; public double fuel = 1, charred, soot, wet, ember;
-        Cell(int x, int y, int z, Stuff stuff) { this.x = x; this.y = y; this.z = z; this.stuff = stuff; }
+        public final int x, y, z; public final Stuff stuff; /** a tree or grass that grows: burns by the dampness of the place, unlike a wall */ public final boolean alive; public Stage stage = Stage.WHOLE; double heat, in; public double fuel = 1, charred, soot, wet, ember;
+        Cell(int x, int y, int z, Stuff stuff, boolean alive) { this.x = x; this.y = y; this.z = z; this.stuff = stuff; this.alive = alive; }
         /** 0..1: how high its flames stand now. */
         public double flames() { return stage != Stage.BURNS ? 0 : (.25 + .75 * rise(0, .12, 1 - fuel) * rise(0, .3, fuel)) * (1 - wet); }
         /** Share of strength left; a charred log keeps some. */
@@ -46,7 +46,7 @@ public final class Burn {
     private final Place place; private final Gone gone; private final Map<Long, Cell> cells = new LinkedHashMap<>(); private final long seed;
     private List<Room> rooms = List.of(); private final Map<Long, Double> gas = new HashMap<>(); private double sinceRooms = 9;
     /** wind, m/s */
-    public double windX, windZ; public boolean rain;
+    public double windX, windZ; public boolean rain; /** how damp what grows here is: 0 a savanna, 1 a wet wood */ public double damp = .6;
 
     public Burn(Place place, Gone gone, long seed) { this.place = place; this.gone = gone; this.seed = seed; }
 
@@ -57,8 +57,10 @@ public final class Burn {
 
     private Cell cell(int x, int y, int z) {
         long k = key(x, y, z); Cell c = cells.get(k); if (c != null) return c; Stuff s = place.at(x, y, z);
-        if (s == null || s == Stuff.AIR) return null; cells.put(k, c = new Cell(x, y, z, s)); return c;
+        if (s == null || s == Stuff.AIR) return null; cells.put(k, c = new Cell(x, y, z, s, s == Stuff.LEAVES || s == Stuff.GRASS || s == Stuff.LOG && grows(x, y, z))); return c;
     }
+    /** A trunk is a log with leaves over it; a post of a house has none. */
+    private boolean grows(int x, int y, int z) { for (int k = 1; k <= 14; k++) { Stuff s = place.at(x, y + k, z); if (s == Stuff.LEAVES) return true; if (s != Stuff.LOG) return false; } return false; }
     public void light(int x, int y, int z) { Cell c = cell(x, y, z); if (c != null && c.stuff.fuel() && c.stage != Stage.BURNT) { c.stage = Stage.BURNS; c.heat = 1; c.ember = 1; } }
     /** Heat from outside: a flash on this block, in seconds of a neighbour's full flame. */
     public void warm(int x, int y, int z, double much) { Cell c = cell(x, y, z); if (c != null && c.stuff.fuel()) { c.heat += much / c.stuff.catches; if (c.heat > 1) light(x, y, z); } }
@@ -66,13 +68,13 @@ public final class Burn {
     /** Another part took the block away: its fire goes with it. */
     public Cell take(int x, int y, int z) { return cells.remove(key(x, y, z)); }
     public void lay(int x, int y, int z, Cell was) {
-        Cell c = new Cell(x, y, z, was.stuff); c.stage = was.stage; c.heat = was.heat; c.fuel = was.fuel; c.charred = was.charred; c.soot = was.soot; c.wet = was.wet; c.ember = was.ember; cells.put(key(x, y, z), c);
+        Cell c = new Cell(x, y, z, was.stuff, false); c.stage = was.stage; c.heat = was.heat; c.fuel = was.fuel; c.charred = was.charred; c.soot = was.soot; c.wet = was.wet; c.ember = was.ember; cells.put(key(x, y, z), c);
     }
 
     public void step(double dt) {
         double wind = Math.hypot(windX, windZ);
         for (Cell b : List.copyOf(cells.values())) {
-            if (b.stage != Stage.BURNS) continue; double much = b.stuff == Stuff.LEAVES ? .8 : 1;
+            if (b.stage != Stage.BURNS) continue; double much = b.stuff == Stuff.LEAVES ? .8 : b.stuff == Stuff.GRASS ? .5 : 1;
             for (Reach r : REACH) {
                 Cell o = cell(b.x + r.x, b.y + r.y, b.z + r.z); if (o == null || !o.stuff.fuel() || o.stage.ordinal() > 1) continue;
                 double lean = wind < .1 ? 1 : Math.max(.03, 1 + (r.x * windX + r.z * windZ) / wind / r.far * Math.min(1.5, wind * .28)); o.in += r.share * lean * much;
@@ -95,7 +97,7 @@ public final class Burn {
         if (!c.stuff.fuel()) return; if (open != 0) in += far.getOrDefault(key(c.x, c.y, c.z), 0.);
         switch (c.stage) {
             case WHOLE, SMOULDERS -> {
-                double q = (in * (open == 0 ? .25 : 1) + (open == 0 ? 0 : Math.max(0, hot - .42) * 1.1)) * (1 - c.wet);
+                double q = (in * (open == 0 ? .25 : 1) + (open == 0 ? 0 : Math.max(0, hot - .42) * 1.1)) * (1 - c.wet); if (c.alive) q *= c.stuff == Stuff.LOG ? 1 - .9 * damp : damp < .5 ? 3 - 4 * damp : 1.8 - 1.7 * damp;
                 c.heat = Math.max(0, c.heat + dt * (q / c.stuff.catches - .012 * c.heat)); c.stage = c.heat > .45 ? Stage.SMOULDERS : Stage.WHOLE; c.charred = Math.max(c.charred, rise(.3, 1, c.heat) * .55);
                 if (c.heat > 1 && open != 0) { c.stage = Stage.BURNS; c.ember = 1; }
             }

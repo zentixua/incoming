@@ -21,7 +21,7 @@ public final class Lab {
         for (int x = 9; x <= 12; x++) for (int z = 3; z <= 6; z++) put(X + x, 0, Z + z, Stuff.CLOTH);
     }
     void tree(int x, int z, int h) { for (int y = h - 3; y <= h + 1; y++) for (int a = -2; a <= 2; a++) for (int b = -2; b <= 2; b++) { int w = y > h - 1 ? 1 : 2; if (Math.abs(a) <= w && Math.abs(b) <= w && Math.abs(a) + Math.abs(b) < 2 * w) put(x + a, y, z + b, Stuff.LEAVES); } for (int y = 0; y < h; y++) put(x, y, z, Stuff.LOG); }
-    int fuel(int x0, int x1) { int n = 0; for (var e : blocks.entrySet()) { int x = (int) (e.getKey() >> 38); if (x >= x0 && x < x1 && e.getValue().ordinal() >= 1 && e.getValue().ordinal() <= 5) n++; } return n; }
+    int fuel(int x0, int x1) { int n = 0; for (var e : blocks.entrySet()) { int x = (int) (e.getKey() >> 38); if (x >= x0 && x < x1 && e.getValue().ordinal() >= 1 && e.getValue().ordinal() <= 6) n++; } return n; }
     int burning() { int n = 0; for (var c : burn.cells()) if (c.stage == Burn.Stage.BURNS) n++; return n; }
     void step(double dt) { long t = System.nanoTime(); burn.step(dt); worst = Math.max(worst, (System.nanoTime() - t) / 1e6); }
 
@@ -39,6 +39,12 @@ public final class Lab {
                 for (double t = 0; t < 420 && when == 0; t += .7) { l.step(.7); for (var c : l.burn.cells()) if (c.z >= z0 && c.stage == Burn.Stage.BURNS) when = t; } s.append(String.format(Locale.ROOT, "  %d m %s", gap, when > 0 ? "caught at " + (int) when : "stands"));
             }
             System.out.println("neighbour's wall behind the eaves, wind " + wind + " m/s:" + s);
+        }
+        for (double damp : new double[]{0, .3, .6, .9}) for (double wind : new double[]{0, 4}) {
+            Lab l = new Lab(); Random r = new Random(3); for (int x = 0; x < 60; x += 5) for (int z = 0; z < 60; z += 5) l.tree(x + r.nextInt(3), z + r.nextInt(3), 5 + r.nextInt(3)); for (int x = -3; x < 63; x++) for (int z = -3; z < 63; z++) if (r.nextInt(5) < 2 && !l.blocks.containsKey(Burn.key(x, 0, z))) l.put(x, 0, z, Stuff.GRASS);
+            int all = l.fuel(-9, 99); l.start(7); l.burn.damp = damp; l.burn.windX = wind; for (int k = 0; k < 4; k++) { l.put(8 + k, 0, 30, Stuff.BOARDS); l.burn.light(8 + k, 0, 30); } double out = 0; int most = 0; long c = System.nanoTime(); int n = 0;
+            for (double t = 0; t < 600; t += 1) { l.step(1); int b = l.burning(); most = Math.max(most, b); if (b > 0) out = t; else if (t > 5) break; n++; }
+            System.out.printf(Locale.ROOT, "wood of 144 trees, damp %.1f, wind %.0f: %d of %d fuel blocks burnt, most at once %d, out after %.0f s, step mean %.1f worst %.1f ms%n", damp, wind, all - l.fuel(-9, 99), all, most, out, (System.nanoTime() - c) / 1e6 / n, l.worst);
         }
     }
 }
