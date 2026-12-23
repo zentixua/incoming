@@ -62,10 +62,12 @@ public final class FxLayer {
     @Nullable
     private static ShaderInstance shader;
     /**
-     * The frame path has run at least once with this shader: the first draw links the program and sets up driver
-     * buffers — on a laptop this is 35 ms in the frame of the first distant blast.
+     * Passes of the layer run once unseen with these shaders ({@link #rehearse}), one a frame from world entry: a program's first draw
+     * links it and sets up driver buffers and targets — on a laptop 35 ms in the frame of the first distant blast for the quads alone.
      */
-    private static boolean warmed;
+    private static int rehearsed;
+    /** The passes in turn: the quads and a source's probe; smoke at half resolution; the glow; light on the world; the ring on water. */
+    private static final int QUADS_PASS = 0, HALF_PASS = 1, GLOW_PASS = 2, HEAT_PASS = 3, WATER_PASS = 4, PASSES = 5;
 
     /**
      * Layer frame time on the render thread (collection, sorting, submission) per second: the sum, the longest; the
@@ -91,7 +93,7 @@ public final class FxLayer {
         try {
             e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx"), FxQuads.FORMAT), s -> {
                 shader = s;
-                warmed = false;
+                rehearsed = 0;
             });
         } catch (IOException ex) {
             shader = null;
@@ -292,15 +294,16 @@ public final class FxLayer {
         FarView view = sky.exposed(Sight.exposure(sky.ambient(), heat.atEye()));
         heat.exposure = view.exposure();
         PallPass.beginFrame(NukePall.quality());
-        boolean warmup = !warmed;
+        int warmup = rehearsed;
         // far-model atlas with all meshes in video memory, before the frame is collected (warm-up restarts the atlas)
-        if (warmup) FarRenderer.warmup();
+        if (warmup == QUADS_PASS) FarRenderer.warmup();
         FRUSTUM.set(FarDraw.viewProjection(e, view.camera(), VIEW_PROJECTION));
         QUADS.begin(view.left(), view.up());
         // glow: small glowing things — as spots in the pixels of the glow pass (FxBloom.spots); 0 — no glow
         QUADS.glowTexel(FxBloom.texel(view.pixel(), FxViews.height(mc.getMainRenderTarget().height)));
         WaterDecal.begin(level, e.getCamera());
         NukeWater.decals(view.partial());
+        if (warmup == WATER_PASS && !WaterDecal.active()) WaterDecal.ring(view.camera().x, view.camera().z, 1, 1, NOTHING, NOTHING);
         LIGHTS.begin();
         PROBES.begin();
         QUADS.nearestTexels(true);
@@ -316,17 +319,12 @@ public final class FxLayer {
         FarDraw.view(e, view.camera(), VIEW);
         // only where a source's light or shift reaches the screen (HeatArea); none in view — no pass
         boolean hot = HeatPass.needed(heat, VIEW, e.getProjectionMatrix());
+        if (warmup == HEAT_PASS && !hot) hot = HeatPass.rehearse(heat);
         // occluders at the eye — for the shadow of direct light (world blocks, not frame depth): while any source
         // lights the world, on screen or not, so turning toward a fire finds its shadows ready
         HeatPass.solids(heat, level, view.camera());
-        if (warmup) {
-            // invisible quad: no light, no occluder — the frame goes the whole path up to the first real one, with the
-            // source's probe in front of the eye (the probe is computed, the quad takes it)
-            QUADS.seenBy(PROBES.add(view.forward().x() * 16, view.forward().y() * 16, view.forward().z() * 16, 1));
-            QUADS.quad(16);
-            for (int i = 0; i < 4; i++) QUADS.vertex(i % 2, i / 2, -16, 0, 0, 0, 0, 0, 0, 1, 1, LightTexture.FULL_BRIGHT, 0);
-            QUADS.seenBy(0);
-        }
+        if (warmup < PASSES) rehearse(warmup, view);
+        else ua.zentix.incoming.client.fx.StrikeRehearsal.frame(level, view);
         PallPass.Frame pall = NukePall.frame(level, view.camera(), view.partial(), VIEW_PROJECTION, FRUSTUM);
         // In-place recompilation can happen outside a resource reload. Stage it on primary frames as well.
         if (!VolumeReload.active() && PallPass.cold()) pall = PallPass.warmupFrame();
@@ -435,9 +433,9 @@ public final class FxLayer {
             FarDraw.end();
         }
         long spent = System.nanoTime() - start;
-        if (warmup) {
-            warmed = true;
-            Incoming.LOG.info("Effects layer: warm-up {} ms", String.format(Locale.ROOT, "%.1f", spent / 1e6));
+        if (warmup < PASSES) {
+            rehearsed = warmup + 1;
+            Incoming.LOG.info("Effects layer: warm-up {} of {}, {} ms", rehearsed, PASSES, String.format(Locale.ROOT, "%.1f", spent / 1e6));
             return;
         }
         frameNanos += spent;
@@ -449,6 +447,30 @@ public final class FxLayer {
             cleanMax = spent;
             cleanCpu = cpuNanos() - cpu;
         }
+    }
+
+    /** A profile without darkness or foam. */
+    private static final float[] NOTHING = new float[WaterDecal.SAMPLES];
+
+    /**
+     * An invisible quad before the eye (no light, no occluder) that sends the frame through {@code pass}: the quads' own with a source's
+     * probe, which the quad takes; the half-resolution target (a veil wide on screen); the glow (a glowing quad of no light, too large
+     * for spots). Each pass writes back exactly what was there, so the frame stays the same.
+     */
+    private static void rehearse(int pass, FarView view) {
+        Vector3f f = view.forward(), l = view.left(), u = view.up();
+        if (pass == QUADS_PASS) QUADS.seenBy(PROBES.add(f.x() * 16, f.y() * 16, f.z() * 16, 1));
+        FxQuads.Part was = QUADS.part(pass == HALF_PASS ? FxQuads.Part.VEIL : FxQuads.Part.OTHER);
+        if (pass == GLOW_PASS) QUADS.emission(1);
+        QUADS.quad(16);
+        for (int i = 0; i < 4; i++) {
+            float a = i == 0 || i == 3 ? 4 : -4, b = i < 2 ? 4 : -4;
+            QUADS.vertex(f.x() * 16 + l.x() * a + u.x() * b, f.y() * 16 + l.y() * a + u.y() * b, f.z() * 16 + l.z() * a + u.z() * b, 0, 0, 0, 0, 0, 0, 1, 1,
+                    LightTexture.FULL_BRIGHT, 0);
+        }
+        QUADS.emission(0);
+        QUADS.part(was);
+        QUADS.seenBy(0);
     }
 
     /** Share of direct sunlight in a clear day's light ({@link #sun}). */
@@ -542,7 +564,7 @@ public final class FxLayer {
     /** Saved only for secondary views; swapping leaves the primary draw path and operation order unchanged. */
     public static final class ViewState {
         private FxFrame.Fog FOG = new FxFrame.Fog();
-        private boolean warmed;
+        private int rehearsed;
         private long frameNanos;
         private long frameMax;
         private long cleanMax;
@@ -567,9 +589,9 @@ public final class FxLayer {
             FxFrame.Fog oldFOG = FxLayer.FOG;
             FxLayer.FOG = FOG;
             FOG = oldFOG;
-            boolean oldwarmed = FxLayer.warmed;
-            FxLayer.warmed = warmed;
-            warmed = oldwarmed;
+            int oldrehearsed = FxLayer.rehearsed;
+            FxLayer.rehearsed = rehearsed;
+            rehearsed = oldrehearsed;
             long oldframeNanos = FxLayer.frameNanos;
             FxLayer.frameNanos = frameNanos;
             frameNanos = oldframeNanos;

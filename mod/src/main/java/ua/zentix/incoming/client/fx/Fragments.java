@@ -207,6 +207,11 @@ public final class Fragments {
     public static boolean torn(ClientLevel level, BlockState state, BlockPos from, Kind kind, double x, double y, double z, double vx, double vy, double vz,
                                float size, double terminalMps, Wind wind, int delay, boolean edge) {
         if (state.isAir() || state.getRenderShape() != RenderShape.MODEL || !state.shouldSpawnTerrainParticles()) return false;
+        if (rehearsing) {
+            Fragment f = new Fragment(level, state, from, kind, x, y, z, vx, vy, vz, size, terminalMps, wind, 0, LIFE_MAX, edge);
+            for (int i = 0; i < 8; i++) f.tick();
+            return true;
+        }
         // no slots — evict the farthest from the camera if farther than the new piece ({@link FarthestPool}): wave travels toward the camera, and
         // nearby destroyed sites arrive last — otherwise distant chunk debris would take all slots and the camera,
         // where pieces are visible, would see none
@@ -219,6 +224,21 @@ public final class Fragments {
         LIVE.add(f, d, tick);
         Minecraft.getInstance().particleEngine.add(f);
         return true;
+    }
+
+    /** Pieces are made, flown a few ticks and dropped: none is counted, drawn or kept ({@link StrikeRehearsal}). */
+    private static boolean rehearsing;
+    /** Pieces of one source in a rehearsal. */
+    private static final int REHEARSED = 16;
+
+    /** Runs {@code source}, whose pieces only try their flight. Client thread. */
+    static void rehearse(Runnable source) {
+        rehearsing = true;
+        try {
+            source.run();
+        } finally {
+            rehearsing = false;
+        }
     }
 
     /** Whether a craft may be within reach of a piece at (x, y, z) this tick. */
@@ -243,7 +263,7 @@ public final class Fragments {
      * 8 × 900 tufts for 1200 slots, almost all immediately evicted (tens of ms on the birth tick).
      */
     public static int share(int wanted) {
-        return Math.min(wanted, Math.max(cap() / 4, cap() - alive()));
+        return Math.min(wanted, rehearsing ? REHEARSED : Math.max(cap() / 4, cap() - alive()));
     }
 
     /** Live piece count. */

@@ -257,6 +257,29 @@ public final class SmokeRibbons {
                         JOINT, END_A, END_B));
     }
 
+    /** The trails of one strike's burning pieces, computed and thrown away ({@code StrikeRehearsal}). On the client thread, whose caches they use. */
+    static void warm(FarView view) {
+        Draw into = new Draw();
+        FarSprites.End a = new FarSprites.End(), b = new FarSprites.End();
+        StripJoint joint = new StripJoint();
+        Out none = new Out() {
+            @Override public boolean ribbon(FarSprites.End e, FarSprites.End f, int seed, float[] across) { return true; }
+            @Override public void veil(Veil veil, int light) {}
+        };
+        Vec3 at = view.camera().add(view.forward().x() * 40, view.forward().y() * 40, view.forward().z() * 40);
+        ua.zentix.incoming.client.fx.smoke.Puffs p = new ua.zentix.incoming.client.fx.smoke.Puffs(
+                ua.zentix.incoming.client.fx.smoke.CloudModel.Air.STANDARD, 0.5f, 0.5f, 0.5f, 1);
+        for (int i = 0; i < 24; i++) p.add(i % 3, at.x + i % 3 * 5, at.y + 0.3 * i, at.z + 0.7 * i, 0.05 * i, 2e5, 900, 0.2, 1e-3, 1e-3, 3000, Double.NaN);
+        for (int k = 0; k < 4; k++) {
+            joint.reset();
+            p.draw(1.2 + 0.1 * k, (ax, ay, az, sigmaA, sootA, dustA, bx, by, bz, sigmaB, sootB, dustB, r, g, bl, alongA, alongB, ageA, ageB) ->
+                    strip(into, view, none, ax, ay, az, sigmaA, sootA, dustA, bx, by, bz, sigmaB, sootB, dustB, r, g, bl, 1, alongA, alongB, ageA, ageB, 1, joint, a, b));
+        }
+        p.end();
+        into.forget();
+        into.veilClear();
+    }
+
     /**
      * Plan the frame off the client thread (null: plan and draw on the caller's thread, as unit tests do). Waits for
      * the running plan before switching.
@@ -801,6 +824,12 @@ public final class SmokeRibbons {
     static boolean strip(FarView view, Out out, double ax, double ay, double az, double sa, double sootA, double dustA, double bx, double by,
                          double bz, double sb, double sootB, double dustB, float wr, float wg, float wb, double smoke, double alongA, double alongB,
                          double ageA, double ageB, int seed, StripJoint joint, FarSprites.End a, FarSprites.End b) {
+        return strip(fill, view, out, ax, ay, az, sa, sootA, dustA, bx, by, bz, sb, sootB, dustB, wr, wg, wb, smoke, alongA, alongB, ageA, ageB, seed, joint, a, b);
+    }
+
+    private static boolean strip(Draw into, FarView view, Out out, double ax, double ay, double az, double sa, double sootA, double dustA, double bx,
+                                 double by, double bz, double sb, double sootB, double dustB, float wr, float wg, float wb, double smoke, double alongA,
+                                 double alongB, double ageA, double ageB, int seed, StripJoint joint, FarSprites.End a, FarSprites.End b) {
         float[] across = joint.from(ax, ay, az);
         joint.to(bx, by, bz);
         if (!(sootA + sootB + dustA + dustB > 0) || !(sa > 0) || !(sb > 0)) {
@@ -808,9 +837,9 @@ public final class SmokeRibbons {
             return false;
         }
         Vec3 cam = view.camera();
-        stripEnd(view, a, ax - cam.x, ay - cam.y, az - cam.z, sa, sootA, dustA, wr, wg, wb, smoke, alongA, ageA);
-        stripEnd(view, b, bx - cam.x, by - cam.y, bz - cam.z, sb, sootB, dustB, wr, wg, wb, smoke, alongB, ageB);
-        if (ribbon(view, out, a, b, seed, across)) return true;
+        stripEnd(view, joint, a, ax - cam.x, ay - cam.y, az - cam.z, sa, sootA, dustA, wr, wg, wb, smoke, alongA, ageA);
+        stripEnd(view, joint, b, bx - cam.x, by - cam.y, bz - cam.z, sb, sootB, dustB, wr, wg, wb, smoke, alongB, ageB);
+        if (into.holdRibbon(view, out, a, b, seed, across)) return true;
         across[0] = Float.NaN;
         return false;
     }
@@ -823,6 +852,14 @@ public final class SmokeRibbons {
     static final class StripJoint {
         final float[] across = {Float.NaN, 0, 0};
         private double x = Double.NaN, y, z;
+        /**
+         * The last end's light ({@link #stripEnd}): its colour per opacity and the air before it, and what they follow from. The next
+         * piece of the run starts from the same end, and the two depend on nothing else: half of a frame's exponents.
+         */
+        @Nullable
+        private FarView seen;
+        private double ex, ey, ez, sigma, soot, dust, air;
+        private float wr, wg, wb, r, g, b;
 
         /** The across vector for a piece starting at (ax, ay, az): none unless the last piece ended there. */
         float[] from(double ax, double ay, double az) {
@@ -839,18 +876,35 @@ public final class SmokeRibbons {
         void reset() {
             across[0] = Float.NaN;
             x = Double.NaN;
+            seen = null;
         }
     }
 
     /** One end of {@link #strip}. */
-    private static void stripEnd(FarView view, FarSprites.End e, double x, double y, double z, double sigma, double soot, double dust, float wr,
+    private static void stripEnd(FarView view, StripJoint last, FarSprites.End e, double x, double y, double z, double sigma, double soot, double dust, float wr,
                                  float wg, float wb, double smoke, double along, double age) {
         double kd = SmokeOptics.dustK(wr, wg, wb), es = SmokeOptics.SOOT_K * soot, ed = kd * dust, scaled = es + ed;
         double ext = CloudModel.SOOT_K * soot + kd * dust, d = Math.sqrt(x * x + y * y + z * z);
         double g = scaled > 0 ? (es * SmokeOptics.SOOT_G + ed * SmokeOptics.DUST_G) / scaled : SmokeOptics.DUST_G;
         double tau = scaled / (Math.sqrt(2 * Math.PI) * sigma);
-        float r = channel(es, ed, wr, g, tau), gr = channel(es, ed, wg, g, tau), bl = channel(es, ed, wb, g, tau);
-        FarSprites.Ribbons.end(e, x, y, z, sigma, ext, r, gr, bl, smoke * view.air(d, y), OPEN_SKY, along, 20 * age, view.pixel());
+        if (last.seen != view || last.ex != x || last.ey != y || last.ez != z || last.sigma != sigma || last.soot != soot || last.dust != dust
+                || last.wr != wr || last.wg != wg || last.wb != wb) {
+            last.seen = view;
+            last.ex = x;
+            last.ey = y;
+            last.ez = z;
+            last.sigma = sigma;
+            last.soot = soot;
+            last.dust = dust;
+            last.wr = wr;
+            last.wg = wg;
+            last.wb = wb;
+            last.r = channel(es, ed, wr, g, tau);
+            last.g = wg == wr ? last.r : channel(es, ed, wg, g, tau);
+            last.b = wb == wg ? last.g : channel(es, ed, wb, g, tau);
+            last.air = view.air(d, y);
+        }
+        FarSprites.Ribbons.end(e, x, y, z, sigma, ext, last.r, last.g, last.b, smoke * last.air, OPEN_SKY, along, 20 * age, view.pixel());
         // the mixture's albedo after delta-Eddington, its green channel (the sun's shade, FarSprites.End#albedo)
         e.albedo = (float) (scaled > 0 ? (es * SmokeOptics.SOOT_W + ed * wg) / scaled : wg);
     }
