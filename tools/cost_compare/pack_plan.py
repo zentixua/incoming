@@ -23,7 +23,7 @@ def shot_at(id, weapon, x, z, dist, eye, look, shots, win):
 def at(x, z, west, h, lh): return [x - west, G + h, z + west * .35], [x, G + lh, z]
 S1 = [0.5, 2, 5, 10, 20, 29.5]
 e, l = at(1000, 0, 60, 10, 5); shot_at("first", "drone", 1000, 0, 400, e, l, [0.5, 2, 5, 9.5], 10)
-for id, w, x, dist in (("missile", "missile", 2000, 1200), ("shahed", "drone", 3000, 400)):
+for id, w, x, dist in (("missile", "missile", 2000, 3000), ("shahed", "drone", 3000, 400)):
     e, l = at(x, 0, 60, 10, 5); tp(e, l); house(x, 0); steps.append({"do": "wait", "s": 3}); shot_at(id, w, x, 0, dist, e, l, S1, 30)
 x0 = 4200; e, l = at(x0, 0, 130, 28, 8); tp(e, l, 8)
 for i in range(3):
