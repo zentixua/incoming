@@ -17,6 +17,10 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import ua.zentix.base.api.Air;
+import ua.zentix.base.api.LocalWind;
+import ua.zentix.base.api.Sea;
+import ua.zentix.base.api.StandardAtmosphere;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -24,13 +28,13 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * Heights above sea level start at the world's sea level ({@link Terrain#sea}), not a fixed 63: a flat world (−63) or a
+ * Heights above sea level start at the world's sea level ({@link Sea#of}), not a fixed 63: a flat world (−63) or a
  * pack with a raised sea keeps its wind profile, water plane and haze where its sea is.
  */
 class SeaLevelTest {
-    private static final Path MAIN = Path.of("src/main/java/ua/zentix/incoming");
+    private static final Path MAIN = Path.of("src/main/java/ua/zentix/incoming"), LIBRARIES = Path.of("effects/src");
     /** Level-free laws that may use the reference sea level {@code Air.SEA} (its javadoc names them), with their use count. */
-    private static final Map<String, Integer> REFERENCE_USES = Map.of("util/Air.java", 4, "guidance/Ballistics.java", 1,
+    private static final Map<String, Integer> REFERENCE_USES = Map.of("guidance/Ballistics.java", 1,
             "strike/WeaponSpec.java", 3);
 
     @Test
@@ -41,26 +45,26 @@ class SeaLevelTest {
         when(level.getChunkSource()).thenReturn(chunks);
         when(chunks.getGenerator()).thenReturn(generator);
         when(generator.getSeaLevel()).thenReturn(-63);
-        assertEquals(-63, Terrain.sea(level));
+        assertEquals(-63, Sea.of(level));
     }
 
     @Test
     void clientUsesWhatTheServerSentForItsLevelOnly() {
         ClientLevel level = mock(ClientLevel.class), other = mock(ClientLevel.class);
-        Terrain.seaFromServer(level, 140);
-        assertEquals(140, Terrain.sea(level));
+        Sea.told(level, 140);
+        assertEquals(140, Sea.of(level));
         // another level (a new dimension before its packet, a new world) falls back to vanilla, never a stale value
-        assertEquals(Terrain.VANILLA_SEA, Terrain.sea(other));
-        Terrain.seaFromServer(other, -63);
-        assertEquals(-63, Terrain.sea(other));
-        assertEquals(Terrain.VANILLA_SEA, Terrain.sea(level));
+        assertEquals(Sea.VANILLA, Sea.of(other));
+        Sea.told(other, -63);
+        assertEquals(-63, Sea.of(other));
+        assertEquals(Sea.VANILLA, Sea.of(level));
     }
 
     @Test
     void windProfileStartsAtTheWorldsSea() {
         Air vanilla = Air.of(5_000, 0.5, 0, 0), flat = Air.of(5_000, 0.5, 0, 0, -63);
         for (double h : new double[]{2, 10, 100, 1000})
-            assertEquals(vanilla.speed(Terrain.VANILLA_SEA + h), flat.speed(-63 + h), 1e-12, "wind at " + h + " m above sea");
+            assertEquals(vanilla.speed(Sea.VANILLA + h), flat.speed(-63 + h), 1e-12, "wind at " + h + " m above sea");
         // 10 m above a flat world's sea is not the profile's floor
         assertTrue(flat.speed(-53) > flat.speed(-62) * 1.2);
         // unknown ground (open site): height above the world's sea
@@ -80,24 +84,19 @@ class SeaLevelTest {
         Pattern reference = Pattern.compile("\\bAir\\.SEA\\b|(?<![\\w.])SEA\\b(?!_)");
         Pattern fixed = Pattern.compile("SEA_LEVEL\\s*=|getSeaLevel\\(");
         List<String> bad = new ArrayList<>();
-        try (Stream<Path> files = Files.walk(MAIN)) {
+        try (Stream<Path> files = Stream.concat(Files.walk(MAIN), Files.walk(LIBRARIES))) {
             for (Path p : files.filter(f -> f.toString().endsWith(".java")).toList()) {
-                String rel = MAIN.relativize(p).toString().replace('\\', '/');
+                String rel = (p.startsWith(MAIN) ? MAIN.relativize(p) : p).toString().replace('\\', '/');
                 String src = Files.readString(p, StandardCharsets.UTF_8);
-                if (fixed.matcher(src).find() && !Set.of("util/Terrain.java", "util/TerrainSurvey.java").contains(rel))
+                if (fixed.matcher(src).find() && !Set.of("util/Terrain.java", "util/TerrainSurvey.java", "effects/src/base/java/ua/zentix/base/api/Sea.java").contains(rel))
                     bad.add(rel + ": fixed sea level");
-                if (rel.equals("util/Terrain.java")) continue;
                 int uses = 0;
                 Matcher m = Pattern.compile("\\bAir\\.SEA\\b").matcher(src);
                 while (m.find()) uses++;
-                if (rel.equals("util/Air.java")) {
-                    Matcher own = Pattern.compile("(?<![\\w.])SEA\\b(?!_)").matcher(src);
-                    while (own.find()) uses++;
-                }
                 if (uses != REFERENCE_USES.getOrDefault(rel, 0)) bad.add(rel + ": Air.SEA used " + uses + " times");
             }
         }
-        assertTrue(bad.isEmpty(), String.join("\n", bad) + "\n(use util/Terrain.sea(level) or Air.sea())");
+        assertTrue(bad.isEmpty(), String.join("\n", bad) + "\n(use Sea.of(level) or Air.sea())");
         assertTrue(reference.matcher("Air.SEA").find());
     }
 }

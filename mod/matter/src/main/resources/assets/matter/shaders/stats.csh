@@ -27,8 +27,8 @@ void main() {
         if (matter) {
             s = texelFetch(S, t, 0); vec4 s2 = texelFetch(S2, t, 0); float d = (s.x + s.y + s.z + s2.x + s2.y) * h.x;
             vec4 m = (texelFetch(S, t + X, 0) + texelFetch(S, t - X, 0) + texelFetch(S, t + Y, 0) + texelFetch(S, t - Y, 0) + texelFetch(S, t + Z, 0) + texelFetch(S, t - Z, 0)) / 6.;
-            float drops = 0.;      // mist over its neighbours' mean
-            if (s2.x > 0.) drops = s2.x - (texelFetch(S2, t + X, 0).x + texelFetch(S2, t - X, 0).x + texelFetch(S2, t + Y, 0).x + texelFetch(S2, t - Y, 0).x + texelFetch(S2, t + Z, 0).x + texelFetch(S2, t - Z, 0).x) / 6.;
+            float drops = s2.x + s2.y;      // mist and thrown grains over their neighbours' mean
+            if (drops > 0.) drops -= dot(texelFetch(S2, t + X, 0).xy + texelFetch(S2, t - X, 0).xy + texelFetch(S2, t + Y, 0).xy + texelFetch(S2, t - Y, 0).xy + texelFetch(S2, t + Z, 0).xy + texelFetch(S2, t - Z, 0).xy, vec2(1)) / 6.;
             if (d > 1e-5 || abs(s.w) > .002) { holds = true; vec3 way = abs(u.xyz) * DT / h; if (max(way.x, max(way.y + FALL * DT / h.y, way.z)) > 2.9) fast = true; }
             lT = max(lT, uint(min(d * 1e5, 4e9))); lS = max(lS, uint(min(abs(s.w) * 1e4, 4e9))); lF = max(lF, uint(min(abs(dot(s.xyz - m.xyz, vec3(1)) + drops) * h.x * 1e5, 4e9)));
             if (d > EPS.x || abs(s.w) > EPS.y) {

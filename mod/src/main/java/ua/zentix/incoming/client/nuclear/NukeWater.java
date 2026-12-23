@@ -10,6 +10,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.Sea;
 import ua.zentix.incoming.client.far.FarTerrain;
 import ua.zentix.incoming.client.fx.layer.WaterDecal;
 import ua.zentix.incoming.client.fx.particle.Fx;
@@ -82,7 +83,7 @@ public final class NukeWater {
         if (chunk != null) return new Under(chunk.getFluidState(new BlockPos(x, y, z)).is(FluidTags.WATER) ? 1 : 0, Source.CHUNK);
         OptionalInt depth = TerrainTiles.waterDepth(x, z);
         if (depth.isPresent()) return new Under(depth.getAsInt() > 0 ? 1 : 0, Source.TILES);
-        return new Under(guess(d.groundY(), ua.zentix.incoming.util.Terrain.sea(level)), Source.SEA_LEVEL);
+        return new Under(guess(d.groundY(), Sea.of(level)), Source.SEA_LEVEL);
     }
 
     /**

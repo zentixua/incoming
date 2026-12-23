@@ -357,12 +357,12 @@ public final class FuelFires {
 
     /**
      * The fuel burns in place on its strike's clock (rule 3), within its show, so a jump counted in this dimension (nobody
-     * awake, {@code util/WorldClock#counted}) ages it by the jump: its law's clock moves on and a counted night burns it out.
+     * awake, {@code WorldClock#counted}) ages it by the jump: its law's clock moves on and a counted night burns it out.
      * A first look (load) or a count that drops (tests putting it back) moves nothing.
      */
     private void follow(ServerLevel level) {
-        double c = ua.zentix.incoming.util.WorldClock.counted(level);
-        if (c > counted) jump(Math.round((c - counted) * ua.zentix.incoming.util.WorldClock.SECONDS_PER_TICK * 20));
+        double c = ua.zentix.base.api.WorldClock.counted(level);
+        if (c > counted) jump(Math.round((c - counted) * ua.zentix.base.api.WorldClock.SECONDS_PER_TICK * 20));
         counted = c;
     }
 

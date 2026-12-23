@@ -13,7 +13,7 @@ import ua.zentix.incoming.guidance.FlightController;
 import ua.zentix.incoming.guidance.Mission;
 import ua.zentix.incoming.strike.WeaponSpec;
 import ua.zentix.incoming.strike.WeaponType;
-import ua.zentix.incoming.util.Air;
+import ua.zentix.base.api.Air;
 import ua.zentix.incoming.target.Target;
 import ua.zentix.incoming.util.Nbt;
 import ua.zentix.incoming.util.Terrain;

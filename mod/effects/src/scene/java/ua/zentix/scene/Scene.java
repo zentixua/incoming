@@ -69,6 +69,12 @@ public final class Scene {
         return h.matter().add(source, at, ground, h.now() - age, seed);
     }
 
+    /** The matter before any depth of the frame just drawn, for a part that draws a light of its own among it; null: there is none. */
+    public static @Nullable Matter.Seen seen() {
+        Matter m = host().matter();
+        return m.seen(m.view());
+    }
+
     /** The kind of dust a block gives, ground or wall: what soil turns into in the air is decided here once. */
     public static Dust dust(BlockState block) {
         if (block.is(BlockTags.SAND)) return Dust.SAND;

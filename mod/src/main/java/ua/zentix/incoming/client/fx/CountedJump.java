@@ -6,7 +6,7 @@ import ua.zentix.incoming.client.matter.MatterGame;
 import ua.zentix.incoming.client.sound.BlastSounds;
 
 /**
- * A jump nobody in this dimension saw (a night everyone slept through, {@code util/WorldClock#counted}): conventional
+ * A jump nobody in this dimension saw (a night everyone slept through, {@code WorldClock#counted}): conventional
  * strikes age by it at once ({@code docs/design/time.md} §8.3, rules 2 and 7). Their air lives on the motion age M:
  * fireballs ({@link BlastTime}), the thin smoke's clock ({@link SmokeClock}) and trails ({@link FarFlightView}). Their crater fuel burns in place within its show, where
  * the strike clock is M, so it ages alike: its smoke source ({@link FireSmoke#jump}) and its roar ({@link BlastSounds#jump}),

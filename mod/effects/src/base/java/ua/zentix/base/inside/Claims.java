@@ -9,9 +9,11 @@ import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.EventHooks;
 import ua.zentix.base.api.Cause;
+import ua.zentix.base.api.Craft;
 
 /** What claim protection answers one event, and what it has refused it. */
 public final class Claims {
@@ -34,8 +36,9 @@ public final class Claims {
     /** Leaves what may be changed, in the same order. A place whose chunk is not ready is refused unasked: a handler that reads it would load it. */
     public void filter(List<BlockPos> at) {
         at.removeIf(p -> !level.isInWorldBounds(p) || refused.contains(ChunkPos.asLong(p)));
+        // the blocks of a craft lie in a far corner of the world and answer to its own physics
         var ready = new Long2BooleanOpenHashMap();
-        at.removeIf(p -> !ready.computeIfAbsent(ChunkPos.asLong(p), (long c) -> ready(p)));
+        at.removeIf(p -> !ready.computeIfAbsent(ChunkPos.asLong(p), (long c) -> ready(p) && !Craft.inPlotGrid(level, new ChunkPos(c))));
         if (at.isEmpty()) return;
         List<BlockPos> kept = new ArrayList<>(at.size());
         for (int from = 0; from < at.size(); from += BATCH) kept.addAll(ask(at.subList(from, Math.min(at.size(), from + BATCH))));
@@ -53,9 +56,7 @@ public final class Claims {
     }
 
     private List<BlockPos> ask(List<BlockPos> at) {
-        BlockPos first = at.getFirst();
-        // listeners read the world round the centre and may act there (Create Diesel Generators burns fuel within 2 blocks): the middle of a ready chunk, in air
-        var question = new ClaimQuestion(level, cause, new Vec3((first.getX() & ~15) + 8.5, level.getMaxBuildHeight() - 2.5, (first.getZ() & ~15) + 8.5));
+        var question = question(at.getFirst());
         List<BlockPos> list = question.getToBlow();
         list.addAll(at);
         EventHooks.onExplosionDetonate(level, question, new ArrayList<>(), 0);
@@ -64,5 +65,20 @@ public final class Claims {
         List<BlockPos> kept = new ArrayList<>(left.size());
         for (BlockPos p : at) if (left.contains(p)) kept.add(p); else refused.add(ChunkPos.asLong(p));
         return kept;
+    }
+
+    /** Takes out bodies that may not be hurt. */
+    public void spare(List<? extends Entity> bodies) {
+        if (bodies.isEmpty()) return;
+        List<Entity> list = new ArrayList<>(bodies);
+        EventHooks.onExplosionDetonate(level, question(bodies.getFirst().blockPosition()), list, 0);
+        if (list.size() == bodies.size()) return;
+        Set<Entity> left = new HashSet<>(list);
+        bodies.removeIf(b -> !left.contains(b));
+    }
+
+    /** Listeners read the world round the centre and may act there (Create Diesel Generators burns fuel within 2 blocks): the middle of a ready chunk, in air. */
+    private ClaimQuestion question(BlockPos near) {
+        return new ClaimQuestion(level, cause, new Vec3((near.getX() & ~15) + 8.5, level.getMaxBuildHeight() - 2.5, (near.getZ() & ~15) + 8.5));
     }
 }

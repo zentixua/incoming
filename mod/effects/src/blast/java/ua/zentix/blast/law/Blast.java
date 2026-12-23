@@ -1,0 +1,169 @@
+package ua.zentix.blast.law;
+
+import it.unimi.dsi.fastutil.HashCommon;
+import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import java.util.Arrays;
+import ua.zentix.base.api.Material;
+import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Cut;
+import ua.zentix.destruction.law.Opening;
+import ua.zentix.destruction.law.Removals;
+import ua.zentix.destruction.law.Stuff;
+
+/**
+ * One explosion from its kilograms and place: what it opens by touch, what its wave breaks, what its gases press out, in the order it
+ * happens. Reused by its thread; {@link #wave} answers for bodies until the next run.
+ */
+public final class Blast {
+    /** Speed pieces leave with at most, m/s. */
+    private static final double FASTEST = 60;
+
+    /**
+     * Not physical: crater of a charge on the ground against the law's (1). The law digs one block for a TNT where the game digs a pit;
+     * at 2 it is about three wide and one deep, the law comes back with 1.
+     */
+    public static final double CRATER = 2;
+    /** Not physical: how high over bare ground a charge still digs, metres for the cube root of its kilograms; in life a crater is gone at a third of it. */
+    private static final double OVER = 1;
+    /** Share of the soil of a crater that is strewn as bits instead of lying about as whole blocks, half of them back in the pit (est.). */
+    private static final double SCATTERED = .6;
+    /**
+     * Game rule, not physical: water takes the whole blast, as the game has it. Cannons, farms and moats are built on it. What a window
+     * on the world gives for water and other liquids.
+     */
+    public static final Stuff WATER = new Stuff("water", Stuff.Form.VOID, 1000, 1, 0, 0, 0, 1, Cut.EARTH, false, 0, Stuff.Hold.NONE);
+
+    static boolean water(Stuff s) {
+        return s.form() == Stuff.Form.VOID && s.density() > 0;
+    }
+
+    public final Wave wave = new Wave();
+    public final Room room = new Room();
+    public final Removals contact = new Removals();
+    /** Charge that works into the open, kg. */
+    public double working;
+
+    public int size;
+    public long[] place = new long[256];
+    public float[] seconds = new float[256], vx = new float[256], vy = new float[256], vz = new float[256];
+    /** Dust only. */
+    public boolean[] crushed = new boolean[256];
+    private final Long2DoubleOpenHashMap fast = new Long2DoubleOpenHashMap();
+    private final Long2IntOpenHashMap index = new Long2IntOpenHashMap();
+
+    /**
+     * @param ax ay az unit way into the face the charge lies on; all zero: it hangs in the air
+     * @param crater enlarges the crater alone, 1 = the law
+     */
+    public void run(Cells cells, double x, double y, double z, double kg, double ax, double ay, double az, double crater) {
+        size = 0;
+        fast.clear();
+        index.clear();
+        index.defaultReturnValue(-1);
+        contact.clear();
+        working = 0;
+        room.clear();
+        wave.clear();
+        if (!(kg > 0)) return;
+        if (Water.in(cells, x, y, z)) {
+            // nothing breaks; bodies in the water are Water's, those above it get what comes out
+            double deep = Water.depth(cells, x, y, z), out = kg * Water.vents(kg, deep);
+            if (out > .1) wave.run(cells, x, y + deep + .05, z, out, null, (bx, by, bz, t, sx, sy, sz) -> {});
+            return;
+        }
+        if (ax != 0 || ay != 0 || az != 0) Opening.contact(cells, x, y, z, ax, ay, az, 0, kg, crater, contact);
+        else dig(cells, x, y, z, kg, crater);
+        for (int i = 0; i < contact.size; i++) add(contact.x[i], contact.y[i], contact.z[i], 0, contact.vx[i], contact.vy[i], contact.vz[i], contact.crushed[i] || contact.crater[i] && scattered(contact.x[i], contact.y[i], contact.z[i]));
+        working = Charge.working(cells, x, y, z, kg);
+        wave.run(cells, x, y, z, working, contact, (bx, by, bz, t, sx, sy, sz) -> add(bx, by, bz, t, sx, sy, sz, false));
+        for (int i = 0; i < size; i++) fast.put(place[i], Math.sqrt(vx[i] * vx[i] + vy[i] * vy[i] + vz[i] * vz[i]));
+        room.run(cells, x, y, z, kg, fast, (bx, by, bz, t, sx, sy, sz) -> add(bx, by, bz, t, sx, sy, sz, false));
+        sort();
+    }
+
+    /**
+     * Runs the laws on a made-up house for about a second, away from the server thread at its start: the first explosion of a world
+     * would otherwise wait for the compiler, 50 ms in one tick.
+     */
+    public static void warm() {
+        Stuff soil = Stuff.of(Material.SOIL, 1), glass = Stuff.of(Material.GLASS, 1), boards = Stuff.of(Material.BOARDS, 1), brick = Stuff.of(Material.BRICK, 1);
+        Blast b = new Blast();
+        long until = System.nanoTime() + 1_500_000_000L;
+        for (int k = 0; k < 600 && System.nanoTime() < until; k++) {
+            int gap = k % 7;
+            Cells yard = (x, y, z) -> {
+                if (y < 0) return soil;
+                boolean wall = Math.max(Math.abs(x), Math.abs(z)) == 5 && y < 4, roof = y == 4 && Math.max(Math.abs(x), Math.abs(z)) <= 5;
+                return !wall && !roof || x == 5 && z == gap - 3 ? Stuff.AIR : x == 2 && y == 1 ? glass : roof ? boards : brick;
+            };
+            b.run(yard, k % 3 == 0 ? 8.5 : .5, .06, .5, 8 + 4 * gap, 0, -1, 0, CRATER);
+        }
+    }
+
+    /** By place, so the same crater is the same on every machine. */
+    private static boolean scattered(int x, int y, int z) {
+        return (HashCommon.mix(Room.key(x, y, z)) >>> 40) / (double) (1 << 24) < SCATTERED;
+    }
+
+    /** A charge that hangs over bare ground digs too, the less the higher. Walls and floors take only what the wave gives them. */
+    private void dig(Cells cells, double x, double y, double z, double kg, double crater) {
+        double high = OVER * Math.cbrt(kg);
+        for (int by = Charge.floor(y); y - by - 1 < high; by--) {
+            Stuff s = cells.at(Charge.floor(x), by, Charge.floor(z));
+            if (!s.solid() && !water(s)) continue;
+            if (s.natural()) Opening.contact(cells, x, by + 1.05, z, 0, -1, 0, 0, kg, crater * Math.min(1, 1 - (y - by - 1) / high), contact);
+            return;
+        }
+    }
+
+    /** Hit twice, a block leaves with both pushes at the first time. */
+    private void add(int x, int y, int z, double t, double sx, double sy, double sz, boolean dust) {
+        long k = Room.key(x, y, z);
+        int i = index.get(k);
+        if (i < 0) {
+            if (size == place.length) grow();
+            i = size++;
+            index.put(k, i);
+            place[i] = k;
+            seconds[i] = (float) t;
+            crushed[i] = dust;
+            vx[i] = vy[i] = vz[i] = 0;
+        }
+        double ux = vx[i] + sx, uy = vy[i] + sy, uz = vz[i] + sz, l = Math.sqrt(ux * ux + uy * uy + uz * uz), f = l > FASTEST ? FASTEST / l : 1;
+        vx[i] = (float) (ux * f);
+        vy[i] = (float) (uy * f);
+        vz[i] = (float) (uz * f);
+    }
+
+    private void grow() {
+        int n = size * 2;
+        place = Arrays.copyOf(place, n);
+        seconds = Arrays.copyOf(seconds, n);
+        vx = Arrays.copyOf(vx, n);
+        vy = Arrays.copyOf(vy, n);
+        vz = Arrays.copyOf(vz, n);
+        crushed = Arrays.copyOf(crushed, n);
+    }
+
+    private void sort() {
+        it.unimi.dsi.fastutil.Arrays.quickSort(0, size, (a, b) -> seconds[a] != seconds[b] ? Float.compare(seconds[a], seconds[b]) : Long.compare(place[a], place[b]), (a, b) -> {
+            long p = place[a];
+            place[a] = place[b];
+            place[b] = p;
+            boolean c = crushed[a];
+            crushed[a] = crushed[b];
+            crushed[b] = c;
+            swap(seconds, a, b);
+            swap(vx, a, b);
+            swap(vy, a, b);
+            swap(vz, a, b);
+        });
+    }
+
+    private static void swap(float[] v, int a, int b) {
+        float t = v[a];
+        v[a] = v[b];
+        v[b] = t;
+    }
+}

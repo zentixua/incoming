@@ -27,7 +27,8 @@ public interface LabScene {
         return 8;
     }
 
-    Map<String, LabScene> ALL = Map.of("flats", KnockedOut.CORNER, "cut", KnockedOut.CUT, "cottage", KnockedOut.COTTAGE, "example", new LabScene() {
+    Map<String, LabScene> ALL = Map.of("flats", KnockedOut.CORNER, "cut", KnockedOut.CUT, "cottage", KnockedOut.COTTAGE, "blast", BlastScene.FIELD, "blast-house", BlastScene.HOUSE, "blast-inside", BlastScene.INSIDE,
+            "blast-pond", BlastScene.POND, "blast-pool", BlastScene.POOL, "example", new LabScene() {
         @Override
         public void build(ServerLevel level, BlockPos at) {
             for (int x = -3; x <= 7; x++) for (int y = 0; y < 5; y++)

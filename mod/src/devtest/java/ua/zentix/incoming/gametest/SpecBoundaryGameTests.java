@@ -14,7 +14,8 @@ import net.neoforged.neoforge.registries.datamaps.DataMapType;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.registry.ModDataMaps;
 import ua.zentix.incoming.sound.Propagation;
-import ua.zentix.incoming.util.Air;
+import ua.zentix.base.api.Air;
+import ua.zentix.incoming.util.SoundWeather;
 import ua.zentix.incoming.warhead.DebrisSpawner;
 
 import java.util.Arrays;
@@ -54,6 +55,6 @@ public final class SpecBoundaryGameTests {
         Propagation.Weather expected = new Propagation.Weather(Propagation.day(Air.sun(level)),
                 level.getRainLevel(1), level.getThunderLevel(1),
                 level.dimensionType().hasSkyLight() ? Propagation.refraction(air.stability()) : 0, air.surfaceHumidity());
-        h.assertTrue(expected.equals(Air.weather(level)), "Weather changed in " + level.dimension().location());
+        h.assertTrue(expected.equals(SoundWeather.of(level)), "Weather changed in " + level.dimension().location());
     }
 }

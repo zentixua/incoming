@@ -1,4 +1,4 @@
-package ua.zentix.incoming.util;
+package ua.zentix.base.api;
 
 /**
  * ISO 2533 standard atmosphere (also ICAO and US 1976 up to 20 km): troposphere to 11 km — temperature drops 6.5 K/km,

@@ -2,7 +2,7 @@ package ua.zentix.incoming.warhead;
 
 import net.minecraft.server.level.ServerLevel;
 import ua.zentix.incoming.strike.WeaponSpec;
-import ua.zentix.incoming.util.Air;
+import ua.zentix.base.api.Air;
 
 /**
  * A conventional strike's show ({@code docs/design/time.md} §8.3, rule 5): it lasts until its cloud has stopped rising and

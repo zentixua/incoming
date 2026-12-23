@@ -105,7 +105,7 @@ Ground fallout and fields: `fallout.md`. Design and deviations: `docs/DESIGN-nuk
   `NuclearEvents.motion`/`seconds`, past values `motionAt`/`secondsAt` from `util/StrikeHistory`; client
   `Active.motionTicksAt`/`clockTicksAt`. The show ends at `NukeClock.SHOW_S` or the first counted jump
   (`NuclearEvents.endShows`); blend end is an anchor (`rampRate`): a later k never moves the past.
-- World clocks (`util/WorldClock` javadoc): `now` (every jump: doses, grid), `rateClock`, `pace` (k ≥ 1), per dimension
+- World clocks (`base/api/WorldClock` javadoc): `now` (every jump: doses, grid), `rateClock`, `pace` (k ≥ 1), per dimension
   `counted` (nobody awake; held during a front, `NuclearStrikes.frontCrossing`, then counted only if still nobody awake,
   else unseen, `AirAwakeJumpProbeGameTests`; strikes born then take it, dropped if seen, `heldSeen`) and `unseen`. Awake
   is noted at `ServerTickEvent.Pre` (vanilla wakes sleepers in the skip). Fixed-time dimensions count no jumps. `/time
