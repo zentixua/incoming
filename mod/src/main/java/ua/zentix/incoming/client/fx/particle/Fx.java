@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.fx.particle;
 
+import ua.zentix.blast.law.Thermal;
 import ua.zentix.incoming.client.fx.layer.FxAtlas;
 import org.jetbrains.annotations.Nullable;
 import net.minecraft.client.Minecraft;

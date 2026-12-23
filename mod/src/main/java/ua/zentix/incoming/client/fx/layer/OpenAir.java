@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.fx.layer;
 
+import ua.zentix.base.api.sound.Outdoor;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.shaders.ProgramManager;
 import com.mojang.blaze3d.shaders.Uniform;

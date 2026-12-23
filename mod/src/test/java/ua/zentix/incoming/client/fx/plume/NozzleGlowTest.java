@@ -186,8 +186,8 @@ class NozzleGlowTest {
             assertTrue((c >> 8 & 255) <= prevGreen && (c & 255) <= prevBlue, "blushes when " + k);
             prevGreen = c >> 8 & 255;
             prevBlue = c & 255;
-            assertEquals(ua.zentix.incoming.nuclear.model.BlackBody.luminance(k), NozzleGlow.luminance(k),
-                    0.03 * ua.zentix.incoming.nuclear.model.BlackBody.luminance(k), "brightness at " + k);
+            assertEquals(ua.zentix.base.api.BlackBody.luminance(k), NozzleGlow.luminance(k),
+                    0.03 * ua.zentix.base.api.BlackBody.luminance(k), "brightness at " + k);
         }
     }
 

@@ -7,10 +7,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Quaterniond;
@@ -18,6 +21,7 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.BlockFacts;
 import ua.zentix.base.api.Material;
 import ua.zentix.base.api.Shock;
+import ua.zentix.base.api.Sightline;
 import ua.zentix.matter.Matter;
 import ua.zentix.matter.Solid;
 import ua.zentix.matter.Surroundings.Lamps;
@@ -47,6 +51,14 @@ public final class Scene {
         /** The kinds of ground it tells the engine of ({@link ua.zentix.matter.blocks.Land#kind}), by how their dust lies; what gives none is left out. */
         default Map<Dust, Lies> grounds() {
             return GROUNDS;
+        }
+
+        /** How high the land stands, as far as the client knows it: hills and houses between ear and blast, slopes that echo. Here only the loaded chunks. */
+        default Sightline.Heights heights(ClientLevel level) {
+            return (x, z) -> {
+                LevelChunk chunk = level.getChunkSource().getChunk(x >> 4, z >> 4, false);
+                return chunk == null ? Double.NaN : chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15) + 1;
+            };
         }
     }
 
@@ -118,6 +130,10 @@ public final class Scene {
 
     public static Map<Dust, Lies> grounds() {
         return host().grounds();
+    }
+
+    public static Sightline.Heights heights(ClientLevel level) {
+        return host().heights(level);
     }
 
     /** The kind of ground a block is where no mod has kinds of its own. */

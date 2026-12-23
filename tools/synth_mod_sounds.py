@@ -226,7 +226,7 @@ def black_rain(dur=7.0):
 
 def nuke_crack_far(dur=4.0, t_plus=1.2, pa=345.0):
     """Nuclear detonation front impact kilometers away: recording for when the game cannot play the model-generated track
-(client/sound/BlastPulse: its pressure and phase are at the listener; here they are typical values). Weak shock wave:
+(base/api/sound/BlastPulse: its pressure and phase are at the listener; here they are typical values). Weak shock wave:
 one pressure jump pa, smooth positive-phase decay t_plus and rarefaction (Friedlander pulse); no N-wave tail shock,
 which develops only beyond a hundred kilometers. Front rise time 0.17/pa s (wave itself maintains steepness, per sonic-boom
 measurements); hearing does not detect below 20 Hz, so a second-order Butterworth cut, causal: nothing before the front."""

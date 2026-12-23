@@ -1,5 +1,7 @@
 package ua.zentix.incoming.client.far;
 
+import ua.zentix.base.api.Sightline;
+
 /** Bounded block-cell cache, including absent terrain and every LOD backend. No boxed coordinate keys. */
 final class DustHeightCache {
     // Values must not retain their weak world keys. All strike samplers in a world share these cells.
