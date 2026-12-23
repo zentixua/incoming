@@ -185,7 +185,7 @@ public final class ClientScenario {
             return;
         }
         if (scenario.startsWith("mp-")) {
-            new MultiplayerScenario("mp-a".equals(scenario)); // your own server, without a script world (tools/mp_scenario.sh)
+            new MultiplayerScenario(scenario.endsWith("-a"), scenario.startsWith("mp-house")); // your own server, without a script world (tools/mp_scenario.sh)
             return;
         }
         if ("leak".equals(scenario)) {

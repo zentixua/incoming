@@ -3,6 +3,7 @@ package ua.zentix.blast.run;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiPredicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
@@ -30,8 +31,15 @@ final class Author {
     final Explosion x;
     final DamageSource source;
     private final ExplosionDamageCalculator rules;
+    private final BiPredicate<Explosion, Entity> spared;
 
     Author(Explosion x) {
+        this(x, (e, b) -> false);
+    }
+
+    /** @param spared whom it neither hurts nor pushes, where the author says so by code of its own */
+    Author(Explosion x, BiPredicate<Explosion, Entity> spared) {
+        this.spared = spared;
         this.x = x;
         source = source(x);
         rules = (ExplosionDamageCalculator) get(CALCULATOR, x);
@@ -55,6 +63,10 @@ final class Author {
 
     static boolean lights(Explosion x) {
         return (boolean) get(FIRE, x);
+    }
+
+    boolean spares(Entity body) {
+        return body.ignoreExplosion(x) || spared.test(x, body);
     }
 
     /** What our law takes from the body's health, or what the author has set instead. */

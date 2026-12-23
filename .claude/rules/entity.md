@@ -42,6 +42,9 @@ paths:
   the leg; `flown` (the path as flown) gives time to impact and range, since counting straight legs announces a hairpin
   route at a fraction of its flight and cuts its range; a turn point inside the turn circle is passed on the turn; the
   reapproach follows the autopilot's own test and latch (`Route.Turning`, `RouteTest`, scenario `missile_rail.point.beside`).
+  The missile's time to impact and range are its own autopilot flown ahead (`MissileForecast`): geometry misjudges
+  whether it dives or loops near its launcher. A decision added to `MissileAutopilot` must be in its `save`, or the
+  forecast flies without it.
 - Operator route `strike/Waypoints` (limits checked by `ServerActions.routeProblem`); pop-up after points only for
   `Route.byOperator`. `Orbit`: circle from the loiter bank, capped by the ticking area and dive pitch, over the target's
   eased present speed (`Orbit.easeTargetSpeed`), never a latched maximum. `Mission` spends range by actual travel, so
@@ -60,7 +63,8 @@ paths:
   pulling the whole load in the pitch plane leaves the turn none.
 - Target inside the turn circle on the final leg: `Autopilot.Reapproach` latches fly-on, then turns back;
   also where an uncommitted dive from cruise cannot reach an aim ahead (`Autopilot.diveReaches`, via = aim,
-  `DiveOverOwnAimTest`); waypoints are
+  `DiveOverOwnAimTest`), and a missile whose pop-up has not begun and whose dive cannot reach the aim from its height
+  (off the launch climb, ~300 blocks up; scenario `missile_rail.point.waypoints`); waypoints are
   flown by. Inside means by more than `reachPad`: an aim dead ahead at roll-in distance lies on the circle, and a hair
   of offset would cancel a dive for a tick (`DroneDiveTest`). Guards: `MissileBuildingGameTests`,
   `AutopilotPropertiesTest` (random flights, every one hits).
