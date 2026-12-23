@@ -117,6 +117,7 @@ neoForge {
             sourceSet = sourceSets.lab
             gameDirectory = project.file('run/server')
             systemProperty 'lab.bench', System.getenv('LAB_BENCH') ?: '0'
+            systemProperty 'lab.hits', System.getenv('LAB_HITS') ?: '0'
             programArgument '--nogui'
         }
         partsClient {

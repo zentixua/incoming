@@ -24,6 +24,7 @@ import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import ua.zentix.destruction.run.Boxes;
+import ua.zentix.destruction.run.Hull;
 import ua.zentix.destruction.run.Motion;
 import ua.zentix.destruction.run.Piece;
 
@@ -205,6 +206,62 @@ public final class Solids implements Motion {
         s.turn.set(q.getX(), q.getY(), q.getZ(), q.getW());
         s.speed.set(l.getX(), l.getY(), l.getZ());
         s.spin.set(a.getX(), a.getY(), a.getZ());
+    }
+
+    // ---- bodies of others ----
+
+    /** It does not fall here: its owner sees to that. Standing blocks hold it, so one that lies on the ground is crushed and not pushed through. */
+    @Override
+    public void put(Hull h) {
+        if (h.changed) {
+            remove(h);
+            h.changed = false;
+            boxes.open(1, 1, 1);
+            h.boxes(boxes);
+            var all = new StaticCompoundShapeSettings();
+            int[] b = boxes.at;
+            float s = h.scale(), gap = .03f;
+            var m = h.mid();
+            for (int i = 0; i < boxes.size; i++) {
+                int o = i * 6;
+                all.addShape((b[o] + b[o + 3] / 2f - m.x()) * s, (b[o + 1] + b[o + 4] / 2f - m.y()) * s, (b[o + 2] + b[o + 5] / 2f - m.z()) * s,
+                        new BoxShape(b[o + 3] / 2f * s - gap, b[o + 4] / 2f * s - gap, b[o + 5] / 2f * s - gap));
+            }
+            var body = new BodyCreationSettings();
+            body.setShape(all.create().get().getPtr());
+            body.setMotionType(EMotionType.Dynamic);
+            body.setObjectLayer(MOVING);
+            body.setFriction(.5f);
+            body.setGravityFactor(0);
+            body.setLinearDamping(0);
+            body.setAllowSleeping(false);
+            body.setOverrideMassProperties(EOverrideMassProperties.CalculateInertia);
+            body.getMassPropertiesOverride().setMass(h.mass());
+            h.body = bodies.createAndAddBody(body, EActivation.Activate);
+        }
+        var at = h.at();
+        var turn = h.turn();
+        var v = h.speed();
+        bodies.setPositionAndRotation(h.body, new RVec3(at.x(), at.y(), at.z()), new Quat(turn.x(), turn.y(), turn.z(), turn.w()), EActivation.Activate);
+        bodies.setLinearVelocity(h.body, new Vec3(v.x(), v.y(), v.z()));
+        bodies.setAngularVelocity(h.body, new Vec3(0, 0, 0));
+    }
+
+    @Override
+    public void read(Hull h) {
+        bodies.getPositionAndRotation(h.body, p, q);
+        bodies.getLinearAndAngularVelocity(h.body, l, a);
+        h.at().set((float) p.xx(), (float) p.yy(), (float) p.zz());
+        h.turn().set(q.getX(), q.getY(), q.getZ(), q.getW());
+        h.speed().set(l.getX(), l.getY(), l.getZ());
+    }
+
+    @Override
+    public void remove(Hull h) {
+        if (h.body == -1) return;
+        bodies.removeBody(h.body);
+        bodies.destroyBody(h.body);
+        h.body = -1;
     }
 
     @Override

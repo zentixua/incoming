@@ -1,5 +1,6 @@
 package ua.zentix.lab;
 
+import dev.ryanhcode.sable.companion.SubLevelAccess;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +26,7 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlac
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -32,6 +34,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Consequences;
+import ua.zentix.base.api.Craft;
 import ua.zentix.base.api.WorldRules;
 import ua.zentix.destruction.api.Destruction;
 import ua.zentix.destruction.law.Cells;
@@ -60,7 +63,7 @@ public final class FallGameTests {
     }
 
     /** Blocks of the box that nothing holds: no way to the ground over blocks that touch by a face or an edge, as in the law: roofs are stairs. */
-    private static int hanging(ServerLevel l, BlockPos o, int w, int h, int d) {
+    static int hanging(ServerLevel l, BlockPos o, int w, int h, int d) {
         return hanging(l, o, w, h, d, null);
     }
 
@@ -424,6 +427,54 @@ public final class FallGameTests {
             test.assertTrue(items(l, o, Items.DIAMOND) + chestsIn(l, o) * 7 == 7 * chests.size(), "diamonds " + items(l, o, Items.DIAMOND));
             test.assertTrue(emerald == 0, emerald + " blocks a player took lie there again");
             test.assertTrue(ores == ore || !l.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS), "ore " + ore + " -> " + ores);
+        }).thenSucceed();
+    }
+
+    /** A roof that comes down on a craft breaks it and lies on the ground round it, not in it; a craft further off is not touched. Without Sable there is nothing to see. */
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 20000)
+    public static void aRoofFallsOnACraft(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        if (!ModList.get().isLoaded("sable")) {
+            test.succeed();
+            return;
+        }
+        BlockPos o = place(test, 25), under = o.offset(2, 0, 2), far = o.offset(40, 0, 2);
+        for (BlockPos p : BlockPos.betweenClosed(o.offset(0, 14, 0), o.offset(8, 16, 8))) l.setBlock(p, Blocks.BRICKS.defaultBlockState(), 2);
+        for (BlockPos p : BlockPos.betweenClosed(o.offset(-1, 0, 4), o.offset(-1, 16, 4))) l.setBlock(p, Blocks.BRICKS.defaultBlockState(), 2);
+        List<SubLevelAccess> crafts = new ArrayList<>();
+        // the game's test server runs ahead of Sable, which has no ground there yet: they hover, as craft in flight do
+        test.onEachTick(() -> {
+            for (int i = 0; i < crafts.size(); i++) {
+                SubLevelAccess c = crafts.get(i);
+                Vec3 at = Craft.center(c), off = Vec3.atLowerCornerOf(i == 0 ? under : far).add(2.5, 3, 2.5).subtract(at), plot = Craft.toPlot(c, at);
+                if (off.length() < 20) Craft.push(c, plot, Craft.toPlot(c, at.add(off.scale(4).subtract(Craft.velocity(l, c, plot)))).subtract(plot));
+            }
+        });
+        for (BlockPos c : List.of(under, far)) {
+            for (BlockPos p : BlockPos.betweenClosed(c, c.offset(4, 4, 4))) l.setBlock(p, Blocks.OAK_PLANKS.defaultBlockState(), 2);
+            for (BlockPos p : BlockPos.betweenClosed(c.offset(1, 1, 1), c.offset(3, 3, 3))) l.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+            l.getServer().getCommands().performPrefixedCommand(l.getServer().createCommandSourceStack().withLevel(l),
+                    "sable assemble area %d %d %d %d %d %d".formatted(c.getX(), c.getY(), c.getZ(), c.getX() + 4, c.getY() + 4, c.getZ() + 4));
+        }
+        test.startSequence().thenWaitUntil(() -> {
+            crafts.clear();
+            for (BlockPos c : List.of(under, far)) crafts.addAll(Craft.near(l, Vec3.atCenterOf(c.offset(2, 2, 2)), 1));
+            test.assertTrue(crafts.size() == 2, "crafts: " + crafts.size());
+        }).thenIdle(20).thenExecute(() -> {
+            for (int i = 0; i < 2; i++) test.assertTrue(Craft.center(crafts.get(i)).distanceTo(Vec3.atLowerCornerOf(i == 0 ? under : far).add(2.5, 3, 2.5)) < 1.5, "it does not hover: " + Craft.center(crafts.get(i)).subtract(Vec3.atLowerCornerOf(o)));
+            test.assertTrue(BlastGameTests.planks(l, crafts.get(0)) == 98, "it is not whole before");
+            knock(l, o.offset(-1, 0, 4), o.offset(-1, 13, 4), o);
+        }).thenIdle(10).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenExecute(() -> {
+            int left = 0, in = 0;
+            for (SubLevelAccess c : Craft.near(l, Vec3.atCenterOf(o), 30)) left += BlastGameTests.planks(l, c);
+            for (BlockPos p : BlockPos.betweenClosed(o.offset(-20, 0, -20), o.offset(28, 17, 28))) if (!l.getBlockState(p).isAir())
+                for (BlockPos b : Craft.plotBlocksAt(l, Vec3.atCenterOf(p))) if (!l.getBlockState(b).isAir()) in++;
+            int bricks = count(l, o, 9, 17, 9), dropped = items(l, o, Items.OAK_PLANKS);
+            System.out.println("FALL craft: " + left + " of 98 planks left, " + dropped + " as items, " + bricks + " blocks lie round it, " + in + " in it");
+            test.assertTrue(left < 90, "the roof went through it: " + left + " planks");
+            test.assertTrue(in == 0, in + " blocks of rubble lie in it");
+            test.assertTrue(dropped > 0, "nothing of it dropped");
+            test.assertTrue(BlastGameTests.planks(l, crafts.get(1)) == 98, "the far one was touched");
         }).thenSucceed();
     }
 

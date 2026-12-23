@@ -34,6 +34,8 @@ public final class Collapse {
     private static final int LOOKS = 3;
     /** A piece above this many blocks is a big one: the struck part breaks off it, the rest goes on. */
     private static final int BIG = 120;
+    /** Standing blocks this far round the middle of a craft hold it, m. */
+    private static final float HELD = 24;
 
     /** A block that went to rest: its number, the cell, and how it lay the moment before, for the last quarter of a second of the way. */
     public record Rest(int block, int x, int y, int z, float fx, float fy, float fz, Quaternionf turn) {}
@@ -80,6 +82,7 @@ public final class Collapse {
     private int[] liesX = new int[256], liesY = new int[256], liesZ = new int[256];
     private Frame frame;
     private final Motion solids;
+    private final List<Hull> hulls = new ArrayList<>();
     private final SplittableRandom rnd;
     private final int reach, most;
     /** Pieces of the step not looked at yet: they are out of the list and still in the physics. */
@@ -128,7 +131,23 @@ public final class Collapse {
     }
 
     private boolean full(float x, float y, float z) {
-        return at(floor(x) + x0, floor(y) + y0, floor(z) + z0).solid();
+        return at(floor(x) + x0, floor(y) + y0, floor(z) + z0).solid() || hull(x, y, z);
+    }
+
+    /** A craft is in the place. */
+    private boolean hull(float x, float y, float z) {
+        for (Hull h : hulls) if (h.full(x, y, z)) return true;
+        return false;
+    }
+
+    /** The craft near the pieces, each {@link Hull#place placed} where it is now. */
+    public void hulls(List<Hull> near) {
+        for (Hull h : hulls) if (!near.contains(h)) solids.remove(h);
+        hulls.clear();
+        for (Hull h : near) if (h.ready()) {
+            solids.put(h);
+            hulls.add(h);
+        } else solids.remove(h);
     }
 
     private static int floor(float v) {
@@ -364,6 +383,7 @@ public final class Collapse {
     /** Frees the native side; the event is over. */
     public void free() {
         for (Piece p : pieces) solids.remove(p);
+        hulls(List.of());
         pieces.clear();
         solids.close();
     }
@@ -515,7 +535,9 @@ public final class Collapse {
             p.spinWas.set(p.spin);
             solids.near(p.at.x, p.at.y, p.at.z, p.radius + 1.2f + p.speed.length() * DT);
         }
+        for (Hull h : hulls) solids.near(h.at().x, h.at().y, h.at().z, Math.min(HELD, h.radius()) + h.speed().length() * DT);
         solids.step(DT);
+        for (Hull h : hulls) solids.read(h);
         long t2 = System.nanoTime();
         nsPhysics += t2 - t1;
         List<Piece> was = new ArrayList<>(pieces);
@@ -526,6 +548,7 @@ public final class Collapse {
             if (!lives(p)) drop(p);
             else pieces.add(p);
         }
+        for (Hull h : hulls) h.broke();
         nsPieces += System.nanoTime() - t2;
     }
 
@@ -681,17 +704,26 @@ public final class Collapse {
 
     /** The load of a blow, or of a weight at rest, on the standing blocks right under the piece. */
     private void press(Piece p, float blow) {
-        if (frame == null) return;
+        if (frame == null && hulls.isEmpty()) return;
         Vector3f c = new Vector3f();
-        int under = 0;
+        int under = 0, on = 0;
         int[] nodes = new int[Math.min(p.size(), 512)];
-        for (int k = 0; k < p.size() && under < nodes.length; k++) {
+        for (int k = 0; frame != null && k < p.size() && under < nodes.length; k++) {
             p.centre(k, c);
             int i = frame.at(floor(c.x) + x0, floor(c.y - .75f) + y0, floor(c.z) + z0);
             if (i >= 0) nodes[under++] = i;
         }
-        double load = Math.min(150, p.mass * blow / (G * DT) * .6 / Math.max(1, under));
+        List<IntOpenHashSet> hit = new ArrayList<>(hulls.size());
+        for (Hull h : hulls) {
+            var cells = new IntOpenHashSet();
+            hit.add(cells);
+            if (h.at().distance(p.at) > h.radius() + p.radius + 1.5f) continue;
+            for (int k = 0; k < p.size() && k < 512; k++) h.near(p.centre(k, c), cells);
+            on += cells.size();
+        }
+        double load = Math.min(150, p.mass * blow / (G * DT) * .6 / Math.max(1, under + on));
         for (int i = 0; i < under; i++) frame.press(nodes[i], load);
+        for (int i = 0; on > 0 && i < hulls.size(); i++) for (int cell : hit.get(i)) hulls.get(i).press(cell, load);
     }
 
     private void settle(Piece p) {
@@ -730,6 +762,10 @@ public final class Collapse {
                 y = best;
                 z = bz;
             }
+            if (caught(x, floor(c[k].y + .25f) + y0, y, z)) {
+                crumbs.add(new Crumb(b, c[k].x, c[k].y, c[k].z, 0, 0, 0));
+                continue;
+            }
             now.put(key(x, y, z), b);
             liesX[b] = x;
             liesY[b] = y;
@@ -740,6 +776,12 @@ public final class Collapse {
             if (frame != null) carry(x, y, z, stuff[b].hold().weight());
             rests.add(new Rest(b, x, y, z, c[k].x, c[k].y, c[k].z, new Quaternionf(p.turn)));
         }
+    }
+
+    /** A craft is in the way down, or in the place itself: rubble lies in the world's cells, and there is none for it on a craft or in it. */
+    private boolean caught(int x, int from, int y, int z) {
+        for (int k = Math.max(from, y); k >= y && !hulls.isEmpty(); k--) if (hull(x - x0 + .5f, k - y0 + .5f, z - z0 + .5f)) return true;
+        return false;
     }
 
     private int lowest(int x, int y, int z) {

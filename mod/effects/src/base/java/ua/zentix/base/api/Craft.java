@@ -133,14 +133,7 @@ public final class Craft {
 
             @Override
             public Vec3 velocity(Vec3 at) {
-                try {
-                    Vec3 plot = sub.logicalPose().transformPositionInverse(at);
-                    Vector3d v = companion().getVelocity(level, sub, new Vector3d(plot.x, plot.y, plot.z), new Vector3d());
-                    return new Vec3(v.x, v.y, v.z).scale(VELOCITY_PER_TICK);
-                } catch (RuntimeException | LinkageError e) {
-                    fail(e);
-                    return Vec3.ZERO;
-                }
+                return Craft.velocity(level, sub, toPlot(sub, at)).scale(VELOCITY_PER_TICK);
             }
 
             @Override
@@ -164,6 +157,17 @@ public final class Craft {
             if (inPlotGrid(level, new net.minecraft.world.level.ChunkPos(b))) out.add(b);
         }
         return out;
+    }
+
+    /** World velocity of a point of the craft, given in its frame, m/s. */
+    public static Vec3 velocity(Level level, SubLevelAccess sub, Vec3 plot) {
+        try {
+            Vector3d v = companion().getVelocity(level, sub, new Vector3d(plot.x, plot.y, plot.z), new Vector3d());
+            return new Vec3(v.x, v.y, v.z);
+        } catch (RuntimeException | LinkageError e) {
+            fail(e);
+            return Vec3.ZERO;
+        }
     }
 
     /** Craft center in the world. */
