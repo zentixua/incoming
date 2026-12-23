@@ -44,14 +44,15 @@ void main() {
     // Of rays two pixels apart the window holds four, six or nine by its place among them: its bounds jump from pixel to pixel, and grain whose past is cut
     // to them every frame stood as a net of dots, close by and in motion, towards the eye too. There the past is judged by a window so wide and soft that its place does not
     // matter; only where rays are grain, that is differ from the next as much as from any: where they agree there are folds to be kept
-    float one = x.x, slides = smoothstep(.05, .5, moved), broad = HALF.x == 2 ? max(slides, PIX.w) : 0.; int R = 1 + min(HALF.x, 1), by = max(HALF.x, 1); ivec2 f0 = first(q - R) - q;       // few rays judge the past badly: a wider window on the chessboard
-    ivec2 at = q; vec4 near_ = x;
-    if (broad > 0.) {                                               // one: m a pixel covers at the nearest matter beside, for a ray through a hole in it reports none
+    float one = x.x, slides = smoothstep(.05, .5, moved), broad = 0.; int R = 1 + min(HALF.x, 1), by = max(HALF.x, 1); ivec2 f0 = first(q - R) - q;       // few rays judge the past badly: a wider window on the chessboard
+    ivec2 at = q; vec4 near_ = x; vec2 pn = pu; float mn = moved;    // of the nearest matter beside
+    if (HALF.x == 2) {                                              // one: m a pixel covers there, for a ray through a hole in it reports none
         for (int j = f0.y; j <= R; j += by) for (int i = f0.x; i <= R; i += by) { ivec2 p = clamp(q + ivec2(i, j), low, hi); if (!rayed(p)) continue; vec2 a = away_[(p.y - held.y) * HELD + p.x - held.x]; if (alike(a, x.xy) && a.x < one) { one = a.x; at = p; } }
-        one *= PIX.z; broad *= 1. - smoothstep(.03, .08, one); if (broad > 0.) { R = FAR; f0 = first(q - R) - q; }
+        near_.x = one; one *= PIX.z; broad = 1. - smoothstep(.03, .08, one);
         // Rays that end in a near lobe have a past, those that slip by it to a far one often none: by its own ray each pixel showed the old picture or the
         // new, a net again. The nearest matter beside finds the past for all of them
-        if (broad > 0. && at != q) { near_ = vec4(one / PIX.z, x.y, texelFetch(AUX, at, 0).zw); pu = near_.zw + (vec2(q) + .5) / PIX.xy; moved = length(near_.zw * PIX.xy); slides = smoothstep(.05, .5, moved); }
+        if (broad > 0. && at != q) { near_.zw = texelFetch(AUX, at, 0).zw; pn = near_.zw + (vec2(q) + .5) / PIX.xy; mn = length(near_.zw * PIX.xy); slides = max(slides, smoothstep(.05, .5, mn)); }
+        broad *= max(slides, PIX.w); if (broad > 0.) { R = FAR; f0 = first(q - R) - q; }
     }
     const vec3 EYES = vec3(.2126, .7152, .0722);
     vec4 wm = vec4(0), wm2 = vec4(0), ws = vec4(0), wf = vec4(0); float wn = 0., wsn = 0., wfn = 0., step_ = 0., steps = 0.;       // the wide window's; how far rays are from the next, squared
@@ -70,10 +71,12 @@ void main() {
     m /= n; vec4 dev = sqrt(max(m2 / n - m * m, 0.)); soft /= sw;
     if (broad > 0. && steps > 0.) {
         wm /= wn; vec4 of = max(wm2 / wn - wm * wm, 0.); float dim = .2 * (1. - smoothstep(.015, .03, one));       // the closer, the wider a fold
-        broad *= 1. - smoothstep(.1 + dim, .4 + dim, 1. - step_ / steps / max(2. * dot(of.rgb, EYES), 1e-9)); of = sqrt(of);
+        // what crosses the screen so fast shows no folds, and the edges of lobes pass for them: there the window stays
+        broad *= max(1. - smoothstep(.1 + dim, .4 + dim, 1. - step_ / steps / max(2. * dot(of.rgb, EYES), 1e-9)), smoothstep(4., 16., mn)); of = sqrt(of);
         ws = clamp(ws / wsn, wm - .7 * of, wm + .7 * of);           // a lone bright ray is no spot either
         m = mix(m, wm, broad); dev = mix(dev, of, broad);
     } else broad = 0.;
+    if (broad > .5) { pu = pn; moved = mn; } else near_ = x;
     float age = 0.; vec4 old = vec4(0);
     if (KEEP > 1. && all(greaterThan(pu, vec2(0))) && all(lessThan(pu, vec2(1)))) {
         vec2 f = pu * PIX.xy - .5, b = floor(f); f -= b; float s = 0.;
