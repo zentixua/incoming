@@ -8,7 +8,7 @@ import org.jetbrains.annotations.Nullable;
  * What a block is made of, one shared object per material: laws compare and read, never allocate. A block of a building stands for
  * a real element (a brick wall, a floor slab), so its {@link #thickness} is that element's, not one metre.
  * <p>
- * Densities are handbook values. Thickness: 0.38-0.40 m masonry wall, 0.20 m reinforced slab, boards on a frame 0.04 m, glazing
+ * Densities are handbook values. Thickness: 0.25-0.30 m masonry wall, 0.20 m reinforced slab, boards on a frame 0.04 m, glazing
  * 0.008 m. Bending strengths are effective (est.); what they are checked against is in the destruction part.
  *
  * @param name     its name in data ({@link #named})

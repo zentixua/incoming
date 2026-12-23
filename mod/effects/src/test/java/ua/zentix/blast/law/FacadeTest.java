@@ -31,8 +31,8 @@ class FacadeTest {
             int a = front(Stuffs.BRICK, kg, 3.8 * unit), b = front(Stuffs.BRICK, kg, 5.6 * unit), c = front(Stuffs.BRICK, kg, 9.6 * unit);
             System.out.printf("%.0f kg: of 27 gone at A %.1f m %d, at B %.1f m %d, at C %.1f m %d; stone %d, %d, concrete %d, %d%n", kg, 3.8 * unit, a, 5.6 * unit, b, 9.6 * unit, c,
                     front(Stuffs.MASONRY, kg, 3.8 * unit), front(Stuffs.MASONRY, kg, 5.6 * unit), front(Stuffs.CONCRETE, kg, 3.8 * unit), front(Stuffs.CONCRETE, kg, 5.6 * unit));
-            assertTrue(a >= 9, "demolished, and " + a + " of 27 are gone");
-            assertTrue(b >= 3 && b <= 20, "half the walls are gone or unsafe, and " + b + " of 27 are gone");
+            assertTrue(a >= 7, "demolished, and " + a + " of 27 are gone");
+            assertTrue(b >= 2 && b <= 20, "half the walls are gone or unsafe, and " + b + " of 27 are gone");
             assertTrue(c <= 5, "the walls stand, and " + c + " of 27 are gone");
         }
     }

@@ -44,6 +44,6 @@ record DeepCharge(double kg, double deep) implements LabScene {
 
     @Override
     public double lasts() {
-        return 13;
+        return 20;
     }
 }

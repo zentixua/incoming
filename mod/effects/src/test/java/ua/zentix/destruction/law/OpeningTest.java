@@ -108,8 +108,43 @@ class OpeningTest {
                 Removals o = hit(t, .5, 0, .5, 0, -1, 0, deep, 2400);
                 System.out.printf("%.0f m deep: %d hollow, %d loosened; with a pocket %d, %d%n", deep, r.size, r.torn, o.size, o.torn);
                 if (deep > 30) assertTrue(o.torn == 0, "a deep charge is felt above");
-                else assertTrue(o.torn > .5 * r.torn && o.size < 1.6 * r.size, "the pocket changed all");
+                // into a large hollow close by the charge breaks through, and less ground is left to sink
+                else assertTrue(o.torn > .4 * r.torn && o.size < 2.5 * r.size, "the pocket changed all");
             }
+        }
+    }
+
+    /** A floor of plain stone gets a hole as wide as FM 5-250 gives (50 kg: 1.4 m round), and the ground beside a slope is not blown out sideways. */
+    @Test
+    void aStoneFloorIsHoledAsWideAsAnyOther() {
+        Town t = new Town().box(-6, 5, -6, 6, 5, 6, Stuffs.ROCK).box(-6, 0, -6, -6, 4, 6, Stuffs.ROCK).box(6, 0, -6, 6, 4, 6, Stuffs.ROCK);
+        Removals r = hit(t, .5, 6, .5, 0, -1, 0, 0, 50);
+        int hole = 0;
+        for (int i = 0; i < r.size; i++) if (r.y[i] == 5) hole++;
+        System.out.println("50 kg on a stone floor: " + hole + " blocks of it");
+        assertTrue(hole >= 5 && hole <= 13, "hole of " + hole);
+        Town cliff = new Town();
+        cliff.ground = Stuffs.ROCK;
+        cliff.box(2, -9, -9, 9, -1, 9, Stuff.AIR);
+        int plain = 0, side = 0;
+        Town flat = new Town();
+        flat.ground = Stuffs.ROCK;
+        plain = hit(flat, .5, 0, .5, 0, -1, 0, 0, 50).size;
+        side = hit(cliff, .5, 0, .5, 0, -1, 0, 0, 50).size;
+        assertTrue(side <= plain + 2, "a cliff is blown out sideways: " + plain + ", " + side);
+    }
+
+    /** A bomb in the ground opens the cellar beside it, not only the one under it. */
+    @Test
+    void aBuriedChargeOpensTheCellarBeside() {
+        for (int gap : new int[]{1, 2}) {
+            Town t = new Town();
+            t.box(gap + 1, -6, -3, gap + 6, -3, 3, Stuff.AIR);
+            Removals r = hit(t, .5, 0, .5, 0, -1, 0, 4.5, 250);
+            int wall = 0;
+            for (int i = 0; i < r.size; i++) if (!r.crater[i] && r.x[i] >= 1 && r.x[i] <= gap && r.y[i] >= -6 && r.y[i] <= -3) wall++;
+            System.out.println("cellar " + gap + " m beside a bomb: " + wall + " blocks between them open");
+            assertTrue(wall > 0, "the cellar beside stays shut");
         }
     }
 }

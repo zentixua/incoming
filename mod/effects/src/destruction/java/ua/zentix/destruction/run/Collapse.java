@@ -107,9 +107,9 @@ public final class Collapse {
         solids = Physics.make((x, y, z) -> at(x + x0, y + y0, z + z0).solid(), G, most);
     }
 
-    /** Of a cell. */
-    public interface Owed {
-        boolean is(int x, int y, int z);
+    /** Of a cell, and the block that lies there by this fall's own count, below 0 for none. */
+    public interface Own {
+        boolean is(int x, int y, int z, int block);
     }
 
     /** The cell itself and those beside it. */
@@ -210,17 +210,15 @@ public final class Collapse {
 
     /**
      * The world went on while this fall ran: {@code after} is how it stands now, where it differs from what this fall made of it, others have built or
-     * dug. {@code owed}: cells whose change by this fall the world does not show yet.
+     * dug. {@code own}: of a cell this fall has changed, whether what the world shows there is its own work.
      */
-    public void refresh(Cells after, Owed owed) {
+    public void refresh(Cells after, Own own) {
         boolean other = false;
         for (var it = now.long2IntEntrySet().fastIterator(); it.hasNext(); ) {
             var e = it.next();
             long k = e.getLongKey();
             int x = (int) (k >> 38), y = (int) (k << 52 >> 52), z = (int) (k << 26 >> 38), b = e.getIntValue();
-            if (pending.containsKey(k) || owed.is(x, y, z)) continue;
-            Stuff s = after.at(x, y, z);
-            if (b == EMPTY ? !s.solid() : s.equals(stuff[b])) continue;
+            if (pending.containsKey(k) || own.is(x, y, z, b) || b == EMPTY && after.at(x, y, z).form() == Stuff.Form.VOID) continue;
             if (b >= 0) rubble.rem(b);
             it.remove();
             other = true;
@@ -239,7 +237,7 @@ public final class Collapse {
         before = after;
         solids.changed();
         // what the frame knows is no longer what stands
-        if (other) tore = true;
+        if (other && frame != null) tore = due = true;
     }
 
     /** Still something to do. */
@@ -297,7 +295,7 @@ public final class Collapse {
 
     /** Looks at the building as it stood before the blocks went, then takes them out. */
     private void look() {
-        if (px.isEmpty()) return;
+        if (px.isEmpty() && !(tore && frame != null)) return;
         if (!falls) {
             px.clear();
             py.clear();
@@ -499,7 +497,7 @@ public final class Collapse {
             due = false;
             look();
         }
-        if (open == 0 && frame != null && steps % LOOKS == 0 && frame.step(LOOKS * DT)) {
+        if (open == 0 && !due && frame != null && steps % LOOKS == 0 && frame.step(LOOKS * DT)) {
             for (int i : frame.crushed) {
                 int k = leave(frame.x[i], frame.y[i], frame.z[i], frame.stuff[i]);
                 crumbs.add(new Crumb(k, frame.x[i] - x0 + .5f, frame.y[i] - y0 + .5f, frame.z[i] - z0 + .5f, 0, 0, 0));

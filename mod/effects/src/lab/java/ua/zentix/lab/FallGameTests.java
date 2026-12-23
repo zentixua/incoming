@@ -275,6 +275,22 @@ public final class FallGameTests {
         }).thenSucceed();
     }
 
+    /** A house set and hit in one tick, after somebody has looked at the place in it: it breaks all the same. */
+    @GameTest(template = "pad", batch = "same_tick", timeoutTicks = 20000)
+    public static void whatIsBuiltAndHitInOneTickBreaks(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        BlockPos o = place(test, 24);
+        test.startSequence().thenIdle(3).thenExecute(() -> {
+            Destruction.open(l, o, House.cause()).close();
+            for (BlockPos p : BlockPos.betweenClosed(o, o.offset(0, 5, 9))) l.setBlockAndUpdate(p, Blocks.BRICKS.defaultBlockState());
+            knock(l, o, o.offset(0, 5, 9), o);
+        }).thenIdle(10).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenExecute(() -> {
+            int left = 0;
+            for (BlockPos p : BlockPos.betweenClosed(o.above(3), o.offset(0, 5, 9))) if (l.getBlockState(p).is(Blocks.BRICKS)) left++;
+            test.assertTrue(left == 0, left + " bricks stand");
+        }).thenSucceed();
+    }
+
     /** Blocks knocked out in one tick of a big house leave the world at once, not after the long look at what stood on them. */
     @GameTest(template = "pad", batch = "at_once", timeoutTicks = 20000)
     public static void blocksKnockedOutGoAtOnce(GameTestHelper test) {

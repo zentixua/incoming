@@ -36,6 +36,7 @@ import net.neoforged.neoforge.common.Tags;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import ua.zentix.base.api.BlockWindow;
 import ua.zentix.base.api.BlockWriter;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Consequences;
@@ -87,7 +88,10 @@ public final class Wreck {
     /** The world round it. Others change it while this fall runs, so an event that comes later has a new one taken. */
     private Seen shot;
     private int shotAt;
-    private boolean old;
+    /** An event came; one of its blocks is not what the shot shows. */
+    private boolean old, wrong;
+    /** Cells this fall has changed, or is about to. */
+    private final LongOpenHashSet mine = new LongOpenHashSet();
     /** Null: no physics on this machine, falls end at once by {@link Fall}. */
     @Nullable private final Collapse run;
     @Nullable private final Track track;
@@ -189,6 +193,7 @@ public final class Wreck {
     }
 
     public void remove(int x, int y, int z, float vx, float vy, float vz, boolean crushed) {
+        doubt(x, y, z);
         if (run != null) orders.add(() -> run.remove(x, y, z, vx, vy, vz, crushed));
         else still.add(x, y, z, vx, vy, vz, crushed, false);
     }
@@ -207,7 +212,7 @@ public final class Wreck {
 
     public void weakened(int x, int y, int z, float share) {
         idle = 0;
-        old = true;
+        doubt(x, y, z);
         if (run != null) orders.add(() -> run.weakened(x, y, z, share));
         else if (share <= 0) still.add(x, y, z, 0, 0, 0, true, false);
     }
@@ -295,15 +300,24 @@ public final class Wreck {
         });
     }
 
+    /** A block of an event that is not as the shot shows it, and not by this fall: the shot is out of date. */
+    private void doubt(int x, int y, int z) {
+        if (!wrong && !mine.contains(BlockPos.asLong(x, y, z)) && !shot.current(level, x, y, z)) wrong = true;
+    }
+
     /** Before an event is worked in: a new look at the world, if others may have changed it. No job runs now. */
     private void refresh() {
-        if (!old || ticks - shotAt < FRESH) return;
+        boolean now = wrong || old && ticks - shotAt >= FRESH;
         old = false;
+        if (!now) return;
+        // others changed the place in this very tick, after somebody's copy of it
+        if (wrong) BlockWindow.stale(level);
+        wrong = false;
         shotAt = ticks;
         Seen after = shot = new Seen(level, centre, SEEN, writer);
         LongOpenHashSet owed = new LongOpenHashSet();
         for (Change c : changes) if (c.kind != Kind.BITS) owed.add(c.at);
-        orders.addFirst(() -> run.refresh(after, (x, y, z) -> owed.contains(BlockPos.asLong(x, y, z))));
+        orders.addFirst(() -> run.refresh(after, (x, y, z, b) -> owed.contains(BlockPos.asLong(x, y, z)) || b >= 0 && after.state(x, y, z).is(look(b).getBlock())));
     }
 
     private Seen look() {
@@ -337,7 +351,7 @@ public final class Wreck {
         bytes += news.length;
         blows();
         carried();
-        for (int b : run.left) changes.add(new Change(Kind.LEAVES, b, BlockPos.asLong(run.cellX(b), run.cellY(b), run.cellZ(b)), look(b), null));
+        for (int b : run.left) moves(new Change(Kind.LEAVES, b, BlockPos.asLong(run.cellX(b), run.cellY(b), run.cellZ(b)), look(b), null));
         for (Collapse.Rest r : run.rests) {
             BlockState s = look(r.block()), lies = Materials.lies(s, r.turn(), r.block());
             look(r.block(), lies);
@@ -348,8 +362,13 @@ public final class Wreck {
     }
 
     private void lies(int block, int x, int y, int z, BlockState was, BlockState lies) {
-        if (cause.may().rubbleStays()) changes.add(new Change(Kind.LIES, block, BlockPos.asLong(x, y, z), lies, null));
+        if (cause.may().rubbleStays()) moves(new Change(Kind.LIES, block, BlockPos.asLong(x, y, z), lies, null));
         else bits(block, was, new Vec3(x + .5, y + .5, z + .5));
+    }
+
+    private void moves(Change c) {
+        mine.add(c.at);
+        changes.add(c);
     }
 
     private void bits(int block, BlockState s, Vec3 at) {
@@ -392,7 +411,7 @@ public final class Wreck {
         if (s.isAir()) return;
         long at = BlockPos.asLong(x, y, z);
         by.put(at, ++numbers);
-        changes.add(new Change(Kind.LEAVES, numbers, at, s, null));
+        moves(new Change(Kind.LEAVES, numbers, at, s, null));
         if (!bits) return;
         bits(numbers, s, new Vec3(x + .5, y + .5, z + .5));
         to.moved(level, new BlockPos(x, y, z), null, -1, cause);
@@ -551,7 +570,7 @@ public final class Wreck {
             run.finish();
             for (; known < run.count; known++) look(known, shot.state(run.fromX[known], run.fromY[known], run.fromZ[known]));
             // these moved once more in the same breath: their first cell is where they stood
-            for (int b : run.left) changes.add(new Change(Kind.LEAVES, b, BlockPos.asLong(run.fromX[b], run.fromY[b], run.fromZ[b]), look(b), null));
+            for (int b : run.left) moves(new Change(Kind.LEAVES, b, BlockPos.asLong(run.fromX[b], run.fromY[b], run.fromZ[b]), look(b), null));
             run.left.clear();
             take(NOTHING);
         } else if (still.size > 0) {
