@@ -16,6 +16,7 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import ua.zentix.incoming.client.fx.layer.PallPass;
 import ua.zentix.incoming.client.map.TerrainTiles;
+import ua.zentix.incoming.client.matter.MatterGame;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.world.Kindling;
 import ua.zentix.incoming.registry.ModTags;
@@ -90,6 +91,7 @@ final class FireStorms {
             double was = a.storm.gate();
             a.storm.gate(was + GATE_RATE * (a.storm.trust() - was));
         }
+        if (level != null && level.getGameTime() % GIVE_TICKS == 0) for (ClientNuclear.Active a : all) smoke(a, level.getGameTime());
         if (level == null) return;
         // fuel survey: FireStorm.TICK_BUDGET cells for all storms together in even shares, the youngest first (what one
         // leaves goes to the older); surveyed zones read nothing
@@ -104,6 +106,16 @@ final class FireStorms {
             left -= a.storm.survey(surface, a.water, eye, a.ticks(0), SurveyQueue.share(left, i, n, FireStorm.SURVEY_CELLS));
         }
         SURVEYS.clear();
+    }
+
+    /** The burning cells give their heat and smoke to the air this often, ticks. */
+    private static final int GIVE_TICKS = 40;
+
+    /** Heat and smoke of the cells that burn now, to the matter engine: the columns are the air's. */
+    private static void smoke(ClientNuclear.Active a, long time) {
+        FireStorm s = a.storm; double gate = s.gate(); if (!enabled || s.cells() == 0 || gate < .01) return;
+        s.refresh(a.ticks(0)); if (s.version() == 0) return;
+        MatterGame.columns(a.d, s.map(), FireStorm.CHANNELS, s.side(), s.cell(), gate, SMOKE_SIGMA_M * FireStorm.UPDRAFT_MS, GIVE_TICKS / 20., a.d.seed() + time);
     }
 
     private static final List<ClientNuclear.Active> SURVEYS = new java.util.ArrayList<>();

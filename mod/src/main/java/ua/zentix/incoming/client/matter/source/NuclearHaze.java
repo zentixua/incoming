@@ -5,6 +5,7 @@ import ua.zentix.matter.source.Emitter;
 import ua.zentix.matter.source.Front;
 import ua.zentix.matter.source.MatterSource;
 import ua.zentix.matter.source.Shape;
+import ua.zentix.incoming.client.fx.smoke.FirePlume;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.CraterModel;
 import ua.zentix.incoming.nuclear.model.FireStormLaw;
@@ -67,6 +68,38 @@ public final class NuclearHaze {
         double area = zone.depth() * 2 * r * zone.wind() * sum[KEYS] * end;
         return MatterSource.of(List.of(new Emitter(Amounts.matter(area, 0, 0, 0), keys, Ground.TOWN.dust, UNEVEN, Double.hashCode(r))));
     }
+
+    /** Places the fire zone's columns rise from, across it. */
+    private static final int COLUMNS = 8;
+
+    /**
+     * Columns of the burning zone during {@code seconds} s: heat and smoke of its cells, gathered to at most {@link #COLUMNS} places across. How they lean, merge and
+     * spread is the air's.
+     *
+     * @param map   per cell the burning share of its area, the smoke it feeds and one more ({@code FireStorm})
+     * @param width channels a cell takes in it
+     * @param cell  its cell, blocks
+     * @param gate  share of the fires that burn at all
+     * @param smoke extinction area of one block of ground at full feed each second, m²
+     */
+    public static MatterSource columns(float[] map, int width, int side, double cell, double gate, double smoke, double seconds, long seed) {
+        int n = Math.max(1, (side + COLUMNS - 1) / COLUMNS); double area = cell * cell, half = .5 * side * cell; List<Emitter> all = new ArrayList<>();
+        for (int bz = 0; bz < side; bz += n) for (int bx = 0; bx < side; bx += n) {
+            double fire = 0, feed = 0, x = 0, z = 0, xx = 0;
+            for (int j = bz; j < Math.min(side, bz + n); j++) for (int i = bx; i < Math.min(side, bx + n); i++) {
+                int c = (j * side + i) * width; double w = map[c]; if (w <= 0) continue;
+                double px = (i + .5) * cell - half, pz = (j + .5) * cell - half; fire += w; feed += map[c + 1]; x += w * px; z += w * pz; xx += w * (px * px + pz * pz);
+            }
+            if (fire * area * gate < 1) continue;
+            x /= fire; z /= fire; double r = Math.max(cell / 2, Math.sqrt(Math.max(0, 2 * (xx / fire - x * x - z * z))));
+            double watts = fire * area * gate * FirePlume.BLOCK_WATTS * FirePlume.CONVECTIVE;
+            all.add(Emitter.steady(Amounts.heat(watts * seconds).plus(Amounts.matter(feed * area * gate * smoke * seconds, 0, 0, 0)), 0, seconds, Shape.disc(x, 0, z, r, FLAMES), Ground.TOWN.dust, UNEVEN, seed + all.size()));
+        }
+        return MatterSource.of(all);
+    }
+
+    /** Height of a burning town's flames, m (est.). */
+    private static final double FLAMES = 15;
 
     /** Share of the day at share {@code f} of the keys: closer together at the start, where the fires grow. */
     private static double at(double f) {

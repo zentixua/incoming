@@ -217,6 +217,12 @@ public final class MatterGame {
         if (d.fires()) HAZE.add(new Haze(d.id(), by(d, add(NuclearHaze.fires(PallField.parcels(d), d.scale()), at, d.groundY(), late, d.seed())).emitting(m -> ClientNuclear.strikeAt(d.id(), m))));
     }
 
+    /** What the fire zone's burning cells give during the coming {@code seconds} s ({@link NuclearHaze#columns}). */
+    public static void columns(Detonation d, float[] map, int width, int side, double cell, double gate, double smoke, double seconds, long seed) {
+        MatterSource s = NuclearHaze.columns(map, width, side, cell, gate, smoke, seconds, seed);
+        if (!s.emitters().isEmpty()) add(s, new Vec3(d.burst().x, d.groundY(), d.burst().z), d.groundY(), 0, seed).wide().vast();
+    }
+
     /** The light of a detonation's fireball, by the black body its outside is ({@link FlashLight}). */
     private record Ball(ClientNuclear.Active a) implements Matter.Glow {
         private static final double[] LIGHT = new double[4];
