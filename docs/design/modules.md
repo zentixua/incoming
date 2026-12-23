@@ -41,7 +41,7 @@ A change of a type changes this section in the same PR. SI units everywhere, pla
   Whether the back is free is read from the window by the one who answers.
 - `Heat`: `Pulse` (energy with the place of its source, so a wall shades what is behind it) or `Fall` (fuel, embers or a burning charge that comes down: kg, place, spread).
 - `Consequences`: receivers a mod registers once for its origin, found by the event's `Cause` (code cannot be saved, a fire after a restart must still find them): `heat`, `weakened`, `charred`, `moved`. Default: nothing. A library never looks for another or for a mod.
-- `OwnExplosions`: marks an explosion a library started and every claim question, with its `Cause`.
+- `OwnExplosions`: marks an explosion a library started and every claim question, with its `Cause` and, for a charge, its kilograms (`kg`): whoever listens to `ExplosionEvent` reads them there.
 - `BlockWriter`: the only way a library changes the world: asks claims with the `Cause` (one refusal closes that chunk for the event), leaves a chunk that is not ready (`ready` tells it from a refusal) and a block that is another now. Neighbours react to `set` only when told: `wake`. `exploded` removes with the
   vanilla `Explosion` (drop rule, the block's own reaction). `may` answers beforehand.
 - `Running`: the one list of running events: state to those near, late joiners included, each with its age; `send` for what moves every tick, `newcomers` for what a late joiner then gets.
@@ -55,6 +55,8 @@ A change of a type changes this section in the same PR. SI units everywhere, pla
    the share that goes in, the crater (callable on the client too); `support(BlockWindow, removals)` what will fall and the pile it leaves, without motion, for the nuke and for falls nobody sees.
    Then blast offers the whole list to claims and to `Detonate`. Then `open(Cause)` -> event, `event.remove(portion, speeds)` nearest first in one front with the bodies (pieces fly at once), `event.close()`:
    support starts. Blast closes when the front has left the zone where it breaks walls, not after far glass, else a house hangs in the air; an event left open closes itself after 20 ticks (est.) with a log line. All blasts of one tick over one area ask before any removes; destruction keeps the list of open events. Also `sweep(Load.Field)` for far glass.
+   A mod -> blast: `Detonation.of(at, kg, cause)`, then what is known (`flying` with the blocks it pierced, `on` a face and how deep, `fuel`, `by` whom), `go(level, answer)`.
+   All charges of one tick are counted over the same world and only then break it. Fuses, the way into the target, fragments and what fuel does stay with the mod: blast only gives `Heat.Fall`.
 2. fire -> destruction: `weakened` or removed, through `Consequences`, wired by the caller.
 3. blast -> its caller: `Heat`; the caller hands it to fire, to vanilla fire or to nobody.
 4. destruction, on commit: removed blocks -> support -> falling pieces -> blows on what is below -> one rubble pile, in the same running event.

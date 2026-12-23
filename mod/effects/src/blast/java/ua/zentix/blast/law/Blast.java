@@ -57,6 +57,11 @@ public final class Blast {
      * @param crater enlarges the crater alone, 1 = the law
      */
     public void run(Cells cells, double x, double y, double z, double kg, double ax, double ay, double az, double crater) {
+        run(cells, x, y, z, kg, ax, ay, az, 0, crater);
+    }
+
+    /** @param deep m under the face, on which the point then lies */
+    public void run(Cells cells, double x, double y, double z, double kg, double ax, double ay, double az, double deep, double crater) {
         size = 0;
         fast.clear();
         index.clear();
@@ -68,11 +73,11 @@ public final class Blast {
         if (!(kg > 0)) return;
         if (Water.in(cells, x, y, z)) {
             // nothing breaks; bodies in the water are Water's, those above it get what comes out
-            double deep = Water.depth(cells, x, y, z), out = kg * Water.vents(kg, deep);
-            if (out > .1) wave.run(cells, x, y + deep + .05, z, out, null, (bx, by, bz, t, sx, sy, sz) -> {});
+            double under = Water.depth(cells, x, y, z), out = kg * Water.vents(kg, under);
+            if (out > .1) wave.run(cells, x, y + under + .05, z, out, null, (bx, by, bz, t, sx, sy, sz) -> {});
             return;
         }
-        if (ax != 0 || ay != 0 || az != 0) Opening.contact(cells, x, y, z, ax, ay, az, 0, kg, crater, contact);
+        if (ax != 0 || ay != 0 || az != 0) Opening.contact(cells, x, y, z, ax, ay, az, deep, kg, crater, contact);
         else dig(cells, x, y, z, kg, crater);
         for (int i = 0; i < contact.size; i++) add(contact.x[i], contact.y[i], contact.z[i], 0, contact.vx[i], contact.vy[i], contact.vz[i], contact.crushed[i] || contact.crater[i] && scattered(contact.x[i], contact.y[i], contact.z[i]));
         working = Charge.working(cells, x, y, z, kg);
@@ -146,7 +151,13 @@ public final class Blast {
         crushed = Arrays.copyOf(crushed, n);
     }
 
-    private void sort() {
+    /** A block the body has knocked out on its way in: dust that goes first. Then {@link #sort}. */
+    public void pierced(int x, int y, int z, double sx, double sy, double sz) {
+        add(x, y, z, 0, sx, sy, sz, true);
+    }
+
+    /** In the order they go. */
+    public void sort() {
         it.unimi.dsi.fastutil.Arrays.quickSort(0, size, (a, b) -> seconds[a] != seconds[b] ? Float.compare(seconds[a], seconds[b]) : Long.compare(place[a], place[b]), (a, b) -> {
             long p = place[a];
             place[a] = place[b];

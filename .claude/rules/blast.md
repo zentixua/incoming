@@ -11,7 +11,8 @@ A charge of any origin, known only by kilograms and place: its wave, gases, harm
 
 ## Parts
 - `law/`: pure, no game classes. `Blast` runs one charge: contact, `Wave` (one pass over cells), `Room` (gases under a roof), into a list of blocks in the order they go. `Harm` for bodies, `Water` for a charge in water, `Charge` for kilograms.
-- `run/`: the server. `Takeover` runs ordinary explosions by these laws; `Author` keeps what the explosion's maker has ruled (its damage calculator); `Heap` joins touching TNT into one charge, as far as its fire reaches: a long line burns along; `Front` hands blocks to destruction tick by tick; `Bodies` hurts; `Shown` tells the clients; `Quiet` silences the game's own puff and bang.
+- `api/Detonation`: what others call: a charge by kilograms, with its way, face and depth, pierced blocks and fuel; answers went off, refused or not ready.
+- `run/`: the server. `Blasts` is the one queue of all blasts and the memory of what they have taken; `Takeover` gives it ordinary explosions, `Ordered` the charges of `Detonation`; `Author` keeps what the explosion's maker has ruled (its damage calculator); `Heap` joins touching TNT into one charge, as far as its fire reaches: a long line burns along; `Front` hands blocks to destruction tick by tick; `Bodies` hurts; `Shown` tells the clients; `Quiet` silences the game's own puff and bang.
 - `client/`: `BlastClient` starts it all from `Shown.Seen`; `LandBlast` and `WaterBlast` give causes to the matter engine; `Fireball` is the law of the fire, `FireDraw` its picture; `Bits` are solid bits as the game's particles.
 
 ## Not to break
@@ -19,8 +20,9 @@ A charge of any origin, known only by kilograms and place: its wave, gases, harm
 - Blocks that answer an explosion themselves (`Reaction`) get it from the game: TNT lights, another mod's charge goes off. TNT that touches the charge joins it, lit TNT never does.
 - `Going.until` holds what a front has taken and the world still shows: a second blast must not find that wall. It empties by itself; a law that reads the world goes through `World` or `BlockWindow.without`.
 - Bodies and blocks are taken from the event last (LOWEST), after claim mods. Whatever our laws add beyond the event's own lists (blocks, bodies, fire) is asked through `BlockWriter.filter` and `spare`: claims by chunk.
-- A charge up to power 5 is counted in the tick, a stronger one and a heap on a background thread over a shot. `Takeover`'s queue is a lane of the base's common tick budget (`WorkBudget`), before the falls.
-- Heat goes to `Consequences` of the mod that registered the takeover, before the front starts. A library lights nothing itself.
+- A charge up to power 5 is counted in the tick, a stronger one and a heap on a background thread over a shot. `Blasts`' queue is a lane of the base's common tick budget (`WorkBudget`), before the falls.
+- Charges asked for in one tick are counted over one shot of the world and only then break it (`chargesOfOneTickAreCountedTogether`): a salvo must not depend on its order. The game's `Explosion` made for a charge carries damage, drops and events; it is never run or sent.
+- Heat goes to `Consequences` of the cause's origin, before the front starts. A library lights nothing itself.
 - Clients are told kilograms, height, water and ground, never a look: a new look needs no new packet. A late joiner gets the smoke at its age, without flash and sound.
 
 ## Numbers
