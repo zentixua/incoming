@@ -48,6 +48,7 @@ import java.util.function.Supplier;
 import ua.zentix.scene.view.SceneDepth;
 import ua.zentix.scene.view.OpenAir;
 import ua.zentix.scene.view.MovingLight;
+import ua.zentix.scene.view.FxViews;
 
 /**
  * The nuclear volumes (mushroom, firestorm, Wilson cloud), in three effects layer passes (before particle quads):

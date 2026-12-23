@@ -71,9 +71,9 @@ public final class PlumeRenderer {
      * of rotation; near is the near share, as for the jet.
      */
     public static void glow(NozzleGlow.Shine s, net.minecraft.world.entity.Entity key, Quaternionf rotation, Vec3 nozzle, float near) {
-        if (ua.zentix.incoming.client.fx.layer.FxViews.skipped()) return;
+        if (ua.zentix.scene.view.FxViews.skipped()) return;
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-        if (!ua.zentix.incoming.client.fx.layer.FxViews.secondary() && mc.getCameraEntity() == key && mc.options.getCameraType().isFirstPerson()) return;
+        if (!ua.zentix.scene.view.FxViews.secondary() && mc.getCameraEntity() == key && mc.options.getCameraType().isFirstPerson()) return;
         HOT.put(key, new Hot(s, new Quaternionf(rotation), nozzle, near));
     }
 
@@ -84,11 +84,11 @@ public final class PlumeRenderer {
      * @param origin   projectile world position this frame
      */
     public static void render(Exhaust.Plume p, net.minecraft.world.entity.Entity key, Quaternionf rotation, Vec3 origin) {
-        if (ua.zentix.incoming.client.fx.layer.FxViews.skipped()) return;
+        if (ua.zentix.scene.view.FxViews.skipped()) return;
         // Onboard view cannot see its own engine jet (same as distant plume light, FarFlightView.onboard): Iris draws the camera
         // entity into the shadow map; without this the layer would draw the jet right at the eye.
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-        if (!ua.zentix.incoming.client.fx.layer.FxViews.secondary() && mc.getCameraEntity() == key && mc.options.getCameraType().isFirstPerson()) return;
+        if (!ua.zentix.scene.view.FxViews.secondary() && mc.getCameraEntity() == key && mc.options.getCameraType().isFirstPerson()) return;
         FRAME.put(key, new Jet(p, new Quaternionf(rotation), origin));
     }
 

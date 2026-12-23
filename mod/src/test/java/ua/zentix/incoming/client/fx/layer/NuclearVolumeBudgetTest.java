@@ -45,6 +45,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 import ua.zentix.scene.view.SceneDepth;
 import ua.zentix.scene.view.OpenAir;
+import ua.zentix.scene.view.FxViews;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;

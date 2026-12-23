@@ -23,6 +23,7 @@ import ua.zentix.incoming.Incoming;
 import java.nio.FloatBuffer;
 import java.util.Arrays;
 import ua.zentix.scene.view.SceneDepth;
+import ua.zentix.scene.view.FxViews;
 
 /**
  * Soft quads at half resolution (off-screen particles, GPU Gems 3 ch. 23; low-resolution translucency of Unreal and

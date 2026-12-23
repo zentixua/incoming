@@ -31,6 +31,7 @@ import ua.zentix.incoming.client.nuclear.NukePall;
 import ua.zentix.incoming.client.nuclear.NukeWater;
 import ua.zentix.incoming.client.render.FarDraw;
 import ua.zentix.scene.light.WorldLight;
+import ua.zentix.scene.view.FxViews;
 
 import java.io.IOException;
 import java.lang.management.GarbageCollectorMXBean;
@@ -96,7 +97,6 @@ public final class FxLayer {
 
     /** Mod bus: layer shaders and scene depth (again on resource reload). */
     public static void registerShaders(RegisterShadersEvent e) {
-        FxViews.clear();
         try {
             e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx"), FxQuads.FORMAT), s -> {
                 shader = s;

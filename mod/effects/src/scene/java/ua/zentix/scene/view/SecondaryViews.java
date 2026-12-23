@@ -1,4 +1,4 @@
-package ua.zentix.incoming.client.fx.layer;
+package ua.zentix.scene.view;
 
 import java.util.ArrayList;
 import java.util.function.Consumer;

@@ -127,7 +127,7 @@ final class ViewFxScenario {
     }
 
     private void abortedScope() {
-        try { Class.forName("ua.zentix.incoming.client.fx.layer.FxViews"); }
+        try { Class.forName("ua.zentix.scene.view.FxViews"); }
         catch (ClassNotFoundException baseline) { return; }
         int oldDraw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         int oldRead = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
@@ -140,10 +140,10 @@ final class ViewFxScenario {
             Camera camera = new Camera();
             first.bindWrite(true);
             viewCall("begin", camera);
-            Object scope = field("ua.zentix.incoming.client.fx.layer.FxViews", null, "scope");
+            Object scope = field("ua.zentix.scene.view.FxViews", null, "scope");
             next.bindWrite(true);
             viewCall("begin", camera);
-            boolean same = scope == field("ua.zentix.incoming.client.fx.layer.FxViews", null, "scope");
+            boolean same = scope == field("ua.zentix.scene.view.FxViews", null, "scope");
             viewCall("resumePrimary");
             boolean restored = before.equals(snapshot());
             if (!same || !restored) failures++;
@@ -158,7 +158,7 @@ final class ViewFxScenario {
     }
 
     private void unsupportedTargets() {
-        try { Class.forName("ua.zentix.incoming.client.fx.layer.FxViews"); }
+        try { Class.forName("ua.zentix.scene.view.FxViews"); }
         catch (ClassNotFoundException baseline) { return; }
         int oldDraw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         int oldRead = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
@@ -188,7 +188,7 @@ final class ViewFxScenario {
     /** Also run the ordinary-view fixture against a pre-fix jar for the screenshot comparison. */
     private static Object viewCall(String name, Object... args) {
         try {
-            Class<?> type = Class.forName("ua.zentix.incoming.client.fx.layer.FxViews");
+            Class<?> type = Class.forName("ua.zentix.scene.view.FxViews");
             return type.getMethod(name, args.length == 0 ? new Class<?>[0] : new Class<?>[]{Camera.class}).invoke(null, args);
         } catch (ReflectiveOperationException ex) { throw new IllegalStateException(ex); }
     }
@@ -234,15 +234,15 @@ final class ViewFxScenario {
         if (primaryCamera == null || event.getCamera() == primaryCamera) return;
         // NukeLight's HIGHEST listener is registered first: its scope already holds the suspended outer state.
         String layer = "ua.zentix.incoming.client.fx.layer.";
-        Object scope = field(layer + "FxViews", null, "scope");
+        Object scope = field("ua.zentix.scene.view.FxViews", null, "scope");
         if (scope == null) return;
-        Object entry = field(layer + "FxViews$Scope", scope, "entry");
+        Object entry = field("ua.zentix.scene.view.FxViews$Scope", scope, "entry");
         if (entry == null) return;
-        Object saved = field(layer + "SecondaryViews$Entry", entry, "value");
-        Object light = field(layer + "FxViews$Saved", saved, "light");
-        Object depth = field(layer + "FxViews$Saved", saved, "depth");
-        Object pall = field(layer + "FxViews$Saved", saved, "pall");
-        Object fx = field(layer + "FxViews$Saved", saved, "layer");
+        Object saved = field("ua.zentix.scene.view.SecondaryViews$Entry", entry, "value");
+        Object light = field(layer + "LayerView", saved, "light");
+        Object depth = field(layer + "LayerView", saved, "depth");
+        Object pall = field(layer + "LayerView", saved, "pall");
+        Object fx = field(layer + "LayerView", saved, "layer");
         String nuke = "ua.zentix.incoming.client.nuclear.NukeLight$ViewState";
         outer = List.of(field(nuke, light, "prepared"), field(nuke, light, "exposure"),
                 field(nuke, light, "bodyExposure"), field("ua.zentix.scene.view.SceneDepth$ViewState", depth, "current"),
@@ -271,15 +271,15 @@ final class ViewFxScenario {
 
     /** Measure the established smoke/LOW history at 2–7 s after the raid, excluding cold allocations. */
     private void resetMetrics() {
-        try { Class.forName("ua.zentix.incoming.client.fx.layer.FxViews"); }
+        try { Class.forName("ua.zentix.scene.view.FxViews"); }
         catch (ClassNotFoundException baseline) { return; }
         String layer = "ua.zentix.incoming.client.fx.layer.";
-        Object cache = field(layer + "FxViews", null, "views");
+        Object cache = field("ua.zentix.scene.view.FxViews", null, "views");
         if (cache == null) return;
-        List<?> entries = (List<?>) field(layer + "SecondaryViews", cache, "entries");
+        List<?> entries = (List<?>) field("ua.zentix.scene.view.SecondaryViews", cache, "entries");
         for (Object entry : entries) {
-            Object saved = field(layer + "SecondaryViews$Entry", entry, "value");
-            Object timing = field(layer + "FxViews$Saved", saved, "timing");
+            Object saved = field("ua.zentix.scene.view.SecondaryViews$Entry", entry, "value");
+            Object timing = field(layer + "LayerView", saved, "timing");
             Arrays.fill((double[]) field(layer + "LayerTimes$ViewState", timing, "SUM"), 0);
             try {
                 Field frames = timing.getClass().getDeclaredField("frames");
@@ -290,22 +290,22 @@ final class ViewFxScenario {
     }
 
     private void metrics() {
-        try { Class.forName("ua.zentix.incoming.client.fx.layer.FxViews"); }
+        try { Class.forName("ua.zentix.scene.view.FxViews"); }
         catch (ClassNotFoundException baseline) { return; }
         String layer = "ua.zentix.incoming.client.fx.layer.";
-        Object cache = field(layer + "FxViews", null, "views");
+        Object cache = field("ua.zentix.scene.view.FxViews", null, "views");
         if (cache == null) return;
         Incoming.LOG.info("VIEWFX metrics tick={} primaryFrames={} secondaryFrames={} windowFrames={} windowCpuMs={}",
                 tick, primaryFrames, secondaryFrames, measuredFrames, measuredFrames == 0 ? 0 : measuredNanos / 1e6 / measuredFrames);
-        List<?> entries = (List<?>) field(layer + "SecondaryViews", cache, "entries");
+        List<?> entries = (List<?>) field("ua.zentix.scene.view.SecondaryViews", cache, "entries");
         for (Object entry : entries) {
-            Object saved = field(layer + "SecondaryViews$Entry", entry, "value");
-            Object timing = field(layer + "FxViews$Saved", saved, "timing");
+            Object saved = field("ua.zentix.scene.view.SecondaryViews$Entry", entry, "value");
+            Object timing = field(layer + "LayerView", saved, "timing");
             double[] mean = ((double[]) field(layer + "LayerTimes$ViewState", timing, "SUM")).clone();
             int samples = (int) field(layer + "LayerTimes$ViewState", timing, "frames");
             if (samples > 0) for (int i = 0; i < mean.length; i++) mean[i] /= samples;
             Incoming.LOG.info("VIEWFX GPU target={} meanMs={} samples={}",
-                    field(layer + "SecondaryViews$Entry", entry, "key"), Arrays.toString(mean),
+                    field("ua.zentix.scene.view.SecondaryViews$Entry", entry, "key"), Arrays.toString(mean),
                     samples);
         }
     }

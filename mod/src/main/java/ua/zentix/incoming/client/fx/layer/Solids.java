@@ -20,6 +20,7 @@ import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.system.MemoryUtil;
 import ua.zentix.scene.view.OpenAir;
+import ua.zentix.scene.view.FxViews;
 
 import java.lang.ref.WeakReference;
 import java.nio.ByteBuffer;

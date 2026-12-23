@@ -41,9 +41,9 @@ final class OurSurroundings extends OurLand implements Surroundings {
     @Override
     public MatterSettings settings() {
         return switch (IncomingConfig.CLIENT.effectsQuality.get()) {
-            case OFF, LOW -> new MatterSettings(320, 64, .018f, 4);
-            case MEDIUM -> new MatterSettings(448, 102, .011f, 7);
-            case HIGH -> new MatterSettings(640, 205, .008f, 12);
+            case OFF, LOW -> MatterSettings.LOW;
+            case MEDIUM -> MatterSettings.MEDIUM;
+            case HIGH -> MatterSettings.HIGH;
         };
     }
 

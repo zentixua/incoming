@@ -11,6 +11,7 @@ import org.lwjgl.system.MemoryUtil;
 import java.util.Arrays;
 import ua.zentix.scene.view.SceneDepth;
 import ua.zentix.scene.view.OpenAir;
+import ua.zentix.scene.view.FxViews;
 
 /**
  * Quads for the effects-layer frame: accumulated in reusable off-heap memory, then sorted far to near by their true

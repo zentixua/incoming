@@ -257,7 +257,7 @@ public final class NukePall {
         f.wilson0.zero();
         f.wilson1.zero();
         // frame world — chunks within render distance (chunk-edge margin): a ray into empty space crossed them without hitting anything
-        f.floorFrom = (float) Math.max(16, ua.zentix.incoming.client.fx.layer.FxViews.world(Minecraft.getInstance().options.getEffectiveRenderDistance() * 16) - 24);
+        f.floorFrom = (float) Math.max(16, ua.zentix.scene.view.FxViews.world(Minecraft.getInstance().options.getEffectiveRenderDistance() * 16) - 24);
         f.min.set(Float.MAX_VALUE);
         f.max.set(-Float.MAX_VALUE);
         int k = 0;

@@ -236,7 +236,6 @@ public final class IncomingClient {
     }
 
     private static void tick(ClientTickEvent.Post e) {
-        ua.zentix.incoming.client.fx.layer.FxViews.resumePrimary();
         Minecraft mc = Minecraft.getInstance();
         ua.zentix.incoming.client.matter.MatterGame.tick(mc.level);
         if (mc.level == null) return;
@@ -292,7 +291,7 @@ public final class IncomingClient {
      * recording position; nuclear detonations retain their age ({@link ClientNuclear#rewound}).
      */
     private static void rewound() {
-        ua.zentix.incoming.client.fx.layer.FxViews.clear();
+        ua.zentix.scene.view.FxViews.clear();
         ClientSounds.reset();
         FlightTracks.reset();
         FarRenderer.reset();
@@ -331,7 +330,6 @@ public final class IncomingClient {
      * thread ({@link ClientNuclear#warm}: dust wall and pall) and what an ordinary strike does.
      */
     private static void login(ClientPlayerNetworkEvent.LoggingIn e) {
-        ua.zentix.incoming.client.fx.layer.FxViews.anchor();
         PallPass.prepare();
         VoxyIngest.login();
         if (!nukeWarmed) {
@@ -351,7 +349,7 @@ public final class IncomingClient {
 
     /** Everything the client holds about the world: sounds, tracks, effects, the nuke, map; world exit (and devtest effects sandbox). */
     public static void resetSession() {
-        ua.zentix.incoming.client.fx.layer.FxViews.clear();
+        ua.zentix.scene.view.FxViews.clear();
         ClientStall.reset();
         VoxyIngest.reset();
         ua.zentix.incoming.client.fx.BlastTime.reset();

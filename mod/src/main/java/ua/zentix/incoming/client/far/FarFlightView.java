@@ -856,7 +856,7 @@ public final class FarFlightView {
 
     /** Camera onboard this projectile (first-person view). */
     private static boolean onboard(FlightTrack track) {
-        if (ua.zentix.incoming.client.fx.layer.FxViews.secondary()) return false;
+        if (ua.zentix.scene.view.FxViews.secondary()) return false;
         Minecraft mc = Minecraft.getInstance();
         Entity camera = mc.getCameraEntity();
         return camera != null && mc.options.getCameraType().isFirstPerson() && camera.getUUID().equals(track.id);

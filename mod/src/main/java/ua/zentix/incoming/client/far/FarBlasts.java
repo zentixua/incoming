@@ -730,7 +730,7 @@ public final class FarBlasts {
     private static void clear(Event e, Vec3 eye, double age) {
         double r = e.ballRadius();
         if (r <= 0) return;
-        if (e.distanceTo(eye) > ua.zentix.incoming.client.fx.layer.FxViews.world(Minecraft.getInstance().options.getEffectiveRenderDistance() * 16.0)) {
+        if (e.distanceTo(eye) > ua.zentix.scene.view.FxViews.world(Minecraft.getInstance().options.getEffectiveRenderDistance() * 16.0)) {
             e.open = 1;
             return;
         }

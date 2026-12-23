@@ -63,6 +63,7 @@ public final class MatterGame {
 
     /** The libraries' parts put their matter into this engine, never into a second one. */
     public static void share() {
+        ua.zentix.scene.view.FxViews.keep(ua.zentix.incoming.client.fx.layer.LayerView::new);
         Scene.host(new Scene.Host() {
             @Override public Matter matter() { return MATTER; }
             @Override public double now() { return OURS.now(0); }

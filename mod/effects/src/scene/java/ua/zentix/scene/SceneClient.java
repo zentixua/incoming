@@ -10,10 +10,13 @@ import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterShadersEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.client.event.sound.SoundEngineLoadEvent;
@@ -23,6 +26,7 @@ import ua.zentix.base.Base;
 import ua.zentix.scene.sound.Ear;
 import ua.zentix.scene.sound.Envelopes;
 import ua.zentix.scene.sound.SoundFilters;
+import ua.zentix.scene.view.FxViews;
 import ua.zentix.scene.view.LodDepth;
 import ua.zentix.scene.view.SceneDepth;
 import ua.zentix.scene.view.SeeThrough;
@@ -30,7 +34,9 @@ import ua.zentix.scene.view.ShaderPack;
 
 @Mod(value = Base.ID, dist = Dist.CLIENT)
 public final class SceneClient {
-    public SceneClient(IEventBus mod) {
+    public SceneClient(IEventBus mod, ModContainer container) {
+        SmokeSetting.register(container);
+        views();
         mod.addListener((RegisterClientReloadListenersEvent e) -> e.registerReloadListener(Envelopes.INSTANCE));
         mod.addListener(SceneClient::shaders);
         LodDepth.init();
@@ -57,7 +63,16 @@ public final class SceneClient {
         NeoForge.EVENT_BUS.addListener((ViewportEvent.ComputeCameraAngles e) -> Senses.camera(e));
     }
 
+    /** The life of other views' state: before whatever asks for a view, whoever draws the volume. */
+    private static void views() {
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (ClientPlayerNetworkEvent.LoggingIn e) -> FxViews.anchor());
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (RenderFrameEvent.Pre e) -> FxViews.outerFrame());
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (ClientTickEvent.Post e) -> FxViews.resumePrimary());
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (ClientPlayerNetworkEvent.LoggingOut e) -> FxViews.clear());
+    }
+
     private static void shaders(RegisterShadersEvent e) {
+        FxViews.clear();
         shader(e, "scene_depth", s -> SceneDepth.shader = s, "no smoke or dust is drawn");
         shader(e, "scene_see", s -> SeeThrough.shader = s, "what is behind stained glass, ice and water stays hidden by them");
     }
