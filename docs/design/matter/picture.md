@@ -26,8 +26,11 @@ light and transmittance in front of a point (layer quads, probes, glass).
 - Both phases begin at a slow coordinate, carried 1.6 s by the flow three levels coarser: it holds the bulk motion and hardly any
   shear, so a lump stays itself from phase to phase. The moment of renewal varies over tens of metres (`node.glsl` `lives`):
   renewed everywhere at once, the whole cloud changes its face together.
-- In a violent flow the slow coordinate begins again after two short lives or one (`MatterPicture.kept`, by the fastest gas): a jet
-  along a street at 30 m/s pulls even it into hair. The short lives stay as they are: a step of 0.05 s would renew shorter ones in view.
+- Where the flow deforms the cloud fast the slow coordinate begins again after two short lives or one (`MatterPicture.kept`, by the fastest gas over
+  the cloud's height): a jet along a street at 30 m/s pulls even it into hair, and so does a near burst of 16 m/s that is 9 m high. The short lives
+  stay as they are: a step of 0.05 s would renew shorter ones in view.
+- Neighbours renew at most 0.1 of a life apart (`node.glsl` `lives`): where the seeds differ the slow coordinate smears over about 3 m, and that has to
+  pass while the phase has no share in the picture. At 0.3 it was a comb of rays on the whole lobe.
 - Fire light on matter above a quarter of white is held back (`light.csh` `FIRELIT`) and shaded by the billows' folds: cut at white, a
   cloud at night was one flat orange, brighter than its fire.
 - A cell's own share moves the surface by less than a cell, too little for lumps two to four cells wide: broken matter takes 0.7
@@ -44,8 +47,8 @@ sun and in its creases.
 
 **Lamps** (`light.csh` `lamps`). The game's block light near the eye (`Surroundings.Near`) says how bright the lamps leave a place and, by where it
 grows, which way they are; what the matter on that way takes is ours. It ends 54 to 72 blocks from the eye (18 to 24 up and down), inside
-the box the game gives, adds nothing where the open sky already lights as much, and does not add to a fire's light, which is a lamp's too: the greater
-of the two holds. Where the game gives no box (a world without a sky: Nether, End) lamps light no matter. Soot of a closed room
+the box the game gives, adds nothing where the open sky already lights as much, and is held
+back together with a fire's, whose burning blocks are lamps too. Where the game gives no box (a world without a sky: Nether, End) lamps light no matter. Soot of a closed room
 is still black: light goes centimetres into it.
 
 The sun's depth of every node is found each step. The sky and the ground, which change slowly, are read by a quarter of the nodes in turn

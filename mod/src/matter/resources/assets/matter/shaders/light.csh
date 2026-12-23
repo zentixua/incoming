@@ -134,10 +134,11 @@ void main() {
             if (max(ball[i].c.x, max(ball[i].c.y, ball[i].c.z)) * w < 2e-3) continue;
             glow += ball[i].c.rgb * w * exp(-.42 * depth(p, e / max(r, 1e-3), L, 4, 5, max(r - R, 0.)));
         }
+        if (LAMPS > 0 && sky * DAY < 1.) glow += lamps(p, L) * (1. - sky * DAY);      // the game too lets a lamp add nothing to a noon's light
         // smoke lit by a fire stays under the fire itself on the screen, and what is lit ten times more is still seen brighter: added up and
-        // cut at white, all of a cloud at night was one flat orange. Once: a coarser neighbour's light is held back already
+        // cut at white, all of a cloud at night was one flat orange. Once: a coarser neighbour's light is held back already.
+        // Lamps with it: a fire of blocks is a lamp too, and its light held back but once would come twice
         float lit = max(glow.x, max(glow.y, glow.z)); if (lit > FIRELIT) glow *= pow(lit / FIRELIT, -.75);
-        if (LAMPS > 0 && sky * DAY < 1.) glow = max(glow, lamps(p, L) * (1. - sky * DAY));      // the greater: a fire of blocks is a lamp too; and the game lets a lamp add nothing to a noon's light
     }
     // stretched detail reads as fur: the phase the flow has pulled less is seen more
     float late = abs(2. * fract(lives(pos(bi, c), 0, h.x)) - 1.), w[2] = float[2](1. - late, late);

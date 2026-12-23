@@ -201,7 +201,7 @@ public final class FxQuads {
     /** {@code Normal.y} of fireball frames: in their band of {@code fx.fsh} (0.55…0.68). */
     private static final byte FIREBALL = 80;
 
-    /** The same of a ball of which {@code left} is still shown as it melts into the smoke, 0…1: its own soot goes first ({@code fx.fsh}, {@code ballCover}). */
+    /** The same of a ball of which {@code left} is still shown as it melts into the smoke, 0…1: its own soot is lit then ({@code fx.fsh}, {@code ballSoot}). */
     public void fireballMix(float mix, double left) {
         nearest = mix < 0 ? 0 : FIREBALL;
         ribbonLook = mix < 0 ? 0 : (int) Math.round(Mth.clamp(1 - left, 0, 1) * 255);

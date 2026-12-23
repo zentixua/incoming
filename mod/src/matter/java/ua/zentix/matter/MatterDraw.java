@@ -39,6 +39,7 @@ final class MatterDraw {
     /** Client tick: compiles one more of its programs until all are there, so that no event waits for them. */
     void prepare() {
         if (ready || failed || !GL.getCapabilities().OpenGL43) return;
+        MatterWarm.begin();
         int program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         try {
             if (!MatterEngine.prepare()) { composite = composite == 0 ? MatterGl.picture("lay.vsh", "lay.fsh") : composite; ready = true; }
@@ -57,7 +58,7 @@ final class MatterDraw {
             Vec3 eye = f.eye(); cost().begin(f.own()); MatterCalls.mark("cost");
             // the player's view steps the matter, the others look at it
             if (f.own()) matter.advance(f.level(), eye, f.partial());
-            MatterEngine e = matter.engine;
+            MatterEngine e = matter.engine; if (f.own() && e != null && matter.readsSky()) { matter.around.sky(f); MatterCalls.mark("sky"); return; }
             if (e != null && e.bricksInUse() == 0) lost(e, f);
             if (e == null || e.bricksInUse() == 0) return;
             int width = f.width(), height = f.height(); MatterPicture.Screen screen = in.screen;
