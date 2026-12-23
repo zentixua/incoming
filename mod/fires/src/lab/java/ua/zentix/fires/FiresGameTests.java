@@ -76,6 +76,20 @@ public final class FiresGameTests {
                 .thenExecute(() -> t.assertTrue(level.getBlockState(fire).is(Blocks.FIRE), "the hearth went out")).thenSucceed();
     }
 
+    /** The char stays a log, and the game would keep a fire on it for ever. */
+    @GameTest(template = "pad", timeoutTicks = 12000)
+    public static void aFireOnABurntLogGoesOut(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos log = t.absolutePos(AT);
+        level.setBlockAndUpdate(log, Blocks.OAK_LOG.defaultBlockState());
+        Fires.light(level, log, Cause.of(WorldFires.ORIGIN, null, null, WorldRules.ALL));
+        t.startSequence().thenWaitUntil(() -> t.assertTrue(Fires.burns(level, log), "not lit")).thenWaitUntil(() -> t.assertTrue(!Fires.burns(level, log) && !Fires.fuel(level, log), "it still burns"))
+                .thenExecute(() -> {
+                    t.assertTrue(level.getBlockState(log).is(Blocks.OAK_LOG), "no charred log is left");
+                    level.setBlockAndUpdate(log.above(), Blocks.FIRE.defaultBlockState());
+                }).thenWaitUntil(() -> t.assertTrue(level.getBlockState(log.above()).isAir(), "it burns on on a burnt log")).thenSucceed();
+    }
+
     /** What answers fire itself does so, and is not burnt for boards. */
     @GameTest(template = "pad", timeoutTicks = 1200)
     public static void tntIsLit(GameTestHelper t) {

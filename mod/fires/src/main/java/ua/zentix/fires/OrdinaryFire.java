@@ -36,8 +36,12 @@ public final class OrdinaryFire {
     /** Who put down the fires that have caught on nothing yet; the oldest are forgotten first. */
     private static final class Lit {
         static final int MOST = 1024;
-        final Long2ObjectLinkedOpenHashMap<UUID> by = new Long2ObjectLinkedOpenHashMap<>();
+        /** Ticks: a fire not seen alive for so long has gone, the next one there is another's. */
+        static final int LONGEST = 200;
+        final Long2ObjectLinkedOpenHashMap<Hand> by = new Long2ObjectLinkedOpenHashMap<>();
     }
+
+    private record Hand(UUID player, long seen) {}
 
     private OrdinaryFire() {}
 
@@ -50,7 +54,7 @@ public final class OrdinaryFire {
                 by.remove(e.getPos().asLong());
                 return;
             }
-            by.putAndMoveToLast(e.getPos().asLong(), p.getUUID());
+            by.putAndMoveToLast(e.getPos().asLong(), new Hand(p.getUUID(), level.getGameTime()));
             if (by.size() > Lit.MOST) by.removeFirst();
         });
     }
@@ -62,13 +66,23 @@ public final class OrdinaryFire {
 
     /** A fire block lives and has something to burn round it, or stands on what burns for ever. */
     public static void touches(ServerLevel level, BlockPos at) {
-        UUID by = level.hasData(LIT) ? level.getData(LIT).by.get(at.asLong()) : null;
-        Cause cause = by == null ? NOBODY : cause(by);
-        boolean caught = false;
-        for (Direction d : Direction.values()) caught |= Fires.warm(level, at.relative(d), SECONDS, cause);
+        var hands = level.hasData(LIT) ? level.getData(LIT).by : null;
+        Hand by = hands == null ? null : hands.remove(at.asLong());
+        long now = level.getGameTime();
+        if (by != null && now - by.seen > Lit.LONGEST) by = null;
+        Cause cause = by == null ? NOBODY : cause(by.player);
+        boolean caught = false, fuel = false;
+        for (Direction d : Direction.values()) {
+            BlockPos p = at.relative(d);
+            caught |= Fires.warm(level, p, SECONDS, cause);
+            fuel |= Fires.fuel(level, p);
+        }
         BlockState under = level.getBlockState(at.below());
-        if (!caught || under.isFireSource(level, at.below(), Direction.UP)) return;
-        if (by != null) level.getData(LIT).by.remove(at.asLong());
+        // it goes when ours goes on for it, and when all round it has burnt out: the game would keep it on a charred log for ever
+        if (!caught && fuel || under.isFireSource(level, at.below(), Direction.UP)) {
+            if (by != null) hands.putAndMoveToLast(at.asLong(), new Hand(by.player, now));
+            return;
+        }
         level.removeBlock(at, false);
     }
 }

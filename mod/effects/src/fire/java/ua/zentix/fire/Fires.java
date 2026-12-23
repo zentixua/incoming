@@ -44,6 +44,11 @@ public final class Fires {
         Field.of(level).moved(from, to, piece, cause);
     }
 
+    /** Whether a flame has something left to burn there: not in a block that has burnt out or is protected. True also where the chunk is not ready. */
+    public static boolean fuel(ServerLevel level, BlockPos at) {
+        return Field.of(level).fuel(at);
+    }
+
     /** Whether the block burns now. */
     public static boolean burns(ServerLevel level, BlockPos at) {
         return Field.of(level).burns(at);

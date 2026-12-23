@@ -20,7 +20,7 @@ Mods: Incoming (all; only its strikes; nuke, blackout, weapons); Explosions mod 
 - Explosions: all ordinary ones, but what an author's tag leaves out, `zentix_explosions:keeps_its_explosion` for entity types (what explodes) and for damage types (an explosion without an entity). A mod lists its own there, so neither
   needs the other; Incoming lists its rounds and strikes.
 - Fires: every block of the game's fire warms what it touches (`Fires.warm`) by the law of a touching flame instead of the game's chance; once something burns, our fire goes on and the game's block goes, except on what
-  feeds a fire for ever (a hearth). Lava, lightning, flint, dispensers and other mods' fire need no case of their own: all end in that block. Campfires light nothing, burning mobs and arrows stay the game's.
+  feeds a fire for ever (a hearth). Lava, lightning, flint, dispensers and other mods' fire need no case of their own: all end in that block. Campfires light nothing, burning mobs and arrows stay the game's, and so does fire on a Create craft: a library writes nothing there.
 - Together: the explosions mod hands its heat to fires when it finds that mod; without it an explosion that lights leaves the game's fire.
 
 ## Rules of the border

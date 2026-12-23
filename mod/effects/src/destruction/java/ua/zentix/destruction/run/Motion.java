@@ -10,6 +10,9 @@ public interface Motion {
     /** The cell became solid or free. */
     void changed(int x, int y, int z);
 
+    /** Any cell may have changed. */
+    void changed();
+
     /** What a ball of radius {@code r} touches must stand before the next step. */
     void near(float x, float y, float z, float r);
 

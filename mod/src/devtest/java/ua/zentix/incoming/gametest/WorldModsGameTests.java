@@ -26,6 +26,7 @@ import ua.zentix.incoming.registry.ModDamageTypes;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.function.BiConsumer;
 
 /** Incoming beside the mods of the world's explosions and fires ({@code -PworldMods}); without them the tests that need them pass empty. */
 @GameTestHolder(Incoming.MOD_ID)
@@ -84,6 +85,28 @@ public final class WorldModsGameTests {
     /** TNT beside an assembled craft: the library writes nothing into a craft, the game breaks it as it does without the mod. */
     @GameTest(template = "runway", batch = "world_mods_craft", timeoutTicks = 4000, skyAccess = true)
     public static void tntBreaksACraft(GameTestHelper h) {
+        craft(h, (level, craft) -> {
+            Vec3 at = Craft.center(craft).add(0, 1, 0);
+            PrimedTnt tnt = new PrimedTnt(level, at.x, at.y, at.z, null);
+            tnt.setDeltaMovement(Vec3.ZERO);
+            tnt.setFuse(10);
+            level.addFreshEntity(tnt);
+        });
+    }
+
+    /** Fire on a craft stays the game's, which burns it. */
+    @GameTest(template = "runway", batch = "world_mods_craft_fire", timeoutTicks = 40000, skyAccess = true)
+    public static void fireBurnsACraft(GameTestHelper h) {
+        GameRules.BooleanValue tick = h.getLevel().getGameRules().getRule(GameRules.RULE_DOFIRETICK);
+        boolean ticked = tick.get();
+        tick.set(true, h.getLevel().getServer());
+        StrikeGameTests.afterTest(h, () -> tick.set(ticked, h.getLevel().getServer()));
+        craft(h, (level, craft) -> {
+            for (BlockPos p : List.copyOf(Craft.plotCells(craft))) if (level.getBlockState(p).is(Blocks.OAK_PLANKS)) level.setBlockAndUpdate(p.above(), Blocks.FIRE.defaultBlockState());
+        });
+    }
+
+    private static void craft(GameTestHelper h, BiConsumer<ServerLevel, SubLevelAccess> harm) {
         if (!ModList.get().isLoaded("sable")) {
             h.succeed();
             return;
@@ -107,11 +130,7 @@ public final class WorldModsGameTests {
         }).thenIdle(20).thenExecute(() -> {
             whole[0] = planks(level, craft[0]);
             h.assertTrue(whole[0] == 49, whole[0] + " planks of 49 in the craft");
-            Vec3 at = Craft.center(craft[0]).add(0, 1, 0);
-            PrimedTnt tnt = new PrimedTnt(level, at.x, at.y, at.z, null);
-            tnt.setDeltaMovement(Vec3.ZERO);
-            tnt.setFuse(10);
-            level.addFreshEntity(tnt);
+            harm.accept(level, craft[0]);
         }).thenWaitUntil(() -> {
             int left = planks(level, craft[0]);
             h.assertTrue(left < whole[0], "the craft is whole");

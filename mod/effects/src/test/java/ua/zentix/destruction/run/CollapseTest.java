@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import ua.zentix.destruction.law.Buildings;
 import ua.zentix.destruction.law.Opening;
 import ua.zentix.destruction.law.Removals;
+import ua.zentix.destruction.law.Stuff;
 import ua.zentix.destruction.law.Stuffs;
 import ua.zentix.destruction.law.Town;
 
@@ -184,6 +185,187 @@ class CollapseTest {
             System.out.printf("house, %.0f kg: %d broken out (%d to dust), %d lie inside, %d outside%n", kg, r.size, dust, in, w.lies.size() - in);
             if (kg == 150) assertTrue(w.lies.size() >= r.size / 3, "nothing is left of a broken house");
             c.free();
+        }
+    }
+
+    /** A charge deep in the ground: near the surface a crater, deeper the ground sinks in with the house on it, deeper still nothing is seen. */
+    @Test
+    void aDeepChargeLetsTheGroundSink() {
+        double was = -60;
+        for (double deep : new double[]{8, 12, 16, 24, 45}) {
+            Town t = new Town().house(-5, -5, 11, 11, 5, Stuffs.BRICK, Stuffs.CONCRETE);
+            t.set(0, 5, 0, Stuff.AIR);
+            Removals r = Opening.contact(t, .5, 0, .5, 0, -1, 0, deep, 2400, 1, new Removals());
+            Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+            c.open();
+            for (int i = 0; i < r.size; i++) c.remove(r.x[i], r.y[i], r.z[i], r.vx[i], r.vy[i], r.vz[i], r.crushed[i]);
+            for (int i = 0; i < r.torn; i++) c.loosen(r.loosened[3 * i], r.loosened[3 * i + 1], r.loosened[3 * i + 2]);
+            c.close();
+            run("2400 kg, %.0f m deep".formatted(deep), c);
+            StringBuilder across = new StringBuilder();
+            double middle = 0;
+            for (int x = -16; x <= 16; x++) {
+                int y = 20;
+                while (y > -60 && !c.at(x, y, 0).solid()) y--;
+                across.append(y + 1).append(' ');
+            }
+            // under the ceiling
+            for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) {
+                int y = 3;
+                while (y > -60 && !c.at(x, y, z).solid()) y--;
+                middle += (y + 1) / 49.;
+            }
+            System.out.printf("deep %.0f: %d taken, %d torn, sunk by %.2f; %s%n", deep, r.size, r.torn, -middle, across);
+            assertTrue(middle >= was && (deep > 30 ? middle == 0 : middle < -.3), "surface at " + middle);
+            // the first is a crater, open to the sky
+            if (deep > 8) was = middle;
+            c.free();
+        }
+    }
+
+    /** The second charge in the same place, while the first fall still runs, finds the ground that has settled, and sinks it again. */
+    @Test
+    void aSecondDeepChargeSinksTheGroundAgain() {
+        Town t = new Town();
+        Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+        int[] low = new int[2];
+        for (int k = 0; k < 2; k++) {
+            int top = 5;
+            while (!c.at(0, top - 1, 0).solid()) top--;
+            Removals r = Opening.contact(c::at, .5, top, .5, 0, -1, 0, 16, 2400, 1, new Removals());
+            c.open();
+            for (int i = 0; i < r.size; i++) c.remove(r.x[i], r.y[i], r.z[i], r.vx[i], r.vy[i], r.vz[i], r.crushed[i]);
+            for (int i = 0; i < r.torn; i++) c.loosen(r.loosened[3 * i], r.loosened[3 * i + 1], r.loosened[3 * i + 2]);
+            c.close();
+            run("deep charge " + (k + 1), c);
+            for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) {
+                int y = 5;
+                while (y > -60 && !c.at(x, y, z).solid()) y--;
+                low[k] += -1 - y;
+            }
+            System.out.printf("deep charge %d: %d taken, %d torn, 49 columns sunk by %d in all%n", k + 1, r.size, r.torn, low[k]);
+        }
+        assertTrue(low[0] > 49, "the ground stands: " + low[0]);
+        assertTrue(low[1] > 1.4 * low[0], "the second charge did nothing: " + low[1]);
+        c.free();
+    }
+
+    /** What others build while a fall runs is there for the next event, and what they dig away holds nothing. */
+    @Test
+    void theWorldGoesOnWhileAFallRuns() {
+        Town t = new Town().house(0, 0, 9, 9, 5, Stuffs.BRICK, Stuffs.CONCRETE);
+        Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+        c.open();
+        c.remove(0, 0, 0, 0, 0, 0, false);
+        c.close();
+        run("one block of a house", c);
+        // the world as the fall left it, and a post with a slab beside the house
+        Town now = new Town();
+        for (int x = -4; x < 30; x++) for (int z = -4; z < 14; z++) for (int y = 0; y < 8; y++) now.set(x, y, z, c.at(x, y, z));
+        now.box(16, 0, 4, 16, 3, 4, Stuffs.BRICK).box(14, 4, 2, 18, 4, 6, Stuffs.CONCRETE);
+        now.set(0, 0, 0, Stuffs.BRICK);
+        c.refresh(now, (x, y, z, b) -> false);
+        assertTrue(c.at(0, 0, 0).solid() && c.at(16, 2, 4).solid(), "what was built is not seen");
+        c.open();
+        for (int y = 0; y < 4; y++) assertTrue(c.remove(16, y, 4, 0, 0, 0, true), "the post is not there");
+        c.close();
+        run("a slab on a post, built meanwhile", c);
+        assertTrue(!c.at(14, 4, 2).solid() && !c.at(18, 4, 6).solid(), "the slab hangs");
+        c.free();
+    }
+
+    /** A running fall as the game drives it: three steps a tick, the look a job after the event, the world written at once. */
+    private static final class Game {
+        final Collapse c;
+        final java.util.Map<Long, Integer> lies = new java.util.HashMap<>();
+
+        Game(Town t) {
+            c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+        }
+
+        void tick(Runnable orders) {
+            boolean due = c.due();
+            orders.run();
+            c.wait = !due && c.due();
+            for (int i = 0; i < 3; i++) c.step();
+            for (int b : c.left) {
+                long k = Town.key(c.cellX(b), c.cellY(b), c.cellZ(b));
+                assertTrue(lies.containsKey(k) ? lies.remove(k) == b : out.add(k), "a block left its place twice");
+            }
+            for (Collapse.Rest r : c.rests) lies.put(Town.key(r.x(), r.y(), r.z()), r.block());
+            c.taken();
+        }
+
+        private final java.util.Set<Long> out = new java.util.HashSet<>();
+
+        /** What the world shows: every third block lies as a slab. */
+        Town shows() {
+            Town now = new Town();
+            for (int x = -40; x < 60; x++) for (int z = -40; z < 50; z++) for (int y = 0; y < 40; y++) {
+                Stuff s = c.at(x, y, z);
+                Integer b = lies.get(Town.key(x, y, z));
+                if (s.solid()) now.set(x, y, z, b != null && b % 3 == 0 ? Stuff.of(ua.zentix.base.api.Material.CONCRETE, .5) : s);
+            }
+            return now;
+        }
+
+        void refresh() {
+            c.refresh(shows(), (x, y, z, b) -> b >= 0 && lies.containsKey(Town.key(x, y, z)));
+        }
+    }
+
+    /** Shells hit a house that is giving way already: no block leaves its place twice, though the look at each comes a job late. */
+    @Test
+    void inASalvoEveryBlockFallsOnce() {
+        for (int every : new int[]{7, 13}) for (int seed = 0; seed < 4; seed++) {
+            Game g = new Game(Buildings.flats());
+            var rnd = new java.util.Random(seed);
+            for (int t = 0; t < 120; t++) {
+                int x = rnd.nextInt(30), y = rnd.nextInt(12), z = rnd.nextInt(9);
+                boolean hit = t % every == 0;
+                g.tick(() -> {
+                    if (!hit) return;
+                    g.c.open();
+                    box(g.c, x, y, z, x + 3, y + 3, z + 3);
+                    g.c.close();
+                });
+            }
+            g.c.free();
+        }
+    }
+
+    /** A new look at the world while the floor under a heap gives way does not leave the heap in the air. */
+    @Test
+    void rubbleFallsOnAfterANewLookAtTheWorld() {
+        for (int late = 0; late < 5; late++) {
+            Town t = new Town().box(0, 8, 0, 8, 8, 8, Stuffs.CONCRETE).box(2, 12, 2, 6, 13, 6, Stuffs.CONCRETE).box(4, 9, 4, 4, 11, 4, Stuffs.CONCRETE);
+            for (int x : new int[]{0, 8}) for (int z : new int[]{0, 8}) t.box(x, 0, z, x, 7, z, Stuffs.CONCRETE);
+            Game g = new Game(t);
+            g.tick(() -> {
+                g.c.open();
+                box(g.c, 4, 9, 4, 4, 11, 4);
+                g.c.close();
+            });
+            for (int i = 0; i < 100; i++) g.tick(() -> {});
+            g.tick(() -> {
+                g.c.open();
+                for (int x : new int[]{0, 8}) for (int z : new int[]{0, 8}) box(g.c, x, 0, z, x, 3, z);
+                g.c.close();
+            });
+            for (int i = 0; i < 300; i++) {
+                int at = i, when = late;
+                g.tick(() -> {
+                    if (at == when) g.refresh();
+                });
+            }
+            int up = 0;
+            for (long k : g.lies.keySet()) {
+                int x = (int) (k >> 40) - 4096, y = (int) (k >> 20 & 0xFFFFF) - 4096, z = (int) (k & 0xFFFFF) - 4096;
+                if (y > 0 && !g.c.at(x, y - 1, z).solid() && !g.c.at(x + 1, y, z).solid() && !g.c.at(x - 1, y, z).solid() && !g.c.at(x, y, z + 1).solid() && !g.c.at(x, y, z - 1).solid()) up++;
+            }
+            System.out.println("a new look " + late + " ticks after the posts went: " + g.lies.size() + " lie, " + up + " in the air");
+            assertTrue(!g.c.active() && g.lies.size() > 20 && up == 0, up + " hang");
+            g.c.free();
         }
     }
 }
