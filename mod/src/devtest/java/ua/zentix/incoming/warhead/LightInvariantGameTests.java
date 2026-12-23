@@ -132,14 +132,17 @@ public final class LightInvariantGameTests {
                 .thenWaitUntil(() -> h.assertTrue(fence[0].isDone(), "edited light pending"))
                 .thenIdle(2)
                 .thenExecute(() -> {
+                    // first: the sequence goes on after a failed check
+                    beforeRepair[0] = report(h, path, center, false);
                     if (packets[0] != null) packets[0].verify(h, center);
                     if (path.startsWith("ruins")) {
-                        long removed = lamps.stream().filter(p -> level.getBlockState(p).isAir()).count();
+                        // a stone of the ruin may have come to rest where the lamp was
+                        Block dark = GridLights.unlit(Blocks.GLOWSTONE.defaultBlockState()).getBlock();
+                        long removed = lamps.stream().map(level::getBlockState).filter(b -> !b.is(Blocks.GLOWSTONE) && !b.is(dark)).count();
                         Incoming.LOG.info("LIGHT_PATH {} removedEmitters={}/{}", path, removed, lamps.size());
                         h.assertTrue(removed == lamps.size(), "ruin fixture did not remove both emitters");
                     }
                     if (fragments[0] != null) h.assertTrue(fragments[0].glassBroken() > 0, "fragment block write not exercised");
-                    beforeRepair[0] = report(h, path, center, false);
                     for (BlockPos p : lamps) level.getChunkSource().getLightEngine().checkBlock(p);
                     fence[0] = fence(level, center, 2);
                 }).thenWaitUntil(() -> h.assertTrue(fence[0].isDone(), "source check intervention pending"))
