@@ -53,8 +53,8 @@ A change of a type changes this section in the same PR. SI units everywhere, pla
 ## Calls between parts
 1. blast -> destruction. Pure, no allocation on the hot path: `ask(BlockWindow, pos, Load)` breaks or not, share let through, starting speed; `contact(BlockWindow, face, axis, depth, kg)` the hole,
    the share that goes in, the crater (callable on the client too); `support(BlockWindow, removals)` what will fall and the pile it leaves, without motion, for the nuke and for falls nobody sees.
-   Then blast offers the whole list to claims and to `Detonate`. Then `open(Cause, Consequences)` -> event, `event.remove(portion, speeds)` nearest first in one front with the bodies (pieces fly at once), `event.close()`:
-   support starts. Blast closes when the front has left the zone where it breaks walls, not after far glass, else a house hangs in the air; an event left open closes itself after 20 ticks (est.) with a log line. All blasts of one tick over one area ask before any removes; destruction keeps the list of open events. Also `sweep(LoadField)` for far glass.
+   Then blast offers the whole list to claims and to `Detonate`. Then `open(Cause)` -> event, `event.remove(portion, speeds)` nearest first in one front with the bodies (pieces fly at once), `event.close()`:
+   support starts. Blast closes when the front has left the zone where it breaks walls, not after far glass, else a house hangs in the air; an event left open closes itself after 20 ticks (est.) with a log line. All blasts of one tick over one area ask before any removes; destruction keeps the list of open events. Also `sweep(Load.Field)` for far glass.
 2. fire -> destruction: `weakened` or removed, through `Consequences`, wired by the caller.
 3. blast -> its caller: `Heat`; the caller hands it to fire, to vanilla fire or to nobody.
 4. destruction, on commit: removed blocks -> support -> falling pieces -> blows on what is below -> one rubble pile, in the same running event.
