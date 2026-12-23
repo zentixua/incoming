@@ -60,12 +60,14 @@ final class Senses {
         if (mc.level == null || !world.refersTo(mc.level)) {
             world = new WeakReference<>(mc.level);
             Scene.bodies().clear();
+            Glow.forget();
             VOICES.clear();
             FLASHES.clear();
             deaf = shake = 0;
             if (mc.level == null) return;
         }
         if (mc.isPaused()) return;
+        Glow.tick(mc.level);
         clock++;
         deaf *= Math.pow(.5, 1 / DEAF);
         shake *= Math.pow(.5, 1 / SHAKE);

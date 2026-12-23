@@ -1,13 +1,21 @@
 package ua.zentix.lab.client;
 
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.Running;
@@ -39,6 +47,9 @@ public final class ExampleClient {
             }
         });
         Scene.lamps(to -> burning.values().forEach(e -> to.at(e.at().x, e.at().y + .5, e.at().z, .8, 2, .8, .2)));
+        Scene.paint(e -> {
+            if (!burning.isEmpty()) flames(e);
+        });
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> burning.values().forEach(b -> {
             long age = Minecraft.getInstance().level.getGameTime() - b.born();
             if (age % 10 == 0 && !Minecraft.getInstance().isPaused()) smoke(b, .5);
@@ -58,5 +69,25 @@ public final class ExampleClient {
         double joules = b.state().watts() * seconds;
         Scene.add(MatterSource.of(Emitter.steady(Amounts.heat(joules * .7).plus(Amounts.matter(0, joules / 15e6 * .02 * 4500, 0, 0)), 0, seconds,
                 Shape.disc(0, 0, 0, 1, .8), Dust.GREY, .5, b.id())), b.at(), b.at().y, b.id());
+    }
+
+    /** A stand-in for a flame: two crossed blades over each fire, to see its place in the frame. */
+    private void flames(RenderLevelStageEvent e) {
+        Vec3 eye = e.getCamera().getPosition();
+        BufferBuilder to = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+        for (var b : burning.values()) {
+            // the event's model view turns with the camera, places are from the eye
+            float x = (float) (b.at().x - eye.x), y = (float) (b.at().y - eye.y), z = (float) (b.at().z - eye.z);
+            for (int i = 0; i < 2; i++) {
+                float dx = i == 0 ? .4f : 0, dz = i == 0 ? 0 : .4f;
+                to.addVertex(x - dx, y, z - dz).setColor(1, .75f, .25f, 1).addVertex(x + dx, y, z + dz).setColor(1, .75f, .25f, 1)
+                        .addVertex(x + dx * .1f, y + 1.2f, z + dz * .1f).setColor(1, .35f, .05f, 1).addVertex(x - dx * .1f, y + 1.2f, z - dz * .1f).setColor(1, .35f, .05f, 1);
+            }
+        }
+        RenderSystem.setShader(GameRenderer::getPositionColorShader);
+        RenderSystem.enableDepthTest();
+        RenderSystem.disableCull();
+        BufferUploader.drawWithShader(to.buildOrThrow());
+        RenderSystem.enableCull();
     }
 }

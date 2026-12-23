@@ -15,6 +15,7 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.scene.Scene;
 import ua.zentix.incoming.client.far.FarBlasts;
 import ua.zentix.incoming.client.far.FarRenderer;
 import ua.zentix.incoming.client.far.Sight;
@@ -206,6 +207,8 @@ public final class FxLayer {
     public static void render(RenderLevelStageEvent e) {
         // before and after translucent terrain: the opaque world and the see-through surfaces for the layer to look through them
         if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || e.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
+            // under a shader pack this stage draws into the pack's own buffers: there the flames wait for the finished frame
+            if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES && !WaterDecal.shaderPack()) Scene.painted(e);
             SeeThrough.capture(e);
             return;
         }
@@ -241,6 +244,7 @@ public final class FxLayer {
         }
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
         try {
+            if (WaterDecal.shaderPack()) Scene.painted(e);
             draw(e);
         } finally {
             SeeThrough.endFrame();

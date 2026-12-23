@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "ua.zentix.scene.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "BlockLightEngineMixin",
+    "LightEngineAccessor"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

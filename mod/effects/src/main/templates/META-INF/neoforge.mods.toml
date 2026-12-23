@@ -11,6 +11,9 @@ authors = "${mod_authors}"
 displayURL = "${mod_url}"
 description = '''Common laws of blasts, destruction and fires. A library: it does nothing by itself.'''
 
+[[mixins]]
+config = "zentix_effects.mixins.json"
+
 [[dependencies.zentix_effects]]
 modId = "neoforge"
 type = "required"

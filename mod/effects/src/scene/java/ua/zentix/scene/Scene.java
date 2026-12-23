@@ -8,6 +8,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Quaterniond;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.BlockFacts;
@@ -42,6 +43,11 @@ public final class Scene {
     public static void host(Host with) {
         if (host != null) throw new IllegalStateException("the scene has its engine already: hand yours over at client setup");
         host = with;
+    }
+
+    /** Another mod's engine and frame serve the scene. */
+    static boolean lent() {
+        return host != null && !(host instanceof PlainScene);
     }
 
     private static Host host() {
@@ -114,15 +120,37 @@ public final class Scene {
 
     // ---- light ----
 
-    /** Lights that stay with their owner, asked before each step: flames, embers. They light the smoke round them. */
+    /** Lights that stay with their owner, asked before each step: flames, embers. They light the smoke round them, and blocks. */
     public static void lamps(Consumer<Lamps> from) {
         LAMPS.add(from);
     }
 
     /** All registered lamps: for the host's own surroundings. */
     public static void lights(Lamps to) {
-        for (Consumer<Lamps> l : LAMPS) l.accept(to);
+        lasting(to);
         Senses.lights(to);
+    }
+
+    /** Without flashes: they are over before a section is built anew. */
+    static void lasting(Lamps to) {
+        for (Consumer<Lamps> l : LAMPS) l.accept(to);
+    }
+
+    // ---- what draws itself ----
+
+    private static final List<Consumer<RenderLevelStageEvent>> PAINTERS = new ArrayList<>();
+
+    /**
+     * For flames and the like, which are not smoke: draws after blocks and creatures, before glass, water and smoke. Test the depth and write it, so that
+     * smoke behind a flame stays behind it. The main target is bound; leave the state of the game's renderer as it was.
+     */
+    public static void paint(Consumer<RenderLevelStageEvent> painter) {
+        PAINTERS.add(painter);
+    }
+
+    /** The host calls it once a frame, at the place in the frame said above. */
+    public static void painted(RenderLevelStageEvent e) {
+        for (var p : PAINTERS) p.accept(e);
     }
 
     /**
