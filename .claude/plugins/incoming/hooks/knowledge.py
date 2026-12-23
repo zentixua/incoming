@@ -169,7 +169,11 @@ def stale_report(cwd: Path, fetch: bool = True) -> str | None:
     if rules:
         text.append(f"Changed area rules (read with git -C {q} show {r}:<file> when you work there): "
                     + ", ".join(rules))
-    text.append(f"Work in a worktree from {ref} (git -C {q} worktree add <dir> {r}), not in this checkout.")
+    if git(root, "merge-base", "--is-ancestor", "HEAD", ref) is None:  # a branch with commits of its own
+        text.append(f"Stay on this branch: bring these changes in with a merge commit (git -C {q} merge {r}).")
+    else:
+        text.append(f"This checkout is only old: work in a worktree from the fresh head of the branch you target, {ref} "
+                    f"unless AGENTS.md names another (git -C {q} worktree add <dir> {r}), not in this checkout.")
     return "\n".join(text)
 
 
