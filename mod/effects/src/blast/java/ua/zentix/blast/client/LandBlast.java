@@ -160,7 +160,7 @@ final class LandBlast {
      */
     private static final double SETTLED = .0025;
 
-    private static Front wave(Map<Dust, Scene.Lies> round, double kg, double high, double hole) {
+    static Front wave(Map<Dust, Scene.Lies> round, double kg, double high, double hole) {
         double w = Math.cbrt(kg), grows = Math.pow(kg, .2);
         int from = 0;
         // under a charge in the air the wind has a long way to the ground
