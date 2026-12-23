@@ -33,7 +33,7 @@ as a charred frame, leaves, wool and thin boards are gone. The tests in `FireTes
 - `Charred` wraps every block model and draws char and embers as a second skin at the same depth. It reads `Seen` on the threads that build sections: that map is replaced, never changed.
 - `Flames` keeps burning blocks in boxes of flowing gas (`Flow`): a block stays in its box while it burns, or its flame would start anew. Cells are 1/6 m near, coarser far, 5 million in all.
   It draws before glass, water and smoke and writes depth, so the smoke behind stays behind.
-- `Hearths` joins burning blocks into sources of smoke, light, sparks and sound; in a town they grow until 48 are enough.
+- `Hearths` joins burning blocks into sources of smoke, light, embers (`Ember`, a particle of ours without a registry entry) and sound; in a town they grow until 48 are enough.
 - Fuel that was poured (`Heat.Fall` LIQUID) is `Stuff.POOL`: its place is air, so ask `Stuff.fits`, never compare the block with the cell's stuff. It runs down from where it lands, a step
   up at most; how long it burns follows from kg and places. Rain and splashes do not put it out, a block, slab or water in its place does.
   `Stuff.HOLDS` is what gas passes but fuel lies on (slabs, stairs, lava).

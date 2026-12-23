@@ -6,7 +6,6 @@ import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -51,7 +50,7 @@ final class Hearths {
             for (Seen.Far f : Seen.far(mc.level)) smoke(new Hearth(new Vec3(f.x(), f.y(), f.z()), f.blocks() * WATTS, Math.max(.6, f.radius())));
         }
         for (Hearth h : hearths) {
-            if (random.nextDouble() < h.watts / 8e7) spark(mc.level, h);
+            for (double n = Math.min(3, h.watts / 5e6); n > random.nextDouble(); n--) spark(mc.level, h);
             if (random.nextInt(24) == 0) Scene.sound(SoundEvents.FIRE_AMBIENT, h.at, 48, (float) Math.min(4, 1 + h.watts / 2e6), .6f + random.nextFloat() * .5f, random.nextDouble() * .5);
         }
     }
@@ -89,8 +88,7 @@ final class Hearths {
 
     private void spark(ClientLevel level, Hearth h) {
         double r = h.radius;
-        level.addParticle(ParticleTypes.LAVA, true, h.at.x + random.nextGaussian() * r, h.at.y + .6 + random.nextDouble() * 1.5, h.at.z + random.nextGaussian() * r,
-                random.nextGaussian() * .02, .05 + random.nextDouble() * .08, random.nextGaussian() * .02);
+        Ember.fly(level, h.at.add(random.nextGaussian() * r * .7, .4 + random.nextDouble() * 1.5, random.nextGaussian() * r * .7));
     }
 
     void lamps(Lamps to) {
