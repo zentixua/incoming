@@ -138,7 +138,7 @@ public final class Shown {
                 }
                 case Track.BLOWS -> {
                     for (int n = w.count(MOST); n > 0; n--) {
-                        var b = new Collapse.Blow(w.signed() / 4f, w.signed() / 4f, w.signed() / 4f, w.number(), w.number() * 500f);
+                        var b = new Collapse.Blow(w.signed() / 4f, w.signed() / 4f, w.signed() / 4f, w.number(), w.number() * 500f, w.number() * 500f);
                         if (b.block() < 0 || b.block() >= count) throw new IllegalStateException("block " + b.block());
                         blows.add(b);
                     }

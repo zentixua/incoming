@@ -50,6 +50,6 @@ public final class FallPackets {
     }
 
     public static void register(RegisterPayloadHandlersEvent e) {
-        e.registrar("1").playToClient(Tick.TYPE, Tick.CODEC, (f, c) -> client.accept(f));
+        e.registrar(Base.version()).playToClient(Tick.TYPE, Tick.CODEC, (f, c) -> client.accept(f));
     }
 }

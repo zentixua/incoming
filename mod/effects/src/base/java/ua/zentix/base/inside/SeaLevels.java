@@ -30,7 +30,7 @@ public final class SeaLevels {
     private SeaLevels() {}
 
     public static void register(IEventBus bus) {
-        bus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar("1").playToClient(Word.TYPE, Word.CODEC, (p, c) -> tell(c.player().level(), p.y)));
+        bus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar(Base.version()).playToClient(Word.TYPE, Word.CODEC, (p, c) -> tell(c.player().level(), p.y)));
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> send(e.getEntity()));
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerChangedDimensionEvent e) -> send(e.getEntity()));
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerRespawnEvent e) -> send(e.getEntity()));

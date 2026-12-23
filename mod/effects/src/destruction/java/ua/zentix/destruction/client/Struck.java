@@ -28,14 +28,18 @@ final class Struck {
     /** Causes in one source, the strongest; the rest joins the nearest of them. */
     private static final int MOST = 24;
     /**
-     * m² of extinction the air holds for a joule: 0.32 m²/kg after a fall of 8 m, held to street footage of collapsed buildings, 10-20 m seen
-     * inside the cloud ({@code docs/design/matter/sources.md}, Collapse).
+     * m² of extinction the air holds for a joule that broke something: 0.032 m²/kg after a fall of 8 m. A section of a nine-storey house then
+     * leaves a cloud in which one sees 10-20 m, as in street footage of collapsed buildings; more stands for long where the wind does not reach,
+     * and looks as if it rose from an empty place ({@code docs/design/matter/sources.md}, Collapse).
      */
-    private static final double DUST = .32 / (9.81 * 8);
-    /** Of it dust that hangs for minutes; the rest falls at about a metre a second. */
-    private static final double FINE = .75;
+    private static final double DUST = .032 / (9.81 * 8);
+    /** Of it dust that hangs for minutes; the rest falls at about a metre a second, so a place clears once nothing falls there any more (est.). */
+    private static final double FINE = .4;
     /** Air driven out from under what falls, m⁴/s a joule: a floor of 480 kg/m² that falls 8 m pushes its 8 m³ aside at half its speed (est.). */
     private static final double PUSH = 1 / 13000.;
+
+    /** Dust of a blow leaves the place of the blow, m, and is {@link #WIDE} m wide after {@link #GROWS} s: about the speed of what fell (est.). */
+    private static final double FROM = .4, WIDE = 2, GROWS = .4;
 
     private static final double OWN = .2;
 
@@ -55,7 +59,7 @@ final class Struck {
     /** The blows of a tick. */
     void take(Shown s) {
         for (Collapse.Blow b : s.blows) {
-            blows.add(new double[]{b.x(), b.y(), b.z(), b.joules()});
+            blows.add(new double[]{b.x(), b.y(), b.z(), b.joules(), b.broke()});
             of.add(Block.stateById(s.state[b.block()]));
         }
         s.blows.clear();
@@ -80,23 +84,39 @@ final class Struck {
                 }
             }
             to[3] += b[3];
+            to[4] += b[4];
         }
         List<Emitter> out = new ArrayList<>();
         for (int k = 0; k < n; k++) {
             double[] b = blows.get(order.get(k));
             BlockState s = of.get(order.get(k));
-            double dust = b[3] * DUST * powder(BlockFacts.of(s).material());
+            double dust = b[4] * DUST * powder(BlockFacts.of(s).material());
             Dust own = Scene.dust(s);
             all += dust;
             red += dust * own.red();
             blue += dust * own.blue();
-            if (dust > 0) out.add(Emitter.steady(Amounts.matter(0, dust * FINE, dust * (1 - FINE), 0).plus(Amounts.outward(b[3] * PUSH)), 0, GATHERS / 20., Shape.ball(b[0], b[1], b[2], 2), mixed(own), .8, seed + 31L * given + k));
+            if (dust > 0) out.add(Emitter.of(Amounts.matter(0, dust * FINE, dust * (1 - FINE), 0).plus(Amounts.outward(b[4] * PUSH)), 0, GROWS, 6, new Emitter.Course() {
+                @Override
+                public double share(double f) {
+                    double r = radius(f) / WIDE;
+                    return r * r * r;
+                }
+
+                @Override
+                public Shape shape(double f) {
+                    return Shape.ball(b[0], b[1], b[2], radius(f));
+                }
+            }, mixed(own), .8, seed + 31L * given + k));
             if (k < 3) sound(s, b);
         }
         given++;
         if (!out.isEmpty()) Scene.add(MatterSource.of(out), at, at.y, seed + given);
         blows.clear();
         of.clear();
+    }
+
+    private static double radius(double f) {
+        return FROM + (WIDE - FROM) * f;
     }
 
     /** What falls together is ground together: a house gives one dust, only a little of each blow's own colour is left (est.). */

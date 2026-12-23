@@ -337,7 +337,7 @@ jobs:
         with:
           name: world-mods-jars
           path: mod/build/world-mods
-      # A world of the last release, opened with all three mods, two players in it
+      # A world of the last release, opened with all three mods, one with newer libraries, two players in it
       - name: With the mods of the world's explosions and fires
         env:
           GH_TOKEN: ${{ github.token }}

@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
@@ -311,10 +312,13 @@ public final class FallGameTests {
             event.close();
             at[0] = l.getGameTime();
         });
-        for (int i = 0; i < 10; i++) s = s.thenIdle(1).thenExecute(() -> left.add((int) out.stream().filter(p -> !l.getBlockState(p).isAir()).count()));
+        // a tick here is over in a few milliseconds while the laws take as long as in play, so these ten last as long as they do there
+        for (int i = 0; i < 10; i++) s = s.thenIdle(1).thenExecute(() -> {
+            LockSupport.parkNanos(50_000_000);
+            left.add((int) out.stream().filter(p -> !l.getBlockState(p).isAir()).count());
+        });
         s.thenExecute(() -> {
             System.out.println("FALL at once: of " + out.size() + " left by tick " + left);
-            // ticks here are far shorter than in play, the laws take as long
             test.assertTrue(left.get(9) == 0, "still there after ten ticks: " + left);
         }).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenSucceed();
     }
