@@ -2,25 +2,33 @@ package ua.zentix.lab;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.ExplosionDamageCalculator;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.base.Base;
@@ -35,10 +43,17 @@ import ua.zentix.blast.run.Takeover;
 @PrefixGameTestTemplate(false)
 public final class BlastGameTests {
     private static boolean on;
+    /** Someone's land, guarded as claim mods do it. */
+    private static AABB claim;
     private static final Takeover TAKEOVER = new Takeover(Base.id("lab_blast"), x -> on);
 
     static {
         TAKEOVER.register(NeoForge.EVENT_BUS);
+        NeoForge.EVENT_BUS.addListener((ExplosionEvent.Detonate e) -> {
+            if (claim == null) return;
+            e.getAffectedBlocks().removeIf(b -> claim.contains(Vec3.atCenterOf(b)));
+            e.getAffectedEntities().removeIf(b -> claim.intersects(b.getBoundingBox()));
+        });
         // the server has started before the tests are loaded
         Blast.warm();
         Consequences.register(Base.id("lab_blast"), new Consequences() {
@@ -276,6 +291,124 @@ public final class BlastGameTests {
             test.assertTrue(l.under.is(Blocks.HAY_BLOCK) && !level.getBlockState(o.below()).is(Blocks.HAY_BLOCK), "the hay was gone before its heat, or never went");
             test.assertTrue(l.cause.may().burns() == level.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK), "the world's rule for fire is not passed on");
             test.assertTrue(l.pulse.on(3) > 5e4 && l.pulse.on(3) < 1.2e5, "J/m2 at 3 m: " + l.pulse.on(3));
+        });
+    }
+
+    private static LivingEntity still(ServerLevel level, EntityType<? extends Mob> type, double x, double y, double z) {
+        Mob b = type.create(level);
+        b.setNoAi(true);
+        b.moveTo(x, y, z);
+        level.addFreshEntity(b);
+        return b;
+    }
+
+    /** On claimed land nothing breaks, burns or bleeds, in air, in water and beside a heap; next to it everything does. */
+    @GameTest(template = "pad", batch = "claim", timeoutTicks = 1200)
+    public static void claimedLandIsLeftAlone(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        on = true;
+        BlockPos[] at = new BlockPos[3];
+        // land is claimed by chunks: the border is one
+        for (int k = 0; k < 3; k++) at[k] = floor(test, 7 + k, 28, Blocks.STONE).offset(0, 0, 7);
+        claim = new AABB(at[0].getX() - 1e4, 0, at[0].getZ() + 1, at[0].getX() + 1e4, 320, at[0].getZ() + 64);
+        fill(level, at[1].offset(-6, -4, -6), at[1].offset(6, -1, 6), Blocks.WATER);
+        fill(level, at[2].offset(0, 0, -2), at[2].offset(1, 1, -1), Blocks.TNT);
+        LivingEntity[] out = new LivingEntity[3], in = new LivingEntity[3];
+        for (int k = 0; k < 3; k++) {
+            var type = k == 1 ? EntityType.COD : EntityType.SHEEP;
+            double y = at[k].getY() - (k == 1 ? 2 : 0);
+            out[k] = still(level, type, at[k].getX() + .5, y, at[k].getZ() - 4.5);
+            in[k] = still(level, type, at[k].getX() + .5, y, at[k].getZ() + 3.5);
+        }
+        test.runAfterDelay(5, () -> {
+            level.explode(null, at[0].getX() + .5, at[0].getY() + .1, at[0].getZ() - .5, 4, true, Level.ExplosionInteraction.TNT);
+            tnt(level, at[1].getX() + .5, at[1].getY() - 2, at[1].getZ() - .5, 1);
+            tnt(level, at[2].getX() + .5, at[2].getY(), at[2].getZ() - 2.6, 1);
+        });
+        for (int t = 6; t < 60; t++) test.runAfterDelay(t, () -> TAKEOVER.await(level));
+        test.runAfterDelay(60, () -> {
+            claim = null;
+            BlockPos o = at[0];
+            int fires = count(level, o.offset(-8, -3, 1), o.offset(8, 3, 8), Blocks.FIRE), near = count(level, o.offset(-8, -3, -8), o.offset(8, 3, 0), Blocks.FIRE);
+            System.out.println("LAB claim: fires in it " + fires + ", outside " + near + "; health " + in[0].getHealth() + " " + in[1].getHealth() + " " + in[2].getHealth() + ", outside " + out[0].getHealth() + " " + out[1].getHealth() + " " + out[2].getHealth());
+            test.assertTrue(fires == 0 && near > 0, "fires: " + fires + " in it, " + near + " outside");
+            for (int k = 0; k < 3; k++) {
+                test.assertTrue(in[k].getHealth() == in[k].getMaxHealth(), "hurt on claimed land: " + k);
+                test.assertTrue(out[k].getHealth() < out[k].getMaxHealth(), "unhurt outside: " + k);
+                in[k].discard();
+                out[k].discard();
+            }
+            for (int k = 0; k < 3; k += 2)
+                test.assertTrue(count(level, at[k].offset(-8, -6, 1), at[k].offset(8, -1, 8), Blocks.STONE) == 17 * 6 * 8, "claimed land broke: " + k);
+            test.succeed();
+        });
+    }
+
+    /** A long line of TNT burns along blast after blast, not all at its middle. */
+    @GameTest(template = "pad", batch = "line", timeoutTicks = 2400)
+    public static void lineOfTntBurnsAlong(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        on = true;
+        BlockPos o = floor(test, 10, 34, Blocks.STONE);
+        fill(level, o.offset(-30, 0, 0), o.offset(30, 0, 0), Blocks.TNT);
+        pulses.clear();
+        test.runAfterDelay(5, () -> tnt(level, o.getX() - 30.5, o.getY(), o.getZ() + .5, 1));
+        test.succeedWhen(() -> {
+            test.assertTrue(count(level, o.offset(-30, 0, 0), o.offset(30, 0, 0), Blocks.TNT) == 0, "TNT is left");
+            test.assertTrue(level.getEntitiesOfClass(PrimedTnt.class, new AABB(o).inflate(64)).isEmpty(), "still burning");
+            double a = 1e9, b = -1e9;
+            for (Lit l : pulses) {
+                a = Math.min(a, l.pulse.at().x);
+                b = Math.max(b, l.pulse.at().x);
+            }
+            test.assertTrue(pulses.size() > 3 && b - a > 40, "blasts: " + pulses.size() + " over " + (b - a) + " blocks");
+            System.out.println("LAB line: " + pulses.size() + " blasts over " + (b - a) + " blocks");
+        });
+    }
+
+    /** What an explosion's author has ruled holds: one that spares bodies spares them, one to which obsidian is weak goes through it. */
+    @GameTest(template = "pad", batch = "author", timeoutTicks = 200)
+    public static void authorsRulesHold(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        on = true;
+        BlockPos o = floor(test, 11, 20, Blocks.DIRT);
+        level.setBlockAndUpdate(o.offset(1, 0, 0), Blocks.OBSIDIAN.defaultBlockState());
+        LivingEntity sheep = still(level, EntityType.SHEEP, o.getX() + .5, o.getY(), o.getZ() + 2.5);
+        var rules = new ExplosionDamageCalculator() {
+            @Override
+            public Optional<Float> getBlockExplosionResistance(Explosion x, BlockGetter world, BlockPos p, BlockState s, FluidState f) {
+                return super.getBlockExplosionResistance(x, world, p, s, f).map(r -> Math.min(.8f, r));
+            }
+
+            @Override
+            public boolean shouldDamageEntity(Explosion x, Entity b) {
+                return false;
+            }
+        };
+        test.runAfterDelay(5, () -> level.explode(null, null, rules, o.getX() + .5, o.getY() + .5, o.getZ() + .5, 3, false, Level.ExplosionInteraction.TNT));
+        test.succeedWhen(() -> {
+            test.assertTrue(level.getBlockState(o.offset(1, 0, 0)).isAir(), "obsidian weak to it stands");
+            test.assertTrue(level.getBlockState(o.below()).isAir(), "it dug nothing");
+            test.assertTrue(sheep.getHealth() == sheep.getMaxHealth(), "it hurt whom its author spares");
+        });
+    }
+
+    /** A very strong single explosion is counted beside the tick, and still digs. */
+    @GameTest(template = "pad", batch = "strong", timeoutTicks = 1200)
+    public static void strongOneRunsBesideTheTick(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        on = true;
+        BlockPos o = floor(test, 12, 20, Blocks.DIRT);
+        LivingEntity sheep = still(level, EntityType.SHEEP, o.getX() + .5, o.getY(), o.getZ() + 5.5);
+        test.runAfterDelay(5, () -> {
+            TAKEOVER.law = TAKEOVER.longest = 0;
+            level.explode(null, o.getX() + .5, o.getY() + .1, o.getZ() + .5, 10, Level.ExplosionInteraction.TNT);
+        });
+        test.succeedWhen(() -> {
+            int dug = 41 * 41 * 6 - count(level, o.offset(-20, -6, -20), o.offset(20, -1, 20), Blocks.DIRT);
+            test.assertTrue(dug > 30 && !sheep.isAlive(), "dug " + dug + ", the sheep has " + sheep.getHealth());
+            test.assertTrue(TAKEOVER.law == 0, "its laws ran in the tick");
+            System.out.printf("LAB strong: dug %d, longest turn %.1f ms%n", dug, TAKEOVER.longest / 1e6);
         });
     }
 }

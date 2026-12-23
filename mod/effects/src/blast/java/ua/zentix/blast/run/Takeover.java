@@ -1,9 +1,9 @@
 package ua.zentix.blast.run;
 
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
-import java.lang.reflect.Field;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -16,10 +16,13 @@ import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Block;
@@ -31,15 +34,15 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.util.ObfuscationReflectionHelper;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
-import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.registries.datamaps.DataMapsUpdatedEvent;
+import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.BlockWindow;
+import ua.zentix.base.api.BlockWriter;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Consequences;
 import ua.zentix.base.api.Heat;
@@ -66,14 +69,29 @@ public final class Takeover {
     private static final int ORDER = -10;
     /** Farthest looked down for the ground, blocks. */
     private static final int LOOKS = 24;
-    private static final Field FIRE = ObfuscationReflectionHelper.findField(Explosion.class, "fire");
+    /** From so many kg on (twice a creeper's power over TNT's) the laws take milliseconds: they run beside the tick. */
+    private static final double BIG = Charge.ofPower(5);
     /** Heat that reaches surfaces as light and hot gas, J a kilogram: a tenth of the charge's; at three metres from a TNT it lights leaves and wool, not planks (est.). */
     private static final double HEAT = 4.6e5;
     /** It lights nothing beyond so many radii of the ball (est.). */
     private static final double LIGHTS = 3;
 
-    /** One explosion waiting for its turn. */
-    private record Waiting(Explosion explosion, List<LivingEntity> bodies) {}
+    /**
+     * One explosion waiting for its turn, as other mods have left it.
+     *
+     * @param weak   blocks that go whatever our law says
+     * @param breaks blocks may go: no listener has emptied its list
+     * @param shut   chunks of which every block was taken from its list
+     */
+    private record Waiting(Author author, Cause cause, List<LivingEntity> bodies, List<BlockPos> weak, boolean breaks, LongOpenHashSet shut) {
+        Explosion x() {
+            return author.x;
+        }
+
+        double kg() {
+            return Charge.ofPower(x().radius());
+        }
+    }
 
     /**
      * Fronts under way in a level, and the blocks they have taken that the world still shows: destruction takes them out some ticks later, and
@@ -109,8 +127,9 @@ public final class Takeover {
     private final ResourceLocation origin;
     private final Predicate<Explosion> ours;
     private final Blast blast = new Blast();
-    /** Set while the list of blocks is offered to other mods. */
-    private Explosion offered;
+    /** The explosion whose event is under way, and its blocks before any listener. */
+    private Explosion asked;
+    private List<BlockPos> first = List.of();
     /** Blasts run and their time, ns, since the start: for tests. */
     public int runs;
     public long spent, longest, law;
@@ -125,7 +144,9 @@ public final class Takeover {
     }
 
     public void register(IEventBus bus) {
-        bus.addListener(EventPriority.HIGHEST, this::detonate);
+        bus.addListener(EventPriority.HIGHEST, this::before);
+        // claims have had their say of blocks and bodies
+        bus.addListener(EventPriority.LOWEST, this::detonate);
         bus.addListener(this::tick);
         WorkBudget.lane(origin, ORDER, SHARE, new Turn());
         bus.addListener((LevelEvent.Unload e) -> {
@@ -138,15 +159,33 @@ public final class Takeover {
         bus.addListener((ServerAboutToStartEvent e) -> Util.backgroundExecutor().execute(Blast::warm));
     }
 
+    private boolean takes(ExplosionEvent.Detonate e) {
+        Explosion x = e.getExplosion();
+        return e.getLevel() instanceof ServerLevel && x.radius() > 0 && x.getBlockInteraction() != Explosion.BlockInteraction.TRIGGER_BLOCK && !OwnExplosions.is(x) && ours.test(x);
+    }
+
+    private void before(ExplosionEvent.Detonate e) {
+        if (!takes(e)) return;
+        asked = e.getExplosion();
+        first = List.copyOf(e.getAffectedBlocks());
+    }
+
     private void detonate(ExplosionEvent.Detonate e) {
         Explosion x = e.getExplosion();
-        if (x == offered || !(e.getLevel() instanceof ServerLevel level) || !(x.radius() > 0)
-                || x.getBlockInteraction() == Explosion.BlockInteraction.TRIGGER_BLOCK || OwnExplosions.is(x) || !ours.test(x)) return;
+        if (!(e.getLevel() instanceof ServerLevel level) || !takes(e)) return;
         List<LivingEntity> bodies = new ArrayList<>();
         e.getAffectedEntities().removeIf(b -> b instanceof LivingEntity body && bodies.add(body));
-        e.getAffectedBlocks().clear();
+        List<BlockPos> blocks = e.getAffectedBlocks(), was = asked == x ? first : List.of();
+        LongOpenHashSet shut = new LongOpenHashSet();
+        for (BlockPos p : was) shut.add(ChunkPos.asLong(p));
+        for (BlockPos p : blocks) shut.remove(ChunkPos.asLong(p));
+        Author author = new Author(x);
+        queues.computeIfAbsent(level, k -> new ArrayDeque<>())
+                .add(new Waiting(author, cause(level, x), bodies, author.weak(level, blocks), x.interactsWithBlocks() && (was.isEmpty() || !blocks.isEmpty()), shut));
+        blocks.clear();
+        asked = null;
+        first = List.of();
         Quiet.make(x);
-        queues.computeIfAbsent(level, k -> new ArrayDeque<>()).add(new Waiting(x, bodies));
     }
 
     private void tick(LevelTickEvent.Post e) {
@@ -208,38 +247,54 @@ public final class Takeover {
         if (g != null) g.last.join();
     }
 
-    private void run(ServerLevel level, Waiting w) {
-        Explosion x = w.explosion;
-        Going g = going.computeIfAbsent(level, k -> new Going());
-        BlockPos middle = BlockPos.containing(x.center());
+    private World world(ServerLevel level, Going g, BlockPos middle) {
         Map<BlockState, Stuff> answers = known;
-        World world = new World(level, s -> answers.computeIfAbsent(s, Matter::of), g.until, middle.getX(), middle.getY(), middle.getZ());
-        if (x.interactsWithBlocks() && world.at(middle.getX(), middle.getY(), middle.getZ()).getFluidState().isEmpty()) {
+        return new World(level, s -> answers.computeIfAbsent(s, Matter::of), g.until, middle.getX(), middle.getY(), middle.getZ());
+    }
+
+    private void run(ServerLevel level, Waiting w) {
+        Going g = going.computeIfAbsent(level, k -> new Going());
+        Vec3 at = w.x().center();
+        BlockPos middle = BlockPos.containing(at);
+        World world = world(level, g, middle);
+        if (w.breaks && world.at(middle.getX(), middle.getY(), middle.getZ()).getFluidState().isEmpty()) {
             Heap heap = Heap.round(world, middle);
             if (!heap.blocks.isEmpty()) {
                 List<BlockPos> list = new ArrayList<>();
                 for (long l : heap.blocks) list.add(BlockPos.of(l));
-                list = offer(level, x, list);
+                allowed(level, w, list);
                 heap.blocks.clear();
                 for (BlockPos p : list) if (level.getBlockState(p).is(Blocks.TNT)) heap.blocks.add(p.asLong());
             }
             if (!heap.blocks.isEmpty()) {
-                together(level, x, heap, g);
+                heap.middle();
+                beside(level, w, new Vec3(heap.x, heap.y, heap.z), w.kg() + heap.blocks.size() * Charge.ofPower(Heap.POWER), heap.blocks, g);
                 return;
             }
         }
-        double cx = x.center().x, cy = x.center().y, cz = x.center().z;
-        boolean ground = world.stuff((int) Math.floor(cx), (int) Math.floor(cy - .3), (int) Math.floor(cz)).solid();
+        if (w.kg() > BIG) {
+            beside(level, w, at, w.kg(), null, g);
+            return;
+        }
         long t0 = System.nanoTime();
-        blast.run(world::stuff, cx, cy, cz, Charge.ofPower(x.radius()), 0, ground ? -1 : 0, 0, Blast.CRATER);
+        blast.run(world::stuff, at.x, at.y, at.z, w.kg(), 0, grounded(world::stuff, at) ? -1 : 0, 0, Blast.CRATER);
         law += System.nanoTime() - t0;
-        Bodies.harm(level, x, x.center(), x.radius(), blast, w.bodies);
-        if (Water.in(world::stuff, cx, cy, cz)) Bodies.swimmers(level, x, world::stuff, Charge.ofPower(x.radius()));
-        Cause cause = cause(level, x);
-        Shown.Seen seen = seen(world, world::stuff, x.center(), Charge.ofPower(x.radius()), x.interactsWithBlocks() && blast.contact.size > 0);
-        g.shown.add(cause, x.center(), seen);
-        heat(level, x.center(), seen, cause);
-        if (x.interactsWithBlocks()) goes(level, x, cause, world, blast, g);
+        done(level, w, at, w.kg(), w.bodies, seen(world, world::stuff, at, w.kg()), world, blast, g);
+    }
+
+    private static boolean grounded(Cells cells, Vec3 at) {
+        return cells.at(Mth.floor(at.x), Mth.floor(at.y - .3), Mth.floor(at.z)).solid();
+    }
+
+    /** What the laws have said goes into the world. */
+    private void done(ServerLevel level, Waiting w, Vec3 at, double kg, List<LivingEntity> bodies, Shown.Seen seen, BlockWindow window, Blast blast, Going g) {
+        Bodies.harm(level, w.author, at, Math.cbrt(kg / Charge.PER_POWER), blast, bodies);
+        World world = world(level, g, BlockPos.containing(at));
+        if (Water.in(world::stuff, at.x, at.y, at.z)) Bodies.swimmers(level, w.author, world::stuff, kg, BlockWriter.of(level, w.cause));
+        seen = seen.digs(w.breaks && blast.contact.size > 0);
+        g.shown.add(w.cause, at, seen);
+        heat(level, at, seen, w.cause);
+        if (w.breaks) goes(level, w, window, blast, g);
     }
 
     /** Before the front takes a block: what burns must still be there. Water leaves none of it. */
@@ -250,9 +305,10 @@ public final class Takeover {
     }
 
     /** What lies under it, and how far. */
-    private static Shown.Seen seen(BlockWindow window, Cells cells, Vec3 at, double kg, boolean digs) {
+    private static Shown.Seen seen(BlockWindow window, Cells cells, Vec3 at, double kg) {
         int x = BlockPos.containing(at).getX(), y = BlockPos.containing(at).getY(), z = BlockPos.containing(at).getZ();
-        if (Water.in(cells, at.x, at.y, at.z)) {
+        // lava takes a blast as water does, but throws no column of it
+        if (Water.in(cells, at.x, at.y, at.z) && window.at(x, y, z).getFluidState().is(FluidTags.WATER)) {
             double deep = Water.depth(cells, at.x, at.y, at.z);
             int floor = y;
             while (y - floor < LOOKS && Water.in(cells, at.x, floor - .5, at.z)) floor--;
@@ -261,82 +317,62 @@ public final class Takeover {
         for (int k = 0; k < LOOKS; k++) {
             Stuff s = cells.at(x, y - k, z);
             // over water it dries the air like anywhere, but throws no dust
-            if (s.solid() || Water.in(cells, at.x, y - k + .5, at.z)) return new Shown.Seen((float) kg, (float) Math.max(0, at.y - (y - k + 1)), 0, digs, window.at(x, y - k, z));
+            if (s.solid() || Water.in(cells, at.x, y - k + .5, at.z)) return new Shown.Seen((float) kg, (float) Math.max(0, at.y - (y - k + 1)), 0, false, window.at(x, y - k, z));
         }
         return new Shown.Seen((float) kg, LOOKS, 0, false, Blocks.AIR.defaultBlockState());
     }
 
-    /** A heap's blast is too much for a tick: its laws run on a shared thread, over a shot of the world. The heap stands until they are done. */
-    private void together(ServerLevel level, Explosion x, Heap heap, Going g) {
-        heap.middle();
-        double kg = Charge.ofPower(x.radius()) + heap.blocks.size() * Charge.ofPower(Heap.POWER);
-        BlockPos middle = BlockPos.containing(heap.x, heap.y, heap.z);
+    /**
+     * A blast too much for a tick: its laws run on a shared thread, over a shot of the world.
+     *
+     * @param heap TNT that goes with it and stands until they are done; null: none
+     */
+    private void beside(ServerLevel level, Waiting w, Vec3 at, double kg, @Nullable LongArrayList heap, Going g) {
         // no other blast of these ticks may count this TNT again
-        for (long l : heap.blocks) g.until.put(l, level.getGameTime() + Going.TICKS);
-        BlockWindow.Shot shot = BlockWindow.shot(level, new BoundingBox(middle).inflatedBy(Wave.FURTHEST + 2));
+        if (heap != null) for (long l : heap) g.until.put(l, level.getGameTime() + Going.TICKS);
+        BlockWindow.Shot shot = BlockWindow.shot(level, new BoundingBox(BlockPos.containing(at)).inflatedBy(Wave.FURTHEST + 2));
         BlockWindow left = BlockWindow.without(shot, new LongOpenHashSet(g.until.keySet()));
-        Vec3 at = new Vec3(heap.x, heap.y, heap.z);
         Map<BlockState, Stuff> now = known;
-        Shown.Seen seen = seen(left, (a, b, c) -> now.computeIfAbsent(left.at(a, b, c), Matter::of), at, kg, true);
+        Shown.Seen seen = seen(left, (a, b, c) -> now.computeIfAbsent(left.at(a, b, c), Matter::of), at, kg);
         CompletableFuture<Blast> laws = WorkBudget.background(() -> {
             Map<BlockState, Stuff> answers = new Reference2ObjectOpenHashMap<>();
             Cells cells = (a, b, c) -> left.known(a, b, c) ? answers.computeIfAbsent(left.at(a, b, c), Matter::of) : Stuff.UNKNOWN;
-            boolean ground = cells.at(middle.getX(), middle.getY() - 1, middle.getZ()).solid();
             Blast big = new Blast();
-            big.run(cells, heap.x, heap.y, heap.z, kg, 0, ground ? -1 : 0, 0, Blast.CRATER);
+            big.run(cells, at.x, at.y, at.z, kg, 0, grounded(cells, at) ? -1 : 0, 0, Blast.CRATER);
             return big;
         });
         g.last = laws;
         g.heaps.add(() -> {
             if (!laws.isDone()) return false;
-            for (long l : heap.blocks) {
+            if (heap != null) for (long l : heap) {
                 BlockPos p = BlockPos.of(l);
                 if (level.isLoaded(p) && level.getBlockState(p).is(Blocks.TNT)) level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
                 g.until.remove(l);
             }
-            Bodies.harm(level, x, at, Math.cbrt(kg / Charge.PER_POWER), laws.join(), level.getEntitiesOfClass(LivingEntity.class, AABB.ofSize(at, 2 * Wave.FURTHEST, 2 * Wave.FURTHEST, 2 * Wave.FURTHEST)));
-            Cause cause = cause(level, x);
-            g.shown.add(cause, at, seen);
-            heat(level, at, seen, cause);
-            goes(level, x, cause, left, laws.join(), g);
+            done(level, w, at, kg, heap == null ? w.bodies : Bodies.round(level, w.x(), at, Wave.FURTHEST, BlockWriter.of(level, w.cause)), seen, left, laws.join(), g);
             return true;
         });
     }
 
-    /** Asks claims and other mods, the way the game does, what of the list may go. */
-    private List<BlockPos> offer(ServerLevel level, Explosion x, List<BlockPos> places) {
-        List<BlockPos> list = x.getToBlow();
-        x.clearToBlow();
-        list.addAll(places);
-        offered = x;
-        try {
-            EventHooks.onExplosionDetonate(level, x, new ArrayList<>(), x.radius() * 2);
-            return new ArrayList<>(list);
-        } finally {
-            offered = null;
-            x.clearToBlow();
-        }
+    /** Leaves of the list what claims, other listeners and the author let go. */
+    private static void allowed(ServerLevel level, Waiting w, List<BlockPos> places) {
+        places.removeIf(p -> w.shut.contains(ChunkPos.asLong(p)));
+        BlockWriter.of(level, w.cause).filter(places);
+        w.author.spare(level, places);
     }
 
     private Cause cause(ServerLevel level, Explosion x) {
         Entity by = x.getDirectSourceEntity();
-        return Cause.of(origin, x.getIndirectSourceEntity() instanceof Player p ? p : null, by == null ? null : by.getType(), new WorldRules(true, true, lights(x) || level.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK), true, true));
+        return Cause.of(origin, x.getIndirectSourceEntity() instanceof Player p ? p : null, by == null ? null : by.getType(), new WorldRules(x.interactsWithBlocks(), x.interactsWithBlocks(), Author.lights(x) || x.interactsWithBlocks() && level.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK), true, true));
     }
 
-    private void goes(ServerLevel level, Explosion x, Cause cause, BlockWindow window, Blast blast, Going g) {
+    private void goes(ServerLevel level, Waiting w, BlockWindow window, Blast blast, Going g) {
         List<BlockPos> list = new ArrayList<>(blast.size);
         for (int i = 0; i < blast.size; i++) list.add(BlockPos.of(blast.place[i]));
-        list = offer(level, x, list);
-        Front front = new Front(level, x, cause, lights(x), window, blast, list);
+        allowed(level, w, list);
+        list.addAll(w.weak);
+        Front front = new Front(level, w.x(), w.cause, window, blast, list, places -> allowed(level, w, places));
         front.each(p -> g.until.put(p, level.getGameTime() + Going.TICKS));
         if (front.tick()) g.fronts.add(front);
-    }
-
-    private static boolean lights(Explosion x) {
-        try {
-            return FIRE.getBoolean(x);
-        } catch (IllegalAccessException e) {
-            throw new IllegalStateException(e);
-        }
     }
 }

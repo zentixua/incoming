@@ -25,12 +25,16 @@ public final class Shown {
      * @param digs  soil was thrown out
      * @param ground the block under it
      */
-    public record Seen(float kg, float high, float water, boolean digs, BlockState ground) {}
+    public record Seen(float kg, float high, float water, boolean digs, BlockState ground) {
+        Seen digs(boolean now) {
+            return new Seen(kg, high, water, now, ground);
+        }
+    }
 
     public static final Running.Type<Seen> TYPE = Running.type(Base.id("explosion"), StreamCodec.composite(ByteBufCodecs.FLOAT, Seen::kg, ByteBufCodecs.FLOAT, Seen::high,
             ByteBufCodecs.FLOAT, Seen::water, ByteBufCodecs.BOOL, Seen::digs, ByteBufCodecs.idMapper(Block.BLOCK_STATE_REGISTRY), Seen::ground, Seen::new));
     /** Whoever comes within this many ticks still finds its smoke. */
-    private static final int LASTS = 1200;
+    public static final int LASTS = 1200;
     /** Told this far, m for the cube root of a kilogram, and at most: where it is still heard (est.). */
     private static final double REACH = 120, FURTHEST = 1000;
     /** The fireball, m for the cube root of a kilogram. */

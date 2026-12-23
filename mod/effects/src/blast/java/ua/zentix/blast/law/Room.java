@@ -47,6 +47,15 @@ public final class Room {
      *             opens as it flies off
      */
     public void run(Cells world, double x, double y, double z, double kg, Long2DoubleOpenHashMap wave, Wave.Broken out) {
+        try {
+            press(world, x, y, z, kg, wave, out);
+        } finally {
+            // the world it was is not held until the next blast
+            cells = null;
+        }
+    }
+
+    private void press(Cells world, double x, double y, double z, double kg, Long2DoubleOpenHashMap wave, Wave.Broken out) {
         clear();
         in.clear();
         gone.clear();

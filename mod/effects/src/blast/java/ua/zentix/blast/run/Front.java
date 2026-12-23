@@ -4,12 +4,12 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.LongConsumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.block.BaseFireBlock;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.base.api.BlockWindow;
 import ua.zentix.base.api.BlockWriter;
@@ -24,10 +24,13 @@ import ua.zentix.destruction.api.Destruction;
 final class Front {
     /** Ticks from the last block handed over until fire is laid: the blocks leave the world a tick or two later. */
     private static final int LIT = 4;
+    /** Fire is laid no further, blocks: the rest of a field spreads by itself. */
+    private static final int FURTHEST = 24;
 
     private final ServerLevel level;
     private final Explosion x;
     private final boolean fire;
+    private final Consumer<List<BlockPos>> filter;
     private final Destruction.Event event;
     private final long[] place;
     private final float[] seconds, vx, vy, vz;
@@ -38,13 +41,14 @@ final class Front {
     /**
      * Blocks that answer explosions themselves go here and now, the game's way.
      *
-     * @param lights  the explosion leaves fire
      * @param allowed places left after claims and other mods had their say
+     * @param filter  takes out of a list places they protect
      */
-    Front(ServerLevel level, Explosion x, Cause cause, boolean lights, BlockWindow window, Blast blast, List<BlockPos> allowed) {
+    Front(ServerLevel level, Explosion x, Cause cause, BlockWindow window, Blast blast, List<BlockPos> allowed, Consumer<List<BlockPos>> filter) {
         this.level = level;
         this.x = x;
-        fire = lights;
+        this.filter = filter;
+        fire = Author.lights(x);
         Set<BlockPos> left = new HashSet<>(allowed);
         int n = 0, max = Math.min(blast.size, left.size());
         place = new long[max];
@@ -96,15 +100,18 @@ final class Front {
         return false;
     }
 
-    /** As the game does it: a third of the free places on firm ground within its reach. */
+    /** As the game does it: a third of the free places on firm ground within its reach, but those claims protect. */
     private void light() {
-        int r = (int) Math.ceil(x.radius());
+        int r = (int) Math.ceil(Math.min(x.radius(), FURTHEST));
         BlockPos c = BlockPos.containing(x.center());
-        for (BlockPos p : BlockPos.betweenClosed(c.offset(-r, -r, -r), c.offset(r, r, r))) {
-            if (p.distSqr(c) > r * r || level.random.nextInt(3) != 0 || !level.isLoaded(p) || !level.getBlockState(p).isAir()) continue;
-            BlockPos under = p.below();
-            BlockState ground = level.getBlockState(under);
-            if (ground.isSolidRender(level, under)) level.setBlockAndUpdate(p, BaseFireBlock.getState(level, p));
-        }
+        List<BlockPos> places = new ArrayList<>();
+        for (BlockPos p : BlockPos.betweenClosed(c.offset(-r, -r, -r), c.offset(r, r, r)))
+            if (p.distSqr(c) <= r * r && level.random.nextInt(3) == 0 && lit(p)) places.add(p.immutable());
+        filter.accept(places);
+        for (BlockPos p : places) if (lit(p)) level.setBlockAndUpdate(p, BaseFireBlock.getState(level, p));
+    }
+
+    private boolean lit(BlockPos p) {
+        return level.isLoaded(p) && level.getBlockState(p).isAir() && level.getBlockState(p.below()).isSolidRender(level, p.below());
     }
 }

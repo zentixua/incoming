@@ -1,8 +1,11 @@
 package ua.zentix.blast.client;
 
+import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Blocks;
@@ -55,7 +58,24 @@ public final class BlastClient {
         });
     }
 
+    /** Clouds given in this world, by the tick of the blast: who walks off and comes back is told again. */
+    private final Int2LongOpenHashMap given = new Int2LongOpenHashMap();
+    private WeakReference<ClientLevel> where = new WeakReference<>(null);
+
+    private boolean again(Running.Shown<Shown.Seen> e) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (where.get() != level) {
+            given.clear();
+            where = new WeakReference<>(level);
+        }
+        given.values().removeIf(born -> born < level.getGameTime() - Shown.LASTS);
+        boolean again = given.containsKey(e.id()) && given.get(e.id()) == e.born();
+        given.put(e.id(), e.born());
+        return again;
+    }
+
     private void began(Running.Shown<Shown.Seen> e) {
+        if (again(e)) return;
         Shown.Seen s = e.state();
         Vec3 at = e.at();
         long seed = e.id() * 7919L;

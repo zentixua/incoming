@@ -60,21 +60,20 @@ final class FireDraw {
         } catch (IOException x) {
             throw new UncheckedIOException(x);
         }
-        // pictures of a pack that has been changed
+        // read now, with all other pictures, not in the frame of the first explosion
         if (sheet != null) sheet.close();
-        sheet = null;
+        sheet = sheet();
     }
 
-    private DynamicTexture sheet() {
-        if (sheet != null) return sheet;
+    private static DynamicTexture sheet() {
         NativeImage all = new NativeImage(WIDTH, HEIGHT, true);
         for (int i = 0; i < Fireball.PICTURES; i++) {
             put(all, "fireball", i, i % 4 * PICTURE, i / 4 * PICTURE);
             put(all, "fireballv", i, i % 8 * MOTION, FLOWS_FROM + i / 8 * MOTION);
         }
-        sheet = new DynamicTexture(all);
-        sheet.setFilter(true, false);
-        return sheet;
+        DynamicTexture made = new DynamicTexture(all);
+        made.setFilter(true, false);
+        return made;
     }
 
     private static void put(NativeImage all, String name, int i, int x, int y) {
@@ -88,7 +87,7 @@ final class FireDraw {
 
     void draw(RenderLevelStageEvent e, List<Ball> balls) {
         ShaderInstance s = shader;
-        if (balls.isEmpty() || s == null) return;
+        if (balls.isEmpty() || s == null || sheet == null) return;
         Vec3 eye = e.getCamera().getPosition();
         balls.sort((a, b) -> Double.compare(b.at.distanceToSqr(eye), a.at.distanceToSqr(eye)));
         Matrix4f projection = new Matrix4f(RenderSystem.getProjectionMatrix());
@@ -102,7 +101,7 @@ final class FireDraw {
         RenderSystem.depthMask(false);
         RenderSystem.disableCull();
         RenderSystem.setShader(() -> s);
-        RenderSystem.setShaderTexture(0, sheet().getId());
+        RenderSystem.setShaderTexture(0, sheet.getId());
         var target = Minecraft.getInstance().getMainRenderTarget();
         s.safeGetUniform("Screen").set((float) target.width, (float) target.height);
         front(s);
@@ -110,6 +109,7 @@ final class FireDraw {
         RenderSystem.enableCull();
         RenderSystem.depthMask(true);
         RenderSystem.defaultBlendFunc();
+        RenderSystem.disableBlend();
         stack.popMatrix();
         RenderSystem.applyModelViewMatrix();
         RenderSystem.setProjectionMatrix(projection, VertexSorting.DISTANCE_TO_ORIGIN);
