@@ -1,0 +1,41 @@
+package ua.zentix.matter;
+
+import org.junit.jupiter.api.Test;
+
+import java.io.File;
+import java.nio.ByteBuffer;
+import java.nio.file.Files;
+import java.util.Objects;
+import java.util.regex.Pattern;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** What a brick tells the shaders of its blocks, and that none of them takes one flag for another. */
+class BrickFlagsTest {
+    /** A brick with its apron; {@code full(y)}: that layer is solid. */
+    private static ByteBuffer layers(java.util.function.IntPredicate full) {
+        int n = MatterEngine.PAD; ByteBuffer b = ByteBuffer.allocateDirect(4 * n * n * n);
+        for (int z = 0; z < n; z++) for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) {
+            boolean solid = full.test(y); int at = 4 * (x + n * (y + n * z)); byte on = (byte) (solid ? 0 : 255);
+            b.put(at, on).put(at + 1, (byte) (solid || y > 0 && full.test(y - 1) ? 0 : 255)).put(at + 2, on).put(at + 3, on);
+        }
+        return b;
+    }
+
+    @Test
+    void onlyAirWithAShutFaceOverItIsUnder() {
+        assertFalse(MatterEngine.under(layers(y -> false)), "open air");
+        assertFalse(MatterEngine.under(layers(y -> y < 6)), "bare ground");
+        assertFalse(MatterEngine.under(layers(y -> true)), "solid ground");
+        assertTrue(MatterEngine.under(layers(y -> y < 3 || y == 9)), "a room");
+        assertTrue(MatterEngine.under(layers(y -> y > 9)), "a roof up to the brick's top");
+    }
+
+    /** A test of the whole word made the picture ask for walls in every brick under a roof. */
+    @Test
+    void noShaderTakesTheWholeWordOfFlags() throws Exception {
+        Pattern whole = Pattern.compile("base\\.w\\s*[=!<>]=?|\\b[aq]\\.w\\s*!=\\s*0\\b(?!\\.)");
+        for (File f : Objects.requireNonNull(new File(Objects.requireNonNull(MatterGl.class.getResource("/assets/matter/shaders")).toURI()).listFiles()))
+            assertFalse(whole.matcher(Files.readString(f.toPath())).find(), f.getName());
+    }
+}

@@ -62,9 +62,9 @@ vec3 within(int b, bool walls, vec3 c, out bool apart) {
 // A brick as a sample in it needs it. Read for each sample: kept through the loop, it costs a card more in registers than the reads do.
 struct Held { int b, up; bool walls, upWalls; vec3 cell, org, base, node, upCell, upOrg, upBase; };
 Held hold(int b) {
-    Held h; ivec4 o = br[b].org, a = br[b].base; h.b = b; h.up = br[b].par; h.walls = a.w != 0; h.cell = CELL[o.w]; h.org = vec3(o.xyz) * 16.; h.base = vec3(a.xyz) + 1.; h.node = vec3(a.xyz / 18 * 10) + 1.;
+    Held h; ivec4 o = br[b].org, a = br[b].base; h.b = b; h.up = br[b].par; h.walls = walled(b); h.cell = CELL[o.w]; h.org = vec3(o.xyz) * 16.; h.base = vec3(a.xyz) + 1.; h.node = vec3(a.xyz / 18 * 10) + 1.;
     h.upWalls = false; h.upCell = vec3(1); h.upOrg = h.upBase = vec3(0);
-    if (h.up >= 0) { ivec4 p = br[h.up].org, q = br[h.up].base; h.upWalls = q.w != 0; h.upCell = CELL[p.w]; h.upOrg = vec3(p.xyz) * 16.; h.upBase = vec3(q.xyz) + 1.; }
+    if (h.up >= 0) { ivec4 p = br[h.up].org, q = br[h.up].base; h.upWalls = walled(h.up); h.upCell = CELL[p.w]; h.upOrg = vec3(p.xyz) * 16.; h.upBase = vec3(q.xyz) + 1.; }
     return h;
 }
 // The light is known at places two cells apart: in dense matter the face the ray sees has that of the air before it, not of the dark inside.
