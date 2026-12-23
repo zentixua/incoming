@@ -2089,7 +2089,7 @@ final class Sandbox {
     /**
      * {@code rejoin seek|join <s>}: once per effect, at its second {@code s}, the client loses its live smoke state the way a
      * Flashback seek ({@code IncomingClient.rewound}) or a late join ({@code IncomingClient.resetSession}, then the server's
-     * cloud list sent as at login: {@code StrikeClouds.fresh(player)}) loses it. Both are private game entries, reached by
+     * cloud list sent as at login: {@code StrikeClouds.fresh(player)}, and what comes with the chunks round the point) loses it. Both are private game entries, reached by
      * reflection: devtest only.
      */
     private void rejoinDue() {
@@ -2107,7 +2107,14 @@ final class Sandbox {
                     try {
                         var sync = ua.zentix.incoming.strike.StrikeClouds.class.getDeclaredMethod("fresh", net.minecraft.server.level.ServerPlayer.class);
                         sync.setAccessible(true);
-                        sync.invoke(null, server.getPlayerList().getPlayer(id));
+                        var player = server.getPlayerList().getPlayer(id);
+                        sync.invoke(null, player);
+                        // what a joiner learns with a chunk: its burning fuel, its substation's oil
+                        net.minecraft.world.level.ChunkPos.rangeClosed(new net.minecraft.world.level.ChunkPos(BlockPos.containing(site)), 2).forEach(c -> {
+                            var sent = new net.neoforged.neoforge.event.level.ChunkWatchEvent.Sent(player, server.overworld().getChunk(c.x, c.z), server.overworld());
+                            ua.zentix.incoming.warhead.FuelFires.onChunkSent(sent);
+                            ua.zentix.incoming.grid.Substations.onChunkSent(sent);
+                        });
                     } catch (ReflectiveOperationException ex) {
                         Incoming.LOG.warn("SANDBOX rejoin: no server cloud list", ex);
                     }
