@@ -55,7 +55,7 @@ final class MatterDraw {
         in.drawn = false;
         if (failed || f.distance() < 0) return;
         if (!GL.getCapabilities().OpenGL43) { off("needs OpenGL 4.3, this driver has " + GL11.glGetString(GL11.GL_VERSION), Surroundings.Failure.NO_GL, null); return; }
-        MatterCalls.begin(); GlKeep keep = new GlKeep(); keep.clear(); MatterCalls.mark("keep");
+        MatterCalls.card(l -> Matter.LOG.info("[matter] {}", l)); MatterCalls.begin(); GlKeep keep = new GlKeep(); keep.clear(); MatterCalls.mark("keep");
         try {
             if (cost().off()) { off(cost().why(), Surroundings.Failure.STALLED, null); return; }
             Vec3 eye = f.eye(); cost().begin(f.own()); MatterCalls.mark("cost");
@@ -86,7 +86,7 @@ final class MatterDraw {
             e.picture.draw(view, new MatterPicture.Behind(f.distance(), f.glass(), f.glass() == 0 ? 0 : f.distance(), 0, open, f.among(), f.places()), screen);
             in.was.set(f.camera()); in.wasEye = eye;
             GL42.glMemoryBarrier(GL42.GL_TEXTURE_FETCH_BARRIER_BIT);
-            MatterCalls.mark(null); lay(screen); MatterCalls.mark("lay");
+            MatterGl.mark(null); lay(screen); MatterGl.mark("lay");
             in.drawn = true;
             tell(e, f, view, screen);
         } catch (RuntimeException | OutOfMemoryError x) {

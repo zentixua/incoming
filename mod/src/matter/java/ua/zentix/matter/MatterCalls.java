@@ -30,6 +30,26 @@ final class MatterCalls {
     /** Frames whose named parts took over 4 and 8 ms: what the passes cost a card done in software is not in them. */
     private static int four, eight;
 
+    /** Checks ({@code -Dmatter.passes=true}): what each pass costs the card in the game. Its stamps are read a period later, when none makes a frame wait. */
+    private static final boolean PASSES = Boolean.getBoolean("matter.passes");
+    private static MatterGl.@Nullable Watch before;
+    private static long turned;
+
+    static void card(Consumer<String> tell) {
+        if (!PASSES) return;
+        if (MatterGl.watch == null) { MatterGl.watch = new MatterGl.Watch(); before = new MatterGl.Watch(); turned = System.nanoTime(); }
+        MatterGl.watch.frame();
+        if ((System.nanoTime() - turned) / 1e9 >= every) {
+            List<Map<String, Double>> all = before.frames(); Map<String, Double> sum = new HashMap<>(); for (var f : all) f.forEach((k, v) -> sum.merge(k, v, Double::sum));
+            if (!sum.isEmpty()) {
+                StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "PASSES of %d frames, card's ms a frame %.2f:", all.size(), sum.values().stream().mapToDouble(v -> v).sum() / all.size()));
+                sum.entrySet().stream().sorted((x, y) -> Double.compare(y.getValue(), x.getValue())).forEach(p -> b.append(String.format(Locale.ROOT, " %s %.2f", p.getKey(), p.getValue() / all.size()))); tell.accept(b.toString());
+            }
+            MatterGl.Watch w = before; before = MatterGl.watch; MatterGl.watch = w; turned = System.nanoTime();
+        }
+        MatterGl.watch.mark(null);
+    }
+
     static void begin() { if (on) { frame.clear(); at = System.nanoTime(); } }
 
     /** The thread was in {@code part} since the last mark; null: in nothing with a name. */
