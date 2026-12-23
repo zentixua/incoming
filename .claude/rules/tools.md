@@ -76,7 +76,7 @@ steps: skill `release`. The live sandbox: skill `sandbox`; other client runs: sk
   generator, a new group goes at the end so existing files do not change), `gen_particles.py`, `gen_models.py`
   (`client-models.md`), `gen_grid_assets.py`, `mod/scripts/gen_test_structures.py` (GameTest pad, range, runway).
 - Rigs (`rigs.md`): `laptop_job.sh`, `gpu_lease.sh`, `nested_kwin.sh`, `soft_gl.sh`, `rig_procs.sh`, `free_port.py`,
-  `stress.sh` (load bench), `mp_scenario.sh` (a server and two windowless clients), `stray_clients.sh`,
+  `stress.sh` (load bench), `mp_scenario.sh` (a server and two windowless clients; `house`: both watch a house fall, one leaves and returns, all must end with the same blocks; works in the cloud), `stray_clients.sh`,
   `headless_mods.py`, `x11_record.py`, `clip_check.py`. Clients (`client-scenario.md`): `dev_client.sh`, `sandbox.sh`,
   `client_scenario.sh`, `prod_client.py`.
 - `trailer/`: `trailer.md`. `media/README.md`: clip delivery.
