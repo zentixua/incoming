@@ -149,9 +149,17 @@ final class MatterWarm {
         MatterPicture.View view = new MatterPicture.View(ex, ey + 2, ez - 15, rays.get(new float[16]), null, .06f, new float[]{lit, lit, lit}, new float[]{.3f * lit, .4f * lit, .5f * lit}, new float[]{.62f, .5f, .37f}, new float[]{1e-4f, 2e-5f, 0, 1 / 1200f},
                 new float[]{.5f, .6f, .7f}, 1, new float[3], STEP, turn);
         engine.picture.draw(view, new MatterPicture.Behind(distance, 0, 0, 0, null, 0, null), screen);
+        if (!MatterGl.FIRSTS.met(MatterLay.NAME)) lay();
         // the log's own question to the card has a program too
         if (sight == null) sight = new MatterSight();
         sight.tell(engine); if (!MatterGl.FIRSTS.met("sight")) sight.ask(engine, view, distance, screen, "");
+    }
+
+    /** Lays the tiny picture on a frame of its own. */
+    private static void lay() {
+        int bound = GL11C.glGetInteger(GL30C.GL_DRAW_FRAMEBUFFER_BINDING), frame = GL30C.glGenFramebuffers(), t = MatterGl.flat(GL11C.GL_RGBA8, screen.width, screen.height);
+        GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, frame); GL30C.glFramebufferTexture2D(GL30C.GL_DRAW_FRAMEBUFFER, GL30C.GL_COLOR_ATTACHMENT0, GL11C.GL_TEXTURE_2D, t, 0);
+        MatterLay.lay(screen, 1); GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, bound); GL30C.glDeleteFramebuffers(frame); MatterGl.free(t);
     }
 
     /** An event has come. What is left of the steps is dropped, once every program has run. */

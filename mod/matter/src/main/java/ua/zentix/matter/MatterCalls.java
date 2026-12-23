@@ -50,7 +50,7 @@ final class MatterCalls {
         MatterGl.watch.mark(null);
     }
 
-    static void begin() { if (on) { frame.clear(); at = System.nanoTime(); } }
+    static void begin() { if (on) { frame.clear(); firsts.clear(); queued = left = 0; at = System.nanoTime(); } }
 
     /** The thread was in {@code part} since the last mark; null: in nothing with a name. */
     static void mark(@Nullable String part) {
@@ -67,11 +67,27 @@ final class MatterCalls {
         if (all > LONG) {
             StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "CALLS long frame %.1f ms:", all));
             frame.entrySet().stream().sorted((x, y) -> Double.compare(y.getValue(), x.getValue())).limit(4).forEach(p -> b.append(String.format(Locale.ROOT, " %s %.2f", p.getKey(), p.getValue())));
-            tell.accept(b.toString());
+            tell.accept(b.append(causes(firsts, queued, left)).toString());
         }
         long now = System.nanoTime(); if (since == 0) since = now;
         if ((now - since) / 1e9 >= every) { sums(tell); since = now; }
     }
+
+    /** What this frame did for the first time: made memory on the card, ran a program that never ran. Either may hold the thread, and the driver tells of it in a later call. */
+    private static final List<String> firsts = new ArrayList<>();
+
+    /** This frame made or first ran {@code what}. */
+    static void first(String what) { if (on) firsts.add(what); }
+
+    /** For the line of a long frame: its firsts, the like together, and how many frames the card had still to do when it began and when it ended. A part that waited for the card ends with fewer. */
+    static String causes(List<String> firsts, int before, int after) {
+        Map<String, Integer> n = new java.util.LinkedHashMap<>(); for (String f : firsts) n.merge(f, 1, Integer::sum);
+        StringBuilder b = new StringBuilder(); n.forEach((k, v) -> b.append(b.isEmpty() ? "; first: " : ", ").append(v > 1 ? v + " " : "").append(k));
+        return b.append("; frames the card had to do ").append(before).append(" -> ").append(after).toString();
+    }
+
+    /** Frames the card had still to do when the pass began; and when it ended; set by the pass while {@link #on}. */
+    static int queued, left;
 
     /** Forgets what was measured. */
     static void clear() { parts.clear(); frames = 0; since = 0; }

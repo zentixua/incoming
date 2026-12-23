@@ -219,6 +219,10 @@ public final class Puffs implements ThinSmoke.Source {
     private int[] ahead = new int[16], behind = new int[16];
     /** Each trail's newest puff so far ({@link #strips}): chain ids and puff indices, open addressing without boxing. */
     private int[] tailChain = new int[32], tailPuff = new int[32];
+    /** Each kept node's length of axis ({@link #share}) and, at a run's end, its centre depth ({@link #endTau}): both its pieces and its ends ask. */
+    private double[] axis = new double[16], tau = new double[16];
+    /** The nodes of the end being laid ({@link RibbonNoise#end}). */
+    private final double[] endAt = new double[RibbonNoise.END_PIECES + 1], endShare = new double[RibbonNoise.END_PIECES + 1];
     /** A run end's direction ({@link #unit}). */
     private final double[] unit = new double[3];
 
@@ -235,6 +239,8 @@ public final class Puffs implements ThinSmoke.Source {
             at = new double[7 * 2 * n];
             ahead = new int[2 * n];
             behind = new int[2 * n];
+            axis = new double[2 * n];
+            tau = new double[2 * n];
         }
         int slots = Integer.highestOneBit(Math.max(4 * n, 16));
         if (tailChain.length < slots) {
@@ -267,12 +273,13 @@ public final class Puffs implements ThinSmoke.Source {
             else ahead[i] = -1;
         }
         keepNodes(n);
+        for (int i = 0; i < n; i++) if (keep[i]) axis[i] = share(i);
         for (int i = 0; i < n; i++) {
             if (!keep[i]) continue;
             Puff p = puffs.get(i);
             int j = ahead[i];
             double sg = sigma(i);
-            double share = share(i);
+            double share = axis[i];
             if (behind[i] < 0 && j < 0) {
                 // a lone puff: two upright ends through its centre
                 double l = at[7 * i + 5] / share, d = at[7 * i + 6] / share;
@@ -289,7 +296,7 @@ public final class Puffs implements ThinSmoke.Source {
             if (j >= 0) {
                 Puff q = puffs.get(j);
                 int a = 7 * i, b = 7 * j;
-                double lb = share(j);
+                double lb = axis[j];
                 out.strip(at[a], at[a + 1], at[a + 2], sg, soot, dust, at[b], at[b + 1], at[b + 2], sigma(j),
                         at[b + 5] / lb, at[b + 6] / lb, dustR, dustG, dustB, p.along, q.along, now - p.born, now - q.born);
             } else {
@@ -354,11 +361,11 @@ public final class Puffs implements ThinSmoke.Source {
     private void cap(ThinSmoke.Strips out, Puff p, int i, double ux, double uy, double uz, double sg, double soot, double dust, double now,
                      boolean back) {
         int o = 7 * i, n = RibbonNoise.END_PIECES;
-        double tau = endTau(i), age = now - p.born, sign = back ? -1 : 1;
+        double age = now - p.born, sign = back ? -1 : 1;
+        RibbonNoise.end(tau[i], endAt, endShare);
         for (int m = 1; m <= n; m++) {
             int ka = back ? n - m + 1 : m - 1, kb = back ? n - m : m;
-            double xa = sign * RibbonNoise.endAt(ka, tau) * sg, xb = sign * RibbonNoise.endAt(kb, tau) * sg;
-            double fa = RibbonNoise.endShare(ka, tau), fb = RibbonNoise.endShare(kb, tau);
+            double xa = sign * endAt[ka] * sg, xb = sign * endAt[kb] * sg, fa = endShare[ka], fb = endShare[kb];
             out.strip(at[o] + xa * ux, at[o + 1] + xa * uy, at[o + 2] + xa * uz, sg, soot * fa, dust * fa, at[o] + xb * ux,
                     at[o + 1] + xb * uy, at[o + 2] + xb * uz, sg, soot * fb, dust * fb, dustR, dustG, dustB,
                     p.along + xa, p.along + xb, age, age);
@@ -400,11 +407,11 @@ public final class Puffs implements ThinSmoke.Source {
 
     /**
      * Length of the trail's axis puff i stands for, m: half the distance to each joined neighbour and, at a run's end, the matter its
-     * end holds as drawn ({@link RibbonNoise#endMatter}, about √(π/2)σ; at least a millimetre).
+     * end holds as drawn ({@link RibbonNoise#endMatter}, about √(π/2)σ; at least a millimetre). Leaves the end's depth in {@link #tau}.
      */
     private double share(int i) {
         int ends = (behind[i] < 0 ? 1 : 0) + (ahead[i] < 0 ? 1 : 0);
-        return Math.max(inner(i) + (ends > 0 ? sigma(i) * RibbonNoise.endMatter(endTau(i)) * ends : 0), 1e-3);
+        return Math.max(inner(i) + (ends > 0 ? sigma(i) * RibbonNoise.endMatter(tau[i] = endTau(i)) * ends : 0), 1e-3);
     }
 
     /** Half the distance to each joined neighbour of node i, m. */

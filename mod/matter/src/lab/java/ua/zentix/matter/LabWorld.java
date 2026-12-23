@@ -70,6 +70,8 @@ final class LabWorld implements MatterBlocks {
 
     @Override
     public void reread(Place to, java.util.function.BooleanSupplier enough) {
+        step++; if (late > 0) for (var b : java.util.List.copyOf(since.keySet())) if (since.get(b) + late == step) to.brick(b.get(0), b.get(1), b.get(2), b.get(3));
+        if (back) { back = false; for (var b : guessed) to.brick(b.get(0), b.get(1), b.get(2), b.get(3)); guessed.clear(); }
         if (waits < 0 || waits-- > 0) return;
         var was = cells; cells = new ua.zentix.matter.blocks.LabCells(this::full);
         for (var b : java.util.List.copyOf(asked)) if (!java.util.Arrays.equals(was.brick(b.get(0), b.get(1), b.get(2), b.get(3)), cells.brick(b.get(0), b.get(1), b.get(2), b.get(3)))) to.brick(b.get(0), b.get(1), b.get(2), b.get(3));
@@ -79,8 +81,26 @@ final class LabWorld implements MatterBlocks {
     public boolean current(int level, int bx, int by, int bz) { return waits < 0; }
 
     @Override
-    public void release(int level, int bx, int by, int bz) { asked.remove(java.util.List.of(level, bx, by, bz)); }
+    public void release(int level, int bx, int by, int bz) { asked.remove(java.util.List.of(level, bx, by, bz)); guessed.remove(java.util.List.of(level, bx, by, bz)); since.remove(java.util.List.of(level, bx, by, bz)); }
+
+    /** Steps for which a brick asked for is only guessed from the surfaces, as the game's are until they are read. */
+    int late;
+    private int step; private final java.util.Map<java.util.List<Integer>, Integer> since = new java.util.HashMap<>();
+
+    /** The chunks are gone, as those the player has left: a brick asked for now is solid up to {@code ground}, and those read before keep what they know. */
+    void leave(int ground) { left = ground; }
+
+    /** They came back: what was guessed meanwhile is read. */
+    void arrive() { left = null; back = true; }
+
+    private @org.jetbrains.annotations.Nullable Integer left; private boolean back; private final java.util.Set<java.util.List<Integer>> guessed = new java.util.LinkedHashSet<>();
 
     @Override
-    public boolean fill(int level, int bx, int by, int bz, ByteBuffer out) { if (hills != null) { GameBlocks.estimate(level, bx, by, bz, hills, null, out); return true; } asked.add(java.util.List.of(level, bx, by, bz)); out.put(0, cells.brick(level, bx, by, bz)); return true; }
+    public boolean fill(int level, int bx, int by, int bz, ByteBuffer out) {
+        if (hills != null) { GameBlocks.estimate(level, bx, by, bz, hills, null, out); return true; }
+        var b = java.util.List.of(level, bx, by, bz); boolean known = asked.contains(b) && !guessed.contains(b); asked.add(b);
+        if (left != null && !known) { guessed.add(b); int g = left; GameBlocks.estimate(level, bx, by, bz, (x, z) -> g, null, out); return false; }
+        if (late > 0 && since.computeIfAbsent(b, k -> step) + late > step) { GameBlocks.estimate(level, bx, by, bz, (x, z) -> (int) height(x + .5f, z + .5f), null, out); return false; }
+        out.put(0, cells.brick(level, bx, by, bz)); return true;
+    }
 }

@@ -46,6 +46,14 @@ final class HeatArea {
         return Math.min(step(Math.max(r * shadeMin, floor)), Math.min(step(Math.max(g * shadeMin, floor)), step(Math.max(b * shadeMin, floor))));
     }
 
+    /** A tenth of the screen in its middle, lit ({@link HeatPass#rehearse}). */
+    void middle() {
+        whole = false;
+        count = lit = 1;
+        rects[0] = rects[1] = -0.05f;
+        rects[2] = rects[3] = 0.05f;
+    }
+
     private static double step(double open) {
         return Math.pow(open + HALF_STEP, 2.2) - Math.pow(open, 2.2);
     }
