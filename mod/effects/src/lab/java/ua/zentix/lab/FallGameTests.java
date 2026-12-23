@@ -69,10 +69,10 @@ public final class FallGameTests {
 
     /** Blocks of the box that nothing holds: no way to the ground over blocks that touch by a face or an edge, as in the law: roofs are stairs. */
     static int hanging(ServerLevel l, BlockPos o, int w, int h, int d) {
-        return hanging(l, o, w, h, d, null);
+        return hanging(l, o, w, h, d, null, false);
     }
 
-    private static int hanging(ServerLevel l, BlockPos o, int w, int h, int d, StringBuilder told) {
+    private static int hanging(ServerLevel l, BlockPos o, int w, int h, int d, StringBuilder told, boolean hard) {
         int nx = w + 40, nz = d + 40;
         boolean[] full = new boolean[nx * nz * h], held = new boolean[full.length];
         var todo = new java.util.ArrayDeque<Integer>();
@@ -100,6 +100,8 @@ public final class FallGameTests {
         }
         int n = 0;
         for (int i = 0; i < full.length; i++) if (full[i] && !held[i]) {
+            // leaves, moss and vines on each other are not hard
+            if (hard && l.getBlockState(o.offset(i % nx - 20, i / nx / nz, i / nx % nz - 20)).getDestroySpeed(l, o) <= .2f) continue;
             n++;
             if (told != null && n < 6) {
                 BlockPos p = o.offset(i % nx - 20, i / nx / nz, i / nx % nz - 20);
@@ -419,7 +421,7 @@ public final class FallGameTests {
             for (int i = 0; i < at.size(); i++) {
                 Vec3i n = size.get(i);
                 StringBuilder which = new StringBuilder();
-                int now = hanging(l, at.get(i), n.getX(), n.getY() + 4, n.getZ(), which), left = count(l, at.get(i), n.getX(), n.getY() + 4, n.getZ());
+                int now = hanging(l, at.get(i), n.getX(), n.getY() + 4, n.getZ(), which, false), left = count(l, at.get(i), n.getX(), n.getY() + 4, n.getZ());
                 System.out.printf("FALL %s: %d -> %d blocks, hanging %d -> %d%n", BUILDINGS[i], stood.get(i), left, hung.get(i), now);
                 if (now > hung.get(i)) wrong.append(BUILDINGS[i]).append(' ').append(now - hung.get(i)).append(": ").append(which);
             }
@@ -438,12 +440,13 @@ public final class FallGameTests {
             BlockPos o = place(test, number++);
             String name = file.getFileName().toString().replace(".nbt", "");
             Vec3i[] n = new Vec3i[1];
-            // blocks there, blocks that hung as they were built, when struck, s
-            long[] was = new long[3];
+            // blocks there, blocks that hung as they were built, when struck, s, hard blocks that hung
+            long[] was = new long[4];
             int[] off = new int[1];
             s = s.thenExecute(() -> n[0] = Builds.build(l, file, o)).thenIdle(20).thenExecute(() -> {
                 was[0] = count(l, o, n[0].getX(), n[0].getY(), n[0].getZ());
                 was[1] = hanging(l, o, n[0].getX(), n[0].getY(), n[0].getZ());
+                was[3] = hanging(l, o, n[0].getX(), n[0].getY(), n[0].getZ(), null, true);
             });
             for (int round = 0; round < 2; round++) {
                 int first = round == 0 ? 0 : 1, last = round == 0 ? 1 : 10;
@@ -454,11 +457,11 @@ public final class FallGameTests {
                     StringBuilder which = new StringBuilder();
                     int left = 0;
                     for (BlockPos p : BlockPos.betweenClosed(o, o.offset(n[0].getX() - 1, n[0].getY() - 1, n[0].getZ() - 1))) if (!l.getBlockState(p).isAir()) left++;
-                    int now = hanging(l, o, n[0].getX(), n[0].getY() + 4, n[0].getZ(), which);
-                    System.out.printf("BUILDS %s %s: %d charges, %d -> %d blocks in its place (%.0f %% gone), hanging %d -> %d, %.1f s%n", name, n[0].toShortString(), last, was[0], left,
-                            100. * (was[0] - left) / was[0], was[1], now, (System.nanoTime() - was[2]) / 1e9);
+                    int now = hanging(l, o, n[0].getX(), n[0].getY() + 4, n[0].getZ()), hard = hanging(l, o, n[0].getX(), n[0].getY() + 4, n[0].getZ(), which, true);
+                    System.out.printf("BUILDS %s %s: %d charges, %d -> %d blocks in its place (%.0f %% gone), hanging %d -> %d, hard ones %d -> %d, %.1f s%n", name, n[0].toShortString(), last, was[0], left,
+                            100. * (was[0] - left) / was[0], was[1], now, was[3], hard, (System.nanoTime() - was[2]) / 1e9);
                     // a leaf with moss on it, a vine: a few stay where a wall was grown over
-                    if (now > was[1] + 5) wrong.append(name).append(' ').append(now - was[1]).append(": ").append(which).append('\n');
+                    if (hard > was[3] || now > was[1] + 20) wrong.append(name).append(' ').append(now - was[1]).append(": ").append(which).append('\n');
                 });
             }
         }
