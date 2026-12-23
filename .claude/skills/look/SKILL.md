@@ -7,7 +7,8 @@ description: "Work on how an effect looks, moves or sounds: a new effect, a look
 
 A look converges when the target is clear, the model draws the phenomenon's mechanism (not its finished shape), the
 technique can resolve the detail, and takes are judged in motion beside the reference. Use what helps; a small tweak of
-an accepted look (colour, size, level, timing) needs only a before/after beside `main`.
+an accepted look (colour, size, level, timing) needs only a before/after beside `claude/modules` (or `main`,
+the released 3.15.2, when the question is whether players gain).
 
 ## Target
 - Start from Artem's words and what is already agreed about the phenomenon: its design row (`docs/DESIGN-nuke.md` for
@@ -30,6 +31,7 @@ against the feature size. If it cannot draw the target, try an alternative brief
 recording why in the PR. Physics, sound and gameplay read the law, never the drawing.
 
 ## Iterate in the dev client
+The live sandbox (skill `sandbox`) comes first; the dev client is for what needs a real map or world.
 The standard modder loop (docs/dev-pipeline.md, section 2): one dev client in a saved world, each change in seconds. It
 runs wherever the agent works, a cloud container included (vanilla on the CPU).
 - `tools/dev_client.sh start <save> --from <world>`; a terrain-dependent defect runs in a copy of that real map.
@@ -40,7 +42,7 @@ runs wherever the agent works, a cloud container included (vanilla on the CPU).
   registrations, static initializers, packet formats or mixins. Numbers tuned by eye live in the config file.
   A held burst keeps what was built at its birth: changes there need a new burst.
 - `tools/dev_client.sh shot <name>` for frames; the live sandbox (skill `sandbox`) for any part or strike on flat ground: frames, clips
-  and WAV at exact effect seconds, against `main` too; Mesa harnesses (`tools/pall_resolve_gl.py`, `tools/see_through_gl.py`) for a shader term alone.
+  and WAV at exact effect seconds, against another commit too; Mesa harnesses (`tools/pall_resolve_gl.py`, `tools/see_through_gl.py`) for a shader term alone.
 - The laptop GPU, shader packs and whole-pack takes (`laptop_job.sh --full --acceptance`) are for the final check or
   when Artem asks.
 
@@ -53,7 +55,7 @@ runs wherever the agent works, a cloud container included (vanilla on the CPU).
   as good.
 
 ## Sound
-A sandbox WAV (`tools/sandbox.sh shot … --at none`) or a scenario's `audio.wav` beside `main`'s at the same distance;
+A sandbox WAV (`tools/sandbox.sh shot … --at none`) or a scenario's `audio.wav` beside the state before the change at the same distance;
 reference: a real recording at a stated distance. Compare loudness over time (`ffmpeg -af ebur128`) and spectrograms
 (`sox … spectrogram`); `tools/audition_sounds.py` for near/far and small speakers. Reach comes from `strike/Hearing`
 and the recording spectra of `tools/build_sounds.py`, never a tuned gain.

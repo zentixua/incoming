@@ -2,7 +2,7 @@
 
 An MDG dev client with `devtest` (like JEI's `clientGameTest`) in a flat world; custom parts are only frame-to-file at
 a specified tick and chatless commands (NeoForge has no screenshot client tests, NeoForge #3624). It gives frames/WAV
-at exact effect seconds and before/after against `main` for the PR; a look on a real map is the dev client's (skill `client-runs`).
+at exact effect seconds and before/after against the PR's base; a look on a real map is the dev client's (skill `client-runs`).
 Pitfalls: `.claude/rules/client-scenario.md`.
 
 ## Start, stop, check

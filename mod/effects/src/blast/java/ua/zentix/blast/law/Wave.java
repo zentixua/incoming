@@ -47,7 +47,7 @@ public final class Wave {
 
     /**
      * @param kg working charge ({@link Charge#working})
-     * @param contact what the charge opened by touch; its hole lets {@link Removals#through} on
+     * @param contact what the charge opened by touch; each block of its hole lets {@link Removals#lets} on
      */
     public void run(Cells cells, double x, double y, double z, double kg, Removals contact, Broken out) {
         cx = x;
@@ -74,14 +74,16 @@ public final class Wave {
         if (contact != null) for (int i = 0; i < contact.size; i++) {
             int c = cell(contact.x[i], contact.y[i], contact.z[i]);
             // 1: something stands there, 2: opened by the hole, 3: dug out or water, nothing goes through
-            if (c >= 0) solid[c] = (byte) (contact.crater[i] ? 3 : 2);
+            if (c < 0) continue;
+            solid[c] = (byte) (contact.crater[i] ? 3 : 2);
+            // what the hole lets on is there before the front comes round
+            if (!contact.crater[i]) peak[c] = impulse[c] = contact.lets[i];
         }
-        float hole = contact == null ? 0 : (float) contact.through;
         int start = cell(Charge.floor(x), Charge.floor(y), Charge.floor(z));
         peak[start] = impulse[start] = 1;
         double limit = (r + .5) * (r + .5);
         for (int n = 1; n <= 3 * r; n++) {
-            int count = gather(cells, n, limit, hole);
+            int count = gather(cells, n, limit);
             if (count == 0) break;
             count = turn(cells, count, limit);
             for (int k = 0; k < count; k++) if (solid[layer[k]] == 1) hit(cells, layer[k], in[k], late[k], out);
@@ -100,7 +102,7 @@ public final class Wave {
     }
 
     /** The cells n steps from the charge that anything can reach, with what comes straight to them. */
-    private int gather(Cells cells, int n, double limit, float hole) {
+    private int gather(Cells cells, int n, double limit) {
         int count = 0, yz = side * side;
         for (int dx = -Math.min(n, r); dx <= Math.min(n, r); dx++) {
             int left = n - Math.abs(dx);
@@ -125,8 +127,8 @@ public final class Wave {
                         q = Math.max(q, Math.max(wx > 0 && solid[px] != 1 ? impulse[px] : 0, Math.max(wy > 0 && solid[py] != 1 ? impulse[py] : 0, wz > 0 && solid[pz] != 1 ? impulse[pz] : 0)));
                     } else {
                         if (was == 2) {
-                            p = Math.max(p, hole);
-                            q = Math.max(q, hole);
+                            p = Math.max(p, peak[i]);
+                            q = Math.max(q, impulse[i]);
                         } else if (was == 3) p = q = 0;
                         peak[i] = p;
                         impulse[i] = q;

@@ -13,6 +13,18 @@ player characters, nothing real. Played single-player, as an opened host world a
 host is operator. Public repository with a large audience. Neighbors: the Open Skies pack (zentixua/open-skies-friends,
 team rules in its `.claude/rules/team.md`), the Almighty AI game-master bridge (zentixua/almighty).
 
+## Which branch
+All work on the mod goes to **`claude/modules`**, where 4.0.0 is built: Incoming on shared libraries, plus the explosions
+and fires mods (borders: `docs/design/modules.md` there). `main` is the released 3.15.2; until Artem says so it takes only
+rules, skills and agent tooling, never mod code.
+- That branch has its own AGENTS.md, area rules and skills. A session that starts mod work on `main` first moves its own new
+  branch there: `git fetch --depth=60 origin claude/modules && own=$(git log -1 --format=%h HEAD --not origin/main) &&
+  test -z "$own" && git reset --keep FETCH_HEAD` (it does nothing if the branch has commits or
+  edits of its own: look at them first). Then it reads AGENTS.md again: the text loaded at the start describes the old mod.
+  Its skills (`sandbox`) appear then. Work on rules for `main` stays on `main`.
+- Mod PRs have the base `claude/modules` and the usual CI; auto-merge does not work there, so squash-merge by hand on green Итог.
+- A commit on `main` is brought over by a merge commit, never squashed: else every session is told its rules are outdated.
+
 ## How we work
 We work like an experienced modding team: Artem sets goals as a player, we decide how and finish the job ourselves.
 These rules are principles with their reasons; apply each where its reason applies, use judgment in cases they do not
@@ -27,13 +39,16 @@ foresee, and skip steps that add nothing. A rule that forces pointless work gets
   new findings, each with its clean fix. A release with a large diff gets one audit of the whole diff since the last
   release.
 - **Workflow:** branch → code → checks the change needs → PR (draft at once so CI runs) → one independent review →
-  merge. The owner of a task implements, reviews findings, and merges with squash auto-merge on green Итог. Commits end
+  merge. The owner of a task implements, reviews findings, and merges by squash on green Итог. Commits end
   with your own agent's `Co-Authored-By:`.
 - **Checks fit the change**, as in any normal team: `./gradlew build` and the touched area's GameTest for code; CI for
   docs. A change players can see or hear is looked at in the dev client or sandbox once when it is done (again only if
   review changed it), with before/after frames or WAV in the PR. The laptop GPU, whole-pack takes and the scene bench
   are for one final pre-release check of changes that can affect frame cost, diagnosing a reported GPU-side
   defect, or when Artem asks.
+- **Judged by eye or ear means the live sandbox** (`tools/sandbox.sh`, skill `sandbox`): one running game, code swapped in
+  seconds, so an attempt costs a look and not a restart. A brief for such work says so. Beauty is never traded for FPS
+  silently: Artem sees both.
 - **Never change look or behaviour nobody asked to change.**
 - **Bugs and play reports:** reproduce the reported symptom (or restate it exactly) before coding, fix the cause, add
   a regression test. A performance or look defect is measured before it is fixed (`deep-debug` skill). If a few
@@ -49,7 +64,8 @@ foresee, and skip steps that add nothing. A rule that forces pointless work gets
   architecture at every depth, mapped in a design document and checked by an independent design review before code. A
   new required pack mod needs Artem's word.
 - **License** GPL-3.0-only. Any mod may be read or decompiled for reference; code is copied only under compatible
-  licenses (GPL-3.0, MIT, CC0).
+  licenses (GPL-3.0, MIT, CC0). No foreign GPL code goes into the libraries (`mod/matter`, `mod/effects`): other mods must
+  be able to call them, and their own licence is still to be chosen by Artem.
 - Never delete what your task did not create (worlds, saves, files, worktrees) without Artem's word.
 
 ## Writing
@@ -67,7 +83,7 @@ foresee, and skip steps that add nothing. A rule that forces pointless work gets
   `incoming` plugin in `.claude/plugins/incoming` holds only hooks, gated to our repositories, because claude.ai loads
   an account plugin in every project); team and operations in
   open-skies-friends `.claude/rules/team.md`. A changed fact is rewritten in its home in the same PR. Work from
-  `origin/main` (a stale checkout has stale rules).
+  the fresh head of the branch you target (a stale checkout has stale rules).
 
 ## Build and run
 Layout, every `tools/` script, CI and Prism paths: `.claude/rules/tools.md`. `mod/`: ModDevGradle 2, NeoForge
@@ -84,7 +100,7 @@ cd mod && ./gradlew runGameTestServer   # GameTest with Create 6.0.10, Sable 2.0
 cd mod && ./gradlew runScenarioSweep    # flight scenarios (-PscenarioSeeds=N, -PscenarioOnly=)
 cd mod && ./gradlew runScenarioRecord   # rerecord the trajectory baseline; explain shifts in the PR
 tools/dev_client.sh start <save>       # dev client for look work, in the cloud too (client-scenario.md)
-tools/sandbox.sh shot …                # frames/WAV at exact effect seconds against main
+tools/sandbox.sh start; … shot a 'lab together' --at 0.5,2   # the live sandbox: any scene, hot swap (skill sandbox)
 tools/client_scenario.sh nuke          # headless client: screenshots, audio.wav, logs under mod/run/scenario
 tools/stand/run.sh <name> ci:<branch> --packs none --scenes 100   # scene bench (laptop GPU)
 python3 tools/logscan.py [--since 18:30]   # after play: mod errors, strikes, detonations, Sable
@@ -155,14 +171,14 @@ like the best real footage, and the world remembers it.
   code and in the guide's deviation list.
 
 ## Mod boundaries and compatibility
-- **A family of mods on shared libraries** (being built; the split and its borders: `docs/design/modules.md`): volume,
+- **A family of mods on shared libraries** (the split and its borders: `docs/design/modules.md`): volume,
   explosions, destruction, fires and a common base; Incoming is the mod with the weapons and uses them.
 - **Each mod changes only what a player installs it for.** Incoming: its own weapons and mechanics (strikes and
   aftermath, blackout, mod wind, nuclear mob panic). The explosions mod: every ordinary explosion of the game, other
   mods' included, with a list of exceptions. The fires mod: all fire. A library changes nothing until it is called and
   never looks for installed mods, so nobody's world changes by surprise.
-- **Fire lit by a strike** burns by our fire system; until that exists it is ordinary game fire, and custom smoke and
-  heat come only from our sources (blast cloud, crater fuel, substation oil, the nuke).
+- **Fire lit by a strike** burns by the fires library, smoke and heat included. Fire of any other origin stays the game's
+  own unless the fires mod is installed.
 - **A sandbox of simple laws.** We write laws, never scenarios: a scenario comes out of the laws meeting each other, so a
   case nobody planned is right too. A library has no weapon words and no special case for one effect: a case that needs one shows a
   wrong law, and the law is fixed.

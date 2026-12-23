@@ -87,4 +87,4 @@ A change of a type changes this section in the same PR. SI units everywhere, pla
    the same; blast gives its `Heat` before blocks are removed; the block gone and the piece born reach the client in one packet; the tick of the burst itself is portioned (one house took 49 ms in one tick).
 
 11. Falling and flying pieces are walls for matter too. Destruction's client gives scene its big pieces as moving solids: boxes with place, turn and speed, small pieces not at all; at most 64, big and near first. A piece becomes a solid in the frame
-   its blocks vanish, and the other way round when it settles, else a hole opens for a moment. Also serves craft and doors. The engine's side: `Matter.add(Solid, Motion)`; until it lands scene keeps the solids and smoke passes them.
+   its blocks vanish, and the other way round when it settles, else a hole opens for a moment. Also serves craft and doors. The engine's side: `Matter.add(Solid, Motion)`.

@@ -58,8 +58,8 @@ strikes: `client-smoke.md`; the effects layer: `client-fx.md`.
 - Visible flame light (far oil body, light on particles and world) comes from luminous soot (`FirePlume.flameLight`:
   140 kW/m² luminous part per Mudan–Croce, flicker ⚠ 200 K, ~0.1 of a white wall, orange), not `FLAME_K` of the mean
   flow.
-- Minecraft fire on blocks, strike-ignited included, is the game's: the mod neither smokes nor inspects it (Artem 26.10;
-  AGENTS.md mod boundaries). Mod hearths are fuel only (`FireSmoke.Fuel`): crater fuel and a knocked-out substation's
+- Blocks a strike set alight burn by the fires library, flames, smoke and light included (`fire.md`): nothing here draws
+  them. Other fire on blocks is the game's or the fires mod's (AGENTS.md mod boundaries). Mod hearths are fuel only (`FireSmoke.Fuel`): crater fuel and a knocked-out substation's
   transformer oil (`FireSmoke.Fuel.OIL`, ~3.6 MW, while `SubstationBlock.out`; a later joiner learns it from the
   block's random tick, `ClientHooks.substation`). Hearth flames and burning debris light particles and puffs
   (`FireSmoke.lights`, `Exhaust.lights` → `FxLights`).
@@ -98,7 +98,7 @@ strikes: `client-smoke.md`; the effects layer: `client-fx.md`.
   charge at `pos − normal·lift`). The client has no slab rule of its own: one drifts (thickness from the blast point, not the face;
   `SurfaceBlocks.solid` for `SlabBreach.cell`: a Grad over a metre of planks
   shows a breach the server does not make). GameTest `BreachGameTests` holds packet = breach (planks, stone,
-  half-blocks, crown over the exit, obsidian, oblique strike, `obliqueMissileOnTwoMetresOneDecision`).
+  half-blocks, crown over the exit, obsidian).
 - No support in the packet (repeat before the field, no server, charge not at a face): by substance
   (`BlastTarget.Matter.loose`), support solid. Packet support is contact: family and mass do not depend on
   height over relief (a far tile without the house made a roof breach an air burst,
