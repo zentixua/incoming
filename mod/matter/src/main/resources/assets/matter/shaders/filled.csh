@@ -15,8 +15,6 @@ layout(binding = 2) uniform sampler3D W;        // side (0..5: low and high of x
 uniform int WHAT;
 const int DEEP = 4;
 bool filled(ivec3 t) { return texelFetch(A, t, 0).w <= 0. && (any(notEqual(imageLoad(M, t), vec4(0))) || any(notEqual(imageLoad(N, t), vec4(0)))); }
-// Finer bricks hold this place: what is here is their mean, and they give theirs themselves.
-bool finer(int b, ivec3 q) { int L = br[b].org.w; if (L == 0) return false; ivec3 o = q >> 3; if (RAT[L - 1].y < 1.5) o.y = 0; return br[b].child[o.x + 2 * o.y + 4 * o.z] >= 0; }
 void main() {
     if (WHAT == 2) {                        // the brick with its apron, which its record of the blocks covers
         int g = int(gl_WorkGroupID.x), b = list[OFS + g / 27]; g %= 27; ivec3 q = ivec3(gl_LocalInvocationID) + 8 * ivec3(g % 3, g / 3 % 3, g / 9) - 1; if (any(greaterThan(q, ivec3(16)))) return;
@@ -57,5 +55,5 @@ void main() {
             if (int(texelFetch(W, x, 0).x + .5) == s + 6 * (j - 1) + 1) { m += imageLoad(M, x); n += imageLoad(N, x); }
         }
     }
-    if (any(notEqual(m, vec4(0))) || any(notEqual(n, vec4(0)))) { imageStore(M, t, imageLoad(M, t) + m); imageStore(N, t, imageLoad(N, t) + n); int k = blockOf(c); atomicOr(live[bi].hold[k >> 5], 1u << (k & 31)); }
+    if (any(notEqual(m, vec4(0))) || any(notEqual(n, vec4(0)))) { imageStore(M, t, grown(imageLoad(M, t), m, t)); imageStore(N, t, grown(imageLoad(N, t), n, t)); int k = blockOf(c); atomicOr(live[bi].hold[k >> 5], 1u << (k & 31)); }
 }
