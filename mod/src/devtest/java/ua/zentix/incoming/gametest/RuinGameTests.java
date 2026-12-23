@@ -55,21 +55,6 @@ import static ua.zentix.incoming.gametest.NuclearGameTests.surface;
 public final class RuinGameTests {
     private RuinGameTests() {}
 
-    private static void dbg(GameTestHelper h, ServerLevel level, ChunkPos e, BlockPos g, String what) {
-        var c = level.getChunkSource().getChunkNow(e.x, e.z);
-        StringBuilder b = new StringBuilder("GLASSDBG " + what + " t=" + level.getGameTime() + " glass=" + g.toShortString() + " chunk=" + e + " center=" + h.absolutePos(CENTER).toShortString()
-                + " scar=" + (c == null ? "noChunk" : c.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0)) + " queue=" + NuclearWorld.get(level).scars().diagState(e.toLong(), level.getGameTime()));
-        for (Detonation d : NuclearEvents.get(level).detonations()) b.append(" det#").append(d.id()).append(" psi=").append(d.psi(Vec3.atCenterOf(g)));
-        for (int dy = 4; dy >= -3; dy--) {
-            b.append("\n  y").append(g.getY() + dy).append(": ");
-            for (int dz = -2; dz <= 2; dz++) {
-                for (int dx = -2; dx <= 2; dx++) b.append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(g.offset(dx, dy, dz)).getBlock()).getPath()).append(' ');
-                b.append("| ");
-            }
-        }
-        Incoming.LOG.info(b.toString());
-    }
-
     private static String psi(Detonation d, GameTestHelper h, BlockPos at) {
         return String.format(Locale.ROOT, "%.1f psi", d.psi(Vec3.atCenterOf(h.absolutePos(at))));
     }
@@ -123,6 +108,32 @@ public final class RuinGameTests {
     }
 
     /**
+     * Glass backed by a mass breaks like any window (6 psi and more here), and the mass stays: flush in a floor (only its top is open), in a niche of a
+     * heap (top and one side open), lining a wall 5 blocks thick. The wave has neither a room nor a way behind such glass.
+     */
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_glass_on_mass", skyAccess = true)
+    public static void glassOnMassBreaks(GameTestHelper h) {
+        BlockPos floor = CENTER.offset(-12, -1, 10), niche = CENTER.offset(0, 1, 10), wall = CENTER.offset(12, 1, 10);
+        Block mass = Blocks.GRAY_CONCRETE;
+        for (BlockPos p : BlockPos.betweenClosed(floor.offset(-4, -4, -4), floor.offset(4, 0, 4))) h.setBlock(p, mass);
+        for (BlockPos p : BlockPos.betweenClosed(niche.offset(-4, -5, -4), niche.offset(4, 0, 4))) h.setBlock(p, mass);
+        h.setBlock(niche.east(), Blocks.AIR);
+        for (BlockPos p : BlockPos.betweenClosed(wall.offset(-4, -1, 1), wall.offset(4, 1, 5))) h.setBlock(p, mass);
+        List<BlockPos> glass = List.of(floor, niche, wall);
+        for (BlockPos p : glass) h.setBlock(p, Blocks.GLASS);
+        Detonation d = atPsi(h, CENTER, true, niche, 12);
+
+        scarAll(h, d, new ColumnScar.Budget(false));
+
+        for (BlockPos p : glass) {
+            BlockPos behind = p == wall ? p.south() : p.below();
+            h.assertTrue(!h.getBlockState(p).is(Blocks.GLASS), "glass on a mass is intact in " + p.toShortString() + " (" + psi(d, h, p) + ")");
+            h.assertTrue(h.getBlockState(behind).is(mass), "the mass behind the glass went with it in " + behind.toShortString() + " (" + psi(d, h, p) + ")");
+        }
+        h.succeed();
+    }
+
+    /**
      * Chunk on the edge of a busy world: its ruins rise without loading its neighbors (the background window is from the disk, there is no neighbor
      *  on the disk - a solid array). If the plan still holds neighbors with a ticket of radius 1 ({@code RuinPlan.needsNeighbours}),
      * , the chunks that loaded this ticket do not take the ticket themselves - otherwise the loading would spread from the edge to the entire radius.
@@ -162,12 +173,9 @@ public final class RuinGameTests {
                             loaded.add(holder.getPos().toLong());
                         }
                     }
-                    dbg(h, level, e, glass[0], "BEFORE");
                     NuclearWarhead.detonate(level, Vec3.atBottomCenterOf(h.absolutePos(CENTER)), 15, true, null, 0.1f);
-                    dbg(h, level, e, glass[0], "AFTER-DET");
                 })
                 .thenWaitUntil(() -> {
-                    if (level.getGameTime() % 100 == 0 && level.getBlockState(glass[0]).is(Blocks.GLASS)) dbg(h, level, e, glass[0], "WHOLE");
                     if (spread[0] != null) {
                         done.run();
                         throw new GameTestAssertException("ticket took a chunk loaded by someone else's ticket: " + spread[0]);

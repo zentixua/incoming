@@ -587,6 +587,9 @@ record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees
                 }
             }
             if (facing < -1) return; // no wave beside it
+            // a pane spans its own cell whatever stands behind it: before a mass it closes the air of that cell
+            boolean pane = p.stuff().form() == Stuff.Form.PANE;
+            if (pane && !through) room = true;
             if (!room && !through && hl < 1e-6) return;
             WaveLoad load = load(x, y, z);
             if (room || through) {
@@ -600,9 +603,11 @@ record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees
                 }
                 if (Break.breaks(a)) {
                     out.add(idx(wx, y, wz));
-                    // the plate goes whole through its thickness
+                    // the plate goes whole through its thickness; of what a pane covers only more panes go with it, the rest answers for itself
                     if (p.stuff().solid()) {
-                        for (int k = 1; k < THICK && at(x + Break.wayX(a) * k, y + Break.wayY(a) * k, z + Break.wayZ(a) * k).solid(); k++) {
+                        for (int k = 1; k < THICK; k++) {
+                            Stuff next = at(x + Break.wayX(a) * k, y + Break.wayY(a) * k, z + Break.wayZ(a) * k);
+                            if (pane ? next.form() != Stuff.Form.PANE : !next.solid()) break;
                             take(wx + Break.wayX(a) * k, y + Break.wayY(a) * k, wz + Break.wayZ(a) * k, out);
                         }
                     }
