@@ -39,21 +39,32 @@ void main() {
         x.x = min(x.x, e); x.y = e;
     }
     vec2 pu = x.zw + (vec2(q) + .5) / PIX.xy; float moved = length(x.zw * PIX.xy);
-    // Of rays two pixels apart the window holds four, six or nine by its place among them: its bounds jump from pixel to pixel, and a past that is cut to
-    // them every frame got that net of dots. Close to the eye, where a pixel is a few centimetres and nothing is as small, matter that moves is judged by a
-    // window so wide and soft that its place does not matter
-    float broad = HALF.x == 2 ? smoothstep(.25, 2., moved) * smoothstep(.08, .03, x.x * PIX.z) : 0.;
-    int R = broad > 0. ? 6 : 1 + min(HALF.x, 1);                    // few rays judge the past badly: a wider window on the chessboard
-    int by = max(HALF.x, 1); ivec2 f0 = first(q - R) - q;
+    // Of rays two pixels apart the window holds four, six or nine by its place among them: its bounds jump from pixel to pixel, and grain whose past is cut
+    // to them every frame stood as a net of dots, close by and in motion. There the past is judged by a window so wide and soft that its place does not
+    // matter; only where rays are grain, that is differ from the next as much as from any: where they agree there are folds to be kept
+    float broad = HALF.x == 2 ? smoothstep(.25, 2., moved) * (1. - smoothstep(.03, .08, x.x * PIX.z)) : 0.;
+    int R = broad > 0. ? FAR : 1 + min(HALF.x, 1);                  // few rays judge the past badly: a wider window on the chessboard
+    int by = max(HALF.x, 1); ivec2 f0 = first(q - R) - q; const vec3 EYES = vec3(.2126, .7152, .0722);
+    vec4 wm = vec4(0), wm2 = vec4(0), ws = vec4(0); float wn = 0., wsn = 0., step_ = 0., steps = 0.;       // the wide window's; how far rays are from the next, squared
     for (int j = f0.y; j <= R; j += by) for (int i = f0.x; i <= R; i += by) {
         ivec2 p = clamp(q + ivec2(i, j), low, hi); if (!rayed(p)) continue; int k = (p.y - held.y) * HELD + p.x - held.x; vec4 v = rays_[k]; vec2 a = away_[k];
         // the same scene behind, or both see matter well before it
         if (abs(a.y - x.y) > .08 * max(a.y, x.y) + .3 && max(a.x, x.x) > .7 * min(a.y, x.y)) continue;
-        float r2 = float(i * i + j * j), w = exp(-mix(.7, .35, broad) * r2), z = mix(max(abs(i), abs(j)) > 2 ? 0. : 1., exp(-.07 * r2), broad);
-        m += z * v; m2 += z * v * v; n += z; soft += w * v; sw += w;
+        float r2 = float(i * i + j * j);
+        if (max(abs(i), abs(j)) <= 2) { float w = exp(-.7 * r2); m += v; m2 += v * v; n += 1.; soft += w * v; sw += w; }
+        if (broad > 0.) {
+            float w = exp(-.07 * r2), u = exp(-.35 * r2); wm += w * v; wm2 += w * v * v; wn += w; ws += u * v; wsn += u;
+            if (i + 2 <= R && p.x + 2 <= hi.x) { vec3 o = rays_[k + 2].rgb - v.rgb; step_ += w * dot(o * o, EYES); steps += w; }
+            if (j + 2 <= R && p.y + 2 <= hi.y) { vec3 o = rays_[k + 2 * HELD].rgb - v.rgb; step_ += w * dot(o * o, EYES); steps += w; }
+        }
     }
     if (n == 0.) { n = sw = 1.; m = soft = c; m2 = c * c; }
     m /= n; vec4 dev = sqrt(max(m2 / n - m * m, 0.)); soft /= sw;
+    if (broad > 0. && steps > 0.) {
+        wm /= wn; vec4 of = max(wm2 / wn - wm * wm, 0.); broad *= 1. - smoothstep(.1, .4, 1. - step_ / steps / max(2. * dot(of.rgb, EYES), 1e-9)); of = sqrt(of);
+        ws = clamp(ws / wsn, wm - .7 * of, wm + .7 * of);           // a lone bright ray is no spot either
+        m = mix(m, wm, broad); dev = mix(dev, of, broad); soft = mix(soft, ws, broad);
+    } else broad = 0.;
     float age = 0.; vec4 old = vec4(0);
     if (KEEP > 1. && all(greaterThan(pu, vec2(0))) && all(lessThan(pu, vec2(1)))) {
         vec2 f = pu * PIX.xy - .5, b = floor(f); f -= b; float s = 0.;

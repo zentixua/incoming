@@ -329,8 +329,8 @@ final class LabScenes {
         lab.width = (int) f(set, "width", 960); lab.height = lab.width * 9 / 16; lab.light = MatterLab.Light.of(set.getOrDefault("light", "day"));
         MatterEngine e = lab.engine; e.law.windX = 3; e.law.windZ = 1;
         float[] c = camera(h.scene(), set.getOrDefault("view", "mid"), 0), was = null; int frames = (int) f(set, "frames", 24); boolean live = f(set, "live", 0) > 0; int pace = (int) f(set, "pace", 3); boolean whole = f(set, "whole", 0) > 0; String move = set.getOrDefault("move", "still");
-        if (set.containsKey("crop")) c[6] = f(set, "crop", 60);
         if (set.containsKey("eye")) { String[] g = set.get("eye").split(":"); for (int i = 0; i < 7; i++) c[i] = Float.parseFloat(g[i]); }
+        if (set.containsKey("crop")) c[6] = f(set, "crop", 60);
         e.eye(c[0], c[1], c[2]);
         LabStrikes strikes = new LabStrikes(set, lab.world, h.scene().equals("house")); strikes.begin(e);
         java.awt.image.BufferedImage truth = null, last = null; double from = 0; boolean step = false;

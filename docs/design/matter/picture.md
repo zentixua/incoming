@@ -21,9 +21,7 @@ light and transmittance in front of a point (layer quads, probes, glass).
 - Billows are round lobes with creases (cell noise, squared distance), 4 octaves in one texture, tiled at 1024, 64 and 4 m:
   the same billow in every level.
 - The noise is read where the gas was when its phase began. A sheared lump is a hair within half a second (a ring's shear is 5-10
-  per second), so two phases of 0.4 s are renewed in turn. While they turn, their thresholds are summed by shares whose squares make one: both are normal
-  fields, so the sum is as broken as either, where a mean would be blurred. One of the two drawn by lot for each ray was grain: half of the net of dots in
-  dust close by. Lives of
+  per second), so two phases of 0.4 s are renewed in turn and each sample reads one, by its age and stretch. Lives of
   different length side by side do not work: where they meet, coordinates tear into hair and rings.
 - Both phases begin at a slow coordinate, carried 1.6 s by the flow three levels coarser: it holds the bulk motion and hardly any
   shear, so a lump stays itself from phase to phase. The moment of renewal varies over tens of metres (`node.glsl` `lives`):
@@ -96,9 +94,10 @@ the roof, then held in; from inside, the burning pieces fall and go out: ![game]
   off, and a still picture gathered that way breaks into blocks.
 - The jitter pattern wanders from frame to frame: a pattern that stands leaves its columns as stripes in dense haze. The past is
   judged by a window of 5 x 5 pixels: the four fresh neighbours alone cut it into scales. With one ray in four pixels that window holds 4, 6 or
-  9 rays by its place among them, so its bounds jump from pixel to pixel, and dust that moves fast close to the eye was cut to that net: dots.
-  There (a pixel under 3 to 8 cm, and moving) the window is 13 pixels wide and soft. Elsewhere it would blur true detail: 0.77 of it kept
-  became 0.68 at 40 m. A group of 8 x 8 pixels reads its rays once for all, about 3 reads a pixel.
+  9 rays by its place among them, so its bounds jump from pixel to pixel, and grain in dust that moves close to the eye was cut to them: a net of dots.
+  There (a pixel under 3 to 8 cm) a soft window 13 pixels wide judges, but only where rays are grain: a ray differs from the next as much as from any.
+  Where neighbours agree there are folds, and the wide window blurred them (at 20 m 0.42 of the detail kept for 0.57; with this test 0.55). What stands
+  still never gets it. A group of 8 x 8 pixels reads its rays once for all, about 3 reads a pixel, fewer than the 5 x 5 window alone took.
 - An empty place beside matter costs one read: a node knows the densest matter two cells around, and the ray skips them.
 - New pixels start from their neighbours, not from noise.
 - The composite weighs the four rays by the surface behind them, only as far as the matter reaches that surface.
