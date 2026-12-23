@@ -126,7 +126,8 @@ void main() {
 #else
     int one = later(q, PIX.w, MIX.x) ? 1 : 0;
 #endif
-    high = HALVES[one]; seenAt = high * int(SZ.x * SZ.y * SZ.z / 5832. + .5) * 8; float AGE = AGES[one], share = one == 1 ? 1. - MIX.x : MIX.x, apart_ = AGES[1 - one]; vec3 across_ = vec3(0, 0, float(HALVES[1 - one] - high) * .5);
+    high = HALVES[one]; seenAt = high * int(SZ.x * SZ.y * SZ.z / 5832. + .5) * 8;
+#define AGE AGES[one]
     int b = -1, i = 0, nn = 0;
     for (int n = 0; n < 260 && t < stop && T > .025; n++) {
         nn = n; vec3 p = EYE + d * (t + 1e-3), lo, size; int l, L = clamp(int(floor(log2(max(t * PIX.z, .25) * 4.) + j - .5)), 0, 7); bool any_ = walk(p, L, 2e-5, b, l, lo, size);
@@ -171,8 +172,9 @@ void main() {
             if (k > .02) {
                 // the place in the noise goes from the one solution's to the other's, so nothing is put back when the next takes over; two pictures of the noise mixed would blur
                 vec3 x0 = x + c0.xyz;
+                float share = one == 1 ? 1. - MIX.x : MIX.x;
                 if (share > 0. && (int(MIX.y) >> int(second) & 1) == 0) {
-                    vec3 xo = EYE + d * s - fl.xyz * apart_, lo_ = (h.node + clamp(xo / h.cell - h.org, -1., 17.) * .5) * nodes + across_, co; if (second) { co = textureLod(C1, lo_, 0.).xyz; } else { co = textureLod(C0, lo_, 0.).xyz; } READ(1);
+                    vec3 xo = EYE + d * s - fl.xyz * AGES[1 - one], lo_ = (h.node + clamp(xo / h.cell - h.org, -1., 17.) * .5) * nodes, co; lo_.z += .5 - float(high); if (second) { co = textureLod(C1, lo_, 0.).xyz; } else { co = textureLod(C0, lo_, 0.).xyz; } READ(1);
                     x0 = mix(x0, xo + co, share);
                 }
                 vec3 to = SUN * cell * .18;
