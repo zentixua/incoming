@@ -39,7 +39,7 @@ public final class AlmightyNoteGameTests {
     /**
      * The raid recipe's end condition: a tagged Grad wave by command; {@code status tag} returns more than 0 while any
      * admitted round has not ended (released, flying, or its blast still worked out), returns 0 only once every round
-     * has posted its one {@link StrikeRoundEvent.Ended}, all of them impacts, and stays 0.
+     * has posted its one {@link StrikeRoundEvent.Ended}, impacts but for a rocket its salvo mate brought down, and stays 0.
      */
     @GameTest(template = "runway", timeoutTicks = 2400, batch = "almighty_raid", skyAccess = true)
     public static void raidWaveIsOverWhenStatusTagReturnsZero(GameTestHelper h) {
@@ -83,6 +83,7 @@ public final class AlmightyNoteGameTests {
             // the burst of a salvo mate may bring down a rocket beside it: that round is over too
             h.assertTrue(ended.values().stream().allMatch(o -> o == StrikeRoundEvent.Outcome.IMPACT || o == StrikeRoundEvent.Outcome.INTERCEPTED),
                     "not every round flew to its end: " + ended);
+            h.assertTrue(ended.containsValue(StrikeRoundEvent.Outcome.IMPACT), "no round hit: " + ended);
             h.assertValueEqual(released.size(), admitted, "rounds released");
             zeroAt[0] = level.getGameTime();
         });
