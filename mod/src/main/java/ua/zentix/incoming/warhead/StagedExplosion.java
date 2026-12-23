@@ -47,7 +47,7 @@ import net.neoforged.neoforge.event.EventHooks;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.compat.SubLevels;
 import ua.zentix.incoming.nuclear.world.StrikeSupport;
-import ua.zentix.incoming.nuclear.world.WorkClock;
+import ua.zentix.base.api.WorkClock;
 import ua.zentix.incoming.registry.ModDamageTypes;
 import ua.zentix.incoming.registry.ModDataMaps;
 import ua.zentix.incoming.registry.ModParticles;
@@ -57,7 +57,7 @@ import ua.zentix.incoming.strike.StrikeOwner;
 import ua.zentix.incoming.strike.StrikeRules;
 import ua.zentix.incoming.util.PoiRecords;
 import ua.zentix.incoming.util.Terrain;
-import ua.zentix.incoming.work.UnitQueue;
+import ua.zentix.base.api.UnitQueue;
 import ua.zentix.incoming.work.WorkScheduler;
 
 import java.util.ArrayList;

@@ -1,4 +1,4 @@
-package ua.zentix.incoming.work;
+package ua.zentix.base.inside;
 
 import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.Util;
@@ -6,7 +6,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.util.profiling.metrics.MetricCategory;
-import ua.zentix.incoming.nuclear.world.WorkClock;
 
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
@@ -19,7 +18,7 @@ import java.util.function.Supplier;
  * no unload work required without hasTime is excluded; pending futures alone do not keep it in the reserve.
  * No section name suppliers are evaluated, no stacks/paths are allocated, and only section boundaries read time.
  */
-public final class ImpactTiming implements ProfilerFiller {
+public final class TickTiming implements ProfilerFiller {
     final TickReserve reserve = new TickReserve();
     private final LongSupplier time;
     private ProfilerFiller previous, installed;
@@ -28,17 +27,14 @@ public final class ImpactTiming implements ProfilerFiller {
     private int depth, optionalDepth = -1;
     private int chunkUnloadSections;
     private boolean unloadDebt;
-    boolean earlyVisited;
     boolean active;
-    WorkClock earlyClock;
-    long earlyUsed, earlyBudget;
 
-    public ImpactTiming() {
+    public TickTiming() {
         this(Util::getNanos);
     }
 
     /** Controlled clock for policy tests; this observer never changes the supplied hasTime signal. */
-    public ImpactTiming(LongSupplier time) {
+    public TickTiming(LongSupplier time) {
         this.time = time;
     }
 
@@ -58,11 +54,7 @@ public final class ImpactTiming implements ProfilerFiller {
         optionalDepth = -1;
         chunkUnloadSections = 0;
         unloadDebt = false;
-        earlyVisited = false;
-        earlyClock = null;
         active = false;
-        earlyUsed = 0;
-        earlyBudget = 0;
     }
 
     void level(ServerLevel level) {
@@ -95,7 +87,6 @@ public final class ImpactTiming implements ProfilerFiller {
         previous = installed = null;
         active = false;
         savingOnly = () -> false;
-        earlyClock = null;
     }
 
     public long mandatoryNanos(long ownNanos) {

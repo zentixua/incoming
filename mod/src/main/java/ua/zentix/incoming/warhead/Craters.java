@@ -25,7 +25,7 @@ import ua.zentix.incoming.nuclear.world.CraterJob;
 import ua.zentix.incoming.util.Air;
 import ua.zentix.incoming.util.Stability;
 import ua.zentix.incoming.util.Terrain;
-import ua.zentix.incoming.work.UnitQueue;
+import ua.zentix.base.api.UnitQueue;
 
 import java.util.List;
 import java.util.function.BooleanSupplier;

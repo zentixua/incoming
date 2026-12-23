@@ -45,7 +45,7 @@ A change of a type changes this section in the same PR. SI units everywhere, pla
 - `BlockWriter`: the only way a library changes the world: asks claims with the `Cause` (one refusal closes that chunk for the event), leaves a chunk that is not ready (`ready` tells it from a refusal) and a block that is another now. Neighbours react to `set` only when told: `wake`. `exploded` removes with the
   vanilla `Explosion` (drop rule, the block's own reaction). `may` answers beforehand.
 - `Running`: the one list of running events: state to those near, late joiners included, each with its age; `send` for what moves every tick, `newcomers` for what a late joiner then gets.
-- `WorkBudget`: one per server (Incoming's scheduler still counts apart until it moves in here); a part registers a lane with a share; `background` for laws on a shot.
+- `WorkBudget`: one per server, sized by the mod that has a setting for it; a part registers a lane: a simple worker, or one with a queue (`UnitQueue`), its own `WorkClock` and an early window before the worlds tick; `background` for laws on a shot.
 - `Shock`: the law of the wave in air (peak, impulse, phase, arrival, reflection), used by blast, destruction, hearing and the nuke.
 - `Scene`: the only `Matter` of the client (`host`: Incoming lends its engine; without it the scene runs a plain one), `add` a source, `dust` of a block, `lamps`, `flash`, `shake`, `sound` with its delay by distance, `add(Body)` for a moving solid.
 - Still to be moved from Incoming, each with its type: `Air` (wind, density, sound), `Clocks`, `Craft` (a place on a craft to the world and back; until then the writer must not be given places of a craft), light and notices to far-terrain mods.

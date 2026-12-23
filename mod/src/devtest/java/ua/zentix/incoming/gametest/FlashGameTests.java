@@ -30,7 +30,7 @@ import ua.zentix.incoming.nuclear.flash.FlashShadows;
 import ua.zentix.incoming.nuclear.flash.FlashSync;
 import ua.zentix.incoming.nuclear.world.ColumnScar;
 import ua.zentix.incoming.nuclear.world.NuclearWorld;
-import ua.zentix.incoming.nuclear.world.WorkClock;
+import ua.zentix.base.api.WorkClock;
 import ua.zentix.incoming.registry.ModAttachments;
 
 import java.util.Locale;

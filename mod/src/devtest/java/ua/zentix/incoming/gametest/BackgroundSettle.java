@@ -1,5 +1,6 @@
 package ua.zentix.incoming.gametest;
 
+import ua.zentix.base.api.WorkClock;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.chunk.storage.IOWorker;

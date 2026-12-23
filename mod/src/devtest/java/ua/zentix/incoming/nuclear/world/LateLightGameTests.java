@@ -1,5 +1,6 @@
 package ua.zentix.incoming.nuclear.world;
 
+import ua.zentix.base.api.WorkClock;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -230,7 +231,7 @@ public final class LateLightGameTests {
                     }
                     if (path.equals("busy")) {
                         ua.zentix.incoming.work.WorkScheduler.useImpactClock(level.getServer(), WorkClock.counting(1_000_000));
-                        ua.zentix.incoming.strike.StrikeWorld.get(level).impacts().add(level, new ua.zentix.incoming.work.UnitQueue.Job() {
+                        ua.zentix.incoming.strike.StrikeWorld.get(level).impacts().add(level, new ua.zentix.base.api.UnitQueue.Job() {
                             @Override public boolean step(ServerLevel ignored) { return true; }
                             @Override public String describe() { return "continuous impact regression"; }
                         });

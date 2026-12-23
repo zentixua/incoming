@@ -22,7 +22,7 @@ import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.WorldNoise;
 import ua.zentix.incoming.nuclear.world.ThermalShadow;
-import ua.zentix.incoming.nuclear.world.WorkClock;
+import ua.zentix.base.api.WorkClock;
 
 import java.util.ArrayList;
 import java.util.Comparator;

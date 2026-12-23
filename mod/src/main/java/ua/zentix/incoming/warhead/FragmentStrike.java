@@ -23,7 +23,7 @@ import ua.zentix.incoming.strike.ImpactCost;
 import ua.zentix.incoming.strike.StrikeOwner;
 import ua.zentix.incoming.strike.StrikeWorld;
 import ua.zentix.incoming.util.Terrain;
-import ua.zentix.incoming.work.UnitQueue;
+import ua.zentix.base.api.UnitQueue;
 
 import java.util.ArrayList;
 import java.util.HashMap;
