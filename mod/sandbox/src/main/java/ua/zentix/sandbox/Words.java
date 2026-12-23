@@ -7,7 +7,7 @@ import java.util.Set;
  * The sandbox's own words: the world, the camera, the time, the takes, and what the game itself can play. Any mod's words come from its
  * {@link SandboxPart}. Without Minecraft.
  * <ul>
- *   <li>{@code do <server command>} — an effect of any mod by a command of the server, run at the point ({@code do summon tnt ~ ~ ~}); time — from it;</li>
+ *   <li>{@code do <server command>} — an effect of any mod by a command of the server, run at the point ({@code do summon tnt ~ ~ ~}): new ground each time, the home point while a {@code scenery} or a {@code house} stands there; time — from it;</li>
  *   <li>{@code scenery grass|sand|dirt|paved|forest|roof|house|hill|street} — the surface and the same forest for comparing dust (first remove the house);
  *   house — a stone brick house beside the point (12 × 9 m, 6 m high, plank roof, a doorway and two window holes toward the
  *   point, its near wall 10 m east of it; {@code house open|door|glass|broken}: the wall variants, {@link #HOUSE_VARIANTS}): strike smoke stays outside its walls and rooms (camera in its room:

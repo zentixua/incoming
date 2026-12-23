@@ -7,6 +7,7 @@ paths:
   - "tools/sandbox.sh"
   - "tools/soft_gl.sh"
   - "mod/src/sandboxAgent/**"
+  - "mod/sandbox/**"
 ---
 
 # Client runs: pitfalls

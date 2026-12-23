@@ -249,8 +249,8 @@ public final class Sandbox {
         }
     }
 
-    /** Opens the sandbox in this client; the second time does nothing. Before the title screen. */
-    public static void open() {
+    /** Opens the sandbox in this client; the second time does nothing. Before the title screen; mods are made side by side, so two may ask at once. */
+    public static synchronized void open() {
         if (open == null) open = new Sandbox();
     }
 
@@ -386,7 +386,7 @@ public final class Sandbox {
             for (SandboxPart p : parts) p.tick(this);
             advance(mc);
             // every step taken: the effect does not depend on the window, so between a take's frames nobody looks at a small one is drawn
-            if (EXACT && capture != null && effectTick >= 0 && capture.next < capture.times.length) quiet(capture.times[capture.next] * 20 - (tick - effectTick) > 12);
+            if (EXACT && capture != null && capture.film == null && effectTick >= 0 && capture.next < capture.times.length) quiet(capture.times[capture.next] * 20 - (tick - effectTick) > 12);
             if (!busy()) nextFromInbox();
         } catch (RuntimeException ex) {
             LOG.error("SANDBOX failed", ex);
@@ -558,6 +558,7 @@ public final class Sandbox {
                             s.getX() + 48, y + 2, s.getZ() + 48));
                 }
                 String kind = c.args().getFirst();
+                dressed = !kind.equals("grass");
                 server(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:%s", s.getX() - 48, GROUND, s.getZ() - 48,
                         s.getX() + 48, GROUND, s.getZ() + 48, kind.equals("paved") ? "stone" : kind.equals("sand") || kind.equals("dirt") ? kind : "grass_block"));
                 if (kind.equals("roof")) {
@@ -788,6 +789,11 @@ public final class Sandbox {
 
     /** House under the point ({@code house}): height and half-width, in blocks; 0 — no house. */
     private final int[] house = new int[2];
+    /** Something other than grass is laid out at the home point ({@code scenery}). */
+    private boolean dressed;
+    /** From one {@code do} to the next, blocks. */
+    private static final int DO_STEP = 320;
+
     private void startEffect(Command c) {
         Minecraft mc = Minecraft.getInstance();
         playing = whose(c);
@@ -807,7 +813,15 @@ public final class Sandbox {
         placeCamera();
         switch (c.verb()) {
             // whatever a mod does by a command of the server, at the point: summon, setblock, its own
-            case "do" -> effect(server -> console(server, String.format(Locale.ROOT, "execute positioned %.1f %d %.1f run %s", site.x, GROUND + 1, site.z, String.join(" ", c.args()))));
+            case "do" -> {
+                sameAir();
+                // it may spoil the ground, but a scenery stands at the home point alone
+                if (!dressed && house[0] == 0) freshSite(DO_STEP);
+                placeCamera();
+                Vec3 at = site.add(0, 1, 0);
+                String command = String.join(" ", c.args());
+                onSite(null, 0, () -> true, () -> effect(server -> play(server, command, at)));
+            }
             case "vanilla" -> {
                 // loudness reference: the vanilla sound at the point as the game plays it (TNT: Explosion's
                 // ClientboundExplodePacket sound, BLOCKS 4.0 at the mean pitch 0.7; creeper fuse: HOSTILE 1.0, 0.5)
@@ -870,17 +884,24 @@ public final class Sandbox {
 
     /**
      * Once the ground at the site is at the client: {@code arrived} (what has to be built), {@code settle} ticks for it to reach the client, and when
-     * {@code ready} holds, {@code start}, which starts the effect.
+     * {@code ready} holds, {@code start}, which starts the effect. A take slows the world only from then on: chunks come at full speed.
      */
     public void onSite(@Nullable Runnable arrived, int settle, java.util.function.BooleanSupplier ready, Runnable start) {
-        int[] built = {-1};
+        int[] built = {-1, -1};
         pending = () -> {
+            if (built[1] < 0) pace(20);
             if (built[0] < 0) {
                 if (!arrived()) return;
                 built[0] = tick;
                 if (arrived != null) arrived.run();
             }
-            if (tick - built[0] >= settle && ready.getAsBoolean()) start.run();
+            if (tick - built[0] < settle || !ready.getAsBoolean()) return;
+            if (built[1] < 0) {
+                built[1] = tick;
+                if (paced()) pace(SOFT_START_RATE);
+            }
+            // the server's new rate is at the client
+            if (tick - built[1] >= (paced() ? 2 : 0)) start.run();
         };
     }
 
@@ -1209,6 +1230,7 @@ public final class Sandbox {
                 cap.film.add(image);
             } catch (IOException ex) {
                 LOG.error("SANDBOX film {} frame {}", cap.name, cap.next, ex);
+                cap.film.failed = ex.getMessage();
             }
             cap.frames.add(String.format(Locale.ROOT, "{\"t\": %.3f, \"age\": %.3f, \"lost\": %d}", cap.times[cap.next], (tick - effectTick + partial) / 20.0, lost));
             cap.next++;
@@ -1362,6 +1384,9 @@ public final class Sandbox {
         @Nullable
         private Process ffmpeg;
         private boolean closed;
+        /** Why a frame was not written: ffmpeg is missing or gone. */
+        @Nullable
+        private String failed;
 
         Film(Path to, double fps) {
             this.to = to;
@@ -1386,7 +1411,7 @@ public final class Sandbox {
         String close() {
             if (closed) return null;
             closed = true;
-            if (ffmpeg == null) return "no frames";
+            if (ffmpeg == null) return failed == null ? "no frames" : failed;
             try {
                 ffmpeg.getOutputStream().close();
                 return ffmpeg.waitFor() == 0 ? null : "ffmpeg: " + to.resolveSibling("ffmpeg.log");
@@ -1578,6 +1603,21 @@ public final class Sandbox {
         s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), command);
     }
 
+    /** A command of the server at a place that must work: what went wrong comes back as the effect's error; server thread. */
+    private static void play(MinecraftServer s, String command, Vec3 at) {
+        LOG.info("SANDBOX /{} at {}", command, xyz(at));
+        boolean[] worked = {false};
+        List<String> said = new ArrayList<>();
+        var from = new net.minecraft.commands.CommandSource() {
+            @Override public void sendSystemMessage(Component text) { said.add(text.getString()); }
+            @Override public boolean acceptsSuccess() { return true; }
+            @Override public boolean acceptsFailure() { return true; }
+            @Override public boolean shouldInformAdmins() { return false; }
+        };
+        s.getCommands().performPrefixedCommand(s.createCommandSourceStack().withSource(from).withPosition(at).withCallback((ok, result) -> worked[0] |= ok), command);
+        if (!worked[0]) throw new IllegalStateException("/" + command + ": " + String.join(" ", said));
+    }
+
     // ---------------------------------------------------------------- files
 
     private long audioBytes() {
@@ -1589,9 +1629,9 @@ public final class Sandbox {
     }
 
     private String json(Capture c) {
-        return String.format(Locale.ROOT, "{\"name\": \"%s\", \"effect\": \"%s\", \"site\": [%.1f, %.1f, %.1f], \"camera\": [%.1f, %.1f, %.1f, %.1f], "
+        return String.format(Locale.ROOT, "{\"name\": \"%s\", \"effect\": %s, \"site\": [%.1f, %.1f, %.1f], \"camera\": [%.1f, %.1f, %.1f, %.1f], "
                         + "\"audio\": {\"file\": \"%s\", \"start\": %d, \"from\": %.2f, \"seconds\": %.2f}, \"clock\": \"t = 0 at %s\", \"frames\": [%s]}\n",
-                c.name, lastEffect, site.x, site.y, site.z, camDist, camHeight, camBearing, camLook,
+                c.name, new com.google.gson.JsonPrimitive(lastEffect.toString()), site.x, site.y, site.z, camDist, camHeight, camBearing, camLook,
                 FMLPaths.GAMEDIR.get().resolve("audio.wav").toAbsolutePath(), c.audioStart, (c.audioTick - effectTick) / 20.0, c.wavSeconds,
                 clock, String.join(", ", c.frames));
     }

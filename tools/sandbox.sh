@@ -20,7 +20,7 @@
 #                                          Artem's game starts, renewing the lease; other sessions' jobs without GPU do not stop it
 #                                          INCOMING_CPU_ONLY=1 shaders: the pack on the CPU where there is no GPU (cloud);
 #                                          INCOMING_SHADERPACK=<file in the instance's shaderpacks>: this pack, not the host's;
-#                                          --exact: a screen larger than the window, for `film` (tools/matter_scenes/versus.py);
+#                                          --exact: a screen larger than the window, for `film`;
 #                                          --mods a,b: which mods of mod/settings.gradle run (incoming, …; none: only the
 #                                          libraries with their scenes, which are always there);
 #                                          --jars 'create-*.jar,…': mods of others from the instance's folder, by pattern;
@@ -116,6 +116,7 @@ mods_check() {
   local dir=$1 need=() miss=() p
   [ -n "${INCOMING_SHADERS:-}" ] && need+=('sodium-neoforge-*.jar' 'iris-neoforge-*.jar')
   [ -n "${INCOMING_DH:-}" ] && need+=('DistantHorizons-*.jar')
+  local jars; IFS=, read -ra jars <<<"${INCOMING_SANDBOX_JARS:-}"; need+=("${jars[@]}")
   for p in "${need[@]}"; do compgen -G "$dir/$p" >/dev/null || miss+=("$p"); done
   [ ${#miss[@]} -eq 0 ] && return 0
   echo "missing mode mods ($(IFS=' '; echo "${miss[*]}")) in $dir: Gradle takes them from $(python3 "$ROOT/tools/paths.py" MODS 2>/dev/null || echo 'the instance mods directory') (MC_DIR or -PmcModsDir) — place them there or run without shaders/dh" >&2
@@ -292,6 +293,8 @@ start() {
     shift
   done
   running && { echo "sandbox is already running ($UNIT)"; exit 0; }
+  # no GPU at all: the matter engine would fall seconds behind the frame, a picture of nothing a player sees
+  [ -e /dev/dri ] || export INCOMING_MATTER=${INCOMING_MATTER:-exact}
   # Vanilla rendering on a shared GPU slot, else the CPU (decided at client launch: tools/soft_gl.sh vanilla_display), unless
   # the frame needs the GPU to itself (shader pack, DH, a frame-time sample: exclusive lease)
   # (INCOMING_CPU_ONLY=1, a machine without a GPU: a shader pack's picture on the CPU too, seconds a frame)

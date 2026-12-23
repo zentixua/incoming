@@ -18,7 +18,7 @@ Pitfalls: `.claude/rules/client-scenario.md`.
 - GPU mode takes the session's GPU lease before building (`--wait` joins the queue; refusals and queue: `rigs.md`).
   Finish visuals with `stop`, then `tools/gpu_lease.sh release`; otherwise the lease expires after 10 idle minutes. A
   failed startup releases a newly acquired lease.
-- Matter engine: `INCOMING_MATTER=exact` (every step is taken before the frame, and GL state left changed after the
+- Matter engine: `INCOMING_MATTER=exact`, the default where there is no GPU (every step is taken before the frame, and GL state left changed after the
   pass is an ERROR line); `INCOMING_MATTER_BRICKS=<n>` instead of the setting's, `INCOMING_MATTER_CLEAN=<s>` of clean air before
   its memory goes. A frozen moment (`server tick freeze`, then `cam`, `time`, `pane`, `snap`) gives many frames of one cloud:
   on llvmpipe a step costs 1.5-6 s, a standing frame .2 s.
@@ -39,7 +39,8 @@ Pitfalls: `.claude/rules/client-scenario.md`.
 `tools/sandbox.sh fx '<command>'` (a file in `run/sandbox/fx/inbox`, result `*.done`) or `/fx …` in chat; the lists with
 every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming's: `blast`, `real`, `raid`, `nuke`, `airburst`, `sam`, `launch`, `flight`, `inbound`, `approach`,
 `spent`, `surface`, `icbm`, `arrival`, `ui`, `collapse`, `rejoin`, `diag`, `feed`), `LabPart` (`lab`).
-- `do <server command>`: any mod's effect, run at the point; time from the command.
+- `do <server command>`: any mod's effect, run at the point; time from the command, wind of `air`. New ground each time; while a `scenery` or `house` stands it plays there, and what it breaks
+  stays broken until the scenery is set again. A command that fails is the effect's error.
 - `blast <weapon> [seed] [height]`: a client-only explosion packet through the same entry as the server's
   (`ClientHooks.blast`): game look and sound without server crater/fire/debris, ground intact, repeatable. Height above
   grass gives an airborne point; `house <height> [half-width]` a roof impact with solid stone brick beneath; `house 0`

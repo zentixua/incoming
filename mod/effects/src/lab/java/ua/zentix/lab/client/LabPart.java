@@ -6,6 +6,7 @@ import java.util.TreeSet;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
+import ua.zentix.fire.Fires;
 import ua.zentix.lab.LabScene;
 import ua.zentix.sandbox.Command;
 import ua.zentix.sandbox.Sandbox;
@@ -53,6 +54,13 @@ public final class LabPart implements SandboxPart {
         }
         box.onSite(() -> box.onServer(server -> scene.build(server.overworld(), at)), 40, Minecraft.getInstance().levelRenderer::hasRenderedAllSections,
                 () -> box.effect(server -> scene.start(server.overworld(), at)));
+    }
+
+    @Override
+    public void clear(Sandbox box) {
+        Scene.clear();
+        BlockPos at = BlockPos.containing(box.site());
+        box.onServer(server -> Fires.douse(server.overworld(), at, 32, 1));
     }
 
     @Override
