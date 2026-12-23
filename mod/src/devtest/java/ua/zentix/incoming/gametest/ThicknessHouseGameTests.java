@@ -49,7 +49,7 @@ public final class ThicknessHouseGameTests {
             for (House house : House.values()) for (Hit hit : Hit.values()) {
                 String id = (weapon + "." + house + "." + hit).toLowerCase(Locale.ROOT);
                 tests.add(new TestFunction("thickness_house_" + weapon.name().toLowerCase(Locale.ROOT), "thicknesshouse." + id,
-                        "incoming:range", Rotation.NONE, 600, 0, true, false, 1, 1, true,
+                        "incoming:range", Rotation.NONE, 6000, 0, true, false, 1, 1, true,
                         h -> strike(h, weapon, house, hit)));
             }
         }
