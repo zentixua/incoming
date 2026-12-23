@@ -105,7 +105,9 @@ neoForge {
             gameDirectory = project.file(System.getenv('LAB_DIR') ?: 'run/client')
             // a clip of a scene of the lab (lab/Film.java): LAB_FILM=flats xvfb-run ./gradlew runPartsClient
             systemProperty 'lab.film', System.getenv('LAB_FILM') ?: ''
-            programArguments.addAll '--width', '1280', '--height', '720'
+            // tools/parts_shots.sh: a scene of the lab played and photographed without anyone at the keyboard
+            ['scene', 'shots', 'day'].each { if (System.getenv("LAB_${it.toUpperCase()}")) systemProperty "zentix.lab.$it", System.getenv("LAB_${it.toUpperCase()}") }
+            if (System.getenv('LAB_SCENE') || System.getenv('LAB_FILM')) programArguments.addAll '--width', '1280', '--height', '720'
         }
         configureEach { logLevel = org.slf4j.event.Level.INFO }
     }

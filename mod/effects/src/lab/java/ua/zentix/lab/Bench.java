@@ -8,8 +8,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import ua.zentix.base.Base;
-import ua.zentix.destruction.Destruction;
-import ua.zentix.destruction.game.Falls;
+import ua.zentix.destruction.api.Destruction;
 
 /**
  * The game loop's cost of falls: {@code LAB_BENCH=<n> ./gradlew runPartsServer} brings down a corner of {@code n} nine-storey blocks in one
@@ -48,7 +47,7 @@ public final class Bench {
             for (int i = 0; i < COPIES; i++) {
                 BlockPos o = place(l, i);
                 long t = System.nanoTime();
-                Falls.Event e = Destruction.falls(l).open(l, o, null);
+                Destruction.Event e = Destruction.open(l, o, House.cause());
                 System.out.printf("BENCH copy of the place %.2f ms%n", (System.nanoTime() - t) / 1e6);
                 for (BlockPos p : BlockPos.betweenClosed(o.offset(0, 0, 4), o.offset(11, 6, 12))) e.remove(p.immutable(), new Vec3(-4, 2, 4), p.getX() % 3 == 0);
                 e.close();
@@ -56,7 +55,7 @@ public final class Bench {
         }
         if (from == 0 || tick < from + 40) return;
         boolean busy = false;
-        for (int i = 0; i < COPIES; i++) busy |= Destruction.falls(l).busy(l, place(l, i), 5);
+        for (int i = 0; i < COPIES; i++) busy |= Destruction.falls(l, place(l, i), 5);
         if (busy && tick < from + 1500) return;
         double[] run = Arrays.copyOfRange(ms, from, tick), rest = Arrays.copyOfRange(ms, from - 60, from);
         StringBuilder slow = new StringBuilder();

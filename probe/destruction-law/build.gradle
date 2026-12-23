@@ -6,7 +6,7 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 def src = '../../mod/effects/src'
 sourceSets { 
     main {
-        java { srcDirs = ["$src/destruction/java"]; include 'ua/zentix/destruction/law/**', 'ua/zentix/destruction/run/**', 'ua/zentix/destruction/jolt/**' }
+        java { srcDirs = ["$src/destruction/java", "$src/base/java"]; include 'ua/zentix/base/api/Material.java', 'ua/zentix/destruction/law/**', 'ua/zentix/destruction/run/**', 'ua/zentix/destruction/jolt/**' }
         resources.srcDirs = ['../../mod/effects/build/generated/jolt']
     }
     test.java.srcDirs = ["$src/test/java", 'gallery/java']
@@ -16,6 +16,7 @@ tasks.register('classpath') { dependsOn 'testClasses'; doLast { file('build/clas
 dependencies {
     compileOnly "com.github.stephengold:jolt-jni-Linux64:${jolt}"
     implementation 'it.unimi.dsi:fastutil:8.5.12'
+    compileOnly 'org.jetbrains:annotations:24.1.0'
     implementation 'org.joml:joml:1.10.5'
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'

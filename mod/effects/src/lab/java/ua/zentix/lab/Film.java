@@ -36,9 +36,8 @@ import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import ua.zentix.base.Base;
-import ua.zentix.destruction.Destruction;
+import ua.zentix.destruction.api.Destruction;
 import ua.zentix.destruction.client.DestructionClient;
-import ua.zentix.destruction.game.Falls;
 
 /**
  * Films a scene of the lab: {@code -Dlab.film=<scene>} on the client run. Frames are thirty a second of game time however slowly they are
@@ -140,7 +139,7 @@ public final class Film {
     private static void act(ServerLevel l, int tick) {
         BlockPos o = new BlockPos(0, GROUND, 0);
         if (tick != 20) return;
-        Falls.Event e = Destruction.falls(l).open(l, o.offset(4, 0, 6), null);
+        Destruction.Event e = Destruction.open(l, o.offset(4, 0, 6), House.cause());
         BlockPos a, b;
         Vec3 from;
         switch (SCENE) {

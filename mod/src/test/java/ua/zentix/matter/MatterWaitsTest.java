@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /** The render thread never waits for the card in the matter pass: calls that may leave the driver to wait for queued frames stay out of it. */
 class MatterWaitsTest {
-    private static final Path ENGINE = Path.of("src/matter/java/ua/zentix/matter"), CODE = Path.of("src/main/java/ua/zentix/incoming/client");
+    private static final Path ENGINE = Path.of("matter/src/main/java/ua/zentix/matter"), CODE = Path.of("src/main/java/ua/zentix/incoming/client");
     private static final Pattern WAITS = Pattern.compile("\\bgl(GetBufferSubData|BufferSubData|TexSubImage[23]D|TexImage[23]D|GetTexImage|GetTextureImage|ReadPixels|Finish|MapBuffer|MapBufferRange|UnmapBuffer|ClientWaitSync|GetQueryObject\\w*)\\(");
 
     /** Where such calls are and why they do not wait, or never run in the game. */

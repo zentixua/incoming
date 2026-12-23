@@ -30,6 +30,7 @@ import ua.zentix.incoming.client.nuclear.PallField;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.warhead.BuriedBlast;
 import ua.zentix.incoming.warhead.GroundMaterial;
+import ua.zentix.scene.Scene;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -47,6 +48,14 @@ public final class MatterGame {
 
     private static final OurSurroundings OURS = new OurSurroundings();
     public static final Matter MATTER = new Matter(OURS);
+
+    /** The libraries' parts put their matter into this engine, never into a second one. */
+    public static void share() {
+        Scene.host(new Scene.Host() {
+            @Override public Matter matter() { return MATTER; }
+            @Override public double now() { return OURS.now(0); }
+        });
+    }
 
     /** Seconds in which what is thrown at once leaves. */
     private static final double TICK = .05;
