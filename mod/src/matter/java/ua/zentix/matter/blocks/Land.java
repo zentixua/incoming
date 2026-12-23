@@ -1,6 +1,10 @@
 package ua.zentix.matter.blocks;
 
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -35,9 +39,14 @@ public interface Land {
     /** Blocks from (x0, z0) to (x1, z1), both included. */
     interface Area { void changed(int x0, int z0, int x1, int z1); }
 
+    /** Block tag {@code matter:gas_passes}: leaves, fences, bars, carpets, scaffolding, and what a pack adds. */
+    TagKey<Block> PASSES = TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath("matter", "gas_passes"));
+    /** Block tag {@code matter:gas_holds}: powder snow, and what a pack adds. */
+    TagKey<Block> HOLDS = TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath("matter", "gas_holds"));
+
     /** Gas passes this block whatever its collision. Its fluid still holds. */
-    default boolean passes(BlockState block) { return false; }
+    default boolean passes(BlockState block) { return block.is(PASSES); }
 
     /** This block holds gas on every side whatever its collision. */
-    default boolean holds(BlockState block) { return false; }
+    default boolean holds(BlockState block) { return block.is(HOLDS); }
 }
