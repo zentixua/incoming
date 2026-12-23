@@ -105,7 +105,7 @@ public final class Thermal {
 
     /**
      * Rise at {@link #DT} steps: centre height, radius, speed, g'. Followed only as far as somebody asks: a burning drop's smoke is gone in seconds, the
-     * way to the top is thousands of steps, and a strike throws drops of a dozen sizes in one frame.
+     * way to the top is thousands of steps, and an explosion throws drops of a dozen sizes in one frame.
      */
     private static final class Rise {
         final int n;
