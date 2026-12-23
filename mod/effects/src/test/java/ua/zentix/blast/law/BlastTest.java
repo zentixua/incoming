@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.fail;
 
 import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import ua.zentix.base.api.Material;
@@ -297,6 +298,38 @@ class BlastTest {
             Blast b = new Blast();
             b.run(y, 4 * (deep + 1) + 1.5, .5, 1.5, 5, 0, 0, 0, 1);
             assertEquals(deep * 9, b.room.volume, 5);
+        }
+    }
+
+    /** On a roof over the wall between two rooms the gases go into both by the holes beside it, fewer than over a room, and no place gets none. */
+    @Test
+    void roofOverAWallLetsTheGasesInToo() {
+        Yard y = new Yard().house(-7, -4, 7, 4, 3, Stuffs.BRICK, Stuffs.CONCRETE).box(0, 0, -3, 0, 2, 3, Stuffs.BRICK);
+        StringBuilder told = new StringBuilder("share by place:");
+        double last = -1, least = 1, room = 0;
+        boolean steady = true;
+        for (double x = -3.5; x <= 4.5; x += .25) {
+            Blast b = new Blast();
+            b.run(y, x, 4.02, .5, 50, 0, -1, 0, 1);
+            double now = b.room.share;
+            told.append(String.format(Locale.ROOT, " %.2f=%.2f", x, now));
+            // the block of the slab that lies on the wall stays and shades the hole: a step of one block
+            if (last >= 0 && Math.abs(now - last) > .3) steady = false;
+            if (x == -3.5) room = now;
+            least = Math.min(least, now);
+            last = now;
+        }
+        assertTrue(steady && least > .05 && least < .7 * room, told.toString());
+    }
+
+    /** On a floor over a cellar: what the hole does not let down stays in the room, none is lost. */
+    @Test
+    void holeInAFloorLosesNoGas() {
+        for (Stuff floor : new Stuff[]{Stuffs.BOARDS, Stuffs.CONCRETE, Stuffs.ROCK}) {
+            Yard y = new Yard().box(-5, 0, -5, 5, 8, 5, Stuffs.BRICK).box(-4, 0, -4, 4, 7, 4, Stuff.AIR).box(-4, 4, -4, 4, 4, 4, floor);
+            Blast b = new Blast();
+            b.run(y, .5, 5.02, .5, 19, 0, -1, 0, 1);
+            assertEquals(1, b.room.share, .02, floor + " through " + b.contact.through);
         }
     }
 

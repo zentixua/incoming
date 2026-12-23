@@ -7,7 +7,7 @@ paths:
 # Client (`client/`)
 
 Effects layer and particles: `client-fx.md`; models: `client-models.md`; sound: `client-sound.md`; map tiles and DH:
-`dh.md`; replay: `replay.md`; client nuke: `nuclear.md`.
+`dh.md`; replay: `replay.md`; client nuke: `nuclear-client.md`.
 
 ## Pitfalls
 - Moving conventional effects (`Effects` timelines and `BlastTime` stamps, `SmokeClock`, `FireSmoke`, `FxPool`,
