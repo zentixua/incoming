@@ -22,15 +22,23 @@ public final class Falls {
 
     /** The running fall the event belongs to, or a new one. */
     public Wreck at(ServerLevel level, BlockPos at, Cause cause) {
-        for (Wreck w : all) if (w.takes(level, at, cause)) return w;
+        for (Wreck w : all) if (w.takes(level, at, cause)) {
+            w.places.add(at.immutable());
+            return w;
+        }
         Wreck w = new Wreck(++ids, level, at.immutable(), cause);
         all.add(w);
         return w;
     }
 
     public boolean busy(ServerLevel level, BlockPos at, int within) {
-        for (Wreck w : all) if (w.level == level && w.centre.closerThan(at, within)) return true;
+        for (Wreck w : all) if (w.near(level, at, within)) return true;
         return false;
+    }
+
+    /** Whether the fall still goes on. */
+    public boolean runs(Wreck w) {
+        return all.contains(w);
     }
 
     /** Before the lanes of the tick. */
@@ -57,7 +65,7 @@ public final class Falls {
 
     /** Ends the falls within this many blocks at once, without the rest of their motion. */
     public void finish(ServerLevel level, BlockPos at, int within) {
-        for (int i = all.size() - 1; i >= 0; i--) if (all.get(i).level == level && all.get(i).centre.closerThan(at, within)) all.remove(i).finish();
+        for (int i = all.size() - 1; i >= 0; i--) if (all.get(i).near(level, at, within)) all.remove(i).finish();
     }
 
     /** Ends all falls of a level, or of every level if null. */

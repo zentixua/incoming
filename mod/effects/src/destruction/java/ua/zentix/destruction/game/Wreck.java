@@ -8,9 +8,11 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -74,6 +76,8 @@ public final class Wreck {
     final ServerLevel level;
     final BlockPos centre;
     final Cause cause;
+    /** Where its events were. */
+    final Set<BlockPos> places = new HashSet<>();
     private final Consequences to;
     private final BlockWriter writer;
     private final Running.Event<FallPackets.Whole> shown;
@@ -109,6 +113,7 @@ public final class Wreck {
         this.level = level;
         this.centre = centre;
         this.cause = cause;
+        places.add(centre);
         to = Consequences.of(cause);
         writer = BlockWriter.of(level, cause);
         shot = new Seen(level, centre, SEEN, writer);
@@ -153,6 +158,13 @@ public final class Wreck {
     boolean takes(ServerLevel l, BlockPos p, Cause c) {
         if (broken || l != level || !c.origin().equals(cause.origin()) || !c.may().equals(cause.may()) || !shot.holds(p, REACH / 2)) return false;
         return Objects.equals(c.player(), cause.player()) || shot.same(BlockWriter.of(level, c));
+    }
+
+    /** Whether one of its events was within this many blocks of a place. */
+    boolean near(ServerLevel l, BlockPos at, int within) {
+        if (l != level) return false;
+        for (BlockPos p : places) if (p.closerThan(at, within)) return true;
+        return false;
     }
 
     // ---- calls, server thread ----
