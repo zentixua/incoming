@@ -164,9 +164,12 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   when the fuel is gone they die, unless something flammable beside them is still burning.
 - **A fire that a strike lit** starts small and grows: it climbs, passes to what stands beside it, and jumps to the next house
   only close by or downwind. A wooden house burns whole in minutes; leaves, wool and thin boards are gone, logs stay as a
-  charred frame. Rooms fill with smoke from the ceiling down: it chokes whoever stands in it, so crouch below it and get out.
-  Water puts the fire out, best while it is small. Fire that a strike did not light (lightning, lava, flint and steel) stays
-  the game's own, unless you install the separate fires mod.
+  charred frame. Smoke gathers under the ceiling of a room and comes down: it chokes whoever has their eyes in it, so crouch
+  below it and get out; an open door or a hole in the wall lets it out. Water puts the fire out with a puff of steam and a
+  hiss, best while it is small. A wind charge blows out a small fire (the breeze's own reaches further); a wall on fire and
+  poured fuel burn on. Fire that a strike did not light (lightning, lava, flint and steel) stays the game's own, unless you
+  install the separate fires mod. That mod's server setting `fire_spreads` (on by default) keeps such ordinary fire from
+  spreading when off; it does not touch a strike's fire.
 - The Grad and the Lancet carry no fuel. A part soaked in fuel burns in flight and on the ground until that fuel is gone (a
   Shahed's engine about a minute) and starts a fire only where it lands on or beside something that burns. With "Blasts start fires" off, neither the flash nor the fuel leaves fire.
   There are no scripted secondary explosions.
