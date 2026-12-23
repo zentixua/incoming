@@ -3,7 +3,7 @@ package ua.zentix.incoming.nuclear.world;
 /**
  * Where broken and collapsed material lands. A block removed by the wave or by collapse falls from its height above
  * the post-ruin ground while the blast wind behind the front drags it away from the burst; it lands as the same
- * material ({@link #SOLID_SHARE} of the blocks), so a building ends as a pile of its own blocks at its base, shifted
+ * material (the share the material leaves, {@code Stuff.rubble}), so a building ends as a pile of its own blocks at its base, shifted
  * downwind.
  * <p>
  * Drag on a fragment: a = ½·ρ_air·C_d·(u − v)²·A/m; for a cube fragment of side s and density ρ, A/m = 1/(ρ·s)
@@ -20,7 +20,7 @@ public final class Debris {
     /** Farthest displacement (Chebyshev, blocks) resolved block by block: the exact collapse ring around a chunk. */
     static final int REACH = Collapse.C;
     /**
-     * Share of a fallen block that lands as a rubble block (est.). A Minecraft wall or floor is a metre of solid material
+     * Share of a strike's fallen block that lands as a rubble block (est.). A Minecraft wall or floor is a metre of solid material
      * where a real wall or slab is 0.15–0.3 m, and rubble swells ×1.3–1.5 when broken: 0.12–0.3 of the block; the low end,
      * since part of a collapsing building turns to dust and fines. A 15-block house column leaves about 2 blocks.
      */
@@ -34,8 +34,8 @@ public final class Debris {
     /**
      * Share of a broken or fallen block of a strike that lands as a rubble block: the real element it stands for
      * ({@code thickness} m of material per block, data map {@code incoming:penetration}) swollen by {@link #BULKING},
-     * less {@link #FINES}, at most the whole block. Brick 0.43, concrete 0.22, boards 0.045; a block with no thinner
-     * element (natural stone, quartz, an unmapped block) lands whole. The nuclear landing keeps {@link #SOLID_SHARE}.
+     * less {@link #FINES}, at most the whole block (strikes; the nuclear landing takes the shared material's own share, {@code Stuff.rubble}). Brick 0.43, concrete 0.22, boards 0.045; a block with no thinner
+     * element (natural stone, quartz, an unmapped block) lands whole.
      */
     public static double solidShare(double thickness) {
         return Math.min(1, Math.max(0, thickness) * BULKING * (1 - FINES));

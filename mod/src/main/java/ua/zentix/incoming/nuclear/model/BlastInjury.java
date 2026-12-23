@@ -1,9 +1,13 @@
 package ua.zentix.incoming.nuclear.model;
 
+import ua.zentix.base.api.Shock;
+import ua.zentix.blast.law.Harm;
+
 /**
  * Blast injuries (Glasstone & Dolan 1977, ch. 12): lung pressure, body throw — impact with solid objects or tumbling over
  * ground, glass fragments, burial by a collapsed house. Probabilities are tabulated lognormal curves ({@link Fragility});
- * their game health cost is {@link #lostShare}.
+ * their game health cost is {@link #lostShare}. The curves are those of every explosion ({@link Harm}); a nuclear wave lasts long enough
+ * to ask what a small charge need not: a wall behind the body, the way it is thrown before it, glass, a house on top of it.
  *
  * <p>Two outcomes for each: death, and severe injury (or death). Each blast-exposed subject has its own random
  * {@code fate} 0..1: dies if below death probability; otherwise loses a health share equal to severe injury probability
@@ -12,13 +16,13 @@ package ua.zentix.incoming.nuclear.model;
  */
 public final class BlastInjury {
     /** Lung-pressure lethality, psi effective pressure: 1 % at 40, 50 % at 62, ~100 % at 92 (table 12.38). */
-    public static final double LUNG_DEATH_PSI = 62, LUNG_DEATH_BETA = 0.19;
+    public static final double LUNG_DEATH_PSI = Harm.LUNG_DEATH / Harm.PSI, LUNG_DEATH_BETA = Harm.LUNG_DEATH_B;
     /** Severe lung injury, psi: threshold 12, severe at 25 (table 12.38). */
-    public static final double LUNG_INJURY_PSI = 25, LUNG_INJURY_BETA = 0.32;
+    public static final double LUNG_INJURY_PSI = Harm.LUNG_HURT / Harm.PSI, LUNG_INJURY_BETA = Harm.LUNG_HURT_B;
     /** Death from body impact with a solid object, m/s: threshold 21 ft/s (6.4), 50 % — 54 (16.5), ~100 % — 138 (42) (table 12.49). */
-    public static final double IMPACT_DEATH = 16.5, IMPACT_DEATH_BETA = 0.40;
+    public static final double IMPACT_DEATH = Harm.BLOW_DEATH, IMPACT_DEATH_BETA = Harm.BLOW_DEATH_B;
     /** Skull fracture on impact, m/s: threshold 13 ft/s (4.0), 50 % — 18 (5.5), ~100 % — 23 (7.0) (table 12.49). */
-    public static final double IMPACT_INJURY = 5.5, IMPACT_INJURY_BETA = 0.12;
+    public static final double IMPACT_INJURY = Harm.BLOW_HURT, IMPACT_INJURY_BETA = Harm.BLOW_HURT_B;
     /** Injury from tumbling over open ground, m/s initial speed: 1 % at 30 ft/s (9.1), 50 % — 75 (22.9) (ch. 12, estimate). */
     public static final double TUMBLE_INJURY = 22.9, TUMBLE_INJURY_BETA = 0.40;
     /**
@@ -52,7 +56,7 @@ public final class BlastInjury {
     public static final double HUMAN_WIDTH = 0.6;
     /** Ground-tumbling deceleration after acceleration, fraction of g. */
     private static final double TUMBLE_FRICTION = 0.5;
-    private static final double G = 9.81, RHO0 = 1.225;
+    private static final double G = 9.81, RHO0 = Shock.RHO0;
     private static final int STEPS_PER_PHASE = 400;
 
     private BlastInjury() {}
@@ -71,8 +75,7 @@ public final class BlastInjury {
 
     /** Normally reflected pressure (air, γ = 1.4), kPa. */
     public static double reflectedKpa(double kpa) {
-        double p0 = BlastModel.P0;
-        return 2 * kpa * (7 * p0 + 4 * kpa) / (7 * p0 + kpa);
+        return Shock.reflected(1000 * kpa) / 1000;
     }
 
     public static double lungDeath(double effectiveKpa) {
@@ -136,7 +139,7 @@ public final class BlastInjury {
      */
     public static Throw thrown(double kpa, double u0, double phase, double dragPerKg) {
         if (u0 <= 0 || phase <= 0 || dragPerKg <= 0) return Throw.NONE;
-        double rhoFront = RHO0 * (7 * BlastModel.P0 + 6 * kpa) / (7 * BlastModel.P0 + kpa);
+        double rhoFront = Shock.density(1000 * kpa);
         double dt = phase / STEPS_PER_PHASE;
         double[] path = new double[STEPS_PER_PHASE + 1], speed = new double[STEPS_PER_PHASE + 1];
         double v = 0, s = 0;

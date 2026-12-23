@@ -27,14 +27,6 @@ public final class ColumnScar {
         /** Whether the detonation ignites fires (fresh — yes, forgotten — scorches only). */
         final boolean ignites;
         int fires;
-        /**
-         * Counted flash-layer fire, by chunks not yet ruined ({@code RuinPlan.write}): ruins over a layer without its plan
-         * ({@link FlashScorch#marked}: detonation ruins forgotten after idle time) do not know which chunk fire is counted —
-         * remove all of it from the count, add back fire that keeps burning. Counter after restart is new, counted none of
-         * the chunk's layer fire.
-         */
-        final it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap layer = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
-
         public Budget(boolean ignites) {
             this.ignites = ignites;
         }
@@ -42,11 +34,6 @@ public final class ColumnScar {
         /** For checks: counted fires. */
         public int firesForTest() {
             return fires;
-        }
-
-        /** For checks: counted flash-layer fire in the chunk ({@link #layer}). */
-        public int layerForTest(net.minecraft.world.level.ChunkPos chunk) {
-            return layer.get(chunk.toLong());
         }
     }
 

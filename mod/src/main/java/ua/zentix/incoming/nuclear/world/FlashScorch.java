@@ -47,8 +47,7 @@ import java.util.concurrent.Future;
  * chunks); one unit per ready layer writes it like ruins ({@link RuinPlan#applyFlash}: directly to sections, same-tick
  * section packets to players, Distant Horizons LODs). A chunk is applied no earlier than light at its ground point
  * nearest the ball reaches ignition threshold ({@link Detonation#flashTicks}): immediately near epicenter, near pulse
- * end at the edge (15 kt — 1.24 s, 1 Mt — 10 s). Layer fire does not tick before chunk ruins: neither grows nor goes out
- * until then ({@link RuinPlan#applyFlash}).
+ * end at the edge (15 kt — 1.24 s, 1 Mt — 10 s). What the light sets burning burns from then on ({@link NukeFires}).
  * <p>
  * A layer only counts before its deadline: near ground zero the wave follows the flash within ticks (15 kt ground burst at
  * 500 m: ignition tick 1.5, wave tick 10.7; airburst at 592 m: 1.3 and 24.6 at ground zero), at the viewer it takes
@@ -69,7 +68,7 @@ import java.util.concurrent.Future;
  * chunks near Sable craft without in-memory neighbors (Sable reads neighbors at every position — writing would load
  * them; ruins wait for neighbors themselves); new chunks while detonation snapshots and layers exceed
  * {@link NuclearPrep#PLANS_CAP} or heap is tight ({@link HeapWatch}). Chunks loaded after detonation get everything with
- * ruins. Job is non-persistent: pulse lasts seconds; the chunk remembers that the layer lit fire ({@link #mark}).
+ * ruins. Job is non-persistent: pulse lasts seconds.
  */
 public final class FlashScorch {
     /**
@@ -155,81 +154,6 @@ public final class FlashScorch {
     /** Chunks without layer: near Sable craft whose neighbors are not in memory (checks). */
     public int waitingChunks() {
         return waiting;
-    }
-
-    // ---------------------------------------------------------------- chunk mark
-
-    /** Detonation {@code id}'s flash layer lit fire in the chunk (server thread; saved with chunk). */
-    static void mark(LevelChunk chunk, int id) {
-        chunk.setData(ModAttachments.FLASH_LAYER, id);
-        chunk.setUnsaved(true);
-    }
-
-    /** Chunk has detonation {@code id}'s flash layer with fire, but no ruins yet. */
-    public static boolean marked(LevelChunk chunk, int id) {
-        return marks(chunk.getExistingData(ModAttachments.FLASH_LAYER).orElse(0), id);
-    }
-
-    /** {@code marker} (from chunk or disk data) belongs to detonation {@code id}'s layer. */
-    static boolean marks(int marker, int id) {
-        return id > 0 && marker == id;
-    }
-
-    /** Detonation {@code id}'s ruins applied: remove its layer mark (and older marks). */
-    static void unmark(LevelChunk chunk, int id) {
-        int was = chunk.getExistingData(ModAttachments.FLASH_LAYER).orElse(0);
-        if (was == 0 || was > id) return;
-        chunk.removeData(ModAttachments.FLASH_LAYER);
-        chunk.setUnsaved(true);
-    }
-
-    /**
-     * Chunk loaded with layer mark but no ruins will follow — detonation forgotten ({@link NuclearEvents}, neither active
-     * nor past, nor cleared after its wave reached the chunk) — true: layer fire needs ticks ({@link #burnOut}, during
-     * world tick: ticks cannot yet be scheduled on load). If already ruined, remove mark here too.
-     */
-    static boolean forgotten(LevelChunk chunk, NuclearEvents events) {
-        int id = chunk.getExistingData(ModAttachments.FLASH_LAYER).orElse(0);
-        if (id == 0) return false;
-        if (chunk.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0) >= id) {
-            unmark(chunk, id);
-            return false;
-        }
-        return events.detonations().stream().noneMatch(e -> e.id() == id) && events.past().stream().noneMatch(e -> e.id() == id)
-                && events.cleared().stream().noneMatch(c -> c.detonation().id() == id && ScarQueue.reached(chunk.getPos(), c));
-    }
-
-    /**
-     * The detonation whose layer is in the chunk will not produce ruins: schedule fire ticks as for placement
-     * ({@code FireBlock.onPlace}: 30–39 ticks), remove mark (server thread, chunk fully in memory).
-     */
-    static void burnOut(ServerLevel level, LevelChunk chunk) {
-        LevelChunkSection[] sections = chunk.getSections();
-        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
-        ChunkPos pos = chunk.getPos();
-        for (int i = 0; i < sections.length; i++) {
-            LevelChunkSection s = sections[i];
-            if (s.hasOnlyAir() || !Palettes.contains(s.getStates(), st -> st.getBlock() instanceof BaseFireBlock)) continue;
-            int y0 = chunk.getSectionYFromSectionIndex(i) << 4;
-            for (int k = 0; k < 4096; k++) {
-                BlockState st = s.getBlockState(k & 15, k >> 8, (k >> 4) & 15);
-                if (!(st.getBlock() instanceof BaseFireBlock)) continue;
-                m.set(pos.getMinBlockX() + (k & 15), y0 + (k >> 8), pos.getMinBlockZ() + ((k >> 4) & 15));
-                level.scheduleTick(m.immutable(), st.getBlock(), 30 + (int) (RuinPlanner.hash(m.getX(), m.getY(), m.getZ(), 31) * 10));
-            }
-        }
-        chunk.removeData(ModAttachments.FLASH_LAYER);
-        chunk.setUnsaved(true);
-    }
-
-    /**
-     * For checks: marked chunk reloaded ({@link #forgotten}), detonation forgotten: schedule fire ticks immediately
-     * ({@link #burnOut}). false — detonation still known or no mark.
-     */
-    public static boolean burnOutForTest(ServerLevel level, LevelChunk chunk) {
-        if (!forgotten(chunk, NuclearEvents.get(level))) return false;
-        burnOut(level, chunk);
-        return true;
     }
 
     // ---------------------------------------------------------------- work
@@ -565,7 +489,7 @@ public final class FlashScorch {
             double reach = reach(d);
             for (ChunkHolder holder : level.getChunkSource().chunkMap.getChunks()) {
                 ChunkPos p = holder.getPos();
-                // ruins only reach the ruin queue radius (ground range, as scorch): without them layer fire would never receive ticks
+                // ruins only reach the ruin queue radius (ground range, as scorch)
                 if (NuclearPrep.horizontal(p, d) <= reach && ScarQueue.inRange(p, d) && level.getChunkSource().getChunkNow(p.x, p.z) != null) in.add(p.toLong());
             }
         }

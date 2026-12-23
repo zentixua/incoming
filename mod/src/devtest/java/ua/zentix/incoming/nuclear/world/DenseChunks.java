@@ -88,7 +88,7 @@ public final class DenseChunks {
         int secs = 0;
         // cold first: the states' properties are not in the table yet (computed on first sight)
         long cold = System.nanoTime();
-        for (LevelChunk c : chunks) ChunkShot.take(c, null, null, false, true);
+        for (LevelChunk c : chunks) ChunkShot.take(c, null, null, true);
         cold = System.nanoTime() - cold;
         for (LevelChunk c : chunks) {
             LevelChunkSection[] s = c.getSections();
@@ -105,9 +105,9 @@ public final class DenseChunks {
                 secs++;
             }
             long t0 = System.nanoTime();
-            ChunkShot.take(c, null, null, false, false);
+            ChunkShot.take(c, null, null, false);
             long t1 = System.nanoTime();
-            ChunkShot.take(c, null, null, false, true);
+            ChunkShot.take(c, null, null, true);
             long t2 = System.nanoTime();
             copy += t1 - t0;
             takeAll += t2 - t1;

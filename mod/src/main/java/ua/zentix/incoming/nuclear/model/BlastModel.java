@@ -1,15 +1,17 @@
 package ua.zentix.incoming.nuclear.model;
 
+import ua.zentix.base.api.Shock;
+
 /**
- * Blast wave: post-front Rankine–Hugoniot relations (dynamic pressure, wind, front speed) and Kinney–Graham surface blast
+ * The shared shock law ({@link Shock}) in the units of the nuclear model, kPa and psi, with ground reflection of a surface blast. Blast wave: post-front Rankine–Hugoniot relations (dynamic pressure, wind, front speed) and Kinney–Graham surface blast
  * pressure for a conventional charge. Nuclear burst pressure is {@link HobBlast} (by height of burst).
  * Slant range in meters (= blocks); charge in kg TNT.
  */
 public final class BlastModel {
     /** Atmospheric pressure, kPa. */
-    public static final double P0 = 101.325;
+    public static final double P0 = Shock.P0 / 1000;
     /** Sound speed, m/s: the distant front approaches it. */
-    public static final double SOUND_SPEED = 343.0;
+    public static final double SOUND_SPEED = Shock.SOUND;
     /** kPa per psi. */
     public static final double KPA_PER_PSI = 6.895;
     /** Surface blast enhancement by ground reflection (some energy goes into crater and soil — less than double). */
@@ -23,12 +25,12 @@ public final class BlastModel {
      * from the ground ({@link #GROUND_REFLECTION}).
      */
     public static double surfaceOverpressureKpa(double slantRangeM, double tntKg) {
-        return kinneyGraham(slantRangeM, tntKg * GROUND_REFLECTION);
+        return Shock.peak(slantRangeM, tntKg * GROUND_REFLECTION) / 1000;
     }
 
     /** Overpressure of charge {@code tntKg} kg TNT in free air (airburst, no ground reflection), kPa. */
     public static double freeAirOverpressureKpa(double slantRangeM, double tntKg) {
-        return kinneyGraham(slantRangeM, tntKg);
+        return Shock.peak(slantRangeM, tntKg) / 1000;
     }
 
     /** Conventional charge pressure at slant range, kPa: surface ({@link #surfaceOverpressureKpa}) or air. */
@@ -45,10 +47,7 @@ public final class BlastModel {
      * blast, unlike a distant nuclear blast.
      */
     public static double chemicalPhaseSeconds(double slantRangeM, double tntKg, boolean surface) {
-        double w = Math.cbrt(Math.max(1e-9, surface ? tntKg * GROUND_REFLECTION : tntKg));
-        double z = Math.max(1e-6, slantRangeM / w);
-        double a = z / 0.02, b = z / 0.74;
-        return 1e-3 * w * 980 * (1 + Math.pow(z / 0.54, 10)) / ((1 + a * a * a) * (1 + Math.pow(b, 6)) * Math.sqrt(1 + (z / 6.9) * (z / 6.9)));
+        return Shock.phase(slantRangeM, Math.max(1e-9, surface ? tntKg * GROUND_REFLECTION : tntKg));
     }
 
     /**
@@ -59,23 +58,13 @@ public final class BlastModel {
      * (within 15 %).
      */
     public static double chemicalImpulse(double slantRangeM, double tntKg, boolean surface) {
-        double w = Math.cbrt(Math.max(1e-9, surface ? tntKg * GROUND_REFLECTION : tntKg));
-        double z = Math.max(1e-3, slantRangeM / w);
-        double a = z / 0.23, b = z / 1.55;
-        return 100 * w * 0.067 * Math.sqrt(1 + a * a * a * a) / (z * z * Math.cbrt(1 + b * b * b));
+        return Shock.impulse(slantRangeM, Math.max(1e-9, surface ? tntKg * GROUND_REFLECTION : tntKg));
     }
 
     /** Range where surface blast pressure of charge {@code tntKg} falls to {@code kpa} (0 — no charge or pressure). */
     public static double rangeForSurfaceOverpressure(double kpa, double tntKg) {
         if (tntKg <= 0 || kpa >= surfaceOverpressureKpa(0, tntKg)) return 0;
         return Solve.decreasingRoot(r -> surfaceOverpressureKpa(r, tntKg), kpa, 1e-3, 1e8);
-    }
-
-    /** Kinney–Graham: pressure at range R from charge W kg TNT in free air, kPa (scaled Z = R / ∛W). */
-    private static double kinneyGraham(double rangeM, double chargeKg) {
-        double z = Math.max(0, rangeM) / Math.cbrt(chargeKg);
-        double a = z / 4.5, b = z / 0.048, c = z / 0.32, d = z / 1.35;
-        return P0 * 808 * (1 + a * a) / Math.sqrt((1 + b * b) * (1 + c * c) * (1 + d * d));
     }
 
     public static double psi(double kpa) {
@@ -88,12 +77,12 @@ public final class BlastModel {
 
     /** Post-front dynamic pressure, kPa: q = 2.5·P² / (7·P0 + P). */
     public static double dynamicPressureKpa(double overpressureKpa) {
-        return 2.5 * overpressureKpa * overpressureKpa / (7 * P0 + overpressureKpa);
+        return Shock.dynamic(1000 * overpressureKpa) / 1000;
     }
 
     /** Rankine–Hugoniot front speed, m/s: U = 343·√(1 + 6P/(7·P0)). */
     public static double frontSpeed(double overpressureKpa) {
-        return SOUND_SPEED * Math.sqrt(1 + 6 * Math.max(0, overpressureKpa) / (7 * P0));
+        return Shock.front(1000 * overpressureKpa);
     }
 
     /**
@@ -112,8 +101,7 @@ public final class BlastModel {
      * 1 psi ≈ 17 m/s.
      */
     public static double windSpeed(double overpressureKpa) {
-        double x = Math.max(0, overpressureKpa) / P0;
-        return SOUND_SPEED * 5 * x / 7 / Math.sqrt(1 + 6 * x / 7);
+        return Shock.wind(1000 * overpressureKpa);
     }
 
     /**

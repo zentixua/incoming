@@ -458,13 +458,17 @@ blocks of it into the room behind, a Shahed-136's through 1 block, a Grad rocket
 
 ### Blast classes: `incoming:nuke_*` tags
 
-A blast wave breaks a block once its overpressure passes the block's threshold; the threshold of each block varies by
-±15 % with its position, so a row of the same blocks does not break along a straight line. The same classes hold for
-the wave of every warhead, nuclear or not (a short conventional wave also needs enough impulse). In a nuclear wave the
-thresholds are those of a wall or floor one block thick: two blocks thick hold twice the pressure, three blocks 3.5
-times, and a wall facing the burst takes the stronger reflected pressure. A conventional warhead's wave breaks a wall
+A nuclear wave breaks buildings by the strength of what they are made of: a block's material, how thick the wall is, how
+far it spans between its supports and what holds it. There is no fixed pressure per block: a brick wall fails at 2 to 10
+psi by its span, a board wall at 1 to 2, a window at about 0.4 to 1. The material comes from the block data map
+`zentix_effects:facts` (below), and a block without an entry is judged by its own traits.
+
+The tags of this section set the pressures for the wave of conventional warheads that go by classes. The threshold of each
+block varies by ±15 % with its position, so a row of the same blocks does not break along a straight line, and a short wave also
+needs enough impulse. A conventional warhead's wave breaks a wall
 block out to the range where Jarrett's houses were damaged beyond repair (level B): the longer the load, the lower the
-pressure it needs, down to about 5 psi for masonry; glass breaks at its own threshold.
+pressure it needs, down to about 5 psi for masonry; glass breaks at its own threshold. A nuclear burst reads from them
+which blocks are natural ground and plants, and how tree trunks fall.
 
 | Tag | Breaks at | Vanilla blocks in it |
 |---|---|---|
@@ -493,10 +497,23 @@ A mod's sheet-metal wall as a light structure, in `data/incoming/tags/block/nuke
 }
 ```
 
-A wall of it one block thick then breaks at about 4 psi (3.4 to 4.6 by its position) instead of the threshold of its
+A conventional wave then breaks a wall of it one block thick at about 4 psi (3.4 to 4.6 by its position) instead of the threshold of its
 hardness, 12 psi for a block as hard as an iron block. Keep `"required": false` on blocks of other mods: when such a
 mod is not installed, an entry without it empties the whole tag, Incoming's own doors, planks and chests included. In
 the data map a block that does not exist only skips its own entry.
+
+The same wall for the nuclear wave, in `data/zentix_effects/data_maps/block/facts.json`:
+
+```json
+{
+  "values": {
+    "examplemod:sheet_metal_wall": { "material": "metal" }
+  }
+}
+```
+
+Materials: `brick`, `masonry`, `concrete`, `boards`, `log`, `roof`, `goods`, `metal`, `glass`, `door`, `rock`,
+`terracotta`, `soil`, `leaves`, `plant`, `trifle`, `fence`, `firm` (never breaks).
 
 ### Ignition: `incoming:pulse_*` tags
 

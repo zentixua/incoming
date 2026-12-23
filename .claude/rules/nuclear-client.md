@@ -78,8 +78,7 @@ rules: `client-blast-fx.md`.
   unchanged; `FireStorm.trust` checks local fire only while young). The server spends the fire counter in player chunks
   first, so the model excludes local fires. Secondaries are scheduled from the seed at wave arrival; after seek a new
   `Active` skips past ones.
-- `FireWatch` samples every 8th block (the global palette's `maybeHas` always says yes; full counts cost ms a tick); its
-  static level reference resets when nothing burns and on world change.
+- `FireWatch` counts what the library of fires says burns (`Fires.seen`) near detonations, once a second; it resets on world change.
 
 ## Ground surveys
 - `PallGround` and `FireStorm` read the client's ground once, then only where `far/GroundChanges` logs a change or first

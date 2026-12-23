@@ -208,9 +208,6 @@ neoForge {
             // commands scenario in the cloud without prod_client.py: steps separated by “;”, as --prop
             // incoming.commands
             if (System.getenv('INCOMING_COMMANDS')) systemProperty 'incoming.commands', System.getenv('INCOMING_COMMANDS')
-            // client fire measurement in a detailed city: INCOMING_CITY=N@tick (FireCity — N sections with a global
-            // palette in the chunk)
-            if (System.getenv('INCOMING_CITY')) systemProperty 'incoming.scenario.city', System.getenv('INCOMING_CITY')
             // open the scenario world of the previous run instead of creating it anew
             // (INCOMING_WORLD=incoming_scenario: re-entry, e.g. LSS terrain from a file, when LSS sends only what
             // changed)
