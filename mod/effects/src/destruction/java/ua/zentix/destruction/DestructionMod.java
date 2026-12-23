@@ -51,7 +51,8 @@ public final class DestructionMod {
             if (e instanceof BlockEvent.EntityMultiPlaceEvent m) m.getReplacedBlockSnapshots().forEach(b -> Cracks.forget(l, b.getPos()));
             else Cracks.forget(l, e.getPos());
         });
-        bus.addListener((ServerStoppingEvent e) -> falls().finish(null));
+        // last: a mod or a blast that ends now may still take blocks
+        bus.addListener(EventPriority.LOWEST, (ServerStoppingEvent e) -> falls().finish(null));
         bus.addListener((ServerStoppedEvent e) -> {
             falls = null;
             cracks = null;

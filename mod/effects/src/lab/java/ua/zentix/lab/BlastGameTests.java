@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
@@ -35,20 +36,39 @@ import ua.zentix.base.Base;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Consequences;
 import ua.zentix.base.api.Heat;
+import ua.zentix.base.api.OwnExplosions;
+import ua.zentix.base.api.WorldRules;
+import ua.zentix.blast.api.Detonation;
+import ua.zentix.destruction.api.Destruction;
 import ua.zentix.blast.law.Blast;
+import ua.zentix.blast.run.Blasts;
 import ua.zentix.blast.run.Takeover;
 
 /** Ordinary explosions under our laws in a real world. Each test has a place of its own high above the ground. */
 @GameTestHolder(Base.ID)
 @PrefixGameTestTemplate(false)
 public final class BlastGameTests {
-    private static boolean on;
+    private static boolean on, cancels;
+    /** What other mods read of a charge. */
+    private record Heard(double kg, List<BlockPos> blocks) {}
+
+    private static final List<Heard> heard = new ArrayList<>();
+    private static final List<Heat.Fall> falls = new ArrayList<>();
     /** Someone's land, guarded as claim mods do it. */
     private static AABB claim;
     private static final Takeover TAKEOVER = new Takeover(Base.id("lab_blast"), x -> on);
 
+    private static final Blasts BLASTS = Blasts.ALL;
+
     static {
         TAKEOVER.register(NeoForge.EVENT_BUS);
+        NeoForge.EVENT_BUS.addListener((ExplosionEvent.Start e) -> {
+            if (cancels) e.setCanceled(true);
+        });
+        NeoForge.EVENT_BUS.addListener((ExplosionEvent.Detonate e) -> {
+            if (OwnExplosions.kg(e.getExplosion()) <= 0) return;
+            heard.add(new Heard(OwnExplosions.kg(e.getExplosion()), List.copyOf(e.getAffectedBlocks())));
+        });
         NeoForge.EVENT_BUS.addListener((ExplosionEvent.Detonate e) -> {
             if (claim == null) return;
             e.getAffectedBlocks().removeIf(b -> claim.contains(Vec3.atCenterOf(b)));
@@ -59,6 +79,7 @@ public final class BlastGameTests {
         Consequences.register(Base.id("lab_blast"), new Consequences() {
             @Override
             public void heat(ServerLevel level, Heat heat, Cause cause) {
+                if (heat instanceof Heat.Fall f) falls.add(f);
                 if (heat instanceof Heat.Pulse p) pulses.add(new Lit(p, cause, level.getBlockState(BlockPos.containing(p.at()).below())));
             }
         });
@@ -92,6 +113,11 @@ public final class BlastGameTests {
         t.setFuse(fuse);
         level.addFreshEntity(t);
         return t;
+    }
+
+    /** Once those who stand there live: until its chunks are ready nothing finds or moves them. */
+    private static void when(GameTestHelper test, BlockPos there, Runnable then) {
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(test.getLevel().isPositionEntityTicking(there), "the place is loading")).thenIdle(5).thenExecute(then);
     }
 
     private static int count(ServerLevel level, BlockPos a, BlockPos b, Block of) {
@@ -160,11 +186,11 @@ public final class BlastGameTests {
                 fill(level, o.offset(0, 0, 0), o.offset(9, 4, 9), Blocks.TNT);
             });
             test.runAfterDelay(begin, () -> {
-                TAKEOVER.runs = 0;
-                TAKEOVER.spent = TAKEOVER.longest = TAKEOVER.law = 0;
+                BLASTS.runs = 0;
+                BLASTS.spent = BLASTS.longest = BLASTS.law = 0;
                 tnt(level, o.getX() - .5, o.getY(), o.getZ() - .5, 2);
             });
-            test.runAfterDelay(begin + 9, () -> TAKEOVER.await(level));
+            test.runAfterDelay(begin + 9, () -> BLASTS.await(level));
             for (int i = 1; i < 460; i++) if (i != 10) test.runAfterDelay(begin + i, () -> {
                 long took = level.getServer().getTickTimesNanos()[(level.getServer().getTickCount() - 1) % 100];
                 t[1] = Math.max(t[1], took);
@@ -174,12 +200,12 @@ public final class BlastGameTests {
             test.runAfterDelay(begin + 470, () -> dug[at - 2] = 41 * 41 * 6 - count(level, o.offset(-20, -6, -20), o.offset(20, -1, 20), Blocks.DIRT));
             test.runAfterDelay(begin + 470, () -> told.add(String.format(java.util.Locale.ROOT, "%s: worst tick %.0f ms, ticks over 50 ms %d, all ticks %.0f ms; dirt left %d, tnt left %d; blasts %d, longest %.1f ms, together %.0f ms (law %.0f), waiting %d",
                         ours ? "ours" : "game", t[1] / 1e6, t[3], t[2] / 1e6, count(level, o.offset(-20, -6, -20), o.offset(20, -1, 20), Blocks.DIRT), count(level, o, o.offset(9, 4, 9), Blocks.TNT),
-                        TAKEOVER.runs, TAKEOVER.longest / 1e6, TAKEOVER.spent / 1e6, TAKEOVER.law / 1e6, TAKEOVER.waiting(level))));
+                        BLASTS.runs, BLASTS.longest / 1e6, BLASTS.spent / 1e6, BLASTS.law / 1e6, BLASTS.waiting(level))));
         }
         test.runAfterDelay(1100, () -> {
             level.getGameRules().getRule(GameRules.RULE_DOBLOCKDROPS).set(true, level.getServer());
             told.forEach(s -> System.out.println("LAB 500 tnt, " + s));
-            test.assertTrue(told.size() == 2 && TAKEOVER.waiting(level) == 0 && dug[1] > dug[0] / 5, "the heap dug " + dug[1] + ", the game's " + dug[0]);
+            test.assertTrue(told.size() == 2 && BLASTS.waiting(level) == 0 && dug[1] > dug[0] / 5, "the heap dug " + dug[1] + ", the game's " + dug[0]);
             test.succeed();
         });
     }
@@ -353,7 +379,7 @@ public final class BlastGameTests {
             tnt(level, at[1].getX() + .5, at[1].getY() - 2, at[1].getZ() - .5, 1);
             tnt(level, at[2].getX() + .5, at[2].getY(), at[2].getZ() - 2.6, 1);
         });
-        for (int t = 6; t < 60; t++) test.runAfterDelay(t, () -> TAKEOVER.await(level));
+        for (int t = 6; t < 60; t++) test.runAfterDelay(t, () -> BLASTS.await(level));
         test.runAfterDelay(60, () -> {
             claim = null;
             BlockPos o = at[0];
@@ -428,15 +454,171 @@ public final class BlastGameTests {
         on = true;
         BlockPos o = floor(test, 12, 20, Blocks.DIRT);
         LivingEntity sheep = still(level, EntityType.SHEEP, o.getX() + .5, o.getY(), o.getZ() + 5.5);
-        test.runAfterDelay(5, () -> {
-            TAKEOVER.law = TAKEOVER.longest = 0;
+        when(test, sheep.blockPosition(), () -> {
+            BLASTS.law = BLASTS.longest = 0;
             level.explode(null, o.getX() + .5, o.getY() + .1, o.getZ() + .5, 10, Level.ExplosionInteraction.TNT);
         });
         test.succeedWhen(() -> {
             int dug = 41 * 41 * 6 - count(level, o.offset(-20, -6, -20), o.offset(20, -1, 20), Blocks.DIRT);
             test.assertTrue(dug > 30 && !sheep.isAlive(), "dug " + dug + ", the sheep has " + sheep.getHealth());
-            test.assertTrue(TAKEOVER.law == 0, "its laws ran in the tick");
-            System.out.printf("LAB strong: dug %d, longest turn %.1f ms%n", dug, TAKEOVER.longest / 1e6);
+            test.assertTrue(BLASTS.law == 0, "its laws ran in the tick");
+            System.out.printf("LAB strong: dug %d, longest turn %.1f ms%n", dug, BLASTS.longest / 1e6);
+        });
+    }
+
+    private static Cause cause() {
+        return Cause.of(Base.id("lab_blast"), null, null, WorldRules.ALL);
+    }
+
+    /** Charges of one tick are counted over the same world: the second of two in one place does not dig the first one's hole deeper. */
+    @GameTest(template = "pad", batch = "salvo", timeoutTicks = 1200)
+    public static void chargesOfOneTickAreCountedTogether(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        on = false;
+        BlockPos o = floor(test, 13, 20, Blocks.DIRT);
+        List<Detonation.Answer> told = new ArrayList<>();
+        test.runAfterDelay(5, () -> {
+            heard.clear();
+            for (int k = 0; k < 2; k++) Detonation.of(Vec3.atBottomCenterOf(o), 60, cause()).go(level, told::add);
+        });
+        test.runAfterDelay(6, () -> BLASTS.await(level));
+        test.succeedWhen(() -> {
+            test.assertTrue(told.equals(List.of(Detonation.Answer.WENT_OFF, Detonation.Answer.WENT_OFF)), "answers: " + told);
+            test.assertTrue(heard.size() == 2 && heard.getFirst().kg == 60, "heard: " + heard);
+            test.assertTrue(!heard.getFirst().blocks.isEmpty() && heard.getLast().blocks.isEmpty(), "blocks: " + heard);
+        });
+    }
+
+    /** A charge that came through a wall leaves its hole; its fuel comes down; things are thrown; a cancelled one does nothing. */
+    @GameTest(template = "pad", batch = "charge", timeoutTicks = 1200)
+    public static void chargeThatFliesIn(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        on = false;
+        BlockPos o = floor(test, 15, 20, Blocks.STONE), quiet = floor(test, 16, 8, Blocks.DIRT);
+        fill(level, o.offset(-8, 0, -8), o.offset(8, 5, -8), Blocks.STONE_BRICKS);
+        List<BlockPos> hole = List.of(o.offset(0, 2, -8));
+        ItemEntity thing = new ItemEntity(level, o.getX() + 4.5, o.getY() + .1, o.getZ() + .5, new ItemStack(Items.NETHER_STAR), 0, 0, 0);
+        level.addFreshEntity(thing);
+        List<Detonation.Answer> told = new ArrayList<>();
+        falls.clear();
+        when(test, thing.blockPosition(), () -> {
+            Detonation.of(Vec3.atCenterOf(o.offset(0, 2, 0)), 10, cause()).flying(new Vec3(0, 0, 1), hole).fuel(8).go(level, told::add);
+            cancels = true;
+            Detonation.of(Vec3.atBottomCenterOf(quiet), 20, cause()).go(level, told::add);
+            cancels = false;
+            Detonation.of(new Vec3(5e6, 100, 5e6), 20, cause()).go(level, told::add);
+            test.assertTrue(told.equals(List.of(Detonation.Answer.REFUSED, Detonation.Answer.NOT_READY)), "at once: " + told);
+        });
+        int[] waited = new int[1];
+        double was = thing.getX();
+        test.succeedWhen(() -> {
+            test.assertTrue(told.size() == 3 && told.getLast() == Detonation.Answer.WENT_OFF, "answers: " + told);
+            test.assertTrue(waited[0]++ > 30, "still flying");
+            test.assertTrue(level.getBlockState(hole.getFirst()).isAir(), "the hole is closed");
+            test.assertTrue(falls.size() == 1 && falls.getFirst().kg() == 8, "fuel: " + falls);
+            test.assertTrue(thing.isRemoved() || thing.getX() > was + .2, "the thing lies where it lay: " + thing.position().subtract(Vec3.atLowerCornerOf(o)) + " age " + thing.getAge() + " " + thing.getDeltaMovement());
+            test.assertTrue(count(level, quiet.offset(-8, -6, -8), quiet.offset(8, -1, 8), Blocks.DIRT) == 17 * 17 * 6, "a cancelled charge dug");
+        });
+    }
+
+    /** A charge under the ground throws out more than one on it. */
+    @GameTest(template = "pad", batch = "deep", timeoutTicks = 1200)
+    public static void deepChargeDigsWider(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        on = false;
+        BlockPos[] at = {floor(test, 17, 20, Blocks.DIRT), floor(test, 18, 20, Blocks.DIRT)};
+        int[] went = new int[1], waited = new int[1];
+        test.runAfterDelay(5, () -> {
+            for (int k = 0; k < 2; k++) Detonation.of(Vec3.atBottomCenterOf(at[k]), 200, cause()).on(Direction.DOWN, 2 * k).go(level, a -> went[0]++);
+        });
+        test.succeedWhen(() -> {
+            test.assertTrue(went[0] == 2 && waited[0]++ > 60, "still flying");
+            int[] dug = new int[2];
+            for (int k = 0; k < 2; k++) dug[k] = 41 * 41 * 6 - count(level, at[k].offset(-20, -6, -20), at[k].offset(20, -1, 20), Blocks.DIRT);
+            test.assertTrue(dug[0] > 0 && dug[1] > 3 * dug[0], "dug on the ground " + dug[0] + ", under it " + dug[1]);
+            System.out.println("LAB deep: 200 kg on the ground digs " + dug[0] + ", 2 m under it " + dug[1]);
+        });
+    }
+
+    /** A hundred charges of 50 kg over a town in one tick. */
+    @GameTest(template = "pad", batch = "hundred", timeoutTicks = 4000)
+    public static void hundredChargesInOneTick(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        on = false;
+        BlockPos o = floor(test, 19, 44, Blocks.STONE);
+        for (int x = -40; x <= 32; x += 12) for (int z = -40; z <= 32; z += 12) {
+            fill(level, o.offset(x, 0, z), o.offset(x + 8, 5, z + 8), Blocks.BRICKS);
+            fill(level, o.offset(x + 1, 0, z + 1), o.offset(x + 7, 4, z + 7), Blocks.AIR);
+        }
+        int[] went = new int[1];
+        long[] worst = new long[1];
+        for (int t = 6; t < 400; t++) test.runAfterDelay(t, () -> worst[0] = Math.max(worst[0], level.getServer().getTickTimesNanos()[(level.getServer().getTickCount() - 1) % 100]));
+        test.runAfterDelay(5, () -> {
+            BLASTS.longest = 0;
+            for (int k = 0; k < 100; k++) Detonation.of(Vec3.atBottomCenterOf(o.offset(k % 10 * 8 - 36, 0, k / 10 * 8 - 36)), 50, cause()).go(level, a -> went[0]++);
+        });
+        test.succeedWhen(() -> {
+            test.assertTrue(went[0] == 100 && BLASTS.waiting(level) == 0, "went off: " + went[0]);
+            System.out.printf("LAB hundred: longest turn %.1f ms, worst tick %.0f ms%n", BLASTS.longest / 1e6, worst[0] / 1e6);
+        });
+    }
+
+    /** On whichever face of a wall a charge lies, the wall stands between it and those behind it. */
+    @GameTest(template = "pad", batch = "faces", timeoutTicks = 1200)
+    public static void wallShadesFromEverySide(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        on = false;
+        List<LivingEntity> behind = new ArrayList<>(), before = new ArrayList<>();
+        List<Runnable> go = new ArrayList<>();
+        BlockPos last = BlockPos.ZERO;
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            BlockPos o = last = floor(test, 24 + d.get2DDataValue(), 12, Blocks.OBSIDIAN);
+            Vec3 way = Vec3.atLowerCornerOf(d.getNormal()), face = Vec3.atBottomCenterOf(o).add(0, 1.5, 0).subtract(way.scale(.5));
+            fill(level, o.relative(d.getClockWise(), -10), o.relative(d.getClockWise(), 10).above(8), Blocks.OBSIDIAN);
+            Vec3 b = Vec3.atBottomCenterOf(o.relative(d, 2)), f = Vec3.atBottomCenterOf(o.relative(d, -4));
+            behind.add(still(level, EntityType.SHEEP, b.x, b.y, b.z));
+            before.add(still(level, EntityType.SHEEP, f.x, f.y, f.z));
+            go.add(() -> Detonation.of(face, 15, cause()).on(d, 0).go(level));
+        }
+        when(test, last, () -> go.forEach(Runnable::run));
+        test.succeedWhen(() -> {
+            for (LivingEntity e : before) test.assertTrue(!e.isAlive(), "the sheep before the wall lives");
+            for (LivingEntity e : behind) test.assertTrue(e.getHealth() > .5 * e.getMaxHealth(), "the wall let it through: " + e.getHealth());
+        });
+    }
+
+    /** From deep under the ground nothing comes out: no harm above, no heat. */
+    @GameTest(template = "pad", batch = "buried", timeoutTicks = 1200)
+    public static void buriedChargeIsQuietAbove(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        on = false;
+        BlockPos o = floor(test, 28, 12, Blocks.STONE);
+        LivingEntity sheep = still(level, EntityType.SHEEP, o.getX() + 2.5, o.getY(), o.getZ() + .5);
+        int[] went = new int[1];
+        when(test, o, () -> {
+            pulses.clear();
+            Detonation.of(Vec3.atBottomCenterOf(o), 64, cause()).on(Direction.DOWN, 5).go(level, a -> went[0]++);
+        });
+        test.succeedWhen(() -> {
+            test.assertTrue(went[0] == 1, "still counted");
+            test.assertTrue(sheep.getHealth() == sheep.getMaxHealth() && pulses.isEmpty(), "it came out: " + sheep.getHealth() + ", " + pulses.size());
+        });
+    }
+
+    /** A server that stops ends its blasts, asked for a moment ago or half-way, before it saves. */
+    @GameTest(template = "pad", batch = "stop", timeoutTicks = 1200)
+    public static void blastsEndWhenTheServerStops(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        on = false;
+        BlockPos o = floor(test, 29, 16, Blocks.DIRT);
+        when(test, o, () -> {
+            boolean[] went = new boolean[1];
+            Detonation.of(Vec3.atBottomCenterOf(o), 200, cause()).on(Direction.DOWN, 1).go(level, a -> went[0] = true);
+            BLASTS.finish();
+            Destruction.finish(level, o, 64);
+            int dug = 33 * 33 * 6 - count(level, o.offset(-16, -6, -16), o.offset(16, -1, 16), Blocks.DIRT);
+            test.assertTrue(went[0] && dug > 10, "left undone, dug " + dug);
+            test.succeed();
         });
     }
 }

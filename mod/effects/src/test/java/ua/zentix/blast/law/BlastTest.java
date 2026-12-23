@@ -292,4 +292,15 @@ class BlastTest {
         }
         assertTrue(at[0] > 20_000 && at[1] == 0, at[0] + " " + at[1]);
     }
+
+    /** A buried charge vents nothing where it throws nothing out, and no kilograms go past what the laws look at. */
+    @Test
+    void deepAndHugeChargesStayWithinTheLaws() {
+        assertEquals(1, Charge.vents(64, 0));
+        assertEquals(.125, Charge.vents(64, 2), 1e-9);
+        assertEquals(0, Charge.vents(64, 4));
+        assertEquals(0, Charge.vents(64, 40));
+        assertEquals(Charge.MOST, Charge.ofPower(1e6));
+        assertEquals(Charge.MOST, Charge.ofPower(Double.POSITIVE_INFINITY));
+    }
 }

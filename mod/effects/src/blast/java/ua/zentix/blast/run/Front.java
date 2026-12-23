@@ -100,6 +100,13 @@ final class Front {
         return false;
     }
 
+    /** All that is left goes at once; no fire. */
+    void finish() {
+        if (next >= count) return;
+        for (; next < count; next++) event.remove(BlockPos.of(place[next]), new Vec3(vx[next], vy[next], vz[next]), crushed[next]);
+        event.close();
+    }
+
     /** As the game does it: a third of the free places on firm ground within its reach, but those claims protect. */
     private void light() {
         int r = (int) Math.ceil(Math.min(x.radius(), FURTHEST));
