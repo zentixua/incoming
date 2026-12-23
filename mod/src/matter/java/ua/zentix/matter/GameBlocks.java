@@ -37,16 +37,36 @@ final class GameBlocks implements MatterBlocks {
     private final BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
     private LevelChunk chunk;
     private int chunkX = Integer.MIN_VALUE, chunkZ;
-    /** Surfaces of absent chunk columns, 4 × 4 each, as known at {@link #farAt}: a wave asks for thousands at once. */
+    /** Surfaces of absent chunk columns ({@link ClientGas#ground}), as known at {@link #farAt}: a wave and the coarse bricks ask for thousands at once. */
     private final Long2ObjectOpenHashMap<int[]> far = new Long2ObjectOpenHashMap<>();
     private long farAt = -1;
+    /** Surfaces of loaded chunks for this frame: bricks of all levels and the waves ask for the same columns, ten times each. */
+    private final Long2ObjectOpenHashMap<int[]> near = new Long2ObjectOpenHashMap<>();
+    private int[] tops;
+    private LevelChunk topsOf;
+
+    /** Surfaces under the bricks not read yet, by level and place, for this frame: a cloud opens many bricks one above another. */
+    private final List<Long2ObjectOpenHashMap<Columns>> columns = java.util.stream.Stream.generate(Long2ObjectOpenHashMap<Columns>::new).limit(MatterGrid.LEVELS).toList();
 
     GameBlocks(boolean exact) { this.exact = exact; }
+
+    /** The ground of a small brick at {@code eye}, as a frame would read it and forgotten again: {@link MatterWarm}. Asks nothing of the worker. */
+    void warm(ClientLevel level, BlockPos eye) {
+        this.level = level; originX = eye.getX(); originZ = eye.getZ(); near.clear(); topsOf = null; chunkX = Integer.MIN_VALUE;
+        new Columns(1, 0, 0, (x, z) -> top(x + originX, z + originZ)); for (int i = 0; i < 64; i++) kind(i & 7, i >> 3);
+        for (int i = 0; i < 64; i++) top(originX + 4096 + 16 * (i & 7), originZ + 2 * i);       // where no chunk is held
+        far.clear();
+    }
+
+    /** Holds nothing of the world any more. */
+    void leave() { level = null; chunk = null; topsOf = null; tops = null; near.clear(); chunkX = Integer.MIN_VALUE; }
 
     /** A frame begins; the origin moves by whole bricks of every level, and only while the engine holds none. */
     void frame(ClientLevel level, int originX, int originZ, Vec3 eye) {
         this.level = level; this.originX = originX; this.originZ = originZ; this.eye = eye; bricks = ClientGas.open(level); chunkX = Integer.MIN_VALUE;
         if (farAt != ClientGas.land().changes()) { far.clear(); farAt = ClientGas.land().changes(); }
+        for (var c : columns) c.clear();
+        near.clear(); topsOf = null;
         bricks.take(read::add);
         while (exact && bricks.pending() > 0) await();
     }
@@ -66,10 +86,14 @@ final class GameBlocks implements MatterBlocks {
 
     private int top(int x, int z) {
         LevelChunk c = chunk(x >> 4, z >> 4);
-        if (c != null) return ClientGas.land().top(c, x, z) + 1;
+        if (c != null) {
+            if (topsOf != c) { tops = near.computeIfAbsent(ChunkPos.asLong(x >> 4, z >> 4), k -> { int[] n = new int[256]; java.util.Arrays.fill(n, ClientGas.UNREAD); return n; }); topsOf = c; }
+            int i = (z & 15) << 4 | x & 15, y = tops[i];
+            return y != ClientGas.UNREAD ? y : (tops[i] = ClientGas.land().top(c, x, z) + 1);
+        }
         long at = ChunkPos.asLong(x >> 4, z >> 4); int[] g = far.get(at);
-        if (g == null) far.put(at, g = ClientGas.ground(level, x >> 4, z >> 4));
-        return g[(z & 15) >> 2 << 2 | (x & 15) >> 2];
+        if (g == null) far.put(at, g = ClientGas.unread());
+        return ClientGas.ground(level, x, z, g);
     }
 
     /** An event stood under a roof: what is not read yet is asked block by block. One stood deep: ground under the surface may hold air. */
@@ -154,7 +178,8 @@ final class GameBlocks implements MatterBlocks {
         while (exact && b.cells() == null) await();
         if (b.cells() != null) { out.put(0, b.cells()); return true; }
         chunkX = Integer.MIN_VALUE;
-        estimate(l, bx, by, bz, (x, z) -> top(x + originX, z + originZ), roofed ? this::open : null, out);
+        Columns c = columns.get(l).computeIfAbsent(ChunkPos.asLong(bx, bz), k -> new Columns(l, bx, bz, (x, z) -> top(x + originX, z + originZ)));
+        estimate(l, bx, by, bz, c, roofed ? this::open : null, out);
         return false;
     }
 
@@ -176,39 +201,66 @@ final class GameBlocks implements MatterBlocks {
 
     interface Open { boolean at(int x, int y, int z); }
 
+    /** First surfaces under a brick's cells and one beside them, sampled up to 4 × 4 a cell, with the least and most over each cell and over all. */
+    static final class Columns {
+        final int k, n, highest; final int[] h, least = new int[18 * 18], most = new int[18 * 18];
+
+        Columns(int l, int bx, int bz, java.util.function.IntBinaryOperator top) {
+            float s = MatterGrid.ACROSS[l]; k = (int) Math.clamp(s, 1, 4); n = 19 * k; h = new int[n * n];
+            for (int z = 0; z < n; z++) for (int x = 0; x < n; x++) h[z * n + x] = top.applyAsInt((int) Math.floor((bx * 16 - 2 + (x + .5f) / k) * s), (int) Math.floor((bz * 16 - 2 + (z + .5f) / k) * s));
+            int high = Integer.MIN_VALUE;
+            for (int z = 0; z < 18; z++) for (int x = 0; x < 18; x++) {
+                int a = Integer.MAX_VALUE, b = Integer.MIN_VALUE;
+                for (int j = -1; j < k; j++) for (int i = -1; i < k; i++) { int v = h[((z + 1) * k + j) * n + (x + 1) * k + i]; a = Math.min(a, v); b = Math.max(b, v); }
+                least[z * 18 + x] = a; most[z * 18 + x] = b; high = Math.max(high, b);
+            }
+            highest = high;
+        }
+    }
+
+    static void estimate(int l, int bx, int by, int bz, java.util.function.IntBinaryOperator top, @Nullable Open open, ByteBuffer out) { estimate(l, bx, by, bz, new Columns(l, bx, bz, top), open, out); }
+
     /**
-     * Columns solid up to their first surface {@code top}, sampled up to 4 × 4 a cell; with {@code open}, cells under it are open where the
+     * Columns solid up to their first surface; with {@code open}, cells under it are open where the
      * block in their middle is: a burst in a house gives its matter at once, before the blocks are read.
      */
-    static void estimate(int l, int bx, int by, int bz, java.util.function.IntBinaryOperator top, @Nullable Open open, ByteBuffer out) {
-        float s = MatterGrid.ACROSS[l], t = MatterGrid.UP[l]; int k = (int) Math.clamp(s, 1, 4), n = 19 * k; int[] h = new int[n * n];
-        for (int z = 0; z < n; z++) for (int x = 0; x < n; x++) h[z * n + x] = top.applyAsInt((int) Math.floor((bx * 16 - 2 + (x + .5f) / k) * s), (int) Math.floor((bz * 16 - 2 + (z + .5f) / k) * s));
+    static void estimate(int l, int bx, int by, int bz, Columns under, @Nullable Open open, ByteBuffer out) {
+        float s = MatterGrid.ACROSS[l], t = MatterGrid.UP[l]; int k = under.k, n = under.n; int[] h = under.h;
+        // most bricks of a cloud are all air
+        if (under.highest <= (by * 16 - 1) * t - Math.min(t, 1) * .5f) { for (int i = 0; i < 18 * 18 * 18; i++) out.putInt(4 * i, -1); return; }
         boolean[] in = new boolean[open == null ? 0 : 19 * 19 * 19];
         for (int i = 0; i < in.length; i++) in[i] = open.at((int) Math.floor((bx * 16 - 1.5f + i % 19) * s), (int) Math.floor((by * 16 - 1.5f + i / 19 % 19) * t), (int) Math.floor((bz * 16 - 1.5f + i / 361) * s));
+        // outside a house most cells are wholly ground or wholly air
+        int shut = 0;
+        if (in.length == 0) shut = out.order() == java.nio.ByteOrder.BIG_ENDIAN ? MatterBlocks.air(0) & 255 : (MatterBlocks.air(0) & 255) << 24;
         for (int z = 0; z < 18; z++) for (int x = 0; x < 18; x++) {
             // the surface under a cell and beside it: over all of it the cell is open, under all of it shut
-            int least = Integer.MAX_VALUE, most = Integer.MIN_VALUE;
-            for (int j = -1; j < k; j++) for (int i = -1; i < k; i++) { int v = h[((z + 1) * k + j) * n + (x + 1) * k + i]; least = Math.min(least, v); most = Math.max(most, v); }
+            int least = under.least[z * 18 + x], most = under.most[z * 18 + x];
             for (int y = 0; y < 18; y++) {
-                float low = (by * 16 + y - 1) * t, ox = 0, oy = 0, oz = 0, w = 0;
-                if (most <= low - Math.min(t, 1) * .5f) { out.putInt(((z * 18 + y) * 18 + x) * 4, -1); continue; }
-                if (least < low + t) {
+                float low = (by * 16 + y - 1) * t, ox = 0, oy = 0, oz = 0, w = 0; int to = ((z * 18 + y) * 18 + x) * 4;
+                if (most <= low - Math.min(t, 1) * .5f) { out.putInt(to, -1); continue; }
+                if (least >= low + t && in.length == 0) { out.putInt(to, shut); continue; }
+                if (least < low + t && least == most) { w = ox = oz = share(low + t - least, t); }        // and not under the line above, so no face below it is open
+                else if (least < low + t) {
                     for (int j = 0; j < k; j++) for (int i = 0; i < k; i++) {
-                        int q = ((z + 1) * k + j) * n + (x + 1) * k + i; float f = Math.clamp((low + t - h[q]) / t, 0, 1);
+                        int q = ((z + 1) * k + j) * n + (x + 1) * k + i; float f = share(low + t - h[q], t);
                         w += f; if (h[q] <= low - Math.min(t, 1) * .5f) oy++;
-                        if (i == 0) ox += Math.min(f, Math.clamp((low + t - h[q - 1]) / t, 0, 1));
-                        if (j == 0) oz += Math.min(f, Math.clamp((low + t - h[q - n]) / t, 0, 1));
+                        if (i == 0) ox += Math.min(f, share(low + t - h[q - 1], t));
+                        if (j == 0) oz += Math.min(f, share(low + t - h[q - n], t));
                     }
                     ox /= k; oy /= k * k; oz /= k; w /= k * k;
                 }
                 int c = ((z + 1) * 19 + y + 1) * 19 + x + 1;
                 if (in.length > 0 && in[c]) { w = 1; if (in[c - 1]) ox = 1; if (in[c - 19]) oy = 1; if (in[c - 361]) oz = 1; }
-                put(out, ((z * 18 + y) * 18 + x) * 4, ox, oy, oz, w);
+                put(out, to, ox, oy, oz, w);
             }
         }
     }
 
+    /** The part of a cell {@code t} m high that {@code air} m reach from its top. */
+    private static float share(float air, float t) { return air <= 0 ? 0 : air >= t ? 1 : air / t; }
+
     private static void put(ByteBuffer o, int i, float x, float y, float z, float w) {
-        o.put(i, (byte) Math.round(x * 255)); o.put(i + 1, (byte) Math.round(y * 255)); o.put(i + 2, (byte) Math.round(z * 255)); o.put(i + 3, MatterBlocks.air(w));
+        o.put(i, (byte) (int) (x * 255 + .5f)); o.put(i + 1, (byte) (int) (y * 255 + .5f)); o.put(i + 2, (byte) (int) (z * 255 + .5f)); o.put(i + 3, MatterBlocks.air(w));
     }
 }

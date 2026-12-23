@@ -162,17 +162,19 @@ public final class MatterEngine {
     public float time() { return time; }
 
     /** The eye chooses the finest level kept at a distance; it never changes the flow otherwise. */
-    public void eye(float x, float y, float z) { eyeX = x; eyeY = y; eyeZ = z; }
+    public void eye(float x, float y, float z) { eyeX = x; eyeY = y; eyeZ = z; waves.frame(); }
 
     /** How much coarser than {@link Law#angle} everything is kept, so that the bricks suffice; finer while a few clouds leave most of them unused. */
     float tight = 1;
 
     private void budget() {
         int used = grid.slots - grid.freeSlots(), few = law.few > 0 ? law.few : grid.slots / 5;
-        tight = tight(tight, (float) grid.freeSlots() / grid.slots, (float) leaving / grid.slots, used, few);
+        tight = tight(tight, (float) (grid.freeSlots() + ready) / grid.slots, (float) leaving / grid.slots, used, few);
     }
 
-    /** Bricks still there whose cells are finer than is asked of them now and which no source feeds: they go some steps later. */
+    /** Bricks that give way as soon as new matter asks for their slot ({@link MatterGrid#spare}): as good as free. */
+    private int ready;
+    /** Other bricks still there whose cells are finer than is asked of them now and which no source feeds: they go some steps later. */
     private int leaving;
 
     /**
@@ -644,7 +646,7 @@ public final class MatterEngine {
         List<Brick> now = new ArrayList<>();
         for (Brick b : grid.at) if (b != null && b.born == born[b.slot]) now.add(b);
         now.sort(java.util.Comparator.comparingInt(b -> -b.level));
-        List<Brick> gone = new ArrayList<>(); Set<Brick> going = new HashSet<>();
+        List<Brick> gone = new ArrayList<>(), empty = new ArrayList<>(), finer = new ArrayList<>(), even = new ArrayList<>(); Set<Brick> going = new HashSet<>();
         for (Brick b : now) {
             int i = b.slot * STAT;
             float tau = (d.get(i) & 0xffffffffL) / 1e5f, heat = (d.get(i + 1) & 0xffffffffL) / 1e4f, fine = (d.get(i + 3) & 0xffffffffL) / 1e5f;
@@ -654,6 +656,7 @@ public final class MatterEngine {
                 worstDivergence = Math.max(worstDivergence, (d.get(i + 8) & 0xffffffffL) / 1e4); topSpeed = Math.max(topSpeed, (d.get(i + 9) & 0xffffffffL) / 100.);
                 if (tau > .02) top = Math.max(top, (b.y + 1) * MatterGrid.UP[b.level] * 16);
             }
+            b.shades = tau > (b.shades ? 5e-4f : 1e-3f);        // 1 % of the sun through the whole brick
             boolean busy = tau > law.faint || heat > law.tepid;
             b.idle = busy ? Math.min(b.idle + 1, 0) : b.idle + 1;
             int want = levelFor(b);
@@ -663,18 +666,29 @@ public final class MatterEngine {
             // a source holds its bricks for a second after it fed them (smooth < 0); when bricks run short those finer than asked for go at once
             if (want > b.level && b.smooth < 0 && grid.freeSlots() < grid.slots / 4) b.smooth = 0;
             b.smooth = plain || want > b.level ? b.smooth + 1 : Math.min(b.smooth, 0);
-            if (busy && want <= b.level && b.smooth < 8)
-                for (int k = 0; k < 6; k++) if ((sides >> k & 1) != 0) {
+            b.sides = busy && want <= b.level && b.smooth < 8 ? sides & 63 : 0;
+            if (b.idle > 0) empty.add(b); else if (!fed && b.smooth > 0 && b.level < MatterGrid.LEVELS - 1) (want > b.level ? finer : even).add(b);
+            if (want > b.level && !fed) going.add(b);
+        }
+        empty.addAll(finer); empty.addAll(even);
+        // what matter is about to enter gives way last: it is made again soon. Kept for good it cost 13 % of a near burst's finest bricks after 1 s
+        for (Brick b : now) b.claimed = false;
+        for (Brick b : now) for (int k = 0; k < 6; k++) if ((b.sides >> k & 1) != 0) { Brick q = b.near[MatterGrid.FACES[k]]; if (q != null) q.claimed = true; }
+        empty.sort(java.util.Comparator.comparing(b -> b.claimed)); grid.spare(empty);
+        for (Brick b : now) {
+            if (grid.at[b.slot] != b) continue;       // gave way to one before it
+            if (b.sides != 0)
+                for (int k = 0; k < 6; k++) if ((b.sides >> k & 1) != 0) {
                     int e = (k & 1) * 2 - 1, n = k >> 1;
                     int x = b.x + (n == 0 ? e : 0), y = b.y + (n == 1 ? e : 0), z = b.z + (n == 2 ? e : 0);
                     { Brick q = grid.make(b.level, x, y, z); if (q != null && q.idle > 0) q.idle = 0; }
                 }
             if (b.full || b.idle > 5 || b.smooth > (grid.freeSlots() < grid.slots / 5 ? 4 : 20) && b.level < MatterGrid.LEVELS - 1) gone.add(b);
-            if (want > b.level && !fed) going.add(b);
         }
         height /= Math.max(totals[0] + totals[1], 1e-9);
         Collections.reverse(gone);  // finest first
-        for (Brick b : gone) if (grid.loose(b)) { grid.drop(b); going.remove(b); }
-        leaving = going.size();
+        for (Brick b : gone) if (grid.at[b.slot] == b && grid.loose(b)) grid.drop(b);
+        going.removeIf(b -> grid.at[b.slot] != b);
+        ready = grid.ready(); leaving = 0; for (Brick b : going) if (b.idle <= 0 && b.smooth <= 0 || !grid.loose(b)) leaving++;
     }
 }
