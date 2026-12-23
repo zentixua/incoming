@@ -98,5 +98,22 @@
         "preload": true
       }
     ]
+  },
+  "rumble": {
+    "subtitle": "subtitles.zentix_effects.explosion",
+    "sounds": [
+      {
+        "name": "zentix_effects:rumble_1"
+      },
+      {
+        "name": "zentix_effects:rumble_2"
+      },
+      {
+        "name": "zentix_effects:rumble_3"
+      },
+      {
+        "name": "zentix_effects:rumble_4"
+      }
+    ]
   }
 }

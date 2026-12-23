@@ -1,4 +1,4 @@
-package ua.zentix.incoming.client.sound;
+package ua.zentix.scene.sound;
 
 import org.jetbrains.annotations.Nullable;
 
@@ -10,7 +10,7 @@ import java.util.List;
  * blast's share is its real-life power share (without Minecraft, covered by a unit test).
  * <p>
  * Each blast's volume follows pressure at the ear: half the pressure decibels, below and above 1 psi up to the
- * eardrum-rupture onset ({@link BlastMix#loudness}); the ceiling ({@link Loudness#CEILING_LUFS}) applies to the sum,
+ * eardrum-rupture onset; the ceiling ({@link Loudness#CEILING_LUFS}) applies to the sum,
  * so one blast from 1 psi plays at the ceiling and inside a barrage a nearer one takes a larger share. This maps to
  * speakers, not a law: outside has ~110 dB from quiet night to near blast, home speakers ~60. Speaker sounds sum by
  * power, so the sum is mapped and divided within it (mapped one by one, a Grad salvo of 40 bursts at 30 blocks plays
@@ -31,7 +31,7 @@ import java.util.List;
  * comes down in the tick the blast starts, before it sounds); a nearer blast inside a barrage stands out by its
  * pressure share, and the rest stay under it by at most the weight range above 1 psi (7 dB at 5 psi);</li>
  * <li>when H falls (a blast fell under the floor or its recording ended), L rises at {@link #RELEASE}, the engines' duck release
- * ({@link Ducking#RELEASE}), so the remaining blasts come back to their level without a jump.</li>
+ * ({@link #RELEASE}), so the remaining blasts come back to their level without a jump.</li>
  * </ul>
  * The audible sum sets the window top; ratios inside are preserved. Presentation, not a reconstruction of life: p_b
  * is power after half-decibel mapping over the largest 400 ms window ({@link Envelope#of}); its square is only
@@ -44,23 +44,23 @@ import java.util.List;
  * {@link BlastVoices}) stays in the mix with the same power, played by rumble ({@link Rumble}); rumble itself is
  * not mixed again, or the sum would depend on channel count.
  */
-final class Mix {
+public final class Mix {
     /** Ceiling momentary-loudness mean square ({@link Loudness#CEILING_LUFS}). */
-    static final double CEILING = Envelope.meanSquare(Loudness.CEILING_LUFS);
-    /** Window release, dB per tick: as the engines' duck ({@link Ducking#RELEASE}), one mix behaviour for both. */
-    static final double RELEASE = Ducking.RELEASE;
+    public static final double CEILING = Envelope.meanSquare(Loudness.CEILING_LUFS);
+    /** Window release, dB per tick; engines that duck under a blast come back by the same. */
+    public static final double RELEASE = 0.3;
     /** Ticks in the momentary window ({@link Envelope#WINDOW}). */
     private static final int WINDOW_TICKS = (int) Math.round(Envelope.WINDOW / Envelope.STEP);
     /**
      * A blast holds its peak in the window top until its own power falls under this, relative to the ceiling: the
-     * quiet-night background of the strike law ({@link Loudness#BACKGROUND_LUFS}, 25.5 dB under the ceiling). Lifting
+     * quiet-night background of the usual law ({@link Loudness#BACKGROUND_LUFS}, 25.5 dB under the ceiling). Lifting
      * the window then cannot be heard on its own tail (it stays under the background even unducked), while a tail
      * that has gone quiet stops holding later blasts down.
      */
-    static final double FLOOR = Envelope.meanSquare(Loudness.BACKGROUND_LUFS) / CEILING;
+    public static final double FLOOR = Envelope.meanSquare(Loudness.BACKGROUND_LUFS) / CEILING;
 
     /** What plays a layer. */
-    enum Kind {
+    public enum Kind {
         /** Perspective of the shared blast recording — engine voice; amplitude sum with other perspectives. */
         VIEW,
         /** Separate recording on an engine voice (chest hit, bomb sounds): power sum. */
@@ -74,32 +74,32 @@ final class Mix {
      * the playing recording ({@link Envelope#energy}: used by rumble), pitch, volume, what plays it and ticks after
      * blast start before it begins (echoes after direct impact).
      */
-    record Layer(float[] envelope, float[] energy, double pitch, double volume, Kind kind, double delay) {
-        Layer(float[] envelope, double pitch, double volume) {
+    public record Layer(float[] envelope, float[] energy, double pitch, double volume, Kind kind, double delay) {
+        public Layer(float[] envelope, double pitch, double volume) {
             this(envelope, envelope, pitch, volume, Kind.VIEW, 0);
         }
 
         /** {@code apart} is a separate recording, not a shared perspective: incoherent with perspectives, summed by power. */
-        Layer(float[] envelope, double pitch, double volume, boolean apart) {
+        public Layer(float[] envelope, double pitch, double volume, boolean apart) {
             this(envelope, envelope, pitch, volume, apart ? Kind.APART : Kind.VIEW, 0);
         }
 
-        /** Own track on our own source ({@link OwnSources}), {@code delay} ticks after blast start. */
-        static Layer own(float[] envelope, float[] energy, double volume, double delay) {
+        /** Own track on a source of its own, {@code delay} ticks after blast start. */
+        public static Layer own(float[] envelope, float[] energy, double volume, double delay) {
             return new Layer(envelope, energy, 1, volume, Kind.OWN, delay);
         }
 
-        boolean apart() {
+        public boolean apart() {
             return kind != Kind.VIEW;
         }
 
         /** Layer power {@code age} ticks after blast start, relative to ceiling (envelope is an upper bound). */
-        double power(double age) {
+        public double power(double age) {
             return volume * volume * at(envelope, age) / CEILING;
         }
 
         /** Playing recording energy after {@code age} ticks, relative to ceiling. */
-        double energy(double age) {
+        public double energy(double age) {
             return volume * volume * at(energy, age) / CEILING;
         }
 
@@ -108,7 +108,7 @@ final class Mix {
          * the chosen variant, not the loudest one (an energy tick closes the window that started
          * {@link Envelope#WINDOW} earlier).
          */
-        double played(double age) {
+        public double played(double age) {
             double m = 0, step = 1 / Math.max(pitch, 1e-6);
             for (int j = 0; j < WINDOW_TICKS; j++) m = Math.max(m, at(energy, age + j * step));
             return volume * volume * m / CEILING;
@@ -127,16 +127,16 @@ final class Mix {
         }
 
         /** Ticks from blast start to layer end: both ceiling envelope and energy (its tail window follows recording). */
-        double ticks() {
+        public double ticks() {
             return delay + Math.max(envelope.length, energy.length) / Math.max(pitch, 1e-6) + 1;
         }
     }
 
     /** Blast: start tick and layers; factor comes from mix ({@link #factor}). */
-    final class Blast {
-        double start;
-        final List<Layer> layers = new ArrayList<>(5);
-        double end;
+    public final class Blast {
+        public double start;
+        public final List<Layer> layers = new ArrayList<>(5);
+        public double end;
         /** Power before allocation and volume factor at {@link Mix#now} tick. */
         private double p, k = 1;
         /**
@@ -152,7 +152,7 @@ final class Mix {
         /** In the mix (not ended). */
         private boolean live = true;
 
-        Blast(double start) {
+        public Blast(double start) {
             this.start = start;
             this.end = start;
             this.base = (long) Math.floor(start);
@@ -160,7 +160,7 @@ final class Mix {
         }
 
         /** Add layer to mix; blast whose previous layers ended (echo ready after direct impact) rejoins it. */
-        void add(Layer l) {
+        public void add(Layer l) {
             layers.add(l);
             end = Math.max(end, start + l.ticks());
             if (!live || silent) from = (long) Math.ceil(now);
@@ -172,10 +172,10 @@ final class Mix {
         }
 
         /**
-         * Sound actually started {@code ticks} after the tick it was requested ({@link OwnSources.Anchor}): all blast
+         * Sound actually started {@code ticks} after the tick it was requested: all blast
          * layers start from the actual start, like their voices.
          */
-        void late(double ticks) {
+        public void late(double ticks) {
             if (!(ticks > 0)) return;
             start += ticks;
             end += ticks;
@@ -184,11 +184,11 @@ final class Mix {
 
         /**
          * Blast power at {@code tick}, relative to ceiling: perspectives sum by amplitude (one recording, amplitude
-         * mixed, {@link BlastMix}; power sum would underestimate by up to 3 dB), separate recordings
+         * mixed; power sum would underestimate by up to 3 dB), separate recordings
          * ({@link Layer#apart}: chest hit, impact at ear, echoes) by power (amplitude sum would double a blast
          * from 1 psi, making it play 3 dB below ceiling).
          */
-        double power(double tick) {
+        public double power(double tick) {
             return power(tick, false);
         }
 
@@ -208,7 +208,7 @@ final class Mix {
          * own sources), relative to ceiling, before factor: summed like {@link #power} but from playing recordings'
          * energy, used by rumble when voices are absent.
          */
-        double voiced(double tick) {
+        public double voiced(double tick) {
             return voiced(tick, null);
         }
 
@@ -216,7 +216,7 @@ final class Mix {
          * Like {@link #voiced(double)}, but only {@code voices}: i-th is i-th blast layer played by an engine voice
          * (not {@link Kind#OWN}), in layer order; null — all.
          */
-        double voiced(double tick, boolean @Nullable [] voices) {
+        public double voiced(double tick, boolean @Nullable [] voices) {
             double a = 0, apart = 0;
             int i = 0;
             for (Layer l : layers) {
@@ -232,7 +232,7 @@ final class Mix {
         }
 
         /** Mix tick for which factors were computed. */
-        double now() {
+        public double now() {
             return now;
         }
 
@@ -269,18 +269,18 @@ final class Mix {
         }
 
         /** Current volume factor for this blast's sounds (0..1): k_b = (L·p_b / (Σ p²)^½)^½. */
-        double factor() {
+        public double factor() {
             update();
             return k;
         }
 
         /** Blast share in currently audible sound, relative to ceiling: Q_b = k_b²·p_b. */
-        double heard() {
+        public double heard() {
             update();
             return k * k * p;
         }
 
-        boolean ended(double tick) {
+        public boolean ended(double tick) {
             return end < tick;
         }
     }
@@ -294,7 +294,7 @@ final class Mix {
     private boolean held;
 
     /** Blast starting at {@code tick}: add layers with {@link Blast#add}. */
-    Blast blast(double tick) {
+    public Blast blast(double tick) {
         at(tick);
         Blast b = new Blast(tick);
         blasts.add(b);
@@ -304,7 +304,7 @@ final class Mix {
     }
 
     /** Mix tick: remove ended blasts, compute factors for this tick. */
-    void at(double tick) {
+    public void at(double tick) {
         double dt = tick - now;
         if (tick != now) {
             now = tick;
@@ -372,33 +372,33 @@ final class Mix {
     }
 
     /** Window gain L at the current tick. */
-    double gain() {
+    public double gain() {
         update();
         return window;
     }
 
     /** Game mix power at {@code tick}, relative to ceiling: Σ Q_b = L·(Σ p²)^½ ≤ 1 (checked in tests). */
-    double heard(double tick) {
+    public double heard(double tick) {
         at(tick);
         return heard();
     }
 
     /** Current game mix power, relative to ceiling. */
-    double heard() {
+    public double heard() {
         update();
         double sum = 0;
         for (Blast b : blasts) sum += b.k * b.k * b.p;
         return sum;
     }
 
-    void reset() {
+    public void reset() {
         blasts.forEach(b -> b.live = false);
         blasts.clear();
         held = true;
         dirty = true;
     }
 
-    int size() {
+    public int size() {
         return blasts.size();
     }
 }

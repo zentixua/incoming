@@ -1,8 +1,9 @@
 package ua.zentix.incoming.client.sound;
 
+import ua.zentix.scene.sound.Loudness;
 import ua.zentix.incoming.sound.Noise;
-import ua.zentix.incoming.sound.Propagation;
-import ua.zentix.incoming.sound.Spectrum;
+import ua.zentix.base.api.sound.Propagation;
+import ua.zentix.base.api.sound.Spectrum;
 
 import java.util.ArrayList;
 import java.util.Iterator;
