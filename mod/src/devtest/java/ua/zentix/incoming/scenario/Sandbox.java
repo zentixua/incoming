@@ -213,7 +213,7 @@ final class Sandbox {
     private String rejoin;
     private double rejoinAt;
     private int rejoinDone = -1;
-    /** {@code later}: a box of blocks the server sets at an effect second; done — the effect it already ran for. */
+    /** {@code later}: a box of blocks the server sets, or its command, at an effect second; done — the effect it already ran for. */
     private static final class Later {
         SandboxCommand c;
         int done;
@@ -453,6 +453,8 @@ final class Sandbox {
             ArrivalScene.tick();
             raidNext(mc);
             advance(mc);
+            // exact matter: the matter does not depend on the window, so between a take's frames nobody looks at a small one is drawn
+            if (EXACT && capture != null && effectTick >= 0 && capture.next < capture.times.length) quiet(capture.times[capture.next] * 20 - (tick - effectTick) > 12);
             if (!busy()) nextFromInbox();
         } catch (RuntimeException ex) {
             Incoming.LOG.error("SANDBOX failed", ex);
@@ -1555,8 +1557,14 @@ final class Sandbox {
                 return;
             }
             if (c.near()) {
-                buildHouses(server, BlockPos.containing(site));
-                furnish(server, BlockPos.containing(site));
+                if (c.nearTown()) {
+                    BlockPos o = BlockPos.containing(site);
+                    run(server, "fill %d %d %d %d %d %d minecraft:gray_concrete".formatted(o.getX() - 48, GROUND, o.getZ() - 48, o.getX() + 48, GROUND, o.getZ() + 48));
+                    buildTown(server, o);
+                } else {
+                    buildHouses(server, BlockPos.containing(site));
+                    furnish(server, BlockPos.containing(site));
+                }
                 if (c.dry()) savanna(server, BlockPos.containing(site), 160);
                 sameDetonationNumber(server);
                 sameGameTime(server, at);
@@ -2261,6 +2269,10 @@ final class Sandbox {
     }
 
     private void later(SandboxCommand c) {
+        if (c.args().get(1).equals("server")) {
+            server(String.join(" ", c.args().subList(2, c.args().size())));
+            return;
+        }
         BlockPos s = BlockPos.containing(site.x, GROUND + 1, site.z);
         BlockPos a = s.offset((int) c.number(1), (int) c.number(2), (int) c.number(3)), b = s.offset((int) c.number(4), (int) c.number(5), (int) c.number(6));
         onServer(false, server -> {
@@ -2281,7 +2293,7 @@ final class Sandbox {
     /**
      * {@code rejoin seek|join <s>}: once per effect, at its second {@code s}, the client loses its live smoke state the way a
      * Flashback seek ({@code IncomingClient.rewound}) or a late join ({@code IncomingClient.resetSession}, then the server's
-     * cloud list sent as at login: {@code StrikeClouds.fresh(player)}) loses it. Both are private game entries, reached by
+     * cloud list sent as at login: {@code StrikeClouds.fresh(player)}, and what comes with the chunks round the point) loses it. Both are private game entries, reached by
      * reflection: devtest only.
      */
     private void rejoinDue() {
@@ -2299,7 +2311,14 @@ final class Sandbox {
                     try {
                         var sync = ua.zentix.incoming.strike.StrikeClouds.class.getDeclaredMethod("fresh", net.minecraft.server.level.ServerPlayer.class);
                         sync.setAccessible(true);
-                        sync.invoke(null, server.getPlayerList().getPlayer(id));
+                        var player = server.getPlayerList().getPlayer(id);
+                        sync.invoke(null, player);
+                        // what a joiner learns with a chunk: its burning fuel, its substation's oil
+                        net.minecraft.world.level.ChunkPos.rangeClosed(new net.minecraft.world.level.ChunkPos(BlockPos.containing(site)), 2).forEach(c -> {
+                            var sent = new net.neoforged.neoforge.event.level.ChunkWatchEvent.Sent(player, server.overworld().getChunk(c.x, c.z), server.overworld());
+                            ua.zentix.incoming.warhead.FuelFires.onChunkSent(sent);
+                            ua.zentix.incoming.grid.Substations.onChunkSent(sent);
+                        });
                     } catch (ReflectiveOperationException ex) {
                         Incoming.LOG.warn("SANDBOX rejoin: no server cloud list", ex);
                     }

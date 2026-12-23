@@ -41,8 +41,9 @@ public interface Surroundings extends Land {
      * @param x,y,z  low corner of the box it holds, blocks
      * @param across its size, blocks: {@code across} × {@code up} × {@code across}
      * @param day    light of the open sky on a surface, lamps' brightest being 1
+     * @param lamps  whether any lamp shines in it: they light the matter too
      */
-    record Near(int texture, int x, int y, int z, int across, int up, float day) {}
+    record Near(int texture, int x, int y, int z, int across, int up, float day, boolean lamps) {}
 
     /** Lights that belong to no event of the engine's, at world places: a wall at noon is 1. */
     default void lights(Lamps to) {}

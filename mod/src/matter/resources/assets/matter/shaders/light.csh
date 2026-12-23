@@ -3,7 +3,7 @@
 #include page
 #include node
 // Light that reaches the nodes. LIGHT: depth of matter and blocks toward the sun, openness to the sky, the share of the
-// detail's second phase, light of the sunlit ground. GLOW: light of fires and flashes; w: size of the cells here, m, going over from
+// detail's second phase, light of the sunlit ground. GLOW: light of fires, flashes and lamps; w: size of the cells here, m, going over from
 // one level's to the next's. FLOW: velocity,
 // and the densest matter around.
 #include rim
@@ -12,6 +12,7 @@ layout(rgba16f, binding = 1) uniform writeonly image3D GLOW;
 layout(rgba16f, binding = 2) uniform writeonly image3D FLOW;
 layout(binding = 2) uniform sampler3D S;    // look.csh
 float dense(vec3 at) { return textureLod(S, at, 0.).w; }
+float pale = 1.;                            // what matter takes of the sky's light, share of what a dust of albedo .7 does; blocks take it all
 layout(binding = 8) uniform sampler3D LIT;
 layout(binding = 9) uniform sampler3D GLOWN;
 layout(binding = 10) uniform sampler3D FLOWN;
@@ -20,6 +21,11 @@ layout(binding = 6) uniform sampler3D C1;
 struct Ball { vec4 p, c; };                 // place and radius; brightness
 layout(std430, binding = 5) buffer Seen { uint seen[]; };          // densest matter of each eighth of a brick, as float bits
 layout(std430, binding = 6) readonly buffer Balls { ivec4 nBall; Ball ball[]; };
+layout(binding = 3) uniform sampler3D OPEN;                  // near the eye, a texel a block, wrapped: green, the light lamps leave there (composite.csh)
+uniform vec4 OPENAT; uniform vec3 OPENWRAP;                  // its low corner, given; where that corner lies in it
+uniform float DAY;                                           // light of the open sky on a surface, theirs being 1
+uniform int LAMPS;                                           // 1: some shine there
+uniform vec3 EYE;
 uniform vec3 SUN;
 uniform int TURN;                           // whose turn it is to look at the sky and the ground again, 0 to 3; -1: every node's
 #define LIVE 4
@@ -42,7 +48,7 @@ float depth(vec3 p, vec3 d, int L, int PER, int N, float reach) {
         for (int i = 0; i < PER && t < reach; i++) {
             x = p + d * (t + .5 * s); int b = finest(l, x); t += s; READ(1);
             if (b < 0) { b0 = -1; continue; }
-            o += dense(atlas(b, x)) * s; READ(1);
+            o += dense(atlas(b, x)) * s * pale; READ(1);
             ivec3 g = ivec3(floor(x / CELL[br[b].org.w]));
             if (b0 >= 0 && br[b0].org.w == br[b].org.w) {
                 float w = 1.;
@@ -81,11 +87,25 @@ bool coarser(int b, vec3 c, out vec4 l, out vec4 g) {
     return mean(n, clamp((p + 1.) * .5, 0., 8.999), l, g);
 }
 uniform bool ALONE;                         // bricks just made: each lights all its nodes, until the frame's own light takes the finer ones'
+// Light of the world's lamps at p. The game says how much is left after the way through the air, a level a block, and where it grows; what
+// the matter on that way takes is the engine's. Bright as the game's own table for a wall there (LightTexture, brightness
+// at its default half), and half of it, as it comes from one side (est.); as little adapted to the dark as the game's walls are. The box moves with the eye by 16 blocks: the light ends inside what it holds
+// wherever it stands, or its edge would cut a lamp's glow and move with every step of the player.
+float level(ivec3 q, ivec3 z) { READ(1); return any(lessThan(q, ivec3(0))) || any(greaterThanEqual(q, z)) ? 0. : texelFetch(OPEN, (q + ivec3(OPENWRAP)) % z, 0).g; }
+vec3 lamps(vec3 p, int L) {
+    ivec3 z = textureSize(OPEN, 0); vec3 far = abs(p - EYE), end = vec3(z) * .5 - 8.;
+    float near = 1. - smoothstep(.75, 1., max(length(far.xz) / end.x, far.y / end.y)); if (near <= 0.) return vec3(0);
+    ivec3 q = ivec3(floor(p - OPENAT.xyz)); float v = level(q, z); if (v <= 0.) return vec3(0);
+    vec3 d = vec3(0); for (int a = 0; a < 3; a++) { ivec3 o = ivec3(0); o[a] = 1; float hi = level(q + o, z), lo = level(q - o, z); d[a] = max(hi - v, 0.) - max(lo - v, 0.); }
+    float n = length(d), f = v / (4. - 3. * v), way = n > 0. ? depth(p, d / n, L, 4, 3, max((1. - v) * 15., .5)) : 0.;
+    f *= 1.5; vec3 w = min(vec3(f, f * ((f * .6 + .4) * .6 + .4), f * (f * f * .6 + .4)), 1.), dark = 1. - w; dark *= dark;
+    return pow(mix(w, 1. - dark * dark, .5), vec3(2.2)) * .5 * near * exp(-.42 * way);
+}
 const float FIRELIT = .25;                  // presentation: fire light above it is held back (1: .35, 10: .63), share of white
 void main() {
     int bi = list[OFS + int(gl_WorkGroupID.x)]; ivec3 q; if (!ringed(q)) return;
     if (live[bi].near == 0u) { imageStore(LIGHT, nodeTexel(bi, q), vec4(20, 0, .5, 0)); imageStore(GLOW, nodeTexel(bi, q), vec4(0)); imageStore(FLOW, nodeTexel(bi, q), vec4(0)); return; }
-    int L = br[bi].org.w; vec3 h = CELL[L], c = vec3(q) * 2. - 1.; float m = 0.;
+    int L = br[bi].org.w; vec3 h = CELL[L], c = vec3(q) * 2. - 1.; float m = 0.; vec4 look = vec4(0);
     if (RIM == 1) {
         ivec3 t; if (beside(bi, q, t) >= 0) {
             vec4 f = texelFetch(FLOWN, t, 0); meet(bi, c, f.w);
@@ -100,7 +120,7 @@ void main() {
         l.z = texelFetch(LIT, nodeTexel(bi, q), 0).z; imageStore(LIGHT, nodeTexel(bi, q), l); imageStore(GLOW, nodeTexel(bi, q), g); return;
     }
     // the cells that touch the node and those a cell farther: a layer one cell thick is matter too
-    for (int i = 0; i < 16; i++) { int b = bi; vec3 x = c + (vec3(oct(i & 7)) * 2. - 1.) * (i < 8 ? .5 : 1.5); if (locate(b, x)) m = max(m, dense((vec3(br[b].base.xyz) + 1. + x) / SZ)); }
+    for (int i = 0; i < 16; i++) { int b = bi; vec3 x = c + (vec3(oct(i & 7)) * 2. - 1.) * (i < 8 ? .5 : 1.5); if (locate(b, x)) { vec4 a = textureLod(S, (vec3(br[b].base.xyz) + 1. + x) / SZ, 0.); m = max(m, a.w); look += a; } }
     READ(16);
     meet(bi, c, m);
     // a node inside blocks answers for the air beside it
@@ -116,6 +136,8 @@ void main() {
         // the sky's light is spread wide and changes slowly: three nodes of four keep what they found in the last three steps
         bool keep = TURN >= 0 && (q.x + 2 * q.y + 3 * q.z + TURN & 3) != 0 && texelFetch(FLOWN, nodeTexel(bi, q), 0).w > 1e-6;
         if (keep) { vec4 was = texelFetch(LIT, nodeTexel(bi, q), 0); sky = was.y; low = was.w; } else {
+        // by diffusion light fades with sqrt((1 - a)(1 - .6 a)), a the matter's albedo: .42 for a dust of .7. Spray and snow pass more on and are white in the shade too
+        vec3 al = min(look.rgb / max(look.w, 1e-9), vec3(1.)), fade = sqrt((1.001 - al) * (1. - .6 * al)); pale = min((fade.r + fade.g + fade.b) / 1.26, 1.);
         sky = exp(-.42 * depth(p, vec3(0, 1, 0), L + 1, 2, 4, 1e9)) * .28;
         const vec2 D[4] = vec2[4](vec2(.8, .1), vec2(-.8, -.1), vec2(-.1, .8), vec2(.1, -.8));
         for (int i = 0; i < 4; i++) sky += .18 * exp(-.42 * depth(p, vec3(D[i].x, .592, D[i].y), L + 1, 2, 4, 1e9));
@@ -124,10 +146,10 @@ void main() {
         for (int i = 0; i < 6; i++) {
             x = p - vec3(0, t + .5 * s, 0); int b = finest(min(L + i / 2, 7), x); READ(2); if (b < 0) break;
             vec4 a4 = texelFetch(A, tex(b, ivec3(floor(x / CELL[br[b].org.w])) - br[b].org.xyz * 16), 0); if (a4.w < .5) break;
-            down += dense(atlas(b, x)) * s; t += s; s *= 1.6;
+            down += dense(atlas(b, x)) * s * pale; t += s; s *= 1.6;
         }
         float under = depth(p - vec3(0, max(t - .1, 0.), 0), SUN, L + 1, 3, 3, 1e9);
-        low = exp(-.42 * down) * exp(-.42 * under);
+        low = exp(-.42 * down) * exp(-.42 * under); pale = 1.;
         }
         for (int i = 0; i < min(nBall.x, 64); i++) {
             vec3 e = ball[i].p.xyz - p; float r = length(e), R = ball[i].p.w, u = min(R / max(r, 1e-3), 1.), w = .5 * (1. - sqrt(max(1. - u * u, 0.)));
@@ -135,8 +157,10 @@ void main() {
             if (max(ball[i].c.x, max(ball[i].c.y, ball[i].c.z)) * w < 2e-3) continue;
             glow += ball[i].c.rgb * w * exp(-.42 * depth(p, e / max(r, 1e-3), L, 4, 5, max(r - R, 0.)));
         }
+        if (LAMPS > 0 && sky * DAY < 1.) glow += lamps(p, L) * (1. - sky * DAY);      // the game too lets a lamp add nothing to a noon's light
         // smoke lit by a fire stays under the fire itself on the screen, and what is lit ten times more is still seen brighter: added up and
-        // cut at white, all of a cloud at night was one flat orange. Once: a coarser neighbour's light is held back already
+        // cut at white, all of a cloud at night was one flat orange. Once: a coarser neighbour's light is held back already.
+        // Lamps with it: a fire of blocks is a lamp too, and its light held back but once would come twice
         float lit = max(glow.x, max(glow.y, glow.z)); if (lit > FIRELIT) glow *= pow(lit / FIRELIT, -.75);
     }
     // stretched detail reads as fur: the phase the flow has pulled less is seen more

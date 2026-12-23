@@ -79,7 +79,7 @@ layer: `client-fx.md`; the wave's ground dust and the fire-zone haze: `matter.md
 - A held section whose light layer the engine replaced (copy-on-write: broken wall, crater; `OpenAir.changed`) is reread nearest
   first; an engine handing a new layer each read (`OpenAir.engineCopies`, window renewed 3 frames running) latches to rotation, one
   INFO line.
-- Outdoor air (`pallOpen`, `fx/layer/OpenAir` sky light / 15 in a 96×64×96 window): at most `OpenAir.FILL` section
+- Outdoor air (`pallOpen`, `fx/layer/OpenAir` sky light / 15 in a 160×64×160 window): at most `OpenAir.FILL` section
   reads a frame, unread is open (a fresh window cost 349 ms in one frame, `OpenAirTest`); beyond the window, the share of
   the block where the eye's ray left it. Every new pall matter path goes through `pallOpen`
   (`ShaderSourceTest.pallKnowsWhereTheOpenAirIs`).

@@ -23,7 +23,7 @@ import java.nio.ByteBuffer;
 import java.util.Arrays;
 
 /**
- * Outdoor air and block light near the camera: Minecraft skylight and block light in a 96×64×96-block window around the eye,
+ * Outdoor air and block light near the camera: Minecraft skylight and block light in a 160×64×160-block window around the eye,
  * as a 3D texture (RGBA8: skylight / 15, block light / 15, the strike dust's open share, unused). Pall dust and haze, wall head — matter in outdoor air: it enters tunnels, caves and basements
  * only through openings; pall rays (and pall shadow on the world, and pall before layer quads) use field extinction ×
  * this fraction ({@code pall.glsl}: {@code pallOpen}). Without it the pall field depends on height above coarse terrain, and
@@ -47,17 +47,17 @@ import java.util.Arrays;
  * <p>
  * Window uses 16³ sections, wrapped modulo texture size (world section (x, y, z) always uses the same texture slot): eye
  * enters a neighbouring section — fill only newly included sections; reread {@link #REFRESH} sections per frame
- * in rotation (light changes as the shock wave breaks walls and roofs): entire window in 54 frames; a held section whose light
+ * in rotation (light changes as the shock wave breaks walls and roofs): entire window in 100 frames; a held section whose light
  * layer the engine replaced is read again at once, nearest first ({@link #changed}). A frame reads at most
  * {@link #FILL} sections from the light engine, nearest the eye first ({@link #plan}): a fresh window (the first pall frame
- * of a detonation, a teleport) read all 216 sections in one frame, 349 ms with cold code in a 300 kt repro; sections still
- * waiting read as outdoor air, as an unloaded chunk does, until their turn (a whole fresh window in 18 frames).
+ * of a detonation, a teleport) read all its sections (216 then) in one frame, 349 ms with cold code in a 300 kt repro; sections still
+ * waiting read as outdoor air, as an unloaded chunk does, until their turn (a whole fresh window in 34 frames).
  * While the pall is out of view, the window is neither updated nor reset (returning does not refill it all);
  * reset on world change. No client chunk — outdoor air.
  */
 public final class OpenAir {
     /** Window, blocks: horizontal and vertical (multiples of 16). */
-    public static final int SIZE_XZ = 96, SIZE_Y = 64;
+    public static final int SIZE_XZ = 160, SIZE_Y = 64;
     private static final int SX = SIZE_XZ / 16, SY = SIZE_Y / 16;
     /** Sections refreshed per frame. */
     static final int REFRESH = 4;
@@ -190,6 +190,7 @@ public final class OpenAir {
             STORED[slot] = key;
         }
         // sections still waiting hold another place's light (the window moved) or nothing yet: outdoor air until read
+        air = false;
         for (int k = 0; k < SECTIONS; k++) {
             long key = KEYS[k];
             int sx = SectionPos.x(key), sy = SectionPos.y(key), sz = SectionPos.z(key), slot = slot(sx, sy, sz);
@@ -250,7 +251,7 @@ public final class OpenAir {
             if (stored[slot(SectionPos.x(key), SectionPos.y(key), SectionPos.z(key))] == key) continue;
             int dx = SectionPos.x(key) - ex, dy = SectionPos.y(key) - ey, dz = SectionPos.z(key) - ez;
             int d = dx * dx + dy * dy + dz * dz, at = waiting++;
-            // insertion by distance: 216 entries at most, once per frame
+            // insertion by distance: 400 entries at most, once per frame
             while (at > 0 && WAIT_D[at - 1] > d) {
                 WAIT[at] = WAIT[at - 1];
                 WAIT_D[at] = WAIT_D[at - 1];
@@ -270,6 +271,9 @@ public final class OpenAir {
         }
         return n;
     }
+
+    /** {@link #VOXELS} hold a waiting section's outdoor air. */
+    private static boolean air;
 
     /** No slot holds or awaits its section: a new world, or an eye put far away. */
     static boolean nothingHeld(long[] keys, long[] stored) {
@@ -302,12 +306,14 @@ public final class OpenAir {
         SKY_SEEN[slot] = null;
         LAMPS_SEEN[slot] = null;
         if (placeholder) {
-            for (int k = 0; k < 4096; k++) {
+            // a fresh window waits with all its sections in one frame: the same voxels for each
+            for (int k = 0; k < 4096 && !air; k++) {
                 VOXELS[TEXEL * k] = (byte) 255;
                 VOXELS[TEXEL * k + 1] = 0;
                 VOXELS[TEXEL * k + 2] = (byte) 255;
                 VOXELS[TEXEL * k + 3] = 0;
             }
+            air = true;
         } else {
             fill(level, sky, block, sx, sy, sz);
             SectionPos at = SectionPos.of(sx, sy, sz);
@@ -320,7 +326,7 @@ public final class OpenAir {
             for (int y = 0; y < 16; y++) {
                 int from = TEXEL * ((z * 16 + y) * 16);
                 System.arraycopy(VOXELS, from, mirror, TEXEL * (((tz + z) * SIZE_Y + ty + y) * SIZE_XZ + tx), TEXEL * 16);
-                for (int b = 1; b < TEXEL * 16; b += TEXEL) if (VOXELS[from + b] != 0) lamps++;
+                if (!placeholder) for (int b = 1; b < TEXEL * 16; b += TEXEL) if (VOXELS[from + b] != 0) lamps++;
             }
         }
         lit += lamps - LIT[slot];
@@ -407,7 +413,7 @@ public final class OpenAir {
     }
 
     /** Whether this frame's window holds block light: from the light engine or carried by entities ({@link MovingLight}). */
-    static boolean lamps() {
+    public static boolean lamps() {
         return ready && (lit > 0 || MovingLight.lit());
     }
 
