@@ -80,7 +80,7 @@ public final class FireStorms {
             double was = a.storm.gate();
             a.storm.gate(was + GATE_RATE * (a.storm.trust() - was));
         }
-        if (level != null && level.getGameTime() % GIVE_TICKS == 0) for (ClientNuclear.Active a : all) smoke(a, level.getGameTime());
+        if (level != null && level.getGameTime() % GIVE_TICKS == 0 && level.getGameTime() != given) { given = level.getGameTime(); for (ClientNuclear.Active a : all) smoke(a, given); }
         if (level == null) return;
         // fuel survey: FireStorm.TICK_BUDGET cells for all storms together in even shares, the youngest first (what one
         // leaves goes to the older); surveyed zones read nothing
@@ -99,6 +99,8 @@ public final class FireStorms {
 
     /** The burning cells give their heat and smoke to the air this often, ticks. */
     private static final int GIVE_TICKS = 40;
+    /** World time at which they last gave: a frozen world ticks on at one time, and would be given the same smoke every tick. */
+    private static long given = Long.MIN_VALUE;
 
     /** Heat and smoke of the cells that burn now, to the matter engine: the columns are the air's. */
     private static void smoke(ClientNuclear.Active a, long time) {

@@ -1,6 +1,7 @@
 package ua.zentix.matter;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -186,12 +187,29 @@ final class MatterGrid {
     boolean deepen(boolean all) {
         int to = all ? LEVELS : SHALLOW, was = deep; if (to == deep) return true;
         if (!all) { if (freeCount < slots) return false; deep = to; return true; }
-        List<Brick> roots = List.copyOf(levels.get(deep - 1)); if (freeCount < (to - deep) * roots.size()) return false;
+        List<Brick> roots = List.copyOf(levels.get(deep - 1)); 
         // all or none, so what a parent may be refused for is asked before the first is made
         for (Brick b : roots) for (int l = was, x = b.x, y = b.y, z = b.z; l < to; l++) { x >>= 1; z >>= 1; if (ratioUp(l - 1) == 2) y >>= 1; if (solid(l, x, y, z)) return false; }
+        List<LongOpenHashSet> met = new ArrayList<>(); for (int l = 0; l < to; l++) met.add(new LongOpenHashSet());
+        int need = 0; for (Brick b : roots) { int py = ratioUp(was - 1) == 2 ? b.y >> 1 : b.y; need += need(was, b.x >> 1, py, b.z >> 1, to, met) + around(was - 1, b.x, b.y, b.z, to, met); }
+        if (freeCount < need) return false;
         deep = to; for (Brick b : roots) under(b, make_(was, b.x >> 1, ratioUp(was - 1) == 2 ? b.y >> 1 : b.y, b.z >> 1));
         for (int l = 4; l < was; l++) for (Brick b : List.copyOf(levels.get(l))) if (b.parent != null) beside(l, b.x, b.y, b.z, b.parent);
         return true;
+    }
+
+    /** Bricks that {@link #make_} would make for this place with levels up to {@code to}, those already {@code met} left out. */
+    private int need(int level, int x, int y, int z, int to, List<LongOpenHashSet> met) {
+        if (get(level, x, y, z) != null || solid(level, x, y, z) || !met.get(level).add(key(x, y, z))) return 0;
+        return level + 1 < to ? 1 + need(level + 1, x >> 1, ratioUp(level) == 2 ? y >> 1 : y, z >> 1, to, met) + around(level, x, y, z, to, met) : 1;
+    }
+
+    /** The same for the coarser neighbours that {@link #beside} asks for. */
+    private int around(int level, int x, int y, int z, int to, List<LongOpenHashSet> met) {
+        int n = 0, up = ratioUp(level), py = up == 2 ? y >> 1 : y;
+        n += need(level + 1, (x >> 1) + ((x & 1) == 0 ? -1 : 1), py, z >> 1, to, met) + need(level + 1, x >> 1, py, (z >> 1) + ((z & 1) == 0 ? -1 : 1), to, met);
+        if (up == 2) return n + need(level + 1, x >> 1, py + ((y & 1) == 0 ? -1 : 1), z >> 1, to, met);
+        return n + need(level + 1, x >> 1, py - 1, z >> 1, to, met) + need(level + 1, x >> 1, py + 1, z >> 1, to, met);
     }
 
     /** Whether nothing finer lies in it or right beside it. */

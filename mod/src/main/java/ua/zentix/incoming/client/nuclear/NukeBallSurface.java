@@ -175,7 +175,7 @@ public final class NukeBallSurface extends SimplePreparableReloadListener<NukeBa
         return 0.5 * (x / s + 1);
     }
 
-    /** Same for v ({@code mushOctV}). */
+    /** Same for v ({@code nukeOctV}). */
     public static double octV(double x, double y, double z) {
         double s = Math.abs(x) + Math.abs(y) + Math.abs(z);
         if (y < 0) return 0.5 * ((1 - Math.abs(x / s)) * Math.signum(z) + 1);

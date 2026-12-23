@@ -19,7 +19,7 @@ public final class FlashLight {
 
     /**
      * Seen source: existing direct+diffuse transmission. Hidden source: only scattered light through openings.
-     * (est.) Angularly unresolved diffuse component, total minus beam, as {@code NukeBall.ballFace}; the empirical
+     * (est.) Angularly unresolved diffuse component, total minus beam, as {@code nukeBallFace} in nuke.glsl; the empirical
      * total-transmission fit can fall below the beam nearby, so the difference cannot be negative.
      */
     public static double transmission(boolean seen, double skyLevel, double total, double beam) {

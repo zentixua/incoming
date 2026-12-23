@@ -49,7 +49,7 @@ public final class MushroomModel {
     /**
      * NO₂ fraction of cap NOx, (est.): no measurements. Oxidation 2NO + O₂ during 15 kt cap rise gives about 2 % (rate
      * ∝ [NO]², while NO dilutes as cap grows); ozone and oxygen atoms near fireball (G&D §2.123) give more. 0.1 is checked against
-     * observations : stabilized 15 kt cap is nearly white in reflected light, transmitted light
+     * observations: stabilized 15 kt cap is nearly white in reflected light, transmitted light
      * brown (Taylor and Minge), light through rolled ring reddish brown (G&D). At 0.3 the stabilized cap would remain
      * beige (blue 0.72 of red); at 0.03 light through ring would be orange-brown (hue 31°), not reddish brown.
      */

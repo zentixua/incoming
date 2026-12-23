@@ -95,7 +95,7 @@ public final class NukeBall {
     }
 
     /** Downwind cap-center drift, blocks: mushroom axis at its height ({@link #centre}). */
-    static double driftAlong(Detonation d, MushroomModel.Shape s) {
+    public static double driftAlong(Detonation d, MushroomModel.Shape s) {
         double share = MushroomModel.driftShare(d.blocks(s.capY()), Math.max(d.blocks(s.endTop()), 1));
         return d.blocks(d.windSpeed() * s.t()) * share;
     }

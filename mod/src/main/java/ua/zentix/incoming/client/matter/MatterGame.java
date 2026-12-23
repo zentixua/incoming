@@ -30,6 +30,7 @@ import ua.zentix.incoming.client.matter.source.Mushroom;
 import ua.zentix.incoming.client.matter.source.NuclearHaze;
 import ua.zentix.matter.source.Shape;
 import ua.zentix.incoming.client.nuclear.ClientNuclear;
+import ua.zentix.incoming.client.nuclear.NukeBall;
 import ua.zentix.incoming.client.nuclear.NukeLight;
 import ua.zentix.incoming.client.nuclear.PallField;
 import ua.zentix.incoming.nuclear.Detonation;
@@ -115,9 +116,7 @@ public final class MatterGame {
         @Override
         public void at(double age, double[] out) {
             out[3] = FarBlasts.held(model, age, out); if ((float) out[3] <= 0) return;
-            model.emittedLight(age, LIGHT); // by the frame's one exposure, as the ball itself is
-            double shown = NukeLight.frameExposure() / Math.max(MatterPass.exposure, 1e-9);
-            for (int c = 0; c < 3; c++) out[4 + c] = LIGHT[c] * shown;
+            model.emittedLight(age, LIGHT); System.arraycopy(LIGHT, 0, out, 4, 3);
         }
     }
 
@@ -222,7 +221,9 @@ public final class MatterGame {
         HAZE.add(new Haze(d.id(), by(d, add(NuclearHaze.wave(d), at, d.groundY(), late, d.seed())).left(age -> NuclearHaze.left(d, age))));
         // the cloud goes by the detonation's own clock and size: its law's second is `scale` of ours
         var wind = new ua.zentix.base.api.Wind(d.windDir(), d.windSpeed()).low(); double wx = wind.x() * wind.speed(), wz = wind.z() * wind.speed();
-        by(d, add(Mushroom.of(d.yieldKt(), d.hobMetres(), d.surface(), d.scale(), 1 / d.scale(), wx, wz, OurLand.surface(level, (int) Math.floor(at.x), (int) Math.floor(at.z))), at, d.groundY(), late, d.seed())).vast().glow(new Ball(a));
+        // the sea is known by its height too, where the client has neither chunk nor map of it yet
+        Ground earth = a.overWater() ? Ground.WATER : OurLand.surface(level, (int) Math.floor(at.x), (int) Math.floor(at.z));
+        by(d, add(Mushroom.of(d.yieldKt(), d.hobMetres(), d.surface(), d.scale(), 1 / d.scale(), wx, wz, earth), at, d.groundY(), late, d.seed())).vast().glow(new Ball(a));
         if (d.fires()) HAZE.add(new Haze(d.id(), by(d, add(NuclearHaze.fires(PallField.parcels(d), d.scale()), at, d.groundY(), late, d.seed())).emitting(m -> ClientNuclear.strikeAt(d.id(), m))));
     }
 
@@ -243,7 +244,10 @@ public final class MatterGame {
         public void at(double age, double[] out) {
             Detonation d = a.d; out[3] = 0; MushroomModel.Shape s = MushroomModel.shape(age / d.scale(), d.yieldKt(), d.hobMetres(), d.surface()); if (s == null) return;
             FlashLight.source(s, d.yieldKt(), d.surface(), LIGHT); if (LIGHT[3] < DARK) return;
-            out[0] = 0; out[1] = d.blocks(s.capY()); out[2] = 0; out[3] = d.blocks(s.capR()); System.arraycopy(LIGHT, 0, out, 4, 3);
+            double along = NukeBall.driftAlong(d, s); out[0] = Math.cos(d.windDir()) * along; out[1] = d.blocks(s.capY()); out[2] = Math.sin(d.windDir()) * along; out[3] = d.blocks(s.capR());
+            // by the exposure the ball itself is shown with; the engine multiplies by the view's, which knows nothing of the detonation
+            double shown = NukeLight.frameExposure() / Math.max(MatterPass.exposure, 1e-9);
+            for (int c = 0; c < 3; c++) out[4 + c] = LIGHT[c] * shown;
         }
     }
 

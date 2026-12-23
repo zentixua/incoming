@@ -7,6 +7,8 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.matter.MatterGame;
+import ua.zentix.incoming.client.matter.source.Ground;
+import ua.zentix.incoming.client.matter.source.Mushroom;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.far.FarTerrain;
 import ua.zentix.incoming.client.far.GroundChanges;
@@ -113,6 +115,9 @@ public final class ClientNuclear {
             this.ground = known == null ? new PallGround(d, pall) : known.ground;
             this.sounds = new NukeSounds.Schedule(this);
         }
+
+        /** Water lies under the burst, as far as this client can tell. */
+        public boolean overWater() { return water.under() > .5; }
 
         /** Own client ticks since packet arrival (since replay seek afterward). */
         long age() {
@@ -673,6 +678,7 @@ public final class ClientNuclear {
             Detonation d = new Detonation(-1, new Vec3(0, surface ? 64 : 564, 0), 64, 15, surface, 0, 0, 5, 20_000, 0, 1, false, 1);
             new BlastWall(d, false);
             new PallField(d);
+            Mushroom.of(d.yieldKt(), d.hobMetres(), surface, d.scale(), 1 / d.scale(), 2, 0, surface ? Ground.TURF : Ground.WATER);
         }
     }
 

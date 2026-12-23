@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The laws of pall and firestorm in the shader ({@code shaders/include/pall.glsl}) are the same as in Java ({@link PallField},
- * {@link FireStorm}, {@link VolumeNoise#shape}): shader functions are read from a file and are considered a small parse of
+ * {@link FireStorm}): shader functions are read from a file and are considered a small parse of
  *  expressions GLSL, numbers are compared with Java throughout the area. Changing the law in just one place breaks this test.
  */
 class PallGlslTest {

@@ -37,14 +37,14 @@ float nukeBallFalloff(float d2, float r2) {
     return r2 / max(d2, r2);
 }
 
-// Ball light on world face as share of air-free ball light on facing white wall (NukeBall.ballFace): direct
+// Ball light on world face as share of air-free ball light on facing white wall: direct
 // beam e^(−σd), face cosine (nv between face normal and ball direction); air-scattered is total direct/diffuse
 // pulse light transmitted (Glasstone 1964, fig. 7.104: e^(−(D/V)^0.544), D/V = σd/3.912)
 // minus direct, from sky around ball, face share (1 + nv)/2 (est.: forward scatter comes from ball side); plus
 // ball light reflected from ground of albedo albedo onto horizontal, face ground share (1 − ny)/2. Under
 // pall: direct/air-scattered ball light passes through it (through, e^(−τ/μ)); pall downward-scattered horizontal light diffuse per
 // overhead light unit, face sky share (1 + ny)/2. vy is sine of ball elevation above point horizon. No terrain/building
-// shadows. Closer than ~0.05 V, Glasstone formula below direct gives no diffuse contribution (NukeBall.ballFace).
+// shadows. Closer than ~0.05 V, Glasstone formula below direct gives no diffuse contribution.
 float nukeBallFace(float nv, float vy, float ny, float sd, float albedo, float through, float diffuse) {
     float direct = exp(-sd);
     float scattered = max(exp(-pow(max(sd, 0.0) / 3.912, 0.544)) - direct, 0.0);

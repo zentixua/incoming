@@ -98,11 +98,8 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
 - AMD's Windows driver compiles each program in game, unseen by `GpuWatch`: CI "Компилятор AMD"
   (`tools/amd_shader_check.py`) fails past `tools/fixtures/amd_shader_budget.json`; growth needs a PR reason and
   `--record`.
-- Resource loading warms one nuclear volume program per primary loading frame on production targets, formats and
-  blends (a one-pixel dummy misses first-use specialization); verify first use in a fresh process with the driver cache
-  off (`NuclearVolumeBudgetTest`, `tools/nuclear_volume_warmup_gl.py`).
 - What a first strike asks for is asked at world entry, unseen and unheard: `FxLayer.rehearse` runs the layer's passes one a frame
-  (a new pass joins them: log `Effects layer: warm-up n of 5`), `client/StrikeWarm` loads a strike's classes and runs its pure
+  (a new pass joins them: log `Effects layer: warm-up n of 6`), `client/StrikeWarm` loads a strike's classes and runs its pure
   laws in the background, `fx/StrikeRehearsal` runs what asks the world (fragments, litter, echoes, trails) 1 ms a frame. New
   landing code on the client thread joins one of them, and is measured there cold.
 - `FxLayer.describeTiming` stays a light query; `SceneDepth.describe` never reads textures (a readback syncs the GPU);
