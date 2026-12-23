@@ -44,8 +44,8 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
     Release roof() { return new Release(x, y, z, shape, amounts, uneven, seed, dust, true); }
 
     /**
-     * The same with {@code more} m³ of new gas; less than nothing takes it away. A closed room has no place for gas, and a flow that cannot
-     * leave would multiply the matter: it waits for the walls to break.
+     * The same with {@code more} m³ of new gas; less than nothing takes it away. A closed room has no place for gas, one with a door lets
+     * little out, and a flow that cannot leave would multiply the matter: the rest waits for the walls to break.
      */
     Release vented(double more) {
         Amounts a = amounts;
@@ -53,21 +53,31 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
     }
 
     /**
+     * Gas that leaves a building through each way that ends at no wall, m³/s: a door of 2 m² at 100 m/s (est.). A charge's gas of a second through one door went at 1000 to
+     * 2900 m/s, and the solver made matter of it (lab, scene door); the walls of a house break long before their room could empty through a door.
+     */
+    static final double VENT = 200;
+
+    /**
      * What a source standing at the place gives, on its side of the walls.
      *
      * @param walls how many ways from the place end at a wall ({@link MatterBlocks#walls})
      * @param pent gas that waits behind closed walls, m³
+     * @param dt   how long it gives this, s
      * @return the gas that waits now
      */
-    static double indoors(java.util.List<Release> in, MatterBlocks blocks, int walls, double x, double y, double z, double pent) {
+    static double indoors(java.util.List<Release> in, MatterBlocks blocks, int walls, double x, double y, double z, double pent, double dt) {
         if (in.isEmpty()) return pent;
         in.replaceAll(r -> { Release h = r.held(blocks, x, y, z); return walls < MatterBlocks.INSIDE ? h : h.roof(); });
-        if (walls < MatterBlocks.WAYS) {
+        if (walls < MatterBlocks.INSIDE) {
             for (int i = 0; pent > 0 && i < in.size(); i++) if (in.get(i).shape.kind() == Shape.Kind.BALL) { in.set(i, in.get(i).vented(pent)); pent = 0; }
             return pent;
         }
-        for (int i = 0; i < in.size(); i++) { double g = in.get(i).amounts.gas(); if (g > 0) { pent += g; in.set(i, in.get(i).vented(-g)); } }
-        return pent;
+        double fresh = 0; for (Release r : in) fresh += Math.max(r.amounts.gas(), 0);
+        // what waits leaves with what is new, as much of it as the openings let through
+        double out = Math.min(fresh + pent, (MatterBlocks.WAYS - walls) * VENT * dt); if (fresh <= 0 || out >= fresh && pent <= 0) return pent;
+        for (int i = 0; i < in.size(); i++) { double g = in.get(i).amounts.gas(); if (g > 0) in.set(i, in.get(i).vented(g * (out / fresh - 1))); }
+        return fresh + pent - out;
     }
 
     /**
@@ -80,7 +90,7 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
     }
 
     /** The same with the walls counted now. */
-    static double indoors(java.util.List<Release> in, MatterBlocks blocks, double x, double y, double z, double pent) { return in.isEmpty() ? pent : indoors(in, blocks, blocks.walls(x, y, z), x, y, z, pent); }
+    static double indoors(java.util.List<Release> in, MatterBlocks blocks, double x, double y, double z, double pent, double dt) { return in.isEmpty() ? pent : indoors(in, blocks, blocks.walls(x, y, z), x, y, z, pent, dt); }
 
     Release times(double k) { return new Release(x, y, z, shape, amounts.times(k), uneven, seed, dust, roofed); }
 

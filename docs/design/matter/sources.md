@@ -84,7 +84,9 @@ What a strike throws stays on its side of the walls. A ball that rises from its 
 roof is broken; a beam, an eave or the wall above a hole is no roof, the cloud goes round it (2 or 4 m, est.). Of 17 ways looked along from a
 burst, 14 ending at full blocks within 24 m make a building (est.; doors and windows allowed): its streams and skirt are born only where the
 burst's own place sees them, so none lie on the roof, what a skirt would raise beyond the walls is not raised, and the wave lifts nothing in the
-street. All 17 make a closed room: new gas has nowhere to go and waits. The server breaks walls some ticks after the burst; then the wave and
+street. All 17 make a closed room: new gas has nowhere to go and waits. Through a building's openings goes no more than they let out, 200 m³/s for each way
+that ends at no wall (est.: a door at 100 m/s), and the rest waits too: a missile's gas of a second went through one door at 1000 to 2900 m/s, and
+the solver made matter of it. The server breaks walls some ticks after the burst; then the wave and
 the gas that waited come at once (`MatterBlocks.walls`, `Release.indoors`). In a building the first 0.3 s go in half steps (`Matter.indoors`, for an event marked `sudden`): in
 a room of 9 m a whole step takes more out of a cell than it holds and the solver makes up the difference (a Shahed-136's soot 26 % over what it
 gave, in halves 0.6 %). Detonations are left out: their matter is born over kilometres. The

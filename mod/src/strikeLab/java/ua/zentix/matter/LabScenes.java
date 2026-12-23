@@ -39,6 +39,7 @@ final class LabScenes {
             w.box(-30, 0, -20, -22, 9, 20, 2);
         }
         if (scene.equals("cell")) { w.box(-6, 0, -6, 7, 12, 7, 2); w.box(-4, 0, -4, 5, 4, 5, 0); }           // the strike goes off inside: a closed room under 8 m of stone, as the sandbox's "sealed"
+        if (scene.equals("door")) { w.box(-5, 0, -5, 6, 5, 6, 2); w.box(-4, 0, -4, 5, 4, 5, 0); w.box(5, 0, 0, 6, 2, 1, 0); }      // the same in a house that still stands, its door open
         if (scene.equals("shut")) { w.box(10, 0, -6, 22, 7, 3, 2); w.box(11, 2, -5, 21, 6, 2, 0); }             // sealed, over the side of a brick of every level; the room is the most air of the cells of 4 m under its roof
         return w;
     }
@@ -243,7 +244,7 @@ final class LabScenes {
                 System.out.printf(Locale.ROOT, "t=%.2f given soot %.0f fine %.0f + wave %.0f coarse %.0f + wave %.0f heat %.0f mist %.0f + wave %.0f grains %.0f; held %.0f %.0f %.0f %.0f %.0f %.0f%n", e.time(), given[0], given[1], lifted.fine(), given[2], lifted.coarse(), given[3], given[4], lifted.mist(), given[5], h[0], h[1], h[2], h[3], h[4], h[5]);
             }
             if (n % 10 == 0 && MatterGl.watch != null) System.out.println(LabBench.line("ms a step:", MatterGl.watch.sum(), 10));
-            if (n % 10 == 0) lab.log(String.format("tight=%.2f %.0fs", e.tight(), (System.nanoTime() - t0) / 1e9));
+            if (n % (int) f(set, "log", 10) == 0) lab.log(String.format("tight=%.2f %.0fs", e.tight(), (System.nanoTime() - t0) / 1e9));
             if (!bench && shot < shots.length && e.time() >= shots[shot] - 1e-3) {
                 String name = weapon == null ? scene : weapon + "-" + ground.name().toLowerCase(Locale.ROOT);
                 if (f(set, "states", weapon == null ? 1 : 0) > 0) LabState.save(e, scene, new File(out, String.format("%s-%s.state", name, shots[shot])));

@@ -90,10 +90,27 @@ class MatterBlocksTest {
     void pentGasLeavesWithTheWalls() {
         Release r = ball(0, 1, 0).vented(30);
         List<Release> shut = new ArrayList<>(List.of(r)), open = new ArrayList<>(List.of(r));
-        double pent = Release.indoors(shut, blocks(MatterBlocksTest::room), .5, 0, .5, 0);
+        double pent = Release.indoors(shut, blocks(MatterBlocksTest::room), .5, 0, .5, 0, .05);
         assertEquals(30, pent); assertEquals(0, shut.getFirst().amounts().gas()); assertEquals(10, shut.getFirst().amounts().soot()); assertTrue(shut.getFirst().roofed());
-        assertEquals(0, Release.indoors(open, blocks((x, y, z) -> false), .5, 0, .5, pent));
+        assertEquals(0, Release.indoors(open, blocks((x, y, z) -> false), .5, 0, .5, pent, .05));
         assertEquals(60, open.getFirst().amounts().gas()); assertFalse(open.getFirst().roofed());
+    }
+
+    /** Through a door goes what a door lets through, the rest waits, and none is lost; a fire's gas does not notice. */
+    @Test
+    void aDoorLetsLittleGasOut() {
+        MatterBlocks house = blocks((x, y, z) -> room(x, y, z) && !(x > 4 && y < 2 && Math.abs(z) < 2)); double most = (MatterBlocks.WAYS - house.walls(.5, 0, .5)) * Release.VENT * .05, pent = 0, out = 0;
+        for (int step = 1; step <= 4; step++) {
+            List<Release> in = new ArrayList<>(List.of(ball(0, 1, 0).vented(700), ball(0, 1, 0).vented(300)));
+            pent = Release.indoors(in, house, .5, 0, .5, pent, .05); double now = in.get(0).amounts().gas() + in.get(1).amounts().gas();
+            assertTrue(now <= most + 1e-6, "out: " + now); out += now; assertEquals(1000 * step, out + pent, 1e-6); assertEquals(10, in.getFirst().amounts().soot());
+        }
+        assertTrue(pent > 0);
+        List<Release> fire = new ArrayList<>(List.of(ball(0, 1, 0).vented(1.5)));
+        assertEquals(0, Release.indoors(fire, house, .5, 0, .5, 0, .05)); assertEquals(1.5, fire.getFirst().amounts().gas());
+        // the walls break: all that waited comes with the next
+        List<Release> open = new ArrayList<>(List.of(ball(0, 1, 0)));
+        assertEquals(0, Release.indoors(open, blocks((x, y, z) -> false), .5, 0, .5, pent, .05)); assertEquals(pent, open.getFirst().amounts().gas(), 1e-6);
     }
 
     /** Most cells are settled by the lowest and highest column under them: the bytes are those of summing every column of every cell. */

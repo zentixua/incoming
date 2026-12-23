@@ -14,13 +14,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 
-/** The strikes of a lab run, from its settings: one, or a raid of {@code many=300} in {@code over=30} s within {@code radius=250} m, the first in the middle at once. */
+/** The strikes of a lab run, from its settings: one, or a raid of {@code many=300} in {@code over=30} s within {@code radius=250} m, the first in the middle at once; {@code late=1}: the engine is told of each that much later, s. */
 final class LabStrikes {
     final MatterSource source;
     /** What was given so far: soot, fine, coarse, heat, mist, grains. */
     final double[] given = new double[6];
     final int many;
-    private final LabWorld world; private final float hob; private final int first, last; private final boolean waves;
+    private final LabWorld world; private final float hob; private final int first, last; private final boolean waves; private final float late;
     private final float[] places; private final double[] pent;
 
     /** The kind of ground a run asks for. */
@@ -33,7 +33,7 @@ final class LabStrikes {
         source = set.containsKey("nuke") ? NuclearHaze.wave(f(set, "nuke", 15), hob, hob == 0, 20000, f(set, "inner", 60)) : weapon != null ? LabScenes.strike(weapon, ground)
                 : Burst.of(new Charge(kg, f(set, "carbon", 0), FuelPool.Fuel.JP10, f(set, "fuel", 0)), ground, hob, f(set, "fly", 0), 0, 0, (long) f(set, "seed", 5));
         waves = source.wave() != null && f(set, "wave", 1) > 0; first = (int) f(set, "e0", 0); last = (int) Math.min(f(set, "e1", 99), source.emitters().size());
-        many = (int) f(set, "many", 1); places = new float[3 * many]; pent = new double[many]; Random random = new Random(9);
+        late = f(set, "late", 0); many = (int) f(set, "many", 1); places = new float[3 * many]; pent = new double[many]; Random random = new Random(9);
         float[] at = at(set); places[0] = at[0]; places[1] = at[1];
         for (int k = 1; k < many; k++) {
             double r = f(set, "radius", 250) * Math.sqrt(random.nextDouble()), turn = random.nextDouble() * 2 * Math.PI;
@@ -69,11 +69,13 @@ final class LabStrikes {
         List<Release> now = new ArrayList<>();
         for (int k = 0; k < many; k++) {
             float x = places[3 * k], z = places[3 * k + 1], born = places[3 * k + 2], age = (float) (at - born);
-            if (age + dt <= 0 || age > source.end()) continue;
+            if (age + dt <= late + 1e-4 || age > source.end()) continue;
+            // told late: what it owes comes at once, as in the game
+            float from = age <= late + 1e-4 ? 0 : Math.max(age, 0);
             List<Release> of = new ArrayList<>();
             if (k > 0 && age < dt && waves && age <= 1e-4) e.wave(source.wave(), x, z, age, 5 + k);
-            for (Emitter m : source.emitters().subList(first, last)) { Release r = Release.of(m, x, hob, z, Math.max(age, 0), age + dt); if (r != null) of.add(r); }
-            pent[k] = Release.indoors(of, world, x, hob, z, pent[k]); now.addAll(of);
+            for (Emitter m : source.emitters().subList(first, last)) { Release r = Release.of(m, x, hob, z, from, age + dt); if (r != null) of.add(r); }
+            pent[k] = Release.indoors(of, world, x, hob, z, pent[k], dt); now.addAll(of);
         }
         for (Release r : now) { Amounts a = r.amounts(); given[0] += a.soot(); given[1] += a.fine(); given[2] += a.coarse(); given[3] += a.heat(); given[4] += a.mist(); given[5] += a.grains(); }
         return now;

@@ -606,7 +606,7 @@ public final class Matter {
                 }
                 if (s.wave != null) engine.wave(s.wave, until, step);
                 if (!fits(in.size(), of.size(), places)) { waiting = true; continue; }
-                if (!s.wide) { MatterCalls.mark("events"); if (!of.isEmpty()) s.pent = Release.indoors(of, blocks, walls(s, age, t), x, s.at.y, z, s.pent); MatterCalls.mark("indoors"); }
+                if (!s.wide) { MatterCalls.mark("events"); if (!of.isEmpty()) s.pent = Release.indoors(of, blocks, walls(s, age, t), x, s.at.y, z, s.pent, step); MatterCalls.mark("indoors"); }
                 in.addAll(of);
                 s.given = until;
             }
