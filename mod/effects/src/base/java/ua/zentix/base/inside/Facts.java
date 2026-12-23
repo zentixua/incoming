@@ -84,7 +84,7 @@ public final class Facts {
     }
 
     private static float share(BlockState s, Material m) {
-        if (m.form() == Material.Form.LOOSE || m.form() == Material.Form.PANE) return 1;
+        if (m.form() == Material.Form.LOOSE || m.form() == Material.Form.CROWN || m.form() == Material.Form.PANE) return 1;
         if (s.getBlock() instanceof SlabBlock) return s.getValue(SlabBlock.TYPE) == SlabType.DOUBLE ? 1 : .5f;
         return s.getBlock() instanceof StairBlock ? .75f : 1;
     }

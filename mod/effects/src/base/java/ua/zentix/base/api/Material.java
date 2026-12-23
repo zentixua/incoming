@@ -16,7 +16,7 @@ import org.jetbrains.annotations.Nullable;
  * @param density  kg/m³ of the material itself
  * @param thickness metres of material the block stands for along the load, 0..1
  * @param bend     {@link Form#PLATE}, {@link Form#PANE}: bending strength, Pa, joints, arching and reinforcement included;
- *                 {@link Form#LOOSE}: the pressure that tears it off, Pa
+ *                 {@link Form#LOOSE}, {@link Form#CROWN}: the pressure that tears it off, Pa
  * @param turn     rotation of the element at its supports when it fails, rad (0: brittle)
  * @param opens    how far it moves until gas passes through it, m
  * @param cover    share of the block's face it covers: the rest lets the wave through while it stands
@@ -30,8 +30,10 @@ public record Material(String name, Form form, double density, double thickness,
     public enum Form {
         /** Nothing solid: air, water, fire. */
         VOID,
-        /** Hangs on or stands by itself: a torch, a flower, leaves. */
+        /** Hangs on or stands by itself: a torch, a flower. */
         LOOSE,
+        /** A crown: hangs on its own tree, holds nothing and ties no tree to another; gives way as {@link #LOOSE} does. */
+        CROWN,
         /** Part of a plate held by what crosses it: walls, floors, roofs. */
         PLATE,
         /** A pane in its own frame: spans one block. */
@@ -80,7 +82,7 @@ public record Material(String name, Form form, double density, double thickness,
     public static final Material DOOR = known(new Material("door", Form.PANE, 700, .04, 5e6, .1, .05, 1, Breach.POOR, false, 0, new Hold(.1, .3, .3, 4, .05, .05)));
     public static final Material ROCK = plate("rock", 2600, 1, 2e6, 0, Breach.ROCK, true, new Hold(1.6, 8, 4, 90, 1.6, 1.4));
     public static final Material SOIL = plate("soil", 1700, 1, 3e4, 0, Breach.EARTH, true, new Hold(1.2, 2.2, .8, 30, .8, .5));
-    public static final Material LEAVES = loose("leaves", 6, 27e3, .5, .05);
+    public static final Material LEAVES = known(new Material("leaves", Form.CROWN, 6, 1, 27e3, .05, .02, .5, Breach.EARTH, false, 0, new Hold(.05, .02, .02, .1, .1, .1)));
     /** Grass, flowers, crops: they bend and stay long after a wall has gone. */
     public static final Material PLANT = loose("plant", 1, 140e3, .1, 0);
     /** Torches, lanterns, pots, carpets. */
