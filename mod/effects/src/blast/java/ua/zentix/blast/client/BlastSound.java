@@ -236,7 +236,12 @@ public final class BlastSound {
 
     /** A blast on its way to the ear, wherever that goes meanwhile. */
     static final class Coming {
-        private final BlastMix.Charge charge;
+        /** So much rock or masonry on the straight way to the ear, m, and only what got away of the wave comes to it (est.). */
+        private static final int THICK = 3;
+        /** Of a charge shut in rock the ground passes on so much, dull (est.): a thud nearby, no blow on the ears. */
+        private static final double THUD = 1e-4;
+
+        private final BlastMix.Charge charge, apart;
         private final Vec3 at;
         private final double high, ground;
         private final long seed;
@@ -244,8 +249,10 @@ public final class BlastSound {
         private final @Nullable BlastEchoes echoes;
         private boolean here;
 
-        Coming(BlastMix.Charge charge, Vec3 at, double high, double ground, long seed) {
+        Coming(BlastMix.Charge charge, double away, Vec3 at, double high, double ground, long seed) {
             this.charge = charge;
+            // half of it out: the walls do not hold it
+            apart = away > .5 ? charge : new BlastMix.Charge(charge.kg(), charge.works() * Math.max(away, THUD), Math.min(charge.crack(), .15));
             this.at = at;
             this.high = high;
             this.ground = ground;
@@ -257,6 +264,18 @@ public final class BlastSound {
         private static boolean open(Vec3 at) {
             ClientLevel level = Minecraft.getInstance().level;
             return level != null && level.getBrightness(LightLayer.SKY, BlockPos.containing(at.add(0, 1, 0))) > 0;
+        }
+
+        /** Whether the blast and the ear are in places of their own, with thick walls or ground between. */
+        private static boolean between(ClientLevel level, Vec3 at, Vec3 ear) {
+            double d = at.distanceTo(ear);
+            int solid = 0;
+            BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+            for (double k = .5; k < d; k++) {
+                Vec3 q = at.lerp(ear, k / d);
+                if (level.getBlockState(p.set(q.x, q.y, q.z)).isSolidRender(level, p) && ++solid >= THICK) return true;
+            }
+            return false;
         }
 
         /** Once a client tick; true: there is nothing more to come. {@code wave} is told once how far off and how strong, Pa, it came. */
@@ -272,6 +291,7 @@ public final class BlastSound {
                 return false;
             }
             here = true;
+            BlastMix.Charge charge = apart != this.charge && between(level, at, ear) ? apart : this.charge;
             if (d < Outdoor.NEAR) arrive(charge, at, seed, clock, echoes);
             else {
                 Outdoor.Path way = way(d, Sightline.trace(Scene.heights(level), at.x, at.y + 1, at.z, ear.x, ear.y, ear.z).pathDifference(), Math.max(1, high), ground);

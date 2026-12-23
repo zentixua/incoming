@@ -11,7 +11,6 @@ import ua.zentix.matter.source.MatterSource;
 import ua.zentix.scene.Scene;
 
 class LandBlastTest {
-    /** From what is hard the wave takes what lies there and no more; far off, where it lifts less than that from loose soil, no more than from soil. */
     /** Rain binds loose soil and what lies on paving; snow is powder in any weather. */
     @Test
     void soakedGroundGivesNothing() {
@@ -23,6 +22,7 @@ class LandBlastTest {
         assertEquals(dry.total(Dust.SNOW).mist(), wet.total(Dust.SNOW).mist());
     }
 
+    /** From what is hard the wave takes what lies there and no more; far off, where it lifts less than that from loose soil, no more than from soil. */
     @Test
     void pavingGivesTheLittleThatLiesOnIt() {
         for (double kg : new double[]{8, 50, 500}) {

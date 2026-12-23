@@ -296,6 +296,11 @@ public final class Wave {
         return kg * share * share * share;
     }
 
+    /** The same as a share of the charge. */
+    public double away() {
+        return kg > 0 ? beyond() / kg : 0;
+    }
+
     private double away(double x, double y, double z) {
         return Math.max(.3, Math.sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy) + (z - cz) * (z - cz)));
     }

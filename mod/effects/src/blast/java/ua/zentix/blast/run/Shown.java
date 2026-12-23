@@ -25,15 +25,16 @@ public final class Shown {
      * @param water depth of the water at the place, m; 0: on land
      * @param digs  soil was thrown out
      * @param ground the block under it
+     * @param away  share of it whose wave gets out past what stands round it, 0..1: little from a closed cellar, none from a cave
      */
-    public record Seen(float kg, float high, float water, boolean digs, BlockState ground) {
-        Seen of(double out, boolean now) {
-            return new Seen((float) out, high, water, now, ground);
+    public record Seen(float kg, float high, float water, boolean digs, BlockState ground, float away) {
+        Seen of(double out, boolean now, double away) {
+            return new Seen((float) out, high, water, now, ground, (float) away);
         }
     }
 
     public static final Running.Type<Seen> TYPE = Running.type(Base.id("explosion"), StreamCodec.composite(ByteBufCodecs.FLOAT, Seen::kg, ByteBufCodecs.FLOAT, Seen::high,
-            ByteBufCodecs.FLOAT, Seen::water, ByteBufCodecs.BOOL, Seen::digs, ByteBufCodecs.idMapper(Block.BLOCK_STATE_REGISTRY), Seen::ground, Seen::new));
+            ByteBufCodecs.FLOAT, Seen::water, ByteBufCodecs.BOOL, Seen::digs, ByteBufCodecs.idMapper(Block.BLOCK_STATE_REGISTRY), Seen::ground, ByteBufCodecs.FLOAT, Seen::away, Seen::new));
     /** Whoever comes within this many ticks still finds its smoke. */
     public static final int LASTS = 1200;
     /** Told this far, m for the cube root of a kilogram, and at most: where it is still heard (est.). */
@@ -60,7 +61,7 @@ public final class Shown {
             if (n.at.distanceTo(at) > Fireball.BALL * Math.cbrt(both) || n.seen.water > 0 != s.water > 0) continue;
             double f = s.kg / both;
             Seen big = f > .5 ? s : n.seen;
-            news.set(i, new News(n.cause, n.at.lerp(at, f), new Seen((float) both, (float) Mth.lerp(f, n.seen.high, s.high), big.water, n.seen.digs || s.digs, big.ground), under));
+            news.set(i, new News(n.cause, n.at.lerp(at, f), new Seen((float) both, (float) Mth.lerp(f, n.seen.high, s.high), big.water, n.seen.digs || s.digs, big.ground, Math.max(n.seen.away, s.away)), under));
             return;
         }
         news.add(new News(cause, at, s, under));

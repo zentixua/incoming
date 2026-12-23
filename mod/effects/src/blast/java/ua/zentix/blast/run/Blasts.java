@@ -18,7 +18,6 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
-import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
@@ -182,7 +181,10 @@ public final class Blasts {
         });
         bus.addListener((TagsUpdatedEvent e) -> known = new Reference2ObjectOpenHashMap<>());
         bus.addListener((DataMapsUpdatedEvent e) -> known = new Reference2ObjectOpenHashMap<>());
-        bus.addListener((ServerAboutToStartEvent e) -> Util.backgroundExecutor().execute(Blast::warm));
+        bus.addListener((ServerAboutToStartEvent e) -> WorkBudget.background(() -> {
+            Blast.warm();
+            return null;
+        }));
     }
 
     void add(ServerLevel level, Waiting w) {
@@ -365,14 +367,14 @@ public final class Blasts {
         World world = world(level, g, BlockPos.containing(at));
         if (Water.in(world::stuff, at.x, at.y, at.z)) Bodies.swimmers(level, w.author, world::stuff, kg, BlockWriter.of(level, w.cause));
         if (blast.out > .1) {
-            seen = seen.of(blast.out, w.breaks && blast.contact.size > 0);
+            seen = seen.of(blast.out, w.breaks && blast.contact.size > 0, seen.water() > 0 ? 1 : blast.wave.away());
             if (w.order == null || w.order.what.shown()) g.shown.add(w.cause, at, seen, false);
             heat(level, at, seen, w.cause);
         }
         // nobody else knows of it, so it is shown whoever shows the charge itself
         if (blast.inside instanceof Blast in && in.out > .1) {
             Vec3 there = new Vec3(in.x, in.y, in.z);
-            Shown.Seen s = seen(world, world::stuff, there, in.out);
+            Shown.Seen s = seen(world, world::stuff, there, in.out).of(in.out, false, in.wave.away());
             g.shown.add(w.cause, there, s, true);
             heat(level, there, s, w.cause);
         }
@@ -530,14 +532,14 @@ public final class Blasts {
             double deep = Water.depth(cells, at.x, at.y, at.z);
             int floor = y;
             while (y - floor < LOOKS && Water.in(cells, at.x, floor - .5, at.z)) floor--;
-            return new Shown.Seen((float) kg, (float) -deep, (float) (deep + at.y - floor), false, window.at(x, y, z));
+            return new Shown.Seen((float) kg, (float) -deep, (float) (deep + at.y - floor), false, window.at(x, y, z), 1);
         }
         for (int k = 0; k < LOOKS; k++) {
             Stuff s = cells.at(x, y - k, z);
             // over water it dries the air like anywhere, but throws no dust
-            if (s.solid() || Water.in(cells, at.x, y - k + .5, at.z)) return new Shown.Seen((float) kg, (float) Math.max(0, at.y - (y - k + 1)), 0, false, window.at(x, y - k, z));
+            if (s.solid() || Water.in(cells, at.x, y - k + .5, at.z)) return new Shown.Seen((float) kg, (float) Math.max(0, at.y - (y - k + 1)), 0, false, window.at(x, y - k, z), 1);
         }
-        return new Shown.Seen((float) kg, LOOKS, 0, false, Blocks.AIR.defaultBlockState());
+        return new Shown.Seen((float) kg, LOOKS, 0, false, Blocks.AIR.defaultBlockState(), 1);
     }
 
     /**

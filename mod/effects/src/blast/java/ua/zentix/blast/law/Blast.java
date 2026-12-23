@@ -125,6 +125,7 @@ public final class Blast {
             // nothing breaks; bodies in the water are Water's, those above it get what comes out
             double under = Water.depth(cells, x, y, z), out = kg * Water.vents(kg, under);
             if (out > .1) wave.run(cells, x, y + under + .05, z, out, null, (bx, by, bz, t, sx, sy, sz) -> {});
+            asked = Worn.NONE;
             return;
         }
         if (ax != 0 || ay != 0 || az != 0) Opening.contact(cells, x, y, z, ax, ay, az, deep, kg, crater, contact);
