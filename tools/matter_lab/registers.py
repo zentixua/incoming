@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Vector registers of the matter engine's programs by AMD's offline compiler (tools/amd_shader_check.py), without a card.
 
-    python3 tools/matter_lab/registers.py march march:NIGHT march:FRONT     a program, then its switches
+    python3 tools/matter_lab/registers.py march march:NIGHT march:FRONT     a program, then its switches (NAME, NAME_1)
     python3 tools/matter_lab/registers.py --who march                       who is live at the fullest place, by definition and use
     python3 tools/matter_lab/registers.py --tree <checkout> march           of another checkout
 
 A card holds a fixed number of registers: the more a ray keeps, the fewer rays it works on while others wait for textures. The compiler takes registers in blocks,
-so `live`, the most values alive at once in its code, says how far the next block is."""
+so `live`, about the most values alive at once in its code (by its text: a write under a mask counts as whole), says how far the next block is."""
 import argparse
 import re
 import subprocess
@@ -24,7 +24,7 @@ def source(folder, name, switches):
         return re.sub(r"^#include (\w+)[^\n]*$", lambda m: expand((folder / f"{m[1]}.glsl").read_text()), text, flags=re.M)
     text = expand((folder / f"{name}.csh").read_text())
     at = text.index("\n", text.index("#version")) + 1
-    return text[:at] + "".join(f"#define {s}\n" for s in switches) + text[at:]
+    return text[:at] + "".join(f"#define {s.replace('_', ' ')}\n" for s in switches) + text[at:]
 
 
 def registers(text):

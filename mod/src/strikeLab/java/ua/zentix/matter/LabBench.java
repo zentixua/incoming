@@ -54,15 +54,8 @@ final class LabBench {
                 Map<String, Double> t = MatterGl.watch.sum(); ms[m][2 * round] = t.get("march") / frames; ms[m][2 * round + 1] = t.get("front") / frames;
                 if (round == 0) { var i = lab.frame(c, c, 16 + frames, 0, true); if (first == null) first = i; apart[m] = new double[]{LabScenes.apart(i, first)}; if (set.containsKey("save")) javax.imageio.ImageIO.write(i, "png", new File(lab.out, name + v + "-" + m + ".png")); }
             }
-            for (int m = 0; m < all.length; m++) System.out.printf(Locale.ROOT, "MARCH %s%s %-40s march %.3f %.3f front %.3f %.3f ms, picture %.2f of 255 from the first%s%n", name, v, all[m], ms[m][0], ms[m][2], ms[m][1], ms[m][3], apart[m][0], size(MatterGl.program("march", all[m].equals("now") ? new String[0] : all[m].split("\\+"))));
+            for (int m = 0; m < all.length; m++) System.out.printf(Locale.ROOT, "MARCH %s%s %-40s march %.3f %.3f front %.3f %.3f ms, picture %.2f of 255 from the first%n", name, v, all[m], ms[m][0], ms[m][2], ms[m][1], ms[m][3], apart[m][0]);
         }
-    }
-
-    /** What the driver says of a program's length and registers, where its binary holds the text (NVIDIA): the fewer registers, the more rays a card works on at once. */
-    private static String size(MatterGl.Program p) {
-        int len = org.lwjgl.opengl.GL20C.glGetProgrami(p.id, org.lwjgl.opengl.GL41C.GL_PROGRAM_BINARY_LENGTH); if (len <= 0) return ""; java.nio.ByteBuffer b = org.lwjgl.BufferUtils.createByteBuffer(len);
-        org.lwjgl.opengl.GL41C.glGetProgramBinary(p.id, new int[1], new int[1], b); byte[] a = new byte[len]; b.get(0, a);
-        var found = java.util.regex.Pattern.compile("\\d+ instructions, \\d+ R-regs").matcher(new String(a, java.nio.charset.StandardCharsets.ISO_8859_1)); return found.find() ? ", " + found.group() : "";
     }
 
     static void run(File out, Map<String, String> set) throws Exception {
