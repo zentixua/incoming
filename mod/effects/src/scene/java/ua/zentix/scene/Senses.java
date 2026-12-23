@@ -91,6 +91,7 @@ final class Senses {
 
     /** Client tick; it stands with the game. */
     static void tick() {
+        Scene.ready();
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || !world.refersTo(mc.level)) {
             world = new WeakReference<>(mc.level);

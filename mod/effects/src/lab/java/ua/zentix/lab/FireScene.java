@@ -13,6 +13,7 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Consequences;
+import ua.zentix.base.api.Heat;
 import ua.zentix.base.api.WorldRules;
 import ua.zentix.destruction.api.Destruction;
 import ua.zentix.fire.Fires;
@@ -25,8 +26,13 @@ final class FireScene implements LabScene {
     static final int LONG = 11, WIDE = 7, HIGH = 4;
 
     static {
-        // all it takes to join the two parts: a mod that has both writes the same
+        // all it takes to join the parts: a mod that has both writes the same
         Consequences.register(ORIGIN, new Consequences() {
+            @Override
+            public void heat(ServerLevel level, Heat heat, Cause cause) {
+                Fires.heat(level, heat, cause);
+            }
+
             @Override
             public void weakened(ServerLevel level, BlockPos at, float left, Cause cause) {
                 Destruction.weakened(level, at, left, cause);
@@ -70,9 +76,15 @@ final class FireScene implements LabScene {
         Cause cause = cause();
         for (int x = 1; x < 3; x++) Fires.light(level, at.offset(x, 0, WIDE - 2), cause);
         Field.of(level).hurry(Integer.getInteger("zentix.lab.hurry", 0));
+        pace(level, 0);
+    }
+
+    /** {@code LAB_PACE}: the fire so many times as fast, after some seconds. */
+    static void pace(ServerLevel level, int after) {
         int pace = Integer.getInteger("zentix.lab.pace", 1);
+        long from = level.getGameTime() + after * 20L;
         if (pace > 1) NeoForge.EVENT_BUS.addListener((ServerTickEvent.Pre e) -> {
-            if (level.getGameTime() % 10 == 0) Field.of(level).hurry((pace - 1) * .5);
+            if (level.getGameTime() >= from && level.getGameTime() % 10 == 0) Field.of(level).hurry((pace - 1) * .5);
         });
     }
 
