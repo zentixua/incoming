@@ -1,5 +1,5 @@
 {
-  "what": "The hard scenes for smoke, dust and haze (README.md). Each view is one sandbox shot: `setup` commands, then `effect` with frames `at` these seconds from `cam` (distance, height above ground, azimuth: 0 south, 90 west, 180 north, 270 east, look height, yaw turn). Wind `standard` blows 6.6 m/s at 10 m, to the northeast. `day`: time of day (default noon); `zoom`; `core` views are the short set.",
+  "what": "The hard scenes for smoke, dust and haze (README.md). Each view is one sandbox shot: `setup` commands, then `effect` with frames `at` these seconds from `cam` (distance, height above ground, azimuth: 0 south, 90 west, 180 north, 270 east, look height, yaw turn). Wind `standard` blows 6.6 m/s at 10 m, to the northeast. `day`: time of day (default noon); `zoom`; `more`: setup of this view alone; `core` views are the short set.",
   "scenes": {
     "house": {
       "asks": "Smoke goes round the house, comes in only through the open door, thins inside after the outside clears.",
@@ -188,6 +188,47 @@
       "effect": "real missile",
       "views": {
         "side": {"core": true, "cam": "150 1.6 0 40", "at": [5, 15, 30, 60, 120, 200]}
+      }
+    },
+    "snow": {
+      "asks": "Deep snow: white powder thrown and lifted, dark only where the charge's own smoke is; the powder settles as snow does.",
+      "setup": ["air standard real"],
+      "effect": "real missile on snow_block",
+      "views": {
+        "side": {"core": true, "cam": "70 1.6 0 12", "at": [1, 3, 8, 15, 30, 60]}
+      }
+    },
+    "water": {
+      "asks": "A white column of drops falls back, its spray runs out over the water and thins; no dust, the fuel's smoke apart above.",
+      "setup": ["scenery grass"],
+      "effect": "blast missile 1 water",
+      "views": {
+        "side": {"core": true, "cam": "120 1.6 0 25", "at": [1, 3, 8, 15, 30, 60]}
+      }
+    },
+    "room-closed": {
+      "asks": "A Shahed-136 in a closed concrete room: the room fills, nothing passes the walls, the smoke stays and thins only by settling.",
+      "setup": ["air standard real"],
+      "effect": "real drone sealed",
+      "views": {
+        "in": {"core": true, "cam": "3 1.6 0 0", "at": [1, 3, 8, 15, 30, 60]}
+      }
+    },
+    "late": {
+      "asks": "A player who joins 20 s after the strike sees the cloud of `crater-fire` as those who saw it from the start.",
+      "setup": ["scenery grass"],
+      "effect": "blast missile 1",
+      "views": {
+        "seen": {"core": true, "cam": "150 1.6 0 40", "at": [22, 30, 60]},
+        "joined": {"core": true, "cam": "150 1.6 0 40", "at": [22, 30, 60], "more": ["rejoin join 20"]}
+      }
+    },
+    "launch-grad": {
+      "asks": "Grad from its launcher: a low cloud of dust and smoke behind and under the tubes, drifting off as one.",
+      "setup": ["scenery grass", "air standard real"],
+      "effect": "launch rocket",
+      "views": {
+        "side": {"core": true, "cam": "45 2 90 8", "at": [1, 3, 8, 15, 30, 60]}
       }
     },
     "nuke-front": {
