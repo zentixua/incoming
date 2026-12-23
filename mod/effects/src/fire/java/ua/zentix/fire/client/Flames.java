@@ -89,6 +89,11 @@ final class Flames {
         if (mc.level != level) {
             clear();
             level = mc.level;
+            if (level != null && GL.getCapabilities().OpenGL44) {
+                GlKeep keep = new GlKeep();
+                Flow.make();
+                keep.restore();
+            }
         }
         if (level == null || !GL.getCapabilities().OpenGL44) return;
         Vec3 eye = e.getCamera().getPosition();
