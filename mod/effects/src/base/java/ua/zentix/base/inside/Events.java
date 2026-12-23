@@ -63,7 +63,7 @@ public final class Events {
 
     public static void register(IEventBus bus) {
         ATTACHMENTS.register(bus);
-        bus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar("1")
+        bus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar(Base.version())
                 .playToClient(Began.TYPE, Began.CODEC, (p, c) -> began(c.player().level(), p))
                 .playToClient(Changed.TYPE, Changed.CODEC, (p, c) -> changed(c.player().level(), p))
                 .playToClient(Ended.TYPE, Ended.CODEC, (p, c) -> ended(c.player().level(), p.id)));

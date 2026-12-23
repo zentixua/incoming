@@ -87,6 +87,8 @@ public final class MatterLab {
     /** Eye, point it looks at, field of view: a still picture of still matter gathered over {@link #frames}. */
     BufferedImage shoot(float ex, float ey, float ez, float tx, float ty, float tz, float fov) {
         screen().forget(); BufferedImage i = null;
+        // what was lit last may be seconds old, and between that and now is no picture: the matter as it is after the steps nobody looked at
+        if (engine.picture.to() != engine.time()) { engine.picture.shine(light.to[0], light.to[1], light.to[2], ball == null ? List.of() : List.of(ball)); engine.picture.since(0); }
         float[] none = null; for (int k = 0; k < frames; k++) i = frame(new float[]{ex, ey, ez, tx, ty, tz, fov}, k == 0 ? none : new float[]{ex, ey, ez, tx, ty, tz, fov}, k, 0, k == frames - 1);
         sheet.add(i); return i;
     }
