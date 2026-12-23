@@ -68,7 +68,7 @@ void main() {
         wm /= wn; vec4 of = max(wm2 / wn - wm * wm, 0.); float dim = .2 * (1. - smoothstep(.015, .03, one));       // the closer, the wider a fold
         broad *= 1. - smoothstep(.1 + dim, .4 + dim, 1. - step_ / steps / max(2. * dot(of.rgb, EYES), 1e-9)); of = sqrt(of);
         ws = clamp(ws / wsn, wm - .7 * of, wm + .7 * of);           // a lone bright ray is no spot either
-        m = mix(m, wm, broad); dev = mix(dev, of, broad); soft = mix(soft, ws, broad);
+        m = mix(m, wm, broad); dev = mix(dev, of, broad);
     } else broad = 0.;
     float age = 0.; vec4 old = vec4(0);
     if (KEEP > 1. && all(greaterThan(pu, vec2(0))) && all(lessThan(pu, vec2(1)))) {
@@ -85,6 +85,8 @@ void main() {
     vec4 lo = m - dev * wide - .004, up = m + dev * wide + .004, kept = clamp(old, lo, up);
     age *= 1. - .75 * clamp(length((old - kept) / (abs(up - lo) + .02)), 0., 1.);
     float fresh = mix(own ? 1. : HALF.x == 2 ? .25 : .5, .5, broad * slides); age = min(age + fresh, mix(KEEP, min(KEEP, 8.), clamp(moved * .5, 0., 1.)));   // a moving past is resampled each frame: a shorter one stays sharp
+    // with no past yet (a quick look round) each lone bright ray stood as a dot: until there is one the whole window speaks
+    if (broad > 0.) soft = mix(soft, mix(wm, ws, clamp((age - .5) / 4., 0., 1.)), broad);
     vec4 now = mix(soft, c, own ? clamp((age - 2.) / 6., 0., 1.) * (1. - broad * slides) : 0.);
     imageStore(O, q, mix(kept, now, min(fresh / age, 1.))); imageStore(OA, q, vec4(x.y, age, x.x, 0));
 }
