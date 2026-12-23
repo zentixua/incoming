@@ -1,11 +1,11 @@
-package ua.zentix.incoming.sound;
+package ua.zentix.base.api.sound;
 
 import java.util.Arrays;
 
 /**
  * Unweighted, normalized source octave spectrum (63 Hz–8 kHz, {@link Propagation#OCTAVES}): total power 0 dB.
  * A source of power L<sub>W</sub> emits level L<sub>W</sub> + {@link #z}(b) in octave b.
- * Mod recording spectra are {@link Spectra}: {@code tools/build_sounds.py} measures them from the loops played in game.
+ * Those of recordings are measured from the files ({@code tools/build_sounds.py}).
  */
 public record Spectrum(double[] bands) {
     public Spectrum {

@@ -38,7 +38,7 @@ Advancements and statistics: `progress.md`. Every friend-or-foe test asks `Sides
   `SalvoData.HEADING_SCATTER` plus lanes, `ApproachCapTest`). Once the route is flown a strip moves onto the final
   straight (`Route.lineStart`): a salvo round turning onto the aim arrives off the line it was given.
   `AreaLoader`, `ArrivalTickets`: `server-chunks.md`. `VirtualFlights`: `entity.md`.
-- `FarFlights`: tracks of projectiles absent as entities, audible to `Hearing.audible` (`sound/Propagation`; the same number gives
+- `FarFlights`: tracks of projectiles absent as entities, audible to `Hearing.audible` (`base/api/sound/Propagation`; the same number gives
   client volume; obstruction is client-only) and visible to `visibility.far_range` nearest first;
   `FarFlight.ground` under a burning booster feeds the launch cloud.
 - Cloud events (`S2C.Blast`, bomb entry, vent, collapse, SAM burst) all go through `StrikeClouds.send`

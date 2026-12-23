@@ -2,6 +2,7 @@ package ua.zentix.incoming.client.sound;
 
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
+import ua.zentix.scene.sound.Loudness;
 import ua.zentix.incoming.client.flight.FlightTrack;
 import ua.zentix.incoming.client.ClientWeaponSpec;
 import ua.zentix.incoming.client.fx.BlastSource;
@@ -9,7 +10,7 @@ import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.guidance.Ballistics;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.sound.Noise;
-import ua.zentix.incoming.sound.Propagation;
+import ua.zentix.base.api.sound.Propagation;
 import ua.zentix.incoming.strike.Hearing;
 import ua.zentix.incoming.strike.WeaponSpec;
 import ua.zentix.incoming.strike.WeaponType;

@@ -2,6 +2,11 @@ package ua.zentix.incoming.client.sound;
 
 import org.junit.jupiter.api.Test;
 import net.minecraft.world.phys.Vec3;
+import ua.zentix.scene.sound.BlastVoices;
+import ua.zentix.scene.sound.Envelope;
+import ua.zentix.scene.sound.Mix;
+import ua.zentix.scene.sound.Quarters;
+import ua.zentix.scene.sound.Rumble;
 import ua.zentix.incoming.client.fx.BlastSource;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.nuclear.model.CraterModel;
@@ -24,6 +29,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *  free channels); yielded and not taken - into a hum ({@link Rumble}) with the same power.
  */
 class BlastVoicesTest {
+    private static final int CAP = BlastVoices.cap(BlastVoices.MONO, BlastVoices.STEREO, ClientSounds.OTHERS);
+
     /**
      * One-time sound without an engine, with a channel life like the engine: sounds up to {@code end}; gave in - the tick is still full, then the tick subsides
      * {@link BlastVoices#FADE} and stops; the stopped channel holds the channel for another tick - the engine will return it to the pool in its
@@ -88,12 +95,11 @@ class BlastVoicesTest {
      */
     @Test
     void ceilingFromTheChannelCount() {
-        assertEquals(236, BlastVoices.reach(255, 1));
-        assertEquals(96, BlastVoices.CAP);
-        assertEquals(BlastVoices.CAP, BlastVoices.cap(BlastVoices.MONO, BlastVoices.STEREO));
-        assertEquals(4, BlastVoices.cap(30, 0));
-        assertEquals(236 - VoiceBudget.CAP - Rumble.QUADRANTS - Quarters.N - BlastVoices.NUKE - BlastVoices.WORLD - BlastVoices.HEADROOM,
-                BlastVoices.CAP);
+        assertEquals(236, BlastVoices.reach(255, 1, ClientSounds.OTHERS));
+        assertEquals(96, CAP);
+        assertEquals(4, BlastVoices.cap(30, 0, ClientSounds.OTHERS));
+        assertEquals(236 - VoiceBudget.CAP - Rumble.QUADRANTS - Quarters.N - ClientSounds.NUKE - BlastVoices.WORLD - BlastVoices.HEADROOM,
+                CAP);
     }
 
     /**
@@ -127,7 +133,7 @@ class BlastVoicesTest {
     void reserveNeverYieldsTheLoudestNorAProtectedAttack() {
         double[] clock = {0};
         Mix mix = new Mix();
-        BlastVoices voices = new BlastVoices(new Rumble());
+        BlastVoices voices = new BlastVoices(new Rumble(), CAP);
         BlastVoices.Voice near = voices.admit(flat(mix, 0, 1, 300), fakes(clock, 4, 300), 0, 0, 1, 1, 1, 12);
         assertNotNull(near, "the reserve launched a nearby attack");
         voices.started(near, 4, 0);
@@ -140,7 +146,7 @@ class BlastVoicesTest {
 
         clock[0] = 0;
         mix = new Mix();
-        voices = new BlastVoices(new Rumble());
+        voices = new BlastVoices(new Rumble(), CAP);
         BlastVoices.Voice tail = voices.admit(flat(mix, 0, 0.9, 300), fakes(clock, 4, 300), 0, 0, 1, 1, 1, 1000);
         clock[0] = 20;
         mix.at(20);
@@ -173,7 +179,7 @@ class BlastVoicesTest {
     void theReserveBelongsToTheLoudest() {
         double[] clock = {0};
         Mix mix = new Mix();
-        BlastVoices voices = new BlastVoices(new Rumble());
+        BlastVoices voices = new BlastVoices(new Rumble(), CAP);
         BlastVoices.Voice first = voices.admit(flat(mix, 0, 0.5, 300), fakes(clock, 4, 300), 0, 0, 1, 1, 1, 1000);
         assertNotNull(first);
         clock[0] = 10;
@@ -261,8 +267,8 @@ class BlastVoicesTest {
         double[] clock = {0};
         Mix mix = new Mix();
         Rumble rumble = new Rumble();
-        BlastVoices voices = new BlastVoices(rumble);
-        Pool pool = new Pool(BlastVoices.reach(BlastVoices.MONO, BlastVoices.STEREO), Rumble.QUADRANTS + Quarters.N);
+        BlastVoices voices = new BlastVoices(rumble, CAP);
+        Pool pool = new Pool(BlastVoices.reach(BlastVoices.MONO, BlastVoices.STEREO, ClientSounds.OTHERS), Rumble.QUADRANTS + Quarters.N);
         BlastVoices.Voice nearVoice = null;
         List<Fake> nearSounds = null;
         double nearBorn = Double.NaN, nearYield = Double.NaN;
@@ -289,7 +295,7 @@ class BlastVoicesTest {
                     }
                 } else if ((int) fall == tick) {
                     float v = Sources.volume(ejecta, new Vec3(ear.x + dist[i] * Math.cos(az[i]), 65, ear.z + dist[i] * Math.sin(az[i])), ear,
-                            ua.zentix.incoming.sound.Propagation.Weather.NOON);
+                            ua.zentix.base.api.sound.Propagation.Weather.NOON);
                     if (v < 0.005f) continue;
                     b = mix.blast(tick);
                     Mix.Layer layer = new Mix.Layer(max[4], energy[4][i % 4], 1, v, Mix.Kind.APART, 0);
@@ -416,7 +422,7 @@ class BlastVoicesTest {
         double[] clock = {0};
         Mix mix = new Mix();
         Rumble rumble = new Rumble();
-        BlastVoices voices = new BlastVoices(rumble);
+        BlastVoices voices = new BlastVoices(rumble, CAP);
         // the whole vote is not taken
         Mix.Blast all = flat(mix, 0, 0.2, 100);
         BlastVoices.Voice v = voices.admit(all, fakes(clock, 3, 100), 0, 0, 1, 1, 1, Integer.MAX_VALUE);
@@ -428,7 +434,7 @@ class BlastVoicesTest {
         // one of two equals is taken: the untaken one - in a rumble immediately, the taken one subsides, the sum is the same every tick
         Mix mix2 = new Mix();
         Rumble rumble2 = new Rumble();
-        BlastVoices voices2 = new BlastVoices(rumble2);
+        BlastVoices voices2 = new BlastVoices(rumble2, CAP);
         Mix.Blast two = mix2.blast(0);
         two.add(new Mix.Layer(MixTest.flat(0.1, 100), 1, 1, true));
         two.add(new Mix.Layer(MixTest.flat(0.1, 100), 1, 1, true));
@@ -548,7 +554,7 @@ class BlastVoicesTest {
                 sub = MixTest.load("blast_sub", 2, rate);
         float[][][] env = {envelopes(near, rate), envelopes(mid, rate), envelopes(far, rate), envelopes(sub, rate)};
         float[][] max = {MixTest.envelope(near, rate), MixTest.envelope(mid, rate), MixTest.envelope(far, rate), MixTest.envelope(sub, rate)};
-        for (int cap : new int[]{BlastVoices.CAP, 24}) raid(cap, env, max);
+        for (int cap : new int[]{CAP, 24}) raid(cap, env, max);
     }
 
     private static float[][] envelopes(float[][] variants, int rate) {

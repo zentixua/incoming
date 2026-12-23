@@ -1,6 +1,10 @@
 package ua.zentix.incoming.client.sound;
 
 import org.junit.jupiter.api.Test;
+import ua.zentix.scene.sound.Envelope;
+import ua.zentix.scene.sound.Envelopes;
+import ua.zentix.scene.sound.Loudness;
+import ua.zentix.scene.sound.Mix;
 import ua.zentix.incoming.client.fx.BlastSource;
 import ua.zentix.incoming.strike.WeaponType;
 

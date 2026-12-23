@@ -1,4 +1,4 @@
-package ua.zentix.incoming.client.sound;
+package ua.zentix.scene.sound;
 
 import org.jetbrains.annotations.Nullable;
 
@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * Rumble of blasts without engine voices (without Minecraft, covered by a unit test): those yielding slots
  * ({@link BlastVoices}) or never admitted play as a sum in {@link #QUADRANTS} loops around the ear, rather than
- * their own one-shots — like fire roar ({@link FireRoar}) and nuclear destruction ({@link Clatter}). Blasts at
+ * their own one-shots. Blasts at
  * different sites are incoherent, so powers add; loop is noise with far-perspective tail spectrum
  * ({@code blast.rumble}, {@code build_sounds.py rumble}), gain is square root of summed members each engine tick:
  * <ul>
@@ -22,7 +22,7 @@ import java.util.List;
  * voices, minus f² × what they play (f is their gain, {@link #voice}); engine-refused layers join rumble
  * immediately and entirely;</li>
  * <li>direction is cos²/sin² between two neighbouring loops (weights sum to 1); loops are east, south, west, north;</li>
- * <li>loop pitch is power-weighted member pitch (Sachs: Grad recording faster, missile slower), highs likewise
+ * <li>loop pitch is power-weighted member pitch (Sachs: a small charge's recording faster, a big one's slower), highs likewise
  * power-weighted path highs: a still-playing voice does not affect rumble timbre; no rumble yet (loop starts
  * early) — timbre from those that will enter it.</li>
  * </ul>
@@ -33,26 +33,28 @@ import java.util.List;
  * Approximation: all members share one rumble-tail spectrum; attacks are inaudible in rumble (envelope uses
  * 400 ms windows), sparse members leave rumble uneven — only the loop is steady.
  */
-final class Rumble {
+public final class Rumble {
+    /** Pitch the game plays ({@code SoundEngine.calculatePitch}). */
+    public static final double PITCH_MIN = 0.5, PITCH_MAX = 2;
     /** Quarters around ear (budget, like {@link Quarters#N}). */
-    static final int QUADRANTS = 4;
+    public static final int QUADRANTS = 4;
     /** Loop without members for this many ticks releases its channel (budget). */
-    static final int HOLD = 20;
+    public static final int HOLD = 20;
 
     /**
      * Blast in rumble: direction, pitch, power fraction behind ear barrier and its voices' highs; {@code voiced}
      * says which engine voices (layer order, {@link Mix.Blast#voiced}) still play and fade from {@code from} over
      * {@code fade} ticks (null — no voices: whole blast in rumble).
      */
-    static final class Member {
-        final Mix.Blast blast;
-        final double azimuth;
-        final float pitch, gain, highs;
-        final boolean @Nullable [] voiced;
-        final double from;
-        final int fade;
+    public static final class Member {
+        public final Mix.Blast blast;
+        public final double azimuth;
+        public final float pitch, gain, highs;
+        public final boolean @Nullable [] voiced;
+        public final double from;
+        public final int fade;
 
-        Member(Mix.Blast blast, double azimuth, float pitch, float gain, float highs, boolean @Nullable [] voiced, double from, int fade) {
+        public Member(Mix.Blast blast, double azimuth, float pitch, float gain, float highs, boolean @Nullable [] voiced, double from, int fade) {
             this.blast = blast;
             this.azimuth = azimuth;
             this.pitch = pitch;
@@ -67,7 +69,7 @@ final class Rumble {
          * Member power in rumble at engine tick {@code sound}, mix at its own tick, relative to ceiling: everything
          * blast would play through voices, minus f² × what its fading voices still play.
          */
-        double power(double sound) {
+        public double power(double sound) {
             double k = blast.factor(), all = blast.voiced(blast.now(), null);
             if (voiced != null) {
                 double f = voice(sound, from, fade);
@@ -77,7 +79,7 @@ final class Rumble {
         }
 
         /** Power after voices fully fade: loop uses it to start early and leave. */
-        double potential() {
+        public double potential() {
             double k = blast.factor();
             return gain * k * k * blast.voiced(blast.now(), null);
         }
@@ -87,7 +89,7 @@ final class Rumble {
      * Gain (amplitude) at {@code now} of a voice yielded at engine tick {@code from}: first tick after yielding
      * stays full (loop not yet present starts next client tick), then fades to zero over {@code fade} ticks.
      */
-    static double voice(double now, double from, int fade) {
+    public static double voice(double now, double from, int fade) {
         if (fade <= 0) return 0;
         return Math.max(0, Math.min(1, 1 - (now - from - 1) / fade));
     }
@@ -98,12 +100,12 @@ final class Rumble {
     private final int[] quiet = new int[QUADRANTS];
 
     /** Entire {@code blast} (in mix) enters rumble, from {@code azimuth} relative to ear (atan2(dz, dx)). */
-    Member add(Mix.Blast blast, double azimuth, float pitch, float gain, float highs, double now, int fade) {
+    public Member add(Mix.Blast blast, double azimuth, float pitch, float gain, float highs, double now, int fade) {
         return add(blast, azimuth, pitch, gain, highs, null, now, fade);
     }
 
     /** Blast enters rumble, its {@code voiced} voices fading from engine tick {@code now} over {@code fade} ticks. */
-    Member add(Mix.Blast blast, double azimuth, float pitch, float gain, float highs, boolean @Nullable [] voiced, double now, int fade) {
+    public Member add(Mix.Blast blast, double azimuth, float pitch, float gain, float highs, boolean @Nullable [] voiced, double now, int fade) {
         Member m = new Member(blast, azimuth, pitch, gain, highs, voiced, now, fade);
         members.add(m);
         return m;
@@ -112,7 +114,7 @@ final class Rumble {
     /**
      * Engine tick {@code sound} (mix at its own tick, {@link Mix#at}): remove finished members, loop powers, pitches and highs.
      */
-    void tick(double sound) {
+    public void tick(double sound) {
         members.removeIf(m -> m.blast.ended(m.blast.now()));
         Arrays.fill(power, 0);
         Arrays.fill(potential, 0);
@@ -156,23 +158,23 @@ final class Rumble {
     }
 
     /** Game power of loop {@code q} after {@link #tick}, relative to ceiling (like {@link Mix.Blast#heard}). */
-    double power(int q) {
+    public double power(int q) {
         return power[q];
     }
 
     /** Loop {@code q} power when its members' voices fade. */
-    double potential(int q) {
+    public double potential(int q) {
         return potential[q];
     }
 
     /**
      * Play loop {@code q}: rumble has something to play — whole sum {@code total} gain (from all quarters'
      * {@link #potential}, {@link #potentialTotal}) is positive — and quarter has a share. Rumble members are blasts
-     * audible at ear (decided by their sound, {@link BlastSounds}); no loop file-volume threshold here: remixing
+     * audible at ear (decided by their sound); no loop file-volume threshold here: remixing
      * changes it (review R11). Per-loop thresholds would remove a member between two loops depending on azimuth
      * (review R9).
      */
-    boolean plays(int q, float total) {
+    public boolean plays(int q, float total) {
         return potential[q] > 0 && total > 0;
     }
 
@@ -180,48 +182,48 @@ final class Rumble {
      * Hold loop {@code q} (once per client tick): playing ({@link #plays}: entire rumble audible once voices fade,
      * quarter has a share), or silent for no more than {@link #HOLD} ticks.
      */
-    boolean keep(int q, float total) {
+    public boolean keep(int q, float total) {
         quiet[q] = plays(q, total) ? 0 : quiet[q] + 1;
         return quiet[q] <= HOLD;
     }
 
     /** Loop {@code q} direction from ear: azimuth atan2(dz, dx). */
-    static double azimuth(int q) {
+    public static double azimuth(int q) {
         return 2 * Math.PI * q / QUADRANTS;
     }
 
-    float pitch(int q) {
-        return (float) Math.max(BlastMix.PITCH_MIN, Math.min(BlastMix.PITCH_MAX, pitch[q]));
+    public float pitch(int q) {
+        return (float) Math.max(PITCH_MIN, Math.min(PITCH_MAX, pitch[q]));
     }
 
-    float highs(int q) {
+    public float highs(int q) {
         return (float) highs[q];
     }
 
     /** Loop gain (0..1) for a {@code fileLufs} file to play at {@code power} relative to ceiling. */
-    static float volume(double power, double fileLufs) {
+    public static float volume(double power, double fileLufs) {
         return (float) Math.min(1, Math.sqrt(Math.max(0, power) * Mix.CEILING / Envelope.meanSquare(fileLufs)));
     }
 
     /** All-rumble power once its members' voices fade. */
-    double potentialTotal() {
+    public double potentialTotal() {
         double s = 0;
         for (double p : potential) s += p;
         return s;
     }
 
     /** All-rumble power relative to ceiling. */
-    double total() {
+    public double total() {
         double s = 0;
         for (double p : power) s += p;
         return s;
     }
 
-    int size() {
+    public int size() {
         return members.size();
     }
 
-    void clear() {
+    public void clear() {
         members.clear();
         Arrays.fill(power, 0);
         Arrays.fill(potential, 0);

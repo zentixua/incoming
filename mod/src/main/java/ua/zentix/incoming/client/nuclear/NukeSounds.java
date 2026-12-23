@@ -18,7 +18,7 @@ import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.far.FarTerrain;
 import ua.zentix.incoming.client.far.Sightline;
 import ua.zentix.incoming.client.fx.CameraShake;
-import ua.zentix.incoming.client.sound.AmbientLoop;
+import ua.zentix.scene.sound.AmbientLoop;
 import ua.zentix.incoming.client.sound.BlastPulse;
 import ua.zentix.incoming.client.sound.BlastSounds;
 import ua.zentix.incoming.client.sound.Clatter;
@@ -26,7 +26,7 @@ import ua.zentix.incoming.client.sound.ClientSounds;
 import ua.zentix.incoming.client.sound.Outdoor;
 import ua.zentix.incoming.client.sound.OwnSources;
 import ua.zentix.incoming.client.sound.SirenSound;
-import ua.zentix.incoming.client.sound.SoundFilters;
+import ua.zentix.scene.sound.SoundFilters;
 import ua.zentix.incoming.client.sound.Sources;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.sound.Noise;
@@ -38,7 +38,7 @@ import ua.zentix.incoming.nuclear.model.BodySway;
 import ua.zentix.incoming.nuclear.model.HearingModel;
 import ua.zentix.incoming.nuclear.radiation.Shielding;
 import ua.zentix.incoming.registry.ModSounds;
-import ua.zentix.incoming.sound.Propagation;
+import ua.zentix.base.api.sound.Propagation;
 import ua.zentix.incoming.util.SoundWeather;
 import ua.zentix.incoming.warhead.GroundMaterial;
 
@@ -208,7 +208,7 @@ public final class NukeSounds {
         private final List<SoundInstance> shots = new ArrayList<>();
         /** Wave-removed glass/debris near listener, to ear ({@link #clatter}); played events for scenario line. */
         private final List<Ruins> ruinPackets = new ArrayList<>();
-        private final Clatter clatter = new Clatter(new ua.zentix.incoming.sound.Spectrum[]{Sources.RUIN_GLASS.spectrum(), Sources.RUIN_CLATTER.spectrum()});
+        private final Clatter clatter = new Clatter(new ua.zentix.base.api.sound.Spectrum[]{Sources.RUIN_GLASS.spectrum(), Sources.RUIN_CLATTER.spectrum()});
         private final Map<Clatter.Event, WaveEvents.Receipt> traced = ClientNuclear.DIAG ? new IdentityHashMap<>() : null;
         private final Clatter.ArrivalTrace arrivalTrace = ClientNuclear.DIAG ? this::traceArrival : null;
         private final List<Clatter.Play> plays = new ArrayList<>();

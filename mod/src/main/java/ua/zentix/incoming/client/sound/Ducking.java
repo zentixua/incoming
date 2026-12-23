@@ -1,5 +1,7 @@
 package ua.zentix.incoming.client.sound;
 
+import ua.zentix.scene.sound.Mix;
+
 /**
  * Projectile engines dip briefly when a loud blast reaches the ear and recover in just over a second (without
  * Minecraft, covered by a unit test). Games with a “loudness window” (HDR audio) mix this way: loud sound briefly
@@ -15,7 +17,7 @@ final class Ducking {
     /** Hold attenuation for this many ticks, then release at {@link #RELEASE} dB per tick. */
     static final int HOLD = 4;
     /** Release, dB per tick (6 dB/s: full depth in ~1.3 s). */
-    static final double RELEASE = 0.3;
+    static final double RELEASE = Mix.RELEASE;
 
     private double db;
     private int hold;

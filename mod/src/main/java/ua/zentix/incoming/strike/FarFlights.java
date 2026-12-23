@@ -18,7 +18,7 @@ import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.entity.BunkerBusterEntity;
 import ua.zentix.incoming.entity.StrikeProjectile;
 import ua.zentix.incoming.net.S2C;
-import ua.zentix.incoming.sound.Propagation;
+import ua.zentix.base.api.sound.Propagation;
 import ua.zentix.incoming.util.SoundWeather;
 import ua.zentix.incoming.util.Terrain;
 

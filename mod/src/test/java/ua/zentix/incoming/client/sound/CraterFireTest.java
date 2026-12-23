@@ -2,12 +2,15 @@ package ua.zentix.incoming.client.sound;
 
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
+import ua.zentix.scene.sound.Loudness;
+import ua.zentix.scene.sound.PowerMix;
+import ua.zentix.scene.sound.Quarters;
 import ua.zentix.incoming.client.fx.BlastSource;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.sound.Noise;
-import ua.zentix.incoming.sound.Propagation;
+import ua.zentix.base.api.sound.Propagation;
 import ua.zentix.incoming.sound.Spectra;
-import ua.zentix.incoming.sound.Spectrum;
+import ua.zentix.base.api.sound.Spectrum;
 import ua.zentix.incoming.strike.WeaponType;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -68,7 +71,7 @@ class CraterFireTest {
                 Quarters q = new Quarters();
                 for (int i = 0; i < n; i++) q.add(azimuth, one, 1, 1);
                 double power = 0;
-                for (int k = 0; k < Quarters.N; k++) power += Math.pow(q.volume(k, Loudness.Law.STRIKE, Spectra.BLAST_FIRE_LUFS), 2);
+                for (int k = 0; k < Quarters.N; k++) power += Math.pow(q.volume(k, Loudness.Law.QUARTER, Spectra.BLAST_FIRE_LUFS), 2);
                 // what it sounds like: files with their real average volume at loop volumes
                 double played = file + 10 * Math.log10(power);
                 if (wanted <= Loudness.CEILING_LUFS) assertEquals(wanted, played, 0.3, n + " fires, azimuth " + azimuth + ": sum below the ceiling - as computed");

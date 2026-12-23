@@ -3,9 +3,13 @@ package ua.zentix.incoming.client.sound;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.phys.Vec3;
+import ua.zentix.scene.sound.Ear;
+import ua.zentix.scene.sound.Loudness;
+import ua.zentix.scene.sound.Quarters;
+import ua.zentix.scene.sound.SoundFilters;
 import ua.zentix.incoming.client.fx.FuelBurn;
 import ua.zentix.incoming.sound.Noise;
-import ua.zentix.incoming.sound.Propagation;
+import ua.zentix.base.api.sound.Propagation;
 import ua.zentix.incoming.strike.Hearing;
 import ua.zentix.incoming.util.SoundWeather;
 
