@@ -7,7 +7,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); states=$(realpath -m "$1"); out=$(realpath -m "$2"); shift 2; mkdir -p "$states" "$out"
 [ $# -gt 0 ] || set -- near-1 near-4 near-9 inside-4 far-4 far-15 raid-9 raid-in-9 medium-1 medium-4
-if [ -z "${NOBUILD:-}" ]; then (cd "$here/../../mod" && ./gradlew --daemon -q matterLabClasspath devtestClasses >&2); fi
+if [ -z "${NOBUILD:-}" ]; then (cd "$here/../../mod" && ./gradlew --daemon -q matterLabClasspath devtestClasses strikeLabClasses >&2); fi
 export NOBUILD=1; high=${HIGH:-slots=640 few=205 angle=.008}; medium=${MEDIUM:-slots=448 few=102 angle=.011}
 one="kg=150 fuel=275"; raid="$one many=300 over=30 radius=250"
 play() {  # name, run's state folder, second, end of the run, settings, eye

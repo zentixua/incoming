@@ -4,6 +4,9 @@ __pycache__/
 *.pyc
 mod/.gradle/
 mod/build/
+mod/matter/build/
+mod/effects/build/
+mod/effects/run/
 mod/run/
 mod/runs/
 tools/.sound-cache/

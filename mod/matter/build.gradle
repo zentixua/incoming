@@ -1,0 +1,15 @@
+// The matter engine (.claude/rules/matter.md): Minecraft and NeoForge only, nothing of ours on its class path.
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev'
+}
+apply from: rootProject.file('gradle/library.gradle')
+
+sourceSets {
+    // its lab and examples, not in the jar
+    lab {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+neoForge.addModdingDependenciesTo(sourceSets.lab)

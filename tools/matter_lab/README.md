@@ -21,7 +21,7 @@ A line every ten steps gives what the sources put in (soot, fine dust + the wave
 holds. About half a minute of CPU for a second of a missile strike; keys: `angle` (cell seen from the eye, rad), `dist`, `up`, `fov`, `slots`, `wind`.
 
 ## The engine itself
-`run.sh` runs the mod's engine and picture without the game: `mod/src/matterLab` is the engine's own lab, built without Incoming (`MatterLab`, `LabExamples`), `StrikeLab` and `LabScenes` in devtest add our strikes; `NOBUILD=1` skips Gradle.
+`run.sh` runs the mod's engine and picture without the game: `mod/matter/src/lab` is the engine's own lab, built without Incoming (`MatterLab`, `LabExamples`), `StrikeLab` and `LabScenes` in `mod/src/strikeLab` add our strikes; `NOBUILD=1` skips Gradle.
 ```sh
 tools/matter_lab/run.sh strike /tmp/m end=9                          # or house; saves strike-<seconds>.state and pictures
 tools/matter_lab/run.sh view /tmp/v state=/tmp/m/strike-2.0.state view=near,mid,far,inside light=day,low,night,dull,back width=1280
