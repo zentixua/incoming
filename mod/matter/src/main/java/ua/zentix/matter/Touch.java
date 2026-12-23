@@ -50,7 +50,7 @@ final class Touch {
         if (clear.length < n) clear = new float[2 * n];
         for (int i = n - 1; i >= 0; i--) {
             clear[i] = Float.NEGATIVE_INFINITY;
-            for (int l = 0; l < MatterGrid.LEVELS; l++) {
+            for (int l = 0; l < grid.deep; l++) {
                 if (grid.levels.get(l).isEmpty()) continue;
                 bare = false; stands = Float.NEGATIVE_INFINITY; reach(grid, now.get(i), i, l); if (bare) clear[i] = Math.max(clear[i], stands);
             }

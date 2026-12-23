@@ -67,11 +67,28 @@ public final class ExplosionGameTests {
         });
     }
 
+    /** A strong charge is counted beside the tick; two metres from a free wall of bricks it leaves little of it. */
+    @GameTest(template = "pad", batch = "strong", timeoutTicks = 4000)
+    public static void aStrongOneBreaksTheWallBesideIt(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        // out of the box of barriers a test stands in: it holds the wave as a bunker does
+        BlockPos at = floor(t, Blocks.STONE).above(16);
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-4, -4, -4), at.offset(4, -1, 4))) level.setBlockAndUpdate(p, Blocks.STONE.defaultBlockState());
+        Iterable<BlockPos> wall = BlockPos.betweenClosed(at.offset(3, 0, -4), at.offset(3, 5, 4));
+        for (BlockPos p : wall) level.setBlockAndUpdate(p, Blocks.BRICKS.defaultBlockState());
+        t.startSequence().thenWaitUntil(() -> t.assertTrue(level.isPositionEntityTicking(at), "the place is loading")).thenExecute(() -> level.explode(null, at.getX() + .5, at.getY() + 1, at.getZ() + .5, 8, Level.ExplosionInteraction.BLOCK))
+                .thenWaitUntil(() -> {
+            int left = 0;
+            for (BlockPos p : wall) if (level.getBlockState(p).is(Blocks.BRICKS)) left++;
+            t.assertTrue(left < 10, left + " bricks of 54 stand");
+        }).thenSucceed();
+    }
+
     private interface Goes {
         void off(ServerLevel level, Vec3 at);
     }
 
-    private static BlockPos floor(GameTestHelper t, Block of) {
+    static BlockPos floor(GameTestHelper t, Block of) {
         BlockPos at = t.absolutePos(new BlockPos(2, 5, 2));
         // a fall of the test beside this one would take this blast for its own, and knows nothing of this floor
         Destruction.finish(t.getLevel(), at, 64);

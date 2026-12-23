@@ -33,11 +33,13 @@ public final class StrikeLab {
             case "fall" -> LabScenes.fall(out, set);
             case "tunnel" -> LabScenes.tunnel();
             case "pieces" -> LabScenes.pieces();
+            case "vast" -> LabScenes.vast();
             case "corner" -> LabScenes.corner();
             case "late" -> LabScenes.late(out, set);
             case "view" -> LabScenes.view(out, set);
             case "check" -> LabScenes.check(set);
             case "seam" -> LabScenes.seam(out, set);
+            case "mushroom" -> LabMushroom.run(out, set);
             case "film" -> LabScenes.film(out, set);
             case "fire" -> LabScenes.fire(out, set);
             default -> LabScenes.run(args[0], out, set);

@@ -3,6 +3,7 @@ package ua.zentix.blast.run;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
@@ -32,6 +33,7 @@ import ua.zentix.blast.law.Charge;
 public final class Takeover {
     private final ResourceLocation origin;
     private final Predicate<Explosion> ours;
+    private final BiPredicate<Explosion, Entity> spared;
     /** The explosion whose event is under way, and its blocks before any listener. */
     private Explosion asked;
     private List<BlockPos> first = List.of();
@@ -41,8 +43,14 @@ public final class Takeover {
      * @param ours false for an explosion that stays as its author made it
      */
     public Takeover(ResourceLocation origin, Predicate<Explosion> ours) {
+        this(origin, ours, (x, body) -> false);
+    }
+
+    /** @param spared whom an explosion of ours leaves alone because its author does, by code the game does not know of */
+    public Takeover(ResourceLocation origin, Predicate<Explosion> ours, BiPredicate<Explosion, Entity> spared) {
         this.origin = origin;
         this.ours = ours;
+        this.spared = spared;
     }
 
     public void register(IEventBus bus) {
@@ -54,6 +62,11 @@ public final class Takeover {
     /** How those it hurts die: the game keeps it to itself, and an exception may go by it. */
     public static DamageSource source(Explosion x) {
         return Author.source(x);
+    }
+
+    /** Its blast is ours and so is how it looks and sounds: whoever shows it in a way of its own keeps still. */
+    public static boolean took(Explosion x) {
+        return Quiet.is(x);
     }
 
     private boolean takes(ExplosionEvent.Detonate e) {
@@ -76,7 +89,7 @@ public final class Takeover {
         LongOpenHashSet shut = new LongOpenHashSet();
         for (BlockPos p : was) shut.add(ChunkPos.asLong(p));
         for (BlockPos p : blocks) shut.remove(ChunkPos.asLong(p));
-        Author author = new Author(x);
+        Author author = new Author(x, spared);
         Blasts.ALL.add(level, new Blasts.Waiting(author, cause(level, x), x.center(), Charge.ofPower(x.radius()), bodies, author.weak(level, blocks),
                 x.interactsWithBlocks() && (was.isEmpty() || !blocks.isEmpty()), shut, null));
         blocks.clear();

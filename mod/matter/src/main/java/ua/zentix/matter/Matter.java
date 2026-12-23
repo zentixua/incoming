@@ -84,7 +84,7 @@ public final class Matter {
         private @Nullable DoubleUnaryOperator burning;
         private @Nullable DoubleFunction<Front> left;
         private @Nullable Glow glow;
-        private boolean sudden, wide, live;
+        private boolean sudden, wide, vast, live;
         /** Age up to which its matter was given, s; NaN before the first step. */
         private double given = Double.NaN;
         /** Age at which it could have begun, but a step already had enough to do; NaN: it did not wait. */
@@ -117,6 +117,9 @@ public final class Matter {
 
         /** Its matter is born over a stretch of land: the walls round its middle do not hold it. */
         public Event wide() { wide = true; return this; }
+
+        /** Its cloud grows kilometres high: the engine takes its coarsest cells to it. */
+        public Event vast() { vast = true; return this; }
 
         /** Gives nothing more. What is in the air, and a front on its way, go on. */
         public void stop() { drop(e -> e == this); }
@@ -564,7 +567,7 @@ public final class Matter {
             MatterCalls.mark("pace"); List<Release> in = new ArrayList<>();
             // the wind of that moment: a joiner's past had its own
             Surroundings.Wind w = around.wind(level, Math.max(now - t, 0));
-            engine.law.windX = (float) w.x(); engine.law.windZ = (float) w.z();
+            engine.vast = events.stream().anyMatch(s -> s.vast && s.age(t, now) + STEP > 0); engine.law.windX = (float) w.x(); engine.law.windZ = (float) w.z();
             // the wind's ground is the last one's that gives, whoever waits
             for (Event s : events) { double until = s.age(t, now) + step; if (until > 0 && !(until <= s.given)) engine.law.ground = (float) s.ground; }
             // of very many the engine may have no place for all: who had to wait goes first, and gives at once what it owes

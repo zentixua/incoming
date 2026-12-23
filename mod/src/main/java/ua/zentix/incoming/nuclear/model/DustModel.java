@@ -291,37 +291,10 @@ public final class DustModel {
     }
 
     /**
-     * Conventional charge (chemical HE) blast dust layer: same entrainment, Kuhl layer during blast phase, inflow and bins
-     * as nuclear ({@link #column}), with nuclear yield giving the same ground pressure ({@code yieldKt}, see
-     * {@code client.fx.smoke.CloudModel#equivalentKt}). HE has no ground-heating flash (fireball — milliseconds):
-     * heated-ground top {@code buoyant} is zero; after the phase, air turbulence grows the layer — handled by the conventional
-     * blast cloud. {@code ballM} is charge fireball radius, m (stem inflow, {@link Column#stemFrom}).
-     * <p>
-     * Law outside its data range: Gaj &amp; Small entrainment was derived for a steady boundary layer, whereas charges of
-     * tens of kilograms have a milliseconds-long blast phase (nuclear and MISERS BLUFF experiments — tenths of a second);
-     * at such times entrainment is probably overestimated. Surface is {@link Surface#REFERENCE} soil, as for nuclear blasts:
-     * grass holds soil (entrainment threshold from 3 m/s) and gives less dust.
-     */
-    public static Column chemical(double groundM, double hobM, double yieldKt, double ballM) {
-        return chemical(groundM, hobM, yieldKt, ballM, Surface.FIELD);
-    }
-
-    /** The same over {@code surface} ({@link Surface#FIELD} — bare soil, {@link Surface#COVERED} — grass, stone). */
-    public static Column chemical(double groundM, double hobM, double yieldKt, double ballM, Surface surface) {
-        return column(Math.max(0, groundM), Math.max(0, hobM), yieldKt, 0, ballM, surface, SALTATION_S);
-    }
-
-    /** The same where the caller holds the layer's top at the phase's end, {@code firstM} ({@link #waveTop}: the same over every ground). */
-    public static Column chemical(double groundM, double hobM, double yieldKt, double ballM, Surface surface, double firstM) {
-        return column(Math.max(0, groundM), Math.max(0, hobM), yieldKt, 0, ballM, surface, SALTATION_S, firstM);
-    }
-
-    /**
-     * Saltation development e-folding time for a conventional charge, s: Gaj &amp; Small describes steady-layer flux, whereas
+     * Saltation development e-folding time, s: Gaj &amp; Small describes steady-layer flux, whereas
      * grains need to accelerate and start ejecting others (Anderson, Haff, “Simulation of eolian saltation”, Science 241,
      * 1988: flux approaches steady state in about a second; saturation length — meters, Andreotti et al., 2010).
-     * ⚠ Estimate: e-folding in a quarter second. For charges of tens of kg, blast phase is milliseconds and saltation barely
-     * develops (without this, the dust layer at 0.5 s was an opaque floor hundreds of meters across); suspension near the
+     * ⚠ Estimate: e-folding in a quarter second. Suspension near the
      * charge (post-shock injection, Mirels) has no delay. Nuclear total mass stays steady-state (its calibration absorbs the
      * difference), but the dust-wall head rises with this development behind the front ({@link #prompt}, {@code BlastWall}):
      * without it, the head jumped to full density right at the front, and its foot was a perfect ring.
@@ -334,7 +307,14 @@ public final class DustModel {
      * behind the front (dust-wall head, {@link #prompt}), not how much.
      */
     private static Column column(double ground, double hob, double yieldKt, double heat, double ball, Surface surface) {
-        return column(ground, hob, yieldKt, heat, ball, surface, 0);
+        double kpa = BlastModel.kpa(HobBlast.psi(ground, hob, yieldKt)), ys = Math.cbrt(yieldKt / 15);
+        // entrainment wind uses the pressure positive phase, not dynamic pressure (estimate, soil)
+        double positive = HobBlast.positivePhaseSeconds(ground, hob, yieldKt), along = HobBlast.alongGround(ground, hob, yieldKt);
+        double soil = Math.min(surface.supply(), soil(kpa, along, positive, surface.threshold()));
+        double debris = surface.debris() * destroyed(BlastModel.psi(kpa));
+        double first = waveTop(ground, hob, yieldKt, positive);
+        double buoyant = Math.min(TOP_MAX * ys, Math.sqrt(2 * (1 + 2 * ENTRAIN) * HEAT_SHARE * heat / (RHO_CP * LAPSE)));
+        return new Column(positive, soil, debris, first, buoyant, stemShare(ground, yieldKt), stemFrom(hob, yieldKt, ball), ground, hob, yieldKt);
     }
 
     /**
@@ -351,23 +331,6 @@ public final class DustModel {
         double all = Math.min(surface.supply(), soil(kpa, along, positive, surface.threshold())) + debris;
         double at = Math.min(surface.supply(), soil(kpa, along, positive, surface.threshold(), Double.MAX_VALUE)) + debris;
         return all <= 0 ? 1 : Math.min(1, at / all);
-    }
-
-    /** The same with saltation developing over {@code develop} s ({@link #soil}). */
-    private static Column column(double ground, double hob, double yieldKt, double heat, double ball, Surface surface, double develop) {
-        return column(ground, hob, yieldKt, heat, ball, surface, develop, Double.NaN);
-    }
-
-    /** The same with the layer's top at the phase's end known, {@code top} m (NaN: found here, by far the dearest of the column's parts). */
-    private static Column column(double ground, double hob, double yieldKt, double heat, double ball, Surface surface, double develop, double top) {
-        double kpa = BlastModel.kpa(HobBlast.psi(ground, hob, yieldKt)), ys = Math.cbrt(yieldKt / 15);
-        // entrainment wind uses the pressure positive phase, not dynamic pressure (estimate, soil)
-        double positive = HobBlast.positivePhaseSeconds(ground, hob, yieldKt), along = HobBlast.alongGround(ground, hob, yieldKt);
-        double soil = Math.min(surface.supply(), soil(kpa, along, positive, surface.threshold(), develop));
-        double debris = surface.debris() * destroyed(BlastModel.psi(kpa));
-        double first = Double.isNaN(top) ? waveTop(ground, hob, yieldKt, positive) : top;
-        double buoyant = Math.min(TOP_MAX * ys, Math.sqrt(2 * (1 + 2 * ENTRAIN) * HEAT_SHARE * heat / (RHO_CP * LAPSE)));
-        return new Column(positive, soil, debris, first, buoyant, stemShare(ground, yieldKt), stemFrom(hob, yieldKt, ball), ground, hob, yieldKt);
     }
 
     /** Stem inflow share at {@code groundM} m from the epicenter ({@link Column#stem}): to {@link #STEM_M}·∛(Y/15), weaker beyond halfway. */

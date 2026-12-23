@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.fx.smoke;
 
+import ua.zentix.base.api.SiteAir;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -21,7 +22,7 @@ class TrailSourceReviewTest {
      */
     @Test
     void anUnfedTrailSourceEnds() {
-        Puffs p = new Puffs(CloudModel.Air.STANDARD, 0.54f, 0.51f, 0.47f, 3);
+        Puffs p = new Puffs(SiteAir.STANDARD, 0.54f, 0.51f, 0.47f, 3);
         for (double t = 0; t < 60; t += 1) p.draw(t, NONE);
         assertTrue(p.ended(), "a trail source nobody fed ends after its quiet second");
     }

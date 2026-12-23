@@ -101,7 +101,7 @@ void main() {
 #ifdef FRONT
     float end = 4000., j = .5; int slice = 0;
 #else
-    ivec2 full = textureSize(DIST, 0); float end = min(reach(texelFetch(DIST, clamp(ivec2(uv * vec2(full)), ivec2(0), full - 1), 0).x, d), 12000.);
+    ivec2 full = textureSize(DIST, 0); float end = min(reach(texelFetch(DIST, clamp(ivec2(uv * vec2(full)), ivec2(0), full - 1), 0).x, d), REACH);
     vec2 grid = gridOf(q);      // even among this frame's rays
     float j = fract(52.9829189 * fract(dot(grid + 5.588238 * mod(PIX.w, 64.), vec2(.06711056, .00583715))));   // even in space; it wanders, or its columns stand as stripes in dense haze
 #endif
@@ -134,7 +134,7 @@ void main() {
 #define AGE AGES[one]
     int b = -1, i = 0, nn = 0;
     for (int n = 0; n < 260 && t < stop && T > .025; n++) {
-        nn = n; vec3 p = EYE + d * (t + 1e-3), lo, size; int l, L = clamp(int(floor(log2(max(t * PIX.z, .25) * 4.) + j - .5)), 0, 7); bool any_ = walk(p, L, 2e-5, b, l, lo, size);
+        nn = n; vec3 p = EYE + d * (t + 1e-3), lo, size; int l, L = clamp(int(floor(log2(max(t * PIX.z, .25) * 4.) + j - .5)), 0, TOP); bool any_ = walk(p, L, 2e-5, b, l, lo, size);
         float te = min(ahead((lo + step(0., d) * size - EYE) * inv, t), stop);
         if (!any_) { t = max(te, t + 1e-2) + 1e-3; continue; }
         // cells of the coarse levels are flat: across, how far a ray goes in one of them

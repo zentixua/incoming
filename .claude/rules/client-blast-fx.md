@@ -81,7 +81,7 @@ strikes: `client-smoke.md`; the effects layer: `client-fx.md`.
 
 ## Water blast
 - `fx/smoke/WaterBlast`: size Swisdak 1978 table 14 (charge and reduced depth; reduced safety margin, est.), time ballistic
-  √(2H'/g). H and R are the visible plume. The spray and the ring's mist are the engine's (`client/matter/source/WaterBurst`), clods
+  √(2H'/g). H and R are the visible plume. The column and its mist are the explosions library's (`WaterBlast` there, at full height), clods
   are particles (`BlastEffects.splash`), the wave and foam the decal's.
 - Surface and depth from the client's chunk (`FarBlasts.water`; no chunk: contact charge on deep water); jets start at
   the surface, not at a submerged charge.
@@ -119,7 +119,7 @@ strikes: `client-smoke.md`; the effects layer: `client-fx.md`.
   (`PER_M2`, `MAX`) are presentation, throw speed kept. The throw is an exact step at mid-step wind (`BlastLitter.STEPS`,
   second order, < 0.2 % off: 400 semi-implicit steps for 900 pieces took 4–8 ms in the birth tick). A piece's wait
   rounds up so it never leaves before the front.
-- The torn cover's dust is no particle and no source of its own: it is the wave's own release (`client/matter/source/GroundWave`),
+- The torn cover's dust is no particle and no source of its own: it is the wave's own release (`LandBlast.wave` of the explosions library),
   one footprint with the litter (`BlastLitter.tearsTurf`). Never a second, presentation-only grit ring beside it.
 - Ordinary front refraction is boosted after projection (weak up to 24×, the sum smoothly capped at 3 px;
   `chemicalFrontScale` in `fx_heat.fsh`, `ChemicalFrontGlslTest`): boosting dn before the optics drew a white glare dome.

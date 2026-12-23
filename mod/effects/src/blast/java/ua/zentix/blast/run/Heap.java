@@ -6,6 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
 import ua.zentix.blast.law.Charge;
+import ua.zentix.blast.law.Fireball;
 
 /**
  * TNT that touches a charge goes off with it, as in life: a heap is one blast, not a chain. It is one as far as the fire of all that has joined
@@ -35,7 +36,7 @@ final class Heap {
             LongArrayList later = new LongArrayList();
             for (int i = 0; i < edge.size() && h.blocks.size() < MOST; i++) {
                 p.set(edge.getLong(i));
-                double reach = Shown.BALL * Math.cbrt((h.blocks.size() + 1) * Charge.ofPower(POWER));
+                double reach = Fireball.BALL * Math.cbrt((h.blocks.size() + 1) * Charge.ofPower(POWER));
                 if (p.distSqr(at) > reach * reach) {
                     later.add(p.asLong());
                     continue;

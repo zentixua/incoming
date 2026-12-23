@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.far;
 
+import ua.zentix.base.api.Sightline;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;

@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.fx;
 
+import ua.zentix.base.api.SiteAir;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.strike.WeaponType;
@@ -9,8 +10,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class FlashFalloffTest {
     /** Rocket and Shahed flares - based on the model of their charge cloud (a ball of detonation products). */
-    private static final CloudModel MISSILE = new CloudModel(BlastSource.of(WeaponType.MISSILE, false), CloudModel.Air.STANDARD),
-            DRONE = new CloudModel(BlastSource.of(WeaponType.DRONE, false), CloudModel.Air.STANDARD);
+    private static final CloudModel MISSILE = new CloudModel(BlastSource.of(WeaponType.MISSILE, false), SiteAir.STANDARD),
+            DRONE = new CloudModel(BlastSource.of(WeaponType.DRONE, false), SiteAir.STANDARD);
     private static final double MISSILE_NEAR = BlastEffects.flashNear(MISSILE), MISSILE_RANGE = BlastEffects.flashRange(MISSILE);
     private static final double DRONE_NEAR = BlastEffects.flashNear(DRONE), DRONE_RANGE = BlastEffects.flashRange(DRONE);
 

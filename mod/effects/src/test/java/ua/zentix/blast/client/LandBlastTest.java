@@ -7,6 +7,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import ua.zentix.matter.source.Dust;
 import ua.zentix.matter.source.Front;
+import ua.zentix.matter.source.MatterSource;
 import ua.zentix.scene.Scene;
 
 class LandBlastTest {
@@ -20,5 +21,28 @@ class LandBlastTest {
             for (int i = 0; i < hard.length; i++) assertTrue(hard[i] <= hard[0] && hard[i] <= soil[i]);
             assertEquals(0, f.fine()[0][hard.length - 1]);
         }
+    }
+
+    /** Far off and in a raid a column in water has fewer jets, but as much water, thrown as wide. */
+    @Test
+    void fewJetsOfWaterCarryTheSameAsWide() {
+        for (double kg : new double[]{8, 50, 500}) {
+            Shot shot = new Shot(kg, 0, 0, 0, 0, 0, 0, 0);
+            MatterSource all = WaterBlast.of(shot, 2, 50, 1, false, 3), few = WaterBlast.of(shot, 2, 50, 1, true, 3);
+            assertEquals(all.total().grains(), few.total().grains(), 1e-9 * all.total().grains());
+            assertEquals(all.total().mist(), few.total().mist(), 1e-9 * all.total().mist());
+            assertEquals(up(all), up(few), .15 * up(all), "the air is driven as hard");
+            assertEquals(wide(all), wide(few), .25 * wide(all), kg + " kg");
+            assertTrue(few.emitters().size() <= 14, "a raid's step stays small: " + few.emitters().size());
+        }
+    }
+
+    private static double up(MatterSource s) {
+        return s.emitters().stream().filter(e -> e.total().grains() > 0).mapToDouble(e -> e.total().pushY()).sum();
+    }
+
+    /** How far from the middle its jets still go up, m. */
+    private static double wide(MatterSource s) {
+        return s.emitters().stream().filter(e -> e.total().grains() > 0).map(e -> e.keys().getLast().shape()).mapToDouble(h -> Math.hypot(h.x() + h.ax(), h.z() + h.az()) + h.radius()).max().orElse(0);
     }
 }

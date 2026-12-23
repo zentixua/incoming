@@ -1,5 +1,7 @@
 package ua.zentix.incoming.client.fx.smoke;
 
+import ua.zentix.blast.law.Thermal;
+import ua.zentix.base.api.SiteAir;
 import ua.zentix.incoming.client.fx.layer.RibbonNoise;
 import java.util.ArrayList;
 import java.util.List;
@@ -68,7 +70,7 @@ public final class Puffs implements ThinSmoke.Source {
     /** The trail count's generation this source counts in ({@link #forgetTrails}). */
     private final int counted = generation;
 
-    private final CloudModel.Air air;
+    private final SiteAir air;
     private final float dustR, dustG, dustB;
     private final long seed;
     private final List<Puff> puffs = new ArrayList<>();
@@ -105,7 +107,7 @@ public final class Puffs implements ThinSmoke.Source {
      * @param air    local air
      * @param albedo smouldering-aerosol screen colour (soot has its own black): albedo from {@link SmokeOptics#dustAlbedo}
      */
-    public Puffs(CloudModel.Air air, float albedoR, float albedoG, float albedoB, long seed) {
+    public Puffs(SiteAir air, float albedoR, float albedoG, float albedoB, long seed) {
         this.air = air;
         this.dustR = SmokeOptics.dustAlbedo(albedoR);
         this.dustG = SmokeOptics.dustAlbedo(albedoG);
@@ -114,7 +116,7 @@ public final class Puffs implements ThinSmoke.Source {
     }
 
     /** Thermal from buoyancy of {@code heat}, J, with initial {@code kelvin} temperature and radius at least {@code r0}. */
-    static Thermal thermal(CloudModel.Air air, double heat, double kelvin, double r0) {
+    static Thermal thermal(SiteAir air, double heat, double kelvin, double r0) {
         long kb = Math.round(Math.log(Math.max(heat, 1)) / Math.log(BIN)), kr = Math.round(Math.log(Math.max(r0, 0.05)) / Math.log(BIN));
         long kt = Math.round(kelvin / 50);
         String key = kb + "/" + kr + "/" + kt + "/" + Math.round(air.n() * 1000) + "/" + Math.round(air.windX() * 2) + "/" + Math.round(air.windZ() * 2)

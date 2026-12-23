@@ -1,5 +1,6 @@
 package ua.zentix.explosions;
 
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
@@ -51,10 +52,21 @@ public final class WorldExplosions {
                 Fires.moved(level, from, to, piece, cause);
             }
         });
-        new Takeover(ORIGIN, WorldExplosions::ours).register(NeoForge.EVENT_BUS);
+        new Takeover(ORIGIN, WorldExplosions::ours, PointBlank::spares).register(NeoForge.EVENT_BUS);
     }
 
+    /**
+     * Not charges, though their authors make them of the game's explosion: a shot that strikes, a stone that shatters, a shell that lets out its smoke or
+     * liquid. A tag cannot tell them from a charge: the same entity and the same death.
+     */
+    private static final Set<String> NO_CHARGE = Set.of(
+            "rbasamoyai.createbigcannons.munitions.ImpactExplosion",
+            "rbasamoyai.createbigcannons.munitions.big_cannon.mortar_stone.MortarStoneExplosion",
+            "rbasamoyai.createbigcannons.munitions.big_cannon.smoke_shell.SmokeExplosion",
+            "rbasamoyai.createbigcannons.munitions.big_cannon.fluid_shell.FluidExplosion");
+
     static boolean ours(Explosion x) {
+        if (NO_CHARGE.contains(x.getClass().getName())) return false;
         Entity by = x.getDirectSourceEntity();
         DamageSource death = Takeover.source(x);
         return (by == null || !by.getType().is(KEPT)) && (death == null || !death.is(KEPT_DAMAGE));

@@ -92,7 +92,7 @@ final class LabBench {
         System.out.printf(Locale.ROOT, "step %s median %.2f worst %.2f ms, %.1f parts, calls %.2f ms on the CPU (it waits for the reading)%n", name, sorted.get(steps / 2), sorted.get(steps - 1), (double) parts / steps, cpu / steps);
         lab.log(name);
         System.out.printf(Locale.ROOT, "memory on the card: %d bricks, %.0f MB%n", e.grid.slots, MatterGl.held() / 1048576.);
-        int[] on = new int[8 * e.grid.slots], n = new int[8], held = new int[8], near = new int[8]; org.lwjgl.opengl.GL15C.glBindBuffer(org.lwjgl.opengl.GL43C.GL_SHADER_STORAGE_BUFFER, e.live); org.lwjgl.opengl.GL15C.glGetBufferSubData(org.lwjgl.opengl.GL43C.GL_SHADER_STORAGE_BUFFER, 0, on);
+        int[] on = new int[8 * e.grid.slots], n = new int[e.grid.deep], held = new int[e.grid.deep], near = new int[e.grid.deep]; org.lwjgl.opengl.GL15C.glBindBuffer(org.lwjgl.opengl.GL43C.GL_SHADER_STORAGE_BUFFER, e.live); org.lwjgl.opengl.GL15C.glGetBufferSubData(org.lwjgl.opengl.GL43C.GL_SHADER_STORAGE_BUFFER, 0, on);
         for (Brick b : e.grid.at) if (b != null) { int s = 8 * b.slot; n[b.level] += Integer.bitCount(on[s + 4]) + Integer.bitCount(on[s + 5]); held[b.level] += Integer.bitCount(on[s]) + Integer.bitCount(on[s + 1]); if (on[s + 3] != 0) near[b.level]++; }
         System.out.println("step " + name + " blocks with matter " + java.util.Arrays.toString(held) + ", awake " + java.util.Arrays.toString(n) + ", bricks near them " + java.util.Arrays.toString(near));
     }
@@ -159,7 +159,7 @@ final class LabBench {
     private static void facts(MatterEngine e) {
         int x = e.ax * MatterEngine.PAD, y = e.ay * MatterEngine.PAD, z = e.az * MatterEngine.PAD; FloatBuffer[] v = new FloatBuffer[3]; int[] of = {e.m, e.n, e.u};
         for (int i = 0; i < 3; i++) { v[i] = org.lwjgl.system.MemoryUtil.memAllocFloat(x * y * z * 4); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, of[i]); GL11C.glGetTexImage(GL12C.GL_TEXTURE_3D, 0, GL11C.GL_RGBA, GL11C.GL_FLOAT, v[i]); }
-        for (int l = 0; l < 8; l++) {
+        for (int l = 0; l < e.grid.deep; l++) {
             int[] n = new int[8];
             for (Brick b : e.grid.levels.get(l)) {
                 n[0]++; float whole = 0;

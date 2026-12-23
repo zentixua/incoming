@@ -3,8 +3,9 @@ package ua.zentix.incoming.client;
 import net.neoforged.fml.ModList;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.fx.BlastSource;
-import ua.zentix.incoming.client.sound.BlastMix;
-import ua.zentix.incoming.client.sound.BlastPulse;
+import ua.zentix.base.api.sound.BlastPulse;
+import ua.zentix.blast.client.BlastMix;
+import ua.zentix.incoming.client.sound.BlastSounds;
 import ua.zentix.scene.sound.Envelope;
 import ua.zentix.incoming.nuclear.model.BlastLitter;
 import ua.zentix.incoming.nuclear.model.ShockAtBody;
@@ -23,7 +24,9 @@ public final class StrikeWarm {
     /** Packages a landing strike runs through, without the ones other mods' classes are needed for. */
     static final List<String> PACKAGES = List.of("client.far", "client.fx", "client.fx.layer", "client.fx.particle", "client.fx.plume", "client.fx.smoke",
             "client.matter", "client.matter.source", "client.sound", "nuclear.model", "warhead", "util");
-    private static final String ROOT = "ua.zentix.incoming.";
+    /** The same of the library its cloud and sound come from. */
+    static final List<String> LIBRARY = List.of("base.api", "base.api.sound", "blast.client", "blast.law", "scene", "scene.sound");
+    private static final String ROOT = "ua.zentix.incoming.", SHARED = "ua.zentix.", EFFECTS = "zentix_effects";
 
     private StrikeWarm() {}
 
@@ -38,14 +41,15 @@ public final class StrikeWarm {
 
     static boolean wanted(String name) {
         int dot = name.lastIndexOf('.');
-        return dot > ROOT.length() && name.startsWith(ROOT) && PACKAGES.contains(name.substring(ROOT.length(), dot));
+        return dot > ROOT.length() && name.startsWith(ROOT) && PACKAGES.contains(name.substring(ROOT.length(), dot))
+                || dot > SHARED.length() && name.startsWith(SHARED) && LIBRARY.contains(name.substring(SHARED.length(), dot));
     }
 
     /** Defines the classes without running their initializers, which may belong to the client thread; one that cannot load says so where it is used. */
     private static int classes() {
         int n = 0;
         ClassLoader loader = StrikeWarm.class.getClassLoader();
-        for (var c : ModList.get().getModFileById(Incoming.MOD_ID).getFile().getScanResult().getClasses()) {
+        for (String mod : List.of(Incoming.MOD_ID, EFFECTS)) for (var c : ModList.get().getModFileById(mod).getFile().getScanResult().getClasses()) {
             String name = c.clazz().getClassName();
             if (!wanted(name)) continue;
             try {
@@ -67,8 +71,9 @@ public final class StrikeWarm {
                 BlastSource s = BlastSource.of(w, false);
                 if (!(s.chargeKg() > 0) || s.chargeKg() > 2000) continue;
                 double d = 15 + 12 * i;
-                double pa = BlastMix.pressure(s, d), phase = BlastMix.phase(s, d);
-                sum += BlastMix.at(s, d).near() + BlastMix.loudness(pa) + ShockAtBody.chemical(s.chargeKg(), s.surface(), d).hashCode() % 2;
+                BlastMix.Charge c = BlastSounds.charge(s);
+                double pa = BlastMix.pressure(c, d), phase = BlastMix.phase(c, d);
+                sum += BlastMix.at(c, d).near() + BlastMix.loudness(pa) + ShockAtBody.chemical(s.chargeKg(), s.surface(), d).hashCode() % 2;
                 for (int k = 1; k < 20; k++) sum += BlastLitter.kick(20 * k, phase, 2);
                 short[] track = BlastPulse.render(pa, phase, 1);
                 float[] x = new float[track.length];

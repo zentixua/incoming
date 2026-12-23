@@ -31,7 +31,7 @@ final class MatterSight {
         if (asked != null) return;
         this.line = line; of = e; at = System.nanoTime(); GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, sums);
         GL43C.glClearBufferData(GL43C.GL_SHADER_STORAGE_BUFFER, GL30C.GL_R32UI, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (ByteBuffer) null);
-        e.constants(q); e.picture.sight(q, v, distance, s); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 0, e.bricks); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, sums);
+        e.pictured(q); e.picture.sight(q, v, distance, s); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 0, e.bricks); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, sums);
         GL20C.glUniform2f(q.at("RAYED"), ACROSS, UP); MatterGl.run(ACROSS / 8, UP / 8, 1);
         GL42C.glMemoryBarrier(GL42C.GL_BUFFER_UPDATE_BARRIER_BIT); asked = stream.ask(sums, WORDS * 4);
     }

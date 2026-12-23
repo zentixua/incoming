@@ -1,5 +1,10 @@
 package ua.zentix.incoming.client.nuclear;
 
+import ua.zentix.base.api.sound.Exposure;
+import ua.zentix.scene.sound.OwnSources;
+import ua.zentix.base.api.sound.BlastPulse;
+import ua.zentix.base.api.sound.Outdoor;
+import ua.zentix.base.api.Sightline;
 import ua.zentix.incoming.client.fx.FireWatch;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
@@ -16,15 +21,11 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.far.FarTerrain;
-import ua.zentix.incoming.client.far.Sightline;
 import ua.zentix.incoming.client.fx.CameraShake;
 import ua.zentix.scene.sound.AmbientLoop;
-import ua.zentix.incoming.client.sound.BlastPulse;
-import ua.zentix.incoming.client.sound.BlastSounds;
+import ua.zentix.blast.client.BlastSound;
 import ua.zentix.incoming.client.sound.Clatter;
 import ua.zentix.incoming.client.sound.ClientSounds;
-import ua.zentix.incoming.client.sound.Outdoor;
-import ua.zentix.incoming.client.sound.OwnSources;
 import ua.zentix.incoming.client.sound.SirenSound;
 import ua.zentix.scene.sound.SoundFilters;
 import ua.zentix.incoming.client.sound.Sources;
@@ -110,7 +111,7 @@ public final class NukeSounds {
             if (a.sounds.echoes != null) sb.append(a.sounds.echoes.describe()).append("; ");
             sb.append(a.sounds.after.describe()).append(" | ");
         }
-        return sb.isEmpty() ? "" : sb + ua.zentix.incoming.client.sound.OwnSources.describe() + " " + FireWatch.describe() + " " + Deafness.describe();
+        return sb.isEmpty() ? "" : sb + ua.zentix.scene.sound.OwnSources.describe() + " " + FireWatch.describe() + " " + Deafness.describe();
     }
 
     /**
@@ -158,14 +159,14 @@ public final class NukeSounds {
         sirenLevel = null;
         sirenWait = 0;
         FireWatch.reset();
-        ua.zentix.incoming.client.sound.OwnSources.reset();
+        ua.zentix.scene.sound.OwnSources.reset();
     }
 
     /** One detonation's sounds at this listener. */
     static final class Schedule {
         /**
          * Ear pressure for full-volume direct hit, Pa: 1 psi, like conventional explosions
-         * ({@link ua.zentix.incoming.client.sound.BlastMix#FULL_PA}). Speakers cannot play louder; volume
+         * ({@link ua.zentix.blast.client.BlastMix#FULL_PA}). Speakers cannot play louder; volume
          * does not increase beyond this (except near-front hit, already overloaded).
          */
         static final double FULL_PA = 1000 * BlastModel.kpa(1);
@@ -438,7 +439,7 @@ public final class NukeSounds {
             windPeak = d.blastWind(ear);
             Outdoor.Path path = path(ear, dist);
             float v = path == null ? 1 : Outdoor.pressureVolume(pa, FULL_PA, path);
-            float highs = path == null ? 1 : BlastSounds.highs(path);
+            float highs = path == null ? 1 : BlastSound.highs(path);
             heard = v;
             long boom = echoes == null ? d.seed() : echoes.seed;
             // echo/front hit wait for actual direct-hit onset: anchor before play (ready buffer starts sound immediately)
@@ -486,7 +487,7 @@ public final class NukeSounds {
         }
 
         /**
-         * Hearing: audible energy at player ear ({@link HearingModel#exposure(double, double)}: wave with model positive phase
+         * Hearing: audible energy at player ear ({@link ua.zentix.base.api.sound.Exposure#of(double, double)}: wave with model positive phase
          * {@code tPlus}, s; phase fractions of a second or longer uses shock energy), minus path loss: hill/shadow
          * attenuate pressure and highs more strongly; front A-energy is at 1–3 kHz, so use low loss plus high share
          * ({@link Outdoor#pressureHighs}: excluding ground, whose reflection is already in wave pressure). Eardrums use pressure with
@@ -494,7 +495,7 @@ public final class NukeSounds {
          */
         private void hurtEars(double pa, double tPlus, Outdoor.@Nullable Path path) {
             double lost = path == null ? 0 : Outdoor.pressureLoss(path), highs = path == null ? 1 : Outdoor.pressureHighs(path);
-            Deafness.nuke(HearingModel.exposure(pa, tPlus) - lost + 20 * Math.log10(Math.max(1e-3, highs)), pa / 1000 * Math.pow(10, -lost / 20), d.seed(), d.id());
+            Deafness.nuke(Exposure.of(pa, tPlus) - lost + 20 * Math.log10(Math.max(1e-3, highs)), pa / 1000 * Math.pow(10, -lost / 20), d.seed(), d.id());
         }
 
         /**
@@ -556,7 +557,7 @@ public final class NukeSounds {
                 GroundMaterial g = GroundMaterial.of(chunk.getBlockState(new BlockPos(x, top, zz)));
                 if (g != null) land = g.porosity;
             }
-            return BlastSounds.path(dist, z, hs, (1 - a.water.under()) * land);
+            return BlastSound.way(dist, z, hs, (1 - a.water.under()) * land);
         }
     }
 

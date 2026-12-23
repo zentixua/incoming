@@ -125,27 +125,13 @@ public final class WaterModel {
 
     /** “Baker” scale for yield: cube root. */
     static double bakerScale(double yieldKt) {
-        // and for an ordinary charge (kilograms — millionths of a kiloton, WaterBlast): zero does not give division by
-        // zero
+        // zero does not give division by zero
         return Math.cbrt(Math.max(yieldKt, 1e-12) / BAKER_KT);
     }
 
     /** Outer radius of the hollow water column before narrowing, m. */
     public static double columnRadius(double yieldKt) {
         return COLUMN_RADIUS * bakerScale(yieldKt);
-    }
-
-    /**
-     * Largest radius of the surface-burst base surge beyond the column wall, m (an ordinary explosion on water — the
-     * same law).
-     */
-    public static double surgeReach(double yieldKt) {
-        return SURFACE_SURGE * SURGE_RADIUS * bakerScale(yieldKt);
-    }
-
-    /** Height of the surface-burst base surge, m. */
-    public static double surgeTop(double yieldKt) {
-        return SURFACE_SURGE * SURGE_HEIGHT * bakerScale(yieldKt);
     }
 
     /** Column wall thickness, m. */

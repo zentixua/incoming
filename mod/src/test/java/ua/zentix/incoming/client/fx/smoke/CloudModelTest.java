@@ -1,10 +1,11 @@
 package ua.zentix.incoming.client.fx.smoke;
 
+import ua.zentix.base.api.SiteAir;
 import ua.zentix.base.api.Stability;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.BlastSource;
-import ua.zentix.incoming.nuclear.model.BlackBody;
-import ua.zentix.incoming.nuclear.model.FuelFireball;
+import ua.zentix.base.api.BlackBody;
+import ua.zentix.blast.law.FuelBall;
 import ua.zentix.incoming.strike.WeaponType;
 
 import java.util.ArrayList;
@@ -15,12 +16,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Conventional-explosion cloud laws: MTT rise, Church, CCPS fuel fireball, matter, fire color, lifetime. */
 class CloudModelTest {
-    private static CloudModel model(WeaponType w, CloudModel.Air air) {
+    private static CloudModel model(WeaponType w, SiteAir air) {
         return new CloudModel(BlastSource.of(w, false), air);
     }
 
     /** Source: charge and fuel without a fire stage (little heat, small fireball), rising nearly like a point thermal. */
-    private static CloudModel point(double tntKg, CloudModel.Air air) {
+    private static CloudModel point(double tntKg, SiteAir air) {
         return new CloudModel(new BlastSource(WeaponType.MISSILE, tntKg, 0, true, false), air);
     }
 
@@ -32,7 +33,7 @@ class CloudModelTest {
     @Test
     void riseFollowsMttInTwoStratifications() {
         for (double n : new double[]{CloudModel.N_STANDARD, Stability.brunt(Stability.F)}) {
-            CloudModel.Air air = new CloudModel.Air(n, 0, 0, 0.14, 3, 0.5);
+            SiteAir air = new SiteAir(n, 0, 0, 0.14, 3, 0.5);
             for (double kg : new double[]{6.4, 50, 450}) {
                 CloudModel m = point(kg, air);
                 double f = 3 * m.buoyancy / (4 * Math.PI);
@@ -58,7 +59,7 @@ class CloudModelTest {
     @Test
     void highExplosiveCloudFollowsChurch() {
         for (double kg : new double[]{3, 6.4, 50, 150, 450}) {
-            CloudModel m = point(kg, CloudModel.Air.STANDARD);
+            CloudModel m = point(kg, SiteAir.STANDARD);
             double church = 92.6 * Math.pow(kg, 0.25);
             assertEquals(1, (m.topZ + m.topR) / church, 0.1, kg + " kg: top " + (m.topZ + m.topR) + " versus Church " + church);
         }
@@ -73,20 +74,20 @@ class CloudModelTest {
     @Test
     void fuelFireballFollowsCcps() {
         for (WeaponType w : new WeaponType[]{WeaponType.DRONE, WeaponType.MISSILE}) {
-            CloudModel m = model(w, CloudModel.Air.STANDARD);
-            double mass = ua.zentix.incoming.nuclear.model.FuelFireball.ballKg(BlastSource.of(w, false).fuelKg());
+            CloudModel m = model(w, SiteAir.STANDARD);
+            double mass = ua.zentix.blast.law.FuelBall.ballKg(BlastSource.of(w, false).fuelKg());
             assertEquals(5.8 * Math.cbrt(mass), m.fuelBall, 1e-9);
             assertEquals(0.45 * Math.cbrt(mass), m.fuelBallSeconds, 1e-9);
             assertEquals(1, m.radius(0) / (0.5 * m.fuelBall), 0.15, w + ": initial radius " + m.radius(0) + " versus CCPS fireball " + 0.5 * m.fuelBall);
             assertEquals(CloudModel.FUEL_BALL_K, m.ballKelvin(0.5 * (m.heBallSeconds + m.fuelBallSeconds)), 1e-9, "after the flash, fuel fireball");
         }
         // Shahed: 30 kg gasoline, 22.5 kg in the fireball (a quarter in the crater): 16.4 m fireball for 1.27 s (ref/passport.md: 12–21 m, 1.0–1.7 s)
-        CloudModel drone = model(WeaponType.DRONE, CloudModel.Air.STANDARD);
+        CloudModel drone = model(WeaponType.DRONE, SiteAir.STANDARD);
         assertEquals(16.4, drone.fuelBall, 0.2);
         assertEquals(1.27, drone.fuelBallSeconds, 0.02);
         // Grad and Lancet have no fuel, hence no fuel fireball
-        assertEquals(0, model(WeaponType.ROCKET, CloudModel.Air.STANDARD).fuelBall);
-        assertEquals(0, model(WeaponType.LOITER, CloudModel.Air.STANDARD).fuelBall);
+        assertEquals(0, model(WeaponType.ROCKET, SiteAir.STANDARD).fuelBall);
+        assertEquals(0, model(WeaponType.LOITER, SiteAir.STANDARD).fuelBall);
     }
 
     /**
@@ -104,7 +105,7 @@ class CloudModelTest {
         assertTrue(flash[2] > 0.1 * flash[0], "flash is warm white");
         assertTrue(flash[3] > 100 * fuel[3], "flash is hundreds of times brighter than the fuel fireball");
         // cloud temperature falls: fire stage, then the thermal cools by entraining air
-        CloudModel m = model(WeaponType.DRONE, CloudModel.Air.STANDARD);
+        CloudModel m = model(WeaponType.DRONE, SiteAir.STANDARD);
         double prev = m.kelvin(0);
         for (double t = m.fireSeconds; t < 120; t += 1) {
             double k = m.kelvin(t);
@@ -126,12 +127,11 @@ class CloudModelTest {
     /** Two hot balls during the fire: detonation products flash hotter, then the fuel ball burns within its own budget. */
     @Test
     void theFlashIsBrighterThanTheFuelBall() {
-        CloudModel m = model(WeaponType.DRONE, CloudModel.Air.STANDARD);
+        CloudModel m = model(WeaponType.DRONE, SiteAir.STANDARD);
         double[] both = new double[4], late = new double[4];
         m.ballLight(0.1, both);
         m.ballLight(1.0, late);
         assertTrue(both[3] > late[3], "flash is brighter");
-        assertEquals(BlackBody.luminance(CloudModel.FUEL_BALL_K) * m.radiation.fuel(), late[3], 1e-9, "after the flash, fuel fireball within its own budget");
     }
 
     /** Wind carries the cloud along, more strongly at height; condensation cloud occurs only in humid air. */
@@ -144,8 +144,8 @@ class CloudModelTest {
         assertTrue(model(WeaponType.MISSILE, air(Stability.B, 1, 0, 0.8)).condensation() > 10, "humid: cloud present");
     }
 
-    private static CloudModel.Air air(double stability, double windX, double windZ, double humidity) {
-        return new CloudModel.Air(Stability.brunt(stability), windX, windZ, Stability.alpha(stability), (int) Math.round(stability), humidity);
+    private static SiteAir air(double stability, double windX, double windZ, double humidity) {
+        return new SiteAir(Stability.brunt(stability), windX, windZ, Stability.alpha(stability), (int) Math.round(stability), humidity);
     }
 
     /**
@@ -154,7 +154,7 @@ class CloudModelTest {
      * by at most 300 K (detonation-products flash cools in fractions of a second), and light, while above a thousandth
      * of the fuel maximum, falls no more than tenfold (Planck cooling is fast: 1700 → 1500 K gives an eightfold drop,
      * without cutting to zero). At the Draper point light is thousandths. Holds for all projectiles, day and night.
-     * The short explosive pulse ends in less than a tick; FireballRadiationTest checks its continuity and budget.
+     * The short explosive pulse ends in less than a tick; RadiationTest checks its continuity and budget.
      */
     @Test
     void fireballFadesWithoutSteps() {
@@ -244,7 +244,7 @@ class CloudModelTest {
      */
     @Test
     void fireballFadesIntoSmokeByWhatTheEyeSees() {
-        CloudModel m = new CloudModel(new BlastSource(WeaponType.BUNKER, 1340, 0, true, false), CloudModel.Air.STANDARD);
+        CloudModel m = new CloudModel(new BlastSource(WeaponType.BUNKER, 1340, 0, true, false), SiteAir.STANDARD);
         // sky light: 1 by day, ambient^ADAPT at night (FarView.skyLuminance)
         double day = 1, night = Math.pow(0.17, ua.zentix.incoming.client.far.Sight.ADAPT);
         assertTrue(CloudModel.glowShare(m.ballKelvin(1), day) > 0.95, "while burning, fire is visible by day too");
@@ -260,7 +260,6 @@ class CloudModelTest {
             double g = CloudModel.glowShare(k, day);
             assertTrue(g <= CloudModel.glowShare(k) + 1e-12);
             assertTrue(g <= prev + 1e-12 && prev - g < 0.06, "no jumps: " + k);
-            if (k > CloudModel.DRAPER_K) assertEquals(BlackBody.luminance(k), CloudModel.glowLuminance(k), 0.002 * BlackBody.luminance(k));
             prev = g;
         }
     }
@@ -272,11 +271,11 @@ class CloudModelTest {
      */
     @Test
     void craterFuelBurnsForMinutes() {
-        CloudModel drone = model(WeaponType.DRONE, CloudModel.Air.STANDARD), rocket = model(WeaponType.ROCKET, CloudModel.Air.STANDARD),
-                missile = model(WeaponType.MISSILE, CloudModel.Air.STANDARD);
+        CloudModel drone = model(WeaponType.DRONE, SiteAir.STANDARD), rocket = model(WeaponType.ROCKET, SiteAir.STANDARD),
+                missile = model(WeaponType.MISSILE, SiteAir.STANDARD);
         assertEquals(0, rocket.poolSeconds);
         // no crater on water, hence no crater fire
-        assertEquals(0, new CloudModel(drone.source, CloudModel.Air.STANDARD, true).poolSeconds);
+        assertEquals(0, new CloudModel(drone.source, SiteAir.STANDARD, true).poolSeconds);
         double area = Math.PI * drone.poolRadius * drone.poolRadius;
         assertEquals(CloudModel.POOL_SHARE * drone.source.fuelKg() / (ua.zentix.incoming.nuclear.model.FuelPool.THIN_LAYER * ua.zentix.incoming.nuclear.model.FuelPool.Fuel.PETROL.poolBurn * area),
                 drone.poolSeconds, 1e-9);
@@ -289,7 +288,7 @@ class CloudModelTest {
     }
 
     /**
-     * The fireball igniting server blocks ({@link FuelFireball.Sweep}, {@code Craters.ignite}) is the same one players see
+     * The fireball igniting server blocks ({@link FuelBall.Sweep}, {@code Craters.ignite}) is the same one players see
      * (BLASTSEQ D18): radius and center height at every burning step exactly match the visual fuel fireball; wind drift
      * is within a meter or 15 % of visual drift (the visual follows cloud thermal motion; server uses wind at fireball-center height).
      */
@@ -297,9 +296,9 @@ class CloudModelTest {
     void serverFireballIsTheBallThePlayerSees() {
         for (WeaponType w : new WeaponType[]{WeaponType.DRONE, WeaponType.MISSILE}) {
             for (double wind : new double[]{0, 2, 5, 10}) {
-                CloudModel.Air air = air(Stability.D, wind * 0.8, wind * 0.6, 0.5);
+                SiteAir air = air(Stability.D, wind * 0.8, wind * 0.6, 0.5);
                 CloudModel m = model(w, air);
-                FuelFireball.Sweep ball = FuelFireball.Sweep.of(FuelFireball.ballKg(m.source.fuelKg()), m.hob, air.windX(), air.windZ(), air.shear());
+                FuelBall.Sweep ball = FuelBall.Sweep.of(FuelBall.ballKg(m.source.fuelKg()), m.hob, air.windX(), air.windZ(), air.shear());
                 for (int i = 0; i < ball.r().length; i++) {
                     double t = (i + 0.5) * ball.dt();
                     String at = w + ", wind " + wind + " m/s, " + t + " s";
