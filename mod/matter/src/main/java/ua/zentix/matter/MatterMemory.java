@@ -21,11 +21,17 @@ final class MatterMemory {
         long room = free - SPARE - FIXED - PIXEL * pixels; return Math.clamp(room / BRICK / 64 * 64, LEAST, wanted);
     }
 
+    /** How few bricks in use let the cells get finer than the setting's: the setting's count goes by its bricks, and a smaller engine would ask for finer and for coarser cells in turn. */
+    static int few(int few, int slots, int wanted) { return slots < wanted ? few * slots / wanted : few; }
+
+    /** What a driver tells, KB, as bytes; -1: not known. Mesa answers for graphics without memory of their own too: with none, or with the little set aside for them. */
+    static long told(int free, int total) { return total < 2_000_000 || free <= 0 ? -1 : free * 1024L; }
+
     /** Bytes free on the card now; -1 where its driver does not tell. Asks the driver and may wait for it: once an engine, never a frame. */
     static long free() {
         var can = GL.getCapabilities();
-        if (can.GL_NVX_gpu_memory_info) return GL11C.glGetInteger(0x9049) * 1024L;       // GPU_MEMORY_INFO_CURRENT_AVAILABLE_VIDMEM_NVX, KB
-        if (can.GL_ATI_meminfo) { int[] all = new int[4]; GL11C.glGetIntegerv(0x87FC, all); return all[0] * 1024L; }        // TEXTURE_FREE_MEMORY_ATI: all of the pool, KB
+        if (can.GL_NVX_gpu_memory_info) return told(GL11C.glGetInteger(0x9049), GL11C.glGetInteger(0x9047));       // GPU_MEMORY_INFO_CURRENT_AVAILABLE_VIDMEM_NVX, _DEDICATED_VIDMEM_NVX
+        if (can.GL_ATI_meminfo) { int[] all = new int[4]; GL11C.glGetIntegerv(0x87FC, all); return told(all[0], Integer.MAX_VALUE); }        // TEXTURE_FREE_MEMORY_ATI: all of the pool; it has no total
         return -1;
     }
 }
