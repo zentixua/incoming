@@ -9,11 +9,11 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.ServerCacheKey;
+import ua.zentix.incoming.compat.LodSections;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -25,6 +25,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -57,7 +58,7 @@ import java.util.zip.GZIPOutputStream;
  * LSS does not enable on the singleplayer integrated server (its client checks), except a world opened to LAN:
  * distant terrain there comes from Distant Horizons if installed. Class loads only with LSS installed (see {@link TerrainTiles}).
  */
-final class LssTerrain implements TerrainSource {
+public final class LssTerrain implements TerrainSource {
     /** At most this many detailed chunks (1 KB) in memory (~64 MB, ~2.3 km circle); distant ones coarse (64 bytes). */
     static final int FULL_LIMIT = 65_536;
     /** Coarsen down to this fraction of the limit, avoiding work every few seconds. */
@@ -200,6 +201,26 @@ final class LssTerrain implements TerrainSource {
         maxNanos.accumulateAndGet(took, Math::max);
     }
 
+    /**
+     * Update the LSS summary for an unloaded chunk from an {@code S2C.VoxyChunk} packet (network thread): keeps the
+     * LSS-backed targeting map consistent with Voxy when Incoming sends distant ruin/scorch copies that are not yet
+     * on the server's disk, and after LSS-overwrite repair resends them.
+     */
+    public static void update(ClientLevel level, int chunkX, int chunkZ, List<LodSections.Section> sections) {
+        if (sections.isEmpty() || !serverEnabled()) return;
+        try {
+            World w = world(level, level.dimension());
+            if (!w.store.applySections(chunkX, chunkZ, sections, level.getMinSection())) return;
+            w.changed.add(ChunkPos.asLong(chunkX, chunkZ));
+            w.dirty.set(true);
+        } catch (RuntimeException e) {
+            if (failures.getAndIncrement() == 0) {
+                firstFailure = e.toString();
+                Incoming.LOG.warn("LOD Server Support: distant update ({}, {}) not applied to map terrain", chunkX, chunkZ, e);
+            }
+        }
+    }
+
     private static int minSection(VoxelColumnData data) {
         int min = Integer.MAX_VALUE;
         for (VoxelColumnData.SectionData s : data.sections()) min = Math.min(min, s.sectionY());
@@ -213,17 +234,7 @@ final class LssTerrain implements TerrainSource {
         for (VoxelColumnData.SectionData s : data.sections()) {
             LevelChunkSection section = s.section();
             if (section == null) continue;
-            out[s.sectionY() - min] = new LssColumns.Section() {
-                @Override
-                public boolean empty() {
-                    return section.hasOnlyAir();
-                }
-
-                @Override
-                public BlockState block(int x, int y, int z) {
-                    return section.getBlockState(x, y, z);
-                }
-            };
+            out[s.sectionY() - min] = LssColumns.of(section);
         }
         return out;
     }
@@ -373,8 +384,7 @@ final class LssTerrain implements TerrainSource {
     }
 
     /** Server with LSS distributes LODs to this client (handshake complete); otherwise no layer needed. */
-    @Override
-    public boolean active() {
+    private static boolean serverEnabled() {
         if (consumer == null) return false;
         try {
             return LSSApi.isServerEnabled();
@@ -382,6 +392,11 @@ final class LssTerrain implements TerrainSource {
             disable(e);
             return false;
         }
+    }
+
+    @Override
+    public boolean active() {
+        return serverEnabled();
     }
 
     /** No columns for this world yet, from server or disk. */
