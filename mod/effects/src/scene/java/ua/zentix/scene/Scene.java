@@ -1,0 +1,160 @@
+package ua.zentix.scene;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Quaterniond;
+import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.BlockFacts;
+import ua.zentix.base.api.Material;
+import ua.zentix.base.api.Shock;
+import ua.zentix.matter.Matter;
+import ua.zentix.matter.Surroundings.Lamps;
+import ua.zentix.matter.source.Dust;
+import ua.zentix.matter.source.MatterSource;
+
+/**
+ * What the client halves of the parts draw and sound through: the one volume of smoke and dust, one light on it, one shake, one ear. A part says what
+ * happened and where; how much of it all together reaches the player is decided here. Render thread; every call is safe with no world.
+ */
+public final class Scene {
+    private static @Nullable Host host;
+    private static final List<Consumer<Lamps>> LAMPS = new ArrayList<>();
+
+    private Scene() {}
+
+    /**
+     * Whoever draws the volume. Without another it is a plain one of our own: after the level, vanilla light, no shader packs. A mod that draws the
+     * engine itself hands it over here at client setup, so there is never a second.
+     */
+    public interface Host {
+        Matter matter();
+
+        /** The engine's clock, s ({@link ua.zentix.matter.Surroundings#now}). */
+        double now();
+    }
+
+    public static void host(Host with) {
+        if (host != null) throw new IllegalStateException("the scene has its engine already: hand yours over at client setup");
+        host = with;
+    }
+
+    private static Host host() {
+        if (host == null) host = new PlainScene();
+        return host;
+    }
+
+    // ---- matter ----
+
+    /** Smoke, dust and gas of an event at a place, over ground of height {@code ground}. The same seed gives everyone the same cloud. */
+    public static Matter.Event add(MatterSource source, Vec3 at, double ground, long seed) {
+        return add(source, at, ground, 0, seed);
+    }
+
+    /** The same for an event {@code age} s old already: its past is caught up. */
+    public static Matter.Event add(MatterSource source, Vec3 at, double ground, double age, long seed) {
+        Host h = host();
+        return h.matter().add(source, at, ground, h.now() - age, seed);
+    }
+
+    /** The kind of dust a block gives, ground or wall: what soil turns into in the air is decided here once. */
+    public static Dust dust(BlockState block) {
+        if (block.is(BlockTags.SAND)) return Dust.SAND;
+        if (block.is(BlockTags.SNOW)) return Dust.SNOW;
+        Material m = BlockFacts.of(block).material();
+        return m == Material.SOIL ? Dust.EARTH : m == Material.BOARDS || m == Material.LOG || m == Material.DOOR || m == Material.GOODS ? WOOD : m == Material.BRICK ? BRICK : Dust.GREY;
+    }
+
+    private static final Dust WOOD = Dust.of("wood", .66, .57, .45), BRICK = Dust.of("brick", .74, .62, .55);
+
+    /**
+     * A solid that moves through the air, such as a falling piece of a wall: smoke goes round it. Plain boxes; the biggest and nearest count.
+     */
+    public interface Body {
+        /** Fills in where it is now; asked before each step of the flow. */
+        void pose(Pose out);
+
+        /** Its boxes in its own frame, up to eight; never changes. */
+        List<Box> boxes();
+    }
+
+    /** A box in the body's frame: its middle and half its sizes, m. */
+    public record Box(double x, double y, double z, double halfX, double halfY, double halfZ) {}
+
+    public static final class Pose {
+        /** The body's middle in the world, m. */
+        public double x, y, z;
+        /** From the body's frame to the world. */
+        public final Quaterniond turn = new Quaterniond();
+        /** Speed, m/s, and spin round the world's axes, rad/s. */
+        public double vx, vy, vz, wx, wy, wz;
+    }
+
+    /** Bodies that stand in the way of matter now. The engine does not take them yet: they are kept here for it. */
+    private static final List<Body> BODIES = new ArrayList<>();
+
+    /** Add it in the frame its blocks vanish. */
+    public static void add(Body body) {
+        BODIES.add(body);
+    }
+
+    /** Remove it in the frame blocks stand in its place, or when it is gone. */
+    public static void remove(Body body) {
+        BODIES.remove(body);
+    }
+
+    static List<Body> bodies() {
+        return BODIES;
+    }
+
+    // ---- light ----
+
+    /** Lights that stay with their owner, asked before each step: flames, embers. They light the smoke round them. */
+    public static void lamps(Consumer<Lamps> from) {
+        LAMPS.add(from);
+    }
+
+    /** All registered lamps: for the host's own surroundings. */
+    public static void lights(Lamps to) {
+        for (Consumer<Lamps> l : LAMPS) l.accept(to);
+        Senses.lights(to);
+    }
+
+    /**
+     * A flash that dies away: lights the smoke and what stands near.
+     *
+     * @param radius of the shining ball, m
+     * @param bright its light, linear, a white wall at noon is 1
+     */
+    public static void flash(Vec3 at, double radius, double bright, double seconds) {
+        Senses.flash(at, radius, bright, seconds);
+    }
+
+    // ---- body and ear ----
+
+    /** The push that reaches the player, 0..1: 1 throws the view about. Many at once make one shake. */
+    public static void shake(double dose) {
+        Senses.shake(dose);
+    }
+
+    /** Harm to hearing, 0..1: 1 is deaf for a while. */
+    public static void ear(double dose) {
+        Senses.ear(dose);
+    }
+
+    /**
+     * A sound at a place that is heard when it gets here: {@value ua.zentix.base.api.Shock#SOUND} m a second.
+     *
+     * @param reach heard up to here, m
+     * @param after s from now it is made
+     */
+    public static void sound(SoundEvent sound, Vec3 at, double reach, float volume, float pitch, double after) {
+        double away = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceTo(at);
+        if (away <= reach) Senses.sound(sound, at, reach, volume, pitch, after + away / Shock.SOUND);
+    }
+}

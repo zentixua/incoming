@@ -1,0 +1,118 @@
+{
+  "values": {
+    "#c:concretes": {
+      "material": "concrete"
+    },
+    "minecraft:brick_slab": {
+      "material": "brick"
+    },
+    "minecraft:brick_stairs": {
+      "material": "brick"
+    },
+    "minecraft:brick_wall": {
+      "material": "brick"
+    },
+    "minecraft:mud_brick_slab": {
+      "material": "brick"
+    },
+    "minecraft:mud_brick_stairs": {
+      "material": "brick"
+    },
+    "minecraft:mud_brick_wall": {
+      "material": "brick"
+    },
+    "minecraft:nether_brick_slab": {
+      "material": "brick"
+    },
+    "minecraft:nether_brick_stairs": {
+      "material": "brick"
+    },
+    "minecraft:nether_brick_wall": {
+      "material": "brick"
+    },
+    "minecraft:red_nether_brick_slab": {
+      "material": "brick"
+    },
+    "minecraft:red_nether_brick_stairs": {
+      "material": "brick"
+    },
+    "minecraft:red_nether_brick_wall": {
+      "material": "brick"
+    },
+    "minecraft:bricks": {
+      "material": "brick"
+    },
+    "minecraft:mud_bricks": {
+      "material": "brick"
+    },
+    "minecraft:nether_bricks": {
+      "material": "brick"
+    },
+    "minecraft:red_nether_bricks": {
+      "material": "brick"
+    },
+    "minecraft:cracked_nether_bricks": {
+      "material": "brick"
+    },
+    "minecraft:chiseled_nether_bricks": {
+      "material": "brick"
+    },
+    "#c:glazed_terracottas": {
+      "material": "brick"
+    },
+    "#minecraft:terracotta": {
+      "material": "rock"
+    },
+    "#minecraft:ice": {
+      "material": "rock"
+    },
+    "minecraft:sandstone": {
+      "material": "rock"
+    },
+    "minecraft:red_sandstone": {
+      "material": "rock"
+    },
+    "minecraft:calcite": {
+      "material": "rock"
+    },
+    "minecraft:dripstone_block": {
+      "material": "rock"
+    },
+    "minecraft:amethyst_block": {
+      "material": "rock"
+    },
+    "minecraft:smooth_basalt": {
+      "material": "rock"
+    },
+    "minecraft:end_stone": {
+      "material": "rock"
+    },
+    "minecraft:moss_block": {
+      "material": "soil"
+    },
+    "#c:bookshelves": {
+      "material": "goods"
+    },
+    "minecraft:chiseled_bookshelf": {
+      "material": "goods"
+    },
+    "#minecraft:candles": {
+      "material": "trifle"
+    },
+    "#minecraft:wool_carpets": {
+      "material": "trifle"
+    },
+    "minecraft:moss_carpet": {
+      "material": "trifle"
+    },
+    "minecraft:flower_pot": {
+      "material": "trifle"
+    },
+    "minecraft:lantern": {
+      "material": "trifle"
+    },
+    "minecraft:soul_lantern": {
+      "material": "trifle"
+    }
+  }
+}
