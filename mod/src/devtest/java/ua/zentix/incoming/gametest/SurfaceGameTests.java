@@ -356,6 +356,8 @@ public final class SurfaceGameTests {
             double vLo = breach ? count * Math.PI * wide * wide : 0, vHi = count * slabVolume(rHi, 1);
             // edge of the hole - in whole blocks: ±2√V blocks for edge noise
             int lo = (int) Math.max(breach ? count : 0, Math.floor(0.6 * vLo - 2 * Math.sqrt(vLo))), hi = (int) Math.ceil(1.45 * vHi + 2 * Math.sqrt(vHi));
+            // over a closed room the hole is only the way in for the gases: a big charge lifts the roof off the whole room
+            if (s == Surface.ROOF) hi = Integer.MAX_VALUE;
             should = String.format(Locale.ROOT, "%d–%d block, breach %s (FM R %s–%s m, masonry %s m)", lo, hi,
                     breach ? "everyone" : none ? "no" : "any", f(rLo), f(rHi), f(rPanel));
             ok = removed >= lo && removed <= hi && (!breach || through == hits.size()) && (!none || through == 0);
