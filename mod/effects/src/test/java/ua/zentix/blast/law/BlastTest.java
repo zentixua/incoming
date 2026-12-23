@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import ua.zentix.base.api.Shock;
+import ua.zentix.destruction.law.Buildings;
 import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Stuff;
 import ua.zentix.destruction.law.Stuffs;
@@ -161,6 +162,69 @@ class BlastTest {
             System.out.printf("tnt in a %s house: %d walls, %d roof, room %.0f m3 %.0f kPa %.0f ms%n", s.name(), count(b, y, s), count(b, y, Stuffs.BOARDS), b.room.volume, b.room.pressure / 1000, b.room.seconds * 1000);
             assertTrue(count(b, y, Stuffs.BOARDS) > 40);
             for (int i = 1; i < b.size; i++) assertTrue(b.seconds[i] >= b.seconds[i - 1]);
+        }
+    }
+
+    /** From a hole in the roof half the gases go down: the house bursts, from a charge on the roof they go the same way through what it breaks. */
+    @Test
+    void gasesGoIntoTheRoomThroughAHole() {
+        Yard y = new Yard().house(-4, -4, 4, 4, 4, Stuffs.BRICK, Stuffs.BOARDS), holed = new Yard().house(-4, -4, 4, 4, 4, Stuffs.BRICK, Stuffs.BOARDS).box(0, 4, 0, 0, 4, 0, Stuff.AIR);
+        Blast in = new Blast(), hole = new Blast(), on = new Blast(), over = new Blast();
+        in.run(y, .5, 2, .5, 50, 0, 0, 0, 1);
+        hole.run(holed, .5, 4.2, .5, 50, 0, 0, 0, 1);
+        on.run(y, .5, 5.05, .5, 50, 0, -1, 0, 1);
+        over.run(y, .5, 9, .5, 50, 0, 0, 0, 1);
+        int walls = 0;
+        for (int a = -4; a <= 4; a++) for (int b = 0; b < 4; b++) for (int c = -4; c <= 4; c++) if (y.at(a, b, c) == Stuffs.BRICK) walls++;
+        String told = "share in / hole / on / over: " + in.room.share + " " + hole.room.share + " " + on.room.share + " " + over.room.share + "; walls " + count(in, y, Stuffs.BRICK) + " " + count(hole, holed, Stuffs.BRICK) + " " + count(on, y, Stuffs.BRICK) + " of " + walls;
+        System.out.println(told);
+        assertEquals(1, in.room.share, told);
+        assertEquals(0, over.room.share, told);
+        assertTrue(hole.room.share > .3 && hole.room.share < .6 && on.room.share > .3 && on.room.share < .6, told);
+        assertTrue(count(hole, holed, Stuffs.BRICK) > walls / 2 && count(on, y, Stuffs.BRICK) <= count(hole, holed, Stuffs.BRICK), told);
+    }
+
+    /** In a block of flats 50 kg takes the rooms next to it, not the house; on its wall the last centimetre changes nothing. */
+    @Test
+    void gasesSpendThemselvesFromRoomToRoom() {
+        Cells flats = Buildings.flats();
+        Blast in = new Blast(), before = new Blast(), at = new Blast();
+        in.run(flats, 9.5, 4.5, 3.5, 50, 0, 0, 0, 1);
+        double far = 0;
+        for (int i = 0; i < in.size; i++) {
+            long p = in.place[i];
+            if (flats.at(Room.x(p), Room.y(p), Room.z(p)) == Stuffs.BRICK) far = Math.max(far, Math.hypot(Room.x(p) - 9, Math.hypot(Room.y(p) - 4, Room.z(p) - 3)));
+        }
+        before.run(flats, 9.5, 4.5, -.05, 50, 0, 0, 1, 1);
+        at.run(flats, 9.5, 4.5, 0, 50, 0, 0, 1, 1);
+        System.out.println("flats, 50 kg: inside " + in.size + " up to " + far + " m, on the wall " + before.size + " and " + at.size);
+        assertTrue(far > 6 && far < 14, "" + far);
+        assertEquals(before.size, at.size, 5);
+        assertTrue(before.size > 50 && before.size < in.size, before.size + " of " + in.size);
+    }
+
+    /** Over a hollow under a metre of stone a charge makes its hole and no more: the gases have gone before it opens. */
+    @Test
+    void thickSlabLetsLittleGasIn() {
+        for (double kg : new double[]{50, 150}) {
+            Yard y = new Yard().box(-9, -5, -9, 9, 0, 9, Stuffs.ROCK).box(-8, -4, -8, 8, -1, 8, Stuff.AIR);
+            Blast b = new Blast();
+            b.run(y, .5, 1.05, .5, kg, 0, -1, 0, 1);
+            System.out.printf("slab, %.0f kg: %d of 289, contact %d through %.2f, share %.2f, %.0f kPa%n", kg, count(b, y, Stuffs.ROCK), b.contact.size, b.contact.through, b.room.share, b.room.pressure / 1000);
+            assertTrue(count(b, y, Stuffs.ROCK) < (kg < 100 ? 30 : 200));
+        }
+    }
+
+    /** A bomb in rock goes into the bunker it breaks through to, whole walls in it included, and into none further off. */
+    @Test
+    void bombGoesIntoABunkerNearIt() {
+        for (int gap : new int[]{4, 14}) {
+            Yard y = new Yard().box(-20, -40, -20, 20, -1, 20, Stuffs.ROCK).box(-5, -10 - gap - 4, -5, 5, -10 - gap - 1, 5, Stuff.AIR).box(-5, -10 - gap - 4, 3, 5, -10 - gap - 1, 3, Stuffs.BRICK);
+            Blast b = new Blast();
+            b.run(y, .5, .05, .5, 1000, 0, -1, 0, 10, 1);
+            System.out.printf("bomb, bunker %d m under it: %.0f kg into it, %d of 44 of its wall, up %.0f kg%n", gap, b.inside == null ? 0 : b.inside.out, count(b, y, Stuffs.BRICK), b.out);
+            assertEquals(gap == 4, b.inside != null);
+            assertEquals(gap == 4, count(b, y, Stuffs.BRICK) > 30);
         }
     }
 

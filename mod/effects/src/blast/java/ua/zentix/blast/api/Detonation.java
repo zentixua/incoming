@@ -22,7 +22,7 @@ import ua.zentix.blast.run.Ordered;
  * @param kg      TNT; more than {@link Charge#MOST} counts as that
  * @param way     unit way the body came; {@link Vec3#ZERO}: it lay or hung there
  * @param into    way into the face it lies on or stands in; null: it hangs in the air, or lies on the ground if that is right below
- * @param deep    under that face, m; the point {@code at} is on the face then. The deeper, the less comes out as wave and fire, the more is thrown out, down to a cube root of kg
+ * @param deep    under that face, m; the point {@code at} is on the face then. The deeper, the less comes out as wave and fire, the more is thrown out, down to a cube root of kg; in a craft it goes off in the open that far on
  * @param pierced what the body went through on its way: no more in the way of the wave, and gone with it
  * @param fuel    burning liquid it strews, kg
  * @param body    the entity that carried it, and is not hurt by it; null: none
@@ -76,7 +76,15 @@ public record Detonation(Vec3 at, double kg, Cause cause, Vec3 way, @Nullable Di
      * @param then told once, on the server thread: at once if it does not go off, else when it does; never if the world closes before
      */
     public void go(ServerLevel level, Consumer<Answer> then) {
-        Ordered.go(level, this, then);
+        go(level, then, () -> {});
+    }
+
+    /**
+     * @param gone called once after it went off, when the last block it took has left the world, some ticks later: what is put there now, a fire or a crack,
+     *             does not get in the way of its front. Never if the world closes before
+     */
+    public void go(ServerLevel level, Consumer<Answer> then, Runnable gone) {
+        Ordered.go(level, this, then, gone);
     }
 
     public void go(ServerLevel level) {

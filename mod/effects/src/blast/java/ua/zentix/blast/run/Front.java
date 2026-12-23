@@ -6,10 +6,12 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.LongConsumer;
+import java.util.function.LongPredicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.block.BaseFireBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.base.api.BlockWindow;
 import ua.zentix.base.api.BlockWriter;
@@ -35,7 +37,10 @@ final class Front {
     private final long[] place;
     private final float[] seconds, vx, vy, vz;
     private final boolean[] crushed;
+    private final BlockState[] was;
     private final int count;
+    /** Ground over a hollow, torn off when the last block has gone: it sinks. */
+    private final List<BlockPos> torn = new ArrayList<>();
     private int next, ticks, after;
 
     /**
@@ -57,6 +62,7 @@ final class Front {
         vy = new float[max];
         vz = new float[max];
         crushed = new boolean[max];
+        was = new BlockState[max];
         List<BlockPos> own = new ArrayList<>();
         for (int i = 0; i < blast.size; i++) {
             BlockPos p = BlockPos.of(blast.place[i]);
@@ -65,6 +71,7 @@ final class Front {
                 own.add(p);
                 continue;
             }
+            was[n] = window.at(p.getX(), p.getY(), p.getZ());
             place[n] = blast.place[i];
             seconds[n] = blast.seconds[i];
             vx[n] = blast.vx[i];
@@ -76,12 +83,30 @@ final class Front {
         // what another mod added to the list goes the game's way too
         own.addAll(left);
         if (!own.isEmpty()) BlockWriter.of(level, cause).exploded(window, own, x);
-        event = n == 0 ? null : Destruction.open(level, BlockPos.containing(x.center()), cause);
+        for (int i = 0; i < blast.contact.torn; i++) torn.add(new BlockPos(blast.contact.loosened[3 * i], blast.contact.loosened[3 * i + 1], blast.contact.loosened[3 * i + 2]));
+        // a hollow that claims have kept shut lets nothing sink
+        if (n == 0) torn.clear();
+        else if (!torn.isEmpty()) filter.accept(torn);
+        List<BlockPos> bent = new ArrayList<>(blast.bent.size());
+        for (long l : blast.bent.keySet()) bent.add(BlockPos.of(l));
+        if (!bent.isEmpty()) filter.accept(bent);
+        event = n == 0 && bent.isEmpty() ? null : Destruction.open(level, BlockPos.containing(x.center()), cause);
+        if (event != null) for (BlockPos p : bent) event.crack(p, blast.bent.get(p.asLong()));
+        if (event != null && n == 0) event.close();
     }
 
     /** Every block this front takes away. */
     void each(LongConsumer to) {
         for (int i = 0; i < count; i++) to.accept(place[i]);
+    }
+
+    /** Whether blocks it takes are still in the world. One of the same kind may have come to lie in the place of one that went: the end of the fall decides. */
+    boolean stands(LongPredicate shown) {
+        if (count == 0) return false;
+        if (next < count) return true;
+        if (!event.falling()) return false;
+        for (int i = 0; i < count; i++) if (shown.test(place[i]) && level.getBlockState(BlockPos.of(place[i])) == was[i]) return true;
+        return false;
     }
 
     /** One tick; false: over. */
@@ -91,7 +116,7 @@ final class Front {
             // the event closes itself after a second: whatever is late goes with the last portion
             for (; next < count && (seconds[next] <= now || ticks >= 15); next++)
                 event.remove(BlockPos.of(place[next]), new Vec3(vx[next], vy[next], vz[next]), crushed[next]);
-            if (next == count) event.close();
+            if (next == count) close();
             return next < count || fire;
         }
         if (!fire) return false;
@@ -104,6 +129,11 @@ final class Front {
     void finish() {
         if (next >= count) return;
         for (; next < count; next++) event.remove(BlockPos.of(place[next]), new Vec3(vx[next], vy[next], vz[next]), crushed[next]);
+        close();
+    }
+
+    private void close() {
+        torn.forEach(event::loosen);
         event.close();
     }
 
