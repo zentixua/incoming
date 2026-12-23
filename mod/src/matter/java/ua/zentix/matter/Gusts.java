@@ -7,7 +7,7 @@ import java.util.Random;
 /**
  * Eddies of the world's wind: a sum of still waves, each free of divergence, carried along by the wind (kinematic simulation: Kraichnan 1970; Fung et al.
  * 1992). Without them the air round a cloud slides as one block, and a head of smoke keeps its shape for minutes. The waves are the same for every
- * client. Where they stand comes from the event the engine began with, so clients that saw the same first strike agree while the wind holds; others do not.
+ * client. Where they stand comes from the event the engine began with, so clients that saw the same first event agree while the wind holds; others do not.
  */
 final class Gusts {
     static final int WAVES = 12;
