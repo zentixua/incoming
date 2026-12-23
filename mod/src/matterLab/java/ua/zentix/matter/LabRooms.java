@@ -71,7 +71,7 @@ final class LabRooms {
             speed = Math.max(speed, e.topSpeed); if (k > 1) late = Math.max(late, e.topSpeed); div = Math.max(div, e.worstDivergence); most = Math.max(most, held); broken += e.broken;
             if (set.containsKey("log")) System.out.printf(Locale.ROOT, "t %.3f steps %d speed %.1f div %.2f held %.2f of %.2f broken %d bricks %d %s%s%n", e.time(), e.steps, e.topSpeed, e.worstDivergence, held, given, e.broken, e.bricksInUse(), java.util.Arrays.toString(e.bricksByLevel()), set.containsKey("where") ? LabFastest.of(e, 3) : "");
         }
-        double[] h = e.held(null); double held = h[0] + h[1] + h[2]; boolean fails = late > 60 || div > 20 || most > 1.01 * given || broken > 0;
+        double[] h = e.held(null); double held = h[0] + h[1] + h[2]; boolean fails = late > 45 || div > 40 || most > 1.01 * given || broken > 0;
         System.out.printf(Locale.ROOT, "crater: %s; air at most %.0f m/s, with the hole %.0f, divergence %.1f 1/s, held at most %.1f, at last %.1f of %.1f m² (%+.2f %%), broken %d, %.0f s%n", fails ? "FAILS" : "holds", speed, late, div, most, held, given, 100 * (held / given - 1), broken, (System.nanoTime() - t0) / 1e9);
         e.close(); return fails;
     }

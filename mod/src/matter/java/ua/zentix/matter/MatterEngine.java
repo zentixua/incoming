@@ -108,6 +108,8 @@ public final class MatterEngine {
     public long broken;
     /** Fastest air of the last reading in bricks without a moving solid, m/s; the most it may be in those with one; readings in which it was held at that. */
     private double free; private float limit; public int bounded;
+    /** The net that sees the flow run away, and what it says until that is logged. */
+    final Runaway runaway = new Runaway(); String fault;
     /** Highest finest-level brick with matter, for checks. */
     public float top;
 
@@ -755,6 +757,7 @@ public final class MatterEngine {
             if (b.full || b.idle > 5 || b.smooth > (grid.freeSlots() < grid.slots / 5 ? 4 : 20) && b.level < MatterGrid.LEVELS - 1) gone.add(b);
         }
         if (held && bodies.on()) bounded++;
+        String line = runaway.of(read, totals[0], given, topSpeed, worstDivergence, broken); if (line != null) fault = line;
         height /= Math.max(totals[0] + totals[1], 1e-9);
         Collections.reverse(gone);  // finest first
         for (Brick b : gone) if (grid.at[b.slot] == b && grid.loose(b)) grid.drop(b);
