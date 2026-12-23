@@ -1,7 +1,7 @@
 ---
 paths:
-  - "mod/src/matter/java/ua/zentix/matter/blocks/**"
-  - "mod/src/matter/java/ua/zentix/matter/GameBlocks.java"
+  - "mod/matter/src/main/java/ua/zentix/matter/blocks/**"
+  - "mod/matter/src/main/java/ua/zentix/matter/GameBlocks.java"
   - "mod/src/main/java/ua/zentix/incoming/client/matter/OurLand.java"
   - "mod/src/test/java/ua/zentix/matter/blocks/**"
   - "mod/src/main/java/ua/zentix/incoming/mixin/level/ClientBlockChangeMixin.java"

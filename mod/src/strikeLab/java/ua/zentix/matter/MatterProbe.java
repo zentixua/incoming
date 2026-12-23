@@ -16,7 +16,7 @@ import java.util.Map;
  * What the engine holds in boxes of the world, once a second of its time: {@code INCOMING_MATTER_PROBE="room=11,66,-5,20.9,70,1.9;…"}
  * (low x, y, z, high x, y, z). Reads every volume back: for checks.
  */
-@Mod(value = "incoming", dist = Dist.CLIENT)
+@Mod(value = "zentix_matter", dist = Dist.CLIENT)
 public final class MatterProbe {
     private static final Map<String, double[]> BOXES = new LinkedHashMap<>();
     private static double last = -1;

@@ -1,15 +1,14 @@
 ---
 paths:
-  - "mod/src/matter/**"
-  - "mod/src/matterLab/**"
+  - "mod/matter/**"
   - "mod/src/main/java/ua/zentix/incoming/client/matter/**"
-  - "mod/src/devtest/java/ua/zentix/matter/**"
+  - "mod/src/strikeLab/**"
   - "mod/src/test/java/ua/zentix/matter/**"
   - "mod/src/test/java/ua/zentix/incoming/client/matter/**"
   - "tools/matter_lab/**"
 ---
 
-# Matter engine (`mod/src/matter`, `ua.zentix.matter`)
+# Matter engine (`mod/matter`, `ua.zentix.matter`)
 
 Smoke, dust and haze as matter carried by a solved flow of air on the GPU. Design and laws: `docs/design/matter-engine.md`;
 picture: `docs/design/matter/picture.md`; amounts and sources: `docs/design/matter/sources.md`; what it reads of blocks:
@@ -22,8 +21,8 @@ The engine is a product of its own inside this repository; Incoming is its first
 - **Incoming:** turns strikes, fires, launches and detonations into sources, and gives wind, light, ground and settings.
 - **Whose fault:** what a plain source shows in the lab, without Incoming, is the engine's; else ours. Fix it on that side; the engine never gets a
   special case for one of our effects.
-- The compiler holds the boundary: `mod/src/matter` is a source set with Minecraft and NeoForge only on its class path, in the same jar; its lab and
-  examples (`mod/src/matterLab`) are built without Incoming too. Names of system properties (`incoming.matter.*`) and the tags stay ours. What a jar of
+- The compiler holds the boundary: `mod/matter` is a Gradle project with Minecraft and NeoForge only on its class path, a jar of its own (mod id
+  `zentix_matter`) nested in Incoming's; its lab and examples (`mod/matter/src/lab`) are built without Incoming too, `mod/src/strikeLab` adds our strikes. Names of system properties (`incoming.matter.*`) and the tags stay ours. What a jar of
   its own still needs: `docs/design/matter-engine.md`, section 12.
 - The API: `Matter` (`add` a source at a place and get an `Event`; `tick`, `draw`, `seen`), `Surroundings` (clock, wind, light, `Land`, settings),
   `MatterView` (what one view keeps), `source/`. One `Matter` a client: the reader of blocks is shared.

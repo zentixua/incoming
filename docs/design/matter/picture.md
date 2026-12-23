@@ -1,6 +1,6 @@
 # How the matter is seen
 
-`MatterPicture` of the engine (`mod/src/matter`) and its shaders, `assets/matter/shaders/` (`coords`, `light`, `march`, `resolve`, `shade`, `composite`). It reads the
+`MatterPicture` of the engine (`mod/matter`) and its shaders, `assets/matter/shaders/` (`coords`, `light`, `march`, `resolve`, `shade`, `composite`). It reads the
 solver's state and never changes it. The engine: `docs/design/matter-engine.md`.
 
 ```java

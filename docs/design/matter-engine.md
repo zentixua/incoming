@@ -171,7 +171,7 @@ In the game, behind a developer switch, one missile and a Grad raid with the sou
 If near or blocks fail with this method, the engine stops and the design returns here.
 
 ## 10. Order and parts
-`mod/src/matter` (engine: `ua.zentix.matter`, its `source` and `blocks`; knows no weapon) and `client/matter/` of Incoming (events, laws). One
+`mod/matter` (engine: `ua.zentix.matter`, its `source` and `blocks`; knows no weapon) and `client/matter/` of Incoming (events, laws). One
 call in: `Matter.add(source, at)`.
 
 1. Probe: brick pool and nested levels, solver, march.
@@ -198,8 +198,8 @@ call in: `Matter.add(source, at)`.
 Artem's decision, 22.12: the engine is separate now, not some day. It must do its own work right for any smoke; Incoming only uses it. This parts
 the responsibility (a fault is looked for on one side), keeps the code clean, and lets our other mods, or anybody's, use the engine later.
 
-- **Form.** `mod/src/matter`, package `ua.zentix.matter`, shaders `assets/matter/shaders`: a source set compiled against Minecraft and NeoForge without
-  Incoming on its class path. Its lab and examples, `mod/src/matterLab`, are built the same way. Incoming depends on it, never the other way. Both go into
+- **Form.** `mod/matter`, package `ua.zentix.matter`, shaders `assets/matter/shaders`: a source set compiled against Minecraft and NeoForge without
+  Incoming on its class path. Its lab and examples, `mod/matter/src/lab`, are built the same way. Incoming depends on it, never the other way. Both go into
   one jar: players install nothing new.
 - **What the engine is given.** Sources: matter, heat, gas and push over a shape and a time, by general quantities; dust lifted from the ground by a front given as
   numbers over distance and time. Surroundings: wind, blocks and heights, sun, sky, haze, lights inside the matter, other clouds in the frame. Settings:

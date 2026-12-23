@@ -84,9 +84,9 @@ reload() {
 swap() {
   local t0 stamp classes res port out
   t0=$(date +%s.%N); stamp=$(mktemp -p "$DEV" .swap.XXXX)
-  (cd "$ROOT/mod" && ./gradlew --daemon compileJava compileDevtestJava processMatterResources processResources processDevtestResources -q --console=plain) || { rm -f "$stamp"; return 2; }
-  mapfile -t classes < <(find "$ROOT"/mod/build/classes/java/{matter,main,matterLab,devtest} -name '*.class' -newer "$stamp")
-  res=$(find "$ROOT"/mod/build/resources/{matter,main,devtest} -type f -newer "$stamp" 2>/dev/null | wc -l)
+  (cd "$ROOT/mod" && ./gradlew --daemon compileJava compileStrikeLabJava compileDevtestJava processResources processDevtestResources -q --console=plain) || { rm -f "$stamp"; return 2; }
+  mapfile -t classes < <(find "$ROOT"/mod/{.,matter,effects}/build/classes/java -name '*.class' -newer "$stamp")
+  res=$(find "$ROOT"/mod/{.,matter,effects}/build/resources -type f -newer "$stamp" 2>/dev/null | wc -l)
   rm -f "$stamp"
   if [ ${#classes[@]} -gt 0 ]; then
     port=$(cat "$DEV/port")
@@ -94,7 +94,7 @@ swap() {
     [ -x "$jdb" ] || { echo "no jdb beside the client's java ($DEV/java): tools/dev_client.sh stop, then start" >&2; return 3; }
     # jdb redefines classes the client has loaded; a class not loaded yet loads the new file when first used
     out=$(for f in "${classes[@]}"; do
-      local name=${f#"$ROOT/mod/build/classes/java/"}; name=${name#*/}; name=${name%.class}; name=${name//\//.}
+      local name=${f#*/build/classes/java/}; name=${name#*/}; name=${name%.class}; name=${name//\//.}
       echo "redefine $name $f"
     done | { cat; echo exit; } | "$jdb" -attach "127.0.0.1:$port" 2>&1)
     # jdb prints "Initializing jdb" once attached; a refused or failed redefinition names it

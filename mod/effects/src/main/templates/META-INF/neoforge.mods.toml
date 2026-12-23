@@ -1,0 +1,33 @@
+modLoader = "javafml"
+loaderVersion = "${loader_version_range}"
+license = "${mod_license}"
+issueTrackerURL = "${mod_url}/issues"
+
+[[mods]]
+modId = "zentix_effects"
+version = "${library_version}"
+displayName = "Zentix Effects"
+authors = "${mod_authors}"
+displayURL = "${mod_url}"
+description = '''Common laws of blasts, destruction and fires. A library: it does nothing by itself.'''
+
+[[dependencies.zentix_effects]]
+modId = "neoforge"
+type = "required"
+versionRange = "[${neo_version},)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.zentix_effects]]
+modId = "minecraft"
+type = "required"
+versionRange = "${minecraft_version_range}"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.zentix_effects]]
+modId = "zentix_matter"
+type = "required"
+versionRange = "${libraries_range}"
+ordering = "AFTER"
+side = "BOTH"
