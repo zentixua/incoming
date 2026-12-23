@@ -35,7 +35,7 @@ light and transmittance in front of a point (layer quads, probes, glass).
 - All levels carry one pattern: a coarse node goes on from what the finest brick at its place carries (`coords.csh` `deep`). Each level for itself drifted apart, and
   a brick that gave way to coarser cells changed its pattern, metres wide, within one frame.
 - Lumps are drawn below the cell, so the same smoke has larger ones in larger cells. A brick begins and ends with the lumps of its parent and moves to its own and back
-  over four steps (`Brick.grain`); one that a source makes in clear air has its own at once, and one whose slot is needed goes at once.
+  over four steps (`Brick.grain`, in the size its nodes carry, so lumps do not end at a face); one that a source makes in clear air has its own at once, and one whose slot is needed goes at once.
 - No brick is made finer than is asked for at its place, and one that stands goes only when a tenth less would be asked too (`MatterEngine.levelFor`). Else a
   neighbour's claim made them again a step after they went, forty at a time. One that is asked for stays while matter beside is about to enter it (`Brick.leaves`).
 - Fire light on matter above a quarter of white is held back (`light.csh` `FIRELIT`) and shaded by the billows' folds: cut at white, a
