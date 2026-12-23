@@ -155,12 +155,20 @@ like the best real footage, and the world remembers it.
   code and in the guide's deviation list.
 
 ## Mod boundaries and compatibility
-- Change only our own: our weapons and mechanics (strikes and aftermath, blackout, mod wind, nuclear mob panic).
-  General fire, smoke over arbitrary fire, vanilla explosions and world sounds belong to vanilla and overhaul mods.
-  Block fire, strike-ignited included, is ordinary game fire; custom smoke and heat only at our sources (blast cloud,
-  crater fuel, substation oil, the nuke).
+- **A family of mods on shared libraries** (being built; the split and its borders: `docs/design/modules.md`): volume,
+  explosions, destruction, fires and a common base; Incoming is the mod with the weapons and uses them.
+- **Each mod changes only what a player installs it for.** Incoming: its own weapons and mechanics (strikes and
+  aftermath, blackout, mod wind, nuclear mob panic). The explosions mod: every ordinary explosion of the game, other
+  mods' included, with a list of exceptions. The fires mod: all fire. A library changes nothing until it is called and
+  never looks for installed mods, so nobody's world changes by surprise.
+- **Fire lit by a strike** burns by our fire system; until that exists it is ordinary game fire, and custom smoke and
+  heat come only from our sources (blast cloud, crater fuel, substation oil, the nuke).
+- **General laws.** A library has no weapon words and no special case for one effect: a case that needs one shows a
+  wrong law, and the law is fixed.
+- **Proven on strikes first:** a new part becomes good on strikes in Incoming before it ships as a mod of its own.
 - Compatibility through loader channels (NeoForge events, tags, data maps, configs, vanilla identity). Integrations are
-  optional `compat/` modules on public APIs, loaded only with that mod. Never adopt or disable other mods' mechanics.
+  optional `compat/` modules on public APIs, loaded only with that mod. Never disable other mods' mechanics; only the
+  explosions and fires mods take over what is theirs by name.
 - A conflicting mod: its settings or the pack's choice first; its bug goes to its author; a crash without API gets a
   narrow guard with its reason; a fundamental incompatibility is declared in `mods.toml`.
 
