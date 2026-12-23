@@ -7,11 +7,16 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -25,7 +30,7 @@ import ua.zentix.blast.run.Takeover;
 @PrefixGameTestTemplate(false)
 public final class BlastGameTests {
     private static boolean on;
-    private static final Takeover TAKEOVER = new Takeover(BlastLab::facts, x -> on);
+    private static final Takeover TAKEOVER = new Takeover(x -> on);
 
     static {
         TAKEOVER.register(NeoForge.EVENT_BUS);
@@ -138,6 +143,7 @@ public final class BlastGameTests {
                         TAKEOVER.runs, TAKEOVER.longest / 1e6, TAKEOVER.spent / 1e6, TAKEOVER.law / 1e6, TAKEOVER.waiting(level))));
         }
         test.runAfterDelay(1100, () -> {
+            level.getGameRules().getRule(GameRules.RULE_DOBLOCKDROPS).set(true, level.getServer());
             told.forEach(s -> System.out.println("LAB 500 tnt, " + s));
             test.assertTrue(told.size() == 2 && TAKEOVER.waiting(level) == 0 && TAKEOVER.runs > 300, "not every charge went off: " + TAKEOVER.runs);
             test.succeed();
@@ -169,6 +175,37 @@ public final class BlastGameTests {
             test.assertTrue(health < sheep.getMaxHealth(), "the sheep is unhurt");
             test.assertTrue(level.getBlockState(o.offset(12, -1, 9)).is(Blocks.DIRT), "a blast that breaks nothing dug");
             sheep.discard();
+            test.succeed();
+        });
+    }
+
+    /** What the game promises players stays: obsidian holds, TNT beside a blast lights, a lighting explosion lights, a chest spills. */
+    @GameTest(template = "pad", batch = "promises", timeoutTicks = 100)
+    public static void obsidianTntFireAndChest(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        on = true;
+        BlockPos o = floor(test, 5, 20, Blocks.STONE);
+        level.setBlockAndUpdate(o.offset(1, 0, 0), Blocks.OBSIDIAN.defaultBlockState());
+        level.setBlockAndUpdate(o.offset(-1, 0, 0), Blocks.TNT.defaultBlockState());
+        level.setBlockAndUpdate(o.offset(0, 0, 1), Blocks.CHEST.defaultBlockState());
+        ((ChestBlockEntity) level.getBlockEntity(o.offset(0, 0, 1))).setItem(3, new ItemStack(Items.DIAMOND, 7));
+        AABB round = new AABB(o).inflate(24);
+        int[] lit = new int[1], most = new int[1];
+        test.runAfterDelay(5, () -> level.explode(null, o.getX() + .5, o.getY() + .1, o.getZ() + .5, 5, true, Level.ExplosionInteraction.TNT));
+        // seen as they fall out: the fire and the TNT that lit take them later, as in the plain game
+        for (int t = 5; t < 20; t++) test.runAfterDelay(t, () -> {
+            int n = 0;
+            for (ItemEntity i : level.getEntitiesOfClass(ItemEntity.class, round)) if (i.getItem().is(Items.DIAMOND)) n += i.getItem().getCount();
+            most[0] = Math.max(most[0], n);
+        });
+        test.runAfterDelay(9, () -> lit[0] = level.getEntitiesOfClass(PrimedTnt.class, round).size());
+        test.runAfterDelay(60, () -> {
+            int fires = count(level, o.offset(-6, -4, -6), o.offset(6, 4, 6), Blocks.FIRE), diamonds = most[0];
+            System.out.println("LAB promises: tnt lit " + lit[0] + ", fires " + fires + ", diamonds " + diamonds);
+            test.assertTrue(level.getBlockState(o.offset(1, 0, 0)).is(Blocks.OBSIDIAN), "obsidian broke");
+            test.assertTrue(lit[0] == 1, "TNT lit: " + lit[0]);
+            test.assertTrue(fires > 0, "no fire");
+            test.assertTrue(level.getBlockState(o.offset(0, 0, 1)).isAir() && diamonds == 7, "the chest: diamonds " + diamonds);
             test.succeed();
         });
     }

@@ -1,12 +1,13 @@
 package ua.zentix.blast.run;
 
+import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
+import java.lang.reflect.Field;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
-import java.util.function.Function;
 import java.util.function.Predicate;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
@@ -14,8 +15,11 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.util.ObfuscationReflectionHelper;
+import net.neoforged.neoforge.event.TagsUpdatedEvent;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
@@ -33,13 +37,38 @@ import ua.zentix.destruction.law.Stuff;
 public final class Takeover {
     /** Most of a tick the queue takes, ns; one blast is always run. */
     private static final long LIMIT = 10_000_000;
+    private static final Field FIRE = ObfuscationReflectionHelper.findField(Explosion.class, "fire");
 
     /** One explosion waiting for its turn. */
     private record Waiting(Explosion explosion, List<LivingEntity> bodies) {}
 
+    /**
+     * Fronts under way in a level, and the blocks they have taken that the world still shows: destruction takes them out some ticks later, and
+     * a blast in between must not find the wall that has gone.
+     */
+    private static final class Going {
+        /** Longest wait: a place that never empties was refused, by a player who built there or by a chunk that left. */
+        static final int TICKS = 200;
+        final List<Front> fronts = new ArrayList<>();
+        final Long2LongOpenHashMap until = new Long2LongOpenHashMap();
+
+        /** Forgets what the world shows as gone: what comes to lie there next is a block again. */
+        void sweep(ServerLevel level) {
+            BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+            for (var i = until.long2LongEntrySet().fastIterator(); i.hasNext(); ) {
+                var e = i.next();
+                p.set(e.getLongKey());
+                LevelChunk chunk = level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4);
+                if (chunk == null || e.getLongValue() < level.getGameTime() || chunk.getBlockState(p).isAir()) i.remove();
+            }
+        }
+    }
+
     /** Kept with its level and gone with it. */
     private final Map<ServerLevel, ArrayDeque<Waiting>> queues = new WeakHashMap<>();
-    private final Function<BlockState, Stuff> facts;
+    /** One answer per state, asked thousands of times a blast. */
+    private final Map<BlockState, Stuff> known = new Reference2ObjectOpenHashMap<>();
+    private final Map<ServerLevel, Going> going = new WeakHashMap<>();
     private final Predicate<Explosion> ours;
     private final Blast blast = new Blast();
     /** Set while the list of blocks is offered to other mods. */
@@ -49,19 +78,16 @@ public final class Takeover {
     public long spent, longest, law;
 
     /**
-     * @param facts what a block is made of
      * @param ours false for an explosion that stays as its author made it
      */
-    public Takeover(Function<BlockState, Stuff> facts, Predicate<Explosion> ours) {
-        // one answer per state, asked thousands of times a blast
-        Map<BlockState, Stuff> known = new Reference2ObjectOpenHashMap<>();
-        this.facts = s -> known.computeIfAbsent(s, facts);
+    public Takeover(Predicate<Explosion> ours) {
         this.ours = ours;
     }
 
     public void register(IEventBus bus) {
         bus.addListener(EventPriority.HIGHEST, this::detonate);
         bus.addListener(this::tick);
+        bus.addListener((TagsUpdatedEvent e) -> known.clear());
         bus.addListener((ServerAboutToStartEvent e) -> Util.backgroundExecutor().execute(Blast::warm));
     }
 
@@ -77,6 +103,11 @@ public final class Takeover {
 
     private void tick(LevelTickEvent.Post e) {
         if (!(e.getLevel() instanceof ServerLevel level)) return;
+        Going g = going.get(level);
+        if (g != null) {
+            g.fronts.removeIf(f -> !f.tick());
+            g.sweep(level);
+        }
         ArrayDeque<Waiting> queue = queues.get(level);
         if (queue == null || queue.isEmpty()) return;
         long start = System.nanoTime(), last = start;
@@ -99,14 +130,14 @@ public final class Takeover {
     private void run(ServerLevel level, Waiting w) {
         Explosion x = w.explosion;
         double cx = x.center().x, cy = x.center().y, cz = x.center().z, kg = Charge.ofPower(x.radius());
-        World world = new World(level, facts, (int) Math.floor(cx), (int) Math.floor(cy), (int) Math.floor(cz));
+        World world = new World(level, s -> known.computeIfAbsent(s, Matter::of), going.computeIfAbsent(level, k -> new Going()).until, (int) Math.floor(cx), (int) Math.floor(cy), (int) Math.floor(cz));
         boolean ground = world.at((int) Math.floor(cx), (int) Math.floor(cy - .3), (int) Math.floor(cz)).solid();
         long t0 = System.nanoTime();
         blast.run(world, cx, cy, cz, kg, 0, ground ? -1 : 0, 0, Blast.CRATER);
         t0 = System.nanoTime() - t0;
         law += t0;
         Bodies.harm(level, x, blast, w.bodies);
-        if (!x.interactsWithBlocks() || blast.size == 0) return;
+        if (!x.interactsWithBlocks()) return;
         // offered the way the game does: claims and other mods strike out what must stay
         List<BlockPos> list = x.getToBlow();
         x.clearToBlow();
@@ -117,8 +148,18 @@ public final class Takeover {
         } finally {
             offered = null;
         }
-        // until destruction moves them: gone the game's own way, with its drops and each block's own answer
-        x.finalizeExplosion(false);
+        Going g = going.get(level);
+        Front front = new Front(level, x, blast, list, lights(x));
         x.clearToBlow();
+        front.each(p -> g.until.put(p, level.getGameTime() + Going.TICKS));
+        if (front.tick()) g.fronts.add(front);
+    }
+
+    private static boolean lights(Explosion x) {
+        try {
+            return FIRE.getBoolean(x);
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException(e);
+        }
     }
 }

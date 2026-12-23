@@ -1,6 +1,8 @@
 package ua.zentix.blast.run;
 
+import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import java.util.function.Function;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -12,6 +14,8 @@ import ua.zentix.destruction.law.Stuff;
 final class World implements Cells {
     private final ServerLevel level;
     private final Function<BlockState, Stuff> facts;
+    /** Taken by a blast before, though the world still shows them. */
+    private final Long2LongOpenHashMap gone;
     private final int low, high;
     /** Sections round the first place asked for, 11 a side: the wave goes to and fro between them at every step. */
     private static final int SIDE = 11;
@@ -19,9 +23,10 @@ final class World implements Cells {
     private final Object[] near = new Object[SIDE * SIDE * SIDE];
     private final int ox, oy, oz;
 
-    World(ServerLevel level, Function<BlockState, Stuff> facts, int x, int y, int z) {
+    World(ServerLevel level, Function<BlockState, Stuff> facts, Long2LongOpenHashMap gone, int x, int y, int z) {
         this.level = level;
         this.facts = facts;
+        this.gone = gone;
         low = level.getMinBuildHeight();
         high = level.getMaxBuildHeight();
         ox = (x >> 4) - SIDE / 2;
@@ -41,6 +46,7 @@ final class World implements Cells {
             if (s == null) s = near[i] = section(x, y, z);
         } else s = section(x, y, z);
         if (s == EMPTY) return Stuff.AIR;
+        if (!gone.isEmpty() && gone.containsKey(BlockPos.asLong(x, y, z))) return Stuff.AIR;
         return s == ABSENT ? Stuff.UNKNOWN : facts.apply(((LevelChunkSection) s).getBlockState(x & 15, y & 15, z & 15));
     }
 
