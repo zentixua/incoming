@@ -32,7 +32,7 @@ import static org.mockito.Mockito.when;
  * pack with a raised sea keeps its wind profile, water plane and haze where its sea is.
  */
 class SeaLevelTest {
-    private static final Path MAIN = Path.of("src/main/java/ua/zentix/incoming");
+    private static final Path MAIN = Path.of("src/main/java/ua/zentix/incoming"), LIBRARIES = Path.of("effects/src");
     /** Level-free laws that may use the reference sea level {@code Air.SEA} (its javadoc names them), with their use count. */
     private static final Map<String, Integer> REFERENCE_USES = Map.of("guidance/Ballistics.java", 1,
             "strike/WeaponSpec.java", 3);
@@ -84,11 +84,11 @@ class SeaLevelTest {
         Pattern reference = Pattern.compile("\\bAir\\.SEA\\b|(?<![\\w.])SEA\\b(?!_)");
         Pattern fixed = Pattern.compile("SEA_LEVEL\\s*=|getSeaLevel\\(");
         List<String> bad = new ArrayList<>();
-        try (Stream<Path> files = Files.walk(MAIN)) {
+        try (Stream<Path> files = Stream.concat(Files.walk(MAIN), Files.walk(LIBRARIES))) {
             for (Path p : files.filter(f -> f.toString().endsWith(".java")).toList()) {
-                String rel = MAIN.relativize(p).toString().replace('\\', '/');
+                String rel = (p.startsWith(MAIN) ? MAIN.relativize(p) : p).toString().replace('\\', '/');
                 String src = Files.readString(p, StandardCharsets.UTF_8);
-                if (fixed.matcher(src).find() && !Set.of("util/Terrain.java", "util/TerrainSurvey.java").contains(rel))
+                if (fixed.matcher(src).find() && !Set.of("util/Terrain.java", "util/TerrainSurvey.java", "effects/src/base/java/ua/zentix/base/api/Sea.java").contains(rel))
                     bad.add(rel + ": fixed sea level");
                 int uses = 0;
                 Matcher m = Pattern.compile("\\bAir\\.SEA\\b").matcher(src);

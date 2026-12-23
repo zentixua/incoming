@@ -84,7 +84,11 @@ public final class OldNamespace {
     static void giveToLibrary(Path folder) throws IOException {
         for (String name : GIVEN) {
             Path file = folder.resolve(Incoming.MOD_ID + "_" + name + ".dat"), target = folder.resolve(Base.ID + "_" + name + ".dat");
-            if (!Files.isRegularFile(file) || Files.exists(target)) continue;
+            if (!Files.isRegularFile(file)) continue;
+            if (Files.exists(target)) {
+                Incoming.LOG.warn("{} is left unread: the library has its own {}", file.getFileName(), target.getFileName());
+                continue;
+            }
             Files.move(file, target);
             Incoming.LOG.info("World data moved to the library: {} -> {}", file.getFileName(), target.getFileName());
         }

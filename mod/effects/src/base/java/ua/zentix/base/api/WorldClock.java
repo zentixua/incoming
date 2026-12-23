@@ -163,7 +163,7 @@ public final class WorldClock extends SavedData {
         return level.getServer() == null ? null : get(level.getServer()).jumps.get(level.dimension().location().toString());
     }
 
-    /** What a event clock reads in {@code level} now. */
+    /** What an event clock reads in {@code level} now. */
     public static Reading reading(Level level) {
         return new Reading(level.getGameTime(), rateClock(level), counted(level));
     }
