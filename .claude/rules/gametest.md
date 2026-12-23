@@ -105,7 +105,7 @@ Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `Climb
   (`RecipeContract`: four bulk materials as `c:` tags, counts pinned).
 - A sequence step may throw only `GameTestAssertException`; anything else crashes the whole GameTest server. Inside
   `succeedWhen` (retries on that exception until timeout) a one-time fixture reports failure with another exception
-  (`IllegalStateException`), else the retry skips it and passes (`CollapseGameTests.snapshotStepsStayInTheirSlice`).
+  (`IllegalStateException`), else the retry skips it and passes.
 - A detonation in the level's own `NuclearEvents` ruins every chunk loaded later, other tests' platforms included: tests
   needing only clocks or fallout use a detached `new NuclearEvents()` (`RadiationTicker.step(level, events, …)`,
   `GroundFallout.at(events, …)`). Detonation numbers come from the level counter (`NuclearGameTests.nextId`): the ruin

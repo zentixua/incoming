@@ -60,7 +60,10 @@ What the sample shows:
 - Most YouTube comments react to one showcase, not to play; Discord, Telegram, TikTok and Russian-language video
   were not searched.
 
-## 3. Where Incoming is a closed box today
+## 3. Where Incoming was a closed box when this was written
+
+State of 23.11.2026, the reason for the roadmap. Since then the items marked done in section 7 closed most points, and the charge,
+the collapse and the fires moved to the libraries (`modules.md`): the classes of `J/warhead/` named here may be gone.
 
 What already connects:
 - The main charge of a conventional warhead builds a real vanilla `Explosion` and fires `ExplosionEvent.Start` and

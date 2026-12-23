@@ -1,7 +1,7 @@
 # Matter engine: smoke, dust and haze as one moving gas
 
-Status: design, 22.12.2026, with the findings of the independent review (`matter-engine-review.md`) worked in; next the core
-probe (section 9). The goals are the
+Status: built and in use for every ordinary strike, blast and fire; the nuclear mushroom, Wilson shell and firestorm are
+still to move onto it. The design passed an independent review (`matter-engine-review.md`). The goals are the
 agreement approved by Artem (https://claude.ai/artifact/8a7h2An1cXzjvkTBA58SSF); this document says how they are met.
 Prototype of the solver outside the game: `tools/matter_lab`.
 
@@ -216,8 +216,8 @@ Memory is counted without the frames of a view (117 MB at 2560 × 1600), and all
 Needs OpenGL 4.3 with compute. Without it, or with `effects_quality` OFF, there is no engine matter; fire, flash and
 debris stay. No second drawer is kept for that case.
 
-## 9. Core probe: goes on only if all pass
-In the game, behind a developer switch, one missile and a Grad raid with the sources as they are:
+## 9. Acceptance: goes on only if all pass
+In the game, one missile and a Grad raid:
 1. **Near** (25 m, inside the dust): no grain, squares or soap; blind plausibility against footage ≥ 7 of 10 and above both
    3.15.2 and #964 in the same scenes.
 2. **Blocks:** closed house stays empty (≤ 1 % of outside), an open one fills and clears, a pit holds dust, a wall broken
@@ -228,6 +228,9 @@ In the game, behind a developer switch, one missile and a Grad raid with the sou
    laptop within the limits of section 8.
 5. **Time:** totals conserved to 1 % over 10 minutes and across level changes; a late joiner's cloud has its height, width and
    place within 15 %.
+6. **Smoothness:** everything visible changes continuously over the time that is shown. A curl can be followed by eye and is
+   never swapped for another; no jump when a solution, a level, a brick or a source comes or goes. Blur is no cure: the
+   cause is removed. Checked frame by frame on a film, since averages over a frame hide single jumps.
 
 If near or blocks fail with this method, the engine stops and the design returns here.
 
@@ -259,9 +262,9 @@ call in: `Matter.add(source, at)`.
 Artem's decision, 22.12: the engine is separate now, not some day. It must do its own work right for any smoke; Incoming only uses it. This parts
 the responsibility (a fault is looked for on one side), keeps the code clean, and lets our other mods, or anybody's, use the engine later.
 
-- **Form.** `mod/matter`, package `ua.zentix.matter`, shaders `assets/matter/shaders`: a source set compiled against Minecraft and NeoForge without
-  Incoming on its class path. Its lab and examples, `mod/matter/src/lab`, are built the same way. Incoming depends on it, never the other way. Both go into
-  one jar: players install nothing new.
+- **Form.** `mod/matter`, package `ua.zentix.matter`, shaders `assets/matter/shaders`: a Gradle project compiled against Minecraft and NeoForge without
+  Incoming on its class path, a jar of its own (mod id `zentix_matter`) nested in the jars that use it: players install nothing new. Its lab and examples,
+  `mod/matter/src/lab`, are built the same way. Incoming depends on it, never the other way.
 - **What the engine is given.** Sources: matter, heat, gas and push over a shape and a time, by general quantities; dust lifted from the ground by a front given as
   numbers over distance and time. Surroundings: wind, blocks and heights, sun, sky, haze, lights inside the matter, other clouds in the frame. Settings:
   bricks, cell size, time of a frame. A clock for each source.
@@ -269,11 +272,11 @@ the responsibility (a fault is looked for on one side), keeps the code clean, an
   effects layer.
 - **Proof.** Examples that use nothing but the API (a campfire, a factory chimney, ground fog, a dust storm) stand in the lab as tests; their pictures show that the
   engine is general. The same strike before and after the split gives the same matter.
-- **What a jar of its own still needs.**
-  - packing: its own `mods.toml`, a logo and a build of the source set as a jar, or as a jar in ours (`jarJar`), so that two mods share one engine;
+- **What use by others' mods still needs.**
+  - a logo;
   - one reader of blocks and one `Matter` for several users: `ClientGas`, its `Land` and `Matter` are one a client; a second `Matter` is refused;
   - a default for who brings no light or pass of their own: `Surroundings.sky` from vanilla's sky, the light at the near blocks (ours: `OpenAir`), a hook after
     the level with a copy of the depth as distances (ours: `SceneDepth`), and the reading of the picture by others' shaders (ours: `matter_front.glsl`);
   - its own lines for the player when it turns itself off (ours: `OurSurroundings`);
   - one frame of several users: events of two mods in one `Matter`, not two engines on the card.
-- **Not now.** Publishing, a jar of its own, a promise that the API stays, data packs, guides for other authors.
+- **Not now.** Publishing, a promise that the API stays, data packs, guides for other authors.

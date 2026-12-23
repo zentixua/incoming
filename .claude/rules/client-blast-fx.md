@@ -98,7 +98,7 @@ strikes: `client-smoke.md`; the effects layer: `client-fx.md`.
   charge at `pos − normal·lift`). The client has no slab rule of its own: one drifts (thickness from the blast point, not the face;
   `SurfaceBlocks.solid` for `SlabBreach.cell`: a Grad over a metre of planks
   shows a breach the server does not make). GameTest `BreachGameTests` holds packet = breach (planks, stone,
-  half-blocks, crown over the exit, obsidian, oblique strike, `obliqueMissileOnTwoMetresOneDecision`).
+  half-blocks, crown over the exit, obsidian).
 - No support in the packet (repeat before the field, no server, charge not at a face): by substance
   (`BlastTarget.Matter.loose`), support solid. Packet support is contact: family and mass do not depend on
   height over relief (a far tile without the house made a roof breach an air burst,
