@@ -14,21 +14,42 @@ neoForge {
     runs {
         client {
             client()
-            gameDirectory = project.file('run')
+            gameDirectory = project.file(System.getenv('PROBE_DIR') ?: 'run/client')
+            systemProperty 'probe.jolt', project.file('build/native/libjoltjni.so').path
             systemProperty 'probe.scene', System.getenv('PROBE_SCENE') ?: 'tower'
             systemProperty 'probe.mode', System.getenv('PROBE_MODE') ?: 'film'
             systemProperty 'probe.copies', System.getenv('PROBE_COPIES') ?: '1'
             programArguments.addAll '--width', '1280', '--height', '720'
             jvmArgument '-Xmx4g'
         }
+        server {
+            server()
+            gameDirectory = project.file(System.getenv('PROBE_DIR') ?: 'run/server')
+            systemProperty 'probe.jolt', project.file('build/native/libjoltjni.so').path
+            systemProperty 'probe.scene', System.getenv('PROBE_SCENE') ?: 'flats'
+            systemProperty 'probe.mode', 'bench'
+            systemProperty 'probe.copies', System.getenv('PROBE_COPIES') ?: '1'
+            programArgument '--nogui'
+            jvmArgument '-Xmx4g'
+        }
     }
     mods { collapseprobe { sourceSet(sourceSets.main) } }
 }
 def jolt = '8.0.0'
+configurations { joltNative; joltClasses }
+def unpackJolt = tasks.register('unpackJolt', Copy) {
+    from({ configurations.joltNative.collect { zipTree(it) } }) { include '**/*.so' }
+    eachFile { path = name }
+    includeEmptyDirs = false
+    into 'build/native'
+}
+processResources { from({ configurations.joltClasses.collect { zipTree(it) } }) { include 'com/**' } }
+tasks.withType(JavaExec).configureEach { dependsOn unpackJolt; systemProperty 'probe.jolt', file('build/native/libjoltjni.so').path }
 dependencies {
-    implementation "com.github.stephengold:jolt-jni-Linux64:${jolt}"
-    additionalRuntimeClasspath "com.github.stephengold:jolt-jni-Linux64:${jolt}"
-    additionalRuntimeClasspath "com.github.stephengold:jolt-jni-Linux64:${jolt}:ReleaseSp"
+    // the classes go into the mod itself: a native library binds to the class loader that loads it
+    compileOnly "com.github.stephengold:jolt-jni-Linux64:${jolt}"
+    joltClasses("com.github.stephengold:jolt-jni-Linux64:${jolt}") { transitive = false }
+    joltNative("com.github.stephengold:jolt-jni-Linux64:${jolt}:ReleaseSp") { transitive = false }
 }
 tasks.register('simTest', JavaExec) {
     classpath = sourceSets.main.runtimeClasspath + configurations.additionalRuntimeClasspath

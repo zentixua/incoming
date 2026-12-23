@@ -27,6 +27,8 @@ final class Sim {
     final List<int[]> removed = new ArrayList<>(), placed = new ArrayList<>();
     /** crumbled blocks for particles: voxel, x, y, z, vx, vy, vz */
     final List<float[]> crumbs = new ArrayList<>();
+    /** places where a piece broke on a blow: x, y, z, strength 0..1 */
+    final List<float[]> dust = new ArrayList<>();
     final Set<Body> bodies = new LinkedHashSet<>();
     final List<Settling> settling = new ArrayList<>();
     long nsStructure, nsPhysics, nsBodies;
@@ -405,16 +407,23 @@ final class Sim {
             q.pos.set((float) tp.xx(), (float) tp.yy(), (float) tp.zz()); q.rot.set(tq.getX(), tq.getY(), tq.getZ(), tq.getW());
             q.vel.set(tl.getX(), tl.getY(), tl.getZ()); q.ang.set(ta.getX(), ta.getY(), ta.getZ());
             // the blow it took: change of velocity beyond gravity, at the centre and at the rim
-            float dv = new Vector3f(q.vel).sub(q.lv).add(0, G * DT, 0).length() + .5f * q.radius * new Vector3f(q.ang).sub(q.la).length(); int s = q.v.length;
+            float dv = new Vector3f(q.vel).sub(q.lv).add(0, G * DT, 0).length() + (q.v.length > 120 ? 0 : .5f * q.radius * new Vector3f(q.ang).sub(q.la).length()); int s = q.v.length;
             if (dv > .05f) press(q, dv);
             if (time - q.born > .12f && s > 1 && dv > .6f + .6f / (float) Math.sqrt(s)) {
+                for (int k = 0; k < Math.min(12, 1 + s / 12); k++) { Vector3f d = q.at(rnd.nextInt(s)); dust.add(new float[]{d.x, d.y, d.z, Math.min(1, dv / 8)}); }
                 if (s > 120) chip(q); else shatter(q, s > 40 ? 14 : s > 8 ? 4 : 1, s > 40 ? .95f : .8f); continue;
             }
+            if (s > 120 && time - q.born > .12f && steps % 6 == 0 && crushes(q)) { chip(q); continue; }
             float sp = q.vel.length() + .5f * q.ang.length(); q.still = sp < .6f ? q.still + 1 : Math.max(0, q.still - 1);
-            if (q.still > 18 || time - q.born > 5 && sp < 2) { if (s > 12) shatter(q, 5, .85f); else settle(q); }
+            if (q.still > (s > 40 ? 90 : 18) || time - q.born > 5 && sp < 2 && s <= 40) { if (s > 12) shatter(q, 5, .85f); else settle(q); }
         }
         for (var it = settling.iterator(); it.hasNext(); ) { var e = it.next(); if (time - e.t >= .25f) { st[e.v] = RUBBLE; placed.add(new int[]{e.v, px[e.v], py[e.v], pz[e.v]}); it.remove(); } }
         nsBodies += System.nanoTime() - c;
+    }
+    /** a big piece rests on so few blocks that they cannot carry it: the edge it leans on crumbles and the lean goes on */
+    private boolean crushes(Body q) {
+        float cap = 0; for (int k = 0; k < q.v.length; k++) { Vector3f p = q.at(k); if (p.y < .75f || at(fl(p.x), fl(p.y - .75f), fl(p.z)) >= 0) cap += M[mat[q.v[k]]].cp * str[q.v[k]]; }
+        return cap > 0 && q.mass > cap;
     }
     /** the load of a blow or of resting weight on the standing blocks right under the piece */
     private void press(Body q, float dv) {
