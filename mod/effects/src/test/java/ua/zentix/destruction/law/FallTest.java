@@ -245,4 +245,18 @@ class FallTest {
             assertTrue(soil == 0 && Math.abs(f.fell.size() - plain) < 50, "ground fell: " + soil);
         }
     }
+
+    /** Land full of caves is still ground, not a building of a hundred thousand blocks to be reckoned through. */
+    @Test
+    void cavesAreNotReckonedThrough() {
+        Town t = new Town();
+        for (int x = -48; x < 72; x += 12) for (int z = -48; z < 60; z += 12) for (int y = -40; y < -4; y += 9) t.box(x, y, z, x + 7, y + 4, z + 7, Stuff.AIR);
+        t.box(0, 0, 0, 8, 5, 8, Stuffs.BRICK).box(1, 0, 1, 7, 4, 7, Stuff.AIR);
+        for (int y : new int[]{0, -4}) {
+            Removals r = box(t, 0, y, 0, 1, y, 1);
+            Frame f = Frame.around(t, r.x, r.y, r.z, r.size, 48);
+            go("house over caves, " + y, t, r);
+            assertTrue(f.n < 3000, "looks at " + f.n);
+        }
+    }
 }
