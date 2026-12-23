@@ -96,22 +96,22 @@ final class ClientBlocks implements BlockSource {
 
     @Override
     public int[] ground(int chunkX, int chunkZ) {
-        int[] out = new int[16];
-        int near = Integer.MIN_VALUE;
-        for (int i = 0; i < 16; i++) {
-            int x = (chunkX << 4) + (i & 3) * 4 + 2, z = (chunkZ << 4) + (i >> 2) * 4 + 2;
-            double floor = ClientGas.land().far(x, z);
-            if (Double.isNaN(floor)) {
-                if (near == Integer.MIN_VALUE) near = nearest(chunkX, chunkZ);
-                floor = near;
-            }
-            out[i] = (int) Math.round(floor);
-        }
-        return out;
+        int[] out = new int[17];
+        out[16] = ClientGas.UNREAD;
+        for (int i = 0; i < 16; i++) out[i] = ground(level, chunkX, chunkZ, i, out);
+        return java.util.Arrays.copyOf(out, 16);
+    }
+
+    /** Height {@code i} of {@link #ground(int, int)} alone; {@code known[16]} keeps what the chunk's points share, {@link ClientGas#UNREAD} at first. */
+    static int ground(ClientLevel level, int chunkX, int chunkZ, int i, int[] known) {
+        double floor = ClientGas.land().far((chunkX << 4) + (i & 3) * 4 + 2, (chunkZ << 4) + (i >> 2) * 4 + 2);
+        if (!Double.isNaN(floor)) return (int) Math.round(floor);
+        if (known[16] == ClientGas.UNREAD) known[16] = nearest(level, chunkX, chunkZ);
+        return known[16];
     }
 
     /** Surface at the near corner of the first held chunk on the way to the player; when none is, the ground of the last event, else sea level. */
-    private int nearest(int chunkX, int chunkZ) {
+    private static int nearest(ClientLevel level, int chunkX, int chunkZ) {
         Minecraft client = Minecraft.getInstance();
         if (client.player != null) {
             ChunkPos here = client.player.chunkPosition();
