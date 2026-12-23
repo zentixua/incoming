@@ -2,7 +2,7 @@ package ua.zentix.incoming.client;
 
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.fx.BlastSource.Explosive;
-import ua.zentix.incoming.client.sound.Loudness;
+import ua.zentix.scene.sound.Loudness;
 import ua.zentix.incoming.client.fx.plume.Flame;
 import ua.zentix.incoming.client.fx.plume.FlameModel;
 import ua.zentix.incoming.client.fx.plume.Motor;
@@ -38,7 +38,7 @@ import java.util.function.Supplier;
  * @param separates  audible booster separation (pyrotechnic crack and latch clank)
  * @param spent      spent booster; null if there is no booster
  * @param explosive  impact composition for smoke: RDX for PBXN-107; TNT surrogate otherwise (est.)
- * @param loudness   game loudness law of its sounds: the ICBM keeps the nuclear strike's ({@link Loudness.Law#NUCLEAR})
+ * @param loudness   game loudness law of its sounds: the ICBM keeps the nuclear strike's ({@link Loudness.Law#HALF})
  */
 public record ClientWeaponSpec(ClientAirframe airframe, @Nullable ClientAirframe payload, BoosterVoice booster,
                                LaunchCue launch, boolean separates, @Nullable SpentBooster spent,
@@ -358,7 +358,7 @@ public record ClientWeaponSpec(ClientAirframe airframe, @Nullable ClientAirframe
             new ClientAirframe(WeaponModels::drone, List.of(EngineSound.Layer.DRONE_NEAR, EngineSound.Layer.DRONE_FAR, EngineSound.Layer.BOOSTER),
                     List.of(new At(0, 0.03, -1.95)), new At(0, -0.29, -1.95), 0.55f, DRONE_FAR),
             null, BoosterVoice.SOLID, LaunchCue.BOOSTER, true,
-            new SpentBooster(() -> WeaponModels.Mesh.DRONE_BOOSTER, 0.1f, 0.29f, 1.22f), Explosive.TNT, Loudness.Law.STRIKE);
+            new SpentBooster(() -> WeaponModels.Mesh.DRONE_BOOSTER, 0.1f, 0.29f, 1.22f), Explosive.TNT, Loudness.Law.QUARTER);
 
     public static final ClientWeaponSpec MISSILE = new ClientWeaponSpec(
             new ClientAirframe(WeaponModels::missile, List.of(EngineSound.Layer.MISSILE_FRONT, EngineSound.Layer.MISSILE_REAR, EngineSound.Layer.MISSILE_DIVE,
@@ -366,7 +366,7 @@ public record ClientWeaponSpec(ClientAirframe airframe, @Nullable ClientAirframe
                     EngineSound.Layer.BOMB_FAR, EngineSound.Layer.BOOSTER),
                     List.of(new At(0, 0, -3.2)), new At(0, 0, -3.45), 0.8f, MISSILE_FAR),
             null, BoosterVoice.SOLID_LOW, LaunchCue.BOOSTER_LOW, true,
-            new SpentBooster(() -> WeaponModels.Mesh.MISSILE_BOOSTER, 0.24f, 0, 3.15f), Explosive.RDX, Loudness.Law.STRIKE);
+            new SpentBooster(() -> WeaponModels.Mesh.MISSILE_BOOSTER, 0.24f, 0, 3.15f), Explosive.RDX, Loudness.Law.QUARTER);
 
     public static final ClientWeaponSpec BUNKER = new ClientWeaponSpec(
             new ClientAirframe(WeaponModels::bomber, List.of(EngineSound.Layer.BOMBER_NEAR, EngineSound.Layer.BOMBER_FAR),
@@ -374,23 +374,23 @@ public record ClientWeaponSpec(ClientAirframe airframe, @Nullable ClientAirframe
                     null, 0, BOMBER_FAR),
             new ClientAirframe(WeaponModels::bomb, List.of(EngineSound.Layer.BOMB_NEAR, EngineSound.Layer.BOMB_FAR, EngineSound.Layer.BOMB_DRILL),
                     List.of(new At(0, 0, -5.2)), null, 0, BOMB_FAR),
-            BoosterVoice.NONE, LaunchCue.NONE, false, null, Explosive.TNT, Loudness.Law.STRIKE);
+            BoosterVoice.NONE, LaunchCue.NONE, false, null, Explosive.TNT, Loudness.Law.QUARTER);
 
     public static final ClientWeaponSpec NUKE = new ClientWeaponSpec(
             new ClientAirframe(WeaponModels::icbm, List.of(EngineSound.Layer.BOOSTER), List.of(new At(0, 0, -10)), null, 0, ICBM_FAR),
-            null, BoosterVoice.ICBM, LaunchCue.NONE, false, null, Explosive.TNT, Loudness.Law.NUCLEAR);
+            null, BoosterVoice.ICBM, LaunchCue.NONE, false, null, Explosive.TNT, Loudness.Law.HALF);
 
     /** MLRS: motor roar while burning; then the rocket coasts and howls through the air. */
     public static final ClientWeaponSpec ROCKET = new ClientWeaponSpec(
             new ClientAirframe(WeaponModels::rocket, List.of(EngineSound.Layer.BOOSTER, EngineSound.Layer.ROCKET_AIR), List.of(new At(0, 0, -1.5)),
                     null, 0, ROCKET_FAR),
-            null, BoosterVoice.ROCKET, LaunchCue.ROCKET_TUBE, true, null, Explosive.TNT, Loudness.Law.STRIKE);
+            null, BoosterVoice.ROCKET, LaunchCue.ROCKET_TUBE, true, null, Explosive.TNT, Loudness.Law.QUARTER);
 
     /** Loitering munition: same propeller, but a small electric motor, higher and quieter (see {@code EngineSound}). */
     public static final ClientWeaponSpec LOITER = new ClientWeaponSpec(
             new ClientAirframe(WeaponModels::loiter, List.of(EngineSound.Layer.LOITER_NEAR, EngineSound.Layer.LOITER_FAR, EngineSound.Layer.LOITER_DIVE,
                     EngineSound.Layer.BOOSTER), List.of(), null, 0, LOITER_FAR),
-            null, BoosterVoice.NONE, LaunchCue.CATAPULT, false, null, Explosive.TNT, Loudness.Law.STRIKE);
+            null, BoosterVoice.NONE, LaunchCue.CATAPULT, false, null, Explosive.TNT, Loudness.Law.QUARTER);
 
     /** Client weapon spec. */
     public static ClientWeaponSpec of(WeaponType weapon) {

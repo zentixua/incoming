@@ -57,7 +57,7 @@ The recordings and how `tools/build_sounds.py` builds them. The engine side (law
   `CraterFireTest.summedFiresPlayAsComputedUpToTheCeiling`). Clicks exceed RMS by 20–22 dB where the ceiling file allows
   12.5: a limiter with 10 ms release cuts them.
 - Rumble loops (`rumble()`): noise with the mean spectrum of `blast_far` tails, no attacks, an independent variant per
-  quarter, at `BlastSounds.RUMBLE_LUFS`; `--alone rumble` uses built files without recordings.
+  quarter, at `Ear.RUMBLE_LUFS`; `--alone rumble` uses built files without recordings.
 
 ## Builds
 - Committed files are not bit-reproducible: a rebuild of unchanged code leaves a residual of −12 to −22 dB re the

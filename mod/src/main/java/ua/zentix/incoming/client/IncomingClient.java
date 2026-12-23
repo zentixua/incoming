@@ -77,7 +77,7 @@ import ua.zentix.incoming.client.screen.RemoteScreen;
 import ua.zentix.incoming.client.sound.BlastSounds;
 import ua.zentix.incoming.client.sound.ClientSounds;
 import ua.zentix.incoming.client.sound.OwnSources;
-import ua.zentix.incoming.client.sound.SoundFilters;
+import ua.zentix.scene.sound.SoundFilters;
 import ua.zentix.incoming.client.sound.StrikeClatter;
 import ua.zentix.incoming.entity.DebrisEntity;
 import ua.zentix.incoming.entity.SpentBoosterEntity;
@@ -103,7 +103,8 @@ public final class IncomingClient {
         modBus.addListener(WeaponModels::baked);
         modBus.addListener(IncomingClient::keys);
         modBus.addListener(IncomingClient::layers);
-        modBus.addListener(SoundFilters::onEngineLoad);
+        modBus.addListener((net.neoforged.neoforge.client.event.sound.SoundEngineLoadEvent e) -> ClientSounds.engineLoaded());
+        ClientSounds.init();
         modBus.addListener(Fx::registerProviders);
         modBus.addListener(FxLayer::registerShaders);
         modBus.addListener(FarModels::registerShaders);
@@ -149,8 +150,6 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, ua.zentix.incoming.client.nuclear.NukeLight::frame);
         NeoForge.EVENT_BUS.addListener(NukeSky::fogColor);
         NeoForge.EVENT_BUS.addListener(NukeSky::fog);
-        NeoForge.EVENT_BUS.addListener(SoundFilters::onSound);
-        NeoForge.EVENT_BUS.addListener(SoundFilters::onStream);
         NeoForge.EVENT_BUS.addListener(OwnSources::frame);
         NeoForge.EVENT_BUS.addListener(OwnSources::onSource);
         NeoForge.EVENT_BUS.addListener(AnimalSilence::onPlay);
@@ -190,11 +189,10 @@ public final class IncomingClient {
         e.register((state, level, pos, tint) -> UNLIT_TINT, ModBlocks.UNLIT.stream().map(p -> p.unlit().get()).toArray(Block[]::new));
     }
 
-    /** Effects-layer atlas and explosion recording envelopes reload on every resource reload. */
+    /** The effects-layer atlas reloads on every resource reload. */
     private static void reloadListeners(RegisterClientReloadListenersEvent e) {
         e.registerReloadListener(FxAtlas.INSTANCE);
         e.registerReloadListener(ua.zentix.incoming.client.nuclear.NukeBallSurface.INSTANCE);
-        e.registerReloadListener(ua.zentix.incoming.client.sound.Envelopes.INSTANCE);
         e.registerReloadListener(Concussion.RELOAD);
         e.registerReloadListener(NukeFlash.RELOAD);
         e.registerReloadListener(VolumeReload.LISTENER);
