@@ -726,6 +726,7 @@ public final class MatterEngine {
                 if (!b.body) free = Math.max(free, speed); held |= d.get(i + 9) < 0;
                 if (tau > .02) top = Math.max(top, (b.y + 1) * MatterGrid.UP[b.level] * 16);
             }
+            b.shades = tau > (b.shades ? 5e-4f : 1e-3f);        // 1 % of the sun through the whole brick
             boolean busy = tau > law.faint || heat > law.tepid;
             b.idle = busy ? Math.min(b.idle + 1, 0) : b.idle + 1;
             int want = levelFor(b);
