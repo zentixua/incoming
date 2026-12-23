@@ -23,10 +23,10 @@ The engine is a product of its own inside this repository; Incoming is its first
 - **Whose fault:** what a plain source shows in the lab, without Incoming, is the engine's; else ours. Fix it on that side; the engine never gets a
   special case for one of our effects.
 - The compiler holds the boundary: `mod/src/matter` is a source set with Minecraft and NeoForge only on its class path, in the same jar; its lab and
-  examples (`mod/src/matterLab`) are built without Incoming too. Names of system properties (`incoming.matter.*`) and the tags stay ours. What a jar of
-  its own still needs: `docs/design/matter-engine.md`, section 12.
+  examples (`mod/src/matterLab`) are built without Incoming too. Its names are its own: system properties `matter.*`, block tags `matter:gas_*`; the old
+  `incoming.matter.*` and `incoming:gas_*` are still read, by us (`MatterGame`, `OurLand`). What a jar of its own still needs: `docs/design/matter-engine.md`, section 12.
 - The API: `Matter` (`add` a source at a place and get an `Event`; `tick`, `draw`, `seen`), `Surroundings` (clock, wind, light, `Land`, settings),
-  `MatterView` (what one view keeps), `source/`. One `Matter` a client: the reader of blocks is shared.
+  `MatterView` (what one view keeps), `source/`. One `Matter` a client: the reader of blocks is shared; a second is refused with whose the first is.
 
 ## Parts
 - Engine: `MatterEngine`: state, bricks, steps; knows no Minecraft class (the lab runs it without the game). `source/`: what an event gives
@@ -70,7 +70,7 @@ The engine is a product of its own inside this repository; Incoming is its first
 - With the engine closed or idle nothing runs per frame.
 - Every upload and reading of the pass goes through `MatterStream` (mapped memory, copies made by the card, fences asked without waiting): `glGetBufferSubData` may
   wait for all queued frames even after its fence, for the driver's own copy queues last. `MatterWaitsTest` counts such calls. How long the render thread is in
-  each part: `-Dincoming.matter.calls=true` (lines `[matter] CALLS`, a frame over 8 ms at once), in the lab the line `CALLS` of `bench … busy=N`.
+  each part: `-Dmatter.calls=true` (lines `[matter] CALLS`, a frame over 8 ms at once), in the lab the line `CALLS` of `bench … busy=N`.
 
 ## Picture
 - Matter is lit by `Daylight` (sun and sky parted by the air), never by the frame's sky colour; dust albedos come from `Dust.red`/`blue`, never from

@@ -211,10 +211,9 @@ the responsibility (a fault is looked for on one side), keeps the code clean, an
   engine is general. The same strike before and after the split gives the same matter.
 - **What a jar of its own still needs.**
   - packing: its own `mods.toml`, a logo and a build of the source set as a jar, or as a jar in ours (`jarJar`), so that two mods share one engine;
-  - its own mixin for changed blocks (`ClientBlockChangeMixin` calls `ClientGas.blockChanged`), and one reader of blocks for several users: `ClientGas` and
-    its `Land` are one a client, so is `Matter`;
+  - one reader of blocks and one `Matter` for several users: `ClientGas`, its `Land` and `Matter` are one a client; a second `Matter` is refused;
   - a default for who brings no light or pass of their own: `Surroundings.sky` from vanilla's sky, the light at the near blocks (ours: `OpenAir`), a hook after
     the level with a copy of the depth as distances (ours: `SceneDepth`), and the reading of the picture by others' shaders (ours: `matter_front.glsl`);
-  - its own names where ours remain: system properties `incoming.matter.*`, the block tags, the lines for the player when it turns itself off;
+  - its own lines for the player when it turns itself off (ours: `OurSurroundings`);
   - one frame of several users: events of two mods in one `Matter`, not two engines on the card.
 - **Not now.** Publishing, a jar of its own, a promise that the API stays, data packs, guides for other authors.
