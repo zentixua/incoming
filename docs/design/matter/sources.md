@@ -42,7 +42,7 @@ What a charge gives (the first ten rows, and water) is computed by the explosion
 | Collapse | 0.32 m²/kg after an 8 m fall, proportional to the fall (est.); air under it leaves sideways at half the fall's speed (est.) | `Collapse.HEATLESS_FINE`; Rittinger |
 | Crater fuel, substation oil | convective 0.7 of the heat and the soot over the flame's height, course of `FuelPool.share` | Heskestad; NFPA 92 |
 | Launch and trail | one law along the path: `LaunchJet.groundShare` of heat, smoke and push goes into the ground's disc with its dust, the rest into the air behind the nozzle | Papanicolaou and List 1988 |
-| Water | twenty jets of drops of three speeds, few and thin the fast, a dome the slow (est.), in raids and far off one a speed; then a ring of fine spray as the slow water falls; fuel burns above it as over land; no dust. Ordinary explosions throw it half as high (not physical) | Swisdak 1978; `WaterBlast` of the explosions library |
+| Water | twenty jets of drops of three speeds, few and thin the fast, a dome the slow (est.), in raids and far off a dozen thicker ones; then a ring of fine spray as the slow water falls; fuel burns above it as over land; no dust. Ordinary explosions throw it half as high (not physical) | Swisdak 1978; `WaterBlast` of the explosions library |
 | Nuclear wave | `DustModel.column` to where its depth is 0.02, with the flash's heat in the ground given off over 60 s; a town gives debris dust | `DustModel` |
 | Fire-zone haze | depth × 2R × wind × `FireStormLaw.smoke`: what keeps the haze over the zone while the wind carries it away | `SmokeParcels` |
 
