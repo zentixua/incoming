@@ -40,6 +40,8 @@ final class GameBlocks implements MatterBlocks {
     /** Surfaces of absent chunk columns ({@link ClientGas#ground}), as known at {@link #farAt}: a wave and the coarse bricks ask for thousands at once. */
     private final Long2ObjectOpenHashMap<int[]> far = new Long2ObjectOpenHashMap<>();
     private long farAt = -1, farSince;
+    /** What borrows its height from a chunk that changed is not dropped with it: some time later all are read anew. */
+    private boolean stale;
     /** Surfaces of loaded chunks for this frame: bricks of all levels and the waves ask for the same columns, ten times each. */
     private final Long2ObjectOpenHashMap<int[]> near = new Long2ObjectOpenHashMap<>();
     private int[] tops;
@@ -52,6 +54,7 @@ final class GameBlocks implements MatterBlocks {
 
     /** A frame begins; the origin moves by whole bricks of every level, and only while the engine holds none. */
     void frame(ClientLevel level, int originX, int originZ, Vec3 eye) {
+        if (originX != this.originX || originZ != this.originZ) for (var l : columns) l.clear();
         this.level = level; this.originX = originX; this.originZ = originZ; this.eye = eye; bricks = ClientGas.open(level); chunkX = Integer.MIN_VALUE;
         forget();
         // the wider the cells, the longer what breaks or falls meanwhile is nothing to them
@@ -63,8 +66,9 @@ final class GameBlocks implements MatterBlocks {
 
     /** Strikes change blocks every frame: only the chunks they name are asked again, and all now and then, for some go by the nearest chunk held. */
     private void forget() {
-        long now = ClientGas.land().changes(), t = System.nanoTime(); if (farAt == now) return;
-        if (t - farSince > 2e9 || !ClientGas.land().since(farAt, this::changed)) { far.clear(); farSince = t; }
+        long now = ClientGas.land().changes(), t = System.nanoTime(); if (farAt == now && !(stale && t - farSince > 2e9)) return;
+        stale = farAt != now;
+        if (t - farSince > 2e9 || !ClientGas.land().since(farAt, this::changed)) { far.clear(); farSince = t; stale = false; }
         farAt = now;
     }
 

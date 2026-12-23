@@ -133,8 +133,9 @@ public final class MatterEngine {
         for (int i = 0; i < 8; i++) all.add(new int[]{f, x, y, z});
         all.add(new int[]{MatterGl.R32F, x, y, z}); all.add(new int[]{GL11C.GL_RGBA8, x, y, z});
         int k = MatterPicture.NODES; for (int i = 0; i < 9; i++) all.add(new int[]{f, 8 * k, 8 * k, (slots + 63) / 64 * k});
-        for (int i = 0; i < most; i++) if (!MatterGl.stock(all.toArray(new int[0][]))) return true;
-        return false;
+        MatterGl.forgetErrors(); boolean more = true;
+        for (int i = 0; i < most && more; i++) more = MatterGl.stock(all.toArray(new int[0][]));
+        MatterGl.check("the volumes of " + slots + " bricks"); return !more;
     }
 
     private static final String[] PROGRAMS = {"wake", "still", "wave", "push", "adv_u", "adv_m", "src_m", "weigh", "curl", "force", "restrict", "apron", "p_init", "parted", "smooth", "project", "birth", "stats"};

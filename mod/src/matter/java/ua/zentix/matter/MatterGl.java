@@ -59,6 +59,8 @@ final class MatterGl {
     }
 
     /** Frees what was made ahead and never taken. */
+    static boolean stocked() { return SPARE.values().stream().anyMatch(l -> !l.isEmpty()); }
+
     static void unstock() { for (var l : SPARE.values()) for (int t : l) free(t); SPARE.clear(); }
 
     private static int empty(int format, int x, int y, int z) {

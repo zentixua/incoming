@@ -225,7 +225,7 @@ public final class Matter {
         if (none) { drop(s -> true); free("effects quality is off"); }
         long now = System.nanoTime();
         if (any()) cleanSince = now;
-        else if ((engine != null || pass.holds()) && now - cleanSince > CLEAN) free("clean air");
+        else if ((engine != null || pass.holds() || MatterGl.stocked()) && now - cleanSince > CLEAN) free("clean air");
     }
 
     /** The player is in another world, null: in none; the old one's matter stays there. */
@@ -255,7 +255,7 @@ public final class Matter {
     /** What the view's last frame shows of the matter; null: none. */
     public @Nullable Seen seen(MatterView view) { return view.drawn && wants() && view.screen != null ? new Seen(shown, view.screen.front(), view.screen.picture) : null; }
 
-    boolean any() { return !events.isEmpty() || engine != null && engine.bricksInUse() > 0; }
+    boolean any() { return !events.isEmpty() || engine != null && (engine.bricksInUse() > 0 || engine.busy()); }
 
     private final double[] light = new double[7];
 
@@ -359,6 +359,10 @@ public final class Matter {
 
     /** How far the matter is behind the moment shown, s, more than the step under way. */
     double behind;
+    /** Behind by more, s, the steps are twice as long. */
+    private static final double LAG = .2;
+    /** Length of the last step looked at, s. */
+    private float taken = STEP;
 
     /** What a frame takes of late, s: one long frame of the game's does not make the engine do all at once in it as well. */
     private double pace;
@@ -408,13 +412,14 @@ public final class Matter {
         engine.law.few = around.settings().few(); engine.law.angle = pass.cost().angle(); steps = steps(steps, pass.cost().last); int most = past ? steps : MOST; float step;
         frame = Math.max(0, now - lastNow); shown = past ? 0 : Math.min(1, shown + (float) frame); lastNow = now;
         long began = System.nanoTime(); boolean slow = !EXACT && !past && pass.cost().last > SLOW;
-        step = STEP;
+        step = taken;
         // one step at a time, and none while the last is on its way, or its preparation and its passes would come all in this frame; slow frames have to
         pace += (Math.min(frame, .25) - pace) * .1; boolean single = !EXACT && !past && pace < STEP; double late = Math.max(now - start - engine.end(), 0); behind = Math.max(late - STEP, 0);
         if (!single || !(engine.preparing() || engine.busy() && late < 2 * STEP)) for (int k = 0; ; k++) {
             double t = start + engine.end(); boolean coarse = past && (rough || events.stream().noneMatch(s -> young(s.age(t, now))));
             engine.law.finest = coarse ? 2 : 0;
-            step = coarse || events.stream().noneMatch(s -> early(s.age(t, now), s.wave == null || s.source.wave() == null ? 0 : s.source.wave().end())) ? 2 * STEP : STEP;
+            // a client that cannot prepare so many steps takes longer ones: smoke in slow motion would be worse, and so would longer frames
+            step = coarse || single && behind > LAG || events.stream().noneMatch(s -> early(s.age(t, now), s.wave == null || s.source.wave() == null ? 0 : s.source.wave().end())) ? 2 * STEP : STEP;
             if (step == STEP) for (Event s : events) if (s.sudden && indoors(s.age(t, now)) < step && inside(s)) step = STEP / 2;
             if (k > 0 && (slow || !EXACT && System.nanoTime() - began > FULL * 1e6)) break;
             if (!EXACT && k >= most || t + step > now + 1e-6) break;
@@ -457,13 +462,13 @@ public final class Matter {
             if (single) break;
             if (EXACT) { org.lwjgl.opengl.GL11.glFinish(); LOG.info("[matter] step to {} of {}: {} ms, {} bricks, cells kept {} times coarser", engine.end(), now - start, (System.nanoTime() - before) / 1_000_000, engine.bricksInUse(), engine.tight()); }
         }
-        caught = now - start - engine.end() < 3 * STEP;
+        taken = step; caught = now - start - engine.end() < 3 * STEP;
         MatterCalls.mark(null); blocks.read(); MatterCalls.mark("blocks");
         // the works of a step are shared by the frames until the next one is due; the matter moves on with its velocity meanwhile
         engine.slice = single ? Math.max((long) Math.min(SLICE * (1 + behind / STEP), 2 * SLICE) + 1_000_000 - (System.nanoTime() - opened), 1_000_000) : 0; engine.work((now - start - engine.end() + frame) / step); engine.slice = 0;
         engine.picture.since(past ? 0 : (float) Math.clamp(now - start - engine.time(), 0, 2 * step));
         if (!past) drop(s -> !Double.isNaN(s.given) && s.over(s.given));      // the past may begin again
-        idle = events.isEmpty() && engine.bricksInUse() == 0;
+        idle = events.isEmpty() && engine.bricksInUse() == 0 && !engine.busy();
         if (idle) { blocks.clean(); engine.grid.forget(); ClientGas.close(); }       // no frame comes to free the blocks it read
     }
 }
