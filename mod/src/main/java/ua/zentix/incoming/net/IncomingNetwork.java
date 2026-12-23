@@ -48,7 +48,8 @@ public final class IncomingNetwork {
         r.playToClient(S2C.NukeMaterial.TYPE, S2C.NukeMaterial.CODEC, (p, ctx) -> {});
         r.playToClient(S2C.NukeSync.TYPE, S2C.NukeSync.CODEC, (p, ctx) -> ClientHooks.get().nukeSync(p));
         r.playToClient(S2C.NukeClock.TYPE, S2C.NukeClock.CODEC, (p, ctx) -> ClientHooks.get().nukeClock(p));
-        r.playToClient(S2C.SeaLevel.TYPE, S2C.SeaLevel.CODEC, (p, ctx) -> ua.zentix.incoming.util.Terrain.seaFromServer(ctx.player().level(), p.y()));
+        // Nothing sends it any more either, but recordings made up to 3.15.x need its value: the library has its own packet.
+        r.playToClient(S2C.SeaLevel.TYPE, S2C.SeaLevel.CODEC, (p, ctx) -> ua.zentix.base.api.Sea.told(ctx.player().level(), p.y()));
         r.playToClient(S2C.NukeTick.TYPE, S2C.NukeTick.CODEC, (p, ctx) -> ClientHooks.get().nukeTick(p));
         r.playToClient(S2C.NukeCancelled.TYPE, S2C.NukeCancelled.CODEC, (p, ctx) -> ClientHooks.get().nukeCancelled(p));
         r.playToClient(S2C.Radiation.TYPE, S2C.Radiation.CODEC, (p, ctx) -> ClientHooks.get().radiation(p));

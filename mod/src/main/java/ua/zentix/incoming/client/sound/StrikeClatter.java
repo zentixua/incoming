@@ -7,6 +7,7 @@ import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.sound.Spectra;
 import ua.zentix.incoming.sound.Spectrum;
+import ua.zentix.incoming.util.SoundWeather;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -63,7 +64,7 @@ public final class StrikeClatter {
         if (level == null) return;
         Vec3 ear = mc.gameRenderer.getMainCamera().getPosition();
         PLAYS.clear();
-        CLATTER.tick(ticks, ear.x, ear.y, ear.z, ua.zentix.incoming.util.Air.weather(level), PLAYS);
+        CLATTER.tick(ticks, ear.x, ear.y, ear.z, SoundWeather.of(level), PLAYS);
         for (Clatter.Play play : PLAYS) {
             Sources.Source s = SOURCES[play.kind()];
             float v = Clatter.volume(play, s.fileLufs(), s.law());

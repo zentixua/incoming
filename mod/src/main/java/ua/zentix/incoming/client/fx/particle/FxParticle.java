@@ -1,7 +1,7 @@
 package ua.zentix.incoming.client.fx.particle;
 
 import ua.zentix.incoming.client.fx.ClientAir;
-import ua.zentix.incoming.util.Air;
+import ua.zentix.base.api.Air;
 import ua.zentix.incoming.util.OpenBox;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;

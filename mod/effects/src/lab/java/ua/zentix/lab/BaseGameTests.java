@@ -110,7 +110,8 @@ public final class BaseGameTests {
         t.succeed();
     }
 
-    @GameTest(template = "pad")
+    /** Alone: a neighbour test that asked for a shot earlier in the tick would hide what is placed here. */
+    @GameTest(template = "pad", batch = "windowremembers")
     public static void windowRemembers(GameTestHelper t) {
         ServerLevel level = t.getLevel();
         BlockPos p = t.absolutePos(new BlockPos(2, 2, 2));
@@ -163,7 +164,8 @@ public final class BaseGameTests {
         t.succeed();
     }
 
-    @GameTest(template = "pad")
+    /** Alone, as {@link #windowRemembers}. */
+    @GameTest(template = "pad", batch = "explodeddropsandreacts")
     public static void explodedDropsAndReacts(GameTestHelper t) {
         ServerLevel level = t.getLevel();
         BlockPos chest = t.absolutePos(new BlockPos(1, 2, 1)), tnt = chest.offset(1, 0, 0), ore = chest.offset(2, 0, 0);
@@ -226,7 +228,10 @@ public final class BaseGameTests {
         level.setBlockAndUpdate(p, Blocks.BRICKS.defaultBlockState());
         level.setBlockAndUpdate(p.above(), Blocks.TORCH.defaultBlockState());
         var writer = BlockWriter.of(level, cause());
+        List<BlockPos> told = new ArrayList<>();
+        BlockWriter.watch((l, places) -> told.addAll(places));
         var done = writer.set(new BlockWriter.Portion().add(p, Blocks.BRICKS.defaultBlockState(), Blocks.AIR.defaultBlockState()));
+        t.assertTrue(told.contains(p), "who watches is told");
         t.assertTrue(level.getBlockState(p.above()).is(Blocks.TORCH), "nothing reacts by itself");
         writer.wake(done);
         t.assertTrue(level.getBlockState(p.above()).isAir(), "a torch without its block drops when woken");

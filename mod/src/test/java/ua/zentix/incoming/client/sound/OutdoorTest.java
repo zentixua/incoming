@@ -1,6 +1,6 @@
 package ua.zentix.incoming.client.sound;
 
-import ua.zentix.incoming.util.Stability;
+import ua.zentix.base.api.Stability;
 import ua.zentix.incoming.sound.Propagation;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.BlastSource;

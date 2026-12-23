@@ -345,11 +345,11 @@ public final class S2C {
          *                the server's chunks before the crater; NaN: unknown, the client measures it
          * @param packet  the event's own packet, as sent live
          */
-        public record Cloud(int kind, long born, double jumps, ua.zentix.incoming.util.Air air, float surface, CustomPacketPayload packet) {
-            private static final StreamCodec<ByteBuf, ua.zentix.incoming.util.Air> AIR = StreamCodec.composite(
+        public record Cloud(int kind, long born, double jumps, ua.zentix.base.api.Air air, float surface, CustomPacketPayload packet) {
+            private static final StreamCodec<ByteBuf, ua.zentix.base.api.Air> AIR = StreamCodec.composite(
                     ByteBufCodecs.FLOAT, a -> (float) a.wind().direction(), ByteBufCodecs.FLOAT, a -> (float) a.wind().speed(),
                     ByteBufCodecs.FLOAT, a -> (float) a.stability(), ByteBufCodecs.FLOAT, a -> (float) a.humidity(),
-                    (d, s, c, h) -> new ua.zentix.incoming.util.Air(new ua.zentix.incoming.util.Wind(d, s), c, h));
+                    (d, s, c, h) -> new ua.zentix.base.api.Air(new ua.zentix.base.api.Wind(d, s), c, h));
             /** Kind of {@code packet}; -1 for a packet that is no cloud. */
             public static int kindOf(CustomPacketPayload p) {
                 return switch (p) {
@@ -392,7 +392,7 @@ public final class S2C {
                 if (c == null) return null;
                 long born = ByteBufCodecs.VAR_LONG.decode(b);
                 double jumps = ByteBufCodecs.DOUBLE.decode(b);
-                ua.zentix.incoming.util.Air air = AIR.decode(b);
+                ua.zentix.base.api.Air air = AIR.decode(b);
                 float surface = ByteBufCodecs.FLOAT.decode(b);
                 return new Cloud(kind, born, jumps, air, surface, StreamCodecs.framed(c).decode(b));
             }));
@@ -806,7 +806,7 @@ public final class S2C {
     }
 
     /**
-     * The server's world clocks ({@code util.WorldClock}) and this dimension's detonation clock anchors
+     * The server's world clocks ({@code WorldClock}) and this dimension's detonation clock anchors
      * ({@code util.StrikeClock}, {@code nuclear.NuclearEvents.Anchor}). Sent to every player once a second, also with no
      * detonations (the hearing clock follows it), when a show ends and on entry: the whole state in one packet, so the last
      * one (all a Flashback snapshot keeps) restores it after a replay seek; a lagging server pulls a client that ran ahead
@@ -875,8 +875,7 @@ public final class S2C {
     }
 
     /**
-     * The sea level of the player's level ({@code util/Terrain.sea}: clients have no generator), on login, dimension change
-     * and respawn; a replay snapshot keeps the last one.
+     * The sea level of the player's level, in recordings of older versions; now the base library tells it ({@code Sea}).
      */
     public record SeaLevel(int y) implements CustomPacketPayload {
         public static final Type<SeaLevel> TYPE = new Type<>(Incoming.id("sea_level"));

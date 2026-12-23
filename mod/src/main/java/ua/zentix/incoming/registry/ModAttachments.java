@@ -62,7 +62,7 @@ public final class ModAttachments {
      */
     public static final Supplier<AttachmentType<ua.zentix.incoming.util.RecoveryClock>> BODY_CLOCK = REGISTER.register("body_clock",
             () -> AttachmentType.builder((net.neoforged.neoforge.attachment.IAttachmentHolder holder) -> new ua.zentix.incoming.util.RecoveryClock(
-                    holder instanceof net.minecraft.world.entity.Entity e ? ua.zentix.incoming.util.WorldClock.now(e.level()) : 0))
+                    holder instanceof net.minecraft.world.entity.Entity e ? ua.zentix.base.api.WorldClock.now(e.level()) : 0))
                     .serialize(ua.zentix.incoming.util.RecoveryClock.CODEC).build());
 
     /**

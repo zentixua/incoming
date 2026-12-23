@@ -15,7 +15,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import org.jetbrains.annotations.Nullable;
-import ua.zentix.incoming.compat.SubLevels;
+import ua.zentix.base.api.Craft;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -323,7 +323,7 @@ public final class StrikeSupport {
             long c = needed[taken++];
             ChunkPos pos = new ChunkPos(c);
             LevelChunk chunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
-            if (chunk == null || SubLevels.inPlotGrid(level, pos)) continue;
+            if (chunk == null || Craft.inPlotGrid(level, pos)) continue;
             ChunkShot shot = ChunkShot.take(chunk, null, null, false, false);
             shots.put(c, shot);
             publishing = shot;

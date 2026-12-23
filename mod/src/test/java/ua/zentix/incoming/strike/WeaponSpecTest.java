@@ -7,7 +7,7 @@ import ua.zentix.incoming.defense.InterceptorSpec;
 import ua.zentix.incoming.entity.LauncherRack;
 import ua.zentix.incoming.nuclear.model.BlastModel;
 import ua.zentix.incoming.nuclear.world.BlockResponse;
-import ua.zentix.incoming.util.StandardAtmosphere;
+import ua.zentix.base.api.StandardAtmosphere;
 
 import java.util.ArrayList;
 import java.util.List;

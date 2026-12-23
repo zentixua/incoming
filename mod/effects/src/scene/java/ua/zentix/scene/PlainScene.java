@@ -16,7 +16,7 @@ import org.lwjgl.opengl.*;
 import ua.zentix.matter.Matter;
 import ua.zentix.matter.Surroundings;
 
-/** The volume drawn plainly, for the parts' own labs: after the level, vanilla light, a steady wind, no shader packs. The mod's real layer takes its place. */
+/** The volume drawn plainly, for the parts' own labs: after the level, vanilla light, no shader packs. The mod's real layer takes its place. */
 final class PlainScene implements Surroundings, Scene.Host {
     private final Matter matter = new Matter(this);
 
@@ -30,7 +30,10 @@ final class PlainScene implements Surroundings, Scene.Host {
 
     // ---- what the engine asks ----
     @Override public double now(float partial) { var l = Minecraft.getInstance().level; return l == null ? 0 : (l.getGameTime() + partial) / 20.; }
-    @Override public Wind wind(ClientLevel level, double ago) { return new Wind(-1.3, 1.4); }
+    @Override public Wind wind(ClientLevel level, double ago) {
+        var w = ua.zentix.base.api.Wind.at(level.getGameTime() - Math.round(ago * 20)).low();
+        return new Wind(w.x() * w.speed(), w.z() * w.speed());
+    }
     @Override public void lights(Lamps to) { Scene.lights(to); }
     @Override public Sky sky(Matter.Frame f) {
         float a = f.level().getSunAngle(f.partial()); Vector3f sun = new Vector3f(-Mth.sin(a), Mth.cos(a), 0); double up = Math.max(sun.y, .03);

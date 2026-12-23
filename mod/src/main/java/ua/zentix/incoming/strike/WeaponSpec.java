@@ -19,8 +19,8 @@ import ua.zentix.incoming.registry.ModItems;
 import ua.zentix.incoming.sound.Noise;
 import ua.zentix.incoming.sound.Propagation;
 import ua.zentix.incoming.sound.Spectra;
-import ua.zentix.incoming.util.Air;
-import ua.zentix.incoming.util.StandardAtmosphere;
+import ua.zentix.base.api.Air;
+import ua.zentix.base.api.StandardAtmosphere;
 
 import java.util.SplittableRandom;
 import java.util.function.Supplier;
@@ -785,7 +785,7 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
 
     /**
      * Unpowered flight ({@code guidance.Ballistics}): Grad after burnout, falling bomb. Real gravity, quadratic
-     * air-relative drag (world wind, {@code util.Air}) with standard-atmosphere altitude density; coefficient is
+     * air-relative drag (world wind, {@code Air}) with standard-atmosphere altitude density; coefficient is
      * game-based, not physical: real article coefficient (ρ₀·C<sub>d</sub>A / 2m, {@link Article}) is barely
      * visible at game speeds/ranges; similarity-scaled coefficient (game/real length scale) would restrict Grad
      * to a few kilometers and cause wind drift of tens of percent. Chosen to make trajectory legible (descent

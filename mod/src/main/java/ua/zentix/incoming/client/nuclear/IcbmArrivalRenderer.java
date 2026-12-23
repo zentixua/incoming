@@ -127,7 +127,7 @@ public final class IcbmArrivalRenderer {
 
     /** Emitted wake point carried by the world wind since its emission. */
     private static Vec3 wakeAt(IcbmArrival path, double emitted, double now) {
-        var wind = ua.zentix.incoming.util.Wind.at((long) emitted);
+        var wind = ua.zentix.base.api.Wind.at((long) emitted);
         double travel = wind.speed() * Math.max(0, now - emitted) / 20;
         return path.at(emitted).add(wind.x() * travel, 0, wind.z() * travel);
     }

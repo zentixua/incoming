@@ -19,6 +19,7 @@ import ua.zentix.incoming.entity.BunkerBusterEntity;
 import ua.zentix.incoming.entity.StrikeProjectile;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.sound.Propagation;
+import ua.zentix.incoming.util.SoundWeather;
 import ua.zentix.incoming.util.Terrain;
 
 import java.util.ArrayList;
@@ -82,7 +83,7 @@ public final class FarFlights {
      */
     public static List<S2C.FarFlight> sample(ServerLevel level, List<StrikeProjectile> flights, Vec3 eye, @Nullable ServerPlayer player, boolean silent) {
         double sight = silent ? range() : 0;
-        Propagation.Weather weather = ua.zentix.incoming.util.Air.weather(level);
+        Propagation.Weather weather = SoundWeather.of(level);
         List<Candidate> found = new ArrayList<>();
         for (StrikeProjectile p : flights) {
             if (player != null && !p.isVirtual() && seenBy(level, p, player)) continue;

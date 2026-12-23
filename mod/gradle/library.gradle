@@ -8,7 +8,13 @@ version = libraries_version
 base { archivesName = "zentix_${project.name}" }
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
-repositories { mavenCentral() }
+repositories {
+    mavenCentral()
+    exclusiveContent {
+        forRepository { maven { url = 'https://maven.ryanhcode.dev/releases' } }
+        filter { includeGroupAndSubgroups 'dev.ryanhcode' }
+    }
+}
 
 neoForge {
     // as in mod/build.gradle

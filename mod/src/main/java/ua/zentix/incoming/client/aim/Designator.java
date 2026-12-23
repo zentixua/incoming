@@ -28,12 +28,12 @@ import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.far.FarTerrain;
 import ua.zentix.incoming.client.far.Sight;
 import ua.zentix.incoming.client.far.Sightline;
 import ua.zentix.incoming.client.map.TerrainTiles;
-import ua.zentix.incoming.compat.SubLevels;
 import ua.zentix.incoming.item.DesignatorItem;
 import ua.zentix.incoming.launcher.LauncherLinks;
 import ua.zentix.incoming.net.C2S;
@@ -214,7 +214,7 @@ public final class Designator {
         if (pick.entity() != null) {
             box = pick.entity().getBoundingBox().inflate(0.25);
         } else if (pick.kind() == TargetPicker.Kind.AIRCRAFT) {
-            SubLevelAccess sub = SubLevels.containing(Minecraft.getInstance().level, ((Target.OfSubLevel) pick.target()).plotPos());
+            SubLevelAccess sub = Craft.containing(Minecraft.getInstance().level, ((Target.OfSubLevel) pick.target()).plotPos());
             if (sub != null) box = sub.boundingBox().toMojang().inflate(0.5);
         }
         if (box == null) return;

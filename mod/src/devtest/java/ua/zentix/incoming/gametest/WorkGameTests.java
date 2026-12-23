@@ -1,5 +1,6 @@
 package ua.zentix.incoming.gametest;
 
+import ua.zentix.base.api.Craft;
 import ua.zentix.base.api.UnitQueue;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import net.minecraft.core.BlockPos;
@@ -38,7 +39,6 @@ import ua.zentix.incoming.nuclear.world.StrikeSupport;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.warhead.GroundMaterial;
-import ua.zentix.incoming.compat.SubLevels;
 import ua.zentix.incoming.grid.Blackouts;
 import ua.zentix.base.api.WorkClock;
 import ua.zentix.incoming.registry.ModDamageTypes;
@@ -592,7 +592,7 @@ public final class WorkGameTests {
         Consumer<ExplosionEvent.Detonate> onBlast = e -> {
             if (e.getLevel() != level || e.getExplosion().center().distanceTo(c) > 1.001) return;
             for (BlockPos p : e.getAffectedBlocks()) {
-                if (SubLevels.inPlotGrid(level, new ChunkPos(p)) && !level.getBlockState(p).isAir()) plot.add(p.immutable());
+                if (Craft.inPlotGrid(level, new ChunkPos(p)) && !level.getBlockState(p).isAir()) plot.add(p.immutable());
             }
             // Keep the first (world) event as the reference, never reset it to the craft's own event.
             if (at[0] < 0) at[0] = level.getGameTime();
@@ -945,7 +945,7 @@ public final class WorkGameTests {
         Consumer<ExplosionEvent.Detonate> onBlast = e -> {
             if (e.getLevel() != level || e.getExplosion().center().distanceTo(c) > 0.01) return;
             for (BlockPos p : e.getAffectedBlocks()) {
-                if (!SubLevels.inPlotGrid(level, new ChunkPos(p)) || level.getBlockState(p).isAir()) continue;
+                if (!Craft.inPlotGrid(level, new ChunkPos(p)) || level.getBlockState(p).isAir()) continue;
                 if (kept[0] == null) kept[0] = p.immutable();
                 else plot.add(p.immutable());
             }
@@ -1016,7 +1016,7 @@ public final class WorkGameTests {
         Consumer<ExplosionEvent.Detonate> onBlast = e -> {
             if (e.getLevel() != level || e.getExplosion().center().distanceTo(centers[0]) > 0.01) return;
             for (BlockPos p : e.getAffectedBlocks()) {
-                if (SubLevels.inPlotGrid(level, new ChunkPos(p)) && !level.getBlockState(p).isAir()) plot.add(p.immutable());
+                if (Craft.inPlotGrid(level, new ChunkPos(p)) && !level.getBlockState(p).isAir()) plot.add(p.immutable());
             }
         };
         Warheads.Probe[] blast = {null};

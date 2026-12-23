@@ -5,7 +5,7 @@ package ua.zentix.incoming.sound;
  * 20 °C, 70% humidity, 101.325 kPa, giving sound speed 343 m/s ({@code BlastModel.SOUND_SPEED});
  * {@code tools/build_sounds.py} adds “this many meters of air” to distant recordings under these conditions
  * ({@code AIR_DB_KM} table) — recording calibration. Current sound path uses world surface humidity
- * ({@code util.Air#surfaceHumidity}, via {@link Propagation.Weather}); world has no temperature — use 20 °C.
+ * ({@code Air#surfaceHumidity}, via {@link Propagation.Weather}); world has no temperature — use 20 °C.
  */
 public final class Air {
     /** Recording conditions: temperature, °C; relative humidity, %; pressure, kPa. */

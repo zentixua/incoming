@@ -1,36 +1,35 @@
-package ua.zentix.incoming.util;
+package ua.zentix.base.api;
 
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
-import ua.zentix.incoming.sound.Propagation;
 
 /**
- * Current world air shared by server and client: world wind ({@link Wind}, same as nuclear), stability class
- * ({@link Stability}) from surface wind, sun and cloud cover, and humidity. Used by projectile flight (drift), smoke,
+ * Current world air shared by server and client: world wind ({@link Wind}), stability class
+ * ({@link Stability}) from surface wind, sun and cloud cover, and humidity. Used by bodies in flight (drift), smoke,
  * blast clouds and trails. Minecraft has no humidity: rain and thunderstorms saturate air (humidity 1),
  * clear weather 0.5 (⚠ estimate: mean upper-troposphere humidity is tens of percent).
  *
  * @param wind      world wind
  * @param stability stability class, 0 (A) .. 5 (F)
  * @param humidity  humidity aloft and of the air a blast shell expands into, 0..1 (near the ground: {@link #surfaceHumidity})
- * @param sea       the world's sea level, blocks ({@link Terrain#sea}): heights above sea level start here
+ * @param sea       the world's sea level, blocks ({@link Sea#of}): heights above sea level start here
  */
 public record Air(Wind wind, double stability, double humidity, int sea) {
     /**
      * Clear-weather surface humidity, 0..1: fixed 70 % (est.), shared with the reference air used to build distant
-     * sound recordings ({@code sound.Air}). HadISDH describes spatially and temporally varying land humidity,
+     * sound recordings. HadISDH describes spatially and temporally varying land humidity,
      * not a universal clear-weather mean: Willett et al., Clim. Past 10 (2014), 1983–2006,
      * doi:10.5194/cp-10-1983-2014. No global 70–75 % mean is assumed from that dataset.
      */
-    public static final double SURFACE_CLEAR = ua.zentix.incoming.sound.Air.HUMIDITY / 100;
+    public static final double SURFACE_CLEAR = .7;
     /**
-     * Reference sea level, blocks ({@link Terrain#VANILLA_SEA}), only for laws evaluated without a world: spec tables
-     * ({@code WeaponSpec.reach}) and the game ballistic drag that serves them ({@code Ballistics.Drag}), tests. Those read
+     * Reference sea level, blocks ({@link Sea#VANILLA}), only for laws evaluated without a world: tables of numbers
+     * and the drag that serves them, tests. Those read
      * the standard atmosphere, whose scale is kilometres: the sea levels of common generators (−63 flat to a few hundred)
      * shift its density by at most a few percent there, which never reaches the screen. In a world, every height
-     * above sea level reads {@link #sea} ({@code SeaLevelTest} guards the uses).
+     * above sea level reads {@link #sea} (a test guards the uses).
      */
-    public static final int SEA = Terrain.VANILLA_SEA;
+    public static final int SEA = Sea.VANILLA;
     /** Surface wind height in the Pasquill table, m. */
     static final double U10 = 10;
     /** Calm neutral air: skyless dimension, checks. */
@@ -59,14 +58,7 @@ public record Air(Wind wind, double stability, double humidity, int sea) {
 
     /** Current air in world {@code level}: game time, sun, rain and thunderstorm (identical on server and client). */
     public static Air of(Level level) {
-        return of(level.getGameTime(), sun(level), level.getRainLevel(1), level.getThunderLevel(1), Terrain.sea(level));
-    }
-
-    /** Sound weather from the same world air as flight and smoke; skyless dimensions have no shadow zone. */
-    public static Propagation.Weather weather(Level level) {
-        Air air = of(level);
-        return new Propagation.Weather(Propagation.day(sun(level)), level.getRainLevel(1), level.getThunderLevel(1),
-                level.dimensionType().hasSkyLight() ? Propagation.refraction(air.stability()) : 0, air.surfaceHumidity());
+        return of(level.getGameTime(), sun(level), level.getRainLevel(1), level.getThunderLevel(1), Sea.of(level));
     }
 
     /**

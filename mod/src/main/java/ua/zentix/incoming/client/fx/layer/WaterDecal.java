@@ -155,7 +155,7 @@ public final class WaterDecal {
         s.safeGetUniform("InvProj").set(INV_PROJ.set(e.getProjectionMatrix()).invert());
         s.safeGetUniform("InvView").set(INV_VIEW.set(e.getModelViewMatrix()).invert());
         s.safeGetUniform("CamY").set((float) cam.y);
-        // the world's sea level (util/Terrain.sea): first air above still sea water
+        // the world's sea level (Sea.of): first air above still sea water
         double sea = ua.zentix.incoming.client.fx.ClientAir.now().sea() - 1 + SURFACE;
         s.safeGetUniform("WaterParams").set((float) (0.8 * view.world()), (float) (sea - cam.y), (float) count, view.ambient());
         Vector4f haze = fog.haze(view.range(), HAZE);
