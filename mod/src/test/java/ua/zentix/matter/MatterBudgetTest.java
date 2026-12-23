@@ -35,7 +35,7 @@ class MatterBudgetTest {
         assertTrue(c.used > .5 * SLOTS && c.used < .95 * SLOTS, "bricks " + c.used);
     }
 
-    /** Once the shortage is over the cells are fine again within a few seconds. */
+    /** Once the shortage is over fine cells are asked for again within a few seconds (matter there already stays as it is until it moves on). */
     @Test
     void cellsReturnWhenBricksAreFree() {
         Cloud c = new Cloud();

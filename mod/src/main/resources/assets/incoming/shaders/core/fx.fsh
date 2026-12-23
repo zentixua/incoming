@@ -121,7 +121,7 @@ vec4 fireFrames(vec2 uv, vec2 dx, vec2 dy, float m, vec4 sheet, vec4 flowSheet, 
     return mix(textureGrad(Sampler0, uv0, dx, dy), textureGrad(Sampler0, uv1, dx, dy), m);
 }
 
-// The ball as it melts into the smoke, shown by `share`: the frame's own soot goes before its fire. The matter engine holds that soot, in
+// Cover of a ball of which `share` is left as it melts into the smoke (a: the frame's cover, light: its fire): the frame's own soot goes before its fire. The matter engine holds that soot, in
 // the shape it has by now; fading with the fire it stood outside the cloud as a dark film on the sky
 float ballCover(float a, float light, float share) {
     return mix(min(light, a), a, share);
@@ -177,7 +177,7 @@ float glowAlpha(float r) {
 }
 
 // Smoke ribbon (FxQuads.ribbon, RibbonNoise: the same numbers, RibbonNoiseTest): u across −1…1 of the strip's half-width
-// ribbonEdge σ, v along the matter, m; opacity — the coarse noise length's share; ribbonLook — break-up, age, s, seed;
+// ribbonEdge σ, v along the matter, m; opacity — the coarse noise length's share; ribbonLook — break-up (of a fireball: share melted), age, s, seed;
 // ribbonTau — the tube's centre optical depth across. The view ray's depth is the law's Gaussian tube times a clump factor of
 // mean 1 that tears a torn trail into clumps; the opacity is 1 − e^(−depth).
 in vec3 ribbonLook;
@@ -464,6 +464,7 @@ void main() {
     }
     float lod = 0.0, soft = 0.0;
     vec4 tex;
+    float whole = -1.0;      // the fireball frame's own cover
     if (emitSpot > 0.5) {
         // the spot — always by formula: sampling at pixel middles carries the same energy at any shift (FxBloomTest)
         vec2 local = ((texCoord0 - FxGlow.xy) / (FxGlow.zw - FxGlow.xy) * 2.0 - 1.0) * (64.0 / 63.0);
@@ -492,7 +493,8 @@ void main() {
         tex = fireFrames(texCoord0, dx, dy, opacity, FxFlame, FxFlameFlow, true);
     } else if (nearest > 0.55) {
         tex = fireFrames(texCoord0, dx, dy, opacity, FxFireball, FxFireFlow, false);
-        tex.a = ballCover(tex.a, max(tex.r, max(tex.g, tex.b)), vertexColor.a);
+        whole = tex.a;
+        tex.a = ballCover(tex.a, max(tex.r, max(tex.g, tex.b)), 1.0 - ribbonLook.x);
     } else if (nearest < -0.5) {
         tex = textureGrad(Sampler3, texCoord0, dx, dy);
     } else {
@@ -521,7 +523,8 @@ void main() {
     if (FxGlowPass.x > 0.5 && emitSpot > 0.5) {
         glow = color.rgb * emitGain;
     } else if (FxGlowPass.x > 0.5 && emitGain > 0.0) {
-        glow = bloomLight(color, cover, emitGain);
+        // a melting ball glows by the share of its fire, not brighter for the soot it has lost
+        glow = bloomLight(whole < 0.0 ? color : vec4(color.rgb, vertexColor.a * whole * cut), cover, emitGain);
     }
     if (PallAmbient.w > 0.5) {
         // the pall in front of the square: its light is dimmed, and what it covers is already its light up to it (a pall on the frame — up to the world).

@@ -32,7 +32,7 @@ final class Explosions {
         int n;
         Vec3 from = inside(level, c, c.add(0, r * 0.3, 0));
         if (fuel) {
-            n = 2 * Math.round(9 * r / 4 * k) + 6;
+            n = Math.round(9 * r / 4 * k) + 3;
             // one smoke source for the strike's drops, a trail each (a source per drop is a source per smoke trail, ~2000 in a
             // 100-strike raid)
             Puffs drops = new Puffs(ua.zentix.incoming.client.far.FarBlasts.air(level, c), 0.23f, 0.2f, 0.19f, rnd.nextLong());

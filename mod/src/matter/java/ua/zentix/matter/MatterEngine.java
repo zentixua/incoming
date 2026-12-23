@@ -169,7 +169,7 @@ public final class MatterEngine {
         tight = tight(tight, (float) grid.freeSlots() / grid.slots, (float) leaving / grid.slots, used, few);
     }
 
-    /** Bricks whose cells are finer than is asked of them now: they go some steps later. */
+    /** Bricks still there whose cells are finer than is asked of them now and which no source feeds: they go some steps later. */
     private int leaving;
 
     /**
@@ -650,10 +650,11 @@ public final class MatterEngine {
             }
             boolean busy = tau > law.faint || heat > law.tepid;
             b.idle = busy ? Math.min(b.idle + 1, 0) : b.idle + 1;
-            int want = levelFor(b); if (want > b.level) leaving++;
+            int want = levelFor(b);
             // no detail over the neighbours' mean: the parent says the same
             boolean plain = b.level >= 1 && fine < Math.max(.02f * tau, law.faint) || b.level == 0 && fine < Math.max(.03f * tau, law.faint);
-            // a source keeps the bricks it feeds for a second; when bricks run short not those of cells finer than it would now ask for
+            boolean fed = b.smooth <= -20;        // by this very step
+            // a source holds its bricks for a second after it fed them (smooth < 0); when bricks run short those finer than asked for go at once
             if (want > b.level && b.smooth < 0 && grid.freeSlots() < grid.slots / 4) b.smooth = 0;
             b.smooth = plain || want > b.level ? b.smooth + 1 : Math.min(b.smooth, 0);
             if (busy && want <= b.level && b.smooth < 8)
@@ -663,6 +664,7 @@ public final class MatterEngine {
                     { Brick q = grid.make(b.level, x, y, z); if (q != null && q.idle > 0) q.idle = 0; }
                 }
             if (b.full || b.idle > 5 || b.smooth > (grid.freeSlots() < grid.slots / 5 ? 4 : 20) && b.level < MatterGrid.LEVELS - 1) gone.add(b);
+            else if (want > b.level && !fed) leaving++;
         }
         height /= Math.max(totals[0] + totals[1], 1e-9);
         Collections.reverse(gone);  // finest first

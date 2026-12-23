@@ -195,7 +195,13 @@ public final class FxQuads {
      * Fire frames — a blend in the shader with multiplied alpha, not two quads with a brightness dip between frames.
      */
     public void fireballMix(float mix) {
+        fireballMix(mix, 1);
+    }
+
+    /** The same of a ball of which {@code left} is still shown as it melts into the smoke, 0…1: its own soot goes first ({@code fx.fsh}, {@code ballCover}). */
+    public void fireballMix(float mix, double left) {
         nearest = (byte) (mix < 0 ? 0 : 80);
+        ribbonLook = mix < 0 ? 0 : (int) Math.round(Mth.clamp(1 - left, 0, 1) * 255);
         opacity = mix < 0 ? 0 : (byte) Math.round(Mth.clamp(mix, 0, 1) * 127);
     }
 
@@ -231,7 +237,7 @@ public final class FxQuads {
         ribbonLook = Math.round(Mth.clamp(sparse, 0, 1) * 255) | (t & 0xFFFF) << 8 | (seed & 255) << 24;
     }
 
-    /** Look bytes of a ribbon's next vertices ({@link #ribbon}): x break-up, y–z age ticks, w seed; its centre depth code. */
+    /** Look bytes of a ribbon's next vertices ({@link #ribbon}): x break-up, y–z age ticks, w seed; its centre depth code. Of a fireball x: the share melted. */
     private int ribbonLook;
     private byte ribbonTau;
 

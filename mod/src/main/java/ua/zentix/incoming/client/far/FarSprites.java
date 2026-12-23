@@ -294,6 +294,7 @@ public final class FarSprites implements SmokeRibbons.Out {
      * @param half   half-size of the picture, blocks (whether the body grows — in its frames)
      * @param mix    mix of the fire frame with the next (one fragment, with multiplied alpha)
      * @param body   share of the body (visible above terrain, transition to particles, fading)
+     * @param left   share of the body not yet melted into its smoke (its soot goes before its fire)
      * @param glare  share of glare and veil
      * @param shown  the body on screen in the picture (share of white): glare and veil are not brighter — a ball cooled
      * to soot does not dazzle
@@ -302,7 +303,7 @@ public final class FarSprites implements SmokeRibbons.Out {
      *               ({@code FxBloom}) takes the overexposure, not more than the white point
      */
     public void shaped(double dx, double dy, double dz, double radius, FxAtlas.Sprite sprite, double half, float mix, double seen, double t, double pixel,
-                       float r, float g, float b, double body, double glare, double shown, double hdr, double[] out) {
+                       float r, float g, float b, double body, double left, double glare, double shown, double hdr, double[] out) {
         double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
         Sight.light(radius, seen, d, pixel, out);
         double shape = smoothstep(SHAPE_FROM, SHAPE_FULL, radius / Math.max(d * pixel, 1e-12));
@@ -311,7 +312,7 @@ public final class FarSprites implements SmokeRibbons.Out {
         // the fire frame glows (FxBloom: the halo follows the fire's shape, with the model's overexposure against the
         // frame)
         FxQuads.Part was = this.out.part(FxQuads.Part.FIRE);
-        this.out.fireballMix(mix);
+        this.out.fireballMix(mix, left);
         this.out.emission((float) Math.max(1, hdr));
         if (shape > 0 && billboard(dx, dy, dz, half, fireballRotation(), sprite, a, a, a, a, (float) (radius * BODY_SOFT), BALL_FRONT * radius)) counts[0]++;
         this.out.emission(0);
