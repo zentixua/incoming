@@ -9,11 +9,14 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Consequences;
@@ -31,6 +34,8 @@ public final class FireGameTests {
     private static final Set<BlockPos> THROUGH = new HashSet<>();
 
     static {
+        // the server of tests has it off
+        NeoForge.EVENT_BUS.addListener((ServerStartedEvent e) -> e.getServer().getGameRules().getRule(GameRules.RULE_DOFIRETICK).set(true, e.getServer()));
         Consequences.register(ORIGIN, new Consequences() {
             @Override
             public void weakened(ServerLevel level, BlockPos at, float left, Cause cause) {
@@ -150,6 +155,22 @@ public final class FireGameTests {
         Field.of(level).hurry(120);
         for (BlockPos p : BlockPos.betweenClosed(o, o.offset(4, 3, 4))) t.assertTrue(!Fires.burns(level, p), "it burnt out");
         t.succeed();
+    }
+
+    @GameTest(template = "pad", batch = "fires_ruled")
+    public static void theWorldsRulePutsItOut(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos a = t.absolutePos(new BlockPos(2, 2, 2));
+        for (int i = 0; i < 3; i++) level.setBlockAndUpdate(a.above(i), Blocks.OAK_PLANKS.defaultBlockState());
+        Fires.light(level, a, cause(true));
+        t.assertTrue(Fires.burns(level, a), "it is lit");
+        var rule = level.getGameRules().getRule(GameRules.RULE_DOFIRETICK);
+        rule.set(false, level.getServer());
+        t.startSequence().thenWaitUntil(() -> t.assertTrue(!Fires.burns(level, a), "it goes on")).thenExecute(() -> {
+            Fires.light(level, a, cause(true));
+            t.assertTrue(!Fires.burns(level, a) && !level.getBlockState(a).isAir(), "nothing is lit while the rule is off");
+            rule.set(true, level.getServer());
+        }).thenSucceed();
     }
 
     @GameTest(template = "pad", batch = "fires_hurried")

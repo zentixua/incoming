@@ -23,6 +23,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -129,8 +130,9 @@ public final class Field implements Place, Fire.Told {
     // ---- what is asked and done ----
 
     public void light(BlockPos at, Cause cause) {
-        if (!cause.may().burns()) return;
+        if (!cause.may().burns() || !level.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK)) return;
         fresh();
+        fire.off = false;
         fire.light(at.getX(), at.getY(), at.getZ(), number(cause));
     }
 
@@ -156,8 +158,9 @@ public final class Field implements Place, Fire.Told {
     }
 
     public void heat(Heat heat, Cause cause) {
-        if (!cause.may().burns()) return;
+        if (!cause.may().burns() || !level.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK)) return;
         fresh();
+        fire.off = false;
         int by = number(cause);
         switch (heat) {
             case Heat.Pulse p -> pulse(p, by);
@@ -447,6 +450,8 @@ public final class Field implements Place, Fire.Told {
             toldFar.clear();
             return false;
         }
+        fire.off = !level.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK);
+        if (fire.off) fire.out();
         begin(dt);
         return true;
     }

@@ -91,6 +91,8 @@ public final class Fire {
     /** How damp what grows is where {@link Place#damp} knows no better: 0 a savanna, 1 a wet wood. */
     public double damp = .6;
     public boolean rain;
+    /** Nothing catches; {@link #out} puts out what burns. */
+    public boolean off;
 
     public Fire(Place place, Told told, long seed) {
         this.place = place;
@@ -142,6 +144,10 @@ public final class Fire {
     }
 
     private void light(Cell c) {
+        if (off) {
+            c.heat = 0;
+            return;
+        }
         c.stage = Cell.Stage.BURNS;
         c.heat = 1;
         c.ember = 1;
@@ -169,7 +175,7 @@ public final class Fire {
 
     /** Burning fuel comes to lie in a place of air, enough for {@code seconds}: it lights what is round it, and water does not put it out. */
     public void pour(int x, int y, int z, double seconds, int by) {
-        if (place.at(x, y, z) != Stuff.AIR) return;
+        if (off || place.at(x, y, z) != Stuff.AIR) return;
         Cell c = cells.get(Place.key(x, y, z));
         if (c == null || c.stuff != Stuff.POOL) {
             c = new Cell(x, y, z, Stuff.POOL, false);
@@ -182,6 +188,22 @@ public final class Fire {
         tell(c);
         // grass under it is gone at once, and the fuel sinks to the soil
         if (place.at(x, y - 1, z) == Stuff.GRASS) light(x, y - 1, z, by);
+    }
+
+    /** All of it goes out at once, between two steps; what has charred stays so. */
+    public void out() {
+        glow.clear();
+        for (Cell c : burning()) {
+            if (c.stuff == Stuff.POOL) {
+                take(c.x, c.y, c.z);
+                continue;
+            }
+            c.stage = Cell.Stage.WHOLE;
+            c.heat = 0;
+            c.ember = .25;
+            c.near = null;
+            tell(c);
+        }
     }
 
     /** Smoke went by. */
