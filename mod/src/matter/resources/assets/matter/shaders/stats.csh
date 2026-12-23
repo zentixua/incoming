@@ -1,6 +1,7 @@
 #include common
 #include vel
 #include live
+#include body
 // A group takes an eighth of a brick, a call eight cells of it: the sums of a brick are common to all, so the fewer calls add to them the better.
 // Per brick, for the allocator: largest optical depth of a cell, stir and heat, matter near each side, detail over the parent.
 layout(local_size_x = 4, local_size_y = 4, local_size_z = 4) in;
@@ -20,9 +21,10 @@ void main() {
     const ivec3 X = ivec3(1, 0, 0), Y = ivec3(0, 1, 0), Z = ivec3(0, 0, 1); vec3 h = CELL[br[bi].org.w];
     uint lT = 0u, lS = 0u, lD = 0u, lF = 0u, lV = 0u, lW = 0u, lH = 0u, bad = 0u; uvec4 lQ = uvec4(0); bool holds = false, fast = false;
     for (int i = 0; i < 8; i++) {
-        ivec3 c = 2 * ivec3(gl_LocalInvocationID) + oct(i) + 8 * o, t = tex(bi, c); vec4 s = vec4(0), u = texelFetch(U, t, 0), a = texelFetch(A, t, 0);
+        ivec3 c = 2 * ivec3(gl_LocalInvocationID) + oct(i) + 8 * o, t = tex(bi, c); vec4 s = vec4(0), u = texelFetch(U, t, 0), a = whole(bi, t, texelFetch(A, t, 0));
         lW = max(lW, uint(length(u.xyz - wind(pos(bi, vec3(c) + .5))) * 100.));
         vec3 a1 = vec3(texelFetch(A, t + X, 0).x, texelFetch(A, t + Y, 0).y, texelFetch(A, t + Z, 0).z), u1 = vec3(texelFetch(U, t + X, 0).x, texelFetch(U, t + Y, 0).y, texelFetch(U, t + Z, 0).z);
+        a1 = vec3(whole(bi, t + X, vec4(a1.x)).x, whole(bi, t + Y, vec4(a1.y)).y, whole(bi, t + Z, vec4(a1.z)).z);
         lV = max(lV, uint(abs(dot((a1 * u1 - a.xyz * u.xyz) / h, vec3(1)) - u.w * a.w) * 1e4 * step(1e-3, a.w)));
         if (matter) {
             s = texelFetch(S, t, 0); vec4 s2 = texelFetch(S2, t, 0); float d = (s.x + s.y + s.z + s2.x + s2.y) * h.x;

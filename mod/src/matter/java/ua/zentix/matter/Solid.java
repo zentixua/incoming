@@ -6,7 +6,7 @@ import org.joml.Quaterniondc;
 import java.util.List;
 
 /**
- * A moving solid body that matter does not pass: one box or a few in the body's own frame, m. Put into the air with {@link Matter#add(Solid, Motion)}.
+ * A moving solid body that matter does not pass: one box or a few in the body's own frame, m. {@link Matter#add(Solid, Motion)} puts it into the air.
  *
  * @param boxes at most {@link #BOXES}; they may touch and overlap
  */
