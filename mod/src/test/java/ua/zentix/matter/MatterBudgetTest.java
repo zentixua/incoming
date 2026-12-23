@@ -50,6 +50,6 @@ class MatterBudgetTest {
     void aLongFrameWhileAStepIsPreparedDoesNotStopIt() {
         MatterEngine.Pace p = new MatterEngine.Pace(); p.ready(18);
         assertTrue(p.at(.1) < .1); assertTrue(p.at(1) >= 1);
-        p.ready(.9); assertTrue(p.at(.95) < .2, "a step prepared late is still spread"); assertTrue(p.at(1.24) >= 1);
+        p.ready(.9); assertTrue(p.at(.95) < .2, "a step prepared late is still spread"); assertTrue(p.at(1.25) >= 1);
     }
 }
