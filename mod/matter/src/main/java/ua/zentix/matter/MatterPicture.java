@@ -59,7 +59,7 @@ public final class MatterPicture {
     public static final class Screen {
         public final int width, height;
         final int halfW, halfH;
-        private final int now, aux, front;
+        private final int now, aux, front, wide, folds;      // the last two: wide.csh
         private final int[] past = new int[2], pastAux = new int[2];
         private int turn;
         private boolean fresh = true;
@@ -77,6 +77,7 @@ public final class MatterPicture {
             this.width = width; this.height = height; halfW = (width + 1) / 2; halfH = (height + 1) / 2;
             now = flat(GL30C.GL_RGBA16F, halfW, halfH); aux = flat(GL30C.GL_RGBA16F, halfW, halfH);
             for (int i = 0; i < 2; i++) { past[i] = flat(GL30C.GL_RGBA16F, halfW, halfH); pastAux[i] = flat(GL30C.GL_RGBA16F, halfW, halfH); }
+            wide = flat(GL30C.GL_RGBA16F, (halfW + 1) / 2 * 2, (halfH + 1) / 2 * 2); folds = flat(GL30C.GL_R16F, (halfW + 1) / 2, (halfH + 1) / 2);
             picture = flat(GL30C.GL_RGBA16F, width, height); shadow = flat(GL30C.GL_R8, width, height); others = flat(GL30C.GL_RGBA16F, width, height);
             front = MatterGl.volume(GL30C.GL_RGBA16F, frontW(), frontH(), FRONT_SLICES, true);
             for (int i = 0; i < 2; i++) held[i] = new int[]{0, 0, halfW, halfH}; heldFront = new int[]{0, 0, frontW(), frontH()}; laid = area = new int[]{0, 0, width, height};
@@ -85,7 +86,7 @@ public final class MatterPicture {
         /** What the constructor takes, to be made ahead ({@link MatterGl#stock}): format, width, height, depth. */
         static int[][] textures(int width, int height) {
             int w = (width + 1) / 2, h = (height + 1) / 2, f = GL30C.GL_RGBA16F; int[] half = {f, w, h, 0}, full = {f, width, height, 0};
-            return new int[][]{half, half, half, half, half, half, full, full, {GL30C.GL_R8, width, height, 0}, {f, (w + FRONT_STEP - 1) / FRONT_STEP, (h + FRONT_STEP - 1) / FRONT_STEP, FRONT_SLICES}};
+            return new int[][]{half, half, half, half, half, half, {f, (w + 1) / 2 * 2, (h + 1) / 2 * 2, 0}, {GL30C.GL_R16F, (w + 1) / 2, (h + 1) / 2, 0}, full, full, {GL30C.GL_R8, width, height, 0}, {f, (w + FRONT_STEP - 1) / FRONT_STEP, (h + FRONT_STEP - 1) / FRONT_STEP, FRONT_SLICES}};
         }
 
         int frontW() { return (halfW + FRONT_STEP - 1) / FRONT_STEP; }
@@ -94,7 +95,7 @@ public final class MatterPicture {
         public int front() { return front; }
         /** The eye jumped: what was seen before says nothing. */
         public void forget() { fresh = true; }
-        public void close() { MatterGl.free(now, aux, front, past[0], past[1], pastAux[0], pastAux[1], picture, shadow, others); }
+        public void close() { MatterGl.free(now, aux, front, wide, folds, past[0], past[1], pastAux[0], pastAux[1], picture, shadow, others); }
     }
 
     /**
@@ -119,7 +120,7 @@ public final class MatterPicture {
     public record Open(int texture, float x, float y, float z, float wx, float wy, float wz, float day) {}
 
     private final MatterEngine e;
-    private final MatterGl.Program coords, look, light, resolve, composite, shade, halves, halfNodes;
+    private final MatterGl.Program coords, look, light, wide, resolve, composite, shade, halves, halfNodes;
     /** The march over the frame and the one for what is drawn among the matter: by day, then the same with the colours of a night. */
     private final MatterGl.Program[] marches = new MatterGl.Program[4];
     /*
@@ -168,12 +169,13 @@ public final class MatterPicture {
             case 10 -> MatterGl.program("march", with(defines, "NIGHT"));
             case 11 -> MatterGl.program("march", "NIGHT", "FRONT");
             case 12 -> MatterGl.program("halves");
-            default -> MatterGl.program("halves", "NODES");
+            case 13 -> MatterGl.program("halves", "NODES");
+            default -> MatterGl.program("wide");
         };
     }
 
     /** Compiles program {@code i} of the picture; false: there is none. */
-    static boolean prepare(int i) { if (i < 14) program(i); return i < 14; }
+    static boolean prepare(int i) { if (i < 15) program(i); return i < 15; }
 
     private static String[] with(String[] switches, String one) { String[] all = java.util.Arrays.copyOf(switches, switches.length + 1); all[switches.length] = one; return all; }
 
@@ -185,7 +187,7 @@ public final class MatterPicture {
     MatterPicture(MatterEngine engine) {
         e = engine;
         coords = program(0); light = program(1); marches[0] = program(2); marches[1] = program(3); marches[2] = program(10); marches[3] = program(11);
-        resolve = program(4); composite = program(5); shade = program(6); look = program(7); halves = program(12); halfNodes = program(13);
+        resolve = program(4); composite = program(5); shade = program(6); look = program(7); halves = program(12); halfNodes = program(13); wide = program(14);
         constants();
         int x = e.ax * NODES, y = e.ay * NODES, z = e.az * NODES;
         for (int i = 0; i < carried.length; i++) { carried[i] = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); next[i] = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); }
@@ -547,9 +549,16 @@ public final class MatterPicture {
         }
         // a step that is late stops the matter for a few frames: only a world that stands gets the still picture's join, and not at once
         int was = s.turn, is = s.turn ^= 1; long now = System.nanoTime(); if (v.seconds > 0) s.went = now; float goes = (float) Math.clamp(2 - 2 * (now - s.went) / 1e9 / STAND, 0, 1);
+        boolean few = keep > 1 && sparse == 4;
+        if (few && part[2] > part[0] && part[3] > part[1]) {
+            wide.use(); wide.f4("PIX", s.halfW, s.halfH, v.pixel, 0); wide.f2("MIX", share, v.frame); GL20C.glUniform2i(wide.at("HALF"), 2, v.frame & 3); GL20C.glUniform4iv(wide.at("AREA"), part);
+            tex(0, s.now); tex(1, s.aux); image(0, s.wide, GL30C.GL_RGBA16F); image(1, s.folds, GL30C.GL_R16F);
+            MatterGl.run((((part[2] - 1) >> 1) - (part[0] >> 1) + 8) / 8, (((part[3] - 1) >> 1) - (part[1] >> 1) + 8) / 8, 1); MatterGl.barrier();
+        }
+        MatterGl.mark("wide");
         resolve.use(); GL20C.glUniformMatrix4fv(resolve.at("RAYS"), false, v.rays); resolve.f4("PIX", s.halfW, s.halfH, v.pixel, goes); resolve.f2("MIX", share, v.frame); resolve.f("KEEP", s.fresh || v.before == null ? 1 : keep); s.fresh = false;
         tex(0, s.now); tex(1, s.aux); tex(2, s.past[was]); tex(3, s.pastAux[was]); image(0, s.past[is], GL30C.GL_RGBA16F); image(1, s.pastAux[is], GL30C.GL_RGBA16F);
-        tex(4, distance); GL20C.glUniform2i(resolve.at("HALF"), keep > 1 ? sparse / 2 : 0, v.frame & 3);
+        tex(4, distance); tex(5, s.wide); tex(6, s.folds); GL20C.glUniform2i(resolve.at("HALF"), keep > 1 ? sparse / 2 : 0, v.frame & 3);
         int[] o = both(part, s.held[is]); s.held[is] = part; GL20C.glUniform4iv(resolve.at("AREA"), part); GL20C.glUniform2i(resolve.at("FROM"), o[0], o[1]);
         if (o[2] > o[0] && o[3] > o[1]) MatterGl.run((o[2] - o[0] + 7) / 8, (o[3] - o[1] + 7) / 8, 1);
         MatterGl.barrier(); MatterGl.mark("resolve");

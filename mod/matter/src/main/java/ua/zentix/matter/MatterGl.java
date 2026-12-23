@@ -34,7 +34,7 @@ final class MatterGl {
         return switch (format) {
             case GL30C.GL_RGBA32F -> 16;
             case GL30C.GL_RGBA16F -> 8;
-            case GL30C.GL_R16UI -> 2;
+            case GL30C.GL_R16UI, GL30C.GL_R16F -> 2;
             case GL30C.GL_R8 -> 1;
             case GL30C.GL_R32F, GL11C.GL_RGBA8 -> 4;
             default -> throw new IllegalArgumentException("format " + format);
