@@ -129,7 +129,7 @@ void main() {
         float under = depth(p - vec3(0, max(t - .1, 0.), 0), SUN, L + 1, 3, 3, 1e9);
         low = exp(-.42 * down) * exp(-.42 * under);
         }
-        for (int i = 0; i < nBall.x; i++) {
+        for (int i = 0; i < min(nBall.x, 64); i++) {
             vec3 e = ball[i].p.xyz - p; float r = length(e), R = ball[i].p.w, u = min(R / max(r, 1e-3), 1.), w = .5 * (1. - sqrt(max(1. - u * u, 0.)));
             if (r < R) w = 1. - .5 * r / R;
             if (max(ball[i].c.x, max(ball[i].c.y, ball[i].c.z)) * w < 2e-3) continue;
