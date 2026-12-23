@@ -32,6 +32,8 @@ import ua.zentix.matter.GlKeep;
 final class Flames {
     /** Metres kept free round what burns: beside, over and under it. */
     private static final int SIDE = 3, OVER = 6, UNDER = 1;
+    /** Metres a box that has to grow grows beyond need on that side: fire creeps on block by block, and every growth moves all the gas. */
+    private static final int SPARE = 3;
     /** A box holds burning blocks no further apart than this, and takes in a new one no further than that from the others. */
     private static final int WIDEST = 24, NEAR = 5;
     /** Cells of all boxes together; metres from which flames are not worth a flow. */
@@ -69,6 +71,15 @@ final class Flames {
             return Math.sqrt(new AABB(lo[0], lo[1], lo[2], hi[0] + 1, hi[1] + 1, hi[2] + 1).distanceToSqr(eye));
         }
 
+        /** Corners of the room its flames need. */
+        int[] from() {
+            return new int[] {lo[0] - SIDE, lo[1] - UNDER, lo[2] - SIDE};
+        }
+
+        int[] to() {
+            return new int[] {hi[0] + SIDE + 1, hi[1] + OVER + 1, hi[2] + SIDE + 1};
+        }
+
         void free() {
             if (flow != null) flow.free();
             if (cells != null) MemoryUtil.memFree(cells);
@@ -102,6 +113,8 @@ final class Flames {
             looked = tick;
             gather(level, eye);
         }
+        Flow.sweep();
+        fit(level, eye);
         // the world's time: it stands with a pause, and a film that is slow to draw still flows right
         double now = (tick + e.getPartialTick().getGameTimeDeltaPartialTick(false)) / 20.;
         owed = Math.clamp(owed + now - last, 0, 2 * STEP + 1e-6);
@@ -124,6 +137,7 @@ final class Flames {
     void clear() {
         blazes.forEach(Blaze::free);
         blazes.clear();
+        Flow.sweepAll();
         shapes.clear();
         level = null;
     }
@@ -197,8 +211,6 @@ final class Flames {
             return true;
         });
         blazes.sort(Comparator.comparingDouble(b -> b.distance(eye)));
-        int left = MOST;
-        for (Blaze b : blazes) left -= fit(b, b.distance(eye), left);
         // those read longest ago first: a town has more blocks than one frame can read
         List<Blaze> old = new ArrayList<>(blazes);
         old.sort(Comparator.comparingLong(b -> b.read));
@@ -212,27 +224,64 @@ final class Flames {
         }
     }
 
-    /** Gives the box its place, as fine as the distance and the cells that are left allow; how many it took. */
-    private int fit(Blaze b, double distance, int left) {
-        int x = b.lo[0] - SIDE, y = b.lo[1] - UNDER, z = b.lo[2] - SIDE, bx = b.hi[0] + SIDE + 1 - x, by = b.hi[1] + OVER + 1 - y, bz = b.hi[2] + SIDE + 1 - z;
-        Flow f = b.flow;
-        // a box a little behind its distance keeps its fineness, or it would start anew at every step of the player
-        int fine = distance < 32 ? 6 : distance < 72 ? 4 : 2;
-        if (f != null && f.fine != fine && f.fine == (distance < 26 ? 6 : distance < 40 ? 6 : distance < 60 ? 4 : distance < 84 ? 4 : 2)) fine = f.fine;
-        while (fine > 1 && (long) bx * by * bz * fine * fine * fine > left) fine -= fine > 2 ? 2 : 1;
-        if ((long) bx * by * bz * fine * fine * fine > left) {
-            b.free();
-            return 0;
+    /**
+     * Gives the boxes their volumes, the near ones first: each what it needs, and room to grow from the cells that are left over. One new volume a frame, as
+     * many at once would stop it; until its turn a box keeps the old one.
+     */
+    private void fit(ClientLevel level, Vec3 eye) {
+        long left = MOST;
+        int[] fine = new int[blazes.size()];
+        for (int i = 0; i < fine.length; i++) {
+            Blaze b = blazes.get(i);
+            fine[i] = fine(b, b.distance(eye), left);
+            left -= cells(b.from(), b.to(), fine[i]);
         }
-        if (f == null || f.fine != fine || f.x0 != x || f.y0 != y || f.z0 != z || f.bx != bx || f.by != by || f.bz != bz) {
-            b.flow = f = new Flow(x, y, z, bx, by, bz, fine, f);
+        boolean made = false;
+        for (int i = 0; i < fine.length; i++) {
+            Blaze b = blazes.get(i);
+            if (fine[i] == 0) {
+                b.free();
+                continue;
+            }
+            int[] lo = b.from(), hi = b.to();
+            Flow f = b.flow;
+            if (f != null) {
+                int[] a = {f.x0, f.y0, f.z0}, c = {f.x0 + f.bx, f.y0 + f.by, f.z0 + f.bz};
+                for (int k = 0; k < 3; k++) {
+                    if (lo[k] < a[k]) a[k] = lo[k] - SPARE;
+                    if (hi[k] > c[k]) c[k] = hi[k] + SPARE;
+                }
+                long more = cells(a, c, fine[i]) - cells(lo, hi, fine[i]);
+                if (more <= left) {
+                    left -= more;
+                    lo = a;
+                    hi = c;
+                }
+            }
+            int bx = hi[0] - lo[0], by = hi[1] - lo[1], bz = hi[2] - lo[2];
+            if (made || f != null && f.fine == fine[i] && f.x0 == lo[0] && f.y0 == lo[1] && f.z0 == lo[2] && f.bx == bx && f.by == by && f.bz == bz) continue;
+            made = true;
+            b.flow = f = new Flow(lo[0], lo[1], lo[2], bx, by, bz, fine[i], f);
             if (b.cells != null) MemoryUtil.memFree(b.cells);
             b.cells = MemoryUtil.memCalloc(f.cells() * 2);
             b.was = new BlockState[bx * by * bz];
             b.wasBurning = new byte[bx * by * bz];
-            b.read = Long.MIN_VALUE;
+            b.read = looked;
+            write(level, b, f);
         }
-        return f.cells();
+    }
+
+    /** Cells in a metre, by the distance and the cells that are left; 0: no room at all. */
+    private static int fine(Blaze b, double distance, long left) {
+        // a box a little behind its distance keeps its fineness, or it would start anew at every step of the player
+        int fine = distance < 32 ? 6 : distance < 72 ? 4 : 2;
+        if (b.flow != null && b.flow.fine == (distance < 40 ? 6 : distance < 84 ? 4 : 2)) fine = b.flow.fine;
+        while (fine > 0 && cells(b.from(), b.to(), fine) > left) fine -= fine > 2 ? 2 : 1;
+        return fine;
+    }
+
+    private static long cells(int[] lo, int[] hi, int fine) {
+        return (long) (hi[0] - lo[0]) * (hi[1] - lo[1]) * (hi[2] - lo[2]) * fine * fine * fine;
     }
 
     /** What changed among the blocks of the box since the last time goes to the card. */
@@ -246,8 +295,11 @@ final class Flames {
                     BlockState s = level.getBlockState(p.set(f.x0 + x, f.y0 + y, f.z0 + z));
                     byte burning = b.burns.get(p.asLong());
                     if (s == b.was[at] && burning == b.wasBurning[at]) continue;
+                    boolean fresh = b.was[at] == null;
                     b.was[at] = s;
                     b.wasBurning[at] = burning;
+                    // a new volume is empty as it is
+                    if (fresh && burning == 0 && s.isAir()) continue;
                     from = Math.min(from, z);
                     to = z;
                     boolean[] shape = s.isAir() ? null : known.computeIfAbsent(s, k -> shape(k, level, p, fine));

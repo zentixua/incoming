@@ -25,6 +25,8 @@ Who does what, imports, shared types and calls: `docs/design/modules.md`. The en
 - Incoming takes the libraries as class folders (`libraries` in `build.gradle`), so hot swap and the sandbox see their changes.
 - Runs without Incoming, on `mod/effects/src/lab`: `./gradlew runPartsTest` (dedicated server with GameTests: also catches server code that touches client classes; with `-PmcModsDir=run/ci-mods` Sable is in it too, else the tests of craft pass over), `runPartsClient`;
   `tools/parts_shots.sh <scene> [seconds,…]` plays a `LabScene` in a flat world and photographs it (a part adds its scenes to `LabScene.ALL`). A run has a name of its own: an unqualified task runs in every project that has it.
+- What the parts cost together, by the real clock: `tools/parts_cost.sh <name> [scenes]` (`lab/client/Cost.java`, scenes `house`, `fires`, `raid` of `lab/Together.java`; Sodium,
+  shader packs and Voxy by its variables). Numbers count only from the laptop's card; its first scene is the session's first blast, cold, so `blast` stands twice.
 - Unit tests of a part: `mod/effects/src/test`.
 - The mods over the libraries (`mod/explosions`, `mod/fires`) share `gradle/world_mod.gradle`. Each alone: `./gradlew :explosions:runExplosionsTest`, `:fires:runFiresTest`. Beside Incoming: any run with `-PworldMods`
   (`WorldModsGameTests`, batches `world_mods_.*`). Real jars, a world of a released Incoming and two clients: `tools/clean_install.py <incoming jar> --beside <jar> <jar> --client --world-of <released jar>`.

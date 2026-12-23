@@ -10,6 +10,7 @@ import java.util.concurrent.Semaphore;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
@@ -80,6 +81,11 @@ public final class Stage {
     private void open(ScreenEvent.Init.Post e) {
         if (opened || !(e.getScreen() instanceof TitleScreen)) return;
         opened = true;
+        flat(e.getScreen());
+    }
+
+    /** Opens a new flat world where nothing happens by itself. */
+    static void flat(Screen from) {
         String name = "lab_" + System.currentTimeMillis();
         var rules = new GameRules();
         for (var r : List.of(GameRules.RULE_DAYLIGHT, GameRules.RULE_WEATHER_CYCLE, GameRules.RULE_DOMOBSPAWNING)) rules.getRule(r).set(false, null);
@@ -89,7 +95,7 @@ public final class Stage {
                     var flat = FlatLevelGeneratorSettings.getDefault(biomes, access.lookupOrThrow(Registries.STRUCTURE_SET), access.lookupOrThrow(Registries.PLACED_FEATURE))
                             .withBiomeAndLayers(List.of(new FlatLayerInfo(1, Blocks.BEDROCK), new FlatLayerInfo(2, Blocks.DIRT), new FlatLayerInfo(1, Blocks.GRASS_BLOCK)), Optional.empty(), biomes.getOrThrow(Biomes.PLAINS));
                     return WorldPresets.createNormalWorldDimensions(access).replaceOverworldGenerator(access, new FlatLevelSource(flat));
-                }, e.getScreen());
+                }, from);
     }
 
     private void tick(ClientTickEvent.Post e) {
@@ -152,7 +158,12 @@ public final class Stage {
     }
 
     private void look(Minecraft mc) {
-        Vec3 from = scene.eye().add(Vec3.atLowerCornerOf(O)), to = scene.target().add(Vec3.atLowerCornerOf(O)), d = to.subtract(from);
+        look(mc, scene, O);
+    }
+
+    /** Puts the player where the scene is looked at from. */
+    static void look(Minecraft mc, LabScene scene, BlockPos at) {
+        Vec3 from = scene.eye().add(Vec3.atLowerCornerOf(at)), to = scene.target().add(Vec3.atLowerCornerOf(at)), d = to.subtract(from);
         mc.player.moveTo(from.x, from.y - mc.player.getEyeHeight(), from.z, (float) Math.toDegrees(Math.atan2(d.z, d.x)) - 90, (float) -Math.toDegrees(Math.atan2(d.y, d.horizontalDistance())));
         mc.player.setOldPosAndRot();
         mc.player.setDeltaMovement(Vec3.ZERO);
