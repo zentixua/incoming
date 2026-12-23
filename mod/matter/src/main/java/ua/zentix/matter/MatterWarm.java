@@ -148,7 +148,7 @@ final class MatterWarm {
         float lit = (drawings++ & 1) == 0 ? 1 : .05f;       // by day and by night: the picture has programs of its own for each
         MatterPicture.View view = new MatterPicture.View(ex, ey + 2, ez - 15, rays.get(new float[16]), null, .06f, new float[]{lit, lit, lit}, new float[]{.3f * lit, .4f * lit, .5f * lit}, new float[]{.62f, .5f, .37f}, new float[]{1e-4f, 2e-5f, 0, 1 / 1200f},
                 new float[]{.5f, .6f, .7f}, 1, new float[3], STEP, turn);
-        engine.picture.draw(view, new MatterPicture.Behind(distance, 0, 0, 0, null, 0, null, null), screen);
+        engine.picture.draw(view, new MatterPicture.Behind(distance, 0, 0, 0, null, 0, null, (drawings & 2) == 0 ? null : new Matter.Shine(distance, distance)), screen);
         if (!MatterGl.FIRSTS.met(MatterLay.NAME)) lay();
         // the log's own question to the card has a program too
         if (sight == null) sight = new MatterSight();

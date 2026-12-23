@@ -33,6 +33,10 @@ uniform int LIGHTS;                                             // fires, flashe
 uniform float FIRE;                                             // their light at the eye, share of white
 #endif
 uniform vec3 FOG;                                               // the world's fog where it is thick: start, end (0: none), 1 for an upright drum
+#ifdef FLAMES
+layout(binding = 12) uniform sampler2D FLAMEAT;                 // flames in the frame: distance times cover, cover
+layout(rgba16f, binding = 2) uniform writeonly image2D OF;      // of the matter this ray saw, what stands before the flame: share of its depth, of its light; the flame's distance; how much matter there was
+#endif
 uniform vec4 AIR, AIRC;                                         // air: haze, clean, weather 1/m, 1/height of haze; its light
 #ifdef COUNT
 layout(std430, binding = 7) buffer Count { uint cnt[12]; };
@@ -106,6 +110,9 @@ void main() {
     float j = fract(52.9829189 * fract(dot(grid + 5.588238 * mod(PIX.w, 64.), vec2(.06711056, .00583715))));   // even in space; it wanders, or its columns stand as stripes in dense haze
 #endif
     float t = 0., T = 1., ct = dot(d, SUN), md = 0., carry = j, fine = .5; vec3 C = vec3(0);
+#ifdef FLAMES
+    float flame = 0., Tb = 1.; vec3 Cb = vec3(0); { vec2 f = texelFetch(FLAMEAT, clamp(ivec2(uv * vec2(full)), ivec2(0), full - 1), 0).rg; if (f.g > .004) flame = f.r / f.g; }
+#endif
     float hidden = 1.; if (FOG.z > .5) hidden = max(length(d.xz), abs(d.y));
     vec4 ph; { float g = .62; for (int o = 0; o < 4; o++) { ph[o] = mix((1. - g * g) / pow(1. + g * g - 2. * g * ct, 1.5), .91 / pow(1.09 + .6 * ct, 1.5), .4) * .25; g *= .5; } }
     vec3 b0 = (BOX0 - EYE) * inv, b1 = (BOX1 - EYE) * inv, bn = min(b0, b1), bx = max(b0, b1); float stop = min(end, min(bx.x, min(bx.y, bx.z))); t = max(max(bn.x, bn.y), max(bn.z, 0.)); float first = t;     // never back behind the eye
@@ -221,10 +228,17 @@ void main() {
 #endif
             sc = sc * 1.7 * SUNC + plain * open + ms * gl;     // SUNC: the beam by 1.6
             float air = exp(-s * (AIR.x * along(d.y * s * AIR.w) + AIR.y + AIR.z)); vec3 veil = mix(AIRC.rgb, near, air); if (FOG.y > 0.) air *= 1. - smoothstep(FOG.x, FOG.y, s * hidden); sc = mix(veil, sc, air);
-            float thick = e * st, w = T * (1. - exp(-thick)); C += w * sc; T -= w; md += w * s; st = min(thick < .07 + .5 * (1. - T) ? st * 1.6 : st, wide);
+            float thick = e * st, w = T * (1. - exp(-thick)); C += w * sc; T -= w;
+#ifdef FLAMES
+            if (s < flame) { Cb = C; Tb = T; }
+#endif
+            md += w * s; st = min(thick < .07 + .5 * (1. - T) ? st * 1.6 : st, wide);
         }
         carry = clamp((s - te) / st, 0., 1.); fine = min(st / most, 1.); t = te + 1e-3;
     }
+#ifdef FLAMES
+    if (flame > 0.) { vec3 one_ = vec3(1); imageStore(OF, q, vec4(log(max(Tb, 1e-4)) / min(log(max(T, 1e-4)), -1e-4), dot(Cb, one_) / max(dot(C, one_), 1e-5), flame, 1. - T)); } else imageStore(OF, q, vec4(0));
+#endif
     float mw = 1. - T; if (T < .025 * 1.4) { C /= 1. - T; T = 0.; }
 #ifdef FRONT
     for (; slice < 32; slice++) put(ivec3(q, slice), vec4(C, T));
