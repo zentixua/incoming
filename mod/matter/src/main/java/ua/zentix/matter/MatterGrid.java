@@ -117,7 +117,7 @@ final class MatterGrid {
         for (int tries = 0; ; tries++) {
             boolean gave = false;
             for (int n = spare.size(); n > 0 && freeCount <= least; n--) {
-                Brick s = spare.poll(); if (at[s.slot] != s || s.idle <= 0 && s.smooth <= 0) continue;       // gone, or matter came since
+                Brick s = spare.poll(); if (at[s.slot] != s || s.idle <= 0 && (s.smooth <= 0 || s.level == LEVELS - 1)) continue;       // gone, or matter came since
                 if (loose(s) && !over(s, level, x, y, z)) { drop(s); gave = true; } else spare.add(s);
             }
             b = make_(level, x, y, z);
@@ -185,19 +185,22 @@ final class MatterGrid {
     void drop(Brick b) {
         if (b.kids > 0) throw new IllegalStateException("a brick with children");
         for (int i = 0; i < 27; i++) if (i != 13 && b.near[i] != null) { b.near[i].near[26 - i] = null; dirty[b.near[i].slot] = true; }
-        if (b.parent != null) { b.parent.child[b.octant] = null; b.parent.kids--; dirty[b.parent.slot] = true; }
-        byPlace.get(b.level).remove(key(b.x, b.y, b.z)); levels.get(b.level).remove(b); fresh.remove(b);
+        if (b.parent != null) { b.parent.child[b.octant] = null; b.parent.kids--; dirty[b.parent.slot] = true; if (b.idle <= 0) b.parent.idle = Math.min(b.parent.idle, 0); }      // it takes the matter: a room its averages leave out is news to it
+        byPlace.get(b.level).remove(key(b.x, b.y, b.z)); levels.get(b.level).remove(b); if (!fresh.remove(b)) gone.add(b);
         at[b.slot] = null; free[freeCount++] = b.slot; changed = true;
         if (b.full) full.get(b.level).put(key(b.x, b.y, b.z), new Full(b.x, b.y, b.z, round + REMEMBERED)); else blocks.release(b.level, b.x, b.y, b.z);
     }
 
-    void settle() { fresh.clear(); changed = false; Arrays.fill(dirty, false); }
+    /** Bricks the card still knows that go with this change: what they hold is their parents'. */
+    final List<Brick> gone = new ArrayList<>();
+
+    void settle() { fresh.clear(); gone.clear(); changed = false; Arrays.fill(dirty, false); }
 
     /** Puts back the bricks of a saved state, each in its slot (the lab). */
     void restore(List<Brick> bricks) {
         boolean[] used = new boolean[slots];
         for (int l = 0; l < LEVELS; l++) { byPlace.get(l).clear(); levels.get(l).clear(); }
-        Arrays.fill(at, null); fresh.clear(); forget();
+        Arrays.fill(at, null); fresh.clear(); gone.clear(); forget();
         for (Brick b : bricks) { at[b.slot] = b; used[b.slot] = true; byPlace.get(b.level).put(key(b.x, b.y, b.z), b); levels.get(b.level).add(b); births = Math.max(births, b.born); }
         for (Brick b : bricks) {
             for (int i = 0; i < 27; i++) if (i != 13) b.near[i] = get(b.level, b.x + i % 3 - 1, b.y + i / 3 % 3 - 1, b.z + i / 9 - 1);

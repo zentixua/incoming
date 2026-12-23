@@ -103,9 +103,13 @@ A blast in a house, its crater and the walls that fall after it are where a flow
 - **Gas keeps its amount in coarse cells.** `restrict.csh` hands up the gas made, spread over the coarse cell's air as the card holds it: a hole of a few blocks under solid ground is less air than the least a byte can say (1/255), and the mean over the fine cells'
   air gave the coarsest cell many times the gas there was, a pressure of 14 900 there and jets of 900 m/s 30 m away.
 - **Torn air makes no matter.** Where the flow parts by more than half a cell in a step (`tears`, `stats.csh`) the next step keeps the ways of the matter in order there, as beside a body: else more is taken from a cell than it holds.
+- **Bricks come and go, matter stays.** A new brick shares each parent cell's matter out by the air of its own cells (`birth.csh`); by the parent's air it would be made or lost wherever the two know different ground, as where the player has left and blocks are only guessed. What lands in guessed ground goes to the nearest open cell. A brick that goes
+  gives its parent all it holds, also the rooms its parent's averages leave out (`filled.csh`). Lab `far`: held stays within .5 % of given while the eye goes 3 km away and comes back.
 - **Filled cells give theirs away.** What a cell held when blocks came to stand in it goes to the nearest open cell, up to four cells away (`filled.csh`; where finer bricks hold the place, they give theirs; at the edge of a level a cell whose only way leads over it loses its own), and air stands still at a face that was shut.
 
-**Net:** `Runaway` looks at each reading and logs `[matter] RUNAWAY` at once: soot over 1.1 times what was given, air over 250 m/s for .4 s, or cells that hold no number.
+**Net:** `Runaway` looks at each reading and logs `[matter] RUNAWAY` at once: soot over 1.1 times what was given; soot that comes back, 1 % of what was given and 20 m² less missing than at a reading of the 10 s before (what a wall, the wind or a source without air took never returns); air over
+250 m/s for .4 s; or cells that hold no number. The reading adds the cells up as exact numbers (`stats.csh`: whole 32s and 2⁻²⁴ parts of one in two counters): old smoke lies in cells of 64 m as a few millionths of a square metre in a cubic one, and counted in hundred-thousandths 1000 m² of it read as none and
+20 000 as 22 400 (`run.sh rooms … only=thin`). What each pass makes or loses, and which brick, `Balance` tells in the lab (`only=born`, `only=street`): in rounding, over 10 s of a raid 7 m² of soot in 85 000.
 
 ### Moving bodies
 Falling pieces, a craft, a door: solids that are no blocks of the grid. Who uses the engine gives each as one box or a few with its motion (`Matter.add(Solid, Motion)`).
