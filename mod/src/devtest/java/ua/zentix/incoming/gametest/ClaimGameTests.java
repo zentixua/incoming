@@ -386,7 +386,8 @@ public final class ClaimGameTests {
             boolean query = question(e.getExplosion());
             if (query) {
                 h.queries++;
-                if (!e.getAffectedEntities().isEmpty()) h.queriesWithEntities++;
+                // a library also asks whom it may hurt; what we ask for blocks carries none
+                if (e.getExplosion() instanceof ClaimQuery && !e.getAffectedEntities().isEmpty()) h.queriesWithEntities++;
             }
             if (h.claimed.isEmpty()) return;
             if (h.queriesOnly && !query) {

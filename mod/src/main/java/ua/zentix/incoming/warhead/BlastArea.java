@@ -2,6 +2,7 @@ package ua.zentix.incoming.warhead;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.util.Mth;
@@ -92,6 +93,9 @@ final class BlastArea {
     /** The strike's first explosion: its projectile and damage source attribute the strike's claim queries. */
     @Nullable
     private StagedExplosion first;
+    /** The projectile of a strike whose charge the explosions library sets off. */
+    @Nullable
+    private Entity direct;
     /** Claim decisions of this strike's writers ({@link StrikeClaims}). */
     private final StrikeClaims claims = new StrikeClaims(this::claimQuery);
 
@@ -139,7 +143,12 @@ final class BlastArea {
 
     private ClaimQuery claimQuery(ServerLevel level) {
         return first != null ? first.attributed(level, centre)
-                : new ClaimQuery(level, null, ModDamageTypes.source(level, ModDamageTypes.STRIKE, null, null), centre);
+                : new ClaimQuery(level, direct, ModDamageTypes.source(level, ModDamageTypes.STRIKE, direct, null), centre);
+    }
+
+    /** Whose name the strike's claim queries carry when no explosion of ours does. */
+    void struckBy(@Nullable Entity projectile) {
+        direct = projectile;
     }
 
     /** World rules this strike's jobs change the world under ({@link StrikeRules}). */
@@ -237,7 +246,7 @@ final class BlastArea {
 
     void trackCollapse(ServerLevel level, List<StagedExplosion> blasts, Vec3 at) {
         collapseSource = StrikeWorld.get(level).collapseRemovals().source(l -> blasts.isEmpty()
-                ? new ClaimQuery(l, null, ModDamageTypes.source(l, ModDamageTypes.STRIKE, null, null), at)
+                ? new ClaimQuery(l, direct, ModDamageTypes.source(l, ModDamageTypes.STRIKE, direct, null), at)
                 : blasts.getFirst().attributed(l, at));
     }
 

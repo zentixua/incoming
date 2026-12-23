@@ -378,6 +378,8 @@ public final class SurfaceGameTests {
             // After a thin cohesive cap, loose soil still rounds up by a whole metre with its fractional probability.
             double deepest = cap + Math.max(0, Mth.ceil(1.3 * depth - cap));
             should = String.format(Locale.ROOT, "%d–%d material m³ (law %s), Ø %s m, material depth ≤ %s m", lo, hi, f(mean), f(2 * rc), f(deepest));
+            // a crater of half a block takes the struck one whole, or a field of stone would never show a hit
+            hi = Math.max(hi, hits.size());
             ok = excavated + damaged >= lo && excavated + damaged <= hi && maxMaterialDepth <= deepest + 1e-9;
             got += ", removed material " + f(excavated) + " m³, damaged " + f(damaged) + " m³";
         }

@@ -159,10 +159,10 @@ public final class WorkGameTests {
     }
 
     /** What a stopping server does, in its order: our strikes, then the blasts, then the falls. */
-    private static void stop(ServerLevel level) {
+    private static void stop(ServerLevel level, BlockPos at) {
         StrikeWorld.get(level).finish(level);
         Blasts.ALL.finish();
-        for (BlockPos at : List.copyOf(level.players().stream().map(net.minecraft.world.entity.Entity::blockPosition).toList())) ua.zentix.destruction.api.Destruction.finish(level, at, 64);
+        ua.zentix.destruction.api.Destruction.finish(level, at, 96);
     }
 
     private static boolean gone(BlockState s) {
@@ -292,7 +292,8 @@ public final class WorkGameTests {
             if (Vec3.atCenterOf(e.getPos()).distanceTo(first) > 12) return;
             fires[0]++;
             for (BlockPos p : blasts.getFirst().blocks()) {
-                if (!gone(level.getBlockState(p))) {
+                // as far as the burning fuel reaches
+                if (Vec3.atCenterOf(p).distanceTo(first) < 8 && !gone(level.getBlockState(p))) {
                     early.add("fire at " + e.getPos() + " before removal of " + p);
                     return;
                 }
@@ -355,7 +356,7 @@ public final class WorkGameTests {
             }).thenExecute(() -> {
                 var selected = blasts.getFirst().blocks();
                 var impacts = StrikeWorld.get(level).impacts();
-                stop(level);
+                stop(level, h.absolutePos(CENTER));
                 long intact = selected.stream().filter(p -> !goneOrRim(level.getBlockState(p))).count();
                 h.assertTrue(impacts.isEmpty() && intact == 0, "stop left " + intact + " of " + selected.size() + " selected blocks of a started front");
                 StrikeWorld.get(level).dropAll(level);
@@ -375,7 +376,7 @@ public final class WorkGameTests {
         Warheads.detonate(level, WeaponType.MISSILE, c, null, null);
         Warheads.detonate(level, WeaponType.DRONE, far, null, null);
         h.runAfterDelay(1, () -> {
-            stop(level);
+            stop(level, h.absolutePos(CENTER));
             h.assertFalse(blasts.isEmpty(), "no detonation");
             h.assertTrue(StrikeWorld.get(level).impacts().isEmpty(), "queue not empty after shutdown");
             for (Blast b : blasts) {

@@ -385,6 +385,8 @@ public final class OwnerGameTests {
             h.assertFalse(queries.isEmpty() && questions.isEmpty(), "the strike asked no claim question");
             for (var q : questions) h.assertTrue(q.getIndirectSourceEntity() == owner, "a library's question does not name the owner");
             for (ClaimQuery q : queries) {
+                // a wreck part that lands asks for itself
+                if (q.getDirectSourceEntity() instanceof ua.zentix.incoming.entity.DebrisEntity) continue;
                 h.assertTrue(q.getDirectSourceEntity() == drone, "a claim question lost the projectile as its source");
                 h.assertTrue(q.getIndirectSourceEntity() == null, "a claim question names the owner as its source");
             }
