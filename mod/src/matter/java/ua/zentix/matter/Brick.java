@@ -39,6 +39,9 @@ final class Brick {
         near[13] = this;
     }
 
+    /** Whether it is dropped after a reading: full of blocks, empty, or without detail over its parent for {@code patience} steps and no neighbour's matter about to enter. */
+    boolean leaves(int patience) { return full || idle > 5 || !claimed && smooth > patience && level < MatterGrid.LEVELS - 1; }
+
     int flags() { return (walls ? 1 : 0) | (body ? 2 : 0) | (under ? 4 : 0); }
 
     void write(int[] out, int at, int bx, int by, int bz) {

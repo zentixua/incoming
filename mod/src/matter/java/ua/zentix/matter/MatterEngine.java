@@ -218,8 +218,8 @@ public final class MatterEngine {
      */
     static float tight(float tight, float free, float leaving, int used, int few) {
         float soon = free + .5f * leaving;
-        if (soon < .25f) return Math.min(tight * (free < .15f ? 1.12f : 1.04f), 64);
-        if (tight > 1) return free > .32f ? Math.max(tight * (1 - .1f * (free - .32f)), 1) : tight;
+        if (soon < .2f) return Math.min(tight * (free < .12f ? 1.12f : 1.04f), 64);
+        if (tight > 1) return free > .26f ? Math.max(tight * (1 - .1f * (free - .26f)), 1) : tight;
         if (used < few) return Math.max(tight * .97f, .4f);
         return used > 1.75f * few ? Math.min(tight * 1.03f, 1) : tight;
     }
@@ -834,11 +834,11 @@ public final class MatterEngine {
             if (b.idle > 0) empty.add(b); else if (!fed && b.smooth > 0 && b.level < MatterGrid.LEVELS - 1) (want > b.level ? finer : even).add(b);
             if (want > b.level && !fed) going.add(b);
         }
-        empty.addAll(finer); empty.addAll(even);
-        // what matter is about to enter gives way last: it is made again soon. Kept for good it cost 13 % of a near burst's finest bricks after 1 s
+        // what matter beside is about to enter stays. Dropped, it was made again at the next step from the coarser cells, over and over, and those that
+        // began together did so together: a cloud lost its detail for a step, all at once, every sixth step. Where bricks are short the budget makes the cells coarser
         for (Brick b : now) b.claimed = false;
         for (Brick b : now) for (int k = 0; k < 6; k++) if ((b.sides >> k & 1) != 0) { Brick q = b.near[MatterGrid.FACES[k]]; if (q != null) q.claimed = true; }
-        empty.sort(java.util.Comparator.comparing(b -> b.claimed)); grid.spare(empty);
+        empty.addAll(finer); empty.addAll(even); empty.removeIf(b -> b.claimed); grid.spare(empty);
         for (Brick b : now) {
             if (grid.at[b.slot] != b) continue;       // gave way to one before it
             if (b.sides != 0)
@@ -847,7 +847,7 @@ public final class MatterEngine {
                     int x = b.x + (n == 0 ? e : 0), y = b.y + (n == 1 ? e : 0), z = b.z + (n == 2 ? e : 0);
                     { Brick q = grid.make(b.level, x, y, z); if (q != null && q.idle > 0) q.idle = 0; }
                 }
-            if (b.full || b.idle > 5 || b.smooth > (grid.freeSlots() < grid.slots / 5 ? 4 : 20) && b.level < MatterGrid.LEVELS - 1) gone.add(b);
+            if (b.leaves(grid.freeSlots() < grid.slots / 5 ? 4 : 20)) gone.add(b);
         }
         if (held && bodies.on()) bounded++;
         String line = runaway.of(read, read < driven, totals[0], given, topSpeed, worstDivergence, broken); if (line != null) fault = line;
