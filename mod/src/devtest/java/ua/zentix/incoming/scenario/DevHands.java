@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Stream;
+import ua.zentix.scene.view.SceneDepth;
 
 /**
  * The agent's hands in the standard dev client (tools/dev_client.sh): what a person does at the keyboard of a running

@@ -1,4 +1,4 @@
-package ua.zentix.incoming.client.fx.layer;
+package ua.zentix.scene.view;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.GlConst;
@@ -25,8 +25,7 @@ import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL21;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.system.MemoryUtil;
-import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.client.render.LodDepth;
+import ua.zentix.base.Base;
 
 import java.nio.FloatBuffer;
 import java.util.Locale;
@@ -42,7 +41,7 @@ import java.util.Locale;
  */
 public final class SceneDepth {
     @Nullable
-    static ShaderInstance shader;
+    public static ShaderInstance shader;
     /**
      * Two distance textures, this frame's and the previous one ({@link #previous}): the pall accumulation checks that history it
      * reprojects came from the same place ({@code fx_pall_resolve}).
@@ -72,9 +71,9 @@ public final class SceneDepth {
     private static int[] VIEWPORT = new int[4];
     /** Last frame's layer occlusion: 0 — none, 1 — world, 2 — world and LOD. */
     private static int last;
-    /** Explicit readback diagnostics ({@code -Dincoming.nukeDiag=true}): distance columns and LOD coverage. */
-    private static final boolean DIAG = Boolean.getBoolean("incoming.nukeDiag");
-    private static final float[] DIAG_ROWS = {0.1f, 0.3f, 0.45f, 0.55f, 0.65f, 0.75f, 0.9f};
+    /** Checks: distance columns and the share of LODs, read back from the GPU into the log. */
+    public static boolean tells;
+    private static final float[] ROWS = {0.1f, 0.3f, 0.45f, 0.55f, 0.65f, 0.75f, 0.9f};
     private static long nextDiag;
 
     private SceneDepth() {}
@@ -82,12 +81,12 @@ public final class SceneDepth {
     /**
      * Fill this frame's distance texture from the world projection; −1 — failed (shader not loaded, framebuffer
      * lacks depth): draw the layer without soft edges then.
+     *
+     * @param depth   the view's depth texture, {@code w} × {@code h}
+     * @param primary the player's own view: only it has see-through surfaces and an LOD mod's depth
      */
-    static int update(Matrix4f projection) {
+    public static int update(Matrix4f projection, int depth, int w, int h, boolean primary) {
         ShaderInstance s = shader;
-        RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
-        int depth = FxViews.depth(main.getDepthTextureId());
-        int w = FxViews.width(main.width), h = FxViews.height(main.height);
         last = 0;
         see = false;
         boolean was = lastOk;
@@ -96,7 +95,7 @@ public final class SceneDepth {
         if (s == null || depth <= 0) return -1;
         // see-through surfaces (SeeThrough): the opaque world's depth, the surface's depth and colour; the depth now (BLEND:
         // what was drawn after translucent terrain)
-        SeeThrough.Mode mode = SeeThrough.mode();
+        SeeThrough.Mode mode = primary ? SeeThrough.mode() : SeeThrough.Mode.NONE;
         RenderTarget translucent = mode == SeeThrough.Mode.FABULOUS ? SeeThrough.translucent() : null;
         if (mode == SeeThrough.Mode.FABULOUS && (translucent == null || translucent.getDepthTextureId() <= 0 || translucent.getColorTextureId() <= 0)) {
             mode = SeeThrough.Mode.NONE;
@@ -112,7 +111,7 @@ public final class SceneDepth {
         previousValid = was && sized;
         int previous = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         GL11.glGetIntegerv(GL11.GL_VIEWPORT, VIEWPORT);
-        boolean lod = !FxViews.secondary() && LodDepth.current(LOD);
+        boolean lod = primary && LodDepth.current(LOD);
         lodDrawn = lod;
         GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, fbo);
         RenderSystem.viewport(0, 0, width, height);
@@ -147,7 +146,7 @@ public final class SceneDepth {
         last = lod ? 2 : 1;
         lastOk = true;
         see = mode != SeeThrough.Mode.NONE;
-        if (DIAG) diag(depth, main.width, main.height, previous, main.frameBufferId);
+        if (tells) diag(depth, w, h, previous, Minecraft.getInstance().getMainRenderTarget().frameBufferId);
         return texture;
     }
 
@@ -161,7 +160,7 @@ public final class SceneDepth {
         nextDiag = now + 1000;
         // actual world render target: framebuffer bound at AFTER_LEVEL and its depth versus the Minecraft framebuffer
         int[] drawnDepth = attachment(drawn), mainDepth = attachment(mainFbo);
-        Incoming.LOG.info(String.format(Locale.ROOT,
+        Base.LOG.info(String.format(Locale.ROOT,
                 "Effects layer depth source: main target depth texture %d, drawn framebuffer %d depth %s %d, main framebuffer %d depth %s %d",
                 worldDepth, drawn, kind(drawnDepth[0]), drawnDepth[1], mainFbo, kind(mainDepth[0]), mainDepth[1]));
         if (drawnDepth[0] == GL11.GL_TEXTURE && drawnDepth[1] != worldDepth) {
@@ -169,12 +168,12 @@ public final class SceneDepth {
             int ow = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH);
             int oh = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT);
             StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "Effects layer drawn depth column %dx%d", ow, oh));
-            for (float row : DIAG_ROWS) {
+            for (float row : ROWS) {
                 int y = Math.round((1 - row) * (oh - 1));
                 float raw = other != null && ow > 0 ? other[y * ow + ow / 2] : Float.NaN;
                 b.append(String.format(Locale.ROOT, "; %.2f: %.6f→%.1f", row, raw, along(INVERSE, 1 - 2 * row, raw * 2 - 1)));
             }
-            Incoming.LOG.info(b.toString());
+            Base.LOG.info(b.toString());
         }
         float[] scene = read(texture, GL11.GL_RED);
         float[] world = read(worldDepth, GL11.GL_DEPTH_COMPONENT);
@@ -184,7 +183,7 @@ public final class SceneDepth {
         StringBuilder b = new StringBuilder(String.format(Locale.ROOT,
                 "Effects layer depth column: frame %dx%d, layer %dx%d, LOD %dx%d, inverse projection z row %.6f %.6f, w row %.6f %.6f",
                 w, h, width, height, lodW, lodH, INVERSE.m22(), INVERSE.m32(), INVERSE.m23(), INVERSE.m33()));
-        for (float row : DIAG_ROWS) {
+        for (float row : ROWS) {
             float ny = 1 - 2 * row;
             int x = width / 2, y = Math.round((1 - row) * (height - 1));
             float raw = world != null ? world[y * width + x] : Float.NaN;
@@ -197,7 +196,7 @@ public final class SceneDepth {
             }
             b.append(String.format(Locale.ROOT, " scene %.1f", scene != null ? scene[y * width + x] : Float.NaN));
         }
-        Incoming.LOG.info(b.toString());
+        Base.LOG.info(b.toString());
     }
 
     /** Window framebuffer type in {@link #attachment}: it has no attachments; querying them is an OpenGL error. */
@@ -263,16 +262,16 @@ public final class SceneDepth {
         }
     }
 
-    /** View-axis distance at horizontal frame centre, height ny (NDC) — like {@code along} in {@code fx_depth}. */
+    /** View-axis distance at horizontal frame centre, height ny (NDC) — like {@code along} in {@code scene_depth}. */
     private static float along(Matrix4f inverse, float ny, float z) {
         Vector4f v = inverse.transform(new Vector4f(0, ny, z, 1));
         return -v.z / v.w;
     }
 
     /** Last frame's layer occlusion. Ordinary timing probes must not synchronize with the GPU. */
-    static String describe() {
+    public static String describe() {
         String occlusion = switch (last) {
-            case 2 -> "world and LOD (" + LOD.describe() + (DIAG ? lodShare() : "") + ")";
+            case 2 -> "world and LOD (" + LOD.describe() + (tells ? lodShare() : "") + ")";
             case 1 -> "world";
             default -> "none";
         };
@@ -309,30 +308,30 @@ public final class SceneDepth {
     }
 
     /** Whether this frame's scene depth holds an LOD mod's far ground ({@link LodDepth}). */
-    static boolean lod() {
+    public static boolean lod() {
         return lodDrawn;
     }
 
     /** This frame's see-through surfaces ({@link #glass}, the distance texture's second channel) are filled. */
-    static boolean see() {
+    public static boolean see() {
         return see;
     }
 
     /** The see-through surface's own light and transmittance ({@code see.glsl}: FxGlass). */
-    static int glass() {
+    public static int glass() {
         return SeeThrough.glass();
     }
 
     /** Own texture unit of {@code FxGlass} (Minecraft's 12 named samplers and units 12–15 are taken). */
-    static final int GLASS_UNIT = 16;
+    public static final int GLASS_UNIT = 16;
 
     /**
      * {@code see.glsl} input into program {@code s}: {@code FxGlass} on its own unit, the unit into the program on every
-     * bind (Veil recompiles programs, {@link OpenAir#bind}), {@code FxSee} — this frame has them. Without see-through the
+     * bind (Veil recompiles programs, as its other textures), {@code FxSee} — this frame has them. Without see-through the
      * units hold a 1×1 stand-in: never the frame being drawn (a feedback loop even if unread, GL 3.3 §4.4.3), never texture 0
      * (an incomplete texture floods driver debug output).
      */
-    static void bindSee(ShaderInstance s) {
+    public static void bindSee(ShaderInstance s) {
         int unit = GlStateManager._getActiveTexture();
         GlStateManager._activeTexture(GL13.GL_TEXTURE0 + GLASS_UNIT);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, see ? SeeThrough.glass() : idle());
@@ -345,10 +344,10 @@ public final class SceneDepth {
     }
 
     /**
-     * {@code FxGlass}'s unit holds {@code texture} (a pass at another resolution, {@link HalfPass#glass}); −1 — this frame's
+     * {@code FxGlass}'s unit holds {@code texture} (a pass at another resolution, at half the size); −1 — this frame's
      * own (or the stand-in without see-through).
      */
-    static void glassUnit(int texture) {
+    public static void glassUnit(int texture) {
         int unit = GlStateManager._getActiveTexture();
         GlStateManager._activeTexture(GL13.GL_TEXTURE0 + GLASS_UNIT);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, !see ? idle() : texture >= 0 ? texture : SeeThrough.glass());
@@ -383,7 +382,7 @@ public final class SceneDepth {
      * save and restore the bound framebuffer return to it. False — not bound (no see-through this frame, or the frame's colour
      * is not a texture): the layer keeps the world's depth.
      */
-    static boolean bindLayer() {
+    public static boolean bindLayer() {
         layerDraw = -1;
         if (!see || hard < 0) return false;
         int draw = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
@@ -408,7 +407,7 @@ public final class SceneDepth {
     }
 
     /** Back to the frame's own framebuffer after the layer ({@link #bindLayer}). */
-    static void unbindLayer() {
+    public static void unbindLayer() {
         if (layerDraw < 0) return;
         GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, layerDraw);
         GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, layerRead);
@@ -419,13 +418,13 @@ public final class SceneDepth {
      * The previous frame's distance texture (as {@link #update} returned it then); −1 — none: the previous update failed, or the
      * frame size changed since.
      */
-    static int previous() {
+    public static int previous() {
         return previousValid ? TEXTURES[1 - current] : -1;
     }
 
     /** Both textures and framebuffers sized to the game frame (recreated on window resize). */
     /** The real world-distance target during a resource reload, before a world supplies depth. */
-    static int loadingScene(int w, int h) {
+    public static int loadingScene(int w, int h) {
         if (w <= 0 || h <= 0 || !ensure(w, h)) return -1;
         int draw = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, FBOS[current]);
@@ -444,7 +443,7 @@ public final class SceneDepth {
         hard = image(hard, GL30.GL_DEPTH_COMPONENT32F, GL11.GL_DEPTH_COMPONENT, GL11.GL_FLOAT, w, h);
         for (int i = 0; i < 2; i++) {
             if (!ensureOne(i, w, h)) {
-                Incoming.LOG.error("Effects layer: depth texture {}×{} not created, no soft edges", w, h);
+                Base.LOG.error("Effects layer: depth texture {}×{} not created, no soft edges", w, h);
                 width = height = 0;
                 return false;
             }
@@ -498,9 +497,9 @@ public final class SceneDepth {
         private int last;
         private long nextDiag;
 
-        void close() {
-            FxViews.textures(TEXTURES); FxViews.framebuffers(FBOS);
-            FxViews.textures(hard); FxViews.framebuffers(layerFbo);
+        public void close() {
+            for (int t : new int[]{TEXTURES[0], TEXTURES[1], hard}) if (t > 0) GlStateManager._deleteTexture(t);
+            for (int f : new int[]{FBOS[0], FBOS[1], layerFbo}) if (f > 0) GlStateManager._glDeleteFramebuffers(f);
         }
 
         public void swap() {

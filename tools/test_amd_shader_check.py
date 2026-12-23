@@ -40,7 +40,7 @@ class Judge(unittest.TestCase):
         self.assertEqual(["fx: AMD frag code 25 KB, budget 8 KB (+10% allowed)"], judge("fx", grown, budget))
         # a tiny stage may move by a few hundred bytes
         tiny = {"code_vert": 476, "code_frag": 500, "memory_mb": 60, "scratch": 0}
-        self.assertEqual([], judge("fx_see", dict(MAIN, code_vert=476, code_frag=2500, memory_mb=60, scratch=0), tiny))
+        self.assertEqual([], judge("scene_see", dict(MAIN, code_vert=476, code_frag=2500, memory_mb=60, scratch=0), tiny))
 
     def test_old_budget_entry_asks_for_a_record(self):
         fails = judge("fx", dict(MAIN), {"code": 178296, "memory_mb": 391, "scratch": 0})
@@ -49,8 +49,8 @@ class Judge(unittest.TestCase):
     def test_small_program_memory_has_slack(self):
         budget = {"code_vert": 476, "code_frag": 1000, "memory_mb": 60, "scratch": 0}
         small = dict(MAIN, code_vert=476, code_frag=1000, scratch=0)
-        self.assertEqual([], judge("fx_see", dict(small, memory_mb=92), budget))
-        self.assertEqual(1, len(judge("fx_see", dict(small, memory_mb=93), budget)))
+        self.assertEqual([], judge("scene_see", dict(small, memory_mb=92), budget))
+        self.assertEqual(1, len(judge("scene_see", dict(small, memory_mb=93), budget)))
 
     def test_new_scratch_fails(self):
         budget = {"code_vert": 476, "code_frag": 400000, "memory_mb": 900, "scratch": 0}

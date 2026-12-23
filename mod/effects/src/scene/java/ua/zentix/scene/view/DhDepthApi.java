@@ -1,4 +1,4 @@
-package ua.zentix.incoming.client.render;
+package ua.zentix.scene.view;
 
 import com.seibel.distanthorizons.api.DhApi;
 import com.seibel.distanthorizons.api.enums.config.EDhApiDepthDirection;
@@ -12,7 +12,7 @@ import com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhAp
 import com.seibel.distanthorizons.api.objects.DhApiResult;
 import com.seibel.distanthorizons.api.objects.math.DhApiMat4f;
 import org.joml.Matrix4f;
-import ua.zentix.incoming.Incoming;
+import ua.zentix.base.Base;
 
 /**
  * Link between {@link DhDepth} and Distant Horizons API; class loads only with DH installed. Projection and clip
@@ -34,7 +34,7 @@ final class DhDepthApi {
     static boolean supported() {
         int major = DhApi.getApiMajorVersion(), minor = DhApi.getApiMinorVersion();
         if (major == API_MAJOR && minor >= API_MINOR) return true;
-        Incoming.LOG.warn("Distant Horizons {}: API {}.{}, the mod is built for {}.{}+ — DH terrain does not hide distant smoke and blasts",
+        Base.LOG.warn("Distant Horizons {}: API {}.{}, the mod is built for {}.{}+ — DH terrain does not hide distant smoke and blasts",
                 DhApi.getModVersion(), major, minor, API_MAJOR, API_MINOR);
         return false;
     }

@@ -1,9 +1,10 @@
 ---
 paths:
-  - "mod/src/main/java/ua/zentix/incoming/client/fx/layer/SeeThrough.java"
+  - "mod/effects/src/scene/java/ua/zentix/scene/view/*.java"
+  - "mod/effects/src/scene/java/ua/zentix/scene/PlainScene.java"
   - "mod/src/main/java/ua/zentix/incoming/client/fx/layer/HalfPass.java"
   - "mod/src/main/java/ua/zentix/incoming/client/fx/layer/WaterDecal.java"
-  - "mod/src/main/resources/assets/incoming/shaders/core/fx_see*"
+  - "mod/effects/src/scene/resources/assets/zentix_effects/shaders/core/scene_*"
   - "mod/src/main/resources/assets/incoming/shaders/core/fx_half*"
   - "mod/src/main/resources/assets/incoming/shaders/core/fx_water*"
   - "mod/src/main/resources/assets/incoming/shaders/include/see.glsl"
@@ -15,23 +16,24 @@ paths:
 
 # Effects-layer passes: see-through blocks, half resolution, water decal
 
-The layer itself: `client-fx.md`.
+The layer itself: `client-fx.md`. The distance and the see-through surfaces (`scene.view`, shaders `scene_*`) are the scene library's, so smoke behind glass or before far terrain is right without Incoming too: the plain scene (`PlainScene`) and our
+layer call the same three stages; only the player's own view captures.
 
 ## See-through blocks (`SeeThrough`, `include/see.glsl`)
 - By `AFTER_LEVEL` translucent terrain (stained glass, ice, slime, honey, water, portal) has written depth: tested
   against it the layer loses everything behind a window. Cutout blocks (glass, panes, leaves, bars) write no depth in
   their holes.
 - Fast/Fancy and Sodium: at `AFTER_BLOCK_ENTITIES` copy opaque depth and colour and clear frame alpha; at
-  `AFTER_TRANSLUCENT_BLOCKS` `fx_see` writes X = after − T·before and T into `SeeThrough.glass` (RGBA8) only where
+  `AFTER_TRANSLUCENT_BLOCKS` `scene_see` writes X = after − T·before and T into `SeeThrough.glass` (RGBA8) only where
   coverage is partial; fully covered and uncovered pixels stay (0,0,0,0) and hide the layer as on main. Fabulous copies
-  main depth at `AFTER_TRANSLUCENT_BLOCKS` and runs `fx_see` on vanilla's translucent target: by `AFTER_LEVEL` the
+  main depth at `AFTER_TRANSLUCENT_BLOCKS` and runs `scene_see` on vanilla's translucent target: by `AFTER_LEVEL` the
   transparency chain has replaced main depth, so without the copy Fabulous loses the layer's occlusion. Shader packs and
   secondary views stay `NONE` (the layer is then hidden behind translucent blocks).
 - The copies cost +0.6–0.7 ms at 2560×1600 (100 strikes): run only while the layer drew last frame, something was drawn
-  between stages (`Drawn` query) and `fx_see` found a partial pixel recently (`SURFACES` query; else every fourth frame
+  between stages (`Drawn` query) and `scene_see` found a partial pixel recently (`SURFACES` query; else every fourth frame
   looks). Queries are read when available, never waited for: a window coming into view is seen
   through within four frames.
-- `fx_depth` writes RG32F (r: what hides the layer; g: nearest surface, see-through or not) and hardware depth `hard`;
+- `scene_depth` writes RG32F (r: what hides the layer; g: nearest surface, see-through or not) and hardware depth `hard`;
   `FxGlass` is unit 16. One surface per pixel: behind it a fragment is T·light + opacity·X; the pall splits its medium
   at the surface (`mediumTo`); shimmer bends only air in front; flash light relights behind as W = (frame − X)/T
   (`seeRelit`); probes take T; the water decal and half upsampler key on g. Exactness: `SeeThroughGlslTest`.

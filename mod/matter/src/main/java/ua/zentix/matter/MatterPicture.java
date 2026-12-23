@@ -102,7 +102,7 @@ public final class MatterPicture {
      *
      * @param distance depth of the world behind each pixel along the view's axis, m (R32F, large in the sky)
      * @param glass    light (display values) and transmittance of the nearest see-through surface ({@code SeeThrough.glass})
-     * @param near     texture with that surface's depth in green ({@code fx_depth})
+     * @param near     texture with that surface's depth in green ({@code scene_depth})
      * @param open     light on the blocks near the eye, or null: every surface is in the open
      * @param world    the frame in display values: {@link Screen#picture} is then the finished frame, else light to add
      * @param among    clouds in the frame that are not the engine's: light in display values and transmittance
