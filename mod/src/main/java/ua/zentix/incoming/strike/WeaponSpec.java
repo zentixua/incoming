@@ -461,7 +461,8 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
             if (handling == null) return Attack.NONE;
             double v = cruiseSpeed(x);
             Envelope dive = handling.dive();
-            return new Attack(dive.radius(v), impactAngle <= 0 ? 0 : popUpRange(x), v * dive.delay(dive.accel()));
+            boolean popUp = impactAngle > 0;
+            return new Attack(dive.radius(v), popUp ? popUpRange(x) : 0, v * dive.delay(dive.accel()), dive.radius(popUp ? diveSpeed(x) : v));
         }
 
         /**
@@ -838,9 +839,33 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * @param diveLead travel at cruise speed before a dive from cruise takes its whole load, blocks: one response
      * ({@link Envelope#delay}) of the dive envelope; a dive not yet committed reaches a point only from beyond it
      * ({@code guidance.Autopilot#diveReaches})
+     * @param diveRadius radius of the arc the dive pulls down on, blocks: at cruise speed for a dive from cruise (its
+     * speed builds slowly through the arc), at dive speed for a pop-up attack (within a few ticks of the commit)
      */
-    public record Attack(double reattackMin, double terminalRange, double diveLead) {
-        public static final Attack NONE = new Attack(0, 0, 0);
+    public record Attack(double reattackMin, double terminalRange, double diveLead, double diveRadius) {
+        public static final Attack NONE = new Attack(0, 0, 0, 0);
+
+        /** The attack is a pop-up planned to reach the target from afar, not a dive straight from cruise (Shahed). */
+        public boolean popsUp() {
+            return terminalRange > 0;
+        }
+
+        /**
+         * Horizontal range within which the turn circle does not cancel the attack: {@link #reattackMin}, where the dive's
+         * own turn swings onto the point; none for a pop-up not begun ({@code committed} false), which turns onto the
+         * target on its cruise circle first.
+         */
+        public double swing(boolean committed) {
+            return popsUp() && !committed ? 0 : reattackMin;
+        }
+
+        /**
+         * Horizontal range within which an attack not yet committed asks whether its dive reaches the target: a dive from
+         * cruise as it comes within reach of its swing, a pop-up at any range (it may stand high over the target).
+         */
+        public double asks() {
+            return popsUp() ? Double.POSITIVE_INFINITY : reattackMin + diveLead;
+        }
     }
 
     /** Final straight target leg on world flight scale, blocks ({@link #finalLeg(double)}). */
