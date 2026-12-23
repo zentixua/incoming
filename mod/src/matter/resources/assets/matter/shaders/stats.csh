@@ -21,7 +21,7 @@ void main() {
     uint lT = 0u, lS = 0u, lD = 0u, lF = 0u, lV = 0u, lW = 0u, lH = 0u, bad = 0u; uvec4 lQ = uvec4(0); bool holds = false, fast = false;
     for (int i = 0; i < 8; i++) {
         ivec3 c = 2 * ivec3(gl_LocalInvocationID) + oct(i) + 8 * o, t = tex(bi, c); vec4 s = vec4(0), u = texelFetch(U, t, 0), a = texelFetch(A, t, 0);
-        lW = max(lW, uint(length(u.xyz - wind(pos(bi, vec3(c) + .5))) * 100.));
+        lW = max(lW, uint(length(u.xyz - wind(pos(bi, vec3(c) + .5), h.x)) * 100.));
         vec3 a1 = vec3(texelFetch(A, t + X, 0).x, texelFetch(A, t + Y, 0).y, texelFetch(A, t + Z, 0).z), u1 = vec3(texelFetch(U, t + X, 0).x, texelFetch(U, t + Y, 0).y, texelFetch(U, t + Z, 0).z);
         lV = max(lV, uint(abs(dot((a1 * u1 - a.xyz * u.xyz) / h, vec3(1)) - u.w * a.w) * 1e4 * step(1e-3, a.w)));
         if (matter) {

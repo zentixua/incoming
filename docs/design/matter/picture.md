@@ -36,7 +36,8 @@ light and transmittance in front of a point (layer quads, probes, glass).
 - A cell's own share moves the surface by less than a cell, too little for lumps two to four cells wide: broken matter takes 0.7
   of its share from the parent cell (`WIDE`), a band twice as wide with the same matter.
 - `w` of the carried coordinates is how broken the matter is: made by shear and wherever a source or a wave gives matter,
-  carried by the gas, spent in `calm` seconds. Old haze is smooth, a young front is crisp. It is carried by the matter, not by
+  carried by the gas, spent in `calm` seconds. Both go by the cell: an eddy twice as wide turns 2^⅔ times slower and lives as much longer
+  (Kolmogorov), so a raid's cloud in cells of 8 m keeps its billows; cells over 16 m go as those of 16. Old haze is smooth, a young front is crisp. It is carried by the matter, not by
   volume: clean air has no say, or outlines, where air and matter mix, would go smooth first.
 
 ## Light
@@ -53,6 +54,9 @@ is still black: light goes centimetres into it.
 
 The sun's depth of every node is found each step. The sky and the ground, which change slowly, are read by a quarter of the nodes in turn
 (`TURN` in `light.csh`; at once where matter is new or the sun moved): 45 % fewer reads, at most 4 levels of 255 off at 0.5 s.
+
+The sky's light fades on its way down by colour, as the matter's albedo has it (diffusion: √((1 − a)(1 − 0.6a))): under dust it is warm, not blue. What is
+still blue on a dark underside is the air before it: at 330 m at noon 15, 21 and 31 of 255 over 42, 37 and 33.
 
 **Colour of the light** (`client/far/Daylight`). The light on open ground is the game's; `Daylight` parts it into the sun's beam and the sky by the
 mod's own air: what clean air takes out of the beam comes back from the sky, half of it down, and four fifths of what haze takes. Overhead

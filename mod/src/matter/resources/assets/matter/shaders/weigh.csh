@@ -11,7 +11,7 @@ void main() {
     float a = texelFetch(A, tex(bi, c), 0).w; vec3 h = CELL[L], x = pos(bi, vec3(c) + .5), d;
     for (int k = 0; k < near; k++) {
         if (id == 0u) part = 0u; if (id < 16u) mask[id] = 0u;
-        barrier(); int i = touch[first + k]; Src s = src[i]; float w = 0.; if (a > 0.) w = form(s, bi, c, x, d); if (w > 0. && seen(s, bi, x) > 0.) { atomicOr(mask[id >> 5], 1u << (id & 31u)); atomicAdd(part, uint(w * a * h.x * h.y * h.z * s.grain + .5)); }
+        barrier(); int i = touch[first + k]; Src s = src[i]; float w = 0.; if (a > 0.) w = form(s, bi, c, x, d); if (w > 0. && seen(s, bi, x) > 0.) { atomicOr(mask[id >> 5], 1u << (id & 31u)); atomicAdd(part, uint(w * a * h.x * h.y * h.z * GRAIN + .5)); }
         barrier(); if (id < 16u) sees[(pair + k) * 16 + int(id)] = mask[id]; if (id == 0u && part > 0u) atomicAdd(sum[i], part);
     }
 }
