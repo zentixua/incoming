@@ -1,12 +1,14 @@
 package ua.zentix.destruction;
 
 import com.mojang.logging.LogUtils;
+import net.minecraft.server.level.ServerLevel;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
@@ -16,6 +18,7 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.WorkBudget;
+import ua.zentix.destruction.game.Cracks;
 import ua.zentix.destruction.game.FallPackets;
 import ua.zentix.destruction.game.Falls;
 import ua.zentix.destruction.game.Materials;
@@ -27,18 +30,30 @@ public final class DestructionMod {
     public static final Logger LOG = LogUtils.getLogger();
     /** Of the running server: made when it starts, gone when it has stopped. */
     private static @Nullable Falls falls;
+    private static @Nullable Cracks cracks;
 
     public DestructionMod(IEventBus mod) {
         mod.addListener(FallPackets::register);
+        Cracks.register(mod);
         WorkBudget.lane(Base.id("falls"), 0, .4, server -> falls != null && falls.write());
         var bus = NeoForge.EVENT_BUS;
         bus.addListener((ServerAboutToStartEvent e) -> {
             if (!Physics.load(FMLPaths.GAMEDIR.get().resolve(".cache/zentix"))) LOG.warn("Destruction: the physics library does not run here, falls go without motion", Physics.why());
             falls = new Falls();
+            cracks = new Cracks();
         });
-        bus.addListener(EventPriority.HIGH, (ServerTickEvent.Post e) -> falls().tick(e.getServer()));
+        bus.addListener(EventPriority.HIGH, (ServerTickEvent.Post e) -> {
+            falls().tick(e.getServer());
+            cracks.tick(e.getServer());
+        });
+        bus.addListener((BlockEvent.EntityPlaceEvent e) -> {
+            if (e.getLevel() instanceof ServerLevel l) Cracks.forget(l, e.getPos());
+        });
         bus.addListener((ServerStoppingEvent e) -> falls().finish(null));
-        bus.addListener((ServerStoppedEvent e) -> falls = null);
+        bus.addListener((ServerStoppedEvent e) -> {
+            falls = null;
+            cracks = null;
+        });
         bus.addListener((TagsUpdatedEvent e) -> Materials.forget());
         bus.addListener((DataMapsUpdatedEvent e) -> Materials.forget());
     }

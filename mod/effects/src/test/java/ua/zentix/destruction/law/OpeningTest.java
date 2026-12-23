@@ -80,4 +80,15 @@ class OpeningTest {
             assertTrue(roof > 0 && below == 0, "cut across the room");
         }
     }
+
+    /** A thin paving is broken as wide as the crater is, not as many times wider as it is thinner than a metre. */
+    @Test
+    void aCraterInPavingIsNoWider() {
+        Town t = new Town().box(-10, -1, -10, 10, -1, 10, Stuffs.CONCRETE);
+        Removals r = hit(t, .5, 0, .5, 0, -1, 0, 0, 150);
+        double wide = 0;
+        for (int i = 0; i < r.size; i++) if (r.y[i] == -1) wide = Math.max(wide, Math.hypot(r.x[i], r.z[i]));
+        System.out.printf("150 kg on paving: %d blocks, %.1f from the middle at most, crater r %.1f%n", r.size, wide, r.radius);
+        assertTrue(wide <= r.radius + .7);
+    }
 }

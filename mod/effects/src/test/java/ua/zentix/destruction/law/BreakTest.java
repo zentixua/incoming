@@ -121,4 +121,34 @@ class BreakTest {
         }
         System.out.printf("one ask %.0f ns (%d)%n", at / (double) n, sum & 1);
     }
+
+    /** What a wall bent and held is not forgotten: hit again and again by the same wave it goes. */
+    @Test
+    void aWallThatHeldGoesInTheEnd() {
+        Town t = new Town().house(0, 0, 9, 9, 3, Stuffs.BRICK, Stuffs.BRICK);
+        double[] was = {0};
+        Cells c = new Cells() {
+            @Override
+            public Stuff at(int x, int y, int z) {
+                return t.at(x, y, z);
+            }
+
+            @Override
+            public double strain(int x, int y, int z) {
+                return was[0];
+            }
+        };
+        double r = 60;
+        while (Break.strain(Break.ask(t, 4, 1, 0, pressure(r, 50), impulse(r, 50), 0, 0, 1)) < .4) r -= .1;
+        int hits = 0;
+        long a;
+        do {
+            a = Break.ask(c, 4, 1, 0, pressure(r, 50), impulse(r, 50), 0, 0, 1);
+            assertTrue(Break.strain(a) > was[0] && Break.strain(a) <= 1);
+            assertTrue(Break.breaks(a) || Break.speed(a) == 0);
+            was[0] = Break.strain(a);
+            hits++;
+        } while (!Break.breaks(a));
+        assertEquals(3, hits, "0.4 of what it can take each time");
+    }
 }

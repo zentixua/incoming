@@ -20,7 +20,7 @@ public final class Opening {
     /** Cast TNT, kg/m³: how far the charge's own body reaches. */
     private static final double TNT = 1650;
     /** Least turn into the face at which a way out counts as the rear face, not as the next hump of the ground: on a slope the ground comes out sooner. */
-    private static final double INTO = .3, INTO_GROUND = .75;
+    private static final double INTO = .1, INTO_GROUND = .75;
     /** Half of the charge drives the wall at the speed of its products, m/s: what the broken-out mass shares (Gurney energy of TNT 2.4 km/s). */
     private static final double DRIVE = 1200;
     /** Radius of the hollow a buried charge leaves in soil, m for the cube root of its kilograms; how much more room broken ground takes (est.). */
@@ -72,7 +72,8 @@ public final class Opening {
             double in = d < 1e-6 ? 1 : (dx * ax + dy * ay + dz * az) / d;
             // the struck block itself is entered straight on
             boolean first = d < .87;
-            if (first || in >= (s.natural() ? INTO_GROUND : INTO)) {
+            // a hole is no wider than it could be deep, however thin the wall
+            if (first || in >= (s.natural() ? INTO_GROUND : INTO) && (s.natural() || d <= cut[s.cut().ordinal()])) {
                 double t = first ? straight : through(cells, cx, cy, cz, dx / d, dy / d, dz / d, cut, reach, d);
                 if (t >= 0) {
                     double share = first ? 0 : t;
@@ -84,10 +85,10 @@ public final class Opening {
                 }
             }
             if (soil <= 0) continue;
-            // crater, measured from the face: s into it, q along it, in metres of this material
+            // crater, measured from the face: s into it, in metres of this material, q along it
             double ex = x + .5 - fx, ey = y + .5 - fy, ez = z + .5 - fz, into = ex * ax + ey * ay + ez * az;
             double qx = ex - ax * into, qy = ey - ay * into, qz = ez - az * into, q = Math.sqrt(qx * qx + qy * qy + qz * qz);
-            double rc = soil * s.cut().crater, k = s.thickness(), u = q * k / rc;
+            double rc = soil * s.cut().crater, k = s.thickness(), u = q / rc;
             if (u >= 1) continue;
             double bowl = rc / 2 * (1 - u * u), left = bowl - (into - .5) * k;
             if (into < -rc - .5 || left <= (.2 + .6 * Break.hash(x, y, z)) * k) continue;

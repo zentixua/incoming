@@ -22,6 +22,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.levelgen.structure.templatesystem.JigsawReplacementProcessor;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
@@ -33,6 +34,8 @@ import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Consequences;
 import ua.zentix.base.api.WorldRules;
 import ua.zentix.destruction.api.Destruction;
+import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Stuff;
 
 /** Falls in the running game: what goes, what stays, what is not lost. Each test has a place of its own, far from the others'. A batch of their own: houses are built in one tick, and the tests that count ticks would meet a late server. */
 @GameTestHolder(Base.ID)
@@ -118,6 +121,27 @@ public final class FallGameTests {
             test.assertTrue(l.getBlockState(o.offset(2, 30, 6)).isAir() || air == 0, "the corner still stands");
             test.assertTrue(air == 0, air + " blocks hang in the air");
         }).thenSucceed();
+    }
+
+    /** Cracks are kept with the block they are in, count for the next blast and go with the block. */
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 200)
+    public static void cracksStayWithTheirBlock(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        BlockPos p = test.absolutePos(new BlockPos(1, 2, 1));
+        l.setBlockAndUpdate(p, Blocks.BRICKS.defaultBlockState());
+        Destruction.Event e = Destruction.open(l, p, House.cause());
+        e.crack(p, .5);
+        e.crack(p, .3);
+        e.crack(p.above(), .5);
+        e.close();
+        Cells none = (x, y, z) -> Stuff.AIR;
+        BoundingBox box = new BoundingBox(p).inflatedBy(2);
+        Cells c = Destruction.cracked(l, box, none);
+        test.assertTrue(c.strain(p.getX(), p.getY(), p.getZ()) == .5, "the crack is not kept");
+        test.assertTrue(c.strain(p.getX(), p.getY() + 1, p.getZ()) == 0, "air is cracked");
+        l.setBlockAndUpdate(p, Blocks.STONE.defaultBlockState());
+        test.assertTrue(Destruction.cracked(l, box, none) == none, "another block has the crack");
+        test.succeed();
     }
 
     /** The ground over a charge under a house sinks, and the end of the house with it. */

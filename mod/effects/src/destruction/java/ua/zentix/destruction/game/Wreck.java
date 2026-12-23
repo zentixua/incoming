@@ -186,6 +186,10 @@ public final class Wreck {
         else still.add(x, y, z, vx, vy, vz, crushed, false);
     }
 
+    public boolean may(BlockPos p) {
+        return writer.may(p);
+    }
+
     public void loosen(int x, int y, int z) {
         if (run != null) orders.add(() -> run.loosen(x, y, z));
         else still.loosen(x, y, z);

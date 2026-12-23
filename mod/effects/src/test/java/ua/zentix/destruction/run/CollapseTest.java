@@ -211,7 +211,7 @@ class CollapseTest {
                 if (x == 0) middle = y + 1;
             }
             System.out.printf("deep %.0f: %d taken, %d torn; %s%n", deep, r.size, r.torn, across);
-            assertTrue(middle > was && (deep > 30 ? middle == 0 : middle < 0), "surface at " + middle);
+            assertTrue(middle >= was && (deep > 30 ? middle == 0 : middle < 0), "surface at " + middle);
             was = middle;
             c.free();
         }

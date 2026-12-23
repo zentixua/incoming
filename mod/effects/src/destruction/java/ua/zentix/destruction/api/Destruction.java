@@ -2,10 +2,12 @@ package ua.zentix.destruction.api;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.base.api.BlockWindow;
 import ua.zentix.base.api.Cause;
 import ua.zentix.destruction.DestructionMod;
+import ua.zentix.destruction.game.Cracks;
 import ua.zentix.destruction.game.Materials;
 import ua.zentix.destruction.game.Wreck;
 import ua.zentix.destruction.law.Break;
@@ -26,6 +28,13 @@ public final class Destruction {
         return (x, y, z) -> window.known(x, y, z) ? Materials.of(window.at(x, y, z)) : Stuff.UNKNOWN;
     }
 
+    /**
+     * The same cells with the cracks of earlier events in {@code box}: walls that held once hold less. Server thread; the answer is read on any.
+     */
+    public static Cells cracked(ServerLevel level, BoundingBox box, Cells cells) {
+        return Cracks.with(level, box, cells);
+    }
+
     /** An open event. Until it is closed nothing loses its support; one left open is closed after a second. */
     public interface Event {
         /**
@@ -35,6 +44,9 @@ public final class Destruction {
          * @param crushed only bits are left of it
          */
         void remove(BlockPos at, Vec3 speed, boolean crushed);
+
+        /** A block that held, bent this far ({@link Break#strain}): it wears cracks, and gives way the sooner next time. Below a fifth nothing is kept. */
+        void crack(BlockPos at, double strain);
 
         /** Ground that stays but is torn off the ground beside it, over the hollow of a buried charge ({@link Removals#loosened}). */
         void loosen(BlockPos at);
@@ -70,6 +82,11 @@ public final class Destruction {
             }
 
             @Override
+            public void crack(BlockPos p, double strain) {
+                if (strain >= Cracks.SEEN && w.may(p)) Cracks.set(level, p, (float) strain);
+            }
+
+            @Override
             public void loosen(BlockPos p) {
                 if (closed) throw new IllegalStateException("the event is closed");
                 w.loosen(p.getX(), p.getY(), p.getZ());
@@ -91,6 +108,9 @@ public final class Destruction {
     private static final Event NOTHING = new Event() {
         @Override
         public void remove(BlockPos at, Vec3 speed, boolean crushed) {}
+
+        @Override
+        public void crack(BlockPos at, double strain) {}
 
         @Override
         public void loosen(BlockPos at) {}

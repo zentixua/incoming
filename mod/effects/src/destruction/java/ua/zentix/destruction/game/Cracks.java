@@ -1,0 +1,171 @@
+package ua.zentix.destruction.game;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Supplier;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
+import net.minecraft.network.protocol.game.ClientboundBlockDestructionPacket;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
+import ua.zentix.base.Base;
+import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Stuff;
+
+/**
+ * Blocks that bent and held. They are saved with their chunk, wear the game's own cracks for players near by, and the next blast finds
+ * them the weaker for it.
+ */
+public final class Cracks {
+    /** Strain below it is not seen and not kept. */
+    public static final float SEEN = .2f;
+    /** How near a player sees them, blocks; how many at once; ticks between two looks; ticks after which the game would forget a crack. */
+    private static final int NEAR = 40, MOST = 512, EVERY = 10, AGAIN = 300;
+
+    private record Crack(float strain, BlockState of) {}
+
+    private record Saved(long at, float strain, BlockState of) {
+        static final Codec<Saved> CODEC = RecordCodecBuilder.create(i -> i.group(Codec.LONG.fieldOf("at").forGetter(Saved::at), Codec.floatRange(0, 1).fieldOf("strain").forGetter(Saved::strain),
+                BlockState.CODEC.fieldOf("of").forGetter(Saved::of)).apply(i, Saved::new));
+    }
+
+    /** Of one chunk, by {@link BlockPos#asLong}. */
+    private static final class Here {
+        static final Codec<Here> CODEC = Saved.CODEC.listOf().xmap(l -> {
+            Here h = new Here();
+            for (Saved s : l) h.all.put(s.at, new Crack(s.strain, s.of));
+            return h;
+        }, h -> {
+            List<Saved> l = new ArrayList<>();
+            h.all.forEach((at, c) -> l.add(new Saved(at, c.strain, c.of)));
+            return l;
+        });
+        final Long2ObjectOpenHashMap<Crack> all = new Long2ObjectOpenHashMap<>();
+    }
+
+    private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS = DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, Base.ID);
+    private static final Supplier<AttachmentType<Here>> HERE = ATTACHMENTS.register("cracks", () -> AttachmentType.builder(() -> new Here()).serialize(Here.CODEC, h -> !h.all.isEmpty()).build());
+
+    /** What a player was told: stage in the low four bits, the tick over them. */
+    private final Map<UUID, Long2LongOpenHashMap> told = new HashMap<>();
+    private final Map<UUID, ServerLevel> where = new HashMap<>();
+
+    public static void register(IEventBus mod) {
+        ATTACHMENTS.register(mod);
+    }
+
+    private static LevelChunk chunk(ServerLevel level, int x, int z) {
+        return level.getChunkSource().getChunkNow(x, z);
+    }
+
+    /** The block has bent this far by now ({@link ua.zentix.destruction.law.Break#strain}). */
+    public static void set(ServerLevel level, BlockPos at, float strain) {
+        LevelChunk c = strain < SEEN ? null : chunk(level, at.getX() >> 4, at.getZ() >> 4);
+        if (c == null) return;
+        BlockState s = c.getBlockState(at);
+        Stuff.Form form = Materials.of(s).form();
+        if (form != Stuff.Form.PLATE && form != Stuff.Form.PANE) return;
+        Here here = c.getData(HERE);
+        Crack old = here.all.get(at.asLong());
+        if (old != null && old.of == s && old.strain >= strain) return;
+        here.all.put(at.asLong(), new Crack(Math.min(1, strain), s));
+        c.setUnsaved(true);
+    }
+
+    /** Somebody put a block there: it is a new one. */
+    public static void forget(ServerLevel level, BlockPos at) {
+        LevelChunk c = chunk(level, at.getX() >> 4, at.getZ() >> 4);
+        if (c != null && c.hasData(HERE) && c.getData(HERE).all.remove(at.asLong()) != null) c.setUnsaved(true);
+    }
+
+    /** The cells with the cracks of the box as they are now, for the laws on any thread; the same cells if there are none. */
+    public static Cells with(ServerLevel level, BoundingBox box, Cells cells) {
+        Long2FloatOpenHashMap found = new Long2FloatOpenHashMap();
+        for (int x = box.minX() >> 4; x <= box.maxX() >> 4; x++) for (int z = box.minZ() >> 4; z <= box.maxZ() >> 4; z++) {
+            LevelChunk c = chunk(level, x, z);
+            if (c == null || !c.hasData(HERE)) continue;
+            for (var e : c.getData(HERE).all.long2ObjectEntrySet()) {
+                BlockPos p = BlockPos.of(e.getLongKey());
+                if (box.isInside(p) && c.getBlockState(p) == e.getValue().of) found.put(e.getLongKey(), e.getValue().strain);
+            }
+        }
+        if (found.isEmpty()) return cells;
+        return new Cells() {
+            @Override
+            public Stuff at(int x, int y, int z) {
+                return cells.at(x, y, z);
+            }
+
+            @Override
+            public boolean loosened(int x, int y, int z) {
+                return cells.loosened(x, y, z);
+            }
+
+            @Override
+            public double strain(int x, int y, int z) {
+                return found.get(BlockPos.asLong(x, y, z));
+            }
+        };
+    }
+
+    /** Shows the players what is cracked near them. */
+    public void tick(MinecraftServer server) {
+        if (server.getTickCount() % EVERY != 0) return;
+        told.keySet().removeIf(id -> server.getPlayerList().getPlayer(id) == null);
+        where.keySet().retainAll(told.keySet());
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) show(p, server.getTickCount());
+    }
+
+    private void show(ServerPlayer p, int now) {
+        ServerLevel level = p.serverLevel();
+        Long2LongOpenHashMap was = told.get(p.getUUID());
+        // a client that came into another world has forgotten them
+        if (where.put(p.getUUID(), level) != level || was == null) told.put(p.getUUID(), was = new Long2LongOpenHashMap());
+        Long2LongOpenHashMap is = new Long2LongOpenHashMap();
+        BlockPos eye = p.blockPosition();
+        int cx = SectionPos.blockToSectionCoord(eye.getX()), cz = SectionPos.blockToSectionCoord(eye.getZ()), r = (NEAR >> 4) + 1;
+        for (int x = cx - r; x <= cx + r; x++) for (int z = cz - r; z <= cz + r; z++) {
+            LevelChunk c = chunk(level, x, z);
+            if (c == null || !c.hasData(HERE)) continue;
+            var all = c.getData(HERE).all;
+            boolean gone = false;
+            for (var it = all.long2ObjectEntrySet().iterator(); it.hasNext(); ) {
+                var e = it.next();
+                BlockPos at = BlockPos.of(e.getLongKey());
+                if (c.getBlockState(at) != e.getValue().of) {
+                    it.remove();
+                    gone = true;
+                } else if (is.size() < MOST && at.closerThan(eye, NEAR)) {
+                    long stage = Math.min(9, (int) (e.getValue().strain * 10)), old = was.getOrDefault(e.getLongKey(), -1);
+                    boolean fresh = old < 0 || (old & 15) != stage || now - (old >> 4) >= AGAIN;
+                    if (fresh) tell(p, e.getLongKey(), (int) stage);
+                    is.put(e.getLongKey(), fresh ? (long) now << 4 | stage : old);
+                }
+            }
+            if (gone) c.setUnsaved(true);
+        }
+        for (long at : was.keySet()) if (!is.containsKey(at)) tell(p, at, -1);
+        told.put(p.getUUID(), is);
+    }
+
+    private static void tell(ServerPlayer p, long at, int stage) {
+        // the game keeps one crack for each breaker, and breakers are entities, whose numbers are positive
+        p.connection.send(new ClientboundBlockDestructionPacket(Long.hashCode(at * 0x9E3779B97F4A7C15L) | Integer.MIN_VALUE, BlockPos.of(at), stage));
+    }
+}
