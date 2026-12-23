@@ -28,7 +28,7 @@ final class MatterDraw {
     MatterDraw(Matter matter) { this.matter = matter; }
 
     private boolean failed;
-    private int composite, shownAt = -2, vao;
+    private int width, height;
     private long second;
     private MatterEngine lit;
     private double litAt;
@@ -44,7 +44,7 @@ final class MatterDraw {
         MatterWarm.begin();
         int program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         try {
-            if (!MatterEngine.prepare()) { composite = composite == 0 ? MatterGl.picture("lay.vsh", "lay.fsh") : composite; ready = true; }
+            if (!MatterEngine.prepare()) { MatterLay.prepare(); ready = true; }
         } catch (RuntimeException x) { off(String.valueOf(x.getMessage()), Surroundings.Failure.BROKEN, x); } finally { GL20.glUseProgram(program); }
     }
 
@@ -53,14 +53,23 @@ final class MatterDraw {
     /** All its programs are there. */
     boolean ready() { return ready && !failed; }
 
+    /** Makes a few of the pictures of the player's view ahead of its first matter; false: there are more. At 2560x1600 they are 125 MB, too much for the frame that shows it. */
+    boolean stock(int most) {
+        if (width == 0 || own.screen != null && own.screen.width == width && own.screen.height == height) return true;
+        MatterGl.forgetErrors(); boolean more = true; int[][] all = MatterPicture.Screen.textures(width, height); for (int i = 0; i < most && more; i++) more = MatterGl.stock(all);
+        if (more) { MatterGl.check("a view of " + width + " x " + height); return false; }
+        if (own.screen != null) own.screen.close();
+        own.screen = null; own.screen = new MatterPicture.Screen(width, height); MatterGl.check("a view of " + width + " x " + height); return true;
+    }
+
     void draw(MatterView in, Matter.Frame f) {
-        in.drawn = false;
+        in.drawn = false; if (f.own()) { width = f.width(); height = f.height(); }
         if (failed || f.distance() < 0) return;
         if (!GL.getCapabilities().OpenGL43) { off("needs OpenGL 4.3, this driver has " + GL11.glGetString(GL11.GL_VERSION), Surroundings.Failure.NO_GL, null); return; }
         MatterCalls.card(l -> Matter.LOG.info("[matter] {}", l)); MatterCalls.begin(); GlKeep keep = new GlKeep(); keep.clear(); MatterCalls.mark("keep");
         try {
             if (cost().off()) { off(cost().why(), Surroundings.Failure.STALLED, null); return; }
-            Vec3 eye = f.eye(); cost().begin(f.own()); MatterCalls.mark("cost");
+            Vec3 eye = f.eye(); cost().begin(f.own()); if (MatterCalls.on) MatterCalls.queued = cost().queued(); MatterCalls.mark("cost");
             // the player's view steps the matter, the others look at it
             if (f.own()) matter.advance(f.level(), eye, f.partial());
             MatterEngine e = matter.engine; if (f.own() && e != null && matter.readsSky()) { matter.around.sky(f); MatterCalls.mark("sky"); return; }
@@ -91,14 +100,15 @@ final class MatterDraw {
             e.picture.draw(view, new MatterPicture.Behind(f.distance(), f.glass(), f.glass() == 0 ? 0 : f.distance(), 0, open, f.among(), f.places()), screen);
             in.was.set(f.camera()); in.wasEye = eye;
             GL42.glMemoryBarrier(GL42.GL_TEXTURE_FETCH_BARRIER_BIT);
-            MatterGl.mark(null); lay(screen); MatterGl.mark("lay");
+            MatterGl.mark(null); MatterLay.lay(screen, matter.shown); MatterGl.mark("lay");
             in.drawn = true;
             tell(e, f, view, screen); MatterCalls.mark("tell");
         } catch (RuntimeException | OutOfMemoryError x) {
             off(String.valueOf(x.getMessage()), Surroundings.Failure.BROKEN, x);
         } finally {
-            if (cost != null) cost.end(matter.past());
-            keep.restore(); MatterCalls.mark("restore"); MatterCalls.end(l -> Matter.LOG.info("[matter] {}", l));
+            // what the frame did since its last mark is not the restoring's
+            MatterCalls.mark(null); if (cost != null) cost.end(matter.past()); MatterCalls.mark("cost");
+            keep.restore(); MatterCalls.mark("restore"); if (MatterCalls.on && cost != null) MatterCalls.left = cost.queued(); MatterCalls.end(l -> Matter.LOG.info("[matter] {}", l));
             if (matter.exact()) { List<String> left = keep.differs(new GlKeep()); if (!left.isEmpty()) Matter.LOG.error("[matter] left changed: {}", left); }
         }
     }
@@ -120,21 +130,6 @@ final class MatterDraw {
     static boolean jumped(double metres, double seconds) { return metres > Math.max(8, 1000 * seconds); }
 
     private static Vector3f ray(Matrix4f m, float x, float y) { return m.transformProject(new Vector3f(x, y, 1)).normalize(); }
-
-    private void lay(MatterPicture.Screen screen) {
-        if (composite == 0) composite = MatterGl.picture("lay.vsh", "lay.fsh");
-        if (shownAt == -2) shownAt = GL20.glGetUniformLocation(composite, "SHOWN");
-        if (vao == 0) vao = GL30.glGenVertexArrays();
-        GL20.glUseProgram(composite); GL20.glUniform1f(shownAt, matter.shown); GL13.glActiveTexture(GL13.GL_TEXTURE0 + 2); GL11.glBindTexture(GL11.GL_TEXTURE_2D, screen.others); GL13.glActiveTexture(GL13.GL_TEXTURE0 + 1); GL11.glBindTexture(GL11.GL_TEXTURE_2D, screen.shadow); GL13.glActiveTexture(GL13.GL_TEXTURE0); GL11.glBindTexture(GL11.GL_TEXTURE_2D, screen.picture);
-        GlStateManager._glBindVertexArray(vao); GlStateManager._disableDepthTest(); GlStateManager._depthMask(false); GlStateManager._disableCull(); GlStateManager._enableBlend();
-        GlStateManager._blendFuncSeparate(GL11.GL_ONE, GL11.GL_SRC_ALPHA, GL11.GL_ZERO, GL11.GL_ONE); GlStateManager._colorMask(true, true, true, false); GlStateManager._viewport(0, 0, screen.width, screen.height);
-        // the rest of the frame is as it was
-        int[] a = screen.area; boolean cut = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST); int[] was = new int[4]; GL11.glGetIntegerv(GL11.GL_SCISSOR_BOX, was);
-        if (!cut) GL11.glEnable(GL11.GL_SCISSOR_TEST); GL11.glScissor(a[0], a[1], Math.max(a[2] - a[0], 0), Math.max(a[3] - a[1], 0));
-        GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
-        GL11.glScissor(was[0], was[1], was[2], was[3]); if (!cut) GL11.glDisable(GL11.GL_SCISSOR_TEST);
-        BufferUploader.invalidate();
-    }
 
     /** Checks: a line each second as long as there is matter. */
     private static final boolean TELL = Boolean.getBoolean("matter.exact");
