@@ -80,7 +80,9 @@ public final class AlmightyNoteGameTests {
             // round events are posted at the end of their tick: deliver this tick's before counting
             Orders.deliver(level);
             h.assertValueEqual(ended.size(), admitted, "rounds ended when status returned 0 (" + ended + ")");
-            h.assertTrue(ended.values().stream().allMatch(o -> o == StrikeRoundEvent.Outcome.IMPACT), "not every round hit: " + ended);
+            // the burst of a salvo mate may bring down a rocket beside it: that round is over too
+            h.assertTrue(ended.values().stream().allMatch(o -> o == StrikeRoundEvent.Outcome.IMPACT || o == StrikeRoundEvent.Outcome.INTERCEPTED),
+                    "not every round flew to its end: " + ended);
             h.assertValueEqual(released.size(), admitted, "rounds released");
             zeroAt[0] = level.getGameTime();
         });

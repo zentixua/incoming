@@ -130,11 +130,11 @@
     },
     "drone_far.point.beside.0": {
       "end": "blast",
-      "tick": 1028,
+      "tick": 619,
       "x": -122.23,
       "y": 0.0,
       "z": 36.51,
-      "hash": "12aa6e9c40e9fd1b"
+      "hash": "e9cbd1262c091652"
     },
     "drone_far.point.hill.0": {
       "end": "blast",
@@ -234,11 +234,11 @@
     },
     "drone_rail.player.none.0": {
       "end": "blast",
-      "tick": 942,
-      "x": -34.51,
+      "tick": 941,
+      "x": -34.42,
       "y": 23.21,
-      "z": 5.12,
-      "hash": "6c90ad93dfe197de"
+      "z": 5.69,
+      "hash": "95b4913dd3e2fed0"
     },
     "drone_rail.player.retarget.0": {
       "end": "blast",
@@ -270,15 +270,15 @@
       "x": -216.32,
       "y": 10.83,
       "z": 171.37,
-      "hash": "5492a02a17b3bac8"
+      "hash": "08b3b27cfe488be2"
     },
     "drone_rail.point.beside.0": {
       "end": "blast",
-      "tick": 1054,
+      "tick": 648,
       "x": 60.42,
       "y": 0.0,
       "z": 112.32,
-      "hash": "6fb5e683a0c91f53"
+      "hash": "246ac611d8c9c77c"
     },
     "drone_rail.point.hill.0": {
       "end": "blast",

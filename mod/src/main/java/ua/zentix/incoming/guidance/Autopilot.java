@@ -166,8 +166,7 @@ public final class Autopilot {
             // Off a cancelled dive the nose is still rising: the new dive starts from where it stops.
             double path = f.pitch() + Math.min(0, f.pitchRate(speed)) * e.delay(Math.abs(f.normal()));
             if (!behind && !diveReaches(range, pos.y - nav.y, path, attack.diveRadius(), attack.diveLead(), reach)) return true;
-            // An extension once begun goes on past the point: dropped here, it would dive at a point already abeam.
-            if (range <= swing && !extending) return false;
+            if (range <= swing) return false;
         }
         if (insideTurn(pos, f, speed, nav, e, reach)) return true;
         Vec3 forward = f.forward();
