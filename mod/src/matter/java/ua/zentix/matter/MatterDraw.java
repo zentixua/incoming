@@ -129,7 +129,7 @@ final class MatterDraw {
     }
 
     /** Checks: a line each second as long as there is matter. */
-    private static final boolean TELL = Boolean.getBoolean("incoming.matter.exact");
+    private static final boolean TELL = Boolean.getBoolean("matter.exact");
     /** In every game: a line each second while an event is younger than this, s, then one in {@link #RARE}. */
     private static final double FRESH = 15, RARE = 10;
     private @Nullable MatterSight sight;

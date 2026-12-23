@@ -23,10 +23,10 @@ The engine is a product of its own inside this repository; Incoming is its first
 - **Whose fault:** what a plain source shows in the lab, without Incoming, is the engine's; else ours. Fix it on that side; the engine never gets a
   special case for one of our effects.
 - The compiler holds the boundary: `mod/src/matter` is a source set with Minecraft and NeoForge only on its class path, in the same jar; its lab and
-  examples (`mod/src/matterLab`) are built without Incoming too. Names of system properties (`incoming.matter.*`) and the tags stay ours. What a jar of
-  its own still needs: `docs/design/matter-engine.md`, section 12.
+  examples (`mod/src/matterLab`) are built without Incoming too. Its names are its own: system properties `matter.*`, block tags `matter:gas_*`; the old
+  `incoming.matter.*` and `incoming:gas_*` are still read, by us (`MatterGame`, `OurLand`). What a jar of its own still needs: `docs/design/matter-engine.md`, section 12.
 - The API: `Matter` (`add` a source at a place and get an `Event`; `tick`, `draw`, `seen`), `Surroundings` (clock, wind, light, `Land`, settings),
-  `MatterView` (what one view keeps), `source/`. One `Matter` a client: the reader of blocks is shared.
+  `MatterView` (what one view keeps), `source/`. One `Matter` a client: the reader of blocks is shared; a second is refused with whose the first is.
 
 ## Parts
 - Engine: `MatterEngine`: state, bricks, steps; knows no Minecraft class (the lab runs it without the game). `source/`: what an event gives
@@ -70,7 +70,7 @@ The engine is a product of its own inside this repository; Incoming is its first
 - With the engine closed or idle nothing runs per frame.
 - Every upload and reading of the pass goes through `MatterStream` (mapped memory, copies made by the card, fences asked without waiting): `glGetBufferSubData` may
   wait for all queued frames even after its fence, for the driver's own copy queues last. `MatterWaitsTest` counts such calls. How long the render thread is in
-  each part: `-Dincoming.matter.calls=true` (lines `[matter] CALLS`, a frame over 8 ms at once), in the lab the line `CALLS` of `bench … busy=N`.
+  each part: `-Dmatter.calls=true` (lines `[matter] CALLS`, a frame over 8 ms at once), in the lab the line `CALLS` of `bench … busy=N`.
 
 ## Picture
 - Matter is lit by `Daylight` (sun and sky parted by the air), never by the frame's sky colour; dust albedos come from `Dust.red`/`blue`, never from
@@ -103,7 +103,7 @@ The engine is a product of its own inside this repository; Incoming is its first
   slot was left; `read`: how old the allocator's reading is. Do not add `-Dincoming.nukeDiag=true` to look for a fault of timing: it reads whole textures back each second and so waits for the card.
 - Whose fault: `run.sh examples` plays a campfire, a chimney, fog and a dust storm made with the engine's general types alone; each fails by numbers.
 - The CPU renderer gives the same bytes on every run: a change that must not change the matter is held to equal `.state` files (`strike … states=1`) of before and after.
-- No frame may be made about 8 ms longer (`docs/design/matter-engine.md`, section 8). What the thread does itself is measured here too: `JAVA_TOOL_OPTIONS=-Dincoming.matter.calls=true tools/sandbox.sh start --size 320x180`,
+- No frame may be made about 8 ms longer (`docs/design/matter-engine.md`, section 8). What the thread does itself is measured here too: `JAVA_TOOL_OPTIONS=-Dmatter.calls=true tools/sandbox.sh start --size 320x180`,
   then `open`, `waves`, `records`, `sky` of the `CALLS of` lines (the names of the card's work are the CPU renderer's time). A new engine takes three frames (`Matter.begun`); a wave reads
   ground ahead of its front within `Waves.BUDGET`; surfaces are read once a frame (`GameBlocks.near`, `far`, `Columns`). Code first run as a strike lands is 20 to 50 times slower than later:
   new work of that moment on the thread belongs into `MatterWarm`.
