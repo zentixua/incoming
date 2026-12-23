@@ -90,9 +90,10 @@ Commands and catalogs: skill `client-runs`.
 - A lost GPU (the NVIDIA driver stops answering under load: `NV_ERR_RESET_REQUIRED` in the kernel log, `nvidia-smi`
   fails) recovers only by reboot, and further clients on it freeze the screen (the dGPU drives the panel). New GPU
   clients and each bench client check it (`gpu_lost` in `gpu_lease.sh`, `gpu_lost()` in `stand.py`) and stop with 69
-  (callers keep the code): tell the lead, never retry; Artem reboots.
-- A fault of the card (`NVRM: Xid` in the kernel log) during a `laptop_job.sh --gpu` job stops the job at once: "the card failed: …", exit 69. The
-  driver may have recovered by itself (Xid 109), but further load after a fault is what ends in a reboot: tell the lead, no new run without its word.
+  (callers keep the code): tell the lead, no retry before Artem reboots; other work goes on.
+- A fault of the card (`NVRM: Xid` in the kernel log) during a `laptop_job.sh --gpu` job stops that job at once: "the card failed: …", exit 69. It is
+  no reason to stop the work or ask Artem (he knows this card fails): if `nvidia-smi` answers, let it cool and run again, noting the fault beside
+  the numbers; if the GPU is lost, tell him it needs a reboot and go on with what needs no card.
 
 ## Isolation
 - Test servers listen on loopback only (`server-ip=127.0.0.1`, free port from `tools/free_port.py`): scanners find a
