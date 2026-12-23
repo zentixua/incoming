@@ -87,7 +87,7 @@ burst's own place sees them, so none lie on the roof, what a skirt would raise b
 street. All 17 make a closed room. New gas leaves only as fast as the way out is wide: at 100 m/s (est.) through the cross-section of the
 air that goes on for 24 m, measured along the same ways and beside them (`MatterBlocks.opening`; a door 2 m², the sky over a courtyard hundreds, so
 only houses, cellars and caves hold any back; a fire's gas is not measured). A missile's gas of a second through one door went at 1000 to 2900 m/s, and
-the solver made matter of it. What cannot leave waits, cools in 4 s (est.) and comes over half a second from the burst's place once there is
+the solver made matter of it. What cannot leave waits, cools in 4 s (est.) and comes over a second from the burst's place once there is
 room, also after the source has ended (`Release.indoors`). The server breaks walls some ticks after the burst: then the wave comes at once.
 In a building the first 0.3 s go in half steps (`Matter.indoors`, for an event marked `sudden`): in
 a room of 9 m a whole step takes more out of a cell than it holds and the solver makes up the difference (a Shahed-136's soot 26 % over what it

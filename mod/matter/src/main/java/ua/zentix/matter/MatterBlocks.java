@@ -80,12 +80,12 @@ public interface MatterBlocks {
             double len = Math.sqrt(i * i + j * j + k * k), dx = i / len, dy = j / len, dz = k / len, flat = Math.hypot(dx, dz);
             // across the way: level, and square to both
             double ux = flat > 0 ? -dz / flat : 1, uz = flat > 0 ? dx / flat : 0, vx = -dy * uz, vy = dx * -uz + dz * ux, vz = dy * ux;
-            // one opening: a line beside the way that goes on from one that does, or a door in the next wall would show the field behind it
+            // to the side asked anew: a kept answer (open) is one for some blocks round. One opening: a line beside the way that goes on from one that does, or a door in the next wall would show the field behind it
             boolean[][] goes = new boolean[BESIDE.length][BESIDE.length];
             for (int a = 0; a < BESIDE.length; a++) for (int b = 0; b < BESIDE.length; b++) {
                 if (a + b > 0 && !(a > 0 && goes[Math.max(a - 2, 0)][b]) && !(b > 0 && goes[a][Math.max(b - 2, 0)])) continue;
                 double p = BESIDE[a], q = BESIDE[b], sx = x + p * ux + q * vx, sy = from + q * vy, sz = z + p * uz + q * vz;
-                if (a + b > 0 && !open(x, from, z, sx, sy, sz) || !open(sx, sy, sz, sx + HALL * dx, sy + HALL * dy, sz + HALL * dz)) continue;
+                if (a + b > 0 && way(x, from, z, sx, sy, sz) != Double.POSITIVE_INFINITY || !open(sx, sy, sz, sx + HALL * dx, sy + HALL * dy, sz + HALL * dz)) continue;
                 goes[a][b] = true; if ((sum += WIDE[a] * WIDE[b]) >= enough) return sum;
             }
         }

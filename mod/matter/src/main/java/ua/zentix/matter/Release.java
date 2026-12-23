@@ -58,7 +58,7 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
      */
     static final double VENT = 100;
     /** Seconds over which the gas that waited comes once there is room, and those in which it cools and shrinks meanwhile (est.). */
-    static final double LEAVES = .5, COOLS = 4;
+    static final double LEAVES = 1, COOLS = 4;
     /** Less gas waiting than this, m³, is forgotten. */
     static final double NONE = 1;
 
@@ -81,10 +81,10 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
         double now = Math.min(fresh, most), late = Math.min(old, most - now);
         if (now < fresh) for (int i = 0; i < in.size(); i++) { double g = in.get(i).amounts.gas(); if (g > 0) in.set(i, in.get(i).vented(g * (now / fresh - 1))); }
         if (late > 0) {
-            // so wide that the solver takes it in one step
-            double r = Math.max(Math.cbrt(late / 3), 1.5);
+            // so wide that the solver takes it in one part of a step (MatterEngine.parts)
+            double r = Math.max(Math.cbrt(2 * late), 1.5);
             Release gas = new Release((float) x, (float) (y + 1), (float) z, Shape.ball(0, 0, 0, r), Amounts.NONE, 0, 0, ua.zentix.matter.source.Dust.EARTH, walls >= MatterBlocks.INSIDE).vented(late);
-            in.add(gas);
+            in.add(gas.held(blocks, x, y, z));
         }
         return fresh - now + (pent > NONE ? pent - late : 0) * Math.exp(-dt / COOLS);
     }

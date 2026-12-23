@@ -87,7 +87,7 @@ class MatterBlocksTest {
 
     private static double gas(List<Release> in) { double sum = 0; for (Release r : in) sum += r.amounts().gas(); return sum; }
 
-    /** Gas waits behind closed walls and leaves over half a second once they break, also when the source gives nothing any more; nothing else is touched. */
+    /** Gas waits behind closed walls and leaves over a second once they break, also when the source gives nothing any more; nothing else is touched. */
     @Test
     void pentGasLeavesWithTheWalls() {
         List<Release> shut = new ArrayList<>(List.of(ball(0, 1, 0).vented(3000)));
@@ -95,7 +95,7 @@ class MatterBlocksTest {
         assertEquals(3000, pent); assertEquals(0, gas(shut)); assertEquals(10, shut.getFirst().amounts().soot()); assertTrue(shut.getFirst().roofed()); assertEquals(1, shut.size());
         int steps = 0;
         for (; pent > 0 && steps < 200; steps++) { List<Release> none = new ArrayList<>(); pent = Release.indoors(none, blocks((x, y, z) -> false), .5, 0, .5, pent, .05); double now = gas(none); out += now; most = Math.max(most, now); }
-        assertTrue(most <= 301, "at once: " + most); assertTrue(steps < 100, "it ends"); assertTrue(out > .85 * 3000 && out <= 3000, "out: " + out);      // it cools meanwhile
+        assertTrue(most <= 151, "at once: " + most); assertTrue(steps < 160, "it ends"); assertTrue(out > .75 * 3000 && out <= 3000, "out: " + out);      // it cools meanwhile
     }
 
     /** Through a door goes what a door lets through, the rest waits, and none is lost; a fire's gas does not notice. */
