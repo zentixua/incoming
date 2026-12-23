@@ -61,8 +61,7 @@ final class MatterCost {
             if (!waiting[i] || GL15.glGetQueryObjecti(queries[3 * i + 1], GL15.GL_QUERY_RESULT_AVAILABLE) == 0) continue;
             waiting[i] = false; long from = GL33.glGetQueryObjectui64(queries[3 * i], GL15.GL_QUERY_RESULT), to = GL33.glGetQueryObjectui64(queries[3 * i + 1], GL15.GL_QUERY_RESULT); last = (to - from) / 1e6;
             double step = parted[i] ? (GL33.glGetQueryObjectui64(queries[3 * i + 2], GL15.GL_QUERY_RESULT) - from) / 1e6 : last;
-            double all = last; if (parted[i] && works[i] < step) { all -= step - works[i]; step = works[i]; }
-            double made = busy[i] / 1e6;
+            double made = busy[i] / 1e6, own_ = parted[i] ? steps(step, works[i], made) : step, all = last - (step - own_); step = own_;
             if (watch.sample(card(last, made)) != null) Matter.LOG.warn("[matter] a frame took the graphics card {} ms: {}", Math.round(last), watch.state());
             // a video export is not real time: its frames keep the setting's cells
             if (!watch.watched() || !around.live() || unseen[i] || made > MADE) continue;
@@ -73,6 +72,12 @@ final class MatterCost {
 
     /** A frame in which the render thread took longer, ms, made the engine or its programs: it says nothing of what the matter costs. */
     static final double MADE = 50;
+
+    /**
+     * What a frame's steps took of the card, {@code ms} between their stamps: without what it may have waited for the render thread, busy for {@code made} ms, but no less than its {@code works} usually take.
+     * These alone would not do: they learn slowly, and dust that comes up ten times as dear would go unanswered for seconds.
+     */
+    static double steps(double ms, double works, double made) { return works < ms ? Math.max(works, ms - made) : ms; }
 
     /** What of {@code ms} between the stamps was the card's own stall, when the render thread took {@code made} ms of them. */
     static double card(double ms, double made) { return Math.max(ms - made, 0); }

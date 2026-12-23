@@ -5,13 +5,13 @@ layout(local_size_x = 6, local_size_y = 6, local_size_z = 6) in;    // 27 groups
 layout(rgba16f, binding = 0) uniform image3D O;
 layout(rgba8, binding = 1) uniform image3D OPEN;
 layout(rgba8, binding = 2) uniform image3D TAKEN;                   // w: 1 where the cell's middle is in a body at the end of the step
-layout(std430, binding = 7) readonly buffer Solids { int d[]; };    // entries: brick, its list, boxes in it, 1: OPEN is the blocks' own; boxes of 24 numbers; lists
+layout(std430, binding = 7) readonly buffer Solids { int d[]; };    // entries: brick, 1: OPEN is the blocks' own, a list's place and length for each group; boxes of 24 numbers; lists
 const int LINES = 4;
 vec4 row(int i) { return intBitsToFloat(ivec4(d[i], d[i + 1], d[i + 2], d[i + 3])); }
 void main() {
-    int g = int(gl_WorkGroupID.x), e = 4 * (g / 27), bi = d[e], from = d[e + 1], n = d[e + 2]; g %= 27;
+    int g = int(gl_WorkGroupID.x), e = 56 * (g / 27), bi = d[e]; g %= 27; int from = d[e + 2 + 2 * g], n = d[e + 3 + 2 * g];
     ivec3 c = ivec3(gl_LocalInvocationID) + 6 * ivec3(g % 3, g / 3 % 3, g / 9) - 1, t = tex(bi, c); vec3 h = CELL[br[bi].org.w], mid = pos(bi, vec3(c) + .5);
-    vec4 a = imageLoad(OPEN, t), was = d[e + 3] == 1 ? vec4(0) : imageLoad(TAKEN, t); vec3 free = min(a.xyz + was.xyz, 1.); vec4 took = vec4(0), u = imageLoad(O, t);
+    vec4 a = imageLoad(OPEN, t), was = d[e + 1] == 1 ? vec4(0) : imageLoad(TAKEN, t); vec3 free = min(a.xyz + was.xyz, 1.); vec4 took = vec4(0), u = imageLoad(O, t);
     vec3 speed[3], shut = vec3(0); vec3 weight = vec3(0); speed[0] = speed[1] = speed[2] = vec3(0); float line[3 * LINES * LINES]; bool near = false;
     for (int k = 0; k < n; k++) {
         int b = d[from + k]; vec4 r0 = row(b), r1 = row(b + 4), r2 = row(b + 8), half_ = row(b + 12);

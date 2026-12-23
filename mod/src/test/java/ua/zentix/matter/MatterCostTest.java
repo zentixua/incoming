@@ -47,6 +47,10 @@ class MatterCostTest {
         assertTrue(step <= 18.01, "steps " + step + " ms of a frame, cells " + c);
     }
 
+    /** The card's waiting for the thread is no cost of a step; a step ten times as dear as usual is seen at once. */
+    @Test
+    void onlyWaitingIsTakenOff() { assertEquals(5.5, MatterCost.steps(7.2, 5.5, 4)); assertEquals(26, MatterCost.steps(30, 3, 4)); assertEquals(4, MatterCost.steps(4, 5, 3)); assertEquals(9, MatterCost.steps(9, Double.NaN, 3)); }
+
     /** Seconds a driver takes to compile are no stall of the card; a stall is, whatever the thread did. */
     @Test
     void compilingIsNoStall() {
