@@ -147,8 +147,7 @@ public final class MatterEngine {
         live = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * 32L, GL15C.GL_DYNAMIC_COPY); touch = new Touch(grid.slots);
         found = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * STAT * 4L + 8, GL15C.GL_DYNAMIC_COPY); answer = BufferUtils.createByteBuffer(grid.slots * STAT * 4 + 8);
         lifted = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, 8, GL15C.GL_DYNAMIC_COPY); clean();
-        for (MatterGl.Program q : all) constants(q);
-        for (MatterGl.Program q : among.values()) constants(q); constants(solid); constants(out);
+        constants();
         picture = new MatterPicture(this); MatterGl.unstock(); MatterGl.check("the matter of " + grid.slots + " bricks");
     }
 
@@ -182,14 +181,30 @@ public final class MatterEngine {
         return true;
     }
 
+    /** The events there are, or one about to begin, make a cloud kilometres high: the next step has the coarsest levels too, until the air is clean again. */
+    public boolean vast;
+
+    private void deepen() {
+        int was = grid.deep; if (!grid.deepen(vast) || grid.deep == was) return;
+        constants();
+    }
+
+    /** As far as matter is drawn, m. */
+    float reach() { return grid.deep > MatterGrid.SHALLOW ? 48000 : 12000; }
+
+    private void constants() {
+        for (MatterGl.Program q : all) constants(q);
+        for (MatterGl.Program q : among.values()) constants(q); constants(solid); constants(out); if (picture != null) picture.constants();
+    }
+
     /** What every program of the engine knows about the grid. */
     void constants(MatterGl.Program q) {
-        float[] cell = new float[24], ratio = new float[24];
-        for (int l = 0; l < 8; l++) {
+        float[] cell = new float[3 * MatterGrid.LEVELS], ratio = new float[3 * MatterGrid.LEVELS];
+        for (int l = 0; l < MatterGrid.LEVELS; l++) {
             cell[3 * l] = cell[3 * l + 2] = MatterGrid.ACROSS[l]; cell[3 * l + 1] = MatterGrid.UP[l];
             ratio[3 * l] = ratio[3 * l + 2] = 2; ratio[3 * l + 1] = MatterGrid.ratioUp(l);
         }
-        q.use(); GL20C.glUniform3fv(q.at("CELL"), cell); GL20C.glUniform3fv(q.at("RAT"), ratio); q.f3("SZ", ax * PAD, ay * PAD, az * PAD);
+        q.use(); GL20C.glUniform3fv(q.at("CELL"), cell); GL20C.glUniform3fv(q.at("RAT"), ratio); q.i("TOP", grid.deep - 1); q.f("REACH", reach()); q.f3("SZ", ax * PAD, ay * PAD, az * PAD);
     }
 
     /** Frees everything on the GPU, and lets go of the blocks it asked for: another engine may go on with the same provider. */
@@ -201,7 +216,7 @@ public final class MatterEngine {
     }
 
     public int bricksInUse() { return grid.slots - grid.freeSlots(); }
-    public int[] bricksByLevel() { int[] n = new int[8]; for (int i = 0; i < 8; i++) n[i] = grid.levels.get(i).size(); return n; }
+    public int[] bricksByLevel() { int[] n = new int[grid.deep]; for (int i = 0; i < n.length; i++) n[i] = grid.levels.get(i).size(); return n; }
     public float time() { return time; }
 
     /** The eye chooses the finest level kept at a distance; it never changes the flow otherwise. */
@@ -241,7 +256,7 @@ public final class MatterEngine {
     private int levelFor(float x, float y, float z, float slack) {
         float d = (float) Math.sqrt((x - eyeX) * (x - eyeX) + (y - eyeY) * (y - eyeY) + (z - eyeZ) * (z - eyeZ));
         int l = law.finest;
-        while (l < MatterGrid.LEVELS - 1 && MatterGrid.ACROSS[l + 1] < law.angle * tight / slack * d) l++;
+        while (l < grid.deep - 1 && MatterGrid.ACROSS[l + 1] < law.angle * tight / slack * d) l++;
         return l;
     }
 
@@ -269,7 +284,7 @@ public final class MatterEngine {
     /** Level a source is born in: cells of about a tenth of its size. */
     private int levelFor(Release s) {
         int l = levelFor(s.x(), s.y(), s.z()); float size = (float) Math.cbrt(s.volume()) * .6f;
-        while (l < MatterGrid.LEVELS - 1 && MatterGrid.ACROSS[l + 1] <= size / 9) l++;
+        while (l < grid.deep - 1 && MatterGrid.ACROSS[l + 1] <= size / 9) l++;
         return l;
     }
 
@@ -288,8 +303,8 @@ public final class MatterEngine {
 
     /** Bricks for a patch of dust {@code top} m deep, of optical depth {@code depth} from above, on the ground at {@code y}. */
     void roomAt(float x, float y, float z, float side, float top, float depth) {
-        int l = levelFor(x, y, z); while (l < MatterGrid.LEVELS - 1 && MatterGrid.ACROSS[l + 1] <= .7 * Math.pow(Math.max(top, 1), .8)) l++;
-        if (depth < .05f) l = Math.min(Math.max(l + 1, 2), MatterGrid.LEVELS - 1);     // a veil has no detail worth its cells
+        int l = levelFor(x, y, z); while (l < grid.deep - 1 && MatterGrid.ACROSS[l + 1] <= .7 * Math.pow(Math.max(top, 1), .8)) l++;
+        if (depth < .05f) l = Math.min(Math.max(l + 1, 2), grid.deep - 1);     // a veil has no detail worth its cells
         room(l, x - side, y + .1f, z - side, x + side, y + top, z + side);
     }
 
@@ -391,7 +406,7 @@ public final class MatterEngine {
 
     /** Begins the step to {@code dt} later, with what the causes give meanwhile; the one before is finished first. Violent moments are cut into shorter parts. */
     public void begin(float dt, List<Release> now) {
-        work(1); end = time + dt;
+        work(1); deepen(); end = time + dt;
         int fine = 0; while (fine < 4 && grid.levels.get(fine).isEmpty()) fine++;
         double hard = topSpeed * dt / (4 * Math.max(MatterGrid.ACROSS[fine], 1));   // the fastest gas crosses at most about four of the finest cells a step
         if (!owed.isEmpty()) { owed.addAll(now); now = owed; owed = new ArrayList<>(); }      // the oldest first
@@ -511,7 +526,7 @@ public final class MatterEngine {
     private void leave() {
         if (grid.gone.isEmpty()) return;
         int[] list = new int[grid.slots]; buffers(); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, spare); filled.use(); filled.i("OFS", 0); filled.i("WHAT", 3); MatterGl.write(0, m, MatterGl.RGBA16F); MatterGl.write(1, n, MatterGl.RGBA16F);
-        for (int l = 0; l < MatterGrid.LEVELS - 1; l++) {
+        for (int l = 0; l < grid.deep - 1; l++) {
             int k = 0; for (Brick b : grid.gone) if (b.level == l) { list[k++] = b.slot; Brick p = b.parent; if (grid.at[p.slot] == p && p.clear != Float.NEGATIVE_INFINITY) changed.add(p); }     // it may know the place as filled
             if (k == 0) continue;
             MatterStream.after(); send(spare, list, k); MatterGl.run(k * 2, 1, 1); MatterGl.barrier(); org.lwjgl.opengl.GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
@@ -530,7 +545,7 @@ public final class MatterEngine {
         MatterGl.read(0, u); MatterGl.read(2, matter[k]); MatterGl.write(0, matter[k + 1], MatterGl.RGBA16F); MatterGl.read(3, more[k]); MatterGl.write(1, more[k + 1], MatterGl.RGBA16F);
         advM.i("AX", axes[k]); advM.i("SEED", steps * 3 + k); advM.i3("DONE", done[0], done[1], done[2]); advM.i("WIPE", k == 1 ? 1 : 0);
         // the finest level first: the coarser one takes what crosses its edge
-        for (int l = 0; l < MatterGrid.LEVELS; l++) if (count[l] > 0) { advM.i("OFS", offset[l]); MatterGl.run(count[l] * 16, 1, 1); MatterGl.barrier(); org.lwjgl.opengl.GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT); }
+        for (int l = 0; l < grid.deep; l++) if (count[l] > 0) { advM.i("OFS", offset[l]); MatterGl.run(count[l] * 16, 1, 1); MatterGl.barrier(); org.lwjgl.opengl.GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT); }
         MatterGl.mark("adv_m");
         watch("xyz".substring(axes[k], axes[k] + 1), matter[k + 1], more[k + 1]);
         if (k == 2 && bodies.on()) bodies.out(m1, n1, u1);
@@ -586,9 +601,9 @@ public final class MatterEngine {
     private void pressure() {
         MatterGl.Program parted = now(this.parted), project = now(this.project), apron = now(this.apron);
         if (bodies.on()) { limit = (float) (CALM + 4 * bodies.fastest + 2 * Math.min(free, 400)); project.use(); project.f("LIMIT", limit); apron.use(); apron.f("LIMIT", limit); }
-        for (int l = MatterGrid.LEVELS - 1; l >= 0; l--) {
+        for (int l = grid.deep - 1; l >= 0; l--) {
             if (count[l] == 0) continue;
-            boolean root = l == MatterGrid.LEVELS - 1;
+            boolean root = l == grid.deep - 1;
             pInit.use(); pInit.i("OFS", offset[l]); pInit.i("DETAIL", 1); MatterGl.read(0, p); MatterGl.write(0, p, MatterGl.R32F);
             MatterGl.run(count[l] * 27, 1, 1); MatterGl.barrier(); MatterGl.mark("p_init");
             parted.use(); parted.i("OFS", offset[l]); MatterGl.read(0, u); MatterGl.write(0, phi, GL30C.GL_RG32F); MatterGl.run(count[l] * 8, 1, 1); MatterGl.barrier(); MatterGl.mark("parted");
@@ -604,7 +619,7 @@ public final class MatterEngine {
             MatterGl.run(count[l] * 31, 1, 1); MatterGl.barrier(); MatterGl.mark("p_apron");
         }
         pInit.use(); pInit.i("DETAIL", 0); MatterGl.read(0, p); MatterGl.write(0, p, MatterGl.R32F);
-        for (int l = 0; l < MatterGrid.LEVELS; l++) if (count[l] > 0) { pInit.i("OFS", offset[l]); MatterGl.run(count[l] * 27, 1, 1); MatterGl.barrier(); }
+        for (int l = 0; l < grid.deep; l++) if (count[l] > 0) { pInit.i("OFS", offset[l]); MatterGl.run(count[l] * 27, 1, 1); MatterGl.barrier(); }
         MatterGl.mark("p_init");
     }
 
@@ -613,7 +628,7 @@ public final class MatterEngine {
 
     private void average(int t, int what) {
         MatterGl.Program restrict = now(this.restrict); restrict.use(); restrict.i("WHAT", what); MatterGl.read(0, t); MatterGl.write(0, t, MatterGl.RGBA16F);
-        for (int l = 1; l < MatterGrid.LEVELS; l++) if (count[l] > 0) { restrict.i("OFS", offset[l]); MatterGl.run(count[l] * 8, 1, 1); MatterGl.barrier(); }
+        for (int l = 1; l < grid.deep; l++) if (count[l] > 0) { restrict.i("OFS", offset[l]); MatterGl.run(count[l] * 8, 1, 1); MatterGl.barrier(); }
         MatterGl.mark("average");
     }
 
@@ -622,7 +637,7 @@ public final class MatterEngine {
 
     private void aprons(int t, int what) {
         MatterGl.Program apron = now(this.apron); apron.use(); apron.i("WHAT", what == LAST ? 1 : what); MatterGl.read(0, t); MatterGl.write(0, t, MatterGl.RGBA16F);
-        for (int l = MatterGrid.LEVELS - 1; l >= 0; l--) if (count[l] > 0) { if (l == 0 && what == LAST) apron.i("WHAT", 3); apron.i("OFS", offset[l]); MatterGl.run(count[l] * 31, 1, 1); MatterGl.barrier(); }
+        for (int l = grid.deep - 1; l >= 0; l--) if (count[l] > 0) { if (l == 0 && what == LAST) apron.i("WHAT", 3); apron.i("OFS", offset[l]); MatterGl.run(count[l] * 31, 1, 1); MatterGl.barrier(); }
         MatterGl.mark("apron");
     }
 
@@ -663,10 +678,10 @@ public final class MatterEngine {
         }
         MatterCalls.mark("records"); total = 0;
         int[] list = new int[grid.slots];
-        for (int l = 0; l < MatterGrid.LEVELS; l++) { offset[l] = total; count[l] = grid.levels.get(l).size(); for (Brick k : grid.levels.get(l)) list[total++] = k.slot; }
+        for (int l = 0; l < grid.deep; l++) { offset[l] = total; count[l] = grid.levels.get(l).size(); for (Brick k : grid.levels.get(l)) list[total++] = k.slot; }
         send(lists, list, total);
         int seen = 0, old = pagesUsed; int[] was = pagesAt, now = new int[grid.slots]; short[] slot = new short[grid.slots];
-        for (int l = 0; l < MatterGrid.LEVELS; l++) {
+        for (int l = 0; l < grid.deep; l++) {
             low[3 * l] = floor(eyeX / (MatterGrid.ACROSS[l] * 16)) - PAGE_X / 2; low[3 * l + 1] = floor(eyeY / (MatterGrid.UP[l] * 16)) - PAGE_Y / 2; low[3 * l + 2] = floor(eyeZ / (MatterGrid.ACROSS[l] * 16)) - PAGE_Z / 2;
             for (Brick k : grid.levels.get(l)) {
                 int x = k.x - low[3 * l], y = k.y - low[3 * l + 1], z = k.z - low[3 * l + 2];
@@ -692,7 +707,7 @@ public final class MatterEngine {
         MatterGl.mark("(cpu)");
         birth.use(); wind(birth); birth.i("OFS", 0);
         MatterGl.read(1, a);
-        for (int l = MatterGrid.LEVELS - 1; l >= 0; l--) {
+        for (int l = grid.deep - 1; l >= 0; l--) {
             int n = 0;
             for (Brick k : grid.fresh) if (k.level == l) list[n++] = k.slot;
             if (n == 0) continue;
@@ -765,9 +780,9 @@ public final class MatterEngine {
 
     /** The lab's saved bricks; their content is loaded by the caller. */
     void restore(List<Brick> all) {
-        picture.anew(); grid.restore(all); total = 0; int[] on = new int[8 * grid.slots]; for (Brick b : all) { System.arraycopy(ALL, 0, on, 8 * b.slot, 8); on[8 * b.slot + 2] = 1; }       // their air is as it was saved, seldom torn
+        picture.anew(); grid.restore(all); vast = grid.deep > MatterGrid.SHALLOW; constants(); total = 0; int[] on = new int[8 * grid.slots]; for (Brick b : all) { System.arraycopy(ALL, 0, on, 8 * b.slot, 8); on[8 * b.slot + 2] = 1; }       // their air is as it was saved, seldom torn
         send(live, on, on.length);
-        for (int l = 0; l < MatterGrid.LEVELS; l++) { offset[l] = total; count[l] = grid.levels.get(l).size(); total += count[l]; }
+        for (int l = 0; l < grid.deep; l++) { offset[l] = total; count[l] = grid.levels.get(l).size(); total += count[l]; }
         pagesAt = new int[grid.slots]; pagesUsed = 0; java.util.Arrays.fill(pageOld, (short) 0);
         for (Brick b : all) {
             int l = b.level, x = b.x - low[3 * l], y = b.y - low[3 * l + 1], z = b.z - low[3 * l + 2];
@@ -885,7 +900,7 @@ public final class MatterEngine {
             if (want > b.level && b.smooth < 0 && grid.freeSlots() < grid.slots / 4) b.smooth = 0;
             b.smooth = plain || want > b.level ? b.smooth + 1 : Math.min(b.smooth, 0);
             b.sides = busy && want <= b.level && b.smooth < 8 ? sides & 63 : 0;
-            if (b.idle > 0) empty.add(b); else if (!fed && b.smooth > 0 && b.level < MatterGrid.LEVELS - 1) (want > b.level ? finer : even).add(b);
+            if (b.idle > 0) empty.add(b); else if (!fed && b.smooth > 0 && b.level < grid.deep - 1) (want > b.level ? finer : even).add(b);
             if (want > b.level && !fed) going.add(b);
         }
         // what matter beside is about to enter stays. Dropped, it was made again at the next step from the coarser cells, over and over, and those that
@@ -902,7 +917,7 @@ public final class MatterEngine {
                     int e = (k & 1) * 2 - 1, n = k >> 1;
                     int x = b.x + (n == 0 ? e : 0), y = b.y + (n == 1 ? e : 0), z = b.z + (n == 2 ? e : 0);
                     // no finer than is asked for there: such a brick would go again
-                    int l = b.level; for (; l < MatterGrid.LEVELS - 1 && grid.get(l, x, y, z) == null && levelFor(l, x, y, z, 1) > l; l++) { y = MatterGrid.ratioUp(l) == 2 ? y >> 1 : y; x >>= 1; z >>= 1; }
+                    int l = b.level; for (; l < grid.deep - 1 && grid.get(l, x, y, z) == null && levelFor(l, x, y, z, 1) > l; l++) { y = MatterGrid.ratioUp(l) == 2 ? y >> 1 : y; x >>= 1; z >>= 1; }
                     { Brick q = grid.make(l, x, y, z); if (q != null && q.idle > 0) q.idle = 0; }
                 }
             if (b.leaves(patience)) gone.add(b);

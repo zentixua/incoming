@@ -105,7 +105,7 @@ final class Bodies {
             double need = speed(p, far) * dt / (STRIDE * (MOMENTS - 1)); if (need <= Math.max(most, 1)) continue;
             Solid.Pose a = p.on(now), b = p.on(now + dt); boolean[] meets = {false};
             double[] low = {Math.min(a.x, b.x) - far, Math.min(a.y, b.y) - far, Math.min(a.z, b.z) - far}, high = {Math.max(a.x, b.x) + far, Math.max(a.y, b.y) + far, Math.max(a.z, b.z) + far};
-            for (int l = 0; l < MatterGrid.LEVELS && !meets[0]; l++) { float cell = MatterGrid.ACROSS[l]; if (h.solid.boxes().stream().anyMatch(x -> counts(x, cell))) at(grid, l, low, high, ROUND, k -> meets[0] = true); }
+            for (int l = 0; l < grid.deep && !meets[0]; l++) { float cell = MatterGrid.ACROSS[l]; if (h.solid.boxes().stream().anyMatch(x -> counts(x, cell))) at(grid, l, low, high, ROUND, k -> meets[0] = true); }
             if (meets[0]) most = need;
         }
         return most;
@@ -183,7 +183,7 @@ final class Bodies {
             boolean[] any = {false}; List<Solid.Pose> way = way(h, from, to);
             for (int i = 0; i < way.size(); i++) for (Solid.Box b : h.solid.boxes()) {
                 Placed p = place(b, way.get(i), i == way.size() - 1); boolean[] here = {false};
-                for (int l = 0; l < MatterGrid.LEVELS; l++) if (counts(b, MatterGrid.ACROSS[l])) at(grid, l, p.low, p.high, ROUND, k -> { near.computeIfAbsent(k, x -> new ArrayList<>()).add(p.first); here[0] = true; });
+                for (int l = 0; l < grid.deep; l++) if (counts(b, MatterGrid.ACROSS[l])) at(grid, l, p.low, p.high, ROUND, k -> { near.computeIfAbsent(k, x -> new ArrayList<>()).add(p.first); here[0] = true; });
                 if (here[0]) any[0] = true; else data.n -= BOX;
             }
             if (any[0]) { bodies++; double far = far(h.solid); fastest = Math.max(fastest, speed(h.shown, far)); }

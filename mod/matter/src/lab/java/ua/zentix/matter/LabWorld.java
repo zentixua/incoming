@@ -98,6 +98,7 @@ final class LabWorld implements MatterBlocks {
     @Override
     public boolean fill(int level, int bx, int by, int bz, ByteBuffer out) {
         if (hills != null) { GameBlocks.estimate(level, bx, by, bz, hills, null, out); return true; }
+        if (level >= MatterGrid.SHALLOW) { GameBlocks.estimate(level, bx, by, bz, (x, z) -> (int) height(x + .5f, z + .5f), null, out); return true; }        // as the game: by the surface
         var b = java.util.List.of(level, bx, by, bz); boolean known = asked.contains(b) && !guessed.contains(b); asked.add(b);
         if (left != null && !known) { guessed.add(b); int g = left; GameBlocks.estimate(level, bx, by, bz, (x, z) -> g, null, out); return false; }
         if (late > 0 && since.computeIfAbsent(b, k -> step) + late > step) { GameBlocks.estimate(level, bx, by, bz, (x, z) -> (int) height(x + .5f, z + .5f), null, out); return false; }

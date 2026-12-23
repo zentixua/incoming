@@ -31,11 +31,11 @@ void main() {
     }
     barrier();
     if (any(greaterThan(q, all_))) return;
-    if (any(lessThan(q, low)) || any(greaterThan(q, hi))) { imageStore(O, q, vec4(0, 0, 0, 1)); imageStore(OA, q, vec4(12000, 0, 12000, 0)); return; }
+    if (any(lessThan(q, low)) || any(greaterThan(q, hi))) { imageStore(O, q, vec4(0, 0, 0, 1)); imageStore(OA, q, vec4(REACH, 0, REACH, 0)); return; }
     vec4 c = texelFetch(NOW, q, 0), x = texelFetch(AUX, q, 0), m = vec4(0), m2 = vec4(0), soft = vec4(0); float n = 0., sw = 0.; bool own = rayed(q);
     if (!own) {                                             // of the rays beside, the one whose scene is nearest to this pixel's
         vec2 uv = (vec2(q) + .5) / PIX.xy; vec4 r = RAYS * vec4(uv * 2. - 1., 1., 1.); ivec2 full = textureSize(DIST, 0);
-        float e = min(reach(texelFetch(DIST, clamp(ivec2(uv * vec2(full)), ivec2(0), full - 1), 0).x, normalize(r.xyz / r.w)), 12000.), best = 1e9;
+        float e = min(reach(texelFetch(DIST, clamp(ivec2(uv * vec2(full)), ivec2(0), full - 1), 0).x, normalize(r.xyz / r.w)), REACH), best = 1e9;
         ivec2 g0 = first(q - 1); int by = max(HALF.x, 1), most = HALF.x == 2 ? 4 : 9, row = HALF.x == 2 ? 2 : 3;
         for (int k = 0; k < most; k++) { ivec2 p = g0 + by * ivec2(k % row, k / row); if (any(greaterThan(p, q + 1)) || !rayed(p) || any(lessThan(p, low)) || any(greaterThan(p, hi))) continue; vec4 a = texelFetch(AUX, p, 0); float g = abs(a.y - e); if (g < best) { best = g; x = a; c = texelFetch(NOW, p, 0); } }
         x.x = min(x.x, e); x.y = e;

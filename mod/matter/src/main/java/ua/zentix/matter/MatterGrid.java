@@ -11,9 +11,11 @@ import java.util.List;
  * level L+1 exists too. Knows nothing of GL.
  */
 final class MatterGrid {
-    static final int LEVELS = 8, SIDE = 16, WORDS = 48;
+    /** Levels in use: {@link #SHALLOW}, and all where an event's cloud is kilometres high ({@link #deepen}). */
+    static final int LEVELS = 11, SHALLOW = 8, SIDE = 16, WORDS = 48;
+    int deep = SHALLOW;
     /** Cell sizes, m: across and up. Above 8 m the cells are flat: smoke is wider than it is tall. */
-    static final float[] ACROSS = {.5f, 1, 2, 4, 8, 16, 32, 64}, UP = {.5f, 1, 2, 4, 8, 8, 8, 16};
+    static final float[] ACROSS = {.5f, 1, 2, 4, 8, 16, 32, 64, 128, 256, 512}, UP = {.5f, 1, 2, 4, 8, 8, 8, 16, 32, 64, 128};
 
     final int slots;
     final Brick[] at;
@@ -65,7 +67,7 @@ final class MatterGrid {
     /** A step of the engine has gone by. */
     void pass() {
         if (++round % 20 != 0) return;
-        for (int l = 0; l < LEVELS; l++) {
+        for (int l = 0; l < deep; l++) {
             int level = l;
             full.get(l).values().removeIf(f -> { if (f.until > round) return false; blocks.release(level, f.x, f.y, f.z); return true; });
         }
@@ -117,11 +119,11 @@ final class MatterGrid {
         for (int tries = 0; ; tries++) {
             boolean gave = false;
             for (int n = spare.size(); n > 0 && freeCount <= least; n--) {
-                Brick s = spare.poll(); if (at[s.slot] != s || s.idle <= 0 && (s.smooth <= 0 || s.level == LEVELS - 1)) continue;       // gone, or matter came since
+                Brick s = spare.poll(); if (at[s.slot] != s || s.idle <= 0 && (s.smooth <= 0 || s.level == deep - 1)) continue;       // gone, or matter came since
                 if (loose(s) && !over(s, level, x, y, z)) { drop(s); gave = true; } else spare.add(s);
             }
             b = make_(level, x, y, z);
-            if (b != null || refused == before || !gave || tries == LEVELS) return b;
+            if (b != null || refused == before || !gave || tries == deep) return b;
             refused = before;
         }
     }
@@ -136,7 +138,7 @@ final class MatterGrid {
         if (b != null) return b;
         if (solid(level, x, y, z)) return null;
         Brick parent = null;
-        if (level + 1 < LEVELS) {
+        if (level + 1 < deep) {
             parent = make_(level + 1, x >> 1, ratioUp(level) == 2 ? y >> 1 : y, z >> 1);
             if (parent == null) return null;
         }
@@ -150,11 +152,8 @@ final class MatterGrid {
         // the last slots are the coarse levels': matter that finds no brick at all would be lost
         if (freeCount <= (level < 4 ? slots / KEPT : 0)) { refused++; return null; }
         b = new Brick(free[--freeCount], level, x, y, z, ++births);
-        at[b.slot] = b; b.parent = parent;
-        if (parent != null) {
-            b.octant = (x & 1) | (ratioUp(level) == 2 ? (y & 1) << 1 : 0) | (z & 1) << 2;
-            parent.child[b.octant] = b; parent.kids++; dirty[parent.slot] = true;
-        }
+        at[b.slot] = b;
+        if (parent != null) under(b, parent);
         byPlace.get(level).put(key(x, y, z), b); levels.get(level).add(b); full.get(level).remove(key(x, y, z));
         for (int i = 0; i < 27; i++) {
             if (i == 13) continue;
@@ -164,6 +163,23 @@ final class MatterGrid {
         }
         fresh.add(b); dirty[b.slot] = true; changed = true;
         return b;
+    }
+
+    private void under(Brick b, Brick parent) {
+        b.parent = parent; b.octant = (b.x & 1) | (ratioUp(b.level) == 2 ? (b.y & 1) << 1 : 0) | (b.z & 1) << 2;
+        parent.child[b.octant] = b; parent.kids++; dirty[b.slot] = dirty[parent.slot] = true;
+    }
+
+    /**
+     * All levels from now on, or the first {@link #SHALLOW} again: the coarser ones cost every step their passes and change what the pressure finds, so no other
+     * event has them. The bricks there are get parents at once; the way back is open only while there are none. False: not now.
+     */
+    boolean deepen(boolean all) {
+        int to = all ? LEVELS : SHALLOW, was = deep; if (to == deep) return true;
+        if (!all) { if (freeCount < slots) return false; deep = to; return true; }
+        List<Brick> roots = List.copyOf(levels.get(deep - 1)); if (freeCount < (to - deep) * roots.size()) return false;
+        deep = to; for (Brick b : roots) under(b, make_(was, b.x >> 1, ratioUp(was - 1) == 2 ? b.y >> 1 : b.y, b.z >> 1));
+        return true;
     }
 
     /** Whether nothing finer lies in it or right beside it. */
@@ -201,10 +217,11 @@ final class MatterGrid {
         boolean[] used = new boolean[slots];
         for (int l = 0; l < LEVELS; l++) { byPlace.get(l).clear(); levels.get(l).clear(); }
         Arrays.fill(at, null); fresh.clear(); gone.clear(); forget();
+        deep = SHALLOW; for (Brick b : bricks) if (b.level >= SHALLOW) deep = LEVELS;
         for (Brick b : bricks) { at[b.slot] = b; used[b.slot] = true; byPlace.get(b.level).put(key(b.x, b.y, b.z), b); levels.get(b.level).add(b); births = Math.max(births, b.born); }
         for (Brick b : bricks) {
             for (int i = 0; i < 27; i++) if (i != 13) b.near[i] = get(b.level, b.x + i % 3 - 1, b.y + i / 3 % 3 - 1, b.z + i / 9 - 1);
-            if (b.level + 1 == LEVELS) continue;
+            if (b.level + 1 == deep) continue;
             int r = ratioUp(b.level); b.parent = get(b.level + 1, b.x >> 1, r == 2 ? b.y >> 1 : b.y, b.z >> 1);
             b.octant = (b.x & 1) | (r == 2 ? (b.y & 1) << 1 : 0) | (b.z & 1) << 2; b.parent.child[b.octant] = b; b.parent.kids++;
         }

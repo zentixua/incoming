@@ -28,11 +28,11 @@ final class LabMushroom {
     static void run(File out, Map<String, String> set) throws Exception {
         float kt = LabScenes.f(set, "kt", 15), size = LabScenes.f(set, "size", .125f), hob = LabScenes.f(set, "hob", 0), dt = LabScenes.f(set, "dt", .1f), end = LabScenes.f(set, "end", 120);
         boolean surface = hob == 0; double r = FireballModel.maxRadius(kt, surface), top = (hob + CloudModel.stabilizedTop(kt)) * size;
-        LabWorld w = new LabWorld(-64, -64, 128, 128, -16, 32); w.ground = Dust.EARTH; MatterLab lab = new MatterLab(w, (int) LabScenes.f(set, "slots", 256), out); MatterEngine e = lab.engine;
+        LabWorld w = new LabWorld(-64, -64, 128, 128, -16, 32); w.ground = Dust.EARTH; w.hills = (x, z) -> 0; MatterLab lab = new MatterLab(w, (int) LabScenes.f(set, "slots", 256), out); MatterEngine e = lab.engine;
         e.law.windX = LabScenes.f(set, "wind", 0); e.law.stable = LabScenes.f(set, "stable", e.law.stable); e.law.angle = LabScenes.f(set, "angle", .011f); e.law.finest = (int) LabScenes.f(set, "finest", 4);
         List<Emitter> lift = Mushroom.lift(kt, hob, surface, e.law.stable, LabScenes.f(set, "core", 1), LabScenes.f(set, "wide", 1), LabScenes.f(set, "heat", 1));
         float far = (float) (top * LabScenes.f(set, "far", 1.6f)); System.out.printf(Locale.ROOT, "ball %.0f m, top wanted %.0f m, lift %.3g m4/s2 at life size%n", r * size, top, lift.stream().mapToDouble(x -> x.total().heat()).sum());
-        e.eye(0, 2, -far);
+        e.vast = top > 2000; e.eye(0, 2, -far);
         String[] shots = set.getOrDefault("shots", "3,6,12,20,30,45,60,90,120,180,240,300").split(","); int shot = 0, n = 0; long t0 = System.nanoTime();
         double area = 4 * Math.PI * r * r * LabScenes.f(set, "deep", 12), dust = LabScenes.f(set, "dust", 1.5f), reach = LabScenes.f(set, "reach", 6) * r;
         while (e.time() < end) {
