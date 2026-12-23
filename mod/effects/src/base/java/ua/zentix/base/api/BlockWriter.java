@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiConsumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -28,7 +29,7 @@ public final class BlockWriter {
 
     /**
      * For a mod that keeps something about blocks beside the game (pictures of far terrain, light at the edge of what is loaded): is told the places after
-     * each change, in the same call, while their chunks are certainly in memory. At setup; the server's thread.
+     * each change (after {@link #wake}, those that may have reacted), in the same call, while their chunks are certainly in memory. At setup; the server's thread.
      */
     public static void watch(BiConsumer<ServerLevel, List<BlockPos>> told) {
         WATCHERS.add(told);
@@ -137,13 +138,17 @@ public final class BlockWriter {
 
     /** Lets the neighbours of changed places react as the game does: sand falls, water flows, a torch drops, wire goes dark. */
     public void wake(List<BlockPos> changed) {
+        List<BlockPos> touched = new ArrayList<>();
         for (BlockPos p : changed) {
             if (!ready(p)) continue;
+            touched.add(p);
+            for (Direction d : Direction.values()) touched.add(p.relative(d));
             BlockState now = level.getBlockState(p);
             now.updateNeighbourShapes(level, p, Block.UPDATE_ALL);
             level.updateNeighborsAt(p, now.getBlock());
             Shots.changedAround(level, p);
         }
+        tell(level, touched);
     }
 
     private record Drop(ItemStack stack, BlockPos at) {}

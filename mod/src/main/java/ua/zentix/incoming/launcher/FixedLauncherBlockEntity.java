@@ -22,7 +22,6 @@ import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.items.IItemHandlerModifiable;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Craft;
-import ua.zentix.incoming.compat.SubLevels;
 import ua.zentix.incoming.entity.LaunchQueue;
 import ua.zentix.incoming.entity.Launcher;
 import ua.zentix.incoming.entity.LauncherMount;
@@ -230,7 +229,7 @@ public class FixedLauncherBlockEntity extends BlockEntity implements Launcher {
     }
 
     /**
-     * The craft carrying this launcher (Create Aeronautics, through {@link SubLevels}), or null on the ground. The block
+     * The craft carrying this launcher (Create Aeronautics, through {@link Craft}), or null on the ground. The block
      * sits in the craft's plot; rack heading, pivot and rails are kept in that frame and reach the world through the
      * craft's current pose.
      */

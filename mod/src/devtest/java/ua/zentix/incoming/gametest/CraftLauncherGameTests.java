@@ -96,6 +96,9 @@ public final class CraftLauncherGameTests {
                 .thenWaitUntil(hold.reached(h))
                 .thenExecute(() -> {
                     h.assertTrue(Craft.inPlotGrid(level, new ChunkPos(be[0].getBlockPos())), "launcher block is not in the plot grid");
+                    var writer = ua.zentix.base.api.BlockWriter.of(level, ua.zentix.base.api.Cause.of(Incoming.id("test"), null, null, ua.zentix.base.api.WorldRules.ALL));
+                    h.assertFalse(writer.may(be[0].getBlockPos()), "a library may write into a craft");
+                    h.assertTrue(writer.may(h.absolutePos(BlockPos.ZERO)), "nor beside it");
                     h.assertTrue(be[0].carried(), "launcher on the craft is not carried");
                     // the deck is centred on the launcher: the craft's world bounds centre stands over or under it
                     Vec3 centre = Craft.center(craft[0]);
