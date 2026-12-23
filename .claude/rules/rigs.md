@@ -91,6 +91,8 @@ Commands and catalogs: skill `client-runs`.
   fails) recovers only by reboot, and further clients on it freeze the screen (the dGPU drives the panel). New GPU
   clients and each bench client check it (`gpu_lost` in `gpu_lease.sh`, `gpu_lost()` in `stand.py`) and stop with 69
   (callers keep the code): tell the lead, never retry; Artem reboots.
+- A fault of the card (`NVRM: Xid` in the kernel log) during a `laptop_job.sh --gpu` job stops the job at once: "the card failed: …", exit 69. The
+  driver may have recovered by itself (Xid 109), but further load after a fault is what ends in a reboot: tell the lead, no new run without its word.
 
 ## Isolation
 - Test servers listen on loopback only (`server-ip=127.0.0.1`, free port from `tools/free_port.py`): scanners find a

@@ -29,6 +29,8 @@
 #            directory): shared machine. If caller exits (timeout, lost session) while job waits for game, job never starts (code 75).
 #            His game started while the job runs (polled every second) stops the job: "Artem's game started at T: job
 #            stopped", code 75. A lost GPU (gpu_lost: nvidia-smi does not answer) refuses with code 69
+#            A fault of the card in the kernel log (NVIDIA Xid) while the job runs stops it the same way, code 69: work after
+#            a fault can turn a recovered card into one that only a reboot brings back
 #   --light  same as no flag: immediate, no lease (GameTest, build, server need no GPU)
 #   --soft   vanilla client (tools/soft_gl.sh: shared GPU slot or CPU): immediate, no lease, idle CPU priority (CPUWeight=idle:
 #            Artem's game and every normal process go first), memory capped (soft_gl.sh soft_mem_cap) without swap; a CPU client keeps running while Artem plays
@@ -121,18 +123,25 @@ if [ "${1:-}" = --in-unit ]; then
   "$@" &
   job=$!
   set +m
+  # faults of the card since the job started: one follower of the kernel log, stopped with this script's unit
+  faults="${TMPDIR:-/tmp}/card-faults-$$"
+  journalctl --dmesg --follow --lines=0 --output=short-iso --grep='NVRM: Xid' > "$faults" 2>/dev/null &
+  follower=$!
   code=
   while kill -0 "$job" 2>/dev/null; do
-    if artem_playing; then
-      echo "$name: Artem's game started at $(date +%T): job stopped"
+    why=
+    if grep -qs Xid "$faults"; then why="the card failed: $(grep -m 1 Xid "$faults")"; code=69
+    elif artem_playing; then why="Artem's game started at $(date +%T)"; code=75; fi
+    if [ -n "$why" ]; then
+      echo "$name: $why: job stopped"
       kill -TERM -- "-$job" 2>/dev/null
       for _ in $(seq 100); do kill -0 -- "-$job" 2>/dev/null || break; sleep 0.1; done
       kill -KILL -- "-$job" 2>/dev/null
-      code=75
       break
     fi
     sleep "${INCOMING_GAME_POLL:-1}"
   done
+  kill "$follower" 2>/dev/null; rm -f "$faults"
   wait "$job"; rc=$?
   [ -n "$code" ] || code=$rc
   lease_renew "$INCOMING_GPU_OWNER" "$tree" || true

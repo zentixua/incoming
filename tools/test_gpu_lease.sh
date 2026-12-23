@@ -283,6 +283,14 @@ else
   kill $j 2>/dev/null; wait $j 2>/dev/null
   out=$(PRISM_DIR=$tmp/prism INCOMING_GPU_OWNER=SH "$ROOT/tools/laptop_job.sh" --in-unit gpu quick $$ -- bash -c 'exit 3' 2>&1); rc=$?
   [ $rc = 3 ] && [[ $out != *"Artem's game"* ]] && ok "job without his game keeps its own exit code" || bad "plain job: code $rc $out"
+  # a fault of the card in the kernel log while the job runs stops it too, with 69
+  mkdir -p "$tmp/fault"
+  printf '#!/bin/bash\nsleep 1; echo "kernel: NVRM: Xid (PCI:0000:01:00): 109, CTX SWITCH TIMEOUT"; exec sleep 60\n' > "$tmp/fault/journalctl"; chmod +x "$tmp/fault/journalctl"
+  start=$(date +%s)
+  out=$(PATH="$tmp/fault:$PATH" PRISM_DIR=$tmp/prism INCOMING_GPU_OWNER=SH INCOMING_GAME_POLL=0.2 "$ROOT/tools/laptop_job.sh" --in-unit gpu faulty $$ -- sleep 30 2>&1); rc=$?
+  took=$(( $(date +%s) - start ))
+  [ $rc = 69 ] && [[ $out == *"the card failed: "*"Xid"*": job stopped"* ]] && [ $took -lt 6 ] \
+    && ok "a card fault mid-job stops the job in ${took} s with 69" || bad "card fault: code $rc after $took s: $out"
 fi
 
 # Shared GPU slots (vanilla clients): taken without waiting while the GPU is free of exclusive work, at most
