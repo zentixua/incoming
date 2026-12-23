@@ -43,7 +43,7 @@ node inside a block answers for the air beside it. The march adds what a node ca
 sun and in its creases.
 
 **Lamps** (`light.csh` `lamps`). The game's block light near the eye (`Surroundings.Near`) says how bright the lamps leave a place and, by where it
-grows, which way they are; what the matter on that way takes is ours. It ends 30 to 40 blocks from the eye (18 to 24 up and down), inside
+grows, which way they are; what the matter on that way takes is ours. It ends 54 to 72 blocks from the eye (18 to 24 up and down), inside
 the box the game gives, adds nothing where the open sky already lights as much, and does not add to a fire's light, which is a lamp's too: the greater
 of the two holds. Where the game gives no box (a world without a sky: Nether, End) lamps light no matter. Soot of a closed room
 is still black: light goes centimetres into it.
