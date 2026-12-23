@@ -30,8 +30,9 @@ public final class Collapse {
     static final float G = 11.3f;
     /** Fastest along the ground a single block may hit something and stay a block, m/s (est.). */
     private static final double WHOLE = 20;
-    /** Thrown out this fast nothing leaves whole, m/s (est.). */
+    /** Thrown out this fast or faster only {@link #LEFT} of the blocks leave a heap, the rest is bits (est.); m/s. */
     private static final double TORN = 45;
+    private static final double LEFT = .5;
     /** What it takes to grind a block to bits, J/kg: as a fall of some eight metres (est.). */
     private static final float CRUSH = 80;
     /** Steps of the frame: every third of ours. */
@@ -280,10 +281,13 @@ public final class Collapse {
         pz.add(z);
         Vector3f c = new Vector3f(x - x0 + .5f, y - y0 + .5f, z - z0 + .5f);
         if (crushed) blows.add(new Blow(c.x, c.y, c.z, b, (float) s.mass() * CRUSH));
-        if (crushed || !s.solid() || s.form() == Stuff.Form.PANE || rnd.nextDouble() > flies(s, Math.sqrt(vx * vx + vy * vy + vz * vz))) crumbs.add(new Crumb(b, c.x, c.y, c.z, vx, vy, vz));
+        double speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
+        if (crushed || !s.solid() || s.form() == Stuff.Form.PANE || rnd.nextDouble() > flies(s, speed)) crumbs.add(new Crumb(b, c.x, c.y, c.z, vx, vy, vz));
         else {
+            // what a harder blow gives goes into breaking it: the bits fly that fast, what is left of the block does not
+            float slow = speed <= WHOLE ? 1 : (float) (WHOLE / speed) * (.4f + .6f * rnd.nextFloat());
             Vector3f spin = new Vector3f(rnd.nextFloat() * 8 - 4, rnd.nextFloat() * 8 - 4, rnd.nextFloat() * 8 - 4);
-            piece(0, new int[]{b}, new int[1], new int[1], new int[1], new int[]{0}, 1, c, 0, 0, 0, new Quaternionf(), new Vector3f(vx, vy, vz), spin);
+            piece(0, new int[]{b}, new int[1], new int[1], new int[1], new int[]{0}, 1, c, 0, 0, 0, new Quaternionf(), new Vector3f(vx, vy, vz).mul(slow), spin);
         }
         return true;
     }
@@ -293,9 +297,9 @@ public final class Collapse {
         if (now.get(key(x, y, z)) != EMPTY && torn.add(key(x, y, z))) tore = true;
     }
 
-    /** Share of blocks knocked out that fly whole: fewer the harder they are thrown, and when there are many pieces already. */
+    /** Share of blocks knocked out that leave as a piece: fewer the harder they are thrown, and when there are many pieces already. */
     private double flies(Stuff s, double speed) {
-        return Math.min(1, s.rubble() * 1.2) * Math.min(1, Math.max(0, (TORN - speed) / (TORN - WHOLE))) * Math.min(1, Math.max(.1, 1.5 - 1.5 * pieces.size() / most));
+        return Math.min(1, s.rubble() * 1.2) * Math.min(1, Math.max(LEFT, 1 - (1 - LEFT) * (speed - WHOLE) / (TORN - WHOLE))) * Math.min(1, Math.max(.1, 1.5 - 1.5 * pieces.size() / most));
     }
 
     /** Heat or water: share of strength left; 0: gone without a piece. */
