@@ -136,7 +136,7 @@ public final class Matter {
         private double age(double t, double now) { double own = clock == null ? Double.NaN : clock.getAsDouble(); return Double.isNaN(own) ? t - born : own - (now - t); }
     }
 
-    /** A solid in the air ({@link Matter#add(Solid, Solid.Motion)}) until {@link #stop}. */
+    /** A solid in the air ({@link Matter#add(Solid, Solid.Motion)}) until {@link #stop}, or {@link #vanish} where no blocks take its place. */
     public final class Body {
         private final Solid solid; private final Solid.Motion motion; private final double born = around.now(0); private final @Nullable ClientLevel level = Minecraft.getInstance().level;
         private @Nullable DoubleSupplier clock;
@@ -151,13 +151,16 @@ public final class Matter {
         public Body clock(DoubleSupplier time) { clock = time; return this; }
 
         /**
-         * It moves no more: it is gone, or blocks stand in its place now. Its {@link Solid.Motion} is asked a last time; the air stays shut there until the blocks
-         * changed by now are read.
+         * It moves no more: blocks stand in its place now. Its {@link Solid.Motion} is asked a last time; the air stays shut there until the blocks
+         * changed by now are read, a second at most.
          */
         public void stop() {
             if (!live || stopping) return;
             stopping = true; double now = around.now(0); last = pose(now, now); last.still();
         }
+
+        /** It is gone and no blocks stand in its place, as a piece that breaks in the air: the next step's air goes through there. Also after {@link #stop}, which then waits no longer. */
+        public void vanish() { leave(b -> b == this); }
 
         /** Whether it still stands in the air's way. */
         public boolean live() { return live; }
