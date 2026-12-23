@@ -94,7 +94,7 @@ public record FarView(Vec3 camera, Vector3f forward, Vector3f left, Vector3f up,
 
     /** World skylight 0.12..1: day 1, night 0.17, night thunderstorm 0.12. */
     public static float ambient(ClientLevel level, float partial) {
-        return Mth.clamp(level.getSkyDarken(partial) * 1.1f - 0.05f, 0.12f, 1f);
+        return ua.zentix.scene.light.WorldLight.ambient(level, partial);
     }
 
     /**

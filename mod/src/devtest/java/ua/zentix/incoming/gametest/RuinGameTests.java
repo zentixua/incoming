@@ -108,6 +108,32 @@ public final class RuinGameTests {
     }
 
     /**
+     * Glass backed by a mass breaks like any window (6 psi and more here), and the mass stays: flush in a floor (only its top is open), in a niche of a
+     * heap (top and one side open), flush in the face of a wall 6 blocks thick. The wave has neither a room nor a way behind such glass.
+     */
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_glass_on_mass", skyAccess = true)
+    public static void glassOnMassBreaks(GameTestHelper h) {
+        BlockPos floor = CENTER.offset(-12, -1, 10), niche = CENTER.offset(0, 1, 10), wall = CENTER.offset(12, 1, 10);
+        Block mass = Blocks.GRAY_CONCRETE;
+        for (BlockPos p : BlockPos.betweenClosed(floor.offset(-4, -4, -4), floor.offset(4, 0, 4))) h.setBlock(p, mass);
+        for (BlockPos p : BlockPos.betweenClosed(niche.offset(-4, -5, -4), niche.offset(4, 0, 4))) h.setBlock(p, mass);
+        h.setBlock(niche.east(), Blocks.AIR);
+        for (BlockPos p : BlockPos.betweenClosed(wall.offset(-4, -1, 0), wall.offset(4, 1, 5))) h.setBlock(p, mass);
+        List<BlockPos> glass = List.of(floor, niche, wall);
+        for (BlockPos p : glass) h.setBlock(p, Blocks.GLASS);
+        Detonation d = atPsi(h, CENTER, true, niche, 12);
+
+        scarAll(h, d, new ColumnScar.Budget(false));
+
+        for (BlockPos p : glass) {
+            BlockPos behind = p == wall ? p.south() : p.below();
+            h.assertTrue(!h.getBlockState(p).is(Blocks.GLASS), "glass on a mass is intact in " + p.toShortString() + " (" + psi(d, h, p) + ")");
+            h.assertTrue(h.getBlockState(behind).is(mass), "the mass behind the glass went with it in " + behind.toShortString() + " (" + psi(d, h, p) + ")");
+        }
+        h.succeed();
+    }
+
+    /**
      * Chunk on the edge of a busy world: its ruins rise without loading its neighbors (the background window is from the disk, there is no neighbor
      *  on the disk - a solid array). If the plan still holds neighbors with a ticket of radius 1 ({@code RuinPlan.needsNeighbours}),
      * , the chunks that loaded this ticket do not take the ticket themselves - otherwise the loading would spread from the edge to the entire radius.

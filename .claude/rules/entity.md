@@ -71,6 +71,9 @@ paths:
 - Straight approach only while the nose can finish turning: no bypass of a target-adjacent wall steeper than the
   missile's arrival line (`MissileSightlineTest`), a tall building close to the target (Shahed) or a roof over the target
   (guide).
+- An aim that hangs in open air though the order did not (a round's own miss or scatter shifted it off a wall) is not where an impact fuze fires: the
+  round flies on to what stands within 64 blocks behind it (`StrikeProjectile.beyond`, `AirAimGameTests`). An order at a place in the air
+  (`at x y z`) bursts there: the place of the order goes along with the round (`StrikeService.Ordered`).
 - Pitch is capped at ±89°: the residual drift follows the heading, so a vertical dive cannot catch a target behind it.
   `Dive.steerOverhead` turns heading even overhead for the Lancet dive and a near-vertical Shahed/missile dive
   (`Autopilot.steer`), else misses of metres to tens of blocks (`loiterLosingTargetAtRealHeightStillDives`,

@@ -43,7 +43,8 @@ as a charred frame, leaves, wool and thin boards are gone. The tests in `FireTes
   spare, one new volume a frame; a volume given up is deleted some frames later (`Flow.sweep`), because deleting one the card still works on stops the frame.
   Only tiles of eight cells that fire reaches (`Flames.reach`) are solved and looked through, so an empty corner of a box costs memory only; a tile fire has left is cleared.
   Steps are 1/30 s; between two the picture carries the solved gas on by its own speed (`since` in draw.fsh), or the flame stands still in every second frame of 60.
-  It draws before glass, water and smoke and writes depth, so the smoke behind stays behind; the smoke's shadow would darken it by that depth like a wall in the sun, so it tells what share of a pixel is its own light (`OwnLight`).
+  It draws before glass, water and smoke and writes depth, so the smoke behind stays behind; the smoke's shadow would darken it by that depth like a wall in the sun, so the flames are kept apart as well (`OwnLight`) and the engine lays them
+  among the smoke as a see-through layer (`Matter.Shine`): each ray tells how much smoke it met before the flame (`FLAMES` in march.csh). The coarse front volume cannot: smoke a metre before a flame and a metre behind are one to it, and fire shone through smoke in patches.
 - `Hearths` joins burning blocks into sources of smoke, light, embers (`Ember`, a particle of ours without a registry entry) and sound; in a town they grow until 48 are enough.
   On blocks a source shines from each side its flames are on, in the air there and with its whole strength (the game takes the strongest light, not the sum): a lamp in the middle of a wall
   lights neither the room nor the yard. In smoke it is one light, for smoke takes 64 in all. The game's light loses one a block,

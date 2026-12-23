@@ -103,9 +103,11 @@ the roof, then held in; from inside, the burning pieces fall and go out: ![game]
 - Each volume the march reads (`looks`, light, glow, flow, the two phases) has two halves in z, one a solution (`node.glsl` `halfAt`). When the time of the later one comes, it is the earlier of
   the next pair: the same data, so nothing leaps by construction. The solution that waits for its turn is still in the solver's own volumes, there is no third copy.
 - A ray sees one of the two all its way, the later with a share that goes from 0 to 1 over the step (`MIX`), and the past averages them; in it matter goes on from the earlier with its velocity,
-  or back from the later. The front volume has no past and takes the mean of both, the ground's shadow too.
-- The place in the noise is read from both and goes from the one's to the other's, one read more in a sample with detail. Mixed as two pictures the lumps blur, 20 times a second.
-  A phase that began again between the two is taken from the ray's own solution, where it has no share.
+  or back from the later. The front volume has no past: there each sample of a ray sees one of the two, each of its own, and an eighth is skipped only if both
+  hold nothing, so one ray gives the mean of both. The ground's shadow takes the mean too.
+- The place in the noise goes from the one solution's to the other's. Mixed as two pictures the lumps blur, 20 times a second. It is worked out once a frame at the nodes for the time shown (`place.csh`),
+  whichever of the two a ray sees; read by the march from the other solution too, after its own, it took a third of the march on an RTX 4060 (2.0 of 6.5 ms).
+  A phase that began again between the two is not seen on the way: it is the earlier one's until the later one's time.
 - One table of bricks serves both. A brick made meanwhile takes what its parent shows of each (`halves.csh`) and has its own light with the next solution.
 - So the solver runs ahead (`Pairs`): a step whose works the frames share is begun .05 s before the time shown reaches its beginning, and is done by then: three frames at 60. None begins over a
   solution that was not shown yet: where preparing takes several frames each would else take the place of the last, and the smoke would stand still. Too late, the rest of a step comes in one frame.
@@ -176,18 +178,18 @@ measures it on a GPU.
 
 ## Memory on the card
 `MatterGl` counts every texture and buffer it makes; the count is `held` in the log line `[matter] t=…`, and `run.sh bench` prints it
-without a view (`memory on the card`): measured there at 512, 640 and 1024 bricks.
+without a view (`memory on the card`): measured at 320, 448 and 640 bricks.
 
-| Effects quality | Bricks | Cells | By the brick, 0.64 MB | Fixed | Together |
+| Effects quality | Bricks | Cells | By the brick, 0.67 MB | Fixed | Together |
 |---|---|---|---|---|---|
-| LOW | 320 | 1.3 M | 204 MB | 56 MB | 260 MB |
-| MEDIUM | 448 | 1.8 M | 287 MB | 56 MB | 343 MB |
-| HIGH | 640 | 2.6 M | 409 MB | 56 MB | 465 MB |
+| LOW | 320 | 1.3 M | 213 MB | 59 MB | 272 MB |
+| MEDIUM | 448 | 1.8 M | 299 MB | 59 MB | 358 MB |
+| HIGH | 640 | 2.6 M | 427 MB | 59 MB | 486 MB |
 
 Moving solids add 23 KB a brick (7, 10, 15 MB) from the first body that meets matter until the engine closes. Fixed: waves, noise, page table, shadow map and the buffers of the sources. Each view adds its frames, 17 bytes a pixel and 48 a half-resolution pixel: 12 MB at
 854 x 480, 59 MB at 1920 x 1080, 117 MB at 2560 x 1600. A brick: 365 KB are 18³ cells (one of its neighbours all round) of 64 bytes
 (two copies of velocity and of the two matter volumes and the vortex force in half floats, pressure in a full one, block faces), 91 KB
-what light meets in each cell (`look.csh`), 189 KB the picture's nodes, both of two solutions, 8 KB what passes between levels.
+a solution what light meets in each cell (`look.csh`), 219 KB the picture's nodes, most of them of two solutions, 8 KB what passes between levels.
 
 Nothing is made before the first strike. All of it goes when the air has been clean for 3 minutes (a salvo's rounds share one
 engine), when the player goes to another world or leaves, and when the engine is switched off; the log says `[matter] <why>: N MB freed, 0 bytes held`.

@@ -444,13 +444,20 @@ final class LabScenes {
 
     /** The way of the picture through a pair in 60ths of a second, without a past: how much each part of it changes, and how sharp it is there. */
     private static void even(MatterLab lab, float[] c, float step, int rays, float at) {
-        int n = Math.round(step * 60); float[] last = null; StringBuilder s = new StringBuilder();
+        int n = Math.round(step * 60); float[] last = null, front = null; StringBuilder s = new StringBuilder();
         for (int k = 0; k <= n; k++) {
             float[] g = seen(lab, c, 0, -step + k / 60f, rays); double d = 0, sharp = 0, fine = 0; int w = lab.width;
             for (int i = 0; i < g.length; i++) { if (last != null) d += Math.abs(g[i] - last[i]); if (i % w < w - 4 && i / w < lab.height - 4) { fine += Math.abs(g[i] - g[i + 1]) + Math.abs(g[i] - g[i + w]); sharp += Math.abs(g[i] - g[i + 4]) + Math.abs(g[i] - g[i + 4 * w]); } }
             s.append(String.format(Locale.ROOT, "  %d/%d: change %.3f, steps over 1 and 4 px %.3f %.3f", k, n, d / g.length, fine / g.length, sharp / g.length)); last = g;
+            float[] f = front(lab); if (front != null) { double m = 0; float most = 0; for (int i = 0; i < f.length; i++) { float a = Math.abs(f[i] - front[i]); m += a; most = Math.max(most, a); } s.append(String.format(Locale.ROOT, ", front %.5f at most %.3f", m / f.length, most)); } front = f;
         }
         System.out.printf(Locale.ROOT, "%.2f even%s%n", at, s);
+    }
+
+    /** The volume of {@code front.glsl}: light and the share of the scene seen, 0..1. */
+    private static float[] front(MatterLab lab) {
+        float[] v = new float[lab.screen().frontW() * lab.screen().frontH() * 32 * 4]; org.lwjgl.opengl.GL11C.glBindTexture(org.lwjgl.opengl.GL12C.GL_TEXTURE_3D, lab.screen().front());
+        org.lwjgl.opengl.GL11C.glGetTexImage(org.lwjgl.opengl.GL12C.GL_TEXTURE_3D, 0, org.lwjgl.opengl.GL11C.GL_RGBA, org.lwjgl.opengl.GL11C.GL_FLOAT, v); return v;
     }
 
     private static void save(MatterLab lab, float[] g, File to) throws Exception {
@@ -494,7 +501,7 @@ final class LabScenes {
                 for (float d : new float[]{.9f * at, at, 1.1f * at}) {
                     lab.flat = d; lab.screen().forget(); for (int n = 0; n < 8; n++) lab.frame(c, n == 0 ? null : c, n, 0, false);
                     float[] x = pixels(lab.screen().picture, w, ht); double e = 0, big = 0; int fw = lab.screen().frontW(), fh = lab.screen().frontH(), all = 0;
-                    float[] vol = new float[fw * fh * 32 * 4]; org.lwjgl.opengl.GL11C.glBindTexture(org.lwjgl.opengl.GL12C.GL_TEXTURE_3D, lab.screen().front()); org.lwjgl.opengl.GL11C.glGetTexImage(org.lwjgl.opengl.GL12C.GL_TEXTURE_3D, 0, org.lwjgl.opengl.GL11C.GL_RGBA, org.lwjgl.opengl.GL11C.GL_FLOAT, vol);
+                    float[] vol = front(lab);
                     double z = Math.log(d + 1) / Math.log(2) * 31 / 12; int z0 = (int) z; double zf = z - z0;
                     for (int y = 0; y < fh; y++) for (int i = 0; i < fw; i++) { int px = (int) ((i + .5) * w / fw), py = (int) ((y + .5) * ht / fh); double q = vol[(z0 * fw * fh + y * fw + i) * 4 + 3] * (1 - zf) + vol[((z0 + 1) * fw * fh + y * fw + i) * 4 + 3] * zf, g = Math.abs(q - x[(py * w + px) * 4 + 3]); e += g; big = Math.max(big, g); all++; }
                     System.out.printf("  front at %.0f m: transmittance off by %.3f, at most %.2f%n", d, e / all, big);

@@ -20,6 +20,7 @@ layout(binding = 9) uniform sampler2D AMONG;                 // clouds not the e
 layout(binding = 10) uniform sampler2D FLAME;                // flames: light in display values times cover
 layout(binding = 11) uniform sampler2D FLAMEAT;              // their distance times cover, cover
 layout(rgba16f, binding = 3) uniform readonly image2D PARTED; // march.csh's OF
+layout(rgba16f, binding = 4) uniform readonly image2D RAYED;  // the same rays at their end
 uniform int SHINES; uniform ivec4 PARTS;                     // those three are given; half pixels that had rays
 #include rays
 uniform vec4 PLACES[8];                                      // where they stand, two each: axis xz from the eye, radii of the cap and below | the cap's bottom
@@ -67,7 +68,7 @@ vec4 beforeFlame(ivec2 q, vec2 uv, float g, float e, vec4 c) {
     vec2 at = (vec2(q) + .5) * .5 - .5, s = vec2(0); float sum = 0.; ivec2 m = ivec2(floor(at + .5));
     for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
         ivec2 p = m + ivec2(i, j); if (any(lessThan(p, PARTS.xy)) || any(greaterThanEqual(p, PARTS.zw)) || !rayed(p)) continue;
-        vec4 v = imageLoad(PARTED, p); vec2 o = vec2(p) - at; float off = (v.z - g) / (.04 * g + .2), w = v.w * exp(-.5 * dot(o, o)) / (1. + off * off); s += w * v.xy; sum += w;
+        vec4 v = imageLoad(PARTED, p), all_ = imageLoad(RAYED, p); vec2 o = vec2(p) - at; float off = (v.z - g) / (.04 * g + .2), w = v.w * (1. - all_.a) * exp(-.5 * dot(o, o)) / (1. + off * off); s += w * vec2(log(max(v.x, .02)) / min(log(max(all_.a, .02)), -1e-4), v.y / max(all_.r + all_.g + all_.b, 1e-5)); sum += w;
     }
     if (sum < 1e-4) return before(uv, g, e, c);
     s = clamp(s / sum, 0., 1.); return vec4(c.rgb * s.y, exp(s.x * log(max(c.a, 1e-5))));
