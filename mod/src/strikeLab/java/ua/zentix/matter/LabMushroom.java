@@ -31,28 +31,28 @@ final class LabMushroom {
     static void run(File out, Map<String, String> set) throws Exception {
         float kt = LabScenes.f(set, "kt", 15), size = LabScenes.f(set, "size", .125f), hob = LabScenes.f(set, "hob", 0), dt = LabScenes.f(set, "dt", .1f), end = LabScenes.f(set, "end", 120);
         pace = LabScenes.f(set, "pace", 1); boolean surface = hob == 0; double r = FireballModel.maxRadius(kt, surface), top = (hob + CloudModel.stabilizedTop(kt)) * size;
-        LabWorld w = new LabWorld(-64, -64, 128, 128, -16, 32); w.ground = Ground.TURF.dust; w.hills = (x, z) -> 0; MatterLab lab = new MatterLab(w, (int) LabScenes.f(set, "slots", 256), out); MatterEngine e = lab.engine;
+        float X = LabScenes.f(set, "x", 0), Z = LabScenes.f(set, "z", 0); int base = (int) LabScenes.f(set, "base", 0); LabWorld w = new LabWorld((int) X - 64, (int) Z - 64, 128, 128, base - 16, base + 32); w.ground = Ground.TURF.dust; w.hills = (x, z) -> base; MatterLab lab = new MatterLab(w, (int) LabScenes.f(set, "slots", 256), out); MatterEngine e = lab.engine; e.law.ground = base;
         e.law.windX = LabScenes.f(set, "wind", 0); e.law.stable = LabScenes.f(set, "stable", e.law.stable); e.law.angle = LabScenes.f(set, "angle", .011f); e.law.finest = (int) LabScenes.f(set, "finest", 4);
         List<Emitter> all = new ArrayList<>(Mushroom.of(kt, hob, surface, size, pace, e.law.windX, 0, Ground.TURF).emitters());
         // as the game has it: its wave and the smoke of its fires
         if (LabScenes.f(set, "game", 0) > 0) {
             Detonation d = new Detonation(1, new Vec3(0, hob * size, 0), 0, kt, surface, 0, 0, e.law.windX, 20_000, 0, size, true, 1, 6000, true);
-            e.wave(NuclearHaze.wave(d).wave(), 0, 0, 0, 5); all.addAll(NuclearHaze.fires(PallField.parcels(d), size).emitters());
+            e.wave(NuclearHaze.wave(d).wave(), X, Z, 0, 5); all.addAll(NuclearHaze.fires(PallField.parcels(d), size).emitters());
         }
         float far = (float) (top * LabScenes.f(set, "far", 1.6f)); System.out.printf(Locale.ROOT, "ball %.0f m, top wanted %.0f m, lift %.3g m4/s2%n", r * size, top, all.stream().mapToDouble(x -> x.total().heat()).sum());
-        e.vast = top > 2000; e.eye(0, 2, -far);
+        e.vast = LabScenes.f(set, "vast", top > 2000 ? 1 : 0) > 0; e.eye(X, base + 30, Z - far);
         String[] shots = set.getOrDefault("shots", "3,6,12,20,30,45,60,90,120,180,240,300").split(","); int shot = 0, n = 0; long t0 = System.nanoTime();
         double dust = LabScenes.f(set, "dust", 1.5f), reach = LabScenes.f(set, "reach", 6) * r * size;
         while (e.time() < end) {
             List<Release> now = new ArrayList<>(); float t = e.time();
             // the wave's dust round zero, what the air drawn in takes up
-            if (t < 2 - 1e-3) now.add(new Release(0, 0, 0, Shape.disc(0, 0, 0, reach, r * size * .35), new Amounts(0, Math.PI * reach * reach * dust * dt / 2, 0, 0, 0, 0, 0, 0, 0, 0, 0), .6f, 9, Dust.EARTH, false));
-            for (Emitter o : all) { Release l = Release.of(o, 0, 0, 0, t, t + dt); if (l != null) now.add(l); }
+            if (t < 2 - 1e-3) now.add(new Release(X, base, Z, Shape.disc(0, 0, 0, reach, r * size * .35), new Amounts(0, Math.PI * reach * reach * dust * dt / 2, 0, 0, 0, 0, 0, 0, 0, 0, 0), .6f, 9, Dust.EARTH, false));
+            for (Emitter o : all) { Release l = Release.of(o, X, base, Z, t, t + dt); if (l != null) now.add(l); }
             e.step(dt, now); n++;
-            if (n % 40 == 0) lab.log(String.format(Locale.ROOT, "tight %.2f %.0fs", e.tight(), (System.nanoTime() - t0) / 1e9));
+            if (n % 5 == 0) lab.log(String.format(Locale.ROOT, "tight %.2f %.0fs", e.tight(), (System.nanoTime() - t0) / 1e9));
             if (shot < shots.length && e.time() >= Float.parseFloat(shots[shot]) - 1e-3) {
                 shot++; profile(e, kt, hob, surface, size, top);
-                lab.frames = 4; float law = (float) CloudModel.top(e.time() * pace, hob, kt, surface) * size; if (set.containsKey("eye")) lab.shoot(0, 30, -far, 0, 130, 0, 50); else lab.shoot(0, 2, -1.7f * law, 0, .5f * law, 0, 50); lab.save("mushroom", 4);
+                lab.frames = 4; float law = (float) CloudModel.top(e.time() * pace, hob, kt, surface) * size; if (set.containsKey("eye")) lab.shoot(X, base + 30, Z - far, X, base + 130, Z, 50); else lab.shoot(0, 2, -1.7f * law, 0, .5f * law, 0, 50); lab.save("mushroom", 4);
             }
         }
     }

@@ -133,6 +133,21 @@ final class MatterGrid {
         return s.level == level + 1 && Math.abs(s.x - (x >> 1)) <= 1 && Math.abs(s.y - (ratioUp(level) == 2 ? y >> 1 : y)) <= 1 && Math.abs(s.z - (z >> 1)) <= 1;
     }
 
+    /**
+     * Levels differ by at most one across a face: the parent's neighbours on this brick's outer sides exist too. False: one has no place. Without it a cell of
+     * the coarser level beside is read between its own air and the mean of all this brick's cloud, and that shows as a haze half such a cell wide. An ordinary
+     * event's coarsest levels do without, to save the bricks; round a detonation's cloud their cells are wider than the cloud, and the haze was a plate in the sky.
+     */
+    private boolean beside(int level, int x, int y, int z, Brick parent) {
+        if (level >= 4 && deep == SHALLOW) return true;
+        for (int a = 0; a < 3; a++) for (int e = -1; e <= 1; e += 2) {
+            if (!(a == 1 && ratioUp(level) == 1) && ((a == 0 ? x : a == 1 ? y : z) & 1) != (e < 0 ? 0 : 1)) continue;
+            int nx = parent.x + (a == 0 ? e : 0), ny = parent.y + (a == 1 ? e : 0), nz = parent.z + (a == 2 ? e : 0);
+            if (make_(level + 1, nx, ny, nz) == null && !solid(level + 1, nx, ny, nz)) return false;
+        }
+        return true;
+    }
+
     private Brick make_(int level, int x, int y, int z) {
         Brick b = get(level, x, y, z);
         if (b != null) return b;
@@ -142,13 +157,7 @@ final class MatterGrid {
             parent = make_(level + 1, x >> 1, ratioUp(level) == 2 ? y >> 1 : y, z >> 1);
             if (parent == null) return null;
         }
-        // levels differ by at most one across a face: the parent's neighbours on this brick's outer sides exist too.
-        // The coarsest levels are far from matter and do without
-        if (parent != null && level < 4) for (int a = 0; a < 3; a++) for (int e = -1; e <= 1; e += 2) {
-            if (!(a == 1 && ratioUp(level) == 1) && ((a == 0 ? x : a == 1 ? y : z) & 1) != (e < 0 ? 0 : 1)) continue;
-            int nx = parent.x + (a == 0 ? e : 0), ny = parent.y + (a == 1 ? e : 0), nz = parent.z + (a == 2 ? e : 0);
-            if (make_(level + 1, nx, ny, nz) == null && !solid(level + 1, nx, ny, nz)) return null;
-        }
+        if (parent != null && !beside(level, x, y, z, parent)) return null;
         // the last slots are the coarse levels': matter that finds no brick at all would be lost
         if (freeCount <= (level < 4 ? slots / KEPT : 0)) { refused++; return null; }
         b = new Brick(free[--freeCount], level, x, y, z, ++births);
@@ -181,6 +190,7 @@ final class MatterGrid {
         // all or none, so what a parent may be refused for is asked before the first is made
         for (Brick b : roots) for (int l = was, x = b.x, y = b.y, z = b.z; l < to; l++) { x >>= 1; z >>= 1; if (ratioUp(l - 1) == 2) y >>= 1; if (solid(l, x, y, z)) return false; }
         deep = to; for (Brick b : roots) under(b, make_(was, b.x >> 1, ratioUp(was - 1) == 2 ? b.y >> 1 : b.y, b.z >> 1));
+        for (int l = 4; l < was; l++) for (Brick b : List.copyOf(levels.get(l))) if (b.parent != null) beside(l, b.x, b.y, b.z, b.parent);
         return true;
     }
 

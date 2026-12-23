@@ -208,22 +208,20 @@ public final class MatterGame {
     }
 
     /** A nuclear detonation: its cloud, the haze blanket of its wave and of its fires, by its own clock. */
-    static boolean T(String n) { return new java.io.File("/tmp/lab/no-" + n).exists(); }
     public static void nuclear(ClientNuclear.Active a) {
         Detonation d = a.d;
         ClientLevel level = Minecraft.getInstance().level;
         if (level == NUCLEAR.put(d.id(), level)) return;
         Vec3 at = new Vec3(d.burst().x, d.groundY(), d.burst().z); long late = a.aged();
-        if (!T("wave")) HAZE.add(new Haze(d.id(), by(d, add(NuclearHaze.wave(d), at, d.groundY(), late, d.seed())).left(age -> NuclearHaze.left(d, age))));
+        HAZE.add(new Haze(d.id(), by(d, add(NuclearHaze.wave(d), at, d.groundY(), late, d.seed())).left(age -> NuclearHaze.left(d, age))));
         // the cloud goes by the detonation's own clock and size: its law's second is `scale` of ours
         double wx = Math.cos(d.windDir()) * d.windSpeed(), wz = Math.sin(d.windDir()) * d.windSpeed();
         by(d, add(Mushroom.of(d.yieldKt(), d.hobMetres(), d.surface(), d.scale(), 1 / d.scale(), wx, wz, OurLand.surface(level, (int) Math.floor(at.x), (int) Math.floor(at.z))), at, d.groundY(), late, d.seed())).vast().glow(new Ball(a));
-        if (!T("fires")) if (d.fires()) HAZE.add(new Haze(d.id(), by(d, add(NuclearHaze.fires(PallField.parcels(d), d.scale()), at, d.groundY(), late, d.seed())).emitting(m -> ClientNuclear.strikeAt(d.id(), m))));
+        if (d.fires()) HAZE.add(new Haze(d.id(), by(d, add(NuclearHaze.fires(PallField.parcels(d), d.scale()), at, d.groundY(), late, d.seed())).emitting(m -> ClientNuclear.strikeAt(d.id(), m))));
     }
 
     /** What the fire zone's burning cells give during the coming {@code seconds} s ({@link NuclearHaze#columns}). */
     public static void columns(Detonation d, float[] map, int width, int side, double cell, double gate, double smoke, double seconds, long seed) {
-        if (T("columns")) return;
         MatterSource s = NuclearHaze.columns(map, width, side, cell, gate, smoke, seconds, seed);
         if (!s.emitters().isEmpty()) add(s, new Vec3(d.burst().x, d.groundY(), d.burst().z), d.groundY(), 0, seed).wide().vast();
     }
