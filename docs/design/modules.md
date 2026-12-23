@@ -50,7 +50,8 @@ A change of a type changes this section in the same PR. SI units everywhere, pla
 - `WorldClock`: the clock of what stays on the ground, saved with the world; an event's own clock is its part's.
 - `Shock`: the law of the wave in air (peak, impulse, phase, arrival, reflection), used by blast, destruction, hearing and the nuke.
 - `Scene`: the only `Matter` of the client (`host`: Incoming lends its engine; without it the scene runs a plain one), `add` a source, `dust` of a block, `lamps` (they light smoke, and blocks through the game's own light engine), `paint` for flames before glass and smoke, `flash`, `shake`, `sound` with its delay by distance, `add(Body)` for a moving solid.
-- Still to be moved from Incoming: sound laws with the scene's real mix; `Craft` (a place on a craft to the world and back; until then the writer must not be given places of a craft). Its delivery of whole chunks, pace of loading, recovery clock and light repair stay with it: only the nuke and the blackout use them.
+- `Craft`: craft of Create Aeronautics (Sable): a place on one to the world and back, craft near a place, whether a place is in the far corner where their blocks lie. The writer refuses such places.
+- Still to be moved from Incoming: sound laws with the scene's real mix. Its delivery of whole chunks, pace of loading, recovery clock and light repair stay with it: only the nuke and the blackout use them.
 
 ## Calls between parts
 1. blast -> destruction. Pure, no allocation on the hot path: `ask(BlockWindow, pos, Load)` breaks or not, share let through, starting speed; `contact(BlockWindow, face, axis, depth, kg)` the hole,

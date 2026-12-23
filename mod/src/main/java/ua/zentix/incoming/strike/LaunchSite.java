@@ -14,7 +14,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import org.jetbrains.annotations.Nullable;
-import ua.zentix.incoming.compat.SubLevels;
+import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.entity.flight.ProximityFuse;
 import ua.zentix.incoming.entity.Launcher;
 import ua.zentix.incoming.entity.LauncherEntity;
@@ -430,7 +430,7 @@ public final class LaunchSite {
             for (Vec3[] leg : path) all = all == null ? swept(leg) : all.minmax(swept(leg));
         }
         if (all == null) return true;
-        boolean crafts = SubLevels.mayHaveCraftNear(level, all.getCenter(), Math.max(all.getXsize(), Math.max(all.getYsize(), all.getZsize())) / 2);
+        boolean crafts = Craft.mayHaveCraftNear(level, all.getCenter(), Math.max(all.getXsize(), Math.max(all.getYsize(), all.getZsize())) / 2);
         boolean[] stopped = new boolean[cells.size() * 2];
         for (int k = 0; k < legs; k++) {
             int rays = 0;

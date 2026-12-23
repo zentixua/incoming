@@ -12,6 +12,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.EventHooks;
 import ua.zentix.base.api.Cause;
+import ua.zentix.base.api.Craft;
 
 /** What claim protection answers one event, and what it has refused it. */
 public final class Claims {
@@ -34,8 +35,9 @@ public final class Claims {
     /** Leaves what may be changed, in the same order. A place whose chunk is not ready is refused unasked: a handler that reads it would load it. */
     public void filter(List<BlockPos> at) {
         at.removeIf(p -> !level.isInWorldBounds(p) || refused.contains(ChunkPos.asLong(p)));
+        // the blocks of a craft lie in a far corner of the world and answer to its own physics
         var ready = new Long2BooleanOpenHashMap();
-        at.removeIf(p -> !ready.computeIfAbsent(ChunkPos.asLong(p), (long c) -> ready(p)));
+        at.removeIf(p -> !ready.computeIfAbsent(ChunkPos.asLong(p), (long c) -> ready(p) && !Craft.inPlotGrid(level, new ChunkPos(c))));
         if (at.isEmpty()) return;
         List<BlockPos> kept = new ArrayList<>(at.size());
         for (int from = 0; from < at.size(); from += BATCH) kept.addAll(ask(at.subList(from, Math.min(at.size(), from + BATCH))));

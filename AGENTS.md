@@ -100,7 +100,7 @@ tick budget.
 - Weapon-specific numbers belong in `WeaponSpec` (`WeaponType.spec()`). `WeaponType.id` is the enum ordinal sent to
   clients: append new weapons only; remote/binocular order is `WeaponType.menu()`.
 - `net/ClientHooks` is client-implemented: the server never loads client classes. All Sable interaction goes through
-  `compat/SubLevels`; mixins live in `mixin/<mod or area>/`.
+  the base library's `Craft`; mixins live in `mixin/<mod or area>/`.
 - All ground heights through `util/Terrain`, never `getBaseHeight`/`getSeaLevel` elsewhere.
 - Unsaved server state lives in non-persistent NeoForge world/player attachments, never statics (statics survive
   single-player world changes).

@@ -21,6 +21,7 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.items.IItemHandlerModifiable;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.compat.SubLevels;
 import ua.zentix.incoming.entity.LaunchQueue;
 import ua.zentix.incoming.entity.Launcher;
@@ -234,8 +235,8 @@ public class FixedLauncherBlockEntity extends BlockEntity implements Launcher {
      * craft's current pose.
      */
     @Nullable
-    private SubLevels.Frame craft() {
-        return level == null ? null : SubLevels.carrying(level, worldPosition);
+    private Craft.Frame craft() {
+        return level == null ? null : Craft.carrying(level, worldPosition);
     }
 
     /**
@@ -243,7 +244,7 @@ public class FixedLauncherBlockEntity extends BlockEntity implements Launcher {
      * grid whose craft is not loaded has no world place, and its plot coordinates are a distant corner of the world.
      */
     public boolean located() {
-        return level == null || SubLevels.located(level, worldPosition);
+        return level == null || Craft.located(level, worldPosition);
     }
 
     /** A craft carries this launcher now: its rails move with the craft ({@code StrikeProjectile.rideRail}). */
@@ -255,21 +256,21 @@ public class FixedLauncherBlockEntity extends BlockEntity implements Launcher {
     /** The carrying craft's velocity at world point {@code at} (its body's motion and spin), blocks/tick. */
     @Override
     public Vec3 velocity(Vec3 at) {
-        SubLevels.Frame craft = craft();
+        Craft.Frame craft = craft();
         return craft == null ? Vec3.ZERO : craft.velocity(at);
     }
 
     @Override
     public Vec3 position() {
         Vec3 own = Vec3.atBottomCenterOf(worldPosition);
-        SubLevels.Frame craft = craft();
+        Craft.Frame craft = craft();
         return craft == null ? own : craft.toWorld(own);
     }
 
     /** Rack heading in the world: its heading on the turntable ({@link #rackYaw}) turned by the craft carrying it. */
     @Override
     public float yaw() {
-        SubLevels.Frame craft = craft();
+        Craft.Frame craft = craft();
         return craft == null ? yaw : heading(craft.toWorldDirection(Local.horizontal(yaw)), yaw);
     }
 
@@ -284,19 +285,19 @@ public class FixedLauncherBlockEntity extends BlockEntity implements Launcher {
      */
     @Override
     public Rails rails() {
-        SubLevels.Frame craft = craft();
+        Craft.Frame craft = craft();
         return craft == null ? mount().rails(position(), yaw, weapon()) : inWorld(craft, yaw);
     }
 
     @Override
     public Rails rails(float yaw) {
-        SubLevels.Frame craft = craft();
+        Craft.Frame craft = craft();
         if (craft == null) return mount().rails(position(), yaw, weapon());
         return inWorld(craft, ownYaw(craft, yaw));
     }
 
     /** The rack's rails at turntable heading {@code own} in its frame, placed in the world by {@code craft}'s pose. */
-    private Rails inWorld(SubLevels.Frame craft, float own) {
+    private Rails inWorld(Craft.Frame craft, float own) {
         Rails rack = mount().rails(Vec3.atBottomCenterOf(worldPosition), own, weapon());
         java.util.List<Vec3> points = new java.util.ArrayList<>(rack.slots());
         for (Vec3 p : rack.points()) points.add(craft.toWorld(p));
@@ -305,7 +306,7 @@ public class FixedLauncherBlockEntity extends BlockEntity implements Launcher {
     }
 
     /** Rack heading on the turntable that points along world heading {@code yaw} on {@code craft}. */
-    private static float ownYaw(SubLevels.Frame craft, float yaw) {
+    private static float ownYaw(Craft.Frame craft, float yaw) {
         return heading(craft.toPlotDirection(Local.horizontal(yaw)), yaw);
     }
 
@@ -316,7 +317,7 @@ public class FixedLauncherBlockEntity extends BlockEntity implements Launcher {
 
     /** Rack heading without raising again: on block placement, away from placer (world heading). */
     public void setYaw(float yaw) {
-        SubLevels.Frame craft = craft();
+        Craft.Frame craft = craft();
         this.yaw = craft == null ? yaw : ownYaw(craft, yaw);
         setChanged();
     }
@@ -340,7 +341,7 @@ public class FixedLauncherBlockEntity extends BlockEntity implements Launcher {
     @Override
     public void turnTo(float yaw, long now) {
         if (turnedYaw(yaw, now) == yaw()) return;
-        SubLevels.Frame craft = craft();
+        Craft.Frame craft = craft();
         this.yaw = craft == null ? yaw : ownYaw(craft, yaw);
         deployedAt = now;
         sync();

@@ -57,9 +57,9 @@ import net.neoforged.neoforge.event.level.ChunkDataEvent;
 import net.neoforged.neoforge.event.level.ChunkWatchEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
-import ua.zentix.incoming.compat.SubLevels;
 import ua.zentix.incoming.grid.BlackoutWorld;
 import ua.zentix.incoming.grid.Blackouts;
 import ua.zentix.incoming.grid.ChunkLights;
@@ -350,7 +350,7 @@ public final class GridGameTests {
                                     Math.min(a.getZ(), b.getZ()), Math.max(a.getX(), b.getX()), Math.max(a.getY(), b.getY()), Math.max(a.getZ(), b.getZ())));
                 })
                 .thenWaitUntil(() -> {
-                    List<SubLevelAccess> near = SubLevels.near(level, craft, 8);
+                    List<SubLevelAccess> near = Craft.near(level, craft, 8);
                     h.assertFalse(near.isEmpty(), "craft is not assembled");
                     sub[0] = near.getFirst();
                 })
@@ -402,13 +402,13 @@ public final class GridGameTests {
                             String.format(Locale.ROOT, "sable assemble area %d %d %d %d %d %d", a.getX(), a.getY(), a.getZ(), b.getX(), b.getY(), b.getZ()));
                 })
                 .thenWaitUntil(() -> {
-                    List<SubLevelAccess> near = SubLevels.near(level, craft, 8);
+                    List<SubLevelAccess> near = Craft.near(level, craft, 8);
                     h.assertFalse(near.isEmpty(), "craft is not assembled");
                     sub[0] = near.getFirst();
                 })
                 .thenExecute(() -> {
                     // a twin written into the plot section: no onPlace, no neighbor update, only the plot scan can find it
-                    BlockPos c = BlockPos.containing(SubLevels.toPlot(sub[0], SubLevels.center(sub[0]))).above(2);
+                    BlockPos c = BlockPos.containing(Craft.toPlot(sub[0], Craft.center(sub[0]))).above(2);
                     LevelChunk chunk = level.getChunkAt(c);
                     chunk.getSection(chunk.getSectionIndex(c.getY())).setBlockState(c.getX() & 15, c.getY() & 15, c.getZ() & 15,
                             GridLights.unlit(Blocks.SEA_LANTERN.defaultBlockState()), false);
@@ -423,7 +423,7 @@ public final class GridGameTests {
 
     /** Lamps around the craft plot center: {lit, extinguished}. */
     private static int[] plotLamps(ServerLevel level, SubLevelAccess sub) {
-        BlockPos c = BlockPos.containing(SubLevels.toPlot(sub, SubLevels.center(sub)));
+        BlockPos c = BlockPos.containing(Craft.toPlot(sub, Craft.center(sub)));
         int lit = 0, dark = 0;
         for (BlockPos p : BlockPos.betweenClosed(c.offset(-6, -6, -6), c.offset(6, 6, 6))) {
             BlockState st = level.getBlockState(p);

@@ -6,7 +6,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
-import ua.zentix.incoming.compat.SubLevels;
+import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.launcher.FixedLauncherBlockEntity;
 import ua.zentix.incoming.util.Nbt;
 import ua.zentix.incoming.util.Terrain;
@@ -41,12 +41,12 @@ public sealed interface LaunchOrigin {
          */
         @Override
         public Vec3 at(Level level) {
-            return SubLevels.toWorld(level, Vec3.atBottomCenterOf(pos));
+            return Craft.toWorld(level, Vec3.atBottomCenterOf(pos));
         }
 
         /** The launcher's block is in Sable's plot grid: it stands on a craft, whose chunks are Sable's, never ticketed. */
         public boolean onCraft(Level level) {
-            return SubLevels.inPlotGrid(level, new net.minecraft.world.level.ChunkPos(pos));
+            return Craft.inPlotGrid(level, new net.minecraft.world.level.ChunkPos(pos));
         }
 
         /** Launcher at site; null if its chunk is unready (do not load for launch) or block is gone. */
@@ -58,7 +58,7 @@ public sealed interface LaunchOrigin {
 
         /** The launcher's place in the world is known now: on the ground, or on a loaded craft ({@link FixedLauncherBlockEntity#located}). */
         public boolean located(Level level) {
-            return SubLevels.located(level, pos);
+            return Craft.located(level, pos);
         }
     }
 

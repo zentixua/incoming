@@ -41,7 +41,7 @@ Never reading unloaded chunks from tick: AGENTS.md. This rule holds the pitfalls
   holder).
 - `ArrivalTickets` load below any area centre, run only while the dimension has area requests, and drop once players'
   own tickets hold the place or after `LIFESPAN`. Respawn: ticket at the respawn destination (not the death dimension)
-  on death, leased by the dead player's tick; none for a bed on a Sable craft (`SubLevels.inPlotGrid`). A teleport of
+  on death, leased by the dead player's tick; none for a bed on a Sable craft (`Craft.inPlotGrid`). A teleport of
   ≥ `JUMP` chunks gets an arrival ticket, else vanilla's revived unload tasks spin `processUnloads` to its deadline.
 - Never change the block-entity ticking rule (Artem: the mod does not change the game or other mods globally). The
   one-pass ticker removal (`mixin/level/BlockEntityTickerRemovalMixin`, `work.md`) keeps the same ticks. Lithium

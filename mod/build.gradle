@@ -384,7 +384,7 @@ dependencies {
     // unit tests use it too (the adapter against a stand-in shielding)
     compileOnly "mekanism:Mekanism:${minecraft_version}-${mekanism_version}:api"
     testImplementation "mekanism:Mekanism:${minecraft_version}-${mekanism_version}:api"
-    // sable-companion is always in the mod jar (jarJar): unit tests load classes reaching SubLevels with it, as in game;
+    // sable-companion is always in the mod jar (jarJar): unit tests load classes reaching Craft with it, as in game;
     // without Sable its built-in stub answers "no craft"
     testImplementation "dev.ryanhcode.sable-companion:sable-companion-common-${minecraft_version}:${sable_companion_version}"
     // Jade: only for compilation — the overlay plugin (compat/jade, found by Jade's @WailaPlugin scan); unit tests
@@ -411,12 +411,6 @@ dependencies {
     // FTB Library only for the unit tests' stand-in teams: FTB Teams' Team interface names its colour type
     testRuntimeOnly("dev.ftb.mods:ftb-library-neoforge:${ftblibrary_version}") { transitive = false }
     testImplementation "maven.modrinth:open-parties-and-claims:${opac_version}"
-    // a range, not an exact version: Sable carries the same companion with its own range, and FML picks one version
-    // suitable for all — exactly [1.6.0] would not let in a game with Sable that brings 1.6.1
-    jarJar("dev.ryanhcode.sable-companion:sable-companion-common-${minecraft_version}") {
-        version { strictly "[${sable_companion_version},2.0)"; prefer sable_companion_version }
-    }
-
     jarJar project(':matter')
     jarJar project(':effects')
 

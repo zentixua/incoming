@@ -14,6 +14,7 @@ import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.api.ClaimQuery;
 import ua.zentix.incoming.warhead.Warheads;
 import ua.zentix.incoming.Incoming;
@@ -24,7 +25,6 @@ import ua.zentix.incoming.api.GridRestoreEvent;
 import ua.zentix.incoming.strike.Orders;
 import ua.zentix.incoming.strike.StrikeRules;
 import dev.ryanhcode.sable.companion.SubLevelAccess;
-import ua.zentix.incoming.compat.SubLevels;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.BlastModel;
@@ -402,7 +402,7 @@ public final class Blackouts {
                 Substations.sync(level, grid, now(level));
             }
             // Twins in Sable craft plots — also after restart, when no outages remain.
-            List<SubLevelAccess> ships = plots ? SubLevels.all(level) : List.of();
+            List<SubLevelAccess> ships = plots ? Craft.all(level) : List.of();
             if (!ships.isEmpty()) BlackoutWorld.get(level).relightPlots(level, ships);
             // Worlds without outages or blackout work take no time.
             if (!grid.outages().isEmpty() || level.hasData(ModAttachments.BLACKOUT_WORLD) && BlackoutWorld.get(level).busy()) {

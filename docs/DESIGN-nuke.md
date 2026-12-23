@@ -429,7 +429,7 @@ at center (`nuclear.core_power` 60) pushes Sable craft/nearby entities; everythi
 ### 3.6 Create Aeronautics / Sable craft
 Each sub-level within 3 psi on front arrival: vanilla `explode` at nearest-to-epicenter point, power from `P` (6 at
 3 psi … 60 at 50+ psi), Sable breaks/pushes craft (`ExplosionMixin`). Farther, 0.5–3 psi, only companion API push if
-available, otherwise nothing. Sole nuclear/Sable connection, all in `compat/SubLevels`.
+available, otherwise nothing. Sole nuclear/Sable connection, all in `Craft`.
 
 ### 3.7 Flash traces on faces (`nuclear/flash`)
 Like Hiroshima photos: wood charred toward sphere, stone soot-darkened, light human shadow on wall behind.

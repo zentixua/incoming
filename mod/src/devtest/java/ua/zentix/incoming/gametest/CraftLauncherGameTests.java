@@ -23,8 +23,8 @@ import dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
+import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.compat.SubLevels;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.entity.LauncherMount;
 import ua.zentix.incoming.entity.flight.ProximityFuse;
@@ -95,10 +95,10 @@ public final class CraftLauncherGameTests {
                 .thenExecute(hold::start)
                 .thenWaitUntil(hold.reached(h))
                 .thenExecute(() -> {
-                    h.assertTrue(SubLevels.inPlotGrid(level, new ChunkPos(be[0].getBlockPos())), "launcher block is not in the plot grid");
+                    h.assertTrue(Craft.inPlotGrid(level, new ChunkPos(be[0].getBlockPos())), "launcher block is not in the plot grid");
                     h.assertTrue(be[0].carried(), "launcher on the craft is not carried");
                     // the deck is centred on the launcher: the craft's world bounds centre stands over or under it
-                    Vec3 centre = SubLevels.center(craft[0]);
+                    Vec3 centre = Craft.center(craft[0]);
                     h.assertTrue(horizontal(be[0].position(), centre) < 0.05 && Math.abs(be[0].position().y - centre.y) < 1.5,
                             "launcher at " + be[0].position() + ", its craft's centre " + centre);
                     site[0] = be[0].position();
@@ -110,9 +110,9 @@ public final class CraftLauncherGameTests {
                 .thenIdle(5)
                 .thenExecute(() -> {
                     Vec3 at = be[0].position();
-                    h.assertFalse(SubLevels.inPlotGrid(level, new ChunkPos(BlockPos.containing(at))), "launcher position is in the plot: " + at);
-                    h.assertTrue(horizontal(at, site[0]) < 2 && horizontal(at, SubLevels.center(craft[0])) < 0.05,
-                            "turned craft carries the launcher to " + at + ", its centre " + SubLevels.center(craft[0]));
+                    h.assertFalse(Craft.inPlotGrid(level, new ChunkPos(BlockPos.containing(at))), "launcher position is in the plot: " + at);
+                    h.assertTrue(horizontal(at, site[0]) < 2 && horizontal(at, Craft.center(craft[0])) < 0.05,
+                            "turned craft carries the launcher to " + at + ", its centre " + Craft.center(craft[0]));
                     h.assertTrue(Math.abs(be[0].rackYaw() - before[0]) < 1e-3 && Math.abs(Mth.wrapDegrees(be[0].yaw() - be[0].rackYaw())) > 80,
                             "world heading " + be[0].yaw() + " is not the turntable's " + be[0].rackYaw() + " turned with the craft");
                     h.assertTrue(LauncherOrders.problem(level, be[0]) == null, "a craft launcher refuses: " + FixedLauncherGameTests.key(LauncherOrders.problem(level, be[0])));
@@ -140,7 +140,7 @@ public final class CraftLauncherGameTests {
                     StrikeProjectile p = lancet[0];
                     h.assertFalse(p.isRemoved(), "Lancet gone right after launch (crashed into its craft?)");
                     Vec3 now = p.position();
-                    h.assertFalse(SubLevels.inPlotGrid(level, new ChunkPos(BlockPos.containing(now))), "Lancet flies in the plot: " + now);
+                    h.assertFalse(Craft.inPlotGrid(level, new ChunkPos(BlockPos.containing(now))), "Lancet flies in the plot: " + now);
                     h.assertTrue(now.distanceTo(release[0]) > 3, "Lancet did not leave the rail: " + release[0] + " → " + now);
                     float flown = FlightController.anglesTo(release[0], now)[0];
                     float rail = be[0].rails().yaw();
@@ -234,7 +234,7 @@ public final class CraftLauncherGameTests {
                 })
                 .thenWaitUntil(hold.reached(h))
                 .thenExecute(() -> {
-                    SubLevels.Frame frame = SubLevels.carrying(level, be[0].getBlockPos());
+                    Craft.Frame frame = Craft.carrying(level, be[0].getBlockPos());
                     h.assertTrue(frame != null, "no craft frame");
                     Rails own = LauncherMount.PAD.rails(Vec3.atBottomCenterOf(be[0].getBlockPos()), be[0].rackYaw(), be[0].weapon());
                     Rails placed = be[0].rails();
@@ -393,7 +393,7 @@ public final class CraftLauncherGameTests {
         StrikeGameTests.afterTest(h, () -> {
             for (StrikeProjectile p : StrikeWorld.projectiles(level)) if (p.ownerId() == null && p.position().distanceTo(site) < 512) p.discard();
             VirtualFlights.get(level).clear(level, p -> p.ownerId() == null && p.position().distanceTo(site) < 2048);
-            for (SubLevelAccess s : SubLevels.near(level, site, 16)) Physics.remove(level, s);
+            for (SubLevelAccess s : Craft.near(level, site, 16)) Physics.remove(level, s);
         });
         return be;
     }
@@ -415,11 +415,11 @@ public final class CraftLauncherGameTests {
     private static FixedLauncherBlockEntity carried(GameTestHelper h, SubLevelAccess[] craft) {
         ServerLevel level = h.getLevel();
         Vec3 at = Vec3.atCenterOf(h.absolutePos(LAUNCHER));
-        List<SubLevelAccess> near = SubLevels.near(level, at, 8);
+        List<SubLevelAccess> near = Craft.near(level, at, 8);
         h.assertFalse(near.isEmpty(), "craft not assembled");
         h.assertTrue(level.getBlockState(h.absolutePos(LAUNCHER)).isAir(), "launcher still in the world");
         craft[0] = near.getFirst();
-        for (BlockPos p : SubLevels.plotCells(craft[0])) {
+        for (BlockPos p : Craft.plotCells(craft[0])) {
             if (level.getBlockEntity(p) instanceof FixedLauncherBlockEntity be) return be;
         }
         throw new net.minecraft.gametest.framework.GameTestAssertException("no launcher in the craft's plot");

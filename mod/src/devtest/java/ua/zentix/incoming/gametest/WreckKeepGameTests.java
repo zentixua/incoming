@@ -14,8 +14,8 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.joml.Quaterniond;
 import org.joml.Vector3dc;
+import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.compat.SubLevels;
 import ua.zentix.incoming.entity.DebrisEntity;
 import ua.zentix.incoming.entity.WreckPart;
 import ua.zentix.incoming.strike.StrikeRules;
@@ -210,7 +210,7 @@ public final class WreckKeepGameTests {
         int[] nearTicks = new int[1];
         h.onEachTick(() -> {
             if (craft[0] == null || hold[0] == null) return;
-            boolean near = SubLevels.mayHaveCraftNear(level, wreck.position(), DebrisEntity.REST_CRAFT_REACH);
+            boolean near = Craft.mayHaveCraftNear(level, wreck.position(), DebrisEntity.REST_CRAFT_REACH);
             if (crossing[0]) {
                 // near both before and after the wreck's tick of this server tick: the pose it saw was near
                 if (near && nearBefore[0]) {
@@ -229,7 +229,7 @@ public final class WreckKeepGameTests {
                         Math.min(a.getX(), b.getX()), a.getY(), Math.min(a.getZ(), b.getZ()), Math.max(a.getX(), b.getX()), b.getY(),
                         Math.max(a.getZ(), b.getZ()))))
                 .thenWaitUntil(() -> {
-                    List<SubLevelAccess> near = SubLevels.near(level, Vec3.atCenterOf(h.absolutePos(rest.offset(0, 2, 13))), 8);
+                    List<SubLevelAccess> near = Craft.near(level, Vec3.atCenterOf(h.absolutePos(rest.offset(0, 2, 13))), 8);
                     h.assertFalse(near.isEmpty(), "craft not assembled");
                     craft[0] = near.getFirst();
                     Vector3dc p = craft[0].logicalPose().position();
