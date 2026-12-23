@@ -27,7 +27,7 @@ public interface LabScene {
         return 8;
     }
 
-    Map<String, LabScene> ALL = Map.ofEntries(Map.entry("flats", KnockedOut.CORNER), Map.entry("cut", KnockedOut.CUT), Map.entry("cottage", KnockedOut.COTTAGE), Map.entry("blast", BlastScene.FIELD), Map.entry("blast-house", BlastScene.HOUSE), Map.entry("blast-inside", BlastScene.INSIDE),
+    Map<String, LabScene> ALL = Map.ofEntries(Map.entry("deep", new DeepCharge(2400, 10)), Map.entry("flats", KnockedOut.CORNER), Map.entry("cut", KnockedOut.CUT), Map.entry("cottage", KnockedOut.COTTAGE), Map.entry("blast", BlastScene.FIELD), Map.entry("blast-house", BlastScene.HOUSE), Map.entry("blast-inside", BlastScene.INSIDE),
             Map.entry("blast-pond", BlastScene.POND), Map.entry("blast-pool", BlastScene.POOL), Map.entry("example", new LabScene() {
         @Override
         public void build(ServerLevel level, BlockPos at) {
@@ -44,6 +44,6 @@ public interface LabScene {
         @Override public void start(ServerLevel level, BlockPos at) {}
         @Override public Vec3 eye() { return new Vec3(14, 9, -12); }
         @Override public Vec3 target() { return new Vec3(14, 0, 3); }
-    }), Map.entry("fire", new FireScene()), Map.entry("fire-pool", new PoolScene()),
+    }), Map.entry("fire", new FireScene()), Map.entry("fire-pool", new PoolScene()), Map.entry("together", new TogetherScene()),
         Map.entry("house", Together.HOUSE), Map.entry("fires", Together.FIRES), Map.entry("raid", Together.RAID));
 }

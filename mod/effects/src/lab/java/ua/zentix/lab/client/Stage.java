@@ -52,6 +52,8 @@ public final class Stage {
     /** From the start on the game goes by the pictures, not by the clock: a frame is a tick. So a scene on the CPU, a second a frame, is the same scene. */
     private final Semaphore go = new Semaphore(0), done = new Semaphore(0);
     private volatile boolean paced;
+    /** Only heard, by the clock of life: nothing is drawn. */
+    private static final boolean HEARD = Boolean.getBoolean("zentix.lab.sound");
     private long clock;
     private int frame, told;
     private boolean opened;
@@ -109,8 +111,14 @@ public final class Stage {
             });
         }
         look(mc);
+        if (HEARD && began >= 0 && ticks - began > 20 * Double.parseDouble(shots[shots.length - 1])) end();
         if (began >= 0 || ticks <= 60 || !mc.levelRenderer.hasRenderedAllSections()) return;
         began = ticks;
+        if (HEARD) {
+            mc.noRender = true;
+            mc.getSingleplayerServer().execute(() -> scene.start(world, O));
+            return;
+        }
         clock = Util.getNanos();
         Util.timeSource = () -> clock;
         paced = true;
@@ -140,7 +148,10 @@ public final class Stage {
             }
             System.out.println("LAB shot " + out.getAbsolutePath());
         }
-        if (taken < shots.length) return;
+        if (taken == shots.length) end();
+    }
+
+    private static void end() {
         System.out.println("LAB done");
         System.out.flush();
         Runtime.getRuntime().halt(0);

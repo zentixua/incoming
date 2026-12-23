@@ -12,6 +12,10 @@ public final class Removals {
     /** Thrown out of the crater, not through the hole. */
     public boolean[] crater = new boolean[64];
 
+    /** Ground that stays in its place but is torn off the ground beside it ({@link Cells#loosened}): x, y, z of each. */
+    public int[] loosened = new int[0];
+    public int torn;
+
     /** What a charge on a face did: share of its blast that goes on through the hole (0: no hole). */
     public double through;
     /** Crater in the struck material: radius and depth, m, of material (0: none); its bowl, m³. */
@@ -20,9 +24,16 @@ public final class Removals {
     public Stuff struck;
 
     public void clear() {
-        size = 0;
+        size = torn = 0;
         through = radius = depth = volume = 0;
         struck = null;
+    }
+
+    public void loosen(int px, int py, int pz) {
+        if (torn * 3 == loosened.length) loosened = Arrays.copyOf(loosened, Math.max(192, torn * 6));
+        loosened[torn * 3] = px;
+        loosened[torn * 3 + 1] = py;
+        loosened[torn++ * 3 + 2] = pz;
     }
 
     public void add(int px, int py, int pz, double sx, double sy, double sz, boolean dust, boolean dug) {

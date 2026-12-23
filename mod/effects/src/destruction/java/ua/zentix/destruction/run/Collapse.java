@@ -4,9 +4,12 @@ import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.SplittableRandom;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -60,11 +63,15 @@ public final class Collapse {
     public long nsFrame, nsPhysics, nsPieces;
 
     private static final int EMPTY = -1;
-    private final Cells before;
+    private Cells before;
     /** Cells that changed: EMPTY or number of the block that lies there now. */
     private final Long2IntOpenHashMap now = new Long2IntOpenHashMap();
     /** Knocked out since the last close: the frame still has to see them standing. */
     private final Long2ObjectOpenHashMap<Stuff> pending = new Long2ObjectOpenHashMap<>();
+    /** Ground torn off the ground beside it. */
+    private final LongOpenHashSet torn = new LongOpenHashSet();
+    private boolean tore;
+    private final Map<Stuff, Stuff> kept = new HashMap<>();
     private final IntArrayList px = new IntArrayList(), py = new IntArrayList(), pz = new IntArrayList();
     private final IntArrayList rubble = new IntArrayList();
     /** At rest since the last {@link #taken}: they stay so till then, or the lists would tell a rest and a new fall in one breath. */
@@ -78,6 +85,10 @@ public final class Collapse {
     /** Pieces of the step not looked at yet: they are out of the list and still in the physics. */
     private int waiting;
     private int open, steps, ids;
+    /** The front has passed, the look at what it did is still to come. */
+    private boolean due;
+    /** The next steps leave the look for later: it takes long, and what is knocked out is to be told first. */
+    public boolean wait;
     private float opened;
 
     /**
@@ -95,6 +106,14 @@ public final class Collapse {
         now.defaultReturnValue(-2);
         solids = Physics.make((x, y, z) -> at(x + x0, y + y0, z + z0).solid(), G, most);
     }
+
+    /** Of a cell, and the block that lies there by this fall's own count, below 0 for none. */
+    public interface Own {
+        boolean is(int x, int y, int z, int block);
+    }
+
+    /** The cell itself and those beside it. */
+    private static final int[] SX = {0, 1, -1, 0, 0, 0, 0}, SY = {0, 0, 0, 1, -1, 0, 0}, SZ = {0, 0, 0, 0, 0, 1, -1};
 
     // ---- blocks as they are now ----
 
@@ -120,6 +139,7 @@ public final class Collapse {
     private int leave(int x, int y, int z, Stuff s) {
         long k = key(x, y, z);
         int old = now.put(k, EMPTY);
+        torn.remove(k);
         solids.changed(x - x0, y - y0, z - z0);
         if (old >= 0) {
             rubble.rem(old);
@@ -180,12 +200,49 @@ public final class Collapse {
 
     /** The front has passed. */
     public void close() {
-        if (open > 0 && --open == 0) look();
+        if (open > 0 && --open == 0) due = true;
+    }
+
+    /** The look is still to come. */
+    public boolean due() {
+        return due;
+    }
+
+    /**
+     * The world went on while this fall ran: {@code after} is how it stands now, where it differs from what this fall made of it, others have built or
+     * dug. {@code own}: of a cell this fall has changed, whether what the world shows there is its own work.
+     */
+    public void refresh(Cells after, Own own) {
+        boolean other = false;
+        for (var it = now.long2IntEntrySet().fastIterator(); it.hasNext(); ) {
+            var e = it.next();
+            long k = e.getLongKey();
+            int x = (int) (k >> 38), y = (int) (k << 52 >> 52), z = (int) (k << 26 >> 38), b = e.getIntValue();
+            if (pending.containsKey(k) || own.is(x, y, z, b) || b == EMPTY && after.at(x, y, z).form() == Stuff.Form.VOID) continue;
+            if (b >= 0) rubble.rem(b);
+            it.remove();
+            other = true;
+        }
+        if (frame != null && !other) {
+            look:
+            for (int i = 0; i < frame.n; i++) for (int s = 0; s < 7; s++) {
+                int x = frame.x[i] + SX[s], y = frame.y[i] + SY[s], z = frame.z[i] + SZ[s];
+                if (now.get(key(x, y, z)) != -2) continue;
+                Stuff was = before.at(x, y, z), is = after.at(x, y, z);
+                if (!was.solid() && !is.solid() || was.equals(is)) continue;
+                other = true;
+                break look;
+            }
+        }
+        before = after;
+        solids.changed();
+        // what the frame knows is no longer what stands
+        if (other && frame != null) tore = due = true;
     }
 
     /** Still something to do. */
     public boolean active() {
-        return open > 0 || !pieces.isEmpty() || frame != null && !frame.quiet();
+        return open > 0 || due || !pieces.isEmpty() || frame != null && !frame.quiet();
     }
 
     /** Knocks a block out with a speed, m/s; {@code crushed}: only bits of it are left. False if nothing solid is there. */
@@ -206,6 +263,11 @@ public final class Collapse {
             piece(0, new int[]{b}, new int[1], new int[1], new int[1], new int[]{0}, 1, c, 0, 0, 0, new Quaternionf(), new Vector3f(vx, vy, vz), spin);
         }
         return true;
+    }
+
+    /** The ground here stays, but holds on to nothing beside it any more. */
+    public void loosen(int x, int y, int z) {
+        if (now.get(key(x, y, z)) != EMPTY && torn.add(key(x, y, z))) tore = true;
     }
 
     /** Share of blocks knocked out that fly whole: fewer when there are many pieces already. */
@@ -233,7 +295,7 @@ public final class Collapse {
 
     /** Looks at the building as it stood before the blocks went, then takes them out. */
     private void look() {
-        if (px.isEmpty()) return;
+        if (px.isEmpty() && !(tore && frame != null)) return;
         if (!falls) {
             px.clear();
             py.clear();
@@ -241,7 +303,8 @@ public final class Collapse {
             pending.clear();
             return;
         }
-        boolean known = frame != null;
+        boolean known = frame != null && !tore;
+        tore = false;
         for (int i = 0; known && i < px.size(); i++) {
             int x = px.getInt(i), y = py.getInt(i), z = pz.getInt(i);
             known = frame.at(x, y, z) >= 0 || !pending.containsKey(key(x, y, z)) && !at(x, y, z).solid();
@@ -256,9 +319,18 @@ public final class Collapse {
                 sy[c] = old.y[i];
                 sz[c++] = old.z[i];
             }
-            frame = Frame.around((x, y, z) -> {
-                Stuff s = pending.get(key(x, y, z));
-                return s != null ? s : at(x, y, z);
+            frame = Frame.around(new Cells() {
+                @Override
+                public Stuff at(int x, int y, int z) {
+                    Stuff s = pending.get(key(x, y, z));
+                    if (s == null) s = Collapse.this.at(x, y, z);
+                    return loosened(x, y, z) ? kept.computeIfAbsent(s, Stuff::kept) : s;
+                }
+
+                @Override
+                public boolean loosened(int x, int y, int z) {
+                    return torn.contains(key(x, y, z));
+                }
             }, sx, sy, sz, c, reach);
             if (old != null) frame.inherit(old);
             // rubble that the frame counts as a part now is no loose rubble any more
@@ -419,9 +491,13 @@ public final class Collapse {
         if (open > 0 && time - opened > 1) {
             open = 0;
             late = true;
+            due = true;
+        }
+        if (due && !wait) {
+            due = false;
             look();
         }
-        if (open == 0 && frame != null && steps % LOOKS == 0 && frame.step(LOOKS * DT)) {
+        if (open == 0 && !due && frame != null && steps % LOOKS == 0 && frame.step(LOOKS * DT)) {
             for (int i : frame.crushed) {
                 int k = leave(frame.x[i], frame.y[i], frame.z[i], frame.stuff[i]);
                 crumbs.add(new Crumb(k, frame.x[i] - x0 + .5f, frame.y[i] - y0 + .5f, frame.z[i] - z0 + .5f, 0, 0, 0));
@@ -523,13 +599,13 @@ public final class Collapse {
         bits(p, all, all.length, size, keep, 1, .8f);
     }
 
-    /** Breaks the picked blocks of a piece into parts of about {@code size}; {@code keep}: share that stays whole. */
+    /** Breaks the picked blocks of a piece into parts of about {@code size}; {@code keep}: share that stays whole, of ground that sinks all. */
     private void bits(Piece p, int[] pick, int n, float size, float keep, float slow, float jitter) {
         Vector3f c = new Vector3f();
         int m = 0;
         for (int i = 0; i < n; i++) {
             int k = pick[i];
-            if (rnd.nextFloat() <= keep) {
+            if (rnd.nextFloat() <= keep || stuff[p.block[k]].rubble() > 1) {
                 pick[m++] = k;
                 continue;
             }
@@ -673,8 +749,9 @@ public final class Collapse {
 
     /** Stops the motion where it is and gives the end: pieces in the air drop, the rest falls by {@link Fall}. For a server that stops. */
     public void finish() {
-        if (open > 0) {
+        if (open > 0 || due) {
             open = 0;
+            due = false;
             look();
         }
         for (Piece p : new ArrayList<>(pieces)) {
