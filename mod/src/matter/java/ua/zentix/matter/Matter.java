@@ -405,7 +405,7 @@ public final class Matter {
     static boolean fits(int taken, int more, int places) { return more == 0 || taken == 0 && places > 0 || taken + more <= places; }
 
     /**
-     * How long walls once counted are taken to stand, s; round a source in a building not before the age {@code BREAK}: its own strike breaks them. Walls fall and are seldom built, so one in the open is asked again after {@code OPEN}.
+     * How long walls once counted are taken to stand, s; round a source in a building not before the age {@code BREAK}: its own event breaks them. Walls fall and are seldom built, so one in the open is asked again after {@code OPEN}.
      * Counting them for each of a raid's hundreds at every step took 5 to 20 ms.
      */
     private static final double STAND = .5, OPEN = 3, BREAK = 2;
