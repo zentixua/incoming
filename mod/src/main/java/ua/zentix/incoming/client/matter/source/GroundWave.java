@@ -12,6 +12,9 @@ import ua.zentix.incoming.nuclear.model.HobBlast;
 import ua.zentix.incoming.nuclear.model.WaterModel;
 import ua.zentix.incoming.util.StandardAtmosphere;
 
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.function.DoublePredicate;
 
 /**
@@ -43,25 +46,54 @@ public final class GroundWave {
     private static final double KINEMATIC = Grains.G / StandardAtmosphere.T0 * DustModel.LAPSE / (2 * (1 + 2 * DustModel.ENTRAIN));
     private static final DustModel.Column NO_SOIL = new DustModel.Column(1, 0, 0, 1, 0, 0, 0, 0, 0, 1);
 
+    private record Key(double tnt, double hob, double inner) {}
+
+    /** The last waves of conventional charges: a salvo's hits on the ground are the same wave, and nothing writes into a wave once it is made. */
+    private static final int KEPT = 32;
+    private static final Map<Key, Front> WAVES = new LinkedHashMap<>(KEPT, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Key, Front> eldest) {
+            return size() > KEPT;
+        }
+    };
+
     /** Wave of {@code tnt} kg TNT at {@code hob} m above the ground, from {@code inner} m (the crater's edge) out. */
     static Front chemical(double tnt, double hob, double inner) {
+        Key key = new Key(tnt, hob, inner);
+        synchronized (WAVES) {
+            Front w = WAVES.get(key);
+            if (w != null) return w;
+        }
+        Front made = make(tnt, hob, inner);
+        synchronized (WAVES) {
+            WAVES.put(key, made);
+        }
+        return made;
+    }
+
+    private static Front make(double tnt, double hob, double inner) {
         double kt = CloudModel.equivalentKt(tnt), outer = HobBlast.rangeFor(OUTER_PSI, hob, kt);
         double ball = Burst.BALL_R * Math.cbrt(tnt);
         ChemicalFront front = ChemicalFront.cached(tnt, hob <= ball);
-        return build(hob, kt, Math.max(inner, INNER), outer, (g, r) -> {
+        // grounds share few surfaces: a column is found once for each at a node
+        Map<DustModel.Surface, DustModel.Column> node = new IdentityHashMap<>();
+        double[] at = {Double.NaN};
+        return build(hob, kt, Math.max(inner, INNER), outer, (g, r, top) -> {
             if (g.surface == null) return null;
-            DustModel.Column c = DustModel.chemical(r, hob, kt, ball, g.surface);
+            if (at[0] != r) node.clear();
+            at[0] = r;
+            DustModel.Column c = node.computeIfAbsent(g.surface, s -> DustModel.chemical(r, hob, kt, ball, s, top));
             if (g != Ground.TURF) return new Node(SHORT * c.mass(), c);
             // grass gives a little of the soil it held, by how hard the front tears it
             double tears = BlastLitter.tearing(front, r, hob);
-            double torn = tears > 0 ? tears * Math.min(Ground.TORN, DustModel.chemical(r, hob, kt, ball, DustModel.Surface.FIELD).mass()) : 0;
+            double torn = tears > 0 ? tears * Math.min(Ground.TORN, node.computeIfAbsent(DustModel.Surface.FIELD, s -> DustModel.chemical(r, hob, kt, ball, s, top)).mass()) : 0;
             return new Node(torn, c);
         });
     }
 
     /** Wave of a nuclear burst of {@code kt} kilotons in air of visibility {@code visibilityM}, out to where its dust is seen. */
     static Front nuclear(double kt, double hob, boolean surfaceBurst, double visibilityM, double inner) {
-        return build(hob, kt, Math.max(inner, 1), reach(kt, hob, surfaceBurst, visibilityM), (g, r) -> {
+        return build(hob, kt, Math.max(inner, 1), reach(kt, hob, surfaceBurst, visibilityM), (g, r, top) -> {
             if (g == Ground.WATER) {
                 double wind = BlastModel.windSpeed(HobBlast.psi(r, hob, kt) * BlastModel.KPA_PER_PSI) * Math.sqrt(HobBlast.alongGround(r, hob, kt));
                 return new Node(SPRAY * WaterModel.spray(wind) * WaterModel.sprayHeight(wind), NO_SOIL);
@@ -96,8 +128,8 @@ public final class GroundWave {
     private record Node(double kg, DustModel.Column column) {}
 
     private interface Law {
-        /** Dust of ground {@code g} at {@code r}; null: it gives none. */
-        Node at(Ground g, double r);
+        /** Dust of ground {@code g} at {@code r}, where the wave's layer reaches {@code top} m; null: it gives none. */
+        Node at(Ground g, double r, double top);
     }
 
     private static Front build(double hob, double kt, double inner, double outer, Law law) {
@@ -113,7 +145,7 @@ public final class GroundWave {
             // the last node ends the table: nothing beyond it, and no step there
             boolean last = i == NODES - 1;
             for (Ground g : Ground.values()) {
-                Node n = last ? null : law.at(g, r[i]);
+                Node n = last ? null : law.at(g, r[i], top[i]);
                 if (n == null) continue;
                 // spray comes as optical depth already
                 Amounts a = g == Ground.WATER ? Amounts.matter(0, 0, 0, n.kg) : g.dust(n.kg * Grains.MIX_FINE, n.kg * Grains.MIX_COARSE);

@@ -187,7 +187,14 @@ public final class BlastSounds {
         double kg = s.chargeKg();
         // reflection path uses the same front as direct sound ({@link FarBlasts#arrivalTicks}): faster than sound nearby
         ChemicalFront front = kg > 0 ? ChemicalFront.cached(kg, s.surface()) : null;
-        BlastEchoes e = new BlastEchoes(clock, pos, new TerrainEcho.Blast() {
+        BlastEchoes e = new BlastEchoes(clock, pos, wave(kg, s.surface(), front), ModSounds.BLAST_FAR.get(), seed);
+        ECHOES.add(e);
+        return e;
+    }
+
+    /** What terrain gives back of a blast of {@code kg} TNT whose front is {@code front}. */
+    private static TerrainEcho.Blast wave(double kg, boolean surface, @Nullable ChemicalFront front) {
+        return new TerrainEcho.Blast() {
             @Override
             public double arrivalTicks(double blocks) {
                 return FarBlasts.arrivalTicks(front, blocks);
@@ -195,11 +202,15 @@ public final class BlastSounds {
 
             @Override
             public double pressure(double blocks) {
-                return BlastModel.overpressureKpa(blocks, kg, s.surface());
+                return BlastModel.overpressureKpa(blocks, kg, surface);
             }
-        }, ModSounds.BLAST_FAR.get(), seed);
-        ECHOES.add(e);
-        return e;
+        };
+    }
+
+    /** What the ear asks the world about a blast at {@code at}, answered and thrown away ({@code StrikeRehearsal}): the open way, an echo's ray. */
+    public static void rehearse(ClientLevel level, Vec3 ear, Vec3 at, int ray) {
+        SoundFilters.WORLD.open(ear, at);
+        BlastEchoes.rehearse(level, ear, at, wave(50, true, ChemicalFront.cached(50, true)), ray);
     }
 
     /**

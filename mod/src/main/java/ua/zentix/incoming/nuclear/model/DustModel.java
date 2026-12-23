@@ -311,6 +311,11 @@ public final class DustModel {
         return column(Math.max(0, groundM), Math.max(0, hobM), yieldKt, 0, ballM, surface, SALTATION_S);
     }
 
+    /** The same where the caller holds the layer's top at the phase's end, {@code firstM} ({@link #waveTop}: the same over every ground). */
+    public static Column chemical(double groundM, double hobM, double yieldKt, double ballM, Surface surface, double firstM) {
+        return column(Math.max(0, groundM), Math.max(0, hobM), yieldKt, 0, ballM, surface, SALTATION_S, firstM);
+    }
+
     /**
      * Saltation development e-folding time for a conventional charge, s: Gaj &amp; Small describes steady-layer flux, whereas
      * grains need to accelerate and start ejecting others (Anderson, Haff, “Simulation of eolian saltation”, Science 241,
@@ -350,12 +355,17 @@ public final class DustModel {
 
     /** The same with saltation developing over {@code develop} s ({@link #soil}). */
     private static Column column(double ground, double hob, double yieldKt, double heat, double ball, Surface surface, double develop) {
+        return column(ground, hob, yieldKt, heat, ball, surface, develop, Double.NaN);
+    }
+
+    /** The same with the layer's top at the phase's end known, {@code top} m (NaN: found here, by far the dearest of the column's parts). */
+    private static Column column(double ground, double hob, double yieldKt, double heat, double ball, Surface surface, double develop, double top) {
         double kpa = BlastModel.kpa(HobBlast.psi(ground, hob, yieldKt)), ys = Math.cbrt(yieldKt / 15);
         // entrainment wind uses the pressure positive phase, not dynamic pressure (estimate, soil)
         double positive = HobBlast.positivePhaseSeconds(ground, hob, yieldKt), along = HobBlast.alongGround(ground, hob, yieldKt);
         double soil = Math.min(surface.supply(), soil(kpa, along, positive, surface.threshold(), develop));
         double debris = surface.debris() * destroyed(BlastModel.psi(kpa));
-        double first = waveTop(ground, hob, yieldKt, positive);
+        double first = Double.isNaN(top) ? waveTop(ground, hob, yieldKt, positive) : top;
         double buoyant = Math.min(TOP_MAX * ys, Math.sqrt(2 * (1 + 2 * ENTRAIN) * HEAT_SHARE * heat / (RHO_CP * LAPSE)));
         return new Column(positive, soil, debris, first, buoyant, stemShare(ground, yieldKt), stemFrom(hob, yieldKt, ball), ground, hob, yieldKt);
     }

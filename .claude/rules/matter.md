@@ -136,6 +136,8 @@ The engine is a product of its own inside this repository; Incoming is its first
   Surfaces are kept between frames, the wider the cells the longer (`GameBlocks.columns`), distant ones until their chunk changes. Code first run as a strike lands is 20 to 50 times slower than later:
   new work of that moment on the thread belongs into `MatterWarm`, which after joining takes real steps of a small engine nobody sees.
 - A driver finishes a program at its first run and holds the frame for it. Every dispatch goes through `MatterGl.run`; in the rehearsal it lets `Firsts.FEW` new programs a frame, and the first
-  event waits for the rest (`MatterWarm.waits`), so a new program needs a run in the rehearsal: the log line `rehearsal over` names what never ran, and the longest frame.
+  event waits for the rest (`MatterWarm.waits`), so a new program needs a run in the rehearsal: the log line `rehearsal over` names what never ran, and the longest frame. The programs that lay
+  the cloud on the frame run there too (`MatterLay`), and a view's pictures are made ahead (`MatterDraw.stock`). A `long frame` line of `CALLS` ends with its causes: `first:` what was made or run for the first
+  time, and `frames the card had to do A -> B`: a drop means the thread waited for the card's queue, whatever part it was in.
 - What a step asks of the blocks for every event (`Matter.walls`, `GameBlocks.open`) is remembered for a while: rays for each of a raid's hundreds at every step held the frame.
 - The CPU renderer says nothing about frame cost: judge it on a real GPU (`rigs.md`).

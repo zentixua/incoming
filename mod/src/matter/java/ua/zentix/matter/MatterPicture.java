@@ -79,6 +79,12 @@ public final class MatterPicture {
             for (int i = 0; i < 2; i++) held[i] = new int[]{0, 0, halfW, halfH}; heldFront = new int[]{0, 0, frontW(), frontH()}; laid = area = new int[]{0, 0, width, height};
         }
 
+        /** What the constructor takes, to be made ahead ({@link MatterGl#stock}): format, width, height, depth. */
+        static int[][] textures(int width, int height) {
+            int w = (width + 1) / 2, h = (height + 1) / 2, f = GL30C.GL_RGBA16F; int[] half = {f, w, h, 0}, full = {f, width, height, 0};
+            return new int[][]{half, half, half, half, half, half, full, full, {GL30C.GL_R8, width, height, 0}, {f, (w + FRONT_STEP - 1) / FRONT_STEP, (h + FRONT_STEP - 1) / FRONT_STEP, FRONT_SLICES}};
+        }
+
         int frontW() { return (halfW + FRONT_STEP - 1) / FRONT_STEP; }
         int frontH() { return (halfH + FRONT_STEP - 1) / FRONT_STEP; }
         /** 3D texture of {@code front.glsl}: light and transmittance in front of a depth. */
@@ -197,7 +203,7 @@ public final class MatterPicture {
     }
 
     static int flat(int format, int w, int h) {
-        int t = MatterGl.texture(GL11C.glGenTextures(), format, (long) w * h); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, t); GL42C.glTexStorage2D(GL11C.GL_TEXTURE_2D, 1, format, w, h);
+        int t = MatterGl.flat(format, w, h);
         for (int f : new int[]{GL11C.GL_TEXTURE_MIN_FILTER, GL11C.GL_TEXTURE_MAG_FILTER}) GL11C.glTexParameteri(GL11C.GL_TEXTURE_2D, f, GL11C.GL_LINEAR);
         for (int w1 : new int[]{GL11C.GL_TEXTURE_WRAP_S, GL11C.GL_TEXTURE_WRAP_T}) GL11C.glTexParameteri(GL11C.GL_TEXTURE_2D, w1, GL12C.GL_CLAMP_TO_EDGE);
         return t;

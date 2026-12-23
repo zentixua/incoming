@@ -93,6 +93,11 @@ public final class FarRenderer {
         SPRITES.models.warmup();
     }
 
+    /** A strike's trails, thrown away ({@link SmokeRibbons#warm}). */
+    public static void warm(FarView view, int puffs) {
+        SmokeRibbons.warm(view, puffs);
+    }
+
     /** Frame data needed by all distant visuals and effects layer. */
     public static FarView view(RenderLevelStageEvent e, Minecraft mc, ClientLevel level) {
         Camera camera = e.getCamera();
