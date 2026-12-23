@@ -66,4 +66,18 @@ class OpeningTest {
         assertTrue(hit(t, .5, 0, .5, 0, -1, 0, 3, 100).through > 0);
         assertEquals(0, hit(t, .5, 0, .5, 0, -1, 0, 0, 20).through);
     }
+
+    /** A charge on a roof takes the roof: the walls below and the ground under the floor are across a room from it. */
+    @Test
+    void acrossARoomNothingIsCut() {
+        for (Stuff s : new Stuff[]{Stuffs.BRICK, Stuffs.CONCRETE}) for (double kg : new double[]{3, 50, 150, 450}) {
+            Removals r = hit(new Town().house(0, 0, 9, 9, 4, s, s), 4.5, 5, 4.5, 0, -1, 0, 0, kg);
+            int roof = 0, below = 0;
+            // the course the roof lies on is reached through the roof itself
+            for (int i = 0; i < r.size; i++) if (r.y[i] == 4) roof++;
+            else if (r.y[i] < 3) below++;
+            System.out.printf("%4.0f kg on a roof of %s: %d of the roof, %d below%n", kg, s.name(), roof, below);
+            assertTrue(roof > 0 && below == 0, "cut across the room");
+        }
+    }
 }

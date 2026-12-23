@@ -106,7 +106,8 @@ class FallTest {
     void groundIsGroundAndAStoneWallIsAWall() {
         Town t = new Town().box(0, 0, 0, 10, 6, 0, Stuffs.ROCK);
         t.ground = Stuffs.ROCK;
-        assertTrue(Frame.ground(t, 5, -1, 5) && Frame.ground(t, 5, 0, 0) && !Frame.ground(t, 5, 3, 0));
+        Frame.Ground g = new Frame.Ground(t);
+        assertTrue(g.is(5, -1, 5) && g.is(5, 0, 0) && !g.is(5, 3, 0));
         assertTrue(go("wall of plain stone, undercut", t, box(t, 0, 0, 0, 10, 1, 0)).fell.size() > 40);
     }
 
@@ -211,5 +212,37 @@ class FallTest {
         Town t = new Town().box(0, 0, 0, 0, 8, 0, Stuffs.LOG);
         for (int k = 1; k <= 4; k++) t.box(k, 8 + k, 0, k, 8 + k, 0, Stuffs.LEAVES).box(-k, 8 + k, 0, -k, 8 + k, 0, Stuffs.LEAVES);
         assertEquals(5 + 8, go("tree of corners", t, box(t, 0, 2, 0, 0, 3, 0)).fell.size(), "the trunk above the cut and all its leaves");
+    }
+
+    /** Skyblock: an island is its own ground, however thin and wide, and a big floor in the air does not come down for one block. */
+    @Test
+    void thinIslandsStay() {
+        for (Stuff of : new Stuff[]{Stuffs.SOIL, Stuffs.ROCK, Stuffs.MASONRY}) for (int wide : new int[]{17, 31}) {
+            Town t = new Town().box(0, 40, 0, wide - 1, 42, wide - 1, of);
+            t.ground = Stuff.AIR;
+            for (int k = 0; k < 6; k++) {
+                int x = k * 5 % wide, z = k * 7 % wide;
+                assertTrue(go(of.name() + " island " + wide, t, box(t, x, 42, z, x, 42, z)).fell.size() < 5);
+            }
+        }
+        Town home = new Town().box(0, 40, 0, 8, 42, 8, Stuffs.SOIL).box(2, 43, 2, 6, 46, 6, Stuffs.BOARDS).box(3, 43, 3, 5, 45, 5, Stuff.AIR);
+        home.ground = Stuff.AIR;
+        for (int[] b : go("house on an island, a crater beside it", home, box(home, 0, 41, 0, 1, 42, 1)).fell) assertTrue(!home.at(b[0], b[1], b[2]).natural(), "the island falls");
+        Town stone = new Town().box(0, 40, 0, 14, 42, 14, Stuffs.SOIL).box(6, 43, 6, 7, 48, 7, Stuffs.LOG).box(3, 49, 3, 10, 50, 10, Stuffs.ROCK);
+        stone.ground = Stuff.AIR;
+        assertTrue(go("stone roof on an island", stone, box(stone, 6, 44, 6, 7, 45, 7)).fell.size() > 120);
+    }
+
+    /** The crust over a cave or a cellar goes on into deep ground: a house over it loses what it would lose elsewhere. */
+    @Test
+    void groundOverACaveIsGround() {
+        int plain = go("flats, end", Buildings.flats(), box(Buildings.flats(), 0, 0, 0, 11, 7, 11)).fell.size();
+        for (int[] cave : new int[][]{{14, 20, 4}, {12, 21, 3}, {10, 25, 2}, {25, 32, 3}}) {
+            Town t = Buildings.flats().box(cave[0], -cave[2] - 6, -4, cave[1], -cave[2] - 1, 16, Stuff.AIR);
+            Fall f = go("flats over a cave " + cave[2] + " deep", t, box(t, 0, 0, 0, 11, 7, 11));
+            int soil = 0;
+            for (int[] b : f.fell) if (b[1] < 0) soil++;
+            assertTrue(soil == 0 && Math.abs(f.fell.size() - plain) < 50, "ground fell: " + soil);
+        }
     }
 }

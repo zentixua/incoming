@@ -3,8 +3,10 @@ package ua.zentix.destruction.law;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * What holds up a building once a part of it is gone. Blocks are nodes, faces they share are bonds, every block's weight flows through
@@ -33,8 +35,6 @@ public final class Frame {
     private static final int LOW = 5;
     /** How far a crown is followed from its wood, blocks: past its own rim, to see where the next tree begins. */
     private static final int CROWN = 6;
-    /** Natural material this deep, blocks, is the ground. */
-    private static final int DEEP = 4;
     /** Most blocks looked at; a building larger than this is held where the look stopped. */
     public static final int MOST = 60_000;
 
@@ -64,21 +64,70 @@ public final class Frame {
     private boolean changed;
     private final int[][] levels;
 
-    /** Ground: natural material with natural material all under it, so a wall of plain stone is a wall and a field is not. */
-    static boolean ground(Cells c, int x, int y, int z) {
+    /**
+     * What is ground, for one look. Natural material with natural all under it is land; land is ground if it is deep, or goes on into
+     * deep land, as the roof of a cave does. A slab of plain stone on a stalk does not: it is a roof.
+     */
+    static final class Ground {
+        /** Land this deep, blocks, is ground by itself. */
+        private static final int DEEP = 4;
+        /** Land larger than this many blocks is no roof. */
+        private static final int LARGE = 2000;
+        private final Cells c;
+        private final Map<Long, Boolean> known = new HashMap<>();
+
+        Ground(Cells cells) {
+            c = cells;
+        }
+
+        boolean is(int x, int y, int z) {
+            if (!land(c, x, y, z)) return false;
+            if (deep(x, y, z)) return true;
+            Boolean was = known.get(key(x, y, z));
+            if (was != null) return was;
+            // from here through land, sides and up and down, until it is deep somewhere
+            Set<Long> seen = new HashSet<>();
+            List<int[]> q = new ArrayList<>();
+            q.add(new int[]{x, y, z});
+            seen.add(key(x, y, z));
+            boolean ground = false;
+            for (int k = 0; k < q.size() && !ground; k++) for (int[] o : SIDE) {
+                int nx = q.get(k)[0] + o[0], ny = q.get(k)[1] + o[1], nz = q.get(k)[2] + o[2];
+                if (seen.contains(key(nx, ny, nz)) || !land(c, nx, ny, nz)) continue;
+                seen.add(key(nx, ny, nz));
+                q.add(new int[]{nx, ny, nz});
+                if (q.size() > LARGE || known.getOrDefault(key(nx, ny, nz), false) || deep(nx, ny, nz)) {
+                    ground = true;
+                    break;
+                }
+            }
+            for (long k : seen) known.put(k, ground);
+            return ground;
+        }
+
+        private boolean deep(int x, int y, int z) {
+            for (int d = 1; d <= DEEP; d++) {
+                Stuff under = c.at(x, y - d, z);
+                if (under.form() == Stuff.Form.FIRM) return true;
+                if (!under.natural()) return false;
+            }
+            return true;
+        }
+
+        private static long key(int x, int y, int z) {
+            return (long) (x & 0x3FFFFFF) << 38 | (long) (z & 0x3FFFFFF) << 12 | y & 0xFFF;
+        }
+    }
+
+    /** Natural material with natural material all under it, so a wall of plain stone is a wall and a field is not. */
+    static boolean land(Cells c, int x, int y, int z) {
         Stuff s = c.at(x, y, z);
         if (s.form() == Stuff.Form.FIRM) return true;
         if (!s.natural()) return false;
-        // deep under it, or a floor or a roof of plain stone would hold itself in the air
-        boolean broad = true;
-        for (int d = 1; d <= DEEP; d++) {
-            Stuff under = c.at(x, y - d, z);
-            if (under.form() == Stuff.Form.FIRM) break;
-            if (!under.natural()) return false;
-            broad = broad && count(c, x, y - d, z, 1) >= 7;
-        }
-        // or the edge of a slope or a cliff: a wall of the same stone is narrow
-        return broad || count(c, x, y - 1, z, 2) >= 11;
+        if (count(c, x, y - 1, z, 1) >= 7) return true;
+        // the edge of a slope or a cliff: deep under it, and broad; a wall of the same stone is narrow
+        for (int d = 1; d <= 4; d++) if (!earth(c.at(x, y - d, z))) return false;
+        return count(c, x, y - 1, z, 2) >= 11;
     }
 
     private static boolean earth(Stuff s) {
@@ -110,7 +159,8 @@ public final class Frame {
             y1 = Math.max(y1, sy[i]);
             z1 = Math.max(z1, sz[i]);
         }
-        if (seeds == 0) return new Frame(cells, new int[0], new int[0], new int[0], 0, 0, 0, 1, 1, 1);
+        Ground ground = new Ground(cells);
+        if (seeds == 0) return new Frame(cells, ground, new int[0], new int[0], new int[0], 0, 0, 0, 1, 1, 1);
         x0 -= reach;
         z0 -= reach;
         x1 += reach;
@@ -138,7 +188,7 @@ public final class Frame {
         for (int i = 0; i < t && t < MOST; i++) {
             int id = q[i], cy = id % h, cz = id / h % d, cx = id / h / d;
             // the ground is not looked into: it holds
-            if (ground(cells, cx + x0, cy + y0, cz + z0)) continue;
+            if (ground.is(cx + x0, cy + y0, cz + z0)) continue;
             boolean crown = cells.at(cx + x0, cy + y0, cz + z0).form() == Stuff.Form.CROWN;
             if (crown && leafy[i] >= CROWN) continue;
             for (int k = 0; k < 18; k++) {
@@ -166,14 +216,14 @@ public final class Frame {
             pz[i] = q[i] / h % d + z0;
             px[i] = q[i] / h / d + x0;
         }
-        return new Frame(cells, px, py, pz, x0, y0, z0, w, h, d);
+        return new Frame(cells, ground, px, py, pz, x0, y0, z0, w, h, d);
     }
 
     static final int[][] SIDE = {{1, 0, 0}, {0, 0, 1}, {0, 1, 0}, {-1, 0, 0}, {0, 0, -1}, {0, -1, 0}};
     /** Blocks that touch along an edge alone hold each other too: roofs in the game are such stairs. */
     static final int[][] EDGE = {{0, 1, 1}, {0, 1, -1}, {1, 1, 0}, {-1, 1, 0}, {1, 0, 1}, {1, 0, -1}, {0, -1, -1}, {0, -1, 1}, {-1, -1, 0}, {1, -1, 0}, {-1, 0, -1}, {-1, 0, 1}};
 
-    private Frame(Cells cells, int[] x, int[] y, int[] z, int x0, int y0, int z0, int w, int h, int d) {
+    private Frame(Cells cells, Ground ground, int[] x, int[] y, int[] z, int x0, int y0, int z0, int w, int h, int d) {
         this.x = x;
         this.y = y;
         this.z = z;
@@ -203,7 +253,7 @@ public final class Frame {
             up[i] = -1;
             even[i] = Break.uneven(x[i], y[i], z[i]);
             grid[id(x[i], y[i], z[i])] = i;
-            fixed[i] = ground(cells, x[i], y[i], z[i]);
+            fixed[i] = ground.is(x[i], y[i], z[i]);
         }
         // where the look stopped, the rest of the building goes on: held there; a leaf is held by the wood of the next tree, not by its leaves
         for (int i = 0; i < n; i++) if (!fixed[i]) for (int[] o : SIDE) {
@@ -269,7 +319,7 @@ public final class Frame {
         s = new double[n];
         lo = new double[n];
         piv = new double[n];
-        hang();
+        hang(cells);
         solve(2000, 1e-7);
         for (int e = 0; e < m; e++) {
             double f = stiff[e] * (u[b[e]] - u[a[e]]), k = Math.min(even[a[e]], even[b[e]]);
@@ -279,6 +329,12 @@ public final class Frame {
                 hangs[e] = (Math.min(i.pull(), j.pull()) + HANGING * Math.max(0, -f)) * k;
             } else if (stuff[a[e]].form() == Stuff.Form.CROWN || stuff[b[e]].form() == Stuff.Form.CROWN) bears[e] = Math.min(i.shear(), j.shear()) + 1.2 * Math.abs(f);
             else bears[e] = (Math.min(i.shear(), j.shear()) + HANGING * .6 * Math.abs(f) + RUBS * Math.min(above(a[e]), above(b[e]))) * k;
+        }
+        // uneven strength never makes a bond give under what it bore
+        for (int e = 0; e < m; e++) {
+            double bore = Math.abs(stiff[e] * (u[b[e]] - u[a[e]])) * EASE * 1.03;
+            bears[e] = Math.max(bears[e], bore);
+            if (kind[e] == 2) hangs[e] = Math.max(hangs[e], bore);
         }
         int most = 0, least = Integer.MAX_VALUE;
         for (int i = 0; i < n; i++) {
@@ -347,8 +403,8 @@ public final class Frame {
         return tree;
     }
 
-    /** What had no way to the ground before the event hangs by its middle, where it hung. */
-    private void hang() {
+    /** What had no way to the ground before the event: an island is its own ground, all else hangs by its middle, where it hung. */
+    private void hang(Cells cells) {
         boolean[] seen = new boolean[n];
         int[] q = new int[n];
         int t = 0;
@@ -361,6 +417,7 @@ public final class Frame {
             seen[i] = true;
             q[0] = i;
             t = flood(q, 1, seen);
+            if (island(cells, Arrays.copyOf(q, t))) continue;
             double mx = 0, my = 0, mz = 0, near = Double.MAX_VALUE;
             for (int k = 0; k < t; k++) {
                 mx += x[q[k]];
@@ -378,6 +435,19 @@ public final class Frame {
             }
             fixed[best] = true;
         }
+    }
+
+    /** Holds the land of a part that floats, the lowest thing in its column: what a house on it has of plain stone is not land. */
+    private boolean island(Cells cells, int[] part) {
+        Arrays.sort(part);
+        boolean any = false, low = false;
+        for (int k = 0; k < part.length; k++) {
+            int i = part[k], under = k > 0 ? part[k - 1] : -1;
+            boolean column = under >= 0 && x[under] == x[i] && z[under] == z[i];
+            low = stuff[i].natural() && (!column || low && y[under] == y[i] - 1);
+            if (low && land(cells, x[i], y[i], z[i])) any = fixed[i] = true;
+        }
+        return any;
     }
 
     /** Load on the block from the one over it. */
@@ -670,7 +740,8 @@ public final class Frame {
         root = new int[n];
         double[] wt = new double[n], cx = new double[n], cz = new double[n];
         int[] top = new int[n];
-        boolean[] hit = new boolean[n];
+        // anchored: held by something else than its foot, the ground on a slope, the edge of the look, the middle it hangs by
+        boolean[] hit = new boolean[n], anchored = new boolean[n];
         for (int i = 0; i < n; i++) {
             root[i] = i;
             wt[i] = stuff[i].hold().weight();
@@ -678,6 +749,7 @@ public final class Frame {
             cz[i] = wt[i] * z[i];
             top[i] = y[i];
             hit[i] = (before || touched[i]) && here[i];
+            anchored[i] = here[i] && fixed[i];
         }
         for (int l = levels.length - 1; l > 0; l--) {
             for (int i : levels[l]) if (here[i]) for (int k = first[i]; k < first[i + 1]; k++) {
@@ -692,6 +764,7 @@ public final class Frame {
                 cx[g] += cx[f];
                 cz[g] += cz[f];
                 hit[g] |= hit[f];
+                anchored[g] |= anchored[f];
                 top[g] = Math.max(top[g], top[f]);
             }
             Map<Integer, List<Integer>> feet = new HashMap<>();
@@ -705,7 +778,7 @@ public final class Frame {
             }
             for (var foot : feet.entrySet()) {
                 int g = foot.getKey();
-                if (anchored(g, l)) continue;
+                if (anchored[g]) continue;
                 double tall = top[g] - y[levels[l][0]] + 1, mx = cx[g] / wt[g], mz = cz[g] / wt[g], worst = 0, tx = 0, tz = 0, most = 0, stood = 0;
                 if (!before) for (int e : foot.getValue()) stood = Math.max(stood, askew[y[a[e]] > y[b[e]] ? a[e] : b[e]]);
                 for (int k = 0; k < 8; k++) {
@@ -744,11 +817,5 @@ public final class Frame {
             }
         }
         return null;
-    }
-
-    /** The part above level {@code l} is held by something else than its foot: the ground on a slope, the edge of the look, the middle it hangs by. */
-    private boolean anchored(int g, int l) {
-        for (int k = l; k < levels.length; k++) for (int i : levels[k]) if (here[i] && fixed[i] && find(i) == g) return true;
-        return false;
     }
 }
