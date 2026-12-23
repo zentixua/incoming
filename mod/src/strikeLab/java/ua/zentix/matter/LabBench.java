@@ -36,7 +36,8 @@ final class LabBench {
 
     /**
      * The march and the front volume with each set of switches of {@code march=now,BOUND,BOUND+HID_.1}, on one state that stands still, in turn and
-     * twice over (a card's clock moves), and how far each picture is from the first one's.
+     * twice over (a card's clock moves), and how far each picture is from the first one's. The time shown is the middle between two solutions; {@code alone=1}: one
+     * alone, {@code since=} s after it. SAME: every ray sees the same solution; NOWAY: no place in the noise from the other one; NOSHORT: no pair of phases that is renewed soon.
      */
     private static void marches(MatterLab lab, String scene, String name, Map<String, String> set) throws Exception {
         MatterEngine e = lab.engine; String[] all = set.get("march").split(","); int frames = (int) LabScenes.f(set, "frames", 40); float past = LabScenes.f(set, "since", .02f);        // the game draws between two solutions
@@ -138,7 +139,7 @@ final class LabBench {
         }
         MatterCalls.sums(l -> System.out.println("PLAY " + name + v + " busy=" + busy + " " + l)); MatterCalls.on = false;
         List<Map<String, Double>> all = watch.frames().subList(early, frames + early); Map<String, Double> sum = new java.util.TreeMap<>(); List<Double> each = new ArrayList<>(); double picture = 0;
-        for (var f : all) { double ms = 0; for (var p : f.entrySet()) { ms += p.getValue(); sum.merge(p.getKey(), p.getValue(), Double::sum); if (List.of("march", "front", "resolve", "composite").contains(p.getKey())) picture += p.getValue(); } each.add(ms); }
+        for (var f : all) { double ms = 0; for (var p : f.entrySet()) { ms += p.getValue(); sum.merge(p.getKey(), p.getValue(), Double::sum); if (List.of("march", "front", "wide", "resolve", "composite").contains(p.getKey())) picture += p.getValue(); } each.add(ms); }
         // what the dearest frames spent it on
         List<Integer> dear = new ArrayList<>(); for (int i = 0; i < frames; i++) dear.add(i); dear.sort((x, y) -> Double.compare(each.get(y), each.get(x)));
         StringBuilder worst = new StringBuilder(); for (int i : dear.subList(0, 4)) {
@@ -147,7 +148,7 @@ final class LabBench {
         }
         // how even the frames are that share a step: the mean without the picture's passes, by frames since a solution was lit
         double[] by = new double[4]; int[] of = new int[4]; int since = 3;
-        for (int i = 0; i < frames; i++) { since = all.get(i).containsKey("light") ? 0 : Math.min(since + 1, 3); double ms = each.get(i); for (String p : List.of("march", "front", "resolve", "composite")) ms -= all.get(i).getOrDefault(p, 0d); by[since] += ms; of[since]++; }
+        for (int i = 0; i < frames; i++) { since = all.get(i).containsKey("light") ? 0 : Math.min(since + 1, 3); double ms = each.get(i); for (String p : List.of("march", "front", "wide", "resolve", "composite")) ms -= all.get(i).getOrDefault(p, 0d); by[since] += ms; of[since]++; }
         System.out.printf(Locale.ROOT, "PLAY %s%s step's part of the frame that lights a solution, 1st, 2nd and later after:", name, v); for (int i = 0; i < 4; i++) System.out.printf(Locale.ROOT, " %.2f", by[i] / Math.max(of[i], 1)); System.out.printf(" ms; works %s%n", e.costs);
         Collections.sort(each); double mean = each.stream().mapToDouble(Double::doubleValue).sum() / frames;
         System.out.printf(Locale.ROOT, "PLAY %s%s %s | a frame %.2f ms (picture %.2f, step and light %.2f) | half under %.2f, 95 of 100 under %.2f, worst %.2f | bricks %d | calls %.2f ms%n", name, v, move, mean, picture / frames, mean - picture / frames,

@@ -50,8 +50,9 @@ void main() {
             if (texelFetch(FOLDS, ray0 + o, 0).x >= 0. && alike(texelFetch(AUX, p, 0).xy, x.xy)) { share_[k] = w; wides += w; }
         }
     }
-    if (clear && wides == 0.) {                             // clear air all round: the past would be cut to it anyway
-        imageStore(O, q, vec4(0, 0, 0, 1)); imageStore(OA, q, vec4(x.y, KEEP > 1. ? min(texelFetch(WASA, q, 0).y + 1., KEEP) : 1., x.y, 0)); return;
+    if (clear && wides == 0.) {                             // clear air all round: the past would be cut to it anyway, and counts for less where matter just was
+        float age = 1.; if (KEEP > 1.) age = min(texelFetch(WASA, q, 0).y * (texelFetch(WAS, q, 0).w < .99 ? .25 : 1.) + 1., KEEP);
+        imageStore(O, q, vec4(0, 0, 0, 1)); imageStore(OA, q, vec4(x.y, age, x.y, 0)); return;
     }
     vec2 pu = x.zw + (vec2(q) + .5) / PIX.xy; float moved = length(x.zw * PIX.xy);
     // Of rays two pixels apart the window holds four, six or nine by its place among them: its bounds jump from pixel to pixel, and grain whose past is cut
