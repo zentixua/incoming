@@ -312,7 +312,7 @@ public final class MatterPicture {
     private final float[] on = new float[NEAR + 1], ahead = new float[NEAR + 1];
 
     /**
-     * The matter as squares across the sun see it: one round the bricks that hold it, and once that is much wider than a near one (strikes far
+     * The matter as squares across the sun see it: one round the bricks that hold it, and once that is much wider than a near one (events far
      * apart), those around the eye before it, 96, 384 and 1536 m to a side of the eye. One square alone would show the shadow at the eye by cells
      * of 16 m because of a cloud two kilometres away.
      */
