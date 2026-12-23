@@ -28,6 +28,8 @@ public final class Thermal {
     public final double buoyancy;
     /** Initial radius, m. */
     public final double r0;
+    /** Wind at 10 m, m/s ({@link #after}: asked for each puff twice a frame). */
+    private final double wind;
     /** Rise at {@link #DT} steps: centre height, radius, speed, g'; drift x and z. */
     private final double[] z, r, w, gp, dx, dz;
     private final int stopped;
@@ -48,6 +50,7 @@ public final class Thermal {
      */
     public Thermal(double buoyancy, double g0, double rMin, CloudModel.Air air) {
         this.air = air;
+        this.wind = Math.hypot(air.windX(), air.windZ());
         this.buoyancy = buoyancy;
         Key key = new Key(buoyancy, g0, rMin, air.n());
         Rise rise;
@@ -209,7 +212,7 @@ public final class Thermal {
      * time since release.
      */
     private double after(double t) {
-        double u = Math.max(1, Math.hypot(air.windX(), air.windZ()) * air.wind(height(t)));
+        double u = Math.max(1, wind * air.wind(height(t)));
         return u * Math.max(0, t);
     }
 }

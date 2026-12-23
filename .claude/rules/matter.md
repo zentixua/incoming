@@ -42,10 +42,10 @@ The engine is a product of its own inside this repository; Incoming is its first
 - A brick with a body has `Brick.body`; its openness on the card is the blocks' less the bodies' share, and `whole()` (`body.glsl`) gives the blocks' again: matter is carried with it, the pressure with the rest. Programs that need both
   are listed in `MatterEngine.AMONG` and compiled a second time with `SOLID`; a new solver pass that reads openness decides which of the two it means.
 - Bodies shut air in, and a pocket whose walls move has no pressure that solves it: beside a body the air gives way (`GIVE`, `parted.csh`). Without it the flow runs away within a second (`run.sh bodies … only=pile`); in a slot of one cell it gives way more (`SLOT`, `only=storeys`). Where a jet is: `LabFastest` (`where=1` with `log=1`).
-- The log's `matter=` counts at most 10/m in a cell (`stats.csh`): young dense dust is under-counted and the number grows as it thins. Whether matter is kept, `held()` tells. `bounded` in a player's log over 0 means the net under it was met: a fault to look for.
+- The log's `matter=` is the exact sum of the cells (`stats.csh`, two counters each: no rounding of a cell, no upper bound), so it can be held against `given=` (of the same reading), which counts what the sources wanted to give: one with no air about it gives nothing, a few percent in a raid. `bounded` in a player's log over 0 means the net under it was met: a fault to look for.
 - Blocks shut air in too: `Brick.under` marks a brick with a shut face over air; there a walled cell under such a face gives way (`parted.csh`), never open air. Ask a flag of a brick by `walled`, `bodied`, `roofed`, never the whole word (`BrickFlagsTest`). A rate a coarse cell gets by its air is an amount over that air as the byte holds it,
   never a mean of the fine rates: 1/255 is the least a byte says (`restrict.csh`). Changed bricks go through `filled.csh`; a new program must run in the rehearsal (`MatterWarm`, here `MatterEngine.change`) or the first event waits for it.
-- `[matter] RUNAWAY` in a log (`Runaway`) is a fault of the solver: matter was made, or the air stays faster than a source drives it. `run.sh rooms` holds it; which level starts it is seen from the pressure of each level after its sweeps, coarsest first.
+- `[matter] RUNAWAY` in a log (`Runaway`) is a fault of the solver: matter was made, or the air stays faster than a source drives it. `run.sh rooms` holds it; which level starts it is seen from the pressure of each level after its sweeps, coarsest first. Matter made in calm air: hang a `Balance` on the engine (`MatterEngine.watch`, matterLab), it names the pass and the brick; a watch must leave the bindings of the pass as they were.
 - `run.sh bodies` holds the bodies; without them, and without torn air, `.state` files stay equal to the byte.
 
 ## Time
@@ -134,6 +134,8 @@ The engine is a product of its own inside this repository; Incoming is its first
   Surfaces are kept between frames, the wider the cells the longer (`GameBlocks.columns`), distant ones until their chunk changes. Code first run as a strike lands is 20 to 50 times slower than later:
   new work of that moment on the thread belongs into `MatterWarm`, which after joining takes real steps of a small engine nobody sees.
 - A driver finishes a program at its first run and holds the frame for it. Every dispatch goes through `MatterGl.run`; in the rehearsal it lets `Firsts.FEW` new programs a frame, and the first
-  event waits for the rest (`MatterWarm.waits`), so a new program needs a run in the rehearsal: the log line `rehearsal over` names what never ran, and the longest frame.
+  event waits for the rest (`MatterWarm.waits`), so a new program needs a run in the rehearsal: the log line `rehearsal over` names what never ran, and the longest frame. The programs that lay
+  the cloud on the frame run there too (`MatterLay`), and a view's pictures are made ahead (`MatterDraw.stock`). A `long frame` line of `CALLS` ends with its causes: `first:` what was made or run for the first
+  time, and `frames the card had to do A -> B`: a drop means the thread waited for the card's queue, whatever part it was in.
 - What a step asks of the blocks for every event (`Matter.walls`, `GameBlocks.open`) is remembered for a while: rays for each of a raid's hundreds at every step held the frame.
 - The CPU renderer says nothing about frame cost: judge it on a real GPU (`rigs.md`).
