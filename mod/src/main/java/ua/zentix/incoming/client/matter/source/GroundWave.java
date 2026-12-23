@@ -12,6 +12,7 @@ import ua.zentix.incoming.nuclear.model.HobBlast;
 import ua.zentix.incoming.nuclear.model.WaterModel;
 import ua.zentix.base.api.StandardAtmosphere;
 
+import java.util.function.DoubleFunction;
 import java.util.function.DoublePredicate;
 
 /**
@@ -48,13 +49,25 @@ public final class GroundWave {
         double kt = CloudModel.equivalentKt(tnt), outer = HobBlast.rangeFor(OUTER_PSI, hob, kt);
         double ball = Burst.BALL_R * Math.cbrt(tnt);
         ChemicalFront front = ChemicalFront.cached(tnt, hob <= ball);
+        // loose soil at the last distance asked: most kinds are held to it
+        double[] where = {-1};
+        DustModel.Column[] there = {null};
+        DoubleFunction<DustModel.Column> field = r -> {
+            if (where[0] != r) there[0] = DustModel.chemical(where[0] = r, hob, kt, ball, DustModel.Surface.FIELD);
+            return there[0];
+        };
         return build(hob, kt, Math.max(inner, INNER), outer, (g, r) -> {
+            if (g.hard()) {
+                // the wind that lifts loose soil takes what lies there, and no more
+                DustModel.Column c = field.apply(r);
+                return new Node(Math.min(SHORT * c.mass(), Ground.SETTLED), c);
+            }
             if (g.surface == null) return null;
-            DustModel.Column c = DustModel.chemical(r, hob, kt, ball, g.surface);
+            DustModel.Column c = g.surface == DustModel.Surface.FIELD ? field.apply(r) : DustModel.chemical(r, hob, kt, ball, g.surface);
             if (g != Ground.TURF) return new Node(SHORT * c.mass(), c);
             // grass gives a little of the soil it held, by how hard the front tears it
             double tears = BlastLitter.tearing(front, r, hob);
-            double torn = tears > 0 ? tears * Math.min(Ground.TORN, DustModel.chemical(r, hob, kt, ball, DustModel.Surface.FIELD).mass()) : 0;
+            double torn = tears > 0 ? tears * Math.min(Ground.TORN, field.apply(r).mass()) : 0;
             return new Node(torn, c);
         });
     }

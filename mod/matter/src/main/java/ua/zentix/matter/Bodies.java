@@ -233,7 +233,7 @@ final class Bodies {
         nanos += System.nanoTime() - began; send(head); opened.clear();
         MatterGl.Program q = engine.solid; q.use();
         MatterGl.write(0, engine.u, MatterGl.RGBA16F); MatterGl.write(1, engine.a, GL11C.GL_RGBA8); MatterGl.write(2, taken, GL11C.GL_RGBA8);
-        GL43C.glDispatchCompute(work.size() * 27, 1, 1); MatterGl.barrier(); MatterGl.mark("solid");
+        MatterGl.run(work.size() * 27, 1, 1); MatterGl.barrier(); MatterGl.mark("solid");
         if (!on()) wipe();
     }
 
@@ -261,7 +261,7 @@ final class Bodies {
         List<Brick> on = touched; IntArray head = new IntArray(); for (Brick b : on) if (engine.grid.at[b.slot] == b) { head.add(b.slot); head.add(0); head.add(0); head.add(0); }
         int groups = head.n / ENTRY; if (groups == 0) return; data.n = lists.n = 0; send(head);
         MatterGl.write(0, m, MatterGl.RGBA16F); MatterGl.write(1, n, MatterGl.RGBA16F); MatterGl.write(2, scratch, MatterGl.RGBA16F);
-        for (int w = 0; w < 3; w++) { q.i("WHAT", w); GL43C.glDispatchCompute(groups * 8, 1, 1); MatterGl.barrier(); }
+        for (int w = 0; w < 3; w++) { q.i("WHAT", w); MatterGl.run(groups * 8, 1, 1); MatterGl.barrier(); }
         MatterGl.mark("out");
     }
 }

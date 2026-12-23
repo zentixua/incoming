@@ -55,12 +55,12 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
     /**
      * What a source standing at the place gives, on its side of the walls.
      *
+     * @param walls how many ways from the place end at a wall ({@link MatterBlocks#walls})
      * @param pent gas that waits behind closed walls, m³
      * @return the gas that waits now
      */
-    static double indoors(java.util.List<Release> in, MatterBlocks blocks, double x, double y, double z, double pent) {
+    static double indoors(java.util.List<Release> in, MatterBlocks blocks, int walls, double x, double y, double z, double pent) {
         if (in.isEmpty()) return pent;
-        int walls = blocks.walls(x, y, z);
         in.replaceAll(r -> { Release h = r.held(blocks, x, y, z); return walls < MatterBlocks.INSIDE ? h : h.roof(); });
         if (walls < MatterBlocks.WAYS) {
             for (int i = 0; pent > 0 && i < in.size(); i++) if (in.get(i).shape.kind() == Shape.Kind.BALL) { in.set(i, in.get(i).vented(pent)); pent = 0; }
@@ -79,6 +79,9 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
         return r == null ? null : r.times(real / (until - from));
     }
 
+    /** The same with the walls counted now. */
+    static double indoors(java.util.List<Release> in, MatterBlocks blocks, double x, double y, double z, double pent) { return in.isEmpty() ? pent : indoors(in, blocks, blocks.walls(x, y, z), x, y, z, pent); }
+
     Release times(double k) { return new Release(x, y, z, shape, amounts.times(k), uneven, seed, dust, roofed); }
 
     /**
@@ -96,8 +99,8 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
         double u = Math.max(Math.hypot(windX, windZ), .5), rise = 1.6 * Math.cbrt(amounts.heat() / dt / Math.PI) / u;
         double x = Math.min(Math.pow(2.5 * across / .6 / rise, 1.5), 12 * across), up = rise * Math.pow(x, 2 / 3.);
         if (up <= Math.max(shape.ay(), x >= 12 * across ? 2 * across : 0)) return this;
-        double foot = y + .5, open = Double.POSITIVE_INFINITY;
-        if (blocks.way(this.x, foot, z, this.x, y + up, z) != open || blocks.way(this.x, foot, z, this.x + x * windX / u, y + up, z + x * windZ / u) != open) return this;
+        double foot = y + .5;
+        if (!blocks.open(this.x, foot, z, this.x, y + up, z) || !blocks.open(this.x, foot, z, this.x + x * windX / u, y + up, z + x * windZ / u)) return this;
         return new Release(this.x, y, z, Shape.column(shape.x(), shape.y(), shape.z(), x * windX / u, up, x * windZ / u, shape.radius()), amounts, uneven, seed, dust, roofed);
     }
 
