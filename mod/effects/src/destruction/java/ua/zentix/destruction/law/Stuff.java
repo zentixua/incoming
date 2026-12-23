@@ -15,7 +15,7 @@ import ua.zentix.base.api.Material;
  * @param opens how far it moves until gas passes through it, m
  * @param cover share of the block's face it covers: the rest lets the wave through while it stands
  * @param cut group of the breaching charge table
- * @param natural ground may be made of it ({@link Frame#ground})
+ * @param natural ground may be made of it ({@link Frame.Ground})
  * @param rubble share of its blocks that stay as rubble: thickness times bulking
  * @param hold its numbers in the support law
  */
