@@ -37,6 +37,12 @@ public final class Destruction {
 
         /** Whatever did it has passed: now what lost its support falls. */
         void close();
+
+        /**
+         * Whether anything still falls, or just fell, because of it; true while it is open. Falls in one house are one fall: it lasts until the
+         * last of them has come to rest. The world has every block where it lies once this is false.
+         */
+        boolean falling();
     }
 
     /** Begins an event, or joins a fall of the same cause's player that still runs there. Protected land neither breaks nor falls. */
@@ -58,6 +64,11 @@ public final class Destruction {
                 if (!closed) w.close();
                 closed = true;
             }
+
+            @Override
+            public boolean falling() {
+                return DestructionMod.falls().runs(w);
+            }
         };
     }
 
@@ -67,6 +78,11 @@ public final class Destruction {
 
         @Override
         public void close() {}
+
+        @Override
+        public boolean falling() {
+            return false;
+        }
     };
 
     /** Heat or water took strength from a block: {@code left} is the share of what it had whole; 0: it goes. */
@@ -74,7 +90,7 @@ public final class Destruction {
         if (cause.may().breaks()) DestructionMod.falls().at(level, at, cause).weakened(at.getX(), at.getY(), at.getZ(), left);
     }
 
-    /** Whether anything falls, or just fell, round a place. */
+    /** Whether anything falls, or just fell, because of an event within this many blocks of a place. */
     public static boolean falls(ServerLevel level, BlockPos at, int within) {
         return DestructionMod.falls().busy(level, at, within);
     }

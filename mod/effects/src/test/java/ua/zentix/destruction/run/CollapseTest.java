@@ -10,6 +10,8 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import ua.zentix.destruction.law.Buildings;
+import ua.zentix.destruction.law.Opening;
+import ua.zentix.destruction.law.Removals;
 import ua.zentix.destruction.law.Stuffs;
 import ua.zentix.destruction.law.Town;
 
@@ -158,5 +160,30 @@ class CollapseTest {
             assertEquals(left < .5f, w.gone.size() > 60);
         }
         c.free();
+    }
+
+    @Test
+    void aHeapIsLeftOfAHouse() {
+        for (double kg : new double[]{20, 50, 150}) {
+            Town t = new Town().house(0, 0, 8, 8, 4, Stuffs.BRICK, Stuffs.BRICK);
+            Removals r = Opening.contact(t, 4, 5, 4, 0, -1, 0, 0, kg, 1, new Removals());
+            Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+            c.open();
+            int dust = 0;
+            for (int i = 0; i < r.size; i++) {
+                c.remove(r.x[i], r.y[i], r.z[i], r.vx[i], r.vy[i], r.vz[i], r.crushed[i]);
+                if (r.crushed[i]) dust++;
+            }
+            c.close();
+            World w = run("house, %.0f kg on the roof".formatted(kg), c);
+            int in = 0;
+            for (long k : w.lies) {
+                long x = (k >> 40) - 4096, z = (k & 0xFFFFF) - 4096;
+                if (x >= 0 && x < 8 && z >= 0 && z < 8) in++;
+            }
+            System.out.printf("house, %.0f kg: %d broken out (%d to dust), %d lie inside, %d outside%n", kg, r.size, dust, in, w.lies.size() - in);
+            if (kg == 150) assertTrue(w.lies.size() >= r.size / 3, "nothing is left of a broken house");
+            c.free();
+        }
     }
 }

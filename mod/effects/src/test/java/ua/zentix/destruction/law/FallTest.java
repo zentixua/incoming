@@ -106,7 +106,8 @@ class FallTest {
     void groundIsGroundAndAStoneWallIsAWall() {
         Town t = new Town().box(0, 0, 0, 10, 6, 0, Stuffs.ROCK);
         t.ground = Stuffs.ROCK;
-        assertTrue(Frame.ground(t, 5, -1, 5) && Frame.ground(t, 5, 0, 0) && !Frame.ground(t, 5, 3, 0));
+        Frame.Ground g = new Frame.Ground(t);
+        assertTrue(g.is(5, -1, 5) && g.is(5, 0, 0) && !g.is(5, 3, 0));
         assertTrue(go("wall of plain stone, undercut", t, box(t, 0, 0, 0, 10, 1, 0)).fell.size() > 40);
     }
 
@@ -166,5 +167,96 @@ class FallTest {
         t.box(0, 12, 0, 9, 12, 8, Stuffs.CONCRETE);
         Fall f = go("house in a slope, two walls", t, box(t, 0, 6, 0, 9, 10, 0));
         for (int[] b : f.fell) assertTrue(!t.at(b[0], b[1], b[2]).natural() || b[1] > 5, "hill fell");
+    }
+
+    /** A brick house whose walls are gone but for {@code foot} blocks from each corner, its roof with a hole of {@code hole} blocks. */
+    private static int roofLeft(Stuff top, int wide, int foot, int hole) {
+        int e = wide - 1, from = (wide - hole) / 2;
+        Town t = new Town().box(0, 0, 0, e, 4, e, Stuffs.BRICK).box(1, 0, 1, e - 1, 4, e - 1, Stuff.AIR).box(0, 5, 0, e, 5, e, top);
+        Removals r = box(t, from, 5, from, from + hole - 1, 5, from + hole - 1);
+        for (int x = 0; x < wide; x++) for (int z = 0; z < wide; z++) for (int y = 0; y < 5; y++)
+            if (t.at(x, y, z).solid() && (Math.min(x, e - x) >= foot || Math.min(z, e - z) >= foot)) r.add(x, y, z, 0, 0, 0, false, false);
+        return go(top.name() + " roof " + wide + ", corners " + foot + ", hole " + hole, t, r).fell.size();
+    }
+
+    @Test
+    void aWideRoofDoesNotStandOnFourPosts() {
+        for (Stuff top : new Stuff[]{Stuffs.BOARDS, Stuffs.CONCRETE, Stuffs.MASONRY}) {
+            for (int hole : new int[]{0, 3, 5}) assertTrue(roofLeft(top, 9, 1, hole) >= 81 - hole * hole, "9 wide, hole " + hole);
+            assertEquals(0, roofLeft(top, 5, 1, 0), "a shed's roof is held by four posts");
+            assertEquals(0, roofLeft(top, 7, 2, 0), "corners of a wall hold a small roof");
+        }
+    }
+
+    /** Players build what no engineer would: a house beside its own foot, on a stalk. It stood, so a block mined off it does not fell it; half its foot does. */
+    @Test
+    void whatStoodAskewStands() {
+        Town t = new Town().box(0, 0, 0, 2, 5, 2, Stuffs.LOG).box(0, 6, 0, 13, 6, 6, Stuffs.BOARDS).box(1, 7, 0, 13, 12, 0, Stuffs.BOARDS).box(1, 7, 6, 13, 12, 6, Stuffs.BOARDS);
+        for (int[] b : new int[][]{{0, 3, 0}, {2, 1, 2}, {5, 9, 0}, {13, 6, 3}})
+            assertTrue(go("house beside its foot, one block", t, box(t, b[0], b[1], b[2], b[0], b[1], b[2])).fell.size() < 5);
+        assertTrue(go("house beside its foot, the foot", t, box(t, 1, 1, 0, 2, 3, 2)).fell.size() > 150);
+        Town pole = new Town().box(0, 0, 0, 0, 19, 0, Stuffs.LOG);
+        assertTrue(go("pole, its top", pole, box(pole, 0, 19, 0, 0, 19, 0)).fell.isEmpty());
+    }
+
+    /** A slab of plain stone on a stalk is a roof and not the ground. */
+    @Test
+    void aStoneRoofIsNotTheGround() {
+        Town t = new Town().box(3, 0, 3, 4, 6, 4, Stuffs.LOG).box(0, 7, 0, 7, 9, 7, Stuffs.ROCK);
+        assertTrue(go("stone roof on a stalk", t, box(t, 3, 2, 3, 4, 3, 4)).fell.size() > 150);
+    }
+
+    /** Leaves laid corner to corner go with their trunk. */
+    @Test
+    void leavesOverEdgesFollowTheTrunk() {
+        Town t = new Town().box(0, 0, 0, 0, 8, 0, Stuffs.LOG);
+        for (int k = 1; k <= 4; k++) t.box(k, 8 + k, 0, k, 8 + k, 0, Stuffs.LEAVES).box(-k, 8 + k, 0, -k, 8 + k, 0, Stuffs.LEAVES);
+        assertEquals(5 + 8, go("tree of corners", t, box(t, 0, 2, 0, 0, 3, 0)).fell.size(), "the trunk above the cut and all its leaves");
+    }
+
+    /** Skyblock: an island is its own ground, however thin and wide, and a big floor in the air does not come down for one block. */
+    @Test
+    void thinIslandsStay() {
+        for (Stuff of : new Stuff[]{Stuffs.SOIL, Stuffs.ROCK, Stuffs.MASONRY}) for (int wide : new int[]{17, 31}) {
+            Town t = new Town().box(0, 40, 0, wide - 1, 42, wide - 1, of);
+            t.ground = Stuff.AIR;
+            for (int k = 0; k < 6; k++) {
+                int x = k * 5 % wide, z = k * 7 % wide;
+                assertTrue(go(of.name() + " island " + wide, t, box(t, x, 42, z, x, 42, z)).fell.size() < 5);
+            }
+        }
+        Town home = new Town().box(0, 40, 0, 8, 42, 8, Stuffs.SOIL).box(2, 43, 2, 6, 46, 6, Stuffs.BOARDS).box(3, 43, 3, 5, 45, 5, Stuff.AIR);
+        home.ground = Stuff.AIR;
+        for (int[] b : go("house on an island, a crater beside it", home, box(home, 0, 41, 0, 1, 42, 1)).fell) assertTrue(!home.at(b[0], b[1], b[2]).natural(), "the island falls");
+        Town stone = new Town().box(0, 40, 0, 14, 42, 14, Stuffs.SOIL).box(6, 43, 6, 7, 48, 7, Stuffs.LOG).box(3, 49, 3, 10, 50, 10, Stuffs.ROCK);
+        stone.ground = Stuff.AIR;
+        assertTrue(go("stone roof on an island", stone, box(stone, 6, 44, 6, 7, 45, 7)).fell.size() > 120);
+    }
+
+    /** The crust over a cave or a cellar goes on into deep ground: a house over it loses what it would lose elsewhere. */
+    @Test
+    void groundOverACaveIsGround() {
+        int plain = go("flats, end", Buildings.flats(), box(Buildings.flats(), 0, 0, 0, 11, 7, 11)).fell.size();
+        for (int[] cave : new int[][]{{14, 20, 4}, {12, 21, 3}, {10, 25, 2}, {25, 32, 3}}) {
+            Town t = Buildings.flats().box(cave[0], -cave[2] - 6, -4, cave[1], -cave[2] - 1, 16, Stuff.AIR);
+            Fall f = go("flats over a cave " + cave[2] + " deep", t, box(t, 0, 0, 0, 11, 7, 11));
+            int soil = 0;
+            for (int[] b : f.fell) if (b[1] < 0) soil++;
+            assertTrue(soil == 0 && Math.abs(f.fell.size() - plain) < 50, "ground fell: " + soil);
+        }
+    }
+
+    /** Land full of caves is still ground, not a building of a hundred thousand blocks to be reckoned through. */
+    @Test
+    void cavesAreNotReckonedThrough() {
+        Town t = new Town();
+        for (int x = -48; x < 72; x += 12) for (int z = -48; z < 60; z += 12) for (int y = -40; y < -4; y += 9) t.box(x, y, z, x + 7, y + 4, z + 7, Stuff.AIR);
+        t.box(0, 0, 0, 8, 5, 8, Stuffs.BRICK).box(1, 0, 1, 7, 4, 7, Stuff.AIR);
+        for (int y : new int[]{0, -4}) {
+            Removals r = box(t, 0, y, 0, 1, y, 1);
+            Frame f = Frame.around(t, r.x, r.y, r.z, r.size, 48);
+            go("house over caves, " + y, t, r);
+            assertTrue(f.n < 3000, "looks at " + f.n);
+        }
     }
 }

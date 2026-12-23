@@ -51,7 +51,7 @@ public final class Opening {
         for (Cut m : Cut.values()) cut[m.ordinal()] = m.depth(kg, c);
         double soil = crater(kg, deep) * scale;
         double reach = Math.max(cut[Cut.EARTH.ordinal()] + 1, soil + deep + 1);
-        double straight = through(cells, cx, cy, cz, ax, ay, az, cut, reach);
+        double straight = through(cells, cx, cy, cz, ax, ay, az, cut, reach, 0);
         if (straight >= 0) out.through = 1 - straight * straight * straight;
 
         int r = (int) Math.ceil(reach), bx = floor(cx), by = floor(cy), bz = floor(cz);
@@ -65,7 +65,7 @@ public final class Opening {
             // the struck block itself is entered straight on
             boolean first = d < .87;
             if (first || in >= (s.natural() ? INTO_GROUND : INTO)) {
-                double t = first ? straight : through(cells, cx, cy, cz, dx / d, dy / d, dz / d, cut, reach);
+                double t = first ? straight : through(cells, cx, cy, cz, dx / d, dy / d, dz / d, cut, reach, d);
                 if (t >= 0) {
                     double share = first ? 0 : t;
                     double v = 2.2 - 2 * share;
@@ -133,9 +133,9 @@ public final class Opening {
 
     /**
      * From the charge along a unit way: material passed as a share of what the charge cuts, when the way ends in open space before the
-     * share is used up; -1 if it does not.
+     * share is used up; -1 if it does not, or if it comes out before {@code to}: what stands across a room is not cut by contact.
      */
-    private static double through(Cells cells, double ox, double oy, double oz, double dx, double dy, double dz, double[] cut, double reach) {
+    private static double through(Cells cells, double ox, double oy, double oz, double dx, double dy, double dz, double[] cut, double reach, double to) {
         double t = 1e-4, used = 0, entered = -1;
         while (t < reach + 1) {
             double x = ox + dx * t, y = oy + dy * t, z = oz + dz * t;
@@ -148,7 +148,7 @@ public final class Opening {
                 used += step * s.thickness() / cut[s.cut().ordinal()];
                 if (used > 1) return -1;
             } else if (entered >= 0) {
-                return used;
+                return t < to ? -1 : used;
             } else if (t > 1.2) {
                 return -1;
             }
