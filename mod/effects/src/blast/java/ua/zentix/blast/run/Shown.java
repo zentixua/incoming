@@ -36,6 +36,11 @@ public final class Shown {
     /** The fireball, m for the cube root of a kilogram. */
     public static final double BALL = 1.7;
 
+    /** How long the ball burns, s. */
+    public static double burns(double kg) {
+        return .2 * Math.pow(kg, .35);
+    }
+
     private record News(Cause cause, Vec3 at, Seen seen) {}
     private record Told(Running.Event<Seen> event, long until) {}
 

@@ -16,6 +16,7 @@ import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -23,6 +24,9 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.base.Base;
+import ua.zentix.base.api.Cause;
+import ua.zentix.base.api.Consequences;
+import ua.zentix.base.api.Heat;
 import ua.zentix.blast.law.Blast;
 import ua.zentix.blast.run.Takeover;
 
@@ -31,13 +35,24 @@ import ua.zentix.blast.run.Takeover;
 @PrefixGameTestTemplate(false)
 public final class BlastGameTests {
     private static boolean on;
-    private static final Takeover TAKEOVER = new Takeover(x -> on);
+    private static final Takeover TAKEOVER = new Takeover(Base.id("lab_blast"), x -> on);
 
     static {
         TAKEOVER.register(NeoForge.EVENT_BUS);
         // the server has started before the tests are loaded
         Blast.warm();
+        Consequences.register(Base.id("lab_blast"), new Consequences() {
+            @Override
+            public void heat(ServerLevel level, Heat heat, Cause cause) {
+                if (heat instanceof Heat.Pulse p) pulses.add(new Lit(p, cause, level.getBlockState(BlockPos.containing(p.at()).below())));
+            }
+        });
     }
+
+    /** Heat given, and the block under the charge at that moment. */
+    private record Lit(Heat.Pulse pulse, Cause cause, BlockState under) {}
+
+    private static final List<Lit> pulses = new ArrayList<>();
 
     /** A floor of {@code half} blocks round a corner in the air, its chunks kept loaded. */
     private static BlockPos floor(GameTestHelper test, int place, int half, Block of) {
@@ -238,6 +253,28 @@ public final class BlastGameTests {
             test.assertTrue(fish[1].getHealth() == fish[1].getMaxHealth(), "the wall let the shock through");
             test.assertTrue(count(level, o.offset(-20, -6, -20), o.offset(20, -1, 20), Blocks.STONE) == before, "a charge in water dug");
             fish[1].discard();
+            test.succeed();
+        });
+    }
+
+    /** The mod that asked for the laws gets the heat of a charge in air while the blocks still stand; water leaves none. */
+    @GameTest(template = "pad", batch = "heat", timeoutTicks = 60)
+    public static void heatComesBeforeTheBlocksGo(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        BlockPos o = floor(test, 20, 6, Blocks.HAY_BLOCK), w = floor(test, 21, 6, Blocks.STONE);
+        fill(level, w.offset(-3, -3, -3), w.offset(3, -1, 3), Blocks.WATER);
+        on = true;
+        pulses.clear();
+        test.runAfterDelay(2, () -> {
+            tnt(level, o.getX() + .5, o.getY(), o.getZ() + .5, 1);
+            tnt(level, w.getX() + .5, w.getY() - 2, w.getZ() + .5, 1);
+        });
+        test.runAfterDelay(30, () -> {
+            test.assertTrue(pulses.size() == 1, "pulses: " + pulses.size());
+            Lit l = pulses.getFirst();
+            test.assertTrue(l.under.is(Blocks.HAY_BLOCK) && !level.getBlockState(o.below()).is(Blocks.HAY_BLOCK), "the hay was gone before its heat, or never went");
+            test.assertTrue(l.cause.may().burns() == level.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK), "the world's rule for fire is not passed on");
+            test.assertTrue(l.pulse.on(3) > 5e4 && l.pulse.on(3) < 1.2e5, "J/m2 at 3 m: " + l.pulse.on(3));
             test.succeed();
         });
     }

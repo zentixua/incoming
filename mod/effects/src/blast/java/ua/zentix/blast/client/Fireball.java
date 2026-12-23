@@ -22,7 +22,7 @@ final class Fireball {
     /** @param high over the ground, m */
     Fireball(double kg, double high) {
         radius = Shown.BALL * Math.cbrt(kg);
-        burns = .2 * Math.pow(kg, .35);
+        burns = Shown.burns(kg);
         // on the ground it is squeezed up, not half buried
         foot = high >= radius ? 0 : .45 * radius * (1 - high / radius);
         double u = radius * radius * radius, m = 0, f = u * G * (1 - AIR / BURNT), h = 0, t = burns;

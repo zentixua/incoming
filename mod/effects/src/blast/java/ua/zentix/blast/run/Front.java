@@ -38,12 +38,13 @@ final class Front {
     /**
      * Blocks that answer explosions themselves go here and now, the game's way.
      *
+     * @param lights  the explosion leaves fire
      * @param allowed places left after claims and other mods had their say
      */
-    Front(ServerLevel level, Explosion x, Cause cause, BlockWindow window, Blast blast, List<BlockPos> allowed) {
+    Front(ServerLevel level, Explosion x, Cause cause, boolean lights, BlockWindow window, Blast blast, List<BlockPos> allowed) {
         this.level = level;
         this.x = x;
-        fire = cause.may().burns();
+        fire = lights;
         Set<BlockPos> left = new HashSet<>(allowed);
         int n = 0, max = Math.min(blast.size, left.size());
         place = new long[max];

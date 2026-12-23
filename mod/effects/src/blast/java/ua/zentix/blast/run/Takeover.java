@@ -20,6 +20,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -37,9 +38,10 @@ import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.registries.datamaps.DataMapsUpdatedEvent;
-import ua.zentix.base.Base;
 import ua.zentix.base.api.BlockWindow;
 import ua.zentix.base.api.Cause;
+import ua.zentix.base.api.Consequences;
+import ua.zentix.base.api.Heat;
 import ua.zentix.base.api.OwnExplosions;
 import ua.zentix.base.api.WorkBudget;
 import ua.zentix.base.api.WorldRules;
@@ -62,7 +64,10 @@ public final class Takeover {
     /** Farthest looked down for the ground, blocks. */
     private static final int LOOKS = 24;
     private static final Field FIRE = ObfuscationReflectionHelper.findField(Explosion.class, "fire");
-    private static final ResourceLocation ORIGIN = Base.id("explosions");
+    /** Heat that reaches surfaces as light and hot gas, J a kilogram: a tenth of the charge's; at three metres from a TNT it lights leaves and wool, not planks (est.). */
+    private static final double HEAT = 4.6e5;
+    /** It lights nothing beyond so many radii of the ball (est.). */
+    private static final double LIGHTS = 3;
 
     /** One explosion waiting for its turn. */
     private record Waiting(Explosion explosion, List<LivingEntity> bodies) {}
@@ -98,6 +103,7 @@ public final class Takeover {
     /** One answer per state, asked thousands of times a blast. Never cleared but replaced: in a single-player game the client's thread tells of new data too. */
     private volatile Map<BlockState, Stuff> known = new Reference2ObjectOpenHashMap<>();
     private final Map<ServerLevel, Going> going = new IdentityHashMap<>();
+    private final ResourceLocation origin;
     private final Predicate<Explosion> ours;
     private final Blast blast = new Blast();
     /** Set while the list of blocks is offered to other mods. */
@@ -107,9 +113,11 @@ public final class Takeover {
     public long spent, longest, law;
 
     /**
+     * @param origin whose they are: {@link Consequences} of that mod get their heat
      * @param ours false for an explosion that stays as its author made it
      */
-    public Takeover(Predicate<Explosion> ours) {
+    public Takeover(ResourceLocation origin, Predicate<Explosion> ours) {
+        this.origin = origin;
         this.ours = ours;
     }
 
@@ -200,9 +208,18 @@ public final class Takeover {
         law += System.nanoTime() - t0;
         Bodies.harm(level, x, x.center(), x.radius(), blast, w.bodies);
         if (Water.in(world::stuff, cx, cy, cz)) Bodies.swimmers(level, x, world::stuff, Charge.ofPower(x.radius()));
-        Cause cause = cause(x);
-        g.shown.add(cause, x.center(), seen(world, world::stuff, x.center(), Charge.ofPower(x.radius()), x.interactsWithBlocks() && blast.contact.size > 0));
+        Cause cause = cause(level, x);
+        Shown.Seen seen = seen(world, world::stuff, x.center(), Charge.ofPower(x.radius()), x.interactsWithBlocks() && blast.contact.size > 0);
+        g.shown.add(cause, x.center(), seen);
+        heat(level, x.center(), seen, cause);
         if (x.interactsWithBlocks()) goes(level, x, cause, world, blast, g);
+    }
+
+    /** Before the front takes a block: what burns must still be there. Water leaves none of it. */
+    private static void heat(ServerLevel level, Vec3 at, Shown.Seen s, Cause cause) {
+        if (s.water() > 0) return;
+        double ball = Shown.BALL * Math.cbrt(s.kg());
+        Consequences.of(cause).heat(level, new Heat.Pulse(at, HEAT * s.kg(), Shown.burns(s.kg()), LIGHTS * ball), cause);
     }
 
     /** What lies under it, and how far. */
@@ -251,8 +268,9 @@ public final class Takeover {
                 g.until.remove(l);
             }
             Bodies.harm(level, x, at, Math.cbrt(kg / Charge.PER_POWER), laws.join(), level.getEntitiesOfClass(LivingEntity.class, AABB.ofSize(at, 2 * Wave.FURTHEST, 2 * Wave.FURTHEST, 2 * Wave.FURTHEST)));
-            Cause cause = cause(x);
+            Cause cause = cause(level, x);
             g.shown.add(cause, at, seen);
+            heat(level, at, seen, cause);
             goes(level, x, cause, left, laws.join(), g);
             return true;
         });
@@ -273,16 +291,16 @@ public final class Takeover {
         }
     }
 
-    private static Cause cause(Explosion x) {
+    private Cause cause(ServerLevel level, Explosion x) {
         Entity by = x.getDirectSourceEntity();
-        return Cause.of(ORIGIN, x.getIndirectSourceEntity() instanceof Player p ? p : null, by == null ? null : by.getType(), new WorldRules(true, true, lights(x), true, true));
+        return Cause.of(origin, x.getIndirectSourceEntity() instanceof Player p ? p : null, by == null ? null : by.getType(), new WorldRules(true, true, lights(x) || level.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK), true, true));
     }
 
     private void goes(ServerLevel level, Explosion x, Cause cause, BlockWindow window, Blast blast, Going g) {
         List<BlockPos> list = new ArrayList<>(blast.size);
         for (int i = 0; i < blast.size; i++) list.add(BlockPos.of(blast.place[i]));
         list = offer(level, x, list);
-        Front front = new Front(level, x, cause, window, blast, list);
+        Front front = new Front(level, x, cause, lights(x), window, blast, list);
         front.each(p -> g.until.put(p, level.getGameTime() + Going.TICKS));
         if (front.tick()) g.fronts.add(front);
     }

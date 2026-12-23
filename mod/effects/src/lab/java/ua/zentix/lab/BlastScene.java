@@ -7,11 +7,12 @@ import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
+import ua.zentix.base.Base;
 import ua.zentix.blast.run.Takeover;
 
 /** The game's own TNT under our laws, to look at: in a field, by a house, in a pond. */
 record BlastScene(BiConsumer<ServerLevel, BlockPos> builds, Vec3 tnt, Vec3 eye, Vec3 target) implements LabScene {
-    private static final Takeover OURS = new Takeover(x -> true);
+    private static final Takeover OURS = new Takeover(Base.id("lab_blast"), x -> true);
     private static boolean on;
 
     static final BlastScene FIELD = new BlastScene((level, at) -> {}, new Vec3(.5, 0, .5), new Vec3(-22, 3, -14), new Vec3(0, 5, 0));
