@@ -11,7 +11,7 @@ A charge of any origin, known only by kilograms and place: its wave, gases, harm
 
 ## Parts
 - `law/`: pure, no game classes. `Blast` runs one charge: contact, `Wave` (one pass over cells), `Room` (gases under a roof), into a list of blocks in the order they go. `Harm` for bodies, `Water` for a charge in water, `Charge` for kilograms.
-- `api/Detonation`: what others call: a charge by kilograms, with its way, face and depth, pierced blocks and fuel; answers went off, refused or not ready.
+- `api/Detonation`: what others call: a charge by kilograms, with its way, face and depth, pierced blocks and fuel; answers went off, refused or not ready, and says when its last block has left the world (`gone`).
 - `run/`: the server. `Blasts` is the one queue of all blasts and the memory of what they have taken; `Takeover` gives it ordinary explosions, `Ordered` the charges of `Detonation`; `Author` keeps what the explosion's maker has ruled (its damage calculator); `Heap` joins touching TNT into one charge, as far as its fire reaches: a long line burns along; `Front` hands blocks to destruction tick by tick; `Bodies` hurts; `Shown` tells the clients; `Quiet` silences the game's own puff and bang.
 - `client/`: `BlastClient` starts it all from `Shown.Seen`; `LandBlast` and `WaterBlast` give causes to the matter engine; `Fireball` is the law of the fire, `FireDraw` its picture; `Bits` are solid bits as the game's particles.
 
@@ -25,6 +25,8 @@ A charge of any origin, known only by kilograms and place: its wave, gases, harm
 - A salvo is counted a few charges at a time, and each wave is freed once bodies have felt it: a strong one takes tens of megabytes. Only the breaking waits for all.
 - A charge on a face starts just before it, in the open: a point on the face rounds into the wall itself for three of the six directions (`wallShadesFromEverySide`). Of a buried one, wave, fire and sound get only what `Charge.vents`; the crater gets it whole (`buriedChargeIsQuietAbove`).
 - A stopping server ends every blast (`Blasts.finish`, LOW: after the mods' own ends) and only then the falls (LOWEST).
+- Beyond its own radius the wave is no longer followed through blocks: `Far` takes what came out at the rim on average (a charge in a cellar breaks few windows) and gives destruction a field of load for the glass, up to 240 m (`windowsGoFarAway`).
+- Gases go into a covered space by the share of ways from the charge that end in it (`Room.spread`): all in a room, about half from a hole in its roof or through what the charge itself breaks. Never by the cell the charge lies in alone: that is all or nothing (`gasesGoIntoTheRoomThroughAHole`). They leak while a broken wall flies out of the way, so they spend themselves from room to room (`gasesSpendThemselvesFromRoomToRoom`).
 - Laws that fail are logged and the charge is answered as refused: they must not throw into the tick.
 - Heat goes to `Consequences` of the cause's origin, before the front starts. A library lights nothing itself.
 - Clients are told kilograms, height, water and ground, never a look: a new look needs no new packet. A late joiner gets the smoke at its age, without flash and sound.

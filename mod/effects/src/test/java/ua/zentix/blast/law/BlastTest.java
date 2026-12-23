@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import ua.zentix.base.api.Shock;
+import ua.zentix.destruction.law.Buildings;
 import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Stuff;
 import ua.zentix.destruction.law.Stuffs;
@@ -162,6 +163,44 @@ class BlastTest {
             assertTrue(count(b, y, Stuffs.BOARDS) > 40);
             for (int i = 1; i < b.size; i++) assertTrue(b.seconds[i] >= b.seconds[i - 1]);
         }
+    }
+
+    /** From a hole in the roof half the gases go down: the house bursts, from a charge on the roof they go the same way through what it breaks. */
+    @Test
+    void gasesGoIntoTheRoomThroughAHole() {
+        Yard y = new Yard().house(-4, -4, 4, 4, 4, Stuffs.BRICK, Stuffs.BOARDS), holed = new Yard().house(-4, -4, 4, 4, 4, Stuffs.BRICK, Stuffs.BOARDS).box(0, 4, 0, 0, 4, 0, Stuff.AIR);
+        Blast in = new Blast(), hole = new Blast(), on = new Blast(), over = new Blast();
+        in.run(y, .5, 2, .5, 50, 0, 0, 0, 1);
+        hole.run(holed, .5, 4.2, .5, 50, 0, 0, 0, 1);
+        on.run(y, .5, 5.05, .5, 50, 0, -1, 0, 1);
+        over.run(y, .5, 9, .5, 50, 0, 0, 0, 1);
+        int walls = 0;
+        for (int a = -4; a <= 4; a++) for (int b = 0; b < 4; b++) for (int c = -4; c <= 4; c++) if (y.at(a, b, c) == Stuffs.BRICK) walls++;
+        String told = "share in / hole / on / over: " + in.room.share + " " + hole.room.share + " " + on.room.share + " " + over.room.share + "; walls " + count(in, y, Stuffs.BRICK) + " " + count(hole, holed, Stuffs.BRICK) + " " + count(on, y, Stuffs.BRICK) + " of " + walls;
+        System.out.println(told);
+        assertEquals(1, in.room.share, told);
+        assertEquals(0, over.room.share, told);
+        assertTrue(hole.room.share > .3 && hole.room.share < .6 && on.room.share > .3 && on.room.share < .6, told);
+        assertTrue(count(hole, holed, Stuffs.BRICK) > walls / 2 && count(on, y, Stuffs.BRICK) <= count(hole, holed, Stuffs.BRICK), told);
+    }
+
+    /** In a block of flats 50 kg takes the rooms next to it, not the house; on its wall the last centimetre changes nothing. */
+    @Test
+    void gasesSpendThemselvesFromRoomToRoom() {
+        Cells flats = Buildings.flats();
+        Blast in = new Blast(), before = new Blast(), at = new Blast();
+        in.run(flats, 9.5, 4.5, 3.5, 50, 0, 0, 0, 1);
+        double far = 0;
+        for (int i = 0; i < in.size; i++) {
+            long p = in.place[i];
+            if (flats.at(Room.x(p), Room.y(p), Room.z(p)) == Stuffs.BRICK) far = Math.max(far, Math.hypot(Room.x(p) - 9, Math.hypot(Room.y(p) - 4, Room.z(p) - 3)));
+        }
+        before.run(flats, 9.5, 4.5, -.05, 50, 0, 0, 1, 1);
+        at.run(flats, 9.5, 4.5, 0, 50, 0, 0, 1, 1);
+        System.out.println("flats, 50 kg: inside " + in.size + " up to " + far + " m, on the wall " + before.size + " and " + at.size);
+        assertTrue(far > 6 && far < 14, "" + far);
+        assertEquals(before.size, at.size, 5);
+        assertTrue(before.size > 50 && before.size < in.size, before.size + " of " + in.size);
     }
 
     @Test

@@ -10,10 +10,10 @@ paths:
 All that happens to blocks: what breaks, what loses its support, the fall as real rigid pieces, the pile. Borders and calls: `docs/design/modules.md`.
 
 ## Parts
-- `api/Destruction`: what others call. `cells(window)` for the laws; `open(level, at, cause)` → `remove`…, `close`; `weakened`, `falls`, `finish`.
+- `api/Destruction`: what others call. `cells(window)` for the laws; `open(level, at, cause)` → `remove`…, `close`; `weakened`, `falls`, `finish`; `sweep` for a wave far away, where only glass gives way.
 - `law/`: pure, no game classes, any thread. `Break` (a wave or gas on one block), `Opening` (a charge that touches), `Frame` (support), `Fall` (the end of a fall without motion).
 - `run/`: the running fall, no game classes. `Collapse` steps it at 1/60 s; `Track` turns a tick into bytes, `Shown` reads them on the client, both go on between by `Flight`. `Physics` loads Jolt, only `jolt/` names it.
-- `game/`: `Wreck` one running fall in the world, `Falls` all of them, `Seen` its window, `Materials` the base's facts as the laws read them.
+- `game/`: `Wreck` one running fall in the world, `Falls` all of them, `Seen` its window, `Materials` the base's facts as the laws read them, `Panes` the far glass.
 - `client/`: `FallsShown` (pieces), `PieceMesh`, `Struck` (dust and sound of blows), `InTheWay` (big pieces as walls to smoke).
 
 ## Laws
@@ -21,6 +21,7 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
 - Known limit of `Frame`: it counts how much load a bond carries, not how far, so a one-block rim of a blown-out roof can stand on posts nine blocks apart (scene `blast-inside`). Lowering a material's `shear` does not cure it; a plain term for bending (load times its way) makes failures run through a whole block of flats.
 - Only what was touched falls: `Frame` takes the state before the event as the measure, so a player's building that breaks the rules stands until it is hit. Balance too (`askew`): a part topples only when the event left it clearly worse than it stood.
 - Natural material is ground where it is deep or goes on into deep land, as a cave's roof does (`Frame.Ground`); a floor or a roof of plain stone is a part of the building. Land that floated before the event is its own ground (`island`). No bond starts above its own limit. Crowns are followed over edges as well as faces: players lay leaves corner to corner.
+- Far glass is not a fall: a pane holds nothing. `Panes` looks at loaded chunks only, from the middle outwards, and breaks what open air touches within 8 blocks, when the wave comes. Glass inside houses is the business of the near wave. A refused write is no error: a claim keeps its windows. Shards and sound are of a house front, not of a pane.
 - Dust and sound come from `Collapse.Blow`, the energy lost in a contact, never from a guess at how a house falls. Every place that takes energy from a piece adds a blow, once.
 
 ## Threads and order of a tick
