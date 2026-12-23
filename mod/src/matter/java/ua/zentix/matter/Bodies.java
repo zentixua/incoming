@@ -47,15 +47,15 @@ final class Bodies {
 
     private final MatterEngine engine;
     /** Openness of the low faces that the bodies take from what the blocks leave; w: 1 inside a body. 0: none yet. */
-    private int taken;
+    int taken;
     private int buffer; private long size;
     /** Bodies of the step; those drawn last, and the bricks they touched. */
-    private List<Held> all = new ArrayList<>();
+    List<Held> all = new ArrayList<>();
     private Set<Held> drawn = none();
     private final List<Brick> touched = new ArrayList<>();
     /** Bricks whose openness was read from the blocks since the last drawing: no body is in it. */
     private final Set<Brick> opened = none();
-    private double from, to;
+    double from, to;
     /** Counts of the last drawing, for checks: bodies, bricks, boxes at moments in the bricks' lists. */
     int bodies, bricks, tests;
     /** Speed of the fastest of them, m/s. */
@@ -74,21 +74,6 @@ final class Bodies {
     boolean any() { return !all.isEmpty(); }
 
     void close() { if (taken != 0) MatterGl.free(taken); if (buffer != 0) MatterGl.freeBuffers(buffer); }
-
-    /** For checks: what they take of the cells' low faces, as it is on the card. */
-    void taken(java.nio.FloatBuffer out) { if (taken != 0) { GL11C.glBindTexture(org.lwjgl.opengl.GL12C.GL_TEXTURE_3D, taken); GL11C.glGetTexImage(org.lwjgl.opengl.GL12C.GL_TEXTURE_3D, 0, GL11C.GL_RGBA, GL11C.GL_FLOAT, out); } }
-
-    /** For checks: from a point to the nearest box, m; 0 in one. */
-    double near(double x, double y, double z) {
-        double least = Double.POSITIVE_INFINITY;
-        for (Held h : all) { Solid.Pose p = (h.shown == null ? h.pose : h.shown).on(to); for (Solid.Box b : h.solid.boxes()) {
-            org.joml.Vector3d q = new Quaterniond(p.turn).conjugate().transform(new org.joml.Vector3d(x - p.x, y - p.y, z - p.z)).sub(b.x(), b.y(), b.z()); new Quaterniond(b.turn()).conjugate().transform(q);
-            least = Math.min(least, Math.sqrt(sq(Math.abs(q.x) - b.halfX()) + sq(Math.abs(q.y) - b.halfY()) + sq(Math.abs(q.z) - b.halfZ())));
-        } }
-        return least;
-    }
-
-    private static double sq(double over) { return over > 0 ? over * over : 0; }
 
     /** The bodies from now on. */
     void set(List<Held> now) { all = now; }

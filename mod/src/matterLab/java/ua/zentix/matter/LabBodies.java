@@ -58,7 +58,7 @@ final class LabBodies {
     private static double matter(MatterEngine e, double... box) { double[] h = e.held(box.length == 0 ? null : box); return h[0] + h[1] + h[2] + h[4]; }
 
     static void run(File out, Map<String, String> set) throws Exception {
-        List<String> only = set.containsKey("only") ? Arrays.asList(set.get("only").split(",")) : List.of("first", "piston", "rain", "jump", "pile", "storeys", "slab", "fog"); boolean bad = false;
+        List<String> only = set.containsKey("only") ? Arrays.asList(set.get("only").split(",")) : List.of("first", "piston", "rain", "jump", "pile", "storeys", "rest", "slab", "fog"); boolean bad = false;
         if (only.contains("first")) bad |= first(out);
         if (only.contains("piston")) bad |= piston(out, set);
         if (only.contains("rain")) bad |= rain(out);
@@ -69,6 +69,7 @@ final class LabBodies {
             bad |= pile(out, set); if (!set.containsKey("n")) bad |= pile(out, pit);
         }
         if (only.contains("storeys")) bad |= storeys(out, set);
+        if (only.contains("rest")) bad |= rest(out, set);
         if (only.contains("slab")) bad |= slab(out, set);
         if (only.contains("fog")) bad |= fog(out, set);
         if (only.contains("price")) price(out, set);
@@ -231,11 +232,30 @@ final class LabBodies {
             }
             e.solids(new ArrayList<>(all)); e.step(.05f, k == 0 ? smoke(0, 9, 0, 7, 9, 6, .1, Dust.GREY) : List.of()); double held = matter(e); if (k == 0) given = held;
             speed = Math.max(speed, e.topSpeed); div = Math.max(div, e.worstDivergence); most = Math.max(most, held); broken += e.broken;
-            if (set.containsKey("log")) System.out.printf(Locale.ROOT, "t %.2f speed %.0f div %.1f held %.1f bounded %d%s%n", e.time(), e.topSpeed, e.worstDivergence, held, e.bounded, set.containsKey("where") ? e.fastest(2) : "");
+            if (set.containsKey("log")) System.out.printf(Locale.ROOT, "t %.2f speed %.0f div %.1f held %.1f bounded %d%s%n", e.time(), e.topSpeed, e.worstDivergence, held, e.bounded, set.containsKey("where") ? LabFastest.of(e, 2) : "");
         }
         boolean fails = speed > 3.5 * fastest || most > 1.01 * given || matter(e) < .97 * given || broken > 0 || e.bounded > 0;
         System.out.printf(Locale.ROOT, "storeys: %s; fastest body %.0f m/s, air %.0f, divergence %.0f 1/s, held at most %.1f, at last %.1f of %.1f m² (%+.2f %%), broken %d, held back by the net %d times, %.0f s%n", fails ? "FAILS" : "holds", fastest, speed, div, most, matter(e), given, 100 * (most / given - 1), broken, e.bounded, (System.nanoTime() - t0) / 1e9);
         if (set.containsKey("shoot")) lab.save("storeys", 1); e.close(); return fails;
+    }
+
+    /** A large turned piece lies across uneven blocks and all but stands: .1 m/s and .1 rad/s, for 20 s, in a wind of 2 m/s. Its slits, a few hundredths of a face that change all the time, make no wind of their own. */
+    private static boolean rest(File out, Map<String, String> set) throws Exception {
+        double[] late = new double[2], off = new double[2]; long broken = 0; int bounded = 0, steps = (int) (f(set, "end", 20) / .05); long t0 = System.nanoTime();
+        for (int with = 0; with < 2; with++) {
+            LabWorld w = new LabWorld(-32, -32, 64, 64, -8, 32); java.util.Random r = new java.util.Random(2); for (int x = -7; x < 7; x++) for (int z = -5; z < 5; z++) { int h = r.nextInt(4); if (h > 0) w.box(x, 0, z, x + 1, h, z + 1, 2); }
+            MatterLab lab = new MatterLab(w, 320, out); MatterEngine e = lab.engine; e.law.angle = .05f; e.law.windX = 2; e.eye(0, 5, -20); List<Solid.Box> b = new ArrayList<>(); for (int i = 0; i < 8; i++) b.add(new Solid.Box(i % 4 * 3 - 4.5, i % 3 * .5 - .5, i / 4 * 4 - 2, 1.5, .5, 2));
+            Bodies.Held held = new Bodies.Held(new Solid(b), new Solid.Pose()); double given = 0;
+            for (int k = 0; k < steps; k++) {
+                double t = set.containsKey("still") ? 0 : k * .05; Solid.Pose p = new Solid.Pose(); p.when = e.time() + .05; p.y = 3.1 + .1 * Math.sin(t); p.vy = .1 * Math.cos(t); p.turn.rotationXYZ(.12 + .1 * Math.sin(t), .4, .15); p.wx = .1 * Math.cos(t); if (set.containsKey("still")) p.still(); held.pose = p;
+                if (with == 1) e.solids(new ArrayList<>(List.of(held))); e.step(.05f, k == 0 ? smoke(0, 3, 0, 7, 3, 5, .1, Dust.GREY) : List.of()); if (k == 0) given = matter(e);
+                if (k > 60) late[with] = Math.max(late[with], e.topSpeed); broken += e.broken;
+                if (set.containsKey("log") && k % 20 == 19) System.out.printf(Locale.ROOT, "t %.1f %s speed %.1f div %.1f held %+.2f %% bounded %d%s%n", e.time(), with == 1 ? "with" : "without", e.topSpeed, e.worstDivergence, 100 * (matter(e) / given - 1), e.bounded, set.containsKey("where") ? LabFastest.of(e, 1) : "");
+            }
+            bounded += e.bounded; off[with] = matter(e) / given - 1; e.close();
+        }
+        boolean fails = late[1] > late[0] + 3 || off[1] > .001 || off[1] < -.02 || broken > 0 || bounded > 0;
+        System.out.printf(Locale.ROOT, "rest, a piece that all but stands: %s; air past the wind after 3 s %.1f m/s, without it %.1f; held %+.2f %%, without it %+.2f %%, broken %d, held back by the net %d times, %.0f s%n", fails ? "FAILS" : "holds", late[1], late[0], 100 * off[1], 100 * off[0], broken, bounded, (System.nanoTime() - t0) / 1e9); return fails;
     }
 
     /** A van of two boxes, 12 m/s, through 3 m of fog. */
