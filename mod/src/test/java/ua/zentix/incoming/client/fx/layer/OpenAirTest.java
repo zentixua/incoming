@@ -114,4 +114,21 @@ class OpenAirTest {
         assertTrue(!OpenAir.engineCopies(2));
         assertTrue(OpenAir.engineCopies(3));
     }
+
+    /** Only a window with nothing of its own is wiped at once: one section held or awaited keeps the rest as they are. */
+    @Test
+    void aWindowIsWipedOnlyWhenNothingOfItIsHeld() {
+        long[] stored = new long[OpenAir.SECTIONS], keys = new long[OpenAir.SECTIONS];
+        java.util.Arrays.fill(stored, Long.MIN_VALUE);
+        int i = 0;
+        for (int sx = 0; sx < OpenAir.SIZE_XZ / 16; sx++)
+            for (int sy = 0; sy < OpenAir.SIZE_Y / 16; sy++)
+                for (int sz = 0; sz < OpenAir.SIZE_XZ / 16; sz++) keys[i++] = net.minecraft.core.SectionPos.asLong(sx, sy, sz);
+        assertTrue(OpenAir.nothingHeld(keys, stored));
+        int slot = OpenAir.slot(net.minecraft.core.SectionPos.x(keys[70]), net.minecraft.core.SectionPos.y(keys[70]), net.minecraft.core.SectionPos.z(keys[70]));
+        for (long have : new long[]{keys[70], ~keys[70]}) {
+            stored[slot] = have;
+            org.junit.jupiter.api.Assertions.assertFalse(OpenAir.nothingHeld(keys, stored));
+        }
+    }
 }

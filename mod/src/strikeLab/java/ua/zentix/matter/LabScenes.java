@@ -111,9 +111,48 @@ final class LabScenes {
             if (asked.computeIfAbsent(List.of(l, x, y, z), k -> step[0]) + lag <= step[0]) return w.fill(l, x, y, z, out);
             GameBlocks.estimate(l, x, y, z, (a, b) -> (int) w.height(a + .5f, b + .5f), null, out); return false;
         }
-        @Override public void reread(Place to) {
+        @Override public void reread(Place to, java.util.function.BooleanSupplier enough) {
             step[0]++; for (var k : List.copyOf(asked.keySet())) if (asked.get(k) + lag == step[0]) to.brick(k.get(0), k.get(1), k.get(2), k.get(3));
         }
+    }
+
+    /** What the card holds for each slot ({@code of} these, null: all): the matter's two halves, then what the blocks let through. */
+    private static byte[][] slots(MatterEngine e, boolean @org.jetbrains.annotations.Nullable [] of) {
+        int PAD = MatterEngine.PAD, ax = e.ax, ay = e.ay, x = ax * PAD, y = ay * PAD; byte[][] all = new byte[3 * e.grid.slots][]; java.nio.ByteBuffer b = org.lwjgl.system.MemoryUtil.memAlloc(x * y * e.az * PAD * 8);
+        for (int t = 0; t < 3; t++) {
+            int size = t < 2 ? 8 : 4; org.lwjgl.opengl.GL11C.glBindTexture(org.lwjgl.opengl.GL12C.GL_TEXTURE_3D, t == 0 ? e.m : t == 1 ? e.n : e.a);
+            org.lwjgl.opengl.GL11C.glGetTexImage(org.lwjgl.opengl.GL12C.GL_TEXTURE_3D, 0, org.lwjgl.opengl.GL11C.GL_RGBA, t < 2 ? org.lwjgl.opengl.GL30C.GL_HALF_FLOAT : org.lwjgl.opengl.GL11C.GL_UNSIGNED_BYTE, b);
+            for (int s = 0; s < e.grid.slots; s++) {
+                if (of != null && !of[s]) continue;
+                byte[] to = all[t * e.grid.slots + s] = new byte[PAD * PAD * PAD * size]; int at = s % ax * PAD + x * (s / ax % ay * PAD + y * (s / (ax * ay) * PAD));
+                for (int k = 0; k < PAD * PAD; k++) b.get((at + x * (k % PAD + y * (k / PAD))) * size, to, k * PAD * size, PAD * size);
+            }
+        }
+        org.lwjgl.system.MemoryUtil.memFree(b); return all;
+    }
+
+    private static byte[][] only(byte[][] all, boolean[] of) { byte[][] r = all.clone(); for (int i = 0; i < r.length; i++) if (!of[i % of.length]) r[i] = null; return r; }
+
+    /** A step prepared a piece a frame gives the same matter as one prepared at once, and until it is whole the matter seen stays as it was. */
+    static void pieces() {
+        MatterEngine[] e = new MatterEngine[2]; int most = 0;
+        for (int i = 0; i < 2; i++) {
+            LabWorld w = new LabWorld(-64, -64, 128, 128, -16, 32); w.box(4, 0, -20, 40, 20, 20, 2); w.box(4, 0, -16, 40, 16, 16, 0);
+            e[i] = new MatterEngine(64, new LateBlocks(w, 1, new HashMap<>(), new int[1])); e[i].wait = true; e[i].law.windX = 8; e[i].eye(0, 8, -40);
+        }
+        e[1].slice = 1;
+        for (int k = 0; k < 12; k++) {
+            List<Release> in = k % 6 > 1 ? List.of() : List.of(new Release(-7 + k, 4, k, Shape.ball(0, 0, 0, 3), new Amounts(500, 100, 0, 0, 0, 0, 0, 3000, 0, 0, 0), 0, 7 + k, Ground.TURF.dust, false));
+            e[0].step(.05f, in); int frames = 0; byte[][] before = slots(e[1], null); boolean[] of = new boolean[e[1].grid.slots]; for (int i = 0; i < of.length; i++) of[i] = e[1].grid.at[i] != null; e[1].begin(.05f, in);
+            for (double share = 0; e[1].busy(); share += .1, frames++) {
+                e[1].work(share);
+                if (e[1].preparing() && e[1].grid.changed && !Arrays.deepEquals(only(before, of), slots(e[1], of))) { System.out.println("FAILED: matter changed while step " + k + " was prepared"); System.exit(1); }
+            }
+            most = Math.max(most, frames); double[] whole = e[0].held(), parts = e[1].held();
+            if (!Arrays.equals(whole, parts) || !Arrays.equals(e[0].bricksByLevel(), e[1].bricksByLevel())) { System.out.printf("FAILED at step %d: %s, in pieces %s%n", k, Arrays.toString(whole), Arrays.toString(parts)); System.exit(1); }
+        }
+        System.out.printf(Locale.ROOT, "pieces: the same matter to the last bit; at most %d frames a step, bricks %s, refused %d%n", most, Arrays.toString(e[1].bricksByLevel()), e[1].grid.refused);
+        for (MatterEngine x : e) x.close();
     }
 
     /** A far rocket's smoke, given beside a corner of the coarse cells round its bricks: it stays where it was given. */

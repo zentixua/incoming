@@ -29,8 +29,10 @@ public final class StrikeLab {
         if (set.containsKey("define")) MatterPicture.defines = Stream.concat(Arrays.stream(MatterPicture.defines), Arrays.stream(set.get("define").split(","))).toArray(String[]::new);
         switch (args[0]) {
             case "bench" -> LabBench.run(out, set);
+            case "sums" -> LabBench.sums(out, set);
             case "fall" -> LabScenes.fall(out, set);
             case "tunnel" -> LabScenes.tunnel();
+            case "pieces" -> LabScenes.pieces();
             case "corner" -> LabScenes.corner();
             case "late" -> LabScenes.late(out, set);
             case "view" -> LabScenes.view(out, set);

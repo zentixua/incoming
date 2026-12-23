@@ -87,9 +87,13 @@ public final class Matter {
         private boolean sudden, wide, live;
         /** Age up to which its matter was given, s; NaN before the first step. */
         private double given = Double.NaN;
+        /** Age at which it could have begun, but a step already had enough to do; NaN: it did not wait. */
+        private double due = Double.NaN;
         private @Nullable Object wave;
         /** Gas shut in by the walls round it, m³. */
         private double pent;
+        /** Walls round it and the air's clock when they were counted, s. */
+        private int walls; private double counted = Double.NaN;
 
         private Event(MatterSource source, Vec3 at, double ground, double born, long seed) { this.source = source; this.at = at; this.ground = ground; this.born = born; this.seed = seed; }
 
@@ -215,6 +219,7 @@ public final class Matter {
         if (none || pass.failed() || source.emitters().isEmpty() && source.wave() == null) return e;
         // frames may not be drawn for long: what is over by now is not kept for them; what has a course of its own only its user can tell
         double now = around.now(0); drop(o -> o.burning == null && o.left == null && now - o.born > o.source.end() + PAST);
+        if (!pass.ready() || EXACT) MatterWarm.stop(); else MatterWarm.end();
         ClientGas.datum(ground); e.live = true; events.add(e);
         return e;
     }
@@ -259,7 +264,7 @@ public final class Matter {
     /** Begins anew at the present age of every event, as for a joiner: the air's clock has jumped, what hung in the air has moved on unseen. */
     public void again() {
         if (engine != null) { engine.close(); engine = null; }
-        anew(); idle = true; past = false; for (Event s : events) { s.given = Double.NaN; s.wave = null; s.pent = 0; }
+        anew(); idle = true; past = false; for (Event s : events) { s.given = s.due = Double.NaN; s.wave = null; s.pent = 0; s.counted = Double.NaN; }
     }
 
     /** The engine's time begins again: bodies that only waited for their blocks are gone. */
@@ -276,13 +281,22 @@ public final class Matter {
     private void free(String why) {
         boolean kept = engine != null || pass.holds(); long held = MatterGl.held();
         if (engine != null) { engine.close(); engine = null; }
-        anew(); blocks = null; idle = true; waited = 0; past = false; ClientGas.close(); pass.release();
+        MatterGl.unstock(); MatterWarm.stop(); anew(); blocks = null; idle = true; waited = 0; past = false; ClientGas.close(); pass.release();
         if (kept) LOG.info("[matter] {}: {} MB freed, {} bytes held", why, held >> 20, MatterGl.held());
     }
 
     /** Seconds of clean air after which nothing of the engine is kept: the next event then makes it anew, a hitch no series of them should pay for each time. */
     private static final long CLEAN = Long.getLong("matter.clean", 180) * 1_000_000_000L;
-    private long cleanSince;
+    private final Idle clean = new Idle();
+
+    /** How long something was held for nobody: not since the machine's start, which the clock counts from, or what is made ahead of the first event would go at once. */
+    static final class Idle {
+        private long since;
+
+        /** Whether what is held goes: {@code held} and not {@code used} for {@link #CLEAN}. */
+        boolean over(boolean used, boolean held, long now) { if (used || !held) since = now; return now - since > CLEAN; }
+    }
+
     /** The player wanted no matter at the last client tick. */
     private boolean none;
 
@@ -290,11 +304,9 @@ public final class Matter {
     public void tick(@Nullable ClientLevel level) {
         if (world != null && world != level) leave(level);
         drop(s -> s.level != level); leave(b -> b.level != level || b.stopping && !any());
-        none = !around.on(); if (!none) { pass.prepare(); MatterWarm.tick(level); }
+        none = !around.on(); if (!none) { pass.prepare(); if (pass.ready() && !EXACT && engine == null) { if (events.isEmpty()) MatterWarm.rehearse(level, around); } else MatterWarm.stop(); } else MatterWarm.stop();
         if (none) { drop(s -> true); leave(b -> true); free("effects quality is off"); }
-        long now = System.nanoTime();
-        if (any()) cleanSince = now;
-        else if ((engine != null || pass.holds()) && now - cleanSince > CLEAN) free("clean air");
+        if (clean.over(any(), engine != null || pass.holds() || MatterGl.stocked(), System.nanoTime())) free("clean air");
     }
 
     /** The player is in another world, null: in none; the old one's matter stays there. */
@@ -324,7 +336,7 @@ public final class Matter {
     /** What the view's last frame shows of the matter; null: none. */
     public @Nullable Seen seen(MatterView view) { return view.drawn && wants() && view.screen != null ? new Seen(shown, view.screen.front(), view.screen.picture) : null; }
 
-    boolean any() { return !events.isEmpty() || engine != null && engine.bricksInUse() > 0; }
+    boolean any() { return !events.isEmpty() || engine != null && (engine.bricksInUse() > 0 || engine.busy()); }
 
     private final double[] light = new double[7];
 
@@ -379,7 +391,7 @@ public final class Matter {
 
     /** Every event begins anew in a new engine. */
     private void afresh() {
-        engine.close(); engine = null; anew(); begun.afresh(); for (Event s : events) { s.given = Double.NaN; s.wave = null; s.pent = 0; }
+        engine.close(); engine = null; anew(); begun.afresh(); for (Event s : events) { s.given = s.due = Double.NaN; s.wave = null; s.pent = 0; s.counted = Double.NaN; }
     }
 
     /** The clock when the unseen past began, and the engine's time then; {@code rough}: fine steps were given up for it; {@code caught}: it is as old as the world. */
@@ -392,8 +404,23 @@ public final class Matter {
     /** Whether an event that gives {@code more} sources still goes into a step that has {@code taken} of {@code places}. */
     static boolean fits(int taken, int more, int places) { return more == 0 || taken == 0 && places > 0 || taken + more <= places; }
 
+    /**
+     * How long walls once counted are taken to stand, s; round a source in a building not before the age {@code BREAK}: its own strike breaks them. Walls fall and are seldom built, so one in the open is asked again after {@code OPEN}.
+     * Counting them for each of a raid's hundreds at every step took 5 to 20 ms.
+     */
+    private static final double STAND = .5, OPEN = 3, BREAK = 2;
+
+    /** Walls round an event of age {@code age} at {@code t} of the engine's clock. */
+    private int walls(Event s, double age, double t) {
+        boolean in = s.walls >= MatterBlocks.INSIDE;
+        if (age < BREAK && in || !(t - s.counted < (in ? STAND : OPEN)) || t < s.counted) { s.walls = blocks.walls(s.at.x - originX, s.at.y, s.at.z - originZ);
+            s.counted = world != null && world.getChunkSource().getChunkNow((int) Math.floor(s.at.x) >> 4, (int) Math.floor(s.at.z) >> 4) == null ? Double.NaN : t;       // walls that are not there yet count for this step only
+        }
+        return s.walls;
+    }
+
     /** It stands in a building. */
-    private boolean inside(Event s) { return blocks.walls(s.at.x - originX, s.at.y, s.at.z - originZ) >= MatterBlocks.INSIDE; }
+    private boolean inside(Event s, double age, double t) { return walls(s, age, t) >= MatterBlocks.INSIDE; }
 
     /** Age from which an event first met at {@code age} gives its matter, s. */
     static double from(double age) { return age > LATE ? age : 0; }
@@ -420,6 +447,23 @@ public final class Matter {
 
     private final Start begun = new Start();
 
+    /** What a frame gives to preparing a step, ns, and 1 ms more to the blocks; up to twice that while the matter falls behind. No frame may be more than 8 ms longer by the engine. */
+    private static final long SLICE = 2_500_000;
+
+    /** Volumes of a new engine that a frame makes: the first matter comes some five frames later instead of stopping one for all of them. */
+    private static final int VOLUMES = 4;
+    private long stocking, stocked;
+
+    /** How far the matter is behind the moment shown, s, more than the step under way. */
+    double behind;
+    /** Behind by more, s, the steps are twice as long. */
+    private static final double LAG = .2;
+    /** Length of the last step looked at, s. */
+    private float taken = STEP;
+
+    /** What a frame takes of late, s: one long frame of the game's does not make the engine do all at once in it as well. */
+    private double pace;
+
     /** Whether this frame is the one for the sky. */
     boolean readsSky() { return begun.sky(); }
 
@@ -439,11 +483,23 @@ public final class Matter {
         if (gone) { LOG.warn("[matter] the past of a cloud is let go: {} s of it in {} s", Math.round(gained), Math.round(spent)); past = false; afresh(); }
         // a joiner's events come before the ground round it does, and the last of them after the first
         if (engine == null && !gone && (around.waits() || events.stream().anyMatch(s -> s.age(now, now) > 1) && !loaded(level, eye))) { if (waited == 0) waited = now; if (now - waited < PATIENCE) return; }
-        waited = 0;
+        if (engine != null) waited = 0;       // the frames until there is one do not begin the wait anew
+        if (events.isEmpty()) { waited = 0; return; }
+        // before the first matter of a session every program has run, a few a frame: all in the first frame of an event would hold it for seconds
+        if (engine == null && !EXACT && around.live()) {
+            if (!pass.ready()) { pass.prepare(); return; }
+            if (MatterWarm.waits(level, around)) return;
+            ClientGas.datum(events.getLast().ground);       // the rehearsal's reader of blocks took it with it
+        } else if (engine == null) { MatterWarm.stop(); ClientGas.datum(events.getLast().ground); }
         // never while an event waits for its first matter (a fall, a delay): it would wait for ever
         if (engine == null || idle) {
             if (engine != null && bricks != Integer.getInteger("matter.bricks", around.settings().bricks())) { engine.close(); engine = null; anew(); }
             originX = (int) Math.floor(eye.x / 1024) * 1024; originZ = (int) Math.floor(eye.z / 1024) * 1024;
+            if (engine == null && !EXACT && around.live() && !begun.afresh) {
+                // where frames are long the smoke would come late: the rest at once
+                long t = System.nanoTime(); if (t - stocked > 500_000_000) stocking = t; stocked = t;      // not since one given up, or the rehearsal's
+                boolean all = MatterEngine.stock(Integer.getInteger("matter.bricks", around.settings().bricks()), t - stocking > 100_000_000 ? 100 : VOLUMES); MatterCalls.mark("stock"); if (!all) return;
+            }
             if (engine == null) { blocks = new GameBlocks(EXACT); bricks = Integer.getInteger("matter.bricks", around.settings().bricks()); engine = new MatterEngine(bricks, blocks); engine.wait = EXACT; idle = true; if (begun.made(!EXACT && around.live())) { past = false; return; } }
             else if (begun.waits()) return;
             double first = now;
@@ -455,7 +511,7 @@ public final class Matter {
             pastSince = now; pastFrom = engine.end(); spent = gained = 0;
             Surroundings.Wind w = around.wind(level, now - first); engine.gusts.begin(seed, originX, originZ, start + engine.end() - first, w.x(), w.z());
         }
-        MatterCalls.mark(null); blocks.frame(level, originX, originZ, eye); MatterCalls.mark("blocks");
+        long opened = System.nanoTime(); MatterCalls.mark(null); blocks.frame(level, originX, originZ, eye); MatterCalls.mark("blocks");
         engine.eye((float) (eye.x - originX), (float) eye.y, (float) (eye.z - originZ));
         // a joiner's past runs unseen, a few steps a frame; a stall of the game is let go instead
         if (past && !EXACT && !rough && !keepsUp(spent, gained)) { rough = true; LOG.info("[matter] the past of a cloud goes on in coarse cells: {} s of it in {} s", Math.round(gained * 10) / 10., Math.round(spent * 10) / 10.); }
@@ -465,33 +521,40 @@ public final class Matter {
         engine.law.few = around.settings().few(); engine.law.angle = pass.cost().angle(); steps = steps(steps, pass.cost().last); int most = past ? steps : MOST; float step;
         frame = Math.max(0, now - lastNow); shown = past ? 0 : Math.min(1, shown + (float) frame); lastNow = now;
         long began = System.nanoTime(); boolean slow = !EXACT && !past && pass.cost().last > SLOW;
-        for (int k = 0; ; k++) {
+        step = taken;
+        // one step at a time, and none while the last is on its way, or its preparation and its passes would come all in this frame; slow frames have to
+        pace += (Math.min(frame, .25) - pace) * .1; boolean single = !EXACT && !past && pace < STEP; double late = Math.max(now - start - engine.end(), 0); behind = Math.max(late - STEP, 0);
+        if (!single || !(engine.preparing() || engine.busy() && late < 2 * STEP)) for (int k = 0; ; k++) {
             double t = start + engine.end(); boolean coarse = past && (rough || events.stream().noneMatch(s -> young(s.age(t, now))));
             engine.law.finest = coarse ? 2 : 0;
-            step = coarse || events.stream().noneMatch(s -> early(s.age(t, now), s.wave == null || s.source.wave() == null ? 0 : s.source.wave().end())) ? 2 * STEP : STEP;
-            if (step == STEP) for (Event s : events) if (s.sudden && indoors(s.age(t, now)) < step && inside(s)) step = STEP / 2;
+            // a client that cannot prepare so many steps takes longer ones: smoke in slow motion would be worse, and so would longer frames
+            step = coarse || single && behind > LAG || events.stream().noneMatch(s -> early(s.age(t, now), s.wave == null || s.source.wave() == null ? 0 : s.source.wave().end())) ? 2 * STEP : STEP;
+            if (step == STEP) for (Event s : events) if (s.sudden && indoors(s.age(t, now)) < step && inside(s, s.age(t, now), t)) step = STEP / 2;
             if (k > 0 && (slow || !EXACT && System.nanoTime() - began > FULL * 1e6)) break;
             if (!EXACT && k >= most || t + step > now + 1e-6) break;
-            List<Release> in = new ArrayList<>();
+            MatterCalls.mark("pace"); List<Release> in = new ArrayList<>();
             // the wind of that moment: a joiner's past had its own
             Surroundings.Wind w = around.wind(level, now - t);
             engine.law.windX = (float) w.x(); engine.law.windZ = (float) w.z();
             // the wind's ground is the last one's that gives, whoever waits
             for (Event s : events) { double until = s.age(t, now) + step; if (until > 0 && !(until <= s.given)) engine.law.ground = (float) s.ground; }
             // of very many the engine may have no place for all: who had to wait goes first, and gives at once what it owes
-            List<Event> all = events; if (waiting) { all = new ArrayList<>(events); all.sort(java.util.Comparator.comparingDouble(s -> Double.isNaN(s.given) ? 0 : s.given - s.age(t, now))); }
-            int places = engine.places(); waiting = false;
+            List<Event> all = events; if (waiting) { all = new ArrayList<>(events); all.sort(java.util.Comparator.comparingDouble(s -> Double.isNaN(s.given) ? Double.isNaN(s.due) ? 0 : s.due - s.age(t, now) : s.given - s.age(t, now))); }
+            int places = engine.places(), fresh = 0; waiting = false; long first = 0;
             for (Event s : all) {
                 double age = s.age(t, now), until = age + step;
                 if (until <= 0) continue;
                 if (Double.isNaN(s.given)) {
-                    s.given = from(age); blocks.stands(s.at.x - originX, s.at.y, s.at.z - originZ, s.ground);
+                    // where many begin at once, what surrounds each takes its time: some begin a step later, and give at once what they owe
+                    if (first == 0) first = System.nanoTime();
+                    if (!EXACT && !past && fresh++ > 0 && System.nanoTime() - first > SLICE) { if (Double.isNaN(s.due)) s.due = age; waiting = true; continue; }
+                    MatterCalls.mark("events"); double met = Double.isNaN(s.due) ? age : Math.min(s.due, age); s.given = from(met); blocks.stands(s.at.x - originX, s.at.y, s.at.z - originZ, s.ground); MatterCalls.mark("stands");
                     Front wave = s.source.wave(); Vec3 way = Vec3.ZERO;
-                    if (wave != null && age >= wave.end()) { wave = s.left == null ? null : s.left.apply(age); if (wave != null && !wave.gives(Front.SEEN)) wave = null; if (wave != null) way = carried(level, age); }
-                    if (wave != null && (s.wide || !inside(s))) s.wave = engine.wave(wave, (float) (s.at.x + way.x - originX), (float) (s.at.z + way.z - originZ), s.given, s.seed);
+                    if (wave != null && met >= wave.end()) { wave = s.left == null ? null : s.left.apply(met); if (wave != null && !wave.gives(Front.SEEN)) wave = null; if (wave != null) way = carried(level, met); }
+                    if (wave != null && (s.wide || !inside(s, age, t))) s.wave = engine.wave(wave, (float) (s.at.x + way.x - originX), (float) (s.at.z + way.z - originZ), s.given, s.seed);
                 }
                 // the server breaks the walls some ticks after the burst: then the wave is out, and what it has missed comes at once
-                else if (s.wave == null && !s.wide && s.source.wave() != null && age < Math.min(LATE, s.source.wave().end()) && !inside(s)) s.wave = engine.wave(s.source.wave(), (float) (s.at.x - originX), (float) (s.at.z - originZ), 0, s.seed);
+                else if (s.wave == null && !s.wide && s.source.wave() != null && age < Math.min(LATE, s.source.wave().end()) && !inside(s, age, t)) s.wave = engine.wave(s.source.wave(), (float) (s.at.x - originX), (float) (s.at.z - originZ), 0, s.seed);
                 // neither a clock that waits for the server nor a stall of the game loses or repeats anything
                 if (until <= s.given) { if (s.wave != null) engine.wave(s.wave, s.given, step); continue; }
                 // what is born over a stretch of land is not held by one house; all else stays on its side of the walls
@@ -502,23 +565,24 @@ public final class Matter {
                 }
                 if (s.wave != null) engine.wave(s.wave, until, step);
                 if (!fits(in.size(), of.size(), places)) { waiting = true; continue; }
-                if (!s.wide) s.pent = Release.indoors(of, blocks, x, s.at.y, z, s.pent);
+                if (!s.wide) { MatterCalls.mark("events"); if (!of.isEmpty()) s.pent = Release.indoors(of, blocks, walls(s, age, t), x, s.at.y, z, s.pent); MatterCalls.mark("indoors"); }
                 in.addAll(of);
                 s.given = until;
             }
             long before = EXACT ? System.nanoTime() : 0;
-            solids(now, engine.end() + step); engine.begin(step, in); if (EXACT || past) engine.work(1);
+            MatterCalls.mark("events"); solids(now, engine.end() + step); engine.begin(step, in); MatterCalls.mark("begin"); if (EXACT || past) engine.work(1);
+            if (single) break;
             if (EXACT) { org.lwjgl.opengl.GL11.glFinish(); LOG.info("[matter] step to {} of {}: {} ms, {} bricks, cells kept {} times coarser, speed {}, divergence {}, broken {}", engine.end(), now - start, (System.nanoTime() - before) / 1_000_000, engine.bricksInUse(), engine.tight(), engine.topSpeed, engine.worstDivergence, engine.broken); }
         }
-        caught = now - start - engine.end() < 3 * STEP;
+        taken = step; caught = now - start - engine.end() < 3 * STEP;
         MatterCalls.mark(null); blocks.read(); MatterCalls.mark("blocks");
         // blocks that went since the step began may be read before its later parts: the bodies they are now stand there from then on
         if (!past && bodies.stream().anyMatch(b -> b.held == null)) solids(now, engine.end());
         // the works of a step are shared by the frames until the next one is due; the matter moves on with its velocity meanwhile
-        engine.work((now - start - engine.end() + frame) / step);
+        engine.slice = single ? Math.max((long) Math.min(SLICE * (1 + behind / STEP), 2 * SLICE) + 1_000_000 - (System.nanoTime() - opened), 1_000_000) : 0; engine.work((now - start - engine.end() + frame) / step); engine.slice = 0;
         engine.picture.since(past ? 0 : (float) Math.clamp(now - start - engine.time(), 0, 2 * step));
         if (!past) drop(s -> !Double.isNaN(s.given) && s.over(s.given));      // the past may begin again
-        idle = events.isEmpty() && engine.bricksInUse() == 0;
+        idle = events.isEmpty() && engine.bricksInUse() == 0 && !engine.busy();
         if (idle) { blocks.clean(); engine.grid.forget(); ClientGas.close(); }       // no frame comes to free the blocks it read
     }
 }
