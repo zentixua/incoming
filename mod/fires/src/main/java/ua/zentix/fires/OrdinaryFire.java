@@ -28,7 +28,7 @@ import ua.zentix.fire.Fires;
 public final class OrdinaryFire {
     /** Seconds between two ticks of a fire block: 30 to 40 ticks. */
     private static final double SECONDS = 1.75;
-    private static final Cause NOBODY = cause(null);
+    static final Cause NOBODY = cause(null);
 
     private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS = DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, WorldFires.ID);
     private static final Supplier<AttachmentType<Lit>> LIT = ATTACHMENTS.register("lit", () -> AttachmentType.builder(Lit::new).build());

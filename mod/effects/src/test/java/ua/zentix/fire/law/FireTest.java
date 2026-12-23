@@ -88,6 +88,74 @@ class FireTest {
         assertEquals(1, y.burning());
     }
 
+    /** A puff ends what has just caught, and only that. */
+    @Test
+    void aPuffEndsASmallFlameOnly() {
+        Yard y = new Yard().put(0, 0, 0, Stuff.LOG);
+        y.start(7);
+        y.fire.light(0, 0, 0, 0);
+        y.fire.step(Yard.STEP);
+        y.fire.puff(0, 0, 0);
+        assertEquals(0, y.burning());
+        y.fire.light(0, 0, 0, 0);
+        while (y.burning() > 0 && y.fire.at(0, 0, 0).flames() < .9) y.fire.step(Yard.STEP);
+        y.fire.puff(0, 0, 0);
+        assertEquals(1, y.burning());
+    }
+
+    /** What ends under water is told as put out, what burns out is not: the one steams. */
+    @Test
+    void whatWaterEndsLooksWet() {
+        Yard y = new Yard().put(0, 0, 0, Stuff.LOG).put(9, 0, 0, Stuff.LOG);
+        y.start(7);
+        y.fire.light(0, 0, 0, 0);
+        y.fire.light(9, 0, 0, 0);
+        y.fire.step(Yard.STEP);
+        y.fire.douse(0, 0, 0, 1);
+        y.fire.step(Yard.STEP);
+        int out = y.fire.at(0, 0, 0).looks();
+        assertTrue(Looks.flames(out) == 0 && Looks.wet(out));
+        y.burn(Yard.STEP, 1200);
+        assertFalse(Looks.wet(y.fire.at(9, 0, 0).looks()));
+    }
+
+    /** Where fire may not pass on, a house loses the block that was lit and no other. */
+    @Test
+    void fireThatMayNotSpreadStaysWhereItWasLit() {
+        Yard y = new Yard().house(0, 0);
+        int fuel = y.fuel();
+        y.spread = by -> false;
+        y.start(7);
+        y.spark();
+        int lit = y.burning();
+        y.burn(Yard.STEP, 1200);
+        assertTrue(y.fuel() >= fuel - lit, fuel - y.fuel() + " blocks gone of " + lit + " lit");
+    }
+
+    /** Hot gas under a low ceiling lights a whole room at once, but not for a fire that may not spread; the blocks it lights are the fire's own. */
+    @Test
+    void gasLightsNothingForFireThatMayNotSpread() {
+        for (boolean spreads : new boolean[] {false, true}) {
+            Yard y = new Yard();
+            for (int x = 0; x < 6; x++) for (int z = 0; z < 6; z++) for (int h = 0; h < 5; h++) {
+                boolean shell = x == 0 || x == 5 || z == 0 || z == 5 || h == 0 || h == 4;
+                if (shell && !(x == 0 && z == 2 && (h == 1 || h == 2))) y.put(x, h, z, Stuff.BOARDS);
+            }
+            int fuel = y.fuel();
+            y.spread = by -> spreads || by != 5;
+            Fire f = y.start(7);
+            for (int i = 0; i < 8; i++) f.light(1 + i % 4, 0, 3 + i / 4, 5);
+            int most = 0;
+            for (double t = 0; t < 1200 && y.burning() > 0; t += Yard.STEP) {
+                f.step(Yard.STEP);
+                most = Math.max(most, y.burning());
+                for (Cell c : f.cells()) if (c.stage() == Cell.Stage.BURNS) assertEquals(5, c.by());
+            }
+            if (spreads) assertTrue(most > 60, most + " burnt at once");
+            else assertTrue(most <= 8 && y.fuel() >= fuel - 8, most + " burnt at once, " + (fuel - y.fuel()) + " blocks gone");
+        }
+    }
+
     @Test
     void theStepChangesLittle() {
         double[] out = new double[2];
@@ -216,12 +284,15 @@ class FireTest {
         Yard y = new Yard().house(0, 0);
         y.start(7);
         y.spark();
-        boolean high = false;
+        boolean high = false, crouched = false;
         for (double t = 0; t < 60; t += Yard.STEP) {
             y.fire.step(Yard.STEP);
-            if (y.fire.smoke(4, 3, 4) > 0 && y.fire.smoke(4, 1, 4) == 0) high = true;
+            if (y.fire.smoke(4.5, 3.5, 4.5) > 0 && y.fire.smoke(4.5, 1.5, 4.5) == 0) high = true;
+            // the eyes of one who stands and of one who crouches are in the same block
+            if (y.fire.smoke(4.5, 1.62, 4.5) > 0 && y.fire.smoke(4.5, 1.27, 4.5) == 0) crouched = true;
         }
         assertTrue(high);
+        assertTrue(crouched, "one who crouches breathes where one who stands does not");
     }
 
     @Test
@@ -303,7 +374,7 @@ class FireTest {
         Fire f = y.start(1);
         for (int x = 5; x < 55; x += 5) for (int z = 5; z < 55; z += 5) f.light(x, 0, z, 0);
         for (double t = 0; t < 20; t += Yard.STEP) f.step(Yard.STEP);
-        for (int x = 1; x < 59; x++) for (int z = 1; z < 59; z++) assertEquals(0, f.smoke(x, 6, z));
+        for (int x = 1; x < 59; x++) for (int z = 1; z < 59; z++) assertEquals(0, f.smoke(x + .5, 6.9, z + .5));
     }
 
     /** Poured fuel burns its time on stone, whatever rains on it, lies on slabs, falls with what held it and lights the floor it lies on. */

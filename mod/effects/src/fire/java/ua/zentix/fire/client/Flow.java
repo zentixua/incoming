@@ -8,10 +8,12 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.ToIntFunction;
 import net.minecraft.Util;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
@@ -32,8 +34,8 @@ import org.lwjgl.system.MemoryUtil;
  * out (Stam's stable fluids with MacCormack for what is seen, vorticity confinement, a few Jacobi steps with the last pressure as the first guess).
  */
 final class Flow {
-    private static final String[] PARTS = {"curl", "advect", "div", "jacobi", "project", "fill", "clear"};
-    private static final int CURL = 0, ADVECT = 1, DIV = 2, JACOBI = 3, PROJECT = 4, FILL = 5, CLEAR = 6, PRESSURE = 10;
+    private static final String[] PARTS = {"curl", "advect", "div", "jacobi", "project", "fill", "clear", "empty"};
+    private static final int CURL = 0, ADVECT = 1, DIV = 2, JACOBI = 3, PROJECT = 4, FILL = 5, CLEAR = 6, EMPTY = 7, PRESSURE = 10;
     /** Seconds a parcel burns; how fast it cools, 1/s; its lift, m/s² (hot gas: 1.7 g); curl; push off the face, m/s²; swelling, 1/s: tuned by the picture. */
     private static final float LIFE = .85f, COOL = 1.5f, LIFT = 17, SWIRL = 5, GUSH = 30, SWELL = 2.5f;
 
@@ -86,7 +88,7 @@ final class Flow {
         nz = bz * fine;
         v = new int[] {gas(), gas()};
         s = new int[] {gas(), gas()};
-        x = new int[] {gas(), gas()};
+        x = new int[] {volume(nx, ny, nz, GL30.GL_RG16F), volume(nx, ny, nz, GL30.GL_RG16F)};
         curl = gas();
         blocks = volume(nx, ny, nz, GL30.GL_RG8);
         tx = (nx + TILE - 1) / TILE;
@@ -171,13 +173,15 @@ final class Flow {
         }
         if (gone > 0) {
             tiles(Arrays.copyOf(left, gone));
-            int p = STEP[CLEAR];
-            for (int[] pair : new int[][] {{v[0], s[0]}, {v[1], s[1]}, {x[0], x[1]}, {curl, curl}}) {
+            for (int[] pair : new int[][] {{v[0], s[0]}, {v[1], s[1]}, {curl, curl}, {x[0], x[1]}}) {
+                boolean spare = pair[0] == x[0];
+                int p = STEP[spare ? EMPTY : CLEAR];
                 GlStateManager._glUseProgram(p);
                 boolean air = pair[0] == v[0] || pair[0] == v[1];
                 GL20.glUniform3f(name(p, "wind"), air ? (float) windX : 0, 0, air ? (float) windZ : 0);
-                dispatch(p, 0, 0, gone, pair);
+                dispatch(p, 0, 0, gone, spare ? GL30.GL_RG16F : GL30.GL_RGBA16F, pair);
             }
+            written();
             done();
         }
         fresh = false;
@@ -244,14 +248,15 @@ final class Flow {
         GlStateManager._pixelStore(GL11.GL_UNPACK_ALIGNMENT, 4);
     }
 
-    void step(double dt, double time, double windX, double windZ) {
-        if (many == 0) return;
-        read(2, blocks);
+    /**
+     * All boxes go on together, part by part: a part of one box does not wait for that of another, and the card stands still once a part, not once a part
+     * and box.
+     */
+    static void step(List<Flow> boxes, double dt, double time, double windX, double windZ) {
+        List<Flow> all = boxes.stream().filter(f -> f.many > 0).toList();
+        if (all.isEmpty()) return;
         read(4, noise);
-        read(0, v[0]);
-        read(1, s[0]);
-        run(CURL, dt, time, curl);
-        read(3, curl);
+        run(all, CURL, dt, time, f -> f.curl);
         int p = STEP[ADVECT];
         GlStateManager._glUseProgram(p);
         GL20.glUniform3f(name(p, "wind"), (float) windX, 0, (float) windZ);
@@ -260,26 +265,50 @@ final class Flow {
         GL20.glUniform1f(name(p, "LIFT"), LIFT);
         GL20.glUniform1f(name(p, "SWIRL"), SWIRL);
         GL20.glUniform1f(name(p, "GUSH"), GUSH);
-        run(ADVECT, dt, time, v[1], s[1]);
-        swap(v);
-        swap(s);
-        read(0, v[0]);
-        read(1, s[0]);
+        run(all, ADVECT, dt, time, f -> f.curl);
         GlStateManager._glUseProgram(STEP[DIV]);
         GL20.glUniform1f(name(STEP[DIV], "SWELL"), SWELL);
-        run(DIV, dt, time, x[1]);
-        swap(x);
-        for (int i = 0; i < PRESSURE; i++) {
-            read(3, x[0]);
-            run(JACOBI, dt, time, x[1]);
-            swap(x);
-        }
-        read(3, x[0]);
-        run(PROJECT, dt, time, v[1]);
-        swap(v);
-        run(FILL, dt, time, s[1]);
-        swap(s);
+        run(all, DIV, dt, time, f -> 0);
+        for (int i = 0; i < PRESSURE; i++) run(all, JACOBI, dt, time, f -> f.x[0]);
+        run(all, PROJECT, dt, time, f -> f.x[0]);
+        run(all, FILL, dt, time, f -> 0);
         done();
+    }
+
+    /** One part of the step in every box: it reads what stands first of each pair and, as the spare volume, {@code spare}; what it wrote stands first after it. */
+    private static void run(List<Flow> all, int part, double dt, double time, ToIntFunction<Flow> spare) {
+        GlStateManager._glUseProgram(STEP[part]);
+        for (Flow f : all) {
+            read(0, f.v[0]);
+            read(1, f.s[0]);
+            read(2, f.blocks);
+            // the volume that is written is not to be one of those that are read
+            read(3, spare.applyAsInt(f));
+            switch (part) {
+                case CURL -> {
+                    read(3, 0);
+                    f.dispatch(STEP[part], dt, time, f.many, GL30.GL_RGBA16F, f.curl);
+                }
+                case ADVECT -> {
+                    f.dispatch(STEP[part], dt, time, f.many, GL30.GL_RGBA16F, f.v[1], f.s[1]);
+                    swap(f.v);
+                    swap(f.s);
+                }
+                case DIV, JACOBI -> {
+                    f.dispatch(STEP[part], dt, time, f.many, GL30.GL_RG16F, f.x[1]);
+                    swap(f.x);
+                }
+                case PROJECT -> {
+                    f.dispatch(STEP[part], dt, time, f.many, GL30.GL_RGBA16F, f.v[1]);
+                    swap(f.v);
+                }
+                default -> {
+                    f.dispatch(STEP[part], dt, time, f.many, GL30.GL_RGBA16F, f.s[1]);
+                    swap(f.s);
+                }
+            }
+        }
+        written();
     }
 
     /**
@@ -315,20 +344,19 @@ final class Flow {
         GlStateManager._glBindVertexArray(0);
     }
 
-    private void run(int part, double dt, double time, int... out) {
-        GlStateManager._glUseProgram(STEP[part]);
-        dispatch(STEP[part], dt, time, many, out);
-    }
-
-    private void dispatch(int p, double dt, double time, int tiles, int[] out) {
+    private void dispatch(int p, double dt, double time, int tiles, int kind, int... out) {
         GL20.glUniform3i(name(p, "N"), nx, ny, nz);
         GL20.glUniform1f(name(p, "dt"), (float) dt);
         GL20.glUniform1f(name(p, "t"), (float) time);
         GL20.glUniform1f(name(p, "h"), 1f / fine);
         GL20.glUniform3f(name(p, "org"), near(x0), near(y0), near(z0));
         GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, 0, solved);
-        for (int i = 0; i < out.length; i++) GL42.glBindImageTexture(i, out[i], 0, true, 0, GL15.GL_WRITE_ONLY, GL30.GL_RGBA16F);
+        for (int i = 0; i < out.length; i++) GL42.glBindImageTexture(i, out[i], 0, true, 0, GL15.GL_WRITE_ONLY, kind);
         GL43.glDispatchCompute(tiles, 1, 1);
+    }
+
+    /** What was dispatched is done before what follows reads it. */
+    private static void written() {
         GL42.glMemoryBarrier(GL42.GL_TEXTURE_FETCH_BARRIER_BIT | GL42.GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL42.GL_TEXTURE_UPDATE_BARRIER_BIT);
     }
 
@@ -372,7 +400,7 @@ final class Flow {
         int t = GL11.glGenTextures();
         read(0, t);
         GL42.glTexStorage3D(GL12.GL_TEXTURE_3D, 1, kind, w, h, d);
-        GL44.glClearTexImage(t, 0, kind == GL30.GL_RG8 ? GL30.GL_RG : kind == GL30.GL_R8 ? GL11.GL_RED : GL11.GL_RGBA, GL11.GL_FLOAT, (ByteBuffer) null);
+        GL44.glClearTexImage(t, 0, kind == GL30.GL_RG8 || kind == GL30.GL_RG16F ? GL30.GL_RG : kind == GL30.GL_R8 ? GL11.GL_RED : GL11.GL_RGBA, GL11.GL_FLOAT, (ByteBuffer) null);
         GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
         GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
         for (int way : new int[] {GL11.GL_TEXTURE_WRAP_S, GL11.GL_TEXTURE_WRAP_T, GL12.GL_TEXTURE_WRAP_R}) {

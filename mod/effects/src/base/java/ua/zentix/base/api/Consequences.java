@@ -24,6 +24,11 @@ public interface Consequences {
         return Wiring.ALL.getOrDefault(cause.origin(), NONE);
     }
 
+    /** Whether fire passes from block to block; else only what was lit burns. Asked while it burns. */
+    default boolean spreads(Cause cause) {
+        return true;
+    }
+
     /** Heat is given before the blocks it falls on are removed: what burns must still be there to take it. */
     default void heat(ServerLevel level, Heat heat, Cause cause) {}
 

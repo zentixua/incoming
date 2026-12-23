@@ -721,7 +721,7 @@ public final class MatterEngine {
         }
         picture.made(grid.fresh);
         for (Brick k : grid.fresh) if (k.clear != Float.NEGATIVE_INFINITY) changed.add(k);      // matter of a parent cell whose place they know as filled goes to the open air beside
-        buffers(); MatterGl.mark("birth");
+        buffers(); if (!grid.fresh.isEmpty()) picture.raised(); MatterGl.mark("birth");
         grid.settle();
     }
 

@@ -12,6 +12,8 @@ import net.minecraft.world.effect.MobEffectUtil;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ThrownPotion;
+import net.minecraft.world.entity.projectile.windcharge.AbstractWindCharge;
+import net.minecraft.world.entity.projectile.windcharge.BreezeWindCharge;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.core.component.DataComponents;
@@ -44,16 +46,20 @@ public final class Harm {
             if (e.getState().getFluidState().is(FluidTags.WATER)) Field.of(l).douse(e.getPos(), 1, 1);
         });
         NeoForge.EVENT_BUS.addListener((ProjectileImpactEvent e) -> {
-            if (!(e.getProjectile() instanceof ThrownPotion p) || !(p.level() instanceof ServerLevel l) || Field.there(l) == null) return;
+            if (!(e.getProjectile().level() instanceof ServerLevel l) || Field.there(l) == null) return;
+            BlockPos at = BlockPos.containing(e.getRayTraceResult().getLocation());
+            // it blows out candles in the game; the breeze's reaches further, as its push does
+            if (e.getProjectile() instanceof AbstractWindCharge w) Field.of(l).puff(at, w instanceof BreezeWindCharge ? 3 : 2);
+            if (!(e.getProjectile() instanceof ThrownPotion p)) return;
             // as in the game: what puts its fire out is water, splashed or lingering
-            if (p.getItem().getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY).is(Potions.WATER)) Field.of(l).douse(BlockPos.containing(e.getRayTraceResult().getLocation()), 3, 1);
+            if (p.getItem().getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY).is(Potions.WATER)) Field.of(l).douse(at, 3, 1);
         });
     }
 
     private static boolean smoke(LivingEntity who) {
         if (!(who.level() instanceof ServerLevel l)) return false;
         Field f = Field.there(l);
-        return f != null && f.smoke(BlockPos.containing(who.getEyePosition())) > .15;
+        return f != null && f.smoke(who.getEyePosition()) > .15;
     }
 
     /** Smoke hangs under the ceiling: a head in it finds no air, one who crouches does. */
