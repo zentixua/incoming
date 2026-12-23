@@ -64,7 +64,7 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`. Explosions, falls and fires
 - Ignition walks near-to-far (largest-impulse order would stop in the air above a risen ball), capped at column and
   neighbours (`Ignition.ceiling`), in portions. Thin fuel by `nuclear/model/PulseIgnition` tags; thick wood never; a
   solid block gets flame at its face only if the floor under it is fuel or not solid (else sand "burns").
-- Burning debris ignites only fuel nearby (`DebrisEntity.touchesFuel`).
+- Burning debris ignites only fuel nearby (`DebrisEntity.ignite`).
 
 ## Crater fuel fire
 - What the ball has not burnt goes to the fires library as `Heat.Fall(LIQUID, kg, point, spread)` once the crater is dug

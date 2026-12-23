@@ -59,7 +59,7 @@ dust it leaves are the matter engine's (`matter.md`, amounts in `client/matter/s
   in brightness.
 - A frame holds all its matter (`half` × r): a circle cut the cooling soot into a ghost sphere
   (`FxAtlasTest.fireballFramesHoldAllTheirMatter`). Render 512², 256 samples, no adaptive sampling
-  (`coolingSootIsNotGrainy`: the denoiser leaves 32-sample soot speckled). `pack.py` keeps alpha at least the on-screen
+  (`coolingSootIsRenderedWithoutGrain`: the denoiser leaves 32-sample soot speckled). `pack.py` keeps alpha at least the on-screen
   brightness: a thin fringe reddens and darkens instead of a muddy mix with sky. The glow around fire is `FxBloom`,
   not a halo sprite.
 

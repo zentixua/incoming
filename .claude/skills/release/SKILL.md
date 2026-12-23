@@ -8,6 +8,7 @@ description: "Cut a release, a test build (rc) or move main to the next -dev ver
 A release is a public step: only on Artem's explicit word (AGENTS.md, "How we work"). CI and workflows: `tools.md`.
 
 ## Steps
+0. 4.0.0 is built on `claude/modules`: that branch goes into `main` first, by a merge commit, on Artem's word.
 1. Bump `mod_version` in `mod/gradle.properties`.
 2. Write `docs/releases/<version>.md`: English, then the same in Russian under `## Русский` (the preflight requires
    it); no HTML comments, one line per paragraph, the compatibility line first.
