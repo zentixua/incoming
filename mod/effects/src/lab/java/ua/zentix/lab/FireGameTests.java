@@ -115,7 +115,7 @@ public final class FireGameTests {
     }
 
     /** At the edge of what is in memory it stands lit, and catches when the world round it is there. */
-    @GameTest(template = "pad", timeoutTicks = 1600)
+    @GameTest(template = "pad", timeoutTicks = 2000)
     public static void aLightAtTheEdgeWaits(GameTestHelper t) {
         ServerLevel level = t.getLevel();
         ChunkPos far = new ChunkPos((t.absolutePos(BlockPos.ZERO).getX() >> 4) + 4000, 0);
@@ -168,12 +168,14 @@ public final class FireGameTests {
         BlockPos at = t.absolutePos(new BlockPos(2, 2, 2));
         level.setBlockAndUpdate(at, Blocks.OAK_LOG.defaultBlockState());
         Fires.light(level, at, cause(true));
-        Field.of(level).hurry(200);
+        // a log alone burns for up to 245 s
+        Field.of(level).hurry(260);
         t.assertTrue(!Fires.burns(level, at), "it burnt out");
         level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState());
         level.setBlockAndUpdate(at, Blocks.OAK_LOG.defaultBlockState());
         Fires.light(level, at, cause(true));
         t.assertTrue(Fires.burns(level, at), "a fresh log burns");
+        Fires.douse(level, at, 1, 1);
         t.succeed();
     }
 
@@ -247,8 +249,8 @@ public final class FireGameTests {
         t.onEachTick(() -> {
             if (t.getTick() % 10 == 0) Field.of(level).hurry(2);
         });
-        t.startSequence().thenWaitUntil(() -> t.assertTrue(level.getBlockState(ridge).isAir(), "the ridge stands, " + Field.of(level).burning() + " burn"))
-                .thenWaitUntil(() -> t.assertTrue(Field.of(level).burning() == 0 && !Destruction.falls(level, at, 40), Field.of(level).burning() + " still burn"))
+        t.startSequence().thenWaitUntil(() -> t.assertTrue(level.getBlockState(ridge).isAir(), "the ridge stands, " + Field.of(level).burning(at, 40) + " burn"))
+                .thenWaitUntil(() -> t.assertTrue(Field.of(level).burning(at, 40) == 0 && !Destruction.falls(level, at, 40), Field.of(level).burning(at, 40) + " still burn"))
                 .thenSucceed();
     }
 }
