@@ -122,6 +122,7 @@ neoForge {
             ['scene', 'shots', 'day', 'hurry', 'pace'].each { if (System.getenv("LAB_${it.toUpperCase()}")) systemProperty "zentix.lab.$it", System.getenv("LAB_${it.toUpperCase()}") }
             // on the CPU the engine would fall behind the game's clock and skip: every step is made, however long it takes
             if (System.getenv('LIBGL_ALWAYS_SOFTWARE')) systemProperty 'matter.exact', 'true'
+            if (System.getenv('LAB_SOUND')) systemProperty 'zentix.lab.sound', 'true'
             if (System.getenv('INCOMING_MATTER_BRICKS')) systemProperty 'matter.bricks', System.getenv('INCOMING_MATTER_BRICKS')
             if (System.getenv('LAB_SCENE') || System.getenv('LAB_FILM')) {
                 def size = (System.getenv('LAB_SIZE') ?: '1280x720').split('x')

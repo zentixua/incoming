@@ -51,6 +51,11 @@ public final class Scene {
         return host != null && !(host instanceof PlainScene);
     }
 
+    /** Its engine makes itself ready tick by tick, before the first event could wait for it. Every mod has had its setup by the first client tick. */
+    static void ready() {
+        host();
+    }
+
     private static Host host() {
         if (host == null) host = new PlainScene();
         return host;
