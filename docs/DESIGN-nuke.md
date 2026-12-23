@@ -1,7 +1,7 @@
 # Design: nuclear strike
 
 Design used to implement the mod's nuclear strike. Physics, behavior and architecture here; code structure in
-`.claude/rules/nuclear.md` and `nuclear-world.md` (`nuclear/`, `client/nuclear/`), usage in README.md.
+`.claude/rules/nuclear.md`, `nuclear-world.md` (`nuclear/`) and `nuclear-client.md` (`client/nuclear/`), usage in README.md.
 Class names in §3–§10 are proposed names; actual layout is in those files, implementation differences in the table below.
 
 Artem's request: “actually be able to launch a nuclear missile… incredible flash, mushroom, deafening sound wave,

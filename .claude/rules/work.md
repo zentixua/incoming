@@ -56,6 +56,6 @@ paths:
 - `Mod work over 30 s` log line: `tools/logscan.py` shows it under `Work budget`.
   `StallWatch` logs stalls > 2 s with common frames (single-player pause is no stall; vanilla `Can't keep up` is
   accumulated lateness).
-- Client stall sampling: `jstack`/`dumpAllThreads` stop at a safepoint for 115–250 ms each; sample with
+- Client stall sampling: `jstack -l`/`dumpAllThreads(true, true)` stop at a safepoint for 115–250 ms each; sample with
   `Thread.getStackTrace` (`incoming.hitch`) and subtract `-Xlog:safepoint`. Map Mojang line numbers with `javap -l -c`
   on Prism's NeoForge client jar.
