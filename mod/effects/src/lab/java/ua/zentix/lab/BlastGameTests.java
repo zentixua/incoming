@@ -39,6 +39,7 @@ import ua.zentix.base.api.Heat;
 import ua.zentix.base.api.OwnExplosions;
 import ua.zentix.base.api.WorldRules;
 import ua.zentix.blast.api.Detonation;
+import ua.zentix.destruction.api.Destruction;
 import ua.zentix.blast.law.Blast;
 import ua.zentix.blast.run.Blasts;
 import ua.zentix.blast.run.Takeover;
@@ -506,7 +507,7 @@ public final class BlastGameTests {
             test.assertTrue(went[0] == 2 && waited[0]++ > 60, "still flying");
             int[] dug = new int[2];
             for (int k = 0; k < 2; k++) dug[k] = 41 * 41 * 6 - count(level, at[k].offset(-20, -6, -20), at[k].offset(20, -1, 20), Blocks.DIRT);
-            test.assertTrue(dug[0] > 10 && dug[1] > 1.3 * dug[0], "dug on the ground " + dug[0] + ", under it " + dug[1]);
+            test.assertTrue(dug[0] > 0 && dug[1] > 3 * dug[0], "dug on the ground " + dug[0] + ", under it " + dug[1]);
             System.out.println("LAB deep: 200 kg on the ground digs " + dug[0] + ", 2 m under it " + dug[1]);
         });
     }
@@ -573,6 +574,23 @@ public final class BlastGameTests {
         test.succeedWhen(() -> {
             test.assertTrue(went[0] == 1, "still counted");
             test.assertTrue(sheep.getHealth() == sheep.getMaxHealth() && pulses.isEmpty(), "it came out: " + sheep.getHealth() + ", " + pulses.size());
+        });
+    }
+
+    /** A server that stops ends its blasts, asked for a moment ago or half-way, before it saves. */
+    @GameTest(template = "pad", batch = "stop", timeoutTicks = 1200)
+    public static void blastsEndWhenTheServerStops(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        on = false;
+        BlockPos o = floor(test, 29, 16, Blocks.DIRT);
+        when(test, o, () -> {
+            boolean[] went = new boolean[1];
+            Detonation.of(Vec3.atBottomCenterOf(o), 200, cause()).on(Direction.DOWN, 1).go(level, a -> went[0] = true);
+            BLASTS.finish();
+            Destruction.finish(level, o, 64);
+            int dug = 33 * 33 * 6 - count(level, o.offset(-16, -6, -16), o.offset(16, -1, 16), Blocks.DIRT);
+            test.assertTrue(went[0] && dug > 10, "left undone, dug " + dug);
+            test.succeed();
         });
     }
 }
