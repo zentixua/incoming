@@ -60,6 +60,8 @@ public final class Wreck {
     private static final int PIECES = 3000, STEPS = 3;
     /** Ticks an event that has come to rest waits for another one in the same place. */
     private static final int LINGERS = 40;
+    /** Ticks a shot of the world serves the next events: a salvo comes every tick. */
+    private static final int FRESH = 5;
     /** Share of the blocks ground to bits that leave an item: ore always does. */
     private static final float DROPS = .25f;
     private static final byte[] NOTHING = {0};
@@ -82,7 +84,10 @@ public final class Wreck {
     private final Consequences to;
     private final BlockWriter writer;
     private final Running.Event<FallPackets.Whole> shown;
-    private final Seen shot;
+    /** The world round it. Others change it while this fall runs, so an event that comes later has a new one taken. */
+    private Seen shot;
+    private int shotAt;
+    private boolean old;
     /** Null: no physics on this machine, falls end at once by {@link Fall}. */
     @Nullable private final Collapse run;
     @Nullable private final Track track;
@@ -174,6 +179,7 @@ public final class Wreck {
         opens++;
         opened = ticks;
         idle = 0;
+        old = true;
         if (run != null) orders.add(run::open);
     }
 
@@ -201,6 +207,7 @@ public final class Wreck {
 
     public void weakened(int x, int y, int z, float share) {
         idle = 0;
+        old = true;
         if (run != null) orders.add(() -> run.weakened(x, y, z, share));
         else if (share <= 0) still.add(x, y, z, 0, 0, 0, true, false);
     }
@@ -270,12 +277,16 @@ public final class Wreck {
             });
             return;
         }
+        refresh();
         List<Runnable> now = orders;
         orders = new ArrayList<>();
         ahead = false;
         job = WorkBudget.background(() -> {
             long t = System.nanoTime();
+            boolean due = run.due();
             for (Runnable r : now) r.run();
+            // blocks knocked out leave the world before the long look at what stood on them
+            run.wait = !due && run.due();
             for (int i = 0; i < STEPS; i++) run.step();
             for (; known < run.count; known++) look(known, shot.state(run.fromX[known], run.fromY[known], run.fromZ[known]));
             byte[] news = track.tick(STEPS * Collapse.DT);
@@ -284,8 +295,19 @@ public final class Wreck {
         });
     }
 
+    /** Before an event is worked in: a new look at the world, if others may have changed it. No job runs now. */
+    private void refresh() {
+        if (!old || ticks - shotAt < FRESH) return;
+        old = false;
+        shotAt = ticks;
+        Seen after = shot = new Seen(level, centre, SEEN, writer);
+        LongOpenHashSet owed = new LongOpenHashSet();
+        for (Change c : changes) if (c.kind != Kind.BITS) owed.add(c.at);
+        orders.addFirst(() -> run.refresh(after, (x, y, z) -> owed.contains(BlockPos.asLong(x, y, z))));
+    }
+
     private Seen look() {
-        return seen == null ? seen = shot : (seen = new Seen(level, centre, SEEN, writer));
+        return seen == null && ticks < FRESH ? seen = shot : (seen = new Seen(level, centre, SEEN, writer));
     }
 
     private void look(Seen at, Removals r) {
@@ -522,8 +544,10 @@ public final class Wreck {
             else ends();
         }
         if (run != null) {
+            refresh();
             for (Runnable r : orders) r.run();
             orders.clear();
+            run.wait = false;
             run.finish();
             for (; known < run.count; known++) look(known, shot.state(run.fromX[known], run.fromY[known], run.fromZ[known]));
             // these moved once more in the same breath: their first cell is where they stood

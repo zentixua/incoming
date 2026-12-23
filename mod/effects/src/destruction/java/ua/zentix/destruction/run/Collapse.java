@@ -63,7 +63,7 @@ public final class Collapse {
     public long nsFrame, nsPhysics, nsPieces;
 
     private static final int EMPTY = -1;
-    private final Cells before;
+    private Cells before;
     /** Cells that changed: EMPTY or number of the block that lies there now. */
     private final Long2IntOpenHashMap now = new Long2IntOpenHashMap();
     /** Knocked out since the last close: the frame still has to see them standing. */
@@ -85,6 +85,10 @@ public final class Collapse {
     /** Pieces of the step not looked at yet: they are out of the list and still in the physics. */
     private int waiting;
     private int open, steps, ids;
+    /** The front has passed, the look at what it did is still to come. */
+    private boolean due;
+    /** The next steps leave the look for later: it takes long, and what is knocked out is to be told first. */
+    public boolean wait;
     private float opened;
 
     /**
@@ -102,6 +106,14 @@ public final class Collapse {
         now.defaultReturnValue(-2);
         solids = Physics.make((x, y, z) -> at(x + x0, y + y0, z + z0).solid(), G, most);
     }
+
+    /** Of a cell. */
+    public interface Owed {
+        boolean is(int x, int y, int z);
+    }
+
+    /** The cell itself and those beside it. */
+    private static final int[] SX = {0, 1, -1, 0, 0, 0, 0}, SY = {0, 0, 0, 1, -1, 0, 0}, SZ = {0, 0, 0, 0, 0, 1, -1};
 
     // ---- blocks as they are now ----
 
@@ -188,12 +200,51 @@ public final class Collapse {
 
     /** The front has passed. */
     public void close() {
-        if (open > 0 && --open == 0) look();
+        if (open > 0 && --open == 0) due = true;
+    }
+
+    /** The look is still to come. */
+    public boolean due() {
+        return due;
+    }
+
+    /**
+     * The world went on while this fall ran: {@code after} is how it stands now, where it differs from what this fall made of it, others have built or
+     * dug. {@code owed}: cells whose change by this fall the world does not show yet.
+     */
+    public void refresh(Cells after, Owed owed) {
+        boolean other = false;
+        for (var it = now.long2IntEntrySet().fastIterator(); it.hasNext(); ) {
+            var e = it.next();
+            long k = e.getLongKey();
+            int x = (int) (k >> 38), y = (int) (k << 52 >> 52), z = (int) (k << 26 >> 38), b = e.getIntValue();
+            if (pending.containsKey(k) || owed.is(x, y, z)) continue;
+            Stuff s = after.at(x, y, z);
+            if (b == EMPTY ? !s.solid() : s.equals(stuff[b])) continue;
+            if (b >= 0) rubble.rem(b);
+            it.remove();
+            other = true;
+        }
+        if (frame != null && !other) {
+            look:
+            for (int i = 0; i < frame.n; i++) for (int s = 0; s < 7; s++) {
+                int x = frame.x[i] + SX[s], y = frame.y[i] + SY[s], z = frame.z[i] + SZ[s];
+                if (now.get(key(x, y, z)) != -2) continue;
+                Stuff was = before.at(x, y, z), is = after.at(x, y, z);
+                if (!was.solid() && !is.solid() || was.equals(is)) continue;
+                other = true;
+                break look;
+            }
+        }
+        before = after;
+        solids.changed();
+        // what the frame knows is no longer what stands
+        if (other) tore = true;
     }
 
     /** Still something to do. */
     public boolean active() {
-        return open > 0 || !pieces.isEmpty() || frame != null && !frame.quiet();
+        return open > 0 || due || !pieces.isEmpty() || frame != null && !frame.quiet();
     }
 
     /** Knocks a block out with a speed, m/s; {@code crushed}: only bits of it are left. False if nothing solid is there. */
@@ -442,6 +493,10 @@ public final class Collapse {
         if (open > 0 && time - opened > 1) {
             open = 0;
             late = true;
+            due = true;
+        }
+        if (due && !wait) {
+            due = false;
             look();
         }
         if (open == 0 && frame != null && steps % LOOKS == 0 && frame.step(LOOKS * DT)) {
@@ -696,8 +751,9 @@ public final class Collapse {
 
     /** Stops the motion where it is and gives the end: pieces in the air drop, the rest falls by {@link Fall}. For a server that stops. */
     public void finish() {
-        if (open > 0) {
+        if (open > 0 || due) {
             open = 0;
+            due = false;
             look();
         }
         for (Piece p : new ArrayList<>(pieces)) {

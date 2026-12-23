@@ -91,6 +91,11 @@ public final class Solids implements Motion {
     }
 
     @Override
+    public void changed() {
+        stale.addAll(used.keySet());
+    }
+
+    @Override
     public void near(float x, float y, float z, float r) {
         for (int i = floor(x - r) >> 3; i <= floor(x + r) >> 3; i++) for (int j = floor(y - r) >> 3; j <= floor(y + r) >> 3; j++)
             for (int k = floor(z - r) >> 3; k <= floor(z + r) >> 3; k++) {

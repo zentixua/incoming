@@ -249,4 +249,28 @@ class CollapseTest {
         assertTrue(low[1] > 1.4 * low[0], "the second charge did nothing: " + low[1]);
         c.free();
     }
+
+    /** What others build while a fall runs is there for the next event, and what they dig away holds nothing. */
+    @Test
+    void theWorldGoesOnWhileAFallRuns() {
+        Town t = new Town().house(0, 0, 9, 9, 5, Stuffs.BRICK, Stuffs.CONCRETE);
+        Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+        c.open();
+        c.remove(0, 0, 0, 0, 0, 0, false);
+        c.close();
+        run("one block of a house", c);
+        // the world as the fall left it, and a post with a slab beside the house
+        Town now = new Town();
+        for (int x = -4; x < 30; x++) for (int z = -4; z < 14; z++) for (int y = 0; y < 8; y++) now.set(x, y, z, c.at(x, y, z));
+        now.box(16, 0, 4, 16, 3, 4, Stuffs.BRICK).box(14, 4, 2, 18, 4, 6, Stuffs.CONCRETE);
+        now.set(0, 0, 0, Stuffs.BRICK);
+        c.refresh(now, (x, y, z) -> false);
+        assertTrue(c.at(0, 0, 0).solid() && c.at(16, 2, 4).solid(), "what was built is not seen");
+        c.open();
+        for (int y = 0; y < 4; y++) assertTrue(c.remove(16, y, 4, 0, 0, 0, true), "the post is not there");
+        c.close();
+        run("a slab on a post, built meanwhile", c);
+        assertTrue(!c.at(14, 4, 2).solid() && !c.at(18, 4, 6).solid(), "the slab hangs");
+        c.free();
+    }
 }

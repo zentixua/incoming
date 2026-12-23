@@ -258,6 +258,46 @@ public final class FallGameTests {
                 .thenExecute(() -> test.assertTrue(count(l, o, 17, 14, 9) == before - gone, "left " + count(l, o, 17, 14, 9) + " of " + before + ", knocked out " + gone)).thenSucceed();
     }
 
+    /** A fall lives on for a while, and the next event beside it joins it: what was built meanwhile is there for it too. */
+    @GameTest(template = "pad", batch = "meanwhile", timeoutTicks = 20000)
+    public static void whatIsBuiltWhileAFallRunsBreaks(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        BlockPos o = place(test, 22), wall = o.offset(16, 0, 0);
+        House.cottage(l, o);
+        knock(l, o, o.offset(8, 2, 6), o);
+        test.startSequence().thenIdle(20).thenExecute(() -> {
+            for (BlockPos p : BlockPos.betweenClosed(wall, wall.offset(0, 5, 9))) l.setBlockAndUpdate(p, Blocks.BRICKS.defaultBlockState());
+            knock(l, wall, wall.offset(0, 5, 9), wall);
+        }).thenIdle(10).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenExecute(() -> {
+            int left = 0;
+            for (BlockPos p : BlockPos.betweenClosed(wall.above(3), wall.offset(0, 5, 9))) if (l.getBlockState(p).is(Blocks.BRICKS)) left++;
+            test.assertTrue(left == 0, left + " bricks of the new wall stand");
+        }).thenSucceed();
+    }
+
+    /** Blocks knocked out in one tick of a big house leave the world at once, not after the long look at what stood on them. */
+    @GameTest(template = "pad", batch = "at_once", timeoutTicks = 20000)
+    public static void blocksKnockedOutGoAtOnce(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        BlockPos o = place(test, 23);
+        House.flats(l, o, 33, 13, 9);
+        List<BlockPos> out = new ArrayList<>();
+        for (BlockPos p : BlockPos.betweenClosed(o, o.offset(12, 5, 6))) if (!l.getBlockState(p).isAir() && out.size() < 180) out.add(p.immutable());
+        long[] at = new long[1];
+        List<Integer> left = new ArrayList<>();
+        var s = test.startSequence().thenIdle(40).thenExecute(() -> {
+            var event = Destruction.open(l, o, House.cause());
+            out.forEach(p -> event.remove(p, Vec3.ZERO, false));
+            event.close();
+            at[0] = l.getGameTime();
+        });
+        for (int i = 0; i < 6; i++) s = s.thenIdle(1).thenExecute(() -> left.add((int) out.stream().filter(p -> !l.getBlockState(p).isAir()).count()));
+        s.thenExecute(() -> {
+            System.out.println("FALL at once: of " + out.size() + " left by tick " + left);
+            test.assertTrue(left.get(3) == 0, "still there after four ticks: " + left);
+        }).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenSucceed();
+    }
+
     /** What the lab's mod hears of the blocks that move. */
     private static final Map<BlockPos, BlockPos> CARRIED = new ConcurrentHashMap<>();
 
