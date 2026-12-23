@@ -62,6 +62,9 @@ neoForge {
             client()
             sourceSet = sourceSets.lab
             gameDirectory = project.file('run/client')
+            // tools/parts_shots.sh: a scene of the lab played and photographed without anyone at the keyboard
+            ['scene', 'shots', 'day'].each { if (System.getenv("LAB_${it.toUpperCase()}")) systemProperty "zentix.lab.$it", System.getenv("LAB_${it.toUpperCase()}") }
+            if (System.getenv('LAB_SCENE')) programArguments.addAll '--width', '1280', '--height', '720'
         }
         configureEach { logLevel = org.slf4j.event.Level.INFO }
     }

@@ -116,6 +116,7 @@ public final class IncomingClient {
         // sent to Voxy: detect this and request them again
         modBus.addListener((net.neoforged.fml.event.lifecycle.FMLClientSetupEvent e) -> {
             VoxyIngest.init();
+            e.enqueueWork(ua.zentix.incoming.client.matter.MatterGame::share);
             if (VoxyIngest.available() && net.neoforged.fml.ModList.get().isLoaded("lss")) LssVoxyWatch.subscribe();
         });
 
