@@ -29,6 +29,9 @@ public final class Wave {
     /** What the front does to one block. */
     public interface Broken {
         void at(int x, int y, int z, double seconds, double vx, double vy, double vz);
+
+        /** It held, bent this far by now ({@link Break#strain}). */
+        default void held(int x, int y, int z, double strain) {}
     }
 
     private int r, side, ox, oy, oz;
@@ -208,7 +211,10 @@ public final class Wave {
         long a = Break.ask(cells, x, y, z, Shock.peak(near, kg) * p, Shock.impulse(near, kg) * q, dx / d, dy / d, dz / d);
         peak[i] = (float) (p * Break.peakShare(a));
         impulse[i] = (float) (q * Break.impulseShare(a));
-        if (!Break.breaks(a)) return;
+        if (!Break.breaks(a)) {
+            out.held(x, y, z, Break.strain(a));
+            return;
+        }
         // half along the wave, half the way the wall gives
         double v = Break.speed(a), sx = dx / d + Break.wayX(a), sy = dy / d + Break.wayY(a), sz = dz / d + Break.wayZ(a), l = Math.sqrt(sx * sx + sy * sy + sz * sz);
         if (l < 1e-3) l = 1;

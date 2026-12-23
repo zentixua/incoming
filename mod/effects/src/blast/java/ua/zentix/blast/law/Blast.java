@@ -2,11 +2,13 @@ package ua.zentix.blast.law;
 
 import it.unimi.dsi.fastutil.HashCommon;
 import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.Arrays;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Material;
+import ua.zentix.destruction.law.Break;
 import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Cut;
 import ua.zentix.destruction.law.Opening;
@@ -61,6 +63,23 @@ public final class Blast {
     public float[] seconds = new float[256], vx = new float[256], vy = new float[256], vz = new float[256];
     /** Dust only. */
     public boolean[] crushed = new boolean[256];
+    /** Blocks that held but bent, by {@link Room#key}, and how far ({@link Break#strain}): what cracks. */
+    public final Long2FloatOpenHashMap bent = new Long2FloatOpenHashMap();
+    /** Bent less, a block shows nothing. */
+    private static final double SHOWS = .2;
+    private final Wave.Broken front = new Wave.Broken() {
+        @Override
+        public void at(int x, int y, int z, double t, double sx, double sy, double sz) {
+            add(x, y, z, t, sx, sy, sz, false);
+        }
+
+        @Override
+        public void held(int x, int y, int z, double strain) {
+            if (strain < SHOWS) return;
+            long k = Room.key(x, y, z);
+            if (strain > bent.get(k)) bent.put(k, (float) strain);
+        }
+    };
     private final Long2DoubleOpenHashMap fast = new Long2DoubleOpenHashMap();
     private final Long2IntOpenHashMap index = new Long2IntOpenHashMap();
 
@@ -79,6 +98,7 @@ public final class Blast {
         size = 0;
         fast.clear();
         index.clear();
+        bent.clear();
         index.defaultReturnValue(-1);
         contact.clear();
         working = 0;
@@ -108,11 +128,12 @@ public final class Blast {
         out = kg * Charge.vents(kg, deep);
         if (out > .1) {
             working = Charge.working(cells, x, y, z, out);
-            wave.run(cells, x, y, z, working, contact, (bx, by, bz, t, sx, sy, sz) -> add(bx, by, bz, t, sx, sy, sz, false));
+            wave.run(cells, x, y, z, working, contact, front);
             for (int i = 0; i < size; i++) fast.put(place[i], Math.sqrt(vx[i] * vx[i] + vy[i] * vy[i] + vz[i] * vz[i]));
-            room.run(cells, x, y, z, out, contact, fast, (bx, by, bz, t, sx, sy, sz) -> add(bx, by, bz, t, sx, sy, sz, false));
+            room.run(cells, x, y, z, out, contact, fast, front);
         }
         if (deep > 0) into(cells, x, y, z, kg, ax, ay, az, deep);
+        for (int i = 0; i < size; i++) bent.remove(place[i]);
         sort();
     }
 
@@ -153,7 +174,8 @@ public final class Blast {
         if (least >= 1 || in < .1) return;
         inside = new Blast();
         // the charge itself is not there: it digs nothing
-        inside.run((bx, by, bz) -> cut.contains(Room.key(bx, by, bz)) ? Stuff.AIR : cells.at(bx, by, bz), ex, ey, ez, in, 0, 0, 0, 0);
+        inside.run(Worn.of((bx, by, bz) -> cut.contains(Room.key(bx, by, bz)) ? Stuff.AIR : cells.at(bx, by, bz), cells), ex, ey, ez, in, 0, 0, 0, 0);
+        for (var b : inside.bent.long2FloatEntrySet()) if (b.getFloatValue() > bent.get(b.getLongKey())) bent.put(b.getLongKey(), b.getFloatValue());
         for (int i = 0; i < inside.size; i++) {
             long k = inside.place[i];
             add(Room.x(k), Room.y(k), Room.z(k), inside.seconds[i], inside.vx[i], inside.vy[i], inside.vz[i], inside.crushed[i]);

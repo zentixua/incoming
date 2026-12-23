@@ -75,7 +75,7 @@ public final class Room {
         seen.clear();
         walls.clear();
         open = 0;
-        cells = (a, b, c) -> gone.contains(key(a, b, c)) ? Stuff.AIR : world.at(a, b, c);
+        cells = Worn.of((a, b, c) -> gone.contains(key(a, b, c)) ? Stuff.AIR : world.at(a, b, c), world);
         int sx = Charge.floor(x), sy = Charge.floor(y), sz = Charge.floor(z);
         if (world.at(sx, sy, sz).solid() && !world.at(sx, sy + 1, sz).solid()) sy++;
         // blocks of a hole fly in with the gases: they stop none, but the roof they were still stands and opens as they fly off, like what the wave broke
@@ -125,7 +125,10 @@ public final class Room {
                 }
                 // the gases press from inside alone: a still load on the wall, not a wave that meets it
                 long a = Break.ask(cells, bx, by, bz, pressure, pressure * lasts, 0, 0, 0);
-                if (!Break.breaks(a)) continue;
+                if (!Break.breaks(a)) {
+                    out.held(bx, by, bz, Break.strain(a));
+                    continue;
+                }
                 broken.add(w);
                 speeds += Break.speed(a);
                 double l = Math.sqrt(px * px + py * py + pz * pz), v = l < 1e-6 ? 0 : Break.speed(a) / l;

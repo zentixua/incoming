@@ -59,6 +59,7 @@ import ua.zentix.blast.law.Blast;
 import ua.zentix.blast.law.Charge;
 import ua.zentix.blast.law.Water;
 import ua.zentix.blast.law.Wave;
+import ua.zentix.blast.law.Worn;
 import ua.zentix.destruction.api.Destruction;
 import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Stuff;
@@ -313,9 +314,15 @@ public final class Blasts {
             return;
         }
         long t0 = System.nanoTime();
-        blast.run(world::stuff, at.x, at.y, at.z, w.kg, 0, grounded(world::stuff, at) ? -1 : 0, 0, w.crater());
+        Cells cells = Worn.of(world::stuff, cracks(level, at, Wave.reach(1.8 * w.kg) + 2));
+        blast.run(cells, at.x, at.y, at.z, w.kg, 0, grounded(world::stuff, at) ? -1 : 0, 0, w.crater());
         law += System.nanoTime() - t0;
         done(level, w, at, w.kg, seen(world, world::stuff, at, w.kg), world, blast, g);
+    }
+
+    /** The cracks round a place as they are now; read on any thread. Server thread. */
+    private static Cells cracks(ServerLevel level, Vec3 at, int reach) {
+        return Destruction.cracked(level, new BoundingBox(BlockPos.containing(at)).inflatedBy(reach), Worn.NONE);
     }
 
     private static boolean grounded(Cells cells, Vec3 at) {
@@ -404,9 +411,14 @@ public final class Blasts {
             this.g = g;
             LongOpenHashSet gone = new LongOpenHashSet(g.until.keySet());
             Map<BlockState, Stuff> now = known;
+            Cells worn = null;
+            Vec3 round = Vec3.ZERO;
             for (Waiting w : asked) {
                 Detonation d = w.order.what;
                 Vec3 at = w.at, way = d.way();
+                // one look at the cracks serves the charges beside each other
+                if (worn == null || Math.max(Math.abs(at.x - round.x), Math.max(Math.abs(at.y - round.y), Math.abs(at.z - round.z))) > Wave.FURTHEST) worn = cracks(level, round = at, 2 * Wave.FURTHEST + 2);
+                Cells cracks = worn;
                 BlockWindow left = BlockWindow.without(BlockWindow.shot(level, new BoundingBox(BlockPos.containing(at)).inflatedBy(Wave.FURTHEST + 2)), gone);
                 // a wall that is protected has no hole
                 List<BlockPos> through = new ArrayList<>(w.breaks ? d.pierced() : List.of());
@@ -422,7 +434,7 @@ public final class Blasts {
                     Direction into = d.into();
                     Cells there = cells(left), open = cells(pierced);
                     // the shaft a body has made in what it stands in is its way in, not a hollow: behind the face all is as it was
-                    Cells cells = into == null || holes.isEmpty() ? open : (a, b, c) -> into.getStepX() * (a + .5 - at.x) + into.getStepY() * (b + .5 - at.y) + into.getStepZ() * (c + .5 - at.z) > 0 ? there.at(a, b, c) : open.at(a, b, c);
+                    Cells cells = Worn.of(into == null || holes.isEmpty() ? open : (a, b, c) -> into.getStepX() * (a + .5 - at.x) + into.getStepY() * (b + .5 - at.y) + into.getStepZ() * (c + .5 - at.z) > 0 ? there.at(a, b, c) : open.at(a, b, c), cracks);
                     Blast big = new Blast();
                     if (into == null) big.run(cells, at.x, at.y, at.z, w.kg, 0, grounded(cells, at) ? -1 : 0, 0, w.crater());
                     else if (crafts != null && !face(cells, at, into)) {
@@ -532,10 +544,11 @@ public final class Blasts {
         BlockWindow.Shot shot = BlockWindow.shot(level, new BoundingBox(BlockPos.containing(at)).inflatedBy(Wave.FURTHEST + 2));
         BlockWindow left = BlockWindow.without(shot, new LongOpenHashSet(g.until.keySet()));
         Crafts crafts = known != null ? known : Crafts.round(level, at, kg, List.of(), w.crater());
+        Cells cracks = cracks(level, at, Wave.FURTHEST + 2);
         Map<BlockState, Stuff> now = this.known;
         Shown.Seen seen = seen(left, (a, b, c) -> now.computeIfAbsent(left.at(a, b, c), Matter::of), at, kg);
         CompletableFuture<Blast> laws = WorkBudget.background(() -> {
-            Cells cells = cells(left);
+            Cells cells = Worn.of(cells(left), cracks);
             Blast big = new Blast();
             big.run(cells, at.x, at.y, at.z, kg, 0, grounded(cells, at) ? -1 : 0, 0, w.crater());
             if (crafts != null) crafts.count(big, Vec3.ZERO, matter());

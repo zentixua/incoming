@@ -87,7 +87,9 @@ final class Front {
         // a hollow that claims have kept shut lets nothing sink
         if (n == 0) torn.clear();
         else if (!torn.isEmpty()) filter.accept(torn);
-        event = n == 0 ? null : Destruction.open(level, BlockPos.containing(x.center()), cause);
+        event = n == 0 && blast.bent.isEmpty() ? null : Destruction.open(level, BlockPos.containing(x.center()), cause);
+        if (event != null) for (var b : blast.bent.long2FloatEntrySet()) event.crack(BlockPos.of(b.getLongKey()), b.getFloatValue());
+        if (event != null && n == 0) event.close();
     }
 
     /** Every block this front takes away. */
