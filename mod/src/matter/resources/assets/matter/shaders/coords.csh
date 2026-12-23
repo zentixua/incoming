@@ -20,6 +20,7 @@ uniform int BYBRICK;                        // where the bricks' own lists stand
 uniform int BIRTH;                          // a new brick takes the parent's
 const float TEAR = 3.;                      // 1/s, the fastest shear a lump follows whole
 const float LATE = .25;                     // s in which a lump comes back to the way of its bulk
+uniform vec2 LIFE;                          // lives of the phases before the step and after it
 uniform float CALM;                         // seconds in which broken matter smooths
 // Matter is given in turmoil: how broken what this step gives at x is.
 float given(int b, vec3 x, vec3 h) {
@@ -59,7 +60,7 @@ void main() {
     if (RIM == 1 && beside(bi, q, at) >= 0) { imageStore(O0, to, imageLoad(O0, at)); imageStore(O1, to, imageLoad(O1, at)); imageStore(O2, to, imageLoad(O2, at)); return; }
     // the bulk's way, eight cells wide: jets and rings are not in it
     int a = bi; vec3 x = c; for (int i = 0; i < 3 && br[a].par >= 0; i++) { x = upf(a, x); a = br[a].par; }
-    vec3 bulk = velAt(U, a, x) * DT; float n = LIFE.x, past = n + LIFE.y;
+    vec3 bulk = velAt(U, a, x) * DT; float n = LIFE.x, past = LIFE.y;
     // the phases
     mat3 d; for (int i = 0; i < 3; i++) { vec3 e = vec3(0); e[i] = 1.; d[i] = (velAt(U, bi, c + e) - velAt(U, bi, c - e)) / (2. * h[i]); }
     b = bi; p = c; v = velAt(U, bi, p) * DT; v = velAt(U, bi, p - .5 * v / h) * DT; p -= clamp(v / h, -14., 14.);

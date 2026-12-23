@@ -28,7 +28,8 @@ light and transmittance in front of a point (layer quads, probes, glass).
   cloud's height, without steps, as a fire at a limit would flicker). The clock runs on when the pace changes.
 - The cloud never changes its face at once. Each lump, some 3 m wide, turns from one phase to the other at a moment of its own that goes with the gas
   (`light.csh`): at any time some are turning, most show one piece. The two mixed over the whole cloud all the while blur its caps; turned everywhere at
-  once a fire's smoke jumped every 0.8 s. The turn goes on in every frame (`GO`), not with the solutions. `StrikeLab fire` and
+  once a fire's smoke jumped every 0.8 s. The turn goes on in every frame (`GO`), not with the solutions, and is over
+  a step before the half ends, which is always with a step: the phase that begins again has no place in the noise before (`MatterPicture.after`, `shown`). `StrikeLab fire` and
   `tools/matter_lab/jumps.py` measure it: no frame may differ from the last by over 1.35 of the median round it.
 - Fire light on matter above a quarter of white is held back (`light.csh` `FIRELIT`) and shaded by the billows' folds: cut at white, a
   cloud at night was one flat orange, brighter than its fire.
