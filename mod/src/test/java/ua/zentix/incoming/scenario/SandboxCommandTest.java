@@ -37,6 +37,10 @@ class SandboxCommandTest {
         assertTrue(SandboxCommand.parse("flight drone 600 own").own());
         assertTrue(SandboxCommand.parse("launch missile own").own());
         assertFalse(SandboxCommand.parse("flight drone 600").own());
+        assertTrue(SandboxCommand.parse("lab together").effect());
+        assertEquals(SandboxCommand.Verb.LAB, SandboxCommand.parse("lab blast-house cam").verb());
+        assertThrows(IllegalArgumentException.class, () -> SandboxCommand.parse("lab"));
+        assertThrows(IllegalArgumentException.class, () -> SandboxCommand.parse("lab fire far"));
         assertTrue(SandboxCommand.parse("surface 0.01 black").effect());
         assertEquals(0.9, SandboxCommand.parse("surface 0.9 gray").number(0));
         // raid: weapons and pond - optional; into a pond - no wider than a half-pond

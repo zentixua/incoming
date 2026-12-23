@@ -10,7 +10,7 @@ paths:
 # Tools, paths and CI
 
 Each script's header states its usage and options; here what to reach for and what is not in the header. Release
-steps: skill `release`. Client runs: skill `client-runs`; rigs, laptop jobs, GPU lease: `rigs.md`.
+steps: skill `release`. The live sandbox: skill `sandbox`; other client runs: skill `client-runs`; rigs, laptop jobs, GPU lease: `rigs.md`.
 
 ## Paths
 - All game paths live only in `tools/paths.py`. Prism: `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/`
