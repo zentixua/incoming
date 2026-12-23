@@ -146,7 +146,13 @@ public final class MatterGame {
         long born = BlastTime.ticks() - late; int raid = 0; for (Matter.Event e : MATTER.events()) { long b = Math.round(e.born() * 20); if (bursts(e.source()) && born >= b && born - b < 40) raid++; }
         boolean few = raid >= RAID || at.distanceTo(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()) > FAR;
         if (g == Ground.WATER) burst(add(Burst.inWater(c, depth, water, v.x, v.z, few, seed), new Vec3(at.x, ground, at.z), ground, late, seed), model);
-        else burst(add(Burst.of(c, g, at.y - ground, v.x, v.y, v.z, few, open(at, ground), seed), at, ground, late, seed), model);
+        else burst(add(weather(Burst.of(c, g, at.y - ground, v.x, v.y, v.z, few, open(at, ground), seed), at), at, ground, late, seed), model);
+    }
+
+    /** The wave of a charge lifts nothing off ground the rain has soaked. */
+    private static MatterSource weather(MatterSource s, Vec3 at) {
+        ClientLevel level = Minecraft.getInstance().level;
+        return level != null && Scene.soaked(level, at) ? s.soaked() : s;
     }
 
     /** A charge has gone off there: it drives a wave over land or throws water up. */
@@ -174,7 +180,7 @@ public final class MatterGame {
     /** A bomb going off under the ground and breaking out of it at {@code top}. */
     public static void buried(BuriedBlast law, CloudModel model, double freeCarbon, GroundMaterial material, Vec3 top, double bore, long late, long seed) {
         Ground g = over(material, top);
-        burst(add(g == Ground.WATER ? column(law.airCharge(bore), freeCarbon, seed) : Buried.of(law, freeCarbon, g, bore, open(top, top.y), seed), top, top.y, late, seed), model);
+        burst(add(g == Ground.WATER ? column(law.airCharge(bore), freeCarbon, seed) : weather(Buried.of(law, freeCarbon, g, bore, open(top, top.y), seed), top), top, top.y, late, seed), model);
     }
 
     /** The jolt of a bomb the ground held in; its gas and the hollow it leaves are events of their own. */

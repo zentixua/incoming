@@ -50,9 +50,10 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
 - Craft (`game/Crafts`, `run/Hull`): one near the pieces is a body of its own in the physics, set anew every tick where Sable has it and held there by the ground it lies on. The speed the pieces gave it goes back to Sable (`Craft.push`),
   its blocks under a blow break by the same load as standing ones (`Hull.press`, `Hold.crush`). Rubble lies in the world's cells, so what comes to rest on a craft or in it goes to bits (`Collapse.caught`). Its blocks are read anew every second and soon after a blow: Sable may have made two of it.
 - A block with contents is `spills()`: it never lies in the pile, its things fall out before it is removed.
+- Rubble never comes to rest inside a body: whoever is there is lifted on top of it, and where there is no room over it the block is an item instead (`Wreck.lifted`).
 - An event is ended (`finish`) before the server saves for the last time: nothing may be left in the air.
 - `taken()` empties the lists of a tick; a block at rest must not leave again before it (`fresh`), or client and server count different blocks.
 
 ## Checks
-- `./gradlew :effects:test`, `./gradlew runPartsTest` (falls in a real world; it ticks far faster than 20 a second; `LAB_NO_PHYSICS=true`: as on a machine without the library; without `-PmcModsDir=run/ci-mods` there is no Sable and the tests of craft pass over), `LAB_BENCH=<n> ./gradlew runPartsServer` (ticks with n nine-storey blocks falling at once; with `LAB_HITS=<m>` m charges of 50 kg at the front of each, one every other tick),
+- `./gradlew :effects:test`, `./gradlew runPartsTest` (falls in a real world; it ticks far faster than 20 a second; `LAB_NO_PHYSICS=true`: as on a machine without the library, one of the two runs in CI; without `-PmcModsDir=run/ci-mods` there is no Sable and the tests of craft pass over), `LAB_BENCH=<n> ./gradlew runPartsServer` (ticks with n nine-storey blocks falling at once; with `LAB_HITS=<m>` m charges of 50 kg at the front of each, one every other tick),
   `tools/lab_film.sh <scene>` (a clip of a `LabScene` at true speed, however slow the machine).

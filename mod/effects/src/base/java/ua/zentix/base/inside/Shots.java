@@ -86,6 +86,13 @@ public final class Shots {
         }
 
         @Override
+        public boolean empty(int x, int y, int z) {
+            int sx = (x >> 4) - x0, sy = (y >> 4) - y0, sz = (z >> 4) - z0;
+            if (sx < 0 || sz < 0 || sx >= nx || sz >= nz || y >> 4 < floor >> 4 || !chunks[sx + nx * sz]) return false;
+            return sy >= ny || sy >= 0 && sections[sx + nx * (sz + nz * sy)] == null;
+        }
+
+        @Override
         @SuppressWarnings("unchecked")
         public BlockState at(int x, int y, int z) {
             if (!known(x, y, z)) return AIR;

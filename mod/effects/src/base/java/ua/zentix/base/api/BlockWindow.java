@@ -19,6 +19,11 @@ public interface BlockWindow {
     /** False outside the window and where no chunk was in memory. */
     boolean known(int x, int y, int z);
 
+    /** The whole section round a place is air for sure, as far as the window goes: a reader need not look into it. False is no answer. */
+    default boolean empty(int x, int y, int z) {
+        return false;
+    }
+
     default BlockFacts facts(int x, int y, int z) {
         return known(x, y, z) ? BlockFacts.of(at(x, y, z)) : BlockFacts.UNKNOWN;
     }
@@ -48,6 +53,11 @@ public interface BlockWindow {
             @Override
             public boolean known(int x, int y, int z) {
                 return from.known(x, y, z);
+            }
+
+            @Override
+            public boolean empty(int x, int y, int z) {
+                return from.empty(x, y, z);
             }
         };
     }
