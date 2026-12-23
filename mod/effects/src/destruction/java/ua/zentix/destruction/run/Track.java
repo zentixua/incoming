@@ -98,8 +98,8 @@ public final class Track {
             s[2] += b.z() * b.joules();
             s[3] += b.joules();
             s[6] += b.broke();
-            if (b.joules() > s[4]) {
-                s[4] = b.joules();
+            if (b.broke() >= s[4]) { // the dust and its colour are of what broke, not of what bounced beside it
+                s[4] = b.broke();
                 s[5] = b.block();
             }
         }

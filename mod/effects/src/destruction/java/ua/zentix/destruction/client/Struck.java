@@ -38,6 +38,9 @@ final class Struck {
     /** Air driven out from under what falls, m⁴/s a joule: a floor of 480 kg/m² that falls 8 m pushes its 8 m³ aside at half its speed (est.). */
     private static final double PUSH = 1 / 13000.;
 
+    /** Dust of a blow leaves the place of the blow, m, and is {@link #WIDE} m wide after {@link #GROWS} s: about the speed of what fell (est.). */
+    private static final double FROM = .4, WIDE = 2, GROWS = .4;
+
     private static final double OWN = .2;
 
     private final Vec3 at;
@@ -92,13 +95,28 @@ final class Struck {
             all += dust;
             red += dust * own.red();
             blue += dust * own.blue();
-            if (dust > 0) out.add(Emitter.steady(Amounts.matter(0, dust * FINE, dust * (1 - FINE), 0).plus(Amounts.outward(b[4] * PUSH)), 0, GATHERS / 20., Shape.ball(b[0], b[1], b[2], 2), mixed(own), .8, seed + 31L * given + k));
+            if (dust > 0) out.add(Emitter.of(Amounts.matter(0, dust * FINE, dust * (1 - FINE), 0).plus(Amounts.outward(b[4] * PUSH)), 0, GROWS, 6, new Emitter.Course() {
+                @Override
+                public double share(double f) {
+                    double r = radius(f) / WIDE;
+                    return r * r * r;
+                }
+
+                @Override
+                public Shape shape(double f) {
+                    return Shape.ball(b[0], b[1], b[2], radius(f));
+                }
+            }, mixed(own), .8, seed + 31L * given + k));
             if (k < 3) sound(s, b);
         }
         given++;
         if (!out.isEmpty()) Scene.add(MatterSource.of(out), at, at.y, seed + given);
         blows.clear();
         of.clear();
+    }
+
+    private static double radius(double f) {
+        return FROM + (WIDE - FROM) * f;
     }
 
     /** What falls together is ground together: a house gives one dust, only a little of each blow's own colour is left (est.). */
