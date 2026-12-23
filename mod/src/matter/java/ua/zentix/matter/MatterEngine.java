@@ -675,7 +675,7 @@ public final class MatterEngine {
         readings.add(new Reading(stream.ask(found, answer.capacity()), grid.at.clone(), time)); MatterCalls.mark("ask");
     }
 
-    private void listen(float dt) {
+    void listen(float dt) {
         while (!readings.isEmpty()) {
             Reading r = readings.getFirst();
             if (!r.answer.ready(wait)) return;

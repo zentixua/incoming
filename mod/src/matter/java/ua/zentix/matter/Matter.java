@@ -213,7 +213,16 @@ public final class Matter {
 
     /** Seconds of clean air after which nothing of the engine is kept: the next event then makes it anew, a hitch no series of them should pay for each time. */
     private static final long CLEAN = Long.getLong("matter.clean", 180) * 1_000_000_000L;
-    private long cleanSince;
+    private final Idle clean = new Idle();
+
+    /** How long something was held for nobody: not since the machine's start, which the clock counts from, or what is made ahead of the first event would go at once. */
+    static final class Idle {
+        private long since;
+
+        /** Whether what is held goes: {@code held} and not {@code used} for {@link #CLEAN}. */
+        boolean over(boolean used, boolean held, long now) { if (used || !held) since = now; return now - since > CLEAN; }
+    }
+
     /** The player wanted no matter at the last client tick. */
     private boolean none;
 
@@ -223,9 +232,7 @@ public final class Matter {
         drop(s -> s.level != level);
         none = !around.on(); if (!none) { pass.prepare(); if (pass.ready() && !EXACT && engine == null && events.isEmpty()) MatterWarm.rehearse(level, around); else MatterWarm.stop(); } else MatterWarm.stop();
         if (none) { drop(s -> true); free("effects quality is off"); }
-        long now = System.nanoTime();
-        if (any()) cleanSince = now;
-        else if ((engine != null || pass.holds() || MatterGl.stocked()) && now - cleanSince > CLEAN) free("clean air");
+        if (clean.over(any(), engine != null || pass.holds() || MatterGl.stocked(), System.nanoTime())) free("clean air");
     }
 
     /** The player is in another world, null: in none; the old one's matter stays there. */

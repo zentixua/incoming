@@ -95,6 +95,25 @@ final class LabBench {
         System.out.println("step " + name + " blocks with matter " + java.util.Arrays.toString(held) + ", awake " + java.util.Arrays.toString(n) + ", bricks near them " + java.util.Arrays.toString(near));
     }
 
+    /**
+     * A raid's soot three ways, once a second for {@code end=20} s: what the strikes gave, what the card's own sum says (the log's) and the
+     * whole volume read back. {@code many=30 over=10 radius=100 slots=640 angle=.03 eye=0:40:200}; {@code most}: seconds it may take itself.
+     */
+    static void sums(File out, Map<String, String> set) throws Exception {
+        LabWorld w = LabScenes.world("open"); MatterLab lab = new MatterLab(w, (int) LabScenes.f(set, "slots", 640), out); MatterEngine e = lab.engine;
+        e.law.windX = LabScenes.f(set, "wind", 3); e.law.windZ = 1; e.law.angle = LabScenes.f(set, "angle", .03f); LabStrikes strikes = new LabStrikes(set, w, false); strikes.begin(e);
+        String[] c = set.getOrDefault("eye", "0:40:200").split(":"); e.eye(Float.parseFloat(c[0]), Float.parseFloat(c[1]), Float.parseFloat(c[2])); e.wait = true;
+        double told = 0, worst = 0;
+        for (long t0 = System.nanoTime(); e.time() < LabScenes.f(set, "end", 20) && System.nanoTime() - t0 < LabScenes.f(set, "most", 1e9f) * 1e9; ) {
+            if (e.time() >= told + 1) {
+                double[] h = e.held(); e.listen(0); told = e.time(); worst = Math.max(worst, Math.abs(e.totals[0] / h[0] - 1));
+                System.out.printf(Locale.ROOT, "SUM t=%.2f bricks %d %s tight %.2f refused %d: given %.0f, by the card %.0f, read back %.0f = %.1f %% of given%n", told, e.bricksInUse(), java.util.Arrays.toString(e.bricksByLevel()), e.tight(), e.grid.refused, e.given, e.totals[0], h[0], 100 * h[0] / e.given);
+            }
+            float dt = strikes.early(e.time(), (float) Matter.EARLY) ? .05f : .1f; e.step(dt, strikes.now(e, dt));
+        }
+        System.out.printf(Locale.ROOT, "SUM the card's sum is off by at most %.2f %%%n", 100 * worst);
+    }
+
     /** Frames as {@code Matter.advance} and {@code MatterDraw.draw} make them; nothing waits for the card but a frame for the second before it. */
     private static void play(MatterLab lab, String scene, LabStrikes strikes, String name, Map<String, String> set) {
         MatterEngine e = lab.engine; MatterGl.Watch watch = MatterGl.watch; float fps = LabScenes.f(set, "fps", 60); int frames = Math.round(LabScenes.f(set, "play", 2) * fps), early = Math.round(fps / 4); float calm = LabScenes.f(set, "calm", (float) Matter.EARLY);
