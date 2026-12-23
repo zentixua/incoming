@@ -29,7 +29,12 @@ final class PlainScene implements Surroundings, Scene.Host {
     @Override public double now() { return now(0); }
 
     // ---- what the engine asks ----
-    @Override public double now(float partial) { var l = Minecraft.getInstance().level; return l == null ? 0 : (l.getGameTime() + partial) / 20.; }
+    /**
+     * Ticks of the client, which stand with a pause or a frozen world. Not the world's own time: a server that lags sets that back, and the smoke would stand
+     * still until it is made up for.
+     */
+    private long ticks;
+    @Override public double now(float partial) { return (ticks + partial) / 20.; }
     @Override public Wind wind(ClientLevel level, double ago) {
         var w = ua.zentix.base.api.Wind.at(level.getGameTime() - Math.round(ago * 20)).low();
         return new Wind(w.x() * w.speed(), w.z() * w.speed());
@@ -49,7 +54,10 @@ final class PlainScene implements Surroundings, Scene.Host {
 
     // ---- the pass ----
     private int program, buffer, distance, vao, w, h, inverse;
-    private void tick(ClientTickEvent.Post e) { matter.tick(Minecraft.getInstance().level); }
+    private void tick(ClientTickEvent.Post e) {
+        var mc = Minecraft.getInstance(); if (mc.level != null && !mc.isPaused() && mc.level.tickRateManager().runsNormally()) ticks++;
+        matter.tick(mc.level);
+    }
     private void render(RenderLevelStageEvent e) {
         var mc = Minecraft.getInstance(); if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL || mc.level == null || !matter.wants()) return;
         var target = mc.getMainRenderTarget(); Matrix4f projection = new Matrix4f(e.getProjectionMatrix());

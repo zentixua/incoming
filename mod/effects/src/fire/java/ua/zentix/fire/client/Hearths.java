@@ -27,10 +27,8 @@ final class Hearths {
     private static final double WATTS = 200e3;
     /** kg of wood give 15 MJ, .028 of it soot of 8700 m²/kg and .012 tar of 4500 (Mulholland; est. for a house). */
     private static final double JOULES = 15e6, SOOT = .028 * 8700, TAR = .012 * 4500;
-    /** Seconds between two breaths of smoke; hearths at most, and lights (smoke takes 64 in all): a town in flames is seen in bigger pieces. */
+    /** Seconds between two breaths of smoke; hearths at most: a town in flames is seen in bigger pieces. */
     private static final int BREATH = 10, MOST = 48;
-    /** Edge of the smallest and the largest piece, as a power of two. */
-    private static final int SMALL = 2, LARGE = 6;
     private static final Dust SMOKE = Dust.of("wood smoke", .5, .5, .5);
 
     private record Hearth(Vec3 at, double watts, double radius) {}
@@ -40,7 +38,10 @@ final class Hearths {
     private static final double LEAST = .15;
 
     private List<Hearth> hearths = List.of();
-    /** Their light, by the side it leaves to: a wall that burns lights the room and the yard, and neither through the wall. */
+    /**
+     * Their light on blocks, by the side it leaves to: a wall that burns lights the room and the yard, and neither through the wall. Each as strong as the
+     * whole hearth: the game takes the strongest light of a place, never the sum.
+     */
     private List<Hearth> lights = List.of();
     private int ticks;
     private final RandomSource random = RandomSource.create();
@@ -65,11 +66,12 @@ final class Hearths {
     }
 
     private void find(ClientLevel level) {
-        var sum = new Long2ObjectLinkedOpenHashMap<double[]>();
+        int size = 2, small = size;
+        var found = new Long2ObjectLinkedOpenHashMap<double[]>();
         var free = new BlockPos.MutableBlockPos();
         Seen.flames(level, (at, flames) -> {
             int x = BlockPos.getX(at), y = BlockPos.getY(at), z = BlockPos.getZ(at);
-            double[] s = sum.computeIfAbsent(BlockPos.asLong(x >> SMALL, y >> SMALL, z >> SMALL), k -> new double[5 + 4 * SHINES.length]);
+            double[] s = found.computeIfAbsent(BlockPos.asLong(x >> small, y >> small, z >> small), k -> new double[5 + 4 * SHINES.length]);
             double hot = flames / 3.;
             s[0] += x * hot;
             s[1] += y * hot;
@@ -86,52 +88,31 @@ final class Hearths {
                 s[n + 3] += hot;
             }
         });
-        // smoke and light each take the finest pieces that are few enough: a piece is one source of smoke, but shines to several sides
-        hearths = null;
-        var cells = sum;
-        for (int size = SMALL; ; size++) {
-            boolean last = size == LARGE;
-            if (hearths == null && (cells.size() <= MOST || last)) hearths = joined(cells, size);
-            List<Hearth> shine = shine(cells, size);
-            if (hearths != null && (shine.size() <= MOST || last)) {
-                lights = shine;
-                return;
-            }
-            cells = coarser(cells);
+        var pieces = found;
+        for (; pieces.size() > MOST && size < 6; size++) pieces = larger(pieces);
+        List<Hearth> all = new ArrayList<>(pieces.size()), shine = new ArrayList<>();
+        for (double[] s : pieces.values()) {
+            double radius = Math.clamp(Math.sqrt(s[4] / Math.PI), .6, 1 << size - 1), faces = 0;
+            all.add(new Hearth(middle(s, 0), s[3] * WATTS, radius));
+            for (int n = 5; n < s.length; n += 4) faces += s[n + 3];
+            for (int n = 5; n < s.length; n += 4) if (s[n + 3] > LEAST * faces) shine.add(new Hearth(middle(s, n), s[3] * WATTS, radius));
         }
+        hearths = all;
+        lights = shine;
     }
 
-    private static Long2ObjectLinkedOpenHashMap<double[]> coarser(Long2ObjectLinkedOpenHashMap<double[]> cells) {
+    /** Pieces twice as large: all of a piece are sums. */
+    private static Long2ObjectLinkedOpenHashMap<double[]> larger(Long2ObjectLinkedOpenHashMap<double[]> pieces) {
         var to = new Long2ObjectLinkedOpenHashMap<double[]>();
-        cells.forEach((k, s) -> {
+        pieces.forEach((k, s) -> {
             double[] into = to.computeIfAbsent(BlockPos.asLong(BlockPos.getX(k) >> 1, BlockPos.getY(k) >> 1, BlockPos.getZ(k) >> 1), n -> new double[s.length]);
             for (int i = 0; i < s.length; i++) into[i] += s[i];
         });
         return to;
     }
 
-    private static List<Hearth> joined(Long2ObjectLinkedOpenHashMap<double[]> cells, int size) {
-        List<Hearth> all = new ArrayList<>(cells.size());
-        for (double[] s : cells.values()) all.add(new Hearth(middle(s, 0), s[3] * WATTS, radius(s, size)));
-        return all;
-    }
-
-    private static List<Hearth> shine(Long2ObjectLinkedOpenHashMap<double[]> cells, int size) {
-        List<Hearth> all = new ArrayList<>();
-        for (double[] s : cells.values()) {
-            double faces = 0;
-            for (int n = 5; n < s.length; n += 4) faces += s[n + 3];
-            for (int n = 5; n < s.length; n += 4) if (s[n + 3] > LEAST * faces) all.add(new Hearth(middle(s, n), s[3] * WATTS * s[n + 3] / faces, radius(s, size)));
-        }
-        return all;
-    }
-
     private static Vec3 middle(double[] s, int n) {
         return new Vec3(s[n] / s[n + 3] + .5, s[n + 1] / s[n + 3] + .5, s[n + 2] / s[n + 3] + .5);
-    }
-
-    private static double radius(double[] s, int size) {
-        return Math.clamp(Math.sqrt(s[4] / Math.PI), .6, 1 << size - 1);
     }
 
     private void smoke(Hearth h) {
@@ -147,12 +128,19 @@ final class Hearths {
         Ember.fly(level, h.at.add(random.nextGaussian() * r * .7, .4 + random.nextDouble() * 1.5, random.nextGaussian() * r * .7));
     }
 
+    /** Light in the smoke, where lights add up: one a hearth, for smoke is lit by a few dozen at most. */
     void lamps(Lamps to) {
-        double t = ticks / 20.;
-        for (Hearth h : lights) {
-            // a fire's light trembles, each at its own time
-            double own = h.at.x * 1.7 + h.at.z * 2.3, k = Math.min(1.4, h.watts / 2.5e6) * (1 + .08 * Math.sin(9 * t + own) + .06 * Math.sin(23 * t + 2 * own));
-            to.at(h.at.x, h.at.y, h.at.z, .9 + .5 * h.radius, 1.5 * k, .55 * k, .1 * k);
-        }
+        for (Hearth h : hearths) lamp(to, h, .8);
+    }
+
+    /** Light on blocks. */
+    void shine(Lamps to) {
+        for (Hearth h : lights) lamp(to, h, 0);
+    }
+
+    private void lamp(Lamps to, Hearth h, double up) {
+        // a fire's light trembles, each at its own time
+        double t = ticks / 20., own = h.at.x * 1.7 + h.at.z * 2.3, k = Math.min(1.4, h.watts / 2.5e6) * (1 + .08 * Math.sin(9 * t + own) + .06 * Math.sin(23 * t + 2 * own));
+        to.at(h.at.x, h.at.y + up, h.at.z, .9 + .5 * h.radius, 1.5 * k, .55 * k, .1 * k);
     }
 }

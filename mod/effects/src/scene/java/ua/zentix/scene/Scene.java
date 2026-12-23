@@ -30,7 +30,7 @@ import ua.zentix.matter.source.MatterSource;
  */
 public final class Scene {
     private static @Nullable Host host;
-    private static final List<Consumer<Lamps>> LAMPS = new ArrayList<>();
+    private static final List<Consumer<Lamps>> LAMPS = new ArrayList<>(), GLOWS = new ArrayList<>();
 
     private Scene() {}
 
@@ -186,18 +186,24 @@ public final class Scene {
 
     /** Lights that stay with their owner, asked before each step: flames, embers. They light the smoke round them, and blocks. */
     public static void lamps(Consumer<Lamps> from) {
-        LAMPS.add(from);
+        lamps(from, from);
+    }
+
+    /** The same for an owner whose light meets smoke and blocks at different places: a flame's light passes its own smoke, but not the wall it stands on. */
+    public static void lamps(Consumer<Lamps> smoke, Consumer<Lamps> blocks) {
+        LAMPS.add(smoke);
+        GLOWS.add(blocks);
     }
 
     /** All registered lamps: for the host's own surroundings. */
     public static void lights(Lamps to) {
-        lasting(to);
+        for (Consumer<Lamps> l : LAMPS) l.accept(to);
         Senses.lights(to);
     }
 
-    /** Without flashes: they are over before a section is built anew. */
+    /** What lights blocks, without flashes: they are over before a section is built anew. */
     static void lasting(Lamps to) {
-        for (Consumer<Lamps> l : LAMPS) l.accept(to);
+        for (Consumer<Lamps> l : GLOWS) l.accept(to);
     }
 
     // ---- what draws itself ----
