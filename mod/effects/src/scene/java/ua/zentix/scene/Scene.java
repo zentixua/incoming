@@ -121,6 +121,8 @@ public final class Scene {
     /** Add it in the frame its blocks vanish. */
     public static void add(Body body) {
         if (body.boxes().isEmpty()) return;
+        // the engine has let go of those of another world itself
+        BODIES.values().removeIf(b -> !b.live());
         Host h = host();
         var solid = new Solid(body.boxes().stream().map(b -> new Solid.Box(b.x(), b.y(), b.z(), b.halfX(), b.halfY(), b.halfZ())).toList());
         Pose at = new Pose();
@@ -145,11 +147,6 @@ public final class Scene {
     public static void remove(Body body) {
         Matter.Body b = BODIES.remove(body);
         if (b != null) b.stop();
-    }
-
-    /** Another world: the engine has let go of them itself. */
-    static void forgetBodies() {
-        BODIES.clear();
     }
 
     // ---- light ----

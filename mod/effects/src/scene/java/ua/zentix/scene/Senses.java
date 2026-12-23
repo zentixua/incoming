@@ -95,7 +95,6 @@ final class Senses {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || !world.refersTo(mc.level)) {
             world = new WeakReference<>(mc.level);
-            Scene.forgetBodies();
             Glow.forget();
             VOICES.clear();
             Ear.reset();
