@@ -127,4 +127,18 @@ class PairsTest {
         assertEquals(1, Pairs.share(Double.NaN, 3, 2)); assertEquals(0, Pairs.share(1, 2, 1)); assertEquals(.5, Pairs.share(1, 2, 1.5), 1e-9); assertEquals(1, Pairs.share(1, 2, 2.3)); assertEquals(1, Pairs.share(2, 2, 2));
         assertTrue(Pairs.due(0, Double.NaN, 0)); assertFalse(Pairs.due(3, 2, 2)); assertFalse(Pairs.due(1.9, 2, 2.05)); assertTrue(Pairs.due(2, 2, 2.05));
     }
+
+    /** A step is solved before its time: an event whose emitters go by a clock that stands still past the present gives as much in it as in the ones before. */
+    @Test
+    void aClockThatEndsAtThePresentGoesOn() {
+        for (double now : new double[]{.02, 3, 700}) for (double rate : new double[]{1, 72}) {
+            java.util.function.DoubleUnaryOperator clock = m -> rate * Math.min(m, now);
+            for (double from : new double[]{now - .05, now - .01, now, now + .04, now + .1}) {
+                double given = Matter.ahead(clock, from + .05, now) - Matter.ahead(clock, from, now);
+                assertEquals(.05 * rate, given, 1e-9 * rate * (1 + now), "from " + from + " at " + now);
+            }
+        }
+        assertEquals(-1, Matter.ahead(m -> Math.min(m, 0), -1, 0), 0, "before it began its clock is asked as it is");
+        assertTrue(Double.isNaN(Matter.ahead(m -> Double.NaN, 5, 4)), "a forgotten clock stays forgotten");
+    }
 }

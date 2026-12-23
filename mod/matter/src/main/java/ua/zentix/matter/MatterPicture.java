@@ -241,7 +241,12 @@ public final class MatterPicture {
     void clear() { for (Pair p : pairs) p.turns.clear(); }
 
     /** The matter is another one: no node keeps its light. */
-    void anew() { turn = -1; clear(); from = to = Double.NaN; begun = 0; }
+    void anew() {
+        turn = -1; clear(); from = to = Double.NaN; begun = 0;
+        // nor do the shadow, the fires and the bounds of what was there before show in the first pair
+        java.util.Arrays.fill(squares, 0); java.util.Arrays.fill(lights, 0);
+        for (int i = 0; i < 2; i++) { low[i] = new float[]{1e9f, 1e9f, 1e9f}; high[i] = new float[]{-1e9f, -1e9f, -1e9f}; }
+    }
 
     /** Nothing is there at {@code time}: that is the solution the first one follows. */
     void rest(double time) { anew(); to = shown = time; }

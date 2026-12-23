@@ -136,6 +136,15 @@ public final class Matter {
         private double age(double t, double now) { double own = clock == null ? Double.NaN : clock.getAsDouble(); return Double.isNaN(own) ? t - born : own - (now - t); }
     }
 
+    /**
+     * An event's other clock at {@code age} of it, which is {@code now}. A step is solved before its time comes, and a clock knows nothing past the present (one may
+     * stand still there): from now on it goes as it went in the last second.
+     */
+    static double ahead(DoubleUnaryOperator clock, double age, double now) {
+        if (age <= now || now <= 0) return clock.applyAsDouble(age);
+        double at = clock.applyAsDouble(now), last = Math.min(now, 1); return at + (at - clock.applyAsDouble(now - last)) / last * (age - now);
+    }
+
     /** A solid in the air ({@link Matter#add(Solid, Solid.Motion)}) until {@link #stop}, or {@link #vanish} where no blocks take its place. */
     public final class Body {
         private final Solid solid; private final Solid.Motion motion; private final double born = around.now(0); private final @Nullable ClientLevel level = Minecraft.getInstance().level;
@@ -580,7 +589,7 @@ public final class Matter {
                 // what is born over a stretch of land is not held by one house; all else stays on its side of the walls
                 double x = s.at.x - originX, z = s.at.z - originZ; List<Release> of = new ArrayList<>();
                 for (Emitter e : s.source.emitters()) {
-                    Release r = s.burning == null ? Release.of(e, x, s.at.y, z, s.given, until) : Release.of(e, x, s.at.y, z, s.burning.applyAsDouble(s.given), s.burning.applyAsDouble(until), until - s.given);
+                    Release r = s.burning == null ? Release.of(e, x, s.at.y, z, s.given, until) : Release.of(e, x, s.at.y, z, ahead(s.burning, s.given, s.age(now, now)), ahead(s.burning, until, s.age(now, now)), until - s.given);
                     if (r != null) of.add(r);
                 }
                 if (s.wave != null) engine.wave(s.wave, until, step);

@@ -396,6 +396,15 @@ jobs:
         timeout-minutes: 6
         run: tools/matter_lab/run.sh rooms "$RUNNER_TEMP/far" only=far guess=0
 
+      - uses: astral-sh/setup-uv@v6
+      # A close burst at 30 frames a second, about two minutes: the smoke changes evenly from frame to frame. Its pattern renewed all at once, or a
+      # solution shown all at once, was a jerk several times a second (docs/design/matter/picture.md).
+      - name: Smoke changes evenly
+        timeout-minutes: 8
+        run: |
+          tools/matter_lab/run.sh fire "$RUNNER_TEMP/burst" weapon=missile view=near from=.4 seconds=1.2
+          uv run tools/matter_lab/jumps.py hold=.115 "$RUNNER_TEMP/burst"
+
       - name: Sandbox logs
         if: failure()
         uses: actions/upload-artifact@v6

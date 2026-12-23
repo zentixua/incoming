@@ -157,8 +157,8 @@ public final class MatterEngine {
         int x = 8 * PAD, y = 8 * PAD, z = (slots + 63) / 64 * PAD, f = MatterGl.RGBA16F; List<int[]> all = new ArrayList<>();
         for (int i = 0; i < 7; i++) all.add(new int[]{f, x, y, z});
         all.add(new int[]{MatterGl.R32F, x, y, z}); all.add(new int[]{GL11C.GL_RGBA8, x, y, z});
-        int k = MatterPicture.NODES; for (int i = 0; i < 6; i++) all.add(new int[]{f, 8 * k, 8 * k, (slots + 63) / 64 * k});
-        all.add(new int[]{f, x, y, 2 * z}); for (int i = 0; i < 5; i++) all.add(new int[]{f, 8 * k, 8 * k, 2 * ((slots + 63) / 64) * k});
+        int k = MatterPicture.NODES; for (int i = 0; i < 10; i++) all.add(new int[]{f, 8 * k, 8 * k, (slots + 63) / 64 * k});
+        all.add(new int[]{f, x, y, 2 * z}); for (int i = 0; i < 7; i++) all.add(new int[]{f, 8 * k, 8 * k, 2 * ((slots + 63) / 64) * k});
         MatterGl.forgetErrors(); boolean more = true;
         for (int i = 0; i < most && more; i++) more = MatterGl.stock(all.toArray(new int[0][]));
         MatterGl.check("the volumes of " + slots + " bricks"); return !more;
