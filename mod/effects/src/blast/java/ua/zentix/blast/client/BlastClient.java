@@ -42,8 +42,8 @@ public final class BlastClient {
     private record Burning(Vec3 at, double ground, long born, Fireball ball, Room room) {
         /** The ball at {@code t} s as its walls leave it: x, y, z from the burst and radius, m. */
         double[] held(double t, float partial) {
-            double x = ball.ballX(t), y = ball.ballHeight(t), z = ball.ballZ(t), law = ball.ballRadius(t), walls = room.at(partial), r = Math.min(law, walls);
-            double k = Room.held(r, law, Math.sqrt(x * x + y * y + z * z), walls);
+            double x = ball.ballX(t), y = ball.ballHeight(t), z = ball.ballZ(t), law = ball.ballRadius(t), r = Math.min(law, room.at(partial));
+            double k = room.held(r, law, Math.sqrt(x * x + y * y + z * z), partial);
             return new double[]{x * k, y * k, z * k, r};
         }
 

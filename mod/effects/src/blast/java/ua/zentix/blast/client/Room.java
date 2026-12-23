@@ -33,9 +33,9 @@ public final class Room {
         }
     }
 
-    /** Way from a point to the first block along an offset, m; infinite: none. */
+    /** Way from a place, given from the middle, to the first block along an offset, m; infinite: none. */
     public interface Way {
-        double to(double dx, double dy, double dz);
+        double to(double x, double y, double z, double dx, double dy, double dz);
     }
 
     /** The walls are looked for from no farther over or under a burst, m. */
@@ -46,11 +46,17 @@ public final class Room {
         before = now;
         Vec3 middle = middle(level, at), eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         Walls walls = of(way(level, middle), MatterBlocks.INSIDE);
-        // along a tunnel the walls are far; who looks in by a window or down a hole stands under the sky
         within |= walls.hold(eye.x - middle.x, eye.y - middle.y, eye.z - middle.z)
-                || walls.box != null && !level.canSeeSky(BlockPos.containing(eye)) && hit(level, eye, middle).getType() == HitResult.Type.MISS;
-        if (walls.near < Double.POSITIVE_INFINITY) now = walls.near;
+                || walls.box != null && covered(level, eye, middle) && hit(level, eye, middle).getType() == HitResult.Type.MISS;
+        // the ball stands at the burst: one under the ceiling has less over it than the middle has
+        if (walls.near < Double.POSITIVE_INFINITY) now = Math.max(LEAST, Math.min(walls.near, walls.box[3] - Math.max(0, at.y - middle.y)));
         else if (now < Double.POSITIVE_INFINITY) now = letOut(now, reach);
+    }
+
+    /** Whether two places are in one covered space: along a tunnel the walls are far, but who looks in from a tree, another house or down a hole has sky between. */
+    private static boolean covered(ClientLevel level, Vec3 a, Vec3 b) {
+        for (int i = 0; i <= 4; i++) if (level.canSeeSky(BlockPos.containing(a.lerp(b, i / 5.)))) return false;
+        return true;
     }
 
     /**
@@ -58,25 +64,36 @@ public final class Room {
      * picture: nothing is held.
      */
     public double at(float partial) {
-        if (within) return Double.POSITIVE_INFINITY;
+        return within ? Double.POSITIVE_INFINITY : hold(partial);
+    }
+
+    private double hold(float partial) {
         return before < now && now < Double.POSITIVE_INFINITY ? before + (now - before) * partial : now;
     }
+
+    /** A ball is never held to less, m. */
+    private static final double LEAST = 1;
 
     /**
      * Looks to the sides, up and to the corners between. A room is where {@code shut} of the {@link MatterBlocks#WAYS} or more end at a wall within
      * {@link MatterBlocks#HALL}: a ball in a street or a wide yard stays the law's, and a window, a door or the hole a bomb came in by does not let it out
-     * through the other walls.
+     * through the other walls. Walls without a roof are no room: out of a yard, a pit or a shaft the ball rises.
      */
     public static Walls of(Way way, int shut) {
         double least = Double.POSITIVE_INFINITY;
         double[] box = new double[6], most = new double[6];
-        int n = 0;
+        int left = MatterBlocks.WAYS - shut;
+        int[] gone = new int[6];
         for (int j = 1; j >= 0; j--) for (int i = -1; i <= 1; i++) for (int k = -1; k <= 1; k++) {
             if (i == 0 && j == 0 && k == 0) continue;
             int[] to = {i, j, k};
-            double far = Math.sqrt(i * i + j * j + k * k), s = MatterBlocks.HALL / far, d = way.to(s * i, s * j, s * k);
-            if (d == Double.POSITIVE_INFINITY) continue;
-            n++;
+            double far = Math.sqrt(i * i + j * j + k * k), s = MatterBlocks.HALL / far, d = way.to(0, 0, 0, s * i, s * j, s * k);
+            if (d == Double.POSITIVE_INFINITY) {
+                if (--left < 0) return OPEN;
+                // a side open along its middle and both its corners has no wall
+                if (j == 0 && (i != 0 && ++gone[i > 0 ? 1 : 0] == 3 || k != 0 && ++gone[k > 0 ? 5 : 4] == 3)) return OPEN;
+                continue;
+            }
             least = Math.min(least, d);
             for (int a = 0; a < 3; a++) {
                 if (to[a] == 0) continue;
@@ -85,11 +102,23 @@ public final class Room {
                 if (far == 1) box[side] = d;
             }
         }
-        if (n < shut) return new Walls(Double.POSITIVE_INFINITY, null);
         // a side whose middle is a window ends where the wall round it does
         for (int i = 0; i < 6; i++) if (box[i] == 0) box[i] = most[i];
+        if (!roofed(way, box)) return OPEN;
         box[2] = OVER;
-        return new Walls(Math.max(1, least), box);
+        return new Walls(Math.max(LEAST, least), box);
+    }
+
+    private static final Walls OPEN = new Walls(Double.POSITIVE_INFINITY, null);
+
+    /** Whether something is over most of five places: the middle and halfway to each side. A hole in a ceiling leaves it a ceiling, a beam makes none. */
+    private static boolean roofed(Way way, double[] box) {
+        boolean here = over(way, 0, 0), a = over(way, -box[0] / 2, 0), b = over(way, box[1] / 2, 0), c = over(way, 0, -box[4] / 2), d = over(way, 0, box[5] / 2);
+        return here ? (a || b) && (c || d) : a && b && (c || d) || c && d && (a || b);
+    }
+
+    private static boolean over(Way way, double x, double z) {
+        return way.to(x, 0, z, 0, MatterBlocks.HALL, 0) < Double.POSITIVE_INFINITY;
     }
 
     /** Whether a burst at {@code at} is shut in on all sides, without a window. */
@@ -114,11 +143,18 @@ public final class Room {
     }
 
     private static Way way(ClientLevel level, Vec3 from) {
-        return (dx, dy, dz) -> {
-            BlockHitResult hit = hit(level, from, from.add(dx, dy, dz));
+        return (x, y, z, dx, dy, dz) -> {
+            Vec3 at = from.add(x, y, z);
+            BlockHitResult hit = hit(level, at, at.add(dx, dy, dz));
             // a burst that sits in the block it hit knows no room
-            return hit.getType() == HitResult.Type.MISS || hit.isInside() ? Double.POSITIVE_INFINITY : hit.getLocation().distanceTo(from);
+            return hit.getType() == HitResult.Type.MISS || hit.isInside() ? Double.POSITIVE_INFINITY : hit.getLocation().distanceTo(at);
         };
+    }
+
+    /** {@link #held(double, double, double, double)} in the frame; whole for who is in the room, the ball does not leave it through the ceiling. */
+    public double held(double r, double law, double way, float partial) {
+        double room = hold(partial);
+        return held(Math.min(r, room), law, way, room);
     }
 
     /** Room a tick after the walls broke, m: wider by {@link #LET_OUT}, none once it holds all of {@code reach}. */

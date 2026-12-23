@@ -667,7 +667,7 @@ public final class FarBlasts {
     public static boolean closed(ClientLevel level, Vec3 at) { return Room.closed(level, at); }
 
     private static double held(Event e, double r, double law, double x, double y, double z, float partial) {
-        return Room.held(r, law, Math.sqrt(x * x + y * y + z * z), e.room.at(partial));
+        return e.room.held(r, law, Math.sqrt(x * x + y * y + z * z), partial);
     }
 
     /** The ball of {@code model} at {@code t} s as its walls leave it: into[0..2] its way from the burst (up: over the ground), m; returns its radius, m. */
