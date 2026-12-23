@@ -19,9 +19,9 @@ import java.util.List;
 
 /**
  * What the matter pass changes of the context, as it was before: Minecraft, Sodium, Iris with its pack's buffers and images, and Create's
- * renderer all go on from their own idea of it. Read from OpenGL, not from the game's cache, which does not know half of it.
+ * renderer all go on from their own idea of it. Also for others that draw with OpenGL beside the engine. Read from OpenGL, not from the game's cache, which does not know half of it.
  */
-final class GlKeep {
+public final class GlKeep {
     /** Texture, storage buffer and image units the engine's programs use. */
     private static final int UNITS = 11, BUFFERS = 8, IMAGES = 4;
     private static final int[] TARGETS = {GL11C.GL_TEXTURE_2D, GL12C.GL_TEXTURE_3D, GL30C.GL_TEXTURE_2D_ARRAY};
@@ -36,7 +36,7 @@ final class GlKeep {
     private final boolean blends, tests, writes, culls;
 
     /** Reads it all. */
-    GlKeep() {
+    public GlKeep() {
         active = GL11C.glGetInteger(GL13C.GL_ACTIVE_TEXTURE); program = GL11C.glGetInteger(GL20C.GL_CURRENT_PROGRAM); array = GL11C.glGetInteger(GL30C.GL_VERTEX_ARRAY_BINDING);
         unpackBuffer = GL11C.glGetInteger(GL21C.GL_PIXEL_UNPACK_BUFFER_BINDING); buffer = GL11C.glGetInteger(GL43C.GL_SHADER_STORAGE_BUFFER_BINDING);
         for (int u = 0; u < UNITS; u++) { GL13C.glActiveTexture(GL13C.GL_TEXTURE0 + u); for (int k = 0; k < BINDINGS.length; k++) units[u * BINDINGS.length + k] = GL11C.glGetInteger(BINDINGS[k]); }
@@ -53,13 +53,13 @@ final class GlKeep {
     }
 
     /** The engine's start: a sampler object left on a unit would filter its volumes, a bound buffer would feed its uploads. */
-    void clear() {
+    public void clear() {
         for (int u = 0; u < UNITS; u++) GL33C.glBindSampler(u, 0);
         for (int i = 1; i < UNPACK.length; i++) GL11C.glPixelStorei(UNPACK[i], 0);
         GL15C.glBindBuffer(GL21C.GL_PIXEL_UNPACK_BUFFER, 0);
     }
 
-    void restore() {
+    public void restore() {
         for (int u = 0; u < UNITS; u++) {
             GL13C.glActiveTexture(GL13C.GL_TEXTURE0 + u);
             for (int k = 0; k < TARGETS.length; k++) GL11C.glBindTexture(TARGETS[k], units[u * BINDINGS.length + k]);
