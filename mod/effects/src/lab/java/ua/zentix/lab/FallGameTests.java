@@ -81,7 +81,11 @@ public final class FallGameTests {
             }
         }
         int n = 0;
-        for (int i = 0; i < full.length; i++) if (full[i] && !held[i]) n++;
+        for (int i = 0; i < full.length; i++) if (full[i] && !held[i]) {
+            n++;
+            int x = i % nx, z = i / nx % nz, y = i / nx / nz;
+            System.out.println("FALL hangs: " + l.getBlockState(o.offset(x - 20, y, z - 20)) + " at " + (x - 20) + " " + y + " " + (z - 20));
+        }
         return n;
     }
 
