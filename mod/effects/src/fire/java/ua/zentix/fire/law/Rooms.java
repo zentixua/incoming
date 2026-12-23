@@ -29,16 +29,24 @@ final class Rooms {
     private final Place place;
     /** Heat of the gas by place, only where it is hot. */
     Long2DoubleOpenHashMap gas = new Long2DoubleOpenHashMap();
+    /** Height its lower edge hangs at, by the same places: the edge may cross a block, and a head that crouches is under it in the block it stood in. */
+    private Long2DoubleOpenHashMap edge = new Long2DoubleOpenHashMap();
     List<Room> all = List.of();
 
     // ---- the search under way ----
-    private Long2DoubleOpenHashMap found = gas;
+    private Long2DoubleOpenHashMap found = gas, edges = edge;
     private List<Room> now = List.of();
     private LongOpenHashSet seen = new LongOpenHashSet(), big = seen;
     private Long2BooleanOpenHashMap roofed = new Long2BooleanOpenHashMap();
 
     Rooms(Place place) {
         this.place = place;
+    }
+
+    /** Heat of the smoke at a point, not in the whole block. */
+    double at(double x, double y, double z) {
+        long key = Place.key((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z));
+        return y < edge.get(key) ? 0 : gas.get(key);
     }
 
     boolean covered(int x, int y, int z) {
@@ -74,6 +82,7 @@ final class Rooms {
 
     void begin() {
         found = new Long2DoubleOpenHashMap();
+        edges = new Long2DoubleOpenHashMap();
         now = new ArrayList<>();
         seen = new LongOpenHashSet();
         big = new LongOpenHashSet();
@@ -95,6 +104,7 @@ final class Rooms {
 
     void end() {
         gas = found;
+        edge = edges;
         all = now;
         roofed = new Long2BooleanOpenHashMap();
     }
@@ -141,6 +151,7 @@ final class Rooms {
         for (int[] a : air) {
             if (a[1] + 1 <= from) continue;
             found.put(Place.key(a[0], a[1], a[2]), heat);
+            edges.put(Place.key(a[0], a[1], a[2]), from);
             for (int[] d : Fire.SIDES) fire.soot(a[0] + d[0], a[1] + d[1], a[2] + d[2], dt * .02 * heat);
         }
         return new Room(from, top + 1, heat, openings);

@@ -140,9 +140,9 @@ public final class Fire {
         return open;
     }
 
-    /** Heat of the smoke a head at this place would be in; 0: the air is good. */
-    public double smoke(int x, int y, int z) {
-        return rooms.gas.get(Place.key(x, y, z));
+    /** Heat of the smoke a head at this point is in; 0: the air is good. */
+    public double smoke(double x, double y, double z) {
+        return rooms.at(x, y, z);
     }
 
     // ---- what is done to it ----

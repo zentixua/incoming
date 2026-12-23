@@ -7,6 +7,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Heat;
@@ -88,8 +89,8 @@ public final class Fires {
         return Field.of(level).burns(at);
     }
 
-    /** Heat of the smoke at a place in a closed room, 1 a flame's; 0: the air is good. */
-    public static double smoke(ServerLevel level, BlockPos at) {
+    /** Heat of the smoke at a point in a closed room, 1 a flame's; 0: the air is good, as under the layer that hangs from the ceiling. */
+    public static double smoke(ServerLevel level, Vec3 at) {
         return Field.of(level).smoke(at);
     }
 }

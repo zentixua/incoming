@@ -59,7 +59,7 @@ public final class Harm {
     private static boolean smoke(LivingEntity who) {
         if (!(who.level() instanceof ServerLevel l)) return false;
         Field f = Field.there(l);
-        return f != null && f.smoke(BlockPos.containing(who.getEyePosition())) > .15;
+        return f != null && f.smoke(who.getEyePosition()) > .15;
     }
 
     /** Smoke hangs under the ceiling: a head in it finds no air, one who crouches does. */

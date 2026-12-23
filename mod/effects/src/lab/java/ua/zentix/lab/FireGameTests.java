@@ -244,10 +244,10 @@ public final class FireGameTests {
         level.setBlockAndUpdate(wool, Blocks.WHITE_WOOL.defaultBlockState());
         Fires.light(level, wool, cause(true));
         Field.of(level).hurry(12);
-        t.assertTrue(Fires.smoke(level, head) > 0, "smoke under the ceiling");
+        t.assertTrue(Fires.smoke(level, head.getCenter()) > 0, "smoke under the ceiling");
         level.setBlockAndUpdate(wool, Blocks.AIR.defaultBlockState());
         Field.of(level).hurry(5);
-        t.assertTrue(Fires.smoke(level, head) == 0, "it is gone with the fire");
+        t.assertTrue(Fires.smoke(level, head.getCenter()) == 0, "it is gone with the fire");
         t.succeed();
     }
 

@@ -217,8 +217,8 @@ public final class Field implements Place, Fire.Told {
         return c != null && c.stage() == Cell.Stage.BURNS;
     }
 
-    public double smoke(BlockPos at) {
-        return fire.smoke(at.getX(), at.getY(), at.getZ());
+    public double smoke(Vec3 at) {
+        return fire.smoke(at.x, at.y, at.z);
     }
 
     /** Whether anything burns or fills with smoke. */

@@ -260,12 +260,15 @@ class FireTest {
         Yard y = new Yard().house(0, 0);
         y.start(7);
         y.spark();
-        boolean high = false;
+        boolean high = false, crouched = false;
         for (double t = 0; t < 60; t += Yard.STEP) {
             y.fire.step(Yard.STEP);
-            if (y.fire.smoke(4, 3, 4) > 0 && y.fire.smoke(4, 1, 4) == 0) high = true;
+            if (y.fire.smoke(4.5, 3.5, 4.5) > 0 && y.fire.smoke(4.5, 1.5, 4.5) == 0) high = true;
+            // the eyes of one who stands and of one who crouches are in the same block
+            if (y.fire.smoke(4.5, 1.62, 4.5) > 0 && y.fire.smoke(4.5, 1.27, 4.5) == 0) crouched = true;
         }
         assertTrue(high);
+        assertTrue(crouched, "one who crouches breathes where one who stands does not");
     }
 
     @Test
