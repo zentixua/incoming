@@ -33,7 +33,7 @@ import ua.zentix.base.api.Consequences;
 import ua.zentix.base.api.WorldRules;
 import ua.zentix.destruction.api.Destruction;
 
-/** Falls in the running game: what goes, what stays, what is not lost. Each test has a place of its own, far from the others'. */
+/** Falls in the running game: what goes, what stays, what is not lost. Each test has a place of its own, far from the others'. A batch of their own: houses are built in one tick, and the tests that count ticks would meet a late server. */
 @GameTestHolder(Base.ID)
 @PrefixGameTestTemplate(false)
 public final class FallGameTests {
@@ -91,7 +91,7 @@ public final class FallGameTests {
         e.close();
     }
 
-    @GameTest(template = "pad", timeoutTicks = 20000)
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 20000)
     public static void aBlockOfFlatsLosesItsCorner(GameTestHelper test) {
         ServerLevel l = test.getLevel();
         BlockPos o = place(test, 1);
@@ -107,7 +107,7 @@ public final class FallGameTests {
         }).thenSucceed();
     }
 
-    @GameTest(template = "pad", timeoutTicks = 20000)
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 20000)
     public static void aCottageFallsOnAZombieAndSpillsItsChest(GameTestHelper test) {
         ServerLevel l = test.getLevel();
         BlockPos o = place(test, 2);
@@ -132,7 +132,7 @@ public final class FallGameTests {
         }).thenSucceed();
     }
 
-    @GameTest(template = "pad", timeoutTicks = 20000)
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 20000)
     public static void whatAPlayerBuiltInTheMeantimeStays(GameTestHelper test) {
         ServerLevel l = test.getLevel();
         BlockPos o = place(test, 3);
@@ -144,7 +144,7 @@ public final class FallGameTests {
         test.startSequence().thenIdle(10).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenExecute(() -> test.assertTrue(l.getBlockState(o).is(Blocks.DIAMOND_BLOCK), "gone")).thenSucceed();
     }
 
-    @GameTest(template = "pad", timeoutTicks = 20000)
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 20000)
     public static void aStoppedServerLeavesNothingInTheAir(GameTestHelper test) {
         ServerLevel l = test.getLevel();
         BlockPos o = place(test, 4);
@@ -160,7 +160,7 @@ public final class FallGameTests {
         }).thenSucceed();
     }
 
-    @GameTest(template = "pad", timeoutTicks = 20000)
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 20000)
     public static void protectedLandStands(GameTestHelper test) {
         ServerLevel l = test.getLevel();
         BlockPos o = place(test, 5);
@@ -184,7 +184,7 @@ public final class FallGameTests {
         }).thenSucceed();
     }
 
-    @GameTest(template = "pad", timeoutTicks = 20000)
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 20000)
     public static void aWorldWithoutFallsKeepsTheRest(GameTestHelper test) {
         ServerLevel l = test.getLevel();
         BlockPos o = place(test, 6);
@@ -214,7 +214,7 @@ public final class FallGameTests {
         });
     }
 
-    @GameTest(template = "pad", timeoutTicks = 20000)
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 20000)
     public static void whoFollowsTheEventHearsWhereBlocksWent(GameTestHelper test) {
         ServerLevel l = test.getLevel();
         BlockPos o = place(test, 7);
@@ -234,7 +234,7 @@ public final class FallGameTests {
     }
 
     /** What people build is not made for our laws: the game's own buildings, with their stairs, beds, vines, chains and gaps. */
-    @GameTest(template = "pad", timeoutTicks = 20000)
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 20000)
     public static void theGamesOwnBuildingsFallAndNothingHangs(GameTestHelper test) {
         ServerLevel l = test.getLevel();
         List<BlockPos> at = new ArrayList<>();
@@ -276,7 +276,7 @@ public final class FallGameTests {
     }
 
     /** What is one thing before is one thing after: a chest that falls with its floor, blocks a player takes out of a house on its way down. */
-    @GameTest(template = "pad", timeoutTicks = 20000)
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 20000)
     public static void nothingIsDoubled(GameTestHelper test) {
         ServerLevel l = test.getLevel();
         BlockPos o = place(test, 20);
