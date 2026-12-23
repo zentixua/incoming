@@ -35,6 +35,21 @@ final class Waves {
         final long seed; final int layer, side, piece; final float[] map; final List<Piece> pieces = new ArrayList<>();
         /** Pieces read so far: they are in the front's order. */
         int read;
+        /** What a piece's cells have whatever the ground is, by its place among the pieces: another thread works it out ahead. */
+        final java.util.concurrent.atomic.AtomicReferenceArray<float[]> ahead; volatile boolean over;
+
+        /** Of each cell of a piece: how uneven its dust lies, and how high. */
+        float[] shape(Piece p) {
+            float[] s = new float[piece * piece * 2]; double patch = Math.min(WIDE / 2 / outer, 1);       // patches grow with the wave, or its cells would even them out
+            for (int j = 0; j < piece; j++) for (int i = 0; i < piece; i++) {
+                float dx = (p.i + i + .5f) * cell - outer, dz = (p.j + j + .5f) * cell - outer; double r = Math.hypot(dx, dz); if (r >= outer) continue;
+                int k = (j * piece + i) * 2; s[k] = (float) Unevenness.ground(uneven, seed, dx * patch, dz * patch);
+                s[k + 1] = (float) (law.topAt(r) * (.5 + .5 * Unevenness.ground(uneven, seed + 1, dx * patch, dz * patch)));
+            }
+            return s;
+        }
+
+        private void shapes() { for (int i = 0; i < pieces.size() && !over; i++) if (i >= read) ahead.set(i, shape(pieces.get(i))); }
 
         Wave(Front law, float x, float z, double since, double age, float uneven, long seed, int layer, int side) {
             this.law = law; this.x = x; this.z = z; this.since = since; this.age = age; this.uneven = uneven; this.seed = seed; this.layer = layer; this.side = side;
@@ -46,6 +61,7 @@ final class Waves {
                 if (near < outer) pieces.add(new Piece(i, j, at(law, law.arrival(), near), at(law, law.arrival(), far) + at(law, law.duration(), far)));
             }
             pieces.sort(java.util.Comparator.comparingDouble(Piece::from));
+            ahead = new java.util.concurrent.atomic.AtomicReferenceArray<>(pieces.size()); java.util.concurrent.ForkJoinPool.commonPool().execute(this::shapes);
         }
 
         /** Age at which the front meets the next piece not read yet. */
@@ -72,7 +88,7 @@ final class Waves {
         return t;
     }
 
-    void close() { MatterGl.free(map, large, course); }
+    void close() { for (Wave w : waves) w.over = true; MatterGl.free(map, large, course); }
 
     /** A wave of a burst over ({@code x}, {@code z}), {@code age} s old at engine time {@code now}. The newest wins where too many run at once. */
     Wave add(Front law, float x, float z, double now, double age, float uneven, long seed) {
@@ -80,7 +96,7 @@ final class Waves {
         while (layer < to && taken[layer]) layer++;
         if (layer == to || waves.size() == MOST) {
             Wave old = null; for (Wave w : waves) if (layer < to ? old == null || old.layer >= MOST && w.layer < MOST : old == null && w.layer >= from && w.layer < to) old = w;       // a wide one runs for minutes: it goes last
-            waves.remove(old); taken[old.layer] = false; if (layer == to) layer = old.layer;
+            waves.remove(old); old.over = true; taken[old.layer] = false; if (layer == to) layer = old.layer;
         }
         taken[layer] = true;
         float[] c = new float[NODES * 4]; double outer = law.outer();
@@ -97,28 +113,31 @@ final class Waves {
     /** A new frame. */
     void frame() { left = BUDGET; }
 
-    /** Reads the pieces of ground the fronts reach until {@code until}, engine time, and in what is left of the frame's time those they reach next. */
-    private void read(double until, MatterBlocks ground) {
-        long began = System.nanoTime();
-        for (Wave w : waves) while (w.next() < w.ageAt(until)) read(w, ground);
-        while (left > 0) {
+    /**
+     * Reads the pieces of ground the fronts reach until {@code until}, engine time, and in what is left of the frame's time those they reach next.
+     * False: {@code enough} ended it before all the fronts reach was read.
+     */
+    private boolean read(double until, MatterBlocks ground, java.util.function.BooleanSupplier enough) {
+        long began = System.nanoTime(); boolean one = false;
+        for (Wave w : waves) while (w.next() < w.ageAt(until)) { if (one && enough.getAsBoolean()) return false; read(w, ground); one = true; }
+        while (left > 0 && !enough.getAsBoolean()) {
             Wave first = null; double least = AHEAD;
             for (Wave w : waves) { double wait = (w.next() - w.ageAt(until)) / Math.max(w.rate, 1); if (wait < least) { least = wait; first = w; } }
-            if (first == null) return;
+            if (first == null) return true;
             read(first, ground); long now = System.nanoTime(); left -= now - began; began = now;
         }
+        return true;
     }
 
     /** Reads the wave's next piece. */
     private void read(Wave w, MatterBlocks ground) {
-        Piece p = w.pieces.get(w.read++); int side = w.piece; float[] m = new float[side * side * 4];
+        int at = w.read++; Piece p = w.pieces.get(at); int side = w.piece; float[] m = new float[side * side * 4], s = w.ahead.getAndSet(at, null); if (s == null) s = w.shape(p);
         for (int j = 0; j < side; j++) for (int i = 0; i < side; i++) {
-            float dx = (p.i + i + .5f) * w.cell - w.outer, dz = (p.j + j + .5f) * w.cell - w.outer; int k = (j * side + i) * 4;
-            double r = Math.hypot(dx, dz), patch = Math.min(WIDE / 2 / w.outer, 1);       // patches grow with the wave, or its cells would even them out
+            float dx = (p.i + i + .5f) * w.cell - w.outer, dz = (p.j + j + .5f) * w.cell - w.outer; int k = (j * side + i) * 4; double r = Math.hypot(dx, dz);
             if (r >= w.outer) m[k] = ground.height(w.x + dx, w.z + dz);
             else {
-                Patch g = patch(ground, w.law, w.x + dx, w.z + dz, w.cell, r); m[k] = g.height; float u = (float) Unevenness.ground(w.uneven, w.seed, dx * patch, dz * patch);
-                m[k + 1] = g.fine * u; m[k + 2] = g.coarse * u; m[k + 3] = (float) Math.min(w.law.topAt(r) * (.5 + .5 * Unevenness.ground(w.uneven, w.seed + 1, dx * patch, dz * patch)), 999) + 1000 * kind(g.kind);
+                Patch g = patch(ground, w.law, w.x + dx, w.z + dz, w.cell, r); m[k] = g.height; float u = s[k / 2];
+                m[k + 1] = g.fine * u; m[k + 2] = g.coarse * u; m[k + 3] = Math.min(s[k / 2 + 1], 999) + 1000 * kind(g.kind);
             }
             System.arraycopy(m, k, w.map, ((p.j + j) * w.side + p.i + i) * 4, 4);
         }
@@ -189,9 +208,9 @@ final class Waves {
     boolean running() { return !waves.isEmpty(); }
 
     /** Bricks for the dust lifted from {@code from} to {@code until}, engine time. */
-    void room(MatterEngine e, double from, double until, MatterBlocks ground) {
-        waves.removeIf(w -> { boolean over = w.ageAt(from) > w.law.end(); if (over) taken[w.layer] = false; return over; });
-        read(until, ground);
+    boolean room(MatterEngine e, double from, double until, MatterBlocks ground, java.util.function.BooleanSupplier enough) {
+        waves.removeIf(w -> { boolean over = w.ageAt(from) > w.law.end(); if (over) { taken[w.layer] = false; w.over = true; } return over; });
+        if (!read(until, ground, enough)) return false;
         for (Wave w : waves) for (Piece p : w.pieces) {
             if (p.from >= w.ageAt(until)) break;
             if (p.until < w.ageAt(from)) continue;
@@ -203,6 +222,7 @@ final class Waves {
                 e.roomAt(w.x + dx, w.map[k], w.z + dz, w.cell, w.map[k + 3] % 1000, w.map[k + 1] + w.map[k + 2]);
             }
         }
+        return true;
     }
 
     void use(MatterGl.Program q, double from, double until) {

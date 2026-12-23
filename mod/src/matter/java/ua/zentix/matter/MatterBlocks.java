@@ -60,6 +60,9 @@ public interface MatterBlocks {
         return n;
     }
 
+    /** Nothing full stands between a and b; may be as old as half a second. */
+    default boolean open(double ax, double ay, double az, double bx, double by, double bz) { return way(ax, ay, az, bx, by, bz) == Double.POSITIVE_INFINITY; }
+
     /** Way round a beam, an eave or the wall above a hole, m (est.). */
     double[] ROUND = {2, 4};
 
@@ -89,8 +92,11 @@ public interface MatterBlocks {
     /** Byte of an air share for a cell not known to be apart. */
     static byte air(float share) { int v = Math.round(share * 255); return (byte) (v <= 0 ? 0 : v == 254 ? 253 : v | 1); }
 
-    /** Names the bricks filled before that would now be filled otherwise: read since, or their blocks changed. Each once. */
-    default void reread(Place to) {}
+    /** Prepares {@link #fill} of a brick piece by piece until {@code enough} says so; false: there is more to do. */
+    default boolean ready(int level, int bx, int by, int bz, java.util.function.BooleanSupplier enough) { return true; }
+
+    /** Names the bricks filled before that would now be filled otherwise: read since, or their blocks changed. Each once; those left when {@code enough} says so come the next time. */
+    default void reread(Place to, java.util.function.BooleanSupplier enough) {}
 
     /** What {@link #fill} last gave for the brick is what its blocks are now: no change of them waits to be read. */
     default boolean current(int level, int bx, int by, int bz) { return true; }

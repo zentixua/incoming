@@ -79,9 +79,14 @@ The engine is a product of its own inside this repository; Incoming is its first
 - With the engine closed or idle nothing runs per frame.
 - Every upload and reading of the pass goes through `MatterStream` (mapped memory, copies made by the card, fences asked without waiting): `glGetBufferSubData` may
   wait for all queued frames even after its fence, for the driver's own copy queues last. `MatterWaitsTest` counts such calls. How long the render thread is in
-  each part: `-Dmatter.calls=true` (lines `[matter] CALLS`, a frame over 8 ms at once), in the lab the line `CALLS` of `bench … busy=N`.
+  each part: `-Dmatter.calls=true` (lines `[matter] CALLS`, a frame over 8 ms at once), and what each pass costs the card in the game: `-Dmatter.passes=true` (lines `[matter] PASSES`, no waiting), in the lab the line `CALLS` of `bench … busy=N`.
+- Whether matter is lost or made: `StrikeLab sums` (a raid's soot given, summed by the card and read back whole; `hills=`, `sway=`).
 
 ## Picture
+- `march.csh` runs its loop for every pixel in every scene: a value kept through it costs registers, so all rays, whether it is used or not (the night's
+  colours alone took 128 to 144 on AMD's compiler and every scene paid). What only some frames need is a program of its own (`NIGHT`).
+- Strokes, hair or combs in the detail: gas keeps its volume, so the map from a place to its carried coordinate must have determinant about 1. Under 0.5 it is a seam,
+  neighbours begun from different seeds and smeared (`coords.csh`: `begun`, `KEPT`); 1 but long and thin is shear (`TEAR`, and neighbours evened out at each step: 2 : 1 already reads as rows close by). `StrikeLab view … detail=0` tells the detail from the matter.
 - Matter is lit by `Daylight` (sun and sky parted by the air), never by the frame's sky colour; dust albedos come from `Dust.red`/`blue`, never from
   `fx.smoke.Matter.r`/`b`, which are screen colours. Either mistake turns clouds violet.
 - Whatever draws after the engine at a distance asks it how much matter is in front (`matter_front.glsl`, `Matter.seen`, `MatterPass.bindFront`).
@@ -118,7 +123,14 @@ The engine is a product of its own inside this repository; Incoming is its first
 - Whose fault: `run.sh examples` plays a campfire, a chimney, fog and a dust storm made with the engine's general types alone; each fails by numbers.
 - The CPU renderer gives the same bytes on every run: a change that must not change the matter is held to equal `.state` files (`strike … states=1`) of before and after.
 - No frame may be made about 8 ms longer (`docs/design/matter-engine.md`, section 8). What the thread does itself is measured here too: `JAVA_TOOL_OPTIONS=-Dmatter.calls=true tools/sandbox.sh start --size 320x180`,
-  then `open`, `waves`, `records`, `sky` of the `CALLS of` lines (the names of the card's work are the CPU renderer's time). A new engine takes three frames (`Matter.Start`; one made afresh in an unseen past does not, or that past is judged again each frame); a wave reads
-  ground ahead of its front within `Waves.BUDGET`; surfaces are read once a frame (`GameBlocks.near`, `far`, `Columns`). Code first run as a strike lands is 20 to 50 times slower than later:
-  new work of that moment on the thread belongs into `MatterWarm`.
+  then `columns`, `estimate`, `waves`, `records`, `sky` of the `CALLS of` lines (the names of the card's work are the CPU renderer's time). A new engine takes some frames (`Matter.Start`,
+  its memory four volumes a frame by `MatterEngine.stock`; one made afresh in an unseen past does not wait, or that past is judged again each frame). What prepares a step (bricks, waves, blocks, records)
+  runs in pieces by a clock (`Matter.SLICE`, `MatterEngine.enough`) and goes on in the next frame. Until all of it is there nothing of the step is on the card: a new brick's cells wait in `Brick.cells`
+  while another is still shown from its slot. The passes keep their order, so the matter is the same to the last bit (`StrikeLab pieces`). New work of a step goes into such a piece and asks `enough()`.
+  An unseen past and frames over 0.05 s run without the clock, or they would never catch up. `behind=` in the log is how far preparation lags, s: over 0.1 for long means there is too much work for the clock.
+  Surfaces are kept between frames, the wider the cells the longer (`GameBlocks.columns`), distant ones until their chunk changes. Code first run as a strike lands is 20 to 50 times slower than later:
+  new work of that moment on the thread belongs into `MatterWarm`, which after joining takes real steps of a small engine nobody sees.
+- A driver finishes a program at its first run and holds the frame for it. Every dispatch goes through `MatterGl.run`; in the rehearsal it lets `Firsts.FEW` new programs a frame, and the first
+  event waits for the rest (`MatterWarm.waits`), so a new program needs a run in the rehearsal: the log line `rehearsal over` names what never ran, and the longest frame.
+- What a step asks of the blocks for every event (`Matter.walls`, `GameBlocks.open`) is remembered for a while: rays for each of a raid's hundreds at every step held the frame.
 - The CPU renderer says nothing about frame cost: judge it on a real GPU (`rigs.md`).

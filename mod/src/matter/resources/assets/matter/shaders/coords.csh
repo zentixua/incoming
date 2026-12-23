@@ -19,6 +19,7 @@ layout(std430, binding = 6) readonly buffer Touch { int touch[]; };
 uniform int BYBRICK;                        // where the bricks' own lists stand in it: first, how many
 uniform int BIRTH;                          // a new brick takes the parent's
 uniform float KEPT;                         // short lives for which the slow coordinate is kept: 4, fewer in a violent flow
+const float TEAR = 3.;                      // 1/s, the fastest shear a lump follows whole
 uniform float CALM;                         // seconds in which broken matter smooths
 // Matter is given in turmoil: how broken what this step gives at x is.
 float given(int b, vec3 x, vec3 h) {
@@ -48,6 +49,9 @@ vec2 brokenAt(int b, vec3 p) {
     }
     return w / s;
 }
+// What a phase begins at. Where the slow coordinate begins again every life it hands nothing on but its seam: neighbours begun at different seeds,
+// smeared between them, and lumps torn along it for the whole life of the phase that took them. There each phase begins at a clean seed of its own.
+vec3 begun(float life, vec3 slow) { return KEPT < 1.5 ? lifeSeed(life) : slow; }
 void main() {
     int bi = list[OFS + int(gl_WorkGroupID.x)]; ivec3 q, at; if (!ringed(q)) return;
     vec3 c = vec3(q) * 2. - 1., p = c, v, h = CELL[br[bi].org.w], here = pos(bi, c); vec4 r0 = vec4(0), r1 = vec4(0), r2 = vec4(0); int b = bi; ivec3 to = nodeTexel(bi, q);
@@ -59,15 +63,21 @@ void main() {
     // the slow one, eight cells wide: jets and rings are not in it, their bulk is
     int a = bi; vec3 x = c; for (int i = 0; i < 3 && br[a].par >= 0; i++) { x = upf(a, x); a = br[a].par; }
     v = velAt(U, a, x) * DT; p -= clamp(v / h, -14., 14.); if (locate(b, p)) r2 = textureLod(C2, nodeAt(b, p), 0.);
-    float n = lives(here, 0, h.x), past = n + LIFE.y * QUICK;
+    vec3 bulk = v; float n = lives(here, 0, h.x), past = n + LIFE.y * QUICK;
     r2.xyz = floor(n / KEPT) != floor(past / KEPT) ? lifeSeed(past / KEPT) : r2.xyz - v;
     // the phases
-    b = bi; p = c; v = velAt(U, bi, p) * DT; v = velAt(U, bi, p - .5 * v / h) * DT; p -= clamp(v / h, -14., 14.);
-    if (locate(b, p)) { vec3 t = nodeAt(b, p); r0 = textureLod(C0, t, 0.); r1 = textureLod(C1, t, 0.); }
-    r0.xyz = floor(n) != floor(past) ? r2.xyz : r0.xyz - v;
-    r1.xyz = floor(lives(here, 1, h.x)) != floor(lives(here, 1, h.x) + LIFE.y * QUICK) ? r2.xyz : r1.xyz - v;
-    if (r0.w + r1.w > 0.) { vec2 w = brokenAt(b, p); r0.w = w.x; r1.w = w.y; }
     mat3 d; for (int i = 0; i < 3; i++) { vec3 e = vec3(0); e[i] = 1.; d[i] = (velAt(U, bi, c + e) - velAt(U, bi, c - e)) / (2. * h[i]); }
+    b = bi; p = c; v = velAt(U, bi, p) * DT; v = velAt(U, bi, p - .5 * v / h) * DT; p -= clamp(v / h, -14., 14.);
+    // presentation: a lump goes with the gas as far as it lives through it, and with the large motion for the rest: fast shear drew it out into strokes
+    float torn = sqrt(dot(d[0], d[0]) + dot(d[1], d[1]) + dot(d[2], d[2])); vec3 go = mix(bulk, v, min(1., TEAR / max(torn, 1e-3))), pg = c - clamp(go / h, -14., 14.); int bg = bi;
+    if (locate(bg, pg)) {
+        // presentation: from four places a cell away, their mean: neighbours even out, so a lump goes where its gas goes and is not drawn out into a stroke
+        for (int i = 0; i < 4; i++) { vec3 t = nodeAt(bg, pg + vec3(i < 2 ? 1. : -1., (i & 1) == 0 ? 1. : -1., i == 0 || i == 3 ? 1. : -1.)); r0 += .25 * textureLod(C0, t, 0.); r1 += .25 * textureLod(C1, t, 0.); }
+    }
+    bool there = locate(b, p); v = go;
+    r0.xyz = floor(n) != floor(past) ? begun(past, r2.xyz) : r0.xyz - v;
+    r1.xyz = floor(n + .5) != floor(past + .5) ? begun(past + 6.5, r2.xyz) : r1.xyz - v;
+    if (!there) r0.w = r1.w = 0.; else if (r0.w + r1.w > 0.) { vec2 w = brokenAt(b, p); r0.w = w.x; r1.w = w.y; }
     vec3 w = vec3(d[1].z - d[2].y, d[2].x - d[0].z, d[0].y - d[1].x);
     // the wind's own shear breaks nothing; an eddy of twice the size turns 2^(2/3) times slower and lives as much longer (Kolmogorov), so a cloud in
     // large cells is as broken as one in small; past 16 m that ends, there it is haze

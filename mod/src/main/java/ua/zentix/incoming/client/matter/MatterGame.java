@@ -6,6 +6,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.client.far.FarBlasts;
 import ua.zentix.incoming.client.fx.BlastSource;
 import ua.zentix.incoming.client.fx.BlastTime;
@@ -117,6 +118,22 @@ public final class MatterGame {
         boolean few = raid >= RAID || at.distanceTo(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()) > FAR;
         if (g == Ground.WATER) burst(add(WaterBurst.of(c, depth, water, v.x, v.z, seed), new Vec3(at.x, ground, at.z), ground, late, seed), model);
         else burst(add(Burst.of(c, g, at.y - ground, v.x, v.y, v.z, few, open(at, ground), seed), at, ground, late, seed), model);
+    }
+
+    /**
+     * The laws of a cloud and of what a strike throws up, run in the background at world entry: Java runs a method slowly until it has run it many
+     * times, and the first strike of a session would stop the picture as it lands. Ends with the weapons' own charges, which the laws then hold ready.
+     */
+    public static double warm() {
+        double sum = 0; long until = System.nanoTime() + 1_500_000_000L;
+        for (int i = 60; i >= 0; i = i > 0 && System.nanoTime() > until ? 0 : i - 1) for (WeaponType w : WeaponType.values()) {
+            BlastSource s = BlastSource.of(w, false); if (i > 0) s = new BlastSource(w, s.chargeKg() * (1 + .003 * i), s.fuelKg(), true, false);
+            if (!(s.chargeKg() > 0) || s.chargeKg() > 2000) continue;
+            CloudModel m = new CloudModel(s, CloudModel.Air.STANDARD);
+            Burst.of(new Charge(s.chargeKg(), s.explosive().freeCarbon(), s.fuel(), s.fuelKg()), Ground.TURF, 0, 0, -100, 0, i);
+            sum += m.fireSeconds;
+        }
+        return sum;
     }
 
     /** A bomb going off under the ground and breaking out of it at {@code top}. */

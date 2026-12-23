@@ -111,6 +111,9 @@ public final class OpenAir {
      */
     private static WeakReference<ClientLevel> world = new WeakReference<>(null);
 
+    /** What a frame gives to reading sections, ns; one is read in any case. */
+    private static final long TIME = 1_500_000;
+
     /** When the window was last brought to an eye, {@link System#nanoTime}. */
     private static long updated;
 
@@ -158,6 +161,7 @@ public final class OpenAir {
         for (int sx = sx0; sx < sx0 + SX; sx++)
             for (int sy = sy0; sy < sy0 + SY; sy++)
                 for (int sz = sz0; sz < sz0 + SX; sz++) KEYS[i++] = SectionPos.asLong(sx, sy, sz);
+        if (nothingHeld(KEYS, STORED)) blank();
         int held = 0, renewed = 0;
         for (int k = 0; k < SECTIONS && !copies; k++) {
             long key = KEYS[k];
@@ -176,7 +180,9 @@ public final class OpenAir {
             ua.zentix.incoming.Incoming.LOG.info("Outdoor air: the light engine hands out a new layer on every read; changed sections wait for the rotation");
         }
         int n = plan(KEYS, STORED, ex >> 4, ey >> 4, ez >> 4, refreshAt, DUE);
-        for (int k = 0; k < n; k++) {
+        // the nearest come first; what is left keeps the light it has for some frames more
+        long began = System.nanoTime();
+        for (int k = 0; k < n && (k == 0 || System.nanoTime() - began < TIME); k++) {
             long key = KEYS[DUE[k]];
             int sx = SectionPos.x(key), sy = SectionPos.y(key), sz = SectionPos.z(key), slot = slot(sx, sy, sz);
             if (STORED[slot] == key) refreshAt = (DUE[k] + 1) % SECTIONS;
@@ -184,7 +190,7 @@ public final class OpenAir {
             STORED[slot] = key;
         }
         // sections still waiting hold another place's light (the window moved) or nothing yet: outdoor air until read
-        blank = false;
+        air = false;
         for (int k = 0; k < SECTIONS; k++) {
             long key = KEYS[k];
             int sx = SectionPos.x(key), sy = SectionPos.y(key), sz = SectionPos.z(key), slot = slot(sx, sy, sz);
@@ -267,7 +273,32 @@ public final class OpenAir {
     }
 
     /** {@link #VOXELS} hold a waiting section's outdoor air. */
-    private static boolean blank;
+    private static boolean air;
+
+    /** No slot holds or awaits its section: a new world, or an eye put far away. */
+    static boolean nothingHeld(long[] keys, long[] stored) {
+        for (long key : keys) {
+            long have = stored[slot(SectionPos.x(key), SectionPos.y(key), SectionPos.z(key))];
+            if (have == key || have == ~key) return false;
+        }
+        return true;
+    }
+
+    /** The whole window outdoor air, each section waiting to be read; the card fills it at once, where it can, instead of section by section. */
+    private static void blank() {
+        if (org.lwjgl.opengl.GL.getCapabilities().glClearTexImage == 0) return;
+        ByteBuffer air = section.clear().put((byte) 255).put((byte) 0).put((byte) 255).put((byte) 0).flip();
+        org.lwjgl.opengl.ARBClearTexture.glClearTexImage(texture, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, air);
+        for (int k = 0; k < mirror.length; k += TEXEL) {
+            mirror[k] = mirror[k + 2] = (byte) 255;
+            mirror[k + 1] = mirror[k + 3] = 0;
+        }
+        Arrays.fill(SKY_SEEN, null);
+        Arrays.fill(LAMPS_SEEN, null);
+        Arrays.fill(LIT, 0);
+        lit = 0;
+        for (long key : KEYS) STORED[slot(SectionPos.x(key), SectionPos.y(key), SectionPos.z(key))] = ~key;
+    }
 
     /** Section (sx, sy, sz) into window slot {@code slot}: from the light engine, or outdoor air while it waits ({@code placeholder}). */
     private static void load(ClientLevel level, LayerLightEventListener sky, LayerLightEventListener block, int sx, int sy, int sz, int slot,
@@ -276,13 +307,13 @@ public final class OpenAir {
         LAMPS_SEEN[slot] = null;
         if (placeholder) {
             // a fresh window waits with all its sections in one frame: the same voxels for each
-            for (int k = 0; k < 4096 && !blank; k++) {
+            for (int k = 0; k < 4096 && !air; k++) {
                 VOXELS[TEXEL * k] = (byte) 255;
                 VOXELS[TEXEL * k + 1] = 0;
                 VOXELS[TEXEL * k + 2] = (byte) 255;
                 VOXELS[TEXEL * k + 3] = 0;
             }
-            blank = true;
+            air = true;
         } else {
             fill(level, sky, block, sx, sy, sz);
             SectionPos at = SectionPos.of(sx, sy, sz);
