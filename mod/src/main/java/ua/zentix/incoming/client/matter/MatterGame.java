@@ -29,6 +29,7 @@ import ua.zentix.incoming.client.matter.source.WaterBurst;
 import ua.zentix.incoming.client.nuclear.ClientNuclear;
 import ua.zentix.incoming.client.nuclear.PallField;
 import ua.zentix.incoming.nuclear.Detonation;
+import ua.zentix.incoming.util.Terrain;
 import ua.zentix.incoming.warhead.BuriedBlast;
 import ua.zentix.incoming.warhead.GroundMaterial;
 import ua.zentix.scene.Scene;
@@ -100,10 +101,18 @@ public final class MatterGame {
         }
     }
 
-    /** The ground's kind: turf where the client sees grass on it. */
-    private static Ground ground(GroundMaterial material, Vec3 at, double y) {
+    /** How far the ground at height {@code y} lies open round the place, m ({@link OurLand#open}); under a roof the engine itself looks along the walls. */
+    private static double open(Vec3 at, double y) {
+        ClientLevel level = Minecraft.getInstance().level; if (level == null) return Double.POSITIVE_INFINITY;
+        int x = (int) Math.floor(at.x), z = (int) Math.floor(at.z);
+        return OurLand.open((dx, dz) -> { var c = level.getChunkSource().getChunkNow(x + dx >> 4, z + dz >> 4); return c == null ? 0 : Terrain.dustTop(c, x + dx, z + dz) + 1 - y; });
+    }
+
+    /** Earth over a buried bomb is turf where grass grows on the land round it: the block under the point is the bomb's own hole. */
+    private static Ground over(GroundMaterial material, Vec3 at) {
         Ground g = OurLand.ground(material); ClientLevel level = Minecraft.getInstance().level;
-        return g == Ground.SOIL && level != null && OurLand.ground(level.getBlockState(BlockPos.containing(at.x, y - .5, at.z))) == Ground.TURF ? Ground.TURF : g;
+        int x = (int) Math.floor(at.x), z = (int) Math.floor(at.z);
+        return material == GroundMaterial.DIRT && level != null && OurLand.grown((dx, dz) -> OurLand.surface(level, x + dx, z + dz) == Ground.TURF) ? Ground.TURF : g;
     }
 
     /**
@@ -111,13 +120,13 @@ public final class MatterGame {
      * {@code depth}, {@code water}: of the charge under water and of the water, m; {@code model} knows its fireball.
      */
     public static void strike(BlastSource source, CloudModel model, GroundMaterial material, Vec3 at, double ground, @Nullable Vec3 axis, double depth, double water, long late, long seed) {
-        Ground g = ground(material, at, ground);
+        Ground g = OurLand.ground(material);
         Vec3 v = axis == null || source.weapon() == null || source.fuelKg() <= 0 ? Vec3.ZERO : axis.normalize().scale(source.weapon().spec().airframe().diveSpeed() * 20);
         Charge c = new Charge(source.chargeKg(), source.explosive().freeCarbon(), source.fuel(), source.fuelKg());
         long born = BlastTime.ticks() - late; int raid = 0; for (Matter.Event e : MATTER.events()) { long b = Math.round(e.born() * 20); if (e.source().wave() != null && born >= b && born - b < 40) raid++; }
         boolean few = raid >= RAID || at.distanceTo(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()) > FAR;
         if (g == Ground.WATER) burst(add(WaterBurst.of(c, depth, water, v.x, v.z, seed), new Vec3(at.x, ground, at.z), ground, late, seed), model);
-        else burst(add(Burst.of(c, g, at.y - ground, v.x, v.y, v.z, few, seed), at, ground, late, seed), model);
+        else burst(add(Burst.of(c, g, at.y - ground, v.x, v.y, v.z, few, open(at, ground), seed), at, ground, late, seed), model);
     }
 
     /**
@@ -130,7 +139,7 @@ public final class MatterGame {
             BlastSource s = BlastSource.of(w, false); if (i > 0) s = new BlastSource(w, s.chargeKg() * (1 + .003 * i), s.fuelKg(), true, false);
             if (!(s.chargeKg() > 0) || s.chargeKg() > 2000) continue;
             CloudModel m = new CloudModel(s, CloudModel.Air.STANDARD);
-            Burst.of(new Charge(s.chargeKg(), s.explosive().freeCarbon(), s.fuel(), s.fuelKg()), Ground.TURF, 0, 0, -100, 0, false, i);
+            Burst.of(new Charge(s.chargeKg(), s.explosive().freeCarbon(), s.fuel(), s.fuelKg()), Ground.TURF, 0, 0, -100, 0, i);
             sum += m.fireSeconds;
         }
         return sum;
@@ -138,13 +147,13 @@ public final class MatterGame {
 
     /** A bomb going off under the ground and breaking out of it at {@code top}. */
     public static void buried(BuriedBlast law, CloudModel model, double freeCarbon, GroundMaterial material, Vec3 top, double bore, long late, long seed) {
-        Ground g = ground(material, top, top.y);
-        burst(add(g == Ground.WATER ? column(law.airCharge(bore), freeCarbon, seed) : Buried.of(law, freeCarbon, g, bore, seed), top, top.y, late, seed), model);
+        Ground g = over(material, top);
+        burst(add(g == Ground.WATER ? column(law.airCharge(bore), freeCarbon, seed) : Buried.of(law, freeCarbon, g, bore, open(top, top.y), seed), top, top.y, late, seed), model);
     }
 
     /** The jolt of a bomb the ground held in; its gas and the hollow it leaves are events of their own. */
     public static void jolt(BuriedBlast law, GroundMaterial material, Vec3 top, long late, long seed) {
-        add(Buried.jolt(law, ground(material, top, top.y), seed), top, top.y, late, seed);
+        add(Buried.jolt(law, over(material, top), seed), top, top.y, late, seed);
     }
 
     /** Water thrown by the part {@code kg} TNT of a bomb's charge that reaches it from the ground below. */
@@ -152,19 +161,19 @@ public final class MatterGame {
 
     /** Gas of a bomb held in the ground leaving through its bore, as strong in the air as {@code airKg} TNT. */
     public static void vent(BuriedBlast law, double airKg, double freeCarbon, GroundMaterial material, Vec3 at, double bore, long late, long seed) {
-        Ground g = ground(material, at, at.y);
+        Ground g = OurLand.ground(material);
         add(g == Ground.WATER ? column(airKg, freeCarbon, seed) : Buried.vented(law, freeCarbon, g, bore, seed), at, at.y, late, seed);
     }
 
     /** {@code volume} m³ coming down {@code fall} m; 0: the ground sinking into a hollow of that volume. */
     public static void collapse(GroundMaterial material, Vec3 at, double volume, double fall, long late, long seed) {
         double r = Math.cbrt(3 * volume / (4 * Math.PI));
-        add(Collapse.of(ground(material, at, at.y), volume, fall > 0 ? fall : r, r, seed), at, at.y, late, seed);
+        add(Collapse.of(OurLand.ground(material), volume, fall > 0 ? fall : r, r, seed), at, at.y, late, seed);
     }
 
     /** A body entering the ground through a hole of radius {@code r}. */
     public static void entry(GroundMaterial material, Vec3 at, double volume, double r, long late, long seed) {
-        add(Burst.thrown(ground(material, at, at.y), volume, r, seed), at, at.y, late, seed);
+        add(Burst.thrown(OurLand.ground(material), volume, r, seed), at, at.y, late, seed);
     }
 
     /** {@code seconds} of a fire on the ground, begun {@code late} ticks ago. */
@@ -220,7 +229,7 @@ public final class MatterGame {
     public static void jet(Motor motor, double x, double y, double z, Vec3 v, Vec3 jet, double ground, GroundMaterial material, long late) {
         Vec3 at = new Vec3(x, ground, z);
         MatterSource s = Jets.of(motor, List.of(new Jets.Nozzle(0, -v.x, y - v.y - ground, -v.z, jet.x, jet.y, jet.z, 1), new Jets.Nozzle(.05, 0, y - ground, 0, jet.x, jet.y, jet.z, 1)),
-                ground(material, at, ground), 0, motor.exitRadius(), 3);
+                OurLand.ground(material), 0, motor.exitRadius(), 3);
         // the part in the air stays the trail's
         add(new MatterSource(s.emitters().stream().filter(e -> e.shape(0).kind() == Shape.Kind.DISC).toList(), null), at, ground, late, 3);
     }

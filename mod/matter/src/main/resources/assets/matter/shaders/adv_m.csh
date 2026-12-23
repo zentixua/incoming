@@ -29,6 +29,11 @@ shared float FREE[N * 16];                  // share of that face no body takes:
 shared uvec4 F[272];                        // the same through the low face of a cell, positive upward: rounded, but one number for both its sides
 shared uint far_, falls;                    // fastest crossing, thousandths of a cell; whether anything falls
 int bi = 0; ivec3 base = ivec3(0); ivec3 E = ivec3(0); vec3 k = vec3(0);
+#ifdef SOLID
+bool crossed(int b) { return bodied(b) || torn(b); }
+#else
+#define crossed(b) torn(b)
+#endif
 void place(inout int b, inout ivec3 q) {    // the cell, or the parent cell where the level ends
     if (find(b, q)) return;
     for (int i = 0; i < 7; i++) {
@@ -85,17 +90,22 @@ Cell overAt(ivec3 q) {
 }
 int row = 0, beyond = H; ivec3 at0 = ivec3(0);
 ivec3 cellOf(int i) { ivec3 q = at0; q[AX] = i; return q; }
+// Round a body, in a room without an outlet or where a source pushes hard the air of one axis may part or close by more than a cell within a step: the ways of
+// the matter through faces side by side would cross and a cell give more than it holds, so matter would be made. The place each face's matter comes from is put
+// back in order, half from the faces below it and half from those above, by the same rule whichever brick asks. In order already, nothing changes.
 #ifdef SOLID
-// Round a body the air of one axis may part or close by more than a cell within a step: the ways of the matter through faces side by side would cross and a
-// cell give more than it holds. The place each face's matter comes from is put back in order, half from the faces below it and half from those above, by the
-// same rule whichever brick asks. In order already, nothing changes.
+#define free(i) FREE[(i + H) * 16 + row]
+#define way(i) D[(i + H) * 16 + row]
+#else
+#define free(i) 1.
+float way(int i) { return M[(i + H) * 16 + row] < 0. ? 0. : clamp(uAt(cellOf(i))[AX] * k[AX], -6., 6.); }
+#endif
 float ordered(int f, float d, float fall) {         // of what falls so many cells a step, 0: of the air
-    d -= fall * FREE[(f + H) * 16 + row]; float lo = -d, hi = -d, s = 0.; const int FAR = 6;
-    for (int n = 1; n <= FAR; n++) { int i = (f - n + H) * 16 + row; s += abs(M[i]); lo = max(lo, -s - D[i] + fall * FREE[i]); }
-    s = 0.; for (int n = 1; n <= FAR; n++) { int i = (f + n + H) * 16 + row; s += abs(M[i - 16]); hi = min(hi, s - D[i] + fall * FREE[i]); }
+    d -= fall * free(f); float lo = -d, hi = -d, s = 0.; const int FAR = 6;
+    for (int n = 1; n <= FAR; n++) { int i = f - n; s += abs(M[(i + H) * 16 + row]); lo = max(lo, -s - way(i) + fall * free(i)); }
+    s = 0.; for (int n = 1; n <= FAR; n++) { int i = f + n; s += abs(M[(i - 1 + H) * 16 + row]); hi = min(hi, s - way(i) + fall * free(i)); }
     return -.5 * (lo + hi);
 }
-#endif
 void keep(int i, Cell c) { int n = (i + H) * 16 + row;
 #ifdef SOLID
     D[n] = c.m < 0. ? 0. : clamp(cross_ * k[AX], -6., 6.); FREE[n] = free_;
@@ -152,10 +162,8 @@ void main() {
     barrier();
     // rows of cells beyond the brick, as many as the fastest crossing needs with a neighbour for the slope
     beyond = clamp(int(ceil(float(far_) * .00115 + (AX == 1 ? fall.y : 0.))) + 1, 2, H);
-#ifdef SOLID
-    int sd = AX == 0 ? 1 : AX == 1 ? 3 : 9, n0 = br[bi].nb[13 - sd], n1 = br[bi].nb[13 + sd]; bool here = bodied(bi), below = n0 >= 0 && bodied(n0), above = n1 >= 0 && bodied(n1), tangled = here || i == 0 && below || i == 16 && above;
+    int sd = AX == 0 ? 1 : AX == 1 ? 3 : 9, n0 = br[bi].nb[13 - sd], n1 = br[bi].nb[13 + sd]; bool here = crossed(bi), below = n0 >= 0 && crossed(n0), above = n1 >= 0 && crossed(n1), tangled = here || i == 0 && below || i == 16 && above;
     if (here || below || above) beyond = H;
-#endif
     if (id < 32 * beyond) { int own = row, n = id >> 4; row = id & 15; ivec3 was = at0; at0[i1] = (tile & 3) * 4 + (row & 3); at0[i2] = (tile >> 2) * 4 + (row >> 2);
         n = n < beyond ? -1 - n : 16 + n - beyond; ivec3 h = cellOf(n); int nb = br[bi].nb[13 + (n < 0 ? -1 : 1) * (AX == 0 ? 1 : AX == 1 ? 3 : 9)]; Cell x;
         if (nb >= 0) { h[AX] &= 15; x = ownAt(nb, br[nb].base.xyz + 1 + h, false); } else x = overAt(h); keep(n, x); if (AX == 1 && x.r0.z + x.r1.y > 0.) atomicOr(falls, 1u); row = own; at0 = was; }
@@ -163,8 +171,8 @@ void main() {
     vec2 df = vec2(d) - fall; float lies = 0.;              // what falls; share of the low face where it comes to lie on a body
 #ifdef SOLID
     lies = 1. - FREE[(i + H) * 16 + row]; df = vec2(d) - fall * (1. - lies);
-    if (tangled) { if (falls != 0u) df = vec2(ordered(i, d, fall.x), ordered(i, d, fall.y)); d = ordered(i, d, 0.); }
 #endif
+    if (tangled) { if (falls != 0u) df = vec2(ordered(i, d, fall.x), ordered(i, d, fall.y)); d = ordered(i, d, 0.); }
     vec4 f0 = vec4(0), f1 = vec4(0); int kid = -1, side = 0; ivec3 q = c; vec3 r = vec3(2);
     if (L > 0) {                                            // finer cells on one side of the face: theirs is what passes
         r = RAT[L - 1]; ivec3 low = c - E, high = c; int a = finer(low, r), b = finer(high, r);

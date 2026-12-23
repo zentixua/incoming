@@ -26,6 +26,6 @@ and look at the sheets as they appear. To compare trees, copy a label folder fro
 - **Nuclear scenes** (`heavy`) load the server for good: play one view per sandbox start, by name, with `INCOMING_SOFT_HEAP=4g` in the
   cloud.
 - **Not here:** frame cost (`tools/stand/` on a real GPU; software rendering says nothing about it), views under a shader
-  pack (sandbox `start shaders`, real GPU) and burning substations (the client scenario).
+  pack (sandbox `start shaders`, real GPU).
 - A new scene must ask something no other scene asks, and its camera must keep the thing asked about in frame for all
   its seconds.

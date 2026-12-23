@@ -189,7 +189,7 @@ float pallFloor(sampler2D ground, mat4 S, vec4 G, vec3 dir, float from, float en
 }
 
 // Window of outside air near the eye (client/fx/layer/OpenAir), blocks
-const vec3 PALL_OPEN_SIZE = vec3(96.0, 64.0, 96.0);
+const vec3 PALL_OPEN_SIZE = vec3(160.0, 64.0, 160.0);
 
 // Share of outside air at point p (from the eye): the Minecraft sky light / 15 in the point's block (OpenAir) — haze and dust
 // are where the air is connected to the open sky; in an adit — no. at — the lower corner of the window
@@ -210,7 +210,7 @@ float pallOpen(sampler3D open, vec4 at, vec3 wrap, sampler2D ground, mat4 S, vec
         if (abs(d.z) > 1e-6) t.z = (step(0.0, d.z) * PALL_OPEN_SIZE.z - e.z) / d.z;
         q = clamp(e + d * clamp(min(min(t.x, t.y), t.z), 0.0, 1.0), vec3(0.5), PALL_OPEN_SIZE - 0.5);
     }
-    // integer: mod on float at the edge (x = 96 with a reciprocal one ulp smaller) would give 96 — past the texture
+    // integer: mod on float at the edge (x = 160 with a reciprocal one ulp smaller) would give 160 — past the texture
     return texelFetch(open, (ivec3(floor(q)) + ivec3(wrap)) % ivec3(PALL_OPEN_SIZE), 0).r;
 }
 

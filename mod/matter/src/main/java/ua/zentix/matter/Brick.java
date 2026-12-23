@@ -25,6 +25,8 @@ final class Brick {
     java.nio.ByteBuffer cells;
     /** A shut face has air on both sides, or some cell's air is apart: the picture has walls to ask about. */
     boolean walls;
+    /** Some air has a shut face over it, as in every room and under rubble: it may have no way out. Bare ground has none. */
+    boolean under;
     /** A moving body is drawn into it ({@link Bodies}). */
     boolean body;
     /** Height, engine metres, over which every cell and face of it and its apron is wholly open air. */
@@ -37,7 +39,10 @@ final class Brick {
         near[13] = this;
     }
 
-    int flags() { return (walls ? 1 : 0) | (body ? 2 : 0); }
+    /** Whether it is dropped after a reading: full of blocks, empty, or without detail over its parent for {@code patience} steps and no neighbour's matter about to enter. */
+    boolean leaves(int patience) { return full || idle > 5 || !claimed && smooth > patience && level < MatterGrid.LEVELS - 1; }
+
+    int flags() { return (walls ? 1 : 0) | (body ? 2 : 0) | (under ? 4 : 0); }
 
     void write(int[] out, int at, int bx, int by, int bz) {
         Arrays.fill(out, at, at + MatterGrid.WORDS, 0);

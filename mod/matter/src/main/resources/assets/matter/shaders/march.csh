@@ -24,7 +24,7 @@ uniform vec4 JIT;                                               // place of the 
 uniform ivec4 AREA;                                          // pixels this dispatch covers: first, and one past the last; beyond them there is no matter
 uniform float AGE[8];                                           // seconds since each level was solved
 uniform vec3 BOX0, BOX1;                                        // all the matter
-uniform int LIGHTS;                                             // fires and flashes among the matter
+uniform int LIGHTS;                                             // fires, flashes and lamps among the matter
 #ifdef NIGHT
 uniform float FIRE;                                             // their light at the eye, share of white
 #endif
@@ -61,9 +61,9 @@ vec3 within(int b, bool walls, vec3 c, out bool apart) {
 // A brick as a sample in it needs it. Read for each sample: kept through the loop, it costs a card more in registers than the reads do.
 struct Held { int b, up; bool walls, upWalls; vec3 cell, org, base, node, upCell, upOrg, upBase; };
 Held hold(int b) {
-    Held h; ivec4 o = br[b].org, a = br[b].base; h.b = b; h.up = br[b].par; h.walls = a.w != 0; h.cell = CELL[o.w]; h.org = vec3(o.xyz) * 16.; h.base = vec3(a.xyz) + 1.; h.node = vec3(a.xyz / 18 * 10) + 1.;
+    Held h; ivec4 o = br[b].org, a = br[b].base; h.b = b; h.up = br[b].par; h.walls = walled(b); h.cell = CELL[o.w]; h.org = vec3(o.xyz) * 16.; h.base = vec3(a.xyz) + 1.; h.node = vec3(a.xyz / 18 * 10) + 1.;
     h.upWalls = false; h.upCell = vec3(1); h.upOrg = h.upBase = vec3(0);
-    if (h.up >= 0) { ivec4 p = br[h.up].org, q = br[h.up].base; h.upWalls = q.w != 0; h.upCell = CELL[p.w]; h.upOrg = vec3(p.xyz) * 16.; h.upBase = vec3(q.xyz) + 1.; }
+    if (h.up >= 0) { ivec4 p = br[h.up].org, q = br[h.up].base; h.upWalls = walled(h.up); h.upCell = CELL[p.w]; h.upOrg = vec3(p.xyz) * 16.; h.upBase = vec3(q.xyz) + 1.; }
     return h;
 }
 // The light is known at places two cells apart: in dense matter the face the ray sees has that of the air before it, not of the dark inside.
@@ -165,7 +165,7 @@ void main() {
             for (int o = 0; o < 4; o++) { sc += am * ap * ph[o] * exp(-ex_ * li.x); am *= .78; ex_ *= .4; ap *= al; }
             vec3 ms = al / (1.25 - .25 * al);
             // the sky's light comes down from grain to grain, and at each the matter keeps its share of every colour: under dust little blue is left.
-            // By diffusion a colour fades with sqrt((1 - a)(1 - g a)), a its albedo, g = .6; their mean fades as li.y does
+            // By diffusion a colour fades with sqrt((1 - a)(1 - g a)), a its albedo, g = .6; their mean fades as li.y does (light.csh)
             vec3 fade = sqrt((1.001 - al) * (1. - .6 * al)), sky = SKYC * pow(vec3(max(li.y, 1e-3)), 3. * fade / (fade.r + fade.g + fade.b));
             vec3 open = 1.35 * (sky + (SUNC * max(SUN.y, 0.) / 1.6 + SKYC) * vec3(.20, .19, .14) * li.w); vec3 plain = ms;
 #ifdef NIGHT

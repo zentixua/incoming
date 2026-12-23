@@ -70,11 +70,12 @@ final class MatterDraw {
             MatterCalls.mark(null); Surroundings.Sky sky = matter.around.sky(f); MatterCalls.mark("sky"); float[] light = sky.sun(); Vector3f way = sky.toSun();
             // no sun in the Nether or under the ground's horizon (what stands high may still see it): no shadow
             e.picture.sunShare = light[0] + light[1] + light[2] > 0 ? MatterPicture.SUN_SHARE : 0;
-            // the solution, its bricks and the lights change by steps; the sun no faster
-            if (e != lit || e.time() != litAt) { e.picture.shine(way.x, way.y, way.z, matter.lights(f.exposure())); lit = e; litAt = e.time(); }
             Surroundings.Near n = sky.open();
             MatterPicture.Open open = n == null ? null : new MatterPicture.Open(n.texture(), (float) (n.x() - matter.originX), n.y(), (float) (n.z() - matter.originZ),
                     Math.floorMod(n.x(), n.across()), Math.floorMod(n.y(), n.up()), Math.floorMod(n.z(), n.across()), n.day());
+            // the solution, its bricks and the lights change by steps; the sun no faster
+            if (e != lit || e.time() != litAt) { e.picture.shine(way.x, way.y, way.z, matter.lights(f.exposure()), n != null && n.lamps() ? open : null,
+                    (float) (eye.x - matter.originX), (float) eye.y, (float) (eye.z - matter.originZ)); lit = e; litAt = e.time(); }
             Vector3f a = ray(rays, 0, 0), b = ray(rays, 0, 4f / screen.height);
             long time = System.nanoTime(); double shown = matter.shownAt(); float moved = (float) Math.clamp(shown - in.lastShown, 0, 1);
             // a jump of the eye leaves nothing of the past to use
@@ -149,6 +150,7 @@ final class MatterDraw {
 
     /** The state of the matter in the log: enough to tell from a player's log alone whether smoke that is missing was lost, or is there and not drawn. */
     private void tell(MatterEngine e, Matter.Frame f, MatterPicture.View v, MatterPicture.Screen screen) {
+        if (e.fault != null) { Matter.LOG.warn("{}, bricks {} {}", e.fault, e.bricksInUse(), Arrays.toString(e.bricksByLevel())); e.fault = null; }
         if (!f.own() || matter.past()) return;
         String line = sight == null ? null : sight.tell(e); if (line != null) Matter.LOG.info(line);
         long now = System.nanoTime();

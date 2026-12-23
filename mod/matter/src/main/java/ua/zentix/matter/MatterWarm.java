@@ -109,6 +109,8 @@ final class MatterWarm {
     private static void step(ClientLevel level, BlockPos p, Surroundings around) {
         if (engine == null) {
             if (!MatterEngine.stock(BRICKS, 2)) return;
+            // grass is known by itself: any other block is the first to ask the game's own lists of materials, 14 ms once
+            ClientGas.land().kind(net.minecraft.world.level.block.Blocks.BRICKS.defaultBlockState());
             left = STEPS; turn = 0; blocks = new GameBlocks(false); engine = new MatterEngine(BRICKS, new Meadow(blocks, p.getY())); screen = new MatterPicture.Screen(32, 18);
             distance = MatterGl.texture(GL11C.glGenTextures(), GL30C.GL_R32F, 32 * 18); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, distance); GL42C.glTexStorage2D(GL11C.GL_TEXTURE_2D, 1, GL30C.GL_R32F, 32, 18);
             // everything 100 m away
@@ -127,6 +129,7 @@ final class MatterWarm {
         // a slab falls through it every other step: the programs with a body are others than those without
         Solid.Pose at = new Solid.Pose(); at.x = ex; at.y = ey + 3; at.z = ez; at.vy = -4; at.wx = 1; at.when = engine.end() + STEP;
         engine.solids((turn & 2) == 0 ? new ArrayList<>() : new ArrayList<>(List.of(new Bodies.Held(Solid.box(3, 1, 3), at))));
+        if (!MatterGl.FIRSTS.met("filled")) engine.change();
         engine.begin(STEP, List.of(new Release(ex, ey + 2, ez, Shape.ball(0, 0, 0, 2), a, .5f, turn, Dust.EARTH, false)));
         for (int i = 0; i < 8; i++) { blocks.walls(ex + i, ey + 1, ez); blocks.open(ex + i, ey + 1, ez, ex + i, ey + 20 + turn, ez + 30); }
         blocks.read(); share = 0; prepare(); turn++; if (left > 1 || all()) left--;
@@ -170,7 +173,7 @@ final class MatterWarm {
             for (int l = 0; l < MatterGrid.LEVELS; l++) {
                 Brick b = new Brick(0, l, i, 0, -i, i);
                 GameBlocks.estimate(l, i, 0, -i, (x, z) -> 3 + (x * 31 + z * 17 + seed & 7), (i & 7) == 0 ? (x, y, z) -> (x + y + z & 3) == 0 : null, cells);
-                MatterGrid.read(b, true, cells); b.walls = MatterEngine.walls(cells); b.clear = MatterEngine.clear(b, cells); b.write(words, 0, 0, 0, 0); sum += words[7] + b.clear;
+                MatterGrid.read(b, true, cells); b.walls = MatterEngine.walls(cells); b.under = MatterEngine.under(cells); b.clear = MatterEngine.clear(b, cells); b.write(words, 0, 0, 0, 0); sum += words[7] + b.clear;
             }
             for (int k = 0; k < 64; k++) sum += Unevenness.ground(.6, seed, k * 3.7, i * 1.3);
         }

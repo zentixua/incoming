@@ -345,7 +345,7 @@ pixel.
 Pall dust — the substance of outdoor air: attenuation of the field at the ray (`fx_pall`: `pallStep`), at the pall in
 front of the quads and probes (`pall_front.glsl`: `pallThrough`) and the pall's shadow on the world
 (`fx_pall_composite`, place — the air block in front of the surface) — × the share of outdoor air at the point
-(`pall.glsl`: `pallOpen`): Minecraft's sky light / 15 in the window of 96×64×96 blocks around the eye
+(`pall.glsl`: `pallOpen`): Minecraft's sky light / 15 in the window of 160×64×160 blocks around the eye
 (`fx/layer/OpenAir`, R8 3D on the block of texture 13, by sections modulo the size: at most `OpenAir.FILL` (12) section
 reads a frame, missing ones nearest first, then 4 held ones in turn; unread is open air (a whole fresh window cost 349
 ms in one frame; `OpenAirTest`); where there is no chunk — 1; beyond the window — open above the coarse terrain map of
