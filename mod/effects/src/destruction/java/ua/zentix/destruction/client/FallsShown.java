@@ -14,22 +14,21 @@ import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix3f;
 import org.joml.Quaternionf;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 import ua.zentix.base.api.Running;
 import ua.zentix.destruction.DestructionMod;
 import ua.zentix.destruction.game.FallPackets;
 import ua.zentix.destruction.game.Materials;
-import ua.zentix.destruction.run.Collapse;
 import ua.zentix.destruction.run.Shown;
+import ua.zentix.scene.Scene;
 
 /**
  * The falls a player sees. The server tells a tick of a fall at a time; between two of them the pieces go on by their own speed, never
@@ -44,10 +43,13 @@ public final class FallsShown {
         final Shown shown;
         final Int2ObjectOpenHashMap<PieceMesh> meshes = new Int2ObjectOpenHashMap<>();
         final List<Settling> settling = new ArrayList<>();
+        final Int2ObjectOpenHashMap<InTheWay> solids = new Int2ObjectOpenHashMap<>();
+        final Struck struck;
         float credit;
 
         One(int x, int y, int z) {
             shown = new Shown(x, y, z);
+            struck = new Struck(new BlockPos(x, y, z));
         }
     }
 
@@ -85,7 +87,13 @@ public final class FallsShown {
     }
 
     void ended(Running.Shown<FallPackets.Whole> e) {
-        all.remove(e.id());
+        over(all.remove(e.id()));
+    }
+
+    private static void over(@Nullable One o) {
+        if (o == null) return;
+        o.struck.give();
+        o.solids.values().forEach(Scene::remove);
     }
 
     void told(FallPackets.Tick f) {
@@ -101,7 +109,7 @@ public final class FallsShown {
             o.shown.read(news);
         } catch (IllegalStateException e) {
             DestructionMod.LOG.warn("Destruction: a fall is not shown to its end: {}", e.getMessage());
-            all.remove(id);
+            over(all.remove(id));
             return;
         }
         o.credit = TICK;
@@ -124,10 +132,22 @@ public final class FallsShown {
         for (Shown.Lies l : s.lies) s.state[l.block()] = Block.getId(Materials.lies(Block.stateById(s.state[l.block()]), l.turn(), l.block()));
         s.lies.clear();
         bits(level, s);
+        o.struck.take(s);
         o.meshes.keySet().removeIf(id -> !s.parts.containsKey(id));
+        // smoke goes round a piece from the frame its blocks are gone to the frame they stand again
+        o.solids.int2ObjectEntrySet().removeIf(e -> {
+            if (s.parts.containsKey(e.getIntKey())) return false;
+            Scene.remove(e.getValue());
+            return true;
+        });
+        for (Shown.Part part : s.parts.values()) if (part.block.length >= InTheWay.LEAST && !o.solids.containsKey(part.id)) {
+            InTheWay w = new InTheWay(s, part);
+            o.solids.put(part.id, w);
+            Scene.add(w);
+        }
     }
 
-    /** Bits and dust in the game's own particles until the shared scene takes them. */
+    /** Bits in the game's own particles; blows give dust and sound ({@link Struck}). */
     private void bits(ClientLevel level, Shown s) {
         Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         int left = 400;
@@ -139,16 +159,6 @@ public final class FallsShown {
                 level.addParticle(bit, true, x + spread(.4), y + spread(.4), z + spread(.4), b.speed().x / 20 + spread(.1), b.speed().y / 20 + spread(.1), b.speed().z / 20 + spread(.1));
         }
         s.bits.clear();
-        int voices = 3;
-        for (Collapse.Dust d : s.dust) {
-            double x = s.x0 + d.x(), y = s.y0 + d.y(), z = s.z0 + d.z();
-            if (left-- > 0) level.addParticle(ParticleTypes.CAMPFIRE_COSY_SMOKE, true, x + spread(.5), y, z + spread(.5), spread(.12) * d.strength(), .01, spread(.12) * d.strength());
-            if (voices > 0 && d.strength() > .3f && random.nextFloat() < d.strength()) {
-                voices--;
-                level.playLocalSound(x, y, z, SoundType.STONE.getBreakSound(), SoundSource.BLOCKS, 1 + 3 * d.strength(), .4f + .3f * random.nextFloat(), true);
-            }
-        }
-        s.dust.clear();
     }
 
     private double spread(double by) {

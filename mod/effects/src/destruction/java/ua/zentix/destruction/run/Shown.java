@@ -51,6 +51,10 @@ public final class Shown {
             return out.set(flight.speed);
         }
 
+        public Vector3f spin(Vector3f out) {
+            return out.set(flight.spin);
+        }
+
         /** Centre of block {@code k} now. */
         public Vector3f centre(int k, Vector3f out) {
             return turn(new Quaternionf()).transform(out.set(lx[k] - cx, ly[k] - cy, lz[k] - cz)).add(flight.at).add(off);
@@ -69,11 +73,11 @@ public final class Shown {
     public int[] liesX = new int[256], liesY = new int[256], liesZ = new int[256];
     public int count;
     public final Int2ObjectOpenHashMap<Part> parts = new Int2ObjectOpenHashMap<>();
-    /** Since the caller last cleared them: numbers of blocks out of the world, blocks at rest, bits, dust. */
+    /** Since the caller last cleared them: numbers of blocks out of the world, blocks at rest, bits, blows. */
     public final it.unimi.dsi.fastutil.ints.IntArrayList left = new it.unimi.dsi.fastutil.ints.IntArrayList();
     public final List<Lies> lies = new ArrayList<>();
     public final List<Bit> bits = new ArrayList<>();
-    public final List<Collapse.Dust> dust = new ArrayList<>();
+    public final List<Collapse.Blow> blows = new ArrayList<>();
 
     private int fresh;
 
@@ -119,8 +123,12 @@ public final class Shown {
                         p.turned.set(turn).mul(new Quaternionf(p.flight.turn).conjugate());
                     }
                 }
-                case Track.DUST -> {
-                    for (int n = w.count(MOST); n > 0; n--) dust.add(new Collapse.Dust(w.signed() / 4f, w.signed() / 4f, w.signed() / 4f, w.get() / 255f));
+                case Track.BLOWS -> {
+                    for (int n = w.count(MOST); n > 0; n--) {
+                        var b = new Collapse.Blow(w.signed() / 4f, w.signed() / 4f, w.signed() / 4f, w.number(), w.number() * 500f);
+                        if (b.block() < 0 || b.block() >= count) throw new IllegalStateException("block " + b.block());
+                        blows.add(b);
+                    }
                 }
                 case Track.BITS -> {
                     for (int n = w.count(MOST); n > 0; n--) {

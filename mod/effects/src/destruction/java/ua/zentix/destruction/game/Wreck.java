@@ -161,7 +161,7 @@ public final class Wreck {
             if (run != null) take(news);
         }
         if (ticks % 20 == 0) items.clear();
-        boolean busy = !orders.isEmpty() || !changes.isEmpty() || (run == null ? still.size > 0 || opens > 0 : run.active());
+        boolean busy = !orders.isEmpty() || !changes.isEmpty() || !edge.isEmpty() || (run == null ? still.size > 0 || opens > 0 : run.active());
         idle = busy ? 0 : idle + 1;
         count(t);
         return idle <= LINGERS;

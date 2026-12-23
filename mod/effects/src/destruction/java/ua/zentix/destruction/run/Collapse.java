@@ -25,6 +25,8 @@ public final class Collapse {
     public static final float DT = 1 / 60f;
     /** Gravity of the falls, blocks/s²: 9.81 and a little, a fall looks slow on blocks (presentation). */
     static final float G = 11.3f;
+    /** What it takes to grind a block to bits, J/kg: as a fall of some eight metres (est.). */
+    private static final float CRUSH = 80;
     /** Steps of the frame: every third of ours. */
     private static final int LOOKS = 3;
     /** A piece above this many blocks is a big one: the struck part breaks off it, the rest goes on. */
@@ -34,8 +36,8 @@ public final class Collapse {
     public record Rest(int block, int x, int y, int z, float fx, float fy, float fz, Quaternionf turn) {}
     /** A block ground to bits: its number, place and speed. */
     public record Crumb(int block, float x, float y, float z, float vx, float vy, float vz) {}
-    /** Dust knocked up where a piece struck, strength 0..1. */
-    public record Dust(float x, float y, float z, float strength) {}
+    /** A blow: the place, a block that took it, and the energy, J, that went into breaking and not into motion. Dust and noise follow from it. */
+    public record Blow(float x, float y, float z, int block, float joules) {}
 
     /** Origin of all places of pieces: float is not enough far from the middle of the world. */
     public final int x0, y0, z0;
@@ -45,11 +47,11 @@ public final class Collapse {
     public int[] fromX = new int[256], fromY = new int[256], fromZ = new int[256];
 
     public final List<Piece> pieces = new ArrayList<>();
-    /** Since the last {@link #taken}: numbers of blocks that left their cells; at rest; bits; dust; pieces born and gone. */
+    /** Since the last {@link #taken}: numbers of blocks that left their cells; at rest; bits; blows; pieces born and gone. */
     public final IntArrayList left = new IntArrayList();
     public final List<Rest> rests = new ArrayList<>();
     public final List<Crumb> crumbs = new ArrayList<>();
-    public final List<Dust> dust = new ArrayList<>();
+    public final List<Blow> blows = new ArrayList<>();
     public final List<Piece> born = new ArrayList<>(), gone = new ArrayList<>();
     public float time;
     /** What lost its support falls; if not, only what is knocked out goes. */
@@ -195,6 +197,7 @@ public final class Collapse {
         py.add(y);
         pz.add(z);
         Vector3f c = new Vector3f(x - x0 + .5f, y - y0 + .5f, z - z0 + .5f);
+        if (crushed) blows.add(new Blow(c.x, c.y, c.z, b, (float) s.mass() * CRUSH));
         if (crushed || !s.solid() || s.form() == Stuff.Form.PANE || rnd.nextDouble() > flies(s)) crumbs.add(new Crumb(b, c.x, c.y, c.z, vx, vy, vz));
         else {
             Vector3f spin = new Vector3f(rnd.nextFloat() * 8 - 4, rnd.nextFloat() * 8 - 4, rnd.nextFloat() * 8 - 4);
@@ -277,7 +280,7 @@ public final class Collapse {
         rests.clear();
         fresh.clear();
         crumbs.clear();
-        dust.clear();
+        blows.clear();
         born.clear();
         gone.clear();
     }
@@ -297,7 +300,7 @@ public final class Collapse {
     private Piece piece(int parent, int[] block, int[] lx, int[] ly, int[] lz, int[] pick, int n, Vector3f place, float ox, float oy, float oz,
                         Quaternionf turn, Vector3f speed, Vector3f spin) {
         int[] b = new int[n], x = new int[n], y = new int[n], z = new int[n];
-        double w = 0, mx = 0, my = 0, mz = 0;
+        double w = 0, mx = 0, my = 0, mz = 0, kg = 0;
         for (int i = 0; i < n; i++) {
             int k = pick[i];
             b[i] = block[k];
@@ -305,6 +308,7 @@ public final class Collapse {
             y[i] = ly[k];
             z[i] = lz[k];
             double m = Math.max(.05, stuff[b[i]].hold().weight());
+            kg += stuff[b[i]].mass();
             w += m;
             mx += m * x[i];
             my += m * y[i];
@@ -313,6 +317,7 @@ public final class Collapse {
         float cx = (float) (mx / w), cy = (float) (my / w), cz = (float) (mz / w), far = 0;
         for (int i = 0; i < n; i++) far = Math.max(far, (x[i] - cx) * (x[i] - cx) + (y[i] - cy) * (y[i] - cy) + (z[i] - cz) * (z[i] - cz));
         Piece p = new Piece(++ids, parent, b, x, y, z, cx, cy, cz, (float) w, (float) Math.sqrt(far), time);
+        p.kg = (float) kg;
         p.turn.set(turn);
         turn.transform(p.at.set(cx - ox, cy - oy, cz - oz)).add(place);
         p.speed.set(speed);
@@ -456,13 +461,10 @@ public final class Collapse {
         float blow = d.length();
         if (s <= BIG) blow += .5f * p.radius * d.set(p.spin).sub(p.spinWas).length();
         if (blow > .05f) press(p, blow);
+        float lost = p.kg * (p.speedWas.lengthSquared() - p.speed.lengthSquared()) / 2;
+        if (blow > 1 && lost > 500) struck(p, lost);
         boolean young = time - p.born <= .12f;
         if (!young && s > 1 && blow > .6f + .6f / (float) Math.sqrt(s)) {
-            Vector3f c = new Vector3f();
-            for (int k = 0; k < Math.min(12, 1 + s / 12); k++) {
-                p.centre(rnd.nextInt(s), c);
-                dust.add(new Dust(c.x, c.y, c.z, Math.min(1, blow / 8)));
-            }
             if (s > BIG) chip(p);
             else shatter(p, s > 40 ? 14 : s > 8 ? 4 : 1, s > 40 ? .95f : .8f);
             return false;
@@ -477,6 +479,20 @@ public final class Collapse {
         if (s > 12) shatter(p, 5, .85f);
         else settle(p);
         return false;
+    }
+
+    /** Energy a piece lost in a step, at the low ones of its blocks. */
+    private void struck(Piece p, float joules) {
+        int s = p.size(), n = Math.min(12, 1 + s / 12);
+        Vector3f c = new Vector3f(), d = new Vector3f();
+        for (int i = 0; i < n; i++) {
+            int k = rnd.nextInt(s), o = rnd.nextInt(s);
+            if (p.centre(o, d).y < p.centre(k, c).y) {
+                k = o;
+                c.set(d);
+            }
+            blows.add(new Blow(c.x, c.y, c.z, p.block[k], joules / n));
+        }
     }
 
     /** Fewer and larger pieces when there are too many. */
@@ -502,6 +518,7 @@ public final class Collapse {
                 continue;
             }
             p.centre(k, c);
+            blows.add(new Blow(c.x, c.y, c.z, p.block[k], (float) stuff[p.block[k]].mass() * p.speedWas.lengthSquared() / 2));
             crumbs.add(new Crumb(p.block[k], c.x, c.y, c.z, p.speed.x * .5f, p.speed.y * .3f, p.speed.z * .5f));
         }
         if (m == 0) return;
