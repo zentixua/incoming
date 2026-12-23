@@ -1,0 +1,41 @@
+== xid-1-A start 2026-12-23 10:58:12 card 620.85.02, 80.00 W, 47.62
+xid-1-A exit 69 card 620.85.02, 80.00 W, 51.18 xid: 2026-12-23T10:58:57+02:00 host kernel: NVRM: Xid (PCI:0000:01:00): 109, pid=87662, name=java, channel 0x00000036, errorString CTX SWITCH TIMEOUT, Info 0x20c038
+[10:58:52] [Render thread/INFO] [ua.ze.ma.Matter/]: [matter] CALLS long frame 5986.4 ms: restore 5985.50 cost 0.73 (rest) 0.11 keep 0.05
+[10:58:52] [Render thread/INFO] [ua.ze.ma.Matter/]: [matter] CALLS long frame 90.1 ms: open 19.45 stats 18.29 look 9.05 blocks 8.70
+[10:58:52] [Render thread/INFO] [ua.ze.ma.Matter/]: [matter] CALLS long frame 8.4 ms: waves 3.40 smooth 0.94 (rest) 0.70 blocks 0.68
+== xid-2-B start 2026-12-23 10:59:10 card 620.85.02, 80.00 W, 51.18
+xid-2-B exit 0 card 620.85.02, 80.00 W, 51.64 xid: none
+[10:59:50] [Render thread/INFO] [ua.ze.ma.Matter/]: [matter] CALLS long frame 6003.6 ms: restore 6002.71 cost 0.69 (rest) 0.11 keep 0.05
+[10:59:51] [Render thread/INFO] [ua.ze.ma.Matter/]: [matter] CALLS long frame 57.4 ms: open 20.27 blocks 8.46 (rest) 6.91 lay 4.78
+[10:59:51] [Render thread/INFO] [ua.ze.ma.Matter/]: [matter] CALLS long frame 10.8 ms: waves 3.60 open 2.26 listen 0.77 (rest) 0.76
+== xid-3-B start 2026-12-23 11:00:08 card 620.85.02, 80.00 W, 51.64
+xid-3-B exit 0 card 620.85.02, 80.00 W, 54.07 xid: none
+[11:00:37] [Render thread/INFO] [ua.ze.ma.Matter/]: [matter] CALLS long frame 55.5 ms: restore 54.14 cost 1.16 (rest) 0.14 keep 0.06
+[11:00:37] [Render thread/INFO] [ua.ze.ma.Matter/]: [matter] CALLS long frame 126.7 ms: open 47.14 blocks 21.71 (rest) 11.04 waves 10.38
+[11:00:37] [Render thread/INFO] [ua.ze.ma.Matter/]: [matter] t=0.10 bricks=136 [40, 24, 16, 16, 16, 8, 8, 8] matter=743/886/7 given=1094 top=-48 divergence=1.21 speed=198 broken=0 wind=3.4/-3.0 gpu=0.0 ms cells=1.00 tight=0.89 read=0.05 s ago refused=0 full=0 eye=1002/-57/1010 held=378 MB sight=10.9/3.2/2.9% missing=0.3% shut=0.0%
+== xid-4-A start 2026-12-23 11:00:59 card 620.85.02, 80.00 W, 54.07
+xid-4-A exit 69 card 620.85.02, 80.00 W, 55.37 xid: 2026-12-23T11:01:34+02:00 host kernel: NVRM: Xid (PCI:0000:01:00): 109, pid=92937, name=java, channel 0x00000036, errorString CTX SWITCH TIMEOUT, Info 0x28c038
+[11:01:29] [Render thread/INFO] [ua.ze.ma.Matter/]: [matter] CALLS long frame 43.3 ms: restore 42.41 cost 0.74 (rest) 0.09 keep 0.05
+[11:01:34] [Render thread/INFO] [ua.ze.ma.Matter/]: [matter] CALLS long frame 4421.7 ms: restore 4314.61 open 45.97 waves 9.72 (rest) 9.32
+[11:01:34] [Render thread/INFO] [ua.ze.ma.Matter/]: [matter] CALLS of 3 frames, ms (frames with it: half/95 of 100/worst): (all) 3: 43.29/4421.74/4421.74 | restore 3: 42.41/4314.61/4314.61 | open 1: 45.97/45.97/45.97 | waves 1: 9.72/9.72/9.72 | (rest) 3: 0.09/9.32/9.32 | blocks 1: 7.25/7.25/7.25 | adv_m 1: 6.31/6.31/6.31 | sources 1: 4.26/4.26/4.26 | look 1: 2.46/2.46/2.46 | smooth 1: 2.39/2.39/2.39 | coords 1: 2.23/
+== xid-5-B start 2026-12-23 11:01:47 card 620.85.02, 80.00 W, 55.37
+xid-5-B exit 0 card 620.85.02, 80.00 W, 56.54 xid: none
+[11:02:17] [Render thread/INFO] [ua.ze.ma.Matter/]: [matter] CALLS long frame 52.3 ms: restore 51.19 cost 0.89 (rest) 0.15 keep 0.05
+[11:02:17] [Render thread/INFO] [ua.ze.ma.Matter/]: [matter] CALLS long frame 117.4 ms: open 61.73 (rest) 10.99 blocks 9.17 waves 6.41
+[11:02:17] [Render thread/INFO] [ua.ze.ma.Matter/]: [matter] t=0.05 bricks=112 [24, 16, 16, 16, 16, 8, 8, 8] matter=325/408/4 given=990 top=-56 divergence=12.95 speed=184 broken=0 wind=3.4/-3.0 gpu=0.0 ms cells=1.00 tight=0.91 read=0.02 s ago refused=0 full=0 eye=1002/-57/1010 held=378 MB sight=9.2/2.4/2.7% missing=0.0% shut=0.0%
+== xid-6-B start 2026-12-23 11:02:39 card 620.85.02, 80.00 W, 56.54
+xid-6-B exit 0 card 620.85.02, 80.00 W, 55.88 xid: none
+[11:03:09] [Render thread/INFO] [ua.ze.ma.Matter/]: [matter] CALLS long frame 47.0 ms: restore 46.26 cost 0.64 (rest) 0.09 keep 0.05
+[11:03:09] [Render thread/INFO] [ua.ze.ma.Matter/]: [matter] CALLS long frame 96.0 ms: open 37.95 waves 8.91 (rest) 7.93 blocks 7.68
+[11:03:09] [Render thread/INFO] [ua.ze.ma.Matter/]: [matter] t=0.10 bricks=144 [44, 28, 16, 16, 16, 8, 8, 8] matter=982/1189/10 given=1094 top=-48 divergence=8.24 speed=99 broken=0 wind=3.4/-3.0 gpu=0.0 ms cells=1.00 tight=0.91 read=0.03 s ago refused=0 full=0 eye=1002/-57/1010 held=378 MB sight=10.9/3.2/2.9% missing=0.1% shut=0.0%
+== xid-7-B start 2026-12-23 11:03:32 card 620.85.02, 80.00 W, 55.88
+xid-7-B exit 0 card 620.85.02, 80.00 W, 57.00 xid: none
+[11:04:02] [Render thread/INFO] [ua.ze.ma.Matter/]: [matter] CALLS long frame 52.7 ms: restore 51.77 cost 0.76 (rest) 0.13 keep 0.05
+[11:04:02] [Render thread/INFO] [ua.ze.ma.Matter/]: [matter] CALLS long frame 125.9 ms: open 48.35 blocks 21.38 (rest) 10.67 waves 9.19
+[11:04:02] [Render thread/INFO] [ua.ze.ma.Matter/]: [matter] t=0.10 bricks=155 [55, 28, 16, 16, 16, 8, 8, 8] matter=982/1189/10 given=1094 top=-48 divergence=8.26 speed=99 broken=0 wind=3.4/-3.0 gpu=0.0 ms cells=1.00 tight=0.91 read=0.03 s ago refused=0 full=0 eye=1002/-57/1010 held=378 MB sight=10.9/3.2/3.0% missing=0.0% shut=0.0%
+== xid-8-B-voxy start 2026-12-23 11:04:25 card 620.85.02, 80.00 W, 57.00
+xid-8-B-voxy exit 0 card 620.85.02, 80.00 W, 55.91 xid: none
+[11:04:57] [Render thread/INFO] [ua.ze.ma.Matter/]: [matter] CALLS long frame 43.3 ms: restore 42.29 cost 0.86 (rest) 0.09 keep 0.04
+[11:04:58] [Render thread/INFO] [ua.ze.ma.Matter/]: [matter] CALLS long frame 148.6 ms: open 84.11 waves 11.85 (rest) 10.38 blocks 7.83
+[11:04:58] [Render thread/INFO] [ua.ze.ma.Matter/]: [matter] t=0.10 bricks=144 [44, 28, 16, 16, 16, 8, 8, 8] matter=982/1189/10 given=1094 top=-48 divergence=8.24 speed=99 broken=0 wind=3.4/-3.0 gpu=0.0 ms cells=1.00 tight=0.91 read=0.03 s ago refused=0 full=0 eye=1002/-57/1010 held=378 MB sight=10.9/3.2/2.9% missing=0.1% shut=0.0%
+SERIES DONE
