@@ -95,6 +95,16 @@ closes a cell of any size. A closed room is not air of a coarse cell: only air c
 appears with its own (empty) air when 1 m cells come. A broken wall or a dug pit changes the openness, and the next step
 flows through it. Distant terrain without blocks gives the ground height. Doors need no rule: a door is a face.
 
+### Moving bodies
+Falling pieces, a craft, a door: solids that are no blocks of the grid. Who uses the engine gives each as one box or a few with its motion (`Matter.add(Solid, Motion)`).
+- **Wall and speed.** Each step the bodies are drawn over the openness of the blocks: a face keeps the share the body leaves open, and its flux is the open share
+  times the air's speed plus the shut share times the body's own speed there, turn included. The pressure solves for the open share only, so a body pushes the air
+  ahead and draws it in behind through the divergence it brings.
+- **No smoke through it.** Matter crosses a face with that whole flux, so what lies ahead of a body moves with it. The body is drawn over the whole way of the coming step: a fast
+  one skips no cell. What rounding still leaves in its cells goes back out through its nearest side.
+- **Thin bodies.** A face is shut by what crosses the line between the middles of its two cells, as for blocks, so a slab thinner than a cell still shuts it.
+- **Hand-over.** A body at block places shuts what those blocks shut. It stays where it stopped until the blocks changed by then are read.
+
 ## 6. The picture
 - **March** at half resolution: a sample reads the finest level whose cell is not under the pixel's footprint; empty
   bricks are skipped; steps follow the cell. Temporal accumulation as today's pall, with every random choice per sample.
