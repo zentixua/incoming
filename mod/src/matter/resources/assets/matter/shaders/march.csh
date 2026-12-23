@@ -71,7 +71,8 @@ void lifted(inout vec4 li, Held h, vec3 c, vec3 d, float dense, float T, vec3 no
     li.x = mix(li.x, min(li.x, o.x - log(T)), k); li.yw = mix(li.yw, max(li.yw, o.yw), k);
 }
 // The sky's light on matter that a fire lights too. The blue of a night is what the eye makes of light too weak for colour: beside a fire it sees the
-// flame's own hue, and what the sky adds is faint and grey; so it is wherever the eye looks, once the fire's light reaches it. Added as it is, it turned every cloud lit by a fire pink and violet. By day nothing changes.
+// flame's own hue, and what the sky adds is faint and grey; so it is wherever the eye looks, once the fire's light reaches it. Added as it is, the
+// blue turned every cloud lit by a fire pink and violet. By day nothing changes.
 vec3 beside(vec3 sky, vec3 fire, float night) {
     float s = dot(sky, vec3(.2126, .7152, .0722)), k = night * max(smoothstep(.2, 1.5, max(fire.r, max(fire.g, fire.b)) / max(s, 1e-5)), smoothstep(.01, .3, FIRE));
     return mix(sky, vec3(.3 * s), k);       // presentation: .3
@@ -157,8 +158,9 @@ void main() {
             if (LIGHTS > 0) { gl = textureLod(GLOW, lc, 0.).rgb * fold * fold; /* presentation: twice the sky's shade, the fire is behind the folds */ READ(1); }
             for (int o = 0; o < 4; o++) { sc += am * ap * ph[o] * exp(-ex_ * li.x); am *= .78; ex_ *= .4; ap *= al; }
             vec3 ms = al / (1.25 - .25 * al);
-            vec3 open = 1.35 * (SKYC * li.y + (SUNC * max(SUN.y, 0.) / 1.6 + SKYC) * vec3(.20, .19, .14) * li.w); if (LIGHTS > 0 && night > 0.) open = beside(open, gl, night);
-            sc = sc * 1.7 * SUNC + ms * (open + gl);     // SUNC: the beam by 1.6
+            vec3 open = 1.35 * (SKYC * li.y + (SUNC * max(SUN.y, 0.) / 1.6 + SKYC) * vec3(.20, .19, .14) * li.w); vec3 plain = ms;       // by night light the eye sees no hue of the matter: brown dust under a blue sky was violet
+            if (night > 0.) { plain = mix(ms, vec3(dot(ms, vec3(.2126, .7152, .0722))), night); if (LIGHTS > 0) open = beside(open, gl, night); }
+            sc = sc * 1.7 * SUNC + plain * open + ms * gl;     // SUNC: the beam by 1.6
             float air = exp(-s * (AIR.x * along(d.y * s * AIR.w) + AIR.y + AIR.z)); if (FOG.y > 0.) air *= 1. - smoothstep(FOG.x, FOG.y, s * hidden); sc = mix(AIRC.rgb, sc, air);
             float thick = e * st, w = T * (1. - exp(-thick)); C += w * sc; T -= w; md += w * s; mw += w; mv += w * fl.xyz; st = min(thick < .07 + .5 * (1. - T) ? st * 1.6 : st, wide);
         }
