@@ -1,0 +1,285 @@
+package ua.zentix.fire.client;
+
+import com.mojang.blaze3d.pipeline.TextureTarget;
+import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
+import java.nio.ByteBuffer;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
+import org.lwjgl.opengl.GL;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.system.MemoryUtil;
+import ua.zentix.base.api.Wind;
+import ua.zentix.fire.inside.Seen;
+import ua.zentix.fire.law.Looks;
+import ua.zentix.matter.GlKeep;
+
+/** The flames of all fires in sight: burning blocks that stand together share a box of flowing gas ({@link Flow}), finer near the eye. */
+final class Flames {
+    /** Metres kept free round what burns: beside, over and under it. */
+    private static final int SIDE = 3, OVER = 6, UNDER = 1;
+    /** A box holds burning blocks no further apart than this, and takes in a new one no further than that from the others. */
+    private static final int WIDEST = 24, NEAR = 5;
+    /** Cells of all boxes together; metres from which flames are not worth a flow. */
+    private static final int MOST = 5_000_000, FAR = 256;
+    private static final double STEP = 1 / 30.;
+    /** Blocks read at one time, a millisecond or so. */
+    private static final int READ = 30_000;
+
+    /** Burning blocks that share a box. */
+    private static final class Blaze {
+        int[] lo, hi;
+        final Long2ByteOpenHashMap burns = new Long2ByteOpenHashMap();
+        @Nullable Flow flow;
+        @Nullable ByteBuffer cells;
+        /** What was written of every block of the box: the block and how it burns. */
+        BlockState @Nullable [] was;
+        byte @Nullable [] wasBurning;
+        int cold;
+        /** Tick the blocks were last read. */
+        long read = Long.MIN_VALUE;
+
+        Blaze(BlockPos p) {
+            lo = new int[] {p.getX(), p.getY(), p.getZ()};
+            hi = lo.clone();
+        }
+
+        boolean takes(int[] p) {
+            for (int i = 0; i < 3; i++) {
+                if (p[i] < lo[i] - NEAR || p[i] > hi[i] + NEAR || Math.max(hi[i], p[i]) - Math.min(lo[i], p[i]) > WIDEST) return false;
+            }
+            return true;
+        }
+
+        double distance(Vec3 eye) {
+            return Math.sqrt(new AABB(lo[0], lo[1], lo[2], hi[0] + 1, hi[1] + 1, hi[2] + 1).distanceToSqr(eye));
+        }
+
+        void free() {
+            if (flow != null) flow.free();
+            if (cells != null) MemoryUtil.memFree(cells);
+            flow = null;
+            cells = null;
+        }
+    }
+
+    private final List<Blaze> blazes = new ArrayList<>();
+    private final Map<Integer, Map<BlockState, boolean[]>> shapes = new HashMap<>();
+    private @Nullable ClientLevel level;
+    private @Nullable TextureTarget behind;
+    private double time, owed, last;
+    private long looked;
+
+    void draw(RenderLevelStageEvent e) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level != level) {
+            clear();
+            level = mc.level;
+        }
+        if (level == null || !GL.getCapabilities().OpenGL44) return;
+        Vec3 eye = e.getCamera().getPosition();
+        long tick = level.getGameTime();
+        if (tick >= looked + 4 || tick < looked) {
+            looked = tick;
+            gather(level, eye);
+        }
+        // the world's time: it stands with a pause, and a film that is slow to draw still flows right
+        double now = (tick + e.getPartialTick().getGameTimeDeltaPartialTick(false)) / 20.;
+        owed = Math.clamp(owed + now - last, 0, 2 * STEP + 1e-6);
+        last = now;
+        if (blazes.isEmpty()) return;
+        // Iris and Sodium go on from their own idea of the context
+        GlKeep keep = new GlKeep();
+        keep.clear();
+        Wind wind = Wind.at(level).low();
+        for (; owed >= STEP; owed -= STEP) {
+            time = (time + STEP) % 3600;
+            for (Blaze b : blazes) if (b.flow != null) b.flow.step(STEP, time, wind.x() * wind.speed(), wind.z() * wind.speed());
+        }
+        paint(e, eye);
+        keep.restore();
+        BufferUploader.invalidate();
+    }
+
+    /** The world is gone: so is all that was kept of it. */
+    void clear() {
+        blazes.forEach(Blaze::free);
+        blazes.clear();
+        shapes.clear();
+        level = null;
+    }
+
+    private void paint(RenderLevelStageEvent e, Vec3 eye) {
+        List<Blaze> seen = new ArrayList<>();
+        for (Blaze b : blazes) {
+            if (b.flow != null && e.getFrustum().isVisible(new AABB(b.flow.x0, b.flow.y0, b.flow.z0, b.flow.x0 + b.flow.bx, b.flow.y0 + b.flow.by, b.flow.z0 + b.flow.bz))) seen.add(b);
+        }
+        if (seen.isEmpty()) return;
+        // the far ones first: a near flame is thin and lets them through
+        seen.sort(Comparator.comparingDouble((Blaze b) -> -b.distance(eye)));
+        var main = Minecraft.getInstance().getMainRenderTarget();
+        if (behind == null || behind.width != main.width || behind.height != main.height || behind.isStencilEnabled() != main.isStencilEnabled()) {
+            if (behind != null) behind.destroyBuffers();
+            behind = new TextureTarget(main.width, main.height, true, Minecraft.ON_OSX);
+            // depth is copied only between the same formats
+            if (main.isStencilEnabled()) behind.enableStencil();
+        }
+        behind.copyDepthFrom(main);
+        main.bindWrite(true);
+        Matrix4f m = new Matrix4f(e.getProjectionMatrix()).mul(e.getModelViewMatrix());
+        RenderSystem.enableBlend();
+        GlStateManager._blendFuncSeparate(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ZERO, GL11.GL_ONE);
+        RenderSystem.enableDepthTest();
+        // the depth is written by the shader, which has looked at what stands there
+        RenderSystem.depthFunc(GL11.GL_ALWAYS);
+        RenderSystem.depthMask(true);
+        RenderSystem.disableCull();
+        for (Blaze b : seen) b.flow.draw(m, eye.x, eye.y, eye.z, behind.getDepthTextureId(), time);
+        RenderSystem.depthFunc(GL11.GL_LEQUAL);
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.disableBlend();
+        RenderSystem.enableCull();
+        RenderSystem.activeTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0);
+    }
+
+    /** Which box each burning block belongs to; it stays there as long as it burns, so no flame starts anew. */
+    private void gather(ClientLevel level, Vec3 eye) {
+        for (Blaze b : blazes) b.burns.clear();
+        List<long[]> homeless = new ArrayList<>();
+        Seen.each(level, (one, at) -> {
+            int flames = Looks.flames(one.looks());
+            if (flames == 0 || eye.distanceToSqr(BlockPos.getX(at), BlockPos.getY(at), BlockPos.getZ(at)) > FAR * FAR) return;
+            int[] p = {BlockPos.getX(at), BlockPos.getY(at), BlockPos.getZ(at)};
+            for (Blaze b : blazes) {
+                if (b.lo[0] <= p[0] && p[0] <= b.hi[0] && b.lo[1] <= p[1] && p[1] <= b.hi[1] && b.lo[2] <= p[2] && p[2] <= b.hi[2]) {
+                    b.burns.put(at, (byte) (flames * 85));
+                    return;
+                }
+            }
+            homeless.add(new long[] {at, flames * 85});
+        });
+        for (long[] h : homeless) {
+            BlockPos at = BlockPos.of(h[0]);
+            int[] p = {at.getX(), at.getY(), at.getZ()};
+            Blaze to = null;
+            for (Blaze b : blazes) if (to == null && b.takes(p)) to = b;
+            if (to == null) blazes.add(to = new Blaze(at));
+            for (int i = 0; i < 3; i++) {
+                to.lo[i] = Math.min(to.lo[i], p[i]);
+                to.hi[i] = Math.max(to.hi[i], p[i]);
+            }
+            to.burns.put(h[0], (byte) h[1]);
+        }
+        blazes.removeIf(b -> {
+            b.cold = b.burns.isEmpty() ? b.cold + 1 : 0;
+            // the last gas has burnt out by then
+            if (b.cold < 15) return false;
+            b.free();
+            return true;
+        });
+        blazes.sort(Comparator.comparingDouble(b -> b.distance(eye)));
+        int left = MOST;
+        for (Blaze b : blazes) left -= fit(b, b.distance(eye), left);
+        // those read longest ago first: a town has more blocks than one frame can read
+        List<Blaze> old = new ArrayList<>(blazes);
+        old.sort(Comparator.comparingLong(b -> b.read));
+        int read = 0;
+        for (Blaze b : old) {
+            if (b.flow == null) continue;
+            if (read > 0 && read + b.was.length > READ) break;
+            read += b.was.length;
+            b.read = looked;
+            write(level, b, b.flow);
+        }
+    }
+
+    /** Gives the box its place, as fine as the distance and the cells that are left allow; how many it took. */
+    private int fit(Blaze b, double distance, int left) {
+        int x = b.lo[0] - SIDE, y = b.lo[1] - UNDER, z = b.lo[2] - SIDE, bx = b.hi[0] + SIDE + 1 - x, by = b.hi[1] + OVER + 1 - y, bz = b.hi[2] + SIDE + 1 - z;
+        Flow f = b.flow;
+        // a box a little behind its distance keeps its fineness, or it would start anew at every step of the player
+        int fine = distance < 32 ? 6 : distance < 72 ? 4 : 2;
+        if (f != null && f.fine != fine && f.fine == (distance < 26 ? 6 : distance < 40 ? 6 : distance < 60 ? 4 : distance < 84 ? 4 : 2)) fine = f.fine;
+        while (fine > 1 && (long) bx * by * bz * fine * fine * fine > left) fine -= fine > 2 ? 2 : 1;
+        if ((long) bx * by * bz * fine * fine * fine > left) {
+            b.free();
+            return 0;
+        }
+        if (f == null || f.fine != fine || f.x0 != x || f.y0 != y || f.z0 != z || f.bx != bx || f.by != by || f.bz != bz) {
+            b.flow = f = new Flow(x, y, z, bx, by, bz, fine, f);
+            if (b.cells != null) MemoryUtil.memFree(b.cells);
+            b.cells = MemoryUtil.memCalloc(f.cells() * 2);
+            b.was = new BlockState[bx * by * bz];
+            b.wasBurning = new byte[bx * by * bz];
+            b.read = Long.MIN_VALUE;
+        }
+        return f.cells();
+    }
+
+    /** What changed among the blocks of the box since the last time goes to the card. */
+    private void write(ClientLevel level, Blaze b, Flow f) {
+        var p = new BlockPos.MutableBlockPos();
+        var known = shapes.computeIfAbsent(f.fine, k -> new HashMap<>());
+        int from = Integer.MAX_VALUE, to = -1, fine = f.fine, low = Math.max(1, fine / 3);
+        for (int z = 0, at = 0; z < f.bz; z++) {
+            for (int y = 0; y < f.by; y++) {
+                for (int x = 0; x < f.bx; x++, at++) {
+                    BlockState s = level.getBlockState(p.set(f.x0 + x, f.y0 + y, f.z0 + z));
+                    byte burning = b.burns.get(p.asLong());
+                    if (s == b.was[at] && burning == b.wasBurning[at]) continue;
+                    b.was[at] = s;
+                    b.wasBurning[at] = burning;
+                    from = Math.min(from, z);
+                    to = z;
+                    boolean[] shape = s.isAir() ? null : known.computeIfAbsent(s, k -> shape(k, level, p, fine));
+                    boolean thin = shape != null && shape[fine * fine * fine];
+                    for (int k = 0; k < fine; k++) {
+                        for (int j = 0; j < fine; j++) {
+                            for (int i = 0; i < fine; i++) {
+                                int cell = 2 * (x * fine + i + f.nx * (y * fine + j + f.ny * (z * fine + k)));
+                                boolean in = shape != null && shape[i + fine * (j + fine * k)];
+                                b.cells.put(cell, (byte) (in ? 255 : 0));
+                                // what has no body, a carpet of leaves or grass, burns at its foot
+                                b.cells.put(cell + 1, in || thin && j < low ? burning : 0);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (to >= 0) f.blocks(b.cells, from * fine, (to + 1) * fine);
+    }
+
+    /** Cells of a block that are solid; the last: none is. */
+    private static boolean[] shape(BlockState b, ClientLevel level, BlockPos p, int fine) {
+        boolean[] in = new boolean[fine * fine * fine + 1];
+        boolean none = true;
+        for (AABB q : b.getCollisionShape(level, p).toAabbs()) {
+            for (int k = 0; k < fine; k++) {
+                for (int j = 0; j < fine; j++) {
+                    for (int i = 0; i < fine; i++) {
+                        if (!q.contains((i + .5) / fine, (j + .5) / fine, (k + .5) / fine)) continue;
+                        in[i + fine * (j + fine * k)] = true;
+                        none = false;
+                    }
+                }
+            }
+        }
+        in[fine * fine * fine] = none;
+        return in;
+    }
+}
