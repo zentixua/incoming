@@ -302,8 +302,22 @@ public final class MatterPicture {
 
     private void pages(MatterGl.Program q) { GL30C.glUniform3iv(q.at("PLO"), e.low); MatterGl.read(4, e.page); }
 
+    /** Engine time at which the square was last as large as the matter asks, give or take a step. */
+    private float filled;
+
+    /** Half the width of the square: it grows a step a frame, and shrinks a step once it was too large for a second, so that the shadow's edge does not jump. */
+    private float held(float was, float asked) {
+        if (was <= 0 || asked > was * .8f || filled > e.time) filled = e.time;
+        if (was <= 0) return asked;
+        float step = (float) Math.pow(2, .25);
+        if (asked > was * 1.01f) return Math.min(was * step, asked);
+        if (e.time - filled < 1) return was;
+        filled = e.time - .8f; return was / step;
+    }
+
     /** The matter as a square across the sun sees it, round the bricks that hold it. */
     private void shadow() {
+        float was = at[3];
         double[] lo = {1e9, 1e9, 1e9}, hi = {-1e9, -1e9, -1e9};
         for (int i = 0; i < 3; i++) { box0[i] = 1e9f; box1[i] = -1e9f; }
         for (Brick b : e.grid.at) {
@@ -311,14 +325,14 @@ public final class MatterPicture {
             double s = MatterGrid.ACROSS[b.level] * 16, t = MatterGrid.UP[b.level] * 16;
             double[] x = {b.x * s, b.y * t, b.z * s, s, t, s};
             for (int i = 0; i < 3; i++) { box0[i] = (float) Math.min(box0[i], x[i]); box1[i] = (float) Math.max(box1[i], x[i] + x[i + 3]); }
-            if (b.idle > 0 || b.level > 5) continue;
+            if (!b.shades && b.smooth > -20 || b.level > 5) continue;       // not the empty bricks beside matter: they come and go, and one wide one would make the whole square coarse
             for (int i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], x[i]); hi[i] = Math.max(hi[i], x[i] + x[i + 3]); }
         }
         at[3] = 0;
         if (hi[0] < lo[0]) return;
         double r = 0; for (int i = 0; i < 3; i++) { at[i] = (float) ((lo[i] + hi[i]) / 2); r += (hi[i] - lo[i]) * (hi[i] - lo[i]) / 4; }
         // a texel keeps its place in the world while the square grows by steps
-        at[3] = (float) Math.pow(2, Math.ceil(Math.log(Math.sqrt(r)) / Math.log(2) * 4) / 4);
+        at[3] = held(was, (float) Math.pow(2, Math.ceil(Math.log(Math.sqrt(r)) / Math.log(2) * 4) / 4));
         float k = (float) Math.sqrt(1 - sun[1] * sun[1]); if (k < 1e-3f) { su[0] = 1; su[1] = su[2] = 0; } else { su[0] = sun[2] / k; su[1] = 0; su[2] = -sun[0] / k; }
         sv[0] = sun[1] * su[2] - sun[2] * su[1]; sv[1] = sun[2] * su[0] - sun[0] * su[2]; sv[2] = sun[0] * su[1] - sun[1] * su[0];
         float step = 2 * at[3] / SHADOW;

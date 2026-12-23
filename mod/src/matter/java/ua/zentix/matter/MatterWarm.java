@@ -11,7 +11,7 @@ import java.nio.ByteOrder;
 
 /**
  * What the render thread computes for new bricks and for a wave's ground, run before the first event: Java compiles a method only after many runs,
- * and until then a brick takes 1 to 7 ms instead of 0.1, so the first strike of a session would stop the picture. {@link #run} touches neither the world nor the card.
+ * and until then a brick takes 1 to 7 ms instead of 0.1, so the first event of a session would stop the picture. {@link #run} touches neither the world nor the card.
  */
 final class MatterWarm {
     private MatterWarm() {}
