@@ -38,7 +38,7 @@ final class GameBlocks implements MatterBlocks {
     private LevelChunk chunk;
     private int chunkX = Integer.MIN_VALUE, chunkZ;
     /** Surfaces of absent chunk columns ({@link ClientGas#ground}), as known at {@link #farAt}: a wave and the coarse bricks ask for thousands at once. */
-    private final Long2ObjectOpenHashMap<int[]> far = new Long2ObjectOpenHashMap<>();
+    private Long2ObjectOpenHashMap<int[]> far = new Long2ObjectOpenHashMap<>();
     private long farAt = -1, farSince;
     /** What borrows its height from a chunk that changed is not dropped with it: some time later all are read anew. */
     private boolean stale;
@@ -65,16 +65,19 @@ final class GameBlocks implements MatterBlocks {
     }
 
     /** Strikes change blocks every frame: only the chunks they name are asked again, and all now and then, for some go by the nearest chunk held. */
+    /** Never {@code clear}: the store keeps its largest size and wipes all of it, 24 ms in one frame of a landing. */
+    private void drop() { if (!far.isEmpty()) far = new Long2ObjectOpenHashMap<>(); }
+
     private void forget() {
         long now = ClientGas.land().changes(), t = System.nanoTime(); if (farAt == now && !(stale && t - farSince > 2e9)) return;
         stale = farAt != now;
-        if (t - farSince > 2e9 || !ClientGas.land().since(farAt, this::changed)) { far.clear(); farSince = t; stale = false; }
+        if (t - farSince > 2e9 || !ClientGas.land().since(farAt, this::changed)) { drop(); farSince = t; stale = false; }
         farAt = now;
     }
 
     private void changed(int x0, int z0, int x1, int z1) {
         if (x1 < x0) return;
-        if ((long) ((x1 >> 4) - (x0 >> 4) + 1) * ((z1 >> 4) - (z0 >> 4) + 1) > far.size()) { far.clear(); return; }
+        if ((long) ((x1 >> 4) - (x0 >> 4) + 1) * ((z1 >> 4) - (z0 >> 4) + 1) > far.size()) { drop(); return; }
         for (int x = x0 >> 4; x <= x1 >> 4; x++) for (int z = z0 >> 4; z <= z1 >> 4; z++) far.remove(ChunkPos.asLong(x, z));
     }
 
