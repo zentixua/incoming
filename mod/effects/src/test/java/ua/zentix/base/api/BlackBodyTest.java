@@ -1,4 +1,4 @@
-package ua.zentix.incoming.nuclear.model;
+package ua.zentix.base.api;
 
 import org.junit.jupiter.api.Test;
 

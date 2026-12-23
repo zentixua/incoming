@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.far;
 
+import ua.zentix.base.api.SiteAir;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -268,7 +269,7 @@ public final class SmokeRibbons {
         };
         Vec3 at = view.camera().add(view.forward().x() * 40, view.forward().y() * 40, view.forward().z() * 40);
         ua.zentix.incoming.client.fx.smoke.Puffs p = new ua.zentix.incoming.client.fx.smoke.Puffs(
-                ua.zentix.incoming.client.fx.smoke.CloudModel.Air.STANDARD, 0.5f, 0.5f, 0.5f, 1);
+                SiteAir.STANDARD, 0.5f, 0.5f, 0.5f, 1);
         for (int i = 0; i < puffs; i++) p.add(i % 3, at.x + i % 3 * 5, at.y + 0.3 * i, at.z + 0.7 * i, 0.05 * i, 2e5, 900, 0.2, 1e-3, 1e-3, 3000, Double.NaN);
         p.draw(1.2, (ax, ay, az, sigmaA, sootA, dustA, bx, by, bz, sigmaB, sootB, dustB, r, g, bl, alongA, alongB, ageA, ageB) ->
                 strip(into, view, none, ax, ay, az, sigmaA, sootA, dustA, bx, by, bz, sigmaB, sootB, dustB, r, g, bl, 1, alongA, alongB, ageA, ageB, 1, joint, a, b));

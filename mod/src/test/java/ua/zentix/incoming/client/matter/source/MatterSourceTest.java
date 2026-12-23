@@ -8,7 +8,7 @@ import ua.zentix.matter.source.Front;
 import ua.zentix.matter.source.MatterSource;
 import ua.zentix.matter.source.Unevenness;
 import org.junit.jupiter.api.Test;
-import ua.zentix.incoming.client.fx.smoke.Thermal;
+import ua.zentix.blast.law.Thermal;
 import ua.zentix.incoming.client.fx.plume.Motor;
 import ua.zentix.incoming.client.fx.plume.Smoke;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;

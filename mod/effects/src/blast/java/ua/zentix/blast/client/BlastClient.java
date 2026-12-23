@@ -16,11 +16,15 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.Base;
+import ua.zentix.base.api.Air;
 import ua.zentix.base.api.BlockFacts;
 import ua.zentix.base.api.Material;
 import ua.zentix.base.api.Running;
 import ua.zentix.base.api.Shock;
+import ua.zentix.base.api.SiteAir;
+import ua.zentix.blast.law.Fireball;
 import ua.zentix.blast.law.Water;
 import ua.zentix.blast.run.Shown;
 import ua.zentix.matter.Matter;
@@ -35,6 +39,25 @@ public final class BlastClient {
     private static final double NEWS = .5;
 
     private record Burning(Vec3 at, double ground, long born, Fireball ball) {}
+
+    /** A mod with a picture of fire of its own (its light on the land, its glare, its far sight) that shows every explosion's in it. */
+    public interface Fires {
+        /**
+         * @param at   middle of the charge, or the place on the water it breaks out of
+         * @param high over the ground, m
+         * @param age  of the explosion, s
+         * @return how it lights smoke; null: not shown, the library draws it
+         */
+        @Nullable
+        Matter.Glow show(ClientLevel level, Vec3 at, double kg, double high, boolean water, double age, long seed);
+    }
+
+    private static Fires fires = (level, at, kg, high, water, age, seed) -> null;
+
+    /** At the client's setup. */
+    public static void fires(Fires one) {
+        fires = one;
+    }
 
     private final List<Burning> burning = new ArrayList<>();
     private final FireDraw draw = new FireDraw();
@@ -90,9 +113,16 @@ public final class BlastClient {
         Matter.Event cloud = Scene.add(source, from, wet ? from.y : at.y - s.high(), age, seed).sudden();
         double shines = wet ? s.kg() * Water.vents(s.kg(), -s.high()) : s.kg();
         if (shines > .1) {
-            Fireball ball = new Fireball(shines, wet ? 0 : s.high());
-            cloud.glow(new Glow(ball));
-            if (age < ball.dark) burning.add(new Burning(from, wet ? from.y : at.y - s.high(), e.born(), ball));
+            ClientLevel level = Minecraft.getInstance().level;
+            double high = wet ? 0 : s.high();
+            Matter.Glow glow = fires.show(level, from, shines, high, wet || liquid, age, seed);
+            if (glow == null) {
+                Air air = Air.of(level);
+                Fireball ball = new Fireball(shines, 0, 0, high, SiteAir.of(air, air.humidity()));
+                glow = new Glow(ball);
+                if (age < ball.fireSeconds) burning.add(new Burning(from, wet ? from.y : at.y - s.high(), e.born(), ball));
+            }
+            cloud.glow(glow);
         }
         if (age >= NEWS) return;
         heard(s, at, seed);
@@ -115,17 +145,21 @@ public final class BlastClient {
     }
 
     private record Glow(Fireball ball) implements Matter.Glow {
+        private static final double[] LIGHT = new double[4];
+
         @Override
         public double end() {
-            return ball.dark;
+            return ball.fireSeconds;
         }
 
         @Override
         public void at(double age, double[] out) {
-            out[0] = out[2] = 0;
-            out[1] = ball.rise(age);
-            out[3] = ball.radius(age);
-            ball.light(age, out, 4);
+            out[0] = ball.ballX(age);
+            out[1] = ball.ballHeight(age);
+            out[2] = ball.ballZ(age);
+            out[3] = ball.ballRadius(age);
+            ball.emittedLight(age, LIGHT);
+            System.arraycopy(LIGHT, 0, out, 4, 3);
         }
     }
 
@@ -136,14 +170,14 @@ public final class BlastClient {
             return;
         }
         double now = level.getGameTime() + e.getPartialTick().getGameTimeDeltaPartialTick(false), sky = level.getSkyDarken(1);
-        burning.removeIf(b -> (now - b.born) / 20 >= b.ball.dark || now < b.born - 1);
+        burning.removeIf(b -> (now - b.born) / 20 >= b.ball.fireSeconds || now < b.born - 1);
         List<FireDraw.Ball> balls = new ArrayList<>();
-        double[] light = new double[3];
+        double[] light = new double[4];
         for (Burning b : burning) {
-            double t = Math.max(0, (now - b.born) / 20), fire = b.ball.fire(t, sky);
+            double t = Math.max(0, (now - b.born) / 20), fire = Fireball.glowShare(b.ball.ballKelvin(t), sky);
             if (fire < .01) continue;
-            b.ball.light(t, light, 0);
-            balls.add(new FireDraw.Ball(b.at.add(0, b.ball.rise(t), 0), b.ground, b.ball.radius(t), b.ball.picture(t), fire, .5 * Math.min(1, light[0] / 6)));
+            b.ball.emittedLight(t, light);
+            balls.add(new FireDraw.Ball(b.at.add(b.ball.ballX(t), b.ball.ballHeight(t), b.ball.ballZ(t)), b.ground, b.ball.ballRadius(t), b.ball.picture(t), fire, .5 * Math.min(1, light[0] / 6)));
         }
         draw.draw(e, balls);
     }

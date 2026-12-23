@@ -28,7 +28,7 @@ import ua.zentix.incoming.client.sound.StrikeClatter;
 import ua.zentix.incoming.defense.InterceptorSpec;
 import ua.zentix.incoming.net.S2C;
 import net.minecraft.world.level.block.state.BlockState;
-import ua.zentix.incoming.nuclear.model.BlackBody;
+import ua.zentix.base.api.BlackBody;
 import ua.zentix.incoming.nuclear.model.ChemicalFront;
 import ua.zentix.incoming.nuclear.model.CraterModel;
 import ua.zentix.incoming.util.Particles;

@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.matter;
 
+import ua.zentix.base.api.SiteAir;
 import ua.zentix.matter.Matter;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -8,6 +9,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.base.api.Sightline;
+import ua.zentix.blast.client.BlastClient;
 import ua.zentix.incoming.client.far.FarBlasts;
 import ua.zentix.incoming.client.far.FarTerrain;
 import ua.zentix.incoming.client.fx.BlastSource;
@@ -64,6 +66,7 @@ public final class MatterGame {
 
     /** The libraries' parts put their matter into this engine, never into a second one. */
     public static void share() {
+        BlastClient.fires(MatterGame::ordinary);
         Scene.host(new Scene.Host() {
             @Override public Matter matter() { return MATTER; }
             @Override public double now() { return OURS.now(0); }
@@ -97,6 +100,11 @@ public final class MatterGame {
 
     /** A charge that goes off at once, lit by its fireball. */
     private static void burst(Matter.Event e, CloudModel model) { e.sudden().glow(new Fireball(model)); }
+
+    /** Explosions that are no strikes burn in the same picture as strikes ({@link FarBlasts#ordinary}). */
+    public static Matter.Glow ordinary(ClientLevel level, Vec3 at, double kg, double high, boolean water, double age, long seed) {
+        return new Fireball(FarBlasts.ordinary(level, at, kg, high, water, age, seed));
+    }
 
     private record Fireball(CloudModel model) implements Matter.Glow {
         private static final double[] LIGHT = new double[4];
@@ -147,7 +155,7 @@ public final class MatterGame {
         for (int i = 60; i >= 0; i = i > 0 && System.nanoTime() > until ? 0 : i - 1) for (WeaponType w : WeaponType.values()) {
             BlastSource s = BlastSource.of(w, false); if (i > 0) s = new BlastSource(w, s.chargeKg() * (1 + .003 * i), s.fuelKg(), true, false);
             if (!(s.chargeKg() > 0) || s.chargeKg() > 2000) continue;
-            CloudModel m = new CloudModel(s, CloudModel.Air.STANDARD);
+            CloudModel m = new CloudModel(s, SiteAir.STANDARD);
             Burst.of(new Charge(s.chargeKg(), s.explosive().freeCarbon(), s.fuel(), s.fuelKg()), Ground.TURF, 0, 0, -100, 0, i);
             sum += m.fireSeconds;
         }

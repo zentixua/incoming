@@ -1,4 +1,4 @@
-package ua.zentix.incoming.nuclear.model;
+package ua.zentix.base.api;
 
 /**
  * Black-body light in frame units: linear sRGB, a white wall under noon sun is 1. Planck's law over the visible
@@ -55,7 +55,7 @@ public final class BlackBody {
 
     /**
      * The wavelength grid and the CIE lobes on it, computed once: they do not depend on temperature, and evaluating them per
-     * call was most of a call's cost (ICBM plume light, {@code FlameModel}, hundreds of calls per altitude step). The sums
+     * call was most of a call's cost (a flame asks hundreds of times). The sums
      * are term for term those of the per-call evaluation.
      */
     private static final class Cie {

@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.far;
 
+import ua.zentix.base.api.SiteAir;
 import ua.zentix.base.api.Sightline;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
@@ -71,7 +72,7 @@ class FarBlastsTest {
             model(WeaponType.MISSILE));
 
     private static CloudModel model(WeaponType w) {
-        return new CloudModel(BlastSource.of(w, false), CloudModel.Air.STANDARD);
+        return new CloudModel(BlastSource.of(w, false), SiteAir.STANDARD);
     }
 
     /** Stabilized cloud top from Church (1969): 92.6·W^¼ m, W in kg TNT. */
@@ -92,11 +93,11 @@ class FarBlastsTest {
     void bunkerCloudsComeFromTheModel() {
         ua.zentix.incoming.warhead.BuriedBlast shallow = new ua.zentix.incoming.warhead.BuriedBlast(2423, 3);
         BlastSource breach = new BlastSource(WeaponType.BUNKER, shallow.airCharge(BlastSource.hole()), 0, true, false);
-        CloudModel m = CloudModel.buried(breach, CloudModel.Air.STANDARD, false);
-        CloudModel whole = new CloudModel(new BlastSource(WeaponType.BUNKER, 2423, 0, true, false), CloudModel.Air.STANDARD);
+        CloudModel m = CloudModel.buried(breach, SiteAir.STANDARD, false);
+        CloudModel whole = new CloudModel(new BlastSource(WeaponType.BUNKER, 2423, 0, true, false), SiteAir.STANDARD);
         assertTrue(m.topZ < whole.topZ && m.topZ > model(WeaponType.ROCKET).topZ, "venting: top " + m.topZ + ", full charge " + whole.topZ);
         ua.zentix.incoming.warhead.BuriedBlast deep = new ua.zentix.incoming.warhead.BuriedBlast(2423, 20);
-        CloudModel vent = new CloudModel(new BlastSource(WeaponType.BUNKER, deep.airCharge(BlastSource.hole()), 0, true, true), CloudModel.Air.STANDARD);
+        CloudModel vent = new CloudModel(new BlastSource(WeaponType.BUNKER, deep.airCharge(BlastSource.hole()), 0, true, true), SiteAir.STANDARD);
         assertTrue(vent.topZ < m.topZ, "bore gases rise less than venting");
     }
 

@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.far;
 
+import ua.zentix.base.api.SiteAir;
 import ua.zentix.base.api.sound.Outdoor;
 import ua.zentix.base.api.Sightline;
 import net.minecraft.client.Minecraft;
@@ -22,7 +23,7 @@ import ua.zentix.incoming.client.fx.smoke.WaterBlast;
 import ua.zentix.incoming.client.sound.Acoustics;
 import ua.zentix.incoming.client.sound.BlastSounds;
 import ua.zentix.incoming.net.S2C;
-import ua.zentix.incoming.nuclear.model.BlackBody;
+import ua.zentix.base.api.BlackBody;
 import ua.zentix.incoming.nuclear.model.ChemicalFront;
 import ua.zentix.incoming.nuclear.model.ShockOptics;
 import ua.zentix.incoming.warhead.GroundMaterial;
@@ -364,13 +365,32 @@ public final class FarBlasts {
         // a resent strike's rumble plays only if its front is still on the way to the ear (a player out of a portal 2 s
         // after a hit 3 km away hears it at 8.7 s), never one that has passed
         if (resent != null && e.soundPending) e.soundPending = stillHeard(e.soundFront(), e.blastDistanceTo(camera()), resent.ticks());
-        trace(e, FarTerrain.of(level), camera());
-        clear(e, camera(), resent == null ? 0 : (int) resent.ticks());
+        enter(e, resent == null ? 0 : (int) resent.ticks());
+        return model;
+    }
+
+    private static void enter(Event e, int age) {
+        trace(e, FarTerrain.of(e.level), camera());
+        clear(e, camera(), age);
         admit(EVENTS, e, CAP, old -> {
             old.alive = false;
             if (old.soundPending) SOUNDS.addLast(old);
         });
-        if (model.condensationSeconds() > 0) ThinSmoke.add(new Fog(e));
+        if (e.model.condensationSeconds() > 0) ThinSmoke.add(new Fog(e));
+    }
+
+    /**
+     * The fire of an explosion that is no strike, {@code kg} of TNT {@code high} m over the ground, in the same picture as a strike's: ball, glare, light on the land,
+     * front, fog, rings on water. Its matter and its sound are the library's.
+     */
+    public static CloudModel ordinary(ClientLevel level, Vec3 at, double kg, double high, boolean water, double age, long seed) {
+        BlastSource source = new BlastSource(null, kg, 0, true, false);
+        GroundMaterial ground = water ? GroundMaterial.WATER : GroundMaterial.STONE;
+        CloudModel model = new CloudModel(source, air(level, at), BlastTarget.of(ground, kg, high), high);
+        int ticks = (int) Math.round(20 * age);
+        Event e = new Event(level, source, model, at.x, at.y, at.z, ground, seed, near(at), source, new Resent(ticks, ClientAir.now(), Float.NaN));
+        e.soundPending = false;
+        enter(e, ticks);
         return model;
     }
 
@@ -477,7 +497,7 @@ public final class FarBlasts {
         ClientLevel level = Minecraft.getInstance().level;
         BlastSource source = BlastSource.of(p);
         GroundMaterial mat = GroundMaterial.byId(p.material());
-        if (level == null) return new CloudModel(source, CloudModel.Air.STANDARD, BlastTarget.of(mat, source.chargeKg(), 0), 0);
+        if (level == null) return new CloudModel(source, SiteAir.STANDARD, BlastTarget.of(mat, source.chargeKg(), 0), 0);
         double hob = overSurface(level, p.pos());
         return new CloudModel(source, air(level, p.pos()), target(p, mat, source.chargeKg(), hob), hob);
     }
@@ -486,17 +506,17 @@ public final class FarBlasts {
      * Air at the explosion place: the world's air ({@link ClientAir}) with the wind at the place's ground ({@link ClientAir#site}: a street, crowns,
      * a hill); humidity — the air's own, at the water too ({@link #humidity}); over the water — the field.
      */
-    public static CloudModel.Air air(ClientLevel level, Vec3 pos) {
+    public static SiteAir air(ClientLevel level, Vec3 pos) {
         return air(level, pos, null);
     }
 
     /** Same for a resent strike: the world air of its moment, over the ground before its crater ({@link Resent}). */
-    public static CloudModel.Air air(ClientLevel level, Vec3 pos, @Nullable Resent resent) {
+    public static SiteAir air(ClientLevel level, Vec3 pos, @Nullable Resent resent) {
         net.minecraft.core.BlockPos at = net.minecraft.core.BlockPos.containing(pos);
         boolean water = !level.getFluidState(at).isEmpty() || !level.getFluidState(at.below()).isEmpty();
         ua.zentix.base.api.Air air = resent == null ? ClientAir.now() : resent.air();
         // the place's correction is measured from the surface under the explosion (under a crown — from the ground beneath it): the cloud's heights are measured from the same surface too
-        return CloudModel.Air.of(air, humidity(air),
+        return SiteAir.of(air, humidity(air),
                 water ? ua.zentix.base.api.LocalWind.OPEN : ClientAir.site(pos.x, pos.y - overSurface(level, pos, resent), pos.z, air));
     }
 

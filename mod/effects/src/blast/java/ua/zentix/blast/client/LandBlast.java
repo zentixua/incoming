@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import ua.zentix.blast.law.Fireball;
 import ua.zentix.blast.law.FuelBall;
 import ua.zentix.blast.run.Shown;
 import ua.zentix.matter.source.Amounts;
@@ -100,7 +101,7 @@ public final class LandBlast {
         double kg = c.kg();
         if (!(kg > 0)) return;
         double w = Math.cbrt(kg), volume = kg * GAS * 1500 / 1212, free = Math.cbrt(volume * 3 / (4 * Math.PI)), r = Math.min(Shown.BALL * w, free * Math.cbrt(1 + Math.clamp(1 - high / free, 0, 1)));
-        Amounts a = Amounts.heat(kg * Fireball.HEAT).plus(Amounts.gas(kg * GAS)).plus(Amounts.matter(kg * c.carbon() * LEFT * SOOT, 0, 0, 0)).plus(taken).plus(Amounts.outward(kg * STIR / Amounts.RHO));
+        Amounts a = Amounts.heat(kg * Fireball.HE_HEAT).plus(Amounts.gas(kg * GAS)).plus(Amounts.matter(kg * c.carbon() * LEFT * SOOT, 0, 0, 0)).plus(taken).plus(Amounts.outward(kg * STIR / Amounts.RHO));
         out.add(Emitter.of(a, 0, .02 * w, 6, course(f -> Math.pow(f, 1.5), f -> {
             double now = r * Math.sqrt(Math.max(f, .02));
             return Shape.ball(0, FuelBall.onGround(now, high), 0, now);

@@ -1,13 +1,15 @@
-package ua.zentix.incoming.client.fx.smoke;
+package ua.zentix.blast.law;
+
+import ua.zentix.base.api.SiteAir;
 
 /**
  * Warm cloud as one Morton–Taylor–Turner thermal (Proc. R. Soc. A 234, 1956; equations in Bhamidipati &amp; Woods,
  * JFM 2023 form, eq. 2.1–2.3), without Minecraft: sphere radius R rises at speed W, entraining air through
- * surface at αW (α = {@value CloudModel#ALPHA}), accelerates by buoyancy g', and loses buoyancy in stable air
+ * surface at αW (α = {@value Fireball#ALPHA}), accelerates by buoyancy g', and loses buoyancy in stable air
  * (Brunt–Väisälä frequency N): d(R³)/dt = 3α·R²W, d(R³W)/dt = R³g', d(R³g')/dt = −N²·R³W. After apex, cloud stays
  * there, drifting with wind at its altitude; air turbulence (Pasquill–Gifford, Briggs open-country formulas,
- * wind path x = u·t) spreads it from first second ({@link #sigmaH}). One law for blast cloud ({@link CloudModel})
- * and smoke puffs ({@link Puffs}). Metres, seconds; heights from starting point (centre starts at half
+ * wind path x = u·t) spreads it from first second ({@link #sigmaH}). One law for blast cloud ({@link Fireball})
+ * and smoke puffs. Metres, seconds; heights from starting point (centre starts at half
  * initial radius: ground cloud is a hemisphere).
  */
 public final class Thermal {
@@ -23,7 +25,7 @@ public final class Thermal {
     /** Rise integration step, s. */
     static final double DT = 0.05;
 
-    public final CloudModel.Air air;
+    public final SiteAir air;
     /** Buoyancy of total heat B = g·Q/(ρ·c_p·T), m⁴/s². */
     public final double buoyancy;
     /** Initial radius, m. */
@@ -41,14 +43,14 @@ public final class Thermal {
 
     /** Buoyancy of heat heat, J: B = g·Q/(ρ·c_p·T), m⁴/s². */
     public static double buoyancy(double heat) {
-        return CloudModel.G * heat / (CloudModel.RHO * CloudModel.CP * CloudModel.T_AIR);
+        return Fireball.G * heat / (Fireball.RHO * Fireball.CP * Fireball.T_AIR);
     }
 
     /**
      * Thermal with buoyancy buoyancy (m⁴/s²), starting at g' = g0 (volume B/g0), with radius at least rMin, m:
      * sub-block sphere unresolved, and R = 0 would divide by zero.
      */
-    public Thermal(double buoyancy, double g0, double rMin, CloudModel.Air air) {
+    public Thermal(double buoyancy, double g0, double rMin, SiteAir air) {
         this.air = air;
         this.wind = Math.hypot(air.windX(), air.windZ());
         this.buoyancy = buoyancy;
@@ -135,7 +137,7 @@ public final class Thermal {
     private static void rate(double u, double m, double f, double frequency, double[] out) {
         double rr = Math.cbrt(u);
         double wv = m / u;
-        out[0] = 3 * CloudModel.ALPHA * rr * rr * wv;
+        out[0] = 3 * Fireball.ALPHA * rr * rr * wv;
         out[1] = f;
         out[2] = -frequency * frequency * m;
         out[3] = wv;
@@ -186,24 +188,24 @@ public final class Thermal {
 
     /** Thermal gas temperature at age t, K: T = T_a / (1 − g'/g). */
     public double kelvin(double t) {
-        return CloudModel.T_AIR / (1 - Math.min(0.9, Math.max(0, at(gp, step(t))) / CloudModel.G));
+        return Fireball.T_AIR / (1 - Math.min(0.9, Math.max(0, at(gp, step(t))) / Fireball.G));
     }
 
     /**
      * Horizontal cloud σ at age t, m: thermal (sphere R — σ = R/√5) and air turbulence from first second, in
      * quadrature (air vortices and thermal entrainment mix independently). Previously air acted only after
-     * apex (missile: 2–5 min), keeping cloud a smooth growing sphere throughout (complaint 23.10: “holds its shape”).
+     * apex (minutes), keeping the cloud a smooth growing sphere throughout.
      * ⚠ Briggs is for a plume (with meanders; a single-puff cloud grows slower initially) — approximation.
      */
     public double sigmaH(double t) {
         double s0 = radius(t) / Math.sqrt(5);
-        double s = CloudModel.spreadH(air.spread(), after(t));
+        double s = Fireball.spreadH(air.spread(), after(t));
         return Math.sqrt(s0 * s0 + s * s);
     }
 
     public double sigmaV(double t) {
         double s0 = radius(t) / Math.sqrt(5);
-        double s = CloudModel.spreadV(air.spread(), after(t));
+        double s = Fireball.spreadV(air.spread(), after(t));
         return Math.sqrt(s0 * s0 + s * s);
     }
 

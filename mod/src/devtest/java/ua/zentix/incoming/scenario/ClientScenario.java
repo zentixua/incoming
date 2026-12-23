@@ -1,5 +1,6 @@
 package ua.zentix.incoming.scenario;
 
+import ua.zentix.base.api.SiteAir;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.Screen;
@@ -2221,7 +2222,7 @@ public final class ClientScenario {
             // the viewer stands across the cloud's drift (the footage's view: the column leans across the frame); toward −Z the
             // drift came at the 150 m eye and the cap passed it by 40 s (shape-report G9)
             var drift = new ua.zentix.incoming.client.fx.smoke.CloudModel(ua.zentix.incoming.client.fx.BlastSource.of(matterWeapon, false),
-                    ua.zentix.incoming.client.fx.smoke.CloudModel.Air.of(ua.zentix.incoming.client.fx.ClientAir.now(), 0.5));
+                    SiteAir.of(ua.zentix.incoming.client.fx.ClientAir.now(), 0.5));
             double ux = drift.driftX(60), uz = drift.driftZ(60), un = Math.hypot(ux, uz);
             if (un > 1) {
                 double vx = -uz / un, vz = ux / un;
@@ -2345,7 +2346,7 @@ public final class ClientScenario {
     /** Viewer {@code distance} m from the target toward −Z, 40 m up, looking at the cloud of age {@code age} (whole height). */
     private void matterLook(double distance, double age) {
         var model = new ua.zentix.incoming.client.fx.smoke.CloudModel(ua.zentix.incoming.client.fx.BlastSource.of(matterWeapon, false),
-                ua.zentix.incoming.client.fx.smoke.CloudModel.Air.of(ua.zentix.incoming.client.fx.ClientAir.now(), 0.5));
+                SiteAir.of(ua.zentix.incoming.client.fx.ClientAir.now(), 0.5));
         double t = Math.max(age, 0.5);
         double top = age > 0 ? model.height(t) + 1.2 * model.radius(t) : 30;
         // near: above the crowns beside the cleared corridor (side trees within 20 m of the eye fill the frame lower); far: above the trees between
@@ -2533,7 +2534,7 @@ public final class ClientScenario {
         int at = b + 600;
         double t = 30;
         var model = new ua.zentix.incoming.client.fx.smoke.CloudModel(ua.zentix.incoming.client.fx.BlastSource.of(ua.zentix.incoming.strike.WeaponType.DRONE, false),
-                ua.zentix.incoming.client.fx.smoke.CloudModel.Air.of(ua.zentix.incoming.client.fx.ClientAir.now(), 0.5));
+                SiteAir.of(ua.zentix.incoming.client.fx.ClientAir.now(), 0.5));
         Vec3 c = target.add(model.driftX(t), model.height(t), model.driftZ(t));
         double r = model.radius(t);
         Incoming.LOG.info("SCENARIO smoke column at 30 s: centre {} radius {}", xyz(c), Math.round(r));
