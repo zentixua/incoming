@@ -1,0 +1,130 @@
+package ua.zentix.matter;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.function.IntToDoubleFunction;
+import org.junit.jupiter.api.Test;
+
+/** The clock of the two solutions the picture lies between ({@link Pairs}): frames as {@code Matter.advance} and {@code MatterDraw.draw} make them. */
+class PairsTest {
+    /** Most of the picture's share a frame's solution change may move by itself; how late a solution was at worst, s; what one frame took of a step's works at most; when the first was shown, s; longest time without another solution, s, and from the first of them; what the first frame took. All but the first shown and the gap after half a second: a cloud's first solutions are late. */
+    private record Seen(double leap, double late, double most, double first, double gap, double burst) {}
+
+    /** Shares of the passes of a step, as {@code MatterEngine.begin} gives them. */
+    private static double[] WORKS = {.14, .11, .11, .1, .16, .15, .17, .06};
+    /** The light of a solution, in the frame it is first shown. */
+    private static double LIGHT = 0;
+
+    private static Seen run(double seconds, IntToDoubleFunction frame, IntToDoubleFunction step) { return run(seconds, frame, step, 0); }
+
+    /** {@code prepares}: frames that prepare a step before its first pass, the one it begins in among them; none: that takes no time. */
+    private static Seen run(double seconds, IntToDoubleFunction frame, IntToDoubleFunction step, int prepares) {
+        double before = 0, end = 0, time = 0, from = Double.NaN, to = 0, begun = 0, length = 0, leap = 0, late = 0, most = 0, first = -1, last = 0, gap = 0, burst = 0, pace = frame.applyAsDouble(0);
+        int steps = 0, frames = 0, prepare = 0, work = WORKS.length; MatterEngine.Pace spread = new MatterEngine.Pace();
+        for (double t = 0; t < seconds; ) {
+            double f = frame.applyAsDouble(frames++), took = 0; pace += (f - pace) * .1; boolean single = pace < .05; double behind = Math.max(t + .05 + Pairs.lead(single) - end, 0);
+            if (Pairs.free(single, prepare > 0 || work < WORKS.length, time != to)) while (Pairs.begins(t, end, single)) {
+                length = single && behind - .05 > .2 ? .1 : step.applyAsDouble(steps); steps++; begun = t; end += length;
+                if (single) { prepare = prepares; work = 0; before = 0; if (prepares == 0) spread.ready(0); break; }
+                time = end;
+            }
+            if (single && (prepare > 0 || work < WORKS.length)) {
+                double share = Pairs.worked(t, f, begun, end - length); boolean all = first >= 0 && Pairs.hurries(behind, .05);
+                if (prepare > 0 && --prepare == 0) spread.ready(before); before = share;
+                if (prepare == 0) {
+                    double at = all ? 1 : spread.at(share), done = 0, all_ = LIGHT + java.util.Arrays.stream(WORKS).sum(); for (int i = 0; i < work; i++) done += WORKS[i];
+                    while (work < WORKS.length && MatterEngine.Pace.takes(at, done, WORKS[work], all_, work == 0)) { took += WORKS[work]; done += WORKS[work++]; }
+                    if (work == WORKS.length) time = end;
+                }
+            }
+            if (prepare == 0 && work == WORKS.length && Pairs.due(t, to, time)) {
+                // the pair before had come to its later solution, which is the earlier one now
+                if (!Double.isNaN(from)) { if (t > .5) late = Math.max(late, t - to); if (t <= to + f) leap = Math.max(leap, 1 - Pairs.share(from, to, t)); }
+                if (first < 0) first = t;
+                gap = Math.max(gap, t - last); last = t; from = to; to = time; took += LIGHT;
+            }
+            if (t > .5) most = Math.max(most, took);
+            if (t == 0) burst = took;
+            t += f;
+        }
+        return new Seen(leap, late, most, first, Math.max(gap, seconds - last), burst);
+    }
+
+    @Test
+    void aSolutionIsThereBeforeItsTime() {
+        for (double fps : new double[]{30, 60, 75, 144}) for (double step : new double[]{.05, .1}) {
+            Seen s = run(5, i -> 1 / fps, i -> step);
+            // the frame that crosses the time takes the next one over: late by less than a frame, and by that only
+            assertTrue(s.late < 1 / fps + 1e-6, fps + " fps, step " + step + ": " + s); assertEquals(0, s.leap, 1e-9);
+        }
+    }
+
+    @Test
+    void theFramesShareTheWorks() {
+        assertTrue(run(5, i -> 1 / 60., i -> .05).most < .6); assertTrue(run(5, i -> 1 / 144., i -> .05).most < .25);
+    }
+
+    /** Where every frame began a step over the last one's works, a raid's smoke stood still, or was never seen. */
+    @Test
+    void aSolutionIsShownHoweverLongAStepIsPrepared() {
+        for (double fps : new double[]{25, 30, 40, 60, 90}) for (int prepares = 1; prepares <= 5; prepares++) {
+            Seen s = run(8, i -> 1 / fps, i -> .05, prepares); double least = Math.max(.1, (prepares + 1) / fps);
+            assertTrue(s.first >= 0 && s.gap <= least + 1.01 / fps, fps + " fps, " + prepares + " frames: " + s);
+        }
+    }
+
+    /** No frame takes much more of a step than one of three. */
+    @Test
+    void aPreparedStepIsSharedToo() {
+        for (double fps : new double[]{60, 75, 90, 144}) { Seen s = run(5, i -> 1 / fps, i -> .05, 1); assertTrue(s.most < .56, fps + " fps: " + s); assertTrue(s.late < 1 / fps + 1e-6, fps + " fps: " + s); }
+    }
+
+    /** Whatever the works cost on a card, and with the light in the last frame, no frame of three has more than its third and half a work. */
+    @Test
+    void theFramesOfAStepAreAlike() {
+        double[] was = WORKS;
+        try {
+            for (double[] w : new double[][]{{.10, .08, .08, .06, .12, .11, .16, .05}, {.05, .05, .05, .1, .1, .1, .25, .02}, {.2, .15, .15, .05, .03, .1, .1, .02}}) for (int prepares : new int[]{0, 1}) {
+                WORKS = w; LIGHT = 1 - java.util.Arrays.stream(w).sum(); double widest = java.util.Arrays.stream(w).max().orElseThrow();
+                Seen s = run(5, i -> 1 / 60., i -> .05, prepares); assertTrue(s.most <= 1 / 3. + widest / 2 + 1e-6, prepares + ": " + s);
+            }
+        } finally { WORKS = was; LIGHT = 0; }
+    }
+
+    /** The plan follows the card: each work's middle time, found from any beginning, whatever single samples say. */
+    @Test
+    void theCostOfAWorkIsItsUsualTime() {
+        Costs c = new Costs(); double guess = c.of(Costs.LIGHT); c.sample(Costs.LIGHT, 80); assertEquals(guess, c.of(Costs.LIGHT), "guesses and times do not mix");
+        for (int k = 0; k < Costs.KINDS; k++) if (k != Costs.LIGHT) c.sample(k, 1);
+        for (int i = 0; i < 60; i++) c.sample(Costs.LIGHT, i % 9 == 5 ? 60 : 2);
+        assertEquals(2, c.of(Costs.LIGHT), .4); assertEquals(1, c.of(Costs.MATTER), 1e-9);
+    }
+
+    /** Sooner than when a solution was shown half a step after its own time. */
+    @Test
+    void aCloudIsSeenAtOnce() { assertTrue(run(1, i -> 1 / 60., i -> .05).first < .05); double half = run(1, i -> 1 / 60., i -> .05, 1).burst; assertTrue(half > .4 && half < .64, "two frames share the first step: " + half); }
+
+    @Test
+    void stepsOfEveryLengthFollowEachOther() {
+        double[] steps = {.05, .025, .025, .1, .05, .1, .025};
+        Seen s = run(5, i -> 1 / 60., i -> steps[i % steps.length]); assertEquals(0, s.leap, 1e-9); assertTrue(s.late < .05, s.toString());
+    }
+
+    @Test
+    void longFramesTakeWholeSteps() {
+        for (double fps : new double[]{8, 12, 19}) { Seen s = run(5, i -> 1 / fps, i -> .05); assertEquals(0, s.leap, 1e-9); assertTrue(s.late <= 1 / fps, fps + " fps: " + s); }
+    }
+
+    @Test
+    void oneLongFrameIsMadeUpFor() {
+        Seen s = run(5, i -> i == 100 ? .3 : 1 / 60., i -> .05); assertEquals(0, s.leap, 1e-9);
+    }
+
+    @Test
+    void theShareGoesFromTheOneToTheOther() {
+        assertEquals(1, Pairs.share(Double.NaN, 3, 2)); assertEquals(0, Pairs.share(1, 2, 1)); assertEquals(.5, Pairs.share(1, 2, 1.5), 1e-9); assertEquals(1, Pairs.share(1, 2, 2.3)); assertEquals(1, Pairs.share(2, 2, 2));
+        assertTrue(Pairs.due(0, Double.NaN, 0)); assertFalse(Pairs.due(3, 2, 2)); assertFalse(Pairs.due(1.9, 2, 2.05)); assertTrue(Pairs.due(2, 2, 2.05));
+    }
+}
