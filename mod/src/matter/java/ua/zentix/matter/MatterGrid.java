@@ -93,14 +93,50 @@ final class MatterGrid {
         b.full = true;
     }
 
+    /** One slot of so many is for the coarse levels alone. */
+    private static final int KEPT = 16;
+
+    /** Bricks that would go soon by themselves, those missed least first; they go at once where new matter finds no slot. */
+    private final java.util.ArrayDeque<Brick> spare = new java.util.ArrayDeque<>();
+
+    /** Bricks of the last reading that may give way: empty, finer than is asked for now, or no different from their parent. */
+    void spare(List<Brick> bricks) { spare.clear(); spare.addAll(bricks); }
+
+    /** How many could give way now. */
+    int ready() { int n = 0; for (Brick b : spare) if (at[b.slot] == b && loose(b)) n++; return n; }
+
     /** The brick at the place, made with all its parents if missing; null where blocks fill it or no slot is left. */
     Brick make(int level, int x, int y, int z) {
         Brick b = get(level, x, y, z);
         if (b != null) return b;
         if (solid(level, x, y, z)) return null;
+        // room for the brick, its parent and three beside that, before any is made: what is being made hangs on nothing yet. A place far from all
+        // others needs such four on every level, each try leaves the coarser ones standing
+        int least = (level < 4 ? slots / KEPT : 0) + 4, before = refused;
+        for (int tries = 0; ; tries++) {
+            boolean gave = false;
+            for (int n = spare.size(); n > 0 && freeCount <= least; n--) {
+                Brick s = spare.poll(); if (at[s.slot] != s || s.idle <= 0 && s.smooth <= 0) continue;       // gone, or matter came since
+                if (loose(s) && !over(s, level, x, y, z)) { drop(s); gave = true; } else spare.add(s);
+            }
+            b = make_(level, x, y, z);
+            if (b != null || refused == before || !gave || tries == LEVELS) return b;
+            refused = before;
+        }
+    }
+
+    /** Whether {@code s} is the parent of the place or beside it. */
+    private static boolean over(Brick s, int level, int x, int y, int z) {
+        return s.level == level + 1 && Math.abs(s.x - (x >> 1)) <= 1 && Math.abs(s.y - (ratioUp(level) == 2 ? y >> 1 : y)) <= 1 && Math.abs(s.z - (z >> 1)) <= 1;
+    }
+
+    private Brick make_(int level, int x, int y, int z) {
+        Brick b = get(level, x, y, z);
+        if (b != null) return b;
+        if (solid(level, x, y, z)) return null;
         Brick parent = null;
         if (level + 1 < LEVELS) {
-            parent = make(level + 1, x >> 1, ratioUp(level) == 2 ? y >> 1 : y, z >> 1);
+            parent = make_(level + 1, x >> 1, ratioUp(level) == 2 ? y >> 1 : y, z >> 1);
             if (parent == null) return null;
         }
         // levels differ by at most one across a face: the parent's neighbours on this brick's outer sides exist too.
@@ -108,10 +144,10 @@ final class MatterGrid {
         if (parent != null && level < 4) for (int a = 0; a < 3; a++) for (int e = -1; e <= 1; e += 2) {
             if (!(a == 1 && ratioUp(level) == 1) && ((a == 0 ? x : a == 1 ? y : z) & 1) != (e < 0 ? 0 : 1)) continue;
             int nx = parent.x + (a == 0 ? e : 0), ny = parent.y + (a == 1 ? e : 0), nz = parent.z + (a == 2 ? e : 0);
-            if (make(level + 1, nx, ny, nz) == null && !solid(level + 1, nx, ny, nz)) return null;
+            if (make_(level + 1, nx, ny, nz) == null && !solid(level + 1, nx, ny, nz)) return null;
         }
         // the last slots are the coarse levels': matter that finds no brick at all would be lost
-        if (freeCount <= (level < 4 ? slots / 8 : 0)) { refused++; return null; }
+        if (freeCount <= (level < 4 ? slots / KEPT : 0)) { refused++; return null; }
         b = new Brick(free[--freeCount], level, x, y, z, ++births);
         at[b.slot] = b; b.parent = parent;
         if (parent != null) {

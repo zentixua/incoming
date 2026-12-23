@@ -14,6 +14,8 @@ final class Brick {
     int idle;
     /** Steps in a row in which its matter had no detail over the parent. */
     int smooth;
+    /** Sides its matter comes near, as the last reading said: neighbours are wanted there. A bit each. */
+    int sides;
     /** A shut face has air on both sides, or some cell's air is apart: the picture has walls to ask about. */
     boolean walls;
     /** Height, engine metres, over which every cell and face of it and its apron is wholly open air. */
