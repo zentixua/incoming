@@ -23,3 +23,14 @@ as a charred frame, leaves, wool and thin boards are gone. The tests in `FireTes
 - A hall over 6000 places of air counts as open: no smoke layer anywhere in it.
 - `glow` carries fire over a gap; blocks lose warmth all the time, which is what makes a distance safe. Raise `GLOW` and whole villages burn.
 - A trunk is told from a post by leaves over it (`grows`): only what grows burns by the dampness of the place.
+
+## The world's half (`Fires`, `inside/`) and the client's (`client/`)
+- `Fires` is all others may call. One `Field` a level, in a non-persistent attachment, steps every 10 ticks on the lane `fire` of `WorkBudget`; a place whose chunk is not ready
+  waits. The save is `Burnt`, an attachment of the chunk: three ints a cell and the causes once.
+- Burnt blocks stay the blocks they are: no blocks of ours, so any mod's wood burns and removing the mod leaves whole blocks. `Seen` is what a client knows, one number a place
+  (`Looks`), sent when it changes and with the chunk; it drops a mark when another block stands there.
+- Smoke uses up air like water does (`Harm`), so the bubbles warn before it hurts; only then the damage type `zentix_effects:smoke`.
+- `Charred` wraps every block model and draws char and embers as a second skin at the same depth. It reads `Seen` on the threads that build sections: that map is replaced, never changed.
+- `Flames` keeps burning blocks in boxes of flowing gas (`Flow`): a block stays in its box while it burns, or its flame would start anew. Cells are 1/6 m near, coarser far, 5 million in all.
+  It draws before glass, water and smoke and writes depth, so the smoke behind stays behind.
+- `Hearths` joins burning blocks into sources of smoke, light, sparks and sound; in a town they grow until 48 are enough.

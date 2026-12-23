@@ -26,8 +26,8 @@ public final class Shown {
      * @param ground the block under it
      */
     public record Seen(float kg, float high, float water, boolean digs, BlockState ground) {
-        Seen digs(boolean now) {
-            return new Seen(kg, high, water, now, ground);
+        Seen of(double out, boolean now) {
+            return new Seen((float) out, high, water, now, ground);
         }
     }
 

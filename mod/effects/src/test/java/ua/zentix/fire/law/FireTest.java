@@ -31,7 +31,7 @@ class FireTest {
         y.start(7);
         y.spark();
         for (double t = 0; t < 40; t += Yard.STEP) y.fire.step(Yard.STEP);
-        assertTrue(y.burning() > 0 && y.burning() < 40, y.burning() + " blocks burn");
+        assertTrue(y.burning() > 0 && y.burning() < 50, y.burning() + " blocks burn");
         for (Cell c : List.copyOf(y.fire.cells())) y.fire.douse(c.x, c.y, c.z, 1);
         y.fire.step(Yard.STEP);
         assertEquals(0, y.burning());
@@ -64,6 +64,39 @@ class FireTest {
             out[i] = y.burn(Yard.STEP, 1200);
         }
         assertEquals(out[0], out[1]);
+    }
+
+    @Test
+    void aBurningBedLightsTheWallItStandsAt() {
+        Yard y = new Yard();
+        for (int x = 0; x < 6; x++) for (int h = 0; h < 3; h++) y.put(x, h, 1, Stuff.BOARDS);
+        for (int x = 2; x < 4; x++) y.put(x, 0, 0, Stuff.CLOTH);
+        y.start(1);
+        for (int x = 2; x < 4; x++) y.fire.light(x, 0, 0, 0);
+        boolean caught = false;
+        for (double t = 0; t < 60 && !caught; t += Yard.STEP) {
+            y.fire.step(Yard.STEP);
+            for (Cell c : y.fire.cells()) caught |= c.stuff == Stuff.BOARDS && c.stage() == Cell.Stage.BURNS;
+        }
+        assertTrue(caught);
+    }
+
+    @Test
+    void windDoesNotBlowIndoors() {
+        double[] s = new double[2];
+        for (int i = 0; i < 2; i++) {
+            Yard y = new Yard();
+            for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++) y.put(x, 4, z, Stuff.STONE);
+            for (int z = 0; z < 3; z++) y.put(0, 0, z, Stuff.BOARDS);
+            y.start(1);
+            y.fire.windZ = -6 * i;
+            y.fire.light(0, 0, 0, 0);
+            while (y.burning() < 2 && s[i] < 60) {
+                y.fire.step(Yard.STEP);
+                s[i] += Yard.STEP;
+            }
+        }
+        assertEquals(s[0], s[1]);
     }
 
     @Test

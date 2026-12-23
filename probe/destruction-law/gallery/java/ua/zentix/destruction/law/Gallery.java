@@ -22,6 +22,13 @@ final class Gallery {
             int low = Integer.MAX_VALUE;
             List<String> lines = Files.readAllLines(Path.of(a[i]));
             for (String l : lines) low = Math.min(low, Integer.parseInt(l.split(" ")[1]));
+            // a file holds the building without the land it stands in: a few blocks under its floor (a path, a well) are in the ground
+            int[] wide = new int[4];
+            for (String l : lines) {
+                int y = Integer.parseInt(l.split(" ")[1]) - low;
+                if (y < 4) wide[y]++;
+            }
+            for (int y = 0; y < 3 && wide[y] * 3 < wide[y + 1]; y++) low++;
             for (String l : lines) {
                 String[] p = l.split(" ");
                 Stuff s = Names.of(p[3]);
@@ -60,8 +67,28 @@ final class Gallery {
                     for (int[] b : f.lies) w.printf("%d %d %d %s 2%n", b[0], b[1], b[2], o.town.at(b[3], b[4], b[5]).name());
                 }
             }
+            row.append(mined(o));
             System.out.println(row);
         }
+    }
+
+    /** One block taken out, twenty times over, low in the building: the most that falls of it, and what stood round that block. A player who mines must not lose a house. */
+    private static String mined(One o) {
+        List<int[]> low = new ArrayList<>();
+        for (int[] b : o.blocks) if (b[1] < 5 && o.town.at(b[0], b[1], b[2]).solid()) low.add(b);
+        int most = 0;
+        String at = "";
+        for (int k = 0; k < 20 && !low.isEmpty(); k++) {
+            int[] b = low.get((int) (Break.hash(k, 7, 3) * low.size()));
+            Removals r = new Removals();
+            r.add(b[0], b[1], b[2], 0, 0, 0, false, false);
+            int fell = Fall.after(o.town, r, 48).fell.size();
+            if (fell > most) {
+                most = fell;
+                at = " (" + o.town.at(b[0], b[1], b[2]).name() + " " + b[0] + " " + b[1] + " " + b[2] + ")";
+            }
+        }
+        return " one mined: %d fall%s".formatted(most, at);
     }
 
     /** Blocks left without any way to the ground that had one before. */

@@ -114,4 +114,17 @@ class MatterGridTest {
             for (int x = -1; x <= 0; x++) for (int z = -1; z <= 0; z++) assertNotNull(grid(ground).make(level, x, y, z), "level " + level + " at " + ground);
         }
     }
+
+    /** With every slot taken new matter gets the slot of a brick named spare; one that matter came to since, or that others hang on, stays. */
+    @Test
+    void aSpareBrickGivesWayToNewMatter() {
+        MatterGrid g = grid(0); int x = 0; while (g.make(0, x, 0, 0) != null) x += 2;
+        int refused = g.refused; assertNull(g.make(0, 0, 0, 40)); org.junit.jupiter.api.Assertions.assertTrue(g.refused > refused);
+        java.util.List<Brick> named = new java.util.ArrayList<>(g.levels.get(0)); Brick fed = named.get(0), parent = named.get(1).parent;
+        for (Brick b : named) b.idle = 1;
+        parent.idle = 1; named.add(0, parent); g.spare(named); fed.idle = 0;
+        assertNotNull(g.make(0, 0, 0, 40));
+        assertEquals(fed, g.at[fed.slot], "matter came since"); assertEquals(parent, g.at[parent.slot], "finer cells hang on it");
+        org.junit.jupiter.api.Assertions.assertTrue(g.freeSlots() <= g.slots / 16 + 4, "no more go than the new place takes");
+    }
 }

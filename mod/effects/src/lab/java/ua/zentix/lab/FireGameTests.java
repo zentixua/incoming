@@ -1,0 +1,169 @@
+package ua.zentix.lab;
+
+import java.util.HashSet;
+import java.util.Set;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import ua.zentix.base.Base;
+import ua.zentix.base.api.Cause;
+import ua.zentix.base.api.Consequences;
+import ua.zentix.base.api.Heat;
+import ua.zentix.base.api.WorldRules;
+import ua.zentix.destruction.api.Destruction;
+import ua.zentix.fire.Fires;
+import ua.zentix.fire.inside.Field;
+
+/** Fires in a world: the law itself is held by {@code FireTest}. */
+@GameTestHolder(Base.ID)
+@PrefixGameTestTemplate(false)
+public final class FireGameTests {
+    private static final ResourceLocation ORIGIN = Base.id("fire_test");
+    private static final Set<BlockPos> THROUGH = new HashSet<>();
+
+    static {
+        Consequences.register(ORIGIN, new Consequences() {
+            @Override
+            public void weakened(ServerLevel level, BlockPos at, float left, Cause cause) {
+                if (left == 0) THROUGH.add(at.immutable());
+            }
+        });
+    }
+
+    private static Cause cause(boolean burns) {
+        return Cause.of(ORIGIN, null, null, new WorldRules(true, true, burns, true, true));
+    }
+
+    @GameTest(template = "pad", timeoutTicks = 3600)
+    public static void woolBurnsAwayAndTellsWhoLitIt(GameTestHelper t) {
+        BlockPos a = new BlockPos(2, 2, 2);
+        for (int i = 0; i < 3; i++) t.setBlock(a.above(i), Blocks.WHITE_WOOL);
+        Fires.light(t.getLevel(), t.absolutePos(a), cause(false));
+        t.assertTrue(!Fires.burns(t.getLevel(), t.absolutePos(a)), "a cause that may not burn lights nothing");
+        Fires.light(t.getLevel(), t.absolutePos(a), cause(true));
+        t.assertTrue(Fires.burns(t.getLevel(), t.absolutePos(a)), "it is lit");
+        t.succeedWhen(() -> {
+            for (int i = 0; i < 3; i++) t.assertBlockPresent(Blocks.AIR, a.above(i));
+            for (int i = 0; i < 3; i++) t.assertTrue(THROUGH.contains(t.absolutePos(a.above(i))), "its fall is told");
+        });
+    }
+
+    @GameTest(template = "pad", timeoutTicks = 300)
+    public static void waterPutsItOut(GameTestHelper t) {
+        BlockPos a = new BlockPos(2, 2, 2);
+        t.setBlock(a, Blocks.OAK_PLANKS);
+        Fires.light(t.getLevel(), t.absolutePos(a), cause(true));
+        t.runAfterDelay(40, () -> t.setBlock(a.above(), Blocks.WATER));
+        t.runAfterDelay(80, () -> {
+            t.assertTrue(!Fires.burns(t.getLevel(), t.absolutePos(a)), "it still burns under water");
+            t.assertBlockPresent(Blocks.OAK_PLANKS, a);
+            t.setBlock(a.above(), Blocks.AIR);
+            t.succeed();
+        });
+    }
+
+    @GameTest(template = "pad", timeoutTicks = 200)
+    public static void aFireIsSavedWithItsChunk(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos a = t.absolutePos(new BlockPos(2, 2, 2));
+        level.setBlockAndUpdate(a, Blocks.OAK_LOG.defaultBlockState());
+        Fires.light(level, a, cause(true));
+        t.runAfterDelay(60, () -> {
+            LevelChunk chunk = level.getChunkAt(a);
+            CompoundTag saved = chunk.writeAttachmentsToNBT(level.registryAccess());
+            t.assertTrue(saved != null && saved.contains("zentix_effects:burnt"), "nothing is saved");
+            CompoundTag burnt = saved.getCompound("zentix_effects:burnt");
+            t.assertTrue(burnt.getIntArray("cells").length >= 3 && burnt.getList("causes", 10).toString().contains("fire_test"), "cells and their cause are saved: " + burnt);
+            Fires.douse(level, a, 1, 1);
+            t.succeed();
+        });
+    }
+
+    @GameTest(template = "pad", timeoutTicks = 100)
+    public static void aFlashLightsWhatSeesIt(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos a = t.absolutePos(new BlockPos(2, 2, 2));
+        level.setBlockAndUpdate(a.east(2), Blocks.WHITE_WOOL.defaultBlockState());
+        level.setBlockAndUpdate(a.west(1), Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(a.west(2), Blocks.WHITE_WOOL.defaultBlockState());
+        Fires.heat(level, new Heat.Pulse(Vec3.atCenterOf(a), 40e6, .2, 6), cause(true));
+        t.assertTrue(Fires.burns(level, a.east(2)), "what the flash sees burns");
+        t.assertTrue(!Fires.burns(level, a.west(2)), "what stands behind stone does not");
+        t.succeed();
+    }
+
+    @GameTest(template = "pad", timeoutTicks = 1200)
+    public static void smokeChokesAHeadUnderTheCeiling(GameTestHelper t) {
+        // a stone room 3 by 3 and 3 high with a log burning in it
+        for (int x = 0; x < 5; x++) for (int z = 0; z < 5; z++) for (int y = 1; y < 6; y++)
+            t.setBlock(x, y, z, x == 0 || z == 0 || x == 4 || z == 4 || y == 1 || y == 5 ? Blocks.STONE : Blocks.AIR);
+        t.setBlock(1, 2, 1, Blocks.OAK_LOG);
+        t.setBlock(1, 3, 1, Blocks.OAK_LOG);
+        var tall = t.spawnWithNoFreeWill(EntityType.ENDERMAN, 3, 2, 3);
+        for (int y = 2; y < 4; y++) Fires.light(t.getLevel(), t.absolutePos(new BlockPos(1, y, 1)), cause(true));
+        t.succeedWhen(() -> t.assertTrue(tall.getAirSupply() < tall.getMaxAirSupply(), "the smoke is breathed like air"));
+    }
+
+    // the fires of a world have one clock: tests that hurry it run apart from the others
+
+    @GameTest(template = "pad", batch = "fires_hurried")
+    public static void aNewBlockInABurntPlaceIsNew(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos at = t.absolutePos(new BlockPos(2, 2, 2));
+        level.setBlockAndUpdate(at, Blocks.OAK_LOG.defaultBlockState());
+        Fires.light(level, at, cause(true));
+        Field.of(level).hurry(200);
+        t.assertTrue(!Fires.burns(level, at), "it burnt out");
+        level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(at, Blocks.OAK_LOG.defaultBlockState());
+        Fires.light(level, at, cause(true));
+        t.assertTrue(Fires.burns(level, at), "a fresh log burns");
+        t.succeed();
+    }
+
+    @GameTest(template = "pad", batch = "fires_hurried")
+    public static void smokeGoesWithTheFire(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        for (BlockPos p : BlockPos.betweenClosed(0, 1, 0, 4, 5, 4)) {
+            boolean wall = p.getX() % 4 == 0 || p.getZ() % 4 == 0 || p.getY() % 4 == 1;
+            t.setBlock(p, wall ? Blocks.STONE : Blocks.AIR);
+        }
+        BlockPos wool = t.absolutePos(new BlockPos(1, 2, 1)), head = t.absolutePos(new BlockPos(2, 4, 2));
+        level.setBlockAndUpdate(wool, Blocks.WHITE_WOOL.defaultBlockState());
+        Fires.light(level, wool, cause(true));
+        Field.of(level).hurry(12);
+        t.assertTrue(Fires.smoke(level, head) > 0, "smoke under the ceiling");
+        level.setBlockAndUpdate(wool, Blocks.AIR.defaultBlockState());
+        Field.of(level).hurry(5);
+        t.assertTrue(Fires.smoke(level, head) == 0, "it is gone with the fire");
+        t.succeed();
+    }
+
+    /** Fire and falls joined: a house burns, its roof comes down, and nothing hangs or burns on for ever. */
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 6000)
+    public static void aHouseBurnsAndItsRoofFalls(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos at = t.absolutePos(new BlockPos(1, 2, 1));
+        FireScene house = new FireScene();
+        house.build(level, at);
+        house.start(level, at);
+        BlockPos ridge = at.offset(FireScene.LONG / 2, FireScene.HIGH + 1 + FireScene.WIDE / 2, FireScene.WIDE / 2);
+        t.assertTrue(!level.getBlockState(ridge).isAir(), "the ridge is there");
+        // five minutes of fire in one
+        t.onEachTick(() -> {
+            if (t.getTick() % 10 == 0) Field.of(level).hurry(2);
+        });
+        t.startSequence().thenWaitUntil(() -> t.assertTrue(level.getBlockState(ridge).isAir(), "the ridge stands, " + Field.of(level).burning() + " burn"))
+                .thenWaitUntil(() -> t.assertTrue(Field.of(level).burning() == 0 && !Destruction.falls(level, at, 40), Field.of(level).burning() + " still burn"))
+                .thenSucceed();
+    }
+}
