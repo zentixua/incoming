@@ -26,13 +26,10 @@ import ua.zentix.destruction.api.Destruction;
 final class Front {
     /** Ticks from the last block handed over until fire is laid: the blocks leave the world a tick or two later. */
     private static final int LIT = 4;
-    /** Fire is laid no further, blocks: the rest of a field spreads by itself. */
-    private static final int FURTHEST = 24;
 
     private final ServerLevel level;
-    private final Explosion x;
-    private final boolean fire;
-    private final Consumer<List<BlockPos>> filter;
+    /** Where the game would lay fire, if it does. */
+    private final List<BlockPos> lights;
     private final Destruction.Event event;
     private final long[] place;
     private final float[] seconds, vx, vy, vz;
@@ -49,12 +46,11 @@ final class Front {
      * @param items   share of the blocks ground to bits that leave an item; below 0: as destruction has it
      * @param allowed places left after claims and other mods had their say
      * @param filter  takes out of a list places they protect
+     * @param lights  places the game's own rays have reached, of an explosion that lights: a wall that stands keeps fire out; empty: it does not
      */
-    Front(ServerLevel level, Explosion x, Cause cause, BlockWindow window, Blast blast, float items, List<BlockPos> allowed, Consumer<List<BlockPos>> filter) {
+    Front(ServerLevel level, Explosion x, Cause cause, BlockWindow window, Blast blast, float items, List<BlockPos> allowed, Consumer<List<BlockPos>> filter, List<BlockPos> lights) {
         this.level = level;
-        this.x = x;
-        this.filter = filter;
-        fire = Author.lights(x);
+        this.lights = lights;
         Set<BlockPos> left = new HashSet<>(allowed);
         int n = 0, max = Math.min(blast.size, left.size());
         place = new long[max];
@@ -120,9 +116,9 @@ final class Front {
             for (; next < count && (seconds[next] <= now || ticks >= 15); next++)
                 event.remove(BlockPos.of(place[next]), new Vec3(vx[next], vy[next], vz[next]), crushed[next]);
             if (next == count) close();
-            return next < count || fire;
+            return next < count || !lights.isEmpty();
         }
-        if (!fire) return false;
+        if (lights.isEmpty()) return false;
         if (++after < LIT) return true;
         light();
         return false;
@@ -140,18 +136,14 @@ final class Front {
         event.close();
     }
 
-    /** As the game does it: a third of the free places on firm ground within its reach, but those claims protect. */
+    /** As the game does it: a third of the free places on firm ground, those its rays have reached and those that were blocks. */
     private void light() {
-        int r = (int) Math.ceil(Math.min(x.radius(), FURTHEST));
-        BlockPos c = BlockPos.containing(x.center());
-        List<BlockPos> places = new ArrayList<>();
-        for (BlockPos p : BlockPos.betweenClosed(c.offset(-r, -r, -r), c.offset(r, r, r)))
-            if (p.distSqr(c) <= r * r && level.random.nextInt(3) == 0 && lit(p)) places.add(p.immutable());
-        filter.accept(places);
-        for (BlockPos p : places) if (lit(p)) level.setBlockAndUpdate(p, BaseFireBlock.getState(level, p));
+        Set<BlockPos> places = new HashSet<>(lights);
+        for (int i = 0; i < count; i++) places.add(BlockPos.of(place[i]));
+        for (BlockPos p : places) if (level.random.nextInt(3) == 0 && free(p)) level.setBlockAndUpdate(p, BaseFireBlock.getState(level, p));
     }
 
-    private boolean lit(BlockPos p) {
+    private boolean free(BlockPos p) {
         return level.isLoaded(p) && level.getBlockState(p).isAir() && level.getBlockState(p.below()).isSolidRender(level, p.below());
     }
 }
