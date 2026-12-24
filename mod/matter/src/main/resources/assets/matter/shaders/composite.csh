@@ -23,6 +23,7 @@ layout(rgba8, binding = 4) uniform readonly image2D FLAME2;     // those behind 
 layout(rgba16f, binding = 3) uniform readonly image2D PARTED; // march.csh's OF
 uniform int SHINES; uniform ivec4 PARTS;                     // those four are given; half pixels that had rays
 #include rays
+#include tile
 uniform vec4 PLACES[8];                                      // where they stand, two each: axis xz from the eye, radii of the cap and below | the cap's bottom
 #include front
 #include shown
@@ -79,7 +80,7 @@ uniform ivec4 AREA; uniform ivec2 FROM;                     // pixels that can s
 void main() {
     ivec2 q = ivec2(gl_GlobalInvocationID.xy) + FROM; if (any(greaterThanEqual(vec2(q), PIX.xy))) return;
     ivec2 n = textureSize(PIC, 0); vec2 uv = (vec2(q) + .5) / PIX.xy, f = uv * vec2(n) - .5, b = floor(f); f -= b;
-    vec3 d = ray(uv); float e = min(reach(texelFetch(DIST, q, 0).x, d), REACH), s = 0.; vec4 c = vec4(0, 0, 0, 1); bool matter = all(greaterThanEqual(q, AREA.xy)) && all(lessThan(q, AREA.zw)); if (matter) c = vec4(0);
+    vec3 d = ray(uv); float e = min(reach(texelFetch(DIST, q, 0).x, d), REACH), s = 0.; vec4 c = vec4(0, 0, 0, 1); bool matter = all(greaterThanEqual(q, AREA.xy)) && all(lessThan(q, AREA.zw)) && (tileOf(q >> 1) & NEAR) != 0u; if (matter) c = vec4(0);
     if (matter) for (int k = 0; k < 4; k++) {
         ivec2 o = ivec2(k & 1, k >> 1), p = clamp(ivec2(b) + o, ivec2(0), n - 1); vec2 a = texelFetch(AUX, p, 0).zx, g = mix(1. - f, f, vec2(o));
         // another surface behind matters only as far as the matter reaches it

@@ -11,6 +11,7 @@ uniform vec2 MIX;                                           // the later solutio
 #include rays
 uniform ivec4 AREA;                                         // where there may be matter: first pixel, one past the last
 #include alike
+#include tile
 const int FAR = 3; const vec3 EYES = vec3(.2126, .7152, .0722);
 shared uint seen_, close_;                                  // whether any ray a pixel of the group judges by met matter; the nearest of it or of the scene, cm
 ivec2 pixel(ivec2 r) { return r * 2 + turnOf(); }
@@ -21,8 +22,8 @@ void main() {
     ivec2 r = ivec2(gl_GlobalInvocationID.xy) + (AREA.xy >> 1), first_ = ivec2(gl_WorkGroupID.xy) * 8 + (AREA.xy >> 1) - FAR, q = pixel(r); int wide = 8 + 2 * FAR;
     if (gl_LocalInvocationIndex == 0u) { seen_ = 0u; close_ = 1000000u; }
     barrier();
-    uint met = 0u, near = 1000000u;
-    for (int k = int(gl_LocalInvocationIndex); k < wide * wide; k += 64) { ivec2 p = pixel(first_ + ivec2(k % wide, k / wide)); if (outside(p)) continue; if (texelFetch(NOW, p, 0) != vec4(0, 0, 0, 1)) met = 1u; near = min(near, uint(min(texelFetch(AUX, p, 0).x, 9000.) * 100.)); }
+    uint met = 0u, near = 1000000u; bool any_ = (tileOf(q) & NEAR) != 0u;
+    for (int k = int(gl_LocalInvocationIndex); any_ && k < wide * wide; k += 64) { ivec2 p = pixel(first_ + ivec2(k % wide, k / wide)); if (outside(p)) continue; if (texelFetch(NOW, p, 0) != vec4(0, 0, 0, 1)) met = 1u; near = min(near, uint(min(texelFetch(AUX, p, 0).x, 9000.) * 100.)); }
     if (met != 0u) atomicOr(seen_, 1u); atomicMin(close_, near);
     barrier();
     ivec2 z = imageSize(OF); if (any(greaterThanEqual(r, z))) return;

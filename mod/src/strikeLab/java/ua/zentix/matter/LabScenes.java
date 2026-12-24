@@ -504,7 +504,7 @@ final class LabScenes {
                 if (set.containsKey("count")) for (int half = 0; half < 2; half++) {        // where the earlier solution's time is, and in the middle of the two
                     if (v.equals(set.getOrDefault("view", "mid,near").split(",")[0]) && half == 0) { Clock k = new Clock(lab, dt -> List.of()); k.unseen(.05f); k.unseen(.05f); }
                     p.at(p.to() - (2 - half) * .025); int[] n = p.counted(); lab.flat = 0; lab.screen().forget(); lab.frame(c, null, 0, 0, false); n = p.counted();
-                    System.out.printf("%s, %s: bricks %d, light %.0f reads a node (%.1f a cell), march %.1f a pixel of %d, %.0f in matter (%.0f %% of pixels), samples %.1f (taken back %.1f, bare %.1f, in clear air %.1f), eighths %.1f%n", line, half == 0 ? "one" : "between two", lab.engine.bricksInUse(), n[1] / (double) n[0], n[1] / (double) n[0] * 1000 / 4096, n[3] / (double) n[2], n[2], n[5] / (double) Math.max(n[4], 1), 100. * n[4] / n[2], n[6] / (double) n[2], n[8] / (double) n[2], n[9] / (double) n[2], n[10] / (double) n[2], n[7] / (double) n[2]);
+                    System.out.printf("%s, %s: bricks %d, light %.0f reads a node (%.1f a cell), march %.1f a pixel of %d, %.0f in matter (%.0f %% of pixels), samples %.1f (taken back %.1f, bare %.1f, in clear air %.1f), eighths %.1f, tiles rays pass %.2f, are drawn %.2f, covered over a hundredth %.3f%n", line, half == 0 ? "one" : "between two", lab.engine.bricksInUse(), n[1] / (double) n[0], n[1] / (double) n[0] * 1000 / 4096, n[3] / (double) n[2], n[2], n[5] / (double) Math.max(n[4], 1), 100. * n[4] / n[2], n[6] / (double) n[2], n[8] / (double) n[2], n[9] / (double) n[2], n[10] / (double) n[2], n[7] / (double) n[2], tiled(lab.screen(), 1), tiled(lab.screen(), 8), covered(lab, w, ht));
                 }
                 if (set.containsKey("count")) continue;
                 float[][] t = new float[2][];
@@ -525,5 +525,12 @@ final class LabScenes {
         }
     }
 
+    /** Share of the tiles of a view with that bit of {@code tile.glsl}. */
+    private static float tiled(MatterPicture.Screen s, int bit) {
+        int[] t = new int[s.tiled[0]]; org.lwjgl.opengl.GL15C.glBindBuffer(org.lwjgl.opengl.GL43C.GL_SHADER_STORAGE_BUFFER, s.tiles); org.lwjgl.opengl.GL15C.glGetBufferSubData(org.lwjgl.opengl.GL43C.GL_SHADER_STORAGE_BUFFER, 0, t);
+        return (float) java.util.Arrays.stream(t).filter(x -> (x & bit) != 0).count() / t.length;
+    }
+
+    private static double covered(MatterLab lab, int w, int h) { float[] x = pixels(lab.screen().picture, w, h); int n = 0; for (int i = 3; i < x.length; i += 4) if (x[i] < .99) n++; return n * 4. / x.length; }
     private static float[] pixels(int t, int w, int h) { float[] p = new float[w * h * 4]; org.lwjgl.opengl.GL11C.glBindTexture(org.lwjgl.opengl.GL11C.GL_TEXTURE_2D, t); org.lwjgl.opengl.GL11C.glGetTexImage(org.lwjgl.opengl.GL11C.GL_TEXTURE_2D, 0, org.lwjgl.opengl.GL11C.GL_RGBA, org.lwjgl.opengl.GL11C.GL_FLOAT, p); return p; }
 }
