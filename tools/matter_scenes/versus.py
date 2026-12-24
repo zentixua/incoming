@@ -35,7 +35,9 @@ from run import RESET, ROOT
 
 OUT = ROOT / "mod" / "run" / "versus"
 SCENARIO = "mod/src/devtest/java/ua/zentix/incoming/scenario"
-# this tree's sandbox in the old one: what it is made of, and the classes it names that the old version does not have
+# the sandbox laid over the old version: the last one that was part of Incoming itself (now it is a mod of its own on the libraries, which the old
+# version does not have), what it is made of, and the classes it names that the old version lacks
+SANDBOX_FROM = "86ae749d"
 SANDBOX = ["tools/sandbox.sh", "tools/gpu_lease.sh", f"{SCENARIO}/Sandbox.java", f"{SCENARIO}/SandboxCommand.java", f"{SCENARIO}/SandboxStrikes.java",
            f"{SCENARIO}/VistaFeeds.java", f"{SCENARIO}/trailer/FrameClock.java"]
 STUBS = {
@@ -56,7 +58,9 @@ def old_tree(version: str) -> Path:
         subprocess.run(["git", "-C", ROOT, "worktree", "prune"], check=True)
         subprocess.run(["git", "-C", ROOT, "worktree", "add", "--detach", tree, version], check=True)
     for f in SANDBOX:
-        shutil.copy2(ROOT / f, tree / f)
+        text = subprocess.run(["git", "-C", ROOT, "show", f"{SANDBOX_FROM}:{f}"], capture_output=True, check=True).stdout
+        # lossless: a coder's key frames read as jumps in jumps.py
+        (tree / f).write_bytes(text.replace(b'"-crf", "14", "-pix_fmt", "yuv420p"', b'"-crf", "0", "-pix_fmt", "yuv444p"'))
     has = subprocess.run(["git", "-C", tree, "ls-files", *STUBS], capture_output=True, text=True, check=True).stdout.split()
     for f, text in STUBS.items():
         if f in has:
@@ -166,7 +170,7 @@ def main() -> int:
     if not shutil.which("ffmpeg"):
         ap.error("needs ffmpeg")
     # on the CPU the engine has few cells and every step of it is waited for
-    a.env = {"INCOMING_CPU_ONLY": "1", "INCOMING_MATTER": "exact", "INCOMING_MATTER_BRICKS": "256"} if a.cpu else {}
+    a.env = {"INCOMING_CPU_ONLY": "1", "INCOMING_MATTER": "exact", "INCOMING_MATTER_BRICKS": os.environ.get("INCOMING_MATTER_BRICKS", "256")} if a.cpu else {}
     # the ground goes on to the far strikes: with less, sky stood under their smoke
     a.env["INCOMING_SANDBOX_CHUNKS"] = str(a.chunks)
     pack = None if a.no_shaders or a.cpu else photon()

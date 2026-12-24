@@ -1429,7 +1429,7 @@ public final class Sandbox {
             if (closed) return;
             if (ffmpeg == null) {
                 ffmpeg = new ProcessBuilder("ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", image.getWidth() + "x" + image.getHeight(),
-                        "-r", String.format(Locale.ROOT, "%.4f", fps), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "14", "-pix_fmt", "yuv420p", to.toString())
+                        "-r", String.format(Locale.ROOT, "%.4f", fps), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "0", "-pix_fmt", "yuv444p", to.toString())
                         .redirectErrorStream(true).redirectOutput(to.resolveSibling("ffmpeg.log").toFile()).start();
             }
             int[] pixels = image.getPixelsRGBA();
