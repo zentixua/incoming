@@ -10,7 +10,6 @@ import java.util.function.LongPredicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Explosion;
-import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.base.api.BlockWindow;
@@ -26,8 +25,6 @@ import ua.zentix.destruction.api.Destruction;
 final class Front {
     /** Ticks from the last block handed over until fire is laid: the blocks leave the world a tick or two later. */
     private static final int LIT = 4;
-    /** Fire is laid no further, blocks: the rest of a field spreads by itself. */
-    private static final int FURTHEST = 24;
 
     private final ServerLevel level;
     private final Explosion x;
@@ -121,7 +118,7 @@ final class Front {
         }
         if (!fire) return false;
         if (++after < LIT) return true;
-        light();
+        Sparks.lay(level, x, filter);
         return false;
     }
 
@@ -135,20 +132,5 @@ final class Front {
     private void close() {
         torn.forEach(event::loosen);
         event.close();
-    }
-
-    /** As the game does it: a third of the free places on firm ground within its reach, but those claims protect. */
-    private void light() {
-        int r = (int) Math.ceil(Math.min(x.radius(), FURTHEST));
-        BlockPos c = BlockPos.containing(x.center());
-        List<BlockPos> places = new ArrayList<>();
-        for (BlockPos p : BlockPos.betweenClosed(c.offset(-r, -r, -r), c.offset(r, r, r)))
-            if (p.distSqr(c) <= r * r && level.random.nextInt(3) == 0 && lit(p)) places.add(p.immutable());
-        filter.accept(places);
-        for (BlockPos p : places) if (lit(p)) level.setBlockAndUpdate(p, BaseFireBlock.getState(level, p));
-    }
-
-    private boolean lit(BlockPos p) {
-        return level.isLoaded(p) && level.getBlockState(p).isAir() && level.getBlockState(p.below()).isSolidRender(level, p.below());
     }
 }

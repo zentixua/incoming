@@ -90,8 +90,10 @@ public final class Takeover {
         for (BlockPos p : was) shut.add(ChunkPos.asLong(p));
         for (BlockPos p : blocks) shut.remove(ChunkPos.asLong(p));
         Author author = new Author(x, spared);
+        // a list somebody has emptied is a refusal
+        boolean open = was.isEmpty() || !blocks.isEmpty();
         Blasts.ALL.add(level, new Blasts.Waiting(author, cause(level, x), x.center(), Charge.ofPower(x.radius()), bodies, author.weak(level, blocks),
-                x.interactsWithBlocks() && (was.isEmpty() || !blocks.isEmpty()), shut, null));
+                x.interactsWithBlocks() && open, Author.lights(x) && open, shut, null));
         blocks.clear();
         asked = null;
         first = List.of();

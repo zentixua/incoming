@@ -55,15 +55,27 @@ public final class ExplosionGameTests {
     /** Without the mod of fires nothing takes what the explosion lights: the game's own fire is as it was. */
     @GameTest(template = "pad", batch = "fire", timeoutTicks = 4000)
     public static void anExplosionThatLightsLeavesTheGamesFire(GameTestHelper t) {
+        lights(t, Level.ExplosionInteraction.BLOCK);
+    }
+
+    /** The game lights whatever becomes of the blocks: a fireball of another mod that spares them. */
+    @GameTest(template = "pad", batch = "fire_alone", timeoutTicks = 4000)
+    public static void anExplosionThatSparesBlocksStillLights(GameTestHelper t) {
+        lights(t, Level.ExplosionInteraction.NONE);
+    }
+
+    private static void lights(GameTestHelper t, Level.ExplosionInteraction blocks) {
         t.assertTrue(!ModList.get().isLoaded("zentix_fires"), "this run is of the explosions alone");
         ServerLevel level = t.getLevel();
         BlockPos at = floor(t, Blocks.STONE);
         Vec3 c = Vec3.atBottomCenterOf(at);
-        level.explode(null, c.x, c.y, c.z, 3, true, Level.ExplosionInteraction.BLOCK);
+        level.explode(null, c.x, c.y, c.z, 3, true, blocks);
         t.succeedWhen(() -> {
             int n = 0;
             for (BlockPos p : BlockPos.betweenClosed(at.offset(-3, -3, -3), at.offset(3, 3, 3))) if (level.getBlockState(p).is(Blocks.FIRE)) n++;
             t.assertTrue(n > 0, "no fire");
+            if (blocks != Level.ExplosionInteraction.NONE) return;
+            for (BlockPos p : BlockPos.betweenClosed(at.offset(-4, -4, -4), at.offset(4, -1, 4))) t.assertTrue(level.getBlockState(p).is(Blocks.STONE), "a block went");
         });
     }
 
