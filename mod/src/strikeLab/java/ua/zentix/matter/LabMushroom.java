@@ -34,6 +34,7 @@ final class LabMushroom {
         float X = LabScenes.f(set, "x", 0), Z = LabScenes.f(set, "z", 0); int base = (int) LabScenes.f(set, "base", 0); LabWorld w = new LabWorld((int) X - 64, (int) Z - 64, 128, 128, base - 16, base + 32); Ground earth = LabScenes.f(set, "water", 0) > 0 ? Ground.WATER : Ground.TURF; w.ground = earth.dust; w.hills = (x, z) -> base; MatterLab lab = new MatterLab(w, (int) LabScenes.f(set, "slots", 256), out); MatterEngine e = lab.engine; e.law.ground = base;
         e.law.windX = LabScenes.f(set, "wind", 0); e.law.stable = LabScenes.f(set, "stable", e.law.stable); e.law.angle = LabScenes.f(set, "angle", .011f); e.law.finest = (int) LabScenes.f(set, "finest", 4);
         List<Emitter> all = new ArrayList<>(Mushroom.of(kt, hob, surface, size, pace, e.law.windX, 0, earth).emitters());
+        var body = Mushroom.cap(kt, hob, surface, size, pace, e.law.windX, 0);
         // as the game has it: its wave and the smoke of its fires
         if (LabScenes.f(set, "game", 0) > 0) {
             Detonation d = new Detonation(1, new Vec3(0, hob * size, 0), 0, kt, surface, 0, 0, e.law.windX, 20_000, 0, size, true, 1, 6000, true);
@@ -48,7 +49,7 @@ final class LabMushroom {
             // the wave's dust round zero, what the air drawn in takes up
             if (t < 2 - 1e-3) now.add(new Release(X, base, Z, Shape.disc(0, 0, 0, reach, r * size * .35), new Amounts(0, Math.PI * reach * reach * dust * dt / 2, 0, 0, 0, 0, 0, 0, 0, 0, 0), .6f, 9, Dust.EARTH, false));
             for (Emitter o : all) { Release l = Release.of(o, X, base, Z, t, t + dt); if (l != null) now.add(l); }
-            e.step(dt, now); n++;
+            Shape cap = body.apply(t); e.whole = LabScenes.f(set, "keep", 1) > 0 ? new float[]{X + (float) cap.x(), base + (float) cap.y(), Z + (float) cap.z(), (float) cap.radius()} : new float[0]; e.step(dt, now); n++;
             if (n % 5 == 0) lab.log(String.format(Locale.ROOT, "tight %.2f %.0fs", e.tight(), (System.nanoTime() - t0) / 1e9));
             if (shot < shots.length && e.time() >= Float.parseFloat(shots[shot]) - 1e-3) {
                 shot++; profile(e, kt, hob, surface, size, top, all.stream().filter(o -> o.total().heat() > 0 && o.keys().size() > 9).limit(8).mapToDouble(o -> o.shape(e.time()).x()).average().orElse(0));

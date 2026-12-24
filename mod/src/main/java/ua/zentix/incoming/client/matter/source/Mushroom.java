@@ -13,6 +13,7 @@ import ua.zentix.matter.source.Shape;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.DoubleFunction;
 
 /**
  * The nuclear cloud's causes. The engine's air carries it: cap, ring, stem and the dust drawn in are the flow's. What is given by law is the lift, the
@@ -50,6 +51,13 @@ public final class Mushroom {
         if (earth == Ground.WATER) all.addAll(water(r));
         all.add(gas(r)); all.addAll(lift(r)); all.addAll(thin(r)); all.add(drops(r));
         return MatterSource.of(all);
+    }
+
+    /** Where the cap is at an age, a ball: blocks from the burst's place, seconds of the engine. */
+    public static DoubleFunction<Shape> cap(double kt, double hob, boolean surface, double scale, double pace, double windX, double windZ) {
+        Rise r = new Rise(kt, Math.max(0, hob), surface, scale, pace, windX, windZ); List<Emitter.Key> keys = new ArrayList<>();
+        for (int i = 0; i <= KEYS; i++) keys.add(new Emitter.Key(r.age[i], (double) i / KEYS, r.ball(i, 0, 0, r.at[i].capR(), r.at[i].capR())));
+        return new Emitter(Amounts.NONE, keys, Dust.GREY, 0, 0)::shape;
     }
 
     /** Of the cloud at one moment, blocks and seconds of the engine, by the air it has taken in, not yet widened by the thin air of the height: middle, radius across, half height, speed. */
@@ -148,7 +156,7 @@ public final class Mushroom {
     private static Emitter gas(Rise r) {
         MushroomModel.Shape s = r.law(1); double area = s.capNo2() * MushroomModel.capVolume(s) * MushroomModel.NO2_CROSS[2] * r.scale * r.scale;
         Shape ball = Shape.ball(0, s.capY() * r.scale, 0, s.capR() * .8 * r.scale);
-        return new Emitter(Amounts.matter(0, area, 0, 0), List.of(new Emitter.Key(0, 0, ball), new Emitter.Key(1 / r.pace, 1, ball)), NITROGEN, .6, 3);
+        return new Emitter(Amounts.matter(0, area, 0, 0), List.of(new Emitter.Key(0, 0, ball), new Emitter.Key(1 / r.pace, 1, ball)), NITROGEN, 0, 3);
     }
 
     /** Soil that the cloud of a surface burst carries up, kg for each kiloton: .3 million tonnes for a megaton (Glasstone and Dolan 1977, 9.50 ff., est.). */
@@ -158,7 +166,7 @@ public final class Mushroom {
     private static Emitter soil(Rise r, double part, Ground earth) {
         MushroomModel.Shape s = r.law(1); double kg = SOIL * r.kt * part * r.scale * r.scale;
         Shape ball = Shape.ball(0, s.capR() * .5 * r.scale, 0, s.capR() * .8 * r.scale);
-        return new Emitter(earth.dust(kg * Grains.MIX_FINE, kg * Grains.MIX_COARSE), List.of(new Emitter.Key(0, 0, ball), new Emitter.Key(1 / r.pace, 1, ball)), earth.dust, .6, 4);
+        return new Emitter(earth.dust(kg * Grains.MIX_FINE, kg * Grains.MIX_COARSE), List.of(new Emitter.Key(0, 0, ball), new Emitter.Key(1 / r.pace, 1, ball)), earth.dust, 0, 4);
     }
 
     /** Tonnes of drops that fly up for each square metre of the column's side (est.: it is as white as it can be, and its fall drives out a surge one does not see through). */
@@ -171,6 +179,9 @@ public final class Mushroom {
         return WaterBlast.thrown(high, across, 1000 * SPRAY * 2 * across * high, false, 35);
     }
 
+    /** How far under the cap's middle its drops are born, of its half height: born in the middle they stood as a white tower over the smoke. */
+    private static final double UNDER = .6;
+
     /**
      * Water of the air that the cloud takes in as it rolls and rises: drops of it are what whitens the cap. The air comes in from below, up the middle of the
      * ring, and there its water turns to drops, as many as the cap holds by {@link MushroomModel.Shape#capDrops}; the flow carries them up and over the cap.
@@ -178,7 +189,10 @@ public final class Mushroom {
      */
     private static Emitter drops(Rise r) {
         double[] sum = new double[KEYS + 1]; for (int i = 0; i <= KEYS; i++) sum[i] = Math.max(i == 0 ? 0 : sum[i - 1], r.at[i].capDrops() * MushroomModel.capVolume(r.at[i]));
-        List<Emitter.Key> keys = new ArrayList<>(); for (int i = 0; i <= KEYS; i++) keys.add(new Emitter.Key(r.age[i], Rise.share(sum, i), r.ball(i, 0, 0, r.at[i].ringA(), r.at[i].ringB())));
-        return new Emitter(Amounts.matter(0, 0, 0, (sum[KEYS] - sum[0]) * r.scale * r.scale), keys, Dust.GREY, .6, 25);
+        List<Emitter.Key> keys = new ArrayList<>(); for (int i = 0; i <= KEYS; i++) {
+            Shape mid = r.ball(i, 0, 0, r.at[i].ringA(), r.at[i].ringB()); double low = UNDER * .5 * (r.at[i].top() - r.at[i].capBottom()) * r.scale;
+            keys.add(new Emitter.Key(r.age[i], Rise.share(sum, i), new Shape(mid.kind(), mid.x(), Math.max(mid.y() - low, 0), mid.z(), 0, 0, 0, mid.radius(), 0, mid.height())));
+        }
+        return new Emitter(Amounts.matter(0, 0, 0, (sum[KEYS] - sum[0]) * r.scale * r.scale), keys, Dust.GREY, 0, 25);
     }
 }

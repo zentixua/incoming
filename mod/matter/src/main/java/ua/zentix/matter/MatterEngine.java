@@ -259,12 +259,27 @@ public final class MatterEngine {
     public float tight() { return tight; }
     int byBrick() { return touch.byBrick(); }
 
-    private int levelFor(float x, float y, float z) { return levelFor(x, y, z, 1); }
+    /** Round clouds that keep their shape: middle and radius, four numbers each. */
+    public float[] whole = {};
+    /** Cells across the radius of such a cloud. With twice as many its cap parted into towers of its own: the eddies between the cells' size and the cloud's are of the detail. */
+    private static final float KEEPS = 7;
 
-    private int levelFor(float x, float y, float z, float slack) {
+    /** The finest cells asked for at a place that lies in a cloud: a share of it. */
+    private float grain(float x, float y, float z, float slack) {
+        float cell = 0;
+        for (int i = 0; i < whole.length; i += 4) {
+            float dx = x - whole[i], dy = y - whole[i + 1], dz = z - whole[i + 2], r = whole[i + 3], far = 1.3f / slack * r;
+            if (dx * dx + dy * dy + dz * dz < far * far) cell = Math.max(cell, r / KEEPS / slack);
+        }
+        return cell;
+    }
+
+    private int levelFor(float x, float y, float z) { return levelFor(x, y, z, 1, grain(x, y, z, 1)); }
+
+    private int levelFor(float x, float y, float z, float slack, float grain) {
         float d = (float) Math.sqrt((x - eyeX) * (x - eyeX) + (y - eyeY) * (y - eyeY) + (z - eyeZ) * (z - eyeZ));
         int l = law.finest;
-        while (l < grid.deep - 1 && MatterGrid.ACROSS[l + 1] < law.angle * tight / slack * d) l++;
+        while (l < grid.deep - 1 && MatterGrid.ACROSS[l + 1] < Math.max(law.angle * tight / slack * d, grain)) l++;
         return l;
     }
 
@@ -273,7 +288,7 @@ public final class MatterEngine {
 
     private int levelFor(int level, int x, int y, int z, float slack) {
         float s = MatterGrid.ACROSS[level] * 16, t = MatterGrid.UP[level] * 16;
-        return levelFor(clamp(eyeX, x * s, x * s + s), clamp(eyeY, y * t, y * t + t), clamp(eyeZ, z * s, z * s + s), slack);
+        return levelFor(clamp(eyeX, x * s, x * s + s), clamp(eyeY, y * t, y * t + t), clamp(eyeZ, z * s, z * s + s), slack, grain((x + .5f) * s, (y + .5f) * t, (z + .5f) * s, slack));
     }
 
     private static float clamp(float v, float lo, float hi) { return Math.max(lo, Math.min(hi, v)); }

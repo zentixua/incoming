@@ -11,6 +11,7 @@ import ua.zentix.matter.blocks.ClientGas;
 import ua.zentix.matter.source.Emitter;
 import ua.zentix.matter.source.Front;
 import ua.zentix.matter.source.MatterSource;
+import ua.zentix.matter.source.Shape;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -84,6 +85,7 @@ public final class Matter {
         private @Nullable DoubleUnaryOperator burning;
         private @Nullable DoubleFunction<Front> left;
         private @Nullable Glow glow;
+        private @Nullable DoubleFunction<Shape> body;
         private boolean sudden, steady, wide, vast, live;
         /** Age up to which its matter was given, s; NaN before the first step. */
         private double given = Double.NaN;
@@ -123,6 +125,9 @@ public final class Matter {
 
         /** Its cloud grows kilometres high: the engine takes its coarsest cells to it. */
         public Event vast() { vast = true; return this; }
+
+        /** The same, and it is one round body, a ball at an age, blocks from its place: no cells there so fine that it falls apart. */
+        public Event vast(DoubleFunction<Shape> body) { vast = true; this.body = body; return this; }
 
         /** Gives nothing more. What is in the air, and a front on its way, go on. */
         public void stop() { drop(e -> e == this); }
@@ -411,6 +416,16 @@ public final class Matter {
      * and it takes the card no longer than coarse cells, whose bricks are nearly as many. */
     static final double YOUNG = 90;
 
+    /** The round bodies in the air ({@link MatterEngine#whole}). */
+    private float[] whole(double t, double now) {
+        List<Event> round = events.stream().filter(s -> s.body != null && s.age(t, now) + STEP > 0).toList(); float[] all = new float[4 * round.size()]; int n = 0;
+        for (Event s : round) {
+            Shape b = s.body.apply(s.age(t, now));
+            all[n++] = (float) (s.at.x + b.x() - originX); all[n++] = (float) (s.at.y + b.y()); all[n++] = (float) (s.at.z + b.z() - originZ); all[n++] = (float) b.radius();
+        }
+        return all;
+    }
+
     static boolean young(double age) { return age > -2 * STEP && age < YOUNG; }
 
     /** Fine steps of an unseen past must run this many times faster than the clock, and no longer than this, s. */
@@ -608,7 +623,7 @@ public final class Matter {
             MatterCalls.mark("pace"); List<Release> in = new ArrayList<>();
             // the wind of that moment: a joiner's past had its own
             Surroundings.Wind w = around.wind(level, Math.max(now - t, 0));
-            engine.vast = events.stream().anyMatch(s -> s.vast && s.age(t, now) + STEP > 0); engine.law.windX = (float) w.x(); engine.law.windZ = (float) w.z();
+            engine.vast = events.stream().anyMatch(s -> s.vast && s.age(t, now) + STEP > 0); engine.whole = whole(t, now); engine.law.windX = (float) w.x(); engine.law.windZ = (float) w.z();
             // the wind's ground is the last one's that gives, whoever waits
             for (Event s : events) { double until = s.age(t, now) + step; if (until > 0 && !(until <= s.given)) engine.law.ground = (float) s.ground; }
             // of very many the engine may have no place for all: who had to wait goes first, and gives at once what it owes
