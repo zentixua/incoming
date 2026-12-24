@@ -42,10 +42,20 @@ class LandBlastTest {
             MatterSource all = WaterBlast.of(shot, 2, 50, 1, false, 3), few = WaterBlast.of(shot, 2, 50, 1, true, 3);
             assertEquals(all.total().grains(), few.total().grains(), 1e-9 * all.total().grains());
             assertEquals(all.total().mist(), few.total().mist(), 1e-9 * all.total().mist());
+            assertEquals(all.total().coarse(), few.total().coarse(), 1e-9 * all.total().coarse());
             assertEquals(up(all), up(few), .15 * up(all), "the air is driven as hard");
             assertEquals(wide(all), wide(few), .25 * wide(all), kg + " kg");
             assertTrue(few.emitters().size() <= 14, "a raid's step stays small: " + few.emitters().size());
         }
+    }
+
+    /** What a low column splashes up is down again soon: mist never settles, so a block of TNT in a pond would hide it for as long as the wind lets it. */
+    @Test
+    void lowColumnSplashesMoreThanItClouds() {
+        MatterSource pond = WaterBlast.of(new Shot(19, 0, 0, 0, 0, 0, 0, 0), 2, 3, WaterBlast.LOWER, false, 3);
+        assertTrue(pond.total().mist() > 0 && pond.total().mist() < .2 * pond.total().coarse());
+        MatterSource sea = MatterSource.of(WaterBlast.thrown(600, 200, 1e8, false, 3));
+        assertTrue(sea.total().mist() > 0 && sea.total().coarse() == 0, "a high one leaves a cloud");
     }
 
     private static double up(MatterSource s) {
