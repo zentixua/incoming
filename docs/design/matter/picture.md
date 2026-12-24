@@ -51,7 +51,7 @@ light and transmittance in front of a point (layer quads, probes, glass).
 - `w` of the way apart from the bulk's is how broken the matter is: made by shear and wherever a source or a wave gives matter,
   carried by the gas, spent in `calm` seconds. The first pair's own `w` is the same, and over 1 how far that phase's lumps are drawn out (it is not carried on, or drawn-out haze would never
   smooth); the second's is the share of its second phase. How it is made and spent goes by the cell: an eddy twice as wide turns 2^⅔ times slower and lives as much longer
-  (Kolmogorov), so a raid's cloud in cells of 8 m keeps its billows; cells over 16 m go as those of 16. Old haze is smooth, a young front is crisp. It is carried by the matter, not by
+  (Kolmogorov), so a raid's cloud in cells of 8 m keeps its billows, and a mushroom's stem in cells of 128 m. Old haze smooths in `calm` × cell^⅔ (1.5 minutes in cells of 16 m, 6 in 128 m), a young front is crisp. It is carried by the matter, not by
   volume: clean air has no say, or outlines, where air and matter mix, would go smooth first.
 
 ## Light
