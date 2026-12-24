@@ -115,7 +115,7 @@ void main() {
     vec3 w = vec3(d[1].z - d[2].y, d[2].x - d[0].z, d[0].y - d[1].x);
     // the wind's own shear breaks nothing; an eddy of twice the size turns 2^(2/3) times slower and lives as much longer (Kolmogorov), so a cloud in
     // large cells is as broken as one in small, a column kilometres high too
-    vec3 lean = (mean(here + vec3(0, h.y, 0)) - mean(here - vec3(0, h.y, 0))) / (2. * h.y); vec3 own = vec3(lean.z, 0., -lean.x);
+    vec3 lean = (mean(aloft(here + vec3(0, h.y, 0), h)) - mean(aloft(here - vec3(0, h.y, 0), h))) / (2. * h.y); vec3 own = vec3(lean.z, 0., -lean.x);
     w -= own * clamp(dot(w, own) / max(dot(own, own), 1e-9), 0., 1.);        // no more of it than there is: in a room there is none
     float slow = pow(max(h.x, 1.), .667);
     float made = max(smoothstep(.08, .8, length(w) * slow), given(bi, here, h)), left = exp(-DT / (CALM * slow));

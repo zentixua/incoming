@@ -396,10 +396,11 @@ jobs:
         timeout-minutes: 6
         run: tools/matter_lab/run.sh rooms "$RUNNER_TEMP/far" only=far guess=0
 
-      # On the CPU display, about a minute: big pieces of houses fall through their own dust; no dust is made or lost.
-      - name: Matter kept while houses fall
+      # On the CPU display, about a minute: big pieces of houses fall through their own dust; no dust is made or lost. The wind over open ground is the
+      # same in the lowest cells of a new brick.
+      - name: Matter kept while houses fall, wind kept at the ground
         timeout-minutes: 6
-        run: tools/matter_lab/run.sh rooms "$RUNNER_TEMP/falls" only=falls
+        run: tools/matter_lab/run.sh rooms "$RUNNER_TEMP/falls" only=ground,falls
 
       # On the CPU display, under a minute: wind and fires over hills in the coarse cells of a detonation; air does not leak away in cells that hold hardly any.
       - name: Air kept between hills

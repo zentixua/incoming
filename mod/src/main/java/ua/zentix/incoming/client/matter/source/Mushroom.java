@@ -55,11 +55,11 @@ public final class Mushroom {
     }
 
     /**
-     * The finest cells for the cloud when its cap is so wide, blocks: a tenth of the cap's radius, and at most a third of the ball's. With a third from the
-     * start the young cap was a box of a few cells; with finer ones for all of the rise the grown cap parted into three or four towers.
+     * The finest cells for the cloud when its cap is so wide, blocks: a tenth of the cap's radius while it is still the ball, where fewer make it a box; a fifth
+     * from 1.75 of the ball's on. With finer ones the grown cap parts into towers, or tips over in the wind.
      */
     public static DoubleUnaryOperator cell(double kt, double hob, boolean surface, double scale) {
-        double most = MushroomModel.shape(1, kt, hob, surface).capR() * scale / 3; return radius -> Math.min(radius / 10, most);
+        double ball = MushroomModel.shape(1, kt, hob, surface).capR() * scale; return radius -> radius * (.1 + .1 * Math.clamp((radius / ball - 1.25) / .5, 0., 1.));
     }
 
     /** Where the cap is at an age, a ball: blocks from the burst's place, seconds of the engine. */

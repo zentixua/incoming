@@ -25,7 +25,7 @@ void main() {
     uint lT = 0u, lS = 0u, lD = 0u, lF = 0u, lV = 0u, lW = 0u, lR = 0u, bad = 0u; vec4 lQ = vec4(0); float lH = 0.; bool holds = false, fast = false, tears = false;
     for (int i = 0; i < 8; i++) {
         ivec3 c = 2 * ivec3(gl_LocalInvocationID) + oct(i) + 8 * o, t = tex(bi, c); vec4 s = vec4(0), u = texelFetch(U, t, 0), a = whole(bi, t, texelFetch(A, t, 0));
-        float own = length(u.xyz - wind(pos(bi, vec3(c) + .5), h.x)); lW = max(lW, uint(own * 100.));
+        float own = length(u.xyz - wind(pos(bi, vec3(c) + .5), h)); lW = max(lW, uint(own * 100.));
 #ifdef SOLID
         if (bodied(bi) && any(greaterThanEqual(abs(u.xyz), vec3(.999 * LIMIT)))) lW |= 0x80000000u;      // the net holds it
 #endif

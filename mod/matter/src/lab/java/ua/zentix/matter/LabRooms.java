@@ -5,6 +5,9 @@ import ua.zentix.matter.source.Dust;
 import ua.zentix.matter.source.Emitter;
 import ua.zentix.matter.source.Shape;
 
+import org.lwjgl.opengl.GL11C;
+import org.lwjgl.opengl.GL12C;
+
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
@@ -13,7 +16,8 @@ import java.util.Map;
 import java.util.Random;
 
 /**
- * Blocks that shut air in and blocks that change under it, with the engine's own types alone. {@code house}: hot gas is made in a shut house in the first
+ * Blocks that shut air in and blocks that change under it, with the engine's own types alone. {@code ground}: an even wind over open ground is the same in the lowest
+ * cells of every new brick. {@code house}: hot gas is made in a shut house in the first
  * hundredths of a second; its walls stand for a second, then break block by block, and rubble fills cells full of smoke. {@code crater}: gas is made on open ground
  * while a hole of a few blocks opens under it, which the coarse cells hardly see. {@code falls}: big pieces of houses come down through their own dust across the edges of the levels. {@code apart}, only by name, for it takes nine minutes: an old cloud 3 km away and ten blasts along a row of houses that break, in 192 bricks.
  */
@@ -23,7 +27,8 @@ final class LabRooms {
     private static double f(Map<String, String> set, String k, double or) { return set.containsKey(k) ? Double.parseDouble(set.get(k)) : or; }
 
     static void run(File out, Map<String, String> set) throws Exception {
-        List<String> only = set.containsKey("only") ? List.of(set.get("only").split(",")) : List.of("house", "crater", "falls"); boolean bad = false;
+        List<String> only = set.containsKey("only") ? List.of(set.get("only").split(",")) : List.of("ground", "house", "crater", "falls"); boolean bad = false;
+        if (only.contains("ground")) bad |= ground(out, set);
         if (only.contains("house")) bad |= house(out, set);
         if (only.contains("crater")) bad |= crater(out, set);
         if (only.contains("apart")) bad |= apart(out, set);
@@ -33,6 +38,37 @@ final class LabRooms {
         if (only.contains("falls")) bad |= falls(out, set);
         if (only.contains("far")) { bad |= far(out, set, false); bad |= far(out, set, true); }
         if (bad) System.exit(1);
+    }
+
+    /**
+     * New bricks take the wind of their parents, whose shut faces under the ground hold none: mixed in, they took more than half of it. And where the ground cuts the
+     * tallest cells above their middle ({@code at} 65: a flat world's), all bricks were born in half the wind. Either shear rolled a rising ball over.
+     */
+    private static boolean ground(File out, Map<String, String> set) throws Exception {
+        boolean fails = false; float wind = (float) f(set, "wind", 6);
+        for (int at : set.containsKey("at") ? new int[]{(int) f(set, "at", 0)} : new int[]{0, 65}) {
+            LabWorld w = new LabWorld(-64, -64, 128, 128, at - 16, at + 32); w.hills = (x, z) -> at; MatterLab lab = new MatterLab(w, (int) f(set, "bricks", 200), out); MatterEngine e = lab.engine;
+            e.vast = true; e.law.ground = at; e.law.windX = wind; e.law.angle = (float) f(set, "angle", .06); e.eye(-10, at + 5, -40); lab.upload(); double least = 9; long t0 = System.nanoTime();
+            for (int k = 0; k < 10; k++) {
+                e.step(.1f, k > 0 ? List.of() : List.of(new Release(6, at + 3, 6, Shape.ball(0, 0, 0, 12), new Amounts(100, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0), wind, 0, Dust.GREY, false)));
+                double low = low(e, at); least = Math.min(least, low / wind);
+                if (set.containsKey("log")) System.out.printf(Locale.ROOT, "ground %d t %.1f bricks %s: the lowest cells %.2f of %.2f m/s%n", at, e.time(), java.util.Arrays.toString(e.bricksByLevel()), low, wind);
+            }
+            boolean bad = !(least > 1); fails |= bad;
+            System.out.printf(Locale.ROOT, "ground at %d: %s; the lowest cells keep at least %.2f of the wind at 10 m, %.0f s%n", at, bad ? "FAILS" : "holds", least, (System.nanoTime() - t0) / 1e9); e.close();
+        }
+        return fails;
+    }
+
+    /** The east wind in the finest bricks' cells that stand on the ground, the mean, m/s. */
+    private static double low(MatterEngine e, int at) {
+        int pad = MatterEngine.PAD, ax = e.ax, ay = e.ay; java.nio.FloatBuffer v = org.lwjgl.system.MemoryUtil.memAllocFloat(ax * pad * ay * pad * e.az * pad * 4); double sum = 0; int n = 0;
+        GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, e.u); GL11C.glGetTexImage(GL12C.GL_TEXTURE_3D, 0, GL11C.GL_RGBA, GL11C.GL_FLOAT, v);
+        for (Brick b : e.grid.at) {
+            if (b == null || !java.util.Arrays.stream(b.child).allMatch(java.util.Objects::isNull)) continue; int y = (int) Math.floor(at / MatterGrid.UP[b.level]) - 16 * b.y; if (y < 0 || y > 15) continue;
+            for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) { sum += v.get(4 * (b.slot % ax * pad + 1 + x + ax * pad * (b.slot / ax % ay * pad + 1 + y + ay * pad * (b.slot / (ax * ay) * pad + 1 + z)))); n++; }
+        }
+        org.lwjgl.system.MemoryUtil.memFree(v); return sum / n;
     }
 
     private static boolean house(File out, Map<String, String> set) throws Exception {

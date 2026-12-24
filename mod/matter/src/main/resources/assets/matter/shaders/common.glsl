@@ -32,8 +32,11 @@ vec3 gust(vec3 p, float h, out vec3 change) {
     return v;
 }
 vec3 mean(vec3 p) { return vec3(WIND.x, 0., WIND.z) * pow(clamp(p.y - WIND.y, .5, 1e4) / WIND.w, .15); }
+// Where the wind of a cell with its middle at p, h.y high, is asked: in the middle of what stands over the ground. The middle of a tall cell may be under it: that
+// cell had half the wind, and every finer one born of it.
+vec3 aloft(vec3 p, vec3 h) { float top = p.y + .5 * h.y; if (top > WIND.y && p.y - .5 * h.y < WIND.y) p.y = .5 * (top + WIND.y); return p; }
 // The world's wind at p for cells of h metres.
-vec3 wind(vec3 p, float h) { vec3 change; return mean(p) + gust(p, h, change); }
+vec3 wind(vec3 p, vec3 h) { vec3 change; return mean(aloft(p, h)) + gust(p, h.x, change); }
 // Some air of the brick has a shut face over it (Brick.under): it may have no way out.
 // Flags of a brick (Brick.flags): 1 walls, 2 a body, 4 air under a shut face. Whoever asks for one leaves the others out.
 bool walled(int b) { return (br[b].base.w & 3) != 0; }
