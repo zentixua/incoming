@@ -260,8 +260,8 @@ public final class SmokeRibbons {
     }
 
     /**
-     * Trails of a strike's burning pieces, {@code puffs} long together, of the {@code n}-th age, heat and way to the eye, laid into {@code out} and planned no
-     * further ({@code StrikeRehearsal}). On the client thread, whose caches they use.
+     * Trails of a strike's burning pieces, {@code puffs} long together, of the {@code n}-th age, heat and way to the eye, planned and laid into {@code out}
+     * ({@code StrikeRehearsal}). On the client thread, whose caches they use.
      */
     static void warm(FarView view, int puffs, int n, Out out) {
         Draw into = new Draw();
@@ -275,8 +275,11 @@ public final class SmokeRibbons {
         p.draw(0.05 * puffs + old, (ax, ay, az, sigmaA, sootA, dustA, bx, by, bz, sigmaB, sootB, dustB, r, g, bl, alongA, alongB, ageA, ageB) ->
                 strip(into, view, out, ax, ay, az, sigmaA, sootA, dustA, bx, by, bz, sigmaB, sootB, dustB, r, g, bl, 1, alongA, alongB, ageA, ageB, 1, joint, a, b));
         p.end();
-        into.forget();
-        into.veilClear();
+        // the way of a frame: planned, then drawn from the plan
+        Recording plan = new Recording();
+        into.seal(plan);
+        into.flush();
+        if (plan.fits(view)) plan.replay(view, out, new Draw());
     }
 
     /**

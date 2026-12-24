@@ -211,7 +211,8 @@ public final class Fragments {
             Fragment f = new Fragment(level, state, from, kind, x, y, z, vx, vy, vz, size, terminalMps, wind, 0, LIFE_MAX, edge);
             for (int i = 0; i < 8; i++) f.tick();
             // some go on in the game's own list, with whatever other mods do there, too small to be seen
-            if (RANDOM.nextInt(12) == 0) {
+            if (shown < SHOWN && !Minecraft.getInstance().isPaused() && RANDOM.nextInt(12) == 0) {
+                shown++;
                 f.unseen = true;
                 f.setLifetime(60);
                 Minecraft.getInstance().particleEngine.add(f);
@@ -234,6 +235,9 @@ public final class Fragments {
 
     /** Pieces are made and flown a few ticks: none is counted or seen ({@link StrikeRehearsal}). */
     private static boolean rehearsing;
+    /** Of them given to the game's own list so far, and at most. */
+    private static int shown;
+    private static final int SHOWN = 300;
     /** Pieces of one source in it. */
     private static int tried;
 

@@ -37,7 +37,9 @@ public final class StrikeRehearsal {
     private static final long[] LONGEST = new long[STEPS];
     private static final FxQuads QUADS = new FxQuads();
     private static long spent;
-    private static int turn;
+    private static int turn, thrown, laid;
+    /** Throws of {@link #pieces}: their ticks are the game's, outside a frame's share. The first of them with a spark, for which all of the layer is drawn. */
+    private static final int THROWN = 200, SPARKS = 60;
 
     private StrikeRehearsal() {}
 
@@ -58,7 +60,7 @@ public final class StrikeRehearsal {
         if (spent < ALL) return;
         StringBuilder longest = new StringBuilder();
         for (int i = 0; i < STEPS; i++) longest.append(String.format(Locale.ROOT, " %s %.1f", NAMES[i], LONGEST[i] / 1e6));
-        Incoming.LOG.info("A strike's landing rehearsed: {} steps, the longest, ms:{}", turn, longest);
+        Incoming.LOG.info("A strike's landing rehearsed: {} steps, {} quads of trails, the longest, ms:{}", turn, laid, longest);
     }
 
     private static void step(int n, ClientLevel level, FarView view, Vec3 eye) {
@@ -66,7 +68,10 @@ public final class StrikeRehearsal {
         Vec3 blast = eye.add(12 * Math.cos(a), 0, 12 * Math.sin(a));
         int small = Math.min(1 + n / STEPS, 24);       // the first ones are the slow ones
         switch (n % STEPS) {
-            case 0 -> FarRenderer.warm(view, 3 + small, n / STEPS, QUADS);
+            case 0 -> {
+                FarRenderer.warm(view, 3 + small, n / STEPS, QUADS);
+                laid += QUADS.size();
+            }
             case 1 -> FragmentHits.rehearse(level, WeaponType.DRONE, blast, n);
             case 2 -> Fragments.rehearse(small, () -> {
                 BlastSource s = BlastSource.of(WeaponType.DRONE, false);
@@ -75,7 +80,10 @@ public final class StrikeRehearsal {
                 else NearLitter.spawn(level, s.chargeKg(), true, blast, eye, 0, random);
             });
             case 3 -> BlastSound.rehearse(level, eye, blast, BlastSounds.charge(BlastSource.of(WeaponType.DRONE, false)), n);
-            default -> pieces(level, eye.add(3 * Math.cos(a), 1, 3 * Math.sin(a)), n);
+            default -> {
+                // a paused game draws but does not tick: all of them would wait for the first tick
+                if (thrown < THROWN && !Minecraft.getInstance().isPaused()) pieces(level, eye.add(3 * Math.cos(a), 1, 3 * Math.sin(a)), thrown++);
+            }
         }
     }
 
@@ -84,7 +92,7 @@ public final class StrikeRehearsal {
     /** One of each kind, thrown from {@code at} as a blast throws them. */
     private static void pieces(ClientLevel level, Vec3 at, int n) {
         ParticleEngine engine = Minecraft.getInstance().particleEngine;
-        BlockState of = OF[n / STEPS % OF.length];
+        BlockState of = OF[n % OF.length];
         RandomSource random = RandomSource.create(n);
         Vec3 v = Explosions.dir(random, 0).scale(0.2 + random.nextDouble());
         BlastEffects.Clod clod = new BlastEffects.Clod(level, at, of, 60).unseen();
@@ -96,6 +104,6 @@ public final class StrikeRehearsal {
             bit.setParticleSpeed(-v.x, v.y, -v.z);
         }
         // a spark only adds light: black adds none
-        Fx.spark().vel(v).color(0, 0).life(30).gravity(0.04f).drag(0.96f).streak(n % 2).spent().spawn(level, at);
+        if (n < SPARKS) Fx.spark().vel(v).color(0, 0).life(30).gravity(0.04f).drag(0.96f).streak(n % 2).spent().spawn(level, at);
     }
 }
