@@ -2,10 +2,13 @@ package ua.zentix.destruction.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import java.lang.ref.WeakReference;
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -40,20 +43,21 @@ final class FirstDraws {
     /** Longest the code is run beforehand, ns. */
     private static final long CODE = 400_000_000;
 
-    /** By kind the program it was last drawn with: the player's view, then the sun's. */
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private final WeakReference<ShaderInstance>[] drawn = new WeakReference[KINDS.size() + CAST];
-    private WeakReference<ShaderInstance> bits = new WeakReference<>(null);
+    /** By kind the programs it was drawn with, the player's view and then the sun's; a camera's view may use others than the player's. */
+    private final List<Set<ShaderInstance>> drawn = Stream.generate(FirstDraws::none).limit(KINDS.size() + CAST).toList();
+    private final Set<ShaderInstance> bits = none();
+
+    private static Set<ShaderInstance> none() {
+        return Collections.newSetFromMap(new WeakHashMap<>());
+    }
 
     /** One face without size before the eye, of a kind not yet drawn with the program it has now; its kind, null: all are. */
     @Nullable
     RenderType next(MultiBufferSource buffers, @Nullable PoseStack.Pose sun) {
         for (int i = 0; i < (sun == null ? KINDS.size() : CAST); i++) {
-            int slot = sun == null ? i : KINDS.size() + i;
             Kind k = KINDS.get(i);
             ShaderInstance now = k.shader.get();
-            if (now == null || drawn[slot] != null && drawn[slot].get() == now) continue;
-            drawn[slot] = new WeakReference<>(now);
+            if (now == null || !drawn.get(sun == null ? i : KINDS.size() + i).add(now)) continue;
             Vector3f at = Minecraft.getInstance().gameRenderer.getMainCamera().getLookVector();
             VertexConsumer out = buffers.getBuffer(k.type);
             for (int c = 0; c < 4; c++)
@@ -66,8 +70,7 @@ final class FirstDraws {
     /** The same of the game's bits of blocks: one without size. */
     void bits(ClientLevel level, Vec3 eye) {
         ShaderInstance now = GameRenderer.getParticleShader();
-        if (now == null || bits.get() == now) return;
-        bits = new WeakReference<>(now);
+        if (now == null || !bits.add(now)) return;
         Vector3f to = Minecraft.getInstance().gameRenderer.getMainCamera().getLookVector();
         var bit = new TerrainParticle(level, eye.x + to.x * 4, eye.y + to.y * 4, eye.z + to.z * 4, 0, 0, 0, Blocks.STONE.defaultBlockState());
         bit.scale(0);
