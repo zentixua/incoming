@@ -908,6 +908,7 @@ public final class MatterEngine {
             }
             b.shades = tau > (b.shades ? 5e-4f : 1e-3f);        // 1 % of the sun through the whole brick
             boolean busy = tau > law.faint || heat > law.tepid;
+            b.empty = tau <= law.faint;
             b.idle = busy ? Math.min(b.idle + 1, 0) : b.idle + 1;
             int want = levelFor(b);
             // no detail over the neighbours' mean: the parent says the same
@@ -952,7 +953,7 @@ public final class MatterEngine {
     private void grains(Brick[] of) {
         for (Brick b : of) {
             if (b == null || grid.at[b.slot] != b) continue;
-            int grain = Math.clamp(b.grain + (b.smooth > 0 ? 1 : -1), 0, 4); if (grain != b.grain) { b.grain = grain; word(b, 11, grain); }
+            int grain = b.turned(); if (grain != b.grain) { b.grain = grain; word(b, 11, grain); }
         }
     }
 }

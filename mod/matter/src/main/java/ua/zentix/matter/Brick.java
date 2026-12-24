@@ -26,6 +26,8 @@ final class Brick {
     int sides;
     /** Matter of the brick beside it is about to enter, as the last reading said. */
     boolean claimed;
+    /** It held no matter at the last reading. Never so before the first. */
+    boolean empty;
     /** What its blocks let through was read; its cells while they wait to be sent. */
     boolean opened;
     java.nio.ByteBuffer cells;
@@ -47,6 +49,12 @@ final class Brick {
 
     /** Whether it is dropped after a reading: full of blocks, empty, or without detail over its parent for {@code patience} steps and no neighbour's matter about to enter. */
     boolean leaves(int patience) { return full || idle > 5 || !claimed && smooth > patience && parent != null; }
+
+    /**
+     * {@link #grain} after a reading. Clear air kept before matter that comes says more than the parent, whose wide cells spread that matter over it:
+     * seen as the parent it held a dark blurred scrap apart from the cloud.
+     */
+    int turned() { return Math.clamp(grain + (smooth > 0 && !(empty && claimed) ? 1 : -1), 0, 4); }
 
     int flags() { return (walls ? 1 : 0) | (body ? 2 : 0) | (under ? 4 : 0); }
 
