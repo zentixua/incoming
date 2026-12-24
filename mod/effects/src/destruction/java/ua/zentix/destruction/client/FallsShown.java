@@ -78,6 +78,7 @@ public final class FallsShown {
 
     private final Int2ObjectOpenHashMap<One> all = new Int2ObjectOpenHashMap<>();
     private final RandomSource random = RandomSource.create();
+    private final FirstDraws firsts = new FirstDraws();
     private long last;
     /** For the lab. */
     public int faces, pieces;
@@ -311,15 +312,20 @@ public final class FallsShown {
 
     void draw(Vec3 eye, Frustum view) {
         faces = pieces = 0;
+        FirstDraws.code();
+        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+        RenderType first = firsts.next(buffers, null);
+        if (first != null) buffers.endBatch(first);
+        else if (Minecraft.getInstance().level != null && !firsts.cracks(Minecraft.getInstance().level)) firsts.bits(Minecraft.getInstance().level, eye);
         if (all.isEmpty()) return;
         long t = System.nanoTime();
-        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
         for (RenderType type : draw(buffers, null, eye, view)) buffers.endBatch(type);
         drawNs = System.nanoTime() - t;
     }
 
     /** The same bodies into the shadow map of a shader pack. */
     void shadows(MultiBufferSource buffers, PoseStack.Pose sun, Frustum view, Vec3 eye) {
+        firsts.next(buffers, sun);
         if (!all.isEmpty()) draw(buffers, sun, eye, view);
     }
 
@@ -370,7 +376,10 @@ public final class FallsShown {
         }
         for (Placed p : placed) for (PieceMesh.Layer l : p.mesh.layers) used.add(l.type());
         // one kind of drawing after another: every change from one to the next is a draw call of its own
-        for (RenderType type : used) for (Placed p : placed) for (PieceMesh.Layer l : p.mesh.layers) if (l.type() == type) put(buffers, sun, l, p);
+        for (RenderType type : used) for (Placed p : placed) for (PieceMesh.Layer l : p.mesh.layers) if (l.type() == type) {
+            int shown = put(buffers, sun, l, p);
+            if (sun == null) faces += shown;
+        }
         return used;
     }
 
@@ -381,9 +390,14 @@ public final class FallsShown {
         return LevelRenderer.getLightColor(level, p);
     }
 
-    private void put(MultiBufferSource buffers, @Nullable PoseStack.Pose sun, PieceMesh.Layer l, Placed at) {
+    /** Draws it nowhere, for the machine to know the way. */
+    static void rehearse(PieceMesh m) {
+        for (PieceMesh.Layer l : m.layers) put(type -> FirstDraws.NOWHERE, null, l, new Placed(m, new Matrix3f().rotateX(1), 2, 3, 4));
+    }
+
+    private static int put(MultiBufferSource buffers, @Nullable PoseStack.Pose sun, PieceMesh.Layer l, Placed at) {
         // ice lets the light through
-        if (sun != null && l.type() == RenderType.translucentMovingBlock()) return;
+        if (sun != null && l.type() == RenderType.translucentMovingBlock()) return 0;
         PieceMesh m = at.mesh;
         Matrix3f t = at.turn;
         float x = at.x, y = at.y, z = at.z;
@@ -396,6 +410,7 @@ public final class FallsShown {
             sz = to.m22();
         }
         VertexConsumer out = buffers.getBuffer(l.type());
+        int shown = 0;
         float[] c = l.corners(), n = l.normals();
         for (int f = 0; f < l.block().length; f++) {
             float ax = n[f * 3], ay = n[f * 3 + 1], az = n[f * 3 + 2];
@@ -414,8 +429,9 @@ public final class FallsShown {
                 (sun == null ? out.addVertex(qx, qy, qz) : out.addVertex(sun, qx, qy, qz))
                         .setColor(c[o + 5] * shade, c[o + 6] * shade, c[o + 7] * shade, 1).setUv(c[o + 3], c[o + 4]).setLight(light).setNormal(nx, ny, nz);
             }
-            if (sun == null) faces++;
+            shown++;
         }
+        return shown;
     }
 
     /** The nearest turn in which a cube fits the grid. */

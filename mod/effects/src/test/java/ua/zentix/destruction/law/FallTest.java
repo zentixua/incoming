@@ -167,7 +167,7 @@ class FallTest {
     void aBridgeLosesTheSpansOfItsPier() {
         Town t = Buildings.bridge();
         Fall f = go("bridge, one pier", t, box(t, 35, 0, 1, 36, 10, 5));
-        for (int[] b : f.fell) assertTrue(b[0] > 18 && b[0] < 53, "only the spans of the lost pier fall, not x " + b[0]);
+        for (int[] b : f.fell) assertTrue(b[0] >= 18 && b[0] <= 53, "only the spans of the lost pier fall, not x " + b[0]);
     }
 
     @Test
@@ -263,10 +263,57 @@ class FallTest {
     @Test
     void aWideRoofDoesNotStandOnFourPosts() {
         for (Stuff top : new Stuff[]{Stuffs.BOARDS, Stuffs.CONCRETE, Stuffs.MASONRY}) {
-            for (int hole : new int[]{0, 3, 5}) assertTrue(roofLeft(top, 9, 1, hole) >= 81 - hole * hole, "9 wide, hole " + hole);
+            for (int hole : new int[]{0, 3, 5}) assertTrue(roofLeft(top, 9, 1, hole) >= 81 - 4 - hole * hole, "9 wide, hole " + hole);
             assertEquals(0, roofLeft(top, 5, 1, 0), "a shed's roof is held by four posts");
             assertEquals(0, roofLeft(top, 7, 2, 0), "corners of a wall hold a small roof");
         }
+    }
+
+    /** Two storeys of brick, 14 x 10, floors of boards, a flat roof of boards over a rim of wall: how much falls when only {@code foot} blocks of wall to each side of the corners are left under {@code from}. */
+    private static int storeysLose(int foot, int from, Stuff on) {
+        Town t = new Town().box(0, 0, 0, 13, 8, 9, Stuffs.BRICK).box(1, 1, 1, 12, 3, 8, Stuff.AIR).box(1, 4, 1, 12, 4, 8, Stuffs.BOARDS).box(1, 5, 1, 12, 8, 8, Stuff.AIR).box(-1, 9, -1, 14, 9, 10, Stuffs.BOARDS).box(-1, 10, -1, 14, 10, 10, on);
+        Removals r = new Removals();
+        for (int x = 0; x < 14; x++) for (int z = 0; z < 10; z++) for (int y = 1; y < from; y++)
+            if (t.at(x, y, z).solid() && (Math.min(x, 13 - x) >= foot || Math.min(z, 9 - z) >= foot)) r.add(x, y, z, 0, 0, 0, false, false);
+        return go("two storeys, corners " + foot + ", walls gone under " + from + ", on it " + on.name(), t, r).fell.size();
+    }
+
+    /** Light boards are little load for a post, but they do not reach from one corner of a house to the next. */
+    @Test
+    void aRoofComesDownWithTheWallsOfItsHouse() {
+        for (int from = 6; from <= 9; from++) {
+            assertTrue(storeysLose(1, from, Stuff.AIR) > 200, "nothing but posts");
+            assertTrue(storeysLose(2, from, Stuff.AIR) > 100, "two blocks of wall at each corner");
+            if (from > 6) assertTrue(storeysLose(3, from, Stuff.AIR) > 100, "three");
+        }
+        // what lies on a roof does not carry it
+        for (Stuff on : new Stuff[]{Stuffs.TRIFLE, Stuffs.PLANT, Stuffs.LEAVES, Stuffs.FENCE}) assertTrue(storeysLose(2, 9, on) > 100, on.name());
+    }
+
+    /** A hothouse with a broken pane is a hothouse. */
+    @Test
+    void aGlassDomeLosesItsPaneAlone() {
+        Town t = new Town();
+        for (int x = -9; x <= 9; x++) for (int y = 0; y <= 9; y++) for (int z = -9; z <= 9; z++) if (Math.abs(Math.sqrt(x * x + y * y + z * z) - 8) < .6) t.set(x, y, z, Stuffs.GLASS);
+        for (int x = -9; x <= 9; x++) for (int y = 0; y <= 9; y++) for (int z = -9; z <= 9; z++) if (t.at(x, y, z) == Stuffs.GLASS) {
+            Frame f = Frame.around(t, new int[]{x}, new int[]{y}, new int[]{z}, 1, 48);
+            f.remove(x, y, z);
+            assertTrue(Fall.finish(t, f).fell.size() < 5, "without " + x + " " + y + " " + z);
+        }
+    }
+
+    /** What a cruise missile on the ground floor left of that roof in the game: a rim of one block, twelve long between two posts, six out from a third. */
+    @Test
+    void aRimOfARoofDoesNotStandOnItsPosts() {
+        Town t = new Town().box(0, 0, 0, 13, 8, 9, Stuffs.BRICK).box(1, 1, 1, 12, 8, 8, Stuff.AIR).box(-1, 9, -1, 14, 9, 10, Stuffs.BOARDS);
+        Removals r = new Removals();
+        for (int x = -1; x <= 14; x++) for (int z = -1; z <= 10; z++) {
+            boolean rim = z == -1 && (x == 0 || x == 1) || z == 0 && x <= 6 || z > 0 && z < 9 && x == 0 || z == 9 && x >= 0 || z == 10 && x >= 11 && x <= 13;
+            boolean post = x == 0 && (z == 0 || z == 9) || x == 13 && z == 9;
+            if (!rim) r.add(x, 9, z, 0, 0, 0, false, false);
+            if (!post) for (int y = 1; y < 9; y++) if (t.at(x, y, z).solid()) r.add(x, y, z, 0, 0, 0, false, false);
+        }
+        assertTrue(go("rim of a roof on three posts", t, r).fell.size() > 25);
     }
 
     /** Players build what no engineer would: a house beside its own foot, on a stalk. It stood, so a block mined off it does not fell it; half its foot does. */

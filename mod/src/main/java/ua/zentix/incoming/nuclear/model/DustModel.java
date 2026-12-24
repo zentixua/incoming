@@ -195,8 +195,11 @@ public final class DustModel {
 
     /** B = 2.87 + 1.58·lg(x/K_s) at x m behind the front (no closer than 6 cm: plate law invalid closer in). */
     static double plate(double behindM) {
-        return 2.87 + 1.58 * Math.log10(Math.max(behindM, 0.06) / ROUGHNESS);
+        return 2.87 + 1.58 * Math.log10(Math.max(behindM, PLATE_FROM) / ROUGHNESS);
     }
+
+    /** Closest to the front the plate law holds, m, and lg of it in roughnesses. */
+    private static final double PLATE_FROM = 0.06, PLATE_LG = Math.log10(PLATE_FROM / ROUGHNESS);
 
     /** Ground friction velocity under wind U, m/s, at x m behind the front. */
     static double friction(double windMs, double behindM) {
@@ -229,18 +232,29 @@ public final class DustModel {
     }
 
     /**
+     * What {@link #soil} needs of its step's middle, a share x of the phase: lg of the step's number, wind over that at the front
+     * (1 − x)·e^(−x), and that to the 1.24.
+     */
+    private static final double[] STEP_LG = new double[LIFT_STEPS], STEP_WIND = new double[LIFT_STEPS], STEP_LIFT = new double[LIFT_STEPS];
+    private static final double SQRT2 = Math.sqrt(2);
+
+    static {
+        for (int i = 0; i < LIFT_STEPS; i++) {
+            double x = (i + 0.5) / LIFT_STEPS;
+            STEP_LG[i] = Math.log10(i + 0.5);
+            STEP_WIND[i] = (1 - x) * Math.exp(-x);
+            STEP_LIFT[i] = Math.pow(STEP_WIND[i], 1.24);
+        }
+    }
+
+    /**
      * Soil lofted over the positive phase (kg/m²) under front pressure {@code kpa}: entrainment by decaying ground-aligned
      * wind (dynamic pressure share {@code along}), at x = U_s·τ meters behind the front (midpoints of {@value #LIFT_STEPS}
      * steps); no supply limit. Estimate: wind blows over the pressure positive phase {@code positiveS}, decaying with its
      * shape (1 − x)·e^(−x), while the review (§8.1) links entrainment to the usually somewhat longer dynamic-pressure phase;
      * the model has no separate dynamic-pressure phase duration by burst height.
-     */
-    static double soil(double kpa, double along, double positiveS, double threshold) {
-        return soil(kpa, along, positiveS, threshold, 0);
-    }
-
-    /**
-     * The same with saltation developing over {@code develop} s (0 — immediate, as for a steady layer): saltation flux at t
+     * <p>
+     * Saltation develops over {@code develop} s (0 — immediate, as for a steady layer): saltation flux at t
      * behind the front is × (1 − e^(−t/develop)). Suspension (from 10 thresholds, Mirels — dust injection into the shock
      * boundary layer) has no delay.
      */
@@ -251,14 +265,15 @@ public final class DustModel {
         // c·u*³ = salt·u*³/b^1.25 (b^1.24·1.25 / b^2.8 = 1/b^1.25)
         double edge = SUSPEND * threshold, low = Math.pow(threshold, 0.24);
         double salt = 1.80 * rho * Math.pow(edge * Math.sqrt(2), 1.24) / (low * edge * edge * edge * (1 - 1 / (SUSPEND * SUSPEND)));
-        double m = 0, dt = positiveS / LIFT_STEPS;
+        double fast = 1.80 * rho * Math.pow(u0, 1.24) / low;
+        double m = 0, dt = positiveS / LIFT_STEPS, step = Math.log10(front * dt / ROUGHNESS);
         for (int i = 0; i < LIFT_STEPS; i++) {
-            double t = (i + 0.5) * dt, x = t / positiveS, wind = u0 * (1 - x) * Math.exp(-x);
-            double b = plate(front * t), bq = Math.pow(b, 1.25), us = wind / (Math.sqrt(2) * bq);
+            // plate(front·t), bq = b^1.25
+            double b = 2.87 + 1.58 * Math.max(step + STEP_LG[i], PLATE_LG), bq = b * Math.sqrt(Math.sqrt(b)), us = u0 * STEP_WIND[i] / (SQRT2 * bq);
             // wind decays over the phase while the ground layer grows: once below threshold, stays so until phase end
             if (us <= threshold) break;
-            double f = us >= edge ? 1.80 * rho * Math.pow(wind, 1.24) / (low * Math.pow(b, 2.80))
-                    : salt * us * us * us * (1 - threshold * threshold / (us * us)) / bq * (develop > 0 ? 1 - Math.exp(-t / develop) : 1);
+            double f = us >= edge ? fast * STEP_LIFT[i] / Math.pow(b, 2.80)
+                    : salt * us * us * us * (1 - threshold * threshold / (us * us)) / bq * (develop > 0 ? 1 - Math.exp(-(i + 0.5) * dt / develop) : 1);
             m += f * dt;
         }
         return m;
@@ -282,12 +297,84 @@ public final class DustModel {
      * (surface burst — {@code surfaceBurst}), air visibility {@code visibilityM} (flash light), surface {@code surface}.
      */
     public static Column column(double groundM, double hobM, double yieldKt, boolean surfaceBurst, double visibilityM, Surface surface) {
-        double hob = Math.max(0, hobM), ground = Math.max(0, groundM);
-        // flash fluence on flat ground: from the ball (no closer than its radius), with vertical cosine
-        double ball = FireballModel.maxRadius(yieldKt, surfaceBurst), high = Math.max(hob, ball);
-        double lit = Math.max(Math.hypot(ground, high), ball);
-        double heat = ThermalModel.fluenceCalPerCm2(lit, yieldKt, surfaceBurst, visibilityM) * CAL_PER_CM2 * high / lit;
-        return column(ground, hob, yieldKt, heat, ball, surface);
+        return new Place(groundM, hobM, yieldKt, surfaceBurst, visibilityM).column(surface);
+    }
+
+    /**
+     * What a burst does {@code groundM} m from the epicenter whatever lies there: wave, flash and the height of the layer, computed
+     * once for all surfaces of the place (a detonation's tables ask for up to seven at each distance).
+     */
+    public static final class Place {
+        private final double ground, hob, yieldKt, kpa, positive, along, buoyant, stem, stemFrom, collapse;
+        /** {@link Column#first}; NaN until asked: most of the cost, and how much is lofted does not need it. */
+        private double first = Double.NaN;
+
+        public Place(double groundM, double hobM, double yieldKt, boolean surfaceBurst, double visibilityM) {
+            this.yieldKt = yieldKt;
+            hob = Math.max(0, hobM);
+            ground = Math.max(0, groundM);
+            kpa = BlastModel.kpa(HobBlast.psi(ground, hob, yieldKt));
+            // entrainment wind uses the pressure positive phase, not dynamic pressure (estimate, soil)
+            positive = HobBlast.positivePhaseSeconds(ground, hob, yieldKt);
+            along = HobBlast.alongGround(ground, hob, yieldKt);
+            collapse = destroyed(BlastModel.psi(kpa));
+            // flash fluence on flat ground, J/m²: from the ball (no closer than its radius), with vertical cosine
+            double ball = FireballModel.maxRadius(yieldKt, surfaceBurst), high = Math.max(hob, ball), lit = Math.max(Math.hypot(ground, high), ball);
+            double heat = ThermalModel.fluenceCalPerCm2(lit, yieldKt, surfaceBurst, visibilityM) * CAL_PER_CM2 * high / lit;
+            buoyant = Math.min(TOP_MAX * Math.cbrt(yieldKt / 15), Math.sqrt(2 * (1 + 2 * ENTRAIN) * HEAT_SHARE * heat / (RHO_CP * LAPSE)));
+            stem = stemShare(ground, yieldKt);
+            stemFrom = DustModel.stemFrom(hob, yieldKt, ball);
+        }
+
+        /** Local positive phase, s. */
+        public double positive() {
+            return positive;
+        }
+
+        /** Rise of the layer over ground the flash has heated, m. */
+        public double buoyant() {
+            return buoyant;
+        }
+
+        /** Layer top at blast phase end, m ({@link #waveTop}). */
+        public double first() {
+            if (Double.isNaN(first)) first = waveTop(ground, hob, yieldKt, positive);
+            return first;
+        }
+
+        /**
+         * Soil lofted from {@code surface}, kg/m²: the steady-state law calibrated to Hiroshima ({@link Surface#REFERENCE}); saltation
+         * development changes only when dust rises behind the front (dust-wall head, {@link Place#prompt}), not how much.
+         */
+        private double soil(Surface surface, double develop) {
+            return Math.min(surface.supply(), DustModel.soil(kpa, along, positive, surface.threshold(), develop));
+        }
+
+        /** Dust layer over {@code surface}. */
+        public Column column(Surface surface) {
+            return new Column(positive, soil(surface, 0), surface.debris() * collapse, first(), buoyant, stem, stemFrom, ground, hob, yieldKt);
+        }
+
+        /** All dust lofted from {@code surface}, kg/m² ({@link Column#mass}). */
+        public double mass(Surface surface) {
+            return soil(surface, 0) + surface.debris() * collapse;
+        }
+
+        /** Depth of everything lofted from {@code surface} ({@link Column#lifted}). */
+        public double lifted(Surface surface) {
+            return K_MIX * mass(surface);
+        }
+
+        /**
+         * Share of the dust lofted from {@code surface} that rises at once behind the front, 0..1: suspension (Mirels: from 10
+         * thresholds, injected into the shock boundary layer) and debris dust; the rest is saltation, which develops over
+         * {@link #SALTATION_S}. 1 — nothing lofted.
+         */
+        public double prompt(Surface surface) {
+            // saltation multiplied by 1 − e^(−t/∞) = 0: suspension alone
+            double debris = surface.debris() * collapse, all = soil(surface, 0) + debris;
+            return all <= 0 ? 1 : Math.min(1, (soil(surface, Double.MAX_VALUE) + debris) / all);
+        }
     }
 
     /**
@@ -296,42 +383,10 @@ public final class DustModel {
      * 1988: flux approaches steady state in about a second; saturation length — meters, Andreotti et al., 2010).
      * ⚠ Estimate: e-folding in a quarter second. Suspension near the
      * charge (post-shock injection, Mirels) has no delay. Nuclear total mass stays steady-state (its calibration absorbs the
-     * difference), but the dust-wall head rises with this development behind the front ({@link #prompt}, {@code BlastWall}):
+     * difference), but the dust-wall head rises with this development behind the front ({@link Place#prompt}, {@code BlastWall}):
      * without it, the head jumped to full density right at the front, and its foot was a perfect ring.
      */
     public static final double SALTATION_S = 0.25;
-
-    /**
-     * Dust layer by position and burst: {@code heat} — flash fluence on ground, J/m²; {@code ball} — ball radius, m. Total lofted mass
-     * is the steady-state law calibrated to Hiroshima ({@link Surface#REFERENCE}); saltation development changes only when dust rises
-     * behind the front (dust-wall head, {@link #prompt}), not how much.
-     */
-    private static Column column(double ground, double hob, double yieldKt, double heat, double ball, Surface surface) {
-        double kpa = BlastModel.kpa(HobBlast.psi(ground, hob, yieldKt)), ys = Math.cbrt(yieldKt / 15);
-        // entrainment wind uses the pressure positive phase, not dynamic pressure (estimate, soil)
-        double positive = HobBlast.positivePhaseSeconds(ground, hob, yieldKt), along = HobBlast.alongGround(ground, hob, yieldKt);
-        double soil = Math.min(surface.supply(), soil(kpa, along, positive, surface.threshold()));
-        double debris = surface.debris() * destroyed(BlastModel.psi(kpa));
-        double first = waveTop(ground, hob, yieldKt, positive);
-        double buoyant = Math.min(TOP_MAX * ys, Math.sqrt(2 * (1 + 2 * ENTRAIN) * HEAT_SHARE * heat / (RHO_CP * LAPSE)));
-        return new Column(positive, soil, debris, first, buoyant, stemShare(ground, yieldKt), stemFrom(hob, yieldKt, ball), ground, hob, yieldKt);
-    }
-
-    /**
-     * Share of the dust lofted {@code groundM} m from the epicenter over {@code surface} that rises at once behind the front,
-     * 0..1: suspension (Mirels: from 10 thresholds, injected into the shock boundary layer) and debris dust; the rest is
-     * saltation, which develops over {@link #SALTATION_S}. 1 — nothing lofted.
-     */
-    public static double prompt(double groundM, double hobM, double yieldKt, Surface surface) {
-        double ground = Math.max(0, groundM), hob = Math.max(0, hobM);
-        double kpa = BlastModel.kpa(HobBlast.psi(ground, hob, yieldKt));
-        double positive = HobBlast.positivePhaseSeconds(ground, hob, yieldKt), along = HobBlast.alongGround(ground, hob, yieldKt);
-        double debris = surface.debris() * destroyed(BlastModel.psi(kpa));
-        // saltation multiplied by 1 − e^(−t/∞) = 0: suspension alone
-        double all = Math.min(surface.supply(), soil(kpa, along, positive, surface.threshold())) + debris;
-        double at = Math.min(surface.supply(), soil(kpa, along, positive, surface.threshold(), Double.MAX_VALUE)) + debris;
-        return all <= 0 ? 1 : Math.min(1, at / all);
-    }
 
     /** Stem inflow share at {@code groundM} m from the epicenter ({@link Column#stem}): to {@link #STEM_M}·∛(Y/15), weaker beyond halfway. */
     public static double stemShare(double groundM, double yieldKt) {
@@ -439,12 +494,12 @@ public final class DustModel {
 
     /**
      * Ground range to which the blast lofts dust of depth {@code depth} or more (optical, at blast phase end), m; less dust
-     * beyond. Burst and surface as in {@link #column}. To one meter: each step computes a full layer (entrainment integral),
+     * beyond. Burst and surface as in {@link #column}. To one meter: each step takes the entrainment integral,
      * and the client builds the pall at detonation ({@code PallField}).
      */
     public static double reach(double hobM, double yieldKt, boolean surfaceBurst, double visibilityM, Surface surface, double depth) {
         double hob = Math.max(0, hobM), far = HobBlast.rangeFor(0.1, hob, yieldKt);
-        return Solve.decreasingRoot(r -> column(r, hob, yieldKt, surfaceBurst, visibilityM, surface).lifted(), depth, 1, Math.max(far, 2), 1);
+        return Solve.decreasingRoot(r -> new Place(r, hob, yieldKt, surfaceBurst, visibilityM).lifted(surface), depth, 1, Math.max(far, 2), 1);
     }
 
     /**

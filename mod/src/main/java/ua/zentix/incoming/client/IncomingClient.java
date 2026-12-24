@@ -321,7 +321,7 @@ public final class IncomingClient {
      * Request the background volume noise at world entry as well as resource load (~one second on one core, once per game launch):
      * the fireball is the mushroom volume from the first instant; without launch warning ({@code /incoming nuke now}),
      * it would otherwise have no body for its first second. Also once per launch, warm what detonation builds on the frame
-     * thread ({@link ClientNuclear#warm}: dust wall and pall) and what an ordinary strike does.
+     * thread ({@link ClientNuclear#warm}: dust wall, pall and its ground, mushroom, haze) and what an ordinary strike does.
      */
     private static void login(ClientPlayerNetworkEvent.LoggingIn e) {
         VoxyIngest.login();

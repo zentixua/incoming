@@ -29,20 +29,38 @@ public final class GroundWave {
     private static final double SPRAY = 3.912 / 60;
     /** Buoyancy of heated ground over the square of the layer height it gives, 1/s³. */
     private static final double KINEMATIC = Grains.G / StandardAtmosphere.T0 * DustModel.LAPSE / (2 * (1 + 2 * DustModel.ENTRAIN));
-    private static final DustModel.Column NO_SOIL = new DustModel.Column(1, 0, 0, 1, 0, 0, 0, 0, 0, 1);
 
     /** Wave of a nuclear burst of {@code kt} kilotons in air of visibility {@code visibilityM}, out to where its dust is seen. */
     static Front nuclear(double kt, double hob, boolean surfaceBurst, double visibilityM, double inner) {
-        return build(hob, kt, Math.max(inner, 1), reach(kt, hob, surfaceBurst, visibilityM), (g, r) -> {
-            if (g == Ground.WATER) {
-                double wind = BlastModel.windSpeed(HobBlast.psi(r, hob, kt) * BlastModel.KPA_PER_PSI) * Math.sqrt(HobBlast.alongGround(r, hob, kt));
-                return new Node(SPRAY * WaterModel.spray(wind) * WaterModel.sprayHeight(wind), NO_SOIL);
+        double inside = Math.max(inner, 1), outer = reach(kt, hob, surfaceBurst, visibilityM);
+        if (!(outer > inside)) outer = inside * 2;
+        int kinds = Ground.values().length;
+        double[] r = new double[NODES], arrival = new double[NODES], duration = new double[NODES], top = new double[NODES], heat = new double[NODES];
+        double[][] fine = new double[kinds][NODES], coarse = new double[kinds][NODES], mist = new double[kinds][NODES];
+        for (int i = 0; i < NODES; i++) {
+            r[i] = inside * Math.pow(outer / inside, i / (NODES - 1.0));
+            arrival[i] = HobBlast.arrivalSeconds(r[i], hob, kt);
+            DustModel.Place at = new DustModel.Place(r[i], hob, kt, surfaceBurst, visibilityM);
+            duration[i] = at.positive();
+            top[i] = at.first();
+            // the last node ends the table: nothing beyond it, and no step there
+            if (i == NODES - 1) continue;
+            // the layer over heated ground grows to b² = 2(1 + 2A)·H/(ρ·c_p·Γ): the heat H back from its top b
+            heat[i] = KINEMATIC * at.buoyant() * at.buoyant();
+            double wind = BlastModel.windSpeed(HobBlast.psi(r[i], hob, kt) * BlastModel.KPA_PER_PSI) * Math.sqrt(HobBlast.alongGround(r[i], hob, kt));
+            for (Ground g : Ground.values()) {
+                DustModel.Surface s = g.nuclear();
+                if (g != Ground.WATER && s == null) continue;
+                double kg = g == Ground.WATER ? 0 : at.mass(s);
+                // spray comes as optical depth already
+                Amounts a = g == Ground.WATER ? Amounts.matter(0, 0, 0, SPRAY * WaterModel.spray(wind) * WaterModel.sprayHeight(wind)) : g.dust(kg * Grains.MIX_FINE, kg * Grains.MIX_COARSE);
+                int k = g.ordinal();
+                fine[k][i] = a.fine();
+                coarse[k][i] = a.coarse();
+                mist[k][i] = a.mist();
             }
-            DustModel.Surface s = g.nuclear();
-            if (s == null) return null;
-            DustModel.Column c = DustModel.column(r, hob, kt, surfaceBurst, visibilityM, s);
-            return new Node(c.mass(), c);
-        });
+        }
+        return new Front(r, arrival, duration, top, Ground.DUSTS, fine, coarse, mist, heat, DustModel.RISE_S);
     }
 
     /**
@@ -50,8 +68,10 @@ public final class GroundWave {
      * not along the ground, so the middle may give no dust while the ring round it does.
      */
     private static double reach(double kt, double hob, boolean surfaceBurst, double visibilityM) {
-        DoublePredicate seen = r -> DustModel.column(r, hob, kt, surfaceBurst, visibilityM, Ground.SAND.nuclear()).lifted() >= CloudModel.SEEN
-                || DustModel.column(r, hob, kt, surfaceBurst, visibilityM, Ground.TOWN.nuclear()).lifted() >= CloudModel.SEEN;
+        DoublePredicate seen = r -> {
+            DustModel.Place at = new DustModel.Place(r, hob, kt, surfaceBurst, visibilityM);
+            return at.lifted(Ground.SAND.nuclear()) >= CloudModel.SEEN || at.lifted(Ground.TOWN.nuclear()) >= CloudModel.SEEN;
+        };
         double far = HobBlast.rangeFor(WEAKEST_PSI, hob, kt), near = far;
         while (near > 1 && !seen.test(near)) {
             far = near;
@@ -63,41 +83,6 @@ public final class GroundWave {
             else far = mid;
         }
         return far;
-    }
-
-    private record Node(double kg, DustModel.Column column) {}
-
-    private interface Law {
-        /** Dust of ground {@code g} at {@code r}; null: it gives none. */
-        Node at(Ground g, double r);
-    }
-
-    private static Front build(double hob, double kt, double inner, double outer, Law law) {
-        if (!(outer > inner)) outer = inner * 2;
-        int kinds = Ground.values().length;
-        double[] r = new double[NODES], arrival = new double[NODES], duration = new double[NODES], top = new double[NODES], heat = new double[NODES];
-        double[][] fine = new double[kinds][NODES], coarse = new double[kinds][NODES], mist = new double[kinds][NODES];
-        for (int i = 0; i < NODES; i++) {
-            r[i] = inner * Math.pow(outer / inner, i / (NODES - 1.0));
-            arrival[i] = HobBlast.arrivalSeconds(r[i], hob, kt);
-            duration[i] = HobBlast.positivePhaseSeconds(r[i], hob, kt);
-            top[i] = DustModel.waveTop(r[i], hob, kt, duration[i]);
-            // the last node ends the table: nothing beyond it, and no step there
-            boolean last = i == NODES - 1;
-            for (Ground g : Ground.values()) {
-                Node n = last ? null : law.at(g, r[i]);
-                if (n == null) continue;
-                // spray comes as optical depth already
-                Amounts a = g == Ground.WATER ? Amounts.matter(0, 0, 0, n.kg) : g.dust(n.kg * Grains.MIX_FINE, n.kg * Grains.MIX_COARSE);
-                int k = g.ordinal();
-                fine[k][i] = a.fine();
-                coarse[k][i] = a.coarse();
-                mist[k][i] = a.mist();
-                // the layer over heated ground grows to b² = 2(1 + 2A)·H/(ρ·c_p·Γ): the heat H back from its top b
-                if (g == Ground.SOIL) heat[i] = KINEMATIC * n.column.buoyant() * n.column.buoyant();
-            }
-        }
-        return new Front(r, arrival, duration, top, Ground.DUSTS, fine, coarse, mist, heat, DustModel.RISE_S);
     }
 
     /**

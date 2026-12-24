@@ -81,18 +81,19 @@ public final class Mushroom {
         final double kt, hob, scale, pace, start; final boolean surface;
         /** The ball grown to its full size. */
         final MushroomModel.Shape ball;
-        final double[] age = new double[KEYS + 1], east = new double[KEYS + 1], south = new double[KEYS + 1]; final MushroomModel.Shape[] at = new MushroomModel.Shape[KEYS + 1];
+        final double[] age = new double[KEYS + 1], east = new double[KEYS + 1], south = new double[KEYS + 1]; final MushroomModel.Shape[] at = new MushroomModel.Shape[KEYS + 1]; final Body[] grown = new Body[KEYS + 1];
 
         Rise(double kt, double hob, boolean surface, double scale, double pace, double windX, double windZ) {
             this.kt = kt; this.hob = hob; this.surface = surface; this.scale = scale; this.pace = pace; ball = law(1); double end = CloudModel.stabilizationSeconds(kt) / pace, fast = 0;
-            for (double t = 0; t < 30; t += .5) fast = Math.max(fast, 2 * (law(t + .5).capY() - law(t).capY()));
+            double was = law(0).capY();
+            for (double t = .5; t <= 30; t += .5) { double y = law(t).capY(); fast = Math.max(fast, 2 * (y - was)); was = y; }
             start = fast / GAIN / pace;
             // the ball weighs next to nothing and goes with the wind of its height at once; what it takes in later comes with the wind of its own (common.glsl mean), and the cloud goes with what it is made of
             double volume = body(1 / pace).volume(), share = 0;
             for (int i = 0; i <= KEYS; i++) {
-                double f = (double) i / KEYS; age[i] = end * f * f; at[i] = law(age[i] * pace); double more = Math.max(volume, body(age[i]).volume()); if (i == 0) { share = aloft(0); continue; }
-                double was = share;
-                share = (share * volume + aloft(i) * (more - volume)) / more; volume = more; double way = (age[i] - age[i - 1]) * .5 * (was + share); east[i] = east[i - 1] + windX * way; south[i] = south[i - 1] + windZ * way;
+                double f = (double) i / KEYS; age[i] = end * f * f; at[i] = law(age[i] * pace); grown[i] = body(age[i]); double more = Math.max(volume, grown[i].volume()); if (i == 0) { share = aloft(0); continue; }
+                double before = share;
+                share = (share * volume + aloft(i) * (more - volume)) / more; volume = more; double way = (age[i] - age[i - 1]) * .5 * (before + share); east[i] = east[i - 1] + windX * way; south[i] = south[i - 1] + windZ * way;
             }
         }
 
@@ -134,7 +135,7 @@ public final class Mushroom {
         double[] sum = new double[KEYS + 1]; double spent = 0;
         for (int i = 1; i <= KEYS; i++) {
             // over half the age: the law's speed is of measured heights, and its small steps are not the air's
-            double t = r.age[i]; Body at = r.body(t), before = r.body(.5 * t), mid = r.body(.5 * (t + r.age[i - 1]));
+            double t = r.age[i]; Body at = r.grown[i], before = r.body(.5 * t), mid = r.body(.5 * (t + r.age[i - 1]));
             spent += STABLE * mid.volume() * mid.w * (t - r.age[i - 1]); sum[i] = Math.max(sum[i - 1], Math.max(0, at.momentum() - before.momentum()) / (.5 * t) + spent);
         }
         return r.ring(new Amounts(0, 0, 0, 0, 0, sum[KEYS], 0, 0, 0, 0, 0), sum, .25, 5);
@@ -144,7 +145,7 @@ public final class Mushroom {
     private static List<Emitter> thin(Rise r) {
         double[] sum = new double[KEYS + 1];
         for (int i = 1; i <= KEYS; i++) {
-            Body a = r.body(r.age[i - 1]), b = r.body(r.age[i]); double wide = b.y / r.scale / THIN;
+            Body a = r.grown[i - 1], b = r.grown[i]; double wide = b.y / r.scale / THIN;
             sum[i] = sum[i - 1] + Math.max(0, b.y - a.y) / r.scale / THIN * b.volume() * Math.exp(wide);
         }
         return r.ring(new Amounts(0, 0, 0, 0, 0, 0, sum[KEYS], 0, 0, 0, 0), sum, .5, 15);

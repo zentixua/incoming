@@ -17,10 +17,12 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
 - `client/`: `FallsShown` (pieces), `PieceMesh`, `Struck` (dust and sound of blows), `InTheWay` (big pieces as walls to smoke).
   A piece of a house is hollow to smoke: floors and walls are boxes of their own, eight a body, as many bodies as it takes; past `InTheWay.MANY` bodies a new piece is one coarse block. One that breaks up in the air vanishes (`Scene.vanish`), one that comes to rest is removed when its blocks stand (`Scene.remove`).
   A block's model is asked for its place before the first block of a tick goes (`One.told`) and keeps the answer on its way: char, a frame's filling, joined pictures. Without it a burnt wall turns clean as it falls (scene `charred`). A quad's own colour and full light count too.
+- What a first fall draws is drawn once before it, unseen (`client/FirstDraws`): pieces go by the game's own programs for blocks, which standing blocks do not use under Sodium, and a driver holds the frame at a program's first draw.
+  So are cracks on blocks and bits of blocks. A new way of drawing pieces joins it (`KINDS`).
 
 ## Laws
 - No building types, no scripts, no special cases: a wrong fall means a wrong law or a wrong `Material`. Tuned against `FallTest`'s buildings and `probe/destruction-law/gallery`, which must all still hold after a change.
-- Known limit of `Frame`: it counts how much load a bond carries, not how far, so a one-block rim of a blown-out roof can stand on posts nine blocks apart (scene `blast-inside`). Lowering a material's `shear` does not cure it; a plain term for bending (load times its way) makes failures run through a whole block of flats.
+- `Frame` has two laws of strength. Load: how much a bond carries (`give`). Reach: how far a block is from what holds it, up and down free, sideways by the material and the height of the run it is in (`sag`, `REACH`); a span too long, and longer than it stood, goes whole. Boards and brick reach four blocks, concrete and logs six, glass, which bears itself alone, seven; a shorter `REACH` lets one mined block bring down an igloo. Without the second a light roof stands on posts at any distance. A term for bending inside the load (load times its way) is no way to do it: failures then run through a whole block of flats.
 - `Break`: a pulse that outlasts the plate's own movement (a nuclear wave, a gas explosion) takes the whole plate, a short one only
   what it is strong enough for around it. Natural ground supports whatever is built into it, however the two materials differ.
 - A fall that weakening (heat, water) began takes no chunk ticket: a fire that loaded the chunks round it would burn on into them.

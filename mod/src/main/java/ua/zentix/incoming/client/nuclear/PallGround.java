@@ -111,6 +111,8 @@ public final class PallGround {
     private boolean water, hard;
     private int next, version, sinceFill;
     private boolean dirty;
+    /** Something is known of a cell. */
+    private boolean learned;
     /** Whether a cell's columns were all known at its last reading ({@link #survey}): otherwise it is retried. */
     private boolean[] settled = new boolean[SIDE * SIDE];
     /** Cells to read again. */
@@ -121,14 +123,25 @@ public final class PallGround {
     private long reads;
     /** Whether the last {@link #measure} knew all four columns. */
     private boolean known4;
-    /** Smaller copies for {@link #fill} (shared: one thread fills maps — the client tick). */
-    private static final float[][] V = new float[LEVELS][], W = new float[LEVELS][];
-    /**
-     * For {@link #nearest}: nearest known source per cell (cell index or {@link #EPICENTRE}) and squared
-     * distance to it, cells (shared like {@link #V}).
-     */
-    private static final int[] SOURCE = new int[SIDE * SIDE];
-    private static final float[] DIST = new float[SIDE * SIDE];
+    /** What {@link #fill} works in. */
+    private static final class Scratch {
+        /** Smaller copies ({@link #pullPush}): values and weights. */
+        final float[][] v = new float[LEVELS][], w = new float[LEVELS][];
+        /** For {@link #nearest}: nearest known source per cell (cell index or {@link #EPICENTRE}) and squared distance to it, cells. */
+        final int[] source = new int[SIDE * SIDE];
+        final float[] dist = new float[SIDE * SIDE];
+
+        Scratch() {
+            for (int l = 0; l < LEVELS; l++) {
+                v[l] = new float[(SIDE >> l) * (SIDE >> l)];
+                w[l] = new float[(SIDE >> l) * (SIDE >> l)];
+            }
+        }
+    }
+
+    /** The client tick's, for the maps of all detonations. */
+    private static final Scratch SHARED = new Scratch();
+    private final Scratch scratch;
     /** "Ground zero" source — map center ({@link #nearest}). */
     private static final int EPICENTRE = SIDE * SIDE;
 
@@ -138,6 +151,11 @@ public final class PallGround {
 
     /** Map with half-side {@code half} blocks (0 — from pall bounds): fill checks use a map of their own cells. */
     PallGround(Detonation d, PallField pall, double half) {
+        this(d, pall, half, SHARED);
+    }
+
+    private PallGround(Detonation d, PallField pall, double half, Scratch scratch) {
+        this.scratch = scratch;
         this.pall = pall;
         this.d = d;
         this.cx = d.burst().x;
@@ -148,6 +166,13 @@ public final class PallGround {
         Arrays.fill(knownHard, Float.NaN);
         resize(half > 0 ? half : pall.extent(0) * GROW);
         fill();
+    }
+
+    /** A map of a known world, filled away from the client tick ({@link ClientNuclear#warm}). */
+    static void warm(Detonation d, PallField pall) {
+        PallGround g = new PallGround(d, pall, 0, new Scratch());
+        for (int i = 0; i < SIDE * SIDE; i += 3) g.known[i] = g.knownWet[i] = g.knownHard[i] = i % 2;
+        g.fillKnown();
     }
 
     /**
@@ -254,6 +279,7 @@ public final class PallGround {
                     if (!Double.isNaN(g)) dirty |= learn(knownHard, i, (float) g, 0.01f);
                 }
                 settled[i] = all;
+                learned |= dirty;
             }
         }
         if (grew || (float) pall.under() != filledUnder || ++sinceFill >= FILL_TICKS && dirty) fill();
@@ -341,11 +367,31 @@ public final class PallGround {
      * is the reference soil, as before the map knew it).
      */
     void fill() {
+        if (learned) fillKnown();
+        else {
+            // a burst's first map: nothing but ground zero is known
+            float under = (float) pall.under(), wet = Mth.clamp(under, 0, 1);
+            for (int i = 0; i < SIDE * SIDE; i++) {
+                map[CHANNELS * i] = 0;
+                map[CHANNELS * i + 1] = wet;
+                map[CHANNELS * i + 2] = 0;
+            }
+            lo = hi = 0;
+            water = wet > TRACE;
+            hard = false;
+            filledUnder = under;
+        }
+        version++;
+        sinceFill = 0;
+        dirty = false;
+    }
+
+    void fillKnown() {
         float under = (float) pall.under();
         pullPush(known, 0);
         float a = Float.MAX_VALUE, b = -Float.MAX_VALUE;
         for (int i = 0; i < SIDE * SIDE; i++) {
-            float h = V[0][i];
+            float h = scratch.v[0][i];
             map[CHANNELS * i] = h;
             a = Math.min(a, h);
             b = Math.max(b, h);
@@ -366,27 +412,17 @@ public final class PallGround {
         water = most > TRACE;
         hard = rock > TRACE;
         filledUnder = under;
-        version++;
-        sinceFill = 0;
-        dirty = false;
     }
 
     /**
-     * Fill {@code cells} (NaN — unknown) into {@code V[0]} (pull-push): smaller copies average known data by cell
+     * Fill {@code cells} (NaN — unknown) into {@code v[0]} of the scratch (pull-push): smaller copies average known data by cell
      * count (copy weight is the known data beneath it), then top-down unknown and partly known areas (weight below 1)
      * take a coarser copy (bilinear, no steps). Ground zero is always known — {@code centre} in its four surrounding cells
      * with weight one cell; if nothing is known, {@code centre} everywhere.
      */
-    static void pullPush(float[] cells, float centre) {
+    private void pullPush(float[] cells, float centre) {
         int levels = LEVELS;
-        float[][] v = V, w = W;
-        if (v[0] == null) {
-            for (int l = 0; l < levels; l++) {
-                int n = SIDE >> l;
-                v[l] = new float[n * n];
-                w[l] = new float[n * n];
-            }
-        }
+        float[][] v = scratch.v, w = scratch.w;
         for (int i = 0; i < SIDE * SIDE; i++) {
             boolean has = !Float.isNaN(cells[i]);
             v[0][i] = has ? cells[i] : 0;
@@ -440,8 +476,8 @@ public final class PallGround {
      */
     private void nearest(float[] cells, float centre, int channel) {
         int n = SIDE * SIDE;
-        int[] src = SOURCE;
-        float[] dist = DIST;
+        int[] src = scratch.source;
+        float[] dist = scratch.dist;
         for (int i = 0; i < n; i++) {
             boolean has = !Float.isNaN(cells[i]);
             src[i] = has ? i : EPICENTRE;
@@ -451,38 +487,38 @@ public final class PallGround {
         for (int j = 0; j < SIDE; j++) {
             for (int i = 0; i < SIDE; i++) {
                 int c = j * SIDE + i;
-                if (i > 0) take(c, c - 1);
+                if (i > 0) take(src, dist, c, c - 1);
                 if (j > 0) {
-                    take(c, c - SIDE);
-                    if (i > 0) take(c, c - SIDE - 1);
-                    if (i < SIDE - 1) take(c, c - SIDE + 1);
+                    take(src, dist, c, c - SIDE);
+                    if (i > 0) take(src, dist, c, c - SIDE - 1);
+                    if (i < SIDE - 1) take(src, dist, c, c - SIDE + 1);
                 }
             }
-            for (int i = SIDE - 2; i >= 0; i--) take(j * SIDE + i, j * SIDE + i + 1);
+            for (int i = SIDE - 2; i >= 0; i--) take(src, dist, j * SIDE + i, j * SIDE + i + 1);
         }
         for (int j = SIDE - 1; j >= 0; j--) {
             for (int i = SIDE - 1; i >= 0; i--) {
                 int c = j * SIDE + i;
-                if (i < SIDE - 1) take(c, c + 1);
+                if (i < SIDE - 1) take(src, dist, c, c + 1);
                 if (j < SIDE - 1) {
-                    take(c, c + SIDE);
-                    if (i > 0) take(c, c + SIDE - 1);
-                    if (i < SIDE - 1) take(c, c + SIDE + 1);
+                    take(src, dist, c, c + SIDE);
+                    if (i > 0) take(src, dist, c, c + SIDE - 1);
+                    if (i < SIDE - 1) take(src, dist, c, c + SIDE + 1);
                 }
             }
-            for (int i = 1; i < SIDE; i++) take(j * SIDE + i, j * SIDE + i - 1);
+            for (int i = 1; i < SIDE; i++) take(src, dist, j * SIDE + i, j * SIDE + i - 1);
         }
         for (int i = 0; i < n; i++) map[CHANNELS * i + channel] = src[i] == EPICENTRE ? centre : cells[src[i]];
     }
 
     /** Cell c takes neighbor {@code from}'s source if closer than its own ({@link #nearest}). */
-    private static void take(int c, int from) {
-        int s = SOURCE[from];
-        if (s == SOURCE[c]) return;
+    private static void take(int[] src, float[] dist, int c, int from) {
+        int s = src[from];
+        if (s == src[c]) return;
         float d = distance(c, s);
-        if (d < DIST[c]) {
-            DIST[c] = d;
-            SOURCE[c] = s;
+        if (d < dist[c]) {
+            dist[c] = d;
+            src[c] = s;
         }
     }
 
