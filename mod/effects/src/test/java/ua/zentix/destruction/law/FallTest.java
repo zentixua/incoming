@@ -284,9 +284,22 @@ class FallTest {
         for (int from = 6; from <= 9; from++) {
             assertTrue(storeysLose(1, from, Stuff.AIR) > 200, "nothing but posts");
             assertTrue(storeysLose(2, from, Stuff.AIR) > 100, "two blocks of wall at each corner");
+            if (from > 6) assertTrue(storeysLose(3, from, Stuff.AIR) > 100, "three");
         }
         // what lies on a roof does not carry it
         for (Stuff on : new Stuff[]{Stuffs.TRIFLE, Stuffs.PLANT, Stuffs.LEAVES, Stuffs.FENCE}) assertTrue(storeysLose(2, 9, on) > 100, on.name());
+    }
+
+    /** A hothouse with a broken pane is a hothouse. */
+    @Test
+    void aGlassDomeLosesItsPaneAlone() {
+        Town t = new Town();
+        for (int x = -9; x <= 9; x++) for (int y = 0; y <= 9; y++) for (int z = -9; z <= 9; z++) if (Math.abs(Math.sqrt(x * x + y * y + z * z) - 8) < .6) t.set(x, y, z, Stuffs.GLASS);
+        for (int x = -9; x <= 9; x++) for (int y = 0; y <= 9; y++) for (int z = -9; z <= 9; z++) if (t.at(x, y, z) == Stuffs.GLASS) {
+            Frame f = Frame.around(t, new int[]{x}, new int[]{y}, new int[]{z}, 1, 48);
+            f.remove(x, y, z);
+            assertTrue(Fall.finish(t, f).fell.size() < 5, "without " + x + " " + y + " " + z);
+        }
     }
 
     /** What a cruise missile on the ground floor left of that roof in the game: a rim of one block, twelve long between two posts, six out from a third. */
