@@ -94,7 +94,7 @@ speed would cross more than about four of the finest cells is cut into up to six
 6. **Settling:** coarse dust falls at its Stokes speed, lies down on upper faces and leaves the air.
 
 **What a level takes from the coarser one.** A new brick's speed, and the speed at a level's edge, are read from the coarser cells' open faces alone (`birth.csh`, `apron.csh`); 0 where all
-of them are shut, so a closed room stays still. Shut faces, those under the ground too, hold 0: mixed in, each level born on the ground took a quarter off the wind in its lowest cells, less than half of
+of them are shut. A face that a moving body covers counts as open and has the body's speed. Shut faces, those under the ground too, hold 0: mixed in, each level born on the ground took a quarter off the wind in its lowest cells, less than half of
 it was left at the finest, and that shear rolled a rising fireball over (`run.sh rooms … only=ground`).
 
 **Causes** give whole amounts for the step. A first pass sums the weights of the open cells a cause reaches in sight of its

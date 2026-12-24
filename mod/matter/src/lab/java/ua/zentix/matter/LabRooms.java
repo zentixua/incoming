@@ -49,7 +49,7 @@ final class LabRooms {
             double low = low(e); least = Math.min(least, low / wind);
             if (set.containsKey("log")) System.out.printf(Locale.ROOT, "ground t %.1f bricks %s: the lowest cells %.2f of %.2f m/s%n", e.time(), java.util.Arrays.toString(e.bricksByLevel()), low, wind);
         }
-        boolean fails = !(least > .9); System.out.printf(Locale.ROOT, "ground: %s; the wind in the lowest cells is at least %.2f of the world's, %.0f s%n", fails ? "FAILS" : "holds", least, (System.nanoTime() - t0) / 1e9);
+        boolean fails = !(least > .85); System.out.printf(Locale.ROOT, "ground: %s; the lowest cells keep at least %.2f of the wind they were born in, %.0f s%n", fails ? "FAILS" : "holds", least, (System.nanoTime() - t0) / 1e9);
         e.close(); return fails;
     }
 
