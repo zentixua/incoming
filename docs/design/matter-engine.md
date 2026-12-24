@@ -165,6 +165,11 @@ The last layer under a slab that lands on a floor (1.4 % of the hall's smoke) ha
 ## 6. The picture
 - **March** at half resolution: a sample reads the finest level whose cell is not under the pixel's footprint; empty
   bricks are skipped; steps follow the cell. Temporal accumulation, with every random choice per sample.
+  Thin dust lies far round every cloud: rays through it and nothing else took half of all samples of a small strike in a field, so an eighth of a brick is crossed in steps that
+  pass over .01 of depth at most (`THIN`: a third fewer reads there, the mean of the picture .04 of 255 levels off).
+- **Tiles.** The box round all the matter is most of the frame even when the cloud is a twentieth of it. So the bricks that hold something are laid on tiles of 16 pixels first
+  (`tiles.csh`), and rays of the other tiles end at once; the rays mark the tiles where they met enough to be seen (over .001 of cover), and joining with the past, the wide window and
+  the lookup at full size run only there and beside.
 - **Detail below the cell:** noise carried by the flow (texture coordinates moved with the gas, phases renewed in
   turn, sooner where the flow tears: Max and Becker 1995; Neyret 2003), its strength by the flow's own shear, so calm haze stays smooth. It only
   redistributes matter inside a cell.

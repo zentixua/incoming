@@ -49,9 +49,18 @@ uint reads = 0u, backs = 0u, bare = 0u, clear = 0u;
 #endif
 #include walk
 #include reach
+#define TILE
+#include tile
 #include detail
 const float WIDE = .7;                  // share of a broken cell's matter spread over its parent's
 const float LONG = .35, SHORT = .08;     // steps in cells
+#ifndef THIN
+#define THIN .004
+#endif
+// Where the densest cell of an eighth is under that depth its steps are longer, up to 12 cells (5 by the 2.5 of a step in thin matter): none passes over more than .01 of depth. Thin
+// dust lies far round every cloud, and rays through it and nothing else took half of all samples. The longest step of the eighth says it all: one value more in the loop, or
+// that depth kept from walk(), takes 96 registers to 112.
+const float LEAST = .001;               // cover and light that no display shows
 const vec3 LAST = vec3(.030, .024, .017);  // presentation: what is left of daylight deep inside, through brown dust and up from the ground: thick smoke is a dark warm grey from below. AIRC.w: none where no sky reaches the eye
 const float FOLD = 1.2;                    // presentation: deepest shade of a fold of the detail, optical depth
 // A place in the cells of brick b, not nearer than its cell's middle to a side that is shut with air behind it: matter there is
@@ -113,7 +122,11 @@ void main() {
     float t = 0., T = 1., md = 0., end, stop, j; vec3 C = vec3(0), d; uvec2 phases; bool two;     // two: the ray sees the second solution
     {
     ivec2 q = pixel(); if (any(greaterThanEqual(q, AREA.zw))) return;
-    vec2 uv = placeOf(q); vec4 r = RAYS * vec4(uv * 2. - 1., 1., 1.); d = normalize(r.xyz / r.w);
+    vec2 uv = placeOf(q); uint met_ = tileOf(ivec2(uv * vec2(HALVED)));
+#ifdef FRONT
+    if ((met_ & (MAY | MAY_WAS)) == 0u) return;       // nothing now and nothing left of the last frame's
+#endif
+    vec4 r = RAYS * vec4(uv * 2. - 1., 1., 1.); d = normalize(r.xyz / r.w);
     d += vec3(equal(d, vec3(0))) * 1e-6; vec3 inv = 1. / d;
 #ifdef FRONT
     end = 4000.; j = .5;
@@ -124,7 +137,7 @@ void main() {
 #endif
     float ct = dot(d, SUN); vec4 ph; { float g = .62; for (int o = 0; o < 4; o++) { ph[o] = mix((1. - g * g) / pow(1. + g * g - 2. * g * ct, 1.5), .91 / pow(1.09 + .6 * ct, 1.5), .4) * .25; g *= .5; } }
     phases = packed_(ph);
-    vec3 b0 = (BOX0 - EYE) * inv, b1 = (BOX1 - EYE) * inv, bn = min(b0, b1), bx = max(b0, b1); stop = min(end, min(bx.x, min(bx.y, bx.z))); t = max(max(bn.x, bn.y), max(bn.z, 0.));
+    vec3 b0 = (BOX0 - EYE) * inv, b1 = (BOX1 - EYE) * inv, bn = min(b0, b1), bx = max(b0, b1); stop = min(end, min(bx.x, min(bx.y, bx.z))); t = max(max(bn.x, bn.y), max(bn.z, 0.)); if ((met_ & MAY) == 0u) stop = 0.;
     // a ray sees one of the two solutions all its way, the second with its share: the past averages them, and once its time has come every ray sees the second.
     // Here is no noise and no past in front of other things: there each sample of a ray sees one of them, each of its own, and so the ray their mean
 #ifdef FRONT
@@ -162,7 +175,7 @@ void main() {
         float te = min(ahead((lo + step(0., d) * size - EYE) / d, t), stop);
         if (!any_) { t = max(te, t + 1e-2) + 1e-3; continue; }
         // cells of the coarse levels are flat: across, how far a ray goes in one of them
-        float cell = CELL[l].x, most = min(cell, acrossOf(d, l)), st = most * fine, s = t + st * carry, wide = st;
+        float cell = CELL[l].x, most = min(cell, acrossOf(d, l)) * clamp(THIN / (heldAt(b * 8 + int(dot(floor(lo / size + .5) - vec3(br[b].org.xyz * 2), vec3(1., 2., 4.)) + .5)) * cell), 1., 5.), st = most * fine, s = t + st * carry, wide = st;
 #ifndef FRONT
         // what waves the detail has goes by the size of cells without a step where a level ends (light.csh), or thin haze showed the border as a straight edge
         float got, size_ = textureLod(GLOW, (vec3(inHalf(br[b].base.xyz / 18 * 10, high)) + 1. + ((EYE + d * mix(t, te, j)) / CELL[l] - vec3(br[b].org.xyz) * 16.) * .5) * NODES, 0.).w; READ(1); size_ = max(size_, cell * .5);
@@ -191,7 +204,7 @@ void main() {
             // the way on is for both solutions: a burst that only the other has is not to be stepped over
             if (empty_ && seenOr > 0) { empty_ = textureLod(FLOW, vec3(lc.xy, lc.z + .5 - float(high)), 0.).w * cell < 1e-5; READ(1); }
 #endif
-            if (empty_) { TICK(clear); s += room * acrossOf(d, l) - st; continue; }
+            if (empty_) { TICK(clear); s += max(room * acrossOf(d, l), most) - st; continue; }
             bool apart, far_; vec4 a; {
                 vec3 x = EYE + d * s - fl.xyz * age, c = cellsOf(h, x);
                 if (age != 0.) {                                // between two solutions the matter goes with its velocity: on from the first, back from the second
@@ -277,7 +290,7 @@ void main() {
     // the motion is that of the gas at the mean depth: summed over the ray it kept three values through the loop
     float at = end; vec3 mv = vec3(0); if (mw > 1e-6) { at = md / mw; int b = finest(0, EYE + d * at); if (b >= 0) { mv = textureLod(FLOW, (nodeOf(b, high) + cellsOf(b, EYE + d * at) * .5) * NODES, 0.).xyz; } }
     vec4 was = PREV * vec4(d * at - mv * JIT.z, 1.); vec2 pu = vec2(-9.); if (was.w > 0.) pu = was.xy / was.w * .5 + .5 - placeOf(pixel());
-    ivec2 q = pixel(); imageStore(O, q, vec4(C, T)); imageStore(OD, q, vec4(at, end, pu));
+    ivec2 q = pixel(); if (max(mw, max(C.r, max(C.g, C.b))) > LEAST && (tileOf(q) & MET) == 0u) atomicOr(tile[tileAt(q)], MET); imageStore(O, q, vec4(C, T)); imageStore(OD, q, vec4(at, end, pu));
 #endif
 #ifdef COUNT
     atomicAdd(cnt[2], 1u); atomicAdd(cnt[6], uint(i)); atomicAdd(cnt[7], uint(nn)); atomicAdd(cnt[3], reads); atomicAdd(cnt[8], backs); atomicAdd(cnt[9], bare); atomicAdd(cnt[10], clear); if (mw > 0.) { atomicAdd(cnt[4], 1u); atomicAdd(cnt[5], reads); }
