@@ -141,6 +141,7 @@ final class PlainScene implements Surroundings, Scene.Host {
         var mc = Minecraft.getInstance(); var target = mc.getMainRenderTarget(); boolean own = !FxViews.secondary();
         int width = FxViews.width(target.width), height = FxViews.height(target.height);
         if (own) target.bindWrite(true);
+        SceneDepth.clouds(e.getModelViewMatrix(), (float) (mc.level.effects().getCloudHeight() - e.getCamera().getPosition().y), fog.start, fog.end, fog.drum);
         int distance = SceneDepth.update(e.getProjectionMatrix(), FxViews.depth(target.getDepthTextureId()), width, height, own);
         float partial = e.getPartialTick().getGameTimeDeltaPartialTick(false); double world = FxViews.world(mc.gameRenderer.getRenderDistance());
         // the fog that only closes the edge of the drawn world hides nothing nearer

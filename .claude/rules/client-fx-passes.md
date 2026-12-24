@@ -67,6 +67,8 @@ layer call the same three stages; only the player's own view captures.
   (~30–40 µs each), whole-quad decisions and per-run draw calls all cost more. `HalfPassTest` composes random tiles.
 - Cut and rectangle textures upload through an unpack buffer with new storage (from client memory: 14–18 ms a frame,
   `HalfPassUploadTest`, layer line `uploads`).
+- The game's clouds past the fog have the sky's colour, but their depth cut holes into smoke behind them: `SceneDepth.clouds`, called before `update`,
+  makes such pixels sky (not under a shader pack).
 
 ## Water decal (`WaterDecal`, `fx_water`: a nuclear wave's dark ring)
 - Full-frame pass before the quads, no hardware depth: place from `SceneDepth` and inverse matrices (distance along

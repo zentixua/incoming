@@ -143,7 +143,7 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   vaults or depots, and other blocks with something of their own (signs, banners, heads, beds) drop as when broken, even when empty, and never land as rubble.
   Shulker boxes keep their name and contents. A chest, barrel or dispenser with unopened structure loot drops as
   its item with the loot still inside: placed and opened, it fills with the loot it held. The world setting `world.collapse` turns collapse off.
-- **Fire** starts only from fuel and burning debris. The Shahed and the missile still carry fuel; three quarters of it
+- **Fire** starts from fuel, burning debris and the heat of the blast itself, which can light wool or leaves close by. The Shahed and the missile still carry fuel; three quarters of it
   burns as a fireball (≈16 m across for the Shahed, ≈34 m for the missile) for one to three seconds. That flash ignites
   thin, dry fuel it reaches: leaves, dry grass, hay, books, and with the missile now and then cloth and wool. The flash
   comes from the fireball you see, which rises and drifts with the wind: tree crowns above the impact catch fire, grass on

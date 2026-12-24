@@ -296,8 +296,8 @@ everywhere else; only the blocks stay.
   ruins. A conventional strike leaves exactly the protected blocks.
 - The far terrain of a chunk that is not loaded shows the ruins unless that chunk was already found protected; the
   chunk itself is decided when it loads, and the far view follows it once the chunk is seen.
-- Fire that spreads afterwards is ordinary game fire: whether it crosses into a claim is up to the claim mod's fire
-  settings. Power outages are not block damage: a claim does not keep a substation from being knocked out, and a
+- Before a strike's fire crosses into a claim, the claim mod is asked the same question as for the explosion: a claim
+  protected from explosions does not burn. Its settings for ordinary fire do not matter here. Power outages are not block damage: a claim does not keep a substation from being knocked out, and a
   blackout darkens claimed chunks too.
 
 For mod authors: Incoming asks through `ExplosionEvent.Detonate` with an explosion of class
