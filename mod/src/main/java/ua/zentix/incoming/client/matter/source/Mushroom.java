@@ -14,6 +14,7 @@ import ua.zentix.matter.source.Shape;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.DoubleFunction;
+import java.util.function.DoubleUnaryOperator;
 
 /**
  * The nuclear cloud's causes. The engine's air carries it: cap, ring, stem and the dust drawn in are the flow's. What is given by law is the lift, the
@@ -54,10 +55,12 @@ public final class Mushroom {
     }
 
     /**
-     * The finest cells for the cloud, blocks: a third of the ball's radius, for all of its rise. With half as large ones the cap held together from afar, where
-     * the cells are larger anyway, and close by it parted into three or four towers; its small lumps are of the picture's detail either way.
+     * The finest cells for the cloud when its cap is so wide, blocks: a tenth of the cap's radius, and at most a third of the ball's. With a third from the
+     * start the young cap was a box of a few cells; with finer ones for all of the rise the grown cap parted into three or four towers.
      */
-    public static double cell(double kt, double hob, boolean surface, double scale) { return MushroomModel.shape(1, kt, hob, surface).capR() * scale / 3; }
+    public static DoubleUnaryOperator cell(double kt, double hob, boolean surface, double scale) {
+        double most = MushroomModel.shape(1, kt, hob, surface).capR() * scale / 3; return radius -> Math.min(radius / 10, most);
+    }
 
     /** Where the cap is at an age, a ball: blocks from the burst's place, seconds of the engine. */
     public static DoubleFunction<Shape> cap(double kt, double hob, boolean surface, double scale, double pace, double windX, double windZ) {
