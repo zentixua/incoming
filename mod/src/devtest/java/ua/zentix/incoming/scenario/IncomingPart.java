@@ -663,7 +663,7 @@ final class IncomingPart implements SandboxPart {
     /**
      * {@code rejoin seek|join <s>}: once per effect, at its second {@code s}, the client loses its live smoke state the way a
      * Flashback seek ({@code IncomingClient.rewound}) or a late join ({@code IncomingClient.resetSession}, then the server's
-     * cloud list sent as at login: {@code StrikeClouds.fresh(player)}, and what comes with the chunks round the point) loses it. Both are private game entries, reached by
+     * cloud list and its detonations sent as at login: {@code StrikeClouds.fresh(player)}, {@code NuclearStrikes.onLogin}, and what comes with the chunks round the point) loses it. Both are private game entries, reached by
      * reflection: devtest only.
      */
     private void rejoinDue() {
@@ -683,6 +683,7 @@ final class IncomingPart implements SandboxPart {
                         sync.setAccessible(true);
                         var player = server.getPlayerList().getPlayer(id);
                         sync.invoke(null, player);
+                        ua.zentix.incoming.nuclear.NuclearStrikes.onLogin(new net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent(player));
                         // what a joiner learns with a chunk: its substation's oil
                         net.minecraft.world.level.ChunkPos.rangeClosed(new net.minecraft.world.level.ChunkPos(BlockPos.containing(box.site())), 2).forEach(c -> {
                             var sent = new net.neoforged.neoforge.event.level.ChunkWatchEvent.Sent(player, server.overworld().getChunk(c.x, c.z), server.overworld());
