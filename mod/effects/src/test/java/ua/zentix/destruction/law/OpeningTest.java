@@ -126,6 +126,49 @@ class OpeningTest {
         }
     }
 
+    /** What the picture and the guide are told of how deep a charge lets the ground sink is what the blocks do. */
+    @Test
+    void theGroundSinksDownToTheDepthTold() {
+        for (Stuff s : new Stuff[]{Stuffs.ROCK, new Town().ground}) {
+            double last = 0;
+            for (double deep = 8; deep < 40; deep++) {
+                Town t = new Town();
+                t.ground = s;
+                if (hit(t, .5, 0, .5, 0, -1, 0, deep, 2423).torn > 0) last = deep;
+            }
+            System.out.printf("2423 kg in %s: sinks down to %.0f m, told %.1f%n", s.name(), last, Opening.sinks(2423, s.cut()));
+            assertEquals(last, Opening.sinks(2423, s.cut()), 1.5);
+        }
+    }
+
+    /** Rock round a buried charge is ground to rubble, and the roofs of tunnels come down, nearly whole close by, here and there further off, nowhere far away. */
+    @Test
+    void aBuriedChargeGrindsRockAndBringsRoofsDown() {
+        Town t = new Town();
+        t.ground = Stuffs.ROCK;
+        for (int x = -40; x <= 40; x++) for (int z = 5; z <= 7; z++) for (int y = -21; y <= -19; y++) t.set(x, y, z, Stuff.AIR);
+        Removals r = hit(t, .5, 0, .5, 0, -1, 0, 32, 2423);
+        int[] near = new int[2], far = new int[2];
+        double most = 0;
+        for (int x = -40; x <= 40; x++) for (int z = 5; z <= 7; z++) {
+            boolean fell = false;
+            for (int i = 0; i < r.size; i++) fell |= r.x[i] == x && r.y[i] == -18 && r.z[i] == z && r.vy[i] < 0;
+            int[] of = Math.abs(x) <= 6 ? near : far;
+            of[1]++;
+            if (fell) of[0]++;
+            if (fell) most = Math.max(most, Math.hypot(x, 14));
+        }
+        double ground = 0;
+        for (int i = 0; i < r.grinds; i++) ground = Math.max(ground, Math.sqrt(Math.pow(r.ground[3 * i], 2) + Math.pow(r.ground[3 * i + 1] + 31.5, 2) + Math.pow(r.ground[3 * i + 2], 2)));
+        System.out.printf("roof of a tunnel 14 m over 2423 kg: %d of %d near, %d of %d far, last at %.0f m; %d blocks ground, last at %.1f m%n", near[0], near[1], far[0], far[1], most, r.grinds, ground);
+        assertTrue(near[0] > .3 * near[1] && (double) far[0] / far[1] < (double) near[0] / near[1] && most > 14 && most <= Opening.shaken(2423) + 1);
+        assertTrue(r.grinds > 2500 && ground > 8 && ground < 11);
+        // a mortar round leaves no hollow and shakes nothing down
+        assertEquals(0, hit(t, .5, -18 + 1, .5, 0, -1, 0, .5, 5).grinds);
+        // soil is pressed together, not ground
+        assertEquals(0, hit(new Town(), .5, 0, .5, 0, -1, 0, 20, 2423).grinds);
+    }
+
     /** A floor of plain stone gets a hole as wide as FM 5-250 gives (50 kg: 1.4 m round), and the ground beside a slope is not blown out sideways. */
     @Test
     void aStoneFloorIsHoledAsWideAsAnyOther() {

@@ -26,6 +26,7 @@ record DeepCharge(double kg, double deep) implements LabScene {
     static void go(ServerLevel level, BlockPos at, double kg, double deep) {
         BlockWindow w = BlockWindow.shot(level, new BoundingBox(at).inflatedBy(40));
         CompletableFuture.supplyAsync(() -> Opening.contact(Destruction.cells(w), at.getX() + .5, at.getY(), at.getZ() + .5, 0, -1, 0, deep, kg, 1, new Removals())).thenAcceptAsync(r -> {
+            Destruction.grind(level, House.cause(), r);
             Destruction.Event e = Destruction.open(level, at, House.cause());
             e.take(r);
             e.close();

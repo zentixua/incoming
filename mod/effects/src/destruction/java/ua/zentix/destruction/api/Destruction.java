@@ -4,9 +4,11 @@ import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.base.api.BlockWindow;
+import ua.zentix.base.api.BlockWriter;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Load;
 import ua.zentix.destruction.DestructionMod;
@@ -70,12 +72,38 @@ public final class Destruction {
         boolean falling();
     }
 
+    /**
+     * Rock and masonry round a buried charge go to rubble where they stand ({@link Removals#ground}). Before the event is opened, so that its fall sees them
+     * so; what hangs free of it then falls as the game's gravel does.
+     *
+     * @return how many
+     */
+    public static int grind(ServerLevel level, Cause cause, Removals r) {
+        if (!cause.may().breaks() || r.grinds == 0) return 0;
+        BlockWriter.Portion rubble = new BlockWriter.Portion();
+        for (int i = 0; i < r.grinds; i++) {
+            BlockPos p = new BlockPos(r.ground[3 * i], r.ground[3 * i + 1], r.ground[3 * i + 2]);
+            if (!level.isLoaded(p)) continue;
+            BlockState s = level.getBlockState(p), to = Materials.ground(s);
+            if (to != null) rubble.add(p, s, to);
+        }
+        int n = BlockWriter.of(level, cause).set(rubble).size();
+        // somebody may have a copy of the place from this very tick
+        if (n > 0) BlockWindow.stale(level);
+        return n;
+    }
+
     /** Begins an event, or joins a fall of the same cause's player that still runs there. Protected land neither breaks nor falls. */
     public static Event open(ServerLevel level, BlockPos at, Cause cause) {
+        return open(level, at, cause, Wreck.DROPS);
+    }
+
+    /** @param items share of the blocks ground to bits that leave an item, 0..1; ore always does */
+    public static Event open(ServerLevel level, BlockPos at, Cause cause, float items) {
         if (!cause.may().breaks()) return NOTHING;
         Wreck w = DestructionMod.falls().at(level, at, cause);
         w.stays = true;
-        w.open();
+        w.open(items);
         return new Event() {
             private boolean closed;
             private final Map<BlockPos, Float> cracked = new HashMap<>();

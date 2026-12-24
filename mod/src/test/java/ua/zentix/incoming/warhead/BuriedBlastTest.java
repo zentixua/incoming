@@ -1,6 +1,7 @@
 package ua.zentix.incoming.warhead;
 
 import org.junit.jupiter.api.Test;
+import ua.zentix.destruction.law.Cut;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -28,8 +29,10 @@ class BuriedBlastTest {
         double share = HOLE / (4 * Math.PI * b.cavity() * b.cavity());
         assertEquals(share, b.airShare(HOLE), 1e-12);
         assertEquals(0.0035, share, 0.0005);
-        assertTrue(b.subsides(), "collapse pipe 5 cavity radii (16,8 m) above the charge by 15 m - failure");
-        assertFalse(new BuriedBlast(MOP, 30).subsides());
+        assertTrue(b.subsides(Cut.ROCK) && b.subsides(Cut.EARTH));
+        assertFalse(new BuriedBlast(MOP, 21).subsides(Cut.ROCK));
+        assertTrue(new BuriedBlast(MOP, 21).subsides(Cut.EARTH));
+        assertFalse(new BuriedBlast(MOP, 30).subsides(Cut.EARTH));
         assertEquals(0, b.craterRadius(ua.zentix.incoming.nuclear.model.CraterModel.Soil.DRY));
     }
 
@@ -38,7 +41,7 @@ class BuriedBlastTest {
     void shallowChargeBreaches() {
         BuriedBlast b = new BuriedBlast(MOP, 3);
         assertTrue(b.breaches());
-        assertFalse(b.subsides());
+        assertFalse(b.subsides(Cut.EARTH));
         var dry = ua.zentix.incoming.nuclear.model.CraterModel.Soil.DRY;
         double r0 = ua.zentix.incoming.nuclear.model.CraterModel.chargeRadius(MOP, dry);
         assertEquals(r0, new BuriedBlast(MOP, 0).craterRadius(dry), 1e-9, "near the surface - ground charge crater");

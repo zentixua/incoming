@@ -10,6 +10,7 @@ import ua.zentix.matter.source.MatterSource;
 import ua.zentix.matter.source.Shape;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.nuclear.model.CraterModel;
+import ua.zentix.destruction.law.Cut;
 import ua.zentix.incoming.warhead.BuriedBlast;
 
 import java.util.ArrayList;
@@ -64,12 +65,13 @@ public final class Buried {
                 vented = vent(out, b, freeCarbon, ground, bore, seed);
                 wave = LandBlast.wave(Ground.LIES, air, 0, Math.sqrt(bore / Math.PI));
             }
-            if (b.subsides()) {
+            Cut in = ground == Ground.STONE ? Cut.ROCK : Cut.EARTH;
+            if (b.subsides(in)) {
                 // the roof of the cavity falls stone by stone up to the ground: the last of it as deep as the cavity's volume leaves
-                double volume = 4 * Math.PI / 3 * Math.pow(b.cavity(), 3);
+                double volume = b.hollow(in), r = Math.cbrt(3 * volume / (4 * Math.PI));
                 // it stands while the gas holds it up
                 double delay = vented + Math.sqrt(2 * b.chimney() / Grains.G);
-                Collapse.add(out, ground, volume, b.cavity(), b.cavity(), delay, seed + 5);
+                Collapse.add(out, ground, volume, r, r, delay, seed + 5);
             }
         }
         return new MatterSource(out, wave);
