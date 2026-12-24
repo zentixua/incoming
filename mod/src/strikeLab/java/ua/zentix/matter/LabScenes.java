@@ -145,7 +145,7 @@ final class LabScenes {
 
     /**
      * One push moves the air on all sides of finer cells alike: what a level ends with on its high sides (east, up, south) moves on as what it begins with.
-     * Fails where the two are more than {@code off} of each other apart.
+     * Measured along x; all three high sides go one way in restrict.csh. Fails where the two are more than {@code off} of each other apart.
      */
     static void sides(Map<String, String> set) throws Exception {
         MatterLab lab = new MatterLab(world("strike"), (int) f(set, "slots", 160), new File(".")); MatterEngine e = lab.engine; float dt = .1f; double worst = -1;

@@ -412,7 +412,7 @@ jobs:
         timeout-minutes: 8
         run: tools/matter_lab/run.sh draught "$RUNNER_TEMP/draught"
 
-      # On the CPU display, seconds: one push moves the air alike where finer cells begin and where they end (.02 apart; .27 with faces that kept the last step's speed).
+      # On the CPU display, seconds: one push moves the air alike where finer cells begin and where they end (.01 apart; .27 with faces that kept the last step's speed).
       - name: Sides of finer cells alike
         timeout-minutes: 4
         run: tools/matter_lab/run.sh sides "$RUNNER_TEMP/sides"
