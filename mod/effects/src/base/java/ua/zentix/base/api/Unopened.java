@@ -1,6 +1,7 @@
 package ua.zentix.base.api;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.item.ItemStack;
@@ -21,6 +22,8 @@ public final class Unopened {
             var inside = level.getBlockEntity(p);
             ItemStack item = new ItemStack(inside.getBlockState().getBlock());
             item.applyComponents(inside.collectComponents());
+            // a container whose item does not carry loot: the game spills it
+            if (!item.has(DataComponents.CONTAINER_LOOT)) return false;
             its.setLootTable(null);
             Block.popResource(level, p, item);
         } else its.setLootTable(null);

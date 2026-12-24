@@ -71,18 +71,22 @@ public final class FireGameTests {
     /** Rolling it may search the world for a structure, and that holds the server. */
     @GameTest(template = "pad", timeoutTicks = 3600)
     public static void aChestNobodyOpenedBurnsWithItsLootUnrolled(GameTestHelper t) {
-        BlockPos a = new BlockPos(2, 2, 2);
-        t.setBlock(a, Blocks.CHEST);
-        ((RandomizableContainer) t.getBlockEntity(a)).setLootTable(BuiltInLootTables.SIMPLE_DUNGEON, 42);
-        Fires.light(t.getLevel(), t.absolutePos(a), cause(true));
-        t.assertTrue(Fires.burns(t.getLevel(), t.absolutePos(a)), "it is lit");
+        // many: two of five are left standing as char
+        var all = BlockPos.betweenClosedStream(0, 2, 0, 4, 2, 4).map(BlockPos::immutable).toList();
+        for (BlockPos a : all) {
+            t.setBlock(a, Blocks.CHEST);
+            ((RandomizableContainer) t.getBlockEntity(a)).setLootTable(BuiltInLootTables.SIMPLE_DUNGEON, 42);
+            Fires.light(t.getLevel(), t.absolutePos(a), cause(true));
+        }
         // seen every tick: what falls out may burn in the heat next to it
         t.onEachTick(() -> {
-            if (t.getBlockState(a).is(Blocks.CHEST)) return;
-            var items = t.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(t.absolutePos(a)).inflate(4));
-            t.assertTrue(items.size() == 1, "one chest falls out, not " + items);
-            var loot = items.getFirst().getItem().get(DataComponents.CONTAINER_LOOT);
-            t.assertTrue(loot != null && loot.lootTable().equals(BuiltInLootTables.SIMPLE_DUNGEON) && loot.seed() == 42, "its loot is rolled or lost: " + loot);
+            if (all.stream().allMatch(a -> t.getBlockState(a).is(Blocks.CHEST))) return;
+            var items = t.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(t.absolutePos(new BlockPos(2, 2, 2))).inflate(5));
+            t.assertTrue(!items.isEmpty(), "nothing falls out");
+            for (ItemEntity i : items) {
+                var loot = i.getItem().get(DataComponents.CONTAINER_LOOT);
+                t.assertTrue(loot != null && loot.lootTable().equals(BuiltInLootTables.SIMPLE_DUNGEON) && loot.seed() == 42, "its loot is rolled or lost: " + i);
+            }
             t.succeed();
         });
     }

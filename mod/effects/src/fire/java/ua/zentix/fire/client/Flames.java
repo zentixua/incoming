@@ -128,7 +128,8 @@ final class Flames {
         if (view == null) return;
         long tick = level.getGameTime();
         eyes.put(FxViews.secondary() ? view.framebuffer() : 0, new Eye(eye, tick));
-        eyes.values().removeIf(o -> tick > o.tick + LOOKS || tick < o.tick);
+        // the server sets the clock, and now and then a tick back
+        eyes.values().removeIf(o -> Math.abs(tick - o.tick) > LOOKS);
         List<Vec3> all = eyes.values().stream().map(Eye::at).toList();
         boolean look = tick >= looked + 4 || tick < looked;
         if (look) {
