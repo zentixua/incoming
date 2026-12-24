@@ -401,6 +401,11 @@ jobs:
         timeout-minutes: 6
         run: tools/matter_lab/run.sh rooms "$RUNNER_TEMP/falls" only=falls
 
+      # On the CPU display, under a minute: wind and fires over hills in the coarse cells of a detonation; air does not leak away in cells that hold hardly any.
+      - name: Air kept between hills
+        timeout-minutes: 6
+        run: tools/matter_lab/run.sh hills "$RUNNER_TEMP/hills"
+
       - uses: astral-sh/setup-uv@v6
       # A strike by a house at 30 frames a second, two to three minutes: the smoke changes evenly from frame to frame. Its pattern renewed all at once, or a
       # solution shown all at once, was a jerk several times a second (docs/design/matter/picture.md).

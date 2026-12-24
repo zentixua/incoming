@@ -6,6 +6,7 @@
 layout(rgba16f, binding = 0) uniform writeonly image3D O;
 layout(binding = 2) uniform sampler3D PHI;
 uniform int MODE;
+const float SLIT = .25;         // a face less open than this is one (est.)
 vec3 k = vec3(0);
 // v: the velocity at p
 vec3 trace(vec3 p, vec3 v, float s) { v = velAt(U, bi, p - .5 * s * k * v); return clamp(p - s * k * v, p - 14., p + 14.); }
@@ -19,7 +20,9 @@ void main() {
         vec3 v = own.xyz; for (int j = 1; j < 3; j++) { int e = (a + j) % 3; v[e] = velComp(U, bi, p, e); }
         vec3 q = trace(p, v, 1.);
         if (MODE == 0) { r[a] = velComp(U, bi, q, a); continue; }
-        float f = texelFetch(PHI, tex(bi, c), 0)[a] + .5 * (own[a] - velComp(PHI, bi, trace(p, v, -1.), a));
+        // a jet out of a slit does not close again: what the air gained on its way in is lost behind it (Borda and Carnot). Corrected, it got that back, and any lasting draught
+        // through one made it ever faster
+        float f = texelFetch(PHI, tex(bi, c), 0)[a] + .5 * min(a4[a] / SLIT, 1.) * (own[a] - velComp(PHI, bi, trace(p, v, -1.), a));
         int b = bi;
         if (!locate(b, q)) { r[a] = texelFetch(PHI, tex(bi, c), 0)[a]; continue; }
         q[a] += .5; ivec3 s = ivec3(floor(q - .5)); float lo = 1e9, hi = -1e9;

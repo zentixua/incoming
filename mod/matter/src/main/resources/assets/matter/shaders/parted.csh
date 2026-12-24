@@ -15,9 +15,11 @@ vec4 nx(ivec3 q) { int b = bi; ivec3 n = q; if (find(b, n)) return texelFetch(U,
 void main() {
     cell(); ivec3 t = tex(bi, c); vec3 h = CELL[br[bi].org.w]; const ivec3 X = ivec3(1, 0, 0), Y = ivec3(0, 1, 0), Z = ivec3(0, 0, 1);
     vec4 a = texelFetch(A, t, 0), u = texelFetch(U, t, 0); bool among = roofed(bi);
-    if (a.w <= 0.) { imageStore(R, t, vec4(0, among ? -1. : 0., 0, 0)); return; }
-    vec3 a1 = vec3(texelFetch(A, t + X, 0).x, texelFetch(A, t + Y, 0).y, texelFetch(A, t + Z, 0).z), u1 = vec3(nx(c + X).x, nx(c + Y).y, nx(c + Z).z);
-    float kind = 2.; if (all(equal(a.xyz, vec3(1))) && all(equal(a1, vec3(1)))) kind = 1.; else if (dot(a.xyz + a1, 1. / (h * h)) < 1e-5) kind = 0.;
+    // a cell with an open face has a pressure, however little air it holds and if that was rounded to none: without one what goes in by the face comes out nowhere, and ever faster
+    vec3 a1 = vec3(texelFetch(A, t + X, 0).x, texelFetch(A, t + Y, 0).y, texelFetch(A, t + Z, 0).z);
+    if (a.w <= 0. && a.xyz + a1 == vec3(0)) { imageStore(R, t, vec4(0, among ? -1. : 0., 0, 0)); return; }
+    vec3 u1 = vec3(nx(c + X).x, nx(c + Y).y, nx(c + Z).z);
+    float kind = 2.; if (all(equal(a.xyz, vec3(1))) && all(equal(a1, vec3(1)))) kind = 1.; else if (a.xyz + a1 == vec3(0)) kind = 0.;
     if (among && kind != 1.) { if (kind < .5) kind = -1.; else if (under()) kind += min(GIVE, SHARE * dot(a.xyz + a1, 1. / (h * h))); }
 #ifdef SOLID
     if (bodied(bi)) {

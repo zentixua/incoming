@@ -40,15 +40,19 @@ final class LabMushroom {
             Detonation d = new Detonation(1, new Vec3(0, hob * size, 0), 0, kt, surface, 0, 0, e.law.windX, 20_000, 0, size, true, 1, 6000, true);
             e.wave(NuclearHaze.wave(d).wave(), X, Z, 0, 5); all.addAll(NuclearHaze.fires(PallField.parcels(d), size).emitters());
         }
+        LabStorm storm = LabScenes.f(set, "storm", 0) > 0 ? new LabStorm(new Detonation(1, new Vec3(X, hob * size, Z), 0, kt, surface, 0, 0, e.law.windX, 20_000, 0, size, true, 1, 6000, true)) : null;
         float far = (float) (top * LabScenes.f(set, "far", 1.6f)); System.out.printf(Locale.ROOT, "ball %.0f m, top wanted %.0f m, lift %.3g m4/s2%n", r * size, top, all.stream().mapToDouble(x -> x.total().heat()).sum());
         e.vast = LabScenes.f(set, "vast", top > 2000 ? 1 : 0) > 0; e.eye(X, base + 30, Z - far);
         String[] shots = set.getOrDefault("shots", "3,6,12,20,30,45,60,90,120,180,240,300").split(","); int shot = 0, n = 0; long t0 = System.nanoTime();
         double dust = LabScenes.f(set, "dust", 1.5f), reach = LabScenes.f(set, "reach", 6) * r * size;
+        // goes on from a state saved before, whatever its cells
+        if (set.containsKey("state")) { LabState.load(e, new File(set.get("state"))); while (shot < shots.length && Float.parseFloat(shots[shot]) <= e.time()) shot++; }
         while (e.time() < end) {
             List<Release> now = new ArrayList<>(); float t = e.time();
             // the wave's dust round zero, what the air drawn in takes up
             if (t < 2 - 1e-3) now.add(new Release(X, base, Z, Shape.disc(0, 0, 0, reach, r * size * .35), new Amounts(0, Math.PI * reach * reach * dust * dt / 2, 0, 0, 0, 0, 0, 0, 0, 0, 0), .6f, 9, Dust.EARTH, false));
             for (Emitter o : all) { Release l = Release.of(o, X, base, Z, t, t + dt); if (l != null) now.add(l); }
+            if (storm != null) for (Emitter o : storm.give(t, dt, 7 + n)) { Release l = Release.of(o, X, base, Z, 0, dt); if (l != null) now.add(l); }
             Shape cap = body.apply(t); e.whole = LabScenes.f(set, "keep", 1) > 0 ? new float[]{X + (float) cap.x(), base + (float) cap.y(), Z + (float) cap.z(), (float) cap.radius(), (float) Mushroom.cell(kt, hob, surface, size).applyAsDouble(cap.radius())} : new float[0]; e.step(dt, now); n++;
             if (n % 5 == 0) lab.log(String.format(Locale.ROOT, "tight %.2f %.0fs", e.tight(), (System.nanoTime() - t0) / 1e9));
             if (shot < shots.length && e.time() >= Float.parseFloat(shots[shot]) - 1e-3) {
@@ -60,14 +64,17 @@ final class LabMushroom {
 
     /** The fires of a burning town after a detonation: {@code from} s after the burst (default: to the middle of the first whirl), by night and by day. */
     static void storm(File out, Map<String, String> set) throws Exception {
-        float size = LabScenes.f(set, "size", .1f), dt = LabScenes.f(set, "dt", .1f), end = LabScenes.f(set, "end", 30), x = LabScenes.f(set, "x", 700.5f); int base = 65;
-        LabWorld w = new LabWorld((int) x - 64, -64, 128, 128, base - 16, base + 32); w.ground = Ground.TOWN.dust; w.hills = (a, b) -> base; MatterLab lab = new MatterLab(w, (int) LabScenes.f(set, "slots", 448), out); MatterEngine e = lab.engine;
+        float size = LabScenes.f(set, "size", .1f), dt = LabScenes.f(set, "dt", .1f), end = LabScenes.f(set, "end", 30), x = LabScenes.f(set, "x", 700.5f); int base = 65; double relief = LabScenes.f(set, "relief", 0);
+        LabWorld w = new LabWorld((int) x - 64, -64, 128, 128, base - 16 - (int) (2 * relief), base + 32); w.ground = Ground.TOWN.dust; w.hills = (a, b) -> base + (int) Math.round(relief * (Math.sin(a / 170.) * Math.cos(b / 130.) + .3 * Math.sin(a / 23. + b / 31.))); MatterLab lab = new MatterLab(w, (int) LabScenes.f(set, "slots", 448), out); MatterEngine e = lab.engine;
         e.law.ground = base; e.law.windX = LabScenes.f(set, "wind", 5); e.law.finest = (int) LabScenes.f(set, "finest", 2); e.vast = true; float far = LabScenes.f(set, "dist", 350); e.eye(x, base + 30, -far);
         Detonation d = new Detonation(1, new Vec3(x, base, 0), base, LabScenes.f(set, "kt", 15), true, 0, 0, e.law.windX, 20_000, 0, size, true, 1, 6000, true);
+        List<Float> states = new ArrayList<>(); for (String i : set.getOrDefault("states", "").split(":")) if (!i.isEmpty()) states.add(Float.parseFloat(i));
+        if (set.containsKey("state")) LabState.load(e, new File(set.get("state")));
         LabStorm s = new LabStorm(d); double from = LabScenes.f(set, "from", (float) s.whirl() - end); int n = 0;
         while (e.time() < end) {
             List<Release> now = new ArrayList<>(); for (Emitter o : s.give(from + e.time(), dt, 7 + n)) { Release l = Release.of(o, x, base, 0, 0, dt); if (l != null) now.add(l); }
-            e.step(dt, now); if (++n % 20 == 0) lab.log("storm");
+            e.step(dt, now); if (++n % 20 == 0) { double heat = 0; for (Release r : now) heat += r.amounts().heat(); lab.log(String.format(Locale.ROOT, "storm %.0f GW, %d fires,", heat / dt * Amounts.RHO * Amounts.CP * Amounts.T / Amounts.G / 1e9, now.size())); if (LabScenes.f(set, "where", 0) > 0) fastest(e); }
+            if (states.contains(Math.round(e.time() * 10) / 10f)) LabState.save(e, "storm", new File(out, "storm-" + Math.round(e.time()) + ".state"));
         }
         List<MatterPicture.Ball> fires = new ArrayList<>(); s.shine(from + end, (a, b, c, r, red, green, blue) -> fires.add(new MatterPicture.Ball((float) a, (float) b, (float) c, (float) r, (float) red, (float) green, (float) blue)));
         lab.frames = 8;
@@ -93,5 +100,33 @@ final class LabMushroom {
         MushroomModel.Shape s = MushroomModel.shape(e.time() * pace, kt, hob, surface); StringBuilder line = new StringBuilder();
         for (int i = 0; i < n; i++) line.append(String.format(Locale.ROOT, " %.0f:%.0f/%.0f%%>%.0f", (i + .5) * step / size, r[i] / size, 100 * m[i] / all, x[i]));
         System.out.printf(Locale.ROOT, "PROFILE t=%.0f top %.0f law %.0f, cap radius law %.0f, bottom law %.0f, lift at %.0f;%s%n", e.time(), (k + 1) * step / size, s.top(), s.capR(), s.capBottom(), given, line);
+    }
+
+    /** Where the air is fastest, by level: its cell's place, velocity, openness of its low faces and of itself, heat. */
+    static void fastest(MatterEngine e) {
+        java.nio.FloatBuffer u = volume(e.u), a = volume(e.a), m = volume(e.m), p = volume(e.p); org.lwjgl.opengl.GL11C.glBindTexture(org.lwjgl.opengl.GL12C.GL_TEXTURE_3D, e.u);
+        int w = org.lwjgl.opengl.GL11C.glGetTexLevelParameteri(org.lwjgl.opengl.GL12C.GL_TEXTURE_3D, 0, org.lwjgl.opengl.GL11C.GL_TEXTURE_WIDTH), h = org.lwjgl.opengl.GL11C.glGetTexLevelParameteri(org.lwjgl.opengl.GL12C.GL_TEXTURE_3D, 0, org.lwjgl.opengl.GL11C.GL_TEXTURE_HEIGHT), pad = MatterEngine.PAD;
+        float[] top = new float[MatterGrid.LEVELS]; int[] at = new int[top.length]; Brick[] of = new Brick[top.length];
+        for (Brick b : e.grid.at) if (b != null) { int bx = b.slot % e.ax * pad, by = b.slot / e.ax % e.ay * pad, bz = b.slot / (e.ax * e.ay) * pad;
+            for (int z = 0; z < 16; z++) for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) { int i = 4 * (((bz + z + 1) * h + by + y + 1) * w + bx + x + 1); float v = (float) Math.sqrt(u.get(i) * u.get(i) + u.get(i + 1) * u.get(i + 1) + u.get(i + 2) * u.get(i + 2)); if (v > top[b.level]) { top[b.level] = v; at[b.level] = i; of[b.level] = b; } } }
+        for (int l = 0; l < top.length; l++) if (of[l] != null) { int i = at[l], t = i / 4, x = t % w % pad - 1, y = t / w % h % pad - 1, z = t / w / h % pad - 1; Brick b = of[l]; float c = MatterGrid.ACROSS[l], up = MatterGrid.UP[l];
+            System.out.printf(Locale.ROOT, "  L%d %.0f m/s (%.0f %.0f %.0f) at %.0f %.0f %.0f, cell %d %d %d, open %.3f %.3f %.3f in %.3f, heat %.3f soot %.2g%n", l, top[l], u.get(i), u.get(i + 1), u.get(i + 2), (b.x * 16 + x + .5) * c, (b.y * 16 + y + .5) * up, (b.z * 16 + z + .5) * c, x, y, z, a.get(i), a.get(i + 1), a.get(i + 2), a.get(i + 3), m.get(i + 3), m.get(i)); 
+            for (int c0 = -1; c0 < 2; c0++) for (int k = 1; k >= -2; k--) { int j = i + 4 * w * k + 4 * c0; if (k == 1) System.out.println("   x" + c0); System.out.printf(Locale.ROOT, "     y%+d open %.3f %.3f %.3f in %.3f, high x %.3f z %.3f, p %.3f, u %.1f %.1f %.1f src %.2g, high %.1f %.1f, heat %.3f%n", k, a.get(j), a.get(j + 1), a.get(j + 2), a.get(j + 3), a.get(j + 4), a.get(j + 4 * w * h + 2), p.get(j), u.get(j), u.get(j + 1), u.get(j + 2), u.get(j + 3), u.get(j + 4), u.get(j + 4 * w * h + 2), m.get(j + 3)); } }
+    }
+
+    /** Most air that goes into a cell of hardly any and does not come out, m/s of an open face. */
+    static float leak(MatterEngine e) {
+        java.nio.FloatBuffer u = volume(e.u), a = volume(e.a); int w = e.ax * MatterEngine.PAD, h = e.ay * MatterEngine.PAD; float most = 0; int[] on = {4, 4 * w, 4 * w * h};
+        for (Brick b : e.grid.at) if (b != null) for (int z = 0; z < 16; z++) for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) {
+            int i = 4 * (((b.slot / (e.ax * e.ay) * MatterEngine.PAD + z + 1) * h + b.slot / e.ax % e.ay * MatterEngine.PAD + y + 1) * w + b.slot % e.ax * MatterEngine.PAD + x + 1); if (a.get(i + 3) > .01f) continue;
+            float net = 0; for (int k = 0; k < 3; k++) net += (a.get(i + on[k] + k) * u.get(i + on[k] + k) - a.get(i + k) * u.get(i + k)) * (k == 1 ? 1 : MatterGrid.UP[b.level] / MatterGrid.ACROSS[b.level]);
+            most = Math.max(most, Math.abs(net));
+        }
+        return most;
+    }
+
+    private static java.nio.FloatBuffer volume(int t) {
+        org.lwjgl.opengl.GL11C.glBindTexture(org.lwjgl.opengl.GL12C.GL_TEXTURE_3D, t); int n = 4; for (int q : new int[]{org.lwjgl.opengl.GL11C.GL_TEXTURE_WIDTH, org.lwjgl.opengl.GL11C.GL_TEXTURE_HEIGHT, org.lwjgl.opengl.GL12C.GL_TEXTURE_DEPTH}) n *= org.lwjgl.opengl.GL11C.glGetTexLevelParameteri(org.lwjgl.opengl.GL12C.GL_TEXTURE_3D, 0, q);
+        java.nio.FloatBuffer to = org.lwjgl.BufferUtils.createFloatBuffer(n); org.lwjgl.opengl.GL11C.glGetTexImage(org.lwjgl.opengl.GL12C.GL_TEXTURE_3D, 0, org.lwjgl.opengl.GL11C.GL_RGBA, org.lwjgl.opengl.GL11C.GL_FLOAT, to); return to;
     }
 }

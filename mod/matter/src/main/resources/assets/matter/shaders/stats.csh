@@ -31,7 +31,7 @@ void main() {
 #endif
         vec3 a1 = vec3(texelFetch(A, t + X, 0).x, texelFetch(A, t + Y, 0).y, texelFetch(A, t + Z, 0).z), u1 = vec3(texelFetch(U, t + X, 0).x, texelFetch(U, t + Y, 0).y, texelFetch(U, t + Z, 0).z);
         a1 = vec3(whole(bi, t + X, vec4(a1.x)).x, whole(bi, t + Y, vec4(a1.y)).y, whole(bi, t + Z, vec4(a1.z)).z);
-        lV = max(lV, uint(abs(dot((a1 * u1 - a.xyz * u.xyz) / h, vec3(1)) - u.w * a.w) * 1e4 * step(1e-3, a.w)));
+        lV = max(lV, uint(abs(dot((a1 * u1 - a.xyz * u.xyz) / h, vec3(1)) - u.w * a.w) * 1e4));      // of cells with hardly any air too: what goes in there must come out
         if (matter) {
             s = texelFetch(S, t, 0); vec4 s2 = texelFetch(S2, t, 0); float d = (s.x + s.y + s.z + s2.x + s2.y) * h.x;
             vec4 m = (texelFetch(S, t + X, 0) + texelFetch(S, t - X, 0) + texelFetch(S, t + Y, 0) + texelFetch(S, t - Y, 0) + texelFetch(S, t + Z, 0) + texelFetch(S, t - Z, 0)) / 6.;
