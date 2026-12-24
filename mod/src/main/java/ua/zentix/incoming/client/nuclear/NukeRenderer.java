@@ -252,6 +252,12 @@ public final class NukeRenderer {
 
     // ---------------------------------------------------------------- black rain
 
+    /**
+     * Strips nearer than this, blocks, are not drawn, and whole from the second on: a drop is a texel wide, a 64th of a block, so beside the eye
+     * its streak was a grey bar across the frame.
+     */
+    private static final double RAIN_FROM = 1, RAIN_WHOLE = 4;
+
     /** Dark heavy drops around the player in the fallout plume: like vanilla rain, but separate and local. */
     private static void drawBlackRain(ClientLevel level, Vec3 cam, float partial) {
         drawBlackRain(level, cam, partial, NukeSky.blackRain());
@@ -268,7 +274,7 @@ public final class NukeRenderer {
             for (int z = cz - radius; z <= cz + radius; z++) {
                 double ddx = x + 0.5 - cam.x, ddz = z + 0.5 - cam.z;
                 double hd = Math.sqrt(ddx * ddx + ddz * ddz);
-                if (hd > radius) continue;
+                if (hd > radius || hd < RAIN_FROM) continue;
                 int ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
                 float top = (float) Math.max(ground, cam.y + 12), bottom = (float) Math.max(ground, cam.y - 6);
                 if (top <= bottom) continue;
@@ -278,7 +284,7 @@ public final class NukeRenderer {
                 float nx = (float) (-ddz / Math.max(hd, 0.01)) * 0.5f, nz = (float) (ddx / Math.max(hd, 0.01)) * 0.5f;
                 float px = (float) ddx, pz = (float) ddz;
                 float v0 = -(time * 0.045f + off * 7), v1 = v0 + (top - bottom) / 8;
-                float a = (float) (0.55 * k * (1 - hd / (radius + 1)));
+                float a = (float) (0.55 * k * (1 - hd / (radius + 1)) * Mth.smoothstep(Mth.clamp((hd - RAIN_FROM) / (RAIN_WHOLE - RAIN_FROM), 0, 1)));
                 float y0 = (float) (bottom - cam.y), y1 = (float) (top - cam.y);
                 b.addVertex(px - nx, y1, pz - nz).setUv(0, v0).setColor(0.12f, 0.11f, 0.10f, a);
                 b.addVertex(px + nx, y1, pz + nz).setUv(1, v0).setColor(0.12f, 0.11f, 0.10f, a);

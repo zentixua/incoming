@@ -280,10 +280,13 @@ public final class NuclearGameTests {
     @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_ruins", skyAccess = true)
     public static void collapsedBuildingLeavesRubble(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        BlockPos tower = CENTER.east(9);
+        // The wind blows what it carries over a chunk's edge away (Debris.importFraction: near the burst nothing comes back), and the site lies anywhere on
+        // the chunks: the tower stands by the upwind edge of its chunk, so its pile falls inside it.
+        BlockPos any = h.absolutePos(CENTER.east(9));
+        BlockPos tower = CENTER.offset(9 + 2 - (any.getX() & 15), 0, 8 - (any.getZ() & 15)), center = tower.west(9);
         for (BlockPos p : BlockPos.betweenClosed(tower.offset(-1, 0, -4), tower.offset(1, 3, 4))) h.setBlock(p, Blocks.STONE_BRICKS);
         // every chunk plans from the untouched site, as in the queue (it keeps the old blocks for neighbors): the wind carries bricks over the chunk's edge
-        Detonation d = detonation(h, CENTER, 0, 15, 0.025f);
+        Detonation d = detonation(h, center, 0, 15, 0.025f);
         List<LevelChunk> chunks = chunks(h);
         List<RuinPlan> plans = new java.util.ArrayList<>();
         for (LevelChunk chunk : chunks) plans.add(RuinPlanner.plan(level, d, chunk));
