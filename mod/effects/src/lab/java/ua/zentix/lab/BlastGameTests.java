@@ -299,7 +299,7 @@ public final class BlastGameTests {
                 BlockPos a = at[k].offset(-40, -4, -40), b = at[k].offset(40, 30, 40);
                 got[k][0] = 11 * 9 * 5 - 9 * 7 * 4 - count(level, a, b, Blocks.BRICKS) - count(level, a, b, Blocks.BRICK_SLAB);
                 for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, net.minecraft.world.phys.AABB.encapsulatingFullBlocks(a, b)))
-                    if (e.getItem().is(net.minecraft.world.item.Items.BRICKS)) got[k][1] += e.getItem().getCount();
+                    if (e.getItem().is(net.minecraft.world.item.Items.BRICKS) || e.getItem().is(net.minecraft.world.item.Items.BRICK_SLAB)) got[k][1] += e.getItem().getCount();
             }
             System.out.printf("LAB drops: TNT %d blocks gone, %d items; with decay %d, %d%n", got[0][0], got[0][1], got[1][0], got[1][1]);
             test.assertTrue(got[0][0] > 20 && got[0][1] >= .95 * got[0][0], "TNT kept " + got[0][1] + " of " + got[0][0]);

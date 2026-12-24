@@ -437,7 +437,8 @@ public final class Wreck {
         Map<Long, Integer> by = new HashMap<>();
         Set<Long> stays = new HashSet<>();
         if (found != null) for (int[] c : found.lies) stays.add(BlockPos.asLong(c[3], c[4], c[5]));
-        for (int i = 0; i < took.size; i++) if (!by.containsKey(BlockPos.asLong(took.x[i], took.y[i], took.z[i]))) gone(took.x[i], took.y[i], took.z[i], took.crushed[i], by);
+        // what an event throws has no way to fly here: it goes to bits, and leaves items as such
+        for (int i = 0; i < took.size; i++) if (!by.containsKey(BlockPos.asLong(took.x[i], took.y[i], took.z[i]))) gone(took.x[i], took.y[i], took.z[i], true, by);
         if (found == null) return;
         for (int[] c : found.fell) gone(c[0], c[1], c[2], !stays.contains(BlockPos.asLong(c[0], c[1], c[2])), by);
         for (int[] c : found.lies) {
