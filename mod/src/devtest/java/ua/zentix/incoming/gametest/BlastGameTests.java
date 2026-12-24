@@ -18,6 +18,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import ua.zentix.blast.law.Blast;
 import ua.zentix.fire.Fires;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
@@ -79,7 +80,7 @@ public final class BlastGameTests {
      * (earth, sand, gravel embankments) has multiplier 1 (complaint 23.10: gravel under tracks was treated as rock,
      * ×0,7, and sand as water-saturated, ×1,3). One missile crater removes ~4 m³ in whole blocks with a random
      * fractional addition (1–8 blocks), so use nine craters on a grid 12 m apart and their sum: average
-     * 9 × 4,0 = 36 m³; rock would give 12, saturated soil 79. Debris does not settle as blocks during the check:
+     * 9 × 4,0 = 36 m³ by the law, eight times that as all craters are dug twice as large ({@link Blast#CRATER}); rock would give a third, saturated soil twice as much. Debris does not settle as blocks during the check:
      * only removed soil is counted; each hole stays within the rim (2 r + 1).
      */
     private static void craterTest(GameTestHelper h, Block ground, CraterModel.Soil soil) {
@@ -93,13 +94,13 @@ public final class BlastGameTests {
         for (BlockPos p : BlockPos.betweenClosed(grass.offset(-18, -2, -18), grass.offset(18, 0, 18))) level.setBlock(p, ground.defaultBlockState(), 2);
         List<BlockPos> soilBlocks = new ArrayList<>();
         for (BlockPos p : BlockPos.betweenClosed(grass.offset(-18, -4, -18), grass.offset(18, 0, 18))) soilBlocks.add(p.immutable());
-        double tnt = WeaponType.MISSILE.spec().charge(), rc = CraterModel.chargeRadius(tnt, soil);
+        double tnt = WeaponType.MISSILE.spec().charge(), rc = Blast.CRATER * CraterModel.chargeRadius(tnt, soil);
         List<Vec3> hits = new ArrayList<>();
         for (int i = -1; i <= 1; i++) {
             for (int k = -1; k <= 1; k++) hits.add(Vec3.atBottomCenterOf(grass.offset(12 * i, 1, 12 * k)));
         }
         for (Vec3 at : hits) Warheads.detonate(level, WeaponType.MISSILE, at, null, null);
-        double law = hits.size() * CraterModel.chargeVolume(tnt, soil);
+        double law = hits.size() * Math.pow(Blast.CRATER, 3) * CraterModel.chargeVolume(tnt, soil);
         h.succeedWhen(() -> {
             h.assertTrue(StrikeWorld.get(level).idle(), "hit queue is not empty");
             int dug = 0;

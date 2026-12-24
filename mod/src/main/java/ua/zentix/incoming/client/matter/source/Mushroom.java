@@ -31,8 +31,6 @@ public final class Mushroom {
     private static final int LOBES = 16;
     /** Hot gas has next to no weight, and moving aside half its own volume of air it gains 2g at most, m/s²: a ball comes to its speed no sooner. */
     private static final double GAIN = 2 * 9.81;
-    /** The ring the lift is given in, over the cloud's own: the flow draws it inward, and the cap comes out as wide as the measured ones (the lab's mushroom). */
-    private static final double WIDE = 1.8;
     /** A rising ball widens by this much of its way, by the air it takes in (Turner 1973: about a quarter; the engine's own, by the lab's mushroom). */
     private static final double TAKES = .29;
     /** Height in which the air thins e times, m. */
@@ -98,13 +96,13 @@ public final class Mushroom {
 
         static double share(double[] sum, int i) { return i == KEYS ? 1 : (sum[i] - sum[0]) / (sum[KEYS] - sum[0]); }
 
-        /** {@code total} given round the ring, {@code wide} times as wide, by the shares {@code sum} of the moments. */
-        List<Emitter> ring(Amounts total, double[] sum, double wide, double turned, long seed) {
+        /** {@code total} given round the cloud's own ring by the shares {@code sum} of the moments. */
+        List<Emitter> ring(Amounts total, double[] sum, double turned, long seed) {
             List<Emitter> ring = new ArrayList<>();
             for (int n = 0; n < LOBES; n++) {
                 double turn = 2 * Math.PI * (n + turned) / LOBES; List<Emitter.Key> keys = new ArrayList<>();
                 for (int i = 0; i <= KEYS; i++) keys.add(new Emitter.Key(age[i], share(sum, i),
-                        ball(i, wide * at[i].ringR() * Math.cos(turn), wide * at[i].ringR() * Math.sin(turn), at[i].ringA(), at[i].ringB())));
+                        ball(i, at[i].ringR() * Math.cos(turn), at[i].ringR() * Math.sin(turn), at[i].ringA(), at[i].ringB())));
                 ring.add(new Emitter(total.times(1. / LOBES), keys, Dust.GREY, 0, seed + n));
             }
             return ring;
@@ -122,7 +120,7 @@ public final class Mushroom {
             double t = r.age[i]; Body at = r.body(t), before = r.body(.5 * t), mid = r.body(.5 * (t + r.age[i - 1]));
             spent += STABLE * mid.volume() * mid.w * (t - r.age[i - 1]); sum[i] = Math.max(sum[i - 1], Math.max(0, at.momentum() - before.momentum()) / (.5 * t) + spent);
         }
-        return r.ring(new Amounts(0, 0, 0, 0, 0, sum[KEYS], 0, 0, 0, 0, 0), sum, WIDE, .25, 5);
+        return r.ring(new Amounts(0, 0, 0, 0, 0, sum[KEYS], 0, 0, 0, 0, 0), sum, .25, 5);
     }
 
     /** What the cloud widens by as the air thins with height: the engine's air is as dense everywhere, so there it is air that comes in. */
@@ -132,7 +130,7 @@ public final class Mushroom {
             Body a = r.body(r.age[i - 1]), b = r.body(r.age[i]); double wide = b.y / r.scale / THIN;
             sum[i] = sum[i - 1] + Math.max(0, b.y - a.y) / r.scale / THIN * b.volume() * Math.exp(wide);
         }
-        return r.ring(new Amounts(0, 0, 0, 0, 0, 0, sum[KEYS], 0, 0, 0, 0), sum, 1, .5, 15);
+        return r.ring(new Amounts(0, 0, 0, 0, 0, 0, sum[KEYS], 0, 0, 0, 0), sum, .5, 15);
     }
 
     /**

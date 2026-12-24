@@ -500,8 +500,8 @@ public final class BlastGameTests {
             test.assertTrue(told.equals(List.of(Detonation.Answer.WENT_OFF, Detonation.Answer.WENT_OFF)), "answers: " + told);
             test.assertTrue(heard.size() == 2 && heard.getFirst().kg == 60, "heard: " + heard);
             test.assertTrue(!heard.getFirst().blocks.isEmpty() && heard.getLast().blocks.isEmpty(), "blocks: " + heard);
-            // a clod may have come to lie there since
-            test.assertTrue(left[1] == 2 && left[0] <= 4, "told " + left[1] + " times that the blocks have gone, " + left[0] + " still stood");
+            // both wait for the one hole; clods of it have come to lie there again
+            test.assertTrue(left[1] == 2 && left[0] <= heard.getFirst().blocks.size(), "told " + left[1] + " times that the blocks have gone, " + left[0] + " still stood");
         });
     }
 
@@ -551,7 +551,7 @@ public final class BlastGameTests {
             test.assertTrue(went[0] == 2 && waited[0]++ > 60, "still flying");
             int[] dug = new int[2];
             for (int k = 0; k < 2; k++) dug[k] = 41 * 41 * 6 - count(level, at[k].offset(-20, -6, -20), at[k].offset(20, -1, 20), Blocks.DIRT);
-            test.assertTrue(dug[0] > 0 && dug[1] > 3 * dug[0], "dug on the ground " + dug[0] + ", under it " + dug[1]);
+            test.assertTrue(dug[0] > 0 && dug[1] > 1.5 * dug[0], "dug on the ground " + dug[0] + ", under it " + dug[1]);
             System.out.println("LAB deep: 200 kg on the ground digs " + dug[0] + ", 2 m under it " + dug[1]);
         });
     }

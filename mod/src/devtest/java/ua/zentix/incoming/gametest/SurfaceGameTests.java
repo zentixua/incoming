@@ -16,6 +16,7 @@ import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.blast.law.Blast;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.entity.BomberEntity;
@@ -351,7 +352,8 @@ public final class SurfaceGameTests {
             double rLo = Math.max(0, breachRadius(tnt) - FM_ROUND) / thickness;
             double rHi = (breachRadius(tnt) + FM_ROUND) / thickness;
             double rPanel = BlastDamage.breakRange(BlastModel.kpa(BRICK_PSI), tnt);
-            boolean breach = rLo > 1, none = rHi < 1;
+            // strength is uneven by place, 0.85 to 1.15, and the test stands elsewhere each run: in the weakest a charge just short of the slab opens it
+            boolean breach = rLo > 1, none = rHi < .85;
             // a hole is no wider than the charge cuts deep, in metres of the wall, however thin the plate
             double wide = breachRadius(tnt) - FM_ROUND;
             double vLo = breach ? count * Math.PI * wide * wide : 0, vHi = count * slabVolume(rHi, 1);
@@ -365,14 +367,15 @@ public final class SurfaceGameTests {
         } else {
             // crater in its environment; concrete roads - the environment is no softer than rock and no more than a crater in the ground
             CraterModel.Soil soil = s == Surface.PAVED ? CraterModel.Soil.ROCK : s.soil();
-            double rc = CraterModel.chargeRadius(tnt, soil), depth = CraterModel.chargeDepth(tnt, soil);
+            // only bare ground is dug larger than the law
+            double larger = s == Surface.PAVED ? 1 : Blast.CRATER, rc = larger * CraterModel.chargeRadius(tnt, soil), depth = larger * CraterModel.chargeDepth(tnt, soil);
             double[] one = lawBlocks(rc, depth);
             // data - 0,6–1,45 of the scope of the law; whole blocks - another 2σ random addition
             double mean = count * one[0], sigma = Math.sqrt(count * one[1]);
             double upper = s == Surface.PAVED ? count * lawBlocks(CraterModel.chargeRadius(tnt, CraterModel.Soil.DRY),
                     CraterModel.chargeDepth(tnt, CraterModel.Soil.DRY))[0] : mean;
-            int lo = (int) Math.max(0, Math.floor(0.6 * mean - 2 * sigma)), hi = (int) Math.ceil(1.45 * upper + 2 * sigma);
             double cap = ua.zentix.incoming.registry.ModDataMaps.Penetrability.of(s.layer(0)).thickness();
+            int lo = (int) Math.max(0, Math.floor(0.6 * mean - 2 * sigma)), hi = (int) Math.ceil(1.45 * upper + 2 * sigma);
             // After a thin cohesive cap, loose soil still rounds up by a whole metre with its fractional probability.
             double deepest = cap + Math.max(0, Mth.ceil(1.3 * depth - cap));
             should = String.format(Locale.ROOT, "%d–%d material m³ (law %s), Ø %s m, material depth ≤ %s m", lo, hi, f(mean), f(2 * rc), f(deepest));
