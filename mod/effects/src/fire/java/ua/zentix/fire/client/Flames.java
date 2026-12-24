@@ -1,6 +1,5 @@
 package ua.zentix.fire.client;
 
-import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferUploader;
@@ -29,6 +28,7 @@ import ua.zentix.base.api.Wind;
 import ua.zentix.fire.inside.Seen;
 import ua.zentix.fire.law.Looks;
 import ua.zentix.matter.GlKeep;
+import ua.zentix.scene.view.FxViews;
 import ua.zentix.scene.view.OwnLight;
 
 /** The flames of all fires in sight: burning blocks that stand together share a box of flowing gas ({@link Flow}), finer near the eye. */
@@ -44,6 +44,11 @@ final class Flames {
     private static final double STEP = 1 / 30.;
     /** Blocks read at one time, a millisecond or so. */
     private static final int READ = 30_000;
+
+    private record Eye(Vec3 at, long tick) {}
+
+    /** Ticks an eye that does not look any more still counts: a feed is not drawn in every frame. */
+    private static final int LOOKS = 40;
 
     /** Burning blocks that share a box. */
     private static final class Blaze {
@@ -70,6 +75,12 @@ final class Flames {
             return true;
         }
 
+        double distance(Iterable<Vec3> eyes) {
+            double least = Double.MAX_VALUE;
+            for (Vec3 eye : eyes) least = Math.min(least, distance(eye));
+            return least;
+        }
+
         double distance(Vec3 eye) {
             return Math.sqrt(new AABB(lo[0], lo[1], lo[2], hi[0] + 1, hi[1] + 1, hi[2] + 1).distanceToSqr(eye));
         }
@@ -94,7 +105,8 @@ final class Flames {
     private final List<Blaze> blazes = new ArrayList<>();
     private final Map<Integer, Map<BlockState, boolean[]>> shapes = new HashMap<>();
     private @Nullable ClientLevel level;
-    private @Nullable TextureTarget behind;
+    /** Whoever looks, by what it is drawn into: the player and the camera feeds. The gas is one for all, as fine as the nearest of them needs. */
+    private final Map<Integer, Eye> eyes = new HashMap<>();
     private final @Nullable Price price = Price.ON ? new Price() : null;
     private double time, owed, last;
     private long looked;
@@ -112,11 +124,17 @@ final class Flames {
         }
         if (level == null || !GL.getCapabilities().OpenGL44) return;
         Vec3 eye = e.getCamera().getPosition();
+        FxViews.Surface view = FxViews.surface(e.getCamera());
+        if (view == null) return;
         long tick = level.getGameTime();
+        eyes.put(FxViews.secondary() ? view.framebuffer() : 0, new Eye(eye, tick));
+        // the server sets the clock, and now and then a tick back
+        eyes.values().removeIf(o -> Math.abs(tick - o.tick) > LOOKS);
+        List<Vec3> all = eyes.values().stream().map(Eye::at).toList();
         boolean look = tick >= looked + 4 || tick < looked;
         if (look) {
             looked = tick;
-            gather(level, eye);
+            gather(level, all);
         }
         Flow.sweep();
         // the world's time: it stands with a pause, and a film that is slow to draw still flows right
@@ -127,7 +145,7 @@ final class Flames {
         // Iris and Sodium go on from their own idea of the context
         GlKeep keep = new GlKeep();
         keep.clear();
-        fit(level, eye);
+        fit(level, all);
         if (look) read(level);
         Wind wind = Wind.at(level).low();
         List<Blaze> seen = new ArrayList<>();
@@ -142,7 +160,7 @@ final class Flames {
             Flow.step(blazes.stream().map(b -> b.flow).filter(Objects::nonNull).toList(), STEP, time, wind.x() * wind.speed(), wind.z() * wind.speed());
         }
         if (price != null) price.stamp();
-        paint(e, eye, seen);
+        paint(e, view, eye, seen);
         if (price != null) {
             price.stamp();
             price.end(seen.size(), blazes.stream().mapToInt(b -> b.flow == null ? 0 : b.flow.tiles()).sum());
@@ -157,16 +175,15 @@ final class Flames {
         blazes.clear();
         Flow.sweepAll();
         shapes.clear();
+        eyes.clear();
         level = null;
     }
 
-    private void paint(RenderLevelStageEvent e, Vec3 eye, List<Blaze> seen) {
+    private void paint(RenderLevelStageEvent e, FxViews.Surface view, Vec3 eye, List<Blaze> seen) {
         if (seen.isEmpty()) return;
         // the far ones first: a near flame is thin and lets them through
         seen.sort(Comparator.comparingDouble((Blaze b) -> -b.distance(eye)));
-        var main = Minecraft.getInstance().getMainRenderTarget();
-        behind = OwnLight.depthOf(behind, main);
-        OwnLight.begin(main, behind.getDepthTextureId());
+        int behind = OwnLight.begin(view);
         Matrix4f m = new Matrix4f(e.getProjectionMatrix()).mul(e.getModelViewMatrix());
         RenderSystem.enableBlend();
         GlStateManager._blendFuncSeparate(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ZERO, GL11.GL_ONE);
@@ -177,14 +194,14 @@ final class Flames {
         RenderSystem.disableCull();
         for (Blaze b : seen) {
             // a small flame far away does not ask every pixel of the screen
-            int[] part = part(b.flow.part().move(eye.reverse()), m, main.width, main.height);
+            int[] part = part(b.flow.part().move(eye.reverse()), m, view.width(), view.height());
             if (part[2] <= 0 || part[3] <= 0) continue;
             RenderSystem.enableScissor(part[0], part[1], part[2], part[3]);
             OwnLight.next();
-            b.flow.draw(m, eye.x, eye.y, eye.z, behind.getDepthTextureId(), time, owed);
+            b.flow.draw(m, eye.x, eye.y, eye.z, behind, time, owed);
         }
         RenderSystem.disableScissor();
-        OwnLight.end(main);
+        OwnLight.end(view);
         RenderSystem.depthFunc(GL11.GL_LEQUAL);
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableBlend();
@@ -209,11 +226,11 @@ final class Flames {
     }
 
     /** Which box each burning block belongs to; it stays there as long as it burns, so no flame starts anew. */
-    private void gather(ClientLevel level, Vec3 eye) {
+    private void gather(ClientLevel level, List<Vec3> eyes) {
         for (Blaze b : blazes) b.burns.clear();
         List<long[]> homeless = new ArrayList<>();
         Seen.flames(level, (at, flames) -> {
-            if (eye.distanceToSqr(BlockPos.getX(at), BlockPos.getY(at), BlockPos.getZ(at)) > FAR * FAR) return;
+            if (eyes.stream().allMatch(eye -> eye.distanceToSqr(BlockPos.getX(at), BlockPos.getY(at), BlockPos.getZ(at)) > FAR * FAR)) return;
             int[] p = {BlockPos.getX(at), BlockPos.getY(at), BlockPos.getZ(at)};
             for (Blaze b : blazes) {
                 if (b.lo[0] <= p[0] && p[0] <= b.hi[0] && b.lo[1] <= p[1] && p[1] <= b.hi[1] && b.lo[2] <= p[2] && p[2] <= b.hi[2]) {
@@ -242,7 +259,7 @@ final class Flames {
             b.free();
             return true;
         });
-        blazes.sort(Comparator.comparingDouble(b -> b.distance(eye)));
+        blazes.sort(Comparator.comparingDouble(b -> b.distance(eyes)));
     }
 
     private void read(ClientLevel level) {
@@ -263,12 +280,12 @@ final class Flames {
      * Gives the boxes their volumes, the near ones first: each what it needs, and room to grow from the cells that are left over. One new volume a frame, as
      * many at once would stop it; until its turn a box keeps the old one.
      */
-    private void fit(ClientLevel level, Vec3 eye) {
+    private void fit(ClientLevel level, List<Vec3> eyes) {
         long left = MOST;
         int[] fine = new int[blazes.size()];
         for (int i = 0; i < fine.length; i++) {
             Blaze b = blazes.get(i);
-            fine[i] = fine(b, b.distance(eye), left);
+            fine[i] = fine(b, b.distance(eyes), left);
             left -= cells(b.from(), b.to(), fine[i]);
         }
         boolean made = false;

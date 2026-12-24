@@ -218,6 +218,7 @@ neoForge {
                 loadedMods = neoForge.mods.matching { (it.name != 'incoming' || 'incoming' in sandboxModNames) }
             }
             if (System.getenv('INCOMING_VIEWFX_STRIKES')) systemProperty 'incoming.viewfx.strikes', System.getenv('INCOMING_VIEWFX_STRIKES')
+            if (System.getenv('INCOMING_VIEWFX_FIRE')) systemProperty 'incoming.viewfx.fire', 'true'
             if (System.getenv('INCOMING_VIEWFX_FEEDS')) systemProperty 'incoming.viewfx.feeds', System.getenv('INCOMING_VIEWFX_FEEDS')
             // strike profile in the cloud without prod_client.py: steps and interval — as --prop
             // incoming.profile.steps/gap

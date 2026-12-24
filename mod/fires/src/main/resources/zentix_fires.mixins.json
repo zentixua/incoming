@@ -1,12 +1,13 @@
 {
-  "required": true,
+  "required": false,
   "minVersion": "0.8",
   "package": "ua.zentix.fires.mixin",
+  "plugin": "ua.zentix.fires.Hook",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "FireBlockMixin"
   ],
   "injectors": {
-    "defaultRequire": 1
+    "defaultRequire": 0
   }
 }
