@@ -413,7 +413,7 @@ final class LabScenes {
         }
         double[] is = e.held(); System.out.printf(Locale.ROOT, "soot %.0f of %.0f given; fine dust %.0f of %.0f given and %.0f raised (the reading of %.2f s)%n", is[0], e.given, is[1], e.dust, e.raised, e.read);
         double w = Math.max(is[0] + is[1], 1e-9), y = is[10] / w, x = is[11] / w; System.out.printf(Locale.ROOT, "its middle %.2f m high, %.2f m off, spread up %.2f m; heat %.0f%n", y, x, Math.sqrt(Math.max(is[14] / w - y * y, 0)), is[3]);
-        System.out.printf("%d frames; fastest %.1f m/s, a life %.2f s%n", n, e.topSpeed, MatterPicture.life(e.topSpeed, e.height));
+        System.out.printf("%d frames; fastest gas %.1f m/s, matter %.1f, a life %.2f s%n", n, e.topSpeed, e.race, MatterPicture.life(e.race, e.height));
     }
 
     /**

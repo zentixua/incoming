@@ -19,6 +19,7 @@ layout(binding = 9) uniform sampler3D GLOWN;
 layout(binding = 10) uniform sampler3D FLOWN;
 layout(binding = 5) uniform sampler3D C0;
 layout(binding = 6) uniform sampler3D C1;
+layout(binding = 7) uniform sampler3D Q1;
 struct Ball { vec4 p, c; };                 // place and radius; brightness
 layout(std430, binding = 5) buffer Seen { uint seen[]; };          // densest matter of each eighth of a brick, as float bits
 layout(std430, binding = 6) readonly buffer Balls { ivec4 nBall; Ball ball[]; };
@@ -167,7 +168,7 @@ void main() {
     }
     vec3 y;
     if (mod(LIFE.x, 2.) < .5) { y = texelFetch(C1, nodeTexel(bi, q), 0).xyz; } else { y = texelFetch(C0, nodeTexel(bi, q), 0).xyz; } READ(1);
-    imageStore(LIGHT, to, vec4(sun, sky, moment(pos(bi, c) + y, h.x, LIFE), low));
+    imageStore(LIGHT, to, vec4(sun, sky, moment(pos(bi, c) + y, h.x, widths(texelFetch(Q1, nodeTexel(bi, q), 0).w).x, LIFE), low));
     imageStore(GLOW, to, vec4(glow, size));
     imageStore(FLOW, to, vec4(velAt(U, bi, c), m)); READ(3);
 #ifdef COUNT

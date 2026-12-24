@@ -545,12 +545,17 @@ public final class Matter {
     /** Nothing moves: no event gives anything and no air is held. What the last event gave moves on after it, until it has thinned away. */
     static boolean rests(boolean over, boolean engine, boolean idle) { return over && (!engine || idle); }
 
+    /** So far, blocks, that nothing there is seen, and that the engine must not reckon from it. */
+    static boolean far(double x, double z) { return Math.max(Math.abs(x), Math.abs(z)) > 65536; }
+
     /** Brings the matter to this frame's moment. */
     void advance(ClientLevel level, Vec3 eye, float partial) {
         if (world != level) {      // another dimension: its matter stays there
             leave(level);
             if (events.isEmpty()) return;
         }
+        // a leap across the world: the origin stays while matter is there, and so far from it a float has steps of centimetres
+        if (engine != null && !idle && far(eye.x - originX, eye.z - originZ)) { drop(s -> far(s.at.x - eye.x, s.at.z - eye.z)); again(); }
         double now = around.now(partial);
         // a joiner's events come over many ticks: one older than the unseen past has got to begins that past again
         if (past && engine != null && events.stream().anyMatch(s -> Double.isNaN(s.given) && s.age(start + engine.end(), now) > LATE)) {
@@ -660,7 +665,7 @@ public final class Matter {
             long before = EXACT ? System.nanoTime() : 0;
             MatterCalls.mark("events"); solids(now, engine.end() + step); begunAt = now; engine.begin(step, in); MatterCalls.mark("begin"); if (EXACT || past) engine.work(1);
             if (single) break;
-            if (EXACT) { org.lwjgl.opengl.GL11.glFinish(); LOG.info("[matter] step to {} of {}: {} ms, bricks {}, cells kept {} times coarser over {}, speed {}, divergence {}, broken {}", engine.end(), now - start, (System.nanoTime() - before) / 1_000_000, java.util.Arrays.toString(engine.bricksByLevel()), engine.tight(), engine.law.angle, engine.topSpeed, engine.worstDivergence, engine.broken); }
+            if (EXACT) { org.lwjgl.opengl.GL11.glFinish(); LOG.info("[matter] step to {} of {}: {} ms, bricks {}, cells kept {} times coarser over {}, speed {}, of matter {}, divergence {}, broken {}", engine.end(), now - start, (System.nanoTime() - before) / 1_000_000, java.util.Arrays.toString(engine.bricksByLevel()), engine.tight(), engine.law.angle, engine.topSpeed, engine.race, engine.worstDivergence, engine.broken); }
         }
         taken = step; caught = now - start - engine.end() < 3 * STEP;
         MatterCalls.mark(null); blocks.read(); MatterCalls.mark("blocks");

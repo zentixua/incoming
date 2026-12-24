@@ -200,7 +200,10 @@ void main() {
             // one phase of the detail a sample, by its share: the past averages them, and only for a moment (two mixed blur)
             bool second = fract(j + float(i) * .61803) < smoothstep(0., 1., li.z + go); vec4 c0; if (second) { c0 = textureLod(C1, now_, 0.); } else { c0 = textureLod(C0, now_, 0.); } READ(1);
             float k = DETAIL * min(c0.w, 1.), g = WIDE * min(k, 1.), fold = 1.;
-            if (g > .02 && !apart) { int up_ = br[h].par; if (up_ >= 0) { a = mix(a, cellAt(up_, cellsOf(up_, EYE + d * s - fl.xyz * age), high, far_), g); READ(1); } }
+            if (g > .02 && !apart) { int up_ = br[h].par;
+                // a brick that begins or ends is spread as its parent is, over the next level: thin edges leapt when that level came nearer at once
+                if (up_ >= 0 && fract(j + float(i) * .41421) < .25 * float(br[h].grain)) { int more = br[up_].par; if (more >= 0) up_ = more; }
+                if (up_ >= 0) { a = mix(a, cellAt(up_, cellsOf(up_, EYE + d * s - fl.xyz * age), high, far_), g); READ(1); } }
             float e = a.w;
             if (e * cell < 1e-5) { TICK(bare); st = min(st * 1.6, most); continue; }
             wide = most * clamp(mix(.6, .3, smoothstep(.05, .4, T)) / (max(fl.w, e) * cell), mix(1., LONG, smoothstep(.01, .12, e / max(fl.w, e))), 2.5);
@@ -212,6 +215,9 @@ void main() {
             if (k > .02) {
                 // where the flow has drawn its lumps out the pair that is renewed soon stands in
 #ifndef NOSHORT
+#ifdef QUICK
+                c0.w = 2.;                                      // checks: that pair everywhere
+#endif
                 if (c0.w > 1. && fract(j + float(i) * .75488) < c0.w - 1.) {
                     vec4 c1 = textureLod(Q0, now_, 0.); READ(1); if (fract(j + float(i) * .61803) < smoothstep(0., 1., c1.w)) { c1 = textureLod(Q1, now_, 0.); READ(1); } c0.xyz = c1.xyz; }
 #endif

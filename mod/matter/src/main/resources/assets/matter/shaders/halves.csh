@@ -31,8 +31,8 @@ void main() {
 layout(std430, binding = 5) buffer Seen { uint seen[]; };
 void main() {
     int g = int(gl_WorkGroupID.x), bi = list[OFS + g / 27]; g %= 27; ivec3 c = ivec3(gl_LocalInvocationID) + 6 * ivec3(g % 3, (g / 3) % 3, g / 9) - 1; int b = br[bi].par, n = int(SZ.x * SZ.y * SZ.z / 5832. + .5);
-    // an even byte: a room apart from the parent cell's air, so its matter is not here
-    float air = texelFetch(A, tex(bi, c), 0).w; bool any_ = b >= 0 && air > 0. && (int(air * 255. + .5) & 1) == 1;
+    // an even byte: a room apart from the parent cell's air, so its matter is not here. Ground keeps the parent's: towards it the matter thins from what it holds
+    int air = int(texelFetch(A, tex(bi, c), 0).w * 255. + .5); bool any_ = b >= 0 && (air == 0 || (air & 1) == 1);
     for (int k = 0; k < 2; k++) {
         vec4 a = vec4(0); if (any_) a = textureLod(S, halfAt((vec3(br[b].base.xyz) + 1. + upf(bi, vec3(c) + .5)) / SZ, k), 0.);
         imageStore(O, tex(bi, c) + ivec3(0, 0, k * int(SZ.z)), a);

@@ -28,11 +28,13 @@ void main() {
         if (its) { ivec3 t = inHalf(to, HALVES[k]); r[k] = vec4[4](texelFetch(C0, t, 0), texelFetch(C1, t, 0), texelFetch(Q0, t, 0), texelFetch(Q1, t, 0)); }
         else r[k] = vec4[4](textureLod(C0, at, 0.), textureLod(C1, at, 0.), textureLod(Q0, at, 0.), textureLod(Q1, at, 0.));
         for (int i = 0; i < 4; i++) r[k][i].xyz -= v;
-        r[k][2].w += GOS[k + 2]; r[k][3].w += GOS[k + 2];       // how much of the second phase shows goes on too
+        r[k][2].w += GOS[k + 2];       // how much of the second phase shows goes on too
     }
     vec4 o[4]; for (int i = 0; i < 4; i++) {
         // a phase that began again between them is not seen on the way: the one that leaves stays until the second's time
         float share = (int(MIX.y) >> i & 1) == 0 ? MIX.x : floor(MIX.x); if (share < 1e-5) share = 0.; o[i] = r[0][i] * (1. - share) + r[1][i] * share;
     }
+    // the turn that ends between them goes on from the first to its end: the second tells of the next one, which has not begun, and mixed in it hurried every lump that was left within a frame or two
+    if ((int(MIX.y) & 12) != 0 && MIX.x < 1.) o[2].w = r[0][2].w;
     imageStore(O0, to, o[0]); imageStore(O1, to, o[1]); imageStore(O2, to, o[2]); imageStore(O3, to, o[3]);
 }

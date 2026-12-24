@@ -282,7 +282,7 @@ public final class MatterPicture {
     private static final double SPREAD = .85;
 
     /**
-     * Seconds a phase of the second pair lives when the fastest gas goes at {@code speed} m/s in a cloud whose matter is {@code size} m high in the mean: what
+     * Seconds a phase of the second pair lives when the fastest matter goes at {@code speed} m/s ({@link MatterEngine#race}) in a cloud whose matter is {@code size} m high in the mean: what
      * pulls lumps into hair is how fast the flow deforms them, speed over size. A jet of 30 m/s in a street does it within .4 s, a near burst of 16 m/s and 9 m
      * too; a cloud that only rises keeps its face (presentation).
      */
@@ -297,7 +297,7 @@ public final class MatterPicture {
         int[] first = new int[2], piece = new int[2];
         for (int i = 0; i < 2; i++) {
             Turns t = pairs[i].turns; int was = t.ended, phase = (was + 1) % 2; piece[i] = (was + 1) / 2 + (was % 2 == 0 ? 7 : 0) + 3 * i;
-            if (t.step(dt, whole, i == 0 ? LONG : life(e.topSpeed, e.height))) { first[i] = 1 + phase; begun |= 1 << 2 * i + phase; }
+            if (t.step(dt, whole, i == 0 ? LONG : life(e.race, e.height))) { first[i] = 1 + phase; begun |= 1 << 2 * i + phase; }
         }
         GL20C.glUniform2i(coords.at("AGAIN"), first[0], first[1]); coords.f2("PIECE", piece[0], piece[1]); coords.f2("LIFEQ", pairs[1].turns.ended, (float) pairs[1].turns.second()); waves.use(coords, e.time, e.time + dt); MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(3, e.m); MatterGl.read(4, e.n);
         bind(next); nodes(coords, e.total);
@@ -391,7 +391,7 @@ public final class MatterPicture {
         e.air(light, 0); pages(light); GL20C.glUniform3fv(light.at("SUN"), sun);
         light.i("HIGH", late); light.i("WAS", Double.isNaN(from) ? late : late ^ 1);
         GL20C.glUniform2f(light.at("LIFE"), pairs[0].turns.ended, (float) pairs[0].turns.second());
-        MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(5, carried[0]); MatterGl.read(6, carried[1]);
+        MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(5, carried[0]); MatterGl.read(6, carried[1]); MatterGl.read(7, carried[4]);
         MatterGl.write(0, lit, MatterGl.RGBA16F); MatterGl.write(1, glow, MatterGl.RGBA16F); MatterGl.write(2, flow, MatterGl.RGBA16F);
         MatterGl.read(8, lit); MatterGl.read(9, glow); MatterGl.read(10, flow);
         light.i("LAMPS", lamps == null ? 0 : 1); if (lamps != null) { light.f("DAY", lamps.day); light.f3("EYE", lampsEye[0], lampsEye[1], lampsEye[2]); light.f4("OPENAT", lamps.x, lamps.y, lamps.z, 1); light.f3("OPENWRAP", lamps.wx, lamps.wy, lamps.wz); MatterGl.read(3, lamps.texture); }
