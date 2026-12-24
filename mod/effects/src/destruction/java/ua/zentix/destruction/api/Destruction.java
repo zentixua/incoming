@@ -19,7 +19,6 @@ import ua.zentix.destruction.law.Break;
 import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Opening;
 import ua.zentix.destruction.law.Removals;
-import ua.zentix.destruction.law.Stuff;
 
 /**
  * Breaks blocks so that what they held falls. First ask the laws, on any thread, over {@link #cells}: {@link Break#ask} for a wave or gas on one
