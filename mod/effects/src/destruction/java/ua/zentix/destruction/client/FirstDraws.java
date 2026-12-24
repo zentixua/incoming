@@ -1,6 +1,7 @@
 package ua.zentix.destruction.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.SheetedDecalTextureGenerator;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.Collections;
 import java.util.List;
@@ -18,6 +19,7 @@ import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.client.resources.model.ModelBakery;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -30,7 +32,7 @@ import ua.zentix.destruction.DestructionMod;
 /**
  * What a first fall draws, drawn once before it, unseen. A driver finishes a program at its first draw and holds the frame for it, tens of
  * milliseconds each with a shader pack; the game and Sodium draw standing blocks by others, so the programs of moving ones are new to it when a
- * wall lets go. A pack changed in play brings new programs: they are met the same way. One a frame.
+ * wall lets go; so are cracks on blocks. A pack changed in play brings new programs: they are met the same way. One a frame.
  */
 final class FirstDraws {
     private record Kind(RenderType type, Supplier<ShaderInstance> shader) {}
@@ -45,7 +47,8 @@ final class FirstDraws {
 
     /** By kind the programs it was drawn with, the player's view and then the sun's; a camera's view may use others than the player's. */
     private final List<Set<ShaderInstance>> drawn = Stream.generate(FirstDraws::none).limit(KINDS.size() + CAST).toList();
-    private final Set<ShaderInstance> bits = none();
+    private final Set<ShaderInstance> bits = none(), cracked = none();
+    private int stage;
 
     private static Set<ShaderInstance> none() {
         return Collections.newSetFromMap(new WeakHashMap<>());
@@ -76,6 +79,25 @@ final class FirstDraws {
         bit.scale(0);
         bit.setLifetime(3);
         Minecraft.getInstance().particleEngine.add(bit);
+    }
+
+    /** The game's cracks on a block, too small to be seen, of one stage a frame: each has a picture of its own. Whether it drew one. */
+    boolean cracks(ClientLevel level) {
+        ShaderInstance now = GameRenderer.getRendertypeCrumblingShader();
+        if (now == null || !cracked.add(now) && stage == ModelBakery.DESTROY_TYPES.size()) return false;
+        if (stage == ModelBakery.DESTROY_TYPES.size()) stage = 0;
+        RenderType type = ModelBakery.DESTROY_TYPES.get(stage++);
+        Vector3f to = Minecraft.getInstance().gameRenderer.getMainCamera().getLookVector();
+        PoseStack at = new PoseStack();
+        at.translate(to.x * 4, to.y * 4, to.z * 4);
+        // not nought: the game turns this back into the block's own place
+        at.scale(1e-4f, 1e-4f, 1e-4f);
+        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().crumblingBufferSource();
+        // above the world no neighbour hides a face
+        BlockPos above = BlockPos.containing(0, level.getMaxBuildHeight() + 1, 0);
+        Minecraft.getInstance().getBlockRenderer().renderBreakingTexture(Blocks.STONE.defaultBlockState(), above, level, at, new SheetedDecalTextureGenerator(buffers.getBuffer(type), at.last(), 1), ModelData.EMPTY);
+        buffers.endBatch(type);
+        return true;
     }
 
     /** The code of pieces, run beside the game once a launch: Java reads a class at its first use and runs it slowly until it has run many times. */

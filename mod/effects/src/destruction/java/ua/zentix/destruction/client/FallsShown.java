@@ -316,7 +316,7 @@ public final class FallsShown {
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
         RenderType first = firsts.next(buffers, null);
         if (first != null) buffers.endBatch(first);
-        else if (Minecraft.getInstance().level != null) firsts.bits(Minecraft.getInstance().level, eye);
+        else if (Minecraft.getInstance().level != null && !firsts.cracks(Minecraft.getInstance().level)) firsts.bits(Minecraft.getInstance().level, eye);
         if (all.isEmpty()) return;
         long t = System.nanoTime();
         for (RenderType type : draw(buffers, null, eye, view)) buffers.endBatch(type);
