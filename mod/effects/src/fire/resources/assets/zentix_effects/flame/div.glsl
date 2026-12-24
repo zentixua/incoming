@@ -1,5 +1,8 @@
-layout(rg16f,binding=0) uniform writeonly image3D O; uniform float SWELL;
-float w(ivec3 c,ivec3 d,int k){ return solid(c+d)>.5?0.:at(V,c+d)[k]; }
-void main(){ ivec3 c=cell(); if(any(greaterThanEqual(c,N))) return; if(solid(c)>.5){ imageStore(O,c,vec4(0)); return; }
- float d=.5*(w(c,D[0],0)-w(c,D[1],0)+w(c,D[2],1)-w(c,D[3],1)+w(c,D[4],2)-w(c,D[5],2))/h; vec4 s=at(S,c); d-=SWELL*s.r*s.g; 
- imageStore(O,c,vec4(at(V,c).w*.9,d,0,0)); }
+// divergence, the first guess of the pressure, and what stands round a cell: the steps of the pressure ask no block again
+layout(rg16f,binding=0) uniform writeonly image3D O; layout(r16f,binding=1) uniform writeonly image3D P; uniform float SWELL;
+void main(){ ivec3 c=cell(); if(any(greaterThanEqual(c,N))) return; int m=0; for(int i=0;i<6;i++) if(solid(c+D[i])>.5) m|=1<<i;
+ if(solid(c)>.5){ imageStore(O,c,vec4(0,m|SELF,0,0)); imageStore(P,c,vec4(0)); return; }
+ float u[6]; for(int i=0;i<6;i++) u[i]=(m>>i&1)!=0?0.:at(V,c+D[i])[i>>1];
+ float d=.5*(u[0]-u[1]+u[2]-u[3]+u[4]-u[5])/h; vec2 s=at(S,c).rg; d-=SWELL*s.r*s.g;
+ if(any(equal(c,ivec3(0)))||any(equal(c,N-1))) m|=EDGE;
+ imageStore(O,c,vec4(d,m,0,0)); imageStore(P,c,vec4(at(V,c).w*.9)); }
